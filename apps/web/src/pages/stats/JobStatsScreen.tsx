@@ -306,6 +306,10 @@ export function JobStatsScreen({
               {(stats) => {
                 const chart = skillLevelChart(stats, SKILL_LEVEL_SERIES)
 
+                if (chart.x.length === 0) {
+                  return <p className="state">{SKILL_LEVEL_BOX.empty}</p>
+                }
+
                 return (
                   <BarLineChart
                     label={SKILL_LEVEL_BOX.name}
