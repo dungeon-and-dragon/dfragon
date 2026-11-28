@@ -229,7 +229,7 @@ test('클리어를 처음 저장할 때 그 시점의 최고 명성과 지금 �
   })
 })
 
-test('점수 구간의 분모와 클리어 수를 같은 엔진 버전의 이력 최고 점수로 센다', {
+test('점수 구간의 분모와 클리어 수를 엔진 버전이나 근사 방식이 달라도 같은 종류 이력의 최고 점수로 센다', {
   skip: port === undefined
 }, async (t) => {
   const client = await prepareDatabase(t, 'content_clear_score_bands')
@@ -237,6 +237,7 @@ test('점수 구간의 분모와 클리어 수를 같은 엔진 버전의 이력
   await recordCharacterBasic(client, basic('swapped', 66_000))
   await recordCharacterBasic(client, basic('steady', 66_000))
   await recordCharacterBasic(client, basic('low-fame', 50_000))
+  await recordCharacterBasic(client, basic('approximated', 66_000))
   await recordCharacterHistory(client, scoreHistory('swapped', '2026-11-10T13:00:00Z', 1_260_000))
   await recordCharacterHistory(
     client,
@@ -249,7 +250,19 @@ test('점수 구간의 분모와 클리어 수를 같은 엔진 버전의 이력
   await recordCharacterScore(client, score('swapped', 1_160_000))
   await recordCharacterScore(client, score('steady', 1_160_000))
   await recordCharacterScore(client, score('low-fame', 1_160_000))
-  await recordContentClears(client, [clear('raid-a', 'raid', 'swapped', '2026-11-13T12:00:00Z')])
+  await recordCharacterHistory(
+    client,
+    scoreHistory('approximated', '2026-11-10T13:00:00Z', 1_460_000, engine, 'equipment', {
+      source: 'slot_contributions',
+      warning: '합성 근사 경고',
+      skipped: { kind: 'synthetic', message: '합성 건너뜀' }
+    })
+  )
+  await recordCharacterScore(client, score('approximated', 1_160_000))
+  await recordContentClears(client, [
+    clear('raid-a', 'raid', 'swapped', '2026-11-13T12:00:00Z'),
+    clear('raid-a', 'raid', 'approximated', '2026-11-13T12:00:00Z')
+  ])
 
   const bands = await readContentClearScoreBands(
     client,
@@ -259,7 +272,8 @@ test('점수 구간의 분모와 클리어 수를 같은 엔진 버전의 이력
 
   assert.deepEqual(bands, [
     { kind: 'equipment', score: 1_160_000, population: 1, cleared: 0 },
-    { kind: 'equipment', score: 1_260_000, population: 1, cleared: 1 }
+    { kind: 'equipment', score: 1_360_000, population: 1, cleared: 1 },
+    { kind: 'equipment', score: 1_460_000, population: 1, cleared: 1 }
   ])
 })
 
