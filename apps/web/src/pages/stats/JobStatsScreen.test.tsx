@@ -576,3 +576,15 @@ it('칭호, 크리쳐, 무기 아바타 Lv 상자는 세 부위를 범례로 두
     '100'
   ])
 })
+
+it('아이템 통계에 Lv이 붙은 칭호, 크리쳐, 무기 아바타가 없으면 Lv 상자에 통계가 없다고 보인다', async () => {
+  const slots = ITEM_STATS.slots.filter(
+    ({ slotId }) => !['TITLE', 'CREATURE', 'WEAPON_AVATAR'].includes(slotId)
+  )
+  server.use(http.get(ITEM_STATS_URL, () => HttpResponse.json({ ...ITEM_STATS, slots })))
+  await renderStats(skillStatsFixture)
+
+  expect(box('칭호, 크리쳐, 무기 아바타 Lv').textContent).toBe(
+    '칭호, 크리쳐, 무기 아바타 Lv아이템 통계가 없습니다.'
+  )
+})
