@@ -55,7 +55,7 @@ function toColumns(clears: readonly ContentClearInput[]) {
 }
 
 // 점수는 지금 점수와 같은 종류, 엔진 버전의 이력 가운데 최고치를 쓴다. 클리어 뒤 장비를 갈아 낀 상태로 계산한 점수가
-// 클리어 점수와 점수 구간 분모에 남지 않게 하고, 엔진 버전이 다른 점수는 기준이 달라 섞지 않는다.
+// 클리어 점수에 남지 않게 하고, 엔진 버전이 다른 점수는 기준이 달라 섞지 않는다.
 function bestScoreJoinSql(character: string, score: string): Prisma.Sql {
   const characterAlias = Prisma.raw(character)
   const scoreAlias = Prisma.raw(score)
@@ -72,6 +72,22 @@ function bestScoreJoinSql(character: string, score: string): Prisma.Sql {
         AND history_engine.rules_rev = ${scoreAlias}.engine_rules_rev
         AND history_engine.bundle_id = ${scoreAlias}.engine_bundle_id
         AND history.approximate_source IS NOT DISTINCT FROM ${scoreAlias}.approximate_source
+    ) AS best_score ON TRUE`
+}
+
+// 점수 구간은 클리어할 때의 장비를 찾으려고 엔진 버전과 근사 방식에 상관없이 같은 종류 이력의 최고치를 쓴다.
+// 클리어 뒤 장비를 바꾼 캐릭터는 엔진 버전이 바뀌거나 근사값으로 덮이면 같은 기준의 이력에 예전 점수가 남지 않는다.
+function bestScoreOfKindJoinSql(character: string, score: string): Prisma.Sql {
+  const characterAlias = Prisma.raw(character)
+  const scoreAlias = Prisma.raw(score)
+
+  return Prisma.sql`
+    LEFT JOIN LATERAL (
+      SELECT max(history.score) AS score
+      FROM "character_score_history" AS history
+      WHERE history.server_id = ${characterAlias}.server_id
+        AND history.character_id = ${characterAlias}.character_id
+        AND history.kind = ${scoreAlias}.kind
     ) AS best_score ON TRUE`
 }
 
@@ -962,7 +978,7 @@ const SCORE_BAND_WIDTHS: Readonly<Record<CharacterScoreKind, number>> = {
 }
 
 // 구간별 캐릭터 수는 분모 기준 명성 이상인 캐릭터의 지금 점수 가운데 클리어 점수와 같은 엔진 버전만 골라,
-// 클리어 점수와 같은 기준인 이력 최고치로 센다. 클리어 수도 이 분모 캐릭터 가운데 클리어한 캐릭터만 같은 구간으로 센다.
+// 같은 종류 이력의 최고치로 센다. 클리어 수도 이 분모 캐릭터 가운데 클리어한 캐릭터만 같은 구간으로 센다.
 // 클리어 때 복사한 점수로 따로 세면 그 뒤 엔진 버전이 바뀌거나 점수 구간이 달라진 캐릭터가 분자에만 남아 클리어율이 100%를 넘는다.
 export function readContentClearScoreBands(
   client: DatabaseClient,
@@ -999,7 +1015,7 @@ export function readContentClearScoreBands(
       AND engine.engine_rules_rev = stored.engine_rules_rev
       AND engine.engine_bundle_id = stored.engine_bundle_id
     JOIN width ON width.kind = stored.kind
-    ${bestScoreJoinSql('stored', 'stored')}
+    ${bestScoreOfKindJoinSql('stored', 'stored')}
     LEFT JOIN cleared_character
       ON cleared_character.server_id = stored.server_id
       AND cleared_character.character_id = stored.character_id
