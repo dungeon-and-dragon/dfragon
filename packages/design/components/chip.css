@@ -93,6 +93,15 @@
   color: var(--color-on-signal);
 }
 
+/* 묶음은 가로로 넘기려고 바깥을 잘라, 칩 밖으로 그리는 포커스 링을 칩 안쪽에 그린다. */
+.chip-segmented .chip:focus-visible {
+  outline-offset: -2px;
+}
+
+.chip-segmented .chip[data-pressed]:focus-visible {
+  outline-color: var(--color-on-signal);
+}
+
 .chip-segmented-thumb {
   position: absolute;
   top: 0;
