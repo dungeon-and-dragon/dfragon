@@ -1,3 +1,4 @@
+import type { ChipGroupItem } from '@dfragon/ui'
 import { displayJobName } from '#entities/character'
 import type { BarSeries } from '#shared/ui/chart/BarLineChart'
 import type { BoxPlotRow } from '#shared/ui/chart/BoxPlot'
@@ -354,24 +355,42 @@ function scoreBandColumnsOf(
   })
 }
 
-// 막대 높이는 그 구간 캐릭터 가운데 클리어한 비율이고, 가장 높은 구간을 기준으로 맞춘다.
+export type ScoreBandMetric = 'rate' | 'count'
+
+export const SCORE_BAND_METRIC_CHOICES: readonly ChipGroupItem<ScoreBandMetric>[] = [
+  { value: 'rate', label: '클리어율' },
+  { value: 'count', label: '클리어 수' }
+]
+
+// 클리어 수로 볼 때 툴팁 비율은 그 구간의 클리어율이 아니라 전체 클리어 가운데 그 구간의 몫이다.
 export function scoreBandColumns(
   scoreBands: readonly ClearScoreBand[],
-  minPopulation: number
+  minPopulation: number,
+  metric: ScoreBandMetric
 ): ColumnBar[] {
   const columns = scoreBandColumnsOf(scoreBands, minPopulation)
   const step = Math.max(1, Math.ceil(columns.length / SCORE_TICK_COUNT))
-  const rates = columns.map(({ band }) =>
-    band.population > 0 ? band.cleared / band.population : 0
-  )
-  const maxRate = Math.max(0, ...rates)
+  const totalCleared = columns.reduce((total, { band }) => total + band.cleared, 0)
+  const values = columns.map(({ band }) => {
+    if (metric === 'count') {
+      return band.cleared
+    }
+
+    if (band.population > 0) {
+      return band.cleared / band.population
+    }
+
+    return 0
+  })
+  const maxValue = Math.max(0, ...values)
 
   return columns.map(({ band, label, range }, index) => {
-    const rate = rates[index] ?? 0
+    const value = values[index] ?? 0
     const key = String(band.score)
     const tick = index % step === 0 ? label : null
-    const share = percent.format(rate)
-    const ratio = maxRate > 0 ? rate / maxRate : 0
+    const shareValue = metric === 'count' && totalCleared > 0 ? band.cleared / totalCleared : value
+    const share = percent.format(shareValue)
+    const ratio = maxValue > 0 ? value / maxValue : 0
 
     return { key, label: tick, range, count: band.cleared, share, ratio }
   })

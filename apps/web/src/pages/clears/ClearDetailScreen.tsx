@@ -21,6 +21,7 @@ import {
   findGroup,
   findStage,
   ratioBars,
+  SCORE_BAND_METRIC_CHOICES,
   scoreBandColumns,
   type SplitCard,
   type SplitRow,
@@ -437,20 +438,36 @@ function ScoreBandPanel({
 }>): React.JSX.Element | null {
   const choices = bandScoreKindChoices(scoreBands)
   const [kind, setKind] = useChoice(choices)
+  const [metric = 'rate', setMetric] = useChoice(SCORE_BAND_METRIC_CHOICES)
   if (kind === undefined) {
     return null
   }
 
+  const metricLabel = metric === 'count' ? '클리어 수' : '클리어율'
+
   return (
     <Panel
-      name="장비 점수 구간별 클리어율"
+      name={`장비 점수 구간별 ${metricLabel}`}
       controls={
-        choices.length > 1 && (
-          <ChipGroup aria-label="점수 종류" items={choices} value={kind} onValueChange={setKind} />
-        )
+        <>
+          <ChipGroup
+            aria-label="구간 값"
+            items={SCORE_BAND_METRIC_CHOICES}
+            value={metric}
+            onValueChange={setMetric}
+          />
+          {choices.length > 1 && (
+            <ChipGroup
+              aria-label="점수 종류"
+              items={choices}
+              value={kind}
+              onValueChange={setKind}
+            />
+          )}
+        </>
       }
     >
-      <Columns groups={[scoreBandColumns(scoreBands[kind], minPopulation)]} />
+      <Columns groups={[scoreBandColumns(scoreBands[kind], minPopulation, metric)]} />
     </Panel>
   )
 }
