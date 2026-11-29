@@ -3,11 +3,11 @@ import { LINE_REVEAL, useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { ChartLegend } from './ChartLegend'
 import {
+  curvePath,
   definedRuns,
   lastDefined,
   niceScale,
   type Point,
-  polylinePath,
   positionOf
 } from './chart-geometry'
 import { ChartTooltip, HitList } from './plot-parts'
@@ -258,7 +258,7 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
               definedRuns(values).map((run) => (
                 <path
                   key={`${key}-${run[0]?.index}`}
-                  d={polylinePath(run.map(pointOf))}
+                  d={curvePath(run.map(pointOf))}
                   className={`${LINE_CLASS} ${faded ? 'opacity-50' : ''}`}
                   style={{ stroke: color }}
                 />
