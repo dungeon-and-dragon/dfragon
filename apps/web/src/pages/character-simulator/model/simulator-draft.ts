@@ -957,15 +957,14 @@ export function variantChoiceOf(
   return slot.variants.find(({ id }) => id === variantId)
 }
 
-/** 고른 흑아 태초로 바꿀 때 드는 변환서 이름이다. 흑아 태초를 고르지 않았거나 이미 흑아 태초를 꼈으면 null이다. */
+/** 흑아 태초 선택지의 변환서 이름이다. 흑아 태초가 아니면 null이다. */
 export function blackFangConversionOf(
   slot: SimulatorSlot,
   variantId: string | null
 ): string | null {
   const chosen = variantChoiceOf(slot, variantId)?.variant
-  const worn = variantChoiceOf(slot, slot.wornVariantId)?.variant
 
-  if (chosen?.kind !== BLACK_FANG_KIND || worn?.kind === BLACK_FANG_KIND) {
+  if (chosen?.kind !== BLACK_FANG_KIND) {
     return null
   }
 
