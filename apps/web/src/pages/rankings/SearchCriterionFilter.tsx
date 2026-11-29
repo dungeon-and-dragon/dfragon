@@ -95,7 +95,7 @@ export function SearchCriterionFilter({
         <Select.Trigger size="sm" aria-label={LABEL}>
           <Select.Value />
         </Select.Trigger>
-        <Select.Popup aria-label={LABEL}>
+        <Select.Popup aria-label={LABEL} sheet>
           {CRITERIA.map(({ value, label }) => (
             <Select.Item key={value} value={value}>
               <Select.ItemText>{label}</Select.ItemText>

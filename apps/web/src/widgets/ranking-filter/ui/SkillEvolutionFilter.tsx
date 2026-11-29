@@ -111,7 +111,7 @@ function EvolutionPicker({
         <Select.Trigger size="sm" aria-label={PICKER_PLACEHOLDER}>
           <Select.Value />
         </Select.Trigger>
-        <Select.Popup aria-label={PICKER_PLACEHOLDER}>
+        <Select.Popup aria-label={PICKER_PLACEHOLDER} sheet>
           {options.map((option) => (
             <Select.Item key={option.value} value={option.value}>
               <span className="block size-game-icon shrink-0">

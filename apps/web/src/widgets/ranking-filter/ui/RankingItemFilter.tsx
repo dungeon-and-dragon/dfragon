@@ -47,7 +47,7 @@ export function WeaponSelect({
         {weapon !== undefined && <ItemIcon itemId={weapon} rarity={null} size="sm" />}
         <Select.Value />
       </Select.Trigger>
-      <Select.Popup aria-label={LABEL}>
+      <Select.Popup aria-label={LABEL} sheet>
         <Select.Item value={ALL}>
           <Select.ItemText>{ALL_LABEL}</Select.ItemText>
         </Select.Item>
@@ -150,7 +150,7 @@ export function UniqueItemSelect({
         )}
         <Select.Value>{valueText}</Select.Value>
       </Select.Trigger>
-      <Select.Popup aria-label={UNIQUE_LABEL}>
+      <Select.Popup aria-label={UNIQUE_LABEL} sheet>
         {choices.uniqueGroups.map((group) => (
           <UniqueOptions key={group.slotId} group={group} isBlocked={isBlocked} />
         ))}
