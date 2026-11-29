@@ -20,6 +20,7 @@ import {
   TextFieldError,
   TextFieldInput,
   TextFieldLabel,
+  ToggleChipGroup,
   Tooltip,
   type ButtonProps,
   type IconButtonProps,
@@ -999,6 +1000,38 @@ describe('ChipGroup의 하나만 고르기와 키보드 이동', () => {
     await press(stop, 'ArrowRight')
 
     await vi.waitFor(() => expect(document.activeElement).toBe(chips[chips.indexOf(stop) + 1]))
+  })
+})
+
+function OptionalPeriodChips({ onValueChange }: { onValueChange: (value: Period | null) => void }) {
+  const [period, setPeriod] = useState<Period | null>('half')
+
+  function change(value: Period | null) {
+    onValueChange(value)
+    setPeriod(value)
+  }
+
+  return <ToggleChipGroup aria-label="기간" items={PERIODS} value={period} onValueChange={change} />
+}
+
+describe('ToggleChipGroup의 하나 고르기와 선택 풀기', () => {
+  it('다른 칩을 누르면 그 칩만 켜고, 고른 칩을 다시 누르면 선택을 풀어 null을 알린다', async () => {
+    const onValueChange = vi.fn<(value: Period | null) => void>()
+    await render(<OptionalPeriodChips onValueChange={onValueChange} />)
+    const group = getByRole('group', '기간')
+    expect(pressedLabels(group)).toEqual(['반년'])
+
+    await click(getByRole('button', '분기', group))
+    expect(onValueChange).toHaveBeenLastCalledWith('quarter')
+    expect(pressedLabels(group)).toEqual(['분기'])
+
+    await click(getByRole('button', '분기', group))
+    expect(onValueChange).toHaveBeenLastCalledWith(null)
+    expect(pressedLabels(group)).toEqual([])
+
+    await click(getByRole('button', '한 달', group))
+    expect(onValueChange).toHaveBeenLastCalledWith('month')
+    expect(pressedLabels(group)).toEqual(['한 달'])
   })
 })
 

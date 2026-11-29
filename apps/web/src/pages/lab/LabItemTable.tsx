@@ -7,6 +7,7 @@ import {
   rarityTextClasses
 } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { goldText } from './gold-text'
 import { Tooltip } from '@dfragon/ui'
 import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
 import type { LabItemCategory } from '@dfragon/lib/lab-items'
@@ -289,5 +290,9 @@ function LabItemPrice({ item }: { item: LabItem }): React.JSX.Element {
     return <CurrencyCost cost={item.cost} />
   }
 
-  return <>{integerText(item.unitPrice)}</>
+  if (item.unitPrice === null) {
+    return <>{MISSING_VALUE}</>
+  }
+
+  return <>{goldText(item.unitPrice)}</>
 }
