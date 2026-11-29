@@ -636,7 +636,9 @@ it('전직별 클리어 줄에 마우스를 올리면 전직명 아래 클리어
     row?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
   })
 
-  const tooltip = panel('전직별 클리어')?.querySelector('span[aria-hidden="true"]')
+  const tooltip = panel('전직별 클리어')?.querySelector(
+    'span[aria-hidden="true"]:not(.chip-segmented-thumb)'
+  )
   const lines = [...(tooltip?.lastElementChild?.children ?? [])].map((line) => line.textContent)
   expect(tooltip?.firstElementChild?.textContent).toBe('전직6')
   expect(lines).toEqual([

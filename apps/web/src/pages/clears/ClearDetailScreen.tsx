@@ -15,6 +15,7 @@ import {
   shareText
 } from '#entities/ranking'
 import { TitleBox } from '#shared/ui/TitleBox'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import {
   contentWeeks,
   fameBandChart,
@@ -229,13 +230,15 @@ function ContentHead({
         <h2 className="screen-title">{place.group.name}</h2>
       </div>
       {place.choice !== null && (
-        <ChipGroup
-          aria-label="단계"
-          items={choices}
-          value={place.choice.slug}
-          size="md"
-          onValueChange={onStageSelect}
-        />
+        <SegmentedChips>
+          <ChipGroup
+            aria-label="단계"
+            items={choices}
+            value={place.choice.slug}
+            size="md"
+            onValueChange={onStageSelect}
+          />
+        </SegmentedChips>
       )}
       {week !== undefined && (
         <dl className="ml-auto flex gap-6">
@@ -450,19 +453,23 @@ function ScoreBandPanel({
       name={`장비 점수 구간별 ${metricLabel}`}
       controls={
         <>
-          <ChipGroup
-            aria-label="구간 값"
-            items={SCORE_BAND_METRIC_CHOICES}
-            value={metric}
-            onValueChange={setMetric}
-          />
-          {choices.length > 1 && (
+          <SegmentedChips>
             <ChipGroup
-              aria-label="점수 종류"
-              items={choices}
-              value={kind}
-              onValueChange={setKind}
+              aria-label="구간 값"
+              items={SCORE_BAND_METRIC_CHOICES}
+              value={metric}
+              onValueChange={setMetric}
             />
+          </SegmentedChips>
+          {choices.length > 1 && (
+            <SegmentedChips>
+              <ChipGroup
+                aria-label="점수 종류"
+                items={choices}
+                value={kind}
+                onValueChange={setKind}
+              />
+            </SegmentedChips>
           )}
         </>
       }
