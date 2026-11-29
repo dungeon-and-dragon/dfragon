@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { useLabItems } from './api/useLabItems'
+import { goldText } from './gold-text'
 import { LabItemTable } from './LabItemTable'
 import { LabTabs } from '#widgets/lab-tabs'
 import {
@@ -23,8 +24,6 @@ const ROLE_CHOICES = [
 const TIER_CHOICES = LAB_ITEM_TIERS.map((tier) => ({ value: tier, label: tier }))
 
 const ACCESSORY_TITLE = '칭호, 크리쳐, 오라'
-
-const integer = new Intl.NumberFormat('ko-KR')
 
 type Filters = Readonly<{
   role: EnchantRole
@@ -64,7 +63,7 @@ function FilterChips({
       {goldTotal !== null && (
         <p className="m-0 ml-auto tabular-nums">
           <span className="text-fg-muted">총 구매 가격 </span>
-          <b>{integer.format(goldTotal)}</b>
+          <b>{goldText(goldTotal)}</b>
         </p>
       )}
     </div>
