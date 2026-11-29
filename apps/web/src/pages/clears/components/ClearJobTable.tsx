@@ -23,6 +23,7 @@ import {
   jobMetricTickOf
 } from '#pages/clears/clear-scores'
 import { useChoice } from '#pages/clears/hooks/useChoice'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { Panel } from './ClearPanel'
 
 const VISIBLE_JOB_COUNT = 10
@@ -61,14 +62,18 @@ export function ClearJobTable({ jobs }: { jobs: readonly ClearJob[] }): React.JS
       controls={
         <>
           {metricChoices.length > 0 && (
-            <ChipGroup
-              aria-label="분포"
-              items={metricChoices}
-              value={metric}
-              onValueChange={setMetric}
-            />
+            <SegmentedChips>
+              <ChipGroup
+                aria-label="분포"
+                items={metricChoices}
+                value={metric}
+                onValueChange={setMetric}
+              />
+            </SegmentedChips>
           )}
-          <ChipGroup aria-label="정렬" items={JOB_SORTS} value={sort} onValueChange={setSort} />
+          <SegmentedChips>
+            <ChipGroup aria-label="정렬" items={JOB_SORTS} value={sort} onValueChange={setSort} />
+          </SegmentedChips>
         </>
       }
     >
