@@ -37,7 +37,7 @@ export function AdventureTabsForm({
       refreshing={refreshing}
       refreshDisabled={coolingDown}
       onRefresh={handleRefresh}
-      className="px-4 py-2 max-sm:w-full max-sm:border-t max-sm:border-line"
+      className="px-4 max-sm:w-full max-sm:border-t max-sm:border-line max-sm:py-2"
     />
   )
 }
