@@ -15,7 +15,7 @@ export function AdventureTabs({
   return (
     <div
       ref={ref}
-      className="section sticky top-0 z-sticky flex flex-wrap items-center gap-x-4 bg-canvas pt-2 pb-0"
+      className="section sticky top-0 z-sticky flex flex-wrap items-center gap-x-4 bg-canvas py-0"
     >
       <nav aria-label="모험단" className="tabs min-w-0 grow px-1">
         <Link
