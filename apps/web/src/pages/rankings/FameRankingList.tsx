@@ -32,11 +32,13 @@ function setColumnOf(catalog: OathCatalog | null): CharacterTableDetail<RankedCh
 export function FameRankingList({
   filter,
   setLabel,
-  catalog
+  catalog,
+  onSortChange
 }: {
   filter: FameRankingFilter
   setLabel: string | null
   catalog: OathCatalog | null
+  onSortChange: (column: SortedColumn) => void
 }): React.JSX.Element {
   const name = rankingName(filter, setLabel)
   const sortedBy: SortedColumn = filter.sort !== undefined ? 'score' : 'fame'
@@ -62,6 +64,7 @@ export function FameRankingList({
         filter={filter}
         catalog={catalog}
         sortedBy={sortedBy}
+        onSortChange={onSortChange}
       />
     </ListBox>
   )
@@ -70,11 +73,13 @@ export function FameRankingList({
 function RankingPages({
   filter,
   catalog,
-  sortedBy
+  sortedBy,
+  onSortChange
 }: {
   filter: FameRankingFilter
   catalog: OathCatalog | null
   sortedBy: SortedColumn
+  onSortChange: (column: SortedColumn) => void
 }): React.JSX.Element {
   const [page, setPage] = useState(1)
   const result = useFameRanking(filter, page)
@@ -97,6 +102,7 @@ function RankingPages({
         ranked={false}
         scorePlacement="column"
         sortedBy={sortedBy}
+        onSortChange={onSortChange}
         trailing={waiting ? skeletonRows : undefined}
       />
     )

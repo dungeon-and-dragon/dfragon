@@ -11,6 +11,7 @@ import {
   useSetStats
 } from '#entities/ranking'
 import { type OathCatalog, useOathCatalog } from '#entities/catalog'
+import type { SortedColumn } from '#widgets/character-table'
 import { FameRankingList } from './FameRankingList'
 import {
   type FilterRow,
@@ -29,6 +30,14 @@ import { criterionFilterOf, rangeOfFilter, type SearchRange } from './search-ran
 
 // 세트 셀렉트 목록은 전체 직업 세트 통계에서 읽어, 직업을 바꿔도 같은 목록을 쓴다.
 const ALL_JOBS = {}
+
+function sortOfColumn(column: SortedColumn): ScoreSort | undefined {
+  if (column === 'fame') {
+    return undefined
+  }
+
+  return 'equipmentScore'
+}
 
 function loadedValue<Value>(result: LoadedResult<Value>): Value | null {
   if (result.status !== 'success') {
@@ -82,6 +91,15 @@ export function RankingsScreen({
     onFilterChange({ ...filter, ...criterionFilter })
   }
 
+  // 이미 그 기준이면 넣어 둔 범위를 지우지 않게 그대로 둔다.
+  function sortByColumn(column: SortedColumn): void {
+    const next = sortOfColumn(column)
+
+    if (next !== sort) {
+      changeSort(next)
+    }
+  }
+
   function changeItems(next: readonly string[]): void {
     onFilterChange({ ...filter, itemIds: next })
   }
@@ -133,7 +151,12 @@ export function RankingsScreen({
         onReset={resetFilter}
         rows={rows}
       />
-      <FameRankingList filter={filter} setLabel={setLabel} catalog={catalog} />
+      <FameRankingList
+        filter={filter}
+        setLabel={setLabel}
+        catalog={catalog}
+        onSortChange={sortByColumn}
+      />
     </div>
   )
 }
