@@ -7,7 +7,6 @@ import {
   BEST_AVATAR_PRESET
 } from '#pages/character-simulator/model/simulator-avatar'
 import {
-  blackFangConversionOf,
   draftOf,
   equipmentSetIdOf,
   type SimulatorChanges,
@@ -43,7 +42,6 @@ import {
 import type { SimulatorTarget } from '#pages/character-simulator/model/simulator-target'
 import { useOathIconOf } from '#pages/character-simulator/model/useOathIconOf'
 import {
-  ConversionPriceLine,
   EnchantControl,
   EquipmentTuneControl,
   ItemControl,
@@ -198,7 +196,6 @@ function EquipmentEditor({
   const draft = draftOf(slot, changes)
   const choice = variantChoiceOf(slot, draft.variantId)
   const tuneLimit = tuneLimitOf(slot, draft.variantId)
-  const conversion = blackFangConversionOf(slot, draft.variantId)
 
   function changeSlot(next: Partial<SlotDraft>): void {
     actions.onChange(slot, next)
@@ -208,7 +205,6 @@ function EquipmentEditor({
     <Fields>
       <Field label="장비">
         <ItemControl slot={slot} slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
-        {conversion !== null && <ConversionPriceLine itemName={conversion} />}
       </Field>
       {tuneLimit > 0 && (
         <Field label="조율">
