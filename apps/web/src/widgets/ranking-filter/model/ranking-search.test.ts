@@ -122,13 +122,14 @@ it('세트 통계 주소는 직업, 전직, 역할, 표본만 읽고 세트 값�
       jobId: job.jobId,
       jobGrowId: grow.jobGrowId,
       equipmentSetId: 'set-1',
-      sample: 'fame'
+      sample: 'top'
     })
-  ).toEqual({ jobId: job.jobId, jobGrowId: grow.jobGrowId, sample: 'fame' })
+  ).toEqual({ jobId: job.jobId, jobGrowId: grow.jobGrowId, sample: 'top' })
 })
 
-it('세트 통계 주소의 기본 표본인 전체와 모르는 표본은 표본 없이 읽는다', () => {
-  expect(parseSetStatsSearch({ sample: 'all' })).toEqual({})
+it('세트 통계 주소의 기본 표본인 명성과 모르는 표본은 표본 없이 읽고 전체는 남긴다', () => {
+  expect(parseSetStatsSearch({ sample: 'fame' })).toEqual({})
+  expect(parseSetStatsSearch({ sample: 'all' })).toEqual({ sample: 'all' })
   expect(parseSetStatsSearch({ sample: 'top500' })).toEqual({})
   expect(parseSetStatsSearch({ sample: 'top' })).toEqual({ sample: 'top' })
 })
