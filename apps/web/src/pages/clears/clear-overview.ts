@@ -185,22 +185,6 @@ export function contentCards(contents: readonly ClearContent[], weekStart: strin
   })
 }
 
-export type RatePeriod = 'quarter' | 'half' | 'year' | 'all'
-
-export const RATE_PERIODS: readonly { period: RatePeriod; label: string }[] = [
-  { period: 'quarter', label: '3개월' },
-  { period: 'half', label: '6개월' },
-  { period: 'year', label: '1년' },
-  { period: 'all', label: '전체' }
-]
-
-const PERIOD_WEEKS: Readonly<Record<RatePeriod, number>> = {
-  quarter: 13,
-  half: 26,
-  year: 52,
-  all: Number.POSITIVE_INFINITY
-}
-
 const AXIS_STEP = 4
 
 function axisTickOf(count: number): (weekStart: string, index: number) => string | null {
@@ -219,13 +203,9 @@ export type RateChart = Readonly<{ x: ChartX[]; series: LineSeries[] }>
 export function clearRateChart(
   contents: readonly ClearContent[],
   weeks: readonly OverviewWeek[],
-  weekStart: string,
-  period: RatePeriod
+  weekStart: string
 ): RateChart {
-  const shown = weeks
-    .filter((week) => week.weekStart <= weekStart)
-    .slice(-PERIOD_WEEKS[period])
-    .map((week) => week.weekStart)
+  const shown = weeks.filter((week) => week.weekStart <= weekStart).map((week) => week.weekStart)
   const tickOf = axisTickOf(shown.length)
   const x = shown.map((start, index) => {
     const title = weekRangeText(start)
