@@ -230,8 +230,8 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   expect(requestedSearches().toSorted()).toEqual(
     [
       `/stats/skills?${first}`,
-      `/stats/sets?${first}&sample=all`,
-      `/stats/items?${first}&sample=all`,
+      `/stats/sets?${first}&sample=fame`,
+      `/stats/items?${first}&sample=fame`,
       `/stats/skills?${second}`,
       `/stats/sets?${second}&sample=top`,
       `/stats/items?${second}&sample=top`
@@ -239,8 +239,8 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   )
 
   const skillStatsKey = skillStatsQuery({ ...firstFilter, role: null }).queryKey
-  const setStatsKey = setStatsQuery(firstFilter).queryKey
-  const itemStatsKey = itemStatsQuery(firstFilter).queryKey
+  const setStatsKey = setStatsQuery({ ...firstFilter, sample: 'fame' }).queryKey
+  const itemStatsKey = itemStatsQuery({ ...firstFilter, sample: 'fame' }).queryKey
   expect(queryClient.getQueryData(skillStatsKey)).toBeDefined()
   expect(queryClient.getQueryData(setStatsKey)).toBeDefined()
   expect(queryClient.getQueryData(itemStatsKey)).toBeDefined()

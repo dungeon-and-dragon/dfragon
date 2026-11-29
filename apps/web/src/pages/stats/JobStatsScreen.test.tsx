@@ -87,6 +87,12 @@ function chip(label: string): HTMLButtonElement | undefined {
   return chips().find((button) => button.textContent === label)
 }
 
+function sampleChipLabels(): string[] {
+  const group = container.querySelector('[aria-label="표본"]')
+
+  return [...(group?.querySelectorAll('button') ?? [])].map((button) => button.textContent ?? '')
+}
+
 function pressedChips(): string[] {
   return chips()
     .filter((button) => button.hasAttribute('data-pressed'))
@@ -228,9 +234,9 @@ it('주소에 고른 직업이 없으면 귀검사(남) 웨펀마스터를 고�
   await vi.waitFor(() => expect(container.querySelector('[aria-label="스킬 창"]')).not.toBeNull())
   const weaponMaster = `?jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`
   expect(skillRequests()).toEqual([weaponMaster])
-  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=all`])
-  expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=all`])
-  expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '전체'])
+  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
+  expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
+  expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '명성 117,014 이상'])
   expect(chip('직업 전체')).toBeUndefined()
   expect(chip('전직 전체')).toBeUndefined()
 })
@@ -246,7 +252,7 @@ it('주소에 직업만 있으면 그 직업의 첫 전직 통계를 받고, 다
   await vi.waitFor(() =>
     expect(skillRequests()).toEqual([`?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}`])
   )
-  expect(pressedChips()).toEqual([job!.name, job!.grows[0]!.name, '전체'])
+  expect(pressedChips()).toEqual([job!.name, job!.grows[0]!.name, '명성 117,014 이상'])
 
   await act(async () => chip(nextJob!.name)?.click())
 
@@ -480,8 +486,13 @@ it('표본 칩은 조합과 무기 요청의 표본만 바꾸고 스킬 통계 �
   expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=top`])
   expect(skillRequests()).toEqual([weaponMaster])
   expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '상위 500명'])
+  expect(sampleChipLabels()).toEqual(['명성 117,014 이상', '상위 500명', '전체'])
 
   await act(async () => chip('전체')?.click())
+
+  expect(onFilterChange).toHaveBeenLastCalledWith({ ...WEAPON_MASTER_FILTER, sample: 'all' })
+
+  await act(async () => chip('명성 117,014 이상')?.click())
 
   expect(onFilterChange).toHaveBeenLastCalledWith({ ...WEAPON_MASTER_FILTER, sample: undefined })
 })

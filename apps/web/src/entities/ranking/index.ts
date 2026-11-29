@@ -43,7 +43,12 @@ export {
   WEAPON_SLOT
 } from './model/item-stats'
 export type { ItemCount, ItemStats } from './model/item-stats'
-export { characterStatsSchema, evolutionsQueryText, SCORE_SORTS } from './model/ranking-stats'
+export {
+  characterStatsSchema,
+  DEFAULT_SET_SAMPLE,
+  evolutionsQueryText,
+  SCORE_SORTS
+} from './model/ranking-stats'
 export type {
   CharacterStats,
   FameRanking,
