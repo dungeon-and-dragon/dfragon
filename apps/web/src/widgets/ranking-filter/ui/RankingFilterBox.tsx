@@ -1,6 +1,5 @@
 import { Button, ImageChipGroup, type ImageChipGroupItem } from '@dfragon/ui'
-import { type ReactNode, useId } from 'react'
-import { ChoiceSelect } from '#shared/ui/ChoiceField'
+import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { RANKING_JOBS, type RankingGrow, type RankingJob } from '#entities/character'
 import type { FameRankingFilter } from '#entities/ranking'
 import { growSprite, jobSprite, roleBadgeSprite } from '#widgets/ranking-filter/lib/job-sprites'
@@ -12,6 +11,10 @@ const FILTER_BOX =
 // 600px 미만에서는 라벨을 고르는 줄 위에 작은 글자로 둔다.
 const FILTER_ROW = 'flex items-start gap-4 max-sm:flex-col max-sm:gap-1'
 const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto'
+// 768px 미만에서는 칩을 한 줄로 두고 가로로 넘긴다. 넘기는 상자가 고른 칩의 바깥선을 자르지 않도록 위아래 여백을 두고,
+// 600px 미만에서는 줄이 구획 양끝까지 이어지도록 좌우 여백만큼 넓힌다.
+const IMAGE_CHIP_FIELD =
+  'min-w-0 flex-1 max-md:[&_.image-chip-group]:flex-nowrap max-md:[&_.image-chip-group]:overflow-x-auto max-md:[&_.image-chip-group]:[scrollbar-width:none] max-md:[&_.image-chip-group]:-my-1 max-md:[&_.image-chip-group]:py-1 max-md:[&_.image-chip-group]:px-1 max-sm:-mx-4 max-sm:self-stretch max-sm:[&_.image-chip-group]:px-4'
 // 칩 묶음의 값은 문자열이라 직업은 jobId, 전직은 jobGrowId와 역할을 이은 키로 고른다.
 const ALL = 'all'
 
@@ -165,7 +168,6 @@ export function RankingFilterBox({
           직업
         </h2>
         <ImageChoiceField
-          label="직업"
           labelId={jobLabelId}
           items={growRequired ? JOB_CHOICES : JOB_ITEMS}
           value={job?.jobId ?? ALL}
@@ -178,8 +180,9 @@ export function RankingFilterBox({
           <h2 id={growLabelId} className={FILTER_LABEL}>
             전직
           </h2>
+          {/* 직업마다 전직 줄을 새로 그려, 앞 직업에서 넘긴 위치가 남지 않게 한다. */}
           <ImageChoiceField
-            label="전직"
+            key={job.jobId}
             labelId={growLabelId}
             items={growItems(job, growRequired)}
             value={growValue}
@@ -201,46 +204,62 @@ export function RankingFilterBox({
   )
 }
 
-// 그림 칩에는 전체 칩을 두지 않고, 고른 칩을 다시 눌러 풀면 전체를 고른 것으로 본다. 선택 상자는 전체 항목을 그대로 둔다.
+// 그림 칩에는 전체 칩을 두지 않고, 고른 칩을 다시 눌러 풀면 전체를 고른 것으로 본다.
 function ImageChoiceField({
-  label,
   labelId,
   items,
   value,
   onValueChange
 }: {
-  label: string
   labelId: string
   items: readonly ImageChipGroupItem<string>[]
   value: string
   onValueChange: (value: string) => void
 }): React.JSX.Element {
   const hasAll = items.some((item) => item.value === ALL)
+  const fieldRef = useRef<HTMLDivElement>(null)
+
+  const chips = items.filter((item) => item.value !== ALL)
+  const pressedIndex = chips.findIndex((item) => item.value === value)
+
+  // 주소로 들어오거나 직업을 바꿔 고른 칩이 한 줄 밖에 있으면 가운데로 넘긴다. 창을 함께 움직이지 않도록 scrollIntoView 대신 줄만 넘긴다.
+  useEffect(() => {
+    const group = fieldRef.current?.querySelector<HTMLElement>('.image-chip-group')
+    const pressed = group?.children[pressedIndex]
+
+    if (group == null || pressed === undefined) {
+      return
+    }
+
+    const chip = pressed.getBoundingClientRect()
+    const strip = group.getBoundingClientRect()
+
+    if (chip.left < strip.left || chip.right > strip.right) {
+      group.scrollLeft += chip.left - strip.left - (strip.width - chip.width) / 2
+    }
+  }, [pressedIndex])
 
   function changeChip(next: string | null): void {
     onValueChange(next ?? ALL)
   }
 
   return (
-    <>
-      <div className="max-md:hidden">
-        <ImageChipGroup
-          aria-labelledby={labelId}
-          items={items.filter((item) => item.value !== ALL)}
-          value={value === ALL ? null : value}
-          onValueChange={changeChip}
-          deselectable={hasAll}
-        />
-      </div>
-      <ChoiceSelect label={label} items={items} value={value} onValueChange={onValueChange} />
-    </>
+    <div ref={fieldRef} className={IMAGE_CHIP_FIELD}>
+      <ImageChipGroup
+        aria-labelledby={labelId}
+        items={chips}
+        value={value === ALL ? null : value}
+        onValueChange={changeChip}
+        deselectable={hasAll}
+      />
+    </div>
   )
 }
 
-// 그림 칩 화면에서는 직업을 고를 때 전직 줄이 생기며 아래 내용이 밀리지 않도록 칩 한 줄 높이를 미리 비워 둔다.
+// 직업을 고를 때 전직 줄이 생기며 아래 내용이 밀리지 않도록 칩 한 줄 높이를 미리 비워 둔다.
 function GrowRowPlaceholder(): React.JSX.Element {
   return (
-    <div aria-hidden className="invisible max-md:hidden">
+    <div aria-hidden className="invisible">
       <span className="image-chip box-border" />
     </div>
   )

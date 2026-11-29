@@ -30,7 +30,7 @@ export function ChoiceField({
   )
 }
 
-export function ChoiceSelect({
+function ChoiceSelect({
   label,
   items,
   value,
