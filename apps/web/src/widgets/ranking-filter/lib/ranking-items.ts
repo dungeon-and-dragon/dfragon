@@ -1,4 +1,10 @@
-import { type ItemStats, itemSlotName, SKILL_LEVEL_SLOTS, WEAPON_SLOT } from '#entities/ranking'
+import {
+  type ItemStats,
+  itemSlotName,
+  mergePrefixedWeapons,
+  SKILL_LEVEL_SLOTS,
+  WEAPON_SLOT
+} from '#entities/ranking'
 import { ITEM_FILTER_LIMIT } from '#shared/config/ranking'
 import type { SetChoice } from './ranking-sets'
 
@@ -18,6 +24,8 @@ export type ItemChoices = Readonly<{
 }>
 
 const NO_CHOICES: ItemChoices = { weapons: [], weaponGroups: [], uniqueGroups: [] }
+
+const SHOWN_WEAPON_RARITY = '태초'
 
 type WeaponCount = ItemStats['slots'][number]['items'][number]
 
@@ -52,7 +60,7 @@ function byCountDesc(a: { count: number }, b: { count: number }): number {
 }
 
 /**
- * 무기는 많이 낀 순 전체이고, 직업을 고르지 않아 무기가 많을 때는 종류별로 묶는다.
+ * 무기는 태초 등급만, 접두사만 다른 무기를 합쳐 많이 낀 순이고, 직업을 고르지 않아 무기가 많을 때는 종류별로 묶는다.
  * 유일 장비는 부위별로 묶은 많이 낀 순 전체다. 칭호, 크리쳐, 무기 아바타는 유일 장비가 아니라 넣지 않는다.
  */
 export function itemChoicesOf(stats: ItemStats | null, groupByType: boolean): ItemChoices {
@@ -60,9 +68,9 @@ export function itemChoicesOf(stats: ItemStats | null, groupByType: boolean): It
     return NO_CHOICES
   }
 
-  const sorted = (stats.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []).toSorted(
-    byCountDesc
-  )
+  const weaponCounts = stats.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []
+  const shownWeapons = weaponCounts.filter(({ rarity }) => rarity === SHOWN_WEAPON_RARITY)
+  const sorted = mergePrefixedWeapons(shownWeapons).toSorted(byCountDesc)
   const weapons = sorted.map(choiceOf)
   const weaponGroups = groupByType ? groupedByType(sorted) : [{ label: null, choices: weapons }]
   const uniqueGroups = stats.slots.flatMap(({ slotId, items }) => {

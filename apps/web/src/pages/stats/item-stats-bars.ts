@@ -1,7 +1,7 @@
 import type { BarSeries } from '#shared/ui/chart/BarLineChart'
 import type { ChartX } from '#shared/ui/chart/plot-layout'
 import type { Bar } from '#shared/ui/chart/RowBars'
-import { type ItemCount, type ItemStats, WEAPON_SLOT } from '#entities/ranking'
+import { type ItemStats, mergePrefixedWeapons, WEAPON_SLOT } from '#entities/ranking'
 import type { SetStatsFilter } from '#entities/ranking'
 import { rankingLink, shareOf } from './set-stats-bars'
 
@@ -10,37 +10,9 @@ const ALL_JOBS_WEAPON_LIMIT = 10
 const OTHER_WEAPONS = '그 밖'
 // 비율은 소수 한 자리로 보이므로, 0.0%로 반올림되는 무기는 막대를 두지 않는다.
 const MIN_SHOWN_WEAPON_SHARE = 0.05
-// 접두사가 붙은 무기는 성능이 같은 다른 아이템 ID라, 접두사를 뗀 이름의 무기와 한 막대로 센다.
-const MERGED_WEAPON_PREFIXES = ['검은 질병의 ', '억압 - ']
-
-function prefixOf(name: string): string | undefined {
-  return MERGED_WEAPON_PREFIXES.find((prefix) => name.startsWith(prefix))
-}
 
 export function byCountDesc(a: { count: number }, b: { count: number }): number {
   return b.count - a.count
-}
-
-// 랭킹 필터의 itemIds는 모두 낀 캐릭터만 거르므로, 합친 막대는 접두사 없는 무기의 itemId로 잇는다.
-export function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[] {
-  const merged = new Map<string, ItemCount>()
-
-  for (const weapon of weapons) {
-    const prefix = prefixOf(weapon.name)
-    const prefixed = prefix !== undefined
-    const name = prefixed ? weapon.name.slice(prefix.length) : weapon.name
-    const current = merged.get(name)
-
-    if (current === undefined) {
-      merged.set(name, { ...weapon, name })
-      continue
-    }
-
-    const itemId = prefixed ? current.itemId : weapon.itemId
-    merged.set(name, { ...current, itemId, count: current.count + weapon.count })
-  }
-
-  return [...merged.values()]
 }
 
 export type ItemBar = Bar & Readonly<{ itemId: string | null }>

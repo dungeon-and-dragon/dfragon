@@ -1,3 +1,4 @@
+import { baseWeaponName } from '@dfragon/lib'
 import { z } from 'zod'
 
 export const WEAPON_SLOT = 'WEAPON'
@@ -23,6 +24,8 @@ export const itemStatsSchema = z
             name: z.string(),
             // Neople itemTypeDetail(무기는 도, 낫 같은 종류)이고, 모르면 null이다.
             typeDetail: z.string().nullable(),
+            // 아이템 사전의 등급(태초, 에픽 등)이고, 사전에 없으면 null이다.
+            rarity: z.string().nullable(),
             count
           })
         )
@@ -36,6 +39,29 @@ export const itemStatsSchema = z
 export type ItemStats = z.infer<typeof itemStatsSchema>
 export type ItemSlot = ItemStats['slots'][number]
 export type ItemCount = ItemSlot['items'][number]
+
+// 같은 이름이어도 종류나 등급이 다른 무기가 있어, 접두사를 뗀 이름과 종류, 등급이 모두 같을 때만 합친다.
+// 랭킹 필터는 어느 itemId로도 묶음 전체를 찾지만, 통계 막대와 셀렉트가 같은 값을 쓰도록 접두사 없는 무기의 itemId로 잇는다.
+export function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[] {
+  const merged = new Map<string, ItemCount>()
+
+  for (const weapon of weapons) {
+    const name = baseWeaponName(weapon.name)
+    const prefixed = name !== weapon.name
+    const key = JSON.stringify([name, weapon.typeDetail, weapon.rarity])
+    const current = merged.get(key)
+
+    if (current === undefined) {
+      merged.set(key, { ...weapon, name })
+      continue
+    }
+
+    const itemId = prefixed ? current.itemId : weapon.itemId
+    merged.set(key, { ...current, itemId, count: current.count + weapon.count })
+  }
+
+  return [...merged.values()]
+}
 
 // Neople 장비 응답의 부위 이름(slotName)이다. 아이템 통계 응답에는 부위 id만 온다.
 const SLOT_NAMES: Readonly<Record<string, string>> = {
