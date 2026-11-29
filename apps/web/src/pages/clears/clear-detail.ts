@@ -152,7 +152,6 @@ export type Figure = Readonly<{ label: string; value: string }>
 export type SplitRow = Readonly<{
   key: string
   label: string
-  total: string
   segments: SplitSegment[]
 }>
 
@@ -164,12 +163,6 @@ export type SplitCard = Readonly<{
 
 function segment(key: string, name: string, value: number, color: string): SplitSegment {
   return { key, name, value, color, textColor: 'var(--color-fg)' }
-}
-
-function splitRow(key: string, label: string, segments: SplitSegment[]): SplitRow {
-  const total = integer.format(segments.reduce((sum, { value }) => sum + value, 0))
-
-  return { key, label, total, segments }
 }
 
 function legendOf(segments: readonly SplitSegment[]): LegendItem[] {
@@ -195,15 +188,18 @@ export function weekOverWeekCard(
   const leftSegment = segment('left', '이탈', left.cleared, 'var(--color-chart-8)')
   const returnedSegment = segment('returned', '복귀', returned.cleared, 'var(--color-chart-3)')
   const firstSegment = segment('first', '신규', first.cleared, 'var(--color-chart-1)')
-  const previous = splitRow('previous', previousWeekText(weekStart, releasedAt), [
-    bothSegment,
-    leftSegment
-  ])
-  const current = splitRow('current', weekNumberText(weekStart, releasedAt), [
-    bothSegment,
-    returnedSegment,
-    firstSegment
-  ])
+  const previousLabel = previousWeekText(weekStart, releasedAt)
+  const previous: SplitRow = {
+    key: 'previous',
+    label: previousLabel,
+    segments: [bothSegment, leftSegment]
+  }
+  const currentLabel = weekNumberText(weekStart, releasedAt)
+  const current: SplitRow = {
+    key: 'current',
+    label: currentLabel,
+    segments: [bothSegment, returnedSegment, firstSegment]
+  }
   const legend = legendOf([bothSegment, leftSegment, returnedSegment, firstSegment])
 
   return { figures, rows: [previous, current], legend }

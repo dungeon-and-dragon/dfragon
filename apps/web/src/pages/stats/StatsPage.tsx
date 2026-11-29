@@ -126,7 +126,6 @@ function JobFameBox({ chart }: { chart: JobFameChart }): React.JSX.Element {
         formats={JOB_FAME_FORMATS}
         height={JOB_FAME_CHART_HEIGHT}
         narrowStep={JOB_FAME_NARROW_STEP}
-        toggleable
         sortByTotal
         barShares
       />
