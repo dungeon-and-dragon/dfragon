@@ -10,32 +10,14 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { goldText } from './gold-text'
 import { Tooltip } from '@dfragon/ui'
 import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
-import type { LabItemCategory } from '@dfragon/lib/lab-items'
 import type { LabCurrencyCost, LabItem } from './api/useLabItems'
-import type { EnchantRole, LabCategoryRows } from './lab-tables'
-
-const CATEGORY_NAMES: Readonly<Record<LabItemCategory, string>> = {
-  WEAPON: '무기',
-  JACKET: '상의',
-  SHOULDER: '머리어깨',
-  PANTS: '하의',
-  WAIST: '벨트',
-  SHOES: '신발',
-  AMULET: '목걸이',
-  WRIST: '팔찌',
-  RING: '반지',
-  SUPPORT: '보조장비',
-  MAGIC_STON: '마법석',
-  EARRING: '귀걸이',
-  TITLE: '칭호',
-  CREATURE: '크리쳐',
-  AURA: '오라'
-}
+import { CATEGORY_NAMES, type EnchantRole, type LabCategoryRows } from './lab-tables'
 
 // 위 행과 합친 칸 아래의 행에서는 이 칸이 행의 첫 칸이 되어 표의 첫 칸 여백(16px)을 받으므로 다른 칸의 여백으로 되돌린다.
 const MERGED_ROW_CELL = 'pl-3'
 // 표의 마지막 행만 밑줄을 지우므로, 마지막 부위를 합친 칸은 앞 행에 있어 밑줄이 홀로 남는다.
 const LAST_ROW_CELL = 'border-b-0'
+const WIDE_ONLY = 'max-sm:hidden'
 
 const integer = new Intl.NumberFormat('ko-KR')
 
@@ -52,35 +34,39 @@ export function LabItemTable({
   itemLabel,
   rows,
   role,
-  withFame = false
+  withFame = false,
+  tierOnNarrow = true
 }: {
   categoryLabel: string
   itemLabel: string
   rows: readonly LabCategoryRows[]
   role?: EnchantRole
   withFame?: boolean
+  tierOnNarrow?: boolean
 }): React.JSX.Element {
+  const tierClass = tierOnNarrow ? '' : WIDE_ONLY
+
   return (
     <div className="table-scroll">
-      <table className="table table-fixed table-wide">
+      <table className="table table-fixed table-wide max-sm:min-w-0">
         <colgroup>
-          <col className="w-[120px]" />
-          <col className="w-[120px]" />
+          <col className="w-[120px] max-sm:w-[80px]" />
+          <col className={`w-[120px] max-sm:w-[72px] ${tierClass}`} />
           <col />
-          {withFame && <col className="w-[100px]" />}
-          <col className="w-[160px]" />
+          {withFame && <col className={`w-[100px] ${WIDE_ONLY}`} />}
+          <col className="w-[160px] max-sm:w-[128px]" />
         </colgroup>
         <thead>
           <tr>
             <th scope="col" className="text-center">
               {categoryLabel}
             </th>
-            <th scope="col" className="text-center">
+            <th scope="col" className={`text-center ${tierClass}`}>
               등급
             </th>
             <th scope="col">{itemLabel}</th>
             {withFame && (
-              <th scope="col" className="table-num">
+              <th scope="col" className={`table-num ${WIDE_ONLY}`}>
                 명성
               </th>
             )}
@@ -110,7 +96,7 @@ export function LabItemTable({
                   {itemIndex === 0 && (
                     <td
                       rowSpan={items.length}
-                      className={`${MERGED_ROW_CELL} text-center text-fg-muted`}
+                      className={`${MERGED_ROW_CELL} text-center text-fg-muted ${tierClass}`}
                     >
                       {tier}
                     </td>
@@ -118,7 +104,9 @@ export function LabItemTable({
                   <td className={MERGED_ROW_CELL}>
                     <LabItemName item={item} others={others} role={role} />
                   </td>
-                  {withFame && <td className="table-num">{integerText(item.fame)}</td>}
+                  {withFame && (
+                    <td className={`table-num ${WIDE_ONLY}`}>{integerText(item.fame)}</td>
+                  )}
                   <td className="table-num font-semibold">
                     <LabItemPrice item={item} />
                   </td>
