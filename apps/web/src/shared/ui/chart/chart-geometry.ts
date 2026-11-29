@@ -71,6 +71,22 @@ export function valuedSpan(valued: readonly boolean[]): Readonly<{ start: number
   return { start, end }
 }
 
+export type AxisMap = Readonly<{ slope: number; offset: number }>
+
+export function axisRewind(
+  previous: AxisMap,
+  current: AxisMap
+): Readonly<{ scale: number; shift: number }> {
+  if (previous.slope === 0 || current.slope === 0) {
+    return { scale: 1, shift: 0 }
+  }
+
+  const scale = previous.slope / current.slope
+  const shift = previous.offset - scale * current.offset
+
+  return { scale, shift }
+}
+
 export function lastDefined(values: readonly (number | null)[]): Point | undefined {
   return definedRuns(values).at(-1)?.at(-1)
 }

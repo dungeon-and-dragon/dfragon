@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   alignedScale,
+  axisRewind,
   boxPlotScale,
   curvePath,
   definedRuns,
@@ -80,6 +81,18 @@ it('valuedSpan은 값이 있는 첫 칸부터 마지막 칸까지를 주고 값�
   expect(valuedSpan([false, true, false, true, false])).toEqual({ start: 1, end: 4 })
   expect(valuedSpan([true, true])).toEqual({ start: 0, end: 2 })
   expect(valuedSpan([false, false, false])).toEqual({ start: 0, end: 3 })
+})
+
+it('axisRewind는 새 축에 그린 자리를 옛 축의 같은 값 자리로 옮기는 배율과 이동을 주고, 기울기가 0인 축은 그대로 둔다', () => {
+  const previous = { slope: 10, offset: 50 }
+  const current = { slope: 20, offset: -100 }
+
+  const { scale, shift } = axisRewind(previous, current)
+
+  expect(0 * scale + shift).toBe(100)
+  expect(100 * scale + shift).toBe(150)
+  expect(axisRewind({ slope: 0, offset: 3 }, current)).toEqual({ scale: 1, shift: 0 })
+  expect(axisRewind(previous, { slope: 0, offset: 3 })).toEqual({ scale: 1, shift: 0 })
 })
 
 it('lastDefined는 끝에 값이 없어도 마지막으로 값이 있는 칸을 준다', () => {

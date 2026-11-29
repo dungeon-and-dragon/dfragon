@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { LINE_REVEAL, useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { ChartLegend } from './ChartLegend'
 import {
+  type AxisMap,
   curvePath,
   definedRuns,
   lastDefined,
@@ -25,6 +26,7 @@ import {
 import { useChartHover } from './useChartHover'
 import { useLegendToggle } from './useLegendToggle'
 import { useChartSize } from './useChartSize'
+import { useChartZoom } from './useChartZoom'
 
 export type LineSeries = Readonly<{
   key: string
@@ -54,6 +56,7 @@ const X_LABEL_BASELINE = 4
 const Y_TICK_SPACING = 30
 const END_DOT_RADIUS = 4
 const HOVER_DOT_RADIUS = 5
+const ZOOM_CLIP_PAD = 6
 
 type LineChartProps = LineXAxis &
   Readonly<{
@@ -154,6 +157,34 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
   function yOf(value: number): number {
     return positionOf(value, scale, plotBottom, TOP)
   }
+
+  function xMap(): AxisMap {
+    if (timeAxis !== undefined) {
+      const timeSpan = timeAxis.max - timeAxis.min
+      const slope = timeSpan === 0 ? 0 : (right - left) / timeSpan
+      const offset = left - timeAxis.min * slope
+
+      return { slope, offset }
+    }
+
+    const slope = x.length > 1 ? step : 0
+    const offset = left - span.start * slope
+
+    return { slope, offset }
+  }
+
+  function yMap(): AxisMap {
+    const slope = (TOP - plotBottom) / (scale.max - scale.min)
+    const offset = plotBottom - scale.min * slope
+
+    return { slope, offset }
+  }
+
+  const clipId = useId()
+  const toggled = [...toggle.hiddenKeys].toSorted().join('\n')
+  const xAxisMap = xMap()
+  const yAxisMap = yMap()
+  useChartZoom(areaRef, toggled, { x: xAxisMap, y: yAxisMap })
 
   function pointOf({ index, value }: Point): Readonly<{ x: number; y: number }> {
     const pointX = xOf(index)
@@ -258,22 +289,6 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
               {label}
             </text>
           ))}
-          {timeAxis === undefined &&
-            x.map(
-              ({ key, tick }, index) =>
-                tick != null &&
-                shownTicks.has(index) && (
-                  <text
-                    key={key}
-                    x={xOf(index)}
-                    y={size.height - X_LABEL_BASELINE}
-                    textAnchor={anchorOf(index, x.length)}
-                    className={AXIS_TEXT_CLASS}
-                  >
-                    {tick}
-                  </text>
-                )
-            )}
           {crosshairIndex >= 0 && (
             <line
               x1={xOf(crosshairIndex)}
@@ -283,37 +298,71 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
               className="stroke-line-strong stroke-1"
             />
           )}
-          <g data-chart-reveal="">
-            {drawn.flatMap(({ key, color, faded, values }) =>
-              definedRuns(values).map((run) => (
-                <path
-                  key={`${key}-${run[0]?.index}`}
-                  d={curvePath(run.map(pointOf))}
-                  className={`${LINE_CLASS} ${faded ? 'opacity-50' : ''}`}
-                  style={{ stroke: color }}
-                />
-              ))
-            )}
-          </g>
-          {drawn.map(({ key, color, faded, values }) => {
-            const end = lastDefined(values)
-
-            if (end == null) {
-              return null
-            }
-
-            return (
-              <circle
-                key={key}
-                data-chart-end=""
-                cx={xOf(end.index)}
-                cy={yOf(end.value)}
-                r={END_DOT_RADIUS}
-                className={`stroke-canvas stroke-2 ${faded ? 'opacity-50' : ''}`}
-                style={{ fill: color }}
+          <defs>
+            <clipPath id={clipId}>
+              <rect
+                x={left - ZOOM_CLIP_PAD}
+                y={0}
+                width={right - left + ZOOM_CLIP_PAD * 2}
+                height={size.height}
               />
-            )
-          })}
+            </clipPath>
+          </defs>
+          <g clipPath={`url(#${clipId})`}>
+            {timeAxis === undefined &&
+              x.map(
+                ({ key, tick }, index) =>
+                  tick != null &&
+                  shownTicks.has(index) && (
+                    <text
+                      key={key}
+                      data-chart-zoom-x={xOf(index)}
+                      x={xOf(index)}
+                      y={size.height - X_LABEL_BASELINE}
+                      textAnchor={anchorOf(index, x.length)}
+                      className={AXIS_TEXT_CLASS}
+                    >
+                      {tick}
+                    </text>
+                  )
+              )}
+            <g data-chart-reveal="">
+              <g data-chart-zoom="">
+                {drawn.flatMap(({ key, color, faded, values }) =>
+                  definedRuns(values).map((run) => (
+                    <path
+                      key={`${key}-${run[0]?.index}`}
+                      d={curvePath(run.map(pointOf))}
+                      vectorEffect="non-scaling-stroke"
+                      className={`${LINE_CLASS} ${faded ? 'opacity-50' : ''}`}
+                      style={{ stroke: color }}
+                    />
+                  ))
+                )}
+              </g>
+            </g>
+            {drawn.map(({ key, color, faded, values }) => {
+              const end = lastDefined(values)
+
+              if (end == null) {
+                return null
+              }
+
+              return (
+                <circle
+                  key={key}
+                  data-chart-end=""
+                  data-chart-zoom-x={xOf(end.index)}
+                  data-chart-zoom-y={yOf(end.value)}
+                  cx={xOf(end.index)}
+                  cy={yOf(end.value)}
+                  r={END_DOT_RADIUS}
+                  className={`stroke-canvas stroke-2 ${faded ? 'opacity-50' : ''}`}
+                  style={{ fill: color }}
+                />
+              )
+            })}
+          </g>
           {crosshairIndex >= 0 &&
             drawn.map(({ key, color, faded, values }) => {
               const value = values[crosshairIndex]
