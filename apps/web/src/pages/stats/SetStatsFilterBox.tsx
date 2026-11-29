@@ -6,6 +6,7 @@ import {
 } from '@dfragon/lib'
 import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
 import type { FameRankingFilter, SetStatsFilter } from '#entities/ranking'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
 
 const integer = new Intl.NumberFormat('ko-KR')
@@ -44,12 +45,14 @@ export function SetStatsFilterBox({
     {
       label: SAMPLE_LABEL,
       content: (
-        <ChipGroup
-          aria-label={SAMPLE_LABEL}
-          items={SAMPLE_ITEMS}
-          value={filter.sample ?? 'all'}
-          onValueChange={changeSample}
-        />
+        <SegmentedChips>
+          <ChipGroup
+            aria-label={SAMPLE_LABEL}
+            items={SAMPLE_ITEMS}
+            value={filter.sample ?? 'all'}
+            onValueChange={changeSample}
+          />
+        </SegmentedChips>
       )
     }
   ]

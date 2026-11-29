@@ -1,3 +1,4 @@
+import { ChipGroup, ToggleChipGroup } from '@dfragon/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { SegmentedChips } from './SegmentedChips'
@@ -10,10 +11,24 @@ const TIERS = [
 
 type Tier = (typeof TIERS)[number]['value']
 
-function Preview({ initial }: { initial: Tier | null }): React.JSX.Element {
+function TogglePreview({ initial }: { initial: Tier | null }): React.JSX.Element {
   const [value, setValue] = useState<Tier | null>(initial)
 
-  return <SegmentedChips aria-label="등급" items={TIERS} value={value} onValueChange={setValue} />
+  return (
+    <SegmentedChips>
+      <ToggleChipGroup aria-label="등급" items={TIERS} value={value} onValueChange={setValue} />
+    </SegmentedChips>
+  )
+}
+
+function RequiredPreview(): React.JSX.Element {
+  const [value, setValue] = useState<Tier>('end')
+
+  return (
+    <SegmentedChips>
+      <ChipGroup aria-label="등급" items={TIERS} value={value} onValueChange={setValue} />
+    </SegmentedChips>
+  )
 }
 
 const meta = {
@@ -26,9 +41,13 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const 고름: Story = {
-  render: () => <Preview initial="end" />
+  render: () => <TogglePreview initial="end" />
 }
 
 export const 고르지않음: Story = {
-  render: () => <Preview initial={null} />
+  render: () => <TogglePreview initial={null} />
+}
+
+export const 늘하나고름: Story = {
+  render: () => <RequiredPreview />
 }
