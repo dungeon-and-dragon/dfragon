@@ -28,6 +28,8 @@ const TIER_CHOICES = LAB_ITEM_TIERS.map((tier) => ({ value: tier, label: tier })
 
 const ACCESSORY_TITLE = '칭호, 크리쳐, 오라'
 
+const integer = new Intl.NumberFormat('ko-KR')
+
 type Filters = Readonly<{
   role: EnchantRole
   tier: LabItemTier | null
@@ -96,19 +98,18 @@ function GoldTotal({ terms }: { terms: readonly GoldTerm[] }): React.JSX.Element
         <b>{goldText(total)}</b>
       </Tooltip.Trigger>
       <Tooltip.Popup side="bottom" align="end" sideOffset={8}>
-        <dl className="m-0 grid grid-cols-[auto_auto] gap-x-6 gap-y-1 tabular-nums">
+        <dl className="m-0 grid grid-cols-[auto_auto_auto] gap-x-2 gap-y-1 tabular-nums">
           {terms.map(({ category, gold }, index) => (
-            <div key={category} className="col-span-2 grid grid-cols-subgrid">
-              <dt className="text-fg-muted">{CATEGORY_NAMES[category]}</dt>
-              <dd className="m-0 text-right">
-                {index > 0 && '+ '}
-                {goldText(gold)}
-              </dd>
+            <div key={category} className="col-span-3 grid grid-cols-subgrid">
+              <dt className="pr-4 text-fg-muted">{CATEGORY_NAMES[category]}</dt>
+              <dd className="m-0 text-fg-muted">{index > 0 && '+'}</dd>
+              <dd className="m-0 text-right">{integer.format(gold)}</dd>
             </div>
           ))}
-          <div className="col-span-2 grid grid-cols-subgrid border-t border-line pt-1">
-            <dt className="text-fg-muted">총 가격</dt>
-            <dd className="m-0 text-right font-semibold">{goldText(total)}</dd>
+          <div className="col-span-3 grid grid-cols-subgrid border-t border-line pt-1">
+            <dt className="pr-4 text-fg-muted">총 가격</dt>
+            <dd className="m-0" />
+            <dd className="m-0 text-right font-semibold">{integer.format(total)}</dd>
           </div>
         </dl>
       </Tooltip.Popup>
