@@ -98,10 +98,14 @@ function tierChip(label: string): HTMLButtonElement {
   return chipOf('등급', label)
 }
 
-function goldTotalText(): string | undefined {
-  return [...container.querySelectorAll('p')]
-    .find((paragraph) => paragraph.textContent?.startsWith('총 구매 가격'))
-    ?.querySelector('b')?.textContent
+function goldTotal(): HTMLElement | undefined {
+  return [...container.querySelectorAll<HTMLElement>('p')].find((paragraph) =>
+    paragraph.textContent?.startsWith('총 가격')
+  )
+}
+
+function goldTotalText(): string | null | undefined {
+  return goldTotal()?.querySelector('b')?.textContent
 }
 
 it('딜러 마법부여 표는 처음에 종결 줄만 보이고, 최저가 왼쪽에 명성을 보이며, 가격은 쉼표를 넣고 매물이 없으면 -로 보인다', async () => {
@@ -129,7 +133,7 @@ it('딜러 마법부여 표는 처음에 종결 줄만 보이고, 최저가 왼�
   ])
 })
 
-it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 구매 가격은 부위마다 경매장 최저가 하나를 더하며 재화로만 사는 부위는 빼고, 역할을 바꾸면 다시 센다', async () => {
+it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 가격은 부위마다 경매장 최저가 하나를 더하며 재화로만 사는 부위는 빼고, 역할을 바꾸면 다시 센다', async () => {
   await renderLoaded()
 
   // 무기 1,480,000,000 + 상의 268,000,000 + 칭호 95,000,000 + 크리쳐 54,000,000. 오라는 매물이 없다.
@@ -154,7 +158,26 @@ it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 구매 �
   expect(goldTotalText()).toBe('9억 9,400만')
 })
 
-it('고른 등급 칩을 다시 눌러 선택을 풀면 모든 등급의 줄을 보이고 총 구매 가격은 숨긴다', async () => {
+it('총 가격에 마우스를 올리면 더한 부위와 가격을 한 줄씩 보이고 마지막 줄에 총 가격을 보인다', async () => {
+  await renderLoaded()
+
+  await act(async () => {
+    goldTotal()!.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+
+  const lines = [...document.querySelectorAll('dl > div')].map((line) =>
+    [...line.children].map((cell) => cell.textContent)
+  )
+  expect(lines).toEqual([
+    ['무기', '14억 8,000만'],
+    ['상의', '+ 2억 6,800만'],
+    ['칭호', '+ 9,500만'],
+    ['크리쳐', '+ 5,400만'],
+    ['총 가격', '18억 9,700만']
+  ])
+})
+
+it('고른 등급 칩을 다시 눌러 선택을 풀면 모든 등급의 줄을 보이고 총 가격은 숨긴다', async () => {
   await renderLoaded()
 
   await act(async () => tierChip('종결').click())
