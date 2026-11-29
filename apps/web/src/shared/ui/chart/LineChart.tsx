@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { LINE_REVEAL, useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { ChartLegend } from './ChartLegend'
@@ -8,7 +8,8 @@ import {
   lastDefined,
   niceScale,
   type Point,
-  positionOf
+  positionOf,
+  valuedSpan
 } from './chart-geometry'
 import { ChartTooltip, HitList } from './plot-parts'
 import {
@@ -22,6 +23,7 @@ import {
   tickSpanOf
 } from './plot-layout'
 import { useChartHover } from './useChartHover'
+import { useLegendToggle } from './useLegendToggle'
 import { useChartSize } from './useChartSize'
 
 export type LineSeries = Readonly<{
@@ -62,7 +64,6 @@ type LineChartProps = LineXAxis &
     height?: number
     selectedKey?: string
     fitValues?: boolean
-    toggleable?: boolean
   }>
 
 export function LineChart(props: LineChartProps): React.JSX.Element | null {
@@ -76,15 +77,14 @@ export function LineChart(props: LineChartProps): React.JSX.Element | null {
 function LinePlot(props: LineChartProps): React.JSX.Element {
   const {
     label,
-    x,
+    x: givenX,
     series,
     formatTick,
     formatValue,
     height = DEFAULT_HEIGHT,
     timeAxis,
     selectedKey,
-    fitValues = false,
-    toggleable = false
+    fitValues = false
   } = props
   const times = timesOf(props)
   const { hover, show, areaProps } = useChartHover()
@@ -92,9 +92,20 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const hitsRef = useRef(new Map<string, HTMLElement>())
   const size = useChartSize(areaRef, { width: DEFAULT_WIDTH, height })
-  const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(new Set())
   const valued = series.filter(({ values }) => values.some((value) => value != null))
-  const drawn = valued.filter(({ key }) => !hiddenKeys.has(key))
+  const toggle = useLegendToggle(valued.map(({ key }) => key))
+  const shown = valued.filter(({ key }) => !toggle.hiddenKeys.has(key))
+  // timeAxis는 부르는 쪽이 축 범위를 정하므로 좁히지 않는다.
+  const narrowed = toggle.hiddenKeys.size > 0 && timeAxis === undefined
+  const span = narrowed
+    ? valuedSpan(givenX.map((_, index) => shown.some(({ values }) => values[index] != null)))
+    : { start: 0, end: givenX.length }
+  const x = givenX.slice(span.start, span.end)
+  const drawn = shown.map((line) => {
+    const values = line.values.slice(span.start, span.end)
+
+    return { ...line, values }
+  })
   const hoverIndex = hover.open ? x.findIndex(({ key }) => key === hover.key) : -1
   const selectedIndex = hoverIndex < 0 ? x.findIndex(({ key }) => key === selectedKey) : -1
   const crosshairIndex = hoverIndex >= 0 ? hoverIndex : selectedIndex
@@ -151,20 +162,6 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
     return { x: pointX, y: pointY }
   }
 
-  function toggleSeries(key: string): void {
-    setHiddenKeys((current) => {
-      const next = new Set(current)
-
-      if (next.has(key)) {
-        next.delete(key)
-      } else if (next.size < valued.length - 1) {
-        next.add(key)
-      }
-
-      return next
-    })
-  }
-
   function registerHit(key: string, element: HTMLLIElement): () => void {
     hitsRef.current.set(key, element)
 
@@ -215,7 +212,7 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
           faded,
           mark: 'line'
         }))}
-        toggle={toggleable ? { hiddenKeys, onToggle: toggleSeries } : undefined}
+        toggle={toggle}
       />
       <div
         ref={areaRef}

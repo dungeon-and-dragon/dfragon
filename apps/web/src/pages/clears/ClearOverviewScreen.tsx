@@ -163,7 +163,6 @@ function ClearRatePanel({
         series={series}
         formatTick={formatRateTick}
         formatValue={formatRateValue}
-        toggleable
       />
     </Panel>
   )

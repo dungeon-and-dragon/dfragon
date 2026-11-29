@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { LINE_REVEAL, useChartReveal } from './useChartReveal'
 import { useChartSortSlide } from './useChartSortSlide'
 import { useChartSvgBarGrow } from './useChartSvgBarGrow'
@@ -13,7 +13,8 @@ import {
   type Point,
   positionOf,
   stackPieces,
-  topRoundedBarPath
+  topRoundedBarPath,
+  valuedSpan
 } from './chart-geometry'
 import type { LineSeries } from './LineChart'
 import { ChartTooltip, HitList } from './plot-parts'
@@ -26,6 +27,7 @@ import {
   type TooltipRow
 } from './plot-layout'
 import { useChartHover } from './useChartHover'
+import { useLegendToggle } from './useLegendToggle'
 import { useChartSize } from './useChartSize'
 
 export type BarSeries = Readonly<{
@@ -70,7 +72,6 @@ type BarLineChartProps = Readonly<{
   formats: Formats
   height?: number
   narrowStep?: number
-  toggleable?: boolean
   sortByTotal?: boolean
   barShares?: boolean
 }>
@@ -93,15 +94,28 @@ function BarLinePlot({
   formats,
   height = DEFAULT_HEIGHT,
   narrowStep,
-  toggleable = false,
   sortByTotal = false,
   barShares = false
 }: BarLineChartProps): React.JSX.Element {
-  const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(new Set())
-  const givenBars = bars.filter(({ key }) => !hiddenKeys.has(key))
-  const order = sortByTotal
+  const toggle = useLegendToggle(bars.map(({ key }) => key))
+  const givenBars = bars.filter(({ key }) => !toggle.hiddenKeys.has(key))
+  const shownLine =
+    givenLine != null && !toggle.hiddenKeys.has(givenLine.key) ? givenLine : undefined
+  const sorted = sortByTotal
     ? orderByTotal(givenBars, givenX.length)
     : givenX.map((_, index) => index)
+  let span = { start: 0, end: sorted.length }
+
+  if (toggle.hiddenKeys.size > 0) {
+    const valuedColumns = sorted.map(
+      (index) =>
+        givenBars.some(({ values }) => (values[index] ?? 0) > 0) || shownLine?.values[index] != null
+    )
+
+    span = valuedSpan(valuedColumns)
+  }
+
+  const order = sorted.slice(span.start, span.end)
   const x = order.flatMap((index) => givenX[index] ?? [])
   const shownBars = givenBars.map((bar) => {
     const values = reorder(bar.values, order, 0)
@@ -110,9 +124,9 @@ function BarLinePlot({
   })
   let line: LineSeries | undefined
 
-  if (givenLine != null) {
-    const values = reorder(givenLine.values, order, null)
-    line = { ...givenLine, values }
+  if (shownLine != null) {
+    const values = reorder(shownLine.values, order, null)
+    line = { ...shownLine, values }
   }
 
   const { hover, show, areaProps } = useChartHover()
@@ -166,20 +180,6 @@ function BarLinePlot({
     return { x: pointX, y: pointY }
   }
 
-  function toggleBar(key: string): void {
-    setHiddenKeys((current) => {
-      const next = new Set(current)
-
-      if (next.has(key)) {
-        next.delete(key)
-      } else if (next.size < bars.length - 1) {
-        next.add(key)
-      }
-
-      return next
-    })
-  }
-
   function registerHit(key: string, element: HTMLLIElement): () => void {
     hitsRef.current.set(key, element)
 
@@ -216,7 +216,9 @@ function BarLinePlot({
     mark: 'block' as const
   }))
   const lineLegend: LegendItem[] =
-    line != null ? [{ key: line.key, name: line.name, color: line.color, mark: 'line' }] : []
+    givenLine != null
+      ? [{ key: givenLine.key, name: givenLine.name, color: givenLine.color, mark: 'line' }]
+      : []
   const legend: LegendItem[] = [...barLegend, ...lineLegend]
   const selectedIndex = x.findIndex(({ key }) => key === selectedKey)
   const end = line != null ? lastDefined(line.values) : undefined
@@ -226,10 +228,7 @@ function BarLinePlot({
 
   return (
     <div className="relative flex grow flex-col p-4">
-      <ChartLegend
-        items={legend}
-        toggle={toggleable ? { hiddenKeys, onToggle: toggleBar } : undefined}
-      />
+      <ChartLegend items={legend} toggle={toggle} />
       <div className={`flex grow flex-col ${narrowWidth != null ? NARROW_SCROLL_CLASS : ''}`}>
         <div
           ref={areaRef}

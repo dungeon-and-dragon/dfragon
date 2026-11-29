@@ -323,7 +323,6 @@ export function JobStatsScreen({
                     bars={chart.bars}
                     layout="stack"
                     formats={SKILL_LEVEL_FORMATS}
-                    toggleable
                   />
                 )
               }}

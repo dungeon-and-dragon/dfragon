@@ -2,6 +2,7 @@ import { ChipGroup } from '@dfragon/ui'
 import { BarLineChart } from '#shared/ui/chart/BarLineChart'
 import { BoxPlotChart } from '#shared/ui/chart/BoxPlot'
 import { ChartLegend } from '#shared/ui/chart/ChartLegend'
+import { useLegendToggle } from '#shared/ui/chart/useLegendToggle'
 import { Columns } from '#shared/ui/chart/Columns'
 import { RowBars } from '#shared/ui/chart/RowBars'
 import { Sankey } from '#shared/ui/chart/Sankey'
@@ -22,6 +23,7 @@ import {
   ratioBars,
   scoreBandColumns,
   type SplitCard,
+  type SplitRow,
   stageChoices,
   streakColumns,
   weekGroupRows,
@@ -453,10 +455,30 @@ function ScoreBandPanel({
   )
 }
 
+function SplitRowBar({
+  row,
+  hiddenKeys
+}: Readonly<{ row: SplitRow; hiddenKeys: ReadonlySet<string> }>): React.JSX.Element {
+  const segments = row.segments.filter(({ key }) => !hiddenKeys.has(key))
+  const total = formatInteger(segments.reduce((sum, { value }) => sum + value, 0))
+
+  return (
+    <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-3">
+      <span className="flex flex-col">
+        <span className="text-xs text-fg-subtle">{row.label}</span>
+        <span className="num text-sm">{total}</span>
+      </span>
+      <SplitBar label={row.label} segments={segments} formatValue={formatInteger} />
+    </div>
+  )
+}
+
 function SplitPanel({
   name,
   card
 }: Readonly<{ name: string; card: SplitCard }>): React.JSX.Element {
+  const toggle = useLegendToggle(card.legend.map(({ key }) => key))
+
   return (
     <Panel name={name}>
       <div className="flex flex-col gap-3 p-4">
@@ -466,17 +488,11 @@ function SplitPanel({
           ))}
         </dl>
         <div className="mt-auto flex flex-col gap-2">
-          {card.rows.map(({ key, label, total, segments }) => (
-            <div key={key} className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-3">
-              <span className="flex flex-col">
-                <span className="text-xs text-fg-subtle">{label}</span>
-                <span className="num text-sm">{total}</span>
-              </span>
-              <SplitBar label={label} segments={segments} formatValue={formatInteger} />
-            </div>
+          {card.rows.map((row) => (
+            <SplitRowBar key={row.key} row={row} hiddenKeys={toggle.hiddenKeys} />
           ))}
         </div>
-        <ChartLegend items={card.legend} below />
+        <ChartLegend items={card.legend} below toggle={toggle} />
       </div>
     </Panel>
   )

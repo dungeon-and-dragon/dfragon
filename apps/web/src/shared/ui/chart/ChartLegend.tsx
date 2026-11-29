@@ -19,7 +19,7 @@ const DOT_MARK_CLASS = 'shrink-0 h-2 w-2 rounded-full'
 const TOGGLE_CLASS = 'flex cursor-pointer items-center gap-2 transition-colors hover:text-fg'
 const HIDDEN_TOGGLE_CLASS = 'text-fg-subtle line-through'
 
-type LegendToggle = Readonly<{
+export type LegendToggle = Readonly<{
   hiddenKeys: ReadonlySet<string>
   onToggle: (key: string) => void
 }>
@@ -31,7 +31,7 @@ export function ChartLegend({
 }: {
   items: readonly LegendItem[]
   below?: boolean
-  toggle?: LegendToggle
+  toggle: LegendToggle
 }): React.JSX.Element | null {
   if (items.length < MIN_LEGEND_ITEMS) {
     return null
@@ -53,40 +53,27 @@ function LegendItemView({
   toggle
 }: {
   item: LegendItem
-  toggle: LegendToggle | undefined
+  toggle: LegendToggle
 }): React.JSX.Element {
-  if (toggle != null) {
-    const off = toggle.hiddenKeys.has(item.key)
-    const handleClick = (): void => toggle.onToggle(item.key)
-
-    return (
-      <button
-        type="button"
-        aria-pressed={!off}
-        className={`${TOGGLE_CLASS} ${off ? HIDDEN_TOGGLE_CLASS : ''}`}
-        onClick={handleClick}
-      >
-        <LegendEntry item={item} off={off} />
-      </button>
-    )
-  }
-
-  return <LegendEntry item={item} off={false} />
-}
-
-function LegendEntry({ item, off }: { item: LegendItem; off: boolean }): React.JSX.Element {
-  const { name, color, faded, mark } = item
+  const { key, name, color, faded, mark } = item
+  const off = toggle.hiddenKeys.has(key)
   const dimmed = faded || off
+  const handleClick = (): void => toggle.onToggle(key)
 
   return (
-    <>
+    <button
+      type="button"
+      aria-pressed={!off}
+      className={`${TOGGLE_CLASS} ${off ? HIDDEN_TOGGLE_CLASS : ''}`}
+      onClick={handleClick}
+    >
       <i
         aria-hidden="true"
         className={`${mark === 'line' ? LINE_MARK_CLASS : MARK_CLASS} ${dimmed ? 'opacity-50' : ''}`}
         style={{ backgroundColor: off ? 'var(--color-chart-base)' : color }}
       />
       {name}
-    </>
+    </button>
   )
 }
 
