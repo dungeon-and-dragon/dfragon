@@ -13,13 +13,13 @@ const stats: ItemStats = {
     {
       slotId: 'TITLE',
       items: [
-        item('합성 칭호', 50),
+        item('합성 칭호', 40),
         item('합성 칭호 플래티넘[80Lv]', 30),
         item('다른 합성 칭호[80Lv]', 10),
         item('합성 칭호 플래티넘[30Lv]', 20)
       ]
     },
-    { slotId: 'CREATURE', items: [item('합성 크리쳐[100Lv]', 4), item('합성 크리쳐', 90)] },
+    { slotId: 'CREATURE', items: [item('합성 크리쳐[100Lv]', 4), item('합성 크리쳐', 46)] },
     { slotId: 'RING', items: [item('합성 반지[45Lv]', 9)] }
   ]
 }
@@ -30,7 +30,7 @@ const series = [
   { slotId: 'WEAPON_AVATAR', name: '무기 아바타', color: 'avatar-color' }
 ]
 
-it('고른 부위들의 이름 끝 Lv을 아이템과 상관없이 합쳐 Lv 오름차순으로 두고, 부위마다 표본 대비 비율을 낸다', () => {
+it('고른 부위들의 이름 끝 Lv을 아이템과 상관없이 합쳐 Lv 오름차순으로 두고, 부위마다 그 부위가 저장된 캐릭터 수 대비 비율을 낸다', () => {
   const chart = skillLevelChart(stats, series)
 
   expect(chart.x.map(({ title, tick }) => [title, tick])).toEqual([
@@ -39,8 +39,8 @@ it('고른 부위들의 이름 끝 Lv을 아이템과 상관없이 합쳐 Lv 오
     ['100Lv', '100']
   ])
   expect(chart.bars).toEqual([
-    { key: 'TITLE', name: '칭호', color: 'title-color', values: [10, 20, 0] },
-    { key: 'CREATURE', name: '크리쳐', color: 'creature-color', values: [0, 0, 2] },
+    { key: 'TITLE', name: '칭호', color: 'title-color', values: [20, 40, 0] },
+    { key: 'CREATURE', name: '크리쳐', color: 'creature-color', values: [0, 0, 8] },
     { key: 'WEAPON_AVATAR', name: '무기 아바타', color: 'avatar-color', values: [0, 0, 0] }
   ])
 })
