@@ -68,6 +68,42 @@ describe('LineChart', () => {
     expect(legendNames()).toEqual(['컨텐츠1', '컨텐츠2'])
   })
 
+  it('범례를 켤 수 있으면 누른 계열의 선을 빼고 축을 남은 계열에 맞추며 마지막 남은 계열은 끄지 않는다', async () => {
+    await render(
+      <LineChart
+        label="주간 클리어율"
+        x={weeks}
+        series={[series(1, [10, 20, 30, 40]), series(2, [70, 80, 90, 95])]}
+        formatTick={formatPercent}
+        formatValue={formatPercent}
+        toggleable
+      />
+    )
+
+    const lineCount = () => container.querySelectorAll('[data-chart-reveal] path').length
+    const axisTexts = () => [...container.querySelectorAll('text')].map((text) => text.textContent)
+    const [low, high] = [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
+
+    expect(lineCount()).toBe(2)
+    expect(axisTexts()).toContain('100%')
+
+    await act(async () => high!.click())
+
+    expect(lineCount()).toBe(1)
+    expect(high!.getAttribute('aria-pressed')).toBe('false')
+    expect(axisTexts()).not.toContain('100%')
+    expect(legendNames()).toEqual(['컨텐츠1', '컨텐츠2'])
+
+    await act(async () => low!.click())
+
+    expect(lineCount()).toBe(1)
+    expect(low!.getAttribute('aria-pressed')).toBe('true')
+
+    await act(async () => high!.click())
+
+    expect(lineCount()).toBe(2)
+  })
+
   it('계열이 하나면 범례를 두지 않는다', async () => {
     await render(
       <LineChart

@@ -422,6 +422,23 @@ it('주간 클리어율은 기간 전환 없이 모든 주를 그리고 레이�
   expect(marks['나벨 하드']).not.toBe(marks['미카엘라 하드'])
 })
 
+it('주간 클리어율 범례를 누르면 그 컨텐츠의 선을 빼고 다시 누르면 되돌린다', async () => {
+  await open()
+
+  const lineCount = () =>
+    panel('주간 클리어율')?.querySelectorAll('[data-chart-reveal] path').length
+  const shown = lineCount() ?? 0
+
+  await click(buttonNamed('디레지에 하드'))
+
+  expect(lineCount()).toBe(shown - 1)
+  expect(buttonNamed('디레지에 하드').getAttribute('aria-pressed')).toBe('false')
+
+  await click(buttonNamed('디레지에 하드'))
+
+  expect(lineCount()).toBe(shown)
+})
+
 it('명성 box plot은 분포가 있는 컨텐츠만 중앙값이 높은 순으로 둔다', async () => {
   await open()
 
