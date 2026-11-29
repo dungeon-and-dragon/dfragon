@@ -1,8 +1,9 @@
 import { LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
-import { ChipGroup, ToggleChipGroup } from '@dfragon/ui'
+import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { useLabItems } from './api/useLabItems'
 import { goldText } from './gold-text'
 import { LabItemTable } from './LabItemTable'
@@ -54,7 +55,7 @@ function FilterChips({
   return (
     <div className="section flex flex-wrap items-center gap-x-6 gap-y-3 px-4">
       <ChipGroup aria-label="역할" items={ROLE_CHOICES} value={role} onValueChange={onRoleChange} />
-      <ToggleChipGroup
+      <SegmentedChips
         aria-label="등급"
         items={TIER_CHOICES}
         value={tier}
