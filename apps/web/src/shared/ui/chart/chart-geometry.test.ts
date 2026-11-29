@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   alignedScale,
   boxPlotScale,
+  curvePath,
   definedRuns,
   lastDefined,
   niceScale,
@@ -50,6 +51,28 @@ it('definedRuns는 값이 없는 칸에서 선을 끊는다', () => {
     ]
   ])
   expect(definedRuns([null, null])).toEqual([])
+})
+
+it('curvePath는 모든 점을 지나고 점 사이 곡선이 양 끝 값을 넘지 않는다', () => {
+  const points = [
+    { x: 0, y: 100 },
+    { x: 10, y: 20 },
+    { x: 20, y: 20 },
+    { x: 50, y: 80 }
+  ]
+
+  const curves = [
+    ...curvePath(points).matchAll(/C[\d.]+ ([\d.]+) [\d.]+ ([\d.]+) ([\d.]+) ([\d.]+)/g)
+  ]
+
+  expect(curves.map(([, , , x, y]) => ({ x: Number(x), y: Number(y) }))).toEqual(points.slice(1))
+  curves.forEach(([, leave, arrive], index) => {
+    const ends = [points[index]?.y ?? 0, points[index + 1]?.y ?? 0]
+
+    expect(Math.min(Number(leave), Number(arrive))).toBeGreaterThanOrEqual(Math.min(...ends))
+    expect(Math.max(Number(leave), Number(arrive))).toBeLessThanOrEqual(Math.max(...ends))
+  })
+  expect(curvePath([{ x: 3, y: 4 }])).toBe('M3.0 4.0 h0')
 })
 
 it('lastDefined는 끝에 값이 없어도 마지막으로 값이 있는 칸을 준다', () => {

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LineChart, type LineSeries } from './LineChart'
 
-const PATH_X_PATTERN = /[ML]([\d.]+) /g
+const PATH_X_PATTERN = /(?:M|C[\d.]+ [\d.]+ [\d.]+ [\d.]+ )([\d.]+) /g
 
 let container: HTMLDivElement
 let root: Root
@@ -59,7 +59,7 @@ describe('LineChart', () => {
     expect(container.querySelectorAll('path')).toHaveLength(3)
     const lastXs = [...container.querySelectorAll('path')]
       .slice(1)
-      .map((path) => path.getAttribute('d')?.match(/[ML]([\d.]+) [\d.]+(?: h0)?$/)?.[1])
+      .map((path) => path.getAttribute('d')?.match(/([\d.]+) [\d.]+(?: h0)?$/)?.[1])
     const endXs = [...container.querySelectorAll('[data-chart-end]')].map((end) =>
       Number(end.getAttribute('cx')).toFixed(1)
     )
