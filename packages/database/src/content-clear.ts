@@ -977,21 +977,16 @@ const SCORE_BAND_WIDTHS: Readonly<Record<CharacterScoreKind, number>> = {
   buff: 5_000
 }
 
-// 구간별 캐릭터 수는 분모 기준 명성 이상인 캐릭터의 지금 점수 가운데 클리어 점수와 같은 엔진 버전만 골라,
-// 같은 종류 이력의 최고치로 센다. 클리어 수도 이 분모 캐릭터 가운데 클리어한 캐릭터만 같은 구간으로 센다.
-// 클리어 때 복사한 점수로 따로 세면 그 뒤 엔진 버전이 바뀌거나 점수 구간이 달라진 캐릭터가 분자에만 남아 클리어율이 100%를 넘는다.
+// 구간별 캐릭터 수는 분모 기준 명성 이상인 캐릭터를 엔진 버전과 상관없이 지금 점수와 같은 종류 이력의 최고치로 센다.
+// 클리어 수도 이 분모 캐릭터 가운데 클리어한 캐릭터만 같은 구간으로 센다.
+// 클리어 때 복사한 점수로 따로 세면 그 뒤 점수 구간이 달라진 캐릭터가 분자에만 남아 클리어율이 100%를 넘는다.
 export function readContentClearScoreBands(
   client: DatabaseClient,
   selection: ClearWeekSelection,
   minFame: number
 ): Promise<ClearScoreBandCount[]> {
   return client.$queryRaw<ClearScoreBandCount[]>`
-    WITH ${versionedScoresSql(
-      Prisma.sql`clear.server_id`,
-      Prisma.sql`content_clears clear`,
-      selectedClearsSql(selection)
-    )},
-    width AS (
+    WITH width AS (
       SELECT *
       FROM unnest(
         ${Object.keys(SCORE_BAND_WIDTHS)}::text[],
@@ -1010,10 +1005,6 @@ export function readContentClearScoreBands(
       count(cleared_character.character_id)::int AS cleared
     FROM character_scores stored
     JOIN characters c ON c.server_id = stored.server_id AND c.character_id = stored.character_id
-    JOIN engine
-      ON engine.engine_package = stored.engine_package
-      AND engine.engine_rules_rev = stored.engine_rules_rev
-      AND engine.engine_bundle_id = stored.engine_bundle_id
     JOIN width ON width.kind = stored.kind
     ${bestScoreOfKindJoinSql('stored', 'stored')}
     LEFT JOIN cleared_character
