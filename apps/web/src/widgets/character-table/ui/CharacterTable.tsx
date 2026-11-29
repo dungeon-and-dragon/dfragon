@@ -46,6 +46,8 @@ const DETAIL_COLUMN = 'w-[160px] max-sm:hidden'
 // 두 줄 값도 행을 48px보다 높이지 않게 초상화 칸처럼 위아래 여백을 두지 않는다.
 const DETAIL_CELL = 'py-0 max-sm:hidden'
 
+const SORT_BUTTON = 'inline-flex cursor-pointer items-center gap-1 hover:text-fg'
+
 // 600px 미만에서는 명성, 점수, 모험단, 길드 열을 숨기고 명성과 점수를 캐릭터 칸 둘째 줄에 둔다.
 const WIDE_ONLY = 'max-sm:hidden'
 
@@ -63,6 +65,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
   adventureBesideName = false,
   scorePlacement,
   sortedBy,
+  onSortChange,
   characterPage
 }: {
   rows: readonly Row[]
@@ -70,6 +73,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
   rankOnNarrow?: boolean
   scorePlacement?: ScorePlacement
   sortedBy?: SortedColumn
+  onSortChange?: (column: SortedColumn) => void
   detail?: CharacterTableDetail<Row>
   action?: CharacterTableAction
   trailing?: ReactNode
@@ -108,9 +112,21 @@ export function CharacterTable<Row extends CharacterTableRow>({
                 {detail.name}
               </th>
             )}
-            <NumberHeading label="명성" sorted={sortedBy === 'fame'} className={WIDE_ONLY} />
+            <NumberHeading
+              label="명성"
+              column="fame"
+              sortedBy={sortedBy}
+              onSortChange={onSortChange}
+              className={WIDE_ONLY}
+            />
             {scorePlacement === 'column' && (
-              <NumberHeading label="점수" sorted={sortedBy === 'score'} className={WIDE_ONLY} />
+              <NumberHeading
+                label="점수"
+                column="score"
+                sortedBy={sortedBy}
+                onSortChange={onSortChange}
+                className={WIDE_ONLY}
+              />
             )}
             {affiliations.map((affiliation) => (
               <th key={affiliation} scope="col" className={`text-center ${WIDE_ONLY}`}>
@@ -182,28 +198,68 @@ export function CharacterTable<Row extends CharacterTableRow>({
 
 function NumberHeading({
   label,
-  sorted,
+  column,
+  sortedBy,
+  onSortChange,
   className = ''
 }: {
   label: string
-  sorted: boolean
+  column: SortedColumn
+  sortedBy: SortedColumn | undefined
+  onSortChange: ((column: SortedColumn) => void) | undefined
   className?: string
 }): React.JSX.Element {
-  if (!sorted) {
+  const sorted = sortedBy === column
+  const sortState = sorted ? 'descending' : undefined
+  const heading = <HeadingLabel label={label} sorted={sorted} />
+
+  if (onSortChange === undefined) {
     return (
-      <th scope="col" className={`table-num ${className}`}>
-        {label}
+      <th scope="col" aria-sort={sortState} className={`table-num ${className}`}>
+        {heading}
       </th>
     )
   }
 
   return (
-    <th scope="col" aria-sort="descending" className={`table-num ${className}`}>
-      <span className="inline-flex items-center gap-1 text-fg">
-        {label}
-        <ChevronDownIcon className="size-icon-sm" />
-      </span>
+    <th scope="col" aria-sort={sortState} className={`table-num ${className}`}>
+      <SortButton column={column} onSortChange={onSortChange}>
+        {heading}
+      </SortButton>
     </th>
+  )
+}
+
+function SortButton({
+  column,
+  onSortChange,
+  children
+}: {
+  column: SortedColumn
+  onSortChange: (column: SortedColumn) => void
+  children: ReactNode
+}): React.JSX.Element {
+  function handleClick(): void {
+    onSortChange(column)
+  }
+
+  return (
+    <button type="button" className={SORT_BUTTON} onClick={handleClick}>
+      {children}
+    </button>
+  )
+}
+
+function HeadingLabel({ label, sorted }: { label: string; sorted: boolean }): React.JSX.Element {
+  if (!sorted) {
+    return <>{label}</>
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 text-fg">
+      {label}
+      <ChevronDownIcon className="size-icon-sm" />
+    </span>
   )
 }
 
