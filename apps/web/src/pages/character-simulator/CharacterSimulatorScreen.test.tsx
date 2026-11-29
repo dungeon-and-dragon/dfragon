@@ -1059,6 +1059,25 @@ it('흑아 태초 버튼은 고르지 않아도 이름 아래에 그 세트의 �
   expect(buttonOf('목걸이 교체', primeval.item.itemName).textContent).toBe(primeval.item.itemName)
 })
 
+it('흑아 태초를 낀 부위도 흑아 태초 버튼에 변환서 가격을 보인다', async () => {
+  const blackFang = variantOf(SOUL_FAIRY_SET, 'AMULET', '태초', '흑아')
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.equipment.equipment.map((item) =>
+    item.slotId === 'AMULET'
+      ? { ...item, itemId: blackFang.item.itemId, itemName: blackFang.item.itemName }
+      : item
+  )
+  await render({ ...detail, equipment: { ...detail.equipment, equipment } })
+  await waitForScores(UNCHANGED_SCORES)
+
+  await choose('목걸이')
+
+  expect(pressedSlotItem('목걸이 교체')).toBe(blackFang.item.itemName)
+  await expect
+    .poll(() => slotItemButton('목걸이 교체', blackFang.item.itemName).textContent)
+    .toBe(`${blackFang.item.itemName}흑아 태초 변환서 - 소울 페어리12,300,000`)
+})
+
 it('세트 밖 장비를 낀 부위는 착용 중 아이템을 첫 버튼으로 두고 주 세트의 선택지를 잇는다', async () => {
   await render(characterDetailFixture('buffer'), () =>
     HttpResponse.json({ baseline: score(4_000, 'buff'), simulated: score(4_000, 'buff') })
