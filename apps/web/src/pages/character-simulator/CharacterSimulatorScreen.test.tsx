@@ -58,7 +58,11 @@ let root: Root
 let bodies: SimulationBody[]
 
 beforeEach(() => {
-  server.use(oathCatalogHandlers.notUploaded, ...enchantOptionsHandlers.options())
+  server.use(
+    oathCatalogHandlers.notUploaded,
+    conversionPricesHandlers.prices,
+    ...enchantOptionsHandlers.options()
+  )
   bodies = []
   container = document.createElement('div')
   document.body.append(container)
@@ -228,7 +232,7 @@ function pressedButton(label: string): HTMLButtonElement | null {
   return control(label).querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
 }
 
-// 칭호, 크리쳐, 오라 선택지는 버튼 글자에 카드 이름과 가격이 붙어, 게임 아이템 이름인 aria-label로 부른다.
+// 칭호, 크리쳐, 오라와 흑아 태초 선택지는 버튼 글자에 카드 이름과 가격이 붙어, 게임 아이템 이름인 aria-label로 부른다.
 function slotItemNameOf(button: HTMLButtonElement): string | null {
   const label = button.getAttribute('aria-label')
 
@@ -1040,20 +1044,19 @@ it('등급을 바꾸면 요청 body에 선택지 id를 싣고 점수를 새 결�
   expect(resetButton().disabled).toBe(false)
 })
 
-it('태초 장비를 흑아 태초로 바꾸면 그 세트의 흑아 태초 변환서 가격을 보인다', async () => {
-  server.use(conversionPricesHandlers.prices)
+it('흑아 태초 버튼은 고르지 않아도 이름 아래에 그 세트의 흑아 태초 변환서 가격을 보인다', async () => {
+  const primeval = variantOf(SOUL_FAIRY_SET, 'AMULET', '태초', '일반')
   const blackFang = variantOf(SOUL_FAIRY_SET, 'AMULET', '태초', '흑아')
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
 
   await choose('목걸이')
-  expect(container.textContent).not.toContain('흑아 태초 변환서')
 
-  await press('목걸이 교체', blackFang.item.itemName)
-
+  expect(pressedSlotItem('목걸이 교체')).toBe(primeval.item.itemName)
   await expect
-    .poll(() => container.textContent)
-    .toContain('흑아 태초 변환서 - 소울 페어리12,300,000')
+    .poll(() => slotItemButton('목걸이 교체', blackFang.item.itemName).textContent)
+    .toBe(`${blackFang.item.itemName}흑아 태초 변환서 - 소울 페어리12,300,000`)
+  expect(buttonOf('목걸이 교체', primeval.item.itemName).textContent).toBe(primeval.item.itemName)
 })
 
 it('세트 밖 장비를 낀 부위는 착용 중 아이템을 첫 버튼으로 두고 주 세트의 선택지를 잇는다', async () => {
@@ -1065,7 +1068,7 @@ it('세트 밖 장비를 낀 부위는 착용 중 아이템을 첫 버튼으로 
 
   expect(pressedIn('팔찌 교체')).toBe('고유 - 모독자의 조소 팔찌')
   expect(has('팔찌 조율')).toBe(false)
-  expect(buttonNames('팔찌 교체')).toEqual([
+  expect(slotItemNames('팔찌 교체')).toEqual([
     '고유 - 모독자의 조소 팔찌',
     ...equipmentVariantsOf(ETHEREAL_SET, 'WRIST').map(({ item }) => item.itemName)
   ])

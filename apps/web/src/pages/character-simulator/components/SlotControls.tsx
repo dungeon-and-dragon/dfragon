@@ -17,17 +17,18 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { useConversionPrices } from '#pages/character-simulator/api/useConversionPrices'
 import type { LabEnchantCard } from '#pages/character-simulator/api/useEnchantOptions'
 import {
+  blackFangConversionOf,
   FULL_POTENCY,
   type SimulatorSlot,
   type SimulatorSlotItem,
   type SlotDraft,
   type SlotItemChoice
 } from '#pages/character-simulator/model/simulator-draft'
+import { ItemPriceRow } from './ItemPriceRow'
 import { TuneSelect } from './TuneSelect'
 
 // 마법부여 선택지 id는 `lab:부위:역할:hash`, 칭호, 크리쳐, 오라 선택지 id는 `lab:종류:hash`, 장비 선택지 id는 32자리 itemId 모양이라 이 값과 겹치지 않는다.
 const CURRENT = 'current'
-const integer = new Intl.NumberFormat('ko-KR')
 const SIGNED: Intl.NumberFormatOptions = { signDisplay: 'always' }
 const CONTROL_LINE = 'flex h-control-sm items-center'
 
@@ -71,12 +72,14 @@ function ItemChoiceChip({
   value,
   item,
   chosen,
-  onChoose
+  onChoose,
+  priceRow
 }: {
   value: string
   item: ItemFace
   chosen: string
   onChoose: (value: string) => void
+  priceRow?: React.ReactNode
 }): React.JSX.Element {
   const icon = <ItemIcon itemId={item.itemId} src={item.icon} rarity={item.rarity} />
   const described =
@@ -87,11 +90,20 @@ function ItemChoiceChip({
     ) : (
       icon
     )
+  const itemName = item.name ?? undefined
+  const ariaLabel = priceRow !== undefined ? itemName : undefined
 
   return (
-    <ChoiceChip value={value} chosen={chosen} onChoose={onChoose}>
+    <ChoiceChip value={value} chosen={chosen} onChoose={onChoose} ariaLabel={ariaLabel}>
       {described}
-      <ItemName name={item.name} rarity={item.rarity} weight="normal" />
+      {priceRow !== undefined ? (
+        <span className="flex min-w-0 grow flex-col gap-1 text-xs">
+          <ItemName name={item.name} rarity={item.rarity} weight="normal" />
+          {priceRow}
+        </span>
+      ) : (
+        <ItemName name={item.name} rarity={item.rarity} weight="normal" />
+      )}
     </ChoiceChip>
   )
 }
@@ -130,35 +142,33 @@ export function ItemControl({
       {slot.wornVariantId === null && (
         <ItemChoiceChip value={CURRENT} item={worn} chosen={chosen} onChoose={changeItem} />
       )}
-      {slot.variants.map((variant) => (
-        <ItemChoiceChip
-          key={variant.id}
-          value={variant.id}
-          item={variant}
-          chosen={chosen}
-          onChoose={changeItem}
-        />
-      ))}
+      {slot.variants.map((variant) => {
+        const conversion = blackFangConversionOf(slot, variant.id)
+
+        return (
+          <ItemChoiceChip
+            key={variant.id}
+            value={variant.id}
+            item={variant}
+            chosen={chosen}
+            onChoose={changeItem}
+            priceRow={conversion !== null ? <ConversionPriceRow name={conversion} /> : undefined}
+          />
+        )
+      })}
     </div>
   )
 }
 
-export function ConversionPriceLine({ itemName }: { itemName: string }): React.JSX.Element {
+function ConversionPriceRow({ name }: { name: string }): React.JSX.Element {
   const result = useConversionPrices()
   const conversion =
     result.status === 'success'
-      ? result.value.find((candidate) => candidate.itemName === itemName)
+      ? result.value.find((candidate) => candidate.itemName === name)
       : undefined
   const unitPrice = conversion?.unitPrice ?? null
 
-  return (
-    <span className="flex items-center justify-between gap-3 text-xs text-fg-muted">
-      <span className="truncate">{itemName}</span>
-      <span className="num shrink-0">
-        {unitPrice !== null ? integer.format(unitPrice) : MISSING_VALUE}
-      </span>
-    </span>
-  )
+  return <ItemPriceRow name={name} price={{ unitPrice, cost: null }} />
 }
 
 export function EquipmentTuneControl({
@@ -319,13 +329,7 @@ function SlotItemChoiceChip({
       <span className="flex min-w-0 grow flex-col gap-1 text-xs">
         <ItemName name={name} rarity={rarity} weight="normal" />
         {cards.map((card) => (
-          <span
-            key={card.itemName}
-            className="flex items-center justify-between gap-3 text-2xs text-fg-muted"
-          >
-            <span className="truncate">{card.itemName}</span>
-            <EnchantCardPrice card={card} />
-          </span>
+          <ItemPriceRow key={card.itemName} name={card.itemName} price={card} />
         ))}
       </span>
     </ChoiceChip>
@@ -408,23 +412,6 @@ function EnchantCardIcon({ card }: { card: LabEnchantCard | null }): React.JSX.E
   )
 }
 
-function EnchantCardPrice({ card }: { card: LabEnchantCard }): React.JSX.Element {
-  if (card.cost !== null) {
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1">
-        <span className="num">{integer.format(card.cost.count)}</span>
-        <img src={card.cost.iconUrl} alt={card.cost.currencyName} className="size-[16px]" />
-      </span>
-    )
-  }
-
-  if (card.unitPrice === null) {
-    return <span className="num shrink-0">{MISSING_VALUE}</span>
-  }
-
-  return <span className="num shrink-0">{integer.format(card.unitPrice)}</span>
-}
-
 export function EnchantText({ options }: { options: readonly EnchantOption[] }): React.JSX.Element {
   const important = joinLabels(options.filter(({ emphasized }) => emphasized))
   const minor = joinLabels(options.filter(({ emphasized }) => !emphasized))
@@ -500,13 +487,7 @@ export function EnchantControl({
                     <EnchantText options={choice.options} />
                   </span>
                   {choice.cards.map((card) => (
-                    <span
-                      key={card.itemName}
-                      className="flex items-center justify-between gap-3 text-2xs text-fg-muted"
-                    >
-                      <span className="truncate">{card.itemName}</span>
-                      <EnchantCardPrice card={card} />
-                    </span>
+                    <ItemPriceRow key={card.itemName} name={card.itemName} price={card} />
                   ))}
                 </span>
               </ChoiceChip>
