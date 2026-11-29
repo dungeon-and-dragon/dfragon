@@ -169,6 +169,7 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
       // 같은 부위의 여러 등급을 함께 사지 않으므로 등급을 골랐을 때만 합계를 보인다.
       const goldTerms =
         tier === null ? null : [...goldTermsOf(enchantRows), ...goldTermsOf(accessoryRows)]
+      const tierOnNarrow = tier === null
 
       return (
         <>
@@ -180,12 +181,19 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
               rows={enchantRows}
               role={role}
               withFame
+              tierOnNarrow={tierOnNarrow}
             />
           )}
           {accessoryRows.length > 0 && (
             <section aria-label={ACCESSORY_TITLE}>
               <h2 className="section-title">{ACCESSORY_TITLE}</h2>
-              <LabItemTable categoryLabel="종류" itemLabel="아이템" rows={accessoryRows} withFame />
+              <LabItemTable
+                categoryLabel="종류"
+                itemLabel="아이템"
+                rows={accessoryRows}
+                withFame
+                tierOnNarrow={tierOnNarrow}
+              />
             </section>
           )}
           {lastCheckedNote}
