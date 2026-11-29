@@ -957,7 +957,7 @@ export function variantChoiceOf(
   return slot.variants.find(({ id }) => id === variantId)
 }
 
-/** 착용한 태초를 고른 흑아 태초로 바꿀 때 드는 변환서 이름이다. 흑아 태초를 고르지 않았거나 이미 흑아 태초를 꼈으면 null이다. */
+/** 고른 흑아 태초로 바꿀 때 드는 변환서 이름이다. 흑아 태초를 고르지 않았거나 이미 흑아 태초를 꼈으면 null이다. */
 export function blackFangConversionOf(
   slot: SimulatorSlot,
   variantId: string | null
