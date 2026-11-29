@@ -113,11 +113,17 @@ export type SkillLevelChart = Readonly<{
   bars: readonly BarSeries[]
 }>
 
-function countByLevelOf(stats: ItemStats, slotId: string): Map<number, number> {
+type SlotLevelCounts = Readonly<{ byLevel: ReadonlyMap<number, number>; collected: number }>
+
+// 칭호, 크리쳐, 무기 아바타는 수집을 늦게 시작해 아직 다시 수집하지 않은 캐릭터가 많다.
+// 그래서 Lv 비율의 분모는 표본 전체가 아니라 그 부위 아이템이 저장된 캐릭터 수다. 부위마다 한 캐릭터에 한 아이템이다.
+function levelCountsOf(stats: ItemStats, slotId: string): SlotLevelCounts {
   const items = stats.slots.find((slot) => slot.slotId === slotId)?.items ?? []
-  const counts = new Map<number, number>()
+  const byLevel = new Map<number, number>()
+  let collected = 0
 
   for (const { name, count } of items) {
+    collected += count
     const level = name.match(SKILL_LEVEL_PATTERN)?.[1]
 
     if (level === undefined) {
@@ -125,24 +131,24 @@ function countByLevelOf(stats: ItemStats, slotId: string): Map<number, number> {
     }
 
     const key = Number(level)
-    counts.set(key, (counts.get(key) ?? 0) + count)
+    byLevel.set(key, (byLevel.get(key) ?? 0) + count)
   }
 
-  return counts
+  return { byLevel, collected }
 }
 
 export function skillLevelChart(
   stats: ItemStats,
   series: readonly SkillLevelSeries[]
 ): SkillLevelChart {
-  const counts = series.map(({ slotId }) => countByLevelOf(stats, slotId))
-  const levels = [...new Set(counts.flatMap((byLevel) => [...byLevel.keys()]))].toSorted(
+  const counts = series.map(({ slotId }) => levelCountsOf(stats, slotId))
+  const levels = [...new Set(counts.flatMap(({ byLevel }) => [...byLevel.keys()]))].toSorted(
     (a, b) => a - b
   )
   const x = levels.map((level) => ({ key: String(level), title: `${level}Lv`, tick: `${level}` }))
   const bars = series.map(({ slotId, name, color }, index) => {
-    const byLevel = counts[index]!
-    const values = levels.map((level) => shareOf(byLevel.get(level) ?? 0, stats.sampleSize))
+    const { byLevel, collected } = counts[index]!
+    const values = levels.map((level) => shareOf(byLevel.get(level) ?? 0, collected))
 
     return { key: slotId, name, color, values }
   })

@@ -601,6 +601,24 @@ it('칭호, 크리쳐, 무기 아바타 Lv 상자는 세 부위를 범례로 두
   ])
 })
 
+it('칭호, 크리쳐, 무기 아바타 Lv 범례를 누르면 그 부위에 취소선을 긋고 다시 누르면 되돌린다', async () => {
+  await renderStats(skillStatsFixture)
+
+  const legend = [...box('칭호, 크리쳐, 무기 아바타 Lv').querySelectorAll('button')].find(
+    (button) => button.textContent === '크리쳐'
+  )!
+
+  expect(legend.getAttribute('aria-pressed')).toBe('true')
+
+  await act(async () => legend.click())
+  expect(legend.getAttribute('aria-pressed')).toBe('false')
+  expect(legend.className).toContain('line-through')
+
+  await act(async () => legend.click())
+  expect(legend.getAttribute('aria-pressed')).toBe('true')
+  expect(legend.className).not.toContain('line-through')
+})
+
 it('아이템 통계에 Lv이 붙은 칭호, 크리쳐, 무기 아바타가 없으면 Lv 상자에 통계가 없다고 보인다', async () => {
   const slots = ITEM_STATS.slots.filter(
     ({ slotId }) => !['TITLE', 'CREATURE', 'WEAPON_AVATAR'].includes(slotId)
