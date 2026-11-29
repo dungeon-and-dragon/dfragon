@@ -117,8 +117,8 @@ it('딜러 마법부여 표는 처음에 종결 줄만 보이고, 최저가 왼�
     '최저가'
   ])
   expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '1,480,000,000'],
-    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '268,000,000']
+    ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '14억 8,000만'],
+    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '2억 6,800만']
   ])
   expect([...accessoryTable().querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
     '종류',
@@ -133,7 +133,7 @@ it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 구매 �
   await renderLoaded()
 
   // 무기 1,480,000,000 + 상의 268,000,000 + 칭호 95,000,000 + 크리쳐 54,000,000. 오라는 매물이 없다.
-  expect(goldTotalText()).toBe('1,897,000,000')
+  expect(goldTotalText()).toBe('18억 9,700만')
 
   await act(async () => tierChip('준종결').click())
 
@@ -142,16 +142,16 @@ it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 구매 �
   expect(cellTexts(enchantTable())).toEqual([
     ['무기', '준종결', '합성 무기 보주', '232', '5'],
     ['허망한 맹신, 호스디그 카드', '210', '-'],
-    ['상의', '준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '41,500,000']
+    ['상의', '준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '4,150만']
   ])
   expect(accessoryTable()).toBeNull()
-  expect(goldTotalText()).toBe('41,500,000')
+  expect(goldTotalText()).toBe('4,150만')
 
   await act(async () => tierChip('종결').click())
   await act(async () => roleChip('버퍼').click())
 
   // 무기 612,000,000 + 상의 233,000,000 + 칭호 95,000,000 + 크리쳐 54,000,000
-  expect(goldTotalText()).toBe('994,000,000')
+  expect(goldTotalText()).toBe('9억 9,400만')
 })
 
 it('고른 등급 칩을 다시 눌러 선택을 풀면 모든 등급의 줄을 보이고 총 구매 가격은 숨긴다', async () => {
@@ -161,11 +161,11 @@ it('고른 등급 칩을 다시 눌러 선택을 풀면 모든 등급의 줄을 
 
   expect(tierChip('종결').getAttribute('aria-pressed')).toBe('false')
   expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '1,480,000,000'],
+    ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '14억 8,000만'],
     ['준종결', '합성 무기 보주', '232', '5'],
     ['허망한 맹신, 호스디그 카드', '210', '-'],
-    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '268,000,000'],
-    ['준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '41,500,000']
+    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '2억 6,800만'],
+    ['준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '4,150만']
   ])
   expect(goldTotalText()).toBeUndefined()
 })
@@ -197,9 +197,9 @@ it('재화로 교환하는 아이템의 가격 칸은 경매장 가격 대신 �
 it('버퍼로 바꾸면 마법부여 표만 버퍼 카드로 바뀌고 칭호, 크리쳐, 오라 표는 그대로다', async () => {
   await renderLoaded()
   const accessoryRows = [
-    ['칭호', '종결', '프로스트의 전설', '980', '95,000,000'],
-    ['진정한 각성을 이룬 자', '910', '120,000,000'],
-    ['크리쳐', '종결', '운명을 담는 재단사', '830', '54,000,000'],
+    ['칭호', '종결', '프로스트의 전설', '980', '9,500만'],
+    ['진정한 각성을 이룬 자', '910', '1억 2,000만'],
+    ['크리쳐', '종결', '운명을 담는 재단사', '830', '5,400만'],
     ['오라', '종결', '초월한 폭풍의 기세', '720', '-']
   ]
   expect(cellTexts(accessoryTable())).toEqual(accessoryRows)
@@ -208,8 +208,8 @@ it('버퍼로 바꾸면 마법부여 표만 버퍼 카드로 바뀌고 칭호, �
 
   expect(roleChip('버퍼').getAttribute('aria-pressed')).toBe('true')
   expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '뒤쫓는 자 제논 카드', '210', '612,000,000'],
-    ['상의', '종결', '천해천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +210)', '232', '233,000,000']
+    ['무기', '종결', '뒤쫓는 자 제논 카드', '210', '6억 1,200만'],
+    ['상의', '종결', '천해천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +210)', '232', '2억 3,300만']
   ])
   expect(cellTexts(accessoryTable())).toEqual(accessoryRows)
 })
@@ -720,9 +720,7 @@ it('API가 배럭 묶음을 주면 등급 열에 배럭으로 보인다', async 
   await vi.waitFor(() => expect(container.textContent).toContain('종결 마법부여 카드가 없습니다.'))
   await act(async () => tierChip('배럭').click())
 
-  expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '배럭', '합성 배럭 카드', '-', '100,001,234']
-  ])
+  expect(cellTexts(enchantTable())).toEqual([['무기', '배럭', '합성 배럭 카드', '-', '1억 1,234']])
 })
 
 type SamePerformanceItem = LabItemsResponse['groups'][number]['items'][number]
