@@ -306,30 +306,28 @@ export function JobStatsScreen({
       <SkillWindowColumns
         sideWidth="wide"
         main={skill.main}
-        side={
-          <>
-            <StatsBox box={SKILL_LEVEL_BOX} result={itemStats}>
-              {(stats) => {
-                const chart = skillLevelChart(stats, SKILL_LEVEL_SERIES)
+        sideLead={
+          <StatsBox box={SKILL_LEVEL_BOX} result={itemStats}>
+            {(stats) => {
+              const chart = skillLevelChart(stats, SKILL_LEVEL_SERIES)
 
-                if (chart.x.length === 0) {
-                  return <p className="state">{SKILL_LEVEL_BOX.empty}</p>
-                }
+              if (chart.x.length === 0) {
+                return <p className="state">{SKILL_LEVEL_BOX.empty}</p>
+              }
 
-                return (
-                  <BarLineChart
-                    label={SKILL_LEVEL_BOX.name}
-                    x={chart.x}
-                    bars={chart.bars}
-                    layout="stack"
-                    formats={SKILL_LEVEL_FORMATS}
-                  />
-                )
-              }}
-            </StatsBox>
-            {skill.side}
-          </>
+              return (
+                <BarLineChart
+                  label={SKILL_LEVEL_BOX.name}
+                  x={chart.x}
+                  bars={chart.bars}
+                  layout="stack"
+                  formats={SKILL_LEVEL_FORMATS}
+                />
+              )
+            }}
+          </StatsBox>
         }
+        side={skill.side}
       />
       {setStats.status === 'success' && setStats.value.computedAt !== null && (
         <StatsNote count={setStats.value.sampleSize} computedAt={setStats.value.computedAt} />
