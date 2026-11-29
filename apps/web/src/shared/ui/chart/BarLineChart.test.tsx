@@ -83,7 +83,7 @@ describe('BarLineChart', () => {
     expect(pieceCount()).toBe(6)
   })
 
-  it('합으로 정렬하면 켜 둔 계열의 합이 큰 칸부터 두고 범례로 끄면 다시 정렬한다', async () => {
+  it('합으로 정렬하면 켜 둔 계열의 합이 큰 칸부터 두고 범례로 끄면 다시 정렬해 값이 없는 끝 칸을 뺀다', async () => {
     const named = weeks.map((week) => ({ ...week, tick: week.title }))
     await render(
       <BarLineChart
@@ -104,7 +104,7 @@ describe('BarLineChart', () => {
 
     const [again] = [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
     await act(async () => again!.click())
-    expect(ticks()).toEqual(['1주차', '4주차', '2주차', '3주차'])
+    expect(ticks()).toEqual(['1주차', '4주차', '2주차'])
   })
 
   it('비율을 켜면 툴팁에 켜 둔 계열 합 대비 비율을 붙이고 끈 계열은 합에서 뺀다', async () => {
@@ -176,6 +176,37 @@ describe('BarLineChart', () => {
     await act(async () => lineToggle!.click())
 
     expect(lineCount()).toBe(1)
+  })
+
+  it('계열을 끄면 남은 계열에 값이 있는 첫 칸부터 마지막 칸까지만 그린다', async () => {
+    await render(
+      <BarLineChart
+        label="주차별 클리어"
+        x={weeks.map((week) => ({ ...week, tick: week.title }))}
+        bars={[
+          { key: 'again', name: '다시 클리어', color: '#000001', values: [0, 20, 30, 0] },
+          { key: 'first', name: '첫 클리어', color: '#000002', values: [10, 5, 0, 8] }
+        ]}
+        layout="stack"
+        formats={formats}
+      />
+    )
+
+    const weekTicks = () =>
+      [...container.querySelectorAll('text')]
+        .map((text) => text.textContent ?? '')
+        .filter((text) => text.endsWith('주차'))
+    const [, first] = [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
+
+    expect(weekTicks()).toEqual(['1주차', '2주차', '3주차', '4주차'])
+
+    await act(async () => first!.click())
+
+    expect(weekTicks()).toEqual(['2주차', '3주차'])
+
+    await act(async () => first!.click())
+
+    expect(weekTicks()).toEqual(['1주차', '2주차', '3주차', '4주차'])
   })
 
   it('쌓은 막대는 칸마다 값이 있는 조각만 그리고 고른 칸에 면을 깐다', async () => {

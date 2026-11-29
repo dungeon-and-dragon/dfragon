@@ -7,7 +7,8 @@ import {
   lastDefined,
   niceScale,
   splitLabelShown,
-  stackPieces
+  stackPieces,
+  valuedSpan
 } from './chart-geometry'
 
 describe('niceScale', () => {
@@ -73,6 +74,12 @@ it('curvePath는 모든 점을 지나고 점 사이 곡선이 양 끝 값을 넘
     expect(Math.max(Number(leave), Number(arrive))).toBeLessThanOrEqual(Math.max(...ends))
   })
   expect(curvePath([{ x: 3, y: 4 }])).toBe('M3.0 4.0 h0')
+})
+
+it('valuedSpan은 값이 있는 첫 칸부터 마지막 칸까지를 주고 값이 없으면 전체를 준다', () => {
+  expect(valuedSpan([false, true, false, true, false])).toEqual({ start: 1, end: 4 })
+  expect(valuedSpan([true, true])).toEqual({ start: 0, end: 2 })
+  expect(valuedSpan([false, false, false])).toEqual({ start: 0, end: 3 })
 })
 
 it('lastDefined는 끝에 값이 없어도 마지막으로 값이 있는 칸을 준다', () => {

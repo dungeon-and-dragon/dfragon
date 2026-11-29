@@ -103,6 +103,31 @@ describe('LineChart', () => {
     expect(lineCount()).toBe(2)
   })
 
+  it('계열을 끄면 남은 계열에 값이 있는 첫 칸부터 마지막 칸까지만 그린다', async () => {
+    await render(
+      <LineChart
+        label="주간 클리어율"
+        x={weeks}
+        series={[series(1, [10, 20, 30, 40]), series(2, [null, null, 35, 45])]}
+        formatTick={formatPercent}
+        formatValue={formatPercent}
+      />
+    )
+
+    const columnCount = () => container.querySelectorAll('[role="group"] > ul > li').length
+    const [early] = [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
+
+    expect(columnCount()).toBe(4)
+
+    await act(async () => early!.click())
+
+    expect(columnCount()).toBe(2)
+
+    await act(async () => early!.click())
+
+    expect(columnCount()).toBe(4)
+  })
+
   it('계열이 하나면 범례를 두지 않는다', async () => {
     await render(
       <LineChart
