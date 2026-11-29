@@ -84,16 +84,31 @@ function nameOf(table: HTMLTableElement, itemName: string): HTMLElement {
   )!
 }
 
-function roleChip(label: string): HTMLButtonElement {
-  return [...container.querySelectorAll<HTMLButtonElement>('[aria-label="역할"] button')].find(
+function chipOf(group: string, label: string): HTMLButtonElement {
+  return [...container.querySelectorAll<HTMLButtonElement>(`[aria-label="${group}"] button`)].find(
     (button) => button.textContent === label
   )!
 }
 
-it('딜러 마법부여 표는 부위와 등급 칸을 합쳐 한 번만 보이고, 최저가 왼쪽에 명성을 보이며, 가격은 쉼표를 넣고 매물이 없으면 -로 보인다', async () => {
+function roleChip(label: string): HTMLButtonElement {
+  return chipOf('역할', label)
+}
+
+function tierChip(label: string): HTMLButtonElement {
+  return chipOf('등급', label)
+}
+
+function goldTotalText(): string | undefined {
+  return [...container.querySelectorAll('p')]
+    .find((paragraph) => paragraph.textContent?.startsWith('총 구매 가격'))
+    ?.querySelector('b')?.textContent
+}
+
+it('딜러 마법부여 표는 처음에 종결 줄만 보이고, 최저가 왼쪽에 명성을 보이며, 가격은 쉼표를 넣고 매물이 없으면 -로 보인다', async () => {
   await renderLoaded()
 
   expect(roleChip('딜러').getAttribute('aria-pressed')).toBe('true')
+  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('true')
   expect([...enchantTable().querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
     '부위',
     '등급',
@@ -103,10 +118,7 @@ it('딜러 마법부여 표는 부위와 등급 칸을 합쳐 한 번만 보이�
   ])
   expect(cellTexts(enchantTable())).toEqual([
     ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '1,480,000,000'],
-    ['준종결', '합성 무기 보주', '232', '5'],
-    ['허망한 맹신, 호스디그 카드', '210', '-'],
-    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '268,000,000'],
-    ['준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '41,500,000']
+    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '268,000,000']
   ])
   expect([...accessoryTable().querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
     '종류',
@@ -115,12 +127,62 @@ it('딜러 마법부여 표는 부위와 등급 칸을 합쳐 한 번만 보이�
     '명성',
     '최저가'
   ])
-  const weapon = enchantTable().querySelector('tbody th')!
-  expect(weapon.getAttribute('rowspan')).toBe('3')
+})
+
+it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 구매 가격은 부위마다 경매장 최저가 하나를 더하며 재화로만 사는 부위는 빼고, 역할을 바꾸면 다시 센다', async () => {
+  await renderLoaded()
+
+  // 무기 1,480,000,000 + 상의 268,000,000 + 칭호 95,000,000 + 크리쳐 54,000,000. 오라는 매물이 없다.
+  expect(goldTotalText()).toBe('1,897,000,000')
+
+  await act(async () => tierChip('준종결').click())
+
+  expect(tierChip('준종결').getAttribute('aria-pressed')).toBe('true')
+  expect(enchantTable().querySelector('tbody th')?.getAttribute('rowspan')).toBe('2')
+  expect(cellTexts(enchantTable())).toEqual([
+    ['무기', '준종결', '합성 무기 보주', '232', '5'],
+    ['허망한 맹신, 호스디그 카드', '210', '-'],
+    ['상의', '준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '41,500,000']
+  ])
+  expect(accessoryTable()).toBeNull()
+  expect(goldTotalText()).toBe('41,500,000')
+
+  await act(async () => tierChip('종결').click())
+  await act(async () => roleChip('버퍼').click())
+
+  // 무기 612,000,000 + 상의 233,000,000 + 칭호 95,000,000 + 크리쳐 54,000,000
+  expect(goldTotalText()).toBe('994,000,000')
+})
+
+it('고른 등급 칩을 다시 눌러 선택을 풀면 모든 등급의 줄을 보이고 총 구매 가격은 숨긴다', async () => {
+  await renderLoaded()
+
+  await act(async () => tierChip('종결').click())
+
+  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('false')
+  expect(cellTexts(enchantTable())).toEqual([
+    ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '1,480,000,000'],
+    ['준종결', '합성 무기 보주', '232', '5'],
+    ['허망한 맹신, 호스디그 카드', '210', '-'],
+    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '268,000,000'],
+    ['준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '41,500,000']
+  ])
+  expect(goldTotalText()).toBeUndefined()
+})
+
+it('고른 등급에 줄이 하나도 없으면 표 대신 그 등급의 카드가 없다는 한 줄을 보인다', async () => {
+  await renderLoaded()
+
+  await act(async () => tierChip('배럭').click())
+
+  expect(container.querySelector('table')).toBeNull()
+  expect(container.textContent).toContain('배럭 마법부여 카드가 없습니다.')
+  expect(goldTotalText()).toBeUndefined()
 })
 
 it('재화로 교환하는 아이템의 가격 칸은 경매장 가격 대신 개수와 그 뒤의 재화 아이콘만 보인다', async () => {
   await renderLoaded()
+  await act(async () => tierChip('준종결').click())
 
   const row = nameOf(enchantTable(), '합성 무기 보주').closest('tr')!
   const priceCell = row.querySelector('td:last-child')!
@@ -147,10 +209,7 @@ it('버퍼로 바꾸면 마법부여 표만 버퍼 카드로 바뀌고 칭호, �
   expect(roleChip('버퍼').getAttribute('aria-pressed')).toBe('true')
   expect(cellTexts(enchantTable())).toEqual([
     ['무기', '종결', '뒤쫓는 자 제논 카드', '210', '612,000,000'],
-    ['준종결', '대천사 미카엘 카드', '196', '88,000,000'],
-    ['혼돈의 천사 루치펠 카드', '-', '-'],
-    ['상의', '종결', '천해천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +210)', '232', '233,000,000'],
-    ['준종결', '합성 여신 카드', '240', '51,000,000']
+    ['상의', '종결', '천해천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +210)', '232', '233,000,000']
   ])
   expect(cellTexts(accessoryTable())).toEqual(accessoryRows)
 })
@@ -160,6 +219,9 @@ it('이름은 레전더리면 레전더리 색, 등급을 모르면 기본 글�
   await act(async () => roleChip('버퍼').click())
 
   expect(nameOf(enchantTable(), '뒤쫓는 자 제논 카드').classList).toContain('text-rarity-legendary')
+
+  await act(async () => tierChip('준종결').click())
+
   expect(nameOf(enchantTable(), '혼돈의 천사 루치펠 카드').classList).toContain('text-fg')
 })
 
@@ -238,7 +300,7 @@ function exchangedItems(): LabItemsResponse {
       {
         category: 'WEAPON',
         role: 'dealer',
-        tier: '준종결',
+        tier: '종결',
         items: [
           {
             itemName: '합성 보주',
@@ -395,7 +457,7 @@ it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 �
           {
             category: 'WEAPON',
             role: 'dealer',
-            tier: '준종결',
+            tier: '종결',
             items: [
               {
                 itemName: '합성 상자',
@@ -601,6 +663,7 @@ it('벨트 버퍼 준종결 묶음도 DB에 아이템이 있으면 버퍼 표에
   await vi.waitFor(() => expect(roleChip('버퍼')).toBeDefined())
 
   await act(async () => roleChip('버퍼').click())
+  await act(async () => tierChip('준종결').click())
 
   await vi.waitFor(() =>
     expect(cellTexts(enchantTable())).toEqual([['벨트', '준종결', '합성 벨트 카드', '-', '300']])
@@ -611,6 +674,7 @@ it('버퍼 탭에서 버퍼 카드에 마우스를 올리면 버프 패시브 �
   server.use(itemDetailHandlers.detail)
   await renderLoaded()
   await act(async () => roleChip('버퍼').click())
+  await act(async () => tierChip('준종결').click())
 
   await hover(nameOf(enchantTable(), '합성 여신 카드').parentElement!)
 
@@ -642,17 +706,22 @@ it('API가 배럭 묶음을 주면 등급 열에 배럭으로 보인다', async 
       HttpResponse.json({
         groups: [
           { category: 'WEAPON', role: 'dealer', tier: '준종결', items: [item('합성 카드', 200)] },
-          { category: 'WEAPON', role: 'dealer', tier: '배럭', items: [item('합성 배럭 카드', 100)] }
+          {
+            category: 'WEAPON',
+            role: 'dealer',
+            tier: '배럭',
+            items: [item('합성 배럭 카드', 100_001_234)]
+          }
         ]
       } satisfies LabItemsResponse)
     )
   )
   await render()
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
+  await vi.waitFor(() => expect(container.textContent).toContain('종결 마법부여 카드가 없습니다.'))
+  await act(async () => tierChip('배럭').click())
 
   expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '준종결', '합성 카드', '-', '200'],
-    ['배럭', '합성 배럭 카드', '-', '100']
+    ['무기', '배럭', '합성 배럭 카드', '-', '100,001,234']
   ])
 })
 
@@ -707,6 +776,12 @@ it('같은 묶음의 performanceKey가 같은 카드는 가장 싼 카드 한 �
             role: 'dealer',
             tier: '준종결',
             items: [samePerformanceItem('합성 카드 F', 'same', 10)]
+          },
+          {
+            category: 'JACKET',
+            role: 'dealer',
+            tier: '종결',
+            items: [samePerformanceItem('합성 카드 G', 'same', 20)]
           }
         ]
       } satisfies LabItemsResponse)
@@ -719,7 +794,7 @@ it('같은 묶음의 performanceKey가 같은 카드는 가장 싼 카드 한 �
     ['무기', '종결', '합성 카드 B', '-', '100'],
     ['합성 카드 D', '-', '50'],
     ['합성 카드 E', '-', '60'],
-    ['준종결', '합성 카드 F', '-', '10']
+    ['상의', '종결', '합성 카드 G', '-', '20']
   ])
 
   await hover(nameOf(enchantTable(), '합성 카드 B').parentElement!)
@@ -733,7 +808,7 @@ it('같은 묶음의 performanceKey가 같은 카드는 가장 싼 카드 한 �
   await leave(nameOf(enchantTable(), '합성 카드 B').parentElement!)
   await vi.waitFor(() => expect(openTooltips()).toEqual([]))
   await hover(nameOf(enchantTable(), '합성 카드 D').parentElement!)
-  await hover(nameOf(enchantTable(), '합성 카드 F').parentElement!)
+  await hover(nameOf(enchantTable(), '합성 카드 G').parentElement!)
 
   expect(openTooltips()).toEqual([])
 })
@@ -753,7 +828,7 @@ it('같은 성능 재화 아이템은 재화 개수가 가장 작은 아이템 �
           {
             category: 'WEAPON',
             role: 'dealer',
-            tier: '준종결',
+            tier: '종결',
             items: [
               samePerformanceItem('합성 보주 A', 'same', null, { cost: cost(5), tooltip }),
               samePerformanceItem('합성 보주 B', 'same', null, { cost: cost(2), tooltip })
@@ -766,7 +841,7 @@ it('같은 성능 재화 아이템은 재화 개수가 가장 작은 아이템 �
   await render()
   await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
 
-  expect(cellTexts(enchantTable())).toEqual([['무기', '준종결', '합성 보주 B', '-', '2']])
+  expect(cellTexts(enchantTable())).toEqual([['무기', '종결', '합성 보주 B', '-', '2']])
 
   await hover(nameOf(enchantTable(), '합성 보주 B').parentElement!)
 
