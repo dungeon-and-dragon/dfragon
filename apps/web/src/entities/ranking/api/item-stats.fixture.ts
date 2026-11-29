@@ -66,7 +66,14 @@ function namedItems(kind: string, items: readonly (readonly [string, number])[])
   return items.map(([name, percent], index) => {
     const count = countOf(percent)
 
-    return { itemId: `story-${kind}-${index + 1}`, name, typeDetail: null, rarity: null, count }
+    return {
+      itemId: `story-${kind}-${index + 1}`,
+      name,
+      typeDetail: null,
+      rarity: null,
+      level: null,
+      count
+    }
   })
 }
 
@@ -76,11 +83,12 @@ export function storyItemStats(computedAt: string): ItemStats {
     name,
     typeDetail,
     rarity: '태초',
+    level: 115,
     count: countOf(percent)
   }))
   const uniques = UNIQUES.map(([slotId, itemId, name, percent]) => ({
     slotId,
-    items: [{ itemId, name, typeDetail: null, rarity: null, count: countOf(percent) }]
+    items: [{ itemId, name, typeDetail: null, rarity: null, level: null, count: countOf(percent) }]
   }))
   const titles = namedItems('title', TITLES)
   const creatures = namedItems('creature', CREATURES)

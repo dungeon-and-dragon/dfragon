@@ -29,6 +29,15 @@ const SHOWN_WEAPON_RARITY = '태초'
 
 type WeaponCount = ItemStats['slots'][number]['items'][number]
 
+// 지난 시즌 태초 무기(110레벨 첫 섬광, 金 : 각인된 상처의 무기 등)는 거의 끼지 않아, 태초 가운데 가장 높은 레벨의 무기만 둔다.
+function currentSeasonWeapons(weapons: readonly WeaponCount[]): WeaponCount[] {
+  const primeval = weapons.filter(({ rarity }) => rarity === SHOWN_WEAPON_RARITY)
+  const levels = primeval.map(({ level }) => level).filter((level) => level !== null)
+  const currentLevel = Math.max(...levels)
+
+  return primeval.filter(({ level }) => level === currentLevel)
+}
+
 function choiceOf({ itemId, name }: WeaponCount): SetChoice {
   return { value: itemId, label: name }
 }
@@ -60,7 +69,7 @@ function byCountDesc(a: { count: number }, b: { count: number }): number {
 }
 
 /**
- * 무기는 태초 등급만, 접두사만 다른 무기를 합쳐 많이 낀 순이고, 직업을 고르지 않아 무기가 많을 때는 종류별로 묶는다.
+ * 무기는 이번 시즌 태초 등급만, 접두사만 다른 무기를 합쳐 많이 낀 순이고, 직업을 고르지 않아 무기가 많을 때는 종류별로 묶는다.
  * 유일 장비는 부위별로 묶은 많이 낀 순 전체다. 칭호, 크리쳐, 무기 아바타는 유일 장비가 아니라 넣지 않는다.
  */
 export function itemChoicesOf(stats: ItemStats | null, groupByType: boolean): ItemChoices {
@@ -69,8 +78,7 @@ export function itemChoicesOf(stats: ItemStats | null, groupByType: boolean): It
   }
 
   const weaponCounts = stats.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []
-  const shownWeapons = weaponCounts.filter(({ rarity }) => rarity === SHOWN_WEAPON_RARITY)
-  const sorted = mergePrefixedWeapons(shownWeapons).toSorted(byCountDesc)
+  const sorted = mergePrefixedWeapons(currentSeasonWeapons(weaponCounts)).toSorted(byCountDesc)
   const weapons = sorted.map(choiceOf)
   const weaponGroups = groupByType ? groupedByType(sorted) : [{ label: null, choices: weapons }]
   const uniqueGroups = stats.slots.flatMap(({ slotId, items }) => {

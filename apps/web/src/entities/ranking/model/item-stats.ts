@@ -26,6 +26,8 @@ export const itemStatsSchema = z
             typeDetail: z.string().nullable(),
             // 아이템 사전의 등급(태초, 에픽 등)이고, 사전에 없으면 null이다.
             rarity: z.string().nullable(),
+            // 아이템 사전의 착용 레벨이고, 사전에 없으면 null이다.
+            level: z.number().int().nullable(),
             count
           })
         )
