@@ -14,7 +14,7 @@ const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-aut
 // 900px 미만에서는 칩을 한 줄로 두고 가로로 넘긴다. 넘기는 상자가 고른 칩의 바깥선을 자르지 않도록 위아래 여백을 두고,
 // 600px 미만에서는 줄이 구획 양끝까지 이어지도록 좌우 여백만큼 넓힌다.
 const IMAGE_CHIP_FIELD =
-  'min-w-0 flex-1 max-md:[&_.image-chip-group]:flex-nowrap max-md:[&_.image-chip-group]:overflow-x-auto max-md:[&_.image-chip-group]:[scrollbar-width:none] max-md:[&_.image-chip-group]:-my-1 max-md:[&_.image-chip-group]:py-1 max-md:[&_.image-chip-group]:px-1 max-sm:-mx-4 max-sm:self-stretch max-sm:[&_.image-chip-group]:px-4'
+  'min-w-0 flex-1 max-md:[&_.image-chip-group]:flex-nowrap max-md:[&_.image-chip-group]:overflow-x-auto max-md:[&_.image-chip-group]:[scrollbar-width:none] max-md:[&_.image-chip-group]:-my-1 max-md:[&_.image-chip-group]:py-1 max-md:[&_.image-chip-group]:px-1 max-md:[&_.image-chip-group]:snap-x max-md:[&_.image-chip-group]:snap-mandatory max-md:[&_.image-chip-group]:scroll-px-1 max-md:[&_.image-chip]:snap-start max-sm:-mx-4 max-sm:self-stretch max-sm:[&_.image-chip-group]:px-4 max-sm:[&_.image-chip-group]:scroll-px-4'
 // 칩 묶음의 값은 문자열이라 직업은 jobId, 전직은 jobGrowId와 역할을 이은 키로 고른다.
 const ALL = 'all'
 
