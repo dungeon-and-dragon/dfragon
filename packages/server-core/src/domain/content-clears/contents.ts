@@ -33,12 +33,19 @@ export type ItemAcquisitionRule = {
 
 export type ClearContentRule = ClearRecordRule | ItemAcquisitionRule
 
+// 그래프 구간에서만 빼는 하한이다. 클리어 수와 분모는 그대로 센다.
+export type ClearBandFloor = {
+  fame: number
+  equipmentScore: number
+}
+
 export type ClearContent = {
   id: string
   kind: ContentClearKind
   name: string
   releasedAt: Date
   entryFame: number
+  bandFloor?: ClearBandFloor
   rule: ClearContentRule
 }
 
@@ -117,6 +124,8 @@ export const CLEAR_CONTENTS: readonly ClearContent[] = [
     name: '각인된 악몽 "죽음을 딛고 선 자"',
     releasedAt: new Date('2026-11-05T06:00:00+09:00'),
     entryFame: 119_414,
+    // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 낮은 구간을 채워서 소유자가 정한 하한이다(2026-11-30).
+    bandFloor: { fame: 118_000, equipmentScore: 300_000 },
     rule: { type: 'item', code: BOX_ACQUISITION_CODE, itemId: '070577c19e70e3ea723bbc924b111a12' }
   }
 ]
