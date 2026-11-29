@@ -41,6 +41,7 @@ import {
   TITLE_FINAL,
   TITLE_SEMI
 } from './api/enchant-options.fixture'
+import { conversionPricesHandlers } from './api/conversion-prices.handlers'
 import { enchantOptionsHandlers } from './api/enchant-options.handlers'
 import { simulationScore, withSwitchingEquipment } from './api/simulation.fixture'
 import { simulationUrl } from './api/simulation.handlers'
@@ -1037,6 +1038,22 @@ it('등급을 바꾸면 요청 body에 선택지 id를 싣고 점수를 새 결�
     variantOf(SOUL_FAIRY_SET, 'AMULET', '태초', '일반').item.itemName
   )
   expect(resetButton().disabled).toBe(false)
+})
+
+it('태초 장비를 흑아 태초로 바꾸면 그 세트의 흑아 태초 변환서 가격을 보인다', async () => {
+  server.use(conversionPricesHandlers.prices)
+  const blackFang = variantOf(SOUL_FAIRY_SET, 'AMULET', '태초', '흑아')
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+
+  await choose('목걸이')
+  expect(container.textContent).not.toContain('흑아 태초 변환서')
+
+  await press('목걸이 교체', blackFang.item.itemName)
+
+  await expect
+    .poll(() => container.textContent)
+    .toContain('흑아 태초 변환서 - 소울 페어리12,300,000')
 })
 
 it('세트 밖 장비를 낀 부위는 착용 중 아이템을 첫 버튼으로 두고 주 세트의 선택지를 잇는다', async () => {

@@ -13,6 +13,7 @@ import { ItemDetailController } from '#presentation/http/item-detail/index.js'
 import { LabItemController } from '#presentation/http/lab-items/index.js'
 import { RankingStatsController } from '#presentation/http/ranking-stats/index.js'
 import { SoulPriceController } from '#presentation/http/soul-prices/index.js'
+import { ConversionPriceController } from '#presentation/http/conversion-prices/index.js'
 import { TodayGradeController } from '#presentation/http/today-grade/index.js'
 import { VersionController } from '#presentation/http/version/index.js'
 import type { ApiServices } from '#runtime/api-services.js'
@@ -36,7 +37,8 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   routes.route('/lab', new LabItemController(services.labItems).routes())
   routes.route('/items', new TodayGradeController(services.todayGrade).routes())
   routes.route('/items', new SoulPriceController(services.soulPrices).routes())
-  // Hono는 먼저 붙인 route부터 맞추므로, `today-grade`, `soul-prices`를 itemId로 받지 않게 그 뒤에 붙인다.
+  routes.route('/items', new ConversionPriceController(services.conversionPrices).routes())
+  // Hono는 먼저 붙인 route부터 맞추므로, `today-grade`, `soul-prices`, `conversion-prices`를 itemId로 받지 않게 그 뒤에 붙인다.
   routes.route('/items', new ItemDetailController(services.itemDetail).routes())
 
   return routes

@@ -17,6 +17,7 @@ import {
 } from '#infrastructure/database/index.js'
 import {
   createNeopleCharacterSearch,
+  createNeopleConversionListing,
   createNeopleLowestListing,
   createNeopleShopGrade
 } from '#infrastructure/neople/index.js'
@@ -105,6 +106,7 @@ export function createApiRuntimeOptions(configuration: RuntimeConfiguration): Ap
     ...database,
     todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
+    conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
     findGameItem: createNeopleItemSearch(neople),
     httpsOptions: configuration.localHttps,
     scoreLibraryPath: configuration.scoreLibraryPath

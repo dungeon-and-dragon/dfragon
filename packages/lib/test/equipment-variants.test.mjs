@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
+  blackFangConversionNameList,
+  blackFangConversionNameOf,
   EQUIPMENT_VARIANT_SLOTS,
   equipmentVariantsOf,
   findEquipmentVariant,
@@ -114,6 +116,16 @@ test('목걸이, 팔찌는 태초와 흑아 태초까지, 반지는 거기에 �
     assert.deepEqual(gradesOf(setItemId, 'RING'), [...grades, '태초 유일'])
   }
   assert.equal(variantOf(SHADOW_SET, 'RING', '태초', '유일').item.itemName, '광휘를 머금은 눈동자')
+})
+
+test('흑아 태초 변환서는 흑아 태초 장비가 있는 세트마다 세트 이름에서 세트를 뺀 이름을 붙이고, 없는 세트는 null이다', () => {
+  const blackSet = table.sets.find(
+    ({ setItemName }) => setItemName === '칠흑의 정화 세트'
+  ).setItemId
+
+  assert.equal(blackFangConversionNameOf(blackSet), '흑아 태초 변환서 - 칠흑의 정화')
+  assert.equal(blackFangConversionNameOf(DIMENSION_SET), null)
+  assert.equal(blackFangConversionNameList().length, fullSets.length)
 })
 
 test('보조장비, 마법석, 귀걸이는 유니크, 레전더리, 에픽과 유일 장비를 고른다', () => {
