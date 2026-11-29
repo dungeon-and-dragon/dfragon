@@ -37,6 +37,8 @@ export { Chip } from './chip'
 export type { ChipProps } from './chip'
 export { ChipGroup } from './chip-group'
 export type { ChipGroupItem, ChipGroupProps } from './chip-group'
+export { ToggleChipGroup } from './toggle-chip-group'
+export type { ToggleChipGroupProps } from './toggle-chip-group'
 export { ImageChipGroup } from './image-chip-group'
 export type {
   ImageChipGroupItem,
