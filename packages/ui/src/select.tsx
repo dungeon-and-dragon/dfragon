@@ -46,6 +46,7 @@ export type SelectPopupProps = PublicProps<typeof BaseSelect.Popup> &
   Pick<BaseSelect.Portal.Props, 'container'> &
   Pick<BaseSelect.Positioner.Props, 'side' | 'align' | 'sideOffset'> & {
     columns?: number
+    sheet?: boolean
   }
 
 function listGridStyle(columns: number): CSSProperties {
@@ -58,6 +59,7 @@ function SelectPopupImpl({
   align = 'start',
   sideOffset = 4,
   columns,
+  sheet = false,
   children,
   className,
   style,
@@ -69,7 +71,9 @@ function SelectPopupImpl({
 
   return (
     <BaseSelect.Portal container={container}>
+      {sheet && <BaseSelect.Backdrop className="listbox-backdrop" />}
       <BaseSelect.Positioner
+        data-sheet={sheet ? '' : undefined}
         alignItemWithTrigger={false}
         side={side}
         align={align}

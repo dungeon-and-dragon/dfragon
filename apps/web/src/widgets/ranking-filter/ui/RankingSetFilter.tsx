@@ -39,7 +39,7 @@ function SetSelect({
       <Select.Trigger size="sm" aria-label={label}>
         <Select.Value />
       </Select.Trigger>
-      <Select.Popup aria-label={label}>
+      <Select.Popup aria-label={label} sheet>
         {items.map((item) => (
           <Select.Item key={item.value} value={item.value}>
             <Select.ItemText>{item.label}</Select.ItemText>

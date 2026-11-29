@@ -6,6 +6,7 @@
  * </div></div>
  * 강조는 data-highlighted, 선택은 data-selected, 비활성은 data-disabled다.
  * 격자 목록은 목록 요소에 listbox-grid와 --listbox-columns를 둔다.
+ * 시트 목록은 위치 상자에 data-sheet를 두고 옆에 <div class="listbox-backdrop">을 두며, 600px 미만에서 화면 아래에 붙어 올라온다.
  */
 .listbox-positioner {
   z-index: var(--z-index-popover);
@@ -95,4 +96,51 @@
   height: 1px;
   margin-block: 4px;
   background-color: var(--color-line);
+}
+
+.listbox-backdrop {
+  display: none;
+}
+
+/* Base UI가 위치 상자에 trigger 기준 좌표를 inline style로 넣으므로, 시트는 !important로 화면 아래에 붙인다. */
+@media (width < 600px) {
+  /* 닫힌 뒤에도 Base UI가 hidden으로 남겨 두므로 hidden이 아닐 때만 덮는다. */
+  .listbox-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-index-popover);
+    background-color: var(--color-overlay);
+    transition: opacity var(--duration-state) var(--ease-standard);
+  }
+
+  .listbox-backdrop:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+
+  .listbox-positioner[data-sheet] {
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    width: auto !important;
+    transform: none !important;
+  }
+
+  .listbox-positioner[data-sheet] > .listbox {
+    width: 100%;
+    min-width: 0;
+    max-height: 60dvh;
+    padding: 24px 8px calc(24px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .listbox-positioner[data-sheet] > .listbox:is([data-starting-style], [data-ending-style]) {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+
+  .listbox-positioner[data-sheet] .listbox-item {
+    height: var(--height-control-md);
+  }
 }
