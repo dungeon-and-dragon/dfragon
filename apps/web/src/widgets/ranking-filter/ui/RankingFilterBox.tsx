@@ -11,7 +11,7 @@ const FILTER_BOX =
 // 600px 미만에서는 라벨을 고르는 줄 위에 작은 글자로 둔다.
 const FILTER_ROW = 'flex items-start gap-4 max-sm:flex-col max-sm:gap-1'
 const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto'
-// 768px 미만에서는 칩을 한 줄로 두고 가로로 넘긴다. 넘기는 상자가 고른 칩의 바깥선을 자르지 않도록 위아래 여백을 두고,
+// 900px 미만에서는 칩을 한 줄로 두고 가로로 넘긴다. 넘기는 상자가 고른 칩의 바깥선을 자르지 않도록 위아래 여백을 두고,
 // 600px 미만에서는 줄이 구획 양끝까지 이어지도록 좌우 여백만큼 넓힌다.
 const IMAGE_CHIP_FIELD =
   'min-w-0 flex-1 max-md:[&_.image-chip-group]:flex-nowrap max-md:[&_.image-chip-group]:overflow-x-auto max-md:[&_.image-chip-group]:[scrollbar-width:none] max-md:[&_.image-chip-group]:-my-1 max-md:[&_.image-chip-group]:py-1 max-md:[&_.image-chip-group]:px-1 max-sm:-mx-4 max-sm:self-stretch max-sm:[&_.image-chip-group]:px-4'
