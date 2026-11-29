@@ -1,4 +1,5 @@
 import { ChipGroup, type ChipGroupItem, Select } from '@dfragon/ui'
+import { SegmentedChips } from './SegmentedChips'
 
 type ChoiceFieldProps = {
   label: string
@@ -18,12 +19,14 @@ export function ChoiceField({
   return (
     <>
       <div className="max-md:hidden">
-        <ChipGroup
-          {...(labelId !== undefined ? { 'aria-labelledby': labelId } : { 'aria-label': label })}
-          items={items}
-          value={value}
-          onValueChange={onValueChange}
-        />
+        <SegmentedChips>
+          <ChipGroup
+            {...(labelId !== undefined ? { 'aria-labelledby': labelId } : { 'aria-label': label })}
+            items={items}
+            value={value}
+            onValueChange={onValueChange}
+          />
+        </SegmentedChips>
       </div>
       <ChoiceSelect label={label} items={items} value={value} onValueChange={onValueChange} />
     </>

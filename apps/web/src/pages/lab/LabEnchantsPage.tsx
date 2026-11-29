@@ -1,5 +1,5 @@
 import { LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
-import { ChipGroup, Tooltip } from '@dfragon/ui'
+import { ChipGroup, ToggleChipGroup, Tooltip } from '@dfragon/ui'
 import { useState } from 'react'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
@@ -56,13 +56,22 @@ function FilterChips({
 }: Filters & { goldTerms?: readonly GoldTerm[] | null }): React.JSX.Element {
   return (
     <div className="section flex flex-wrap items-center gap-x-6 gap-y-3 px-4">
-      <ChipGroup aria-label="역할" items={ROLE_CHOICES} value={role} onValueChange={onRoleChange} />
-      <SegmentedChips
-        aria-label="등급"
-        items={TIER_CHOICES}
-        value={tier}
-        onValueChange={onTierChange}
-      />
+      <SegmentedChips>
+        <ChipGroup
+          aria-label="역할"
+          items={ROLE_CHOICES}
+          value={role}
+          onValueChange={onRoleChange}
+        />
+      </SegmentedChips>
+      <SegmentedChips>
+        <ToggleChipGroup
+          aria-label="등급"
+          items={TIER_CHOICES}
+          value={tier}
+          onValueChange={onTierChange}
+        />
+      </SegmentedChips>
       {goldTerms !== null && <GoldTotal terms={goldTerms} />}
     </div>
   )
