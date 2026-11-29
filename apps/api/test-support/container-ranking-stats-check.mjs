@@ -7,7 +7,8 @@ import {
   recordCharacterBasic,
   recordCharacterScore,
   recordCharacterSets,
-  recordCharacterSkillStyle
+  recordCharacterSkillStyle,
+  recordItemDictionary
 } from '@dfragon/database'
 import {
   StatsJobService,
@@ -402,6 +403,97 @@ try {
     characters: [],
     pageCount: 0
   })
+
+  // 접두사만 다른 무기는 저장분의 이름, 종류와 사전의 등급이 같을 때 묶는다. 이름만 같은 에픽과 낫은 묶지 않고,
+  // 저장분에 없는 item-rank-variant-new는 고른 itemId로만 찾는다.
+  const variantJob = 'synthetic-variant-rank-job'
+  const variantWearers = [
+    ['variant-rank-plain', 'item-rank-variant', '합성 변형 무기', '도', '태초'],
+    ['variant-rank-sick', 'item-rank-variant-sick', '검은 질병의 합성 변형 무기', '도', '태초'],
+    [
+      'variant-rank-repressed',
+      'item-rank-variant-repressed',
+      '억압 - 합성 변형 무기',
+      '도',
+      '태초'
+    ],
+    ['variant-rank-other', 'item-rank-variant-other', '합성 다른 변형 무기', '도', '태초'],
+    ['variant-rank-epic', 'item-rank-variant-epic', '합성 변형 무기', '도', '에픽'],
+    ['variant-rank-scythe', 'item-rank-variant-scythe', '합성 변형 무기', '낫', '태초'],
+    ['variant-rank-new', 'item-rank-variant-new', '검은 질병의 합성 변형 무기', '도', '태초']
+  ]
+
+  for (const [index, [characterId, itemId, itemName, typeDetail]] of variantWearers.entries()) {
+    await recordCharacterBasic(
+      client,
+      basic('cain', characterId, 'grow-variant', 90000 - index, variantJob)
+    )
+    await recordCharacterSets(client, {
+      serverId: 'cain',
+      characterId,
+      equipmentSet: null,
+      oathSet: null,
+      items: [
+        { slotId: 'WEAPON', itemId, itemName, typeDetail },
+        ...(characterId === 'variant-rank-sick'
+          ? [
+              {
+                slotId: 'RING',
+                itemId: 'item-rank-variant-ring',
+                itemName: '합성 변형 반지',
+                typeDetail: '반지'
+              }
+            ]
+          : [])
+      ],
+      fetchedAt: new Date()
+    })
+  }
+
+  const adoptedVariants = variantWearers.slice(0, -1)
+
+  for (const [, itemId, itemName, typeDetail] of adoptedVariants) {
+    await client.$executeRaw`
+      INSERT INTO item_adoption
+        (sample, job_id, job_grow_id, role, slot_id, item_id, item_name, item_type_detail, count, computed_at)
+      VALUES ('all', ${variantJob}, 'grow-variant', 'all', 'WEAPON', ${itemId}, ${itemName}, ${typeDetail}, 1, now())`
+  }
+
+  await recordItemDictionary(
+    client,
+    variantWearers.map(([, itemId, , typeDetail, itemRarity]) => ({
+      itemId,
+      availableLevel: 115,
+      itemType: '무기',
+      itemTypeDetail: typeDetail,
+      itemRarity,
+      setItemId: null,
+      setItemName: null
+    }))
+  )
+
+  const variantRows = async (itemIds) =>
+    (await readAllPages(`jobId=${variantJob}&itemIds=${itemIds}`)).flatMap(({ characters }) =>
+      characters.map(({ characterId }) => characterId)
+    )
+
+  assert.deepEqual(await variantRows('item-rank-variant'), [
+    'variant-rank-plain',
+    'variant-rank-sick',
+    'variant-rank-repressed'
+  ])
+  assert.deepEqual(await variantRows('item-rank-variant-sick'), [
+    'variant-rank-plain',
+    'variant-rank-sick',
+    'variant-rank-repressed'
+  ])
+  assert.deepEqual(await variantRows('item-rank-variant-new'), ['variant-rank-new'])
+  assert.deepEqual(await variantRows('item-rank-variant-epic'), ['variant-rank-epic'])
+  assert.deepEqual(await variantRows('item-rank-variant-scythe'), ['variant-rank-scythe'])
+  // 반지를 낀 캐릭터가 더 적어 반지로 먼저 모으고, 무기 묶음은 나머지 조건으로 거른다.
+  assert.deepEqual(await variantRows('item-rank-variant,item-rank-variant-ring'), [
+    'variant-rank-sick'
+  ])
 
   const evolutionSkill = '합성 랭킹 스킬 (각성)'
   const styledCharacters = setCharacters.slice(0, -1)
