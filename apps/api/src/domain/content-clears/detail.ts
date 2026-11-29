@@ -16,7 +16,7 @@ import type {
   ClearWeekMoveTo,
   StoredClearPopulation
 } from '@dfragon/database'
-import type { ClearBandFloor } from '@dfragon/server-core/domain/content-clears/index.js'
+import type { ClearBandChart } from '@dfragon/server-core/domain/content-clears/index.js'
 import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import {
   type ClearFameDistribution,
@@ -143,23 +143,44 @@ function toWeekMoves(counts: readonly ClearWeekMoveCount[]): ClearWeekMoveCount[
 
 function toFameBands(
   bands: readonly ClearFameBandCount[],
-  floor: ClearBandFloor | undefined
+  chart: ClearBandChart | undefined
 ): ClearFameBandCount[] {
-  return bands.filter(({ fame }) => floor === undefined || fame >= floor.fame)
+  return bands.filter(({ fame }) => chart === undefined || fame >= chart.fame)
+}
+
+function foldBands(bands: readonly ClearScoreBand[], foldScore: number): ClearScoreBand[] {
+  const folded = bands.filter(({ score }) => score < foldScore)
+  const rest = bands.filter(({ score }) => score >= foldScore)
+  const [first] = folded
+
+  if (first === undefined) {
+    return rest
+  }
+
+  const population = folded.reduce((total, band) => total + band.population, 0)
+  const cleared = folded.reduce((total, band) => total + band.cleared, 0)
+
+  return [{ score: first.score, population, cleared }, ...rest]
 }
 
 function toScoreBands(
   rows: readonly ClearScoreBandCount[],
-  floor: ClearBandFloor | undefined
+  chart: ClearBandChart | undefined
 ): Record<CharacterScoreKind, ClearScoreBand[]> {
-  const equipmentMinScore = floor?.equipmentScore ?? 0
-  const bandsOf = (kind: CharacterScoreKind, minScore: number) =>
+  const bandsOf = (kind: CharacterScoreKind) =>
     rows
-      .filter((row) => row.kind === kind && row.score >= minScore)
+      .filter((row) => row.kind === kind)
       .map(({ score, population, cleared }) => ({ score, population, cleared }))
 
-  const equipment = bandsOf('equipment', equipmentMinScore)
-  const buff = bandsOf('buff', 0)
+  const equipmentBands = bandsOf('equipment')
+  const buff = bandsOf('buff')
+
+  if (chart === undefined) {
+    return { equipment: equipmentBands, buff }
+  }
+
+  const shown = equipmentBands.filter(({ score }) => score >= chart.equipmentScore)
+  const equipment = foldBands(shown, chart.equipmentScoreFold)
 
   return { equipment, buff }
 }
@@ -190,7 +211,7 @@ export function toClearContentStats(
   population: StoredClearPopulation,
   samples: ClearContentSamples,
   scoreBandMinPopulation: number,
-  bandFloor: ClearBandFloor | undefined
+  bandChart: ClearBandChart | undefined
 ): ClearContentStats {
   const weekStart = formatResetDate(population.weekStart)
   const week = weeks.find((summaryWeek) => summaryWeek.weekStart === weekStart) ?? null
@@ -202,8 +223,8 @@ export function toClearContentStats(
       : null
   const weekMoves = samples.weekMoves !== null ? toWeekMoves(samples.weekMoves) : null
   const times = toClearTimes(samples.times)
-  const fameBands = toFameBands(samples.fameBands, bandFloor)
-  const scoreBands = toScoreBands(samples.scoreBands, bandFloor)
+  const fameBands = toFameBands(samples.fameBands, bandChart)
+  const scoreBands = toScoreBands(samples.scoreBands, bandChart)
 
   return {
     ...header,
