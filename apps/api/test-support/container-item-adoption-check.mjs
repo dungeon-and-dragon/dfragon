@@ -168,6 +168,7 @@ try {
               name: '합성 무기',
               typeDetail: '도',
               rarity: '태초',
+              level: 115,
               count: 3
             },
             {
@@ -175,6 +176,7 @@ try {
               name: '합성 다른 무기',
               typeDetail: '낫',
               rarity: null,
+              level: null,
               count: 1
             }
           ]
@@ -182,7 +184,14 @@ try {
         {
           slotId: 'RING',
           items: [
-            { itemId: 'item-ring-a', name: '합성 반지', typeDetail: null, rarity: null, count: 1 }
+            {
+              itemId: 'item-ring-a',
+              name: '합성 반지',
+              typeDetail: null,
+              rarity: null,
+              level: null,
+              count: 1
+            }
           ]
         },
         {
@@ -193,6 +202,7 @@ try {
               name: '합성 보조장비',
               typeDetail: null,
               rarity: null,
+              level: null,
               count: 1
             }
           ]
@@ -205,6 +215,7 @@ try {
               name: '합성 귀걸이',
               typeDetail: null,
               rarity: null,
+              level: null,
               count: 1
             }
           ]
@@ -217,18 +228,46 @@ try {
 
   const dealer = await readItemAdoption(client, everyone({ ...maleCrusader, role: 'dealer' }))
   assert.deepEqual(slotOf(dealer, 'WEAPON').items, [
-    { itemId: 'item-weapon-c', name: '합성 딜러 무기', typeDetail: '도', rarity: null, count: 1 }
+    {
+      itemId: 'item-weapon-c',
+      name: '합성 딜러 무기',
+      typeDetail: '도',
+      rarity: null,
+      level: null,
+      count: 1
+    }
   ])
   // 앞 단계가 세트 값을 남긴 남성 크루세이더도 표본 수에 들 수 있어, 역할은 이 검사의 무기로만 본다.
   const buffer = await readItemAdoption(client, everyone({ ...maleCrusader, role: 'buffer' }))
   assert.deepEqual(slotOf(buffer, 'WEAPON').items, [
-    { itemId: 'item-weapon-d', name: '합성 버퍼 무기', typeDetail: '도', rarity: null, count: 1 }
+    {
+      itemId: 'item-weapon-d',
+      name: '합성 버퍼 무기',
+      typeDetail: '도',
+      rarity: null,
+      level: null,
+      count: 1
+    }
   ])
 
   const typedAdoption = await readItemAdoption(client, everyone(typed))
   assert.deepEqual(slotOf(typedAdoption, 'WEAPON').items, [
-    { itemId: 'item-type-x', name: '합성 종류 무기', typeDetail: '창', rarity: null, count: 3 },
-    { itemId: 'item-type-y', name: '합성 종류 무기', typeDetail: '낫', rarity: null, count: 3 }
+    {
+      itemId: 'item-type-x',
+      name: '합성 종류 무기',
+      typeDetail: '창',
+      rarity: null,
+      level: null,
+      count: 3
+    },
+    {
+      itemId: 'item-type-y',
+      name: '합성 종류 무기',
+      typeDetail: '낫',
+      rarity: null,
+      level: null,
+      count: 3
+    }
   ])
 
   // 아이템 상자는 세트 상자와 같은 표본을 센다.
@@ -257,8 +296,22 @@ try {
   await job.run({}, ignoreProgress)
   const replaced = await readItemAdoption(client, everyone(blade))
   assert.deepEqual(slotOf(replaced, 'WEAPON').items, [
-    { itemId: 'item-weapon-a', name: '합성 무기', typeDetail: '도', rarity: '태초', count: 2 },
-    { itemId: 'item-weapon-b', name: '합성 다른 무기', typeDetail: '낫', rarity: null, count: 2 }
+    {
+      itemId: 'item-weapon-a',
+      name: '합성 무기',
+      typeDetail: '도',
+      rarity: '태초',
+      level: 115,
+      count: 2
+    },
+    {
+      itemId: 'item-weapon-b',
+      name: '합성 다른 무기',
+      typeDetail: '낫',
+      rarity: null,
+      level: null,
+      count: 2
+    }
   ])
   assert.equal(slotOf(replaced, 'EARRING'), undefined)
 

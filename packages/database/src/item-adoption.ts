@@ -11,6 +11,7 @@ export type ItemCount = {
   name: string
   typeDetail: string | null
   rarity: string | null
+  level: number | null
   count: number
 }
 
@@ -86,7 +87,7 @@ export async function replaceItemAdoption(
   )
 }
 
-// 등급은 아이템 사전(items)에서 읽고, 사전에 없거나 아직 채우지 않은 아이템은 null이다. CTE 이름 items와 겹쳐 사전은 schema를 붙여 읽는다.
+// 등급과 착용 레벨은 아이템 사전(items)에서 읽고, 사전에 없거나 아직 채우지 않은 아이템은 null이다. CTE 이름 items와 겹쳐 사전은 schema를 붙여 읽는다.
 // 같은 아이템 id에 이름이나 종류가 여럿이면 캐릭터가 가장 많은 값을 준다. 종류를 모르는 행만 있으면 종류는 null이다. 한 문장으로 읽어 job이 표를 바꾸는 중에도 같은 저장분에서 나온다.
 export async function readItemAdoption(
   client: DatabaseClient,
@@ -116,7 +117,8 @@ export async function readItemAdoption(
     slots AS (
       SELECT items.slot_id,
         jsonb_agg(jsonb_build_object('itemId', items.item_id, 'name', items.name,
-          'typeDetail', item_types.type_detail, 'rarity', dictionary.item_rarity, 'count', items.count)
+          'typeDetail', item_types.type_detail, 'rarity', dictionary.item_rarity,
+          'level', dictionary.available_level, 'count', items.count)
           ORDER BY items.count DESC, items.item_id) AS items
       FROM items
       LEFT JOIN item_types ON item_types.slot_id = items.slot_id AND item_types.item_id = items.item_id
