@@ -108,6 +108,16 @@ function goldTotalText(): string | null | undefined {
   return goldTotal()?.querySelector('b')?.textContent
 }
 
+function narrowHiddenCellsOf(table: HTMLTableElement): boolean[] {
+  const firstRow = table.querySelector('tbody tr')!
+
+  return [...firstRow.children].map((cell) => cell.classList.contains('max-sm:hidden'))
+}
+
+function headerClassesOf(table: HTMLTableElement, label: string): DOMTokenList {
+  return [...table.querySelectorAll('thead th')].find((th) => th.textContent === label)!.classList
+}
+
 it('딜러 마법부여 표는 처음에 종결 줄만 보이고, 최저가 왼쪽에 명성을 보이며, 가격은 쉼표를 넣고 매물이 없으면 -로 보인다', async () => {
   await renderLoaded()
 
@@ -175,6 +185,22 @@ it('총 가격에 마우스를 올리면 더한 부위와 가격을 한 줄씩 �
     ['크리쳐', '+ 5,400만'],
     ['총 가격', '18억 9,700만']
   ])
+})
+
+it('휴대폰 폭에서는 명성 열을 늘 숨기고, 등급 열은 등급을 골랐을 때만 숨긴다', async () => {
+  await renderLoaded()
+
+  expect(headerClassesOf(enchantTable(), '명성')).toContain('max-sm:hidden')
+  expect(headerClassesOf(enchantTable(), '등급')).toContain('max-sm:hidden')
+  expect(headerClassesOf(accessoryTable(), '등급')).toContain('max-sm:hidden')
+  expect(narrowHiddenCellsOf(enchantTable())).toEqual([false, true, false, true, false])
+
+  await act(async () => tierChip('종결').click())
+
+  expect(headerClassesOf(enchantTable(), '명성')).toContain('max-sm:hidden')
+  expect(headerClassesOf(enchantTable(), '등급')).not.toContain('max-sm:hidden')
+  expect(headerClassesOf(accessoryTable(), '등급')).not.toContain('max-sm:hidden')
+  expect(narrowHiddenCellsOf(enchantTable())).toEqual([false, false, false, true, false])
 })
 
 it('고른 등급 칩을 다시 눌러 선택을 풀면 모든 등급의 줄을 보이고 총 가격은 숨긴다', async () => {
