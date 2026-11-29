@@ -259,6 +259,25 @@ const oathCrystalsByName = new Map(
 const equipmentSetList: readonly EquipmentSet[] = variantTable.sets.map(
   ({ setItemId, setItemName }) => ({ setItemId, setItemName })
 )
+const BLACK_FANG_CONVERSION_PREFIX = '흑아 태초 변환서 - '
+const SET_NAME_SUFFIX = ' 세트'
+const blackFangConversionNames = new Map(
+  variantTable.sets.flatMap(({ setItemId, setItemName, slots }) => {
+    const hasBlackFang = EQUIPMENT_VARIANT_SLOTS.some((slotId) =>
+      slots[slotId].some(({ kind }) => kind === '흑아')
+    )
+
+    if (!hasBlackFang) {
+      return []
+    }
+
+    const name = setItemName.endsWith(SET_NAME_SUFFIX)
+      ? setItemName.slice(0, -SET_NAME_SUFFIX.length)
+      : setItemName
+
+    return [[setItemId, `${BLACK_FANG_CONVERSION_PREFIX}${name}`] as const]
+  })
+)
 const oathSetList: readonly OathSet[] = variantTable.oathSets.map(({ setId, name }) => ({
   setId,
   name
@@ -368,6 +387,21 @@ export function findOathCrystal(itemName: string): OathCrystal | null {
 
 export function equipmentSets(): readonly EquipmentSet[] {
   return equipmentSetList
+}
+
+/** 그 세트의 태초 장비를 흑아 태초로 바꾸는 변환서 이름이다. 흑아 태초 장비가 없는 세트는 null이다. */
+export function blackFangConversionNameOf(setItemId: string): string | null {
+  const name = blackFangConversionNames.get(setItemId)
+
+  if (name === undefined) {
+    return null
+  }
+
+  return name
+}
+
+export function blackFangConversionNameList(): readonly string[] {
+  return [...blackFangConversionNames.values()]
 }
 
 function rarityRankOf(rarity: string): number {
