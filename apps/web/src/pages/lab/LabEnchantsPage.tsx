@@ -1,5 +1,5 @@
 import { LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
-import { ChipGroup } from '@dfragon/ui'
+import { ChipGroup, Tooltip } from '@dfragon/ui'
 import { useState } from 'react'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
@@ -11,8 +11,10 @@ import { LabTabs } from '#widgets/lab-tabs'
 import {
   accessoryRowsOf,
   type EnchantRole,
+  CATEGORY_NAMES,
   enchantRowsOf,
-  goldTotalOf,
+  type GoldTerm,
+  goldTermsOf,
   hasLabItems,
   lastCheckedAtOf
 } from './lab-tables'
@@ -50,8 +52,8 @@ function FilterChips({
   tier,
   onRoleChange,
   onTierChange,
-  goldTotal = null
-}: Filters & { goldTotal?: number | null }): React.JSX.Element {
+  goldTerms = null
+}: Filters & { goldTerms?: readonly GoldTerm[] | null }): React.JSX.Element {
   return (
     <div className="section flex flex-wrap items-center gap-x-6 gap-y-3 px-4">
       <ChipGroup aria-label="역할" items={ROLE_CHOICES} value={role} onValueChange={onRoleChange} />
@@ -61,13 +63,47 @@ function FilterChips({
         value={tier}
         onValueChange={onTierChange}
       />
-      {goldTotal !== null && (
-        <p className="m-0 ml-auto tabular-nums">
-          <span className="text-fg-muted">총 구매 가격 </span>
-          <b>{goldText(goldTotal)}</b>
-        </p>
-      )}
+      {goldTerms !== null && <GoldTotal terms={goldTerms} />}
     </div>
+  )
+}
+
+function GoldTotal({ terms }: { terms: readonly GoldTerm[] }): React.JSX.Element {
+  const total = terms.reduce((sum, { gold }) => sum + gold, 0)
+
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        delay={0}
+        closeDelay={0}
+        render={
+          <p
+            tabIndex={0}
+            className="m-0 ml-auto flex items-baseline gap-3 tabular-nums focus-ring"
+          />
+        }
+      >
+        <span className="text-fg-muted">총 가격</span>
+        <b>{goldText(total)}</b>
+      </Tooltip.Trigger>
+      <Tooltip.Popup side="bottom" align="end" sideOffset={8}>
+        <dl className="m-0 grid grid-cols-[auto_auto] gap-x-6 gap-y-1 tabular-nums">
+          {terms.map(({ category, gold }, index) => (
+            <div key={category} className="col-span-2 grid grid-cols-subgrid">
+              <dt className="text-fg-muted">{CATEGORY_NAMES[category]}</dt>
+              <dd className="m-0 text-right">
+                {index > 0 && '+ '}
+                {goldText(gold)}
+              </dd>
+            </div>
+          ))}
+          <div className="col-span-2 grid grid-cols-subgrid border-t border-line pt-1">
+            <dt className="text-fg-muted">총 가격</dt>
+            <dd className="m-0 text-right font-semibold">{goldText(total)}</dd>
+          </div>
+        </dl>
+      </Tooltip.Popup>
+    </Tooltip.Root>
   )
 }
 
@@ -131,11 +167,12 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
       }
 
       // 같은 부위의 여러 등급을 함께 사지 않으므로 등급을 골랐을 때만 합계를 보인다.
-      const goldTotal = tier === null ? null : goldTotalOf(enchantRows) + goldTotalOf(accessoryRows)
+      const goldTerms =
+        tier === null ? null : [...goldTermsOf(enchantRows), ...goldTermsOf(accessoryRows)]
 
       return (
         <>
-          <FilterChips {...filters} goldTotal={goldTotal} />
+          <FilterChips {...filters} goldTerms={goldTerms} />
           {enchantRows.length > 0 && (
             <LabItemTable
               categoryLabel="부위"

@@ -10,27 +10,8 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { goldText } from './gold-text'
 import { Tooltip } from '@dfragon/ui'
 import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
-import type { LabItemCategory } from '@dfragon/lib/lab-items'
 import type { LabCurrencyCost, LabItem } from './api/useLabItems'
-import type { EnchantRole, LabCategoryRows } from './lab-tables'
-
-const CATEGORY_NAMES: Readonly<Record<LabItemCategory, string>> = {
-  WEAPON: '무기',
-  JACKET: '상의',
-  SHOULDER: '머리어깨',
-  PANTS: '하의',
-  WAIST: '벨트',
-  SHOES: '신발',
-  AMULET: '목걸이',
-  WRIST: '팔찌',
-  RING: '반지',
-  SUPPORT: '보조장비',
-  MAGIC_STON: '마법석',
-  EARRING: '귀걸이',
-  TITLE: '칭호',
-  CREATURE: '크리쳐',
-  AURA: '오라'
-}
+import { CATEGORY_NAMES, type EnchantRole, type LabCategoryRows } from './lab-tables'
 
 // 위 행과 합친 칸 아래의 행에서는 이 칸이 행의 첫 칸이 되어 표의 첫 칸 여백(16px)을 받으므로 다른 칸의 여백으로 되돌린다.
 const MERGED_ROW_CELL = 'pl-3'
