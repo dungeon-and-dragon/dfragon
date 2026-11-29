@@ -8,6 +8,7 @@ const item = (name: string, count: number) => ({
   name,
   typeDetail: null,
   rarity: null,
+  level: null,
   count
 })
 
@@ -70,6 +71,7 @@ it('무기 막대는 접두사만 다르고 종류, 등급이 같은 무기를 �
     name,
     typeDetail,
     rarity,
+    level: 115,
     count
   })
 
