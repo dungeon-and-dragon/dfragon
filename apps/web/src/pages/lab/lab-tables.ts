@@ -1,4 +1,4 @@
-import { isEnchantCategory, type LabItemCategory } from '@dfragon/lib/lab-items'
+import { isEnchantCategory, type LabItemCategory, type LabItemTier } from '@dfragon/lib/lab-items'
 import type { EnchantRole } from '#entities/character'
 import type { LabItem, LabItemGroup } from './api/useLabItems'
 
@@ -90,17 +90,56 @@ function categoryRowsOf(groups: readonly LabItemGroup[]): LabCategoryRows[] {
   return rows
 }
 
+// 등급을 고르지 않으면 모든 등급을 보인다.
+function isShownTier(group: LabItemGroup, tier: LabItemTier | null): boolean {
+  return tier === null || group.tier === tier
+}
+
 export function enchantRowsOf(
   groups: readonly LabItemGroup[],
-  role: EnchantRole
+  role: EnchantRole,
+  tier: LabItemTier | null
 ): LabCategoryRows[] {
   return categoryRowsOf(
-    groups.filter((group) => isEnchantCategory(group.category) && group.role === role)
+    groups.filter(
+      (group) =>
+        isEnchantCategory(group.category) && group.role === role && isShownTier(group, tier)
+    )
   )
 }
 
-export function accessoryRowsOf(groups: readonly LabItemGroup[]): LabCategoryRows[] {
-  return categoryRowsOf(groups.filter((group) => !isEnchantCategory(group.category)))
+export function accessoryRowsOf(
+  groups: readonly LabItemGroup[],
+  tier: LabItemTier | null
+): LabCategoryRows[] {
+  return categoryRowsOf(
+    groups.filter((group) => !isEnchantCategory(group.category) && isShownTier(group, tier))
+  )
+}
+
+// 재화 개수는 골드와 더할 수 없으므로, 부위마다 경매장 가격이 있는 아이템 가운데 가장 싼 하나만 산다고 보고 더한다.
+function cheapestGoldOf({ tiers }: LabCategoryRows): number | null {
+  let cheapest: number | null = null
+
+  for (const { items } of tiers) {
+    for (const { item, others } of items) {
+      for (const { unitPrice } of [item, ...others]) {
+        if (unitPrice !== null && (cheapest === null || unitPrice < cheapest)) {
+          cheapest = unitPrice
+        }
+      }
+    }
+  }
+
+  return cheapest
+}
+
+export function goldTotalOf(rows: readonly LabCategoryRows[]): number {
+  return rows.reduce((sum, category) => {
+    const gold = cheapestGoldOf(category) ?? 0
+
+    return sum + gold
+  }, 0)
 }
 
 export function hasLabItems(groups: readonly LabItemGroup[]): boolean {
