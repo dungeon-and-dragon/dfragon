@@ -203,7 +203,7 @@ export class ClearStatsService {
       population,
       { ...samples, firstWeeks },
       scoreBandMinPopulation,
-      content.bandFloor
+      content.bandChart
     )
   }
 
