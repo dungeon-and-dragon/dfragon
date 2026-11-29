@@ -451,11 +451,11 @@ it('남성 크루세이더는 고른 역할을 함께 보내 그 역할의 통�
   )
 })
 
-it('가장 많이 사용하는 조합과 무기는 많은 순 5개만 그리고, 막대마다 고른 전직과 그 조합, 무기로 거른 검색 화면에 잇는다', async () => {
+it('세트와 무기는 많은 순 5개만 그리고, 막대마다 고른 전직과 그 조합, 무기로 거른 검색 화면에 잇는다', async () => {
   await renderStats(skillStatsFixture)
 
   const job = { path: '/rankings', jobId: SWORDMAN.jobId, jobGrowId: WEAPON_MASTER.jobGrowId }
-  const combos = barRows('가장 많이 사용하는 조합')
+  const combos = barRows('세트')
   expect(combos.map(({ value }) => value)).toEqual(['9.7%', '8.9%', '7.6%', '6.2%', '5.8%'])
   expect(combos[0]!.link).toEqual({
     ...job,
@@ -496,7 +496,7 @@ it('스킬 통계를 받지 못해도 조합과 무기 상자는 값을 보인�
     )
   )
   await vi.waitFor(() => expect(barRows('무기')).toHaveLength(5))
-  expect(barRows('가장 많이 사용하는 조합')).toHaveLength(5)
+  expect(barRows('세트')).toHaveLength(5)
 })
 
 it('조합과 무기 상자는 각자 통계를 받지 못하거나 통계가 없으면 그 상자 안에 알리고 스킬 창은 그대로 그린다', async () => {
@@ -508,14 +508,10 @@ it('조합과 무기 상자는 각자 통계를 받지 못하거나 통계가 �
   await render(WEAPON_MASTER_FILTER)
 
   await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
-  expect(box('가장 많이 사용하는 조합').textContent).toBe(
-    '가장 많이 사용하는 조합세트 통계를 받지 못했습니다.'
-  )
+  expect(box('세트').textContent).toBe('세트세트 통계를 받지 못했습니다.')
   expect(box('무기').textContent).toBe('무기아이템 통계가 없습니다.')
   expect(box('유일 장비').textContent).toBe('유일 장비아이템 통계가 없습니다.')
-  expect(box('칭호, 크리쳐, 무기 아바타 Lv').textContent).toBe(
-    '칭호, 크리쳐, 무기 아바타 Lv아이템 통계가 없습니다.'
-  )
+  expect(box('플래티넘 레벨').textContent).toBe('플래티넘 레벨아이템 통계가 없습니다.')
   expect(cellOf('발도').level).toBe('20')
 })
 
@@ -534,7 +530,7 @@ it('맨 윗줄은 조합, 무기, 유일 장비 순의 세 칸이고, 유일 장
   const topBoxes = [...container.querySelectorAll('section[aria-label]')].map((section) =>
     section.getAttribute('aria-label')
   )
-  expect(topBoxes.slice(0, 3)).toEqual(['가장 많이 사용하는 조합', '무기', '유일 장비'])
+  expect(topBoxes.slice(0, 3)).toEqual(['세트', '무기', '유일 장비'])
   expect(box('유일 장비').closest('[aria-label="스킬 창"], .\\@container')).toBeNull()
   const uniques = barRows('유일 장비')
   expect(uniques.map(({ text }) => text)).toEqual([
@@ -582,10 +578,10 @@ it('유일 장비 인원은 1,000명부터 천, 만 단위로 소수 한 자리�
   ])
 })
 
-it('칭호, 크리쳐, 무기 아바타 Lv 상자는 세 부위를 범례로 두고 Lv을 x축에 오름차순으로 둔다', async () => {
+it('플래티넘 레벨 상자는 세 부위를 범례로 두고 Lv을 x축에 오름차순으로 둔다', async () => {
   await renderStats(skillStatsFixture)
 
-  const levels = box('칭호, 크리쳐, 무기 아바타 Lv')
+  const levels = box('플래티넘 레벨')
   const ticks = [...levels.querySelectorAll('svg text')].map((text) => text.textContent)
 
   expect(levels.textContent).toContain('칭호크리쳐무기 아바타')
@@ -601,10 +597,10 @@ it('칭호, 크리쳐, 무기 아바타 Lv 상자는 세 부위를 범례로 두
   ])
 })
 
-it('칭호, 크리쳐, 무기 아바타 Lv 범례를 누르면 그 부위에 취소선을 긋고 다시 누르면 되돌린다', async () => {
+it('플래티넘 레벨 범례를 누르면 그 부위에 취소선을 긋고 다시 누르면 되돌린다', async () => {
   await renderStats(skillStatsFixture)
 
-  const legend = [...box('칭호, 크리쳐, 무기 아바타 Lv').querySelectorAll('button')].find(
+  const legend = [...box('플래티넘 레벨').querySelectorAll('button')].find(
     (button) => button.textContent === '크리쳐'
   )!
 
@@ -626,7 +622,5 @@ it('아이템 통계에 Lv이 붙은 칭호, 크리쳐, 무기 아바타가 없�
   server.use(http.get(ITEM_STATS_URL, () => HttpResponse.json({ ...ITEM_STATS, slots })))
   await renderStats(skillStatsFixture)
 
-  expect(box('칭호, 크리쳐, 무기 아바타 Lv').textContent).toBe(
-    '칭호, 크리쳐, 무기 아바타 Lv아이템 통계가 없습니다.'
-  )
+  expect(box('플래티넘 레벨').textContent).toBe('플래티넘 레벨아이템 통계가 없습니다.')
 })

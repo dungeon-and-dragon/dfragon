@@ -52,7 +52,7 @@ const BAR_LIMIT = 5
 const TOP_ROW =
   'section section-cols md:grid-cols-3 max-md:grid-cols-1 max-md:[&>*+*]:border-l-0 max-md:[&>*+*]:border-t max-md:[&>*+*]:border-line'
 const COMBO_BOX = {
-  name: '가장 많이 사용하는 조합',
+  name: '세트',
   empty: '세트 통계가 없습니다.',
   failed: '세트 통계를 받지 못했습니다.'
 } as const
@@ -62,7 +62,7 @@ const ITEM_MESSAGES = {
 } as const
 const WEAPON_BOX = { name: '무기', ...ITEM_MESSAGES } as const
 const UNIQUE_BOX = { name: '유일 장비', ...ITEM_MESSAGES } as const
-const SKILL_LEVEL_BOX = { name: '칭호, 크리쳐, 무기 아바타 Lv', ...ITEM_MESSAGES } as const
+const SKILL_LEVEL_BOX = { name: '플래티넘 레벨', ...ITEM_MESSAGES } as const
 const SKILL_LEVEL_SERIES: readonly SkillLevelSeries[] = [
   { slotId: TITLE_SLOT, name: '칭호', color: 'var(--color-chart-7)' },
   { slotId: CREATURE_SLOT, name: '크리쳐', color: 'var(--color-chart-1)' },
