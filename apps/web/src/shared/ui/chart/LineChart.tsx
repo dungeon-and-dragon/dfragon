@@ -8,7 +8,8 @@ import {
   lastDefined,
   niceScale,
   type Point,
-  positionOf
+  positionOf,
+  valuedSpan
 } from './chart-geometry'
 import { ChartTooltip, HitList } from './plot-parts'
 import {
@@ -76,7 +77,7 @@ export function LineChart(props: LineChartProps): React.JSX.Element | null {
 function LinePlot(props: LineChartProps): React.JSX.Element {
   const {
     label,
-    x,
+    x: givenX,
     series,
     formatTick,
     formatValue,
@@ -93,7 +94,18 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
   const size = useChartSize(areaRef, { width: DEFAULT_WIDTH, height })
   const valued = series.filter(({ values }) => values.some((value) => value != null))
   const toggle = useLegendToggle(valued.map(({ key }) => key))
-  const drawn = valued.filter(({ key }) => !toggle.hiddenKeys.has(key))
+  const shown = valued.filter(({ key }) => !toggle.hiddenKeys.has(key))
+  // timeAxis는 부르는 쪽이 축 범위를 정하므로 좁히지 않는다.
+  const narrowed = toggle.hiddenKeys.size > 0 && timeAxis === undefined
+  const span = narrowed
+    ? valuedSpan(givenX.map((_, index) => shown.some(({ values }) => values[index] != null)))
+    : { start: 0, end: givenX.length }
+  const x = givenX.slice(span.start, span.end)
+  const drawn = shown.map((line) => {
+    const values = line.values.slice(span.start, span.end)
+
+    return { ...line, values }
+  })
   const hoverIndex = hover.open ? x.findIndex(({ key }) => key === hover.key) : -1
   const selectedIndex = hoverIndex < 0 ? x.findIndex(({ key }) => key === selectedKey) : -1
   const crosshairIndex = hoverIndex >= 0 ? hoverIndex : selectedIndex

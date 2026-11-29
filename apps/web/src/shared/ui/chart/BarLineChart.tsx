@@ -13,7 +13,8 @@ import {
   type Point,
   positionOf,
   stackPieces,
-  topRoundedBarPath
+  topRoundedBarPath,
+  valuedSpan
 } from './chart-geometry'
 import type { LineSeries } from './LineChart'
 import { ChartTooltip, HitList } from './plot-parts'
@@ -100,9 +101,21 @@ function BarLinePlot({
   const givenBars = bars.filter(({ key }) => !toggle.hiddenKeys.has(key))
   const shownLine =
     givenLine != null && !toggle.hiddenKeys.has(givenLine.key) ? givenLine : undefined
-  const order = sortByTotal
+  const sorted = sortByTotal
     ? orderByTotal(givenBars, givenX.length)
     : givenX.map((_, index) => index)
+  let span = { start: 0, end: sorted.length }
+
+  if (toggle.hiddenKeys.size > 0) {
+    const valuedColumns = sorted.map(
+      (index) =>
+        givenBars.some(({ values }) => (values[index] ?? 0) > 0) || shownLine?.values[index] != null
+    )
+
+    span = valuedSpan(valuedColumns)
+  }
+
+  const order = sorted.slice(span.start, span.end)
   const x = order.flatMap((index) => givenX[index] ?? [])
   const shownBars = givenBars.map((bar) => {
     const values = reorder(bar.values, order, 0)

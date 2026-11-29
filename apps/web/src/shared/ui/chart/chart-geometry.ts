@@ -59,6 +59,18 @@ export function definedRuns(values: readonly (number | null)[]): Point[][] {
   return runs
 }
 
+export function valuedSpan(valued: readonly boolean[]): Readonly<{ start: number; end: number }> {
+  const start = valued.indexOf(true)
+
+  if (start < 0) {
+    return { start: 0, end: valued.length }
+  }
+
+  const end = valued.lastIndexOf(true) + 1
+
+  return { start, end }
+}
+
 export function lastDefined(values: readonly (number | null)[]): Point | undefined {
   return definedRuns(values).at(-1)?.at(-1)
 }
