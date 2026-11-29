@@ -1,6 +1,7 @@
 import type { EnchantGradeSlot } from '@dfragon/lib/enchant-grades'
 import type { LabItemTier, SlotItemCategory } from '@dfragon/lib/lab-items'
 import {
+  blackFangConversionNameOf,
   EQUIPMENT_VARIANT_SLOTS,
   type EquipmentSet,
   type OathUpgradeSelection,
@@ -84,6 +85,7 @@ const REINFORCE_LIMIT = 20
 // 점수 엔진이 강화, 증폭 수치를 다시 계산하는 장비 레벨이다.
 const SIMULATED_ITEM_LEVEL = 115
 const EXALTED_KIND = '유일'
+const BLACK_FANG_KIND = '흑아'
 export const FULL_POTENCY = 100
 // 응답의 정밀도 값 끝에 붙어 올 수 있는 퍼센트 기호다.
 const POTENCY_PERCENT_SUFFIX = /%$/
@@ -953,6 +955,27 @@ export function variantChoiceOf(
   variantId: string | null
 ): VariantChoice | undefined {
   return slot.variants.find(({ id }) => id === variantId)
+}
+
+/** 착용한 태초를 고른 흑아 태초로 바꿀 때 드는 변환서 이름이다. 흑아 태초를 고르지 않았거나 이미 흑아 태초를 꼈으면 null이다. */
+export function blackFangConversionOf(
+  slot: SimulatorSlot,
+  variantId: string | null
+): string | null {
+  const chosen = variantChoiceOf(slot, variantId)?.variant
+  const worn = variantChoiceOf(slot, slot.wornVariantId)?.variant
+
+  if (chosen?.kind !== BLACK_FANG_KIND || worn?.kind === BLACK_FANG_KIND) {
+    return null
+  }
+
+  const setItemId = findEquipmentVariant(chosen.id)?.setItemId
+
+  if (setItemId == null) {
+    return null
+  }
+
+  return blackFangConversionNameOf(setItemId)
 }
 
 function isOriginal(slot: SimulatorSlot, draft: SlotDraft): boolean {

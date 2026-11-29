@@ -14,6 +14,7 @@ import {
 } from '#entities/character'
 import { ItemTooltip } from '#widgets/item-tooltip'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { useConversionPrices } from '#pages/character-simulator/api/useConversionPrices'
 import type { LabEnchantCard } from '#pages/character-simulator/api/useEnchantOptions'
 import {
   FULL_POTENCY,
@@ -139,6 +140,24 @@ export function ItemControl({
         />
       ))}
     </div>
+  )
+}
+
+export function ConversionPriceLine({ itemName }: { itemName: string }): React.JSX.Element {
+  const result = useConversionPrices()
+  const conversion =
+    result.status === 'success'
+      ? result.value.find((candidate) => candidate.itemName === itemName)
+      : undefined
+  const unitPrice = conversion?.unitPrice ?? null
+
+  return (
+    <span className="flex items-center justify-between gap-3 text-xs text-fg-muted">
+      <span className="truncate">{itemName}</span>
+      <span className="num shrink-0">
+        {unitPrice !== null ? integer.format(unitPrice) : MISSING_VALUE}
+      </span>
+    </span>
   )
 }
 

@@ -7,6 +7,7 @@ import {
 import type { SimulationBody } from '#pages/character-simulator/model/simulator-draft'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { conversionPricesHandlers } from './conversion-prices.handlers'
 import { enchantOptionsHandlers } from './enchant-options.handlers'
 import {
   calculatorOf,
@@ -29,7 +30,10 @@ export function simulationUrl(identity: CharacterIdentity): string {
 function simulatorHandlers(detail: CharacterDetailView, simulate: Simulate) {
   const identity = identityOf(detail)
 
+  // 아이템 상세 handler의 `/items/:itemId`가 변환서 가격 경로도 받으므로 변환서 가격 handler를 먼저 둔다.
+
   return [
+    conversionPricesHandlers.prices,
     itemDetailHandlers.detail,
     oathCatalogHandlers.catalog(simulatorOathCatalog),
     ...enchantOptionsHandlers.options(),
