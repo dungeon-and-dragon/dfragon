@@ -277,7 +277,7 @@ test('점수 구간의 분모와 클리어 수를 엔진 버전이나 근사 방
   ])
 })
 
-test('클리어 뒤 지금 점수의 엔진 버전이 바뀐 캐릭터는 점수 구간의 분모와 클리어 수에서 함께 빠진다', {
+test('클리어 뒤 지금 점수의 엔진 버전이 바뀐 캐릭터도 점수 구간의 분모와 클리어 수에 센다', {
   skip: port === undefined
 }, async (t) => {
   const client = await prepareDatabase(t, 'content_clear_score_band_engine')
@@ -297,7 +297,8 @@ test('클리어 뒤 지금 점수의 엔진 버전이 바뀐 캐릭터는 점수
   )
 
   assert.deepEqual(await readContentClearScoreBands(client, selection, 60_000), [
-    { kind: 'equipment', score: 1_160_000, population: 1, cleared: 1 }
+    { kind: 'equipment', score: 1_160_000, population: 1, cleared: 1 },
+    { kind: 'equipment', score: 1_360_000, population: 1, cleared: 1 }
   ])
 })
 
