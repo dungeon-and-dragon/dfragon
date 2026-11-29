@@ -1288,6 +1288,34 @@ test('명성 구간은 그 주 분모의 기준 명성으로 읽고, 요일과 �
   }
 })
 
+test('각인된 악몽 그래프 구간은 명성 118,000, 장비점수 300,000 아래를 빼고 클리어 수는 그대로 센다', async () => {
+  const { app, origin } = await listen(
+    fakeReader({
+      readFameBands: async () => [
+        { fame: 116_000, population: 0, cleared: 2 },
+        { fame: 118_000, population: 30, cleared: 3 }
+      ],
+      readScoreBands: async () => [
+        { kind: 'equipment', score: 290_000, population: 40, cleared: 1 },
+        { kind: 'equipment', score: 300_000, population: 50, cleared: 2 },
+        { kind: 'buff', score: 100_000, population: 60, cleared: 4 }
+      ]
+    })
+  )
+  try {
+    const { body } = await getJson(origin, '/stats/clears/engraved-nightmare-1?week=2026-11-05')
+
+    assert.deepEqual(body.fameBands, [{ fame: 118_000, population: 30, cleared: 3 }])
+    assert.deepEqual(body.scoreBands, {
+      equipment: [{ score: 300_000, population: 50, cleared: 2 }],
+      buff: [{ score: 100_000, population: 60, cleared: 4 }]
+    })
+    assert.equal(body.week.cleared, 6)
+  } finally {
+    await app.close()
+  }
+})
+
 test('분모 기준 명성이 저장되지 않은 주의 명성 구간은 지금 컨텐츠 목록의 분모 기준 명성으로 읽는다', async () => {
   const minFames: number[] = []
   const { app, origin } = await listen(

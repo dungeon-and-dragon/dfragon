@@ -16,6 +16,7 @@ import type {
   ClearWeekMoveTo,
   StoredClearPopulation
 } from '@dfragon/database'
+import type { ClearBandFloor } from '@dfragon/server-core/domain/content-clears/index.js'
 import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import {
   type ClearFameDistribution,
@@ -140,16 +141,25 @@ function toWeekMoves(counts: readonly ClearWeekMoveCount[]): ClearWeekMoveCount[
   })
 }
 
+function toFameBands(
+  bands: readonly ClearFameBandCount[],
+  floor: ClearBandFloor | undefined
+): ClearFameBandCount[] {
+  return bands.filter(({ fame }) => floor === undefined || fame >= floor.fame)
+}
+
 function toScoreBands(
-  rows: readonly ClearScoreBandCount[]
+  rows: readonly ClearScoreBandCount[],
+  floor: ClearBandFloor | undefined
 ): Record<CharacterScoreKind, ClearScoreBand[]> {
-  const bandsOf = (kind: CharacterScoreKind) =>
+  const equipmentMinScore = floor?.equipmentScore ?? 0
+  const bandsOf = (kind: CharacterScoreKind, minScore: number) =>
     rows
-      .filter((row) => row.kind === kind)
+      .filter((row) => row.kind === kind && row.score >= minScore)
       .map(({ score, population, cleared }) => ({ score, population, cleared }))
 
-  const equipment = bandsOf('equipment')
-  const buff = bandsOf('buff')
+  const equipment = bandsOf('equipment', equipmentMinScore)
+  const buff = bandsOf('buff', 0)
 
   return { equipment, buff }
 }
@@ -179,7 +189,8 @@ export function toClearContentStats(
   { weeks, ...header }: ClearContentSummary,
   population: StoredClearPopulation,
   samples: ClearContentSamples,
-  scoreBandMinPopulation: number
+  scoreBandMinPopulation: number,
+  bandFloor: ClearBandFloor | undefined
 ): ClearContentStats {
   const weekStart = formatResetDate(population.weekStart)
   const week = weeks.find((summaryWeek) => summaryWeek.weekStart === weekStart) ?? null
@@ -191,7 +202,8 @@ export function toClearContentStats(
       : null
   const weekMoves = samples.weekMoves !== null ? toWeekMoves(samples.weekMoves) : null
   const times = toClearTimes(samples.times)
-  const scoreBands = toScoreBands(samples.scoreBands)
+  const fameBands = toFameBands(samples.fameBands, bandFloor)
+  const scoreBands = toScoreBands(samples.scoreBands, bandFloor)
 
   return {
     ...header,
@@ -199,7 +211,7 @@ export function toClearContentStats(
     jobs,
     adventures: samples.adventures,
     weeklyClears,
-    fameBands: samples.fameBands,
+    fameBands,
     weekOverWeek,
     weekMoves,
     streaks: samples.streaks,
