@@ -69,13 +69,21 @@ const itemStats: ItemStats = {
     {
       slotId: 'WEAPON',
       items: [
-        { itemId: 'item-weapon-a', name: '합성 무기', typeDetail: '도', count: 2 },
-        { itemId: 'item-weapon-b', name: '합성 다른 무기', typeDetail: '낫', count: 2 }
+        { itemId: 'item-weapon-a', name: '합성 무기', typeDetail: '도', rarity: '태초', count: 2 },
+        {
+          itemId: 'item-weapon-b',
+          name: '합성 다른 무기',
+          typeDetail: '낫',
+          rarity: '태초',
+          count: 2
+        }
       ]
     },
     {
       slotId: 'RING',
-      items: [{ itemId: 'item-ring-a', name: '합성 반지', typeDetail: null, count: 1 }]
+      items: [
+        { itemId: 'item-ring-a', name: '합성 반지', typeDetail: null, rarity: null, count: 1 }
+      ]
     }
   ]
 }

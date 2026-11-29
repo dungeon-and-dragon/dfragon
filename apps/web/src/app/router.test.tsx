@@ -1800,11 +1800,13 @@ const ITEM_STATS = {
   slots: [
     {
       slotId: 'WEAPON',
-      items: [{ itemId: 'weapon-1', name: '합성 무기', typeDetail: null, count: 4 }]
+      items: [{ itemId: 'weapon-1', name: '합성 무기', typeDetail: null, rarity: '태초', count: 4 }]
     },
     {
       slotId: 'RING',
-      items: [{ itemId: 'ring-1', name: '광휘를 머금은 눈동자', typeDetail: null, count: 3 }]
+      items: [
+        { itemId: 'ring-1', name: '광휘를 머금은 눈동자', typeDetail: null, rarity: null, count: 3 }
+      ]
     }
   ]
 }
