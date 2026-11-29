@@ -16,7 +16,10 @@ import {
   LINE_CLASS,
   axisWidth,
   besideTooltipPlaceOf,
-  type ChartX
+  type ChartX,
+  fittingTicks,
+  type TickAnchor,
+  tickSpanOf
 } from './plot-layout'
 import { useChartHover } from './useChartHover'
 import { useChartSize } from './useChartSize'
@@ -166,6 +169,16 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
     })
   }
 
+  const shownTicks = fittingTicks(
+    x.flatMap(({ tick }, index) => {
+      if (tick == null) {
+        return []
+      }
+
+      return [tickSpanOf(index, tick, xOf(index), anchorOf(index, x.length))]
+    })
+  )
+
   const places = x.map((_, index) => {
     const center = xOf(index)
     const start = index > 0 ? (xOf(index - 1) + center) / 2 : left
@@ -232,7 +245,8 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
           {timeAxis === undefined &&
             x.map(
               ({ key, tick }, index) =>
-                tick != null && (
+                tick != null &&
+                shownTicks.has(index) && (
                   <text
                     key={key}
                     x={xOf(index)}
@@ -337,7 +351,7 @@ function tickCountOf(plotHeight: number): number {
   return Math.max(2, Math.floor(plotHeight / Y_TICK_SPACING))
 }
 
-function anchorOf(index: number, count: number): 'start' | 'middle' | 'end' {
+function anchorOf(index: number, count: number): TickAnchor {
   if (count > 1 && index === 0) {
     return 'start'
   }

@@ -34,6 +34,40 @@ export function axisWidth(labels: readonly string[]): number {
   return Math.ceil(longest * AXIS_CHAR_WIDTH) + AXIS_GAP
 }
 
+export type TickAnchor = 'start' | 'middle' | 'end'
+
+export type TickSpan = Readonly<{ index: number; left: number; right: number }>
+
+const TICK_ANCHOR_SHIFT: Readonly<Record<TickAnchor, number>> = { start: 0, middle: 0.5, end: 1 }
+const X_TICK_GAP = 6
+
+export function tickSpanOf(index: number, label: string, x: number, anchor: TickAnchor): TickSpan {
+  const width = label.length * AXIS_CHAR_WIDTH
+  const left = x - width * TICK_ANCHOR_SHIFT[anchor]
+
+  return { index, left, right: left + width }
+}
+
+// 가장 최근 칸인 오른쪽 끝 글자를 남기고 간격을 고르게 두려고, 오른쪽 끝부터 몇 칸마다 하나씩 남길지를 늘려 가며 겹치지 않는 첫 간격을 고른다.
+export function fittingTicks(spans: readonly TickSpan[]): ReadonlySet<number> {
+  const fromEnd = spans.toReversed()
+
+  for (let stride = 1; stride <= fromEnd.length; stride += 1) {
+    const kept = fromEnd.filter((_, order) => order % stride === 0)
+    const fits = kept.every((span, order) => {
+      const next = kept[order - 1]
+
+      return next === undefined || span.right + X_TICK_GAP <= next.left
+    })
+
+    if (fits) {
+      return new Set(kept.map(({ index }) => index))
+    }
+  }
+
+  return new Set()
+}
+
 export function besideTooltipPlaceOf(
   anchor: HTMLElement,
   tooltip: HTMLElement,
