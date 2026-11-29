@@ -68,7 +68,7 @@ describe('LineChart', () => {
     expect(legendNames()).toEqual(['컨텐츠1', '컨텐츠2'])
   })
 
-  it('범례를 켤 수 있으면 누른 계열의 선을 빼고 축을 남은 계열에 맞추며 마지막 남은 계열은 끄지 않는다', async () => {
+  it('범례를 누르면 그 계열의 선을 빼고 축을 남은 계열에 맞추며 마지막 남은 계열은 끄지 않는다', async () => {
     await render(
       <LineChart
         label="주간 클리어율"
@@ -76,7 +76,6 @@ describe('LineChart', () => {
         series={[series(1, [10, 20, 30, 40]), series(2, [70, 80, 90, 95])]}
         formatTick={formatPercent}
         formatValue={formatPercent}
-        toggleable
       />
     )
 

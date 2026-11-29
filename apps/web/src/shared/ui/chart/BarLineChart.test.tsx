@@ -62,16 +62,9 @@ describe('BarLineChart', () => {
     lineValue: formatPercent
   }
 
-  it('범례를 켤 수 있으면 누른 계열 조각을 빼고 마지막 남은 계열은 끄지 않는다', async () => {
+  it('범례를 누르면 그 계열 조각을 빼고 마지막 남은 막대 계열은 끄지 않는다', async () => {
     await render(
-      <BarLineChart
-        label="주차별 클리어"
-        x={weeks}
-        bars={bars}
-        layout="stack"
-        formats={formats}
-        toggleable
-      />
+      <BarLineChart label="주차별 클리어" x={weeks} bars={bars} layout="stack" formats={formats} />
     )
 
     const pieceCount = () => container.querySelectorAll('[data-chart-bar] path').length
@@ -99,7 +92,6 @@ describe('BarLineChart', () => {
         bars={bars}
         layout="stack"
         formats={formats}
-        toggleable
         sortByTotal
       />
     )
@@ -123,7 +115,6 @@ describe('BarLineChart', () => {
         bars={bars}
         layout="stack"
         formats={formats}
-        toggleable
         barShares
       />
     )
@@ -154,12 +145,37 @@ describe('BarLineChart', () => {
     expect(rows()).toEqual([['첫 클리어', '5', '100.0%']])
   })
 
-  it('범례를 켤 수 없으면 범례에 버튼을 두지 않는다', async () => {
+  it('범례에서 선을 끄면 선과 오른쪽 축을 빼고, 막대가 하나만 남아도 선은 다시 켤 수 있다', async () => {
     await render(
-      <BarLineChart label="주차별 클리어" x={weeks} bars={bars} layout="stack" formats={formats} />
+      <BarLineChart
+        label="주차별 클리어"
+        x={weeks}
+        bars={bars}
+        layout="stack"
+        line={line}
+        formats={formats}
+      />
     )
 
-    expect(container.querySelectorAll('button')).toHaveLength(0)
+    const lineCount = () => container.querySelectorAll('[data-chart-reveal] path').length
+    const axisTexts = () => [...container.querySelectorAll('text')].map((text) => text.textContent)
+    const [again, , lineToggle] = [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
+
+    expect(lineCount()).toBe(1)
+    expect(axisTexts()).toContain('3%')
+
+    await act(async () => lineToggle!.click())
+    await act(async () => again!.click())
+
+    expect(again!.getAttribute('aria-pressed')).toBe('false')
+    expect(container.querySelectorAll('[data-chart-bar] path')).toHaveLength(3)
+    expect(lineCount()).toBe(0)
+    expect(axisTexts()).not.toContain('3%')
+    expect(legendNames()).toEqual(['다시 클리어', '첫 클리어', '컨텐츠3'])
+
+    await act(async () => lineToggle!.click())
+
+    expect(lineCount()).toBe(1)
   })
 
   it('쌓은 막대는 칸마다 값이 있는 조각만 그리고 고른 칸에 면을 깐다', async () => {

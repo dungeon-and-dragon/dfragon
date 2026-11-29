@@ -317,7 +317,7 @@ function panel(name: string): HTMLElement | null {
 }
 
 function legendNames(name: string): string[] {
-  return [...(panel(name)?.querySelectorAll('ul li:has(> i)') ?? [])].map(
+  return [...(panel(name)?.querySelectorAll('ul li:has(i)') ?? [])].map(
     (item) => item.textContent ?? ''
   )
 }
@@ -454,6 +454,31 @@ it('이동 집계가 없는 레이드는 이동 생키 대신 지난주 대비 �
   expect(panel('지난주 대비 이탈과 복귀')?.querySelector('dl')?.textContent).toBe(
     '이탈21복귀7신규10'
   )
+})
+
+it('지난주 대비 이탈과 복귀 카드의 범례에서 잔존을 끄면 두 막대에서 잔존 구간과 그 수를 빼고 다시 누르면 되돌린다', async () => {
+  await open({ contentKey: 'inae' })
+
+  const card = panel('지난주 대비 이탈과 복귀')!
+  const segmentCount = () => card.querySelectorAll('[role="group"] > ul > li').length
+  const totals = () =>
+    [...card.querySelectorAll('span.num.text-sm')].map((total) => total.textContent)
+  const [both] = [...card.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+
+  expect(both!.textContent).toBe('잔존')
+  expect(segmentCount()).toBe(5)
+  expect(totals()).toEqual(['61', '57'])
+
+  await click(both!)
+
+  expect(both!.getAttribute('aria-pressed')).toBe('false')
+  expect(segmentCount()).toBe(3)
+  expect(totals()).toEqual(['21', '17'])
+
+  await click(both!)
+
+  expect(segmentCount()).toBe(5)
+  expect(totals()).toEqual(['61', '57'])
 })
 
 it('일반과 하드가 있는 레이드에 그 주 이동이 없으면 2행에 이동 생키도 이탈과 복귀 카드도 두지 않는다', async () => {
