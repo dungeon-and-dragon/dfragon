@@ -114,7 +114,41 @@ export function topRoundedBarPath({
   ].join(' ')
 }
 
-export function polylinePath(points: readonly Readonly<{ x: number; y: number }>[]): string {
+type PathPoint = Readonly<{ x: number; y: number }>
+
+// 점 사이 곡선이 양 끝 값을 넘으면 없는 값이 그려지므로 기울기를 양옆 구간 기울기 안으로 누른다(Steffen 1990).
+function curveSlopes(points: readonly PathPoint[]): number[] {
+  const spans = points.slice(1).map((to, index) => {
+    const from = points[index] ?? to
+    const run = to.x - from.x
+
+    return { run, slope: (to.y - from.y) / run }
+  })
+
+  return points.map((_, index) => {
+    const before = spans[index - 1]
+    const after = spans[index]
+
+    if (before === undefined || after === undefined) {
+      const only = before ?? after
+
+      if (only === undefined) {
+        return 0
+      }
+
+      return only.slope
+    }
+
+    const mean = (before.slope * after.run + after.slope * before.run) / (before.run + after.run)
+
+    return (
+      (Math.sign(before.slope) + Math.sign(after.slope)) *
+      Math.min(Math.abs(before.slope), Math.abs(after.slope), Math.abs(mean) / 2)
+    )
+  })
+}
+
+export function curvePath(points: readonly PathPoint[]): string {
   const [first, ...rest] = points
   if (first == null) {
     return ''
@@ -125,7 +159,17 @@ export function polylinePath(points: readonly Readonly<{ x: number; y: number }>
     return `${start} h0`
   }
 
-  return [start, ...rest.map(({ x, y }) => `L${svgNumber(x)} ${svgNumber(y)}`)].join(' ')
+  const slopes = curveSlopes(points)
+  const curves = rest.map((to, index) => {
+    const from = points[index] ?? to
+    const third = (to.x - from.x) / 3
+    const leave = from.y + (slopes[index] ?? 0) * third
+    const arrive = to.y - (slopes[index + 1] ?? 0) * third
+
+    return `C${svgNumber(from.x + third)} ${svgNumber(leave)} ${svgNumber(to.x - third)} ${svgNumber(arrive)} ${svgNumber(to.x)} ${svgNumber(to.y)}`
+  })
+
+  return [start, ...curves].join(' ')
 }
 
 export function alignedScale(max: number, intervals: number): Scale {

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LineChart, type LineSeries } from './LineChart'
 
-const PATH_X_PATTERN = /[ML]([\d.]+) /g
+const PATH_X_PATTERN = /(?:M|C[\d.]+ [\d.]+ [\d.]+ [\d.]+ )([\d.]+) /g
 
 let container: HTMLDivElement
 let root: Root
@@ -59,13 +59,49 @@ describe('LineChart', () => {
     expect(container.querySelectorAll('path')).toHaveLength(3)
     const lastXs = [...container.querySelectorAll('path')]
       .slice(1)
-      .map((path) => path.getAttribute('d')?.match(/[ML]([\d.]+) [\d.]+(?: h0)?$/)?.[1])
+      .map((path) => path.getAttribute('d')?.match(/([\d.]+) [\d.]+(?: h0)?$/)?.[1])
     const endXs = [...container.querySelectorAll('[data-chart-end]')].map((end) =>
       Number(end.getAttribute('cx')).toFixed(1)
     )
 
     expect(endXs).toEqual(lastXs)
     expect(legendNames()).toEqual(['컨텐츠1', '컨텐츠2'])
+  })
+
+  it('범례를 켤 수 있으면 누른 계열의 선을 빼고 축을 남은 계열에 맞추며 마지막 남은 계열은 끄지 않는다', async () => {
+    await render(
+      <LineChart
+        label="주간 클리어율"
+        x={weeks}
+        series={[series(1, [10, 20, 30, 40]), series(2, [70, 80, 90, 95])]}
+        formatTick={formatPercent}
+        formatValue={formatPercent}
+        toggleable
+      />
+    )
+
+    const lineCount = () => container.querySelectorAll('[data-chart-reveal] path').length
+    const axisTexts = () => [...container.querySelectorAll('text')].map((text) => text.textContent)
+    const [low, high] = [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
+
+    expect(lineCount()).toBe(2)
+    expect(axisTexts()).toContain('100%')
+
+    await act(async () => high!.click())
+
+    expect(lineCount()).toBe(1)
+    expect(high!.getAttribute('aria-pressed')).toBe('false')
+    expect(axisTexts()).not.toContain('100%')
+    expect(legendNames()).toEqual(['컨텐츠1', '컨텐츠2'])
+
+    await act(async () => low!.click())
+
+    expect(lineCount()).toBe(1)
+    expect(low!.getAttribute('aria-pressed')).toBe('true')
+
+    await act(async () => high!.click())
+
+    expect(lineCount()).toBe(2)
   })
 
   it('계열이 하나면 범례를 두지 않는다', async () => {
@@ -122,6 +158,40 @@ describe('LineChart', () => {
     expect((second - first) / (third - first)).toBeCloseTo(0.25)
     expect(axisTexts).toContain('중간')
     expect(axisTexts).not.toContain('1주차')
+  })
+
+  it('칸이 많아 축 글자가 겹치면 마지막 칸의 글자를 남기고 겹치지 않는 고른 간격으로만 둔다', async () => {
+    const days = Array.from({ length: 60 }, (_, index) => {
+      const tick = `01-${String(index + 1).padStart(2, '0')}`
+
+      return { key: tick, title: tick, tick }
+    })
+
+    await render(
+      <LineChart
+        label="주간 클리어율"
+        x={days}
+        series={[
+          series(
+            1,
+            days.map((_, index) => index)
+          )
+        ]}
+        formatTick={formatPercent}
+        formatValue={formatPercent}
+      />
+    )
+
+    const labels = [...container.querySelectorAll('text')].filter((text) =>
+      text.textContent?.startsWith('01-')
+    )
+    const xs = labels.map((text) => Number(text.getAttribute('x')))
+    const gaps = xs.slice(1).map((x, index) => x - (xs[index] ?? 0))
+
+    expect(labels.at(-1)?.textContent).toBe('01-60')
+    expect(labels.length).toBeGreaterThan(5)
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(35)
+    expect(new Set(gaps.map((gap) => gap.toFixed(1))).size).toBe(1)
   })
 
   it('selectedKey 칸에 세로선과 빈 점을 두고, fitValues면 0이 아닌 값부터 축을 둔다', async () => {

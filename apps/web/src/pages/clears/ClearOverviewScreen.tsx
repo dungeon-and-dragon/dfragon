@@ -20,8 +20,6 @@ import {
   jobRanks,
   type OverviewWeek,
   overviewWeeks,
-  RATE_PERIODS,
-  type RatePeriod,
   splitAdventureColumns,
   weekRangeText,
   weekSummaryOf
@@ -146,8 +144,6 @@ function Overview({
   )
 }
 
-const PERIOD_CHOICES = RATE_PERIODS.map(({ period, label }) => ({ value: period, label }))
-
 function ClearRatePanel({
   contents,
   weeks,
@@ -157,27 +153,17 @@ function ClearRatePanel({
   weeks: readonly OverviewWeek[]
   weekStart: string
 }): React.JSX.Element {
-  const [period, setPeriod] = useState<RatePeriod>('half')
-  const { x, series } = clearRateChart(contents, weeks, weekStart, period)
+  const { x, series } = clearRateChart(contents, weeks, weekStart)
 
   return (
-    <Panel
-      name="주간 클리어율"
-      controls={
-        <ChipGroup
-          aria-label="기간"
-          items={PERIOD_CHOICES}
-          value={period}
-          onValueChange={setPeriod}
-        />
-      }
-    >
+    <Panel name="주간 클리어율">
       <LineChart
         label="주간 클리어율"
         x={x}
         series={series}
         formatTick={formatRateTick}
         formatValue={formatRateValue}
+        toggleable
       />
     </Panel>
   )

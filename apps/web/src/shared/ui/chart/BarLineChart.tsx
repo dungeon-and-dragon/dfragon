@@ -6,11 +6,11 @@ import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { ChartLegend, type LegendItem } from './ChartLegend'
 import {
   alignedScale,
+  curvePath,
   definedRuns,
   lastDefined,
   niceScale,
   type Point,
-  polylinePath,
   positionOf,
   stackPieces,
   topRoundedBarPath
@@ -325,7 +325,7 @@ function BarLinePlot({
                 {definedRuns(line.values).map((run) => (
                   <path
                     key={run[0]?.index}
-                    d={polylinePath(run.map(linePointOf))}
+                    d={curvePath(run.map(linePointOf))}
                     className={LINE_CLASS}
                     style={{ stroke: line.color }}
                   />

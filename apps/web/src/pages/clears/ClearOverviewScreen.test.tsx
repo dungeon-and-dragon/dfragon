@@ -404,27 +404,39 @@ it('컨텐츠 카드를 누르면 그 컨텐츠 묶음과 최근 주로 상세�
   expect(onContentOpen).toHaveBeenCalledWith('michaela', LATEST_WEEK)
 })
 
-it('주간 클리어율은 레이드의 하드와 일반 선을 함께 그리고 기간을 줄여 선이 빠져도 남은 컨텐츠의 색을 바꾸지 않는다', async () => {
+it('주간 클리어율은 기간 전환 없이 모든 주를 그리고 레이드의 하드와 일반 선을 같은 색으로 함께 둔다', async () => {
   await open()
 
   expect(panel('주간 클리어율')?.querySelector('[aria-label="단계"]')).toBeNull()
-  const halfYear = legendMarks()
-  expect(Object.keys(halfYear)).toEqual([
+  expect(panel('주간 클리어율')?.querySelector('[aria-label="기간"]')).toBeNull()
+  expect(panel('주간 클리어율')?.querySelectorAll('[role="group"] > ul > li')).toHaveLength(30)
+  const marks = legendMarks()
+  expect(Object.keys(marks)).toEqual([
     '미카엘라 하드',
     '미카엘라 일반',
     '디레지에 하드',
     '나벨 하드'
   ])
-  expect(halfYear['미카엘라 일반']).toBe(halfYear['미카엘라 하드'])
+  expect(marks['미카엘라 일반']).toBe(marks['미카엘라 하드'])
   expect(legendMarkClass('미카엘라 일반')).not.toBe(legendMarkClass('미카엘라 하드'))
+  expect(marks['나벨 하드']).not.toBe(marks['미카엘라 하드'])
+})
 
-  await click(buttonNamed('3개월'))
+it('주간 클리어율 범례를 누르면 그 컨텐츠의 선을 빼고 다시 누르면 되돌린다', async () => {
+  await open()
 
-  const quarter = legendMarks()
-  expect(Object.keys(quarter)).toEqual(['미카엘라 하드', '미카엘라 일반', '나벨 하드'])
-  expect(quarter['미카엘라 하드']).toBe(halfYear['미카엘라 하드'])
-  expect(quarter['나벨 하드']).toBe(halfYear['나벨 하드'])
-  expect(quarter['나벨 하드']).not.toBe(quarter['미카엘라 하드'])
+  const lineCount = () =>
+    panel('주간 클리어율')?.querySelectorAll('[data-chart-reveal] path').length
+  const shown = lineCount() ?? 0
+
+  await click(buttonNamed('디레지에 하드'))
+
+  expect(lineCount()).toBe(shown - 1)
+  expect(buttonNamed('디레지에 하드').getAttribute('aria-pressed')).toBe('false')
+
+  await click(buttonNamed('디레지에 하드'))
+
+  expect(lineCount()).toBe(shown)
 })
 
 it('명성 box plot은 분포가 있는 컨텐츠만 중앙값이 높은 순으로 둔다', async () => {
