@@ -771,6 +771,30 @@ it('장비 점수 구간별 클리어율은 클리어 수가 아니라 그 구�
   expect(heights[1]).toContain('50%')
 })
 
+it('장비 점수 구간 그래프는 클리어 수로 바꾸면 클리어 수로 막대 높이를 두고 툴팁에 전체 클리어 가운데 몫을 보인다', async () => {
+  await open(
+    { contentKey: 'michaela' },
+    {
+      contentStats: (contentId, weekStart) => HttpResponse.json(scoredStatsOf(contentId, weekStart))
+    }
+  )
+
+  await click(
+    panel('장비 점수 구간별 클리어율')!.querySelector('[aria-label="구간 값"] button:last-child')!
+  )
+
+  const columns = [...(panel('장비 점수 구간별 클리어 수')?.querySelectorAll('li') ?? [])]
+  expect(await columnTooltips('장비 점수 구간별 클리어 수')).toEqual([
+    '300,000~350,00010  20.0%',
+    '350,000~40  80.0%'
+  ])
+  const heights = columns.map((column) =>
+    column.querySelector('[data-chart-mark]')?.getAttribute('style')
+  )
+  expect(heights[0]).toContain('25%')
+  expect(heights[1]).toContain('100%')
+})
+
 it('장비 점수 구간별 클리어율은 분모가 최소 인원에 못 미치는 구간을 최소 인원이 될 때까지 다음 구간과 묶고 끝에 남은 구간은 앞 막대에 묶는다', async () => {
   await open(
     { contentKey: 'michaela' },
