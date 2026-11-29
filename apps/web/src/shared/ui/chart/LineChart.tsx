@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { LINE_REVEAL, useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { ChartLegend } from './ChartLegend'
@@ -62,6 +62,7 @@ type LineChartProps = LineXAxis &
     height?: number
     selectedKey?: string
     fitValues?: boolean
+    toggleable?: boolean
   }>
 
 export function LineChart(props: LineChartProps): React.JSX.Element | null {
@@ -82,7 +83,8 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
     height = DEFAULT_HEIGHT,
     timeAxis,
     selectedKey,
-    fitValues = false
+    fitValues = false,
+    toggleable = false
   } = props
   const times = timesOf(props)
   const { hover, show, areaProps } = useChartHover()
@@ -90,7 +92,9 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const hitsRef = useRef(new Map<string, HTMLElement>())
   const size = useChartSize(areaRef, { width: DEFAULT_WIDTH, height })
-  const drawn = series.filter(({ values }) => values.some((value) => value != null))
+  const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(new Set())
+  const valued = series.filter(({ values }) => values.some((value) => value != null))
+  const drawn = valued.filter(({ key }) => !hiddenKeys.has(key))
   const hoverIndex = hover.open ? x.findIndex(({ key }) => key === hover.key) : -1
   const selectedIndex = hoverIndex < 0 ? x.findIndex(({ key }) => key === selectedKey) : -1
   const crosshairIndex = hoverIndex >= 0 ? hoverIndex : selectedIndex
@@ -147,6 +151,20 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
     return { x: pointX, y: pointY }
   }
 
+  function toggleSeries(key: string): void {
+    setHiddenKeys((current) => {
+      const next = new Set(current)
+
+      if (next.has(key)) {
+        next.delete(key)
+      } else if (next.size < valued.length - 1) {
+        next.add(key)
+      }
+
+      return next
+    })
+  }
+
   function registerHit(key: string, element: HTMLLIElement): () => void {
     hitsRef.current.set(key, element)
 
@@ -190,13 +208,14 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
   return (
     <div className="relative flex grow flex-col p-4">
       <ChartLegend
-        items={drawn.map(({ key, name, color, faded }) => ({
+        items={valued.map(({ key, name, color, faded }) => ({
           key,
           name,
           color,
           faded,
           mark: 'line'
         }))}
+        toggle={toggleable ? { hiddenKeys, onToggle: toggleSeries } : undefined}
       />
       <div
         ref={areaRef}
