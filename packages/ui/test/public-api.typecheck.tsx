@@ -17,6 +17,7 @@ import {
   TextFieldError,
   TextFieldInput,
   TextFieldLabel,
+  ToggleChipGroup,
   Tooltip,
   type ButtonProps,
   type CheckboxProps,
@@ -39,6 +40,7 @@ import {
   type TextFieldInputProps,
   type TextFieldLabelProps,
   type TextFieldProps,
+  type ToggleChipGroupProps,
   type TooltipPopupProps
 } from '@dfragon/ui'
 
@@ -60,6 +62,7 @@ type PublicPropKeys =
   | keyof CheckboxProps
   | keyof ChipProps
   | keyof ChipGroupProps<string>
+  | keyof ToggleChipGroupProps<string>
   | keyof TooltipPopupProps
   | keyof PopoverPopupProps
   | keyof PopoverTitleProps
@@ -200,6 +203,14 @@ export const behaviorExamples = (
       size="md"
       onValueChange={(value) => {
         expectTypeOf(value).toEqualTypeOf<'half'>()
+      }}
+    />
+    <ToggleChipGroup
+      aria-label="등급"
+      items={[{ value: 'end', label: '종결' }]}
+      value={null}
+      onValueChange={(value) => {
+        expectTypeOf(value).toEqualTypeOf<'end' | null>()
       }}
     />
     <Popover.Root>
