@@ -1321,6 +1321,54 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
   expect(onFilterChange).toHaveBeenLastCalledWith({ fameFrom: undefined, fameTo: undefined })
 })
 
+function headingButton(label: string): HTMLButtonElement {
+  const button = [...container.querySelectorAll<HTMLButtonElement>('thead th button')].find(
+    (candidate) => candidate.textContent === label
+  )
+
+  if (button === undefined) {
+    throw new Error(`${label} 헤더 버튼이 없습니다.`)
+  }
+
+  return button
+}
+
+it('명성 헤더를 누르면 명성 기준으로, 점수 헤더를 누르면 장비 점수 기준으로 넘기고 넣어 둔 범위를 비운다', async () => {
+  const onFilterChange = vi.fn()
+  await render(
+    async () => rankingOf(1),
+    { jobId: WEAPON_MASTER.jobId, fameFrom: 136000 },
+    onFilterChange
+  )
+
+  await act(async () => headingButton('점수').click())
+  expect(onFilterChange).toHaveBeenLastCalledWith({
+    jobId: WEAPON_MASTER.jobId,
+    sort: 'equipmentScore',
+    scoreFrom: undefined,
+    scoreTo: undefined
+  })
+
+  await render(async () => rankingOf(1), { sort: 'buffScore', scoreFrom: 240000 }, onFilterChange)
+  await act(async () => headingButton('점수').click())
+  expect(onFilterChange).toHaveBeenLastCalledWith({ sort: 'equipmentScore' })
+
+  await act(async () => headingButton('명성').click())
+  expect(onFilterChange).toHaveBeenLastCalledWith({ fameFrom: undefined, fameTo: undefined })
+})
+
+it('이미 그 기준으로 정렬한 헤더를 누르면 넣어 둔 범위를 그대로 둔다', async () => {
+  const onFilterChange = vi.fn()
+  await render(
+    async () => rankingOf(1),
+    { sort: 'equipmentScore', scoreFrom: 1300000 },
+    onFilterChange
+  )
+
+  await act(async () => headingButton('점수').click())
+  expect(onFilterChange).not.toHaveBeenCalled()
+})
+
 it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값을 보이고, 적용하면 점수 범위로 넘기며 점수 헤더에 내림차순을 표시한다', async () => {
   const onFilterChange = vi.fn()
   await render(

@@ -4,6 +4,24 @@ import type { LabItem, LabItemGroup } from './api/useLabItems'
 
 export type { EnchantRole }
 
+export const CATEGORY_NAMES: Readonly<Record<LabItemCategory, string>> = {
+  WEAPON: '무기',
+  JACKET: '상의',
+  SHOULDER: '머리어깨',
+  PANTS: '하의',
+  WAIST: '벨트',
+  SHOES: '신발',
+  AMULET: '목걸이',
+  WRIST: '팔찌',
+  RING: '반지',
+  SUPPORT: '보조장비',
+  MAGIC_STON: '마법석',
+  EARRING: '귀걸이',
+  TITLE: '칭호',
+  CREATURE: '크리쳐',
+  AURA: '오라'
+}
+
 export type LabItemRow = Readonly<{ item: LabItem; others: readonly LabItem[] }>
 
 export type LabTierRows = Readonly<{ tier: LabItemGroup['tier']; items: readonly LabItemRow[] }>
@@ -134,12 +152,20 @@ function cheapestGoldOf({ tiers }: LabCategoryRows): number | null {
   return cheapest
 }
 
-export function goldTotalOf(rows: readonly LabCategoryRows[]): number {
-  return rows.reduce((sum, category) => {
-    const gold = cheapestGoldOf(category) ?? 0
+export type GoldTerm = Readonly<{ category: LabItemCategory; gold: number }>
 
-    return sum + gold
-  }, 0)
+export function goldTermsOf(rows: readonly LabCategoryRows[]): GoldTerm[] {
+  const terms: GoldTerm[] = []
+
+  for (const row of rows) {
+    const gold = cheapestGoldOf(row)
+
+    if (gold !== null) {
+      terms.push({ category: row.category, gold })
+    }
+  }
+
+  return terms
 }
 
 export function hasLabItems(groups: readonly LabItemGroup[]): boolean {

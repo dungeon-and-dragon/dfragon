@@ -16,7 +16,7 @@ const GRID = 'grid min-w-0 grow grid-cols-2 gap-x-8 gap-y-3 max-md:grid-cols-1'
 const BRANCH =
   'box-border inline-flex h-[28px] items-center gap-2 rounded-control border px-2 text-xs'
 const BRANCH_IDLE = 'border-dashed border-line-strong bg-surface text-fg-subtle hover:bg-control'
-const BRANCH_PICKED = 'border-solid border-signal bg-inset font-semibold text-fg shadow-selected'
+const BRANCH_PICKED = 'border-solid border-signal bg-inset text-fg shadow-selected'
 const BRANCH_DISABLED = 'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-surface'
 const PIXELATED = '[image-rendering:pixelated]'
 
@@ -218,7 +218,7 @@ function EvolutionCell({
           />
         )}
       </span>
-      <span className="w-[128px] shrink-0 truncate font-medium">{name}</span>
+      <span className="w-[128px] shrink-0 truncate">{name}</span>
       <div className="flex flex-wrap gap-2">
         {EVOLUTION_TYPES.map((type) => (
           <EvolutionButton
