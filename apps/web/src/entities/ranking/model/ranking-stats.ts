@@ -98,7 +98,9 @@ export function evolutionsQueryText(evolutions: readonly SkillEvolutionChoice[])
   return evolutions.map(({ name, type }) => `${name}~${type}`).join(',')
 }
 
-// 표본이 없으면 전체다.
+// 요청에 표본이 없으면 전체다. 직업 통계 주소에 표본이 없으면 DEFAULT_SET_SAMPLE이다.
+export const DEFAULT_SET_SAMPLE: SetSample = 'fame'
+
 export type SetStatsFilter = Pick<FameRankingFilter, 'jobId' | 'jobGrowId' | 'role'> & {
   sample?: SetSample
 }

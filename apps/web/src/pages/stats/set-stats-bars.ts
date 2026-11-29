@@ -29,8 +29,11 @@ export function shareOf(count: number, total: number): number {
   return (count / total) * FULL_SHARE
 }
 
-export function rankingLink(filter: SetStatsFilter, narrowing: RankingSearch): Bar['link'] {
-  return linkOptions({ to: '/rankings', search: { ...filter, ...narrowing } })
+export function rankingLink(
+  { jobId, jobGrowId, role }: SetStatsFilter,
+  narrowing: RankingSearch
+): Bar['link'] {
+  return linkOptions({ to: '/rankings', search: { jobId, jobGrowId, role, ...narrowing } })
 }
 
 // 세트 없음은 비교 기준이라 비율과 관계없이 맨 아래에 둔다.

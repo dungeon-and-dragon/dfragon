@@ -9,6 +9,7 @@ import {
   type UpgradeType
 } from '#entities/catalog'
 import {
+  DEFAULT_SET_SAMPLE,
   type FameRankingFilter,
   SKILL_STATS_MIN_SAMPLE,
   type SetStatsFilter,
@@ -50,12 +51,9 @@ export function skillStatsGrowOf({ jobId, jobGrowId, role }: FameRankingFilter):
 
 export function jobStatsFilterOf(search: SetStatsFilter): SetStatsFilter {
   const { filter } = skillStatsGrowOf(search)
+  const sample = search.sample ?? DEFAULT_SET_SAMPLE
 
-  if (search.sample === undefined) {
-    return filter
-  }
-
-  return { ...filter, sample: search.sample }
+  return { ...filter, sample }
 }
 
 type SkillLevels = SkillStats['skills'][number]['levels']
