@@ -36,6 +36,7 @@ export type {
 export {
   CREATURE_SLOT,
   itemSlotName,
+  mergePrefixedWeapons,
   SKILL_LEVEL_SLOTS,
   TITLE_SLOT,
   WEAPON_AVATAR_SLOT,

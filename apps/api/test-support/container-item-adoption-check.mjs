@@ -6,7 +6,8 @@ import {
   readSetAdoption,
   recordCharacterBasic,
   recordCharacterSets,
-  recordCharacterSkillStyle
+  recordCharacterSkillStyle,
+  recordItemDictionary
 } from '@dfragon/database'
 import {
   StatsJobService,
@@ -17,6 +18,7 @@ import { DatabaseStatsJobRepository } from './dist/infrastructure/database/stats
 
 // 합성 캐릭터다. 앞 단계가 넣은 캐릭터도 있어, 전직을 고른 값은 이 검사의 전직으로만 비교하고 전체는 세트 통계와 비교한다.
 // EARRING은 응답 부위 순서로는 SUPPORT 뒤지만 ID 순서로는 앞이라, 정렬 기준이 부위 ID로 바뀌면 실패한다.
+// item-weapon-a만 아이템 사전에 태초로 넣어, 사전의 등급이 붙고 사전에 없는 아이템은 null인지 본다.
 // item-blade-e는 같은 무기 ID에 다른 이름과 모르는 종류를 붙여, 이름이 캐릭터가 많은 쪽으로 정해지는지 본다.
 // Neople /df/jobs의 프리스트(남)와 眞 크루세이더 ID다.
 const maleCrusader = {
@@ -131,6 +133,18 @@ try {
     })
   }
 
+  await recordItemDictionary(client, [
+    {
+      itemId: 'item-weapon-a',
+      availableLevel: 115,
+      itemType: '무기',
+      itemTypeDetail: '도',
+      itemRarity: '태초',
+      setItemId: null,
+      setItemName: null
+    }
+  ])
+
   const repository = new DatabaseStatsJobRepository(client)
   const service = new StatsJobService(repository)
   const job = createItemAdoptionJob(service)
@@ -149,21 +163,51 @@ try {
         {
           slotId: 'WEAPON',
           items: [
-            { itemId: 'item-weapon-a', name: '합성 무기', typeDetail: '도', count: 3 },
-            { itemId: 'item-weapon-b', name: '합성 다른 무기', typeDetail: '낫', count: 1 }
+            {
+              itemId: 'item-weapon-a',
+              name: '합성 무기',
+              typeDetail: '도',
+              rarity: '태초',
+              count: 3
+            },
+            {
+              itemId: 'item-weapon-b',
+              name: '합성 다른 무기',
+              typeDetail: '낫',
+              rarity: null,
+              count: 1
+            }
           ]
         },
         {
           slotId: 'RING',
-          items: [{ itemId: 'item-ring-a', name: '합성 반지', typeDetail: null, count: 1 }]
+          items: [
+            { itemId: 'item-ring-a', name: '합성 반지', typeDetail: null, rarity: null, count: 1 }
+          ]
         },
         {
           slotId: 'SUPPORT',
-          items: [{ itemId: 'item-support-a', name: '합성 보조장비', typeDetail: null, count: 1 }]
+          items: [
+            {
+              itemId: 'item-support-a',
+              name: '합성 보조장비',
+              typeDetail: null,
+              rarity: null,
+              count: 1
+            }
+          ]
         },
         {
           slotId: 'EARRING',
-          items: [{ itemId: 'item-earring-a', name: '합성 귀걸이', typeDetail: null, count: 1 }]
+          items: [
+            {
+              itemId: 'item-earring-a',
+              name: '합성 귀걸이',
+              typeDetail: null,
+              rarity: null,
+              count: 1
+            }
+          ]
         }
       ]
     }
@@ -173,18 +217,18 @@ try {
 
   const dealer = await readItemAdoption(client, everyone({ ...maleCrusader, role: 'dealer' }))
   assert.deepEqual(slotOf(dealer, 'WEAPON').items, [
-    { itemId: 'item-weapon-c', name: '합성 딜러 무기', typeDetail: '도', count: 1 }
+    { itemId: 'item-weapon-c', name: '합성 딜러 무기', typeDetail: '도', rarity: null, count: 1 }
   ])
   // 앞 단계가 세트 값을 남긴 남성 크루세이더도 표본 수에 들 수 있어, 역할은 이 검사의 무기로만 본다.
   const buffer = await readItemAdoption(client, everyone({ ...maleCrusader, role: 'buffer' }))
   assert.deepEqual(slotOf(buffer, 'WEAPON').items, [
-    { itemId: 'item-weapon-d', name: '합성 버퍼 무기', typeDetail: '도', count: 1 }
+    { itemId: 'item-weapon-d', name: '합성 버퍼 무기', typeDetail: '도', rarity: null, count: 1 }
   ])
 
   const typedAdoption = await readItemAdoption(client, everyone(typed))
   assert.deepEqual(slotOf(typedAdoption, 'WEAPON').items, [
-    { itemId: 'item-type-x', name: '합성 종류 무기', typeDetail: '창', count: 3 },
-    { itemId: 'item-type-y', name: '합성 종류 무기', typeDetail: '낫', count: 3 }
+    { itemId: 'item-type-x', name: '합성 종류 무기', typeDetail: '창', rarity: null, count: 3 },
+    { itemId: 'item-type-y', name: '합성 종류 무기', typeDetail: '낫', rarity: null, count: 3 }
   ])
 
   // 아이템 상자는 세트 상자와 같은 표본을 센다.
@@ -213,8 +257,8 @@ try {
   await job.run({}, ignoreProgress)
   const replaced = await readItemAdoption(client, everyone(blade))
   assert.deepEqual(slotOf(replaced, 'WEAPON').items, [
-    { itemId: 'item-weapon-a', name: '합성 무기', typeDetail: '도', count: 2 },
-    { itemId: 'item-weapon-b', name: '합성 다른 무기', typeDetail: '낫', count: 2 }
+    { itemId: 'item-weapon-a', name: '합성 무기', typeDetail: '도', rarity: '태초', count: 2 },
+    { itemId: 'item-weapon-b', name: '합성 다른 무기', typeDetail: '낫', rarity: null, count: 2 }
   ])
   assert.equal(slotOf(replaced, 'EARRING'), undefined)
 

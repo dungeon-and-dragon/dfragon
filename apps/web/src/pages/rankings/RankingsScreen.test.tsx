@@ -727,31 +727,64 @@ function itemStatsOf(weapons: readonly [string, number][]): ItemStats {
           itemId,
           name: `무기 ${itemId}`,
           typeDetail: null,
+          rarity: '태초',
           count
         }))
       },
       {
         slotId: 'TITLE',
-        items: [{ itemId: 'title-1', name: '합성 칭호[30Lv]', typeDetail: '칭호', count: 5 }]
+        items: [
+          { itemId: 'title-1', name: '합성 칭호[30Lv]', typeDetail: '칭호', rarity: null, count: 5 }
+        ]
       },
       {
         slotId: 'RING',
-        items: [{ itemId: 'ring-1', name: '광휘를 머금은 눈동자', typeDetail: null, count: 7 }]
+        items: [
+          {
+            itemId: 'ring-1',
+            name: '광휘를 머금은 눈동자',
+            typeDetail: null,
+            rarity: null,
+            count: 7
+          }
+        ]
       },
       {
         slotId: 'SUPPORT',
         items: [
-          { itemId: 'support-2', name: '합성 보조장비', typeDetail: null, count: 2 },
-          { itemId: 'support-1', name: '만병을 잉태한 역병의 심장', typeDetail: null, count: 6 }
+          { itemId: 'support-2', name: '합성 보조장비', typeDetail: null, rarity: null, count: 2 },
+          {
+            itemId: 'support-1',
+            name: '만병을 잉태한 역병의 심장',
+            typeDetail: null,
+            rarity: null,
+            count: 6
+          }
         ]
       },
       {
         slotId: 'CREATURE',
-        items: [{ itemId: 'creature-1', name: '합성 크리쳐[75Lv]', typeDetail: null, count: 4 }]
+        items: [
+          {
+            itemId: 'creature-1',
+            name: '합성 크리쳐[75Lv]',
+            typeDetail: null,
+            rarity: null,
+            count: 4
+          }
+        ]
       },
       {
         slotId: 'WEAPON_AVATAR',
-        items: [{ itemId: 'avatar-1', name: '합성 무기 아바타[30Lv]', typeDetail: null, count: 3 }]
+        items: [
+          {
+            itemId: 'avatar-1',
+            name: '합성 무기 아바타[30Lv]',
+            typeDetail: null,
+            rarity: null,
+            count: 3
+          }
+        ]
       }
     ]
   }
@@ -886,7 +919,15 @@ it('무기를 포함해 5개를 고르면 고르지 않은 부위의 유일 장�
       ...base.slots,
       ...['EARRING', 'MAGIC_STONE', 'SYNTHETIC'].map((slotId) => ({
         slotId,
-        items: [{ itemId: `${slotId}-1`, name: `합성 ${slotId}`, typeDetail: null, count: 1 }]
+        items: [
+          {
+            itemId: `${slotId}-1`,
+            name: `합성 ${slotId}`,
+            typeDetail: null,
+            rarity: null,
+            count: 1
+          }
+        ]
       }))
     ]
   }
@@ -1005,11 +1046,11 @@ it('직업을 고르지 않으면 무기를 종류별로 묶고, 종류는 그 �
       {
         slotId: 'WEAPON',
         items: [
-          { itemId: 'scythe-1', name: '낫1', typeDetail: '낫', count: 5 },
-          { itemId: 'unknown-1', name: '모름1', typeDetail: null, count: 9 },
-          { itemId: 'sword-1', name: '도1', typeDetail: '도', count: 6 },
-          { itemId: 'scythe-2', name: '낫2', typeDetail: '낫', count: 4 },
-          { itemId: 'sword-2', name: '도2', typeDetail: '도', count: 1 }
+          { itemId: 'scythe-1', name: '낫1', typeDetail: '낫', rarity: '태초', count: 5 },
+          { itemId: 'unknown-1', name: '모름1', typeDetail: null, rarity: '태초', count: 9 },
+          { itemId: 'sword-1', name: '도1', typeDetail: '도', rarity: '태초', count: 6 },
+          { itemId: 'scythe-2', name: '낫2', typeDetail: '낫', rarity: '태초', count: 4 },
+          { itemId: 'sword-2', name: '도2', typeDetail: '도', rarity: '태초', count: 1 }
         ]
       }
     ]
@@ -1041,8 +1082,8 @@ it('직업을 고르면 무기를 묶지 않고 많이 낀 순으로 둔다', as
       {
         slotId: 'WEAPON',
         items: [
-          { itemId: 'scythe-1', name: '낫1', typeDetail: '낫', count: 5 },
-          { itemId: 'sword-1', name: '도1', typeDetail: '도', count: 6 }
+          { itemId: 'scythe-1', name: '낫1', typeDetail: '낫', rarity: '태초', count: 5 },
+          { itemId: 'sword-1', name: '도1', typeDetail: '도', rarity: '태초', count: 6 }
         ]
       }
     ]
@@ -1064,6 +1105,59 @@ it('직업을 고르면 무기를 묶지 않고 많이 낀 순으로 둔다', as
   )
 })
 
+it('무기 셀렉트는 태초 등급만 두고, 접두사만 다른 무기는 종류가 같은 접두사 없는 무기의 itemId 하나로 합쳐 센다', async () => {
+  const stats: ItemStats = {
+    computedAt: '2026-11-19T05:26:46.665Z',
+    sampleSize: 50,
+    slots: [
+      {
+        slotId: 'WEAPON',
+        items: [
+          {
+            itemId: 'sick-sword-1',
+            name: '검은 질병의 도1',
+            typeDetail: '도',
+            rarity: '태초',
+            count: 5
+          },
+          { itemId: 'scythe-1', name: '낫1', typeDetail: '낫', rarity: '태초', count: 6 },
+          { itemId: 'sword-1', name: '도1', typeDetail: '도', rarity: '태초', count: 4 },
+          { itemId: 'scythe-named-sword', name: '도1', typeDetail: '낫', rarity: '태초', count: 1 },
+          { itemId: 'epic-1', name: '에픽 무기', typeDetail: '도', rarity: '에픽', count: 9 },
+          {
+            itemId: 'legend-1',
+            name: '레전더리 무기',
+            typeDetail: '도',
+            rarity: '레전더리',
+            count: 1
+          },
+          { itemId: 'unknown-1', name: '모르는 무기', typeDetail: '도', rarity: null, count: 1 }
+        ]
+      }
+    ]
+  }
+  const onFilterChange = vi.fn()
+  await render(
+    async () => rankingOf(1),
+    { jobId: RANKING_JOBS[0].jobId },
+    onFilterChange,
+    itemResponses(stats)
+  )
+
+  await act(async () => setSelect('무기').click())
+  await vi.waitFor(() =>
+    expect(weaponOptionGroups()).toEqual([
+      [null, '무기 전체'],
+      [null, '도1'],
+      [null, '낫1'],
+      [null, '도1']
+    ])
+  )
+
+  await pickOption('무기', '도1')
+  expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ itemIds: ['sword-1'] }))
+})
+
 it('직업을 고르지 않았을 때 주소에만 있는 무기는 묶음 앞에 따로 두어 고른 값으로 보인다', async () => {
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
@@ -1071,7 +1165,7 @@ it('직업을 고르지 않았을 때 주소에만 있는 무기는 묶음 앞�
     slots: [
       {
         slotId: 'WEAPON',
-        items: [{ itemId: 'sword-1', name: '도1', typeDetail: '도', count: 6 }]
+        items: [{ itemId: 'sword-1', name: '도1', typeDetail: '도', rarity: '태초', count: 6 }]
       }
     ]
   }

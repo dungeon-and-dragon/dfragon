@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import type { ItemStats } from '#entities/ranking'
-import { skillLevelChart } from './item-stats-bars'
+import { skillLevelChart, weaponBars } from './item-stats-bars'
 
-const item = (name: string, count: number) => ({ itemId: name, name, typeDetail: null, count })
+const item = (name: string, count: number) => ({
+  itemId: name,
+  name,
+  typeDetail: null,
+  rarity: null,
+  count
+})
 
 // 합성 통계다. 이름 끝 [NLv] 표기만 게임 응답과 같다.
 const stats: ItemStats = {
@@ -50,4 +56,41 @@ it('Lv이 붙은 아이템이 없으면 x축과 값이 비어 있다', () => {
 
   expect(chart.x).toEqual([])
   expect(chart.bars.map(({ values }) => values)).toEqual([[], [], []])
+})
+
+it('무기 막대는 접두사만 다르고 종류, 등급이 같은 무기를 접두사 없는 무기의 itemId로 합치고, 이름만 같은 무기는 따로 둔다', () => {
+  const weapon = (
+    itemId: string,
+    name: string,
+    typeDetail: string,
+    rarity: string,
+    count: number
+  ) => ({
+    itemId,
+    name,
+    typeDetail,
+    rarity,
+    count
+  })
+
+  const weapons = [
+    weapon('sick', '검은 질병의 합성 무기', '도', '태초', 40),
+    weapon('plain', '합성 무기', '도', '태초', 20),
+    weapon('epic', '합성 무기', '도', '에픽', 30),
+    weapon('scythe', '합성 무기', '낫', '태초', 10)
+  ]
+  const bars = weaponBars(
+    {
+      computedAt: '2026-11-29T00:00:00.000Z',
+      sampleSize: 100,
+      slots: [{ slotId: 'WEAPON', items: weapons }]
+    },
+    { jobId: 'synthetic-job' }
+  )
+
+  expect(bars.map(({ itemId, name, value }) => [itemId, name, value])).toEqual([
+    ['plain', '합성 무기', 60],
+    ['epic', '합성 무기', 30],
+    ['scythe', '합성 무기', 10]
+  ])
 })

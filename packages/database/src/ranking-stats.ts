@@ -1,3 +1,4 @@
+import { WEAPON_VARIANT_PREFIXES } from '@dfragon/lib'
 import {
   type StoredCharacter,
   readStoredCharacterRows,
@@ -89,10 +90,58 @@ export async function readAdventureSetCharacters(
 // 만나는 지점은 그 사이이고, 그 구간의 아래쪽인 1만 명으로 잡았다.
 const GATHER_WEARERS_BELOW = 10_000
 
-async function readWearerCount(client: DatabaseClient, itemId: string): Promise<number> {
+const WEAPON_SLOT_ID = 'WEAPON'
+
+function baseWeaponNameSql(name: Prisma.Sql): Prisma.Sql {
+  const stripped = WEAPON_VARIANT_PREFIXES.map(
+    (prefix) =>
+      Prisma.sql`WHEN starts_with(${name}, ${prefix}) THEN substr(${name}, ${prefix.length + 1})`
+  )
+
+  return Prisma.sql`CASE ${Prisma.join(stripped, ' ')} ELSE ${name} END`
+}
+
+// 고른 무기마다 접두사만 다른 무기의 itemId를 함께 찾는다. 이름과 종류는 무기, 유일 장비 선택 수 저장분(item_adoption)에서,
+// 등급은 아이템 사전에서 읽고, 그날 0시 집계에 아직 없거나 종류, 등급을 모르는 무기는 고른 itemId 하나로만 찾는다.
+// 같은 이름이어도 종류(첫 물결)나 등급(첫 섬광의 에픽과 태초)이 다른 무기가 있어 셋이 모두 같아야 묶는다.
+async function readItemVariants(
+  client: DatabaseClient,
+  itemIds: readonly string[]
+): Promise<string[][]> {
+  if (itemIds.length === 0) {
+    return []
+  }
+
+  const rows = await client.$queryRaw<{ itemId: string; variantIds: string[] }[]>`
+    WITH weapons AS (
+      SELECT DISTINCT adoption.item_id, ${baseWeaponNameSql(Prisma.sql`adoption.item_name`)} AS base_name,
+        adoption.item_type_detail AS type_detail, dictionary.item_rarity AS rarity
+      FROM item_adoption adoption
+      JOIN items dictionary ON dictionary.item_id = adoption.item_id
+      WHERE adoption.slot_id = ${WEAPON_SLOT_ID}
+        AND adoption.item_type_detail IS NOT NULL AND dictionary.item_rarity IS NOT NULL
+    )
+    SELECT requested.item_id AS "itemId", array_agg(DISTINCT variant.item_id) AS "variantIds"
+    FROM weapons requested
+    JOIN weapons variant ON variant.base_name = requested.base_name
+      AND variant.type_detail = requested.type_detail AND variant.rarity = requested.rarity
+    WHERE requested.item_id = ANY(${[...itemIds]}::text[])
+    GROUP BY 1`
+
+  const variants = new Map(rows.map(({ itemId, variantIds }) => [itemId, variantIds]))
+
+  return itemIds.map((itemId) => variants.get(itemId) ?? [itemId])
+}
+
+async function readWearerCount(
+  client: DatabaseClient,
+  itemIds: readonly string[]
+): Promise<number> {
   const [row] = await client.$queryRaw<{ count: number }[]>`
     SELECT count(*)::int AS count
-    FROM (SELECT 1 FROM character_items WHERE item_id = ${itemId} LIMIT ${GATHER_WEARERS_BELOW}) bounded`
+    FROM (
+      SELECT 1 FROM character_items WHERE item_id = ANY(${[...itemIds]}::text[]) LIMIT ${GATHER_WEARERS_BELOW}
+    ) bounded`
 
   if (row === undefined) {
     return 0
@@ -103,13 +152,13 @@ async function readWearerCount(client: DatabaseClient, itemId: string): Promise<
 
 async function pickGatheredItem(
   client: DatabaseClient,
-  itemIds: readonly string[]
-): Promise<string | undefined> {
+  items: readonly (readonly string[])[]
+): Promise<readonly string[] | undefined> {
   const counts = await Promise.all(
-    itemIds.map(async (itemId) => {
-      const count = await readWearerCount(client, itemId)
+    items.map(async (itemIds) => {
+      const count = await readWearerCount(client, itemIds)
 
-      return { itemId, count }
+      return { itemIds, count }
     })
   )
   const [rarest] = counts.toSorted((left, right) => left.count - right.count)
@@ -118,20 +167,22 @@ async function pickGatheredItem(
     return undefined
   }
 
-  return rarest.itemId
+  return rarest.itemIds
 }
 
 // OFFSET 0이 subquery를 바깥으로 풀지 못하게 막아, planner가 다시 명성 순서로 읽는 계획을 고르지 않는다.
-function gatheredWearersSql(itemId: string): Prisma.Sql {
+// 접두사만 다른 무기는 모두 무기 부위라 한 캐릭터에 한 행뿐이어서 join이 행을 늘리지 않는다.
+function gatheredWearersSql(itemIds: readonly string[]): Prisma.Sql {
   return Prisma.sql`JOIN (
-    SELECT server_id, character_id FROM character_items WHERE item_id = ${itemId} OFFSET 0
+    SELECT server_id, character_id FROM character_items WHERE item_id = ANY(${[...itemIds]}::text[]) OFFSET 0
   ) gathered ON gathered.server_id = c.server_id AND gathered.character_id = c.character_id`
 }
 
-function wearsItemSql(itemId: string): Prisma.Sql {
+function wearsItemSql(itemIds: readonly string[]): Prisma.Sql {
   return Prisma.sql`EXISTS (
     SELECT 1 FROM character_items item
-    WHERE item.server_id = c.server_id AND item.character_id = c.character_id AND item.item_id = ${itemId}
+    WHERE item.server_id = c.server_id AND item.character_id = c.character_id
+      AND item.item_id = ANY(${[...itemIds]}::text[])
   )`
 }
 
@@ -248,7 +299,8 @@ async function fameRankingSource(
     itemIds = [],
     evolutions = []
   } = filter
-  const gatheredItem = await pickGatheredItem(client, itemIds)
+  const items = await readItemVariants(client, itemIds)
+  const gatheredItem = await pickGatheredItem(client, items)
   const sortBy = sortSource(filter)
   const conditions = [
     ...sortBy.conditions,
@@ -258,7 +310,7 @@ async function fameRankingSource(
     ...(equipmentSetId !== undefined ? [Prisma.sql`c.equipment_set_id = ${equipmentSetId}`] : []),
     ...(oathSetId !== undefined ? [Prisma.sql`c.oath_set_id = ${oathSetId}::int`] : []),
     ...(oathSetOption !== undefined ? [Prisma.sql`c.oath_set_option = ${oathSetOption}`] : []),
-    ...itemIds.filter((itemId) => itemId !== gatheredItem).map(wearsItemSql),
+    ...items.filter((variantIds) => variantIds !== gatheredItem).map(wearsItemSql),
     ...(evolutions.length > 0 ? [selectsEvolutionsSql(evolutions)] : [])
   ]
 
