@@ -35,8 +35,8 @@ export type {
 } from './model/clear-stats'
 export {
   CREATURE_SLOT,
+  currentSeasonWeapons,
   itemSlotName,
-  mergePrefixedWeapons,
   SKILL_LEVEL_SLOTS,
   TITLE_SLOT,
   WEAPON_AVATAR_SLOT,

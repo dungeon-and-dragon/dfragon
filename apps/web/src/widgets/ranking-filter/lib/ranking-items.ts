@@ -1,7 +1,7 @@
 import {
+  currentSeasonWeapons,
   type ItemStats,
   itemSlotName,
-  mergePrefixedWeapons,
   SKILL_LEVEL_SLOTS,
   WEAPON_SLOT
 } from '#entities/ranking'
@@ -25,18 +25,7 @@ export type ItemChoices = Readonly<{
 
 const NO_CHOICES: ItemChoices = { weapons: [], weaponGroups: [], uniqueGroups: [] }
 
-const SHOWN_WEAPON_RARITY = '태초'
-
 type WeaponCount = ItemStats['slots'][number]['items'][number]
-
-// 지난 시즌 태초 무기(110레벨 첫 섬광, 金 : 각인된 상처의 무기 등)는 거의 끼지 않아, 태초 가운데 가장 높은 레벨의 무기만 둔다.
-function currentSeasonWeapons(weapons: readonly WeaponCount[]): WeaponCount[] {
-  const primeval = weapons.filter(({ rarity }) => rarity === SHOWN_WEAPON_RARITY)
-  const levels = primeval.map(({ level }) => level).filter((level) => level !== null)
-  const currentLevel = Math.max(...levels)
-
-  return primeval.filter(({ level }) => level === currentLevel)
-}
 
 function choiceOf({ itemId, name }: WeaponCount): SetChoice {
   return { value: itemId, label: name }
@@ -78,7 +67,7 @@ export function itemChoicesOf(stats: ItemStats | null, groupByType: boolean): It
   }
 
   const weaponCounts = stats.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []
-  const sorted = mergePrefixedWeapons(currentSeasonWeapons(weaponCounts)).toSorted(byCountDesc)
+  const sorted = currentSeasonWeapons(weaponCounts).toSorted(byCountDesc)
   const weapons = sorted.map(choiceOf)
   const weaponGroups = groupByType ? groupedByType(sorted) : [{ label: null, choices: weapons }]
   const uniqueGroups = stats.slots.flatMap(({ slotId, items }) => {
