@@ -67,10 +67,7 @@ function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[] {
 
 const CURRENT_SEASON_WEAPON_RARITY = '태초'
 
-/**
- * 화면에 보이는 무기 목록이다. 지난 시즌 태초 무기(110레벨 첫 섬광, 金 : 각인된 상처의 무기 등)는 거의 끼지 않아,
- * 태초 가운데 가장 높은 레벨의 무기만 두고 접두사만 다른 무기를 합친다.
- */
+// 지난 시즌 태초 무기(110레벨 첫 섬광, 金 : 각인된 상처의 무기 등)는 거의 끼지 않아, 태초 가운데 가장 높은 레벨의 무기만 둔다.
 export function currentSeasonWeapons(weapons: readonly ItemCount[]): ItemCount[] {
   const primeval = weapons.filter(({ rarity }) => rarity === CURRENT_SEASON_WEAPON_RARITY)
   const levels = primeval.map(({ level }) => level).filter((level) => level !== null)
