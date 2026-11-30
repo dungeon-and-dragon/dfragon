@@ -3,6 +3,11 @@ import { type RefObject, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { cubicBezier, type Motion, useMotionAllowed } from './gsap-motion'
 
 type Placement = Readonly<{ element: HTMLElement; left: number; width: number }>
+type Span = Readonly<{ left: number; width: number }>
+
+// 화면마다 탭 줄을 새로 그리는 곳은 탭을 바꿀 때 이전 탭 줄이 사라지고 새 탭 줄이 생긴다.
+// 사라진 탭 줄의 막대 위치를 같은 commit에서 생긴 탭 줄에 넘겨 이전 탭에서 미끄러지게 한다.
+const handoffs = new Map<string, Span>()
 
 // GSAP은 CSS 변수를 읽지 못해 theme.css의 --ease-standard와 같은 곡선을 숫자로 적는다.
 // 길이는 다중 검색 탭 표시 막대의 CSS transition(duration-380)과 맞춘다.
@@ -36,12 +41,14 @@ export function useIndicatorSlide({
   containerRef,
   indicatorRef,
   targetSelector,
-  box = 'border'
+  box = 'border',
+  handoffKey
 }: {
   containerRef: RefObject<HTMLElement | null>
   indicatorRef: RefObject<HTMLElement | null>
   targetSelector: string
   box?: 'border' | 'content'
+  handoffKey?: string
 }): void {
   const placedRef = useRef<Placement | null>(null)
   const allowed = useMotionAllowed()
@@ -70,6 +77,12 @@ export function useIndicatorSlide({
 
     const { left, width } = measure(container, target, box)
     const current = placedRef.current
+    const handoff = current == null && handoffKey != null ? handoffs.get(handoffKey) : undefined
+
+    if (handoffKey != null) {
+      handoffs.delete(handoffKey)
+    }
+
     if (current != null && current.left === left && current.width === width) {
       return target
     }
@@ -84,6 +97,19 @@ export function useIndicatorSlide({
         overwrite: true,
         autoRound: false
       })
+    } else if (sliding && handoff != null && allowed.current) {
+      gsap.fromTo(
+        indicator,
+        { left: handoff.left, width: handoff.width, visibility: 'visible' },
+        {
+          left,
+          width,
+          duration: SLIDE.seconds,
+          ease: SLIDE.ease,
+          overwrite: true,
+          autoRound: false
+        }
+      )
     } else {
       gsap.set(indicator, { left, width, visibility: 'visible', overwrite: true, autoRound: false })
     }
@@ -110,11 +136,22 @@ export function useIndicatorSlide({
       observedRef.current = null
       window.removeEventListener('resize', placeWithoutSliding)
       const placed = placedRef.current
+      placedRef.current = null
+
       if (placed != null) {
+        if (handoffKey != null) {
+          const left = Number.parseFloat(placed.element.style.left)
+          const width = Number.parseFloat(placed.element.style.width)
+
+          handoffs.set(handoffKey, { left, width })
+          // 같은 commit에서 새 탭 줄이 받지 않으면 버려, 한참 뒤 다시 연 탭 줄이 옛 위치에서 미끄러지지 않게 한다.
+          queueMicrotask(() => handoffs.delete(handoffKey))
+        }
+
         gsap.killTweensOf(placed.element)
       }
     }
-  }, [])
+  }, [handoffKey])
 
   useLayoutEffect(() => {
     const target = place(true)
