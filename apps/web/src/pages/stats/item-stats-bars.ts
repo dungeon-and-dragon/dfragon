@@ -1,7 +1,7 @@
 import type { BarSeries } from '#shared/ui/chart/BarLineChart'
 import type { ChartX } from '#shared/ui/chart/plot-layout'
 import type { Bar } from '#shared/ui/chart/RowBars'
-import { type ItemStats, mergePrefixedWeapons, WEAPON_SLOT } from '#entities/ranking'
+import { currentSeasonWeapons, type ItemStats, WEAPON_SLOT } from '#entities/ranking'
 import type { SetStatsFilter } from '#entities/ranking'
 import { rankingLink, shareOf } from './set-stats-bars'
 
@@ -25,7 +25,7 @@ export function formatHeadcount(count: number): string {
 
 export function weaponBars(stats: ItemStats, filter: SetStatsFilter): ItemBar[] {
   const weapons = stats.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []
-  const sorted = mergePrefixedWeapons(weapons).toSorted(byCountDesc)
+  const sorted = currentSeasonWeapons(weapons).toSorted(byCountDesc)
   const limited = filter.jobId === undefined && sorted.length > ALL_JOBS_WEAPON_LIMIT
   const shown = limited ? sorted.slice(0, ALL_JOBS_WEAPON_LIMIT) : sorted
   const bars: ItemBar[] = shown.map(({ itemId, name, count }) => {

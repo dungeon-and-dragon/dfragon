@@ -44,7 +44,7 @@ export type ItemCount = ItemSlot['items'][number]
 
 // 같은 이름이어도 종류나 등급이 다른 무기가 있어, 접두사를 뗀 이름과 종류, 등급이 모두 같을 때만 합친다.
 // 랭킹 필터는 어느 itemId로도 묶음 전체를 찾지만, 통계 막대와 셀렉트가 같은 값을 쓰도록 접두사 없는 무기의 itemId로 잇는다.
-export function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[] {
+function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[] {
   const merged = new Map<string, ItemCount>()
 
   for (const weapon of weapons) {
@@ -63,6 +63,20 @@ export function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[]
   }
 
   return [...merged.values()]
+}
+
+const CURRENT_SEASON_WEAPON_RARITY = '태초'
+
+/**
+ * 화면에 보이는 무기 목록이다. 지난 시즌 태초 무기(110레벨 첫 섬광, 金 : 각인된 상처의 무기 등)는 거의 끼지 않아,
+ * 태초 가운데 가장 높은 레벨의 무기만 두고 접두사만 다른 무기를 합친다.
+ */
+export function currentSeasonWeapons(weapons: readonly ItemCount[]): ItemCount[] {
+  const primeval = weapons.filter(({ rarity }) => rarity === CURRENT_SEASON_WEAPON_RARITY)
+  const levels = primeval.map(({ level }) => level).filter((level) => level !== null)
+  const currentLevel = Math.max(...levels)
+
+  return mergePrefixedWeapons(primeval.filter(({ level }) => level === currentLevel))
 }
 
 // Neople 장비 응답의 부위 이름(slotName)이다. 아이템 통계 응답에는 부위 id만 온다.
