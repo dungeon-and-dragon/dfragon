@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { ROUTE_TAB_CLASS, RouteTabs } from '#shared/ui/RouteTabs'
 
 const STATS_TABS = [
   { to: '/stats/jobs', label: '직업' },
@@ -8,17 +9,17 @@ const STATS_TABS = [
 
 export function StatsTabs(): React.JSX.Element {
   return (
-    <nav aria-label="통계 종류" className="tabs px-1">
+    <RouteTabs label="통계 종류" className="px-1">
       {STATS_TABS.map(({ to, label }) => (
         <Link
           key={to}
           to={to}
           activeOptions={{ exact: to !== '/clears', includeSearch: false }}
-          className="tab no-underline focus-ring-inset"
+          className={ROUTE_TAB_CLASS}
         >
           {label}
         </Link>
       ))}
-    </nav>
+    </RouteTabs>
   )
 }

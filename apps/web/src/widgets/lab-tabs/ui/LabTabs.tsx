@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { ROUTE_TAB_CLASS, RouteTabs } from '#shared/ui/RouteTabs'
 
 const LAB_TABS = [
   { to: '/lab/enchants', label: '마법부여' },
@@ -8,12 +9,12 @@ const LAB_TABS = [
 
 export function LabTabs(): React.JSX.Element {
   return (
-    <nav aria-label="실험실 종류" className="tabs px-1">
+    <RouteTabs label="실험실 종류" className="px-1">
       {LAB_TABS.map(({ to, label }) => (
-        <Link key={to} to={to} className="tab no-underline focus-ring-inset">
+        <Link key={to} to={to} className={ROUTE_TAB_CLASS}>
           {label}
         </Link>
       ))}
-    </nav>
+    </RouteTabs>
   )
 }
