@@ -59,27 +59,29 @@ it('Lv이 붙은 아이템이 없으면 x축과 값이 비어 있다', () => {
   expect(chart.bars.map(({ values }) => values)).toEqual([[], [], []])
 })
 
-it('무기 막대는 접두사만 다르고 종류, 등급이 같은 무기를 접두사 없는 무기의 itemId로 합치고, 이름만 같은 무기는 따로 둔다', () => {
+it('무기 막대는 이번 시즌 태초 무기만 두고, 접두사만 다르고 종류가 같은 무기를 접두사 없는 무기의 itemId로 합친다', () => {
   const weapon = (
     itemId: string,
     name: string,
     typeDetail: string,
     rarity: string,
+    level: number,
     count: number
   ) => ({
     itemId,
     name,
     typeDetail,
     rarity,
-    level: 115,
+    level,
     count
   })
 
   const weapons = [
-    weapon('sick', '검은 질병의 합성 무기', '도', '태초', 40),
-    weapon('plain', '합성 무기', '도', '태초', 20),
-    weapon('epic', '합성 무기', '도', '에픽', 30),
-    weapon('scythe', '합성 무기', '낫', '태초', 10)
+    weapon('sick', '검은 질병의 합성 무기', '도', '태초', 115, 40),
+    weapon('plain', '합성 무기', '도', '태초', 115, 20),
+    weapon('epic', '합성 무기', '도', '에픽', 115, 15),
+    weapon('last-season', '지난 시즌 무기', '도', '태초', 110, 10),
+    weapon('scythe', '합성 무기', '낫', '태초', 115, 5)
   ]
   const bars = weaponBars(
     {
@@ -92,7 +94,6 @@ it('무기 막대는 접두사만 다르고 종류, 등급이 같은 무기를 �
 
   expect(bars.map(({ itemId, name, value }) => [itemId, name, value])).toEqual([
     ['plain', '합성 무기', 60],
-    ['epic', '합성 무기', 30],
-    ['scythe', '합성 무기', 10]
+    ['scythe', '합성 무기', 5]
   ])
 })
