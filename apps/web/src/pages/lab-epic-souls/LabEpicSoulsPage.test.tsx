@@ -177,6 +177,23 @@ it('줄을 펼치면 에픽 부위마다 착용 장비와 조율, 에픽 소울�
   expect(jacket).toEqual(['상의', '칠흑의 정화 상의III', '31'])
 })
 
+it('좁은 화면에서 펼친 칸은 세트, 명성, 점수 열을 빼고 캐릭터와 에픽 소울 두 열만 덮는다', async () => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), { matches: true, media: query, onchange: null })
+  )
+  server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveries)
+  await render()
+  await search()
+  await waitForRecoveries()
+
+  const toggle = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="캐릭터1 부위별 에픽 소울"]'
+  )!
+  await act(async () => toggle.click())
+
+  expect(container.querySelector<HTMLTableCellElement>('td[colspan]')?.colSpan).toBe(2)
+})
+
 it('모험단 캐릭터가 없으면 모험단을 찾지 못했다고 보인다', async () => {
   server.use(epicSoulsHandlers.noAdventure)
   await render()
