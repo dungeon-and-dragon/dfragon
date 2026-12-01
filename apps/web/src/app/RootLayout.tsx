@@ -76,8 +76,11 @@ export function RootLayout(): React.JSX.Element {
       <PageNoteTarget value={noteTarget}>
         <SiteLayout />
       </PageNoteTarget>
-      <div ref={setNoteTarget} className="absolute bottom-8 left-4 text-2xs text-fg-subtle" />
-      <span className="absolute bottom-4 left-4 num text-2xs text-fg-subtle">
+      <div
+        ref={setNoteTarget}
+        className="absolute bottom-8 left-4 text-2xs text-fg-subtle max-sm:hidden"
+      />
+      <span className="absolute bottom-4 left-4 num text-2xs text-fg-subtle max-sm:hidden">
         {__BUILD_COMMIT__}
       </span>
     </div>
