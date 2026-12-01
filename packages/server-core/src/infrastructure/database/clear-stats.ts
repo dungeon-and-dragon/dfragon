@@ -3,6 +3,7 @@ import {
   type ClearContentScoreSample,
   type ClearContentWeek,
   type ClearContentWeekSamples,
+  type StoredClearContentWeekSample,
   type ClearFameBandCount,
   type ClearFameSample,
   type ClearFirstWeekCount,
@@ -154,7 +155,7 @@ export class DatabaseClearStatsRepository
     return readContentClearOverviewSamples(this.client, weekStart)
   }
 
-  readContentWeekSampleWeeks(): Promise<ClearContentWeek[]> {
+  readContentWeekSampleWeeks(): Promise<StoredClearContentWeekSample[]> {
     return readContentClearWeekSampleWeeks(this.client)
   }
 

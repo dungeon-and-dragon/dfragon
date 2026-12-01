@@ -8,7 +8,9 @@ import {
   createClearRecordBackfillJob,
   createClearWeekSampleJob,
   createContentClearCollectionJob,
+  createClearLiveCollectionJob,
   ContentClearCollectionService,
+  ClearLiveCollectionService,
   ClearRecordBackfillService,
   ClearWeekSampleService
 } from '#application/content-clears/index.js'
@@ -125,6 +127,10 @@ export function createWorkerJobs(
     new DatabaseClearCollectionRepository(client),
     { createFetchTimeline, readConcurrency, report, ...clock }
   )
+  const liveCollectionService = new ClearLiveCollectionService(
+    new DatabaseClearCollectionRepository(client),
+    { createFetchTimeline, readConcurrency, report, ...clock }
+  )
   const recordBackfillService = new ClearRecordBackfillService(
     new DatabaseClearRecordBackfillRepository(client),
     { createFetchTimeline: createFetchRecordTimeline, readConcurrency, report, ...clock }
@@ -172,6 +178,7 @@ export function createWorkerJobs(
   return [
     createJobRunCleanupJob(cleanupService),
     createContentClearCollectionJob(clearCollectionService),
+    createClearLiveCollectionJob(liveCollectionService),
     createClearRecordBackfillJob(recordBackfillService),
     createClearWeekSampleJob(weekSampleService),
     createSkillStyleCollectionJob(skillStyleService),

@@ -3,6 +3,7 @@ import {
   CLEAR_CONTENTS,
   CLEAR_LEGIONS,
   filterClearContents,
+  filterLiveClearContents,
   toCollectionMinFame,
   toPopulationMinFame,
   type ClearContent
@@ -46,7 +47,7 @@ function closedWeekStarts(populations: readonly StoredClearPopulation[]): Date[]
     .map(({ weekStart }) => weekStart)
 }
 
-// 마감한 주의 클리어 기록과 분모는 다시 바뀌지 않아, 저장한 주는 다시 계산하지 않는다.
+// 마감한 주의 클리어 기록과 분모는 다시 바뀌지 않아, 마감 뒤 계산해 저장한 주는 다시 계산하지 않는다.
 export class ClearWeekSampleService {
   private readonly samples: ClearSampleLoader
 
@@ -62,20 +63,25 @@ export class ClearWeekSampleService {
   ): Promise<ClearWeekSampleSummary> {
     const legions = await this.moveLegionClears()
     const populations = await this.repository.readPopulations()
-    const storedContentWeeks = new Set(
-      (await this.repository.readContentWeekSampleWeeks()).map(({ contentId, weekStart }) =>
-        contentWeekKey(contentId, weekStart)
+    const computedAts = new Map(
+      (await this.repository.readContentWeekSampleWeeks()).map(
+        ({ contentId, weekStart, computedAt }) => [contentWeekKey(contentId, weekStart), computedAt]
       )
     )
+    const settings = await this.repository.readSettings()
+    const liveIds = new Set(filterLiveClearContents(CLEAR_CONTENTS, settings).map(({ id }) => id))
     const storedOverviewWeeks = new Set(
       (await this.repository.readOverviewSampleWeeks()).map((weekStart) => weekStart.getTime())
     )
 
+    // 진행 중에 계산한 재료는 그 뒤 수집이 분모를 다시 저장하면 수집 시각보다 이르므로 다시 계산한다.
     const contentWeeks = populations
-      .filter(({ closed }) => closed)
-      .filter(
-        ({ contentId, weekStart }) => !storedContentWeeks.has(contentWeekKey(contentId, weekStart))
-      )
+      .filter(({ contentId, closed }) => closed || liveIds.has(contentId))
+      .filter(({ contentId, weekStart, collectedAt }) => {
+        const computedAt = computedAts.get(contentWeekKey(contentId, weekStart))
+
+        return computedAt === undefined || computedAt < collectedAt
+      })
       .flatMap((population): ContentWeek[] => {
         const content = SAMPLED_CONTENTS.find(({ id }) => id === population.contentId)
 

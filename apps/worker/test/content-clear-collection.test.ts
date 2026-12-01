@@ -43,6 +43,7 @@ import type {
   ClearRecordBackfillRepository
 } from '../src/application/content-clears/repository.js'
 import { ContentClearCollectionService } from '../src/application/content-clears/collection.js'
+import { ClearLiveCollectionService } from '../src/application/content-clears/live-collection.js'
 import { UNAVAILABLE_PAUSE_MS } from '../src/application/content-clears/population-collection.js'
 import { ClearRecordBackfillService } from '../src/application/content-clears/record-backfill.js'
 import { CLEAR_CONTENTS } from '@dfragon/server-core/domain/content-clears/index.js'
@@ -1728,4 +1729,104 @@ test('지난 기록 받기는 전에 받은 캐릭터를 받은 시각 30분 전
   )
   assert.equal(summary.requests, 10)
   assert.equal(summary.skipped, 1)
+})
+
+const liveSetting = (contentId: string, live = true): ContentClearSetting => ({
+  contentId,
+  collected: true,
+  shown: true,
+  scoreBandMinPopulation: 0,
+  live,
+  updatedAt: at('2026-11-18T12:00')
+})
+const THIS_WEEK = at('2026-11-19T06:00')
+
+function collectLive(
+  store: ClearCollectionRepository,
+  neople: Pick<NeopleClient, 'characterTimeline'>,
+  now: Date
+) {
+  return new ClearLiveCollectionService(store, {
+    createFetchTimeline: createNeopleClearTimeline(neople),
+    readConcurrency: () => 1,
+    now: () => now,
+    pause: async () => {},
+    report: () => {}
+  }).collect(() => {})
+}
+
+test('진행 중인 주 수집은 실시간 집계를 켠 컨텐츠가 없으면 Neople에 요청하지 않고 끝난다', async () => {
+  const { state, store } = memoryClearStore([character('a', 130_000)], [], new Set(), [
+    liveSetting('engraved-nightmare-1', false)
+  ])
+  const { neople, requests } = fakeNeople({ a: [nightmareTitle('2026-11-20 21:00')] })
+
+  const summary = await collectLive(store, neople, at('2026-11-21T00:00'))
+
+  assert.deepEqual(requests, [])
+  assert.equal(state.populations.size, 0)
+  assert.equal(summary.contents, 0)
+  assert.equal(summary.requests, 0)
+})
+
+test('진행 중인 주 수집은 실시간 집계 컨텐츠의 입장 명성 이상 활성 캐릭터에게 그 주 시작부터 실행 시각까지 한 번씩 요청하고, 그 컨텐츠의 클리어와 마감하지 않은 분모만 저장한다', async () => {
+  const { state, store } = memoryClearStore(
+    [
+      character('a', 130_000),
+      character('b', 125_000),
+      character('c', 110_000),
+      character('d', 140_000)
+    ],
+    closedPastWeeks(),
+    new Set(['d']),
+    [liveSetting('engraved-nightmare-1')]
+  )
+  const progress = { startedAt: at('2026-11-19T06:00'), done: 3 }
+  state.progress = { ...progress }
+  const { neople, requests } = fakeNeople({
+    a: [nightmareTitle('2026-11-20 21:00'), michaelaHard('2026-11-20 22:00')],
+    b: [michaelaHard('2026-11-21 20:00')]
+  })
+
+  const summary = await collectLive(store, neople, at('2026-11-22T00:00'))
+
+  assert.deepEqual(
+    requests.map(({ characterId, startDate, endDate }) => [characterId, startDate, endDate]),
+    [
+      ['a', '20261119T0600', '20261122T0000'],
+      ['b', '20261119T0600', '20261122T0000']
+    ]
+  )
+  assert.deepEqual(storedClears(state), [`engraved-nightmare-1/a/${THIS_WEEK.toISOString()}/null`])
+  assert.equal(state.records.size, 2)
+  assert.deepEqual(populationsOf(state, THIS_WEEK), ['engraved-nightmare-1/3/false'])
+  const stored = state.populations.get(
+    populationKey({ contentId: 'engraved-nightmare-1', weekStart: THIS_WEEK })
+  )
+  assert.equal(stored?.minFame, 119_414)
+  assert.deepEqual(stored?.collectedAt, at('2026-11-22T00:00'))
+  assert.deepEqual(state.progress, progress)
+  assert.deepEqual(summary, {
+    startedAt: at('2026-11-22T00:00').toISOString(),
+    contents: 1,
+    characters: 2,
+    requests: 2,
+    clears: 1,
+    records: 2,
+    skipped: 0
+  })
+})
+
+test('진행 중인 주 수집은 다음 실행이 같은 주 분모를 새 수집 시각으로 마감하지 않은 채 다시 저장한다', async () => {
+  const { state, store } = memoryClearStore([character('a', 130_000)], [], new Set(), [
+    liveSetting('engraved-nightmare-1')
+  ])
+  const { neople } = fakeNeople({ a: [nightmareTitle('2026-11-20 21:00')] })
+  const key = populationKey({ contentId: 'engraved-nightmare-1', weekStart: THIS_WEEK })
+
+  await collectLive(store, neople, at('2026-11-21T00:00'))
+  await collectLive(store, neople, at('2026-11-22T00:00'))
+
+  assert.deepEqual(state.populations.get(key)?.collectedAt, at('2026-11-22T00:00'))
+  assert.equal(state.populations.get(key)?.closed, false)
 })

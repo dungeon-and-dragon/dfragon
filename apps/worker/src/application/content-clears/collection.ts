@@ -1,18 +1,11 @@
-import type { CharacterActivityInput, ClearRecordInput, ContentClearInput } from '@dfragon/database'
 import {
   CLEAR_CONTENTS,
   filterClearContents,
   toCollectionMinFame,
-  toContentClearInput,
   toPopulationMinFame
 } from '@dfragon/server-core/domain/content-clears/index.js'
-import {
-  planClearCollection,
-  toRequestActivity,
-  weekKey,
-  toClearRecordInput
-} from '#domain/content-clears/index.js'
-import { latestRecentActivity } from '#domain/character-activity/index.js'
+import { planClearCollection, toRequestActivity, weekKey } from '#domain/content-clears/index.js'
+import { recordCollectedInputs, toCollectedInputs } from './collected-inputs.js'
 import type { ClearCollectionPorts } from './ports.js'
 import { collectPopulation, readOrStartProgress } from './population-collection.js'
 import type { ClearCollectionRepository } from './repository.js'
@@ -92,49 +85,13 @@ export class ContentClearCollectionService {
         skipped: 'CONTENT_CLEAR_CHARACTER_SKIPPED'
       },
       recordGroup: async (collected) => {
-        const clears: ContentClearInput[] = []
-        const records: ClearRecordInput[] = []
-        const activities: CharacterActivityInput[] = []
-        const checkedAt = now()
+        const inputs = toCollectedInputs(collected, contents, now(), (clear) =>
+          plannedWeeks.has(weekKey(clear.contentId, clear.weekStart))
+        )
 
-        for (const { character, rows } of collected) {
-          const lastActiveAt = latestRecentActivity(rows, checkedAt)
-
-          if (lastActiveAt !== undefined) {
-            const { serverId, characterId } = character
-            activities.push({ serverId, characterId, lastActiveAt })
-          }
-
-          for (const row of rows) {
-            const clear = toContentClearInput(character, row, contents)
-            if (
-              clear !== undefined &&
-              plannedWeeks.has(weekKey(clear.contentId, clear.weekStart))
-            ) {
-              clears.push(clear)
-            }
-
-            const record = toClearRecordInput(character, row)
-            if (record !== undefined) {
-              records.push(record)
-            }
-          }
-        }
-
-        if (clears.length > 0) {
-          await this.repository.recordClears(clears)
-        }
-
-        if (records.length > 0) {
-          await this.repository.recordRecords(records)
-        }
-
-        if (activities.length > 0) {
-          await this.repository.recordActivities(activities)
-        }
-
-        counts.clears += clears.length
-        counts.records += records.length
+        await recordCollectedInputs(this.repository, inputs)
+        counts.clears += inputs.clears.length
+        counts.records += inputs.records.length
       },
       recordProgress: (done) => this.repository.recordProgress({ startedAt, done })
     })

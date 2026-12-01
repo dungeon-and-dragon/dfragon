@@ -23,6 +23,7 @@ import type {
   ContentClearPopulationInput,
   ContentClearSetting,
   LegionClearWeek,
+  StoredClearContentWeekSample,
   StoredClearPopulation
 } from '@dfragon/database'
 
@@ -57,7 +58,7 @@ export interface ClearStatsRepository extends ClearSampleRepository {
 export interface ClearWeekSampleRepository extends ClearSampleRepository {
   readSettings(): Promise<ContentClearSetting[]>
   readPopulations(): Promise<StoredClearPopulation[]>
-  readContentWeekSampleWeeks(): Promise<ClearContentWeek[]>
+  readContentWeekSampleWeeks(): Promise<StoredClearContentWeekSample[]>
   readOverviewSampleWeeks(): Promise<Date[]>
   readPopulationJobs(minMaxFame: number): Promise<ClearPopulationJob[]>
   recordLegionClears(week: LegionClearWeek): Promise<void>
