@@ -14,7 +14,7 @@ const item = {
   itemId: 'synthetic-item',
   itemName: '합성 아이템',
   itemRarity: '에픽',
-  data: { probe: 1 }
+  data: { itemId: 'synthetic-item', itemName: '합성 아이템', itemRarity: '에픽', probe: 1 }
 }
 const copies = Number(process.argv[2])
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
