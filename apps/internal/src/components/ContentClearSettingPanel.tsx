@@ -16,6 +16,10 @@ function ContentClearSettingRow({ content }: { content: ContentClearSetting }): 
     change.mutate({ contentId: content.id, shown: checked })
   }
 
+  function handleLiveChange(checked: boolean): void {
+    change.mutate({ contentId: content.id, live: checked })
+  }
+
   function handleMinPopulationChange(event: ChangeEvent<HTMLInputElement>): void {
     setMinPopulation(event.currentTarget.value)
   }
@@ -45,6 +49,16 @@ function ContentClearSettingRow({ content }: { content: ContentClearSetting }): 
           onCheckedChange={handleShownChange}
           aria-label={`${content.name} 노출`}
         />
+      </td>
+      <td>
+        {content.kind === 'challenge' && (
+          <Switch
+            checked={content.live}
+            disabled={change.isPending}
+            onCheckedChange={handleLiveChange}
+            aria-label={`${content.name} 실시간 집계`}
+          />
+        )}
       </td>
       <td>
         <form onSubmit={handleMinPopulationSubmit} className="m-0 flex items-center gap-2">
@@ -93,6 +107,7 @@ export function ContentClearSettingPanel(): React.JSX.Element {
                 <th>컨텐츠</th>
                 <th>수집</th>
                 <th>노출</th>
+                <th>실시간 집계</th>
                 <th>최소 인원</th>
               </tr>
             </thead>

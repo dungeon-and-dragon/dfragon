@@ -1,6 +1,7 @@
 export {
   CLEAR_CONTENTS,
   filterClearContents,
+  filterLiveClearContents,
   findContentClear,
   findStagePair,
   hasScoreStats,

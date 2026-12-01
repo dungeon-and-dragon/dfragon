@@ -5,12 +5,16 @@ export const changeBody = z
   .object({
     collected: z.boolean().optional(),
     shown: z.boolean().optional(),
-    scoreBandMinPopulation: z.int32().nonnegative().optional()
+    scoreBandMinPopulation: z.int32().nonnegative().optional(),
+    live: z.boolean().optional()
   })
   .strict()
   .refine(
-    ({ collected, shown, scoreBandMinPopulation }) =>
-      collected !== undefined || shown !== undefined || scoreBandMinPopulation !== undefined
+    ({ collected, shown, scoreBandMinPopulation, live }) =>
+      collected !== undefined ||
+      shown !== undefined ||
+      scoreBandMinPopulation !== undefined ||
+      live !== undefined
   )
 
 export type ChangeBody = z.infer<typeof changeBody>
