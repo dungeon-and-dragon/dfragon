@@ -74,6 +74,7 @@ type BarLineChartProps = Readonly<{
   narrowStep?: number
   sortByTotal?: boolean
   barShares?: boolean
+  initialHiddenKeys?: readonly string[]
 }>
 
 export function BarLineChart(props: BarLineChartProps): React.JSX.Element | null {
@@ -95,9 +96,13 @@ function BarLinePlot({
   height = DEFAULT_HEIGHT,
   narrowStep,
   sortByTotal = false,
-  barShares = false
+  barShares = false,
+  initialHiddenKeys
 }: BarLineChartProps): React.JSX.Element {
-  const toggle = useLegendToggle(bars.map(({ key }) => key))
+  const toggle = useLegendToggle(
+    bars.map(({ key }) => key),
+    initialHiddenKeys
+  )
   const givenBars = bars.filter(({ key }) => !toggle.hiddenKeys.has(key))
   const shownLine =
     givenLine != null && !toggle.hiddenKeys.has(givenLine.key) ? givenLine : undefined

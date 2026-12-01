@@ -68,6 +68,7 @@ const SKILL_LEVEL_SERIES: readonly SkillLevelSeries[] = [
   { slotId: CREATURE_SLOT, name: '크리쳐', color: 'var(--color-chart-1)' },
   { slotId: WEAPON_AVATAR_SLOT, name: '무기 아바타', color: 'var(--color-chart-4)' }
 ]
+const SKILL_LEVEL_HIDDEN_KEYS = [WEAPON_AVATAR_SLOT]
 const SKILL_LEVEL_FORMATS = {
   barTick: formatShare,
   barValue: formatShare,
@@ -322,6 +323,7 @@ export function JobStatsScreen({
                   bars={chart.bars}
                   layout="stack"
                   formats={SKILL_LEVEL_FORMATS}
+                  initialHiddenKeys={SKILL_LEVEL_HIDDEN_KEYS}
                 />
               )
             }}
