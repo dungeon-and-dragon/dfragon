@@ -387,6 +387,37 @@ it('고른 컨텐츠 카드를 눌린 상태로 두고, 고른 카드나 다른 
   expect(onContentOpen).toHaveBeenLastCalledWith('nightmare')
 })
 
+it('실시간 집계 컨텐츠는 week 없이 열면 진행 중인 주를 열고, 그 주가 없는 컨텐츠 카드는 마지막 마감 주 값으로 둔다', async () => {
+  const LIVE_WEEK = '2026-11-19'
+  const closedWeeks = (content: ClearContent): ClearContent => ({
+    ...content,
+    weeks: content.weeks.map((stored) => ({ ...stored, closed: true }))
+  })
+  const liveStats: ClearStats = {
+    contents: [
+      closedWeeks(inae),
+      closedWeeks(michaelaNormal),
+      closedWeeks(michaelaHard),
+      {
+        ...closedWeeks(nightmare),
+        weeks: [...closedWeeks(nightmare).weeks, { ...week(LIVE_WEEK, 9), closed: false }]
+      }
+    ],
+    legions: []
+  }
+
+  await open({ contentKey: 'nightmare' }, { stats: () => HttpResponse.json(liveStats) })
+
+  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-1?week=${LIVE_WEEK}`])
+  expect(panel('컨텐츠')?.textContent).toContain('집계 중')
+  expect(cardButtons().map((card) => card.getAttribute('aria-pressed'))).toEqual([
+    'true',
+    'false',
+    'false'
+  ])
+  expect(cardButtons()[1]?.textContent).toContain('6.0%')
+})
+
 it('컨텐츠 줄에 종류와 출시일, 이름, 단계, 클리어 캐릭터, 비율, 지난주 대비와 주차 휠을 둔다', async () => {
   await open({ contentKey: 'michaela', week: LAST_CLOSED_WEEK })
 

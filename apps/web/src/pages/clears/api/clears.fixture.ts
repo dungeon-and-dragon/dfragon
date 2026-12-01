@@ -28,7 +28,7 @@ function week(weekStart: string, cleared: number, population: number): ClearWeek
 
   return {
     weekStart,
-    closed: weekStart !== LATEST_WEEK,
+    closed: true,
     population,
     minFame: 104292,
     cleared,
@@ -91,7 +91,11 @@ export const storyClearStats: ClearStats = {
       'challenge',
       '각인된 악몽 "죽음을 딛고 선 자"',
       '2026-11-04T21:00:00.000Z',
-      weeksOf((index) => 240 + index * 60, 2)
+      // 실시간 집계 컨텐츠라 마감하지 않은 이번 주가 있다.
+      [
+        ...weeksOf((index) => 240 + index * 60, 2),
+        { ...week(weekStartBefore(-1), 420, 12300), closed: false }
+      ]
     )
   ],
   legions: [

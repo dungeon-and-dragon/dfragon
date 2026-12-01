@@ -51,7 +51,10 @@ export interface ClearStatsRepository extends ClearSampleRepository {
   readPopulations(): Promise<StoredClearPopulation[]>
   readWeekRatioCounts(): Promise<ClearWeekRatioCount[]>
   readFirstWeeks(contentId: string): Promise<ClearFirstWeekCount[]>
-  readContentWeekSamples(week: ClearContentWeek): Promise<ClearContentWeekSamples | null>
+  readContentWeekSamples(
+    week: ClearContentWeek,
+    computedSince: Date
+  ): Promise<ClearContentWeekSamples | null>
   readOverviewSamples(weekStart: Date): Promise<ClearOverviewWeekSamples | null>
 }
 

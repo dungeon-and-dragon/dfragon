@@ -47,7 +47,8 @@ import {
   rateOf,
   splitAdventureColumns,
   weekChangeOf,
-  weekOf
+  weekOf,
+  weekOrLatestClosed
 } from './clear-overview'
 import { seoulDateOf } from './clear-weeks'
 import { ClearContentCards } from './components/ClearContentCards'
@@ -165,6 +166,7 @@ function Detail({
   const { weekStart } = selected
   const week = weekOf(content, weekStart)
   const result = useClearContentStats(content.id, weekStart)
+  const cardWeekOf = selected.closed ? weekOf : weekOrLatestClosed
 
   function openCard(card: ContentCard): void {
     onContentOpen(card.key)
@@ -174,7 +176,7 @@ function Detail({
     <div className={clearClasses.screen}>
       <ClearTitle summary={week} />
       <ClearContentCards
-        cards={contentCards(contents, weekStart)}
+        cards={contentCards(contents, weekStart, cardWeekOf)}
         selectedKey={place.group.key}
         onOpen={openCard}
       />

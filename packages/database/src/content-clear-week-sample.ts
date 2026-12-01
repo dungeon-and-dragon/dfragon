@@ -58,14 +58,17 @@ export async function recordContentClearWeekSamples(
       computed_at = EXCLUDED.computed_at`
 }
 
+// 분모를 다시 수집하기 전에 계산한 재료는 그 분모와 맞지 않아 읽지 않는다.
 export async function readContentClearWeekSamples(
   client: DatabaseClient,
-  { contentId, weekStart }: ClearContentWeek
+  { contentId, weekStart }: ClearContentWeek,
+  computedSince: Date
 ): Promise<ClearContentWeekSamples | null> {
   const [row] = await client.$queryRaw<{ samples: ClearContentWeekSamples }[]>`
     SELECT samples
     FROM content_clear_week_samples
-    WHERE content_id = ${contentId} AND week_start = ${weekStart}`
+    WHERE content_id = ${contentId} AND week_start = ${weekStart}
+      AND computed_at >= ${computedSince}`
 
   if (row === undefined) {
     return null

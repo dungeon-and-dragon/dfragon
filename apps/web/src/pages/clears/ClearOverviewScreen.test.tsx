@@ -49,7 +49,7 @@ function weekStartBefore(weeks: number): string {
 function week(weekStart: string, cleared: number, population = 1000): ClearWeek {
   return {
     weekStart,
-    closed: weekStart !== LATEST_WEEK,
+    closed: true,
     population,
     minFame: 104292,
     cleared,
@@ -206,7 +206,7 @@ type Replies = Readonly<{
 }>
 
 type Handlers = Readonly<{
-  onContentOpen?: (contentKey: string, weekStart: string) => void
+  onContentOpen?: (contentKey: string) => void
 }>
 
 function serverError(message: string): Response {
@@ -394,14 +394,37 @@ it('컨텐츠 카드는 출시가 최근인 것부터 일반과 하드를 한 �
   expect(changes).toEqual(['0.0%p', '▲ 0.3%p', '▼ 0.6%p', '0.0%p'])
 })
 
-it('컨텐츠 카드를 누르면 그 컨텐츠 묶음과 최근 주로 상세를 연다', async () => {
+it('컨텐츠 카드를 누르면 주를 넘기지 않고 그 컨텐츠 묶음의 상세를 연다', async () => {
   const onContentOpen = vi.fn()
   await open({}, { onContentOpen })
 
   const card = [...container.querySelectorAll('nav[aria-label="컨텐츠"] > div > button')][1]!
   await click(card)
 
-  expect(onContentOpen).toHaveBeenCalledWith('michaela', LATEST_WEEK)
+  expect(onContentOpen).toHaveBeenCalledWith('michaela')
+})
+
+it('실시간 집계 컨텐츠의 진행 중인 주는 개요의 주로 고르지 않고 마감한 가장 최근 주를 연다', async () => {
+  const liveNightmare = content(
+    'engraved-nightmare-1',
+    'challenge',
+    '각인된 악몽 "죽음을 딛고 선 자"',
+    '2026-11-04T21:00:00.000Z',
+    [
+      week(LAST_CLOSED_WEEK, 3),
+      week(LATEST_WEEK, 6, 2000),
+      { ...week('2026-11-19', 8), closed: false }
+    ]
+  )
+  const liveStats: ClearStats = {
+    contents: [nabelHard, diregieHard, michaelaNormal, michaelaHard, liveNightmare],
+    legions: []
+  }
+  await open({ stats: () => HttpResponse.json(liveStats) })
+
+  expect(requestsTo('/stats/clears/overview')).toEqual([
+    `/stats/clears/overview?week=${LATEST_WEEK}`
+  ])
 })
 
 it('주간 클리어율은 기간 전환 없이 모든 주를 그리고 레이드의 하드와 일반 선을 같은 색으로 함께 둔다', async () => {

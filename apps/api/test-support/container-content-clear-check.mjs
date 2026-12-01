@@ -323,7 +323,8 @@ try {
     readScoreBands: (selection, minFame) => readContentClearScoreBands(client, selection, minFame),
     readScores: (weekStart) => readContentClearScores(client, weekStart),
     readJobScores: (weekStart) => readContentClearJobScores(client, weekStart),
-    readContentWeekSamples: (week) => readContentClearWeekSamples(client, week),
+    readContentWeekSamples: (week, computedSince) =>
+      readContentClearWeekSamples(client, week, computedSince),
     readOverviewSamples: (weekStart) => readContentClearOverviewSamples(client, weekStart)
   }
   let refreshFailures = 0

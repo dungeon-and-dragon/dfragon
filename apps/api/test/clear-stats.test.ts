@@ -214,6 +214,106 @@ test('마감하지 않은 주는 클리어 목록에 넣지 않고 전체 개요
   }
 })
 
+const liveSetting = (contentId: string, live: boolean): ContentClearSetting => ({
+  contentId,
+  collected: true,
+  shown: true,
+  scoreBandMinPopulation: 0,
+  live,
+  updatedAt: at('2026-11-12T10:00:00')
+})
+
+test('실시간 집계 컨텐츠는 마감하지 않은 주를 목록에 넣어 상세의 기본 주로 열고, 다른 컨텐츠와 전체 개요는 마감한 주만 쓴다', async () => {
+  const { app, origin } = await listen(
+    fakeReader({
+      readSettings: async () => [liveSetting('engraved-nightmare-1', true)],
+      readPopulations: async () => [
+        ...populations,
+        population('engraved-nightmare-1', '2026-11-12', 1100, false),
+        population('michaela-hard', '2026-11-12', 1100, false)
+      ]
+    })
+  )
+  try {
+    const { body: stats } = await getJson(origin, '/stats/clears')
+    const { body: nightmare } = await getJson(origin, '/stats/clears/engraved-nightmare-1')
+    const { body: overview } = await getJson(origin, '/stats/clears/overview')
+
+    assert.deepEqual(
+      contentOf(stats, 'engraved-nightmare-1').weeks.map(({ weekStart, closed }) => [
+        weekStart,
+        closed
+      ]),
+      [
+        ['2026-11-05', true],
+        ['2026-11-12', false]
+      ]
+    )
+    assert.deepEqual(
+      contentOf(stats, 'michaela-hard').weeks.map(({ weekStart }) => weekStart),
+      ['2026-10-29', '2026-11-05']
+    )
+    assert.equal(nightmare.week.weekStart, '2026-11-12')
+    assert.equal(overview.weekStart, '2026-11-05')
+    assert.equal((await getJson(origin, '/stats/clears/overview?week=2026-11-12')).status, 400)
+  } finally {
+    await app.close()
+  }
+})
+
+test('실시간 집계를 끄면 다음 갱신부터 마감하지 않은 주를 목록에서 뺀다', async () => {
+  let live = true
+  const { app, origin, refreshClearStats } = await listen(
+    fakeReader({
+      readSettings: async () => [liveSetting('engraved-nightmare-1', live)],
+      readPopulations: async () => [
+        ...populations,
+        population('engraved-nightmare-1', '2026-11-12', 1100, false)
+      ]
+    })
+  )
+  const nightmareWeeks = async () => {
+    const { body } = await getJson(origin, '/stats/clears')
+
+    return contentOf(body, 'engraved-nightmare-1').weeks.map(({ weekStart }) => weekStart)
+  }
+  try {
+    assert.deepEqual(await nightmareWeeks(), ['2026-11-05', '2026-11-12'])
+
+    live = false
+    await refreshClearStats()
+
+    assert.deepEqual(await nightmareWeeks(), ['2026-11-05'])
+  } finally {
+    await app.close()
+  }
+})
+
+test('컨텐츠 상세는 그 주 분모의 수집 시각 이후에 계산한 재료만 읽는다', async () => {
+  const computedSince: string[] = []
+  const { app, origin } = await listen(
+    fakeReader({
+      readSettings: async () => [liveSetting('engraved-nightmare-1', true)],
+      readPopulations: async () => [
+        ...populations,
+        population('engraved-nightmare-1', '2026-11-12', 1100, false, '2026-11-14T00:20:00')
+      ],
+      readContentWeekSamples: async (_week, since) => {
+        computedSince.push(since.toISOString())
+
+        return null
+      }
+    })
+  )
+  try {
+    await getJson(origin, '/stats/clears/engraved-nightmare-1')
+
+    assert.deepEqual(computedSince, [at('2026-11-14T00:20:00').toISOString()])
+  } finally {
+    await app.close()
+  }
+})
+
 test('챌린지의 클리어 수는 그 주 끝까지의 누적이고 그 주 신규를 따로 준다', async () => {
   const { app, origin } = await listen(fakeReader())
   try {
