@@ -33,13 +33,11 @@ export type ItemAcquisitionRule = {
 
 export type ClearContentRule = ClearRecordRule | ItemAcquisitionRule
 
-// 그래프 구간만 바꾸고 클리어 수와 분모는 그대로 센다. 장비 점수는 equipmentScore 아래 구간을 빼고,
-// equipmentScoreFold 아래 구간을 equipmentScoreFoldWidth 단위 막대로 묶는다.
+// 그래프 구간만 바꾸고 클리어 수와 분모는 그대로 센다. 장비 점수는 오름차순 경계 equipmentScoreFolds의
+// 첫 경계 아래를 0부터의 막대 하나로, 경계 사이를 그 경계부터의 막대 하나로 묶고, 마지막 경계부터는 그대로 둔다.
 export type ClearBandChart = {
   fame: number
-  equipmentScore: number
-  equipmentScoreFold: number
-  equipmentScoreFoldWidth: number
+  equipmentScoreFolds: readonly number[]
 }
 
 export type ClearJobDistributionFloor = {
@@ -133,16 +131,10 @@ export const CLEAR_CONTENTS: readonly ClearContent[] = [
     name: '각인된 악몽 "죽음을 딛고 선 자"',
     releasedAt: new Date('2026-11-05T06:00:00+09:00'),
     entryFame: 119_414,
-    // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 낮은 구간을 채워서 소유자가 정한 값이다(2026-11-30).
-    // 30만~50만은 클리어가 적어 10만 단위로 묶는다(소유자 결정 2026-12-01).
-    bandChart: {
-      fame: 118_000,
-      equipmentScore: 300_000,
-      equipmentScoreFold: 500_000,
-      equipmentScoreFoldWidth: 100_000
-    },
+    // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 낮은 구간을 채워서 소유자가 정한 값이다(2026-11-30, 2026-12-01).
+    bandChart: { fame: 118_000, equipmentScoreFolds: [400_000, 500_000] },
     // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 전직별 분포를 아래로 끌어내려 소유자가 정한 값이다(2026-12-01).
-    jobDistributionFloor: { fame: 119_414, equipmentScore: 300_000 },
+    jobDistributionFloor: { fame: 119_414, equipmentScore: 200_000 },
     rule: { type: 'item', code: BOX_ACQUISITION_CODE, itemId: '070577c19e70e3ea723bbc924b111a12' }
   }
 ]
