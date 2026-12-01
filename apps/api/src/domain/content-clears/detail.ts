@@ -148,19 +148,26 @@ function toFameBands(
   return bands.filter(({ fame }) => chart === undefined || fame >= chart.fame)
 }
 
-function foldBands(bands: readonly ClearScoreBand[], foldScore: number): ClearScoreBand[] {
-  const folded = bands.filter(({ score }) => score < foldScore)
-  const rest = bands.filter(({ score }) => score >= foldScore)
-  const [first] = folded
+function foldBands(
+  bands: readonly ClearScoreBand[],
+  foldScore: number,
+  foldWidth: number
+): ClearScoreBand[] {
+  const folded = new Map<number, ClearScoreBand>()
 
-  if (first === undefined) {
-    return rest
+  for (const band of bands.filter(({ score }) => score < foldScore)) {
+    const score = Math.floor(band.score / foldWidth) * foldWidth
+    const stored = folded.get(score) ?? { score, population: 0, cleared: 0 }
+    folded.set(score, {
+      score,
+      population: stored.population + band.population,
+      cleared: stored.cleared + band.cleared
+    })
   }
 
-  const population = folded.reduce((total, band) => total + band.population, 0)
-  const cleared = folded.reduce((total, band) => total + band.cleared, 0)
+  const rest = bands.filter(({ score }) => score >= foldScore)
 
-  return [{ score: first.score, population, cleared }, ...rest]
+  return [...folded.values(), ...rest]
 }
 
 function toScoreBands(
@@ -180,7 +187,7 @@ function toScoreBands(
   }
 
   const shown = equipmentBands.filter(({ score }) => score >= chart.equipmentScore)
-  const equipment = foldBands(shown, chart.equipmentScoreFold)
+  const equipment = foldBands(shown, chart.equipmentScoreFold, chart.equipmentScoreFoldWidth)
 
   return { equipment, buff }
 }
