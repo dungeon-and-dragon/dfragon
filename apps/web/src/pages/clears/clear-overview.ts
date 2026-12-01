@@ -464,35 +464,43 @@ export function adventureColumns(
     return { key, label, range, cleared }
   })
 
-  return columnsOf([
-    ...starts.map((from, index) => {
-      const next = starts[index + 1]
-      const to = next !== undefined ? next - 1 : undefined
-      const cleared = rest
-        .filter(({ characters }) => characters >= from && (to === undefined || characters <= to))
-        .reduce((sum, { adventures: count }) => sum + count, 0)
-      const key = String(from)
+  const ranges = starts.map((from, index) => {
+    const next = starts[index + 1]
+    const to = next !== undefined ? next - 1 : undefined
+    const cleared = rest
+      .filter(({ characters }) => characters >= from && (to === undefined || characters <= to))
+      .reduce((sum, { adventures: count }) => sum + count, 0)
+    const key = String(from)
 
-      if (to === undefined) {
-        const label = `${from}+`
-        const range = `${from}명 이상`
-
-        return { key, label, range, cleared }
-      }
-
-      if (to === from) {
-        const range = `${from}명`
-
-        return { key, label: key, range, cleared }
-      }
-
-      const label = `${from}~${to}`
-      const range = `${from}~${to}명`
+    if (to === undefined) {
+      const label = `${from}+`
+      const range = `${from}명 이상`
 
       return { key, label, range, cleared }
-    }),
-    ...topCounts
-  ])
+    }
+
+    if (to === from) {
+      const range = `${from}명`
+
+      return { key, label: key, range, cleared }
+    }
+
+    const label = `${from}~${to}`
+    const range = `${from}~${to}명`
+
+    return { key, label, range, cleared }
+  })
+
+  // 상위 모험단을 빼면 그 뒤 구간이 비므로, 빈 구간을 상위 막대 앞에 남기지 않는다.
+  const shownRanges = top.length > 0 ? withoutTrailingEmpty(ranges) : ranges
+
+  return columnsOf([...shownRanges, ...topCounts])
+}
+
+function withoutTrailingEmpty<T extends { cleared: number }>(counts: readonly T[]): T[] {
+  const lastFilled = counts.findLastIndex(({ cleared }) => cleared > 0)
+
+  return counts.slice(0, lastFilled + 1)
 }
 
 // 클리어 수가 적은 쪽부터 두어 칸이 인원 순으로 이어지게 한다.
