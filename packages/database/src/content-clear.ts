@@ -892,7 +892,14 @@ export type ClearScoreBandCount = {
 
 // 점수는 클리어할 때 복사한 값만 쓴다. 엔진 버전마다 같은 장비의 점수가 달라지므로, 고른 행 가운데
 // 가장 많은 버전(package, rules, bundle이 모두 같은 것)의 행만 남긴다. 같은 수면 버전 이름 순으로 앞의 것이다.
-function versionedScoresSql(columns: Prisma.Sql, from: Prisma.Sql, where: Prisma.Sql): Prisma.Sql {
+// 챌린지는 출시부터의 누적이라 여러 주에 걸쳐 엔진이 바뀌므로 버전을 가리지 않고 모두 남긴다(소유자 결정 2026-12-01).
+// 버전은 챌린지가 아닌 행으로만 고른다.
+function versionedScoresSql(
+  columns: Prisma.Sql,
+  from: Prisma.Sql,
+  where: Prisma.Sql,
+  allEngines: Prisma.Sql = Prisma.sql`clear.kind = 'challenge'`
+): Prisma.Sql {
   return Prisma.sql`
     scored AS (
       SELECT
@@ -901,13 +908,15 @@ function versionedScoresSql(columns: Prisma.Sql, from: Prisma.Sql, where: Prisma
         clear.score,
         clear.score_engine_package AS engine_package,
         clear.score_engine_rules_rev AS engine_rules_rev,
-        clear.score_engine_bundle_id AS engine_bundle_id
+        clear.score_engine_bundle_id AS engine_bundle_id,
+        (${allEngines}) AS all_engines
       FROM ${from}
       WHERE ${where} AND clear.score IS NOT NULL
     ),
     engine AS (
       SELECT engine_package, engine_rules_rev, engine_bundle_id
       FROM scored
+      WHERE NOT all_engines
       GROUP BY engine_package, engine_rules_rev, engine_bundle_id
       ORDER BY count(*) DESC, engine_package, engine_rules_rev, engine_bundle_id
       LIMIT 1
@@ -915,7 +924,10 @@ function versionedScoresSql(columns: Prisma.Sql, from: Prisma.Sql, where: Prisma
     versioned AS (
       SELECT scored.*
       FROM scored
-      JOIN engine USING (engine_package, engine_rules_rev, engine_bundle_id)
+      WHERE all_engines
+        OR (engine_package, engine_rules_rev, engine_bundle_id) IN (
+          SELECT engine_package, engine_rules_rev, engine_bundle_id FROM engine
+        )
     )`
 }
 
@@ -990,7 +1002,12 @@ export function readContentClearWeekGroupScores(
 ): Promise<ClearWeekGroupScoreSample[]> {
   return client.$queryRaw<ClearWeekGroupScoreSample[]>`
     WITH ${weekGroupsSql(comparison)},
-    ${versionedScoresSql(Prisma.sql`clear."group"`, Prisma.sql`grouped clear`, Prisma.sql`TRUE`)}
+    ${versionedScoresSql(
+      Prisma.sql`clear."group"`,
+      Prisma.sql`grouped clear`,
+      Prisma.sql`TRUE`,
+      Prisma.sql`FALSE`
+    )}
     SELECT versioned."group", versioned.kind, ${scoreSampleColumnsSql}
     FROM versioned
     GROUP BY versioned."group", versioned.kind`
