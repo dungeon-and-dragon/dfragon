@@ -221,6 +221,19 @@ model TimelineItem {
   @@map("timeline_items")
 }
 
+model TimelineItemCount {
+  serverId       String   @map("server_id")
+  characterId    String   @map("character_id")
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz(3)
+  code           Int      @db.SmallInt
+  itemRarity     String   @map("item_rarity")
+  equipmentLevel Int      @map("equipment_level") @db.SmallInt
+  count          Int      @db.SmallInt
+
+  @@id([serverId, characterId, occurredAt, code, itemRarity, equipmentLevel])
+  @@map("timeline_item_counts")
+}
+
 model TimelineSyncState {
   serverId        String    @map("server_id")
   characterId     String    @map("character_id")
