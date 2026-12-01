@@ -63,6 +63,7 @@ import { useClearContentStats, useClearStats } from './api/useClearStats'
 const DETAIL_LAST_SINGLE_ADVENTURE_SIZE = 16
 const DETAIL_ADVENTURE_RANGE_STARTS = [17, 20, 25, 30, 40, 50]
 const DETAIL_FRONT_ADVENTURE_COLUMNS = 5
+const DETAIL_TOP_ADVENTURE_COUNT = 3
 const WIDE_PANEL = 2
 // 1440×900 창에서 스크롤 없이 첫 줄 차트의 아래 끝까지 보이게 공용 기본 높이보다 낮춘다.
 const FIRST_ROW_CHART_HEIGHT = 180
@@ -302,7 +303,8 @@ function DetailStats({
     adventureColumns(
       stats.adventures,
       DETAIL_LAST_SINGLE_ADVENTURE_SIZE,
-      DETAIL_ADVENTURE_RANGE_STARTS
+      DETAIL_ADVENTURE_RANGE_STARTS,
+      DETAIL_TOP_ADVENTURE_COUNT
     ),
     DETAIL_FRONT_ADVENTURE_COLUMNS
   )

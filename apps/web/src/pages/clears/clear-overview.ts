@@ -444,16 +444,31 @@ export function splitAdventureColumns(
 export function adventureColumns(
   adventures: readonly ClearAdventureSize[],
   singleUntil: number,
-  rangeStarts: readonly number[]
+  rangeStarts: readonly number[],
+  topCount = 0
 ): ColumnBar[] {
   const singles = Array.from({ length: singleUntil }, (_, index) => index + 1)
   const starts = [...singles, ...rangeStarts]
+  const top = topAdventureSizes(adventures, topCount)
+  const rest = adventures.map(({ characters, adventures: count }) => {
+    const taken = top.find((size) => size.characters === characters)?.adventures ?? 0
+    const remaining = count - taken
 
-  return columnsOf(
-    starts.map((from, index) => {
+    return { characters, adventures: remaining }
+  })
+  const topCounts = top.map(({ characters, adventures: cleared }) => {
+    const key = `top-${characters}`
+    const label = String(characters)
+    const range = `${characters}명`
+
+    return { key, label, range, cleared }
+  })
+
+  return columnsOf([
+    ...starts.map((from, index) => {
       const next = starts[index + 1]
       const to = next !== undefined ? next - 1 : undefined
-      const cleared = adventures
+      const cleared = rest
         .filter(({ characters }) => characters >= from && (to === undefined || characters <= to))
         .reduce((sum, { adventures: count }) => sum + count, 0)
       const key = String(from)
@@ -475,6 +490,30 @@ export function adventureColumns(
       const range = `${from}~${to}명`
 
       return { key, label, range, cleared }
-    })
-  )
+    }),
+    ...topCounts
+  ])
+}
+
+// 클리어 수가 적은 쪽부터 두어 칸이 인원 순으로 이어지게 한다.
+function topAdventureSizes(
+  adventures: readonly ClearAdventureSize[],
+  count: number
+): ClearAdventureSize[] {
+  const sizes: ClearAdventureSize[] = []
+  let left = count
+
+  for (const { characters, adventures: size } of [...adventures].sort(
+    (a, b) => b.characters - a.characters
+  )) {
+    if (left === 0) {
+      break
+    }
+
+    const taken = Math.min(size, left)
+    sizes.unshift({ characters, adventures: taken })
+    left -= taken
+  }
+
+  return sizes
 }
