@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defineJob, NEOPLE_APIS } from '#application/jobs/index.js'
 import type { ContentClearCollectionService } from './collection.js'
+import type { ClearLiveCollectionService } from './live-collection.js'
 import type { ClearRecordBackfillService } from './record-backfill.js'
 import type { ClearWeekSampleService } from './week-samples.js'
 
@@ -18,6 +19,24 @@ export function createContentClearCollectionJob(service: ContentClearCollectionS
     schedule: '0 6 * * 4',
     argsSchema: z.object({}),
     delayMinutes: DELAY_MINUTES,
+    neopleApi: NEOPLE_APIS.timeline,
+    run: (_args, { reportProgress }) => service.collect(reportProgress)
+  })
+}
+
+// 각인된 악몽 입장 명성 이상은 약 50만 명(2026-12-01 운영 DB)이라 활성 캐릭터에게 구간 하나씩이면 초당 약 400건으로 20분 남짓이다.
+const LIVE_DELAY_MINUTES = 2 * 60
+
+export function createClearLiveCollectionJob(service: ClearLiveCollectionService) {
+  return defineJob({
+    name: 'content-clear-live-collection',
+    displayName: '진행 중인 주 클리어 수집',
+    description:
+      '실시간 집계를 켠 컨텐츠의 진행 중인 주 클리어 기록을 그 주 시작부터 받아 저장하고, 분모를 마감하지 않은 채 저장합니다. 그 주는 클리어 기록 수집이 주가 끝난 뒤 마감합니다.',
+    schedule: '0 0 * * *',
+    catchup: false,
+    argsSchema: z.object({}),
+    delayMinutes: LIVE_DELAY_MINUTES,
     neopleApi: NEOPLE_APIS.timeline,
     run: (_args, { reportProgress }) => service.collect(reportProgress)
   })
