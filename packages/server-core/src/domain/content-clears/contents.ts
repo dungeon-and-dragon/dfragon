@@ -41,6 +41,11 @@ export type ClearBandChart = {
   equipmentScoreFold: number
 }
 
+export type ClearJobDistributionFloor = {
+  fame: number
+  equipmentScore: number
+}
+
 export type ClearContent = {
   id: string
   kind: ContentClearKind
@@ -48,6 +53,7 @@ export type ClearContent = {
   releasedAt: Date
   entryFame: number
   bandChart?: ClearBandChart
+  jobDistributionFloor?: ClearJobDistributionFloor
   rule: ClearContentRule
 }
 
@@ -128,6 +134,8 @@ export const CLEAR_CONTENTS: readonly ClearContent[] = [
     entryFame: 119_414,
     // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 낮은 구간을 채워서 소유자가 정한 값이다(2026-11-30).
     bandChart: { fame: 118_000, equipmentScore: 300_000, equipmentScoreFold: 500_000 },
+    // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 전직별 분포를 아래로 끌어내려 소유자가 정한 값이다(2026-12-01).
+    jobDistributionFloor: { fame: 119_414, equipmentScore: 300_000 },
     rule: { type: 'item', code: BOX_ACQUISITION_CODE, itemId: '070577c19e70e3ea723bbc924b111a12' }
   }
 ]

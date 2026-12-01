@@ -29,13 +29,19 @@ import type {
 
 export interface ClearSampleRepository {
   readAdventureSizes(selection: ClearWeekSelection): Promise<ClearAdventureSize[]>
-  readContentJobFames(selection: ClearWeekSelection): Promise<ClearJobFameSample[]>
+  readContentJobFames(
+    selection: ClearWeekSelection,
+    minFame: number | undefined
+  ): Promise<ClearJobFameSample[]>
   readContentTimes(selection: ClearWeekSelection): Promise<ClearTimeCount[]>
   readFameBands(selection: ClearWeekSelection, minFame: number): Promise<ClearFameBandCount[]>
   readWeekGroups(comparison: ClearWeekComparison): Promise<ClearWeekGroupSample[]>
   readWeekMoves(selection: ClearWeekMoveSelection): Promise<ClearWeekMoveCount[]>
   readStreaks(selection: ClearWeekSelection): Promise<ClearStreakCount[]>
-  readContentJobScores(selection: ClearWeekSelection): Promise<ClearJobScoreSample[]>
+  readContentJobScores(
+    selection: ClearWeekSelection,
+    minEquipmentScore: number | undefined
+  ): Promise<ClearJobScoreSample[]>
   readWeekGroupScores(comparison: ClearWeekComparison): Promise<ClearWeekGroupScoreSample[]>
   readScoreBands(selection: ClearWeekSelection, minFame: number): Promise<ClearScoreBandCount[]>
   readScores(weekStart: Date): Promise<ClearContentScoreSample[]>
