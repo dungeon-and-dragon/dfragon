@@ -1418,7 +1418,7 @@ test('명성 구간은 그 주 분모의 기준 명성으로 읽고, 요일과 �
   }
 })
 
-test('각인된 악몽 그래프 구간은 명성 118,000, 장비점수 300,000 아래를 빼고 500,000 아래 장비점수 구간을 막대 하나로 묶는다', async () => {
+test('각인된 악몽 그래프 구간은 명성 118,000, 장비점수 300,000 아래를 빼고 500,000 아래 장비점수 구간을 100,000 단위 막대로 묶는다', async () => {
   const { app, origin } = await listen(
     fakeReader({
       readFameBands: async () => [
@@ -1428,6 +1428,8 @@ test('각인된 악몽 그래프 구간은 명성 118,000, 장비점수 300,000 
       readScoreBands: async () => [
         { kind: 'equipment', score: 290_000, population: 40, cleared: 1 },
         { kind: 'equipment', score: 300_000, population: 50, cleared: 2 },
+        { kind: 'equipment', score: 390_000, population: 15, cleared: 1 },
+        { kind: 'equipment', score: 400_000, population: 25, cleared: 4 },
         { kind: 'equipment', score: 490_000, population: 20, cleared: 3 },
         { kind: 'equipment', score: 500_000, population: 10, cleared: 5 },
         { kind: 'buff', score: 100_000, population: 60, cleared: 4 }
@@ -1440,7 +1442,8 @@ test('각인된 악몽 그래프 구간은 명성 118,000, 장비점수 300,000 
     assert.deepEqual(body.fameBands, [{ fame: 118_000, population: 30, cleared: 3 }])
     assert.deepEqual(body.scoreBands, {
       equipment: [
-        { score: 300_000, population: 70, cleared: 5 },
+        { score: 300_000, population: 65, cleared: 3 },
+        { score: 400_000, population: 45, cleared: 7 },
         { score: 500_000, population: 10, cleared: 5 }
       ],
       buff: [{ score: 100_000, population: 60, cleared: 4 }]
