@@ -517,10 +517,15 @@ const clearFameSql = Prisma.sql`coalesce(clear.max_fame, c.max_fame)`
 
 // quantiles는 5%, 25%, 50%, 75%, 95% 순이다. percentile_disc는 저장된 명성 가운데 하나를 고르고,
 // 명성이 없는 캐릭터는 분위수와 characters에서 빠진다.
-const fameSampleColumnsSql = Prisma.sql`
-  count(${clearFameSql})::int AS characters,
-  percentile_disc(ARRAY[0.05, 0.25, 0.5, 0.75, 0.95]) WITHIN GROUP (ORDER BY ${clearFameSql}) AS quantiles,
-  max(${clearFameSql}) AS max`
+const fameSampleColumnsSql = fameSampleColumns(Prisma.sql`TRUE`)
+
+function fameSampleColumns(included: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`
+  count(${clearFameSql}) FILTER (WHERE ${included})::int AS characters,
+  percentile_disc(ARRAY[0.05, 0.25, 0.5, 0.75, 0.95]) WITHIN GROUP (ORDER BY ${clearFameSql})
+    FILTER (WHERE ${included}) AS quantiles,
+  max(${clearFameSql}) FILTER (WHERE ${included}) AS max`
+}
 
 export function readContentClearFames(
   client: DatabaseClient,
@@ -535,7 +540,14 @@ export function readContentClearFames(
     GROUP BY clear.content_id`
 }
 
-function readJobFames(client: DatabaseClient, where: Prisma.Sql): Promise<ClearJobFameSample[]> {
+function readJobFames(
+  client: DatabaseClient,
+  where: Prisma.Sql,
+  minFame: number | undefined = undefined
+): Promise<ClearJobFameSample[]> {
+  const included =
+    minFame !== undefined ? Prisma.sql`${clearFameSql} >= ${minFame}` : Prisma.sql`TRUE`
+
   return client.$queryRaw<ClearJobFameSample[]>`
     SELECT
       clear.content_id AS "contentId",
@@ -544,7 +556,7 @@ function readJobFames(client: DatabaseClient, where: Prisma.Sql): Promise<ClearJ
       c.job_name AS "jobName",
       c.job_grow_name AS "jobGrowName",
       count(*)::int AS cleared,
-      ${fameSampleColumnsSql}
+      ${fameSampleColumns(included)}
     FROM content_clears clear
     LEFT JOIN characters c
       ON c.server_id = clear.server_id AND c.character_id = clear.character_id
@@ -561,9 +573,10 @@ export function readContentClearJobFames(
 
 export function readSelectedContentClearJobFames(
   client: DatabaseClient,
-  selection: ClearWeekSelection
+  selection: ClearWeekSelection,
+  minFame?: number
 ): Promise<ClearJobFameSample[]> {
-  return readJobFames(client, selectedClearsSql(selection))
+  return readJobFames(client, selectedClearsSql(selection), minFame)
 }
 
 function readClearTimes(client: DatabaseClient, where: Prisma.Sql): Promise<ClearTimeCount[]> {
@@ -926,7 +939,16 @@ export function readContentClearScores(
     GROUP BY versioned.content_id, versioned.kind`
 }
 
-function readJobScores(client: DatabaseClient, where: Prisma.Sql): Promise<ClearJobScoreSample[]> {
+function readJobScores(
+  client: DatabaseClient,
+  where: Prisma.Sql,
+  minEquipmentScore: number | undefined = undefined
+): Promise<ClearJobScoreSample[]> {
+  const included =
+    minEquipmentScore !== undefined
+      ? Prisma.sql`(versioned.kind <> 'equipment' OR versioned.score >= ${minEquipmentScore})`
+      : Prisma.sql`TRUE`
+
   return client.$queryRaw<ClearJobScoreSample[]>`
     WITH ${versionedScoresSql(
       Prisma.sql`clear.content_id, c.job_id, c.job_grow_id`,
@@ -942,6 +964,7 @@ function readJobScores(client: DatabaseClient, where: Prisma.Sql): Promise<Clear
       versioned.kind,
       ${scoreSampleColumnsSql}
     FROM versioned
+    WHERE ${included}
     GROUP BY versioned.content_id, versioned.job_id, versioned.job_grow_id, versioned.kind`
 }
 
@@ -952,11 +975,13 @@ export function readContentClearJobScores(
   return readJobScores(client, weekClearsSql(weekStart))
 }
 
+// 엔진 버전은 거르기 전 행으로 고르고, 장비 점수 분포에서만 minEquipmentScore 아래 클리어를 뺀다.
 export function readSelectedContentClearJobScores(
   client: DatabaseClient,
-  selection: ClearWeekSelection
+  selection: ClearWeekSelection,
+  minEquipmentScore?: number
 ): Promise<ClearJobScoreSample[]> {
-  return readJobScores(client, selectedClearsSql(selection))
+  return readJobScores(client, selectedClearsSql(selection), minEquipmentScore)
 }
 
 export function readContentClearWeekGroupScores(

@@ -33,8 +33,11 @@ export class ClearSampleLoader {
     const raidName =
       content.kind === 'raid' && content.rule.type === 'clear' ? content.rule.name : undefined
     const matchingModeNames = toRaidStageModeNames('싱글/매칭')
-    const jobFames = await this.repository.readContentJobFames(selection)
-    const jobScores = scored ? await this.repository.readContentJobScores(selection) : []
+    const floor = content.jobDistributionFloor
+    const jobFames = await this.repository.readContentJobFames(selection, floor?.fame)
+    const jobScores = scored
+      ? await this.repository.readContentJobScores(selection, floor?.equipmentScore)
+      : []
     const adventures = await this.repository.readAdventureSizes(selection)
     const fameBands = await this.repository.readFameBands(selection, minFame)
     const scoreBands = scored ? await this.repository.readScoreBands(selection, minFame) : []

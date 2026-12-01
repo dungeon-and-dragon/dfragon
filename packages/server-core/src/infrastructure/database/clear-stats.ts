@@ -87,8 +87,11 @@ export class DatabaseClearStatsRepository
     return readContentClearAdventureSizes(this.client, selection)
   }
 
-  readContentJobFames(selection: ClearWeekSelection): Promise<ClearJobFameSample[]> {
-    return readSelectedContentClearJobFames(this.client, selection)
+  readContentJobFames(
+    selection: ClearWeekSelection,
+    minFame: number | undefined
+  ): Promise<ClearJobFameSample[]> {
+    return readSelectedContentClearJobFames(this.client, selection, minFame)
   }
 
   readContentTimes(selection: ClearWeekSelection): Promise<ClearTimeCount[]> {
@@ -115,8 +118,11 @@ export class DatabaseClearStatsRepository
     return readContentClearStreaks(this.client, selection)
   }
 
-  readContentJobScores(selection: ClearWeekSelection): Promise<ClearJobScoreSample[]> {
-    return readSelectedContentClearJobScores(this.client, selection)
+  readContentJobScores(
+    selection: ClearWeekSelection,
+    minEquipmentScore: number | undefined
+  ): Promise<ClearJobScoreSample[]> {
+    return readSelectedContentClearJobScores(this.client, selection, minEquipmentScore)
   }
 
   readWeekGroupScores(comparison: ClearWeekComparison): Promise<ClearWeekGroupScoreSample[]> {
