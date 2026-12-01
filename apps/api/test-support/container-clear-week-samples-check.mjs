@@ -53,7 +53,7 @@ try {
   )
 
   assert.ok(overviewSampleWeeks.includes(closedWeek))
-  // 마감하지 않은 주는 컨텐츠 재료와 전체 개요 모두 저장하지 않는다.
+  // 마감하지 않은 주는 컨텐츠 집계와 전체 개요 모두 저장하지 않는다.
   assert.ok(!overviewSampleWeeks.includes(openWeekTime))
   assert.ok(
     (await readContentClearWeekSampleWeeks(client)).every(
