@@ -269,7 +269,8 @@ export {
 export type {
   ClearContentWeek,
   ClearContentWeekSamples,
-  ClearOverviewWeekSamples
+  ClearOverviewWeekSamples,
+  StoredClearContentWeekSample
 } from './content-clear-week-sample.js'
 export type { DatabaseClient, DatabasePoolOptions } from './client.js'
 export { readDatabaseConfiguration } from './configuration.js'

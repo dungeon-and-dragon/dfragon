@@ -40,6 +40,10 @@ export type ClearContentWeek = {
   weekStart: Date
 }
 
+export type StoredClearContentWeekSample = ClearContentWeek & {
+  computedAt: Date
+}
+
 export async function recordContentClearWeekSamples(
   client: DatabaseClient,
   { contentId, weekStart }: ClearContentWeek,
@@ -72,9 +76,9 @@ export async function readContentClearWeekSamples(
 
 export function readContentClearWeekSampleWeeks(
   client: DatabaseClient
-): Promise<ClearContentWeek[]> {
-  return client.$queryRaw<ClearContentWeek[]>`
-    SELECT content_id AS "contentId", week_start AS "weekStart"
+): Promise<StoredClearContentWeekSample[]> {
+  return client.$queryRaw<StoredClearContentWeekSample[]>`
+    SELECT content_id AS "contentId", week_start AS "weekStart", computed_at AS "computedAt"
     FROM content_clear_week_samples`
 }
 
