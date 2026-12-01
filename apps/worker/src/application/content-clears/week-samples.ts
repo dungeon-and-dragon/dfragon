@@ -74,7 +74,7 @@ export class ClearWeekSampleService {
       (await this.repository.readOverviewSampleWeeks()).map((weekStart) => weekStart.getTime())
     )
 
-    // 진행 중에 계산한 재료는 그 뒤 수집이 분모를 다시 저장하면 수집 시각보다 이르므로 다시 계산한다.
+    // 진행 중에 계산한 집계는 그 뒤 수집이 분모를 다시 저장하면 수집 시각보다 이르므로 다시 계산한다.
     const contentWeeks = populations
       .filter(({ contentId, closed }) => closed || liveIds.has(contentId))
       .filter(({ contentId, weekStart, collectedAt }) => {

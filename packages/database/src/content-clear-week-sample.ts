@@ -58,7 +58,7 @@ export async function recordContentClearWeekSamples(
       computed_at = EXCLUDED.computed_at`
 }
 
-// 분모를 다시 수집하기 전에 계산한 재료는 그 분모와 맞지 않아 읽지 않는다.
+// 분모를 다시 수집하기 전에 계산한 집계는 그 분모와 맞지 않아 읽지 않는다.
 export async function readContentClearWeekSamples(
   client: DatabaseClient,
   { contentId, weekStart }: ClearContentWeek,
