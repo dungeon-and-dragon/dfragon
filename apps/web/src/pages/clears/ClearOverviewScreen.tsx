@@ -62,7 +62,7 @@ function formatRateValue(value: number): string {
 export function ClearOverviewScreen({
   onContentOpen
 }: {
-  onContentOpen: (contentKey: string, weekStart: string) => void
+  onContentOpen: (contentKey: string) => void
 }): React.JSX.Element {
   const result = useClearStats()
   switch (result.status) {
@@ -111,13 +111,13 @@ function Overview({
   contents: readonly ClearContent[]
   weeks: readonly OverviewWeek[]
   selected: OverviewWeek
-  onContentOpen: (contentKey: string, weekStart: string) => void
+  onContentOpen: (contentKey: string) => void
 }): React.JSX.Element {
   const { weekStart } = selected
   const result = useClearOverview(weekStart)
 
   function openContent(card: ContentCard): void {
-    onContentOpen(card.key, weekStart)
+    onContentOpen(card.key)
   }
 
   return (
