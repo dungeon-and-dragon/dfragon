@@ -190,10 +190,12 @@ export class TimelineSyncRequestService {
       case 'season-backfill': {
         const range = findSeasonBackfillRange(
           await this.repositories.requests.readSeasons(),
-          seasonId
+          seasonId,
+          await this.repositories.seasonBackfill.readSyncedFrom(character),
+          new Date()
         )
 
-        // 다음 시즌이 없어 받을 구간이 없는 시즌이면 받지 않고 요청만 지운다.
+        // 정기 동기화가 이미 시즌 전체를 받아 받을 구간이 없으면 받지 않고 요청만 지운다.
         if (range === undefined) {
           return
         }

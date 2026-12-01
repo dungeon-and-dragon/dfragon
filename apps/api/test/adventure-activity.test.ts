@@ -869,6 +869,17 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
       ]
     },
     $queryRaw: async () => [{ serverId: 'cain', characterId: 'synthetic' }],
+    timelineSyncState: {
+      findMany: async () => [
+        {
+          serverId: 'cain',
+          characterId: 'synthetic',
+          syncedFrom: at('2025-01-09T06:00:00'),
+          lastSucceededAt: now,
+          enhancementBackfilledUntil: null
+        }
+      ]
+    },
     timelineSeasonBackfill: {
       findMany: async () =>
         backfillComplete

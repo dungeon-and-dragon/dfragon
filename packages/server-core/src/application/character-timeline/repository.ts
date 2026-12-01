@@ -28,6 +28,7 @@ export interface EnhancementBackfillRepository {
 }
 
 export interface SeasonBackfillRepository {
+  readSyncedFrom(character: TimelineCharacter): Promise<Date | null>
   readState(
     character: TimelineCharacter,
     seasonId: number

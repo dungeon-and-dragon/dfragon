@@ -5,14 +5,14 @@ import {
   type ItemDictionaryEntry,
   type TimelineCharacter,
   type TimelineEventRow,
-  type TimelineRange,
   readAdventureCharacters,
   readCharactersTimelineEvents,
   readCharactersTimelineItems,
   readContentFirstClears,
   readItemDictionary,
   readSeasonBackfillStates,
-  readSeasons
+  readSeasons,
+  readTimelineSyncStates
 } from '@dfragon/database'
 import type {
   AdventureActivityRead,
@@ -31,8 +31,9 @@ import {
   toActivitySeasons,
   toContentReleases,
   toSeasonActivity,
-  toSeasonBackfillRanges,
+  toSeasonBackfillSpans,
   toSeasonDays,
+  withSeasonBackfill,
   withSeasonBackfills
 } from '#domain/adventure-guild/index.js'
 import {
@@ -41,8 +42,9 @@ import {
   ENHANCEMENT_CODES
 } from '@dfragon/server-core/domain/character-timeline/index.js'
 import {
+  type SeasonBackfillCharacter,
   type SeasonBackfillProgress,
-  isSeasonBackfilled,
+  type SeasonBackfillSpan,
   toSeasonBackfillJobs,
   toSeasonBackfillProgress
 } from '#domain/character-timeline/index.js'
@@ -122,16 +124,38 @@ async function readSeasonActivity(
   return parseSeasonActivity(season, records, firstClears)
 }
 
+async function readSeasonBackfillCharacters(
+  client: DatabaseClient,
+  characters: readonly TimelineCharacter[]
+): Promise<SeasonBackfillCharacter[]> {
+  if (characters.length === 0) {
+    return []
+  }
+
+  const states = await readTimelineSyncStates(client, characters)
+  const syncedFrom = new Map(
+    states.map((state) => [`${state.serverId}/${state.characterId}`, state.syncedFrom])
+  )
+
+  return characters.map(({ serverId, characterId }) => {
+    const characterSyncedFrom = syncedFrom.get(`${serverId}/${characterId}`) ?? null
+
+    return { serverId, characterId, syncedFrom: characterSyncedFrom }
+  })
+}
+
 async function readSeasonBackfills(
   client: DatabaseClient,
   characters: readonly TimelineCharacter[],
-  ranges: ReadonlyMap<number, TimelineRange>
+  spans: ReadonlyMap<number, SeasonBackfillSpan>,
+  now: Date
 ): Promise<Map<number, SeasonBackfillProgress>> {
+  const backfillCharacters = await readSeasonBackfillCharacters(client, characters)
   const backfills = await Promise.all(
-    [...ranges].map(async ([seasonId, range]) => {
+    [...spans].map(async ([seasonId, span]) => {
       const states = await readSeasonBackfillStates(client, characters, seasonId)
 
-      return [seasonId, toSeasonBackfillProgress(range, characters.length, states)] as const
+      return [seasonId, toSeasonBackfillProgress(span, backfillCharacters, states, now)] as const
     })
   )
 
@@ -153,7 +177,8 @@ async function readActivitySeasonContext(
   const backfills = await readSeasonBackfills(
     client,
     characters,
-    toSeasonBackfillRanges(startedSeasons)
+    toSeasonBackfillSpans(startedSeasons),
+    now
   )
   const seasons = withSeasonBackfills(startedSeasons, backfills)
 
@@ -217,16 +242,19 @@ export async function readAdventureSeasonBackfill(
   now: Date
 ): Promise<AdventureSeasonBackfillRead | undefined> {
   const seasons = toActivitySeasons(await readSeasons(client), now)
-  const range = toSeasonBackfillRanges(seasons).get(seasonId)
+  const span = toSeasonBackfillSpans(seasons).get(seasonId)
   const season = seasons.find(({ id }) => id === seasonId)
-  if (range === undefined || season === undefined) {
+
+  if (span === undefined || season === undefined) {
     return undefined
   }
-  const characters = await readAdventureCharacters(client, adventureName)
-  const states = await readSeasonBackfillStates(client, characters, seasonId)
-  const backfill = toSeasonBackfillProgress(range, characters.length, states)
-  const available = isSeasonBackfilled(backfill)
-  const jobs = toSeasonBackfillJobs(characters, seasonId, range, states)
 
-  return { characters, season: { ...season, available, backfill }, jobs }
+  const characters = await readAdventureCharacters(client, adventureName)
+  const backfillCharacters = await readSeasonBackfillCharacters(client, characters)
+  const states = await readSeasonBackfillStates(client, characters, seasonId)
+  const backfill = toSeasonBackfillProgress(span, backfillCharacters, states, now)
+  const jobs = toSeasonBackfillJobs(backfillCharacters, seasonId, span, states, now)
+  const backfilledSeason = withSeasonBackfill(season, backfill)
+
+  return { characters, season: backfilledSeason, jobs }
 }

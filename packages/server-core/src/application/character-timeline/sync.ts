@@ -14,6 +14,9 @@ import type { TimelineSyncRepository } from './repository.js'
 
 // 중천 시즌 시작이다. 그 전 이력은 받지 않는다(#1175).
 export const TIMELINE_COLLECTION_START = new Date('2025-01-09T06:00:00+09:00')
+// 처음 보는 캐릭터는 최근 기록만 받고, 그 전 기록은 모험단 활동의 시즌 받기로 받는다.
+// 모험단 조회 한 번이 캐릭터 전원의 시즌 전체 이력을 받아 DB 디스크를 하루 30GB씩 채웠다(2026-12-01).
+const FIRST_SYNC_MS = 7 * 24 * 60 * 60 * 1000
 const RESYNC_INTERVAL_MS = 60 * 60 * 1000
 
 function syncFailureOf(error: unknown): TimelineSyncFailure {
@@ -24,10 +27,15 @@ function syncFailureOf(error: unknown): TimelineSyncFailure {
   return 'database'
 }
 
-function syncStart(state: TimelineSyncState | undefined): Date {
+function syncStart(state: TimelineSyncState | undefined, until: Date): Date {
   const syncedUntil = state?.syncedUntil
   if (syncedUntil == null) {
-    return TIMELINE_COLLECTION_START
+    const firstSyncStart = Math.max(
+      until.getTime() - FIRST_SYNC_MS,
+      TIMELINE_COLLECTION_START.getTime()
+    )
+
+    return new Date(firstSyncStart)
   }
 
   return new Date(
@@ -80,7 +88,7 @@ export class TimelineSyncService {
       let lastActiveAt: Date | undefined
 
       // 구간 교체가 synced_until을 그 구간 끝으로 덮어쓰므로 앞 구간부터 차례로 저장한다.
-      for (const range of splitTimelineRanges(syncStart(state), until)) {
+      for (const range of splitTimelineRanges(syncStart(state, until), until)) {
         const inputs = await this.fetchTimeline(character, range)
         await this.repository.replaceRange(character, range, inputs)
         savedItems.push(...inputs.items)

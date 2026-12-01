@@ -70,8 +70,8 @@ function memoryRequests(seed: { request: TimelineSyncRequest; started?: boolean 
   }
 }
 
-// 처음 받는 캐릭터라 종류마다 Neople을 부르는 저장소 fake다.
-function freshCharacterStores() {
+// 처음 받는 캐릭터라 종류마다 Neople을 부르는 저장소 fake다. syncedFrom은 정기 동기화가 처음 받은 시각이다.
+function freshCharacterStores(syncedFrom: Date | null) {
   const syncFailures: TimelineSyncFailure[] = []
 
   return {
@@ -87,6 +87,7 @@ function freshCharacterStores() {
     },
     enhancementBackfill: { readBackfilledUntil: async () => null, replaceRange: async () => {} },
     seasonBackfill: {
+      readSyncedFrom: async () => syncedFrom,
       readState: async () => undefined,
       replaceRange: async () => {},
       recordCompleted: async () => {}
@@ -135,9 +136,10 @@ async function waitUntil(condition: () => boolean): Promise<void> {
 function startService(
   requests: ReturnType<typeof memoryRequests>,
   ports: Pick<TimelineSyncRequestPorts, 'fetchTimeline' | 'pause'> &
-    Partial<Pick<TimelineSyncRequestPorts, 'fetchEnhancementTimeline'>>
+    Partial<Pick<TimelineSyncRequestPorts, 'fetchEnhancementTimeline'>>,
+  syncedFrom: Date | null = null
 ) {
-  const stores = freshCharacterStores()
+  const stores = freshCharacterStores(syncedFrom)
   const reports: Parameters<TimelineSyncRequestPorts['report']>[] = []
   const service = new TimelineSyncRequestService(
     { requests: requests.repository, ...stores },
@@ -338,4 +340,33 @@ test('강화 백필이 key와 무관한 실패로 끝나면 TIMELINE_BACKFILL_FA
 
   await waitUntil(() => requests.keys().length === 0)
   assert.deepEqual(reports, [['TIMELINE_BACKFILL_FAILED', undefined]])
+})
+
+test('시즌 받기는 정기 동기화가 처음 받은 시각 직전 분까지 받고, 시즌 시작부터 받았으면 Neople을 부르지 않고 행을 지운다', async (t) => {
+  const { pause } = pauses(t, [])
+  const fetched: { start: Date; end: Date }[] = []
+  const fetchTimeline: FetchCharacterTimeline = async (_character, range) => {
+    fetched.push(range)
+
+    return emptyInputs
+  }
+  const partial = memoryRequests([{ request: request('season-backfill', 'recent', 10) }])
+
+  startService(partial, { fetchTimeline, pause }, new Date('2025-02-01T06:00:00+09:00'))
+  await waitUntil(() => partial.keys().length === 0)
+
+  assert.deepEqual(fetched, [
+    {
+      start: new Date('2025-01-09T06:00:00+09:00'),
+      end: new Date('2025-02-01T05:59:00+09:00')
+    }
+  ])
+
+  fetched.length = 0
+  const covered = memoryRequests([{ request: request('season-backfill', 'covered', 10) }])
+
+  startService(covered, { fetchTimeline, pause }, new Date('2025-01-09T06:00:00+09:00'))
+  await waitUntil(() => covered.keys().length === 0)
+
+  assert.deepEqual(fetched, [])
 })

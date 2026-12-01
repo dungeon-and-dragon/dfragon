@@ -10,10 +10,11 @@ import {
   type StoredActivitySeason,
   emptySeasonActivity,
   toActivitySeasons,
-  toSeasonBackfillRanges,
+  toSeasonBackfillSpans,
   withSeasonBackfills
 } from '../src/domain/adventure-guild/activity.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
+import { toCharacterSeasonBackfillRange } from '@dfragon/server-core/domain/character-timeline/index.js'
 import {
   toSeasonBackfillJobs,
   toSeasonBackfillProgress
@@ -34,16 +35,31 @@ const storedSeasons = [
   { id: 10, name: '중천', startsAt: at('2025-01-09T06:00:00') },
   { id: 11, name: '천해천', startsAt: at('2026-03-26T06:00:00') }
 ]
-const seasons = toActivitySeasons(storedSeasons, at('2026-11-07T12:00:00'))
-const ranges = toSeasonBackfillRanges(seasons)
+const now = at('2026-11-07T12:00:00')
+const seasons = toActivitySeasons(storedSeasons, now)
+const spans = toSeasonBackfillSpans(seasons)
 const character = { serverId: 'cain', characterId: 'season-backfill' }
 const other = { serverId: 'siroco', characterId: 'season-backfill-other' }
+// 중천 시작부터 정기 동기화를 받은 캐릭터다. 이 column 전에 동기화한 캐릭터는 migration이 이 값으로 채운다.
+const collectionStart = at('2025-01-09T06:00:00')
+
+function span(seasonId: number) {
+  const found = spans.get(seasonId)
+  assert.ok(found, `시즌 ${seasonId}`)
+
+  return found
+}
 
 function seasonRange(seasonId: number): TimelineRange {
-  const range = ranges.get(seasonId)
+  const { startsAt, nextStartsAt } = span(seasonId)
+  const range = toCharacterSeasonBackfillRange(startsAt, nextStartsAt, null, now)
   assert.ok(range, `시즌 ${seasonId}`)
 
   return range
+}
+
+function syncedFrom(requested: TimelineCharacter, from: Date | null) {
+  return { ...requested, syncedFrom: from }
 }
 
 function state(
@@ -55,17 +71,18 @@ function state(
 }
 
 test('옛 시즌 구간은 시즌 시작부터 다음 시즌 시작 직전 분까지이고 캐릭터당 90일 구간 수는 시즌마다 정한 값이다', () => {
-  assert.deepEqual([...ranges.keys()], [5, 6, 7, 8, 9])
+  assert.deepEqual([...spans.keys()], [5, 6, 7, 8, 9, 10, 11])
   assert.deepEqual(seasonRange(7), {
     start: at('2020-01-09T06:00:00'),
     end: at('2022-03-17T05:59:00')
   })
   // 선계 끝이 중천 정기 동기화가 받기 시작하는 06:00과 겹치지 않는다.
-  assert.equal(seasonRange(9).end.getTime(), at('2025-01-09T06:00:00').getTime() - MINUTE_MS)
+  assert.equal(seasonRange(9).end.getTime(), collectionStart.getTime() - MINUTE_MS)
   assert.deepEqual(
-    [...ranges].map(([seasonId, range]) => [
+    [5, 6, 7, 8, 9].map((seasonId) => [
       seasonId,
-      toSeasonBackfillProgress(range, 1, []).total
+      toSeasonBackfillProgress(span(seasonId), [syncedFrom(character, collectionStart)], [], now)
+        .total
     ]),
     [
       [5, 4],
@@ -88,22 +105,86 @@ test('진행률은 캐릭터들의 구간 수를 더하고, 받은 위치까지 
   // 귀환은 캐릭터당 9구간이고 첫 구간은 2020-04-07 05:59에 끝난다.
   const range = seasonRange(7)
   const firstRangeEnd = at('2020-04-07T05:59:00')
+  const third = { serverId: 'bakal', characterId: 'season-backfill-third' }
+  const characters = [character, other, third].map((each) => syncedFrom(each, collectionStart))
 
-  assert.deepEqual(toSeasonBackfillProgress(range, 3, []), { done: 0, total: 27 })
+  assert.deepEqual(toSeasonBackfillProgress(span(7), characters, [], now), {
+    done: 0,
+    total: 27
+  })
   assert.deepEqual(
-    toSeasonBackfillProgress(range, 3, [
-      state(character, firstRangeEnd),
-      state(other, range.end, at('2026-11-07T00:00:00'))
-    ]),
+    toSeasonBackfillProgress(
+      span(7),
+      characters,
+      [state(character, firstRangeEnd), state(other, range.end, at('2026-11-07T00:00:00'))],
+      now
+    ),
     { done: 10, total: 27 }
   )
   assert.deepEqual(
-    toSeasonBackfillProgress(range, 3, [state(character, new Date(firstRangeEnd.getTime() - 1))]),
+    toSeasonBackfillProgress(
+      span(7),
+      characters,
+      [state(character, new Date(firstRangeEnd.getTime() - 1))],
+      now
+    ),
     { done: 0, total: 27 }
   )
 })
 
-test('모든 캐릭터가 끝까지 받은 옛 시즌만 available이고 진행률이 없는 시즌은 그대로 둔다', () => {
+test('중천 시작부터 정기 동기화를 받은 캐릭터는 중천과 진행 중인 시즌에서 받을 구간이 없다', () => {
+  const characters = [syncedFrom(character, collectionStart)]
+
+  assert.deepEqual(toSeasonBackfillProgress(span(10), characters, [], now), { done: 0, total: 0 })
+  assert.deepEqual(toSeasonBackfillProgress(span(11), characters, [], now), { done: 0, total: 0 })
+  assert.deepEqual(toSeasonBackfillJobs(characters, 11, span(11), [], now), [])
+})
+
+test('최근 7일만 처음 받은 캐릭터는 진행 중인 시즌을 처음 받은 시각 직전 분까지 받아야 한다', () => {
+  const firstSync = at('2026-10-31T12:00:00')
+  const characters = [syncedFrom(character, collectionStart), syncedFrom(other, firstSync)]
+  const range = { start: at('2026-03-26T06:00:00'), end: at('2026-10-31T11:59:00') }
+
+  // 천해천 시작부터 2026-10-31까지는 90일 구간 3개다.
+  assert.deepEqual(toSeasonBackfillProgress(span(11), characters, [], now), { done: 0, total: 3 })
+  assert.deepEqual(toSeasonBackfillJobs(characters, 11, span(11), [], now), [
+    { character: other, seasonId: 11, range }
+  ])
+  assert.deepEqual(
+    toSeasonBackfillProgress(
+      span(11),
+      characters,
+      [state(other, range.end, at('2026-11-07T00:00:00'))],
+      now
+    ),
+    { done: 3, total: 3 }
+  )
+})
+
+test('아직 동기화하지 않은 캐릭터는 지금까지 받고, 끝까지 받았으면 나중에 조회해도 모두 받은 것으로 센다', () => {
+  const characters = [syncedFrom(other, null)]
+  const completedAt = at('2026-11-07T00:00:00')
+  const later = at('2026-12-20T12:00:00')
+
+  assert.deepEqual(toSeasonBackfillJobs(characters, 11, span(11), [], now), [
+    {
+      character: other,
+      seasonId: 11,
+      range: { start: at('2026-03-26T06:00:00'), end: at('2026-11-07T11:59:00') }
+    }
+  ])
+  assert.deepEqual(
+    toSeasonBackfillProgress(
+      span(11),
+      characters,
+      [state(other, at('2026-11-07T11:59:00'), completedAt)],
+      later
+    ),
+    { done: 4, total: 4 }
+  )
+})
+
+test('중천 전 시즌은 모든 캐릭터가 끝까지 받았을 때만, 중천 이후 시즌은 받을 구간이 남아도 available이다', () => {
   const full = { done: 9, total: 9 }
   const partial = { done: 3, total: 9 }
   const empty = { done: 0, total: 0 }
@@ -112,7 +193,8 @@ test('모든 캐릭터가 끝까지 받은 옛 시즌만 available이고 진행�
     new Map([
       [7, full],
       [8, partial],
-      [9, empty]
+      [9, empty],
+      [11, partial]
     ])
   ).map(({ id, available, backfill }) => [id, available, backfill])
 
@@ -123,23 +205,21 @@ test('모든 캐릭터가 끝까지 받은 옛 시즌만 available이고 진행�
     [8, false, partial],
     [9, false, empty],
     [10, true, undefined],
-    [11, true, undefined]
+    [11, true, partial]
   ])
 })
 
 test('끝까지 받은 캐릭터는 받기 대상에서 빼고, 받는 중이던 캐릭터와 처음 받는 캐릭터는 넣는다', () => {
-  const range = seasonRange(9)
+  const range = { start: at('2023-09-14T06:00:00'), end: at('2025-01-09T05:59:00') }
   const fresh = { serverId: 'bakal', characterId: 'season-backfill-fresh' }
-  // 모험단 캐릭터 행은 서버, 캐릭터 id 밖의 칸도 있어 job에는 두 칸만 남는지 본다.
-  const characters = [
-    { ...character, characterName: '합성' },
-    { ...other, characterName: '합성다른' },
-    { ...fresh, characterName: '합성처음' }
-  ]
-  const jobs = toSeasonBackfillJobs(characters, 9, range, [
-    state(character, range.end, at('2026-11-07T00:00:00')),
-    state(other, range.start)
-  ])
+  const characters = [character, other, fresh].map((each) => syncedFrom(each, collectionStart))
+  const jobs = toSeasonBackfillJobs(
+    characters,
+    9,
+    span(9),
+    [state(character, range.end, at('2026-11-07T00:00:00')), state(other, range.start)],
+    now
+  )
 
   assert.deepEqual(jobs, [
     { character: other, seasonId: 9, range },

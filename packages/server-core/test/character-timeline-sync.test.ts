@@ -129,7 +129,7 @@ test('마지막 동기화 위치가 중천 시작 30분 안이면 중천 시작�
   assert.deepEqual(early.replaced, [{ start: SEASON_START, end: now }])
 })
 
-test('처음 동기화는 중천 시작부터 90일 구간을 앞에서부터 받고 모두 저장하면 성공을 기록한다', async () => {
+test('처음 동기화는 최근 7일만 받고 모두 저장하면 성공을 기록한다', async () => {
   const now = new Date(SEASON_START.getTime() + 200 * DAY_MS)
   const fresh = memoryStore()
   const requested: TimelineRange[] = []
@@ -144,18 +144,30 @@ test('처음 동기화는 중천 시작부터 90일 구간을 앞에서부터 �
     unexpectedItemDictionaryFailure
   )
 
-  assert.equal(requested[0]!.start.getTime(), SEASON_START.getTime())
-  assert.equal(requested.at(-1)!.end.getTime(), now.getTime())
+  assert.deepEqual(requested, [{ start: new Date(now.getTime() - 7 * DAY_MS), end: now }])
   assert.deepEqual(fresh.replaced, requested)
-  assert.equal(requested.length, 3)
   assert.equal(fresh.syncedUntil()?.getTime(), now.getTime())
   assert.equal(fresh.successes(), 1)
   assert.deepEqual(fresh.failures, [])
 })
 
-test('세 번째 구간에서 Neople이 실패하면 앞 두 구간만 저장되고 실패가 기록된다', async () => {
-  const now = new Date(SEASON_START.getTime() + 200 * DAY_MS)
+test('처음 동기화가 중천 시작 7일 안이면 중천 시작보다 앞에서 받지 않는다', async () => {
+  const now = new Date(SEASON_START.getTime() + 3 * DAY_MS)
   const fresh = memoryStore()
+
+  await new TimelineSyncService(
+    fresh.store,
+    async () => emptyInputs,
+    noItemDictionary,
+    () => now
+  ).sync(character, unexpectedItemDictionaryFailure)
+
+  assert.deepEqual(fresh.replaced, [{ start: SEASON_START, end: now }])
+})
+
+test('밀린 구간을 받다가 세 번째 구간에서 Neople이 실패하면 앞 두 구간만 저장되고 실패가 기록된다', async () => {
+  const now = new Date(SEASON_START.getTime() + 200 * DAY_MS)
+  const behind = memoryStore({ syncedUntil: SEASON_START, lastSucceededAt: SEASON_START })
   let calls = 0
   const fetchTimeline = async () => {
     calls++
@@ -166,16 +178,16 @@ test('세 번째 구간에서 Neople이 실패하면 앞 두 구간만 저장되
     return emptyInputs
   }
 
-  await new TimelineSyncService(fresh.store, fetchTimeline, noItemDictionary, () => now).sync(
+  await new TimelineSyncService(behind.store, fetchTimeline, noItemDictionary, () => now).sync(
     character,
     unexpectedItemDictionaryFailure
   )
 
-  assert.equal(fresh.replaced.length, 2)
-  assert.equal(fresh.replaced[0]!.start.getTime(), SEASON_START.getTime())
-  assert.equal(fresh.syncedUntil()?.getTime(), fresh.replaced[1]!.end.getTime())
-  assert.equal(fresh.successes(), 0)
-  assert.deepEqual(fresh.failures, ['neople-unavailable'])
+  assert.equal(behind.replaced.length, 2)
+  assert.equal(behind.replaced[0]!.start.getTime(), SEASON_START.getTime())
+  assert.equal(behind.syncedUntil()?.getTime(), behind.replaced[1]!.end.getTime())
+  assert.equal(behind.successes(), 0)
+  assert.deepEqual(behind.failures, ['neople-unavailable'])
 })
 
 test('저장이 실패하면 DB 실패를 기록하고 다음 구간을 받지 않는다', async () => {
@@ -219,7 +231,7 @@ function itemAt(occurredAt: Date): TimelineItemInput {
 
 test('받은 타임라인의 마지막 기록이 30일 안이면 그 시각을 마지막 활동으로 기록한다', async () => {
   const now = new Date(SEASON_START.getTime() + 200 * DAY_MS)
-  const fresh = memoryStore()
+  const fresh = memoryStore({ syncedUntil: SEASON_START, lastSucceededAt: SEASON_START })
   const older = new Date(SEASON_START.getTime() + 10 * DAY_MS)
   const sameRangeOlder = new Date(now.getTime() - 40 * DAY_MS)
   const latest = new Date(now.getTime() - 29 * DAY_MS)
