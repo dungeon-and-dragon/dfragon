@@ -289,7 +289,7 @@ test('실시간 집계를 끄면 다음 갱신부터 마감하지 않은 주를 
   }
 })
 
-test('컨텐츠 상세는 그 주 분모의 수집 시각 이후에 계산한 재료만 읽는다', async () => {
+test('컨텐츠 상세는 그 주 분모의 수집 시각 이후에 계산한 집계만 읽는다', async () => {
   const computedSince: string[] = []
   const { app, origin } = await listen(
     fakeReader({
@@ -425,10 +425,10 @@ const storedContentSamples: ClearContentWeekSamples = {
   streaks: [{ weeks: 2, characters: 5 }]
 }
 
-test('저장한 재료가 있는 주의 상세와 전체 개요는 다시 계산하지 않고, 첫 클리어 주는 컨텐츠마다 한 번 읽는다', async () => {
+test('저장한 집계가 있는 주의 상세와 전체 개요는 다시 계산하지 않고, 첫 클리어 주는 컨텐츠마다 한 번 읽는다', async () => {
   const notComputed = async (): Promise<never> => assert.fail('저장한 주를 다시 계산하면 안 된다')
   const firstWeekReads: string[] = []
-  // 함께 깬 컨텐츠 수를 지우기 전에 저장한 재료 행에는 그 키가 남아 있다.
+  // 함께 깬 컨텐츠 수를 지우기 전에 저장한 집계 행에는 그 키가 남아 있다.
   const legacyOverviewSamples = {
     fames: [],
     jobFames: [],

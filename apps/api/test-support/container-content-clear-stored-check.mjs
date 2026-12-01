@@ -34,7 +34,7 @@ class StoredSampleRepository extends DatabaseClearStatsRepository {
 
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
 try {
-  // 앞 단계의 worker가 마감한 주마다 저장한 재료로 만든 상세와 전체 개요는 직접 계산한 값과 같다.
+  // 앞 단계의 worker가 마감한 주마다 저장한 집계로 만든 상세와 전체 개요는 직접 계산한 값과 같다.
   const ignoreRefreshFailure = () => {}
   const computed = new ClearStatsService(new ComputingRepository(client), ignoreRefreshFailure)
   const stored = new ClearStatsService(new StoredSampleRepository(client), ignoreRefreshFailure)

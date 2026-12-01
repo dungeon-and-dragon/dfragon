@@ -17,7 +17,7 @@ import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import { CLEAR_LEGIONS } from '@dfragon/server-core/domain/content-clears/index.js'
 import { addHours } from 'date-fns'
 
-// 합성 분모와 집계다. DB 읽기와 저장은 fake이며 저장한 재료를 다시 읽는 왕복은 container-content-clear-check.mjs가 확인한다.
+// 합성 분모와 집계다. DB 읽기와 저장은 fake이며 저장한 집계를 다시 읽는 왕복은 container-content-clear-check.mjs가 확인한다.
 const week = (date: string) => new Date(`${date}T06:00:00+09:00`)
 const emptySampleRepository: ClearSampleRepository &
   Pick<ClearWeekSampleRepository, 'readSettings'> = {
@@ -63,7 +63,7 @@ const movedLegionWeeksBefore = (date: string): StoredClearPopulation[] =>
     return weeks
   })
 const movedLegionWeeks = movedLegionWeeksBefore('2026-10-29')
-// 분모 수집 시각(11-13 06:00)보다 한 시간 늦게 계산해 저장한 재료다.
+// 분모 수집 시각(11-13 06:00)보다 한 시간 늦게 계산해 저장한 집계다.
 const SAMPLED_AT = addHours(week('2026-11-13'), 1)
 const sampledAt = (contentId: string, date: string) => ({
   contentId,
@@ -481,7 +481,7 @@ test('지난주 행의 점수를 쓰는 지난주 대비 그룹 점수는 지난
   assert.deepEqual(contentSamples.get('2026-11-12')?.weekGroupScores, [groupScore])
 })
 
-test('실시간 집계 컨텐츠는 마감하지 않은 주도 재료를 계산하고, 재료가 분모 수집 시각보다 이르면 마감한 주도 다시 계산한다', async () => {
+test('실시간 집계 컨텐츠는 마감하지 않은 주도 미리 계산하고, 저장한 계산이 분모 수집 시각보다 이르면 마감한 주도 다시 계산한다', async () => {
   const at = (time: string) => new Date(`${time}:00+09:00`)
   const collected = (stored: StoredClearPopulation, collectedAt: Date): StoredClearPopulation => ({
     ...stored,
