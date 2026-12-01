@@ -95,6 +95,8 @@ const april2: AdventureActivityDay = {
   date: '2026-04-02',
   raids: [{ name: '가 레이드', count: 2 }],
   legions: [],
+  itemCounts: [],
+  oathCounts: [],
   items: [
     { at: '2026-04-02T09:58:00+09:00', name: '합성 태초', rarity: '태초' },
     ...Array.from({ length: 9 }, (_, index) => ({
@@ -516,6 +518,8 @@ it('시즌 하루 상세를 받은 뒤에는 처음 올리는 칸도 받는 중 
     date: '2026-04-03',
     raids: [],
     legions: [],
+    itemCounts: [],
+    oathCounts: [],
     items: [],
     oaths: [],
     enhancements: [{ at: '2026-04-03T10:00:00+09:00', kind: 'amplify', target: 12, success: true }]
