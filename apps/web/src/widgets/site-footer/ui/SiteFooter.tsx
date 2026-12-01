@@ -7,7 +7,7 @@ const link =
 
 const NEOPLE_API_URL = 'https://developers.neople.co.kr'
 const DISCORD_URL = 'https://discord.gg/MMRhM22RXN'
-const KAKAOTALK_URL = 'https://open.kakao.com/o/svKSo0Yi'
+const KAKAOTALK_URL = 'https://open.kakao.com/o/s4DACAZi'
 
 export function SiteFooter(): React.JSX.Element {
   return (

@@ -439,7 +439,7 @@ it('화면 상자 아래 푸터에 Neople 로고 링크, 두 약관 화면 링�
     ['이용약관', '/terms', null],
     ['개인정보처리방침', '/privacy', null],
     ['디스코드', 'https://discord.gg/MMRhM22RXN', null],
-    ['카카오톡', 'https://open.kakao.com/o/svKSo0Yi', null]
+    ['카카오톡', 'https://open.kakao.com/o/s4DACAZi', null]
   ])
   expect(footerLink('디스코드').target).toBe('_blank')
   expect(footerLink('카카오톡').target).toBe('_blank')
