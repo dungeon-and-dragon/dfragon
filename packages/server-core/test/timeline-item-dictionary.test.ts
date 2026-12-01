@@ -9,7 +9,11 @@ import type {
 import { ItemDictionaryService } from '../src/application/item-dictionary/index.js'
 import type { FetchItemDetails } from '../src/application/item-dictionary/ports.js'
 import type { ItemDictionaryRepository } from '../src/application/item-dictionary/repository.js'
-import type { TimelineInputs } from '../src/domain/character-timeline/index.js'
+import type {
+  StoredTimeline,
+  TimelineInputs,
+  TimelineSyncFailure
+} from '../src/domain/character-timeline/index.js'
 import type { TimelineSyncRepository } from '../src/application/character-timeline/repository.js'
 import { TimelineSyncService } from '../src/application/character-timeline/sync.js'
 
@@ -18,8 +22,10 @@ const SAVES_UNLISTED_ITEMS =
 const SKIPS_LISTED_ITEMS = '사전에 있는 itemId만 받으면 아이템 상세를 조회하지 않는다'
 const KEEPS_MISSING_ROWS =
   'Neople이 행을 주지 않은 itemId는 모든 열이 null인 행으로 남아 다시 조회하지 않는다'
-const SYNC_SURVIVES_FAILURE =
-  '아이템 상세 조회가 실패해도 타임라인 구간과 동기화 성공을 기록하고 실패만 보고한다'
+const STORES_COUNTS_WITH_DICTIONARY =
+  '레전더리 장비 획득은 사전의 장비 레벨로, 제작서 서약은 사전의 등급으로 갯수를 저장한다'
+const SYNC_FAILS_WITHOUT_DICTIONARY =
+  '아이템 상세 조회가 실패하면 그 구간을 저장하지 않고 사전 실패를 기록하고 보고한다'
 
 // 합성 itemId와 아이템 상세다. 실제 Neople 응답의 itemType 값(장비 4종, 칭호는 액세서리)과 무기에 세트가 없는 모양을 흉내 냈다.
 const ids = {
@@ -30,7 +36,8 @@ const ids = {
   rare: 'e'.repeat(32),
   oath: 'f'.repeat(32),
   armor: '1'.repeat(32),
-  craftedOath: '2'.repeat(32)
+  craftedOath: '2'.repeat(32),
+  legendaryOath: '3'.repeat(32)
 }
 const setItemId = '9'.repeat(32)
 const details: Record<string, Record<string, unknown>> = {
@@ -89,6 +96,11 @@ const details: Record<string, Record<string, unknown>> = {
     setItemName: '합성 세트'
   }
 }
+details[ids.legendaryOath] = {
+  ...details[ids.craftedOath],
+  itemId: ids.legendaryOath,
+  itemRarity: '레전더리'
+}
 const emptyEntry = (itemId: string): ItemDictionaryEntry => ({
   itemId,
   availableLevel: null,
@@ -121,25 +133,31 @@ function acquisition(code: number, itemId: string, itemRarity: string): Timeline
 // 저장 함수와 같은 결과를 메모리에 흉내 낸 fake이며 DB를 쓰지 않는다.
 function memoryTimeline() {
   const replaced: TimelineRange[] = []
+  const stored: StoredTimeline[] = []
+  const failures: TimelineSyncFailure[] = []
   let successes = 0
   const store: TimelineSyncRepository = {
     readSyncState: async () => syncedState,
-    replaceRange: async (_character, range) => {
+    replaceRange: async (_character, range, timeline) => {
       replaced.push(range)
+      stored.push(timeline)
     },
     recordActive: async () => undefined,
     recordSuccess: async () => {
       successes++
     },
-    recordFailure: async () => assert.fail('동기화 실패가 기록되면 안 된다')
+    recordFailure: async (_character, failure) => {
+      failures.push(failure)
+    }
   }
 
-  return { store, replaced, successes: () => successes }
+  return { store, replaced, stored, failures, successes: () => successes }
 }
 
 function memoryDictionary(initial: readonly ItemDictionaryEntry[] = []) {
   const entries = new Map(initial.map((entry) => [entry.itemId, entry]))
   const repository: ItemDictionaryRepository = {
+    read: async (itemIds) => itemIds.flatMap((itemId) => entries.get(itemId) ?? []),
     readUnlistedItemIds: async (itemIds) => itemIds.filter((itemId) => !entries.has(itemId)),
     record: async (recorded) => {
       for (const entry of recorded) {
@@ -237,6 +255,7 @@ test(SAVES_UNLISTED_ITEMS, async () => {
     setItemName: '합성 세트'
   })
   assert.equal(dictionary.entries.has(ids.rare), false)
+  assert.deepEqual(timeline.failures, [])
 })
 
 test(SKIPS_LISTED_ITEMS, async () => {
@@ -270,7 +289,46 @@ test(KEEPS_MISSING_ROWS, async () => {
   assert.deepEqual(dictionary.entries.get(ids.missing), emptyEntry(ids.missing))
 })
 
-test(SYNC_SURVIVES_FAILURE, async () => {
+test(STORES_COUNTS_WITH_DICTIONARY, async () => {
+  const timeline = memoryTimeline()
+  const dictionary = memoryDictionary()
+  const neople = neopleItems()
+  const occurredAt = new Date('2026-11-18T11:00:00+09:00')
+  const inputs: TimelineInputs = {
+    events: [],
+    items: [
+      acquisition(502, ids.armor, '레전더리'),
+      acquisition(502, ids.armor, '레전더리'),
+      acquisition(504, ids.title, '레전더리'),
+      acquisition(554, ids.craftedOath, '언커먼'),
+      acquisition(554, ids.legendaryOath, '레어'),
+      acquisition(554, ids.oath, '레어')
+    ]
+  }
+
+  await syncService(
+    timeline.store,
+    inputs,
+    new ItemDictionaryService(dictionary.repository, neople.fetchItemDetails)
+  ).sync(character, unexpectedFailure)
+
+  const [stored] = timeline.stored
+  assert.ok(stored)
+  assert.deepEqual(
+    stored.items.map(({ itemId }) => itemId),
+    [ids.craftedOath, ids.oath]
+  )
+  assert.deepEqual(
+    stored.counts.toSorted((a, b) => a.code - b.code || a.equipmentLevel - b.equipmentLevel),
+    [
+      { code: 502, occurredAt, itemRarity: '레전더리', equipmentLevel: 115, count: 2 },
+      { code: 504, occurredAt, itemRarity: '레전더리', equipmentLevel: 1, count: 1 },
+      { code: 554, occurredAt, itemRarity: '레전더리', equipmentLevel: 0, count: 1 }
+    ]
+  )
+})
+
+test(SYNC_FAILS_WITHOUT_DICTIONARY, async () => {
   const timeline = memoryTimeline()
   const dictionary = memoryDictionary()
   let reports = 0
@@ -286,8 +344,9 @@ test(SYNC_SURVIVES_FAILURE, async () => {
     reports++
   })
 
-  assert.equal(timeline.replaced.length, 1)
-  assert.equal(timeline.successes(), 1)
+  assert.deepEqual(timeline.replaced, [])
+  assert.equal(timeline.successes(), 0)
+  assert.deepEqual(timeline.failures, ['item-dictionary'])
   assert.equal(reports, 1)
   assert.equal(dictionary.entries.size, 0)
 })

@@ -5,6 +5,8 @@ import {
   ACQUISITION_CODES,
   type TimelineClear,
   type TimelineEnhancement,
+  acquisitionRarity,
+  isNamedAcquisition,
   toSeasonTimelineStart
 } from '@dfragon/server-core/domain/character-timeline/index.js'
 import {
@@ -195,6 +197,7 @@ export type ActivityItemDictionary = ReadonlyMap<string, ItemDictionaryEntry>
 export type ActivityRecords = {
   clears: readonly TimelineClear[]
   items: readonly ActivityItem[]
+  counts: readonly ActivityItemCount[]
   itemDictionary: ActivityItemDictionary
 }
 
@@ -204,10 +207,23 @@ export type ActivityDayRange = {
   endsAt: Date
 }
 
+export type ActivityItemCount = {
+  code: number
+  occurredAt: Date
+  itemRarity: string
+  equipmentLevel: number
+  count: number
+}
+
 export type ActivityDayItem = {
   at: string
   name: string | null
   rarity: ItemRarityName
+}
+
+export type ActivityDayRarityCount = {
+  rarity: ItemRarityName
+  count: number
 }
 
 export type ActivityDayOath = {
@@ -228,7 +244,9 @@ export type ActivityDayDetail = {
   raids: RaidCount[]
   legions: NameCount[]
   items: ActivityDayItem[]
+  itemCounts: ActivityDayRarityCount[]
   oaths: ActivityDayOath[]
+  oathCounts: ActivityDayRarityCount[]
   enhancements: ActivityDayEnhancement[]
 }
 
@@ -320,7 +338,7 @@ function isSplitRarityName(name: string | null): name is SplitRarityName {
   return name !== null && Object.hasOwn(SPLIT_RARITIES, name)
 }
 
-function toLegacyAcquisition({ code, itemRarity }: ActivityItem): Acquisition | undefined {
+function toLegacyAcquisition(code: number, itemRarity: string | null): Acquisition | undefined {
   if (!ITEM_CODES.has(code) || itemRarity === null || !isItemRarityName(itemRarity)) {
     return undefined
   }
@@ -338,19 +356,12 @@ function isSeasonEquipmentItem(
   return isSeasonEquipment(entry, equipmentLevel)
 }
 
-function toAcquisition(
-  seasonId: number,
-  row: ActivityItem,
-  itemDictionary: ActivityItemDictionary
+// 갯수로 둔 획득은 저장할 때 사전의 장비 레벨을 함께 두어, 아이템별 행과 같은 기준으로 가른다.
+function toSplitAcquisition(
+  code: number,
+  itemRarity: string | null,
+  isSeasonEquipment: () => boolean
 ): Acquisition | undefined {
-  const equipmentLevel = seasonEquipmentLevel(seasonId)
-
-  if (equipmentLevel === undefined) {
-    return toLegacyAcquisition(row)
-  }
-
-  const { code, itemRarity } = row
-
   if (!isSplitRarityName(itemRarity)) {
     return undefined
   }
@@ -359,11 +370,38 @@ function toAcquisition(
     return { kind: 'oath', rarityName: itemRarity }
   }
 
-  if (EQUIPMENT_CODES.has(code) && isSeasonEquipmentItem(row, itemDictionary, equipmentLevel)) {
+  if (EQUIPMENT_CODES.has(code) && isSeasonEquipment()) {
     return { kind: 'item', rarityName: itemRarity }
   }
 
   return undefined
+}
+
+function toAcquisition(
+  seasonId: number,
+  row: ActivityItem,
+  itemDictionary: ActivityItemDictionary
+): Acquisition | undefined {
+  const equipmentLevel = seasonEquipmentLevel(seasonId)
+  const itemRarity = acquisitionRarity(row, itemDictionary)
+
+  if (equipmentLevel === undefined) {
+    return toLegacyAcquisition(row.code, itemRarity)
+  }
+
+  return toSplitAcquisition(row.code, itemRarity, () =>
+    isSeasonEquipmentItem(row, itemDictionary, equipmentLevel)
+  )
+}
+
+function toCountedAcquisition(seasonId: number, row: ActivityItemCount): Acquisition | undefined {
+  const equipmentLevel = seasonEquipmentLevel(seasonId)
+
+  if (equipmentLevel === undefined) {
+    return toLegacyAcquisition(row.code, row.itemRarity)
+  }
+
+  return toSplitAcquisition(row.code, row.itemRarity, () => row.equipmentLevel === equipmentLevel)
 }
 
 function usedTicket({ data }: ActivityItem): boolean {
@@ -519,22 +557,33 @@ export function toSeasonActivity(
     }
   }
 
-  for (const row of records.items.filter(inSeason)) {
-    const acquisition = toAcquisition(season.id, row, records.itemDictionary)
+  const countAcquisition = (
+    acquisition: Acquisition | undefined,
+    occurredAt: Date,
+    count: number
+  ): void => {
     if (acquisition?.kind === 'item') {
       const rarity = ITEM_RARITIES[acquisition.rarityName]
-      const day = dayOf(row.occurredAt)
-      items[rarity]++
-      day.item++
+      const day = dayOf(occurredAt)
+      items[rarity] += count
+      day.item += count
       day.primeval ||= rarity === 'primeval'
       day.mythic ||= rarity === 'mythic'
     } else if (acquisition?.kind === 'oath') {
       const rarity = SPLIT_RARITIES[acquisition.rarityName]
-      const day = dayOf(row.occurredAt)
-      oaths[rarity]++
-      day.oath++
+      const day = dayOf(occurredAt)
+      oaths[rarity] += count
+      day.oath += count
       day.oathPrimeval ||= rarity === 'primeval'
     }
+  }
+
+  for (const row of records.counts.filter(inSeason)) {
+    countAcquisition(toCountedAcquisition(season.id, row), row.occurredAt, row.count)
+  }
+
+  for (const row of records.items.filter(inSeason)) {
+    countAcquisition(toAcquisition(season.id, row, records.itemDictionary), row.occurredAt, 1)
 
     const ticket = usedTicket(row)
     for (const attempt of row.enhancements) {
@@ -589,6 +638,14 @@ export function toActivityDayRange(date: string): ActivityDayRange | undefined {
   return { date, startsAt, endsAt }
 }
 
+function toRarityCounts(counts: ReadonlyMap<ItemRarityName, number>): ActivityDayRarityCount[] {
+  const order = Object.keys(ITEM_RARITIES)
+
+  return [...counts]
+    .map(([rarity, count]) => ({ rarity, count }))
+    .sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity))
+}
+
 function formatActivityTime(occurredAt: Date): string {
   return formatSeoulTime(occurredAt, ACTIVITY_TIME_PATTERN)
 }
@@ -613,12 +670,29 @@ export function toActivityDayDetail(
     .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
   const items: ActivityDayItem[] = []
   const oaths: ActivityDayOath[] = []
+  const itemCounts = new Map<ItemRarityName, number>()
+  const oathCounts = new Map<ItemRarityName, number>()
+  const countAcquisition = ({ kind, rarityName }: Acquisition, count: number): void => {
+    const counts = kind === 'item' ? itemCounts : oathCounts
+    counts.set(rarityName, (counts.get(rarityName) ?? 0) + count)
+  }
+
+  for (const row of records.counts.filter(onDay)) {
+    const acquisition = toCountedAcquisition(seasonId, row)
+
+    if (acquisition !== undefined) {
+      countAcquisition(acquisition, row.count)
+    }
+  }
 
   for (const row of rows) {
     const acquisition = toAcquisition(seasonId, row, records.itemDictionary)
     const at = formatActivityTime(row.occurredAt)
 
-    if (acquisition?.kind === 'item') {
+    // 갯수만 저장하는 등급이 정리 전 행으로 남아 있어도 갯수 저장분과 같게 보인다.
+    if (acquisition !== undefined && !isNamedAcquisition(row.occurredAt, acquisition.rarityName)) {
+      countAcquisition(acquisition, 1)
+    } else if (acquisition?.kind === 'item') {
       items.push({ at, name: row.itemName, rarity: acquisition.rarityName })
     } else if (acquisition?.kind === 'oath') {
       oaths.push({ at, name: row.itemName, rarity: acquisition.rarityName })
@@ -634,15 +708,29 @@ export function toActivityDayDetail(
     })
   const raids = toNameCounts(raidCounts, RAID_RELEASE_ORDER)
   const legions = toNameCounts(legionCounts, LEGION_RELEASE_ORDER)
+  const itemRarityCounts = toRarityCounts(itemCounts)
+  const oathRarityCounts = toRarityCounts(oathCounts)
 
-  return { date: day.date, raids, legions, items, oaths, enhancements }
+  return {
+    date: day.date,
+    raids,
+    legions,
+    items,
+    itemCounts: itemRarityCounts,
+    oaths,
+    oathCounts: oathRarityCounts,
+    enhancements
+  }
 }
 
 export function toSeasonDays(seasonId: number, records: ActivityRecords): ActivityDayDetail[] {
-  const days = new Map<string, { clears: TimelineClear[]; items: ActivityItem[] }>()
+  const days = new Map<
+    string,
+    { clears: TimelineClear[]; items: ActivityItem[]; counts: ActivityItemCount[] }
+  >()
   const recordsFor = (occurredAt: Date) => {
     const date = formatResetDate(occurredAt)
-    const dayRecords = days.get(date) ?? { clears: [], items: [] }
+    const dayRecords = days.get(date) ?? { clears: [], items: [], counts: [] }
     days.set(date, dayRecords)
 
     return dayRecords
@@ -652,6 +740,9 @@ export function toSeasonDays(seasonId: number, records: ActivityRecords): Activi
   }
   for (const item of records.items) {
     recordsFor(item.occurredAt).items.push(item)
+  }
+  for (const count of records.counts) {
+    recordsFor(count.occurredAt).counts.push(count)
   }
 
   return [...days.entries()]
@@ -669,7 +760,9 @@ export function toSeasonDays(seasonId: number, records: ActivityRecords): Activi
         detail.raids.length +
           detail.legions.length +
           detail.items.length +
+          detail.itemCounts.length +
           detail.oaths.length +
+          detail.oathCounts.length +
           detail.enhancements.length ===
         0
       if (isEmpty) {

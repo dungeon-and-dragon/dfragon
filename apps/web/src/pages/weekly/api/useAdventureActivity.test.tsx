@@ -179,8 +179,10 @@ it('모험단 이름과 시즌 번호를 경로에 담아 그 시즌의 하루 �
         date: '2026-07-18',
         raids: [{ name: '합성 레이드', count: 2, hard: 0, normal: 2 }],
         legions: [],
-        items: [{ at: '2026-07-18T09:58:00+09:00', name: '합성 아이템', rarity: '레전더리' }],
+        items: [{ at: '2026-07-18T09:58:00+09:00', name: '합성 아이템', rarity: '태초' }],
+        itemCounts: [{ rarity: '레전더리', count: 3 }],
         oaths: [{ at: '2026-07-18T09:59:00+09:00', name: '합성 서약', rarity: '태초' }],
+        oathCounts: [],
         enhancements: [
           { at: '2026-07-18T10:02:00+09:00', kind: 'amplify', target: 10, success: true }
         ]
@@ -194,6 +196,23 @@ it('모험단 이름과 시즌 번호를 경로에 담아 그 시즌의 하루 �
     value: seasonDays.days
   })
   expect(requested).toEqual([`GET ${ADVENTURE_URL}/activity/seasons/12/days`])
+})
+
+it('갯수를 보내기 전의 API가 준 하루 상세는 빈 갯수 목록으로 받는다', async () => {
+  const day = {
+    date: '2026-07-18',
+    raids: [],
+    legions: [],
+    items: [{ at: '2026-07-18T09:58:00+09:00', name: '합성 아이템', rarity: '레전더리' }],
+    oaths: [],
+    enhancements: []
+  }
+  respond(ADVENTURE_SEASON_DAYS_URL, { season: 12, days: [day] })
+
+  await expect(settle(() => useAdventureActivitySeasonDays('합성 모험단/1', 12))).resolves.toEqual({
+    status: 'success',
+    value: [{ ...day, itemCounts: [], oathCounts: [] }]
+  })
 })
 
 it('옛 시즌 받기는 시즌 번호를 경로에 담아 POST로 요청하고, 받은 시즌 상태를 받아 둔 시즌 활동에 넣는다', async () => {

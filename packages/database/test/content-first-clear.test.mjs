@@ -46,9 +46,9 @@ async function runMigration(client, name) {
   }
 }
 
-async function runMigrationsBefore(client, until) {
+async function runMigrations(client, until) {
   const names = (await readdir(migrationsDirectory, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory() && entry.name < until)
+    .filter((entry) => entry.isDirectory() && (until === undefined || entry.name < until))
     .map(({ name }) => name)
     .toSorted()
 
@@ -106,7 +106,7 @@ test('migration이 레이드, 레기온 이름마다 클리어와 선발대 기�
 
   const client = connect(database)
   t.after(() => client.$disconnect())
-  await runMigrationsBefore(client, newMigration)
+  await runMigrations(client, newMigration)
   await client.timelineEvent.createMany({ data: events })
   await runMigration(client, newMigration)
 
@@ -130,7 +130,7 @@ test('종류는 레이드와 레기온만 받고 같은 종류, 이름은 한 �
 
   const client = connect(database)
   t.after(() => client.$disconnect())
-  await runMigrationsBefore(client, newMigration)
+  await runMigrations(client, newMigration)
   await runMigration(client, newMigration)
 
   const insert = (kind, name) =>
@@ -153,8 +153,8 @@ test('타임라인 구간을 저장하면 처음 보는 이름은 그 기록 시
 
   const client = connect(database)
   t.after(() => client.$disconnect())
-  await runMigrationsBefore(client, newMigration)
-  await runMigration(client, newMigration)
+  // 구간 저장은 뒤 migration이 더한 열과 테이블에도 쓰므로 모든 migration을 적용한다.
+  await runMigrations(client)
 
   const clear = (code, time, raidName, data = {}) => {
     const occurredAt = at(time)
@@ -179,6 +179,7 @@ test('타임라인 구간을 저장하면 처음 보는 이름은 그 기록 시
       clear(201, '2026-11-20T10:00:00', '합성 새 레이드'),
       clear(209, '2026-11-20T11:00:00', null, { regionName: '합성 새 레기온' })
     ],
+    [],
     []
   )
   assert.deepEqual(await firstClears(), [
@@ -194,6 +195,7 @@ test('타임라인 구간을 저장하면 처음 보는 이름은 그 기록 시
       clear(201, '2026-11-21T10:00:00', '합성 새 레이드'),
       clear(209, '2026-11-19T11:00:00', null, { regionName: '합성 새 레기온' })
     ],
+    [],
     []
   )
   assert.deepEqual(await firstClears(), [
@@ -210,6 +212,7 @@ test('타임라인 구간을 저장하면 처음 보는 이름은 그 기록 시
     11,
     oldSeason,
     [clear(210, '2026-03-27T10:00:00', '합성 새 레이드')],
+    [],
     []
   )
   assert.deepEqual(await firstClears(), [

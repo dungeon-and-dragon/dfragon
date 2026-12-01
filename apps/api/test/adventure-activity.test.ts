@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import type {
+  CharacterTimelineItemCountRow,
   CharacterTimelineItemRow,
   DatabaseClient,
   ItemDictionaryEntry,
@@ -89,7 +90,22 @@ const enhancement = (
 ) => item(code, time, '에픽', { before, after, result, safe: false, ticket })
 // 운영 DB의 data.ticket은 객체지만 안의 키는 확인하지 못해 합성 키를 쓴다.
 const ticketItem = (name: string) => ({ name })
-const noRecords = { clears: [], items: [], itemDictionary: [] }
+const noRecords = { clears: [], items: [], counts: [], itemDictionary: [] }
+const countRow = (
+  time: string,
+  itemRarity: string,
+  count: number,
+  code = 505,
+  equipmentLevel = 0
+): CharacterTimelineItemCountRow => ({
+  serverId: 'cain',
+  characterId: 'synthetic',
+  code,
+  occurredAt: at(time),
+  itemRarity,
+  equipmentLevel,
+  count
+})
 const toSeasonActivity = (
   range: ActivitySeasonRange,
   records: Parameters<typeof parseSeasonActivity>[1],
@@ -556,14 +572,17 @@ test('시즌 10은 아이템 사전의 115레벨 장비만 아이템으로, 레�
   )
 })
 
-test('시즌 10 하루 상세는 115레벨 장비를 items에, 레전더리 이상 서약을 oaths에 두고 그날의 수와 같다', () => {
+const countTotal = (counts: readonly { count: number }[]) =>
+  counts.reduce((total, { count }) => total + count, 0)
+
+test('시즌 10 하루 상세는 115레벨 장비를 items에, 레전더리 이상 서약을 oaths에 두고 갯수 줄과 합치면 그날의 수와 같다', () => {
   const { days } = toSeasonActivity(zhongtian, splitRecords)
 
   for (const { date, item, oath } of days) {
     const detail = toActivityDayDetail(zhongtian.id, day(date), splitRecords)
 
-    assert.equal(detail.items.length, item, date)
-    assert.equal(detail.oaths.length, oath, date)
+    assert.equal(detail.items.length + countTotal(detail.itemCounts), item, date)
+    assert.equal(detail.oaths.length + countTotal(detail.oathCounts), oath, date)
   }
 
   const itemDay = toActivityDayDetail(zhongtian.id, day('2026-07-18'), splitRecords)
@@ -574,9 +593,28 @@ test('시즌 10 하루 상세는 115레벨 장비를 items에, 레전더리 이�
   const oathDay = toActivityDayDetail(zhongtian.id, day('2026-07-19'), splitRecords)
   assert.deepEqual(oathDay.oaths, [
     { at: '2026-07-19T12:00:00+09:00', name: 'oath-primeval', rarity: '태초' },
-    { at: '2026-07-19T12:01:00+09:00', name: 'oath-legendary', rarity: '레전더리' },
     { at: '2026-07-19T12:04:00+09:00', name: 'oath-epic', rarity: '에픽' }
   ])
+  assert.deepEqual(oathDay.oathCounts, [{ rarity: '레전더리', count: 1 }])
+})
+
+test('저장한 갯수도 시즌 10은 장비 레벨이 115인 장비와 서약만, 시즌 9는 등급만 보고 세어 그날의 수에 더한다', () => {
+  const counts = [
+    countRow('2026-07-18T12:00:00', '레전더리', 3, 505, 115),
+    countRow('2026-07-18T12:01:00', '레전더리', 2, 505, 105),
+    countRow('2026-07-18T12:02:00', '레전더리', 4, 556),
+    countRow('2026-07-18T12:03:00', '레어', 5, 505, 115)
+  ]
+  const zhongtianDays = toSeasonActivity(zhongtian, { ...noRecords, counts })
+  const legacyDays = toSeasonActivity(legacySeason, { ...noRecords, counts })
+
+  assert.deepEqual(zhongtianDays.summary.items, { legendary: 3, epic: 0, primeval: 0, mythic: 0 })
+  assert.deepEqual(zhongtianDays.summary.oaths, { legendary: 4, epic: 0, primeval: 0 })
+  assert.deepEqual(
+    zhongtianDays.days.map(({ date, item, oath }) => ({ date, item, oath })),
+    [{ date: '2026-07-18', item: 3, oath: 4 }]
+  )
+  assert.deepEqual(legacyDays.summary.items, { legendary: 9, epic: 0, primeval: 0, mythic: 0 })
 })
 
 test('시즌 9는 같은 행을 등급만 보고 세고 서약 필드는 0, false, 빈 목록이다', () => {
@@ -773,7 +811,7 @@ test('하루 상세의 아이템과 강화는 캐릭터와 들어온 순서에 �
     items: [
       { ...acquisition('2026-07-18T21:00:00', '에픽'), characterId: 'b' },
       enhancement(401, '2026-07-19T01:30:00', 11, 12, false),
-      acquisition('2026-07-18T09:58:00', '레전더리'),
+      acquisition('2026-07-18T09:58:00', '태초'),
       { ...enhancement(402, '2026-07-18T10:00:00', 9, 10, true), characterId: 'b' },
       acquisition('2026-07-19T02:00:00', '에픽')
     ]
@@ -789,8 +827,8 @@ test('하루 상세의 아이템과 강화는 캐릭터와 들어온 순서에 �
   )
 })
 
-test('시즌 5~9의 하루 상세 아이템은 획득 코드의 레전더리, 에픽, 태초, 신화만 등급 이름과 함께 주고 서약은 빈 목록이다', () => {
-  const { items, oaths } = dayDetail({
+test('시즌 5~9의 하루 상세는 획득 코드의 에픽, 태초, 신화를 등급 이름과 함께, 레전더리를 갯수로 주고 서약은 빈 목록이다', () => {
+  const { items, itemCounts, oaths, oathCounts } = dayDetail({
     items: [
       { ...acquisition('2026-07-18T12:00:00', '레전더리'), itemName: '한계 : 선명한 광휘 결정' },
       acquisition('2026-07-18T12:01:00', '에픽'),
@@ -803,11 +841,31 @@ test('시즌 5~9의 하루 상세 아이템은 획득 코드의 레전더리, �
   })
 
   assert.deepEqual(oaths, [])
+  assert.deepEqual(oathCounts, [])
   assert.deepEqual(items, [
-    { at: '2026-07-18T12:00:00+09:00', name: '한계 : 선명한 광휘 결정', rarity: '레전더리' },
     { at: '2026-07-18T12:01:00+09:00', name: null, rarity: '에픽' },
     { at: '2026-07-18T12:02:00+09:00', name: null, rarity: '태초' },
     { at: '2026-07-18T12:03:00+09:00', name: null, rarity: '신화' }
+  ])
+  assert.deepEqual(itemCounts, [{ rarity: '레전더리', count: 1 }])
+})
+
+test('선계 에픽은 아이템별 행이 남아 있어도 저장한 갯수와 합쳐 하루 상세의 갯수로 준다', () => {
+  const selected = toActivityDayDetail(legacySeason.id, day('2024-07-18'), {
+    ...noRecords,
+    items: [acquisition('2024-07-18T12:00:00', '에픽'), acquisition('2024-07-18T12:01:00', '태초')],
+    counts: [
+      countRow('2024-07-18T12:02:00', '에픽', 2),
+      countRow('2024-07-18T12:03:00', '레전더리', 3)
+    ]
+  })
+
+  assert.deepEqual(selected.items, [
+    { at: '2024-07-18T12:01:00+09:00', name: null, rarity: '태초' }
+  ])
+  assert.deepEqual(selected.itemCounts, [
+    { rarity: '레전더리', count: 3 },
+    { rarity: '에픽', count: 3 }
   ])
 })
 
@@ -845,9 +903,11 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
     enhancement(402, '2026-07-18T06:01:00', 9, 10, true),
     { ...acquisition('2026-07-18T05:58:00', '에픽'), itemId: 'armor', itemName: '합성 아이템' }
   ]
+  const counts = [countRow('2026-07-18T07:00:00', '레전더리', 2, 505, 115)]
   const dictionary = [dictionaryEntry('armor', 115, '방어구')]
   let eventQueries = 0
   let itemQueries = 0
+  let countQueries = 0
   let dictionaryQueries = 0
   let backfillComplete = false
   const filter = <T extends { occurredAt: Date }>(
@@ -907,6 +967,13 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
         return filter(items, args)
       }
     },
+    timelineItemCount: {
+      findMany: async (args: Parameters<typeof filter>[1]) => {
+        countQueries++
+
+        return filter(counts, args)
+      }
+    },
     item: {
       findMany: async (args: { where: { itemId: { in: string[] } } }) => {
         dictionaryQueries++
@@ -937,7 +1004,9 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
     ],
     legions: [],
     items: [{ at: '2026-07-18T05:58:00+09:00', name: '합성 아이템', rarity: '에픽' }],
+    itemCounts: [],
     oaths: [],
+    oathCounts: [],
     enhancements: []
   })
   assert.deepEqual(result.days[1], {
@@ -945,10 +1014,12 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
     raids: [],
     legions: [{ name: '아포칼립스', count: 1 }],
     items: [],
+    itemCounts: [{ rarity: '레전더리', count: 2 }],
     oaths: [],
+    oathCounts: [],
     enhancements: [{ at: '2026-07-18T06:01:00+09:00', kind: 'amplify', target: 10, success: true }]
   })
-  assert.deepEqual([eventQueries, itemQueries, dictionaryQueries], [1, 1, 1])
+  assert.deepEqual([eventQueries, itemQueries, countQueries, dictionaryQueries], [1, 1, 1, 1])
   assert.deepEqual(await readAdventureSeasonDays(client, '합성', 9, now), { season: 9, days: [] })
   backfillComplete = true
   assert.deepEqual(

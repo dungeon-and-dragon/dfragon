@@ -6,6 +6,7 @@ export {
 export type {
   ActivityDayEnhancement,
   ActivityDayItem,
+  ActivityDayRarityCount,
   ActivitySeason,
   ActivitySummary,
   AdventureActivity,

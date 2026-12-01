@@ -1,8 +1,13 @@
-import type { ActivityDayItem } from '#entities/adventure-guild'
+import type { ActivityDayItem, ActivityDayRarityCount } from '#entities/adventure-guild'
 
 export type DayItemRow =
   | Readonly<{ kind: 'item'; item: ActivityDayItem }>
   | Readonly<{ kind: 'count'; rarity: string; count: number }>
+
+export type DayItems = Readonly<{
+  items: readonly ActivityDayItem[]
+  counts: readonly ActivityDayRarityCount[]
+}>
 
 export type DayItemGroups = Readonly<{
   items: readonly DayItemRow[]
@@ -18,9 +23,16 @@ function itemRow(item: ActivityDayItem): DayItemRow {
   return { kind: 'item', item }
 }
 
-function countRows(items: readonly ActivityDayItem[], rarities: readonly string[]): DayItemRow[] {
+function countOf({ items, counts }: DayItems, rarity: string): number {
+  const named = items.filter((item) => item.rarity === rarity).length
+  const counted = counts.find((count) => count.rarity === rarity)?.count ?? 0
+
+  return named + counted
+}
+
+function countRows(day: DayItems, rarities: readonly string[]): DayItemRow[] {
   return rarities.flatMap((rarity): DayItemRow[] => {
-    const count = items.filter((item) => item.rarity === rarity).length
+    const count = countOf(day, rarity)
     if (count === 0) {
       return []
     }
@@ -29,28 +41,31 @@ function countRows(items: readonly ActivityDayItem[], rarities: readonly string[
   })
 }
 
-function namedRows(items: readonly ActivityDayItem[]): DayItemRow[] {
+function allRows({ items, counts }: DayItems): DayItemRow[] {
+  return [...items.map(itemRow), ...countRows({ items: [], counts }, COUNTED_RARITIES)]
+}
+
+function namedRows(day: DayItems): DayItemRow[] {
   const named = NAMED_RARITIES.flatMap((rarity) =>
-    items.filter((item) => item.rarity === rarity).map(itemRow)
+    day.items.filter((item) => item.rarity === rarity).map(itemRow)
   )
 
-  return [...named, ...countRows(items, COUNTED_RARITIES)]
+  return [...named, ...countRows(day, COUNTED_RARITIES)]
 }
 
 function rowCount({ items, oaths }: DayItemGroups): number {
   return items.length + oaths.length
 }
 
-// 장비와 서약은 시간순으로 들어온다. 두 묶음의 줄을 합쳐 8줄을 넘는지 보고, 두 묶음을 같은 단계로 줄인다.
-export function dayItemGroups(
-  items: readonly ActivityDayItem[],
-  oaths: readonly ActivityDayItem[]
-): DayItemGroups {
-  if (items.length + oaths.length <= MAX_DAY_ITEM_ROWS) {
-    const itemRows = items.map(itemRow)
-    const oathRows = oaths.map(itemRow)
+// 장비와 서약은 시간순으로 들어오고, 갯수만 저장한 등급은 늘 개수 줄로 둔다.
+// 두 묶음의 줄을 합쳐 8줄을 넘는지 보고, 두 묶음을 같은 단계로 줄인다.
+export function dayItemGroups(items: DayItems, oaths: DayItems): DayItemGroups {
+  const allItems = allRows(items)
+  const allOaths = allRows(oaths)
+  const all = { items: allItems, oaths: allOaths }
 
-    return { items: itemRows, oaths: oathRows }
+  if (rowCount(all) <= MAX_DAY_ITEM_ROWS) {
+    return all
   }
 
   const namedItems = namedRows(items)

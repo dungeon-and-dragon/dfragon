@@ -74,12 +74,17 @@ const dayItem = z.object({
   rarity: z.string()
 })
 
+// 갯수를 보내기 전의 API와도 호환하도록 없으면 빈 목록으로 받는다.
+const rarityCounts = z.array(z.object({ rarity: z.string(), count })).default([])
+
 const adventureActivityDaySchema = z.object({
   date: z.iso.date(),
   raids: z.array(raidCount),
   legions: z.array(nameCount),
   items: z.array(dayItem),
+  itemCounts: rarityCounts,
   oaths: z.array(dayItem),
+  oathCounts: rarityCounts,
   enhancements: z.array(
     z.object({
       at: z.iso.datetime({ offset: true }),
@@ -99,4 +104,5 @@ export const adventureActivitySeasonDaysSchema = z.object({
 
 export type AdventureActivitySeasonDays = z.infer<typeof adventureActivitySeasonDaysSchema>
 export type ActivityDayItem = AdventureActivityDay['items'][number]
+export type ActivityDayRarityCount = AdventureActivityDay['itemCounts'][number]
 export type ActivityDayEnhancement = AdventureActivityDay['enhancements'][number]

@@ -15,6 +15,7 @@ const ADDS_IN = '초월 in은 받은 캐릭터의 칸에 1을 더한다'
 const KEEPS_UPGRADE = '같은 칸에 획득 뒤 511 기록이 와도 개수는 1이다'
 const FILLS_UPGRADE = '가진 것이 없던 칸에 511 기록이 오면 개수는 1이다'
 const SKIPS_NON_SET = '사전에 없는 itemId, 칭호, 융합석, 무기, 105레벨 장비의 기록은 없다'
+const SKIPS_LEGENDARY = '레전더리 장비와 서약은 아이템별로 저장하지 않아 보유에 없다'
 const USES_DICTIONARY_RARITY =
   '554 기록으로 얻은 서약은 사전의 등급으로 나오고, 본체와 결정이 kind로 갈린다'
 const SPLITS_SERVERS =
@@ -60,7 +61,9 @@ const ids = {
   uniqueTop: '9'.repeat(32),
   goldenTop: '0'.repeat(32),
   uniqueOath: 'g'.repeat(32),
-  uniqueCrystal: 'h'.repeat(32)
+  uniqueCrystal: 'h'.repeat(32),
+  legendaryTop: 'i'.repeat(32),
+  legendaryCrystal: 'j'.repeat(32)
 }
 
 function entry(
@@ -84,6 +87,12 @@ const dictionary = new Map(
     entry(ids.top, {}),
     entry(ids.fusedTop, {}),
     entry(ids.topPrimeval, { itemRarity: '태초' }),
+    entry(ids.legendaryTop, { itemRarity: '레전더리' }),
+    entry(ids.legendaryCrystal, {
+      itemType: '서약결정',
+      itemTypeDetail: '서약결정',
+      itemRarity: '레전더리'
+    }),
     entry(ids.ring, { itemType: '액세서리', itemTypeDetail: '반지' }),
     entry(ids.purifyTop, { setItemId: purify, setItemName: '정화 세트' }),
     entry(ids.goldenTop, { setItemId: golden, setItemName: '황금향 세트' }),
@@ -122,7 +131,7 @@ const dictionary = new Map(
     entry(ids.uniqueCrystal, {
       itemType: '서약결정',
       itemTypeDetail: '서약결정',
-      itemRarity: '레전더리',
+      itemRarity: '태초',
       setItemId: null,
       setItemName: null
     })
@@ -209,6 +218,20 @@ test(SKIPS_NON_SET, () => {
   ])
 
   assert.deepEqual(holdings.equipment, [])
+  assert.deepEqual(holdings.oaths, [])
+})
+
+test(SKIPS_LEGENDARY, () => {
+  const holdings = firstCharacter([
+    record(505, ids.legendaryTop),
+    record(552, ids.legendaryCrystal),
+    record(505, ids.top)
+  ])
+
+  assert.deepEqual(
+    holdings.equipment.map(({ itemId, rarity }) => [itemId, rarity]),
+    [[ids.top, '에픽']]
+  )
   assert.deepEqual(holdings.oaths, [])
 })
 
@@ -340,7 +363,7 @@ test(GROUPS_UNIQUE_OATHS, () => {
       count
     ]),
     [
-      ['unique', 'crystal', '레전더리', 2],
+      ['unique', 'crystal', '태초', 2],
       ['unique', 'oath', '에픽', 1]
     ]
   )

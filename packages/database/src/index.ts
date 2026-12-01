@@ -360,6 +360,7 @@ export type {
 } from './skill-style.js'
 export {
   readCharactersTimelineEvents,
+  readCharactersTimelineItemCounts,
   readCharactersTimelineItems,
   readEnhancementBackfilledUntil,
   readRecentTimelineEvents,
@@ -379,6 +380,7 @@ export {
 } from './timeline.js'
 export type {
   CharacterTimelineEventRow,
+  CharacterTimelineItemCountRow,
   CharacterTimelineItemRow,
   RecentTimelineEventQuery,
   RecentTimelineEventRow,
@@ -388,6 +390,7 @@ export type {
   TimelineCharacter,
   TimelineEventInput,
   TimelineEventRow,
+  TimelineItemCountInput,
   TimelineItemInput,
   TimelineItemCursor,
   TimelineItemRow,

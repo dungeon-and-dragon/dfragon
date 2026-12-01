@@ -54,6 +54,8 @@ function memoryStore(initial?: SeasonBackfillState) {
   return { store, replaced, state: () => current }
 }
 
+const noItemDictionary = { lookup: async () => new Map() }
+
 function job(seasonId: number): SeasonBackfillJob {
   return { character, seasonId, range: seasonRange(seasonId) }
 }
@@ -67,7 +69,7 @@ test('처음 받으면 시즌 구간을 앞 구간부터 빈틈없이 모든 코
     return { events: [], items: [] }
   }
 
-  await new SeasonBackfillService(fresh.store, fetchTimeline).backfill(job(5))
+  await new SeasonBackfillService(fresh.store, fetchTimeline, noItemDictionary).backfill(job(5))
 
   assert.deepEqual(fresh.replaced, requested)
   assert.equal(requested.length, 4)
@@ -89,7 +91,7 @@ test('받은 위치가 있으면 그다음 분부터 이어 받고, 끝까지 �
     return { events: [], items: [] }
   }
 
-  await new SeasonBackfillService(resumed.store, fetchTimeline).backfill(job(9))
+  await new SeasonBackfillService(resumed.store, fetchTimeline, noItemDictionary).backfill(job(9))
 
   assert.deepEqual(requested, [
     { start: new Date(resumedAt.getTime() + MINUTE_MS), end: at('2025-01-09T05:59:00') }
@@ -97,8 +99,10 @@ test('받은 위치가 있으면 그다음 분부터 이어 받고, 끝까지 �
   assert.ok(resumed.state()?.completedAt)
 
   const completed = memoryStore(state(character, seasonRange(9).end, at('2026-11-01T00:00:00')))
-  await new SeasonBackfillService(completed.store, async () =>
-    assert.fail('끝까지 받은 캐릭터는 Neople을 부르면 안 된다')
+  await new SeasonBackfillService(
+    completed.store,
+    async () => assert.fail('끝까지 받은 캐릭터는 Neople을 부르면 안 된다'),
+    noItemDictionary
   ).backfill(job(9))
 
   assert.deepEqual(completed.replaced, [])
@@ -117,7 +121,7 @@ test('구간을 받다가 실패하면 저장한 구간까지 남기고 멈추�
   }
 
   await assert.rejects(
-    new SeasonBackfillService(failing.store, fetchTimeline).backfill(job(7)),
+    new SeasonBackfillService(failing.store, fetchTimeline, noItemDictionary).backfill(job(7)),
     TimelineFailure
   )
 

@@ -1,4 +1,5 @@
 import type { ItemDictionaryEntry } from '@dfragon/database'
+import { EQUIPMENT_ITEM_TYPES } from '@dfragon/server-core/domain/item-dictionary/index.js'
 import { z } from 'zod'
 
 // 시즌마다 115레벨 같은 장비 레벨이다(2026-11-18 저장소 소유자 결정, ADR 0074). 이 표에 있는 시즌만 아이템 사전으로
@@ -6,13 +7,6 @@ import { z } from 'zod'
 const SEASON_EQUIPMENT_LEVELS: ReadonlyMap<number, number> = new Map([
   [10, 115],
   [11, 115]
-])
-// 칭호도 itemType이 액세서리지만 레벨이 0이나 1이라 장비 레벨로 빠진다(ADR 0074).
-const EQUIPMENT_ITEM_TYPES: ReadonlySet<string | null> = new Set([
-  '무기',
-  '방어구',
-  '액세서리',
-  '추가장비'
 ])
 const transcendenceData = z.object({ adventureSafeMoveType: z.enum(['in', 'out']) })
 
