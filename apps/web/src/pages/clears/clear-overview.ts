@@ -49,22 +49,19 @@ export function weekOf(content: ClearContent, weekStart: string): ClearWeek | un
 
 export type OverviewWeek = Readonly<{ weekStart: string; closed: boolean }>
 
+// 개요는 마감한 주만 집계해, 실시간 집계 컨텐츠의 진행 중인 주는 고를 주에서 뺀다.
 // 첫 레이드 전 베누스만 있던 주는 개요에 보일 레이드 집계가 없어 고를 주에서 뺀다.
 export function overviewWeeks(contents: readonly ClearContent[]): OverviewWeek[] {
-  const weeks = new Map<string, boolean>()
-  for (const { weekStart, closed } of contents.flatMap((content) => content.weeks)) {
-    weeks.set(weekStart, (weeks.get(weekStart) ?? true) && closed)
-  }
-
   const raidWeeks = new Set(
     contents
       .filter(({ kind }) => kind !== 'legion')
-      .flatMap((content) => content.weeks.map(({ weekStart }) => weekStart))
+      .flatMap((content) => content.weeks)
+      .filter(({ closed }) => closed)
+      .map(({ weekStart }) => weekStart)
   )
 
-  return [...weeks]
-    .filter(([weekStart]) => raidWeeks.has(weekStart))
-    .map(([weekStart, closed]) => ({ weekStart, closed }))
+  return [...raidWeeks]
+    .map((weekStart) => ({ weekStart, closed: true }))
     .toSorted((left, right) => left.weekStart.localeCompare(right.weekStart))
 }
 
@@ -150,17 +147,34 @@ export function weekChangeOf(
   return { text: '0.0%p', trend: 'flat' }
 }
 
-export function contentCards(contents: readonly ClearContent[], weekStart: string): ContentCard[] {
+// 컨텐츠 상세는 고른 주가 없는 컨텐츠도 카드로 넘어갈 수 있게 그 컨텐츠의 마지막 마감 주를 보인다.
+export function weekOrLatestClosed(
+  content: ClearContent,
+  weekStart: string
+): ClearWeek | undefined {
+  const found = weekOf(content, weekStart)
+  if (found !== undefined) {
+    return found
+  }
+
+  return content.weeks.findLast(({ closed }) => closed)
+}
+
+export function contentCards(
+  contents: readonly ClearContent[],
+  weekStart: string,
+  pickWeek: (content: ClearContent, weekStart: string) => ClearWeek | undefined = weekOf
+): ContentCard[] {
   return groupsOf(contents).flatMap((group) => {
     const stages = group.flatMap(({ content, place }) => {
-      const week = weekOf(content, weekStart)
+      const week = pickWeek(content, weekStart)
       const rate = week !== undefined ? rateOf(week) : null
       if (week === undefined || rate === null) {
         return []
       }
 
       const rateText = percent.format(rate)
-      const change = weekChangeOf(content, weekStart, rate)
+      const change = weekChangeOf(content, week.weekStart, rate)
       const cleared = integer.format(week.cleared)
 
       return [{ contentId: content.id, stage: place.stage, rate: rateText, change, cleared }]
