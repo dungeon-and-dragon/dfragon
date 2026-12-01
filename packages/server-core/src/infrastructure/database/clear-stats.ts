@@ -147,8 +147,11 @@ export class DatabaseClearStatsRepository
     return readContentClearRaidTimes(this.client, weekStart)
   }
 
-  readContentWeekSamples(week: ClearContentWeek): Promise<ClearContentWeekSamples | null> {
-    return readContentClearWeekSamples(this.client, week)
+  readContentWeekSamples(
+    week: ClearContentWeek,
+    computedSince: Date
+  ): Promise<ClearContentWeekSamples | null> {
+    return readContentClearWeekSamples(this.client, week, computedSince)
   }
 
   readOverviewSamples(weekStart: Date): Promise<ClearOverviewWeekSamples | null> {

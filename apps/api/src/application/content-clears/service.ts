@@ -5,7 +5,8 @@ import {
   CLEAR_CONTENTS,
   CLEAR_LEGIONS,
   type ClearContent,
-  filterClearContents
+  filterClearContents,
+  filterLiveClearContents
 } from '@dfragon/server-core/domain/content-clears/index.js'
 import {
   type ClearContentStats,
@@ -31,6 +32,7 @@ type ClearVersion = {
   contents: readonly ClearContent[]
   legions: readonly ClearContent[]
   scoreBandMinPopulations: ReadonlyMap<string, number>
+  liveIds: readonly string[]
 }
 
 type ClearSnapshot = ClearVersion & {
@@ -141,8 +143,10 @@ export class ClearStatsService {
   }
 
   private async loadSummary(current: ClearSnapshot): Promise<ClearSummary> {
-    // 마감하지 않은 주는 다 받지 않은 값이라 보여 주지 않는다.
-    const populations = (await this.repository.readPopulations()).filter(({ closed }) => closed)
+    // 마감하지 않은 주는 다 받지 않은 값이라 실시간 집계 컨텐츠만 보여 준다.
+    const populations = (await this.repository.readPopulations()).filter(
+      ({ contentId, closed }) => closed || current.liveIds.includes(contentId)
+    )
     const counts = await this.repository.readWeekRatioCounts()
     const contents = toClearSummaries(current.contents, populations, counts)
     const legions = toClearSummaries(current.legions, populations, counts)
@@ -178,7 +182,8 @@ export class ClearStatsService {
     return loading
   }
 
-  // 마감한 주는 worker가 저장한 재료를 읽고, 아직 저장하지 않은 주만 직접 계산한다. 첫 클리어 주는 다음 주의
+  // worker가 그 분모 뒤에 저장한 재료를 읽고, 아직 저장하지 않은 주만 직접 계산한다. 진행 중인 주는 밤 수집이 분모를
+  // 덮어쓴 뒤 재료 job이 돌기 전에 미리 계산하면 어제 재료를 하루 동안 캐시하므로 수집 시각으로 거른다. 첫 클리어 주는 다음 주의
   // 클리어로도 바뀌어 저장하지 않고 수집 시각마다 컨텐츠별로 한 번 읽는다.
   private async loadContentStats(
     current: ClearSnapshot,
@@ -194,7 +199,7 @@ export class ClearStatsService {
 
     const week = { contentId: content.id, weekStart: population.weekStart }
     const samples =
-      (await this.repository.readContentWeekSamples(week)) ??
+      (await this.repository.readContentWeekSamples(week, population.collectedAt)) ??
       (await this.samples.loadContent(content, population))
     const firstWeeks = await this.firstWeeksOf(current, content.id)
 
@@ -270,7 +275,7 @@ export class ClearStatsService {
     current: ClearSnapshot,
     weekStart: string | undefined
   ): Promise<ClearOverview> {
-    const { populations } = await this.summaryOf(current)
+    const populations = (await this.summaryOf(current)).populations.filter(({ closed }) => closed)
     // 첫 레이드 전 베누스만 있던 주는 개요에 보일 레이드 집계가 없어 고를 주에서 뺀다.
     const weekStarts = new Map(
       populations
@@ -334,7 +339,7 @@ export class ClearStatsService {
     }
   }
 
-  // 노출 설정과 점수 구간 최소 인원은 운영 화면에서 바뀌므로 수집 시각과 함께 읽어, 하나라도 바뀌면 다시 계산한다.
+  // 노출, 실시간 집계 설정과 점수 구간 최소 인원은 운영 화면에서 바뀌므로 수집 시각과 함께 읽어, 하나라도 바뀌면 다시 계산한다.
   private async readVersion(): Promise<ClearVersion> {
     const collectedAt = await this.repository.readCollectedAt()
     const settings = await this.repository.readSettings()
@@ -345,9 +350,15 @@ export class ClearStatsService {
       settings.map(({ contentId, scoreBandMinPopulation }) => [contentId, scoreBandMinPopulation])
     )
     const shownMinPopulations = shownIds.map((id) => scoreBandMinPopulations.get(id) ?? 0)
-    const key = JSON.stringify([collectedAt?.getTime() ?? null, shownIds, shownMinPopulations])
+    const liveIds = filterLiveClearContents(contents, settings).map(({ id }) => id)
+    const key = JSON.stringify([
+      collectedAt?.getTime() ?? null,
+      shownIds,
+      shownMinPopulations,
+      liveIds
+    ])
 
-    return { key, contents, legions, scoreBandMinPopulations }
+    return { key, contents, legions, scoreBandMinPopulations, liveIds }
   }
 
   private refreshTo(version: ClearVersion): ClearRefresh {
