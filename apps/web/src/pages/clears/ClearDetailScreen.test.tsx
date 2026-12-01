@@ -645,6 +645,34 @@ it('모험단 기준 클리어 횟수는 가장 많이 깬 모험단 셋을 구�
   ])
 })
 
+it('모험단 기준 클리어 횟수는 상위 모험단을 빼고 비는 뒤 구간을 두지 않는다', async () => {
+  await open(
+    { contentKey: 'michaela' },
+    {
+      contentStats: (contentId, weekStart) =>
+        HttpResponse.json({
+          ...statsOf(contentId, weekStart),
+          adventures: [
+            { characters: 1, adventures: 40 },
+            { characters: 20, adventures: 3 },
+            { characters: 31, adventures: 1 },
+            { characters: 35, adventures: 1 },
+            { characters: 40, adventures: 1 }
+          ]
+        })
+    }
+  )
+
+  const columns = await columnTooltips('모험단 기준 클리어 횟수')
+  expect(columns).toHaveLength(21)
+  expect(columns.slice(17)).toEqual([
+    expect.stringMatching(/^20~24명3 /),
+    expect.stringMatching(/^31명1 /),
+    expect.stringMatching(/^35명1 /),
+    expect.stringMatching(/^40명1 /)
+  ])
+})
+
 it('전직별 클리어는 클리어율 순 10줄에 분포와 클리어율을 두고, 정렬을 바꾸거나 모두 볼 수 있다', async () => {
   await open({ contentKey: 'michaela' })
 
