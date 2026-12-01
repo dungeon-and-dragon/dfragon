@@ -873,9 +873,12 @@ try {
   }
   assert.equal(
     (
-      await psql("SELECT item_rarity, data->>'probe' FROM timeline_items WHERE name <> 'kept'")
+      await psql(
+        "SELECT item_rarity, data->>'probe', data ?| array['itemId', 'itemName', 'itemRarity'] FROM timeline_items WHERE name <> 'kept'"
+      )
     ).stdout.trim(),
-    '에픽|1'
+    // 열로 꺼낸 itemId, itemName, itemRarity는 data에 다시 저장하지 않는다.
+    '에픽|1|f'
   )
 
   stage = 'timeline replacement keeps the first synced start'
