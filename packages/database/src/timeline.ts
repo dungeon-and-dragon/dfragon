@@ -120,7 +120,16 @@ function toEventData({ serverId, characterId }: TimelineCharacter, event: Timeli
   }
 }
 
+// 열로 꺼낸 값은 data에 다시 저장하지 않는다. 행마다 약 120B라 timeline_items 전체에서 수십 GB를 차지했다(2026-12-01).
+function withoutItemColumns(data: Record<string, unknown>): Record<string, unknown> {
+  const { itemId, itemName, itemRarity, ...rest } = data
+
+  return rest
+}
+
 function toItemData({ serverId, characterId }: TimelineCharacter, item: TimelineItemInput) {
+  const data = toJson(withoutItemColumns(item.data))
+
   return {
     serverId,
     characterId,
@@ -130,7 +139,7 @@ function toItemData({ serverId, characterId }: TimelineCharacter, item: Timeline
     itemId: item.itemId,
     itemName: item.itemName,
     itemRarity: item.itemRarity,
-    data: toJson(item.data)
+    data
   }
 }
 
