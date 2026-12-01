@@ -1,7 +1,8 @@
 import { Drawer } from '@base-ui/react/drawer'
 
+// 아래 여백은 안쪽 편집 영역의 16px에 더해 Select 시트와 같은 24px와 홈 인디케이터 높이가 된다.
 const POPUP =
-  'box-border max-h-[80dvh] w-full overflow-y-auto border-t border-line-strong bg-canvas text-fg shadow-popover outline-none ' +
+  'box-border max-h-[80dvh] w-full overflow-y-auto pb-[calc(var(--spacing-2)+env(safe-area-inset-bottom))] border-t border-line-strong bg-canvas text-fg shadow-popover outline-none ' +
   '[transform:translateY(var(--drawer-swipe-movement-y,0px))] [transition:transform_var(--duration-state)_var(--ease-standard)] ' +
   'data-[starting-style]:[transform:translateY(100%)] data-[ending-style]:[transform:translateY(100%)]'
 
