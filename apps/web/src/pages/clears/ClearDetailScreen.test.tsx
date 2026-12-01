@@ -589,18 +589,19 @@ it('클리어 캐릭터의 명성은 분포가 있는 그룹만 둔다', async (
   expect(names).toEqual(['잔존', '이탈', '신규'])
 })
 
-it('모험단 기준 클리어 횟수는 16명까지 1명씩, 17명부터 구간으로 묶고 50명 이상을 한 칸에 센다', async () => {
+it('모험단 기준 클리어 횟수는 16명까지 1명씩, 17명부터 구간으로 묶고 상위 셋을 뺀 50명 이상을 한 칸에 센다', async () => {
   await open({ contentKey: 'michaela' })
 
   const columns = await columnTooltips('모험단 기준 클리어 횟수')
-  expect(columns).toHaveLength(22)
+  expect(columns).toHaveLength(23)
   expect(columns.at(15)).toMatch(/^16명3 /)
   expect(columns.at(16)).toMatch(/^17~19명6 /)
   expect(columns.at(17)).toMatch(/^20~24명5 /)
   expect(columns.at(18)).toMatch(/^25~29명8 /)
   expect(columns.at(19)).toMatch(/^30~39명1 /)
   expect(columns.at(20)).toMatch(/^40~49명2 /)
-  expect(columns.at(21)).toMatch(/^50명 이상10 /)
+  expect(columns.at(21)).toMatch(/^50명 이상7 /)
+  expect(columns.at(22)).toMatch(/^164명3 /)
 })
 
 it('모험단 기준 클리어 횟수는 1~5명과 6명 이상을 나눠 각 묶음의 가장 큰 칸에 막대 높이를 맞추고 비율은 전체 기준으로 둔다', async () => {
@@ -612,11 +613,36 @@ it('모험단 기준 클리어 횟수는 1~5명과 6명 이상을 나눠 각 묶
   )
 
   expect(heights[0]).toContain('100%')
-  expect(heights[15]).toContain('30%')
-  expect(heights[21]).toContain('100%')
+  expect(heights[15]).toContain('37.5%')
+  expect(heights[18]).toContain('100%')
 
   const columns = await columnTooltips('모험단 기준 클리어 횟수')
   expect(columns.at(0)).toMatch(/^1명40 +53\.3%$/)
+})
+
+it('모험단 기준 클리어 횟수는 가장 많이 깬 모험단 셋을 구간에서 빼고 클리어 수마다 맨 뒤에 막대를 둔다', async () => {
+  await open(
+    { contentKey: 'michaela' },
+    {
+      contentStats: (contentId, weekStart) =>
+        HttpResponse.json({
+          ...statsOf(contentId, weekStart),
+          adventures: [
+            { characters: 1, adventures: 40 },
+            { characters: 50, adventures: 4 },
+            { characters: 52, adventures: 2 },
+            { characters: 57, adventures: 2 }
+          ]
+        })
+    }
+  )
+
+  const columns = await columnTooltips('모험단 기준 클리어 횟수')
+  expect(columns.slice(21)).toEqual([
+    expect.stringMatching(/^50명 이상5 /),
+    expect.stringMatching(/^52명1 /),
+    expect.stringMatching(/^57명2 /)
+  ])
 })
 
 it('전직별 클리어는 클리어율 순 10줄에 분포와 클리어율을 두고, 정렬을 바꾸거나 모두 볼 수 있다', async () => {
