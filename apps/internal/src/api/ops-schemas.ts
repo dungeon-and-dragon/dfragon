@@ -95,7 +95,8 @@ const contentClearSettingSchema = z.object({
   name: z.string(),
   collected: z.boolean(),
   shown: z.boolean(),
-  scoreBandMinPopulation: z.int().nonnegative()
+  scoreBandMinPopulation: z.int().nonnegative(),
+  live: z.boolean()
 })
 
 export const contentClearSettingListSchema = z.object({

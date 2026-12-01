@@ -511,7 +511,8 @@ describe('클리어 집계 패널', () => {
         name: '베누스',
         collected: true,
         shown: true,
-        scoreBandMinPopulation: 0
+        scoreBandMinPopulation: 0,
+        live: false
       }
     ]
     await renderScreen(api)
@@ -530,6 +531,45 @@ describe('클리어 집계 패널', () => {
     ])
   })
 
+  it('실시간 집계 스위치는 챌린지 줄에만 있고, 켜면 그 컨텐츠의 실시간 집계만 바꾼다', async () => {
+    const api = new FakeOpsApi()
+    api.contentClearSettings = [
+      {
+        id: 'engraved-nightmare-1',
+        kind: 'challenge',
+        name: '각인된 악몽',
+        collected: true,
+        shown: true,
+        scoreBandMinPopulation: 0,
+        live: false
+      },
+      {
+        id: 'michaela-hard',
+        kind: 'raid',
+        name: '미카엘라 하드',
+        collected: true,
+        shown: true,
+        scoreBandMinPopulation: 0,
+        live: false
+      }
+    ]
+    await renderScreen(api)
+    await openTab('클리어 집계')
+    const liveSwitchOf = (name: string) =>
+      section('클리어 집계').querySelector<HTMLElement>(`[aria-label="${name} 실시간 집계"]`)
+
+    expect(liveSwitchOf('미카엘라 하드')).toBeNull()
+
+    await click(liveSwitchOf('각인된 악몽') as HTMLElement)
+    await waitFor(() =>
+      expect(liveSwitchOf('각인된 악몽')?.getAttribute('aria-checked')).toBe('true')
+    )
+
+    expect(api.writes().map(({ method, path, body }) => [method, path, body])).toEqual([
+      ['PATCH', '/api/content-clear-settings/engraved-nightmare-1', { live: true }]
+    ])
+  })
+
   it('점수 구간 최소 인원을 넣고 저장하면 그 컨텐츠의 최소 인원만 바꾼다', async () => {
     const api = new FakeOpsApi()
     api.contentClearSettings = [
@@ -539,7 +579,8 @@ describe('클리어 집계 패널', () => {
         name: '베누스',
         collected: true,
         shown: true,
-        scoreBandMinPopulation: 0
+        scoreBandMinPopulation: 0,
+        live: false
       }
     ]
     await renderScreen(api)

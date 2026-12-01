@@ -147,6 +147,20 @@ export function filterClearContents(
   return contents.filter(({ id }) => !turnedOff.has(id))
 }
 
+// 실시간 집계는 수집, 노출과 달리 설정 행이 없으면 꺼진 것으로 본다.
+export function filterLiveClearContents(
+  contents: readonly ClearContent[],
+  settings: readonly ContentClearSetting[]
+): ClearContent[] {
+  const live = new Set(
+    settings
+      .filter((setting) => setting.live && setting.collected)
+      .map(({ contentId }) => contentId)
+  )
+
+  return contents.filter(({ id }) => live.has(id))
+}
+
 // 배율을 올려 깬 기록에만 data.ratio가 있다.
 const ratioData = z.object({ ratio: z.number().int().nullable().catch(null) })
 const raidNameData = z.object({ raidName: z.string().nullable().catch(null) })

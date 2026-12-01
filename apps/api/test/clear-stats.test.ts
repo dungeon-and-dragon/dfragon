@@ -483,6 +483,7 @@ test('노출을 끈 컨텐츠는 목록, 전체 개요, 상세에서 빠지고, 
     collected: true,
     shown: false,
     scoreBandMinPopulation: 0,
+    live: false,
     updatedAt: at('2026-11-12T10:00:00')
   })
   let settings = [hidden('michaela-hard'), hidden('legion-venus')]
@@ -528,6 +529,7 @@ test('컨텐츠 상세는 그 컨텐츠의 점수 구간 최소 인원을 지금
     collected: true,
     shown: true,
     scoreBandMinPopulation,
+    live: false,
     updatedAt: at('2026-11-12T10:00:00')
   })
   let settings: ContentClearSetting[] = [minPopulation('michaela-hard', 30)]

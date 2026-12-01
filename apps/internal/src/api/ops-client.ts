@@ -73,6 +73,7 @@ export type ContentClearSettingChange = {
   collected?: boolean
   shown?: boolean
   scoreBandMinPopulation?: number
+  live?: boolean
 }
 
 export type OpsClient = {
