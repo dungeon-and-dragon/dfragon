@@ -443,12 +443,11 @@ export function ratioBars({ ratios }: ClearWeek): Bar[] {
   })
 }
 
-export type JobSort = 'rate' | 'cleared' | 'fame'
+export type JobSort = 'rate' | 'cleared'
 
 export const JOB_SORTS: readonly { value: JobSort; label: string }[] = [
   { value: 'rate', label: '클리어율 순' },
-  { value: 'cleared', label: '클리어 순' },
-  { value: 'fame', label: '명성 순' }
+  { value: 'cleared', label: '클리어 순' }
 ]
 
 export type JobRow = Readonly<{
@@ -459,7 +458,7 @@ export type JobRow = Readonly<{
   stats: ClearFameDistribution | null
 }>
 
-type RankedJob = Readonly<{ row: JobRow; rate: number; cleared: number; median: number }>
+type RankedJob = Readonly<{ row: JobRow; rate: number; cleared: number }>
 
 const UNKNOWN_JOB_NAME = '알 수 없음'
 const NO_RATE = '-'
@@ -477,18 +476,13 @@ function rankedJob(job: ClearJob, metric: JobMetric): RankedJob {
     rate: rateText,
     stats
   }
-  const median = job.fame?.median ?? -1
 
-  return { row, rate, cleared: job.cleared, median }
+  return { row, rate, cleared: job.cleared }
 }
 
 function compareJobs(sort: JobSort): (left: RankedJob, right: RankedJob) => number {
   if (sort === 'cleared') {
     return (left, right) => right.cleared - left.cleared || right.rate - left.rate
-  }
-
-  if (sort === 'fame') {
-    return (left, right) => right.median - left.median || right.rate - left.rate
   }
 
   return (left, right) => right.rate - left.rate || right.cleared - left.cleared

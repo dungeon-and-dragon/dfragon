@@ -134,13 +134,13 @@ function job(index: number, population: number, cleared: number, median: number)
   }
 }
 
-// 클리어율은 전직6, 클리어 수는 전직11, 명성은 전직5가 가장 높고 셋 다 입력 순서의 첫 줄이 아니다.
+// 클리어율은 전직6, 클리어 수는 전직11이 가장 높고 둘 다 입력 순서의 첫 줄이 아니다.
 const jobs = Array.from({ length: 12 }, (_, index) => {
   if (index === 6) {
     return job(index, 50, 25, 120006)
   }
 
-  return job(index, 100 + index * 50, 30 + index, index === 5 ? 130000 : 120000 + index)
+  return job(index, 100 + index * 50, 30 + index, 120000 + index)
 })
 
 const RAID_WEEK_OVER_WEEK = {
@@ -632,9 +632,6 @@ it('전직별 클리어는 클리어율 순 10줄에 분포와 클리어율을 �
 
   await click(buttonNamed('클리어 순'))
   expect(jobNames()[0]).toBe('전직11')
-
-  await click(buttonNamed('명성 순'))
-  expect(jobNames()[0]).toBe('전직5')
 
   await click(buttonNamed('전직 12개 모두 보기'))
   expect(jobNames()).toHaveLength(12)
