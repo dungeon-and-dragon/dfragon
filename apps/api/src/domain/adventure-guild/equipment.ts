@@ -17,7 +17,8 @@ import {
   seasonEquipmentLevel
 } from './season-equipment.js'
 
-const HOLDING_RARITIES = ['레전더리', '에픽', '태초'] as const
+// 레전더리는 아이템별로 저장하지 않아 보유를 셀 수 없다.
+const HOLDING_RARITIES = ['에픽', '태초'] as const
 const OATH_KINDS: ReadonlyMap<string | null, OathKind> = new Map([
   ['서약', 'oath'],
   ['서약결정', 'crystal']

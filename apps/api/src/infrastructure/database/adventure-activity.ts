@@ -1,4 +1,5 @@
 import {
+  type CharacterTimelineItemCountRow,
   type CharacterTimelineItemRow,
   type ContentFirstClear,
   type DatabaseClient,
@@ -7,6 +8,7 @@ import {
   type TimelineEventRow,
   readAdventureCharacters,
   readCharactersTimelineEvents,
+  readCharactersTimelineItemCounts,
   readCharactersTimelineItems,
   readContentFirstClears,
   readItemDictionary,
@@ -53,6 +55,7 @@ import { parseTimelineClearRow, parseTimelineEnhancementRow } from './timeline-r
 export type ActivityRecords = {
   clears: readonly TimelineEventRow[]
   items: readonly CharacterTimelineItemRow[]
+  counts: readonly CharacterTimelineItemCountRow[]
   itemDictionary: readonly ItemDictionaryEntry[]
 }
 
@@ -65,7 +68,7 @@ function parseActivityRecords(records: ActivityRecords): ParsedActivityRecords {
   })
   const itemDictionary = new Map(records.itemDictionary.map((entry) => [entry.itemId, entry]))
 
-  return { clears, items, itemDictionary }
+  return { clears, items, counts: records.counts, itemDictionary }
 }
 
 export function parseSeasonActivity(
@@ -94,7 +97,7 @@ async function readActivityRecords(
   since: Date,
   until: Date | undefined
 ): Promise<ActivityRecords> {
-  const [clears, items] = await Promise.all([
+  const [clears, items, counts] = await Promise.all([
     readCharactersTimelineEvents(client, characters, CLEAR_CODES, since, until),
     readCharactersTimelineItems(
       client,
@@ -102,13 +105,14 @@ async function readActivityRecords(
       [...ENHANCEMENT_CODES, ...ACQUISITION_CODES],
       since,
       until
-    )
+    ),
+    readCharactersTimelineItemCounts(client, characters, since, until)
   ])
 
   const itemIds = items.flatMap(({ itemId }) => (itemId !== null ? [itemId] : []))
   const itemDictionary = await readItemDictionary(client, itemIds)
 
-  return { clears, items, itemDictionary }
+  return { clears, items, counts, itemDictionary }
 }
 
 async function readSeasonActivity(
