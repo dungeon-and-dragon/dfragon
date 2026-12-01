@@ -314,6 +314,34 @@ test('컨텐츠 상세는 그 주 분모의 수집 시각 이후에 계산한 �
   }
 })
 
+test('각인된 악몽 상세의 전직별 분포는 명성 119,414, 장비 점수 300,000 아래 클리어를 빼고 읽고, 다른 컨텐츠는 거르지 않는다', async () => {
+  const fameFloors: Record<string, number | undefined> = {}
+  const scoreFloors: Record<string, number | undefined> = {}
+  const { app, origin } = await listen(
+    fakeReader({
+      readContentJobFames: async ({ contentId }, minFame) => {
+        fameFloors[contentId] = minFame
+
+        return []
+      },
+      readContentJobScores: async ({ contentId }, minEquipmentScore) => {
+        scoreFloors[contentId] = minEquipmentScore
+
+        return []
+      }
+    })
+  )
+  try {
+    await getJson(origin, '/stats/clears/engraved-nightmare-1')
+    await getJson(origin, '/stats/clears/michaela-hard')
+
+    assert.deepEqual(fameFloors, { 'engraved-nightmare-1': 119_414, 'michaela-hard': undefined })
+    assert.deepEqual(scoreFloors, { 'engraved-nightmare-1': 300_000, 'michaela-hard': undefined })
+  } finally {
+    await app.close()
+  }
+})
+
 test('챌린지의 클리어 수는 그 주 끝까지의 누적이고 그 주 신규를 따로 준다', async () => {
   const { app, origin } = await listen(fakeReader())
   try {
