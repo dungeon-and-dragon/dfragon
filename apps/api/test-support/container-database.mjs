@@ -284,6 +284,32 @@ try {
     'cain/no-job:-:-,cain/scored:job-a:grow-a,siroco/scored:job-b:grow-b'
   )
 
+  stage = 'timeline synced from migration backfill'
+  const syncedFromMigration = await readFile(
+    new URL(
+      '../../../packages/database/prisma/migrations/20261201120000_add_timeline_synced_from/migration.sql',
+      import.meta.url
+    ),
+    'utf8'
+  )
+  assert.equal(
+    (
+      await psql(
+        [
+          'CREATE TEMP TABLE timeline_sync_state (character_id text, synced_until timestamptz(3))',
+          "INSERT INTO timeline_sync_state VALUES ('synced', '2026-11-30 12:00:00+09'), ('never-synced', NULL)",
+          syncedFromMigration,
+          "SELECT string_agg(character_id || ':' || coalesce(to_char(synced_from AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI'), '-'), ',' ORDER BY character_id) FROM timeline_sync_state"
+        ].join(';\n')
+      )
+    ).stdout
+      .trim()
+      .split('\n')
+      .at(-1)
+      .trim(),
+    'never-synced:-,synced:2025-01-09 06:00'
+  )
+
   stage = 'API role with public schema ownership only'
   await psql(
     [
