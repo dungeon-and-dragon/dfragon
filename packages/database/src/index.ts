@@ -368,6 +368,7 @@ export {
   readSeasons,
   readTimelineEvents,
   readTimelineSyncState,
+  readTimelineSyncedFrom,
   readTimelineSyncStates,
   recordSeasonBackfillCompleted,
   recordTimelineSyncFailure,

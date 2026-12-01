@@ -183,8 +183,13 @@ export async function replaceTimelineRange(
       await replaceRangeRows(transaction, character, range, events, items)
       await transaction.timelineSyncState.upsert({
         where: { serverId_characterId: { serverId, characterId } },
-        create: { serverId, characterId, syncedUntil: range.end },
+        create: { serverId, characterId, syncedFrom: range.start, syncedUntil: range.end },
         update: { syncedUntil: range.end }
+      })
+      // 백필이나 실패 기록이 먼저 만든 행에는 시작 시각이 없어, 처음 저장한 구간의 시작을 여기서 채운다.
+      await transaction.timelineSyncState.updateMany({
+        where: { serverId, characterId, syncedFrom: null },
+        data: { syncedFrom: range.start }
       })
     },
     { timeout: replaceTimeout }
@@ -301,6 +306,7 @@ export async function readEnhancementBackfilledUntil(
 }
 
 export type TimelineSyncStateRow = TimelineCharacter & {
+  syncedFrom: Date | null
   lastSucceededAt: Date | null
   enhancementBackfilledUntil: Date | null
 }
@@ -314,10 +320,27 @@ export function readTimelineSyncStates(
     select: {
       serverId: true,
       characterId: true,
+      syncedFrom: true,
       lastSucceededAt: true,
       enhancementBackfilledUntil: true
     }
   })
+}
+
+export async function readTimelineSyncedFrom(
+  client: DatabaseClient,
+  { serverId, characterId }: TimelineCharacter
+): Promise<Date | null> {
+  const state = await client.timelineSyncState.findUnique({
+    where: { serverId_characterId: { serverId, characterId } },
+    select: { syncedFrom: true }
+  })
+
+  if (state === null) {
+    return null
+  }
+
+  return state.syncedFrom
 }
 
 export async function readTimelineSyncState(
