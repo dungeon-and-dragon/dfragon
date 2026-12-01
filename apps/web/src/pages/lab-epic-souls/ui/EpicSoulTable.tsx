@@ -1,5 +1,5 @@
 import { ChevronDownIcon, ChevronRightIcon, IconButton } from '@dfragon/ui'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
 import type { OathCatalog } from '#entities/catalog'
 import { formatCount } from '#entities/character'
@@ -16,6 +16,7 @@ import {
   type EpicSoulRecoveryResult,
   useEpicSoulRecoveries
 } from '#pages/lab-epic-souls/api/useEpicSoulRecoveries'
+import type { EpicSoulSlot } from '#pages/lab-epic-souls/model/epic-soul-recovery'
 import { EpicSoulSlotTable } from './EpicSoulSlotTable'
 
 const EDGE_CELL = 'px-0'
@@ -23,7 +24,25 @@ const EDGE_CELL = 'px-0'
 const SET_COLUMN = 'w-[160px] max-sm:hidden'
 const SET_CELL = 'py-0 max-sm:hidden'
 const WIDE_ONLY = 'max-sm:hidden'
-const SPANNED_COLUMNS = 5
+// max-sm:hidden 열은 display: none이라 colSpan이 그 열까지 세면 표에 빈 열이 생긴다. 좁은 화면에서는 보이는 열만 덮는다.
+const NARROW_QUERY = '(width < 600px)'
+const WIDE_SPANNED_COLUMNS = 5
+const NARROW_SPANNED_COLUMNS = 2
+
+function subscribeNarrow(onChange: () => void): () => void {
+  const query = window.matchMedia(NARROW_QUERY)
+  query.addEventListener('change', onChange)
+
+  return () => query.removeEventListener('change', onChange)
+}
+
+function isNarrow(): boolean {
+  return window.matchMedia(NARROW_QUERY).matches
+}
+
+function isServerNarrow(): boolean {
+  return false
+}
 
 export function EpicSoulTable({
   characters,
@@ -169,15 +188,24 @@ function CharacterRows({
         </td>
         <RecoveryCell result={result} />
       </tr>
-      {expandable && expanded && (
-        <tr>
-          <td className={EDGE_CELL} />
-          <td colSpan={SPANNED_COLUMNS} className="h-auto bg-inset p-0">
-            <EpicSoulSlotTable slots={slots} />
-          </td>
-        </tr>
-      )}
+      {expandable && expanded && <SlotRow slots={slots} />}
     </>
+  )
+}
+
+function SlotRow({ slots }: { slots: readonly EpicSoulSlot[] }): React.JSX.Element {
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, isServerNarrow)
+
+  return (
+    <tr>
+      <td className={EDGE_CELL} />
+      <td
+        colSpan={narrow ? NARROW_SPANNED_COLUMNS : WIDE_SPANNED_COLUMNS}
+        className="h-auto bg-inset p-0"
+      >
+        <EpicSoulSlotTable slots={slots} />
+      </td>
+    </tr>
   )
 }
 
