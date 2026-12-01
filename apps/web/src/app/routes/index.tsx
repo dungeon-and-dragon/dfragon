@@ -8,7 +8,12 @@ export const Route = createFileRoute('/')({
   ssr: true,
   head: () => {
     const url = siteUrl('/')
-    const structuredData = { '@type': 'WebSite', name: PRODUCT_NAME, url }
+    const structuredData = {
+      '@type': 'WebSite',
+      name: PRODUCT_NAME,
+      alternateName: '디프래곤',
+      url
+    }
 
     return pageHead({ title: null, path: '/', structuredData })
   },
