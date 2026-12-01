@@ -198,15 +198,26 @@ export function storyAdventureActivity(
   }
 }
 
-function dayDetail(day: AdventureActivity['days'][number]): AdventureActivityDay {
+// 시즌 8, 9의 에픽은 갯수만 저장한다.
+const STORY_EPIC_COUNTED_SEASONS: readonly number[] = [8, 9]
+
+function dayDetail(seasonId: number, day: AdventureActivity['days'][number]): AdventureActivityDay {
   const at = (hour: number, minute: number) =>
     `${day.date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+09:00`
 
-  const items: AdventureActivityDay['items'] = Array.from({ length: day.item }, (_, index) => {
-    const itemAt = at(20, index * 3)
+  const epic = Math.floor(day.item / 3)
+  const epicCounted = STORY_EPIC_COUNTED_SEASONS.includes(seasonId)
+  const items: AdventureActivityDay['items'] = epicCounted
+    ? []
+    : Array.from({ length: epic }, (_, index) => {
+        const itemAt = at(20, index * 3)
 
-    return { at: itemAt, name: `합성 레전더리 ${index + 1}`, rarity: '레전더리' }
-  })
+        return { at: itemAt, name: `합성 에픽 ${index + 1}`, rarity: '에픽' }
+      })
+  const itemCounts = [
+    { rarity: '에픽', count: epicCounted ? epic : 0 },
+    { rarity: '레전더리', count: day.item - epic }
+  ].filter(({ count }) => count > 0)
 
   if (day.primeval) {
     const primevalAt = at(19, 12)
@@ -218,11 +229,8 @@ function dayDetail(day: AdventureActivity['days'][number]): AdventureActivityDay
     items.unshift({ at: mythicAt, name: '합성 신화', rarity: '신화' })
   }
 
-  const oaths: AdventureActivityDay['oaths'] = Array.from({ length: day.oath }, (_, index) => {
-    const oathAt = at(21, 40 + index * 2)
-
-    return { at: oathAt, name: `합성 서약 ${index + 1}`, rarity: '레전더리' }
-  })
+  const oaths: AdventureActivityDay['oaths'] = []
+  const oathCounts = [{ rarity: '레전더리', count: day.oath }].filter(({ count }) => count > 0)
 
   if (day.oathPrimeval) {
     const oathPrimevalAt = at(21, 30)
@@ -243,12 +251,12 @@ function dayDetail(day: AdventureActivity['days'][number]): AdventureActivityDay
     }
   )
 
-  return { date: day.date, raids, legions, items, oaths, enhancements }
+  return { date: day.date, raids, legions, items, itemCounts, oaths, oathCounts, enhancements }
 }
 
 export function storyAdventureSeasonDays(seasonId: number): AdventureActivitySeasonDays {
   const { days } = storyAdventureActivity(seasonId)
-  const details = days.map(dayDetail)
+  const details = days.map((day) => dayDetail(seasonId, day))
 
   return { season: seasonId, days: details }
 }

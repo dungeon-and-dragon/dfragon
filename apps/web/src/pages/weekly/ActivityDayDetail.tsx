@@ -104,7 +104,10 @@ function ItemGroups({
   day: AdventureActivityDay
   hasOaths: boolean
 }): React.JSX.Element {
-  const groups = dayItemGroups(day.items, day.oaths)
+  const groups = dayItemGroups(
+    { items: day.items, counts: day.itemCounts },
+    { items: day.oaths, counts: day.oathCounts }
+  )
 
   return (
     <>
