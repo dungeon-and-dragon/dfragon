@@ -5,8 +5,9 @@ export {
   toActivitySeasons,
   toContentReleases,
   toSeasonActivity,
-  toSeasonBackfillRanges,
+  toSeasonBackfillSpans,
   toSeasonDays,
+  withSeasonBackfill,
   withSeasonBackfills
 } from './activity.js'
 export type {

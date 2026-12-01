@@ -86,7 +86,8 @@ function SeasonButton({
   usePrimevalFillFade(primevalRef, filledLength(bar), running)
 
   function handleClick(): void {
-    if (bar.state === 'ready' && !selected) {
+    const selectable = bar.state === 'ready' || (bar.state === 'backfill' && bar.selectable)
+    if (selectable && !selected) {
       onSelect(season.id)
     }
 

@@ -7,6 +7,7 @@ import {
   readEnhancementBackfilledUntil,
   readSeasonBackfillStates,
   readTimelineSyncState,
+  readTimelineSyncedFrom,
   recordCharacterActive,
   recordSeasonBackfillCompleted,
   recordTimelineSyncFailure,
@@ -79,6 +80,10 @@ export class DatabaseEnhancementBackfillRepository implements EnhancementBackfil
 
 export class DatabaseSeasonBackfillRepository implements SeasonBackfillRepository {
   constructor(private readonly client: DatabaseClient) {}
+
+  readSyncedFrom(character: TimelineCharacter): Promise<Date | null> {
+    return readTimelineSyncedFrom(this.client, character)
+  }
 
   async readState(
     character: TimelineCharacter,

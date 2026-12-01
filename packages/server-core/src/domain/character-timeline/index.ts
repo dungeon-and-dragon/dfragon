@@ -27,6 +27,7 @@ export { TIMELINE_CODES, isTimelineCode, toTimelineInputs } from './rows.js'
 export type { TimelineInputs, TimelineRow } from './rows.js'
 export {
   findSeasonBackfillRange,
+  toCharacterSeasonBackfillRange,
   toSeasonBackfillRange,
   toSeasonTimelineStart
 } from './season-backfill.js'
