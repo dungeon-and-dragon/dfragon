@@ -626,6 +626,21 @@ it('플래티넘 레벨 범례를 누르면 그 부위에 취소선을 긋고 �
   expect(legend.className).not.toContain('line-through')
 })
 
+it('플래티넘 레벨 상자는 무기 아바타를 꺼 둔 채로 연다', async () => {
+  await renderStats(skillStatsFixture)
+
+  const pressed = [...box('플래티넘 레벨').querySelectorAll('button')].map((button) => [
+    button.textContent,
+    button.getAttribute('aria-pressed')
+  ])
+
+  expect(pressed).toEqual([
+    ['칭호', 'true'],
+    ['크리쳐', 'true'],
+    ['무기 아바타', 'false']
+  ])
+})
+
 it('아이템 통계에 Lv이 붙은 칭호, 크리쳐, 무기 아바타가 없으면 Lv 상자에 통계가 없다고 보인다', async () => {
   const slots = ITEM_STATS.slots.filter(
     ({ slotId }) => !['TITLE', 'CREATURE', 'WEAPON_AVATAR'].includes(slotId)
