@@ -175,7 +175,7 @@ function Detail({
     <div className={clearClasses.screen}>
       <ClearTitle summary={week} />
       <ClearContentCards
-        cards={contentCards(contents, weekStart, weekOrLatestClosed)}
+        cards={contentCards(contents, weekStart, selected.closed ? weekOf : weekOrLatestClosed)}
         selectedKey={place.group.key}
         onOpen={openCard}
       />
