@@ -1,5 +1,6 @@
 import { chunk } from 'remeda'
 import { CATALOG_LIMITS, isCatalogId } from '#domain/character-catalog/index.js'
+import type { ItemDictionary } from '#domain/character-timeline/index.js'
 import { toItemDictionaryEntry } from '#domain/item-dictionary/index.js'
 import type { FetchItemDetails } from './ports.js'
 import type { ItemDictionaryRepository } from './repository.js'
@@ -28,5 +29,12 @@ export class ItemDictionaryService {
     }
 
     return unlisted.length
+  }
+
+  async lookup(itemIds: readonly string[]): Promise<ItemDictionary> {
+    await this.fill(itemIds)
+    const entries = await this.repository.read(itemIds)
+
+    return new Map(entries.map((entry) => [entry.itemId, entry]))
   }
 }

@@ -23,6 +23,7 @@ import type {
 } from '#application/character-timeline/repository.js'
 import {
   ENHANCEMENT_BACKFILL_CODES,
+  type StoredTimeline,
   type TimelineInputs,
   type TimelineSyncFailure
 } from '#domain/character-timeline/index.js'
@@ -37,9 +38,9 @@ export class DatabaseTimelineSyncRepository implements TimelineSyncRepository {
   replaceRange(
     character: TimelineCharacter,
     range: TimelineRange,
-    { events, items }: TimelineInputs
+    { events, items, counts }: StoredTimeline
   ): Promise<void> {
-    return replaceTimelineRange(this.client, character, range, events, items)
+    return replaceTimelineRange(this.client, character, range, events, items, counts)
   }
 
   recordActive(character: TimelineCharacter, lastActiveAt: Date): Promise<void> {
@@ -98,9 +99,17 @@ export class DatabaseSeasonBackfillRepository implements SeasonBackfillRepositor
     character: TimelineCharacter,
     seasonId: number,
     range: TimelineRange,
-    { events, items }: TimelineInputs
+    { events, items, counts }: StoredTimeline
   ): Promise<void> {
-    return replaceSeasonBackfillRange(this.client, character, seasonId, range, events, items)
+    return replaceSeasonBackfillRange(
+      this.client,
+      character,
+      seasonId,
+      range,
+      events,
+      items,
+      counts
+    )
   }
 
   recordCompleted(character: TimelineCharacter, seasonId: number): Promise<void> {

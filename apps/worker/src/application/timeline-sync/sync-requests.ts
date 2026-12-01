@@ -200,7 +200,11 @@ export class TimelineSyncRequestService {
           return
         }
 
-        const backfill = new SeasonBackfillService(this.repositories.seasonBackfill, fetchTimeline)
+        const backfill = new SeasonBackfillService(
+          this.repositories.seasonBackfill,
+          fetchTimeline,
+          this.ports.itemDictionary
+        )
 
         return backfill.backfill({ character, seasonId, range })
       }

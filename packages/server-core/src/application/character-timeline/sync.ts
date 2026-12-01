@@ -1,16 +1,16 @@
-import type { TimelineCharacter, TimelineItemInput, TimelineSyncState } from '@dfragon/database'
-import type { ItemDictionaryService } from '#application/item-dictionary/index.js'
+import type { TimelineCharacter, TimelineSyncState } from '@dfragon/database'
 import { isRecentlyActive } from '#domain/character-activity.js'
 import {
+  type StoredTimeline,
   TIMELINE_RECORD_DELAY_MS,
   TimelineFailure,
   type TimelineSyncFailure,
   type TimelineInputs,
   splitTimelineRanges
 } from '#domain/character-timeline/index.js'
-import { dictionaryItemIds } from '#domain/item-dictionary/index.js'
 import type { FetchCharacterTimeline } from './ports.js'
 import type { TimelineSyncRepository } from './repository.js'
+import { type TimelineItemDictionary, lookupStoredTimeline } from './stored-timeline.js'
 
 // 중천 시즌 시작이다. 그 전 이력은 받지 않는다(#1175).
 export const TIMELINE_COLLECTION_START = new Date('2025-01-09T06:00:00+09:00')
@@ -19,9 +19,15 @@ export const TIMELINE_COLLECTION_START = new Date('2025-01-09T06:00:00+09:00')
 const FIRST_SYNC_MS = 7 * 24 * 60 * 60 * 1000
 const RESYNC_INTERVAL_MS = 60 * 60 * 1000
 
+class ItemDictionaryFailure extends Error {}
+
 function syncFailureOf(error: unknown): TimelineSyncFailure {
   if (error instanceof TimelineFailure) {
     return `neople-${error.kind}`
+  }
+
+  if (error instanceof ItemDictionaryFailure) {
+    return 'item-dictionary'
   }
 
   return 'database'
@@ -70,13 +76,24 @@ export class TimelineSyncService {
   constructor(
     private readonly repository: TimelineSyncRepository,
     private readonly fetchTimeline: FetchCharacterTimeline,
-    private readonly itemDictionary: Pick<ItemDictionaryService, 'fill'>,
+    private readonly itemDictionary: TimelineItemDictionary,
     private readonly now: () => Date = () => new Date()
   ) {}
 
-  async sync(character: TimelineCharacter, reportItemDictionaryFailure: () => void): Promise<void> {
-    const savedItems: TimelineItemInput[] = []
+  // 사전을 채우지 못하면 갯수로 둘 획득을 가를 수 없어 그 구간을 저장하지 않고 동기화 실패로 남긴다.
+  private async storedTimeline(
+    inputs: TimelineInputs,
+    reportItemDictionaryFailure: () => void
+  ): Promise<StoredTimeline> {
+    try {
+      return await lookupStoredTimeline(inputs, this.itemDictionary)
+    } catch (error) {
+      reportItemDictionaryFailure()
+      throw new ItemDictionaryFailure('Item dictionary lookup failed', { cause: error })
+    }
+  }
 
+  async sync(character: TimelineCharacter, reportItemDictionaryFailure: () => void): Promise<void> {
     try {
       const state = await this.repository.readSyncState(character)
       const until = this.now()
@@ -90,8 +107,8 @@ export class TimelineSyncService {
       // 구간 교체가 synced_until을 그 구간 끝으로 덮어쓰므로 앞 구간부터 차례로 저장한다.
       for (const range of splitTimelineRanges(syncStart(state, until), until)) {
         const inputs = await this.fetchTimeline(character, range)
-        await this.repository.replaceRange(character, range, inputs)
-        savedItems.push(...inputs.items)
+        const timeline = await this.storedTimeline(inputs, reportItemDictionaryFailure)
+        await this.repository.replaceRange(character, range, timeline)
         lastActiveAt = latestOccurredAt(inputs) ?? lastActiveAt
       }
 
@@ -102,13 +119,6 @@ export class TimelineSyncService {
       await this.repository.recordSuccess(character)
     } catch (error) {
       await this.repository.recordFailure(character, syncFailureOf(error))
-    }
-
-    // 사전은 동기화 결과에 들지 않아, 채우지 못해도 동기화 기록을 바꾸지 않고 다음에 그 아이템을 저장할 때 다시 채운다.
-    try {
-      await this.itemDictionary.fill(dictionaryItemIds(savedItems))
-    } catch {
-      reportItemDictionaryFailure()
     }
   }
 }

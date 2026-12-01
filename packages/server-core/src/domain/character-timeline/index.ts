@@ -22,6 +22,13 @@ export type {
   TimelineEnhancement,
   TimelineEnhancementRecord
 } from './project.js'
+export {
+  acquisitionRarity,
+  isNamedAcquisition,
+  storedTimelineItemIds,
+  toStoredTimeline
+} from './item-counts.js'
+export type { ItemDictionary, StoredTimeline } from './item-counts.js'
 export { NEOPLE_TIMELINE_START, TIMELINE_RECORD_DELAY_MS, splitTimelineRanges } from './ranges.js'
 export { TIMELINE_CODES, isTimelineCode, toTimelineInputs } from './rows.js'
 export type { TimelineInputs, TimelineRow } from './rows.js'

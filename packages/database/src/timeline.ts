@@ -20,6 +20,14 @@ export type TimelineItemInput = {
   data: Record<string, unknown>
 }
 
+export type TimelineItemCountInput = {
+  code: number
+  occurredAt: Date
+  itemRarity: string
+  equipmentLevel: number
+  count: number
+}
+
 export type TimelineCharacter = {
   serverId: string
   characterId: string
@@ -66,6 +74,8 @@ export type RecentTimelineEventQuery = Omit<RecentTimelineItemQuery, 'itemRariti
 export type CharacterTimelineEventRow = TimelineCharacter & TimelineEventRow
 
 export type CharacterTimelineItemRow = TimelineCharacter & TimelineItemRow
+
+export type CharacterTimelineItemCountRow = TimelineCharacter & TimelineItemCountInput
 
 export type StoredSeason = {
   id: number
@@ -143,13 +153,21 @@ function toItemData({ serverId, characterId }: TimelineCharacter, item: Timeline
   }
 }
 
+function toItemCountData(
+  { serverId, characterId }: TimelineCharacter,
+  { code, occurredAt, itemRarity, equipmentLevel, count }: TimelineItemCountInput
+) {
+  return { serverId, characterId, code, occurredAt, itemRarity, equipmentLevel, count }
+}
+
 function assertRowsInRange(
   range: TimelineRange,
   events: readonly TimelineEventInput[],
-  items: readonly TimelineItemInput[]
+  items: readonly TimelineItemInput[],
+  counts: readonly TimelineItemCountInput[] = []
 ): void {
   // 구간 밖 행을 넣으면 그 구간을 교체할 때 지워지지 않고 두 번 들어간다.
-  if (![...events, ...items].every((row) => isInRange(row.occurredAt, range))) {
+  if (![...events, ...items, ...counts].every((row) => isInRange(row.occurredAt, range))) {
     throw new RangeError('Timeline row outside replaced range')
   }
 }
@@ -159,20 +177,26 @@ async function replaceRangeRows(
   character: TimelineCharacter,
   range: TimelineRange,
   events: readonly TimelineEventInput[],
-  items: readonly TimelineItemInput[]
+  items: readonly TimelineItemInput[],
+  counts: readonly TimelineItemCountInput[]
 ): Promise<void> {
   const { serverId, characterId } = character
   const occurredAt = { gte: range.start, lte: range.end }
+  const where = { serverId, characterId, occurredAt }
 
   // 같은 캐릭터의 교체가 겹치면 둘 다 지운 뒤 넣어 행이 두 번 들어가므로 지우기 전에 잡는다.
   await lockCharacter(transaction, character)
-  await transaction.timelineEvent.deleteMany({ where: { serverId, characterId, occurredAt } })
-  await transaction.timelineItem.deleteMany({ where: { serverId, characterId, occurredAt } })
+  await transaction.timelineEvent.deleteMany({ where })
+  await transaction.timelineItem.deleteMany({ where })
+  await transaction.timelineItemCount.deleteMany({ where })
   await transaction.timelineEvent.createMany({
     data: events.map((event) => toEventData(character, event))
   })
   await transaction.timelineItem.createMany({
     data: items.map((item) => toItemData(character, item))
+  })
+  await transaction.timelineItemCount.createMany({
+    data: counts.map((count) => toItemCountData(character, count))
   })
   await recordContentFirstClears(transaction, character, range)
 }
@@ -182,14 +206,15 @@ export async function replaceTimelineRange(
   character: TimelineCharacter,
   range: TimelineRange,
   events: readonly TimelineEventInput[],
-  items: readonly TimelineItemInput[]
+  items: readonly TimelineItemInput[],
+  counts: readonly TimelineItemCountInput[]
 ): Promise<void> {
-  assertRowsInRange(range, events, items)
+  assertRowsInRange(range, events, items, counts)
   const { serverId, characterId } = character
 
   await client.$transaction(
     async (transaction) => {
-      await replaceRangeRows(transaction, character, range, events, items)
+      await replaceRangeRows(transaction, character, range, events, items, counts)
       await transaction.timelineSyncState.upsert({
         where: { serverId_characterId: { serverId, characterId } },
         create: { serverId, characterId, syncedFrom: range.start, syncedUntil: range.end },
@@ -254,14 +279,15 @@ export async function replaceSeasonBackfillRange(
   seasonId: number,
   range: TimelineRange,
   events: readonly TimelineEventInput[],
-  items: readonly TimelineItemInput[]
+  items: readonly TimelineItemInput[],
+  counts: readonly TimelineItemCountInput[]
 ): Promise<void> {
-  assertRowsInRange(range, events, items)
+  assertRowsInRange(range, events, items, counts)
   const { serverId, characterId } = character
 
   await client.$transaction(
     async (transaction) => {
-      await replaceRangeRows(transaction, character, range, events, items)
+      await replaceRangeRows(transaction, character, range, events, items, counts)
       await transaction.timelineSeasonBackfill.upsert({
         where: { serverId_characterId_seasonId: { serverId, characterId, seasonId } },
         create: { serverId, characterId, seasonId, backfilledUntil: range.end },
@@ -471,6 +497,30 @@ export function readCharactersTimelineItems(
       itemName: true,
       itemRarity: true,
       data: true
+    }
+  })
+}
+
+export function readCharactersTimelineItemCounts(
+  client: DatabaseClient,
+  characters: readonly TimelineCharacter[],
+  since: Date,
+  until?: Date
+): Promise<CharacterTimelineItemCountRow[]> {
+  return client.timelineItemCount.findMany({
+    where: {
+      OR: characters.map(({ serverId, characterId }) => ({ serverId, characterId })),
+      occurredAt: { gte: since, lt: until }
+    },
+    orderBy: [{ occurredAt: 'asc' }],
+    select: {
+      serverId: true,
+      characterId: true,
+      code: true,
+      occurredAt: true,
+      itemRarity: true,
+      equipmentLevel: true,
+      count: true
     }
   })
 }
