@@ -314,7 +314,7 @@ test('컨텐츠 상세는 그 주 분모의 수집 시각 이후에 계산한 �
   }
 })
 
-test('각인된 악몽 상세의 전직별 분포는 명성 119,414, 장비 점수 300,000 아래 클리어를 빼고 읽고, 다른 컨텐츠는 거르지 않는다', async () => {
+test('각인된 악몽 상세의 전직별 분포는 명성 119,414, 장비 점수 200,000 아래 클리어를 빼고 읽고, 다른 컨텐츠는 거르지 않는다', async () => {
   const fameFloors: Record<string, number | undefined> = {}
   const scoreFloors: Record<string, number | undefined> = {}
   const { app, origin } = await listen(
@@ -336,7 +336,7 @@ test('각인된 악몽 상세의 전직별 분포는 명성 119,414, 장비 점�
     await getJson(origin, '/stats/clears/michaela-hard')
 
     assert.deepEqual(fameFloors, { 'engraved-nightmare-1': 119_414, 'michaela-hard': undefined })
-    assert.deepEqual(scoreFloors, { 'engraved-nightmare-1': 300_000, 'michaela-hard': undefined })
+    assert.deepEqual(scoreFloors, { 'engraved-nightmare-1': 200_000, 'michaela-hard': undefined })
   } finally {
     await app.close()
   }
@@ -1418,7 +1418,7 @@ test('명성 구간은 그 주 분모의 기준 명성으로 읽고, 요일과 �
   }
 })
 
-test('각인된 악몽 그래프 구간은 명성 118,000, 장비점수 300,000 아래를 빼고 500,000 아래 장비점수 구간을 100,000 단위 막대로 묶는다', async () => {
+test('각인된 악몽 그래프 구간은 명성 118,000 아래를 빼고, 장비점수 400,000 아래와 400,000~500,000을 막대 하나씩으로 묶는다', async () => {
   const { app, origin } = await listen(
     fakeReader({
       readFameBands: async () => [
@@ -1442,7 +1442,7 @@ test('각인된 악몽 그래프 구간은 명성 118,000, 장비점수 300,000 
     assert.deepEqual(body.fameBands, [{ fame: 118_000, population: 30, cleared: 3 }])
     assert.deepEqual(body.scoreBands, {
       equipment: [
-        { score: 300_000, population: 65, cleared: 3 },
+        { score: 0, population: 105, cleared: 4 },
         { score: 400_000, population: 45, cleared: 7 },
         { score: 500_000, population: 10, cleared: 5 }
       ],
