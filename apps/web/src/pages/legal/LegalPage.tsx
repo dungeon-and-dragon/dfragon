@@ -11,7 +11,7 @@ export function TermsPage(): React.JSX.Element {
         clauses={[
           'Neople Open API로 받은 던전앤파이터 캐릭터 정보와 그 집계를 제공합니다.',
           '던전앤파이터에 관한 모든 저작권은 Neople에 있습니다.',
-          'DFragon은 Neople의 제휴나 후원을 받지 않은 팬 사이트입니다.'
+          'DFragon(디프래곤)은 Neople의 제휴나 후원을 받지 않은 팬 사이트입니다.'
         ]}
       />
       <ClauseSection

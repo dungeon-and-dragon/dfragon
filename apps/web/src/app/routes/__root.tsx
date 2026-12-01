@@ -7,7 +7,7 @@ import siteCss from '#app/site.css?url'
 import { NotFoundPage } from '#pages/not-found'
 
 const SITE_DESCRIPTION =
-  '던전앤파이터 캐릭터 정보, 장비 통계, 클리어 집계. 파티와 공대는 스크린샷으로 한 번에 조회.'
+  'DFragon(디프래곤). 던전앤파이터 캐릭터 정보, 장비 통계, 클리어 집계. 파티와 공대는 스크린샷으로 한 번에 조회.'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
