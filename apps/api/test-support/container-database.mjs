@@ -878,6 +878,27 @@ try {
     '에픽|1'
   )
 
+  stage = 'timeline replacement keeps the first synced start'
+  const syncedFrom = async () =>
+    (
+      await psql(
+        "SELECT to_char(synced_from AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') FROM timeline_sync_state WHERE character_id = 'synthetic-character'"
+      )
+    ).stdout.trim()
+  assert.equal(await syncedFrom(), '2026-03-01 00:00')
+  // 이미 받은 시작 시각은 다음 교체가 바꾸지 않는다.
+  await psql(
+    "UPDATE timeline_sync_state SET synced_from = '2025-01-09 06:00+09' WHERE character_id = 'synthetic-character'"
+  )
+  await replaceTimeline(1)
+  assert.equal(await syncedFrom(), '2025-01-09 06:00')
+  // 강화 백필이나 실패 기록이 먼저 만든 행처럼 시작 시각이 비어 있으면 교체한 구간의 시작으로 채운다.
+  await psql(
+    "UPDATE timeline_sync_state SET synced_from = NULL WHERE character_id = 'synthetic-character'"
+  )
+  await replaceTimeline(1)
+  assert.equal(await syncedFrom(), '2026-03-01 00:00')
+
   stage = 'timeline replacement waits for the character lock'
   // 교체가 캐릭터 lock을 잡지 않으면 겹친 두 교체가 서로의 행을 지우지 못해 행이 두 번 들어간다.
   await podman([
