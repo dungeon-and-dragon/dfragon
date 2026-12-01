@@ -63,9 +63,17 @@ const movedLegionWeeksBefore = (date: string): StoredClearPopulation[] =>
     return weeks
   })
 const movedLegionWeeks = movedLegionWeeksBefore('2026-10-29')
+// 분모 수집 시각(11-13 06:00)보다 한 시간 늦게 계산해 저장한 재료다.
+const SAMPLED_AT = addHours(week('2026-11-13'), 1)
+const sampledAt = (contentId: string, date: string) => ({
+  contentId,
+  weekStart: week(date),
+  computedAt: SAMPLED_AT
+})
 const movedContentWeeks = movedLegionWeeks.map(({ contentId, weekStart }) => ({
   contentId,
-  weekStart
+  weekStart,
+  computedAt: SAMPLED_AT
 }))
 const movedOverviewWeeks = movedLegionWeeks.map(({ weekStart }) => weekStart)
 
@@ -88,7 +96,7 @@ test('마감한 주 집계는 저장하지 않은 마감한 주를 최근 주부
     ],
     readContentWeekSampleWeeks: async () => [
       ...movedContentWeeks,
-      { contentId: 'michaela-hard', weekStart: week('2026-10-29') }
+      sampledAt('michaela-hard', '2026-10-29')
     ],
     readOverviewSampleWeeks: async () => [...movedOverviewWeeks, week('2026-10-29')],
     readPopulationJobs: async () => [],
@@ -162,11 +170,11 @@ test('레기온은 출시 주부터 레이드 분모가 마감한 가장 최근 
       readPopulations: async () => populations,
       readContentWeekSampleWeeks: async () => [
         ...movedContentWeeks,
-        { contentId: 'michaela-hard', weekStart: week('2026-04-16') },
-        { contentId: 'michaela-hard', weekStart: week('2026-10-29') },
-        { contentId: 'michaela-hard', weekStart: week('2026-11-05') },
-        { contentId: 'nabel-normal', weekStart: week('2026-11-05') },
-        { contentId: 'legion-venus', weekStart: week('2026-04-16') }
+        sampledAt('michaela-hard', '2026-04-16'),
+        sampledAt('michaela-hard', '2026-10-29'),
+        sampledAt('michaela-hard', '2026-11-05'),
+        sampledAt('nabel-normal', '2026-11-05'),
+        sampledAt('legion-venus', '2026-04-16')
       ],
       readOverviewSampleWeeks: async () => [
         ...movedOverviewWeeks,
@@ -362,7 +370,12 @@ test('집계할 마감한 주가 있으면 레기온을 옮긴 뒤 집계 전에
       {
         ...emptySampleRepository,
         readPopulations: async () => populations,
-        readContentWeekSampleWeeks: async () => sampledWeeks,
+        readContentWeekSampleWeeks: async () =>
+          sampledWeeks.map(({ contentId, weekStart }) => ({
+            contentId,
+            weekStart,
+            computedAt: SAMPLED_AT
+          })),
         readOverviewSampleWeeks: async () => sampledWeeks.map(({ weekStart }) => weekStart),
         readPopulationJobs: async () => [],
         recordLegionClears: async () => step('move'),
@@ -466,4 +479,72 @@ test('지난주 행의 점수를 쓰는 지난주 대비 그룹 점수는 지난
 
   assert.deepEqual(contentSamples.get('2026-11-05')?.weekGroupScores, [])
   assert.deepEqual(contentSamples.get('2026-11-12')?.weekGroupScores, [groupScore])
+})
+
+test('실시간 집계 컨텐츠는 마감하지 않은 주도 재료를 계산하고, 재료가 분모 수집 시각보다 이르면 마감한 주도 다시 계산한다', async () => {
+  const at = (time: string) => new Date(`${time}:00+09:00`)
+  const collected = (stored: StoredClearPopulation, collectedAt: Date): StoredClearPopulation => ({
+    ...stored,
+    collectedAt
+  })
+  const legionWeeks = movedLegionWeeksBefore('2026-11-19')
+  const recorded: string[] = []
+  const service = new ClearWeekSampleService(
+    {
+      ...emptySampleRepository,
+      readSettings: async () => [
+        {
+          contentId: 'engraved-nightmare-1',
+          collected: true,
+          shown: true,
+          scoreBandMinPopulation: 0,
+          live: true,
+          updatedAt: at('2026-11-18T12:00')
+        }
+      ],
+      readPopulations: async () => [
+        ...legionWeeks,
+        population('michaela-hard', '2026-11-12', true),
+        collected(population('engraved-nightmare-1', '2026-11-12', true), at('2026-11-19T06:42')),
+        collected(population('engraved-nightmare-1', '2026-11-19', false), at('2026-11-20T00:20')),
+        collected(population('michaela-hard', '2026-11-19', false), at('2026-11-20T00:20'))
+      ],
+      readContentWeekSampleWeeks: async () => [
+        ...legionWeeks.map(({ contentId, weekStart }) => ({
+          contentId,
+          weekStart,
+          computedAt: SAMPLED_AT
+        })),
+        sampledAt('michaela-hard', '2026-11-12'),
+        {
+          contentId: 'engraved-nightmare-1',
+          weekStart: week('2026-11-12'),
+          computedAt: at('2026-11-19T00:30')
+        },
+        {
+          contentId: 'engraved-nightmare-1',
+          weekStart: week('2026-11-19'),
+          computedAt: at('2026-11-19T00:30')
+        }
+      ],
+      readOverviewSampleWeeks: async () => legionWeeks.map(({ weekStart }) => weekStart),
+      readPopulationJobs: async () => [],
+      recordLegionClears: async () => undefined,
+      analyzeContentClears: async () => undefined,
+      recordPopulation: async () => undefined,
+      recordContentWeekSamples: async ({ contentId, weekStart }) => {
+        recorded.push(`${contentId}/${formatResetDate(weekStart)}`)
+      },
+      recordOverviewSamples: async () => undefined
+    },
+    () => at('2026-11-20T00:30')
+  )
+
+  const summary = await service.recordMissing(() => undefined)
+
+  assert.deepEqual(recorded.toSorted(), [
+    'engraved-nightmare-1/2026-11-12',
+    'engraved-nightmare-1/2026-11-19'
+  ])
+  assert.equal(summary.contents, 2)
 })
