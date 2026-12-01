@@ -37,7 +37,7 @@ export function SiteFooter(): React.JSX.Element {
         />
       </a>
       <span aria-hidden="true" className="h-3 w-px shrink-0 bg-line max-sm:hidden" />
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3 max-sm:flex-nowrap max-sm:gap-1">
         <Link to="/terms" className={link}>
           이용약관
         </Link>
