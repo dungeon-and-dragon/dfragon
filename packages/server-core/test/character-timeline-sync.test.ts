@@ -56,7 +56,7 @@ function memoryStore(initial?: TimelineSyncState) {
 }
 
 const emptyInputs: TimelineInputs = { events: [], items: [] }
-const noItemDictionary = { fill: async () => 0 }
+const noItemDictionary = { lookup: async () => new Map() }
 const unexpectedItemDictionaryFailure = () => assert.fail('사전 채우기 실패가 보고되면 안 된다')
 
 test('마지막 성공이 1시간 이내면 Neople을 부르지 않는다', async () => {

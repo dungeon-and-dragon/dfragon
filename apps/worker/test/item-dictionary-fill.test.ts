@@ -31,6 +31,7 @@ function memoryStores() {
     readUnlistedItemIds: async () => acquiredItemIds.filter((itemId) => !entries.has(itemId))
   }
   const dictionary: ItemDictionaryRepository = {
+    read: async (itemIds) => itemIds.flatMap((itemId) => entries.get(itemId) ?? []),
     readUnlistedItemIds: async (itemIds) => itemIds.filter((itemId) => !entries.has(itemId)),
     record: async (recorded) => {
       for (const entry of recorded) {

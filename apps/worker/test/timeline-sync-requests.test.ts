@@ -146,7 +146,7 @@ function startService(
     {
       fetchTimeline: ports.fetchTimeline,
       fetchEnhancementTimeline: ports.fetchEnhancementTimeline ?? ports.fetchTimeline,
-      itemDictionary: { fill: async () => 0 },
+      itemDictionary: { lookup: async () => new Map() },
       report: (code, details) => {
         reports.push([code, details])
       },

@@ -125,7 +125,8 @@ test('옛 시즌 받기가 저장한 구간에 강화 백필을 두 번 돌려�
     7,
     seasonRange,
     [nameChange, adventureNameChange, raid],
-    [amplify, acquisition]
+    [amplify, acquisition],
+    []
   )
   const expected = await storedRows(client)
   assert.equal(expected.length, 5)
@@ -157,7 +158,7 @@ test('강화 백필 뒤 옛 시즌 받기가 같은 구간을 받아도 이름 �
     [nameChange],
     [amplify]
   )
-  await replaceSeasonBackfillRange(client, character, 7, seasonRange, [nameChange], [amplify])
+  await replaceSeasonBackfillRange(client, character, 7, seasonRange, [nameChange], [amplify], [])
 
   assert.deepEqual(await storedRows(client), [
     `102|${nameChange.occurredAt.toISOString()}|캐릭터명 변경`,

@@ -228,14 +228,16 @@ test('사전에 없거나 등급이 빈 획득 itemId는 고른 장비 code와 �
       acquisition(554, at('2025-01-10T05:00:00'), ids.craftedOath, '레어'),
       acquisition(505, at('2025-01-01T00:00:00'), ids.beforeSeason, '태초'),
       acquisition(560, at('2025-01-10T06:00:00'), ids.otherCode, '태초')
-    ]
+    ],
+    []
   )
   await replaceTimelineRange(
     client,
     legacyCharacter,
     range,
     [],
-    [acquisition(505, at('2025-01-10T00:00:00'), ids.unfilledArmor, '에픽')]
+    [acquisition(505, at('2025-01-10T00:00:00'), ids.unfilledArmor, '에픽')],
+    []
   )
 
   assert.deepEqual(
