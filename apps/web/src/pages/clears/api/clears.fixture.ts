@@ -28,7 +28,7 @@ function week(weekStart: string, cleared: number, population: number): ClearWeek
 
   return {
     weekStart,
-    closed: weekStart !== LATEST_WEEK,
+    closed: true,
     population,
     minFame: 104292,
     cleared,
