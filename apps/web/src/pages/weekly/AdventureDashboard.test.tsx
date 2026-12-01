@@ -442,6 +442,22 @@ it('받기 전 옛 시즌을 누르면 그 시즌 받기를 요청하고 고른 
   expect(backfillRequests()).toHaveLength(1)
 })
 
+it('받은 만큼 집계하는 시즌을 누르면 그 시즌을 고르면서 남은 구간 받기도 요청한다', async () => {
+  const onSeasonChange = vi.fn()
+  const running = withBackfill(currentSeason, { done: 12, total: 30, running: true }, true)
+  serveActivity(respond(withBackfill(currentSeason, { done: 0, total: 30, running: false }, true)))
+  serveBackfill(() => backfillSeason(running))
+  await renderSettled(undefined, onSeasonChange)
+  expect(seasonButton('합성 시즌 9').disabled).toBe(false)
+  expect(filledPercent('합성 시즌 9')).toBe(0)
+
+  await act(async () => seasonButton('합성 시즌 9').click())
+  await vi.waitFor(() => expect(filledPercent('합성 시즌 9')).toBe(40))
+
+  expect(onSeasonChange).toHaveBeenCalledWith(9)
+  expect(backfillRequests()).toEqual([backfillRequest(9)])
+})
+
 it('받는 동안 시즌 활동을 다시 조회해 막대를 늘리고, 다 받으면 조회를 멈추고 그 시즌을 고를 수 있다', async () => {
   vi.useFakeTimers()
   try {

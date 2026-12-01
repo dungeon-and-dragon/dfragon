@@ -195,6 +195,14 @@ try {
   for (const [character, events, items] of clears) {
     await replaceTimelineRange(client, character, range, events, items)
   }
+  // migration이 채운 것처럼 모험단 캐릭터는 중천 시작부터 정기 동기화로 받은 것으로 둔다.
+  const recordSyncedFrom = (characterId, syncedFrom) =>
+    client.$executeRaw`UPDATE timeline_sync_state SET synced_from = ${syncedFrom} WHERE character_id = ${characterId}`
+  const collectionStart = new Date('2025-01-09T06:00:00+09:00')
+  for (const { serverId, characterId } of adventure) {
+    await client.$executeRaw`INSERT INTO timeline_sync_state (server_id, character_id) VALUES (${serverId}, ${characterId}) ON CONFLICT DO NOTHING`
+    await recordSyncedFrom(characterId, collectionStart)
+  }
   // 중천 전 시즌에는 강화 백필 행만 들어온다. 선계 기간에 하나 넣어 집계하지 않는지 본다.
   await replaceEnhancementBackfillRange(
     client,
@@ -440,7 +448,23 @@ try {
     returning.jobs.map(({ character: { characterId } }) => characterId),
     adventure.map(({ characterId }) => characterId)
   )
-  assert.equal(await readAdventureSeasonBackfill(client, adventureName, 10, now), undefined)
+  const collected = await readAdventureSeasonBackfill(client, adventureName, 10, now)
+  assert.deepEqual(
+    [collected.season.available, collected.season.backfill, collected.jobs],
+    [true, { done: 0, total: 0 }, []]
+  )
+  // 최근 7일만 처음 받은 캐릭터는 진행 중인 시즌을 처음 받은 시각 직전 분까지 받아야 하고, 시즌은 받은 만큼 집계해 열려 있다.
+  await recordSyncedFrom('adventure-low', at('03-30T12:00:00'))
+  const recent = await readAdventureSeasonBackfill(client, adventureName, 11, now)
+  assert.deepEqual([recent.season.available, recent.season.backfill], [true, { done: 0, total: 1 }])
+  assert.deepEqual(recent.jobs, [
+    {
+      character: { serverId: 'cain', characterId: 'adventure-low' },
+      seasonId: 11,
+      range: { start: at('03-26T06:00:00'), end: at('03-30T11:59:00') }
+    }
+  ])
+  await recordSyncedFrom('adventure-low', collectionStart)
   assert.equal(await readAdventureSeasonBackfill(client, adventureName, 12, now), undefined)
   for (const job of returning.jobs) {
     await seasonBackfill.backfill(job)
@@ -682,7 +706,9 @@ try {
   const backfillAnswer = await fetch(backfillPath(7), { method: 'POST' })
   assert.equal(backfillAnswer.status, 200)
   assert.deepEqual((await backfillAnswer.json()).backfill, { done: 36, total: 36, running: false })
-  assert.equal((await fetch(backfillPath(10), { method: 'POST' })).status, 400)
+  const collectedAnswer = await fetch(backfillPath(10), { method: 'POST' })
+  assert.equal(collectedAnswer.status, 200)
+  assert.deepEqual((await collectedAnswer.json()).backfill, { done: 0, total: 0, running: false })
   assert.deepEqual(await get('/guilds/missing-guild'), {
     guildId: 'missing-guild',
     guildName: null,

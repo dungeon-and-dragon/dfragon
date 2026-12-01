@@ -39,6 +39,7 @@ function memoryStore(initial?: SeasonBackfillState) {
   let current = initial
   const replaced: TimelineRange[] = []
   const store: SeasonBackfillRepository = {
+    readSyncedFrom: async () => null,
     readState: async () => current,
     replaceRange: async (requested, _seasonId, range) => {
       replaced.push(range)
@@ -133,12 +134,49 @@ test('시즌 구간은 그 시즌 시작부터 다음 시즌 시작 직전 분�
     { id: 5, startsAt: at('2017-06-22T06:00:00') },
     { id: 6, startsAt: at('2018-08-09T06:00:00') }
   ]
+  const now = at('2026-12-01T12:00:00')
+  const syncedFrom = at('2025-01-09T06:00:00')
 
-  assert.deepEqual(findSeasonBackfillRange(seasons, 5), seasonRange(5))
-  assert.deepEqual(findSeasonBackfillRange(seasons, 6), {
+  assert.deepEqual(findSeasonBackfillRange(seasons, 5, syncedFrom, now), seasonRange(5))
+  assert.deepEqual(findSeasonBackfillRange(seasons, 6, null, now), {
     start: at('2018-08-09T06:00:00'),
     end: at('2020-01-09T05:59:00')
   })
-  assert.equal(findSeasonBackfillRange(seasons, 7), undefined)
-  assert.equal(findSeasonBackfillRange(seasons, 8), undefined)
+  assert.equal(findSeasonBackfillRange(seasons, 8, syncedFrom, now), undefined)
+})
+
+test('진행 중인 시즌은 정기 동기화가 처음 받은 시각 직전 분까지, 아직 동기화하지 않았으면 지금 직전 분까지 받는다', () => {
+  const seasons = [
+    { id: 10, startsAt: at('2025-01-09T06:00:00') },
+    { id: 11, startsAt: at('2026-03-26T06:00:00') }
+  ]
+  const now = at('2026-12-01T12:00:00')
+  const syncedFrom = at('2026-11-24T12:00:00')
+
+  assert.deepEqual(findSeasonBackfillRange(seasons, 11, syncedFrom, now), {
+    start: at('2026-03-26T06:00:00'),
+    end: at('2026-11-24T11:59:00')
+  })
+  assert.deepEqual(findSeasonBackfillRange(seasons, 11, null, now), {
+    start: at('2026-03-26T06:00:00'),
+    end: at('2026-12-01T11:59:00')
+  })
+  assert.deepEqual(findSeasonBackfillRange(seasons, 10, syncedFrom, now), {
+    start: at('2025-01-09T06:00:00'),
+    end: at('2026-03-26T05:59:00')
+  })
+})
+
+test('정기 동기화가 시즌 시작부터 받았거나 아직 시작하지 않은 시즌이면 받을 구간이 없다', () => {
+  const seasons = [
+    { id: 10, startsAt: at('2025-01-09T06:00:00') },
+    { id: 11, startsAt: at('2026-03-26T06:00:00') },
+    { id: 12, startsAt: at('2027-01-01T06:00:00') }
+  ]
+  const now = at('2026-12-01T12:00:00')
+  const collectionStart = at('2025-01-09T06:00:00')
+
+  assert.equal(findSeasonBackfillRange(seasons, 10, collectionStart, now), undefined)
+  assert.equal(findSeasonBackfillRange(seasons, 11, collectionStart, now), undefined)
+  assert.equal(findSeasonBackfillRange(seasons, 12, null, now), undefined)
 })

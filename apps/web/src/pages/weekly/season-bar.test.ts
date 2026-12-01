@@ -40,7 +40,8 @@ describe('seasonBar', () => {
     expect(seasonBar({ ...SEASON, backfill: { done: 12, total: 30, running: true } })).toEqual({
       state: 'backfill',
       progress: 0.4,
-      running: true
+      running: true,
+      selectable: false
     })
   })
 
@@ -48,7 +49,17 @@ describe('seasonBar', () => {
     expect(seasonBar({ ...SEASON, backfill: { done: 12, total: 30, running: false } })).toEqual({
       state: 'backfill',
       progress: 0.4,
-      running: false
+      running: false,
+      selectable: false
     })
+  })
+
+  it('받은 만큼 집계하는 시즌은 받을 구간이 남았으면 고를 수 있는 받기 막대이고, 다 받았으면 다른 시즌과 같다', () => {
+    expect(
+      seasonBar({ ...SEASON, available: true, backfill: { done: 1, total: 4, running: false } })
+    ).toEqual({ state: 'backfill', progress: 0.25, running: false, selectable: true })
+    expect(
+      seasonBar({ ...SEASON, available: true, backfill: { done: 0, total: 0, running: false } })
+    ).toEqual({ state: 'ready' })
   })
 })

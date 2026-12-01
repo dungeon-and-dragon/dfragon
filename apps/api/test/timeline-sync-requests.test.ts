@@ -40,6 +40,7 @@ const state = (
 ): TimelineSyncStateRow => ({
   serverId: 'siroco',
   characterId,
+  syncedFrom: null,
   lastSucceededAt: null,
   enhancementBackfilledUntil: null,
   ...fields
