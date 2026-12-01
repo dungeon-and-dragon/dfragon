@@ -7,6 +7,7 @@ import {
   CLEAR_CONTENTS,
   type ClearContent,
   filterClearContents,
+  filterLiveClearContents,
   findContentClear,
   hasScoreStats,
   toCollectionMinFame,
@@ -226,6 +227,7 @@ test('컨텐츠 설정은 그 스위치를 끈 컨텐츠만 빼고, 설정 행�
     collected,
     shown,
     scoreBandMinPopulation: 0,
+    live: false,
     updatedAt: at('2026-11-12T10:00:00')
   })
   const settings = [setting('nabel-normal', false, true), setting('inae-twilight', true, false)]
@@ -239,4 +241,26 @@ test('컨텐츠 설정은 그 스위치를 끈 컨텐츠만 빼고, 설정 행�
     idsOf(filterClearContents(CLEAR_CONTENTS, settings, 'shown')),
     idsOf(CLEAR_CONTENTS).filter((id) => id !== 'inae-twilight')
   )
+})
+
+test('실시간 집계 컨텐츠는 실시간 집계와 수집을 모두 켠 컨텐츠만이고, 설정 행이 없는 컨텐츠는 꺼진 것으로 본다', () => {
+  const setting = (contentId: string, collected: boolean, live: boolean): ContentClearSetting => ({
+    contentId,
+    collected,
+    shown: true,
+    scoreBandMinPopulation: 0,
+    live,
+    updatedAt: at('2026-12-01T10:00:00')
+  })
+  const settings = [
+    setting('engraved-nightmare-1', true, true),
+    setting('michaela-hard', false, true),
+    setting('michaela-normal', true, false)
+  ]
+
+  assert.deepEqual(
+    filterLiveClearContents(CLEAR_CONTENTS, settings).map(({ id }) => id),
+    ['engraved-nightmare-1']
+  )
+  assert.deepEqual(filterLiveClearContents(CLEAR_CONTENTS, []), [])
 })
