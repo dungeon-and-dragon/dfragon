@@ -140,8 +140,3 @@ podman build --platform linux/amd64 --build-arg SOURCE_COMMIT="$(git rev-parse H
 node apps/api/test-support/container-deployment.mjs dfragon-api:local
 node apps/api/test-support/container-database.mjs dfragon-api:local dfragon-ops:local dfragon-worker:local
 ```
-
-## 스킬 패키지 검증
-
-`pnpm --filter @dfragon/api verify:skills`는 소유자가 따로 준비한 스킬 패키지로 실제 캐릭터의 스킬 계수, 쿨타임을 계산해 보는 선택 명령입니다.
-서버를 시작하지 않고 DB를 쓰지 않습니다. 스킬 패키지는 dependency와 lockfile에 넣지 않으며, 일반 `test`는 합성 입력으로만 검사합니다.
