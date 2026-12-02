@@ -64,7 +64,7 @@ const basic = (characterId, fame) => ({
   level: 115,
   ...job,
   jobName: '합성직업',
-  jobGrowName: '합성전직',
+  jobGrowName: '眞 합성전직',
   fame,
   guildId: null,
   guildName: null
@@ -82,10 +82,10 @@ const learnedNames = ({ skills }) => skills.map(({ name }) => name).toSorted()
 
 async function addFillers(client, count, topFame) {
   await client.$executeRaw`
-    INSERT INTO characters (server_id, character_id, character_name, adventure_id, level, job_id, job_grow_id, fame)
+    INSERT INTO characters (server_id, character_id, character_name, adventure_id, level, job_id, job_grow_id, job_grow_name, fame)
     SELECT 'cain', 'filler-' || n, '합성채움' || n,
       (SELECT id FROM adventures WHERE name = '합성스냅샷모험단'),
-      115, ${job.jobId}, ${job.jobGrowId}, ${topFame} - n
+      115, ${job.jobId}, ${job.jobGrowId}, '眞 합성전직', ${topFame} - n
     FROM generate_series(1, ${count}) AS n`
 }
 

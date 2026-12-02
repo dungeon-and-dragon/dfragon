@@ -25,7 +25,7 @@ const basic = (characterId, fame, grow = jobGrowId, job = jobId) => ({
   jobId: job,
   jobGrowId: grow,
   jobName: '합성직업',
-  jobGrowName: `합성${grow}`,
+  jobGrowName: `眞 합성${grow}`,
   fame,
   guildId: null,
   guildName: null
@@ -245,6 +245,17 @@ try {
   const floorAdoption = await readJobSkillAdoption(client, floorJob)
   assert.equal(floorAdoption.minFame, SKILL_STYLE_SAMPLE_MIN_FAME)
   assert.equal(floorAdoption.sampleSize, 1)
+
+  const plainJob = { jobId: 'synthetic-adopt-plain-job', jobGrowId: 'synthetic-adopt-plain-grow' }
+  await recordCharacterBasic(client, {
+    ...basic('adopt-not-awakened', 300000, plainJob.jobGrowId, plainJob.jobId),
+    jobGrowName: '합성전직'
+  })
+  await recordCharacterSkillStyle(
+    client,
+    style('adopt-not-awakened', { ...learnedAll, job: plainJob.jobId, grow: plainJob.jobGrowId })
+  )
+  assert.equal((await readJobSkillAdoption(client, plainJob)).sampleSize, 0)
 } finally {
   await client.$disconnect()
 }
