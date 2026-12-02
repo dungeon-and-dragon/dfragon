@@ -720,6 +720,7 @@ function itemStatsOf(weapons: readonly [string, number][]): ItemStats {
   return {
     computedAt: '2026-11-18T15:38:47.900Z',
     sampleSize: 10,
+    oathUpgrades: [],
     slots: [
       {
         slotId: 'WEAPON',
@@ -1008,7 +1009,7 @@ it('고른 전직의 아이템 통계에 없는 무기 필터는 지우고 유�
 
 it('아이템 통계가 비어 있으면 주소의 아이템 필터를 지우지 않는다', async () => {
   const onFilterChange = vi.fn()
-  const empty: ItemStats = { computedAt: null, sampleSize: 0, slots: [] }
+  const empty: ItemStats = { computedAt: null, sampleSize: 0, slots: [], oathUpgrades: [] }
   let answered: () => void = () => {}
   const itemStatsAnswered = new Promise<void>((resolve) => {
     answered = resolve
@@ -1062,6 +1063,7 @@ it('직업을 고르지 않으면 무기를 종류별로 묶고, 종류는 그 �
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
     sampleSize: 25,
+    oathUpgrades: [],
     slots: [
       {
         slotId: 'WEAPON',
@@ -1126,6 +1128,7 @@ it('직업을 고르면 무기를 묶지 않고 많이 낀 순으로 둔다', as
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
     sampleSize: 20,
+    oathUpgrades: [],
     slots: [
       {
         slotId: 'WEAPON',
@@ -1164,6 +1167,7 @@ it('무기 셀렉트는 가장 높은 레벨의 태초 무기만 두고, 접두�
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
     sampleSize: 60,
+    oathUpgrades: [],
     slots: [
       {
         slotId: 'WEAPON',
@@ -1262,6 +1266,7 @@ it('직업을 고르지 않았을 때 주소에만 있는 무기는 묶음 앞�
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
     sampleSize: 20,
+    oathUpgrades: [],
     slots: [
       {
         slotId: 'WEAPON',
