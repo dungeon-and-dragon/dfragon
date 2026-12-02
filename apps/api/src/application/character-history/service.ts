@@ -45,10 +45,25 @@ export class CharacterHistoryService {
 
   /** 그 시각의 상세를 지금 상세 조회와 같은 투영, 공용 아이템 상세 연결로 만들고, 점수는 다시 계산하지 않는다. */
   async readSnapshot(character: CharacterIdentity, at: Date, signal: AbortSignal) {
-    const snapshot = await this.repository.readSnapshot(character, at)
+    const snapshot = await this.readStoredSnapshot(character, at, signal)
 
     if (snapshot === null) {
       throw new CharacterDetailFailure('notFound')
+    }
+
+    return snapshot
+  }
+
+  /** 가장 최근에 저장한 상세이고, 없으면 null이다. 캐릭터 섹션은 Neople에서 다시 받지 않는다. */
+  readLatestSnapshot(character: CharacterIdentity, signal: AbortSignal) {
+    return this.readStoredSnapshot(character, new Date(), signal)
+  }
+
+  private async readStoredSnapshot(character: CharacterIdentity, at: Date, signal: AbortSignal) {
+    const snapshot = await this.repository.readSnapshot(character, at)
+
+    if (snapshot === null) {
+      return null
     }
 
     const { observedAt, basic, score, sections } = snapshot

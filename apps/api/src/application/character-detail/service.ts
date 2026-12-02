@@ -55,7 +55,13 @@ export interface CharacterDetailDependencies {
   catalog: CharacterCatalog
   calculateScore: CalculateScore
   publishCharacterFetched?: PublishCharacterFetched
+  readStoredDetail?: ReadStoredCharacterDetail
 }
+
+export type ReadStoredCharacterDetail = (
+  identity: CharacterIdentity,
+  signal: AbortSignal
+) => Promise<object | null>
 
 type CharacterCache = ReturnType<typeof createCharacterCache>
 
@@ -182,8 +188,37 @@ export class CharacterDetailService {
 
       return (await built).response
     } catch (error) {
-      throw characterDetailFailure(error)
+      const failure = characterDetailFailure(error)
+
+      if (failure.kind !== 'unavailable') {
+        throw failure
+      }
+
+      return this.respondStored(identity, signal, failure)
     }
+  }
+
+  // 저장한 상세의 freshness는 저장 시각이라 화면이 언제 정보인지 그대로 보인다.
+  private async respondStored(
+    identity: CharacterIdentity,
+    signal: AbortSignal,
+    failure: CharacterDetailFailure
+  ): Promise<CharacterDetailResponse> {
+    let stored: object | null = null
+
+    try {
+      stored = (await this.ports.readStoredDetail?.(identity, signal)) ?? null
+    } catch {
+      // DB도 읽지 못하면 저장소 오류 대신 Neople 점검 응답을 그대로 준다.
+    }
+
+    if (stored === null) {
+      throw failure
+    }
+
+    const body = Buffer.from(JSON.stringify(stored))
+
+    return { body, reused: false }
   }
 
   private async loadEquipment(
