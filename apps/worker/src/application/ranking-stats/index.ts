@@ -11,5 +11,6 @@ export {
   createCharacterStatsJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
-  createSkillAdoptionJob
+  createSkillAdoptionJob,
+  createSkillAdoptionSnapshotJob
 } from './stats-jobs.js'
