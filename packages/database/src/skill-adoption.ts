@@ -28,6 +28,15 @@ export type SkillChainCount = {
 
 export type JobSkillAdoptionQuery = SkillStyleSampleQuery
 
+/** 조건을 주지 않으면 매일 덮어쓰는 집계와 같은 표본을 센다. */
+export type SkillAdoptionSampleFilter = {
+  activeOnly?: boolean
+  /** 이 시각부터 받은 스킬 스타일만 센다. */
+  fetchedFrom?: Date
+  /** 이 시각보다 이르게 받은 스킬 스타일만 센다. */
+  fetchedBefore?: Date
+}
+
 export type JobSkillAdoption = {
   minFame: number | null
   sampleSize: number
@@ -70,14 +79,24 @@ function chainCountsSql(): Prisma.Sql {
     ) counted`
 }
 
+function fetchedAtCondition({ fetchedFrom, fetchedBefore }: SkillAdoptionSampleFilter): Prisma.Sql {
+  const from =
+    fetchedFrom !== undefined ? Prisma.sql`AND style.fetched_at >= ${fetchedFrom}` : Prisma.empty
+  const before =
+    fetchedBefore !== undefined ? Prisma.sql`AND style.fetched_at < ${fetchedBefore}` : Prisma.empty
+
+  return Prisma.sql`${from} ${before}`
+}
+
 export async function readJobSkillAdoption(
   client: DatabaseClient,
-  query: JobSkillAdoptionQuery
+  query: JobSkillAdoptionQuery,
+  filter: SkillAdoptionSampleFilter = {}
 ): Promise<JobSkillAdoption> {
   // 전직을 바꾼 뒤 아직 다시 받지 않은 캐릭터는 예전 전직의 스킬이 남아 있어 뺀다.
   // FROM 없는 바깥 SELECT라 표본이 비어도 한 행이 나온다.
   const [adoption] = await client.$queryRaw<JobSkillAdoption[]>`
-    WITH sample AS (${skillStyleSampleSql(query)}),
+    WITH sample AS (${skillStyleSampleSql(query, filter)}),
     styles AS (
       SELECT style.skills, style.evolutions, style.enhancements, style.chain
       FROM sample
@@ -86,6 +105,7 @@ export async function readJobSkillAdoption(
         AND style.character_id = sample.character_id
         AND style.job_id = ${query.jobId}
         AND style.job_grow_id = ${query.jobGrowId}
+        ${fetchedAtCondition(filter)}
     ),
     skill_levels AS (
       SELECT skill->>'name' AS name, (skill->>'level')::int AS level, count(*)::int AS count
@@ -143,6 +163,30 @@ export async function saveJobSkillAdoption(
     create: { ...key, ...values },
     update: values
   })
+}
+
+export type SkillAdoptionDateSnapshots = {
+  /** `YYYY-MM-DD` 날짜다. */
+  snapshotDate: string
+  snapshots: JobSkillAdoptionSnapshot[]
+}
+
+// 같은 날짜로 다시 저장하면 그 날짜의 행만 새 결과로 바꾸고, 도중에 실패하면 지난 행을 남긴다.
+export async function replaceSkillAdoptionDateSnapshots(
+  client: DatabaseClient,
+  { snapshotDate, snapshots }: SkillAdoptionDateSnapshots
+): Promise<void> {
+  const date = new Date(`${snapshotDate}T00:00:00Z`)
+  const rows = snapshots.map(({ jobId, jobGrowId, role, computedAt, adoption }) => {
+    const stored = storedRole(role)
+
+    return { snapshotDate: date, jobId, jobGrowId, role: stored, computedAt, ...adoption }
+  })
+
+  await client.$transaction([
+    client.skillAdoptionDateSnapshot.deleteMany({ where: { snapshotDate: date } }),
+    client.skillAdoptionDateSnapshot.createMany({ data: rows })
+  ])
 }
 
 export async function deleteJobSkillAdoptionComputedBefore(
