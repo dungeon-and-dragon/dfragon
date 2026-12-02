@@ -2,25 +2,14 @@ import { type ClearContent, type ClearWeek, shareText } from '#entities/ranking'
 import { TitleStat } from '#shared/ui/TitleBox'
 import { useClearContentStats, useClearStats } from '#pages/clears/api/useClearStats'
 import { DetailStats } from '#pages/clears/ClearDetailScreen'
-import { contentWeeks } from '#pages/clears/clear-detail'
 import { clearContentsOf } from '#pages/clears/clear-groups'
-import { findOverviewWeek, weekOf } from '#pages/clears/clear-overview'
+import { closedWeekOf } from '#pages/clears/clear-overview'
 import { ClearStatsSkeleton } from '#pages/clears/components/ClearSkeleton'
 import { clearClasses } from '#pages/clears/components/clear-classes'
 
 const NIGHTMARE_CONTENT_ID = 'engraved-nightmare-1'
 
 const integer = new Intl.NumberFormat('ko-KR')
-
-// 상세 화면처럼 진행 중인 주까지 포함한 가장 최근 주다. 챌린지는 클리어를 출시부터 누적으로 센다.
-function latestWeekOf(content: ClearContent): ClearWeek | undefined {
-  const latest = findOverviewWeek(contentWeeks(content), undefined)
-  if (latest === undefined) {
-    return undefined
-  }
-
-  return weekOf(content, latest.weekStart)
-}
 
 export function NightmareClearStats(): React.JSX.Element | null {
   const result = useClearStats()
@@ -40,7 +29,8 @@ export function NightmareClearStats(): React.JSX.Element | null {
         return null
       }
 
-      const week = latestWeekOf(content)
+      // 카드와 같은 주를 써서, 끝난 뒤 수집된 주가 있어도 두 화면의 값이 같다.
+      const week = closedWeekOf(content)
       if (week === undefined) {
         return null
       }

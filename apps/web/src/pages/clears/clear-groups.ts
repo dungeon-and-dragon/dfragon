@@ -8,7 +8,12 @@ export type ClearGroup = Readonly<{
   shortName: string
   color: string
   caption?: string
+  closed?: ClosedContent
 }>
+
+// 끝난 컨텐츠는 카드를 마지막 주 값으로 고정하고, 누르면 상세 대신 끝난 화면을 연다.
+// 끝난 뒤에도 수집이 돌아 새 주가 생길 수 있어 마지막 주를 직접 정한다.
+export type ClosedContent = Readonly<{ page: '/clears/closed/nightmare'; lastWeekStart: string }>
 
 // choice는 상세 화면의 단계, 미션 선택지이고 slug를 주소 query에 쓴다.
 export type ContentChoice = Readonly<{ slug: string; label: string }>
@@ -63,7 +68,8 @@ const NIGHTMARE: ClearGroup = {
   name: '각인된 악몽',
   shortName: '각인된 악몽',
   color: 'var(--color-chart-7)',
-  caption: '더러운 피를 흘리는 자'
+  caption: '더러운 피를 흘리는 자',
+  closed: { page: '/clears/closed/nightmare', lastWeekStart: '2026-11-26' }
 }
 
 // 같은 레이드의 일반과 하드를 카드 하나로 묶고, 기간이나 전환을 바꿔도 같은 색을 쓰게 컨텐츠마다 묶음을 고정한다(ADR 0055).
@@ -85,10 +91,13 @@ const CONTENT_PLACES = new Map<string, ContentPlace>([
 
 const STAGE_ORDER: readonly (ClearStage | null)[] = ['하드', '일반', null]
 
-// 여러 컨텐츠를 겹친 차트의 범례는 차트 색 순서로 둔다.
-const LEGEND_ORDER = [MICHAELA, DIREGIE, INAE, NABEL, APOCALYPSE, VENUS, NIGHTMARE].map(
-  ({ key }) => key
-)
+// 차트 색 순서다. 여러 컨텐츠를 겹친 차트의 범례도 이 순서로 둔다.
+const GROUPS = [MICHAELA, DIREGIE, INAE, NABEL, APOCALYPSE, VENUS, NIGHTMARE]
+const LEGEND_ORDER = GROUPS.map(({ key }) => key)
+
+export function closedPageOf(groupKey: string): ClosedContent['page'] | undefined {
+  return GROUPS.find(({ key }) => key === groupKey)?.closed?.page
+}
 
 export function legendRankOf({ key }: ClearGroup): number {
   const rank = LEGEND_ORDER.indexOf(key)
