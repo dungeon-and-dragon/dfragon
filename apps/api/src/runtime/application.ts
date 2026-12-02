@@ -19,7 +19,8 @@ import {
   createNeopleCharacterSearch,
   createNeopleConversionListing,
   createNeopleLowestListing,
-  createNeopleShopGrade
+  createNeopleShopGrade,
+  createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
 import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
@@ -108,6 +109,7 @@ export function createApiRuntimeOptions(configuration: RuntimeConfiguration): Ap
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
     findGameItem: createNeopleItemSearch(neople),
+    skillRates: { fetchSkillDetail: createNeopleSkillDetail(neople) },
     httpsOptions: configuration.localHttps,
     scoreLibraryPath: configuration.scoreLibraryPath
   }

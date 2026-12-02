@@ -46,6 +46,12 @@ import {
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
+import type { FetchSkillDetail, SkillRatesModule } from '#application/skill-rates/ports.js'
+import {
+  SkillDetailCache,
+  SkillRatesService,
+  unsupportedSkillRatesModule
+} from '#application/skill-rates/index.js'
 import type { FetchLowestListing } from '#application/soul-prices/ports.js'
 import { SoulPriceService } from '#application/soul-prices/index.js'
 import type { FetchShopGrade } from '#application/today-grade/ports.js'
@@ -94,6 +100,10 @@ export interface ApiServicesOptions {
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly fetchCharacterImage?: FetchCharacterImage
+  readonly skillRates?: {
+    readonly fetchSkillDetail: FetchSkillDetail
+    readonly module?: SkillRatesModule
+  }
   readonly buildInfoPath?: string
   readonly scoreLibraryPath?: string | null
   readonly spawnScoreWorker?: ScoreEngineOptions['spawn']
@@ -116,6 +126,10 @@ const noLowestListing: FetchLowestListing = async () => {
 
 const noConversionListing: FetchLowestListing = async () => {
   throw new ConversionPriceFailure('unavailable')
+}
+
+const noSkillDetail: FetchSkillDetail = async () => {
+  throw new Error('Skill detail lookup is not configured')
 }
 
 function createTimelineSync(timeline: TimelineSyncOptions, reportCode: ReportCode) {
@@ -248,6 +262,11 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     async (signal) => (await labItems.enchantOptions(signal)).slots,
     async () => (await labItems.slotItemOptions()).slotItems
   )
+  const skillRates = new SkillRatesService(
+    (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
+    new SkillDetailCache(options.skillRates?.fetchSkillDetail ?? noSkillDetail),
+    options.skillRates?.module ?? unsupportedSkillRatesModule
+  )
   const characterHistory = new CharacterHistoryService(
     options.characterHistory ?? emptyCharacterHistoryRepository,
     options.details.catalog
@@ -277,6 +296,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       search,
       details,
       equipmentSimulation,
+      skillRates,
       epicSoulRecovery,
       characterHistory,
       characterImage,
