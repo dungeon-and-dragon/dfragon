@@ -1,142 +1,98 @@
-import type { BoxStats } from '#shared/ui/chart/chart-geometry'
+import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
+import { useState } from 'react'
 import type { TooltipRow } from '#shared/ui/chart/plot-layout'
 import { ScatterChart, type ScatterPoint } from '#shared/ui/chart/ScatterChart'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { growSprite } from '#widgets/ranking-filter'
-import {
-  EFFICIENCY_UNIT,
-  type GrowMedians,
-  type GrowScores,
-  rankingJobGrowOf
-} from './ranking-rows'
-import { GrowBoxChart } from './GrowBoxChart'
-import { ScoreNoticeLine } from './ScoreNotice'
+import { type GrowTop, rankingJobGrowOf, type ScoreKind, trendOf } from './ranking-rows'
+import { NoticeLine } from './ScoreNotice'
 
 const integer = new Intl.NumberFormat('ko-KR')
-const tenThousands = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+const TEN_THOUSAND = 10_000
+const scatterTenThousands = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
 
 function formatInteger(value: number): string {
   return integer.format(Math.round(value))
 }
 
-function formatTenThousands(value: number): string {
-  return `${tenThousands.format(value / EFFICIENCY_UNIT)}만`
+// 산점도는 눈금 간격이 5천일 수 있어 소수 한 자리까지 적는다.
+function formatScatterTick(value: number): string {
+  return `${scatterTenThousands.format(value / TEN_THOUSAND)}만`
 }
 
-function formatTop({ max }: BoxStats): string {
-  return formatTenThousands(max)
+const SCORE_KIND_CHOICES: readonly ChipGroupItem<ScoreKind>[] = [
+  { value: 'equipment', label: '장비' },
+  { value: 'buff', label: '버프' }
+]
+
+const SCORE_KIND_NAMES: Readonly<Record<ScoreKind, string>> = {
+  equipment: '장비 점수',
+  buff: '버프 점수'
 }
 
-function formatMedian({ median }: BoxStats): string {
-  return formatInteger(median)
-}
-
-const ACTION_POINT_HEAD = { name: '전직', plot: '액션 포인트', value: '1위' }
-const EFFICIENCY_HEAD = { name: '전직', plot: '장비 점수 1만당 액션 포인트', value: '중앙값' }
-
-export function ActionPointChart({ grows }: { grows: readonly GrowScores[] }): React.JSX.Element {
-  return (
-    <GrowBoxChart
-      name="전직별 액션 포인트"
-      head={ACTION_POINT_HEAD}
-      grows={grows}
-      headlineOf={formatTop}
-      formatTick={formatTenThousands}
-      formatValue={formatInteger}
-    />
-  )
-}
-
-export function EfficiencyChart({
-  grows
-}: {
-  grows: readonly GrowScores[]
-}): React.JSX.Element | null {
-  if (grows.length === 0) {
-    return null
-  }
-
-  return (
-    <GrowBoxChart
-      name="장비 점수 1만당 액션 포인트"
-      notice={<ScoreNoticeLine />}
-      head={EFFICIENCY_HEAD}
-      grows={grows}
-      headlineOf={formatMedian}
-      formatTick={formatInteger}
-      formatValue={formatInteger}
-    />
-  )
-}
-
-const SCATTER_NAME = '전직별 장비 점수와 액션 포인트'
-const SCATTER_COLOR = 'var(--color-chart-7)'
+const TOP_SCATTER_COLOR = 'var(--color-chart-7)'
 // 600px 미만에서는 초상화 점이 서로 겹치지 않을 만큼 넓혀 그리고 가로로 넘긴다.
 const NARROW_SCATTER_CLASS = 'max-sm:min-w-[720px]'
 
-function pointOf({
-  key,
-  jobId,
-  jobGrowId,
-  name,
-  equipmentScore,
-  actionPoint
-}: GrowMedians): ScatterPoint {
+function pointOf({ key, jobId, jobGrowId, name, score, actionPoint }: GrowTop): ScatterPoint {
   const found = rankingJobGrowOf({ jobId, jobGrowId })
   const image = found !== undefined ? growSprite(found.job, found.grow) : undefined
 
-  return { key, name, x: equipmentScore, y: actionPoint, image }
+  return { key, name, x: score, y: actionPoint, image }
 }
 
-// 1만당 값은 아래 상자그림과 같게 캐릭터마다 낸 값의 중앙값이고, 두 중앙값을 나눈 값이 아니다.
-function scatterRowsOf(
-  { key, x, y }: ScatterPoint,
-  efficiencies: ReadonlyMap<string, number>
-): TooltipRow[] {
-  const equipmentScore = formatInteger(x)
-  const actionPoint = formatInteger(y)
-  const efficiency = formatInteger(efficiencies.get(key) ?? 0)
-
-  return [
-    { key: `${key}/x`, name: '장비 점수 중앙값', color: SCATTER_COLOR, value: equipmentScore },
-    { key: `${key}/y`, name: '액션 포인트 중앙값', color: SCATTER_COLOR, value: actionPoint },
-    { key: `${key}/ratio`, name: '장비 점수 1만당', color: 'transparent', value: efficiency }
-  ]
-}
-
-export function GrowScatterChart({
-  grows,
-  referenceSlope
+export function GrowTopScatterChart({
+  topsByKind
 }: {
-  grows: readonly GrowMedians[]
-  referenceSlope: number | null
+  topsByKind: Readonly<Record<ScoreKind, readonly GrowTop[]>>
 }): React.JSX.Element | null {
-  if (grows.length === 0) {
+  const [kind, setKind] = useState<ScoreKind>('equipment')
+  const tops = topsByKind[kind]
+  const scoreName = SCORE_KIND_NAMES[kind]
+  const name = `전직별 1위 ${scoreName}와 액션 포인트`
+
+  function rowsOf({ key, x, y }: ScatterPoint): TooltipRow[] {
+    const score = formatInteger(x)
+    const actionPoint = formatInteger(y)
+
+    return [
+      { key: `${key}/x`, name: scoreName, color: TOP_SCATTER_COLOR, value: score },
+      { key: `${key}/y`, name: '액션 포인트', color: TOP_SCATTER_COLOR, value: actionPoint }
+    ]
+  }
+
+  if (topsByKind.equipment.length === 0 && topsByKind.buff.length === 0) {
     return null
   }
 
-  const efficiencies = new Map(grows.map(({ key, efficiency }) => [key, efficiency]))
-
-  function rowsOf(point: ScatterPoint): TooltipRow[] {
-    return scatterRowsOf(point, efficiencies)
-  }
-
   return (
-    <section aria-label={SCATTER_NAME} className="section flex min-w-0 flex-col">
+    <section aria-label={name} className="section flex min-w-0 flex-col">
       <div className="section-title flex-wrap gap-x-3">
-        <h2>{SCATTER_NAME}</h2>
-        <ScoreNoticeLine />
+        <h2>{name}</h2>
+        <NoticeLine>{`DFragon이 계산한 ${scoreName}라 게임과 다를 수 있습니다`}</NoticeLine>
+        <div className="ml-auto">
+          <SegmentedChips>
+            <ChipGroup
+              aria-label="점수 종류"
+              items={SCORE_KIND_CHOICES}
+              value={kind}
+              onValueChange={setKind}
+            />
+          </SegmentedChips>
+        </div>
       </div>
       <div className="max-sm:overflow-x-auto">
         <div className={`flex flex-col ${NARROW_SCATTER_CLASS}`}>
           <ScatterChart
-            label={SCATTER_NAME}
-            points={grows.map(pointOf)}
-            color={SCATTER_COLOR}
-            xName="장비 점수 중앙값"
-            yName="액션 포인트 중앙값"
-            referenceSlope={referenceSlope ?? undefined}
-            formatXTick={formatTenThousands}
-            formatYTick={formatTenThousands}
+            key={kind}
+            label={name}
+            points={tops.map(pointOf)}
+            color={TOP_SCATTER_COLOR}
+            xName={`1위 ${scoreName}`}
+            yName="1위 액션 포인트"
+            referenceLine={trendOf(tops) ?? undefined}
+            formatXTick={formatScatterTick}
+            formatYTick={formatScatterTick}
             tooltipRowsOf={rowsOf}
           />
         </div>
