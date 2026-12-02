@@ -1,0 +1,164 @@
+import type { SkillIconImage, SkillWindow } from '#entities/catalog'
+import { SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
+import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
+import { shareOf } from './set-stats-bars'
+import { isEnhancedEnough, mostPickedLevel } from './skill-stats-board'
+
+// 2026-12-03 밸런스 패치의 전후로 스킬 채택률을 저장한 날짜다(#2285).
+export const SKILL_PATCH_DATES = { before: '2026-12-02', after: '2026-12-10' } as const
+
+// 저장소 소유자가 #2290 시안에서 표에 넣지 않기로 정한 행이다.
+const SKILL_CHAIN_NAME = '스킬 체인'
+
+export type SkillPatchRow = Readonly<{
+  name: string
+  icon: SkillIconImage | null
+  before: number
+  after: number
+  change: PointChange
+  levels: Readonly<{ before: number | null; after: number | null }>
+}>
+
+export type UpgradeRateChange = Readonly<{ before: number; after: number; trend: Trend }>
+
+export type SkillPatchUpgrade = Readonly<{
+  name: string
+  icon: SkillIconImage | null
+  rates: readonly [UpgradeRateChange, UpgradeRateChange]
+}>
+
+export type SkillPatchBoard =
+  | Readonly<{ status: 'no-after' }>
+  | Readonly<{ status: 'few-samples' }>
+  | Readonly<{
+      status: 'rates'
+      skills: readonly SkillPatchRow[]
+      evolutions: readonly SkillPatchUpgrade[]
+      enhancements: readonly SkillPatchUpgrade[]
+    }>
+
+type PlacedIcon = Readonly<{ icon: SkillIconImage; order: number }>
+
+type Upgrades = SkillStats['evolutions']
+
+function shownShare(count: number, total: number): number {
+  return Math.round(shareOf(count, total) * 10) / 10
+}
+
+function placedIconsOf(skillWindow: SkillWindow): ReadonlyMap<string, PlacedIcon> {
+  const placed = skillWindow.icons.toSorted(
+    (left, right) => left.row - right.row || left.col - right.col
+  )
+
+  return new Map(placed.map(({ name, icon }, order) => [name, { icon, order }]))
+}
+
+function learnedByNameOf(stats: SkillStats): ReadonlyMap<string, number> {
+  return new Map(stats.skills.map(({ name, learned }) => [name, learned]))
+}
+
+function skillRowsOf(
+  before: SkillStats,
+  after: SkillStats,
+  icons: ReadonlyMap<string, PlacedIcon>
+): SkillPatchRow[] {
+  const beforeByName = new Map(before.skills.map((skill) => [skill.name, skill]))
+  const afterByName = new Map(after.skills.map((skill) => [skill.name, skill]))
+  const names = new Set([...beforeByName.keys(), ...afterByName.keys()])
+  names.delete(SKILL_CHAIN_NAME)
+
+  const rows = [...names].map((name) => {
+    const beforeSkill = beforeByName.get(name)
+    const afterSkill = afterByName.get(name)
+    const beforeShare = shownShare(beforeSkill?.learned ?? 0, before.sampleSize)
+    const afterShare = shownShare(afterSkill?.learned ?? 0, after.sampleSize)
+    const change = pointChangeOf(afterShare - beforeShare)
+    const beforeLevel = beforeSkill !== undefined ? mostPickedLevel(beforeSkill.levels) : null
+    const afterLevel = afterSkill !== undefined ? mostPickedLevel(afterSkill.levels) : null
+    const levels = { before: beforeLevel, after: afterLevel }
+    const icon = icons.get(name)?.icon ?? null
+
+    return { name, icon, before: beforeShare, after: afterShare, change, levels }
+  })
+
+  return rows.toSorted(
+    (left, right) =>
+      Math.abs(right.change.points) - Math.abs(left.change.points) || right.after - left.after
+  )
+}
+
+function rateChangeOf(beforeRate: number, afterRate: number): UpgradeRateChange {
+  const { trend } = pointChangeOf(afterRate - beforeRate)
+
+  return { before: beforeRate, after: afterRate, trend }
+}
+
+function upgradeRowsOf(
+  before: Upgrades,
+  after: Upgrades,
+  learned: Readonly<{ before: ReadonlyMap<string, number>; after: ReadonlyMap<string, number> }>,
+  icons: ReadonlyMap<string, PlacedIcon>
+): SkillPatchUpgrade[] {
+  const beforeByName = new Map(before.map((upgrade) => [upgrade.name, upgrade]))
+  const afterByName = new Map(after.map((upgrade) => [upgrade.name, upgrade]))
+  const names = new Set([...beforeByName.keys(), ...afterByName.keys()])
+
+  const rows = [...names].map((name) => {
+    const beforeUpgrade = beforeByName.get(name)
+    const afterUpgrade = afterByName.get(name)
+    const beforeLearned = learned.before.get(name) ?? 0
+    const afterLearned = learned.after.get(name) ?? 0
+    const rates = [
+      rateChangeOf(
+        shownShare(beforeUpgrade?.type1 ?? 0, beforeLearned),
+        shownShare(afterUpgrade?.type1 ?? 0, afterLearned)
+      ),
+      rateChangeOf(
+        shownShare(beforeUpgrade?.type2 ?? 0, beforeLearned),
+        shownShare(afterUpgrade?.type2 ?? 0, afterLearned)
+      )
+    ] as const
+    const placed = icons.get(name)
+    const icon = placed?.icon ?? null
+    const order = placed?.order ?? Number.POSITIVE_INFINITY
+
+    return { row: { name, icon, rates }, order }
+  })
+
+  return rows.toSorted((left, right) => left.order - right.order).map(({ row }) => row)
+}
+
+export function skillPatchBoardOf(
+  before: SkillStats,
+  after: SkillStats,
+  skillWindow: SkillWindow
+): SkillPatchBoard {
+  if (after.computedAt === null) {
+    return { status: 'no-after' }
+  }
+
+  if (before.sampleSize < SKILL_STATS_MIN_SAMPLE || after.sampleSize < SKILL_STATS_MIN_SAMPLE) {
+    return { status: 'few-samples' }
+  }
+
+  const icons = placedIconsOf(skillWindow)
+  const learnedBefore = learnedByNameOf(before)
+  const learnedAfter = learnedByNameOf(after)
+  const learned = { before: learnedBefore, after: learnedAfter }
+  const skills = skillRowsOf(before, after, icons)
+  const evolutions = upgradeRowsOf(before.evolutions, after.evolutions, learned, icons)
+  const enhancedNames = new Set(
+    [
+      ...before.enhancements.filter((upgrade) => isEnhancedEnough(upgrade, learned.before)),
+      ...after.enhancements.filter((upgrade) => isEnhancedEnough(upgrade, learned.after))
+    ].map(({ name }) => name)
+  )
+  const enhancements = upgradeRowsOf(
+    before.enhancements.filter(({ name }) => enhancedNames.has(name)),
+    after.enhancements.filter(({ name }) => enhancedNames.has(name)),
+    learned,
+    icons
+  )
+
+  return { status: 'rates', skills, evolutions, enhancements }
+}
