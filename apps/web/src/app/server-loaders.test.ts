@@ -275,12 +275,11 @@ it('스킬 채택률 loader는 주소의 전직으로 패치 전과 패치 후 �
       `/stats/skills?${search}&snapshotDate=2026-12-10`
     ].toSorted()
   )
-  expect(
-    queryClient.getQueryData(skillStatsSnapshotQuery(statsJob, '2026-12-02').queryKey)
-  ).toEqual(skillPatchBeforeFixture)
-  expect(
-    queryClient.getQueryData(skillStatsSnapshotQuery(statsJob, '2026-12-10').queryKey)
-  ).toEqual(skillPatchAfterFixture)
+
+  const beforeKey = skillStatsSnapshotQuery(statsJob, '2026-12-02').queryKey
+  const afterKey = skillStatsSnapshotQuery(statsJob, '2026-12-10').queryKey
+  expect(queryClient.getQueryData(beforeKey)).toEqual(skillPatchBeforeFixture)
+  expect(queryClient.getQueryData(afterKey)).toEqual(skillPatchAfterFixture)
 })
 
 async function loadClearDetail(content: string, deps: Record<string, unknown>): Promise<unknown> {
