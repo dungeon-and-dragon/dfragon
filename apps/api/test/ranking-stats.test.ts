@@ -827,10 +827,19 @@ const itemAdoption: ItemAdoption = {
         }
       ]
     }
+  ],
+  oathUpgrades: [
+    {
+      step: 1,
+      options: [
+        { name: '강인한 통찰', count: 2 },
+        { name: '고요한 호흡', count: 1 }
+      ]
+    }
   ]
 }
 
-test('무기, 유일 장비 선택 수는 요청마다 query의 표본, 직업, 전직, 남성 크루세이더 role로 저장분을 읽어 계산 시각과 함께 준다', async () => {
+test('무기, 유일 장비, 묵언의 진의 선택 수는 요청마다 query의 표본, 직업, 전직, 남성 크루세이더 role로 저장분을 읽어 계산 시각과 함께 준다', async () => {
   const reads: SetAdoptionQuery[] = []
   const { app, origin } = await listen({
     ...unusedReader,
@@ -875,7 +884,7 @@ test('DB 설정이 없는 API는 빈 랭킹, 0인 통계와 세트, 아이템 �
     })
     assert.deepEqual(await getJson(origin, '/stats/items?jobId=synthetic-job'), {
       status: 200,
-      body: { computedAt: null, sampleSize: 0, slots: [] }
+      body: { computedAt: null, sampleSize: 0, slots: [], oathUpgrades: [] }
     })
   } finally {
     await app.close()

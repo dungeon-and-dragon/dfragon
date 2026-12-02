@@ -132,6 +132,27 @@ try {
     })
   }
 
+  // 진의만 보는 전직이다. 단계마다 고른 선택지를 세고, 진의가 없는 캐릭터는 표본 수에만 든다.
+  const oathGrow = { jobId: 'synthetic-item-job', jobGrowId: 'synthetic-item-oath' }
+
+  for (const [index, [characterId, oathUpgrade]] of [
+    ['item-oath-1', ['강인한 통찰', '자애의 마음']],
+    ['item-oath-2', ['강인한 통찰']],
+    ['item-oath-3', ['고요한 호흡', '포용의 권능']],
+    ['item-oath-4', []]
+  ].entries()) {
+    await recordCharacterBasic(client, basic(characterId, oathGrow, 60000 - index))
+    await recordCharacterSets(client, {
+      serverId: 'cain',
+      characterId,
+      equipmentSet: null,
+      oathSet: null,
+      oathUpgrade,
+      items: [],
+      fetchedAt
+    })
+  }
+
   for (const [characterId, skills] of [
     ['item-crusader-dealer', [{ name: '용기의 은총', level: 1 }]],
     ['item-crusader-buffer', [{ name: '합성버프', level: 20 }]]
@@ -174,6 +195,7 @@ try {
     {
       computedAt: undefined,
       sampleSize: 5,
+      oathUpgrades: [],
       slots: [
         {
           slotId: 'WEAPON',
@@ -282,6 +304,26 @@ try {
       rarity: null,
       level: null,
       count: 3
+    }
+  ])
+
+  const oathAdoption = await readItemAdoption(client, everyone(oathGrow))
+  assert.equal(oathAdoption.sampleSize, 4)
+  assert.deepEqual(oathAdoption.slots, [])
+  assert.deepEqual(oathAdoption.oathUpgrades, [
+    {
+      step: 1,
+      options: [
+        { name: '강인한 통찰', count: 2 },
+        { name: '고요한 호흡', count: 1 }
+      ]
+    },
+    {
+      step: 2,
+      options: [
+        { name: '자애의 마음', count: 1 },
+        { name: '포용의 권능', count: 1 }
+      ]
     }
   ])
 
