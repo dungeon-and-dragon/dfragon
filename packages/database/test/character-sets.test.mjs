@@ -59,6 +59,7 @@ const at = (time) => new Date(`2026-11-${time}+09:00`)
 const fairy = { id: 'set-fairy', name: '소울 페어리 세트' }
 const golden = { id: 'set-golden', name: '영원히 이어지는 황금향 세트' }
 const dragon = { id: 16204, name: '야망의 용투 서약', option: '용투 : 세계를 태우는 불꽃' }
+const upgrade = ['강인한 통찰', '자애의 마음']
 
 async function createCharacter(characterId) {
   const key = { serverId: 'cain', characterId }
@@ -75,14 +76,14 @@ async function createCharacter(characterId) {
 async function readSets({ serverId, characterId }) {
   const [row] = await client.$queryRaw`
     SELECT "equipment_set_id", "equipment_set_name", "oath_set_id", "oath_set_name",
-      "oath_set_option", "sets_fetched_at", xmin::text AS "version"
+      "oath_set_option", "oath_upgrade", "sets_fetched_at", xmin::text AS "version"
     FROM "characters"
     WHERE "server_id" = ${serverId} AND "character_id" = ${characterId}`
 
   return row
 }
 
-test('세트 값과 받은 시각을 저장하고 세트가 없으면 null로 두되 받은 시각은 채운다', {
+test('세트 값, 진의 선택과 받은 시각을 저장하고 세트가 없으면 null로 두되 받은 시각은 채운다', {
   skip: port === undefined
 }, async () => {
   const withSets = await createCharacter('sets-a')
@@ -92,6 +93,7 @@ test('세트 값과 받은 시각을 저장하고 세트가 없으면 null로 �
     ...withSets,
     equipmentSet: fairy,
     oathSet: dragon,
+    oathUpgrade: upgrade,
     items: [],
     fetchedAt: at('18T10:00:00')
   })
@@ -99,6 +101,7 @@ test('세트 값과 받은 시각을 저장하고 세트가 없으면 null로 �
     ...withoutSets,
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items: [],
     fetchedAt: at('18T10:00:00')
   })
@@ -112,6 +115,7 @@ test('세트 값과 받은 시각을 저장하고 세트가 없으면 null로 �
     oath_set_id: 16204,
     oath_set_name: '야망의 용투 서약',
     oath_set_option: '용투 : 세계를 태우는 불꽃',
+    oath_upgrade: upgrade,
     sets_fetched_at: at('18T10:00:00')
   })
   assert.deepEqual(empty, {
@@ -120,6 +124,7 @@ test('세트 값과 받은 시각을 저장하고 세트가 없으면 null로 �
     oath_set_id: null,
     oath_set_name: null,
     oath_set_option: null,
+    oath_upgrade: [],
     sets_fetched_at: at('18T10:00:00')
   })
 })
@@ -128,7 +133,7 @@ test('같은 세트 값을 늦은 시각으로 다시 저장해도 행을 쓰지
   skip: port === undefined
 }, async () => {
   const key = await createCharacter('sets-same')
-  const sets = { equipmentSet: fairy, oathSet: dragon, items: [] }
+  const sets = { equipmentSet: fairy, oathSet: dragon, oathUpgrade: upgrade, items: [] }
 
   await recordCharacterSets(client, { ...key, ...sets, fetchedAt: at('18T10:00:00') })
   const first = await readSets(key)
@@ -148,6 +153,7 @@ test('저장된 받은 시각보다 이른 값은 덮지 않고 늦은 값은 �
     ...key,
     equipmentSet: golden,
     oathSet: null,
+    oathUpgrade: [],
     items: [],
     fetchedAt: at('18T12:00:00')
   })
@@ -155,6 +161,7 @@ test('저장된 받은 시각보다 이른 값은 덮지 않고 늦은 값은 �
     ...key,
     equipmentSet: fairy,
     oathSet: dragon,
+    oathUpgrade: [],
     items: [],
     fetchedAt: at('18T11:00:00')
   })
@@ -168,6 +175,7 @@ test('저장된 받은 시각보다 이른 값은 덮지 않고 늦은 값은 �
     ...key,
     equipmentSet: fairy,
     oathSet: dragon,
+    oathUpgrade: [],
     items: [],
     fetchedAt: at('18T13:00:00')
   })
@@ -185,6 +193,7 @@ test('서약 선택지만 바뀌어도 새 값으로 덮는다', { skip: port ==
     ...key,
     equipmentSet: fairy,
     oathSet: dragon,
+    oathUpgrade: [],
     items: [],
     fetchedAt: at('18T10:00:00')
   })
@@ -192,12 +201,29 @@ test('서약 선택지만 바뀌어도 새 값으로 덮는다', { skip: port ==
     ...key,
     equipmentSet: fairy,
     oathSet: { ...dragon, option: '용투 : 합성 선택지' },
+    oathUpgrade: [],
     items: [],
     fetchedAt: at('18T11:00:00')
   })
   const stored = await readSets(key)
 
   assert.equal(stored.oath_set_option, '용투 : 합성 선택지')
+  assert.deepEqual(stored.sets_fetched_at, at('18T11:00:00'))
+})
+
+test('진의 선택만 바뀌어도 새 값으로 덮는다', { skip: port === undefined }, async () => {
+  const key = await createCharacter('sets-upgrade')
+  const base = { ...key, equipmentSet: fairy, oathSet: dragon, items: [] }
+
+  await recordCharacterSets(client, { ...base, oathUpgrade: upgrade, fetchedAt: at('18T10:00:00') })
+  await recordCharacterSets(client, {
+    ...base,
+    oathUpgrade: [...upgrade, '심연의 고동'],
+    fetchedAt: at('18T11:00:00')
+  })
+  const stored = await readSets(key)
+
+  assert.deepEqual(stored.oath_upgrade, [...upgrade, '심연의 고동'])
   assert.deepEqual(stored.sets_fetched_at, at('18T11:00:00'))
 })
 
@@ -231,6 +257,7 @@ test('무기와 유일 장비 네 부위를 저장하면 다섯 행이, 유일 �
     ...full,
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items: [weapon, ...exalted],
     fetchedAt: at('18T10:00:00')
   })
@@ -238,6 +265,7 @@ test('무기와 유일 장비 네 부위를 저장하면 다섯 행이, 유일 �
     ...weaponOnly,
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items: [weapon],
     fetchedAt: at('18T10:00:00')
   })
@@ -253,7 +281,7 @@ test('유일 장비를 세트 부위로 바꾼 뒤 늦은 시각으로 저장하
   skip: port === undefined
 }, async () => {
   const key = await createCharacter('items-replace')
-  const base = { ...key, equipmentSet: fairy, oathSet: dragon }
+  const base = { ...key, equipmentSet: fairy, oathSet: dragon, oathUpgrade: [] }
 
   await recordCharacterSets(client, {
     ...base,
@@ -278,7 +306,7 @@ test('같은 세트와 아이템을 다시 저장하면 아이템 행과 캐릭�
   skip: port === undefined
 }, async () => {
   const key = await createCharacter('items-same')
-  const base = { ...key, equipmentSet: null, oathSet: null }
+  const base = { ...key, equipmentSet: null, oathSet: null, oathUpgrade: [] }
 
   await recordCharacterSets(client, {
     ...base,
@@ -323,7 +351,7 @@ test('세트는 같고 아이템만 바뀐 저장도 받은 시각을 옮겨, �
   skip: port === undefined
 }, async () => {
   const key = await createCharacter('items-stale')
-  const base = { ...key, equipmentSet: fairy, oathSet: dragon }
+  const base = { ...key, equipmentSet: fairy, oathSet: dragon, oathUpgrade: [] }
   const newWeapon = {
     slotId: 'WEAPON',
     itemId: 'weapon-b',
@@ -345,7 +373,7 @@ test('종류 열을 더하기 전에 저장한 아이템 행은 같은 아이템
   skip: port === undefined
 }, async () => {
   const key = await createCharacter('items-type-detail')
-  const base = { ...key, equipmentSet: null, oathSet: null }
+  const base = { ...key, equipmentSet: null, oathSet: null, oathUpgrade: [] }
 
   await recordCharacterSets(client, { ...base, items: [weapon], fetchedAt: at('18T10:00:00') })
   await client.$executeRaw`

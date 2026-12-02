@@ -88,6 +88,7 @@ async function createCharacter(
       ...key,
       equipmentSet: set,
       oathSet: null,
+      oathUpgrade: [],
       items: [],
       fetchedAt: new Date('2026-11-19T00:00:00Z')
     })

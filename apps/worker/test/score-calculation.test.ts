@@ -542,6 +542,7 @@ test('상세를 받은 캐릭터마다 뽑은 세트와 무기, 유일 장비를
       characterId: equippedId,
       equipmentSet: { id: 'synthetic-set', name: '합성 세트' },
       oathSet: { id: 16204, name: '합성 서약', option: '합성 선택지' },
+      oathUpgrade: [],
       items: [
         { slotId: 'WEAPON', itemId: 'synthetic-weapon', itemName: '합성 무기', typeDetail: '도' },
         {
@@ -558,6 +559,7 @@ test('상세를 받은 캐릭터마다 뽑은 세트와 무기, 유일 장비를
       characterId: 'n',
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items: [],
       fetchedAt: NOW
     }

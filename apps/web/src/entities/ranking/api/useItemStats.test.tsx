@@ -65,6 +65,7 @@ async function settle(filter: SetStatsFilter): Promise<LoadedResult<ItemStats>> 
 const itemStats: ItemStats = {
   computedAt: '2026-11-18T15:38:47.900Z',
   sampleSize: 5,
+  oathUpgrades: [],
   slots: [
     {
       slotId: 'WEAPON',

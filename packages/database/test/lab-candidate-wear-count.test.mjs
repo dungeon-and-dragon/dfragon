@@ -91,6 +91,7 @@ async function recordWearer(characterId, items, fame = 90000) {
     characterId,
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items,
     fetchedAt
   })

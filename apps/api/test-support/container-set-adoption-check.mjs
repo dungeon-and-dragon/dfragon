@@ -66,6 +66,7 @@ try {
       characterId,
       equipmentSet,
       oathSet,
+      oathUpgrade: [],
       items: [],
       fetchedAt
     })
@@ -81,6 +82,7 @@ try {
     characterId: 'set-blade-not-awakened',
     equipmentSet: fairy,
     oathSet: null,
+    oathUpgrade: [],
     items: [],
     fetchedAt
   })
@@ -208,6 +210,7 @@ try {
     characterId: 'set-blade-c',
     equipmentSet: fairy,
     oathSet: null,
+    oathUpgrade: [],
     items: [],
     fetchedAt: new Date('2026-11-18T01:00:00Z')
   })
