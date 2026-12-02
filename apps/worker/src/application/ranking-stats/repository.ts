@@ -6,6 +6,8 @@ import type {
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
   SetAdoptionReplacement,
+  SkillAdoptionDateSnapshots,
+  SkillAdoptionSampleFilter,
   SkillStyleChainBackfillKey,
   SkillStyleChainBackfillRow,
   SkillStyleSampleCharacter,
@@ -16,8 +18,12 @@ export interface StatsJobRepository {
   readCharacterStats(): Promise<CharacterStats>
   saveCharacterStats(snapshot: CharacterStatsSnapshot): Promise<void>
   readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
-  readJobSkillAdoption(job: JobSkillAdoptionQuery): Promise<JobSkillAdoption>
+  readJobSkillAdoption(
+    job: JobSkillAdoptionQuery,
+    filter?: SkillAdoptionSampleFilter
+  ): Promise<JobSkillAdoption>
   saveJobSkillAdoption(snapshot: JobSkillAdoptionSnapshot): Promise<void>
+  replaceSkillAdoptionDateSnapshots(snapshots: SkillAdoptionDateSnapshots): Promise<void>
   deleteJobSkillAdoptionComputedBefore(before: Date): Promise<number>
   replaceSetAdoption(replacement: SetAdoptionReplacement): Promise<number>
   replaceItemAdoption(replacement: SetAdoptionReplacement): Promise<number>
