@@ -63,6 +63,9 @@ const setAdoptionCheckPath = fileURLToPath(
 const itemAdoptionCheckPath = fileURLToPath(
   new URL('./container-item-adoption-check.mjs', import.meta.url)
 )
+const equipmentAdoptionCheckPath = fileURLToPath(
+  new URL('./container-equipment-adoption-check.mjs', import.meta.url)
+)
 const contentClearCheckPath = fileURLToPath(
   new URL('./container-content-clear-check.mjs', import.meta.url)
 )
@@ -1145,6 +1148,9 @@ try {
 
   stage = 'item adoption job'
   await runWorkerCheck(itemAdoptionCheckPath)
+
+  stage = 'equipment adoption snapshot job'
+  await runWorkerCheck(equipmentAdoptionCheckPath)
 
   stage = 'content clear records'
   await podman([
