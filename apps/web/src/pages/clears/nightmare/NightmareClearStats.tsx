@@ -1,4 +1,10 @@
-import { type ClearContent, type ClearWeek, shareText } from '#entities/ranking'
+import {
+  type ClearContent,
+  type ClearContentStats,
+  type ClearWeek,
+  shareText
+} from '#entities/ranking'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { TitleStat } from '#shared/ui/TitleBox'
 import { useClearContentStats, useClearStats } from '#pages/clears/api/useClearStats'
 import { DetailStats } from '#pages/clears/ClearDetailScreen'
@@ -10,6 +16,11 @@ import { clearClasses } from '#pages/clears/components/clear-classes'
 const NIGHTMARE_CONTENT_ID = 'engraved-nightmare-1'
 
 const integer = new Intl.NumberFormat('ko-KR')
+
+// 같은 화면의 모험단 기준 클리어 횟수 차트와 값이 맞도록 그 분포의 모험단을 모두 더한다.
+function clearedAdventuresOf({ adventures }: ClearContentStats): number {
+  return adventures.reduce((sum, size) => sum + size.adventures, 0)
+}
 
 export function NightmareClearStats(): React.JSX.Element | null {
   const result = useClearStats()
@@ -45,6 +56,8 @@ function ContentStats({
   week
 }: Readonly<{ content: ClearContent; week: ClearWeek }>): React.JSX.Element {
   const result = useClearContentStats(content.id, week.weekStart)
+  const clearedAdventures =
+    result.status === 'success' ? integer.format(clearedAdventuresOf(result.value)) : MISSING_VALUE
 
   return (
     <>
@@ -53,6 +66,7 @@ function ContentStats({
         className="section flex flex-wrap gap-x-6 gap-y-2 px-4 py-4"
       >
         <TitleStat label="클리어 캐릭터" value={integer.format(week.cleared)} />
+        <TitleStat label="클리어 모험단" value={clearedAdventures} />
         <TitleStat label="클리어 비율" value={shareText(week.cleared, week.population)} />
         {week.minFame !== null && (
           <TitleStat
