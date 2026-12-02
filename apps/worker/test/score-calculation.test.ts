@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import type {
   CharacterBasicInput,
   CharacterHistoryInput,
   CharacterScoreInput,
   CharacterSetsInput,
   ClearPopulationCharacter,
+  DatabaseClient,
   FinishedJobRun
 } from '@dfragon/database'
 import { type NeopleCharacterIdentity, NeopleRequestFailure } from '@dfragon/neople'
@@ -28,6 +30,10 @@ import {
   parseCharacterBasic,
   parseCharacterSets
 } from '@dfragon/server-core/infrastructure/neople/index.js'
+import {
+  DatabaseScoreCalculationRepository,
+  SCORE_CALCULATION_POOL
+} from '../src/infrastructure/database/score-calculation.js'
 import type { WorkerNeople } from '../src/infrastructure/neople/character-collection.js'
 import { createScoreSources } from '../src/runtime/score-calculation.js'
 import {
@@ -839,4 +845,73 @@ test('점수 계산 job은 받은 명성 하한으로 대상을 읽고, 받지 �
   assert.equal(job.argsSchema.safeParse({ minFame: 0 }).success, false)
   assert.equal(job.argsSchema.safeParse({ minFame: 119_414.5 }).success, false)
   assert.equal(job.argsSchema.safeParse({ minFame: '119414' }).success, false)
+})
+
+test('점수 계산 저장은 Neople 동시 요청 수만큼 캐릭터를 함께 저장해도 전용 pool 크기만큼만 쿼리를 함께 보냄', async () => {
+  let open = 0
+  let mostOpen = 0
+  let finished = 0
+  const write = async () => {
+    open++
+    mostOpen = Math.max(mostOpen, open)
+    await setImmediate()
+    open--
+    finished++
+  }
+
+  // 저장 함수가 보내는 문장과 interactive transaction만 흉내 낸다. 실제 쿼리는 DB 계층 테스트가 확인한다.
+  const client = { $executeRaw: write, $transaction: write } as unknown as DatabaseClient
+  const repository = new DatabaseScoreCalculationRepository(client, SCORE_CALCULATION_JOB_NAME)
+  // 2026-12-03 운영의 묶음 크기(key 19개 × key당 32)다.
+  const characterIds = Array.from({ length: 608 }, (_, index) => `c${index}`)
+
+  const basicOf = (characterId: string): CharacterBasicInput => ({
+    serverId: 'cain',
+    characterId,
+    characterName: `합성-${characterId}`,
+    adventureName: '합성 모험단',
+    level: 115,
+    jobId: 'synthetic-job',
+    jobGrowId: 'synthetic-grow',
+    jobName: '합성 직업',
+    jobGrowName: '합성 전직',
+    fame: 50_000,
+    guildId: null,
+    guildName: null
+  })
+
+  const writes: ((characterId: string) => Promise<void>)[] = [
+    (characterId) => repository.recordScore(scoreOf(characterId)),
+    (characterId) => repository.recordBasic(basicOf(characterId)),
+    (characterId) =>
+      repository.recordSets({
+        serverId: 'cain',
+        characterId,
+        fetchedAt: NOW,
+        equipmentSet: null,
+        oathSet: null,
+        oathUpgrade: [],
+        items: []
+      }),
+    (characterId) => {
+      const { serverId, characterId: _, ...basic } = basicOf(characterId)
+
+      return repository.recordHistory({
+        serverId,
+        characterId,
+        observedAt: NOW,
+        basic,
+        sections: {},
+        score: null
+      })
+    }
+  ]
+
+  for (const record of writes) {
+    mostOpen = 0
+    await Promise.all(characterIds.map(record))
+    assert.equal(mostOpen, SCORE_CALCULATION_POOL.maxConnections)
+  }
+
+  assert.equal(finished, characterIds.length * writes.length)
 })
