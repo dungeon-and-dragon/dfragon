@@ -159,7 +159,8 @@ export const skillStatsQuery = z
   .object({
     jobId: z.string().min(1),
     jobGrowId: z.string().min(1),
-    role
+    role,
+    snapshotDate: z.iso.date().optional()
   })
   .refine((query) => query.role === undefined || isMaleCrusaderJob(query))
 
