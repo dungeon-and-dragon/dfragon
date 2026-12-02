@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { type ListScore, RANKING_JOBS } from '#entities/character'
 import type { GrowRanking, NightmareRanking } from './nightmare-ranking'
 import {
+  clearedRanking,
   dealerEfficiencyOf,
   growEfficienciesOf,
   growMediansOf,
   growScoresOf,
   MERGED_RANKING_SIZE,
   rankingRowsOf,
-  rankingWithClears,
-  type ClearFilter
+  rankingWithTrials
 } from './ranking-rows'
 
 const WEAPON_MASTER = {
@@ -247,8 +247,8 @@ describe('dealerEfficiencyOf', () => {
   })
 })
 
-describe('rankingWithClears', () => {
-  it('클리어는 클리어한 캐릭터만 남기고, 전체는 모두 남긴다', () => {
+describe('clearedRanking', () => {
+  it('클리어한 캐릭터만 남긴다', () => {
     const clears = [false, true, true]
     const grow = growOf(WEAPON_MASTER, '웨펀', [300, 200, 100])
     const characters = grow.characters.map((character, index) => ({
@@ -257,13 +257,37 @@ describe('rankingWithClears', () => {
     }))
     const ranking = rankingOf([{ ...grow, characters }])
 
-    function namesOf(filter: ClearFilter): string[] {
-      return rankingWithClears(ranking, filter).grows.flatMap((one) =>
+    const names = clearedRanking(ranking).grows.flatMap((one) =>
+      one.characters.map(({ characterName }) => characterName)
+    )
+
+    expect(names).toEqual(['웨펀2', '웨펀3'])
+  })
+})
+
+describe('rankingWithTrials', () => {
+  it('고른 시련은 그 단계와 같은 캐릭터만 남기고, 고르지 않은 시련은 단계를 가리지 않는다', () => {
+    const trials = [
+      [3, 3, 3, 0],
+      [3, 3, 3, 3],
+      [0, 3, 0, 3]
+    ]
+    const grow = growOf(WEAPON_MASTER, '웨펀', [300, 200, 100])
+    const characters = grow.characters.map((character, index) => ({
+      ...character,
+      trials: trials[index] ?? []
+    }))
+    const ranking = rankingOf([{ ...grow, characters }])
+
+    function namesOf(pattern: readonly (number | null)[]): string[] {
+      return rankingWithTrials(ranking, pattern).grows.flatMap((one) =>
         one.characters.map(({ characterName }) => characterName)
       )
     }
 
-    expect(namesOf('all')).toEqual(['웨펀1', '웨펀2', '웨펀3'])
-    expect(namesOf('cleared')).toEqual(['웨펀2', '웨펀3'])
+    expect(namesOf([3, 3, 3, 0])).toEqual(['웨펀1'])
+    expect(namesOf([null, 3, null, 3])).toEqual(['웨펀2', '웨펀3'])
+    expect(namesOf([null, null, null, null])).toEqual(['웨펀1', '웨펀2', '웨펀3'])
+    expect(namesOf([1, null, null, null])).toEqual([])
   })
 })

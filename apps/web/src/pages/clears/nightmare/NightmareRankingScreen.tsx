@@ -1,8 +1,7 @@
-import { ChipGroup, type ChipGroupItem, Pagination } from '@dfragon/ui'
+import { Checkbox, Pagination } from '@dfragon/ui'
 import { useState } from 'react'
 import type { FameRankingFilter } from '#entities/ranking'
 import { ListBox } from '#shared/ui/ListBox'
-import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { RankingFilterBox } from '#widgets/ranking-filter'
 import { useNightmareRanking } from './api/useNightmareRanking'
 import { ActionPointChart, EfficiencyChart, GrowScatterChart } from './grow-charts'
@@ -11,6 +10,8 @@ import { NightmareClearStats } from './NightmareClearStats'
 import { NightmareRankingHeader } from './NightmareRankingHeader'
 import { NightmareRankingTable } from './NightmareRankingTable'
 import {
+  ANY_TRIALS,
+  clearedRanking,
   dealerEfficiencyOf,
   growEfficienciesOf,
   growMediansOf,
@@ -18,15 +19,14 @@ import {
   MERGED_RANKING_SIZE,
   rankingJobGrowOf,
   rankingRowsOf,
-  rankingWithClears,
-  type ClearFilter
+  rankingWithTrials,
+  type TrialPattern
 } from './ranking-rows'
+import { TrialFilter } from './TrialFilter'
+import { CLEAR_NOTICE, NoticeLine } from './ScoreNotice'
 
 const PAGE_SIZE = 50
-const CLEAR_CHOICES: readonly ChipGroupItem<ClearFilter>[] = [
-  { value: 'cleared', label: '클리어' },
-  { value: 'all', label: '전체' }
-]
+const EMPTY_MESSAGE = '조건에 맞는 캐릭터가 없습니다.'
 
 function listNameOf({ jobId, jobGrowId }: FameRankingFilter): string {
   const found = rankingJobGrowOf({ jobId, jobGrowId })
@@ -72,33 +72,41 @@ function RankingSections(): React.JSX.Element {
 
 function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element {
   const [filter, setFilter] = useState<FameRankingFilter>({})
-  const [clearFilter, setClearFilter] = useState<ClearFilter>('cleared')
-  const charted = rankingWithClears(ranking, clearFilter)
+  const [clearedOnly, setClearedOnly] = useState(true)
+  const [trialPattern, setTrialPattern] = useState<TrialPattern>(ANY_TRIALS)
+  const trialed = rankingWithTrials(ranking, trialPattern)
+  const charted = clearedOnly ? clearedRanking(trialed) : trialed
+  const hasCharted = charted.grows.some(({ characters }) => characters.length > 0)
 
   return (
     <>
-      <section aria-label="통계 대상" className="section flex items-center gap-4 px-4 py-3">
-        <h2 className="label m-0">캐릭터</h2>
-        <SegmentedChips>
-          <ChipGroup
-            aria-label="통계 대상"
-            items={CLEAR_CHOICES}
-            value={clearFilter}
-            onValueChange={setClearFilter}
-          />
-        </SegmentedChips>
+      <section aria-label="통계 대상" className="section flex flex-col gap-3 px-4 py-3">
+        <TrialFilter pattern={trialPattern} onChange={setTrialPattern} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+            <Checkbox checked={clearedOnly} onCheckedChange={setClearedOnly} />
+            클리어한 유저만
+          </label>
+          <NoticeLine>{CLEAR_NOTICE}</NoticeLine>
+        </div>
       </section>
-      <ActionPointChart grows={growScoresOf(charted)} />
-      <GrowScatterChart
-        grows={growMediansOf(charted)}
-        referenceSlope={dealerEfficiencyOf(charted)}
-      />
-      <EfficiencyChart grows={growEfficienciesOf(charted)} />
+      {hasCharted ? (
+        <>
+          <ActionPointChart grows={growScoresOf(charted)} />
+          <GrowScatterChart
+            grows={growMediansOf(charted)}
+            referenceSlope={dealerEfficiencyOf(charted)}
+          />
+          <EfficiencyChart grows={growEfficienciesOf(charted)} />
+        </>
+      ) : (
+        <p className="section state">{EMPTY_MESSAGE}</p>
+      )}
       <RankingFilterBox filter={filter} onChange={setFilter} growRequired allJobs />
       <ListBox name={listNameOf(filter)}>
         <RankingPages
-          key={`${filter.jobId}/${filter.jobGrowId}`}
-          ranking={ranking}
+          key={`${filter.jobId}/${filter.jobGrowId}/${trialPattern.join(',')}`}
+          ranking={trialed}
           filter={filter}
         />
       </ListBox>
@@ -119,7 +127,7 @@ function RankingPages({
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   if (rows.length === 0) {
-    return <p className="state">랭킹에 없는 전직입니다.</p>
+    return <p className="state">{EMPTY_MESSAGE}</p>
   }
 
   return (

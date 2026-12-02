@@ -6,7 +6,7 @@ const POPUP =
   '[transform:translateY(var(--drawer-swipe-movement-y,0px))] [transition:transform_var(--duration-state)_var(--ease-standard)] ' +
   'data-[starting-style]:[transform:translateY(100%)] data-[ending-style]:[transform:translateY(100%)]'
 
-export function SlotEditorSheet({
+export function BottomSheet({
   open,
   title,
   onOpenChange,
