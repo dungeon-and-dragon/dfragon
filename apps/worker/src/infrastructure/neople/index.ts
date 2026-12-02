@@ -4,6 +4,7 @@ export {
   createNeopleClearTimeline
 } from './content-clear-collection.js'
 export { createNeopleSkillStyle } from './skill-style-collection.js'
+export { parseOathUpgrades } from './oath-upgrades.js'
 export { createNeopleLatestActivity } from './character-activity.js'
 export { createNeopleFameSearch } from './character-discovery.js'
 export { createNeopleCharacterBasic } from './character-collection.js'
