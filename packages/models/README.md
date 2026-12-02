@@ -7,6 +7,8 @@
 | `ocr-finetuned/` | OCR 파인튜닝 모델 `model.onnx`, 사전 `characters.txt`와 출처, 변경 고지 `NOTICE` | [dfragon-ocr-models](https://github.com/dungeon-and-dragon/dfragon-ocr-models), Apache-2.0 | Web `apps/web/ocr-model.config.mjs`, Web `prepare:ocr-assets` |
 | `score-engine.lock.json` | API, worker 이미지에 넣을 장비 점수, 버프 점수 엔진의 소스 commit, `VERSION`, `BUNDLE` | 비공개 점수 엔진 저장소 | 인프라 빌드 노드의 API, worker 이미지 빌드 |
 | `score-engine/` | lock의 엔진으로 빌드한 `libdnfscore.so`(Linux x64)나 로컬용 `libdnfscore.dylib`(macOS arm64), `dnfscore.dll`(Windows x64). Git이 추적하지 않습니다 | 위 lock의 엔진 commit | API, worker 이미지(`apps/api/Dockerfile`, `apps/worker/Dockerfile`), `@dfragon/server-core`와 API 테스트 |
+| `skill-rates.lock.json` | API 이미지에 넣을 스킬 계산 모듈의 소스 `commit`, `version`. 모듈 버전이 준비되면 더합니다 | 소유자가 따로 준비하는 스킬 계산 모듈 저장소 | 인프라 빌드 노드의 API 이미지 빌드 |
+| `skill-rates/` | lock의 모듈로 빌드한 `index.js`, `build-info.json`. Git은 빈 폴더를 지키는 `.gitkeep`만 추적합니다 | 위 lock의 모듈 commit | API 이미지(`apps/api/Dockerfile`), 로컬 API 실행 |
 
 ## 받기
 
@@ -29,6 +31,12 @@ git config --remove-section submodule.packages/models/score-engine
 ```
 
 `git config`가 섹션이 없다고 실패하면 이미 지워진 것입니다.
+
+### 스킬 계산 모듈
+
+스킬 계산 모듈은 이 저장소에 없습니다. 인프라 빌드 노드는 `skill-rates.lock.json`이 있으면 API 이미지를 빌드할 때 그 commit의 모듈을 빌드해 `skill-rates/`에 둡니다.
+lock이나 모듈 파일이 없어도 API 이미지 빌드와 `pnpm verify`는 통과하고, API는 스킬 퍼쿨 표 없이 뜹니다.
+로컬에서 모듈이 필요하면 모듈 저장소의 그 commit에서 빌드한 `index.js`, `build-info.json`을 `skill-rates/`에 두고 API의 `SKILL_RATES_MODULE_DIR`로 지정합니다.
 
 ## 쓰기
 

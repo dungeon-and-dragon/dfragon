@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { createNeopleClientForTest } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
@@ -98,10 +101,14 @@ function skillModule(skillIds: readonly string[] | null, rates: SkillRates | nul
   const jobs: SkillRatesJob[] = []
   const inputs: SkillRatesInput[] = []
   const module: SkillRatesModule = {
-    requiredSkillIds: async (job) => {
+    requirements: async (job) => {
       jobs.push(job)
 
-      return skillIds
+      if (skillIds === null) {
+        return null
+      }
+
+      return { jobId: job.jobId, skillIds }
     },
     calculate: async (input) => {
       inputs.push(input)
@@ -153,7 +160,6 @@ test('모듈이 스킬 둘을 요구하면 Neople 스킬 상세를 둘 받아 �
   assert.deepEqual(calculator.jobs, [{ jobId, jobGrowId }])
   assert.equal(calculator.inputs.length, 1)
   assert.deepEqual(calculator.inputs[0], {
-    job: { jobId, jobGrowId },
     character: original,
     skills: {
       [FIRST_SKILL]: { jobId, skillId: FIRST_SKILL, name: `스킬 ${FIRST_SKILL}` },
@@ -264,4 +270,81 @@ test('캐릭터를 찾지 못하면 상세 조회와 같은 실패 응답이다'
   assert.equal(response.body.error.code, 'CHARACTER_NOT_FOUND')
   assert.deepEqual(neople.requested, [])
   assert.deepEqual(calculator.jobs, [])
+})
+
+const MODULE_INPUT = Symbol.for('dfragon.test.skillRatesModuleInput')
+
+// 합성 모듈이다. 받은 입력을 globalThis에 남기고, version은 build-info.json과 다른 값으로 돌려준다.
+const SYNTHETIC_MODULE = `
+export const version = 'index-version'
+
+export function requirements({ jobId }) {
+  return { jobId, skillIds: ['${FIRST_SKILL}'] }
+}
+
+export function calculate(input) {
+  globalThis[Symbol.for('dfragon.test.skillRatesModuleInput')] = input
+
+  return { version: 'calculated-version', weapon: '광검', rows: ${JSON.stringify(RATES.rows.slice(0, 1))} }
+}
+`
+
+const SYNTHETIC_BUILD_INFO = { version: '0.2.0', commit: 'synthetic-commit', profiles: [] }
+
+async function moduleDirectory(t: TestContext, files: Readonly<Record<string, string>>) {
+  const directory = await mkdtemp(join(tmpdir(), 'skill-rates-module-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+
+  for (const [name, text] of Object.entries(files)) {
+    await writeFile(join(directory, name), text)
+  }
+
+  return directory
+}
+
+test('모듈 디렉터리를 가리키면 그 모듈의 표를 응답하고, version은 build-info.json의 값이다', async (t) => {
+  const { original, details, jobId } = dealer()
+  const neople = neopleSkills()
+  const directory = await moduleDirectory(t, {
+    'index.js': SYNTHETIC_MODULE,
+    'build-info.json': JSON.stringify(SYNTHETIC_BUILD_INFO)
+  })
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, moduleDirectory: directory }
+  })
+
+  const response = await skillRates(origin, 'first')
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { version: '0.2.0', weapon: '광검', rows: RATES.rows.slice(0, 1) } }
+  })
+  assert.deepEqual(neople.requested, [FIRST_SKILL])
+  const { items, ...payloads } = original
+  assert.deepEqual((globalThis as Record<symbol, unknown>)[MODULE_INPUT], {
+    payloads,
+    items,
+    skills: { [FIRST_SKILL]: { jobId, skillId: FIRST_SKILL, name: `스킬 ${FIRST_SKILL}` } }
+  })
+})
+
+test('모듈 디렉터리에 index.js가 없으면 진단 code를 남기고 Neople 스킬 요청 없이 skillRates가 null이다', async (t) => {
+  const { details } = dealer()
+  const neople = neopleSkills()
+  const lines: string[] = []
+  const directory = await moduleDirectory(t, {
+    'build-info.json': JSON.stringify(SYNTHETIC_BUILD_INFO)
+  })
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, moduleDirectory: directory },
+    writeAccessLog: (line) => lines.push(line)
+  })
+
+  const response = await skillRates(origin, 'first')
+
+  assert.deepEqual(response, { status: 200, body: { skillRates: null } })
+  assert.deepEqual(neople.requested, [])
+  assert.ok(lines.some((line) => JSON.parse(line).code === 'SKILL_RATES_MODULE_UNAVAILABLE'))
 })

@@ -56,6 +56,8 @@ COPY --from=build /production/package.json ./package.json
 COPY --from=build /production/node_modules ./node_modules
 COPY --from=build /workspace/apps/api/dist ./dist
 COPY --from=build /workspace/packages/models/score-engine/libdnfscore.so ./score-engine/libdnfscore.so
+# Without a module built from skill-rates.lock.json this copies an empty directory and the entrypoint leaves SKILL_RATES_MODULE_DIR unset.
+COPY packages/models/skill-rates/ ./skill-rates/
 COPY --chmod=755 apps/api/docker-entrypoint.sh /usr/local/bin/dfragon-api-entrypoint
 USER node
 EXPOSE 3000

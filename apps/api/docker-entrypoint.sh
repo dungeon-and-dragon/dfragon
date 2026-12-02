@@ -11,4 +11,8 @@ if [ "${NEOPLE_API_KEY+x}" != x ] && [ "${NEOPLE_API_KEY_FILE+x}" != x ]; then
     export NEOPLE_API_KEY_FILE=/run/secrets/neople_api_key
 fi
 
+if [ "${SKILL_RATES_MODULE_DIR+x}" != x ] && [ -f /app/skill-rates/index.js ]; then
+    export SKILL_RATES_MODULE_DIR=/app/skill-rates
+fi
+
 exec "$@"

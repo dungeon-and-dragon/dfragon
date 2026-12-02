@@ -109,7 +109,10 @@ export function createApiRuntimeOptions(configuration: RuntimeConfiguration): Ap
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
     findGameItem: createNeopleItemSearch(neople),
-    skillRates: { fetchSkillDetail: createNeopleSkillDetail(neople) },
+    skillRates: {
+      fetchSkillDetail: createNeopleSkillDetail(neople),
+      moduleDirectory: configuration.skillRatesModuleDirectory
+    },
     httpsOptions: configuration.localHttps,
     scoreLibraryPath: configuration.scoreLibraryPath
   }
