@@ -380,18 +380,18 @@ it('제목은 화면에서 숨기고 가장 최근 주의 기간을 수집 날�
   expect(container.textContent).not.toContain('모집단')
 })
 
-it('컨텐츠 카드는 출시가 최근인 것부터 일반과 하드를 한 장에 두고 클리어율, 지난주 대비 증감, 클리어 수를 적으며 각인된 악몽은 이름 아래 몬스터 이름을 적는다', async () => {
+it('컨텐츠 카드는 출시가 최근인 것부터 일반과 하드를 한 장에 두고 클리어율, 지난주 대비 증감, 클리어 수를 적으며 끝난 각인된 악몽은 이름 아래 몬스터 이름을 적고 증감은 적지 않는다', async () => {
   await open()
 
   expect(cards()).toEqual([
-    '챌린지각인된 악몽더러운 피를 흘리는 자0.3%0.0%p6',
+    '챌린지각인된 악몽더러운 피를 흘리는 자0.3%6',
     '레이드무너진 성자 미카엘라하드6.0%▲ 0.3%p60일반10.0%▼ 0.6%p100',
     '레이드만들어진 신 나벨하드4.0%0.0%p40'
   ])
   const changes = [...container.querySelectorAll('nav[aria-label="컨텐츠"] span')]
     .filter((span) => span.textContent?.endsWith('%p'))
     .map((span) => span.textContent)
-  expect(changes).toEqual(['0.0%p', '▲ 0.3%p', '▼ 0.6%p', '0.0%p'])
+  expect(changes).toEqual(['▲ 0.3%p', '▼ 0.6%p', '0.0%p'])
 })
 
 it('컨텐츠 카드를 누르면 주를 넘기지 않고 그 컨텐츠 묶음의 상세를 연다', async () => {
@@ -425,6 +425,29 @@ it('실시간 집계 컨텐츠의 진행 중인 주는 개요의 주로 고르�
   expect(requestsTo('/stats/clears/overview')).toEqual([
     `/stats/clears/overview?week=${LATEST_WEEK}`
   ])
+})
+
+it('끝난 각인된 악몽 카드는 개요의 주와 관계없이 미션 마지막 주까지의 가장 늦은 주 값을 적고 끝난 뒤의 주는 쓰지 않는다', async () => {
+  const liveNightmare = content(
+    'engraved-nightmare-1',
+    'challenge',
+    '각인된 악몽 "죽음을 딛고 선 자"',
+    '2026-11-04T21:00:00.000Z',
+    [
+      week(LAST_CLOSED_WEEK, 3),
+      week(LATEST_WEEK, 6),
+      week('2026-11-19', 7),
+      { ...week('2026-11-26', 8), closed: false },
+      week('2026-12-03', 9)
+    ]
+  )
+  const liveStats: ClearStats = {
+    contents: [nabelHard, diregieHard, michaelaNormal, michaelaHard, liveNightmare],
+    legions: []
+  }
+  await open({ stats: () => HttpResponse.json(liveStats) })
+
+  expect(cards()[0]).toBe('챌린지각인된 악몽더러운 피를 흘리는 자0.8%8')
 })
 
 it('주간 클리어율은 기간 전환 없이 모든 주를 그리고 레이드의 하드와 일반 선을 같은 색으로 함께 둔다', async () => {
