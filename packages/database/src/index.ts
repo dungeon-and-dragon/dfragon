@@ -319,6 +319,7 @@ export {
   readFamedJobGrows,
   readJobSkillAdoption,
   readJobSkillAdoptionSnapshot,
+  readSkillAdoptionDateSnapshot,
   replaceSkillAdoptionDateSnapshots,
   saveJobSkillAdoption
 } from './skill-adoption.js'
@@ -327,6 +328,7 @@ export type {
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
   SkillAdoption,
+  SkillAdoptionDateQuery,
   SkillAdoptionDateSnapshots,
   SkillAdoptionSampleFilter,
   SkillChainCount,

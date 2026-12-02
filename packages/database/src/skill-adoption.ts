@@ -189,6 +189,31 @@ export async function replaceSkillAdoptionDateSnapshots(
   ])
 }
 
+export type SkillAdoptionDateQuery = JobSkillAdoptionQuery & {
+  /** `YYYY-MM-DD` 날짜다. */
+  snapshotDate: string
+}
+
+export async function readSkillAdoptionDateSnapshot(
+  client: DatabaseClient,
+  { snapshotDate, jobId, jobGrowId, role }: SkillAdoptionDateQuery
+): Promise<JobSkillAdoptionSnapshot | null> {
+  const [row] = await client.$queryRaw<(JobSkillAdoption & { computedAt: Date })[]>`
+    SELECT computed_at AS "computedAt", min_fame AS "minFame", sample_size AS "sampleSize",
+      skills, evolutions, enhancements, chain_sample_size AS "chainSampleSize", chains
+    FROM skill_adoption_snapshots
+    WHERE snapshot_date = ${snapshotDate}::date
+      AND job_id = ${jobId} AND job_grow_id = ${jobGrowId} AND role = ${storedRole(role)}`
+
+  if (row === undefined) {
+    return null
+  }
+
+  const { computedAt, ...adoption } = row
+
+  return { jobId, jobGrowId, role, computedAt, adoption }
+}
+
 export async function deleteJobSkillAdoptionComputedBefore(
   client: DatabaseClient,
   before: Date

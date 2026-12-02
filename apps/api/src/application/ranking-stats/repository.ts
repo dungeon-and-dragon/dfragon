@@ -6,6 +6,7 @@ import type {
   JobSkillAdoptionSnapshot,
   SetAdoption,
   SetAdoptionQuery,
+  SkillAdoptionDateQuery,
   RankedStoredCharacter
 } from '@dfragon/database'
 
@@ -18,6 +19,9 @@ export interface RankingStatsRepository {
   countFameRanking(filter: FameRankingFilter): Promise<number>
   readCharacterStatsSnapshot(): Promise<CharacterStatsSnapshot | null>
   readJobSkillAdoptionSnapshot(job: JobSkillAdoptionQuery): Promise<JobSkillAdoptionSnapshot | null>
+  readSkillAdoptionDateSnapshot(
+    query: SkillAdoptionDateQuery
+  ): Promise<JobSkillAdoptionSnapshot | null>
   readSetAdoption(query: SetAdoptionQuery): Promise<SetAdoption>
   readItemAdoption(query: SetAdoptionQuery): Promise<ItemAdoption>
 }

@@ -62,7 +62,14 @@ export class RankingStatsService {
     return this.repository.readCharacterStatsSnapshot()
   }
 
-  skillStats(job: JobSkillAdoptionQuery): Promise<JobSkillAdoptionSnapshot | null> {
+  skillStats({
+    snapshotDate,
+    ...job
+  }: JobSkillAdoptionQuery & { snapshotDate?: string }): Promise<JobSkillAdoptionSnapshot | null> {
+    if (snapshotDate !== undefined) {
+      return this.repository.readSkillAdoptionDateSnapshot({ ...job, snapshotDate })
+    }
+
     return this.repository.readJobSkillAdoptionSnapshot(job)
   }
 
@@ -80,6 +87,7 @@ export const emptyRankingStatsRepository: RankingStatsRepository = {
   countFameRanking: async () => 0,
   readCharacterStatsSnapshot: async () => null,
   readJobSkillAdoptionSnapshot: async () => null,
+  readSkillAdoptionDateSnapshot: async () => null,
   readSetAdoption: async () => emptySetAdoption,
   readItemAdoption: async () => emptyItemAdoption
 }
