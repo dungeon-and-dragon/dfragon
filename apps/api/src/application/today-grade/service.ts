@@ -7,6 +7,9 @@ import {
 import { startOfNextSeoulDay } from '@dfragon/server-core/domain/seoul-time.js'
 import type { FetchShopGrade } from './ports.js'
 
+// 점검, timeout처럼 Neople이 잠시 답하지 않으면 마지막 등급을 주고, 웹이 expiresAt에 다시 묻도록 이만큼 뒤에 다시 확인한다.
+const STALE_RETRY_MS = 60 * 60 * 1000
+
 export interface TodayGrade {
   percent: number
   expiresAt: string
@@ -76,7 +79,24 @@ export class TodayGradeService {
       return grade
     } catch (error) {
       failure.abort()
+
+      return this.keepLastGrade(error)
+    }
+  }
+
+  private keepLastGrade(error: unknown): TodayGrade {
+    const last = this.cached
+    const { kind } = todayGradeFailure(error)
+
+    if (last === undefined || (kind !== 'unavailable' && kind !== 'timeout')) {
       throw error
     }
+
+    const retryAt = this.now().getTime() + STALE_RETRY_MS
+    const expiresAt = new Date(retryAt).toISOString()
+    const grade = { percent: last.percent, expiresAt }
+    this.cached = grade
+
+    return grade
   }
 }

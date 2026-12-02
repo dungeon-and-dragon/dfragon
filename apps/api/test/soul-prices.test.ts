@@ -227,3 +227,58 @@ test('GET /items/soul-prices는 결정별 가격을, 실패하면 실패 종류�
     revelationCount: 2
   })
 })
+
+test('한 번 받은 뒤 조회가 실패하면 마지막 가격을 주고 1시간 동안 다시 조회하지 않는다', async () => {
+  let now = 0
+  let price = 1000
+  let failing = false
+  const { calls, fetchLowestListing } = recordingListing(() => {
+    if (failing) {
+      throw new SoulPriceFailure('unavailable')
+    }
+
+    return price
+  })
+
+  const service = new SoulPriceService(fetchLowestListing, () => now)
+  const first = await service.get()
+
+  failing = true
+  now = 5 * 60 * 1000
+  const failedAt = now
+  const stale = await service.get()
+  const callsAfterFailure = calls.length
+
+  now = failedAt + 30 * 60 * 1000
+  const beforeRetry = await service.get()
+  const callsBeforeRetry = calls.length
+
+  failing = false
+  price = 2000
+  now = failedAt + 60 * 60 * 1000
+  const refreshed = await service.get()
+
+  assert.deepEqual(stale, first)
+  assert.deepEqual(beforeRetry, first)
+  assert.equal(callsBeforeRetry, callsAfterFailure)
+  assert.ok(refreshed.crystals.every(({ unitPrice }) => unitPrice === 2000))
+})
+
+test('한 번 받은 뒤라도 잘못된 응답 같은 일시적이지 않은 실패는 마지막 가격으로 가리지 않는다', async () => {
+  let now = 0
+  let failing = false
+  const { fetchLowestListing } = recordingListing(() => {
+    if (failing) {
+      throw new SoulPriceFailure('api')
+    }
+
+    return 1000
+  })
+  const service = new SoulPriceService(fetchLowestListing, () => now)
+
+  await service.get()
+  failing = true
+  now = 5 * 60 * 1000
+
+  await assert.rejects(service.get(), { kind: 'api' })
+})
