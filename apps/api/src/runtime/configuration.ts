@@ -51,12 +51,18 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
       throw new Error(invalidConfiguration)
     }
 
+    const skillRatesModuleDirectory = environment.SKILL_RATES_MODULE_DIR ?? null
+    if (skillRatesModuleDirectory !== null && !isAbsolute(skillRatesModuleDirectory)) {
+      throw new Error(invalidConfiguration)
+    }
+
     return {
       port,
       localHttps,
       apiKey,
       database,
-      scoreLibraryPath
+      scoreLibraryPath,
+      skillRatesModuleDirectory
     }
   } catch {
     // FS/JSON/crypto의 error와 cause는 파일 경로나 값을 포함할 수 있다.

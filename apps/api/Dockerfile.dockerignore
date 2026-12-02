@@ -44,6 +44,8 @@
 !packages/models/
 !packages/models/score-engine/
 !packages/models/score-engine/libdnfscore.so
+!packages/models/skill-rates/
+!packages/models/skill-rates/**
 !apps/
 !apps/api/
 !apps/api/package.json

@@ -12,15 +12,19 @@ export type LoadCharacterScoreSource = (
   signal: AbortSignal
 ) => Promise<CharacterScoreSource>
 
+export interface SkillRequirements {
+  readonly jobId: string
+  readonly skillIds: readonly string[]
+}
+
 export interface SkillRatesInput {
-  readonly job: SkillRatesJob
   readonly character: ScoreEngineInput
   readonly skills: Readonly<Record<string, SkillDetail>>
 }
 
 export interface SkillRatesModule {
   /** 지원하지 않는 전직이면 null이다. */
-  requiredSkillIds(job: SkillRatesJob): Promise<readonly string[] | null>
+  requirements(job: SkillRatesJob): Promise<SkillRequirements | null>
   /** 계산을 건너뛰면 null이다. */
   calculate(input: SkillRatesInput): Promise<SkillRates | null>
 }

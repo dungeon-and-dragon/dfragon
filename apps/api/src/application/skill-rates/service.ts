@@ -5,7 +5,7 @@ import type { LoadCharacterScoreSource, SkillRatesModule } from './ports.js'
 import type { SkillDetailCache } from './skill-details.js'
 
 export const unsupportedSkillRatesModule: SkillRatesModule = {
-  requiredSkillIds: async () => null,
+  requirements: async () => null,
   calculate: async () => null
 }
 
@@ -24,13 +24,13 @@ export class SkillRatesService {
       return null
     }
 
-    const skillIds = await this.module.requiredSkillIds(job)
+    const requirements = await this.module.requirements(job)
 
-    if (skillIds === null) {
+    if (requirements === null) {
       return null
     }
 
-    const skills = await this.skillDetails.load(job.jobId, skillIds)
+    const skills = await this.skillDetails.load(requirements.jobId, requirements.skillIds)
 
     if (skills === null) {
       return null
@@ -38,6 +38,6 @@ export class SkillRatesService {
 
     const character = toScoreEngineInput(payloads, items)
 
-    return this.module.calculate({ job, character, skills })
+    return this.module.calculate({ character, skills })
   }
 }
