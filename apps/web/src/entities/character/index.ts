@@ -99,7 +99,9 @@ export {
   apiCardScoreSchema,
   apiCharacterCardSchema,
   CHARACTER_SERVER_NAMES,
-  characterImageUrl
+  characterIdentitySchema,
+  characterImageUrl,
+  listScoreSchema
 } from './model/character-summary'
 export type { ListScore } from './model/character-summary'
 export type { TimelineEnhancement } from './model/character-timeline'

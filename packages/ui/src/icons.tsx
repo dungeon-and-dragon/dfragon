@@ -96,6 +96,14 @@ export function SearchIcon(props: IconProps): React.JSX.Element {
   )
 }
 
+export function WarningIcon(props: IconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path vectorEffect="non-scaling-stroke" d="M12 3 22 20H2L12 3ZM12 9v6M12 17v1" />
+    </LineIcon>
+  )
+}
+
 export function RefreshIcon(props: IconProps): React.JSX.Element {
   return (
     <LineIcon {...props}>

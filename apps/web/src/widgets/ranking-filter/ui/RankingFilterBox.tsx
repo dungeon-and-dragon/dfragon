@@ -133,13 +133,15 @@ export function RankingFilterBox({
   onChange,
   onReset,
   rows = [],
-  growRequired = false
+  growRequired = false,
+  allJobs = !growRequired
 }: {
   filter: FameRankingFilter
   onChange: (filter: FameRankingFilter) => void
   onReset?: () => void
   rows?: readonly FilterRow[]
   growRequired?: boolean
+  allJobs?: boolean
 }): React.JSX.Element {
   const sets = narrowingOf(filter)
   const jobLabelId = useId()
@@ -169,7 +171,7 @@ export function RankingFilterBox({
         </h2>
         <ImageChoiceField
           labelId={jobLabelId}
-          items={growRequired ? JOB_CHOICES : JOB_ITEMS}
+          items={allJobs ? JOB_ITEMS : JOB_CHOICES}
           value={job?.jobId ?? ALL}
           onValueChange={selectJob}
         />
