@@ -924,6 +924,7 @@ test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 
       return { ...job, computedAt: snapshotComputedAt, adoption: { ...adoption, sampleSize: 7 } }
     }
   })
+
   try {
     const latest = await getJson(origin, `/stats/skills?${maleCrusaderQuery}&role=dealer`)
     const dated = await getJson(
@@ -962,6 +963,7 @@ test('스킬 채택률은 저장한 적 없는 날짜면 집계가 없을 때와
     ...unusedReader,
     readSkillAdoptionDateSnapshot: async () => null
   })
+
   try {
     assert.deepEqual(
       await getJson(

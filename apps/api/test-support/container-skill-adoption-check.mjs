@@ -163,6 +163,7 @@ try {
     evolutions: [{ name: '발도', type1: 1, type2: 0 }],
     enhancements: [{ name: '발도', type1: 0, type2: 1 }]
   }
+
   await replaceSkillAdoptionDateSnapshots(client, {
     snapshotDate: '2026-12-02',
     snapshots: [{ ...job, computedAt: snapshotComputedAt, adoption: snapshotAdoption }]
