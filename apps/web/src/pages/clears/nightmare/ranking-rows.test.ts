@@ -8,8 +8,8 @@ import {
   growScoresOf,
   MERGED_RANKING_SIZE,
   rankingRowsOf,
-  rankingWithTrials,
-  type TrialFilter
+  rankingWithClears,
+  type ClearFilter
 } from './ranking-rows'
 
 const WEAPON_MASTER = {
@@ -247,27 +247,23 @@ describe('dealerEfficiencyOf', () => {
   })
 })
 
-describe('rankingWithTrials', () => {
-  it('시련 있음은 시련을 하나라도 고른 캐릭터만 남기고, 전체는 모두 남긴다', () => {
-    const trials = [
-      [0, 0, 0, 0],
-      [0, 0, 1, 0],
-      [3, 3, 3, 3]
-    ]
+describe('rankingWithClears', () => {
+  it('클리어는 클리어한 캐릭터만 남기고, 전체는 모두 남긴다', () => {
+    const clears = [false, true, true]
     const grow = growOf(WEAPON_MASTER, '웨펀', [300, 200, 100])
     const characters = grow.characters.map((character, index) => ({
       ...character,
-      trials: trials[index] ?? []
+      cleared: clears[index] ?? false
     }))
     const ranking = rankingOf([{ ...grow, characters }])
 
-    function namesOf(filter: TrialFilter): string[] {
-      return rankingWithTrials(ranking, filter).grows.flatMap((one) =>
+    function namesOf(filter: ClearFilter): string[] {
+      return rankingWithClears(ranking, filter).grows.flatMap((one) =>
         one.characters.map(({ characterName }) => characterName)
       )
     }
 
     expect(namesOf('all')).toEqual(['웨펀1', '웨펀2', '웨펀3'])
-    expect(namesOf('chosen')).toEqual(['웨펀2', '웨펀3'])
+    expect(namesOf('cleared')).toEqual(['웨펀2', '웨펀3'])
   })
 })
