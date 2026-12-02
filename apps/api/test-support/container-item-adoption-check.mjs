@@ -88,6 +88,7 @@ try {
       characterId,
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items,
       fetchedAt
     })
@@ -103,6 +104,7 @@ try {
     characterId: 'item-blade-not-awakened',
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items: [weapon('item-weapon-a', '합성 무기')],
     fetchedAt
   })
@@ -124,7 +126,29 @@ try {
       characterId,
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items: [weapon(itemId, '합성 종류 무기', typeDetail)],
+      fetchedAt
+    })
+  }
+
+  // 진의만 보는 전직이다. 단계마다 고른 선택지를 세고, 진의가 없는 캐릭터는 표본 수에만 든다.
+  const oathGrow = { jobId: 'synthetic-item-job', jobGrowId: 'synthetic-item-oath' }
+
+  for (const [index, [characterId, oathUpgrade]] of [
+    ['item-oath-1', ['강인한 통찰', '자애의 마음']],
+    ['item-oath-2', ['강인한 통찰']],
+    ['item-oath-3', ['고요한 호흡', '포용의 권능']],
+    ['item-oath-4', []]
+  ].entries()) {
+    await recordCharacterBasic(client, basic(characterId, oathGrow, 60000 - index))
+    await recordCharacterSets(client, {
+      serverId: 'cain',
+      characterId,
+      equipmentSet: null,
+      oathSet: null,
+      oathUpgrade,
+      items: [],
       fetchedAt
     })
   }
@@ -171,6 +195,7 @@ try {
     {
       computedAt: undefined,
       sampleSize: 5,
+      oathUpgrades: [],
       slots: [
         {
           slotId: 'WEAPON',
@@ -282,6 +307,26 @@ try {
     }
   ])
 
+  const oathAdoption = await readItemAdoption(client, everyone(oathGrow))
+  assert.equal(oathAdoption.sampleSize, 4)
+  assert.deepEqual(oathAdoption.slots, [])
+  assert.deepEqual(oathAdoption.oathUpgrades, [
+    {
+      step: 1,
+      options: [
+        { name: '강인한 통찰', count: 2 },
+        { name: '고요한 호흡', count: 1 }
+      ]
+    },
+    {
+      step: 2,
+      options: [
+        { name: '자애의 마음', count: 1 },
+        { name: '포용의 권능', count: 1 }
+      ]
+    }
+  ])
+
   // 아이템 상자는 세트 상자와 같은 표본을 센다.
   for (const query of [
     { sample: 'all' },
@@ -302,6 +347,7 @@ try {
     characterId: 'item-blade-b',
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items: [weapon('item-weapon-b', '합성 다른 무기', '낫')],
     fetchedAt: new Date('2026-11-18T01:00:00Z')
   })

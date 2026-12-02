@@ -1797,6 +1797,7 @@ const SKILL_STATS = {
 const ITEM_STATS = {
   computedAt: '2026-11-18T15:38:47.900Z',
   sampleSize: 4,
+  oathUpgrades: [],
   slots: [
     {
       slotId: 'WEAPON',

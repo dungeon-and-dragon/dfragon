@@ -58,6 +58,13 @@ const oathSchema = z.looseObject({
           setOptionName: z.string().nullable().default(null),
           active: oathActiveSchema
         })
+        .nullish(),
+      info: z
+        .looseObject({
+          oathUpgrade: z
+            .looseObject({ options: z.array(z.looseObject({ optionName: nonblankString })) })
+            .nullish()
+        })
         .nullish()
     })
     .nullish()
@@ -150,6 +157,13 @@ function toOathSet({ oath }: z.output<typeof oathSchema>): CharacterOathSet | nu
   return { id: setInfo.setId, name: setInfo.setName, option: setInfo.setOptionName }
 }
 
+// 엔진과 장비 시뮬레이션처럼 options 배열의 순서를 단계로 읽는다.
+function toOathUpgrade({ oath }: z.output<typeof oathSchema>): string[] {
+  const options = oath?.info?.oathUpgrade?.options ?? []
+
+  return options.map(({ optionName }) => optionName)
+}
+
 export const parseCharacterSets: ParseCharacterSets = (payloads) => {
   const equipment = equipmentSchema.safeParse(payloads.equipment)
   const oath = oathSchema.safeParse(payloads.oath)
@@ -162,11 +176,12 @@ export const parseCharacterSets: ParseCharacterSets = (payloads) => {
 
   const equipmentSet = toEquipmentSet(equipment.data)
   const oathSet = toOathSet(oath.data)
+  const oathUpgrade = toOathUpgrade(oath.data)
   const items = [
     ...toEquipmentItems(equipment.data),
     ...toAvatarItems(avatar.data),
     ...toCreatureItems(creature.data)
   ]
 
-  return { equipmentSet, oathSet, items }
+  return { equipmentSet, oathSet, oathUpgrade, items }
 }

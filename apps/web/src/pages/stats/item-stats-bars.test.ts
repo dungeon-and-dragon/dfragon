@@ -16,6 +16,7 @@ const item = (name: string, count: number) => ({
 const stats: ItemStats = {
   computedAt: '2026-11-29T00:00:00.000Z',
   sampleSize: 200,
+  oathUpgrades: [],
   slots: [
     {
       slotId: 'TITLE',
@@ -87,6 +88,7 @@ it('무기 막대는 이번 시즌 태초 무기만 두고, 접두사만 다르�
     {
       computedAt: '2026-11-29T00:00:00.000Z',
       sampleSize: 100,
+      oathUpgrades: [],
       slots: [{ slotId: 'WEAPON', items: weapons }]
     },
     { jobId: 'synthetic-job' }
