@@ -19,6 +19,7 @@ import {
   rankingWithTrials,
   type TrialPattern
 } from './ranking-rows'
+import { CLEAR_NOTICE, NoticeLine } from './ScoreNotice'
 import { TrialFilter } from './TrialFilter'
 
 const PAGE_SIZE = 50
@@ -83,6 +84,9 @@ function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element 
       </section>
       <RankingFilterBox filter={filter} onChange={setFilter} growRequired allJobs />
       <ListBox name={listNameOf(filter)}>
+        <p className="px-4 pt-3">
+          <NoticeLine>{CLEAR_NOTICE}</NoticeLine>
+        </p>
         <RankingPages
           key={`${filter.jobId}/${filter.jobGrowId}/${filter.role}/${trialPattern.join(',')}`}
           ranking={trialed}
