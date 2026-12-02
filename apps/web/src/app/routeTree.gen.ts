@@ -31,6 +31,7 @@ import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
 import { Route as StatsSkillsRouteImport } from './routes/stats.skills'
+import { Route as StatsSkillsBeforeAfterRouteImport } from './routes/stats.skills-before-after'
 import { Route as StatsWeaponsRouteImport } from './routes/stats.weapons'
 import { Route as AdventuresAdventureNameIndexRouteImport } from './routes/adventures.$adventureName.index'
 import { Route as AdventuresAdventureNameEquipmentRouteImport } from './routes/adventures.$adventureName.equipment'
@@ -148,6 +149,11 @@ const StatsSkillsRoute = StatsSkillsRouteImport.update({
   path: '/stats/skills',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StatsSkillsBeforeAfterRoute = StatsSkillsBeforeAfterRouteImport.update({
+  id: '/stats/skills-before-after',
+  path: '/stats/skills-before-after',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatsWeaponsRoute = StatsWeaponsRouteImport.update({
   id: '/stats/weapons',
   path: '/stats/weapons',
@@ -202,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
   '/stats/skills': typeof StatsSkillsRoute
+  '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures/': typeof AdventuresIndexRoute
   '/clears/': typeof ClearsIndexRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByTo {
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
   '/stats/skills': typeof StatsSkillsRoute
+  '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures': typeof AdventuresIndexRoute
   '/clears': typeof ClearsIndexRoute
@@ -263,6 +271,7 @@ export interface FileRoutesById {
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
   '/stats/skills': typeof StatsSkillsRoute
+  '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures/': typeof AdventuresIndexRoute
   '/clears/': typeof ClearsIndexRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/stats/jobs'
     | '/stats/sets'
     | '/stats/skills'
+    | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures/'
     | '/clears/'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/stats/jobs'
     | '/stats/sets'
     | '/stats/skills'
+    | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures'
     | '/clears'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/stats/jobs'
     | '/stats/sets'
     | '/stats/skills'
+    | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures/'
     | '/clears/'
@@ -386,6 +398,7 @@ export interface RootRouteChildren {
   StatsJobsRoute: typeof StatsJobsRoute
   StatsSetsRoute: typeof StatsSetsRoute
   StatsSkillsRoute: typeof StatsSkillsRoute
+  StatsSkillsBeforeAfterRoute: typeof StatsSkillsBeforeAfterRoute
   StatsWeaponsRoute: typeof StatsWeaponsRoute
   AdventuresIndexRoute: typeof AdventuresIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
@@ -554,6 +567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatsSkillsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/stats/skills-before-after': {
+      id: '/stats/skills-before-after'
+      path: '/stats/skills-before-after'
+      fullPath: '/stats/skills-before-after'
+      preLoaderRoute: typeof StatsSkillsBeforeAfterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stats/weapons': {
       id: '/stats/weapons'
       path: '/stats/weapons'
@@ -618,6 +638,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatsJobsRoute: StatsJobsRoute,
   StatsSetsRoute: StatsSetsRoute,
   StatsSkillsRoute: StatsSkillsRoute,
+  StatsSkillsBeforeAfterRoute: StatsSkillsBeforeAfterRoute,
   StatsWeaponsRoute: StatsWeaponsRoute,
   AdventuresIndexRoute: AdventuresIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
