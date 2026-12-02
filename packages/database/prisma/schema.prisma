@@ -462,6 +462,23 @@ model SkillAdoptionDateSnapshot {
   @@map("skill_adoption_snapshots")
 }
 
+model EquipmentAdoptionDateSnapshot {
+  snapshotDate  DateTime @map("snapshot_date") @db.Date
+  jobId         String   @map("job_id")
+  jobGrowId     String   @map("job_grow_id")
+  role          String
+  computedAt    DateTime @map("computed_at") @db.Timestamptz(3)
+  minFame       Int?     @map("min_fame")
+  sampleSize    Int      @map("sample_size")
+  items         Json
+  equipmentSets Json     @map("equipment_sets")
+  oathSets      Json     @map("oath_sets")
+  oathUpgrades  Json     @map("oath_upgrades")
+
+  @@id([snapshotDate, jobId, jobGrowId, role])
+  @@map("equipment_adoption_snapshots")
+}
+
 model ItemAdoption {
   id         BigInt   @id @default(autoincrement())
   jobId      String   @map("job_id")
