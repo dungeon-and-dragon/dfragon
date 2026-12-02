@@ -128,7 +128,7 @@ try {
     chains: [{ skills: dealerChain.chain, count: 2 }]
   }
   const bufferAdoption = {
-    minFame: 280000,
+    minFame: 290000,
     sampleSize: 1,
     skills: [
       { name: '영광의 축복', learned: 1, levels: [[30, 1]] },
