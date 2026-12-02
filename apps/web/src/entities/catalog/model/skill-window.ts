@@ -14,6 +14,7 @@ const skillSchema = z.object({
   kind: z.enum(['active', 'passive']),
   requiredLevel: z.number().int().nullable(),
   maxLevel: z.number().int(),
+  sp: z.array(z.number().int().nonnegative()).nonempty().optional(),
   icon: z.object({ x: z.number().int(), y: z.number().int() }),
   stage: z.boolean(),
   evolution: z.tuple([evolutionBranchSchema, evolutionBranchSchema]).optional(),
