@@ -133,9 +133,10 @@ export type GrowTop = Readonly<{
   name: string
   actionPoint: number
   score: number
+  trials: readonly number[]
 }>
 
-function isAllTrialsMax({ trials }: NightmareRankedCharacter): boolean {
+function isAllTrialsMax({ trials }: Readonly<{ trials: readonly number[] }>): boolean {
   return trials.every((level) => level === MAX_TRIAL_LEVEL)
 }
 
@@ -151,7 +152,6 @@ function scoreOfKind({ maxScore }: NightmareRankedCharacter, kind: ScoreKind): n
   return maxScore.value
 }
 
-// 전직 1위는 대부분 시련이 모두 3단계라, 시련이 같은 캐릭터끼리 점수와 액션 포인트를 맞대어 본다.
 // 장비 점수와 버프 점수는 단위가 달라 종류마다 그 점수가 있는 캐릭터 가운데 가장 순위가 높은 캐릭터를 쓴다.
 // 그래서 딜러와 버퍼가 한 목록인 남자 크루세이더는 장비에서는 가장 높은 딜러, 버프에서는 가장 높은 버퍼가 들어간다.
 export function growTopsOf(ranking: NightmareRanking, kind: ScoreKind): GrowTop[] {
@@ -161,22 +161,26 @@ export function growTopsOf(ranking: NightmareRanking, kind: ScoreKind): GrowTop[
       .toSorted((left, right) => left.rank - right.rank)
     const score = top !== undefined ? scoreOfKind(top, kind) : undefined
 
-    if (top === undefined || score === undefined || !isAllTrialsMax(top)) {
+    if (top === undefined || score === undefined) {
       return []
     }
 
     const { jobId, jobGrowId } = grow
     const name = growNameOf(grow)
-    const { actionPoint } = top
+    const { actionPoint, trials } = top
     const key = `${jobId}/${jobGrowId}`
 
-    return [{ key, jobId, jobGrowId, name, actionPoint, score }]
+    return [{ key, jobId, jobGrowId, name, actionPoint, score, trials }]
   })
 }
 
 export type TrendLine = Readonly<{ slope: number; intercept: number }>
 
-export function trendOf(tops: readonly GrowTop[]): TrendLine | null {
+// 액션 포인트는 시련 단계가 거의 정해서, 추세선은 시련이 모두 3단계인 1위끼리만 긋는다.
+// 상위 100명 가운데 3333이 없는 전직의 1위는 점으로만 찍는다.
+export function trendOf(allTops: readonly GrowTop[]): TrendLine | null {
+  const tops = allTops.filter(isAllTrialsMax)
+
   if (tops.length < 2) {
     return null
   }

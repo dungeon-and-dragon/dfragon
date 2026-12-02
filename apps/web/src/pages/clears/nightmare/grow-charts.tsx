@@ -54,10 +54,12 @@ export function GrowTopScatterChart({
   function rowsOf({ key, x, y }: ScatterPoint): TooltipRow[] {
     const score = formatInteger(x)
     const actionPoint = formatInteger(y)
+    const trials = tops.find((top) => top.key === key)?.trials.join('') ?? ''
 
     return [
       { key: `${key}/x`, name: scoreName, color: TOP_SCATTER_COLOR, value: score },
-      { key: `${key}/y`, name: '액션 포인트', color: TOP_SCATTER_COLOR, value: actionPoint }
+      { key: `${key}/y`, name: '액션 포인트', color: TOP_SCATTER_COLOR, value: actionPoint },
+      { key: `${key}/trials`, name: '시련', color: TOP_SCATTER_COLOR, value: trials }
     ]
   }
 
