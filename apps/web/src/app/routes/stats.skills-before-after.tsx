@@ -12,10 +12,12 @@ export const Route = createFileRoute('/stats/skills-before-after')({
   loaderDeps: ({ search }) => search,
   loader: async ({ context: { queryClient }, deps }) => {
     const { statsJob } = skillStatsGrowOf(deps)
+    const beforeStats = skillStatsSnapshotQuery(statsJob, SKILL_PATCH_DATES.before)
+    const afterStats = skillStatsSnapshotQuery(statsJob, SKILL_PATCH_DATES.after)
 
     await Promise.all([
-      prefetchOnServer(queryClient, skillStatsSnapshotQuery(statsJob, SKILL_PATCH_DATES.before)),
-      prefetchOnServer(queryClient, skillStatsSnapshotQuery(statsJob, SKILL_PATCH_DATES.after))
+      prefetchOnServer(queryClient, beforeStats),
+      prefetchOnServer(queryClient, afterStats)
     ])
   },
   component: SkillPatchPage
