@@ -76,6 +76,7 @@ export interface ApiServicesOptions {
     readonly searchCharacters: SearchCharacters
     readonly readAdventureNames?: CharacterSearchRepository['readAdventureNames']
     readonly readCharacterScores?: CharacterSearchRepository['readCharacterScores']
+    readonly searchStoredCharacters?: CharacterSearchRepository['searchCharacters']
   }
   readonly details: Omit<
     CharacterDetailDependencies,
@@ -215,10 +216,12 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     subscribers.push((event) => characterBasic.record(event))
   }
 
-  const { searchCharacters, readAdventureNames, readCharacterScores } = options.search
+  const { searchCharacters, readAdventureNames, readCharacterScores, searchStoredCharacters } =
+    options.search
   const searchRepository: CharacterSearchRepository = {
     readAdventureNames: readAdventureNames ?? emptyCharacterSearchRepository.readAdventureNames,
-    readCharacterScores: readCharacterScores ?? emptyCharacterSearchRepository.readCharacterScores
+    readCharacterScores: readCharacterScores ?? emptyCharacterSearchRepository.readCharacterScores,
+    searchCharacters: searchStoredCharacters ?? emptyCharacterSearchRepository.searchCharacters
   }
   const search = new CharacterSearchService(
     searchRepository,

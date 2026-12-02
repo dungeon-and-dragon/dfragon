@@ -130,6 +130,11 @@ export type {
   StoredCharacterSectionChange
 } from './character-history.js'
 export { readCharacterScores, recordCharacterScore } from './character-score.js'
+export { searchStoredCharacters } from './character-search.js'
+export type {
+  StoredCharacterSearchInput,
+  StoredCharacterSearchRow
+} from './character-search.js'
 export type {
   CharacterScoreApproximation,
   CharacterScoreInput,
