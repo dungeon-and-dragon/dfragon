@@ -1,3 +1,4 @@
+import type { LegendItem } from '#shared/ui/chart/ChartLegend'
 import type { SplitSegment } from '#shared/ui/chart/SplitBar'
 import {
   OATH_UPGRADE_CHOICE_LABELS,
@@ -13,11 +14,7 @@ const CHOICE_GROUPS: readonly (readonly OathUpgradeChoice[])[] = [
 const CHOICE_COLORS = ['var(--color-chart-1)', 'var(--color-chart-3)', 'var(--color-chart-5)']
 const STEP_ORDINALS = ['첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉']
 
-export type OathUpgradeLegendEntry = Readonly<{
-  key: OathUpgradeChoice
-  name: string
-  color: string
-}>
+export type OathUpgradeLegendEntry = LegendItem & Readonly<{ key: OathUpgradeChoice }>
 export type OathUpgradeStepBar = Readonly<{ step: number; name: string; segments: SplitSegment[] }>
 export type OathUpgradeGroup = Readonly<{
   key: string
@@ -59,7 +56,8 @@ function legendOf(choices: readonly OathUpgradeChoice[]): OathUpgradeLegendEntry
   return choices.map((choice, index) => ({
     key: choice,
     name: OATH_UPGRADE_CHOICE_LABELS[choice],
-    color: CHOICE_COLORS[index]!
+    color: CHOICE_COLORS[index]!,
+    mark: 'block'
   }))
 }
 
