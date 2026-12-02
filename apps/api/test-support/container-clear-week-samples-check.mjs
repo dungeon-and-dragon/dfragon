@@ -37,8 +37,9 @@ try {
     closed: false
   })
 
+  // 분모를 수집한 시각보다 먼저 계산한 집계는 다시 계산하므로, 계산 시각을 앞 단계와 위의 모든 수집 시각보다 늦게 둔다.
   const service = new ClearWeekSampleService(new DatabaseClearStatsRepository(client), () =>
-    at('2026-11-10T07:00:00')
+    at('2026-11-20T07:00:00')
   )
 
   const recorded = await service.recordMissing(() => undefined)

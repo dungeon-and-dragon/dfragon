@@ -47,7 +47,7 @@ const basic = (characterId, job, fame) => ({
   level: 115,
   ...job,
   jobName: '합성직업',
-  jobGrowName: '합성전직',
+  jobGrowName: '眞 합성전직',
   fame,
   guildId: null,
   guildName: null
@@ -94,6 +94,18 @@ try {
   }
 
   await recordCharacterBasic(client, basic('item-blade-unfetched', blade, 80000))
+  await recordCharacterBasic(client, {
+    ...basic('item-blade-not-awakened', blade, 95000),
+    jobGrowName: '합성전직'
+  })
+  await recordCharacterSets(client, {
+    serverId: 'cain',
+    characterId: 'item-blade-not-awakened',
+    equipmentSet: null,
+    oathSet: null,
+    items: [weapon('item-weapon-a', '합성 무기')],
+    fetchedAt
+  })
 
   // 종류만 보는 전직이다. item-type-x는 모르는 종류가 더 많고, item-type-y는 아는 종류가 둘이다.
   const typed = { jobId: 'synthetic-item-job', jobGrowId: 'synthetic-item-typed' }

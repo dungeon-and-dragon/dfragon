@@ -79,7 +79,7 @@ try {
     item(402, first.start, 'first'),
     item(505, at('2020-02-01T00:00:00'), 'first')
   ]
-  await replaceSeasonBackfillRange(client, target, season, first, firstEvents, firstItems)
+  await replaceSeasonBackfillRange(client, target, season, first, firstEvents, firstItems, [])
   assert.deepEqual(await characterRows(client.timelineEvent, target), [
     ...firstEvents.map(row),
     row(afterFirstEvent)
@@ -90,19 +90,27 @@ try {
     row(afterFirst)
   ])
   // other의 남길 행과 겹치지 않는 구간이다.
-  await replaceSeasonBackfillRange(client, other, season, second, [], [])
-  await replaceSeasonBackfillRange(client, unlisted, season, first, [], [])
+  await replaceSeasonBackfillRange(client, other, season, second, [], [], [])
+  await replaceSeasonBackfillRange(client, unlisted, season, first, [], [], [])
   assert.deepEqual(await readSeasonBackfillStates(client, [target, other], season), [
     { ...other, backfilledUntil: second.end, completedAt: null },
     { ...target, backfilledUntil: first.end, completedAt: null }
   ])
 
   await assert.rejects(
-    replaceSeasonBackfillRange(client, target, season, second, [], [item(505, first.start, 'x')]),
+    replaceSeasonBackfillRange(
+      client,
+      target,
+      season,
+      second,
+      [],
+      [item(505, first.start, 'x')],
+      []
+    ),
     RangeError
   )
   const secondItems = [item(505, at('2020-05-01T00:00:00'), 'second')]
-  await replaceSeasonBackfillRange(client, target, season, second, [], secondItems)
+  await replaceSeasonBackfillRange(client, target, season, second, [], secondItems, [])
   // 앞 구간 끝 분은 두 구간에 모두 들어가므로 뒤 구간이 비우면 지워진다.
   assert.deepEqual(await characterRows(client.timelineEvent, target), [])
   assert.deepEqual(await characterRows(client.timelineItem, target), [

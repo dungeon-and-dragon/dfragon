@@ -1,3 +1,4 @@
+import { awakenedSql } from './awakened.js'
 import type { CharacterScoreKind } from './character-score.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
@@ -321,9 +322,7 @@ export type ClearPopulationPage = {
   limit: number
 }
 
-// 眞 각성 전 캐릭터는 클리어 집계에 드러내지 않아, 클리어를 모으지 않고 분모와 전직별 수에서도 뺀다.
-const awakenedSql = Prisma.sql`job_grow_name LIKE '眞%'`
-
+// 眞 각성 전 캐릭터는 클리어 집계에 드러내지 않으므로 클리어도 모으지 않는다.
 function populationWhereSql({ minMaxFame, activity }: ClearPopulationSelection): Prisma.Sql {
   const activeOnly =
     activity === 'active-only' ? Prisma.sql`AND inactive_since IS NULL` : Prisma.empty

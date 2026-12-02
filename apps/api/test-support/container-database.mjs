@@ -1274,7 +1274,7 @@ try {
         "SELECT string_agg(name || ':' || schedule || ':' || (next_run_at > now()) || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs"
       )
     ).stdout.trim(),
-    'auction-price-refresh:*/10 * * * *:true:object:false,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 * * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:0 * * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,score-calculation:0 22 * * 3:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-style-collection:0 0 * * 5:true:object:true'
+    'auction-price-refresh:*/10 * * * *:true:object:false,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,content-clear-live-collection:0 0 * * *:true:object:false,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 * * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:0 * * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,score-calculation:0 22 * * 3:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-style-collection:0 0 * * 5:true:object:true'
   )
   assert.equal(
     (

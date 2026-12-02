@@ -806,9 +806,10 @@ try {
       { equipment: null, buff: null }
     ]
   )
+  // 지금 점수가 있는 clear-top, clear-dropped만 분모이고 둘은 이 주에 깨지 않았다. 클리어한 캐릭터는 지금 점수가 없어 분모 밖이다.
   assert.deepEqual(scoredDetail.scoreBands, {
-    equipment: [{ score: 900000, population: 2, cleared: 22 }],
-    buff: [{ score: 150000, population: 0, cleared: 1 }]
+    equipment: [{ score: 900000, population: 2, cleared: 0 }],
+    buff: []
   })
   const legionDetail = await scoredService.contentStats('legion-venus', '2026-11-05')
   assert.deepEqual(
@@ -831,7 +832,11 @@ try {
     ]
   )
   const challengeScored = await scoredService.contentStats('engraved-nightmare-1', '2026-11-05')
-  assert.deepEqual(challengeScored.scoreBands, { equipment: [], buff: [] })
+  // 분모는 클리어에 쓰인 엔진 버전과 상관없이 세므로, 점수가 있는 클리어가 없는 챌린지에도 분모 구간은 나온다.
+  assert.deepEqual(challengeScored.scoreBands, {
+    equipment: [{ score: 900000, population: 2, cleared: 0 }],
+    buff: []
+  })
 
   // 지난주와 이번 주가 모두 1주차 뒤면 지난주 대비 그룹 점수를 계산한다. 11-12 주에 미카엘라 하드를 깬 캐릭터가 없어
   // 11-05 주 클리어 캐릭터는 모두 이탈 그룹이고 지난주 행의 점수를 쓴다.
