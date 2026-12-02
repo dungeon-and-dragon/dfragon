@@ -8,6 +8,8 @@ import { AXIS_TEXT_CLASS, axisWidth, besideTooltipPlaceOf, type TooltipRow } fro
 import { useChartHover } from './useChartHover'
 import { useChartSize } from './useChartSize'
 
+export type ScatterLine = Readonly<{ slope: number; intercept: number }>
+
 export type ScatterPoint = Readonly<{
   key: string
   name: string
@@ -42,8 +44,7 @@ type ScatterChartProps = Readonly<{
   color: string
   xName: string
   yName: string
-  // 원점을 지나는 기준선 y = slope * x다.
-  referenceSlope?: number
+  referenceLine?: ScatterLine
   formatXTick: (value: number) => string
   formatYTick: (value: number) => string
   tooltipRowsOf: (point: ScatterPoint) => TooltipRow[]
@@ -76,7 +77,7 @@ function ScatterPlot({
   color,
   xName,
   yName,
-  referenceSlope,
+  referenceLine,
   formatXTick,
   formatYTick,
   tooltipRowsOf,
@@ -204,12 +205,12 @@ function ScatterPlot({
           {/* 드러내기 효과가 CSS clip-path를 쓰면 SVG clipPath 속성이 덮이므로 두 g로 나눈다. */}
           <g clipPath={`url(#${clipId})`}>
             <g data-chart-reveal="">
-              {referenceSlope !== undefined && (
+              {referenceLine !== undefined && (
                 <line
                   x1={xOf(xScale.min)}
                   x2={xOf(xScale.max)}
-                  y1={yOf(xScale.min * referenceSlope)}
-                  y2={yOf(xScale.max * referenceSlope)}
+                  y1={yOf(xScale.min * referenceLine.slope + referenceLine.intercept)}
+                  y2={yOf(xScale.max * referenceLine.slope + referenceLine.intercept)}
                   strokeDasharray="4 4"
                   className="stroke-fg-subtle stroke-1"
                 />
