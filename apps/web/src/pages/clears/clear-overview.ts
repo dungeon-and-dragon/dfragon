@@ -166,7 +166,16 @@ export function closedWeekOf(content: ClearContent): ClearWeek | undefined {
   return content.weeks.findLast(({ weekStart }) => weekStart <= closed.lastWeekStart)
 }
 
-// 끝난 컨텐츠는 고른 주와 관계없이 마지막 주의 값으로 고정하고 지난주 대비 증감을 적지 않는다.
+function closedCardWeekOf(content: ClearContent, weekStart: string): ClearWeek | undefined {
+  const first = content.weeks[0]
+  if (first === undefined || weekStart < first.weekStart) {
+    return undefined
+  }
+
+  return closedWeekOf(content)
+}
+
+// 끝난 컨텐츠는 출시 뒤의 주를 고르면 마지막 주의 값으로 고정하고 지난주 대비 증감을 적지 않는다. 출시 전 주에는 카드를 두지 않는다.
 export function contentCards(
   contents: readonly ClearContent[],
   weekStart: string,
@@ -175,7 +184,7 @@ export function contentCards(
   return groupsOf(contents).flatMap((group) => {
     const stages = group.flatMap(({ content, place }) => {
       const closed = place.group.closed !== undefined
-      const week = closed ? closedWeekOf(content) : pickWeek(content, weekStart)
+      const week = closed ? closedCardWeekOf(content, weekStart) : pickWeek(content, weekStart)
 
       const rate = week !== undefined ? rateOf(week) : null
 
