@@ -4,6 +4,7 @@ import type { FameRankingFilter } from '#entities/ranking'
 import { ListBox } from '#shared/ui/ListBox'
 import { RankingFilterBox } from '#widgets/ranking-filter'
 import { useNightmareRanking } from './api/useNightmareRanking'
+import { FunNotice } from './FunNotice'
 import { GrowTopScatterChart } from './grow-charts'
 import type { NightmareRanking } from './nightmare-ranking'
 import { NightmareClearStats } from './NightmareClearStats'
@@ -40,6 +41,7 @@ export function NightmareRankingScreen(): React.JSX.Element {
       <NightmareRankingHeader />
       <NightmareClearStats />
       <RankingSections />
+      <FunNotice />
     </div>
   )
 }
@@ -82,7 +84,7 @@ function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element 
       <RankingFilterBox filter={filter} onChange={setFilter} growRequired allJobs />
       <ListBox name={listNameOf(filter)}>
         <RankingPages
-          key={`${filter.jobId}/${filter.jobGrowId}/${trialPattern.join(',')}`}
+          key={`${filter.jobId}/${filter.jobGrowId}/${filter.role}/${trialPattern.join(',')}`}
           ranking={trialed}
           filter={filter}
         />

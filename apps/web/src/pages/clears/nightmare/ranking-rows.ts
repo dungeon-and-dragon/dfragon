@@ -1,5 +1,6 @@
 import {
   displayJobName,
+  type MaleCrusaderRole,
   RANKING_JOBS,
   type RankingGrow,
   type RankingJob
@@ -68,9 +69,25 @@ function mergedRows(grows: readonly GrowRanking[]): RankingRow[] {
   })
 }
 
-// 남자 크루세이더는 딜러, 버퍼가 같은 전직 id라 게임 랭킹처럼 한 목록을 함께 본다.
+function hasEquipmentScore({ maxScore }: NightmareRankedCharacter): boolean {
+  return maxScore?.calculator === 'equipment'
+}
+
+// 남자 크루세이더는 딜러, 버퍼가 같은 전직 id라 게임 랭킹에서는 한 목록이다.
+// 장비 점수가 있으면 딜러, 아니면 버퍼로 나누고 순위는 게임 순위를 그대로 둔다.
+function rowsOfRole(rows: readonly RankingRow[], role: MaleCrusaderRole | undefined): RankingRow[] {
+  if (role === undefined) {
+    return [...rows]
+  }
+
+  const isDealer = role === 'dealer'
+
+  return rows.filter((row) => hasEquipmentScore(row) === isDealer)
+}
+
 export function rankingRowsOf(ranking: NightmareRanking, filter: FameRankingFilter): RankingRow[] {
-  const { jobId, jobGrowId } = filter
+  const { jobId, jobGrowId, role } = filter
+
   if (jobId === undefined) {
     return mergedRows(ranking.grows)
   }
@@ -78,11 +95,12 @@ export function rankingRowsOf(ranking: NightmareRanking, filter: FameRankingFilt
   const grow = ranking.grows.find(
     (candidate) => candidate.jobId === jobId && candidate.jobGrowId === jobGrowId
   )
+
   if (grow === undefined) {
     return []
   }
 
-  return rowsOfGrow(grow)
+  return rowsOfRole(rowsOfGrow(grow), role)
 }
 
 export type TrialPattern = readonly (number | null)[]
