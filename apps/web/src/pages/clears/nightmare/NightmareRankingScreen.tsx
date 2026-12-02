@@ -84,7 +84,7 @@ function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element 
       <RankingFilterBox filter={filter} onChange={setFilter} growRequired allJobs />
       <ListBox name={listNameOf(filter)}>
         <RankingPages
-          key={`${filter.jobId}/${filter.jobGrowId}/${trialPattern.join(',')}`}
+          key={`${filter.jobId}/${filter.jobGrowId}/${filter.role}/${trialPattern.join(',')}`}
           ranking={trialed}
           filter={filter}
         />
