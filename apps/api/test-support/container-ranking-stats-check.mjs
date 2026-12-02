@@ -658,16 +658,20 @@ try {
     buffRows.map(({ characterId }) => characterId),
     (await scoreExpected('buff')).slice(0, 20).map(({ characterId }) => characterId)
   )
-  const rangeRows = (
-    await get(
-      `/rankings/fame?${scoreQuery}&scoreFrom=2999905&scoreTo=2999906&itemIds=item-rank-common`
+  // 범위에 드는 캐릭터가 한 쪽(20명)보다 많아 세 쪽을 이어 붙여 비교한다.
+  const rangePages = await Promise.all(
+    [1, 2, 3].map((page) =>
+      get(
+        `/rankings/fame?${scoreQuery}&scoreFrom=2999905&scoreTo=2999906&itemIds=item-rank-common&page=${page}`
+      )
     )
-  ).characters
+  )
+  const rangeRows = rangePages.flatMap(({ characters }) => characters)
   assert.deepEqual(
     rangeRows.map(({ characterId }) => characterId),
     (await scoreExpected('equipment', 2999905, 2999906)).map(({ characterId }) => characterId)
   )
-  assert.ok(rangeRows.length > 0)
+  assert.ok(rangeRows.length > 40)
   for (const path of [
     `/rankings/fame?jobId=${commonJob}&page=0`,
     `/rankings/fame?${scoreQuery}&fameFrom=1`,
