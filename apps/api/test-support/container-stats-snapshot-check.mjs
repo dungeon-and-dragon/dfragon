@@ -26,6 +26,7 @@ const maleCrusader = {
   jobGrowId: '37495b941da3b1661bc900e68ef3b2c6'
 }
 const vanishingJob = { jobId: 'synthetic-snapshot-job', jobGrowId: 'synthetic-snapshot-grow' }
+const plainJob = { jobId: 'synthetic-snapshot-job', jobGrowId: 'synthetic-snapshot-plain' }
 const fetchedAt = new Date('2026-11-07T00:00:00Z')
 const basic = (characterId, job, fame) => ({
   serverId: 'cain',
@@ -35,7 +36,7 @@ const basic = (characterId, job, fame) => ({
   level: 115,
   ...job,
   jobName: '합성직업',
-  jobGrowName: '합성전직',
+  jobGrowName: '眞 합성전직',
   fame,
   guildId: null,
   guildName: null
@@ -67,6 +68,10 @@ try {
     client,
     style('snapshot-vanishing', vanishingJob, [{ name: '합성소멸', level: 1 }])
   )
+  await recordCharacterBasic(client, {
+    ...basic('snapshot-not-awakened', plainJob, 130000),
+    jobGrowName: '합성전직'
+  })
 
   const service = new StatsJobService(new DatabaseStatsJobRepository(client))
   const statsJob = createCharacterStatsJob(service)
@@ -109,6 +114,7 @@ try {
   const firstRows = await readStoredAdoption()
   // 남성 크루세이더만 전체에 더해 딜러, 버퍼 행이 있다. 앞 단계의 남성 크루세이더도 표본에 든다.
   assert.equal(firstRows.length, famedJobGrows.length + 2)
+  assert.ok(!firstRows.some(({ jobGrowId }) => jobGrowId === plainJob.jobGrowId))
   const crusaderSamples = new Map(
     firstRows
       .filter(

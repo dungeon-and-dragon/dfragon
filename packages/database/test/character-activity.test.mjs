@@ -306,11 +306,35 @@ test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다
   assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), ['refetch/missing'])
 })
 
+test('스킬 스타일 수집 대상에서 眞 각성 전 캐릭터를 뺌', {
+  skip: port === undefined
+}, async () => {
+  await createFetched(
+    'synthetic-awakening',
+    'awakened',
+    { id: 'grow-awakening', name: '眞 합성각성전직' },
+    SKILL_STYLE_SAMPLE_MIN_FAME
+  )
+  await createFetched(
+    'synthetic-awakening',
+    'not-awakened',
+    { id: 'grow-awakening', name: '합성각성전직' },
+    SKILL_STYLE_SAMPLE_MIN_FAME
+  )
+
+  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
+
+  assert.deepEqual(
+    keysOf(targets).filter((key) => key.startsWith('synthetic-awakening/')),
+    ['synthetic-awakening/awakened']
+  )
+})
+
 async function createDealerFilledJob(serverId, job) {
   await client.$executeRaw`
     WITH adventure AS (INSERT INTO adventures (name) VALUES ('합성역할모험단') RETURNING id)
-    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, fame)
-    SELECT ${serverId}, 'dealer-' || rank, '합성딜러' || rank, adventure.id, ${job.jobId}, ${job.jobGrowId}, 200000 + rank
+    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, job_grow_name, fame)
+    SELECT ${serverId}, 'dealer-' || rank, '합성딜러' || rank, adventure.id, ${job.jobId}, ${job.jobGrowId}, '眞 합성전직', 200000 + rank
     FROM adventure, generate_series(1, ${SKILL_STYLE_SAMPLE_TOP_COUNT}) rank`
   await client.$executeRaw`
     INSERT INTO character_skill_styles (server_id, character_id, job_id, job_grow_id, skills, evolutions, enhancements, fetched_at)

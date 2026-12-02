@@ -38,7 +38,7 @@ const basic = (characterId, job, fame) => ({
   level: 115,
   ...job,
   jobName: '합성직업',
-  jobGrowName: '합성전직',
+  jobGrowName: '眞 합성전직',
   fame,
   guildId: null,
   guildName: null
@@ -72,18 +72,30 @@ try {
   }
 
   await recordCharacterBasic(client, basic('set-blade-unfetched', blade, 80000))
+  await recordCharacterBasic(client, {
+    ...basic('set-blade-not-awakened', blade, 95000),
+    jobGrowName: '합성전직'
+  })
+  await recordCharacterSets(client, {
+    serverId: 'cain',
+    characterId: 'set-blade-not-awakened',
+    equipmentSet: fairy,
+    oathSet: null,
+    items: [],
+    fetchedAt
+  })
 
   // 상위 500명 경계에는 501명이 필요해 한 문장으로 넣는다. crowded의 명성은 117001부터 117501까지라 117014 이상이 488명이다.
   await client.$executeRaw`
     WITH adventure AS (INSERT INTO adventures (name) VALUES ('합성표본모험단') RETURNING id)
-    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, fame,
+    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, job_grow_name, fame,
       equipment_set_id, equipment_set_name, sets_fetched_at)
     SELECT 'cain', 'set-crowded-' || rank, '합성표본' || rank, adventure.id, ${crowded.jobId}, ${crowded.jobGrowId},
-      117000 + rank, CASE WHEN rank = 1 THEN 'set-low' ELSE 'set-top' END,
+      '眞 합성전직', 117000 + rank, CASE WHEN rank = 1 THEN 'set-low' ELSE 'set-top' END,
       CASE WHEN rank = 1 THEN '합성 낮은 세트' ELSE '합성 상위 세트' END, ${fetchedAt}::timestamptz
     FROM adventure, generate_series(1, ${SET_SAMPLE_TOP_COUNT + 1}) rank
     UNION ALL
-    SELECT 'cain', 'set-lone', '합성외톨이', adventure.id, ${lone.jobId}, ${lone.jobGrowId}, 117000,
+    SELECT 'cain', 'set-lone', '합성외톨이', adventure.id, ${lone.jobId}, ${lone.jobGrowId}, '眞 합성전직', 117000,
       'set-lone', '합성 외톨이 세트', ${fetchedAt}::timestamptz
     FROM adventure`
 

@@ -1,5 +1,6 @@
 import { SET_SAMPLE_MIN_FAME, SET_SAMPLE_TOP_COUNT, type SetSample } from '@dfragon/lib'
 import { storedDealerSkillLearnedSql } from './adventure-guild.js'
+import { awakenedSql } from './awakened.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import type { MaleCrusaderRole } from './male-crusader.js'
@@ -86,6 +87,7 @@ export function sampledCharactersSql(maleCrusader: SetAdoptionJob): Prisma.Sql {
           c.equipment_set_id, c.equipment_set_name, c.oath_set_id, c.oath_set_name, c.oath_set_option
         FROM characters c
         WHERE c.sets_fetched_at IS NOT NULL AND c.job_id IS NOT NULL AND c.job_grow_id IS NOT NULL
+          AND ${awakenedSql}
       ) population
     ) ranked
     CROSS JOIN LATERAL (VALUES
