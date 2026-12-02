@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
   applyMigrations,
   countClearPopulation,
@@ -88,6 +89,8 @@ async function createFetched(serverId, characterId, grow = { id: 'grow-a1', name
 
   return { serverId, characterId }
 }
+
+const maleCrusader = { jobId: 'job-crusader', jobGrowId: 'grow-crusader' }
 
 const keysOf = (rows) => rows.map(({ serverId, characterId }) => `${serverId}/${characterId}`)
 
@@ -229,10 +232,50 @@ test('스킬 스타일 수집 대상에서 비활성 캐릭터를 뺌', {
   const inactive = await createFetched('hilder', 'inactive')
   await recordCharacterInactive(client, inactive, at('19T03:00:00'))
 
-  const targets = await readSampleCharactersWithoutSkillStyle(client)
+  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
 
   assert.deepEqual(
     keysOf(targets).filter((key) => key.startsWith('hilder/')),
     ['hilder/active']
+  )
+})
+
+async function createDealerFilledJob(serverId, job) {
+  await client.$executeRaw`
+    WITH adventure AS (INSERT INTO adventures (name) VALUES ('합성역할모험단') RETURNING id)
+    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, fame)
+    SELECT ${serverId}, 'dealer-' || rank, '합성딜러' || rank, adventure.id, ${job.jobId}, ${job.jobGrowId}, 200000 + rank
+    FROM adventure, generate_series(1, ${SKILL_STYLE_SAMPLE_TOP_COUNT}) rank`
+  await client.$executeRaw`
+    INSERT INTO character_skill_styles (server_id, character_id, job_id, job_grow_id, skills, evolutions, enhancements, fetched_at)
+    SELECT server_id, character_id, job_id, job_grow_id, '[{"name":"용기의 은총","level":1}]'::jsonb, '[]'::jsonb, '[]'::jsonb, now()
+    FROM characters
+    WHERE server_id = ${serverId}`
+  await recordCharacterBasic(client, {
+    serverId,
+    characterId: 'unknown-role',
+    characterName: '합성역할모름',
+    adventureName: '합성역할모험단',
+    level: 115,
+    ...job,
+    jobName: '합성직업',
+    jobGrowName: '眞 합성전직',
+    fame: 100000,
+    guildId: null,
+    guildName: null
+  })
+}
+
+test('남성 크루세이더는 딜러 상위가 다 차도 버퍼 상위에 들 수 있는 캐릭터의 스킬 스타일을 받음', {
+  skip: port === undefined
+}, async () => {
+  await createDealerFilledJob('casillas', maleCrusader)
+  await createDealerFilledJob('anton', { jobId: 'job-other', jobGrowId: 'grow-other' })
+
+  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
+
+  assert.deepEqual(
+    keysOf(targets).filter((key) => key.startsWith('casillas/') || key.startsWith('anton/')),
+    ['casillas/unknown-role']
   )
 })

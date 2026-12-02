@@ -1,11 +1,11 @@
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
+import type { MaleCrusaderRole } from './male-crusader.js'
 import {
-  type MaleCrusaderRole,
-  learnedDealerSkillSql,
-  maleCrusaderRoleSql
-} from './male-crusader.js'
-import { type SkillStyleSampleJob, skillStyleSampleSql } from './skill-style-sample.js'
+  type SkillStyleSampleJob,
+  type SkillStyleSampleQuery,
+  skillStyleSampleSql
+} from './skill-style-sample.js'
 
 export type SkillLevelCount = [level: number, count: number]
 
@@ -26,9 +26,7 @@ export type SkillChainCount = {
   count: number
 }
 
-export type JobSkillAdoptionQuery = SkillStyleSampleJob & {
-  role?: MaleCrusaderRole
-}
+export type JobSkillAdoptionQuery = SkillStyleSampleQuery
 
 export type JobSkillAdoption = {
   minFame: number | null
@@ -74,26 +72,20 @@ function chainCountsSql(): Prisma.Sql {
 
 export async function readJobSkillAdoption(
   client: DatabaseClient,
-  { role, ...job }: JobSkillAdoptionQuery
+  query: JobSkillAdoptionQuery
 ): Promise<JobSkillAdoption> {
-  const roleCondition =
-    role !== undefined
-      ? Prisma.sql`AND ${maleCrusaderRoleSql(learnedDealerSkillSql(Prisma.sql`style.skills`), role)}`
-      : Prisma.empty
-
   // 전직을 바꾼 뒤 아직 다시 받지 않은 캐릭터는 예전 전직의 스킬이 남아 있어 뺀다.
   // FROM 없는 바깥 SELECT라 표본이 비어도 한 행이 나온다.
   const [adoption] = await client.$queryRaw<JobSkillAdoption[]>`
-    WITH sample AS (${skillStyleSampleSql(job)}),
+    WITH sample AS (${skillStyleSampleSql(query)}),
     styles AS (
       SELECT style.skills, style.evolutions, style.enhancements, style.chain
       FROM sample
       JOIN character_skill_styles style
         ON style.server_id = sample.server_id
         AND style.character_id = sample.character_id
-        AND style.job_id = ${job.jobId}
-        AND style.job_grow_id = ${job.jobGrowId}
-        ${roleCondition}
+        AND style.job_id = ${query.jobId}
+        AND style.job_grow_id = ${query.jobGrowId}
     ),
     skill_levels AS (
       SELECT skill->>'name' AS name, (skill->>'level')::int AS level, count(*)::int AS count
