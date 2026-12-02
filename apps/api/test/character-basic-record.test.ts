@@ -527,6 +527,7 @@ test('상세 조회는 기본 정보를 저장한 뒤 받은 시각과 함께 �
       ...character,
       equipmentSet: { id: 'synthetic-set', name: '합성 세트' },
       oathSet: { id: 16204, name: '합성 서약', option: '합성 선택지' },
+      oathUpgrade: [],
       items: [
         { slotId: 'WEAPON', itemId: 'synthetic-weapon', itemName: '합성 무기', typeDetail: '도' },
         {

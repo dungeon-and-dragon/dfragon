@@ -88,6 +88,7 @@ try {
       characterId,
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items,
       fetchedAt
     })
@@ -103,6 +104,7 @@ try {
     characterId: 'item-blade-not-awakened',
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items: [weapon('item-weapon-a', '합성 무기')],
     fetchedAt
   })
@@ -124,6 +126,7 @@ try {
       characterId,
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items: [weapon(itemId, '합성 종류 무기', typeDetail)],
       fetchedAt
     })
@@ -302,6 +305,7 @@ try {
     characterId: 'item-blade-b',
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items: [weapon('item-weapon-b', '합성 다른 무기', '낫')],
     fetchedAt: new Date('2026-11-18T01:00:00Z')
   })
