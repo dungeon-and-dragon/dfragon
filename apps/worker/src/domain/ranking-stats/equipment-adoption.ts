@@ -4,15 +4,8 @@ import type {
   EquipmentAdoptionSlot,
   EquipmentSetCount,
   OathSetCount,
-  OathUpgradeStepCount
+  OathUpgradeStepCounts
 } from '@dfragon/database'
-
-/** 묵언의 진의 단계마다 고른 선택지 이름이다. 원문 options 배열의 순서를 그대로 둔다. */
-export type OathUpgradeChoices = readonly (string | null)[]
-
-export type EquipmentAdoptionCharacter = CharacterSets & {
-  oathUpgrades: OathUpgradeChoices
-}
 
 // item-adoption처럼 오라는 직업 통계가 보이지 않아 세지 않는다.
 const AURA_SLOT_ID = 'AURORA'
@@ -101,7 +94,7 @@ function grouped<Key, Value>(map: Map<Key, Value>, key: Key, create: () => Value
 
 type ItemGroup = { names: Tally<string>; typeDetails: Tally<string> }
 
-function countItems(characters: readonly EquipmentAdoptionCharacter[]): EquipmentAdoptionSlot[] {
+function countItems(characters: readonly CharacterSets[]): EquipmentAdoptionSlot[] {
   const slots = new Map<string, Map<string, ItemGroup>>()
 
   for (const { items } of characters) {
@@ -139,9 +132,7 @@ function countItems(characters: readonly EquipmentAdoptionCharacter[]): Equipmen
     })
 }
 
-function countEquipmentSets(
-  characters: readonly EquipmentAdoptionCharacter[]
-): EquipmentSetCount[] {
+function countEquipmentSets(characters: readonly CharacterSets[]): EquipmentSetCount[] {
   const sets = new Map<string | null, Tally<string | null>>()
 
   for (const { equipmentSet } of characters) {
@@ -159,7 +150,7 @@ function countEquipmentSets(
 
 type OathSetGroup = { names: Tally<string | null>; options: Tally<string | null> }
 
-function countOathSets(characters: readonly EquipmentAdoptionCharacter[]): OathSetCount[] {
+function countOathSets(characters: readonly CharacterSets[]): OathSetCount[] {
   const sets = new Map<number | null, OathSetGroup>()
 
   for (const { oathSet } of characters) {
@@ -185,16 +176,12 @@ function countOathSets(characters: readonly EquipmentAdoptionCharacter[]): OathS
     .toSorted((left, right) => right.count - left.count || compareKeys(left.setId, right.setId))
 }
 
-function countOathUpgrades(
-  characters: readonly EquipmentAdoptionCharacter[]
-): OathUpgradeStepCount[] {
+function countOathUpgrades(characters: readonly CharacterSets[]): OathUpgradeStepCounts[] {
   const steps = new Map<number, Tally<string>>()
 
-  for (const { oathUpgrades } of characters) {
-    for (const [index, name] of oathUpgrades.entries()) {
-      if (name !== null) {
-        grouped(steps, index + 1, () => new Tally()).add(name)
-      }
+  for (const { oathUpgrade } of characters) {
+    for (const [index, name] of oathUpgrade.entries()) {
+      grouped(steps, index + 1, () => new Tally()).add(name)
     }
   }
 
@@ -211,7 +198,7 @@ function countOathUpgrades(
 }
 
 export function countEquipmentAdoption(
-  characters: readonly EquipmentAdoptionCharacter[]
+  characters: readonly CharacterSets[]
 ): Omit<EquipmentAdoption, 'minFame'> {
   const items = countItems(characters)
   const equipmentSets = countEquipmentSets(characters)

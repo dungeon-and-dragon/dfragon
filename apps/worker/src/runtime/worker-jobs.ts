@@ -53,7 +53,6 @@ import {
   DatabaseLabItemRepository,
   DatabaseScoreCalculationRepository
 } from '#infrastructure/database/index.js'
-import { parseOathUpgrades } from '#infrastructure/neople/index.js'
 import type { SkillStyleCollectionPorts } from '#application/ranking-stats/ports.js'
 import {
   EquipmentAdoptionSnapshotService,
@@ -170,7 +169,7 @@ export function createWorkerJobs(
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
   const equipmentAdoptionService = new EquipmentAdoptionSnapshotService(
     new DatabaseEquipmentAdoptionSnapshotRepository(client),
-    { parseSets: parseCharacterSets, parseOathUpgrades, now: clock.now }
+    { parseSets: parseCharacterSets, now: clock.now }
   )
   const itemDictionary = new ItemDictionaryService(
     new DatabaseItemDictionaryRepository(client),
