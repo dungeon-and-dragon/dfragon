@@ -20,6 +20,7 @@ import {
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import { enrichCharacterDetails } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { CharacterCatalog } from '@dfragon/server-core/application/character-catalog/ports.js'
+import type { StoredCharacterHistorySnapshot } from '@dfragon/database'
 import type { CharacterHistoryRepository } from './repository.js'
 
 export class CharacterHistoryService {
@@ -51,12 +52,38 @@ export class CharacterHistoryService {
       throw new CharacterDetailFailure('notFound')
     }
 
-    const { observedAt, basic, score, sections } = snapshot
+    return this.projectSnapshot(character, snapshot, snapshot.observedAt, signal)
+  }
+
+  /** 가장 최근에 저장한 상세이고, 없으면 null이다. 캐릭터 섹션은 Neople에서 다시 받지 않는다. */
+  async readLatestSnapshot(character: CharacterIdentity, signal: AbortSignal) {
+    const snapshot = await this.repository.readSnapshot(character, new Date())
+
+    if (snapshot === null) {
+      return null
+    }
+
+    // 이력은 바뀐 행만 쌓으므로, 마지막으로 받은 시각은 바뀐 시각이 아니라 기본 정보 행이 마지막으로 확인된 시각이다.
+    const lastFetchedTime = Math.max(
+      snapshot.observedAt.getTime(),
+      snapshot.basic.lastSeenAt.getTime()
+    )
+    const lastFetchedAt = new Date(lastFetchedTime)
+
+    return this.projectSnapshot(character, snapshot, lastFetchedAt, signal)
+  }
+
+  private async projectSnapshot(
+    character: CharacterIdentity,
+    { observedAt, basic, score, sections }: StoredCharacterHistorySnapshot,
+    fetchedAt: Date,
+    signal: AbortSignal
+  ) {
     const header = toCharacterHeader(character, basic)
     const payloads = restoreCharacterPayloads(header, sections)
     const projected = projectCharacterDetails(character, payloads, observedAt)
     const { details } = await enrichCharacterDetails(projected, this.catalog, signal)
-    const freshness = projectCharacterFreshness(observedAt)
+    const freshness = projectCharacterFreshness(fetchedAt)
     const unscored = projectCharacterCard(projected)
     const cardScore = score !== null ? projectHistoryScore(score) : null
     const card = { ...unscored, score: cardScore }
