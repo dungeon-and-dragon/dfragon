@@ -111,6 +111,26 @@ function box(name: string): HTMLElement {
   return container.querySelector(`section[aria-label="${name}"]`)!
 }
 
+function oathLegends(): HTMLButtonElement[][] {
+  return [...box('묵언의 진의').querySelectorAll('ul')]
+    .map((legend) => [...legend.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')])
+    .filter((buttons) => buttons.length > 0)
+}
+
+function oathSegmentColors(): string[][] {
+  return [...box('묵언의 진의').querySelectorAll('ol > li')].map((step) =>
+    [...step.querySelectorAll<HTMLElement>('[role="group"] li')].map(
+      (segment) => segment.style.backgroundColor
+    )
+  )
+}
+
+function oathSegmentCounts(): number[] {
+  return [...box('묵언의 진의').querySelectorAll('ol > li')].map(
+    (step) => step.querySelectorAll('[role="group"] li').length
+  )
+}
+
 type BarRow = Readonly<{ text: string; value: string; link: Record<string, string> }>
 
 function barRows(name: string): BarRow[] {
@@ -655,9 +675,7 @@ it('묵언의 진의는 스킬 강화 아래에 1~4단계와 5단계부터의 �
   await renderStats(skillStatsFixture)
 
   const upgrades = box('묵언의 진의')
-  const legends = [...upgrades.querySelectorAll(':scope > div > ul')].map((legend) =>
-    [...legend.querySelectorAll('li')].map((item) => item.textContent)
-  )
+  const legends = oathLegends().map((buttons) => buttons.map((button) => button.textContent))
   const steps = [...upgrades.querySelectorAll('ol > li')].map(
     (step) => step.querySelector('[role="group"]')?.getAttribute('aria-label') ?? ''
   )
@@ -684,6 +702,24 @@ it('묵언의 진의는 스킬 강화 아래에 1~4단계와 5단계부터의 �
     '스킬 강화',
     '묵언의 진의'
   ])
+})
+
+it('묵언의 진의 범례를 누르면 그 범례 묶음의 단계 막대에서 그 효과를 빼고 다시 누르면 되돌린다', async () => {
+  await renderStats(skillStatsFixture)
+
+  const [first] = oathLegends()
+  const finalDamage = first!.find((button) => button.textContent === '최종 데미지')!
+
+  await act(async () => finalDamage.click())
+  expect(finalDamage.getAttribute('aria-pressed')).toBe('false')
+  expect(oathSegmentCounts()).toEqual([2, 2, 2, 2, 3, 3, 3, 3, 3])
+  expect(oathSegmentColors().slice(0, 4)).toEqual(
+    Array(4).fill(['var(--color-chart-3)', 'var(--color-chart-5)'])
+  )
+
+  await act(async () => finalDamage.click())
+  expect(finalDamage.getAttribute('aria-pressed')).toBe('true')
+  expect(oathSegmentCounts()).toEqual([3, 3, 3, 3, 3, 3, 3, 3, 3])
 })
 
 it('묵언의 진의를 고른 캐릭터가 없으면 묵언의 진의 구획을 그리지 않는다', async () => {
