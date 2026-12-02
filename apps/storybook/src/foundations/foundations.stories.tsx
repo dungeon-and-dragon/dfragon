@@ -17,7 +17,8 @@ import {
   RefreshIcon,
   SearchIcon,
   SunIcon,
-  ViewfinderIcon
+  ViewfinderIcon,
+  WarningIcon
 } from '@dfragon/ui'
 import {
   ClassSamples,
@@ -65,7 +66,8 @@ const ICONS = [
   { name: 'RefreshIcon', Icon: RefreshIcon },
   { name: 'SearchIcon', Icon: SearchIcon },
   { name: 'SunIcon', Icon: SunIcon },
-  { name: 'ViewfinderIcon', Icon: ViewfinderIcon }
+  { name: 'ViewfinderIcon', Icon: ViewfinderIcon },
+  { name: 'WarningIcon', Icon: WarningIcon }
 ] as const
 
 const meta = {
