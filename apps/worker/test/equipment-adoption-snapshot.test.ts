@@ -13,7 +13,6 @@ import {
   EquipmentAdoptionSnapshotService,
   createEquipmentAdoptionSnapshotJob
 } from '../src/application/ranking-stats/equipment-adoption-snapshot.js'
-import { parseOathUpgrades } from '../src/infrastructure/neople/oath-upgrades.js'
 
 // 합성 값이다. 섹션 원문은 Neople 응답 모양만 따른 값이고, DB 읽기와 저장은 메모리 fake다.
 // 섹션 이력의 시각 선택과 표본 조건은 packages/database/test/equipment-adoption-snapshot.test.mjs가,
@@ -34,7 +33,7 @@ function sectionsOf({
   weapon = ['weapon-a', '합성 무기', '도'] as [string, string, string | null],
   equipmentSet = ['equipment-set-a', '합성 세트'] as [string, string] | null,
   oathSet = [1, '합성 서약', '합성 옵션'] as [number, string, string | null] | null,
-  upgrades = ['고요한 호흡'] as (string | null)[]
+  upgrades = ['고요한 호흡'] as string[]
 } = {}): Sections {
   const [itemId, itemName, itemTypeDetail] = weapon
 
@@ -121,7 +120,7 @@ function memoryStore({
   return { store, sampleOptions, sectionOptions, sectionBatches, replaced }
 }
 
-const ports = { parseSets: parseCharacterSets, parseOathUpgrades, now: () => new Date(0) }
+const ports = { parseSets: parseCharacterSets, now: () => new Date(0) }
 const ignoreProgress = { reportProgress: () => {} }
 
 test('장비 채택률 날짜 저장 job은 받은 시각 조건으로 읽어 전직, 역할마다 한 행을 그 날짜로 한 번에 바꾼다', async () => {
@@ -196,7 +195,7 @@ test('부위별 아이템, 장비 세트, 서약 세트와 옵션, 묵언의 진
           weapon: ['weapon-b', '합성 다른 무기', null],
           equipmentSet: null,
           oathSet: [2, '합성 다른 서약', null],
-          upgrades: ['맑은 정신', null]
+          upgrades: ['맑은 정신']
         })
       ],
       [

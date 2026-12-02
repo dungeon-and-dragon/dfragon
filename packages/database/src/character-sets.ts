@@ -22,6 +22,7 @@ export type CharacterItem = {
 export type CharacterSets = {
   equipmentSet: CharacterEquipmentSet | null
   oathSet: CharacterOathSet | null
+  oathUpgrade: readonly string[]
   items: readonly CharacterItem[]
 }
 
@@ -64,7 +65,7 @@ export async function recordCharacterSets(
 // 주 1회 job이 92만 행을 다시 저장하므로 세트와 아이템이 모두 같으면 받은 시각도 옮기지 않아 행을 쓰지 않는다.
 async function writeSets(
   transaction: Prisma.TransactionClient,
-  { serverId, characterId, equipmentSet, oathSet, fetchedAt }: CharacterSetsInput,
+  { serverId, characterId, equipmentSet, oathSet, oathUpgrade, fetchedAt }: CharacterSetsInput,
   itemsChanged: boolean
 ): Promise<void> {
   const equipmentSetId = equipmentSet?.id ?? null
@@ -72,6 +73,7 @@ async function writeSets(
   const oathSetId = oathSet?.id ?? null
   const oathSetName = oathSet?.name ?? null
   const oathSetOption = oathSet?.option ?? null
+  const oathUpgradeOptions = [...oathUpgrade]
 
   await transaction.$executeRaw`
     UPDATE "characters" SET
@@ -80,14 +82,15 @@ async function writeSets(
       "oath_set_id" = ${oathSetId}::int,
       "oath_set_name" = ${oathSetName},
       "oath_set_option" = ${oathSetOption},
+      "oath_upgrade" = ${oathUpgradeOptions}::text[],
       "sets_fetched_at" = ${fetchedAt}
     WHERE "server_id" = ${serverId}
       AND "character_id" = ${characterId}
       AND (
         "sets_fetched_at" IS NULL
         OR ${itemsChanged}
-        OR ("equipment_set_id", "equipment_set_name", "oath_set_id", "oath_set_name", "oath_set_option")
-          IS DISTINCT FROM (${equipmentSetId}, ${equipmentSetName}, ${oathSetId}::int, ${oathSetName}, ${oathSetOption})
+        OR ("equipment_set_id", "equipment_set_name", "oath_set_id", "oath_set_name", "oath_set_option", "oath_upgrade")
+          IS DISTINCT FROM (${equipmentSetId}, ${equipmentSetName}, ${oathSetId}::int, ${oathSetName}, ${oathSetOption}, ${oathUpgradeOptions}::text[])
       )`
 }
 

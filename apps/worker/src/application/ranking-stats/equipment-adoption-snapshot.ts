@@ -1,13 +1,11 @@
 import type {
+  CharacterSets,
   EquipmentAdoptionDateSnapshot,
   EquipmentAdoptionSections,
   SkillStyleSampleCharacter
 } from '@dfragon/database'
 import { z } from 'zod'
-import {
-  type EquipmentAdoptionCharacter,
-  countEquipmentAdoption
-} from '#domain/ranking-stats/index.js'
+import { countEquipmentAdoption } from '#domain/ranking-stats/index.js'
 import { defineJob } from '#application/jobs/index.js'
 import type { EquipmentAdoptionSnapshotPorts } from './ports.js'
 import type { EquipmentAdoptionSnapshotRepository } from './repository.js'
@@ -43,28 +41,21 @@ export class EquipmentAdoptionSnapshotService {
   ) {}
 
   // 섹션이 하나라도 없거나 원문을 읽지 못한 캐릭터는 점수 계산이 세트 값을 저장하지 않는 캐릭터와 같아 세지 않는다.
-  private parse({ sections }: EquipmentAdoptionSections): EquipmentAdoptionCharacter | undefined {
+  private parse({ sections }: EquipmentAdoptionSections): CharacterSets | undefined {
     const { equipment, avatar, creature, oath } = sections
 
     if (!equipment || !avatar || !creature || !oath) {
       return undefined
     }
 
-    const sets = this.ports.parseSets({ equipment, avatar, creature, oath })
-    const oathUpgrades = this.ports.parseOathUpgrades(oath)
-
-    if (sets === undefined || oathUpgrades === undefined) {
-      return undefined
-    }
-
-    return { ...sets, oathUpgrades }
+    return this.ports.parseSets({ equipment, avatar, creature, oath })
   }
 
   private async readCharacters(
     characters: readonly SkillStyleSampleCharacter[],
     observedBefore: Date | undefined
-  ): Promise<EquipmentAdoptionCharacter[]> {
-    const parsed: EquipmentAdoptionCharacter[] = []
+  ): Promise<CharacterSets[]> {
+    const parsed: CharacterSets[] = []
 
     for (const batch of batchesOf(characters, SECTION_READ_BATCH_SIZE)) {
       const rows = await this.repository.readSections(batch, { observedBefore })

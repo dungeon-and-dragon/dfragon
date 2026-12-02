@@ -1,5 +1,6 @@
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
+import type { OathUpgradeStepCounts } from './item-adoption.js'
 import type { MaleCrusaderRole } from './male-crusader.js'
 import type { EquipmentSetCount, OathSetCount } from './set-adoption.js'
 import {
@@ -20,24 +21,13 @@ export type EquipmentAdoptionSlot = {
   items: EquipmentAdoptionItemCount[]
 }
 
-export type OathUpgradeOptionCount = {
-  name: string
-  count: number
-}
-
-export type OathUpgradeStepCount = {
-  /** 묵언의 진의 원문 options 배열의 순서를 1부터 센 단계다. */
-  step: number
-  options: OathUpgradeOptionCount[]
-}
-
 export type EquipmentAdoption = {
   minFame: number | null
   sampleSize: number
   items: EquipmentAdoptionSlot[]
   equipmentSets: EquipmentSetCount[]
   oathSets: OathSetCount[]
-  oathUpgrades: OathUpgradeStepCount[]
+  oathUpgrades: OathUpgradeStepCounts[]
 }
 
 export type EquipmentAdoptionSample = {
