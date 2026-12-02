@@ -337,6 +337,23 @@ export type {
 } from './skill-adoption.js'
 export { readItemAdoption, replaceItemAdoption } from './item-adoption.js'
 export type { ItemAdoption, ItemCount, SlotItemCounts } from './item-adoption.js'
+export {
+  readEquipmentAdoptionSample,
+  readEquipmentAdoptionSections,
+  replaceEquipmentAdoptionDateSnapshots
+} from './equipment-adoption-snapshot.js'
+export type {
+  EquipmentAdoption,
+  EquipmentAdoptionDateSnapshot,
+  EquipmentAdoptionDateSnapshots,
+  EquipmentAdoptionItemCount,
+  EquipmentAdoptionSample,
+  EquipmentAdoptionSectionName,
+  EquipmentAdoptionSections,
+  EquipmentAdoptionSlot,
+  OathUpgradeOptionCount,
+  OathUpgradeStepCount
+} from './equipment-adoption-snapshot.js'
 export { readSetAdoption, replaceSetAdoption } from './set-adoption.js'
 export type {
   EquipmentSetCount,
