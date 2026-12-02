@@ -20,7 +20,6 @@ import {
   DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseStatsJobRepository
 } from './dist/infrastructure/database/index.js'
-import { parseOathUpgrades } from './dist/infrastructure/neople/index.js'
 
 // 합성 캐릭터와 Neople 응답 모양만 따른 섹션 원문이다. 앞 단계가 넣은 캐릭터도 있어 이 검사의 전직만 비교한다.
 // 점수 계산처럼 받은 섹션 원문을 섹션 이력에 남기고 같은 원문을 기존 파서로 읽어 세트 열과 아이템 행을 채운 뒤,
@@ -113,7 +112,7 @@ const characters = [
       weapon: { itemId: 'equipment-weapon-b', itemName: '합성 다른 무기', itemTypeDetail: '낫' },
       equipmentSet: null,
       oathSet: null,
-      upgrades: ['다른 첫 진의', null]
+      upgrades: ['다른 첫 진의']
     })
   ]
 ]
@@ -161,7 +160,7 @@ try {
 
   const snapshots = new EquipmentAdoptionSnapshotService(
     new DatabaseEquipmentAdoptionSnapshotRepository(client),
-    { parseSets: parseCharacterSets, parseOathUpgrades, now: () => new Date() }
+    { parseSets: parseCharacterSets, now: () => new Date() }
   )
   await createEquipmentAdoptionSnapshotJob(snapshots).run(
     { snapshotDate: '2026-12-02', observedBefore: patchedAt.toISOString() },
@@ -185,8 +184,8 @@ try {
     counts
       .map(({ name, count }) => [name, count])
       .toSorted(([left], [right]) => (left < right ? -1 : 1))
-  const oathCounts = (oathSets) =>
-    oathSets.map(({ options, ...set }) => ({ ...set, options: byName(options) }))
+  const sortedOptions = (groups) =>
+    groups.map(({ options, ...group }) => ({ ...group, options: byName(options) }))
 
   assert.equal(snapshot.role, 'all')
   assert.equal(snapshot.minFame, 199998)
@@ -201,7 +200,8 @@ try {
       .toSorted((left, right) => (left.slotId < right.slotId ? -1 : 1))
   )
   assert.deepEqual(snapshot.equipmentSets, sets.equipmentSets)
-  assert.deepEqual(oathCounts(snapshot.oathSets), oathCounts(sets.oathSets))
+  assert.deepEqual(sortedOptions(snapshot.oathSets), sortedOptions(sets.oathSets))
+  assert.deepEqual(sortedOptions(snapshot.oathUpgrades), sortedOptions(items.oathUpgrades))
   assert.deepEqual(snapshot.oathUpgrades, [
     {
       step: 1,
