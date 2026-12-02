@@ -32,7 +32,12 @@ export {
 export type { ItemView } from './lib/character-item'
 export { isMaxLevel } from './lib/character-level'
 export { toOathView } from './lib/character-oath'
-export type { OathUpgradeChoice, OathView } from './lib/character-oath'
+export type { OathView } from './lib/character-oath'
+export {
+  OATH_UPGRADE_CHOICE_LABELS,
+  type OathUpgradeChoice,
+  oathUpgradeChoiceOf
+} from './lib/oath-upgrade-choice'
 export { displayJobName } from './lib/job-display'
 export { formatJobName } from './lib/job-format'
 export { RANKING_JOBS } from './lib/ranking-jobs'

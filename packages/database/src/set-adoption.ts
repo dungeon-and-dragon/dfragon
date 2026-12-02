@@ -84,7 +84,8 @@ export function sampledCharactersSql(maleCrusader: SetAdoptionJob): Prisma.Sql {
         row_number() OVER (PARTITION BY job_id, job_grow_id, role ORDER BY fame DESC NULLS LAST, server_id, character_id) AS role_rank
       FROM (
         SELECT c.server_id, c.character_id, c.job_id, c.job_grow_id, c.fame, ${adoptionRoleSql(maleCrusader)} AS role,
-          c.equipment_set_id, c.equipment_set_name, c.oath_set_id, c.oath_set_name, c.oath_set_option
+          c.equipment_set_id, c.equipment_set_name, c.oath_set_id, c.oath_set_name, c.oath_set_option,
+          c.oath_upgrade
         FROM characters c
         WHERE c.sets_fetched_at IS NOT NULL AND c.job_id IS NOT NULL AND c.job_grow_id IS NOT NULL
           AND ${awakenedSql}

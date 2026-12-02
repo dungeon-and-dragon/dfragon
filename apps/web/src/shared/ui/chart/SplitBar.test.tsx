@@ -57,6 +57,29 @@ describe('SplitBar', () => {
     expect(shownLabels).toEqual(['76', '12'])
   })
 
+  it('얇은 막대는 넓은 칸에도 값을 적지 않는다', async () => {
+    await render(
+      <SplitBar
+        label="첫 번째 진의"
+        formatValue={formatNumber}
+        thin
+        segments={[
+          { key: 'damage', name: '최종 데미지', value: 76, color: '#000001', textColor: '#ffffff' },
+          {
+            key: 'cooldown',
+            name: '쿨타임 감소',
+            value: 24,
+            color: '#000002',
+            textColor: '#000000'
+          }
+        ]}
+      />
+    )
+
+    expect(container.querySelectorAll('li')).toHaveLength(2)
+    expect(container.querySelectorAll('li > span[aria-hidden="true"]')).toHaveLength(0)
+  })
+
   it('값의 합이 0이면 아무것도 그리지 않는다', async () => {
     await render(
       <SplitBar

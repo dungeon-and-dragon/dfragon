@@ -306,6 +306,7 @@ try {
       characterId,
       equipmentSet: fairy,
       oathSet: dragon(option),
+      oathUpgrade: [],
       items,
       fetchedAt: new Date()
     })
@@ -324,6 +325,7 @@ try {
       characterId,
       equipmentSet,
       oathSet,
+      oathUpgrade: [],
       items: [],
       fetchedAt: new Date()
     })
@@ -451,6 +453,7 @@ try {
       characterId,
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items: [
         { slotId: 'WEAPON', itemId, itemName, typeDetail },
         ...(characterId === 'variant-rank-sick'
