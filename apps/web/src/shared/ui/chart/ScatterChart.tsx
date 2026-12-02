@@ -1,5 +1,5 @@
-import type { ImageChipSprite } from '@dfragon/ui'
-import { type CSSProperties, useId, useRef } from 'react'
+import { IconButton, type ImageChipSprite, MinusIcon, PlusIcon } from '@dfragon/ui'
+import { type CSSProperties, type PointerEvent, useId, useRef, useState } from 'react'
 import { LINE_REVEAL, useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { niceScale, positionOf, type Scale } from './chart-geometry'
@@ -37,6 +37,15 @@ const HIT_SIZE = 20
 const IMAGE_SIZE = 26
 const HOVER_IMAGE_SIZE = 34
 const PORTRAIT_BORDER = 2
+// + 한 번에 보이는 범위를 이만큼 줄이고, 전체의 1/MAX_ZOOM보다 좁게는 확대하지 않는다.
+const ZOOM_STEP = 2
+const MAX_ZOOM = 8
+// 확대 버튼은 플롯 오른쪽 아래에서 x축 이름 위에 둔다.
+const ZOOM_CONTROL_BOTTOM = BOTTOM + 24
+
+type ValueRange = Readonly<{ low: number; high: number }>
+type ZoomView = Readonly<{ x: ValueRange; y: ValueRange }>
+type Pan = Readonly<{ pointerId: number; clientX: number; clientY: number; view: ZoomView }>
 
 type ScatterChartProps = Readonly<{
   label: string
@@ -55,12 +64,44 @@ function tickCountOf(length: number, spacing: number): number {
   return Math.max(2, Math.floor(length / spacing))
 }
 
-function scaleOf(values: readonly number[], length: number, spacing: number): Scale {
+function fullRangeOf(values: readonly number[], count: number): ValueRange {
   const low = Math.min(...values)
   const high = Math.max(...values)
   const pad = (high - low) * DOMAIN_PAD_SHARE
+  const { min, max } = niceScale(low - pad, high + pad, count)
 
-  return niceScale(low - pad, high + pad, tickCountOf(length, spacing))
+  return { low: min, high: max }
+}
+
+// 확대한 범위는 끌어 옮길 때 축이 튀지 않게 범위를 그대로 쓰고 눈금만 범위 안에서 고른다.
+function scaleOf(range: ValueRange, count: number): Scale {
+  const { ticks } = niceScale(range.low, range.high, count)
+  const inside = ticks.filter((tick) => tick >= range.low && tick <= range.high)
+
+  return { min: range.low, max: range.high, ticks: inside }
+}
+
+function widthOf({ low, high }: ValueRange): number {
+  return high - low
+}
+
+function clampRange(range: ValueRange, full: ValueRange): ValueRange {
+  const width = Math.min(widthOf(range), widthOf(full))
+  const low = Math.min(Math.max(range.low, full.low), full.high - width)
+  const high = low + width
+
+  return { low, high }
+}
+
+function scaledRange(range: ValueRange, full: ValueRange, factor: number): ValueRange {
+  const center = (range.low + range.high) / 2
+  const half = Math.max(widthOf(range) * factor, widthOf(full) / MAX_ZOOM) / 2
+
+  return clampRange({ low: center - half, high: center + half }, full)
+}
+
+function isInside(value: number, { min, max }: Scale): boolean {
+  return value >= min && value <= max
 }
 
 export function ScatterChart(props: ScatterChartProps): React.JSX.Element | null {
@@ -89,32 +130,44 @@ function ScatterPlot({
   const hitsRef = useRef(new Map<string, HTMLElement>())
   const size = useChartSize(areaRef, { width: DEFAULT_WIDTH, height })
   const clipId = useId()
+  const [zoom, setZoom] = useState<ZoomView | null>(null)
+  const panRef = useRef<Pan | null>(null)
 
   useChartReveal(areaRef, LINE_REVEAL)
+
+  const plotBottom = size.height - BOTTOM
+  const yCount = tickCountOf(plotBottom - TOP, Y_TICK_SPACING)
+  const fullY = fullRangeOf(
+    points.map(({ y }) => y),
+    yCount
+  )
+
+  const yScale = scaleOf(zoom?.y ?? fullY, yCount)
+  const left = axisWidth(yScale.ticks.map(formatYTick))
+  const right = size.width - RIGHT
+  const xCount = tickCountOf(right - left, X_TICK_SPACING)
+  const fullX = fullRangeOf(
+    points.map(({ x }) => x),
+    xCount
+  )
+
+  const xScale = scaleOf(zoom?.x ?? fullX, xCount)
+  const full: ZoomView = { x: fullX, y: fullY }
+  const view = zoom ?? full
+  const canZoomIn = widthOf(view.x) * MAX_ZOOM > widthOf(fullX)
+  const visible = points.filter(({ x, y }) => isInside(x, xScale) && isInside(y, yScale))
+  const shownPoint = hover.open ? visible.find(({ key }) => key === hover.key) : undefined
+  const panClass = zoom !== null ? ' [@media(pointer:fine)]:cursor-grab active:cursor-grabbing' : ''
+
   useChartTooltipSlide({
     chartRef: areaRef,
     tooltipRef,
     anchorsRef: hitsRef,
     shownKey: hover.key ?? undefined,
     open: hover.open,
-    bars: points,
+    bars: visible,
     placeOf: besideTooltipPlaceOf
   })
-
-  const plotBottom = size.height - BOTTOM
-  const yScale = scaleOf(
-    points.map(({ y }) => y),
-    plotBottom - TOP,
-    Y_TICK_SPACING
-  )
-  const left = axisWidth(yScale.ticks.map(formatYTick))
-  const right = size.width - RIGHT
-  const xScale = scaleOf(
-    points.map(({ x }) => x),
-    right - left,
-    X_TICK_SPACING
-  )
-  const shownPoint = hover.open ? points.find(({ key }) => key === hover.key) : undefined
 
   function xOf(value: number): number {
     return positionOf(value, xScale, left, right)
@@ -122,6 +175,66 @@ function ScatterPlot({
 
   function yOf(value: number): number {
     return positionOf(value, yScale, plotBottom, TOP)
+  }
+
+  function zoomBy(factor: number): void {
+    const x = scaledRange(view.x, fullX, factor)
+    const y = scaledRange(view.y, fullY, factor)
+
+    if (widthOf(x) >= widthOf(fullX) && widthOf(y) >= widthOf(fullY)) {
+      setZoom(null)
+
+      return
+    }
+
+    setZoom({ x, y })
+  }
+
+  function zoomIn(): void {
+    zoomBy(1 / ZOOM_STEP)
+  }
+
+  function zoomOut(): void {
+    zoomBy(ZOOM_STEP)
+  }
+
+  // 확대한 동안 마우스로 점 밖의 빈 곳을 끌면 보이는 범위를 옮긴다.
+  // 터치는 좁은 화면에서 차트를 가로로 넘겨야 해서 브라우저 스크롤에 맡긴다.
+  function startPan(event: PointerEvent<HTMLUListElement>): void {
+    areaProps.onPointerDown(event)
+
+    if (
+      zoom === null ||
+      event.pointerType !== 'mouse' ||
+      event.button !== 0 ||
+      event.target !== event.currentTarget
+    ) {
+      return
+    }
+
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const { pointerId, clientX, clientY } = event
+    panRef.current = { pointerId, clientX, clientY, view: zoom }
+  }
+
+  function movePan(event: PointerEvent<HTMLUListElement>): void {
+    const pan = panRef.current
+
+    if (pan === null || pan.pointerId !== event.pointerId) {
+      return
+    }
+
+    const dx = ((event.clientX - pan.clientX) / (right - left)) * widthOf(pan.view.x)
+    const dy = ((event.clientY - pan.clientY) / (plotBottom - TOP)) * widthOf(pan.view.y)
+    const x = clampRange({ low: pan.view.x.low - dx, high: pan.view.x.high - dx }, fullX)
+    const y = clampRange({ low: pan.view.y.low + dy, high: pan.view.y.high + dy }, fullY)
+    setZoom({ x, y })
+  }
+
+  function endPan(event: PointerEvent<HTMLUListElement>): void {
+    if (panRef.current?.pointerId === event.pointerId) {
+      panRef.current = null
+    }
   }
 
   function registerHit(key: string, element: HTMLLIElement): () => void {
@@ -218,7 +331,7 @@ function ScatterPlot({
             </g>
           </g>
           <g data-chart-reveal="">
-            {points
+            {visible
               .filter(({ image }) => image === undefined)
               .map(({ key, x, y }) => (
                 <circle
@@ -232,8 +345,15 @@ function ScatterPlot({
               ))}
           </g>
         </svg>
-        <ul {...areaProps} className="absolute inset-0 m-0 list-none p-0">
-          {points.map((point) => (
+        <ul
+          {...areaProps}
+          onPointerDown={startPan}
+          onPointerMove={movePan}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
+          className={`absolute inset-0 m-0 list-none p-0 select-none${panClass}`}
+        >
+          {visible.map((point) => (
             <ScatterHit
               key={point.key}
               hitKey={point.key}
@@ -249,6 +369,25 @@ function ScatterPlot({
             />
           ))}
         </ul>
+        <div
+          className="absolute z-raised flex gap-1 rounded-control border border-line-strong bg-canvas p-1 shadow-popover"
+          style={{ right: RIGHT, bottom: ZOOM_CONTROL_BOTTOM }}
+        >
+          <IconButton
+            size="sm"
+            aria-label="축소"
+            icon={<MinusIcon className="size-icon-sm" />}
+            disabled={zoom === null}
+            onClick={zoomOut}
+          />
+          <IconButton
+            size="sm"
+            aria-label="확대"
+            icon={<PlusIcon className="size-icon-sm" />}
+            disabled={!canZoomIn}
+            onClick={zoomIn}
+          />
+        </div>
         <ChartTooltip
           tooltipRef={tooltipRef}
           title={shownPoint?.name}
