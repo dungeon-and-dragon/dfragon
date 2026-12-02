@@ -153,7 +153,8 @@ describe('growTopsOf', () => {
         ...WEAPON_MASTER,
         name: '웨펀마스터',
         actionPoint: 1_300_000,
-        score: 1_000_000
+        score: 1_000_000,
+        trials: [3, 3, 3, 3]
       }
     ])
     expect(growTopsOf(ranking, 'buff').map(({ name, score }) => [name, score])).toEqual([
@@ -206,7 +207,7 @@ describe('growTopsOf', () => {
     expect(growTopsOf(ranking, 'equipment').map(({ score }) => score)).toEqual([900_000])
   })
 
-  it('고른 캐릭터의 시련이 모두 3단계가 아니면 그 전직을 뺀다', () => {
+  it('고른 캐릭터의 시련이 모두 3단계가 아니어도 그 캐릭터를 쓰고 시련을 함께 낸다', () => {
     const ranking = rankingOf([
       allTrialsMax(
         growOf(WEAPON_MASTER, '웨펀', [1_300_000, 1_200_000], () => equipment(1_000_000)),
@@ -214,12 +215,18 @@ describe('growTopsOf', () => {
       )
     ])
 
-    expect(growTopsOf(ranking, 'equipment')).toEqual([])
+    expect(
+      growTopsOf(ranking, 'equipment').map(({ actionPoint, trials }) => [actionPoint, trials])
+    ).toEqual([[1_300_000, [3, 3, 3, 2]]])
   })
 })
 
-function topOf(score: number, actionPoint: number): GrowTop {
-  return { key: `${score}`, ...WEAPON_MASTER, name: '웨펀마스터', score, actionPoint }
+function topOf(
+  score: number,
+  actionPoint: number,
+  trials: readonly number[] = [3, 3, 3, 3]
+): GrowTop {
+  return { key: `${score}`, ...WEAPON_MASTER, name: '웨펀마스터', score, actionPoint, trials }
 }
 
 describe('trendOf', () => {
@@ -229,6 +236,19 @@ describe('trendOf', () => {
       topOf(1_200_000, 1_300_000),
       topOf(1_400_000, 1_500_000),
       topOf(1_600_000, 1_400_000)
+    ])
+
+    expect(trend?.slope).toBeCloseTo(0.4)
+    expect(trend?.intercept).toBeCloseTo(830_000)
+  })
+
+  it('시련이 모두 3단계가 아닌 1위는 선을 긋는 데 쓰지 않는다', () => {
+    const trend = trendOf([
+      topOf(1_000_000, 1_200_000),
+      topOf(1_200_000, 1_300_000),
+      topOf(1_400_000, 1_500_000),
+      topOf(1_600_000, 1_400_000),
+      topOf(2_000_000, 500_000, [3, 3, 3, 1])
     ])
 
     expect(trend?.slope).toBeCloseTo(0.4)
