@@ -12,7 +12,12 @@ import type {
 import { FAME_RANKING_PAGE_SIZE } from '#domain/ranking-stats/index.js'
 import type { RankingStatsRepository } from './repository.js'
 
-const emptyItemAdoption: ItemAdoption = { computedAt: null, sampleSize: 0, slots: [] }
+const emptyItemAdoption: ItemAdoption = {
+  computedAt: null,
+  sampleSize: 0,
+  slots: [],
+  oathUpgrades: []
+}
 
 const emptySetAdoption: SetAdoption = {
   computedAt: null,
