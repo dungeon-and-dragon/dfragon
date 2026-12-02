@@ -1,21 +1,17 @@
-import { Checkbox, Pagination } from '@dfragon/ui'
+import { Pagination } from '@dfragon/ui'
 import { useState } from 'react'
 import type { FameRankingFilter } from '#entities/ranking'
 import { ListBox } from '#shared/ui/ListBox'
 import { RankingFilterBox } from '#widgets/ranking-filter'
 import { useNightmareRanking } from './api/useNightmareRanking'
-import { ActionPointChart, EfficiencyChart, GrowScatterChart } from './grow-charts'
+import { GrowTopScatterChart } from './grow-charts'
 import type { NightmareRanking } from './nightmare-ranking'
 import { NightmareClearStats } from './NightmareClearStats'
 import { NightmareRankingHeader } from './NightmareRankingHeader'
 import { NightmareRankingTable } from './NightmareRankingTable'
 import {
   ANY_TRIALS,
-  clearedRanking,
-  dealerEfficiencyOf,
-  growEfficienciesOf,
-  growMediansOf,
-  growScoresOf,
+  growTopsOf,
   MERGED_RANKING_SIZE,
   rankingJobGrowOf,
   rankingRowsOf,
@@ -23,7 +19,6 @@ import {
   type TrialPattern
 } from './ranking-rows'
 import { TrialFilter } from './TrialFilter'
-import { CLEAR_NOTICE, NoticeLine } from './ScoreNotice'
 
 const PAGE_SIZE = 50
 const EMPTY_MESSAGE = '조건에 맞는 캐릭터가 없습니다.'
@@ -72,36 +67,18 @@ function RankingSections(): React.JSX.Element {
 
 function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element {
   const [filter, setFilter] = useState<FameRankingFilter>({})
-  const [clearedOnly, setClearedOnly] = useState(true)
   const [trialPattern, setTrialPattern] = useState<TrialPattern>(ANY_TRIALS)
   const trialed = rankingWithTrials(ranking, trialPattern)
-  const charted = clearedOnly ? clearedRanking(trialed) : trialed
-  const hasCharted = charted.grows.some(({ characters }) => characters.length > 0)
+  const equipmentTops = growTopsOf(ranking, 'equipment')
+  const buffTops = growTopsOf(ranking, 'buff')
+  const topsByKind = { equipment: equipmentTops, buff: buffTops }
 
   return (
     <>
-      <section aria-label="통계 대상" className="section flex flex-col gap-3 px-4 py-3">
+      <GrowTopScatterChart topsByKind={topsByKind} />
+      <section aria-label="시련 단계" className="section px-4 py-3">
         <TrialFilter pattern={trialPattern} onChange={setTrialPattern} />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
-            <Checkbox checked={clearedOnly} onCheckedChange={setClearedOnly} />
-            클리어한 유저만
-          </label>
-          <NoticeLine>{CLEAR_NOTICE}</NoticeLine>
-        </div>
       </section>
-      {hasCharted ? (
-        <>
-          <ActionPointChart grows={growScoresOf(charted)} />
-          <GrowScatterChart
-            grows={growMediansOf(charted)}
-            referenceSlope={dealerEfficiencyOf(charted)}
-          />
-          <EfficiencyChart grows={growEfficienciesOf(charted)} />
-        </>
-      ) : (
-        <p className="section state">{EMPTY_MESSAGE}</p>
-      )}
       <RankingFilterBox filter={filter} onChange={setFilter} growRequired allJobs />
       <ListBox name={listNameOf(filter)}>
         <RankingPages

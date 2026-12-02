@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { type ListScore, RANKING_JOBS } from '#entities/character'
 import type { GrowRanking, NightmareRanking } from './nightmare-ranking'
 import {
-  clearedRanking,
-  dealerEfficiencyOf,
-  growEfficienciesOf,
-  growMediansOf,
-  growScoresOf,
+  type GrowTop,
+  growTopsOf,
   MERGED_RANKING_SIZE,
   rankingRowsOf,
-  rankingWithTrials
+  rankingWithTrials,
+  trendOf
 } from './ranking-rows'
 
 const WEAPON_MASTER = {
@@ -113,22 +111,6 @@ describe('rankingRowsOf', () => {
   })
 })
 
-describe('growScoresOf', () => {
-  it('전직마다 100명의 분포를 실제 값으로 고르고 1위가 높은 전직부터 둔다', () => {
-    const hundred = Array.from({ length: 100 }, (_, index) => (100 - index) * 10)
-    const ranking = rankingOf([
-      growOf(SOUL_BRINGER, '소울', [50, 40]),
-      growOf(WEAPON_MASTER, '웨펀', hundred)
-    ])
-
-    const [first, second] = growScoresOf(ranking)
-
-    expect(first?.name).toBe('웨펀마스터')
-    expect(first?.stats).toEqual({ p5: 50, p25: 250, median: 500, p75: 750, p95: 950, max: 1000 })
-    expect(second?.name).toBe('소울브링어')
-  })
-})
-
 function equipment(value: number): ListScore {
   return { calculator: 'equipment', value, approximate: null }
 }
@@ -137,131 +119,118 @@ function buff(value: number): ListScore {
   return { calculator: 'buff', value, approximate: null }
 }
 
-describe('growEfficienciesOf', () => {
-  const thirty = Array.from({ length: 30 }, () => 1_000_000)
+function allTrialsMax(
+  grow: GrowRanking,
+  trialsOf: (index: number) => number[] = () => [3, 3, 3, 3]
+): GrowRanking {
+  const characters = grow.characters.map((character, index) => ({
+    ...character,
+    trials: trialsOf(index)
+  }))
 
-  it('캐릭터마다 장비 점수 1만당 액션 포인트를 내고 중앙값이 높은 전직부터 둔다', () => {
+  return { ...grow, characters }
+}
+
+describe('growTopsOf', () => {
+  it('전직마다 그 종류의 점수가 있는 가장 높은 순위 캐릭터의 점수와 액션 포인트를 낸다', () => {
     const ranking = rankingOf([
-      growOf(WEAPON_MASTER, '웨펀', thirty, () => equipment(1_000_000)),
-      growOf(SOUL_BRINGER, '소울', thirty, () => equipment(500_000))
+      allTrialsMax(
+        growOf(WEAPON_MASTER, '웨펀', [1_300_000, 1_200_000], () => equipment(1_000_000))
+      ),
+      allTrialsMax(growOf(ENCHANTRESS, '인챈', [1_250_000], () => buff(4_000_000)))
     ])
 
-    const [first, second] = growEfficienciesOf(ranking)
-
-    expect(first?.name).toBe('소울브링어')
-    expect(first?.stats.median).toBe(20_000)
-    expect(second?.name).toBe('웨펀마스터')
-    expect(second?.stats.median).toBe(10_000)
-  })
-
-  it('버프 점수인 캐릭터와 남자 크루세이더는 세지 않는다', () => {
-    const ranking = rankingOf([
-      growOf(ENCHANTRESS, '인챈', thirty, () => buff(4_000_000)),
-      growOf(MALE_CRUSADER, '크루', thirty, () => equipment(1_000_000)),
-      growOf(WEAPON_MASTER, '웨펀', thirty, (_, index) =>
-        index < 25 ? equipment(1_000_000) : buff(4_000_000)
-      )
-    ])
-
-    expect(growEfficienciesOf(ranking).map(({ name }) => name)).toEqual(['웨펀마스터'])
-  })
-
-  it('장비 점수 30만 미만인 캐릭터는 세지 않는다', () => {
-    const ranking = rankingOf([
-      growOf(WEAPON_MASTER, '웨펀', thirty, (_, index) =>
-        index < 25 ? equipment(1_000_000) : equipment(299_999)
-      )
-    ])
-
-    const [weaponMaster] = growEfficienciesOf(ranking)
-
-    expect(weaponMaster?.stats.max).toBe(10_000)
-  })
-
-  it('장비 점수가 있는 캐릭터가 20명 미만인 전직은 뺀다', () => {
-    const ranking = rankingOf([
-      growOf(WEAPON_MASTER, '웨펀', thirty, (_, index) =>
-        index < 19 ? equipment(1_000_000) : null
-      )
-    ])
-
-    expect(growEfficienciesOf(ranking)).toEqual([])
-  })
-})
-
-describe('growMediansOf', () => {
-  it('전직마다 딜러의 장비 점수와 액션 포인트 중앙값을 따로 낸다', () => {
-    const actionPoints = Array.from({ length: 21 }, (_, index) => 1_000_000 + index * 1_000)
-    const ranking = rankingOf([
-      growOf(WEAPON_MASTER, '웨펀', actionPoints, (_, index) => equipment(500_000 + index * 2_000)),
-      growOf(ENCHANTRESS, '인챈', actionPoints, () => buff(4_000_000))
-    ])
-
-    expect(growMediansOf(ranking)).toEqual([
+    expect(growTopsOf(ranking, 'equipment')).toEqual([
       {
         key: `${WEAPON_MASTER.jobId}/${WEAPON_MASTER.jobGrowId}`,
         ...WEAPON_MASTER,
         name: '웨펀마스터',
-        actionPoint: 1_010_000,
-        equipmentScore: 520_000,
-        efficiency: expect.any(Number)
+        actionPoint: 1_300_000,
+        score: 1_000_000
       }
+    ])
+    expect(growTopsOf(ranking, 'buff').map(({ name, score }) => [name, score])).toEqual([
+      ['인챈트리스', 4_000_000]
     ])
   })
 
-  it('1만당 값은 두 중앙값을 나누지 않고 캐릭터마다 낸 값의 중앙값이다', () => {
-    const groups = [
-      { actionPoint: 1_000_000, score: 2_000_000 },
-      { actionPoint: 1_500_000, score: 500_000 },
-      { actionPoint: 2_000_000, score: 1_000_000 }
-    ].flatMap((group) => Array.from({ length: 7 }, () => group))
+  it('남자 크루세이더는 장비에서는 가장 높은 딜러, 버프에서는 가장 높은 버퍼를 쓴다', () => {
+    const scores = [buff(5_000_000), equipment(1_100_000), equipment(1_000_000)]
     const ranking = rankingOf([
-      growOf(
-        WEAPON_MASTER,
-        '웨펀',
-        groups.map(({ actionPoint }) => actionPoint),
-        (_, index) => equipment(groups[index]?.score ?? 0)
+      allTrialsMax(
+        growOf(
+          MALE_CRUSADER,
+          '크루',
+          [1_300_000, 1_200_000, 1_100_000],
+          (_, index) => scores[index] ?? null
+        )
       )
     ])
 
-    const [weaponMaster] = growMediansOf(ranking)
-
-    expect(weaponMaster?.efficiency).toBe(20_000)
-  })
-})
-
-describe('dealerEfficiencyOf', () => {
-  it('차트에 그린 전직의 딜러 전원을 모아 장비 점수 1당 액션 포인트 중앙값을 낸다', () => {
-    const thirty = Array.from({ length: 30 }, () => 1_000_000)
-    const ranking = rankingOf([
-      growOf(WEAPON_MASTER, '웨펀', thirty, () => equipment(1_000_000)),
-      growOf(SOUL_BRINGER, '소울', thirty, () => equipment(500_000)),
-      growOf(MALE_CRUSADER, '크루', [...thirty, ...thirty, ...thirty], () => equipment(100_000))
+    expect(growTopsOf(ranking, 'equipment').map(({ actionPoint }) => actionPoint)).toEqual([
+      1_200_000
     ])
-
-    expect(dealerEfficiencyOf(ranking)).toBe(1)
+    expect(growTopsOf(ranking, 'buff').map(({ actionPoint }) => actionPoint)).toEqual([1_300_000])
   })
 
-  it('딜러가 없으면 기준선을 내지 않는다', () => {
-    expect(dealerEfficiencyOf(rankingOf([]))).toBeNull()
-  })
-})
-
-describe('clearedRanking', () => {
-  it('클리어한 캐릭터만 남긴다', () => {
-    const clears = [false, true, true]
-    const grow = growOf(WEAPON_MASTER, '웨펀', [300, 200, 100])
+  it('목록 순서가 아니라 게임 순위가 가장 높은 캐릭터를 쓴다', () => {
+    const grow = allTrialsMax(
+      growOf(WEAPON_MASTER, '웨펀', [1_200_000, 1_300_000], () => equipment(1_000_000))
+    )
     const characters = grow.characters.map((character, index) => ({
       ...character,
-      cleared: clears[index] ?? false
+      rank: 2 - index
     }))
     const ranking = rankingOf([{ ...grow, characters }])
 
-    const names = clearedRanking(ranking).grows.flatMap((one) =>
-      one.characters.map(({ characterName }) => characterName)
-    )
+    expect(growTopsOf(ranking, 'equipment').map(({ actionPoint }) => actionPoint)).toEqual([
+      1_300_000
+    ])
+  })
 
-    expect(names).toEqual(['웨펀2', '웨펀3'])
+  it('장비 점수 30만 미만인 캐릭터는 건너뛴다', () => {
+    const scores = [equipment(299_999), equipment(900_000)]
+    const ranking = rankingOf([
+      allTrialsMax(
+        growOf(WEAPON_MASTER, '웨펀', [1_300_000, 1_200_000], (_, index) => scores[index] ?? null)
+      )
+    ])
+
+    expect(growTopsOf(ranking, 'equipment').map(({ score }) => score)).toEqual([900_000])
+  })
+
+  it('고른 캐릭터의 시련이 모두 3단계가 아니면 그 전직을 뺀다', () => {
+    const ranking = rankingOf([
+      allTrialsMax(
+        growOf(WEAPON_MASTER, '웨펀', [1_300_000, 1_200_000], () => equipment(1_000_000)),
+        (index) => (index === 0 ? [3, 3, 3, 2] : [3, 3, 3, 3])
+      )
+    ])
+
+    expect(growTopsOf(ranking, 'equipment')).toEqual([])
+  })
+})
+
+function topOf(score: number, actionPoint: number): GrowTop {
+  return { key: `${score}`, ...WEAPON_MASTER, name: '웨펀마스터', score, actionPoint }
+}
+
+describe('trendOf', () => {
+  it('점수와 액션 포인트의 최소제곱 직선을 낸다', () => {
+    const trend = trendOf([
+      topOf(1_000_000, 1_200_000),
+      topOf(1_200_000, 1_300_000),
+      topOf(1_400_000, 1_500_000),
+      topOf(1_600_000, 1_400_000)
+    ])
+
+    expect(trend?.slope).toBeCloseTo(0.4)
+    expect(trend?.intercept).toBeCloseTo(830_000)
+  })
+
+  it('점이 둘 미만이거나 점수가 모두 같으면 선을 내지 않는다', () => {
+    expect(trendOf([topOf(1_000_000, 1_200_000)])).toBeNull()
+    expect(trendOf([topOf(1_000_000, 1_200_000), topOf(1_000_000, 1_300_000)])).toBeNull()
   })
 })
 

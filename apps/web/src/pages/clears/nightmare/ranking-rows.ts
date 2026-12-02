@@ -1,34 +1,24 @@
 import {
   displayJobName,
-  isMaleCrusaderJob,
   RANKING_JOBS,
   type RankingGrow,
   type RankingJob
 } from '#entities/character'
 import type { FameRankingFilter } from '#entities/ranking'
-import type { BoxStats } from '#shared/ui/chart/chart-geometry'
 import {
   type GrowRanking,
   type NightmareRankedCharacter,
   type NightmareRanking,
+  MAX_TRIAL_LEVEL,
   TRIALS
 } from './nightmare-ranking'
 
 export const MERGED_RANKING_SIZE = 100
-export const EFFICIENCY_UNIT = 10_000
-// 클리어 집계의 분포처럼 값이 있는 캐릭터가 20명 미만인 전직은 분포를 내지 않는다.
-const MIN_EFFICIENCY_CHARACTERS = 20
 // 클리어 집계의 각인된 악몽 그래프처럼 장비 점수 30만 미만은 클리어 뒤 사냥용 장비로 바꾼 점수로 보고 통계에서 뺀다.
-// 2026-12-03 랭킹 딜러 6,607명 가운데 24명이고, 그대로 두면 장비 점수 1만당 액션 포인트가 수십만으로 튄다.
+// 2026-12-03 랭킹 딜러 6,607명 가운데 24명이다.
 const MIN_EQUIPMENT_SCORE = 300_000
 
 export type RankingRow = NightmareRankedCharacter & Readonly<{ growName: string }>
-
-export type GrowScores = Readonly<{
-  key: string
-  name: string
-  stats: BoxStats
-}>
 
 export type RankingJobGrow = Readonly<{ job: RankingJob; grow: RankingGrow }>
 
@@ -95,138 +85,6 @@ export function rankingRowsOf(ranking: NightmareRanking, filter: FameRankingFilt
   return rowsOfGrow(grow)
 }
 
-// 클리어 집계의 분포처럼 percentile_disc로 골라 언제나 실제 값 하나다.
-function percentileOf(ascending: readonly number[], share: number): number {
-  const index = Math.max(0, Math.ceil(share * ascending.length) - 1)
-  const value = ascending[index]
-  if (value === undefined) {
-    throw new RangeError('값이 없는 전직은 분포를 낼 수 없습니다.')
-  }
-
-  return value
-}
-
-function statsOf(values: readonly number[]): BoxStats {
-  const ascending = values.toSorted((left, right) => left - right)
-  const p5 = percentileOf(ascending, 0.05)
-  const p25 = percentileOf(ascending, 0.25)
-  const median = percentileOf(ascending, 0.5)
-  const p75 = percentileOf(ascending, 0.75)
-  const p95 = percentileOf(ascending, 0.95)
-  const max = percentileOf(ascending, 1)
-
-  return { p5, p25, median, p75, p95, max }
-}
-
-export function growScoresOf(ranking: NightmareRanking): GrowScores[] {
-  return ranking.grows
-    .filter(({ characters }) => characters.length > 0)
-    .map((grow) => {
-      const name = growNameOf(grow)
-      const stats = statsOf(grow.characters.map(({ actionPoint }) => actionPoint))
-
-      return { key: `${grow.jobId}/${grow.jobGrowId}`, name, stats }
-    })
-    .toSorted((left, right) => right.stats.max - left.stats.max)
-}
-
-type DealerScore = Readonly<{ actionPoint: number; equipmentScore: number }>
-
-export type GrowMedians = Readonly<{
-  key: string
-  jobId: string
-  jobGrowId: string
-  name: string
-  actionPoint: number
-  equipmentScore: number
-  efficiency: number
-}>
-
-function dealerScoreOf({ actionPoint, maxScore }: NightmareRankedCharacter): DealerScore[] {
-  if (maxScore?.calculator !== 'equipment' || maxScore.value < MIN_EQUIPMENT_SCORE) {
-    return []
-  }
-
-  return [{ actionPoint, equipmentScore: maxScore.value }]
-}
-
-// 버프 점수는 장비 점수와 단위가 달라 버퍼를 빼고, 딜러와 버퍼가 한 목록인 남자 크루세이더는 전직째 뺀다.
-function dealerGrowsOf(
-  ranking: NightmareRanking
-): Readonly<{ grow: GrowRanking; dealers: DealerScore[] }>[] {
-  return ranking.grows
-    .filter((grow) => !isMaleCrusaderJob(grow))
-    .map((grow) => {
-      const dealers = grow.characters.flatMap(dealerScoreOf)
-
-      return { grow, dealers }
-    })
-    .filter(({ dealers }) => dealers.length >= MIN_EFFICIENCY_CHARACTERS)
-}
-
-function efficiencyOf({ actionPoint, equipmentScore }: DealerScore): number {
-  return actionPoint / (equipmentScore / EFFICIENCY_UNIT)
-}
-
-export function growEfficienciesOf(ranking: NightmareRanking): GrowScores[] {
-  return dealerGrowsOf(ranking)
-    .map(({ grow, dealers }) => {
-      const name = growNameOf(grow)
-      const stats = statsOf(dealers.map(efficiencyOf))
-
-      return { key: `${grow.jobId}/${grow.jobGrowId}`, name, stats }
-    })
-    .toSorted((left, right) => right.stats.median - left.stats.median)
-}
-
-function medianOf(values: readonly number[]): number {
-  return percentileOf(
-    values.toSorted((left, right) => left - right),
-    0.5
-  )
-}
-
-export function growMediansOf(ranking: NightmareRanking): GrowMedians[] {
-  return dealerGrowsOf(ranking).map(({ grow, dealers }) => {
-    const { jobId, jobGrowId } = grow
-    const name = growNameOf(grow)
-    const actionPoint = medianOf(dealers.map((dealer) => dealer.actionPoint))
-    const equipmentScore = medianOf(dealers.map((dealer) => dealer.equipmentScore))
-    const efficiency = medianOf(dealers.map(efficiencyOf))
-
-    return {
-      key: `${jobId}/${jobGrowId}`,
-      jobId,
-      jobGrowId,
-      name,
-      actionPoint,
-      equipmentScore,
-      efficiency
-    }
-  })
-}
-
-// 산점도 기준선의 기울기로, 차트에 그린 전직의 딜러 전원의 장비 점수 1당 액션 포인트 중앙값이다.
-export function dealerEfficiencyOf(ranking: NightmareRanking): number | null {
-  const dealers = dealerGrowsOf(ranking).flatMap(({ dealers }) => dealers)
-  if (dealers.length === 0) {
-    return null
-  }
-
-  return medianOf(dealers.map(({ actionPoint, equipmentScore }) => actionPoint / equipmentScore))
-}
-
-// 클리어하지 않은 캐릭터는 액션 포인트가 크게 낮아, 차트에서 뺀 모습도 볼 수 있게 한다.
-export function clearedRanking(ranking: NightmareRanking): NightmareRanking {
-  const grows = ranking.grows.map((grow) => {
-    const characters = grow.characters.filter(({ cleared }) => cleared)
-
-    return { ...grow, characters }
-  })
-
-  return { ...ranking, grows }
-}
-
 export type TrialPattern = readonly (number | null)[]
 
 export const ANY_TRIALS: TrialPattern = TRIALS.map(() => null)
@@ -246,4 +104,79 @@ export function rankingWithTrials(
   })
 
   return { ...ranking, grows }
+}
+
+export type ScoreKind = 'equipment' | 'buff'
+
+export type GrowTop = Readonly<{
+  key: string
+  jobId: string
+  jobGrowId: string
+  name: string
+  actionPoint: number
+  score: number
+}>
+
+function isAllTrialsMax({ trials }: NightmareRankedCharacter): boolean {
+  return trials.every((level) => level === MAX_TRIAL_LEVEL)
+}
+
+function scoreOfKind({ maxScore }: NightmareRankedCharacter, kind: ScoreKind): number | undefined {
+  if (maxScore?.calculator !== kind) {
+    return undefined
+  }
+
+  if (kind === 'equipment' && maxScore.value < MIN_EQUIPMENT_SCORE) {
+    return undefined
+  }
+
+  return maxScore.value
+}
+
+// 전직 1위는 대부분 시련이 모두 3단계라, 시련이 같은 캐릭터끼리 점수와 액션 포인트를 맞대어 본다.
+// 장비 점수와 버프 점수는 단위가 달라 종류마다 그 점수가 있는 캐릭터 가운데 가장 순위가 높은 캐릭터를 쓴다.
+// 그래서 딜러와 버퍼가 한 목록인 남자 크루세이더는 장비에서는 가장 높은 딜러, 버프에서는 가장 높은 버퍼가 들어간다.
+export function growTopsOf(ranking: NightmareRanking, kind: ScoreKind): GrowTop[] {
+  return ranking.grows.flatMap((grow) => {
+    const [top] = grow.characters
+      .filter((character) => scoreOfKind(character, kind) !== undefined)
+      .toSorted((left, right) => left.rank - right.rank)
+    const score = top !== undefined ? scoreOfKind(top, kind) : undefined
+
+    if (top === undefined || score === undefined || !isAllTrialsMax(top)) {
+      return []
+    }
+
+    const { jobId, jobGrowId } = grow
+    const name = growNameOf(grow)
+    const { actionPoint } = top
+    const key = `${jobId}/${jobGrowId}`
+
+    return [{ key, jobId, jobGrowId, name, actionPoint, score }]
+  })
+}
+
+export type TrendLine = Readonly<{ slope: number; intercept: number }>
+
+export function trendOf(tops: readonly GrowTop[]): TrendLine | null {
+  if (tops.length < 2) {
+    return null
+  }
+
+  const meanX = tops.reduce((sum, { score }) => sum + score, 0) / tops.length
+  const meanY = tops.reduce((sum, { actionPoint }) => sum + actionPoint, 0) / tops.length
+  const covariance = tops.reduce(
+    (sum, { score, actionPoint }) => sum + (score - meanX) * (actionPoint - meanY),
+    0
+  )
+  const variance = tops.reduce((sum, { score }) => sum + (score - meanX) ** 2, 0)
+
+  if (variance === 0) {
+    return null
+  }
+
+  const slope = covariance / variance
+  const intercept = meanY - slope * meanX
+
+  return { slope, intercept }
 }

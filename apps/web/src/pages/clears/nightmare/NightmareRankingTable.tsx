@@ -1,6 +1,6 @@
 import { Tooltip, WarningIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import { CHARACTER_PAGE_PATHS, type ListScore, ServerBadge } from '#entities/character'
+import { CHARACTER_PAGE_PATHS, ServerBadge } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
   FAME_COLUMN,
@@ -25,15 +25,6 @@ function TrialLevel({ level }: { level: number }): React.JSX.Element {
   const tone = level === MAX_TRIAL_LEVEL ? 'text-fg font-semibold' : 'text-fg-subtle'
 
   return <span className={`num text-sm ${tone}`}>{level}</span>
-}
-
-// 버퍼의 버프 점수는 장비 점수와 단위가 달라 이 열에 두지 않고 빈칸으로 둔다.
-function equipmentScoreOf({ maxScore }: RankingRow): ListScore {
-  if (maxScore?.calculator !== 'equipment') {
-    return null
-  }
-
-  return maxScore
 }
 
 // 클리어 기록이 없는 캐릭터의 행은 옅은 노란 빗금으로 구분한다.
@@ -117,7 +108,7 @@ export function NightmareRankingTable({
             </th>
             <th scope="col" className="table-num">
               <span className="inline-flex items-center gap-1">
-                장비 점수
+                점수
                 <ScoreNoticeIcon />
               </span>
             </th>
@@ -151,7 +142,7 @@ export function NightmareRankingTable({
               ))}
               <td className="table-num font-semibold">{integer.format(row.actionPoint)}</td>
               <td className="table-num">
-                <ScoreValue score={equipmentScoreOf(row)} />
+                <ScoreValue score={row.maxScore} />
               </td>
               <td className="table-num font-semibold text-game-fame">
                 {row.maxFame != null ? integer.format(row.maxFame) : MISSING_VALUE}
