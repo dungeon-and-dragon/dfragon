@@ -105,9 +105,14 @@ export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
     score: Omit<ScoreCalculationPorts, ClockKey> & { schedule?: string }
   }
 
+export type WorkerJobClients = {
+  client: DatabaseClient
+  activityClient: DatabaseClient
+  scoreClient: DatabaseClient
+}
+
 export function createWorkerJobs(
-  client: DatabaseClient,
-  activityClient: DatabaseClient,
+  { client, activityClient, scoreClient }: WorkerJobClients,
   collection: WorkerJobDependencies
 ): JobDefinition[] {
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
@@ -182,7 +187,7 @@ export function createWorkerJobs(
     findItem
   )
   const scoreService = new ScoreCalculationService(
-    new DatabaseScoreCalculationRepository(client, SCORE_CALCULATION_JOB_NAME),
+    new DatabaseScoreCalculationRepository(scoreClient, SCORE_CALCULATION_JOB_NAME),
     { ...score, ...clock }
   )
 
