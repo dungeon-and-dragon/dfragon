@@ -1,4 +1,8 @@
 export {
+  EquipmentAdoptionSnapshotService,
+  createEquipmentAdoptionSnapshotJob
+} from './equipment-adoption-snapshot.js'
+export {
   SkillChainBackfillService,
   createSkillChainBackfillJob
 } from './skill-chain-backfill.js'

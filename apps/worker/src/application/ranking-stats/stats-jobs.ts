@@ -19,7 +19,7 @@ const SET_ADOPTION_DELAY_MINUTES = 5
 // 같은 합성 데이터에 아이템 149만 행을 더해 약 15초 걸렸다. 위와 같이 넉넉히 둔다.
 const ITEM_ADOPTION_DELAY_MINUTES = 10
 
-function rolesOf(job: SkillStyleSampleJob): (MaleCrusaderRole | undefined)[] {
+export function rolesOf(job: SkillStyleSampleJob): (MaleCrusaderRole | undefined)[] {
   if (isMaleCrusaderJob(job)) {
     return [undefined, 'dealer', 'buffer']
   }

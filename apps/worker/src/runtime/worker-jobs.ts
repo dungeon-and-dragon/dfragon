@@ -26,7 +26,10 @@ import type {
   FindItem
 } from '@dfragon/server-core/application/auction-prices/ports.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
-import { parseCharacterSkillStyle } from '@dfragon/server-core/infrastructure/neople/index.js'
+import {
+  parseCharacterSets,
+  parseCharacterSkillStyle
+} from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
 import {
@@ -40,6 +43,7 @@ import {
   DatabaseClearCollectionRepository,
   DatabaseClearRecordBackfillRepository,
   DatabaseCollectionRepository,
+  DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseSkillChainBackfillRepository,
   DatabaseSkillStyleCollectionRepository,
   DatabaseStatsJobRepository,
@@ -51,12 +55,14 @@ import {
 } from '#infrastructure/database/index.js'
 import type { SkillStyleCollectionPorts } from '#application/ranking-stats/ports.js'
 import {
+  EquipmentAdoptionSnapshotService,
   SkillChainBackfillService,
   SkillStyleCollectionService,
   createSkillChainBackfillJob,
   createSkillStyleCollectionJob,
   StatsJobService,
   createCharacterStatsJob,
+  createEquipmentAdoptionSnapshotJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
   createSkillAdoptionJob,
@@ -161,6 +167,10 @@ export function createWorkerJobs(
     { fetchLatestActivity, fetchBasic, readConcurrency, report, ...clock }
   )
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
+  const equipmentAdoptionService = new EquipmentAdoptionSnapshotService(
+    new DatabaseEquipmentAdoptionSnapshotRepository(client),
+    { parseSets: parseCharacterSets, now: clock.now }
+  )
   const itemDictionary = new ItemDictionaryService(
     new DatabaseItemDictionaryRepository(client),
     fetchItemDetails
@@ -190,6 +200,7 @@ export function createWorkerJobs(
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),
+    createEquipmentAdoptionSnapshotJob(equipmentAdoptionService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createScoreCalculationJob(scoreService, scoreSchedule),

@@ -343,6 +343,21 @@ export type {
   OathUpgradeStepCounts,
   SlotItemCounts
 } from './item-adoption.js'
+export {
+  readEquipmentAdoptionSample,
+  readEquipmentAdoptionSections,
+  replaceEquipmentAdoptionDateSnapshots
+} from './equipment-adoption-snapshot.js'
+export type {
+  EquipmentAdoption,
+  EquipmentAdoptionDateSnapshot,
+  EquipmentAdoptionDateSnapshots,
+  EquipmentAdoptionItemCount,
+  EquipmentAdoptionSample,
+  EquipmentAdoptionSectionName,
+  EquipmentAdoptionSections,
+  EquipmentAdoptionSlot
+} from './equipment-adoption-snapshot.js'
 export { readSetAdoption, replaceSetAdoption } from './set-adoption.js'
 export type {
   EquipmentSetCount,

@@ -2,6 +2,9 @@ import type {
   CharacterSkillStyleInput,
   CharacterStats,
   CharacterStatsSnapshot,
+  EquipmentAdoptionDateSnapshots,
+  EquipmentAdoptionSample,
+  EquipmentAdoptionSections,
   JobSkillAdoption,
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
@@ -40,4 +43,17 @@ export interface SkillChainBackfillRepository {
     limit: number
   }): Promise<SkillStyleChainBackfillRow[]>
   fillChain(style: CharacterSkillStyleInput): Promise<boolean>
+}
+
+export interface EquipmentAdoptionSnapshotRepository {
+  readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
+  readSample(
+    query: JobSkillAdoptionQuery,
+    options: { refetchedFrom?: Date }
+  ): Promise<EquipmentAdoptionSample>
+  readSections(
+    characters: readonly SkillStyleSampleCharacter[],
+    options: { observedBefore?: Date }
+  ): Promise<EquipmentAdoptionSections[]>
+  replaceSnapshots(snapshots: EquipmentAdoptionDateSnapshots): Promise<void>
 }
