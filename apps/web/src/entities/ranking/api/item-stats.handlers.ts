@@ -12,7 +12,7 @@ export const itemStatsHandlers = {
       return HttpResponse.json(storyItemStats(computedAt))
     }),
   empty: http.get(ITEM_STATS_URL, () =>
-    HttpResponse.json({ computedAt: null, sampleSize: 0, slots: [] })
+    HttpResponse.json({ computedAt: null, sampleSize: 0, slots: [], oathUpgrades: [] })
   ),
   loading: http.get(ITEM_STATS_URL, async () => {
     await delay('infinite')

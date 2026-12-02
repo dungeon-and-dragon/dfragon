@@ -58,6 +58,57 @@ const WEAPON_AVATARS: readonly (readonly [string, number])[] = [
   ['레어 무기 클론 아바타[60Lv]', 2.3]
 ]
 
+// 묵언의 진의 선택지 이름은 게임 원천 그대로이고, 비율은 묵언의 진의 시안의 합성 값이다. 단계마다 그 단계까지 고른 캐릭터를 100으로 본 비율이다.
+const OATH_UPGRADES: readonly (readonly (readonly [string, number])[])[] = [
+  [
+    ['강인한 통찰', 62.4],
+    ['고요한 호흡', 29.1],
+    ['깨어난 서약', 8.5]
+  ],
+  [
+    ['포용의 권능', 58.7],
+    ['자애의 마음', 33.6],
+    ['자비의 맹세', 7.7]
+  ],
+  [
+    ['내면의 조율', 47.9],
+    ['심연의 고동', 44.2],
+    ['영혼의 계약', 7.9]
+  ],
+  [
+    ['신념의 대가', 51.3],
+    ['경계의 인내', 40.2],
+    ['구원의 언약', 8.5]
+  ],
+  [
+    ['숭고한 동행', 64.5],
+    ['이어진 걸음', 21.8],
+    ['결의의 공명', 13.7]
+  ],
+  [
+    ['불변의 약속', 69],
+    ['영원의 궤적', 18.9],
+    ['본질의 선언', 12.1]
+  ],
+  [
+    ['바래온 구원', 60.3],
+    ['만물의 흐름', 25.4],
+    ['자각의 파동', 14.3]
+  ],
+  [
+    ['맞잡은 구원', 58.8],
+    ['순례자의 길', 23.1],
+    ['남겨진 온기', 18.1]
+  ],
+  [
+    ['완성된 의지', 66.7],
+    ['진리 도달', 19.6],
+    ['만개하는 빛', 13.7]
+  ]
+]
+// 뒤 단계로 갈수록 그 단계까지 고른 캐릭터가 줄어든다.
+const OATH_UPGRADE_REACH = [92, 88, 81, 74, 60, 52, 41, 30, 18]
+
 function countOf(percent: number): number {
   return Math.round((SAMPLE_SIZE * percent) / 100)
 }
@@ -93,6 +144,17 @@ export function storyItemStats(computedAt: string): ItemStats {
   const titles = namedItems('title', TITLES)
   const creatures = namedItems('creature', CREATURES)
   const weaponAvatars = namedItems('weapon-avatar', WEAPON_AVATARS)
+  const oathUpgrades = OATH_UPGRADES.map((rates, index) => {
+    const step = index + 1
+    const reach = OATH_UPGRADE_REACH[index]!
+    const options = rates.map(([name, percent]) => {
+      const count = countOf((percent * reach) / 100)
+
+      return { name, count }
+    })
+
+    return { step, options }
+  })
 
   return {
     computedAt,
@@ -103,6 +165,7 @@ export function storyItemStats(computedAt: string): ItemStats {
       ...uniques,
       { slotId: 'CREATURE', items: creatures },
       { slotId: 'WEAPON_AVATAR', items: weaponAvatars }
-    ]
+    ],
+    oathUpgrades
   }
 }
