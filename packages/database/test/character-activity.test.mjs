@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
   applyMigrations,
   countClearPopulation,
@@ -71,7 +71,12 @@ after(() => client?.$disconnect())
 const at = (time) => new Date(`2026-11-${time}+09:00`)
 
 // 합성 캐릭터다. 실제 Neople 응답이나 credential이 아니다.
-async function createFetched(serverId, characterId, grow = { id: 'grow-a1', name: '眞 합성전직' }) {
+async function createFetched(
+  serverId,
+  characterId,
+  grow = { id: 'grow-a1', name: '眞 합성전직' },
+  fame = 50000
+) {
   await recordCharacterBasic(client, {
     serverId,
     characterId,
@@ -82,7 +87,7 @@ async function createFetched(serverId, characterId, grow = { id: 'grow-a1', name
     jobGrowId: grow.id,
     jobName: '합성직업',
     jobGrowName: grow.name,
-    fame: 50000,
+    fame,
     guildId: null,
     guildName: null
   })
@@ -228,8 +233,8 @@ test('클리어 수집 대상과 전직별 수는 眞 각성 전 캐릭터를 �
 test('스킬 스타일 수집 대상에서 비활성 캐릭터를 뺌', {
   skip: port === undefined
 }, async () => {
-  await createFetched('hilder', 'active')
-  const inactive = await createFetched('hilder', 'inactive')
+  await createFetched('hilder', 'active', undefined, SKILL_STYLE_SAMPLE_MIN_FAME)
+  const inactive = await createFetched('hilder', 'inactive', undefined, SKILL_STYLE_SAMPLE_MIN_FAME)
   await recordCharacterInactive(client, inactive, at('19T03:00:00'))
 
   const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
@@ -237,6 +242,21 @@ test('스킬 스타일 수집 대상에서 비활성 캐릭터를 뺌', {
   assert.deepEqual(
     keysOf(targets).filter((key) => key.startsWith('hilder/')),
     ['hilder/active']
+  )
+})
+
+test('스킬 스타일 수집 대상에서 표본 명성 하한보다 낮은 캐릭터를 뺌', {
+  skip: port === undefined
+}, async () => {
+  const grow = { id: 'grow-fame-floor', name: '眞 합성하한전직' }
+  await createFetched('diregie', 'at-floor', grow, SKILL_STYLE_SAMPLE_MIN_FAME)
+  await createFetched('diregie', 'below-floor', grow, SKILL_STYLE_SAMPLE_MIN_FAME - 1)
+
+  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
+
+  assert.deepEqual(
+    keysOf(targets).filter((key) => key.startsWith('diregie/')),
+    ['diregie/at-floor']
   )
 })
 
@@ -260,7 +280,7 @@ async function createDealerFilledJob(serverId, job) {
     ...job,
     jobName: '합성직업',
     jobGrowName: '眞 합성전직',
-    fame: 100000,
+    fame: 150000,
     guildId: null,
     guildName: null
   })

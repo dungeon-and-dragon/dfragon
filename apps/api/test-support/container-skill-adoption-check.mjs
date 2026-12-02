@@ -7,7 +7,7 @@ import {
   recordCharacterSkillStyle,
   saveJobSkillAdoption
 } from '@dfragon/database'
-import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 
 // 합성 캐릭터다. 한 전직에 명성 있는 캐릭터 5018명을 두어 상위 5000명이 표본이 된다.
 // adopt-19가 정확히 5000위라 경계의 캐릭터가 표본에 드는지 확인한다.
@@ -68,12 +68,12 @@ try {
     await recordCharacterBasic(client, basic(`adopt-filler-${index}`, 300000 + index))
   }
   for (let index = 1; index <= 21; index++) {
-    await recordCharacterBasic(client, basic(`adopt-${index}`, 100000 + index))
+    await recordCharacterBasic(client, basic(`adopt-${index}`, 200000 + index))
   }
   await recordCharacterBasic(client, basic('adopt-no-fame', null))
   await recordCharacterBasic(
     client,
-    basic('adopt-other-grow', 200000, 'synthetic-adopt-other-grow')
+    basic('adopt-other-grow', 250000, 'synthetic-adopt-other-grow')
   )
   await recordCharacterSkillStyle(client, style('adopt-21', learnedAll))
   await recordCharacterSkillStyle(
@@ -98,7 +98,7 @@ try {
   )
 
   const expected = {
-    minFame: 100019,
+    minFame: 200019,
     sampleSize: 2,
     skills: [
       { name: '류심', learned: 1, levels: [[1, 1]] },
@@ -169,7 +169,7 @@ try {
 
     await recordCharacterBasic(
       client,
-      basic(characterId, 90000 + index, chainJob.jobGrowId, chainJob.jobId)
+      basic(characterId, 190000 + index, chainJob.jobGrowId, chainJob.jobId)
     )
     await recordCharacterSkillStyle(
       client,
@@ -192,6 +192,22 @@ try {
     { skills: ['E', null, null, null], count: 1 },
     { skills: ['F', null, null, null], count: 1 }
   ])
+
+  const floorJob = { jobId: 'synthetic-adopt-floor-job', jobGrowId: 'synthetic-adopt-floor-grow' }
+  for (const [characterId, fame] of [
+    ['adopt-at-floor', SKILL_STYLE_SAMPLE_MIN_FAME],
+    ['adopt-below-floor', SKILL_STYLE_SAMPLE_MIN_FAME - 1]
+  ]) {
+    await recordCharacterBasic(client, basic(characterId, fame, floorJob.jobGrowId, floorJob.jobId))
+    await recordCharacterSkillStyle(
+      client,
+      style(characterId, { ...learnedAll, job: floorJob.jobId, grow: floorJob.jobGrowId })
+    )
+  }
+
+  const floorAdoption = await readJobSkillAdoption(client, floorJob)
+  assert.equal(floorAdoption.minFame, SKILL_STYLE_SAMPLE_MIN_FAME)
+  assert.equal(floorAdoption.sampleSize, 1)
 } finally {
   await client.$disconnect()
 }

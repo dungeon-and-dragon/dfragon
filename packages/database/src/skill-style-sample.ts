@@ -1,4 +1,4 @@
-import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { storedDealerSkillLearnedSql } from './adventure-guild.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
@@ -14,6 +14,7 @@ export type SkillStyleSampleQuery = SkillStyleSampleJob & {
 }
 
 // 역할을 고르면 그 역할로 판정된 캐릭터끼리 순위를 매겨, 역할마다 상위 표본을 따로 채운다.
+// 명성 하한 이상인 캐릭터끼리만 순위를 매겨, 상위 표본을 채우지 못한 전직도 하한보다 낮은 캐릭터로 채우지 않는다.
 export function skillStyleSampleSql({ jobId, jobGrowId, role }: SkillStyleSampleQuery): Prisma.Sql {
   const roleCondition =
     role !== undefined
@@ -26,7 +27,8 @@ export function skillStyleSampleSql({ jobId, jobGrowId, role }: SkillStyleSample
       SELECT c.server_id, c.character_id, c.fame,
         rank() OVER (ORDER BY c.fame DESC) AS "fame_rank"
       FROM "characters" c
-      WHERE c.job_id = ${jobId} AND c.job_grow_id = ${jobGrowId} AND c.fame IS NOT NULL
+      WHERE c.job_id = ${jobId} AND c.job_grow_id = ${jobGrowId}
+        AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME}
         ${roleCondition}
     ) AS "ranked"
     WHERE "fame_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}`
@@ -62,7 +64,8 @@ export async function readSampleCharactersWithoutSkillStyle(
               THEN ${storedDealerSkillLearnedSql}
           END AS "dealer_skill_learned"
         FROM "characters" c
-        WHERE c.job_id IS NOT NULL AND c.job_grow_id IS NOT NULL AND c.fame IS NOT NULL
+        WHERE c.job_id IS NOT NULL AND c.job_grow_id IS NOT NULL
+          AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME}
       ) AS "population"
     ) AS "ranked"
     WHERE ("ranked"."dealer_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}
