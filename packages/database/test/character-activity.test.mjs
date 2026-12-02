@@ -17,6 +17,7 @@ import {
   recordCharacterActive,
   recordCharacterBasic,
   recordCharacterInactive,
+  recordCharacterSkillStyle,
   recordCharactersActive
 } from '../dist/index.js'
 
@@ -258,6 +259,51 @@ test('스킬 스타일 수집 대상에서 표본 명성 하한보다 낮은 캐
     keysOf(targets).filter((key) => key.startsWith('diregie/')),
     ['diregie/at-floor']
   )
+})
+
+test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다시 받고, 다시 받은 뒤에는 대상에서 빠짐', {
+  skip: port === undefined
+}, async () => {
+  const grow = { id: 'grow-refetch', name: '眞 합성다시받기전직' }
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const style = (character, fetchedAt) => ({
+    ...character,
+    jobId: 'job-a',
+    jobGrowId: grow.id,
+    skills: [{ name: '합성스킬', level: 1 }],
+    evolutions: [],
+    enhancements: [],
+    chain: null,
+    fetchedAt
+  })
+  const refetchKeys = async (options) =>
+    keysOf(await readSampleCharactersWithoutSkillStyle(client, maleCrusader, options)).filter(
+      (key) => key.startsWith('refetch/')
+    )
+
+  const stale = await createFetched('refetch', 'stale', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 3)
+  const fresh = await createFetched('refetch', 'fresh', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 2)
+  const staleInactive = await createFetched(
+    'refetch',
+    'stale-inactive',
+    grow,
+    SKILL_STYLE_SAMPLE_MIN_FAME + 1
+  )
+  await createFetched('refetch', 'missing', grow, SKILL_STYLE_SAMPLE_MIN_FAME)
+  await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-03T04:59:59.999+09:00')))
+  await recordCharacterSkillStyle(client, style(fresh, patchedAt))
+  await recordCharacterSkillStyle(client, style(staleInactive, new Date('2026-11-20T00:00:00Z')))
+  await recordCharacterInactive(client, staleInactive, at('19T03:00:00'))
+
+  assert.deepEqual(await refetchKeys(undefined), ['refetch/missing'])
+  assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), [
+    'refetch/stale',
+    'refetch/missing'
+  ])
+
+  await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-09T22:00:00+09:00')))
+
+  assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), ['refetch/missing'])
 })
 
 async function createDealerFilledJob(serverId, job) {

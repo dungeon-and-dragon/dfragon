@@ -49,10 +49,18 @@ export type SkillStyleSampleCharacter = {
 // 비활성 캐릭터는 순위를 매긴 뒤에 빼, 표본 밖의 활성 캐릭터가 대신 들어오지 않게 한다.
 // 남성 크루세이더는 역할을 모르는 캐릭터를 딜러, 버퍼 순위 양쪽에 넣어, 어느 한쪽 상위에 들 수 있으면 받는다.
 // 다른 전직은 역할 값이 NULL이라 두 순위가 전직 안의 명성 순위와 같다.
+// refetchBefore를 주면 그보다 이르게 받은 스킬 스타일도 없는 것과 같이 다시 받는다.
+// 다시 받은 행은 그 시각 뒤에 받았으므로, 같은 값으로 다시 실행하면 남은 캐릭터만 대상이 된다.
 export async function readSampleCharactersWithoutSkillStyle(
   client: DatabaseClient,
-  maleCrusader: SkillStyleSampleJob
+  maleCrusader: SkillStyleSampleJob,
+  { refetchBefore }: { refetchBefore?: Date } = {}
 ): Promise<SkillStyleSampleCharacter[]> {
+  const freshStyleCondition =
+    refetchBefore !== undefined
+      ? Prisma.sql`AND "style"."fetched_at" >= ${refetchBefore}`
+      : Prisma.empty
+
   return client.$queryRaw<SkillStyleSampleCharacter[]>`
     SELECT "ranked"."server_id" AS "serverId", "ranked"."character_id" AS "characterId"
     FROM (
@@ -84,6 +92,7 @@ export async function readSampleCharactersWithoutSkillStyle(
           AND "style"."character_id" = "ranked"."character_id"
           AND "style"."job_id" = "ranked"."job_id"
           AND "style"."job_grow_id" = "ranked"."job_grow_id"
+          ${freshStyleCondition}
       )
     ORDER BY "ranked"."job_id", "ranked"."job_grow_id", "ranked"."fame" DESC,
       "ranked"."server_id", "ranked"."character_id"`
