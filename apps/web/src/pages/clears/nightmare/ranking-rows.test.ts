@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type ListScore, RANKING_JOBS } from '#entities/character'
+import type { ListScore } from '#entities/character'
 import type { GrowRanking, NightmareRanking } from './nightmare-ranking'
 import {
   type GrowTop,
@@ -94,20 +94,27 @@ describe('rankingRowsOf', () => {
     ])
   })
 
-  it('남자 크루세이더는 딜러와 버퍼 칩 모두 같은 랭킹을 보인다', () => {
-    const ranking = rankingOf([growOf(MALE_CRUSADER, '크루', [500, 400])])
-    const roles = RANKING_JOBS.flatMap(({ jobId, grows }) =>
-      grows
-        .filter(
-          ({ jobGrowId }) => jobId === MALE_CRUSADER.jobId && jobGrowId === MALE_CRUSADER.jobGrowId
-        )
-        .map(({ role }) => role)
-    )
+  it('남자 크루세이더는 장비 점수가 있으면 딜러, 없으면 버퍼 칩에 두고 게임 순위를 그대로 쓴다', () => {
+    const scores = [equipment(1_000_000), buff(4_000_000), null, equipment(900_000)]
+    const ranking = rankingOf([
+      growOf(MALE_CRUSADER, '크루', [500, 400, 300, 200], (_, index) => scores[index] ?? null)
+    ])
 
-    expect(roles).toEqual(['dealer', 'buffer'])
-    for (const role of roles) {
-      expect(rankingRowsOf(ranking, { ...MALE_CRUSADER, role })).toHaveLength(2)
+    function namesOf(role: 'dealer' | 'buffer'): (string | number)[][] {
+      return rankingRowsOf(ranking, { ...MALE_CRUSADER, role }).map(({ characterName, rank }) => [
+        characterName,
+        rank
+      ])
     }
+
+    expect(namesOf('dealer')).toEqual([
+      ['크루1', 1],
+      ['크루4', 4]
+    ])
+    expect(namesOf('buffer')).toEqual([
+      ['크루2', 2],
+      ['크루3', 3]
+    ])
   })
 })
 

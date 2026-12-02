@@ -157,6 +157,25 @@ export function weekOrLatestClosed(
   return content.weeks.findLast(({ closed }) => closed)
 }
 
+export function closedWeekOf(content: ClearContent): ClearWeek | undefined {
+  const { closed } = placeOf(content).group
+  if (closed === undefined) {
+    return undefined
+  }
+
+  return content.weeks.findLast(({ weekStart }) => weekStart <= closed.lastWeekStart)
+}
+
+function closedCardWeekOf(content: ClearContent, weekStart: string): ClearWeek | undefined {
+  const first = content.weeks[0]
+  if (first === undefined || weekStart < first.weekStart) {
+    return undefined
+  }
+
+  return closedWeekOf(content)
+}
+
+// 끝난 컨텐츠는 출시 뒤의 주를 고르면 마지막 주의 값으로 고정하고 지난주 대비 증감을 적지 않는다. 출시 전 주에는 카드를 두지 않는다.
 export function contentCards(
   contents: readonly ClearContent[],
   weekStart: string,
@@ -164,14 +183,17 @@ export function contentCards(
 ): ContentCard[] {
   return groupsOf(contents).flatMap((group) => {
     const stages = group.flatMap(({ content, place }) => {
-      const week = pickWeek(content, weekStart)
+      const closed = place.group.closed !== undefined
+      const week = closed ? closedCardWeekOf(content, weekStart) : pickWeek(content, weekStart)
+
       const rate = week !== undefined ? rateOf(week) : null
+
       if (week === undefined || rate === null) {
         return []
       }
 
       const rateText = percent.format(rate)
-      const change = weekChangeOf(content, week.weekStart, rate)
+      const change = closed ? null : weekChangeOf(content, week.weekStart, rate)
       const cleared = integer.format(week.cleared)
 
       return [{ contentId: content.id, stage: place.stage, rate: rateText, change, cleared }]
