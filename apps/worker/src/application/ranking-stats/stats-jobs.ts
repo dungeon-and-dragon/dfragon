@@ -1,4 +1,8 @@
-import type { MaleCrusaderRole, SkillStyleSampleJob } from '@dfragon/database'
+import type {
+  JobSkillAdoptionSnapshot,
+  MaleCrusaderRole,
+  SkillStyleSampleJob
+} from '@dfragon/database'
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
 import { roundAverageFame } from '#domain/ranking-stats/index.js'
@@ -21,6 +25,12 @@ function rolesOf(job: SkillStyleSampleJob): (MaleCrusaderRole | undefined)[] {
   }
 
   return [undefined]
+}
+
+export type SkillAdoptionSnapshotArgs = {
+  snapshotDate: string
+  fetchedFrom?: Date
+  fetchedBefore?: Date
 }
 
 export class StatsJobService {
@@ -55,6 +65,35 @@ export class StatsJobService {
     const deleted = await this.repository.deleteJobSkillAdoptionComputedBefore(startedAt)
 
     return { jobGrows: jobGrows.length, deleted }
+  }
+
+  // 패치 전후를 비교할 날짜의 값은 다시 받지 않는 비활성 캐릭터를 빼고 센다.
+  async computeSkillAdoptionSnapshot(
+    { snapshotDate, fetchedFrom, fetchedBefore }: SkillAdoptionSnapshotArgs,
+    reportProgress: (done: number, total: number) => void
+  ): Promise<{ jobGrows: number; rows: number }> {
+    const jobGrows = await this.repository.readFamedJobGrows()
+    const snapshots: JobSkillAdoptionSnapshot[] = []
+
+    reportProgress(0, jobGrows.length)
+
+    for (const [index, jobGrow] of jobGrows.entries()) {
+      for (const role of rolesOf(jobGrow)) {
+        const computedAt = this.now()
+        const adoption = await this.repository.readJobSkillAdoption(
+          { ...jobGrow, role },
+          { activeOnly: true, fetchedFrom, fetchedBefore }
+        )
+
+        snapshots.push({ ...jobGrow, role, computedAt, adoption })
+      }
+
+      reportProgress(index + 1, jobGrows.length)
+    }
+
+    await this.repository.replaceSkillAdoptionDateSnapshots({ snapshotDate, snapshots })
+
+    return { jobGrows: jobGrows.length, rows: snapshots.length }
   }
 
   async computeSetAdoption(): Promise<{ combinations: number }> {
@@ -101,6 +140,41 @@ export function createSkillAdoptionJob(service: StatsJobService) {
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
     neopleApi: null,
     run: (_args, { reportProgress }) => service.computeSkillAdoption(reportProgress)
+  })
+}
+
+// 같은 날짜의 값을 덮어쓰므로, 이름을 잘못 쓴 인자나 아무 행도 들 수 없는 범위는 저장 전에 거절한다.
+const skillAdoptionSnapshotArgs = z
+  .strictObject({
+    snapshotDate: z.iso.date(),
+    fetchedFrom: z.iso.datetime({ offset: true }).optional(),
+    fetchedBefore: z.iso.datetime({ offset: true }).optional()
+  })
+  .refine(
+    ({ fetchedFrom, fetchedBefore }) =>
+      fetchedFrom === undefined ||
+      fetchedBefore === undefined ||
+      Date.parse(fetchedFrom) < Date.parse(fetchedBefore)
+  )
+
+export function createSkillAdoptionSnapshotJob(service: StatsJobService) {
+  return defineJob({
+    name: 'skill-adoption-snapshot',
+    displayName: '스킬 채택률 날짜 저장',
+    description:
+      '활성 캐릭터 표본의 전직별 스킬 채택률을 계산해 snapshotDate 날짜로 저장합니다. fetchedFrom, fetchedBefore를 주면 그 범위에 받은 스킬 스타일만 셉니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.',
+    argsSchema: skillAdoptionSnapshotArgs,
+    delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
+    neopleApi: null,
+    run: ({ snapshotDate, fetchedFrom, fetchedBefore }, { reportProgress }) => {
+      const fromDate = fetchedFrom !== undefined ? new Date(fetchedFrom) : undefined
+      const beforeDate = fetchedBefore !== undefined ? new Date(fetchedBefore) : undefined
+
+      return service.computeSkillAdoptionSnapshot(
+        { snapshotDate, fetchedFrom: fromDate, fetchedBefore: beforeDate },
+        reportProgress
+      )
+    }
   })
 }
 

@@ -59,7 +59,8 @@ import {
   createCharacterStatsJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
-  createSkillAdoptionJob
+  createSkillAdoptionJob,
+  createSkillAdoptionSnapshotJob
 } from '#application/ranking-stats/index.js'
 import {
   type JobDefinition,
@@ -188,6 +189,7 @@ export function createWorkerJobs(
     createInactiveRecheckJob(activityService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
+    createSkillAdoptionSnapshotJob(statsService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createScoreCalculationJob(scoreService, scoreSchedule),
