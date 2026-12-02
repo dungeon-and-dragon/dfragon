@@ -1,5 +1,6 @@
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { storedDealerSkillLearnedSql } from './adventure-guild.js'
+import { awakenedSql } from './awakened.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import { type MaleCrusaderRole, maleCrusaderRoleSql } from './male-crusader.js'
@@ -33,7 +34,7 @@ export function skillStyleSampleSql(
         rank() OVER (ORDER BY c.fame DESC) AS "fame_rank"
       FROM "characters" c
       WHERE c.job_id = ${jobId} AND c.job_grow_id = ${jobGrowId}
-        AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME}
+        AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME} AND ${awakenedSql}
         ${roleCondition}
     ) AS "ranked"
     WHERE "fame_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}
@@ -79,7 +80,7 @@ export async function readSampleCharactersWithoutSkillStyle(
           END AS "dealer_skill_learned"
         FROM "characters" c
         WHERE c.job_id IS NOT NULL AND c.job_grow_id IS NOT NULL
-          AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME}
+          AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME} AND ${awakenedSql}
       ) AS "population"
     ) AS "ranked"
     WHERE ("ranked"."dealer_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}

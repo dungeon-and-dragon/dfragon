@@ -1,3 +1,4 @@
+import { awakenedSql } from './awakened.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import type { MaleCrusaderRole } from './male-crusader.js'
@@ -149,6 +150,7 @@ export async function readFamedJobGrows(client: DatabaseClient): Promise<SkillSt
     SELECT DISTINCT "job_id" AS "jobId", "job_grow_id" AS "jobGrowId"
     FROM "characters"
     WHERE "job_id" IS NOT NULL AND "job_grow_id" IS NOT NULL AND "fame" IS NOT NULL
+      AND ${awakenedSql}
     ORDER BY 1, 2`
 }
 
