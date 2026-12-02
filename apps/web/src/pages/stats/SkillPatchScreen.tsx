@@ -209,15 +209,13 @@ function RateChange({
   markClassName: string
   rate: UpgradeRateChange
 }): React.JSX.Element {
-  const afterClassName = rate.trend === 'flat' ? '' : TREND_TEXT[rate.trend]
-
   return (
     <span className="flex shrink-0 items-center gap-1">
       <img src={mark} alt="" draggable={false} className={`${markClassName} shrink-0`} />
       <span className="flex items-center gap-[6px]">
         <span className="num text-fg-muted">{formatShare(rate.before)}</span>
         <span className="text-fg-subtle">→</span>
-        <span className={`num ${afterClassName}`}>{formatShare(rate.after)}</span>
+        <span className={`num ${TREND_TEXT[rate.trend]}`}>{formatShare(rate.after)}</span>
       </span>
     </span>
   )
