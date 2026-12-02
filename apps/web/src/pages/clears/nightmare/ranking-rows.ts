@@ -7,7 +7,12 @@ import {
 } from '#entities/character'
 import type { FameRankingFilter } from '#entities/ranking'
 import type { BoxStats } from '#shared/ui/chart/chart-geometry'
-import type { GrowRanking, NightmareRankedCharacter, NightmareRanking } from './nightmare-ranking'
+import {
+  type GrowRanking,
+  type NightmareRankedCharacter,
+  type NightmareRanking,
+  TRIALS
+} from './nightmare-ranking'
 
 export const MERGED_RANKING_SIZE = 100
 export const EFFICIENCY_UNIT = 10_000
@@ -211,23 +216,31 @@ export function dealerEfficiencyOf(ranking: NightmareRanking): number | null {
   return medianOf(dealers.map(({ actionPoint, equipmentScore }) => actionPoint / equipmentScore))
 }
 
-export type ClearFilter = 'cleared' | 'all'
+// 클리어하지 않은 캐릭터는 액션 포인트가 크게 낮아, 차트에서 뺀 모습도 볼 수 있게 한다.
+export function clearedRanking(ranking: NightmareRanking): NightmareRanking {
+  const grows = ranking.grows.map((grow) => {
+    const characters = grow.characters.filter(({ cleared }) => cleared)
 
-function matchesClear({ cleared }: NightmareRankedCharacter, filter: ClearFilter): boolean {
-  if (filter === 'all') {
-    return true
-  }
+    return { ...grow, characters }
+  })
 
-  return cleared
+  return { ...ranking, grows }
 }
 
-// 클리어하지 않은 캐릭터는 액션 포인트가 크게 낮아, 차트에서 뺀 모습도 볼 수 있게 한다.
-export function rankingWithClears(
+export type TrialPattern = readonly (number | null)[]
+
+export const ANY_TRIALS: TrialPattern = TRIALS.map(() => null)
+
+function matchesTrials({ trials }: NightmareRankedCharacter, pattern: TrialPattern): boolean {
+  return pattern.every((level, index) => level === null || trials[index] === level)
+}
+
+export function rankingWithTrials(
   ranking: NightmareRanking,
-  filter: ClearFilter
+  pattern: TrialPattern
 ): NightmareRanking {
   const grows = ranking.grows.map((grow) => {
-    const characters = grow.characters.filter((character) => matchesClear(character, filter))
+    const characters = grow.characters.filter((character) => matchesTrials(character, pattern))
 
     return { ...grow, characters }
   })
