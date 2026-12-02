@@ -3,6 +3,8 @@ import type { AuctionListing, FetchLowestListing } from './ports.js'
 
 // 경매장 최저가는 수시로 바뀌지만 메인 화면을 열 때마다 6번씩 부르지 않게 잠깐 저장한다.
 const CACHE_TTL_MS = 5 * 60 * 1000
+// 점검, timeout처럼 Neople이 잠시 답하지 않으면 마지막 가격을 주고, 이만큼 뒤에 다시 확인한다.
+const STALE_RETRY_MS = 60 * 60 * 1000
 
 export interface SoulPrice {
   itemId: string | null
@@ -67,9 +69,16 @@ export class SoulPriceService {
 
   private async load(): Promise<SoulPrices> {
     const startedAt = this.now()
-    const listings = await Promise.all(
-      SOUL_CRYSTALS.map(({ itemName }) => this.fetchLowestListing(itemName))
-    )
+    let listings: (AuctionListing | null)[]
+
+    try {
+      listings = await Promise.all(
+        SOUL_CRYSTALS.map(({ itemName }) => this.fetchLowestListing(itemName))
+      )
+    } catch (error) {
+      return this.keepLastPrices(error)
+    }
+
     const crystals = SOUL_CRYSTALS.map((crystal, index) =>
       soulPriceOf(crystal, listings[index] ?? null)
     )
@@ -78,5 +87,19 @@ export class SoulPriceService {
     this.cached = { prices, expiresAt }
 
     return prices
+  }
+
+  private keepLastPrices(error: unknown): SoulPrices {
+    const last = this.cached
+    const { kind } = soulPriceFailure(error)
+
+    if (last === undefined || (kind !== 'unavailable' && kind !== 'timeout')) {
+      throw error
+    }
+
+    const expiresAt = this.now() + STALE_RETRY_MS
+    this.cached = { prices: last.prices, expiresAt }
+
+    return last.prices
   }
 }
