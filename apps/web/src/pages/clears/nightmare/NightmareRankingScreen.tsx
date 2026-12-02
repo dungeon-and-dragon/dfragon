@@ -4,6 +4,7 @@ import type { FameRankingFilter } from '#entities/ranking'
 import { ListBox } from '#shared/ui/ListBox'
 import { RankingFilterBox } from '#widgets/ranking-filter'
 import { useNightmareRanking } from './api/useNightmareRanking'
+import { FunNotice } from './FunNotice'
 import { GrowTopScatterChart } from './grow-charts'
 import type { NightmareRanking } from './nightmare-ranking'
 import { NightmareClearStats } from './NightmareClearStats'
@@ -40,6 +41,7 @@ export function NightmareRankingScreen(): React.JSX.Element {
       <NightmareRankingHeader />
       <NightmareClearStats />
       <RankingSections />
+      <FunNotice />
     </div>
   )
 }
