@@ -6,13 +6,16 @@ import {
   readFamedJobGrows,
   readJobSkillAdoption,
   recordCharacterBasic,
+  recordCharacterInactive,
   recordCharacterSkillStyle
 } from '@dfragon/database'
+import { SKILL_STYLE_SAMPLE_MIN_FAME } from '@dfragon/lib'
 import { roundAverageFame } from './dist/domain/ranking-stats/stats.js'
 import {
   StatsJobService,
   createCharacterStatsJob,
-  createSkillAdoptionJob
+  createSkillAdoptionJob,
+  createSkillAdoptionSnapshotJob
 } from './dist/application/ranking-stats/stats-jobs.js'
 import { DatabaseStatsJobRepository } from './dist/infrastructure/database/stats-jobs.js'
 
@@ -130,6 +133,76 @@ try {
     secondRows.every(({ computedAt }) => firstRows.every((first) => computedAt > first.computedAt))
   )
   await assertAdoptionMatchesComputed(secondRows)
+
+  // 날짜 저장 job은 활성 표본만 세므로, 명성 하한을 넘는 비활성 버퍼는 날짜 행에서 빠지고 조건 없는 집계에는 든다.
+  for (const characterId of ['snapshot-date-active', 'snapshot-date-inactive']) {
+    await recordCharacterBasic(
+      client,
+      basic(characterId, maleCrusader, SKILL_STYLE_SAMPLE_MIN_FAME + 1000)
+    )
+    await recordCharacterSkillStyle(
+      client,
+      style(characterId, maleCrusader, [{ name: '합성버프', level: 20 }])
+    )
+  }
+
+  await recordCharacterInactive(
+    client,
+    { serverId: 'cain', characterId: 'snapshot-date-inactive' },
+    new Date('2026-11-30T00:00:00Z')
+  )
+  const dateJob = createSkillAdoptionSnapshotJob(service)
+  const readDateRows = (date) =>
+    client.skillAdoptionDateSnapshot.findMany({
+      where: { snapshotDate: new Date(`${date}T00:00:00Z`) },
+      orderBy: [{ jobId: 'asc' }, { jobGrowId: 'asc' }, { role: 'asc' }]
+    })
+
+  const assertDateRowsMatchComputed = async (rows, filter) => {
+    for (const {
+      snapshotDate: _date,
+      jobId,
+      jobGrowId,
+      role,
+      computedAt: _at,
+      ...stored
+    } of rows) {
+      const query = { jobId, jobGrowId, ...(role !== 'all' ? { role } : {}) }
+      assert.deepEqual(
+        stored,
+        await readJobSkillAdoption(client, query, { activeOnly: true, ...filter }),
+        `${jobId}/${jobGrowId}/${role}`
+      )
+    }
+  }
+
+  await dateJob.run({ snapshotDate: '2026-12-10' }, ignoreProgress)
+  await dateJob.run({ snapshotDate: '2026-12-02' }, ignoreProgress)
+  const firstDateRows = await readDateRows('2026-12-02')
+  const otherDateRows = await readDateRows('2026-12-10')
+  assert.equal(firstDateRows.length, secondRows.length)
+  await assertDateRowsMatchComputed(firstDateRows, {})
+  const crusaderBuffer = ({ jobGrowId, role }) =>
+    jobGrowId === maleCrusader.jobGrowId && role === 'buffer'
+
+  const allBuffers = await readJobSkillAdoption(client, { ...maleCrusader, role: 'buffer' })
+  assert.ok(firstDateRows.find(crusaderBuffer).sampleSize > 0)
+  assert.ok(firstDateRows.find(crusaderBuffer).sampleSize < allBuffers.sampleSize)
+
+  const fetchedBefore = fetchedAt.toISOString()
+  await dateJob.run({ snapshotDate: '2026-12-02', fetchedBefore }, ignoreProgress)
+  const rerunDateRows = await readDateRows('2026-12-02')
+  assert.equal(rerunDateRows.length, firstDateRows.length)
+  assert.ok(
+    rerunDateRows.every(({ computedAt }) =>
+      firstDateRows.every((first) => computedAt > first.computedAt)
+    )
+  )
+  await assertDateRowsMatchComputed(rerunDateRows, { fetchedBefore: fetchedAt })
+  assert.ok(
+    rerunDateRows.find(crusaderBuffer).sampleSize < firstDateRows.find(crusaderBuffer).sampleSize
+  )
+  assert.deepEqual(await readDateRows('2026-12-10'), otherDateRows)
 } finally {
   await client.$disconnect()
 }
