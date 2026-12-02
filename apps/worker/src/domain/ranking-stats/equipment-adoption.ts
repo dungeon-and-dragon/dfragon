@@ -124,8 +124,8 @@ function countItems(characters: readonly CharacterSets[]): EquipmentAdoptionSlot
 
           return { itemId, name, typeDetail, count: names.total }
         })
-        .toSorted(
-          (left, right) => right.count - left.count || compareKeys(left.itemId, right.itemId)
+        .toSorted((left, right) =>
+          byCountThenKey([left.itemId, left.count], [right.itemId, right.count])
         )
 
       return { slotId, items: itemCounts }
@@ -145,7 +145,7 @@ function countEquipmentSets(characters: readonly CharacterSets[]): EquipmentSetC
 
       return { setId, name, count: names.total }
     })
-    .toSorted((left, right) => right.count - left.count || compareKeys(left.setId, right.setId))
+    .toSorted((left, right) => byCountThenKey([left.setId, left.count], [right.setId, right.count]))
 }
 
 type OathSetGroup = { names: Tally<string | null>; options: Tally<string | null> }
@@ -173,7 +173,7 @@ function countOathSets(characters: readonly CharacterSets[]): OathSetCount[] {
 
       return { setId, name, count: names.total, options: optionCounts }
     })
-    .toSorted((left, right) => right.count - left.count || compareKeys(left.setId, right.setId))
+    .toSorted((left, right) => byCountThenKey([left.setId, left.count], [right.setId, right.count]))
 }
 
 function countOathUpgrades(characters: readonly CharacterSets[]): OathUpgradeStepCounts[] {
