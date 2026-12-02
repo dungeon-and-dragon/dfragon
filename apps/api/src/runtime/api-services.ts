@@ -77,7 +77,10 @@ export interface ApiServicesOptions {
     readonly readAdventureNames?: CharacterSearchRepository['readAdventureNames']
     readonly readCharacterScores?: CharacterSearchRepository['readCharacterScores']
   }
-  readonly details: Omit<CharacterDetailDependencies, 'calculateScore' | 'publishCharacterFetched'>
+  readonly details: Omit<
+    CharacterDetailDependencies,
+    'calculateScore' | 'publishCharacterFetched' | 'readStoredDetail'
+  >
   readonly timeline?: TimelineSyncOptions
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
@@ -222,8 +225,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     searchCharacters,
     neopleCharacterImageUrl
   )
+  const characterHistory = new CharacterHistoryService(
+    options.characterHistory ?? emptyCharacterHistoryRepository,
+    options.details.catalog
+  )
   const details = new CharacterDetailService({
     ...options.details,
+    readStoredDetail: (identity, signal) => characterHistory.readLatestSnapshot(identity, signal),
     calculateScore: engine.calculate,
     publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, score) => {
       const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, score)
@@ -247,10 +255,6 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     engine.calculate,
     async (signal) => (await labItems.enchantOptions(signal)).slots,
     async () => (await labItems.slotItemOptions()).slotItems
-  )
-  const characterHistory = new CharacterHistoryService(
-    options.characterHistory ?? emptyCharacterHistoryRepository,
-    options.details.catalog
   )
   const epicSoulRecovery = new EpicSoulRecoveryService(
     (identity) => characterHistory.readEquipment(identity),
