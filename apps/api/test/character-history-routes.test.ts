@@ -11,6 +11,10 @@ import { CatalogService } from '@dfragon/server-core/application/character-catal
 import type { CharacterHistoryRepository } from '../src/application/character-history/repository.js'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
 import { toSectionBodies } from '@dfragon/server-core/domain/character-history/index.js'
+import {
+  CharacterDetailFailure,
+  type CharacterFailureKind
+} from '@dfragon/server-core/domain/character-failure.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 
@@ -444,4 +448,89 @@ test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 
   assert.deepEqual(body.changes[1].items[0].fields, [
     { field: 'refine', name: null, before: 0, after: 8 }
   ])
+})
+
+const detailPath = `/characters/${character.serverId}/${character.characterId}`
+
+function failingFetch(kind: CharacterFailureKind) {
+  return async (): Promise<never> => {
+    throw new CharacterDetailFailure(kind)
+  }
+}
+
+test('Neople이 점검으로 응답하지 않으면 상세 조회와 다시 받기가 저장한 마지막 상세를 snapshot과 같은 본문으로 준다', async (t) => {
+  const readAt: Date[] = []
+  const { app, origin } = await listen({
+    details: {
+      fetchDetails: failingFetch('unavailable'),
+      catalog: new CatalogService(async () => new Map())
+    },
+    characterHistory: repository({
+      readSnapshot: async (_character, at) => {
+        readAt.push(at)
+
+        return snapshotOf(null)
+      }
+    })
+  })
+  t.after(() => app.close())
+  const requestedAt = Date.now()
+
+  const detail = await getJson(origin, detailPath)
+  const refreshed = await fetch(new URL(`${detailPath}/refresh`, origin), { method: 'POST' })
+  const snapshot = await getJson(origin, `${historyPath}/snapshot?at=2026-11-13T00:00:00Z`)
+
+  assert.equal(detail.status, 200)
+  assert.deepEqual(detail.body, snapshot.body)
+  assert.equal(detail.body.freshness.lastSuccessfulFetchAt, sectionChangedAt.toISOString())
+  assert.equal(refreshed.status, 200)
+  assert.deepEqual(await refreshed.json(), snapshot.body)
+
+  const [detailReadAt, refreshReadAt] = readAt
+  assert.ok(detailReadAt !== undefined && detailReadAt.getTime() >= requestedAt)
+  assert.ok(refreshReadAt !== undefined && refreshReadAt.getTime() >= requestedAt)
+})
+
+test('Neople 점검 중 저장한 상세가 없거나 DB를 읽지 못하면 상세 조회는 503 NEOPLE_UNAVAILABLE이다', async (t) => {
+  for (const readSnapshot of [
+    async () => null,
+    async (): Promise<never> => {
+      throw new Error('database down')
+    }
+  ]) {
+    const { app, origin } = await listen({
+      details: {
+        fetchDetails: failingFetch('unavailable'),
+        catalog: new CatalogService(async () => new Map())
+      },
+      characterHistory: repository({ readSnapshot })
+    })
+    t.after(() => app.close())
+
+    const { status, body } = await getJson(origin, detailPath)
+
+    assert.equal(status, 503)
+    assert.equal(body.error.code, 'NEOPLE_UNAVAILABLE')
+  }
+})
+
+test('점검이 아닌 Neople 오류는 저장한 상세를 읽지 않고 그 오류를 준다', async (t) => {
+  let snapshotReads = 0
+  const { app, origin } = await listen({
+    details: { fetchDetails: failingFetch('api'), catalog: new CatalogService(unused) },
+    characterHistory: repository({
+      readSnapshot: async () => {
+        snapshotReads++
+
+        return snapshotOf(null)
+      }
+    })
+  })
+  t.after(() => app.close())
+
+  const { status, body } = await getJson(origin, detailPath)
+
+  assert.equal(status, 502)
+  assert.equal(body.error.code, 'NEOPLE_API_ERROR')
+  assert.equal(snapshotReads, 0)
 })
