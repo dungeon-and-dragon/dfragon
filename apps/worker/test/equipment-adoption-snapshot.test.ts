@@ -99,18 +99,21 @@ function memoryStore({
         throw new Error('synthetic read failure')
       }
 
+      const characters = [...sections.keys()].map(key)
+
       sampleOptions.push(options)
 
-      return { minFame: 117014, characters: [...sections.keys()].map(key) }
+      return { minFame: 117014, characters }
     },
     readSections: async (characters, options) => {
       sectionOptions.push(options)
       sectionBatches.push(characters.length)
 
-      return characters.map((character) => ({
-        ...character,
-        sections: sections.get(character.characterId) ?? {}
-      }))
+      return characters.map((character) => {
+        const characterSections = sections.get(character.characterId) ?? {}
+
+        return { ...character, sections: characterSections }
+      })
     },
     replaceSnapshots: async (snapshots) => {
       replaced.push(snapshots)

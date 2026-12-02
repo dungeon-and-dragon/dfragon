@@ -124,6 +124,7 @@ const patchedB = sectionsOf({
 })
 
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
+
 try {
   for (const [index, [characterId, sections]] of characters.entries()) {
     const fame = 200000 - index
@@ -162,6 +163,7 @@ try {
     new DatabaseEquipmentAdoptionSnapshotRepository(client),
     { parseSets: parseCharacterSets, now: () => new Date() }
   )
+
   await createEquipmentAdoptionSnapshotJob(snapshots).run(
     { snapshotDate: '2026-12-02', observedBefore: patchedAt.toISOString() },
     ignoreProgress
