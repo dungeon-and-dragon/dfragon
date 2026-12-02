@@ -5,13 +5,14 @@ import {
   readSampleCharactersWithoutSkillStyle,
   recordCharacterSkillStyle
 } from '@dfragon/database'
+import { MALE_CRUSADER_JOB } from '@dfragon/server-core/domain/male-crusader.js'
 import type { SkillStyleCollectionRepository } from '#application/ranking-stats/repository.js'
 
 export class DatabaseSkillStyleCollectionRepository implements SkillStyleCollectionRepository {
   constructor(private readonly client: DatabaseClient) {}
 
   readTargets(): Promise<SkillStyleSampleCharacter[]> {
-    return readSampleCharactersWithoutSkillStyle(this.client)
+    return readSampleCharactersWithoutSkillStyle(this.client, MALE_CRUSADER_JOB)
   }
 
   recordSkillStyle(style: CharacterSkillStyleInput): Promise<void> {

@@ -1,20 +1,33 @@
 import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { storedDealerSkillLearnedSql } from './adventure-guild.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
+import { type MaleCrusaderRole, maleCrusaderRoleSql } from './male-crusader.js'
 
 export type SkillStyleSampleJob = {
   jobId: string
   jobGrowId: string
 }
 
-export function skillStyleSampleSql({ jobId, jobGrowId }: SkillStyleSampleJob): Prisma.Sql {
+export type SkillStyleSampleQuery = SkillStyleSampleJob & {
+  role?: MaleCrusaderRole
+}
+
+// 역할을 고르면 그 역할로 판정된 캐릭터끼리 순위를 매겨, 역할마다 상위 표본을 따로 채운다.
+export function skillStyleSampleSql({ jobId, jobGrowId, role }: SkillStyleSampleQuery): Prisma.Sql {
+  const roleCondition =
+    role !== undefined
+      ? Prisma.sql`AND ${maleCrusaderRoleSql(storedDealerSkillLearnedSql, role)}`
+      : Prisma.empty
+
   return Prisma.sql`
     SELECT "server_id", "character_id", "fame"
     FROM (
-      SELECT "server_id", "character_id", "fame",
-        rank() OVER (ORDER BY "fame" DESC) AS "fame_rank"
-      FROM "characters"
-      WHERE "job_id" = ${jobId} AND "job_grow_id" = ${jobGrowId} AND "fame" IS NOT NULL
+      SELECT c.server_id, c.character_id, c.fame,
+        rank() OVER (ORDER BY c.fame DESC) AS "fame_rank"
+      FROM "characters" c
+      WHERE c.job_id = ${jobId} AND c.job_grow_id = ${jobGrowId} AND c.fame IS NOT NULL
+        ${roleCondition}
     ) AS "ranked"
     WHERE "fame_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}`
 }
@@ -26,18 +39,34 @@ export type SkillStyleSampleCharacter = {
 
 // 전직을 바꾼 뒤 다시 받지 않은 스킬 스타일은 채택률이 세지 않으므로 없는 것과 같이 다시 받는다.
 // 비활성 캐릭터는 순위를 매긴 뒤에 빼, 표본 밖의 활성 캐릭터가 대신 들어오지 않게 한다.
+// 남성 크루세이더는 역할을 모르는 캐릭터를 딜러, 버퍼 순위 양쪽에 넣어, 어느 한쪽 상위에 들 수 있으면 받는다.
+// 다른 전직은 역할 값이 NULL이라 두 순위가 전직 안의 명성 순위와 같다.
 export async function readSampleCharactersWithoutSkillStyle(
-  client: DatabaseClient
+  client: DatabaseClient,
+  maleCrusader: SkillStyleSampleJob
 ): Promise<SkillStyleSampleCharacter[]> {
   return client.$queryRaw<SkillStyleSampleCharacter[]>`
     SELECT "ranked"."server_id" AS "serverId", "ranked"."character_id" AS "characterId"
     FROM (
-      SELECT "server_id", "character_id", "job_id", "job_grow_id", "fame", "inactive_since",
-        rank() OVER (PARTITION BY "job_id", "job_grow_id" ORDER BY "fame" DESC) AS "fame_rank"
-      FROM "characters"
-      WHERE "job_id" IS NOT NULL AND "job_grow_id" IS NOT NULL AND "fame" IS NOT NULL
+      SELECT "population".*,
+        rank() OVER (
+          PARTITION BY "job_id", "job_grow_id", "dealer_skill_learned" IS FALSE ORDER BY "fame" DESC
+        ) AS "dealer_rank",
+        rank() OVER (
+          PARTITION BY "job_id", "job_grow_id", "dealer_skill_learned" IS TRUE ORDER BY "fame" DESC
+        ) AS "buffer_rank"
+      FROM (
+        SELECT c.server_id, c.character_id, c.job_id, c.job_grow_id, c.fame, c.inactive_since,
+          CASE
+            WHEN c.job_id = ${maleCrusader.jobId} AND c.job_grow_id = ${maleCrusader.jobGrowId}
+              THEN ${storedDealerSkillLearnedSql}
+          END AS "dealer_skill_learned"
+        FROM "characters" c
+        WHERE c.job_id IS NOT NULL AND c.job_grow_id IS NOT NULL AND c.fame IS NOT NULL
+      ) AS "population"
     ) AS "ranked"
-    WHERE "ranked"."fame_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}
+    WHERE ("ranked"."dealer_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}
+        OR "ranked"."buffer_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT})
       AND "ranked"."inactive_since" IS NULL
       AND NOT EXISTS (
         SELECT 1
