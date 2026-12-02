@@ -1018,7 +1018,8 @@ for (const [name, database, connected] of [
       localHttps: undefined,
       apiKey: 'synthetic-neople-key',
       database,
-      scoreLibraryPath: null
+      scoreLibraryPath: null,
+      skillRatesModuleDirectory: null
     })
     const { app } = await createApiHttpApp(options)
     t.after(() => app.close())
