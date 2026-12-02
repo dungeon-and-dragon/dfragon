@@ -158,6 +158,24 @@ it('스킬 개화, 스킬 강화 상자는 두 갈래마다 패치 전과 패치
   ])
 })
 
+it('스킬 개화, 스킬 강화 상자의 패치 후 값은 늘면 1번 색, 줄면 8번 색, 같으면 회색으로 칠한다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const afterColorsOf = (heading: string, name: string) => {
+    const rows = [...container.querySelectorAll(`section[aria-label="${heading}"] li`)]
+    const row = rows.find((item) => item.querySelector(`[aria-label="${name}"]`) !== null)
+    const afters = [...(row?.querySelectorAll('.num:last-child') ?? [])]
+
+    return afters.map((after) => after.className.match(TEXT_CLASS)?.at(-1))
+  }
+
+  expect(afterColorsOf('스킬 개화', '발도')).toEqual(['text-chart-8', 'text-chart-1'])
+  expect(afterColorsOf('스킬 강화', '차지 크래시')).toEqual(['text-fg-muted', 'text-fg-muted'])
+})
+
 it('남성 크루세이더는 고른 역할을 함께 보내 그 역할의 두 날짜 통계를 받는다', async () => {
   const crusader = RANKING_JOBS.find((job) => job.grows.some((grow) => grow.role === 'buffer'))!
   const buffer = crusader.grows.find((grow) => grow.role === 'buffer')!
