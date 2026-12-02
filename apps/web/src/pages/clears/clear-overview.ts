@@ -3,6 +3,7 @@ import type { BoxPlotRow } from '#shared/ui/chart/BoxPlot'
 import type { ColumnBar } from '#shared/ui/chart/Columns'
 import type { LineSeries } from '#shared/ui/chart/LineChart'
 import type { ChartX } from '#shared/ui/chart/plot-layout'
+import { formatPoints, pointChangeOf, type Trend } from '#shared/lib/point-change'
 import {
   type ClearAdventureSize,
   type ClearContent,
@@ -105,7 +106,7 @@ export function weekSummaryOf(
   return { minFame: widest.minFame, population: widest.population }
 }
 
-export type Trend = 'up' | 'down' | 'flat'
+const TREND_MARKS: Readonly<Record<Trend, string>> = { up: '▲ ', down: '▼ ', flat: '' }
 
 export type CardStage = Readonly<{
   contentId: string
@@ -135,16 +136,12 @@ export function weekChangeOf(
     return null
   }
 
-  const points = Math.round((rate - previousRate) * 1000) / 10
-  if (points > 0) {
-    return { text: `▲ ${points.toFixed(1)}%p`, trend: 'up' }
-  }
+  const roundedPoints = Math.round((rate - previousRate) * 1000) / 10
+  const { points, trend } = pointChangeOf(roundedPoints)
+  const pointsText = formatPoints(points)
+  const text = `${TREND_MARKS[trend]}${pointsText}`
 
-  if (points < 0) {
-    return { text: `▼ ${Math.abs(points).toFixed(1)}%p`, trend: 'down' }
-  }
-
-  return { text: '0.0%p', trend: 'flat' }
+  return { text, trend }
 }
 
 // 컨텐츠 상세는 고른 주가 없는 컨텐츠도 카드로 넘어갈 수 있게 그 컨텐츠의 마지막 마감 주를 보인다.
