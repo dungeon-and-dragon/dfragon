@@ -1,4 +1,9 @@
-import type { StoredAdventureName, StoredCharacterScoreRow } from '@dfragon/database'
+import type {
+  StoredAdventureName,
+  StoredCharacterScoreRow,
+  StoredCharacterSearchInput,
+  StoredCharacterSearchRow
+} from '@dfragon/database'
 
 export interface CharacterSearchRepository {
   readAdventureNames(
@@ -7,4 +12,5 @@ export interface CharacterSearchRepository {
   readCharacterScores(
     characters: readonly { serverId: string; characterId: string }[]
   ): Promise<StoredCharacterScoreRow[]>
+  searchCharacters(input: StoredCharacterSearchInput): Promise<StoredCharacterSearchRow[]>
 }
