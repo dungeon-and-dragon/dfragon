@@ -14,9 +14,17 @@ export function skillStatsQueryKey({ jobId, jobGrowId, role }: SkillStatsJob) {
   return ['skill-stats', jobId, jobGrowId, role] as const
 }
 
-function requestSkillStats({ jobId, jobGrowId, role }: SkillStatsJob): Promise<SkillStats> {
+function requestSkillStats(
+  { jobId, jobGrowId, role }: SkillStatsJob,
+  snapshotDate?: string
+): Promise<SkillStats> {
   return requestJson('/stats/skills', skillStatsSchema, {
-    searchParams: { jobId, jobGrowId, ...(role !== null && { role }) }
+    searchParams: {
+      jobId,
+      jobGrowId,
+      ...(role !== null && { role }),
+      ...(snapshotDate !== undefined && { snapshotDate })
+    }
   })
 }
 
@@ -29,4 +37,26 @@ export function skillStatsQuery(job: SkillStatsJob) {
 
 export function useSkillStats(job: SkillStatsJob, enabled = true): LoadedResult<SkillStats> {
   return useLoadedResult(skillStatsQueryKey(job), () => requestSkillStats(job), { enabled })
+}
+
+function skillStatsSnapshotQueryKey(
+  { jobId, jobGrowId, role }: SkillStatsJob,
+  snapshotDate: string
+) {
+  return ['skill-stats-snapshot', snapshotDate, jobId, jobGrowId, role] as const
+}
+
+export function skillStatsSnapshotQuery(job: SkillStatsJob, snapshotDate: string) {
+  const queryKey = skillStatsSnapshotQueryKey(job, snapshotDate)
+
+  return queryOptions({ queryKey, queryFn: () => requestSkillStats(job, snapshotDate) })
+}
+
+export function useSkillStatsSnapshot(
+  job: SkillStatsJob,
+  snapshotDate: string
+): LoadedResult<SkillStats> {
+  return useLoadedResult(skillStatsSnapshotQueryKey(job, snapshotDate), () =>
+    requestSkillStats(job, snapshotDate)
+  )
 }

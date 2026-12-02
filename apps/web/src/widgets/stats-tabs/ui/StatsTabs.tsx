@@ -4,7 +4,8 @@ import { ROUTE_TAB_CLASS, RouteTabs } from '#shared/ui/RouteTabs'
 const STATS_TABS = [
   { to: '/stats/jobs', label: '직업' },
   { to: '/stats', label: '명성' },
-  { to: '/clears', label: '클리어' }
+  { to: '/clears', label: '클리어' },
+  { to: '/stats/skills-before-after', label: '스킬 채택률' }
 ] as const
 
 export function StatsTabs(): React.JSX.Element {

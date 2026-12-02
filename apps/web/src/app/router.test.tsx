@@ -1894,7 +1894,8 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
   expect(statsTabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([
     ['직업', 'page'],
     ['명성', null],
-    ['클리어', null]
+    ['클리어', null],
+    ['스킬 채택률', null]
   ])
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
   await vi.waitFor(() =>
@@ -1906,6 +1907,28 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
       )
     ).toBe(true)
   )
+})
+
+it('스킬 채택률 주소를 전직과 함께 바로 열면 스킬 채택률 탭을 고르고 그 전직의 두 날짜 통계를 받는다', async () => {
+  serveJobStats()
+  const [job] = RANKING_JOBS
+  const [, grow] = job!.grows
+  const jobSearch = `?jobId=${job!.jobId}&jobGrowId=${grow!.jobGrowId}`
+  window.history.replaceState(null, '', `/stats/skills-before-after${jobSearch}`)
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await vi.waitFor(() =>
+    expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([
+      `${jobSearch}&snapshotDate=2026-12-02`,
+      `${jobSearch}&snapshotDate=2026-12-10`
+    ])
+  )
+  expect(window.location.search).toBe(jobSearch)
+  expect(
+    container.querySelector('nav[aria-label="통계 종류"] a[aria-current="page"]')?.textContent
+  ).toBe('스킬 채택률')
+  expect(globalMenu()).toContainEqual(['통계', 'page'])
+  await vi.waitFor(() => expect(document.title).toBe('스킬 채택률 - DFragon'))
 })
 
 it('직업 통계의 무기 막대를 누르면 그 itemId로 거른 랭킹 주소로 가고, 새로 열어도 같은 아이템으로 랭킹을 받는다', async () => {
