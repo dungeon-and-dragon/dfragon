@@ -11,8 +11,8 @@ import type { SkillStyleCollectionRepository } from '#application/ranking-stats/
 export class DatabaseSkillStyleCollectionRepository implements SkillStyleCollectionRepository {
   constructor(private readonly client: DatabaseClient) {}
 
-  readTargets(): Promise<SkillStyleSampleCharacter[]> {
-    return readSampleCharactersWithoutSkillStyle(this.client, MALE_CRUSADER_JOB)
+  readTargets(options: { refetchBefore?: Date }): Promise<SkillStyleSampleCharacter[]> {
+    return readSampleCharactersWithoutSkillStyle(this.client, MALE_CRUSADER_JOB, options)
   }
 
   recordSkillStyle(style: CharacterSkillStyleInput): Promise<void> {

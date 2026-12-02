@@ -17,7 +17,7 @@ type SkillStyleCollectionDependencies = SkillStyleCollectionPorts & {
 }
 
 function collectSkillStyles({ store, reportProgress, ...ports }: SkillStyleCollectionDependencies) {
-  return new SkillStyleCollectionService(store, ports).collect(reportProgress)
+  return new SkillStyleCollectionService(store, ports).collect({}, reportProgress)
 }
 
 const NOW = new Date('2026-11-10T03:00:00Z')
@@ -43,9 +43,14 @@ function collection(targets: readonly SkillStyleSampleCharacter[], respond: Resp
   const pauses: number[] = []
   const progress: [number, number][] = []
   const attempts = new Map<string, number>()
+  const targetReads: { refetchBefore?: Date }[] = []
   const dependencies: SkillStyleCollectionDependencies = {
     store: {
-      readTargets: async () => [...targets],
+      readTargets: async (options) => {
+        targetReads.push(options)
+
+        return [...targets]
+      },
       recordSkillStyle: async (style) => {
         saved.push(style)
       }
@@ -69,7 +74,7 @@ function collection(targets: readonly SkillStyleSampleCharacter[], respond: Resp
     }
   }
 
-  return { dependencies, saved, pauses, progress }
+  return { dependencies, saved, pauses, progress, targetReads }
 }
 
 test('대상 캐릭터의 스킬 스타일을 받아 받은 시각과 함께 저장하고, 없는 캐릭터는 건너뛴다', async () => {
@@ -203,4 +208,31 @@ test('스킬 스타일 수집 job은 매주 금요일 00:00에 돈다', () => {
 
   assert.equal(job.name, 'skill-style-collection')
   assert.equal(job.schedule, '0 0 * * 5')
+})
+
+test('스킬 스타일 수집 job은 refetchBefore를 받은 시각으로 바꿔 대상 읽기에 넘기고, 정기 실행은 인자 없이 읽는다', async () => {
+  const { dependencies, targetReads } = collection([], styleOf)
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const job = createSkillStyleCollectionJob(new SkillStyleCollectionService(store, ports))
+
+  await job.run(job.argsSchema.parse({}), { reportProgress: () => {} })
+  await job.run(job.argsSchema.parse({ refetchBefore: '2026-12-03T05:00:00+09:00' }), {
+    reportProgress: () => {}
+  })
+
+  assert.deepEqual(targetReads, [
+    { refetchBefore: undefined },
+    { refetchBefore: new Date('2026-12-02T20:00:00Z') }
+  ])
+})
+
+test('스킬 스타일 수집 job은 시간대 없는 시각이나 모르는 인자로 실행하지 않는다', () => {
+  const { dependencies } = collection([], styleOf)
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const { argsSchema } = createSkillStyleCollectionJob(
+    new SkillStyleCollectionService(store, ports)
+  )
+
+  assert.equal(argsSchema.safeParse({ refetchBefore: '2026-12-03T05:00:00' }).success, false)
+  assert.equal(argsSchema.safeParse({ refetchAfter: '2026-12-03T05:00:00+09:00' }).success, false)
 })

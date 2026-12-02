@@ -5,6 +5,7 @@ import {
   readJobSkillAdoption,
   recordCharacterBasic,
   recordCharacterSkillStyle,
+  replaceSkillAdoptionDateSnapshots,
   saveJobSkillAdoption
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
@@ -118,9 +119,13 @@ try {
   }
   assert.deepEqual(await readJobSkillAdoption(client, job), expected)
 
-  const get = async () => {
+  const get = async (snapshotDate) => {
+    const dateQuery = snapshotDate !== undefined ? `&snapshotDate=${snapshotDate}` : ''
     const response = await fetch(
-      new URL(`/stats/skills?jobId=${jobId}&jobGrowId=${jobGrowId}`, 'http://127.0.0.1:3000')
+      new URL(
+        `/stats/skills?jobId=${jobId}&jobGrowId=${jobGrowId}${dateQuery}`,
+        'http://127.0.0.1:3000'
+      )
     )
     assert.equal(response.status, 200)
 
@@ -148,6 +153,38 @@ try {
   // 요청은 계산하지 않으므로 저장 뒤 받은 스킬 스타일은 다음 job 실행 전까지 응답에 들지 않는다.
   await recordCharacterSkillStyle(client, style('adopt-20', learnedAll))
   assert.deepEqual(await get(), answer)
+
+  const snapshotComputedAt = new Date('2026-12-02T10:00:00.000Z')
+  const snapshotAdoption = {
+    ...expected,
+    minFame: 200021,
+    sampleSize: 1,
+    skills: [{ name: '발도', learned: 1, levels: [[13, 1]] }],
+    evolutions: [{ name: '발도', type1: 1, type2: 0 }],
+    enhancements: [{ name: '발도', type1: 0, type2: 1 }]
+  }
+
+  await replaceSkillAdoptionDateSnapshots(client, {
+    snapshotDate: '2026-12-02',
+    snapshots: [{ ...job, computedAt: snapshotComputedAt, adoption: snapshotAdoption }]
+  })
+  assert.deepEqual(await get('2026-12-02'), {
+    computedAt: snapshotComputedAt.toISOString(),
+    topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+    ...snapshotAdoption
+  })
+  assert.deepEqual(await get(), answer)
+  assert.deepEqual(await get('2026-12-10'), {
+    computedAt: null,
+    topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+    minFame: null,
+    sampleSize: 0,
+    skills: [],
+    evolutions: [],
+    enhancements: [],
+    chainSampleSize: 0,
+    chains: []
+  })
 
   const chainJob = { jobId: 'synthetic-adopt-chain-job', jobGrowId: 'synthetic-adopt-chain-grow' }
   const chains = [
