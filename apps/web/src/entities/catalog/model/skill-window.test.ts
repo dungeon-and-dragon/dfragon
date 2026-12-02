@@ -6,6 +6,7 @@ import {
   learnedSkillRowsOf,
   type SkillWindowCatalog,
   skillChainOf,
+  skillWindowJobSchema,
   skillUpgradeBoardOf,
   skillUpgradesOf,
   skillWindowOf
@@ -433,5 +434,35 @@ describe('버프 강화 스킬 아이콘', () => {
     expect(buffSkillIconOf(INQUISITOR_CATALOG, character, '무녀의 스킬')).toBeNull()
     expect(buffSkillIconOf(INQUISITOR_CATALOG, character, '광적인 믿음')).toBeNull()
     expect(buffSkillIconOf(INQUISITOR_CATALOG, buffer, '러블리 템포')).toBeNull()
+  })
+})
+
+describe('스킬 묶음 schema의 sp', () => {
+  function jobWith(skillExtra: Record<string, unknown>) {
+    return {
+      jobId: 'priest',
+      jobName: '프리스트(남)',
+      sprite: 'sprites/priest.png',
+      advancements: [],
+      skills: { '1': { ...skill('기본', 1), ...skillExtra } }
+    }
+  }
+
+  it.each([[[30]], [[200, 100]], [[0, 15]]])('sp가 %j이면 값이 그대로 남는다', (sp) => {
+    const parsed = skillWindowJobSchema.parse(jobWith({ sp }))
+
+    expect(parsed.skills['1']?.sp).toEqual(sp)
+  })
+
+  it('sp가 없는 묶음도 통과한다', () => {
+    const parsed = skillWindowJobSchema.parse(jobWith({}))
+
+    expect(parsed.skills['1']).not.toHaveProperty('sp')
+  })
+
+  it.each([[[]], [[-1]], [[30, 1.5]], [30]])('sp가 %j이면 읽기가 실패한다', (sp) => {
+    const parsed = skillWindowJobSchema.safeParse(jobWith({ sp }))
+
+    expect(parsed.success).toBe(false)
   })
 })
