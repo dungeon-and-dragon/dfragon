@@ -18,13 +18,13 @@ import {
   MERGED_RANKING_SIZE,
   rankingJobGrowOf,
   rankingRowsOf,
-  rankingWithTrials,
-  type TrialFilter
+  rankingWithClears,
+  type ClearFilter
 } from './ranking-rows'
 
 const PAGE_SIZE = 50
-const TRIAL_CHOICES: readonly ChipGroupItem<TrialFilter>[] = [
-  { value: 'chosen', label: '시련 있음' },
+const CLEAR_CHOICES: readonly ChipGroupItem<ClearFilter>[] = [
+  { value: 'cleared', label: '클리어' },
   { value: 'all', label: '전체' }
 ]
 
@@ -72,19 +72,19 @@ function RankingSections(): React.JSX.Element {
 
 function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element {
   const [filter, setFilter] = useState<FameRankingFilter>({})
-  const [trialFilter, setTrialFilter] = useState<TrialFilter>('chosen')
-  const charted = rankingWithTrials(ranking, trialFilter)
+  const [clearFilter, setClearFilter] = useState<ClearFilter>('cleared')
+  const charted = rankingWithClears(ranking, clearFilter)
 
   return (
     <>
-      <section aria-label="시련" className="section flex items-center gap-4 px-4 py-3">
-        <h2 className="label m-0">시련</h2>
+      <section aria-label="통계 대상" className="section flex items-center gap-4 px-4 py-3">
+        <h2 className="label m-0">캐릭터</h2>
         <SegmentedChips>
           <ChipGroup
-            aria-label="시련"
-            items={TRIAL_CHOICES}
-            value={trialFilter}
-            onValueChange={setTrialFilter}
+            aria-label="통계 대상"
+            items={CLEAR_CHOICES}
+            value={clearFilter}
+            onValueChange={setClearFilter}
           />
         </SegmentedChips>
       </section>

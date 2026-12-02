@@ -211,23 +211,23 @@ export function dealerEfficiencyOf(ranking: NightmareRanking): number | null {
   return medianOf(dealers.map(({ actionPoint, equipmentScore }) => actionPoint / equipmentScore))
 }
 
-export type TrialFilter = 'chosen' | 'all'
+export type ClearFilter = 'cleared' | 'all'
 
-function matchesTrials({ trials }: NightmareRankedCharacter, filter: TrialFilter): boolean {
+function matchesClear({ cleared }: NightmareRankedCharacter, filter: ClearFilter): boolean {
   if (filter === 'all') {
     return true
   }
 
-  return trials.some((level) => level > 0)
+  return cleared
 }
 
-// 시련을 하나도 고르지 않은 캐릭터는 랭킹 인원의 절반이 넘고 액션 포인트가 크게 낮아, 차트에서 뺀 모습도 볼 수 있게 한다.
-export function rankingWithTrials(
+// 클리어하지 않은 캐릭터는 액션 포인트가 크게 낮아, 차트에서 뺀 모습도 볼 수 있게 한다.
+export function rankingWithClears(
   ranking: NightmareRanking,
-  filter: TrialFilter
+  filter: ClearFilter
 ): NightmareRanking {
   const grows = ranking.grows.map((grow) => {
-    const characters = grow.characters.filter((character) => matchesTrials(character, filter))
+    const characters = grow.characters.filter((character) => matchesClear(character, filter))
 
     return { ...grow, characters }
   })
