@@ -41,7 +41,6 @@
     "@biomejs/biome": "catalog:",
     "dependency-cruiser": "catalog:",
     "husky": "catalog:",
-    "tar": "catalog:",
     "typescript": "catalog:parser"
   }
 }
