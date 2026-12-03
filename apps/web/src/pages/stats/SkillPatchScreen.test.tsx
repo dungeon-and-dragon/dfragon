@@ -200,6 +200,21 @@ it('스킬 개화 상자의 아이콘에도 같은 Tooltip을 보인다', async 
   expect(tooltip.textContent).toContain('채택률25.0%')
 })
 
+it('스킬 채택률 제목 줄 오른쪽에 패치 전, 패치 후 계산 시각(KST)을 보인다', async () => {
+  server.use(
+    skillPatchHandler({
+      [BEFORE]: { ...skillPatchBeforeFixture, computedAt: '2026-12-02T06:00:00.000Z' },
+      [AFTER]: skillPatchAfterFixture
+    })
+  )
+  await renderLoaded()
+
+  const heading = container.querySelector('section[aria-label="스킬 채택률"] .section-title')
+  expect(heading?.querySelector('.section-title-actions')?.textContent).toBe(
+    '12-02 15:00 → 12-03 16:30'
+  )
+})
+
 it('맨 아래 표본 줄은 패치 전 날짜와 패치 후 계산 시각(KST)마다 캐릭터 수를 보인다', async () => {
   server.use(
     skillPatchHandler({
