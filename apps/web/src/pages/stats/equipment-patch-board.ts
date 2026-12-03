@@ -117,11 +117,11 @@ function oathSetsOf({ sets }: EquipmentSnapshot): CountedSide {
   return { counts, total: sets.sampleSize }
 }
 
-// 통계 화면의 무기 막대처럼 이번 시즌 태초 무기만 두고, 접두사만 다른 무기를 한 행으로 합친다.
 function weaponsOf({ items }: EquipmentSnapshot): CountedSide {
   const weapons = items.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []
-  const counts = currentSeasonWeapons(weapons).map(({ itemId, name, count }) => ({
-    key: itemId,
+  // 합친 무기의 itemId는 그 날짜에 접두사 없는 무기가 있는지에 따라 달라, 두 날짜를 합친 기준인 이름과 종류로 잇는다.
+  const counts = currentSeasonWeapons(weapons).map(({ itemId, name, typeDetail, count }) => ({
+    key: JSON.stringify([name, typeDetail]),
     name,
     itemId,
     count
