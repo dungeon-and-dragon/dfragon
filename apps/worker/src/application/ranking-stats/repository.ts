@@ -34,6 +34,10 @@ export interface StatsJobRepository {
 
 export interface SkillStyleCollectionRepository {
   readTargets(options: { refetchBefore?: Date }): Promise<SkillStyleSampleCharacter[]>
+  readRefetchTargets(options: {
+    refetchBefore: Date
+    limit: number
+  }): Promise<SkillStyleSampleCharacter[]>
   recordSkillStyle(style: CharacterSkillStyleInput): Promise<void>
 }
 
