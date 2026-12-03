@@ -1,6 +1,7 @@
 import type { SkillIconImage, SkillWindow } from '#entities/catalog'
 import { SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
 import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
+import patchHiddenSkills from './patch-hidden-skills.json'
 import { shareOf } from './set-stats-bars'
 import { isEnhancedEnough, mostPickedLevel } from './skill-stats-board'
 
@@ -9,6 +10,10 @@ export const SKILL_PATCH_DATES = { before: '2026-12-02', after: '2026-12-03' } a
 
 // 저장소 소유자가 #2290 시안에서 표에 넣지 않기로 정한 행이다.
 const SKILL_CHAIN_NAME = '스킬 체인'
+
+// 패시브, 자버프와 공격력이 없는 액티브는 표에 넣지 않는다(저장소 소유자 결정 2026-12-03).
+// 직업별 이름은 scripts/generate-patch-hidden-skills.mjs가 패치 전후 Neople 스킬 상세에서 만든다.
+const HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = patchHiddenSkills
 
 export type SkillPatchRow = Readonly<{
   name: string
@@ -61,17 +66,25 @@ function learnedByNameOf(stats: SkillStats): ReadonlyMap<string, number> {
   return new Map(stats.skills.map(({ name, learned }) => [name, learned]))
 }
 
+export function patchHiddenSkillsOf(jobId: string): ReadonlySet<string> {
+  const jobNames = HIDDEN_SKILL_NAMES[jobId] ?? []
+
+  return new Set([SKILL_CHAIN_NAME, ...jobNames])
+}
+
 function skillRowsOf(
   before: SkillStats,
   after: SkillStats,
-  icons: ReadonlyMap<string, PlacedIcon>
+  icons: ReadonlyMap<string, PlacedIcon>,
+  hiddenNames: ReadonlySet<string>
 ): SkillPatchRow[] {
   const beforeByName = new Map(before.skills.map((skill) => [skill.name, skill]))
   const afterByName = new Map(after.skills.map((skill) => [skill.name, skill]))
-  const names = new Set([...beforeByName.keys(), ...afterByName.keys()])
-  names.delete(SKILL_CHAIN_NAME)
+  const names = [...new Set([...beforeByName.keys(), ...afterByName.keys()])].filter(
+    (name) => !hiddenNames.has(name)
+  )
 
-  const rows = [...names].map((name) => {
+  const rows = names.map((name) => {
     const beforeSkill = beforeByName.get(name)
     const afterSkill = afterByName.get(name)
     const beforeShare = shownShare(beforeSkill?.learned ?? 0, before.sampleSize)
@@ -135,7 +148,8 @@ function upgradeRowsOf(
 export function skillPatchBoardOf(
   before: SkillStats,
   after: SkillStats,
-  skillWindow: SkillWindow
+  skillWindow: SkillWindow,
+  hiddenNames: ReadonlySet<string>
 ): SkillPatchBoard {
   if (after.computedAt === null) {
     return { status: 'no-after' }
@@ -149,7 +163,7 @@ export function skillPatchBoardOf(
   const learnedBefore = learnedByNameOf(before)
   const learnedAfter = learnedByNameOf(after)
   const learned = { before: learnedBefore, after: learnedAfter }
-  const skills = skillRowsOf(before, after, icons)
+  const skills = skillRowsOf(before, after, icons, hiddenNames)
   const evolutions = upgradeRowsOf(before.evolutions, after.evolutions, learned, icons)
   const enhancedNames = new Set(
     [

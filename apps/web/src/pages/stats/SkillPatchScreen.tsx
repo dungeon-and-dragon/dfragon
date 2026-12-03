@@ -35,6 +35,7 @@ import {
   type SkillPatchBoard,
   type SkillPatchRow,
   type SkillPatchUpgrade,
+  patchHiddenSkillsOf,
   skillPatchBoardOf,
   type UpgradeRateChange
 } from './skill-patch-board'
@@ -73,7 +74,7 @@ function viewResult(
   before: LoadedResult<SkillStats>,
   after: LoadedResult<SkillStats>,
   catalog: LoadedResult<SkillWindowCatalog | null>,
-  jobGrowName: string
+  job: Readonly<{ jobId: string; jobGrowName: string }>
 ): LoadedResult<PatchView> {
   for (const result of [before, after, catalog]) {
     if (result.status === 'error') {
@@ -85,12 +86,13 @@ function viewResult(
     return LOADING
   }
 
-  const skillWindow = catalog.value !== null ? windowOf(catalog.value, jobGrowName) : null
+  const skillWindow = catalog.value !== null ? windowOf(catalog.value, job.jobGrowName) : null
   if (catalog.value === null || skillWindow === null) {
     return { status: 'error', message: SKILL_FAILED }
   }
 
-  const board = skillPatchBoardOf(before.value, after.value, skillWindow)
+  const hiddenNames = patchHiddenSkillsOf(job.jobId)
+  const board = skillPatchBoardOf(before.value, after.value, skillWindow, hiddenNames)
   const samples = patchSamplesOf(before.value, after.value)
 
   return { status: 'success', value: { board, marks: catalog.value.marks, samples } }
@@ -371,7 +373,10 @@ export function SkillPatchScreen({
   const before = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.before)
   const after = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
   const catalog = useSkillWindowCatalog(grow.job.name)
-  const result = viewResult(before, after, catalog, grow.grow.name)
+  const result = viewResult(before, after, catalog, {
+    jobId: grow.statsJob.jobId,
+    jobGrowName: grow.grow.name
+  })
   const [view, setView] = useState<PatchViewKind>('skill')
   const equipment = useEquipmentView(grow.statsJob, view === 'equipment')
   const rows: readonly FilterRow[] = [

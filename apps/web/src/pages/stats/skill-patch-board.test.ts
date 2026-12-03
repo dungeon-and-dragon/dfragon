@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { type SkillWindow, skillWindowByPicks } from '#entities/catalog'
+import { RANKING_JOBS } from '#entities/character'
 import type { SkillStats } from '#entities/ranking'
 import {
   emptySkillStats,
@@ -8,7 +9,7 @@ import {
   skillPatchBeforeFixture
 } from './api/skill-patch.fixture'
 import { SKILL_STATS_GROW, skillStatsCatalogFixture } from './api/skill-stats.fixture'
-import { skillPatchBoardOf } from './skill-patch-board'
+import { patchHiddenSkillsOf, skillPatchBoardOf } from './skill-patch-board'
 
 const skillWindow: SkillWindow = skillWindowByPicks(
   skillStatsCatalogFixture,
@@ -16,8 +17,11 @@ const skillWindow: SkillWindow = skillWindowByPicks(
   () => null
 )!
 
-function ratesOf(before: SkillStats, after: SkillStats) {
-  const board = skillPatchBoardOf(before, after, skillWindow)
+const SWORDMAN = RANKING_JOBS.find((job) => job.name === '귀검사(남)')!
+const ONLY_SKILL_CHAIN: ReadonlySet<string> = new Set(['스킬 체인'])
+
+function ratesOf(before: SkillStats, after: SkillStats, hiddenNames = ONLY_SKILL_CHAIN) {
+  const board = skillPatchBoardOf(before, after, skillWindow, hiddenNames)
   if (board.status !== 'rates') {
     throw new Error(`비교 표가 아니라 ${board.status}다`)
   }
@@ -26,19 +30,32 @@ function ratesOf(before: SkillStats, after: SkillStats) {
 }
 
 describe('스킬 채택률 표', () => {
-  it('증감의 절댓값이 큰 순서로, 같으면 패치 후 채택률이 높은 순서로 놓고 스킬 체인 행은 뺀다', () => {
+  it('증감의 절댓값이 큰 순서로, 같으면 패치 후 채택률이 높은 순서로 놓는다', () => {
     const { skills } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
     const names = skills.map(({ name }) => name)
 
     expect(names.slice(0, 4)).toEqual(['맹룡단공참', '크리티컬 히트', '환영검무', '발도'])
     expect(names.slice(-2)).toEqual(['도약', '차지 크래시'])
-    expect(names).not.toContain('스킬 체인')
     expect(skills.slice(0, 4).map(({ before, after, change }) => [before, after, change])).toEqual([
       [75, 0, { points: -75, trend: 'down' }],
       [10, 50, { points: 40, trend: 'up' }],
       [0, 25, { points: 25, trend: 'up' }],
       [90, 75, { points: -15, trend: 'down' }]
     ])
+  })
+
+  it('숨길 이름의 스킬은 표에서만 빼고 스킬 개화 상자에는 남긴다', () => {
+    const { skills, evolutions } = ratesOf(
+      skillPatchBeforeFixture,
+      skillPatchAfterFixture,
+      new Set(['크리티컬 히트', '발도'])
+    )
+    const names = skills.map(({ name }) => name)
+
+    expect(names).not.toContain('크리티컬 히트')
+    expect(names).not.toContain('발도')
+    expect(names).toContain('맹룡단공참')
+    expect(evolutions.map(({ name }) => name)).toContain('발도')
   })
 
   it('한쪽 날짜에만 있는 스킬은 없는 쪽 레벨을 비우고, 가장 많이 찍은 레벨이 같은 수면 높은 레벨을 고른다', () => {
@@ -68,6 +85,23 @@ describe('스킬 채택률 표', () => {
   })
 })
 
+describe('표에서 숨길 스킬', () => {
+  it('귀검사(남)는 스킬 체인, 패시브, 자버프와 공격력이 없는 액티브를 숨기고 공격 스킬은 남긴다', () => {
+    const hidden = patchHiddenSkillsOf(SWORDMAN.jobId)
+
+    expect(
+      ['스킬 체인', '크리티컬 히트', '폭주', '갈증', '도약', '백스텝'].filter(
+        (name) => !hidden.has(name)
+      )
+    ).toEqual([])
+    expect(['발도', '맹룡단공참', '귀참', '열파참'].filter((name) => hidden.has(name))).toEqual([])
+  })
+
+  it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
+    expect(patchHiddenSkillsOf('unknown-job')).toEqual(new Set(['스킬 체인']))
+  })
+})
+
 describe('스킬 개화, 스킬 강화', () => {
   it('두 날짜의 갈래 비율을 그 날짜의 배운 수로 나눠 스킬 창 순서로 놓고, 한쪽에만 있는 스킬은 없는 쪽을 0으로 본다', () => {
     const { evolutions, enhancements } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
@@ -91,7 +125,9 @@ describe('스킬 개화, 스킬 강화', () => {
 
 describe('비교하지 않는 상태', () => {
   it('패치 후 날짜의 저장분이 없으면 패치 후 값 없음으로 본다', () => {
-    expect(skillPatchBoardOf(skillPatchBeforeFixture, emptySkillStats, skillWindow)).toEqual({
+    expect(
+      skillPatchBoardOf(skillPatchBeforeFixture, emptySkillStats, skillWindow, ONLY_SKILL_CHAIN)
+    ).toEqual({
       status: 'no-after'
     })
   })
@@ -100,6 +136,8 @@ describe('비교하지 않는 상태', () => {
     ['패치 전', { ...skillPatchBeforeFixture, sampleSize: 19 }, skillPatchAfterFixture],
     ['패치 후', skillPatchBeforeFixture, { ...skillPatchAfterFixture, sampleSize: 19 }]
   ])('%s 표본이 20명 미만이면 수치를 숨긴다', (_, before, after) => {
-    expect(skillPatchBoardOf(before, after, skillWindow)).toEqual({ status: 'few-samples' })
+    expect(skillPatchBoardOf(before, after, skillWindow, ONLY_SKILL_CHAIN)).toEqual({
+      status: 'few-samples'
+    })
   })
 })
