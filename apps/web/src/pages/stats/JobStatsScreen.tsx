@@ -10,10 +10,8 @@ import {
   useSkillWindowCatalog
 } from '#entities/catalog'
 import {
-  CREATURE_SLOT,
   type SetStatsFilter,
   type SkillStats,
-  TITLE_SLOT,
   useItemStats,
   useSetStats,
   useSkillStats,
@@ -31,7 +29,7 @@ import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { ItemRowBars } from './ItemRowBars'
 import {
   formatHeadcount,
-  type SkillLevelSeries,
+  SKILL_LEVEL_SERIES,
   skillLevelChart,
   uniqueItemBars,
   weaponBars
@@ -65,11 +63,6 @@ const ITEM_MESSAGES = {
 const WEAPON_BOX = { name: '무기', ...ITEM_MESSAGES } as const
 const UNIQUE_BOX = { name: '유일 장비', ...ITEM_MESSAGES } as const
 const SKILL_LEVEL_BOX = { name: '플래티넘 레벨', ...ITEM_MESSAGES } as const
-const SKILL_LEVEL_SERIES: readonly SkillLevelSeries[] = [
-  { slotId: TITLE_SLOT, name: '칭호', color: 'var(--color-chart-7)' },
-  { slotId: CREATURE_SLOT, name: '크리쳐', color: 'var(--color-chart-1)' },
-  { slotId: WEAPON_AVATAR_SLOT, name: '무기 아바타', color: 'var(--color-chart-4)' }
-]
 const SKILL_LEVEL_HIDDEN_KEYS = [WEAPON_AVATAR_SLOT]
 const SKILL_LEVEL_FORMATS = {
   barTick: formatShare,
