@@ -325,6 +325,7 @@ export {
   readJobSkillAdoption,
   readJobSkillAdoptionSnapshot,
   readSkillAdoptionDateSnapshot,
+  readSkillAdoptionOfStyles,
   replaceSkillAdoptionDateSnapshots,
   saveJobSkillAdoption
 } from './skill-adoption.js'
@@ -336,6 +337,7 @@ export type {
   SkillAdoptionDateQuery,
   SkillAdoptionDateSnapshots,
   SkillAdoptionSampleFilter,
+  SkillAdoptionStyle,
   SkillChainCount,
   SkillLevelCount,
   SkillSelectionCount
@@ -380,6 +382,7 @@ export type {
 export {
   fillCharacterSkillStyleChain,
   readSkillStyleChainBackfillPage,
+  readSkillStyleHistorySources,
   recordCharacterSkillStyle
 } from './skill-style.js'
 export {
@@ -389,6 +392,7 @@ export {
 } from './skill-style-sample.js'
 export type { SkillStyleSampleCharacter, SkillStyleSampleJob } from './skill-style-sample.js'
 export type {
+  CharacterSkillStyleHistorySource,
   CharacterSkillStyleInput,
   SkillStyleChainBackfillKey,
   SkillStyleChainBackfillRow,
