@@ -128,3 +128,22 @@ export async function readSkillStyleRefetchTargets(
       "sample"."server_id", "sample"."character_id"
     LIMIT ${limit}`
 }
+
+// 장비 채택률 날짜 저장과 같은 활성 표본에서 점수 행이 없는 캐릭터를 먼저, 나머지는 캐릭터 key의 고정 hash 순서로 limit명을 읽는다.
+// 다시 받은 캐릭터는 점수 계산 시각이 refetchBefore 뒤로 옮겨져 다음 실행의 대상에서 빠진다.
+export async function readEquipmentRefetchTargets(
+  client: DatabaseClient,
+  maleCrusader: SkillStyleSampleJob,
+  { refetchBefore, limit }: { refetchBefore: Date; limit: number }
+): Promise<SkillStyleSampleCharacter[]> {
+  return client.$queryRaw<SkillStyleSampleCharacter[]>`
+    SELECT "sample"."server_id" AS "serverId", "sample"."character_id" AS "characterId"
+    FROM (${activeSampleSql(maleCrusader)}) AS "sample"
+    LEFT JOIN "character_scores" AS "score"
+      ON "score"."server_id" = "sample"."server_id" AND "score"."character_id" = "sample"."character_id"
+    WHERE "score"."calculated_at" IS NULL OR "score"."calculated_at" < ${refetchBefore}
+    ORDER BY "score"."calculated_at" IS NULL DESC,
+      md5("sample"."server_id" || '/' || "sample"."character_id") COLLATE "C",
+      "sample"."server_id", "sample"."character_id"
+    LIMIT ${limit}`
+}
