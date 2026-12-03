@@ -142,21 +142,55 @@ it('장비에 마우스를 올리면 그 장비의 itemId로 받은 아이템 �
   expect(requestedItemIds).toEqual([detail.equipment.equipment[0].itemId])
 })
 
-it('itemId가 있는 장비만 Tab으로 focus할 수 있고, itemId가 없는 장비에는 tooltip이 없다', async () => {
+it('무기, 칭호, 유일 장비, 크리쳐, 오라만 Tab으로 focus해 tooltip을 열 수 있고, 다른 장비와 itemId가 없는 칭호는 열 수 없다', async () => {
   const detail = characterDetailFixture('dealer')
+  Object.assign(detail.equipment.equipment[12], { exaltedInfo: {} })
+  await render(detail)
+
+  const focusable = [...container.querySelectorAll('tbody tr')]
+    .filter(
+      (row) => row.querySelectorAll('td')[1].firstElementChild!.getAttribute('tabindex') === '0'
+    )
+    .map((row) => row.querySelector('td')!.textContent)
+  expect(focusable).toEqual(['무기', '칭호', '귀걸이', '크리쳐', '오라'])
+
   Object.assign(detail.equipment.equipment[1], { itemId: null })
   await render(detail)
 
-  const [weaponItem, titleItem] = [...container.querySelectorAll('tbody tr')]
-    .slice(0, 2)
+  const [titleItem, jacketItem] = [...container.querySelectorAll('tbody tr')]
+    .slice(1, 3)
     .map((row) => row.querySelectorAll('td')[1].firstElementChild!)
 
-  expect(weaponItem.getAttribute('tabindex')).toBe('0')
   expect(titleItem.hasAttribute('tabindex')).toBe(false)
 
-  await act(async () => {
-    titleItem.dispatchEvent(new MouseEvent('mouseenter'))
-  })
+  for (const item of [titleItem, jacketItem]) {
+    await act(async () => {
+      item.dispatchEvent(new MouseEvent('mouseenter'))
+    })
+  }
 
   expect(document.querySelector('.tooltip-item')).toBeNull()
+})
+
+it('유일 장비에 focus하면 아이템 정보 tooltip을 연다', async () => {
+  server.use(
+    http.get(ITEM_DETAIL_URL, ({ params }) =>
+      HttpResponse.json(storyItemDetail(String(params.itemId)))
+    )
+  )
+  const detail = characterDetailFixture('dealer')
+  Object.assign(detail.equipment.equipment[12], { exaltedInfo: {} })
+  await render(detail)
+
+  const earringItem = container.querySelectorAll('tbody tr')[12].querySelectorAll('td')[1]
+    .firstElementChild as HTMLElement
+  await act(async () => {
+    earringItem.focus()
+  })
+
+  await vi.waitFor(() =>
+    expect(document.querySelector('.tooltip-item')?.textContent).toContain(
+      '제2형 - 수식, 방어의 운검'
+    )
+  )
 })
