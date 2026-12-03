@@ -1,8 +1,13 @@
 import { queryOptions } from '@tanstack/react-query'
-import { type SetStats, setStatsSchema } from '#entities/ranking/model/set-stats'
+import {
+  type SetStats,
+  setSnapshotStatsSchema,
+  setStatsSchema
+} from '#entities/ranking/model/set-stats'
 import { type SetStatsFilter } from '#entities/ranking/model/ranking-stats'
+import type { SkillStatsJob } from '#entities/ranking/model/skill-stats'
 import { type LoadedResult, useLoadedResult } from '#shared/lib/useLoadedResult'
-import { requestJobStats } from './job-stats-request'
+import { requestJobSnapshotStats, requestJobStats } from './job-stats-request'
 
 function setStatsKey(filter: SetStatsFilter) {
   return [
@@ -27,4 +32,24 @@ export function setStatsQuery(filter: SetStatsFilter) {
 
 export function useSetStats(filter: SetStatsFilter): LoadedResult<SetStats> {
   return useLoadedResult(setStatsKey(filter), () => requestSetStats(filter))
+}
+
+function setStatsSnapshotKey({ jobId, jobGrowId, role }: SkillStatsJob, snapshotDate: string) {
+  return ['set-stats-snapshot', snapshotDate, jobId, jobGrowId, role] as const
+}
+
+function requestSetStatsSnapshot(job: SkillStatsJob, snapshotDate: string): Promise<SetStats> {
+  return requestJobSnapshotStats('/stats/sets', setSnapshotStatsSchema, job, snapshotDate)
+}
+
+export function useSetStatsSnapshot(
+  job: SkillStatsJob,
+  snapshotDate: string,
+  enabled: boolean
+): LoadedResult<SetStats> {
+  return useLoadedResult(
+    setStatsSnapshotKey(job, snapshotDate),
+    () => requestSetStatsSnapshot(job, snapshotDate),
+    { enabled }
+  )
 }
