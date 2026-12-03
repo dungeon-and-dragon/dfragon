@@ -162,9 +162,22 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
     ['15류심 충', '', '62.5%', '62.5%', '0.0%p']
   ])
   expect(tableRows().at(-1)).toEqual(['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p'])
-  expect(container.querySelector('section[aria-label="스킬 채택률"]')?.textContent).toContain(
-    '채택률 = 표본 최고 레벨의 절반 이상 찍은 캐릭터 ÷ 표본 캐릭터'
+
+  const formulaLines = [
+    ...container.querySelectorAll('section[aria-label="스킬 채택률"] .section-title span span')
+  ].map(({ textContent }) => textContent)
+
+  expect(formulaLines).toEqual([
+    '기준 레벨 = 표본 최고 스킬 레벨 / 2 (올림)',
+    '채택률 = 기준 레벨 이상 찍은 캐릭터 / 표본 캐릭터'
+  ])
+
+  const baseLevels = container.querySelectorAll(
+    'section[aria-label="스킬 채택률"] .section-title strong'
   )
+
+  expect([...baseLevels].map(({ textContent }) => textContent)).toEqual(['기준 레벨', '기준 레벨'])
+
   const names = tableRows().map(([name]) => name)
   expect(
     ['스킬 체인', '크리티컬 히트', '백스텝 강화', '도약', '류심'].filter((hiddenName) =>
