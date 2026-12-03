@@ -57,6 +57,7 @@ const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
   { value: 'skill', label: '스킬' },
   { value: 'equipment', label: '장비' }
 ]
+const ADOPTION_FORMULA = '채택률 = 표본 최고 레벨의 절반 이상 찍은 캐릭터 ÷ 표본 캐릭터'
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
@@ -226,7 +227,10 @@ function SkillPatchTable({
 }): React.JSX.Element {
   return (
     <section aria-label="스킬 채택률" className="min-w-0">
-      <h2 className={PATCH_HEADING}>스킬 채택률</h2>
+      <div className={PATCH_HEADING}>
+        <h2>스킬 채택률</h2>
+        <span className="text-xs font-normal text-fg-subtle">{ADOPTION_FORMULA}</span>
+      </div>
       <table className="table">
         <thead>
           <tr>
