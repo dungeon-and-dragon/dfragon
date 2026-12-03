@@ -1,7 +1,7 @@
 export { fameRankingQuery, useFameRanking } from './api/useFameRanking'
 export type { FameRankingPage } from './api/useFameRanking'
-export { itemStatsQuery, useItemStats } from './api/useItemStats'
-export { setStatsQuery, useSetStats } from './api/useSetStats'
+export { itemStatsQuery, useItemStats, useItemStatsSnapshot } from './api/useItemStats'
+export { setStatsQuery, useSetStats, useSetStatsSnapshot } from './api/useSetStats'
 export {
   skillStatsQuery,
   skillStatsQueryKey,

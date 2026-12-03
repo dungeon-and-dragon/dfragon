@@ -5,10 +5,21 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { RANKING_JOBS } from '#entities/character'
 import type { FameRankingFilter } from '#entities/ranking'
+import { ITEM_STATS_URL, itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
+import { SET_STATS_URL } from '#entities/ranking/api/set-stats.handlers'
 import { SKILL_STATS_URL, skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
+import {
+  equipmentPatchAfterItems,
+  equipmentPatchAfterSets,
+  equipmentPatchBeforeItems,
+  equipmentPatchBeforeSets,
+  fewSampleItemStats,
+  fewSampleSetStats
+} from './api/equipment-patch.fixture'
+import { equipmentPatchHandlers } from './api/equipment-patch.handlers'
 import { skillPatchAfterFixture, skillPatchBeforeFixture } from './api/skill-patch.fixture'
 import { skillPatchHandler } from './api/skill-patch.handlers'
 import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
@@ -71,11 +82,15 @@ async function renderLoaded(filter: FameRankingFilter = WEAPON_MASTER_FILTER): P
   await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
 }
 
-function skillSearches(): string[] {
+function searchesOf(statsUrl: string): string[] {
   return requests
-    .filter((url) => url.href.startsWith(SKILL_STATS_URL))
+    .filter((url) => url.href.startsWith(statsUrl))
     .map(({ search }) => search)
     .toSorted()
+}
+
+function skillSearches(): string[] {
+  return searchesOf(SKILL_STATS_URL)
 }
 
 function tableRows(): string[][] {
@@ -250,4 +265,154 @@ it('받는 동안 표와 스킬 개화 상자 자리에 skeleton을 둔다', asy
     '스킬 개화'
   ])
   expect(busy?.querySelectorAll('.skeleton')).toHaveLength(2)
+})
+
+const EQUIPMENT_SNAPSHOTS = equipmentPatchHandlers(
+  { [BEFORE]: equipmentPatchBeforeItems, [AFTER]: equipmentPatchAfterItems },
+  { [BEFORE]: equipmentPatchBeforeSets, [AFTER]: equipmentPatchAfterSets }
+)
+
+async function chooseView(name: string): Promise<void> {
+  const chip = [...container.querySelectorAll('[aria-label="보기"] button')].find(
+    (button) => button.textContent === name
+  ) as HTMLButtonElement
+  await act(async () => chip.click())
+}
+
+async function renderEquipment(filter: FameRankingFilter = WEAPON_MASTER_FILTER): Promise<void> {
+  await render(filter)
+  await chooseView('장비')
+  await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
+}
+
+function equipmentRows(heading: string): string[][] {
+  return [...container.querySelectorAll(`section[aria-label="${heading}"] tbody tr`)].map((row) =>
+    [...row.children].map((cell) => cell.textContent)
+  )
+}
+
+function listRows(heading: string): string[] {
+  return [...container.querySelectorAll(`section[aria-label="${heading}"] li`)].map(
+    (row) => row.textContent
+  )
+}
+
+it('처음에는 스킬 보기이고 장비 통계를 받지 않는다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture }),
+    ...EQUIPMENT_SNAPSHOTS
+  )
+  await renderLoaded()
+
+  const pressed = container.querySelector('[aria-label="보기"] button[aria-pressed="true"]')
+  expect(pressed?.textContent).toBe('스킬')
+  expect(searchesOf(ITEM_STATS_URL)).toEqual([])
+  expect(searchesOf(SET_STATS_URL)).toEqual([])
+})
+
+it('장비 보기를 고르면 고른 전직의 두 날짜 아이템, 세트 통계를 표본 기준 없이 받는다', async () => {
+  const crusader = RANKING_JOBS.find((job) => job.grows.some((grow) => grow.role === 'buffer'))!
+  const buffer = crusader.grows.find((grow) => grow.role === 'buffer')!
+  server.use(skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  await render({ jobId: crusader.jobId, jobGrowId: buffer.jobGrowId, role: 'buffer' })
+  await chooseView('장비')
+
+  const job = `jobId=${crusader.jobId}&jobGrowId=${buffer.jobGrowId}&role=buffer`
+  const expected = [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
+  await vi.waitFor(() => {
+    expect(searchesOf(ITEM_STATS_URL)).toEqual(expected)
+    expect(searchesOf(SET_STATS_URL)).toEqual(expected)
+  })
+})
+
+it('장비 보기는 장비 세트, 서약, 무기 표와 플래티넘 레벨, 묵언의 진의를 보인다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture }),
+    ...EQUIPMENT_SNAPSHOTS
+  )
+  await renderEquipment()
+
+  expect(
+    [...container.querySelectorAll('section[aria-label] > h2')].map((h) => h.textContent)
+  ).toEqual(['장비 세트', '서약', '무기', '플래티넘 레벨', '묵언의 진의'])
+  expect(equipmentRows('장비 세트').slice(0, 2)).toEqual([
+    ['용투장', '', '23.8%', '28.6%', '+4.8%p'],
+    ['황금향', '', '22.3%', '19.5%', '-2.8%p']
+  ])
+  expect(equipmentRows('서약')[0]).toEqual(['용투장', '', '24.0%', '29.0%', '+5.0%p'])
+  expect(equipmentRows('무기').map(([name]) => name)).toEqual([
+    '구속하는 공작의 차원도',
+    '검은 질병의 멸룡검 발뭉',
+    '요도 : 날뛰는 흑혈',
+    '검은 질병의 역작 금인필살도'
+  ])
+  expect(listRows('플래티넘 레벨').slice(0, 2)).toEqual(['30Lv30.3%→26.8%', '75Lv31.1%→35.6%'])
+  expect(listRows('묵언의 진의')).toContain('첫 번째 진의70.2%→66.1%29.8%→33.6%0.0%→0.3%')
+})
+
+it('장비 표의 패치 후 막대는 그 표에서 가장 큰 값을 끝으로 두고 증감 색으로 칠한다', async () => {
+  server.use(skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  await renderEquipment()
+
+  const row = [...container.querySelectorAll('section[aria-label="장비 세트"] tbody tr')].find(
+    (candidate) => candidate.querySelector('th')?.textContent === '용투장'
+  )!
+  const bars = [...row.querySelectorAll<HTMLElement>('[data-chart-mark]')]
+
+  const [beforeWidth, afterWidth] = bars.map((bar) => bar.style.getPropertyValue('--bar-width'))
+  expect(Number.parseFloat(beforeWidth!)).toBeCloseTo(83.2, 1)
+  expect(afterWidth).toBe('100%')
+  expect(bars.map((bar) => bar.firstElementChild?.className.match(BAR_COLOR_CLASS)?.[0])).toEqual([
+    'bg-chart-base',
+    'bg-chart-1'
+  ])
+})
+
+it('장비 통계를 받지 못하면 필터 아래에 받지 못했다고만 보인다', async () => {
+  server.use(itemStatsHandlers.failure, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  await renderEquipment()
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    '장비 통계를 받지 못했습니다.'
+  )
+  expect(container.querySelector('table')).toBeNull()
+})
+
+it('장비 보기에서 한쪽 날짜의 표본이 20명 미만이면 수치를 숨긴다', async () => {
+  server.use(
+    skillPatchHandler({}),
+    ...equipmentPatchHandlers(
+      { [BEFORE]: equipmentPatchBeforeItems, [AFTER]: fewSampleItemStats },
+      { [BEFORE]: equipmentPatchBeforeSets, [AFTER]: fewSampleSetStats }
+    )
+  )
+  await renderEquipment()
+
+  expect(stateText()).toBe('표본이 20명 미만입니다.')
+  expect(container.querySelector('table')).toBeNull()
+})
+
+it('장비 보기에서 패치 후 날짜의 저장분이 없으면 패치 후 통계가 아직 없다고 보인다', async () => {
+  server.use(
+    skillPatchHandler({}),
+    ...equipmentPatchHandlers(
+      { [BEFORE]: equipmentPatchBeforeItems },
+      { [BEFORE]: equipmentPatchBeforeSets }
+    )
+  )
+  await renderEquipment()
+
+  expect(stateText()).toBe('패치 후 통계가 아직 없습니다.')
+})
+
+it('장비 통계를 받는 동안 장비 세트 표와 플래티넘 레벨 자리에 skeleton을 둔다', async () => {
+  server.use(itemStatsHandlers.loading, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  await render(WEAPON_MASTER_FILTER)
+  await chooseView('장비')
+
+  const busy = container.querySelector('[aria-busy="true"]')
+  expect([...(busy?.querySelectorAll('h2') ?? [])].map((heading) => heading.textContent)).toEqual([
+    '장비 세트',
+    '플래티넘 레벨'
+  ])
 })

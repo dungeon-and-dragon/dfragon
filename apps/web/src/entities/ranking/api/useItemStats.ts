@@ -1,8 +1,9 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type ItemStats, itemStatsSchema } from '#entities/ranking/model/item-stats'
 import { type SetStatsFilter } from '#entities/ranking/model/ranking-stats'
+import type { SkillStatsJob } from '#entities/ranking/model/skill-stats'
 import { type LoadedResult, useLoadedResult } from '#shared/lib/useLoadedResult'
-import { requestJobStats } from './job-stats-request'
+import { requestJobSnapshotStats, requestJobStats } from './job-stats-request'
 
 function itemStatsKey(filter: SetStatsFilter) {
   return [
@@ -27,4 +28,24 @@ export function itemStatsQuery(filter: SetStatsFilter) {
 
 export function useItemStats(filter: SetStatsFilter): LoadedResult<ItemStats> {
   return useLoadedResult(itemStatsKey(filter), () => requestItemStats(filter))
+}
+
+function itemStatsSnapshotKey({ jobId, jobGrowId, role }: SkillStatsJob, snapshotDate: string) {
+  return ['item-stats-snapshot', snapshotDate, jobId, jobGrowId, role] as const
+}
+
+function requestItemStatsSnapshot(job: SkillStatsJob, snapshotDate: string): Promise<ItemStats> {
+  return requestJobSnapshotStats('/stats/items', itemStatsSchema, job, snapshotDate)
+}
+
+export function useItemStatsSnapshot(
+  job: SkillStatsJob,
+  snapshotDate: string,
+  enabled: boolean
+): LoadedResult<ItemStats> {
+  return useLoadedResult(
+    itemStatsSnapshotKey(job, snapshotDate),
+    () => requestItemStatsSnapshot(job, snapshotDate),
+    { enabled }
+  )
 }

@@ -246,7 +246,7 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   expect(queryClient.getQueryData(itemStatsKey)).toBeDefined()
 })
 
-it('스킬 채택률 loader는 주소의 전직으로 패치 전과 패치 후 날짜의 스킬 통계를 받아 캐시에 둔다', async () => {
+it('패치 전후 loader는 주소의 전직으로 패치 전과 패치 후 날짜의 스킬 통계를 받아 캐시에 둔다', async () => {
   const { skillPatchHandler } = await import('#pages/stats/api/skill-patch.handlers')
   const { skillPatchBeforeFixture, skillPatchAfterFixture } = await import(
     '#pages/stats/api/skill-patch.fixture'
