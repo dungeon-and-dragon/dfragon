@@ -348,3 +348,33 @@ test('모듈 디렉터리에 index.js가 없으면 진단 code를 남기고 Neop
   assert.deepEqual(neople.requested, [])
   assert.ok(lines.some((line) => JSON.parse(line).code === 'SKILL_RATES_MODULE_UNAVAILABLE'))
 })
+
+test('모듈이 계산 중 오류를 던지면 진단 code를 남기고 skillRates가 null이다', async (t) => {
+  const { details } = dealer()
+  const neople = neopleSkills()
+  const lines: string[] = []
+  const directory = await moduleDirectory(t, {
+    'index.js': `
+export const version = 'index-version'
+
+export function requirements({ jobId }) {
+  return { jobId, skillIds: ['${FIRST_SKILL}'] }
+}
+
+export function calculate() {
+  throw new Error('계산할 수 없는 입력')
+}
+`,
+    'build-info.json': JSON.stringify(SYNTHETIC_BUILD_INFO)
+  })
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, moduleDirectory: directory },
+    writeAccessLog: (line) => lines.push(line)
+  })
+
+  const response = await skillRates(origin, 'first')
+
+  assert.deepEqual(response, { status: 200, body: { skillRates: null } })
+  assert.ok(lines.some((line) => JSON.parse(line).code === 'SKILL_RATES_CALCULATION_FAILED'))
+})
