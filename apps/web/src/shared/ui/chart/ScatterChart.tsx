@@ -211,7 +211,7 @@ function ScatterPlot({
   }
 
   // 확대한 동안 플롯 안을 마우스로 끌거나(점 밖의 빈 곳) 한 손가락으로 끌면 보이는 범위를 옮긴다.
-  // 확대하지 않았을 때와 축 글자 줄의 터치, 핀치 줌은 브라우저에 맡겨 좁은 화면에서도 차트를 가로로 넘긴다.
+  // 확대하지 않았을 때와 축 글자 줄의 터치, 핀치 줌은 브라우저에 맡겨 차트 위에서도 페이지를 스크롤할 수 있게 한다.
   function startPan(event: PointerEvent<HTMLUListElement>): void {
     areaProps.onPointerDown(event)
 
