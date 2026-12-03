@@ -243,7 +243,7 @@ function calculation(
   const reports: [string, Readonly<Record<string, string | number>>][] = []
   const requested: string[] = []
   const targetMinFames: number[] = []
-  const refetchTargetReads: { refetchBefore: Date; limit: number }[] = []
+  const refetchTargetReads: { refetchBefore: Date; topCount: number; limit: number }[] = []
   let engineOpened = 0
   const attempts = new Map<string, number>()
   let calculations = 0
@@ -866,7 +866,7 @@ test('점수 계산 job은 받은 명성 하한으로 대상을 읽고, 받지 �
   assert.equal(job.argsSchema.safeParse({ minFame: '119414' }).success, false)
 })
 
-test('패치 뒤 장비 다시 받기 job은 매시간 돌고, 패치 시각과 2500명 한도로 읽은 대상을 점수 계산처럼 받아 점수, 세트, 이력을 저장한다', async () => {
+test('패치 뒤 장비 다시 받기 job은 매시간 돌고, 패치 시각과 상위 1000명, 2500명 한도로 읽은 대상을 점수 계산처럼 받아 점수, 세트, 이력을 저장한다', async () => {
   const { dependencies, saved, sets, histories, targetMinFames, refetchTargetReads } = calculation(
     [character('a'), character('n')],
     { unscored: ['n'] }
@@ -881,7 +881,7 @@ test('패치 뒤 장비 다시 받기 job은 매시간 돌고, 패치 시각과 
   assert.equal(job.schedule, '0 * * * *')
   assert.deepEqual(job.neopleApi, scoreJob.neopleApi)
   assert.deepEqual(refetchTargetReads, [
-    { refetchBefore: new Date('2026-12-02T20:00:00Z'), limit: 2500 }
+    { refetchBefore: new Date('2026-12-02T20:00:00Z'), topCount: 1000, limit: 2500 }
   ])
   assert.deepEqual(targetMinFames, [])
   assert.deepEqual(saved, [scoreOf('a')])

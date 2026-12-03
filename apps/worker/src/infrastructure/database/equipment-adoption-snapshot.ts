@@ -24,7 +24,7 @@ export class DatabaseEquipmentAdoptionSnapshotRepository
 
   readSample(
     query: JobSkillAdoptionQuery,
-    options: { refetchedFrom?: Date }
+    options: { refetchedFrom?: Date; topCount: number }
   ): Promise<EquipmentAdoptionSample> {
     return readEquipmentAdoptionSample(this.client, query, options)
   }

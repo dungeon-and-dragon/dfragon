@@ -115,6 +115,29 @@ test('활성 표본은 명성 순위를 매긴 뒤 비활성 캐릭터를 빼고
   assert.equal(all.minFame, 250001)
 })
 
+test('topCount를 주면 전직의 명성 상위 그 수까지만 세고, 순위 안의 비활성 캐릭터를 순위 밖 캐릭터로 채우지 않는다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await migratedDatabase(t, 'skill_adoption_snapshot_top_count')
+  const fetchedAt = new Date('2026-12-01T00:00:00Z')
+  const ranked = ['first', 'second-inactive', 'third', 'fourth']
+
+  for (const [index, characterId] of ranked.entries()) {
+    await recordCharacterBasic(client, basic(characterId, 300000 - index))
+    await recordCharacterSkillStyle(client, style(characterId, characterId, fetchedAt))
+  }
+
+  await recordCharacterInactive(client, character('second-inactive'), fetchedAt)
+
+  const top = await readJobSkillAdoption(client, job, { activeOnly: true, topCount: 3 })
+  const all = await readJobSkillAdoption(client, job, { activeOnly: true })
+
+  assert.deepEqual(learnedNames(top), ['first', 'third'])
+  assert.equal(top.sampleSize, 2)
+  assert.equal(top.minFame, 299998)
+  assert.deepEqual(learnedNames(all), ['first', 'fourth', 'third'])
+})
+
 test('받은 시각 범위는 시작 시각의 행을 넣고 끝 시각의 행을 뺀다', {
   skip: port === undefined
 }, async (t) => {
