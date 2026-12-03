@@ -12,6 +12,7 @@ export {
   EVOLUTION_NUMERALS,
   learnableSkillOf,
   learnedSkillRowsOf,
+  sharedSkillNamesOf,
   showsSkillChain,
   skillChainOf,
   skillEvolutionBranchesOf,

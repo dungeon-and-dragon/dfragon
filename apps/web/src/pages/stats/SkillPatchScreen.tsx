@@ -6,6 +6,7 @@ import {
   type SkillWindow,
   type SkillWindowCatalog,
   SkillSprite,
+  sharedSkillNamesOf,
   skillMarkOf,
   skillWindowByPicks,
   useSkillWindowCatalog
@@ -92,7 +93,9 @@ function viewResult(
   }
 
   const hiddenNames = patchHiddenSkillsOf(job.jobId)
-  const board = skillPatchBoardOf(before.value, after.value, skillWindow, hiddenNames)
+  const sharedNames = sharedSkillNamesOf(catalog.value)
+  const hidden = { names: hiddenNames, sharedNames }
+  const board = skillPatchBoardOf(before.value, after.value, skillWindow, hidden)
   const samples = patchSamplesOf(before.value, after.value)
 
   return { status: 'success', value: { board, marks: catalog.value.marks, samples } }
