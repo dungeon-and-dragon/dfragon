@@ -111,17 +111,18 @@ function countsOf(shares: Shares, side: Side, total: number): (readonly [string,
 }
 
 function setStatsOf(side: Side, total: number, computedAt: string): SetStats {
-  const equipmentSets = countsOf(EQUIPMENT_SETS, side, total).map(([setId, count]) => ({
-    setId: setId === '' ? null : setId,
-    name: null,
-    count
-  }))
-  const oathSets = countsOf(OATH_SETS, side, total).map(([name, count], index) => ({
-    setId: name === '' ? null : index + 1,
-    name: name === '' ? null : name,
-    count,
-    options: [{ name: null, count }]
-  }))
+  const equipmentSets = countsOf(EQUIPMENT_SETS, side, total).map(([key, count]) => {
+    const setId = key === '' ? null : key
+
+    return { setId, name: null, count }
+  })
+
+  const oathSets = countsOf(OATH_SETS, side, total).map(([key, count], index) => {
+    const setId = key === '' ? null : index + 1
+    const name = key === '' ? null : key
+
+    return { setId, name, count, options: [{ name: null, count }] }
+  })
 
   return { computedAt, sampleSize: total, equipmentSets, oathSets, combos: [] }
 }
@@ -135,15 +136,22 @@ function itemStatsOf(side: Side, total: number, computedAt: string): ItemStats {
     level: null,
     count
   })
+
   const weapons = WEAPONS.map(([itemId, name, ...counts]) => item(itemId, name, counts[side]))
-  const levelSlots = LEVEL_ITEMS.map(([slotId, items]) => ({
-    slotId,
-    items: items.map(([name, ...counts], index) => item(`${slotId}-${index}`, name, counts[side]))
-  }))
-  const oathUpgrades = OATH_UPGRADES.map((options, index) => ({
-    step: index + 1,
-    options: options.map(([name, ...counts]) => ({ name, count: counts[side] }))
-  })).filter(({ options }) => options.length > 0)
+  const levelSlots = LEVEL_ITEMS.map(([slotId, entries]) => {
+    const items = entries.map(([name, ...counts], index) =>
+      item(`${slotId}-${index}`, name, counts[side])
+    )
+
+    return { slotId, items }
+  })
+
+  const oathUpgrades = OATH_UPGRADES.map((entries, index) => {
+    const step = index + 1
+    const options = entries.map(([name, ...counts]) => ({ name, count: counts[side] }))
+
+    return { step, options }
+  }).filter(({ options }) => options.length > 0)
 
   return {
     computedAt,

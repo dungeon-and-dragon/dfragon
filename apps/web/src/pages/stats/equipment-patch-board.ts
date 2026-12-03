@@ -95,23 +95,23 @@ function patchTableOf(rows: readonly EquipmentPatchRow[]): EquipmentPatchTable {
 }
 
 function equipmentSetsOf({ sets }: EquipmentSnapshot): CountedSide {
-  const counts = sets.equipmentSets.map(({ setId, name, count }) => ({
-    key: String(setId),
-    name: equipmentSetShortName(setId, name),
-    itemId: null,
-    count
-  }))
+  const counts = sets.equipmentSets.map(({ setId, name, count }) => {
+    const key = String(setId)
+    const shortName = equipmentSetShortName(setId, name)
+
+    return { key, name: shortName, itemId: null, count }
+  })
 
   return { counts, total: sets.sampleSize }
 }
 
 function oathSetsOf({ sets }: EquipmentSnapshot): CountedSide {
-  const counts = sets.oathSets.map(({ setId, name, count }) => ({
-    key: String(setId),
-    name: oathSetShortName(name),
-    itemId: null,
-    count
-  }))
+  const counts = sets.oathSets.map(({ setId, name, count }) => {
+    const key = String(setId)
+    const shortName = oathSetShortName(name)
+
+    return { key, name: shortName, itemId: null, count }
+  })
 
   return { counts, total: sets.sampleSize }
 }

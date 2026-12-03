@@ -120,6 +120,7 @@ function equipmentViewResult(
   }
 
   const [beforeItems, beforeSets, afterItems, afterSets] = results
+
   if (
     beforeItems.status !== 'success' ||
     beforeSets.status !== 'success' ||

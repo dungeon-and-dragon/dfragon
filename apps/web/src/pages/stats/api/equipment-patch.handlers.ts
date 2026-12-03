@@ -8,6 +8,7 @@ type ByDate<Stats> = Readonly<Record<string, Stats>>
 
 function snapshotDateOf(request: Request): string {
   const date = new URL(request.url).searchParams.get('snapshotDate')
+
   if (date === null) {
     return ''
   }
