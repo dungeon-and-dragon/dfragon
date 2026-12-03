@@ -1,5 +1,6 @@
 import type {
   CharacterStatsSnapshot,
+  EquipmentAdoptionDateQuery,
   FameRankingFilter,
   ItemAdoption,
   JobSkillAdoptionQuery,
@@ -24,4 +25,6 @@ export interface RankingStatsRepository {
   ): Promise<JobSkillAdoptionSnapshot | null>
   readSetAdoption(query: SetAdoptionQuery): Promise<SetAdoption>
   readItemAdoption(query: SetAdoptionQuery): Promise<ItemAdoption>
+  readSetAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<SetAdoption>
+  readItemAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<ItemAdoption>
 }
