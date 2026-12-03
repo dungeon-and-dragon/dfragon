@@ -322,7 +322,8 @@ test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저
     chain: null,
     fetchedAt
   })
-
+  const read = (limit) =>
+    readSkillStyleRefetchTargets(client, maleCrusader, { refetchBefore: patchedAt, limit })
   const fame = SKILL_STYLE_SAMPLE_MIN_FAME + 10
   const created = {}
 
@@ -340,8 +341,6 @@ test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저
   await recordCharacterSkillStyle(client, style(created.fresh, patchedAt))
   await recordCharacterSkillStyle(client, style(created.inactive, new Date('2026-11-20T00:00:00Z')))
   await recordCharacterInactive(client, created.inactive, at('19T03:00:00'))
-  const read = (limit) =>
-    readSkillStyleRefetchTargets(client, maleCrusader, { refetchBefore: patchedAt, limit })
 
   const all = keysOf(await read(1_000_000))
 
@@ -355,11 +354,11 @@ test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저
       'refetch-order/old'
     ]
   )
+
   const before = all.findIndex((key) => key.startsWith('refetch-order/'))
-  assert.deepEqual(keysOf(await read(before + 2)).slice(before), [
-    'refetch-order/changed',
-    'refetch-order/missing-a'
-  ])
+  const limited = keysOf(await read(before + 2))
+
+  assert.deepEqual(limited.slice(before), ['refetch-order/changed', 'refetch-order/missing-a'])
 })
 
 test('스킬 스타일 수집 대상에서 眞 각성 전 캐릭터를 뺌', {
