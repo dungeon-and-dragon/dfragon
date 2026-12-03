@@ -43,12 +43,14 @@ const OATH_SETS: Shares = [
   ['태고의 페어리 서약', 2.4, 2.7]
 ]
 
-const WEAPONS: readonly (readonly [string, string, number, number])[] = [
-  ['weapon-balmung', '검은 질병의 멸룡검 발뭉', 3620, 2742],
-  ['weapon-dimension', '구속하는 공작의 차원도', 280, 381],
-  ['weapon-black-blood', '요도 : 날뛰는 흑혈', 52, 45],
-  ['weapon-killing-blade', '검은 질병의 역작 금인필살도', 16, 13],
-  ['weapon-first-flash', '첫 섬광', 1, 0]
+// 이름, 등급, 레벨, 패치 전 수, 패치 후 수다. 첫 섬광은 지난 시즌 태초, 피의 한은 75레벨 에픽 무기다.
+const WEAPONS: readonly (readonly [string, string, string, number, number, number])[] = [
+  ['weapon-balmung', '검은 질병의 멸룡검 발뭉', '태초', 115, 3580, 2712],
+  ['weapon-dimension', '구속하는 공작의 차원도', '태초', 115, 280, 381],
+  ['weapon-black-blood', '요도 : 날뛰는 흑혈', '태초', 115, 52, 45],
+  ['weapon-killing-blade', '검은 질병의 역작 금인필살도', '태초', 115, 16, 13],
+  ['weapon-first-flash', '첫 섬광', '태초', 110, 1, 0],
+  ['weapon-blood', '피의 한', '에픽', 75, 40, 30]
 ]
 
 // 부위마다 [이름, 패치 전 수, 패치 후 수]이고, 칭호, 크리쳐, 무기 아바타는 모든 캐릭터가 저장된 것으로 둔다.
@@ -137,7 +139,11 @@ function itemStatsOf(side: Side, total: number, computedAt: string): ItemStats {
     count
   })
 
-  const weapons = WEAPONS.map(([itemId, name, ...counts]) => item(itemId, name, counts[side]))
+  const weapons = WEAPONS.map(([itemId, name, rarity, level, ...counts]) => ({
+    ...item(itemId, name, counts[side]),
+    rarity,
+    level
+  }))
   const levelSlots = LEVEL_ITEMS.map(([slotId, entries]) => {
     const items = entries.map(([name, ...counts], index) =>
       item(`${slotId}-${index}`, name, counts[side])

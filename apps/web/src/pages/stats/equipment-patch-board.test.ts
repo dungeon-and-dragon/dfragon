@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { type ItemStats, type SetStats, TITLE_SLOT, WEAPON_SLOT } from '#entities/ranking'
+import {
+  type ItemCount,
+  type ItemStats,
+  type SetStats,
+  TITLE_SLOT,
+  WEAPON_SLOT
+} from '#entities/ranking'
 import { emptyItemStats, emptySetStats } from './api/equipment-patch.fixture'
 import { type EquipmentSnapshot, equipmentPatchBoardOf } from './equipment-patch-board'
 
@@ -9,9 +15,18 @@ const DRAGON = 'b92ca7784123b5fea9cea40144925194'
 const GOLD = '7f788a703a87d783079b41d0fe6448c9'
 
 type Counts = readonly (readonly [string, number])[]
+type WeaponCounts = readonly (
+  | readonly [string, number]
+  | readonly [string, number, Partial<ItemCount>]
+)[]
 
-function item(itemId: string, name: string, count: number) {
+function item(itemId: string, name: string, count: number): ItemCount {
   return { itemId, name, typeDetail: null, rarity: null, level: null, count }
+}
+
+// 따로 적지 않은 무기는 이번 시즌 태초 무기다.
+function weapon([name, count, overrides = {}]: WeaponCounts[number]) {
+  return { ...item(name, name, count), typeDetail: '도', rarity: '태초', level: 115, ...overrides }
 }
 
 function snapshot(
@@ -23,7 +38,7 @@ function snapshot(
     oathUpgrades = []
   }: {
     equipmentSets?: Counts
-    weapons?: Counts
+    weapons?: WeaponCounts
     titles?: Counts
     oathUpgrades?: ItemStats['oathUpgrades']
   }
@@ -47,7 +62,7 @@ function snapshot(
     computedAt: COMPUTED_AT,
     sampleSize,
     slots: [
-      { slotId: WEAPON_SLOT, items: weapons.map(([name, count]) => item(name, name, count)) },
+      { slotId: WEAPON_SLOT, items: weapons.map(weapon) },
       { slotId: TITLE_SLOT, items: titles.map(([name, count]) => item(name, name, count)) }
     ],
     oathUpgrades
@@ -129,6 +144,25 @@ describe('장비 세트, 서약, 무기 표', () => {
     const { weapons } = ratesOf(before, after)
 
     expect(weapons.rows.map(({ name }) => name)).toEqual(['발뭉'])
+  })
+
+  it('무기는 이번 시즌 태초 무기만 두고, 접두사만 다른 무기를 한 행으로 합쳐 접두사 없는 무기가 한쪽 날짜에만 있어도 두 날짜를 잇는다', () => {
+    const before = snapshot(1000, {
+      weapons: [
+        ['요도', 200],
+        ['억압 - 요도', 100],
+        ['검은 질병의 요도', 50],
+        ['피의 한', 300, { rarity: '에픽', level: 75 }],
+        ['첫 섬광', 200, { level: 110 }]
+      ]
+    })
+    const after = snapshot(1000, { weapons: [['억압 - 요도', 400]] })
+
+    const { weapons } = ratesOf(before, after)
+
+    expect(weapons.rows.map(({ name, before, after }) => [name, before, after])).toEqual([
+      ['요도', 35, 40]
+    ])
   })
 })
 
