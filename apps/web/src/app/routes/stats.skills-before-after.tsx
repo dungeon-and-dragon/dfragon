@@ -1,7 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { prefetchOnServer } from '#app/prefetch-on-server'
 import { skillStatsSnapshotQuery } from '#entities/ranking'
-import { SKILL_PATCH_DATES, SkillPatchPage, skillStatsGrowOf } from '#pages/stats'
+import {
+  patchSkillVisibilityQuery,
+  SKILL_PATCH_DATES,
+  SkillPatchPage,
+  skillStatsGrowOf
+} from '#pages/stats'
 import { parseJobStatsSearch } from '#widgets/ranking-filter'
 import { pageHead } from '#shared/lib/page-head'
 
@@ -14,10 +19,12 @@ export const Route = createFileRoute('/stats/skills-before-after')({
     const { statsJob } = skillStatsGrowOf(deps)
     const beforeStats = skillStatsSnapshotQuery(statsJob, SKILL_PATCH_DATES.before)
     const afterStats = skillStatsSnapshotQuery(statsJob, SKILL_PATCH_DATES.after)
+    const visibility = patchSkillVisibilityQuery(statsJob)
 
     await Promise.all([
       prefetchOnServer(queryClient, beforeStats),
-      prefetchOnServer(queryClient, afterStats)
+      prefetchOnServer(queryClient, afterStats),
+      prefetchOnServer(queryClient, visibility)
     ])
   },
   component: SkillPatchPage

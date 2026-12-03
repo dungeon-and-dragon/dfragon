@@ -16,7 +16,7 @@ import {
 } from './api/equipment-patch.fixture'
 import { equipmentPatchHandlers } from './api/equipment-patch.handlers'
 import { skillPatchAfterFixture, skillPatchBeforeFixture } from './api/skill-patch.fixture'
-import { skillPatchHandler } from './api/skill-patch.handlers'
+import { patchSkillVisibilityHandler, skillPatchHandler } from './api/skill-patch.handlers'
 import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import { SKILL_PATCH_DATES } from './skill-patch-board'
 import { SkillPatchScreen } from './SkillPatchScreen'
@@ -32,7 +32,10 @@ type Story = StoryObj<typeof meta>
 
 const FIRST_FILTER: FameRankingFilter = {}
 
-const catalogHandlers = skillWindowHandlers([skillStatsCatalogFixture])
+const catalogHandlers = [
+  ...skillWindowHandlers([skillStatsCatalogFixture]),
+  patchSkillVisibilityHandler({ hidden: [], shown: [] })
+]
 
 function ignoreFilterChange(): void {}
 

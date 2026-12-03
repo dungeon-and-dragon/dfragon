@@ -8,6 +8,7 @@ import type {
   JobSkillAdoption,
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
+  PatchSkillGrow,
   SetAdoption,
   RankedStoredCharacter,
   SetAdoptionQuery,
@@ -108,7 +109,8 @@ const unusedReader: RankingStatsRepository = {
   readSetAdoption: async () => assert.fail('세트 선택 수를 읽으면 안 된다'),
   readItemAdoption: async () => assert.fail('아이템 선택 수를 읽으면 안 된다'),
   readSetAdoptionDateSnapshot: async () => assert.fail('날짜별 세트 선택 수를 읽으면 안 된다'),
-  readItemAdoptionDateSnapshot: async () => assert.fail('날짜별 아이템 선택 수를 읽으면 안 된다')
+  readItemAdoptionDateSnapshot: async () => assert.fail('날짜별 아이템 선택 수를 읽으면 안 된다'),
+  readPatchSkillVisibility: async () => assert.fail('패치 스킬 노출 설정을 읽으면 안 된다')
 }
 
 // 필터를 넘기는지 보는 테스트가 빈 결과로 끝나지 않게 한 페이지만큼 있다고 센다.
@@ -1174,6 +1176,70 @@ test('DB 설정이 없는 API는 표본 0인 빈 스킬 채택률과 computedAt 
         }
       }
     )
+  } finally {
+    await app.close()
+  }
+})
+
+test('패치 스킬 노출 설정은 요청마다 그 전직의 저장분을 읽어 숨김, 노출 목록을 캐시하지 않게 준다', async () => {
+  const reads: PatchSkillGrow[] = []
+  let hidden = ['합성 숨김 스킬']
+  const { app, origin } = await listen({
+    ...unusedReader,
+    readPatchSkillVisibility: async (grow) => {
+      reads.push(grow)
+
+      return { hidden, shown: ['합성 노출 스킬'] }
+    }
+  })
+
+  try {
+    const url = new URL(`/stats/skills/patch-visibility?${maleCrusaderQuery}`, origin)
+    const grow = { jobId: malePriestJobId, jobGrowId: crusaderGrowId }
+
+    const first = await fetch(url)
+    hidden = []
+    const next = await getJson(origin, url.pathname + url.search)
+
+    assert.equal(first.status, 200)
+    assert.equal(first.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await first.json(), { hidden: ['합성 숨김 스킬'], shown: ['합성 노출 스킬'] })
+    assert.deepEqual(next, { status: 200, body: { hidden: [], shown: ['합성 노출 스킬'] } })
+    assert.deepEqual(reads, [grow, grow])
+  } finally {
+    await app.close()
+  }
+})
+
+test('패치 스킬 노출 설정은 빈 값, 중복 query와 빠진 jobId, jobGrowId를 400으로 거절한다', async () => {
+  const { app, origin } = await listen(unusedReader)
+
+  try {
+    for (const query of [
+      `jobGrowId=${crusaderGrowId}`,
+      `jobId=${malePriestJobId}`,
+      `jobId=&jobGrowId=${crusaderGrowId}`,
+      `jobId=${malePriestJobId}&jobGrowId=`,
+      `jobId=${malePriestJobId}&jobId=${femalePriestJobId}&jobGrowId=${crusaderGrowId}`,
+      `${maleCrusaderQuery}&jobGrowId=${crusaderGrowId}`
+    ]) {
+      const { status, body } = await getJson(origin, `/stats/skills/patch-visibility?${query}`)
+      assert.equal(status, 400, query)
+      assert.equal(body.error.code, 'INVALID_CHARACTER_QUERY', query)
+    }
+  } finally {
+    await app.close()
+  }
+})
+
+test('DB 설정이 없는 API는 빈 패치 스킬 노출 설정을 준다', async () => {
+  const { app, origin } = await listen()
+
+  try {
+    assert.deepEqual(await getJson(origin, `/stats/skills/patch-visibility?${maleCrusaderQuery}`), {
+      status: 200,
+      body: { hidden: [], shown: [] }
+    })
   } finally {
     await app.close()
   }
