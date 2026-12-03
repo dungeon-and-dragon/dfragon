@@ -438,6 +438,20 @@ describe('버프 강화 스킬 아이콘', () => {
   })
 })
 
+describe('스킬 묶음 schema의 이름', () => {
+  it('스킬 이름의 앞뒤 공백을 뗀다', () => {
+    const parsed = skillWindowJobSchema.parse({
+      jobId: 'lancer',
+      jobName: '마창사',
+      sprite: 'sprites/lancer.png',
+      advancements: [],
+      skills: { '131': skill('어비셜 인베이더 ', 95) }
+    })
+
+    expect(parsed.skills['131']?.name).toBe('어비셜 인베이더')
+  })
+})
+
 describe('스킬 묶음 schema의 sp', () => {
   function jobWith(skillExtra: Record<string, unknown>) {
     return {
