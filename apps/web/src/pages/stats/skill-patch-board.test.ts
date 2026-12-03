@@ -9,7 +9,7 @@ import {
   skillPatchBeforeFixture
 } from './api/skill-patch.fixture'
 import { SKILL_STATS_GROW, skillStatsCatalogFixture } from './api/skill-stats.fixture'
-import { patchHiddenSkillsOf, skillPatchBoardOf } from './skill-patch-board'
+import { type PatchHiddenSkills, patchHiddenSkillsOf, skillPatchBoardOf } from './skill-patch-board'
 
 const skillWindow: SkillWindow = skillWindowByPicks(
   skillStatsCatalogFixture,
@@ -18,7 +18,11 @@ const skillWindow: SkillWindow = skillWindowByPicks(
 )!
 
 const SWORDMAN = RANKING_JOBS.find((job) => job.name === '귀검사(남)')!
-const ONLY_SKILL_CHAIN: ReadonlySet<string> = new Set(['스킬 체인'])
+const NO_SHARED: ReadonlySet<string> = new Set()
+const ONLY_SKILL_CHAIN: PatchHiddenSkills = {
+  names: new Set(['스킬 체인']),
+  sharedNames: NO_SHARED
+}
 
 function ratesOf(before: SkillStats, after: SkillStats, hiddenNames = ONLY_SKILL_CHAIN) {
   const board = skillPatchBoardOf(before, after, skillWindow, hiddenNames)
@@ -45,17 +49,49 @@ describe('스킬 채택률 표', () => {
   })
 
   it('숨길 이름의 스킬은 표에서만 빼고 스킬 개화 상자에는 남긴다', () => {
-    const { skills, evolutions } = ratesOf(
-      skillPatchBeforeFixture,
-      skillPatchAfterFixture,
-      new Set(['크리티컬 히트', '발도'])
-    )
+    const { skills, evolutions } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture, {
+      names: new Set(['크리티컬 히트', '발도']),
+      sharedNames: NO_SHARED
+    })
     const names = skills.map(({ name }) => name)
 
     expect(names).not.toContain('크리티컬 히트')
     expect(names).not.toContain('발도')
     expect(names).toContain('맹룡단공참')
     expect(evolutions.map(({ name }) => name)).toContain('발도')
+  })
+
+  it('공용 스킬은 두 날짜 모두 레벨 1로만 찍었을 때 빼고, 한쪽이라도 레벨을 올렸으면 남긴다', () => {
+    const { skills } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture, {
+      names: new Set(),
+      sharedNames: new Set(['도약', '발도', '환영검무'])
+    })
+    const names = skills.map(({ name }) => name)
+
+    expect(names).not.toContain('도약')
+    expect(names).toContain('발도')
+    expect(names).toContain('환영검무')
+  })
+
+  it('공용 스킬을 한 날짜에 레벨 1로 찍고 다른 날짜에 올렸으면 남기고, 한쪽에만 레벨 1로 있으면 뺀다', () => {
+    const sample = { ...emptySkillStats, computedAt: '2026-12-03T07:30:00.000Z', sampleSize: 100 }
+    const before: SkillStats = {
+      ...sample,
+      skills: [{ name: '귀참', learned: 100, levels: [[1, 100]] }]
+    }
+    const after: SkillStats = {
+      ...sample,
+      skills: [
+        { name: '귀참', learned: 100, levels: [[20, 100]] },
+        { name: '열파참', learned: 100, levels: [[1, 100]] }
+      ]
+    }
+    const { skills } = ratesOf(before, after, {
+      names: new Set(),
+      sharedNames: new Set(['귀참', '열파참'])
+    })
+
+    expect(skills.map(({ name }) => name)).toEqual(['귀참'])
   })
 
   it('한쪽 날짜에만 있는 스킬은 없는 쪽 레벨을 비우고, 가장 많이 찍은 레벨이 같은 수면 높은 레벨을 고른다', () => {

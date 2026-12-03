@@ -114,6 +114,18 @@ function advancementOf(job: SkillWindowJob, jobGrowName: string): CatalogAdvance
   )
 }
 
+// 전직 전 배치의 스킬은 모든 전직이 함께 배우는 공용 스킬이다. 배치가 하나뿐인 직업은 전직 전 배치가 곧 전직의 배치라 공용 스킬을 가르지 않는다.
+export function sharedSkillNamesOf({ job }: SkillWindowCatalog): ReadonlySet<string> {
+  if (SINGLE_TREE_JOB_NAMES.has(job.jobName)) {
+    return new Set()
+  }
+
+  const baseSlots =
+    job.advancements.find(({ growtype }) => growtype === BEFORE_ADVANCEMENT_GROWTYPE)?.slots ?? []
+
+  return new Set(baseSlots.flatMap(({ skillId }) => job.skills[skillId]?.name ?? []))
+}
+
 function mostCommonLevel(levels: readonly number[]): number | null {
   const counts = new Map<number, number>()
   for (const level of levels) {
