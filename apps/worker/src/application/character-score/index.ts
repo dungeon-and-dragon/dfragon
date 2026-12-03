@@ -3,4 +3,4 @@ export {
   ScoreCalculationService,
   createScoreCalculationJob
 } from './calculation-job.js'
-export { createEquipmentRefetchJob } from './equipment-refetch.js'
+export { EquipmentRefetchService, createEquipmentRefetchJob } from './equipment-refetch.js'

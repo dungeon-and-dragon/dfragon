@@ -19,7 +19,6 @@ import {
   UNAVAILABLE_PAUSE_MS,
   createScoreCalculationJob
 } from '../src/application/character-score/calculation-job.js'
-import { createEquipmentRefetchJob } from '../src/application/character-score/equipment-refetch.js'
 import type {
   ScoreCalculationPorts,
   ScoreEngineHandle
@@ -243,7 +242,6 @@ function calculation(
   const reports: [string, Readonly<Record<string, string | number>>][] = []
   const requested: string[] = []
   const targetMinFames: number[] = []
-  const refetchTargetReads: { refetchBefore: Date; topCount: number; limit: number }[] = []
   let engineOpened = 0
   const attempts = new Map<string, number>()
   let calculations = 0
@@ -288,11 +286,6 @@ function calculation(
     store: {
       readTargets: async (minFame) => {
         targetMinFames.push(minFame)
-
-        return [...targets]
-      },
-      readRefetchTargets: async (refetchOptions) => {
-        refetchTargetReads.push(refetchOptions)
 
         return [...targets]
       },
@@ -365,7 +358,6 @@ function calculation(
     reports,
     requested,
     targetMinFames,
-    refetchTargetReads,
     engineOpenCount: () => engineOpened,
     isEngineClosed: () => engineClosed
   }
@@ -708,7 +700,6 @@ async function calculateFixture(
   const summary = await calculateScores({
     store: {
       readTargets: async () => [target],
-      readRefetchTargets: async () => [],
       readLastFinishedRun: async () => undefined,
       recordScore: async (score) => {
         saved.push(score)
@@ -864,74 +855,6 @@ test('점수 계산 job은 받은 명성 하한으로 대상을 읽고, 받지 �
   assert.equal(job.argsSchema.safeParse({ minFame: 0 }).success, false)
   assert.equal(job.argsSchema.safeParse({ minFame: 119_414.5 }).success, false)
   assert.equal(job.argsSchema.safeParse({ minFame: '119414' }).success, false)
-})
-
-test('패치 뒤 장비 다시 받기 job은 매시간 돌고, 패치 시각과 상위 1000명, 2500명 한도로 읽은 대상을 점수 계산처럼 받아 점수, 세트, 이력을 저장한다', async () => {
-  const { dependencies, saved, sets, histories, targetMinFames, refetchTargetReads } = calculation(
-    [character('a'), character('n')],
-    { unscored: ['n'] }
-  )
-  const { store, reportProgress: _progress, ...ports } = dependencies
-  const job = createEquipmentRefetchJob(new ScoreCalculationService(store, ports))
-  const scoreJob = createScoreCalculationJob(new ScoreCalculationService(store, ports))
-
-  const summary = await job.run(job.argsSchema.parse({}), { reportProgress: () => undefined })
-
-  assert.equal(job.name, 'equipment-refetch')
-  assert.equal(job.schedule, '0 * * * *')
-  assert.deepEqual(job.neopleApi, scoreJob.neopleApi)
-  assert.deepEqual(refetchTargetReads, [
-    { refetchBefore: new Date('2026-12-02T20:00:00Z'), topCount: 1000, limit: 2500 }
-  ])
-  assert.deepEqual(targetMinFames, [])
-  assert.deepEqual(saved, [scoreOf('a')])
-  assert.deepEqual(
-    sets
-      .map(({ characterId, fetchedAt }) => [characterId, fetchedAt])
-      .toSorted(([left], [right]) => String(left).localeCompare(String(right))),
-    [
-      ['a', NOW],
-      ['n', NOW]
-    ]
-  )
-  assert.deepEqual(
-    histories
-      .map(({ characterId, observedAt }) => [characterId, observedAt])
-      .toSorted(([left], [right]) => String(left).localeCompare(String(right))),
-    [
-      ['a', NOW],
-      ['n', NOW]
-    ]
-  )
-  assert.deepEqual(summary, {
-    characters: 2,
-    resumedAt: 0,
-    saved: 1,
-    skipped: 1,
-    historySaved: 2,
-    historyFailed: 0,
-    requests: 22
-  })
-})
-
-test('패치 뒤 장비 다시 받기 job은 대상이 없으면 점수 엔진과 Neople을 열지 않고 끝난다', async () => {
-  const { dependencies, requested, engineOpenCount } = calculation([], { engine: 'missing' })
-  const { store, reportProgress: _progress, ...ports } = dependencies
-  const job = createEquipmentRefetchJob(new ScoreCalculationService(store, ports))
-
-  const summary = await job.run(job.argsSchema.parse({}), { reportProgress: () => undefined })
-
-  assert.deepEqual(summary, {
-    characters: 0,
-    resumedAt: 0,
-    saved: 0,
-    skipped: 0,
-    historySaved: 0,
-    historyFailed: 0,
-    requests: 0
-  })
-  assert.equal(engineOpenCount(), 0)
-  assert.deepEqual(requested, [])
 })
 
 test('점수 계산 저장은 Neople 동시 요청 수만큼 캐릭터를 함께 저장해도 전용 pool 크기만큼만 쿼리를 함께 보냄', async () => {
