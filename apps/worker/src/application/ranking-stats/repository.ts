@@ -1,4 +1,5 @@
 import type {
+  CharacterSkillStyleHistorySource,
   CharacterSkillStyleInput,
   CharacterStats,
   CharacterStatsSnapshot,
@@ -11,6 +12,7 @@ import type {
   SetAdoptionReplacement,
   SkillAdoptionDateSnapshots,
   SkillAdoptionSampleFilter,
+  SkillAdoptionStyle,
   SkillStyleChainBackfillKey,
   SkillStyleChainBackfillRow,
   SkillStyleSampleCharacter,
@@ -57,4 +59,20 @@ export interface EquipmentAdoptionSnapshotRepository {
     options: { observedBefore?: Date }
   ): Promise<EquipmentAdoptionSections[]>
   replaceSnapshots(snapshots: EquipmentAdoptionDateSnapshots): Promise<void>
+}
+
+export interface SkillAdoptionHistorySnapshotRepository {
+  readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
+  readSample(
+    query: JobSkillAdoptionQuery,
+    options: { topCount: number }
+  ): Promise<EquipmentAdoptionSample>
+  readSources(
+    characters: readonly SkillStyleSampleCharacter[],
+    options: { observedBefore: Date }
+  ): Promise<CharacterSkillStyleHistorySource[]>
+  readAdoptionOfStyles(
+    styles: readonly SkillAdoptionStyle[]
+  ): Promise<Omit<JobSkillAdoption, 'minFame'>>
+  replaceSnapshots(snapshots: SkillAdoptionDateSnapshots): Promise<void>
 }

@@ -5,7 +5,10 @@ import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
   createDatabaseClient,
   readJobSkillAdoption,
+  readSkillAdoptionOfStyles,
+  readSkillStyleHistorySources,
   recordCharacterBasic,
+  recordCharacterHistory,
   recordCharacterInactive,
   recordCharacterSkillStyle,
   replaceSkillAdoptionDateSnapshots
@@ -161,6 +164,121 @@ test('받은 시각 범위는 시작 시각의 행을 넣고 끝 시각의 행�
   assert.deepEqual(learnedNames(beforePatch), ['before-patch'])
   assert.deepEqual(learnedNames(afterPatch), ['after-patch', 'at-patch'])
   assert.deepEqual(learnedNames(all), ['after-patch', 'at-patch', 'before-patch'])
+})
+
+test('스킬 스타일 값을 직접 주어 센 채택 수는 같은 값을 저장한 행을 센 채택 수와 같다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await migratedDatabase(t, 'skill_adoption_of_styles')
+  const fetchedAt = new Date('2026-12-01T00:00:00Z')
+  const styles = [
+    {
+      skills: [
+        { name: '발도', level: 20 },
+        { name: '류심', level: 1 }
+      ],
+      evolutions: [{ name: '발도', type: 1 }],
+      enhancements: [{ name: '발도', type: 2 }],
+      chain: ['발도', null, '류심', null]
+    },
+    {
+      skills: [{ name: '발도', level: 13 }],
+      evolutions: [{ name: '발도', type: 2 }],
+      enhancements: [],
+      chain: [null, null, null, null]
+    },
+    { skills: [{ name: '류심', level: 1 }], evolutions: [], enhancements: [], chain: null }
+  ]
+
+  for (const [index, fields] of styles.entries()) {
+    const characterId = `style-${index}`
+
+    await recordCharacterBasic(client, basic(characterId, 300000 - index))
+    await recordCharacterSkillStyle(client, {
+      ...character(characterId),
+      ...job,
+      ...fields,
+      fetchedAt
+    })
+  }
+
+  const { minFame, ...stored } = await readJobSkillAdoption(client, job)
+  const given = await readSkillAdoptionOfStyles(client, styles)
+  const none = await readSkillAdoptionOfStyles(client, [])
+
+  assert.equal(minFame, 299998)
+  assert.deepEqual(given, stored)
+  assert.deepEqual(given.skills, [
+    { name: '류심', learned: 2, levels: [[1, 2]] },
+    {
+      name: '발도',
+      learned: 2,
+      levels: [
+        [13, 1],
+        [20, 1]
+      ]
+    }
+  ])
+  assert.deepEqual(given.evolutions, [{ name: '발도', type1: 1, type2: 1 }])
+  assert.deepEqual(given.enhancements, [{ name: '발도', type1: 0, type2: 1 }])
+  assert.equal(given.sampleSize, 3)
+  assert.equal(given.chainSampleSize, 2)
+  assert.deepEqual(given.chains, [{ skills: ['발도', null, '류심', null], count: 1 }])
+  assert.deepEqual(none, {
+    sampleSize: 0,
+    skills: [],
+    evolutions: [],
+    enhancements: [],
+    chainSampleSize: 0,
+    chains: []
+  })
+})
+
+test('스킬 스타일 이력 원문은 기준 시각보다 이르게 받은 가장 새 원문과 그때의 전직을 읽고, 그런 원문이 없는 캐릭터는 뺀다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await migratedDatabase(t, 'skill_style_history_sources')
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const previousJob = { jobId: job.jobId, jobGrowId: 'synthetic-previous-grow' }
+  const bodyOf = (name) => ({ skill: { style: { active: [{ name }], passive: [] } } })
+  const record = (characterId, observedAt, name, recordedJob = job) =>
+    recordCharacterHistory(client, {
+      ...character(characterId),
+      observedAt,
+      basic: { ...basic(characterId, 250000), ...recordedJob },
+      sections: { skill_style: bodyOf(name) },
+      score: null
+    })
+
+  for (const characterId of ['changed', 'late', 'job-changed']) {
+    await recordCharacterBasic(client, basic(characterId, 250000))
+  }
+
+  await record('changed', new Date('2026-11-20T00:00:00Z'), 'old')
+  await record('changed', new Date('2026-12-03T04:59:59.999+09:00'), 'pre')
+  await record('changed', patchedAt, 'patched')
+  await record('late', patchedAt, 'patched')
+  await record('job-changed', new Date('2026-11-20T00:00:00Z'), 'previous', previousJob)
+  await record('job-changed', new Date('2026-12-09T00:00:00Z'), 'current')
+
+  const sources = await readSkillStyleHistorySources(
+    client,
+    ['changed', 'late', 'job-changed', 'no-history'].map(character),
+    { observedBefore: patchedAt }
+  )
+
+  assert.deepEqual(
+    sources.map(({ characterId, jobGrowId, observedAt, body }) => [
+      characterId,
+      jobGrowId,
+      observedAt.toISOString(),
+      body.skill.style.active[0].name
+    ]),
+    [
+      ['changed', job.jobGrowId, '2026-12-02T19:59:59.999Z', 'pre'],
+      ['job-changed', previousJob.jobGrowId, '2026-11-20T00:00:00.000Z', 'previous']
+    ]
+  )
 })
 
 test('같은 날짜로 다시 저장하면 그 날짜의 행만 새 값으로 바꾸고 다른 날짜는 그대로 둔다', {

@@ -151,6 +151,49 @@ export async function readSkillStyleChainBackfillPage(
   return rows.map(toBackfillRow)
 }
 
+export type CharacterSkillStyleHistorySource = SkillStyleChainBackfillKey & {
+  observedAt: Date
+  /** 원문을 받을 때의 전직이다. 그때의 기본 정보 이력에 전직이 없으면 null이다. */
+  jobId: string | null
+  jobGrowId: string | null
+  body: Readonly<Record<string, unknown>>
+}
+
+// observedBefore보다 이르게 받은 가장 새 스킬 스타일 원문을 캐릭터마다 읽는다. 그런 원문이 없는 캐릭터는 돌려주지 않는다.
+// 이력 원문에는 캐릭터 헤더가 빠져 있어, 원문을 받은 시각에 저장된 기본 정보 이력 행에서 그때의 전직을 읽는다.
+export async function readSkillStyleHistorySources(
+  client: DatabaseClient,
+  characters: readonly SkillStyleChainBackfillKey[],
+  { observedBefore }: { observedBefore: Date }
+): Promise<CharacterSkillStyleHistorySource[]> {
+  const serverIds = characters.map(({ serverId }) => serverId)
+  const characterIds = characters.map(({ characterId }) => characterId)
+
+  return client.$queryRaw<CharacterSkillStyleHistorySource[]>`
+    SELECT target.server_id AS "serverId", target.character_id AS "characterId",
+      source.observed_at AS "observedAt", source.data AS body,
+      basic.job_id AS "jobId", basic.job_grow_id AS "jobGrowId"
+    FROM unnest(${serverIds}::text[], ${characterIds}::text[]) AS target(server_id, character_id)
+    JOIN LATERAL (
+      SELECT history.observed_at, history.data
+      FROM character_section_history history
+      WHERE history.server_id = target.server_id AND history.character_id = target.character_id
+        AND history.section = 'skill_style'
+        AND history.observed_at < ${observedBefore}
+      ORDER BY history.observed_at DESC
+      LIMIT 1
+    ) source ON true
+    LEFT JOIN LATERAL (
+      SELECT history.job_id, history.job_grow_id
+      FROM character_basic_history history
+      WHERE history.server_id = target.server_id AND history.character_id = target.character_id
+        AND history.observed_at <= source.observed_at
+      ORDER BY history.observed_at DESC
+      LIMIT 1
+    ) basic ON true
+    ORDER BY 1, 2`
+}
+
 // 읽은 뒤 상세 조회가 체인을 저장했거나 전직이 바뀐 행은 원문보다 새 값이므로 덮지 않는다.
 export async function fillCharacterSkillStyleChain(
   client: DatabaseClient,
