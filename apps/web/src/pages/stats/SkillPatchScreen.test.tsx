@@ -180,20 +180,20 @@ it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 �
   expect(colorsOf('차지 크래시')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
 })
 
-it('스킬 개화, 스킬 강화 상자는 두 갈래마다 패치 전과 패치 후 비율을 보인다', async () => {
+it('스킬 개화, 스킬 강화 상자는 스킬마다 습득 레벨을, 두 갈래마다 패치 전과 패치 후 비율을 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
   await renderLoaded()
 
   expect(upgradeRows('스킬 개화')).toEqual([
-    '발도55.6%→50.0%27.8%→50.0%',
-    '맹룡단공참46.7%→0.0%43.3%→0.0%',
-    '환영검무0.0%→60.0%0.0%→40.0%'
+    '25발도55.6%→50.0%27.8%→50.0%',
+    '35맹룡단공참46.7%→0.0%43.3%→0.0%',
+    '35환영검무0.0%→60.0%0.0%→40.0%'
   ])
   expect(upgradeRows('스킬 강화')).toEqual([
-    '차지 크래시33.3%→33.3%53.3%→53.3%',
-    '맹룡단공참46.7%→0.0%43.3%→0.0%'
+    '25차지 크래시33.3%→33.3%53.3%→53.3%',
+    '35맹룡단공참46.7%→0.0%43.3%→0.0%'
   ])
 })
 
@@ -206,7 +206,7 @@ it('스킬 개화, 스킬 강화 상자의 패치 후 값은 늘면 1번 색, �
   const afterColorsOf = (heading: string, name: string) => {
     const rows = [...container.querySelectorAll(`section[aria-label="${heading}"] li`)]
     const row = rows.find((item) => item.querySelector(`[aria-label="${name}"]`) !== null)
-    const afters = [...(row?.querySelectorAll('.num:last-child') ?? [])]
+    const afters = [...(row?.lastElementChild?.querySelectorAll('.num:last-child') ?? [])]
 
     return afters.map((after) => after.className.match(TEXT_CLASS)?.at(-1))
   }

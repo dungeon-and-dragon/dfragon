@@ -36,6 +36,7 @@ export type UpgradeRateChange = Readonly<{ before: number; after: number; trend:
 export type SkillPatchUpgrade = Readonly<{
   name: string
   icon: SkillIconImage | null
+  requiredLevel: number | null
   rates: readonly [UpgradeRateChange, UpgradeRateChange]
 }>
 
@@ -154,9 +155,10 @@ function upgradeRowsOf(
     ] as const
     const placed = icons.get(name)
     const icon = placed?.icon ?? null
+    const requiredLevel = placed?.requiredLevel ?? null
     const order = placed?.order ?? Number.POSITIVE_INFINITY
 
-    return { row: { name, icon, rates }, order }
+    return { row: { name, icon, requiredLevel, rates }, order }
   })
 
   return rows.toSorted((left, right) => left.order - right.order).map(({ row }) => row)
