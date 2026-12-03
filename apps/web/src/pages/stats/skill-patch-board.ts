@@ -23,7 +23,19 @@ const HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = patchHid
 // 전직마다 저장소 소유자가 따로 빼라고 한 스킬이다. 같은 jobGrowId가 다른 직업에도 있어 jobId와 함께 키로 쓴다.
 const GROW_HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = {
   // 귀검사(남) 소울브링어: 고어 크로스(저장소 소유자 요청 2026-12-04)
-  '41f1cdc2ff58bb5fdc287be0db2a8df3/618326026de1a1f1cfba5dbd0b8396e7': ['고어 크로스']
+  '41f1cdc2ff58bb5fdc287be0db2a8df3/618326026de1a1f1cfba5dbd0b8396e7': ['고어 크로스'],
+  // 다크나이트: 광검 사용 가능(저장소 소유자 요청 2026-12-04)
+  '17e417b31686389eebff6d754c3401ea/0a49d9c8b5e1358efff324e5cb11d41e': ['광검 사용 가능'],
+  // 제국기사 브레이커(저장소 소유자 요청 2026-12-04)
+  '8d4d2001cdb357e41633c234eb7501b5/37495b941da3b1661bc900e68ef3b2c6': [
+    '와이드 클리브',
+    '앵커 킥',
+    '캐넌 킥',
+    '포인트 쓰러스트',
+    '퀵 바이섹션',
+    '러프 보딩',
+    '선체 파괴'
+  ]
 }
 
 export type SkillPatchRow = Readonly<{
