@@ -163,7 +163,7 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   ])
   expect(tableRows().at(-1)).toEqual(['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p'])
   expect(container.querySelector('section[aria-label="스킬 채택률"]')?.textContent).toContain(
-    '채택률 = 표본 최고 레벨의 절반 이상 찍은 캐릭터 ÷ 표본 캐릭터'
+    '채택률 = 표본 최고 스킬 레벨의 절반 이상 찍은 캐릭터 / 표본 캐릭터'
   )
   const names = tableRows().map(([name]) => name)
   expect(
