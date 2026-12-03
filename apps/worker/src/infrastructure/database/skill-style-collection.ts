@@ -3,6 +3,7 @@ import {
   type DatabaseClient,
   type SkillStyleSampleCharacter,
   readSampleCharactersWithoutSkillStyle,
+  readSkillStyleRefetchTargets,
   recordCharacterSkillStyle
 } from '@dfragon/database'
 import { MALE_CRUSADER_JOB } from '@dfragon/server-core/domain/male-crusader.js'
@@ -13,6 +14,13 @@ export class DatabaseSkillStyleCollectionRepository implements SkillStyleCollect
 
   readTargets(options: { refetchBefore?: Date }): Promise<SkillStyleSampleCharacter[]> {
     return readSampleCharactersWithoutSkillStyle(this.client, MALE_CRUSADER_JOB, options)
+  }
+
+  readRefetchTargets(options: {
+    refetchBefore: Date
+    limit: number
+  }): Promise<SkillStyleSampleCharacter[]> {
+    return readSkillStyleRefetchTargets(this.client, MALE_CRUSADER_JOB, options)
   }
 
   recordSkillStyle(style: CharacterSkillStyleInput): Promise<void> {

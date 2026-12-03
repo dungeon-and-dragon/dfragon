@@ -1,3 +1,4 @@
+import type { SkillStyleSampleCharacter } from '@dfragon/database'
 import { z } from 'zod'
 import { defineJob, fetchGroupWithRetry, NEOPLE_APIS } from '#application/jobs/index.js'
 import type { SkillStyleCollectionPorts } from './ports.js'
@@ -26,8 +27,26 @@ export class SkillStyleCollectionService {
     { refetchBefore }: { refetchBefore?: Date },
     reportProgress: (done: number, total: number) => void
   ): Promise<SkillStyleCollectionSummary> {
-    const { fetchSkillStyle, readConcurrency, now, pause, report } = this.ports
     const targets = await this.repository.readTargets({ refetchBefore })
+
+    return this.fetchAndRecord(targets, reportProgress)
+  }
+
+  /** 받은 캐릭터는 refetchBefore 뒤에 받은 행이 되어 다음 실행의 대상에서 빠진다. */
+  async refetch(
+    options: { refetchBefore: Date; limit: number },
+    reportProgress: (done: number, total: number) => void
+  ): Promise<SkillStyleCollectionSummary> {
+    const targets = await this.repository.readRefetchTargets(options)
+
+    return this.fetchAndRecord(targets, reportProgress)
+  }
+
+  private async fetchAndRecord(
+    targets: readonly SkillStyleSampleCharacter[],
+    reportProgress: (done: number, total: number) => void
+  ): Promise<SkillStyleCollectionSummary> {
+    const { fetchSkillStyle, readConcurrency, now, pause, report } = this.ports
     const counts = { saved: 0, skipped: 0 }
     reportProgress(0, targets.length)
 
