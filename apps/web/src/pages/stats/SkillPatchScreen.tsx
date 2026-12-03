@@ -149,11 +149,11 @@ function useEquipmentView(job: SkillStatsJob, enabled: boolean): LoadedResult<Eq
 function SkillName({
   name,
   icon,
-  requiredLevel = null
+  requiredLevel
 }: {
   name: string
   icon: SkillIconImage | null
-  requiredLevel?: number | null
+  requiredLevel: number | null
 }): React.JSX.Element {
   return (
     <span className="flex items-center gap-3">
@@ -275,12 +275,12 @@ function UpgradeSection({
     <section aria-label={heading}>
       <h2 className={PATCH_HEADING}>{heading}</h2>
       <ol className="m-0 list-none p-0">
-        {rows.map(({ name, icon, rates }) => (
+        {rows.map(({ name, icon, requiredLevel, rates }) => (
           <li
             key={name}
             className="box-border flex flex-col gap-[6px] border-b border-line px-4 py-2"
           >
-            <SkillName name={name} icon={icon} />
+            <SkillName name={name} icon={icon} requiredLevel={requiredLevel} />
             <span className="flex items-center gap-4 pl-[40px]">
               {([1, 2] as const).map((type) => (
                 <RateChange
