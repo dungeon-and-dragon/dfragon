@@ -145,7 +145,7 @@ function stateText(): string | null | undefined {
   return container.querySelector('p.state')?.textContent
 }
 
-it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감, 레벨을 패치 후 채택률이 낮은 순서로 보인다', async () => {
+it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감을 패치 후 채택률이 낮은 순서로 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -156,10 +156,10 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
     [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
   )
   expect(tableRows().slice(0, 4)).toEqual([
-    ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p', '20'],
-    ['35환영검무', '', '0.0%', '25.0%', '+25.0%p', '20'],
-    ['15류심 충', '', '62.5%', '62.5%', '0.0%p', '30'],
-    ['25발도', '', '75.0%', '75.0%', '0.0%p', '20 → 13']
+    ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p'],
+    ['35환영검무', '', '0.0%', '25.0%', '+25.0%p'],
+    ['15류심 충', '', '62.5%', '62.5%', '0.0%p'],
+    ['25발도', '', '75.0%', '75.0%', '0.0%p']
   ])
   const names = tableRows().map(([name]) => name)
   expect(
