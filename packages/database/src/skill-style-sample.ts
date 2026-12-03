@@ -106,8 +106,9 @@ export async function readSampleCharactersWithoutSkillStyle(
       "sample"."server_id", "sample"."character_id"`
 }
 
-// 지금 전직의 행이 없는 캐릭터를 먼저, 그다음 오래 받은 캐릭터부터 limit명을 읽는다.
-// 표본 전체를 전직 순서로 읽지 않아, 나눠 받는 도중에도 받은 캐릭터가 전직마다 고르게 섞인다.
+// 지금 전직의 행이 없는 캐릭터를 먼저 읽고, 같은 무리 안에서는 캐릭터 key의 고정 hash 순서로 limit명을 읽는다.
+// 패치 전 행은 옛 수집이 전직 순서로 받아 받은 시각 순으로 읽으면 전직이 몰리므로, hash로 섞어
+// 나눠 받는 도중에도 받은 캐릭터가 전직마다 고르게 섞이게 하고 다음 실행에서도 같은 순서를 지킨다.
 export async function readSkillStyleRefetchTargets(
   client: DatabaseClient,
   maleCrusader: SkillStyleSampleJob,
@@ -122,6 +123,8 @@ export async function readSkillStyleRefetchTargets(
         AND "style"."job_id" = "sample"."job_id"
         AND "style"."job_grow_id" = "sample"."job_grow_id"
     WHERE "style"."fetched_at" IS NULL OR "style"."fetched_at" < ${refetchBefore}
-    ORDER BY "style"."fetched_at" ASC NULLS FIRST, "sample"."server_id", "sample"."character_id"
+    ORDER BY "style"."fetched_at" IS NULL DESC,
+      md5("sample"."server_id" || '/' || "sample"."character_id") COLLATE "C",
+      "sample"."server_id", "sample"."character_id"
     LIMIT ${limit}`
 }
