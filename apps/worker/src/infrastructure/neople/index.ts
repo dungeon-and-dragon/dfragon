@@ -3,6 +3,7 @@ export {
   createNeopleClearRecordTimeline,
   createNeopleClearTimeline
 } from './content-clear-collection.js'
+export { createNeopleEquipment } from './equipment-refetch.js'
 export { createNeopleSkillStyle } from './skill-style-collection.js'
 export { createNeopleLatestActivity } from './character-activity.js'
 export { createNeopleFameSearch } from './character-discovery.js'

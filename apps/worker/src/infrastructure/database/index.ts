@@ -9,6 +9,7 @@ export { DatabaseSkillChainBackfillRepository } from './skill-chain-backfill.js'
 export { DatabaseSkillStyleCollectionRepository } from './skill-style-collection.js'
 export { DatabaseStatsJobRepository } from './stats-jobs.js'
 export { DatabaseEquipmentAdoptionSnapshotRepository } from './equipment-adoption-snapshot.js'
+export { DatabaseEquipmentRefetchRepository } from './equipment-refetch.js'
 export { DatabaseSkillAdoptionHistorySnapshotRepository } from './skill-adoption-history-snapshot.js'
 export { DatabaseJobRunCleanupRepository } from './job-run-cleanup.js'
 export {

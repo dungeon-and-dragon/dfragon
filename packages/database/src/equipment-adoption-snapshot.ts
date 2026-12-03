@@ -48,10 +48,10 @@ export type EquipmentAdoptionSections = SkillStyleSampleCharacter & {
   sections: Partial<Record<EquipmentAdoptionSectionName, Record<string, unknown>>>
 }
 
-// 스킬 채택률 날짜 저장과 같은 활성 표본이다. refetchedFrom보다 이르게 점수를 계산한 캐릭터는 패치 뒤 다시 받았다고 볼 수 없어 뺀다.
-// 섹션 이력은 내용이 바뀔 때만 쌓이므로, 다시 받았는지는 점수 계산 시각으로 본다.
-// 명성이나 점수가 최신 이력보다 낮아진 조회는 섹션 이력을 남기지 않아(ADR 0096) 섹션이 다시 받기 전 상태에 멈춰 있으므로 함께 뺀다.
-// 이력 저장과 같이 명성은 한쪽이 없으면, 점수는 종류, 엔진 버전, 근사 방식이 다르면 낮아졌다고 보지 않는다.
+// 스킬 채택률 날짜 저장과 같은 활성 표본이다. refetchedFrom을 주면 그 뒤에 상세나 장비를 다시 받은 캐릭터만 남긴다.
+// 섹션 이력은 내용이 바뀔 때만 쌓이므로, 다시 받았는지는 가장 새 기본 정보 이력의 확인 시각으로 본다.
+// 명성이 최신 이력보다 낮아진 조회는 확인 시각만 옮기고 섹션 이력을 남기지 않아(ADR 0096) 섹션이 다시 받기 전 상태에 멈춰 있으므로 뺀다.
+// 장비 다시 받기는 점수 없이 저장해 점수가 낮아져도 섹션을 남기므로, 점수로는 빼지 않는다. 이력 저장과 같이 명성은 한쪽이 없으면 낮아졌다고 보지 않는다.
 export async function readEquipmentAdoptionSample(
   client: DatabaseClient,
   query: SkillStyleSampleQuery,
@@ -60,35 +60,15 @@ export async function readEquipmentAdoptionSample(
   const refetchedCondition =
     refetchedFrom !== undefined
       ? Prisma.sql`WHERE EXISTS (
-          SELECT 1 FROM character_scores score
-          WHERE score.server_id = sample.server_id AND score.character_id = sample.character_id
-            AND score.calculated_at >= ${refetchedFrom}
-            AND NOT EXISTS (
-              SELECT 1
-              FROM (
-                SELECT basic.fame FROM character_basic_history basic
-                WHERE basic.server_id = sample.server_id AND basic.character_id = sample.character_id
-                ORDER BY basic.observed_at DESC
-                LIMIT 1
-              ) recorded
-              WHERE recorded.fame > sample.fame
-            )
-            AND NOT EXISTS (
-              SELECT 1
-              FROM (
-                SELECT history.kind, history.score, history.approximate_source,
-                  engine.package, engine.rules_rev, engine.bundle_id
-                FROM character_score_history history
-                JOIN score_engines engine ON engine.id = history.engine_id
-                WHERE history.server_id = sample.server_id AND history.character_id = sample.character_id
-                ORDER BY history.observed_at DESC
-                LIMIT 1
-              ) recorded
-              WHERE recorded.kind = score.kind AND recorded.package = score.engine_package
-                AND recorded.rules_rev = score.engine_rules_rev AND recorded.bundle_id = score.engine_bundle_id
-                AND recorded.approximate_source IS NOT DISTINCT FROM score.approximate_source
-                AND recorded.score > score.score
-            )
+          SELECT 1
+          FROM (
+            SELECT basic.fame, basic.last_seen_at FROM character_basic_history basic
+            WHERE basic.server_id = sample.server_id AND basic.character_id = sample.character_id
+            ORDER BY basic.observed_at DESC
+            LIMIT 1
+          ) recorded
+          WHERE recorded.last_seen_at >= ${refetchedFrom}
+            AND (recorded.fame > sample.fame) IS NOT TRUE
         )`
       : Prisma.empty
 

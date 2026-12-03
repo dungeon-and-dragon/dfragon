@@ -44,6 +44,7 @@ import {
   DatabaseClearRecordBackfillRepository,
   DatabaseCollectionRepository,
   DatabaseEquipmentAdoptionSnapshotRepository,
+  DatabaseEquipmentRefetchRepository,
   DatabaseSkillAdoptionHistorySnapshotRepository,
   DatabaseSkillChainBackfillRepository,
   DatabaseSkillStyleCollectionRepository,
@@ -79,7 +80,7 @@ import {
   JobRunCleanupService,
   createJobRunCleanupJob
 } from '#application/jobs/index.js'
-import type { ScoreCalculationPorts } from '#application/character-score/ports.js'
+import type { FetchEquipment, ScoreCalculationPorts } from '#application/character-score/ports.js'
 import type { CharacterActivityPorts } from '#application/character-activity/ports.js'
 import {
   CharacterActivityService,
@@ -95,6 +96,7 @@ import {
   SCORE_CALCULATION_JOB_NAME,
   ScoreCalculationService,
   createEquipmentRefetchJob,
+  EquipmentRefetchService,
   createScoreCalculationJob
 } from '#application/character-score/index.js'
 
@@ -109,6 +111,7 @@ export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
     fetchLowestListing: FetchLowestListing
     fetchLowestLevelListing: FetchLowestLevelListing
     findItem: FindItem
+    fetchEquipment: FetchEquipment
     score: Omit<ScoreCalculationPorts, ClockKey> & { schedule?: string }
   }
 
@@ -131,6 +134,7 @@ export function createWorkerJobs(
     fetchLowestListing,
     fetchLowestLevelListing,
     findItem,
+    fetchEquipment,
     readTargets,
     readTopFame,
     fetchFamePage,
@@ -197,9 +201,21 @@ export function createWorkerJobs(
     fetchLowestLevelListing,
     findItem
   )
-  const scoreService = new ScoreCalculationService(
-    new DatabaseScoreCalculationRepository(scoreClient, SCORE_CALCULATION_JOB_NAME),
-    { ...score, ...clock }
+  const scoreRepository = new DatabaseScoreCalculationRepository(
+    scoreClient,
+    SCORE_CALCULATION_JOB_NAME
+  )
+  const scoreService = new ScoreCalculationService(scoreRepository, { ...score, ...clock })
+  const equipmentRefetchService = new EquipmentRefetchService(
+    new DatabaseEquipmentRefetchRepository(scoreClient, scoreRepository),
+    {
+      fetchEquipment,
+      readConcurrency,
+      parseBasic: score.parseBasic,
+      parseSets: score.parseSets,
+      report,
+      ...clock
+    }
   )
 
   return [
@@ -224,7 +240,7 @@ export function createWorkerJobs(
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createScoreCalculationJob(scoreService, scoreSchedule),
-    createEquipmentRefetchJob(scoreService),
+    createEquipmentRefetchJob(equipmentRefetchService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
     createLabCandidatePriceJob(new DatabaseLabCandidatePriceRepository(client), auctionPrices),
