@@ -1,3 +1,4 @@
+import { MALE_CRUSADER_JOB } from '@dfragon/lib'
 import { z } from 'zod'
 import type { CharacterCardRole } from './character'
 import { formatJobName } from '#entities/character/lib/job-format'
@@ -6,11 +7,7 @@ export const maleCrusaderRoleSchema = z.enum(['dealer', 'buffer'])
 
 export type MaleCrusaderRole = z.infer<typeof maleCrusaderRoleSchema>
 
-// Neople /df/jobs의 프리스트(남) 직업 ID와 그 眞 크루세이더 전직 ID다. API는 이 전직에서만 role query를 받는다.
-export const MALE_CRUSADER_JOB = {
-  jobId: 'f6a4ad30555b99b499c07835f87ce522',
-  jobGrowId: '37495b941da3b1661bc900e68ef3b2c6'
-} as const
+export { MALE_CRUSADER_JOB }
 
 // API가 딜러로 판정하는 스킬이다. 딜러 표본에서는 늘 100%, 버퍼 표본에서는 늘 0%라 채택률을 보이지 않는다.
 export const MALE_CRUSADER_DEALER_SKILL = '용기의 은총'
