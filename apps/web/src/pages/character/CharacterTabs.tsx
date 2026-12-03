@@ -6,7 +6,7 @@ import { CHARACTER_TABS, type CharacterTab, isCharacterTab } from './character-t
 // 탭 안의 나란한 칸 사이 세로 선이 구획 아래 가로 선까지 닿도록 아래 여백을 두지 않고, 탭 글자 위아래 간격이 같도록
 // 위 여백도 두지 않는다.
 const ROOT = 'section flex flex-col py-0'
-// 시뮬레이터, 스킬 퍼쿨 링크는 tab이 아니라 tablist 밖에 두므로, 탭과 링크가 함께 스크롤되도록 탭 목록의 스크롤과 아래 선을 바깥 줄이 맡는다.
+// 시뮬레이터 링크는 tab이 아니라 tablist 밖에 두므로, 탭과 링크가 함께 스크롤되도록 탭 목록의 스크롤과 아래 선을 바깥 줄이 맡는다.
 const BAR =
   'flex shrink-0 items-center overflow-x-auto px-1 pb-px shadow-[inset_0_-1px_0_var(--color-line)]'
 const LIST = 'shrink-0 overflow-visible pb-0 shadow-none'
@@ -51,13 +51,6 @@ export function CharacterTabs({
           className="tab shrink-0 no-underline"
         >
           장비 시뮬레이터
-        </Link>
-        <Link
-          to="/c/$serverId/$characterId/skill-rates"
-          params={identity}
-          className="tab shrink-0 no-underline"
-        >
-          스킬 퍼쿨
         </Link>
       </div>
       {CHARACTER_TABS.map(({ id, Content }) => (
