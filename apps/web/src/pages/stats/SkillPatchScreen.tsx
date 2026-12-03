@@ -1,3 +1,5 @@
+import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
+import { useState } from 'react'
 import {
   type SkillIconImage,
   type SkillMarks,
@@ -8,12 +10,31 @@ import {
   skillWindowByPicks,
   useSkillWindowCatalog
 } from '#entities/catalog'
-import { type FameRankingFilter, type SkillStats, useSkillStatsSnapshot } from '#entities/ranking'
-import { RankingFilterBox } from '#widgets/ranking-filter'
+import {
+  type FameRankingFilter,
+  type ItemStats,
+  type SetStats,
+  type SkillStats,
+  type SkillStatsJob,
+  useItemStatsSnapshot,
+  useSetStatsSnapshot,
+  useSkillStatsSnapshot
+} from '#entities/ranking'
+import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
 import { StatsTabs } from '#widgets/stats-tabs'
-import { formatPoints, type Trend } from '#shared/lib/point-change'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
-import { PageNote } from '#shared/ui/PageNote'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
+import { equipmentPatchBoardOf } from './equipment-patch-board'
+import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
+import {
+  PATCH_COLUMNS,
+  PATCH_HEADING,
+  type PatchSample,
+  RateValues,
+  SampleNote,
+  ShareBar
+} from './PatchParts'
+import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
 import { formatShare } from './set-stats-bars'
 import {
   SKILL_PATCH_DATES,
@@ -28,35 +49,23 @@ import { skillStatsGrowOf } from './skill-stats-board'
 const SKILL_FAILED = '스킬 통계를 받지 못했습니다.'
 const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_AFTER = '패치 후 통계가 아직 없습니다.'
-const HEADING = 'section-title'
+const VIEW_LABEL = '보기'
+const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
+  { value: 'skill', label: '스킬' },
+  { value: 'equipment', label: '장비' }
+]
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
-const COLUMNS =
-  'grid grid-cols-[minmax(0,1fr)_420px] divide-x divide-line text-sm @max-[56rem]:grid-cols-1 @max-[56rem]:divide-x-0 @max-[56rem]:divide-y'
-const RAIL =
-  "relative block h-[6px] before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-['']"
 const MARK_SIZE: Readonly<Record<keyof SkillMarks, string>> = {
   evolution: 'size-[17px]',
   enhancement: 'size-[18px]'
 }
-const TREND_TEXT: Readonly<Record<Trend, string>> = {
-  up: 'text-chart-1',
-  down: 'text-chart-8',
-  flat: 'text-fg-muted'
-}
-const TREND_BAR: Readonly<Record<Trend, string>> = {
-  up: 'bg-chart-1',
-  down: 'bg-chart-8',
-  flat: 'bg-chart-base'
-}
-const TREND_SIGN: Readonly<Record<Trend, string>> = { up: '+', down: '-', flat: '' }
-
-const integer = new Intl.NumberFormat('ko-KR')
+type PatchViewKind = 'skill' | 'equipment'
 
 type PatchView = Readonly<{
   board: SkillPatchBoard
   marks: SkillMarks
-  samples: readonly Readonly<{ date: string; sampleSize: number }>[]
+  samples: readonly PatchSample[]
 }>
 
 const LOADING = { status: 'loading' } as const
@@ -96,6 +105,52 @@ function viewResult(
   return { status: 'success', value: { board, marks: catalog.value.marks, samples } }
 }
 
+function equipmentViewResult(
+  results: readonly [
+    LoadedResult<ItemStats>,
+    LoadedResult<SetStats>,
+    LoadedResult<ItemStats>,
+    LoadedResult<SetStats>
+  ]
+): LoadedResult<EquipmentPatchView> {
+  for (const result of results) {
+    if (result.status === 'error') {
+      return result
+    }
+  }
+
+  const [beforeItems, beforeSets, afterItems, afterSets] = results
+
+  if (
+    beforeItems.status !== 'success' ||
+    beforeSets.status !== 'success' ||
+    afterItems.status !== 'success' ||
+    afterSets.status !== 'success'
+  ) {
+    return LOADING
+  }
+
+  const before = { items: beforeItems.value, sets: beforeSets.value }
+  const after = { items: afterItems.value, sets: afterSets.value }
+  const board = equipmentPatchBoardOf(before, after)
+  const samples = [
+    { date: SKILL_PATCH_DATES.before, sampleSize: before.sets.sampleSize },
+    { date: SKILL_PATCH_DATES.after, sampleSize: after.sets.sampleSize }
+  ]
+
+  return { status: 'success', value: { board, samples } }
+}
+
+// 장비 보기를 고르기 전에는 장비 통계를 받지 않는다.
+function useEquipmentView(job: SkillStatsJob, enabled: boolean): LoadedResult<EquipmentPatchView> {
+  const beforeItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const beforeSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const afterItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+  const afterSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+
+  return equipmentViewResult([beforeItems, beforeSets, afterItems, afterSets])
+}
+
 function SkillName({
   name,
   icon
@@ -117,20 +172,6 @@ function SkillName({
   )
 }
 
-function ShareBar({ share, fill }: { share: number; fill: string }): React.JSX.Element {
-  return (
-    <span className={RAIL}>
-      <span
-        data-chart-mark=""
-        className="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
-        style={{ '--bar-width': `${share}%` }}
-      >
-        <span className={`absolute inset-0 rounded-[3px] ${fill}`} />
-      </span>
-    </span>
-  )
-}
-
 function LevelCell({ levels }: { levels: SkillPatchRow['levels'] }): React.JSX.Element {
   const { before, after } = levels
   if (before === null || after === null || before === after) {
@@ -148,7 +189,7 @@ function LevelCell({ levels }: { levels: SkillPatchRow['levels'] }): React.JSX.E
 function SkillPatchTable({ rows }: { rows: readonly SkillPatchRow[] }): React.JSX.Element {
   return (
     <section aria-label="스킬 채택률" className="min-w-0">
-      <h2 className={HEADING}>스킬 채택률</h2>
+      <h2 className={PATCH_HEADING}>스킬 채택률</h2>
       <table className="table">
         <thead>
           <tr>
@@ -187,7 +228,7 @@ function SkillPatchTable({ rows }: { rows: readonly SkillPatchRow[] }): React.JS
               <td className="num text-right text-fg-muted">{formatShare(before)}</td>
               <td className="num text-right">{formatShare(after)}</td>
               <td className={`num text-right ${TREND_TEXT[change.trend]}`}>
-                {`${TREND_SIGN[change.trend]}${formatPoints(change.points)}`}
+                {formatChange(change)}
               </td>
               <td className="num text-right">
                 <LevelCell levels={levels} />
@@ -212,11 +253,7 @@ function RateChange({
   return (
     <span className="flex shrink-0 items-center gap-1">
       <img src={mark} alt="" draggable={false} className={`${markClassName} shrink-0`} />
-      <span className="flex items-center gap-[6px]">
-        <span className="num text-fg-muted">{formatShare(rate.before)}</span>
-        <span className="text-fg-subtle">→</span>
-        <span className={`num ${TREND_TEXT[rate.trend]}`}>{formatShare(rate.after)}</span>
-      </span>
+      <RateValues rate={rate} />
     </span>
   )
 }
@@ -238,7 +275,7 @@ function UpgradeSection({
 
   return (
     <section aria-label={heading}>
-      <h2 className={HEADING}>{heading}</h2>
+      <h2 className={PATCH_HEADING}>{heading}</h2>
       <ol className="m-0 list-none p-0">
         {rows.map(({ name, icon, rates }) => (
           <li
@@ -263,21 +300,13 @@ function UpgradeSection({
   )
 }
 
-function SampleNote({ samples }: { samples: PatchView['samples'] }): React.JSX.Element {
-  const text = samples
-    .map(({ date, sampleSize }) => `${date.slice(5)} 캐릭터 ${integer.format(sampleSize)}`)
-    .join(', ')
-
-  return <PageNote>{text}</PageNote>
-}
-
 function LoadingColumns(): React.JSX.Element {
   return (
     <div aria-busy="true" className="@container">
-      <div aria-hidden="true" className={COLUMNS}>
+      <div aria-hidden="true" className={PATCH_COLUMNS}>
         <div className="min-w-0">
           <section className="min-w-0">
-            <h2 className={HEADING}>스킬 채택률</h2>
+            <h2 className={PATCH_HEADING}>스킬 채택률</h2>
             <div className="p-4">
               <span className="skeleton h-[480px]" />
             </div>
@@ -285,7 +314,7 @@ function LoadingColumns(): React.JSX.Element {
         </div>
         <div className="min-w-0">
           <section>
-            <h2 className={HEADING}>스킬 개화</h2>
+            <h2 className={PATCH_HEADING}>스킬 개화</h2>
             <span className="skeleton h-[280px]" />
           </section>
         </div>
@@ -315,7 +344,7 @@ function PatchBody({ result }: { result: LoadedResult<PatchView> }): React.JSX.E
           return (
             <>
               <div className="@container">
-                <div className={COLUMNS}>
+                <div className={PATCH_COLUMNS}>
                   <div className="min-w-0">
                     <SkillPatchTable rows={board.skills} />
                   </div>
@@ -355,12 +384,29 @@ export function SkillPatchScreen({
   const after = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
   const catalog = useSkillWindowCatalog(grow.job.name)
   const result = viewResult(before, after, catalog, grow.grow.name)
+  const [view, setView] = useState<PatchViewKind>('skill')
+  const equipment = useEquipmentView(grow.statsJob, view === 'equipment')
+  const rows: readonly FilterRow[] = [
+    {
+      label: VIEW_LABEL,
+      content: (
+        <SegmentedChips>
+          <ChipGroup
+            aria-label={VIEW_LABEL}
+            items={VIEW_ITEMS}
+            value={view}
+            onValueChange={setView}
+          />
+        </SegmentedChips>
+      )
+    }
+  ]
 
   return (
     <div className="flex flex-col">
       <StatsTabs />
-      <RankingFilterBox filter={grow.filter} onChange={onFilterChange} growRequired />
-      <PatchBody result={result} />
+      <RankingFilterBox filter={grow.filter} onChange={onFilterChange} rows={rows} growRequired />
+      {view === 'skill' ? <PatchBody result={result} /> : <EquipmentPatchBody result={equipment} />}
     </div>
   )
 }

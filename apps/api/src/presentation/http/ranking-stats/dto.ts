@@ -13,7 +13,7 @@ import { SET_SAMPLES, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { type CharacterRow, toCharacterRow } from '#domain/character-row.js'
 import { RANKING_SORTS } from '#domain/ranking-stats/index.js'
-import type { FameRankingPage } from '#application/ranking-stats/index.js'
+import type { AdoptionStatsQuery, FameRankingPage } from '#application/ranking-stats/index.js'
 import { isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
 
 const role = z.enum(['dealer', 'buffer']).optional()
@@ -139,11 +139,35 @@ export const fameRankingQuery = z
 
 export type FameRankingQuery = z.infer<typeof fameRankingQuery>
 
-// 표본을 보내지 않는 예전 화면이 바뀌지 않게 기본값은 전체다.
+// 날짜별 저장분은 전직, 역할마다 한 행이라 전직이 필요하고, 표본을 고를 수 없다.
+const hasJobForSnapshot = ({
+  snapshotDate,
+  sample,
+  jobId,
+  jobGrowId
+}: JobFilter & { snapshotDate?: string; sample?: string }) =>
+  snapshotDate === undefined ||
+  (sample === undefined && jobId !== undefined && jobGrowId !== undefined)
+
+// 표본을 보내지 않는 예전 화면이 바뀌지 않게 날짜를 주지 않으면 기본값은 전체다.
 export const setStatsQuery = z
-  .object({ ...jobFilter, sample: z.enum(SET_SAMPLES).default('all') })
+  .object({
+    ...jobFilter,
+    sample: z.enum(SET_SAMPLES).optional(),
+    snapshotDate: z.iso.date().optional()
+  })
   .refine(hasJobForGrow)
   .refine(hasMaleCrusaderForRole)
+  .refine(hasJobForSnapshot)
+  .transform(({ snapshotDate, sample = 'all', ...job }): AdoptionStatsQuery => {
+    const { jobId, jobGrowId } = job
+
+    if (snapshotDate !== undefined && jobId !== undefined && jobGrowId !== undefined) {
+      return { ...job, jobId, jobGrowId, snapshotDate }
+    }
+
+    return { ...job, sample }
+  })
 
 export const itemStatsQuery = setStatsQuery
 

@@ -1,7 +1,14 @@
 import type { BarSeries } from '#shared/ui/chart/BarLineChart'
 import type { ChartX } from '#shared/ui/chart/plot-layout'
 import type { Bar } from '#shared/ui/chart/RowBars'
-import { currentSeasonWeapons, type ItemStats, WEAPON_SLOT } from '#entities/ranking'
+import {
+  CREATURE_SLOT,
+  currentSeasonWeapons,
+  type ItemStats,
+  TITLE_SLOT,
+  WEAPON_AVATAR_SLOT,
+  WEAPON_SLOT
+} from '#entities/ranking'
 import type { SetStatsFilter } from '#entities/ranking'
 import { rankingLink, shareOf } from './set-stats-bars'
 
@@ -79,6 +86,12 @@ export function uniqueItemBars(stats: ItemStats, filter: SetStatsFilter): ItemBa
 const SKILL_LEVEL_PATTERN = /\[(\d+)Lv\]$/
 
 export type SkillLevelSeries = Readonly<{ slotId: string; name: string; color: string }>
+
+export const SKILL_LEVEL_SERIES: readonly SkillLevelSeries[] = [
+  { slotId: TITLE_SLOT, name: '칭호', color: 'var(--color-chart-7)' },
+  { slotId: CREATURE_SLOT, name: '크리쳐', color: 'var(--color-chart-1)' },
+  { slotId: WEAPON_AVATAR_SLOT, name: '무기 아바타', color: 'var(--color-chart-4)' }
+]
 
 export type SkillLevelChart = Readonly<{
   x: readonly ChartX[]

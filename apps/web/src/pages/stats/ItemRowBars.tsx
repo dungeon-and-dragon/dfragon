@@ -3,7 +3,7 @@ import { ItemIcon } from '#entities/character'
 import { ItemTooltip } from '#widgets/item-tooltip'
 import type { ItemBar } from './item-stats-bars'
 
-function ItemLabel({ itemId, name }: { itemId: string; name: string }): React.JSX.Element {
+export function ItemLabel({ itemId, name }: { itemId: string; name: string }): React.JSX.Element {
   return (
     <ItemTooltip itemId={itemId}>
       <span className="inline-flex max-w-full items-center gap-2 align-middle">
