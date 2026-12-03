@@ -105,7 +105,7 @@ export function patchHiddenSkillsOf(jobId: string, jobGrowId: string): ReadonlyS
 
 type Skill = SkillStats['skills'][number]
 
-// 공용 스킬을 뺄지는 레벨 열과 달리 배운 캐릭터 전체의 최빈 레벨로 본다. 채택한 일부만 레벨을 올린 공용 스킬은 계속 뺀다.
+// 공용 스킬을 뺄지는 배운 캐릭터 전체의 최빈 레벨로 본다. 채택한 일부만 레벨을 올린 공용 스킬은 계속 뺀다.
 function isLevelOneOnly(skills: readonly (Skill | undefined)[]): boolean {
   return skills.every((skill) => {
     const level = skill !== undefined ? mostPickedLevel(skill.levels) : null
