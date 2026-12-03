@@ -194,6 +194,21 @@ export const labCandidateExclusionListSchema = z.object({
   exclusions: z.array(labCandidateExclusionSchema)
 })
 
+const adoptionRate = z.number().nonnegative()
+
+const patchSkillSchema = z.object({
+  name: z.string(),
+  before: adoptionRate,
+  after: adoptionRate,
+  defaultShown: z.boolean(),
+  shown: z.boolean()
+})
+
+export const patchSkillListSchema = z.object({
+  sampleSizes: z.object({ before: count, after: count }),
+  skills: z.array(patchSkillSchema)
+})
+
 export const failureSchema = z.object({ error: z.object({ code: z.string() }) })
 
 export type RunTrigger = z.infer<typeof runTriggerSchema>
@@ -226,3 +241,5 @@ export type PriceHistoryEntry = z.infer<typeof priceHistoryEntrySchema>
 export type LabCandidatePriceHistory = z.infer<typeof labCandidatePriceHistorySchema>
 export type LabCandidateExclusion = z.infer<typeof labCandidateExclusionSchema>
 export type LabCandidateExclusionList = z.infer<typeof labCandidateExclusionListSchema>
+export type PatchSkill = z.infer<typeof patchSkillSchema>
+export type PatchSkillList = z.infer<typeof patchSkillListSchema>
