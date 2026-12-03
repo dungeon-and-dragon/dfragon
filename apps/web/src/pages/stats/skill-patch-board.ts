@@ -31,6 +31,9 @@ export type PatchHiddenSkills = Readonly<{
   sharedNames: ReadonlySet<string>
 }>
 
+// 습득 레벨 50, 85의 각성기는 거의 모두 마스터해 변화가 없으므로 표에 넣지 않는다(저장소 소유자 결정 2026-12-03).
+const MASTERED_REQUIRED_LEVELS: ReadonlySet<number | null> = new Set([50, 85])
+
 export type UpgradeRateChange = Readonly<{ before: number; after: number; trend: Trend }>
 
 export type SkillPatchUpgrade = Readonly<{
@@ -115,6 +118,7 @@ function skillRowsOf(
   })
 
   return rows
+    .filter(({ requiredLevel }) => !MASTERED_REQUIRED_LEVELS.has(requiredLevel))
     .filter(({ name, levels }) => !(hidden.sharedNames.has(name) && isLevelOneOnly(levels)))
     .toSorted(
       (left, right) =>
