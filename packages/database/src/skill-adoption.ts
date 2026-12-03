@@ -2,6 +2,7 @@ import { awakenedSql } from './awakened.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import type { MaleCrusaderRole } from './male-crusader.js'
+import type { CharacterSkillStyleInput } from './skill-style.js'
 import {
   type SkillStyleSampleJob,
   type SkillStyleSampleQuery,
@@ -91,32 +92,17 @@ function fetchedAtCondition({ fetchedFrom, fetchedBefore }: SkillAdoptionSampleF
   return Prisma.sql`${from} ${before}`
 }
 
-export async function readJobSkillAdoption(
-  client: DatabaseClient,
-  query: JobSkillAdoptionQuery,
-  filter: SkillAdoptionSampleFilter = {}
-): Promise<JobSkillAdoption> {
-  // 전직을 바꾼 뒤 아직 다시 받지 않은 캐릭터는 예전 전직의 스킬이 남아 있어 뺀다.
-  // FROM 없는 바깥 SELECT라 표본이 비어도 한 행이 나온다.
-  const [adoption] = await client.$queryRaw<JobSkillAdoption[]>`
-    WITH sample AS (${skillStyleSampleSql(query, filter)}),
-    styles AS (
-      SELECT style.skills, style.evolutions, style.enhancements, style.chain
-      FROM sample
-      JOIN character_skill_styles style
-        ON style.server_id = sample.server_id
-        AND style.character_id = sample.character_id
-        AND style.job_id = ${query.jobId}
-        AND style.job_grow_id = ${query.jobGrowId}
-        ${fetchedAtCondition(filter)}
-    ),
+// styles(skills, evolutions, enhancements, chain)의 스킬별 레벨 수다.
+const skillLevelsSql = Prisma.sql`
     skill_levels AS (
       SELECT skill->>'name' AS name, (skill->>'level')::int AS level, count(*)::int AS count
       FROM styles CROSS JOIN jsonb_array_elements(styles.skills) AS skill
       GROUP BY 1, 2
-    )
-    SELECT
-      (SELECT min(fame) FROM sample) AS "minFame",
+    )`
+
+// FROM 없는 SELECT의 열이라 styles가 비어도 한 행이 나온다.
+function adoptionColumnsSql(): Prisma.Sql {
+  return Prisma.sql`
       (SELECT count(*)::int FROM styles) AS "sampleSize",
       (
         SELECT COALESCE(jsonb_agg(jsonb_build_object('name', name, 'learned', learned, 'levels', levels) ORDER BY name), '[]'::jsonb)
@@ -130,6 +116,59 @@ export async function readJobSkillAdoption(
       (${selectionCountsSql('enhancements')}) AS enhancements,
       (SELECT count(*)::int FROM styles WHERE chain IS NOT NULL) AS "chainSampleSize",
       (${chainCountsSql()}) AS chains`
+}
+
+export async function readJobSkillAdoption(
+  client: DatabaseClient,
+  query: JobSkillAdoptionQuery,
+  filter: SkillAdoptionSampleFilter = {}
+): Promise<JobSkillAdoption> {
+  // 전직을 바꾼 뒤 아직 다시 받지 않은 캐릭터는 예전 전직의 스킬이 남아 있어 뺀다.
+  const [adoption] = await client.$queryRaw<JobSkillAdoption[]>`
+    WITH sample AS (${skillStyleSampleSql(query, filter)}),
+    styles AS (
+      SELECT style.skills, style.evolutions, style.enhancements, style.chain
+      FROM sample
+      JOIN character_skill_styles style
+        ON style.server_id = sample.server_id
+        AND style.character_id = sample.character_id
+        AND style.job_id = ${query.jobId}
+        AND style.job_grow_id = ${query.jobGrowId}
+        ${fetchedAtCondition(filter)}
+    ),
+    ${skillLevelsSql}
+    SELECT
+      (SELECT min(fame) FROM sample) AS "minFame",
+      ${adoptionColumnsSql()}`
+
+  return adoption
+}
+
+export type SkillAdoptionStyle = Pick<
+  CharacterSkillStyleInput,
+  'skills' | 'evolutions' | 'enhancements' | 'chain'
+>
+
+export async function readSkillAdoptionOfStyles(
+  client: DatabaseClient,
+  styles: readonly SkillAdoptionStyle[]
+): Promise<Omit<JobSkillAdoption, 'minFame'>> {
+  const rows = JSON.stringify(
+    styles.map(({ skills, evolutions, enhancements, chain }) => ({
+      skills,
+      evolutions,
+      enhancements,
+      chain
+    }))
+  )
+  const [adoption] = await client.$queryRaw<Omit<JobSkillAdoption, 'minFame'>[]>`
+    WITH styles AS (
+      SELECT style.skills, style.evolutions, style.enhancements, style.chain
+      FROM jsonb_to_recordset(${rows}::jsonb)
+        AS style(skills jsonb, evolutions jsonb, enhancements jsonb, chain jsonb)
+    ),
+    ${skillLevelsSql}
+    SELECT ${adoptionColumnsSql()}`
 
   return adoption
 }

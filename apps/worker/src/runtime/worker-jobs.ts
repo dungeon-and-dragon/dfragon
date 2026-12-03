@@ -44,6 +44,7 @@ import {
   DatabaseClearRecordBackfillRepository,
   DatabaseCollectionRepository,
   DatabaseEquipmentAdoptionSnapshotRepository,
+  DatabaseSkillAdoptionHistorySnapshotRepository,
   DatabaseSkillChainBackfillRepository,
   DatabaseSkillStyleCollectionRepository,
   DatabaseStatsJobRepository,
@@ -56,6 +57,7 @@ import {
 import type { SkillStyleCollectionPorts } from '#application/ranking-stats/ports.js'
 import {
   EquipmentAdoptionSnapshotService,
+  SkillAdoptionHistorySnapshotService,
   SkillChainBackfillService,
   SkillStyleCollectionService,
   createSkillChainBackfillJob,
@@ -67,6 +69,7 @@ import {
   createEquipmentAdoptionSnapshotJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
+  createSkillAdoptionHistorySnapshotJob,
   createSkillAdoptionJob,
   createSkillAdoptionPatchRefreshJob,
   createSkillAdoptionSnapshotJob
@@ -176,6 +179,10 @@ export function createWorkerJobs(
     { fetchLatestActivity, fetchBasic, readConcurrency, report, ...clock }
   )
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
+  const skillAdoptionHistoryService = new SkillAdoptionHistorySnapshotService(
+    new DatabaseSkillAdoptionHistorySnapshotRepository(client),
+    { parseSkillStyle: parseCharacterSkillStyle, now: clock.now }
+  )
   const equipmentAdoptionService = new EquipmentAdoptionSnapshotService(
     new DatabaseEquipmentAdoptionSnapshotRepository(client),
     { parseSets: parseCharacterSets, now: clock.now }
@@ -210,6 +217,7 @@ export function createWorkerJobs(
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),
+    createSkillAdoptionHistorySnapshotJob(skillAdoptionHistoryService),
     createSkillAdoptionPatchRefreshJob(statsService),
     createEquipmentAdoptionSnapshotJob(equipmentAdoptionService),
     createEquipmentAdoptionPatchRefreshJob(equipmentAdoptionService),
