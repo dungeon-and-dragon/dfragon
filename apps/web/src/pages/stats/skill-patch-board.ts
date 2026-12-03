@@ -30,7 +30,15 @@ const GROW_HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = {
     '퀵 바이섹션',
     '러프 보딩',
     '선체 파괴'
-  ]
+  ],
+  // 거너(남) 메카닉(저장소 소유자 요청 2026-12-04)
+  'afdf3b989339de478e85b614d274d1ef/6d459bc74ba73ee4fe5cdc4655400193': ['가죽 갑옷 마스터리'],
+  // 격투가(여) 넨마스터(저장소 소유자 요청 2026-12-04)
+  'a7a059ebe9e6054c0644b40ef316d6e9/37495b941da3b1661bc900e68ef3b2c6': ['경갑 마스터리'],
+  // 격투가(남) 스트리트파이터(저장소 소유자 요청 2026-12-04)
+  'ca0f0e0e9e1d55b5f9955b03d9dd213c/6d459bc74ba73ee4fe5cdc4655400193': ['자동 장전'],
+  // 귀검사(여) 소드마스터(저장소 소유자 요청 2026-12-04)
+  '1645c45aabb008c98406b3a16447040d/37495b941da3b1661bc900e68ef3b2c6': ['속성변환']
 }
 
 export type SkillPatchRow = Readonly<{
@@ -149,7 +157,11 @@ function skillRowsOf(
 
   return rows
     .filter(({ requiredLevel }) => !MASTERED_REQUIRED_LEVELS.has(requiredLevel))
-    .toSorted((left, right) => left.after - right.after || left.before - right.before)
+    .toSorted(
+      (left, right) =>
+        right.change.points - left.change.points ||
+        (right.requiredLevel ?? 0) - (left.requiredLevel ?? 0)
+    )
 }
 
 export function rateChangeOf(beforeRate: number, afterRate: number): UpgradeRateChange {

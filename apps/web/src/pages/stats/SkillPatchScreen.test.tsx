@@ -145,7 +145,7 @@ function stateText(): string | null | undefined {
   return container.querySelector('p.state')?.textContent
 }
 
-it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감을 패치 후 채택률이 낮은 순서로 보인다', async () => {
+it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감을 증감이 큰 순서로 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -156,11 +156,15 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
     [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
   )
   expect(tableRows().slice(0, 4)).toEqual([
-    ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p'],
     ['35환영검무', '', '0.0%', '25.0%', '+25.0%p'],
-    ['15류심 충', '', '62.5%', '62.5%', '0.0%p'],
-    ['25발도', '', '75.0%', '75.0%', '0.0%p']
+    ['25발도', '', '75.0%', '75.0%', '0.0%p'],
+    ['25차지 크래시', '', '75.0%', '75.0%', '0.0%p'],
+    ['15류심 충', '', '62.5%', '62.5%', '0.0%p']
   ])
+  expect(tableRows().at(-1)).toEqual(['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p'])
+  expect(container.querySelector('section[aria-label="스킬 채택률"]')?.textContent).toContain(
+    '채택률 = 표본 최고 레벨의 절반 이상 찍은 캐릭터 ÷ 표본 캐릭터'
+  )
   const names = tableRows().map(([name]) => name)
   expect(
     ['스킬 체인', '크리티컬 히트', '백스텝 강화', '도약', '류심'].filter((hiddenName) =>
@@ -194,6 +198,21 @@ it('스킬 개화 상자의 아이콘에도 같은 Tooltip을 보인다', async 
 
   expect(tooltip.textContent).toContain('환영검무')
   expect(tooltip.textContent).toContain('채택률25.0%')
+})
+
+it('스킬 채택률 제목 줄 오른쪽에 패치 전, 패치 후 계산 시각(KST)을 보인다', async () => {
+  server.use(
+    skillPatchHandler({
+      [BEFORE]: { ...skillPatchBeforeFixture, computedAt: '2026-12-02T06:00:00.000Z' },
+      [AFTER]: skillPatchAfterFixture
+    })
+  )
+  await renderLoaded()
+
+  const heading = container.querySelector('section[aria-label="스킬 채택률"] .section-title')
+  expect(heading?.querySelector('.section-title-actions')?.textContent).toBe(
+    '12-02 15:00 → 12-03 16:30'
+  )
 })
 
 it('맨 아래 표본 줄은 패치 전 날짜와 패치 후 계산 시각(KST)마다 캐릭터 수를 보인다', async () => {

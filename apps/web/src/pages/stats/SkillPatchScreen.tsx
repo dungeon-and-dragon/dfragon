@@ -36,7 +36,7 @@ import { equipmentPatchBoardOf } from './equipment-patch-board'
 import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
 import { PATCH_COLUMNS, PATCH_HEADING, RateValues, SampleNote, ShareBar } from './PatchParts'
 import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
-import { type PatchSample, patchSamplesOf } from './patch-samples'
+import { type PatchSample, patchPeriodOf, patchSamplesOf } from './patch-samples'
 import { formatShare } from './set-stats-bars'
 import {
   SKILL_PATCH_DATES,
@@ -57,6 +57,7 @@ const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
   { value: 'skill', label: '스킬' },
   { value: 'equipment', label: '장비' }
 ]
+const ADOPTION_FORMULA = '채택률 = 표본 최고 레벨의 절반 이상 찍은 캐릭터 ÷ 표본 캐릭터'
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
@@ -70,6 +71,7 @@ type PatchView = Readonly<{
   board: SkillPatchBoard
   marks: SkillMarks
   samples: readonly PatchSample[]
+  period: string
   skillWindow: SkillWindow
   after: SkillStats
 }>
@@ -112,9 +114,11 @@ function viewResult(
   const hidden = { names: hiddenNames, sharedNames }
   const board = skillPatchBoardOf(before.value, after.value, skillWindow, hidden)
   const samples = patchSamplesOf(before.value, after.value)
+  const period = patchPeriodOf(before.value, after.value)
   const marks = catalog.value.marks
+  const value = { board, marks, samples, period, skillWindow, after: after.value }
 
-  return { status: 'success', value: { board, marks, samples, skillWindow, after: after.value } }
+  return { status: 'success', value }
 }
 
 function equipmentViewResult(
@@ -219,14 +223,22 @@ function SkillName({
 
 function SkillPatchTable({
   rows,
+  period,
   hover
 }: {
   rows: readonly SkillPatchRow[]
+  period: string
   hover: SkillHover
 }): React.JSX.Element {
   return (
     <section aria-label="스킬 채택률" className="min-w-0">
-      <h2 className={PATCH_HEADING}>스킬 채택률</h2>
+      <div className={PATCH_HEADING}>
+        <h2>스킬 채택률</h2>
+        <span className="text-xs font-normal text-fg-subtle">{ADOPTION_FORMULA}</span>
+        <span className="section-title-actions num text-xs font-normal text-fg-subtle">
+          {period}
+        </span>
+      </div>
       <table className="table">
         <thead>
           <tr>
@@ -386,7 +398,7 @@ function PatchBody({
         </p>
       )
     case 'success': {
-      const { board, marks, samples } = result.value
+      const { board, marks, samples, period } = result.value
       switch (board.status) {
         case 'no-after':
           return <p className="section state">{NO_AFTER}</p>
@@ -400,7 +412,7 @@ function PatchBody({
               <div className="@container">
                 <div className={PATCH_COLUMNS}>
                   <div className="min-w-0">
-                    <SkillPatchTable rows={board.skills} hover={hover} />
+                    <SkillPatchTable rows={board.skills} period={period} hover={hover} />
                   </div>
                   <div className="min-w-0">
                     <UpgradeSection
