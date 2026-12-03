@@ -20,6 +20,12 @@ const SKILL_CHAIN_NAME = '스킬 체인'
 // 직업별 이름은 scripts/generate-patch-hidden-skills.mjs가 패치 전후 Neople 스킬 상세에서 만든다.
 const HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = patchHiddenSkills
 
+// 전직마다 저장소 소유자가 따로 빼라고 한 스킬이다. 같은 jobGrowId가 다른 직업에도 있어 jobId와 함께 키로 쓴다.
+const GROW_HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = {
+  // 귀검사(남) 소울브링어: 고어 크로스(저장소 소유자 요청 2026-12-04)
+  '41f1cdc2ff58bb5fdc287be0db2a8df3/618326026de1a1f1cfba5dbd0b8396e7': ['고어 크로스']
+}
+
 export type SkillPatchRow = Readonly<{
   name: string
   icon: SkillIconImage | null
@@ -84,10 +90,11 @@ function learnedByNameOf(stats: SkillStats): ReadonlyMap<string, number> {
   return new Map(stats.skills.map(({ name, learned }) => [name, learned]))
 }
 
-export function patchHiddenSkillsOf(jobId: string): ReadonlySet<string> {
+export function patchHiddenSkillsOf(jobId: string, jobGrowId: string): ReadonlySet<string> {
   const jobNames = HIDDEN_SKILL_NAMES[jobId] ?? []
+  const growNames = GROW_HIDDEN_SKILL_NAMES[`${jobId}/${jobGrowId}`] ?? []
 
-  return new Set([SKILL_CHAIN_NAME, ...jobNames])
+  return new Set([SKILL_CHAIN_NAME, ...jobNames, ...growNames])
 }
 
 type Skill = SkillStats['skills'][number]
