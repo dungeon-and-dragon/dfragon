@@ -42,10 +42,19 @@ const ZOOM_STEP = 2
 const MAX_ZOOM = 8
 // 확대 버튼은 플롯 오른쪽 아래에서 x축 이름 위에 둔다.
 const ZOOM_CONTROL_BOTTOM = BOTTOM + 24
+// 손가락이 이만큼 움직이기 전까지는 탭으로 보고 범위를 옮기지 않는다.
+// 브라우저가 탭으로 보는 거리보다 넓게 잡아, 끈 뒤에 click이 와서 툴팁이 열리지 않게 한다.
+const TOUCH_PAN_SLOP = 16
 
 type ValueRange = Readonly<{ low: number; high: number }>
 type ZoomView = Readonly<{ x: ValueRange; y: ValueRange }>
-type Pan = Readonly<{ pointerId: number; clientX: number; clientY: number; view: ZoomView }>
+type Pan = Readonly<{
+  pointerId: number
+  clientX: number
+  clientY: number
+  view: ZoomView
+  started: boolean
+}>
 
 type ScatterChartProps = Readonly<{
   label: string
@@ -157,7 +166,10 @@ function ScatterPlot({
   const canZoomIn = widthOf(view.x) * MAX_ZOOM > widthOf(fullX)
   const visible = points.filter(({ x, y }) => isInside(x, xScale) && isInside(y, yScale))
   const shownPoint = hover.open ? visible.find(({ key }) => key === hover.key) : undefined
-  const panClass = zoom !== null ? ' [@media(pointer:fine)]:cursor-grab active:cursor-grabbing' : ''
+  const panClass =
+    zoom !== null
+      ? ' touch-pinch-zoom [@media(pointer:fine)]:cursor-grab active:cursor-grabbing'
+      : ''
 
   useChartTooltipSlide({
     chartRef: areaRef,
@@ -198,30 +210,42 @@ function ScatterPlot({
     zoomBy(ZOOM_STEP)
   }
 
-  // 확대한 동안 마우스로 점 밖의 빈 곳을 끌면 보이는 범위를 옮긴다.
-  // 터치는 좁은 화면에서 차트를 가로로 넘겨야 해서 브라우저 스크롤에 맡긴다.
+  // 확대한 동안 플롯 안을 마우스로 끌거나(점 밖의 빈 곳) 한 손가락으로 끌면 보이는 범위를 옮긴다.
+  // 확대하지 않았을 때와 축 글자 줄의 터치, 핀치 줌은 브라우저에 맡겨 좁은 화면에서도 차트를 가로로 넘긴다.
   function startPan(event: PointerEvent<HTMLUListElement>): void {
     areaProps.onPointerDown(event)
 
-    if (
-      zoom === null ||
-      event.pointerType !== 'mouse' ||
-      event.button !== 0 ||
-      event.target !== event.currentTarget
-    ) {
+    if (zoom === null || !canStartPan(event)) {
       return
     }
 
-    event.currentTarget.setPointerCapture(event.pointerId)
     const { pointerId, clientX, clientY } = event
-    panRef.current = { pointerId, clientX, clientY, view: zoom }
+    const touch = event.pointerType === 'touch'
+
+    if (!touch) {
+      event.currentTarget.setPointerCapture(pointerId)
+    }
+
+    panRef.current = { pointerId, clientX, clientY, view: zoom, started: !touch }
   }
 
   function movePan(event: PointerEvent<HTMLUListElement>): void {
-    const pan = panRef.current
+    const pressed = panRef.current
 
-    if (pan === null || pan.pointerId !== event.pointerId) {
+    if (pressed === null || pressed.pointerId !== event.pointerId) {
       return
+    }
+
+    const pan = startedPanOf(pressed, event)
+
+    if (pan === null) {
+      return
+    }
+
+    if (!pressed.started) {
+      // 터치는 처음 누른 점이 capture를 잡는데, 그 점이 범위 밖으로 나가 사라져도 끝까지 옮기게 차트로 옮긴다.
+      event.currentTarget.setPointerCapture(event.pointerId)
+      panRef.current = pan
     }
 
     const dx = ((event.clientX - pan.clientX) / (right - left)) * widthOf(pan.view.x)
@@ -351,15 +375,16 @@ function ScatterPlot({
           onPointerMove={movePan}
           onPointerUp={endPan}
           onPointerCancel={endPan}
-          className={`absolute inset-0 m-0 list-none p-0 select-none${panClass}`}
+          className={`absolute m-0 list-none p-0 select-none${panClass}`}
+          style={{ left, top: TOP, right: RIGHT, bottom: BOTTOM }}
         >
           {visible.map((point) => (
             <ScatterHit
               key={point.key}
               hitKey={point.key}
               name={point.name}
-              x={xOf(point.x)}
-              y={yOf(point.y)}
+              x={xOf(point.x) - left}
+              y={yOf(point.y) - TOP}
               image={point.image}
               color={color}
               hovered={point.key === shownPoint?.key}
@@ -396,6 +421,36 @@ function ScatterPlot({
       </div>
     </div>
   )
+}
+
+// 탭과 구분하느라 기다린 거리만큼 그림이 튀지 않게, 시작점을 그 거리만큼 손가락 쪽으로 당긴다.
+function startedPanOf(pan: Pan, { clientX, clientY }: PointerEvent): Pan | null {
+  if (pan.started) {
+    return pan
+  }
+
+  const dx = clientX - pan.clientX
+  const dy = clientY - pan.clientY
+  const distance = Math.hypot(dx, dy)
+
+  if (distance < TOUCH_PAN_SLOP) {
+    return null
+  }
+
+  const share = TOUCH_PAN_SLOP / distance
+  const startX = pan.clientX + dx * share
+  const startY = pan.clientY + dy * share
+
+  return { ...pan, clientX: startX, clientY: startY, started: true }
+}
+
+// 터치는 점 위에서 시작해도 끌 수 있고, 마우스는 점을 누르는 동작과 겹치지 않게 빈 곳의 왼쪽 버튼만 받는다.
+function canStartPan(event: PointerEvent<HTMLUListElement>): boolean {
+  if (event.pointerType === 'touch') {
+    return event.isPrimary
+  }
+
+  return event.pointerType === 'mouse' && event.button === 0 && event.target === event.currentTarget
 }
 
 // sprite 칸에서 세로 길이만큼의 가운데 정사각형을 잘라 원 안에 채운다.
