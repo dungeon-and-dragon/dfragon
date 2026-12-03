@@ -1,3 +1,8 @@
+import {
+  NO_PATCH_SKILL_VISIBILITY,
+  type PatchSkillVisibility,
+  patchHiddenSkillsOf
+} from '@dfragon/lib/patch-skills'
 import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
 import { useState } from 'react'
 import {
@@ -33,6 +38,7 @@ import { EDGE_LABEL } from '#shared/ui/edge-label'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { SortableHeading } from '#shared/ui/SortableHeading'
 import { equipmentPatchBoardOf } from './equipment-patch-board'
+import { usePatchSkillVisibility } from './api/usePatchSkillVisibility'
 import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
 import { PATCH_COLUMNS, PATCH_HEADING, RateValues, SampleNote, ShareBar } from './PatchParts'
 import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
@@ -46,7 +52,6 @@ import {
   type SkillPatchSort,
   type SkillPatchSortKey,
   type SkillPatchUpgrade,
-  patchHiddenSkillsOf,
   skillPatchBoardOf,
   sortSkillPatchRows,
   type UpgradeRateChange
@@ -96,6 +101,7 @@ function viewResult(
   before: LoadedResult<SkillStats>,
   after: LoadedResult<SkillStats>,
   catalog: LoadedResult<SkillWindowCatalog | null>,
+  visibility: LoadedResult<PatchSkillVisibility>,
   job: Readonly<{ jobId: string; jobGrowName: string }>
 ): LoadedResult<PatchView> {
   for (const result of [before, after, catalog]) {
@@ -104,7 +110,12 @@ function viewResult(
     }
   }
 
-  if (before.status !== 'success' || after.status !== 'success' || catalog.status !== 'success') {
+  if (
+    before.status !== 'success' ||
+    after.status !== 'success' ||
+    catalog.status !== 'success' ||
+    visibility.status === 'loading'
+  ) {
     return LOADING
   }
 
@@ -113,7 +124,9 @@ function viewResult(
     return { status: 'error', message: SKILL_FAILED }
   }
 
-  const hidden = patchHiddenSkillsOf(job.jobId)
+  // 노출 설정을 받지 못해도 표는 기본 숨김 기준으로 보인다.
+  const chosen = visibility.status === 'success' ? visibility.value : NO_PATCH_SKILL_VISIBILITY
+  const hidden = patchHiddenSkillsOf(job.jobId, chosen)
   const board = skillPatchBoardOf(before.value, after.value, skillWindow, hidden)
   const samples = patchSamplesOf(before.value, after.value)
   const period = patchPeriodOf(after.value)
@@ -468,7 +481,8 @@ export function SkillPatchScreen({
   const before = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.before)
   const after = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
   const catalog = useSkillWindowCatalog(grow.job.name)
-  const result = viewResult(before, after, catalog, {
+  const visibility = usePatchSkillVisibility(grow.statsJob)
+  const result = viewResult(before, after, catalog, visibility, {
     jobId: grow.statsJob.jobId,
     jobGrowName: grow.grow.name
   })

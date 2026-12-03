@@ -1,20 +1,12 @@
+import { PATCH_SKILL_DATES } from '@dfragon/lib/patch-skills'
 import type { SkillIconImage, SkillWindow } from '#entities/catalog'
 import { adoptedCountOf, SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
 import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
 import type { SortDirection } from '#shared/ui/SortableHeading'
-import patchHiddenSkills from './patch-hidden-skills.json'
 import { shareOf } from './set-stats-bars'
 import { isEnhancedEnough } from './skill-stats-board'
 
-// 2026-12-03 밸런스 패치의 전후로 채택률을 저장한 날짜다(#2285). 패치 후 날짜의 값은 worker가 매시 새로 계산해 바꾼다.
-export const SKILL_PATCH_DATES = { before: '2026-12-02', after: '2026-12-03' } as const
-
-// 저장소 소유자가 #2290 시안에서 표에 넣지 않기로 정한 행이다.
-const SKILL_CHAIN_NAME = '스킬 체인'
-
-// 패시브, 버프와 공격력이 없는 액티브는 표에 넣지 않는다(저장소 소유자 결정 2026-12-04).
-// 직업별 이름은 scripts/generate-patch-hidden-skills.mjs가 패치 전후 Neople 스킬 상세에서 만든다.
-const HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = patchHiddenSkills
+export const SKILL_PATCH_DATES = PATCH_SKILL_DATES
 
 export type SkillPatchRow = Readonly<{
   name: string
@@ -68,12 +60,6 @@ function placedIconsOf(skillWindow: SkillWindow): ReadonlyMap<string, PlacedIcon
 
 function learnedByNameOf(stats: SkillStats): ReadonlyMap<string, number> {
   return new Map(stats.skills.map(({ name, learned }) => [name, learned]))
-}
-
-export function patchHiddenSkillsOf(jobId: string): ReadonlySet<string> {
-  const jobNames = HIDDEN_SKILL_NAMES[jobId] ?? []
-
-  return new Set([SKILL_CHAIN_NAME, ...jobNames])
 }
 
 function skillRowsOf(
