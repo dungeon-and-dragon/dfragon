@@ -44,9 +44,17 @@
       "types": "./dist/lab-items.d.ts",
       "import": "./dist/lab-items.js"
     },
+    "./patch-skills": {
+      "types": "./dist/patch-skills.d.ts",
+      "import": "./dist/patch-skills.js"
+    },
     "./port": {
       "types": "./dist/port.d.ts",
       "import": "./dist/port.js"
+    },
+    "./ranking-jobs": {
+      "types": "./dist/ranking-jobs.d.ts",
+      "import": "./dist/ranking-jobs.js"
     },
     "./utils/assert": {
       "types": "./dist/utils/assert.d.ts",
@@ -69,6 +77,7 @@
     "generate:cp949": "node scripts/generate-cp949.mjs",
     "generate:avatar-presets": "node scripts/generate-avatar-presets.mjs && biome format --write src/avatar-presets.json",
     "generate:equipment-variants": "node scripts/generate-equipment-variants.mjs && biome format --write src/equipment-variants.json",
+    "generate:patch-hidden-skills": "node scripts/generate-patch-hidden-skills.mjs",
     "lint": "biome lint",
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check"
   },

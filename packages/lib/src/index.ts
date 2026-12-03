@@ -115,7 +115,7 @@ export {
   DNF_SEARCH_NICKNAME_LIMITS,
   matchesDNFSearchNicknamePolicy
 } from './dnf-character-search.js'
-export { MALE_CRUSADER_DEALER_SKILL } from './dnf-male-crusader.js'
+export { MALE_CRUSADER_DEALER_SKILL, MALE_CRUSADER_JOB } from './dnf-male-crusader.js'
 export { SET_SAMPLES, SET_SAMPLE_MIN_FAME, SET_SAMPLE_TOP_COUNT } from './dnf-set-sample.js'
 export type { SetSample } from './dnf-set-sample.js'
 export {
