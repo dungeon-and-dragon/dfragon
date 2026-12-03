@@ -6,13 +6,16 @@ import {
   type ClearPopulationCharacter,
   type DatabaseClient,
   type FinishedJobRun,
+  type SkillStyleSampleCharacter,
   readClearPopulation,
+  readEquipmentRefetchTargets,
   readLastFinishedJobRun,
   recordCharacterBasic,
   recordCharacterHistory,
   recordCharacterScore,
   recordCharacterSets
 } from '@dfragon/database'
+import { MALE_CRUSADER_JOB } from '@dfragon/server-core/domain/male-crusader.js'
 import PQueue from 'p-queue'
 import type { ScoreCalculationRepository } from '#application/character-score/repository.js'
 
@@ -35,6 +38,13 @@ export class DatabaseScoreCalculationRepository implements ScoreCalculationRepos
 
   readLastFinishedRun(): Promise<FinishedJobRun | undefined> {
     return readLastFinishedJobRun(this.client, this.jobName)
+  }
+
+  readRefetchTargets(options: {
+    refetchBefore: Date
+    limit: number
+  }): Promise<SkillStyleSampleCharacter[]> {
+    return readEquipmentRefetchTargets(this.client, MALE_CRUSADER_JOB, options)
   }
 
   recordScore(score: CharacterScoreInput): Promise<void> {
