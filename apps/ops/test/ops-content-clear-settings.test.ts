@@ -47,6 +47,7 @@ async function startOpsApp(
     labCurrencies: unusedStore as never,
     labItemDetails: unusedStore as never,
     labCandidates: unusedStore as never,
+    patchSkills: unusedStore as never,
     writeAccessLog: () => undefined
   })
   t.after(() => app.close())

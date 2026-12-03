@@ -135,6 +135,33 @@ export type LabCandidateBody = {
   badge: '미조회' | '검색 없음' | '매물 없음' | null
 }
 
+export type PatchSkillBody = {
+  name: string
+  before: number
+  after: number
+  defaultShown: boolean
+  shown: boolean
+}
+
+export type PatchSkillListBody = {
+  sampleSizes: { before: number; after: number }
+  skills: PatchSkillBody[]
+}
+
+type PatchSkillVisibilityRequest = {
+  jobId: string
+  jobGrowId: string
+  skillName: string
+  shown: boolean
+}
+
+/** 운영 app처럼 남성 크루세이더만 역할을 나누고, 노출 설정은 역할과 관계없이 전직에 붙는다. */
+export function patchSkillKey(jobId: string, jobGrowId: string, role?: string): string {
+  return [jobId, jobGrowId, role ?? ''].join('|')
+}
+
+const NO_PATCH_SKILLS: PatchSkillListBody = { sampleSizes: { before: 0, after: 0 }, skills: [] }
+
 export type PriceHistoryBody = {
   id: number
   itemName: string
@@ -285,6 +312,8 @@ export class FakeOpsApi {
   labCandidateHistory: Record<string, PriceHistoryBody[]> = {}
   labCandidateQueries: Record<string, string>[] = []
   labCandidateExclusions: LabCandidateExclusionBody[] = []
+  patchSkills: Record<string, PatchSkillListBody> = {}
+  patchSkillQueries: Record<string, string>[] = []
   now = () => new Date().toISOString()
   requests: RecordedRequest[] = []
   private nextRunId = 1000
@@ -424,6 +453,14 @@ export class FakeOpsApi {
       const [, id] = CONTENT_CLEAR_SETTING_PATH_PATTERN.exec(path) ?? []
 
       return this.changeContentClearSetting(decodeURIComponent(id ?? ''), body)
+    }
+
+    if (method === 'GET' && path === 'patch-skills') {
+      return this.readPatchSkills(url)
+    }
+
+    if (method === 'PUT' && path === 'patch-skills/visibility') {
+      return this.setPatchSkillVisibility(body as PatchSkillVisibilityRequest)
     }
 
     if (method === 'GET' && path === 'jobs/runs') {
@@ -658,6 +695,35 @@ export class FakeOpsApi {
 
     if (icon !== undefined) {
       this.labCurrencyIcons.set(id, icon)
+    }
+
+    return new Response(null, { status: 204 })
+  }
+
+  private readPatchSkills(url: URL): Response {
+    const query = Object.fromEntries(url.searchParams)
+    const { jobId = '', jobGrowId = '', role } = query
+    const list = this.patchSkills[patchSkillKey(jobId, jobGrowId, role)] ?? NO_PATCH_SKILLS
+
+    this.patchSkillQueries.push(query)
+
+    return json(200, list)
+  }
+
+  private setPatchSkillVisibility({
+    jobId,
+    jobGrowId,
+    skillName,
+    shown
+  }: PatchSkillVisibilityRequest): Response {
+    const prefix = patchSkillKey(jobId, jobGrowId, '')
+
+    for (const [key, list] of Object.entries(this.patchSkills)) {
+      if (key.startsWith(prefix)) {
+        for (const skill of list.skills.filter(({ name }) => name === skillName)) {
+          skill.shown = shown
+        }
+      }
     }
 
     return new Response(null, { status: 204 })

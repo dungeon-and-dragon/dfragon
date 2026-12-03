@@ -54,6 +54,12 @@ async function startOpsApp(t: test.TestContext, labItemDetails: LabItemDetailRep
       include: unused,
       readExclusions: unused
     },
+    patchSkills: {
+      readAdoption: () => assert.fail('패치 스킬 채택률을 읽으면 안 된다'),
+      readVisibility: () => assert.fail('패치 스킬 노출 설정을 읽으면 안 된다'),
+      setVisibility: () => assert.fail('패치 스킬 노출 설정을 바꾸면 안 된다'),
+      resetVisibility: () => assert.fail('패치 스킬 노출 설정을 바꾸면 안 된다')
+    },
     writeAccessLog: () => undefined
   })
   t.after(() => app.close())

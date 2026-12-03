@@ -246,13 +246,16 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   expect(queryClient.getQueryData(itemStatsKey)).toBeDefined()
 })
 
-it('패치 전후 loader는 주소의 전직으로 패치 전과 패치 후 날짜의 스킬 통계를 받아 캐시에 둔다', async () => {
-  const { skillPatchHandler } = await import('#pages/stats/api/skill-patch.handlers')
+it('패치 전후 loader는 주소의 전직으로 두 날짜의 스킬 통계와 스킬 노출 설정을 받아 캐시에 둔다', async () => {
+  const { patchSkillVisibilityHandler, skillPatchHandler } = await import(
+    '#pages/stats/api/skill-patch.handlers'
+  )
   const { skillPatchBeforeFixture, skillPatchAfterFixture } = await import(
     '#pages/stats/api/skill-patch.fixture'
   )
   const { RANKING_JOBS } = await import('#entities/character')
   const { skillStatsSnapshotQuery } = await import('#entities/ranking')
+  const { patchSkillVisibilityQuery } = await import('#pages/stats')
   const { Route } = await import('./routes/stats.skills-before-after')
   const loader = Route.options.loader as Loader
   const job = RANKING_JOBS.find(({ name }) => name === '귀검사(남)')!
@@ -264,7 +267,8 @@ it('패치 전후 loader는 주소의 전직으로 패치 전과 패치 후 날�
     skillPatchHandler({
       '2026-12-02': skillPatchBeforeFixture,
       '2026-12-03': skillPatchAfterFixture
-    })
+    }),
+    patchSkillVisibilityHandler({ hidden: ['발도'], shown: [] })
   )
   await loader({ context: { queryClient }, params: {}, deps: filter })
 
@@ -272,7 +276,8 @@ it('패치 전후 loader는 주소의 전직으로 패치 전과 패치 후 날�
   expect(requestedSearches().toSorted()).toEqual(
     [
       `/stats/skills?${search}&snapshotDate=2026-12-02`,
-      `/stats/skills?${search}&snapshotDate=2026-12-03`
+      `/stats/skills?${search}&snapshotDate=2026-12-03`,
+      `/stats/skills/patch-visibility?${search}`
     ].toSorted()
   )
 
@@ -280,6 +285,10 @@ it('패치 전후 loader는 주소의 전직으로 패치 전과 패치 후 날�
   const afterKey = skillStatsSnapshotQuery(statsJob, '2026-12-03').queryKey
   expect(queryClient.getQueryData(beforeKey)).toEqual(skillPatchBeforeFixture)
   expect(queryClient.getQueryData(afterKey)).toEqual(skillPatchAfterFixture)
+  expect(queryClient.getQueryData(patchSkillVisibilityQuery(filter).queryKey)).toEqual({
+    hidden: ['발도'],
+    shown: []
+  })
 })
 
 async function loadClearDetail(content: string, deps: Record<string, unknown>): Promise<unknown> {
