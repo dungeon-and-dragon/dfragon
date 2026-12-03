@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
+import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CharacterDetailView } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
+import { server } from '#testing/test-support/msw-server'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { ITEM_DETAIL_URL } from '#widgets/item-tooltip/api/item-detail.handlers'
+import { storyItemDetail } from '#widgets/item-tooltip/api/item-detail.fixture'
 import { EquipmentTab } from './EquipmentTab'
 
 let container: HTMLDivElement
@@ -23,7 +28,13 @@ afterEach(async () => {
 })
 
 async function render(detail: CharacterDetailView): Promise<void> {
-  await act(async () => root.render(<EquipmentTab detail={detail} />))
+  await act(async () =>
+    root.render(
+      <TestQueryClient>
+        <EquipmentTab detail={detail} />
+      </TestQueryClient>
+    )
+  )
 }
 
 function rowTexts(): string[][] {
@@ -101,4 +112,51 @@ it('장비, 세트, 서약, 크리쳐, 오라가 모두 없으면 표와 위 줄
 
   expect(container.querySelector('table')).toBeNull()
   expect(container.children[0].children).toHaveLength(0)
+})
+
+it('장비에 마우스를 올리면 그 장비의 itemId로 받은 아이템 정보를 tooltip으로 보인다', async () => {
+  const requestedItemIds: string[] = []
+  const detail = characterDetailFixture('dealer')
+
+  server.use(
+    http.get(ITEM_DETAIL_URL, ({ params }) => {
+      const itemId = String(params.itemId)
+      requestedItemIds.push(itemId)
+
+      return HttpResponse.json(storyItemDetail(itemId))
+    })
+  )
+  await render(detail)
+
+  const weaponCell = container.querySelectorAll('tbody tr')[0].querySelectorAll('td')[1]
+  // Base UI Tooltip은 trigger의 mouseenter를 직접 듣는다.
+  await act(async () => {
+    weaponCell.firstElementChild!.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+
+  await vi.waitFor(() =>
+    expect(document.querySelector('.tooltip-item')?.textContent).toContain(
+      '제2형 - 수식, 방어의 운검'
+    )
+  )
+  expect(requestedItemIds).toEqual([detail.equipment.equipment[0].itemId])
+})
+
+it('itemId가 있는 장비만 Tab으로 focus할 수 있고, itemId가 없는 장비에는 tooltip이 없다', async () => {
+  const detail = characterDetailFixture('dealer')
+  Object.assign(detail.equipment.equipment[1], { itemId: null })
+  await render(detail)
+
+  const [weaponItem, titleItem] = [...container.querySelectorAll('tbody tr')]
+    .slice(0, 2)
+    .map((row) => row.querySelectorAll('td')[1].firstElementChild!)
+
+  expect(weaponItem.getAttribute('tabindex')).toBe('0')
+  expect(titleItem.hasAttribute('tabindex')).toBe(false)
+
+  await act(async () => {
+    titleItem.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+
+  expect(document.querySelector('.tooltip-item')).toBeNull()
 })
