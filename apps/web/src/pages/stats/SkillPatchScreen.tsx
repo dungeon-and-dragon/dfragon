@@ -6,7 +6,6 @@ import {
   type SkillWindow,
   type SkillWindowCatalog,
   SkillSprite,
-  sharedSkillNamesOf,
   skillMarkOf,
   skillWindowByPicks,
   useSkillWindowCatalog
@@ -32,6 +31,7 @@ import { StatsTabs } from '#widgets/stats-tabs'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { EDGE_LABEL } from '#shared/ui/edge-label'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
+import { SortableHeading } from '#shared/ui/SortableHeading'
 import { equipmentPatchBoardOf } from './equipment-patch-board'
 import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
 import { PATCH_COLUMNS, PATCH_HEADING, RateValues, SampleNote, ShareBar } from './PatchParts'
@@ -41,10 +41,14 @@ import { formatShare } from './set-stats-bars'
 import {
   SKILL_PATCH_DATES,
   type SkillPatchBoard,
+  nextSkillPatchSort,
   type SkillPatchRow,
+  type SkillPatchSort,
+  type SkillPatchSortKey,
   type SkillPatchUpgrade,
   patchHiddenSkillsOf,
   skillPatchBoardOf,
+  sortSkillPatchRows,
   type UpgradeRateChange
 } from './skill-patch-board'
 import { skillStatsGrowOf } from './skill-stats-board'
@@ -92,7 +96,7 @@ function viewResult(
   before: LoadedResult<SkillStats>,
   after: LoadedResult<SkillStats>,
   catalog: LoadedResult<SkillWindowCatalog | null>,
-  job: Readonly<{ jobId: string; jobGrowId: string; jobGrowName: string }>
+  job: Readonly<{ jobId: string; jobGrowName: string }>
 ): LoadedResult<PatchView> {
   for (const result of [before, after, catalog]) {
     if (result.status === 'error') {
@@ -109,9 +113,7 @@ function viewResult(
     return { status: 'error', message: SKILL_FAILED }
   }
 
-  const hiddenNames = patchHiddenSkillsOf(job.jobId, job.jobGrowId)
-  const sharedNames = sharedSkillNamesOf(catalog.value)
-  const hidden = { names: hiddenNames, sharedNames }
+  const hidden = patchHiddenSkillsOf(job.jobId)
   const board = skillPatchBoardOf(before.value, after.value, skillWindow, hidden)
   const samples = patchSamplesOf(before.value, after.value)
   const period = patchPeriodOf(after.value)
@@ -230,6 +232,25 @@ function SkillPatchTable({
   period: string
   hover: SkillHover
 }): React.JSX.Element {
+  const [sort, setSort] = useState<SkillPatchSort | null>(null)
+  const sorted = sortSkillPatchRows(rows, sort)
+
+  function heading(label: string, key: SkillPatchSortKey, className: string): React.JSX.Element {
+    function handleSort(): void {
+      setSort((current) => nextSkillPatchSort(current, key))
+    }
+
+    return (
+      <SortableHeading
+        label={label}
+        direction={sort?.direction ?? 'descending'}
+        sorted={sort?.key === key}
+        onSort={handleSort}
+        className={className}
+      />
+    )
+  }
+
   return (
     <section aria-label="스킬 채택률" className="min-w-0">
       <div className={PATCH_HEADING}>
@@ -245,25 +266,17 @@ function SkillPatchTable({
       <table className="table">
         <thead>
           <tr>
-            <th scope="col" className="text-left">
-              스킬
-            </th>
+            {heading('스킬 레벨', 'requiredLevel', 'text-left')}
             <th scope="col">
               <span className="sr-only">막대</span>
             </th>
-            <th scope="col" className="w-[80px] text-right">
-              패치 전
-            </th>
-            <th scope="col" className="w-[80px] text-right">
-              패치 후
-            </th>
-            <th scope="col" className="w-[88px] text-right">
-              증감
-            </th>
+            {heading('패치 전', 'before', 'w-[80px] text-right')}
+            {heading('패치 후', 'after', 'w-[80px] text-right')}
+            {heading('증감', 'change', 'w-[88px] text-right')}
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ name, icon, requiredLevel, before, after, change }) => (
+          {sorted.map(({ name, icon, requiredLevel, before, after, change }) => (
             <tr key={name}>
               <th scope="row" className="text-left font-normal">
                 <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
@@ -457,7 +470,6 @@ export function SkillPatchScreen({
   const catalog = useSkillWindowCatalog(grow.job.name)
   const result = viewResult(before, after, catalog, {
     jobId: grow.statsJob.jobId,
-    jobGrowId: grow.statsJob.jobGrowId,
     jobGrowName: grow.grow.name
   })
   const [view, setView] = useState<PatchViewKind>('skill')
