@@ -119,6 +119,28 @@ function upgradeRows(heading: string): string[] {
   )
 }
 
+async function hover(trigger: Element | null | undefined): Promise<Element> {
+  await act(async () => {
+    trigger?.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+
+  return vi.waitFor(() => {
+    const popup = document.querySelector('[data-base-ui-portal] > [data-open]')
+
+    if (popup === null) {
+      throw new Error('Tooltip이 열리지 않았다')
+    }
+
+    return popup
+  })
+}
+
+function skillIcon(section: string, name: string): Element | null | undefined {
+  return container.querySelector(
+    `section[aria-label="${section}"] [role="img"][aria-label="${name}"]`
+  )?.parentElement
+}
+
 function stateText(): string | null | undefined {
   return container.querySelector('p.state')?.textContent
 }
@@ -145,6 +167,33 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
       names.some((name) => name?.endsWith(hiddenName))
     )
   ).toEqual([])
+})
+
+it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const tableTooltip = await hover(skillIcon('스킬 채택률', '발도'))
+
+  expect(tableTooltip.textContent).toContain('발도')
+  expect(tableTooltip.textContent).toContain('채택률75.0%')
+  expect(tableTooltip.textContent).toContain('표본 400명')
+  expect(tableTooltip.querySelector('polyline')).not.toBeNull()
+  expect(tableTooltip.querySelector('[data-current-level]')).toBeNull()
+})
+
+it('스킬 개화 상자의 아이콘에도 같은 Tooltip을 보인다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const tooltip = await hover(skillIcon('스킬 개화', '환영검무'))
+
+  expect(tooltip.textContent).toContain('환영검무')
+  expect(tooltip.textContent).toContain('채택률25.0%')
 })
 
 it('맨 아래 표본 줄은 패치 전 날짜와 패치 후 계산 시각(KST)마다 캐릭터 수를 보인다', async () => {
