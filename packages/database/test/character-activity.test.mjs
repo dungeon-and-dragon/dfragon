@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
@@ -307,12 +308,13 @@ test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다
   assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), ['refetch/missing'])
 })
 
-test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저, 그다음 오래 받은 순으로 limit명까지 읽음', {
+test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저, 그다음 캐릭터 key의 고정 hash 순서로 전직을 섞어 limit명까지 읽음', {
   skip: port === undefined
 }, async () => {
-  const grow = { id: 'grow-refetch-order', name: '眞 합성나눠받기전직' }
+  const growA = { id: 'grow-refetch-order-a', name: '眞 합성나눠받기전직A' }
+  const growB = { id: 'grow-refetch-order-b', name: '眞 합성나눠받기전직B' }
   const patchedAt = new Date('2026-12-03T05:00:00+09:00')
-  const style = (character, fetchedAt, jobGrowId = grow.id) => ({
+  const style = (character, grow, fetchedAt, jobGrowId = grow.id) => ({
     ...character,
     jobId: 'job-a',
     jobGrowId,
@@ -324,41 +326,93 @@ test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저
   })
   const read = (limit) =>
     readSkillStyleRefetchTargets(client, maleCrusader, { refetchBefore: patchedAt, limit })
+  const mine = (keys) => keys.filter((key) => key.startsWith('refetch-order/'))
+  const hashOrder = (names) =>
+    names.toSorted((left, right) => {
+      const hash = (name) => createHash('md5').update(`refetch-order/${name}`).digest('hex')
+
+      if (hash(left) < hash(right)) {
+        return -1
+      }
+
+      return 1
+    })
   const fame = SKILL_STYLE_SAMPLE_MIN_FAME + 10
+  const growOf = { a1: growA, a2: growA, a3: growA, b1: growB, b2: growB, b3: growB }
   const created = {}
 
-  for (const name of ['older', 'old', 'missing-b', 'missing-a', 'changed', 'fresh', 'inactive']) {
-    created[name] = await createFetched('refetch-order', name, grow, fame)
+  for (const name of [
+    'missing-a',
+    'missing-b',
+    'changed',
+    'fresh',
+    'inactive',
+    ...Object.keys(growOf)
+  ]) {
+    created[name] = await createFetched('refetch-order', name, growOf[name] ?? growA, fame)
   }
 
-  await createFetched('refetch-order', 'below-floor', grow, SKILL_STYLE_SAMPLE_MIN_FAME - 1)
-  await recordCharacterSkillStyle(client, style(created.older, new Date('2026-11-10T00:00:00Z')))
+  await createFetched('refetch-order', 'below-floor', growA, SKILL_STYLE_SAMPLE_MIN_FAME - 1)
+
+  // 옛 수집처럼 전직 A를 모두 받은 뒤에 전직 B를 받아, 받은 시각 순으로 읽으면 앞쪽이 전직 A로만 찬다.
+  for (const [index, name] of ['a1', 'a2', 'a3'].entries()) {
+    const fetchedAt = new Date(`2026-11-0${index + 1}T00:00:00Z`)
+
+    await recordCharacterSkillStyle(client, style(created[name], growA, fetchedAt))
+  }
+
+  for (const name of ['b1', 'b2', 'b3']) {
+    const fetchedAt = new Date('2026-12-03T04:59:59.999+09:00')
+
+    await recordCharacterSkillStyle(client, style(created[name], growB, fetchedAt))
+  }
+
   await recordCharacterSkillStyle(
     client,
-    style(created.old, new Date('2026-12-03T04:59:59.999+09:00'))
+    style(created.changed, growA, patchedAt, 'grow-before-change')
   )
-  await recordCharacterSkillStyle(client, style(created.changed, patchedAt, 'grow-before-change'))
-  await recordCharacterSkillStyle(client, style(created.fresh, patchedAt))
-  await recordCharacterSkillStyle(client, style(created.inactive, new Date('2026-11-20T00:00:00Z')))
+  await recordCharacterSkillStyle(client, style(created.fresh, growA, patchedAt))
+
+  const inactiveAt = new Date('2026-11-20T00:00:00Z')
+
+  await recordCharacterSkillStyle(client, style(created.inactive, growA, inactiveAt))
   await recordCharacterInactive(client, created.inactive, at('19T03:00:00'))
 
   const all = keysOf(await read(1_000_000))
+  const missing = hashOrder(['missing-a', 'missing-b', 'changed'])
+  const stale = hashOrder(Object.keys(growOf))
 
   assert.deepEqual(
-    all.filter((key) => key.startsWith('refetch-order/')),
-    [
-      'refetch-order/changed',
-      'refetch-order/missing-a',
-      'refetch-order/missing-b',
-      'refetch-order/older',
-      'refetch-order/old'
-    ]
+    mine(all),
+    [...missing, ...stale].map((name) => `refetch-order/${name}`)
   )
 
-  const before = all.findIndex((key) => key.startsWith('refetch-order/'))
-  const limited = keysOf(await read(before + 2))
+  const limit = all.indexOf(`refetch-order/${stale[2]}`) + 1
+  const limitedTargets = await read(limit)
+  const limited = mine(keysOf(limitedTargets))
 
-  assert.deepEqual(limited.slice(before), ['refetch-order/changed', 'refetch-order/missing-a'])
+  assert.deepEqual(
+    limited,
+    [...missing, ...stale.slice(0, 3)].map((name) => `refetch-order/${name}`)
+  )
+
+  const limitedStaleGrows = new Set(
+    limited.slice(missing.length).map((key) => growOf[key.replace('refetch-order/', '')].id)
+  )
+
+  assert.deepEqual(limitedStaleGrows, new Set([growA.id, growB.id]))
+
+  // 앞 실행이 첫 캐릭터를 다시 받으면, 다음 실행은 남은 캐릭터를 같은 상대 순서로 읽는다.
+  const [first] = stale
+
+  await recordCharacterSkillStyle(client, style(created[first], growOf[first], patchedAt))
+
+  const next = mine(keysOf(await read(1_000_000)))
+
+  assert.deepEqual(
+    next,
+    [...missing, ...stale.slice(1)].map((name) => `refetch-order/${name}`)
+  )
 })
 
 test('스킬 스타일 수집 대상에서 眞 각성 전 캐릭터를 뺌', {
