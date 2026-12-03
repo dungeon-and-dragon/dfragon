@@ -302,6 +302,41 @@ describe('표에서 숨길 스킬', () => {
     expect(patchHiddenSkillsOf('other-job', SOULBRINGER_GROW_ID)).not.toContain('고어 크로스')
   })
 
+  it('다크나이트는 광검 사용 가능도 숨긴다', () => {
+    const darkKnight = RANKING_JOBS.find((job) => job.name === '다크나이트')!
+
+    expect(patchHiddenSkillsOf(darkKnight.jobId, darkKnight.grows[0]!.jobGrowId)).toContain(
+      '광검 사용 가능'
+    )
+  })
+
+  it('브레이커는 와이드 클리브, 앵커 킥 같은 소유자가 고른 스킬도 숨긴다', () => {
+    const knight = RANKING_JOBS.find((job) => job.name === '제국기사')!
+    const hidden = patchHiddenSkillsOf(knight.jobId, knight.grows[0]!.jobGrowId)
+
+    expect(
+      [
+        '와이드 클리브',
+        '앵커 킥',
+        '캐넌 킥',
+        '포인트 쓰러스트',
+        '퀵 바이섹션',
+        '러프 보딩',
+        '선체 파괴'
+      ].filter((name) => !hidden.has(name))
+    ).toEqual([])
+  })
+
+  it('크리에이터는 Neople이 패시브로 주는 게이지 공격 스킬을 남기고 패시브는 숨긴다', () => {
+    const creator = RANKING_JOBS.find((job) => job.name === '크리에이터')!
+    const hidden = patchHiddenSkillsOf(creator.jobId, creator.grows[0]!.jobGrowId)
+
+    expect(
+      ['운석 낙하', '파이어월', '아이스 스톤', '윈드 프레스'].filter((name) => hidden.has(name))
+    ).toEqual([])
+    expect(hidden).toContain('기본기 숙련')
+  })
+
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
     expect(patchHiddenSkillsOf('unknown-job', 'unknown-grow')).toEqual(new Set(['스킬 체인']))
   })
