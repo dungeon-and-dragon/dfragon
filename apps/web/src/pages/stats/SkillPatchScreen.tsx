@@ -24,6 +24,7 @@ import {
 import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
 import { StatsTabs } from '#widgets/stats-tabs'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
+import { EDGE_LABEL } from '#shared/ui/edge-label'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { equipmentPatchBoardOf } from './equipment-patch-board'
 import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
@@ -51,6 +52,7 @@ const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
   { value: 'equipment', label: '장비' }
 ]
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
+const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
 const MARK_SIZE: Readonly<Record<keyof SkillMarks, string>> = {
   evolution: 'size-[17px]',
@@ -146,16 +148,19 @@ function useEquipmentView(job: SkillStatsJob, enabled: boolean): LoadedResult<Eq
 
 function SkillName({
   name,
-  icon
+  icon,
+  requiredLevel = null
 }: {
   name: string
   icon: SkillIconImage | null
+  requiredLevel?: number | null
 }): React.JSX.Element {
   return (
     <span className="flex items-center gap-3">
       {icon !== null ? (
         <span className={SKILL_ICON}>
           <SkillSprite icon={icon} label={name} />
+          {requiredLevel !== null && <span className={REQUIRED_LEVEL}>{requiredLevel}</span>}
         </span>
       ) : (
         <span aria-hidden="true" className={EMPTY_ICON} />
@@ -207,10 +212,10 @@ function SkillPatchTable({ rows }: { rows: readonly SkillPatchRow[] }): React.JS
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ name, icon, before, after, change, levels }) => (
+          {rows.map(({ name, icon, requiredLevel, before, after, change, levels }) => (
             <tr key={name}>
               <th scope="row" className="text-left font-normal">
-                <SkillName name={name} icon={icon} />
+                <SkillName name={name} icon={icon} requiredLevel={requiredLevel} />
               </th>
               <td className="w-[200px]">
                 <span className="flex flex-col gap-[3px]">

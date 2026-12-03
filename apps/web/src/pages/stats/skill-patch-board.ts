@@ -18,6 +18,7 @@ const HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = patchHid
 export type SkillPatchRow = Readonly<{
   name: string
   icon: SkillIconImage | null
+  requiredLevel: number | null
   before: number
   after: number
   change: PointChange
@@ -48,7 +49,7 @@ export type SkillPatchBoard =
       enhancements: readonly SkillPatchUpgrade[]
     }>
 
-type PlacedIcon = Readonly<{ icon: SkillIconImage; order: number }>
+type PlacedIcon = Readonly<{ icon: SkillIconImage; requiredLevel: number | null; order: number }>
 
 type Upgrades = SkillStats['evolutions']
 
@@ -65,7 +66,9 @@ function placedIconsOf(skillWindow: SkillWindow): ReadonlyMap<string, PlacedIcon
     (left, right) => left.row - right.row || left.col - right.col
   )
 
-  return new Map(placed.map(({ name, icon }, order) => [name, { icon, order }]))
+  return new Map(
+    placed.map(({ name, icon, requiredLevel }, order) => [name, { icon, requiredLevel, order }])
+  )
 }
 
 function learnedByNameOf(stats: SkillStats): ReadonlyMap<string, number> {
@@ -103,9 +106,11 @@ function skillRowsOf(
     const beforeLevel = beforeSkill !== undefined ? mostPickedLevel(beforeSkill.levels) : null
     const afterLevel = afterSkill !== undefined ? mostPickedLevel(afterSkill.levels) : null
     const levels = { before: beforeLevel, after: afterLevel }
-    const icon = icons.get(name)?.icon ?? null
+    const placed = icons.get(name)
+    const icon = placed?.icon ?? null
+    const requiredLevel = placed?.requiredLevel ?? null
 
-    return { name, icon, before: beforeShare, after: afterShare, change, levels }
+    return { name, icon, requiredLevel, before: beforeShare, after: afterShare, change, levels }
   })
 
   return rows
