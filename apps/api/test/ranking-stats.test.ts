@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type {
   CharacterStats,
+  EquipmentAdoptionDateQuery,
   FameRankingFilter,
   ItemAdoption,
   JobSkillAdoption,
@@ -105,7 +106,9 @@ const unusedReader: RankingStatsRepository = {
   readJobSkillAdoptionSnapshot: async () => assert.fail('스킬 채택률을 읽으면 안 된다'),
   readSkillAdoptionDateSnapshot: async () => assert.fail('날짜별 스킬 채택률을 읽으면 안 된다'),
   readSetAdoption: async () => assert.fail('세트 선택 수를 읽으면 안 된다'),
-  readItemAdoption: async () => assert.fail('아이템 선택 수를 읽으면 안 된다')
+  readItemAdoption: async () => assert.fail('아이템 선택 수를 읽으면 안 된다'),
+  readSetAdoptionDateSnapshot: async () => assert.fail('날짜별 세트 선택 수를 읽으면 안 된다'),
+  readItemAdoptionDateSnapshot: async () => assert.fail('날짜별 아이템 선택 수를 읽으면 안 된다')
 }
 
 // 필터를 넘기는지 보는 테스트가 빈 결과로 끝나지 않게 한 페이지만큼 있다고 센다.
@@ -862,6 +865,84 @@ test('무기, 유일 장비, 묵언의 진의 선택 수는 요청마다 query�
       { sample: 'all' },
       { jobId: malePriestJobId, jobGrowId: crusaderGrowId, role: 'dealer', sample: 'top' }
     ])
+  } finally {
+    await app.close()
+  }
+})
+
+test('세트, 아이템 선택 수는 snapshotDate를 주면 그 날짜, 전직, 역할의 저장분을 같은 응답 모양으로 준다', async () => {
+  const setReads: EquipmentAdoptionDateQuery[] = []
+  const itemReads: EquipmentAdoptionDateQuery[] = []
+  const snapshotComputedAt = new Date('2026-12-02T21:00:00.000Z')
+  const datedSets = { ...setAdoption, computedAt: snapshotComputedAt, combos: [] }
+  const datedItems = { ...itemAdoption, computedAt: snapshotComputedAt }
+  const { app, origin } = await listen({
+    ...unusedReader,
+    readSetAdoptionDateSnapshot: async (query) => {
+      setReads.push(query)
+
+      return datedSets
+    },
+    readItemAdoptionDateSnapshot: async (query) => {
+      itemReads.push(query)
+
+      return datedItems
+    }
+  })
+
+  try {
+    const sets = await getJson(
+      origin,
+      `/stats/sets?${maleCrusaderQuery}&role=dealer&snapshotDate=2026-12-02`
+    )
+    const items = await getJson(
+      origin,
+      '/stats/items?jobId=synthetic-job&jobGrowId=synthetic-grow&snapshotDate=2026-12-10'
+    )
+
+    assert.deepEqual(sets, {
+      status: 200,
+      body: { ...datedSets, computedAt: '2026-12-02T21:00:00.000Z' }
+    })
+    assert.deepEqual(items, {
+      status: 200,
+      body: { ...datedItems, computedAt: '2026-12-02T21:00:00.000Z' }
+    })
+    assert.deepEqual(setReads, [
+      {
+        snapshotDate: '2026-12-02',
+        jobId: malePriestJobId,
+        jobGrowId: crusaderGrowId,
+        role: 'dealer'
+      }
+    ])
+    assert.deepEqual(itemReads, [
+      { snapshotDate: '2026-12-10', jobId: 'synthetic-job', jobGrowId: 'synthetic-grow' }
+    ])
+  } finally {
+    await app.close()
+  }
+})
+
+test('세트, 아이템 선택 수는 전직이 없거나 표본과 함께 준 snapshotDate와 날짜 형식이 아닌 snapshotDate를 400으로 거절한다', async () => {
+  const { app, origin } = await listen(unusedReader)
+  const grow = 'jobId=synthetic-job&jobGrowId=synthetic-grow'
+
+  try {
+    for (const query of [
+      'snapshotDate=2026-12-02',
+      'jobId=synthetic-job&snapshotDate=2026-12-02',
+      `${grow}&sample=all&snapshotDate=2026-12-02`,
+      `${grow}&snapshotDate=2026-12-2`,
+      `${grow}&snapshotDate=2026-12-02T00:00:00Z`,
+      `${grow}&snapshotDate=`
+    ]) {
+      for (const path of ['/stats/sets', '/stats/items']) {
+        const { status, body } = await getJson(origin, `${path}?${query}`)
+        assert.equal(status, 400, `${path}?${query}`)
+        assert.equal(body.error.code, 'INVALID_CHARACTER_QUERY', `${path}?${query}`)
+      }
+    }
   } finally {
     await app.close()
   }
