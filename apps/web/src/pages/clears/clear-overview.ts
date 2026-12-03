@@ -3,6 +3,7 @@ import type { BoxPlotRow } from '#shared/ui/chart/BoxPlot'
 import type { ColumnBar } from '#shared/ui/chart/Columns'
 import type { LineSeries } from '#shared/ui/chart/LineChart'
 import type { ChartX } from '#shared/ui/chart/plot-layout'
+import { formatPoints, pointChangeOf, type Trend } from '#shared/lib/point-change'
 import {
   type ClearAdventureSize,
   type ClearContent,
@@ -105,7 +106,7 @@ export function weekSummaryOf(
   return { minFame: widest.minFame, population: widest.population }
 }
 
-export type Trend = 'up' | 'down' | 'flat'
+const TREND_MARKS: Readonly<Record<Trend, string>> = { up: '▲ ', down: '▼ ', flat: '' }
 
 export type CardStage = Readonly<{
   contentId: string
@@ -135,16 +136,12 @@ export function weekChangeOf(
     return null
   }
 
-  const points = Math.round((rate - previousRate) * 1000) / 10
-  if (points > 0) {
-    return { text: `▲ ${points.toFixed(1)}%p`, trend: 'up' }
-  }
+  const roundedPoints = Math.round((rate - previousRate) * 1000) / 10
+  const { points, trend } = pointChangeOf(roundedPoints)
+  const pointsText = formatPoints(points)
+  const text = `${TREND_MARKS[trend]}${pointsText}`
 
-  if (points < 0) {
-    return { text: `▼ ${Math.abs(points).toFixed(1)}%p`, trend: 'down' }
-  }
-
-  return { text: '0.0%p', trend: 'flat' }
+  return { text, trend }
 }
 
 // 컨텐츠 상세는 고른 주가 없는 컨텐츠도 카드로 넘어갈 수 있게 그 컨텐츠의 마지막 마감 주를 보인다.
@@ -160,6 +157,25 @@ export function weekOrLatestClosed(
   return content.weeks.findLast(({ closed }) => closed)
 }
 
+export function closedWeekOf(content: ClearContent): ClearWeek | undefined {
+  const { closed } = placeOf(content).group
+  if (closed === undefined) {
+    return undefined
+  }
+
+  return content.weeks.findLast(({ weekStart }) => weekStart <= closed.lastWeekStart)
+}
+
+function closedCardWeekOf(content: ClearContent, weekStart: string): ClearWeek | undefined {
+  const first = content.weeks[0]
+  if (first === undefined || weekStart < first.weekStart) {
+    return undefined
+  }
+
+  return closedWeekOf(content)
+}
+
+// 끝난 컨텐츠는 출시 뒤의 주를 고르면 마지막 주의 값으로 고정하고 지난주 대비 증감을 적지 않는다. 출시 전 주에는 카드를 두지 않는다.
 export function contentCards(
   contents: readonly ClearContent[],
   weekStart: string,
@@ -167,14 +183,17 @@ export function contentCards(
 ): ContentCard[] {
   return groupsOf(contents).flatMap((group) => {
     const stages = group.flatMap(({ content, place }) => {
-      const week = pickWeek(content, weekStart)
+      const closed = place.group.closed !== undefined
+      const week = closed ? closedCardWeekOf(content, weekStart) : pickWeek(content, weekStart)
+
       const rate = week !== undefined ? rateOf(week) : null
+
       if (week === undefined || rate === null) {
         return []
       }
 
       const rateText = percent.format(rate)
-      const change = weekChangeOf(content, week.weekStart, rate)
+      const change = closed ? null : weekChangeOf(content, week.weekStart, rate)
       const cleared = integer.format(week.cleared)
 
       return [{ contentId: content.id, stage: place.stage, rate: rateText, change, cleared }]

@@ -12,7 +12,12 @@ import type {
 import { FAME_RANKING_PAGE_SIZE } from '#domain/ranking-stats/index.js'
 import type { RankingStatsRepository } from './repository.js'
 
-const emptyItemAdoption: ItemAdoption = { computedAt: null, sampleSize: 0, slots: [] }
+const emptyItemAdoption: ItemAdoption = {
+  computedAt: null,
+  sampleSize: 0,
+  slots: [],
+  oathUpgrades: []
+}
 
 const emptySetAdoption: SetAdoption = {
   computedAt: null,
@@ -62,7 +67,14 @@ export class RankingStatsService {
     return this.repository.readCharacterStatsSnapshot()
   }
 
-  skillStats(job: JobSkillAdoptionQuery): Promise<JobSkillAdoptionSnapshot | null> {
+  skillStats({
+    snapshotDate,
+    ...job
+  }: JobSkillAdoptionQuery & { snapshotDate?: string }): Promise<JobSkillAdoptionSnapshot | null> {
+    if (snapshotDate !== undefined) {
+      return this.repository.readSkillAdoptionDateSnapshot({ ...job, snapshotDate })
+    }
+
     return this.repository.readJobSkillAdoptionSnapshot(job)
   }
 
@@ -80,6 +92,7 @@ export const emptyRankingStatsRepository: RankingStatsRepository = {
   countFameRanking: async () => 0,
   readCharacterStatsSnapshot: async () => null,
   readJobSkillAdoptionSnapshot: async () => null,
+  readSkillAdoptionDateSnapshot: async () => null,
   readSetAdoption: async () => emptySetAdoption,
   readItemAdoption: async () => emptyItemAdoption
 }

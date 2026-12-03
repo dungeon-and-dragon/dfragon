@@ -58,7 +58,7 @@ export function jobStatsFilterOf(search: SetStatsFilter): SetStatsFilter {
 
 type SkillLevels = SkillStats['skills'][number]['levels']
 
-function mostPickedLevel(levels: SkillLevels): number | null {
+export function mostPickedLevel(levels: SkillLevels): number | null {
   const [picked] = levels.toSorted(
     ([leftLevel, leftCount], [rightLevel, rightCount]) =>
       rightCount - leftCount || rightLevel - leftLevel
@@ -154,7 +154,7 @@ export type SkillUpgradeRateBoard = Readonly<{
 // 저장소 소유자가 정한 기준이다. 두 강화 비율이 모두 이 퍼센트 이하면 줄을 숨긴다.
 const ENHANCED_SHARE_MIN = 1
 
-function isEnhancedEnough(
+export function isEnhancedEnough(
   { name, type1, type2 }: SkillStats['enhancements'][number],
   learnedByName: ReadonlyMap<string, number>
 ): boolean {

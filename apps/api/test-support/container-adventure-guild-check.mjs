@@ -193,7 +193,7 @@ try {
     ]
   ]
   for (const [character, events, items] of clears) {
-    await replaceTimelineRange(client, character, range, events, items)
+    await replaceTimelineRange(client, character, range, events, items, [])
   }
   // migration이 채운 것처럼 모험단 캐릭터는 중천 시작부터 정기 동기화로 받은 것으로 둔다.
   const recordSyncedFrom = (characterId, syncedFrom) =>
@@ -434,7 +434,8 @@ try {
         events: oldSeasonRows.events.filter(inRange),
         items: oldSeasonRows.items.filter(inRange)
       }
-    }
+    },
+    { lookup: async () => new Map() }
   )
   const returning = await readAdventureSeasonBackfill(client, adventureName, 7, now)
   assert.deepEqual(returning.season, {
@@ -562,7 +563,9 @@ try {
       ],
       legions: [{ name: '합성 귀환 레기온', count: 1 }],
       items: [{ at: '2021-05-01T14:00:00+09:00', name: null, rarity: '신화' }],
+      itemCounts: [],
       oaths: [],
+      oathCounts: [],
       enhancements: [
         { at: '2021-05-01T15:00:00+09:00', kind: 'amplify', target: 10, success: true }
       ]
@@ -592,7 +595,9 @@ try {
     ],
     legions: [{ name: '아포칼립스', count: 1 }],
     items: [{ at: '2026-04-02T10:00:00+09:00', name: null, rarity: '태초' }],
+    itemCounts: [],
     oaths: [{ at: '2026-04-02T10:20:00+09:00', name: null, rarity: '태초' }],
+    oathCounts: [],
     enhancements: [{ at: '2026-04-02T11:00:00+09:00', kind: 'amplify', target: 12, success: false }]
   }
   const seasonDays = await readAdventureSeasonDays(client, adventureName, 11, now)
@@ -616,7 +621,9 @@ try {
       ],
       legions: [],
       items: [],
+      itemCounts: [],
       oaths: [],
+      oathCounts: [],
       enhancements: []
     }
   )

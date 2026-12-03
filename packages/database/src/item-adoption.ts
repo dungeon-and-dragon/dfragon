@@ -20,10 +20,21 @@ export type SlotItemCounts = {
   items: ItemCount[]
 }
 
+export type OathUpgradeOptionCount = {
+  name: string
+  count: number
+}
+
+export type OathUpgradeStepCounts = {
+  step: number
+  options: OathUpgradeOptionCount[]
+}
+
 export type ItemAdoption = {
   computedAt: Date | null
   sampleSize: number
   slots: SlotItemCounts[]
+  oathUpgrades: OathUpgradeStepCounts[]
 }
 
 // Neople 장비 응답의 부위 순서다. 무기가 먼저 오고, 목록에 없는 부위는 뒤에 부위 ID 순으로 둔다.
@@ -45,6 +56,8 @@ const SLOT_ORDER = [
 
 // 오라는 직업 통계가 보이지 않아 세지 않는다. 칭호, 크리쳐, 무기 아바타는 이름의 스킬 Lv을 직업 통계가 센다.
 const AURA_SLOT_ID = 'AURORA'
+// 묵언의 진의는 단계마다 이 접두어에 단계 번호를 붙인 부위로, 고른 선택지 이름을 아이템 ID와 이름으로 센다. 읽을 때는 아이템 부위와 나눠 준다.
+const OATH_UPGRADE_SLOT_PREFIX = 'OATH_UPGRADE_'
 
 // 세트를 받은 합성 캐릭터 70만 명(명성 117014 이상 40만 명)과 아이템 149만 행(PostgreSQL 18.7)에서 표본별 교체
 // transaction이 약 15초 걸렸다. 운영 장비와 설정 차이를 감안해 열 배 넘게 둔다.
@@ -72,7 +85,7 @@ export async function replaceItemAdoption(
         FROM ${sampled} c
         GROUP BY 1, 2, 3, 4`
 
-      return transaction.$executeRaw`
+      const items = await transaction.$executeRaw`
         INSERT INTO item_adoption
           (sample, job_id, job_grow_id, role, slot_id, item_id, item_name, item_type_detail, count, computed_at)
         SELECT c.sample, c.job_id, c.job_grow_id, c.role, item.slot_id, item.item_id, item.item_name,
@@ -82,6 +95,17 @@ export async function replaceItemAdoption(
           ON item.server_id = c.server_id AND item.character_id = c.character_id
             AND item.slot_id <> ${AURA_SLOT_ID}
         GROUP BY 1, 2, 3, 4, 5, 6, 7, 8`
+
+      const upgrades = await transaction.$executeRaw`
+        INSERT INTO item_adoption
+          (sample, job_id, job_grow_id, role, slot_id, item_id, item_name, item_type_detail, count, computed_at)
+        SELECT c.sample, c.job_id, c.job_grow_id, c.role, ${OATH_UPGRADE_SLOT_PREFIX}::text || upgrade.step,
+          upgrade.option_name, upgrade.option_name, NULL, count(*)::int, ${computedAt}
+        FROM ${sampled} c
+        CROSS JOIN LATERAL unnest(c.oath_upgrade) WITH ORDINALITY AS upgrade(option_name, step)
+        GROUP BY 1, 2, 3, 4, 5, 6, 7`
+
+      return items + upgrades
     },
     { timeout: REPLACE_TIMEOUT_MS }
   )
@@ -99,7 +123,9 @@ export async function readItemAdoption(
     ),
     item_names AS (
       SELECT slot_id, item_id, item_name, sum(count)::int AS count
-      FROM picked WHERE slot_id IS NOT NULL GROUP BY 1, 2, 3
+      FROM picked
+      WHERE slot_id IS NOT NULL AND NOT starts_with(slot_id, ${OATH_UPGRADE_SLOT_PREFIX})
+      GROUP BY 1, 2, 3
     ),
     item_types AS (
       SELECT slot_id, item_id, (array_agg(item_type_detail ORDER BY count DESC, item_type_detail))[1] AS type_detail
@@ -124,6 +150,15 @@ export async function readItemAdoption(
       LEFT JOIN item_types ON item_types.slot_id = items.slot_id AND item_types.item_id = items.item_id
       LEFT JOIN public.items dictionary ON dictionary.item_id = items.item_id
       GROUP BY 1
+    ),
+    upgrade_options AS (
+      SELECT substr(slot_id, length(${OATH_UPGRADE_SLOT_PREFIX}) + 1)::int AS step, item_name AS name,
+        sum(count)::int AS count
+      FROM picked WHERE starts_with(slot_id, ${OATH_UPGRADE_SLOT_PREFIX}) GROUP BY 1, 2
+    ),
+    upgrades AS (
+      SELECT step, jsonb_agg(jsonb_build_object('name', name, 'count', count) ORDER BY count DESC, name) AS options
+      FROM upgrade_options GROUP BY 1
     )
     SELECT
       (SELECT max(computed_at) FROM item_adoption) AS "computedAt",
@@ -132,7 +167,11 @@ export async function readItemAdoption(
         SELECT COALESCE(jsonb_agg(jsonb_build_object('slotId', slot_id, 'items', items)
           ORDER BY COALESCE(array_position(${SLOT_ORDER}::text[], slot_id), ${SLOT_ORDER.length + 1}), slot_id), '[]'::jsonb)
         FROM slots
-      ) AS slots`
+      ) AS slots,
+      (
+        SELECT COALESCE(jsonb_agg(jsonb_build_object('step', step, 'options', options) ORDER BY step), '[]'::jsonb)
+        FROM upgrades
+      ) AS "oathUpgrades"`
 
   return adoption
 }

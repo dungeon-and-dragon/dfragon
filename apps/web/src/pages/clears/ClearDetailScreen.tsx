@@ -283,14 +283,16 @@ function Figure({
   )
 }
 
-function DetailStats({
+export function DetailStats({
   stats,
   content,
-  week
+  week,
+  showsScoreBands = true
 }: Readonly<{
   stats: ClearContentStats
   content: ClearContent
   week: ClearWeek
+  showsScoreBands?: boolean
 }>): React.JSX.Element {
   const { releasedAt } = content
   const weekly = weeklyClearChart(stats, releasedAt)
@@ -298,7 +300,8 @@ function DetailStats({
   const groupRows =
     stats.weekOverWeek !== null ? weekGroupRows(stats.weekOverWeek, ({ fame }) => fame) : []
   const streaks = streakColumns(stats.streaks)
-  const ratios = ratioBars(week)
+  // 챌린지 클리어는 보상 칭호를 꺼낸 기록이라 배율이 없다.
+  const ratios = stats.kind !== 'challenge' ? ratioBars(week) : []
   const adventures = splitAdventureColumns(
     adventureColumns(
       stats.adventures,
@@ -387,12 +390,14 @@ function DetailStats({
           </Panel>
         )}
       </div>
-      <div className={clearClasses.row}>
-        <ScoreBandPanel
-          scoreBands={stats.scoreBands}
-          minPopulation={stats.scoreBandMinPopulation}
-        />
-      </div>
+      {showsScoreBands && (
+        <div className={clearClasses.row}>
+          <ScoreBandPanel
+            scoreBands={stats.scoreBands}
+            minPopulation={stats.scoreBandMinPopulation}
+          />
+        </div>
+      )}
       <div className={clearClasses.row}>
         {hasAdventures && (
           <Panel name="모험단 기준 클리어 횟수">

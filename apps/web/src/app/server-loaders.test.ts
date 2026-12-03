@@ -246,6 +246,42 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   expect(queryClient.getQueryData(itemStatsKey)).toBeDefined()
 })
 
+it('스킬 채택률 loader는 주소의 전직으로 패치 전과 패치 후 날짜의 스킬 통계를 받아 캐시에 둔다', async () => {
+  const { skillPatchHandler } = await import('#pages/stats/api/skill-patch.handlers')
+  const { skillPatchBeforeFixture, skillPatchAfterFixture } = await import(
+    '#pages/stats/api/skill-patch.fixture'
+  )
+  const { RANKING_JOBS } = await import('#entities/character')
+  const { skillStatsSnapshotQuery } = await import('#entities/ranking')
+  const { Route } = await import('./routes/stats.skills-before-after')
+  const loader = Route.options.loader as Loader
+  const job = RANKING_JOBS.find(({ name }) => name === '귀검사(남)')!
+  const [, soulBringer] = job.grows
+  const filter = { jobId: job.jobId, jobGrowId: soulBringer!.jobGrowId }
+  const statsJob = { ...filter, role: null }
+
+  server.use(
+    skillPatchHandler({
+      '2026-12-02': skillPatchBeforeFixture,
+      '2026-12-10': skillPatchAfterFixture
+    })
+  )
+  await loader({ context: { queryClient }, params: {}, deps: filter })
+
+  const search = `jobId=${job.jobId}&jobGrowId=${soulBringer!.jobGrowId}`
+  expect(requestedSearches().toSorted()).toEqual(
+    [
+      `/stats/skills?${search}&snapshotDate=2026-12-02`,
+      `/stats/skills?${search}&snapshotDate=2026-12-10`
+    ].toSorted()
+  )
+
+  const beforeKey = skillStatsSnapshotQuery(statsJob, '2026-12-02').queryKey
+  const afterKey = skillStatsSnapshotQuery(statsJob, '2026-12-10').queryKey
+  expect(queryClient.getQueryData(beforeKey)).toEqual(skillPatchBeforeFixture)
+  expect(queryClient.getQueryData(afterKey)).toEqual(skillPatchAfterFixture)
+})
+
 async function loadClearDetail(content: string, deps: Record<string, unknown>): Promise<unknown> {
   const { clearStatsHandlers } = await import('#pages/clears/api/clears.handlers')
   const { Route } = await import('./routes/clears.$content')

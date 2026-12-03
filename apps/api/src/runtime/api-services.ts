@@ -79,8 +79,12 @@ export interface ApiServicesOptions {
     readonly searchCharacters: SearchCharacters
     readonly readAdventureNames?: CharacterSearchRepository['readAdventureNames']
     readonly readCharacterScores?: CharacterSearchRepository['readCharacterScores']
+    readonly searchStoredCharacters?: CharacterSearchRepository['searchCharacters']
   }
-  readonly details: Omit<CharacterDetailDependencies, 'calculateScore' | 'publishCharacterFetched'>
+  readonly details: Omit<
+    CharacterDetailDependencies,
+    'calculateScore' | 'publishCharacterFetched' | 'readStoredDetail'
+  >
   readonly timeline?: TimelineSyncOptions
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
@@ -227,18 +231,25 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     subscribers.push((event) => characterBasic.record(event))
   }
 
-  const { searchCharacters, readAdventureNames, readCharacterScores } = options.search
+  const { searchCharacters, readAdventureNames, readCharacterScores, searchStoredCharacters } =
+    options.search
   const searchRepository: CharacterSearchRepository = {
     readAdventureNames: readAdventureNames ?? emptyCharacterSearchRepository.readAdventureNames,
-    readCharacterScores: readCharacterScores ?? emptyCharacterSearchRepository.readCharacterScores
+    readCharacterScores: readCharacterScores ?? emptyCharacterSearchRepository.readCharacterScores,
+    searchCharacters: searchStoredCharacters ?? emptyCharacterSearchRepository.searchCharacters
   }
   const search = new CharacterSearchService(
     searchRepository,
     searchCharacters,
     neopleCharacterImageUrl
   )
+  const characterHistory = new CharacterHistoryService(
+    options.characterHistory ?? emptyCharacterHistoryRepository,
+    options.details.catalog
+  )
   const details = new CharacterDetailService({
     ...options.details,
+    readStoredDetail: (identity, signal) => characterHistory.readLatestSnapshot(identity, signal),
     calculateScore: engine.calculate,
     publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, score) => {
       const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, score)
@@ -267,10 +278,6 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
     new SkillDetailCache(options.skillRates?.fetchSkillDetail ?? noSkillDetail),
     skillRatesModule
-  )
-  const characterHistory = new CharacterHistoryService(
-    options.characterHistory ?? emptyCharacterHistoryRepository,
-    options.details.catalog
   )
   const epicSoulRecovery = new EpicSoulRecoveryService(
     (identity) => characterHistory.readEquipment(identity),

@@ -4,6 +4,7 @@ import {
   ClearDetailPage,
   clearDetailOf,
   clearStatsQuery,
+  closedPageOf,
   contentAddressOf,
   isKnownContentId,
   parseClearDetailSearch
@@ -14,10 +15,16 @@ export const Route = createFileRoute('/clears/$content')({
   ssr: true,
   validateSearch: parseClearDetailSearch,
   // 컨텐츠 id로 연 상세 주소의 북마크가 깨지지 않게 그 컨텐츠의 묶음 주소로 넘긴다.
+  // 끝난 컨텐츠는 더 집계하지 않아, 직접 연 상세 주소도 끝난 시점의 랭킹을 담은 끝난 화면으로 넘긴다.
   beforeLoad: ({ params: { content }, search: { week } }) => {
-    if (isKnownContentId(content)) {
-      const { group, stage } = contentAddressOf(content)
+    const { group, stage } = contentAddressOf(content)
+    const closedPage = closedPageOf(group)
 
+    if (closedPage !== undefined) {
+      throw redirect({ to: closedPage, replace: true })
+    }
+
+    if (isKnownContentId(content)) {
       throw redirect({
         to: '/clears/$content',
         params: { content: group },

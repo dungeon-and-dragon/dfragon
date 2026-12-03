@@ -26,7 +26,8 @@ import {
   CHARACTER_ACTIVITY_POOL,
   DatabaseBatchNeopleKeyRepository,
   DatabaseCollectionRepository,
-  DatabaseJobRepository
+  DatabaseJobRepository,
+  SCORE_CALCULATION_POOL
 } from '#infrastructure/database/index.js'
 import { importCollectedCharacters, readImportModifiedTime } from '#infrastructure/files/index.js'
 import { JobSchedulerService } from '#application/jobs/index.js'
@@ -104,7 +105,9 @@ export async function startCharacterCollector(
   const fetchBasic = createNeopleCharacterBasic(neople)
   const openScoreEngine = createScoreEngineOpener(configuration.scoreLibraryPath, report)
   const activityClient = createDatabaseClient(configuration.database, CHARACTER_ACTIVITY_POOL)
-  const jobs = createWorkerJobs(client, activityClient, {
+  const scoreClient = createDatabaseClient(configuration.database, SCORE_CALCULATION_POOL)
+  const clients = { client, activityClient, scoreClient }
+  const jobs = createWorkerJobs(clients, {
     createFetchTimeline: createNeopleClearTimeline(neople),
     createFetchRecordTimeline: createNeopleClearRecordTimeline(neople),
     fetchSkillStyle: createNeopleSkillStyle(neople),

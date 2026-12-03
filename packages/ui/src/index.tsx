@@ -82,6 +82,7 @@ export {
   RefreshIcon,
   SearchIcon,
   SunIcon,
-  ViewfinderIcon
+  ViewfinderIcon,
+  WarningIcon
 } from './icons'
 export type { FillableIconProps, IconProps } from './icons'

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import type {
   CharacterBasicInput,
   CharacterHistoryInput,
   CharacterScoreInput,
   CharacterSetsInput,
   ClearPopulationCharacter,
+  DatabaseClient,
   FinishedJobRun
 } from '@dfragon/database'
 import { type NeopleCharacterIdentity, NeopleRequestFailure } from '@dfragon/neople'
@@ -17,6 +19,7 @@ import {
   UNAVAILABLE_PAUSE_MS,
   createScoreCalculationJob
 } from '../src/application/character-score/calculation-job.js'
+import { createEquipmentRefetchJob } from '../src/application/character-score/equipment-refetch.js'
 import type {
   ScoreCalculationPorts,
   ScoreEngineHandle
@@ -28,6 +31,10 @@ import {
   parseCharacterBasic,
   parseCharacterSets
 } from '@dfragon/server-core/infrastructure/neople/index.js'
+import {
+  DatabaseScoreCalculationRepository,
+  SCORE_CALCULATION_POOL
+} from '../src/infrastructure/database/score-calculation.js'
 import type { WorkerNeople } from '../src/infrastructure/neople/character-collection.js'
 import { createScoreSources } from '../src/runtime/score-calculation.js'
 import {
@@ -236,6 +243,8 @@ function calculation(
   const reports: [string, Readonly<Record<string, string | number>>][] = []
   const requested: string[] = []
   const targetMinFames: number[] = []
+  const refetchTargetReads: { refetchBefore: Date; limit: number }[] = []
+  let engineOpened = 0
   const attempts = new Map<string, number>()
   let calculations = 0
   let engineClosed = false
@@ -282,6 +291,11 @@ function calculation(
 
         return [...targets]
       },
+      readRefetchTargets: async (refetchOptions) => {
+        refetchTargetReads.push(refetchOptions)
+
+        return [...targets]
+      },
       readLastFinishedRun: async () => lastRun,
       recordScore: async (score) => {
         saved.push(score)
@@ -314,7 +328,15 @@ function calculation(
         sets.push(input)
       }
     },
-    openEngine: () => (engine === 'missing' ? null : handle),
+    openEngine: () => {
+      engineOpened++
+
+      if (engine === 'missing') {
+        return null
+      }
+
+      return handle
+    },
     createSources: (onRequest) => createScoreSources(neople, onRequest),
     readConcurrency: () => 2,
     parseBasic: parseCharacterBasic,
@@ -343,6 +365,8 @@ function calculation(
     reports,
     requested,
     targetMinFames,
+    refetchTargetReads,
+    engineOpenCount: () => engineOpened,
     isEngineClosed: () => engineClosed
   }
 }
@@ -542,6 +566,7 @@ test('상세를 받은 캐릭터마다 뽑은 세트와 무기, 유일 장비를
       characterId: equippedId,
       equipmentSet: { id: 'synthetic-set', name: '합성 세트' },
       oathSet: { id: 16204, name: '합성 서약', option: '합성 선택지' },
+      oathUpgrade: [],
       items: [
         { slotId: 'WEAPON', itemId: 'synthetic-weapon', itemName: '합성 무기', typeDetail: '도' },
         {
@@ -558,6 +583,7 @@ test('상세를 받은 캐릭터마다 뽑은 세트와 무기, 유일 장비를
       characterId: 'n',
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items: [],
       fetchedAt: NOW
     }
@@ -682,6 +708,7 @@ async function calculateFixture(
   const summary = await calculateScores({
     store: {
       readTargets: async () => [target],
+      readRefetchTargets: async () => [],
       readLastFinishedRun: async () => undefined,
       recordScore: async (score) => {
         saved.push(score)
@@ -837,4 +864,141 @@ test('점수 계산 job은 받은 명성 하한으로 대상을 읽고, 받지 �
   assert.equal(job.argsSchema.safeParse({ minFame: 0 }).success, false)
   assert.equal(job.argsSchema.safeParse({ minFame: 119_414.5 }).success, false)
   assert.equal(job.argsSchema.safeParse({ minFame: '119414' }).success, false)
+})
+
+test('패치 뒤 장비 다시 받기 job은 매시간 돌고, 패치 시각과 2500명 한도로 읽은 대상을 점수 계산처럼 받아 점수, 세트, 이력을 저장한다', async () => {
+  const { dependencies, saved, sets, histories, targetMinFames, refetchTargetReads } = calculation(
+    [character('a'), character('n')],
+    { unscored: ['n'] }
+  )
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const job = createEquipmentRefetchJob(new ScoreCalculationService(store, ports))
+  const scoreJob = createScoreCalculationJob(new ScoreCalculationService(store, ports))
+
+  const summary = await job.run(job.argsSchema.parse({}), { reportProgress: () => undefined })
+
+  assert.equal(job.name, 'equipment-refetch')
+  assert.equal(job.schedule, '0 * * * *')
+  assert.deepEqual(job.neopleApi, scoreJob.neopleApi)
+  assert.deepEqual(refetchTargetReads, [
+    { refetchBefore: new Date('2026-12-02T20:00:00Z'), limit: 2500 }
+  ])
+  assert.deepEqual(targetMinFames, [])
+  assert.deepEqual(saved, [scoreOf('a')])
+  assert.deepEqual(
+    sets
+      .map(({ characterId, fetchedAt }) => [characterId, fetchedAt])
+      .toSorted(([left], [right]) => String(left).localeCompare(String(right))),
+    [
+      ['a', NOW],
+      ['n', NOW]
+    ]
+  )
+  assert.deepEqual(
+    histories
+      .map(({ characterId, observedAt }) => [characterId, observedAt])
+      .toSorted(([left], [right]) => String(left).localeCompare(String(right))),
+    [
+      ['a', NOW],
+      ['n', NOW]
+    ]
+  )
+  assert.deepEqual(summary, {
+    characters: 2,
+    resumedAt: 0,
+    saved: 1,
+    skipped: 1,
+    historySaved: 2,
+    historyFailed: 0,
+    requests: 22
+  })
+})
+
+test('패치 뒤 장비 다시 받기 job은 대상이 없으면 점수 엔진과 Neople을 열지 않고 끝난다', async () => {
+  const { dependencies, requested, engineOpenCount } = calculation([], { engine: 'missing' })
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const job = createEquipmentRefetchJob(new ScoreCalculationService(store, ports))
+
+  const summary = await job.run(job.argsSchema.parse({}), { reportProgress: () => undefined })
+
+  assert.deepEqual(summary, {
+    characters: 0,
+    resumedAt: 0,
+    saved: 0,
+    skipped: 0,
+    historySaved: 0,
+    historyFailed: 0,
+    requests: 0
+  })
+  assert.equal(engineOpenCount(), 0)
+  assert.deepEqual(requested, [])
+})
+
+test('점수 계산 저장은 Neople 동시 요청 수만큼 캐릭터를 함께 저장해도 전용 pool 크기만큼만 쿼리를 함께 보냄', async () => {
+  let open = 0
+  let mostOpen = 0
+  let finished = 0
+  const write = async () => {
+    open++
+    mostOpen = Math.max(mostOpen, open)
+    await setImmediate()
+    open--
+    finished++
+  }
+
+  // 저장 함수가 보내는 문장과 interactive transaction만 흉내 낸다. 실제 쿼리는 DB 계층 테스트가 확인한다.
+  const client = { $executeRaw: write, $transaction: write } as unknown as DatabaseClient
+  const repository = new DatabaseScoreCalculationRepository(client, SCORE_CALCULATION_JOB_NAME)
+  // 2026-12-03 운영의 묶음 크기(key 19개 × key당 32)다.
+  const characterIds = Array.from({ length: 608 }, (_, index) => `c${index}`)
+
+  const basicOf = (characterId: string): CharacterBasicInput => ({
+    serverId: 'cain',
+    characterId,
+    characterName: `합성-${characterId}`,
+    adventureName: '합성 모험단',
+    level: 115,
+    jobId: 'synthetic-job',
+    jobGrowId: 'synthetic-grow',
+    jobName: '합성 직업',
+    jobGrowName: '합성 전직',
+    fame: 50_000,
+    guildId: null,
+    guildName: null
+  })
+
+  const writes: ((characterId: string) => Promise<void>)[] = [
+    (characterId) => repository.recordScore(scoreOf(characterId)),
+    (characterId) => repository.recordBasic(basicOf(characterId)),
+    (characterId) =>
+      repository.recordSets({
+        serverId: 'cain',
+        characterId,
+        fetchedAt: NOW,
+        equipmentSet: null,
+        oathSet: null,
+        oathUpgrade: [],
+        items: []
+      }),
+    (characterId) => {
+      const { serverId, characterId: _, ...basic } = basicOf(characterId)
+
+      return repository.recordHistory({
+        serverId,
+        characterId,
+        observedAt: NOW,
+        basic,
+        sections: {},
+        score: null
+      })
+    }
+  ]
+
+  for (const record of writes) {
+    mostOpen = 0
+    await Promise.all(characterIds.map(record))
+    assert.equal(mostOpen, SCORE_CALCULATION_POOL.maxConnections)
+  }
+
+  assert.equal(finished, characterIds.length * writes.length)
 })

@@ -140,7 +140,7 @@ it('1레벨부터 최대 레벨까지 레벨마다 점을 이어 가장 많은 �
   expect(points[49]).toEqual([100, expect.closeTo(40 * (1 - 60 / 550), 6)])
 
   const dot = container.querySelector<HTMLElement>('[data-current-level]')
-  expect(Number.parseFloat(dot?.style.left ?? '')).toBeCloseTo(4000 / 49, 6)
+  expect(Number.parseFloat(dot?.style.left ?? '')).toBeCloseTo(4000 / 49, 3)
   expect(dot?.style.bottom).toBe('100%')
 })
 

@@ -1,6 +1,7 @@
 import { useCallback, useId, useMemo, useState } from 'react'
 import type { CharacterDetailView } from '#entities/character'
 import { useCharacterDetail } from '#entities/character-detail'
+import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
@@ -8,7 +9,6 @@ import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
 import { SimulatorSummaryBar } from './components/SimulatorSummaryBar'
 import { SlotEditor, type SlotEditorActions } from './components/SlotEditor'
-import { SlotEditorSheet } from './components/SlotEditorSheet'
 import {
   hasChanges,
   rowsInEquipmentSet,
@@ -277,13 +277,13 @@ function Simulator({
           )}
         </div>
       </div>
-      <SlotEditorSheet
+      <BottomSheet
         open={sheetOpen}
         title={selected !== undefined ? targetTitleOf(selected) : ''}
         onOpenChange={setSheetOpen}
       >
         {editor}
-      </SlotEditorSheet>
+      </BottomSheet>
     </div>
   )
 }

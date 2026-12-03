@@ -2,8 +2,11 @@ import {
   type DatabaseClient,
   type StoredAdventureName,
   type StoredCharacterScoreRow,
+  type StoredCharacterSearchInput,
+  type StoredCharacterSearchRow,
   readAdventureNames,
-  readCharacterScores
+  readCharacterScores,
+  searchStoredCharacters
 } from '@dfragon/database'
 import type { CharacterSearchRepository } from '#application/character-search/repository.js'
 
@@ -20,5 +23,9 @@ export class DatabaseCharacterSearchRepository implements CharacterSearchReposit
     characters: readonly { serverId: string; characterId: string }[]
   ): Promise<StoredCharacterScoreRow[]> {
     return readCharacterScores(this.client, characters)
+  }
+
+  searchCharacters(input: StoredCharacterSearchInput): Promise<StoredCharacterSearchRow[]> {
+    return searchStoredCharacters(this.client, input)
   }
 }

@@ -15,10 +15,21 @@ const header = { serverId: 'cain', characterId: 'synthetic', characterName: '합
 const effect = [{ name: '최종 데미지 증가', value: '100%' }]
 const unworn = { avatar: { ...header, avatar: [] }, creature: { ...header, creature: null } }
 
-test('실응답 fixture에서 장비 세트는 등급별 이름이 아닌 부위의 고정 이름으로, 효과가 켜진 서약은 세트와 고른 선택지로 뽑는다', () => {
+test('실응답 fixture에서 장비 세트는 등급별 이름이 아닌 부위의 고정 이름으로, 효과가 켜진 서약은 세트와 고른 선택지로, 진의는 단계 순서의 선택지 이름으로 뽑는다', () => {
   assert.deepEqual(parseCharacterSets(readSections('dealer')), {
     equipmentSet: { id: '4ee7bd5912cda6e2a24c1f36d5202b46', name: '소울 페어리 세트' },
     oathSet: { id: 16204, name: '야망의 용투 서약', option: '용투 : 세계를 태우는 불꽃' },
+    oathUpgrade: [
+      '고요한 호흡',
+      '자애의 마음',
+      '내면의 조율',
+      '신념의 대가',
+      '이어진 걸음',
+      '영원의 궤적',
+      '만물의 흐름',
+      '순례자의 길',
+      '진리 도달'
+    ],
     items: [
       {
         slotId: 'WEAPON',
@@ -56,6 +67,7 @@ test('실응답 fixture에서 장비 세트는 등급별 이름이 아닌 부위
   assert.deepEqual(parseCharacterSets(readSections('buffer')), {
     equipmentSet: { id: '93e7825053bdec4e0f4c12837cf4f57e', name: '에테리얼 오브 아츠 세트' },
     oathSet: null,
+    oathUpgrade: [],
     items: [
       {
         slotId: 'WEAPON',
@@ -119,7 +131,7 @@ test('setItemInfo에 세트가 여럿이면 현재 세트 포인트가 가장 �
   assert.deepEqual(sets?.equipmentSet, { id: 'set-b', name: '합성 B 세트' })
 })
 
-test('setItemInfo가 빈 배열이면 장비 세트가, oath.setInfo가 없으면 서약 세트가 null이다', () => {
+test('setItemInfo가 빈 배열이면 장비 세트가, oath.setInfo가 없으면 서약 세트가 null이고, 진의가 없으면 빈 목록이다', () => {
   const noOath = parseCharacterSets({
     equipment: { ...header, equipment: [], setItemInfo: [] },
     oath: { ...header, oath: null },
@@ -131,8 +143,10 @@ test('setItemInfo가 빈 배열이면 장비 세트가, oath.setInfo가 없으�
     ...unworn
   })
 
-  assert.deepEqual(noOath, { equipmentSet: null, oathSet: null, items: [] })
-  assert.deepEqual(noSetInfo, { equipmentSet: null, oathSet: null, items: [] })
+  const empty = { equipmentSet: null, oathSet: null, oathUpgrade: [], items: [] }
+
+  assert.deepEqual(noOath, empty)
+  assert.deepEqual(noSetInfo, empty)
 })
 
 test('세트 항목의 모양이 다르면 세트 값을 뽑지 않는다', () => {
