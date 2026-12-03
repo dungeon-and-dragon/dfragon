@@ -24,6 +24,12 @@ export type SkillPatchRow = Readonly<{
   levels: Readonly<{ before: number | null; after: number | null }>
 }>
 
+// names는 늘 빼고, sharedNames(공용 스킬)는 두 날짜 모두 레벨 1로만 찍었을 때 뺀다(저장소 소유자 결정 2026-12-03).
+export type PatchHiddenSkills = Readonly<{
+  names: ReadonlySet<string>
+  sharedNames: ReadonlySet<string>
+}>
+
 export type UpgradeRateChange = Readonly<{ before: number; after: number; trend: Trend }>
 
 export type SkillPatchUpgrade = Readonly<{
@@ -72,16 +78,20 @@ export function patchHiddenSkillsOf(jobId: string): ReadonlySet<string> {
   return new Set([SKILL_CHAIN_NAME, ...jobNames])
 }
 
+function isLevelOneOnly(levels: SkillPatchRow['levels']): boolean {
+  return [levels.before, levels.after].every((level) => level === null || level <= 1)
+}
+
 function skillRowsOf(
   before: SkillStats,
   after: SkillStats,
   icons: ReadonlyMap<string, PlacedIcon>,
-  hiddenNames: ReadonlySet<string>
+  hidden: PatchHiddenSkills
 ): SkillPatchRow[] {
   const beforeByName = new Map(before.skills.map((skill) => [skill.name, skill]))
   const afterByName = new Map(after.skills.map((skill) => [skill.name, skill]))
   const names = [...new Set([...beforeByName.keys(), ...afterByName.keys()])].filter(
-    (name) => !hiddenNames.has(name)
+    (name) => !hidden.names.has(name)
   )
 
   const rows = names.map((name) => {
@@ -98,10 +108,12 @@ function skillRowsOf(
     return { name, icon, before: beforeShare, after: afterShare, change, levels }
   })
 
-  return rows.toSorted(
-    (left, right) =>
-      Math.abs(right.change.points) - Math.abs(left.change.points) || right.after - left.after
-  )
+  return rows
+    .filter(({ name, levels }) => !(hidden.sharedNames.has(name) && isLevelOneOnly(levels)))
+    .toSorted(
+      (left, right) =>
+        Math.abs(right.change.points) - Math.abs(left.change.points) || right.after - left.after
+    )
 }
 
 export function rateChangeOf(beforeRate: number, afterRate: number): UpgradeRateChange {
@@ -149,7 +161,7 @@ export function skillPatchBoardOf(
   before: SkillStats,
   after: SkillStats,
   skillWindow: SkillWindow,
-  hiddenNames: ReadonlySet<string>
+  hidden: PatchHiddenSkills
 ): SkillPatchBoard {
   if (after.computedAt === null) {
     return { status: 'no-after' }
@@ -163,7 +175,7 @@ export function skillPatchBoardOf(
   const learnedBefore = learnedByNameOf(before)
   const learnedAfter = learnedByNameOf(after)
   const learned = { before: learnedBefore, after: learnedAfter }
-  const skills = skillRowsOf(before, after, icons, hiddenNames)
+  const skills = skillRowsOf(before, after, icons, hidden)
   const evolutions = upgradeRowsOf(before.evolutions, after.evolutions, learned, icons)
   const enhancedNames = new Set(
     [
