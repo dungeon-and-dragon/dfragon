@@ -132,6 +132,7 @@ describe('캐릭터 상세 화면 응답', () => {
       tune: [],
       enchant: null,
       potency: null,
+      exaltedInfo: null,
       weaponRelease: null
     })
     expect(detail.avatar.map((avatar) => avatar.slotId)).not.toContain('AURORA')
