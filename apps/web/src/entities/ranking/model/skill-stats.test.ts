@@ -35,21 +35,21 @@ const BALDO = {
 } as const
 
 describe('skillAdoptionOf', () => {
-  it('채택률은 가장 높게 찍힌 레벨의 절반 이상을 찍은 캐릭터를 표본으로, 개화와 강화 비율은 그 스킬을 배운 캐릭터로 나눈다', () => {
+  it('채택률은 가장 높게 찍힌 레벨의 절반 이상을 찍은 캐릭터를, 레벨 분포는 레벨마다 찍은 캐릭터를 표본으로 나누고, 개화와 강화 비율은 그 스킬을 배운 캐릭터로 나눈다', () => {
     expect(skillAdoptionOf(statsOf(), BALDO)).toEqual({
       adoption: 0.25,
       levels: {
         rates: Array.from({ length: 20 }, (_, index) => {
           const level = index + 1
-          const rate = { 1: 0.5, 13: 0.45, 20: 0.05 }[level] ?? 0
+          const rate = { 1: 0.25, 13: 0.225, 20: 0.025 }[level] ?? 0
 
           return { level, rate }
         }),
-        current: { level: 13, rate: 0.45 },
+        current: { level: 13, rate: 0.225 },
         top: [
-          { level: 1, rate: 0.5 },
-          { level: 13, rate: 0.45 },
-          { level: 20, rate: 0.05 }
+          { level: 1, rate: 0.25 },
+          { level: 13, rate: 0.225 },
+          { level: 20, rate: 0.025 }
         ]
       },
       evolution: { names: ['명가의 손놀림', '속전속결'], rates: [0.6, 0.3] },
@@ -101,16 +101,16 @@ describe('skillAdoptionOf', () => {
     })
 
     expect(skillAdoptionOf(stats, BALDO)?.levels?.top).toEqual([
-      { level: 13, rate: 0.3 },
-      { level: 10, rate: 0.25 },
-      { level: 1, rate: 0.25 }
+      { level: 13, rate: 0.15 },
+      { level: 10, rate: 0.125 },
+      { level: 1, rate: 0.125 }
     ])
   })
 
   it('찍은 레벨이 3개보다 적으면 있는 레벨만 둔다', () => {
     const stats = statsOf({ skills: [{ name: '발도', learned: 20, levels: [[13, 20]] }] })
 
-    expect(skillAdoptionOf(stats, BALDO)?.levels?.top).toEqual([{ level: 13, rate: 1 }])
+    expect(skillAdoptionOf(stats, BALDO)?.levels?.top).toEqual([{ level: 13, rate: 0.5 }])
   })
 
   it('표본이 20명 미만이면 수치를 두지 않는다', () => {
