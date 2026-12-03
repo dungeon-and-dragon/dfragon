@@ -114,7 +114,7 @@ function viewResult(
   const hidden = { names: hiddenNames, sharedNames }
   const board = skillPatchBoardOf(before.value, after.value, skillWindow, hidden)
   const samples = patchSamplesOf(before.value, after.value)
-  const period = patchPeriodOf(before.value, after.value)
+  const period = patchPeriodOf(after.value)
   const marks = catalog.value.marks
   const value = { board, marks, samples, period, skillWindow, after: after.value }
 
