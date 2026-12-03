@@ -38,7 +38,7 @@ export type ItemAdoption = {
 }
 
 // Neople 장비 응답의 부위 순서다. 무기가 먼저 오고, 목록에 없는 부위는 뒤에 부위 ID 순으로 둔다.
-const SLOT_ORDER = [
+export const SLOT_ORDER = [
   'WEAPON',
   'TITLE',
   'JACKET',

@@ -1,6 +1,7 @@
 import {
   type CharacterStatsSnapshot,
   type DatabaseClient,
+  type EquipmentAdoptionDateQuery,
   type FameRankingFilter,
   type ItemAdoption,
   type JobSkillAdoptionQuery,
@@ -13,8 +14,10 @@ import {
   readCharacterStatsSnapshot,
   readFameRanking,
   readItemAdoption,
+  readItemAdoptionDateSnapshot,
   readJobSkillAdoptionSnapshot,
   readSetAdoption,
+  readSetAdoptionDateSnapshot,
   readSkillAdoptionDateSnapshot
 } from '@dfragon/database'
 import type { RankingStatsRepository } from '#application/ranking-stats/repository.js'
@@ -56,5 +59,13 @@ export class DatabaseRankingStatsRepository implements RankingStatsRepository {
 
   readItemAdoption(query: SetAdoptionQuery): Promise<ItemAdoption> {
     return readItemAdoption(this.client, query)
+  }
+
+  readSetAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<SetAdoption> {
+    return readSetAdoptionDateSnapshot(this.client, query)
+  }
+
+  readItemAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<ItemAdoption> {
+    return readItemAdoptionDateSnapshot(this.client, query)
   }
 }
