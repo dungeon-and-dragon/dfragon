@@ -46,6 +46,8 @@ import {
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
+import type { FetchSkillDetail, SkillRatesModule } from '#application/skill-rates/ports.js'
+import { SkillDetailCache, SkillRatesService } from '#application/skill-rates/index.js'
 import type { FetchLowestListing } from '#application/soul-prices/ports.js'
 import { SoulPriceService } from '#application/soul-prices/index.js'
 import type { FetchShopGrade } from '#application/today-grade/ports.js'
@@ -60,6 +62,7 @@ import {
   parseCharacterSkillStyle
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import { createNeopleCharacterImage } from '#infrastructure/neople/index.js'
+import { loadSkillRatesModule } from '#infrastructure/skill-rates/index.js'
 import {
   type ScoreEngineOptions,
   createScoreEngine
@@ -98,6 +101,11 @@ export interface ApiServicesOptions {
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly fetchCharacterImage?: FetchCharacterImage
+  readonly skillRates?: {
+    readonly fetchSkillDetail: FetchSkillDetail
+    readonly module?: SkillRatesModule
+    readonly moduleDirectory?: string | null
+  }
   readonly buildInfoPath?: string
   readonly scoreLibraryPath?: string | null
   readonly spawnScoreWorker?: ScoreEngineOptions['spawn']
@@ -120,6 +128,10 @@ const noLowestListing: FetchLowestListing = async () => {
 
 const noConversionListing: FetchLowestListing = async () => {
   throw new ConversionPriceFailure('unavailable')
+}
+
+const noSkillDetail: FetchSkillDetail = async () => {
+  throw new Error('Skill detail lookup is not configured')
 }
 
 function createTimelineSync(timeline: TimelineSyncOptions, reportCode: ReportCode) {
@@ -182,6 +194,9 @@ async function runCloseSteps(steps: readonly (() => unknown)[]): Promise<void> {
 export async function createApiServices(options: ApiServicesOptions, reportCode: ReportCode) {
   const { timeline, recordCharacterBasic } = options
   const buildInfo = await readApiBuildInfo(options.buildInfoPath)
+  const skillRatesModule =
+    options.skillRates?.module ??
+    (await loadSkillRatesModule(options.skillRates?.moduleDirectory ?? null, reportCode))
   // worker는 listen을 기다리지 않고 시작해 준비 계산을 하며, 그동안 온 계산은 worker에 쌓였다가 차례로 계산된다.
   const engine = createScoreEngine({
     path: options.scoreLibraryPath ?? null,
@@ -259,6 +274,11 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     async (signal) => (await labItems.enchantOptions(signal)).slots,
     async () => (await labItems.slotItemOptions()).slotItems
   )
+  const skillRates = new SkillRatesService(
+    (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
+    new SkillDetailCache(options.skillRates?.fetchSkillDetail ?? noSkillDetail),
+    skillRatesModule
+  )
   const epicSoulRecovery = new EpicSoulRecoveryService(
     (identity) => characterHistory.readEquipment(identity),
     (identity, signal) => details.equipment(identity, signal, unrecordedTimings)
@@ -284,6 +304,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       search,
       details,
       equipmentSimulation,
+      skillRates,
       epicSoulRecovery,
       characterHistory,
       characterImage,

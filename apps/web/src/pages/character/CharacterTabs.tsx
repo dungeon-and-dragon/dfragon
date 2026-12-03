@@ -24,6 +24,11 @@ export function CharacterTabs({
   detail: CharacterDetailView
   onTabChange: (tab: CharacterTab) => void
 }): React.JSX.Element {
+  const identity = {
+    serverId: detail.character.serverId,
+    characterId: detail.character.characterId
+  }
+
   function handleValueChange(value: unknown): void {
     if (isCharacterTab(value)) {
       onTabChange(value)
@@ -42,10 +47,7 @@ export function CharacterTabs({
         </Tabs.List>
         <Link
           to="/c/$serverId/$characterId/simulator"
-          params={{
-            serverId: detail.character.serverId,
-            characterId: detail.character.characterId
-          }}
+          params={identity}
           className="tab shrink-0 no-underline"
         >
           장비 시뮬레이터

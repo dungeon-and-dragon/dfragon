@@ -12,6 +12,7 @@ import { HealthController } from '#presentation/http/health/index.js'
 import { ItemDetailController } from '#presentation/http/item-detail/index.js'
 import { LabItemController } from '#presentation/http/lab-items/index.js'
 import { RankingStatsController } from '#presentation/http/ranking-stats/index.js'
+import { SkillRatesController } from '#presentation/http/skill-rates/index.js'
 import { SoulPriceController } from '#presentation/http/soul-prices/index.js'
 import { ConversionPriceController } from '#presentation/http/conversion-prices/index.js'
 import { TodayGradeController } from '#presentation/http/today-grade/index.js'
@@ -28,6 +29,7 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
     '/characters',
     new EquipmentSimulationController(services.equipmentSimulation).routes()
   )
+  routes.route('/characters', new SkillRatesController(services.skillRates).routes())
   routes.route('/characters', new EpicSoulRecoveryController(services.epicSoulRecovery).routes())
   routes.route('/characters', new CharacterImageController(services.characterImage).routes())
   routes.route('/characters', new CharacterHistoryController(services.characterHistory).routes())

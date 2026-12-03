@@ -31,6 +31,14 @@ export function ChevronDownIcon(props: IconProps): React.JSX.Element {
   )
 }
 
+export function ChevronUpIcon(props: IconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path vectorEffect="non-scaling-stroke" d="m18 15-6-6-6 6" />
+    </LineIcon>
+  )
+}
+
 export function ChevronLeftIcon(props: IconProps): React.JSX.Element {
   return (
     <LineIcon {...props}>

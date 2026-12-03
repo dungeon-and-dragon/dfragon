@@ -39,6 +39,7 @@ import { Route as AdventuresAdventureNameTimelineRouteImport } from './routes/ad
 import { Route as CServerIdCharacterIdRouteImport } from './routes/c.$serverId.$characterId'
 import { Route as ClearsClosedNightmareRouteImport } from './routes/clears.closed.nightmare'
 import { Route as CServerIdCharacterIdSimulatorRouteImport } from './routes/c.$serverId.$characterId_.simulator'
+import { Route as CServerIdCharacterIdSkillRatesRouteImport } from './routes/c.$serverId.$characterId_.skill-rates'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -194,6 +195,12 @@ const CServerIdCharacterIdSimulatorRoute =
     path: '/c/$serverId/$characterId/simulator',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CServerIdCharacterIdSkillRatesRoute =
+  CServerIdCharacterIdSkillRatesRouteImport.update({
+    id: '/c/$serverId/$characterId_/skill-rates',
+    path: '/c/$serverId/$characterId/skill-rates',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -226,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
   '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
+  '/c/$serverId/$characterId/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -258,6 +266,7 @@ export interface FileRoutesByTo {
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName': typeof AdventuresAdventureNameIndexRoute
   '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
+  '/c/$serverId/$characterId/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -291,6 +300,7 @@ export interface FileRoutesById {
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
   '/c/$serverId/$characterId_/simulator': typeof CServerIdCharacterIdSimulatorRoute
+  '/c/$serverId/$characterId_/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/clears/closed/nightmare'
     | '/adventures/$adventureName/'
     | '/c/$serverId/$characterId/simulator'
+    | '/c/$serverId/$characterId/skill-rates'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/clears/closed/nightmare'
     | '/adventures/$adventureName'
     | '/c/$serverId/$characterId/simulator'
+    | '/c/$serverId/$characterId/skill-rates'
   id:
     | '__root__'
     | '/'
@@ -389,6 +401,7 @@ export interface FileRouteTypes {
     | '/clears/closed/nightmare'
     | '/adventures/$adventureName/'
     | '/c/$serverId/$characterId_/simulator'
+    | '/c/$serverId/$characterId_/skill-rates'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -422,6 +435,7 @@ export interface RootRouteChildren {
   ClearsClosedNightmareRoute: typeof ClearsClosedNightmareRoute
   AdventuresAdventureNameIndexRoute: typeof AdventuresAdventureNameIndexRoute
   CServerIdCharacterIdSimulatorRoute: typeof CServerIdCharacterIdSimulatorRoute
+  CServerIdCharacterIdSkillRatesRoute: typeof CServerIdCharacterIdSkillRatesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -636,6 +650,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CServerIdCharacterIdSimulatorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/c/$serverId/$characterId_/skill-rates': {
+      id: '/c/$serverId/$characterId_/skill-rates'
+      path: '/c/$serverId/$characterId/skill-rates'
+      fullPath: '/c/$serverId/$characterId/skill-rates'
+      preLoaderRoute: typeof CServerIdCharacterIdSkillRatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -670,6 +691,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClearsClosedNightmareRoute: ClearsClosedNightmareRoute,
   AdventuresAdventureNameIndexRoute: AdventuresAdventureNameIndexRoute,
   CServerIdCharacterIdSimulatorRoute: CServerIdCharacterIdSimulatorRoute,
+  CServerIdCharacterIdSkillRatesRoute: CServerIdCharacterIdSkillRatesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

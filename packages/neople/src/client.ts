@@ -115,11 +115,10 @@ function makeClient(transport: Transport) {
       transport.get(`/df/items/${encodeURIComponent(itemId)}/shop`, itemShopSchema, { signal }),
     auction: (query: AuctionQuery) =>
       transport.get('/df/auction', auctionSchema, { searchParams: { ...query } }),
-    skill: (jobId: string, skillId: string, signal: AbortSignal) =>
+    skill: (jobId: string, skillId: string) =>
       transport.get(
         `/df/skills/${encodeURIComponent(jobId)}/${encodeURIComponent(skillId)}`,
-        skillSchema,
-        { signal }
+        skillSchema
       )
   }
 }

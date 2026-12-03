@@ -45,7 +45,8 @@ test('API runtime 설정은 인증 secret, DB 입력 없이 읽고 이전 인증
     apiKey: 'synthetic',
     localHttps: undefined,
     database: undefined,
-    scoreLibraryPath: null
+    scoreLibraryPath: null,
+    skillRatesModuleDirectory: null
   })
   assert.deepEqual(
     await readRuntimeConfiguration({ ...environment, AUTH_CONFIG_FILE: '/missing/auth.json' }),
@@ -163,6 +164,24 @@ test('점수 엔진 라이브러리는 절대 경로만 받고 파일이 없어�
   for (const relativePath of ['', 'libdnfscore.so', './score/libdnfscore.so']) {
     await assert.rejects(
       readRuntimeConfiguration({ ...environment, SCORE_LIBRARY_FILE: relativePath }),
+      /Invalid API runtime configuration/
+    )
+  }
+})
+
+test('스킬 계산 모듈 디렉터리는 절대 경로만 받는다', async () => {
+  const path = '/synthetic/missing/skill-rates'
+
+  const configured = await readRuntimeConfiguration({
+    ...environment,
+    SKILL_RATES_MODULE_DIR: path
+  })
+
+  assert.equal(configured.skillRatesModuleDirectory, path)
+
+  for (const relativePath of ['', 'skill-rates', './models/skill-rates']) {
+    await assert.rejects(
+      readRuntimeConfiguration({ ...environment, SKILL_RATES_MODULE_DIR: relativePath }),
       /Invalid API runtime configuration/
     )
   }

@@ -157,7 +157,8 @@ test('compiled main은 잘못된 필수 설정을 거절하고 정제된 문구�
     { name: 'Neople key 빈 값', change: { NEOPLE_API_KEY: '' } },
     { name: 'Neople key 공백', change: { NEOPLE_API_KEY: ' \n' } },
     { name: 'TLS 파일 짝 누락', change: { LOCAL_HTTPS_CERT_FILE: '/missing/cert.pem' } },
-    { name: '점수 엔진 상대 경로', change: { SCORE_LIBRARY_FILE: 'libdnfscore.so' } }
+    { name: '점수 엔진 상대 경로', change: { SCORE_LIBRARY_FILE: 'libdnfscore.so' } },
+    { name: '스킬 계산 모듈 상대 경로', change: { SKILL_RATES_MODULE_DIR: 'skill-rates' } }
   ]
   for (const { name, change } of cases) {
     await t.test(name, async () => {
