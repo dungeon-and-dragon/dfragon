@@ -217,20 +217,6 @@ function SkillName({
   )
 }
 
-function LevelCell({ levels }: { levels: SkillPatchRow['levels'] }): React.JSX.Element {
-  const { before, after } = levels
-  if (before === null || after === null || before === after) {
-    return <span className="text-fg-muted">{after ?? before}</span>
-  }
-
-  return (
-    <>
-      <span className="text-fg-muted">{before}</span> <span className="text-fg-subtle">→</span>{' '}
-      {after}
-    </>
-  )
-}
-
 function SkillPatchTable({
   rows,
   hover
@@ -259,13 +245,10 @@ function SkillPatchTable({
             <th scope="col" className="w-[88px] text-right">
               증감
             </th>
-            <th scope="col" className="w-[96px] text-right">
-              레벨
-            </th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ name, icon, requiredLevel, before, after, change, levels }) => (
+          {rows.map(({ name, icon, requiredLevel, before, after, change }) => (
             <tr key={name}>
               <th scope="row" className="text-left font-normal">
                 <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
@@ -280,9 +263,6 @@ function SkillPatchTable({
               <td className="num text-right">{formatShare(after)}</td>
               <td className={`num text-right ${TREND_TEXT[change.trend]}`}>
                 {formatChange(change)}
-              </td>
-              <td className="num text-right">
-                <LevelCell levels={levels} />
               </td>
             </tr>
           ))}

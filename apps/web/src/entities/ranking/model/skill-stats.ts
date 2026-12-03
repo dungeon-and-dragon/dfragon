@@ -40,7 +40,7 @@ type SkillLevels = SkillStats['skills'][number]['levels']
 
 // 선행으로 낮게만 찍은 스킬은 채택으로 보지 않는다. 표본에서 가장 높게 찍힌 레벨의 절반 이상을 찍은 캐릭터만 센다
 // (저장소 소유자 결정 2026-12-03).
-export function adoptedLevelsOf(levels: SkillLevels): SkillLevels {
+function adoptedLevelsOf(levels: SkillLevels): SkillLevels {
   const highestLevel = Math.max(0, ...levels.map(([level]) => level))
 
   return levels.filter(([level]) => level * 2 >= highestLevel)

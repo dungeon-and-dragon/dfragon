@@ -1,10 +1,5 @@
 import type { SkillIconImage, SkillWindow } from '#entities/catalog'
-import {
-  adoptedCountOf,
-  adoptedLevelsOf,
-  SKILL_STATS_MIN_SAMPLE,
-  type SkillStats
-} from '#entities/ranking'
+import { adoptedCountOf, SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
 import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
 import patchHiddenSkills from './patch-hidden-skills.json'
 import { shareOf } from './set-stats-bars'
@@ -45,7 +40,6 @@ export type SkillPatchRow = Readonly<{
   before: number
   after: number
   change: PointChange
-  levels: Readonly<{ before: number | null; after: number | null }>
 }>
 
 // names는 늘 빼고, sharedNames(공용 스킬)는 두 날짜 모두 레벨 1로만 찍었을 때 뺀다(저장소 소유자 결정 2026-12-03).
@@ -111,22 +105,13 @@ export function patchHiddenSkillsOf(jobId: string, jobGrowId: string): ReadonlyS
 
 type Skill = SkillStats['skills'][number]
 
-// 공용 스킬을 뺄지는 레벨 열과 달리 배운 캐릭터 전체의 최빈 레벨로 본다. 채택한 일부만 레벨을 올린 공용 스킬은 계속 뺀다.
+// 공용 스킬을 뺄지는 배운 캐릭터 전체의 최빈 레벨로 본다. 채택한 일부만 레벨을 올린 공용 스킬은 계속 뺀다.
 function isLevelOneOnly(skills: readonly (Skill | undefined)[]): boolean {
   return skills.every((skill) => {
     const level = skill !== undefined ? mostPickedLevel(skill.levels) : null
 
     return level === null || level <= 1
   })
-}
-
-// 선행으로 1만 찍은 캐릭터가 많아도 실제로 쓰는 레벨을 보이도록 채택으로 센 레벨에서 고른다(저장소 소유자 결정 2026-12-04).
-function adoptedLevelOf(skill: Skill | undefined): number | null {
-  if (skill === undefined) {
-    return null
-  }
-
-  return mostPickedLevel(adoptedLevelsOf(skill.levels))
 }
 
 function skillRowsOf(
@@ -155,14 +140,11 @@ function skillRowsOf(
     const beforeShare = shownShare(beforeAdopted, before.sampleSize)
     const afterShare = shownShare(afterAdopted, after.sampleSize)
     const change = pointChangeOf(afterShare - beforeShare)
-    const beforeLevel = adoptedLevelOf(beforeSkill)
-    const afterLevel = adoptedLevelOf(afterSkill)
-    const levels = { before: beforeLevel, after: afterLevel }
     const placed = icons.get(name)
     const icon = placed?.icon ?? null
     const requiredLevel = placed?.requiredLevel ?? null
 
-    return { name, icon, requiredLevel, before: beforeShare, after: afterShare, change, levels }
+    return { name, icon, requiredLevel, before: beforeShare, after: afterShare, change }
   })
 
   return rows
