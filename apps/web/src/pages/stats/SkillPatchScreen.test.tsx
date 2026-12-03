@@ -8,6 +8,7 @@ import type { FameRankingFilter } from '#entities/ranking'
 import { ITEM_STATS_URL, itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
 import { SET_STATS_URL } from '#entities/ranking/api/set-stats.handlers'
 import { SKILL_STATS_URL, skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
+import { PageNoteTarget } from '#shared/ui/page-note-target'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -26,11 +27,12 @@ import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import { SkillPatchScreen } from './SkillPatchScreen'
 
 const BEFORE = '2026-12-02'
-const AFTER = '2026-12-10'
+const AFTER = '2026-12-03'
 const BAR_COLOR_CLASS = /bg-chart-\w+/
 const TEXT_CLASS = /text-[\w-]+/g
 
 let container: HTMLDivElement
+let note: HTMLDivElement
 let root: Root
 let requests: URL[]
 
@@ -41,7 +43,8 @@ function recordRequest({ request }: { request: Request }): void {
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   container = document.createElement('div')
-  document.body.append(container)
+  note = document.createElement('div')
+  document.body.append(container, note)
   root = createRoot(container)
   requests = []
   server.events.on('request:start', recordRequest)
@@ -51,6 +54,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  note.remove()
   server.events.removeListener('request:start', recordRequest)
   vi.unstubAllGlobals()
 })
@@ -70,7 +74,9 @@ async function render(
     root.render(
       <TestQueryClient>
         <TestRouter>
-          <SkillPatchScreen filter={filter} onFilterChange={onFilterChange} />
+          <PageNoteTarget value={note}>
+            <SkillPatchScreen filter={filter} onFilterChange={onFilterChange} />
+          </PageNoteTarget>
         </TestRouter>
       </TestQueryClient>
     )
@@ -133,6 +139,18 @@ it('고른 전직으로 두 날짜의 통계를 받아 스킬마다 패치 전, 
   ])
   expect(tableRows().at(-1)).toEqual(['차지 크래시', '', '75.0%', '75.0%', '0.0%p', '20'])
   expect(tableRows().map(([name]) => name)).not.toContain('스킬 체인')
+})
+
+it('맨 아래 표본 줄은 패치 전 날짜와 패치 후 계산 시각(KST)마다 캐릭터 수를 보인다', async () => {
+  server.use(
+    skillPatchHandler({
+      [BEFORE]: { ...skillPatchBeforeFixture, sampleSize: 4946 },
+      [AFTER]: { ...skillPatchAfterFixture, sampleSize: 1234 }
+    })
+  )
+  await renderLoaded()
+
+  expect(note.textContent).toBe('12-02 캐릭터 4,946, 12-03 16:30 캐릭터 1,234')
 })
 
 it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 회색으로 칠한다', async () => {
@@ -349,6 +367,20 @@ it('장비 보기는 장비 세트, 서약, 무기 표와 플래티넘 레벨, �
   ])
   expect(listRows('플래티넘 레벨').slice(0, 2)).toEqual(['30Lv30.3%→26.8%', '75Lv31.1%→35.6%'])
   expect(listRows('묵언의 진의')).toContain('첫 번째 진의70.2%→66.1%29.8%→33.6%0.0%→0.3%')
+})
+
+it('장비 보기의 표본 줄은 패치 전 날짜와 패치 후 세트 통계의 계산 시각(KST)마다 캐릭터 수를 보인다', async () => {
+  const laterItems = { ...equipmentPatchAfterItems, computedAt: '2026-12-03T08:30:00.000Z' }
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture }),
+    ...equipmentPatchHandlers(
+      { [BEFORE]: equipmentPatchBeforeItems, [AFTER]: laterItems },
+      { [BEFORE]: equipmentPatchBeforeSets, [AFTER]: equipmentPatchAfterSets }
+    )
+  )
+  await renderEquipment()
+
+  expect(note.textContent).toBe('12-02 캐릭터 4,000, 12-03 16:30 캐릭터 3,200')
 })
 
 it('장비 표의 패치 후 막대는 그 표에서 가장 큰 값을 끝으로 두고 증감 색으로 칠한다', async () => {

@@ -1935,7 +1935,7 @@ it('패치 전후 주소를 전직과 함께 바로 열면 탭 줄에 그 탭 �
   await vi.waitFor(() =>
     expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([
       `${jobSearch}&snapshotDate=2026-12-02`,
-      `${jobSearch}&snapshotDate=2026-12-10`
+      `${jobSearch}&snapshotDate=2026-12-03`
     ])
   )
   expect(window.location.search).toBe(jobSearch)
