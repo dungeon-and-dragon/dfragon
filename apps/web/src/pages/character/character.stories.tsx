@@ -5,6 +5,7 @@ import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { storyCharacterDetail, storyHistory, storySingleHistory } from './api/character.fixture'
 import { characterDetailHandlers, characterDetailLoadingHandlers } from './api/character.handlers'
 import type { CharacterTab } from './character-tabs'
@@ -50,7 +51,8 @@ function tabStory(
     parameters: {
       msw: [
         ...characterDetailHandlers(storyCharacterDetail(role), history),
-        oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail)
+        oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
+        itemDetailHandlers.detail
       ]
     },
     render: () => (
@@ -85,7 +87,8 @@ export const 서약빈칸: Story = {
   parameters: {
     msw: [
       ...characterDetailHandlers(partialOathDetail(), storyHistory),
-      oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail)
+      oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
+      itemDetailHandlers.detail
     ]
   },
   render: () => (
