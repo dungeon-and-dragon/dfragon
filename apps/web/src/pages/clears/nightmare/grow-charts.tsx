@@ -31,8 +31,6 @@ const SCORE_KIND_NAMES: Readonly<Record<ScoreKind, string>> = {
 }
 
 const TOP_SCATTER_COLOR = 'var(--color-chart-7)'
-// 600px 미만에서는 초상화 점이 서로 겹치지 않을 만큼 넓혀 그리고 가로로 넘긴다.
-const NARROW_SCATTER_CLASS = 'max-sm:min-w-[720px]'
 
 function pointOf({ key, jobId, jobGrowId, name, score, actionPoint }: GrowTop): ScatterPoint {
   const found = rankingJobGrowOf({ jobId, jobGrowId })
@@ -83,22 +81,18 @@ export function GrowTopScatterChart({
           </SegmentedChips>
         </div>
       </div>
-      <div className="max-sm:overflow-x-auto">
-        <div className={`flex flex-col ${NARROW_SCATTER_CLASS}`}>
-          <ScatterChart
-            key={kind}
-            label={name}
-            points={tops.map(pointOf)}
-            color={TOP_SCATTER_COLOR}
-            xName={`1위 ${scoreName}`}
-            yName="1위 액션 포인트"
-            referenceLine={trendOf(tops) ?? undefined}
-            formatXTick={formatScatterTick}
-            formatYTick={formatScatterTick}
-            tooltipRowsOf={rowsOf}
-          />
-        </div>
-      </div>
+      <ScatterChart
+        key={kind}
+        label={name}
+        points={tops.map(pointOf)}
+        color={TOP_SCATTER_COLOR}
+        xName={`1위 ${scoreName}`}
+        yName="1위 액션 포인트"
+        referenceLine={trendOf(tops) ?? undefined}
+        formatXTick={formatScatterTick}
+        formatYTick={formatScatterTick}
+        tooltipRowsOf={rowsOf}
+      />
     </section>
   )
 }
