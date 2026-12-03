@@ -89,6 +89,7 @@ import {
 import {
   SCORE_CALCULATION_JOB_NAME,
   ScoreCalculationService,
+  createEquipmentRefetchJob,
   createScoreCalculationJob
 } from '#application/character-score/index.js'
 
@@ -211,6 +212,7 @@ export function createWorkerJobs(
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createScoreCalculationJob(scoreService, scoreSchedule),
+    createEquipmentRefetchJob(scoreService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
     createLabCandidatePriceJob(new DatabaseLabCandidatePriceRepository(client), auctionPrices),
