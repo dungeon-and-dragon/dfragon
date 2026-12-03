@@ -18,6 +18,9 @@ const skillWindow: SkillWindow = skillWindowByPicks(
 )!
 
 const SWORDMAN = RANKING_JOBS.find((job) => job.name === '귀검사(남)')!
+const growIdOf = (name: string) => SWORDMAN.grows.find((grow) => grow.name === name)!.jobGrowId
+const SOULBRINGER_GROW_ID = growIdOf('소울브링어')
+const WEAPON_MASTER_GROW_ID = growIdOf('웨펀마스터')
 const NO_SHARED: ReadonlySet<string> = new Set()
 const ONLY_SKILL_CHAIN: PatchHiddenSkills = {
   names: new Set(['스킬 체인']),
@@ -272,7 +275,7 @@ describe('스킬 채택률 표', () => {
 
 describe('표에서 숨길 스킬', () => {
   it('귀검사(남)는 스킬 체인, 패시브, 자버프, 공격력이 없는 액티브와 습득 레벨, 최대 레벨이 모두 50 미만인 액티브를 숨기고 나머지 공격 스킬은 남긴다', () => {
-    const hidden = patchHiddenSkillsOf(SWORDMAN.jobId)
+    const hidden = patchHiddenSkillsOf(SWORDMAN.jobId, WEAPON_MASTER_GROW_ID)
 
     expect(
       [
@@ -293,8 +296,14 @@ describe('표에서 숨길 스킬', () => {
     ).toEqual([])
   })
 
+  it('귀검사(남) 소울브링어는 고어 크로스도 숨기고, 다른 전직이나 같은 전직 id의 다른 직업은 남긴다', () => {
+    expect(patchHiddenSkillsOf(SWORDMAN.jobId, SOULBRINGER_GROW_ID)).toContain('고어 크로스')
+    expect(patchHiddenSkillsOf(SWORDMAN.jobId, WEAPON_MASTER_GROW_ID)).not.toContain('고어 크로스')
+    expect(patchHiddenSkillsOf('other-job', SOULBRINGER_GROW_ID)).not.toContain('고어 크로스')
+  })
+
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
-    expect(patchHiddenSkillsOf('unknown-job')).toEqual(new Set(['스킬 체인']))
+    expect(patchHiddenSkillsOf('unknown-job', 'unknown-grow')).toEqual(new Set(['스킬 체인']))
   })
 })
 
