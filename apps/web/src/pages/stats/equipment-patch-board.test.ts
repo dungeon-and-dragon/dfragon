@@ -41,6 +41,7 @@ function snapshot(
       { setId: null, name: null, count: sampleSize, options: [{ name: null, count: sampleSize }] }
     ]
   }
+
   const items: ItemStats = {
     ...emptyItemStats,
     computedAt: COMPUTED_AT,
@@ -57,6 +58,7 @@ function snapshot(
 
 function ratesOf(before: EquipmentSnapshot, after: EquipmentSnapshot) {
   const board = equipmentPatchBoardOf(before, after)
+
   if (board.status !== 'rates') {
     throw new Error(`비교 표가 아니라 ${board.status}다`)
   }

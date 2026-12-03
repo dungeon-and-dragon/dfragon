@@ -69,6 +69,7 @@ test('세트, 아이템 선택 수는 snapshotDate를 주면 실제 DB의 그 �
     DB_USERNAME: admin.username,
     DB_PASSWORD: admin.password
   }
+
   const previous = { ...process.env }
   t.after(() => {
     process.env = previous
