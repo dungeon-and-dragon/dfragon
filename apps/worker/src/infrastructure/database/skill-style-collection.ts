@@ -16,10 +16,7 @@ export class DatabaseSkillStyleCollectionRepository implements SkillStyleCollect
     return readSampleCharactersWithoutSkillStyle(this.client, MALE_CRUSADER_JOB, options)
   }
 
-  readRefetchTargets(options: {
-    topCount: number
-    limit: number
-  }): Promise<SkillStyleSampleCharacter[]> {
+  readRefetchTargets(options: { topCount: number }): Promise<SkillStyleSampleCharacter[]> {
     return readSkillStyleRefetchTargets(this.client, MALE_CRUSADER_JOB, options)
   }
 
