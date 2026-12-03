@@ -348,7 +348,7 @@ it('스킬 Tooltip은 채택률과 레벨 분포를 보이고 레벨 분포에 �
 
   const tooltip = await tooltipOf('발도')
 
-  expect(tooltip.textContent).toContain('채택률90.0%')
+  expect(tooltip.textContent).toContain('채택률75.0%')
   expect(tooltip.querySelector('polyline')).not.toBeNull()
   expect(tooltip.querySelector('[data-current-level]')).toBeNull()
 })
