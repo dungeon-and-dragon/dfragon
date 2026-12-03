@@ -92,7 +92,7 @@ export function patchHiddenSkillsOf(jobId: string): ReadonlySet<string> {
 
 type Skill = SkillStats['skills'][number]
 
-// 공용 스킬은 배운 캐릭터가 두 날짜 모두 레벨 1을 가장 많이 찍었으면 선행으로만 찍은 스킬로 보고 뺀다.
+// 공용 스킬을 뺄지는 레벨 열과 달리 배운 캐릭터 전체의 최빈 레벨로 본다. 채택한 일부만 레벨을 올린 공용 스킬은 계속 뺀다.
 function isLevelOneOnly(skills: readonly (Skill | undefined)[]): boolean {
   return skills.every((skill) => {
     const level = skill !== undefined ? mostPickedLevel(skill.levels) : null
@@ -101,9 +101,13 @@ function isLevelOneOnly(skills: readonly (Skill | undefined)[]): boolean {
   })
 }
 
-// 레벨 열은 채택으로 센 캐릭터가 가장 많이 찍은 레벨이라, 선행으로 1만 찍은 캐릭터가 많아도 실제로 쓰는 레벨을 보인다.
+// 선행으로 1만 찍은 캐릭터가 많아도 실제로 쓰는 레벨을 보이도록 채택으로 센 레벨에서 고른다(저장소 소유자 결정 2026-12-04).
 function adoptedLevelOf(skill: Skill | undefined): number | null {
-  return skill !== undefined ? mostPickedLevel(adoptedLevelsOf(skill.levels)) : null
+  if (skill === undefined) {
+    return null
+  }
+
+  return mostPickedLevel(adoptedLevelsOf(skill.levels))
 }
 
 function skillRowsOf(
@@ -132,7 +136,9 @@ function skillRowsOf(
     const beforeShare = shownShare(beforeAdopted, before.sampleSize)
     const afterShare = shownShare(afterAdopted, after.sampleSize)
     const change = pointChangeOf(afterShare - beforeShare)
-    const levels = { before: adoptedLevelOf(beforeSkill), after: adoptedLevelOf(afterSkill) }
+    const beforeLevel = adoptedLevelOf(beforeSkill)
+    const afterLevel = adoptedLevelOf(afterSkill)
+    const levels = { before: beforeLevel, after: afterLevel }
     const placed = icons.get(name)
     const icon = placed?.icon ?? null
     const requiredLevel = placed?.requiredLevel ?? null
