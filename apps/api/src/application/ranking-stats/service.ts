@@ -1,6 +1,7 @@
 import { LRUCache } from 'lru-cache'
 import type {
   CharacterStatsSnapshot,
+  EquipmentAdoptionDateQuery,
   FameRankingFilter,
   ItemAdoption,
   RankedStoredCharacter,
@@ -26,6 +27,8 @@ const emptySetAdoption: SetAdoption = {
   oathSets: [],
   combos: []
 }
+
+export type AdoptionStatsQuery = SetAdoptionQuery | EquipmentAdoptionDateQuery
 
 export type FameRankingPage = {
   characters: RankedStoredCharacter[]
@@ -78,11 +81,19 @@ export class RankingStatsService {
     return this.repository.readJobSkillAdoptionSnapshot(job)
   }
 
-  setStats(query: SetAdoptionQuery): Promise<SetAdoption> {
+  setStats(query: AdoptionStatsQuery): Promise<SetAdoption> {
+    if ('snapshotDate' in query) {
+      return this.repository.readSetAdoptionDateSnapshot(query)
+    }
+
     return this.repository.readSetAdoption(query)
   }
 
-  itemStats(query: SetAdoptionQuery): Promise<ItemAdoption> {
+  itemStats(query: AdoptionStatsQuery): Promise<ItemAdoption> {
+    if ('snapshotDate' in query) {
+      return this.repository.readItemAdoptionDateSnapshot(query)
+    }
+
     return this.repository.readItemAdoption(query)
   }
 }
@@ -94,5 +105,7 @@ export const emptyRankingStatsRepository: RankingStatsRepository = {
   readJobSkillAdoptionSnapshot: async () => null,
   readSkillAdoptionDateSnapshot: async () => null,
   readSetAdoption: async () => emptySetAdoption,
-  readItemAdoption: async () => emptyItemAdoption
+  readItemAdoption: async () => emptyItemAdoption,
+  readSetAdoptionDateSnapshot: async () => emptySetAdoption,
+  readItemAdoptionDateSnapshot: async () => emptyItemAdoption
 }
