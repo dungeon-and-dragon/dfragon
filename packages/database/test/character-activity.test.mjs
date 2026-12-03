@@ -425,7 +425,11 @@ test('장비 다시 받기 대상은 점수 행이 없는 캐릭터를 먼저, �
     approximate: null
   })
   const read = (limit) =>
-    readEquipmentRefetchTargets(client, maleCrusader, { refetchBefore: patchedAt, limit })
+    readEquipmentRefetchTargets(client, maleCrusader, {
+      refetchBefore: patchedAt,
+      topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+      limit
+    })
   const mine = (keys) => keys.filter((key) => key.startsWith('equipment-refetch/'))
   const hashOrder = (names) =>
     names.toSorted((left, right) => {
@@ -500,6 +504,27 @@ test('장비 다시 받기 대상은 점수 행이 없는 캐릭터를 먼저, �
   )
 })
 
+test('장비 다시 받기 대상은 전직의 명성 상위 topCount명 안에서만 읽음', {
+  skip: port === undefined
+}, async () => {
+  const grow = { id: 'grow-equipment-top-count', name: '眞 합성장비상위전직' }
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const fame = SKILL_STYLE_SAMPLE_MIN_FAME + 10
+
+  for (const [index, name] of ['first', 'second', 'third'].entries()) {
+    await createFetched('equipment-top-count', name, grow, fame - index)
+  }
+
+  const targets = await readEquipmentRefetchTargets(client, maleCrusader, {
+    refetchBefore: patchedAt,
+    topCount: 2,
+    limit: 1_000_000
+  })
+  const mine = keysOf(targets).filter((key) => key.startsWith('equipment-top-count/'))
+
+  assert.deepEqual(mine.toSorted(), ['equipment-top-count/first', 'equipment-top-count/second'])
+})
+
 test('장비 다시 받기 대상은 점수가 낮아져 점수 계산 시각이 그대로인 캐릭터도 패치 뒤 한 번 받으면 뺌', {
   skip: port === undefined
 }, async () => {
@@ -542,6 +567,7 @@ test('장비 다시 받기 대상은 점수가 낮아져 점수 계산 시각이
     keysOf(
       await readEquipmentRefetchTargets(client, maleCrusader, {
         refetchBefore: patchedAt,
+        topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
         limit: 1_000_000
       })
     ).filter((key) => key.startsWith('equipment-lowered/'))
