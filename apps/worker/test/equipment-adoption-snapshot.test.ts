@@ -11,6 +11,7 @@ import { parseCharacterSets } from '@dfragon/server-core/infrastructure/neople/i
 import type { EquipmentAdoptionSnapshotRepository } from '../src/application/ranking-stats/repository.js'
 import {
   EquipmentAdoptionSnapshotService,
+  createEquipmentAdoptionPatchRefreshJob,
   createEquipmentAdoptionSnapshotJob
 } from '../src/application/ranking-stats/equipment-adoption-snapshot.js'
 
@@ -185,6 +186,27 @@ test('장비 채택률 날짜 저장 job은 시각을 주지 않으면 조건 �
 
   assert.deepEqual(sampleOptions, [{ refetchedFrom: undefined }])
   assert.deepEqual(sectionOptions, [{ observedBefore: undefined }])
+})
+
+test('패치 뒤 장비 채택률 갱신 job은 매시 30분에 패치 뒤 점수를 계산한 표본으로 세어 패치 날짜의 값을 바꾼다', async () => {
+  const { store, sampleOptions, sectionOptions, replaced } = memoryStore({
+    sections: new Map([['a', sectionsOf()]])
+  })
+  const job = createEquipmentAdoptionPatchRefreshJob(
+    new EquipmentAdoptionSnapshotService(store, ports)
+  )
+
+  const summary = await job.run({}, ignoreProgress)
+
+  assert.equal(job.schedule, '30 * * * *')
+  assert.deepEqual(sampleOptions, [{ refetchedFrom: new Date('2026-12-02T20:00:00Z') }])
+  assert.deepEqual(sectionOptions, [{ observedBefore: undefined }])
+  assert.deepEqual(
+    replaced.map(({ snapshotDate }) => snapshotDate),
+    ['2026-12-03']
+  )
+  assert.deepEqual(summary, { jobGrows: 1, rows: 1 })
+  assert.equal(job.argsSchema.safeParse({ snapshotDate: '2026-12-03' }).success, false)
 })
 
 test('부위별 아이템, 장비 세트, 서약 세트와 옵션, 묵언의 진의 단계별 선택지를 센다', async () => {

@@ -4,8 +4,8 @@ import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-c
 import { shareOf } from './set-stats-bars'
 import { isEnhancedEnough, mostPickedLevel } from './skill-stats-board'
 
-// 2026-12-03 밸런스 패치의 전후로 스킬 채택률을 저장한 날짜다(#2285).
-export const SKILL_PATCH_DATES = { before: '2026-12-02', after: '2026-12-10' } as const
+// 2026-12-03 밸런스 패치의 전후로 채택률을 저장한 날짜다(#2285). 패치 후 날짜의 값은 worker가 매시 새로 계산해 바꾼다.
+export const SKILL_PATCH_DATES = { before: '2026-12-02', after: '2026-12-03' } as const
 
 // 저장소 소유자가 #2290 시안에서 표에 넣지 않기로 정한 행이다.
 const SKILL_CHAIN_NAME = '스킬 체인'

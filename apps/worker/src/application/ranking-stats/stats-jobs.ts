@@ -6,10 +6,12 @@ import type {
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
 import { roundAverageFame } from '#domain/ranking-stats/index.js'
-import { defineJob } from '#application/jobs/index.js'
+import { defineJob, LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
 import type { StatsJobRepository } from './repository.js'
 
 const DAILY_AT_MIDNIGHT = '0 0 * * *'
+// 매시 정각의 다시 받기 job이 끝난 뒤에 돈다.
+export const HOURLY_AT_HALF_PAST = '30 * * * *'
 // 운영 크기 합성 데이터(캐릭터 55.8만, 스킬 스타일 40.4만 행, PostgreSQL 18.6)에서 통계는 0.3초, 스킬 채택률은
 // 82 전직에 22.5초 걸렸다. 운영 장비와 설정 차이를 감안해 열 배 넘게 둔다.
 const CHARACTER_STATS_DELAY_MINUTES = 5
@@ -172,6 +174,27 @@ export function createSkillAdoptionSnapshotJob(service: StatsJobService) {
 
       return service.computeSkillAdoptionSnapshot(
         { snapshotDate, fetchedFrom: fromDate, fetchedBefore: beforeDate },
+        reportProgress
+      )
+    }
+  })
+}
+
+// 운영의 패치 전 날짜 저장(2026-12-02)은 22초 걸렸다. 패치 뒤 받은 스킬 스타일만 세므로 그보다 길지 않다.
+export function createSkillAdoptionPatchRefreshJob(service: StatsJobService) {
+  return defineJob({
+    name: 'skill-adoption-patch-refresh',
+    displayName: '패치 뒤 스킬 채택률 갱신',
+    description: `1시간마다 활성 캐릭터 표본의 전직별 스킬 채택률을 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 받은 스킬 스타일로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다.`,
+    schedule: HOURLY_AT_HALF_PAST,
+    argsSchema: z.strictObject({}),
+    delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
+    neopleApi: null,
+    run: (_args, { reportProgress }) => {
+      const fetchedFrom = new Date(LAST_PATCH_STARTED_AT)
+
+      return service.computeSkillAdoptionSnapshot(
+        { snapshotDate: LAST_PATCH_DATE, fetchedFrom },
         reportProgress
       )
     }
