@@ -120,10 +120,7 @@ function skillRowsOf(
   return rows
     .filter(({ requiredLevel }) => !MASTERED_REQUIRED_LEVELS.has(requiredLevel))
     .filter(({ name, levels }) => !(hidden.sharedNames.has(name) && isLevelOneOnly(levels)))
-    .toSorted(
-      (left, right) =>
-        Math.abs(right.change.points) - Math.abs(left.change.points) || right.after - left.after
-    )
+    .toSorted((left, right) => left.after - right.after || left.before - right.before)
 }
 
 export function rateChangeOf(beforeRate: number, afterRate: number): UpgradeRateChange {
