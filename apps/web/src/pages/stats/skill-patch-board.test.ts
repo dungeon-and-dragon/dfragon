@@ -94,6 +94,23 @@ describe('스킬 채택률 표', () => {
     expect(skills.map(({ name }) => name)).toEqual(['귀참'])
   })
 
+  it('스킬 창에 있는 스킬은 습득 레벨을 두고, 스킬 창에 없는 스킬은 비운다', () => {
+    const sample = { ...emptySkillStats, computedAt: '2026-12-03T07:30:00.000Z', sampleSize: 100 }
+    const stats: SkillStats = {
+      ...sample,
+      skills: [
+        { name: '발도', learned: 100, levels: [[20, 100]] },
+        { name: '컨버전', learned: 50, levels: [[1, 50]] }
+      ]
+    }
+    const { skills } = ratesOf(stats, stats)
+
+    expect(skills.map(({ name, requiredLevel }) => [name, requiredLevel])).toEqual([
+      ['발도', 25],
+      ['컨버전', null]
+    ])
+  })
+
   it('한쪽 날짜에만 있는 스킬은 없는 쪽 레벨을 비우고, 가장 많이 찍은 레벨이 같은 수면 높은 레벨을 고른다', () => {
     const { skills } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
     const levelsOf = (name: string) => skills.find((row) => row.name === name)?.levels
