@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { type ItemStats, type SetStats, TITLE_SLOT, WEAPON_SLOT } from '#entities/ranking'
+import {
+  type ItemCount,
+  type ItemStats,
+  type SetStats,
+  TITLE_SLOT,
+  WEAPON_SLOT
+} from '#entities/ranking'
 import { emptyItemStats, emptySetStats } from './api/equipment-patch.fixture'
 import { type EquipmentSnapshot, equipmentPatchBoardOf } from './equipment-patch-board'
 
@@ -11,18 +17,11 @@ const GOLD = '7f788a703a87d783079b41d0fe6448c9'
 type Counts = readonly (readonly [string, number])[]
 type WeaponCounts = readonly (
   | readonly [string, number]
-  | readonly [string, number, Partial<ReturnType<typeof item>>]
+  | readonly [string, number, Partial<ItemCount>]
 )[]
 
-function item(itemId: string, name: string, count: number) {
-  return {
-    itemId,
-    name,
-    typeDetail: null as string | null,
-    rarity: null as string | null,
-    level: null as number | null,
-    count
-  }
+function item(itemId: string, name: string, count: number): ItemCount {
+  return { itemId, name, typeDetail: null, rarity: null, level: null, count }
 }
 
 // 따로 적지 않은 무기는 이번 시즌 태초 무기다.
@@ -147,7 +146,7 @@ describe('장비 세트, 서약, 무기 표', () => {
     expect(weapons.rows.map(({ name }) => name)).toEqual(['발뭉'])
   })
 
-  it('무기는 이번 시즌 태초 무기만 두고, 접두사만 다른 무기를 접두사 없는 무기의 행으로 합친다', () => {
+  it('무기는 이번 시즌 태초 무기만 두고, 접두사만 다른 무기를 한 행으로 합쳐 접두사 없는 무기가 한쪽 날짜에만 있어도 두 날짜를 잇는다', () => {
     const before = snapshot(1000, {
       weapons: [
         ['요도', 200],
@@ -157,18 +156,13 @@ describe('장비 세트, 서약, 무기 표', () => {
         ['첫 섬광', 200, { level: 110 }]
       ]
     })
-    const after = snapshot(1000, {
-      weapons: [
-        ['억압 - 요도', 300],
-        ['요도', 100]
-      ]
-    })
+    const after = snapshot(1000, { weapons: [['억압 - 요도', 400]] })
 
     const { weapons } = ratesOf(before, after)
 
-    expect(weapons.rows.map(({ key, name, before, after }) => [key, name, before, after])).toEqual(
-      [['요도', '요도', 35, 40]]
-    )
+    expect(weapons.rows.map(({ name, before, after }) => [name, before, after])).toEqual([
+      ['요도', 35, 40]
+    ])
   })
 })
 
