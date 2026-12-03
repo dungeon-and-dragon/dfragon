@@ -121,7 +121,7 @@ function stateText(): string | null | undefined {
   return container.querySelector('p.state')?.textContent
 }
 
-it('고른 전직으로 두 날짜의 통계를 받아 스킬마다 패치 전, 패치 후, 증감, 레벨을 변화가 큰 순서로 보인다', async () => {
+it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 패치 전, 패치 후, 증감, 레벨을 변화가 큰 순서로 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -131,14 +131,18 @@ it('고른 전직으로 두 날짜의 통계를 받아 스킬마다 패치 전, 
   expect(skillSearches()).toEqual(
     [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
   )
-  expect(tableRows().slice(0, 4)).toEqual([
+  expect(tableRows().slice(0, 3)).toEqual([
     ['맹룡단공참', '', '75.0%', '0.0%', '-75.0%p', '20'],
-    ['크리티컬 히트', '', '10.0%', '50.0%', '+40.0%p', '1'],
     ['환영검무', '', '0.0%', '25.0%', '+25.0%p', '20'],
     ['발도', '', '90.0%', '75.0%', '-15.0%p', '20 → 13']
   ])
   expect(tableRows().at(-1)).toEqual(['차지 크래시', '', '75.0%', '75.0%', '0.0%p', '20'])
-  expect(tableRows().map(([name]) => name)).not.toContain('스킬 체인')
+  const names = tableRows().map(([name]) => name)
+  expect(
+    ['스킬 체인', '크리티컬 히트', '백스텝 강화', '도약', '류심'].filter((name) =>
+      names.includes(name)
+    )
+  ).toEqual([])
 })
 
 it('맨 아래 표본 줄은 패치 전 날짜와 패치 후 계산 시각(KST)마다 캐릭터 수를 보인다', async () => {
@@ -169,9 +173,9 @@ it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 �
     return [bars, change]
   }
 
-  expect(colorsOf('크리티컬 히트')).toEqual([['bg-chart-base', 'bg-chart-1'], 'text-chart-1'])
+  expect(colorsOf('환영검무')).toEqual([['bg-chart-base', 'bg-chart-1'], 'text-chart-1'])
   expect(colorsOf('발도')).toEqual([['bg-chart-base', 'bg-chart-8'], 'text-chart-8'])
-  expect(colorsOf('도약')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
+  expect(colorsOf('차지 크래시')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
 })
 
 it('스킬 개화, 스킬 강화 상자는 두 갈래마다 패치 전과 패치 후 비율을 보인다', async () => {
