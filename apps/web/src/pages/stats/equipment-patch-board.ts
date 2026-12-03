@@ -1,4 +1,5 @@
 import {
+  currentSeasonWeapons,
   equipmentSetShortName,
   type ItemStats,
   oathSetShortName,
@@ -118,7 +119,13 @@ function oathSetsOf({ sets }: EquipmentSnapshot): CountedSide {
 
 function weaponsOf({ items }: EquipmentSnapshot): CountedSide {
   const weapons = items.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []
-  const counts = weapons.map(({ itemId, name, count }) => ({ key: itemId, name, itemId, count }))
+  // 합친 무기의 itemId는 그 날짜에 접두사 없는 무기가 있는지에 따라 달라, 두 날짜를 합친 기준인 이름과 종류로 잇는다.
+  const counts = currentSeasonWeapons(weapons).map(({ itemId, name, typeDetail, count }) => ({
+    key: JSON.stringify([name, typeDetail]),
+    name,
+    itemId,
+    count
+  }))
 
   return { counts, total: items.sampleSize }
 }
