@@ -71,6 +71,7 @@ export type { OathSetCount, SetStats } from './model/set-stats'
 export {
   SKILL_STATS_MIN_SAMPLE,
   adoptedCountOf,
+  adoptedLevelsOf,
   skillAdoptionOf,
   skillStatsSchema
 } from './model/skill-stats'

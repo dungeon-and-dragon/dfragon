@@ -1,5 +1,10 @@
 import type { SkillIconImage, SkillWindow } from '#entities/catalog'
-import { adoptedCountOf, SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
+import {
+  adoptedCountOf,
+  adoptedLevelsOf,
+  SKILL_STATS_MIN_SAMPLE,
+  type SkillStats
+} from '#entities/ranking'
 import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
 import patchHiddenSkills from './patch-hidden-skills.json'
 import { shareOf } from './set-stats-bars'
@@ -85,8 +90,20 @@ export function patchHiddenSkillsOf(jobId: string): ReadonlySet<string> {
   return new Set([SKILL_CHAIN_NAME, ...jobNames])
 }
 
-function isLevelOneOnly(levels: SkillPatchRow['levels']): boolean {
-  return [levels.before, levels.after].every((level) => level === null || level <= 1)
+type Skill = SkillStats['skills'][number]
+
+// 공용 스킬은 배운 캐릭터가 두 날짜 모두 레벨 1을 가장 많이 찍었으면 선행으로만 찍은 스킬로 보고 뺀다.
+function isLevelOneOnly(skills: readonly (Skill | undefined)[]): boolean {
+  return skills.every((skill) => {
+    const level = skill !== undefined ? mostPickedLevel(skill.levels) : null
+
+    return level === null || level <= 1
+  })
+}
+
+// 레벨 열은 채택으로 센 캐릭터가 가장 많이 찍은 레벨이라, 선행으로 1만 찍은 캐릭터가 많아도 실제로 쓰는 레벨을 보인다.
+function adoptedLevelOf(skill: Skill | undefined): number | null {
+  return skill !== undefined ? mostPickedLevel(adoptedLevelsOf(skill.levels)) : null
 }
 
 function skillRowsOf(
@@ -97,9 +114,15 @@ function skillRowsOf(
 ): SkillPatchRow[] {
   const beforeByName = new Map(before.skills.map((skill) => [skill.name, skill]))
   const afterByName = new Map(after.skills.map((skill) => [skill.name, skill]))
-  const names = [...new Set([...beforeByName.keys(), ...afterByName.keys()])].filter(
-    (name) => !hidden.names.has(name)
-  )
+  const names = [...new Set([...beforeByName.keys(), ...afterByName.keys()])]
+    .filter((name) => !hidden.names.has(name))
+    .filter(
+      (name) =>
+        !(
+          hidden.sharedNames.has(name) &&
+          isLevelOneOnly([beforeByName.get(name), afterByName.get(name)])
+        )
+    )
 
   const rows = names.map((name) => {
     const beforeSkill = beforeByName.get(name)
@@ -109,9 +132,7 @@ function skillRowsOf(
     const beforeShare = shownShare(beforeAdopted, before.sampleSize)
     const afterShare = shownShare(afterAdopted, after.sampleSize)
     const change = pointChangeOf(afterShare - beforeShare)
-    const beforeLevel = beforeSkill !== undefined ? mostPickedLevel(beforeSkill.levels) : null
-    const afterLevel = afterSkill !== undefined ? mostPickedLevel(afterSkill.levels) : null
-    const levels = { before: beforeLevel, after: afterLevel }
+    const levels = { before: adoptedLevelOf(beforeSkill), after: adoptedLevelOf(afterSkill) }
     const placed = icons.get(name)
     const icon = placed?.icon ?? null
     const requiredLevel = placed?.requiredLevel ?? null
@@ -121,7 +142,6 @@ function skillRowsOf(
 
   return rows
     .filter(({ requiredLevel }) => !MASTERED_REQUIRED_LEVELS.has(requiredLevel))
-    .filter(({ name, levels }) => !(hidden.sharedNames.has(name) && isLevelOneOnly(levels)))
     .toSorted((left, right) => left.after - right.after || left.before - right.before)
 }
 
