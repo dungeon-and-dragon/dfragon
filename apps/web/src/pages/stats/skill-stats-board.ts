@@ -58,7 +58,7 @@ export function jobStatsFilterOf(search: SetStatsFilter): SetStatsFilter {
 
 type SkillLevels = SkillStats['skills'][number]['levels']
 
-export function mostPickedLevel(levels: SkillLevels): number | null {
+function mostPickedLevel(levels: SkillLevels): number | null {
   const [picked] = levels.toSorted(
     ([leftLevel, leftCount], [rightLevel, rightCount]) =>
       rightCount - leftCount || rightLevel - leftLevel

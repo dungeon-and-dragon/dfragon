@@ -5,7 +5,6 @@ import {
   buffSkillIconOf,
   learnedSkillRowsOf,
   type SkillWindowCatalog,
-  sharedSkillNamesOf,
   skillChainOf,
   skillWindowJobSchema,
   skillUpgradeBoardOf,
@@ -479,15 +478,5 @@ describe('스킬 묶음 schema의 sp', () => {
     const parsed = skillWindowJobSchema.safeParse(jobWith({ sp }))
 
     expect(parsed.success).toBe(false)
-  })
-})
-
-describe('공용 스킬', () => {
-  it('전직 전 배치의 스킬을 공용 스킬로 보고 전직 배치에만 있는 스킬은 넣지 않는다', () => {
-    expect(sharedSkillNamesOf(CATALOG)).toEqual(new Set(['백스텝']))
-  })
-
-  it('배치가 하나뿐인 크리에이터는 공용 스킬을 가르지 않는다', () => {
-    expect(sharedSkillNamesOf(CREATOR_CATALOG)).toEqual(new Set())
   })
 })

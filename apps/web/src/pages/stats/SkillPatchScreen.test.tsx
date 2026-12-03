@@ -186,6 +186,36 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   ).toEqual([])
 })
 
+it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 기본 순서로 바꾼다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const headers = [...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')]
+  const sortButton = (label: string) =>
+    headers.find((header) => header.textContent === label)?.querySelector('button')
+  const afterHeader = headers.find((header) => header.textContent === '패치 후')
+  const defaultNames = tableRows().map(([name]) => name)
+  const afterValues = () => tableRows().map(([, , , after]) => Number.parseFloat(after ?? ''))
+
+  expect(['스킬 레벨', '패치 전', '패치 후', '증감'].filter((label) => !sortButton(label))).toEqual(
+    []
+  )
+
+  await act(async () => sortButton('패치 후')?.click())
+  expect(afterHeader?.getAttribute('aria-sort')).toBe('descending')
+  expect(afterValues()).toEqual(afterValues().toSorted((left, right) => right - left))
+
+  await act(async () => sortButton('패치 후')?.click())
+  expect(afterHeader?.getAttribute('aria-sort')).toBe('ascending')
+  expect(afterValues()).toEqual(afterValues().toSorted((left, right) => left - right))
+
+  await act(async () => sortButton('패치 후')?.click())
+  expect(afterHeader?.hasAttribute('aria-sort')).toBe(false)
+  expect(tableRows().map(([name]) => name)).toEqual(defaultNames)
+})
+
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
