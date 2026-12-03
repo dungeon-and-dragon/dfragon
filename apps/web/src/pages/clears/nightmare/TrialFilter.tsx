@@ -1,6 +1,7 @@
 import { Button, ChipGroup, type ChipGroupItem } from '@dfragon/ui'
 import { useState } from 'react'
 import { BottomSheet } from '#shared/ui/BottomSheet'
+import { EDGE_LABEL } from '#shared/ui/edge-label'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { MAX_TRIAL_LEVEL, TRIALS } from './nightmare-ranking'
 import type { TrialPattern } from './ranking-rows'
@@ -15,9 +16,7 @@ const LEVEL_CHOICES: readonly ChipGroupItem<string>[] = [
     label: String(level)
   }))
 ]
-// 이름을 칩 묶음과 버튼의 윗선에 걸쳐 두고, 선 위에서도 읽히게 글자에 바탕색 테두리를 두른다.
-const TRIAL_NAME =
-  'pointer-events-none absolute -top-2 left-2 z-raised whitespace-nowrap text-2xs font-semibold leading-none text-fg [-webkit-text-stroke:3px_var(--color-canvas)] [paint-order:stroke_fill]'
+const TRIAL_NAME = `${EDGE_LABEL} -top-2 left-2`
 const NARROW_BUTTON = 'select select-sm relative min-w-0 flex-1 justify-center px-2'
 
 function choiceOf(level: number | null): string {
