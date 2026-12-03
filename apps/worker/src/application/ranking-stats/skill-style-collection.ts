@@ -32,9 +32,8 @@ export class SkillStyleCollectionService {
     return this.fetchAndRecord(targets, reportProgress)
   }
 
-  /** 받은 캐릭터는 refetchBefore 뒤에 받은 행이 되어 다음 실행의 대상에서 빠진다. */
   async refetch(
-    options: { refetchBefore: Date; limit: number },
+    options: { topCount: number; limit: number },
     reportProgress: (done: number, total: number) => void
   ): Promise<SkillStyleCollectionSummary> {
     const targets = await this.repository.readRefetchTargets(options)
