@@ -1,3 +1,5 @@
+import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
+import { useState } from 'react'
 import {
   type SkillIconImage,
   type SkillMarks,
@@ -8,10 +10,22 @@ import {
   skillWindowByPicks,
   useSkillWindowCatalog
 } from '#entities/catalog'
-import { type FameRankingFilter, type SkillStats, useSkillStatsSnapshot } from '#entities/ranking'
-import { RankingFilterBox } from '#widgets/ranking-filter'
+import {
+  type FameRankingFilter,
+  type ItemStats,
+  type SetStats,
+  type SkillStats,
+  type SkillStatsJob,
+  useItemStatsSnapshot,
+  useSetStatsSnapshot,
+  useSkillStatsSnapshot
+} from '#entities/ranking'
+import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
 import { StatsTabs } from '#widgets/stats-tabs'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
+import { equipmentPatchBoardOf } from './equipment-patch-board'
+import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
 import {
   PATCH_COLUMNS,
   PATCH_HEADING,
@@ -35,12 +49,19 @@ import { skillStatsGrowOf } from './skill-stats-board'
 const SKILL_FAILED = '스킬 통계를 받지 못했습니다.'
 const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_AFTER = '패치 후 통계가 아직 없습니다.'
+const VIEW_LABEL = '보기'
+const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
+  { value: 'skill', label: '스킬' },
+  { value: 'equipment', label: '장비' }
+]
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
 const MARK_SIZE: Readonly<Record<keyof SkillMarks, string>> = {
   evolution: 'size-[17px]',
   enhancement: 'size-[18px]'
 }
+type PatchViewKind = 'skill' | 'equipment'
+
 type PatchView = Readonly<{
   board: SkillPatchBoard
   marks: SkillMarks
@@ -82,6 +103,51 @@ function viewResult(
   ]
 
   return { status: 'success', value: { board, marks: catalog.value.marks, samples } }
+}
+
+function equipmentViewResult(
+  results: readonly [
+    LoadedResult<ItemStats>,
+    LoadedResult<SetStats>,
+    LoadedResult<ItemStats>,
+    LoadedResult<SetStats>
+  ]
+): LoadedResult<EquipmentPatchView> {
+  for (const result of results) {
+    if (result.status === 'error') {
+      return result
+    }
+  }
+
+  const [beforeItems, beforeSets, afterItems, afterSets] = results
+  if (
+    beforeItems.status !== 'success' ||
+    beforeSets.status !== 'success' ||
+    afterItems.status !== 'success' ||
+    afterSets.status !== 'success'
+  ) {
+    return LOADING
+  }
+
+  const before = { items: beforeItems.value, sets: beforeSets.value }
+  const after = { items: afterItems.value, sets: afterSets.value }
+  const board = equipmentPatchBoardOf(before, after)
+  const samples = [
+    { date: SKILL_PATCH_DATES.before, sampleSize: before.sets.sampleSize },
+    { date: SKILL_PATCH_DATES.after, sampleSize: after.sets.sampleSize }
+  ]
+
+  return { status: 'success', value: { board, samples } }
+}
+
+// 장비 보기를 고르기 전에는 장비 통계를 받지 않는다.
+function useEquipmentView(job: SkillStatsJob, enabled: boolean): LoadedResult<EquipmentPatchView> {
+  const beforeItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const beforeSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const afterItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+  const afterSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+
+  return equipmentViewResult([beforeItems, beforeSets, afterItems, afterSets])
 }
 
 function SkillName({
@@ -317,12 +383,29 @@ export function SkillPatchScreen({
   const after = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
   const catalog = useSkillWindowCatalog(grow.job.name)
   const result = viewResult(before, after, catalog, grow.grow.name)
+  const [view, setView] = useState<PatchViewKind>('skill')
+  const equipment = useEquipmentView(grow.statsJob, view === 'equipment')
+  const rows: readonly FilterRow[] = [
+    {
+      label: VIEW_LABEL,
+      content: (
+        <SegmentedChips>
+          <ChipGroup
+            aria-label={VIEW_LABEL}
+            items={VIEW_ITEMS}
+            value={view}
+            onValueChange={setView}
+          />
+        </SegmentedChips>
+      )
+    }
+  ]
 
   return (
     <div className="flex flex-col">
       <StatsTabs />
-      <RankingFilterBox filter={grow.filter} onChange={onFilterChange} growRequired />
-      <PatchBody result={result} />
+      <RankingFilterBox filter={grow.filter} onChange={onFilterChange} rows={rows} growRequired />
+      {view === 'skill' ? <PatchBody result={result} /> : <EquipmentPatchBody result={equipment} />}
     </div>
   )
 }

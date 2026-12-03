@@ -41,8 +41,12 @@ type PlacedIcon = Readonly<{ icon: SkillIconImage; order: number }>
 
 type Upgrades = SkillStats['evolutions']
 
-function shownShare(count: number, total: number): number {
-  return Math.round(shareOf(count, total) * 10) / 10
+export function roundShare(share: number): number {
+  return Math.round(share * 10) / 10
+}
+
+export function shownShare(count: number, total: number): number {
+  return roundShare(shareOf(count, total))
 }
 
 function placedIconsOf(skillWindow: SkillWindow): ReadonlyMap<string, PlacedIcon> {
@@ -87,7 +91,7 @@ function skillRowsOf(
   )
 }
 
-function rateChangeOf(beforeRate: number, afterRate: number): UpgradeRateChange {
+export function rateChangeOf(beforeRate: number, afterRate: number): UpgradeRateChange {
   const { trend } = pointChangeOf(afterRate - beforeRate)
 
   return { before: beforeRate, after: afterRate, trend }

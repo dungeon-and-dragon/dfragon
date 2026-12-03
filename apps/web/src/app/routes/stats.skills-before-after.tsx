@@ -7,7 +7,7 @@ import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/stats/skills-before-after')({
   ssr: true,
-  head: () => pageHead({ title: '스킬 채택률', path: '/stats/skills-before-after' }),
+  head: () => pageHead({ title: '패치 전후', path: '/stats/skills-before-after' }),
   validateSearch: parseJobStatsSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ context: { queryClient }, deps }) => {
