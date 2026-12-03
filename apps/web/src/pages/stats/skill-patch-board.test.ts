@@ -185,6 +185,22 @@ describe('스킬 개화, 스킬 강화', () => {
       ['맹룡단공참', '46.7→0 down', '43.3→0 down']
     ])
   })
+
+  it('스킬 창의 습득 레벨을 스킬마다 둔다', () => {
+    const { evolutions, enhancements } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
+    const levels = (upgrades: typeof evolutions) =>
+      upgrades.map(({ name, requiredLevel }) => [name, requiredLevel])
+
+    expect(levels(evolutions)).toEqual([
+      ['발도', 25],
+      ['맹룡단공참', 35],
+      ['환영검무', 35]
+    ])
+    expect(levels(enhancements)).toEqual([
+      ['차지 크래시', 25],
+      ['맹룡단공참', 35]
+    ])
+  })
 })
 
 describe('비교하지 않는 상태', () => {
