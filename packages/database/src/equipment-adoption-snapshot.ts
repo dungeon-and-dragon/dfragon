@@ -55,7 +55,7 @@ export type EquipmentAdoptionSections = SkillStyleSampleCharacter & {
 export async function readEquipmentAdoptionSample(
   client: DatabaseClient,
   query: SkillStyleSampleQuery,
-  { refetchedFrom }: { refetchedFrom?: Date } = {}
+  { refetchedFrom, topCount }: { refetchedFrom?: Date; topCount?: number } = {}
 ): Promise<EquipmentAdoptionSample> {
   const refetchedCondition =
     refetchedFrom !== undefined
@@ -93,7 +93,7 @@ export async function readEquipmentAdoptionSample(
       : Prisma.empty
 
   const [sample] = await client.$queryRaw<EquipmentAdoptionSample[]>`
-    WITH sample AS (${skillStyleSampleSql(query, { activeOnly: true })})
+    WITH sample AS (${skillStyleSampleSql(query, { activeOnly: true, topCount })})
     SELECT
       (SELECT min(fame) FROM sample) AS "minFame",
       (

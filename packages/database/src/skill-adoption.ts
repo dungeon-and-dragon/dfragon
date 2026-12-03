@@ -32,6 +32,8 @@ export type JobSkillAdoptionQuery = SkillStyleSampleQuery
 /** 조건을 주지 않으면 매일 덮어쓰는 집계와 같은 표본을 센다. */
 export type SkillAdoptionSampleFilter = {
   activeOnly?: boolean
+  /** 전직별 명성 상위 몇 명까지 표본에 넣을지다. */
+  topCount?: number
   /** 이 시각부터 받은 스킬 스타일만 센다. */
   fetchedFrom?: Date
   /** 이 시각보다 이르게 받은 스킬 스타일만 센다. */

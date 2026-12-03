@@ -171,7 +171,7 @@ export class ScoreCalculationService {
 
   /** 다시 받은 캐릭터는 점수 계산 시각이 refetchBefore 뒤로 옮겨져 다음 실행의 대상에서 빠진다. */
   async refetch(
-    options: { refetchBefore: Date; limit: number },
+    options: { refetchBefore: Date; topCount: number; limit: number },
     reportProgress: (done: number, total: number) => void
   ): Promise<ScoreCalculationSummary> {
     const targets = await this.repository.readRefetchTargets(options)

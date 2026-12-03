@@ -6,7 +6,12 @@ import type {
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
 import { roundAverageFame } from '#domain/ranking-stats/index.js'
-import { defineJob, LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
+import {
+  defineJob,
+  LAST_PATCH_DATE,
+  LAST_PATCH_STARTED_AT,
+  PATCH_SAMPLE_TOP_COUNT
+} from '#application/jobs/index.js'
 import type { StatsJobRepository } from './repository.js'
 
 const DAILY_AT_MIDNIGHT = '0 0 * * *'
@@ -69,7 +74,7 @@ export class StatsJobService {
     return { jobGrows: jobGrows.length, deleted }
   }
 
-  // 패치 전후를 비교할 날짜의 값은 다시 받지 않는 비활성 캐릭터를 빼고 센다.
+  // 패치 전후를 비교할 날짜의 값은 다시 받는 범위인 상위 표본에서 비활성 캐릭터를 빼고 센다.
   async computeSkillAdoptionSnapshot(
     { snapshotDate, fetchedFrom, fetchedBefore }: SkillAdoptionSnapshotArgs,
     reportProgress: (done: number, total: number) => void
@@ -84,7 +89,7 @@ export class StatsJobService {
         const computedAt = this.now()
         const adoption = await this.repository.readJobSkillAdoption(
           { ...jobGrow, role },
-          { activeOnly: true, fetchedFrom, fetchedBefore }
+          { activeOnly: true, topCount: PATCH_SAMPLE_TOP_COUNT, fetchedFrom, fetchedBefore }
         )
 
         snapshots.push({ ...jobGrow, role, computedAt, adoption })
@@ -163,8 +168,7 @@ export function createSkillAdoptionSnapshotJob(service: StatsJobService) {
   return defineJob({
     name: 'skill-adoption-snapshot',
     displayName: '스킬 채택률 날짜 저장',
-    description:
-      '활성 캐릭터 표본의 전직별 스킬 채택률을 계산해 snapshotDate 날짜로 저장합니다. fetchedFrom, fetchedBefore를 주면 그 범위에 받은 스킬 스타일만 셉니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.',
+    description: `전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 계산해 snapshotDate 날짜로 저장합니다. fetchedFrom, fetchedBefore를 주면 그 범위에 받은 스킬 스타일만 셉니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.`,
     argsSchema: skillAdoptionSnapshotArgs,
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
     neopleApi: null,
@@ -185,7 +189,7 @@ export function createSkillAdoptionPatchRefreshJob(service: StatsJobService) {
   return defineJob({
     name: 'skill-adoption-patch-refresh',
     displayName: '패치 뒤 스킬 채택률 갱신',
-    description: `1시간마다 활성 캐릭터 표본의 전직별 스킬 채택률을 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 받은 스킬 스타일로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다.`,
+    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 받은 스킬 스타일로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다.`,
     schedule: HOURLY_AT_HALF_PAST,
     argsSchema: z.strictObject({}),
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,

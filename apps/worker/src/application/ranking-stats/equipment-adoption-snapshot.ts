@@ -6,13 +6,18 @@ import type {
 } from '@dfragon/database'
 import { z } from 'zod'
 import { countEquipmentAdoption } from '#domain/ranking-stats/index.js'
-import { defineJob, LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
+import {
+  defineJob,
+  LAST_PATCH_DATE,
+  LAST_PATCH_STARTED_AT,
+  PATCH_SAMPLE_TOP_COUNT
+} from '#application/jobs/index.js'
 import type { EquipmentAdoptionSnapshotPorts } from './ports.js'
 import type { EquipmentAdoptionSnapshotRepository } from './repository.js'
 import { HOURLY_AT_HALF_PAST, rolesOf } from './stats-jobs.js'
 
 // 운영 섹션 이력 표본에서 장비, 아바타, 크리쳐, 서약 원문은 캐릭터당 평균 약 29KB였다.
-// 한 번에 읽는 캐릭터 수를 묶어 전직 하나의 표본(최대 5000명) 원문을 한꺼번에 메모리에 올리지 않는다.
+// 한 번에 읽는 캐릭터 수를 묶어 전직 하나의 표본 원문을 한꺼번에 메모리에 올리지 않는다.
 const SECTION_READ_BATCH_SIZE = 500
 // 같은 크기의 합성 원문으로 전직 하나의 표본 5000명이 1.9초(PostgreSQL 18.6) 걸렸다. 운영 활성 표본은 약 25만 명이라
 // 100초 안팎이고, 운영 장비와 설정 차이를 감안해 열 배 넘게 둔다.
@@ -84,7 +89,10 @@ export class EquipmentAdoptionSnapshotService {
     for (const [index, jobGrow] of jobGrows.entries()) {
       for (const role of rolesOf(jobGrow)) {
         const computedAt = this.ports.now()
-        const sample = await this.repository.readSample({ ...jobGrow, role }, { refetchedFrom })
+        const sample = await this.repository.readSample(
+          { ...jobGrow, role },
+          { refetchedFrom, topCount: PATCH_SAMPLE_TOP_COUNT }
+        )
         const characters = await this.readCharacters(sample.characters, observedBefore)
         const counts = countEquipmentAdoption(characters)
         const adoption = { minFame: sample.minFame, ...counts }
@@ -112,8 +120,7 @@ export function createEquipmentAdoptionSnapshotJob(service: EquipmentAdoptionSna
   return defineJob({
     name: 'equipment-adoption-snapshot',
     displayName: '장비 채택률 날짜 저장',
-    description:
-      '활성 캐릭터 표본의 전직별 장비, 서약, 묵언의 진의 채택 수를 섹션 이력에서 계산해 snapshotDate 날짜로 저장합니다. observedBefore를 주면 그보다 이르게 받은 섹션만 쓰고, refetchedFrom을 주면 그보다 이르게 점수를 계산했거나 명성, 점수가 낮아져 섹션 이력이 멈춘 캐릭터를 뺍니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.',
+    description: `전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 장비, 서약, 묵언의 진의 채택 수를 섹션 이력에서 계산해 snapshotDate 날짜로 저장합니다. observedBefore를 주면 그보다 이르게 받은 섹션만 쓰고, refetchedFrom을 주면 그보다 이르게 점수를 계산했거나 명성, 점수가 낮아져 섹션 이력이 멈춘 캐릭터를 뺍니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.`,
     argsSchema: equipmentAdoptionSnapshotArgs,
     delayMinutes: EQUIPMENT_ADOPTION_SNAPSHOT_DELAY_MINUTES,
     neopleApi: null,
@@ -134,7 +141,7 @@ export function createEquipmentAdoptionPatchRefreshJob(service: EquipmentAdoptio
   return defineJob({
     name: 'equipment-adoption-patch-refresh',
     displayName: '패치 뒤 장비 채택률 갱신',
-    description: `1시간마다 활성 캐릭터 표본의 전직별 장비, 서약, 묵언의 진의 채택 수를 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 점수를 계산한 캐릭터로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다. 명성, 점수가 낮아져 섹션 이력이 멈춘 캐릭터는 뺍니다.`,
+    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 장비, 서약, 묵언의 진의 채택 수를 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 점수를 계산한 캐릭터로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다. 명성, 점수가 낮아져 섹션 이력이 멈춘 캐릭터는 뺍니다.`,
     schedule: HOURLY_AT_HALF_PAST,
     argsSchema: z.strictObject({}),
     delayMinutes: EQUIPMENT_ADOPTION_SNAPSHOT_DELAY_MINUTES,
