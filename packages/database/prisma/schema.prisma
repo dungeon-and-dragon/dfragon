@@ -317,6 +317,17 @@ model ContentClearSetting {
   @@map("content_clear_settings")
 }
 
+model PatchSkillVisibility {
+  jobId     String   @map("job_id")
+  jobGrowId String   @map("job_grow_id")
+  skillName String   @map("skill_name")
+  shown     Boolean
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  @@id([jobId, jobGrowId, skillName])
+  @@map("patch_skill_visibility")
+}
+
 model ContentClearWeekSample {
   contentId  String   @map("content_id")
   weekStart  DateTime @map("week_start") @db.Timestamptz(3)
