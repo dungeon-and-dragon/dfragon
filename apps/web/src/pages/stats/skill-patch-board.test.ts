@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { NO_PATCH_SKILL_VISIBILITY, patchHiddenSkillsOf } from '@dfragon/lib/patch-skills'
 import { describe, expect, it } from 'vitest'
 import { type SkillWindow, type SkillWindowCatalog, skillWindowByPicks } from '#entities/catalog'
 import { RANKING_JOBS } from '#entities/character'
@@ -12,7 +13,6 @@ import {
 import { SKILL_STATS_GROW, skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import {
   nextSkillPatchSort,
-  patchHiddenSkillsOf,
   type SkillPatchRow,
   skillPatchBoardOf,
   sortSkillPatchRows
@@ -200,7 +200,7 @@ describe('스킬 채택률 표', () => {
 
 describe('표에서 숨길 스킬', () => {
   it('귀검사(남)는 스킬 체인, 패시브, 버프와 공격력이 없는 액티브를 숨기고 공격 스킬은 모두 남긴다', () => {
-    const hidden = patchHiddenSkillsOf(jobIdOf('귀검사(남)'))
+    const hidden = patchHiddenSkillsOf(jobIdOf('귀검사(남)'), NO_PATCH_SKILL_VISIBILITY)
 
     expect(
       ['스킬 체인', '크리티컬 히트', '폭주', '갈증', '도약', '백스텝'].filter(
@@ -223,22 +223,38 @@ describe('표에서 숨길 스킬', () => {
   })
 
   it('와이드 클리브, 씨, 속성변환 같은 공격 스킬은 숨기지 않는다', () => {
-    expect(patchHiddenSkillsOf(jobIdOf('제국기사')).has('와이드 클리브')).toBe(false)
-    expect(patchHiddenSkillsOf(jobIdOf('아처')).has('씨')).toBe(false)
-    expect(patchHiddenSkillsOf(jobIdOf('귀검사(여)')).has('속성변환')).toBe(false)
+    expect(
+      patchHiddenSkillsOf(jobIdOf('제국기사'), NO_PATCH_SKILL_VISIBILITY).has('와이드 클리브')
+    ).toBe(false)
+    expect(patchHiddenSkillsOf(jobIdOf('아처'), NO_PATCH_SKILL_VISIBILITY).has('씨')).toBe(false)
+    expect(
+      patchHiddenSkillsOf(jobIdOf('귀검사(여)'), NO_PATCH_SKILL_VISIBILITY).has('속성변환')
+    ).toBe(false)
   })
 
   it('Neople 스킬 상세에 없는 패시브도 그 직업에서 숨긴다', () => {
-    expect(patchHiddenSkillsOf(jobIdOf('다크나이트'))).toContain('광검 사용 가능')
-    expect(patchHiddenSkillsOf(jobIdOf('거너(남)'))).toContain('가죽 갑옷 마스터리')
-    expect(patchHiddenSkillsOf(jobIdOf('격투가(여)'))).toContain('경갑 마스터리')
-    expect(patchHiddenSkillsOf(jobIdOf('격투가(남)'))).toContain('자동 장전')
-    expect(patchHiddenSkillsOf(jobIdOf('크리에이터'))).toContain('빗자루 다루기')
-    expect(patchHiddenSkillsOf(jobIdOf('거너(여)')).has('가죽 갑옷 마스터리')).toBe(false)
+    expect(patchHiddenSkillsOf(jobIdOf('다크나이트'), NO_PATCH_SKILL_VISIBILITY)).toContain(
+      '광검 사용 가능'
+    )
+    expect(patchHiddenSkillsOf(jobIdOf('거너(남)'), NO_PATCH_SKILL_VISIBILITY)).toContain(
+      '가죽 갑옷 마스터리'
+    )
+    expect(patchHiddenSkillsOf(jobIdOf('격투가(여)'), NO_PATCH_SKILL_VISIBILITY)).toContain(
+      '경갑 마스터리'
+    )
+    expect(patchHiddenSkillsOf(jobIdOf('격투가(남)'), NO_PATCH_SKILL_VISIBILITY)).toContain(
+      '자동 장전'
+    )
+    expect(patchHiddenSkillsOf(jobIdOf('크리에이터'), NO_PATCH_SKILL_VISIBILITY)).toContain(
+      '빗자루 다루기'
+    )
+    expect(
+      patchHiddenSkillsOf(jobIdOf('거너(여)'), NO_PATCH_SKILL_VISIBILITY).has('가죽 갑옷 마스터리')
+    ).toBe(false)
   })
 
   it('크리에이터는 Neople이 패시브로 주는 게이지 공격 스킬을 남기고 패시브는 숨긴다', () => {
-    const hidden = patchHiddenSkillsOf(jobIdOf('크리에이터'))
+    const hidden = patchHiddenSkillsOf(jobIdOf('크리에이터'), NO_PATCH_SKILL_VISIBILITY)
 
     expect(
       ['운석 낙하', '파이어월', '아이스 스톤', '윈드 프레스'].filter((name) => hidden.has(name))
@@ -246,8 +262,22 @@ describe('표에서 숨길 스킬', () => {
     expect(hidden).toContain('기본기 숙련')
   })
 
+  it('운영 화면에서 고른 노출이 기본 숨김보다 앞서고 스킬 체인은 늘 숨긴다', () => {
+    const hidden = patchHiddenSkillsOf(jobIdOf('귀검사(남)'), {
+      hidden: ['발도'],
+      shown: ['도약', '스킬 체인']
+    })
+
+    expect(hidden.has('발도')).toBe(true)
+    expect(hidden.has('도약')).toBe(false)
+    expect(hidden.has('백스텝')).toBe(true)
+    expect(hidden.has('스킬 체인')).toBe(true)
+  })
+
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
-    expect(patchHiddenSkillsOf('unknown-job')).toEqual(new Set(['스킬 체인']))
+    expect(patchHiddenSkillsOf('unknown-job', NO_PATCH_SKILL_VISIBILITY)).toEqual(
+      new Set(['스킬 체인'])
+    )
   })
 })
 

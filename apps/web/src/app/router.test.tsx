@@ -30,6 +30,7 @@ import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-o
 import { skillRatesHandlers } from '#pages/character-skill-rates/api/skill-rates.handlers'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
+import { patchSkillVisibilityHandler } from '#pages/stats/api/skill-patch.handlers'
 import { characterStatsHandlers } from '#pages/stats/api/stats.handlers'
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
@@ -1926,6 +1927,7 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
 
 it('패치 전후 주소를 전직과 함께 바로 열면 탭 줄에 그 탭 없이 화면을 열고 그 전직의 두 날짜 통계를 받는다', async () => {
   serveJobStats()
+  server.use(patchSkillVisibilityHandler({ hidden: [], shown: [] }))
   const [job] = RANKING_JOBS
   const [, grow] = job!.grows
   const jobSearch = `?jobId=${job!.jobId}&jobGrowId=${grow!.jobGrowId}`

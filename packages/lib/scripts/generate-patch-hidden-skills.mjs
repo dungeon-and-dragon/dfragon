@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const OUTPUT = new URL('../src/pages/stats/patch-hidden-skills.json', import.meta.url)
+const OUTPUT = new URL('../src/patch-hidden-skills.json', import.meta.url)
 
 // 자버프는 "기본/전직 계열 스킬 공격력 증가율"처럼 스킬 공격력을 올리는 줄로 알아본다.
 const SELF_BUFF_LINE = /스킬 공격력 증가/

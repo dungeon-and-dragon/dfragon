@@ -1,4 +1,5 @@
 export { characterStatsQuery } from './api/useCharacterStats'
+export { patchSkillVisibilityQuery } from './api/usePatchSkillVisibility'
 export { JobStatsPage } from './JobStatsPage'
 export { SKILL_PATCH_DATES } from './skill-patch-board'
 export { SkillPatchPage } from './SkillPatchPage'

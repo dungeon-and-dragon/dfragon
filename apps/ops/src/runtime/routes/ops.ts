@@ -16,6 +16,8 @@ import type { LabItemDetailRepository } from '#application/lab-item-details/repo
 import { LabItemDetailService } from '#application/lab-item-details/index.js'
 import type { LabItemRepository } from '#application/lab-items/repository.js'
 import { LabItemService } from '#application/lab-items/index.js'
+import type { PatchSkillRepository } from '#application/patch-skills/repository.js'
+import { PatchSkillService } from '#application/patch-skills/index.js'
 import type { QueueRepository } from '#application/queues/repository.js'
 import { QueueService } from '#application/queues/index.js'
 import { BatchNeopleKeyController } from '#presentation/http/batch-neople-keys/index.js'
@@ -31,6 +33,7 @@ import { LabCandidateController } from '#presentation/http/lab-candidates/index.
 import { LabCurrencyController } from '#presentation/http/lab-currencies/index.js'
 import { LabItemDetailController } from '#presentation/http/lab-item-details/index.js'
 import { LabItemController } from '#presentation/http/lab-items/index.js'
+import { PatchSkillController } from '#presentation/http/patch-skills/index.js'
 import { QueueController } from '#presentation/http/queues/index.js'
 
 // 아이콘을 base64로 받는 경로다.
@@ -46,6 +49,7 @@ export interface OpsRouteOptions {
   readonly labCurrencies: LabCurrencyRepository
   readonly labItemDetails: LabItemDetailRepository
   readonly labCandidates: LabCandidateRepository
+  readonly patchSkills: PatchSkillRepository
 }
 
 export function createOpsRoutes({
@@ -57,7 +61,8 @@ export function createOpsRoutes({
   labItems,
   labCurrencies,
   labItemDetails,
-  labCandidates
+  labCandidates,
+  patchSkills
 }: OpsRouteOptions): Hono {
   const queues: QueueRepository = { readCounts: readQueueCounts }
   const jobController = new JobController(new JobService(jobs))
@@ -75,6 +80,7 @@ export function createOpsRoutes({
     new LabItemDetailService(labItemDetails)
   )
   const labCandidateController = new LabCandidateController(new LabCandidateService(labCandidates))
+  const patchSkillController = new PatchSkillController(new PatchSkillService(patchSkills))
   const routes = new Hono()
 
   routes.use(requireJsonContentType, except(ICON_PATHS, limitJsonBody))
@@ -92,6 +98,7 @@ export function createOpsRoutes({
   routes.route('/api/lab-currencies', labCurrencyController.routes())
   routes.route('/api/lab-item-details', labItemDetailController.routes())
   routes.route('/api/lab-candidates', labCandidateController.routes())
+  routes.route('/api/patch-skills', patchSkillController.routes())
 
   return routes
 }

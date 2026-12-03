@@ -7,9 +7,11 @@ import type {
   RankedStoredCharacter,
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
+  PatchSkillGrow,
   SetAdoption,
   SetAdoptionQuery
 } from '@dfragon/database'
+import { NO_PATCH_SKILL_VISIBILITY, type PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 import { FAME_RANKING_PAGE_SIZE } from '#domain/ranking-stats/index.js'
 import type { RankingStatsRepository } from './repository.js'
 
@@ -96,6 +98,10 @@ export class RankingStatsService {
 
     return this.repository.readItemAdoption(query)
   }
+
+  patchSkillVisibility(grow: PatchSkillGrow): Promise<PatchSkillVisibility> {
+    return this.repository.readPatchSkillVisibility(grow)
+  }
 }
 
 export const emptyRankingStatsRepository: RankingStatsRepository = {
@@ -107,5 +113,6 @@ export const emptyRankingStatsRepository: RankingStatsRepository = {
   readSetAdoption: async () => emptySetAdoption,
   readItemAdoption: async () => emptyItemAdoption,
   readSetAdoptionDateSnapshot: async () => emptySetAdoption,
-  readItemAdoptionDateSnapshot: async () => emptyItemAdoption
+  readItemAdoptionDateSnapshot: async () => emptyItemAdoption,
+  readPatchSkillVisibility: async () => NO_PATCH_SKILL_VISIBILITY
 }

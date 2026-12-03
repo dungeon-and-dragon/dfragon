@@ -5,6 +5,7 @@ import { readQuery } from '#presentation/http/request-query.js'
 import {
   fameRankingQuery,
   itemStatsQuery,
+  patchSkillVisibilityQuery,
   setStatsQuery,
   skillStatsQuery,
   skillStatsTopCountOf,
@@ -51,6 +52,18 @@ export class RankingStatsController {
       const topCount = skillStatsTopCountOf(job.data)
 
       return c.json(toSkillStatsResponse(snapshot, topCount))
+    })
+
+    routes.get('/stats/skills/patch-visibility', async (c) => {
+      const grow = patchSkillVisibilityQuery.safeParse(readQuery(c))
+
+      if (!grow.success) {
+        throw new CharacterDetailFailure('query')
+      }
+
+      const visibility = await this.service.patchSkillVisibility(grow.data)
+
+      return c.json(visibility)
     })
 
     routes.get('/stats/sets', async (c) => {

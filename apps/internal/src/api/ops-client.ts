@@ -28,6 +28,8 @@ import {
   labCurrencyListSchema,
   labItemDetailListSchema,
   labItemListSchema,
+  type PatchSkillList,
+  patchSkillListSchema,
   type QueueList,
   queueListSchema,
   requeueSchema,
@@ -76,6 +78,19 @@ export type ContentClearSettingChange = {
   live?: boolean
 }
 
+export type PatchSkillQuery = {
+  jobId: string
+  jobGrowId: string
+  role?: 'dealer' | 'buffer'
+}
+
+export type PatchSkillVisibilityChange = {
+  jobId: string
+  jobGrowId: string
+  skillName: string
+  shown: boolean
+}
+
 export type OpsClient = {
   readJobs: () => Promise<JobList>
   readRuns: (before: number | undefined) => Promise<RunPage>
@@ -109,6 +124,8 @@ export type OpsClient = {
   readLabCandidateExclusions: () => Promise<LabCandidateExclusionList>
   excludeLabCandidate: (itemName: string) => Promise<void>
   includeLabCandidate: (itemName: string) => Promise<void>
+  readPatchSkills: (query: PatchSkillQuery) => Promise<PatchSkillList>
+  setPatchSkillVisibility: (change: PatchSkillVisibilityChange) => Promise<void>
 }
 
 async function throwFailure(response: KyResponse): Promise<never> {
@@ -255,6 +272,11 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
     includeLabCandidate: async (itemName) => {
       const json = { itemName }
       await expectNoContent(await http.delete('lab-candidates/exclusions', { json }))
+    },
+    readPatchSkills: async (query) =>
+      readBody(await http.get('patch-skills', { searchParams: query }), patchSkillListSchema),
+    setPatchSkillVisibility: async (change) => {
+      await expectNoContent(await http.put('patch-skills/visibility', { json: change }))
     }
   }
 }

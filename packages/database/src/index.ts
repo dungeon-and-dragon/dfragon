@@ -262,6 +262,12 @@ export type {
   StoredClearPopulation
 } from './content-clear.js'
 export { changeContentClearSetting, readContentClearSettings } from './content-clear-setting.js'
+export {
+  readPatchSkillVisibility,
+  resetPatchSkillVisibility,
+  setPatchSkillVisibility
+} from './patch-skill-visibility.js'
+export type { PatchSkillGrow, PatchSkillVisibilityChange } from './patch-skill-visibility.js'
 export type { ContentClearSetting, ContentClearSettingChange } from './content-clear-setting.js'
 export {
   readContentClearOverviewSampleWeeks,

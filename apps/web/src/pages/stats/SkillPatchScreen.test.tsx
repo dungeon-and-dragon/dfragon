@@ -22,7 +22,7 @@ import {
 } from './api/equipment-patch.fixture'
 import { equipmentPatchHandlers } from './api/equipment-patch.handlers'
 import { skillPatchAfterFixture, skillPatchBeforeFixture } from './api/skill-patch.fixture'
-import { skillPatchHandler } from './api/skill-patch.handlers'
+import { patchSkillVisibilityHandler, skillPatchHandler } from './api/skill-patch.handlers'
 import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import { SkillPatchScreen } from './SkillPatchScreen'
 
@@ -48,7 +48,10 @@ beforeEach(() => {
   root = createRoot(container)
   requests = []
   server.events.on('request:start', recordRequest)
-  server.use(...skillWindowHandlers([skillStatsCatalogFixture]))
+  server.use(
+    ...skillWindowHandlers([skillStatsCatalogFixture]),
+    patchSkillVisibilityHandler({ hidden: [], shown: [] })
+  )
 })
 
 afterEach(async () => {
@@ -90,7 +93,7 @@ async function renderLoaded(filter: FameRankingFilter = WEAPON_MASTER_FILTER): P
 
 function searchesOf(statsUrl: string): string[] {
   return requests
-    .filter((url) => url.href.startsWith(statsUrl))
+    .filter((url) => `${url.origin}${url.pathname}` === statsUrl)
     .map(({ search }) => search)
     .toSorted()
 }
@@ -184,6 +187,19 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
       names.some((name) => name?.endsWith(hiddenName))
     )
   ).toEqual([])
+})
+
+it('운영 화면에서 숨긴 공격 스킬은 빼고, 보이게 한 스킬은 기본 숨김이어도 표에 넣는다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture }),
+    patchSkillVisibilityHandler({ hidden: ['환영검무'], shown: ['도약'] })
+  )
+  await renderLoaded()
+
+  const names = tableRows().map(([name]) => name)
+
+  expect(names.some((name) => name?.endsWith('환영검무'))).toBe(false)
+  expect(names.some((name) => name?.endsWith('도약'))).toBe(true)
 })
 
 it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 기본 순서로 바꾼다', async () => {
