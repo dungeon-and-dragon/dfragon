@@ -351,10 +351,13 @@ export type {
 export {
   readEquipmentAdoptionSample,
   readEquipmentAdoptionSections,
+  readItemAdoptionDateSnapshot,
+  readSetAdoptionDateSnapshot,
   replaceEquipmentAdoptionDateSnapshots
 } from './equipment-adoption-snapshot.js'
 export type {
   EquipmentAdoption,
+  EquipmentAdoptionDateQuery,
   EquipmentAdoptionDateSnapshot,
   EquipmentAdoptionDateSnapshots,
   EquipmentAdoptionItemCount,
