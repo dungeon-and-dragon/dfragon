@@ -3,13 +3,20 @@ import { describe, expect, it } from 'vitest'
 import { type SkillWindow, type SkillWindowCatalog, skillWindowByPicks } from '#entities/catalog'
 import { RANKING_JOBS } from '#entities/character'
 import type { SkillStats } from '#entities/ranking'
+import { pointChangeOf } from '#shared/lib/point-change'
 import {
   emptySkillStats,
   skillPatchAfterFixture,
   skillPatchBeforeFixture
 } from './api/skill-patch.fixture'
 import { SKILL_STATS_GROW, skillStatsCatalogFixture } from './api/skill-stats.fixture'
-import { type PatchHiddenSkills, patchHiddenSkillsOf, skillPatchBoardOf } from './skill-patch-board'
+import {
+  nextSkillPatchSort,
+  patchHiddenSkillsOf,
+  type SkillPatchRow,
+  skillPatchBoardOf,
+  sortSkillPatchRows
+} from './skill-patch-board'
 
 const skillWindow: SkillWindow = skillWindowByPicks(
   skillStatsCatalogFixture,
@@ -17,15 +24,8 @@ const skillWindow: SkillWindow = skillWindowByPicks(
   () => null
 )!
 
-const SWORDMAN = RANKING_JOBS.find((job) => job.name === '귀검사(남)')!
-const growIdOf = (name: string) => SWORDMAN.grows.find((grow) => grow.name === name)!.jobGrowId
-const SOULBRINGER_GROW_ID = growIdOf('소울브링어')
-const WEAPON_MASTER_GROW_ID = growIdOf('웨펀마스터')
-const NO_SHARED: ReadonlySet<string> = new Set()
-const ONLY_SKILL_CHAIN: PatchHiddenSkills = {
-  names: new Set(['스킬 체인']),
-  sharedNames: NO_SHARED
-}
+const jobIdOf = (name: string) => RANKING_JOBS.find((job) => job.name === name)!.jobId
+const ONLY_SKILL_CHAIN: ReadonlySet<string> = new Set(['스킬 체인'])
 
 function ratesOf(before: SkillStats, after: SkillStats, hiddenNames = ONLY_SKILL_CHAIN) {
   const board = skillPatchBoardOf(before, after, skillWindow, hiddenNames)
@@ -58,49 +58,17 @@ describe('스킬 채택률 표', () => {
   })
 
   it('숨길 이름의 스킬은 표에서만 빼고 스킬 개화 상자에는 남긴다', () => {
-    const { skills, evolutions } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture, {
-      names: new Set(['크리티컬 히트', '발도']),
-      sharedNames: NO_SHARED
-    })
+    const { skills, evolutions } = ratesOf(
+      skillPatchBeforeFixture,
+      skillPatchAfterFixture,
+      new Set(['크리티컬 히트', '발도'])
+    )
     const names = skills.map(({ name }) => name)
 
     expect(names).not.toContain('크리티컬 히트')
     expect(names).not.toContain('발도')
     expect(names).toContain('맹룡단공참')
     expect(evolutions.map(({ name }) => name)).toContain('발도')
-  })
-
-  it('공용 스킬은 두 날짜 모두 레벨 1로만 찍었을 때 빼고, 한쪽이라도 레벨을 올렸으면 남긴다', () => {
-    const { skills } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture, {
-      names: new Set(),
-      sharedNames: new Set(['도약', '발도', '환영검무'])
-    })
-    const names = skills.map(({ name }) => name)
-
-    expect(names).not.toContain('도약')
-    expect(names).toContain('발도')
-    expect(names).toContain('환영검무')
-  })
-
-  it('공용 스킬을 한 날짜에 레벨 1로 찍고 다른 날짜에 올렸으면 남기고, 한쪽에만 레벨 1로 있으면 뺀다', () => {
-    const sample = { ...emptySkillStats, computedAt: '2026-12-03T07:30:00.000Z', sampleSize: 100 }
-    const before: SkillStats = {
-      ...sample,
-      skills: [{ name: '귀참', learned: 100, levels: [[1, 100]] }]
-    }
-    const after: SkillStats = {
-      ...sample,
-      skills: [
-        { name: '귀참', learned: 100, levels: [[20, 100]] },
-        { name: '열파참', learned: 100, levels: [[1, 100]] }
-      ]
-    }
-    const { skills } = ratesOf(before, after, {
-      names: new Set(),
-      sharedNames: new Set(['귀참', '열파참'])
-    })
-
-    expect(skills.map(({ name }) => name)).toEqual(['귀참'])
   })
 
   it('스킬 창에 있는 스킬은 습득 레벨을 두고, 스킬 창에 없는 스킬은 비운다', () => {
@@ -120,7 +88,7 @@ describe('스킬 채택률 표', () => {
     ])
   })
 
-  it('습득 레벨 50, 85인 스킬은 표에서 빼고 100인 스킬은 남긴다', () => {
+  it('습득 레벨 50, 85, 100인 스킬도 표에 남긴다', () => {
     const { job } = skillStatsCatalogFixture
     const catalog: SkillWindowCatalog = {
       ...skillStatsCatalogFixture,
@@ -150,28 +118,11 @@ describe('스킬 채택률 표', () => {
     }
     const board = skillPatchBoardOf(stats, stats, awakeningWindow, ONLY_SKILL_CHAIN)
 
-    expect(board.status === 'rates' && board.skills.map(({ name }) => name)).toEqual(['환영검무'])
-  })
-
-  it('공용 스킬은 채택한 캐릭터가 올린 레벨이 있어도 배운 캐릭터가 두 날짜 모두 1레벨을 가장 많이 찍었으면 뺀다', () => {
-    const sample = { ...emptySkillStats, computedAt: '2026-12-03T07:30:00.000Z', sampleSize: 100 }
-    const stats: SkillStats = {
-      ...sample,
-      skills: [
-        {
-          name: '열파참',
-          learned: 100,
-          levels: [
-            [1, 90],
-            [20, 10]
-          ]
-        }
-      ]
-    }
-
-    const { skills } = ratesOf(stats, stats, { names: new Set(), sharedNames: new Set(['열파참']) })
-
-    expect(skills).toEqual([])
+    expect(board.status === 'rates' && board.skills.map(({ name }) => name).toSorted()).toEqual([
+      '맹룡단공참',
+      '발도',
+      '환영검무'
+    ])
   })
 
   it('패치 후 채택률이 같으면 패치 전 채택률이 낮은 스킬을 앞에 놓는다', () => {
@@ -248,62 +199,46 @@ describe('스킬 채택률 표', () => {
 })
 
 describe('표에서 숨길 스킬', () => {
-  it('귀검사(남)는 스킬 체인, 패시브, 자버프, 공격력이 없는 액티브와 습득 레벨, 최대 레벨이 모두 50 미만인 액티브를 숨기고 나머지 공격 스킬은 남긴다', () => {
-    const hidden = patchHiddenSkillsOf(SWORDMAN.jobId, WEAPON_MASTER_GROW_ID)
+  it('귀검사(남)는 스킬 체인, 패시브, 버프와 공격력이 없는 액티브를 숨기고 공격 스킬은 모두 남긴다', () => {
+    const hidden = patchHiddenSkillsOf(jobIdOf('귀검사(남)'))
 
     expect(
-      [
-        '스킬 체인',
-        '크리티컬 히트',
-        '폭주',
-        '갈증',
-        '도약',
-        '백스텝',
-        '오토 가드',
-        '이면 뒤집기'
-      ].filter((name) => !hidden.has(name))
-    ).toEqual([])
-    expect(
-      ['발도', '맹룡단공참', '귀참', '열파참', '단공참', '류심 충'].filter((name) =>
-        hidden.has(name)
+      ['스킬 체인', '크리티컬 히트', '폭주', '갈증', '도약', '백스텝'].filter(
+        (name) => !hidden.has(name)
       )
     ).toEqual([])
-  })
-
-  it('귀검사(남) 소울브링어는 고어 크로스도 숨기고, 다른 전직이나 같은 전직 id의 다른 직업은 남긴다', () => {
-    expect(patchHiddenSkillsOf(SWORDMAN.jobId, SOULBRINGER_GROW_ID)).toContain('고어 크로스')
-    expect(patchHiddenSkillsOf(SWORDMAN.jobId, WEAPON_MASTER_GROW_ID)).not.toContain('고어 크로스')
-    expect(patchHiddenSkillsOf('other-job', SOULBRINGER_GROW_ID)).not.toContain('고어 크로스')
-  })
-
-  it('다크나이트는 광검 사용 가능도 숨긴다', () => {
-    const darkKnight = RANKING_JOBS.find((job) => job.name === '다크나이트')!
-
-    expect(patchHiddenSkillsOf(darkKnight.jobId, darkKnight.grows[0]!.jobGrowId)).toContain(
-      '광검 사용 가능'
-    )
-  })
-
-  it('브레이커는 와이드 클리브, 앵커 킥 같은 소유자가 고른 스킬도 숨긴다', () => {
-    const knight = RANKING_JOBS.find((job) => job.name === '제국기사')!
-    const hidden = patchHiddenSkillsOf(knight.jobId, knight.grows[0]!.jobGrowId)
-
     expect(
       [
-        '와이드 클리브',
-        '앵커 킥',
-        '캐넌 킥',
-        '포인트 쓰러스트',
-        '퀵 바이섹션',
-        '러프 보딩',
-        '선체 파괴'
-      ].filter((name) => !hidden.has(name))
+        '발도',
+        '맹룡단공참',
+        '귀참',
+        '열파참',
+        '단공참',
+        '류심 충',
+        '오토 가드',
+        '이면 뒤집기',
+        '고어 크로스'
+      ].filter((name) => hidden.has(name))
     ).toEqual([])
+  })
+
+  it('와이드 클리브, 씨, 속성변환 같은 공격 스킬은 숨기지 않는다', () => {
+    expect(patchHiddenSkillsOf(jobIdOf('제국기사')).has('와이드 클리브')).toBe(false)
+    expect(patchHiddenSkillsOf(jobIdOf('아처')).has('씨')).toBe(false)
+    expect(patchHiddenSkillsOf(jobIdOf('귀검사(여)')).has('속성변환')).toBe(false)
+  })
+
+  it('Neople 스킬 상세에 없는 패시브도 그 직업에서 숨긴다', () => {
+    expect(patchHiddenSkillsOf(jobIdOf('다크나이트'))).toContain('광검 사용 가능')
+    expect(patchHiddenSkillsOf(jobIdOf('거너(남)'))).toContain('가죽 갑옷 마스터리')
+    expect(patchHiddenSkillsOf(jobIdOf('격투가(여)'))).toContain('경갑 마스터리')
+    expect(patchHiddenSkillsOf(jobIdOf('격투가(남)'))).toContain('자동 장전')
+    expect(patchHiddenSkillsOf(jobIdOf('크리에이터'))).toContain('빗자루 다루기')
+    expect(patchHiddenSkillsOf(jobIdOf('거너(여)')).has('가죽 갑옷 마스터리')).toBe(false)
   })
 
   it('크리에이터는 Neople이 패시브로 주는 게이지 공격 스킬을 남기고 패시브는 숨긴다', () => {
-    const creator = RANKING_JOBS.find((job) => job.name === '크리에이터')!
-    const hidden = patchHiddenSkillsOf(creator.jobId, creator.grows[0]!.jobGrowId)
+    const hidden = patchHiddenSkillsOf(jobIdOf('크리에이터'))
 
     expect(
       ['운석 낙하', '파이어월', '아이스 스톤', '윈드 프레스'].filter((name) => hidden.has(name))
@@ -311,38 +246,74 @@ describe('표에서 숨길 스킬', () => {
     expect(hidden).toContain('기본기 숙련')
   })
 
-  it('메카닉, 넨마스터, 스트리트파이터, 소드마스터는 소유자가 고른 스킬을 그 직업의 그 전직에서만 숨긴다', () => {
-    const hiddenOf = (jobName: string, growName: string) => {
-      const job = RANKING_JOBS.find(({ name }) => name === jobName)!
-      const grow = job.grows.find(({ name }) => name === growName)!
-
-      return patchHiddenSkillsOf(job.jobId, grow.jobGrowId)
-    }
-
-    expect(hiddenOf('거너(남)', '메카닉')).toContain('가죽 갑옷 마스터리')
-    expect(hiddenOf('격투가(여)', '넨마스터')).toContain('경갑 마스터리')
-    expect(hiddenOf('격투가(남)', '스트리트파이터')).toContain('자동 장전')
-    expect(hiddenOf('귀검사(여)', '소드마스터')).toContain('속성변환')
-    expect(hiddenOf('거너(여)', '메카닉').has('가죽 갑옷 마스터리')).toBe(false)
-    expect(hiddenOf('격투가(남)', '넨마스터').has('경갑 마스터리')).toBe(false)
-  })
-
-  it('같은 jobGrowId라도 아처 키메라의 고른 스킬만 숨기고 다른 직업은 숨기지 않는다', () => {
-    const hiddenOf = (jobName: string, growName: string) => {
-      const job = RANKING_JOBS.find(({ name }) => name === jobName)!
-      const grow = job.grows.find(({ name }) => name === growName)!
-
-      return patchHiddenSkillsOf(job.jobId, grow.jobGrowId)
-    }
-
-    expect(hiddenOf('아처', '키메라')).toContain('씨')
-    expect(hiddenOf('프리스트(여)', '인파이터').has('씨')).toBe(false)
-    expect(hiddenOf('프리스트(여)', '인파이터').has('그랩 블로우')).toBe(false)
-    expect(hiddenOf('마법사(남)', '빙결사').has('설화연창')).toBe(false)
-  })
-
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
-    expect(patchHiddenSkillsOf('unknown-job', 'unknown-grow')).toEqual(new Set(['스킬 체인']))
+    expect(patchHiddenSkillsOf('unknown-job')).toEqual(new Set(['스킬 체인']))
+  })
+})
+
+function row(
+  name: string,
+  requiredLevel: number | null,
+  before: number,
+  after: number
+): SkillPatchRow {
+  return { name, icon: null, requiredLevel, before, after, change: pointChangeOf(after - before) }
+}
+
+describe('스킬 채택률 표 정렬', () => {
+  const rows = [
+    row('발도', 25, 50, 60),
+    row('컨버전', null, 10, 90),
+    row('환영검무', 35, 30, 20),
+    row('맹룡단공참', 35, 70, 70)
+  ]
+  const namesOf = (sorted: readonly SkillPatchRow[]) => sorted.map(({ name }) => name)
+
+  it('같은 열을 누를 때마다 내림차순, 오름차순, 정렬 없음으로 바뀌고 다른 열을 누르면 내림차순부터 시작한다', () => {
+    const descending = nextSkillPatchSort(null, 'after')
+    const ascending = nextSkillPatchSort(descending, 'after')
+
+    expect(descending).toEqual({ key: 'after', direction: 'descending' })
+    expect(ascending).toEqual({ key: 'after', direction: 'ascending' })
+    expect(nextSkillPatchSort(ascending, 'after')).toBeNull()
+    expect(nextSkillPatchSort(ascending, 'change')).toEqual({
+      key: 'change',
+      direction: 'descending'
+    })
+  })
+
+  it('정렬이 없으면 기본 순서를 그대로 둔다', () => {
+    expect(namesOf(sortSkillPatchRows(rows, null))).toEqual(namesOf(rows))
+  })
+
+  it('패치 전, 패치 후, 증감 값으로 정렬한다', () => {
+    expect(namesOf(sortSkillPatchRows(rows, { key: 'before', direction: 'descending' }))).toEqual([
+      '맹룡단공참',
+      '발도',
+      '환영검무',
+      '컨버전'
+    ])
+    expect(namesOf(sortSkillPatchRows(rows, { key: 'after', direction: 'ascending' }))).toEqual([
+      '환영검무',
+      '발도',
+      '맹룡단공참',
+      '컨버전'
+    ])
+    expect(namesOf(sortSkillPatchRows(rows, { key: 'change', direction: 'descending' }))).toEqual([
+      '컨버전',
+      '발도',
+      '맹룡단공참',
+      '환영검무'
+    ])
+  })
+
+  it('습득 레벨로 정렬하면 습득 레벨이 없는 스킬은 방향과 관계없이 맨 뒤에 둔다', () => {
+    expect(
+      namesOf(sortSkillPatchRows(rows, { key: 'requiredLevel', direction: 'descending' }))
+    ).toEqual(['환영검무', '맹룡단공참', '발도', '컨버전'])
+    expect(
+      namesOf(sortSkillPatchRows(rows, { key: 'requiredLevel', direction: 'ascending' }))
+    ).toEqual(['발도', '환영검무', '맹룡단공참', '컨버전'])
   })
 })
 
