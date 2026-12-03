@@ -57,7 +57,7 @@ const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
   { value: 'skill', label: '스킬' },
   { value: 'equipment', label: '장비' }
 ]
-const ADOPTION_FORMULA = '채택률 = 표본 최고 레벨의 절반 이상 찍은 캐릭터 ÷ 표본 캐릭터'
+const BASE_LEVEL_LABEL = <strong className="font-semibold">기준 레벨</strong>
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
@@ -234,7 +234,10 @@ function SkillPatchTable({
     <section aria-label="스킬 채택률" className="min-w-0">
       <div className={PATCH_HEADING}>
         <h2>스킬 채택률</h2>
-        <span className="text-xs font-normal text-fg-subtle">{ADOPTION_FORMULA}</span>
+        <span className="flex flex-col py-1 text-xs font-normal text-fg-subtle">
+          <span>{BASE_LEVEL_LABEL} = 표본 최고 스킬 레벨 / 2 (올림)</span>
+          <span>채택률 = {BASE_LEVEL_LABEL} 이상 찍은 캐릭터 / 표본 캐릭터</span>
+        </span>
         <span className="section-title-actions num text-xs font-normal text-fg-subtle">
           {period}
         </span>
