@@ -14,6 +14,12 @@ const REINFORCE_LABELS = { amplify: '증폭', enhance: '강화' } as const
 
 const { slot, missing } = itemTableClasses
 
+const TOOLTIP_SLOT_IDS: ReadonlySet<string> = new Set(['WEAPON', 'TITLE'])
+
+function hasItemTooltip({ slotId, exalted }: EquipmentRow): boolean {
+  return exalted || (slotId !== null && TOOLTIP_SLOT_IDS.has(slotId))
+}
+
 export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Element | null {
   const { items, creature, aura } = view
 
@@ -55,7 +61,12 @@ function EquipmentItemRow({ item }: { item: EquipmentRow }): React.JSX.Element {
     <tr>
       <td className={`${slot} max-sm:hidden`}>{item.slotName}</td>
       <td>
-        <ItemCell item={item} tune={item.tune} potency={item.potency} />
+        <ItemCell
+          item={item}
+          tune={item.tune}
+          potency={item.potency}
+          tooltip={hasItemTooltip(item)}
+        />
       </td>
       <td className="whitespace-nowrap">
         <Reinforce reinforce={item.reinforce} refine={item.refine} />
@@ -89,7 +100,7 @@ function ExtraRow({ slotName, item }: { slotName: string; item: ItemView }): Rea
     <tr>
       <td className={`${slot} max-sm:hidden`}>{slotName}</td>
       <td>
-        <ItemCell item={item} tune={null} />
+        <ItemCell item={item} tune={null} tooltip />
       </td>
       <td className={`${missing}`}>{MISSING_VALUE}</td>
       <td />

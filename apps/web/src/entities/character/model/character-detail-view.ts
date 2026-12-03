@@ -42,6 +42,7 @@ const equipmentItem = z.object({
     reinforceSkill: list(z.object({ skills: list(z.object({ name: text, value: count })) }))
   }),
   potency: section({ value: statValue }),
+  exaltedInfo: section({}),
   weaponRelease: section({ value: count })
 })
 
