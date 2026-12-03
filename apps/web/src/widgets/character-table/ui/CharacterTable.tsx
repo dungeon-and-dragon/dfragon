@@ -1,7 +1,7 @@
-import { ChevronDownIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { SortableHeading } from '#shared/ui/SortableHeading'
 import type { CharacterPage, ListScore } from '#entities/character'
 import type { StoredCharacter } from '#entities/ranking'
 import { CharacterCell, type CharacterCellCharacter } from './CharacterCell'
@@ -45,8 +45,6 @@ const AFFILIATION_COLUMN = 'w-[128px]'
 const DETAIL_COLUMN = 'w-[160px] max-sm:hidden'
 // 두 줄 값도 행을 48px보다 높이지 않게 초상화 칸처럼 위아래 여백을 두지 않는다.
 const DETAIL_CELL = 'py-0 max-sm:hidden'
-
-const SORT_BUTTON = 'inline-flex cursor-pointer items-center gap-1 hover:text-fg'
 
 // 600px 미만에서는 명성, 점수, 모험단, 길드 열을 숨기고 명성과 점수를 캐릭터 칸 둘째 줄에 둔다.
 const WIDE_ONLY = 'max-sm:hidden'
@@ -209,57 +207,18 @@ function NumberHeading({
   onSortChange: ((column: SortedColumn) => void) | undefined
   className?: string
 }): React.JSX.Element {
-  const sorted = sortedBy === column
-  const sortState = sorted ? 'descending' : undefined
-  const heading = <HeadingLabel label={label} sorted={sorted} />
-
-  if (onSortChange === undefined) {
-    return (
-      <th scope="col" aria-sort={sortState} className={`table-num ${className}`}>
-        {heading}
-      </th>
-    )
+  function handleSort(): void {
+    onSortChange?.(column)
   }
 
   return (
-    <th scope="col" aria-sort={sortState} className={`table-num ${className}`}>
-      <SortButton column={column} onSortChange={onSortChange}>
-        {heading}
-      </SortButton>
-    </th>
-  )
-}
-
-function SortButton({
-  column,
-  onSortChange,
-  children
-}: {
-  column: SortedColumn
-  onSortChange: (column: SortedColumn) => void
-  children: ReactNode
-}): React.JSX.Element {
-  function handleClick(): void {
-    onSortChange(column)
-  }
-
-  return (
-    <button type="button" className={SORT_BUTTON} onClick={handleClick}>
-      {children}
-    </button>
-  )
-}
-
-function HeadingLabel({ label, sorted }: { label: string; sorted: boolean }): React.JSX.Element {
-  if (!sorted) {
-    return <>{label}</>
-  }
-
-  return (
-    <span className="inline-flex items-center gap-1 text-fg">
-      {label}
-      <ChevronDownIcon className="size-icon-sm" />
-    </span>
+    <SortableHeading
+      label={label}
+      direction="descending"
+      sorted={sortedBy === column}
+      onSort={onSortChange === undefined ? undefined : handleSort}
+      className={`table-num ${className}`}
+    />
   )
 }
 
