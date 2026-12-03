@@ -122,15 +122,26 @@ describe('스킬 채택률 표', () => {
 })
 
 describe('표에서 숨길 스킬', () => {
-  it('귀검사(남)는 스킬 체인, 패시브, 자버프와 공격력이 없는 액티브를 숨기고 공격 스킬은 남긴다', () => {
+  it('귀검사(남)는 스킬 체인, 패시브, 자버프, 공격력이 없는 액티브와 습득 레벨, 최대 레벨이 모두 50 미만인 액티브를 숨기고 나머지 공격 스킬은 남긴다', () => {
     const hidden = patchHiddenSkillsOf(SWORDMAN.jobId)
 
     expect(
-      ['스킬 체인', '크리티컬 히트', '폭주', '갈증', '도약', '백스텝'].filter(
-        (name) => !hidden.has(name)
+      [
+        '스킬 체인',
+        '크리티컬 히트',
+        '폭주',
+        '갈증',
+        '도약',
+        '백스텝',
+        '오토 가드',
+        '이면 뒤집기'
+      ].filter((name) => !hidden.has(name))
+    ).toEqual([])
+    expect(
+      ['발도', '맹룡단공참', '귀참', '열파참', '단공참', '류심 충'].filter((name) =>
+        hidden.has(name)
       )
     ).toEqual([])
-    expect(['발도', '맹룡단공참', '귀참', '열파참'].filter((name) => hidden.has(name))).toEqual([])
   })
 
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {

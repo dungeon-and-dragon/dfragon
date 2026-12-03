@@ -10,6 +10,11 @@ const SELF_BUFF_LINE = /스킬 공격력 증가/
 const ATTACK_LINE = /공격력/
 const NOT_ATTACK_LINE = /증가|감소|비율|변환/
 
+// 오토 가드, 크라우치처럼 공격이 딸린 보조 스킬을 빼 달라는 저장소 소유자 요청(2026-12-03)을 최대 레벨로 가른다.
+// 주력 공격기는 최대 레벨이 50 이상이라, 각성기보다 일찍 배우면서 최대 레벨이 그보다 낮은 액티브를 뺀다.
+const MAIN_ATTACK_MAX_LEVEL = 50
+const AWAKENING_REQUIRED_LEVEL = 50
+
 const directories = process.argv.slice(2)
 
 if (directories.length === 0) {
@@ -29,8 +34,12 @@ function isAttack(optionDesc) {
   return lines.some((line) => ATTACK_LINE.test(line) && !NOT_ATTACK_LINE.test(line))
 }
 
+function isSupport(skill) {
+  return skill.maxLevel < MAIN_ATTACK_MAX_LEVEL && skill.requiredLevel < AWAKENING_REQUIRED_LEVEL
+}
+
 function isHidden(skill) {
-  if (skill.type === 'passive') {
+  if (skill.type === 'passive' || isSupport(skill)) {
     return true
   }
 
