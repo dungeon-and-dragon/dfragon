@@ -37,20 +37,23 @@ function ratesOf(before: SkillStats, after: SkillStats, hiddenNames = ONLY_SKILL
 }
 
 describe('스킬 채택률 표', () => {
-  it('패치 후 채택률이 낮은 순서로, 같으면 패치 전 채택률이 낮은 순서로 놓는다', () => {
+  it('증감이 큰 순서로, 같으면 습득 레벨이 높은 순서로 놓는다', () => {
     const { skills } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
 
-    expect(skills.slice(0, 6).map(({ name, before, after }) => [name, before, after])).toEqual([
-      ['맹룡단공참', 75, 0],
-      ['환영검무', 0, 25],
-      ['크리티컬 히트', 10, 50],
-      ['류심 충', 62.5, 62.5],
-      ['발도', 75, 75],
-      ['차지 크래시', 75, 75]
-    ])
-    expect(skills.slice(0, 2).map(({ change }) => change)).toEqual([
-      { points: -75, trend: 'down' },
-      { points: 25, trend: 'up' }
+    expect(
+      skills.map(({ name, change, requiredLevel }) => [name, change.points, requiredLevel])
+    ).toEqual([
+      ['크리티컬 히트', 40, 1],
+      ['환영검무', 25, 35],
+      ['발도', 0, 25],
+      ['차지 크래시', 0, 25],
+      ['류심', 0, 15],
+      ['류심 충', 0, 15],
+      ['류심 쾌', 0, 15],
+      ['류심 승', 0, 15],
+      ['백스텝 강화', 0, 1],
+      ['도약', 0, 1],
+      ['맹룡단공참', -75, 35]
     ])
   })
 
@@ -112,8 +115,8 @@ describe('스킬 채택률 표', () => {
     const { skills } = ratesOf(stats, stats)
 
     expect(skills.map(({ name, requiredLevel }) => [name, requiredLevel])).toEqual([
-      ['컨버전', null],
-      ['발도', 25]
+      ['발도', 25],
+      ['컨버전', null]
     ])
   })
 
@@ -306,6 +309,22 @@ describe('표에서 숨길 스킬', () => {
       ['운석 낙하', '파이어월', '아이스 스톤', '윈드 프레스'].filter((name) => hidden.has(name))
     ).toEqual([])
     expect(hidden).toContain('기본기 숙련')
+  })
+
+  it('메카닉, 넨마스터, 스트리트파이터, 소드마스터는 소유자가 고른 스킬을 그 직업의 그 전직에서만 숨긴다', () => {
+    const hiddenOf = (jobName: string, growName: string) => {
+      const job = RANKING_JOBS.find(({ name }) => name === jobName)!
+      const grow = job.grows.find(({ name }) => name === growName)!
+
+      return patchHiddenSkillsOf(job.jobId, grow.jobGrowId)
+    }
+
+    expect(hiddenOf('거너(남)', '메카닉')).toContain('가죽 갑옷 마스터리')
+    expect(hiddenOf('격투가(여)', '넨마스터')).toContain('경갑 마스터리')
+    expect(hiddenOf('격투가(남)', '스트리트파이터')).toContain('자동 장전')
+    expect(hiddenOf('귀검사(여)', '소드마스터')).toContain('속성변환')
+    expect(hiddenOf('거너(여)', '메카닉').has('가죽 갑옷 마스터리')).toBe(false)
+    expect(hiddenOf('격투가(남)', '넨마스터').has('경갑 마스터리')).toBe(false)
   })
 
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
