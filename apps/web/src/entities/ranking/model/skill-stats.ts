@@ -84,14 +84,14 @@ export type SkillAdoptionTarget = Readonly<{
 // 장비 옵션으로 마스터 레벨을 넘긴 캐릭터도 잘리지 않게 표본과 이 캐릭터의 가장 높은 레벨까지 칸을 둔다.
 function levelDistributionOf(
   levels: SkillLevels,
-  learned: number,
+  sampleSize: number,
   { level, maxLevel }: Pick<SkillAdoptionTarget, 'level' | 'maxLevel'>
 ): SkillLevelDistribution {
   const countByLevel = new Map(levels)
   const lastLevel = Math.max(maxLevel, level ?? 0, ...countByLevel.keys())
   const rates = Array.from({ length: lastLevel }, (_, index) => {
     const barLevel = index + 1
-    const rate = (countByLevel.get(barLevel) ?? 0) / learned
+    const rate = (countByLevel.get(barLevel) ?? 0) / sampleSize
 
     return { level: barLevel, rate }
   })
@@ -136,7 +136,7 @@ export function skillAdoptionOf(
       : null
   const enhancement = hasEnhancement ? upgradeRates(stats.enhancements, name, learned) : null
   const adoption = adoptedCountOf(levels) / sampleSize
-  const levelDistribution = levelDistributionOf(levels, learned, { level, maxLevel })
+  const levelDistribution = levelDistributionOf(levels, sampleSize, { level, maxLevel })
 
   return {
     adoption,
