@@ -276,6 +276,7 @@ async function chooseView(name: string): Promise<void> {
   const chip = [...container.querySelectorAll('[aria-label="보기"] button')].find(
     (button) => button.textContent === name
   ) as HTMLButtonElement
+
   await act(async () => chip.click())
 }
 
@@ -357,9 +358,10 @@ it('장비 표의 패치 후 막대는 그 표에서 가장 큰 값을 끝으로
   const row = [...container.querySelectorAll('section[aria-label="장비 세트"] tbody tr')].find(
     (candidate) => candidate.querySelector('th')?.textContent === '용투장'
   )!
-  const bars = [...row.querySelectorAll<HTMLElement>('[data-chart-mark]')]
 
+  const bars = [...row.querySelectorAll<HTMLElement>('[data-chart-mark]')]
   const [beforeWidth, afterWidth] = bars.map((bar) => bar.style.getPropertyValue('--bar-width'))
+
   expect(Number.parseFloat(beforeWidth!)).toBeCloseTo(83.2, 1)
   expect(afterWidth).toBe('100%')
   expect(bars.map((bar) => bar.firstElementChild?.className.match(BAR_COLOR_CLASS)?.[0])).toEqual([
