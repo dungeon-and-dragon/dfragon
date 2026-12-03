@@ -1,6 +1,7 @@
 import { PageNote } from '#shared/ui/PageNote'
 import { formatShare } from './set-stats-bars'
 import { TREND_TEXT } from './patch-change'
+import type { PatchSample } from './patch-samples'
 import type { UpgradeRateChange } from './skill-patch-board'
 
 export const PATCH_HEADING = 'section-title'
@@ -9,8 +10,6 @@ export const PATCH_COLUMNS =
 const RAIL =
   "relative block h-[6px] before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-['']"
 const integer = new Intl.NumberFormat('ko-KR')
-
-export type PatchSample = Readonly<{ date: string; sampleSize: number }>
 
 export function ShareBar({ share, fill }: { share: number; fill: string }): React.JSX.Element {
   return (
@@ -38,7 +37,7 @@ export function RateValues({ rate }: { rate: UpgradeRateChange }): React.JSX.Ele
 
 export function SampleNote({ samples }: { samples: readonly PatchSample[] }): React.JSX.Element {
   const text = samples
-    .map(({ date, sampleSize }) => `${date.slice(5)} 캐릭터 ${integer.format(sampleSize)}`)
+    .map(({ label, sampleSize }) => `${label} 캐릭터 ${integer.format(sampleSize)}`)
     .join(', ')
 
   return <PageNote>{text}</PageNote>

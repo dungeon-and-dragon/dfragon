@@ -6,7 +6,7 @@ export const skillPatchBeforeFixture: SkillStats = skillStatsFixture
 
 export const skillPatchAfterFixture: SkillStats = {
   ...skillStatsFixture,
-  computedAt: '2026-12-09T15:00:00.000Z',
+  computedAt: '2026-12-03T07:30:00.000Z',
   sampleSize: 400,
   skills: [
     { name: '백스텝 강화', learned: 400, levels: [[1, 400]] },
