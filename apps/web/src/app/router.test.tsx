@@ -27,6 +27,8 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import { fameRankingHandlers } from '#entities/ranking/api/fame-ranking.handlers'
 import { labItemsHandlers } from '#pages/lab/api/lab-items.handlers'
 import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-options.handlers'
+import { skillRatesHandlers } from '#pages/character-skill-rates/api/skill-rates.handlers'
+import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
 import { characterStatsHandlers } from '#pages/stats/api/stats.handlers'
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
@@ -616,6 +618,19 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시�
     ['장비 시뮬레이터', 'page'],
     ['실험실', null]
   ])
+})
+
+it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const { serverId, characterId } = detail.character
+  server.use(...skillRatesHandlers.table(detail))
+  window.history.replaceState(null, '', `/c/${serverId}/${characterId}/skill-rates`)
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('스킬 퍼쿨'))
+  await vi.waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(3))
+  expect(document.title).toBe('스킬 퍼쿨 - DFragon')
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
 
 it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸고, 전역 메뉴의 실험실을 지금 항목으로 둔다', async () => {
