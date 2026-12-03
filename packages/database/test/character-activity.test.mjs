@@ -13,6 +13,7 @@ import {
   readFameRefreshTargets,
   readInactiveCharacters,
   readSampleCharactersWithoutSkillStyle,
+  readSkillStyleRefetchTargets,
   recordCharacter,
   recordCharacterActive,
   recordCharacterBasic,
@@ -304,6 +305,61 @@ test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다
   await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-09T22:00:00+09:00')))
 
   assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), ['refetch/missing'])
+})
+
+test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저, 그다음 오래 받은 순으로 limit명까지 읽음', {
+  skip: port === undefined
+}, async () => {
+  const grow = { id: 'grow-refetch-order', name: '眞 합성나눠받기전직' }
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const style = (character, fetchedAt, jobGrowId = grow.id) => ({
+    ...character,
+    jobId: 'job-a',
+    jobGrowId,
+    skills: [{ name: '합성스킬', level: 1 }],
+    evolutions: [],
+    enhancements: [],
+    chain: null,
+    fetchedAt
+  })
+
+  const fame = SKILL_STYLE_SAMPLE_MIN_FAME + 10
+  const created = {}
+
+  for (const name of ['older', 'old', 'missing-b', 'missing-a', 'changed', 'fresh', 'inactive']) {
+    created[name] = await createFetched('refetch-order', name, grow, fame)
+  }
+
+  await createFetched('refetch-order', 'below-floor', grow, SKILL_STYLE_SAMPLE_MIN_FAME - 1)
+  await recordCharacterSkillStyle(client, style(created.older, new Date('2026-11-10T00:00:00Z')))
+  await recordCharacterSkillStyle(
+    client,
+    style(created.old, new Date('2026-12-03T04:59:59.999+09:00'))
+  )
+  await recordCharacterSkillStyle(client, style(created.changed, patchedAt, 'grow-before-change'))
+  await recordCharacterSkillStyle(client, style(created.fresh, patchedAt))
+  await recordCharacterSkillStyle(client, style(created.inactive, new Date('2026-11-20T00:00:00Z')))
+  await recordCharacterInactive(client, created.inactive, at('19T03:00:00'))
+  const read = (limit) =>
+    readSkillStyleRefetchTargets(client, maleCrusader, { refetchBefore: patchedAt, limit })
+
+  const all = keysOf(await read(1_000_000))
+
+  assert.deepEqual(
+    all.filter((key) => key.startsWith('refetch-order/')),
+    [
+      'refetch-order/changed',
+      'refetch-order/missing-a',
+      'refetch-order/missing-b',
+      'refetch-order/older',
+      'refetch-order/old'
+    ]
+  )
+  const before = all.findIndex((key) => key.startsWith('refetch-order/'))
+  assert.deepEqual(keysOf(await read(before + 2)).slice(before), [
+    'refetch-order/changed',
+    'refetch-order/missing-a'
+  ])
 })
 
 test('스킬 스타일 수집 대상에서 眞 각성 전 캐릭터를 뺌', {
