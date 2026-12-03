@@ -3,15 +3,11 @@ import type {
   MaleCrusaderRole,
   SkillStyleSampleJob
 } from '@dfragon/database'
+import { PATCH_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
 import { roundAverageFame } from '#domain/ranking-stats/index.js'
-import {
-  defineJob,
-  LAST_PATCH_DATE,
-  LAST_PATCH_STARTED_AT,
-  PATCH_SAMPLE_TOP_COUNT
-} from '#application/jobs/index.js'
+import { defineJob, LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
 import type { StatsJobRepository } from './repository.js'
 
 const DAILY_AT_MIDNIGHT = '0 0 * * *'

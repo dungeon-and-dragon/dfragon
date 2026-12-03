@@ -4,14 +4,10 @@ import type {
   EquipmentAdoptionSections,
   SkillStyleSampleCharacter
 } from '@dfragon/database'
+import { PATCH_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { countEquipmentAdoption } from '#domain/ranking-stats/index.js'
-import {
-  defineJob,
-  LAST_PATCH_DATE,
-  LAST_PATCH_STARTED_AT,
-  PATCH_SAMPLE_TOP_COUNT
-} from '#application/jobs/index.js'
+import { defineJob, LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
 import type { EquipmentAdoptionSnapshotPorts } from './ports.js'
 import type { EquipmentAdoptionSnapshotRepository } from './repository.js'
 import { HOURLY_AT_HALF_PAST, rolesOf } from './stats-jobs.js'

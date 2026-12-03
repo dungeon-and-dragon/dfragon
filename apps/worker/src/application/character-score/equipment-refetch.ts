@@ -1,10 +1,6 @@
 import { z } from 'zod'
-import {
-  defineJob,
-  LAST_PATCH_STARTED_AT,
-  NEOPLE_APIS,
-  PATCH_SAMPLE_TOP_COUNT
-} from '#application/jobs/index.js'
+import { PATCH_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { defineJob, LAST_PATCH_STARTED_AT, NEOPLE_APIS } from '#application/jobs/index.js'
 import type { ScoreCalculationService } from './calculation-job.js'
 
 // 스킬 스타일 다시 받기와 같은 상위 표본을 같은 한도로 1시간마다 나눠 받는다.
