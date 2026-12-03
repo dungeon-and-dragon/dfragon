@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { type SkillWindow, skillWindowByPicks } from '#entities/catalog'
+import { type SkillWindow, type SkillWindowCatalog, skillWindowByPicks } from '#entities/catalog'
 import { RANKING_JOBS } from '#entities/character'
 import type { SkillStats } from '#entities/ranking'
 import {
@@ -109,6 +109,39 @@ describe('스킬 채택률 표', () => {
       ['발도', 25],
       ['컨버전', null]
     ])
+  })
+
+  it('습득 레벨 50, 85인 스킬은 표에서 빼고 100인 스킬은 남긴다', () => {
+    const { job } = skillStatsCatalogFixture
+    const catalog: SkillWindowCatalog = {
+      ...skillStatsCatalogFixture,
+      job: {
+        ...job,
+        skills: {
+          ...job.skills,
+          1: { ...job.skills[1]!, requiredLevel: 50 },
+          2: { ...job.skills[2]!, requiredLevel: 85 },
+          3: { ...job.skills[3]!, requiredLevel: 100 }
+        }
+      }
+    }
+    const awakeningWindow = skillWindowByPicks(
+      catalog,
+      { jobGrowName: SKILL_STATS_GROW },
+      () => null
+    )!
+    const sample = { ...emptySkillStats, computedAt: '2026-12-03T07:30:00.000Z', sampleSize: 100 }
+    const stats: SkillStats = {
+      ...sample,
+      skills: [
+        { name: '발도', learned: 100, levels: [[20, 100]] },
+        { name: '맹룡단공참', learned: 100, levels: [[20, 100]] },
+        { name: '환영검무', learned: 100, levels: [[20, 100]] }
+      ]
+    }
+    const board = skillPatchBoardOf(stats, stats, awakeningWindow, ONLY_SKILL_CHAIN)
+
+    expect(board.status === 'rates' && board.skills.map(({ name }) => name)).toEqual(['환영검무'])
   })
 
   it('한쪽 날짜에만 있는 스킬은 없는 쪽 레벨을 비우고, 가장 많이 찍은 레벨이 같은 수면 높은 레벨을 고른다', () => {

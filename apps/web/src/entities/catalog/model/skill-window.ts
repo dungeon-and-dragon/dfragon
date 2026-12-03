@@ -10,7 +10,8 @@ const evolutionBranchSchema = z.object({
 const enhancementBranchSchema = z.object({ explain: gameTextSchema })
 
 const skillSchema = z.object({
-  name: z.string(),
+  // 게임 데이터의 이름 끝에 공백이 붙은 스킬이 있어(마창사의 `어비셜 인베이더 `) API의 스킬 이름과 이어지도록 뗀다.
+  name: z.string().trim(),
   kind: z.enum(['active', 'passive']),
   requiredLevel: z.number().int().nullable(),
   maxLevel: z.number().int(),
