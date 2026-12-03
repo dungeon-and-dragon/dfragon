@@ -19,7 +19,10 @@ export type SkillStyleSampleQuery = SkillStyleSampleJob & {
 // 활성 캐릭터만 고르면 순위를 매긴 뒤에 비활성 캐릭터를 빼, 수집 대상처럼 순위 밖의 활성 캐릭터가 대신 들어오지 않게 한다.
 export function skillStyleSampleSql(
   { jobId, jobGrowId, role }: SkillStyleSampleQuery,
-  { activeOnly = false }: { activeOnly?: boolean } = {}
+  {
+    activeOnly = false,
+    topCount = SKILL_STYLE_SAMPLE_TOP_COUNT
+  }: { activeOnly?: boolean; topCount?: number } = {}
 ): Prisma.Sql {
   const roleCondition =
     role !== undefined
@@ -37,7 +40,7 @@ export function skillStyleSampleSql(
         AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME} AND ${awakenedSql}
         ${roleCondition}
     ) AS "ranked"
-    WHERE "fame_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}
+    WHERE "fame_rank" <= ${topCount}
       ${activeCondition}`
 }
 
@@ -138,11 +141,11 @@ export async function readSkillStyleRefetchTargets(
 export async function readEquipmentRefetchTargets(
   client: DatabaseClient,
   maleCrusader: SkillStyleSampleJob,
-  { refetchBefore, limit }: { refetchBefore: Date; limit: number }
+  { refetchBefore, topCount, limit }: { refetchBefore: Date; topCount: number; limit: number }
 ): Promise<SkillStyleSampleCharacter[]> {
   return client.$queryRaw<SkillStyleSampleCharacter[]>`
     SELECT "sample"."server_id" AS "serverId", "sample"."character_id" AS "characterId"
-    FROM (${activeSampleSql(maleCrusader)}) AS "sample"
+    FROM (${activeSampleSql(maleCrusader, topCount)}) AS "sample"
     LEFT JOIN "character_scores" AS "score"
       ON "score"."server_id" = "sample"."server_id" AND "score"."character_id" = "sample"."character_id"
     WHERE ("score"."calculated_at" IS NULL OR "score"."calculated_at" < ${refetchBefore})

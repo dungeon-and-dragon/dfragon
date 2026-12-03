@@ -53,7 +53,7 @@ export interface EquipmentAdoptionSnapshotRepository {
   readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
   readSample(
     query: JobSkillAdoptionQuery,
-    options: { refetchedFrom?: Date }
+    options: { refetchedFrom?: Date; topCount: number }
   ): Promise<EquipmentAdoptionSample>
   readSections(
     characters: readonly SkillStyleSampleCharacter[],

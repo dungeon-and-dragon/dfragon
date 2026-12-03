@@ -1001,7 +1001,7 @@ test('스킬 채택률은 요청마다 그 전직의 저장분을 읽어 저장�
   }
 })
 
-test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 값을, 주지 않으면 최신 집계를 준다', async () => {
+test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 값과 상위 1000명 표본 수를, 주지 않으면 최신 집계를 준다', async () => {
   const dateReads: SkillAdoptionDateQuery[] = []
   const snapshotComputedAt = new Date('2026-12-02T10:00:00.000Z')
   const { app, origin } = await listen({
@@ -1030,7 +1030,7 @@ test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 
       status: 200,
       body: {
         computedAt: '2026-12-02T10:00:00.000Z',
-        topCount: 5000,
+        topCount: 1000,
         ...adoption,
         sampleSize: 7
       }
@@ -1048,7 +1048,7 @@ test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 
   }
 })
 
-test('스킬 채택률은 저장한 적 없는 날짜면 집계가 없을 때와 같은 빈 값을 준다', async () => {
+test('스킬 채택률은 저장한 적 없는 날짜면 날짜 저장의 표본 수와 빈 값을 준다', async () => {
   const { app, origin } = await listen({
     ...unusedReader,
     readSkillAdoptionDateSnapshot: async () => null
@@ -1064,7 +1064,7 @@ test('스킬 채택률은 저장한 적 없는 날짜면 집계가 없을 때와
         status: 200,
         body: {
           computedAt: null,
-          topCount: 5000,
+          topCount: 1000,
           minFame: null,
           sampleSize: 0,
           skills: [],

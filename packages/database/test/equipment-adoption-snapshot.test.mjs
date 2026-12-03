@@ -185,6 +185,24 @@ test('표본은 비활성 캐릭터를 빼고, refetchedFrom을 주면 그보다
   assert.equal(refetched.minFame, 250000)
 })
 
+test('표본은 topCount를 주면 전직의 명성 상위 그 수까지만 넣는다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await migratedDatabase(t, 'equipment_adoption_sample_top_count')
+
+  await addCharacter(client, 'first', 250002)
+  await addCharacter(client, 'second', 250001)
+  await addCharacter(client, 'third', 250000)
+
+  const ids = ({ characters }) => characters.map(({ characterId }) => characterId).toSorted()
+  const top = await readEquipmentAdoptionSample(client, job, { topCount: 2 })
+  const all = await readEquipmentAdoptionSample(client, job)
+
+  assert.deepEqual(ids(top), ['first', 'second'])
+  assert.equal(top.minFame, 250001)
+  assert.deepEqual(ids(all), ['first', 'second', 'third'])
+})
+
 test('refetchedFrom을 주면 명성이나 점수가 최신 이력보다 낮아져 섹션 이력이 멈춘 캐릭터도 뺀다', {
   skip: port === undefined
 }, async (t) => {

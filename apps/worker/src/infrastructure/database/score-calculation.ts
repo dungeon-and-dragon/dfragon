@@ -42,6 +42,7 @@ export class DatabaseScoreCalculationRepository implements ScoreCalculationRepos
 
   readRefetchTargets(options: {
     refetchBefore: Date
+    topCount: number
     limit: number
   }): Promise<SkillStyleSampleCharacter[]> {
     return readEquipmentRefetchTargets(this.client, MALE_CRUSADER_JOB, options)

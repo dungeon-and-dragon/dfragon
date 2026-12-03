@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { PATCH_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { defineJob, NEOPLE_APIS } from '#application/jobs/index.js'
 import type { SkillStyleCollectionService } from './skill-style-collection.js'
 
-export const SKILL_STYLE_REFETCH_TOP_COUNT = 1000
+export const SKILL_STYLE_REFETCH_TOP_COUNT = PATCH_SAMPLE_TOP_COUNT
 export const SKILL_STYLE_REFETCH_LIMIT = 2500
 
 export function createSkillStyleRefetchJob(service: SkillStyleCollectionService) {

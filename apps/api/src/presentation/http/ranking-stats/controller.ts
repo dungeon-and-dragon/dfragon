@@ -7,6 +7,7 @@ import {
   itemStatsQuery,
   setStatsQuery,
   skillStatsQuery,
+  skillStatsTopCountOf,
   toFameRankingResponse,
   toItemStatsResponse,
   toSetStatsResponse,
@@ -47,8 +48,9 @@ export class RankingStatsController {
       }
 
       const snapshot = await this.service.skillStats(job.data)
+      const topCount = skillStatsTopCountOf(job.data)
 
-      return c.json(toSkillStatsResponse(snapshot))
+      return c.json(toSkillStatsResponse(snapshot, topCount))
     })
 
     routes.get('/stats/sets', async (c) => {

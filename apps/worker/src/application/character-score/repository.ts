@@ -13,6 +13,7 @@ export interface ScoreCalculationRepository {
   readLastFinishedRun(): Promise<FinishedJobRun | undefined>
   readRefetchTargets(options: {
     refetchBefore: Date
+    topCount: number
     limit: number
   }): Promise<SkillStyleSampleCharacter[]>
   recordScore(score: CharacterScoreInput): Promise<void>

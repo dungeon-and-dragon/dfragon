@@ -89,7 +89,7 @@ function memoryStore({
   sections = new Map<string, Sections>(),
   failOn = undefined as string | undefined
 } = {}) {
-  const sampleOptions: { refetchedFrom?: Date }[] = []
+  const sampleOptions: { refetchedFrom?: Date; topCount: number }[] = []
   const sectionOptions: { observedBefore?: Date }[] = []
   const sectionBatches: number[] = []
   const replaced: EquipmentAdoptionDateSnapshots[] = []
@@ -147,7 +147,7 @@ test('장비 채택률 날짜 저장 job은 받은 시각 조건으로 읽어 �
   const refetchedFrom = new Date('2026-12-02T20:00:00Z')
   const observedBefore = new Date('2026-12-09T20:00:00Z')
 
-  assert.deepEqual(sampleOptions, Array(4).fill({ refetchedFrom }))
+  assert.deepEqual(sampleOptions, Array(4).fill({ refetchedFrom, topCount: 1000 }))
   assert.deepEqual(sectionOptions, Array(4).fill({ observedBefore }))
   assert.equal(replaced.length, 1)
   assert.equal(replaced[0]?.snapshotDate, '2026-12-10')
@@ -184,7 +184,7 @@ test('장비 채택률 날짜 저장 job은 시각을 주지 않으면 조건 �
     ignoreProgress
   )
 
-  assert.deepEqual(sampleOptions, [{ refetchedFrom: undefined }])
+  assert.deepEqual(sampleOptions, [{ refetchedFrom: undefined, topCount: 1000 }])
   assert.deepEqual(sectionOptions, [{ observedBefore: undefined }])
 })
 
@@ -199,7 +199,9 @@ test('패치 뒤 장비 채택률 갱신 job은 매시 30분에 패치 뒤 점�
   const summary = await job.run({}, ignoreProgress)
 
   assert.equal(job.schedule, '30 * * * *')
-  assert.deepEqual(sampleOptions, [{ refetchedFrom: new Date('2026-12-02T20:00:00Z') }])
+  assert.deepEqual(sampleOptions, [
+    { refetchedFrom: new Date('2026-12-02T20:00:00Z'), topCount: 1000 }
+  ])
   assert.deepEqual(sectionOptions, [{ observedBefore: undefined }])
   assert.deepEqual(
     replaced.map(({ snapshotDate }) => snapshotDate),

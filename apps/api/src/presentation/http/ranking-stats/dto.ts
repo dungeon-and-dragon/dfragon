@@ -9,7 +9,7 @@ import type {
   RankingSort,
   SetAdoption
 } from '@dfragon/database'
-import { SET_SAMPLES, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { PATCH_SAMPLE_TOP_COUNT, SET_SAMPLES, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { type CharacterRow, toCharacterRow } from '#domain/character-row.js'
 import { RANKING_SORTS } from '#domain/ranking-stats/index.js'
@@ -267,20 +267,26 @@ export function toStatsResponse(snapshot: CharacterStatsSnapshot | null): StatsR
   return { ...stats, computedAt }
 }
 
+// 날짜로 저장한 값은 패치 전후 비교의 표본으로 세고, 날짜 없는 값은 매일 덮어쓰는 집계의 표본으로 센다.
+export function skillStatsTopCountOf({ snapshotDate }: { snapshotDate?: string }): number {
+  if (snapshotDate !== undefined) {
+    return PATCH_SAMPLE_TOP_COUNT
+  }
+
+  return SKILL_STYLE_SAMPLE_TOP_COUNT
+}
+
 export function toSkillStatsResponse(
-  snapshot: JobSkillAdoptionSnapshot | null
+  snapshot: JobSkillAdoptionSnapshot | null,
+  topCount: number
 ): SkillStatsResponse {
   if (snapshot === null) {
-    return {
-      computedAt: null,
-      topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
-      ...emptyJobSkillAdoption
-    }
+    return { computedAt: null, topCount, ...emptyJobSkillAdoption }
   }
 
   const computedAt = snapshot.computedAt.toISOString()
 
-  return { computedAt, topCount: SKILL_STYLE_SAMPLE_TOP_COUNT, ...snapshot.adoption }
+  return { computedAt, topCount, ...snapshot.adoption }
 }
 
 export function toSetStatsResponse({ computedAt, ...adoption }: SetAdoption): SetStatsResponse {
