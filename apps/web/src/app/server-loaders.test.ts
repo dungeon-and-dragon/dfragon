@@ -263,7 +263,7 @@ it('패치 전후 loader는 주소의 전직으로 패치 전과 패치 후 날�
   server.use(
     skillPatchHandler({
       '2026-12-02': skillPatchBeforeFixture,
-      '2026-12-10': skillPatchAfterFixture
+      '2026-12-03': skillPatchAfterFixture
     })
   )
   await loader({ context: { queryClient }, params: {}, deps: filter })
@@ -272,12 +272,12 @@ it('패치 전후 loader는 주소의 전직으로 패치 전과 패치 후 날�
   expect(requestedSearches().toSorted()).toEqual(
     [
       `/stats/skills?${search}&snapshotDate=2026-12-02`,
-      `/stats/skills?${search}&snapshotDate=2026-12-10`
+      `/stats/skills?${search}&snapshotDate=2026-12-03`
     ].toSorted()
   )
 
   const beforeKey = skillStatsSnapshotQuery(statsJob, '2026-12-02').queryKey
-  const afterKey = skillStatsSnapshotQuery(statsJob, '2026-12-10').queryKey
+  const afterKey = skillStatsSnapshotQuery(statsJob, '2026-12-03').queryKey
   expect(queryClient.getQueryData(beforeKey)).toEqual(skillPatchBeforeFixture)
   expect(queryClient.getQueryData(afterKey)).toEqual(skillPatchAfterFixture)
 })

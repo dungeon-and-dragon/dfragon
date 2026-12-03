@@ -26,15 +26,9 @@ import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { equipmentPatchBoardOf } from './equipment-patch-board'
 import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
-import {
-  PATCH_COLUMNS,
-  PATCH_HEADING,
-  type PatchSample,
-  RateValues,
-  SampleNote,
-  ShareBar
-} from './PatchParts'
+import { PATCH_COLUMNS, PATCH_HEADING, RateValues, SampleNote, ShareBar } from './PatchParts'
 import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
+import { type PatchSample, patchSamplesOf } from './patch-samples'
 import { formatShare } from './set-stats-bars'
 import {
   SKILL_PATCH_DATES,
@@ -97,10 +91,7 @@ function viewResult(
   }
 
   const board = skillPatchBoardOf(before.value, after.value, skillWindow)
-  const samples = [
-    { date: SKILL_PATCH_DATES.before, sampleSize: before.value.sampleSize },
-    { date: SKILL_PATCH_DATES.after, sampleSize: after.value.sampleSize }
-  ]
+  const samples = patchSamplesOf(before.value, after.value)
 
   return { status: 'success', value: { board, marks: catalog.value.marks, samples } }
 }
@@ -133,10 +124,7 @@ function equipmentViewResult(
   const before = { items: beforeItems.value, sets: beforeSets.value }
   const after = { items: afterItems.value, sets: afterSets.value }
   const board = equipmentPatchBoardOf(before, after)
-  const samples = [
-    { date: SKILL_PATCH_DATES.before, sampleSize: before.sets.sampleSize },
-    { date: SKILL_PATCH_DATES.after, sampleSize: after.sets.sampleSize }
-  ]
+  const samples = patchSamplesOf(before.sets, after.sets)
 
   return { status: 'success', value: { board, samples } }
 }

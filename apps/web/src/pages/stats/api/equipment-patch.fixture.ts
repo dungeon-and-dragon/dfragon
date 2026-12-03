@@ -162,7 +162,7 @@ function itemStatsOf(side: Side, total: number, computedAt: string): ItemStats {
 }
 
 const BEFORE_AT = '2026-12-01T15:00:00.000Z'
-const AFTER_AT = '2026-12-09T15:00:00.000Z'
+const AFTER_AT = '2026-12-03T07:30:00.000Z'
 
 export const equipmentPatchBeforeItems: ItemStats = itemStatsOf(0, BEFORE_SAMPLE, BEFORE_AT)
 export const equipmentPatchAfterItems: ItemStats = itemStatsOf(1, AFTER_SAMPLE, AFTER_AT)

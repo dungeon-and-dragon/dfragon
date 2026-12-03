@@ -8,14 +8,8 @@ import {
   type OathUpgradePatchGroup
 } from './equipment-patch-board'
 import { ItemLabel } from './ItemRowBars'
-import {
-  PATCH_COLUMNS,
-  PATCH_HEADING,
-  type PatchSample,
-  RateValues,
-  SampleNote,
-  ShareBar
-} from './PatchParts'
+import type { PatchSample } from './patch-samples'
+import { PATCH_COLUMNS, PATCH_HEADING, RateValues, SampleNote, ShareBar } from './PatchParts'
 import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
 import { FULL_SHARE, formatShare } from './set-stats-bars'
 

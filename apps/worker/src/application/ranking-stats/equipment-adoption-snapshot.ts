@@ -6,10 +6,10 @@ import type {
 } from '@dfragon/database'
 import { z } from 'zod'
 import { countEquipmentAdoption } from '#domain/ranking-stats/index.js'
-import { defineJob } from '#application/jobs/index.js'
+import { defineJob, LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
 import type { EquipmentAdoptionSnapshotPorts } from './ports.js'
 import type { EquipmentAdoptionSnapshotRepository } from './repository.js'
-import { rolesOf } from './stats-jobs.js'
+import { HOURLY_AT_HALF_PAST, rolesOf } from './stats-jobs.js'
 
 // 운영 섹션 이력 표본에서 장비, 아바타, 크리쳐, 서약 원문은 캐릭터당 평균 약 29KB였다.
 // 한 번에 읽는 캐릭터 수를 묶어 전직 하나의 표본(최대 5000명) 원문을 한꺼번에 메모리에 올리지 않는다.
@@ -125,6 +125,24 @@ export function createEquipmentAdoptionSnapshotJob(service: EquipmentAdoptionSna
         { snapshotDate, observedBefore: beforeDate, refetchedFrom: fromDate },
         reportProgress
       )
+    }
+  })
+}
+
+// 운영의 패치 전 날짜 저장(2026-12-02)은 3분 57초 걸렸다. 패치 뒤 점수를 계산한 캐릭터만 세므로 그보다 길지 않다.
+export function createEquipmentAdoptionPatchRefreshJob(service: EquipmentAdoptionSnapshotService) {
+  return defineJob({
+    name: 'equipment-adoption-patch-refresh',
+    displayName: '패치 뒤 장비 채택률 갱신',
+    description: `1시간마다 활성 캐릭터 표본의 전직별 장비, 서약, 묵언의 진의 채택 수를 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 점수를 계산한 캐릭터로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다. 명성, 점수가 낮아져 섹션 이력이 멈춘 캐릭터는 뺍니다.`,
+    schedule: HOURLY_AT_HALF_PAST,
+    argsSchema: z.strictObject({}),
+    delayMinutes: EQUIPMENT_ADOPTION_SNAPSHOT_DELAY_MINUTES,
+    neopleApi: null,
+    run: (_args, { reportProgress }) => {
+      const refetchedFrom = new Date(LAST_PATCH_STARTED_AT)
+
+      return service.compute({ snapshotDate: LAST_PATCH_DATE, refetchedFrom }, reportProgress)
     }
   })
 }
