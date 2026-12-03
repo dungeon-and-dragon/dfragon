@@ -31,11 +31,13 @@ import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
 import { Route as StatsSkillsRouteImport } from './routes/stats.skills'
+import { Route as StatsSkillsBeforeAfterRouteImport } from './routes/stats.skills-before-after'
 import { Route as StatsWeaponsRouteImport } from './routes/stats.weapons'
 import { Route as AdventuresAdventureNameIndexRouteImport } from './routes/adventures.$adventureName.index'
 import { Route as AdventuresAdventureNameEquipmentRouteImport } from './routes/adventures.$adventureName.equipment'
 import { Route as AdventuresAdventureNameTimelineRouteImport } from './routes/adventures.$adventureName.timeline'
 import { Route as CServerIdCharacterIdRouteImport } from './routes/c.$serverId.$characterId'
+import { Route as ClearsClosedNightmareRouteImport } from './routes/clears.closed.nightmare'
 import { Route as CServerIdCharacterIdSimulatorRouteImport } from './routes/c.$serverId.$characterId_.simulator'
 import { Route as CServerIdCharacterIdSkillRatesRouteImport } from './routes/c.$serverId.$characterId_.skill-rates'
 
@@ -149,6 +151,11 @@ const StatsSkillsRoute = StatsSkillsRouteImport.update({
   path: '/stats/skills',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StatsSkillsBeforeAfterRoute = StatsSkillsBeforeAfterRouteImport.update({
+  id: '/stats/skills-before-after',
+  path: '/stats/skills-before-after',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatsWeaponsRoute = StatsWeaponsRouteImport.update({
   id: '/stats/weapons',
   path: '/stats/weapons',
@@ -175,6 +182,11 @@ const AdventuresAdventureNameTimelineRoute =
 const CServerIdCharacterIdRoute = CServerIdCharacterIdRouteImport.update({
   id: '/c/$serverId/$characterId',
   path: '/c/$serverId/$characterId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClearsClosedNightmareRoute = ClearsClosedNightmareRouteImport.update({
+  id: '/clears/closed/nightmare',
+  path: '/clears/closed/nightmare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CServerIdCharacterIdSimulatorRoute =
@@ -209,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
   '/stats/skills': typeof StatsSkillsRoute
+  '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures/': typeof AdventuresIndexRoute
   '/clears/': typeof ClearsIndexRoute
@@ -217,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
   '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
   '/c/$serverId/$characterId/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
@@ -240,6 +254,7 @@ export interface FileRoutesByTo {
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
   '/stats/skills': typeof StatsSkillsRoute
+  '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures': typeof AdventuresIndexRoute
   '/clears': typeof ClearsIndexRoute
@@ -248,6 +263,7 @@ export interface FileRoutesByTo {
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName': typeof AdventuresAdventureNameIndexRoute
   '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
   '/c/$serverId/$characterId/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
@@ -272,6 +288,7 @@ export interface FileRoutesById {
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
   '/stats/skills': typeof StatsSkillsRoute
+  '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures/': typeof AdventuresIndexRoute
   '/clears/': typeof ClearsIndexRoute
@@ -280,6 +297,7 @@ export interface FileRoutesById {
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
   '/c/$serverId/$characterId_/simulator': typeof CServerIdCharacterIdSimulatorRoute
   '/c/$serverId/$characterId_/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
@@ -305,6 +323,7 @@ export interface FileRouteTypes {
     | '/stats/jobs'
     | '/stats/sets'
     | '/stats/skills'
+    | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures/'
     | '/clears/'
@@ -313,6 +332,7 @@ export interface FileRouteTypes {
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/c/$serverId/$characterId'
+    | '/clears/closed/nightmare'
     | '/adventures/$adventureName/'
     | '/c/$serverId/$characterId/simulator'
     | '/c/$serverId/$characterId/skill-rates'
@@ -336,6 +356,7 @@ export interface FileRouteTypes {
     | '/stats/jobs'
     | '/stats/sets'
     | '/stats/skills'
+    | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures'
     | '/clears'
@@ -344,6 +365,7 @@ export interface FileRouteTypes {
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/c/$serverId/$characterId'
+    | '/clears/closed/nightmare'
     | '/adventures/$adventureName'
     | '/c/$serverId/$characterId/simulator'
     | '/c/$serverId/$characterId/skill-rates'
@@ -367,6 +389,7 @@ export interface FileRouteTypes {
     | '/stats/jobs'
     | '/stats/sets'
     | '/stats/skills'
+    | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures/'
     | '/clears/'
@@ -375,6 +398,7 @@ export interface FileRouteTypes {
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/c/$serverId/$characterId'
+    | '/clears/closed/nightmare'
     | '/adventures/$adventureName/'
     | '/c/$serverId/$characterId_/simulator'
     | '/c/$serverId/$characterId_/skill-rates'
@@ -399,6 +423,7 @@ export interface RootRouteChildren {
   StatsJobsRoute: typeof StatsJobsRoute
   StatsSetsRoute: typeof StatsSetsRoute
   StatsSkillsRoute: typeof StatsSkillsRoute
+  StatsSkillsBeforeAfterRoute: typeof StatsSkillsBeforeAfterRoute
   StatsWeaponsRoute: typeof StatsWeaponsRoute
   AdventuresIndexRoute: typeof AdventuresIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
@@ -407,6 +432,7 @@ export interface RootRouteChildren {
   AdventuresAdventureNameEquipmentRoute: typeof AdventuresAdventureNameEquipmentRoute
   AdventuresAdventureNameTimelineRoute: typeof AdventuresAdventureNameTimelineRoute
   CServerIdCharacterIdRoute: typeof CServerIdCharacterIdRoute
+  ClearsClosedNightmareRoute: typeof ClearsClosedNightmareRoute
   AdventuresAdventureNameIndexRoute: typeof AdventuresAdventureNameIndexRoute
   CServerIdCharacterIdSimulatorRoute: typeof CServerIdCharacterIdSimulatorRoute
   CServerIdCharacterIdSkillRatesRoute: typeof CServerIdCharacterIdSkillRatesRoute
@@ -568,6 +594,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatsSkillsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/stats/skills-before-after': {
+      id: '/stats/skills-before-after'
+      path: '/stats/skills-before-after'
+      fullPath: '/stats/skills-before-after'
+      preLoaderRoute: typeof StatsSkillsBeforeAfterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stats/weapons': {
       id: '/stats/weapons'
       path: '/stats/weapons'
@@ -601,6 +634,13 @@ declare module '@tanstack/react-router' {
       path: '/c/$serverId/$characterId'
       fullPath: '/c/$serverId/$characterId'
       preLoaderRoute: typeof CServerIdCharacterIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clears/closed/nightmare': {
+      id: '/clears/closed/nightmare'
+      path: '/clears/closed/nightmare'
+      fullPath: '/clears/closed/nightmare'
+      preLoaderRoute: typeof ClearsClosedNightmareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$serverId/$characterId_/simulator': {
@@ -639,6 +679,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatsJobsRoute: StatsJobsRoute,
   StatsSetsRoute: StatsSetsRoute,
   StatsSkillsRoute: StatsSkillsRoute,
+  StatsSkillsBeforeAfterRoute: StatsSkillsBeforeAfterRoute,
   StatsWeaponsRoute: StatsWeaponsRoute,
   AdventuresIndexRoute: AdventuresIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
@@ -647,6 +688,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdventuresAdventureNameEquipmentRoute: AdventuresAdventureNameEquipmentRoute,
   AdventuresAdventureNameTimelineRoute: AdventuresAdventureNameTimelineRoute,
   CServerIdCharacterIdRoute: CServerIdCharacterIdRoute,
+  ClearsClosedNightmareRoute: ClearsClosedNightmareRoute,
   AdventuresAdventureNameIndexRoute: AdventuresAdventureNameIndexRoute,
   CServerIdCharacterIdSimulatorRoute: CServerIdCharacterIdSimulatorRoute,
   CServerIdCharacterIdSkillRatesRoute: CServerIdCharacterIdSkillRatesRoute,

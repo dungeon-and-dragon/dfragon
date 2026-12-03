@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
@@ -10,13 +11,18 @@ import {
   readClearPopulation,
   readClearPopulationJobs,
   readClearPopulationPage,
+  readEquipmentRefetchTargets,
   readFameRefreshTargets,
   readInactiveCharacters,
   readSampleCharactersWithoutSkillStyle,
+  readSkillStyleRefetchTargets,
   recordCharacter,
   recordCharacterActive,
   recordCharacterBasic,
+  recordCharacterHistory,
   recordCharacterInactive,
+  recordCharacterScore,
+  recordCharacterSkillStyle,
   recordCharactersActive
 } from '../dist/index.js'
 
@@ -260,11 +266,336 @@ test('스킬 스타일 수집 대상에서 표본 명성 하한보다 낮은 캐
   )
 })
 
+test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다시 받고, 다시 받은 뒤에는 대상에서 빠짐', {
+  skip: port === undefined
+}, async () => {
+  const grow = { id: 'grow-refetch', name: '眞 합성다시받기전직' }
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const style = (character, fetchedAt) => ({
+    ...character,
+    jobId: 'job-a',
+    jobGrowId: grow.id,
+    skills: [{ name: '합성스킬', level: 1 }],
+    evolutions: [],
+    enhancements: [],
+    chain: null,
+    fetchedAt
+  })
+  const refetchKeys = async (options) =>
+    keysOf(await readSampleCharactersWithoutSkillStyle(client, maleCrusader, options)).filter(
+      (key) => key.startsWith('refetch/')
+    )
+
+  const stale = await createFetched('refetch', 'stale', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 3)
+  const fresh = await createFetched('refetch', 'fresh', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 2)
+  const staleInactive = await createFetched(
+    'refetch',
+    'stale-inactive',
+    grow,
+    SKILL_STYLE_SAMPLE_MIN_FAME + 1
+  )
+  await createFetched('refetch', 'missing', grow, SKILL_STYLE_SAMPLE_MIN_FAME)
+  await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-03T04:59:59.999+09:00')))
+  await recordCharacterSkillStyle(client, style(fresh, patchedAt))
+  await recordCharacterSkillStyle(client, style(staleInactive, new Date('2026-11-20T00:00:00Z')))
+  await recordCharacterInactive(client, staleInactive, at('19T03:00:00'))
+
+  assert.deepEqual(await refetchKeys(undefined), ['refetch/missing'])
+  assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), [
+    'refetch/stale',
+    'refetch/missing'
+  ])
+
+  await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-09T22:00:00+09:00')))
+
+  assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), ['refetch/missing'])
+})
+
+test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저, 그다음 캐릭터 key의 고정 hash 순서로 전직을 섞어 limit명까지 읽음', {
+  skip: port === undefined
+}, async () => {
+  const growA = { id: 'grow-refetch-order-a', name: '眞 합성나눠받기전직A' }
+  const growB = { id: 'grow-refetch-order-b', name: '眞 합성나눠받기전직B' }
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const style = (character, grow, fetchedAt, jobGrowId = grow.id) => ({
+    ...character,
+    jobId: 'job-a',
+    jobGrowId,
+    skills: [{ name: '합성스킬', level: 1 }],
+    evolutions: [],
+    enhancements: [],
+    chain: null,
+    fetchedAt
+  })
+  const read = (limit) =>
+    readSkillStyleRefetchTargets(client, maleCrusader, { refetchBefore: patchedAt, limit })
+  const mine = (keys) => keys.filter((key) => key.startsWith('refetch-order/'))
+  const hashOrder = (names) =>
+    names.toSorted((left, right) => {
+      const hash = (name) => createHash('md5').update(`refetch-order/${name}`).digest('hex')
+
+      if (hash(left) < hash(right)) {
+        return -1
+      }
+
+      return 1
+    })
+  const fame = SKILL_STYLE_SAMPLE_MIN_FAME + 10
+  const growOf = { a1: growA, a2: growA, a3: growA, b1: growB, b2: growB, b3: growB }
+  const created = {}
+
+  for (const name of [
+    'missing-a',
+    'missing-b',
+    'changed',
+    'fresh',
+    'inactive',
+    ...Object.keys(growOf)
+  ]) {
+    created[name] = await createFetched('refetch-order', name, growOf[name] ?? growA, fame)
+  }
+
+  await createFetched('refetch-order', 'below-floor', growA, SKILL_STYLE_SAMPLE_MIN_FAME - 1)
+
+  // 옛 수집처럼 전직 A를 모두 받은 뒤에 전직 B를 받아, 받은 시각 순으로 읽으면 앞쪽이 전직 A로만 찬다.
+  for (const [index, name] of ['a1', 'a2', 'a3'].entries()) {
+    const fetchedAt = new Date(`2026-11-0${index + 1}T00:00:00Z`)
+    await recordCharacterSkillStyle(client, style(created[name], growA, fetchedAt))
+  }
+
+  for (const name of ['b1', 'b2', 'b3']) {
+    const fetchedAt = new Date('2026-12-03T04:59:59.999+09:00')
+    await recordCharacterSkillStyle(client, style(created[name], growB, fetchedAt))
+  }
+
+  await recordCharacterSkillStyle(
+    client,
+    style(created.changed, growA, patchedAt, 'grow-before-change')
+  )
+  await recordCharacterSkillStyle(client, style(created.fresh, growA, patchedAt))
+
+  const inactiveAt = new Date('2026-11-20T00:00:00Z')
+  await recordCharacterSkillStyle(client, style(created.inactive, growA, inactiveAt))
+  await recordCharacterInactive(client, created.inactive, at('19T03:00:00'))
+
+  const all = keysOf(await read(1_000_000))
+  const missing = hashOrder(['missing-a', 'missing-b', 'changed'])
+  const stale = hashOrder(Object.keys(growOf))
+
+  assert.deepEqual(
+    mine(all),
+    [...missing, ...stale].map((name) => `refetch-order/${name}`)
+  )
+
+  const limit = all.indexOf(`refetch-order/${stale[2]}`) + 1
+  const limitedTargets = await read(limit)
+  const limited = mine(keysOf(limitedTargets))
+
+  assert.deepEqual(
+    limited,
+    [...missing, ...stale.slice(0, 3)].map((name) => `refetch-order/${name}`)
+  )
+
+  const limitedStaleGrows = new Set(
+    limited.slice(missing.length).map((key) => growOf[key.replace('refetch-order/', '')].id)
+  )
+
+  assert.deepEqual(limitedStaleGrows, new Set([growA.id, growB.id]))
+
+  const [first] = stale
+  await recordCharacterSkillStyle(client, style(created[first], growOf[first], patchedAt))
+
+  const nextTargets = await read(1_000_000)
+  const next = mine(keysOf(nextTargets))
+
+  assert.deepEqual(
+    next,
+    [...missing, ...stale.slice(1)].map((name) => `refetch-order/${name}`)
+  )
+})
+
+test('장비 다시 받기 대상은 점수 행이 없는 캐릭터를 먼저, 그다음 캐릭터 key의 고정 hash 순서로 전직을 섞어 limit명까지 읽음', {
+  skip: port === undefined
+}, async () => {
+  const growA = { id: 'grow-equipment-refetch-a', name: '眞 합성장비받기전직A' }
+  const growB = { id: 'grow-equipment-refetch-b', name: '眞 합성장비받기전직B' }
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const score = (character, grow, calculatedAt) => ({
+    ...character,
+    job: { jobId: 'job-a', jobGrowId: grow.id },
+    kind: 'dealer',
+    score: 100,
+    calculatedAt,
+    engine: { package: 'synthetic', rulesRev: 'synthetic', bundleId: 'synthetic' },
+    approximate: null
+  })
+  const read = (limit) =>
+    readEquipmentRefetchTargets(client, maleCrusader, { refetchBefore: patchedAt, limit })
+  const mine = (keys) => keys.filter((key) => key.startsWith('equipment-refetch/'))
+  const hashOrder = (names) =>
+    names.toSorted((left, right) => {
+      const hash = (name) => createHash('md5').update(`equipment-refetch/${name}`).digest('hex')
+
+      if (hash(left) < hash(right)) {
+        return -1
+      }
+
+      return 1
+    })
+  const fame = SKILL_STYLE_SAMPLE_MIN_FAME + 10
+  const growOf = { a1: growA, a2: growA, a3: growA, b1: growB, b2: growB, b3: growB }
+  const created = {}
+
+  for (const name of ['missing-a', 'missing-b', 'fresh', 'inactive', ...Object.keys(growOf)]) {
+    created[name] = await createFetched('equipment-refetch', name, growOf[name] ?? growA, fame)
+  }
+
+  await createFetched('equipment-refetch', 'below-floor', growA, SKILL_STYLE_SAMPLE_MIN_FAME - 1)
+
+  // 점수 계산처럼 전직 A를 모두 계산한 뒤에 전직 B를 계산해, 계산 시각 순으로 읽으면 앞쪽이 전직 A로만 찬다.
+  for (const [index, name] of ['a1', 'a2', 'a3'].entries()) {
+    const calculatedAt = new Date(`2026-11-2${index + 5}T00:00:00Z`)
+    await recordCharacterScore(client, score(created[name], growA, calculatedAt))
+  }
+
+  for (const name of ['b1', 'b2', 'b3']) {
+    const calculatedAt = new Date('2026-12-03T04:59:59.999+09:00')
+    await recordCharacterScore(client, score(created[name], growB, calculatedAt))
+  }
+
+  await recordCharacterScore(client, score(created.fresh, growA, patchedAt))
+
+  const inactiveAt = new Date('2026-11-20T00:00:00Z')
+  await recordCharacterScore(client, score(created.inactive, growA, inactiveAt))
+  await recordCharacterInactive(client, created.inactive, at('21T03:00:00'))
+
+  const all = keysOf(await read(1_000_000))
+  const missing = hashOrder(['missing-a', 'missing-b'])
+  const stale = hashOrder(Object.keys(growOf))
+
+  assert.deepEqual(
+    mine(all),
+    [...missing, ...stale].map((name) => `equipment-refetch/${name}`)
+  )
+
+  const limit = all.indexOf(`equipment-refetch/${stale[2]}`) + 1
+  const limitedTargets = await read(limit)
+  const limited = mine(keysOf(limitedTargets))
+
+  assert.deepEqual(
+    limited,
+    [...missing, ...stale.slice(0, 3)].map((name) => `equipment-refetch/${name}`)
+  )
+
+  const limitedStaleGrows = new Set(
+    limited.slice(missing.length).map((key) => growOf[key.replace('equipment-refetch/', '')].id)
+  )
+
+  assert.deepEqual(limitedStaleGrows, new Set([growA.id, growB.id]))
+
+  const [first] = stale
+  await recordCharacterScore(client, score(created[first], growOf[first], patchedAt))
+
+  const nextTargets = await read(1_000_000)
+  const next = mine(keysOf(nextTargets))
+
+  assert.deepEqual(
+    next,
+    [...missing, ...stale.slice(1)].map((name) => `equipment-refetch/${name}`)
+  )
+})
+
+test('장비 다시 받기 대상은 점수가 낮아져 점수 계산 시각이 그대로인 캐릭터도 패치 뒤 한 번 받으면 뺌', {
+  skip: port === undefined
+}, async () => {
+  const grow = { id: 'grow-equipment-lowered', name: '眞 합성장비낮아짐전직' }
+  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
+  const beforePatch = new Date('2026-11-26T00:00:00Z')
+  const fame = SKILL_STYLE_SAMPLE_MIN_FAME + 10
+  const engine = { package: 'synthetic', rulesRev: 'synthetic', bundleId: 'synthetic' }
+  const job = { jobId: 'job-a', jobGrowId: grow.id }
+  const dealerScore = (value) => ({ kind: 'dealer', score: value, engine, approximate: null })
+  // 점수 계산처럼 점수를 저장한 뒤 이력을 저장한다.
+  const fetchDetails = async (character, observedAt, value) => {
+    const score = dealerScore(value)
+
+    await recordCharacterScore(client, {
+      ...character,
+      job,
+      ...score,
+      calculatedAt: observedAt
+    })
+    await recordCharacterHistory(client, {
+      ...character,
+      observedAt,
+      basic: {
+        characterName: `합성${character.characterId}`,
+        adventureName: '합성모험단',
+        level: 115,
+        ...job,
+        jobName: '합성직업',
+        jobGrowName: grow.name,
+        fame,
+        guildId: null,
+        guildName: null
+      },
+      sections: { equipment: { equipment: [] } },
+      score
+    })
+  }
+  const read = async () =>
+    keysOf(
+      await readEquipmentRefetchTargets(client, maleCrusader, {
+        refetchBefore: patchedAt,
+        limit: 1_000_000
+      })
+    ).filter((key) => key.startsWith('equipment-lowered/'))
+  const lowered = await createFetched('equipment-lowered', 'lowered', grow, fame)
+
+  await fetchDetails(lowered, beforePatch, 100)
+
+  const beforeRefetch = await read()
+
+  await fetchDetails(lowered, patchedAt, 90)
+
+  const [{ calculatedAt }] = await client.$queryRaw`
+    SELECT calculated_at AS "calculatedAt" FROM character_scores
+    WHERE server_id = 'equipment-lowered' AND character_id = 'lowered'`
+
+  assert.deepEqual(beforeRefetch, ['equipment-lowered/lowered'])
+  assert.deepEqual(calculatedAt, beforePatch)
+  assert.deepEqual(await read(), [])
+})
+
+test('스킬 스타일 수집 대상에서 眞 각성 전 캐릭터를 뺌', {
+  skip: port === undefined
+}, async () => {
+  await createFetched(
+    'synthetic-awakening',
+    'awakened',
+    { id: 'grow-awakening', name: '眞 합성각성전직' },
+    SKILL_STYLE_SAMPLE_MIN_FAME
+  )
+  await createFetched(
+    'synthetic-awakening',
+    'not-awakened',
+    { id: 'grow-awakening', name: '합성각성전직' },
+    SKILL_STYLE_SAMPLE_MIN_FAME
+  )
+
+  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
+
+  assert.deepEqual(
+    keysOf(targets).filter((key) => key.startsWith('synthetic-awakening/')),
+    ['synthetic-awakening/awakened']
+  )
+})
+
 async function createDealerFilledJob(serverId, job) {
   await client.$executeRaw`
     WITH adventure AS (INSERT INTO adventures (name) VALUES ('합성역할모험단') RETURNING id)
-    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, fame)
-    SELECT ${serverId}, 'dealer-' || rank, '합성딜러' || rank, adventure.id, ${job.jobId}, ${job.jobGrowId}, 200000 + rank
+    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, job_grow_name, fame)
+    SELECT ${serverId}, 'dealer-' || rank, '합성딜러' || rank, adventure.id, ${job.jobId}, ${job.jobGrowId}, '眞 합성전직', 200000 + rank
     FROM adventure, generate_series(1, ${SKILL_STYLE_SAMPLE_TOP_COUNT}) rank`
   await client.$executeRaw`
     INSERT INTO character_skill_styles (server_id, character_id, job_id, job_grow_id, skills, evolutions, enhancements, fetched_at)

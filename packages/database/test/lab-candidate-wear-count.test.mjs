@@ -81,7 +81,7 @@ async function recordWearer(characterId, items, fame = 90000) {
     level: 115,
     ...job,
     jobName: '합성직업',
-    jobGrowName: '합성전직',
+    jobGrowName: '眞 합성전직',
     fame,
     guildId: null,
     guildName: null
@@ -91,6 +91,7 @@ async function recordWearer(characterId, items, fame = 90000) {
     characterId,
     equipmentSet: null,
     oathSet: null,
+    oathUpgrade: [],
     items,
     fetchedAt
   })

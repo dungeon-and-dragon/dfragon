@@ -5,6 +5,7 @@ import {
   readStoredCharacters,
   storedDealerSkillLearnedSql
 } from './adventure-guild.js'
+import { awakenedSql, awakenedWhere } from './awakened.js'
 import type { CharacterEquipmentSet, CharacterOathSet } from './character-sets.js'
 import type { CharacterScoreKind } from './character-score.js'
 import type { DatabaseClient } from './client.js'
@@ -366,6 +367,7 @@ export async function countFameRanking(
 async function readServerCounts(client: DatabaseClient): Promise<ServerCount[]> {
   const rows = await client.character.groupBy({
     by: ['serverId'],
+    where: awakenedWhere,
     _count: { _all: true },
     orderBy: [{ _count: { serverId: 'desc' } }, { serverId: 'asc' }]
   })
@@ -380,7 +382,7 @@ async function readJobCounts(client: DatabaseClient): Promise<JobCount[]> {
       jobId: { not: null },
       jobGrowId: { not: null },
       jobName: { not: null },
-      jobGrowName: { not: null }
+      ...awakenedWhere
     },
     _count: { _all: true },
     _avg: { fame: true },
@@ -422,7 +424,7 @@ async function readJobFameBuckets(client: DatabaseClient): Promise<Map<string, F
       (fame / ${JOB_FAME_BUCKET_SIZE}::int * ${JOB_FAME_BUCKET_SIZE}::int) AS "from",
       count(*)::int AS count
     FROM characters
-    WHERE job_id IS NOT NULL AND job_grow_id IS NOT NULL AND fame IS NOT NULL
+    WHERE job_id IS NOT NULL AND job_grow_id IS NOT NULL AND fame IS NOT NULL AND ${awakenedSql}
     GROUP BY 1, 2, 3
     ORDER BY 1, 2, 3`
 
@@ -441,7 +443,7 @@ async function readFameDistribution(client: DatabaseClient): Promise<FameBucket[
   const rows = await client.$queryRaw<{ from: number; count: number }[]>`
     SELECT (fame / ${FAME_BUCKET_SIZE}::int * ${FAME_BUCKET_SIZE}::int) AS "from", count(*)::int AS count
     FROM characters
-    WHERE fame IS NOT NULL
+    WHERE fame IS NOT NULL AND ${awakenedSql}
     GROUP BY 1
     ORDER BY 1`
 
@@ -454,7 +456,7 @@ async function readFameDistribution(client: DatabaseClient): Promise<FameBucket[
 
 export async function readCharacterStats(client: DatabaseClient): Promise<CharacterStats> {
   const [total, servers, jobs, fameDistribution] = await Promise.all([
-    client.character.count(),
+    client.character.count({ where: awakenedWhere }),
     readServerCounts(client),
     readJobCounts(client),
     readFameDistribution(client)

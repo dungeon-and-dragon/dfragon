@@ -235,3 +235,7 @@ export function parseSetStatsSearch(search: Record<string, unknown>): SetStatsFi
     ...(sample !== undefined && sample !== DEFAULT_SET_SAMPLE && { sample })
   }
 }
+
+export function parseJobStatsSearch(search: Record<string, unknown>): FameRankingFilter {
+  return jobFilterOf(searchSchema.parse(search))
+}

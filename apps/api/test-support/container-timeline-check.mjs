@@ -24,7 +24,8 @@ try {
     { serverId: 'cain', characterId: 'synthetic-character' },
     { start: new Date('2026-03-01T00:00:00+09:00'), end: new Date('2026-04-01T00:00:00+09:00') },
     Array(copies).fill(event),
-    Array(copies).fill(item)
+    Array(copies).fill(item),
+    []
   )
 } finally {
   await client.$disconnect()

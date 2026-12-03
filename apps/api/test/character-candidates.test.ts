@@ -851,3 +851,139 @@ test('일반 검색 결과가 없으면 점수를 읽지 않는다', async () =>
     { rows: [] }
   )
 })
+
+const unavailableSearch = async (): Promise<never> => {
+  throw new NeopleSearchFailure('unavailable')
+}
+
+function storedRow(serverId: string, characterId: string, fame: number | null) {
+  return {
+    serverId,
+    characterId,
+    characterName,
+    fame,
+    jobName: '귀검사(남)',
+    jobGrowName: '眞 웨펀마스터'
+  }
+}
+
+test('Neople 점검 중 일반 검색은 DB에 저장한 같은 이름 캐릭터를 점수와 함께 준다', async () => {
+  const service = new CharacterSearchService(
+    {
+      ...emptyCharacterSearchRepository,
+      searchCharacters: async () => [storedRow('cain', 'stored', 100)],
+      readCharacterScores: async () => [
+        {
+          serverId: 'cain',
+          characterId: 'stored',
+          kind: 'equipment',
+          value: 1741,
+          approximateSource: null
+        }
+      ]
+    },
+    unavailableSearch,
+    neopleCharacterImageUrl
+  )
+
+  const { rows } = await service.search(
+    parseCharacterSearchQuery(`/characters?characterName=${encodeURIComponent(characterName)}`)
+  )
+
+  assert.deepEqual(
+    rows.map(({ serverName, characterId, score }) => ({ serverName, characterId, score })),
+    [
+      {
+        serverName: '카인',
+        characterId: 'stored',
+        score: { calculator: 'equipment', value: 1741, approximate: null }
+      }
+    ]
+  )
+})
+
+test('Neople 점검 중 DB에 같은 이름이 없거나 DB를 읽지 못하면 검색은 점검 오류를 그대로 준다', async () => {
+  for (const searchCharacters of [
+    async () => [],
+    async (): Promise<never> => {
+      throw new Error('database down')
+    }
+  ]) {
+    const service = new CharacterSearchService(
+      { ...emptyCharacterSearchRepository, searchCharacters },
+      unavailableSearch,
+      neopleCharacterImageUrl
+    )
+
+    await assert.rejects(
+      service.search(
+        parseCharacterSearchQuery(`/characters?characterName=${encodeURIComponent(characterName)}`)
+      ),
+      { kind: 'unavailable' }
+    )
+  }
+})
+
+test('점검이 아닌 Neople 검색 실패는 DB를 읽지 않고 그 오류를 준다', async () => {
+  let storedReads = 0
+  const service = new CharacterSearchService(
+    {
+      ...emptyCharacterSearchRepository,
+      searchCharacters: async () => {
+        storedReads++
+
+        return [storedRow('cain', 'stored', 100)]
+      }
+    },
+    async () => {
+      throw new NeopleSearchFailure('api')
+    },
+    neopleCharacterImageUrl
+  )
+
+  await assert.rejects(service.candidates(candidateInput(characterName)), { kind: 'api' })
+  await assert.rejects(
+    service.search(
+      parseCharacterSearchQuery(`/characters?characterName=${encodeURIComponent(characterName)}`)
+    ),
+    { kind: 'api' }
+  )
+  assert.equal(storedReads, 0)
+})
+
+test('API app은 점검 중 일반 검색에 받은 DB 검색 함수를 쓰고 후보 검색에는 쓰지 않는다', async (t) => {
+  const unusedProvider = async (): Promise<never> => {
+    throw new Error('candidate search must not call detail providers')
+  }
+  let storedReads = 0
+  const { app } = await createApiHttpApp({
+    search: {
+      searchCharacters: unavailableSearch,
+      searchStoredCharacters: async () => {
+        storedReads++
+
+        return [storedRow('cain', 'stored', 100)]
+      }
+    },
+    details: { fetchDetails: unusedProvider, catalog: new CatalogService(unusedProvider) },
+    todayGrade: { fetchShopGrade: unusedProvider }
+  })
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const origin = await app.getUrl()
+
+  const candidates = await fetch(`${origin}${candidatePath}`)
+  const readsAfterCandidates = storedReads
+  const search = await fetch(
+    `${origin}/characters?characterName=${encodeURIComponent(characterName)}`
+  )
+  const body = await search.json()
+
+  assert.equal(candidates.status, 503)
+  assert.equal(readsAfterCandidates, 0)
+  assert.equal(search.status, 200)
+  assert.deepEqual(
+    body.rows.map((row: { characterId: string }) => row.characterId),
+    ['stored']
+  )
+})

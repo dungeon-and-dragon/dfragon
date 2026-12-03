@@ -111,6 +111,26 @@ function box(name: string): HTMLElement {
   return container.querySelector(`section[aria-label="${name}"]`)!
 }
 
+function oathLegends(): HTMLButtonElement[][] {
+  return [...box('묵언의 진의').querySelectorAll('ul')]
+    .map((legend) => [...legend.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')])
+    .filter((buttons) => buttons.length > 0)
+}
+
+function oathSegmentColors(): string[][] {
+  return [...box('묵언의 진의').querySelectorAll('ol > li')].map((step) =>
+    [...step.querySelectorAll<HTMLElement>('[role="group"] li')].map(
+      (segment) => segment.style.backgroundColor
+    )
+  )
+}
+
+function oathSegmentCounts(): number[] {
+  return [...box('묵언의 진의').querySelectorAll('ol > li')].map(
+    (step) => step.querySelectorAll('[role="group"] li').length
+  )
+}
+
 type BarRow = Readonly<{ text: string; value: string; link: Record<string, string> }>
 
 function barRows(name: string): BarRow[] {
@@ -649,4 +669,62 @@ it('아이템 통계에 Lv이 붙은 칭호, 크리쳐, 무기 아바타가 없�
   await renderStats(skillStatsFixture)
 
   expect(box('플래티넘 레벨').textContent).toBe('플래티넘 레벨아이템 통계가 없습니다.')
+})
+
+it('묵언의 진의는 스킬 강화 아래에 1~4단계와 5단계부터의 범례를 나눠 두고 단계마다 막대를 한 줄씩 둔다', async () => {
+  await renderStats(skillStatsFixture)
+
+  const upgrades = box('묵언의 진의')
+  const legends = oathLegends().map((buttons) => buttons.map((button) => button.textContent))
+  const steps = [...upgrades.querySelectorAll('ol > li')].map(
+    (step) => step.querySelector('[role="group"]')?.getAttribute('aria-label') ?? ''
+  )
+  const sections = [...container.querySelectorAll('section[aria-label]')].map((section) =>
+    section.getAttribute('aria-label')
+  )
+
+  expect(legends).toEqual([
+    ['최종 데미지', '쿨타임 감소', '서약 포인트'],
+    ['이동속도', '범위', '방어력']
+  ])
+  expect(steps).toEqual([
+    '첫 번째 진의',
+    '두 번째 진의',
+    '세 번째 진의',
+    '네 번째 진의',
+    '다섯 번째 진의',
+    '여섯 번째 진의',
+    '일곱 번째 진의',
+    '여덟 번째 진의',
+    '아홉 번째 진의'
+  ])
+  expect(sections.filter((name) => name === '스킬 강화' || name === '묵언의 진의')).toEqual([
+    '스킬 강화',
+    '묵언의 진의'
+  ])
+})
+
+it('묵언의 진의 범례를 누르면 그 범례 묶음의 단계 막대에서 그 효과를 빼고 다시 누르면 되돌린다', async () => {
+  await renderStats(skillStatsFixture)
+
+  const [first] = oathLegends()
+  const finalDamage = first!.find((button) => button.textContent === '최종 데미지')!
+
+  await act(async () => finalDamage.click())
+  expect(finalDamage.getAttribute('aria-pressed')).toBe('false')
+  expect(oathSegmentCounts()).toEqual([2, 2, 2, 2, 3, 3, 3, 3, 3])
+  expect(oathSegmentColors().slice(0, 4)).toEqual(
+    Array(4).fill(['var(--color-chart-3)', 'var(--color-chart-5)'])
+  )
+
+  await act(async () => finalDamage.click())
+  expect(finalDamage.getAttribute('aria-pressed')).toBe('true')
+  expect(oathSegmentCounts()).toEqual([3, 3, 3, 3, 3, 3, 3, 3, 3])
+})
+
+it('묵언의 진의를 고른 캐릭터가 없으면 묵언의 진의 구획을 그리지 않는다', async () => {
+  server.use(http.get(ITEM_STATS_URL, () => HttpResponse.json({ ...ITEM_STATS, oathUpgrades: [] })))
+  await renderStats(skillStatsFixture)
+
+  expect(container.querySelector('section[aria-label="묵언의 진의"]')).toBeNull()
 })

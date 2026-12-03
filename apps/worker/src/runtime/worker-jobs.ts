@@ -26,7 +26,10 @@ import type {
   FindItem
 } from '@dfragon/server-core/application/auction-prices/ports.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
-import { parseCharacterSkillStyle } from '@dfragon/server-core/infrastructure/neople/index.js'
+import {
+  parseCharacterSets,
+  parseCharacterSkillStyle
+} from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
 import {
@@ -40,6 +43,7 @@ import {
   DatabaseClearCollectionRepository,
   DatabaseClearRecordBackfillRepository,
   DatabaseCollectionRepository,
+  DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseSkillChainBackfillRepository,
   DatabaseSkillStyleCollectionRepository,
   DatabaseStatsJobRepository,
@@ -51,15 +55,19 @@ import {
 } from '#infrastructure/database/index.js'
 import type { SkillStyleCollectionPorts } from '#application/ranking-stats/ports.js'
 import {
+  EquipmentAdoptionSnapshotService,
   SkillChainBackfillService,
   SkillStyleCollectionService,
   createSkillChainBackfillJob,
   createSkillStyleCollectionJob,
+  createSkillStyleRefetchJob,
   StatsJobService,
   createCharacterStatsJob,
+  createEquipmentAdoptionSnapshotJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
-  createSkillAdoptionJob
+  createSkillAdoptionJob,
+  createSkillAdoptionSnapshotJob
 } from '#application/ranking-stats/index.js'
 import {
   type JobDefinition,
@@ -81,6 +89,7 @@ import {
 import {
   SCORE_CALCULATION_JOB_NAME,
   ScoreCalculationService,
+  createEquipmentRefetchJob,
   createScoreCalculationJob
 } from '#application/character-score/index.js'
 
@@ -98,9 +107,14 @@ export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
     score: Omit<ScoreCalculationPorts, ClockKey> & { schedule?: string }
   }
 
+export type WorkerJobClients = {
+  client: DatabaseClient
+  activityClient: DatabaseClient
+  scoreClient: DatabaseClient
+}
+
 export function createWorkerJobs(
-  client: DatabaseClient,
-  activityClient: DatabaseClient,
+  { client, activityClient, scoreClient }: WorkerJobClients,
   collection: WorkerJobDependencies
 ): JobDefinition[] {
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
@@ -160,6 +174,10 @@ export function createWorkerJobs(
     { fetchLatestActivity, fetchBasic, readConcurrency, report, ...clock }
   )
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
+  const equipmentAdoptionService = new EquipmentAdoptionSnapshotService(
+    new DatabaseEquipmentAdoptionSnapshotRepository(client),
+    { parseSets: parseCharacterSets, now: clock.now }
+  )
   const itemDictionary = new ItemDictionaryService(
     new DatabaseItemDictionaryRepository(client),
     fetchItemDetails
@@ -171,7 +189,7 @@ export function createWorkerJobs(
     findItem
   )
   const scoreService = new ScoreCalculationService(
-    new DatabaseScoreCalculationRepository(client, SCORE_CALCULATION_JOB_NAME),
+    new DatabaseScoreCalculationRepository(scoreClient, SCORE_CALCULATION_JOB_NAME),
     { ...score, ...clock }
   )
 
@@ -182,15 +200,19 @@ export function createWorkerJobs(
     createClearRecordBackfillJob(recordBackfillService),
     createClearWeekSampleJob(weekSampleService),
     createSkillStyleCollectionJob(skillStyleService),
+    createSkillStyleRefetchJob(skillStyleService),
     createSkillChainBackfillJob(skillChainService),
     createCharacterDiscoveryJob(discoveryService),
     createFameRefreshJob(activityService),
     createInactiveRecheckJob(activityService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
+    createSkillAdoptionSnapshotJob(statsService),
+    createEquipmentAdoptionSnapshotJob(equipmentAdoptionService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createScoreCalculationJob(scoreService, scoreSchedule),
+    createEquipmentRefetchJob(scoreService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
     createLabCandidatePriceJob(new DatabaseLabCandidatePriceRepository(client), auctionPrices),

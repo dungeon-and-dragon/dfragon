@@ -130,6 +130,11 @@ export type {
   StoredCharacterSectionChange
 } from './character-history.js'
 export { readCharacterScores, recordCharacterScore } from './character-score.js'
+export { searchStoredCharacters } from './character-search.js'
+export type {
+  StoredCharacterSearchInput,
+  StoredCharacterSearchRow
+} from './character-search.js'
 export type {
   CharacterScoreApproximation,
   CharacterScoreInput,
@@ -319,6 +324,8 @@ export {
   readFamedJobGrows,
   readJobSkillAdoption,
   readJobSkillAdoptionSnapshot,
+  readSkillAdoptionDateSnapshot,
+  replaceSkillAdoptionDateSnapshots,
   saveJobSkillAdoption
 } from './skill-adoption.js'
 export type {
@@ -326,12 +333,36 @@ export type {
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
   SkillAdoption,
+  SkillAdoptionDateQuery,
+  SkillAdoptionDateSnapshots,
+  SkillAdoptionSampleFilter,
   SkillChainCount,
   SkillLevelCount,
   SkillSelectionCount
 } from './skill-adoption.js'
 export { readItemAdoption, replaceItemAdoption } from './item-adoption.js'
-export type { ItemAdoption, ItemCount, SlotItemCounts } from './item-adoption.js'
+export type {
+  ItemAdoption,
+  ItemCount,
+  OathUpgradeOptionCount,
+  OathUpgradeStepCounts,
+  SlotItemCounts
+} from './item-adoption.js'
+export {
+  readEquipmentAdoptionSample,
+  readEquipmentAdoptionSections,
+  replaceEquipmentAdoptionDateSnapshots
+} from './equipment-adoption-snapshot.js'
+export type {
+  EquipmentAdoption,
+  EquipmentAdoptionDateSnapshot,
+  EquipmentAdoptionDateSnapshots,
+  EquipmentAdoptionItemCount,
+  EquipmentAdoptionSample,
+  EquipmentAdoptionSectionName,
+  EquipmentAdoptionSections,
+  EquipmentAdoptionSlot
+} from './equipment-adoption-snapshot.js'
 export { readSetAdoption, replaceSetAdoption } from './set-adoption.js'
 export type {
   EquipmentSetCount,
@@ -348,7 +379,11 @@ export {
   readSkillStyleChainBackfillPage,
   recordCharacterSkillStyle
 } from './skill-style.js'
-export { readSampleCharactersWithoutSkillStyle } from './skill-style-sample.js'
+export {
+  readEquipmentRefetchTargets,
+  readSampleCharactersWithoutSkillStyle,
+  readSkillStyleRefetchTargets
+} from './skill-style-sample.js'
 export type { SkillStyleSampleCharacter, SkillStyleSampleJob } from './skill-style-sample.js'
 export type {
   CharacterSkillStyleInput,

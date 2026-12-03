@@ -32,10 +32,21 @@ export const itemStatsSchema = z
           })
         )
       })
+    ),
+    // 묵언의 진의 단계마다 고른 선택지 이름(게임 원천의 선택지 이름)과 그 단계까지 고른 캐릭터 수다.
+    oathUpgrades: z.array(
+      z.object({
+        step: z.number().int().positive(),
+        options: z.array(z.object({ name: z.string().min(1), count }))
+      })
     )
   })
-  .refine(({ sampleSize, slots }) =>
-    slots.every(({ items }) => items.reduce((sum, item) => sum + item.count, 0) <= sampleSize)
+  .refine(
+    ({ sampleSize, slots, oathUpgrades }) =>
+      slots.every(({ items }) => items.reduce((sum, item) => sum + item.count, 0) <= sampleSize) &&
+      oathUpgrades.every(
+        ({ options }) => options.reduce((sum, option) => sum + option.count, 0) <= sampleSize
+      )
   )
 
 export type ItemStats = z.infer<typeof itemStatsSchema>

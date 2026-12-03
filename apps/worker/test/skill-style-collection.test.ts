@@ -10,6 +10,7 @@ import {
   UNAVAILABLE_PAUSE_MS,
   createSkillStyleCollectionJob
 } from '../src/application/ranking-stats/skill-style-collection.js'
+import { createSkillStyleRefetchJob } from '../src/application/ranking-stats/skill-style-refetch.js'
 
 type SkillStyleCollectionDependencies = SkillStyleCollectionPorts & {
   store: SkillStyleCollectionRepository
@@ -17,7 +18,7 @@ type SkillStyleCollectionDependencies = SkillStyleCollectionPorts & {
 }
 
 function collectSkillStyles({ store, reportProgress, ...ports }: SkillStyleCollectionDependencies) {
-  return new SkillStyleCollectionService(store, ports).collect(reportProgress)
+  return new SkillStyleCollectionService(store, ports).collect({}, reportProgress)
 }
 
 const NOW = new Date('2026-11-10T03:00:00Z')
@@ -43,9 +44,20 @@ function collection(targets: readonly SkillStyleSampleCharacter[], respond: Resp
   const pauses: number[] = []
   const progress: [number, number][] = []
   const attempts = new Map<string, number>()
+  const targetReads: { refetchBefore?: Date }[] = []
+  const refetchTargetReads: { refetchBefore: Date; limit: number }[] = []
   const dependencies: SkillStyleCollectionDependencies = {
     store: {
-      readTargets: async () => [...targets],
+      readTargets: async (options) => {
+        targetReads.push(options)
+
+        return [...targets]
+      },
+      readRefetchTargets: async (options) => {
+        refetchTargetReads.push(options)
+
+        return [...targets]
+      },
       recordSkillStyle: async (style) => {
         saved.push(style)
       }
@@ -69,7 +81,7 @@ function collection(targets: readonly SkillStyleSampleCharacter[], respond: Resp
     }
   }
 
-  return { dependencies, saved, pauses, progress }
+  return { dependencies, saved, pauses, progress, attempts, targetReads, refetchTargetReads }
 }
 
 test('대상 캐릭터의 스킬 스타일을 받아 받은 시각과 함께 저장하고, 없는 캐릭터는 건너뛴다', async () => {
@@ -203,4 +215,69 @@ test('스킬 스타일 수집 job은 매주 금요일 00:00에 돈다', () => {
 
   assert.equal(job.name, 'skill-style-collection')
   assert.equal(job.schedule, '0 0 * * 5')
+})
+
+test('스킬 스타일 수집 job은 refetchBefore를 받은 시각으로 바꿔 대상 읽기에 넘기고, 정기 실행은 인자 없이 읽는다', async () => {
+  const { dependencies, targetReads } = collection([], styleOf)
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const job = createSkillStyleCollectionJob(new SkillStyleCollectionService(store, ports))
+
+  await job.run(job.argsSchema.parse({}), { reportProgress: () => {} })
+  await job.run(job.argsSchema.parse({ refetchBefore: '2026-12-03T05:00:00+09:00' }), {
+    reportProgress: () => {}
+  })
+
+  assert.deepEqual(targetReads, [
+    { refetchBefore: undefined },
+    { refetchBefore: new Date('2026-12-02T20:00:00Z') }
+  ])
+})
+
+test('스킬 스타일 수집 job은 시간대 없는 시각이나 모르는 인자로 실행하지 않는다', () => {
+  const { dependencies } = collection([], styleOf)
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const { argsSchema } = createSkillStyleCollectionJob(
+    new SkillStyleCollectionService(store, ports)
+  )
+
+  assert.equal(argsSchema.safeParse({ refetchBefore: '2026-12-03T05:00:00' }).success, false)
+  assert.equal(argsSchema.safeParse({ refetchAfter: '2026-12-03T05:00:00+09:00' }).success, false)
+})
+
+test('스킬 스타일 다시 받기 job은 매시간 돌고, 패치 시각과 2500명 한도로 읽은 대상을 그 순서대로 받아 저장한다', async () => {
+  const { dependencies, saved, refetchTargetReads } = collection(
+    [character('missing'), character('oldest'), character('older')],
+    styleOf
+  )
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const job = createSkillStyleRefetchJob(new SkillStyleCollectionService(store, ports))
+
+  const summary = await job.run(job.argsSchema.parse({}), { reportProgress: () => {} })
+
+  assert.equal(job.name, 'skill-style-refetch')
+  assert.equal(job.schedule, '0 * * * *')
+  assert.deepEqual(refetchTargetReads, [
+    { refetchBefore: new Date('2026-12-02T20:00:00Z'), limit: 2500 }
+  ])
+  assert.deepEqual(
+    saved.map(({ characterId, fetchedAt }) => [characterId, fetchedAt]),
+    [
+      ['missing', NOW],
+      ['oldest', NOW],
+      ['older', NOW]
+    ]
+  )
+  assert.deepEqual(summary, { characters: 3, saved: 3, skipped: 0 })
+})
+
+test('스킬 스타일 다시 받기 job은 대상이 없으면 Neople을 부르지 않고 끝난다', async () => {
+  const { dependencies, attempts, saved } = collection([], styleOf)
+  const { store, reportProgress: _progress, ...ports } = dependencies
+  const job = createSkillStyleRefetchJob(new SkillStyleCollectionService(store, ports))
+
+  const summary = await job.run(job.argsSchema.parse({}), { reportProgress: () => {} })
+
+  assert.deepEqual(summary, { characters: 0, saved: 0, skipped: 0 })
+  assert.equal(attempts.size, 0)
+  assert.deepEqual(saved, [])
 })

@@ -9,7 +9,8 @@ import type {
   JobSkillAdoptionSnapshot,
   SetAdoption,
   RankedStoredCharacter,
-  SetAdoptionQuery
+  SetAdoptionQuery,
+  SkillAdoptionDateQuery
 } from '@dfragon/database'
 import type { HttpAppHandle } from '@dfragon/http-server'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
@@ -102,6 +103,7 @@ const unusedReader: RankingStatsRepository = {
   countFameRanking: async () => assert.fail('랭킹 수를 세면 안 된다'),
   readCharacterStatsSnapshot: async () => assert.fail('통계를 읽으면 안 된다'),
   readJobSkillAdoptionSnapshot: async () => assert.fail('스킬 채택률을 읽으면 안 된다'),
+  readSkillAdoptionDateSnapshot: async () => assert.fail('날짜별 스킬 채택률을 읽으면 안 된다'),
   readSetAdoption: async () => assert.fail('세트 선택 수를 읽으면 안 된다'),
   readItemAdoption: async () => assert.fail('아이템 선택 수를 읽으면 안 된다')
 }
@@ -825,10 +827,19 @@ const itemAdoption: ItemAdoption = {
         }
       ]
     }
+  ],
+  oathUpgrades: [
+    {
+      step: 1,
+      options: [
+        { name: '강인한 통찰', count: 2 },
+        { name: '고요한 호흡', count: 1 }
+      ]
+    }
   ]
 }
 
-test('무기, 유일 장비 선택 수는 요청마다 query의 표본, 직업, 전직, 남성 크루세이더 role로 저장분을 읽어 계산 시각과 함께 준다', async () => {
+test('무기, 유일 장비, 묵언의 진의 선택 수는 요청마다 query의 표본, 직업, 전직, 남성 크루세이더 role로 저장분을 읽어 계산 시각과 함께 준다', async () => {
   const reads: SetAdoptionQuery[] = []
   const { app, origin } = await listen({
     ...unusedReader,
@@ -873,7 +884,7 @@ test('DB 설정이 없는 API는 빈 랭킹, 0인 통계와 세트, 아이템 �
     })
     assert.deepEqual(await getJson(origin, '/stats/items?jobId=synthetic-job'), {
       status: 200,
-      body: { computedAt: null, sampleSize: 0, slots: [] }
+      body: { computedAt: null, sampleSize: 0, slots: [], oathUpgrades: [] }
     })
   } finally {
     await app.close()
@@ -904,6 +915,85 @@ test('스킬 채택률은 요청마다 그 전직의 저장분을 읽어 저장�
     assert.equal(next.body.sampleSize, 3)
     const job = { jobId: 'synthetic-job', jobGrowId: 'synthetic-grow' }
     assert.deepEqual(reads, [job, job])
+  } finally {
+    await app.close()
+  }
+})
+
+test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 값을, 주지 않으면 최신 집계를 준다', async () => {
+  const dateReads: SkillAdoptionDateQuery[] = []
+  const snapshotComputedAt = new Date('2026-12-02T10:00:00.000Z')
+  const { app, origin } = await listen({
+    ...unusedReader,
+    readJobSkillAdoptionSnapshot: async (job) => adoptionSnapshot(job),
+    readSkillAdoptionDateSnapshot: async (query) => {
+      dateReads.push(query)
+      const { snapshotDate: _snapshotDate, ...job } = query
+
+      return { ...job, computedAt: snapshotComputedAt, adoption: { ...adoption, sampleSize: 7 } }
+    }
+  })
+
+  try {
+    const latest = await getJson(origin, `/stats/skills?${maleCrusaderQuery}&role=dealer`)
+    const dated = await getJson(
+      origin,
+      `/stats/skills?${maleCrusaderQuery}&role=dealer&snapshotDate=2026-12-02`
+    )
+
+    assert.deepEqual(latest, {
+      status: 200,
+      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 5000, ...adoption }
+    })
+    assert.deepEqual(dated, {
+      status: 200,
+      body: {
+        computedAt: '2026-12-02T10:00:00.000Z',
+        topCount: 5000,
+        ...adoption,
+        sampleSize: 7
+      }
+    })
+    assert.deepEqual(dateReads, [
+      {
+        snapshotDate: '2026-12-02',
+        jobId: malePriestJobId,
+        jobGrowId: crusaderGrowId,
+        role: 'dealer'
+      }
+    ])
+  } finally {
+    await app.close()
+  }
+})
+
+test('스킬 채택률은 저장한 적 없는 날짜면 집계가 없을 때와 같은 빈 값을 준다', async () => {
+  const { app, origin } = await listen({
+    ...unusedReader,
+    readSkillAdoptionDateSnapshot: async () => null
+  })
+
+  try {
+    assert.deepEqual(
+      await getJson(
+        origin,
+        '/stats/skills?jobId=synthetic-job&jobGrowId=synthetic-grow&snapshotDate=2026-01-01'
+      ),
+      {
+        status: 200,
+        body: {
+          computedAt: null,
+          topCount: 5000,
+          minFame: null,
+          sampleSize: 0,
+          skills: [],
+          evolutions: [],
+          enhancements: [],
+          chainSampleSize: 0,
+          chains: []
+        }
+      }
+    )
   } finally {
     await app.close()
   }
@@ -966,7 +1056,13 @@ test('스킬 채택률은 빈 값, 중복 query와 빠진 jobId, jobGrowId를 40
       'jobId=&jobGrowId=synthetic-grow',
       'jobId=synthetic-job&jobGrowId=',
       'jobId=synthetic-job&jobId=other-job&jobGrowId=synthetic-grow',
-      'jobId=synthetic-job&jobGrowId=synthetic-grow&jobGrowId=other-grow'
+      'jobId=synthetic-job&jobGrowId=synthetic-grow&jobGrowId=other-grow',
+      'jobId=synthetic-job&jobGrowId=synthetic-grow&snapshotDate=',
+      'jobId=synthetic-job&jobGrowId=synthetic-grow&snapshotDate=2026-12-2',
+      'jobId=synthetic-job&jobGrowId=synthetic-grow&snapshotDate=2026-12-02T00:00:00Z',
+      'jobId=synthetic-job&jobGrowId=synthetic-grow&snapshotDate=2026-13-01',
+      'jobId=synthetic-job&jobGrowId=synthetic-grow&snapshotDate=2026-12-02&snapshotDate=2026-12-10',
+      `jobId=${femalePriestJobId}&jobGrowId=${crusaderGrowId}&role=dealer&snapshotDate=2026-12-02`
     ]) {
       const { status, body } = await getJson(origin, `/stats/skills?${query}`)
       assert.equal(status, 400, query)

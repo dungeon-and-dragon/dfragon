@@ -29,7 +29,7 @@ const basic = (serverId, characterId, jobGrowId, fame, job = jobId) => ({
   jobId: job,
   jobGrowId,
   jobName: '합성직업',
-  jobGrowName: `합성${jobGrowId}`,
+  jobGrowName: `眞 합성${jobGrowId}`,
   fame,
   guildId: null,
   guildName: null
@@ -56,6 +56,10 @@ try {
   ]) {
     await recordCharacterBasic(client, character)
   }
+  await recordCharacterBasic(client, {
+    ...basic('bakal', 'bucket-not-awakened', 'grow-bucket', 124700, bucketJobId),
+    jobGrowName: '합성grow-bucket'
+  })
   const scoreEngine = {
     package: 'dnfscore-native 0.4.2',
     rulesRev: 'rev14',
@@ -152,13 +156,27 @@ try {
     ]
   )
   assert.deepEqual(
+    after.jobs.filter((job) => job.jobId === bucketJobId),
+    [
+      {
+        jobId: bucketJobId,
+        jobGrowId: 'grow-bucket',
+        jobName: '합성직업',
+        jobGrowName: '眞 합성grow-bucket',
+        count: 3,
+        averageFame: 124833,
+        fameBuckets: [{ from: 120000, to: 130000, count: 3 }]
+      }
+    ]
+  )
+  assert.deepEqual(
     after.jobs.filter((job) => job.jobId === jobId),
     [
       {
         jobId,
         jobGrowId: 'grow-b',
         jobName: '합성직업',
-        jobGrowName: '합성grow-b',
+        jobGrowName: '眞 합성grow-b',
         count: 3,
         averageFame: 69999.5,
         fameBuckets: [
@@ -170,7 +188,7 @@ try {
         jobId,
         jobGrowId: 'grow-a',
         jobName: '합성직업',
-        jobGrowName: '합성grow-a',
+        jobGrowName: '眞 합성grow-a',
         count: 2,
         averageFame: 79999.5,
         fameBuckets: [
@@ -288,6 +306,7 @@ try {
       characterId,
       equipmentSet: fairy,
       oathSet: dragon(option),
+      oathUpgrade: [],
       items,
       fetchedAt: new Date()
     })
@@ -306,6 +325,7 @@ try {
       characterId,
       equipmentSet,
       oathSet,
+      oathUpgrade: [],
       items: [],
       fetchedAt: new Date()
     })
@@ -433,6 +453,7 @@ try {
       characterId,
       equipmentSet: null,
       oathSet: null,
+      oathUpgrade: [],
       items: [
         { slotId: 'WEAPON', itemId, itemName, typeDetail },
         ...(characterId === 'variant-rank-sick'
@@ -568,7 +589,7 @@ try {
     INSERT INTO characters
       (server_id, character_id, character_name, adventure_id, level, job_id, job_grow_id, job_name, job_grow_name, fame, sets_fetched_at)
     SELECT 'cain', 'common-' || g, '합성common' || g, (SELECT id FROM adventures ORDER BY id LIMIT 1), 115,
-      ${commonJob}, 'grow-common', '합성직업', '합성전직', 10000 + g / 2, now()
+      ${commonJob}, 'grow-common', '합성직업', '眞 합성전직', 10000 + g / 2, now()
     FROM generate_series(1, 10000) g`
   await client.$executeRaw`
     INSERT INTO character_items (server_id, character_id, slot_id, item_id, item_name)
@@ -640,16 +661,20 @@ try {
     buffRows.map(({ characterId }) => characterId),
     (await scoreExpected('buff')).slice(0, 20).map(({ characterId }) => characterId)
   )
-  const rangeRows = (
-    await get(
-      `/rankings/fame?${scoreQuery}&scoreFrom=2999905&scoreTo=2999906&itemIds=item-rank-common`
+  // 범위에 드는 캐릭터가 한 쪽(20명)보다 많아 세 쪽을 이어 붙여 비교한다.
+  const rangePages = await Promise.all(
+    [1, 2, 3].map((page) =>
+      get(
+        `/rankings/fame?${scoreQuery}&scoreFrom=2999905&scoreTo=2999906&itemIds=item-rank-common&page=${page}`
+      )
     )
-  ).characters
+  )
+  const rangeRows = rangePages.flatMap(({ characters }) => characters)
   assert.deepEqual(
     rangeRows.map(({ characterId }) => characterId),
     (await scoreExpected('equipment', 2999905, 2999906)).map(({ characterId }) => characterId)
   )
-  assert.ok(rangeRows.length > 0)
+  assert.ok(rangeRows.length > 40)
   for (const path of [
     `/rankings/fame?jobId=${commonJob}&page=0`,
     `/rankings/fame?${scoreQuery}&fameFrom=1`,

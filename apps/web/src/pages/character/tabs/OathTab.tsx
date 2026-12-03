@@ -3,6 +3,7 @@ import {
   ItemIcon,
   ItemName,
   OATH_SET_POINT_BONUS,
+  OATH_UPGRADE_CHOICE_LABELS,
   type OathUpgradeChoice,
   type OathView,
   RarityBadge,
@@ -23,15 +24,6 @@ import { itemClasses, itemTableClasses } from './equipment/item-classes'
 import { SetPoint, TuneNumeral } from './equipment/item-parts'
 
 const { heading } = itemTableClasses
-const UPGRADE_CHOICE_LABELS: Readonly<Record<OathUpgradeChoice, string>> = {
-  finalDamage: '최종 데미지',
-  cooldown: '쿨타임 감소',
-  oathPoint: '서약 포인트',
-  speed: '이동속도',
-  range: '범위',
-  defense: '방어력'
-}
-
 const UPGRADE_CHOICE_TONES: Readonly<Partial<Record<OathUpgradeChoice, string>>> = {
   finalDamage: 'text-game-decrease',
   cooldown: 'text-game-enhance'
@@ -280,7 +272,7 @@ function UpgradeSection({
           >
             <dt className="text-fg-muted">{name}</dt>
             <dd className={`font-semibold ${choiceToneOf(choice)}`}>
-              {choice !== null && UPGRADE_CHOICE_LABELS[choice]}
+              {choice !== null && OATH_UPGRADE_CHOICE_LABELS[choice]}
             </dd>
           </div>
         ))}

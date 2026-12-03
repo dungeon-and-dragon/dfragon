@@ -1,4 +1,4 @@
-import type { CharacterScoreJob, ClearPopulationCharacter, FinishedJobRun } from '@dfragon/database'
+import type { CharacterScoreJob, FinishedJobRun } from '@dfragon/database'
 import { z } from 'zod'
 import type {
   CharacterIdentity,
@@ -83,7 +83,7 @@ export function resumePosition(run: FinishedJobRun | undefined, now: Date): numb
 }
 
 async function calculateCharacter(
-  character: ClearPopulationCharacter,
+  character: CharacterIdentity,
   { fetchDetails, catalog }: ScoreSources,
   engine: ScoreEngineHandle,
   now: () => Date
@@ -145,6 +145,10 @@ function settle(
   return { status: 'scored', score, fetched }
 }
 
+function emptyCounts() {
+  return { saved: 0, skipped: 0, historySaved: 0, historyFailed: 0, requests: 0 }
+}
+
 export class ScoreCalculationService {
   constructor(
     private readonly repository: ScoreCalculationRepository,
@@ -159,14 +163,49 @@ export class ScoreCalculationService {
     minFame: number,
     reportProgress: (done: number, total: number) => void
   ): Promise<ScoreCalculationSummary> {
-    const { openEngine, createSources, readConcurrency, now, pause, report } = this.ports
-    const engine = openEngine()
+    const targets = await this.repository.readTargets(minFame)
+    const resumedAt = resumePosition(await this.repository.readLastFinishedRun(), this.ports.now())
+
+    return this.calculateTargets(this.openEngine(), targets, resumedAt, reportProgress)
+  }
+
+  /** 다시 받은 캐릭터는 점수 계산 시각이 refetchBefore 뒤로 옮겨져 다음 실행의 대상에서 빠진다. */
+  async refetch(
+    options: { refetchBefore: Date; limit: number },
+    reportProgress: (done: number, total: number) => void
+  ): Promise<ScoreCalculationSummary> {
+    const targets = await this.repository.readRefetchTargets(options)
+
+    // 다시 받을 캐릭터가 없으면 점수 엔진과 Neople 요청을 열지 않는다.
+    if (targets.length === 0) {
+      const counts = emptyCounts()
+
+      reportProgress(0, 0)
+
+      return { characters: 0, resumedAt: 0, ...counts }
+    }
+
+    return this.calculateTargets(this.openEngine(), targets, 0, reportProgress)
+  }
+
+  private openEngine(): ScoreEngineHandle {
+    const engine = this.ports.openEngine()
 
     if (engine === null) {
       throw new ScoreEngineUnavailable('SCORE_ENGINE_NOT_CONFIGURED')
     }
 
-    const counts = { saved: 0, skipped: 0, historySaved: 0, historyFailed: 0, requests: 0 }
+    return engine
+  }
+
+  private async calculateTargets(
+    engine: ScoreEngineHandle,
+    targets: readonly CharacterIdentity[],
+    resumedAt: number,
+    reportProgress: (done: number, total: number) => void
+  ): Promise<ScoreCalculationSummary> {
+    const { createSources, readConcurrency, now, pause, report } = this.ports
+    const counts = emptyCounts()
     let itemLookupUnavailable = false
     const sources = createSources({
       onRequest: () => {
@@ -178,8 +217,6 @@ export class ScoreCalculationService {
     })
 
     try {
-      const targets = await this.repository.readTargets(minFame)
-      const resumedAt = resumePosition(await this.repository.readLastFinishedRun(), now())
       let done = resumedAt
 
       reportProgress(Math.min(resumedAt, targets.length), targets.length)
@@ -254,7 +291,7 @@ export class ScoreCalculationService {
   }
 
   private async recordResult(
-    character: ClearPopulationCharacter,
+    character: CharacterIdentity,
     result: CharacterScoreResult,
     position: number
   ): Promise<HistoryOutcome> {

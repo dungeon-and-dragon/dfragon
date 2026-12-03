@@ -308,3 +308,56 @@ test('GET /items/today-grade의 알 수 없는 오류는 access log에 오늘의
     ['TodayGradeFailure', 'Error']
   )
 })
+
+test('한 번 받은 뒤 조회가 실패하면 마지막 등급을 1시간 뒤 만료로 주고 그동안 다시 조회하지 않는다', async () => {
+  let now = noonKst
+  let failing = false
+  const { calls, fetchShopGrade } = recordingShopGrade(() => {
+    if (failing) {
+      throw new TodayGradeFailure('unavailable')
+    }
+
+    return 90
+  })
+  const retryAt = '2026-10-30T16:00:00.000Z'
+
+  const service = new TodayGradeService(fetchShopGrade, () => now)
+  await service.get(signal)
+
+  failing = true
+  now = new Date(nextMidnightKst)
+  const stale = await service.get(signal)
+  const callsAfterFailure = calls.length
+
+  now = new Date('2026-10-30T15:30:00.000Z')
+  const beforeRetry = await service.get(signal)
+  const callsBeforeRetry = calls.length
+
+  failing = false
+  now = new Date(retryAt)
+  const refreshed = await service.get(signal)
+
+  assert.deepEqual(stale, { percent: 90, expiresAt: retryAt })
+  assert.deepEqual(beforeRetry, stale)
+  assert.equal(callsBeforeRetry, callsAfterFailure)
+  assert.deepEqual(refreshed, { percent: 90, expiresAt: '2026-10-31T15:00:00.000Z' })
+})
+
+test('한 번 받은 뒤라도 잘못된 응답 같은 일시적이지 않은 실패는 마지막 등급으로 가리지 않는다', async () => {
+  let now = noonKst
+  let failing = false
+  const { fetchShopGrade } = recordingShopGrade(() => {
+    if (failing) {
+      throw new TodayGradeFailure('api')
+    }
+
+    return 90
+  })
+  const service = new TodayGradeService(fetchShopGrade, () => now)
+
+  await service.get(signal)
+  failing = true
+  now = new Date(nextMidnightKst)
+
+  await assert.rejects(service.get(signal), { kind: 'api' })
+})

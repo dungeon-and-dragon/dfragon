@@ -3,6 +3,7 @@ import { BoxPlotChart } from './BoxPlot'
 import { Columns } from './Columns'
 import { LineChart } from './LineChart'
 import { RowBars } from './RowBars'
+import { ScatterChart, type ScatterPoint } from './ScatterChart'
 import { Sankey } from './Sankey'
 import { SplitBar } from './SplitBar'
 
@@ -234,6 +235,40 @@ export const 생키: Story = {
         moveFlow('first', 'hard', '신규 → 하드', 1_807, FIRST_COLOR),
         moveFlow('first', 'normal', '신규 → 일반', 2_946, FIRST_COLOR)
       ]}
+    />
+  )
+}
+
+const SCATTER_POINTS: readonly ScatterPoint[] = JOBS.map((name, index) => ({
+  key: name,
+  name,
+  x: 520_000 + index * 38_000,
+  y: 860_000 + ((index * 7) % 5) * 42_000
+}))
+
+function formatTenThousands(value: number): string {
+  return `${integer.format(Math.round(value / 10_000))}만`
+}
+
+function scatterRows({ key, x, y }: ScatterPoint) {
+  return [
+    { key: `${key}/x`, name: '가로', color: 'var(--color-chart-7)', value: formatCount(x) },
+    { key: `${key}/y`, name: '세로', color: 'var(--color-chart-7)', value: formatCount(y) }
+  ]
+}
+
+export const 산점도: Story = {
+  render: () => (
+    <ScatterChart
+      label="산점도"
+      points={SCATTER_POINTS}
+      color="var(--color-chart-7)"
+      xName="장비 점수"
+      yName="액션 포인트"
+      referenceLine={{ slope: 0.3, intercept: 700_000 }}
+      formatXTick={formatTenThousands}
+      formatYTick={formatTenThousands}
+      tooltipRowsOf={scatterRows}
     />
   )
 }

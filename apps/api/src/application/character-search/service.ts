@@ -1,4 +1,6 @@
 import { sortBy } from 'remeda'
+import type { StoredCharacterSearchRow } from '@dfragon/database'
+import { NEOPLE_SERVER_NAMES } from '@dfragon/server-core/domain/neople-servers.js'
 import { NeopleSearchFailure } from '@dfragon/server-core/domain/character-search/index.js'
 import type {
   CharacterCandidatesResult,
@@ -31,7 +33,12 @@ export class CharacterSearchService {
   ) {}
 
   async search(input: NeopleCharacterSearchInput): Promise<CharacterSearchResult> {
-    const rows = (await this.loadRows(input)).toSorted((left, right) =>
+    // 후보 검색은 캡처한 게임 화면의 서버를 고르는 데 쓰여, 일부만 저장된 동명 캐릭터로 서버를 잘못 고르지 않게 일반 검색만 대신 답한다.
+    const loaded = await this.loadRows(input).catch((error: unknown) =>
+      this.loadStoredRows(input, error)
+    )
+
+    const rows = loaded.toSorted((left, right) =>
       nameCollator.compare(left.characterName, right.characterName)
     )
 
@@ -100,6 +107,35 @@ export class CharacterSearchService {
     return { rows }
   }
 
+  private async loadStoredRows(
+    input: NeopleCharacterSearchInput,
+    error: unknown
+  ): Promise<CharacterImageCandidate[]> {
+    if (!(error instanceof NeopleSearchFailure) || error.kind !== 'unavailable') {
+      throw error
+    }
+
+    let stored: StoredCharacterSearchRow[]
+
+    try {
+      stored = await this.repository.searchCharacters(input)
+    } catch {
+      // DB도 읽지 못하면 저장소 오류 대신 Neople 점검 응답을 그대로 준다.
+      throw error
+    }
+
+    if (stored.length === 0) {
+      throw error
+    }
+
+    return stored.map((row): CharacterImageCandidate => {
+      const serverName = NEOPLE_SERVER_NAMES.get(row.serverId) ?? null
+      const imageUrl = this.characterImageUrl(row)
+
+      return { ...row, serverName, imageUrl }
+    })
+  }
+
   // 모험단명은 캐시하지 않아 DB에 새로 저장된 모험단명이 캐시된 후보에도 바로 붙는다.
   private async withAdventureNames({
     rows
@@ -139,5 +175,6 @@ export class CharacterSearchService {
 
 export const emptyCharacterSearchRepository: CharacterSearchRepository = {
   readAdventureNames: async () => [],
-  readCharacterScores: async () => []
+  readCharacterScores: async () => [],
+  searchCharacters: async () => []
 }

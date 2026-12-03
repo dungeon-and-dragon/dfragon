@@ -6,6 +6,8 @@ import {
   type JobSkillAdoptionQuery,
   type JobSkillAdoptionSnapshot,
   type SetAdoptionReplacement,
+  type SkillAdoptionDateSnapshots,
+  type SkillAdoptionSampleFilter,
   type SkillStyleSampleJob,
   deleteJobSkillAdoptionComputedBefore,
   readCharacterStats,
@@ -13,6 +15,7 @@ import {
   readJobSkillAdoption,
   replaceItemAdoption,
   replaceSetAdoption,
+  replaceSkillAdoptionDateSnapshots,
   saveCharacterStats,
   saveJobSkillAdoption
 } from '@dfragon/database'
@@ -33,12 +36,19 @@ export class DatabaseStatsJobRepository implements StatsJobRepository {
     return readFamedJobGrows(this.client)
   }
 
-  readJobSkillAdoption(job: JobSkillAdoptionQuery): Promise<JobSkillAdoption> {
-    return readJobSkillAdoption(this.client, job)
+  readJobSkillAdoption(
+    job: JobSkillAdoptionQuery,
+    filter?: SkillAdoptionSampleFilter
+  ): Promise<JobSkillAdoption> {
+    return readJobSkillAdoption(this.client, job, filter)
   }
 
   saveJobSkillAdoption(snapshot: JobSkillAdoptionSnapshot): Promise<void> {
     return saveJobSkillAdoption(this.client, snapshot)
+  }
+
+  replaceSkillAdoptionDateSnapshots(snapshots: SkillAdoptionDateSnapshots): Promise<void> {
+    return replaceSkillAdoptionDateSnapshots(this.client, snapshots)
   }
 
   deleteJobSkillAdoptionComputedBefore(before: Date): Promise<number> {

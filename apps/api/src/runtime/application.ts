@@ -53,7 +53,10 @@ function createDatabaseSubscribers(
   | 'labItems'
   | 'clearStats'
 > &
-  Pick<ApiHttpAppOptions['search'], 'readAdventureNames' | 'readCharacterScores'> {
+  Pick<
+    ApiHttpAppOptions['search'],
+    'readAdventureNames' | 'readCharacterScores' | 'searchStoredCharacters'
+  > {
   if (database === undefined) {
     return {}
   }
@@ -79,6 +82,7 @@ function createDatabaseSubscribers(
     characterHistory: new DatabaseCharacterHistoryRepository(client),
     readAdventureNames: (characters) => characterSearch.readAdventureNames(characters),
     readCharacterScores: (characters) => characterSearch.readCharacterScores(characters),
+    searchStoredCharacters: (input) => characterSearch.searchCharacters(input),
     adventureGuild: new DatabaseAdventureGuildRepository(client),
     rankingStats: new DatabaseRankingStatsRepository(client),
     labItems: new DatabaseLabItemRepository(client),
@@ -91,6 +95,7 @@ export function createApiRuntimeOptions(configuration: RuntimeConfiguration): Ap
   const {
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
+    searchStoredCharacters,
     ...database
   } = createDatabaseSubscribers(configuration.database)
 
@@ -98,7 +103,8 @@ export function createApiRuntimeOptions(configuration: RuntimeConfiguration): Ap
     search: {
       searchCharacters: createNeopleCharacterSearch(neople),
       readAdventureNames: readCandidateAdventureNames,
-      readCharacterScores
+      readCharacterScores,
+      searchStoredCharacters
     },
     details: {
       fetchDetails: createNeopleCharacterDetails(neople),
