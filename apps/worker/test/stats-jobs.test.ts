@@ -17,6 +17,7 @@ import {
   createItemAdoptionJob,
   createSetAdoptionJob,
   createSkillAdoptionJob,
+  createSkillAdoptionPatchRefreshJob,
   createSkillAdoptionSnapshotJob
 } from '../src/application/ranking-stats/stats-jobs.js'
 
@@ -306,6 +307,26 @@ test('스킬 채택률 날짜 저장 job은 받은 시각 범위를 주지 않�
   assert.deepEqual(adoptionFilters, [
     { activeOnly: true, fetchedFrom: undefined, fetchedBefore: undefined }
   ])
+})
+
+test('패치 뒤 스킬 채택률 갱신 job은 매시 30분에 패치 뒤 받은 스킬 스타일로 세어 패치 날짜의 값을 바꾼다', async () => {
+  const { store, adoptionFilters, dateSnapshots } = memoryStatsStore({
+    famedJobGrows: [weaponMaster]
+  })
+  const job = createSkillAdoptionPatchRefreshJob(new StatsJobService(store, sequentialClock()))
+
+  const summary = await job.run({}, ignoreProgress)
+
+  assert.equal(job.schedule, '30 * * * *')
+  assert.deepEqual(adoptionFilters, [
+    { activeOnly: true, fetchedFrom: new Date('2026-12-02T20:00:00Z'), fetchedBefore: undefined }
+  ])
+  assert.deepEqual(
+    dateSnapshots.map(({ snapshotDate }) => snapshotDate),
+    ['2026-12-03']
+  )
+  assert.deepEqual(summary, { jobGrows: 1, rows: 1 })
+  assert.equal(job.argsSchema.safeParse({ snapshotDate: '2026-12-03' }).success, false)
 })
 
 test('스킬 채택률 날짜 저장 job은 날짜 없이, 시간대 없는 시각, 모르는 인자, 빈 시각 범위로 실행하지 않는다', () => {
