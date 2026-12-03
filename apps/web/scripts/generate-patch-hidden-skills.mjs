@@ -38,14 +38,21 @@ function isSupport(skill) {
   return skill.maxLevel < MAIN_ATTACK_MAX_LEVEL && skill.requiredLevel < AWAKENING_REQUIRED_LEVEL
 }
 
+// 크리에이터의 공격 스킬은 게이지를 쓰는데 Neople이 패시브로 준다. 게이지를 쓰는 패시브만 액티브처럼 공격력 줄로 가른다.
+const GAUGE_LINE = /게이지 소모량/
+
 function isHidden(skill) {
-  if (skill.type === 'passive' || isSupport(skill)) {
+  const optionDesc = skill.levelInfo?.optionDesc
+
+  if (typeof optionDesc !== 'string') {
     return true
   }
 
-  const optionDesc = skill.levelInfo?.optionDesc
+  if (skill.type === 'passive' && !GAUGE_LINE.test(optionDesc)) {
+    return true
+  }
 
-  return typeof optionDesc !== 'string' || !isAttack(optionDesc)
+  return isSupport(skill) || !isAttack(optionDesc)
 }
 
 const JOB_ID = /^[0-9a-f]{32}$/

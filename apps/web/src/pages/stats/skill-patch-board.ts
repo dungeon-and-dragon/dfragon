@@ -1,5 +1,10 @@
 import type { SkillIconImage, SkillWindow } from '#entities/catalog'
-import { adoptedCountOf, SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
+import {
+  adoptedCountOf,
+  adoptedLevelsOf,
+  SKILL_STATS_MIN_SAMPLE,
+  type SkillStats
+} from '#entities/ranking'
 import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
 import patchHiddenSkills from './patch-hidden-skills.json'
 import { shareOf } from './set-stats-bars'
@@ -14,6 +19,24 @@ const SKILL_CHAIN_NAME = '스킬 체인'
 // 패시브, 자버프와 공격력이 없는 액티브는 표에 넣지 않는다(저장소 소유자 결정 2026-12-03).
 // 직업별 이름은 scripts/generate-patch-hidden-skills.mjs가 패치 전후 Neople 스킬 상세에서 만든다.
 const HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = patchHiddenSkills
+
+// 전직마다 저장소 소유자가 따로 빼라고 한 스킬이다. 같은 jobGrowId가 다른 직업에도 있어 jobId와 함께 키로 쓴다.
+const GROW_HIDDEN_SKILL_NAMES: Readonly<Record<string, readonly string[]>> = {
+  // 귀검사(남) 소울브링어: 고어 크로스(저장소 소유자 요청 2026-12-04)
+  '41f1cdc2ff58bb5fdc287be0db2a8df3/618326026de1a1f1cfba5dbd0b8396e7': ['고어 크로스'],
+  // 다크나이트: 광검 사용 가능(저장소 소유자 요청 2026-12-04)
+  '17e417b31686389eebff6d754c3401ea/0a49d9c8b5e1358efff324e5cb11d41e': ['광검 사용 가능'],
+  // 제국기사 브레이커(저장소 소유자 요청 2026-12-04)
+  '8d4d2001cdb357e41633c234eb7501b5/37495b941da3b1661bc900e68ef3b2c6': [
+    '와이드 클리브',
+    '앵커 킥',
+    '캐넌 킥',
+    '포인트 쓰러스트',
+    '퀵 바이섹션',
+    '러프 보딩',
+    '선체 파괴'
+  ]
+}
 
 export type SkillPatchRow = Readonly<{
   name: string
@@ -79,14 +102,31 @@ function learnedByNameOf(stats: SkillStats): ReadonlyMap<string, number> {
   return new Map(stats.skills.map(({ name, learned }) => [name, learned]))
 }
 
-export function patchHiddenSkillsOf(jobId: string): ReadonlySet<string> {
+export function patchHiddenSkillsOf(jobId: string, jobGrowId: string): ReadonlySet<string> {
   const jobNames = HIDDEN_SKILL_NAMES[jobId] ?? []
+  const growNames = GROW_HIDDEN_SKILL_NAMES[`${jobId}/${jobGrowId}`] ?? []
 
-  return new Set([SKILL_CHAIN_NAME, ...jobNames])
+  return new Set([SKILL_CHAIN_NAME, ...jobNames, ...growNames])
 }
 
-function isLevelOneOnly(levels: SkillPatchRow['levels']): boolean {
-  return [levels.before, levels.after].every((level) => level === null || level <= 1)
+type Skill = SkillStats['skills'][number]
+
+// 공용 스킬을 뺄지는 레벨 열과 달리 배운 캐릭터 전체의 최빈 레벨로 본다. 채택한 일부만 레벨을 올린 공용 스킬은 계속 뺀다.
+function isLevelOneOnly(skills: readonly (Skill | undefined)[]): boolean {
+  return skills.every((skill) => {
+    const level = skill !== undefined ? mostPickedLevel(skill.levels) : null
+
+    return level === null || level <= 1
+  })
+}
+
+// 선행으로 1만 찍은 캐릭터가 많아도 실제로 쓰는 레벨을 보이도록 채택으로 센 레벨에서 고른다(저장소 소유자 결정 2026-12-04).
+function adoptedLevelOf(skill: Skill | undefined): number | null {
+  if (skill === undefined) {
+    return null
+  }
+
+  return mostPickedLevel(adoptedLevelsOf(skill.levels))
 }
 
 function skillRowsOf(
@@ -97,9 +137,15 @@ function skillRowsOf(
 ): SkillPatchRow[] {
   const beforeByName = new Map(before.skills.map((skill) => [skill.name, skill]))
   const afterByName = new Map(after.skills.map((skill) => [skill.name, skill]))
-  const names = [...new Set([...beforeByName.keys(), ...afterByName.keys()])].filter(
-    (name) => !hidden.names.has(name)
-  )
+  const names = [...new Set([...beforeByName.keys(), ...afterByName.keys()])]
+    .filter((name) => !hidden.names.has(name))
+    .filter(
+      (name) =>
+        !(
+          hidden.sharedNames.has(name) &&
+          isLevelOneOnly([beforeByName.get(name), afterByName.get(name)])
+        )
+    )
 
   const rows = names.map((name) => {
     const beforeSkill = beforeByName.get(name)
@@ -109,8 +155,8 @@ function skillRowsOf(
     const beforeShare = shownShare(beforeAdopted, before.sampleSize)
     const afterShare = shownShare(afterAdopted, after.sampleSize)
     const change = pointChangeOf(afterShare - beforeShare)
-    const beforeLevel = beforeSkill !== undefined ? mostPickedLevel(beforeSkill.levels) : null
-    const afterLevel = afterSkill !== undefined ? mostPickedLevel(afterSkill.levels) : null
+    const beforeLevel = adoptedLevelOf(beforeSkill)
+    const afterLevel = adoptedLevelOf(afterSkill)
     const levels = { before: beforeLevel, after: afterLevel }
     const placed = icons.get(name)
     const icon = placed?.icon ?? null
@@ -121,7 +167,6 @@ function skillRowsOf(
 
   return rows
     .filter(({ requiredLevel }) => !MASTERED_REQUIRED_LEVELS.has(requiredLevel))
-    .filter(({ name, levels }) => !(hidden.sharedNames.has(name) && isLevelOneOnly(levels)))
     .toSorted((left, right) => left.after - right.after || left.before - right.before)
 }
 
