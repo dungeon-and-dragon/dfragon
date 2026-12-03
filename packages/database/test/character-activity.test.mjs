@@ -357,13 +357,11 @@ test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저
   // 옛 수집처럼 전직 A를 모두 받은 뒤에 전직 B를 받아, 받은 시각 순으로 읽으면 앞쪽이 전직 A로만 찬다.
   for (const [index, name] of ['a1', 'a2', 'a3'].entries()) {
     const fetchedAt = new Date(`2026-11-0${index + 1}T00:00:00Z`)
-
     await recordCharacterSkillStyle(client, style(created[name], growA, fetchedAt))
   }
 
   for (const name of ['b1', 'b2', 'b3']) {
     const fetchedAt = new Date('2026-12-03T04:59:59.999+09:00')
-
     await recordCharacterSkillStyle(client, style(created[name], growB, fetchedAt))
   }
 
@@ -374,7 +372,6 @@ test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저
   await recordCharacterSkillStyle(client, style(created.fresh, growA, patchedAt))
 
   const inactiveAt = new Date('2026-11-20T00:00:00Z')
-
   await recordCharacterSkillStyle(client, style(created.inactive, growA, inactiveAt))
   await recordCharacterInactive(client, created.inactive, at('19T03:00:00'))
 
@@ -402,12 +399,11 @@ test('다시 받기 대상은 지금 전직의 행이 없는 캐릭터를 먼저
 
   assert.deepEqual(limitedStaleGrows, new Set([growA.id, growB.id]))
 
-  // 앞 실행이 첫 캐릭터를 다시 받으면, 다음 실행은 남은 캐릭터를 같은 상대 순서로 읽는다.
   const [first] = stale
-
   await recordCharacterSkillStyle(client, style(created[first], growOf[first], patchedAt))
 
-  const next = mine(keysOf(await read(1_000_000)))
+  const nextTargets = await read(1_000_000)
+  const next = mine(keysOf(nextTargets))
 
   assert.deepEqual(
     next,
