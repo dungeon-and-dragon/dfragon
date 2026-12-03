@@ -35,18 +35,28 @@ const skillRateRow = z.object({
 
 const calculated = z.object({ weapon: z.string(), rows: z.array(skillRateRow) }).nullable()
 
-async function readModule(directory: string): Promise<SkillRatesModule> {
+async function readModule(directory: string, report: ReportCode): Promise<SkillRatesModule> {
   const infoText = await readFile(join(directory, 'build-info.json'), 'utf8')
   const { version } = buildInfo.parse(JSON.parse(infoText))
   const indexUrl = pathToFileURL(join(directory, 'index.js'))
   const loaded: unknown = await import(indexUrl.href)
   const module = moduleExports.parse(loaded)
 
+  function calculateRates(input: unknown) {
+    try {
+      return calculated.parse(module.calculate(input))
+    } catch {
+      report('SKILL_RATES_CALCULATION_FAILED')
+
+      return null
+    }
+  }
+
   return {
     requirements: async (job) => requirements.parse(module.requirements(job)),
     calculate: async ({ character, skills }) => {
       const { items, ...payloads } = character
-      const rates = calculated.parse(module.calculate({ payloads, items, skills }))
+      const rates = calculateRates({ payloads, items, skills })
 
       if (rates === null) {
         return null
@@ -68,7 +78,7 @@ export async function loadSkillRatesModule(
   }
 
   try {
-    return await readModule(directory)
+    return await readModule(directory, report)
   } catch {
     report('SKILL_RATES_MODULE_UNAVAILABLE')
 
