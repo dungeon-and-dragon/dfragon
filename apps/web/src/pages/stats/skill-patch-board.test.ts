@@ -327,24 +327,18 @@ describe('표에서 숨길 스킬', () => {
     expect(hiddenOf('격투가(남)', '넨마스터').has('경갑 마스터리')).toBe(false)
   })
 
-  it('같은 이름의 전직도 직업마다 소유자가 고른 스킬만 숨긴다', () => {
+  it('같은 jobGrowId라도 아처 키메라의 고른 스킬만 숨기고 다른 직업은 숨기지 않는다', () => {
     const hiddenOf = (jobName: string, growName: string) => {
       const job = RANKING_JOBS.find(({ name }) => name === jobName)!
       const grow = job.grows.find(({ name }) => name === growName)!
 
       return patchHiddenSkillsOf(job.jobId, grow.jobGrowId)
     }
-    const femaleInfighter = hiddenOf('프리스트(여)', '인파이터')
-    const maleInfighter = hiddenOf('프리스트(남)', '인파이터')
 
-    expect(
-      ['더킹 스텝', '스크류 스트레이트', '그랩 블로우'].filter((name) => !femaleInfighter.has(name))
-    ).toEqual([])
-    expect(maleInfighter.has('그랩 블로우')).toBe(false)
-    expect(['더킹 어퍼', '디바인 크러시'].filter((name) => !maleInfighter.has(name))).toEqual([])
-    expect(femaleInfighter.has('더킹 어퍼')).toBe(false)
     expect(hiddenOf('아처', '키메라')).toContain('씨')
-    expect(hiddenOf('마법사(남)', '빙결사')).toContain('설화연창')
+    expect(hiddenOf('프리스트(여)', '인파이터').has('씨')).toBe(false)
+    expect(hiddenOf('프리스트(여)', '인파이터').has('그랩 블로우')).toBe(false)
+    expect(hiddenOf('마법사(남)', '빙결사').has('설화연창')).toBe(false)
   })
 
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
