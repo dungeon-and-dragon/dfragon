@@ -251,6 +251,16 @@ it('장비 시뮬레이터는 마지막 탭 바로 오른쪽에서 시뮬레이�
   expect(simulator?.getAttribute('href')).toBe('/c/bakal/dealer-1/simulator')
 })
 
+it('스킬 퍼쿨은 장비 시뮬레이터 링크 오른쪽에서 스킬 퍼쿨 화면으로 가는 링크다', async () => {
+  await renderLoaded(detailOf())
+
+  const skillRates =
+    container.querySelector('[role="tablist"]')?.nextElementSibling?.nextElementSibling
+  expect(skillRates?.tagName).toBe('A')
+  expect(skillRates?.textContent).toBe('스킬 퍼쿨')
+  expect(skillRates?.getAttribute('href')).toBe('/c/bakal/dealer-1/skill-rates')
+})
+
 it('버퍼 요약은 점수 라벨이 버프 점수이고 버퍼 색이며, 근사값은 표처럼 ≈를 붙인다', async () => {
   const card: Card = {
     role: 'buffer',

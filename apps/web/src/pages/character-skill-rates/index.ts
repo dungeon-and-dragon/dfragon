@@ -1,0 +1,1 @@
+export { CharacterSkillRatesPage } from './CharacterSkillRatesPage'

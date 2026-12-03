@@ -498,12 +498,14 @@ export function skillChainOf(
   return { skills }
 }
 
-// 버프 강화의 skillInfo.skillId는 직업이 달라도 같은 값이 다시 나오는 API ID라, 그 전직이 배우는 스킬과 이름으로 잇는다.
-export function buffSkillIconOf(
+export type LearnableSkillArt = Readonly<{ icon: SkillIconImage; sp: readonly number[] | null }>
+
+// 응답의 스킬 ID는 직업이 달라도 같은 값이 다시 나오는 API ID라, 그 전직이 배우는 스킬과 이름으로 잇는다.
+export function learnableSkillOf(
   catalog: SkillWindowCatalog,
   character: SkillCharacter,
   skillName: string
-): SkillIconImage | null {
+): LearnableSkillArt | null {
   const tree = skillTreeOf(catalog, character)
   if (tree === null) {
     return null
@@ -513,7 +515,23 @@ export function buffSkillIconOf(
     return null
   }
 
-  return { sprite: tree.job.sprite, ...learnable.skill.icon }
+  const icon = { sprite: tree.job.sprite, ...learnable.skill.icon }
+  const sp = learnable.skill.sp ?? null
+
+  return { icon, sp }
+}
+
+export function buffSkillIconOf(
+  catalog: SkillWindowCatalog,
+  character: SkillCharacter,
+  skillName: string
+): SkillIconImage | null {
+  const learnable = learnableSkillOf(catalog, character, skillName)
+  if (learnable === null) {
+    return null
+  }
+
+  return learnable.icon
 }
 
 export type LearnedSkillRow = Readonly<{

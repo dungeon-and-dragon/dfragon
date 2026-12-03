@@ -10,6 +10,7 @@ export type { OathCatalog, OathOptionCard, OathSetBoard } from './model/oath-cat
 export {
   buffSkillIconOf,
   EVOLUTION_NUMERALS,
+  learnableSkillOf,
   learnedSkillRowsOf,
   showsSkillChain,
   skillChainOf,
@@ -26,6 +27,7 @@ export type {
   EnhancementRow,
   EvolutionBranch,
   EvolutionRow,
+  LearnableSkillArt,
   LearnedSkillRow,
   SkillChain,
   SkillIconImage,
