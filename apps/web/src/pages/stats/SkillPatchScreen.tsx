@@ -11,6 +11,7 @@ import {
   skillWindowByPicks,
   useSkillWindowCatalog
 } from '#entities/catalog'
+import type { MaleCrusaderRole } from '#entities/character'
 import {
   type FameRankingFilter,
   type ItemStats,
@@ -22,6 +23,11 @@ import {
   useSkillStatsSnapshot
 } from '#entities/ranking'
 import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
+import {
+  SkillAdoptionHover,
+  type SkillAdoptionSkill,
+  type SkillAdoptionSource
+} from '#widgets/skill-window'
 import { StatsTabs } from '#widgets/stats-tabs'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { EDGE_LABEL } from '#shared/ui/edge-label'
@@ -64,6 +70,13 @@ type PatchView = Readonly<{
   board: SkillPatchBoard
   marks: SkillMarks
   samples: readonly PatchSample[]
+  skillWindow: SkillWindow
+  after: SkillStats
+}>
+
+type SkillHover = Readonly<{
+  source: SkillAdoptionSource
+  skills: ReadonlyMap<string, SkillAdoptionSkill>
 }>
 
 const LOADING = { status: 'loading' } as const
@@ -99,8 +112,9 @@ function viewResult(
   const hidden = { names: hiddenNames, sharedNames }
   const board = skillPatchBoardOf(before.value, after.value, skillWindow, hidden)
   const samples = patchSamplesOf(before.value, after.value)
+  const marks = catalog.value.marks
 
-  return { status: 'success', value: { board, marks: catalog.value.marks, samples } }
+  return { status: 'success', value: { board, marks, samples, skillWindow, after: after.value } }
 }
 
 function equipmentViewResult(
@@ -146,22 +160,55 @@ function useEquipmentView(job: SkillStatsJob, enabled: boolean): LoadedResult<Eq
   return equipmentViewResult([beforeItems, beforeSets, afterItems, afterSets])
 }
 
+function SkillIcon({
+  name,
+  icon,
+  requiredLevel,
+  hover
+}: {
+  name: string
+  icon: SkillIconImage
+  requiredLevel: number | null
+  hover: SkillHover
+}): React.JSX.Element {
+  const skill = hover.skills.get(name)
+  const content = (
+    <>
+      <SkillSprite icon={icon} label={name} />
+      {requiredLevel !== null && <span className={REQUIRED_LEVEL}>{requiredLevel}</span>}
+    </>
+  )
+
+  if (skill === undefined) {
+    return <span className={SKILL_ICON}>{content}</span>
+  }
+
+  return (
+    <SkillAdoptionHover
+      skill={skill}
+      source={hover.source}
+      trigger={<span className={SKILL_ICON} />}
+    >
+      {content}
+    </SkillAdoptionHover>
+  )
+}
+
 function SkillName({
   name,
   icon,
-  requiredLevel
+  requiredLevel,
+  hover
 }: {
   name: string
   icon: SkillIconImage | null
   requiredLevel: number | null
+  hover: SkillHover
 }): React.JSX.Element {
   return (
     <span className="flex items-center gap-3">
       {icon !== null ? (
-        <span className={SKILL_ICON}>
-          <SkillSprite icon={icon} label={name} />
-          {requiredLevel !== null && <span className={REQUIRED_LEVEL}>{requiredLevel}</span>}
-        </span>
+        <SkillIcon name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
       ) : (
         <span aria-hidden="true" className={EMPTY_ICON} />
       )}
@@ -184,7 +231,13 @@ function LevelCell({ levels }: { levels: SkillPatchRow['levels'] }): React.JSX.E
   )
 }
 
-function SkillPatchTable({ rows }: { rows: readonly SkillPatchRow[] }): React.JSX.Element {
+function SkillPatchTable({
+  rows,
+  hover
+}: {
+  rows: readonly SkillPatchRow[]
+  hover: SkillHover
+}): React.JSX.Element {
   return (
     <section aria-label="스킬 채택률" className="min-w-0">
       <h2 className={PATCH_HEADING}>스킬 채택률</h2>
@@ -215,7 +268,7 @@ function SkillPatchTable({ rows }: { rows: readonly SkillPatchRow[] }): React.JS
           {rows.map(({ name, icon, requiredLevel, before, after, change, levels }) => (
             <tr key={name}>
               <th scope="row" className="text-left font-normal">
-                <SkillName name={name} icon={icon} requiredLevel={requiredLevel} />
+                <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
               </th>
               <td className="w-[200px]">
                 <span className="flex flex-col gap-[3px]">
@@ -260,12 +313,14 @@ function UpgradeSection({
   kind,
   heading,
   rows,
-  marks
+  marks,
+  hover
 }: {
   kind: keyof SkillMarks
   heading: string
   rows: readonly SkillPatchUpgrade[]
   marks: SkillMarks
+  hover: SkillHover
 }): React.JSX.Element | null {
   if (rows.length === 0) {
     return null
@@ -280,7 +335,7 @@ function UpgradeSection({
             key={name}
             className="box-border flex flex-col gap-[6px] border-b border-line px-4 py-2"
           >
-            <SkillName name={name} icon={icon} requiredLevel={requiredLevel} />
+            <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
             <span className="flex items-center gap-4 pl-[40px]">
               {([1, 2] as const).map((type) => (
                 <RateChange
@@ -321,7 +376,26 @@ function LoadingColumns(): React.JSX.Element {
   )
 }
 
-function PatchBody({ result }: { result: LoadedResult<PatchView> }): React.JSX.Element {
+function hoverOf(
+  { skillWindow, after, marks }: PatchView,
+  role: MaleCrusaderRole | null,
+  now: number
+): SkillHover {
+  const source = { stats: after, role, marks, now, pointsOwnLevel: false }
+  const skills = new Map(skillWindow.icons.map((skill) => [skill.name, skill]))
+
+  return { source, skills }
+}
+
+function PatchBody({
+  result,
+  role,
+  now
+}: {
+  result: LoadedResult<PatchView>
+  role: MaleCrusaderRole | null
+  now: number
+}): React.JSX.Element {
   switch (result.status) {
     case 'loading':
       return <LoadingColumns />
@@ -338,13 +412,15 @@ function PatchBody({ result }: { result: LoadedResult<PatchView> }): React.JSX.E
           return <p className="section state">{NO_AFTER}</p>
         case 'few-samples':
           return <p className="section state">{FEW_SAMPLES}</p>
-        case 'rates':
+        case 'rates': {
+          const hover = hoverOf(result.value, role, now)
+
           return (
             <>
               <div className="@container">
                 <div className={PATCH_COLUMNS}>
                   <div className="min-w-0">
-                    <SkillPatchTable rows={board.skills} />
+                    <SkillPatchTable rows={board.skills} hover={hover} />
                   </div>
                   <div className="min-w-0">
                     <UpgradeSection
@@ -352,12 +428,14 @@ function PatchBody({ result }: { result: LoadedResult<PatchView> }): React.JSX.E
                       heading="스킬 개화"
                       rows={board.evolutions}
                       marks={marks}
+                      hover={hover}
                     />
                     <UpgradeSection
                       kind="enhancement"
                       heading="스킬 강화"
                       rows={board.enhancements}
                       marks={marks}
+                      hover={hover}
                     />
                   </div>
                 </div>
@@ -365,6 +443,7 @@ function PatchBody({ result }: { result: LoadedResult<PatchView> }): React.JSX.E
               <SampleNote samples={samples} />
             </>
           )
+        }
       }
     }
   }
@@ -386,6 +465,7 @@ export function SkillPatchScreen({
     jobGrowName: grow.grow.name
   })
   const [view, setView] = useState<PatchViewKind>('skill')
+  const [now] = useState(Date.now)
   const equipment = useEquipmentView(grow.statsJob, view === 'equipment')
   const rows: readonly FilterRow[] = [
     {
@@ -407,7 +487,11 @@ export function SkillPatchScreen({
     <div className="flex flex-col">
       <StatsTabs />
       <RankingFilterBox filter={grow.filter} onChange={onFilterChange} rows={rows} growRequired />
-      {view === 'skill' ? <PatchBody result={result} /> : <EquipmentPatchBody result={equipment} />}
+      {view === 'skill' ? (
+        <PatchBody result={result} role={grow.statsJob.role} now={now} />
+      ) : (
+        <EquipmentPatchBody result={equipment} />
+      )}
     </div>
   )
 }
