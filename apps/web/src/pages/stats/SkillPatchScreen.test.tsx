@@ -158,8 +158,8 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   expect(tableRows().slice(0, 4)).toEqual([
     ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p', '20'],
     ['35환영검무', '', '0.0%', '25.0%', '+25.0%p', '20'],
-    ['25차지 크래시', '', '75.0%', '75.0%', '0.0%p', '20'],
-    ['25발도', '', '90.0%', '75.0%', '-15.0%p', '20 → 13']
+    ['15류심 충', '', '62.5%', '62.5%', '0.0%p', '30'],
+    ['25발도', '', '75.0%', '75.0%', '0.0%p', '20 → 13']
   ])
   const names = tableRows().map(([name]) => name)
   expect(
@@ -175,10 +175,10 @@ it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은
   )
   await renderLoaded()
 
-  const tableTooltip = await hover(skillIcon('스킬 채택률', '발도'))
+  const tableTooltip = await hover(skillIcon('스킬 채택률', '환영검무'))
 
-  expect(tableTooltip.textContent).toContain('발도')
-  expect(tableTooltip.textContent).toContain('채택률75.0%')
+  expect(tableTooltip.textContent).toContain('환영검무')
+  expect(tableTooltip.textContent).toContain('채택률25.0%')
   expect(tableTooltip.textContent).toContain('표본 400명')
   expect(tableTooltip.querySelector('polyline')).not.toBeNull()
   expect(tableTooltip.querySelector('[data-current-level]')).toBeNull()
@@ -225,7 +225,7 @@ it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 �
   }
 
   expect(colorsOf('환영검무')).toEqual([['bg-chart-base', 'bg-chart-1'], 'text-chart-1'])
-  expect(colorsOf('발도')).toEqual([['bg-chart-base', 'bg-chart-8'], 'text-chart-8'])
+  expect(colorsOf('맹룡단공참')).toEqual([['bg-chart-base', 'bg-chart-8'], 'text-chart-8'])
   expect(colorsOf('차지 크래시')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
 })
 

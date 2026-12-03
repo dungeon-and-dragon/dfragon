@@ -41,9 +41,9 @@ describe('스킬 채택률 표', () => {
       ['맹룡단공참', 75, 0],
       ['환영검무', 0, 25],
       ['크리티컬 히트', 10, 50],
-      ['차지 크래시', 75, 75],
-      ['발도', 90, 75],
-      ['도약', 95, 95]
+      ['류심 충', 62.5, 62.5],
+      ['발도', 75, 75],
+      ['차지 크래시', 75, 75]
     ])
     expect(skills.slice(0, 2).map(({ change }) => change)).toEqual([
       { points: -75, trend: 'down' },
@@ -154,6 +154,61 @@ describe('스킬 채택률 표', () => {
     expect(levelsOf('맹룡단공참')).toEqual({ before: 20, after: null })
     expect(levelsOf('환영검무')).toEqual({ before: null, after: 20 })
     expect(levelsOf('발도')).toEqual({ before: 20, after: 13 })
+  })
+
+  it('패치 후 채택률이 같으면 패치 전 채택률이 낮은 스킬을 앞에 놓는다', () => {
+    const sample = { ...emptySkillStats, computedAt: '2026-12-09T15:00:00.000Z', sampleSize: 100 }
+    const before: SkillStats = {
+      ...sample,
+      skills: [
+        { name: '발도', learned: 90, levels: [[20, 90]] },
+        { name: '차지 크래시', learned: 60, levels: [[20, 60]] }
+      ]
+    }
+    const after: SkillStats = {
+      ...sample,
+      skills: [
+        { name: '발도', learned: 70, levels: [[20, 70]] },
+        { name: '차지 크래시', learned: 70, levels: [[20, 70]] }
+      ]
+    }
+
+    expect(ratesOf(before, after).skills.map(({ name }) => name)).toEqual(['차지 크래시', '발도'])
+  })
+
+  it('채택률은 날짜마다 가장 높게 찍힌 레벨의 절반 이상을 찍은 캐릭터만 센다', () => {
+    const sample = { ...emptySkillStats, computedAt: '2026-12-09T15:00:00.000Z', sampleSize: 200 }
+    const before: SkillStats = {
+      ...sample,
+      skills: [
+        {
+          name: '발도',
+          learned: 200,
+          levels: [
+            [1, 100],
+            [9, 20],
+            [20, 80]
+          ]
+        }
+      ]
+    }
+    const after: SkillStats = {
+      ...sample,
+      skills: [
+        {
+          name: '발도',
+          learned: 200,
+          levels: [
+            [5, 50],
+            [10, 150]
+          ]
+        }
+      ]
+    }
+
+    const [row] = ratesOf(before, after).skills
+
+    expect([row?.before, row?.after]).toEqual([40, 100])
   })
 
   it('증감은 소수 첫째 자리로 보이는 두 채택률의 차다', () => {
