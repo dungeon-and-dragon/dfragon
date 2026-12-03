@@ -1,0 +1,57 @@
+import type { SkillWindowCatalog } from '#entities/catalog'
+import { storySkillWindowCatalog } from '#pages/character/api/character.fixture'
+import type { SkillRates } from './useSkillRates'
+
+// 스킬 이름은 캐릭터 상세 fixture(眞 이단심판관)가 배운 스킬이고, 레벨과 계수, 쿨타임, 레벨별 SP는 합성 값이다. 정렬을
+// 확인하도록 행은 습득 레벨 순이 아니고 쿨타임이 없는 행을 맨 앞에 둔다.
+export const skillRatesFixture: SkillRates = {
+  version: 'fixture',
+  weapon: '낫',
+  rows: [
+    {
+      skillId: 'synthetic-beheading',
+      name: '참수',
+      requiredLevel: 45,
+      learnedLevel: 38,
+      level: 38,
+      coefficient: 412_000,
+      cooldown: null,
+      perCooldown: null
+    },
+    {
+      skillId: 'synthetic-baptism-flame',
+      name: '세례의 불길',
+      requiredLevel: 35,
+      learnedLevel: 3,
+      level: 5,
+      coefficient: 268_000,
+      cooldown: 12,
+      perCooldown: 22_333
+    },
+    {
+      skillId: 'synthetic-sacred-fire',
+      name: '성화',
+      requiredLevel: 25,
+      learnedLevel: 10,
+      level: 12,
+      coefficient: 52_000,
+      cooldown: 7.5,
+      perCooldown: 6_933
+    }
+  ]
+}
+
+const { skills } = storySkillWindowCatalog.job
+
+// 성화는 레벨별 SP가 없는 스킬로 둔다.
+export const skillRatesCatalogFixture: SkillWindowCatalog = {
+  ...storySkillWindowCatalog,
+  job: {
+    ...storySkillWindowCatalog.job,
+    skills: {
+      ...skills,
+      3: { ...skills[3]!, sp: [200, 100] },
+      4: { ...skills[4]!, sp: [60] }
+    }
+  }
+}
