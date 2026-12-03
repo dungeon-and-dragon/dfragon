@@ -35,9 +35,9 @@ const BALDO = {
 } as const
 
 describe('skillAdoptionOf', () => {
-  it('채택률은 표본, 개화와 강화 비율은 그 스킬을 배운 캐릭터로 나눈다', () => {
+  it('채택률은 가장 높게 찍힌 레벨의 절반 이상을 찍은 캐릭터를 표본으로, 개화와 강화 비율은 그 스킬을 배운 캐릭터로 나눈다', () => {
     expect(skillAdoptionOf(statsOf(), BALDO)).toEqual({
-      adoption: 0.5,
+      adoption: 0.25,
       levels: {
         rates: Array.from({ length: 20 }, (_, index) => {
           const level = index + 1
@@ -115,7 +115,25 @@ describe('skillAdoptionOf', () => {
 
   it('표본이 20명 미만이면 수치를 두지 않는다', () => {
     expect(skillAdoptionOf(statsOf({ sampleSize: 19 }), BALDO)).toBeNull()
-    expect(skillAdoptionOf(statsOf({ sampleSize: 20 }), BALDO)?.adoption).toBe(1)
+    expect(skillAdoptionOf(statsOf({ sampleSize: 20 }), BALDO)?.adoption).toBe(0.5)
+  })
+
+  it('가장 높게 찍힌 레벨의 절반보다 낮은 레벨은 내려 세지 않고 채택에서 뺀다', () => {
+    const stats = statsOf({
+      skills: [
+        {
+          name: '발도',
+          learned: 40,
+          levels: [
+            [10, 10],
+            [11, 10],
+            [21, 20]
+          ]
+        }
+      ]
+    })
+
+    expect(skillAdoptionOf(stats, BALDO)?.adoption).toBe(0.75)
   })
 
   it('응답에 없는 스킬은 채택률 0만 두고 레벨, 개화, 강화를 두지 않는다', () => {

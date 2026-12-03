@@ -1,5 +1,5 @@
 import type { SkillIconImage, SkillWindow } from '#entities/catalog'
-import { SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
+import { adoptedCountOf, SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
 import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
 import patchHiddenSkills from './patch-hidden-skills.json'
 import { shareOf } from './set-stats-bars'
@@ -104,8 +104,10 @@ function skillRowsOf(
   const rows = names.map((name) => {
     const beforeSkill = beforeByName.get(name)
     const afterSkill = afterByName.get(name)
-    const beforeShare = shownShare(beforeSkill?.learned ?? 0, before.sampleSize)
-    const afterShare = shownShare(afterSkill?.learned ?? 0, after.sampleSize)
+    const beforeAdopted = beforeSkill !== undefined ? adoptedCountOf(beforeSkill.levels) : 0
+    const afterAdopted = afterSkill !== undefined ? adoptedCountOf(afterSkill.levels) : 0
+    const beforeShare = shownShare(beforeAdopted, before.sampleSize)
+    const afterShare = shownShare(afterAdopted, after.sampleSize)
     const change = pointChangeOf(afterShare - beforeShare)
     const beforeLevel = beforeSkill !== undefined ? mostPickedLevel(beforeSkill.levels) : null
     const afterLevel = afterSkill !== undefined ? mostPickedLevel(afterSkill.levels) : null
