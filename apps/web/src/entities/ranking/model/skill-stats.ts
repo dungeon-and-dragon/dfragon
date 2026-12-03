@@ -36,6 +36,18 @@ export type SkillStatsJob = Readonly<{
 // 저장소 소유자가 계획 승인 때 받아들인 기본값이다(구현 문서 11). 표본이 이보다 적으면 수치를 숨긴다.
 export const SKILL_STATS_MIN_SAMPLE = 20
 
+type SkillLevels = SkillStats['skills'][number]['levels']
+
+// 선행으로 낮게만 찍은 스킬은 채택으로 보지 않는다. 표본에서 가장 높게 찍힌 레벨의 절반 이상을 찍은 캐릭터만 센다
+// (저장소 소유자 결정 2026-12-03).
+export function adoptedCountOf(levels: SkillLevels): number {
+  const highestLevel = Math.max(0, ...levels.map(([level]) => level))
+
+  return levels
+    .filter(([level]) => level * 2 >= highestLevel)
+    .reduce((sum, [, levelCount]) => sum + levelCount, 0)
+}
+
 export type SkillUpgradeRates = readonly [number, number]
 export type SkillEvolutionRates = Readonly<{
   names: readonly [string, string]
@@ -68,8 +80,6 @@ export type SkillAdoptionTarget = Readonly<{
   evolutionNames: readonly [string, string] | null
   hasEnhancement: boolean
 }>
-
-type SkillLevels = SkillStats['skills'][number]['levels']
 
 // 장비 옵션으로 마스터 레벨을 넘긴 캐릭터도 잘리지 않게 표본과 이 캐릭터의 가장 높은 레벨까지 칸을 둔다.
 function levelDistributionOf(
@@ -125,7 +135,7 @@ export function skillAdoptionOf(
       ? { names: evolutionNames, rates: upgradeRates(stats.evolutions, name, learned) }
       : null
   const enhancement = hasEnhancement ? upgradeRates(stats.enhancements, name, learned) : null
-  const adoption = learned / sampleSize
+  const adoption = adoptedCountOf(levels) / sampleSize
   const levelDistribution = levelDistributionOf(levels, learned, { level, maxLevel })
 
   return {
