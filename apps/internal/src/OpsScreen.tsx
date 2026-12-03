@@ -11,6 +11,7 @@ import { LabItemDetailPanel } from '#ops-components/LabItemDetailPanel'
 import { LabItemPanel } from '#ops-components/LabItemPanel'
 import { OpsHeader } from '#ops-components/OpsHeader'
 import { panelClasses } from '#ops-components/panel-classes'
+import { PatchSkillPanel } from '#ops-components/PatchSkillPanel'
 import { QueuePanel } from '#ops-components/QueuePanel'
 import { RunHistory } from '#ops-components/RunHistory'
 import { useJobs } from './ops-queries'
@@ -94,6 +95,17 @@ function LabCandidatesContent(): React.JSX.Element {
   )
 }
 
+function PageContent({ page }: { page: OpsPageId }): React.JSX.Element {
+  switch (page) {
+    case 'lab-candidates':
+      return <LabCandidatesContent />
+    case 'patch-skills':
+      return <PatchSkillPanel />
+    case 'ops':
+      return <OperationsContent />
+  }
+}
+
 export function OpsScreen({ page }: { page: OpsPageId }): React.JSX.Element {
   const queryClient = useQueryClient()
   const jobs = useJobs()
@@ -112,7 +124,7 @@ export function OpsScreen({ page }: { page: OpsPageId }): React.JSX.Element {
         onRefresh={handleRefresh}
       />
       <main className="page page-wide screen">
-        {page === 'lab-candidates' ? <LabCandidatesContent /> : <OperationsContent />}
+        <PageContent page={page} />
       </main>
     </div>
   )

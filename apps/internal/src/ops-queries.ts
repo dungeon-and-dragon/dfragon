@@ -11,7 +11,9 @@ import type {
   LabCandidateQuery,
   LabCurrencyDraft,
   LabItemDetailDraft,
-  OpsClient
+  OpsClient,
+  PatchSkillQuery,
+  PatchSkillVisibilityChange
 } from '#ops-api/ops-client'
 import type { LabItemGroup } from '#ops-api/ops-schemas'
 
@@ -27,6 +29,7 @@ const LAB_CURRENCIES_KEY = ['lab-currencies'] as const
 const LAB_ITEM_DETAILS_KEY = ['lab-item-details'] as const
 const LAB_CANDIDATES_KEY = ['lab-candidates'] as const
 const LAB_CANDIDATE_EXCLUSIONS_KEY = [...LAB_CANDIDATES_KEY, 'exclusions'] as const
+const PATCH_SKILLS_KEY = ['patch-skills'] as const
 
 export const OpsClientContext = createContext<OpsClient | null>(null)
 
@@ -325,4 +328,27 @@ export function useRefreshLabCandidatesAfterRun(runId: number | null | undefined
       queryClient.invalidateQueries({ queryKey: LAB_CANDIDATES_KEY })
     }
   }, [runId, queryClient])
+}
+
+export function usePatchSkills(query: PatchSkillQuery) {
+  const client = useOpsClient()
+
+  return useQuery({
+    queryKey: [...PATCH_SKILLS_KEY, query],
+    queryFn: () => client.readPatchSkills(query)
+  })
+}
+
+export function useSetPatchSkillVisibility(): UseMutationResult<
+  void,
+  Error,
+  PatchSkillVisibilityChange
+> {
+  const client = useOpsClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: client.setPatchSkillVisibility,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PATCH_SKILLS_KEY })
+  })
 }
