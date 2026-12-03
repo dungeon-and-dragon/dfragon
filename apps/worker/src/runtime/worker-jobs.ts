@@ -63,10 +63,12 @@ import {
   createSkillStyleRefetchJob,
   StatsJobService,
   createCharacterStatsJob,
+  createEquipmentAdoptionPatchRefreshJob,
   createEquipmentAdoptionSnapshotJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
   createSkillAdoptionJob,
+  createSkillAdoptionPatchRefreshJob,
   createSkillAdoptionSnapshotJob
 } from '#application/ranking-stats/index.js'
 import {
@@ -208,7 +210,9 @@ export function createWorkerJobs(
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),
+    createSkillAdoptionPatchRefreshJob(statsService),
     createEquipmentAdoptionSnapshotJob(equipmentAdoptionService),
+    createEquipmentAdoptionPatchRefreshJob(equipmentAdoptionService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createScoreCalculationJob(scoreService, scoreSchedule),
