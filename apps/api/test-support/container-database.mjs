@@ -1219,9 +1219,9 @@ try {
     ].join('; ')
   )
 
-  // 클리어 수집, 명성 갱신, 비활성 재확인, 아이템 사전 채우기, 스킬 스타일 수집 job은 정지해 두어 보충 실행으로 Neople을 부르지 않는다. 다시 등록해도 정지 시각은 남는다.
+  // 클리어 수집, 명성 갱신, 비활성 재확인, 아이템 사전 채우기, 스킬 스타일 수집, 다시 받기 job은 정지해 두어 보충 실행으로 Neople을 부르지 않는다. 다시 등록해도 정지 시각은 남는다.
   await psql(
-    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('content-clear-collection', 'probe', '{}', 0, now(), now()), ('character-fame-refresh', 'probe', '{}', 0, now(), now()), ('inactive-character-recheck', 'probe', '{}', 0, now(), now()), ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('skill-style-collection', 'probe', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('content-clear-collection', 'probe', '{}', 0, now(), now()), ('character-fame-refresh', 'probe', '{}', 0, now(), now()), ('inactive-character-recheck', 'probe', '{}', 0, now(), now()), ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('skill-style-collection', 'probe', '{}', 0, now(), now()), ('skill-style-refetch', 'probe', '{}', 0, now(), now())"
   )
 
   // 앞 단계의 모험단 조회가 넣은 동기화 요청은 batch key가 없어 처리되지 않으므로 지운다.
@@ -1280,7 +1280,7 @@ try {
         "SELECT string_agg(name || ':' || schedule || ':' || (next_run_at > now()) || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs"
       )
     ).stdout.trim(),
-    'auction-price-refresh:*/10 * * * *:true:object:false,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,content-clear-live-collection:0 0 * * *:true:object:false,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 * * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:0 * * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,score-calculation:0 22 * * 3:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-style-collection:0 0 * * 5:true:object:true'
+    'auction-price-refresh:*/10 * * * *:true:object:false,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,content-clear-live-collection:0 0 * * *:true:object:false,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 * * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:0 * * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,score-calculation:0 22 * * 3:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-style-collection:0 0 * * 5:true:object:true,skill-style-refetch:0 * * * *:true:object:true'
   )
   assert.equal(
     (

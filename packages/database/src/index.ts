@@ -379,7 +379,10 @@ export {
   readSkillStyleChainBackfillPage,
   recordCharacterSkillStyle
 } from './skill-style.js'
-export { readSampleCharactersWithoutSkillStyle } from './skill-style-sample.js'
+export {
+  readSampleCharactersWithoutSkillStyle,
+  readSkillStyleRefetchTargets
+} from './skill-style-sample.js'
 export type { SkillStyleSampleCharacter, SkillStyleSampleJob } from './skill-style-sample.js'
 export type {
   CharacterSkillStyleInput,
