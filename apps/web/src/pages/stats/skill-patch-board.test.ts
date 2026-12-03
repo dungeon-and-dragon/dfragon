@@ -34,17 +34,20 @@ function ratesOf(before: SkillStats, after: SkillStats, hiddenNames = ONLY_SKILL
 }
 
 describe('스킬 채택률 표', () => {
-  it('증감의 절댓값이 큰 순서로, 같으면 패치 후 채택률이 높은 순서로 놓는다', () => {
+  it('패치 후 채택률이 낮은 순서로, 같으면 패치 전 채택률이 낮은 순서로 놓는다', () => {
     const { skills } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
-    const names = skills.map(({ name }) => name)
 
-    expect(names.slice(0, 4)).toEqual(['맹룡단공참', '크리티컬 히트', '환영검무', '발도'])
-    expect(names.slice(-2)).toEqual(['도약', '차지 크래시'])
-    expect(skills.slice(0, 4).map(({ before, after, change }) => [before, after, change])).toEqual([
-      [75, 0, { points: -75, trend: 'down' }],
-      [10, 50, { points: 40, trend: 'up' }],
-      [0, 25, { points: 25, trend: 'up' }],
-      [90, 75, { points: -15, trend: 'down' }]
+    expect(skills.slice(0, 6).map(({ name, before, after }) => [name, before, after])).toEqual([
+      ['맹룡단공참', 75, 0],
+      ['환영검무', 0, 25],
+      ['크리티컬 히트', 10, 50],
+      ['차지 크래시', 75, 75],
+      ['발도', 90, 75],
+      ['도약', 95, 95]
+    ])
+    expect(skills.slice(0, 2).map(({ change }) => change)).toEqual([
+      { points: -75, trend: 'down' },
+      { points: 25, trend: 'up' }
     ])
   })
 
@@ -106,8 +109,8 @@ describe('스킬 채택률 표', () => {
     const { skills } = ratesOf(stats, stats)
 
     expect(skills.map(({ name, requiredLevel }) => [name, requiredLevel])).toEqual([
-      ['발도', 25],
-      ['컨버전', null]
+      ['컨버전', null],
+      ['발도', 25]
     ])
   })
 

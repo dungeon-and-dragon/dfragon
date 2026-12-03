@@ -123,7 +123,7 @@ function stateText(): string | null | undefined {
   return container.querySelector('p.state')?.textContent
 }
 
-it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감, 레벨을 변화가 큰 순서로 보인다', async () => {
+it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감, 레벨을 패치 후 채택률이 낮은 순서로 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -133,12 +133,12 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   expect(skillSearches()).toEqual(
     [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
   )
-  expect(tableRows().slice(0, 3)).toEqual([
+  expect(tableRows().slice(0, 4)).toEqual([
     ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p', '20'],
     ['35환영검무', '', '0.0%', '25.0%', '+25.0%p', '20'],
+    ['25차지 크래시', '', '75.0%', '75.0%', '0.0%p', '20'],
     ['25발도', '', '90.0%', '75.0%', '-15.0%p', '20 → 13']
   ])
-  expect(tableRows().at(-1)).toEqual(['25차지 크래시', '', '75.0%', '75.0%', '0.0%p', '20'])
   const names = tableRows().map(([name]) => name)
   expect(
     ['스킬 체인', '크리티컬 히트', '백스텝 강화', '도약', '류심'].filter((hiddenName) =>
