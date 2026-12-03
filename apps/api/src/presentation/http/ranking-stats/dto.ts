@@ -190,6 +190,11 @@ export const skillStatsQuery = z
 
 export type SkillStatsQuery = z.infer<typeof skillStatsQuery>
 
+export const patchSkillVisibilityQuery = z.object({
+  jobId: z.string().min(1),
+  jobGrowId: z.string().min(1)
+})
+
 export type FameRankingResponse = {
   characters: (CharacterRow & {
     equipmentSet: CharacterEquipmentSet | null

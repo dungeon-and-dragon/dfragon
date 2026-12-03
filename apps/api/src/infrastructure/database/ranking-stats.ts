@@ -6,6 +6,7 @@ import {
   type ItemAdoption,
   type JobSkillAdoptionQuery,
   type JobSkillAdoptionSnapshot,
+  type PatchSkillGrow,
   type SetAdoption,
   type SetAdoptionQuery,
   type SkillAdoptionDateQuery,
@@ -16,10 +17,12 @@ import {
   readItemAdoption,
   readItemAdoptionDateSnapshot,
   readJobSkillAdoptionSnapshot,
+  readPatchSkillVisibility,
   readSetAdoption,
   readSetAdoptionDateSnapshot,
   readSkillAdoptionDateSnapshot
 } from '@dfragon/database'
+import type { PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 import type { RankingStatsRepository } from '#application/ranking-stats/repository.js'
 
 export class DatabaseRankingStatsRepository implements RankingStatsRepository {
@@ -67,5 +70,9 @@ export class DatabaseRankingStatsRepository implements RankingStatsRepository {
 
   readItemAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<ItemAdoption> {
     return readItemAdoptionDateSnapshot(this.client, query)
+  }
+
+  readPatchSkillVisibility(grow: PatchSkillGrow): Promise<PatchSkillVisibility> {
+    return readPatchSkillVisibility(this.client, grow)
   }
 }

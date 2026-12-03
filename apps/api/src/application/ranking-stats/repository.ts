@@ -5,11 +5,13 @@ import type {
   ItemAdoption,
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
+  PatchSkillGrow,
   SetAdoption,
   SetAdoptionQuery,
   SkillAdoptionDateQuery,
   RankedStoredCharacter
 } from '@dfragon/database'
+import type { PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 
 export interface RankingStatsRepository {
   readFameRanking(
@@ -27,4 +29,5 @@ export interface RankingStatsRepository {
   readItemAdoption(query: SetAdoptionQuery): Promise<ItemAdoption>
   readSetAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<SetAdoption>
   readItemAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<ItemAdoption>
+  readPatchSkillVisibility(grow: PatchSkillGrow): Promise<PatchSkillVisibility>
 }
