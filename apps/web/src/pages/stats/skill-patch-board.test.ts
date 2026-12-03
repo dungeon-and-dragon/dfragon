@@ -18,6 +18,9 @@ const skillWindow: SkillWindow = skillWindowByPicks(
 )!
 
 const SWORDMAN = RANKING_JOBS.find((job) => job.name === '귀검사(남)')!
+const growIdOf = (name: string) => SWORDMAN.grows.find((grow) => grow.name === name)!.jobGrowId
+const SOULBRINGER_GROW_ID = growIdOf('소울브링어')
+const WEAPON_MASTER_GROW_ID = growIdOf('웨펀마스터')
 const NO_SHARED: ReadonlySet<string> = new Set()
 const ONLY_SKILL_CHAIN: PatchHiddenSkills = {
   names: new Set(['스킬 체인']),
@@ -156,6 +159,47 @@ describe('스킬 채택률 표', () => {
     expect(levelsOf('발도')).toEqual({ before: 20, after: 13 })
   })
 
+  it('레벨은 채택으로 센 캐릭터가 가장 많이 찍은 레벨이라, 1레벨만 찍은 캐릭터가 더 많아도 실제로 쓰는 레벨을 둔다', () => {
+    const sample = { ...emptySkillStats, computedAt: '2026-12-03T07:30:00.000Z', sampleSize: 100 }
+    const stats: SkillStats = {
+      ...sample,
+      skills: [
+        {
+          name: '맹룡단공참',
+          learned: 100,
+          levels: [
+            [1, 60],
+            [30, 10],
+            [41, 30]
+          ]
+        }
+      ]
+    }
+
+    expect(ratesOf(stats, stats).skills[0]?.levels).toEqual({ before: 41, after: 41 })
+  })
+
+  it('공용 스킬은 채택한 캐릭터가 올린 레벨이 있어도 배운 캐릭터가 두 날짜 모두 1레벨을 가장 많이 찍었으면 뺀다', () => {
+    const sample = { ...emptySkillStats, computedAt: '2026-12-03T07:30:00.000Z', sampleSize: 100 }
+    const stats: SkillStats = {
+      ...sample,
+      skills: [
+        {
+          name: '열파참',
+          learned: 100,
+          levels: [
+            [1, 90],
+            [20, 10]
+          ]
+        }
+      ]
+    }
+
+    const { skills } = ratesOf(stats, stats, { names: new Set(), sharedNames: new Set(['열파참']) })
+
+    expect(skills).toEqual([])
+  })
+
   it('패치 후 채택률이 같으면 패치 전 채택률이 낮은 스킬을 앞에 놓는다', () => {
     const sample = { ...emptySkillStats, computedAt: '2026-12-09T15:00:00.000Z', sampleSize: 100 }
     const before: SkillStats = {
@@ -231,7 +275,7 @@ describe('스킬 채택률 표', () => {
 
 describe('표에서 숨길 스킬', () => {
   it('귀검사(남)는 스킬 체인, 패시브, 자버프, 공격력이 없는 액티브와 습득 레벨, 최대 레벨이 모두 50 미만인 액티브를 숨기고 나머지 공격 스킬은 남긴다', () => {
-    const hidden = patchHiddenSkillsOf(SWORDMAN.jobId)
+    const hidden = patchHiddenSkillsOf(SWORDMAN.jobId, WEAPON_MASTER_GROW_ID)
 
     expect(
       [
@@ -252,8 +296,49 @@ describe('표에서 숨길 스킬', () => {
     ).toEqual([])
   })
 
+  it('귀검사(남) 소울브링어는 고어 크로스도 숨기고, 다른 전직이나 같은 전직 id의 다른 직업은 남긴다', () => {
+    expect(patchHiddenSkillsOf(SWORDMAN.jobId, SOULBRINGER_GROW_ID)).toContain('고어 크로스')
+    expect(patchHiddenSkillsOf(SWORDMAN.jobId, WEAPON_MASTER_GROW_ID)).not.toContain('고어 크로스')
+    expect(patchHiddenSkillsOf('other-job', SOULBRINGER_GROW_ID)).not.toContain('고어 크로스')
+  })
+
+  it('다크나이트는 광검 사용 가능도 숨긴다', () => {
+    const darkKnight = RANKING_JOBS.find((job) => job.name === '다크나이트')!
+
+    expect(patchHiddenSkillsOf(darkKnight.jobId, darkKnight.grows[0]!.jobGrowId)).toContain(
+      '광검 사용 가능'
+    )
+  })
+
+  it('브레이커는 와이드 클리브, 앵커 킥 같은 소유자가 고른 스킬도 숨긴다', () => {
+    const knight = RANKING_JOBS.find((job) => job.name === '제국기사')!
+    const hidden = patchHiddenSkillsOf(knight.jobId, knight.grows[0]!.jobGrowId)
+
+    expect(
+      [
+        '와이드 클리브',
+        '앵커 킥',
+        '캐넌 킥',
+        '포인트 쓰러스트',
+        '퀵 바이섹션',
+        '러프 보딩',
+        '선체 파괴'
+      ].filter((name) => !hidden.has(name))
+    ).toEqual([])
+  })
+
+  it('크리에이터는 Neople이 패시브로 주는 게이지 공격 스킬을 남기고 패시브는 숨긴다', () => {
+    const creator = RANKING_JOBS.find((job) => job.name === '크리에이터')!
+    const hidden = patchHiddenSkillsOf(creator.jobId, creator.grows[0]!.jobGrowId)
+
+    expect(
+      ['운석 낙하', '파이어월', '아이스 스톤', '윈드 프레스'].filter((name) => hidden.has(name))
+    ).toEqual([])
+    expect(hidden).toContain('기본기 숙련')
+  })
+
   it('목록에 없는 직업은 스킬 체인만 숨긴다', () => {
-    expect(patchHiddenSkillsOf('unknown-job')).toEqual(new Set(['스킬 체인']))
+    expect(patchHiddenSkillsOf('unknown-job', 'unknown-grow')).toEqual(new Set(['스킬 체인']))
   })
 })
 

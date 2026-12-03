@@ -90,7 +90,7 @@ function viewResult(
   before: LoadedResult<SkillStats>,
   after: LoadedResult<SkillStats>,
   catalog: LoadedResult<SkillWindowCatalog | null>,
-  job: Readonly<{ jobId: string; jobGrowName: string }>
+  job: Readonly<{ jobId: string; jobGrowId: string; jobGrowName: string }>
 ): LoadedResult<PatchView> {
   for (const result of [before, after, catalog]) {
     if (result.status === 'error') {
@@ -107,7 +107,7 @@ function viewResult(
     return { status: 'error', message: SKILL_FAILED }
   }
 
-  const hiddenNames = patchHiddenSkillsOf(job.jobId)
+  const hiddenNames = patchHiddenSkillsOf(job.jobId, job.jobGrowId)
   const sharedNames = sharedSkillNamesOf(catalog.value)
   const hidden = { names: hiddenNames, sharedNames }
   const board = skillPatchBoardOf(before.value, after.value, skillWindow, hidden)
@@ -462,6 +462,7 @@ export function SkillPatchScreen({
   const catalog = useSkillWindowCatalog(grow.job.name)
   const result = viewResult(before, after, catalog, {
     jobId: grow.statsJob.jobId,
+    jobGrowId: grow.statsJob.jobGrowId,
     jobGrowName: grow.grow.name
   })
   const [view, setView] = useState<PatchViewKind>('skill')
