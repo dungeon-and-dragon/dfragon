@@ -254,10 +254,10 @@ it('장비 시뮬레이터는 마지막 탭 바로 오른쪽에서 시뮬레이�
 it('캐릭터 탭 바에는 스킬 퍼쿨 화면으로 가는 링크가 없다', async () => {
   await renderLoaded(detailOf())
 
-  expect(
-    container.querySelector('[role="tablist"]')?.nextElementSibling?.nextElementSibling
-  ).toBeNull()
   expect(container.querySelector('a[href$="/skill-rates"]')).toBeNull()
+  expect([...container.querySelectorAll('a')].map((link) => link.textContent)).not.toContain(
+    '스킬 퍼쿨'
+  )
 })
 
 it('버퍼 요약은 점수 라벨이 버프 점수이고 버퍼 색이며, 근사값은 표처럼 ≈를 붙인다', async () => {
