@@ -116,7 +116,7 @@ export function createEquipmentAdoptionSnapshotJob(service: EquipmentAdoptionSna
   return defineJob({
     name: 'equipment-adoption-snapshot',
     displayName: '장비 채택률 날짜 저장',
-    description: `전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 장비, 서약, 묵언의 진의 채택 수를 섹션 이력에서 계산해 snapshotDate 날짜로 저장합니다. observedBefore를 주면 그보다 이르게 받은 섹션만 쓰고, refetchedFrom을 주면 그보다 이르게 점수를 계산했거나 명성, 점수가 낮아져 섹션 이력이 멈춘 캐릭터를 뺍니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.`,
+    description: `전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 장비, 서약, 묵언의 진의 채택 수를 섹션 이력에서 계산해 snapshotDate 날짜로 저장합니다. observedBefore를 주면 그보다 이르게 받은 섹션만 쓰고, refetchedFrom을 주면 그 뒤에 상세나 장비를 다시 받지 않았거나 명성이 낮아져 섹션 이력이 멈춘 캐릭터를 뺍니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.`,
     argsSchema: equipmentAdoptionSnapshotArgs,
     delayMinutes: EQUIPMENT_ADOPTION_SNAPSHOT_DELAY_MINUTES,
     neopleApi: null,
@@ -132,12 +132,12 @@ export function createEquipmentAdoptionSnapshotJob(service: EquipmentAdoptionSna
   })
 }
 
-// 운영의 패치 전 날짜 저장(2026-12-02)은 3분 57초 걸렸다. 패치 뒤 점수를 계산한 캐릭터만 세므로 그보다 길지 않다.
+// 운영의 패치 전 날짜 저장(2026-12-02)은 3분 57초 걸렸다. 패치 뒤 다시 받은 캐릭터만 세므로 그보다 길지 않다.
 export function createEquipmentAdoptionPatchRefreshJob(service: EquipmentAdoptionSnapshotService) {
   return defineJob({
     name: 'equipment-adoption-patch-refresh',
     displayName: '패치 뒤 장비 채택률 갱신',
-    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 장비, 서약, 묵언의 진의 채택 수를 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 점수를 계산한 캐릭터로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다. 명성, 점수가 낮아져 섹션 이력이 멈춘 캐릭터는 뺍니다.`,
+    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 장비, 서약, 묵언의 진의 채택 수를 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 상세나 장비를 다시 받은 캐릭터로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다. 명성이 낮아져 섹션 이력이 멈춘 캐릭터는 뺍니다.`,
     schedule: HOURLY_AT_HALF_PAST,
     argsSchema: z.strictObject({}),
     delayMinutes: EQUIPMENT_ADOPTION_SNAPSHOT_DELAY_MINUTES,

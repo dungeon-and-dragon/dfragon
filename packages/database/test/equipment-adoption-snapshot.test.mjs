@@ -160,28 +160,39 @@ test('observedBefore 전에 받은 섹션이 없는 캐릭터는 빈 섹션으�
   assert.deepEqual(before, [{ ...character('late'), sections: {} }])
 })
 
-test('표본은 비활성 캐릭터를 빼고, refetchedFrom을 주면 그보다 이르게 점수를 계산한 캐릭터도 뺀다', {
+test('표본은 비활성 캐릭터를 빼고, refetchedFrom을 주면 그 뒤에 다시 받지 않은 캐릭터도 뺀다', {
   skip: port === undefined
 }, async (t) => {
   const client = await migratedDatabase(t, 'equipment_adoption_sample')
+  const beforePatch = new Date('2026-12-03T04:59:59.999+09:00')
 
-  await addCharacter(client, 'refetched', 250003)
-  await addCharacter(client, 'refetched-at-patch', 250002)
+  await addCharacter(client, 'refetched', 250004)
+  await addCharacter(client, 'refetched-at-patch', 250003)
+  await addCharacter(client, 'unchanged-after-patch', 250002)
   await addCharacter(client, 'stale', 250001)
-  await addCharacter(client, 'unscored', 250000)
+  await addCharacter(client, 'unfetched', 250000)
   await addCharacter(client, 'inactive', 260000)
   await recordCharacterInactive(client, character('inactive'), patchedAt)
-  await recordScoreCalculatedAt(client, 'refetched', new Date('2026-12-09T22:00:00+09:00'))
-  await recordScoreCalculatedAt(client, 'refetched-at-patch', patchedAt)
-  await recordScoreCalculatedAt(client, 'stale', new Date('2026-12-03T04:59:59.999+09:00'))
+  await recordSections(client, 'refetched', new Date('2026-12-09T22:00:00+09:00'), sectionsOf('a'))
+  await recordSections(client, 'refetched-at-patch', patchedAt, sectionsOf('a'))
+  // 같은 내용을 패치 뒤에 다시 받으면 섹션 이력은 쌓이지 않고 기본 정보 이력의 확인 시각만 옮겨 간다.
+  await recordSections(client, 'unchanged-after-patch', beforePatch, sectionsOf('a'))
+  await recordSections(client, 'unchanged-after-patch', patchedAt, sectionsOf('a'))
+  await recordSections(client, 'stale', beforePatch, sectionsOf('a'))
 
   const ids = ({ characters }) => characters.map(({ characterId }) => characterId).toSorted()
   const all = await readEquipmentAdoptionSample(client, job)
   const refetched = await readEquipmentAdoptionSample(client, job, { refetchedFrom: patchedAt })
 
-  assert.deepEqual(ids(all), ['refetched', 'refetched-at-patch', 'stale', 'unscored'])
+  assert.deepEqual(ids(all), [
+    'refetched',
+    'refetched-at-patch',
+    'stale',
+    'unchanged-after-patch',
+    'unfetched'
+  ])
   assert.equal(all.minFame, 250000)
-  assert.deepEqual(ids(refetched), ['refetched', 'refetched-at-patch'])
+  assert.deepEqual(ids(refetched), ['refetched', 'refetched-at-patch', 'unchanged-after-patch'])
   assert.equal(refetched.minFame, 250000)
 })
 
@@ -203,7 +214,7 @@ test('표본은 topCount를 주면 전직의 명성 상위 그 수까지만 넣�
   assert.deepEqual(ids(all), ['first', 'second', 'third'])
 })
 
-test('refetchedFrom을 주면 명성이나 점수가 최신 이력보다 낮아져 섹션 이력이 멈춘 캐릭터도 뺀다', {
+test('refetchedFrom을 주면 명성이 최신 이력보다 낮아져 섹션 이력이 멈춘 캐릭터는 빼고, 점수 없이 다시 받아 섹션을 남긴 캐릭터는 점수가 낮아졌어도 남긴다', {
   skip: port === undefined
 }, async (t) => {
   const client = await migratedDatabase(t, 'equipment_adoption_sample_lowered')
@@ -224,7 +235,15 @@ test('refetchedFrom을 주면 명성이나 점수가 최신 이력보다 낮아�
   for (const [characterId, fame, recordedFame, recordedScore] of characters) {
     await addCharacter(client, characterId, fame)
     await recordHistory(client, characterId, recordedFame, recordedScore)
-    await recordScoreCalculatedAt(client, characterId, afterPatch)
+    await recordScoreCalculatedAt(client, characterId, new Date('2026-12-02T00:00:00Z'))
+    // 패치 뒤 장비 다시 받기처럼 점수 없이 다시 받는다. 명성이 낮아졌으면 확인 시각만 옮기고 섹션은 남기지 않는다.
+    await recordCharacterHistory(client, {
+      ...character(characterId),
+      observedAt: afterPatch,
+      basic: basic(characterId, fame),
+      sections: sectionsOf('post'),
+      score: null
+    })
   }
 
   const ids = ({ characters }) => characters.map(({ characterId }) => characterId).toSorted()
@@ -232,7 +251,7 @@ test('refetchedFrom을 주면 명성이나 점수가 최신 이력보다 낮아�
   const refetched = await readEquipmentAdoptionSample(client, job, { refetchedFrom: patchedAt })
 
   assert.deepEqual(ids(all), ['fame-lowered', 'kept', 'other-engine', 'score-lowered'])
-  assert.deepEqual(ids(refetched), ['kept', 'other-engine'])
+  assert.deepEqual(ids(refetched), ['kept', 'other-engine', 'score-lowered'])
 })
 
 test('같은 날짜로 다시 저장하면 그 날짜의 행만 새 값으로 바꾸고 다른 날짜는 그대로 둔다', {

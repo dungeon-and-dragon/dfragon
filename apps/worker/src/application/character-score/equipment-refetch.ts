@@ -1,28 +1,151 @@
-import { z } from 'zod'
+import type { CharacterIdentity } from '@dfragon/server-core/domain/character-detail/index.js'
+import { stripCharacterHeader } from '@dfragon/server-core/domain/character-history/index.js'
 import { PATCH_SAMPLE_TOP_COUNT } from '@dfragon/lib'
-import { defineJob, LAST_PATCH_STARTED_AT, NEOPLE_APIS } from '#application/jobs/index.js'
-import type { ScoreCalculationService } from './calculation-job.js'
+import { z } from 'zod'
+import { defineJob, fetchGroupWithRetry, NEOPLE_APIS } from '#application/jobs/index.js'
+import type { EquipmentPayloads, EquipmentRefetchPorts, FetchedEquipment } from './ports.js'
+import type { EquipmentRefetchRepository } from './repository.js'
 
-// 스킬 스타일 다시 받기와 같은 상위 표본을 같은 한도로 1시간마다 나눠 받는다.
-export const EQUIPMENT_REFETCH_LIMIT = 2500
+// 장비 채택률이 쓰는 네 섹션이다. 기본 정보는 섹션 응답의 캐릭터 헤더로 대신한다.
+const REQUESTS_PER_CHARACTER = 4
 
-export function createEquipmentRefetchJob(service: ScoreCalculationService) {
+export type EquipmentRefetchSummary = {
+  characters: number
+  saved: number
+  skipped: number
+  failed: number
+  requests: number
+}
+
+type SaveOutcome = 'saved' | 'skipped' | 'failed'
+
+function sectionBodiesOf({ basic, equipment, avatar, creature, oath }: EquipmentPayloads) {
+  const equipmentBody = stripCharacterHeader(basic, equipment)
+  const avatarBody = stripCharacterHeader(basic, avatar)
+  const creatureBody = stripCharacterHeader(basic, creature)
+  const oathBody = stripCharacterHeader(basic, oath)
+
+  return { equipment: equipmentBody, avatar: avatarBody, creature: creatureBody, oath: oathBody }
+}
+
+export class EquipmentRefetchService {
+  constructor(
+    private readonly repository: EquipmentRefetchRepository,
+    private readonly ports: EquipmentRefetchPorts
+  ) {}
+
+  async refetch(
+    options: { topCount: number },
+    reportProgress: (done: number, total: number) => void
+  ): Promise<EquipmentRefetchSummary> {
+    const { fetchEquipment, readConcurrency, now, pause, report } = this.ports
+    const targets = await this.repository.readTargets(options)
+    const summary = { characters: targets.length, saved: 0, skipped: 0, failed: 0, requests: 0 }
+    let done = 0
+
+    reportProgress(0, targets.length)
+
+    while (done < targets.length) {
+      const group = targets.slice(done, done + readConcurrency())
+      const results = await fetchGroupWithRetry(
+        group,
+        async (characters) => {
+          summary.requests += characters.length * REQUESTS_PER_CHARACTER
+
+          return Promise.all(characters.map((character) => fetchEquipment(character, now)))
+        },
+        {
+          isUnavailable: (result) => result.status === 'unavailable',
+          pause,
+          onUnavailable: ({ attempted, unavailable, paused }) => {
+            report('EQUIPMENT_REFETCH_NEOPLE_UNAVAILABLE', {
+              done,
+              characters: attempted,
+              unavailable: unavailable.length,
+              paused: paused ? 1 : 0
+            })
+          }
+        }
+      )
+      const outcomes = await Promise.all(
+        results.map((result, index) => this.save(group[index]!, result, done + index))
+      )
+
+      for (const outcome of outcomes) {
+        summary[outcome]++
+      }
+
+      done += group.length
+      reportProgress(done, targets.length)
+    }
+
+    return summary
+  }
+
+  // 이력 행이 characters를 참조하므로, 받은 기본 정보로 characters를 덮어쓴 뒤 세트와 이력을 저장한다.
+  // 점수는 다시 계산하지 않으므로 이력에는 점수 없이 기본 정보와 네 섹션만 남긴다.
+  private async save(
+    character: CharacterIdentity,
+    result: FetchedEquipment,
+    position: number
+  ): Promise<SaveOutcome> {
+    if (result.status !== 'fetched') {
+      return 'skipped'
+    }
+
+    const { payloads, fetchedAt } = result
+    const basic = this.ports.parseBasic(payloads.basic)
+
+    // 모험단 이름이 없는 캐릭터처럼 characters에 넣을 수 없는 응답은 점수 계산과 같게 저장하지 않는다.
+    if (basic === undefined) {
+      return 'skipped'
+    }
+
+    const { serverId, characterId, ...basicColumns } = basic
+    const sets = this.ports.parseSets(payloads)
+
+    try {
+      await this.repository.recordBasic(basic)
+
+      if (sets !== undefined) {
+        await this.repository.recordSets({ serverId, characterId, ...sets, fetchedAt })
+      }
+
+      const sections = sectionBodiesOf(payloads)
+
+      await this.repository.recordHistory({
+        serverId,
+        characterId,
+        observedAt: fetchedAt,
+        basic: basicColumns,
+        sections,
+        score: null
+      })
+
+      return 'saved'
+    } catch {
+      this.ports.report('EQUIPMENT_REFETCH_RECORD_FAILED', {
+        position,
+        serverId: character.serverId
+      })
+
+      return 'failed'
+    }
+  }
+}
+
+export function createEquipmentRefetchJob(service: EquipmentRefetchService) {
   return defineJob({
     name: 'equipment-refetch',
-    displayName: '패치 뒤 장비 다시 받기',
-    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터 가운데 점수가 없거나 마지막 패치(${LAST_PATCH_STARTED_AT}) 전에 계산했고 그 뒤 상세 정보를 받은 적이 없는 캐릭터를 최대 ${EQUIPMENT_REFETCH_LIMIT}명 골라 점수 계산과 같은 방법으로 상세 정보를 다시 받아 저장합니다. 점수가 없는 캐릭터를 먼저 받고, 나머지는 전직이 고르게 섞이도록 캐릭터마다 정해진 순서로 받습니다. 대상이 없으면 바로 끝납니다.`,
+    displayName: '상위 캐릭터 장비 다시 받기',
+    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터 전체의 장착 장비, 아바타, 크리쳐, 서약을 다시 받아 저장해, 패치 뒤에도 바뀌는 장비를 갱신합니다. 전직, 명성은 장비 응답에 함께 오는 값으로 갱신하고, 점수는 다시 계산하지 않습니다. 장비를 받지 않았던 캐릭터를 먼저, 그다음 받은 지 오래된 캐릭터부터 받습니다.`,
     schedule: '0 * * * *',
     argsSchema: z.strictObject({}),
-    // 2500명은 캐릭터당 상세 섹션 11번이라 약 2.8만 요청이고, 다른 수집과 Neople 요청을 나눠 써도 1시간 안에 끝나 다음 정기 실행 전까지로 둔다.
+    // 캐릭터당 4요청이라 약 6.4만 명(2026-12-03 운영 DB)은 약 26만 요청이다. 운영에서 같은 표본의 스킬 스타일 다시 받기가 약 5분 걸렸고(2026-12-03),
+    // 요청이 네 배라 다른 수집과 요청을 나눠 써도 1시간 안에 끝난다(추정).
     delayMinutes: 60,
     neopleApi: NEOPLE_APIS.characterDetail,
-    run: (_args, { reportProgress }) => {
-      const refetchBefore = new Date(LAST_PATCH_STARTED_AT)
-
-      return service.refetch(
-        { refetchBefore, topCount: PATCH_SAMPLE_TOP_COUNT, limit: EQUIPMENT_REFETCH_LIMIT },
-        reportProgress
-      )
-    }
+    run: (_args, { reportProgress }) =>
+      service.refetch({ topCount: PATCH_SAMPLE_TOP_COUNT }, reportProgress)
   })
 }

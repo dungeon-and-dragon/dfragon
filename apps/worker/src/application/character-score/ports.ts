@@ -7,6 +7,10 @@ import type {
   CalculateScore,
   FetchCharacterDetails
 } from '@dfragon/server-core/application/character-detail/ports.js'
+import type {
+  CharacterIdentity,
+  CharacterPayloads
+} from '@dfragon/server-core/domain/character-detail/index.js'
 
 export type ScoreEngineHandle = {
   calculate: CalculateScore
@@ -30,6 +34,30 @@ export type ScoreCalculationPorts = {
   openEngine: () => ScoreEngineHandle | null
   /** 실행마다 아이템 상세 캐시를 새로 둔다. */
   createSources: (events: ScoreSourceEvents) => ScoreSources
+  readConcurrency: () => number
+  parseBasic: ParseCharacterBasic
+  parseSets: ParseCharacterSets
+  now: () => Date
+  pause: (ms: number) => Promise<void>
+  report: (code: string, details: Readonly<Record<string, string | number>>) => void
+}
+
+export type EquipmentSection = 'equipment' | 'avatar' | 'creature' | 'oath'
+
+export type EquipmentPayloads = Pick<CharacterPayloads, 'basic' | EquipmentSection>
+
+export type FetchedEquipment =
+  | { status: 'fetched'; payloads: EquipmentPayloads; fetchedAt: Date }
+  | { status: 'skipped' }
+  | { status: 'unavailable' }
+
+export type FetchEquipment = (
+  character: CharacterIdentity,
+  now: () => Date
+) => Promise<FetchedEquipment>
+
+export type EquipmentRefetchPorts = {
+  fetchEquipment: FetchEquipment
   readConcurrency: () => number
   parseBasic: ParseCharacterBasic
   parseSets: ParseCharacterSets

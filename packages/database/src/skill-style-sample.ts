@@ -129,35 +129,24 @@ export async function readSkillStyleRefetchTargets(
       "sample"."server_id", "sample"."character_id"`
 }
 
-// 장비 채택률 날짜 저장과 같은 활성 표본에서 점수 행이 없는 캐릭터를 먼저, 나머지는 캐릭터 key의 고정 hash 순서로 limit명을 읽는다.
-// 다시 받은 캐릭터는 점수 계산 시각이 refetchBefore 뒤로 옮겨져 다음 실행의 대상에서 빠진다.
-// 점수가 낮아진 조회는 점수 계산 시각을 옮기지 않지만 기본 정보 이력의 확인 시각은 옮기므로(ADR 0096), 그 시각으로도 뺀다.
-// 그런 캐릭터는 장비 채택률 날짜 저장의 refetchedFrom이 어차피 빼고, 남겨 두면 고정 순서의 앞자리를 계속 차지한다.
+// 도중에 끊겨도 다음 실행이 오래된 캐릭터부터 받도록, 기본 정보 이력이 없는 캐릭터를 먼저 그다음 마지막으로 받은 시각이 이른 순서로 읽는다.
+// 받은 시각은 가장 새 기본 정보 이력의 확인 시각이다. 점수 계산, 상세 조회, 장비 다시 받기가 모두 이 시각을 옮긴다.
 export async function readEquipmentRefetchTargets(
   client: DatabaseClient,
   maleCrusader: SkillStyleSampleJob,
-  { refetchBefore, topCount, limit }: { refetchBefore: Date; topCount: number; limit: number }
+  { topCount }: { topCount: number }
 ): Promise<SkillStyleSampleCharacter[]> {
   return client.$queryRaw<SkillStyleSampleCharacter[]>`
     SELECT "sample"."server_id" AS "serverId", "sample"."character_id" AS "characterId"
     FROM (${activeSampleSql(maleCrusader, topCount)}) AS "sample"
-    LEFT JOIN "character_scores" AS "score"
-      ON "score"."server_id" = "sample"."server_id" AND "score"."character_id" = "sample"."character_id"
-    WHERE ("score"."calculated_at" IS NULL OR "score"."calculated_at" < ${refetchBefore})
-      AND NOT EXISTS (
-        SELECT 1
-        FROM (
-          SELECT "basic"."last_seen_at"
-          FROM "character_basic_history" AS "basic"
-          WHERE "basic"."server_id" = "sample"."server_id"
-            AND "basic"."character_id" = "sample"."character_id"
-          ORDER BY "basic"."observed_at" DESC
-          LIMIT 1
-        ) AS "latest"
-        WHERE "latest"."last_seen_at" >= ${refetchBefore}
-      )
-    ORDER BY "score"."calculated_at" IS NULL DESC,
-      md5("sample"."server_id" || '/' || "sample"."character_id") COLLATE "C",
-      "sample"."server_id", "sample"."character_id"
-    LIMIT ${limit}`
+    LEFT JOIN LATERAL (
+      SELECT "basic"."last_seen_at"
+      FROM "character_basic_history" AS "basic"
+      WHERE "basic"."server_id" = "sample"."server_id"
+        AND "basic"."character_id" = "sample"."character_id"
+      ORDER BY "basic"."observed_at" DESC
+      LIMIT 1
+    ) AS "latest" ON true
+    ORDER BY "latest"."last_seen_at" IS NULL DESC, "latest"."last_seen_at",
+      "sample"."server_id", "sample"."character_id"`
 }
