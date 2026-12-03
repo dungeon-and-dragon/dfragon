@@ -108,13 +108,11 @@ export async function readSampleCharactersWithoutSkillStyle(
       "sample"."server_id", "sample"."character_id"`
 }
 
-// 받은 캐릭터는 가장 늦은 시간으로 옮겨 가므로 매번 같은 limit으로 읽으면 표본 전체를 돌아가며 다시 받는다.
-// 옛 수집은 전직 순서로 받아 받은 시각 순으로 읽으면 전직이 몰리므로, 같은 시간에 받은 캐릭터는 캐릭터 key의 고정 hash로 섞는다.
-// 날 단위로 묶으면 한 바퀴 끝 무렵 같은 날 방금 받은 캐릭터를 다음 실행이 다시 고르므로, 실행 주기와 같은 시간 단위로 묶는다.
+// 도중에 끊겨도 다음 실행이 오래된 캐릭터부터 받도록, 행이 없는 캐릭터를 먼저 그다음 받은 시각이 이른 순서로 읽는다.
 export async function readSkillStyleRefetchTargets(
   client: DatabaseClient,
   maleCrusader: SkillStyleSampleJob,
-  { topCount, limit }: { topCount: number; limit: number }
+  { topCount }: { topCount: number }
 ): Promise<SkillStyleSampleCharacter[]> {
   return client.$queryRaw<SkillStyleSampleCharacter[]>`
     SELECT "sample"."server_id" AS "serverId", "sample"."character_id" AS "characterId"
@@ -124,11 +122,8 @@ export async function readSkillStyleRefetchTargets(
         AND "style"."character_id" = "sample"."character_id"
         AND "style"."job_id" = "sample"."job_id"
         AND "style"."job_grow_id" = "sample"."job_grow_id"
-    ORDER BY "style"."fetched_at" IS NULL DESC,
-      date_trunc('hour', "style"."fetched_at"),
-      md5("sample"."server_id" || '/' || "sample"."character_id") COLLATE "C",
-      "sample"."server_id", "sample"."character_id"
-    LIMIT ${limit}`
+    ORDER BY "style"."fetched_at" IS NULL DESC, "style"."fetched_at",
+      "sample"."server_id", "sample"."character_id"`
 }
 
 // 장비 채택률 날짜 저장과 같은 활성 표본에서 점수 행이 없는 캐릭터를 먼저, 나머지는 캐릭터 key의 고정 hash 순서로 limit명을 읽는다.

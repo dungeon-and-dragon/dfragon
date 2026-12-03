@@ -33,7 +33,7 @@ export class SkillStyleCollectionService {
   }
 
   async refetch(
-    options: { topCount: number; limit: number },
+    options: { topCount: number },
     reportProgress: (done: number, total: number) => void
   ): Promise<SkillStyleCollectionSummary> {
     const targets = await this.repository.readRefetchTargets(options)
