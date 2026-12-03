@@ -49,7 +49,10 @@ export type SkillStyleSampleCharacter = {
 // 비활성 캐릭터는 순위를 매긴 뒤에 빼, 표본 밖의 활성 캐릭터가 대신 들어오지 않게 한다.
 // 남성 크루세이더는 역할을 모르는 캐릭터를 딜러, 버퍼 순위 양쪽에 넣어, 어느 한쪽 상위에 들 수 있으면 표본에 든다.
 // 다른 전직은 역할 값이 NULL이라 두 순위가 전직 안의 명성 순위와 같다.
-function activeSampleSql(maleCrusader: SkillStyleSampleJob): Prisma.Sql {
+function activeSampleSql(
+  maleCrusader: SkillStyleSampleJob,
+  topCount: number = SKILL_STYLE_SAMPLE_TOP_COUNT
+): Prisma.Sql {
   return Prisma.sql`
     SELECT "ranked"."server_id", "ranked"."character_id", "ranked"."job_id", "ranked"."job_grow_id",
       "ranked"."fame"
@@ -72,8 +75,7 @@ function activeSampleSql(maleCrusader: SkillStyleSampleJob): Prisma.Sql {
           AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME} AND ${awakenedSql}
       ) AS "population"
     ) AS "ranked"
-    WHERE ("ranked"."dealer_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT}
-        OR "ranked"."buffer_rank" <= ${SKILL_STYLE_SAMPLE_TOP_COUNT})
+    WHERE ("ranked"."dealer_rank" <= ${topCount} OR "ranked"."buffer_rank" <= ${topCount})
       AND "ranked"."inactive_since" IS NULL`
 }
 
@@ -106,24 +108,24 @@ export async function readSampleCharactersWithoutSkillStyle(
       "sample"."server_id", "sample"."character_id"`
 }
 
-// 지금 전직의 행이 없는 캐릭터를 먼저 읽고, 같은 무리 안에서는 캐릭터 key의 고정 hash 순서로 limit명을 읽는다.
-// 패치 전 행은 옛 수집이 전직 순서로 받아 받은 시각 순으로 읽으면 전직이 몰리므로, hash로 섞어
-// 나눠 받는 도중에도 받은 캐릭터가 전직마다 고르게 섞이게 하고 다음 실행에서도 같은 순서를 지킨다.
+// 받은 캐릭터는 가장 늦은 시간으로 옮겨 가므로 매번 같은 limit으로 읽으면 표본 전체를 돌아가며 다시 받는다.
+// 옛 수집은 전직 순서로 받아 받은 시각 순으로 읽으면 전직이 몰리므로, 같은 시간에 받은 캐릭터는 캐릭터 key의 고정 hash로 섞는다.
+// 날 단위로 묶으면 한 바퀴 끝 무렵 같은 날 방금 받은 캐릭터를 다음 실행이 다시 고르므로, 실행 주기와 같은 시간 단위로 묶는다.
 export async function readSkillStyleRefetchTargets(
   client: DatabaseClient,
   maleCrusader: SkillStyleSampleJob,
-  { refetchBefore, limit }: { refetchBefore: Date; limit: number }
+  { topCount, limit }: { topCount: number; limit: number }
 ): Promise<SkillStyleSampleCharacter[]> {
   return client.$queryRaw<SkillStyleSampleCharacter[]>`
     SELECT "sample"."server_id" AS "serverId", "sample"."character_id" AS "characterId"
-    FROM (${activeSampleSql(maleCrusader)}) AS "sample"
+    FROM (${activeSampleSql(maleCrusader, topCount)}) AS "sample"
     LEFT JOIN "character_skill_styles" AS "style"
       ON "style"."server_id" = "sample"."server_id"
         AND "style"."character_id" = "sample"."character_id"
         AND "style"."job_id" = "sample"."job_id"
         AND "style"."job_grow_id" = "sample"."job_grow_id"
-    WHERE "style"."fetched_at" IS NULL OR "style"."fetched_at" < ${refetchBefore}
     ORDER BY "style"."fetched_at" IS NULL DESC,
+      date_trunc('hour', "style"."fetched_at"),
       md5("sample"."server_id" || '/' || "sample"."character_id") COLLATE "C",
       "sample"."server_id", "sample"."character_id"
     LIMIT ${limit}`

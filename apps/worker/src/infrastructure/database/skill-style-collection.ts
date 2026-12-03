@@ -17,7 +17,7 @@ export class DatabaseSkillStyleCollectionRepository implements SkillStyleCollect
   }
 
   readRefetchTargets(options: {
-    refetchBefore: Date
+    topCount: number
     limit: number
   }): Promise<SkillStyleSampleCharacter[]> {
     return readSkillStyleRefetchTargets(this.client, MALE_CRUSADER_JOB, options)
