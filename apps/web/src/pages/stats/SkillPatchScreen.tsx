@@ -92,6 +92,9 @@ type SkillHover = Readonly<{
 
 const LOADING = { status: 'loading' } as const
 
+// 처음에는 습득 레벨이 높은 스킬부터 보인다(저장소 소유자 요청 2026-12-04).
+const INITIAL_SKILL_PATCH_SORT: SkillPatchSort = { key: 'requiredLevel', direction: 'descending' }
+
 function windowOf(catalog: SkillWindowCatalog, jobGrowName: string): SkillWindow | null {
   return skillWindowByPicks(catalog, { jobGrowName }, () => null)
 }
@@ -245,7 +248,7 @@ function SkillPatchTable({
   period: string
   hover: SkillHover
 }): React.JSX.Element {
-  const [sort, setSort] = useState<SkillPatchSort | null>(null)
+  const [sort, setSort] = useState<SkillPatchSort | null>(INITIAL_SKILL_PATCH_SORT)
   const sorted = sortSkillPatchRows(rows, sort)
 
   function heading(label: string, key: SkillPatchSortKey, className: string): React.JSX.Element {
@@ -280,7 +283,7 @@ function SkillPatchTable({
         <thead>
           <tr>
             {heading('스킬 레벨', 'requiredLevel', 'text-left')}
-            <th scope="col">
+            <th scope="col" className="max-sm:hidden">
               <span className="sr-only">막대</span>
             </th>
             {heading('패치 전', 'before', 'w-[80px] text-right')}
@@ -294,7 +297,7 @@ function SkillPatchTable({
               <th scope="row" className="text-left font-normal">
                 <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
               </th>
-              <td className="w-[200px]">
+              <td className="w-[200px] max-sm:hidden">
                 <span className="flex flex-col gap-[3px]">
                   <ShareBar share={before} fill={TREND_BAR.flat} />
                   <ShareBar share={after} fill={TREND_BAR[change.trend]} />
