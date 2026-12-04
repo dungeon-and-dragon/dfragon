@@ -9,16 +9,20 @@ const SKILL_WINDOW_COLUMNS = 11
 const SKILL_WINDOW_BORDER_WIDTH = 1
 const SKILL_WINDOW_MIN_WIDTH = 280
 
-// 칸 길이는 아이콘 28px 기준의 수다. 열 폭이 넓은 칸(522px 이상)은 36 + 11 × 44 + 테두리를 열 폭에 맞춰 키우기만 하고,
-// 좁은 칸은 간격을 줄인 26 + 11 × 32 + 6 + 테두리(386px)를 열 폭에 맞춰 줄여 모바일 화면에서 11열이 한 번에 보이게 한다.
+// 칸 길이는 아이콘 28px 기준의 수다. 열 폭이 넓은 칸(522px 이상)은 36 + 11 × 44 + 테두리를 열 폭에 맞춰 키우기만 한다.
+// 좁은 칸은 간격을 줄인 26 + 11 × 32 + 6 + 테두리(386px)가 기준이다. 386px보다 좁으면 열 폭에 맞춰 줄이고,
+// 386~521px에서는 아이콘을 배율 1로 두고 스킬 열 간격만 늘려 창이 열 폭을 꽉 채운다. 그래서 좁은 칸에서
+// 스킬 한 열의 폭은 바깥 열 폭에서 줄 라벨, 끝 여백, 테두리를 뺀 값의 11분의 1이다.
 // 좁은 칸의 끝 여백 6은 마지막 열 아이콘 밖으로 7px 나오는 강화 표식이 창 밖으로 넘치지 않게 둔다.
 // sprite의 전체 크기를 모르므로 background-size 대신 zoom으로 아이콘 배율을 바꾸는데, zoom은 단위 없는 수만 받아
 // tan(atan2())로 길이 비율을 수로 바꾼다. 배율이 열 폭에서 정해져 길이는 CSS 변수로 계산해 style로 준다.
 const SKILL_WINDOW_LAYOUT = [
-  '[--skill-label-width:26] [--skill-cell-width:32] [--skill-cell-height:42] [--skill-end-space:6]',
+  '[--skill-label-width:26] [--skill-cell-height:42] [--skill-end-space:6]',
   '[--skill-scale:min(1,tan(atan2(100cqi,386px)))]',
-  '@min-[522px]:[--skill-label-width:36] @min-[522px]:[--skill-cell-width:44] @min-[522px]:[--skill-cell-height:48] @min-[522px]:[--skill-end-space:0]',
-  '@min-[522px]:[--skill-scale:max(1,tan(atan2(100cqi,522px)))]'
+  '[--skill-cell-width:calc((100cqi_-_(var(--skill-label-width)_+_var(--skill-end-space)_+_2)_*_var(--skill-scale)_*_1px)_/_11)]',
+  '@min-[522px]:[--skill-label-width:36] @min-[522px]:[--skill-cell-height:48] @min-[522px]:[--skill-end-space:0]',
+  '@min-[522px]:[--skill-scale:max(1,tan(atan2(100cqi,522px)))]',
+  '@min-[522px]:[--skill-cell-width:calc(44px_*_var(--skill-scale))]'
 ].join(' ')
 
 const scaled = (length: string | number): string => `calc(${length} * var(--skill-scale) * 1px)`
@@ -31,7 +35,7 @@ const ROW_LABEL_SIZE = {
 }
 const ROW_LINE_BORDER = { borderTop: `${scaled(1)} solid var(--color-line)` }
 const ICON_SIZE = {
-  width: scaled('var(--skill-cell-width)'),
+  width: 'var(--skill-cell-width)',
   height: scaled('var(--skill-cell-height)'),
   gap: scaled(4)
 }
@@ -47,7 +51,7 @@ function SkillIcon({
   source: SkillAdoptionSource
 }): React.JSX.Element {
   const picked = icon.evolution !== null || icon.enhancement !== null
-  const left = scaled(`(var(--skill-label-width) + ${icon.col} * var(--skill-cell-width))`)
+  const left = `calc(${scaled('var(--skill-label-width)')} + ${icon.col} * var(--skill-cell-width))`
   const top = rowTop(icon.row)
 
   return (
@@ -103,9 +107,7 @@ export function SkillWindowGrid({
   source: SkillAdoptionSource
 }): React.JSX.Element {
   const borderWidth = scaled(SKILL_WINDOW_BORDER_WIDTH)
-  const width = scaled(
-    `(var(--skill-label-width) + ${SKILL_WINDOW_COLUMNS} * var(--skill-cell-width) + var(--skill-end-space))`
-  )
+  const width = `calc(${scaled('(var(--skill-label-width) + var(--skill-end-space))')} + ${SKILL_WINDOW_COLUMNS} * var(--skill-cell-width))`
   const height = rowTop(skillWindow.rows.length)
 
   return (
