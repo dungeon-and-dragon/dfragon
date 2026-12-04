@@ -270,15 +270,29 @@ it('모바일에서는 스킬 채택률 표의 막대 열만 숨긴다', async (
   )
 })
 
-it('모바일에서는 스킬 채택률 표에서 아이콘이 있는 스킬 이름을 숨기고, 아이콘이 없는 스킬 이름은 줄바꿈해 보인다', async () => {
+it('모바일에서는 스킬 채택률 표의 열 폭을 고정하고 스킬 이름을 숨기지 않고 말줄임한다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const table = container.querySelector('section[aria-label="스킬 채택률"] table')
+  const names = [...container.querySelectorAll('section[aria-label="스킬 채택률"] tbody th .grow')]
+
+  expect(table?.classList.contains('max-sm:table-fixed')).toBe(true)
+  expect(names).toHaveLength(7)
+  expect(names.every((name) => name.classList.contains('truncate'))).toBe(true)
+  expect(names.some((name) => name.classList.contains('max-sm:hidden'))).toBe(false)
+})
+
+it('모바일에서는 아이콘이 없는 스킬 이름만 말줄임 대신 줄바꿈해 보인다', async () => {
   const [advancement] = skillStatsCatalogFixture.job.advancements
+  const slots = advancement!.slots.filter(({ skillId }) => skillId !== 15)
   const withoutChungIcon = {
     ...skillStatsCatalogFixture,
     job: {
       ...skillStatsCatalogFixture.job,
-      advancements: [
-        { ...advancement!, slots: advancement!.slots.filter(({ skillId }) => skillId !== 15) }
-      ]
+      advancements: [{ ...advancement!, slots }]
     }
   }
   server.use(
@@ -287,17 +301,13 @@ it('모바일에서는 스킬 채택률 표에서 아이콘이 있는 스킬 이
   )
   await renderLoaded()
 
-  const nameTexts = [
-    ...container.querySelectorAll('section[aria-label="스킬 채택률"] tbody th .grow')
-  ]
-  const mobileNames = nameTexts.map((text) => [
-    text.textContent,
-    text.classList.contains('max-sm:hidden') ? 'hidden' : '',
-    text.classList.contains('max-sm:whitespace-normal') ? 'wrap' : ''
-  ])
+  const names = [...container.querySelectorAll('section[aria-label="스킬 채택률"] tbody th .grow')]
+  const wrapped = names
+    .filter((name) => name.classList.contains('max-sm:whitespace-normal'))
+    .map((name) => name.textContent)
 
-  expect(mobileNames).toHaveLength(7)
-  expect(mobileNames.filter(([, hidden]) => hidden === '')).toEqual([['류심 충', '', 'wrap']])
+  expect(names).toHaveLength(7)
+  expect(wrapped).toEqual(['류심 충'])
 })
 
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
@@ -579,7 +589,7 @@ it('장비 보기는 장비 세트, 서약, 무기 표와 플래티넘 레벨, �
   expect(listRows('묵언의 진의').join()).not.toContain('서약 포인트')
 })
 
-it('모바일에서는 장비 표의 막대 열을 숨기고 무기 이름을 줄바꿈해 보인다', async () => {
+it('모바일에서는 장비 표의 막대 열을 숨기고 열 폭을 고정해 무기 이름을 말줄임한다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture }),
     ...EQUIPMENT_SNAPSHOTS
@@ -594,6 +604,7 @@ it('모바일에서는 장비 표의 막대 열을 숨기고 무기 이름을 �
     )
 
     expect(new Set(mobileHidden)).toEqual(new Set([barOnlyHidden]))
+    expect(rows[0]?.closest('table')?.classList.contains('max-sm:table-fixed')).toBe(true)
   }
 
   const weaponNames = [
@@ -606,8 +617,9 @@ it('모바일에서는 장비 표의 막대 열을 숨기고 무기 이름을 �
     '요도 : 날뛰는 흑혈',
     '역작 금인필살도'
   ])
-  expect(weaponNames.every((name) => name.classList.contains('max-sm:whitespace-normal'))).toBe(
-    true
+  expect(weaponNames.every((name) => name.classList.contains('truncate'))).toBe(true)
+  expect(weaponNames.some((name) => name.classList.contains('max-sm:whitespace-normal'))).toBe(
+    false
   )
 })
 
