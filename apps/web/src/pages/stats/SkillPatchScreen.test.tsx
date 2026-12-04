@@ -270,8 +270,19 @@ it('모바일에서는 스킬 채택률 표의 막대 열만 숨긴다', async (
   )
 })
 
-it('모바일에서는 스킬 채택률 표의 스킬 이름에 숨김 class를 둔다', async () => {
+it('모바일에서는 스킬 채택률 표에서 아이콘이 있는 스킬 이름을 숨기고, 아이콘이 없는 스킬 이름은 줄바꿈해 보인다', async () => {
+  const [advancement] = skillStatsCatalogFixture.job.advancements
+  const withoutChungIcon = {
+    ...skillStatsCatalogFixture,
+    job: {
+      ...skillStatsCatalogFixture.job,
+      advancements: [
+        { ...advancement!, slots: advancement!.slots.filter(({ skillId }) => skillId !== 15) }
+      ]
+    }
+  }
   server.use(
+    ...skillWindowHandlers([withoutChungIcon]),
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
   await renderLoaded()
@@ -279,9 +290,14 @@ it('모바일에서는 스킬 채택률 표의 스킬 이름에 숨김 class를 
   const nameTexts = [
     ...container.querySelectorAll('section[aria-label="스킬 채택률"] tbody th .grow')
   ]
+  const mobileNames = nameTexts.map((text) => [
+    text.textContent,
+    text.classList.contains('max-sm:hidden') ? 'hidden' : '',
+    text.classList.contains('max-sm:whitespace-normal') ? 'wrap' : ''
+  ])
 
-  expect(nameTexts).toHaveLength(7)
-  expect(nameTexts.filter((text) => !text.classList.contains('max-sm:hidden'))).toEqual([])
+  expect(mobileNames).toHaveLength(7)
+  expect(mobileNames.filter(([, hidden]) => hidden === '')).toEqual([['류심 충', '', 'wrap']])
 })
 
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
