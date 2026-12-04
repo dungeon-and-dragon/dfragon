@@ -102,10 +102,16 @@ function rowOf(name: string): HTMLTableRowElement {
   return row
 }
 
-function rowNames(): string[] {
-  return [...panel().querySelectorAll('tbody [aria-label$=" 노출"]')].map((toggle) =>
-    (toggle.getAttribute('aria-label') ?? '').replace(/ 노출$/, '')
+const VISIBILITY_LABEL_SUFFIX = / 노출$/
+
+function skillNamesIn(root: ParentNode): string[] {
+  return [...root.querySelectorAll('tbody [aria-label$=" 노출"]')].map((toggle) =>
+    (toggle.getAttribute('aria-label') ?? '').replace(VISIBILITY_LABEL_SUFFIX, '')
   )
+}
+
+function rowNames(): string[] {
+  return skillNamesIn(panel())
 }
 
 function skillIconOf(name: string): { image: string; position: string; level: string } | null {
@@ -119,6 +125,26 @@ function skillIconOf(name: string): { image: string; position: string; level: st
   const level = sprite.parentElement?.textContent ?? ''
 
   return { image, position, level }
+}
+
+function tableNames(label: string): string[] | null {
+  const table = panel().querySelector(`table[aria-label="${label}"]`)
+
+  if (table === null) {
+    return null
+  }
+
+  return skillNamesIn(table)
+}
+
+function hiddenHeading(): string | null {
+  const heading = panel().querySelector('h3')
+
+  if (heading === null) {
+    return null
+  }
+
+  return heading.textContent
 }
 
 function switchOf(name: string): HTMLElement {
@@ -325,6 +351,47 @@ describe('패치 스킬 페이지', () => {
       { ...SLAYER, skillName: '합성 공격 A', shown: false },
       { ...SLAYER, skillName: '합성 버프', shown: true }
     ])
+  })
+
+  it('노출을 끈 스킬은 아래 숨긴 스킬 표에 개수와 함께 따로 두고, 노출을 바꾸면 다른 표로 옮긴다', async () => {
+    const api = new FakeOpsApi()
+    api.patchSkills[patchSkillKey(SLAYER.jobId, SLAYER.jobGrowId)] = {
+      sampleSizes: { before: 10, after: 10 },
+      skills: [
+        skill({ name: '합성 공격 A', after: 3 }),
+        skill({ name: '합성 공격 B', after: 2, shown: false }),
+        skill({ name: '합성 버프', after: 1, defaultShown: false, shown: false }),
+        skill({ name: '합성 패시브', defaultShown: false, shown: true })
+      ]
+    }
+    await renderPage(api, '/patch-skills')
+    await waitFor(() => expect(rowNames()).toHaveLength(4))
+
+    expect(tableNames('보이는 스킬')).toEqual(['합성 공격 A', '합성 패시브'])
+    expect(tableNames('숨긴 스킬')).toEqual(['합성 공격 B', '합성 버프'])
+    expect(hiddenHeading()).toBe('숨긴 스킬2')
+
+    await click(switchOf('합성 공격 A'))
+    await waitFor(() =>
+      expect(tableNames('숨긴 스킬')).toEqual(['합성 공격 A', '합성 공격 B', '합성 버프'])
+    )
+
+    expect(tableNames('보이는 스킬')).toEqual(['합성 패시브'])
+    expect(hiddenHeading()).toBe('숨긴 스킬3')
+
+    for (const name of ['합성 공격 A', '합성 공격 B', '합성 버프']) {
+      await click(switchOf(name))
+    }
+    await waitFor(() => expect(tableNames('숨긴 스킬')).toBeNull())
+
+    expect(tableNames('보이는 스킬')).toEqual([
+      '합성 공격 A',
+      '합성 공격 B',
+      '합성 버프',
+      '합성 패시브'
+    ])
+    expect(hiddenHeading()).toBe('숨긴 스킬0')
+    expect(panel().textContent).toContain('숨긴 스킬이 없습니다.')
   })
 
   it('표본 최고 레벨과 고른 차트 끝 레벨을 보이고, 저장하면 전직과 스킬 이름으로 저장하며 빈 칸이면 지운다', async () => {

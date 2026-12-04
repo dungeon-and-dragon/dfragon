@@ -203,6 +203,60 @@ function PatchSkillTableRow({
   )
 }
 
+function PatchSkillTable({
+  label,
+  rows,
+  rowKeyOf,
+  locked,
+  onShownChange,
+  onLevelCapChange
+}: {
+  label: string
+  rows: readonly PatchSkillRow[]
+  rowKeyOf: (skill: PatchSkillRow) => string
+  locked: boolean
+  onShownChange: (skillName: string, shown: boolean) => void
+  onLevelCapChange: (skillName: string, maxLevel: number | null) => void
+}): React.JSX.Element {
+  return (
+    <div className="table-scroll">
+      <table aria-label={label} className="table">
+        <thead>
+          <tr>
+            <th scope="col">스킬</th>
+            <th scope="col" className="table-num">
+              패치 전
+            </th>
+            <th scope="col" className="table-num">
+              패치 후
+            </th>
+            <th scope="col" className="table-num">
+              증감
+            </th>
+            <th scope="col">기본</th>
+            <th scope="col">노출</th>
+            <th scope="col" className="table-num">
+              표본 최고 레벨
+            </th>
+            <th scope="col">차트 끝 레벨</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((skill) => (
+            <PatchSkillTableRow
+              key={rowKeyOf(skill)}
+              skill={skill}
+              locked={locked}
+              onShownChange={onShownChange}
+              onLevelCapChange={onLevelCapChange}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function GrowFilters({
   job,
   grow,
@@ -333,42 +387,44 @@ export function PatchSkillPanel(): React.JSX.Element {
     const arts = skillWindow.data != null ? skillArtsOf(skillWindow.data, grow.name) : NO_SKILL_ARTS
     const rows = patchSkillRowsOf(skills.data.skills, arts)
 
+    const shownRows = rows.filter(({ shown }) => shown)
+    const hiddenRows = rows.filter(({ shown }) => !shown)
+    const locked = setVisibility.isPending || setLevelCap.isPending
+
+    function rowKeyOf({ name }: PatchSkillRow): string {
+      return `${query.jobId}:${query.jobGrowId}:${name}`
+    }
+
+    function table(
+      label: string,
+      tableRows: readonly PatchSkillRow[],
+      emptyText: string
+    ): React.JSX.Element {
+      if (tableRows.length === 0) {
+        return <p className="state">{emptyText}</p>
+      }
+
+      return (
+        <PatchSkillTable
+          label={label}
+          rows={tableRows}
+          rowKeyOf={rowKeyOf}
+          locked={locked}
+          onShownChange={handleShownChange}
+          onLevelCapChange={handleLevelCapChange}
+        />
+      )
+    }
+
     return (
-      <div className="table-scroll">
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">스킬</th>
-              <th scope="col" className="table-num">
-                패치 전
-              </th>
-              <th scope="col" className="table-num">
-                패치 후
-              </th>
-              <th scope="col" className="table-num">
-                증감
-              </th>
-              <th scope="col">기본</th>
-              <th scope="col">노출</th>
-              <th scope="col" className="table-num">
-                표본 최고 레벨
-              </th>
-              <th scope="col">차트 끝 레벨</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((skill) => (
-              <PatchSkillTableRow
-                key={`${query.jobId}:${query.jobGrowId}:${skill.name}`}
-                skill={skill}
-                locked={setVisibility.isPending || setLevelCap.isPending}
-                onShownChange={handleShownChange}
-                onLevelCapChange={handleLevelCapChange}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <>
+        {table('보이는 스킬', shownRows, '보이는 스킬이 없습니다.')}
+        <h3 className="section-title border-t border-line">
+          숨긴 스킬
+          <span className="section-title-count">{hiddenRows.length}</span>
+        </h3>
+        {table('숨긴 스킬', hiddenRows, '숨긴 스킬이 없습니다.')}
+      </>
     )
   }
 
