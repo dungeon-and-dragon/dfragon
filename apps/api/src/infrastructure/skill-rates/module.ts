@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ReportCode } from '@dfragon/http-server'
+import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import { z } from 'zod'
 import type { SkillRatesModule } from '#application/skill-rates/ports.js'
 import { unsupportedSkillRatesModule } from '#application/skill-rates/index.js'
@@ -35,6 +36,13 @@ const skillRateRow = z.object({
 
 const calculated = z.object({ weapon: z.string(), rows: z.array(skillRateRow) }).nullable()
 
+// 모듈은 Neople 섹션 응답(payloads)과 아이템 상세(items)를 따로 받는다.
+function moduleCharacter(character: ScoreEngineInput) {
+  const { items, simulation: _simulation, ...payloads } = character
+
+  return { payloads, items }
+}
+
 async function readModule(directory: string, report: ReportCode): Promise<SkillRatesModule> {
   const infoText = await readFile(join(directory, 'build-info.json'), 'utf8')
   const { version } = buildInfo.parse(JSON.parse(infoText))
@@ -54,9 +62,11 @@ async function readModule(directory: string, report: ReportCode): Promise<SkillR
 
   return {
     requirements: async (job) => requirements.parse(module.requirements(job)),
-    calculate: async ({ character, skills }) => {
-      const { items, ...payloads } = character
-      const rates = calculateRates({ payloads, items, skills })
+    calculate: async ({ character, skills, worn }) => {
+      const characterInput = moduleCharacter(character)
+      const wornCharacter = worn !== undefined ? moduleCharacter(worn) : undefined
+      const wornField = wornCharacter !== undefined ? { worn: wornCharacter } : {}
+      const rates = calculateRates({ ...characterInput, skills, ...wornField })
 
       if (rates === null) {
         return null

@@ -1,6 +1,10 @@
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import type { CharacterScoreSource } from '#application/character-detail/index.js'
+import type {
+  EquipmentSimulationInput,
+  EquipmentSimulationRequest
+} from '#application/equipment-simulation/index.js'
 import type { SkillRates, SkillRatesJob } from '#domain/skill-rates/index.js'
 
 export type SkillDetail = Readonly<Record<string, unknown>>
@@ -12,6 +16,13 @@ export type LoadCharacterScoreSource = (
   signal: AbortSignal
 ) => Promise<CharacterScoreSource>
 
+/** 새 아이템 상세나 주 스탯을 얻지 못해 바꾼 캐릭터를 만들 수 없으면 null이다. */
+export type BuildSimulationInput = (
+  source: CharacterScoreSource,
+  request: EquipmentSimulationRequest,
+  signal: AbortSignal
+) => Promise<EquipmentSimulationInput | null>
+
 export interface SkillRequirements {
   readonly jobId: string
   readonly skillIds: readonly string[]
@@ -20,6 +31,8 @@ export interface SkillRequirements {
 export interface SkillRatesInput {
   readonly character: ScoreEngineInput
   readonly skills: Readonly<Record<string, SkillDetail>>
+  /** 장비를 바꾼 캐릭터면 게임이 status를 잰 실제 착용 캐릭터다. */
+  readonly worn?: ScoreEngineInput
 }
 
 export interface SkillRatesModule {
