@@ -283,7 +283,7 @@ function SkillPatchTable({
         <thead>
           <tr>
             {heading('스킬 레벨', 'requiredLevel', 'text-left')}
-            <th scope="col">
+            <th scope="col" className="max-sm:hidden">
               <span className="sr-only">막대</span>
             </th>
             {heading('패치 전', 'before', 'w-[80px] text-right')}
@@ -297,7 +297,7 @@ function SkillPatchTable({
               <th scope="row" className="text-left font-normal">
                 <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
               </th>
-              <td className="w-[200px]">
+              <td className="w-[200px] max-sm:hidden">
                 <span className="flex flex-col gap-[3px]">
                   <ShareBar share={before} fill={TREND_BAR.flat} />
                   <ShareBar share={after} fill={TREND_BAR[change.trend]} />
