@@ -148,7 +148,7 @@ function stateText(): string | null | undefined {
   return container.querySelector('p.state')?.textContent
 }
 
-it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감을 증감이 큰 순서로 보인다', async () => {
+it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습득 레벨, 패치 전, 패치 후, 증감을 처음에 스킬 레벨 내림차순으로 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -158,13 +158,27 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   expect(skillSearches()).toEqual(
     [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
   )
+
+  const levelHeader = [
+    ...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')
+  ].find((header) => header.textContent === '스킬 레벨')
+
+  expect(levelHeader?.getAttribute('aria-sort')).toBe('descending')
   expect(tableRows().slice(0, 4)).toEqual([
     ['35환영검무', '', '0.0%', '25.0%', '+25.0%p'],
+    ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p'],
     ['25발도', '', '75.0%', '75.0%', '0.0%p'],
-    ['25차지 크래시', '', '75.0%', '75.0%', '0.0%p'],
-    ['15류심 충', '', '62.5%', '62.5%', '0.0%p']
+    ['25차지 크래시', '', '75.0%', '75.0%', '0.0%p']
   ])
-  expect(tableRows().at(-1)).toEqual(['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p'])
+  expect(tableRows().map(([name]) => name)).toEqual([
+    '35환영검무',
+    '35맹룡단공참',
+    '25발도',
+    '25차지 크래시',
+    '15류심 충',
+    '15류심 쾌',
+    '15류심 승'
+  ])
 
   const formulaLines = [
     ...container.querySelectorAll('section[aria-label="스킬 채택률"] .section-title span span')
@@ -202,7 +216,7 @@ it('운영 화면에서 숨긴 공격 스킬은 빼고, 보이게 한 스킬은 
   expect(names.some((name) => name?.endsWith('도약'))).toBe(true)
 })
 
-it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 기본 순서로 바꾼다', async () => {
+it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 증감 순서로 바꾼다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -212,7 +226,6 @@ it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두
   const sortButton = (label: string) =>
     headers.find((header) => header.textContent === label)?.querySelector('button')
   const afterHeader = headers.find((header) => header.textContent === '패치 후')
-  const defaultNames = tableRows().map(([name]) => name)
   const afterValues = () => tableRows().map(([, , , after]) => Number.parseFloat(after ?? ''))
 
   expect(['스킬 레벨', '패치 전', '패치 후', '증감'].filter((label) => !sortButton(label))).toEqual(
@@ -229,7 +242,15 @@ it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두
 
   await act(async () => sortButton('패치 후')?.click())
   expect(afterHeader?.hasAttribute('aria-sort')).toBe(false)
-  expect(tableRows().map(([name]) => name)).toEqual(defaultNames)
+  expect(tableRows().map(([name]) => name)).toEqual([
+    '35환영검무',
+    '25발도',
+    '25차지 크래시',
+    '15류심 충',
+    '15류심 쾌',
+    '15류심 승',
+    '35맹룡단공참'
+  ])
 })
 
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
