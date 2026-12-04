@@ -1911,7 +1911,8 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
   expect(statsTabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([
     ['직업', 'page'],
     ['명성', null],
-    ['클리어', null]
+    ['클리어', null],
+    ['패치 후 스킬 변화', null]
   ])
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
   await vi.waitFor(() =>
@@ -1925,7 +1926,7 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
   )
 })
 
-it('패치 전후 주소를 전직과 함께 바로 열면 탭 줄에 그 탭 없이 화면을 열고 그 전직의 두 날짜 통계를 받는다', async () => {
+it('패치 후 스킬 변화 주소를 전직과 함께 바로 열면 통계 탭 줄에서 그 탭을 고르고 그 전직의 두 날짜 통계를 받는다', async () => {
   serveJobStats()
   server.use(patchSkillVisibilityHandler({ hidden: [], shown: [] }))
   const [job] = RANKING_JOBS
@@ -1941,11 +1942,15 @@ it('패치 전후 주소를 전직과 함께 바로 열면 탭 줄에 그 탭 �
     ])
   )
   expect(window.location.search).toBe(jobSearch)
-  expect(
-    [...container.querySelectorAll('nav[aria-label="통계 종류"] a')].map((tab) => tab.textContent)
-  ).toEqual(['직업', '명성', '클리어'])
+  const statsTabs = [...container.querySelectorAll('nav[aria-label="통계 종류"] a')]
+  expect(statsTabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([
+    ['직업', null],
+    ['명성', null],
+    ['클리어', null],
+    ['패치 후 스킬 변화', 'page']
+  ])
   expect(globalMenu()).toContainEqual(['통계', 'page'])
-  await vi.waitFor(() => expect(document.title).toBe('패치 전후 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon'))
 })
 
 it('직업 통계의 무기 막대를 누르면 그 itemId로 거른 랭킹 주소로 가고, 새로 열어도 같은 아이템으로 랭킹을 받는다', async () => {

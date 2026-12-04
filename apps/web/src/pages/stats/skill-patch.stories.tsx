@@ -22,7 +22,7 @@ import { SKILL_PATCH_DATES } from './skill-patch-board'
 import { SkillPatchScreen } from './SkillPatchScreen'
 
 const meta = {
-  title: 'Screens/패치 전후',
+  title: 'Screens/패치 후 스킬 변화',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
 
