@@ -185,8 +185,8 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   ].map(({ textContent }) => textContent)
 
   expect(formulaLines).toEqual([
-    '기준 레벨 = 표본 최고 스킬 레벨 / 2 (올림)',
-    '채택률 = 기준 레벨 이상 찍은 캐릭터 / 표본 캐릭터'
+    '기준 레벨 = 최대 스킬 레벨 / 2 (올림)',
+    '채택률 = "기준 레벨" 이상 찍은 캐릭터 / 표본 캐릭터'
   ])
 
   const baseLevels = container.querySelectorAll(
