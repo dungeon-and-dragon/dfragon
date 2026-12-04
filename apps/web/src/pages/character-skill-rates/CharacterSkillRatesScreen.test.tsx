@@ -11,7 +11,11 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
-import { skillRatesCatalogFixture, skillRatesFixture } from './api/skill-rates.fixture'
+import {
+  skillRatesBaseLevelCatalogFixture,
+  skillRatesCatalogFixture,
+  skillRatesFixture
+} from './api/skill-rates.fixture'
 import { skillRatesResponse, skillRatesUrl } from './api/skill-rates.handlers'
 import { CharacterSkillRatesScreen } from './CharacterSkillRatesScreen'
 
@@ -146,6 +150,22 @@ it('묶음에 레벨별 SP가 없는 스킬은 SP 소모와 SP 효율 칸이 비
       'SP 효율': MISSING_VALUE
     })
   )
+})
+
+it('기본 레벨이 있는 스킬은 그 레벨까지의 SP를 빼고 SP 소모와 SP 효율을 계산한다', async () => {
+  server.use(...skillWindowHandlers([skillRatesBaseLevelCatalogFixture]))
+  await render(skillRatesResponse(skillRatesFixture))
+
+  await vi.waitFor(() =>
+    expect(textsOf('세례의 불길')).toMatchObject({ 'SP 소모': '200', 'SP 효율': '111.7' })
+  )
+})
+
+it('고정 레벨 스킬은 SP 소모가 0이다', async () => {
+  server.use(...skillWindowHandlers([skillRatesBaseLevelCatalogFixture]))
+  await render(skillRatesResponse(skillRatesFixture))
+
+  await vi.waitFor(() => expect(textsOf('참수')['SP 소모']).toBe('0'))
 })
 
 it('처음에는 퍼쿨 내림차순이고, 습득 레벨과 퍼쿨로 정렬하면 행 순서가 바뀌며 값이 없는 행은 맨 아래로 간다', async () => {
