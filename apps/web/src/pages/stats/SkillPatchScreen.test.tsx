@@ -568,6 +568,38 @@ it('장비 보기는 장비 세트, 서약, 무기 표와 플래티넘 레벨, �
   expect(listRows('묵언의 진의')).toContain('첫 번째 진의70.2%→66.1%29.8%→33.6%0.0%→0.3%')
 })
 
+it('모바일에서는 장비 표의 막대 열을 숨기고 무기 이름을 줄바꿈해 보인다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture }),
+    ...EQUIPMENT_SNAPSHOTS
+  )
+  await renderEquipment()
+
+  for (const heading of ['장비 세트', '서약', '무기']) {
+    const rows = container.querySelectorAll(`section[aria-label="${heading}"] tr`)
+    const barOnlyHidden = [false, true, false, false, false].join()
+    const mobileHidden = [...rows].map((row) =>
+      [...row.children].map((cell) => cell.classList.contains('max-sm:hidden')).join()
+    )
+
+    expect(new Set(mobileHidden)).toEqual(new Set([barOnlyHidden]))
+  }
+
+  const weaponNames = [
+    ...container.querySelectorAll('section[aria-label="무기"] tbody th span:not(:has(span))')
+  ]
+
+  expect(weaponNames.map((name) => name.textContent)).toEqual([
+    '구속하는 공작의 차원도',
+    '멸룡검 발뭉',
+    '요도 : 날뛰는 흑혈',
+    '역작 금인필살도'
+  ])
+  expect(weaponNames.every((name) => name.classList.contains('max-sm:whitespace-normal'))).toBe(
+    true
+  )
+})
+
 it('장비 보기의 표본 줄은 패치 전 날짜와 패치 후 세트 통계의 계산 시각(KST)마다 캐릭터 수를 보인다', async () => {
   const laterItems = { ...equipmentPatchAfterItems, computedAt: '2026-12-03T08:30:00.000Z' }
   server.use(
