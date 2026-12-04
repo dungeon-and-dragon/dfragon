@@ -1,9 +1,14 @@
 import { RANKING_JOBS, type RankingGrow, type RankingJob } from '@dfragon/lib/ranking-jobs'
-import { Select, Switch } from '@dfragon/ui'
-import { useState } from 'react'
+import { Button, Select, Switch } from '@dfragon/ui'
+import { type ChangeEvent, type FormEvent, useState } from 'react'
 import type { PatchSkillQuery } from '#ops-api/ops-client'
 import { formatCount } from '#ops-app/format'
-import { usePatchSkills, useSetPatchSkillVisibility, useSkillWindow } from '#ops-app/ops-queries'
+import {
+  usePatchSkills,
+  useSetPatchSkillLevelCap,
+  useSetPatchSkillVisibility,
+  useSkillWindow
+} from '#ops-app/ops-queries'
 import {
   changeTenthsOf,
   type PatchSkillRow,
@@ -11,7 +16,7 @@ import {
   type SkillArt,
   skillArtsOf
 } from '#ops-app/patch-skill-rows'
-import { panelClasses } from './panel-classes'
+import { FIELD_INPUT, panelClasses } from './panel-classes'
 
 const ROLE_LABELS = { dealer: '딜러', buffer: '버퍼' } as const
 
@@ -99,16 +104,64 @@ function SkillIcon({ name, art }: { name: string; art: SkillArt | null }): React
   )
 }
 
+// 빈 칸으로 저장하면 고른 끝 레벨을 지워 스킬의 최대 레벨까지 그린다.
+function LevelCapForm({
+  name,
+  levelCap,
+  locked,
+  onLevelCapChange
+}: {
+  name: string
+  levelCap: number | null
+  locked: boolean
+  onLevelCapChange: (skillName: string, maxLevel: number | null) => void
+}): React.JSX.Element {
+  const [value, setValue] = useState(levelCap !== null ? String(levelCap) : '')
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>): void {
+    setValue(event.currentTarget.value)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    const maxLevel = value === '' ? null : Number(value)
+
+    event.preventDefault()
+    onLevelCapChange(name, maxLevel)
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="m-0 flex items-center gap-2">
+      <div className="w-16 shrink-0">
+        <input
+          type="number"
+          min={1}
+          step={1}
+          placeholder="최대"
+          aria-label={`${name} 차트 끝 레벨`}
+          value={value}
+          onChange={handleChange}
+          className={`${FIELD_INPUT} field-box-sm`}
+        />
+      </div>
+      <Button type="submit" size="sm" disabled={locked} aria-label={`${name} 차트 끝 레벨 저장`}>
+        저장
+      </Button>
+    </form>
+  )
+}
+
 function PatchSkillTableRow({
   skill,
   locked,
-  onShownChange
+  onShownChange,
+  onLevelCapChange
 }: {
   skill: PatchSkillRow
   locked: boolean
   onShownChange: (skillName: string, shown: boolean) => void
+  onLevelCapChange: (skillName: string, maxLevel: number | null) => void
 }): React.JSX.Element {
-  const { name, art, before, after, defaultShown, shown } = skill
+  const { name, art, before, after, defaultShown, shown, highestLevel, levelCap } = skill
   const changed = shown !== defaultShown
 
   function handleCheckedChange(checked: boolean): void {
@@ -135,6 +188,15 @@ function PatchSkillTableRow({
           disabled={locked}
           onCheckedChange={handleCheckedChange}
           aria-label={`${name} 노출`}
+        />
+      </td>
+      <td className="table-num">{highestLevel}</td>
+      <td>
+        <LevelCapForm
+          name={name}
+          levelCap={levelCap}
+          locked={locked}
+          onLevelCapChange={onLevelCapChange}
         />
       </td>
     </tr>
@@ -228,6 +290,7 @@ export function PatchSkillPanel(): React.JSX.Element {
   const skills = usePatchSkills(query)
   const skillWindow = useSkillWindow(job.name)
   const setVisibility = useSetPatchSkillVisibility()
+  const setLevelCap = useSetPatchSkillLevelCap()
 
   function handleJobChange(next: RankingJob): void {
     setJob(next)
@@ -237,6 +300,11 @@ export function PatchSkillPanel(): React.JSX.Element {
   function handleShownChange(skillName: string, shown: boolean): void {
     const { jobId, jobGrowId } = query
     setVisibility.mutate({ jobId, jobGrowId, skillName, shown })
+  }
+
+  function handleLevelCapChange(skillName: string, maxLevel: number | null): void {
+    const { jobId, jobGrowId } = query
+    setLevelCap.mutate({ jobId, jobGrowId, skillName, maxLevel })
   }
 
   function body(): React.JSX.Element {
@@ -282,15 +350,20 @@ export function PatchSkillPanel(): React.JSX.Element {
               </th>
               <th scope="col">기본</th>
               <th scope="col">노출</th>
+              <th scope="col" className="table-num">
+                표본 최고 레벨
+              </th>
+              <th scope="col">차트 끝 레벨</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((skill) => (
               <PatchSkillTableRow
-                key={skill.name}
+                key={`${query.jobId}:${query.jobGrowId}:${skill.name}`}
                 skill={skill}
-                locked={setVisibility.isPending}
+                locked={setVisibility.isPending || setLevelCap.isPending}
                 onShownChange={handleShownChange}
+                onLevelCapChange={handleLevelCapChange}
               />
             ))}
           </tbody>
@@ -315,6 +388,11 @@ export function PatchSkillPanel(): React.JSX.Element {
       {setVisibility.isError && (
         <p role="alert" className="state state-error">
           노출을 바꾸지 못했습니다.
+        </p>
+      )}
+      {setLevelCap.isError && (
+        <p role="alert" className="state state-error">
+          차트 끝 레벨을 바꾸지 못했습니다.
         </p>
       )}
       {skillWindow.isError && (

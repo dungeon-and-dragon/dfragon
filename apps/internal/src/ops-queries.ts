@@ -12,6 +12,7 @@ import type {
   LabCurrencyDraft,
   LabItemDetailDraft,
   OpsClient,
+  PatchSkillLevelCapChange,
   PatchSkillQuery,
   PatchSkillVisibilityChange
 } from '#ops-api/ops-client'
@@ -364,6 +365,20 @@ export function useSetPatchSkillVisibility(): UseMutationResult<
 
   return useMutation({
     mutationFn: client.setPatchSkillVisibility,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PATCH_SKILLS_KEY })
+  })
+}
+
+export function useSetPatchSkillLevelCap(): UseMutationResult<
+  void,
+  Error,
+  PatchSkillLevelCapChange
+> {
+  const client = useOpsClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: client.setPatchSkillLevelCap,
     onSettled: () => queryClient.invalidateQueries({ queryKey: PATCH_SKILLS_KEY })
   })
 }
