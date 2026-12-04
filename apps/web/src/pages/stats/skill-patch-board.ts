@@ -19,6 +19,8 @@ export type SkillPatchRow = Readonly<{
 
 type BranchNames = readonly [string, string]
 
+const ENHANCEMENT_NAMES: BranchNames = ['데미지 증가', '쿨타임 감소']
+
 export type PatchRate = Readonly<{ before: number; after: number; change: PointChange }>
 
 export type SkillPatchUpgrade = Readonly<{
@@ -179,8 +181,8 @@ function evolutionNamesOf(placed: PlacedIcon | undefined): BranchNames | null {
   return placed.evolutionNames
 }
 
-function noBranchNames(): null {
-  return null
+function enhancementNamesOf(): BranchNames {
+  return ENHANCEMENT_NAMES
 }
 
 function upgradeRowsOf(
@@ -258,7 +260,7 @@ export function skillPatchBoardOf(
     after.enhancements.filter(({ name }) => enhancedNames.has(name)),
     learned,
     icons,
-    noBranchNames
+    enhancementNamesOf
   )
 
   return { status: 'rates', skills, evolutions, enhancements }
