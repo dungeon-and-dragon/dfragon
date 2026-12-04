@@ -270,7 +270,7 @@ it('모바일에서는 스킬 채택률 표의 막대 열만 숨긴다', async (
   )
 })
 
-it('모바일에서는 스킬 채택률 표의 스킬 이름에만 줄바꿈 class를 둔다', async () => {
+it('모바일에서는 스킬 채택률 표의 스킬 이름에 숨김 class를 둔다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -281,9 +281,7 @@ it('모바일에서는 스킬 채택률 표의 스킬 이름에만 줄바꿈 cla
   ]
 
   expect(nameTexts).toHaveLength(7)
-  expect(nameTexts.filter((text) => !text.classList.contains('max-sm:whitespace-normal'))).toEqual(
-    []
-  )
+  expect(nameTexts.filter((text) => !text.classList.contains('max-sm:hidden'))).toEqual([])
 })
 
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
