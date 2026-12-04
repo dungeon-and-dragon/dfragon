@@ -12,7 +12,9 @@ import {
   type SkillLevelRate,
   type SkillStats,
   type SkillUpgradeRates,
-  skillAdoptionOf
+  SKILL_LEVEL_STEP_COUNT,
+  skillAdoptionOf,
+  skillLevelStepOf
 } from '#entities/ranking'
 import {
   EVOLUTION_NUMERALS,
@@ -75,57 +77,44 @@ function UpgradeRows({
   )
 }
 
-const LEVEL_CHART_HEIGHT = 40
+// 이 캐릭터의 레벨은 나머지 막대를 흐리게 해 드러내고, 아무도 찍지 않은 단계여도 보이게 최소 높이를 둔다.
+function levelBarClass(level: number, current: SkillLevelRate | null): string {
+  const bar = 'block w-[70%] rounded-t-[1px] bg-chart-1'
 
-type LevelPoint = Readonly<{ x: number; height: number }>
+  if (current === null) {
+    return bar
+  }
 
-function levelPointOf(
-  { level, rate }: SkillLevelRate,
-  lastLevel: number,
-  highestRate: number
-): LevelPoint {
-  const x = ((level - 1) / Math.max(1, lastLevel - 1)) * 100
-  const height = rate / highestRate
+  if (level === current.level) {
+    return `${bar} min-h-[2px]`
+  }
 
-  return { x, height }
+  return `${bar} opacity-30`
 }
 
 function LevelDistribution({ levels }: { levels: SkillLevelDistribution }): React.JSX.Element {
   const { rates, current } = levels
-  const highestRate = Math.max(...rates.map(({ rate }) => rate))
   const lastLevel = rates.length
-  const points = rates
-    .map((rate) => levelPointOf(rate, lastLevel, highestRate))
-    .map(({ x, height }) => `${x},${(1 - height) * LEVEL_CHART_HEIGHT}`)
-    .join(' ')
-  const currentPoint = current !== null ? levelPointOf(current, lastLevel, highestRate) : null
 
   return (
     <>
       <span className={HEADING}>레벨</span>
-      <span aria-hidden="true" className="relative block h-[40px]">
-        {/* 가로만 Tooltip 폭에 맞춰 늘리므로, 선 굵기는 non-scaling-stroke로 늘어나지 않게 한다. */}
-        <svg
-          viewBox={`0 0 100 ${LEVEL_CHART_HEIGHT}`}
-          preserveAspectRatio="none"
-          className="block size-full overflow-visible"
-        >
-          <polyline
-            points={points}
-            fill="none"
-            strokeWidth={1.5}
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-            className="stroke-chart-1"
-          />
-        </svg>
-        {currentPoint !== null && (
-          <span
-            data-current-level=""
-            className="absolute size-[6px] -translate-x-1/2 translate-y-1/2 rounded-full bg-chart-1"
-            style={{ left: `${currentPoint.x}%`, bottom: `${currentPoint.height * 100}%` }}
-          />
-        )}
+      <span aria-hidden="true" className="flex h-[40px] items-end">
+        {rates.map(({ level, rate }) => {
+          const step = skillLevelStepOf(rate)
+          const height = `${(step / SKILL_LEVEL_STEP_COUNT) * 100}%`
+
+          return (
+            <span key={level} className="flex h-full flex-1 items-end justify-center">
+              <span
+                data-level-step={step}
+                data-current-level={level === current?.level ? '' : undefined}
+                className={levelBarClass(level, current)}
+                style={{ height }}
+              />
+            </span>
+          )
+        })}
       </span>
       <span className="flex justify-between text-2xs text-fg-subtle num">
         <span>1</span>

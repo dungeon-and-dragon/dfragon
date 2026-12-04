@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { PatchSkillService } from '#application/patch-skills/index.js'
 import { OpsFailure } from '#domain/failure.js'
 import { readJsonBody } from '#presentation/http/json-request.js'
-import { skillListQuery, toPatchSkillListResponse, visibilityBody } from './dto.js'
+import { levelCapBody, skillListQuery, toPatchSkillListResponse, visibilityBody } from './dto.js'
 
 export class PatchSkillController {
   constructor(private readonly service: PatchSkillService) {}
@@ -30,6 +30,18 @@ export class PatchSkillController {
       }
 
       await this.service.changeVisibility(request.data)
+
+      return c.body(null, 204)
+    })
+
+    routes.put('/level-cap', async (c) => {
+      const request = levelCapBody.safeParse(await readJsonBody(c))
+
+      if (!request.success) {
+        throw new OpsFailure('request')
+      }
+
+      await this.service.changeLevelCap(request.data)
 
       return c.body(null, 204)
     })

@@ -1,7 +1,8 @@
 import type {
   JobSkillAdoption,
   JobSkillAdoptionQuery,
-  PatchSkillVisibilityChange
+  PatchSkillVisibilityChange,
+  SkillLevelCap
 } from '@dfragon/database'
 import {
   PATCH_SKILL_CHAIN_NAME,
@@ -11,7 +12,7 @@ import {
   defaultHiddenPatchSkillsOf
 } from '@dfragon/lib/patch-skills'
 import { OpsFailure } from '#domain/failure.js'
-import type { PatchSkillRepository } from './repository.js'
+import type { PatchSkillKey, PatchSkillRepository } from './repository.js'
 
 export type PatchSkillRow = {
   name: string
@@ -19,7 +20,11 @@ export type PatchSkillRow = {
   after: number
   defaultShown: boolean
   shown: boolean
+  highestLevel: number
+  levelCap: number | null
 }
+
+export type SkillLevelCapRequest = PatchSkillKey & { maxLevel: number | null }
 
 export type PatchSkillList = {
   sampleSizes: { before: number; after: number }
@@ -30,9 +35,14 @@ type AdoptionRates = {
   sampleSize: number
   // 증감 순서가 부동소수 오차로 흔들리지 않게 0.1%p 단위 정수로 둔다.
   tenthsByName: ReadonlyMap<string, number>
+  highestLevelByName: ReadonlyMap<string, number>
 }
 
-const NO_RATES: AdoptionRates = { sampleSize: 0, tenthsByName: new Map() }
+const NO_RATES: AdoptionRates = {
+  sampleSize: 0,
+  tenthsByName: new Map(),
+  highestLevelByName: new Map()
+}
 
 function ratesOf(adoption: JobSkillAdoption | null): AdoptionRates {
   if (adoption === null || adoption.sampleSize === 0) {
@@ -46,8 +56,15 @@ function ratesOf(adoption: JobSkillAdoption | null): AdoptionRates {
       Math.round((adoptedCountOf(levels) / sampleSize) * 1000)
     ])
   )
+  const highestLevelByName = new Map(
+    skills.map(({ name, levels }) => [name, Math.max(0, ...levels.map(([level]) => level))])
+  )
 
-  return { sampleSize, tenthsByName }
+  return { sampleSize, tenthsByName, highestLevelByName }
+}
+
+function levelCapsByName(caps: readonly SkillLevelCap[]): ReadonlyMap<string, number> {
+  return new Map(caps.map(({ skillName, maxLevel }) => [skillName, maxLevel]))
 }
 
 function shownOf(name: string, defaultShown: boolean, visibility: PatchSkillVisibility): boolean {
@@ -71,14 +88,16 @@ export class PatchSkillService {
 
   async readSkills(query: JobSkillAdoptionQuery): Promise<PatchSkillList> {
     const { jobId, jobGrowId } = query
-    const [beforeAdoption, afterAdoption, visibility] = await Promise.all([
+    const [beforeAdoption, afterAdoption, visibility, caps] = await Promise.all([
       this.repository.readAdoption({ ...query, snapshotDate: PATCH_SKILL_DATES.before }),
       this.repository.readAdoption({ ...query, snapshotDate: PATCH_SKILL_DATES.after }),
-      this.repository.readVisibility({ jobId, jobGrowId })
+      this.repository.readVisibility({ jobId, jobGrowId }),
+      this.repository.readLevelCaps({ jobId, jobGrowId })
     ])
 
     const before = ratesOf(beforeAdoption)
     const after = ratesOf(afterAdoption)
+    const levelCaps = levelCapsByName(caps)
     const names = new Set([...before.tenthsByName.keys(), ...after.tenthsByName.keys()])
     names.delete(PATCH_SKILL_CHAIN_NAME)
 
@@ -87,8 +106,10 @@ export class PatchSkillService {
       const afterTenths = after.tenthsByName.get(name) ?? 0
       const defaultShown = isDefaultShown(jobId, name)
       const shown = shownOf(name, defaultShown, visibility)
+      const highestLevel = after.highestLevelByName.get(name) ?? 0
+      const levelCap = levelCaps.get(name) ?? null
 
-      return { name, beforeTenths, afterTenths, defaultShown, shown }
+      return { name, beforeTenths, afterTenths, defaultShown, shown, highestLevel, levelCap }
     })
 
     const changeOf = (row: (typeof rows)[number]) => row.afterTenths - row.beforeTenths
@@ -96,11 +117,11 @@ export class PatchSkillService {
       .toSorted(
         (left, right) => changeOf(right) - changeOf(left) || left.name.localeCompare(right.name)
       )
-      .map(({ name, beforeTenths, afterTenths, defaultShown, shown }) => {
+      .map(({ beforeTenths, afterTenths, ...row }) => {
         const beforeRate = beforeTenths / 10
         const afterRate = afterTenths / 10
 
-        return { name, before: beforeRate, after: afterRate, defaultShown, shown }
+        return { ...row, before: beforeRate, after: afterRate }
       })
 
     const sampleSizes = { before: before.sampleSize, after: after.sampleSize }
@@ -123,5 +144,15 @@ export class PatchSkillService {
     }
 
     await this.repository.setVisibility(change)
+  }
+
+  async changeLevelCap({ maxLevel, ...skill }: SkillLevelCapRequest): Promise<void> {
+    if (maxLevel === null) {
+      await this.repository.resetLevelCap(skill)
+
+      return
+    }
+
+    await this.repository.setLevelCap({ ...skill, maxLevel })
   }
 }

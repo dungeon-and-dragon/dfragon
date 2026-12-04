@@ -141,6 +141,8 @@ export type PatchSkillBody = {
   after: number
   defaultShown: boolean
   shown: boolean
+  highestLevel: number
+  levelCap: number | null
 }
 
 export type PatchSkillListBody = {
@@ -153,6 +155,13 @@ type PatchSkillVisibilityRequest = {
   jobGrowId: string
   skillName: string
   shown: boolean
+}
+
+type PatchSkillLevelCapRequest = {
+  jobId: string
+  jobGrowId: string
+  skillName: string
+  maxLevel: number | null
 }
 
 /** 운영 app처럼 남성 크루세이더만 역할을 나누고, 노출 설정은 역할과 관계없이 전직에 붙는다. */
@@ -470,6 +479,10 @@ export class FakeOpsApi {
       return this.setPatchSkillVisibility(body as PatchSkillVisibilityRequest)
     }
 
+    if (method === 'PUT' && path === 'patch-skills/level-cap') {
+      return this.setPatchSkillLevelCap(body as PatchSkillLevelCapRequest)
+    }
+
     if (method === 'GET' && path === 'jobs/runs') {
       return this.runPage(url)
     }
@@ -739,6 +752,25 @@ export class FakeOpsApi {
       if (key.startsWith(prefix)) {
         for (const skill of list.skills.filter(({ name }) => name === skillName)) {
           skill.shown = shown
+        }
+      }
+    }
+
+    return new Response(null, { status: 204 })
+  }
+
+  private setPatchSkillLevelCap({
+    jobId,
+    jobGrowId,
+    skillName,
+    maxLevel
+  }: PatchSkillLevelCapRequest): Response {
+    const prefix = patchSkillKey(jobId, jobGrowId, '')
+
+    for (const [key, list] of Object.entries(this.patchSkills)) {
+      if (key.startsWith(prefix)) {
+        for (const skill of list.skills.filter(({ name }) => name === skillName)) {
+          skill.levelCap = maxLevel
         }
       }
     }

@@ -4,10 +4,15 @@ import {
   type PatchSkillGrow,
   type PatchSkillVisibilityChange,
   type SkillAdoptionDateQuery,
+  type SkillLevelCap,
+  type SkillLevelCapChange,
   readPatchSkillVisibility,
   readSkillAdoptionDateSnapshot,
+  readSkillLevelCaps,
   resetPatchSkillVisibility,
-  setPatchSkillVisibility
+  resetSkillLevelCap,
+  setPatchSkillVisibility,
+  setSkillLevelCap
 } from '@dfragon/database'
 import type { PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 import type { PatchSkillKey, PatchSkillRepository } from '#application/patch-skills/repository.js'
@@ -35,5 +40,17 @@ export class DatabasePatchSkillRepository implements PatchSkillRepository {
 
   resetVisibility(skill: PatchSkillKey): Promise<void> {
     return resetPatchSkillVisibility(this.client, skill)
+  }
+
+  readLevelCaps(grow: PatchSkillGrow): Promise<SkillLevelCap[]> {
+    return readSkillLevelCaps(this.client, grow)
+  }
+
+  setLevelCap(change: SkillLevelCapChange): Promise<void> {
+    return setSkillLevelCap(this.client, change)
+  }
+
+  resetLevelCap(skill: PatchSkillKey): Promise<void> {
+    return resetSkillLevelCap(this.client, skill)
   }
 }

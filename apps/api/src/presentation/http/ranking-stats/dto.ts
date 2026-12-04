@@ -7,7 +7,8 @@ import type {
   CharacterOathSet,
   ItemAdoption,
   RankingSort,
-  SetAdoption
+  SetAdoption,
+  SkillLevelCap
 } from '@dfragon/database'
 import { PATCH_SAMPLE_TOP_COUNT, SET_SAMPLES, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
@@ -229,6 +230,7 @@ export type SkillStatsResponse = {
   chains: { skills: (string | null)[]; count: number }[]
   computedAt: string | null
   topCount: number
+  levelCaps: { name: string; maxLevel: number }[]
 }
 
 const emptyCharacterStats: CharacterStats = {
@@ -283,15 +285,18 @@ export function skillStatsTopCountOf({ snapshotDate }: { snapshotDate?: string }
 
 export function toSkillStatsResponse(
   snapshot: JobSkillAdoptionSnapshot | null,
-  topCount: number
+  topCount: number,
+  caps: readonly SkillLevelCap[]
 ): SkillStatsResponse {
+  const levelCaps = caps.map(({ skillName, maxLevel }) => ({ name: skillName, maxLevel }))
+
   if (snapshot === null) {
-    return { computedAt: null, topCount, ...emptyJobSkillAdoption }
+    return { computedAt: null, topCount, levelCaps, ...emptyJobSkillAdoption }
   }
 
   const computedAt = snapshot.computedAt.toISOString()
 
-  return { computedAt, topCount, ...snapshot.adoption }
+  return { computedAt, topCount, levelCaps, ...snapshot.adoption }
 }
 
 export function toSetStatsResponse({ computedAt, ...adoption }: SetAdoption): SetStatsResponse {

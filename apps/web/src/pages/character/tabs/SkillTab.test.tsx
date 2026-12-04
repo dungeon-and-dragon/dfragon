@@ -507,7 +507,8 @@ const DEALER_STATS: SkillStats = {
   evolutions: [],
   enhancements: [],
   chainSampleSize: 0,
-  chains: []
+  chains: [],
+  levelCaps: []
 }
 
 // Base UI Tooltip은 trigger의 mouseenter를 직접 듣는다.
@@ -603,7 +604,8 @@ const UPGRADE_STATS: SkillStats = {
   ],
   enhancements: [{ name: '참수', type1: 10, type2: 10 }],
   chainSampleSize: 0,
-  chains: []
+  chains: [],
+  levelCaps: []
 }
 
 it('개화, 강화 행의 스킬 아이콘과 이름은 스킬 창 아이콘과 같은 채택률 Tooltip을 보이고 채택률은 한 번만 받는다', async () => {

@@ -69,9 +69,11 @@ export type {
 } from './model/ranking-stats'
 export type { OathSetCount, SetStats } from './model/set-stats'
 export {
+  SKILL_LEVEL_STEP_COUNT,
   SKILL_STATS_MIN_SAMPLE,
   adoptedCountOf,
   skillAdoptionOf,
+  skillLevelStepOf,
   skillStatsSchema
 } from './model/skill-stats'
 export type {
