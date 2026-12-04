@@ -30,6 +30,8 @@ import type { SimulationBody } from './model/simulator-draft'
 import { NO_CHANGES } from './model/simulator-draft'
 import { encodeChanges } from './model/simulator-share'
 
+const NO_FAME = { baseline: null, simulated: null }
+
 const HEADINGS = ['스킬', '퍼쿨', '변화', 'SP 효율']
 
 // 착용 무기를 레거시 태초 낫으로 바꾼 값이다.
@@ -82,7 +84,7 @@ async function render(
   server.use(
     http.get(characterUrl({ serverId, characterId }), () => HttpResponse.json(detail)),
     http.post(simulationUrl({ serverId, characterId }), () =>
-      HttpResponse.json({ baseline: null, simulated: null })
+      HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
     ),
     skillRatesRoute(detail, (body) => {
       bodies.push(body)
