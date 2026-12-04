@@ -25,8 +25,8 @@ const WEAPON_SLOT_ID = 'WEAPON'
 
 type OathSetOption = Readonly<{ setItemId: string; otherSetOption: string }>
 
-// 서약 세트와 짝이 되는 장비 세트, 두 세트가 다를 때 고를 수 있는 하나뿐인 선택지다. 운영 DB에서 두 세트가 다른 캐릭터가 서약
-// 세트마다 쓰는 선택지로 확인했다(2026-12-05, 세트마다 2명 이하만 다른 선택지).
+// 서약 세트와 짝이 되는 장비 세트, 두 세트가 다를 때 쓰는 선택지다. 게임 데이터로 확인한 규칙이 아니라 운영 DB 관측값이다.
+// 2026-12-05에 두 세트가 다른 캐릭터는 서약 세트마다 수만 명이 이 선택지를 썼고, 다른 선택지는 세트마다 2명 이하였다.
 const OATH_SET_OPTIONS: ReadonlyMap<number, OathSetOption> = new Map([
   [
     16201,
@@ -234,7 +234,8 @@ function setItemInfoOf(
 function oathSetInfoOf(
   worn: unknown,
   main: MainSetPoint | null,
-  equipmentSetKey: string | null
+  equipmentSetKey: string | null,
+  wornEquipmentSetKeys: readonly unknown[]
 ): CharacterPayload | undefined | null {
   const grade = main !== null ? setGradeOf(main.point) : null
 
@@ -250,8 +251,11 @@ function oathSetInfoOf(
     return { ...kept, setOptionName: set.otherSetOption, setRarityName: grade }
   }
 
-  // 두 세트가 같으면 세 선택지 가운데 무엇을 고를지 알 수 없어, 지금 서약 세트일 때만 고른 선택지를 그대로 쓴다.
-  if (kept === worn) {
+  // 두 세트가 같으면 세 선택지 가운데 무엇을 고를지 알 수 없어, 착용 때도 두 세트가 같았던 지금 서약 세트일 때만 고른 선택지를
+  // 그대로 쓴다.
+  const wornSameSet = set === undefined || wornEquipmentSetKeys.includes(set.setItemId)
+
+  if (kept === worn && wornSameSet) {
     return { ...kept, setRarityName: grade }
   }
 
@@ -260,14 +264,18 @@ function oathSetInfoOf(
 
 /**
  * 엔진에 넘기던 `simulation`을 Neople 응답에 그대로 적용한 캐릭터를 만든다. 장비 세트와 서약 세트의 등급은 바꾼 장비와 서약으로
- * 시뮬레이터와 같은 세트 포인트 규칙으로 다시 정한다. `simulation`이 없으면 원본 그대로다. 서약 세트를 장비 세트와 같은 다른
- * 세트로 옮겨 선택지를 알 수 없으면 null이다.
+ * 시뮬레이터와 같은 세트 포인트 규칙으로 다시 정한다. `simulation`이 없으면 원본 그대로다. 장비 세트와 서약 세트가 새로 같아져
+ * 선택지를 알 수 없거나, Neople 응답에 적용하는 규칙을 확인하지 않은 버프 강화 레벨, 스위칭 장비 수를 바꾸면 null이다.
  */
 export function simulatedCharacter(input: ScoreEngineInput): ScoreEngineInput | null {
   const { simulation, ...worn } = input
 
   if (simulation === undefined) {
     return worn
+  }
+
+  if (simulation.buff !== undefined) {
+    return null
   }
 
   const equipmentSlots = replacedBy(
@@ -302,9 +310,11 @@ export function simulatedCharacter(input: ScoreEngineInput): ScoreEngineInput | 
       upgradePointOf(upgrade)
     )
 
-    const setItemInfo = setItemInfoOf(records(worn.equipment.setItemInfo), points.equipment)
+    const wornSetItemInfo = records(worn.equipment.setItemInfo)
+    const setItemInfo = setItemInfoOf(wornSetItemInfo, points.equipment)
     const equipmentSetKey = points.equipment?.setKey ?? null
-    const setInfo = oathSetInfoOf(oath.setInfo, points.oath, equipmentSetKey)
+    const wornSetKeys = wornSetItemInfo.map(({ setItemId }) => setItemId)
+    const setInfo = oathSetInfoOf(oath.setInfo, points.oath, equipmentSetKey, wornSetKeys)
 
     if (setInfo === null) {
       return null
