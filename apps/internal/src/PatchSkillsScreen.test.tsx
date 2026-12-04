@@ -61,9 +61,9 @@ async function waitFor(check: () => void): Promise<void> {
 async function renderPage(
   api: FakeOpsApi,
   pathname: string,
-  transport: typeof fetch = api.fetch
+  transport: typeof fetch = api.fetch,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 ): Promise<void> {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const client = createOpsClient('http://ops.test/api/', transport)
 
   root = createRoot(container)
@@ -342,7 +342,7 @@ describe('패치 스킬 페이지', () => {
     expect(panel().textContent).not.toContain('스킬 창 데이터를 읽지 못해')
   })
 
-  it('스킬 창 데이터를 읽지 못하면 아이콘 없이 표를 보이고 그 사실을 알린다', async () => {
+  it('스킬 창 데이터를 읽지 못하면 다시 시도하지 않고 아이콘 없이 표를 보이며 그 사실을 알린다', async () => {
     const api = new FakeOpsApi()
     api.patchSkills[patchSkillKey(SLAYER.jobId, SLAYER.jobGrowId)] = {
       sampleSizes: { before: 10, after: 10 },
@@ -358,7 +358,8 @@ describe('패치 스킬 페이지', () => {
       return api.fetch(request)
     }
 
-    await renderPage(api, '/patch-skills', transport)
+    // 운영 화면처럼 기본 재시도를 둔 QueryClient로 연다.
+    await renderPage(api, '/patch-skills', transport, new QueryClient())
     await waitFor(() => expect(rowNames()).toEqual(['합성 공격 A']))
 
     expect(skillIconOf('합성 공격 A')).toBeNull()
