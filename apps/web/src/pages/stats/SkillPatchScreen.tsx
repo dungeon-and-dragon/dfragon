@@ -70,6 +70,8 @@ const BASE_LEVEL_LABEL = <strong className="font-semibold">기준 레벨</strong
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
+// 모바일 폭에서는 긴 스킬 이름을 줄바꿈해, 이름 열이 넓어져 표가 화면 밖으로 나가지 않게 한다.
+const TABLE_SKILL_NAME = 'truncate max-sm:whitespace-normal'
 const MARK_SIZE: Readonly<Record<keyof SkillMarks, string>> = {
   evolution: 'size-[17px]',
   enhancement: 'size-[18px]'
@@ -220,12 +222,14 @@ function SkillName({
   name,
   icon,
   requiredLevel,
-  hover
+  hover,
+  nameClassName = 'truncate'
 }: {
   name: string
   icon: SkillIconImage | null
   requiredLevel: number | null
   hover: SkillHover
+  nameClassName?: string
 }): React.JSX.Element {
   return (
     <span className="flex items-center gap-3">
@@ -234,7 +238,7 @@ function SkillName({
       ) : (
         <span aria-hidden="true" className={EMPTY_ICON} />
       )}
-      <span className="min-w-0 grow truncate">{name}</span>
+      <span className={`min-w-0 grow ${nameClassName}`}>{name}</span>
     </span>
   )
 }
@@ -295,7 +299,13 @@ function SkillPatchTable({
           {sorted.map(({ name, icon, requiredLevel, before, after, change }) => (
             <tr key={name}>
               <th scope="row" className="text-left font-normal">
-                <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
+                <SkillName
+                  name={name}
+                  icon={icon}
+                  requiredLevel={requiredLevel}
+                  hover={hover}
+                  nameClassName={TABLE_SKILL_NAME}
+                />
               </th>
               <td className="w-[200px] max-sm:hidden">
                 <span className="flex flex-col gap-[3px]">
