@@ -9,7 +9,14 @@ import {
 } from './equipment-patch-board'
 import { ItemLabel } from './ItemRowBars'
 import type { PatchSample } from './patch-samples'
-import { PATCH_COLUMNS, PATCH_HEADING, RateValues, SampleNote, ShareBar } from './PatchParts'
+import {
+  PATCH_COLUMNS,
+  PATCH_HEADING,
+  RateHeading,
+  RateRow,
+  SampleNote,
+  ShareBar
+} from './PatchParts'
 import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
 import { FULL_SHARE, formatShare } from './set-stats-bars'
 
@@ -17,7 +24,6 @@ const EQUIPMENT_FAILED = '장비 통계를 받지 못했습니다.'
 const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_AFTER = '패치 후 통계가 아직 없습니다.'
 const ROW = 'box-border border-b border-line px-4'
-const COLOR_MARK = 'size-2 shrink-0 rounded-[2px]'
 // 모바일 폭에서는 긴 무기 이름을 줄바꿈해, 이름 열이 넓어져 표가 화면 밖으로 나가지 않게 한다.
 const WEAPON_NAME = 'truncate max-sm:whitespace-normal'
 
@@ -137,17 +143,14 @@ function LevelSection({
 
   return (
     <section aria-label="플래티넘 레벨">
-      <h2 className={PATCH_HEADING}>플래티넘 레벨</h2>
+      <RateHeading heading="플래티넘 레벨" />
       {groups.map(({ slotId, name, levels }) => (
         <div key={slotId}>
           <h3 className={`label m-0 flex min-h-[32px] items-center ${ROW}`}>{name}</h3>
           <ol className="m-0 list-none p-0">
             {levels.map(({ level, rate }) => (
-              <li key={level} className={`flex min-h-[36px] items-center gap-3 py-2 ${ROW}`}>
-                <span className="num w-[56px] shrink-0">{`${level}Lv`}</span>
-                <span className="ml-auto">
-                  <RateValues rate={rate} />
-                </span>
+              <li key={level} className={`flex min-h-[36px] flex-col justify-center py-2 ${ROW}`}>
+                <RateRow label={<span className="num">{`${level}Lv`}</span>} rate={rate} />
               </li>
             ))}
           </ol>
@@ -168,39 +171,25 @@ function OathUpgradeSection({
 
   return (
     <section aria-label="묵언의 진의">
-      <h2 className={PATCH_HEADING}>묵언의 진의</h2>
-      {groups.map(({ key, legend, steps }) => (
-        <div key={key}>
-          <div className={`flex min-h-[32px] items-center py-2 ${ROW}`}>
-            <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-xs text-fg-muted">
-              {legend.map(({ key: choice, name, color }) => (
-                <li key={choice} className="flex items-center gap-2">
-                  <i aria-hidden="true" className={COLOR_MARK} style={{ backgroundColor: color }} />
-                  {name}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <ol className="m-0 list-none p-0">
-            {steps.map(({ step, name, choices }) => (
-              <li key={step} className={`flex flex-col gap-[6px] py-2 ${ROW}`}>
-                <span>{name}</span>
-                <span className="flex flex-wrap items-center gap-3">
-                  {choices.map(({ key: choice, color, rate }) => (
-                    <span key={choice} className="flex shrink-0 items-center gap-1">
-                      <i
-                        aria-hidden="true"
-                        className={COLOR_MARK}
-                        style={{ backgroundColor: color }}
-                      />
-                      <RateValues rate={rate} />
-                    </span>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+      <RateHeading heading="묵언의 진의" />
+      {groups.map(({ key, steps }) => (
+        <ol key={key} className="m-0 list-none p-0">
+          {steps.map(({ step, name, choices }) => (
+            <li key={step} className={`flex flex-col gap-2 py-2 ${ROW}`}>
+              <span>{name}</span>
+              <span className="flex flex-col gap-2">
+                {choices.map(({ key: choice, name: choiceName, rate }) => (
+                  <RateRow
+                    key={choice}
+                    className="pl-4"
+                    label={<span className="truncate text-fg-muted">{choiceName}</span>}
+                    rate={rate}
+                  />
+                ))}
+              </span>
+            </li>
+          ))}
+        </ol>
       ))}
     </section>
   )

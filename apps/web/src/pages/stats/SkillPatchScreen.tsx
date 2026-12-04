@@ -40,7 +40,14 @@ import { SortableHeading } from '#shared/ui/SortableHeading'
 import { equipmentPatchBoardOf } from './equipment-patch-board'
 import { usePatchSkillVisibility } from './api/usePatchSkillVisibility'
 import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
-import { PATCH_COLUMNS, PATCH_HEADING, RateValues, SampleNote, ShareBar } from './PatchParts'
+import {
+  PATCH_COLUMNS,
+  PATCH_HEADING,
+  RateHeading,
+  RateRow,
+  SampleNote,
+  ShareBar
+} from './PatchParts'
 import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
 import { type PatchSample, patchPeriodOf, patchSamplesOf } from './patch-samples'
 import { formatShare } from './set-stats-bars'
@@ -53,8 +60,7 @@ import {
   type SkillPatchSortKey,
   type SkillPatchUpgrade,
   skillPatchBoardOf,
-  sortSkillPatchRows,
-  type UpgradeRateChange
+  sortSkillPatchRows
 } from './skill-patch-board'
 import { skillStatsGrowOf } from './skill-stats-board'
 
@@ -328,20 +334,20 @@ function SkillPatchTable({
   )
 }
 
-function RateChange({
+function UpgradeLabel({
   mark,
   markClassName,
-  rate
+  branchName
 }: {
   mark: string
   markClassName: string
-  rate: UpgradeRateChange
+  branchName: string | null
 }): React.JSX.Element {
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    <>
       <img src={mark} alt="" draggable={false} className={`${markClassName} shrink-0`} />
-      <RateValues rate={rate} />
-    </span>
+      {branchName !== null && <span className="truncate text-fg-muted">{branchName}</span>}
+    </>
   )
 }
 
@@ -364,20 +370,23 @@ function UpgradeSection({
 
   return (
     <section aria-label={heading}>
-      <h2 className={PATCH_HEADING}>{heading}</h2>
+      <RateHeading heading={heading} />
       <ol className="m-0 list-none p-0">
-        {rows.map(({ name, icon, requiredLevel, rates }) => (
-          <li
-            key={name}
-            className="box-border flex flex-col gap-[6px] border-b border-line px-4 py-2"
-          >
+        {rows.map(({ name, icon, requiredLevel, rates, branchNames }) => (
+          <li key={name} className="box-border flex flex-col gap-2 border-b border-line px-4 py-2">
             <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
-            <span className="flex items-center gap-4 pl-[40px]">
+            <span className="flex flex-col gap-2">
               {([1, 2] as const).map((type) => (
-                <RateChange
+                <RateRow
                   key={type}
-                  mark={skillMarkOf(marks, kind, type)}
-                  markClassName={MARK_SIZE[kind]}
+                  className="pl-[40px] max-sm:pl-0"
+                  label={
+                    <UpgradeLabel
+                      mark={skillMarkOf(marks, kind, type)}
+                      markClassName={MARK_SIZE[kind]}
+                      branchName={branchNames?.[type - 1] ?? null}
+                    />
+                  }
                   rate={rates[type - 1]!}
                 />
               ))}
