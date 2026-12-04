@@ -131,8 +131,8 @@ test('서약 세트를 장비 세트와 같은 세트로 옮기면 선택지를 
   assert.equal(simulated, null)
 })
 
-// 서약 본체와 결정 여덟 개를 장비와 같은 정화 세트로 두고 심연의 타락을 고른 착용 캐릭터다. 결정 하나의 조율을 올려도 서약 세트는 그대로다.
-test('장비 세트와 같은 서약 세트를 그대로 두면 고른 선택지를 그대로 쓴다', () => {
+// 서약 본체와 결정 0~7번 칸을 장비와 같은 정화 세트로 둔 착용 캐릭터다.
+function purifyOathWorn(setOptionName: string): ScoreEngineInput {
   const purify = oathMovedTo(
     'd2dc93ebab431b6edd1680f87d118b59',
     '740e1216085bdf18271d23072fe6bf4c',
@@ -150,7 +150,8 @@ test('장비 세트와 같은 서약 세트를 그대로 두면 고른 선택지
 
     return crystal
   })
-  const wornPurify: ScoreEngineInput = {
+
+  return {
     ...original,
     oath: {
       ...original.oath,
@@ -158,22 +159,48 @@ test('장비 세트와 같은 서약 세트를 그대로 두면 고른 선택지
         ...wornOath,
         info: purify.simulation?.oath?.info,
         crystal: purifyCrystals,
-        setInfo: { setId: 16205, setOptionName: '정화 : 심연의 타락', setRarityName: '레어 Ⅱ' }
+        setInfo: { setId: 16205, setOptionName, setRarityName: '레어 Ⅱ' }
       }
     }
   }
-  const tuned = {
-    slotNo: 0,
-    itemId: '740e1216085bdf18271d23072fe6bf4c',
-    tune: { level: 1, setPoint: 95 }
-  }
+}
+
+const tunedPurifyCrystal = {
+  slotNo: 0,
+  itemId: '740e1216085bdf18271d23072fe6bf4c',
+  tune: { level: 1, setPoint: 95 }
+}
+
+test('장비 세트와 같은 서약 세트를 그대로 두면 고른 선택지를 그대로 쓴다', () => {
+  const worn = purifyOathWorn('정화 : 심연의 타락')
 
   const simulated = simulatedOf({
-    ...wornPurify,
-    simulation: { equipment: [], oath: { crystal: [tuned] } }
+    ...worn,
+    simulation: { equipment: [], oath: { crystal: [tunedPurifyCrystal] } }
   })
 
   const setInfo = oathSetInfoOf(simulated)
   assert.equal(setInfo?.setId, 16205)
   assert.equal(setInfo?.setOptionName, '정화 : 심연의 타락')
+})
+
+// 착용 때 장비 세트가 발키리라 서약 정화 세트가 다른 세트일 때의 선택지를 쓰다가, 바꾼 뒤 두 세트가 모두 정화가 된다.
+test('장비 세트와 서약 세트가 새로 같아지면 선택지를 알 수 없어 null이다', () => {
+  const worn = purifyOathWorn('정화 : 찬란한 정화')
+  const valkyrieSet = { setItemId: '854dc8c01b1bc231e132dae5df3c52bc', setItemRarityName: '태초' }
+  const equipment = { ...worn.equipment, setItemInfo: [valkyrieSet] }
+
+  const simulated = simulatedCharacter({
+    ...worn,
+    equipment,
+    simulation: { equipment: [], oath: { crystal: [tunedPurifyCrystal] } }
+  })
+
+  assert.equal(simulated, null)
+})
+
+test('버프 강화 레벨이나 스위칭 장비 수를 바꾸면 계산하지 않아 null이다', () => {
+  for (const buff of [{ level: 40 }, { switchingEquipment: 3 }]) {
+    assert.equal(simulatedCharacter({ ...original, simulation: { equipment: [], buff } }), null)
+  }
 })
