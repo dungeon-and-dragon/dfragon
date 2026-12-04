@@ -49,10 +49,11 @@ function visibilityKey(jobId: string, jobGrowId: string, skillName: string): str
   return [jobId, jobGrowId, skillName].join('|')
 }
 
-// 날짜 snapshot과 노출 설정 행을 키로만 찾는 메모리 fake다. 실제 조회 SQL은 DB 함수 테스트가 맡는다.
+// 날짜 snapshot, 노출 설정과 차트 끝 레벨 행을 키로만 찾는 메모리 fake다. 실제 조회 SQL은 DB 함수 테스트가 맡는다.
 function memoryStore() {
   const adoptions = new Map<string, JobSkillAdoption>()
   const visibility = new Map<string, boolean>()
+  const levelCaps = new Map<string, number>()
   const adoptionQueries: SkillAdoptionDateQuery[] = []
   const store: PatchSkillRepository = {
     readAdoption: async (query) => {
@@ -79,6 +80,19 @@ function memoryStore() {
     },
     resetVisibility: async ({ jobId, jobGrowId, skillName }) => {
       visibility.delete(visibilityKey(jobId, jobGrowId, skillName))
+    },
+    readLevelCaps: async ({ jobId, jobGrowId }) => {
+      const prefix = visibilityKey(jobId, jobGrowId, '')
+
+      return [...levelCaps]
+        .filter(([key]) => key.startsWith(prefix))
+        .map(([key, maxLevel]) => ({ skillName: key.slice(prefix.length), maxLevel }))
+    },
+    setLevelCap: async ({ jobId, jobGrowId, skillName, maxLevel }) => {
+      levelCaps.set(visibilityKey(jobId, jobGrowId, skillName), maxLevel)
+    },
+    resetLevelCap: async ({ jobId, jobGrowId, skillName }) => {
+      levelCaps.delete(visibilityKey(jobId, jobGrowId, skillName))
     }
   }
 
@@ -86,7 +100,7 @@ function memoryStore() {
     adoptions.set(adoptionKey(query), saved)
   }
 
-  return { store, saveAdoption, visibility, adoptionQueries }
+  return { store, saveAdoption, visibility, levelCaps, adoptionQueries }
 }
 
 async function startOpsApp(t: test.TestContext, patchSkills: PatchSkillRepository) {
@@ -113,6 +127,10 @@ async function startOpsApp(t: test.TestContext, patchSkills: PatchSkillRepositor
 
 function listPath(query: Record<string, string>): string {
   return `?${new URLSearchParams(query)}`
+}
+
+function uncapped(highestLevel: number) {
+  return { highestLevel, levelCap: null }
 }
 
 const put = (body: unknown): RequestInit => ({
@@ -162,12 +180,40 @@ test('패치 스킬 목록은 두 날짜의 채택률과 증감 큰 순서, 기�
   assert.deepEqual(await response.json(), {
     sampleSizes: { before: 3, after: 4 },
     skills: [
-      { name: '합성 공격 C', before: 0, after: 25, defaultShown: true, shown: true },
-      { name: '합성 공격 A', before: 33.3, after: 50, defaultShown: true, shown: true },
-      { name: '가드', before: 100, after: 100, defaultShown: false, shown: true },
-      { name: '갈증', before: 100, after: 100, defaultShown: false, shown: false },
-      { name: '합성 공격 D', before: 33.3, after: 0, defaultShown: true, shown: false },
-      { name: '합성 공격 B', before: 100, after: 50, defaultShown: true, shown: true }
+      {
+        name: '합성 공격 C',
+        before: 0,
+        after: 25,
+        defaultShown: true,
+        shown: true,
+        ...uncapped(1)
+      },
+      {
+        name: '합성 공격 A',
+        before: 33.3,
+        after: 50,
+        defaultShown: true,
+        shown: true,
+        ...uncapped(10)
+      },
+      { name: '가드', before: 100, after: 100, defaultShown: false, shown: true, ...uncapped(1) },
+      { name: '갈증', before: 100, after: 100, defaultShown: false, shown: false, ...uncapped(1) },
+      {
+        name: '합성 공격 D',
+        before: 33.3,
+        after: 0,
+        defaultShown: true,
+        shown: false,
+        ...uncapped(0)
+      },
+      {
+        name: '합성 공격 B',
+        before: 100,
+        after: 50,
+        defaultShown: true,
+        shown: true,
+        ...uncapped(5)
+      }
     ]
   })
 })
@@ -184,7 +230,9 @@ test('snapshot이 없거나 표본이 0명인 날짜는 채택률과 표본 수�
 
   assert.deepEqual(await missingBefore.json(), {
     sampleSizes: { before: 0, after: 2 },
-    skills: [{ name: '합성 공격 A', before: 0, after: 50, defaultShown: true, shown: true }]
+    skills: [
+      { name: '합성 공격 A', before: 0, after: 50, defaultShown: true, shown: true, ...uncapped(1) }
+    ]
   })
   assert.deepEqual(await empty.json(), { sampleSizes: { before: 0, after: 0 }, skills: [] })
 })
@@ -217,10 +265,24 @@ test('남성 크루세이더는 역할별 snapshot을 읽고, 노출 설정은 �
   const buffer = await request(listPath({ ...MALE_CRUSADER, role: 'buffer' }))
 
   assert.deepEqual((await dealer.json()).skills, [
-    { name: '합성 딜러 스킬', before: 100, after: 100, defaultShown: true, shown: false }
+    {
+      name: '합성 딜러 스킬',
+      before: 100,
+      after: 100,
+      defaultShown: true,
+      shown: false,
+      ...uncapped(1)
+    }
   ])
   assert.deepEqual((await buffer.json()).skills, [
-    { name: '합성 버퍼 스킬', before: 50, after: 50, defaultShown: true, shown: false }
+    {
+      name: '합성 버퍼 스킬',
+      before: 50,
+      after: 50,
+      defaultShown: true,
+      shown: false,
+      ...uncapped(1)
+    }
   ])
   assert.deepEqual(
     adoptionQueries.map(({ role }) => role),
@@ -312,4 +374,52 @@ test('노출 바꾸기는 잘못된 본문, 스킬 체인, JSON이 아닌 요청
 
   assert.equal(form.status, 415)
   assert.equal(visibility.size, 0)
+})
+
+test('차트 끝 레벨은 전직, 스킬마다 저장해 목록에 주고, null로 바꾸면 지운다', async (t) => {
+  const { store, saveAdoption, levelCaps } = memoryStore()
+  const request = await startOpsApp(t, store)
+  const change = (grow: typeof SLAYER, maxLevel: number | null) =>
+    request('/level-cap', put({ ...grow, skillName: '합성 공격 A', maxLevel }))
+  const capOf = async (grow: typeof SLAYER) => {
+    const { skills } = await (await request(listPath(grow))).json()
+
+    return skills.map(({ levelCap }: { levelCap: number | null }) => levelCap)
+  }
+
+  for (const grow of [SLAYER, SOUL_BRINGER]) {
+    saveAdoption({ ...grow, snapshotDate: AFTER }, adoption(1, [['합성 공격 A', [[43, 1]]]]))
+  }
+
+  assert.equal((await change(SLAYER, 43)).status, 204)
+  assert.deepEqual(await capOf(SLAYER), [43])
+  assert.deepEqual(await capOf(SOUL_BRINGER), [null])
+
+  assert.equal((await change(SLAYER, 41)).status, 204)
+  assert.deepEqual(await capOf(SLAYER), [41])
+
+  assert.equal((await change(SLAYER, null)).status, 204)
+  assert.deepEqual(await capOf(SLAYER), [null])
+  assert.equal(levelCaps.size, 0)
+})
+
+test('차트 끝 레벨 바꾸기는 양의 정수나 null이 아닌 레벨과 잘못된 본문을 거절하고 저장하지 않는다', async (t) => {
+  const { store, levelCaps } = memoryStore()
+  const request = await startOpsApp(t, store)
+  const valid = { ...SLAYER, skillName: '합성 공격 A', maxLevel: 43 }
+
+  for (const body of [
+    {},
+    { ...valid, maxLevel: 0 },
+    { ...valid, maxLevel: 4.5 },
+    { ...valid, maxLevel: '43' },
+    { ...valid, skillName: '' },
+    { ...valid, jobId: 'not-a-job' },
+    { ...valid, shown: true }
+  ]) {
+    const rejected = await request('/level-cap', put(body))
+    assert.equal(rejected.status, 400, JSON.stringify(body))
+  }
+
+  assert.equal(levelCaps.size, 0)
 })
