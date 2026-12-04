@@ -5,7 +5,9 @@ import { useSimulationQuery } from './simulation-query'
 
 const simulationSchema = z.object({
   baseline: apiCardScoreSchema.nullable(),
-  simulated: apiCardScoreSchema.nullable()
+  simulated: apiCardScoreSchema.nullable(),
+  // 명성을 내기 전 API가 답해도 점수는 그대로 보인다.
+  fame: z.object({ baseline: z.number().nullable(), simulated: z.number().nullable() }).optional()
 })
 
 export type EquipmentSimulation = z.infer<typeof simulationSchema>
