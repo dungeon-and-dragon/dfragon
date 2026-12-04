@@ -268,6 +268,8 @@ export {
   setPatchSkillVisibility
 } from './patch-skill-visibility.js'
 export type { PatchSkillGrow, PatchSkillVisibilityChange } from './patch-skill-visibility.js'
+export { readSkillLevelCaps, resetSkillLevelCap, setSkillLevelCap } from './skill-level-cap.js'
+export type { SkillLevelCap, SkillLevelCapChange } from './skill-level-cap.js'
 export type { ContentClearSetting, ContentClearSettingChange } from './content-clear-setting.js'
 export {
   readContentClearOverviewSampleWeeks,

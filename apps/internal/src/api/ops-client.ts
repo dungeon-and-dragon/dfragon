@@ -95,6 +95,13 @@ export type PatchSkillVisibilityChange = {
   shown: boolean
 }
 
+export type PatchSkillLevelCapChange = {
+  jobId: string
+  jobGrowId: string
+  skillName: string
+  maxLevel: number | null
+}
+
 export type OpsClient = {
   readJobs: () => Promise<JobList>
   readRuns: (before: number | undefined) => Promise<RunPage>
@@ -130,6 +137,7 @@ export type OpsClient = {
   includeLabCandidate: (itemName: string) => Promise<void>
   readPatchSkills: (query: PatchSkillQuery) => Promise<PatchSkillList>
   setPatchSkillVisibility: (change: PatchSkillVisibilityChange) => Promise<void>
+  setPatchSkillLevelCap: (change: PatchSkillLevelCapChange) => Promise<void>
   readSkillWindow: (jobName: string) => Promise<SkillWindowJob | null>
 }
 
@@ -309,6 +317,9 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
       readBody(await http.get('patch-skills', { searchParams: query }), patchSkillListSchema),
     setPatchSkillVisibility: async (change) => {
       await expectNoContent(await http.put('patch-skills/visibility', { json: change }))
+    },
+    setPatchSkillLevelCap: async (change) => {
+      await expectNoContent(await http.put('patch-skills/level-cap', { json: change }))
     },
     readSkillWindow: async (jobName) => readSkillWindow(http, baseUrl, jobName)
   }

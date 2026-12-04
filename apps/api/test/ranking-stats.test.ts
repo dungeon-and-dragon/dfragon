@@ -110,7 +110,8 @@ const unusedReader: RankingStatsRepository = {
   readItemAdoption: async () => assert.fail('아이템 선택 수를 읽으면 안 된다'),
   readSetAdoptionDateSnapshot: async () => assert.fail('날짜별 세트 선택 수를 읽으면 안 된다'),
   readItemAdoptionDateSnapshot: async () => assert.fail('날짜별 아이템 선택 수를 읽으면 안 된다'),
-  readPatchSkillVisibility: async () => assert.fail('패치 스킬 노출 설정을 읽으면 안 된다')
+  readPatchSkillVisibility: async () => assert.fail('패치 스킬 노출 설정을 읽으면 안 된다'),
+  readSkillLevelCaps: async () => []
 }
 
 // 필터를 넘기는지 보는 테스트가 빈 결과로 끝나지 않게 한 페이지만큼 있다고 센다.
@@ -993,7 +994,7 @@ test('스킬 채택률은 요청마다 그 전직의 저장분을 읽어 저장�
 
     assert.deepEqual(first, {
       status: 200,
-      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 5000, ...adoption }
+      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 5000, levelCaps: [], ...adoption }
     })
     assert.equal(next.body.sampleSize, 3)
     const job = { jobId: 'synthetic-job', jobGrowId: 'synthetic-grow' }
@@ -1026,13 +1027,14 @@ test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 
 
     assert.deepEqual(latest, {
       status: 200,
-      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 5000, ...adoption }
+      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 5000, levelCaps: [], ...adoption }
     })
     assert.deepEqual(dated, {
       status: 200,
       body: {
         computedAt: '2026-12-02T10:00:00.000Z',
         topCount: 1000,
+        levelCaps: [],
         ...adoption,
         sampleSize: 7
       }
@@ -1067,6 +1069,7 @@ test('스킬 채택률은 저장한 적 없는 날짜면 날짜 저장의 표본
         body: {
           computedAt: null,
           topCount: 1000,
+          levelCaps: [],
           minFame: null,
           sampleSize: 0,
           skills: [],
@@ -1077,6 +1080,35 @@ test('스킬 채택률은 저장한 적 없는 날짜면 날짜 저장의 표본
         }
       }
     )
+  } finally {
+    await app.close()
+  }
+})
+
+test('스킬 채택률은 전직의 차트 끝 레벨을 스킬 이름과 함께 주고, 역할이나 날짜와 관계없이 전직 설정을 읽는다', async () => {
+  const reads: PatchSkillGrow[] = []
+  const { app, origin } = await listen({
+    ...unusedReader,
+    readJobSkillAdoptionSnapshot: async (job) => adoptionSnapshot(job),
+    readSkillAdoptionDateSnapshot: async () => null,
+    readSkillLevelCaps: async (grow) => {
+      reads.push(grow)
+
+      return [{ skillName: '합성 공격', maxLevel: 43 }]
+    }
+  })
+
+  try {
+    const latest = await getJson(origin, `/stats/skills?${maleCrusaderQuery}&role=dealer`)
+    const dated = await getJson(
+      origin,
+      `/stats/skills?${maleCrusaderQuery}&role=buffer&snapshotDate=2026-12-02`
+    )
+    const grow = { jobId: malePriestJobId, jobGrowId: crusaderGrowId }
+
+    assert.deepEqual(latest.body.levelCaps, [{ name: '합성 공격', maxLevel: 43 }])
+    assert.deepEqual(dated.body.levelCaps, [{ name: '합성 공격', maxLevel: 43 }])
+    assert.deepEqual(reads, [grow, grow])
   } finally {
     await app.close()
   }
@@ -1095,6 +1127,7 @@ test('스킬 채택률 저장분이 없는 전직은 표본 0인 빈 값과 comp
         body: {
           computedAt: null,
           topCount: 5000,
+          levelCaps: [],
           minFame: null,
           sampleSize: 0,
           skills: [],
@@ -1166,6 +1199,7 @@ test('DB 설정이 없는 API는 표본 0인 빈 스킬 채택률과 computedAt 
         body: {
           computedAt: null,
           topCount: 5000,
+          levelCaps: [],
           minFame: null,
           sampleSize: 0,
           skills: [],

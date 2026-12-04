@@ -157,7 +157,52 @@ async function choose(label: string, option: string): Promise<void> {
 }
 
 function skill(overrides: Partial<PatchSkillBody> & Pick<PatchSkillBody, 'name'>): PatchSkillBody {
-  return { before: 0, after: 0, defaultShown: true, shown: true, ...overrides }
+  return {
+    before: 0,
+    after: 0,
+    defaultShown: true,
+    shown: true,
+    highestLevel: 1,
+    levelCap: null,
+    ...overrides
+  }
+}
+
+function levelCapWrites(api: FakeOpsApi): unknown[] {
+  return api
+    .writes()
+    .filter(({ method, path }) => method === 'PUT' && path === '/api/patch-skills/level-cap')
+    .map(({ body }) => body)
+}
+
+function levelCapInputOf(name: string): HTMLInputElement {
+  const found = panel().querySelector<HTMLInputElement>(`[aria-label="${name} 차트 끝 레벨"]`)
+
+  if (found === null) {
+    throw new Error(`${name} 차트 끝 레벨 칸이 없습니다.`)
+  }
+
+  return found
+}
+
+function levelCapSaveOf(name: string): HTMLElement {
+  const found = panel().querySelector<HTMLElement>(`[aria-label="${name} 차트 끝 레벨 저장"]`)
+
+  if (found === null) {
+    throw new Error(`${name} 차트 끝 레벨 저장 버튼이 없습니다.`)
+  }
+
+  return found
+}
+
+async function typeLevelCap(name: string, value: string): Promise<void> {
+  const input = levelCapInputOf(name)
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+
+  await act(async () => {
+    setValue?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
 }
 
 function visibilityWrites(api: FakeOpsApi): unknown[] {
@@ -280,6 +325,37 @@ describe('패치 스킬 페이지', () => {
       { ...SLAYER, skillName: '합성 공격 A', shown: false },
       { ...SLAYER, skillName: '합성 버프', shown: true }
     ])
+  })
+
+  it('표본 최고 레벨과 고른 차트 끝 레벨을 보이고, 저장하면 전직과 스킬 이름으로 저장하며 빈 칸이면 지운다', async () => {
+    const api = new FakeOpsApi()
+    api.patchSkills[patchSkillKey(SLAYER.jobId, SLAYER.jobGrowId)] = {
+      sampleSizes: { before: 10, after: 10 },
+      skills: [
+        skill({ name: '합성 공격 A', highestLevel: 46 }),
+        skill({ name: '합성 공격 B', highestLevel: 43, levelCap: 41 })
+      ]
+    }
+    await renderPage(api, '/patch-skills')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+
+    const headers = [...panel().querySelectorAll('thead th')].map((cell) => cell.textContent)
+    const highestColumn = headers.indexOf('표본 최고 레벨')
+    expect(rowOf('합성 공격 A').querySelectorAll('td')[highestColumn]?.textContent).toBe('46')
+    expect(levelCapInputOf('합성 공격 A').value).toBe('')
+    expect(levelCapInputOf('합성 공격 B').value).toBe('41')
+
+    await typeLevelCap('합성 공격 A', '43')
+    await click(levelCapSaveOf('합성 공격 A'))
+    await typeLevelCap('합성 공격 B', '')
+    await click(levelCapSaveOf('합성 공격 B'))
+
+    await waitFor(() =>
+      expect(levelCapWrites(api)).toEqual([
+        { ...SLAYER, skillName: '합성 공격 A', maxLevel: 43 },
+        { ...SLAYER, skillName: '합성 공격 B', maxLevel: null }
+      ])
+    )
   })
 
   it('프리스트(남)를 고르면 크루세이더 딜러로 조회하고, 버퍼로 바꾸면 역할만 바꿔 조회하며 노출 저장에는 역할을 넣지 않는다', async () => {

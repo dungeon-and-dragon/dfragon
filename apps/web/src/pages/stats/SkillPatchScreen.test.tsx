@@ -243,7 +243,7 @@ it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은
   expect(tableTooltip.textContent).toContain('환영검무')
   expect(tableTooltip.textContent).toContain('채택률25.0%')
   expect(tableTooltip.textContent).toContain('표본 400명')
-  expect(tableTooltip.querySelector('polyline')).not.toBeNull()
+  expect(tableTooltip.querySelector('[data-level-step]')).not.toBeNull()
   expect(tableTooltip.querySelector('[data-current-level]')).toBeNull()
 })
 

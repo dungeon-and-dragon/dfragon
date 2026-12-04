@@ -201,7 +201,9 @@ const patchSkillSchema = z.object({
   before: adoptionRate,
   after: adoptionRate,
   defaultShown: z.boolean(),
-  shown: z.boolean()
+  shown: z.boolean(),
+  highestLevel: count,
+  levelCap: z.int().positive().nullable()
 })
 
 export const patchSkillListSchema = z.object({

@@ -109,5 +109,6 @@ export const skillStatsFixture: SkillStats = {
     { skills: ['류심', '류심 쾌', '류심 승', '류심 충'], count: 16 },
     { skills: [null, '류심 쾌', '류심 승', '류심 충'], count: 9 },
     { skills: ['류심 승', '류심 충', '류심 쾌', null], count: 3 }
-  ]
+  ],
+  levelCaps: []
 }

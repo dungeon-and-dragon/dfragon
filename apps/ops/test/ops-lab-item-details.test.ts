@@ -58,7 +58,10 @@ async function startOpsApp(t: test.TestContext, labItemDetails: LabItemDetailRep
       readAdoption: () => assert.fail('패치 스킬 채택률을 읽으면 안 된다'),
       readVisibility: () => assert.fail('패치 스킬 노출 설정을 읽으면 안 된다'),
       setVisibility: () => assert.fail('패치 스킬 노출 설정을 바꾸면 안 된다'),
-      resetVisibility: () => assert.fail('패치 스킬 노출 설정을 바꾸면 안 된다')
+      resetVisibility: () => assert.fail('패치 스킬 노출 설정을 바꾸면 안 된다'),
+      readLevelCaps: () => assert.fail('스킬 차트 끝 레벨을 읽으면 안 된다'),
+      setLevelCap: () => assert.fail('스킬 차트 끝 레벨을 바꾸면 안 된다'),
+      resetLevelCap: () => assert.fail('스킬 차트 끝 레벨을 바꾸면 안 된다')
     },
     writeAccessLog: () => undefined
   })

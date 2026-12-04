@@ -61,7 +61,8 @@ const SKILL_STATS: SkillStats = {
   evolutions: [],
   enhancements: [],
   chainSampleSize: 0,
-  chains: []
+  chains: [],
+  levelCaps: []
 }
 
 it('스킬 채택률 응답을 schema로 읽어 계약에 없는 필드는 버린다', async () => {

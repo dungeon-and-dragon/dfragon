@@ -10,6 +10,7 @@ import {
   type SetAdoption,
   type SetAdoptionQuery,
   type SkillAdoptionDateQuery,
+  type SkillLevelCap,
   type RankedStoredCharacter,
   countFameRanking,
   readCharacterStatsSnapshot,
@@ -20,7 +21,8 @@ import {
   readPatchSkillVisibility,
   readSetAdoption,
   readSetAdoptionDateSnapshot,
-  readSkillAdoptionDateSnapshot
+  readSkillAdoptionDateSnapshot,
+  readSkillLevelCaps
 } from '@dfragon/database'
 import type { PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 import type { RankingStatsRepository } from '#application/ranking-stats/repository.js'
@@ -74,5 +76,9 @@ export class DatabaseRankingStatsRepository implements RankingStatsRepository {
 
   readPatchSkillVisibility(grow: PatchSkillGrow): Promise<PatchSkillVisibility> {
     return readPatchSkillVisibility(this.client, grow)
+  }
+
+  readSkillLevelCaps(grow: PatchSkillGrow): Promise<SkillLevelCap[]> {
+    return readSkillLevelCaps(this.client, grow)
   }
 }

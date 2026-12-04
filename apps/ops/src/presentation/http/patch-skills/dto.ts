@@ -33,6 +33,15 @@ export const visibilityBody = z
 
 export type VisibilityBody = z.infer<typeof visibilityBody>
 
+export const levelCapBody = z
+  .object({
+    jobId: neopleId,
+    jobGrowId: neopleId,
+    skillName: z.string().min(1),
+    maxLevel: z.number().int().positive().nullable()
+  })
+  .strict()
+
 export type PatchSkillListResponse = PatchSkillList
 
 export function toPatchSkillListResponse({
