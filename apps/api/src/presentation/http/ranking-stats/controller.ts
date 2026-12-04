@@ -48,10 +48,14 @@ export class RankingStatsController {
         throw new CharacterDetailFailure('query')
       }
 
-      const snapshot = await this.service.skillStats(job.data)
+      const { jobId, jobGrowId } = job.data
+      const [snapshot, levelCaps] = await Promise.all([
+        this.service.skillStats(job.data),
+        this.service.skillLevelCaps({ jobId, jobGrowId })
+      ])
       const topCount = skillStatsTopCountOf(job.data)
 
-      return c.json(toSkillStatsResponse(snapshot, topCount))
+      return c.json(toSkillStatsResponse(snapshot, topCount, levelCaps))
     })
 
     routes.get('/stats/skills/patch-visibility', async (c) => {

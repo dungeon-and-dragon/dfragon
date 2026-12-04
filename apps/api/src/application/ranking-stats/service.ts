@@ -9,7 +9,8 @@ import type {
   JobSkillAdoptionSnapshot,
   PatchSkillGrow,
   SetAdoption,
-  SetAdoptionQuery
+  SetAdoptionQuery,
+  SkillLevelCap
 } from '@dfragon/database'
 import { NO_PATCH_SKILL_VISIBILITY, type PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 import { FAME_RANKING_PAGE_SIZE } from '#domain/ranking-stats/index.js'
@@ -102,6 +103,10 @@ export class RankingStatsService {
   patchSkillVisibility(grow: PatchSkillGrow): Promise<PatchSkillVisibility> {
     return this.repository.readPatchSkillVisibility(grow)
   }
+
+  skillLevelCaps(grow: PatchSkillGrow): Promise<SkillLevelCap[]> {
+    return this.repository.readSkillLevelCaps(grow)
+  }
 }
 
 export const emptyRankingStatsRepository: RankingStatsRepository = {
@@ -114,5 +119,6 @@ export const emptyRankingStatsRepository: RankingStatsRepository = {
   readItemAdoption: async () => emptyItemAdoption,
   readSetAdoptionDateSnapshot: async () => emptySetAdoption,
   readItemAdoptionDateSnapshot: async () => emptyItemAdoption,
-  readPatchSkillVisibility: async () => NO_PATCH_SKILL_VISIBILITY
+  readPatchSkillVisibility: async () => NO_PATCH_SKILL_VISIBILITY,
+  readSkillLevelCaps: async () => []
 }
