@@ -15,13 +15,16 @@ import { EVOLUTION_MARK, PIXELATED, SKILL_ICON } from './skill-classes'
 const HEADING = 'section-title'
 const PICKED_RING = 'outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected'
 const BRANCH =
-  'box-border inline-flex h-[28px] cursor-default items-center gap-2 rounded-control border px-2 text-xs'
+  'box-border inline-flex min-h-[28px] w-full min-w-0 cursor-default items-center gap-2 rounded-control border px-2 py-1 text-left text-xs leading-tight'
 const BRANCH_IDLE = 'border-dashed border-line-strong bg-surface text-fg-subtle hover:bg-control'
 const BRANCH_PICKED = 'border-solid border-signal bg-inset font-semibold text-fg shadow-selected'
-const ROWS = 'm-0 list-none p-0'
-const ROW = 'box-border flex min-h-[56px] items-center gap-3 border-b border-line px-4 py-2'
-const ROW_BODY = 'flex min-w-0 grow flex-col gap-2'
-const BRANCHES = 'flex flex-wrap gap-2'
+// 갈래 칸 열은 섹션에서 가장 넓은 갈래 쌍에 맞추고 줄마다 그 폭을 두 칸으로 나눈다.
+// 그래서 모든 갈래가 섹션에서 가장 긴 이름에 맞춘 같은 폭이 되고, 1번, 2번 갈래가 줄마다 같은 자리에 선다.
+const ROWS = 'm-0 grid list-none grid-cols-[auto_minmax(0,max-content)_1fr] gap-x-3 p-0'
+const ROW =
+  'col-span-full box-border grid min-h-[56px] grid-cols-subgrid items-center border-b border-line px-4 py-2'
+const ROW_BODY = 'col-span-2 grid min-w-0 grid-cols-subgrid gap-y-2'
+const BRANCHES = 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2'
 
 function Branch({
   picked,
@@ -40,12 +43,13 @@ function Branch({
         src={mark}
         alt=""
         draggable={false}
-        className={`size-[17px] ${PIXELATED} ${picked ? '' : 'opacity-45'}`}
+        className={`size-[17px] shrink-0 ${PIXELATED} ${picked ? '' : 'opacity-45'}`}
       />
-      {label}
+      <span className="min-w-0 break-keep">{label}</span>
     </>
   )
   const branchClassName = `${BRANCH} ${picked ? BRANCH_PICKED : BRANCH_IDLE}`
+
   if (branch === undefined) {
     return (
       <span aria-current={picked || undefined} className={branchClassName}>
@@ -107,7 +111,9 @@ function RowTitle({
       skill={row}
       source={source}
       side={ADOPTION_SIDE}
-      trigger={<span className="flex items-baseline gap-2 self-start font-medium" />}
+      trigger={
+        <span className="col-span-2 flex items-baseline gap-2 justify-self-start font-medium" />
+      }
     >
       {row.name}
       {row.requiredLevel !== null && (
