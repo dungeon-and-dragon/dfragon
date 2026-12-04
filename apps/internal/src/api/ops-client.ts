@@ -1,4 +1,5 @@
 import type { EnchantGradeRole, EnchantGradeSlot } from '@dfragon/lib/enchant-grades'
+import { SKILL_WINDOW_INDEX_PATH } from '@dfragon/lib/skill-window'
 import ky, { type KyInstance, type KyResponse } from 'ky'
 import type { z } from 'zod'
 import {
@@ -35,7 +36,10 @@ import {
   requeueSchema,
   type RunPage,
   runPageSchema,
-  runRequestSchema
+  runRequestSchema,
+  type SkillWindowJob,
+  skillWindowIndexSchema,
+  skillWindowJobSchema
 } from './ops-schemas'
 
 export const JOB_ALREADY_RUNNING = 'JOB_ALREADY_RUNNING'
@@ -126,6 +130,7 @@ export type OpsClient = {
   includeLabCandidate: (itemName: string) => Promise<void>
   readPatchSkills: (query: PatchSkillQuery) => Promise<PatchSkillList>
   setPatchSkillVisibility: (change: PatchSkillVisibilityChange) => Promise<void>
+  readSkillWindow: (jobName: string) => Promise<SkillWindowJob | null>
 }
 
 async function throwFailure(response: KyResponse): Promise<never> {
@@ -163,6 +168,33 @@ function batchKeyPath(id: number, action?: string): string {
 
 function jobPath(name: string, action: string): string {
   return `jobs/${encodeURIComponent(name)}/${action}`
+}
+
+// 데이터 묶음을 아직 올리지 않은 곳에서는 index가 없으므로 null로 돌려주고, 직업 파일과 sprite는 index 주소를 기준으로 푼다.
+async function readSkillWindow(
+  http: KyInstance,
+  baseUrl: string,
+  jobName: string
+): Promise<SkillWindowJob | null> {
+  const indexUrl = new URL(SKILL_WINDOW_INDEX_PATH, baseUrl)
+  const indexResponse = await http.get(indexUrl)
+
+  if (indexResponse.status === 404) {
+    return null
+  }
+
+  const index = await readBody(indexResponse, skillWindowIndexSchema)
+  const entry = index.jobs.find((job) => job.jobName === jobName)
+
+  if (entry === undefined) {
+    return null
+  }
+
+  const jobUrl = new URL(entry.file, indexUrl)
+  const job = await readBody(await http.get(jobUrl), skillWindowJobSchema)
+  const sprite = new URL(job.sprite, indexUrl).href
+
+  return { ...job, sprite }
 }
 
 export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsClient {
@@ -277,6 +309,7 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
       readBody(await http.get('patch-skills', { searchParams: query }), patchSkillListSchema),
     setPatchSkillVisibility: async (change) => {
       await expectNoContent(await http.put('patch-skills/visibility', { json: change }))
-    }
+    },
+    readSkillWindow: async (jobName) => readSkillWindow(http, baseUrl, jobName)
   }
 }

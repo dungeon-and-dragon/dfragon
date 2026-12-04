@@ -209,6 +209,32 @@ export const patchSkillListSchema = z.object({
   skills: z.array(patchSkillSchema)
 })
 
+// 스킬 창 데이터는 운영 app이 아니라 edge가 /skilltab/ 아래에 내는 파일이고, 운영 화면은 아이콘과 습득 레벨만 읽는다.
+export const skillWindowIndexSchema = z.object({
+  jobs: z.array(z.object({ jobName: z.string(), file: z.string() }))
+})
+
+const skillWindowSkillSchema = z.object({
+  // 게임 데이터의 이름 끝에 공백이 붙은 스킬이 있어(마창사의 `어비셜 인베이더 `) 집계의 스킬 이름과 이어지도록 뗀다.
+  name: z.string().trim(),
+  requiredLevel: z.int().nullable(),
+  icon: z.object({ x: z.int(), y: z.int() })
+})
+
+const skillWindowAdvancementSchema = z.object({
+  growtype: z.int(),
+  name: z.string(),
+  awakeningNames: z.array(z.string()),
+  slots: z.array(z.object({ skillId: z.int() }))
+})
+
+export const skillWindowJobSchema = z.object({
+  jobName: z.string(),
+  sprite: z.string(),
+  advancements: z.array(skillWindowAdvancementSchema),
+  skills: z.record(z.string(), skillWindowSkillSchema)
+})
+
 export const failureSchema = z.object({ error: z.object({ code: z.string() }) })
 
 export type RunTrigger = z.infer<typeof runTriggerSchema>
@@ -243,3 +269,4 @@ export type LabCandidateExclusion = z.infer<typeof labCandidateExclusionSchema>
 export type LabCandidateExclusionList = z.infer<typeof labCandidateExclusionListSchema>
 export type PatchSkill = z.infer<typeof patchSkillSchema>
 export type PatchSkillList = z.infer<typeof patchSkillListSchema>
+export type SkillWindowJob = z.infer<typeof skillWindowJobSchema>

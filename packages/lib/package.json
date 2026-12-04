@@ -56,6 +56,10 @@
       "types": "./dist/ranking-jobs.d.ts",
       "import": "./dist/ranking-jobs.js"
     },
+    "./skill-window": {
+      "types": "./dist/skill-window.d.ts",
+      "import": "./dist/skill-window.js"
+    },
     "./utils/assert": {
       "types": "./dist/utils/assert.d.ts",
       "import": "./dist/utils/assert.js"
