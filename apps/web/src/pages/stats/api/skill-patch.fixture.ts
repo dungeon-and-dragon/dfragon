@@ -50,5 +50,6 @@ export const emptySkillStats: SkillStats = {
   evolutions: [],
   enhancements: [],
   chainSampleSize: 0,
-  chains: []
+  chains: [],
+  levelCaps: []
 }
