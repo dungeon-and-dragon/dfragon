@@ -10,11 +10,22 @@ export {
   simulatedAvatar
 } from './avatar.js'
 export { editBuffLevel, editSwitchingEquipment, simulatedBuff } from './buff.js'
+export type { CardFameOf } from './fame.js'
+export type { EnchantCardIndex, EnchantCardRow } from './enchant-card-fames.js'
+export { enchantCardFame, indexEnchantCards } from './enchant-card-fames.js'
+export type { SectionSnapshot } from './worn-card-history.js'
+export {
+  ambiguousWornCards,
+  CARD_HISTORY_SECTIONS,
+  wornCardFameFromHistory
+} from './worn-card-history.js'
+export { missingOathItemIds, simulatedFame, wornFame } from './fame.js'
 export type { SimulationFeatures } from './engine-version.js'
 export { supportsSimulation } from './engine-version.js'
 export type { EquipmentChange, LabEnchantSlots } from './equipment.js'
 export {
   changesEnchant,
+  chosenCardNames,
   editEquipment,
   needsMainStat,
   simulatedEquipment,

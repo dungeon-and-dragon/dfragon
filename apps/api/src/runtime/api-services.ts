@@ -53,6 +53,7 @@ import { SoulPriceService } from '#application/soul-prices/index.js'
 import type { FetchShopGrade } from '#application/today-grade/ports.js'
 import { TodayGradeService } from '#application/today-grade/index.js'
 import { CharacterFetched } from '#domain/character-events.js'
+import { type EnchantCardRow, indexEnchantCards } from '#domain/equipment-simulation/index.js'
 import { ConversionPriceFailure } from '#domain/conversion-prices/index.js'
 import { SoulPriceFailure } from '#domain/soul-prices/index.js'
 import { readApiBuildInfo } from '#infrastructure/build-info.js'
@@ -62,7 +63,7 @@ import {
   parseCharacterSkillStyle
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import { createNeopleCharacterImage } from '#infrastructure/neople/index.js'
-import { loadSkillRatesModule } from '#infrastructure/skill-rates/index.js'
+import { loadEnchantCardRows, loadSkillRatesModule } from '#infrastructure/skill-rates/index.js'
 import {
   type ScoreEngineOptions,
   createScoreEngine
@@ -106,6 +107,8 @@ export interface ApiServicesOptions {
     readonly module?: SkillRatesModule
     readonly moduleDirectory?: string | null
   }
+  /** 스킬 계산 모듈 대신 주는 마법부여 카드 명성 표다. */
+  readonly enchantCards?: readonly EnchantCardRow[]
   readonly buildInfoPath?: string
   readonly scoreLibraryPath?: string | null
   readonly spawnScoreWorker?: ScoreEngineOptions['spawn']
@@ -197,6 +200,10 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const skillRatesModule =
     options.skillRates?.module ??
     (await loadSkillRatesModule(options.skillRates?.moduleDirectory ?? null, reportCode))
+  const enchantCards = indexEnchantCards(
+    options.enchantCards ??
+      (await loadEnchantCardRows(options.skillRates?.moduleDirectory ?? null, reportCode))
+  )
   // worker는 listen을 기다리지 않고 시작해 준비 계산을 하며, 그동안 온 계산은 worker에 쌓였다가 차례로 계산된다.
   const engine = createScoreEngine({
     path: options.scoreLibraryPath ?? null,
@@ -272,7 +279,9 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     (itemIds, signal) => options.details.catalog.load(itemIds, signal),
     engine.calculate,
     async (signal) => (await labItems.enchantOptions(signal)).slots,
-    async () => (await labItems.slotItemOptions()).slotItems
+    async () => (await labItems.slotItemOptions()).slotItems,
+    (identity, sections) => characterHistory.readSections(identity, sections),
+    enchantCards
   )
   const skillRates = new SkillRatesService(
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),

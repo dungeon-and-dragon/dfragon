@@ -14,6 +14,7 @@ import type { CharacterRole } from '@dfragon/server-core/domain/character-role.j
 import type { ScoreMainStat } from '@dfragon/server-core/domain/score/index.js'
 import {
   type LabEnchantCardPrice,
+  type LabEnchantMember,
   type LabEnchantSlot,
   findLabEnchantOption
 } from '#domain/lab-enchant-options/index.js'
@@ -45,8 +46,10 @@ export interface EquipmentEdit {
   readonly reinforce: number
   readonly amplified: boolean
   /** 표시가 같은 마법부여 항목의 묶음이며, 항목은 주스탯을 안 뒤에 고른다. */
-  readonly enchant: EnchantMembers<EnchantEntry> | null
+  readonly enchant: EnchantMembers<LabEnchantCard> | null
 }
+
+type LabEnchantCard = LabEnchantMember<LabEnchantCardPrice>
 
 export type LabEnchantSlots = readonly LabEnchantSlot<LabEnchantCardPrice>[]
 
@@ -83,7 +86,7 @@ function enchantOf(
   change: EquipmentChange,
   role: EnchantGradeRole,
   labOptions: LabEnchantSlots
-): EnchantMembers<EnchantEntry> | null {
+): EnchantMembers<LabEnchantCard> | null {
   if (change.enchantId === null) {
     return null
   }
@@ -216,6 +219,24 @@ function toNeopleEnchant(grade: EnchantEntry): CharacterPayload {
   }
 
   return { reinforceSkill: structuredClone(grade.reinforceSkill), status }
+}
+
+/** 마법부여를 바꾼 부위마다 `mainStat`으로 고른 카드의 이름이다. */
+export function chosenCardNames(
+  edits: readonly EquipmentEdit[],
+  mainStat: ScoreMainStat | null
+): Map<string, string> {
+  const names = new Map<string, string>()
+
+  for (const edit of edits) {
+    const slotId = edit.original.slotId
+
+    if (edit.enchant !== null && typeof slotId === 'string') {
+      names.set(slotId, chooseEnchantGrade(edit.enchant, mainStat).card.itemName)
+    }
+  }
+
+  return names
 }
 
 /** `mainStat`은 강화한 장비를 증폭으로 바꿀 이름과 묶인 마법부여 가운데 고를 항목을 정한다. */

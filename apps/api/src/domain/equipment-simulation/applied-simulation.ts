@@ -23,7 +23,6 @@ export type OathUpgrade = NonNullable<SimulatedOath['upgrade']>
 
 export type WornCharacter = Omit<ScoreEngineInput, 'simulation'>
 
-/** 착용 캐릭터와, 엔진에 넘기던 `simulation`을 Neople 응답 모양 그대로 적용한 칸이다. */
 export interface AppliedSimulation {
   readonly worn: WornCharacter
   readonly equipment: readonly CharacterPayload[]
@@ -105,7 +104,8 @@ function tuneSetPointOf(slot: CharacterPayload): number | null {
   return setPoint
 }
 
-function equipmentParts(equipment: readonly CharacterPayload[]): SetPointPart[] {
+/** 장비 세트 포인트를 세는 부위별 조각이다. 무기는 세트 포인트가 없다. */
+export function equipmentParts(equipment: readonly CharacterPayload[]): SetPointPart[] {
   return equipment.flatMap((slot): SetPointPart[] => {
     const point = tuneSetPointOf(slot)
 
