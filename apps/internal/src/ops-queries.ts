@@ -341,12 +341,14 @@ export function usePatchSkills(query: PatchSkillQuery) {
 }
 
 // 스킬 창 데이터는 바뀌면 직업 파일 이름이 바뀌므로, 직업마다 한 번 받은 뒤 페이지를 닫을 때까지 다시 받지 않는다.
+// 받는 동안 표를 기다리게 하므로, 받지 못하면 다시 시도하지 않고 아이콘 없이 표를 보인다.
 export function useSkillWindow(jobName: string) {
   const client = useOpsClient()
 
   return useQuery({
     queryKey: [...SKILL_WINDOW_KEY, jobName],
     queryFn: () => client.readSkillWindow(jobName),
+    retry: false,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY
   })
