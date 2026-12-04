@@ -246,7 +246,7 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   expect(queryClient.getQueryData(itemStatsKey)).toBeDefined()
 })
 
-it('패치 전후 loader는 주소의 전직으로 두 날짜의 스킬 통계와 스킬 노출 설정을 받아 캐시에 둔다', async () => {
+it('패치 후 스킬 변화 loader는 주소의 전직으로 두 날짜의 스킬 통계와 스킬 노출 설정을 받아 캐시에 둔다', async () => {
   const { patchSkillVisibilityHandler, skillPatchHandler } = await import(
     '#pages/stats/api/skill-patch.handlers'
   )
