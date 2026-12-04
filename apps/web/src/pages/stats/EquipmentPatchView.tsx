@@ -18,6 +18,8 @@ const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_AFTER = '패치 후 통계가 아직 없습니다.'
 const ROW = 'box-border border-b border-line px-4'
 const COLOR_MARK = 'size-2 shrink-0 rounded-[2px]'
+// 모바일 폭에서는 긴 무기 이름을 줄바꿈해, 이름 열이 넓어져 표가 화면 밖으로 나가지 않게 한다.
+const WEAPON_NAME = 'truncate max-sm:whitespace-normal'
 
 export type EquipmentPatchView = Readonly<{
   board: EquipmentPatchBoard
@@ -32,16 +34,22 @@ function barShare(value: number, max: number): number {
   return (value / max) * FULL_SHARE
 }
 
-function SetName({ row }: { row: EquipmentPatchRow }): React.JSX.Element {
-  return <span className="block truncate">{row.name}</span>
+function SetName({
+  row,
+  nameClassName = 'truncate'
+}: {
+  row: EquipmentPatchRow
+  nameClassName?: string
+}): React.JSX.Element {
+  return <span className={`block ${nameClassName}`}>{row.name}</span>
 }
 
 function WeaponName({ row }: { row: EquipmentPatchRow }): React.JSX.Element {
   if (row.itemId === null) {
-    return <SetName row={row} />
+    return <SetName row={row} nameClassName={WEAPON_NAME} />
   }
 
-  return <ItemLabel itemId={row.itemId} name={row.name} />
+  return <ItemLabel itemId={row.itemId} name={row.name} nameClassName={WEAPON_NAME} />
 }
 
 function renderSetName(row: EquipmentPatchRow): ReactNode {
@@ -76,7 +84,7 @@ function PatchTable({
             <th scope="col" className="text-left">
               {nameHeading}
             </th>
-            <th scope="col">
+            <th scope="col" className="max-sm:hidden">
               <span className="sr-only">막대</span>
             </th>
             <th scope="col" className="w-[80px] text-right">
@@ -96,7 +104,7 @@ function PatchTable({
               <th scope="row" className="text-left font-normal">
                 {renderName(row)}
               </th>
-              <td className="w-[200px]">
+              <td className="w-[200px] max-sm:hidden">
                 <span className="flex flex-col gap-[3px]">
                   <ShareBar share={barShare(row.before, table.max)} fill={TREND_BAR.flat} />
                   <ShareBar
