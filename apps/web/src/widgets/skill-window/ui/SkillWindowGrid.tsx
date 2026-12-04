@@ -110,12 +110,14 @@ export function SkillWindowGrid({
 
   return (
     // 스킬 창은 최소 폭보다 좁은 칸에서 화면 전체가 아니라 스킬 창만 가로로 스크롤한다.
-    <div className="max-w-full overflow-x-auto">
+    // 모바일에서는 SkillWindowColumns 칸의 좌우 여백(p-4)을 음수 margin으로 걷어 화면 폭을 다 쓴다.
+    // 좌우 테두리는 폭 계산에 들어가므로 빼지 않고 투명하게만 한다.
+    <div className="max-w-full overflow-x-auto max-sm:-mx-4 max-sm:max-w-none">
       <div className="@container" style={{ minWidth: SKILL_WINDOW_MIN_WIDTH }}>
         <div
           role="group"
           aria-label="스킬 창"
-          className={`relative shrink-0 rounded-control border-solid border-line bg-inset ${SKILL_WINDOW_LAYOUT}`}
+          className={`relative shrink-0 rounded-control border-solid border-line bg-inset max-sm:rounded-none max-sm:border-x-transparent ${SKILL_WINDOW_LAYOUT}`}
           style={{ borderWidth, width, height }}
         >
           {skillWindow.rows.map(({ row, requiredLevel }) => {
