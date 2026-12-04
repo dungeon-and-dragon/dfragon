@@ -27,7 +27,6 @@ const LEVEL_120 = 120
 const LEVEL_115 = 115
 const LEVEL_105 = 105
 const LEVEL_106 = 106
-const PRIMEVAL_RARITY = 8
 
 function ceil32(x: number): number {
   const truncated = Math.trunc(x)
@@ -144,12 +143,147 @@ export function refineUpgradeStep(level: number, refine: number): number {
   return step
 }
 
-export function isPrimeval(rarity: number): boolean {
-  return rarity === PRIMEVAL_RARITY
+// 무기 조율 명성은 무기가 속한 장비 그룹의 조율 단계별 누적값이다. 115레벨 레어 "백에 하나 나온다는", 유니크 "유일무이한" 무기가 한
+// 그룹이고, 에픽 무기, 레전더리 "전설 속의 전승"과 이름 있는 무기, 태초 "태초의 별"과 이름 있는 무기가 다른 그룹이다. 그룹에 들지
+// 않는 무기(검은 질병의 태초 무기, 그 밖의 레전더리 무기)는 0이다. 태초 무기는 관측 109쌍이 모두 맞고, 나머지는 게임 데이터로만 정했다.
+const LOW_TUNE_FAME: readonly number[] = [0, 300, 700, 1000]
+const HIGH_TUNE_FAME: readonly number[] = [0, 500, 1000, 1500]
+const LOW_TUNE_PREFIXES: readonly string[] = ['백에 하나 나온다는 ', '유일무이한 ']
+const HIGH_TUNE_PREFIXES: readonly string[] = ['전설 속의 전승 - ', '태초의 별 - ']
+const EPIC_RARITY = 4
+const TUNE_WEAPON_LEVEL = 115
+
+const HIGH_TUNE_NAMES: ReadonlySet<string> = new Set([
+  'Brutal-Saw',
+  'Burst-Saw',
+  '眞 : 흑룡언월도',
+  '나스카 : 영혼의 속삭임',
+  '나스카 : 영혼의 심판',
+  '넨 스텔라',
+  '넨 아스트론',
+  '노블레스 오브 레인저',
+  '대룡검 발뭉',
+  '대지파괴자',
+  '더체스 벳즈',
+  '레디언트 윙, 이카루스',
+  '레인저의 길',
+  '로드 오브 테러',
+  '로드 오브 호러',
+  '리리스, 디 이블',
+  '리리스의 슬픔',
+  '리턴드 스나이퍼 오브 블랙 로즈',
+  '리턴드 스나이퍼 오브 파이어',
+  '마나 서플라이',
+  '만월 : 월광야천도',
+  '멸룡검 발뭉',
+  '멸망의 근원',
+  '무영흑단살',
+  '무영흑적살',
+  '무형검 - 고수',
+  '무형검 - 생사경',
+  '미스트 트래블러',
+  '미스트 파이오니어',
+  '미완성 코스믹 건틀릿',
+  '미완성 플래닛 건틀릿',
+  '범작 금인도',
+  '봉인된 지식',
+  '샤이닝 인페르노',
+  '성장군 : 유성계',
+  '성장군 : 유성광',
+  '소울 스토커',
+  '소울 프레데터',
+  '시크릿 솔로',
+  '시크릿 콘서트',
+  '악도의 수레바퀴',
+  '앱솔루트 제로',
+  '양얼의 나뭇가지 : 강',
+  '양얼의 나뭇가지 : 초',
+  '양치기의 마지막 진실',
+  '양치기의 첫번째 거짓말',
+  '얼어버린 불꽃의 살',
+  '얼어붙은 불꽃의 살',
+  '에볼루션 오토매틱 건',
+  '엠프레스 벳즈',
+  '여제의 영롱한 은장도',
+  '여제의 화려한 은장도',
+  '역작 금인필살도',
+  '영광의 올리브 나무 십자가',
+  '영원한 올리브 나무 십자가',
+  '오버클럭 하트',
+  '오케아누스 타이드',
+  '오케아누스 프라이모디어',
+  '우르반의 걸작',
+  '웨이빙 인페르노',
+  '육도의 수레바퀴',
+  '이노베이션 오토매틱 건',
+  '익스터미네이터',
+  '인요의 새벽',
+  '인요의 황혼',
+  '전장의 지배자',
+  '전장의 투신',
+  '젊은 우르반의 치기',
+  '제1형 - 공식, 필중의 운검',
+  '칠흑의 기도',
+  '칠흑의 저주',
+  '케세라세라 : 포츈',
+  '코멧 로저리',
+  '코어 오리진',
+  '특형 - 호위무신의 운검',
+  '파운더 오브 마나',
+  '파트너 팔케',
+  '패밀리 팔케',
+  '페이드 윙, 이카루스',
+  '폭군의 본의',
+  '폭군의 친절',
+  '폴링 스타 로저리',
+  '하쿠나마타타 : 원더풀',
+  '해방된 지식',
+  '현월야천도',
+  '흑룡언월도'
+])
+
+function tuneFameTable(itemName: string, rarity: number): readonly number[] {
+  if (LOW_TUNE_PREFIXES.some((prefix) => itemName.startsWith(prefix))) {
+    return LOW_TUNE_FAME
+  }
+
+  const high =
+    rarity === EPIC_RARITY ||
+    HIGH_TUNE_PREFIXES.some((prefix) => itemName.startsWith(prefix)) ||
+    HIGH_TUNE_NAMES.has(itemName)
+
+  if (high) {
+    return HIGH_TUNE_FAME
+  }
+
+  return []
 }
 
-/** 115레벨 태초 무기는 조율 1단계마다 500이다. 관측 109쌍이 모두 맞다. */
-export const PRIMEVAL_WEAPON_TUNE_FAME = 500
+/** 무기 조율 명성이다. 조율 단계가 표보다 높으면 null이다. */
+export function weaponTuneFame(
+  itemName: string,
+  level: number,
+  rarity: number,
+  tuneLevel: number
+): number | null {
+  if (tuneLevel === 0) {
+    return 0
+  }
+
+  const table = level === TUNE_WEAPON_LEVEL ? tuneFameTable(itemName, rarity) : []
+
+  if (table.length === 0) {
+    return 0
+  }
+
+  const fame = table[tuneLevel]
+
+  if (fame === undefined) {
+    return null
+  }
+
+  return fame
+}
 
 // 해방 무기의 명성에 더하는 해방 수치 명성이다. 해방 수치 1마다 15씩 오르고, 25, 50, 75에서는 60, 100에서는 180 오른다. 해방
 // 무기는 억압 상태와 해방 상태의 아이템 명성이 같고 이 값만 다르다.
@@ -204,11 +338,41 @@ const GROW_INDEX: Readonly<Record<string, number>> = {
   '0a49d9c8': 0
 }
 
-export function jobTypeOf(jobName: string, jobGrowId: string): number | null {
+// 게임은 아래 전직의 분류를 다시 정한다. 스트리트파이터, 스핏파이어(남), 배틀메이지, 퇴마사, 다크나이트는 컨버전 스킬로 고른 공격
+// 타입에 따라 분류가 갈리는데, Neople API는 그 상태를 주지 않아 값은 될 수 있는 분류 목록이다.
+const JOB_TYPE_OVERRIDES: Readonly<Record<string, Readonly<Record<number, readonly number[]>>>> = {
+  아처: { 1: [4] },
+  '격투가(남)': { 3: [1, 2] },
+  '격투가(여)': { 3: [1, 2] },
+  '거너(남)': { 4: [1, 2] },
+  '거너(여)': { 4: [3, 4], 5: [3] },
+  '마법사(여)': { 3: [1, 2] },
+  '프리스트(남)': { 1: [4], 3: [1, 2] },
+  다크나이트: { 0: [1, 2, 6] }
+}
+
+function growOf(jobGrowId: string): number | null {
   const grow = GROW_INDEX[jobGrowId.slice(0, 8)]
 
   if (grow === undefined) {
     return null
+  }
+
+  return grow
+}
+
+/** 캐릭터가 될 수 있는 직업 분류 목록이다. 직업을 모르면 null이다. */
+export function jobTypesOf(jobName: string, jobGrowId: string): readonly number[] | null {
+  const grow = growOf(jobGrowId)
+
+  if (grow === null) {
+    return null
+  }
+
+  const override = JOB_TYPE_OVERRIDES[jobName]?.[grow]
+
+  if (override !== undefined) {
+    return override
   }
 
   const jobType = JOB_TYPES[jobName]?.[grow]
@@ -217,32 +381,52 @@ export function jobTypeOf(jobName: string, jobGrowId: string): number | null {
     return null
   }
 
-  return jobType
+  return [jobType]
+}
+
+// 될 수 있는 분류 모두에서 같으면 그 값이고, 분류마다 다르면 정하지 못해 null이다.
+function agreed(jobTypes: readonly number[], test: (jobType: number) => boolean): boolean | null {
+  const results = new Set(jobTypes.map(test))
+
+  if (results.size !== 1) {
+    return null
+  }
+
+  return results.has(true)
 }
 
 const REFINE_COUNTED_JOB_TYPES: ReadonlySet<number> = new Set([3, 4, 5])
 
-export function countsRefine(jobType: number): boolean {
-  return REFINE_COUNTED_JOB_TYPES.has(jobType)
+export function countsRefine(jobTypes: readonly number[]): boolean | null {
+  return agreed(jobTypes, (jobType) => REFINE_COUNTED_JOB_TYPES.has(jobType))
 }
 
-// 직업 분류마다 증폭으로 세는 스탯이다. 맞지 않는 스탯의 증폭은 강화로 센다.
+// 운영 값이 분류 규칙과 다르게 나온 전직이다(드래고니안 랜서는 재련을 셌고, 크루세이더(남)는 5쌍 중 1쌍이 세지 않았다). 이 전직의
+// 재련은 세는지 정하지 못했다. 값은 전직 번호다.
+const REFINE_UNKNOWN_GROWS: Readonly<Record<string, number>> = {
+  마창사: 3,
+  '프리스트(남)': 1
+}
+
+export function isRefineUnknown(jobName: string, jobGrowId: string): boolean {
+  return REFINE_UNKNOWN_GROWS[jobName] === growOf(jobGrowId)
+}
+
+const ALL_STATS: readonly string[] = ['체력', '정신력', '힘', '지능']
+
+// 직업 분류마다 증폭으로 세는 스탯이다. 분류 0은 늘 증폭으로 센다.
 const AMPLIFY_STATS_BY_JOB_TYPE: Readonly<Record<number, readonly string[]>> = {
+  0: ALL_STATS,
   1: ['체력', '정신력', '힘'],
   2: ['체력', '정신력', '지능'],
   3: ['체력', '정신력', '힘'],
   4: ['체력', '정신력', '지능'],
-  5: ['체력', '정신력', '힘', '지능']
+  6: ALL_STATS,
+  7: ['체력', '정신력']
 }
 
-export function countsAmplify(jobType: number, stat: string): boolean {
-  const stats = AMPLIFY_STATS_BY_JOB_TYPE[jobType]
-
-  if (stats === undefined) {
-    return false
-  }
-
-  return stats.includes(stat)
+export function countsAmplify(jobTypes: readonly number[], stat: string): boolean | null {
+  return agreed(jobTypes, (jobType) => AMPLIFY_STATS_BY_JOB_TYPE[jobType]?.includes(stat) === true)
 }
 
 /** 유일 장비 정밀도(0~100) 명성이다. 관측 408쌍 중 403쌍이 맞다. */

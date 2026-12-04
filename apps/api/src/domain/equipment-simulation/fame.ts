@@ -13,14 +13,13 @@ import {
   countsAmplify,
   countsRefine,
   FAME_STATUS,
-  isPrimeval,
   ITEM_RARITIES,
-  jobTypeOf,
+  jobTypesOf,
   MIST_OATH_NAME,
   mistAssimilationFame,
   OATH_SET_FAME,
   OATH_UPGRADE_FAME,
-  PRIMEVAL_WEAPON_TUNE_FAME,
+  isRefineUnknown,
   refineUpgradeStep,
   SET_ACTIVE_POINT,
   SET_GRADE_FAME,
@@ -29,7 +28,8 @@ import {
   soleQualityFame,
   stepFame,
   upgradeFame,
-  weaponReleaseFame
+  weaponReleaseFame,
+  weaponTuneFame
 } from './fame-tables.js'
 
 /** 부위의 마법부여(`enchant`)와 고른 카드 이름으로 카드 명성을 찾는다. 카드를 하나로 정하지 못하면 null이다. */
@@ -43,11 +43,11 @@ const WEAPON_SLOT_ID = 'WEAPON'
 const CREATURE_SLOT_ID = 'CREATURE'
 const AURA_SLOT_ID = 'AURORA'
 const AMPLIFY_PREFIX = '차원의 '
-const PRIMEVAL_WEAPON_LEVEL = 115
 
 interface FameContext {
   readonly items: Readonly<Record<string, unknown>>
-  readonly jobType: number | null
+  readonly jobTypes: readonly number[] | null
+  readonly refineUnknown: boolean
   readonly cardFameOf: CardFameOf
   /** 바꾼 마법부여마다 실험실 선택지에서 고른 카드 이름이다. 키는 부위 id다. */
   readonly cardNames: ReadonlyMap<string, string>
@@ -185,11 +185,17 @@ function weaponUpgradeFame(
     return upgraded
   }
 
-  if (context.jobType === null) {
+  if (context.jobTypes === null || context.refineUnknown) {
     return null
   }
 
-  if (!countsRefine(context.jobType)) {
+  const counted = countsRefine(context.jobTypes)
+
+  if (counted === null) {
+    return null
+  }
+
+  if (!counted) {
     return upgraded
   }
 
@@ -212,14 +218,11 @@ function slotUpgradeFame(context: FameContext, slot: CharacterPayload | undefine
   }
 
   const stat = amplifiedStatOf(slot)
-  let amplified = false
+  const amplified = stat !== null
 
-  if (stat !== null) {
-    if (context.jobType === null) {
-      return null
-    }
-
-    amplified = countsAmplify(context.jobType, stat)
+  // 직업에 맞지 않는 스탯의 증폭은 증폭으로 세는지 강화로 세는지 정하지 못했다.
+  if (amplified && (context.jobTypes === null || countsAmplify(context.jobTypes, stat) !== true)) {
+    return null
   }
 
   if (slot.slotId === WEAPON_SLOT_ID) {
@@ -238,7 +241,7 @@ function tuneKey(slot: CharacterPayload | undefined): unknown {
     return null
   }
 
-  return [slot.itemAvailableLevel, slot.itemRarity, weaponTuneLevel(slot)]
+  return [slot.itemName, slot.itemAvailableLevel, slot.itemRarity, weaponTuneLevel(slot)]
 }
 
 function releaseOf(slot: CharacterPayload | undefined): number | null {
@@ -270,8 +273,8 @@ function weaponTuneLevel(slot: CharacterPayload | undefined): number {
   return level
 }
 
-// 방어구, 장신구, 특수장비의 조율은 세트 포인트로만 명성을 바꾼다. 태초가 아닌 무기의 조율 명성은 아직 모른다.
-function weaponTuneFame(slot: CharacterPayload | undefined): Fame {
+// 방어구, 장신구, 특수장비의 조율은 세트 포인트로만 명성을 바꾼다.
+function slotTuneFame(slot: CharacterPayload | undefined): Fame {
   const level = weaponTuneLevel(slot)
 
   if (slot === undefined || level === 0) {
@@ -279,16 +282,16 @@ function weaponTuneFame(slot: CharacterPayload | undefined): Fame {
   }
 
   const rarity = rarityOf(slot)
-  const primeval = rarity !== null && isPrimeval(rarity)
+  const itemLevel = numberOf(slot.itemAvailableLevel)
 
-  if (!primeval || slot.itemAvailableLevel !== PRIMEVAL_WEAPON_LEVEL) {
+  if (typeof slot.itemName !== 'string' || rarity === null || itemLevel === null) {
     return null
   }
 
-  return level * PRIMEVAL_WEAPON_TUNE_FAME
+  return weaponTuneFame(slot.itemName, itemLevel, rarity, level)
 }
 
-// 무기 조율 명성은 레벨, 등급, 조율 단계로만 정해지므로 그 값이 같으면 다른 칸을 바꿔도 0이다.
+// 무기 조율 명성은 이름, 레벨, 등급, 조율 단계로만 정해지므로 그 값이 같으면 다른 칸을 바꿔도 0이다.
 function weaponTuneDelta(
   slotId: string,
   worn: CharacterPayload | undefined,
@@ -298,7 +301,7 @@ function weaponTuneDelta(
     return 0
   }
 
-  return difference(weaponTuneFame(simulated), weaponTuneFame(worn))
+  return difference(slotTuneFame(simulated), slotTuneFame(worn))
 }
 
 function qualityOf(slot: CharacterPayload | undefined): number | null {
@@ -518,16 +521,33 @@ function solePenalty(slots: readonly CharacterPayload[], points: ReadonlyMap<str
   return soleCount(slots) * solePenaltyFame(maxPoint)
 }
 
-// 감점 표는 게임 데이터로만 확인해 운영 명성과 대조하지 못해, 감점이 바뀌는 변경은 정하지 못한다.
-function solePenaltyDelta(applied: AppliedSimulation, points: SetPoints): Fame {
+// 유일 장비마다 장착한 세트 가운데 가장 높은 세트 포인트(서약에서 넘어온 포인트 포함)로 감점한다.
+function solePenaltyDelta(applied: AppliedSimulation, points: SetPoints): number {
   const worn = solePenalty(records(applied.worn.equipment.equipment), points.worn)
   const simulated = solePenalty(applied.equipment, points.simulated)
 
-  if (worn !== simulated) {
+  return worn - simulated
+}
+
+// 세트 구성과 유일 장비 수가 그대로면 세트와 감점 명성도 그대로라, 규칙으로 나누지 못하는 세트가 있어도 0이다.
+function equipmentSetDelta(applied: AppliedSimulation): Fame {
+  const wornSlots = records(applied.worn.equipment.equipment)
+  const unchanged =
+    sameValue(equipmentParts(wornSlots), equipmentParts(applied.equipment)) &&
+    sameValue(applied.wornSetPoints.equipment, applied.setPoints.equipment) &&
+    soleCount(wornSlots) === soleCount(applied.equipment)
+
+  if (unchanged) {
+    return 0
+  }
+
+  const points = setPointsOf(applied)
+
+  if (points === null) {
     return null
   }
 
-  return 0
+  return setDelta(points) + solePenaltyDelta(applied, points)
 }
 
 function oathSetFame(point: number): number {
@@ -664,14 +684,22 @@ export function wornFame(worn: WornCharacter): number | null {
   return statusFame(worn.status)
 }
 
-function jobTypeOfStatus(status: CharacterPayload): number | null {
+interface JobOfStatus {
+  readonly jobTypes: readonly number[] | null
+  readonly refineUnknown: boolean
+}
+
+function jobOfStatus(status: CharacterPayload): JobOfStatus {
   const { jobName, jobGrowId } = status
 
   if (typeof jobName !== 'string' || typeof jobGrowId !== 'string') {
-    return null
+    return { jobTypes: null, refineUnknown: true }
   }
 
-  return jobTypeOf(jobName, jobGrowId)
+  const jobTypes = jobTypesOf(jobName, jobGrowId)
+  const refineUnknown = isRefineUnknown(jobName, jobGrowId)
+
+  return { jobTypes, refineUnknown }
 }
 
 /**
@@ -690,25 +718,18 @@ export function simulatedFame(
     return null
   }
 
-  const jobType = jobTypeOfStatus(applied.worn.status)
+  const job = jobOfStatus(applied.worn.status)
   const context: FameContext = {
     items: applied.worn.items,
-    jobType,
+    ...job,
     cardFameOf,
     cardNames,
     wornCardFames
   }
 
-  const setPoints = setPointsOf(applied)
-
-  if (setPoints === null) {
-    return null
-  }
-
   const delta = sum([
     equipmentDelta(context, applied),
-    setDelta(setPoints),
-    solePenaltyDelta(applied, setPoints),
+    equipmentSetDelta(applied),
     oathDelta(context, applied),
     avatarDelta(context, applied),
     creatureDelta(context, applied)
