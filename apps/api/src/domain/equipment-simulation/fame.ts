@@ -39,6 +39,8 @@ export type CardFameOf = (
 ) => number | null
 
 const WEAPON_SLOT_ID = 'WEAPON'
+// 게임은 보조무기 슬롯을 명성에 더하지 않아, 들어 있는 아이템의 명성, 강화, 조율, 카드가 모두 빠진다.
+const SUPPORT_WEAPON_SLOT_ID = 'SUPPORT_WEAPON'
 const CREATURE_SLOT_ID = 'CREATURE'
 const AURA_SLOT_ID = 'AURORA'
 const AMPLIFY_PREFIX = '차원의 '
@@ -375,6 +377,10 @@ function equipmentSlotDelta(
   worn: CharacterPayload | undefined,
   simulated: CharacterPayload | undefined
 ): Fame {
+  if (slotId === SUPPORT_WEAPON_SLOT_ID) {
+    return 0
+  }
+
   if (sameValue(worn, simulated) && !context.cardNames.has(slotId)) {
     return 0
   }
