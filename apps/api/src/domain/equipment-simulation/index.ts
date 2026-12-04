@@ -1,3 +1,5 @@
+export type { AppliedSimulation, OathUpgrade, WornCharacter } from './applied-simulation.js'
+export { appliedSimulation, oathSection, records } from './applied-simulation.js'
 export type { AvatarEdit, AvatarPresetChoice, AvatarPresetJob } from './avatar.js'
 export {
   avatarItemIds,
