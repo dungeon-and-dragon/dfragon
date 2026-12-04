@@ -61,9 +61,9 @@ async function waitFor(check: () => void): Promise<void> {
 async function renderPage(
   api: FakeOpsApi,
   pathname: string,
-  transport: typeof fetch = api.fetch
+  transport: typeof fetch = api.fetch,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 ): Promise<void> {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const client = createOpsClient('http://ops.test/api/', transport)
 
   root = createRoot(container)
@@ -92,7 +92,7 @@ function rows(): string[][] {
 
 function rowOf(name: string): HTMLTableRowElement {
   const row = [...panel().querySelectorAll('tbody tr')].find(
-    (candidate) => candidate.querySelector('td')?.textContent === name
+    (candidate) => candidate.querySelector(`[aria-label="${name} 노출"]`) !== null
   )
 
   if (!(row instanceof HTMLTableRowElement)) {
@@ -100,6 +100,25 @@ function rowOf(name: string): HTMLTableRowElement {
   }
 
   return row
+}
+
+function rowNames(): string[] {
+  return [...panel().querySelectorAll('tbody [aria-label$=" 노출"]')].map((toggle) =>
+    (toggle.getAttribute('aria-label') ?? '').replace(/ 노출$/, '')
+  )
+}
+
+function skillIconOf(name: string): { image: string; position: string; level: string } | null {
+  const sprite = rowOf(name).querySelector<HTMLElement>(`[role="img"][aria-label="${name}"]`)
+
+  if (sprite === null) {
+    return null
+  }
+
+  const { backgroundImage: image, backgroundPosition: position } = sprite.style
+  const level = sprite.parentElement?.textContent ?? ''
+
+  return { image, position, level }
 }
 
 function switchOf(name: string): HTMLElement {
@@ -148,6 +167,36 @@ function visibilityWrites(api: FakeOpsApi): unknown[] {
     .map(({ body }) => body)
 }
 
+// 웨펀마스터 배치에는 합성 공격 A, B, C가 있고, 합성 공격 D는 전직 전 배치에만 있다.
+// A는 게임 데이터처럼 이름 끝에 공백이 붙어 있다.
+const SKILLTAB_FILES = {
+  '/skilltab/skilltab.v3.json': {
+    version: 'synthetic',
+    marks: { evolution: ['a.png', 'b.png'], enhancement: ['c.png', 'd.png'] },
+    jobs: [{ jobId: SLAYER.jobId, jobName: '귀검사(남)', file: 'synthetic/slayer.json' }]
+  },
+  '/skilltab/synthetic/slayer.json': {
+    jobId: SLAYER.jobId,
+    jobName: '귀검사(남)',
+    sprite: 'synthetic/slayer.png',
+    advancements: [
+      { growtype: 0, name: '귀검사(남)', awakeningNames: [], slots: [{ skillId: 9 }] },
+      {
+        growtype: 1,
+        name: '웨펀마스터',
+        awakeningNames: ['검성', '眞 웨펀마스터'],
+        slots: [{ skillId: 1 }, { skillId: 2 }, { skillId: 3 }]
+      }
+    ],
+    skills: {
+      1: { name: '합성 공격 A ', requiredLevel: 15, icon: { x: 0, y: 28 } },
+      2: { name: '합성 공격 B', requiredLevel: 50, icon: { x: 28, y: 56 } },
+      3: { name: '합성 공격 C', requiredLevel: 30, icon: { x: 56, y: 0 } },
+      9: { name: '합성 공격 D', requiredLevel: 1, icon: { x: 84, y: 0 } }
+    }
+  }
+}
+
 describe('패치 스킬 페이지', () => {
   it('상단 바의 패치 스킬 주소를 열면 패치 스킬 패널만 보이고 메뉴가 현재 페이지로 표시된다', async () => {
     const api = new FakeOpsApi()
@@ -186,6 +235,7 @@ describe('패치 스킬 페이지', () => {
     expect(switchOf('합성 공격 A').getAttribute('aria-checked')).toBe('true')
     expect(switchOf('합성 버프').getAttribute('aria-checked')).toBe('false')
     expect(panel().textContent).toContain('표본 패치 전 1,200명, 패치 후 980명')
+    expect(panel().textContent).not.toContain('스킬 창 데이터를 읽지 못해')
   })
 
   it('노출을 기본과 다르게 고른 줄만 기본 칸을 강조한다', async () => {
@@ -256,6 +306,66 @@ describe('패치 스킬 페이지', () => {
     expect(visibilityWrites(api)).toEqual([
       { ...MALE_CRUSADER, skillName: '합성 버퍼 스킬', shown: false }
     ])
+  })
+
+  it('전직의 스킬 창 배치에서 이름으로 아이콘과 습득 레벨을 찾아 보이고, 증감이 같으면 습득 레벨이 높은 스킬을 먼저 둔다', async () => {
+    const api = new FakeOpsApi()
+    api.skilltabFiles = SKILLTAB_FILES
+    api.patchSkills[patchSkillKey(SLAYER.jobId, SLAYER.jobGrowId)] = {
+      sampleSizes: { before: 10, after: 10 },
+      skills: [
+        skill({ name: '합성 공격 E', before: 10, after: 15 }),
+        skill({ name: '합성 공격 A' }),
+        skill({ name: '합성 공격 B' }),
+        skill({ name: '합성 공격 C' }),
+        skill({ name: '합성 공격 D' })
+      ]
+    }
+    await renderPage(api, '/patch-skills')
+    await waitFor(() => expect(rowNames()).toHaveLength(5))
+
+    expect(rowNames()).toEqual([
+      '합성 공격 E',
+      '합성 공격 B',
+      '합성 공격 C',
+      '합성 공격 A',
+      '합성 공격 D'
+    ])
+    expect(skillIconOf('합성 공격 B')).toEqual({
+      image: 'url("http://ops.test/skilltab/synthetic/slayer.png")',
+      position: '-28px -56px',
+      level: '50'
+    })
+    expect(skillIconOf('합성 공격 A')?.level).toBe('15')
+    expect(skillIconOf('합성 공격 D')).toBeNull()
+    expect(skillIconOf('합성 공격 E')).toBeNull()
+    expect(panel().textContent).not.toContain('스킬 창 데이터를 읽지 못해')
+  })
+
+  it('스킬 창 데이터를 읽지 못하면 다시 시도하지 않고 아이콘 없이 표를 보이며 그 사실을 알린다', async () => {
+    const api = new FakeOpsApi()
+    api.patchSkills[patchSkillKey(SLAYER.jobId, SLAYER.jobGrowId)] = {
+      sampleSizes: { before: 10, after: 10 },
+      skills: [skill({ name: '합성 공격 A' })]
+    }
+    const transport: typeof fetch = async (input, init) => {
+      const request = new Request(input, init)
+
+      if (new URL(request.url).pathname.startsWith('/skilltab/')) {
+        return new Response('<!doctype html>', { status: 200 })
+      }
+
+      return api.fetch(request)
+    }
+
+    // 운영 화면처럼 기본 재시도를 둔 QueryClient로 연다.
+    await renderPage(api, '/patch-skills', transport, new QueryClient())
+    await waitFor(() => expect(rowNames()).toEqual(['합성 공격 A']))
+
+    expect(skillIconOf('합성 공격 A')).toBeNull()
+    expect(panel().textContent).toContain(
+      '스킬 창 데이터를 읽지 못해 아이콘과 습득 레벨 없이 보입니다.'
+    )
   })
 
   it('스킬이 없으면 빈 문구를, 목록을 읽지 못하면 오류 문구를 보인다', async () => {

@@ -281,6 +281,7 @@ function json(status: number, body: unknown): Response {
 }
 
 const API_PREFIX_PATTERN = /^\/api\//
+const SKILLTAB_PREFIX = '/skilltab/'
 const JOB_ACTION_PATH_PATTERN = /^jobs\/([^/]+)\/(runs|pause|resume)$/
 const BATCH_KEY_PATH_PATTERN = /^batch-neople-keys\/(\d+)(?:\/(enable|disable))?$/
 const CONTENT_CLEAR_SETTING_PATH_PATTERN = /^content-clear-settings\/([^/]+)$/
@@ -314,6 +315,8 @@ export class FakeOpsApi {
   labCandidateExclusions: LabCandidateExclusionBody[] = []
   patchSkills: Record<string, PatchSkillListBody> = {}
   patchSkillQueries: Record<string, string>[] = []
+  /** edge가 /skilltab/ 아래에 내는 스킬 창 데이터 파일이다. 주소의 path로 찾고, 없으면 404로 답한다. */
+  skilltabFiles: Record<string, unknown> = {}
   now = () => new Date().toISOString()
   requests: RecordedRequest[] = []
   private nextRunId = 1000
@@ -359,6 +362,10 @@ export class FakeOpsApi {
   }
 
   private respond(method: string, url: URL, body: unknown): Response {
+    if (url.pathname.startsWith(SKILLTAB_PREFIX)) {
+      return this.readSkilltabFile(url.pathname)
+    }
+
     const path = url.pathname.replace(API_PREFIX_PATTERN, '')
     if (method === 'GET' && path === 'jobs') {
       return json(200, { workerSeenAt: this.workerSeenAt, jobs: this.jobs })
@@ -698,6 +705,16 @@ export class FakeOpsApi {
     }
 
     return new Response(null, { status: 204 })
+  }
+
+  private readSkilltabFile(path: string): Response {
+    const file = this.skilltabFiles[path]
+
+    if (file === undefined) {
+      return new Response(null, { status: 404 })
+    }
+
+    return json(200, file)
   }
 
   private readPatchSkills(url: URL): Response {

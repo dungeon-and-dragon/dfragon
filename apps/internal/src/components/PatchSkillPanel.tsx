@@ -2,12 +2,25 @@ import { RANKING_JOBS, type RankingGrow, type RankingJob } from '@dfragon/lib/ra
 import { Select, Switch } from '@dfragon/ui'
 import { useState } from 'react'
 import type { PatchSkillQuery } from '#ops-api/ops-client'
-import type { PatchSkill } from '#ops-api/ops-schemas'
 import { formatCount } from '#ops-app/format'
-import { usePatchSkills, useSetPatchSkillVisibility } from '#ops-app/ops-queries'
+import { usePatchSkills, useSetPatchSkillVisibility, useSkillWindow } from '#ops-app/ops-queries'
+import {
+  changeTenthsOf,
+  type PatchSkillRow,
+  patchSkillRowsOf,
+  type SkillArt,
+  skillArtsOf
+} from '#ops-app/patch-skill-rows'
 import { panelClasses } from './panel-classes'
 
 const ROLE_LABELS = { dealer: '딜러', buffer: '버퍼' } as const
+
+const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
+const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
+// 웹 표와 같이 습득 레벨을 아이콘 왼쪽 위에 바탕색 테두리를 두른 글자로 얹는다.
+const REQUIRED_LEVEL =
+  'pointer-events-none absolute -top-1 -left-1 z-raised num whitespace-nowrap text-2xs font-semibold leading-none text-fg [-webkit-text-stroke:3px_var(--color-canvas)] [paint-order:stroke_fill]'
+const NO_SKILL_ARTS: ReadonlyMap<string, SkillArt> = new Map()
 
 const JOB_ITEMS = RANKING_JOBS.map(({ jobId, name }) => ({ value: jobId, label: name }))
 
@@ -53,7 +66,7 @@ function formatRate(rate: number): string {
 }
 
 function formatChange(before: number, after: number): string {
-  const tenths = Math.round(after * 10) - Math.round(before * 10)
+  const tenths = changeTenthsOf({ before, after })
   const points = (tenths / 10).toFixed(1)
 
   if (tenths > 0) {
@@ -63,16 +76,39 @@ function formatChange(before: number, after: number): string {
   return `${points}%p`
 }
 
-function PatchSkillRow({
+function SkillIcon({ name, art }: { name: string; art: SkillArt | null }): React.JSX.Element {
+  if (art === null) {
+    return <span aria-hidden="true" className={EMPTY_ICON} />
+  }
+
+  const { icon, requiredLevel } = art
+
+  return (
+    <span className={SKILL_ICON}>
+      <span
+        role="img"
+        aria-label={name}
+        className="block size-game-icon bg-no-repeat"
+        style={{
+          backgroundImage: `url("${icon.sprite}")`,
+          backgroundPosition: `${-icon.x}px ${-icon.y}px`
+        }}
+      />
+      {requiredLevel !== null && <span className={REQUIRED_LEVEL}>{requiredLevel}</span>}
+    </span>
+  )
+}
+
+function PatchSkillTableRow({
   skill,
   locked,
   onShownChange
 }: {
-  skill: PatchSkill
+  skill: PatchSkillRow
   locked: boolean
   onShownChange: (skillName: string, shown: boolean) => void
 }): React.JSX.Element {
-  const { name, before, after, defaultShown, shown } = skill
+  const { name, art, before, after, defaultShown, shown } = skill
   const changed = shown !== defaultShown
 
   function handleCheckedChange(checked: boolean): void {
@@ -81,7 +117,12 @@ function PatchSkillRow({
 
   return (
     <tr>
-      <td className="font-semibold">{name}</td>
+      <td>
+        <span className="flex items-center gap-3">
+          <SkillIcon name={name} art={art} />
+          <span className="font-semibold">{name}</span>
+        </span>
+      </td>
       <td className="table-num">{formatRate(before)}</td>
       <td className="table-num">{formatRate(after)}</td>
       <td className="table-num">{formatChange(before, after)}</td>
@@ -185,6 +226,7 @@ export function PatchSkillPanel(): React.JSX.Element {
   const [grow, setGrow] = useState(() => firstGrowOf(job))
   const query = queryOf(job, grow)
   const skills = usePatchSkills(query)
+  const skillWindow = useSkillWindow(job.name)
   const setVisibility = useSetPatchSkillVisibility()
 
   function handleJobChange(next: RankingJob): void {
@@ -206,7 +248,7 @@ export function PatchSkillPanel(): React.JSX.Element {
       )
     }
 
-    if (skills.data === undefined) {
+    if (skills.data === undefined || skillWindow.isPending) {
       return (
         <div role="status" className="state state-pending">
           <span aria-hidden="true" className="loading-line">
@@ -219,6 +261,9 @@ export function PatchSkillPanel(): React.JSX.Element {
     if (skills.data.skills.length === 0) {
       return <p className="state">채택률을 집계한 스킬이 없습니다.</p>
     }
+
+    const arts = skillWindow.data != null ? skillArtsOf(skillWindow.data, grow.name) : NO_SKILL_ARTS
+    const rows = patchSkillRowsOf(skills.data.skills, arts)
 
     return (
       <div className="table-scroll">
@@ -240,8 +285,8 @@ export function PatchSkillPanel(): React.JSX.Element {
             </tr>
           </thead>
           <tbody>
-            {skills.data.skills.map((skill) => (
-              <PatchSkillRow
+            {rows.map((skill) => (
+              <PatchSkillTableRow
                 key={skill.name}
                 skill={skill}
                 locked={setVisibility.isPending}
@@ -271,6 +316,9 @@ export function PatchSkillPanel(): React.JSX.Element {
         <p role="alert" className="state state-error">
           노출을 바꾸지 못했습니다.
         </p>
+      )}
+      {skillWindow.isError && (
+        <p className="state">스킬 창 데이터를 읽지 못해 아이콘과 습득 레벨 없이 보입니다.</p>
       )}
       {body()}
     </section>

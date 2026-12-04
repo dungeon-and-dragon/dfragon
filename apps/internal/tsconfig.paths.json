@@ -10,7 +10,8 @@
       "@dfragon/lib/enchant-grades": ["../../packages/lib/src/enchant-grades.ts"],
       "@dfragon/lib/enchant-options": ["../../packages/lib/src/enchant-options.ts"],
       "@dfragon/lib/lab-items": ["../../packages/lib/src/lab-items.ts"],
-      "@dfragon/lib/ranking-jobs": ["../../packages/lib/src/ranking-jobs.ts"]
+      "@dfragon/lib/ranking-jobs": ["../../packages/lib/src/ranking-jobs.ts"],
+      "@dfragon/lib/skill-window": ["../../packages/lib/src/skill-window.ts"]
     }
   }
 }
