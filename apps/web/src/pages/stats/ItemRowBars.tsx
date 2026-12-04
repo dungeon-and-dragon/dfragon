@@ -3,20 +3,12 @@ import { ItemIcon } from '#entities/character'
 import { ItemTooltip } from '#widgets/item-tooltip'
 import type { ItemBar } from './item-stats-bars'
 
-export function ItemLabel({
-  itemId,
-  name,
-  nameClassName = 'truncate'
-}: {
-  itemId: string
-  name: string
-  nameClassName?: string
-}): React.JSX.Element {
+export function ItemLabel({ itemId, name }: { itemId: string; name: string }): React.JSX.Element {
   return (
     <ItemTooltip itemId={itemId}>
       <span className="inline-flex max-w-full items-center gap-2 align-middle">
         <ItemIcon itemId={itemId} rarity={null} size="sm" />
-        <span className={nameClassName}>{name}</span>
+        <span className="truncate">{name}</span>
       </span>
     </ItemTooltip>
   )

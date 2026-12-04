@@ -24,8 +24,6 @@ const EQUIPMENT_FAILED = '장비 통계를 받지 못했습니다.'
 const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_AFTER = '패치 후 통계가 아직 없습니다.'
 const ROW = 'box-border border-b border-line px-4'
-// 모바일 폭에서는 긴 무기 이름을 줄바꿈해, 이름 열이 넓어져 표가 화면 밖으로 나가지 않게 한다.
-const WEAPON_NAME = 'truncate max-sm:whitespace-normal'
 
 export type EquipmentPatchView = Readonly<{
   board: EquipmentPatchBoard
@@ -40,22 +38,16 @@ function barShare(value: number, max: number): number {
   return (value / max) * FULL_SHARE
 }
 
-function SetName({
-  row,
-  nameClassName = 'truncate'
-}: {
-  row: EquipmentPatchRow
-  nameClassName?: string
-}): React.JSX.Element {
-  return <span className={`block ${nameClassName}`}>{row.name}</span>
+function SetName({ row }: { row: EquipmentPatchRow }): React.JSX.Element {
+  return <span className="block truncate">{row.name}</span>
 }
 
 function WeaponName({ row }: { row: EquipmentPatchRow }): React.JSX.Element {
   if (row.itemId === null) {
-    return <SetName row={row} nameClassName={WEAPON_NAME} />
+    return <SetName row={row} />
   }
 
-  return <ItemLabel itemId={row.itemId} name={row.name} nameClassName={WEAPON_NAME} />
+  return <ItemLabel itemId={row.itemId} name={row.name} />
 }
 
 function renderSetName(row: EquipmentPatchRow): ReactNode {
@@ -84,7 +76,7 @@ function PatchTable({
   return (
     <section aria-label={heading} className="min-w-0">
       <h2 className={PATCH_HEADING}>{heading}</h2>
-      <table className="table">
+      <table className="table max-sm:table-fixed">
         <thead>
           <tr>
             <th scope="col" className="text-left">

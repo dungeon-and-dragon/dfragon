@@ -76,10 +76,9 @@ const BASE_LEVEL_LABEL = <strong className="font-semibold">기준 레벨</strong
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
-// 모바일 폭에서 이름을 숨겨도 화면 낭독기는 아이콘의 이름을 읽는다.
-// 아이콘이 없는 스킬은 이름을 숨기면 알아볼 수 없어 줄바꿈해 보인다.
-const TABLE_SKILL_NAME = 'truncate max-sm:hidden'
-const TABLE_SKILL_NAME_WITHOUT_ICON = 'truncate max-sm:whitespace-normal'
+const SKILL_NAME = 'min-w-0 grow truncate'
+// 아이콘이 없는 스킬은 이름으로만 알아볼 수 있어 모바일에서 말줄임 대신 줄바꿈한다.
+const SKILL_NAME_WITHOUT_ICON = `${SKILL_NAME} max-sm:whitespace-normal`
 const MARK_SIZE: Readonly<Record<keyof SkillMarks, string>> = {
   evolution: 'size-[17px]',
   enhancement: 'size-[18px]'
@@ -230,23 +229,26 @@ function SkillName({
   name,
   icon,
   requiredLevel,
-  hover,
-  nameClassName = 'truncate'
+  hover
 }: {
   name: string
   icon: SkillIconImage | null
   requiredLevel: number | null
   hover: SkillHover
-  nameClassName?: string
 }): React.JSX.Element {
+  if (icon === null) {
+    return (
+      <span className="flex items-center gap-3">
+        <span aria-hidden="true" className={EMPTY_ICON} />
+        <span className={SKILL_NAME_WITHOUT_ICON}>{name}</span>
+      </span>
+    )
+  }
+
   return (
     <span className="flex items-center gap-3">
-      {icon !== null ? (
-        <SkillIcon name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
-      ) : (
-        <span aria-hidden="true" className={EMPTY_ICON} />
-      )}
-      <span className={`min-w-0 grow ${nameClassName}`}>{name}</span>
+      <SkillIcon name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
+      <span className={SKILL_NAME}>{name}</span>
     </span>
   )
 }
@@ -291,7 +293,7 @@ function SkillPatchTable({
           {period}
         </span>
       </div>
-      <table className="table">
+      <table className="table max-sm:table-fixed">
         <thead>
           <tr>
             {heading('스킬 레벨', 'requiredLevel', 'text-left')}
@@ -307,13 +309,7 @@ function SkillPatchTable({
           {sorted.map(({ name, icon, requiredLevel, before, after, change }) => (
             <tr key={name}>
               <th scope="row" className="text-left font-normal">
-                <SkillName
-                  name={name}
-                  icon={icon}
-                  requiredLevel={requiredLevel}
-                  hover={hover}
-                  nameClassName={icon !== null ? TABLE_SKILL_NAME : TABLE_SKILL_NAME_WITHOUT_ICON}
-                />
+                <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
               </th>
               <td className="w-[200px] max-sm:hidden">
                 <span className="flex flex-col gap-[3px]">
