@@ -37,7 +37,8 @@ const STATS: SkillStats = {
   evolutions: [{ name: '참수', type1: 616, type2: 381 }],
   enhancements: [{ name: '참수', type1: 480, type2: 495 }],
   chainSampleSize: 0,
-  chains: []
+  chains: [],
+  levelCaps: []
 }
 
 const BEHEAD = { name: '참수', level: 41, maxLevel: 50 } as const
@@ -119,36 +120,61 @@ it('채택률, 레벨 축과 많이 찍은 레벨 3개, 개화와 강화 비율,
   ])
 })
 
-function linePoints(): [number, number][] {
-  const points = container.querySelector('polyline')?.getAttribute('points') ?? ''
-
-  return points.split(' ').map((point) => {
-    const [x = Number.NaN, y = Number.NaN] = point.split(',').map(Number)
-
-    return [x, y]
-  })
+function barSteps(): number[] {
+  return [...container.querySelectorAll<HTMLElement>('[data-level-step]')].map((bar) =>
+    Number(bar.dataset.levelStep)
+  )
 }
 
-it('1레벨부터 최대 레벨까지 레벨마다 점을 이어 가장 많은 레벨을 맨 위에 두고, 이 캐릭터 레벨에 점을 찍는다', async () => {
+function dimmedLevels(): number[] {
+  return [...container.querySelectorAll<HTMLElement>('[data-level-step]')]
+    .map((bar, index) => ({ level: index + 1, dimmed: bar.classList.contains('opacity-30') }))
+    .filter(({ dimmed }) => dimmed)
+    .map(({ level }) => level)
+}
+
+it('1레벨부터 최대 레벨까지 레벨마다 막대를 두고 비율을 단계 높이로 그리며, 이 캐릭터 레벨 막대만 흐리지 않는다', async () => {
   await renderTooltip({ ...BEHEAD, evolutionNames: null, hasEnhancement: false })
 
-  const points = linePoints()
-  expect(points).toHaveLength(50)
-  expect(points[0]).toEqual([0, expect.closeTo(40 * (1 - 400 / 550), 6)])
-  expect(points[1]).toEqual([expect.closeTo(100 / 49, 6), 40])
-  expect(points[40]).toEqual([expect.closeTo(4000 / 49, 6), 0])
-  expect(points[49]).toEqual([100, expect.closeTo(40 * (1 - 60 / 550), 6)])
+  const steps = barSteps()
+  expect(steps).toHaveLength(50)
+  expect([steps[0], steps[1], steps[40], steps[49]]).toEqual([2, 0, 3, 1])
 
-  const dot = container.querySelector<HTMLElement>('[data-current-level]')
-  expect(Number.parseFloat(dot?.style.left ?? '')).toBeCloseTo(4000 / 49, 3)
-  expect(dot?.style.bottom).toBe('100%')
+  const current = container.querySelector<HTMLElement>('[data-current-level]')
+  expect(current?.dataset.levelStep).toBe('3')
+  expect(current?.style.height).toBe('75%')
+  expect(dimmedLevels()).toHaveLength(49)
+  expect(dimmedLevels()).not.toContain(41)
 })
 
-it('이 캐릭터가 배우지 않은 스킬은 점을 두지 않는다', async () => {
+it('운영 화면에서 고른 끝 레벨까지만 막대를 그리고, 많이 찍은 레벨은 끝 레벨 너머까지 센다', async () => {
+  const capped = { ...STATS, levelCaps: [{ name: '참수', maxLevel: 43 }] }
+  await renderTooltip(
+    { ...BEHEAD, level: null, evolutionNames: null, hasEnhancement: false },
+    null,
+    capped
+  )
+
+  expect(barSteps()).toHaveLength(43)
+  expect(lines()).toContain('1 43')
+  expect(lines()).toContain('Lv41 23.7% Lv1 17.3% Lv50 2.6%')
+
+  await renderTooltip(
+    { ...BEHEAD, level: 45, evolutionNames: null, hasEnhancement: false },
+    null,
+    capped
+  )
+
+  expect(barSteps()).toHaveLength(45)
+  expect(container.querySelector<HTMLElement>('[data-current-level]')?.style.height).toBe('0%')
+})
+
+it('이 캐릭터가 배우지 않은 스킬은 흐리게 할 막대가 없다', async () => {
   await renderTooltip({ ...BEHEAD, level: null, evolutionNames: null, hasEnhancement: false })
 
-  expect(linePoints()).toHaveLength(50)
+  expect(barSteps()).toHaveLength(50)
   expect(container.querySelector('[data-current-level]')).toBeNull()
+  expect(dimmedLevels()).toEqual([])
   expect(lines()).toEqual([
     '참수',
     '채택률 26.3%',

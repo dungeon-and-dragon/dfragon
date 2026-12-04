@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type SkillStats, skillAdoptionOf, skillStatsSchema } from './skill-stats'
+import { type SkillStats, skillAdoptionOf, skillLevelStepOf, skillStatsSchema } from './skill-stats'
 
 // 합성 응답이다. 스킬, 갈래 이름은 응답 형태만 맞춘 값이다.
 function statsOf(overrides: Partial<SkillStats> = {}): SkillStats {
@@ -22,6 +22,7 @@ function statsOf(overrides: Partial<SkillStats> = {}): SkillStats {
     enhancements: [{ name: '발도', type1: 3, type2: 15 }],
     chainSampleSize: 0,
     chains: [],
+    levelCaps: [],
     ...overrides
   }
 }
@@ -156,9 +157,31 @@ describe('skillAdoptionOf', () => {
   })
 })
 
+describe('skillLevelStepOf', () => {
+  it.each([
+    { rate: 0, step: 0 },
+    { rate: 0.0004, step: 1 },
+    { rate: 0.1, step: 1 },
+    { rate: 0.1001, step: 2 },
+    { rate: 0.2, step: 2 },
+    { rate: 0.2001, step: 3 },
+    { rate: 0.5, step: 3 },
+    { rate: 0.5001, step: 4 },
+    { rate: 1, step: 4 }
+  ])('비율 $rate은 $step단계다', ({ rate, step }) => {
+    expect(skillLevelStepOf(rate)).toBe(step)
+  })
+})
+
 describe('skillStatsSchema', () => {
   it('API 응답 형태를 읽는다', () => {
     expect(skillStatsSchema.parse(statsOf())).toEqual(statsOf())
+  })
+
+  it('차트 끝 레벨이 없는 응답은 빈 목록으로 읽는다', () => {
+    const { levelCaps: _levelCaps, ...body } = statsOf()
+
+    expect(skillStatsSchema.parse(body).levelCaps).toEqual([])
   })
 
   it.each([
@@ -174,6 +197,10 @@ describe('skillStatsSchema', () => {
     {
       name: '레벨 분포의 인원 합이 learned와 다름',
       body: statsOf({ skills: [{ name: '발도', learned: 20, levels: [[1, 19]] }] })
+    },
+    {
+      name: '차트 끝 레벨이 양의 정수가 아님',
+      body: statsOf({ levelCaps: [{ name: '발도', maxLevel: 0 }] })
     },
     {
       name: '개화 인원이 음수',
