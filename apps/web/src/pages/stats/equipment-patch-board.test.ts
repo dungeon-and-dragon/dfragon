@@ -190,14 +190,14 @@ it('플래티넘 레벨은 그 부위가 저장된 캐릭터 수로 나누고, �
       slotId: TITLE_SLOT,
       name: '칭호',
       levels: [
-        { level: 30, rate: { before: 10, after: 30, trend: 'up' } },
-        { level: 75, rate: { before: 20, after: 30, trend: 'up' } }
+        { level: 30, rate: { before: 10, after: 30, change: { points: 20, trend: 'up' } } },
+        { level: 75, rate: { before: 20, after: 30, change: { points: 10, trend: 'up' } } }
       ]
     }
   ])
 })
 
-it('묵언의 진의는 단계마다 그 단계의 선택 수 합으로 나누고, 1~4단계와 5~9단계의 범례를 나눈다', () => {
+it('묵언의 진의는 단계마다 그 단계의 선택 수 합으로 나누고, 1~4단계와 5~9단계의 선택지를 나누며 서약 포인트는 두지 않는다', () => {
   const before = snapshot(1000, {
     oathUpgrades: [
       {
@@ -227,37 +227,32 @@ it('묵언의 진의는 단계마다 그 단계의 선택 수 합으로 나누�
   const { oathUpgrades } = ratesOf(before, after)
 
   expect(
-    oathUpgrades.map(({ legend, steps }) => ({
-      legend: legend.map(({ name }) => name),
-      steps: steps.map(({ name, choices }) => [name, choices.map(({ rate }) => rate)])
-    }))
+    oathUpgrades.map(({ steps }) =>
+      steps.map(({ name, choices }) => [
+        name,
+        choices.map(({ name: choiceName, rate }) => [choiceName, rate])
+      ])
+    )
   ).toEqual([
-    {
-      legend: ['최종 데미지', '쿨타임 감소', '서약 포인트'],
-      steps: [
+    [
+      [
+        '첫 번째 진의',
         [
-          '첫 번째 진의',
-          [
-            { before: 75, after: 25, trend: 'down' },
-            { before: 25, after: 25, trend: 'flat' },
-            { before: 0, after: 50, trend: 'up' }
-          ]
+          ['최종 데미지', { before: 75, after: 25, change: { points: -50, trend: 'down' } }],
+          ['쿨타임 감소', { before: 25, after: 25, change: { points: 0, trend: 'flat' } }]
         ]
       ]
-    },
-    {
-      legend: ['이동속도', '범위', '방어력'],
-      steps: [
+    ],
+    [
+      [
+        '다섯 번째 진의',
         [
-          '다섯 번째 진의',
-          [
-            { before: 100, after: 100, trend: 'flat' },
-            { before: 0, after: 0, trend: 'flat' },
-            { before: 0, after: 0, trend: 'flat' }
-          ]
+          ['이동속도', { before: 100, after: 100, change: { points: 0, trend: 'flat' } }],
+          ['범위', { before: 0, after: 0, change: { points: 0, trend: 'flat' } }],
+          ['방어력', { before: 0, after: 0, change: { points: 0, trend: 'flat' } }]
         ]
       ]
-    }
+    ]
   ])
 })
 

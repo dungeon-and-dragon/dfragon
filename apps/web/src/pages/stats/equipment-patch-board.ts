@@ -1,3 +1,4 @@
+import type { OathUpgradeChoice } from '#entities/character'
 import {
   currentSeasonWeapons,
   equipmentSetShortName,
@@ -9,12 +10,8 @@ import {
 } from '#entities/ranking'
 import { type PointChange, pointChangeOf } from '#shared/lib/point-change'
 import { SKILL_LEVEL_SERIES, skillLevelChart } from './item-stats-bars'
-import {
-  type OathUpgradeGroup,
-  type OathUpgradeLegendEntry,
-  oathUpgradeGroupsOf
-} from './oath-upgrade-bars'
-import { rateChangeOf, roundShare, shownShare, type UpgradeRateChange } from './skill-patch-board'
+import { type OathUpgradeGroup, oathUpgradeGroupsOf } from './oath-upgrade-bars'
+import { type PatchRate, patchRateOf, roundShare, shownShare } from './skill-patch-board'
 
 export type EquipmentPatchRow = Readonly<{
   key: string
@@ -30,18 +27,13 @@ export type EquipmentPatchTable = Readonly<{ rows: readonly EquipmentPatchRow[];
 export type LevelPatchGroup = Readonly<{
   slotId: string
   name: string
-  levels: readonly Readonly<{ level: number; rate: UpgradeRateChange }>[]
+  levels: readonly Readonly<{ level: number; rate: PatchRate }>[]
 }>
 
-export type OathUpgradePatchChoice = Readonly<{
-  key: string
-  color: string
-  rate: UpgradeRateChange
-}>
+export type OathUpgradePatchChoice = Readonly<{ key: string; name: string; rate: PatchRate }>
 
 export type OathUpgradePatchGroup = Readonly<{
   key: string
-  legend: readonly OathUpgradeLegendEntry[]
   steps: readonly Readonly<{
     step: number
     name: string
@@ -158,7 +150,7 @@ function levelGroupsOf(before: ItemStats, after: ItemStats): LevelPatchGroup[] {
       .map((level) => {
         const beforeRate = roundShare(beforeByLevel.get(level) ?? 0)
         const afterRate = roundShare(afterByLevel.get(level) ?? 0)
-        const rate = rateChangeOf(beforeRate, afterRate)
+        const rate = patchRateOf(beforeRate, afterRate)
 
         return { level, rate }
       })
@@ -171,6 +163,9 @@ function levelGroupsOf(before: ItemStats, after: ItemStats): LevelPatchGroup[] {
     return [{ slotId, name, levels }]
   })
 }
+
+// 서약 포인트를 고른 비율은 보이지 않는다(저장소 소유자 요청 2026-12-04).
+const HIDDEN_CHOICE: OathUpgradeChoice = 'oathPoint'
 
 type StepShares = ReadonlyMap<string, number>
 
@@ -196,23 +191,23 @@ function oathUpgradeGroupsPatchOf(before: ItemStats, after: ItemStats): OathUpgr
 
   return groupKeys.map((key) => {
     const groupSteps = [...beforeGroups, ...afterGroups].filter((group) => group.key === key)
-    const { legend } = groupSteps[0]!
+    const shownChoices = groupSteps[0]!.legend.filter(({ key: choice }) => choice !== HIDDEN_CHOICE)
     const stepNames = new Map(groupSteps.flatMap(({ steps }) => steps.map((s) => [s.step, s.name])))
     const steps = [...stepNames]
       .toSorted(([left], [right]) => left - right)
       .map(([step, name]) => {
-        const choices = legend.map(({ key: choice, color }) => {
+        const choices = shownChoices.map(({ key: choice, name: choiceName }) => {
           const beforeRate = beforeShares.get(step)?.get(choice) ?? 0
           const afterRate = afterShares.get(step)?.get(choice) ?? 0
-          const rate = rateChangeOf(beforeRate, afterRate)
+          const rate = patchRateOf(beforeRate, afterRate)
 
-          return { key: choice, color, rate }
+          return { key: choice, name: choiceName, rate }
         })
 
         return { step, name, choices }
       })
 
-    return { key, legend, steps }
+    return { key, steps }
   })
 }
 
