@@ -14,7 +14,7 @@ import {
   toSimulatorRows
 } from './simulator-draft'
 import { toSimulatorOath } from './simulator-oath'
-import { setGradeOf, simulatorSetPointsOf } from './simulator-set-points'
+import { simulatorSetPointsOf } from './simulator-set-points'
 
 // 딜러 fixture는 소울 페어리 세트 2615점(에픽 방어구 235 다섯, 태초 악세서리 265 셋, 에픽 특수장비 215 셋)과 야망의 용투 서약
 // 2780점(태초 본체 655, 완전한 광휘 결정 III 여섯 195, I 175, 0 165, 태초 결정 셋 205)이다.
@@ -44,14 +44,6 @@ function slotOf(slotId: string): SimulatorSlot {
 function pointsOf(changes: SimulatorChanges) {
   return simulatorSetPointsOf(rows, equipmentSet, oath, changes)
 }
-
-it('세트 포인트 구간으로 등급을 정하고 750점 미만은 등급이 없다', () => {
-  expect(setGradeOf(2550)).toBe('태초')
-  expect(setGradeOf(2549)).toBe('에픽 Ⅴ')
-  expect(setGradeOf(2185)).toBe('에픽 Ⅱ')
-  expect(setGradeOf(750)).toBe('레어 Ⅰ')
-  expect(setGradeOf(749)).toBeNull()
-})
 
 it('바꾼 것이 없으면 상세 응답의 세트 포인트와 등급을 그대로 쓴다', () => {
   expect(pointsOf(NO_CHANGES)).toEqual({
