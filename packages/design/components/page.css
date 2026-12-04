@@ -12,3 +12,8 @@
 .page-wide {
   width: var(--container-page-wide);
 }
+
+/* 화면이 data-page-width="split"인 요소를 그리는 동안 상단 바, 화면 상자, 푸터를 함께 넓힌다. */
+:root:has([data-page-width='split']) .page {
+  width: var(--container-page-split);
+}
