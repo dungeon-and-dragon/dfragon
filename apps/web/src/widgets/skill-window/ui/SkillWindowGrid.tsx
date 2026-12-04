@@ -6,34 +6,38 @@ const COMMON_ROW = 0
 
 // 스킬 창은 11열(col 0~10)이다. 아이콘은 직업 sprite에서 28×28씩 잘라 그린다.
 const SKILL_WINDOW_COLUMNS = 11
-const SKILL_CELL_WIDTH = 44
-const SKILL_CELL_HEIGHT = 48
-const SKILL_ROW_LABEL_WIDTH = 36
 const SKILL_WINDOW_BORDER_WIDTH = 1
-const SKILL_WINDOW_WIDTH = SKILL_ROW_LABEL_WIDTH + SKILL_WINDOW_COLUMNS * SKILL_CELL_WIDTH
-const SKILL_WINDOW_OUTER_WIDTH = SKILL_WINDOW_WIDTH + 2 * SKILL_WINDOW_BORDER_WIDTH
+const SKILL_WINDOW_MIN_WIDTH = 280
 
-// 스킬 창은 열 폭에 맞춰 커지고 지금 크기보다 작아지지 않는다. sprite의 전체 크기를 모르므로
-// background-size 대신 zoom으로 아이콘을 키우는데, zoom은 단위 없는 수만 받아 tan(atan2())로 길이 비율을 수로 바꾼다.
-// 배율이 열 폭에서 정해져 Tailwind CSS class로 적을 수 없어 길이는 style로 준다.
-const SKILL_WINDOW_SCALE = `max(1, tan(atan2(100cqi, ${SKILL_WINDOW_OUTER_WIDTH}px)))`
-const SKILL_WINDOW_UNIT = `(${SKILL_WINDOW_SCALE} * 1px)`
+// 칸 길이는 아이콘 28px 기준의 수다. 열 폭이 넓은 칸(522px 이상)은 36 + 11 × 44 + 테두리를 열 폭에 맞춰 키우기만 하고,
+// 좁은 칸은 간격을 줄인 26 + 11 × 32 + 6 + 테두리(386px)를 열 폭에 맞춰 줄여 모바일 화면에서 11열이 한 번에 보이게 한다.
+// 좁은 칸의 끝 여백 6은 마지막 열 아이콘 밖으로 7px 나오는 강화 표식이 창 밖으로 넘치지 않게 둔다.
+// sprite의 전체 크기를 모르므로 background-size 대신 zoom으로 아이콘 배율을 바꾸는데, zoom은 단위 없는 수만 받아
+// tan(atan2())로 길이 비율을 수로 바꾼다. 배율이 열 폭에서 정해져 길이는 CSS 변수로 계산해 style로 준다.
+const SKILL_WINDOW_LAYOUT = [
+  '[--skill-label-width:26] [--skill-cell-width:32] [--skill-cell-height:42] [--skill-end-space:6]',
+  '[--skill-scale:min(1,tan(atan2(100cqi,386px)))]',
+  '@min-[522px]:[--skill-label-width:36] @min-[522px]:[--skill-cell-width:44] @min-[522px]:[--skill-cell-height:48] @min-[522px]:[--skill-end-space:0]',
+  '@min-[522px]:[--skill-scale:max(1,tan(atan2(100cqi,522px)))]'
+].join(' ')
 
-const scaled = (px: number): string => `calc(${px} * ${SKILL_WINDOW_UNIT})`
+const scaled = (length: string | number): string => `calc(${length} * var(--skill-scale) * 1px)`
 
 const ROW_LABEL_SIZE = {
-  width: scaled(SKILL_ROW_LABEL_WIDTH),
-  height: scaled(SKILL_CELL_HEIGHT),
+  width: scaled('var(--skill-label-width)'),
+  height: scaled('var(--skill-cell-height)'),
   fontSize: scaled(11),
   lineHeight: scaled(14)
 }
 const ROW_LINE_BORDER = { borderTop: `${scaled(1)} solid var(--color-line)` }
 const ICON_SIZE = {
-  width: scaled(SKILL_CELL_WIDTH),
-  height: scaled(SKILL_CELL_HEIGHT),
+  width: scaled('var(--skill-cell-width)'),
+  height: scaled('var(--skill-cell-height)'),
   gap: scaled(4)
 }
 const LEVEL_SIZE = { height: scaled(10), fontSize: scaled(10), lineHeight: scaled(10) }
+
+const rowTop = (row: number): string => scaled(`${row} * var(--skill-cell-height)`)
 
 function SkillIcon({
   icon,
@@ -43,6 +47,8 @@ function SkillIcon({
   source: SkillAdoptionSource
 }): React.JSX.Element {
   const picked = icon.evolution !== null || icon.enhancement !== null
+  const left = scaled(`(var(--skill-label-width) + ${icon.col} * var(--skill-cell-width))`)
+  const top = rowTop(icon.row)
 
   return (
     <SkillAdoptionHover
@@ -52,18 +58,14 @@ function SkillIcon({
         <span
           data-skill-id={icon.skillId}
           className="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
-          style={{
-            ...ICON_SIZE,
-            left: scaled(SKILL_ROW_LABEL_WIDTH + icon.col * SKILL_CELL_WIDTH),
-            top: scaled(icon.row * SKILL_CELL_HEIGHT)
-          }}
+          style={{ ...ICON_SIZE, left, top }}
         />
       }
     >
       {/* zoom은 아이콘과 함께 개화, 강화 표식과 선택 테두리도 같은 배율로 키운다. */}
       <span
         className={`relative block select-none ${picked ? 'outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected' : ''}`}
-        style={{ zoom: SKILL_WINDOW_SCALE }}
+        style={{ zoom: 'var(--skill-scale)' }}
       >
         <SkillSprite icon={icon.icon} label={icon.name} dim={!icon.learned} />
         {icon.evolution !== null && (
@@ -100,36 +102,39 @@ export function SkillWindowGrid({
   skillWindow: SkillWindow
   source: SkillAdoptionSource
 }): React.JSX.Element {
-  // 스킬 창은 최소 폭보다 좁은 칸에서 화면 전체가 아니라 스킬 창만 가로로 스크롤한다.
+  const borderWidth = scaled(SKILL_WINDOW_BORDER_WIDTH)
+  const width = scaled(
+    `(var(--skill-label-width) + ${SKILL_WINDOW_COLUMNS} * var(--skill-cell-width) + var(--skill-end-space))`
+  )
+  const height = rowTop(skillWindow.rows.length)
+
   return (
+    // 스킬 창은 최소 폭보다 좁은 칸에서 화면 전체가 아니라 스킬 창만 가로로 스크롤한다.
     <div className="max-w-full overflow-x-auto">
-      <div className="@container" style={{ minWidth: SKILL_WINDOW_OUTER_WIDTH }}>
+      <div className="@container" style={{ minWidth: SKILL_WINDOW_MIN_WIDTH }}>
         <div
           role="group"
           aria-label="스킬 창"
-          className="relative shrink-0 rounded-control border-solid border-line bg-inset"
-          style={{
-            borderWidth: scaled(SKILL_WINDOW_BORDER_WIDTH),
-            width: scaled(SKILL_WINDOW_WIDTH),
-            height: scaled(skillWindow.rows.length * SKILL_CELL_HEIGHT)
-          }}
+          className={`relative shrink-0 rounded-control border-solid border-line bg-inset ${SKILL_WINDOW_LAYOUT}`}
+          style={{ borderWidth, width, height }}
         >
-          {skillWindow.rows.map(({ row, requiredLevel }) => (
-            <div key={row}>
-              {row > COMMON_ROW && (
-                <div
-                  className="absolute inset-x-0 h-0"
-                  style={{ ...ROW_LINE_BORDER, top: scaled(row * SKILL_CELL_HEIGHT) }}
-                />
-              )}
-              <span
-                className={`absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none ${row === COMMON_ROW ? '' : 'num'}`}
-                style={{ ...ROW_LABEL_SIZE, top: scaled(row * SKILL_CELL_HEIGHT) }}
-              >
-                {row === COMMON_ROW ? '공용' : requiredLevel}
-              </span>
-            </div>
-          ))}
+          {skillWindow.rows.map(({ row, requiredLevel }) => {
+            const top = rowTop(row)
+
+            return (
+              <div key={row}>
+                {row > COMMON_ROW && (
+                  <div className="absolute inset-x-0 h-0" style={{ ...ROW_LINE_BORDER, top }} />
+                )}
+                <span
+                  className={`absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none ${row === COMMON_ROW ? '' : 'num'}`}
+                  style={{ ...ROW_LABEL_SIZE, top }}
+                >
+                  {row === COMMON_ROW ? '공용' : requiredLevel}
+                </span>
+              </div>
+            )
+          })}
           {skillWindow.icons.map((icon) => (
             <SkillIcon key={`${icon.col},${icon.row}`} icon={icon} source={source} />
           ))}
