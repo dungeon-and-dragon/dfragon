@@ -51,11 +51,62 @@ test('115레벨 에픽 장비의 강화, 증폭 단계를 바꾸면 관측한 �
   assert.equal(fameOf({ equipment: [amplified] }), WORN_FAME + 85)
 })
 
-// 직업 분류 3은 체력, 정신력, 힘 증폭만 증폭으로 세고, 지능 증폭은 강화로 센다.
-test('직업에 맞지 않는 스탯의 증폭은 강화로 센다', () => {
+// 직업 분류 3은 체력, 정신력, 힘 증폭만 증폭으로 센다. 지능 증폭은 운영 값에서 강화로 센 쌍과 증폭으로 센 쌍이 섞여 있다.
+test('직업에 맞지 않는 스탯의 증폭 단계를 바꾸면 명성을 정하지 못해 null이다', () => {
   const ring = { ...wornSlot('RING'), reinforce: 10, amplificationName: '차원의 지능' }
 
-  assert.equal(fameOf({ equipment: [ring] }), WORN_FAME + 77)
+  assert.equal(fameOf({ equipment: [ring] }), null)
+})
+
+// Neople jobGrowId는 앞 8자리로 전직 번호를 가린다.
+const GROW_IDS = { 1: '37495b94', 3: '6d459bc7' } as const
+
+function withJob(jobName: string, grow: keyof typeof GROW_IDS) {
+  const jobGrowId = `${GROW_IDS[grow]}${'0'.repeat(24)}`
+
+  return { ...worn, status: { ...worn.status, jobName, jobGrowId } }
+}
+
+function jobFameOf(character: ReturnType<typeof withJob>, slots: CharacterPayload[]) {
+  return simulatedFame(appliedSimulation(character, { equipment: slots }), noCards)
+}
+
+// 표본 무기는 재련 8단계다. 운영 값이 분류 규칙과 다르게 나온 드래고니안 랜서, 크루세이더(남)는 재련 무기의 강화를 바꾸면 정하지
+// 못한다.
+test('재련을 세는지 정하지 못한 전직은 재련 무기의 강화를 바꾸면 null이다', () => {
+  const weapon = { ...wornSlot('WEAPON'), reinforce: 14 }
+  const dragonianLancer = withJob('마창사', 3)
+  const crusader = withJob('프리스트(남)', 1)
+
+  assert.notEqual(fameOf({ equipment: [weapon] }), null)
+  assert.equal(jobFameOf(dragonianLancer, [weapon]), null)
+  assert.equal(jobFameOf(crusader, [weapon]), null)
+})
+
+// 스트리트파이터는 컨버전 상태에 따라 분류 1, 2가 되는데 둘 다 재련을 세지 않는다. 분류 1인 소드마스터와 같다.
+test('분류가 갈리는 전직도 모든 분류가 재련을 세지 않으면 재련을 빼고 센다', () => {
+  const weapon = { ...wornSlot('WEAPON'), reinforce: 14 }
+  const streetFighter = jobFameOf(withJob('격투가(여)', 3), [weapon])
+  const swordMaster = jobFameOf(withJob('귀검사(남)', 1), [weapon])
+
+  assert.notEqual(streetFighter, null)
+  assert.equal(streetFighter, swordMaster)
+  assert.notEqual(streetFighter, fameOf({ equipment: [weapon] }))
+})
+
+// 스트리트파이터는 분류 1이면 힘, 2면 지능 증폭을 증폭으로 세고, 체력, 정신력은 어느 분류든 증폭으로 센다.
+test('분류가 갈리는 전직은 분류마다 다르게 세는 스탯의 증폭만 정하지 못한다', () => {
+  const ring = wornSlot('RING')
+  const streetFighter = withJob('격투가(여)', 3)
+
+  assert.equal(
+    jobFameOf(streetFighter, [{ ...ring, reinforce: 10, amplificationName: '차원의 힘' }]),
+    null
+  )
+  assert.equal(
+    jobFameOf(streetFighter, [{ ...ring, reinforce: 10, amplificationName: '차원의 체력' }]),
+    WORN_FAME + 85
+  )
 })
 
 test('장비를 바꾸면 두 아이템의 명성 차이를 더한다', () => {
@@ -75,7 +126,7 @@ test('세트 포인트가 바뀌면 장비 세트, 서약 세트, 가호 명성�
 })
 
 test('115레벨 태초 무기는 조율 한 단계마다 500을 더한다', () => {
-  const weapon = { ...wornSlot('WEAPON'), itemRarity: '태초' }
+  const weapon = { ...wornSlot('WEAPON'), itemRarity: '태초', itemName: '태초의 별 - 소검' }
   const primeval = { ...worn, equipment: { ...worn.equipment, equipment: [weapon] } }
   const tuned = { ...weapon, tune: [{ level: 2 }] }
 
@@ -104,10 +155,33 @@ test('태초가 아닌 무기의 조율을 그대로 두고 강화만 바꾸면 
   assert.equal(tunedFame, bareFame)
 })
 
-test('태초가 아닌 무기의 조율 단계를 바꾸면 명성을 정하지 못해 null이다', () => {
-  const weapon = { ...wornSlot('WEAPON'), tune: [{ level: 1 }] }
+function tunedFame(weapon: CharacterPayload, level: number) {
+  const character = { ...worn, equipment: { ...worn.equipment, equipment: [weapon] } }
+  const tuned = { ...weapon, tune: [{ level }] }
 
-  assert.equal(fameOf({ equipment: [weapon] }), null)
+  return simulatedFame(appliedSimulation(character, { equipment: [tuned] }), noCards)
+}
+
+// 115레벨 무기의 조율 누적 명성은 레어, 유니크 그룹이 300, 700, 1000이고 에픽, 레전더리, 태초 그룹이 500, 1000, 1500이다.
+test('무기 조율 명성은 무기가 속한 그룹의 조율 단계별 누적값이다', () => {
+  const weapon = wornSlot('WEAPON')
+  const rare = { ...weapon, itemRarity: '레어', itemName: '백에 하나 나온다는 소검' }
+  const legendary = { ...weapon, itemRarity: '레전더리', itemName: '전설 속의 전승 - 소검' }
+  const named = { ...weapon, itemRarity: '레전더리', itemName: '대룡검 발뭉' }
+
+  assert.equal(tunedFame(weapon, 1), WORN_FAME + 500)
+  assert.equal(tunedFame(rare, 2), WORN_FAME + 700)
+  assert.equal(tunedFame(legendary, 3), WORN_FAME + 1_500)
+  assert.equal(tunedFame(named, 2), WORN_FAME + 1_000)
+})
+
+test('조율 명성 그룹에 들지 않는 무기는 조율해도 명성이 그대로다', () => {
+  const weapon = wornSlot('WEAPON')
+  const legendary = { ...weapon, itemRarity: '레전더리', itemName: '범작 금인도 아닌 무기' }
+  const plague = { ...weapon, itemRarity: '태초', itemName: '검은 질병의 소검' }
+
+  assert.equal(tunedFame(legendary, 3), WORN_FAME)
+  assert.equal(tunedFame(plague, 3), WORN_FAME)
 })
 
 test('마법부여를 바꾸면 두 카드의 명성 차이를 더하고, 카드를 정하지 못하면 null이다', () => {
@@ -237,8 +311,8 @@ test('장비 세트가 둘 이상 켜지면 세트마다 등급 명성을 따로
 })
 
 // 목걸이, 반지, 마법석, 상의 조율 포인트(880점)를 0으로 내리면 서약에서 끌어올 포인트가 모자라 장비 세트가 2535점이 된다.
-// 유일 장비의 세트 포인트 감점은 2550점 이상 0, 2100~2549점 100이라 감점이 바뀐다.
-test('유일 장비를 낀 채 세트 포인트가 감점 구간을 넘으면 명성을 정하지 못한다', () => {
+// 유일 장비의 세트 포인트 감점은 2550점 이상 0, 2100~2549점 100이라 유일 장비 하나에 100을 뺀다.
+test('유일 장비를 낀 채 세트 포인트가 감점 구간으로 내려가면 유일 장비마다 감점을 뺀다', () => {
   const lowered = ['AMULET', 'RING', 'MAGIC_STON', 'JACKET'].map((slotId) => ({
     ...wornSlot(slotId),
     tune: [{ level: 0, setPoint: 0 }]
@@ -246,10 +320,24 @@ test('유일 장비를 낀 채 세트 포인트가 감점 구간을 넘으면 �
   const earring = { ...wornSlot('EARRING'), potency: { value: 0 } }
   const slots = wornSlots.map((slot) => (slot.slotId === 'EARRING' ? earring : slot))
   const withSole = { ...worn, equipment: { ...worn.equipment, equipment: slots } }
+  const withoutSole = fameOf({ equipment: lowered })
 
-  assert.notEqual(fameOf({ equipment: lowered }), null)
+  assert.ok(withoutSole !== null)
   assert.equal(
     simulatedFame(appliedSimulation(withSole, { equipment: [...lowered, earring] }), noCards),
-    null
+    withoutSole - 100
   )
+})
+
+// 반지(조율 포인트 750점 미만)만 다른 세트로 옮기면 서약에서 넘어온 포인트로만 켜질 수 있어 세트별 포인트를 나누지 못한다.
+test('세트별 포인트를 나누지 못해도 세트 구성을 바꾸지 않으면 다른 칸의 명성 차이를 더한다', () => {
+  const ring = inOtherSet(wornSlot('RING'))
+  const slots = wornSlots.map((slot) => (slot.slotId === 'RING' ? ring : slot))
+  const character = { ...worn, equipment: { ...worn.equipment, equipment: slots } }
+  const stone = { ...wornSlot('MAGIC_STON'), tune: [{ level: 0, setPoint: 255 }] }
+  const reinforced = appliedSimulation(character, { equipment: [{ ...ring, reinforce: 10 }] })
+  const stoneTuned = appliedSimulation(character, { equipment: [stone] })
+
+  assert.equal(simulatedFame(reinforced, noCards), WORN_FAME + 77)
+  assert.equal(simulatedFame(stoneTuned, noCards), null)
 })
