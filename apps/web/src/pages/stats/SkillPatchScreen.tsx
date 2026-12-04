@@ -70,8 +70,10 @@ const BASE_LEVEL_LABEL = <strong className="font-semibold">기준 레벨</strong
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
 const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
-// 모바일 폭에서는 긴 스킬 이름을 줄바꿈해, 이름 열이 넓어져 표가 화면 밖으로 나가지 않게 한다.
-const TABLE_SKILL_NAME = 'truncate max-sm:whitespace-normal'
+// 모바일 폭에서 이름을 숨겨도 화면 낭독기는 아이콘의 이름을 읽는다.
+// 아이콘이 없는 스킬은 이름을 숨기면 알아볼 수 없어 줄바꿈해 보인다.
+const TABLE_SKILL_NAME = 'truncate max-sm:hidden'
+const TABLE_SKILL_NAME_WITHOUT_ICON = 'truncate max-sm:whitespace-normal'
 const MARK_SIZE: Readonly<Record<keyof SkillMarks, string>> = {
   evolution: 'size-[17px]',
   enhancement: 'size-[18px]'
@@ -304,7 +306,7 @@ function SkillPatchTable({
                   icon={icon}
                   requiredLevel={requiredLevel}
                   hover={hover}
-                  nameClassName={TABLE_SKILL_NAME}
+                  nameClassName={icon !== null ? TABLE_SKILL_NAME : TABLE_SKILL_NAME_WITHOUT_ICON}
                 />
               </th>
               <td className="w-[200px] max-sm:hidden">
