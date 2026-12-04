@@ -278,8 +278,8 @@ function SkillPatchTable({
       <div className={PATCH_HEADING}>
         <h2>스킬 채택률</h2>
         <span className="flex flex-col py-1 text-xs font-normal text-fg-subtle">
-          <span>{BASE_LEVEL_LABEL} = 표본 최고 스킬 레벨 / 2 (올림)</span>
-          <span>채택률 = {BASE_LEVEL_LABEL} 이상 찍은 캐릭터 / 표본 캐릭터</span>
+          <span>{BASE_LEVEL_LABEL} = 최대 스킬 레벨 / 2 (올림)</span>
+          <span>채택률 = "{BASE_LEVEL_LABEL}" 이상 찍은 캐릭터 / 표본 캐릭터</span>
         </span>
         <span className="section-title-actions num text-xs font-normal text-fg-subtle">
           {period}
