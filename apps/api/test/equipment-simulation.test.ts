@@ -28,6 +28,8 @@ import {
   type SimulationFeatures,
   supportsSimulation
 } from '../src/domain/equipment-simulation/index.js'
+import { emptyCharacterHistoryRepository } from '../src/application/character-history/repository.js'
+import { TEST_ENCHANT_CARDS } from './fixtures/enchant-cards.js'
 import type { FindGameItem } from '../src/application/lab-items/ports.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 
@@ -81,6 +83,20 @@ function engineResult(calculator: ScoreCalculator, input: ScoreEngineInput): Sco
 
 function cardScore(calculator: ScoreCalculator, value: number) {
   return { calculator, value, skipped: null, approximate: null, versions: cardVersions }
+}
+
+// 표본 dealer-blade의 착용 명성이다.
+const WORN_FAME = 77_045
+const NO_FAME = { baseline: null, simulated: null }
+
+const UNCHANGED_FAME = { baseline: WORN_FAME, simulated: WORN_FAME }
+
+// 합성 아이템 상세로 바꾼 칸의 명성은 의미가 없어, 점수만 보는 테스트는 명성을 빼고 비교한다. 명성은
+// equipment-simulation-fame.test.ts가 확인한다.
+function scoresOf({ status, body }: { status: number; body: Record<string, unknown> }) {
+  const { fame: _fame, ...scores } = body
+
+  return { status, body: scores }
 }
 
 /** 엔진 worker의 메시지만 흉내 내고, 받은 요청을 남긴다. 답이 null이면 엔진이 오류 코드로 거부한 경우다. */
@@ -160,6 +176,7 @@ async function listen(t: TestContext, options: Partial<ApiHttpAppOptions>) {
     },
     todayGrade: { fetchShopGrade: async () => assert.fail('오늘의 등급을 부르면 안 된다') },
     writeAccessLog: () => undefined,
+    enchantCards: TEST_ENCHANT_CARDS,
     ...options
   })
   t.after(() => app.close())
@@ -227,7 +244,7 @@ test('딜러가 바꾼 부위는 강화 수치와 마법부여만 바꾸고 나�
   })
 
   assert.equal(response.status, 200)
-  assert.deepEqual(response.body, {
+  assert.deepEqual(scoresOf(response).body, {
     baseline: cardScore('equipment', 1741),
     simulated: cardScore('equipment', 1802)
   })
@@ -260,9 +277,14 @@ test('증폭한 부위가 없는 캐릭터의 장비를 증폭으로 바꾸면 �
   const first = await simulate(origin, path, body)
   const second = await simulate(origin, path, body)
 
+  // 원본 무기는 재련 8단계라 강화 13단계로 세므로, 증폭 10단계로 바꿔도 명성은 그대로다.
   assert.deepEqual(first, {
     status: 200,
-    body: { baseline: cardScore('equipment', 1741), simulated: cardScore('equipment', 1802) }
+    body: {
+      baseline: cardScore('equipment', 1741),
+      simulated: cardScore('equipment', 1802),
+      fame: UNCHANGED_FAME
+    }
   })
   assert.deepEqual(second, first)
   assert.deepEqual(
@@ -429,7 +451,11 @@ test('바꾼 부위가 없으면 시뮬레이션 입력 없이 원본을 한 번
 
   assert.deepEqual(response, {
     status: 200,
-    body: { baseline: cardScore('equipment', 1741), simulated: cardScore('equipment', 1741) }
+    body: {
+      baseline: cardScore('equipment', 1741),
+      simulated: cardScore('equipment', 1741),
+      fame: UNCHANGED_FAME
+    }
   })
   assert.equal(engine.requests.length, 1)
   assert.deepEqual(engine.requests[0]!.input, original)
@@ -488,19 +514,24 @@ test('엔진이 없으면 두 점수 모두 null이다', async (t) => {
     equipment: [{ slotId: 'WEAPON', reinforce: 10, amplified: true, enchantId: null }]
   })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(response, {
+    status: 200,
+    body: { baseline: null, simulated: null, fame: NO_FAME }
+  })
 })
 
-for (const [name, change, expectedRequests] of [
+for (const [name, change, expectedRequests, fame] of [
   [
     '시뮬레이션 입력을 거부하면',
     { slotId: 'WEAPON', reinforce: 12, amplified: false, enchantId: null },
-    [true]
+    [true],
+    UNCHANGED_FAME
   ],
   [
     '주 스탯을 내지 않으면 시뮬레이션 입력을 보내지 않고',
     { slotId: 'WEAPON', reinforce: 10, amplified: true, enchantId: null },
-    [false]
+    [false],
+    NO_FAME
   ]
 ] as const) {
   test(`옛 엔진이 ${name} 두 점수 모두 null이다`, async (t) => {
@@ -519,7 +550,7 @@ for (const [name, change, expectedRequests] of [
 
     const response = await simulate(origin, path, { equipment: [change] })
 
-    assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+    assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null, fame } })
     assert.deepEqual(
       engine.requests.map(({ input }) => input.simulation !== undefined),
       expectedRequests
@@ -549,7 +580,8 @@ test('엔진이 지원하지 않는 변경은 시뮬레이션 점수 없이 건�
       skipped,
       approximate: null,
       versions: cardVersions
-    }
+    },
+    fame: UNCHANGED_FAME
   })
 })
 
@@ -702,6 +734,124 @@ async function labEnchantId(origin: string, slotId: string, role: string): Promi
 
   return id!
 }
+
+// 착용 반지의 모든 속성 강화 26은 130, 156 카드가 같은 옵션이라, 11월 20일에 카드를 바르며 명성이 156 오른 이력으로 156 카드로
+// 정한다. 검은 마물의 편린 카드의 모든 속성 강화 25는 130이다.
+test('착용 카드를 마법부여만으로 정하지 못하면 캐릭터 이력으로 정해 바꾼 뒤 명성을 낸다', async (t) => {
+  const { original, details, path } = fixture('dealer-blade')
+  const engine = scoring()
+  const rows = [
+    labRow('RING', 'dealer', '검은 마물의 편린 카드', null, [
+      { name: '모든 속성 강화', value: '25' }
+    ])
+  ]
+  const labItems = {
+    readLabItemPrices: async () => rows,
+    readCurrencyIcon: async () => null,
+    readItemIcon: async () => null,
+    readMostWornItemIds: async () => []
+  }
+  const wornEquipment = original.equipment
+  const bareRing = (wornEquipment.equipment as Item[]).map((slot) => {
+    if (slot.slotId !== 'RING') {
+      return slot
+    }
+
+    const { enchant: _enchant, ...bare } = slot
+
+    return bare
+  })
+  const history = [
+    {
+      section: 'equipment',
+      observedAt: new Date('2026-11-10T00:00:00Z'),
+      data: { ...wornEquipment, equipment: bareRing }
+    },
+    {
+      section: 'status',
+      observedAt: new Date('2026-11-10T00:00:00Z'),
+      data: { status: [{ name: '모험가 명성', value: WORN_FAME - 156 }] }
+    },
+    { section: 'equipment', observedAt: new Date('2026-11-20T00:00:00Z'), data: wornEquipment },
+    {
+      section: 'status',
+      observedAt: new Date('2026-11-20T00:00:00Z'),
+      data: { status: [{ name: '모험가 명성', value: WORN_FAME }] }
+    }
+  ]
+  const characterHistory = { ...emptyCharacterHistoryRepository, readSections: async () => history }
+  const withHistory = await listen(t, { details, labItems, characterHistory, ...engine.options })
+  const withoutHistory = await listen(t, { details, labItems, ...engine.options })
+  const enchantId = (await labOptionIds(withHistory)).get('RING:dealer')
+  const body = { equipment: [{ slotId: 'RING', reinforce: 0, amplified: false, enchantId }] }
+
+  const resolved = await simulate(withHistory, path, body)
+  const unresolved = await simulate(withoutHistory, path, body)
+
+  assert.deepEqual(resolved.body.fame, { baseline: WORN_FAME, simulated: WORN_FAME + 130 - 156 })
+  assert.deepEqual(unresolved.body.fame, { baseline: WORN_FAME, simulated: null })
+})
+
+test('캐릭터 이력을 읽지 못하면 바꾼 뒤 명성만 비우고 점수는 낸다', async (t) => {
+  const { details, path } = fixture('dealer-blade')
+  const engine = scoring()
+  const rows = [
+    labRow('RING', 'dealer', '검은 마물의 편린 카드', null, [
+      { name: '모든 속성 강화', value: '25' }
+    ])
+  ]
+  const labItems = {
+    readLabItemPrices: async () => rows,
+    readCurrencyIcon: async () => null,
+    readItemIcon: async () => null,
+    readMostWornItemIds: async () => []
+  }
+  const characterHistory = {
+    ...emptyCharacterHistoryRepository,
+    readSections: async () => {
+      throw new Error('history unavailable')
+    }
+  }
+  const origin = await listen(t, { details, labItems, characterHistory, ...engine.options })
+  const enchantId = (await labOptionIds(origin)).get('RING:dealer')
+
+  const response = await simulate(origin, path, {
+    equipment: [{ slotId: 'RING', reinforce: 0, amplified: false, enchantId }]
+  })
+
+  assert.equal(response.status, 200)
+  assert.notEqual(response.body.simulated, null)
+  assert.deepEqual(response.body.fame, { baseline: WORN_FAME, simulated: null })
+})
+
+// 착용 상의 카드는 130 카드 하나이고, 정직한 픽툼 카드의 이 옵션은 240이다.
+test('실험실 카드로 바꾸면 착용 카드와의 명성 차이를 더한다', async (t) => {
+  const { details, path } = fixture('dealer-blade')
+  const engine = scoring()
+  const status = [
+    { name: '물리 공격력', value: '110' },
+    { name: '마법 공격력', value: '110' },
+    { name: '독립 공격력', value: '110' },
+    { name: '힘', value: '90' },
+    { name: '지능', value: '90' },
+    { name: '최종 데미지 증가', value: '2%' }
+  ]
+  const rows = [labRow('JACKET', 'dealer', '정직한 픽툼 카드', null, status)]
+  const labItems = {
+    readLabItemPrices: async () => rows,
+    readCurrencyIcon: async () => null,
+    readItemIcon: async () => null,
+    readMostWornItemIds: async () => []
+  }
+  const origin = await listen(t, { details, labItems, ...engine.options })
+  const enchantId = (await labOptionIds(origin)).get('JACKET:dealer')
+
+  const response = await simulate(origin, path, {
+    equipment: [{ slotId: 'JACKET', reinforce: 0, amplified: false, enchantId }]
+  })
+
+  assert.deepEqual(response.body.fame, { baseline: WORN_FAME, simulated: WORN_FAME + 240 - 130 })
+})
 
 test('실험실 선택지 id로 계산하면 그 부위 enchant에 카드의 가장 높은 단계 옵션을 명성 줄 없이 정수는 숫자로 넣는다', async (t) => {
   const { original, details, path } = fixture('dealer-blade', undefined, {
@@ -915,7 +1065,11 @@ test('점수 계산을 기다리는 시뮬레이션이 있을 때 app을 닫으�
 
   assert.deepEqual(await response, {
     status: 200,
-    body: { baseline: cardScore('equipment', 1741), simulated: cardScore('equipment', 1741) }
+    body: {
+      baseline: cardScore('equipment', 1741),
+      simulated: cardScore('equipment', 1741),
+      fame: UNCHANGED_FAME
+    }
   })
 })
 
@@ -1145,7 +1299,10 @@ test('새 아이템 상세를 받지 못하면 엔진을 부르지 않고 두 �
 
   const response = await simulateSlotItems(origin, path, { equipment: [], creature: CREATURE_ID })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(response, {
+    status: 200,
+    body: { baseline: null, simulated: null, fame: NO_FAME }
+  })
   assert.equal(engine.requests.length, 0)
 })
 
@@ -1257,7 +1414,7 @@ test('0.16.0 전 엔진에 비어 있는 칭호를 더한 요청을 보내면 �
 
   const response = await simulateSlotItems(origin, path, { equipment: [], title: TITLE_ID })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(scoresOf(response), { status: 200, body: { baseline: null, simulated: null } })
 })
 
 function realEnginePackage(): string | null {
@@ -1429,7 +1586,7 @@ test('딜러 상의를 같은 세트의 에픽으로 바꾸면 아이템 칸을 
   })
 
   assert.equal(response.status, 200)
-  assert.deepEqual(response.body, {
+  assert.deepEqual(scoresOf(response).body, {
     baseline: {
       ...cardScore('equipment', 1741),
       versions: { ...cardVersions, package: ITEM_ENGINE }
@@ -1750,7 +1907,10 @@ test('새 장비 아이템의 상세를 받지 못하면 엔진을 부르지 않
     equipment: [itemChange(items, 'JACKET', { variantId: PURIFICATION_EPIC_JACKET })]
   })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(response, {
+    status: 200,
+    body: { baseline: null, simulated: null, fame: NO_FAME }
+  })
   assert.equal(engine.requests.length, 0)
 })
 
@@ -2139,7 +2299,7 @@ test('0.17.0 전 엔진에 서약이 없는 캐릭터의 본체를 더한 요청
 
   const response = await simulate(origin, path, { equipment: [], oathBody: SHADOW_PRIMEVAL_OATH })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(scoresOf(response), { status: 200, body: { baseline: null, simulated: null } })
 })
 
 test('0.17.0 전 엔진에 비어 있는 결정 칸을 채운 요청을 보내면 두 점수 모두 null이다', async (t) => {
@@ -2156,7 +2316,7 @@ test('0.17.0 전 엔진에 비어 있는 결정 칸을 채운 요청을 보내�
     oath: [{ slotNo: 10, variantId: VALKYRIE_EPIC_CRYSTAL }]
   })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(scoresOf(response), { status: 200, body: { baseline: null, simulated: null } })
 })
 
 for (const [name, body] of [
@@ -2453,7 +2613,8 @@ test('서약 세트를 바꿔도 영겁의 안개 서약 본체와 광휘가 아
     simulated: {
       ...cardScore('equipment', 1741),
       versions: { ...cardVersions, package: SET_ENGINE }
-    }
+    },
+    fame: UNCHANGED_FAME
   })
   assert.equal(engine.requests[1]!.input.simulation, undefined)
 })
@@ -2486,6 +2647,25 @@ test('서약 본체 등급은 서약 세트를 옮긴 뒤의 계열에서 고르
   const oath = engine.requests[1]!.input.simulation!.oath!
   assert.equal(oath.info?.itemName, '빙의된 여우 서약')
   assert.deepEqual(oath.set, { setId: FOX_OATH_SET })
+})
+
+// 점수 계산은 서약 본체 상세를 쓰지 않아, 바꾼 본체의 명성은 상세를 따로 받아야 정한다. 표본 착용 명성 127,740에서 본체 명성
+// 6,315를 빼고, 영겁의 안개 서약(아이템 명성 0)이라 안개 융화 100단계 명성 6,075를 더한다. 서약 세트 포인트는 655점 그대로다.
+test('바꾼 서약 본체의 상세를 따로 받아 바꾼 뒤 명성을 정하고, 받지 못하면 점수는 그대로 내고 명성만 비운다', async (t) => {
+  const withDetail = fixture('buffer-muse', undefined, { [PRIMEVAL_MIST_OATH]: { fame: 0 } })
+  const withoutDetail = fixture('buffer-muse')
+  const engine = scoring(versionedEngine(SET_ENGINE))
+  const found = await listen(t, { details: withDetail.details, ...engine.options })
+  const missing = await listen(t, { details: withoutDetail.details, ...engine.options })
+  const body = { equipment: [], oathBody: PRIMEVAL_MIST_OATH }
+
+  const resolved = await simulate(found, withDetail.path, body)
+  const unresolved = await simulate(missing, withoutDetail.path, body)
+
+  assert.deepEqual(resolved.body.fame, { baseline: 127_740, simulated: 127_500 })
+  assert.equal(unresolved.status, 200)
+  assert.notEqual(unresolved.body.simulated, null)
+  assert.equal(unresolved.body.fame.simulated, null)
 })
 
 test('서약 본체는 지금 서약 세트의 세트 전용 서약과 영겁의 안개 서약 사이에서 바꿀 수 있고 본체 칸만 바꾼다', async (t) => {
@@ -3439,7 +3619,7 @@ test('0.16.0 전 엔진에 무기를 더한 요청을 보내면 두 점수 모�
     { package_: WEAPON_ENGINE }
   )
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(scoresOf(response), { status: 200, body: { baseline: null, simulated: null } })
   assert.equal(engine.requests.length, 1)
 })
 
@@ -3539,7 +3719,7 @@ test('0.16.0 전 엔진에 비어 있는 장비 부위를 더한 요청을 보�
     equipment: [{ ...bareChange, slotId: 'JACKET', variantId: PURIFICATION_EPIC_JACKET }]
   })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(scoresOf(response), { status: 200, body: { baseline: null, simulated: null } })
 })
 
 test('비어 있는 장비 부위에 더한 장비에는 강화, 증폭, 마법부여를 함께 실을 수 있다', async (t) => {
@@ -4338,7 +4518,10 @@ test('끝 스펙 엠블렘의 상세를 받지 못하면 엔진을 부르지 않
 
   const response = await simulate(origin, path, { equipment: [], avatarPreset: 'best' })
 
-  assert.deepEqual(response, { status: 200, body: { baseline: null, simulated: null } })
+  assert.deepEqual(response, {
+    status: 200,
+    body: { baseline: null, simulated: null, fame: NO_FAME }
+  })
   assert.equal(engine.requests.length, 0)
 })
 
