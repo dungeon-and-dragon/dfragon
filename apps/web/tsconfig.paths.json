@@ -19,6 +19,7 @@
       "@dfragon/lib/lab-items": ["../../packages/lib/src/lab-items.ts"],
       "@dfragon/lib/patch-skills": ["../../packages/lib/src/patch-skills.ts"],
       "@dfragon/lib/ranking-jobs": ["../../packages/lib/src/ranking-jobs.ts"],
+      "@dfragon/lib/set-points": ["../../packages/lib/src/set-points.ts"],
       "@dfragon/lib/skill-window": ["../../packages/lib/src/skill-window.ts"],
       "@dfragon/lib/utils/shape-check": ["../../packages/lib/src/utils/shape-check.ts"],
       "#server-fixtures/*": ["../../packages/server-core/test/fixtures/*"]
