@@ -253,6 +253,23 @@ it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두
   ])
 })
 
+it('모바일에서는 스킬 채택률 표의 막대 열만 숨긴다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const rows = container.querySelectorAll('section[aria-label="스킬 채택률"] tr')
+  const mobileHidden = [...rows].map((row) =>
+    [...row.children].map((cell) => cell.classList.contains('max-sm:hidden'))
+  )
+
+  expect(mobileHidden).toHaveLength(8)
+  expect(new Set(mobileHidden.map((cells) => cells.join()))).toEqual(
+    new Set([[false, true, false, false, false].join()])
+  )
+})
+
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
