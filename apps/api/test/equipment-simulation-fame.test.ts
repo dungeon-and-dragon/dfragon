@@ -112,6 +112,29 @@ test('분류가 갈리는 전직은 분류마다 다르게 세는 스탯의 증�
   )
 })
 
+// 보조무기 슬롯에는 나이트 방패나 광검이 들어가는데, 운영 값에서 이 슬롯만 바뀐 116쌍의 명성이 모두 그대로였다.
+test('보조무기 슬롯은 아이템, 강화, 조율, 카드를 바꿔도 명성이 그대로다', () => {
+  const weapon = wornSlot('WEAPON')
+  const support = { ...weapon, slotId: 'SUPPORT_WEAPON', slotName: '보조무기' }
+  const character = {
+    ...worn,
+    equipment: { ...worn.equipment, equipment: [...wornSlots, support] }
+  }
+  const changed = {
+    ...support,
+    itemId: 'unknown-support',
+    reinforce: 12,
+    tune: [{ level: 3 }],
+    enchant: { status: [{ name: '모든 속성 강화', value: 999 }] }
+  }
+  const applied = appliedSimulation(character, { equipment: [changed] })
+
+  assert.equal(
+    simulatedFame(applied, () => null),
+    WORN_FAME
+  )
+})
+
 test('장비를 바꾸면 두 아이템의 명성 차이를 더한다', () => {
   const ring = { ...wornSlot('RING'), itemId: 'swapped-ring' }
   const items = { ...worn.items, 'swapped-ring': { fame: 1_600 } }
