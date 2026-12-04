@@ -11,6 +11,7 @@ import {
   records,
   simulatedFame
 } from '../src/domain/equipment-simulation/index.js'
+import { countsAmplify } from '../src/domain/equipment-simulation/fame-tables.js'
 import { TEST_ENCHANT_CARDS } from './fixtures/enchant-cards.js'
 
 // 표본은 귀검사(여) 眞 블레이드(직업 분류 3), 착용 명성 77,045, 장비 세트 2550점, 서약 세트 865점, 안개 융화 100단계다.
@@ -56,6 +57,32 @@ test('직업에 맞지 않는 스탯의 증폭은 강화로 센다', () => {
   const ring = { ...wornSlot('RING'), reinforce: 10, amplificationName: '차원의 지능' }
 
   assert.equal(fameOf({ equipment: [ring] }), WORN_FAME + 77)
+})
+
+// 표본 무기의 재련을 빼고 12강으로 두면 무기 명성은 강화, 증폭 누적값만으로 정해진다.
+test('무기도 직업에 맞지 않는 스탯의 증폭은 강화로 센다', () => {
+  const weapon = { ...wornSlot('WEAPON'), refine: 0 }
+  const character = { ...worn, equipment: { ...worn.equipment, equipment: [weapon] } }
+  const fameWith = (amplificationName: string | null) =>
+    simulatedFame(
+      appliedSimulation(character, {
+        equipment: [{ ...weapon, reinforce: 12, amplificationName }]
+      }),
+      noCards
+    )
+
+  const reinforced = fameWith(null)
+
+  assert.notEqual(reinforced, null)
+  assert.equal(fameWith('차원의 지능'), reinforced)
+  assert.notEqual(fameWith('차원의 힘'), reinforced)
+})
+
+test('무기와 귀걸이는 직업 분류 7이면 맞지 않는 스탯도 증폭으로 센다', () => {
+  assert.equal(countsAmplify([7], '힘', 'WEAPON'), true)
+  assert.equal(countsAmplify([7], '힘', 'EARRING'), true)
+  assert.equal(countsAmplify([7], '힘', 'RING'), false)
+  assert.equal(countsAmplify([3], '지능', 'WEAPON'), false)
 })
 
 // Neople jobGrowId는 앞 8자리로 전직 번호를 가린다.
