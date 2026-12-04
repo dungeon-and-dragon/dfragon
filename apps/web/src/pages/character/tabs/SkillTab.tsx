@@ -173,6 +173,7 @@ function SkillColumns({
         )
       }
       side={<SkillSideColumn detail={detail} style={style} catalog={catalog} source={source} />}
+      sideWidth="wide"
     />
   )
 }
