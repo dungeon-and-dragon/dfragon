@@ -19,7 +19,6 @@ import {
   mistAssimilationFame,
   OATH_SET_FAME,
   OATH_UPGRADE_FAME,
-  isRefineUnknown,
   refineUpgradeStep,
   SET_ACTIVE_POINT,
   SET_GRADE_FAME,
@@ -47,7 +46,6 @@ const AMPLIFY_PREFIX = '차원의 '
 interface FameContext {
   readonly items: Readonly<Record<string, unknown>>
   readonly jobTypes: readonly number[] | null
-  readonly refineUnknown: boolean
   readonly cardFameOf: CardFameOf
   /** 바꾼 마법부여마다 실험실 선택지에서 고른 카드 이름이다. 키는 부위 id다. */
   readonly cardNames: ReadonlyMap<string, string>
@@ -185,7 +183,7 @@ function weaponUpgradeFame(
     return upgraded
   }
 
-  if (context.jobTypes === null || context.refineUnknown) {
+  if (context.jobTypes === null) {
     return null
   }
 
@@ -218,11 +216,21 @@ function slotUpgradeFame(context: FameContext, slot: CharacterPayload | undefine
   }
 
   const stat = amplifiedStatOf(slot)
-  const amplified = stat !== null
+  let amplified = false
 
-  // 직업에 맞지 않는 스탯의 증폭은 증폭으로 세는지 강화로 세는지 정하지 못했다.
-  if (amplified && (context.jobTypes === null || countsAmplify(context.jobTypes, stat) !== true)) {
-    return null
+  if (stat !== null) {
+    if (context.jobTypes === null) {
+      return null
+    }
+
+    // 컨버전으로 분류가 갈리는 전직은 분류마다 다르게 세는 스탯이면 정하지 못한다.
+    const counted = countsAmplify(context.jobTypes, stat)
+
+    if (counted === null) {
+      return null
+    }
+
+    amplified = counted
   }
 
   if (slot.slotId === WEAPON_SLOT_ID) {
@@ -684,22 +692,14 @@ export function wornFame(worn: WornCharacter): number | null {
   return statusFame(worn.status)
 }
 
-interface JobOfStatus {
-  readonly jobTypes: readonly number[] | null
-  readonly refineUnknown: boolean
-}
-
-function jobOfStatus(status: CharacterPayload): JobOfStatus {
+function jobTypesOfStatus(status: CharacterPayload): readonly number[] | null {
   const { jobName, jobGrowId } = status
 
   if (typeof jobName !== 'string' || typeof jobGrowId !== 'string') {
-    return { jobTypes: null, refineUnknown: true }
+    return null
   }
 
-  const jobTypes = jobTypesOf(jobName, jobGrowId)
-  const refineUnknown = isRefineUnknown(jobName, jobGrowId)
-
-  return { jobTypes, refineUnknown }
+  return jobTypesOf(jobName, jobGrowId)
 }
 
 /**
@@ -718,10 +718,10 @@ export function simulatedFame(
     return null
   }
 
-  const job = jobOfStatus(applied.worn.status)
+  const jobTypes = jobTypesOfStatus(applied.worn.status)
   const context: FameContext = {
     items: applied.worn.items,
-    ...job,
+    jobTypes,
     cardFameOf,
     cardNames,
     wornCardFames
