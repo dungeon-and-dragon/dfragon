@@ -55,3 +55,19 @@ export const skillRatesCatalogFixture: SkillWindowCatalog = {
     }
   }
 }
+
+const { advancements, skills: catalogSkills } = skillRatesCatalogFixture.job
+const baseLevelAdvancements = advancements.map((advancement) => ({
+  ...advancement,
+  baseLevels: { 3: 1 }
+}))
+
+// 115레벨 캐릭터 기준 묶음이다. 세례의 불길은 1레벨을 SP 없이 받고, 참수는 고정 레벨 스킬이다.
+export const skillRatesBaseLevelCatalogFixture: SkillWindowCatalog = {
+  ...skillRatesCatalogFixture,
+  job: {
+    ...skillRatesCatalogFixture.job,
+    advancements: baseLevelAdvancements,
+    skills: { ...catalogSkills, 4: { ...catalogSkills[4]!, fixedLevel: true } }
+  }
+}

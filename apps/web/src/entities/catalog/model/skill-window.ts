@@ -17,6 +17,7 @@ const skillSchema = z.object({
   requiredLevel: z.number().int().nullable(),
   maxLevel: z.number().int(),
   sp: z.array(z.number().int().nonnegative()).nonempty().optional(),
+  fixedLevel: z.literal(true).optional(),
   icon: z.object({ x: z.number().int(), y: z.number().int() }),
   stage: z.boolean(),
   evolution: z.tuple([evolutionBranchSchema, evolutionBranchSchema]).optional(),
@@ -37,7 +38,8 @@ const advancementSchema = z.object({
   growtype: z.number().int(),
   name: z.string(),
   awakeningNames: z.array(z.string()),
-  slots: z.array(slotSchema)
+  slots: z.array(slotSchema),
+  baseLevels: z.record(z.string(), z.number().int().nonnegative()).optional()
 })
 
 export const skillWindowIndexSchema = z.object({
@@ -483,7 +485,14 @@ export function skillChainOf(
   return { skills }
 }
 
-export type LearnableSkillArt = Readonly<{ icon: SkillIconImage; sp: readonly number[] | null }>
+// 옛 묶음에는 기본 레벨과 고정 레벨 표시가 없어 기본 레벨 0, 고정 레벨 아님으로 읽는다.
+export type SkillSpCost = Readonly<{
+  perLevel: readonly number[]
+  baseLevel: number
+  fixedLevel: boolean
+}>
+
+export type LearnableSkillArt = Readonly<{ icon: SkillIconImage; sp: SkillSpCost | null }>
 
 // 응답의 스킬 ID는 직업이 달라도 같은 값이 다시 나오는 API ID라, 그 전직이 배우는 스킬과 이름으로 잇는다.
 export function learnableSkillOf(
@@ -500,8 +509,16 @@ export function learnableSkillOf(
     return null
   }
 
-  const icon = { sprite: tree.job.sprite, ...learnable.skill.icon }
-  const sp = learnable.skill.sp ?? null
+  const { skillId, skill } = learnable
+  const icon = { sprite: tree.job.sprite, ...skill.icon }
+
+  if (skill.sp === undefined) {
+    return { icon, sp: null }
+  }
+
+  const baseLevel = tree.advancement.baseLevels?.[String(skillId)] ?? 0
+  const fixedLevel = skill.fixedLevel === true
+  const sp = { perLevel: skill.sp, baseLevel, fixedLevel }
 
   return { icon, sp }
 }

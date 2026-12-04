@@ -32,6 +32,7 @@ export type {
   SkillChain,
   SkillIconImage,
   SkillMarks,
+  SkillSpCost,
   SkillStyle,
   SkillUpgrade,
   SkillUpgradeBoard,

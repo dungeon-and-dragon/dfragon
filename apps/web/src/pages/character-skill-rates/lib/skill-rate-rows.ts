@@ -1,4 +1,4 @@
-import type { LearnableSkillArt, SkillIconImage } from '#entities/catalog'
+import type { LearnableSkillArt, SkillIconImage, SkillSpCost } from '#entities/catalog'
 import type { SkillRateRow } from '#pages/character-skill-rates/api/useSkillRates'
 
 export type SkillRateTableRow = SkillRateRow &
@@ -10,12 +10,20 @@ export type ValueTone = 'high' | 'low'
 
 type ValueTiers = Readonly<{ high: number; low: number }>
 
-// sp[i]는 i + 1번째 레벨의 SP이고, 배열보다 높은 레벨은 마지막 값을 쓴다.
-export function spSpentOf(sp: readonly number[], learnedLevel: number): number {
+// 115레벨 캐릭터 기준이다. 기본 레벨까지는 SP 없이 받고, 고정 레벨 스킬은 SP로 레벨을 올리지 않는다.
+// perLevel[i]는 i + 1번째 레벨의 SP이고, 배열보다 높은 레벨은 마지막 값을 쓴다.
+export function spSpentOf(
+  { perLevel, baseLevel, fixedLevel }: SkillSpCost,
+  learnedLevel: number
+): number {
+  if (fixedLevel) {
+    return 0
+  }
+
   let spent = 0
 
-  for (let level = 0; level < learnedLevel; level += 1) {
-    spent += sp[Math.min(level, sp.length - 1)] ?? 0
+  for (let level = baseLevel; level < learnedLevel; level += 1) {
+    spent += perLevel[Math.min(level, perLevel.length - 1)] ?? 0
   }
 
   return spent
