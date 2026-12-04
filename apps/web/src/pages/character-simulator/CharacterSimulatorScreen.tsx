@@ -8,6 +8,7 @@ import { useEquipmentSimulation } from './api/useEquipmentSimulation'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
 import { SimulatorSummaryBar } from './components/SimulatorSummaryBar'
+import { SkillRatesPanel } from './components/SkillRatesPanel'
 import { SlotEditor, type SlotEditorActions } from './components/SlotEditor'
 import {
   hasChanges,
@@ -31,22 +32,35 @@ import {
 } from './model/simulator-target'
 import { toSimulatorSwitching } from './model/simulator-switching'
 
-const TITLE = '장비 시뮬레이터'
+const SIMULATOR_TITLE = '장비 시뮬레이터'
+const SKILL_RATES_TITLE = '스킬 퍼쿨'
 // 이 폭보다 좁으면 조작 패널을 숨기고 줄을 누를 때 시트로 연다. 디자인 토큰의 md 경계와 같다.
 const NARROW_QUERY = '(width < 900px)'
 const SECTION_TITLE = 'section-title bg-surface'
 
-export function CharacterSimulatorScreen({
-  serverId,
-  characterId,
-  savedChanges,
-  onChangesSave
-}: {
+type ScreenProps = Readonly<{
   serverId: string
   characterId: string
   savedChanges?: string | undefined
   onChangesSave?: ((saved: string | undefined) => void) | undefined
-}): React.JSX.Element {
+}>
+
+export function CharacterSimulatorScreen(props: ScreenProps): React.JSX.Element {
+  return <SimulatorScreen {...props} title={SIMULATOR_TITLE} skillRates={false} />
+}
+
+export function CharacterSkillRatesScreen(props: ScreenProps): React.JSX.Element {
+  return <SimulatorScreen {...props} title={SKILL_RATES_TITLE} skillRates />
+}
+
+function SimulatorScreen({
+  serverId,
+  characterId,
+  savedChanges,
+  onChangesSave,
+  title,
+  skillRates
+}: ScreenProps & Readonly<{ title: string; skillRates: boolean }>): React.JSX.Element {
   const result = useCharacterDetail(serverId, characterId)
 
   switch (result.status) {
@@ -54,7 +68,7 @@ export function CharacterSimulatorScreen({
       return (
         <div className="flex flex-col">
           <header className="section screen-head">
-            <h1 className="screen-title">{TITLE}</h1>
+            <h1 className="screen-title">{title}</h1>
           </header>
           <div aria-busy="true" className="section state state-pending">
             <LoadingLine />
@@ -66,7 +80,7 @@ export function CharacterSimulatorScreen({
       return (
         <div className="flex flex-col">
           <header className="section screen-head">
-            <h1 className="screen-title">{TITLE}</h1>
+            <h1 className="screen-title">{title}</h1>
           </header>
           <div className="section">
             <p role="alert" className="state state-error">
@@ -82,6 +96,8 @@ export function CharacterSimulatorScreen({
           detail={result.detail}
           savedChanges={savedChanges}
           onChangesSave={onChangesSave}
+          title={title}
+          skillRates={skillRates}
         />
       )
   }
@@ -112,11 +128,15 @@ function useInView(): [(node: HTMLElement | null) => (() => void) | undefined, b
 function Simulator({
   detail,
   savedChanges,
-  onChangesSave
+  onChangesSave,
+  title,
+  skillRates
 }: {
   detail: CharacterDetailView
   savedChanges: string | undefined
   onChangesSave: ((saved: string | undefined) => void) | undefined
+  title: string
+  skillRates: boolean
 }): React.JSX.Element {
   const { character } = detail
   const identity = { serverId: character.serverId, characterId: character.characterId }
@@ -211,10 +231,14 @@ function Simulator({
   return (
     // 위에 붙는 요약 줄의 높이다. 조작 패널은 요약 줄 아래에 붙고, 선택 버튼이 길면 창 높이 안에서 따로 스크롤한다.
     // 900px 미만에서는 요약 줄이 서버와 이름, 점수의 두 줄이다.
-    <div className="flex flex-col [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]">
+    // 스킬 퍼쿨 화면은 data-page-width가 페이지 상자를 넓히고, 1367px 이상에서 퍼쿨을 셋째 열에, 그보다 좁으면 장비 목록 아래에 둔다.
+    <div
+      data-page-width={skillRates ? 'split' : undefined}
+      className="flex flex-col [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]"
+    >
       <div ref={watchHeader}>
         <SimulatorHeader
-          title={TITLE}
+          title={title}
           detail={detail}
           simulation={simulation}
           changed={hasChanges(changes)}
@@ -222,7 +246,9 @@ function Simulator({
         />
       </div>
       <SimulatorSummaryBar shown={!headerInView} detail={detail} simulation={simulation} />
-      <div className="section grid grid-cols-[320px_minmax(0,1fr)] items-start py-0 max-md:grid-cols-1">
+      <div
+        className={`section grid grid-cols-[320px_minmax(0,1fr)] items-start py-0 max-md:grid-cols-1 ${skillRates ? 'xl:grid-cols-[320px_minmax(0,1fr)_400px]' : ''}`}
+      >
         <aside
           aria-label={selected !== undefined ? targetTitleOf(selected) : undefined}
           className="min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
@@ -276,6 +302,11 @@ function Simulator({
             </section>
           )}
         </div>
+        {skillRates && (
+          <div className="min-w-0 border-t border-line md:col-start-2 md:border-l xl:sticky xl:top-[var(--summary-height)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--summary-height))] xl:overflow-y-auto xl:border-t-0">
+            <SkillRatesPanel detail={detail} body={body} />
+          </div>
+        )}
       </div>
       <BottomSheet
         open={sheetOpen}

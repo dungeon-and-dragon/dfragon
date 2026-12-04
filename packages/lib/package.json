@@ -56,6 +56,10 @@
       "types": "./dist/ranking-jobs.d.ts",
       "import": "./dist/ranking-jobs.js"
     },
+    "./set-points": {
+      "types": "./dist/set-points.d.ts",
+      "import": "./dist/set-points.js"
+    },
     "./skill-window": {
       "types": "./dist/skill-window.d.ts",
       "import": "./dist/skill-window.js"

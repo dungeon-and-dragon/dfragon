@@ -31,3 +31,10 @@ export function skillRatesJobOf(basic: CharacterPayload): SkillRatesJob | null {
 
   return parsed.data
 }
+
+export interface SkillRatesSimulation {
+  /** 착용 무기가 없는 것처럼 지금 장비로 표를 만들 수 없으면 null이다. */
+  readonly baseline: SkillRates | null
+  /** 바꾼 캐릭터를 만들거나 계산할 수 없으면 null이다. */
+  readonly simulated: SkillRates | null
+}

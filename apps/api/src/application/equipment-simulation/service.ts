@@ -57,6 +57,7 @@ import {
   withWeapon,
   wornMainStat
 } from '#domain/equipment-simulation/index.js'
+import type { CharacterScoreSource } from '#application/character-detail/index.js'
 import type {
   LoadCharacterScoreSource,
   LoadEnchantOptions,
@@ -81,6 +82,18 @@ export interface EquipmentSimulationRequest {
 export interface EquipmentSimulationScores {
   baseline: CharacterCardScore | null
   simulated: CharacterCardScore | null
+}
+
+export interface EquipmentSimulationInput {
+  readonly payloads: CharacterPayloads
+  /** 바꾼 것이 있으면 `simulation`이 있다. */
+  readonly input: ScoreEngineInput
+}
+
+interface BuiltSimulation extends EquipmentSimulationInput {
+  readonly calculator: ScoreCalculator
+  /** 바꾼 것이 없으면 null이다. */
+  readonly features: SimulationFeatures | null
 }
 
 const noScores: EquipmentSimulationScores = { baseline: null, simulated: null }
@@ -112,12 +125,64 @@ export class EquipmentSimulationService {
     await Promise.allSettled([...this.active])
   }
 
+  /**
+   * 바꾼 값을 엔진 입력의 `simulation`으로 만든다. 바꾼 것이 없으면 `simulation` 없는 원본 입력이고, 새 아이템 상세나 주 스탯을
+   * 얻지 못하면 null이다.
+   */
+  simulationInput(
+    source: CharacterScoreSource,
+    request: EquipmentSimulationRequest,
+    signal: AbortSignal
+  ): Promise<EquipmentSimulationInput | null> {
+    return this.track(this.build(source, request, signal))
+  }
+
   private async run(
     identity: CharacterIdentity,
     request: EquipmentSimulationRequest,
     signal: AbortSignal
   ): Promise<EquipmentSimulationScores> {
-    const { payloads, role, items } = await this.loadScoreSource(identity, signal)
+    const source = await this.loadScoreSource(identity, signal)
+    const built = await this.build(source, request, signal)
+
+    if (built === null) {
+      return noScores
+    }
+
+    const { payloads, input, calculator, features } = built
+    const result = await this.calculate(payloads, input, calculator, signal)
+
+    if (result === null) {
+      return noScores
+    }
+
+    if (features === null) {
+      const score = toCardScore(result)
+
+      return { baseline: score, simulated: score }
+    }
+
+    // 옛 엔진은 반영하지 못하는 변경을 빼고 계산한 점수를 바꾼 점수로 낼 수 있다.
+    if (!supportsSimulation(result.versions.package, features)) {
+      return noScores
+    }
+
+    const simulated = toSimulatedCardScore(result)
+
+    if (simulated === null) {
+      return noScores
+    }
+
+    const baseline = toCardScore(result)
+
+    return { baseline, simulated }
+  }
+
+  private async build(
+    { payloads, role, items }: CharacterScoreSource,
+    request: EquipmentSimulationRequest,
+    signal: AbortSignal
+  ): Promise<BuiltSimulation | null> {
     const itemEdits = editEquipmentItems(
       payloads.equipment,
       request.equipment,
@@ -145,7 +210,7 @@ export class EquipmentSimulationService {
       avatarMainStat = await this.characterMainStat(payloads, input, calculator, signal)
 
       if (avatarMainStat === null) {
-        return noScores
+        return null
       }
     }
 
@@ -186,15 +251,7 @@ export class EquipmentSimulationService {
       !features.switchingEquipment &&
       !editsAvatar
     ) {
-      const result = await this.calculate(payloads, input, calculator, signal)
-
-      if (result === null) {
-        return noScores
-      }
-
-      const score = toCardScore(result)
-
-      return { baseline: score, simulated: score }
+      return { payloads, input, calculator, features: null }
     }
 
     const details = await this.itemDetails(
@@ -208,7 +265,7 @@ export class EquipmentSimulationService {
     )
 
     if (details === null) {
-      return noScores
+      return null
     }
 
     let mainStat: ScoreMainStat | null = null
@@ -217,7 +274,7 @@ export class EquipmentSimulationService {
       mainStat = await this.characterMainStat(payloads, input, calculator, signal)
 
       if (mainStat === null) {
-        return noScores
+        return null
       }
     }
 
@@ -238,26 +295,8 @@ export class EquipmentSimulationService {
     const detailItems = Object.fromEntries(details)
     const engineItems = { ...input.items, ...detailItems }
     const simulationInput = { ...input, items: engineItems, simulation }
-    const result = await this.calculate(payloads, simulationInput, calculator, signal)
 
-    if (result === null) {
-      return noScores
-    }
-
-    // 옛 엔진은 반영하지 못하는 변경을 빼고 계산한 점수를 바꾼 점수로 낼 수 있다.
-    if (!supportsSimulation(result.versions.package, features)) {
-      return noScores
-    }
-
-    const simulated = toSimulatedCardScore(result)
-
-    if (simulated === null) {
-      return noScores
-    }
-
-    const baseline = toCardScore(result)
-
-    return { baseline, simulated }
+    return { payloads, input: simulationInput, calculator, features }
   }
 
   /** 새 아이템의 상세를 하나라도 받지 못하면 null이다. */
