@@ -383,7 +383,7 @@ it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 �
   expect(colorsOf('차지 크래시')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
 })
 
-it('스킬 개화, 스킬 강화 상자는 스킬마다 습득 레벨을, 두 갈래마다 패치 전, 패치 후, 증감을, 스킬 개화에는 갈래 이름도 보인다', async () => {
+it('스킬 개화, 스킬 강화 상자는 스킬마다 습득 레벨을, 두 갈래마다 갈래 이름과 패치 전, 패치 후, 증감을 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -400,8 +400,8 @@ it('스킬 개화, 스킬 강화 상자는 스킬마다 습득 레벨을, 두 �
   ])
   expect(headingOf('스킬 강화')).toBe('스킬 강화패치 전패치 후증감')
   expect(upgradeRows('스킬 강화')).toEqual([
-    '25차지 크래시33.3%33.3%0.0%p53.3%53.3%0.0%p',
-    '35맹룡단공참46.7%0.0%-46.7%p43.3%0.0%-43.3%p'
+    '25차지 크래시데미지 증가33.3%33.3%0.0%p쿨타임 감소53.3%53.3%0.0%p',
+    '35맹룡단공참데미지 증가46.7%0.0%-46.7%p쿨타임 감소43.3%0.0%-43.3%p'
   ])
 })
 

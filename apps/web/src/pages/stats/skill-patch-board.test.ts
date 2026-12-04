@@ -369,7 +369,7 @@ describe('스킬 개화, 스킬 강화', () => {
     ])
   })
 
-  it('스킬 개화에는 스킬 창의 갈래 이름을 두고, 스킬 강화에는 두지 않는다', () => {
+  it('스킬 개화에는 스킬 창의 갈래 이름을, 스킬 강화에는 데미지 증가와 쿨타임 감소를 갈래 이름으로 둔다', () => {
     const { evolutions, enhancements } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
     const names = (upgrades: typeof evolutions) =>
       upgrades.map(({ name, branchNames }) => [name, branchNames])
@@ -380,8 +380,8 @@ describe('스킬 개화, 스킬 강화', () => {
       ['환영검무', ['그림자 유희', '무형검무']]
     ])
     expect(names(enhancements)).toEqual([
-      ['차지 크래시', null],
-      ['맹룡단공참', null]
+      ['차지 크래시', ['데미지 증가', '쿨타임 감소']],
+      ['맹룡단공참', ['데미지 증가', '쿨타임 감소']]
     ])
   })
 
