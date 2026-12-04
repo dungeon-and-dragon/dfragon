@@ -259,27 +259,22 @@ function tuneFameTable(itemName: string, rarity: number): readonly number[] {
   return []
 }
 
-/** 무기 조율 명성이다. 조율 단계가 표보다 높으면 null이다. */
+/** 무기 조율 명성이다. 조율은 3단계까지이고, 표에 없는 조율 단계는 게임처럼 0이다. */
 export function weaponTuneFame(
   itemName: string,
   level: number,
   rarity: number,
   tuneLevel: number
-): number | null {
+): number {
   if (tuneLevel === 0) {
     return 0
   }
 
   const table = level === TUNE_WEAPON_LEVEL ? tuneFameTable(itemName, rarity) : []
-
-  if (table.length === 0) {
-    return 0
-  }
-
   const fame = table[tuneLevel]
 
   if (fame === undefined) {
-    return null
+    return 0
   }
 
   return fame
@@ -401,20 +396,9 @@ export function countsRefine(jobTypes: readonly number[]): boolean | null {
   return agreed(jobTypes, (jobType) => REFINE_COUNTED_JOB_TYPES.has(jobType))
 }
 
-// 운영 값이 분류 규칙과 다르게 나온 전직이다(드래고니안 랜서는 재련을 셌고, 크루세이더(남)는 5쌍 중 1쌍이 세지 않았다). 이 전직의
-// 재련은 세는지 정하지 못했다. 값은 전직 번호다.
-const REFINE_UNKNOWN_GROWS: Readonly<Record<string, number>> = {
-  마창사: 3,
-  '프리스트(남)': 1
-}
-
-export function isRefineUnknown(jobName: string, jobGrowId: string): boolean {
-  return REFINE_UNKNOWN_GROWS[jobName] === growOf(jobGrowId)
-}
-
 const ALL_STATS: readonly string[] = ['체력', '정신력', '힘', '지능']
 
-// 직업 분류마다 증폭으로 세는 스탯이다. 분류 0은 늘 증폭으로 센다.
+// 직업 분류마다 증폭으로 세는 스탯이다. 분류 0은 늘 증폭으로 세고, 맞지 않는 스탯의 증폭은 강화로 센다.
 const AMPLIFY_STATS_BY_JOB_TYPE: Readonly<Record<number, readonly string[]>> = {
   0: ALL_STATS,
   1: ['체력', '정신력', '힘'],
@@ -425,8 +409,23 @@ const AMPLIFY_STATS_BY_JOB_TYPE: Readonly<Record<number, readonly string[]>> = {
   7: ['체력', '정신력']
 }
 
-export function countsAmplify(jobTypes: readonly number[], stat: string): boolean | null {
-  return agreed(jobTypes, (jobType) => AMPLIFY_STATS_BY_JOB_TYPE[jobType]?.includes(stat) === true)
+// 게임 코드는 무기와 귀걸이에서만 분류 7의 맞지 않는 스탯 증폭을 강화로 바꾸지 않는다. 지금 분류 7인 전직은 없다.
+const ALWAYS_AMPLIFY_JOB_TYPE = 7
+const ALWAYS_AMPLIFY_SLOT_IDS: ReadonlySet<string> = new Set(['WEAPON', 'EARRING'])
+
+export function countsAmplify(
+  jobTypes: readonly number[],
+  stat: string,
+  slotId: string
+): boolean | null {
+  const alwaysAmplifies = ALWAYS_AMPLIFY_SLOT_IDS.has(slotId)
+
+  return agreed(
+    jobTypes,
+    (jobType) =>
+      (alwaysAmplifies && jobType === ALWAYS_AMPLIFY_JOB_TYPE) ||
+      AMPLIFY_STATS_BY_JOB_TYPE[jobType]?.includes(stat) === true
+  )
 }
 
 /** 유일 장비 정밀도(0~100) 명성이다. 관측 408쌍 중 403쌍이 맞다. */

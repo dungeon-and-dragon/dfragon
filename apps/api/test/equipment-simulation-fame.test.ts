@@ -11,6 +11,7 @@ import {
   records,
   simulatedFame
 } from '../src/domain/equipment-simulation/index.js'
+import { countsAmplify } from '../src/domain/equipment-simulation/fame-tables.js'
 import { TEST_ENCHANT_CARDS } from './fixtures/enchant-cards.js'
 
 // 표본은 귀검사(여) 眞 블레이드(직업 분류 3), 착용 명성 77,045, 장비 세트 2550점, 서약 세트 865점, 안개 융화 100단계다.
@@ -51,11 +52,37 @@ test('115레벨 에픽 장비의 강화, 증폭 단계를 바꾸면 관측한 �
   assert.equal(fameOf({ equipment: [amplified] }), WORN_FAME + 85)
 })
 
-// 직업 분류 3은 체력, 정신력, 힘 증폭만 증폭으로 센다. 지능 증폭은 운영 값에서 강화로 센 쌍과 증폭으로 센 쌍이 섞여 있다.
-test('직업에 맞지 않는 스탯의 증폭 단계를 바꾸면 명성을 정하지 못해 null이다', () => {
+// 직업 분류 3은 체력, 정신력, 힘 증폭만 증폭으로 세고, 지능 증폭은 강화로 센다. 운영 값의 맞지 않는 스탯 11쌍이 모두 강화였다.
+test('직업에 맞지 않는 스탯의 증폭은 강화로 센다', () => {
   const ring = { ...wornSlot('RING'), reinforce: 10, amplificationName: '차원의 지능' }
 
-  assert.equal(fameOf({ equipment: [ring] }), null)
+  assert.equal(fameOf({ equipment: [ring] }), WORN_FAME + 77)
+})
+
+// 표본 무기의 재련을 빼고 12강으로 두면 무기 명성은 강화, 증폭 누적값만으로 정해진다.
+test('무기도 직업에 맞지 않는 스탯의 증폭은 강화로 센다', () => {
+  const weapon = { ...wornSlot('WEAPON'), refine: 0 }
+  const character = { ...worn, equipment: { ...worn.equipment, equipment: [weapon] } }
+  const fameWith = (amplificationName: string | null) =>
+    simulatedFame(
+      appliedSimulation(character, {
+        equipment: [{ ...weapon, reinforce: 12, amplificationName }]
+      }),
+      noCards
+    )
+
+  const reinforced = fameWith(null)
+
+  assert.notEqual(reinforced, null)
+  assert.equal(fameWith('차원의 지능'), reinforced)
+  assert.notEqual(fameWith('차원의 힘'), reinforced)
+})
+
+test('무기와 귀걸이는 직업 분류 7이면 맞지 않는 스탯도 증폭으로 센다', () => {
+  assert.equal(countsAmplify([7], '힘', 'WEAPON'), true)
+  assert.equal(countsAmplify([7], '힘', 'EARRING'), true)
+  assert.equal(countsAmplify([7], '힘', 'RING'), false)
+  assert.equal(countsAmplify([3], '지능', 'WEAPON'), false)
 })
 
 // Neople jobGrowId는 앞 8자리로 전직 번호를 가린다.
@@ -71,16 +98,19 @@ function jobFameOf(character: ReturnType<typeof withJob>, slots: CharacterPayloa
   return simulatedFame(appliedSimulation(character, { equipment: slots }), noCards)
 }
 
-// 표본 무기는 재련 8단계다. 운영 값이 분류 규칙과 다르게 나온 드래고니안 랜서, 크루세이더(남)는 재련 무기의 강화를 바꾸면 정하지
-// 못한다.
-test('재련을 세는지 정하지 못한 전직은 재련 무기의 강화를 바꾸면 null이다', () => {
+// 표본 무기는 재련 8단계다. 재련은 직업 분류가 3, 4인 캐릭터만 센다. 드래고니안 랜서는 분류 2, 크루세이더(남)는 보정 뒤 분류 4다.
+// 운영 값 63쌍이 모두 이 규칙과 맞는다.
+test('재련은 직업 분류가 3, 4인 캐릭터만 센다', () => {
   const weapon = { ...wornSlot('WEAPON'), reinforce: 14 }
-  const dragonianLancer = withJob('마창사', 3)
-  const crusader = withJob('프리스트(남)', 1)
+  const blade = fameOf({ equipment: [weapon] })
+  const dragonianLancer = jobFameOf(withJob('마창사', 3), [weapon])
+  const crusader = jobFameOf(withJob('프리스트(남)', 1), [weapon])
+  const swordMaster = jobFameOf(withJob('귀검사(남)', 1), [weapon])
 
-  assert.notEqual(fameOf({ equipment: [weapon] }), null)
-  assert.equal(jobFameOf(dragonianLancer, [weapon]), null)
-  assert.equal(jobFameOf(crusader, [weapon]), null)
+  assert.notEqual(swordMaster, null)
+  assert.notEqual(blade, swordMaster)
+  assert.equal(dragonianLancer, swordMaster)
+  assert.equal(crusader, blade)
 })
 
 // 스트리트파이터는 컨버전 상태에 따라 분류 1, 2가 되는데 둘 다 재련을 세지 않는다. 분류 1인 소드마스터와 같다.
@@ -106,6 +136,29 @@ test('분류가 갈리는 전직은 분류마다 다르게 세는 스탯의 증�
   assert.equal(
     jobFameOf(streetFighter, [{ ...ring, reinforce: 10, amplificationName: '차원의 체력' }]),
     WORN_FAME + 85
+  )
+})
+
+// 보조무기 슬롯에는 나이트 방패나 광검이 들어가는데, 운영 값에서 이 슬롯만 바뀐 116쌍의 명성이 모두 그대로였다.
+test('보조무기 슬롯은 아이템, 강화, 조율, 카드를 바꿔도 명성이 그대로다', () => {
+  const weapon = wornSlot('WEAPON')
+  const support = { ...weapon, slotId: 'SUPPORT_WEAPON', slotName: '보조무기' }
+  const character = {
+    ...worn,
+    equipment: { ...worn.equipment, equipment: [...wornSlots, support] }
+  }
+  const changed = {
+    ...support,
+    itemId: 'unknown-support',
+    reinforce: 12,
+    tune: [{ level: 3 }],
+    enchant: { status: [{ name: '모든 속성 강화', value: 999 }] }
+  }
+  const applied = appliedSimulation(character, { equipment: [changed] })
+
+  assert.equal(
+    simulatedFame(applied, () => null),
+    WORN_FAME
   )
 })
 
