@@ -270,15 +270,29 @@ it('모바일에서는 스킬 채택률 표의 막대 열만 숨긴다', async (
   )
 })
 
-it('모바일에서는 스킬 채택률 표에서 아이콘이 있는 스킬 이름을 숨기고, 아이콘이 없는 스킬 이름은 줄바꿈해 보인다', async () => {
+it('모바일에서는 스킬 채택률 표의 열 폭을 고정하고 스킬 이름을 숨기지 않고 말줄임한다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const table = container.querySelector('section[aria-label="스킬 채택률"] table')
+  const names = [...container.querySelectorAll('section[aria-label="스킬 채택률"] tbody th .grow')]
+
+  expect(table?.classList.contains('max-sm:table-fixed')).toBe(true)
+  expect(names).toHaveLength(7)
+  expect(names.every((name) => name.classList.contains('truncate'))).toBe(true)
+  expect(names.some((name) => name.classList.contains('max-sm:hidden'))).toBe(false)
+})
+
+it('모바일에서는 아이콘이 없는 스킬 이름만 말줄임 대신 줄바꿈해 보인다', async () => {
   const [advancement] = skillStatsCatalogFixture.job.advancements
+  const slots = advancement!.slots.filter(({ skillId }) => skillId !== 15)
   const withoutChungIcon = {
     ...skillStatsCatalogFixture,
     job: {
       ...skillStatsCatalogFixture.job,
-      advancements: [
-        { ...advancement!, slots: advancement!.slots.filter(({ skillId }) => skillId !== 15) }
-      ]
+      advancements: [{ ...advancement!, slots }]
     }
   }
   server.use(
@@ -287,17 +301,13 @@ it('모바일에서는 스킬 채택률 표에서 아이콘이 있는 스킬 이
   )
   await renderLoaded()
 
-  const nameTexts = [
-    ...container.querySelectorAll('section[aria-label="스킬 채택률"] tbody th .grow')
-  ]
-  const mobileNames = nameTexts.map((text) => [
-    text.textContent,
-    text.classList.contains('max-sm:hidden') ? 'hidden' : '',
-    text.classList.contains('max-sm:whitespace-normal') ? 'wrap' : ''
-  ])
+  const names = [...container.querySelectorAll('section[aria-label="스킬 채택률"] tbody th .grow')]
+  const wrapped = names
+    .filter((name) => name.classList.contains('max-sm:whitespace-normal'))
+    .map((name) => name.textContent)
 
-  expect(mobileNames).toHaveLength(7)
-  expect(mobileNames.filter(([, hidden]) => hidden === '')).toEqual([['류심 충', '', 'wrap']])
+  expect(names).toHaveLength(7)
+  expect(wrapped).toEqual(['류심 충'])
 })
 
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
@@ -373,39 +383,44 @@ it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 �
   expect(colorsOf('차지 크래시')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
 })
 
-it('스킬 개화, 스킬 강화 상자는 스킬마다 습득 레벨을, 두 갈래마다 패치 전과 패치 후 비율을 보인다', async () => {
+it('스킬 개화, 스킬 강화 상자는 스킬마다 습득 레벨을, 두 갈래마다 패치 전, 패치 후, 증감을, 스킬 개화에는 갈래 이름도 보인다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
   await renderLoaded()
 
+  const headingOf = (heading: string) =>
+    container.querySelector(`section[aria-label="${heading}"] .section-title`)?.textContent
+
+  expect(headingOf('스킬 개화')).toBe('스킬 개화패치 전패치 후증감')
   expect(upgradeRows('스킬 개화')).toEqual([
-    '25발도55.6%→50.0%27.8%→50.0%',
-    '35맹룡단공참46.7%→0.0%43.3%→0.0%',
-    '35환영검무0.0%→60.0%0.0%→40.0%'
+    '25발도명가의 손놀림55.6%50.0%-5.6%p속전속결27.8%50.0%+22.2%p',
+    '35맹룡단공참맹룡선풍참46.7%0.0%-46.7%p파죽지세43.3%0.0%-43.3%p',
+    '35환영검무그림자 유희0.0%60.0%+60.0%p무형검무0.0%40.0%+40.0%p'
   ])
+  expect(headingOf('스킬 강화')).toBe('스킬 강화패치 전패치 후증감')
   expect(upgradeRows('스킬 강화')).toEqual([
-    '25차지 크래시33.3%→33.3%53.3%→53.3%',
-    '35맹룡단공참46.7%→0.0%43.3%→0.0%'
+    '25차지 크래시33.3%33.3%0.0%p53.3%53.3%0.0%p',
+    '35맹룡단공참46.7%0.0%-46.7%p43.3%0.0%-43.3%p'
   ])
 })
 
-it('스킬 개화, 스킬 강화 상자의 패치 후 값은 늘면 1번 색, 줄면 8번 색, 같으면 회색으로 칠한다', async () => {
+it('스킬 개화, 스킬 강화 상자의 증감은 늘면 1번 색, 줄면 8번 색, 같으면 회색으로 칠한다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
   await renderLoaded()
 
-  const afterColorsOf = (heading: string, name: string) => {
+  const changeColorsOf = (heading: string, name: string) => {
     const rows = [...container.querySelectorAll(`section[aria-label="${heading}"] li`)]
     const row = rows.find((item) => item.querySelector(`[aria-label="${name}"]`) !== null)
-    const afters = [...(row?.lastElementChild?.querySelectorAll('.num:last-child') ?? [])]
+    const changes = [...(row?.lastElementChild?.querySelectorAll('.num:last-child') ?? [])]
 
-    return afters.map((after) => after.className.match(TEXT_CLASS)?.at(-1))
+    return changes.map((change) => change.className.match(TEXT_CLASS)?.at(-1))
   }
 
-  expect(afterColorsOf('스킬 개화', '발도')).toEqual(['text-chart-8', 'text-chart-1'])
-  expect(afterColorsOf('스킬 강화', '차지 크래시')).toEqual(['text-fg-muted', 'text-fg-muted'])
+  expect(changeColorsOf('스킬 개화', '발도')).toEqual(['text-chart-8', 'text-chart-1'])
+  expect(changeColorsOf('스킬 강화', '차지 크래시')).toEqual(['text-fg-muted', 'text-fg-muted'])
 })
 
 it('남성 크루세이더는 고른 역할을 함께 보내 그 역할의 두 날짜 통계를 받는다', async () => {
@@ -551,7 +566,7 @@ it('장비 보기는 장비 세트, 서약, 무기 표와 플래티넘 레벨, �
   await renderEquipment()
 
   expect(
-    [...container.querySelectorAll('section[aria-label] > h2')].map((h) => h.textContent)
+    [...container.querySelectorAll('section[aria-label] h2')].map((h) => h.textContent)
   ).toEqual(['장비 세트', '서약', '무기', '플래티넘 레벨', '묵언의 진의'])
   expect(equipmentRows('장비 세트').slice(0, 2)).toEqual([
     ['용투장', '', '23.8%', '28.6%', '+4.8%p'],
@@ -564,11 +579,17 @@ it('장비 보기는 장비 세트, 서약, 무기 표와 플래티넘 레벨, �
     '요도 : 날뛰는 흑혈',
     '역작 금인필살도'
   ])
-  expect(listRows('플래티넘 레벨').slice(0, 2)).toEqual(['30Lv30.3%→26.8%', '75Lv31.1%→35.6%'])
-  expect(listRows('묵언의 진의')).toContain('첫 번째 진의70.2%→66.1%29.8%→33.6%0.0%→0.3%')
+  expect(listRows('플래티넘 레벨').slice(0, 2)).toEqual([
+    '30Lv30.3%26.8%-3.5%p',
+    '75Lv31.1%35.6%+4.5%p'
+  ])
+  expect(listRows('묵언의 진의')).toContain(
+    '첫 번째 진의최종 데미지70.2%66.1%-4.1%p쿨타임 감소29.8%33.6%+3.8%p'
+  )
+  expect(listRows('묵언의 진의').join()).not.toContain('서약 포인트')
 })
 
-it('모바일에서는 장비 표의 막대 열을 숨기고 무기 이름을 줄바꿈해 보인다', async () => {
+it('모바일에서는 장비 표의 막대 열을 숨기고 열 폭을 고정해 무기 이름을 말줄임한다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture }),
     ...EQUIPMENT_SNAPSHOTS
@@ -583,6 +604,7 @@ it('모바일에서는 장비 표의 막대 열을 숨기고 무기 이름을 �
     )
 
     expect(new Set(mobileHidden)).toEqual(new Set([barOnlyHidden]))
+    expect(rows[0]?.closest('table')?.classList.contains('max-sm:table-fixed')).toBe(true)
   }
 
   const weaponNames = [
@@ -595,8 +617,9 @@ it('모바일에서는 장비 표의 막대 열을 숨기고 무기 이름을 �
     '요도 : 날뛰는 흑혈',
     '역작 금인필살도'
   ])
-  expect(weaponNames.every((name) => name.classList.contains('max-sm:whitespace-normal'))).toBe(
-    true
+  expect(weaponNames.every((name) => name.classList.contains('truncate'))).toBe(true)
+  expect(weaponNames.some((name) => name.classList.contains('max-sm:whitespace-normal'))).toBe(
+    false
   )
 })
 

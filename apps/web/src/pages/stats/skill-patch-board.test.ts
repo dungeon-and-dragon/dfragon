@@ -353,17 +353,35 @@ describe('스킬 개화, 스킬 강화', () => {
     const rows = (upgrades: typeof evolutions) =>
       upgrades.map(({ name, rates }) => [
         name,
-        ...rates.map(({ before, after, trend }) => `${before}→${after} ${trend}`)
+        ...rates.map(
+          ({ before, after, change }) => `${before}→${after} ${change.trend} ${change.points}`
+        )
       ])
 
     expect(rows(evolutions)).toEqual([
-      ['발도', '55.6→50 down', '27.8→50 up'],
-      ['맹룡단공참', '46.7→0 down', '43.3→0 down'],
-      ['환영검무', '0→60 up', '0→40 up']
+      ['발도', '55.6→50 down -5.6', '27.8→50 up 22.2'],
+      ['맹룡단공참', '46.7→0 down -46.7', '43.3→0 down -43.3'],
+      ['환영검무', '0→60 up 60', '0→40 up 40']
     ])
     expect(rows(enhancements)).toEqual([
-      ['차지 크래시', '33.3→33.3 flat', '53.3→53.3 flat'],
-      ['맹룡단공참', '46.7→0 down', '43.3→0 down']
+      ['차지 크래시', '33.3→33.3 flat 0', '53.3→53.3 flat 0'],
+      ['맹룡단공참', '46.7→0 down -46.7', '43.3→0 down -43.3']
+    ])
+  })
+
+  it('스킬 개화에는 스킬 창의 갈래 이름을 두고, 스킬 강화에는 두지 않는다', () => {
+    const { evolutions, enhancements } = ratesOf(skillPatchBeforeFixture, skillPatchAfterFixture)
+    const names = (upgrades: typeof evolutions) =>
+      upgrades.map(({ name, branchNames }) => [name, branchNames])
+
+    expect(names(evolutions)).toEqual([
+      ['발도', ['명가의 손놀림', '속전속결']],
+      ['맹룡단공참', ['맹룡선풍참', '파죽지세']],
+      ['환영검무', ['그림자 유희', '무형검무']]
+    ])
+    expect(names(enhancements)).toEqual([
+      ['차지 크래시', null],
+      ['맹룡단공참', null]
     ])
   })
 

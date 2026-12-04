@@ -1,7 +1,7 @@
 import { PATCH_SKILL_DATES } from '@dfragon/lib/patch-skills'
 import type { SkillIconImage, SkillWindow } from '#entities/catalog'
 import { adoptedCountOf, SKILL_STATS_MIN_SAMPLE, type SkillStats } from '#entities/ranking'
-import { type PointChange, pointChangeOf, type Trend } from '#shared/lib/point-change'
+import { type PointChange, pointChangeOf } from '#shared/lib/point-change'
 import type { SortDirection } from '#shared/ui/SortableHeading'
 import { shareOf } from './set-stats-bars'
 import { isEnhancedEnough } from './skill-stats-board'
@@ -17,13 +17,16 @@ export type SkillPatchRow = Readonly<{
   change: PointChange
 }>
 
-export type UpgradeRateChange = Readonly<{ before: number; after: number; trend: Trend }>
+type BranchNames = readonly [string, string]
+
+export type PatchRate = Readonly<{ before: number; after: number; change: PointChange }>
 
 export type SkillPatchUpgrade = Readonly<{
   name: string
   icon: SkillIconImage | null
   requiredLevel: number | null
-  rates: readonly [UpgradeRateChange, UpgradeRateChange]
+  rates: readonly [PatchRate, PatchRate]
+  branchNames: BranchNames | null
 }>
 
 export type SkillPatchBoard =
@@ -36,7 +39,12 @@ export type SkillPatchBoard =
       enhancements: readonly SkillPatchUpgrade[]
     }>
 
-type PlacedIcon = Readonly<{ icon: SkillIconImage; requiredLevel: number | null; order: number }>
+type PlacedIcon = Readonly<{
+  icon: SkillIconImage
+  requiredLevel: number | null
+  evolutionNames: BranchNames | null
+  order: number
+}>
 
 type Upgrades = SkillStats['evolutions']
 
@@ -54,7 +62,10 @@ function placedIconsOf(skillWindow: SkillWindow): ReadonlyMap<string, PlacedIcon
   )
 
   return new Map(
-    placed.map(({ name, icon, requiredLevel }, order) => [name, { icon, requiredLevel, order }])
+    placed.map(({ name, icon, requiredLevel, evolutionNames }, order) => [
+      name,
+      { icon, requiredLevel, evolutionNames, order }
+    ])
   )
 }
 
@@ -152,17 +163,32 @@ export function sortSkillPatchRows(
   })
 }
 
-export function rateChangeOf(beforeRate: number, afterRate: number): UpgradeRateChange {
-  const { trend } = pointChangeOf(afterRate - beforeRate)
+export function patchRateOf(before: number, after: number): PatchRate {
+  const change = pointChangeOf(after - before)
 
-  return { before: beforeRate, after: afterRate, trend }
+  return { before, after, change }
+}
+
+type BranchNamesOf = (placed: PlacedIcon | undefined) => BranchNames | null
+
+function evolutionNamesOf(placed: PlacedIcon | undefined): BranchNames | null {
+  if (placed === undefined) {
+    return null
+  }
+
+  return placed.evolutionNames
+}
+
+function noBranchNames(): null {
+  return null
 }
 
 function upgradeRowsOf(
   before: Upgrades,
   after: Upgrades,
   learned: Readonly<{ before: ReadonlyMap<string, number>; after: ReadonlyMap<string, number> }>,
-  icons: ReadonlyMap<string, PlacedIcon>
+  icons: ReadonlyMap<string, PlacedIcon>,
+  branchNamesOf: BranchNamesOf
 ): SkillPatchUpgrade[] {
   const beforeByName = new Map(before.map((upgrade) => [upgrade.name, upgrade]))
   const afterByName = new Map(after.map((upgrade) => [upgrade.name, upgrade]))
@@ -174,11 +200,11 @@ function upgradeRowsOf(
     const beforeLearned = learned.before.get(name) ?? 0
     const afterLearned = learned.after.get(name) ?? 0
     const rates = [
-      rateChangeOf(
+      patchRateOf(
         shownShare(beforeUpgrade?.type1 ?? 0, beforeLearned),
         shownShare(afterUpgrade?.type1 ?? 0, afterLearned)
       ),
-      rateChangeOf(
+      patchRateOf(
         shownShare(beforeUpgrade?.type2 ?? 0, beforeLearned),
         shownShare(afterUpgrade?.type2 ?? 0, afterLearned)
       )
@@ -187,8 +213,9 @@ function upgradeRowsOf(
     const icon = placed?.icon ?? null
     const requiredLevel = placed?.requiredLevel ?? null
     const order = placed?.order ?? Number.POSITIVE_INFINITY
+    const branchNames = branchNamesOf(placed)
 
-    return { row: { name, icon, requiredLevel, rates }, order }
+    return { row: { name, icon, requiredLevel, rates, branchNames }, order }
   })
 
   return rows.toSorted((left, right) => left.order - right.order).map(({ row }) => row)
@@ -213,7 +240,13 @@ export function skillPatchBoardOf(
   const learnedAfter = learnedByNameOf(after)
   const learned = { before: learnedBefore, after: learnedAfter }
   const skills = skillRowsOf(before, after, icons, hidden)
-  const evolutions = upgradeRowsOf(before.evolutions, after.evolutions, learned, icons)
+  const evolutions = upgradeRowsOf(
+    before.evolutions,
+    after.evolutions,
+    learned,
+    icons,
+    evolutionNamesOf
+  )
   const enhancedNames = new Set(
     [
       ...before.enhancements.filter((upgrade) => isEnhancedEnough(upgrade, learned.before)),
@@ -224,7 +257,8 @@ export function skillPatchBoardOf(
     before.enhancements.filter(({ name }) => enhancedNames.has(name)),
     after.enhancements.filter(({ name }) => enhancedNames.has(name)),
     learned,
-    icons
+    icons,
+    noBranchNames
   )
 
   return { status: 'rates', skills, evolutions, enhancements }
