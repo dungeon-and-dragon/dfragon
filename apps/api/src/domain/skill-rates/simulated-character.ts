@@ -1,27 +1,8 @@
-import {
-  findOathCrystal,
-  findOathCrystalVariant,
-  findOathUpgradeOption,
-  findOathVariant
-} from '@dfragon/lib/equipment-variants'
-import {
-  combinedSetPointsOf,
-  type MainSetPoint,
-  type SetPointPart,
-  setGradeOf,
-  UPGRADE_OATH_POINT
-} from '@dfragon/lib/set-points'
+import { type MainSetPoint, setGradeOf } from '@dfragon/lib/set-points'
 import { isRecord } from '@dfragon/lib/utils/shape-check'
 import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
-import type {
-  ScoreEngineInput,
-  ScoreSimulationInput
-} from '@dfragon/server-core/domain/score/index.js'
-
-type SimulatedOath = NonNullable<ScoreSimulationInput['oath']>
-type OathUpgrade = NonNullable<SimulatedOath['upgrade']>
-
-const WEAPON_SLOT_ID = 'WEAPON'
+import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
+import { appliedSimulation, records } from '#domain/equipment-simulation/index.js'
 
 type OathSetOption = Readonly<{ setItemId: string; otherSetOption: string }>
 
@@ -53,168 +34,6 @@ const OATH_SET_OPTIONS: ReadonlyMap<number, OathSetOption> = new Map([
   ],
   [16212, { setItemId: '8e9cb65cb6285d7e2f084f440aa18870', otherSetOption: '마력 : 미스틱 웨폰' }]
 ])
-
-function records(value: unknown): CharacterPayload[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  return value.filter(isRecord)
-}
-
-function replacedBy(
-  items: readonly CharacterPayload[],
-  replacements: readonly CharacterPayload[],
-  key: string
-): CharacterPayload[] {
-  const replaced = items.map((item) => {
-    const replacement = replacements.find((candidate) => candidate[key] === item[key])
-
-    if (replacement === undefined) {
-      return item
-    }
-
-    return replacement
-  })
-
-  const added = replacements.filter(
-    (replacement) => !items.some((item) => item[key] === replacement[key])
-  )
-
-  return [...replaced, ...added]
-}
-
-function oathSection(oath: CharacterPayload): CharacterPayload {
-  if (!isRecord(oath.oath)) {
-    return {}
-  }
-
-  return oath.oath
-}
-
-function simulatedOathSection(
-  section: CharacterPayload,
-  simulated: SimulatedOath | undefined
-): CharacterPayload {
-  if (simulated === undefined) {
-    return section
-  }
-
-  const info = simulated.info ?? section.info
-  const crystal =
-    simulated.crystal !== undefined
-      ? replacedBy(records(section.crystal), simulated.crystal, 'slotNo')
-      : section.crystal
-
-  return { ...section, info, crystal }
-}
-
-function tuneSetPointOf(slot: CharacterPayload): number | null {
-  const [tune] = records(slot.tune)
-  const setPoint = tune?.setPoint
-
-  if (typeof setPoint !== 'number') {
-    return null
-  }
-
-  return setPoint
-}
-
-function equipmentParts(equipment: readonly CharacterPayload[]): SetPointPart[] {
-  return equipment.flatMap((slot): SetPointPart[] => {
-    const point = tuneSetPointOf(slot)
-
-    if (slot.slotId === WEAPON_SLOT_ID || point === null) {
-      return []
-    }
-
-    const setKey = typeof slot.setItemId === 'string' ? slot.setItemId : null
-
-    return [{ setKey, point }]
-  })
-}
-
-function tuneLevelOf(crystal: CharacterPayload): number {
-  const { tune } = crystal
-
-  if (!isRecord(tune) || typeof tune.level !== 'number') {
-    return 0
-  }
-
-  return tune.level
-}
-
-function pointAt(tuneSetPoints: readonly number[], level: number): number {
-  const point = tuneSetPoints[Math.min(level, tuneSetPoints.length - 1)]
-
-  if (point === undefined) {
-    return 0
-  }
-
-  return point
-}
-
-function crystalPart(crystal: CharacterPayload): SetPointPart | null {
-  const level = tuneLevelOf(crystal)
-  const match = typeof crystal.itemId === 'string' ? findOathCrystalVariant(crystal.itemId) : null
-
-  if (match !== null) {
-    const setKey = String(match.setId)
-    const point = pointAt(match.variant.tuneSetPoints, level)
-
-    return { setKey, point }
-  }
-
-  const known = typeof crystal.itemName === 'string' ? findOathCrystal(crystal.itemName) : null
-
-  if (known === null) {
-    return null
-  }
-
-  const point = pointAt(known.tuneSetPoints, level)
-
-  return { setKey: null, point }
-}
-
-function oathParts(section: CharacterPayload): SetPointPart[] {
-  const { info } = section
-  const body =
-    isRecord(info) && typeof info.itemId === 'string' ? findOathVariant(info.itemId) : null
-
-  const bodySetKey = body?.setId?.toString() ?? null
-  const bodyParts = body !== null ? [{ setKey: bodySetKey, point: body.variant.setPoint }] : []
-  const crystalParts = records(section.crystal).flatMap((crystal) => {
-    const part = crystalPart(crystal)
-
-    if (part === null) {
-      return []
-    }
-
-    return [part]
-  })
-
-  return [...bodyParts, ...crystalParts]
-}
-
-function wornUpgrade(info: unknown): OathUpgrade {
-  const upgrade = isRecord(info) ? info.oathUpgrade : null
-  const options = isRecord(upgrade) ? records(upgrade.options) : []
-
-  return options.map((option, index) => {
-    const step = index + 1
-    const name = typeof option.optionName === 'string' ? option.optionName : ''
-
-    return { step, option: name }
-  })
-}
-
-function upgradePointOf(upgrade: OathUpgrade): number {
-  const oathPoints = upgrade.filter(
-    ({ step, option }) => findOathUpgradeOption(step, option)?.kind === 'Oathpoint'
-  )
-
-  return oathPoints.length * UPGRADE_OATH_POINT
-}
 
 function setItemInfoOf(
   worn: readonly CharacterPayload[],
@@ -278,38 +97,13 @@ export function simulatedCharacter(input: ScoreEngineInput): ScoreEngineInput | 
     return null
   }
 
-  const equipmentSlots = replacedBy(
-    records(worn.equipment.equipment),
-    simulation.equipment,
-    'slotId'
-  )
-
-  let avatar = worn.avatar
-
-  if (simulation.avatar !== undefined) {
-    const avatarSlots = replacedBy(records(worn.avatar.avatar), simulation.avatar, 'slotId')
-    avatar = { ...worn.avatar, avatar: avatarSlots }
-  }
-
-  const creature =
-    simulation.creature !== undefined
-      ? { ...worn.creature, creature: simulation.creature }
-      : worn.creature
-
-  const wornOath = oathSection(worn.oath)
-  const oath = simulatedOathSection(wornOath, simulation.oath)
+  const applied = appliedSimulation(worn, simulation)
   const changesSets = simulation.equipment.length > 0 || simulation.oath !== undefined
-  let equipment: CharacterPayload = { ...worn.equipment, equipment: equipmentSlots }
-  let oathWithSet = oath
+  let equipment: CharacterPayload = { ...worn.equipment, equipment: applied.equipment }
+  let oath = applied.oath
 
   if (changesSets) {
-    const upgrade = simulation.oath?.upgrade ?? wornUpgrade(oath.info)
-    const points = combinedSetPointsOf(
-      equipmentParts(equipmentSlots),
-      oathParts(oath),
-      upgradePointOf(upgrade)
-    )
-
+    const points = applied.setPoints
     const wornSetItemInfo = records(worn.equipment.setItemInfo)
     const setItemInfo = setItemInfoOf(wornSetItemInfo, points.equipment)
     const equipmentSetKey = points.equipment?.setKey ?? null
@@ -321,11 +115,12 @@ export function simulatedCharacter(input: ScoreEngineInput): ScoreEngineInput | 
     }
 
     equipment = { ...equipment, setItemInfo }
-    oathWithSet = { ...oath, setInfo }
+    oath = { ...oath, setInfo }
   }
 
   const hasOath = isRecord(worn.oath.oath) || simulation.oath !== undefined
-  const simulatedOath = hasOath ? { ...worn.oath, oath: oathWithSet } : worn.oath
+  const simulatedOath = hasOath ? { ...worn.oath, oath } : worn.oath
+  const { avatar, creature } = applied
 
   return { ...worn, equipment, avatar, creature, oath: simulatedOath }
 }

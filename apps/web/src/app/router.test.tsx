@@ -37,6 +37,8 @@ import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers
 import { server } from '#testing/test-support/msw-server'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 
+const NO_FAME = { baseline: null, simulated: null }
+
 vi.mock('#features/capture-search/lib/browser-png', () => ({
   decodeBrowserImage: vi.fn(),
   decodeBrowserPng: vi.fn()
@@ -598,7 +600,7 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시�
   serveDetail()
   server.use(
     http.post(`${DETAIL_URL}/simulation`, () =>
-      HttpResponse.json({ baseline: null, simulated: null })
+      HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
     ),
     ...enchantOptionsHandlers.options()
   )

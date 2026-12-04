@@ -192,10 +192,23 @@ export function syntheticSimulation(
 ): EquipmentSimulation {
   const calculator = calculatorOf(detail)
   const baseline = simulationScore(calculator)
-  const value = BASELINE[calculator] + pointsOf(detail, body)
+  const points = pointsOf(detail, body)
+  const value = BASELINE[calculator] + points
   const simulated = simulationScore(calculator, { value })
+  const fame = syntheticFame(detail, points)
 
-  return { baseline, simulated }
+  return { baseline, simulated, fame }
+}
+
+// 바꾼 값마다 점수와 같은 크기로 명성을 올리는 합성 값이다.
+function syntheticFame(detail: CharacterDetailView, points: number): EquipmentSimulation['fame'] {
+  const { fame } = detail.character
+
+  if (fame === null) {
+    return { baseline: null, simulated: null }
+  }
+
+  return { baseline: fame, simulated: fame + points }
 }
 
 // 해방 계열 무기를 낀 캐릭터의 무기를 해방 수치가 덜 찬 "억압 - " 아이템으로 바꾼 합성 캐릭터다.

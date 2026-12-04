@@ -49,6 +49,8 @@ import { CharacterSimulatorScreen } from './CharacterSimulatorScreen'
 import { NO_CHANGES, type SimulationBody } from './model/simulator-draft'
 import { encodeChanges } from './model/simulator-share'
 
+const NO_FAME = { baseline: null, simulated: null }
+
 type Respond = (body: SimulationBody) => Response | Promise<Response>
 
 const BASELINE = 1_000_000
@@ -111,7 +113,11 @@ function scoresFor({ equipment, oath = [], ...chosen }: SimulationBody): Respons
   )
   const added = equipmentPoints + oathPoints + Object.keys(chosen).length * SLOT_ITEM_POINTS
 
-  return HttpResponse.json({ baseline: score(BASELINE), simulated: score(BASELINE + added) })
+  return HttpResponse.json({
+    baseline: score(BASELINE),
+    simulated: score(BASELINE + added),
+    fame: NO_FAME
+  })
 }
 
 type SavedChangesProps = Readonly<{
@@ -465,10 +471,46 @@ it('늦게 온 앞 요청의 응답은 지금 값의 점수를 덮지 않는다'
 
 it('엔진이 없어 두 점수가 모두 없으면 계산할 수 없다는 한 줄만 보인다', async () => {
   await render(characterDetailFixture('dealer'), () =>
-    HttpResponse.json({ baseline: null, simulated: null })
+    HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
   )
 
   await expect.poll(() => panel()?.textContent).toBe('장비 점수점수를 계산할 수 없습니다.')
+})
+
+function fameStat(): string | null | undefined {
+  const stat = [...container.querySelectorAll('.stat')].find(
+    (candidate) => candidate.querySelector('.stat-label')?.textContent === '명성'
+  )
+
+  return stat?.textContent
+}
+
+it.each([
+  ['오르면 더한 값을', { baseline: 50_000, simulated: 50_955 }, '명성50,955+955'],
+  ['내리면 뺀 값을', { baseline: 50_000, simulated: 49_840 }, '명성49,840-160'],
+  ['그대로면 차이 없이 값만', { baseline: 50_000, simulated: 50_000 }, '명성50,000'],
+  ['정하지 못하면 값 대신 빈 값을', { baseline: 50_000, simulated: null }, '명성-']
+])('바꾼 뒤 명성이 %s 보인다', async (_name, fame, expected) => {
+  await render(characterDetailFixture('dealer'), () =>
+    HttpResponse.json({ baseline: score(BASELINE), simulated: score(BASELINE), fame })
+  )
+
+  await expect.poll(() => fameStat()).toBe(expected)
+})
+
+it('명성을 내기 전 API가 답하면 점수는 그대로 보이고 명성은 착용 값을 보인다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const famous = { ...detail, character: { ...detail.character, fame: 50_000 } }
+  await render(famous, () =>
+    HttpResponse.json({ baseline: score(BASELINE), simulated: score(BASELINE + 1_000) })
+  )
+
+  await waitForScores([
+    ['현재', '1,000,000'],
+    ['변경 후', '1,001,000'],
+    ['차이', '+1,000']
+  ])
+  expect(fameStat()).toBe('명성50,000')
 })
 
 it('엔진이 지원하지 않는 변경은 바꾼 뒤 점수와 차이를 비우고 이유를 마우스 설명으로 전한다', async () => {
@@ -476,7 +518,8 @@ it('엔진이 지원하지 않는 변경은 바꾼 뒤 점수와 차이를 비�
   await render(characterDetailFixture('dealer'), () =>
     HttpResponse.json({
       baseline: score(BASELINE),
-      simulated: simulationScore('equipment', { value: null, skipped })
+      simulated: simulationScore('equipment', { value: null, skipped }),
+      fame: NO_FAME
     })
   )
 
@@ -496,7 +539,8 @@ it('근사값은 ≈를 붙이고 점선 밑줄로 보이며 차이에도 ≈를
   await render(characterDetailFixture('dealer'), () =>
     HttpResponse.json({
       baseline: score(BASELINE),
-      simulated: simulationScore('equipment', { value: null, skipped, approximate })
+      simulated: simulationScore('equipment', { value: null, skipped, approximate }),
+      fame: NO_FAME
     })
   )
 
@@ -522,7 +566,11 @@ it.each([
 
 it('버퍼는 버프 점수 라벨과 버퍼 색으로 보인다', async () => {
   await render(characterDetailFixture('buffer'), () =>
-    HttpResponse.json({ baseline: score(4_000, 'buff'), simulated: score(4_100, 'buff') })
+    HttpResponse.json({
+      baseline: score(4_000, 'buff'),
+      simulated: score(4_100, 'buff'),
+      fame: NO_FAME
+    })
   )
 
   await waitForScores(
@@ -1080,7 +1128,11 @@ it('흑아 태초를 낀 부위도 흑아 태초 버튼에 변환서 가격을 �
 
 it('세트 밖 장비를 낀 부위는 착용 중 아이템을 첫 버튼으로 두고 주 세트의 선택지를 잇는다', async () => {
   await render(characterDetailFixture('buffer'), () =>
-    HttpResponse.json({ baseline: score(4_000, 'buff'), simulated: score(4_000, 'buff') })
+    HttpResponse.json({
+      baseline: score(4_000, 'buff'),
+      simulated: score(4_000, 'buff'),
+      fame: NO_FAME
+    })
   )
   await expect.poll(() => container.querySelector('table') !== null).toBe(true)
   await choose('팔찌')
