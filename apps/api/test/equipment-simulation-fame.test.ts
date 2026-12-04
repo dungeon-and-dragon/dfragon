@@ -51,11 +51,11 @@ test('115레벨 에픽 장비의 강화, 증폭 단계를 바꾸면 관측한 �
   assert.equal(fameOf({ equipment: [amplified] }), WORN_FAME + 85)
 })
 
-// 직업 분류 3은 체력, 정신력, 힘 증폭만 증폭으로 센다. 지능 증폭은 운영 값에서 강화로 센 쌍과 증폭으로 센 쌍이 섞여 있다.
-test('직업에 맞지 않는 스탯의 증폭 단계를 바꾸면 명성을 정하지 못해 null이다', () => {
+// 직업 분류 3은 체력, 정신력, 힘 증폭만 증폭으로 세고, 지능 증폭은 강화로 센다. 운영 값의 맞지 않는 스탯 11쌍이 모두 강화였다.
+test('직업에 맞지 않는 스탯의 증폭은 강화로 센다', () => {
   const ring = { ...wornSlot('RING'), reinforce: 10, amplificationName: '차원의 지능' }
 
-  assert.equal(fameOf({ equipment: [ring] }), null)
+  assert.equal(fameOf({ equipment: [ring] }), WORN_FAME + 77)
 })
 
 // Neople jobGrowId는 앞 8자리로 전직 번호를 가린다.
@@ -71,16 +71,19 @@ function jobFameOf(character: ReturnType<typeof withJob>, slots: CharacterPayloa
   return simulatedFame(appliedSimulation(character, { equipment: slots }), noCards)
 }
 
-// 표본 무기는 재련 8단계다. 운영 값이 분류 규칙과 다르게 나온 드래고니안 랜서, 크루세이더(남)는 재련 무기의 강화를 바꾸면 정하지
-// 못한다.
-test('재련을 세는지 정하지 못한 전직은 재련 무기의 강화를 바꾸면 null이다', () => {
+// 표본 무기는 재련 8단계다. 재련은 직업 분류가 3, 4인 캐릭터만 센다. 드래고니안 랜서는 분류 2, 크루세이더(남)는 보정 뒤 분류 4다.
+// 운영 값 63쌍이 모두 이 규칙과 맞는다.
+test('재련은 직업 분류가 3, 4인 캐릭터만 센다', () => {
   const weapon = { ...wornSlot('WEAPON'), reinforce: 14 }
-  const dragonianLancer = withJob('마창사', 3)
-  const crusader = withJob('프리스트(남)', 1)
+  const blade = fameOf({ equipment: [weapon] })
+  const dragonianLancer = jobFameOf(withJob('마창사', 3), [weapon])
+  const crusader = jobFameOf(withJob('프리스트(남)', 1), [weapon])
+  const swordMaster = jobFameOf(withJob('귀검사(남)', 1), [weapon])
 
-  assert.notEqual(fameOf({ equipment: [weapon] }), null)
-  assert.equal(jobFameOf(dragonianLancer, [weapon]), null)
-  assert.equal(jobFameOf(crusader, [weapon]), null)
+  assert.notEqual(swordMaster, null)
+  assert.notEqual(blade, swordMaster)
+  assert.equal(dragonianLancer, swordMaster)
+  assert.equal(crusader, blade)
 })
 
 // 스트리트파이터는 컨버전 상태에 따라 분류 1, 2가 되는데 둘 다 재련을 세지 않는다. 분류 1인 소드마스터와 같다.
