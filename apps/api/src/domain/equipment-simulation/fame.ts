@@ -226,7 +226,7 @@ function slotUpgradeFame(context: FameContext, slot: CharacterPayload | undefine
     }
 
     // 컨버전으로 분류가 갈리는 전직은 분류마다 다르게 세는 스탯이면 정하지 못한다.
-    const counted = countsAmplify(context.jobTypes, stat)
+    const counted = countsAmplify(context.jobTypes, stat, String(slot.slotId))
 
     if (counted === null) {
       return null

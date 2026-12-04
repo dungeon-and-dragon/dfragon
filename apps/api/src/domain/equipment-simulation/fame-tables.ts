@@ -409,8 +409,23 @@ const AMPLIFY_STATS_BY_JOB_TYPE: Readonly<Record<number, readonly string[]>> = {
   7: ['체력', '정신력']
 }
 
-export function countsAmplify(jobTypes: readonly number[], stat: string): boolean | null {
-  return agreed(jobTypes, (jobType) => AMPLIFY_STATS_BY_JOB_TYPE[jobType]?.includes(stat) === true)
+// 게임 코드는 무기와 귀걸이에서만 분류 7의 맞지 않는 스탯 증폭을 강화로 바꾸지 않는다. 지금 분류 7인 전직은 없다.
+const ALWAYS_AMPLIFY_JOB_TYPE = 7
+const ALWAYS_AMPLIFY_SLOT_IDS: ReadonlySet<string> = new Set(['WEAPON', 'EARRING'])
+
+export function countsAmplify(
+  jobTypes: readonly number[],
+  stat: string,
+  slotId: string
+): boolean | null {
+  const alwaysAmplifies = ALWAYS_AMPLIFY_SLOT_IDS.has(slotId)
+
+  return agreed(
+    jobTypes,
+    (jobType) =>
+      (alwaysAmplifies && jobType === ALWAYS_AMPLIFY_JOB_TYPE) ||
+      AMPLIFY_STATS_BY_JOB_TYPE[jobType]?.includes(stat) === true
+  )
 }
 
 /** 유일 장비 정밀도(0~100) 명성이다. 관측 408쌍 중 403쌍이 맞다. */
