@@ -78,7 +78,7 @@ if (INQUISITOR === undefined) {
   throw new Error('합성 배치에 직업이 없다')
 }
 
-// 개화, 강화할 수 있는 스킬을 더한 배치다. fixture에서 세례의 불길은 개화 Ⅰ, 참수는 개화 Ⅱ와 강화 데미지를 골랐고,
+// 개화, 강화할 수 있는 스킬을 더한 배치다. fixture에서 세례의 불길은 개화 Ⅰ, 참수는 개화 Ⅱ와 강화 데미지 증가를 골랐고,
 // 성화는 아무것도 고르지 않았다.
 const CATALOG_WITH_UPGRADES: SkillWindowCatalog = {
   ...CATALOG,
@@ -309,19 +309,19 @@ it('개화는 배울 수 있는 스킬을 모두, 강화는 강화한 스킬만 
       (branch) => branch.textContent
     )
   expect(picked('스킬 개화')).toEqual(['정화의 세례', '처형'])
-  expect(picked('스킬 강화')).toEqual(['데미지'])
+  expect(picked('스킬 강화')).toEqual(['데미지 증가'])
   expect(
     [...container.querySelectorAll('section[aria-label="스킬 강화"] li')].map((row) =>
       [...row.querySelectorAll('img[src*="marks/enhancement"]')].map(
         (mark) => mark.parentElement?.textContent
       )
     )
-  ).toEqual([['데미지', '쿨타임 감소']])
+  ).toEqual([['데미지 증가', '쿨타임 감소']])
   expect(
     [...container.querySelectorAll('section[aria-label="스킬 강화"] li')].map(
       (row) => row.textContent
     )
-  ).toEqual(['참수45레벨데미지쿨타임 감소'])
+  ).toEqual(['참수45레벨데미지 증가쿨타임 감소'])
 })
 
 it('강화한 스킬이 없으면 스킬 강화 없음 한 줄을 보인다', async () => {
