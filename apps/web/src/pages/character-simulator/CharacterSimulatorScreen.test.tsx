@@ -974,6 +974,8 @@ const SCYTHE_OPTIONS = [
   '태초의 별'
 ]
 const SCYTHE_LEGACY_PRIMEVAL = '413aebce4d4cc7c7346aa6e32e27a6dd'
+const ROSARY_RELEASE = '65da5c13fb2ff7e870a85159c6f669f8'
+const ROSARY_LEGENDARY_LEGACY = '3783cfe464239a5812cd6d0581068d11'
 const WEAPON_CHANGE = { slotId: 'WEAPON', reinforce: 10, amplified: false, enchantId: null }
 
 function weaponCell(): string | null {
@@ -1004,7 +1006,7 @@ it('해방 수치를 낮추면 수치만 요청한다', async () => {
   )
 })
 
-it('비어 있는 무기는 종류를 고른 뒤 무기를 고르고 강화를 싣고, 종류를 바꾸면 무기를 비어 있음으로 되돌리고 강화 칸을 감춘다', async () => {
+it('비어 있는 무기는 종류를 고른 뒤 무기를 고르고 강화를 싣고, 종류를 바꾸면 같은 등급의 무기로 옮기며, 비우면 고른 종류를 그대로 둔다', async () => {
   const detail = characterDetailFixture('dealer')
   const equipment = detail.equipment.equipment.filter(({ slotId }) => slotId !== 'WEAPON')
   await render({ ...detail, equipment: { ...detail.equipment, equipment } })
@@ -1031,9 +1033,68 @@ it('비어 있는 무기는 종류를 고른 뒤 무기를 고르고 강화를 �
   await press('무기 종류', '염주')
 
   expect(pressedIn('무기 종류')).toBe('염주')
-  expect(pressedIn('무기 교체')).toBe('비어 있음')
+  expect(pressedIn('무기 교체')).toBe('레거시')
+  expect(weaponCell()).toBe('레거시')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment?.[0]).toMatchObject({
+      slotId: 'WEAPON',
+      reinforce: 3,
+      variantId: ROSARY_LEGENDARY_LEGACY
+    })
+  )
+
+  await press('무기 교체', '비어 있음')
+
+  expect(pressedIn('무기 종류')).toBe('염주')
   expect(weaponCell()).toBe('비어 있음')
-  expect(has('무기 수치')).toBe(false)
+})
+
+it('낀 무기의 종류를 바꾸면 같은 등급과 계열의 그 종류 무기로 바꿔 요청하고, 그 종류에서 다른 무기를 골랐어도 착용한 종류로 돌아오거나 초기화하면 착용 무기로 돌아온다', async () => {
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+  await choose('무기')
+
+  expect(pressedIn('무기 종류')).toBe('낫')
+
+  await press('무기 종류', '염주')
+
+  expect(pressedIn('무기 교체')).toBe('디거시')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment).toEqual([
+      { ...WEAPON_CHANGE, ...KEPT_ITEM, variantId: ROSARY_RELEASE, release: 100 }
+    ])
+  )
+
+  await press('무기 교체', '레거시')
+  await press('무기 종류', '낫')
+
+  expect(pressedIn('무기 교체')).toBe('디거시')
+  expect(resetButton().disabled).toBe(true)
+
+  await press('무기 종류', '염주')
+  await act(async () => resetButton().click())
+
+  expect(pressedIn('무기 종류')).toBe('낫')
+  expect(pressedIn('무기 교체')).toBe('디거시')
+})
+
+it('선택지에 없는 무기를 낀 캐릭터가 다른 종류의 무기를 골랐다가 초기화하면 착용 종류와 착용 무기로 돌아온다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.equipment.equipment.map((item) =>
+    item.slotId === 'WEAPON' ? { ...item, itemId: 'unlisted-weapon', itemName: 'Beast-Saw' } : item
+  )
+  await render({ ...detail, equipment: { ...detail.equipment, equipment } })
+  await waitForScores(UNCHANGED_SCORES)
+  await choose('무기')
+  await press('무기 종류', '염주')
+
+  expect(pressedIn('무기 종류')).toBe('염주')
+
+  await press('무기 교체', '레거시')
+  await act(async () => resetButton().click())
+
+  expect(pressedIn('무기 종류')).toBe('낫')
+  expect(pressedIn('무기 교체')).toBe('Beast-Saw')
 })
 
 it('디거시에서 레거시로 바꾸면 해방 수치를 감추고 조율 버튼을 두며 바꾼 무기를 요청한다', async () => {
