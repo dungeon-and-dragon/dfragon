@@ -409,7 +409,7 @@ const AMPLIFY_STATS_BY_JOB_TYPE: Readonly<Record<number, readonly string[]>> = {
   7: ['체력', '정신력']
 }
 
-// 게임 코드는 무기와 귀걸이에서만 분류 7의 맞지 않는 스탯 증폭을 강화로 바꾸지 않는다. 지금 분류 7인 전직은 없다.
+// 무기와 귀걸이에서는 분류 7이면 맞지 않는 스탯의 증폭도 증폭으로 센다. 지금 분류 7인 전직은 없다.
 const ALWAYS_AMPLIFY_JOB_TYPE = 7
 const ALWAYS_AMPLIFY_SLOT_IDS: ReadonlySet<string> = new Set(['WEAPON', 'EARRING'])
 
