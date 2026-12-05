@@ -18,7 +18,13 @@ import {
 } from '@dfragon/server-core/domain/score/index.js'
 import type { CalculateScore } from '@dfragon/server-core/application/character-detail/ports.js'
 import {
+  ambiguousWornCards,
+  type AppliedSimulation,
+  appliedSimulation,
+  CARD_HISTORY_SECTIONS,
   type AvatarPresetChoice,
+  type CardFameOf,
+  type EnchantCardIndex,
   type EquipmentChange,
   type OathChanges,
   type SimulationFeatures,
@@ -30,8 +36,11 @@ import {
   avatarItemIds,
   avatarPresetJobOf,
   changesEnchant,
+  chosenCardNames,
+  enchantCardFame,
   editAvatar,
   editBuffLevel,
+  missingOathItemIds,
   editEquipment,
   editEquipmentItems,
   editOath,
@@ -44,6 +53,7 @@ import {
   hasSlotItemEdits,
   needsAvatarMainStat,
   needsMainStat,
+  simulatedFame,
   simulatedAvatar,
   simulatedBuff,
   simulatedEquipment,
@@ -55,12 +65,16 @@ import {
   weaponItemIds,
   withEquipmentItems,
   withWeapon,
+  wornCardFameFromHistory,
+  wornFame,
   wornMainStat
 } from '#domain/equipment-simulation/index.js'
+import type { CharacterScoreSource } from '#application/character-detail/index.js'
 import type {
   LoadCharacterScoreSource,
   LoadEnchantOptions,
   LoadItemDetails,
+  LoadSectionHistory,
   LoadSlotItemOptions
 } from './ports.js'
 
@@ -78,12 +92,33 @@ export interface EquipmentSimulationRequest {
   readonly avatarPreset: AvatarPresetChoice | null
 }
 
+export interface EquipmentSimulationFame {
+  baseline: number | null
+  /** 바꾼 칸 가운데 명성을 정하지 못한 것이 있으면 null이다. */
+  simulated: number | null
+}
+
 export interface EquipmentSimulationScores {
   baseline: CharacterCardScore | null
   simulated: CharacterCardScore | null
+  fame: EquipmentSimulationFame
 }
 
-const noScores: EquipmentSimulationScores = { baseline: null, simulated: null }
+export interface EquipmentSimulationInput {
+  readonly payloads: CharacterPayloads
+  /** 바꾼 것이 있으면 `simulation`이 있다. */
+  readonly input: ScoreEngineInput
+}
+
+interface BuiltSimulation extends EquipmentSimulationInput {
+  readonly calculator: ScoreCalculator
+  /** 마법부여를 바꾼 부위마다 고른 카드 이름이다. */
+  readonly cardNames: ReadonlyMap<string, string>
+  /** 바꾼 것이 없으면 null이다. */
+  readonly features: SimulationFeatures | null
+}
+
+const noFame: EquipmentSimulationFame = { baseline: null, simulated: null }
 
 export class EquipmentSimulationService {
   private readonly active = new Set<Promise<unknown>>()
@@ -95,7 +130,9 @@ export class EquipmentSimulationService {
     private readonly loadItemDetails: LoadItemDetails,
     private readonly calculateScore: CalculateScore,
     private readonly loadEnchantOptions: LoadEnchantOptions,
-    private readonly loadSlotItemOptions: LoadSlotItemOptions
+    private readonly loadSlotItemOptions: LoadSlotItemOptions,
+    private readonly loadSectionHistory: LoadSectionHistory,
+    private readonly cards: EnchantCardIndex
   ) {}
 
   /** 가상 점수는 상세 응답 캐시, 조회 알림, DB에 남기지 않는다. */
@@ -112,12 +149,142 @@ export class EquipmentSimulationService {
     await Promise.allSettled([...this.active])
   }
 
+  /**
+   * 바꾼 값을 엔진 입력의 `simulation`으로 만든다. 바꾼 것이 없으면 `simulation` 없는 원본 입력이고, 새 아이템 상세나 주 스탯을
+   * 얻지 못하면 null이다.
+   */
+  simulationInput(
+    source: CharacterScoreSource,
+    request: EquipmentSimulationRequest,
+    signal: AbortSignal
+  ): Promise<EquipmentSimulationInput | null> {
+    return this.track(this.build(source, request, signal))
+  }
+
   private async run(
     identity: CharacterIdentity,
     request: EquipmentSimulationRequest,
     signal: AbortSignal
   ): Promise<EquipmentSimulationScores> {
-    const { payloads, role, items } = await this.loadScoreSource(identity, signal)
+    const source = await this.loadScoreSource(identity, signal)
+    const built = await this.build(source, request, signal)
+
+    if (built === null) {
+      return { baseline: null, simulated: null, fame: noFame }
+    }
+
+    const { payloads, input, calculator, features, cardNames } = built
+    const [fame, result] = await Promise.all([
+      this.fameOf(identity, input, cardNames, signal),
+      this.calculate(payloads, input, calculator, signal)
+    ])
+
+    if (result === null) {
+      return { baseline: null, simulated: null, fame }
+    }
+
+    if (features === null) {
+      const score = toCardScore(result)
+
+      return { baseline: score, simulated: score, fame }
+    }
+
+    // 옛 엔진은 반영하지 못하는 변경을 빼고 계산한 점수를 바꾼 점수로 낼 수 있다.
+    if (!supportsSimulation(result.versions.package, features)) {
+      return { baseline: null, simulated: null, fame }
+    }
+
+    const simulated = toSimulatedCardScore(result)
+
+    if (simulated === null) {
+      return { baseline: null, simulated: null, fame }
+    }
+
+    const baseline = toCardScore(result)
+
+    return { baseline, simulated, fame }
+  }
+
+  private async fameOf(
+    identity: CharacterIdentity,
+    input: ScoreEngineInput,
+    cardNames: ReadonlyMap<string, string>,
+    signal: AbortSignal
+  ): Promise<EquipmentSimulationFame> {
+    const { simulation, ...worn } = input
+    const baseline = wornFame(worn)
+
+    if (simulation === undefined) {
+      return { baseline, simulated: baseline }
+    }
+
+    const applied = await this.withOathItems(appliedSimulation(worn, simulation), signal)
+    const wornCardFames = await this.wornCardFames(identity, applied, cardNames)
+    const cardFameOf: CardFameOf = (slotId, enchant, cardName) =>
+      enchantCardFame(this.cards, slotId, enchant, cardName)
+
+    const simulated = simulatedFame(applied, cardFameOf, cardNames, wornCardFames)
+
+    return { baseline, simulated }
+  }
+
+  /** 점수 계산은 서약 아이템 상세를 쓰지 않아, 명성을 읽을 바꾼 서약 아이템 상세를 따로 받는다. 받지 못하면 그 명성만 정하지 못한다. */
+  private async withOathItems(
+    applied: AppliedSimulation,
+    signal: AbortSignal
+  ): Promise<AppliedSimulation> {
+    const itemIds = missingOathItemIds(applied)
+
+    if (itemIds.length === 0) {
+      return applied
+    }
+
+    const loaded = await this.loadItemDetails(itemIds, signal).catch(() => new Map())
+    const items: Record<string, CharacterPayload> = { ...applied.worn.items }
+
+    for (const itemId of itemIds) {
+      const data = loaded.get(itemId)?.data
+
+      if (data != null) {
+        items[itemId] = data
+      }
+    }
+
+    return { ...applied, worn: { ...applied.worn, items } }
+  }
+
+  /** 바꾼 부위의 착용 카드를 마법부여만으로 정하지 못하면 캐릭터 이력으로 정한다. 정하지 못한 부위는 빠진다. */
+  private async wornCardFames(
+    identity: CharacterIdentity,
+    applied: AppliedSimulation,
+    cardNames: ReadonlyMap<string, string>
+  ): Promise<Map<string, number>> {
+    const ambiguous = ambiguousWornCards(this.cards, applied, cardNames)
+    const fames = new Map<string, number>()
+
+    if (ambiguous.size === 0) {
+      return fames
+    }
+
+    // 명성은 점수에 딸린 값이라 이력을 읽지 못하면 그 부위만 정하지 못한 것으로 두고 점수는 그대로 낸다.
+    const rows = await this.loadSectionHistory(identity, CARD_HISTORY_SECTIONS).catch(() => [])
+
+    for (const [slotId, enchant] of ambiguous) {
+      const fame = wornCardFameFromHistory(this.cards, rows, slotId, enchant)
+
+      if (fame !== null) {
+        fames.set(slotId, fame)
+      }
+    }
+
+    return fames
+  }
+
+  private async build(
+    { payloads, role, items }: CharacterScoreSource,
+    request: EquipmentSimulationRequest,
+    signal: AbortSignal
+  ): Promise<BuiltSimulation | null> {
     const itemEdits = editEquipmentItems(
       payloads.equipment,
       request.equipment,
@@ -145,7 +312,7 @@ export class EquipmentSimulationService {
       avatarMainStat = await this.characterMainStat(payloads, input, calculator, signal)
 
       if (avatarMainStat === null) {
-        return noScores
+        return null
       }
     }
 
@@ -186,15 +353,9 @@ export class EquipmentSimulationService {
       !features.switchingEquipment &&
       !editsAvatar
     ) {
-      const result = await this.calculate(payloads, input, calculator, signal)
+      const cardNames = new Map<string, string>()
 
-      if (result === null) {
-        return noScores
-      }
-
-      const score = toCardScore(result)
-
-      return { baseline: score, simulated: score }
+      return { payloads, input, calculator, features: null, cardNames }
     }
 
     const details = await this.itemDetails(
@@ -208,7 +369,7 @@ export class EquipmentSimulationService {
     )
 
     if (details === null) {
-      return noScores
+      return null
     }
 
     let mainStat: ScoreMainStat | null = null
@@ -217,7 +378,7 @@ export class EquipmentSimulationService {
       mainStat = await this.characterMainStat(payloads, input, calculator, signal)
 
       if (mainStat === null) {
-        return noScores
+        return null
       }
     }
 
@@ -238,26 +399,9 @@ export class EquipmentSimulationService {
     const detailItems = Object.fromEntries(details)
     const engineItems = { ...input.items, ...detailItems }
     const simulationInput = { ...input, items: engineItems, simulation }
-    const result = await this.calculate(payloads, simulationInput, calculator, signal)
+    const cardNames = chosenCardNames(edits, mainStat)
 
-    if (result === null) {
-      return noScores
-    }
-
-    // 옛 엔진은 반영하지 못하는 변경을 빼고 계산한 점수를 바꾼 점수로 낼 수 있다.
-    if (!supportsSimulation(result.versions.package, features)) {
-      return noScores
-    }
-
-    const simulated = toSimulatedCardScore(result)
-
-    if (simulated === null) {
-      return noScores
-    }
-
-    const baseline = toCardScore(result)
-
-    return { baseline, simulated }
+    return { payloads, input: simulationInput, calculator, features, cardNames }
   }
 
   /** 새 아이템의 상세를 하나라도 받지 못하면 null이다. */

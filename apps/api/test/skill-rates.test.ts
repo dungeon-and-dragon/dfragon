@@ -137,14 +137,23 @@ async function listen(t: TestContext, options: Partial<ApiHttpAppOptions>) {
   return await app.getUrl()
 }
 
-async function skillRates(origin: string, characterId: string) {
-  const response = await fetch(new URL(`/characters/siroco/${characterId}/skill-rates`, origin))
-  const body = await response.json()
+const NO_CHANGES = { equipment: [] }
 
-  return { status: response.status, body }
+async function skillRates(origin: string, characterId: string, body: unknown = NO_CHANGES) {
+  const response = await fetch(new URL(`/characters/siroco/${characterId}/skill-rates`, origin), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+
+  const responseBody = await response.json()
+
+  return { status: response.status, body: responseBody }
 }
 
-test('모듈이 스킬 둘을 요구하면 Neople 스킬 상세를 둘 받아 캐릭터 원문과 함께 넘기고, 모듈의 표를 그대로 응답한다', async (t) => {
+const UNCHANGED = { baseline: RATES, simulated: RATES }
+
+test('바꾼 것이 없으면 Neople 스킬 상세를 받아 캐릭터 원문으로 한 번 계산하고, 그 표를 지금과 바꾼 뒤 표로 응답한다', async (t) => {
   const { original, details, jobId, jobGrowId } = dealer()
   const neople = neopleSkills()
   const calculator = skillModule([FIRST_SKILL, SECOND_SKILL])
@@ -155,7 +164,7 @@ test('모듈이 스킬 둘을 요구하면 Neople 스킬 상세를 둘 받아 �
 
   const response = await skillRates(origin, 'first')
 
-  assert.deepEqual(response, { status: 200, body: { skillRates: RATES } })
+  assert.deepEqual(response, { status: 200, body: { skillRates: UNCHANGED } })
   assert.deepEqual(neople.requested.toSorted(), [FIRST_SKILL, SECOND_SKILL].toSorted())
   assert.deepEqual(calculator.jobs, [{ jobId, jobGrowId }])
   assert.equal(calculator.inputs.length, 1)
@@ -180,7 +189,7 @@ test('같은 전직의 다른 캐릭터를 요청하면 보관한 스킬 상세�
   await skillRates(origin, 'first')
   const response = await skillRates(origin, 'second')
 
-  assert.deepEqual(response, { status: 200, body: { skillRates: RATES } })
+  assert.deepEqual(response, { status: 200, body: { skillRates: UNCHANGED } })
   assert.equal(neople.requested.length, 2)
   assert.deepEqual(calculator.inputs[1]?.skills, calculator.inputs[0]?.skills)
 })
@@ -272,6 +281,155 @@ test('캐릭터를 찾지 못하면 상세 조회와 같은 실패 응답이다'
   assert.deepEqual(calculator.jobs, [])
 })
 
+// 서약 결정 여덟 개를 조율 3단계로 올리면 결정마다 30점씩 서약 세트 포인트가 늘어 865점(레어 Ⅱ)이 1105점(레어 Ⅴ)이 된다.
+// 장비 세트는 그대로 1945점에 서약에서 605점을 끌어와 태초다.
+const TUNED_CRYSTALS = {
+  equipment: [],
+  oath: [0, 1, 2, 3, 4, 5, 6, 7].map((slotNo) => ({ slotNo, tune: 3 }))
+}
+
+function oathOf(character: SkillRatesInput['character']) {
+  return (
+    character.oath as { oath: { crystal: { slotNo: number; tune: unknown }[]; setInfo: unknown } }
+  ).oath
+}
+
+test('장비를 바꾸면 바꾼 캐릭터를 실제 착용 캐릭터와 함께 한 번 더 계산해 바꾼 뒤 표로 응답한다', async (t) => {
+  const { original, details } = dealer()
+  const neople = neopleSkills()
+  const simulatedRates: SkillRates = { ...RATES, rows: RATES.rows.slice(1) }
+  const inputs: SkillRatesInput[] = []
+  const module: SkillRatesModule = {
+    requirements: async (job) => ({ jobId: job.jobId, skillIds: [FIRST_SKILL] }),
+    calculate: async (input) => {
+      inputs.push(input)
+
+      if (input.worn === undefined) {
+        return RATES
+      }
+
+      return simulatedRates
+    }
+  }
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module }
+  })
+
+  const response = await skillRates(origin, 'first', TUNED_CRYSTALS)
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { baseline: RATES, simulated: simulatedRates } }
+  })
+  assert.equal(inputs.length, 2)
+  const simulated = inputs.find((input) => input.worn !== undefined)
+  assert.ok(simulated)
+  assert.deepEqual(simulated.worn, original)
+  const oath = oathOf(simulated.character)
+  assert.deepEqual(
+    oath.crystal.filter(({ slotNo }) => slotNo < 8).map(({ tune }) => tune),
+    Array.from({ length: 8 }, () => ({ level: 3, setPoint: 115 }))
+  )
+  assert.equal((oath.setInfo as { setRarityName: string }).setRarityName, '레어 Ⅴ')
+  const equipment = simulated.character.equipment as {
+    setItemInfo: { setItemRarityName: string }[]
+  }
+  assert.deepEqual(
+    equipment.setItemInfo.map(({ setItemRarityName }) => setItemRarityName),
+    ['태초']
+  )
+})
+
+test('착용 무기가 없어 지금 표가 없어도 바꾼 장비로 계산해 바꾼 뒤 표만 응답한다', async (t) => {
+  const { details } = dealer()
+  const neople = neopleSkills()
+  const module: SkillRatesModule = {
+    requirements: async (job) => ({ jobId: job.jobId, skillIds: [FIRST_SKILL] }),
+    calculate: async (input) => {
+      if (input.worn === undefined) {
+        return null
+      }
+
+      return RATES
+    }
+  }
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module }
+  })
+
+  const response = await skillRates(origin, 'first', TUNED_CRYSTALS)
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { baseline: null, simulated: RATES } }
+  })
+})
+
+test('GET은 바꾼 값 없이 지금 표만 skillRates로 응답한다', async (t) => {
+  const { original, details } = dealer()
+  const neople = neopleSkills()
+  const calculator = skillModule([FIRST_SKILL])
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+  })
+
+  const response = await fetch(new URL('/characters/siroco/first/skill-rates', origin))
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { skillRates: RATES })
+  assert.deepEqual(
+    calculator.inputs.map(({ character }) => character),
+    [original]
+  )
+})
+
+test('바꾼 캐릭터를 계산하지 못하면 지금 표만 응답한다', async (t) => {
+  const { details } = dealer()
+  const neople = neopleSkills()
+  const module: SkillRatesModule = {
+    requirements: async (job) => ({ jobId: job.jobId, skillIds: [FIRST_SKILL] }),
+    calculate: async (input) => {
+      if (input.worn === undefined) {
+        return RATES
+      }
+
+      return null
+    }
+  }
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module }
+  })
+
+  const response = await skillRates(origin, 'first', TUNED_CRYSTALS)
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { baseline: RATES, simulated: null } }
+  })
+})
+
+test('장비 시뮬레이터가 받지 않는 본문은 400 INVALID_SIMULATION_REQUEST다', async (t) => {
+  const { details } = dealer()
+  const neople = neopleSkills()
+  const calculator = skillModule([FIRST_SKILL])
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+  })
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    oath: [{ slotNo: 0, tune: 9 }]
+  })
+
+  assert.equal(response.status, 400)
+  assert.equal(response.body.error.code, 'INVALID_SIMULATION_REQUEST')
+})
+
 const MODULE_INPUT = Symbol.for('dfragon.test.skillRatesModuleInput')
 
 // 합성 모듈이다. 받은 입력을 globalThis에 남기고, version은 build-info.json과 다른 값으로 돌려준다.
@@ -316,9 +474,10 @@ test('모듈 디렉터리를 가리키면 그 모듈의 표를 응답하고, ver
 
   const response = await skillRates(origin, 'first')
 
+  const rates = { version: '0.2.0', weapon: '광검', rows: RATES.rows.slice(0, 1) }
   assert.deepEqual(response, {
     status: 200,
-    body: { skillRates: { version: '0.2.0', weapon: '광검', rows: RATES.rows.slice(0, 1) } }
+    body: { skillRates: { baseline: rates, simulated: rates } }
   })
   assert.deepEqual(neople.requested, [FIRST_SKILL])
   const { items, ...payloads } = original
@@ -327,6 +486,31 @@ test('모듈 디렉터리를 가리키면 그 모듈의 표를 응답하고, ver
     items,
     skills: { [FIRST_SKILL]: { jobId, skillId: FIRST_SKILL, name: `스킬 ${FIRST_SKILL}` } }
   })
+})
+
+test('장비를 바꾸면 모듈에 바꾼 캐릭터와 실제 착용 캐릭터를 payloads, items로 나눠 넘긴다', async (t) => {
+  const { original, details } = dealer()
+  const neople = neopleSkills()
+  const directory = await moduleDirectory(t, {
+    'index.js': SYNTHETIC_MODULE,
+    'build-info.json': JSON.stringify(SYNTHETIC_BUILD_INFO)
+  })
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, moduleDirectory: directory }
+  })
+
+  const response = await skillRates(origin, 'first', TUNED_CRYSTALS)
+
+  assert.equal(response.status, 200)
+  const input = (globalThis as Record<symbol, unknown>)[MODULE_INPUT] as {
+    payloads: SkillRatesInput['character']
+    worn: unknown
+  }
+  const { items, ...payloads } = original
+  assert.deepEqual(input.worn, { payloads, items })
+  assert.equal('simulation' in input.payloads, false)
+  assert.notDeepEqual(input.payloads.oath, payloads.oath)
 })
 
 test('모듈 디렉터리에 index.js가 없으면 진단 code를 남기고 Neople 스킬 요청 없이 skillRates가 null이다', async (t) => {

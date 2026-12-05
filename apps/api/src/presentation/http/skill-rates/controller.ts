@@ -1,28 +1,58 @@
 import { type AccessLogEnv, createFailureHandler } from '@dfragon/http-server'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import type { SkillRatesService } from '#application/skill-rates/index.js'
-import type { SkillRates } from '#domain/skill-rates/index.js'
-import { characterFailureResponse } from '#presentation/http/character-failures.js'
+import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
+import type { SkillRates, SkillRatesSimulation } from '#domain/skill-rates/index.js'
 import { respondUnlessDisconnected } from '#presentation/http/disconnected-request.js'
+import {
+  equipmentSimulationFailureResponse,
+  parseSimulationRequest,
+  SIMULATION_BODY_LIMIT_BYTES
+} from '#presentation/http/equipment-simulation/index.js'
 
 export interface SkillRatesResponse {
   skillRates: SkillRates | null
 }
+
+export interface SkillRatesSimulationResponse {
+  skillRates: SkillRatesSimulation | null
+}
+
+const limitBody = bodyLimit({
+  maxSize: SIMULATION_BODY_LIMIT_BYTES,
+  onError: () => {
+    throw new EquipmentSimulationFailure('request')
+  }
+})
 
 export class SkillRatesController {
   constructor(private readonly service: SkillRatesService) {}
 
   routes(): Hono<AccessLogEnv> {
     const routes = new Hono<AccessLogEnv>()
-    routes.onError(createFailureHandler(characterFailureResponse))
+    routes.onError(createFailureHandler(equipmentSimulationFailureResponse))
 
+    // 장비 변경값 없이 지금 표만 받는 옛 웹과 열린 탭이 API를 먼저 배포한 뒤에도 표를 받게 GET을 남긴다.
     routes.get('/:serverId/:characterId/skill-rates', async (c) => {
       const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
 
       return respondUnlessDisconnected(c, async (signal) => {
         const skillRates = await this.service.rates(identity, signal)
         const response: SkillRatesResponse = { skillRates }
+
+        return c.json(response)
+      })
+    })
+
+    routes.post('/:serverId/:characterId/skill-rates', limitBody, async (c) => {
+      const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
+      const request = parseSimulationRequest(await c.req.text())
+
+      return respondUnlessDisconnected(c, async (signal) => {
+        const skillRates = await this.service.simulate(identity, request, signal)
+        const response: SkillRatesSimulationResponse = { skillRates }
 
         return c.json(response)
       })

@@ -51,20 +51,24 @@ export const simulatorStoryHandlers = {
     simulatorHandlers(detail, (body) => syntheticSimulation(detail, body)),
   skipped: (detail: CharacterDetailView) =>
     simulatorHandlers(detail, (body) => {
-      const { baseline, simulated } = syntheticSimulation(detail, body)
+      const { baseline, simulated, fame } = syntheticSimulation(detail, body)
 
       if (body.equipment.length === 0) {
-        return { baseline, simulated }
+        return { baseline, simulated, fame }
       }
 
       const skipped = { kind: 'simulation', message: '지원하지 않는 변경' }
       const calculator = calculatorOf(detail)
       const skippedScore = simulationScore(calculator, { value: null, skipped })
 
-      return { baseline, simulated: skippedScore }
+      return { baseline, simulated: skippedScore, fame }
     }),
   noEngine: (detail: CharacterDetailView) =>
-    simulatorHandlers(detail, () => ({ baseline: null, simulated: null })),
+    simulatorHandlers(detail, () => ({
+      baseline: null,
+      simulated: null,
+      fame: { baseline: null, simulated: null }
+    })),
   loading: (detail: CharacterDetailView) => [
     http.get(characterUrl(identityOf(detail)), loadingResponse)
   ]

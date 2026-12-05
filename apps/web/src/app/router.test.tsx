@@ -27,7 +27,7 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import { fameRankingHandlers } from '#entities/ranking/api/fame-ranking.handlers'
 import { labItemsHandlers } from '#pages/lab/api/lab-items.handlers'
 import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-options.handlers'
-import { skillRatesHandlers } from '#pages/character-skill-rates/api/skill-rates.handlers'
+import { skillRatesHandlers } from '#pages/character-simulator/api/skill-rates.handlers'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
 import { patchSkillVisibilityHandler } from '#pages/stats/api/skill-patch.handlers'
@@ -36,6 +36,8 @@ import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
+
+const NO_FAME = { baseline: null, simulated: null }
 
 vi.mock('#features/capture-search/lib/browser-png', () => ({
   decodeBrowserImage: vi.fn(),
@@ -598,7 +600,7 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시�
   serveDetail()
   server.use(
     http.post(`${DETAIL_URL}/simulation`, () =>
-      HttpResponse.json({ baseline: null, simulated: null })
+      HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
     ),
     ...enchantOptionsHandlers.options()
   )
@@ -629,7 +631,12 @@ it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', as
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('스킬 퍼쿨'))
-  await vi.waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(3))
+  await vi.waitFor(() => {
+    const panel = [...container.querySelectorAll('main section')].find(
+      (section) => section.querySelector('h2')?.textContent === '스킬 퍼쿨'
+    )
+    expect(panel?.querySelectorAll('tbody tr')).toHaveLength(3)
+  })
   expect(document.title).toBe('스킬 퍼쿨 - DFragon')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })

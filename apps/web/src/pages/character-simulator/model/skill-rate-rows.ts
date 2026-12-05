@@ -1,10 +1,16 @@
 import type { LearnableSkillArt, SkillIconImage, SkillSpCost } from '#entities/catalog'
-import type { SkillRateRow } from '#pages/character-skill-rates/api/useSkillRates'
+import type { SkillRateRow } from '#pages/character-simulator/api/useSkillRatesSimulation'
 
 export type SkillRateTableRow = SkillRateRow &
-  Readonly<{ icon: SkillIconImage | null; spSpent: number | null; spEfficiency: number | null }>
+  Readonly<{
+    icon: SkillIconImage | null
+    spSpent: number | null
+    spEfficiency: number | null
+    /** 지금 장비의 퍼쿨에 대한 바꾼 장비의 퍼쿨 비율에서 1을 뺀 값이고, 어느 쪽이든 퍼쿨이 없으면 null이다. */
+    perCooldownChange: number | null
+  }>
 
-export type SkillRateSort = 'requiredLevel' | 'coefficient' | 'perCooldown' | 'spEfficiency'
+export type SkillRateSort = 'perCooldown' | 'perCooldownChange' | 'spEfficiency'
 
 export type ValueTone = 'high' | 'low'
 
@@ -37,17 +43,29 @@ function spEfficiencyOf(perCooldown: number | null, spSpent: number | null): num
   return perCooldown / spSpent
 }
 
+function changeOf(perCooldown: number | null, baseline: number | null | undefined): number | null {
+  if (perCooldown === null || baseline == null || baseline === 0) {
+    return null
+  }
+
+  return perCooldown / baseline - 1
+}
+
 export function skillRateTableRowsOf(
   rows: readonly SkillRateRow[],
+  baselineRows: readonly SkillRateRow[],
   artOf: (skillName: string) => LearnableSkillArt | null
 ): SkillRateTableRow[] {
+  const baselines = new Map(baselineRows.map((row) => [row.skillId, row.perCooldown]))
+
   return rows.map((row) => {
     const art = artOf(row.name)
     const spSpent = art?.sp != null ? spSpentOf(art.sp, row.learnedLevel) : null
     const spEfficiency = spEfficiencyOf(row.perCooldown, spSpent)
     const icon = art?.icon ?? null
+    const perCooldownChange = changeOf(row.perCooldown, baselines.get(row.skillId))
 
-    return { ...row, icon, spSpent, spEfficiency }
+    return { ...row, icon, spSpent, spEfficiency, perCooldownChange }
   })
 }
 
@@ -55,10 +73,6 @@ export function sortSkillRateRows(
   rows: readonly SkillRateTableRow[],
   sort: SkillRateSort
 ): SkillRateTableRow[] {
-  if (sort === 'requiredLevel') {
-    return rows.toSorted((left, right) => left.requiredLevel - right.requiredLevel)
-  }
-
   return rows.toSorted((left, right) => {
     const leftValue = left[sort]
     const rightValue = right[sort]

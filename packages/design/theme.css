@@ -235,6 +235,8 @@
   --container-page: 1080px;
   /* 운영 화면 상자의 폭 */
   --container-page-wide: 1200px;
+  /* 장비 시뮬레이터 옆에 스킬 퍼쿨을 두는 웹 화면 상자의 폭 */
+  --container-page-split: 1440px;
 
   /* 배지, 태그 */
   --radius-badge: 2px;

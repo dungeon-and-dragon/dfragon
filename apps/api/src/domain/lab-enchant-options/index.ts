@@ -7,6 +7,7 @@ export {
 export type {
   DigestOptionKey,
   LabEnchantCardPrice,
+  LabEnchantMember,
   LabEnchantOption,
   LabEnchantSlot,
   LabEnchantSource,

@@ -2,7 +2,9 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ReportCode } from '@dfragon/http-server'
+import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import { z } from 'zod'
+import type { EnchantCardRow } from '#domain/equipment-simulation/index.js'
 import type { SkillRatesModule } from '#application/skill-rates/ports.js'
 import { unsupportedSkillRatesModule } from '#application/skill-rates/index.js'
 
@@ -35,6 +37,13 @@ const skillRateRow = z.object({
 
 const calculated = z.object({ weapon: z.string(), rows: z.array(skillRateRow) }).nullable()
 
+// 모듈은 Neople 섹션 응답(payloads)과 아이템 상세(items)를 따로 받는다.
+function moduleCharacter(character: ScoreEngineInput) {
+  const { items, simulation: _simulation, ...payloads } = character
+
+  return { payloads, items }
+}
+
 async function readModule(directory: string, report: ReportCode): Promise<SkillRatesModule> {
   const infoText = await readFile(join(directory, 'build-info.json'), 'utf8')
   const { version } = buildInfo.parse(JSON.parse(infoText))
@@ -54,9 +63,11 @@ async function readModule(directory: string, report: ReportCode): Promise<SkillR
 
   return {
     requirements: async (job) => requirements.parse(module.requirements(job)),
-    calculate: async ({ character, skills }) => {
-      const { items, ...payloads } = character
-      const rates = calculateRates({ payloads, items, skills })
+    calculate: async ({ character, skills, worn }) => {
+      const characterInput = moduleCharacter(character)
+      const wornCharacter = worn !== undefined ? moduleCharacter(worn) : undefined
+      const wornField = wornCharacter !== undefined ? { worn: wornCharacter } : {}
+      const rates = calculateRates({ ...characterInput, skills, ...wornField })
 
       if (rates === null) {
         return null
@@ -67,6 +78,46 @@ async function readModule(directory: string, report: ReportCode): Promise<SkillR
       return { version, ...rates }
     }
   }
+}
+
+const enchantCardRows = z.array(
+  z.object({
+    name: z.string().nullable(),
+    slots: z.array(z.string()),
+    status: z.array(z.object({ name: z.string(), value: z.union([z.string(), z.number()]) })),
+    skillLevels: z.array(z.number()),
+    fame: z.number().nullable()
+  })
+)
+
+const enchantCardExports = z.object({ enchantCardFames: enchantCardRows.default([]) })
+
+/** 스킬 계산 모듈이 함께 주는 마법부여 카드 명성 표다. 모듈이 없거나 표를 주지 않으면 빈 표이고, 표 모양이 틀리면 진단을 남기고 빈 표다. */
+export async function loadEnchantCardRows(
+  directory: string | null,
+  report: ReportCode
+): Promise<readonly EnchantCardRow[]> {
+  if (directory === null) {
+    return []
+  }
+
+  const indexUrl = pathToFileURL(join(directory, 'index.js'))
+  // 모듈을 읽지 못한 것은 스킬 계산 모듈을 읽을 때 이미 진단을 남긴다.
+  const loaded: unknown = await import(indexUrl.href).catch(() => null)
+
+  if (loaded === null) {
+    return []
+  }
+
+  const parsed = enchantCardExports.safeParse(loaded)
+
+  if (!parsed.success) {
+    report('SKILL_RATES_MODULE_UNAVAILABLE')
+
+    return []
+  }
+
+  return parsed.data.enchantCardFames
 }
 
 export async function loadSkillRatesModule(

@@ -91,6 +91,11 @@ export class CharacterHistoryService {
     return { ...details, freshness, card }
   }
 
+  /** 고른 섹션의 이력 행을 시각 순서로 읽는다. */
+  readSections(character: CharacterIdentity, sections: readonly string[]) {
+    return this.repository.readSections(character, sections)
+  }
+
   /** 가장 최근에 저장한 장비 섹션 원문이고, 없으면 null이다. Neople을 부르지 않는다. */
   async readEquipment(character: CharacterIdentity): Promise<CharacterPayload | null> {
     const stored = await this.repository.readSections(character, ['equipment'])

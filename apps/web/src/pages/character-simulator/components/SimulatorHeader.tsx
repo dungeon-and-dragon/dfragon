@@ -23,7 +23,7 @@ export function SimulatorHeader({
   return (
     <CharacterPageHeader title={title} detail={detail}>
       <ScorePanel role={detail.card?.role ?? null} result={simulation} />
-      <FameStat fame={detail.character.fame} />
+      <FameStat fame={detail.character.fame} simulation={simulation} />
       <Button size="sm" disabled={!changed} onClick={onReset}>
         초기화
       </Button>
@@ -31,13 +31,57 @@ export function SimulatorHeader({
   )
 }
 
-// 시뮬레이션은 명성을 다시 계산하지 않으므로 캐릭터의 지금 명성만 보인다.
-function FameStat({ fame }: { fame: number | null }): React.JSX.Element {
+const signedInteger = new Intl.NumberFormat('ko-KR', { signDisplay: 'exceptZero' })
+
+function differenceTone(difference: number): string {
+  if (difference > 0) {
+    return 'text-fg-success'
+  }
+
+  return 'text-fg-danger'
+}
+
+function FameStat({
+  fame,
+  simulation
+}: {
+  fame: number | null
+  simulation: EquipmentSimulationResult
+}): React.JSX.Element {
+  if (simulation.status !== 'success' || simulation.simulation.fame === undefined) {
+    return <FameValue fame={fame} difference={null} />
+  }
+
+  const { baseline, simulated } = simulation.simulation.fame
+
+  if (simulated === null) {
+    return <FameValue fame={null} difference={null} />
+  }
+
+  const difference = baseline !== null ? simulated - baseline : null
+
+  return <FameValue fame={simulated} difference={difference} />
+}
+
+function FameValue({
+  fame,
+  difference
+}: {
+  fame: number | null
+  difference: number | null
+}): React.JSX.Element {
   return (
     <div className="stat min-w-0 max-sm:[&_.stat-value]:text-sm">
       <span className="stat-label">명성</span>
       {fame != null ? (
-        <span className="stat-value text-game-fame">{integer.format(fame)}</span>
+        <span className="flex items-baseline gap-2">
+          <span className="stat-value text-game-fame">{integer.format(fame)}</span>
+          {difference !== null && difference !== 0 && (
+            <span className={`text-sm tabular-nums ${differenceTone(difference)}`}>
+              {signedInteger.format(difference)}
+            </span>
+          )}
+        </span>
       ) : (
         <span className="stat-value text-fg-subtle">{MISSING_VALUE}</span>
       )}

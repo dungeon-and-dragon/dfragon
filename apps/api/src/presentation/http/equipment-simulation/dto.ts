@@ -9,6 +9,9 @@ import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.j
 
 const POTENCY_LIMIT = 100
 
+// 12부위를 모두 바꾼 요청도 항목마다 100바이트 남짓이라, 운영 app과 같은 상한으로 넉넉히 둔다.
+export const SIMULATION_BODY_LIMIT_BYTES = 16 * 1024
+
 const equipmentChange = z.strictObject({
   slotId: z.enum(ENCHANT_GRADE_SLOTS),
   reinforce: z.int().min(0),
