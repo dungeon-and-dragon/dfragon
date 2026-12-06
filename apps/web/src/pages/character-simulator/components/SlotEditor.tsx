@@ -15,6 +15,7 @@ import {
   type SimulatorSlot,
   type SimulatorSlotItem,
   type SlotDraft,
+  selectableEquipmentSetsOf,
   slotItemChoiceOf,
   type WeaponTypeChoice,
   tuneLimitOf,
@@ -161,7 +162,7 @@ function EquipmentSetEditor({
   changes: SimulatorChanges
   actions: SlotEditorActions
 }): React.JSX.Element {
-  const options = equipmentSet.sets.map(({ setItemId, setItemName }) => ({
+  const options = selectableEquipmentSetsOf(equipmentSet).map(({ setItemId, setItemName }) => ({
     id: setItemId,
     name: setItemName
   }))

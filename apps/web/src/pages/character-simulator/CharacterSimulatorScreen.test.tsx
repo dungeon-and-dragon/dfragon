@@ -1512,7 +1512,11 @@ it('장비 세트 줄을 고르면 주 세트가 선택된 세트 선택을 열�
 
   await choose('세트')
 
-  expect(buttonNames('장비 세트')).toEqual(equipmentSets().map(({ setItemName }) => setItemName))
+  expect(buttonNames('장비 세트')).toEqual(
+    equipmentSets()
+      .map(({ setItemName }) => setItemName)
+      .filter((name) => name !== '차원 속의 이야기 세트')
+  )
   expect(pressedIn('장비 세트')).toBe('소울 페어리 세트')
 
   await press('장비 세트', '그림자에 숨은 죽음 세트')
