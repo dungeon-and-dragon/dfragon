@@ -1,6 +1,7 @@
 export { simulatedCharacter } from './simulated-character.js'
-export { skillRatesJobOf } from './skill-rates.js'
+export { jobSkillsOf, skillRatesJobOf } from './skill-rates.js'
 export type {
+  JobSkill,
   SkillRateRow,
   SkillRates,
   SkillRatesJob,
