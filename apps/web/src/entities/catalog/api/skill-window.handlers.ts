@@ -23,7 +23,12 @@ export function skillWindowHandlers(catalogs: readonly SkillWindowCatalog[]) {
         return { jobId: job.jobId, jobName: job.jobName, file }
       })
 
-      return HttpResponse.json({ version: 'fixture', marks: first.marks, jobs })
+      return HttpResponse.json({
+        version: 'fixture',
+        marks: first.marks,
+        jobs,
+        totalSp: first.totalSp
+      })
     }),
     ...catalogs.map(({ job }) =>
       http.get(skillWindowJobUrl(job.jobId), () => HttpResponse.json(job))

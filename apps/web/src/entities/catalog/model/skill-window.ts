@@ -18,6 +18,9 @@ const skillSchema = z.object({
   maxLevel: z.number().int(),
   sp: z.array(z.number().int().nonnegative()).nonempty().optional(),
   fixedLevel: z.literal(true).optional(),
+  prerequisites: z
+    .array(z.object({ skillId: z.number().int(), level: z.number().int().positive() }))
+    .optional(),
   icon: z.object({ x: z.number().int(), y: z.number().int() }),
   stage: z.boolean(),
   evolution: z.tuple([evolutionBranchSchema, evolutionBranchSchema]).optional(),
@@ -39,13 +42,15 @@ const advancementSchema = z.object({
   name: z.string(),
   awakeningNames: z.array(z.string()),
   slots: z.array(slotSchema),
-  baseLevels: z.record(z.string(), z.number().int().nonnegative()).optional()
+  baseLevels: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  levelCaps: z.record(z.string(), z.number().int().nonnegative()).optional()
 })
 
 export const skillWindowIndexSchema = z.object({
   version: z.string(),
   marks: marksSchema,
-  jobs: z.array(z.object({ jobId: z.string(), jobName: z.string(), file: z.string() }))
+  jobs: z.array(z.object({ jobId: z.string(), jobName: z.string(), file: z.string() })),
+  totalSp: z.number().int().positive().optional()
 })
 
 export const skillWindowJobSchema = z.object({
@@ -63,7 +68,12 @@ type CatalogSkill = SkillWindowJob['skills'][string]
 
 export type SkillMarks = z.infer<typeof marksSchema>
 
-export type SkillWindowCatalog = Readonly<{ marks: SkillMarks; job: SkillWindowJob }>
+// 옛 묶음에는 115레벨 총 SP가 없다.
+export type SkillWindowCatalog = Readonly<{
+  marks: SkillMarks
+  job: SkillWindowJob
+  totalSp?: number
+}>
 
 export type SkillStyle = NonNullable<NonNullable<CharacterDetailView['skillStyle']>['style']>
 export type LearnedSkill = SkillStyle['active'][number]
