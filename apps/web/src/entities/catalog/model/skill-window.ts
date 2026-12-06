@@ -21,6 +21,8 @@ const skillSchema = z.object({
   prerequisites: z
     .array(z.object({ skillId: z.number().int(), level: z.number().int().positive() }))
     .optional(),
+  linkedSource: z.number().int().optional(),
+  exclusiveWith: z.array(z.number().int()).optional(),
   icon: z.object({ x: z.number().int(), y: z.number().int() }),
   stage: z.boolean(),
   evolution: z.tuple([evolutionBranchSchema, evolutionBranchSchema]).optional(),

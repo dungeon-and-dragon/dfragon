@@ -15,6 +15,8 @@ export type SkillLevelingRule = Readonly<{
   sp: SkillSpCost
   levelCap: number
   prerequisites: readonly SkillPrerequisite[]
+  linkedSource: number | null
+  exclusiveWith: readonly number[]
 }>
 
 export type SkillLevelingRules = Readonly<{
@@ -25,7 +27,12 @@ export type SkillLevelingRules = Readonly<{
 // 스킬 창 데이터 묶음의 skillId별 SP로 찍은 레벨이다.
 export type SkillLevels = ReadonlyMap<number, number>
 
-export type SkillRaiseBlock = 'fixedLevel' | 'levelCap' | 'prerequisite' | 'notEnoughSp'
+export type SkillRaiseBlock =
+  | 'fixedLevel'
+  | 'levelCap'
+  | 'prerequisite'
+  | 'exclusive'
+  | 'notEnoughSp'
 
 export type SkillLowerBlock = 'fixedLevel' | 'baseLevel' | 'requiredByNext'
 
@@ -33,6 +40,7 @@ export type LeveledSkill = Readonly<{
   skillId: number
   name: string
   level: number
+  appliedLevel: number
   originalLevel: number
   baseLevel: number
   levelCap: number
@@ -49,6 +57,30 @@ export type SkillLeveling = Readonly<{
 export type SkillLevelAction = 'raise' | 'lower' | 'raiseToMax' | 'lowerToMin'
 
 const NO_SP_COST: readonly number[] = [0]
+
+// 연동 스킬은 SP로 0과 1만 찍고, 1레벨 이상이면 계산 레벨이 원천 스킬 레벨을 따른다.
+const LINKED_SKILL_SP_LEVEL = 1
+
+function linkedSourceOf(
+  skills: SkillWindowCatalog['job']['skills'],
+  linkedSource: number | undefined
+): number | null {
+  if (linkedSource === undefined || skills[linkedSource] === undefined) {
+    return null
+  }
+
+  return linkedSource
+}
+
+function levelCapOf(levelCap: number | undefined, linkedSource: number | null): number {
+  const cap = levelCap ?? 0
+
+  if (linkedSource === null) {
+    return cap
+  }
+
+  return Math.min(cap, LINKED_SKILL_SP_LEVEL)
+}
 
 // 묶음에 115레벨 총 SP나 전직의 습득 상한이 없으면 옛 판이라 찍기를 끈다(null).
 export function skillLevelingRulesOf(
@@ -86,30 +118,48 @@ export function skillLevelingRulesOf(
       fixedLevel: skill.fixedLevel === true
     }
 
-    const levelCap = levelCaps[key] ?? 0
+    const linkedSource = linkedSourceOf(job.skills, skill.linkedSource)
+    const levelCap = levelCapOf(levelCaps[key], linkedSource)
     const prerequisites = skill.prerequisites ?? []
-    skills.set(skillId, { skillId, name: skill.name, sp, levelCap, prerequisites })
+    const exclusiveWith = skill.exclusiveWith ?? []
+
+    skills.set(skillId, {
+      skillId,
+      name: skill.name,
+      sp,
+      levelCap,
+      prerequisites,
+      linkedSource,
+      exclusiveWith
+    })
   }
 
   return { totalSp, skills }
 }
 
 // 응답의 스킬 ID는 API ID라 이름으로 잇는다. 응답에 없는 스킬은 기본 레벨(없으면 0)로 둔다.
+// 응답은 연동 스킬에 원천 스킬과 같은 계산 레벨을 주므로(2026-12 운영 응답 대조), SP로 찍은 레벨로 되돌린다.
 export function originalSkillLevelsOf(rules: SkillLevelingRules, style: SkillStyle): SkillLevels {
   const levelByName = new Map(
     [...style.active, ...style.passive].map((skill) => [skill.name, skill.level])
   )
 
   return new Map(
-    [...rules.skills.values()].map(({ skillId, name, sp }) => [
-      skillId,
-      levelByName.get(name) ?? sp.baseLevel
-    ])
+    [...rules.skills.values()].map(({ skillId, name, sp, linkedSource }) => {
+      const level = levelByName.get(name) ?? sp.baseLevel
+
+      if (linkedSource === null) {
+        return [skillId, level]
+      }
+
+      return [skillId, Math.min(level, LINKED_SKILL_SP_LEVEL)]
+    })
   )
 }
 
 function originalLevelOf(original: SkillLevels, skillId: number, sp: SkillSpCost): number {
   const level = original.get(skillId)
+
   if (level === undefined) {
     return sp.baseLevel
   }
@@ -158,7 +208,7 @@ function remainingSpOf(rules: SkillLevelingRules, levels: SkillLevels): number {
 }
 
 function raiseBlockOf(
-  { skillId, sp, levelCap, prerequisites }: SkillLevelingRule,
+  { skillId, sp, levelCap, prerequisites, exclusiveWith }: SkillLevelingRule,
   levels: SkillLevels,
   remainingSp: number
 ): SkillRaiseBlock | null {
@@ -174,6 +224,10 @@ function raiseBlockOf(
 
   if (prerequisites.some((required) => levelOf(levels, required.skillId) < required.level)) {
     return 'prerequisite'
+  }
+
+  if (exclusiveWith.some((other) => levelOf(levels, other) >= 1)) {
+    return 'exclusive'
   }
 
   const nextLevelSp = spSpentOf(sp, level + 1) - spSpentOf(sp, level)
@@ -208,6 +262,16 @@ function levelRequiredByNextOf(
   return required
 }
 
+function appliedLevelOf({ skillId, linkedSource }: SkillLevelingRule, levels: SkillLevels): number {
+  const level = levelOf(levels, skillId)
+
+  if (linkedSource === null || level < 1) {
+    return level
+  }
+
+  return levelOf(levels, linkedSource)
+}
+
 function lowerBlockOf(
   rules: SkillLevelingRules,
   { skillId, sp }: SkillLevelingRule,
@@ -240,6 +304,7 @@ export function skillLevelingOf(
   const skills = new Map(
     [...rules.skills.values()].map((rule): [number, LeveledSkill] => {
       const level = levelOf(levels, rule.skillId)
+      const appliedLevel = appliedLevelOf(rule, levels)
       const originalLevel = originalLevelOf(original, rule.skillId, rule.sp)
       const raiseBlock = raiseBlockOf(rule, levels, remainingSp)
       const lowerBlock = lowerBlockOf(rules, rule, levels)
@@ -250,6 +315,7 @@ export function skillLevelingOf(
           skillId: rule.skillId,
           name: rule.name,
           level,
+          appliedLevel,
           originalLevel,
           baseLevel: rule.sp.baseLevel,
           levelCap: rule.levelCap,
