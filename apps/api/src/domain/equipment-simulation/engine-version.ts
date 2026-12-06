@@ -17,6 +17,8 @@ const INFERRED_OATH_SET_ENGINE_VERSION: EngineVersion = [0, 15, 0]
 const ADDED_SLOT_ENGINE_VERSION: EngineVersion = [0, 16, 0]
 // 0.17.0부터 원본에 없는 서약 본체와 결정 칸을 더할 수 있다.
 const ADDED_OATH_ENGINE_VERSION: EngineVersion = [0, 17, 0]
+// 0.17.4까지는 착용 무기와 종류가 다른 무기로 바꾸면 교체를 건너뛴다.
+const WEAPON_TYPE_ENGINE_VERSION: EngineVersion = [0, 18, 0]
 const ENGINE_VERSION_PATTERN = /(\d+)\.(\d+)\.(\d+)/
 
 export interface SimulationFeatures {
@@ -29,6 +31,8 @@ export interface SimulationFeatures {
   readonly weaponTune: boolean
   /** 무기 아이템과 해방 수치 변경 */
   readonly weaponItem: boolean
+  /** 착용 무기를 다른 무기 종류의 아이템으로 바꿈 */
+  readonly weaponType: boolean
   /** 비어 있는 장비, 칭호, 크리쳐, 오라 부위에 아이템을 더함 */
   readonly addedSlots: boolean
   /** 서약이 없거나 비어 있는 결정 칸에 아이템을 더함 */
@@ -102,6 +106,10 @@ function minimumVersions(features: SimulationFeatures): EngineVersion[] {
 
   if (features.weaponItem) {
     minimums.push(WEAPON_ITEM_ENGINE_VERSION)
+  }
+
+  if (features.weaponType) {
+    minimums.push(WEAPON_TYPE_ENGINE_VERSION)
   }
 
   if (features.switchingEquipment) {

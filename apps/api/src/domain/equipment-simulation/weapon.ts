@@ -33,6 +33,8 @@ export interface WeaponEdit {
   readonly original: CharacterPayload | null
   /** null이면 착용한 아이템을 그대로 둔다. */
   readonly item: EquipmentVariantItem | null
+  /** 착용 무기와 다른 종류의 아이템으로 바꾸면 true다. 무기를 더할 때는 false다. */
+  readonly changesType: boolean
   readonly tune: number
   /** 해방 계열이 아니면 null이다. */
   readonly release: number | null
@@ -118,6 +120,14 @@ function chosenVariant(
   return variantOfTypes(types, variantId)
 }
 
+function isVariantOfType(variant: WeaponVariant, itemTypeDetail: unknown): boolean {
+  if (typeof itemTypeDetail !== 'string') {
+    return false
+  }
+
+  return weaponVariantsOf(itemTypeDetail).some(({ id }) => id === variant.id)
+}
+
 function addedVariant(payloads: CharacterPayloads, variantId: string): WeaponVariant {
   return variantOfTypes(jobWeaponTypes(payloads), variantId)
 }
@@ -161,7 +171,7 @@ function addedWeapon(payloads: CharacterPayloads, change: EquipmentChange): Weap
   const release = addedRelease(variant, change)
   const item = weaponItemOf(variant, release ?? WEAPON_RELEASE_MAX)
 
-  return { original: null, item, tune, release }
+  return { original: null, item, changesType: false, tune, release }
 }
 
 function tuneLevelOf(
@@ -271,7 +281,10 @@ export function editWeapon(
     return null
   }
 
-  return { original, item, tune, release }
+  const changesType =
+    item !== null && target !== null && !isVariantOfType(target, original.itemTypeDetail)
+
+  return { original, item, changesType, tune, release }
 }
 
 /** 엔진이 새 무기의 상세를 최상위 `items`에서 읽으므로 함께 조회할 아이템이다. */
