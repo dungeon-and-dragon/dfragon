@@ -11,7 +11,7 @@ import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
-import { useSkillRatesSimulation } from './api/useSkillRatesSimulation'
+import { type JobSkill, useSkillRatesSimulation } from './api/useSkillRatesSimulation'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
 import { type SimulatorView, SimulatorViewBar } from './components/SimulatorViewBar'
@@ -45,6 +45,8 @@ import {
 } from './model/simulator-target'
 import { toSimulatorSwitching } from './model/simulator-switching'
 import {
+  jobSkillsIn,
+  NO_JOB_SKILLS,
   simulatorSkillLevelingOf,
   skillLevelChangesTo,
   skillLevelDetailOf,
@@ -227,9 +229,17 @@ function Simulator({
   const catalogResult = useSkillWindowCatalog(skillRates ? character.jobName : null)
   const catalog = catalogResult.status === 'success' ? catalogResult.value : null
   const style = detail.skillStyle?.style ?? null
+  const [jobSkills, setJobSkills] = useState<readonly JobSkill[] | null>(null)
   const skillLeveling = useMemo(
-    () => simulatorSkillLevelingOf(catalog, character, style, changes.skillLevels),
-    [catalog, character, style, changes.skillLevels]
+    () =>
+      simulatorSkillLevelingOf(
+        catalog,
+        character,
+        style,
+        changes.skillLevels,
+        jobSkills ?? NO_JOB_SKILLS
+      ),
+    [catalog, character, style, changes.skillLevels, jobSkills]
   )
   const requestChanges = skillLeveling?.requestChanges ?? NO_SKILL_LEVEL_CHANGES
   const skillRatesBody = useMemo((): SimulationBody => {
@@ -247,6 +257,14 @@ function Simulator({
     skillRatesBody,
     skillRates && !waitsForCatalog
   )
+  const receivedJobSkills = jobSkillsIn(skillRatesResult)
+
+  // 배우지 않은 스킬의 API ID는 퍼쿨 응답에서야 알 수 있어, 목록을 받으면 바로 다시 그려 그 스킬을 실은 요청을 한 번 더 보낸다. 처음
+  // 받은 목록만 쓴다. 응답마다 목록을 바꾸면 API 배포 전후의 캐시된 응답이 서로 다른 본문을 만들어 요청이 번갈아 바뀐다.
+  if (jobSkills === null && receivedJobSkills !== null) {
+    setJobSkills(receivedJobSkills)
+  }
+
   const ratesByName = useMemo(
     () => skillRatesByName(skillRatesResult.status === 'success' ? skillRatesResult.data : null),
     [skillRatesResult]

@@ -9,6 +9,7 @@ import type {
   EquipmentSimulationRequest
 } from '#application/equipment-simulation/index.js'
 import {
+  jobSkillsOf,
   leveledCharacter,
   type SkillLevelChange,
   type SkillRates,
@@ -80,7 +81,9 @@ export class SkillRatesService {
       return null
     }
 
-    return { baseline, simulated }
+    const jobSkills = jobSkillsOf(skills)
+
+    return { baseline, simulated, skills: jobSkills }
   }
 
   private async simulatedRates(
