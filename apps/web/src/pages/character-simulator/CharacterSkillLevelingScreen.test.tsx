@@ -16,11 +16,13 @@ import { enchantOptionsHandlers } from './api/enchant-options.handlers'
 import { simulationUrl } from './api/simulation.handlers'
 import {
   skillLevelingCatalogFixture,
+  skillLevelingJobSkillsFixture,
   skillLevelingRatesFixture,
   skillRatesCatalogFixture
 } from './api/skill-rates.fixture'
 import {
   skillLevelingResponse,
+  skillLevelingResponseWith,
   skillLevelingResponseWithoutJobSkills,
   skillRatesRoute
 } from './api/skill-rates.handlers'
@@ -487,4 +489,36 @@ it('퍼쿨 응답에 전직 스킬 목록이 없는 옛 API면 배우지 않은 
   await waitForSkillLevels([{ skillId: SACRED_FIRE, level: 11 }])
   await vi.waitFor(() => expect(skillCellInTable('성화')?.textContent).toContain('Lv 13 → 14'))
   expect(tableRowNames()).not.toContain('배우지 않은 스킬')
+})
+
+it('뒤 응답의 전직 스킬 목록이 달라져도 처음 받은 목록으로 배우지 않은 스킬을 퍼쿨 요청에 싣는다', async () => {
+  // API 배포 전후처럼 응답마다 목록이 다르면, 응답을 따라 목록을 바꿀 때 요청 본문이 번갈아 바뀐다.
+  const withoutUnlearned = skillLevelingResponseWith(
+    skillLevelingJobSkillsFixture.filter(({ skillId }) => skillId !== UNLEARNED)
+  )
+  let responded = 0
+  await render(undefined, (body) => {
+    responded++
+
+    if (responded === 1) {
+      return skillLevelingResponse(body)
+    }
+
+    return withoutUnlearned(body)
+  })
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+  await vi.waitFor(() => expect(bodies).toHaveLength(1))
+
+  await press('성화')
+  await waitForSkillLevels([{ skillId: SACRED_FIRE, level: 11 }])
+  await vi.waitFor(() => expect(skillCellInTable('성화')?.textContent).toContain('Lv 13 → 14'))
+  await press('배우지 않은 스킬')
+
+  await waitForSkillLevels([
+    { skillId: UNLEARNED, level: 1 },
+    { skillId: SACRED_FIRE, level: 11 }
+  ])
+  await vi.waitFor(() => expect(tableRowNames()).toContain('배우지 않은 스킬'))
+  expect(bodies).toHaveLength(3)
 })
