@@ -19,7 +19,11 @@ import {
   skillLevelingRatesFixture,
   skillRatesCatalogFixture
 } from './api/skill-rates.fixture'
-import { skillLevelingResponse, skillRatesRoute } from './api/skill-rates.handlers'
+import {
+  skillLevelingResponse,
+  skillLevelingResponseWithoutJobSkills,
+  skillRatesRoute
+} from './api/skill-rates.handlers'
 import { CharacterSkillRatesScreen } from './CharacterSimulatorScreen'
 import { NO_CHANGES, type SimulationBody } from './model/simulator-draft'
 import { encodeChanges } from './model/simulator-share'
@@ -27,6 +31,8 @@ import { encodeChanges } from './model/simulator-share'
 // 캐릭터 상세 fixture의 API 스킬 ID다.
 const BAPTISM_FLAME = 'fc7a3f4c2852c832a2f20af63d5d212f'
 const SACRED_FIRE = '4b2c90ec226fd40e967875aa5eabefb2'
+// 퍼쿨 응답 fixture의 전직 스킬 목록에만 있는 배우지 않은 스킬의 API 스킬 ID다.
+const UNLEARNED = '5d6e7f80910a1b2c3d4e5f6071829304'
 // 착용 무기를 레거시 태초 낫으로 바꾼 값이다.
 const WEAPON_CHANGE = {
   reinforce: 10,
@@ -65,7 +71,10 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function render(savedChanges?: string): Promise<void> {
+async function render(
+  savedChanges?: string,
+  respond: typeof skillLevelingResponse = skillLevelingResponse
+): Promise<void> {
   const detail = characterDetailFixture('dealer')
   const { serverId, characterId } = detail.character
   const detailUrl = characterUrl({ serverId, characterId })
@@ -79,7 +88,7 @@ async function render(savedChanges?: string): Promise<void> {
     skillRatesRoute(detail, (body) => {
       bodies.push(body)
 
-      return skillLevelingResponse(body)
+      return respond(body)
     })
   )
   await act(async () =>
@@ -138,6 +147,12 @@ async function press(name: string, { secondary = false, shift = false } = {}): P
   })
 
   await act(async () => cell(name).dispatchEvent(event))
+}
+
+function tableRowNames(): string[] {
+  return [...container.querySelectorAll('tbody tr td span.truncate')].map(
+    (name) => name.textContent
+  )
 }
 
 function skillCellInTable(name: string): Element | null {
@@ -423,4 +438,53 @@ it('찍기 규칙이 없는 옛 묶음이면 장비, 스킬 전환을 숨기고 
   await vi.waitFor(() => expect(bodies).toEqual([{ equipment: [] }]))
   await vi.waitFor(() => expect(container.querySelector('tbody tr')).not.toBeNull())
   expect(container.querySelector('[aria-label="보기"]')).toBeNull()
+})
+
+it('배우지 않은 스킬을 찍으면 퍼쿨 응답의 전직 스킬 목록으로 찾은 API 스킬 ID로 요청에 싣고, 바꾼 뒤 표에 그 스킬 행이 생긴다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+  await vi.waitFor(() => expect(bodies).toEqual([{ equipment: [] }]))
+  expect(tableRowNames()).not.toContain('배우지 않은 스킬')
+
+  await press('성화')
+  await press('배우지 않은 스킬')
+
+  expect(levelOf('배우지 않은 스킬')).toBe(1)
+  await waitForSkillLevels([
+    { skillId: UNLEARNED, level: 1 },
+    { skillId: SACRED_FIRE, level: 11 }
+  ])
+  await vi.waitFor(() => expect(tableRowNames()).toContain('배우지 않은 스킬'))
+})
+
+it('배우지 않은 스킬을 바꾼 주소로 다시 열면 첫 퍼쿨 응답에서 전직 스킬 목록을 받은 뒤 그 스킬을 실은 요청을 한 번 더 보낸다', async () => {
+  await render(encodeChanges({ ...NO_CHANGES, skillLevels: { 2: 1, 5: 11 } }))
+
+  await waitForSkillLevels([
+    { skillId: UNLEARNED, level: 1 },
+    { skillId: SACRED_FIRE, level: 11 }
+  ])
+  expect(bodies.map(({ skillLevels }) => skillLevels)).toEqual([
+    [{ skillId: SACRED_FIRE, level: 11 }],
+    [
+      { skillId: UNLEARNED, level: 1 },
+      { skillId: SACRED_FIRE, level: 11 }
+    ]
+  ])
+  await vi.waitFor(() => expect(tableRowNames()).toContain('배우지 않은 스킬'))
+})
+
+it('퍼쿨 응답에 전직 스킬 목록이 없는 옛 API면 배우지 않은 스킬은 화면에서만 올리고 퍼쿨 요청에는 배운 스킬만 싣는다', async () => {
+  await render(undefined, skillLevelingResponseWithoutJobSkills)
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+
+  await press('성화')
+  await press('배우지 않은 스킬')
+
+  expect(levelOf('배우지 않은 스킬')).toBe(1)
+  await waitForSkillLevels([{ skillId: SACRED_FIRE, level: 11 }])
+  await vi.waitFor(() => expect(skillCellInTable('성화')?.textContent).toContain('Lv 13 → 14'))
+  expect(tableRowNames()).not.toContain('배우지 않은 스킬')
 })
