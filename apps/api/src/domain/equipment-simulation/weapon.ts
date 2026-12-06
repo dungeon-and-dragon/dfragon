@@ -33,6 +33,8 @@ export interface WeaponEdit {
   readonly original: CharacterPayload | null
   /** null이면 착용한 아이템을 그대로 둔다. */
   readonly item: EquipmentVariantItem | null
+  /** 착용 무기와 다른 종류의 아이템으로 바꾸면 true다. 무기를 더할 때는 false다. */
+  readonly changesType: boolean
   readonly tune: number
   /** 해방 계열이 아니면 null이다. */
   readonly release: number | null
@@ -85,10 +87,18 @@ function wornVariantOf(weapon: CharacterPayload): WeaponVariant | null {
   return match.variant
 }
 
-function chosenVariant(weapon: CharacterPayload, variantId: string): WeaponVariant {
-  const { itemTypeDetail } = weapon
-  const variants = typeof itemTypeDetail === 'string' ? weaponVariantsOf(itemTypeDetail) : []
-  const variant = variants.find(({ id }) => id === variantId)
+function jobWeaponTypes(payloads: CharacterPayloads): readonly string[] {
+  const { jobId, jobGrowId } = payloads.basic
+
+  if (typeof jobId !== 'string' || typeof jobGrowId !== 'string') {
+    return []
+  }
+
+  return jobWeaponTypesOf(jobId, jobGrowId)
+}
+
+function variantOfTypes(types: readonly string[], variantId: string): WeaponVariant {
+  const variant = types.flatMap((type) => weaponVariantsOf(type)).find(({ id }) => id === variantId)
 
   if (variant === undefined) {
     throw new EquipmentSimulationFailure('request')
@@ -97,19 +107,29 @@ function chosenVariant(weapon: CharacterPayload, variantId: string): WeaponVaria
   return variant
 }
 
-function addedVariant(payloads: CharacterPayloads, variantId: string): WeaponVariant {
-  const { jobId, jobGrowId } = payloads.basic
-  const types =
-    typeof jobId === 'string' && typeof jobGrowId === 'string'
-      ? jobWeaponTypesOf(jobId, jobGrowId)
-      : []
-  const variant = types.flatMap((type) => weaponVariantsOf(type)).find(({ id }) => id === variantId)
+// 직업 표에 없는 종류의 무기를 낀 캐릭터도 그 종류 안에서는 바꿀 수 있게 착용 종류를 함께 둔다.
+function chosenVariant(
+  payloads: CharacterPayloads,
+  weapon: CharacterPayload,
+  variantId: string
+): WeaponVariant {
+  const { itemTypeDetail } = weapon
+  const wornTypes = typeof itemTypeDetail === 'string' ? [itemTypeDetail] : []
+  const types = [...new Set([...wornTypes, ...jobWeaponTypes(payloads)])]
 
-  if (variant === undefined) {
-    throw new EquipmentSimulationFailure('request')
+  return variantOfTypes(types, variantId)
+}
+
+function isVariantOfType(variant: WeaponVariant, itemTypeDetail: unknown): boolean {
+  if (typeof itemTypeDetail !== 'string') {
+    return false
   }
 
-  return variant
+  return weaponVariantsOf(itemTypeDetail).some(({ id }) => id === variant.id)
+}
+
+function addedVariant(payloads: CharacterPayloads, variantId: string): WeaponVariant {
+  return variantOfTypes(jobWeaponTypes(payloads), variantId)
 }
 
 function addedTuneLevel(variant: WeaponVariant, change: EquipmentChange): number {
@@ -151,7 +171,7 @@ function addedWeapon(payloads: CharacterPayloads, change: EquipmentChange): Weap
   const release = addedRelease(variant, change)
   const item = weaponItemOf(variant, release ?? WEAPON_RELEASE_MAX)
 
-  return { original: null, item, tune, release }
+  return { original: null, item, changesType: false, tune, release }
 }
 
 function tuneLevelOf(
@@ -207,9 +227,9 @@ function releaseOf(
 }
 
 /**
- * 무기는 착용한 무기 종류의 선택지로 아이템을 바꾸고 조율과 해방 수치를 바꾼다. 무기를 끼지 않은 캐릭터는 직업이 낄 수 있는 무기
- * 종류의 선택지로 무기를 더한다. 선택지 밖 id, 정밀도, 조율할 수 없는 무기의 조율, 최대 단계를 넘는 조율, 해방 계열이 아닌
- * 무기의 해방 수치는 거절한다.
+ * 무기는 착용한 종류와 직업이 낄 수 있는 무기 종류의 선택지로 아이템을 바꾸고 조율과 해방 수치를 바꾼다. 무기를 끼지 않은 캐릭터는
+ * 직업이 낄 수 있는 무기 종류의 선택지로 무기를 더한다. 선택지 밖 id, 정밀도, 조율할 수 없는 무기의 조율, 최대 단계를 넘는 조율,
+ * 해방 계열이 아닌 무기의 해방 수치는 거절한다.
  */
 export function editWeapon(
   payloads: CharacterPayloads,
@@ -246,7 +266,8 @@ export function editWeapon(
   }
 
   const worn = wornVariantOf(original)
-  const target = change.variantId !== null ? chosenVariant(original, change.variantId) : worn
+  const target =
+    change.variantId !== null ? chosenVariant(payloads, original, change.variantId) : worn
   const variantChanged = target !== null && target.id !== worn?.id
   const maxLevel = target !== null ? target.maxTuneLevel : weaponMaxTuneLevelOf(itemName)
   const tune = tuneLevelOf(original, maxLevel, change, variantChanged)
@@ -260,7 +281,10 @@ export function editWeapon(
     return null
   }
 
-  return { original, item, tune, release }
+  const changesType =
+    item !== null && target !== null && !isVariantOfType(target, original.itemTypeDetail)
+
+  return { original, item, changesType, tune, release }
 }
 
 /** 엔진이 새 무기의 상세를 최상위 `items`에서 읽으므로 함께 조회할 아이템이다. */

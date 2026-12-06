@@ -148,8 +148,8 @@ export type WeaponTypeChoice = Readonly<{
 /**
  * wornVariantId, wornTune, wornPotency, wornRelease는 지금 기준의 아이템, 조율, 정밀도, 해방 수치다. 장비 세트를 고르면 그
  * 세트로 옮긴 값이고, wornVariantId가 null이면 선택지에 없는 착용 아이템이다. wornMaxTune은 선택지에 없는 착용 아이템의 조율
- * 상한이다(무기). empty는 비어 있는 부위이고, 선택지의 아이템을 고른 뒤에만 강화, 증폭, 마법부여를 고를 수 있다. weaponTypes는 비어
- * 있는 무기 줄에만 있고, variants는 그 종류들의 선택지를 모두 담는다. wornSetPoint, wornSetItemId는 착용 아이템의 세트 포인트와
+ * 상한이다(무기). empty는 비어 있는 부위이고, 선택지의 아이템을 고른 뒤에만 강화, 증폭, 마법부여를 고를 수 있다. weaponTypes는 무기
+ * 줄에만 있는 고를 수 있는 무기 종류이고, variants는 그 종류들의 선택지를 모두 담는다. wornSetPoint, wornSetItemId는 착용 아이템의 세트 포인트와
  * 세트이고, 선택지에 없는 착용 아이템의 세트 포인트를 셀 때 쓴다. wornEnchantCard는 착용한 마법부여와 표시가 같은 선택지의
  * 카드이고, 찾지 못하면 null이다.
  */
@@ -175,6 +175,7 @@ export type SimulatorSlot = ItemView &
     wornSetItemId: string | null
     empty: boolean
     weaponTypes: readonly WeaponTypeChoice[]
+    wornWeaponType: string | null
   }>
 
 /** name, itemId, rarity는 엔진에 넘길 게임 아이템이고, cards는 화면에 보일 실험실 아이템과 가격이다. */
@@ -473,10 +474,6 @@ function variantChoicesOf(
   slotId: EnchantGradeSlot,
   setIdsByPoint: readonly string[]
 ): VariantChoice[] {
-  if (slotId === WEAPON_SLOT_ID) {
-    return weaponVariantsOf(item.itemTypeDetail ?? '').map(toWeaponChoice)
-  }
-
   if (!isVariantSlot(slotId)) {
     return []
   }
@@ -577,6 +574,7 @@ function wornReleaseOf(
 
 function toSimulatorSlot(
   item: EquipmentItem & { slotId: EnchantGradeSlot },
+  character: SimulatorDetail['character'],
   role: EnchantRole,
   setIdsByPoint: readonly string[],
   enchantOptions: SimulatorEnchantOptions
@@ -589,7 +587,12 @@ function toSimulatorSlot(
   const enchants = equippedEnchantLabels(item.enchant, role)
   const { choices, status } = enchantChoicesOf(item.slotId, role, enchantOptions)
   const wornEnchantCard = wornEnchantCardOf(enchants, choices)
-  const variants = variantChoicesOf(item, item.slotId, setIdsByPoint)
+  const wornWeaponType = item.slotId === WEAPON_SLOT_ID ? (item.itemTypeDetail ?? null) : null
+  const weaponTypes = item.slotId === WEAPON_SLOT_ID ? weaponTypesOf(character, wornWeaponType) : []
+  const variants =
+    item.slotId === WEAPON_SLOT_ID
+      ? weaponTypes.flatMap((weaponType) => weaponType.variants)
+      : variantChoicesOf(item, item.slotId, setIdsByPoint)
   const wornVariantId = wornVariantIdOf(item, variants)
   const wornTune = wornTuneOf(item)
   const wornPotency = wornPotencyOf(item, variants, wornVariantId)
@@ -618,21 +621,35 @@ function toSimulatorSlot(
     wornSetPoint,
     wornSetItemId: item.setItemId,
     empty: false,
-    weaponTypes: []
+    weaponTypes,
+    wornWeaponType
   }
 }
 
-function emptyWeaponTypes(character: SimulatorDetail['character']): WeaponTypeChoice[] {
+function jobWeaponTypes(character: SimulatorDetail['character']): readonly string[] {
   const { jobId, jobGrowId } = character
 
   if (jobId === null || jobGrowId === null) {
     return []
   }
 
-  return jobWeaponTypesOf(jobId, jobGrowId).map((type) => ({
-    type,
-    variants: weaponVariantsOf(type).map(toWeaponChoice)
-  }))
+  return jobWeaponTypesOf(jobId, jobGrowId)
+}
+
+function weaponTypesOf(
+  character: SimulatorDetail['character'],
+  wornType: string | null
+): WeaponTypeChoice[] {
+  const wornTypes = wornType !== null ? [wornType] : []
+  const types = [...new Set([...wornTypes, ...jobWeaponTypes(character)])]
+
+  return types
+    .map((type) => {
+      const variants = weaponVariantsOf(type).map(toWeaponChoice)
+
+      return { type, variants }
+    })
+    .filter(({ variants }) => variants.length > 0)
 }
 
 /** 비어 있는 부위는 무기면 직업이 낄 수 있는 종류의 선택지를, 나머지 11부위면 주 세트의 선택지를 둔다. */
@@ -644,7 +661,7 @@ function emptySlot(
   enchantOptions: SimulatorEnchantOptions
 ): SimulatorSlot {
   const { choices, status } = enchantChoicesOf(slotId, role, enchantOptions)
-  const weaponTypes = slotId === WEAPON_SLOT_ID ? emptyWeaponTypes(character) : []
+  const weaponTypes = slotId === WEAPON_SLOT_ID ? weaponTypesOf(character, null) : []
   const variants = isVariantSlot(slotId)
     ? setVariantChoicesOf(slotId, setIdsByPoint)
     : weaponTypes.flatMap((weaponType) => weaponType.variants)
@@ -672,7 +689,8 @@ function emptySlot(
     wornSetPoint: null,
     wornSetItemId: null,
     empty: true,
-    weaponTypes
+    weaponTypes,
+    wornWeaponType: null
   }
 }
 
@@ -895,7 +913,13 @@ export function toSimulatorRows(
       return { kind: 'equipment', slot }
     }
 
-    const slot = toSimulatorSlot({ ...item, slotId }, role, setIdsByPoint, enchantOptions)
+    const slot = toSimulatorSlot(
+      { ...item, slotId },
+      detail.character,
+      role,
+      setIdsByPoint,
+      enchantOptions
+    )
 
     return { kind: 'equipment', slot }
   })
@@ -955,6 +979,33 @@ export function variantChoiceOf(
   variantId: string | null
 ): VariantChoice | undefined {
   return slot.variants.find(({ id }) => id === variantId)
+}
+
+/** 다른 무기 종류에서 고른 무기와 등급, 계열, 조율 완료 여부가 가장 많이 같은 선택지다. 등급이 같은 선택지가 없으면 없다. */
+export function closestWeaponOf(
+  slot: SimulatorSlot,
+  weaponType: WeaponTypeChoice,
+  variantId: string | null
+): VariantChoice | undefined {
+  const current = variantChoiceOf(slot, variantId)?.weapon
+
+  if (current == null) {
+    return undefined
+  }
+
+  const sameRarity = weaponType.variants.filter(({ weapon }) => weapon?.rarity === current.rarity)
+  const sameLine = sameRarity.filter(({ weapon }) => weapon?.line === current.line)
+  const sameTuned = sameLine.find(({ weapon }) => weapon?.tuned === current.tuned)
+
+  if (sameTuned !== undefined) {
+    return sameTuned
+  }
+
+  if (sameLine[0] !== undefined) {
+    return sameLine[0]
+  }
+
+  return sameRarity[0]
 }
 
 /** 흑아 태초 선택지의 변환서 이름이다. 흑아 태초가 아니면 null이다. */
@@ -1063,8 +1114,8 @@ function isAllowed(slot: SimulatorSlot, current: SlotDraft, next: SlotDraft): bo
 }
 
 /**
- * 아이템을 바꾸면 조율은 바꾼 아이템의 최대 단계까지 유지하고, 유일 장비의 정밀도와 해방 계열 무기의 해방 수치는 착용한 값이나
- * 100에서 시작한다. 선택지에 없는 착용 아이템으로 되돌리면 착용한 조율로 둔다.
+ * 아이템을 바꾸면 조율은 바꾼 아이템의 최대 단계까지 유지하고, 유일 장비의 정밀도는 착용한 값이나 100에서 시작한다. 해방 계열
+ * 무기의 해방 수치는 착용 무기로 돌아오면 착용한 값, 다른 무기면 100에서 시작한다. 선택지에 없는 착용 아이템으로 되돌리면 착용한 조율로 둔다.
  */
 function switchVariant(
   slot: SimulatorSlot,
@@ -1088,7 +1139,8 @@ function switchVariant(
 
   const tune = Math.min(current.tune, choice.maxTune)
   const potency = choice.exalted ? (slot.wornPotency ?? FULL_POTENCY) : null
-  const release = isReleaseChoice(choice) ? (slot.wornRelease ?? WEAPON_RELEASE_MAX) : null
+  const wornRelease = variantId === slot.wornVariantId ? slot.wornRelease : null
+  const release = isReleaseChoice(choice) ? (wornRelease ?? WEAPON_RELEASE_MAX) : null
 
   return { ...current, variantId, tune, potency, release }
 }

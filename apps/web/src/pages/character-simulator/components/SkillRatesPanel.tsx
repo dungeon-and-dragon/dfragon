@@ -1,3 +1,4 @@
+import { findWeaponVariant } from '@dfragon/lib/equipment-variants'
 import { useId, useMemo, useState } from 'react'
 import { learnableSkillOf, SkillSprite, useSkillWindowCatalog } from '#entities/catalog'
 import type { CharacterDetailView } from '#entities/character'
@@ -43,8 +44,23 @@ const TONE_CLASSES: Readonly<Record<ValueTone, string>> = {
 
 const DEFAULT_SORT: SkillRateSort = 'perCooldown'
 const SORT_DIRECTION: SortDirection = 'descending'
+const WEAPON_SLOT_ID = 'WEAPON'
 
 type Character = CharacterDetailView['character']
+
+function changesWeaponType(detail: CharacterDetailView, body: SimulationBody): boolean {
+  const worn = detail.equipment.equipment.find(({ slotId }) => slotId === WEAPON_SLOT_ID)
+  const variantId =
+    body.equipment.find(({ slotId }) => slotId === WEAPON_SLOT_ID)?.variantId ?? null
+
+  if (worn?.itemTypeDetail == null || variantId === null) {
+    return false
+  }
+
+  const chosen = findWeaponVariant(variantId)
+
+  return chosen !== null && chosen.itemTypeDetail !== worn.itemTypeDetail
+}
 
 // 쿨타임이 없으면 퍼쿨도 없어 그 스킬의 값은 계수뿐이므로 쿨타임 자리에 계수를 보인다.
 function cooldownOrCoefficient({ cooldown, coefficient }: SkillRateTableRow): string {
@@ -92,6 +108,12 @@ export function SkillRatesPanel({
           {weapon !== null && <span className="truncate text-sm text-fg-muted">{weapon}</span>}
         </div>
       </div>
+      {changesWeaponType(detail, body) && (
+        <p className="px-4 py-3 text-sm text-fg-muted">
+          무기 종류를 바꾸면 지금 배운 스킬 그대로 계산합니다. 새 무기 종류의 마스터리를 배우지
+          않았으면 그 효과는 빠집니다.
+        </p>
+      )}
       <PanelBody character={character} result={result} />
     </section>
   )

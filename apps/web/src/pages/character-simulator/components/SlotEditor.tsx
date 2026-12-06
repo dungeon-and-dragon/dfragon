@@ -7,6 +7,7 @@ import {
   BEST_AVATAR_PRESET
 } from '#pages/character-simulator/model/simulator-avatar'
 import {
+  closestWeaponOf,
   draftOf,
   equipmentSetIdOf,
   type SimulatorChanges,
@@ -113,7 +114,7 @@ export function SlotEditor({
       )
     case 'equipment':
       if (target.slot.weaponTypes.length > 0) {
-        return <UnwornWeaponEditor slot={target.slot} changes={changes} actions={actions} />
+        return <WeaponEditor slot={target.slot} changes={changes} actions={actions} />
       }
 
       return <EquipmentEditor slot={target.slot} changes={changes} actions={actions} />
@@ -259,17 +260,11 @@ function ReinforceFields({
 function weaponTypeOf(
   weaponTypes: readonly WeaponTypeChoice[],
   variantId: string | null
-): WeaponTypeChoice {
-  const chosen = weaponTypes.find(({ variants }) => variants.some(({ id }) => id === variantId))
-
-  if (chosen === undefined) {
-    return weaponTypes[0]!
-  }
-
-  return chosen
+): WeaponTypeChoice | undefined {
+  return weaponTypes.find(({ variants }) => variants.some(({ id }) => id === variantId))
 }
 
-function UnwornWeaponEditor({
+function WeaponEditor({
   slot,
   changes,
   actions
@@ -280,11 +275,25 @@ function UnwornWeaponEditor({
 }): React.JSX.Element {
   const slotLabel = slot.slotName ?? slot.slotId
   const draft = draftOf(slot, changes)
-  const [weaponType, setWeaponType] = useState(
-    () => weaponTypeOf(slot.weaponTypes, draft.variantId).type
-  )
-  const chosenType =
-    slot.weaponTypes.find(({ type }) => type === weaponType) ?? slot.weaponTypes[0]!
+  // 고른 무기가 선택지에 없을 때(비어 있음, 선택지에 없는 착용 무기) 마지막으로 고른 종류의 선택지를 보인다.
+  const [pickedType, setPickedType] = useState<string | null>(null)
+  const changed = changes.equipment[slot.slotId] !== undefined
+  const [wasChanged, setWasChanged] = useState(changed)
+
+  // 낀 무기를 초기화하거나 착용 무기로 돌아오면 고른 종류도 착용 종류로 돌린다.
+  if (wasChanged !== changed) {
+    setWasChanged(changed)
+
+    if (!changed && !slot.empty) {
+      setPickedType(null)
+    }
+  }
+
+  const draftType = weaponTypeOf(slot.weaponTypes, draft.variantId)
+  const shownType =
+    draftType ??
+    slot.weaponTypes.find(({ type }) => type === (pickedType ?? slot.wornWeaponType)) ??
+    slot.weaponTypes[0]!
   const tuneLimit = tuneLimitOf(slot, draft.variantId)
   const typeOptions = slot.weaponTypes.map(({ type }) => ({ id: type, name: type }))
   const choice = variantChoiceOf(slot, draft.variantId)
@@ -293,12 +302,32 @@ function UnwornWeaponEditor({
     actions.onChange(slot, next)
   }
 
-  // 다른 종류를 고르면 앞 종류의 무기는 새 종류의 칩에 없으므로 비어 있음으로 되돌린다.
   function changeWeaponType(type: string): void {
-    setWeaponType(type)
+    const weaponType = slot.weaponTypes.find((candidate) => candidate.type === type)
 
-    if (draft.variantId !== null && weaponTypeOf(slot.weaponTypes, draft.variantId).type !== type) {
+    setPickedType(type)
+
+    if (weaponType === undefined || weaponType === draftType) {
+      return
+    }
+
+    if (!slot.empty && type === slot.wornWeaponType) {
+      changeSlot({ variantId: slot.wornVariantId })
+
+      return
+    }
+
+    const closest = closestWeaponOf(slot, weaponType, draft.variantId)
+
+    // 비어 있는 무기 줄은 옮길 무기가 없으면 앞 종류의 무기를 빼 비어 있음으로 되돌린다.
+    if (closest === undefined && slot.empty) {
       changeSlot({ variantId: null })
+
+      return
+    }
+
+    if (closest !== undefined) {
+      changeSlot({ variantId: closest.id })
     }
   }
 
@@ -308,7 +337,7 @@ function UnwornWeaponEditor({
         <Field label="무기 종류">
           <TextChoiceControl
             label={`${slotLabel} 종류`}
-            value={chosenType.type}
+            value={shownType.type}
             options={typeOptions}
             onChange={changeWeaponType}
           />
@@ -316,7 +345,7 @@ function UnwornWeaponEditor({
       )}
       <Field label="장비">
         <ItemControl
-          slot={{ ...slot, variants: chosenType.variants }}
+          slot={{ ...slot, variants: shownType.variants }}
           slotLabel={slotLabel}
           draft={draft}
           onChange={changeSlot}
@@ -337,7 +366,7 @@ function UnwornWeaponEditor({
           <ReleaseControl slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
         </Field>
       )}
-      {choice !== undefined && (
+      {(!slot.empty || choice !== undefined) && (
         <ReinforceFields slot={slot} slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
       )}
     </Fields>
