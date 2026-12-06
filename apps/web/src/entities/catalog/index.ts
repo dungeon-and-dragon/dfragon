@@ -21,7 +21,8 @@ export {
   skillWindowByPicks,
   skillWindowIndexSchema,
   skillWindowJobSchema,
-  skillWindowOf
+  skillWindowOf,
+  spSpentOf
 } from './model/skill-window'
 export type {
   EnhancementRow,
