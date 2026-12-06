@@ -94,6 +94,7 @@ const WEAPON_MASTER = { jobGrowName: '眞 웨펀마스터' }
 
 function rulesOf(): SkillLevelingRules {
   const rules = skillLevelingRulesOf(catalogOf(INDEX_JSON, JOB_JSON), WEAPON_MASTER)
+
   if (rules === null) {
     throw new Error('새 칸이 있는 묶음은 찍기 규칙을 만들어야 한다')
   }
@@ -262,11 +263,12 @@ describe('스킬 내리기', () => {
 describe('새 칸이 없는 옛 묶음', () => {
   const without = (value: object, key: string) =>
     Object.fromEntries(Object.entries(value).filter(([name]) => name !== key))
+
   const oldIndex = without(INDEX_JSON, 'totalSp')
-  const oldJob = {
-    ...JOB_JSON,
-    advancements: JOB_JSON.advancements.map((advancement) => without(advancement, 'levelCaps'))
-  }
+  const oldAdvancements = JOB_JSON.advancements.map((advancement) =>
+    without(advancement, 'levelCaps')
+  )
+  const oldJob = { ...JOB_JSON, advancements: oldAdvancements }
 
   it('총 SP나 습득 상한이 없으면 찍기를 끄고, 스킬 탭은 그대로 연다', () => {
     const oldCatalog = catalogOf(oldIndex, oldJob)
@@ -322,6 +324,7 @@ describe('크리에이터', () => {
     const catalog = catalogOf(INDEX_JSON, CREATOR_JOB)
     const character = { jobGrowName: '자각2' }
     const rules = skillLevelingRulesOf(catalog, character)
+
     if (rules === null) {
       throw new Error('새 칸이 있는 크리에이터 묶음은 찍기 규칙을 만들어야 한다')
     }
@@ -342,5 +345,90 @@ describe('크리에이터', () => {
     expect(
       skillWindowOf(catalog, character, style)?.icons.find(({ name }) => name === '얼음')?.col
     ).toBe(1)
+  })
+})
+
+describe('연동 스킬과 함께 배우지 못하는 스킬', () => {
+  const SOURCE = 41
+  const LINKED = 281
+  const COURAGE = 97
+  const GUARD = 98
+  const LINKED_JOB = {
+    jobId: 'priest',
+    jobName: '프리스트(남)',
+    sprite: 'sprites/priest.png',
+    advancements: [
+      {
+        growtype: 1,
+        name: '크루세이더',
+        awakeningNames: ['眞 크루세이더'],
+        slots: [slot(SOURCE, 0), slot(LINKED, 1), slot(COURAGE, 2), slot(GUARD, 3)],
+        // 보정 전 묶음은 연동 스킬 상한에 원천 스킬의 최대 레벨(15)을 넣었다.
+        levelCaps: { [SOURCE]: 15, [LINKED]: 15, [COURAGE]: 15, [GUARD]: 36 }
+      }
+    ],
+    skills: {
+      [SOURCE]: skillJson('합성 원천 스킬', { sp: [10] }),
+      [LINKED]: skillJson('합성 연동 스킬', { sp: [10], linkedSource: SOURCE }),
+      [COURAGE]: skillJson('용기의 은총', { sp: [5], exclusiveWith: [GUARD] }),
+      [GUARD]: skillJson('수호의 은총', { sp: [5], exclusiveWith: [COURAGE] })
+    }
+  }
+  const CRUSADER = { jobGrowName: '眞 크루세이더' }
+
+  function linkedRulesOf(): SkillLevelingRules {
+    const rules = skillLevelingRulesOf(catalogOf(INDEX_JSON, LINKED_JOB), CRUSADER)
+
+    if (rules === null) {
+      throw new Error('새 칸이 있는 묶음은 찍기 규칙을 만들어야 한다')
+    }
+
+    return rules
+  }
+
+  it('연동 스킬은 SP로 1까지만 찍고, 배우면 계산 레벨이 원천 스킬 레벨을 따른다', () => {
+    const rules = linkedRulesOf()
+    // 캐릭터 스킬 응답은 연동 스킬에 원천 스킬과 같은 계산 레벨을 준다.
+    const style: SkillStyle = {
+      active: [
+        { skillId: 'api-source', name: '합성 원천 스킬', level: 4, requiredLevel: 1 },
+        { skillId: 'api-linked', name: '합성 연동 스킬', level: 4, requiredLevel: 1 }
+      ],
+      passive: [],
+      evolution: [],
+      enhancement: [],
+      chain: null
+    }
+    const original = originalSkillLevelsOf(rules, style)
+    const leveling = skillLevelingOf(rules, original, NO_CHANGES)
+
+    expect(leveling.skills.get(LINKED)).toMatchObject({
+      level: 1,
+      appliedLevel: 4,
+      levelCap: 1,
+      raiseBlock: 'levelCap'
+    })
+    expect(leveling.remainingSp).toBe(70)
+
+    const unlearned = skillLevelChangesAfter(rules, original, NO_CHANGES, LINKED, 'lower')
+
+    expect(skillLevelingOf(rules, original, unlearned).skills.get(LINKED)?.appliedLevel).toBe(0)
+  })
+
+  it('함께 배우지 못하는 스킬을 1레벨 이상 배웠으면 다른 쪽을 올리지 못한다', () => {
+    const rules = linkedRulesOf()
+    const original = levels({ [COURAGE]: 1 })
+    const leveling = skillLevelingOf(rules, original, NO_CHANGES)
+
+    expect(leveling.skills.get(GUARD)?.raiseBlock).toBe('exclusive')
+    expect(skillLevelChangesAfter(rules, original, NO_CHANGES, GUARD, 'raiseToMax')).toEqual(
+      NO_CHANGES
+    )
+
+    const courageRemoved = skillLevelChangesAfter(rules, original, NO_CHANGES, COURAGE, 'lower')
+
+    expect(
+      skillLevelingOf(rules, original, courageRemoved).skills.get(GUARD)?.raiseBlock
+    ).toBeNull()
   })
 })
