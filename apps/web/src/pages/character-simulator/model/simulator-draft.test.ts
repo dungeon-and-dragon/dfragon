@@ -43,6 +43,7 @@ import {
   simulationBody,
   simulatorReducer,
   slotItemChoiceOf,
+  selectableEquipmentSetsOf,
   toEquipmentSet,
   toSimulatorRows,
   TUNED_WEAPON_NAME,
@@ -70,6 +71,7 @@ const GRADE_SLOTS = [
 const SOUL_FAIRY_SET = '4ee7bd5912cda6e2a24c1f36d5202b46'
 const SHADOW_SET = '3af7c961e7d8cd8b5b42c5f82af2a0ad'
 const ETHEREAL_SET = '93e7825053bdec4e0f4c12837cf4f57e'
+const DIMENSION_SET = 'b9403caf99c157682d1d468d899e9aaa'
 const EXALTED_RING_ID = 'aa5273499f19ddba846919dbb6857d82'
 const UNCHANGED_ITEM = { enchantId: null, variantId: null, tune: 0, potency: null, release: null }
 const KEPT_ITEM = { variantId: null, tune: null, potency: null, release: null }
@@ -743,12 +745,27 @@ function switchSet(changes: SimulatorChanges, rows: readonly SimulatorRow[], set
   return apply(changes, { type: 'equipmentSet', rows, equipmentSet: dealerSet, setItemId })
 }
 
-it('장비 세트 줄은 선택 목록에 있는 세트 가운데 세트 포인트가 가장 큰 세트를 주 세트로 둔다', () => {
+it('장비 세트 줄은 세트 목록에 있는 세트 가운데 세트 포인트가 가장 큰 세트를 주 세트로 둔다', () => {
   expect(dealerSet.mainSetId).toBe(SOUL_FAIRY_SET)
   expect(dealerSet.sets).toHaveLength(13)
   expect(toEquipmentSet(withSets(bufferDetail, [pointed('unlisted-set', 9_999)]))).toMatchObject({
     mainSetId: null,
     rarity: null
+  })
+})
+
+it('차원 속의 이야기 세트는 장비 세트 선택에 없고, 골라도 세트가 바뀌지 않는다', () => {
+  expect(selectableEquipmentSetsOf(dealerSet).map(({ setItemId }) => setItemId)).not.toContain(
+    DIMENSION_SET
+  )
+  expect(selectableEquipmentSetsOf(dealerSet)).toHaveLength(12)
+  expect(switchSet(NO_CHANGES, dealerRows, DIMENSION_SET)).toBe(NO_CHANGES)
+})
+
+it('차원 속의 이야기 세트를 주 세트로 낀 캐릭터는 장비 세트 줄에 그 세트를 그대로 둔다', () => {
+  expect(toEquipmentSet(withSets(bufferDetail, [pointed(DIMENSION_SET, 9_999)]))).toMatchObject({
+    mainSetId: DIMENSION_SET,
+    point: 9_999
   })
 })
 
