@@ -38,26 +38,57 @@ export type FameRankingPage = {
   pageCount: number
 }
 
-// 운영 476만 명을 세는 데 필터 없이 0.43초, 장비 점수 기준이면 0.85초가 걸려(2026-11-29) 필터마다 잠시 기억한다.
-// 순위는 수집 job이 바꾸므로 몇 분 늦은 페이지 수는 목록에 영향이 작다.
+// 운영 476만 명을 필터 없이 세는 데 DB에서 1.07초, API 응답으로는 3초 안팎이 걸려(2026-12-06) 필터마다 기억한다.
+// 순위는 수집 job이 바꾸므로 늦은 페이지 수는 목록에 영향이 작아, TTL이 지나면 기억한 수로 먼저 답하고 뒤에서 다시 센다.
 const FAME_RANKING_COUNT_TTL_MS = 5 * 60 * 1000
 const FAME_RANKING_COUNT_MAX_FILTERS = 1_000
+// 필터 없는 랭킹은 20만 페이지가 넘어 화면이 보여 주는 앞 페이지 번호가 수의 변화와 무관하므로 프로세스마다 한 번만 센다.
+const WHOLE_RANKING_COUNT_TTL_MS = 0
+
+function isWholeRanking({ sort: _sort, ...narrowing }: FameRankingFilter): boolean {
+  return Object.values(narrowing).every((value) => value === undefined)
+}
+
+function pageCountOf(total: number | undefined): number {
+  return Math.ceil((total ?? 0) / FAME_RANKING_PAGE_SIZE)
+}
 
 export class RankingStatsService {
   private readonly counts: LRUCache<string, number, FameRankingFilter>
 
-  constructor(private readonly repository: RankingStatsRepository) {
+  constructor(
+    private readonly repository: RankingStatsRepository,
+    countTtlMs = FAME_RANKING_COUNT_TTL_MS
+  ) {
     this.counts = new LRUCache({
       max: FAME_RANKING_COUNT_MAX_FILTERS,
-      ttl: FAME_RANKING_COUNT_TTL_MS,
-      fetchMethod: (_key, _stale, { context }) => this.repository.countFameRanking(context)
+      ttl: countTtlMs,
+      allowStale: true,
+      // 다시 세다 실패해도 기억한 수로 계속 답하고, 다음 요청이 다시 센다.
+      noDeleteOnFetchRejection: true,
+      fetchMethod: async (_key, _stale, { context, options }) => {
+        const total = await this.repository.countFameRanking(context)
+
+        // 0명을 계속 기억하면 수집이나 점수 계산으로 캐릭터가 생겨도 빈 목록이 남으므로 TTL을 둔다.
+        if (total > 0 && isWholeRanking(context)) {
+          options.ttl = WHOLE_RANKING_COUNT_TTL_MS
+        }
+
+        return total
+      }
     })
   }
 
   // 마지막 페이지 뒤의 OFFSET은 목록 전체를 훑으므로 세어 둔 수를 넘으면 읽지 않는다.
   async fameRanking(filter: FameRankingFilter, page: number): Promise<FameRankingPage> {
-    const total = await this.counts.fetch(JSON.stringify(filter), { context: filter })
-    const pageCount = Math.ceil((total ?? 0) / FAME_RANKING_PAGE_SIZE)
+    const key = JSON.stringify(filter)
+    const status: LRUCache.Status<string, number> = {}
+    const remembered = pageCountOf(await this.counts.fetch(key, { context: filter, status }))
+    // 기억한 수가 낡았으면 그 뒤에 생긴 페이지를 빈 목록으로 답하지 않게, 넘는 페이지만 다시 센 수를 기다린다.
+    const pageCount =
+      page > remembered && status.returnedStale === true
+        ? pageCountOf(await this.counts.fetch(key, { context: filter, allowStale: false }))
+        : remembered
 
     if (page > pageCount) {
       return { characters: [], pageCount }
