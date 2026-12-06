@@ -60,7 +60,7 @@ export const unsupportedSkillRates: Respond = () => HttpResponse.json({ skillRat
 
 // 보낸 스킬 레벨을 그 행의 찍은 레벨로 두고, 장비로 오른 레벨과 레벨당 퍼쿨은 지금 표와 같게 둔 합성 응답이다. 배우지 않은
 // 스킬은 레벨을 보냈을 때만 행이 생긴다. jobSkills가 없으면 전직 스킬 목록이 없던 옛 API 응답이다.
-function skillLevelingResponseWith(jobSkills: readonly JobSkill[] | undefined): Respond {
+export function skillLevelingResponseWith(jobSkills: readonly JobSkill[] | undefined): Respond {
   return (body) => {
     const levels = new Map((body.skillLevels ?? []).map(({ skillId, level }) => [skillId, level]))
     const candidates = [...skillLevelingRatesFixture.rows, skillLevelingUnlearnedRowFixture]
