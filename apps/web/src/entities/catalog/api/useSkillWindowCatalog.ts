@@ -76,7 +76,7 @@ async function loadSkillWindowCatalog(
     ...KEEP_UNTIL_RELOAD
   })
 
-  return { marks: index.marks, job }
+  return { marks: index.marks, job, totalSp: index.totalSp }
 }
 
 export function useSkillWindowCatalog(

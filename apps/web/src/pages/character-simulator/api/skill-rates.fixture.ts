@@ -1,6 +1,6 @@
 import type { SkillWindowCatalog } from '#entities/catalog'
 import { storySkillWindowCatalog } from '#pages/character/api/character.fixture'
-import type { SkillRates } from './useSkillRatesSimulation'
+import type { JobSkill, SkillRates } from './useSkillRatesSimulation'
 
 // 스킬 이름은 캐릭터 상세 fixture(眞 이단심판관)가 배운 스킬이고, 레벨과 계수, 쿨타임, 레벨별 SP는 합성 값이다. 정렬을
 // 확인하도록 행은 습득 레벨 순이 아니고 쿨타임이 없는 행을 맨 앞에 둔다.
@@ -86,4 +86,89 @@ export const skillRatesBaseLevelCatalogFixture: SkillWindowCatalog = {
     advancements: baseLevelAdvancements,
     skills: { ...catalogSkills, 4: { ...catalogSkills[4]!, fixedLevel: true } }
   }
+}
+
+const levelingAdvancements = advancements.map((advancement) => ({
+  ...advancement,
+  baseLevels: { 3: 1 },
+  levelCaps: { 1: 115, 2: 10, 3: 46, 4: 38, 5: 20 }
+}))
+
+// 찍기 규칙 칸이 있는 묶음이다. 레벨당 SP, 습득 상한, 선행 스킬, 총 SP는 합성 값이다. 캐릭터 상세 fixture의 스킬 레벨로
+// 찍으면 남은 SP가 70이 되게 총 SP를 두었다. 세례의 불길은 3레벨 더 찍을 수 있고 참수는 습득 상한이며, 배우지 않은 스킬은
+// 성화 11레벨이 선행 스킬이고, 기본기 숙련은 고정 레벨이다.
+export const skillLevelingCatalogFixture: SkillWindowCatalog = {
+  ...storySkillWindowCatalog,
+  totalSp: 3_490,
+  job: {
+    ...storySkillWindowCatalog.job,
+    advancements: levelingAdvancements,
+    skills: {
+      ...skills,
+      1: { ...skills[1]!, fixedLevel: true },
+      2: { ...skills[2]!, sp: [10], prerequisites: [{ skillId: 5, level: 11 }] },
+      3: { ...skills[3]!, sp: [20] },
+      4: { ...skills[4]!, sp: [60] },
+      5: { ...skills[5]!, sp: [30] }
+    }
+  }
+}
+
+// 스킬 ID와 찍은 레벨은 캐릭터 상세 fixture 그대로이고, 장비로 오른 레벨, 계수, 쿨타임, 퍼쿨은 합성 값이다.
+export const skillLevelingRatesFixture: SkillRates = {
+  version: 'fixture',
+  weapon: '낫',
+  rows: [
+    {
+      skillId: 'fc7a3f4c2852c832a2f20af63d5d212f',
+      name: '세례의 불길',
+      requiredLevel: 35,
+      learnedLevel: 43,
+      level: 46,
+      coefficient: 268_000,
+      cooldown: 12,
+      perCooldown: 22_333
+    },
+    {
+      skillId: '4b2c90ec226fd40e967875aa5eabefb2',
+      name: '성화',
+      requiredLevel: 25,
+      learnedLevel: 10,
+      level: 13,
+      coefficient: 52_000,
+      cooldown: 7.5,
+      perCooldown: 6_933
+    },
+    {
+      skillId: 'c27418ae613c647527200a7ca17d97fd',
+      name: '참수',
+      requiredLevel: 45,
+      learnedLevel: 38,
+      level: 41,
+      coefficient: 412_000,
+      cooldown: null,
+      perCooldown: null
+    }
+  ]
+}
+
+// 배우지 않은 스킬의 API ID는 합성 값이다.
+const UNLEARNED_SKILL_ID = '5d6e7f80910a1b2c3d4e5f6071829304'
+
+// 퍼쿨 응답의 전직 스킬 목록이다. 기본기 숙련처럼 계산 모듈이 다루지 않는 스킬은 없다.
+export const skillLevelingJobSkillsFixture: readonly JobSkill[] = [
+  { skillId: UNLEARNED_SKILL_ID, name: '배우지 않은 스킬' },
+  ...skillLevelingRatesFixture.rows.map(({ skillId, name }) => ({ skillId, name }))
+]
+
+// 배우지 않은 스킬을 찍어 보냈을 때만 바꾼 뒤 표에 생기는 행이다. 계수와 쿨타임은 합성 값이다.
+export const skillLevelingUnlearnedRowFixture: SkillRates['rows'][number] = {
+  skillId: UNLEARNED_SKILL_ID,
+  name: '배우지 않은 스킬',
+  requiredLevel: 1,
+  learnedLevel: 0,
+  level: 0,
+  coefficient: 30_000,
+  cooldown: 5,
+  perCooldown: null
 }

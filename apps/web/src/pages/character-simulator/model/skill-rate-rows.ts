@@ -1,5 +1,8 @@
-import type { LearnableSkillArt, SkillIconImage, SkillSpCost } from '#entities/catalog'
-import type { SkillRateRow } from '#pages/character-simulator/api/useSkillRatesSimulation'
+import { type LearnableSkillArt, type SkillIconImage, spSpentOf } from '#entities/catalog'
+import type {
+  SkillRateRow,
+  SkillRatesSimulation
+} from '#pages/character-simulator/api/useSkillRatesSimulation'
 
 export type SkillRateTableRow = SkillRateRow &
   Readonly<{
@@ -8,32 +11,22 @@ export type SkillRateTableRow = SkillRateRow &
     spEfficiency: number | null
     /** 지금 장비의 퍼쿨에 대한 바꾼 장비의 퍼쿨 비율에서 1을 뺀 값이고, 어느 쪽이든 퍼쿨이 없으면 null이다. */
     perCooldownChange: number | null
+    /** 지금 표의 레벨이다. 지금 표에 없는 스킬은 배우지 않았던 것이라 0이고, 지금 표가 없으면 null이다. */
+    baselineLevel: number | null
   }>
+
+export type SkillRateOfSkill = Readonly<{
+  /** 장비로 오른 레벨이다. */
+  bonus: number
+  perCooldown: number | null
+  perCooldownChange: number | null
+}>
 
 export type SkillRateSort = 'perCooldown' | 'perCooldownChange' | 'spEfficiency'
 
 export type ValueTone = 'high' | 'low'
 
 type ValueTiers = Readonly<{ high: number; low: number }>
-
-// 115레벨 캐릭터 기준이다. 기본 레벨까지는 SP 없이 받고, 고정 레벨 스킬은 SP로 레벨을 올리지 않는다.
-// perLevel[i]는 i + 1번째 레벨의 SP이고, 배열보다 높은 레벨은 마지막 값을 쓴다.
-export function spSpentOf(
-  { perLevel, baseLevel, fixedLevel }: SkillSpCost,
-  learnedLevel: number
-): number {
-  if (fixedLevel) {
-    return 0
-  }
-
-  let spent = 0
-
-  for (let level = baseLevel; level < learnedLevel; level += 1) {
-    spent += perLevel[Math.min(level, perLevel.length - 1)] ?? 0
-  }
-
-  return spent
-}
 
 function spEfficiencyOf(perCooldown: number | null, spSpent: number | null): number | null {
   if (perCooldown === null || spSpent === null || spSpent === 0) {
@@ -56,17 +49,44 @@ export function skillRateTableRowsOf(
   baselineRows: readonly SkillRateRow[],
   artOf: (skillName: string) => LearnableSkillArt | null
 ): SkillRateTableRow[] {
-  const baselines = new Map(baselineRows.map((row) => [row.skillId, row.perCooldown]))
+  const baselines = new Map(baselineRows.map((row) => [row.skillId, row]))
 
   return rows.map((row) => {
     const art = artOf(row.name)
     const spSpent = art?.sp != null ? spSpentOf(art.sp, row.learnedLevel) : null
     const spEfficiency = spEfficiencyOf(row.perCooldown, spSpent)
     const icon = art?.icon ?? null
-    const perCooldownChange = changeOf(row.perCooldown, baselines.get(row.skillId))
+    const baseline = baselines.get(row.skillId)
+    const perCooldownChange = changeOf(row.perCooldown, baseline?.perCooldown)
+    const baselineLevel = baselineRows.length > 0 ? (baseline?.level ?? 0) : null
 
-    return { ...row, icon, spSpent, spEfficiency, perCooldownChange }
+    return { ...row, icon, spSpent, spEfficiency, perCooldownChange, baselineLevel }
   })
+}
+
+// 스킬 창은 묶음의 스킬이라 응답 행과 이름으로 잇는다. 패시브처럼 표에 행이 없는 스킬은 빠진다. 바꾼 값으로 계산하지 못하면
+// 착용 상태의 퍼쿨과 장비 추가 레벨이 바꾼 레벨에 섞이지 않게 비운다.
+export function skillRatesByName(
+  skillRates: SkillRatesSimulation | null
+): ReadonlyMap<string, SkillRateOfSkill> {
+  const shown = skillRates?.simulated ?? null
+
+  if (shown === null) {
+    return new Map()
+  }
+
+  const baselines = new Map(
+    (skillRates?.baseline?.rows ?? []).map((row) => [row.skillId, row.perCooldown])
+  )
+
+  return new Map(
+    shown.rows.map((row) => {
+      const bonus = Math.max(0, row.level - row.learnedLevel)
+      const perCooldownChange = changeOf(row.perCooldown, baselines.get(row.skillId))
+
+      return [row.name, { bonus, perCooldown: row.perCooldown, perCooldownChange }]
+    })
+  )
 }
 
 export function sortSkillRateRows(

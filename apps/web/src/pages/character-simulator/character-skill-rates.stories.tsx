@@ -18,6 +18,60 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
+const WAIT_STEP_MS = 50
+const WAIT_LIMIT_MS = 3_000
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function waitForElement<Found extends Element>(
+  find: () => Found | undefined
+): Promise<Found> {
+  for (let waited = 0; waited < WAIT_LIMIT_MS; waited += WAIT_STEP_MS) {
+    const found = find()
+
+    if (found !== undefined) {
+      return found
+    }
+
+    await pause(WAIT_STEP_MS)
+  }
+
+  throw new Error('화면 요소를 찾지 못했습니다.')
+}
+
+async function showSkills(canvas: HTMLElement): Promise<void> {
+  const chip = await waitForElement(() =>
+    [...canvas.querySelectorAll<HTMLElement>('[aria-label="보기"] button')].find(
+      (button) => button.textContent === '스킬'
+    )
+  )
+
+  chip.click()
+}
+
+// 넓은 화면에서는 칸을 누르면 레벨도 오르므로, 더 올릴 수 없는 칸을 눌러 고르기만 한다.
+async function selectSkill(canvas: HTMLElement, name: string): Promise<void> {
+  const cell = await waitForElement(() =>
+    [...canvas.querySelectorAll<HTMLElement>('[aria-label="스킬 창"] button')].find((button) =>
+      button.getAttribute('aria-label')?.startsWith(`${name} `)
+    )
+  )
+
+  cell.click()
+}
+
+function skillStory(name: string | null) {
+  return async ({ canvasElement }: { canvasElement: HTMLElement }): Promise<void> => {
+    await showSkills(canvasElement)
+
+    if (name !== null) {
+      await selectSkill(canvasElement, name)
+    }
+  }
+}
+
 // 착용 무기를 레거시 태초 낫으로 바꾼 값이다.
 const WEAPON_CHANGED = encodeChanges({
   ...NO_CHANGES,
@@ -33,6 +87,17 @@ const WEAPON_CHANGED = encodeChanges({
     }
   }
 })
+
+// 묶음 fixture의 skillId로, 세례의 불길은 습득 상한까지 올리고 성화와 배우지 않은 스킬은 올리고 참수는 내린 값이다.
+const SKILL_CHANGED = encodeChanges({
+  ...NO_CHANGES,
+  skillLevels: { 2: 1, 3: 46, 4: 37, 5: 11 }
+})
+
+// 세례의 불길을 습득 상한까지 올려 남은 SP가 성화 한 레벨 SP보다 적다.
+const SP_SHORT = encodeChanges({ ...NO_CHANGES, skillLevels: { 3: 46 } })
+
+const PHONE = { viewport: { value: 'phone', isRotated: false } }
 
 function screenStory(
   handlers: (detail: CharacterDetailView) => RequestHandler[],
@@ -63,7 +128,7 @@ export const 장비바꿈: Story = screenStory(skillRatesHandlers.table, WEAPON_
 
 export const 휴대폰: Story = {
   ...screenStory(skillRatesHandlers.table, WEAPON_CHANGED),
-  globals: { viewport: { value: 'phone', isRotated: false } }
+  globals: PHONE
 }
 
 export const 표없는전직: Story = screenStory(skillRatesHandlers.unsupported)
@@ -71,3 +136,40 @@ export const 표없는전직: Story = screenStory(skillRatesHandlers.unsupported
 export const 실패: Story = screenStory(skillRatesHandlers.failed)
 
 export const 받는중: Story = screenStory(skillRatesHandlers.loading)
+
+export const 스킬: Story = {
+  ...screenStory(skillRatesHandlers.leveling, SKILL_CHANGED),
+  play: skillStory('세례의 불길')
+}
+
+export const 스킬상태: Story = {
+  ...screenStory(skillRatesHandlers.leveling),
+  play: skillStory('배우지 않은 스킬')
+}
+
+export const 스킬SP모자람: Story = {
+  ...screenStory(skillRatesHandlers.leveling, SP_SHORT),
+  play: skillStory('성화')
+}
+
+export const 스킬받는중: Story = {
+  ...screenStory(skillRatesHandlers.levelingCatalogLoading),
+  play: skillStory(null)
+}
+
+export const 스킬실패: Story = {
+  ...screenStory(skillRatesHandlers.levelingCatalogFailed),
+  play: skillStory(null)
+}
+
+export const 스킬휴대폰: Story = {
+  ...screenStory(skillRatesHandlers.leveling, SKILL_CHANGED),
+  globals: PHONE,
+  play: skillStory(null)
+}
+
+export const 스킬휴대폰시트: Story = {
+  ...screenStory(skillRatesHandlers.leveling, SKILL_CHANGED),
+  globals: PHONE,
+  play: skillStory('세례의 불길')
+}

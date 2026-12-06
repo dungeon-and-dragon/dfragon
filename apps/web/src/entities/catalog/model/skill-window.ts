@@ -18,6 +18,11 @@ const skillSchema = z.object({
   maxLevel: z.number().int(),
   sp: z.array(z.number().int().nonnegative()).nonempty().optional(),
   fixedLevel: z.literal(true).optional(),
+  prerequisites: z
+    .array(z.object({ skillId: z.number().int(), level: z.number().int().positive() }))
+    .optional(),
+  linkedSource: z.number().int().optional(),
+  exclusiveWith: z.array(z.number().int()).optional(),
   icon: z.object({ x: z.number().int(), y: z.number().int() }),
   stage: z.boolean(),
   evolution: z.tuple([evolutionBranchSchema, evolutionBranchSchema]).optional(),
@@ -39,13 +44,15 @@ const advancementSchema = z.object({
   name: z.string(),
   awakeningNames: z.array(z.string()),
   slots: z.array(slotSchema),
-  baseLevels: z.record(z.string(), z.number().int().nonnegative()).optional()
+  baseLevels: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  levelCaps: z.record(z.string(), z.number().int().nonnegative()).optional()
 })
 
 export const skillWindowIndexSchema = z.object({
   version: z.string(),
   marks: marksSchema,
-  jobs: z.array(z.object({ jobId: z.string(), jobName: z.string(), file: z.string() }))
+  jobs: z.array(z.object({ jobId: z.string(), jobName: z.string(), file: z.string() })),
+  totalSp: z.number().int().positive().optional()
 })
 
 export const skillWindowJobSchema = z.object({
@@ -63,7 +70,12 @@ type CatalogSkill = SkillWindowJob['skills'][string]
 
 export type SkillMarks = z.infer<typeof marksSchema>
 
-export type SkillWindowCatalog = Readonly<{ marks: SkillMarks; job: SkillWindowJob }>
+// 옛 묶음에는 115레벨 총 SP가 없다.
+export type SkillWindowCatalog = Readonly<{
+  marks: SkillMarks
+  job: SkillWindowJob
+  totalSp?: number
+}>
 
 export type SkillStyle = NonNullable<NonNullable<CharacterDetailView['skillStyle']>['style']>
 export type LearnedSkill = SkillStyle['active'][number]
@@ -158,7 +170,7 @@ function pickInCell(candidates: readonly [CellCandidate, ...CellCandidate[]]): S
   }).icon
 }
 
-type SkillCharacter = Readonly<{ jobGrowName: string | null }>
+export type SkillCharacter = Readonly<{ jobGrowName: string | null }>
 
 type SkillTree = Readonly<{ job: SkillWindowJob; advancement: CatalogAdvancement }>
 
@@ -491,6 +503,25 @@ export type SkillSpCost = Readonly<{
   baseLevel: number
   fixedLevel: boolean
 }>
+
+// 115레벨 캐릭터 기준이다. 기본 레벨까지는 SP 없이 받고, 고정 레벨 스킬은 SP로 레벨을 올리지 않는다.
+// perLevel[i]는 i + 1번째 레벨의 SP이고, 배열보다 높은 레벨은 마지막 값을 쓴다.
+export function spSpentOf(
+  { perLevel, baseLevel, fixedLevel }: SkillSpCost,
+  learnedLevel: number
+): number {
+  if (fixedLevel) {
+    return 0
+  }
+
+  let spent = 0
+
+  for (let level = baseLevel; level < learnedLevel; level += 1) {
+    spent += perLevel[Math.min(level, perLevel.length - 1)] ?? 0
+  }
+
+  return spent
+}
 
 export type LearnableSkillArt = Readonly<{ icon: SkillIconImage; sp: SkillSpCost | null }>
 

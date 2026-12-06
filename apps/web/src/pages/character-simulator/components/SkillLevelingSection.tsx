@@ -1,0 +1,73 @@
+import type { SkillLevelAction, SkillWindowIcon } from '#entities/catalog'
+import { LoadingLine } from '#shared/ui/LoadingLine'
+import { type SkillLevelCell, SkillLevelingGrid } from '#widgets/skill-window'
+import {
+  type SimulatorSkillLeveling,
+  skillLevelCellOf
+} from '#pages/character-simulator/model/simulator-skill-levels'
+import type { SkillRateOfSkill } from '#pages/character-simulator/model/skill-rate-rows'
+
+export type SkillLevelingStatus = 'loading' | 'error' | 'success'
+
+export function SkillLevelingSection({
+  status,
+  skillLeveling,
+  ratesByName,
+  selectedSkillId,
+  onPress
+}: {
+  status: SkillLevelingStatus
+  skillLeveling: SimulatorSkillLeveling | null
+  ratesByName: ReadonlyMap<string, SkillRateOfSkill>
+  selectedSkillId: number | null
+  onPress: (skillId: number, action: SkillLevelAction) => void
+}): React.JSX.Element | null {
+  if (status === 'loading') {
+    return (
+      <div aria-busy="true" className="state state-pending">
+        <LoadingLine />
+        <span role="status">스킬 창을 받는 중입니다.</span>
+      </div>
+    )
+  }
+
+  if (status === 'error') {
+    return (
+      <p role="alert" className="state state-error">
+        스킬 창을 받지 못했습니다.
+      </p>
+    )
+  }
+
+  if (skillLeveling === null) {
+    return null
+  }
+
+  const { leveling, skillWindow } = skillLeveling
+
+  // 크리에이터, 다크나이트는 스킬 창 배치와 찍기 규칙의 전직이 달라 규칙에 없는 칸이 있을 수 있어, 그 칸은 바꾸지 못하게 둔다.
+  function cellOf(icon: SkillWindowIcon): SkillLevelCell {
+    const skill = leveling.skills.get(icon.skillId)
+
+    if (skill === undefined) {
+      const dim = !icon.learned
+
+      return { level: icon.level, bonus: 0, tone: 'fixed', dim, locked: true }
+    }
+
+    const bonus = ratesByName.get(skill.name)?.bonus ?? 0
+
+    return skillLevelCellOf(skill, bonus)
+  }
+
+  return (
+    <div className="p-4">
+      <SkillLevelingGrid
+        skillWindow={skillWindow}
+        cellOf={cellOf}
+        selectedSkillId={selectedSkillId}
+        onPress={onPress}
+      />
+    </div>
+  )
+}

@@ -22,14 +22,22 @@ const skillRatesSchema = z.object({
   rows: z.array(skillRateRowSchema)
 })
 
+const jobSkillSchema = z.object({ skillId: z.string(), name: z.string() })
+
+// skills는 응답에 그 목록이 없던 API에서도 표를 받게 optional로 둔다.
 const skillRatesResponseSchema = z.object({
   skillRates: z
-    .object({ baseline: skillRatesSchema.nullable(), simulated: skillRatesSchema.nullable() })
+    .object({
+      baseline: skillRatesSchema.nullable(),
+      simulated: skillRatesSchema.nullable(),
+      skills: z.array(jobSkillSchema).optional()
+    })
     .nullable()
 })
 
 export type SkillRateRow = z.output<typeof skillRateRowSchema>
 export type SkillRates = z.output<typeof skillRatesSchema>
+export type JobSkill = z.output<typeof jobSkillSchema>
 export type SkillRatesSimulation = NonNullable<
   z.output<typeof skillRatesResponseSchema>['skillRates']
 >
@@ -40,9 +48,16 @@ export type SkillRatesSimulation = NonNullable<
  */
 export function useSkillRatesSimulation(
   identity: CharacterIdentity,
-  body: SimulationBody
+  body: SimulationBody,
+  enabled: boolean
 ): SimulationQueryResult<SkillRatesSimulation | null> {
-  const result = useSimulationQuery(identity, body, SKILL_RATES_PATH, skillRatesResponseSchema)
+  const result = useSimulationQuery(
+    identity,
+    body,
+    SKILL_RATES_PATH,
+    skillRatesResponseSchema,
+    enabled
+  )
 
   if (result.status !== 'success') {
     return result

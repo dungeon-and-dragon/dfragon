@@ -8,7 +8,7 @@ import type { SkillRates, SkillRatesSimulation } from '#domain/skill-rates/index
 import { respondUnlessDisconnected } from '#presentation/http/disconnected-request.js'
 import {
   equipmentSimulationFailureResponse,
-  parseSimulationRequest,
+  parseSkillRatesRequest,
   SIMULATION_BODY_LIMIT_BYTES
 } from '#presentation/http/equipment-simulation/index.js'
 
@@ -48,10 +48,10 @@ export class SkillRatesController {
 
     routes.post('/:serverId/:characterId/skill-rates', limitBody, async (c) => {
       const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
-      const request = parseSimulationRequest(await c.req.text())
+      const { simulation, skillLevels } = parseSkillRatesRequest(await c.req.text())
 
       return respondUnlessDisconnected(c, async (signal) => {
-        const skillRates = await this.service.simulate(identity, request, signal)
+        const skillRates = await this.service.simulate(identity, simulation, skillLevels, signal)
         const response: SkillRatesSimulationResponse = { skillRates }
 
         return c.json(response)
