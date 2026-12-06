@@ -6,6 +6,7 @@ import type {
   EquipmentSimulationScores
 } from '#application/equipment-simulation/index.js'
 import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
+import type { SkillLevelChange } from '#domain/skill-rates/index.js'
 
 const POTENCY_LIMIT = 100
 
@@ -35,10 +36,15 @@ const oathCrystalChange = z.strictObject({
   variantId: z.string().nullable().default(null)
 })
 
+const skillLevelChange = z.strictObject({
+  skillId: z.string(),
+  level: z.int().min(0)
+})
+
 // 생략과 null은 착용한 아이템을 그대로 둔다.
 const slotItemId = z.string().nullable().default(null)
 
-const simulationRequest = z.strictObject({
+const equipmentFields = {
   equipmentSet: z.string().nullable().default(null),
   equipment: z
     .array(equipmentChange)
@@ -58,11 +64,32 @@ const simulationRequest = z.strictObject({
   buffLevel: z.int().nullable().default(null),
   switchingEquipment: z.int().nullable().default(null),
   avatarPreset: z.literal('best').nullable().default(null)
+}
+
+// 웹은 스킬 퍼쿨에 보내는 본문을 장비 시뮬레이션에도 그대로 보내므로, 장비 시뮬레이션은 스킬 레벨 변경을 검사하지 않고 버린다.
+const simulationRequest = z.strictObject({
+  ...equipmentFields,
+  skillLevels: z.unknown().optional()
 })
+
+const skillRatesRequest = z.strictObject({
+  ...equipmentFields,
+  skillLevels: z
+    .array(skillLevelChange)
+    .refine((changes) => new Set(changes.map(({ skillId }) => skillId)).size === changes.length)
+    .default([])
+})
+
+type SimulationBody = z.output<typeof simulationRequest>
+
+export interface SkillRatesRequest {
+  readonly simulation: EquipmentSimulationRequest
+  readonly skillLevels: readonly SkillLevelChange[]
+}
 
 export type EquipmentSimulationResponse = EquipmentSimulationScores
 
-export function parseSimulationRequest(text: string): EquipmentSimulationRequest {
+function parseBody<Schema extends z.ZodType>(text: string, schema: Schema): z.output<Schema> {
   let body: unknown
 
   try {
@@ -71,12 +98,16 @@ export function parseSimulationRequest(text: string): EquipmentSimulationRequest
     throw new EquipmentSimulationFailure('request')
   }
 
-  const parsed = simulationRequest.safeParse(body)
+  const parsed = schema.safeParse(body)
 
   if (!parsed.success) {
     throw new EquipmentSimulationFailure('request')
   }
 
+  return parsed.data
+}
+
+function equipmentSimulationRequest(body: SimulationBody): EquipmentSimulationRequest {
   const {
     equipmentSet,
     equipment,
@@ -90,7 +121,7 @@ export function parseSimulationRequest(text: string): EquipmentSimulationRequest
     buffLevel,
     switchingEquipment,
     avatarPreset
-  } = parsed.data
+  } = body
   const slotItems = { title, creature, aura }
 
   return {
@@ -102,4 +133,15 @@ export function parseSimulationRequest(text: string): EquipmentSimulationRequest
     switchingEquipment,
     avatarPreset
   }
+}
+
+export function parseSimulationRequest(text: string): EquipmentSimulationRequest {
+  return equipmentSimulationRequest(parseBody(text, simulationRequest))
+}
+
+export function parseSkillRatesRequest(text: string): SkillRatesRequest {
+  const body = parseBody(text, skillRatesRequest)
+  const simulation = equipmentSimulationRequest(body)
+
+  return { simulation, skillLevels: body.skillLevels }
 }

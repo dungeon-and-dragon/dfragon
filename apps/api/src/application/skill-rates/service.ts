@@ -4,8 +4,13 @@ import {
   toScoreEngineInput
 } from '@dfragon/server-core/domain/score/index.js'
 import type { CharacterScoreSource } from '#application/character-detail/index.js'
-import type { EquipmentSimulationRequest } from '#application/equipment-simulation/index.js'
+import type {
+  EquipmentSimulationInput,
+  EquipmentSimulationRequest
+} from '#application/equipment-simulation/index.js'
 import {
+  leveledCharacter,
+  type SkillLevelChange,
   type SkillRates,
   type SkillRatesSimulation,
   simulatedCharacter,
@@ -51,11 +56,13 @@ export class SkillRatesService {
 
   /**
    * 기준 표와 바꾼 뒤 표를 한 번 읽은 캐릭터 원문으로 계산한다. 착용 무기가 없어 기준 표가 없어도 바꾼 장비로 계산하고, 둘 다
-   * 없으면 null이다. 바꾼 캐릭터를 만들거나 계산할 수 없으면 simulated만 null이다.
+   * 없으면 null이다. 바꾼 캐릭터를 만들거나 계산할 수 없으면 simulated만 null이다. API에는 전직의 전체 스킬 목록이
+   * 없어, 모듈이 받는 스킬 목록에 없는 레벨 변경은 거절하지 않고 버린다. 모듈도 그 스킬을 계산에 쓰지 않는다.
    */
   async simulate(
     identity: CharacterIdentity,
     request: EquipmentSimulationRequest,
+    skillLevels: readonly SkillLevelChange[],
     signal: AbortSignal
   ): Promise<SkillRatesSimulation | null> {
     const wornRates = await this.wornRates(identity, signal)
@@ -64,25 +71,49 @@ export class SkillRatesService {
       return null
     }
 
-    const { source, worn, skills, baseline } = wornRates
+    const { source, skills, baseline } = wornRates
+    const usedSkillLevels = skillLevels.filter(({ skillId }) => Object.hasOwn(skills, skillId))
     const built = await this.buildSimulationInput(source, request, signal)
-    let simulated: SkillRates | null = null
-
-    if (built !== null && built.input.simulation === undefined) {
-      simulated = baseline
-    } else if (built !== null) {
-      const character = simulatedCharacter(built.input)
-
-      if (character !== null) {
-        simulated = await this.module.calculate({ character, skills, worn })
-      }
-    }
+    const simulated = await this.simulatedRates(built, usedSkillLevels, wornRates)
 
     if (baseline === null && simulated === null) {
       return null
     }
 
     return { baseline, simulated }
+  }
+
+  private async simulatedRates(
+    built: EquipmentSimulationInput | null,
+    skillLevels: readonly SkillLevelChange[],
+    { worn, skills, baseline }: WornRates
+  ): Promise<SkillRates | null> {
+    if (built === null) {
+      return null
+    }
+
+    const { input } = built
+
+    if (input.simulation === undefined && skillLevels.length === 0) {
+      return baseline
+    }
+
+    const equipped = simulatedCharacter(input)
+
+    if (equipped === null) {
+      return null
+    }
+
+    const character = leveledCharacter(equipped, skillLevels, skills)
+
+    if (character === null) {
+      return null
+    }
+
+    // status는 착용 장비로 잰 값이라, 장비를 바꿨을 때만 착용 캐릭터를 넘겨 그 몫을 바꾸게 한다.
+    const wornField = input.simulation !== undefined ? { worn } : {}
+
+    return await this.module.calculate({ character, skills, ...wornField })
   }
 
   private async wornRates(

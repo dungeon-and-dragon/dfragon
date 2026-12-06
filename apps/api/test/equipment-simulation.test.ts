@@ -1572,6 +1572,30 @@ test('새 칸을 null로 보내고 서약을 빈 배열로 보낸 요청은 새 
   assert.deepEqual(engine.requests[1]!.input, engine.requests[0]!.input)
 })
 
+test('스킬 레벨 변경을 함께 보낸 요청은 그 값이 스킬 퍼쿨에서 거절될 값이어도 키가 없는 요청과 같은 응답과 엔진 입력을 만든다', async (t) => {
+  const { details, path } = fixture('dealer-blade')
+  const engine = scoring()
+  const origin = await listen(t, { details, ...engine.options })
+  const enchantId = await labEnchantId(origin, 'JACKET', 'dealer')
+  const change = { slotId: 'JACKET', reinforce: 12, amplified: false, enchantId }
+
+  const plain = await simulate(origin, path, { equipment: [change] })
+  const leveled = await simulate(origin, path, {
+    equipment: [change],
+    skillLevels: [{ skillId: 'f1fdc6c2482ecc510a2a9f04201ba125', level: 60 }]
+  })
+  const invalid = await simulate(origin, path, {
+    equipment: [change],
+    skillLevels: [{ skillId: 'f1fdc6c2482ecc510a2a9f04201ba125', level: -1 }]
+  })
+
+  assert.deepEqual(leveled, plain)
+  assert.deepEqual(invalid, plain)
+  assert.equal(plain.body.simulated.value, 1802)
+  assert.deepEqual(engine.requests[1]!.input, engine.requests[0]!.input)
+  assert.deepEqual(engine.requests[2]!.input, engine.requests[0]!.input)
+})
+
 test('딜러 상의를 같은 세트의 에픽으로 바꾸면 아이템 칸을 새 상세로 바꾸고 강화, 증폭, 품질과 조율 단계는 유지한다', async (t) => {
   const { original, payloads, details, path } = fixture(
     'dealer-blade',
