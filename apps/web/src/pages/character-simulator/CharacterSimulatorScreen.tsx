@@ -190,10 +190,6 @@ function Simulator({
     [wornRows, changes.equipmentSet]
   )
   const oath = useMemo(() => oathInSet(wornOath, changes.oath.set), [wornOath, changes.oath.set])
-  const setPoints = useMemo(
-    () => simulatorSetPointsOf(rows, equipmentSet, oath, changes),
-    [rows, equipmentSet, oath, changes]
-  )
   const targets = useMemo(
     () => toSimulatorTargets(equipmentSet, rows, avatarPresetAvailable, switching, oath),
     [equipmentSet, rows, avatarPresetAvailable, switching, oath]
@@ -217,6 +213,11 @@ function Simulator({
       oath: oathChanges
     }),
     [setChange, equipment, slotItems, avatarPreset, buffLevel, switchingEquipment, oathChanges]
+  )
+  // 스킬 레벨만 바꾸면 세트 포인트는 착용 상태의 값을 그대로 보인다.
+  const setPoints = useMemo(
+    () => simulatorSetPointsOf(rows, equipmentSet, oath, equipmentChanges),
+    [rows, equipmentSet, oath, equipmentChanges]
   )
   const body = useMemo(
     () => simulationBody(rows, oath, equipmentChanges),
