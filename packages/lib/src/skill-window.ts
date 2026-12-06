@@ -30,3 +30,17 @@ export function skillWindowAdvancementOf<Advancement extends SkillWindowAdvancem
       (name === jobGrowName || awakeningNames.includes(jobGrowName))
   )
 }
+
+// 두 직업의 growtype 0 기본 레벨은 각성 전 단계 값이라, 115레벨 진각성 캐릭터의 SP를 맞추려면 찍기 규칙은
+// 최종 각성 전직(growtype 0이 아닌 쪽)의 기본 레벨과 습득 상한을 쓴다.
+export function skillLevelingAdvancementOf<Advancement extends SkillWindowAdvancementKey>(
+  jobName: string,
+  advancements: readonly Advancement[],
+  jobGrowName: string
+): Advancement | undefined {
+  if (SINGLE_TREE_JOB_NAMES.has(jobName)) {
+    return advancements.find(({ growtype }) => growtype !== BEFORE_ADVANCEMENT_GROWTYPE)
+  }
+
+  return skillWindowAdvancementOf(jobName, advancements, jobGrowName)
+}

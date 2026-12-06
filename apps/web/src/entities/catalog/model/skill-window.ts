@@ -168,7 +168,7 @@ function pickInCell(candidates: readonly [CellCandidate, ...CellCandidate[]]): S
   }).icon
 }
 
-type SkillCharacter = Readonly<{ jobGrowName: string | null }>
+export type SkillCharacter = Readonly<{ jobGrowName: string | null }>
 
 type SkillTree = Readonly<{ job: SkillWindowJob; advancement: CatalogAdvancement }>
 
