@@ -42,7 +42,7 @@ export type FameRankingPage = {
 // 순위는 수집 job이 바꾸므로 늦은 페이지 수는 목록에 영향이 작아, TTL이 지나면 기억한 수로 먼저 답하고 뒤에서 다시 센다.
 const FAME_RANKING_COUNT_TTL_MS = 5 * 60 * 1000
 const FAME_RANKING_COUNT_MAX_FILTERS = 1_000
-// 필터 없는 랭킹은 20만 페이지가 넘어 화면이 보여 주는 앞 페이지 번호가 수의 변화와 무관하므로 프로세스마다 한 번만 센다.
+// 필터 없는 랭킹은 점수 정렬도 수만 페이지라 화면이 보여 주는 앞 페이지 번호가 수의 변화와 무관하므로 프로세스마다 한 번만 센다.
 const WHOLE_RANKING_COUNT_TTL_MS = 0
 
 function isWholeRanking({ sort: _sort, ...narrowing }: FameRankingFilter): boolean {
