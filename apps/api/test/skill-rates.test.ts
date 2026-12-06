@@ -154,7 +154,16 @@ async function skillRates(origin: string, characterId: string, body: unknown = N
   return { status: response.status, body: responseBody }
 }
 
-const UNCHANGED = { baseline: RATES, simulated: RATES }
+/** 가짜 Neople 응답의 스킬 이름으로 만든 응답의 스킬 목록이다. */
+function jobSkills(skillIds: readonly string[]) {
+  return skillIds.map((skillId) => ({ skillId, name: `스킬 ${skillId}` }))
+}
+
+const UNCHANGED = {
+  baseline: RATES,
+  simulated: RATES,
+  skills: jobSkills([FIRST_SKILL, SECOND_SKILL])
+}
 
 test('바꾼 것이 없으면 Neople 스킬 상세를 받아 캐릭터 원문으로 한 번 계산하고, 그 표를 지금과 바꾼 뒤 표로 응답한다', async (t) => {
   const { original, details, jobId, jobGrowId } = dealer()
@@ -323,7 +332,9 @@ test('장비를 바꾸면 바꾼 캐릭터를 실제 착용 캐릭터와 함께 
 
   assert.deepEqual(response, {
     status: 200,
-    body: { skillRates: { baseline: RATES, simulated: simulatedRates } }
+    body: {
+      skillRates: { baseline: RATES, simulated: simulatedRates, skills: jobSkills([FIRST_SKILL]) }
+    }
   })
   assert.equal(inputs.length, 2)
   const simulated = inputs.find((input) => input.worn !== undefined)
@@ -366,7 +377,7 @@ test('착용 무기가 없어 지금 표가 없어도 바꾼 장비로 계산해
 
   assert.deepEqual(response, {
     status: 200,
-    body: { skillRates: { baseline: null, simulated: RATES } }
+    body: { skillRates: { baseline: null, simulated: RATES, skills: jobSkills([FIRST_SKILL]) } }
   })
 })
 
@@ -411,7 +422,7 @@ test('바꾼 캐릭터를 계산하지 못하면 지금 표만 응답한다', as
 
   assert.deepEqual(response, {
     status: 200,
-    body: { skillRates: { baseline: RATES, simulated: null } }
+    body: { skillRates: { baseline: RATES, simulated: null, skills: jobSkills([FIRST_SKILL]) } }
   })
 })
 
@@ -480,7 +491,7 @@ test('모듈 디렉터리를 가리키면 그 모듈의 표를 응답하고, ver
   const rates = { version: '0.2.0', weapon: '광검', rows: RATES.rows.slice(0, 1) }
   assert.deepEqual(response, {
     status: 200,
-    body: { skillRates: { baseline: rates, simulated: rates } }
+    body: { skillRates: { baseline: rates, simulated: rates, skills: jobSkills([FIRST_SKILL]) } }
   })
   assert.deepEqual(neople.requested, [FIRST_SKILL])
   const { items, ...payloads } = original
@@ -581,6 +592,7 @@ const UNLEARNED_FIELDS = {
   [UNLEARNED_ACTIVE]: { type: 'active', requiredLevel: 40 },
   [UNLEARNED_PASSIVE]: { type: 'passive', requiredLevel: 15 }
 }
+const LEVELED_UNCHANGED = { ...UNCHANGED, skills: jobSkills(LEVELED_SKILLS) }
 
 function styleOf(character: SkillRatesInput['character']) {
   return (character.skill_style as unknown as SkillStyle).skill.style
@@ -620,6 +632,20 @@ async function leveledOrigin(t: TestContext, module: SkillRatesModule) {
   return { original, origin, neople }
 }
 
+test('응답의 skills는 배우지 않은 스킬까지 모듈이 다루는 스킬의 skill id와 이름이고, 이 목록을 위해 Neople 스킬 요청을 더 보내지 않는다', async (t) => {
+  const calculator = leveledModule()
+  const { original, origin, neople } = await leveledOrigin(t, calculator.module)
+  const learned = new Set(
+    [...styleOf(original).active, ...styleOf(original).passive].map(({ skillId }) => skillId)
+  )
+
+  const response = await skillRates(origin, 'first')
+
+  assert.deepEqual(response.body.skillRates.skills, jobSkills(LEVELED_SKILLS))
+  assert.equal(learned.has(UNLEARNED_ACTIVE), false)
+  assert.deepEqual(neople.requested.toSorted(), LEVELED_SKILLS.toSorted())
+})
+
 test('배운 스킬의 레벨을 바꾸면 skill style의 그 레벨만 바꾼 캐릭터로 한 번 더 계산해 바꾼 뒤 표로 응답한다', async (t) => {
   const calculator = leveledModule()
   const { original, origin } = await leveledOrigin(t, calculator.module)
@@ -635,7 +661,7 @@ test('배운 스킬의 레벨을 바꾸면 skill style의 그 레벨만 바꾼 �
 
   assert.deepEqual(response, {
     status: 200,
-    body: { skillRates: { baseline: RATES, simulated: calculator.simulatedRates } }
+    body: { skillRates: { ...LEVELED_UNCHANGED, simulated: calculator.simulatedRates } }
   })
   assert.equal(calculator.inputs.length, 2)
   const simulated = calculator.inputs[1]!
@@ -733,7 +759,7 @@ test('스킬 레벨 변경이 빈 목록인 요청은 키가 없는 요청과 �
   const empty = await skillRates(origin, 'first', { equipment: [], skillLevels: [] })
 
   assert.deepEqual(empty, plain)
-  assert.deepEqual(plain, { status: 200, body: { skillRates: UNCHANGED } })
+  assert.deepEqual(plain, { status: 200, body: { skillRates: LEVELED_UNCHANGED } })
   assert.equal(calculator.inputs.length, 2)
 })
 
@@ -789,10 +815,10 @@ test('모듈이 받는 스킬 목록에 없는 스킬의 레벨 변경은 400 �
     ]
   })
 
-  assert.deepEqual(onlyUnknown, { status: 200, body: { skillRates: UNCHANGED } })
+  assert.deepEqual(onlyUnknown, { status: 200, body: { skillRates: LEVELED_UNCHANGED } })
   assert.deepEqual(withKnown, {
     status: 200,
-    body: { skillRates: { baseline: RATES, simulated: calculator.simulatedRates } }
+    body: { skillRates: { ...LEVELED_UNCHANGED, simulated: calculator.simulatedRates } }
   })
   const style = styleOf(calculator.inputs.at(-1)!.character)
   assert.equal(entryOf(style.active, BLACKOUT)?.level, 60)
@@ -842,7 +868,7 @@ test('더할 스킬의 상세에서 종류를 읽지 못하면 바꾼 뒤 표만
 
   assert.deepEqual(response, {
     status: 200,
-    body: { skillRates: { baseline: RATES, simulated: null } }
+    body: { skillRates: { ...LEVELED_UNCHANGED, simulated: null } }
   })
   assert.equal(calculator.inputs.length, 1)
 })
