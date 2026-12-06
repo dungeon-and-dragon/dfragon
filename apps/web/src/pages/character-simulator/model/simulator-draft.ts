@@ -97,6 +97,8 @@ const WEAPON_LINE_NAMES: Readonly<Record<NonNullable<WeaponVariant['line']>, str
   '태초의 별': '태초의 별'
 }
 const UNIQUE_WEAPON_NAME = '유니크'
+// 장비 세트 선택에 두지 않는 세트다. 차원 속의 이야기 세트.
+const HIDDEN_EQUIPMENT_SET_IDS: ReadonlySet<string> = new Set(['b9403caf99c157682d1d468d899e9aaa'])
 export { EMPTY_SLOT_NAME } from './empty-slot'
 // 응답 순서와 같은 장비 부위 순서와, 비어 있는 부위에 쓰는 응답의 부위 이름이다.
 const EQUIPMENT_SLOT_NAMES: Readonly<Record<EnchantGradeSlot | typeof TITLE_SLOT_ID, string>> = {
@@ -203,7 +205,7 @@ export type SimulatorRow =
 
 /**
  * 장비 세트 줄이다. mainSetId는 캐릭터의 주 세트이고, 세트를 고르지 않았을 때 선택된 세트다. 주 세트가 없으면(장비가 비었거나
- * 선택 목록 밖 세트) null이다. rarity, point는 상세 응답이 준 주 세트의 등급과 세트 포인트다.
+ * 세트 목록 밖 세트) null이다. rarity, point는 상세 응답이 준 주 세트의 등급과 세트 포인트다.
  */
 export type SimulatorEquipmentSet = Readonly<{
   mainSetId: string | null
@@ -798,7 +800,7 @@ function slotItemRow(
   return { kind: 'slotItem', slotItem }
 }
 
-/** 장비 세트 줄은 늘 둔다. 주 세트가 선택 목록에 없으면 고른 세트가 없는 줄이다. */
+/** 장비 세트 줄은 늘 둔다. 주 세트가 세트 목록에 없으면 고른 세트가 없는 줄이다. */
 export function toEquipmentSet(
   detail: Pick<CharacterDetailView, 'equipment'>
 ): SimulatorEquipmentSet {
@@ -817,6 +819,13 @@ export function toEquipmentSet(
   const point = mainSet?.active?.setPoint?.current ?? null
 
   return { mainSetId, rarity, point, sets }
+}
+
+// 숨긴 세트도 착용 세트로는 장비 세트 줄에 그대로 보인다.
+export function selectableEquipmentSetsOf(
+  equipmentSet: SimulatorEquipmentSet
+): readonly EquipmentSet[] {
+  return equipmentSet.sets.filter(({ setItemId }) => !HIDDEN_EQUIPMENT_SET_IDS.has(setItemId))
 }
 
 export function equipmentSetIdOf(
@@ -1218,7 +1227,7 @@ function changeEquipmentSet(
   equipmentSet: SimulatorEquipmentSet,
   setItemId: string
 ): SimulatorChanges {
-  if (!equipmentSet.sets.some((set) => set.setItemId === setItemId)) {
+  if (!selectableEquipmentSetsOf(equipmentSet).some((set) => set.setItemId === setItemId)) {
     return changes
   }
 
