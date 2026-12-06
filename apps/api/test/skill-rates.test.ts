@@ -76,7 +76,10 @@ function dealer() {
 }
 
 /** Neople 스킬 상세 경로만 흉내 내고, 받은 요청의 skillId를 남긴다. */
-function neopleSkills(failing: ReadonlySet<string> = new Set()) {
+function neopleSkills(
+  failing: ReadonlySet<string> = new Set(),
+  fields: Readonly<Record<string, Record<string, unknown>>> = {}
+) {
   const requested: string[] = []
   const transport = async (request: Request) => {
     const match = SKILL_DETAIL_PATH.exec(new URL(request.url).pathname)
@@ -88,7 +91,7 @@ function neopleSkills(failing: ReadonlySet<string> = new Set()) {
       return NativeResponse.json({ error: { status: 500, code: 'DNF999' } }, { status: 500 })
     }
 
-    return NativeResponse.json({ jobId, skillId, name: `스킬 ${skillId}` })
+    return NativeResponse.json({ jobId, skillId, name: `스킬 ${skillId}`, ...fields[skillId!] })
   }
   const fetchSkillDetail = createNeopleSkillDetail(
     createNeopleClientForTest('fixture', { fetch: transport })
@@ -561,4 +564,285 @@ export function calculate() {
 
   assert.deepEqual(response, { status: 200, body: { skillRates: null } })
   assert.ok(lines.some((line) => JSON.parse(line).code === 'SKILL_RATES_CALCULATION_FAILED'))
+})
+
+type StyleEntry = { skillId: string; name: string; level: number; requiredLevel: number }
+type SkillStyle = { skill: { style: { active: StyleEntry[]; passive: StyleEntry[] } } }
+
+// 표본 dealer-blade가 배운 공격 스킬(블랙아웃 51, 섀터드 글래스 46)과 패시브(라이선스 25)다.
+const BLACKOUT = 'f1fdc6c2482ecc510a2a9f04201ba125'
+const SHATTERED_GLASS = '38805520deffc10fac2e8f881ab7682b'
+const LICENSE = '89a4529234904fcbb3abe289e281f2fd'
+// 합성 스킬 ID다. 표본이 배우지 않은 공격 스킬과 패시브로 쓴다.
+const UNLEARNED_ACTIVE = '2a3b4c5d6e7f80910a1b2c3d4e5f6071'
+const UNLEARNED_PASSIVE = '3b4c5d6e7f80910a1b2c3d4e5f607182'
+const LEVELED_SKILLS = [BLACKOUT, SHATTERED_GLASS, LICENSE, UNLEARNED_ACTIVE, UNLEARNED_PASSIVE]
+const UNLEARNED_FIELDS = {
+  [UNLEARNED_ACTIVE]: { type: 'active', requiredLevel: 40 },
+  [UNLEARNED_PASSIVE]: { type: 'passive', requiredLevel: 15 }
+}
+
+function styleOf(character: SkillRatesInput['character']) {
+  return (character.skill_style as unknown as SkillStyle).skill.style
+}
+
+function entryOf(entries: readonly StyleEntry[], skillId: string) {
+  return entries.find((entry) => entry.skillId === skillId)
+}
+
+/** 캐릭터 원문의 skill style이면 RATES, 고친 skill style이면 simulatedRates로 답하고 받은 입력을 남긴다. */
+function leveledModule(simulatedRates: SkillRates = { ...RATES, rows: RATES.rows.slice(1) }) {
+  const inputs: SkillRatesInput[] = []
+  const module: SkillRatesModule = {
+    requirements: async (job) => ({ jobId: job.jobId, skillIds: LEVELED_SKILLS }),
+    calculate: async (input) => {
+      inputs.push(input)
+
+      if (input.character.skill_style === inputs[0]?.character.skill_style) {
+        return RATES
+      }
+
+      return simulatedRates
+    }
+  }
+
+  return { inputs, module, simulatedRates }
+}
+
+async function leveledOrigin(t: TestContext, module: SkillRatesModule) {
+  const { original, details } = dealer()
+  const neople = neopleSkills(new Set(), UNLEARNED_FIELDS)
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module }
+  })
+
+  return { original, origin, neople }
+}
+
+test('배운 스킬의 레벨을 바꾸면 skill style의 그 레벨만 바꾼 캐릭터로 한 번 더 계산해 바꾼 뒤 표로 응답한다', async (t) => {
+  const calculator = leveledModule()
+  const { original, origin } = await leveledOrigin(t, calculator.module)
+  const before = structuredClone(styleOf(original))
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    skillLevels: [
+      { skillId: BLACKOUT, level: 60 },
+      { skillId: LICENSE, level: 30 }
+    ]
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { baseline: RATES, simulated: calculator.simulatedRates } }
+  })
+  assert.equal(calculator.inputs.length, 2)
+  const simulated = calculator.inputs[1]!
+  assert.equal(simulated.worn, undefined)
+  const style = styleOf(simulated.character)
+  assert.deepEqual(entryOf(style.active, BLACKOUT), {
+    ...entryOf(before.active, BLACKOUT),
+    level: 60
+  })
+  assert.deepEqual(entryOf(style.passive, LICENSE), {
+    ...entryOf(before.passive, LICENSE),
+    level: 30
+  })
+  assert.equal(style.active.length, before.active.length)
+  assert.equal(style.passive.length, before.passive.length)
+  const { skill_style: _changed, ...rest } = simulated.character
+  const { skill_style: _original, ...originalRest } = original
+  assert.deepEqual(rest, originalRest)
+  assert.deepEqual(styleOf(original), before)
+})
+
+test('배우지 않은 스킬은 스킬 상세의 종류에 맞는 목록에 더하고, 레벨 0인 스킬은 skill style에서 뺀다', async (t) => {
+  const { original } = dealer()
+  const calculator = leveledModule()
+  const { origin } = await leveledOrigin(t, calculator.module)
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    skillLevels: [
+      { skillId: UNLEARNED_ACTIVE, level: 5 },
+      { skillId: UNLEARNED_PASSIVE, level: 3 },
+      { skillId: SHATTERED_GLASS, level: 0 }
+    ]
+  })
+
+  assert.equal(response.status, 200)
+  const style = styleOf(calculator.inputs[1]!.character)
+  const before = styleOf(original)
+  assert.deepEqual(entryOf(style.active, UNLEARNED_ACTIVE), {
+    skillId: UNLEARNED_ACTIVE,
+    name: `스킬 ${UNLEARNED_ACTIVE}`,
+    level: 5,
+    requiredLevel: 40
+  })
+  assert.deepEqual(entryOf(style.passive, UNLEARNED_PASSIVE), {
+    skillId: UNLEARNED_PASSIVE,
+    name: `스킬 ${UNLEARNED_PASSIVE}`,
+    level: 3,
+    requiredLevel: 15
+  })
+  assert.equal(entryOf(style.active, SHATTERED_GLASS), undefined)
+  assert.equal(entryOf(style.passive, UNLEARNED_ACTIVE), undefined)
+  assert.equal(entryOf(style.active, UNLEARNED_PASSIVE), undefined)
+  assert.deepEqual(
+    style.active.filter(({ skillId }) => skillId !== UNLEARNED_ACTIVE),
+    before.active.filter(({ skillId }) => skillId !== SHATTERED_GLASS)
+  )
+})
+
+test('배우지 않은 스킬을 레벨 0으로 보내면 skill style에 더하지 않는다', async (t) => {
+  const { original } = dealer()
+  const calculator = leveledModule()
+  const { origin } = await leveledOrigin(t, calculator.module)
+
+  await skillRates(origin, 'first', {
+    equipment: [],
+    skillLevels: [{ skillId: UNLEARNED_ACTIVE, level: 0 }]
+  })
+
+  assert.deepEqual(styleOf(calculator.inputs[1]!.character), styleOf(original))
+})
+
+test('장비와 스킬 레벨을 함께 바꾸면 두 변경을 모두 적용한 캐릭터를 착용 캐릭터와 함께 계산한다', async (t) => {
+  const { original } = dealer()
+  const calculator = leveledModule()
+  const { origin } = await leveledOrigin(t, calculator.module)
+
+  const response = await skillRates(origin, 'first', {
+    ...TUNED_CRYSTALS,
+    skillLevels: [{ skillId: BLACKOUT, level: 60 }]
+  })
+
+  assert.equal(response.status, 200)
+  const simulated = calculator.inputs[1]!
+  assert.deepEqual(simulated.worn, original)
+  assert.equal(entryOf(styleOf(simulated.character).active, BLACKOUT)?.level, 60)
+  assert.notDeepEqual(oathOf(simulated.character), oathOf(original))
+})
+
+test('스킬 레벨 변경이 빈 목록인 요청은 키가 없는 요청과 같은 응답이고 다시 계산하지 않는다', async (t) => {
+  const calculator = leveledModule()
+  const { origin } = await leveledOrigin(t, calculator.module)
+
+  const plain = await skillRates(origin, 'first', NO_CHANGES)
+  const empty = await skillRates(origin, 'first', { equipment: [], skillLevels: [] })
+
+  assert.deepEqual(empty, plain)
+  assert.deepEqual(plain, { status: 200, body: { skillRates: UNCHANGED } })
+  assert.equal(calculator.inputs.length, 2)
+})
+
+test('스킬 레벨을 바꾼 요청은 캐릭터 조회와 Neople 스킬 상세 요청을 늘리지 않는다', async (t) => {
+  const { details: base } = dealer()
+  let fetches = 0
+  const details: ApiHttpAppOptions['details'] = {
+    ...base,
+    fetchDetails: async (...args) => {
+      fetches++
+
+      return await base.fetchDetails(...args)
+    }
+  }
+  const neople = neopleSkills(new Set(), UNLEARNED_FIELDS)
+  const calculator = leveledModule()
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+  })
+
+  await skillRates(origin, 'first', NO_CHANGES)
+  const plain = { fetches, skills: neople.requested.length }
+  await skillRates(origin, 'second', {
+    equipment: [],
+    skillLevels: [
+      { skillId: UNLEARNED_ACTIVE, level: 5 },
+      { skillId: BLACKOUT, level: 60 }
+    ]
+  })
+
+  assert.deepEqual(plain, { fetches: 1, skills: LEVELED_SKILLS.length })
+  assert.deepEqual(
+    { fetches, skills: neople.requested.length },
+    { fetches: 2, skills: plain.skills }
+  )
+})
+
+test('모듈이 받는 스킬 목록에 없는 스킬의 레벨 변경은 400 없이 버리고 나머지 변경으로 계산한다', async (t) => {
+  const calculator = leveledModule()
+  const { original, origin } = await leveledOrigin(t, calculator.module)
+  const unknownSkill = '4c5d6e7f80910a1b2c3d4e5f60718293'
+
+  const onlyUnknown = await skillRates(origin, 'first', {
+    equipment: [],
+    skillLevels: [{ skillId: unknownSkill, level: 5 }]
+  })
+  const withKnown = await skillRates(origin, 'first', {
+    equipment: [],
+    skillLevels: [
+      { skillId: unknownSkill, level: 5 },
+      { skillId: BLACKOUT, level: 60 }
+    ]
+  })
+
+  assert.deepEqual(onlyUnknown, { status: 200, body: { skillRates: UNCHANGED } })
+  assert.deepEqual(withKnown, {
+    status: 200,
+    body: { skillRates: { baseline: RATES, simulated: calculator.simulatedRates } }
+  })
+  const style = styleOf(calculator.inputs.at(-1)!.character)
+  assert.equal(entryOf(style.active, BLACKOUT)?.level, 60)
+  assert.equal(entryOf([...style.active, ...style.passive], unknownSkill), undefined)
+  assert.equal(style.active.length, styleOf(original).active.length)
+})
+
+const INVALID_SKILL_LEVELS = [
+  ['음수 레벨', [{ skillId: BLACKOUT, level: -1 }]],
+  ['정수가 아닌 레벨', [{ skillId: BLACKOUT, level: 1.5 }]],
+  [
+    '같은 스킬을 두 번',
+    [
+      { skillId: BLACKOUT, level: 1 },
+      { skillId: BLACKOUT, level: 2 }
+    ]
+  ],
+  ['모르는 칸', [{ skillId: BLACKOUT, level: 1, sp: 10 }]]
+] as const
+
+for (const [name, skillLevels] of INVALID_SKILL_LEVELS) {
+  test(`스킬 레벨 변경에 ${name}이 있으면 400 INVALID_SIMULATION_REQUEST이고 바꾼 캐릭터를 계산하지 않는다`, async (t) => {
+    const calculator = leveledModule()
+    const { origin } = await leveledOrigin(t, calculator.module)
+
+    const response = await skillRates(origin, 'first', { equipment: [], skillLevels })
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.error.code, 'INVALID_SIMULATION_REQUEST')
+    assert.deepEqual(calculator.inputs, [])
+  })
+}
+
+test('더할 스킬의 상세에서 종류를 읽지 못하면 바꾼 뒤 표만 null이다', async (t) => {
+  const { details } = dealer()
+  const neople = neopleSkills()
+  const calculator = leveledModule()
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+  })
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    skillLevels: [{ skillId: UNLEARNED_ACTIVE, level: 5 }]
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { baseline: RATES, simulated: null } }
+  })
+  assert.equal(calculator.inputs.length, 1)
 })
