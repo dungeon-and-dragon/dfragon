@@ -1434,28 +1434,30 @@ function realEnginePackage(): string | null {
 
 const REAL_ENGINE_PACKAGE = realEnginePackage()
 
+const NO_SIMULATION_FEATURES: SimulationFeatures = {
+  slotItems: false,
+  equipmentItems: false,
+  oathTunes: false,
+  equipmentSet: false,
+  weaponTune: false,
+  weaponItem: false,
+  weaponType: false,
+  addedSlots: false,
+  addedOath: false,
+  oathItems: false,
+  oathUpgrade: false,
+  buffLevel: false,
+  switchingEquipment: false,
+  avatar: false,
+  oathWithoutSetInfo: false
+}
+
 function realEngineSupports(features: Partial<SimulationFeatures>): boolean {
   if (REAL_ENGINE_PACKAGE === null) {
     return false
   }
 
-  return supportsSimulation(REAL_ENGINE_PACKAGE, {
-    slotItems: false,
-    equipmentItems: false,
-    oathTunes: false,
-    equipmentSet: false,
-    weaponTune: false,
-    weaponItem: false,
-    addedSlots: false,
-    addedOath: false,
-    oathItems: false,
-    oathUpgrade: false,
-    buffLevel: false,
-    switchingEquipment: false,
-    avatar: false,
-    oathWithoutSetInfo: false,
-    ...features
-  })
+  return supportsSimulation(REAL_ENGINE_PACKAGE, { ...NO_SIMULATION_FEATURES, ...features })
 }
 
 const REAL_SLOT_ITEM_ENGINE = realEngineSupports({ slotItems: true })
@@ -3543,6 +3545,62 @@ for (const [name, package_, fields, expected] of [
 
     assert.equal(response.status, 200)
     assert.equal(response.body.simulated?.value ?? null, expected)
+    assert.equal(engine.requests.length, 1)
+  })
+}
+
+for (const [name, package_, weaponType, expected] of [
+  ['0.17.4 엔진은 무기 종류 교체를 반영하지 못한다', 'dnfscore-native 0.17.4', true, false],
+  ['0.17.4 엔진도 같은 종류 안의 무기 교체는 반영한다', 'dnfscore-native 0.17.4', false, true],
+  ['0.18.0 엔진은 무기 종류 교체를 반영한다', 'dnfscore-native 0.18.0', true, true]
+] as const) {
+  test(`엔진 버전 검사: ${name}`, () => {
+    const features = { ...NO_SIMULATION_FEATURES, weaponTune: true, weaponItem: true, weaponType }
+
+    assert.equal(supportsSimulation(package_, features), expected)
+  })
+}
+
+for (const [name, package_, variantId, scored] of [
+  [
+    '0.18.0 전 엔진에 다른 무기 종류로 바꾼 요청을 보내면 두 점수 모두 null이다',
+    'dnfscore-native 0.17.4',
+    BEAMSWORD_RELEASE,
+    false
+  ],
+  [
+    '0.18.0 전 엔진도 같은 종류 안의 무기 교체는 점수를 낸다',
+    'dnfscore-native 0.17.4',
+    GREATSWORD_STAR,
+    true
+  ],
+  [
+    '0.18.0 엔진은 다른 무기 종류로 바꾼 요청도 점수를 낸다',
+    'dnfscore-native 0.18.0',
+    BEAMSWORD_RELEASE,
+    true
+  ],
+  [
+    '0.18.0 엔진은 같은 종류 안의 무기 교체도 점수를 낸다',
+    'dnfscore-native 0.18.0',
+    GREATSWORD_STAR,
+    true
+  ]
+] as const) {
+  test(`엔진 버전: ${name}`, async (t) => {
+    const { payloads, details, path } = fixture('dealer-blade', wornWeapon({}), weaponItemDetails)
+    payloads.basic = { ...payloads.basic, ...VAGABOND }
+    const engine = scoring(versionedEngine(package_))
+    const origin = await listen(t, { details, ...engine.options })
+    const items = payloads.equipment.equipment as unknown[]
+
+    const response = await simulate(origin, path, {
+      equipment: [itemChange(items, 'WEAPON', { variantId })]
+    })
+
+    assert.equal(response.status, 200)
+    assert.equal(response.body.baseline === null, !scored)
+    assert.equal(response.body.simulated?.value ?? null, scored ? 1802 : null)
     assert.equal(engine.requests.length, 1)
   })
 }
