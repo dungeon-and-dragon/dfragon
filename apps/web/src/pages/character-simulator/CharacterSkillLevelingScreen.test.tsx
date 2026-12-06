@@ -1,0 +1,426 @@
+// @vitest-environment jsdom
+import { HttpResponse, http } from 'msw'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
+import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
+import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
+import { fromBase64Url } from '#shared/lib/base64url'
+import { server } from '#testing/test-support/msw-server'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestRouter } from '#testing/test-support/test-router'
+import { conversionPricesHandlers } from './api/conversion-prices.handlers'
+import { enchantOptionsHandlers } from './api/enchant-options.handlers'
+import { simulationUrl } from './api/simulation.handlers'
+import {
+  skillLevelingCatalogFixture,
+  skillLevelingRatesFixture,
+  skillRatesCatalogFixture
+} from './api/skill-rates.fixture'
+import { skillLevelingResponse, skillRatesRoute } from './api/skill-rates.handlers'
+import { CharacterSkillRatesScreen } from './CharacterSimulatorScreen'
+import { NO_CHANGES, type SimulationBody } from './model/simulator-draft'
+import { encodeChanges } from './model/simulator-share'
+
+// 캐릭터 상세 fixture의 API 스킬 ID다.
+const BAPTISM_FLAME = 'fc7a3f4c2852c832a2f20af63d5d212f'
+const SACRED_FIRE = '4b2c90ec226fd40e967875aa5eabefb2'
+// 착용 무기를 레거시 태초 낫으로 바꾼 값이다.
+const WEAPON_CHANGE = {
+  reinforce: 10,
+  amplified: false,
+  enchantId: null,
+  potency: null,
+  release: null,
+  variantId: '413aebce4d4cc7c7346aa6e32e27a6dd',
+  tune: 0
+}
+const NO_FAME = { baseline: null, simulated: null }
+const LEVEL_LABEL_SUFFIX = / (\d+)레벨$/
+
+let container: HTMLDivElement
+let root: Root
+let bodies: SimulationBody[]
+let saves: (string | undefined)[]
+
+beforeEach(() => {
+  server.use(
+    oathCatalogHandlers.notUploaded,
+    conversionPricesHandlers.prices,
+    ...enchantOptionsHandlers.options(),
+    ...skillWindowHandlers([skillLevelingCatalogFixture])
+  )
+  bodies = []
+  saves = []
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+  vi.unstubAllGlobals()
+})
+
+async function render(savedChanges?: string): Promise<void> {
+  const detail = characterDetailFixture('dealer')
+  const { serverId, characterId } = detail.character
+  const detailUrl = characterUrl({ serverId, characterId })
+  const equipmentSimulationUrl = simulationUrl({ serverId, characterId })
+
+  server.use(
+    http.get(detailUrl, () => HttpResponse.json(detail)),
+    http.post(equipmentSimulationUrl, () =>
+      HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
+    ),
+    skillRatesRoute(detail, (body) => {
+      bodies.push(body)
+
+      return skillLevelingResponse(body)
+    })
+  )
+  await act(async () =>
+    root.render(
+      <TestRouter>
+        <TestQueryClient>
+          <CharacterSkillRatesScreen
+            serverId={serverId}
+            characterId={characterId}
+            savedChanges={savedChanges}
+            onChangesSave={(saved) => saves.push(saved)}
+          />
+        </TestQueryClient>
+      </TestRouter>
+    )
+  )
+}
+
+async function reopen(savedChanges: string | undefined): Promise<void> {
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  bodies = []
+  await render(savedChanges)
+}
+
+function viewChip(name: string): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll<HTMLButtonElement>('[aria-label="보기"] button')].find(
+    (button) => button.textContent === name
+  )
+}
+
+async function showView(name: '장비' | '스킬'): Promise<void> {
+  await vi.waitFor(() => expect(viewChip(name)).toBeDefined())
+  await act(async () => viewChip(name)!.click())
+}
+
+function cell(name: string): HTMLButtonElement {
+  const found = [
+    ...container.querySelectorAll<HTMLButtonElement>('[aria-label="스킬 창"] button')
+  ].find((button) => button.getAttribute('aria-label')?.replace(LEVEL_LABEL_SUFFIX, '') === name)
+
+  expect(found, name).toBeDefined()
+
+  return found!
+}
+
+function levelOf(name: string): number {
+  return Number(cell(name).getAttribute('aria-label')?.match(LEVEL_LABEL_SUFFIX)?.[1])
+}
+
+async function press(name: string, { secondary = false, shift = false } = {}): Promise<void> {
+  const event = new MouseEvent(secondary ? 'contextmenu' : 'click', {
+    bubbles: true,
+    cancelable: true,
+    shiftKey: shift
+  })
+
+  await act(async () => cell(name).dispatchEvent(event))
+}
+
+function skillCellInTable(name: string): Element | null {
+  const row = [...container.querySelectorAll('tbody tr')].find(
+    (candidate) => candidate.querySelector('td span.truncate')?.textContent === name
+  )
+
+  expect(row, name).toBeDefined()
+
+  return row!.querySelector('td')
+}
+
+function remainingSp(): string {
+  const label = [...container.querySelectorAll('span')].find(
+    (span) => span.textContent === '남은 SP'
+  )
+
+  expect(label).toBeDefined()
+
+  return label!.nextElementSibling!.textContent
+}
+
+function detailRows(scope: Element): Record<string, Element> {
+  return Object.fromEntries(
+    [...scope.querySelectorAll('dl > div')].map((row) => [
+      row.querySelector('dt')?.textContent ?? '',
+      row.querySelector('dd')!
+    ])
+  )
+}
+
+function button(scope: ParentNode, label: string): HTMLButtonElement {
+  const found = scope.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)
+  expect(found, label).not.toBeNull()
+
+  return found!
+}
+
+function resetButtonIn(scope: Element | null | undefined): HTMLButtonElement {
+  const found = [...(scope?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    (candidate) => candidate.textContent === '초기화'
+  )
+
+  expect(found).toBeDefined()
+
+  return found!
+}
+
+function headerReset(): HTMLButtonElement {
+  return resetButtonIn(container.querySelector('header'))
+}
+
+function skillReset(): HTMLButtonElement {
+  return resetButtonIn(container.querySelector('[aria-label="보기"]')?.closest('.section-title'))
+}
+
+function savedChanges(): Record<string, unknown> | undefined {
+  const saved = saves.at(-1)
+
+  if (saved === undefined) {
+    return undefined
+  }
+
+  return JSON.parse(fromBase64Url(saved))
+}
+
+async function waitForSkillLevels(skillLevels: SimulationBody['skillLevels']): Promise<void> {
+  await vi.waitFor(() => expect(bodies.at(-1)?.skillLevels).toEqual(skillLevels))
+}
+
+it('좌클릭은 1 올리고 우클릭은 1 내리며, Shift를 누르면 습득 상한과 기본 레벨까지 바꾸고 바꾼 레벨을 퍼쿨 요청에 싣는다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('세례의 불길')).toBe(43))
+  expect(remainingSp()).toBe('70')
+  await vi.waitFor(() => expect(bodies).toEqual([{ equipment: [] }]))
+
+  await press('세례의 불길')
+  expect(levelOf('세례의 불길')).toBe(44)
+  expect(remainingSp()).toBe('50')
+  await waitForSkillLevels([{ skillId: BAPTISM_FLAME, level: 44 }])
+
+  await press('세례의 불길', { shift: true })
+  expect(levelOf('세례의 불길')).toBe(46)
+  expect(remainingSp()).toBe('10')
+
+  await press('성화', { secondary: true })
+  expect(levelOf('성화')).toBe(9)
+  await waitForSkillLevels([
+    { skillId: BAPTISM_FLAME, level: 46 },
+    { skillId: SACRED_FIRE, level: 9 }
+  ])
+
+  await press('세례의 불길', { secondary: true, shift: true })
+  expect(levelOf('세례의 불길')).toBe(1)
+  await waitForSkillLevels([
+    { skillId: BAPTISM_FLAME, level: 1 },
+    { skillId: SACRED_FIRE, level: 9 }
+  ])
+})
+
+it('고른 스킬의 조작 칸에서 [+], [-]로 레벨을 바꾸고, 바꾼 레벨은 오른쪽 표에 바뀐 쪽 색으로 보인다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+  await press('성화', { secondary: true })
+  const aside = container.querySelector('aside')!
+
+  expect(aside.querySelector('h2')?.textContent).toBe('성화')
+
+  await act(async () => button(aside, '성화 레벨 올리기').click())
+  await act(async () => button(aside, '성화 레벨 올리기').click())
+
+  expect(levelOf('성화')).toBe(11)
+  expect(cell('성화').querySelector('.text-game-increase')?.textContent).toBe('11')
+  await waitForSkillLevels([{ skillId: SACRED_FIRE, level: 11 }])
+  await vi.waitFor(() => expect(skillCellInTable('성화')?.textContent).toContain('Lv 13 → 14'))
+  expect(skillCellInTable('성화')?.querySelector('.text-game-increase')?.textContent).toBe('14')
+  expect(detailRows(aside)['최종 레벨']?.textContent).toBe('14')
+
+  await act(async () => button(aside, '성화 레벨 내리기').click())
+  await act(async () => button(aside, '성화 레벨 내리기').click())
+
+  expect(levelOf('성화')).toBe(9)
+  expect(cell('성화').querySelector('.text-game-decrease')?.textContent).toBe('9')
+})
+
+it('남은 SP가 모자라거나 습득 상한에 닿았거나 선행 스킬을 배우지 않은 칸은 올라가지 않고 그 상태를 보인다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('참수')).toBe(38))
+  const aside = container.querySelector('aside')!
+
+  await press('참수')
+  expect(levelOf('참수')).toBe(38)
+  expect(cell('참수').querySelector('.font-bold.text-fg')?.textContent).toBe('38')
+  expect(button(aside, '참수 레벨 올리기').disabled).toBe(true)
+
+  expect(cell('배우지 않은 스킬').textContent).toBe('')
+  await press('배우지 않은 스킬')
+  expect(cell('배우지 않은 스킬').textContent).toBe('')
+  expect(detailRows(aside)['선행 스킬']?.className).toContain('text-fg-danger')
+
+  await press('세례의 불길', { shift: true })
+  await press('성화')
+  expect(levelOf('성화')).toBe(10)
+  expect(detailRows(aside)['한 레벨 SP']?.className).toContain('text-fg-danger')
+  expect(button(aside, '성화 레벨 올리기').disabled).toBe(true)
+  expect(remainingSp()).toBe('10')
+})
+
+it('바꾼 스킬 레벨은 주소에 남고, 그 주소로 다시 열면 같은 레벨로 처음부터 같은 요청을 보낸다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('세례의 불길')).toBe(43))
+  await press('세례의 불길', { shift: true })
+  await press('성화', { secondary: true })
+  await waitForSkillLevels([
+    { skillId: BAPTISM_FLAME, level: 46 },
+    { skillId: SACRED_FIRE, level: 9 }
+  ])
+  const changedBody = bodies.at(-1)
+
+  await reopen(saves.at(-1))
+
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual(changedBody))
+  expect(bodies).toHaveLength(1)
+  await showView('스킬')
+  expect(levelOf('세례의 불길')).toBe(46)
+  expect(levelOf('성화')).toBe(9)
+  expect(remainingSp()).toBe('40')
+})
+
+it('주소의 스킬 레벨 가운데 정수가 아니거나 계산할 수 없게 크거나 묶음에 없는 스킬만 버리고, 상한을 넘은 레벨도 그대로 계산한다', async () => {
+  const saved = encodeChanges({
+    ...NO_CHANGES,
+    skillLevels: { 3: 50, 4: 1_000_000, 5: 10.5, 999: 3 }
+  })
+
+  await render(saved)
+
+  await waitForSkillLevels([{ skillId: BAPTISM_FLAME, level: 50 }])
+  expect(bodies).toHaveLength(1)
+
+  await showView('스킬')
+  await press('세례의 불길', { secondary: true })
+
+  expect(savedChanges()?.skillLevels).toEqual({ 3: 49 })
+})
+
+it('스킬 보기의 초기화는 스킬만, 헤더의 초기화는 장비와 스킬을 모두 캐릭터 원래 값으로 되돌리고 주소에서도 지운다', async () => {
+  await render(encodeChanges({ ...NO_CHANGES, equipment: { WEAPON: WEAPON_CHANGE } }))
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('세례의 불길')).toBe(43))
+  expect(skillReset().disabled).toBe(true)
+
+  await press('세례의 불길')
+  await waitForSkillLevels([{ skillId: BAPTISM_FLAME, level: 44 }])
+  await vi.waitFor(() =>
+    expect(skillCellInTable('세례의 불길')?.textContent).toContain('Lv 46 → 47')
+  )
+  await act(async () => skillReset().click())
+
+  expect(levelOf('세례의 불길')).toBe(43)
+  expect(skillReset().disabled).toBe(true)
+  expect(savedChanges()).toMatchObject({ equipment: { WEAPON: WEAPON_CHANGE } })
+  expect(savedChanges()?.skillLevels).toEqual({})
+  // 장비만 바꾼 본문은 처음에 받은 결과가 있어 다시 요청하지 않고 그 결과를 보인다.
+  await vi.waitFor(() => expect(skillCellInTable('세례의 불길')?.textContent).not.toContain('→'))
+
+  await press('성화')
+  await act(async () => headerReset().click())
+
+  expect(levelOf('성화')).toBe(10)
+  expect(saves.at(-1)).toBeUndefined()
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [] }))
+})
+
+it('바꾼 레벨로 퍼쿨을 계산하지 못하면 고른 스킬에 착용 상태의 퍼쿨과 최종 레벨을 보이지 않는다', async () => {
+  const detail = characterDetailFixture('dealer')
+
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+  await press('성화', { secondary: true })
+  const aside = container.querySelector('aside')!
+
+  await vi.waitFor(() => expect(detailRows(aside)['퍼쿨']).toBeDefined())
+  expect(detailRows(aside)['최종 레벨']).toBeDefined()
+
+  server.use(
+    skillRatesRoute(detail, () =>
+      HttpResponse.json({ skillRates: { baseline: skillLevelingRatesFixture, simulated: null } })
+    )
+  )
+  await act(async () => button(aside, '성화 레벨 올리기').click())
+  await act(async () => button(aside, '성화 레벨 올리기').click())
+
+  await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull())
+  expect(detailRows(aside)['퍼쿨']).toBeUndefined()
+  expect(detailRows(aside)['최종 레벨']).toBeUndefined()
+})
+
+it('장비와 스킬 보기를 오가도 바꾼 장비와 스킬이 함께 유지되고 함께 요청된다', async () => {
+  await render(encodeChanges({ ...NO_CHANGES, equipment: { WEAPON: WEAPON_CHANGE } }))
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('세례의 불길')).toBe(43))
+  await press('세례의 불길')
+
+  await showView('장비')
+  expect(container.querySelector('[aria-label="스킬 창"]')).toBeNull()
+  await showView('스킬')
+
+  expect(levelOf('세례의 불길')).toBe(44)
+  await waitForSkillLevels([{ skillId: BAPTISM_FLAME, level: 44 }])
+  expect(bodies.at(-1)?.equipment.map(({ slotId }) => slotId)).toEqual(['WEAPON'])
+})
+
+it('좁은 화면에서는 칸을 눌러도 레벨을 바꾸지 않고 시트를 열며, 시트의 [+], [-]로 레벨을 바꾼다', async () => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), { matches: query === '(width < 900px)', media: query })
+  )
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('세례의 불길')).toBe(43))
+
+  await press('세례의 불길')
+
+  expect(levelOf('세례의 불길')).toBe(43)
+  const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
+  expect(sheet.querySelector('h2')?.textContent).toBe('세례의 불길')
+
+  await act(async () => button(sheet, '세례의 불길 레벨 올리기').click())
+
+  expect(levelOf('세례의 불길')).toBe(44)
+  await waitForSkillLevels([{ skillId: BAPTISM_FLAME, level: 44 }])
+})
+
+it('찍기 규칙이 없는 옛 묶음이면 장비, 스킬 전환을 숨기고 스킬 레벨을 보내지 않는다', async () => {
+  server.use(...skillWindowHandlers([skillRatesCatalogFixture]))
+  await render(encodeChanges({ ...NO_CHANGES, skillLevels: { 3: 44 } }))
+
+  await vi.waitFor(() => expect(bodies).toEqual([{ equipment: [] }]))
+  await vi.waitFor(() => expect(container.querySelector('tbody tr')).not.toBeNull())
+  expect(container.querySelector('[aria-label="보기"]')).toBeNull()
+})
