@@ -624,7 +624,7 @@ export function weaponVariantsOf(itemTypeDetail: string): readonly WeaponVariant
   return variants
 }
 
-/** 무기를 끼지 않은 캐릭터가 고를 수 있는 무기 종류다. 표에 없는 전직은 빈 목록이다. */
+/** 전직이 낄 수 있는 무기 종류다. 표에 없는 전직은 빈 목록이다. */
 export function jobWeaponTypesOf(jobId: string, jobGrowId: string): readonly string[] {
   const job = jobWeaponTable.jobs.find(
     (candidate) => candidate.jobId === jobId && candidate.jobGrowId === jobGrowId

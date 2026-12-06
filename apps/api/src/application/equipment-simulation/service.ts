@@ -333,6 +333,7 @@ export class EquipmentSimulationService {
       equipmentSet: request.equipmentSet !== null && itemEdits.length > 0,
       weaponTune: weaponEdit !== null,
       weaponItem: editsWeaponItem,
+      weaponType: weaponEdit?.changesType ?? false,
       addedSlots: addsSlots,
       addedOath: oathEdit.addsItems,
       oathItems: oathEdit.changesItems,

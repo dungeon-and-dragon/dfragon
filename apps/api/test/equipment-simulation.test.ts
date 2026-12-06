@@ -1434,28 +1434,30 @@ function realEnginePackage(): string | null {
 
 const REAL_ENGINE_PACKAGE = realEnginePackage()
 
+const NO_SIMULATION_FEATURES: SimulationFeatures = {
+  slotItems: false,
+  equipmentItems: false,
+  oathTunes: false,
+  equipmentSet: false,
+  weaponTune: false,
+  weaponItem: false,
+  weaponType: false,
+  addedSlots: false,
+  addedOath: false,
+  oathItems: false,
+  oathUpgrade: false,
+  buffLevel: false,
+  switchingEquipment: false,
+  avatar: false,
+  oathWithoutSetInfo: false
+}
+
 function realEngineSupports(features: Partial<SimulationFeatures>): boolean {
   if (REAL_ENGINE_PACKAGE === null) {
     return false
   }
 
-  return supportsSimulation(REAL_ENGINE_PACKAGE, {
-    slotItems: false,
-    equipmentItems: false,
-    oathTunes: false,
-    equipmentSet: false,
-    weaponTune: false,
-    weaponItem: false,
-    addedSlots: false,
-    addedOath: false,
-    oathItems: false,
-    oathUpgrade: false,
-    buffLevel: false,
-    switchingEquipment: false,
-    avatar: false,
-    oathWithoutSetInfo: false,
-    ...features
-  })
+  return supportsSimulation(REAL_ENGINE_PACKAGE, { ...NO_SIMULATION_FEATURES, ...features })
 }
 
 const REAL_SLOT_ITEM_ENGINE = realEngineSupports({ slotItems: true })
@@ -3296,6 +3298,12 @@ const BEAMSWORD_TYPE = {
   itemTypeDetail: '광검'
 }
 
+// 블레이드는 광검을 낄 수 없고, 같은 귀검사(여)의 베가본드는 낄 수 있다.
+const VAGABOND = {
+  jobId: '1645c45aabb008c98406b3a16447040d',
+  jobGrowId: 'c9b492038ee3ca8d27d7004cf58d59f3'
+}
+
 function weaponDetailFields(itemId: string): Item {
   const { itemTypeId, itemType, itemTypeDetailId, itemTypeDetail, itemAvailableLevel } =
     weaponItemDetails[itemId]!
@@ -3323,8 +3331,14 @@ const wornPendingRelease = wornWeapon({
   weaponRelease: { value: 81, damage: '9.9%', buff: 3600 }
 })
 
-async function weaponSimulation(t: TestContext, edit: (items: Item[]) => Item[], fields: Item) {
+async function weaponSimulation(
+  t: TestContext,
+  edit: (items: Item[]) => Item[],
+  fields: Item,
+  job: Item = {}
+) {
   const { original, payloads, details, path } = fixture('dealer-blade', edit, weaponItemDetails)
+  payloads.basic = { ...payloads.basic, ...job }
   const engine = scoring(versionedEngine(WEAPON_ENGINE))
   const origin = await listen(t, { details, ...engine.options })
   const items = payloads.equipment.equipment as unknown[]
@@ -3368,6 +3382,45 @@ test('무기를 같은 종류의 다른 선택지로 바꾸면 아이템과 종�
     ...original.items,
     [GREATSWORD_STAR]: weaponItemDetails[GREATSWORD_STAR]
   })
+})
+
+test('무기는 착용한 종류가 아니어도 전직이 낄 수 있는 종류의 선택지로 바꾸고, 종류 칸을 새 상세로 바꾼다', async (t) => {
+  const { weapon, engine, response } = await weaponSimulation(
+    t,
+    wornWeapon({}),
+    { variantId: BEAMSWORD_RELEASE },
+    VAGABOND
+  )
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(engine.requests[0]!.input.simulation, {
+    equipment: [
+      {
+        ...weapon,
+        ...weaponDetailFields(BEAMSWORD_RELEASE),
+        itemId: BEAMSWORD_RELEASE,
+        itemName: '구속하는 공작의 차원도',
+        itemRarity: '태초',
+        amplificationName: null,
+        tune: [{ level: 0 }],
+        weaponRelease: { value: 100 }
+      }
+    ]
+  })
+})
+
+test('전직 표에 없는 종류를 낀 무기도 전직이 낄 수 있는 종류로 바꿀 수 있다', async (t) => {
+  const { engine, response } = await weaponSimulation(t, wornBeamsword, {
+    variantId: GREATSWORD_STAR
+  })
+
+  assert.equal(response.status, 200)
+
+  const replaced = bySlot(engine.requests[0]!.input.simulation!.equipment).WEAPON!
+  assert.deepEqual(
+    { itemId: replaced.itemId, itemTypeDetail: replaced.itemTypeDetail },
+    { itemId: GREATSWORD_STAR, itemTypeDetail: '대검' }
+  )
 })
 
 for (const [name, fields, expected] of [
@@ -3496,8 +3549,68 @@ for (const [name, package_, fields, expected] of [
   })
 }
 
+for (const [name, package_, weaponType, expected] of [
+  ['0.17.4 엔진은 무기 종류 교체를 반영하지 못한다', 'dnfscore-native 0.17.4', true, false],
+  ['0.17.4 엔진도 같은 종류 안의 무기 교체는 반영한다', 'dnfscore-native 0.17.4', false, true],
+  ['0.18.0 엔진은 무기 종류 교체를 반영한다', 'dnfscore-native 0.18.0', true, true]
+] as const) {
+  test(`엔진 버전 검사: ${name}`, () => {
+    const features = { ...NO_SIMULATION_FEATURES, weaponTune: true, weaponItem: true, weaponType }
+
+    assert.equal(supportsSimulation(package_, features), expected)
+  })
+}
+
+for (const [name, package_, variantId, scored] of [
+  [
+    '0.18.0 전 엔진에 다른 무기 종류로 바꾼 요청을 보내면 두 점수 모두 null이다',
+    'dnfscore-native 0.17.4',
+    BEAMSWORD_RELEASE,
+    false
+  ],
+  [
+    '0.18.0 전 엔진도 같은 종류 안의 무기 교체는 점수를 낸다',
+    'dnfscore-native 0.17.4',
+    GREATSWORD_STAR,
+    true
+  ],
+  [
+    '0.18.0 엔진은 다른 무기 종류로 바꾼 요청도 점수를 낸다',
+    'dnfscore-native 0.18.0',
+    BEAMSWORD_RELEASE,
+    true
+  ],
+  [
+    '0.18.0 엔진은 같은 종류 안의 무기 교체도 점수를 낸다',
+    'dnfscore-native 0.18.0',
+    GREATSWORD_STAR,
+    true
+  ]
+] as const) {
+  test(`엔진 버전: ${name}`, async (t) => {
+    const { payloads, details, path } = fixture('dealer-blade', wornWeapon({}), weaponItemDetails)
+    payloads.basic = { ...payloads.basic, ...VAGABOND }
+    const engine = scoring(versionedEngine(package_))
+    const origin = await listen(t, { details, ...engine.options })
+    const items = payloads.equipment.equipment as unknown[]
+
+    const response = await simulate(origin, path, {
+      equipment: [itemChange(items, 'WEAPON', { variantId })]
+    })
+
+    assert.equal(response.status, 200)
+    assert.equal(response.body.baseline === null, !scored)
+    assert.equal(response.body.simulated?.value ?? null, scored ? 1802 : null)
+    assert.equal(engine.requests.length, 1)
+  })
+}
+
 const invalidWeaponCases: readonly (readonly [string, (items: Item[]) => Item[], Item])[] = [
-  ['다른 무기 종류의 선택지', wornWeapon({}), { slotId: 'WEAPON', variantId: BEAMSWORD_RELEASE }],
+  [
+    '전직이 낄 수 없는 무기 종류의 선택지',
+    wornWeapon({}),
+    { slotId: 'WEAPON', variantId: BEAMSWORD_RELEASE }
+  ],
   [
     '장비 부위의 선택지 id',
     wornWeapon({}),
@@ -3543,12 +3656,6 @@ for (const [name, edit, change] of invalidWeaponCases) {
 
 const withoutWeapon = (items: Item[]) => items.filter((item) => item.slotId !== 'WEAPON')
 const bareChange = { slotId: 'WEAPON', reinforce: 0, amplified: false, enchantId: null }
-
-// 블레이드는 광검을 낄 수 없고, 같은 귀검사(여)의 베가본드는 낄 수 있다.
-const VAGABOND = {
-  jobId: '1645c45aabb008c98406b3a16447040d',
-  jobGrowId: 'c9b492038ee3ca8d27d7004cf58d59f3'
-}
 
 // addedWeaponSimulation이 이 값을 실험실의 딜러 무기 선택지 id로 바꿔 보낸다.
 const WEAPON_LAB_ENCHANT = 'WEAPON:dealer'

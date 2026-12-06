@@ -33,6 +33,7 @@ import {
   EMPTY_SLOT_NAME,
   resolvedItemsOf,
   rowsInEquipmentSet,
+  closestWeaponOf,
   type SimulatorAction,
   type SimulatorChanges,
   type SimulatorRow,
@@ -939,7 +940,7 @@ function weaponChange(fields: Partial<SimulationChange>): SimulationChange {
 }
 
 it('무기는 착용한 무기 종류의 선택지를 목록 순서대로 계열 이름과 등급으로 두고 착용 무기를 고른 상태다', () => {
-  expect(weapon.variants.map(({ name, rarity }) => [name, rarity])).toEqual([
+  expect(weapon.weaponTypes[0]!.variants.map(({ name, rarity }) => [name, rarity])).toEqual([
     ['유니크', 'unique'],
     ['레거시', 'legendary'],
     ['태초의 별', 'legendary'],
@@ -1116,7 +1117,82 @@ it('무기를 끼지 않은 캐릭터는 무기 줄을 비어 있음으로 두�
     unworn.weaponTypes.flatMap(({ variants }) => variants.map(({ id }) => id))
   )
   expect(unworn.weaponTypes.map(({ variants }) => variants.length)).toEqual([9, 9, 9, 9, 9])
-  expect(slotOf(dealerSlots, 'WEAPON').weaponTypes).toEqual([])
+})
+
+const ROSARY_RELEASE = '65da5c13fb2ff7e870a85159c6f669f8'
+
+it('무기를 낀 캐릭터도 전직이 낄 수 있는 종류마다 선택지를 두고, 착용한 종류를 앞에 둔다', () => {
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.equipment.equipment.map((item) =>
+    item.slotId === 'WEAPON'
+      ? { ...item, itemId: ROSARY_RELEASE, itemName: '일루젼 베놈 로저리', itemTypeDetail: '염주' }
+      : item
+  )
+  const rows = toSimulatorRows(
+    { ...detail, equipment: { ...detail.equipment, equipment } },
+    loadedEnchantOptions
+  )
+  const rosary = slotOf(slotsOf(rows), 'WEAPON')
+
+  expect(rosary.weaponTypes.map(({ type }) => type)).toEqual([
+    '염주',
+    '낫',
+    '배틀액스',
+    '십자가',
+    '토템'
+  ])
+  expect(rosary.variants.map(({ id }) => id)).toEqual(
+    rosary.weaponTypes.flatMap(({ variants }) => variants.map(({ id }) => id))
+  )
+  expect(rosary.wornVariantId).toBe(ROSARY_RELEASE)
+})
+
+it('다른 무기 종류로 옮기면 등급, 계열, 조율 완료 여부가 같은 선택지를, 계열이 없으면 같은 등급의 선택지를 고르고, 고른 무기가 없으면 고르지 않는다', () => {
+  const rosaryType = weapon.weaponTypes.find(({ type }) => type === '염주')!
+
+  expect(closestWeaponOf(weapon, rosaryType, SCYTHE_RELEASE)?.id).toBe(ROSARY_RELEASE)
+  // 검은 질병의 소울 프레데터에서 검은 질병의 폴링 스타 로저리로 옮긴다.
+  expect(closestWeaponOf(weapon, rosaryType, '4594a10b84a066d7a78477f9ddd4f142')?.id).toBe(
+    'f0cdf9f53194fce86e610ace64f00c8e'
+  )
+  expect(closestWeaponOf(weapon, rosaryType, null)).toBeUndefined()
+
+  // 쌍검처럼 레전더리 태초의 별이 없는 종류로 옮기면 같은 레전더리의 레거시를 고른다.
+  const withoutLegendaryStar = {
+    ...rosaryType,
+    variants: rosaryType.variants.filter(({ id }) => id !== '8b511fc80547bb9a0162a50ca8ba868a')
+  }
+  expect(
+    closestWeaponOf(weapon, withoutLegendaryStar, '508bbec61115ad4ef437fb2a28a2cc2b')?.id
+  ).toBe('3783cfe464239a5812cd6d0581068d11')
+})
+
+it('착용한 해방 수치가 낮은 디거시에서 다른 종류의 디거시로 옮기면 해방 수치는 100에서 시작하고, 착용 무기로 돌아오면 착용한 수치다', () => {
+  const rows = toSimulatorRows(
+    withItem(characterDetailFixture('dealer'), 'WEAPON', {
+      itemId: SCYTHE.releasePending,
+      itemName: '억압 - 재앙의 송곳니',
+      weaponRelease: { value: 81 }
+    }),
+    loadedEnchantOptions
+  )
+  const pending = slotOf(slotsOf(rows), 'WEAPON')
+  const rosary = apply(NO_CHANGES, {
+    type: 'change',
+    slot: pending,
+    draft: { variantId: ROSARY_RELEASE }
+  })
+  const back = apply(rosary, {
+    type: 'change',
+    slot: pending,
+    draft: { variantId: SCYTHE_RELEASE }
+  })
+
+  expect(pending.wornWeaponType).toBe('낫')
+  expect(simulationBody(rows, null, rosary).equipment).toEqual([
+    weaponChange({ variantId: ROSARY_RELEASE, release: 100 })
+  ])
+  expect(draftOf(pending, back)).toMatchObject({ variantId: SCYTHE_RELEASE, release: 81 })
 })
 
 it('직업이 무기 종류 표에 없으면 비어 있는 무기 줄에 선택지를 두지 않는다', () => {
