@@ -1,15 +1,14 @@
-import { findWeaponVariant } from '@dfragon/lib/equipment-variants'
 import { useId, useMemo, useState } from 'react'
 import { learnableSkillOf, SkillSprite, useSkillWindowCatalog } from '#entities/catalog'
 import type { CharacterDetailView } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
-import {
-  type SkillRateRow,
-  type SkillRates,
-  type SkillRatesSimulation,
-  useSkillRatesSimulation
+import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
+import type {
+  SkillRateRow,
+  SkillRates,
+  SkillRatesSimulation
 } from '#pages/character-simulator/api/useSkillRatesSimulation'
 import {
   type SkillRateSort,
@@ -20,19 +19,7 @@ import {
   valueTiersOf,
   valueToneOf
 } from '#pages/character-simulator/model/skill-rate-rows'
-import type { SimulationBody } from '#pages/character-simulator/model/simulator-draft'
-
-const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
-const oneDecimal = new Intl.NumberFormat('ko-KR', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1
-})
-const signedPercent = new Intl.NumberFormat('ko-KR', {
-  style: 'percent',
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-  signDisplay: 'exceptZero'
-})
+import { changeTone, integer, oneDecimal, signedPercent } from './skill-rate-format'
 
 const NUMBER_CELL = 'table-num'
 const NOTE = 'state'
@@ -44,23 +31,10 @@ const TONE_CLASSES: Readonly<Record<ValueTone, string>> = {
 
 const DEFAULT_SORT: SkillRateSort = 'perCooldown'
 const SORT_DIRECTION: SortDirection = 'descending'
-const WEAPON_SLOT_ID = 'WEAPON'
 
 type Character = CharacterDetailView['character']
 
-function changesWeaponType(detail: CharacterDetailView, body: SimulationBody): boolean {
-  const worn = detail.equipment.equipment.find(({ slotId }) => slotId === WEAPON_SLOT_ID)
-  const variantId =
-    body.equipment.find(({ slotId }) => slotId === WEAPON_SLOT_ID)?.variantId ?? null
-
-  if (worn?.itemTypeDetail == null || variantId === null) {
-    return false
-  }
-
-  const chosen = findWeaponVariant(variantId)
-
-  return chosen !== null && chosen.itemTypeDetail !== worn.itemTypeDetail
-}
+type SkillRatesResult = SimulationQueryResult<SkillRatesSimulation | null>
 
 // 쿨타임이 없으면 퍼쿨도 없어 그 스킬의 값은 계수뿐이므로 쿨타임 자리에 계수를 보인다.
 function cooldownOrCoefficient({ cooldown, coefficient }: SkillRateTableRow): string {
@@ -71,28 +45,13 @@ function cooldownOrCoefficient({ cooldown, coefficient }: SkillRateTableRow): st
   return `${oneDecimal.format(cooldown)}초`
 }
 
-function changeTone(change: number): string {
-  if (change > 0) {
-    return 'text-fg-success'
-  }
-
-  if (change < 0) {
-    return 'text-fg-danger'
-  }
-
-  return 'text-fg-muted'
-}
-
 export function SkillRatesPanel({
-  detail,
-  body
+  character,
+  result
 }: {
-  detail: CharacterDetailView
-  body: SimulationBody
+  character: Character
+  result: SkillRatesResult
 }): React.JSX.Element {
-  const { character } = detail
-  const identity = { serverId: character.serverId, characterId: character.characterId }
-  const result = useSkillRatesSimulation(identity, body)
   const headingId = useId()
   const calculating = result.status === 'success' && result.calculating
   const skillRates = result.status === 'success' ? result.data : null
@@ -108,12 +67,6 @@ export function SkillRatesPanel({
           {weapon !== null && <span className="truncate text-sm text-fg-muted">{weapon}</span>}
         </div>
       </div>
-      {changesWeaponType(detail, body) && (
-        <p className="px-4 py-3 text-sm text-fg-muted">
-          무기 종류를 바꾸면 지금 배운 스킬 그대로 계산합니다. 새 무기 종류의 마스터리를 배우지
-          않았으면 그 효과는 빠집니다.
-        </p>
-      )}
       <PanelBody character={character} result={result} />
     </section>
   )
@@ -124,7 +77,7 @@ function PanelBody({
   result
 }: {
   character: Character
-  result: ReturnType<typeof useSkillRatesSimulation>
+  result: SkillRatesResult
 }): React.JSX.Element {
   switch (result.status) {
     case 'loading':
@@ -300,11 +253,34 @@ function SkillName({ row }: { row: SkillRateTableRow }): React.JSX.Element {
       <span className="flex min-w-0 flex-col gap-1">
         <span className="min-w-0 truncate">{row.name}</span>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
-          <span className="num">{`Lv ${row.level}`}</span>
+          <SkillLevel row={row} />
           <span className="num">{cooldownOrCoefficient(row)}</span>
         </span>
       </span>
     </div>
+  )
+}
+
+function levelChangeTone(baselineLevel: number, level: number): string {
+  if (level > baselineLevel) {
+    return 'text-game-increase'
+  }
+
+  return 'text-game-decrease'
+}
+
+function SkillLevel({ row }: { row: SkillRateTableRow }): React.JSX.Element {
+  const { baselineLevel, level } = row
+
+  if (baselineLevel === null || baselineLevel === level) {
+    return <span className="num">{`Lv ${level}`}</span>
+  }
+
+  return (
+    <span className="num">
+      {`Lv ${baselineLevel} → `}
+      <span className={levelChangeTone(baselineLevel, level)}>{level}</span>
+    </span>
   )
 }
 

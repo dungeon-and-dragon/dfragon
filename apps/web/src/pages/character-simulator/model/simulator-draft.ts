@@ -228,7 +228,7 @@ export type SlotDraft = Readonly<{
 
 /**
  * 고른 장비 세트, 기준과 다른 장비 부위, 바꾸려고 고른 칭호, 크리쳐, 오라 묶음 id, 아바타 프리셋, 버프 강화 스킬 레벨,
- * 짙편린 등록 수와 서약의 바꾼 것만 담는다.
+ * 짙편린 등록 수, 서약과 스킬 레벨의 바꾼 것만 담는다. 스킬 레벨의 key는 스킬 창 데이터 묶음의 skillId다.
  */
 export type SimulatorChanges = Readonly<{
   equipmentSet: string | null
@@ -238,6 +238,7 @@ export type SimulatorChanges = Readonly<{
   buffLevel: BuffLevelChange
   switchingEquipment: SwitchingEquipmentChange
   oath: OathChanges
+  skillLevels: Readonly<Record<string, number>>
 }>
 
 export const NO_CHANGES: SimulatorChanges = {
@@ -247,8 +248,12 @@ export const NO_CHANGES: SimulatorChanges = {
   avatarPreset: null,
   buffLevel: null,
   switchingEquipment: null,
-  oath: NO_OATH_CHANGES
+  oath: NO_OATH_CHANGES,
+  skillLevels: {}
 }
+
+/** skillId는 API의 32자리 스킬 ID이고, level은 계산에 쓰는 레벨이다. */
+export type SkillLevelChange = Readonly<{ skillId: string; level: number }>
 
 /** `variantId`, `tune`, `potency`, `release`가 null이면 착용 아이템의 값을 그대로 둔다. */
 export type SimulationChange = Readonly<{
@@ -273,6 +278,7 @@ export type SimulationBody = Readonly<
     avatarPreset?: NonNullable<AvatarPresetChange>
     buffLevel?: number
     switchingEquipment?: number
+    skillLevels?: readonly SkillLevelChange[]
   } & Partial<Record<SlotItemCategory, string>>
 >
 
@@ -303,6 +309,7 @@ export type SimulatorAction =
       crystal: SimulatorOathCrystal
       draft: Partial<CrystalDraft>
     }>
+  | Readonly<{ type: 'skillLevels'; skillLevels: Readonly<Record<string, number>> }>
   | Readonly<{ type: 'reset' }>
 
 function hasEnchantChoice(slot: SimulatorSlot, enchantId: string): boolean {
@@ -1296,6 +1303,15 @@ function movedDraftOf(
   return { ...draft, variantId, tune, potency }
 }
 
+function sameSkillLevels(
+  left: SimulatorChanges['skillLevels'],
+  right: SimulatorChanges['skillLevels']
+): boolean {
+  const keys = Object.keys(left)
+
+  return keys.length === Object.keys(right).length && keys.every((key) => left[key] === right[key])
+}
+
 export function simulatorReducer(
   changes: SimulatorChanges,
   action: SimulatorAction
@@ -1348,6 +1364,12 @@ export function simulatorReducer(
 
       return { ...changes, oath }
     }
+    case 'skillLevels':
+      if (sameSkillLevels(changes.skillLevels, action.skillLevels)) {
+        return changes
+      }
+
+      return { ...changes, skillLevels: action.skillLevels }
     case 'reset':
       return NO_CHANGES
   }
@@ -1498,6 +1520,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
   const changedAvatar = changes.avatarPreset !== null
   const changedBuffLevel = changes.buffLevel !== null
   const changedSwitchingEquipment = changes.switchingEquipment !== null
+  const changedSkillLevels = Object.keys(changes.skillLevels).length > 0
 
   return (
     changedSet ||
@@ -1506,6 +1529,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
     changedAvatar ||
     changedBuffLevel ||
     changedSwitchingEquipment ||
-    hasOathChanges(changes.oath)
+    hasOathChanges(changes.oath) ||
+    changedSkillLevels
   )
 }

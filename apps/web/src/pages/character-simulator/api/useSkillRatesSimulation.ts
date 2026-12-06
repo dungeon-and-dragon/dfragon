@@ -40,9 +40,16 @@ export type SkillRatesSimulation = NonNullable<
  */
 export function useSkillRatesSimulation(
   identity: CharacterIdentity,
-  body: SimulationBody
+  body: SimulationBody,
+  enabled: boolean
 ): SimulationQueryResult<SkillRatesSimulation | null> {
-  const result = useSimulationQuery(identity, body, SKILL_RATES_PATH, skillRatesResponseSchema)
+  const result = useSimulationQuery(
+    identity,
+    body,
+    SKILL_RATES_PATH,
+    skillRatesResponseSchema,
+    enabled
+  )
 
   if (result.status !== 'success') {
     return result
