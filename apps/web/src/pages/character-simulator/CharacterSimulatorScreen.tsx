@@ -1,19 +1,32 @@
 import { useCallback, useId, useMemo, useState } from 'react'
+import {
+  type SkillLevelAction,
+  type SkillLevels,
+  skillLevelChangesAfter,
+  useSkillWindowCatalog
+} from '#entities/catalog'
 import type { CharacterDetailView } from '#entities/character'
 import { useCharacterDetail } from '#entities/character-detail'
 import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
+import { useSkillRatesSimulation } from './api/useSkillRatesSimulation'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
+import { type SimulatorView, SimulatorViewBar } from './components/SimulatorViewBar'
 import { SimulatorSummaryBar } from './components/SimulatorSummaryBar'
+import { SkillLevelEditor } from './components/SkillLevelEditor'
+import { SkillLevelingSection } from './components/SkillLevelingSection'
 import { SkillRatesPanel } from './components/SkillRatesPanel'
 import { SlotEditor, type SlotEditorActions } from './components/SlotEditor'
 import {
   hasChanges,
+  NO_CHANGES,
   rowsInEquipmentSet,
+  type SimulationBody,
   type SimulatorAction,
+  type SkillLevelChange,
   simulationBody,
   simulatorReducer,
   simulatorRole,
@@ -31,12 +44,21 @@ import {
   toSimulatorTargets
 } from './model/simulator-target'
 import { toSimulatorSwitching } from './model/simulator-switching'
+import {
+  simulatorSkillLevelingOf,
+  skillLevelChangesTo,
+  skillLevelDetailOf,
+  skillLevelRecordOf
+} from './model/simulator-skill-levels'
+import { skillRatesByName } from './model/skill-rate-rows'
 
 const SIMULATOR_TITLE = '장비 시뮬레이터'
 const SKILL_RATES_TITLE = '스킬 퍼쿨'
 // 이 폭보다 좁으면 조작 패널을 숨기고 줄을 누를 때 시트로 연다. 디자인 토큰의 md 경계와 같다.
 const NARROW_QUERY = '(width < 900px)'
 const SECTION_TITLE = 'section-title bg-surface'
+const NO_SKILL_LEVEL_CHANGES: readonly SkillLevelChange[] = []
+const NO_SKILL_LEVELS: SkillLevels = new Map()
 
 type ScreenProps = Readonly<{
   serverId: string
@@ -168,18 +190,71 @@ function Simulator({
     [wornRows, changes.equipmentSet]
   )
   const oath = useMemo(() => oathInSet(wornOath, changes.oath.set), [wornOath, changes.oath.set])
-  const setPoints = useMemo(
-    () => simulatorSetPointsOf(rows, equipmentSet, oath, changes),
-    [rows, equipmentSet, oath, changes]
-  )
   const targets = useMemo(
     () => toSimulatorTargets(equipmentSet, rows, avatarPresetAvailable, switching, oath),
     [equipmentSet, rows, avatarPresetAvailable, switching, oath]
   )
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [selectedSkillId, setSelectedSkillId] = useState<number | null>(null)
+  const [view, setView] = useState<SimulatorView>('equipment')
   const [sheetOpen, setSheetOpen] = useState(false)
-  const body = useMemo(() => simulationBody(rows, oath, changes), [rows, oath, changes])
+  const { equipmentSet: setChange, equipment, slotItems, avatarPreset, buffLevel } = changes
+  const { switchingEquipment, oath: oathChanges } = changes
+  // 스킬 레벨만 바꾸면 장비 시뮬레이션 본문이 같은 객체로 남아, 장비 점수의 요청 대기와 계산 중 표시가 다시 시작되지 않는다.
+  const equipmentChanges = useMemo(
+    () => ({
+      ...NO_CHANGES,
+      equipmentSet: setChange,
+      equipment,
+      slotItems,
+      avatarPreset,
+      buffLevel,
+      switchingEquipment,
+      oath: oathChanges
+    }),
+    [setChange, equipment, slotItems, avatarPreset, buffLevel, switchingEquipment, oathChanges]
+  )
+  // 스킬 레벨만 바꾸면 세트 포인트는 착용 상태의 값을 그대로 보인다.
+  const setPoints = useMemo(
+    () => simulatorSetPointsOf(rows, equipmentSet, oath, equipmentChanges),
+    [rows, equipmentSet, oath, equipmentChanges]
+  )
+  const body = useMemo(
+    () => simulationBody(rows, oath, equipmentChanges),
+    [rows, oath, equipmentChanges]
+  )
   const simulation = useEquipmentSimulation(identity, body)
+  const catalogResult = useSkillWindowCatalog(skillRates ? character.jobName : null)
+  const catalog = catalogResult.status === 'success' ? catalogResult.value : null
+  const style = detail.skillStyle?.style ?? null
+  const skillLeveling = useMemo(
+    () => simulatorSkillLevelingOf(catalog, character, style, changes.skillLevels),
+    [catalog, character, style, changes.skillLevels]
+  )
+  const requestChanges = skillLeveling?.requestChanges ?? NO_SKILL_LEVEL_CHANGES
+  const skillRatesBody = useMemo((): SimulationBody => {
+    if (requestChanges.length > 0) {
+      return { ...body, skillLevels: requestChanges }
+    }
+
+    return body
+  }, [body, requestChanges])
+  // 주소에 바꾼 스킬 레벨이 있으면 스킬 창 묶음을 받아 레벨을 정한 뒤에 퍼쿨을 요청한다.
+  const waitsForCatalog =
+    catalogResult.status === 'loading' && Object.keys(changes.skillLevels).length > 0
+  const skillRatesResult = useSkillRatesSimulation(
+    identity,
+    skillRatesBody,
+    skillRates && !waitsForCatalog
+  )
+  const ratesByName = useMemo(
+    () => skillRatesByName(skillRatesResult.status === 'success' ? skillRatesResult.data : null),
+    [skillRatesResult]
+  )
+  // 옛 묶음에는 찍기 규칙이 없어 장비, 스킬 전환을 숨긴다. 받는 중이거나 받지 못했을 때는 전환을 보이고 스킬 쪽에 그 상태를 보인다.
+  const skillViewShown =
+    skillRates && (catalogResult.status !== 'success' || skillLeveling !== null)
+  const shownView = skillViewShown ? view : 'equipment'
   const equipmentHeadingId = useId()
   const oathHeadingId = useId()
   const etcHeadingId = useId()
@@ -222,11 +297,64 @@ function Simulator({
     dispatch({ type: 'reset' })
   }
 
+  function changeSkillLevels(next: SkillLevels): void {
+    dispatch({ type: 'skillLevels', skillLevels: skillLevelRecordOf(next) })
+  }
+
+  // 좁은 화면은 칸을 눌러 시트를 열고 시트의 버튼으로만 레벨을 바꾼다.
+  function pressSkill(skillId: number, action: SkillLevelAction): void {
+    setSelectedSkillId(skillId)
+
+    if (window.matchMedia(NARROW_QUERY).matches) {
+      setSheetOpen(true)
+
+      return
+    }
+
+    if (skillLeveling === null) {
+      return
+    }
+
+    const { rules, original, changes: skillChanges } = skillLeveling
+    changeSkillLevels(skillLevelChangesAfter(rules, original, skillChanges, skillId, action))
+  }
+
+  function changeSkillLevel(level: number): void {
+    if (skillLeveling === null || selectedSkillId === null) {
+      return
+    }
+
+    changeSkillLevels(skillLevelChangesTo(skillLeveling, selectedSkillId, level))
+  }
+
+  function resetSkillLevels(): void {
+    changeSkillLevels(NO_SKILL_LEVELS)
+  }
+
   const hasOathRows = targets.some((target) => sectionOf(target) === 'oath')
   const hasEtcRows = targets.some((target) => sectionOf(target) === 'etc')
-  const editor = selected !== undefined && (
+  const skillDetail =
+    skillLeveling !== null && selectedSkillId !== null
+      ? skillLevelDetailOf(skillLeveling, selectedSkillId)
+      : null
+  const slotEditor = selected !== undefined && (
     <SlotEditor target={selected} oath={oath} changes={changes} actions={actions} />
   )
+  const skillEditor = skillDetail !== null && (
+    <SkillLevelEditor
+      detail={skillDetail}
+      rate={ratesByName.get(skillDetail.skill.name) ?? null}
+      onLevelChange={changeSkillLevel}
+    />
+  )
+  const editor = shownView === 'skill' ? skillEditor : slotEditor
+  const slotTitle = selected !== undefined ? targetTitleOf(selected) : null
+  const skillTitle = skillDetail !== null ? skillDetail.skill.name : null
+  const editorTitle = shownView === 'skill' ? skillTitle : slotTitle
+  const skillPoints =
+    skillLeveling !== null
+      ? { remaining: skillLeveling.leveling.remainingSp, total: skillLeveling.leveling.totalSp }
+      : null
 
   return (
     // 위에 붙는 요약 줄의 높이다. 조작 패널은 요약 줄 아래에 붙고, 선택 버튼이 길면 창 높이 안에서 따로 스크롤한다.
@@ -250,69 +378,87 @@ function Simulator({
         className={`section grid grid-cols-[320px_minmax(0,1fr)] items-start py-0 max-md:grid-cols-1 ${skillRates ? 'xl:grid-cols-[320px_minmax(0,1fr)_400px]' : ''}`}
       >
         <aside
-          aria-label={selected !== undefined ? targetTitleOf(selected) : undefined}
+          aria-label={editorTitle ?? undefined}
           className="min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
         >
-          {selected !== undefined && (
+          {editorTitle !== null && (
             <div className="section-title">
-              <h2>{targetTitleOf(selected)}</h2>
+              <h2>{editorTitle}</h2>
             </div>
           )}
           {editor}
         </aside>
         <div className="flex min-w-0 flex-col gap-4 border-l border-line max-md:border-l-0">
-          <section aria-labelledby={equipmentHeadingId}>
-            <div className={SECTION_TITLE}>
-              <h2 id={equipmentHeadingId}>장비</h2>
-            </div>
-            <EquipmentList
-              rows={rows}
-              targets={targets}
-              changes={changes}
-              setPoint={setPoints.equipment}
-              selectedKey={selected?.key}
-              onSelect={select}
+          {skillViewShown && (
+            <SimulatorViewBar
+              view={shownView}
+              onViewChange={setView}
+              skillPoints={skillPoints}
+              skillChanged={skillLeveling !== null && skillLeveling.changes.size > 0}
+              onSkillReset={resetSkillLevels}
             />
-          </section>
-          {hasOathRows && (
-            <section aria-labelledby={oathHeadingId} className="border-t border-line">
-              <div className={SECTION_TITLE}>
-                <h2 id={oathHeadingId}>서약</h2>
-              </div>
-              <OathList
-                targets={targets}
-                changes={changes}
-                setPoint={setPoints.oath}
-                selectedKey={selected?.key}
-                onSelect={select}
-              />
-            </section>
           )}
-          {hasEtcRows && (
-            <section aria-labelledby={etcHeadingId} className="border-t border-line">
-              <div className={SECTION_TITLE}>
-                <h2 id={etcHeadingId}>기타</h2>
-              </div>
-              <EtcList
-                targets={targets}
-                changes={changes}
-                selectedKey={selected?.key}
-                onSelect={select}
-              />
-            </section>
+          {shownView === 'skill' && (
+            <SkillLevelingSection
+              status={catalogResult.status}
+              skillLeveling={skillLeveling}
+              ratesByName={ratesByName}
+              selectedSkillId={selectedSkillId}
+              onPress={pressSkill}
+            />
+          )}
+          {shownView === 'equipment' && (
+            <>
+              <section aria-labelledby={equipmentHeadingId}>
+                <div className={SECTION_TITLE}>
+                  <h2 id={equipmentHeadingId}>장비</h2>
+                </div>
+                <EquipmentList
+                  rows={rows}
+                  targets={targets}
+                  changes={changes}
+                  setPoint={setPoints.equipment}
+                  selectedKey={selected?.key}
+                  onSelect={select}
+                />
+              </section>
+              {hasOathRows && (
+                <section aria-labelledby={oathHeadingId} className="border-t border-line">
+                  <div className={SECTION_TITLE}>
+                    <h2 id={oathHeadingId}>서약</h2>
+                  </div>
+                  <OathList
+                    targets={targets}
+                    changes={changes}
+                    setPoint={setPoints.oath}
+                    selectedKey={selected?.key}
+                    onSelect={select}
+                  />
+                </section>
+              )}
+              {hasEtcRows && (
+                <section aria-labelledby={etcHeadingId} className="border-t border-line">
+                  <div className={SECTION_TITLE}>
+                    <h2 id={etcHeadingId}>기타</h2>
+                  </div>
+                  <EtcList
+                    targets={targets}
+                    changes={changes}
+                    selectedKey={selected?.key}
+                    onSelect={select}
+                  />
+                </section>
+              )}
+            </>
           )}
         </div>
         {skillRates && (
           <div className="min-w-0 border-t border-line md:col-start-2 md:border-l xl:sticky xl:top-[var(--summary-height)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--summary-height))] xl:overflow-y-auto xl:border-t-0">
-            <SkillRatesPanel detail={detail} body={body} />
+            <SkillRatesPanel character={character} result={skillRatesResult} />
           </div>
         )}
       </div>
-      <BottomSheet
-        open={sheetOpen}
-        title={selected !== undefined ? targetTitleOf(selected) : ''}
-        onOpenChange={setSheetOpen}
-      >
+      <BottomSheet open={sheetOpen} title={editorTitle ?? ''} onOpenChange={setSheetOpen}>
         {editor}
       </BottomSheet>
     </div>

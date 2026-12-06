@@ -33,8 +33,6 @@ import { encodeChanges } from './model/simulator-share'
 const NO_FAME = { baseline: null, simulated: null }
 
 const HEADINGS = ['스킬', '퍼쿨', '변화', 'SP 효율']
-const WEAPON_TYPE_NOTICE =
-  '무기 종류를 바꾸면 지금 배운 스킬 그대로 계산합니다. 새 무기 종류의 마스터리를 배우지 않았으면 그 효과는 빠집니다.'
 
 // 착용 무기를 레거시 태초 낫으로 바꾼 값이다.
 const WEAPON_CHANGED = encodeChanges({
@@ -144,20 +142,6 @@ function skillOrder(): string[] {
   )
 }
 
-function weaponTypeNotice(): HTMLParagraphElement | undefined {
-  return [...panel().querySelectorAll('p')].find(
-    (paragraph) => paragraph.textContent === WEAPON_TYPE_NOTICE
-  )
-}
-
-async function pressWeaponType(name: string): Promise<void> {
-  const button = [
-    ...container.querySelectorAll<HTMLButtonElement>(':not(aside)[aria-label="무기 종류"] button')
-  ].find((candidate) => candidate.textContent === name)
-  expect(button, name).toBeDefined()
-  await act(async () => button!.click())
-}
-
 async function sortBy(label: string): Promise<void> {
   const button = [...panel().querySelectorAll<HTMLButtonElement>('thead button')].find(
     (candidate) => candidate.textContent === label
@@ -198,32 +182,18 @@ it('장비를 바꾸면 바꾼 값을 보내고 바꾼 뒤 퍼쿨과 지금 장�
     변화: '-9.1%'
   })
   expect(cellsOf('세례의 불길').변화?.classList).toContain('text-fg-danger')
-  expect(textsOf('성화')).toMatchObject({ 스킬: '성화Lv 137.5초', 퍼쿨: '8,320', 변화: '+20.0%' })
+  expect(textsOf('성화')).toMatchObject({
+    스킬: '성화Lv 12 → 137.5초',
+    퍼쿨: '8,320',
+    변화: '+20.0%'
+  })
+  expect(cellsOf('성화').스킬?.querySelector('.text-game-increase')?.textContent).toBe('13')
   expect(cellsOf('성화').변화?.classList).toContain('text-fg-success')
   expect(textsOf('참수')).toMatchObject({
     스킬: '참수Lv 38412,000%',
     퍼쿨: MISSING_VALUE,
     변화: MISSING_VALUE
   })
-})
-
-it('무기 종류를 바꾸면 표 위에 배운 스킬 그대로 계산한다는 안내를 보이고, 착용 종류로 돌아오면 숨긴다', async () => {
-  await render(skillRatesResponse())
-  await vi.waitFor(() => expect(panel().querySelectorAll('tbody tr')).toHaveLength(3))
-  const weaponRow = [...container.querySelectorAll('tbody tr')].find(
-    (row) => row.querySelector('td')?.textContent === '무기'
-  )
-  await act(async () => weaponRow!.querySelector('button')!.click())
-
-  expect(weaponTypeNotice()).toBeUndefined()
-
-  await pressWeaponType('염주')
-
-  expect(weaponTypeNotice()?.classList).toContain('text-fg-muted')
-
-  await pressWeaponType('낫')
-
-  expect(weaponTypeNotice()).toBeUndefined()
 })
 
 it('착용 무기가 없어 지금 표가 없으면 바꾼 뒤 퍼쿨만 보이고 변화 칸은 비운다', async () => {

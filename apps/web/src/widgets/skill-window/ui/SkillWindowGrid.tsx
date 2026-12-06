@@ -1,4 +1,11 @@
-import { type SkillWindow, type SkillWindowIcon, skillMarkOf, SkillSprite } from '#entities/catalog'
+import {
+  type SkillLevelAction,
+  type SkillMarks,
+  type SkillWindow,
+  type SkillWindowIcon,
+  skillMarkOf,
+  SkillSprite
+} from '#entities/catalog'
 import { type SkillAdoptionSource, SkillAdoptionHover } from './SkillAdoptionTooltip'
 import { ENHANCEMENT_MARK, EVOLUTION_MARK } from './skill-classes'
 
@@ -43,6 +50,55 @@ const LEVEL_SIZE = { height: scaled(10), fontSize: scaled(10), lineHeight: scale
 
 const rowTop = (row: number): string => scaled(`${row} * var(--skill-cell-height)`)
 
+const SKILL_CELL =
+  'absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit'
+const SELECTED_ICON = 'outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected'
+
+function cellPlacement(icon: SkillWindowIcon): React.CSSProperties {
+  const left = `calc(${scaled('var(--skill-label-width)')} + ${icon.col} * var(--skill-cell-width))`
+  const top = rowTop(icon.row)
+
+  return { ...ICON_SIZE, left, top }
+}
+
+function SkillIconImage({
+  icon,
+  marks,
+  selected,
+  dim
+}: {
+  icon: SkillWindowIcon
+  marks: SkillMarks
+  selected: boolean
+  dim: boolean
+}): React.JSX.Element {
+  return (
+    // zoom은 아이콘과 함께 개화, 강화 표식과 선택 테두리도 같은 배율로 키운다.
+    <span
+      className={`relative block select-none ${selected ? SELECTED_ICON : ''}`}
+      style={{ zoom: 'var(--skill-scale)' }}
+    >
+      <SkillSprite icon={icon.icon} label={icon.name} dim={dim} />
+      {icon.evolution !== null && (
+        <img
+          src={skillMarkOf(marks, 'evolution', icon.evolution)}
+          alt=""
+          draggable={false}
+          className={EVOLUTION_MARK}
+        />
+      )}
+      {icon.enhancement !== null && (
+        <img
+          src={skillMarkOf(marks, 'enhancement', icon.enhancement)}
+          alt=""
+          draggable={false}
+          className={ENHANCEMENT_MARK}
+        />
+      )}
+    </span>
+  )
+}
+
 function SkillIcon({
   icon,
   source
@@ -51,44 +107,16 @@ function SkillIcon({
   source: SkillAdoptionSource
 }): React.JSX.Element {
   const picked = icon.evolution !== null || icon.enhancement !== null
-  const left = `calc(${scaled('var(--skill-label-width)')} + ${icon.col} * var(--skill-cell-width))`
-  const top = rowTop(icon.row)
 
   return (
     <SkillAdoptionHover
       skill={icon}
       source={source}
       trigger={
-        <span
-          data-skill-id={icon.skillId}
-          className="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
-          style={{ ...ICON_SIZE, left, top }}
-        />
+        <span data-skill-id={icon.skillId} className={SKILL_CELL} style={cellPlacement(icon)} />
       }
     >
-      {/* zoom은 아이콘과 함께 개화, 강화 표식과 선택 테두리도 같은 배율로 키운다. */}
-      <span
-        className={`relative block select-none ${picked ? 'outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected' : ''}`}
-        style={{ zoom: 'var(--skill-scale)' }}
-      >
-        <SkillSprite icon={icon.icon} label={icon.name} dim={!icon.learned} />
-        {icon.evolution !== null && (
-          <img
-            src={skillMarkOf(source.marks, 'evolution', icon.evolution)}
-            alt=""
-            draggable={false}
-            className={EVOLUTION_MARK}
-          />
-        )}
-        {icon.enhancement !== null && (
-          <img
-            src={skillMarkOf(source.marks, 'enhancement', icon.enhancement)}
-            alt=""
-            draggable={false}
-            className={ENHANCEMENT_MARK}
-          />
-        )}
-      </span>
+      <SkillIconImage icon={icon} marks={source.marks} selected={picked} dim={!icon.learned} />
       <span
         className="num font-semibold whitespace-nowrap text-fg-muted select-none"
         style={LEVEL_SIZE}
@@ -99,12 +127,12 @@ function SkillIcon({
   )
 }
 
-export function SkillWindowGrid({
+function SkillWindowFrame({
   skillWindow,
-  source
+  children
 }: {
   skillWindow: SkillWindow
-  source: SkillAdoptionSource
+  children: React.ReactNode
 }): React.JSX.Element {
   const borderWidth = scaled(SKILL_WINDOW_BORDER_WIDTH)
   const width = `calc(${scaled('(var(--skill-label-width) + var(--skill-end-space))')} + ${SKILL_WINDOW_COLUMNS} * var(--skill-cell-width))`
@@ -139,11 +167,116 @@ export function SkillWindowGrid({
               </div>
             )
           })}
-          {skillWindow.icons.map((icon) => (
-            <SkillIcon key={`${icon.col},${icon.row}`} icon={icon} source={source} />
-          ))}
+          {children}
         </div>
       </div>
     </div>
+  )
+}
+
+export function SkillWindowGrid({
+  skillWindow,
+  source
+}: {
+  skillWindow: SkillWindow
+  source: SkillAdoptionSource
+}): React.JSX.Element {
+  return (
+    <SkillWindowFrame skillWindow={skillWindow}>
+      {skillWindow.icons.map((icon) => (
+        <SkillIcon key={`${icon.col},${icon.row}`} icon={icon} source={source} />
+      ))}
+    </SkillWindowFrame>
+  )
+}
+
+export type SkillLevelTone = 'open' | 'capped' | 'fixed' | 'raised' | 'lowered'
+
+/** level이 null이면 숫자를 그리지 않는다. bonus는 장비로 오른 레벨이다. */
+export type SkillLevelCell = Readonly<{
+  level: number | null
+  bonus: number
+  tone: SkillLevelTone
+  dim: boolean
+  locked: boolean
+}>
+
+const LEVEL_TONES: Readonly<Record<SkillLevelTone, string>> = {
+  open: 'font-semibold text-fg-muted',
+  capped: 'font-bold text-fg',
+  fixed: 'font-semibold text-fg-subtle',
+  raised: 'font-bold text-game-increase',
+  lowered: 'font-bold text-game-decrease'
+}
+
+function SkillLevelButton({
+  icon,
+  cell,
+  marks,
+  selected,
+  onPress
+}: {
+  icon: SkillWindowIcon
+  cell: SkillLevelCell
+  marks: SkillMarks
+  selected: boolean
+  onPress: (skillId: number, action: SkillLevelAction) => void
+}): React.JSX.Element {
+  function press(event: React.MouseEvent<HTMLButtonElement>): void {
+    onPress(icon.skillId, event.shiftKey ? 'raiseToMax' : 'raise')
+  }
+
+  // 게임 스킬창처럼 우클릭은 레벨을 내리므로 브라우저 메뉴를 열지 않는다.
+  function pressSecondary(event: React.MouseEvent<HTMLButtonElement>): void {
+    event.preventDefault()
+    onPress(icon.skillId, event.shiftKey ? 'lowerToMin' : 'lower')
+  }
+
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={`${icon.name} ${cell.level ?? 0}레벨`}
+      data-skill-id={icon.skillId}
+      className={`${SKILL_CELL} ${cell.locked ? 'cursor-default' : 'cursor-pointer'}`}
+      style={cellPlacement(icon)}
+      onClick={press}
+      onContextMenu={pressSecondary}
+    >
+      <SkillIconImage icon={icon} marks={marks} selected={selected} dim={cell.dim} />
+      <span className="num whitespace-nowrap select-none" style={LEVEL_SIZE}>
+        {cell.level !== null && <span className={LEVEL_TONES[cell.tone]}>{cell.level}</span>}
+        {cell.level !== null && cell.bonus > 0 && (
+          <span className="font-semibold text-fg-subtle">{`+${cell.bonus}`}</span>
+        )}
+      </span>
+    </button>
+  )
+}
+
+export function SkillLevelingGrid({
+  skillWindow,
+  cellOf,
+  selectedSkillId,
+  onPress
+}: {
+  skillWindow: SkillWindow
+  cellOf: (icon: SkillWindowIcon) => SkillLevelCell
+  selectedSkillId: number | null
+  onPress: (skillId: number, action: SkillLevelAction) => void
+}): React.JSX.Element {
+  return (
+    <SkillWindowFrame skillWindow={skillWindow}>
+      {skillWindow.icons.map((icon) => (
+        <SkillLevelButton
+          key={`${icon.col},${icon.row}`}
+          icon={icon}
+          cell={cellOf(icon)}
+          marks={skillWindow.marks}
+          selected={icon.skillId === selectedSkillId}
+          onPress={onPress}
+        />
+      ))}
+    </SkillWindowFrame>
   )
 }

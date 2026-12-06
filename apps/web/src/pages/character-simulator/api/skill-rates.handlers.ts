@@ -1,6 +1,9 @@
 import { HttpResponse, http } from 'msw'
 import type { CharacterDetailView } from '#entities/character'
-import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
+import {
+  SKILL_WINDOW_INDEX_URL,
+  skillWindowHandlers
+} from '#entities/catalog/api/skill-window.handlers'
 import {
   apiFailure,
   characterUrl,
@@ -9,6 +12,8 @@ import {
 import type { SimulationBody } from '#pages/character-simulator/model/simulator-draft'
 import { simulatorStoryHandlers } from './simulation.handlers'
 import {
+  skillLevelingCatalogFixture,
+  skillLevelingRatesFixture,
   skillRatesCatalogFixture,
   skillRatesFixture,
   skillRatesSimulatedFixture
@@ -47,6 +52,28 @@ export function skillRatesResponse(
 
 export const unsupportedSkillRates: Respond = () => HttpResponse.json({ skillRates: null })
 
+// 보낸 스킬 레벨을 그 행의 찍은 레벨로 두고, 장비로 오른 레벨과 레벨당 퍼쿨은 지금 표와 같게 둔 합성 응답이다.
+export const skillLevelingResponse: Respond = (body) => {
+  const levels = new Map((body.skillLevels ?? []).map(({ skillId, level }) => [skillId, level]))
+  const rows = skillLevelingRatesFixture.rows.flatMap((row) => {
+    const learnedLevel = levels.get(row.skillId) ?? row.learnedLevel
+
+    if (learnedLevel === 0) {
+      return []
+    }
+
+    const level = learnedLevel + row.level - row.learnedLevel
+    const perCooldown =
+      row.perCooldown !== null ? Math.round((row.perCooldown * level) / row.level) : null
+
+    return [{ ...row, learnedLevel, level, perCooldown }]
+  })
+
+  const simulated = { ...skillLevelingRatesFixture, rows }
+
+  return HttpResponse.json({ skillRates: { baseline: skillLevelingRatesFixture, simulated } })
+}
+
 export function skillRatesRoute(detail: CharacterDetailView, respond: Respond) {
   return http.post(skillRatesUrl(detail), async ({ request }) =>
     respond((await request.json()) as SimulationBody)
@@ -61,11 +88,30 @@ function skillRatesStoryHandlers(detail: CharacterDetailView, respond: Respond) 
   ]
 }
 
+function skillLevelingStoryHandlers(
+  detail: CharacterDetailView,
+  catalogHandlers: ReturnType<typeof skillWindowHandlers>
+) {
+  return [
+    ...catalogHandlers,
+    skillRatesRoute(detail, skillLevelingResponse),
+    ...simulatorStoryHandlers.calculated(detail)
+  ]
+}
+
 export const skillRatesHandlers = {
   table: (detail: CharacterDetailView) => skillRatesStoryHandlers(detail, skillRatesResponse()),
   unsupported: (detail: CharacterDetailView) =>
     skillRatesStoryHandlers(detail, unsupportedSkillRates),
   failed: (detail: CharacterDetailView) =>
     skillRatesStoryHandlers(detail, () => apiFailure(500, 'INTERNAL_SERVER_ERROR', '서버 오류')),
-  loading: (detail: CharacterDetailView) => skillRatesStoryHandlers(detail, loadingResponse)
+  loading: (detail: CharacterDetailView) => skillRatesStoryHandlers(detail, loadingResponse),
+  leveling: (detail: CharacterDetailView) =>
+    skillLevelingStoryHandlers(detail, skillWindowHandlers([skillLevelingCatalogFixture])),
+  levelingCatalogLoading: (detail: CharacterDetailView) =>
+    skillLevelingStoryHandlers(detail, [http.get(SKILL_WINDOW_INDEX_URL, loadingResponse)]),
+  levelingCatalogFailed: (detail: CharacterDetailView) =>
+    skillLevelingStoryHandlers(detail, [
+      http.get(SKILL_WINDOW_INDEX_URL, () => new HttpResponse(null, { status: 500 }))
+    ])
 }

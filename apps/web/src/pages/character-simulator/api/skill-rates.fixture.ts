@@ -87,3 +87,67 @@ export const skillRatesBaseLevelCatalogFixture: SkillWindowCatalog = {
     skills: { ...catalogSkills, 4: { ...catalogSkills[4]!, fixedLevel: true } }
   }
 }
+
+const levelingAdvancements = advancements.map((advancement) => ({
+  ...advancement,
+  baseLevels: { 3: 1 },
+  levelCaps: { 1: 115, 2: 10, 3: 46, 4: 38, 5: 20 }
+}))
+
+// 찍기 규칙 칸이 있는 묶음이다. 레벨당 SP, 습득 상한, 선행 스킬, 총 SP는 합성 값이다. 캐릭터 상세 fixture의 스킬 레벨로
+// 찍으면 남은 SP가 70이 되게 총 SP를 두었다. 세례의 불길은 3레벨 더 찍을 수 있고 참수는 습득 상한이며, 배우지 않은 스킬은
+// 성화 11레벨이 선행 스킬이고, 기본기 숙련은 고정 레벨이다.
+export const skillLevelingCatalogFixture: SkillWindowCatalog = {
+  ...storySkillWindowCatalog,
+  totalSp: 3_490,
+  job: {
+    ...storySkillWindowCatalog.job,
+    advancements: levelingAdvancements,
+    skills: {
+      ...skills,
+      1: { ...skills[1]!, fixedLevel: true },
+      2: { ...skills[2]!, sp: [10], prerequisites: [{ skillId: 5, level: 11 }] },
+      3: { ...skills[3]!, sp: [20] },
+      4: { ...skills[4]!, sp: [60] },
+      5: { ...skills[5]!, sp: [30] }
+    }
+  }
+}
+
+// 스킬 ID와 찍은 레벨은 캐릭터 상세 fixture 그대로이고, 장비로 오른 레벨, 계수, 쿨타임, 퍼쿨은 합성 값이다.
+export const skillLevelingRatesFixture: SkillRates = {
+  version: 'fixture',
+  weapon: '낫',
+  rows: [
+    {
+      skillId: 'fc7a3f4c2852c832a2f20af63d5d212f',
+      name: '세례의 불길',
+      requiredLevel: 35,
+      learnedLevel: 43,
+      level: 46,
+      coefficient: 268_000,
+      cooldown: 12,
+      perCooldown: 22_333
+    },
+    {
+      skillId: '4b2c90ec226fd40e967875aa5eabefb2',
+      name: '성화',
+      requiredLevel: 25,
+      learnedLevel: 10,
+      level: 13,
+      coefficient: 52_000,
+      cooldown: 7.5,
+      perCooldown: 6_933
+    },
+    {
+      skillId: 'c27418ae613c647527200a7ca17d97fd',
+      name: '참수',
+      requiredLevel: 45,
+      learnedLevel: 38,
+      level: 41,
+      coefficient: 412_000,
+      cooldown: null,
+      perCooldown: null
+    }
+  ]
+}

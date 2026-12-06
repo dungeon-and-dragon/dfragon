@@ -26,6 +26,24 @@ const slotDraftSchema = z.object({
   release: z.number().nullable()
 })
 
+// 레벨만큼 SP를 더해 가며 계산하므로, 주소창에서 고친 아주 큰 레벨로 화면이 멈추지 않게 게임 상한보다 넉넉한 값까지만 받는다.
+const MAX_SAVED_SKILL_LEVEL = 999
+
+const savedSkillLevelSchema = z.number().int().min(0).max(MAX_SAVED_SKILL_LEVEL)
+
+function isSkillLevel(entry: [string, unknown]): entry is [string, number] {
+  const [, level] = entry
+
+  return savedSkillLevelSchema.safeParse(level).success
+}
+
+// 스킬 레벨은 시뮬레이션이라 상한과 선행 조건을 다시 보지 않고, 주소창에서 고친 값처럼 0 이상 정수가 아니거나 너무 큰 레벨만 버린다.
+// 스킬 레벨을 더하기 전의 주소에는 키가 없다.
+const savedSkillLevelsSchema = z
+  .record(z.string(), z.unknown())
+  .catch({})
+  .transform((saved) => Object.fromEntries(Object.entries(saved).filter(isSkillLevel)))
+
 // SimulatorChanges에 필드가 늘면 z.object가 그 키를 버려 공유한 주소에서 값만 빠지므로, 출력 타입이 맞는지 컴파일 때 확인한다.
 const savedChangesSchema = z.object({
   equipmentSet: z.string().nullable(),
@@ -42,7 +60,8 @@ const savedChangesSchema = z.object({
       z.object({ variantId: z.string().nullable(), tune: z.number() })
     ),
     upgrade: z.array(z.object({ step: z.number(), option: z.string() })).nullable()
-  })
+  }),
+  skillLevels: savedSkillLevelsSchema
 }) satisfies z.ZodType<SimulatorChanges>
 
 const searchSchema = z.object({
@@ -279,6 +298,7 @@ export function restoreChanges(
   const rows = rowsInEquipmentSet(wornRows, withSet.equipmentSet)
   const withRows = restoreRows(withSet, rows, decoded)
   const withOath = restoreOath(withRows, wornOath, decoded.oath)
+  const withEtc = restoreEtc(withOath, context, decoded)
 
-  return restoreEtc(withOath, context, decoded)
+  return simulatorReducer(withEtc, { type: 'skillLevels', skillLevels: decoded.skillLevels })
 }
