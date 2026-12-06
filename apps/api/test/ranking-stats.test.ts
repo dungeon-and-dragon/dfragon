@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setTimeout as delay, setImmediate as nextTurn } from 'node:timers/promises'
 import type {
   CharacterStats,
   EquipmentAdoptionDateQuery,
@@ -18,6 +19,7 @@ import type { HttpAppHandle } from '@dfragon/http-server'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import type { RankingStatsRepository } from '../src/application/ranking-stats/repository.js'
+import { RankingStatsService } from '../src/application/ranking-stats/service.js'
 
 // 합성 캐릭터다. DB 읽기는 fake이며 필터, 정렬과 집계는 container-ranking-stats-check.mjs가 실제 DB로 확인한다.
 const fetchedAt = new Date('2026-11-06T00:00:00.000Z')
@@ -457,6 +459,154 @@ test('랭킹 수는 같은 필터면 한 번만 세고 필터가 다르면 따�
   } finally {
     await app.close()
   }
+})
+
+// 실제 시계로 TTL을 넘기므로 TTL은 1ms로 줄이고 그보다 넉넉히 기다린다.
+const SHORT_COUNT_TTL_MS = 1
+const PAST_COUNT_TTL_MS = 20
+
+// 정한 수를 다 쓴 뒤 뒤에서 다시 센 값이 응답에 섞이면 드러나게 어느 테스트의 수와도 다른 값으로 둔다.
+const UNPLANNED_COUNT = 1_000
+
+function countsInTurn(
+  ...totals: (() => Promise<number>)[]
+): RankingStatsRepository['countFameRanking'] {
+  return () => (totals.shift() ?? (async () => UNPLANNED_COUNT))()
+}
+
+// 다시 세는 동안 기다리면 수를 끝내 주지 않아 멈추므로 시간 제한으로 실패하게 한다.
+test('TTL이 지난 필터 랭킹은 기억한 수로 먼저 답하고 뒤에서 다시 센 수를 다음 요청에 쓴다', {
+  timeout: 5_000
+}, async () => {
+  let finishRecount: (count: number) => void = () => assert.fail('다시 세기 전이다')
+  const recount = new Promise<number>((resolve) => {
+    finishRecount = resolve
+  })
+  const service = new RankingStatsService(
+    {
+      ...unusedReader,
+      countFameRanking: countsInTurn(
+        async () => 40,
+        () => recount
+      ),
+      readFameRanking: async () => []
+    },
+    SHORT_COUNT_TTL_MS
+  )
+  const filter = { jobId: 'synthetic-job' }
+
+  const counted = await service.fameRanking(filter, 1)
+  await delay(PAST_COUNT_TTL_MS)
+  const stale = await service.fameRanking(filter, 1)
+  finishRecount(100)
+  await nextTurn()
+  const recounted = await service.fameRanking(filter, 1)
+
+  assert.deepEqual(
+    [counted, stale, recounted].map(({ pageCount }) => pageCount),
+    [2, 2, 5]
+  )
+})
+
+test('필터 없는 랭킹은 정렬이 달라도 TTL이 지난 뒤 다시 세지 않는다', async () => {
+  const counted: FameRankingFilter[] = []
+  const service = new RankingStatsService(
+    {
+      ...unusedReader,
+      countFameRanking: async (filter) => {
+        counted.push(filter)
+
+        return 40
+      },
+      readFameRanking: async () => []
+    },
+    SHORT_COUNT_TTL_MS
+  )
+
+  await service.fameRanking({}, 1)
+  await service.fameRanking({ sort: 'buffScore' }, 1)
+  await delay(PAST_COUNT_TTL_MS)
+  await service.fameRanking({}, 2)
+  await service.fameRanking({ sort: 'buffScore' }, 2)
+  await nextTurn()
+
+  assert.deepEqual(counted, [{}, { sort: 'buffScore' }])
+})
+
+test('기억한 수가 낡았을 때 그 수를 넘는 페이지는 다시 센 수로 답한다', async () => {
+  const offsets: number[] = []
+  const service = new RankingStatsService(
+    {
+      ...unusedReader,
+      countFameRanking: countsInTurn(
+        async () => 20,
+        async () => 40
+      ),
+      readFameRanking: async (_filter, _limit, offset) => {
+        offsets.push(offset)
+
+        return []
+      }
+    },
+    SHORT_COUNT_TTL_MS
+  )
+  const filter = { jobId: 'synthetic-job' }
+
+  await service.fameRanking(filter, 1)
+  await delay(PAST_COUNT_TTL_MS)
+  const second = await service.fameRanking(filter, 2)
+
+  assert.equal(second.pageCount, 2)
+  assert.deepEqual(offsets, [0, 20])
+})
+
+test('필터 없는 랭킹을 0명으로 셌으면 TTL이 지난 뒤 다시 센 수로 페이지 수를 준다', async () => {
+  const service = new RankingStatsService(
+    {
+      ...unusedReader,
+      countFameRanking: countsInTurn(
+        async () => 0,
+        async () => 40
+      ),
+      readFameRanking: async () => []
+    },
+    SHORT_COUNT_TTL_MS
+  )
+
+  const empty = await service.fameRanking({ sort: 'buffScore' }, 1)
+  await delay(PAST_COUNT_TTL_MS)
+  const filled = await service.fameRanking({ sort: 'buffScore' }, 1)
+
+  assert.deepEqual(
+    [empty, filled].map(({ pageCount }) => pageCount),
+    [0, 2]
+  )
+})
+
+test('TTL이 지난 뒤 다시 세다 실패해도 다음 요청은 기억한 수로 답한다', async () => {
+  const service = new RankingStatsService(
+    {
+      ...unusedReader,
+      countFameRanking: countsInTurn(
+        async () => 40,
+        async () => {
+          throw new Error('synthetic database failure')
+        },
+        async () => 60
+      ),
+      readFameRanking: async () => []
+    },
+    SHORT_COUNT_TTL_MS
+  )
+  const filter = { jobId: 'synthetic-job' }
+
+  await service.fameRanking(filter, 1)
+  await delay(PAST_COUNT_TTL_MS)
+  await service.fameRanking(filter, 1)
+  await nextTurn()
+  const afterFailure = await service.fameRanking(filter, 1)
+
+  assert.equal(afterFailure.pageCount, 2)
 })
 
 test('랭킹은 sort와 scoreFrom, scoreTo를 숫자로 바꿔 직업 필터와 함께 넘긴다', async () => {
