@@ -21,7 +21,8 @@ export {
   skillWindowByPicks,
   skillWindowIndexSchema,
   skillWindowJobSchema,
-  skillWindowOf
+  skillWindowOf,
+  spSpentOf
 } from './model/skill-window'
 export type {
   EnhancementRow,
@@ -44,3 +45,18 @@ export type {
   SkillWindowPick,
   UpgradeType
 } from './model/skill-window'
+export {
+  originalSkillLevelsOf,
+  skillLevelChangesAfter,
+  skillLevelingOf,
+  skillLevelingRulesOf
+} from './model/skill-leveling'
+export type {
+  LeveledSkill,
+  SkillLevelAction,
+  SkillLeveling,
+  SkillLevelingRules,
+  SkillLevels,
+  SkillLowerBlock,
+  SkillRaiseBlock
+} from './model/skill-leveling'

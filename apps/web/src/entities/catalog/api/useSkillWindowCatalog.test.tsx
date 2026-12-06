@@ -138,6 +138,16 @@ it('직업 파일, sprite, 개화와 강화 표식 경로를 skilltab.v3.json �
   })
 })
 
+it('index의 115레벨 총 SP를 묶음에 담는다', async () => {
+  respondSkillTab({
+    [SKILL_WINDOW_INDEX_URL]: () => HttpResponse.json({ ...INDEX_JSON, totalSp: 19320 })
+  })
+
+  const [result] = await render('프리스트(남)')
+
+  expect(result).toMatchObject({ status: 'success', value: { totalSp: 19320 } })
+})
+
 it('index는 한 번만 받고, 같은 직업은 직업 파일을 다시 받지 않으며 다른 직업은 그 직업 파일만 받는다', async () => {
   respondSkillTab()
 
