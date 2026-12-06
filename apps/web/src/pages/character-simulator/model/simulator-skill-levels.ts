@@ -14,6 +14,11 @@ import {
   skillWindowOf,
   spSpentOf
 } from '#entities/catalog'
+import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
+import type {
+  JobSkill,
+  SkillRatesSimulation
+} from '#pages/character-simulator/api/useSkillRatesSimulation'
 import type { SkillLevelCell } from '#widgets/skill-window'
 import type { SkillLevelChange } from './simulator-draft'
 
@@ -41,14 +46,16 @@ function savedSkillLevelsIn(
   )
 }
 
-// 응답의 스킬 ID는 API ID라 배운 스킬과 이름으로 잇는다. 배우지 않은 스킬은 API ID를 알 수 없어 보내지 않는다.
+// 요청의 스킬 ID는 API ID라 배운 스킬과 퍼쿨 응답의 전직 스킬 목록에 이름으로 잇는다. 목록을 받기 전이거나 목록이 없는 옛 API면
+// 배우지 않은 스킬은 API ID를 알 수 없어 보내지 않는다.
 function requestChangesOf(
   leveling: SkillLeveling,
   unchanged: SkillLeveling,
-  style: SkillStyle
+  style: SkillStyle,
+  jobSkills: readonly JobSkill[]
 ): SkillLevelChange[] {
   const apiIdByName = new Map(
-    [...style.active, ...style.passive].map((skill) => [skill.name, skill.skillId])
+    [...jobSkills, ...style.active, ...style.passive].map((skill) => [skill.name, skill.skillId])
   )
 
   return [...leveling.skills.values()].flatMap((skill) => {
@@ -63,12 +70,28 @@ function requestChangesOf(
   })
 }
 
+export const NO_JOB_SKILLS: readonly JobSkill[] = []
+
+/** 받지 못했거나 목록이 없는 옛 API 응답이면 null이다. */
+export function jobSkillsIn(
+  result: SimulationQueryResult<SkillRatesSimulation | null>
+): readonly JobSkill[] | null {
+  const skills = result.status === 'success' ? result.data?.skills : undefined
+
+  if (skills === undefined) {
+    return null
+  }
+
+  return skills
+}
+
 /** 묶음에 찍기 규칙이 없는 옛 판이거나 캐릭터의 스킬 응답이 없으면 null이라 찍기를 끈다. */
 export function simulatorSkillLevelingOf(
   catalog: SkillWindowCatalog | null,
   character: SkillCharacter,
   style: SkillStyle | null,
-  saved: Readonly<Record<string, number>>
+  saved: Readonly<Record<string, number>>,
+  jobSkills: readonly JobSkill[]
 ): SimulatorSkillLeveling | null {
   if (catalog === null || style === null) {
     return null
@@ -85,7 +108,7 @@ export function simulatorSkillLevelingOf(
   const changes = savedSkillLevelsIn(rules, saved)
   const leveling = skillLevelingOf(rules, original, changes)
   const unchanged = skillLevelingOf(rules, original, NO_CHANGES)
-  const requestChanges = requestChangesOf(leveling, unchanged, style)
+  const requestChanges = requestChangesOf(leveling, unchanged, style, jobSkills)
 
   return { rules, original, changes, leveling, skillWindow, requestChanges }
 }

@@ -1,6 +1,6 @@
 import type { SkillWindowCatalog } from '#entities/catalog'
 import { storySkillWindowCatalog } from '#pages/character/api/character.fixture'
-import type { SkillRates } from './useSkillRatesSimulation'
+import type { JobSkill, SkillRates } from './useSkillRatesSimulation'
 
 // 스킬 이름은 캐릭터 상세 fixture(眞 이단심판관)가 배운 스킬이고, 레벨과 계수, 쿨타임, 레벨별 SP는 합성 값이다. 정렬을
 // 확인하도록 행은 습득 레벨 순이 아니고 쿨타임이 없는 행을 맨 앞에 둔다.
@@ -150,4 +150,25 @@ export const skillLevelingRatesFixture: SkillRates = {
       perCooldown: null
     }
   ]
+}
+
+// 배우지 않은 스킬의 API ID는 합성 값이다.
+const UNLEARNED_SKILL_ID = '5d6e7f80910a1b2c3d4e5f6071829304'
+
+// 퍼쿨 응답의 전직 스킬 목록이다. 기본기 숙련처럼 계산 모듈이 다루지 않는 스킬은 없다.
+export const skillLevelingJobSkillsFixture: readonly JobSkill[] = [
+  { skillId: UNLEARNED_SKILL_ID, name: '배우지 않은 스킬' },
+  ...skillLevelingRatesFixture.rows.map(({ skillId, name }) => ({ skillId, name }))
+]
+
+// 배우지 않은 스킬을 찍어 보냈을 때만 바꾼 뒤 표에 생기는 행이다. 계수와 쿨타임은 합성 값이다.
+export const skillLevelingUnlearnedRowFixture: SkillRates['rows'][number] = {
+  skillId: UNLEARNED_SKILL_ID,
+  name: '배우지 않은 스킬',
+  requiredLevel: 1,
+  learnedLevel: 0,
+  level: 0,
+  coefficient: 30_000,
+  cooldown: 5,
+  perCooldown: null
 }
