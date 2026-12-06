@@ -496,6 +496,7 @@ it('뒤 응답의 전직 스킬 목록이 달라져도 처음 받은 목록으�
   const withoutUnlearned = skillLevelingResponseWith(
     skillLevelingJobSkillsFixture.filter(({ skillId }) => skillId !== UNLEARNED)
   )
+
   let responded = 0
   await render(undefined, (body) => {
     responded++
