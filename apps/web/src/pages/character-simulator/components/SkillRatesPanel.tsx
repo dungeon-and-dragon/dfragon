@@ -1,15 +1,27 @@
 import { useId, useMemo, useState } from 'react'
-import { learnableSkillOf, SkillSprite, useSkillWindowCatalog } from '#entities/catalog'
+import {
+  EVOLUTION_NUMERALS,
+  learnableSkillOf,
+  SkillSprite,
+  type UpgradeType,
+  useSkillWindowCatalog
+} from '#entities/catalog'
 import type { CharacterDetailView } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
+import { ENHANCEMENT_LABELS, SkillIconMarks } from '#widgets/skill-window'
 import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
 import type {
   SkillRateRow,
   SkillRates,
   SkillRatesSimulation
 } from '#pages/character-simulator/api/useSkillRatesSimulation'
+import {
+  type SimulatorSkillUpgrades,
+  type SimulatorUpgradeRow,
+  upgradeRowOf
+} from '#pages/character-simulator/model/simulator-skill-upgrades'
 import {
   type SkillRateSort,
   type SkillRateTableRow,
@@ -47,9 +59,11 @@ function cooldownOrCoefficient({ cooldown, coefficient }: SkillRateTableRow): st
 
 export function SkillRatesPanel({
   character,
+  upgrades,
   result
 }: {
   character: Character
+  upgrades: SimulatorSkillUpgrades | null
   result: SkillRatesResult
 }): React.JSX.Element {
   const headingId = useId()
@@ -67,16 +81,18 @@ export function SkillRatesPanel({
           {weapon !== null && <span className="truncate text-sm text-fg-muted">{weapon}</span>}
         </div>
       </div>
-      <PanelBody character={character} result={result} />
+      <PanelBody character={character} upgrades={upgrades} result={result} />
     </section>
   )
 }
 
 function PanelBody({
   character,
+  upgrades,
   result
 }: {
   character: Character
+  upgrades: SimulatorSkillUpgrades | null
   result: SkillRatesResult
 }): React.JSX.Element {
   switch (result.status) {
@@ -98,15 +114,17 @@ function PanelBody({
         return <p className={NOTE}>퍼쿨 표가 없는 전직입니다.</p>
       }
 
-      return <SimulatedRates character={character} skillRates={result.data} />
+      return <SimulatedRates character={character} upgrades={upgrades} skillRates={result.data} />
   }
 }
 
 function SimulatedRates({
   character,
+  upgrades,
   skillRates
 }: {
   character: Character
+  upgrades: SimulatorSkillUpgrades | null
   skillRates: SkillRatesSimulation
 }): React.JSX.Element {
   const { baseline, simulated } = skillRates
@@ -114,7 +132,14 @@ function SimulatedRates({
   if (simulated !== null) {
     const baselineRows = baseline !== null ? baseline.rows : []
 
-    return <RatesTable character={character} rates={simulated} baselineRows={baselineRows} />
+    return (
+      <RatesTable
+        character={character}
+        upgrades={upgrades}
+        rates={simulated}
+        baselineRows={baselineRows}
+      />
+    )
   }
 
   if (baseline === null) {
@@ -126,7 +151,12 @@ function SimulatedRates({
       <p role="alert" className={`${NOTE} state-error`}>
         바꾼 장비로 퍼쿨을 계산하지 못했습니다.
       </p>
-      <RatesTable character={character} rates={baseline} baselineRows={baseline.rows} />
+      <RatesTable
+        character={character}
+        upgrades={upgrades}
+        rates={baseline}
+        baselineRows={baseline.rows}
+      />
     </>
   )
 }
@@ -135,10 +165,12 @@ function SimulatedRates({
 // 지금 표에 없는 스킬은 변화 칸이 비어 있다.
 function RatesTable({
   character,
+  upgrades,
   rates,
   baselineRows
 }: {
   character: Character
+  upgrades: SimulatorSkillUpgrades | null
   rates: SkillRates
   baselineRows: readonly SkillRateRow[]
 }): React.JSX.Element {
@@ -206,7 +238,7 @@ function RatesTable({
           {sorted.map((row) => (
             <tr key={row.skillId}>
               <td className="py-0">
-                <SkillName row={row} />
+                <SkillName row={row} upgrades={upgrades} />
               </td>
               <NumberCell
                 text={row.perCooldown !== null ? integer.format(row.perCooldown) : null}
@@ -240,12 +272,28 @@ function toneClass(tone: ValueTone | null): string {
   return TONE_CLASSES[tone]
 }
 
-function SkillName({ row }: { row: SkillRateTableRow }): React.JSX.Element {
+function SkillName({
+  row,
+  upgrades
+}: {
+  row: SkillRateTableRow
+  upgrades: SimulatorSkillUpgrades | null
+}): React.JSX.Element {
+  const evolution = upgrades !== null ? upgradeRowOf(upgrades.evolution, row.name) : undefined
+  const enhancement = upgrades !== null ? upgradeRowOf(upgrades.enhancement, row.name) : undefined
+
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3 py-2">
       {row.icon !== null ? (
-        <span className="shrink-0">
+        <span className="relative shrink-0">
           <SkillSprite icon={row.icon} label={row.name} />
+          {upgrades !== null && (
+            <SkillIconMarks
+              marks={upgrades.marks}
+              evolution={evolution?.picked ?? null}
+              enhancement={enhancement?.picked ?? null}
+            />
+          )}
         </span>
       ) : (
         <span aria-hidden="true" className="block size-game-icon shrink-0" />
@@ -255,10 +303,30 @@ function SkillName({ row }: { row: SkillRateTableRow }): React.JSX.Element {
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
           <SkillLevel row={row} />
           <span className="num">{cooldownOrCoefficient(row)}</span>
+          <UpgradeChange label="개화" row={evolution} names={EVOLUTION_NUMERALS} />
+          <UpgradeChange label="강화" row={enhancement} names={ENHANCEMENT_LABELS} />
         </span>
       </span>
     </div>
   )
+}
+
+function UpgradeChange({
+  label,
+  row,
+  names
+}: {
+  label: string
+  row: SimulatorUpgradeRow | undefined
+  names: Readonly<Record<UpgradeType, string>>
+}): React.JSX.Element | null {
+  if (row === undefined || row.picked === row.original) {
+    return null
+  }
+
+  const picked = row.picked !== null ? names[row.picked] : '해제'
+
+  return <span className="font-medium whitespace-nowrap text-fg">{`${label} ${picked}`}</span>
 }
 
 function levelChangeTone(baselineLevel: number, level: number): string {

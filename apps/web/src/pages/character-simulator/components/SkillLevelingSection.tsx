@@ -5,19 +5,23 @@ import {
   type SimulatorSkillLeveling,
   skillLevelCellOf
 } from '#pages/character-simulator/model/simulator-skill-levels'
+import { upgradedSkillWindowOf } from '#pages/character-simulator/model/simulator-skill-upgrades'
 import type { SkillRateOfSkill } from '#pages/character-simulator/model/skill-rate-rows'
+import { SkillUpgradeLists, type SkillUpgradePicker } from './SkillUpgradePicker'
 
 export type SkillLevelingStatus = 'loading' | 'error' | 'success'
 
 export function SkillLevelingSection({
   status,
   skillLeveling,
+  upgradePicker,
   ratesByName,
   selectedSkillId,
   onPress
 }: {
   status: SkillLevelingStatus
   skillLeveling: SimulatorSkillLeveling | null
+  upgradePicker: SkillUpgradePicker | null
   ratesByName: ReadonlyMap<string, SkillRateOfSkill>
   selectedSkillId: number | null
   onPress: (skillId: number, action: SkillLevelAction) => void
@@ -44,6 +48,10 @@ export function SkillLevelingSection({
   }
 
   const { leveling, skillWindow } = skillLeveling
+  const shownWindow =
+    upgradePicker !== null
+      ? upgradedSkillWindowOf(skillWindow, upgradePicker.upgrades)
+      : skillWindow
 
   // 크리에이터, 다크나이트는 스킬 창 배치와 찍기 규칙의 전직이 달라 규칙에 없는 칸이 있을 수 있어, 그 칸은 바꾸지 못하게 둔다.
   function cellOf(icon: SkillWindowIcon): SkillLevelCell {
@@ -61,13 +69,16 @@ export function SkillLevelingSection({
   }
 
   return (
-    <div className="p-4">
-      <SkillLevelingGrid
-        skillWindow={skillWindow}
-        cellOf={cellOf}
-        selectedSkillId={selectedSkillId}
-        onPress={onPress}
-      />
-    </div>
+    <>
+      <div className="p-4">
+        <SkillLevelingGrid
+          skillWindow={shownWindow}
+          cellOf={cellOf}
+          selectedSkillId={selectedSkillId}
+          onPress={onPress}
+        />
+      </div>
+      {upgradePicker !== null && <SkillUpgradeLists picker={upgradePicker} />}
+    </>
   )
 }

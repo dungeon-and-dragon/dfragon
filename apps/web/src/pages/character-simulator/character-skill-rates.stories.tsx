@@ -94,6 +94,12 @@ const SKILL_CHANGED = encodeChanges({
   skillLevels: { 2: 1, 3: 46, 4: 37, 5: 11 }
 })
 
+// 참수의 개화를 다른 갈래로 바꾸고 강화를 지운 뒤 성화를 강화한 값이다.
+const UPGRADES_CHANGED = encodeChanges({
+  ...NO_CHANGES,
+  skillUpgrades: { evolution: { 4: 1 }, enhancement: { 4: 0, 5: 2 } }
+})
+
 // 세례의 불길을 습득 상한까지 올려 남은 SP가 성화 한 레벨 SP보다 적다.
 const SP_SHORT = encodeChanges({ ...NO_CHANGES, skillLevels: { 3: 46 } })
 
@@ -164,6 +170,13 @@ export const 스킬: Story = {
   ...screenStory(skillRatesHandlers.leveling, SKILL_CHANGED),
   play: skillStory('세례의 불길')
 }
+
+export const 스킬개화강화: Story = {
+  ...screenStory(skillRatesHandlers.leveling, UPGRADES_CHANGED),
+  play: skillStory('참수')
+}
+
+export const 스킬개화강화휴대폰: Story = { ...스킬개화강화, globals: PHONE }
 
 export const 스킬상태: Story = {
   ...screenStory(skillRatesHandlers.leveling),

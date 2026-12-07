@@ -11,11 +11,12 @@ import type {
 import {
   jobSkillsOf,
   leveledCharacter,
-  type SkillLevelChange,
+  type SkillChanges,
   type SkillRates,
   type SkillRatesSimulation,
   simulatedCharacter,
-  skillRatesJobOf
+  skillRatesJobOf,
+  upgradedCharacter
 } from '#domain/skill-rates/index.js'
 import type {
   BuildSimulationInput,
@@ -37,6 +38,30 @@ type WornRates = Readonly<{
   baseline: SkillRates | null
 }>
 
+// API에는 전직의 전체 스킬 목록이 없어, 모듈이 받는 스킬 목록에 없는 변경은 거절하지 않고 버린다. 모듈도 그 스킬을 계산에 쓰지 않는다.
+function usedChangesOf(changes: SkillChanges, skills: WornRates['skills']): SkillChanges {
+  const isUsed = ({ skillId }: Readonly<{ skillId: string }>) => Object.hasOwn(skills, skillId)
+  const levels = changes.levels.filter(isUsed)
+  const evolutions = changes.evolutions.filter(isUsed)
+  const enhancements = changes.enhancements.filter(isUsed)
+
+  return { levels, evolutions, enhancements }
+}
+
+function skilledCharacter(
+  character: ScoreEngineInput,
+  { levels, evolutions, enhancements }: SkillChanges,
+  skills: WornRates['skills']
+): ScoreEngineInput | null {
+  const leveled = leveledCharacter(character, levels, skills)
+
+  if (leveled === null || (evolutions.length === 0 && enhancements.length === 0)) {
+    return leveled
+  }
+
+  return upgradedCharacter(leveled, evolutions, enhancements)
+}
+
 export class SkillRatesService {
   constructor(
     private readonly loadScoreSource: LoadCharacterScoreSource,
@@ -57,13 +82,12 @@ export class SkillRatesService {
 
   /**
    * 기준 표와 바꾼 뒤 표를 한 번 읽은 캐릭터 원문으로 계산한다. 착용 무기가 없어 기준 표가 없어도 바꾼 장비로 계산하고, 둘 다
-   * 없으면 null이다. 바꾼 캐릭터를 만들거나 계산할 수 없으면 simulated만 null이다. API에는 전직의 전체 스킬 목록이
-   * 없어, 모듈이 받는 스킬 목록에 없는 레벨 변경은 거절하지 않고 버린다. 모듈도 그 스킬을 계산에 쓰지 않는다.
+   * 없으면 null이다. 바꾼 캐릭터를 만들거나 계산할 수 없으면 simulated만 null이다.
    */
   async simulate(
     identity: CharacterIdentity,
     request: EquipmentSimulationRequest,
-    skillLevels: readonly SkillLevelChange[],
+    skillChanges: SkillChanges,
     oathSetOption: string | null,
     signal: AbortSignal
   ): Promise<SkillRatesSimulation | null> {
@@ -74,9 +98,9 @@ export class SkillRatesService {
     }
 
     const { source, skills, baseline } = wornRates
-    const usedSkillLevels = skillLevels.filter(({ skillId }) => Object.hasOwn(skills, skillId))
+    const usedChanges = usedChangesOf(skillChanges, skills)
     const built = await this.buildSimulationInput(source, request, signal)
-    const simulated = await this.simulatedRates(built, usedSkillLevels, oathSetOption, wornRates)
+    const simulated = await this.simulatedRates(built, usedChanges, oathSetOption, wornRates)
 
     if (baseline === null && simulated === null) {
       return null
@@ -89,7 +113,7 @@ export class SkillRatesService {
 
   private async simulatedRates(
     built: EquipmentSimulationInput | null,
-    skillLevels: readonly SkillLevelChange[],
+    skillChanges: SkillChanges,
     oathSetOption: string | null,
     { worn, skills, baseline }: WornRates
   ): Promise<SkillRates | null> {
@@ -99,8 +123,9 @@ export class SkillRatesService {
 
     const { input } = built
     const changesGear = input.simulation !== undefined || oathSetOption !== null
+    const changesSkills = Object.values(skillChanges).some((changes) => changes.length > 0)
 
-    if (!changesGear && skillLevels.length === 0) {
+    if (!changesGear && !changesSkills) {
       return baseline
     }
 
@@ -110,7 +135,7 @@ export class SkillRatesService {
       return null
     }
 
-    const character = leveledCharacter(equipped, skillLevels, skills)
+    const character = skilledCharacter(equipped, skillChanges, skills)
 
     if (character === null) {
       return null
