@@ -7,14 +7,15 @@ import { CSS_TARGET } from '../css-target.ts'
 const TOKEN_PATTERN = /--color-canvas:\s*light-dark\(/
 const LOWERED_PATTERN = /--lightningcss-(?:light|dark)/
 
-test('배포용 CSS 빌드는 요소마다 색 모드를 바꿀 수 있게 light-dark()를 그대로 둔다', async () => {
+test('CSS_TARGET으로 빌드하면 요소마다 색 모드를 바꿀 수 있게 light-dark()가 그대로 남는다', async () => {
+  const input = fileURLToPath(new URL('../theme.css', import.meta.url))
   const result = await build({
     configFile: false,
     logLevel: 'silent',
     build: {
       write: false,
       cssTarget: CSS_TARGET,
-      rolldownOptions: { input: fileURLToPath(new URL('../theme.css', import.meta.url)) }
+      rolldownOptions: { input }
     }
   })
   const stylesheet = result.output.find((file) => {
