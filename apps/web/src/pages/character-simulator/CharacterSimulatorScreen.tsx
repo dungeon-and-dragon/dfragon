@@ -3,6 +3,7 @@ import { useCallback, useId, useMemo, useState } from 'react'
 import {
   type SkillLevelAction,
   type SkillLevels,
+  type UpgradeType,
   skillLevelChangesAfter,
   useSkillWindowCatalog
 } from '#entities/catalog'
@@ -25,7 +26,9 @@ import { SlotEditor, type SlotEditorActions } from './components/SlotEditor'
 import { type BulkChange, bulkStatusOf, changeInBulk } from './model/simulator-bulk'
 import {
   hasChanges,
+  hasSkillUpgradeChanges,
   NO_CHANGES,
+  NO_SKILL_UPGRADES,
   rowsInEquipmentSet,
   type SimulationBody,
   type SimulatorAction,
@@ -57,6 +60,13 @@ import {
   skillLevelDetailOf,
   skillLevelRecordOf
 } from './model/simulator-skill-levels'
+import {
+  simulatorSkillUpgradesOf,
+  type SimulatorUpgradeRow,
+  skillUpgradeRequestOf,
+  skillUpgradesAfter,
+  type UpgradeKind
+} from './model/simulator-skill-upgrades'
 import { skillRatesByName } from './model/skill-rate-rows'
 
 const SIMULATOR_TITLE = '장비 시뮬레이터'
@@ -67,6 +77,7 @@ const BULK_TITLE = '일괄 변경'
 const SECTION_TITLE = 'section-title bg-surface'
 const NO_SKILL_LEVEL_CHANGES: readonly SkillLevelChange[] = []
 const NO_SKILL_LEVELS: SkillLevels = new Map()
+const NO_UPGRADE_REQUEST = {}
 
 type ScreenProps = Readonly<{
   serverId: string
@@ -249,6 +260,21 @@ function Simulator({
     [catalog, character, style, changes.skillLevels, jobSkills]
   )
   const requestChanges = skillLeveling?.requestChanges ?? NO_SKILL_LEVEL_CHANGES
+  const levelable = skillLeveling !== null
+  const skillUpgrades = useMemo(() => {
+    if (catalog === null || style === null || !levelable) {
+      return null
+    }
+
+    return simulatorSkillUpgradesOf(catalog, character, style, changes.skillUpgrades)
+  }, [catalog, character, style, levelable, changes.skillUpgrades])
+  const upgradeRequest = useMemo(() => {
+    if (skillUpgrades === null || style === null) {
+      return NO_UPGRADE_REQUEST
+    }
+
+    return skillUpgradeRequestOf(skillUpgrades, style, jobSkills ?? NO_JOB_SKILLS)
+  }, [skillUpgrades, style, jobSkills])
   // 서약 세트 선택지는 장비 점수를 바꾸지 않아 퍼쿨 화면에서만 고르고 퍼쿨 요청에만 싣는다.
   const oathOption = useMemo(
     () => (skillRates ? simulatorOathOptionOf(rows, oath, changes) : null),
@@ -259,11 +285,12 @@ function Simulator({
     const option = oathSetOption !== null ? { oathSetOption } : {}
     const skillLevels = requestChanges.length > 0 ? { skillLevels: requestChanges } : {}
 
-    return { ...body, ...option, ...skillLevels }
-  }, [body, oathSetOption, requestChanges])
-  // 주소에 바꾼 스킬 레벨이 있으면 스킬 창 묶음을 받아 레벨을 정한 뒤에 퍼쿨을 요청한다.
-  const waitsForCatalog =
-    catalogResult.status === 'loading' && Object.keys(changes.skillLevels).length > 0
+    return { ...body, ...option, ...skillLevels, ...upgradeRequest }
+  }, [body, oathSetOption, requestChanges, upgradeRequest])
+  const skillChanged =
+    Object.keys(changes.skillLevels).length > 0 || hasSkillUpgradeChanges(changes.skillUpgrades)
+  // 주소에 바꾼 스킬이 있으면 스킬 창 묶음을 받아 레벨과 개화, 강화를 정한 뒤에 퍼쿨을 요청한다.
+  const waitsForCatalog = catalogResult.status === 'loading' && skillChanged
   const skillRatesResult = useSkillRatesSimulation(
     identity,
     skillRatesBody,
@@ -369,9 +396,30 @@ function Simulator({
     changeSkillLevels(skillLevelChangesTo(skillLeveling, selectedSkillId, level))
   }
 
-  function resetSkillLevels(): void {
-    changeSkillLevels(NO_SKILL_LEVELS)
+  function pickUpgrade(kind: UpgradeKind, row: SimulatorUpgradeRow, type: UpgradeType): void {
+    const next = skillUpgradesAfter(changes.skillUpgrades, kind, row, type)
+    dispatch({ type: 'skillUpgrades', skillUpgrades: next })
   }
+
+  function resetSkills(): void {
+    const skillLevels = skillLevelRecordOf(NO_SKILL_LEVELS)
+    save({ ...changes, skillLevels, skillUpgrades: NO_SKILL_UPGRADES })
+  }
+
+  function skillLevelOf(skillId: number): number {
+    const skill = skillLeveling?.leveling.skills.get(skillId)
+
+    if (skill === undefined) {
+      return 0
+    }
+
+    return skill.level
+  }
+
+  const upgradePicker =
+    skillUpgrades !== null
+      ? { upgrades: skillUpgrades, levelOf: skillLevelOf, onPick: pickUpgrade }
+      : null
 
   const hasOathRows = targets.some((target) => sectionOf(target) === 'oath')
   const hasEtcRows = targets.some((target) => sectionOf(target) === 'etc')
@@ -397,6 +445,7 @@ function Simulator({
     <SkillLevelEditor
       detail={skillDetail}
       rate={ratesByName.get(skillDetail.skill.name) ?? null}
+      upgradePicker={upgradePicker}
       onLevelChange={changeSkillLevel}
     />
   )
@@ -450,14 +499,15 @@ function Simulator({
               view={shownView}
               onViewChange={setView}
               skillPoints={skillPoints}
-              skillChanged={skillLeveling !== null && skillLeveling.changes.size > 0}
-              onSkillReset={resetSkillLevels}
+              skillChanged={skillChanged}
+              onSkillReset={resetSkills}
             />
           )}
           {shownView === 'skill' && (
             <SkillLevelingSection
               status={catalogResult.status}
               skillLeveling={skillLeveling}
+              upgradePicker={upgradePicker}
               ratesByName={ratesByName}
               selectedSkillId={selectedSkillId}
               onPress={pressSkill}
@@ -513,7 +563,11 @@ function Simulator({
         </div>
         {skillRates && (
           <div className="min-w-0 border-t border-line md:col-start-2 md:border-l xl:sticky xl:top-[var(--summary-height)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--summary-height))] xl:overflow-y-auto xl:border-t-0">
-            <SkillRatesPanel character={character} result={skillRatesResult} />
+            <SkillRatesPanel
+              character={character}
+              upgrades={skillUpgrades}
+              result={skillRatesResult}
+            />
           </div>
         )}
       </div>

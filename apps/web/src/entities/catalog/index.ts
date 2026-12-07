@@ -17,6 +17,7 @@ export {
   skillEvolutionBranchesOf,
   skillMarkOf,
   skillUpgradeBoardOf,
+  skillUpgradeCandidatesOf,
   skillUpgradesOf,
   skillWindowByPicks,
   skillWindowIndexSchema,
@@ -25,6 +26,7 @@ export {
   spSpentOf
 } from './model/skill-window'
 export type {
+  EnhancementBranch,
   EnhancementRow,
   EvolutionBranch,
   EvolutionRow,

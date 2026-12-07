@@ -6,6 +6,7 @@ import {
   draftOf,
   hasChanges,
   NO_CHANGES,
+  NO_SKILL_UPGRADES,
   rowsInEquipmentSet,
   type SimulatorChanges,
   type SimulatorEquipmentSet,
@@ -50,6 +51,21 @@ const savedSkillLevelsSchema = z
   .catch({})
   .transform((saved) => Object.fromEntries(Object.entries(saved).filter(isSkillLevel)))
 
+const savedSkillUpgradeSchema = z.union([z.literal(0), z.literal(1), z.literal(2)])
+
+type SavedSkillUpgrade = z.output<typeof savedSkillUpgradeSchema>
+
+function isSkillUpgrade(entry: [string, unknown]): entry is [string, SavedSkillUpgrade] {
+  const [, type] = entry
+
+  return savedSkillUpgradeSchema.safeParse(type).success
+}
+
+const savedSkillUpgradesSchema = z
+  .record(z.string(), z.unknown())
+  .catch({})
+  .transform((saved) => Object.fromEntries(Object.entries(saved).filter(isSkillUpgrade)))
+
 // SimulatorChanges에 필드가 늘면 z.object가 그 키를 버려 공유한 주소에서 값만 빠지므로, 출력 타입이 맞는지 컴파일 때 확인한다.
 const savedChangesSchema = z.object({
   equipmentSet: z.string().nullable(),
@@ -69,7 +85,11 @@ const savedChangesSchema = z.object({
   }),
   // 서약 세트 선택지를 더하기 전의 주소에는 키가 없다.
   oathSetOption: z.string().nullable().catch(null),
-  skillLevels: savedSkillLevelsSchema
+  skillLevels: savedSkillLevelsSchema,
+  // 스킬 개화와 강화를 더하기 전의 주소에는 키가 없다.
+  skillUpgrades: z
+    .object({ evolution: savedSkillUpgradesSchema, enhancement: savedSkillUpgradesSchema })
+    .catch(NO_SKILL_UPGRADES)
 }) satisfies z.ZodType<SimulatorChanges>
 
 const searchSchema = z.object({
@@ -328,5 +348,8 @@ export function restoreChanges(
   const withOption = simulatorReducer(withOath, { type: 'oathSetOption', option })
   const withEtc = restoreEtc(withOption, context, decoded)
 
-  return simulatorReducer(withEtc, { type: 'skillLevels', skillLevels: decoded.skillLevels })
+  const { skillLevels, skillUpgrades } = decoded
+  const withLevels = simulatorReducer(withEtc, { type: 'skillLevels', skillLevels })
+
+  return simulatorReducer(withLevels, { type: 'skillUpgrades', skillUpgrades })
 }

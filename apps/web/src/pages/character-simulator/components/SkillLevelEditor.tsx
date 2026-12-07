@@ -4,6 +4,7 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import type { SkillLevelDetail } from '#pages/character-simulator/model/simulator-skill-levels'
 import type { SkillRateOfSkill } from '#pages/character-simulator/model/skill-rate-rows'
 import { changeTone, integer, signedPercent } from './skill-rate-format'
+import { SkillUpgradeFields, type SkillUpgradePicker } from './SkillUpgradePicker'
 
 const DANGER = 'text-fg-danger'
 
@@ -39,10 +40,12 @@ function DetailRow({
 export function SkillLevelEditor({
   detail,
   rate,
+  upgradePicker,
   onLevelChange
 }: {
   detail: SkillLevelDetail
   rate: SkillRateOfSkill | null
+  upgradePicker: SkillUpgradePicker | null
   onLevelChange: (level: number) => void
 }): React.JSX.Element {
   const { skill, icon, nextLevelSp, prerequisites } = detail
@@ -73,6 +76,9 @@ export function SkillLevelEditor({
           />
         </div>
       </div>
+      {upgradePicker !== null && (
+        <SkillUpgradeFields picker={upgradePicker} skillName={skill.name} />
+      )}
       <dl className="m-0 flex flex-col">
         {bonus > 0 && <DetailRow label="최종 레벨">{skill.appliedLevel + bonus}</DetailRow>}
         {!fixed && <DetailRow label="습득 상한">{skill.levelCap}</DetailRow>}
