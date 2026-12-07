@@ -6,13 +6,15 @@
   "exports": {
     "./theme.css": "./theme.css",
     "./base.css": "./base.css",
-    "./components.css": "./components.css"
+    "./components.css": "./components.css",
+    "./css-target": "./css-target.ts"
   },
   "files": [
     "theme.css",
     "base.css",
     "components.css",
     "components",
+    "css-target.ts",
     "fonts",
     "README.md"
   ],
@@ -24,6 +26,7 @@
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check"
   },
   "devDependencies": {
-    "tailwindcss": "catalog:"
+    "tailwindcss": "catalog:",
+    "vite": "catalog:"
   }
 }
