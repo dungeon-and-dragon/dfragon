@@ -1050,3 +1050,59 @@ test('모르는 서약 세트 선택지를 보내면 400 INVALID_SIMULATION_REQU
   assert.equal(response.body.error.code, 'INVALID_SIMULATION_REQUEST')
   assert.deepEqual(calculator.inputs, [])
 })
+
+test('스킬 설명은 모듈의 전직 스킬과 배운 스킬의 설명, 레벨별 수치를 응답하고, 상세를 받지 못했거나 설명 형식이 아닌 스킬은 뺀다', async (t) => {
+  const { original, details } = dealer()
+  const learned = [...styleOf(original).active, ...styleOf(original).passive]
+  const learnedIds = learned.map(({ skillId }) => skillId)
+  const [described, failed] = learnedIds
+  const neople = neopleSkills(new Set([failed!]), {
+    [FIRST_SKILL]: {
+      type: 'active',
+      desc: '설명 첫 줄\n설명 둘째 줄',
+      levelInfo: {
+        optionDesc: '공격력 : {value1}%',
+        rows: [{ level: 1, coolTime: 20, consumeMp: 170, optionValue: { value1: 168 } }]
+      }
+    },
+    [described!]: {
+      type: 'passive',
+      levelInfo: {
+        optionDesc: null,
+        rows: [{ level: 1, coolTime: null, consumeMp: null, optionValue: null }]
+      }
+    }
+  })
+  const calculator = skillModule([FIRST_SKILL])
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+  })
+
+  const response = await fetch(new URL('/characters/siroco/first/skill-descriptions', origin))
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), {
+    skills: [
+      {
+        name: `스킬 ${FIRST_SKILL}`,
+        kind: 'active',
+        description: '설명 첫 줄\n설명 둘째 줄',
+        effect: '공격력 : {value1}%',
+        levels: [{ level: 1, cooldown: 20, mp: 170, values: { value1: 168 } }]
+      },
+      {
+        name: `스킬 ${described}`,
+        kind: 'passive',
+        description: null,
+        effect: null,
+        levels: [{ level: 1, cooldown: null, mp: null, values: {} }]
+      }
+    ]
+  })
+  assert.deepEqual(
+    neople.requested.toSorted(),
+    [...new Set([FIRST_SKILL, ...learnedIds])].toSorted()
+  )
+  assert.deepEqual(calculator.inputs, [])
+})
