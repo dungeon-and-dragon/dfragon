@@ -15,6 +15,7 @@ import {
   variantChoiceOf
 } from './simulator-draft'
 import { oathInSet, type SimulatorOath } from './simulator-oath'
+import { oathSetOptionChangeOf, simulatorOathOptionOf } from './simulator-oath-option'
 
 const slotDraftSchema = z.object({
   reinforce: z.number(),
@@ -61,6 +62,8 @@ const savedChangesSchema = z.object({
     ),
     upgrade: z.array(z.object({ step: z.number(), option: z.string() })).nullable()
   }),
+  // 서약 세트 선택지를 더하기 전의 주소에는 키가 없다.
+  oathSetOption: z.string().nullable().catch(null),
   skillLevels: savedSkillLevelsSchema
 }) satisfies z.ZodType<SimulatorChanges>
 
@@ -298,7 +301,11 @@ export function restoreChanges(
   const rows = rowsInEquipmentSet(wornRows, withSet.equipmentSet)
   const withRows = restoreRows(withSet, rows, decoded)
   const withOath = restoreOath(withRows, wornOath, decoded.oath)
-  const withEtc = restoreEtc(withOath, context, decoded)
+  const oath = oathInSet(wornOath, withOath.oath.set)
+  const oathOption = simulatorOathOptionOf(rows, oath, withOath)
+  const option = oathSetOptionChangeOf(oathOption, decoded.oathSetOption)
+  const withOption = simulatorReducer(withOath, { type: 'oathSetOption', option })
+  const withEtc = restoreEtc(withOption, context, decoded)
 
   return simulatorReducer(withEtc, { type: 'skillLevels', skillLevels: decoded.skillLevels })
 }

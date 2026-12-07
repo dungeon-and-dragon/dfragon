@@ -6,6 +6,7 @@ import {
   findOathVariant
 } from '@dfragon/lib/equipment-variants'
 import {
+  type CombinedSetPoints,
   combinedSetPointsOf,
   type SetPointPart,
   setGradeOf,
@@ -119,6 +120,21 @@ function wornView(point: number | null, rarity: ItemView['rarity']): SetPointVie
   return { point, rarity }
 }
 
+/** 지금 고른 장비와 서약으로 계산한 주 세트와 세트 포인트다. rows와 oath는 고른 세트로 옮긴 줄과 서약이다. */
+export function simulatedSetPointsOf(
+  rows: readonly SimulatorRow[],
+  oath: SimulatorOath | null,
+  changes: SimulatorChanges
+): CombinedSetPoints {
+  const equipment = equipmentParts(rows, changes)
+
+  if (oath === null) {
+    return combinedSetPointsOf(equipment, [], 0)
+  }
+
+  return combinedSetPointsOf(equipment, oathParts(oath, changes), upgradeOathPointOf(oath, changes))
+}
+
 export function simulatorSetPointsOf(
   rows: readonly SimulatorRow[],
   equipmentSet: SimulatorEquipmentSet,
@@ -132,12 +148,7 @@ export function simulatorSetPointsOf(
     return { equipment, oath: wornOath }
   }
 
-  const upgradePoint = oath !== null ? upgradeOathPointOf(oath, changes) : 0
-  const combined = combinedSetPointsOf(
-    equipmentParts(rows, changes),
-    oath !== null ? oathParts(oath, changes) : [],
-    upgradePoint
-  )
+  const combined = simulatedSetPointsOf(rows, oath, changes)
   const equipment = combined.equipment !== null ? toView(combined.equipment.point) : null
   const oathView = combined.oath !== null ? toView(combined.oath.point) : null
 

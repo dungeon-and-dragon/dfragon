@@ -230,7 +230,7 @@ export type SlotDraft = Readonly<{
 
 /**
  * 고른 장비 세트, 기준과 다른 장비 부위, 바꾸려고 고른 칭호, 크리쳐, 오라 묶음 id, 아바타 프리셋, 버프 강화 스킬 레벨,
- * 짙편린 등록 수, 서약과 스킬 레벨의 바꾼 것만 담는다. 스킬 레벨의 key는 스킬 창 데이터 묶음의 skillId다.
+ * 짙편린 등록 수, 서약, 서약 세트 선택지와 스킬 레벨의 바꾼 것만 담는다. 스킬 레벨의 key는 스킬 창 데이터 묶음의 skillId다.
  */
 export type SimulatorChanges = Readonly<{
   equipmentSet: string | null
@@ -240,6 +240,7 @@ export type SimulatorChanges = Readonly<{
   buffLevel: BuffLevelChange
   switchingEquipment: SwitchingEquipmentChange
   oath: OathChanges
+  oathSetOption: string | null
   skillLevels: Readonly<Record<string, number>>
 }>
 
@@ -251,6 +252,7 @@ export const NO_CHANGES: SimulatorChanges = {
   buffLevel: null,
   switchingEquipment: null,
   oath: NO_OATH_CHANGES,
+  oathSetOption: null,
   skillLevels: {}
 }
 
@@ -280,6 +282,7 @@ export type SimulationBody = Readonly<
     avatarPreset?: NonNullable<AvatarPresetChange>
     buffLevel?: number
     switchingEquipment?: number
+    oathSetOption?: string
     skillLevels?: readonly SkillLevelChange[]
   } & Partial<Record<SlotItemCategory, string>>
 >
@@ -311,6 +314,7 @@ export type SimulatorAction =
       crystal: SimulatorOathCrystal
       draft: Partial<CrystalDraft>
     }>
+  | Readonly<{ type: 'oathSetOption'; option: string | null }>
   | Readonly<{ type: 'skillLevels'; skillLevels: Readonly<Record<string, number>> }>
   | Readonly<{ type: 'reset' }>
 
@@ -1258,7 +1262,10 @@ function changeEquipmentSet(
     })
   )
 
-  return { ...changes, equipmentSet: chosen, equipment }
+  const keepsSet = setItemId === equipmentSetIdOf(equipmentSet, changes)
+  const oathSetOption = keepsSet ? changes.oathSetOption : null
+
+  return { ...changes, equipmentSet: chosen, equipment, oathSetOption }
 }
 
 function movesSlots(rows: readonly SimulatorRow[], setItemId: string): boolean {
@@ -1350,8 +1357,10 @@ export function simulatorReducer(
     }
     case 'oathSet': {
       const oath = changeOathSet(changes.oath, action.oath, action.setId)
+      const currentSetId = changes.oath.set ?? action.oath.setId
+      const oathSetOption = action.setId === currentSetId ? changes.oathSetOption : null
 
-      return { ...changes, oath }
+      return { ...changes, oath, oathSetOption }
     }
     case 'oathBody': {
       const oath = changeOathBody(changes.oath, action.body, action.id)
@@ -1373,6 +1382,8 @@ export function simulatorReducer(
 
       return { ...changes, oath }
     }
+    case 'oathSetOption':
+      return { ...changes, oathSetOption: action.option }
     case 'skillLevels':
       if (sameSkillLevels(changes.skillLevels, action.skillLevels)) {
         return changes
@@ -1529,6 +1540,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
   const changedAvatar = changes.avatarPreset !== null
   const changedBuffLevel = changes.buffLevel !== null
   const changedSwitchingEquipment = changes.switchingEquipment !== null
+  const changedOathSetOption = changes.oathSetOption !== null
   const changedSkillLevels = Object.keys(changes.skillLevels).length > 0
 
   return (
@@ -1539,6 +1551,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
     changedBuffLevel ||
     changedSwitchingEquipment ||
     hasOathChanges(changes.oath) ||
+    changedOathSetOption ||
     changedSkillLevels
   )
 }

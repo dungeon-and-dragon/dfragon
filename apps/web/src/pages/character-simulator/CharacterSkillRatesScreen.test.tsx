@@ -8,6 +8,7 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import type { CharacterDetailView } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { apiFailure, characterUrl } from '#entities/character-detail/api/character-detail.handlers'
+import { toBase64Url } from '#shared/lib/base64url'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -53,6 +54,7 @@ const WEAPON_CHANGED = encodeChanges({
 let container: HTMLDivElement
 let root: Root
 let bodies: SimulationBody[]
+let saved: string | undefined
 
 beforeEach(() => {
   server.use(
@@ -62,6 +64,7 @@ beforeEach(() => {
     ...skillWindowHandlers([skillRatesCatalogFixture])
   )
   bodies = []
+  saved = undefined
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -96,7 +99,14 @@ async function render(
     root.render(
       <TestRouter>
         <TestQueryClient>
-          <Screen serverId={serverId} characterId={characterId} savedChanges={savedChanges} />
+          <Screen
+            serverId={serverId}
+            characterId={characterId}
+            savedChanges={savedChanges}
+            onChangesSave={(changes) => {
+              saved = changes
+            }}
+          />
         </TestQueryClient>
       </TestRouter>
     )
@@ -280,4 +290,100 @@ it('장비 시뮬레이터 화면은 퍼쿨 패널이 없고 퍼쿨을 요청하
     '스킬 퍼쿨'
   )
   expect(bodies).toEqual([])
+})
+
+const FAIRY_OATH_SET = 16202
+const FAIRY_OPTIONS = ['페어리 : 노블 엠프레스', '페어리 : 로열가드', '페어리 : 페어리 랜드']
+
+function chipsIn(label: string): HTMLButtonElement[] {
+  return [...container.querySelectorAll<HTMLButtonElement>(`aside [aria-label="${label}"] button`)]
+}
+
+function pressedIn(label: string): string | undefined {
+  return chipsIn(label).find((chip) => chip.getAttribute('aria-pressed') === 'true')?.textContent
+}
+
+async function press(label: string, name: string): Promise<void> {
+  const chip = chipsIn(label).find((candidate) => candidate.textContent === name)
+  expect(chip, name).toBeDefined()
+  await act(async () => chip!.click())
+}
+
+async function openOathSet(): Promise<void> {
+  const findRow = () =>
+    [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('야망의 용투 서약')
+    )
+
+  await vi.waitFor(() => expect(findRow()).toBeDefined())
+  await act(async () => findRow()!.click())
+}
+
+// 딜러 fixture의 장비는 소울 페어리 세트, 서약은 야망의 용투 세트다.
+it('서약 세트를 장비 세트와 같은 세트로 바꾸면 가운데 선택지를 고른 채 선택지를 보이고, 고른 선택지를 퍼쿨 요청과 주소에 싣는다', async () => {
+  await render(skillRatesResponse())
+  await openOathSet()
+  expect(chipsIn('서약 세트 선택지')).toEqual([])
+
+  await press('서약 세트', '태고의 페어리 서약')
+  expect(chipsIn('서약 세트 선택지').map(({ textContent }) => textContent)).toEqual(FAIRY_OPTIONS)
+  expect(pressedIn('서약 세트 선택지')).toBe('페어리 : 로열가드')
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathSet: FAIRY_OATH_SET }))
+
+  await press('서약 세트 선택지', '페어리 : 페어리 랜드')
+  expect(pressedIn('서약 세트 선택지')).toBe('페어리 : 페어리 랜드')
+  const changed = {
+    equipment: [],
+    oathSet: FAIRY_OATH_SET,
+    oathSetOption: '페어리 : 페어리 랜드'
+  }
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual(changed))
+
+  const shared = saved
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  bodies = []
+  await render(skillRatesResponse(), shared)
+  await vi.waitFor(() => expect(bodies).toEqual([changed]))
+})
+
+it('같은 서약 세트를 다시 누르면 고른 선택지를 두고, 다른 서약 세트로 바꾸면 지우고 감춘다', async () => {
+  await render(skillRatesResponse())
+  await openOathSet()
+  await press('서약 세트', '태고의 페어리 서약')
+  await press('서약 세트 선택지', '페어리 : 페어리 랜드')
+  await press('서약 세트', '태고의 페어리 서약')
+  expect(pressedIn('서약 세트 선택지')).toBe('페어리 : 페어리 랜드')
+  expect(saved).toBeDefined()
+
+  await press('서약 세트', '야망의 용투 서약')
+
+  expect(chipsIn('서약 세트 선택지')).toEqual([])
+  expect(saved).toBeUndefined()
+})
+
+it('선택지가 없던 때의 주소는 가운데 선택지로 열고, 고를 수 없는 선택지가 든 주소는 그 선택지만 버린다', async () => {
+  const oath = { ...NO_CHANGES.oath, set: FAIRY_OATH_SET }
+  const { oathSetOption: _added, ...old } = { ...NO_CHANGES, oath }
+  const addresses = [
+    toBase64Url(JSON.stringify(old)),
+    encodeChanges({ ...NO_CHANGES, oath, oathSetOption: '황금 : 끝나지 않는 꿈' })
+  ]
+
+  for (const address of addresses) {
+    bodies = []
+    await render(skillRatesResponse(), address)
+    await vi.waitFor(() => expect(bodies).toEqual([{ equipment: [], oathSet: FAIRY_OATH_SET }]))
+    await act(async () => root.unmount())
+    root = createRoot(container)
+  }
+})
+
+it('장비 시뮬레이터 화면에는 서약 세트 선택지가 없다', async () => {
+  await render(skillRatesResponse(), undefined, CharacterSimulatorScreen)
+  await openOathSet()
+
+  await press('서약 세트', '태고의 페어리 서약')
+
+  expect(chipsIn('서약 세트 선택지')).toEqual([])
 })

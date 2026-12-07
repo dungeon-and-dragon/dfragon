@@ -1,39 +1,9 @@
+import { oathSetOptionOf, selectableOathSetOptions } from '@dfragon/lib/oath-set-options'
 import { type MainSetPoint, setGradeOf } from '@dfragon/lib/set-points'
 import { isRecord } from '@dfragon/lib/utils/shape-check'
 import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import { appliedSimulation, records } from '#domain/equipment-simulation/index.js'
-
-type OathSetOption = Readonly<{ setItemId: string; otherSetOption: string }>
-
-// 서약 세트와 짝이 되는 장비 세트, 두 세트가 다를 때 쓰는 선택지다. 게임 데이터로 확인한 규칙이 아니라 운영 DB 관측값이다.
-// 2026-12-05에 두 세트가 다른 캐릭터는 서약 세트마다 수만 명이 이 선택지를 썼고, 다른 선택지는 세트마다 2명 이하였다.
-const OATH_SET_OPTIONS: ReadonlyMap<number, OathSetOption> = new Map([
-  [
-    16201,
-    { setItemId: '3af7c961e7d8cd8b5b42c5f82af2a0ad', otherSetOption: '그림자 : 죽음의 형상' }
-  ],
-  [16202, { setItemId: '4ee7bd5912cda6e2a24c1f36d5202b46', otherSetOption: '페어리 : 로열가드' }],
-  [16203, { setItemId: '7f788a703a87d783079b41d0fe6448c9', otherSetOption: '황금 : 황금의 세계' }],
-  [
-    16204,
-    { setItemId: 'b92ca7784123b5fea9cea40144925194', otherSetOption: '용투 : 세계를 태우는 불꽃' }
-  ],
-  [16205, { setItemId: '11f7d203a05ea6f13300c0facb39f11e', otherSetOption: '정화 : 찬란한 정화' }],
-  [16206, { setItemId: '7c9c8335b72c2907df20786f8f5b27f0', otherSetOption: '행운 : 일궈낸 운명' }],
-  [16207, { setItemId: '2877466bc2fc8bedf7799d88167c9fe3', otherSetOption: '한계 : 무한동력' }],
-  [16208, { setItemId: '4e65968c4d30898e6879434dc641b6e4', otherSetOption: '자연 : 기상 이변' }],
-  [
-    16209,
-    { setItemId: '854dc8c01b1bc231e132dae5df3c52bc', otherSetOption: '발키리 : 천벌의 날개' }
-  ],
-  [16210, { setItemId: '93e7825053bdec4e0f4c12837cf4f57e', otherSetOption: '여우 : 초월' }],
-  [
-    16211,
-    { setItemId: 'e23286107ba4328af86c83aabc347e9e', otherSetOption: '무리 : 길잡이의 조력자' }
-  ],
-  [16212, { setItemId: '8e9cb65cb6285d7e2f084f440aa18870', otherSetOption: '마력 : 미스틱 웨폰' }]
-])
 
 function setItemInfoOf(
   worn: readonly CharacterPayload[],
@@ -53,9 +23,9 @@ function setItemInfoOf(
 function oathSetInfoOf(
   worn: unknown,
   main: MainSetPoint | null,
-  equipmentSetKey: string | null,
-  wornEquipmentSetKeys: readonly unknown[]
-): CharacterPayload | undefined | null {
+  equipmentSetId: string | null,
+  oathSetOption: string | null
+): CharacterPayload | undefined {
   const grade = main !== null ? setGradeOf(main.point) : null
 
   if (main === null || grade === null) {
@@ -64,63 +34,72 @@ function oathSetInfoOf(
 
   const setId = Number(main.setKey)
   const kept = isRecord(worn) && worn.setId === setId ? worn : { setId }
-  const set = OATH_SET_OPTIONS.get(setId)
+  const setOptionName = oathSetOptionOf(setId, equipmentSetId, [oathSetOption, kept.setOptionName])
 
-  if (set !== undefined && set.setItemId !== equipmentSetKey) {
-    return { ...kept, setOptionName: set.otherSetOption, setRarityName: grade }
+  return { ...kept, setOptionName, setRarityName: grade }
+}
+
+function withOathSetOption(
+  character: ScoreEngineInput,
+  oathSetOption: string | null
+): ScoreEngineInput {
+  const { oath } = character.oath
+
+  if (oathSetOption === null || !isRecord(oath) || !isRecord(oath.setInfo)) {
+    return character
   }
 
-  // 두 세트가 같으면 세 선택지 가운데 무엇을 고를지 알 수 없어, 착용 때도 두 세트가 같았던 지금 서약 세트일 때만 고른 선택지를
-  // 그대로 쓴다.
-  const wornSameSet = set === undefined || wornEquipmentSetKeys.includes(set.setItemId)
+  const { setInfo } = oath
+  const oathSetId = Number(setInfo.setId)
+  const selectable = records(character.equipment.setItemInfo).some(({ setItemId }) =>
+    selectableOathSetOptions(oathSetId, String(setItemId)).includes(oathSetOption)
+  )
 
-  if (kept === worn && wornSameSet) {
-    return { ...kept, setRarityName: grade }
+  if (!selectable) {
+    return character
   }
 
-  return null
+  const changed = { ...oath, setInfo: { ...setInfo, setOptionName: oathSetOption } }
+
+  return { ...character, oath: { ...character.oath, oath: changed } }
 }
 
 /**
  * 엔진에 넘기던 `simulation`을 Neople 응답에 그대로 적용한 캐릭터를 만든다. 장비 세트와 서약 세트의 등급은 바꾼 장비와 서약으로
- * 시뮬레이터와 같은 세트 포인트 규칙으로 다시 정한다. `simulation`이 없으면 원본 그대로다. 장비 세트와 서약 세트가 새로 같아져
- * 선택지를 알 수 없거나, Neople 응답에 적용하는 규칙을 확인하지 않은 버프 강화 레벨, 스위칭 장비 수를 바꾸면 null이다.
+ * 시뮬레이터와 같은 세트 포인트 규칙으로 다시 정한다. 서약 세트 선택지는 고른 것, 착용한 것, 가운데 선택지 순서로 바꾼 세트에서
+ * 고를 수 있는 것을 쓴다. Neople 응답에 적용하는 규칙을 확인하지 않은 버프 강화 레벨, 스위칭 장비 수를 바꾸면 null이다.
  */
-export function simulatedCharacter(input: ScoreEngineInput): ScoreEngineInput | null {
-  const { simulation, ...worn } = input
-
-  if (simulation === undefined) {
-    return worn
-  }
+export function simulatedCharacter(
+  input: ScoreEngineInput,
+  oathSetOption: string | null
+): ScoreEngineInput | null {
+  const { simulation = { equipment: [] }, ...worn } = input
+  const wornOath = worn.oath.oath
 
   if (simulation.buff !== undefined) {
     return null
   }
 
   const applied = appliedSimulation(worn, simulation)
-  const changesSets = simulation.equipment.length > 0 || simulation.oath !== undefined
-  let equipment: CharacterPayload = { ...worn.equipment, equipment: applied.equipment }
-  let oath = applied.oath
+  const { avatar, creature } = applied
+  // 응답에 서약 세트가 없는 캐릭터는 선택지만 골라도 세트 포인트로 서약 세트를 정해야 선택지를 넣을 수 있다.
+  const missesOathSet = isRecord(wornOath) && !isRecord(wornOath.setInfo)
+  const changesSets =
+    simulation.equipment.length > 0 ||
+    simulation.oath !== undefined ||
+    (oathSetOption !== null && missesOathSet)
 
-  if (changesSets) {
-    const points = applied.setPoints
-    const wornSetItemInfo = records(worn.equipment.setItemInfo)
-    const setItemInfo = setItemInfoOf(wornSetItemInfo, points.equipment)
-    const equipmentSetKey = points.equipment?.setKey ?? null
-    const wornSetKeys = wornSetItemInfo.map(({ setItemId }) => setItemId)
-    const setInfo = oathSetInfoOf(oath.setInfo, points.oath, equipmentSetKey, wornSetKeys)
-
-    if (setInfo === null) {
-      return null
-    }
-
-    equipment = { ...equipment, setItemInfo }
-    oath = { ...oath, setInfo }
+  if (!changesSets) {
+    return withOathSetOption({ ...worn, avatar, creature }, oathSetOption)
   }
 
-  const hasOath = isRecord(worn.oath.oath) || simulation.oath !== undefined
-  const simulatedOath = hasOath ? { ...worn.oath, oath } : worn.oath
-  const { avatar, creature } = applied
+  const points = applied.setPoints
+  const setItemInfo = setItemInfoOf(records(worn.equipment.setItemInfo), points.equipment)
+  const equipment = { ...worn.equipment, equipment: applied.equipment, setItemInfo }
+  const equipmentSetId = points.equipment?.setKey ?? null
+  const setInfo = oathSetInfoOf(applied.oath.setInfo, points.oath, equipmentSetId, oathSetOption)
+  const hasOath = isRecord(wornOath) || simulation.oath !== undefined
+  const oath = hasOath ? { ...worn.oath, oath: { ...applied.oath, setInfo } } : worn.oath
 
-  return { ...worn, equipment, avatar, creature, oath: simulatedOath }
+  return { ...worn, equipment, avatar, creature, oath }
 }

@@ -872,3 +872,72 @@ test('더할 스킬의 상세에서 종류를 읽지 못하면 바꾼 뒤 표만
   })
   assert.equal(calculator.inputs.length, 1)
 })
+
+const PURIFY_OATH_SET = 16205
+
+test('서약 세트를 장비 세트와 같은 세트로 바꾸고 선택지를 고르면 그 선택지를 쓴 캐릭터로 계산한다', async (t) => {
+  const calculator = leveledModule()
+  const { original, origin } = await leveledOrigin(t, calculator.module)
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    oathSet: PURIFY_OATH_SET,
+    oathSetOption: '정화 : 혼돈'
+  })
+
+  assert.equal(response.status, 200)
+  assert.notEqual(response.body.skillRates.simulated, null)
+  const simulated = calculator.inputs[1]!
+  assert.deepEqual(simulated.worn, original)
+  const setInfo = oathOf(simulated.character).setInfo as Record<string, unknown>
+  assert.equal(setInfo.setId, PURIFY_OATH_SET)
+  assert.equal(setInfo.setOptionName, '정화 : 혼돈')
+})
+
+// 표본의 서약은 발키리 세트라, 장비 세트도 발키리로 바꿔 두 세트가 같은 착용 캐릭터로 둔다.
+test('두 세트가 같은 캐릭터가 선택지만 골라도 그 선택지로 바꿔 착용 캐릭터와 함께 한 번 더 계산한다', async (t) => {
+  const { details: base } = dealer()
+  const valkyrieSet = { setItemId: '854dc8c01b1bc231e132dae5df3c52bc', setItemRarityName: '태초' }
+  const details: ApiHttpAppOptions['details'] = {
+    ...base,
+    fetchDetails: async (...args) => {
+      const payloads = await base.fetchDetails(...args)
+      const equipment = { ...payloads.equipment, setItemInfo: [valkyrieSet] }
+
+      return { ...payloads, equipment }
+    }
+  }
+  const calculator = leveledModule()
+  const origin = await listen(t, {
+    details,
+    skillRates: {
+      fetchSkillDetail: neopleSkills(new Set(), UNLEARNED_FIELDS).fetchSkillDetail,
+      module: calculator.module
+    }
+  })
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    oathSetOption: '발키리 : 종말의 날'
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(calculator.inputs.length, 2)
+  const [baseline, simulated] = calculator.inputs
+  assert.deepEqual(simulated!.worn, baseline!.character)
+  assert.deepEqual(oathOf(simulated!.character).setInfo, {
+    ...(oathOf(baseline!.character).setInfo as Record<string, unknown>),
+    setOptionName: '발키리 : 종말의 날'
+  })
+})
+
+test('모르는 서약 세트 선택지를 보내면 400 INVALID_SIMULATION_REQUEST다', async (t) => {
+  const calculator = leveledModule()
+  const { origin } = await leveledOrigin(t, calculator.module)
+
+  const response = await skillRates(origin, 'first', { equipment: [], oathSetOption: '정화' })
+
+  assert.equal(response.status, 400)
+  assert.equal(response.body.error.code, 'INVALID_SIMULATION_REQUEST')
+  assert.deepEqual(calculator.inputs, [])
+})
