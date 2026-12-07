@@ -34,7 +34,7 @@ import {
   weekNumberText,
   weekOverWeekCard
 } from './clear-detail'
-import { clearContentsOf, type GroupedContent, KIND_LABELS } from './clear-groups'
+import { clearContentsOf, type GroupedContent, KIND_LABELS, listedContentsOf } from './clear-groups'
 import { bandScoreKindChoices, formatScoreTick, scoreKindChoices } from './clear-scores'
 import { useChoice } from './hooks/useChoice'
 import {
@@ -168,6 +168,7 @@ function Detail({
   const week = weekOf(content, weekStart)
   const result = useClearContentStats(content.id, weekStart)
   const cardWeekOf = selected.closed ? weekOf : weekOrLatestClosed
+  const listedContents = listedContentsOf(contents, place.group.key)
 
   function openCard(card: ContentCard): void {
     onContentOpen(card.key)
@@ -177,7 +178,7 @@ function Detail({
     <div className={clearClasses.screen}>
       <ClearTitle summary={week} />
       <ClearContentCards
-        cards={contentCards(contents, weekStart, cardWeekOf)}
+        cards={contentCards(listedContents, weekStart, cardWeekOf)}
         selectedKey={place.group.key}
         onOpen={openCard}
       />

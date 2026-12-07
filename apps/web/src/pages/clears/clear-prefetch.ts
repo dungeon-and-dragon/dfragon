@@ -1,7 +1,7 @@
 import type { ClearStats } from '#entities/ranking'
 import { clearContentStatsQuery, clearOverviewQuery } from './api/useClearStats'
 import { contentWeeks, findGroup, findStage } from './clear-detail'
-import { clearContentsOf } from './clear-groups'
+import { clearContentsOf, listedContentsOf } from './clear-groups'
 import { findOverviewWeek, overviewWeeks } from './clear-overview'
 
 type ClearDetailAddress = Readonly<{
@@ -12,7 +12,8 @@ type ClearDetailAddress = Readonly<{
 
 // 화면이 고르는 주와 컨텐츠를 같은 함수로 골라, 서버가 미리 받는 조회가 화면이 쓰는 조회와 같게 한다.
 export function clearOverviewQueryOf(stats: ClearStats) {
-  const selected = overviewWeeks(clearContentsOf(stats)).at(-1)
+  const contents = listedContentsOf(clearContentsOf(stats))
+  const selected = overviewWeeks(contents).at(-1)
   if (selected === undefined) {
     return null
   }

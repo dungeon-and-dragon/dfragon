@@ -9,6 +9,7 @@ export type ClearGroup = Readonly<{
   color: string
   caption?: string
   closed?: ClosedContent
+  unlisted?: true
 }>
 
 // 끝난 컨텐츠는 카드를 마지막 주 값으로 고정하고, 누르면 상세 대신 끝난 화면을 연다.
@@ -71,6 +72,15 @@ const NIGHTMARE: ClearGroup = {
   caption: '더러운 피를 흘리는 자',
   closed: { page: '/clears/closed/nightmare', lastWeekStart: '2026-11-26' }
 }
+// 카드를 보일 때까지 주소로만 연다(저장소 소유자 결정 2026-12-08).
+const ASTAROTH: ClearGroup = {
+  key: 'astaroth',
+  name: '각인된 악몽',
+  shortName: '아스타로스',
+  color: 'var(--color-chart-8)',
+  caption: '공포의 기사 아스타로스',
+  unlisted: true
+}
 
 // 같은 레이드의 일반과 하드를 카드 하나로 묶고, 기간이나 전환을 바꿔도 같은 색을 쓰게 컨텐츠마다 묶음을 고정한다(ADR 0055).
 const CONTENT_PLACES = new Map<string, ContentPlace>([
@@ -85,6 +95,7 @@ const CONTENT_PLACES = new Map<string, ContentPlace>([
     'engraved-nightmare-1',
     { group: NIGHTMARE, stage: null, choice: { slug: '1', label: '죽음을 딛고 선 자' } }
   ],
+  ['engraved-nightmare-2', { group: ASTAROTH, stage: null, choice: null }],
   ['legion-apocalypse', { group: APOCALYPSE, stage: null, choice: null }],
   ['legion-venus', { group: VENUS, stage: null, choice: null }]
 ])
@@ -92,7 +103,7 @@ const CONTENT_PLACES = new Map<string, ContentPlace>([
 const STAGE_ORDER: readonly (ClearStage | null)[] = ['하드', '일반', null]
 
 // 차트 색 순서다. 여러 컨텐츠를 겹친 차트의 범례도 이 순서로 둔다.
-const GROUPS = [MICHAELA, DIREGIE, INAE, NABEL, APOCALYPSE, VENUS, NIGHTMARE]
+const GROUPS = [MICHAELA, DIREGIE, INAE, NABEL, APOCALYPSE, VENUS, NIGHTMARE, ASTAROTH]
 const LEGEND_ORDER = GROUPS.map(({ key }) => key)
 
 export function closedPageOf(groupKey: string): ClosedContent['page'] | undefined {
@@ -171,6 +182,17 @@ export function groupsOf(contents: readonly ClearContent[]): GroupedContent[][] 
       )
     )
     .toSorted((left, right) => releaseOf(right) - releaseOf(left))
+}
+
+export function listedContentsOf(
+  contents: readonly ClearContent[],
+  openGroupKey?: string
+): ClearContent[] {
+  return contents.filter((content) => {
+    const { key, unlisted } = placeOf(content).group
+
+    return unlisted !== true || key === openGroupKey
+  })
 }
 
 export function orderedContents(contents: readonly ClearContent[]): ClearContent[] {

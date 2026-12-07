@@ -15,6 +15,7 @@ export const CLEAR_CONTENT_CATALOG: readonly ClearContentCatalogEntry[] = [
   { id: 'michaela-normal', kind: 'raid', name: '무너진 성자 미카엘라 (일반)' },
   { id: 'michaela-hard', kind: 'raid', name: '무너진 성자 미카엘라 (하드)' },
   { id: 'engraved-nightmare-1', kind: 'challenge', name: '각인된 악몽 "죽음을 딛고 선 자"' },
+  { id: 'engraved-nightmare-2', kind: 'challenge', name: '각인된 악몽 "공포의 기사 아스타로스"' },
   { id: 'legion-apocalypse', kind: 'legion', name: '아포칼립스' },
   { id: 'legion-venus', kind: 'legion', name: '베누스' }
 ]
