@@ -34,6 +34,18 @@
 - 포맷은 `pnpm format`(Biome 포맷과 문장 간격 도구)으로만 맞춘다. Prettier 같은 다른 formatter를 실행하면 손대지 않은 코드의 줄바꿈까지 바뀐다.
 - `pnpm-lock.yaml`과 `packages/lib/src/cp949-characters.ts`처럼 도구가 만든 파일은 손으로 고치지 않고 `pnpm install`, `pnpm --filter @dfragon/lib generate:cp949` 같은 생성 명령으로 다시 만든다.
 
+## 배포
+
+운영 배포는 인프라 저장소(dfragon-infra)가 맡는다. 명령과 입력의 원본은 그 저장소 `fleet/README.md`의 [배포](https://github.com/dungeon-and-dragon/dfragon-infra/blob/main/fleet/README.md#배포) 절이다.
+
+- **배포 단위**: 서비스는 `api`, `web`(dfragon.com), `web-dev`(dev.dfragon.com), `internal`(운영 화면), `ops`(운영 app), `collector`(캐릭터 목록 worker)다. `web-dev`는 `web` 이미지를, `collector`는 `apps/worker` 이미지를 쓴다.
+- **대상**: 제품 main에 포함된 40자리 commit 하나를 서비스 하나에 올리고, 고른 서비스만 다시 시작한다. `apps/worker`나 `packages/server-core`를 바꾼 commit으로 `api`만 올리면 `collector`는 이전 commit으로 남는다.
+- **순서**: migration은 API가 시작할 때만 적용한다. `ops`, `collector`의 commit은 API commit에 포함돼야 하므로 `api`를 먼저 올린다. `internal`은 `ops`의 응답을 같은 commit의 schema로 검사하므로 `ops` 다음에 같은 commit으로 올린다.
+- **엔진 lock**: `packages/models/score-engine.lock.json`을 바꾼 commit은 `api`와 `collector`를 같은 commit으로 올린다. 두 이미지가 같은 엔진을 넣는다.
+- **API 호환성**: `api`는 배포 전에 새 migration을 되돌릴 수 있는지, 이전 이미지가 새 schema에서 뜨는지, 새 env와 Secret이 필요한지를 확인한다. 인프라 저장소의 배포는 빌드만 하고 제품 테스트를 실행하지 않는다.
+- **env, Secret, 자원 상한**: 서비스가 받는 값은 인프라 저장소가 정한다. 새 필수 env나 Secret을 읽는 변경은 인프라 저장소 PR과 노드 적용이 먼저 있어야 배포할 수 있다.
+- **이미지에 없는 데이터**: 웹의 스킬 탭, 서약 탭 데이터(`/skilltab/`)와 끝난 콘텐츠 데이터(`/closed/`)는 사이트 빌드에 넣지 않는다. 인프라 저장소의 업로드 playbook이 운영 노드에 올리며 dfragon.com과 dev.dfragon.com이 같은 파일을 낸다.
+
 ## PR
 
 최근 merge된 PR처럼 요약 뒤에 항목별 문제와 변경을 적고, 실제 실행한 검증과 머지 위험을 따로 적는다. 문서와 사용자 문구는 `pnpm check:writing`([check-writing 안내](scripts/README.md#check-writing))이 검사하는 제품 이름 표기와 문체 규칙을 따른다.
