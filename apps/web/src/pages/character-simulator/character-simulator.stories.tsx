@@ -240,6 +240,20 @@ async function chooseBestAvatar({ canvasElement }: { canvasElement: HTMLElement 
   await toggle(canvasElement, '아바타', '종결 아바타와 엠블렘')
 }
 
+async function changeInBulk({ canvasElement }: { canvasElement: HTMLElement }) {
+  const button = await waitForElement(() =>
+    [...canvasElement.querySelectorAll<HTMLElement>('button')].find(
+      ({ textContent }) => textContent === '일괄 변경'
+    )
+  )
+  button.click()
+  await pause(STEP_SETTLE_MS)
+  await toggle(canvasElement, '장비 일괄 변경', '잠식')
+  await toggle(canvasElement, '장비 일괄 변경', '흑아')
+  await toggle(canvasElement, '조율 일괄 변경', '풀조율')
+  await toggle(canvasElement, '강화, 증폭 일괄 변경', '증폭')
+}
+
 async function changeWeaponTune({ canvasElement }: { canvasElement: HTMLElement }) {
   await choose(canvasElement, '무기')
   await toggle(canvasElement, '무기 조율', 'II')
@@ -325,6 +339,11 @@ export const 스위칭: Story = {
 export const 종결아바타: Story = {
   ...screenStory('dealer', simulatorStoryHandlers.calculated),
   play: chooseBestAvatar
+}
+
+export const 일괄변경: Story = {
+  ...screenStory('dealer', simulatorStoryHandlers.calculated),
+  play: changeInBulk
 }
 
 export const 무기조율: Story = {
