@@ -2242,3 +2242,42 @@ it('주소의 값 가운데 지금 고를 수 없는 부위와 스위칭 레벨�
   )
   expect(weaponCell()).toBe('레거시')
 })
+
+async function openBulk(): Promise<void> {
+  const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    ({ textContent }) => textContent === '일괄 변경'
+  )
+  expect(button).toBeDefined()
+  await act(async () => button!.click())
+}
+
+it('일괄 변경을 열어 수치를 정하고 증폭을 누르면 무기를 뺀 11부위를 한 요청에 싣고, 줄을 누르면 그 부위의 조작으로 돌아온다', async () => {
+  const detail = characterDetailFixture('dealer')
+  await render(detail, scoresFor)
+  await vi.waitFor(() => expect(bodies).toHaveLength(1))
+  await openBulk()
+
+  expect(container.querySelector('aside')?.getAttribute('aria-label')).toBe('일괄 변경')
+
+  const field = control('일괄 변경 수치') as HTMLInputElement
+  const target = Number(field.value) + 1
+  await step('일괄 변경 수치 올리기', 1)
+
+  expect(pressedIn('강화, 증폭 일괄 변경')).toBeNull()
+
+  await press('강화, 증폭 일괄 변경', '증폭')
+  await vi.waitFor(() => expect(bodies).toHaveLength(2))
+
+  expect(pressedIn('강화, 증폭 일괄 변경')).toBe('증폭')
+  expect(bodies[1]!.equipment).toHaveLength(11)
+  expect(bodies[1]!.equipment.map(({ slotId }) => slotId)).not.toContain('WEAPON')
+
+  for (const change of bodies[1]!.equipment) {
+    expect(change, change.slotId).toMatchObject({ reinforce: target, amplified: true })
+  }
+
+  await choose('상의')
+
+  expect(container.querySelector('aside')?.getAttribute('aria-label')).toBe('상의')
+  expect(reinforceOf('상의')).toBe(`+${target}`)
+})
