@@ -32,6 +32,7 @@ import {
   type SimulatorOathBody,
   type SimulatorOathCrystal
 } from '#pages/character-simulator/model/simulator-oath'
+import type { SimulatorOathOption } from '#pages/character-simulator/model/simulator-oath-option'
 import {
   type SimulatorOathUpgrade,
   upgradeOf
@@ -65,6 +66,7 @@ export type SlotEditorActions = Readonly<{
   onBuffLevelChange: (switching: BuffSwitching, level: number) => void
   onSwitchingEquipmentChange: (switching: BuffSwitching, count: number) => void
   onOathSetChange: (setId: number) => void
+  onOathSetOptionChange: (option: string) => void
   onOathBodyChange: (body: SimulatorOathBody, id: string) => void
   onOathUpgradeUnlockChange: (
     upgrade: SimulatorOathUpgrade,
@@ -96,11 +98,13 @@ function Fields({ children }: { children: React.ReactNode }): React.JSX.Element 
 export function SlotEditor({
   target,
   oath,
+  oathOption,
   changes,
   actions
 }: {
   target: SimulatorTarget
   oath: SimulatorOath
+  oathOption: SimulatorOathOption | null
   changes: SimulatorChanges
   actions: SlotEditorActions
 }): React.JSX.Element {
@@ -136,7 +140,7 @@ export function SlotEditor({
     case 'switching':
       return <SwitchingEditor switching={target.switching} changes={changes} actions={actions} />
     case 'oathSet':
-      return <OathSetEditor oath={target.oath} actions={actions} />
+      return <OathSetEditor oath={target.oath} oathOption={oathOption} actions={actions} />
     case 'oathBody':
       return <OathBodyEditor body={target.body} changes={changes} actions={actions} />
     case 'oathUpgrade':
@@ -461,9 +465,11 @@ function SwitchingEditor({
 
 function OathSetEditor({
   oath,
+  oathOption,
   actions
 }: {
   oath: SimulatorOath
+  oathOption: SimulatorOathOption | null
   actions: SlotEditorActions
 }): React.JSX.Element {
   const options = oath.sets.map(({ setId, name }) => ({ id: String(setId), name }))
@@ -482,6 +488,16 @@ function OathSetEditor({
           onChange={changeSet}
         />
       </Field>
+      {oathOption !== null && (
+        <Field label="선택지">
+          <TextChoiceControl
+            label="서약 세트 선택지"
+            value={oathOption.value}
+            options={oathOption.options.map((name) => ({ id: name, name }))}
+            onChange={actions.onOathSetOptionChange}
+          />
+        </Field>
+      )}
     </Fields>
   )
 }
