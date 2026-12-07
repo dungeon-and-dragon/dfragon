@@ -212,6 +212,12 @@ test('컴파일한 CSS는 저장소 토큰이 artifact의 tokens.css를 이기�
   assert.match(css, /:root\[data-theme='dark'\]\s*\{\s*color-scheme:\s*dark;/)
 })
 
+test('컴파일한 CSS는 preview가 쓰지 않는 색 utility도 낸다', async () => {
+  const css = await readFile(join(projectDirectory, 'components', 'bundle.css'), 'utf8')
+
+  assert.match(css, /\.border-chart-1\s*\{\s*border-color:\s*var\(--color-chart-1\)/)
+})
+
 test('preview는 표지, Foundations와 컴포넌트마다 카드를 marker와 함께 낸다', async () => {
   for (const name of [
     'Cover',
