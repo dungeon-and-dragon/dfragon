@@ -64,6 +64,7 @@ export class SkillRatesService {
     identity: CharacterIdentity,
     request: EquipmentSimulationRequest,
     skillLevels: readonly SkillLevelChange[],
+    oathSetOption: string | null,
     signal: AbortSignal
   ): Promise<SkillRatesSimulation | null> {
     const wornRates = await this.wornRates(identity, signal)
@@ -75,7 +76,7 @@ export class SkillRatesService {
     const { source, skills, baseline } = wornRates
     const usedSkillLevels = skillLevels.filter(({ skillId }) => Object.hasOwn(skills, skillId))
     const built = await this.buildSimulationInput(source, request, signal)
-    const simulated = await this.simulatedRates(built, usedSkillLevels, wornRates)
+    const simulated = await this.simulatedRates(built, usedSkillLevels, oathSetOption, wornRates)
 
     if (baseline === null && simulated === null) {
       return null
@@ -89,6 +90,7 @@ export class SkillRatesService {
   private async simulatedRates(
     built: EquipmentSimulationInput | null,
     skillLevels: readonly SkillLevelChange[],
+    oathSetOption: string | null,
     { worn, skills, baseline }: WornRates
   ): Promise<SkillRates | null> {
     if (built === null) {
@@ -96,12 +98,13 @@ export class SkillRatesService {
     }
 
     const { input } = built
+    const changesGear = input.simulation !== undefined || oathSetOption !== null
 
-    if (input.simulation === undefined && skillLevels.length === 0) {
+    if (!changesGear && skillLevels.length === 0) {
       return baseline
     }
 
-    const equipped = simulatedCharacter(input)
+    const equipped = simulatedCharacter(input, oathSetOption)
 
     if (equipped === null) {
       return null
@@ -113,8 +116,8 @@ export class SkillRatesService {
       return null
     }
 
-    // status는 착용 장비로 잰 값이라, 장비를 바꿨을 때만 착용 캐릭터를 넘겨 그 몫을 바꾸게 한다.
-    const wornField = input.simulation !== undefined ? { worn } : {}
+    // status는 착용 장비로 잰 값이라, 장비나 서약 세트 선택지를 바꿨을 때만 착용 캐릭터를 넘겨 그 몫을 바꾸게 한다.
+    const wornField = changesGear ? { worn } : {}
 
     return await this.module.calculate({ character, skills, ...wornField })
   }

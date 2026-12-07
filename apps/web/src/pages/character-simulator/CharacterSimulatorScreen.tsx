@@ -35,6 +35,7 @@ import {
 } from './model/simulator-draft'
 import { hasAvatarPreset } from './model/simulator-avatar'
 import { oathInSet, toSimulatorOath } from './model/simulator-oath'
+import { oathSetOptionChangeOf, simulatorOathOptionOf } from './model/simulator-oath-option'
 import { simulatorSetPointsOf } from './model/simulator-set-points'
 import { encodeChanges, restoreChanges } from './model/simulator-share'
 import {
@@ -242,13 +243,18 @@ function Simulator({
     [catalog, character, style, changes.skillLevels, jobSkills]
   )
   const requestChanges = skillLeveling?.requestChanges ?? NO_SKILL_LEVEL_CHANGES
+  // 서약 세트 선택지는 장비 점수를 바꾸지 않아 퍼쿨 화면에서만 고르고 퍼쿨 요청에만 싣는다.
+  const oathOption = useMemo(
+    () => (skillRates ? simulatorOathOptionOf(rows, oath, changes) : null),
+    [skillRates, rows, oath, changes]
+  )
+  const oathSetOption = oathSetOptionChangeOf(oathOption, changes.oathSetOption)
   const skillRatesBody = useMemo((): SimulationBody => {
-    if (requestChanges.length > 0) {
-      return { ...body, skillLevels: requestChanges }
-    }
+    const option = oathSetOption !== null ? { oathSetOption } : {}
+    const skillLevels = requestChanges.length > 0 ? { skillLevels: requestChanges } : {}
 
-    return body
-  }, [body, requestChanges])
+    return { ...body, ...option, ...skillLevels }
+  }, [body, oathSetOption, requestChanges])
   // 주소에 바꾼 스킬 레벨이 있으면 스킬 창 묶음을 받아 레벨을 정한 뒤에 퍼쿨을 요청한다.
   const waitsForCatalog =
     catalogResult.status === 'loading' && Object.keys(changes.skillLevels).length > 0
@@ -289,6 +295,10 @@ function Simulator({
     onSwitchingEquipmentChange: (buffSwitching, count) =>
       dispatch({ type: 'switchingEquipment', switching: buffSwitching, count }),
     onOathSetChange: (setId) => dispatch({ type: 'oathSet', oath: wornOath, setId }),
+    onOathSetOptionChange: (name) => {
+      const option = oathSetOptionChangeOf(oathOption, name)
+      dispatch({ type: 'oathSetOption', option })
+    },
     onOathBodyChange: (oathBody, id) => dispatch({ type: 'oathBody', body: oathBody, id }),
     onOathUpgradeUnlockChange: (upgrade, step, unlocked) =>
       dispatch({ type: 'oathUpgradeUnlock', upgrade, step, unlocked }),
@@ -356,7 +366,13 @@ function Simulator({
       ? skillLevelDetailOf(skillLeveling, selectedSkillId)
       : null
   const slotEditor = selected !== undefined && (
-    <SlotEditor target={selected} oath={oath} changes={changes} actions={actions} />
+    <SlotEditor
+      target={selected}
+      oath={oath}
+      oathOption={oathOption}
+      changes={changes}
+      actions={actions}
+    />
   )
   const skillEditor = skillDetail !== null && (
     <SkillLevelEditor

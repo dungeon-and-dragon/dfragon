@@ -11,8 +11,11 @@ type OathSection = { oath: { setInfo?: CharacterPayload } }
 const original = readEngineInput('dealer-blade')
 const wornEquipment = original.equipment as unknown as Section
 
-function simulatedOf(input: ScoreEngineInput): ScoreEngineInput {
-  const simulated = simulatedCharacter(input)
+function simulatedOf(
+  input: ScoreEngineInput,
+  oathSetOption: string | null = null
+): ScoreEngineInput {
+  const simulated = simulatedCharacter(input, oathSetOption)
   assert.ok(simulated)
 
   return simulated
@@ -45,7 +48,7 @@ function wornSlot(slotId: string): CharacterPayload {
 }
 
 test('simulation이 없으면 원본 캐릭터 그대로다', () => {
-  assert.deepEqual(simulatedCharacter(original), original)
+  assert.deepEqual(simulatedCharacter(original, null), original)
 })
 
 // 표본은 칠흑의 정화 세트 1945점에 서약(1470점)에서 605점을 끌어와 장비 태초, 서약 865점(레어 Ⅱ)이다.
@@ -119,25 +122,28 @@ test('서약 세트를 장비 세트와 다른 세트로 옮기면 두 세트가
   })
 })
 
-test('서약 세트를 장비 세트와 같은 세트로 옮기면 선택지를 알 수 없어 null이다', () => {
-  const simulated = simulatedCharacter(
-    oathMovedTo(
-      'd2dc93ebab431b6edd1680f87d118b59',
-      '740e1216085bdf18271d23072fe6bf4c',
-      '정화 : 희미한 광휘 결정'
-    )
-  )
+const purifyOathMoved = oathMovedTo(
+  'd2dc93ebab431b6edd1680f87d118b59',
+  '740e1216085bdf18271d23072fe6bf4c',
+  '정화 : 희미한 광휘 결정'
+)
 
-  assert.equal(simulated, null)
+test('서약 세트를 장비 세트와 같은 세트로 옮기면 고른 선택지를, 고르지 않았으면 가운데 선택지를 쓴다', () => {
+  const purify = { setId: 16205, setRarityName: '레어 Ⅱ' }
+
+  assert.deepEqual(oathSetInfoOf(simulatedOf(purifyOathMoved)), {
+    ...purify,
+    setOptionName: '정화 : 찬란한 정화'
+  })
+  assert.deepEqual(oathSetInfoOf(simulatedOf(purifyOathMoved, '정화 : 혼돈')), {
+    ...purify,
+    setOptionName: '정화 : 혼돈'
+  })
 })
 
 // 서약 본체와 결정 0~7번 칸을 장비와 같은 정화 세트로 둔 착용 캐릭터다.
 function purifyOathWorn(setOptionName: string): ScoreEngineInput {
-  const purify = oathMovedTo(
-    'd2dc93ebab431b6edd1680f87d118b59',
-    '740e1216085bdf18271d23072fe6bf4c',
-    '정화 : 희미한 광휘 결정'
-  )
+  const purify = purifyOathMoved
   const wornOath = (
     original.oath as unknown as { oath: { crystal: CharacterPayload[] } & CharacterPayload }
   ).oath
@@ -185,22 +191,58 @@ test('장비 세트와 같은 서약 세트를 그대로 두면 고른 선택지
 })
 
 // 착용 때 장비 세트가 발키리라 서약 정화 세트가 다른 세트일 때의 선택지를 쓰다가, 바꾼 뒤 두 세트가 모두 정화가 된다.
-test('장비 세트와 서약 세트가 새로 같아지면 선택지를 알 수 없어 null이다', () => {
+test('장비 세트와 서약 세트가 새로 같아지면 착용한 선택지를 쓰다가 고른 선택지로 바꾼다', () => {
   const worn = purifyOathWorn('정화 : 찬란한 정화')
   const valkyrieSet = { setItemId: '854dc8c01b1bc231e132dae5df3c52bc', setItemRarityName: '태초' }
   const equipment = { ...worn.equipment, setItemInfo: [valkyrieSet] }
-
-  const simulated = simulatedCharacter({
+  const input = {
     ...worn,
     equipment,
     simulation: { equipment: [], oath: { crystal: [tunedPurifyCrystal] } }
-  })
+  }
 
-  assert.equal(simulated, null)
+  assert.equal(oathSetInfoOf(simulatedOf(input))?.setOptionName, '정화 : 찬란한 정화')
+  assert.equal(
+    oathSetInfoOf(simulatedOf(input, '정화 : 심연의 타락'))?.setOptionName,
+    '정화 : 심연의 타락'
+  )
+})
+
+test('세트가 바뀌지 않으면 세트와 등급을 그대로 두고 고른 선택지만 바꾼다', () => {
+  const worn = purifyOathWorn('정화 : 심연의 타락')
+  const expected = purifyOathWorn('정화 : 혼돈')
+  const creature = { itemId: 'creature', itemName: '바꾼 크리쳐' }
+
+  assert.deepEqual(simulatedOf(worn, '정화 : 혼돈'), expected)
+  assert.deepEqual(
+    simulatedOf({ ...worn, simulation: { equipment: [], creature } }, '정화 : 혼돈'),
+    { ...expected, creature: { ...worn.creature, creature } }
+  )
+})
+
+test('응답에 서약 세트가 없는 캐릭터는 선택지만 골라도 세트 포인트로 정한 서약 세트에 그 선택지를 넣는다', () => {
+  const worn = purifyOathWorn('정화 : 찬란한 정화')
+  const { setInfo: _missing, ...oath } = worn.oath.oath as CharacterPayload
+  const input = { ...worn, oath: { ...worn.oath, oath } }
+
+  assert.deepEqual(oathSetInfoOf(simulatedOf(input, '정화 : 혼돈')), {
+    setId: 16205,
+    setOptionName: '정화 : 혼돈',
+    setRarityName: '레어 Ⅱ'
+  })
+})
+
+// 표본은 장비가 정화, 서약이 발키리 세트다.
+test('장비 세트와 서약 세트가 다르면 가운데가 아닌 선택지를 골라도 쓰지 않는다', () => {
+  assert.deepEqual(simulatedOf(original, '발키리 : 종말의 날'), original)
+  assert.deepEqual(simulatedOf(original, '정화 : 혼돈'), original)
 })
 
 test('버프 강화 레벨이나 스위칭 장비 수를 바꾸면 계산하지 않아 null이다', () => {
   for (const buff of [{ level: 40 }, { switchingEquipment: 3 }]) {
-    assert.equal(simulatedCharacter({ ...original, simulation: { equipment: [], buff } }), null)
+    assert.equal(
+      simulatedCharacter({ ...original, simulation: { equipment: [], buff } }, null),
+      null
+    )
   }
 })

@@ -97,6 +97,22 @@ const SKILL_CHANGED = encodeChanges({
 // 세례의 불길을 습득 상한까지 올려 남은 SP가 성화 한 레벨 SP보다 적다.
 const SP_SHORT = encodeChanges({ ...NO_CHANGES, skillLevels: { 3: 46 } })
 
+const OATH_OPTION_CHANGED = encodeChanges({
+  ...NO_CHANGES,
+  oath: { ...NO_CHANGES.oath, set: 16202 },
+  oathSetOption: '페어리 : 페어리 랜드'
+})
+
+async function selectOathSet({ canvasElement }: { canvasElement: HTMLElement }): Promise<void> {
+  const row = await waitForElement(() =>
+    [...canvasElement.querySelectorAll<HTMLElement>('table button')].find((button) =>
+      button.textContent?.includes('태고의 페어리 서약')
+    )
+  )
+
+  row.click()
+}
+
 const PHONE = { viewport: { value: 'phone', isRotated: false } }
 
 function screenStory(
@@ -125,6 +141,13 @@ function screenStory(
 export const 표: Story = screenStory(skillRatesHandlers.table)
 
 export const 장비바꿈: Story = screenStory(skillRatesHandlers.table, WEAPON_CHANGED)
+
+export const 서약선택지: Story = {
+  ...screenStory(skillRatesHandlers.table, OATH_OPTION_CHANGED),
+  play: selectOathSet
+}
+
+export const 서약선택지휴대폰: Story = { ...서약선택지, globals: PHONE }
 
 export const 휴대폰: Story = {
   ...screenStory(skillRatesHandlers.table, WEAPON_CHANGED),
