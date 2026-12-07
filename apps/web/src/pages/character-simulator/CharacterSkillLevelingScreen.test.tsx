@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { HttpResponse, http } from 'msw'
+import { HttpResponse, http, type RequestHandler } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -21,11 +21,13 @@ import {
   skillRatesCatalogFixture
 } from './api/skill-rates.fixture'
 import {
+  skillDescriptionsRoute,
   skillLevelingResponse,
   skillLevelingResponseWith,
   skillLevelingResponseWithoutJobSkills,
   skillRatesRoute
 } from './api/skill-rates.handlers'
+import { SKILL_DESCRIPTIONS_PATH } from './api/useSkillDescriptions'
 import { CharacterSkillRatesScreen } from './CharacterSimulatorScreen'
 import { NO_CHANGES, type SimulationBody } from './model/simulator-draft'
 import { encodeChanges } from './model/simulator-share'
@@ -76,7 +78,8 @@ afterEach(async () => {
 
 async function render(
   savedChanges?: string,
-  respond: typeof skillLevelingResponse = skillLevelingResponse
+  respond: typeof skillLevelingResponse = skillLevelingResponse,
+  overrides: readonly RequestHandler[] = []
 ): Promise<void> {
   const detail = characterDetailFixture('dealer')
   const { serverId, characterId } = detail.character
@@ -88,6 +91,8 @@ async function render(
     http.post(equipmentSimulationUrl, () =>
       HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
     ),
+    ...overrides,
+    skillDescriptionsRoute(detail),
     skillRatesRoute(detail, (body) => {
       bodies.push(body)
 
@@ -166,6 +171,17 @@ function skillCellInTable(name: string): Element | null {
   expect(row, name).toBeDefined()
 
   return row!.querySelector('td')
+}
+
+// Base UI Tooltip은 trigger의 mouseenter를 직접 듣는다.
+function hover(element: Element, type: 'mouseenter' | 'mouseleave' = 'mouseenter'): Promise<void> {
+  return act(async () => {
+    element.dispatchEvent(new MouseEvent(type))
+  })
+}
+
+function tooltipText(): string | undefined {
+  return document.querySelector('.tooltip')?.textContent
 }
 
 function remainingSp(): string {
@@ -668,4 +684,76 @@ it('주소의 개화와 강화에 없는 갈래가 있으면 그 값만 버린�
   await vi.waitFor(() =>
     expect(bodies).toEqual([{ equipment: [], skillEvolutions: [{ skillId: BEHEADING, type: 1 }] }])
   )
+})
+
+it('스킬 창 아이콘에 마우스를 올리면 장비로 오른 레벨의 설명과 수치를 보이고, 레벨을 바꾸면 열린 설명도 바뀐다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(skillCellInTable('세례의 불길')).not.toBeNull())
+  const trigger = cell('세례의 불길').parentElement!
+
+  await hover(trigger)
+  await vi.waitFor(() => expect(tooltipText()).toContain('전방에 불길을 일으켜 적을 공격한다.'))
+  expect(tooltipText()).toContain('Lv 46')
+  expect(tooltipText()).toContain('기본 쿨타임 20초')
+  expect(tooltipText()).toContain('MP 620')
+  expect(tooltipText()).toContain('불길 공격력 : 5,500%\n폭발 공격력 : 6,500.5%')
+  expect(tooltipText()).toContain('불길 크기 : 보통')
+
+  await press('세례의 불길')
+  await vi.waitFor(() => expect(tooltipText()).toContain('Lv 47'))
+  expect(tooltipText()).toContain('불길 공격력 : 5,600%')
+
+  await hover(trigger, 'mouseleave')
+  await vi.waitFor(() => expect(tooltipText()).toBeUndefined())
+})
+
+it('퍼쿨 표의 아이콘에 마우스를 올려도 설명을 보이고, 설명이 없는 스킬은 이름만 보인다', async () => {
+  await render()
+  await vi.waitFor(() => expect(skillCellInTable('세례의 불길')).not.toBeNull())
+  const iconOf = (name: string) =>
+    skillCellInTable(name)!.querySelector(`[aria-label="${name}"]`)!.parentElement!
+
+  await hover(iconOf('세례의 불길'))
+  await vi.waitFor(() => expect(tooltipText()).toContain('불길 공격력 : 5,500%'))
+  await hover(iconOf('세례의 불길'), 'mouseleave')
+  await vi.waitFor(() => expect(tooltipText()).toBeUndefined())
+
+  await hover(iconOf('참수'))
+  await vi.waitFor(() => expect(tooltipText()).toBe('참수'))
+})
+
+it('조작 칸과 개화 목록의 아이콘도 장비로 오른 레벨의 설명을 보인다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(skillCellInTable('세례의 불길')).not.toBeNull())
+  await press('세례의 불길')
+  const editorIcon = container.querySelector('aside [style*="background-image"]')!.parentElement!
+  const listRow = [...container.querySelectorAll('section[aria-label="스킬 개화"] li')].find(
+    (row) => row.textContent.includes('세례의 불길')
+  )
+  const listIcon = listRow!.querySelector('[style*="background-image"]')!.parentElement!
+
+  for (const icon of [editorIcon, listIcon]) {
+    await hover(icon)
+    await vi.waitFor(() => expect(tooltipText()).toContain('Lv 47'))
+    expect(tooltipText()).toContain('불길 공격력 : 5,600%')
+    await hover(icon, 'mouseleave')
+    await vi.waitFor(() => expect(tooltipText()).toBeUndefined())
+  }
+})
+
+it('설명을 받지 못해도 퍼쿨 표와 스킬 창을 쓰고, 아이콘에는 이름만 보인다', async () => {
+  const { serverId, characterId } = characterDetailFixture('dealer').character
+  const descriptionsFailed = vi.fn(() => new HttpResponse(null, { status: 404 }))
+  await render(undefined, skillLevelingResponse, [
+    http.get(characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH), descriptionsFailed)
+  ])
+  await showView('스킬')
+  await vi.waitFor(() => expect(descriptionsFailed).toHaveBeenCalled())
+  await press('세례의 불길')
+  expect(levelOf('세례의 불길')).toBe(44)
+
+  await hover(cell('세례의 불길').parentElement!)
+  await vi.waitFor(() => expect(tooltipText()).toBe('세례의 불길'))
 })
