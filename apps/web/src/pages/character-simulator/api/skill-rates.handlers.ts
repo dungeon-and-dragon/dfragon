@@ -12,6 +12,7 @@ import {
 import type { SimulationBody } from '#pages/character-simulator/model/simulator-draft'
 import { simulatorStoryHandlers } from './simulation.handlers'
 import {
+  skillDescriptionsFixture,
   skillLevelingCatalogFixture,
   skillLevelingJobSkillsFixture,
   skillLevelingRatesFixture,
@@ -20,6 +21,7 @@ import {
   skillRatesFixture,
   skillRatesSimulatedFixture
 } from './skill-rates.fixture'
+import { SKILL_DESCRIPTIONS_PATH } from './useSkillDescriptions'
 import {
   type JobSkill,
   SKILL_RATES_PATH,
@@ -94,10 +96,19 @@ export function skillRatesRoute(detail: CharacterDetailView, respond: Respond) {
   )
 }
 
+export function skillDescriptionsRoute({ character }: CharacterDetailView) {
+  const { serverId, characterId } = character
+
+  return http.get(characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH), () =>
+    HttpResponse.json({ skills: skillDescriptionsFixture })
+  )
+}
+
 function skillRatesStoryHandlers(detail: CharacterDetailView, respond: Respond) {
   return [
     ...skillWindowHandlers([skillRatesCatalogFixture]),
     skillRatesRoute(detail, respond),
+    skillDescriptionsRoute(detail),
     ...simulatorStoryHandlers.calculated(detail)
   ]
 }
@@ -109,6 +120,7 @@ function skillLevelingStoryHandlers(
   return [
     ...catalogHandlers,
     skillRatesRoute(detail, skillLevelingResponse),
+    skillDescriptionsRoute(detail),
     ...simulatorStoryHandlers.calculated(detail)
   ]
 }
