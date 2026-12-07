@@ -1,3 +1,4 @@
+import { CSS_TARGET } from '@dfragon/design/css-target'
 import type { StorybookConfig } from '@storybook/react-vite'
 import tailwindcss from '@tailwindcss/vite'
 import { workspaceAliases as internalAliases } from '../../internal/workspace-aliases.ts'
@@ -25,6 +26,7 @@ const config: StorybookConfig = {
     return {
       ...viteConfig,
       plugins,
+      build: { ...viteConfig.build, cssTarget: CSS_TARGET },
       // 웹, 운영 화면 story는 두 앱과 같이 @dfragon/ui, @dfragon/lib을 source로 읽는다.
       resolve: {
         ...viteConfig.resolve,

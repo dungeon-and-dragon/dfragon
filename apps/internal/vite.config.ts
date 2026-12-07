@@ -1,3 +1,4 @@
+import { CSS_TARGET } from '@dfragon/design/css-target'
 import { clientNotices, uiNotices } from '@dfragon/licenses/vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -10,6 +11,7 @@ const opsPort = process.env.OPS_PORT ?? DEFAULT_OPS_PORT
 
 export default defineConfig({
   plugins: [tailwindcss(), react(), uiNotices(), clientNotices()],
+  build: { cssTarget: CSS_TARGET },
   resolve: { alias: workspaceAliases, dedupe: ['react', 'react-dom'] },
   server: { port: 5174, proxy: { '/api/': { target: `http://localhost:${opsPort}` } } }
 })

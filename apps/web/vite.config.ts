@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CSS_TARGET } from '@dfragon/design/css-target'
 import { clientNotices, uiNotices } from '@dfragon/licenses/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
@@ -155,6 +156,7 @@ export default defineConfig(({ command }) => {
       localSkillTab(process.env.DFRAGON_SKILLTAB_DIR)
     ],
     define: { __BUILD_COMMIT__: JSON.stringify(buildCommit(process.env.SOURCE_COMMIT)) },
+    build: { cssTarget: CSS_TARGET },
     worker: { format: 'es' },
     resolve: {
       alias: workspaceAliases,
