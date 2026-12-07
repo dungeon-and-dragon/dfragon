@@ -71,7 +71,7 @@ type SimulatorDetail = Pick<
 type WornItem = Parameters<typeof toItemView>[0]
 
 const TITLE_SLOT_ID = 'TITLE'
-const WEAPON_SLOT_ID = 'WEAPON'
+export const WEAPON_SLOT_ID = 'WEAPON'
 const AURA_SLOT_ID = 'AURORA'
 // 캐릭터 상세 장비 탭과 같은 부위 이름이다. 칭호는 응답의 부위 이름을 쓴다.
 const SLOT_ITEM_NAMES: Readonly<Record<SlotItemCategory, string>> = {
@@ -81,7 +81,7 @@ const SLOT_ITEM_NAMES: Readonly<Record<SlotItemCategory, string>> = {
 }
 
 // API가 현재 수치보다 높게 올리는 변경을 거절하는 상한이다. 이미 더 높은 장비는 그 수치까지 둔다.
-const REINFORCE_LIMIT = 20
+export const REINFORCE_LIMIT = 20
 // 점수 엔진이 강화, 증폭 수치를 다시 계산하는 장비 레벨이다.
 const SIMULATED_ITEM_LEVEL = 115
 const EXALTED_KIND = '유일'
@@ -390,6 +390,13 @@ function labelKey(options: readonly EnchantOption[]): string {
     .join('\n')
 }
 
+export function sameEnchantLabels(
+  left: readonly EnchantOption[],
+  right: readonly EnchantOption[]
+): boolean {
+  return labelKey(left) === labelKey(right)
+}
+
 // 착용 장비 응답에는 카드가 없어, 옵션 표시가 같은 선택지의 카드를 착용한 카드로 본다.
 function wornEnchantCardOf(
   enchants: readonly EnchantOption[],
@@ -399,8 +406,7 @@ function wornEnchantCardOf(
     return null
   }
 
-  const key = labelKey(enchants)
-  const choice = choices.find(({ options }) => labelKey(options) === key)
+  const choice = choices.find(({ options }) => sameEnchantLabels(options, enchants))
 
   if (choice === undefined) {
     return null
@@ -1118,7 +1124,9 @@ function isAllowed(slot: SimulatorSlot, current: SlotDraft, next: SlotDraft): bo
     return false
   }
 
-  if (next.enchantId !== null && !hasEnchantChoice(slot, next.enchantId)) {
+  const changesEnchant = next.enchantId !== current.enchantId
+
+  if (changesEnchant && next.enchantId !== null && !hasEnchantChoice(slot, next.enchantId)) {
     return false
   }
 
@@ -1165,12 +1173,27 @@ function switchVariant(
   return { ...current, variantId, tune, potency, release }
 }
 
+// 마법부여 목록을 받기 전이나 받지 못했을 때 다른 값을 바꿔도 주소에서 복원한 마법부여를 지우지 않는다.
+function storedDraftOf(slot: SimulatorSlot, changes: SimulatorChanges): SlotDraft {
+  if (slot.enchantChoicesStatus === 'success') {
+    return draftOf(slot, changes)
+  }
+
+  const stored = changes.equipment[slot.slotId]
+
+  if (stored === undefined) {
+    return originalDraft(slot)
+  }
+
+  return stored
+}
+
 function changeSlot(
   changes: SimulatorChanges,
   slot: SimulatorSlot,
   draft: Partial<SlotDraft>
 ): SimulatorChanges {
-  const current = draftOf(slot, changes)
+  const current = storedDraftOf(slot, changes)
   const { variantId, ...values } = draft
   const switched = variantId !== undefined ? switchVariant(slot, current, variantId) : current
   const next = { ...switched, ...values }
@@ -1248,7 +1271,7 @@ function changeEquipmentSet(
 
       const { slot } = row
       const moved = movedDraftOf(
-        draftOf(currentRow.slot, changes),
+        storedDraftOf(currentRow.slot, changes),
         currentRow.slot,
         slot,
         setItemId

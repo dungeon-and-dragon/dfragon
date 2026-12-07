@@ -44,6 +44,7 @@ import {
 } from '#pages/character-simulator/model/simulator-switching'
 import type { SimulatorTarget } from '#pages/character-simulator/model/simulator-target'
 import { useOathIconOf } from '#pages/character-simulator/model/useOathIconOf'
+import { Field, Fields } from './EditorFields'
 import {
   EnchantControl,
   EquipmentTuneControl,
@@ -75,25 +76,6 @@ export type SlotEditorActions = Readonly<{
   ) => void
   onCrystalChange: (crystal: SimulatorOathCrystal, draft: Partial<CrystalDraft>) => void
 }>
-
-function Field({
-  label,
-  children
-}: {
-  label: string
-  children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <span className="label">{label}</span>
-      {children}
-    </div>
-  )
-}
-
-function Fields({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div className="flex flex-col gap-4 p-4">{children}</div>
-}
 
 export function SlotEditor({
   target,

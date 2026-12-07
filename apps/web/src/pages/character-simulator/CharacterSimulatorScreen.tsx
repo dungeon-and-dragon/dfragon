@@ -1,3 +1,4 @@
+import { Button } from '@dfragon/ui'
 import { useCallback, useId, useMemo, useState } from 'react'
 import {
   type SkillLevelAction,
@@ -12,6 +13,7 @@ import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
 import { type JobSkill, useSkillRatesSimulation } from './api/useSkillRatesSimulation'
+import { BulkEditor } from './components/BulkEditor'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
 import { type SimulatorView, SimulatorViewBar } from './components/SimulatorViewBar'
@@ -20,12 +22,14 @@ import { SkillLevelEditor } from './components/SkillLevelEditor'
 import { SkillLevelingSection } from './components/SkillLevelingSection'
 import { SkillRatesPanel } from './components/SkillRatesPanel'
 import { SlotEditor, type SlotEditorActions } from './components/SlotEditor'
+import { type BulkChange, bulkStatusOf, changeInBulk } from './model/simulator-bulk'
 import {
   hasChanges,
   NO_CHANGES,
   rowsInEquipmentSet,
   type SimulationBody,
   type SimulatorAction,
+  type SimulatorChanges,
   type SkillLevelChange,
   simulationBody,
   simulatorReducer,
@@ -59,6 +63,7 @@ const SIMULATOR_TITLE = '장비 시뮬레이터'
 const SKILL_RATES_TITLE = '스킬 퍼쿨'
 // 이 폭보다 좁으면 조작 패널을 숨기고 줄을 누를 때 시트로 연다. 디자인 토큰의 md 경계와 같다.
 const NARROW_QUERY = '(width < 900px)'
+const BULK_TITLE = '일괄 변경'
 const SECTION_TITLE = 'section-title bg-surface'
 const NO_SKILL_LEVEL_CHANGES: readonly SkillLevelChange[] = []
 const NO_SKILL_LEVELS: SkillLevels = new Map()
@@ -198,6 +203,7 @@ function Simulator({
     [equipmentSet, rows, avatarPresetAvailable, switching, oath]
   )
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [selectedSkillId, setSelectedSkillId] = useState<number | null>(null)
   const [view, setView] = useState<SimulatorView>('equipment')
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -306,8 +312,10 @@ function Simulator({
   }
 
   function dispatch(action: SimulatorAction): void {
-    const next = simulatorReducer(changes, action)
+    save(simulatorReducer(changes, action))
+  }
 
+  function save(next: SimulatorChanges): void {
     if (next === changes) {
       return
     }
@@ -318,6 +326,12 @@ function Simulator({
 
   function select(key: string): void {
     setSelectedKey(key)
+    setBulkOpen(false)
+    setSheetOpen(window.matchMedia(NARROW_QUERY).matches)
+  }
+
+  function openBulk(): void {
+    setBulkOpen(true)
     setSheetOpen(window.matchMedia(NARROW_QUERY).matches)
   }
 
@@ -365,6 +379,11 @@ function Simulator({
     skillLeveling !== null && selectedSkillId !== null
       ? skillLevelDetailOf(skillLeveling, selectedSkillId)
       : null
+  const bulkActions = {
+    statusOf: (bulk: BulkChange) => bulkStatusOf(bulk, { rows, oath }, changes),
+    onChange: (bulk: BulkChange) => save(changeInBulk(changes, bulk, { rows, oath }))
+  }
+  const bulkEditor = <BulkEditor rows={rows} changes={changes} actions={bulkActions} />
   const slotEditor = selected !== undefined && (
     <SlotEditor
       target={selected}
@@ -381,10 +400,13 @@ function Simulator({
       onLevelChange={changeSkillLevel}
     />
   )
-  const editor = shownView === 'skill' ? skillEditor : slotEditor
+  const equipmentEditor = bulkOpen ? bulkEditor : slotEditor
+  const editor = shownView === 'skill' ? skillEditor : equipmentEditor
   const slotTitle = selected !== undefined ? targetTitleOf(selected) : null
   const skillTitle = skillDetail !== null ? skillDetail.skill.name : null
-  const editorTitle = shownView === 'skill' ? skillTitle : slotTitle
+  const equipmentTitle = bulkOpen ? BULK_TITLE : slotTitle
+  const editorTitle = shownView === 'skill' ? skillTitle : equipmentTitle
+  const shownKey = bulkOpen ? undefined : selected?.key
   const skillPoints =
     skillLeveling !== null
       ? { remaining: skillLeveling.leveling.remainingSp, total: skillLeveling.leveling.totalSp }
@@ -444,15 +466,18 @@ function Simulator({
           {shownView === 'equipment' && (
             <>
               <section aria-labelledby={equipmentHeadingId}>
-                <div className={SECTION_TITLE}>
+                <div className={`${SECTION_TITLE} justify-between gap-4`}>
                   <h2 id={equipmentHeadingId}>장비</h2>
+                  <Button size="sm" aria-pressed={bulkOpen} onClick={openBulk}>
+                    {BULK_TITLE}
+                  </Button>
                 </div>
                 <EquipmentList
                   rows={rows}
                   targets={targets}
                   changes={changes}
                   setPoint={setPoints.equipment}
-                  selectedKey={selected?.key}
+                  selectedKey={shownKey}
                   onSelect={select}
                 />
               </section>
@@ -465,7 +490,7 @@ function Simulator({
                     targets={targets}
                     changes={changes}
                     setPoint={setPoints.oath}
-                    selectedKey={selected?.key}
+                    selectedKey={shownKey}
                     onSelect={select}
                   />
                 </section>
@@ -478,7 +503,7 @@ function Simulator({
                   <EtcList
                     targets={targets}
                     changes={changes}
-                    selectedKey={selected?.key}
+                    selectedKey={shownKey}
                     onSelect={select}
                   />
                 </section>
