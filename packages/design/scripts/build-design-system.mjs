@@ -482,7 +482,7 @@ async function readPreviews(componentStylesheets) {
   )
 }
 
-function classCandidates(htmlFiles) {
+function classCandidates(htmlFiles, colorTokens) {
   const candidates = new Set()
 
   for (const html of htmlFiles) {
@@ -490,6 +490,19 @@ function classCandidates(htmlFiles) {
       for (const candidate of classes.split(CLASS_SEPARATOR_PATTERN).filter(Boolean)) {
         candidates.add(candidate)
       }
+    }
+  }
+
+  // artifact로 새로 그리는 화면의 클래스는 미리 읽을 수 없으므로 색 utility는 모두 낸다.
+  for (const token of colorTokens) {
+    if (!token.name.startsWith('color-')) {
+      continue
+    }
+
+    const color = token.name.slice('color-'.length)
+
+    for (const property of ['bg', 'text', 'border']) {
+      candidates.add(`${property}-${color}`)
     }
   }
 
@@ -623,7 +636,7 @@ export async function buildDesignSystem({
   const previewHtml = previews.map((preview) => {
     return preview.html
   })
-  const candidates = classCandidates(previewHtml)
+  const candidates = classCandidates(previewHtml, tokens.color.tokens)
   const compiled = await compileStylesheet(componentStylesheets, candidates)
   const projectDirectory = join(outputDirectory, 'design-system', 'project')
 
