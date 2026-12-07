@@ -17,6 +17,7 @@
       "@dfragon/lib/enchant-options": ["../../packages/lib/src/enchant-options.ts"],
       "@dfragon/lib/equipment-variants": ["../../packages/lib/src/equipment-variants.ts"],
       "@dfragon/lib/lab-items": ["../../packages/lib/src/lab-items.ts"],
+      "@dfragon/lib/oath-set-options": ["../../packages/lib/src/oath-set-options.ts"],
       "@dfragon/lib/patch-skills": ["../../packages/lib/src/patch-skills.ts"],
       "@dfragon/lib/ranking-jobs": ["../../packages/lib/src/ranking-jobs.ts"],
       "@dfragon/lib/set-points": ["../../packages/lib/src/set-points.ts"],
