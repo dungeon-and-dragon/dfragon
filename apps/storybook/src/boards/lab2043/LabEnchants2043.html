@@ -1,0 +1,2699 @@
+<div class="bg-canvas text-fg font-sans text-sm" style="min-height:6800px">
+  <div class="flex flex-col gap-16 px-16 pt-16 pb-16">
+    <section class="flex flex-col gap-4 border-t border-line-strong pt-6">
+      <h2 class="m-0 flex items-baseline gap-3 text-base font-bold">
+        <span class="num text-fg-subtle">01</span>딜러
+      </h2>
+      <div class="grid grid-cols-1 gap-8 items-start">
+        <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex items-center gap-2"><span class="text-sm font-semibold">기본</span></div>
+          <div class="min-w-0 overflow-hidden border border-line bg-canvas">
+            <div class="font-sans text-sm text-fg">
+              <div class="flex flex-col overflow-x-clip">
+                <header class="topbar">
+                  <div
+                    class="page max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0 max-md:pt-2"
+                  >
+                    <a
+                      aria-label="DFragon 첫 화면"
+                      class="flex shrink-0 items-center text-fg no-underline focus-ring"
+                      href="/"
+                      ><span class="text-base font-bold tracking-heading whitespace-nowrap"
+                        >DFragon</span
+                      ></a
+                    ><span aria-hidden="true" class="divider-v max-md:hidden"></span>
+                    <nav
+                      aria-label="전역 메뉴"
+                      class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-md:order-last max-md:h-[40px] max-md:basis-full"
+                    >
+                      <a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/multisearch"
+                        >멀티서치</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/rankings"
+                        >검색</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/stats"
+                        >통계</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/adventures"
+                        >모험단</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/simulator"
+                        >장비 시뮬레이터</a
+                      ><a
+                        aria-current="page"
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg relative"
+                        href="/lab"
+                        data-status="active"
+                        >실험실<span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+                          style="left:12px;right:12px"
+                        ></span></a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/favorites"
+                        >즐겨찾기</a
+                      >
+                    </nav>
+                    <form
+                      role="search"
+                      aria-label="캐릭터 검색"
+                      class="m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1"
+                    >
+                      <button
+                        type="button"
+                        tabindex="0"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-label="검색 대상"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg gap-1 px-2 text-sm"
+                      >
+                        <span>전체</span
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button><span aria-hidden="true" class="w-px shrink-0 bg-line h-4"></span
+                      ><button
+                        type="submit"
+                        aria-label="검색"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg w-8"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <circle vector-effect="non-scaling-stroke" cx="11" cy="11" r="7"></circle>
+                          <path vector-effect="non-scaling-stroke" d="m20 20-4-4"></path>
+                        </svg>
+                      </button>
+                    </form>
+                    <span
+                      role="img"
+                      aria-label="오늘 등급 7퍼센트, 커먼"
+                      class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+                      >7%</span
+                    ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+                      <span aria-hidden="true"
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            vector-effect="non-scaling-stroke"
+                            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                          ></path>
+                        </svg></span
+                      >
+                    </button>
+                  </div>
+                </header>
+                <div class="page screen bg-canvas">
+                  <main class="relative flex flex-col">
+                    <div class="flex flex-col">
+                      <nav aria-label="실험실 종류" class="tabs px-1">
+                        <a
+                          class="tab no-underline focus-ring-inset active"
+                          href="/lab/enchants"
+                          data-status="active"
+                          aria-current="page"
+                          >마법부여</a
+                        >
+                      </nav>
+                      <div class="section flex flex-col gap-3 px-4">
+                        <div role="group" aria-label="역할" class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            data-pressed=""
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="true"
+                            class="chip"
+                          >
+                            딜러
+                          </button><button
+                            type="button"
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="false"
+                            class="chip"
+                          >
+                            버퍼
+                          </button>
+                        </div>
+                      </div>
+                      <div class="table-scroll">
+                        <table class="table table-fixed table-wide">
+                          <colgroup>
+                            <col class="w-[120px]" />
+                            <col class="w-[120px]" />
+                            <col />
+                            <col class="w-[160px]" />
+                          </colgroup>
+                          <thead>
+                            <tr>
+                              <th scope="col" class="text-center">부위</th>
+                              <th scope="col" class="text-center">등급</th>
+                              <th scope="col">카드</th>
+                              <th scope="col" class="table-num">최저가</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <th scope="rowgroup" rowspan="4" class="text-center font-semibold">
+                                무기
+                              </th>
+                              <td rowspan="3" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >기억과 안개의 신, 무 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">1,395,000,000</td>
+                            </tr>
+                            <tr>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >더 파이퍼 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">1,420,000,000</td>
+                            </tr>
+                            <tr>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >멸절의 폭룡왕 바칼 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">1,480,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >허망한 맹신, 호스디그 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">312,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                상의
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >천해천 딜러 상의 카드 (최종 데미지 3%)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">268,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >중천 딜러 상의 카드 (최종 데미지 2%)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">41,500,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                머리어깨
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >폭음 크래시머 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">734,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >검은 공포의 아스타로스 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">95,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                하의
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >마법 같은 행운 엘리브 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">655,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >백금의 행운, 엘리브 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">-</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                벨트
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >중천 딜러 벨트 카드 (최종 데미지 3%)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">187,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >사무치는 냉룡 스카사 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">58,900,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                신발
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >천해천 딜러 신발 카드 (최종 데미지 3%)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">254,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >요기를 머금은 요무무 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">36,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                목걸이
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >제6사도 디레지에 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">912,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >첫 기억을 간직한 자 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">104,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                팔찌
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >구속의 공작 유리스 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">876,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >불길한 사벨리 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">88,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                반지
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >인공신 3호 나벨 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">1,050,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >숲의 전언자 카밀라 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">97,500,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                보조장비
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >조율의 기록자 오르테르 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">540,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >아홉 꼬리 블로나 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">62,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                마법석
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >거짓의 베리디쿠스 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">498,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >중천 딜러 마법석 카드 (모든 속성 강화 +40)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">73,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                귀걸이
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >진실을 꿰뚫어 보는 자 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">620,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >무지의 악 나벨 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">81,000,000</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <section aria-label="칭호, 크리쳐, 오라">
+                        <h2 class="section-title">칭호, 크리쳐, 오라</h2>
+                        <div class="table-scroll">
+                          <table class="table table-fixed table-wide">
+                            <colgroup>
+                              <col class="w-[120px]" />
+                              <col class="w-[120px]" />
+                              <col />
+                              <col class="w-[100px]" />
+                              <col class="w-[160px]" />
+                            </colgroup>
+                            <thead>
+                              <tr>
+                                <th scope="col" class="text-center">종류</th>
+                                <th scope="col" class="text-center">등급</th>
+                                <th scope="col">아이템</th>
+                                <th scope="col" class="table-num">명성</th>
+                                <th scope="col" class="table-num">최저가</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <th scope="rowgroup" rowspan="3" class="text-center font-semibold">
+                                  칭호
+                                </th>
+                                <td rowspan="2" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >프로스트의 전설</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,123</td>
+                                <td class="table-num font-semibold">1,240,000,000</td>
+                              </tr>
+                              <tr>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >프로스트의 전설 플래티넘</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,123</td>
+                                <td class="table-num font-semibold">2,150,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >진정한 각성을 이룬 자</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">849</td>
+                                <td class="table-num font-semibold">218,000,000</td>
+                              </tr>
+                              <tr>
+                                <th scope="rowgroup" rowspan="3" class="text-center font-semibold">
+                                  크리쳐
+                                </th>
+                                <td rowspan="2" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >운명을 담는 재단사</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,261</td>
+                                <td class="table-num font-semibold">1,390,000,000</td>
+                              </tr>
+                              <tr>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >운명을 담는 재단사 플래티넘</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,261</td>
+                                <td class="table-num font-semibold">2,480,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >SD 흰 구름 전령 에를리히</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">991</td>
+                                <td class="table-num font-semibold">342,000,000</td>
+                              </tr>
+                              <tr>
+                                <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                  오라
+                                </th>
+                                <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >열대야의 추억</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">845</td>
+                                <td class="table-num font-semibold">365,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >스노우메이지 캐슬</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num font-semibold">-</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </section>
+                      <div class="px-4 py-3 text-2xs text-fg-subtle">
+                        마지막 업데이트
+                        <time datetime="2026-11-26T05:34:05.310Z" title="11-26 14:34">3분 전</time>
+                      </div>
+                    </div>
+                  </main>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="flex flex-col gap-4 border-t border-line-strong pt-6">
+      <h2 class="m-0 flex items-baseline gap-3 text-base font-bold">
+        <span class="num text-fg-subtle">02</span>버퍼
+      </h2>
+      <div class="grid grid-cols-1 gap-8 items-start">
+        <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold">역할 전환</span>
+          </div>
+          <div class="min-w-0 overflow-hidden border border-line bg-canvas">
+            <div class="font-sans text-sm text-fg">
+              <div class="flex flex-col overflow-x-clip">
+                <header class="topbar">
+                  <div
+                    class="page max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0 max-md:pt-2"
+                  >
+                    <a
+                      aria-label="DFragon 첫 화면"
+                      class="flex shrink-0 items-center text-fg no-underline focus-ring"
+                      href="/"
+                      ><span class="text-base font-bold tracking-heading whitespace-nowrap"
+                        >DFragon</span
+                      ></a
+                    ><span aria-hidden="true" class="divider-v max-md:hidden"></span>
+                    <nav
+                      aria-label="전역 메뉴"
+                      class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-md:order-last max-md:h-[40px] max-md:basis-full"
+                    >
+                      <a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/multisearch"
+                        >멀티서치</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/rankings"
+                        >검색</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/stats"
+                        >통계</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/adventures"
+                        >모험단</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/simulator"
+                        >장비 시뮬레이터</a
+                      ><a
+                        aria-current="page"
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg relative"
+                        href="/lab"
+                        data-status="active"
+                        >실험실<span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+                          style="left:12px;right:12px"
+                        ></span></a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/favorites"
+                        >즐겨찾기</a
+                      >
+                    </nav>
+                    <form
+                      role="search"
+                      aria-label="캐릭터 검색"
+                      class="m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1"
+                    >
+                      <button
+                        type="button"
+                        tabindex="0"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-label="검색 대상"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg gap-1 px-2 text-sm"
+                      >
+                        <span>전체</span
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button><span aria-hidden="true" class="w-px shrink-0 bg-line h-4"></span
+                      ><button
+                        type="submit"
+                        aria-label="검색"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg w-8"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <circle vector-effect="non-scaling-stroke" cx="11" cy="11" r="7"></circle>
+                          <path vector-effect="non-scaling-stroke" d="m20 20-4-4"></path>
+                        </svg>
+                      </button>
+                    </form>
+                    <span
+                      role="img"
+                      aria-label="오늘 등급 7퍼센트, 커먼"
+                      class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+                      >7%</span
+                    ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+                      <span aria-hidden="true"
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            vector-effect="non-scaling-stroke"
+                            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                          ></path>
+                        </svg></span
+                      >
+                    </button>
+                  </div>
+                </header>
+                <div class="page screen bg-canvas">
+                  <main class="relative flex flex-col">
+                    <div class="flex flex-col">
+                      <nav aria-label="실험실 종류" class="tabs px-1">
+                        <a
+                          class="tab no-underline focus-ring-inset active"
+                          href="/lab/enchants"
+                          data-status="active"
+                          aria-current="page"
+                          >마법부여</a
+                        >
+                      </nav>
+                      <div class="section flex flex-col gap-3 px-4">
+                        <div role="group" aria-label="역할" class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="false"
+                            class="chip"
+                          >
+                            딜러
+                          </button><button
+                            type="button"
+                            data-pressed=""
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="true"
+                            class="chip"
+                          >
+                            버퍼
+                          </button>
+                        </div>
+                      </div>
+                      <div class="table-scroll">
+                        <table class="table table-fixed table-wide">
+                          <colgroup>
+                            <col class="w-[120px]" />
+                            <col class="w-[120px]" />
+                            <col />
+                            <col class="w-[160px]" />
+                          </colgroup>
+                          <thead>
+                            <tr>
+                              <th scope="col" class="text-center">부위</th>
+                              <th scope="col" class="text-center">등급</th>
+                              <th scope="col">카드</th>
+                              <th scope="col" class="table-num">최저가</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <th scope="rowgroup" rowspan="4" class="text-center font-semibold">
+                                무기
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >뒤쫓는 자 제논 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">890,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="3" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >혼돈의 천사 루치펠 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">139,000,000</td>
+                            </tr>
+                            <tr>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >대천사 미카엘 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">143,000,000</td>
+                            </tr>
+                            <tr>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >뒤얽힌 사념 : 종언 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">176,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                상의
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >천해천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +210)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">201,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >중천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +100, 버퍼 전직
+                                    패시브 스킬 Lv +4)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">38,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                머리어깨
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >일각수 크라켄 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">512,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >코드네임 게이볼그 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">77,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                하의
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >마법을 품은 배니부 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">488,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >배낭지기 배니부 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">-</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="1" class="text-center font-semibold">
+                                벨트
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >중천 스페셜 버퍼 벨트 카드 (힘, 지능, 체력, 정신력 +120, 버퍼
+                                    전직 패시브 스킬 Lv +3)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">164,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                신발
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >천해천 버퍼 신발 카드 (힘, 지능, 체력, 정신력 +170)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">193,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >안개의 사제 클라디스 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">29,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                목걸이
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >더러운 피를 흘리는 자 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">705,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >무경계의 테르미누스 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">84,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                팔찌
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >광포의 마흐나발 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">690,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >평온한 로절린드 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">71,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                반지
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >인공신 2호 아니마 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">812,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >빛나는 다이앤 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">79,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                보조장비
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >자유로운 이카 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">430,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >기억의 도서관지기 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">55,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                마법석
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >해방된 비올렌티아 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">402,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >다정한 죽음 세니르 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">61,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                귀걸이
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >타락한 사도 미카엘라 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">577,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >오만의 악 아니마 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">68,000,000</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <section aria-label="칭호, 크리쳐, 오라">
+                        <h2 class="section-title">칭호, 크리쳐, 오라</h2>
+                        <div class="table-scroll">
+                          <table class="table table-fixed table-wide">
+                            <colgroup>
+                              <col class="w-[120px]" />
+                              <col class="w-[120px]" />
+                              <col />
+                              <col class="w-[100px]" />
+                              <col class="w-[160px]" />
+                            </colgroup>
+                            <thead>
+                              <tr>
+                                <th scope="col" class="text-center">종류</th>
+                                <th scope="col" class="text-center">등급</th>
+                                <th scope="col">아이템</th>
+                                <th scope="col" class="table-num">명성</th>
+                                <th scope="col" class="table-num">최저가</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <th scope="rowgroup" rowspan="3" class="text-center font-semibold">
+                                  칭호
+                                </th>
+                                <td rowspan="2" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >프로스트의 전설</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,123</td>
+                                <td class="table-num font-semibold">1,240,000,000</td>
+                              </tr>
+                              <tr>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >프로스트의 전설 플래티넘</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,123</td>
+                                <td class="table-num font-semibold">2,150,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >진정한 각성을 이룬 자</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">849</td>
+                                <td class="table-num font-semibold">218,000,000</td>
+                              </tr>
+                              <tr>
+                                <th scope="rowgroup" rowspan="3" class="text-center font-semibold">
+                                  크리쳐
+                                </th>
+                                <td rowspan="2" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >운명을 담는 재단사</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,261</td>
+                                <td class="table-num font-semibold">1,390,000,000</td>
+                              </tr>
+                              <tr>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >운명을 담는 재단사 플래티넘</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,261</td>
+                                <td class="table-num font-semibold">2,480,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >SD 흰 구름 전령 에를리히</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">991</td>
+                                <td class="table-num font-semibold">342,000,000</td>
+                              </tr>
+                              <tr>
+                                <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                  오라
+                                </th>
+                                <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >열대야의 추억</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">845</td>
+                                <td class="table-num font-semibold">365,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >스노우메이지 캐슬</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num font-semibold">-</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </section>
+                      <div class="px-4 py-3 text-2xs text-fg-subtle">
+                        마지막 업데이트
+                        <time datetime="2026-11-26T05:34:05.310Z" title="11-26 14:34">3분 전</time>
+                      </div>
+                    </div>
+                  </main>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="flex flex-col gap-4 border-t border-line-strong pt-6">
+      <h2 class="m-0 flex items-baseline gap-3 text-base font-bold">
+        <span class="num text-fg-subtle">03</span>상태
+      </h2>
+      <div class="grid grid-cols-1 gap-8 items-start">
+        <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold">받는 중</span>
+          </div>
+          <div class="min-w-0 overflow-hidden border border-line bg-canvas">
+            <div class="font-sans text-sm text-fg">
+              <div class="flex flex-col overflow-x-clip">
+                <header class="topbar">
+                  <div
+                    class="page max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0 max-md:pt-2"
+                  >
+                    <a
+                      aria-label="DFragon 첫 화면"
+                      class="flex shrink-0 items-center text-fg no-underline focus-ring"
+                      href="/"
+                      ><span class="text-base font-bold tracking-heading whitespace-nowrap"
+                        >DFragon</span
+                      ></a
+                    ><span aria-hidden="true" class="divider-v max-md:hidden"></span>
+                    <nav
+                      aria-label="전역 메뉴"
+                      class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-md:order-last max-md:h-[40px] max-md:basis-full"
+                    >
+                      <a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/multisearch"
+                        >멀티서치</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/rankings"
+                        >검색</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/stats"
+                        >통계</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/adventures"
+                        >모험단</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/simulator"
+                        >장비 시뮬레이터</a
+                      ><a
+                        aria-current="page"
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg relative"
+                        href="/lab"
+                        data-status="active"
+                        >실험실<span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+                          style="left:12px;right:12px"
+                        ></span></a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/favorites"
+                        >즐겨찾기</a
+                      >
+                    </nav>
+                    <form
+                      role="search"
+                      aria-label="캐릭터 검색"
+                      class="m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1"
+                    >
+                      <button
+                        type="button"
+                        tabindex="0"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-label="검색 대상"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg gap-1 px-2 text-sm"
+                      >
+                        <span>전체</span
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button><span aria-hidden="true" class="w-px shrink-0 bg-line h-4"></span
+                      ><button
+                        type="submit"
+                        aria-label="검색"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg w-8"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <circle vector-effect="non-scaling-stroke" cx="11" cy="11" r="7"></circle>
+                          <path vector-effect="non-scaling-stroke" d="m20 20-4-4"></path>
+                        </svg>
+                      </button>
+                    </form>
+                    <span
+                      role="img"
+                      aria-label="오늘 등급 7퍼센트, 커먼"
+                      class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+                      >7%</span
+                    ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+                      <span aria-hidden="true"
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            vector-effect="non-scaling-stroke"
+                            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                          ></path>
+                        </svg></span
+                      >
+                    </button>
+                  </div>
+                </header>
+                <div class="page screen bg-canvas">
+                  <main class="relative flex flex-col">
+                    <div class="flex flex-col">
+                      <nav aria-label="실험실 종류" class="tabs px-1">
+                        <a
+                          class="tab no-underline focus-ring-inset active"
+                          href="/lab/enchants"
+                          data-status="active"
+                          aria-current="page"
+                          >마법부여</a
+                        >
+                      </nav>
+                      <div class="section flex flex-col gap-3 px-4">
+                        <div role="group" aria-label="역할" class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            data-pressed=""
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="true"
+                            class="chip"
+                          >
+                            딜러
+                          </button><button
+                            type="button"
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="false"
+                            class="chip"
+                          >
+                            버퍼
+                          </button>
+                        </div>
+                      </div>
+                      <div aria-busy="true" class="p-4">
+                        <span class="skeleton h-[280px]"></span>
+                      </div>
+                    </div>
+                  </main>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold">받지 못함</span>
+          </div>
+          <div class="min-w-0 overflow-hidden border border-line bg-canvas">
+            <div class="font-sans text-sm text-fg">
+              <div class="flex flex-col overflow-x-clip">
+                <header class="topbar">
+                  <div
+                    class="page max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0 max-md:pt-2"
+                  >
+                    <a
+                      aria-label="DFragon 첫 화면"
+                      class="flex shrink-0 items-center text-fg no-underline focus-ring"
+                      href="/"
+                      ><span class="text-base font-bold tracking-heading whitespace-nowrap"
+                        >DFragon</span
+                      ></a
+                    ><span aria-hidden="true" class="divider-v max-md:hidden"></span>
+                    <nav
+                      aria-label="전역 메뉴"
+                      class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-md:order-last max-md:h-[40px] max-md:basis-full"
+                    >
+                      <a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/multisearch"
+                        >멀티서치</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/rankings"
+                        >검색</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/stats"
+                        >통계</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/adventures"
+                        >모험단</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/simulator"
+                        >장비 시뮬레이터</a
+                      ><a
+                        aria-current="page"
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg relative"
+                        href="/lab"
+                        data-status="active"
+                        >실험실<span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+                          style="left:12px;right:12px"
+                        ></span></a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/favorites"
+                        >즐겨찾기</a
+                      >
+                    </nav>
+                    <form
+                      role="search"
+                      aria-label="캐릭터 검색"
+                      class="m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1"
+                    >
+                      <button
+                        type="button"
+                        tabindex="0"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-label="검색 대상"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg gap-1 px-2 text-sm"
+                      >
+                        <span>전체</span
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button><span aria-hidden="true" class="w-px shrink-0 bg-line h-4"></span
+                      ><button
+                        type="submit"
+                        aria-label="검색"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg w-8"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <circle vector-effect="non-scaling-stroke" cx="11" cy="11" r="7"></circle>
+                          <path vector-effect="non-scaling-stroke" d="m20 20-4-4"></path>
+                        </svg>
+                      </button>
+                    </form>
+                    <span
+                      role="img"
+                      aria-label="오늘 등급 7퍼센트, 커먼"
+                      class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+                      >7%</span
+                    ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+                      <span aria-hidden="true"
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            vector-effect="non-scaling-stroke"
+                            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                          ></path>
+                        </svg></span
+                      >
+                    </button>
+                  </div>
+                </header>
+                <div class="page screen bg-canvas">
+                  <main class="relative flex flex-col">
+                    <div class="flex flex-col">
+                      <nav aria-label="실험실 종류" class="tabs px-1">
+                        <a
+                          class="tab no-underline focus-ring-inset active"
+                          href="/lab/enchants"
+                          data-status="active"
+                          aria-current="page"
+                          >마법부여</a
+                        >
+                      </nav>
+                      <div class="section flex flex-col gap-3 px-4">
+                        <div role="group" aria-label="역할" class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            data-pressed=""
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="true"
+                            class="chip"
+                          >
+                            딜러
+                          </button><button
+                            type="button"
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="false"
+                            class="chip"
+                          >
+                            버퍼
+                          </button>
+                        </div>
+                      </div>
+                      <p role="alert" class="state">마법부여 카드를 받지 못했습니다.</p>
+                    </div>
+                  </main>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold">카드 없음</span>
+          </div>
+          <div class="min-w-0 overflow-hidden border border-line bg-canvas">
+            <div class="font-sans text-sm text-fg">
+              <div class="flex flex-col overflow-x-clip">
+                <header class="topbar">
+                  <div
+                    class="page max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0 max-md:pt-2"
+                  >
+                    <a
+                      aria-label="DFragon 첫 화면"
+                      class="flex shrink-0 items-center text-fg no-underline focus-ring"
+                      href="/"
+                      ><span class="text-base font-bold tracking-heading whitespace-nowrap"
+                        >DFragon</span
+                      ></a
+                    ><span aria-hidden="true" class="divider-v max-md:hidden"></span>
+                    <nav
+                      aria-label="전역 메뉴"
+                      class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-md:order-last max-md:h-[40px] max-md:basis-full"
+                    >
+                      <a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/multisearch"
+                        >멀티서치</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/rankings"
+                        >검색</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/stats"
+                        >통계</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/adventures"
+                        >모험단</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/simulator"
+                        >장비 시뮬레이터</a
+                      ><a
+                        aria-current="page"
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg relative"
+                        href="/lab"
+                        data-status="active"
+                        >실험실<span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+                          style="left:12px;right:12px"
+                        ></span></a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/favorites"
+                        >즐겨찾기</a
+                      >
+                    </nav>
+                    <form
+                      role="search"
+                      aria-label="캐릭터 검색"
+                      class="m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1"
+                    >
+                      <button
+                        type="button"
+                        tabindex="0"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-label="검색 대상"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg gap-1 px-2 text-sm"
+                      >
+                        <span>전체</span
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button><span aria-hidden="true" class="w-px shrink-0 bg-line h-4"></span
+                      ><button
+                        type="submit"
+                        aria-label="검색"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg w-8"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <circle vector-effect="non-scaling-stroke" cx="11" cy="11" r="7"></circle>
+                          <path vector-effect="non-scaling-stroke" d="m20 20-4-4"></path>
+                        </svg>
+                      </button>
+                    </form>
+                    <span
+                      role="img"
+                      aria-label="오늘 등급 7퍼센트, 커먼"
+                      class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+                      >7%</span
+                    ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+                      <span aria-hidden="true"
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            vector-effect="non-scaling-stroke"
+                            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                          ></path>
+                        </svg></span
+                      >
+                    </button>
+                  </div>
+                </header>
+                <div class="page screen bg-canvas">
+                  <main class="relative flex flex-col">
+                    <div class="flex flex-col">
+                      <nav aria-label="실험실 종류" class="tabs px-1">
+                        <a
+                          class="tab no-underline focus-ring-inset active"
+                          href="/lab/enchants"
+                          data-status="active"
+                          aria-current="page"
+                          >마법부여</a
+                        >
+                      </nav>
+                      <p class="state">마법부여 카드가 없습니다.</p>
+                    </div>
+                  </main>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="flex flex-col gap-4 border-t border-line-strong pt-6">
+      <h2 class="m-0 flex items-baseline gap-3 text-base font-bold">
+        <span class="num text-fg-subtle">04</span>좁은 폭
+      </h2>
+      <div class="grid grid-cols-1 gap-8 items-start">
+        <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold">375px</span>
+          </div>
+          <div class="min-w-0 overflow-hidden border border-line bg-canvas" style="width:375px">
+            <div class="font-sans text-sm text-fg">
+              <div class="flex flex-col overflow-x-clip">
+                <header class="topbar">
+                  <div
+                    class="page max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0 max-md:pt-2"
+                  >
+                    <a
+                      aria-label="DFragon 첫 화면"
+                      class="flex shrink-0 items-center text-fg no-underline focus-ring"
+                      href="/"
+                      ><span class="text-base font-bold tracking-heading whitespace-nowrap"
+                        >DFragon</span
+                      ></a
+                    ><span aria-hidden="true" class="divider-v max-md:hidden"></span>
+                    <nav
+                      aria-label="전역 메뉴"
+                      class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-md:order-last max-md:h-[40px] max-md:basis-full"
+                    >
+                      <a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/multisearch"
+                        >멀티서치</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/rankings"
+                        >검색</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/stats"
+                        >통계</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/adventures"
+                        >모험단</a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/simulator"
+                        >장비 시뮬레이터</a
+                      ><a
+                        aria-current="page"
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg relative"
+                        href="/lab"
+                        data-status="active"
+                        >실험실<span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+                          style="left:12px;right:12px"
+                        ></span></a
+                      ><a
+                        class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+                        href="/favorites"
+                        >즐겨찾기</a
+                      >
+                    </nav>
+                    <form
+                      role="search"
+                      aria-label="캐릭터 검색"
+                      class="m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1"
+                    >
+                      <button
+                        type="button"
+                        tabindex="0"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-haspopup="listbox"
+                        aria-label="검색 대상"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg gap-1 px-2 text-sm"
+                      >
+                        <span>전체</span
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button><span aria-hidden="true" class="w-px shrink-0 bg-line h-4"></span
+                      ><button
+                        type="submit"
+                        aria-label="검색"
+                        class="inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg w-8"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                          class="size-icon-sm"
+                        >
+                          <circle vector-effect="non-scaling-stroke" cx="11" cy="11" r="7"></circle>
+                          <path vector-effect="non-scaling-stroke" d="m20 20-4-4"></path>
+                        </svg>
+                      </button>
+                    </form>
+                    <span
+                      role="img"
+                      aria-label="오늘 등급 7퍼센트, 커먼"
+                      class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+                      >7%</span
+                    ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+                      <span aria-hidden="true"
+                        ><svg
+                          viewBox="0 0 24 24"
+                          width="1em"
+                          height="1em"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1"
+                          stroke-linecap="square"
+                          stroke-linejoin="miter"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            vector-effect="non-scaling-stroke"
+                            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                          ></path>
+                        </svg></span
+                      >
+                    </button>
+                  </div>
+                </header>
+                <div class="page screen bg-canvas">
+                  <main class="relative flex flex-col">
+                    <div class="flex flex-col">
+                      <nav aria-label="실험실 종류" class="tabs px-1">
+                        <a
+                          class="tab no-underline focus-ring-inset active"
+                          href="/lab/enchants"
+                          data-status="active"
+                          aria-current="page"
+                          >마법부여</a
+                        >
+                      </nav>
+                      <div class="section flex flex-col gap-3 px-4">
+                        <div role="group" aria-label="역할" class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            data-pressed=""
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="true"
+                            class="chip"
+                          >
+                            딜러
+                          </button><button
+                            type="button"
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="false"
+                            class="chip"
+                          >
+                            버퍼
+                          </button>
+                        </div>
+                      </div>
+                      <div class="table-scroll">
+                        <table class="table table-fixed table-wide">
+                          <colgroup>
+                            <col class="w-[120px]" />
+                            <col class="w-[120px]" />
+                            <col />
+                            <col class="w-[160px]" />
+                          </colgroup>
+                          <thead>
+                            <tr>
+                              <th scope="col" class="text-center">부위</th>
+                              <th scope="col" class="text-center">등급</th>
+                              <th scope="col">카드</th>
+                              <th scope="col" class="table-num">최저가</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <th scope="rowgroup" rowspan="4" class="text-center font-semibold">
+                                무기
+                              </th>
+                              <td rowspan="3" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >기억과 안개의 신, 무 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">1,395,000,000</td>
+                            </tr>
+                            <tr>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >더 파이퍼 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">1,420,000,000</td>
+                            </tr>
+                            <tr>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >멸절의 폭룡왕 바칼 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">1,480,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >허망한 맹신, 호스디그 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">312,000,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                상의
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >천해천 딜러 상의 카드 (최종 데미지 3%)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">268,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >중천 딜러 상의 카드 (최종 데미지 2%)</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">41,500,000</td>
+                            </tr>
+                            <tr>
+                              <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                머리어깨
+                              </th>
+                              <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-legendary"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-legendary"
+                                    >폭음 크래시머 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">734,000,000</td>
+                            </tr>
+                            <tr>
+                              <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                              <td>
+                                <div class="flex min-w-0 items-center gap-3">
+                                  <span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-unique"
+                                    style="border-color:currentColor"
+                                  ></span><span
+                                    class="min-w-0 truncate font-semibold text-rarity-unique"
+                                    >검은 공포의 아스타로스 카드</span
+                                  >
+                                </div>
+                              </td>
+                              <td class="table-num font-semibold">95,000,000</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <section aria-label="칭호, 크리쳐, 오라">
+                        <h2 class="section-title">칭호, 크리쳐, 오라</h2>
+                        <div class="table-scroll">
+                          <table class="table table-fixed table-wide">
+                            <colgroup>
+                              <col class="w-[120px]" />
+                              <col class="w-[120px]" />
+                              <col />
+                              <col class="w-[100px]" />
+                              <col class="w-[160px]" />
+                            </colgroup>
+                            <thead>
+                              <tr>
+                                <th scope="col" class="text-center">종류</th>
+                                <th scope="col" class="text-center">등급</th>
+                                <th scope="col">아이템</th>
+                                <th scope="col" class="table-num">명성</th>
+                                <th scope="col" class="table-num">최저가</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <th scope="rowgroup" rowspan="3" class="text-center font-semibold">
+                                  칭호
+                                </th>
+                                <td rowspan="2" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >프로스트의 전설</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,123</td>
+                                <td class="table-num font-semibold">1,240,000,000</td>
+                              </tr>
+                              <tr>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >프로스트의 전설 플래티넘</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,123</td>
+                                <td class="table-num font-semibold">2,150,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >진정한 각성을 이룬 자</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">849</td>
+                                <td class="table-num font-semibold">218,000,000</td>
+                              </tr>
+                              <tr>
+                                <th scope="rowgroup" rowspan="3" class="text-center font-semibold">
+                                  크리쳐
+                                </th>
+                                <td rowspan="2" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >운명을 담는 재단사</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,261</td>
+                                <td class="table-num font-semibold">1,390,000,000</td>
+                              </tr>
+                              <tr>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >운명을 담는 재단사 플래티넘</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">1,261</td>
+                                <td class="table-num font-semibold">2,480,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >SD 흰 구름 전령 에를리히</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">991</td>
+                                <td class="table-num font-semibold">342,000,000</td>
+                              </tr>
+                              <tr>
+                                <th scope="rowgroup" rowspan="2" class="text-center font-semibold">
+                                  오라
+                                </th>
+                                <td rowspan="1" class="text-center text-fg-muted">종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >열대야의 추억</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num">845</td>
+                                <td class="table-num font-semibold">365,000,000</td>
+                              </tr>
+                              <tr>
+                                <td rowspan="1" class="text-center text-fg-muted">준종결</td>
+                                <td>
+                                  <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                      aria-hidden="true"
+                                      class="relative size-game-icon shrink-0 select-none box-border rounded-control border bg-inset text-rarity-rare"
+                                      style="border-color:currentColor"
+                                    ></span><span
+                                      class="min-w-0 truncate font-semibold text-rarity-rare"
+                                      >스노우메이지 캐슬</span
+                                    >
+                                  </div>
+                                </td>
+                                <td class="table-num font-semibold">-</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </section>
+                      <div class="px-4 py-3 text-2xs text-fg-subtle">
+                        마지막 업데이트
+                        <time datetime="2026-11-26T05:34:05.310Z" title="11-26 14:34">3분 전</time>
+                      </div>
+                    </div>
+                  </main>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

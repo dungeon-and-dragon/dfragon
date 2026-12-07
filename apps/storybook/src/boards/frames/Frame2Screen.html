@@ -1,0 +1,256 @@
+<div class="bg-canvas text-fg font-sans text-sm" style="min-height:620px">
+  <div class="font-sans text-sm text-fg">
+    <div class="flex min-h-screen flex-col overflow-x-clip">
+      <header class="topbar">
+        <div class="page max-sm:h-auto max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-0 max-sm:pt-2">
+          <a
+            aria-label="DFragon 첫 화면"
+            class="flex shrink-0 items-center text-fg no-underline focus-ring active"
+            href="/"
+            data-status="active"
+            aria-current="page"
+            ><span class="text-base font-bold tracking-heading whitespace-nowrap">DFragon</span></a
+          ><span aria-hidden="true" class="divider-v max-sm:hidden"></span>
+          <nav
+            aria-label="전역 메뉴"
+            class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-sm:order-last max-sm:h-[40px] max-sm:basis-full"
+          >
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+              style="visibility: hidden;"
+            ></span><a
+              class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+              href="/multisearch"
+              >멀티서치</a
+            ><a
+              class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+              href="/rankings"
+              >랭킹</a
+            ><a
+              class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+              href="/stats"
+              >통계</a
+            ><a
+              class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+              href="/clears"
+              >클리어</a
+            ><a
+              class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+              href="/adventures"
+              >모험단</a
+            ><a
+              class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+              href="/favorites"
+              >즐겨찾기</a
+            >
+          </nav>
+          <span
+            role="img"
+            aria-label="오늘 등급 13퍼센트, 커먼"
+            class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+            >13%</span
+          ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+            <span aria-hidden="true"
+              ><svg
+                viewBox="0 0 24 24"
+                width="1em"
+                height="1em"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                stroke-linecap="square"
+                stroke-linejoin="miter"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  vector-effect="non-scaling-stroke"
+                  d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                ></path>
+              </svg></span
+            >
+          </button>
+        </div>
+      </header>
+      <main class="page screen bg-canvas">
+        <header class="section screen-head">
+          <h1 class="screen-title">모험단1</h1>
+          <div class="flex items-center gap-6">
+            <div class="stat">
+              <span class="stat-label">캐릭터</span><span class="stat-value">24</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">최고 명성</span><span class="stat-value">98,412</span>
+            </div>
+          </div>
+        </header>
+        <section aria-label="캐릭터" class="section min-w-0">
+          <h2 class="section-title">캐릭터</h2>
+          <div class="table-scroll">
+            <table class="table table-fixed table-wide">
+              <colgroup>
+                <col />
+                <col class="w-[120px]" />
+                <col class="w-[160px]" />
+                <col class="w-[160px]" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">캐릭터</th>
+                  <th scope="col" class="table-num">명성</th>
+                  <th scope="col" class="text-center">모험단</th>
+                  <th scope="col" class="text-center">길드</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="py-0">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <span class="portrait portrait-sm"
+                        ><div class="absolute inset-0">
+                          <span
+                            role="img"
+                            aria-label="캐릭터 이미지 없음"
+                            class="grid size-full place-items-center text-xs text-card-fg-muted"
+                            >—</span
+                          >
+                        </div></span
+                      ><span class="flex min-w-0 flex-col gap-1"
+                        ><span class="flex min-w-0 items-center gap-2"
+                          ><span class="badge bg-inset text-fg-muted">카인</span
+                          ><a
+                            class="link min-w-0 truncate text-sm font-semibold text-fg"
+                            href="/c/cain/story-character-1"
+                            >캐릭터1</a
+                          ><span class="min-w-0 flex-1 truncate text-xs text-fg-subtle"
+                            >웨펀마스터 귀검사(남)</span
+                          ></span
+                        ></span
+                      >
+                    </div>
+                  </td>
+                  <td class="table-num font-semibold text-game-fame">136,647</td>
+                  <td class="text-center text-fg-adventure">
+                    <a class="link" href="/adventures/%EB%AA%A8%ED%97%98%EB%8B%A81">모험단1</a>
+                  </td>
+                  <td class="text-center text-fg-adventure">
+                    <a class="link" href="/guilds/guild-1">길드1</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="py-0">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <span class="portrait portrait-sm"
+                        ><div class="absolute inset-0">
+                          <span
+                            role="img"
+                            aria-label="캐릭터 이미지 없음"
+                            class="grid size-full place-items-center text-xs text-card-fg-muted"
+                            >—</span
+                          >
+                        </div></span
+                      ><span class="flex min-w-0 flex-col gap-1"
+                        ><span class="flex min-w-0 items-center gap-2"
+                          ><span class="badge bg-inset text-fg-muted">바칼</span
+                          ><a
+                            class="link min-w-0 truncate text-sm font-semibold text-fg"
+                            href="/c/bakal/story-character-2"
+                            >캐릭터2</a
+                          ><span class="min-w-0 flex-1 truncate text-xs text-fg-subtle"
+                            >버서커 귀검사(남)</span
+                          ></span
+                        ></span
+                      >
+                    </div>
+                  </td>
+                  <td class="table-num font-semibold text-game-fame">136,610</td>
+                  <td class="text-center text-fg-adventure">
+                    <a class="link" href="/adventures/%EB%AA%A8%ED%97%98%EB%8B%A82">모험단2</a>
+                  </td>
+                  <td class="text-center text-fg-adventure">
+                    <a class="link" href="/guilds/guild-2">길드2</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="py-0">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <span class="portrait portrait-sm"
+                        ><div class="absolute inset-0">
+                          <span
+                            role="img"
+                            aria-label="캐릭터 이미지 없음"
+                            class="grid size-full place-items-center text-xs text-card-fg-muted"
+                            >—</span
+                          >
+                        </div></span
+                      ><span class="flex min-w-0 flex-col gap-1"
+                        ><span class="flex min-w-0 items-center gap-2"
+                          ><span class="badge bg-inset text-fg-muted">디레지에</span
+                          ><a
+                            class="link min-w-0 truncate text-sm font-semibold text-fg"
+                            href="/c/diregie/story-character-3"
+                            >캐릭터3</a
+                          ><span class="min-w-0 flex-1 truncate text-xs text-fg-subtle"
+                            >레인저 거너(여)</span
+                          ></span
+                        ></span
+                      >
+                    </div>
+                  </td>
+                  <td class="table-num font-semibold text-game-fame">136,573</td>
+                  <td class="text-center text-fg-adventure">
+                    <a class="link" href="/adventures/%EB%AA%A8%ED%97%98%EB%8B%A83">모험단3</a>
+                  </td>
+                  <td class="text-center text-fg-adventure">
+                    <a class="link" href="/guilds/guild-3">길드3</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="py-0">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <span class="portrait portrait-sm"
+                        ><div class="absolute inset-0">
+                          <span
+                            role="img"
+                            aria-label="캐릭터 이미지 없음"
+                            class="grid size-full place-items-center text-xs text-card-fg-muted"
+                            >—</span
+                          >
+                        </div></span
+                      ><span class="flex min-w-0 flex-col gap-1"
+                        ><span class="flex min-w-0 items-center gap-2"
+                          ><span class="badge bg-inset text-fg-muted">카시야스</span
+                          ><a
+                            class="link min-w-0 truncate text-sm font-semibold text-fg"
+                            href="/c/casillas/story-character-4"
+                            >캐릭터4</a
+                          ><span class="min-w-0 flex-1 truncate text-xs text-fg-subtle"
+                            >크루세이더(버퍼) 프리스트(남)</span
+                          ></span
+                        ></span
+                      >
+                    </div>
+                  </td>
+                  <td class="table-num font-semibold text-game-fame">136,536</td>
+                  <td class="text-center text-fg-adventure">
+                    <a class="link" href="/adventures/%EB%AA%A8%ED%97%98%EB%8B%A84">모험단4</a>
+                  </td>
+                  <td class="text-center text-fg-adventure">-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <div class="section section-cols">
+          <section aria-label="서버 인구" class="section min-w-0">
+            <h2 class="section-title">서버 인구</h2>
+          </section>
+          <section aria-label="직업 분포" class="section min-w-0">
+            <h2 class="section-title">직업 분포</h2>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>

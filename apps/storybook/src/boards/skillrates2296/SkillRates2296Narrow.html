@@ -1,0 +1,862 @@
+<style>
+.sk {
+  background-image: url(./boards/skills-swordman.png);
+}
+</style>
+<div class="bg-canvas text-fg font-sans text-sm" style="min-height:1601px">
+  <div class="flex flex-col overflow-x-clip">
+    <header class="topbar">
+      <div class="page max-sm:h-auto max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-0 max-sm:pt-2">
+        <a
+          aria-label="DFragon 첫 화면"
+          class="flex shrink-0 items-center text-fg no-underline focus-ring active"
+          href="/"
+          data-status="active"
+          aria-current="page"
+          ><span class="text-base font-bold tracking-heading whitespace-nowrap">DFragon</span></a
+        ><span aria-hidden="true" class="divider-v max-sm:hidden"></span>
+        <nav
+          aria-label="전역 메뉴"
+          class="relative flex min-w-0 grow items-stretch self-stretch overflow-x-auto max-sm:order-last max-sm:h-[40px] max-sm:basis-full"
+        >
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute bottom-0 h-[2px] bg-signal"
+            style="visibility: hidden;"
+          ></span><a
+            class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+            href="/multisearch"
+            >멀티서치</a
+          ><a
+            class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+            href="/rankings"
+            >랭킹</a
+          ><a
+            class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+            href="/stats"
+            >통계</a
+          ><a
+            class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+            href="/clears"
+            >클리어</a
+          ><a
+            class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+            href="/adventures"
+            >모험단</a
+          ><a
+            class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline transition-colors focus-ring-inset hover:text-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+            href="/favorites"
+            >즐겨찾기</a
+          >
+        </nav>
+        <span
+          role="img"
+          aria-label="오늘 등급 13퍼센트, 커먼"
+          class="shrink-0 num text-base font-semibold whitespace-nowrap text-rarity-common"
+          >13%</span
+        ><button aria-label="다크 모드로 바꾸기" class="icon-btn icon-btn-md">
+          <span aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              width="1em"
+              height="1em"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+              stroke-linecap="square"
+              stroke-linejoin="miter"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                vector-effect="non-scaling-stroke"
+                d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+              ></path>
+            </svg></span
+          >
+        </button>
+      </div>
+    </header>
+    <main class="page screen bg-canvas">
+      <header class="section flex flex-wrap items-center gap-6 px-4 py-6">
+        <span class="portrait portrait-lg"
+          ><div class="absolute inset-0">
+            <span
+              role="img"
+              aria-label="캐릭터 이미지 없음"
+              class="grid size-full place-items-center text-xs text-card-fg-muted"
+              >—</span
+            >
+          </div></span
+        >
+        <div class="flex min-w-0 grow basis-[240px] flex-col gap-2 max-sm:basis-0">
+          <h1 class="screen-title">스킬 퍼쿨</h1>
+          <div class="flex min-w-0 items-center gap-2 whitespace-nowrap">
+            <span class="badge min-w-[calc(4em+16px)] justify-center text-fg-muted bg-inset"
+              >카인</span
+            ><a class="link min-w-0 truncate font-semibold text-fg" href="/c/cain/story-character-1"
+              >캐릭터1</a
+            >
+          </div>
+          <div class="flex min-w-0 items-center gap-2 whitespace-nowrap">
+            <span class="text-fg-muted">웨펀마스터</span
+            ><span class="num text-fg-subtle">Lv 115</span>
+          </div>
+        </div>
+        <div
+          class="flex min-w-0 flex-wrap items-end gap-x-12 gap-y-4 max-sm:basis-full max-sm:gap-x-6"
+        >
+          <div class="stat min-w-0 max-sm:[&_.stat-value]:text-sm">
+            <span class="stat-label">무기</span><span class="stat-value font-sans">광검</span>
+          </div>
+        </div>
+      </header>
+      <section aria-label="스킬" class="section min-w-0">
+        <h2 class="section-title">스킬</h2>
+        <div class="table-scroll">
+          <table class="table table-fixed table-wide max-sm:min-w-0">
+            <colgroup>
+              <col />
+              <col class="w-[104px] max-sm:hidden" />
+              <col class="w-[96px] max-sm:hidden" />
+              <col class="w-[128px] max-sm:hidden" />
+              <col class="w-[88px] max-sm:hidden" />
+              <col class="w-[104px] max-sm:w-[88px]" />
+              <col class="w-[88px] max-sm:hidden" />
+              <col class="w-[96px] max-sm:w-[88px]" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">스킬</th>
+                <th scope="col" class="table-num max-sm:hidden">
+                  <button
+                    type="button"
+                    class="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+                  >
+                    습득 레벨
+                  </button>
+                </th>
+                <th scope="col" class="table-num max-sm:hidden">스킬 레벨</th>
+                <th scope="col" class="table-num max-sm:hidden">
+                  <button
+                    type="button"
+                    class="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+                  >
+                    계수
+                  </button>
+                </th>
+                <th scope="col" class="table-num max-sm:hidden">쿨타임</th>
+                <th scope="col" aria-sort="descending" class="table-num">
+                  <button
+                    type="button"
+                    class="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+                  >
+                    <span class="inline-flex items-center gap-1 text-fg"
+                      >퍼쿨<svg
+                        viewBox="0 0 24 24"
+                        width="1em"
+                        height="1em"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1"
+                        stroke-linecap="square"
+                        stroke-linejoin="miter"
+                        aria-hidden="true"
+                        focusable="false"
+                        class="size-icon-sm"
+                      >
+                        <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                      </svg></span
+                    >
+                  </button>
+                </th>
+                <th scope="col" class="table-num max-sm:hidden">SP 소모</th>
+                <th scope="col" class="table-num">
+                  <button
+                    type="button"
+                    class="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+                  >
+                    SP 효율
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="천제극섬"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -224px -140px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">천제극섬</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 2</span><span class="num">189.0초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">100</td>
+                <td class="table-num max-sm:hidden">2</td>
+                <td class="table-num max-sm:hidden">29,846,000%</td>
+                <td class="table-num max-sm:hidden">189.0초</td>
+                <td class="table-num">157,915</td>
+                <td class="table-num max-sm:hidden">600</td>
+                <td class="table-num">263.2</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="극 발검술 : 무형참"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -196px -140px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">극 발검술 : 무형참</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 7</span><span class="num">42.0초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">95</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">6</span> <span class="text-fg-subtle">→</span> 7
+                </td>
+                <td class="table-num max-sm:hidden">5,940,200%</td>
+                <td class="table-num max-sm:hidden">42.0초</td>
+                <td class="table-num">141,433</td>
+                <td class="table-num max-sm:hidden">480</td>
+                <td class="table-num">294.7</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="이기어검술"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -364px -168px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">이기어검술</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 6</span><span class="num">119.0초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">85</td>
+                <td class="table-num max-sm:hidden">6</td>
+                <td class="table-num max-sm:hidden">13,927,500%</td>
+                <td class="table-num max-sm:hidden">119.0초</td>
+                <td class="table-num">117,038</td>
+                <td class="table-num max-sm:hidden">1,050</td>
+                <td class="table-num">111.5</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="극 발검술 : 섬단"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: 0px -196px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">극 발검술 : 섬단</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 13</span><span class="num">35.0초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">80</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">11</span> <span class="text-fg-subtle">→</span> 13
+                </td>
+                <td class="table-num max-sm:hidden">3,688,100%</td>
+                <td class="table-num max-sm:hidden">35.0초</td>
+                <td class="table-num">105,374</td>
+                <td class="table-num max-sm:hidden">660</td>
+                <td class="table-num">159.7</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="극 귀검술 : 심검"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -84px -168px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">극 귀검술 : 심검</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 13</span><span class="num">24.5초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">75</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">11</span> <span class="text-fg-subtle">→</span> 13
+                </td>
+                <td class="table-num max-sm:hidden">2,519,400%</td>
+                <td class="table-num max-sm:hidden">24.5초</td>
+                <td class="table-num">102,833</td>
+                <td class="table-num max-sm:hidden">660</td>
+                <td class="table-num">155.8</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="극초발도"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -308px -112px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">극초발도</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 13</span><span class="num">35.0초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">70</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">11</span> <span class="text-fg-subtle">→</span> 13
+                </td>
+                <td class="table-num max-sm:hidden">3,402,600%</td>
+                <td class="table-num max-sm:hidden">35.0초</td>
+                <td class="table-num">97,217</td>
+                <td class="table-num max-sm:hidden">605</td>
+                <td class="table-num">160.7</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="극 귀검술 : 유성락"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -112px -168px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">극 귀검술 : 유성락</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 15</span><span class="num">24.5초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">60</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">13</span> <span class="text-fg-subtle">→</span> 15
+                </td>
+                <td class="table-num max-sm:hidden">2,317,800%</td>
+                <td class="table-num max-sm:hidden">24.5초</td>
+                <td class="table-num">94,604</td>
+                <td class="table-num max-sm:hidden">650</td>
+                <td class="table-num">145.5</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="환영검무"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -252px -84px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">환영검무</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 33</span><span class="num">31.5초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">45</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">31</span> <span class="text-fg-subtle">→</span> 33
+                </td>
+                <td class="table-num max-sm:hidden">1,926,500%</td>
+                <td class="table-num max-sm:hidden">31.5초</td>
+                <td class="table-num">61,159</td>
+                <td class="table-num max-sm:hidden">1,395</td>
+                <td class="table-num">43.8</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="차지 버스트"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -336px -112px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">차지 버스트</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 35</span><span class="num">17.5초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">40</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">33</span> <span class="text-fg-subtle">→</span> 35
+                </td>
+                <td class="table-num max-sm:hidden">1,043,280%</td>
+                <td class="table-num max-sm:hidden">17.5초</td>
+                <td class="table-num">59,616</td>
+                <td class="table-num max-sm:hidden">1,320</td>
+                <td class="table-num">45.2</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="맹룡단공참"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -224px -84px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">맹룡단공참</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 35</span><span class="num">14.0초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">40</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">33</span> <span class="text-fg-subtle">→</span> 35
+                </td>
+                <td class="table-num max-sm:hidden">812,470%</td>
+                <td class="table-num max-sm:hidden">14.0초</td>
+                <td class="table-num">58,034</td>
+                <td class="table-num max-sm:hidden">1,320</td>
+                <td class="table-num">44.0</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="발도"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -224px 0px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">발도</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 38</span><span class="num">10.5초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">35</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">36</span> <span class="text-fg-subtle">→</span> 38
+                </td>
+                <td class="table-num max-sm:hidden">574,960%</td>
+                <td class="table-num max-sm:hidden">10.5초</td>
+                <td class="table-num">54,758</td>
+                <td class="table-num max-sm:hidden">1,260</td>
+                <td class="table-num">43.5</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="류심 승"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -84px -140px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">류심 승</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 40</span><span class="num">5.6초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">30</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">38</span> <span class="text-fg-subtle">→</span> 40
+                </td>
+                <td class="table-num max-sm:hidden">289,330%</td>
+                <td class="table-num max-sm:hidden">5.6초</td>
+                <td class="table-num">51,666</td>
+                <td class="table-num max-sm:hidden">1,140</td>
+                <td class="table-num">45.3</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="극 귀검술 : 폭풍식"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -84px -112px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">극 귀검술 : 폭풍식</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 14</span><span class="num">94.5초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">50</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">13</span> <span class="text-fg-subtle">→</span> 14
+                </td>
+                <td class="table-num max-sm:hidden">4,862,300%</td>
+                <td class="table-num max-sm:hidden">94.5초</td>
+                <td class="table-num">51,453</td>
+                <td class="table-num max-sm:hidden">1,400</td>
+                <td class="table-num">36.8</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="차지 크래시"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -196px -84px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">차지 크래시</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 40</span><span class="num">7.0초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">30</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">38</span> <span class="text-fg-subtle">→</span> 40
+                </td>
+                <td class="table-num max-sm:hidden">352,180%</td>
+                <td class="table-num max-sm:hidden">7.0초</td>
+                <td class="table-num">50,311</td>
+                <td class="table-num max-sm:hidden">1,140</td>
+                <td class="table-num">44.1</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="류심 쾌"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -56px -140px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">류심 쾌</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 43</span><span class="num">5.6초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">25</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">41</span> <span class="text-fg-subtle">→</span> 43
+                </td>
+                <td class="table-num max-sm:hidden">274,610%</td>
+                <td class="table-num max-sm:hidden">5.6초</td>
+                <td class="table-num">49,038</td>
+                <td class="table-num max-sm:hidden">1,025</td>
+                <td class="table-num">47.8</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="류심 충"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -28px -140px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">류심 충</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 45</span><span class="num">5.6초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">20</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">43</span> <span class="text-fg-subtle">→</span> 45
+                </td>
+                <td class="table-num max-sm:hidden">268,720%</td>
+                <td class="table-num max-sm:hidden">5.6초</td>
+                <td class="table-num">47,986</td>
+                <td class="table-num max-sm:hidden">1,075</td>
+                <td class="table-num">44.6</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="단공참"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -196px 0px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">단공참</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 48</span><span class="num">4.2초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">15</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">46</span> <span class="text-fg-subtle">→</span> 48
+                </td>
+                <td class="table-num max-sm:hidden">152,880%</td>
+                <td class="table-num max-sm:hidden">4.2초</td>
+                <td class="table-num">36,400</td>
+                <td class="table-num max-sm:hidden">920</td>
+                <td class="table-num">39.6</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="달빛 베기"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -364px -84px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">달빛 베기</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 48</span><span class="num">2.8초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">15</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">46</span> <span class="text-fg-subtle">→</span> 48
+                </td>
+                <td class="table-num max-sm:hidden">101,240%</td>
+                <td class="table-num max-sm:hidden">2.8초</td>
+                <td class="table-num">36,157</td>
+                <td class="table-num max-sm:hidden">920</td>
+                <td class="table-num">39.3</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="붕산격"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -140px -84px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">붕산격</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 48</span><span class="num">2.8초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">10</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">46</span> <span class="text-fg-subtle">→</span> 48
+                </td>
+                <td class="table-num max-sm:hidden">98,360%</td>
+                <td class="table-num max-sm:hidden">2.8초</td>
+                <td class="table-num">35,129</td>
+                <td class="table-num max-sm:hidden">920</td>
+                <td class="table-num">38.2</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="열파참"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: 0px -84px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">열파참</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 48</span><span class="num">5.6초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">10</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">46</span> <span class="text-fg-subtle">→</span> 48
+                </td>
+                <td class="table-num max-sm:hidden">186,450%</td>
+                <td class="table-num max-sm:hidden">5.6초</td>
+                <td class="table-num">33,295</td>
+                <td class="table-num max-sm:hidden">920</td>
+                <td class="table-num">36.2</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="귀참"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -112px 0px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">귀참</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 3</span><span class="num">4.2초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">1</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">1</span> <span class="text-fg-subtle">→</span> 3
+                </td>
+                <td class="table-num max-sm:hidden">21,640%</td>
+                <td class="table-num max-sm:hidden">4.2초</td>
+                <td class="table-num">5,152</td>
+                <td class="table-num max-sm:hidden">10</td>
+                <td class="table-num">515.2</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="에쉔 포크"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -420px 0px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">에쉔 포크</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 3</span><span class="num">2.8초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">5</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">1</span> <span class="text-fg-subtle">→</span> 3
+                </td>
+                <td class="table-num max-sm:hidden">13,920%</td>
+                <td class="table-num max-sm:hidden">2.8초</td>
+                <td class="table-num">4,971</td>
+                <td class="table-num max-sm:hidden">10</td>
+                <td class="table-num">497.1</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="고어 크로스"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -112px -84px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">고어 크로스</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 3</span><span class="num">4.2초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">15</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">1</span> <span class="text-fg-subtle">→</span> 3
+                </td>
+                <td class="table-num max-sm:hidden">16,350%</td>
+                <td class="table-num max-sm:hidden">4.2초</td>
+                <td class="table-num">3,893</td>
+                <td class="table-num max-sm:hidden">20</td>
+                <td class="table-num">194.7</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="어퍼 슬래쉬"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: -196px -56px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">어퍼 슬래쉬</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 3</span><span class="num">1.4초</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">1</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">1</span> <span class="text-fg-subtle">→</span> 3
+                </td>
+                <td class="table-num max-sm:hidden">2,180%</td>
+                <td class="table-num max-sm:hidden">1.4초</td>
+                <td class="table-num">1,557</td>
+                <td class="table-num max-sm:hidden">10</td>
+                <td class="table-num">155.7</td>
+              </tr>
+              <tr>
+                <td class="py-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      role="img"
+                      aria-label="공중 연속 베기"
+                      class="sk block size-game-icon shrink-0 bg-no-repeat"
+                      style="background-position: 0px -28px"
+                    ></span><span class="flex min-w-0 flex-col gap-1"
+                      ><span class="min-w-0 truncate">공중 연속 베기</span
+                      ><span
+                        class="flex min-w-0 items-center gap-2 text-xs text-fg-subtle sm:hidden"
+                        ><span class="num">Lv 3</span><span class="num">-</span></span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num max-sm:hidden">5</td>
+                <td class="table-num max-sm:hidden">
+                  <span class="text-fg-muted">1</span> <span class="text-fg-subtle">→</span> 3
+                </td>
+                <td class="table-num max-sm:hidden">3,060%</td>
+                <td class="table-num text-fg-subtle max-sm:hidden">-</td>
+                <td class="table-num text-fg-subtle">-</td>
+                <td class="table-num max-sm:hidden">10</td>
+                <td class="table-num text-fg-subtle">-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>

@@ -1,6 +1,6 @@
 # Storybook
 
-토큰, 공용 컴포넌트, 패턴, 화면을 실제 코드로 미리 보는 Storybook입니다. 배포하지 않습니다.
+토큰, 공용 컴포넌트, 패턴, 화면을 실제 코드로 미리 보고, 화면 시안을 `Boards`에서 보는 Storybook입니다. 배포하지 않습니다.
 
 ## 실행과 검증
 
@@ -21,3 +21,17 @@ pnpm --filter @dfragon/storybook build
 - `src/foundations/`: `packages/design/theme.css`를 읽어 토큰을 그리는 `Foundations` 페이지를 둡니다.
 - `public/mockServiceWorker.js`: story의 API 요청을 MSW handler로 받는 service worker입니다. `msw` 버전을 올리면 `pnpm --filter @dfragon/storybook exec msw init public --no-save`로 다시 만듭니다.
 - 컴포넌트 story는 컴포넌트 옆(`packages/ui/src/*.stories.tsx`)에 둡니다.
+- `src/boards/`: 시안 보드를 둡니다. 폴더 하나가 `Boards`의 묶음 하나이고, 폴더 이름은 주제와 Issue 번호(Issue가 없으면 날짜)입니다.
+- `public/boards/`: 보드가 쓰는 그림을 둡니다.
+
+## 시안 보드
+
+보드 하나는 `<body>` 안쪽만 적은 HTML 파일 하나입니다. Tailwind CSS utility와 `@dfragon/design` 컴포넌트 클래스로 쓰면 저장소 CSS로 그려지고, `dev` 서버를 켜 두면 저장할 때마다 다시 그려집니다.
+
+1. `src/boards/<묶음>/<보드>.html`을 만듭니다. 비슷한 보드를 복사하거나, `Screens` story의 `#storybook-root` 안쪽 HTML을 옮겨 시작합니다.
+2. 같은 폴더의 `<묶음>.stories.tsx`에서 HTML을 `?raw`로 불러 story를 더합니다. `boardViewport`에는 보드를 그릴 폭을 넣습니다. 새 폭은 `src/boards/board-viewport.ts`에 더합니다.
+3. 그림은 `public/boards/`에 두고 `./boards/<파일>`로 씁니다. 웹의 직업 그림은 `./ranking-jobs/<파일>`로 씁니다.
+4. 확정한 보드는 story의 `name` 끝에 `확정`을 붙입니다.
+5. `pnpm --filter @dfragon/storybook format`으로 포맷합니다.
+
+보드 하나만 열려면 `http://localhost:6006/iframe.html?id=<story id>&viewMode=story`를 엽니다. 다크 모드는 뒤에 `&globals=colorMode:dark`를 붙입니다. 이 주소에는 `boardViewport`의 폭이 적용되지 않으므로 창 폭을 보드 폭에 맞춥니다.
