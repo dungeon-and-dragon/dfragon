@@ -18,4 +18,4 @@ Repository root에서 실행합니다.
 
 - `pnpm --filter @dfragon/design test`: 토큰 변수 중복, reduced-motion, 색 모드와 Tailwind CSS 컴파일 결과를 검사하고, 컴포넌트 CSS가 `theme.css`의 변수만 읽는지 검사합니다.
 - `pnpm --filter @dfragon/design lint`
-- `pnpm --filter @dfragon/design build:design-system`: `out/design-system/project`에 Design System artifact 파일을, `out/canvas/dfragon-design.css`에 캔버스 보드용 CSS를 냅니다.
+- `pnpm --filter @dfragon/design build:design-system`: `out/design-system/project`에 Design System artifact 파일을 냅니다.

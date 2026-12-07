@@ -1,5 +1,5 @@
 @layer theme, base, components, utilities;
-/* 캔버스 시안에는 Tailwind CSS의 preflight가 없어 화면도 theme과 utilities만 불러온다. 초기화는 base.css와 컴포넌트 클래스가 한다. */
+/* 시안 보드에는 Tailwind CSS의 preflight가 없어 화면도 theme과 utilities만 불러온다. 초기화는 base.css와 컴포넌트 클래스가 한다. */
 @import 'tailwindcss/theme.css' layer(theme);
 @import '@dfragon/design/theme.css';
 @import '@dfragon/design/base.css' layer(base);

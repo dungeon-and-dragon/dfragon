@@ -13,7 +13,6 @@ const componentDirectory = join(packageDirectory, 'components')
 
 const SYSTEM_TITLE = 'DFragon 디자인 시스템'
 const SYSTEM_NAMESPACE = 'DFragon'
-const CANVAS_STYLESHEET_NAME = 'dfragon-design.css'
 const COVER_NAME = 'Cover'
 
 const COMMENT_PATTERN = /\/\*([\s\S]*?)\*\//y
@@ -494,7 +493,7 @@ function classCandidates(htmlFiles, colorTokens) {
     }
   }
 
-  // 캔버스 보드는 저장소에 없어 클래스를 읽을 수 없으므로 색 utility는 모두 낸다.
+  // artifact로 새로 그리는 화면의 클래스는 미리 읽을 수 없으므로 색 utility는 모두 낸다.
   for (const token of colorTokens) {
     if (!token.name.startsWith('color-')) {
       continue
@@ -561,7 +560,7 @@ async function compileStylesheet(componentStylesheets, candidates) {
   const compiled = compiler.build(candidates)
 
   // Design System artifact가 tokens.json으로 만든 tokens.css는 layer 밖에 있어 layer 안의 저장소 토큰을 덮는다.
-  // 저장소 값이 이기도록 theme layer만 풀고, artifact와 캔버스가 쓰는 data-theme을 base.css의 color-scheme에 잇는다.
+  // 저장소 값이 이기도록 theme layer만 풀고, artifact가 쓰는 data-theme을 base.css의 color-scheme에 잇는다.
 
   return [
     unwrapLayer(compiled, 'theme'),
@@ -646,11 +645,6 @@ export async function buildDesignSystem({
   const bundleCss = await replaceFontSources(compiled, fontFaces, (font) => {
     return `../${font.file}`
   })
-  const canvasCss = await replaceFontSources(compiled, fontFaces, async (font) => {
-    const bytes = await readFile(join(packageDirectory, font.source))
-
-    return `data:font/woff2;base64,${bytes.toString('base64')}`
-  })
   const index = {
     v: 3,
     layout: 'files',
@@ -691,8 +685,6 @@ export async function buildDesignSystem({
       preview.html
     )
   }
-
-  await writeOutput(join(outputDirectory, 'canvas', CANVAS_STYLESHEET_NAME), canvasCss)
 
   return { tokenCount, previews: previews.length, projectDirectory }
 }

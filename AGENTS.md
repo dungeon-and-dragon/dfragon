@@ -5,6 +5,7 @@
 ## 먼저 읽을 곳
 
 - 각 app, package의 README와 `package.json`: 설치, 실행, 빌드, 검증 명령과 입력, 폴더 위치. README에는 이 범위만 적고 동작 설명, 응답 필드의 뜻, 측정 근거, 운영 절차는 늘리지 않는다. 동작은 코드와 테스트가 원본이다.
+- [Storybook 안내의 시안 보드](apps/storybook/README.md#시안-보드): 화면 시안을 보고, 고치고, 더하는 방법. 토큰과 컴포넌트 클래스를 쓰는 법은 [디자인 시스템 안내](packages/design/design-system/README.md)에 있다.
 - [scripts 안내의 Native validation](scripts/README.md#native-validation): 로컬 실행과 변경 범위별 검증 명령
 
 ## 설치

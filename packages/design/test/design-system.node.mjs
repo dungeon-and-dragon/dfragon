@@ -10,6 +10,8 @@ import {
 } from '../scripts/build-design-system.mjs'
 
 const VARIABLE_DEFINITION_PATTERN = /^\s*(--[a-z0-9-]+)\s*:/gm
+const UNUSED_COLOR_UTILITY_PATTERN =
+  /\.border-chart-1\s*\{\s*border-color:\s*var\(--color-chart-1\)/
 const TEXT_STYLE_SUFFIXES = {
   lineHeight: '--line-height',
   fontWeight: '--font-weight',
@@ -212,11 +214,10 @@ test('컴파일한 CSS는 저장소 토큰이 artifact의 tokens.css를 이기�
   assert.match(css, /:root\[data-theme='dark'\]\s*\{\s*color-scheme:\s*dark;/)
 })
 
-test('캔버스 CSS는 글꼴을 data URI로 넣어 파일 하나로 쓴다', async () => {
-  const css = await readFile(join(outputDirectory, 'canvas', 'dfragon-design.css'), 'utf8')
+test('컴파일한 CSS는 preview가 쓰지 않는 색 utility도 낸다', async () => {
+  const css = await readFile(join(projectDirectory, 'components', 'bundle.css'), 'utf8')
 
-  assert.match(css, /url\('data:font\/woff2;base64,/)
-  assert.doesNotMatch(css, /url\('\.\.?\/fonts\//)
+  assert.match(css, UNUSED_COLOR_UTILITY_PATTERN)
 })
 
 test('preview는 표지, Foundations와 컴포넌트마다 카드를 marker와 함께 낸다', async () => {

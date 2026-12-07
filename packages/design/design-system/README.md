@@ -33,12 +33,11 @@ DFragon 웹과 운영 화면이 쓰는 토큰, 글꼴, 컴포넌트 CSS입니다
 - Tailwind CSS의 preflight는 쓰지 않습니다. 필요한 초기화는 `base.css`와 각 컴포넌트 클래스가 가집니다.
 - 색 모드는 `html`의 `data-color-mode`(`light`, `dark`)가 `color-scheme`을 고정하고, 없으면 시스템 설정을 따릅니다. 이 시스템의 preview에서는 `html`의 `data-theme`도 같은 뜻입니다.
 
-## 캔버스 시안에서 쓰기
+## 시안에서 쓰기
 
-- 캔버스 보드는 같은 script가 낸 `out/canvas/dfragon-design.css`를 asset으로 올려 `<link>`로 겁니다. 글꼴은 그 CSS 안에 들어 있습니다.
-- 보드의 배치는 inline style로, 색과 컴포넌트 모양은 CSS 변수와 클래스로 씁니다.
-- 라이트, 다크는 보드 root의 `color-scheme`으로 바꿉니다.
-- CSS가 바뀌면 새로 올리고 보드가 가리키는 주소를 바꿉니다.
+- 시안 보드는 저장소 `apps/storybook/src/boards/`의 HTML 파일이고 Storybook `Boards`에서 봅니다. 보드를 더하는 방법은 `apps/storybook/README.md`에 있습니다.
+- 색과 컴포넌트 모양은 토큰 utility와 컴포넌트 클래스로 씁니다. 저장소 CSS로 그리므로 보드에 CSS를 따로 걸지 않습니다.
+- 라이트, 다크는 Storybook toolbar의 색 모드로 바꿉니다.
 
 ## 글꼴
 

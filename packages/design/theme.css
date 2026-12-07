@@ -30,7 +30,7 @@
   --gray-950: #0a0a0b;
 }
 
-/* 화면의 inline style과 캔버스 시안이 utility로 쓰이지 않은 토큰도 읽으므로 static으로 모든 변수를 낸다. */
+/* 화면의 inline style과 시안 보드가 utility로 쓰이지 않은 토큰도 읽으므로 static으로 모든 변수를 낸다. */
 @theme static {
   --color-*: initial;
   --font-*: initial;

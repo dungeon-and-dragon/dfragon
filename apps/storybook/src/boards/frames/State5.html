@@ -1,0 +1,236 @@
+<div class="bg-canvas text-fg font-sans text-sm" style="min-height:1040px">
+  <div class="overflow-x-clip">
+    <div class="page screen bg-canvas">
+      <div class="section section-cols">
+        <section aria-label="즐겨찾기한 캐릭터" class="section min-w-0">
+          <h2 class="section-title">즐겨찾기한 캐릭터</h2>
+          <p class="state">즐겨찾기한 캐릭터가 없습니다.</p>
+        </section>
+        <section aria-label="명성 랭킹" class="section min-w-0">
+          <h2 class="section-title">명성 랭킹</h2>
+          <p role="alert" class="state state-error">랭킹을 받지 못했습니다.</p>
+        </section>
+      </div>
+      <section aria-label="타임라인" class="section min-w-0">
+        <h2 class="section-title">타임라인</h2>
+        <div aria-busy="true" class="state state-pending">
+          <span aria-hidden="true" class="loading-line"><span></span></span
+          ><span role="status">타임라인을 받는 중입니다.</span>
+        </div>
+      </section>
+      <section aria-label="강화, 증폭, 재련" class="section min-w-0">
+        <h2 class="section-title">강화, 증폭, 재련</h2>
+        <div class="state state-pending min-h-12 flex-row border-t border-line py-0">
+          <span aria-hidden="true" class="loading-line loading-line-sm"><span></span></span
+          ><span role="status">기록을 더 받는 중입니다.</span>
+        </div>
+        <div class="state state-error min-h-12 flex-row border-t border-line py-0">
+          <p role="alert" class="m-0">기록을 더 받지 못했습니다.</p>
+          <button type="button" class="btn btn-secondary btn-sm">다시 시도</button>
+        </div>
+      </section>
+      <div class="section section-cols">
+        <section class="section min-w-0" aria-label="복사">
+          <h2 class="section-title">복사</h2>
+          <div class="flex flex-col gap-4 px-4 pt-4">
+            <div class="flex items-center gap-4">
+              <span class="inline-flex" id="base-ui-_r_1_" data-base-ui-tooltip-trigger=""
+                ><button type="button" aria-label="클립보드로 복사" class="icon-btn icon-btn-sm">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="1em"
+                    height="1em"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1"
+                    stroke-linecap="square"
+                    stroke-linejoin="miter"
+                    aria-hidden="true"
+                    focusable="false"
+                    class="size-icon-sm"
+                  >
+                    <rect
+                      vector-effect="non-scaling-stroke"
+                      x="9"
+                      y="9"
+                      width="12"
+                      height="12"
+                    ></rect>
+                    <path vector-effect="non-scaling-stroke" d="M15 5V3H3v12h2"></path>
+                  </svg>
+                </button></span
+              >
+            </div>
+            <div class="flex items-center gap-4">
+              <button class="btn btn-secondary btn-sm">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="1em"
+                  height="1em"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1"
+                  stroke-linecap="square"
+                  stroke-linejoin="miter"
+                  aria-hidden="true"
+                  focusable="false"
+                  class="size-icon-sm"
+                >
+                  <rect
+                    vector-effect="non-scaling-stroke"
+                    x="9"
+                    y="9"
+                    width="12"
+                    height="12"
+                  ></rect>
+                  <path vector-effect="non-scaling-stroke" d="M15 5V3H3v12h2"></path>
+                </svg
+                >코드 복사
+              </button>
+            </div>
+            <div class="flex items-center gap-4">
+              <span class="inline-flex" id="base-ui-_r_1_" data-base-ui-tooltip-trigger=""
+                ><button type="button" aria-label="클립보드로 복사" class="icon-btn icon-btn-sm">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="1em"
+                    height="1em"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1"
+                    stroke-linecap="square"
+                    stroke-linejoin="miter"
+                    aria-hidden="true"
+                    focusable="false"
+                    class="size-icon-sm"
+                  >
+                    <path vector-effect="non-scaling-stroke" d="M20 6 9 17l-5-5"></path>
+                  </svg>
+                </button></span
+              >
+            </div>
+            <div class="flex items-center gap-4">
+              <button class="btn btn-secondary btn-sm">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="1em"
+                  height="1em"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1"
+                  stroke-linecap="square"
+                  stroke-linejoin="miter"
+                  aria-hidden="true"
+                  focusable="false"
+                  class="size-icon-sm"
+                >
+                  <path vector-effect="non-scaling-stroke" d="M20 6 9 17l-5-5"></path>
+                </svg
+                >코드 복사
+              </button>
+            </div>
+            <div class="flex items-center gap-4">
+              <p
+                title="클립보드에 복사하지 못했습니다."
+                class="m-0 flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted"
+              >
+                <span
+                  aria-hidden="true"
+                  class="flex size-4 shrink-0 items-center justify-center rounded-control bg-danger-weak font-semibold text-fg-danger"
+                  >!</span
+                ><span class="min-w-0 truncate">클립보드에 복사하지 못했습니다.</span>
+              </p>
+              <span class="inline-flex" id="base-ui-_r_1_" data-base-ui-tooltip-trigger=""
+                ><button type="button" aria-label="클립보드로 복사" class="icon-btn icon-btn-sm">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="1em"
+                    height="1em"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1"
+                    stroke-linecap="square"
+                    stroke-linejoin="miter"
+                    aria-hidden="true"
+                    focusable="false"
+                    class="size-icon-sm"
+                  >
+                    <rect
+                      vector-effect="non-scaling-stroke"
+                      x="9"
+                      y="9"
+                      width="12"
+                      height="12"
+                    ></rect>
+                    <path vector-effect="non-scaling-stroke" d="M15 5V3H3v12h2"></path>
+                  </svg>
+                </button></span
+              >
+            </div>
+            <div class="flex items-center gap-4">
+              <p
+                title="클립보드에 복사하지 못했습니다."
+                class="m-0 flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted"
+              >
+                <span
+                  aria-hidden="true"
+                  class="flex size-4 shrink-0 items-center justify-center rounded-control bg-danger-weak font-semibold text-fg-danger"
+                  >!</span
+                ><span class="min-w-0 truncate">클립보드에 복사하지 못했습니다.</span>
+              </p>
+              <button class="btn btn-secondary btn-sm">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="1em"
+                  height="1em"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1"
+                  stroke-linecap="square"
+                  stroke-linejoin="miter"
+                  aria-hidden="true"
+                  focusable="false"
+                  class="size-icon-sm"
+                >
+                  <rect
+                    vector-effect="non-scaling-stroke"
+                    x="9"
+                    y="9"
+                    width="12"
+                    height="12"
+                  ></rect>
+                  <path vector-effect="non-scaling-stroke" d="M15 5V3H3v12h2"></path>
+                </svg
+                >코드 복사
+              </button>
+            </div>
+          </div>
+        </section>
+        <section class="section min-w-0" aria-label="확인">
+          <h2 class="section-title">확인</h2>
+          <div class="flex items-start gap-4 px-4 pt-4">
+            <div role="alertdialog" class="popover">
+              <div class="confirm-popover">
+                <h2 id="base-ui-_r_4_" class="popover-title">batch key 삭제</h2>
+                <div class="confirm-popover-actions">
+                  <button type="button" tabindex="0" class="btn btn-secondary btn-sm">취소</button
+                  ><button class="btn btn-primary btn-sm">삭제</button>
+                </div>
+              </div>
+            </div>
+            <div role="alertdialog" class="popover">
+              <div class="confirm-popover">
+                <h2 id="base-ui-_r_4_" class="popover-title">batch key 삭제</h2>
+                <p role="alert" class="confirm-popover-error">요청에 실패했습니다.</p>
+                <div class="confirm-popover-actions">
+                  <button type="button" tabindex="0" class="btn btn-secondary btn-sm">취소</button
+                  ><button class="btn btn-primary btn-sm">삭제</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
