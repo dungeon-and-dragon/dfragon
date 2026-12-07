@@ -1,5 +1,6 @@
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { WEAPON_RELEASE_MAX } from '@dfragon/lib/equipment-variants'
+import { isOathSetOption } from '@dfragon/lib/oath-set-options'
 import { z } from 'zod'
 import type {
   EquipmentSimulationRequest,
@@ -77,7 +78,9 @@ const skillRatesRequest = z.strictObject({
   skillLevels: z
     .array(skillLevelChange)
     .refine((changes) => new Set(changes.map(({ skillId }) => skillId)).size === changes.length)
-    .default([])
+    .default([]),
+  // 생략과 null은 착용한 선택지를 그대로 두고, 바꾼 세트에서 고를 수 없으면 가운데 선택지를 쓴다.
+  oathSetOption: z.string().refine(isOathSetOption).nullable().default(null)
 })
 
 type SimulationBody = z.output<typeof simulationRequest>
@@ -85,6 +88,7 @@ type SimulationBody = z.output<typeof simulationRequest>
 export interface SkillRatesRequest {
   readonly simulation: EquipmentSimulationRequest
   readonly skillLevels: readonly SkillLevelChange[]
+  readonly oathSetOption: string | null
 }
 
 export type EquipmentSimulationResponse = EquipmentSimulationScores
@@ -141,7 +145,8 @@ export function parseSimulationRequest(text: string): EquipmentSimulationRequest
 
 export function parseSkillRatesRequest(text: string): SkillRatesRequest {
   const body = parseBody(text, skillRatesRequest)
+  const { skillLevels, oathSetOption } = body
   const simulation = equipmentSimulationRequest(body)
 
-  return { simulation, skillLevels: body.skillLevels }
+  return { simulation, skillLevels, oathSetOption }
 }

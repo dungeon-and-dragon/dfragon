@@ -44,6 +44,10 @@
       "types": "./dist/lab-items.d.ts",
       "import": "./dist/lab-items.js"
     },
+    "./oath-set-options": {
+      "types": "./dist/oath-set-options.d.ts",
+      "import": "./dist/oath-set-options.js"
+    },
     "./patch-skills": {
       "types": "./dist/patch-skills.d.ts",
       "import": "./dist/patch-skills.js"
