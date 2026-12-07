@@ -43,7 +43,9 @@ const preview: Preview = {
         md: { name: 'md 900', styles: { width: '900px', height: '900px' }, type: 'tablet' }
       }
     },
-    options: { storySort: { order: ['Foundations', 'Components', 'Patterns', 'Screens'] } }
+    options: {
+      storySort: { order: ['Foundations', 'Components', 'Patterns', 'Screens', 'Boards'] }
+    }
   }
 }
 

@@ -1,0 +1,197 @@
+<div class="bg-canvas text-fg font-sans text-sm" style="min-height:900px">
+  <div
+    class="flex min-h-screen flex-col items-center overflow-x-clip bg-canvas font-sans text-sm text-fg"
+  >
+    <header class="topbar self-stretch">
+      <div class="page page-wide max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-0 max-sm:pb-2">
+        <a href="/" class="flex shrink-0 items-center gap-2 text-fg no-underline focus-ring"
+          ><span class="text-base font-bold tracking-heading">DFragon</span
+          ><span class="text-sm font-medium text-fg-muted">운영</span></a
+        ><span aria-hidden="true" class="divider-v max-sm:hidden"></span>
+        <nav aria-label="운영 도구" class="flex h-topbar min-w-0 items-stretch max-sm:h-12">
+          <a
+            href="/grafana/"
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex h-topbar items-center gap-2 whitespace-nowrap px-3 text-sm font-medium text-fg-muted no-underline transition-colors hover:bg-surface hover:text-fg max-sm:h-12 focus-ring"
+            >Grafana<span class="inline-flex text-fg-subtle"
+              ><svg
+                viewBox="0 0 24 24"
+                width="1em"
+                height="1em"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                stroke-linecap="square"
+                stroke-linejoin="miter"
+                aria-hidden="true"
+                focusable="false"
+                class="size-icon-sm"
+              >
+                <path
+                  vector-effect="non-scaling-stroke"
+                  d="M14 4h6v6M20 4 10 14M18 14v6H4V6h6"
+                ></path>
+              </svg></span
+            ></a
+          ><a
+            href="/semaphore/"
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex h-topbar items-center gap-2 whitespace-nowrap px-3 text-sm font-medium text-fg-muted no-underline transition-colors hover:bg-surface hover:text-fg max-sm:h-12 focus-ring"
+            >Semaphore<span class="inline-flex text-fg-subtle"
+              ><svg
+                viewBox="0 0 24 24"
+                width="1em"
+                height="1em"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                stroke-linecap="square"
+                stroke-linejoin="miter"
+                aria-hidden="true"
+                focusable="false"
+                class="size-icon-sm"
+              >
+                <path
+                  vector-effect="non-scaling-stroke"
+                  d="M14 4h6v6M20 4 10 14M18 14v6H4V6h6"
+                ></path>
+              </svg></span
+            ></a
+          >
+        </nav>
+        <span class="grow"></span
+        ><span class="inline-flex items-center gap-2 whitespace-nowrap text-xs text-fg-muted"
+          >worker <b class="num font-semibold text-fg-subtle">—</b></span
+        ><span aria-hidden="true" class="divider-v max-sm:hidden"></span
+        ><span class="inline-flex items-center gap-2 whitespace-nowrap text-xs text-fg-muted"
+          ><b class="num font-medium">12:00:00</b></span
+        ><button aria-label="다시 읽기" class="icon-btn icon-btn-sm">
+          <span aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              width="1em"
+              height="1em"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+              stroke-linecap="square"
+              stroke-linejoin="miter"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                vector-effect="non-scaling-stroke"
+                d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"
+              ></path>
+              <path vector-effect="non-scaling-stroke" d="M21 3v5h-5"></path>
+              <path
+                vector-effect="non-scaling-stroke"
+                d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"
+              ></path>
+              <path vector-effect="non-scaling-stroke" d="M8 16H3v5"></path>
+            </svg></span
+          >
+        </button>
+      </div>
+    </header>
+    <main class="page page-wide screen">
+      <section aria-label="job" class="section min-w-0">
+        <h2 class="section-title">Job</h2>
+        <p class="state">등록된 job이 없습니다.</p>
+      </section>
+      <div class="section section-cols">
+        <section aria-label="타임라인 queue" class="section min-w-0">
+          <h2 class="section-title">타임라인 queue</h2>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>queue</th>
+                <th class="table-num">대기</th>
+                <th class="table-num">처리 중</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>타임라인 동기화</td>
+                <td class="table-num">0</td>
+                <td class="table-num">4</td>
+              </tr>
+              <tr>
+                <td>강화 백필</td>
+                <td class="table-num">0</td>
+                <td class="table-num">1</td>
+              </tr>
+              <tr>
+                <td>옛 시즌 백필</td>
+                <td class="table-num">9,870</td>
+                <td class="table-num">1</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <section aria-label="수집 대기열" class="section min-w-0">
+          <h2 class="section-title">
+            수집 대기열<span class="section-title-actions"
+              ><button
+                data-disabled=""
+                type="button"
+                tabindex="0"
+                disabled=""
+                data-base-ui-click-trigger=""
+                id="base-ui-_r_1_"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                class="btn btn-secondary btn-sm"
+              >
+                전체 되돌리기
+              </button></span
+            >
+          </h2>
+          <dl class="flex gap-12 border-b border-line p-4 max-sm:gap-6">
+            <div class="stat">
+              <dt class="stat-label">대기</dt>
+              <dd class="stat-value">0</dd>
+            </div>
+            <div class="stat">
+              <dt class="stat-label">가장 오래된 대기</dt>
+              <dd class="stat-value">—</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+      <section aria-label="batch key" class="section min-w-0">
+        <h2 class="section-title">batch key<span class="section-title-count">0</span></h2>
+        <form
+          aria-label="batch key 추가"
+          class="m-0 flex items-end gap-3 border-b border-line px-4 py-3 max-sm:flex-wrap"
+        >
+          <div class="field w-[200px] max-sm:w-full">
+            <label for="batch-key-label" class="field-label">이름</label>
+            <input
+              id="batch-key-label"
+              autocomplete="off"
+              class="field-box box-border w-full font-sans outline-none field-box-md"
+              type="text"
+              value=""
+            />
+          </div>
+          <div class="field w-[360px] max-sm:w-full">
+            <label for="batch-key-value" class="field-label">key</label>
+            <input
+              id="batch-key-value"
+              autocomplete="off"
+              aria-invalid="false"
+              class="field-box box-border w-full font-sans outline-none field-box-md"
+              type="password"
+              value=""
+            />
+          </div>
+          <button type="submit" class="btn btn-primary btn-md">추가</button>
+        </form>
+        <p class="state">batch key가 없습니다.</p>
+      </section>
+    </main>
+  </div>
+</div>

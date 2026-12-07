@@ -1,0 +1,1859 @@
+<style>
+.sk {
+  background-image: url(./boards/skills-priest.png);
+}
+</style>
+<div class="bg-canvas text-fg font-sans text-sm" style="min-height:2211px">
+  <div class="font-sans text-sm text-fg">
+    <div class="overflow-x-clip">
+      <div class="page screen bg-canvas">
+        <div class="relative flex flex-col max-md:overflow-x-auto">
+          <div
+            data-page-width="split"
+            class="flex flex-col [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]"
+          >
+            <div>
+              <header class="section flex flex-wrap items-center gap-6 px-4 py-6">
+                <div class="portrait portrait-lg">
+                  <div class="absolute inset-0">
+                    <span
+                      role="img"
+                      aria-label="캐릭터 이미지 없음"
+                      class="grid size-full place-items-center text-xs text-card-fg-muted"
+                      >—</span
+                    >
+                  </div>
+                </div>
+                <div class="flex min-w-0 grow basis-[240px] flex-col gap-2 max-sm:basis-0">
+                  <h1 class="screen-title">스킬 퍼쿨</h1>
+                  <div class="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                    <span class="badge min-w-[calc(4em+16px)] justify-center text-fg-muted bg-inset"
+                      >카인</span
+                    ><a
+                      class="link min-w-0 truncate font-semibold text-fg"
+                      href="/c/cain/story-dealer"
+                      >캐릭터1</a
+                    >
+                  </div>
+                  <div class="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                    <span class="text-fg-muted">이단심판관</span
+                    ><span class="num text-fg-subtle">Lv 115</span>
+                  </div>
+                </div>
+                <div
+                  class="flex min-w-0 flex-wrap items-end gap-x-12 gap-y-4 max-sm:basis-full max-sm:gap-x-6"
+                >
+                  <section aria-label="장비 점수" class="flex min-w-0 flex-col gap-2">
+                    <div class="flex items-center gap-2"><h2 class="stat-label">장비 점수</h2></div>
+                    <dl class="flex flex-wrap gap-x-8 gap-y-2 max-sm:gap-x-6">
+                      <div class="stat min-w-0 max-sm:[&amp;_.stat-value]:text-sm">
+                        <dt class="stat-label">현재</dt>
+                        <dd
+                          title="DFragon 계산값이라 게임 장비 점수와 조금 다를 수 있습니다."
+                          class="stat-value text-score-dealer "
+                        >
+                          1,741,052
+                        </dd>
+                      </div>
+                      <div class="stat min-w-0 max-sm:[&amp;_.stat-value]:text-sm">
+                        <dt class="stat-label">변경 후</dt>
+                        <dd
+                          title="DFragon 계산값이라 게임 장비 점수와 조금 다를 수 있습니다."
+                          class="stat-value text-score-dealer "
+                        >
+                          1,741,052
+                        </dd>
+                      </div>
+                      <div class="stat min-w-0 max-sm:[&amp;_.stat-value]:text-sm">
+                        <dt class="stat-label">차이</dt>
+                        <dd class="stat-value text-fg-muted">0</dd>
+                      </div>
+                    </dl>
+                  </section>
+                  <div class="stat min-w-0 max-sm:[&amp;_.stat-value]:text-sm">
+                    <span class="stat-label">명성</span
+                    ><span class="flex items-baseline gap-2"
+                      ><span class="stat-value text-game-fame">136,647</span></span
+                    >
+                  </div>
+                  <button disabled="" class="btn btn-secondary btn-sm">초기화</button>
+                </div>
+              </header>
+            </div>
+            <div
+              class="section grid grid-cols-[320px_minmax(0,1fr)] items-start py-0 max-md:grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)_400px]"
+            >
+              <aside
+                aria-label="무기"
+                class="min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
+              ></aside>
+              <div class="flex min-w-0 flex-col gap-4 border-l border-line max-md:border-l-0">
+                <div class="section-title justify-between gap-4 bg-surface">
+                  <div class="chip-segmented">
+                    <span
+                      aria-hidden="true"
+                      class="chip-segmented-thumb"
+                      style="visibility: visible; width: 50.9844px; left: 52.9844px;"
+                    ></span>
+                    <div
+                      data-orientation="horizontal"
+                      role="group"
+                      aria-label="보기"
+                      class="chip-group"
+                    >
+                      <button
+                        type="button"
+                        aria-disabled="false"
+                        tabindex="0"
+                        aria-pressed="false"
+                        class="chip"
+                      >
+                        장비
+                      </button><button
+                        type="button"
+                        data-pressed=""
+                        aria-disabled="false"
+                        tabindex="-1"
+                        aria-pressed="true"
+                        class="chip"
+                      >
+                        스킬
+                      </button>
+                    </div>
+                  </div>
+                  <div class="flex min-w-0 items-center gap-4">
+                    <span class="flex items-baseline gap-2 whitespace-nowrap"
+                      ><span class="text-sm text-fg-muted">남은 SP</span
+                      ><span class="num text-sm font-semibold text-fg">20</span
+                      ><span class="num text-sm text-fg-subtle">/ 19,320</span></span
+                    ><button class="btn btn-secondary btn-sm">초기화</button>
+                  </div>
+                </div>
+                <div class="p-4">
+                  <div class="max-w-full overflow-x-auto max-sm:-mx-4 max-sm:max-w-none">
+                    <div class="@container" style="min-width: 280px;">
+                      <div
+                        role="group"
+                        aria-label="스킬 창"
+                        class="relative shrink-0 rounded-control border-solid border-line bg-inset max-sm:rounded-none max-sm:border-x-transparent [--skill-label-width:26] [--skill-cell-height:42] [--skill-end-space:6] [--skill-scale:min(1,tan(atan2(100cqi,386px)))] [--skill-cell-width:calc((100cqi_-_(var(--skill-label-width)_+_var(--skill-end-space)_+_2)_*_var(--skill-scale)_*_1px)_/_11)] @min-[522px]:[--skill-label-width:36] @min-[522px]:[--skill-cell-height:48] @min-[522px]:[--skill-end-space:0] @min-[522px]:[--skill-scale:max(1,tan(atan2(100cqi,522px)))] @min-[522px]:[--skill-cell-width:calc(44px_*_var(--skill-scale))]"
+                        style="border-width: calc(1 * var(--skill-scale) * 1px); width: calc(calc((var(--skill-label-width) + var(--skill-end-space)) * var(--skill-scale) * 1px) + 11 * var(--skill-cell-width)); height: calc(17 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                      >
+                        <div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none "
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >공용</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(1 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(1 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >1</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(2 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(2 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >5</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(3 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(3 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >10</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(4 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(4 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >15</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(5 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(5 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >20</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(6 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(6 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >25</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(7 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(7 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >30</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(8 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(8 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >35</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(9 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(9 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >40</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(10 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(10 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >45</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(11 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(11 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >48</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(12 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(12 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >60</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(13 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(13 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >75</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(14 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(14 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >80</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(15 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(15 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >95</span
+                          >
+                        </div>
+                        <div>
+                          <div
+                            class="absolute inset-x-0 h-0"
+                            style="border-top: calc(1 * var(--skill-scale) * 1px) solid var(--color-line); top: calc(16 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                          ></div>
+                          <span
+                            class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                            style="width: calc(var(--skill-label-width) * var(--skill-scale) * 1px); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); font-size: calc(11 * var(--skill-scale) * 1px); line-height: calc(14 * var(--skill-scale) * 1px); top: calc(16 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                            >100</span
+                          >
+                        </div>
+                        <button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="기본기 숙련 115레벨"
+                          data-skill-id="174"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 1 * var(--skill-cell-width)); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -140px -196px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">115</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="퀵 스탠딩 1레벨"
+                          data-skill-id="190"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -224px -196px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="백스텝 1레벨"
+                          data-skill-id="169"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 3 * var(--skill-cell-width)); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -84px -196px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="백스텝 강화 1레벨"
+                          data-skill-id="170"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -112px -196px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="크리티컬 히트 0레벨"
+                          data-skill-id="186"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 5 * var(--skill-cell-width)); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -196px -196px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="도약 1레벨"
+                          data-skill-id="175"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 6 * var(--skill-cell-width)); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -168px -196px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="심판의 일격 46레벨"
+                          data-skill-id="45"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(7 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -252px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">46</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="성화 16레벨"
+                          data-skill-id="43"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 6 * var(--skill-cell-width)); top: calc(6 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -196px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-game-increase">16</span
+                            ><span class="font-semibold text-fg-subtle">+5</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="심판관의 전투술 1레벨"
+                          data-skill-id="37"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 0 * var(--skill-cell-width)); top: calc(4 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -28px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="라이징 슬래쉬 1레벨"
+                          data-skill-id="1"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(1 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: 0px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="강습 1레벨"
+                          data-skill-id="2"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(2 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -28px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">1</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="치유의 기도 0레벨"
+                          data-skill-id="3"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 9 * var(--skill-cell-width)); top: calc(1 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -56px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="무기 막기 1레벨"
+                          data-skill-id="5"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(3 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -84px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="큐어 0레벨"
+                          data-skill-id="6"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 9 * var(--skill-cell-width)); top: calc(3 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -112px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="홀리 스매쉬 1레벨"
+                          data-skill-id="7"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(1 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -140px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="무거운 죄업 0레벨"
+                          data-skill-id="8"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 8 * var(--skill-cell-width)); top: calc(3 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -168px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="넥 업 사이드 0레벨"
+                          data-skill-id="9"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(2 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -196px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="날벼락부 0레벨"
+                          data-skill-id="11"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 9 * var(--skill-cell-width)); top: calc(4 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -224px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="컷 인 대쉬 1레벨"
+                          data-skill-id="12"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 8 * var(--skill-cell-width)); top: calc(4 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -252px 0px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="플레게의 화염병 11레벨"
+                          data-skill-id="39"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 6 * var(--skill-cell-width)); top: calc(4 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -84px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">11</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="단죄의 십자가 0레벨"
+                          data-skill-id="40"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(4 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -112px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="징벌의 일격 1레벨"
+                          data-skill-id="41"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(5 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -140px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">1</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="플레게의 정수 37레벨"
+                          data-skill-id="42"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 6 * var(--skill-cell-width)); top: calc(5 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -168px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-game-increase">37</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="광적인 믿음 10레벨"
+                          data-skill-id="44"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(6 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -224px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">10</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="세례의 불길 43레벨"
+                          data-skill-id="46"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 6 * var(--skill-cell-width)); top: calc(8 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -280px -56px;"
+                            ></span><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -bottom-2 left-1/2 -ml-2 size-[17px]"
+                              src="./boards/ffe62b7353da.png"
+                            /></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">43</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="고결한 격노 0레벨"
+                          data-skill-id="48"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(9 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -336px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">0</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="참수 38레벨"
+                          data-skill-id="49"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(10 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -364px -56px;"
+                            ></span><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -bottom-2 left-1/2 -ml-2 size-[17px]"
+                              src="./boards/8cb1d43db5cb.png"
+                            /><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -top-[7px] -right-[7px] size-[18px]"
+                              src="./boards/b6bca15d7bf1.png"
+                            /></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">38</span
+                            ><span class="font-semibold text-fg-subtle">+4</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="즉결심판 43레벨"
+                          data-skill-id="47"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(8 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -308px -56px;"
+                            ></span><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -bottom-2 left-1/2 -ml-2 size-[17px]"
+                              src="./boards/ffe62b7353da.png"
+                            /><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -top-[7px] -right-[7px] size-[18px]"
+                              src="./boards/b6bca15d7bf1.png"
+                            /></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">43</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="배틀액스 마스터리 10레벨"
+                          data-skill-id="38"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 0 * var(--skill-cell-width)); top: calc(5 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -56px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">10</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="이단의 낙인 25레벨"
+                          data-skill-id="50"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(11 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -392px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">25</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="화형 14레벨"
+                          data-skill-id="51"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 5 * var(--skill-cell-width)); top: calc(11 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -420px -56px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">14</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="정화의 불꽃 1레벨"
+                          data-skill-id="53"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 6 * var(--skill-cell-width)); top: calc(9 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -28px -84px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="정수 뿌리기 1레벨"
+                          data-skill-id="88"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 6 * var(--skill-cell-width)); top: calc(7 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -28px -140px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="업화의 소용돌이 0레벨"
+                          data-skill-id="52"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(12 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: 0px -84px;"
+                            ></span></span
+                          ><span
+                            class="num select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                          ></span>
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="세큐리스 말레피카룸 16레벨"
+                          data-skill-id="94"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(13 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -196px -140px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">16</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="신벌 23레벨"
+                          data-skill-id="95"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 5 * var(--skill-cell-width)); top: calc(13 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -224px -140px;"
+                            ></span><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -bottom-2 left-1/2 -ml-2 size-[17px]"
+                              src="./boards/ffe62b7353da.png"
+                            /><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -top-[7px] -right-[7px] size-[18px]"
+                              src="./boards/b6bca15d7bf1.png"
+                            /></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">23</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="차륜형 21레벨"
+                          data-skill-id="96"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 2 * var(--skill-cell-width)); top: calc(14 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -252px -140px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">21</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="불지옥 7레벨"
+                          data-skill-id="97"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 5 * var(--skill-cell-width)); top: calc(14 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -280px -140px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">7</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="광염의 고해성사 9레벨"
+                          data-skill-id="116"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 5 * var(--skill-cell-width)); top: calc(15 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -364px -168px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-muted">9</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="무간업화 : 멸악참수 5레벨"
+                          data-skill-id="118"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 5 * var(--skill-cell-width)); top: calc(16 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -420px -168px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">5</span
+                            ><span class="font-semibold text-fg-subtle">+2</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="척결의 역십자 11레벨"
+                          data-skill-id="117"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 7 * var(--skill-cell-width)); top: calc(15 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -392px -168px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-game-decrease">11</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="방어구 마스터리 1레벨"
+                          data-skill-id="511"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 0 * var(--skill-cell-width)); top: calc(1 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: 0px -308px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="성염의 쇄도 46레벨"
+                          data-skill-id="282"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 4 * var(--skill-cell-width)); top: calc(7 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -168px -224px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">46</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="역죄단멸 26레벨"
+                          data-skill-id="283"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-pointer"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 3 * var(--skill-cell-width)); top: calc(13 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -196px -224px;"
+                            ></span><img
+                              alt=""
+                              draggable="false"
+                              class="absolute -bottom-2 left-1/2 -ml-2 size-[17px]"
+                              src="./boards/ffe62b7353da.png"
+                            /></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-bold text-fg">26</span
+                            ><span class="font-semibold text-fg-subtle">+3</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="스킬 체인 1레벨"
+                          data-skill-id="452"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 8 * var(--skill-cell-width)); top: calc(0 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat "
+                              style="background-position: -392px -280px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">1</span></span
+                          >
+                        </button><button
+                          type="button"
+                          aria-pressed="false"
+                          aria-label="법력 해제 0레벨"
+                          data-skill-id="320"
+                          class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit cursor-default"
+                          style="width: var(--skill-cell-width); height: calc(var(--skill-cell-height) * var(--skill-scale) * 1px); gap: calc(4 * var(--skill-scale) * 1px); left: calc(calc(var(--skill-label-width) * var(--skill-scale) * 1px) + 10 * var(--skill-cell-width)); top: calc(1 * var(--skill-cell-height) * var(--skill-scale) * 1px);"
+                        >
+                          <span
+                            class="relative block select-none "
+                            style="zoom: var(--skill-scale);"
+                            ><span
+                              aria-hidden="true"
+                              class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                              style="background-position: -336px -280px;"
+                            ></span></span
+                          ><span
+                            class="num whitespace-nowrap select-none"
+                            style="height: calc(10 * var(--skill-scale) * 1px); font-size: calc(10 * var(--skill-scale) * 1px); line-height: calc(10 * var(--skill-scale) * 1px);"
+                            ><span class="font-semibold text-fg-subtle">0</span></span
+                          >
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                class="min-w-0 border-t border-line md:col-start-2 md:border-l xl:sticky xl:top-[var(--summary-height)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--summary-height))] xl:overflow-y-auto xl:border-t-0"
+              >
+                <section aria-labelledby="_r_5_" class="min-w-0">
+                  <div class="section-title justify-between bg-surface">
+                    <h2 id="_r_5_">스킬 퍼쿨</h2>
+                    <div class="flex min-w-0 items-center gap-2">
+                      <span class="truncate text-sm text-fg-muted">배틀액스</span>
+                    </div>
+                  </div>
+                  <div class="table-scroll">
+                    <table class="table table-fixed">
+                      <colgroup>
+                        <col />
+                        <col class="w-[88px]" />
+                        <col class="w-[88px]" />
+                        <col class="w-[72px]" />
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th scope="col">스킬</th>
+                          <th scope="col" aria-sort="descending" class="table-num">
+                            <button
+                              type="button"
+                              class="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+                            >
+                              <span class="inline-flex items-center gap-1 text-fg"
+                                >퍼쿨<svg
+                                  viewBox="0 0 24 24"
+                                  width="1em"
+                                  height="1em"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="1"
+                                  stroke-linecap="square"
+                                  stroke-linejoin="miter"
+                                  aria-hidden="true"
+                                  focusable="false"
+                                  class="size-icon-sm"
+                                >
+                                  <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                                </svg></span
+                              >
+                            </button>
+                          </th>
+                          <th scope="col" class="table-num">
+                            <button
+                              type="button"
+                              class="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+                            >
+                              변화
+                            </button>
+                          </th>
+                          <th scope="col" class="table-num">
+                            <button
+                              type="button"
+                              class="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+                            >
+                              SP 효율
+                            </button>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="참수"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -364px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">참수</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 42</span
+                                  ><span class="num">21.3초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-game-increase">828,548</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num ">436.1</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="차륜형"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -252px -140px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">차륜형</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 24</span
+                                  ><span class="num">14.2초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-game-increase">784,905</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num ">415.3</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="역죄단멸"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -196px -224px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">역죄단멸</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 29</span
+                                  ><span class="num">14.2초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-game-increase">703,125</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num ">386.3</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="성화"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -196px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">성화</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num"
+                                    >Lv 15 → <span class="text-game-increase">21</span></span
+                                  ><span class="num">2.1초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-game-increase">572,262</td>
+                          <td class="table-num text-fg-success">+18.0%</td>
+                          <td class="table-num text-game-increase">1,192.2</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="성염의 쇄도"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -168px -224px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">성염의 쇄도</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 49</span
+                                  ><span class="num">2.5초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">509,795</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num ">369.4</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="심판의 일격"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -252px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">심판의 일격</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 49</span
+                                  ><span class="num">3.2초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">509,443</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num ">369.2</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="신벌"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -224px -140px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">신벌</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 26</span
+                                  ><span class="num">12.6초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">488,092</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-fg-subtle">265.3</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="즉결심판"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -308px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">즉결심판</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 46</span
+                                  ><span class="num">6.3초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">485,693</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num ">282.4</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="세례의 불길"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -280px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">세례의 불길</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 46</span
+                                  ><span class="num">2.4초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">461,154</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-fg-subtle">268.1</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="플레게의 정수"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -168px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">플레게의 정수</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num"
+                                    >Lv 37 → <span class="text-game-increase">40</span></span
+                                  ><span class="num">2.4초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">441,687</td>
+                          <td class="table-num text-fg-success">+9.0%</td>
+                          <td class="table-num ">596.9</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="척결의 역십자"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -392px -168px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">척결의 역십자</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num"
+                                    >Lv 16 → <span class="text-game-decrease">14</span></span
+                                  ><span class="num">18.9초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">379,110</td>
+                          <td class="table-num text-fg-danger">-6.0%</td>
+                          <td class="table-num ">344.6</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="정화의 불꽃"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -28px -84px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">정화의 불꽃</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 1</span><span class="num">6.3초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">103,734</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-game-increase">2,305.2</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="징벌의 일격"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -140px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">징벌의 일격</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 4</span><span class="num">2.5초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">91,685</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-game-increase">4,584.3</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="무간업화 : 멸악참수"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -420px -168px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">무간업화 : 멸악참수</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 7</span
+                                  ><span class="num">270.0초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num ">83,784</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-fg-subtle">139.6</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="플레게의 화염병"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -84px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">플레게의 화염병</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 4</span><span class="num">1.9초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-fg-subtle">81,156</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-fg-subtle">-</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="불지옥"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -280px -140px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">불지옥</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 10</span
+                                  ><span class="num">170.0초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-fg-subtle">62,993</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-fg-subtle">-</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="강습"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -28px 0px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">강습</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 4</span><span class="num">1.3초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-fg-subtle">57,699</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-fg-subtle">-</td>
+                        </tr>
+                        <tr>
+                          <td class="py-0">
+                            <div class="flex min-w-0 items-center gap-3">
+                              <span class="shrink-0"
+                                ><span
+                                  role="img"
+                                  aria-label="화형"
+                                  class="sk block size-game-icon bg-no-repeat "
+                                  style="background-position: -420px -56px;"
+                                ></span></span
+                              ><span class="flex min-w-0 flex-col gap-1"
+                                ><span class="min-w-0 truncate">화형</span
+                                ><span
+                                  class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle"
+                                  ><span class="num">Lv 17</span
+                                  ><span class="num">135.0초</span></span
+                                ></span
+                              >
+                            </div>
+                          </td>
+                          <td class="table-num text-fg-subtle">56,374</td>
+                          <td class="table-num text-fg-muted">0.0%</td>
+                          <td class="table-num text-fg-subtle">-</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="px-4 py-2 text-2xs text-fg-subtle"></div>
+  </div>
+</div>

@@ -1,0 +1,2070 @@
+<style>
+.jobs {
+  background-image: url(./ranking-jobs/jobs.webp);
+}
+.grows {
+  background-image: url(./ranking-jobs/grows.webp);
+}
+.sk {
+  background-image: url(./boards/skills-swordman.png);
+}
+</style>
+<div class="bg-canvas text-fg font-sans text-sm" style="min-height:1693px">
+  <div class="flex flex-col gap-16 px-16 pt-16 pb-16">
+    <section class="flex flex-col gap-4 border-t border-line-strong pt-6">
+      <h2 class="m-0 flex items-baseline gap-3 text-base font-bold">
+        <span class="num text-fg-subtle">01</span>직업 통계
+      </h2>
+      <div class="grid grid-cols-1 gap-8 items-start">
+        <div class="min-w-0 overflow-hidden border border-line bg-canvas">
+          <div class="font-sans text-sm text-fg">
+            <div class="overflow-x-clip">
+              <div class="page screen bg-canvas">
+                <div class="relative flex flex-col max-md:overflow-x-auto">
+                  <div class="flex flex-col">
+                    <nav aria-label="통계 종류" class="tabs px-1">
+                      <a class="tab no-underline focus-ring-inset" href="/stats/sets">세트</a
+                      ><a
+                        class="tab no-underline focus-ring-inset"
+                        href="/stats/jobs"
+                        aria-current="page"
+                        >직업</a
+                      ><a class="tab no-underline focus-ring-inset" href="/stats">명성</a
+                      ><a class="tab no-underline focus-ring-inset" href="/clears">클리어</a>
+                    </nav>
+                    <div
+                      class="section flex flex-col gap-3 px-4 max-sm:[&amp;_:is(.chip,.select,.btn,.field-box)]:h-6 max-sm:[&amp;_:is(.chip,.select,.btn)]:px-2 max-sm:[&amp;_:is(.chip,.select,.btn,.field-input)]:text-xs"
+                    >
+                      <div class="flex items-start gap-4 max-sm:flex-col max-sm:gap-1">
+                        <h2
+                          class="label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto"
+                        >
+                          직업
+                        </h2>
+                        <div class="max-md:hidden">
+                          <div
+                            data-orientation="horizontal"
+                            role="group"
+                            aria-labelledby="_r_v_"
+                            class="image-chip-group"
+                          >
+                            <button
+                              type="button"
+                              data-pressed=""
+                              aria-disabled="false"
+                              tabindex="0"
+                              aria-pressed="true"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px 0px;"
+                            >
+                              <span class="image-chip-name">귀검사(남)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -50px;"
+                            >
+                              <span class="image-chip-name">귀검사(여)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -100px;"
+                            >
+                              <span class="image-chip-name">격투가(남)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -150px;"
+                            >
+                              <span class="image-chip-name">격투가(여)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -200px;"
+                            >
+                              <span class="image-chip-name">거너(남)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -250px;"
+                            >
+                              <span class="image-chip-name">거너(여)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -300px;"
+                            >
+                              <span class="image-chip-name">마법사(남)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -350px;"
+                            >
+                              <span class="image-chip-name">마법사(여)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -400px;"
+                            >
+                              <span class="image-chip-name">프리스트(남)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -450px;"
+                            >
+                              <span class="image-chip-name">프리스트(여)</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -500px;"
+                            >
+                              <span class="image-chip-name">도적</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -550px;"
+                            >
+                              <span class="image-chip-name">나이트</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -600px;"
+                            >
+                              <span class="image-chip-name">마창사</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -650px;"
+                            >
+                              <span class="image-chip-name">총검사</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -700px;"
+                            >
+                              <span class="image-chip-name">아처</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -800px;"
+                            >
+                              <span class="image-chip-name">다크나이트</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -850px;"
+                            >
+                              <span class="image-chip-name">크리에이터</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="jobs image-chip"
+                              style="background-size: 125px auto; background-position: -7.5px -750px;"
+                            >
+                              <span class="image-chip-name">제국기사</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="md:hidden">
+                          <button
+                            type="button"
+                            tabindex="0"
+                            id="base-ui-_r_1j_"
+                            role="combobox"
+                            aria-expanded="false"
+                            aria-haspopup="listbox"
+                            aria-label="직업"
+                            class="select select-sm"
+                          >
+                            <span class="select-value">귀검사(남)</span
+                            ><span aria-hidden="true" class="select-icon"
+                              ><svg
+                                viewBox="0 0 24 24"
+                                width="1em"
+                                height="1em"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1"
+                                stroke-linecap="square"
+                                stroke-linejoin="miter"
+                                aria-hidden="true"
+                                focusable="false"
+                              >
+                                <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                              </svg></span
+                            >
+                          </button><input
+                            id="base-ui-_r_1j_-hidden-input"
+                            tabindex="-1"
+                            aria-hidden="true"
+                            value="41f1cdc2ff58bb5fdc287be0db2a8df3"
+                            style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"
+                          />
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-4 max-sm:flex-col max-sm:gap-1">
+                        <h2
+                          class="label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto"
+                        >
+                          전직
+                        </h2>
+                        <div class="max-md:hidden">
+                          <div
+                            data-orientation="horizontal"
+                            role="group"
+                            aria-labelledby="_r_10_"
+                            class="image-chip-group"
+                          >
+                            <button
+                              type="button"
+                              data-pressed=""
+                              aria-disabled="false"
+                              tabindex="0"
+                              aria-pressed="true"
+                              data-image=""
+                              class="grows image-chip"
+                              style="background-size: 839px auto; background-position: 0px 0px;"
+                            >
+                              <span class="image-chip-name">웨펀마스터</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="grows image-chip"
+                              style="background-size: 839px auto; background-position: -145px 0px;"
+                            >
+                              <span class="image-chip-name">소울브링어</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="grows image-chip"
+                              style="background-size: 839px auto; background-position: -290px 0px;"
+                            >
+                              <span class="image-chip-name">버서커</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="grows image-chip"
+                              style="background-size: 839px auto; background-position: -435px 0px;"
+                            >
+                              <span class="image-chip-name">아수라</span>
+                            </button><button
+                              type="button"
+                              aria-disabled="false"
+                              tabindex="-1"
+                              aria-pressed="false"
+                              data-image=""
+                              class="grows image-chip"
+                              style="background-size: 839px auto; background-position: -580px 0px;"
+                            >
+                              <span class="image-chip-name">검귀</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="md:hidden">
+                          <button
+                            type="button"
+                            tabindex="0"
+                            id="base-ui-_r_1r_"
+                            role="combobox"
+                            aria-expanded="false"
+                            aria-haspopup="listbox"
+                            aria-label="전직"
+                            class="select select-sm"
+                          >
+                            <span class="select-value">웨펀마스터</span
+                            ><span aria-hidden="true" class="select-icon"
+                              ><svg
+                                viewBox="0 0 24 24"
+                                width="1em"
+                                height="1em"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1"
+                                stroke-linecap="square"
+                                stroke-linejoin="miter"
+                                aria-hidden="true"
+                                focusable="false"
+                              >
+                                <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                              </svg></span
+                            >
+                          </button><input
+                            id="base-ui-_r_1r_-hidden-input"
+                            tabindex="-1"
+                            aria-hidden="true"
+                            value="37495b941da3b1661bc900e68ef3b2c6/"
+                            style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"
+                          />
+                        </div>
+                      </div>
+                      <div
+                        role="group"
+                        aria-labelledby="_r_22_"
+                        class="flex items-start gap-4 max-sm:flex-col max-sm:gap-1"
+                      >
+                        <h2
+                          class="label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto"
+                        >
+                          표본
+                        </h2>
+                        <div
+                          data-orientation="horizontal"
+                          role="group"
+                          aria-label="표본"
+                          class="chip-group"
+                        >
+                          <button
+                            type="button"
+                            data-pressed=""
+                            aria-disabled="false"
+                            tabindex="0"
+                            aria-pressed="true"
+                            class="chip"
+                          >
+                            전체
+                          </button><button
+                            type="button"
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="false"
+                            class="chip"
+                          >
+                            상위 500명
+                          </button><button
+                            type="button"
+                            aria-disabled="false"
+                            tabindex="-1"
+                            aria-pressed="false"
+                            class="chip"
+                          >
+                            명성 117,014 이상
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="@container">
+                      <div
+                        style="grid-template-columns:minmax(max-content,1fr) 420px"
+                        class="grid grid-cols-[minmax(max-content,1fr)_340px] divide-x divide-line text-sm @max-[56rem]:grid-cols-1 @max-[56rem]:divide-x-0 @max-[56rem]:divide-y @max-[56rem]:overflow-x-auto"
+                      >
+                        <div class="p-4">
+                          <div class="max-w-full overflow-x-auto">
+                            <div class="@container" style="min-width: 522px;">
+                              <div
+                                role="group"
+                                aria-label="스킬 창"
+                                class="relative shrink-0 rounded-control border-solid border-line bg-inset"
+                                style="border-width: calc(1px * max(1, tan(atan2(100cqi, 522px)))); width: calc(520px * max(1, tan(atan2(100cqi, 522px)))); height: calc(192px * max(1, tan(atan2(100cqi, 522px))));"
+                              >
+                                <div>
+                                  <span
+                                    class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none "
+                                    style="width: calc(36px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(11px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(14px * max(1, tan(atan2(100cqi, 522px)))); top: calc(0px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >공용</span
+                                  >
+                                </div>
+                                <div>
+                                  <div
+                                    class="absolute inset-x-0 h-0"
+                                    style="border-top: calc(1 * (max(1, tan(atan2(100cqi, 522px))) * 1px)) solid var(--color-line); top: calc(48px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ></div>
+                                  <span
+                                    class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                                    style="width: calc(36px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(11px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(14px * max(1, tan(atan2(100cqi, 522px)))); top: calc(48px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >15</span
+                                  >
+                                </div>
+                                <div>
+                                  <div
+                                    class="absolute inset-x-0 h-0"
+                                    style="border-top: calc(1 * (max(1, tan(atan2(100cqi, 522px))) * 1px)) solid var(--color-line); top: calc(96px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ></div>
+                                  <span
+                                    class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                                    style="width: calc(36px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(11px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(14px * max(1, tan(atan2(100cqi, 522px)))); top: calc(96px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >25</span
+                                  >
+                                </div>
+                                <div>
+                                  <div
+                                    class="absolute inset-x-0 h-0"
+                                    style="border-top: calc(1 * (max(1, tan(atan2(100cqi, 522px))) * 1px)) solid var(--color-line); top: calc(144px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ></div>
+                                  <span
+                                    class="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
+                                    style="width: calc(36px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(11px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(14px * max(1, tan(atan2(100cqi, 522px)))); top: calc(144px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >35</span
+                                  >
+                                </div>
+                                <span
+                                  data-skill-id="11"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(36px * max(1, tan(atan2(100cqi, 522px)))); top: calc(0px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="백스텝 강화"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -280px -140px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >1</span
+                                  ></span
+                                ><span
+                                  data-skill-id="12"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(80px * max(1, tan(atan2(100cqi, 522px)))); top: calc(0px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="크리티컬 히트"
+                                      class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                                      style="background-position: -364px -140px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ></span></span
+                                ><span
+                                  data-skill-id="13"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(124px * max(1, tan(atan2(100cqi, 522px)))); top: calc(0px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="도약"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -336px -140px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >1</span
+                                  ></span
+                                ><span
+                                  data-skill-id="14"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(36px * max(1, tan(atan2(100cqi, 522px)))); top: calc(48px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: 0px -140px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >10</span
+                                  ></span
+                                ><span
+                                  data-skill-id="15"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(80px * max(1, tan(atan2(100cqi, 522px)))); top: calc(48px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 충"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -28px -140px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >30</span
+                                  ></span
+                                ><span
+                                  data-skill-id="16"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(124px * max(1, tan(atan2(100cqi, 522px)))); top: calc(48px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 쾌"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -56px -140px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >30</span
+                                  ></span
+                                ><span
+                                  data-skill-id="17"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(168px * max(1, tan(atan2(100cqi, 522px)))); top: calc(48px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 승"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -84px -140px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >30</span
+                                  ></span
+                                ><span
+                                  data-skill-id="1"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(36px * max(1, tan(atan2(100cqi, 522px)))); top: calc(96px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected"
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="발도"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -224px 0px;"
+                                    ></span><img
+                                      alt=""
+                                      draggable="false"
+                                      class="absolute -bottom-2 left-1/2 -ml-2 size-[17px]"
+                                      src="./boards/ffe62b7353da.png"
+                                    /></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >20</span
+                                  ></span
+                                ><span
+                                  data-skill-id="18"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(80px * max(1, tan(atan2(100cqi, 522px)))); top: calc(96px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected"
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="차지 크래시"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -196px -84px;"
+                                    ></span><img
+                                      alt=""
+                                      draggable="false"
+                                      class="absolute -top-[7px] -right-[7px] size-[18px]"
+                                      src="./boards/4e92cb625f55.png"
+                                    /></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >20</span
+                                  ></span
+                                ><span
+                                  data-skill-id="2"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(36px * max(1, tan(atan2(100cqi, 522px)))); top: calc(144px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="맹룡단공참"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -224px -84px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                    >20</span
+                                  ></span
+                                ><span
+                                  data-skill-id="3"
+                                  class="absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit"
+                                  data-base-ui-tooltip-trigger=""
+                                  style="width: calc(44px * max(1, tan(atan2(100cqi, 522px)))); height: calc(48px * max(1, tan(atan2(100cqi, 522px)))); gap: calc(4px * max(1, tan(atan2(100cqi, 522px)))); left: calc(80px * max(1, tan(atan2(100cqi, 522px)))); top: calc(144px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ><span
+                                    class="relative block select-none "
+                                    style="zoom: max(1, tan(atan2(100cqi, 522px)));"
+                                    ><span
+                                      role="img"
+                                      aria-label="환영검무"
+                                      class="sk block size-game-icon bg-no-repeat opacity-30 grayscale"
+                                      style="background-position: -252px -84px;"
+                                    ></span></span
+                                  ><span
+                                    class="num font-semibold whitespace-nowrap text-fg-muted select-none"
+                                    style="height: calc(10px * max(1, tan(atan2(100cqi, 522px)))); font-size: calc(10px * max(1, tan(atan2(100cqi, 522px)))); line-height: calc(10px * max(1, tan(atan2(100cqi, 522px))));"
+                                  ></span></span
+                                >
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="min-w-0">
+                          <section aria-label="가장 많이 사용하는 조합" class="section min-w-0">
+                            <h2 class="section-title">가장 많이 사용하는 조합</h2>
+                            <div class="relative">
+                              <ul
+                                class="m-0 list-none p-4"
+                                style="--bar-name-width: 90px; --bar-value-width: 36px;"
+                              >
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;equipmentSetId=7f788a703a87d783079b41d0fe6448c9&amp;oathSetId=16203"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            >황금향 + 황금향</span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 100%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-3 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >9.7%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;equipmentSetId=11f7d203a05ea6f13300c0facb39f11e&amp;oathSetId=16205"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            >칠흑 + 칠흑</span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 91.75270618234545%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-3 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >8.9%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;equipmentSetId=4ee7bd5912cda6e2a24c1f36d5202b46&amp;oathSetId=16202"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            >페어리 + 페어리</span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 78.35054123646908%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-3 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >7.6%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;equipmentSetId=93e7825053bdec4e0f4c12837cf4f57e&amp;oathSetId=16210"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            >여우 + 여우</span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 63.918402039948994%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-3 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >6.2%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;equipmentSetId=b92ca7784123b5fea9cea40144925194&amp;oathSetId=16204"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            >용투장 + 용투장</span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 59.79350516237093%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-3 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >5.8%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                              </ul>
+                            </div>
+                          </section>
+                          <section aria-label="무기" class="section min-w-0">
+                            <h2 class="section-title">무기</h2>
+                            <div class="relative">
+                              <ul
+                                class="m-0 list-none p-4"
+                                style="--bar-name-width: 176px; --bar-value-width: 43px;"
+                              >
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;itemIds=story-weapon-1"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            ><span
+                                              class="inline-flex max-w-full items-center gap-2 align-middle"
+                                              data-base-ui-tooltip-trigger=""
+                                              ><span
+                                                aria-hidden="true"
+                                                class="box-border block shrink-0 rounded-badge border border-current bg-inset object-contain size-[24px] text-line-strong"
+                                              ></span><span class="truncate"
+                                                >요도 : 날뛰는 흑혈</span
+                                              ></span
+                                            ></span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 100%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-2 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >14.8%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;itemIds=story-weapon-2"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            ><span
+                                              class="inline-flex max-w-full items-center gap-2 align-middle"
+                                              data-base-ui-tooltip-trigger=""
+                                              ><span
+                                                aria-hidden="true"
+                                                class="box-border block shrink-0 rounded-badge border border-current bg-inset object-contain size-[24px] text-line-strong"
+                                              ></span><span class="truncate"
+                                                >재앙의 송곳니</span
+                                              ></span
+                                            ></span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 41.21608336610303%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-2 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >6.1%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;itemIds=story-weapon-3"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            ><span
+                                              class="inline-flex max-w-full items-center gap-2 align-middle"
+                                              data-base-ui-tooltip-trigger=""
+                                              ><span
+                                                aria-hidden="true"
+                                                class="box-border block shrink-0 rounded-badge border border-current bg-inset object-contain size-[24px] text-line-strong"
+                                              ></span><span class="truncate"
+                                                >구속된 공작의 아귀</span
+                                              ></span
+                                            ></span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 38.51422204745052%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-2 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >5.7%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;itemIds=story-weapon-4"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            ><span
+                                              class="inline-flex max-w-full items-center gap-2 align-middle"
+                                              data-base-ui-tooltip-trigger=""
+                                              ><span
+                                                aria-hidden="true"
+                                                class="box-border block shrink-0 rounded-badge border border-current bg-inset object-contain size-[24px] text-line-strong"
+                                              ></span><span class="truncate"
+                                                >칠흑의 저주</span
+                                              ></span
+                                            ></span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 35.13566653558789%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-2 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >5.2%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                                <li data-chart-item="">
+                                  <div class="flex items-center gap-1">
+                                    <div class="min-w-0 grow">
+                                      <a
+                                        class="-mx-2 grid items-center gap-x-1 px-2 grid-cols-[minmax(0,1fr)_16px] text-fg no-underline focus-ring-inset hover:bg-surface"
+                                        href="/rankings?jobId=41f1cdc2ff58bb5fdc287be0db2a8df3&amp;itemIds=story-weapon-5"
+                                        ><span
+                                          class="grid items-center gap-x-3 grid-cols-[min(var(--bar-name-width,120px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)] max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)] h-[28px] text-sm"
+                                          ><span data-chart-name="" class="truncate " style=""
+                                            ><span
+                                              class="inline-flex max-w-full items-center gap-2 align-middle"
+                                              data-base-ui-tooltip-trigger=""
+                                              ><span
+                                                aria-hidden="true"
+                                                class="box-border block shrink-0 rounded-badge border border-current bg-inset object-contain size-[24px] text-line-strong"
+                                              ></span><span class="truncate"
+                                                >끝없는 분노의 지팡이</span
+                                              ></span
+                                            ></span
+                                          ><span
+                                            class="relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-[''] h-[6px] max-md:hidden"
+                                            ><span
+                                              data-chart-mark=""
+                                              class="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
+                                              style="--bar-width: 33.108860925416174%;"
+                                              ><span
+                                                class="absolute inset-0 transition-opacity rounded-[3px] bg-chart-2 "
+                                              ></span></span
+                                            ></span
+                                          ><span
+                                            data-chart-value=""
+                                            class="text-right num  "
+                                            style=""
+                                            >4.9%</span
+                                          ></span
+                                        ><svg
+                                          viewBox="0 0 24 24"
+                                          width="1em"
+                                          height="1em"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          stroke-width="1"
+                                          stroke-linecap="square"
+                                          stroke-linejoin="miter"
+                                          aria-hidden="true"
+                                          focusable="false"
+                                          class="size-icon-sm text-fg-subtle"
+                                        >
+                                          <path
+                                            vector-effect="non-scaling-stroke"
+                                            d="m9 18 6-6-6-6"
+                                          ></path>
+                                        </svg></a
+                                      >
+                                    </div>
+                                  </div>
+                                  <div></div>
+                                </li>
+                              </ul>
+                            </div>
+                          </section>
+                          <section aria-label="스킬 체인">
+                            <h2 class="section-title">스킬 체인</h2>
+                            <ol class="m-0 list-none p-0">
+                              <li
+                                class="box-border flex min-h-[56px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="flex items-center gap-1"
+                                  ><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 쾌"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -56px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 승"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -84px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 충"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -28px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border border-line-strong bg-inset"
+                                  ></span></span
+                                ><span class="ml-auto num">32.4%</span>
+                              </li>
+                              <li
+                                class="box-border flex min-h-[56px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="flex items-center gap-1"
+                                  ><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 쾌"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -56px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 승"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -84px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 충"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -28px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="차지 크래시"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -196px -84px;"
+                                    ></span></span
+                                  ></span
+                                ><span class="ml-auto num">11.6%</span>
+                              </li>
+                              <li
+                                class="box-border flex min-h-[56px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="flex items-center gap-1"
+                                  ><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: 0px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 쾌"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -56px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 승"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -84px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 충"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -28px -140px;"
+                                    ></span></span
+                                  ></span
+                                ><span class="ml-auto num">4.2%</span>
+                              </li>
+                              <li
+                                class="box-border flex min-h-[56px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="flex items-center gap-1"
+                                  ><span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border border-line-strong bg-inset"
+                                  ></span><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 쾌"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -56px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 승"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -84px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 충"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -28px -140px;"
+                                    ></span></span
+                                  ></span
+                                ><span class="ml-auto num">2.4%</span>
+                              </li>
+                              <li
+                                class="box-border flex min-h-[56px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="flex items-center gap-1"
+                                  ><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 승"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -84px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 충"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -28px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span class="relative size-game-icon shrink-0 select-none"
+                                    ><span
+                                      role="img"
+                                      aria-label="류심 쾌"
+                                      class="sk block size-game-icon bg-no-repeat "
+                                      style="background-position: -56px -140px;"
+                                    ></span></span
+                                  ><svg
+                                    viewBox="0 0 24 24"
+                                    width="1em"
+                                    height="1em"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1"
+                                    stroke-linecap="square"
+                                    stroke-linejoin="miter"
+                                    aria-hidden="true"
+                                    focusable="false"
+                                    class="size-icon-sm shrink-0 text-fg-subtle"
+                                  >
+                                    <path
+                                      vector-effect="non-scaling-stroke"
+                                      d="m9 18 6-6-6-6"
+                                    ></path>
+                                  </svg><span
+                                    aria-hidden="true"
+                                    class="relative size-game-icon shrink-0 select-none box-border rounded-control border border-line-strong bg-inset"
+                                  ></span></span
+                                ><span class="ml-auto num">0.8%</span>
+                              </li>
+                            </ol>
+                          </section>
+                          <section aria-label="스킬 개화">
+                            <h2 class="section-title">스킬 개화</h2>
+                            <ol class="m-0 list-none p-0">
+                              <li
+                                class="box-border flex min-h-[48px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="relative size-game-icon shrink-0 select-none"
+                                  ><span
+                                    role="img"
+                                    aria-label="발도"
+                                    class="sk block size-game-icon bg-no-repeat "
+                                    style="background-position: -224px 0px;"
+                                  ></span></span
+                                ><span class="min-w-0 grow truncate">발도</span
+                                ><button
+                                  type="button"
+                                  class="flex shrink-0 items-center gap-1 cursor-default"
+                                  data-base-ui-tooltip-trigger=""
+                                >
+                                  <img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[17px] shrink-0"
+                                    src="./boards/ffe62b7353da.png"
+                                  /><span class="num w-[48px] text-right">55.6%</span>
+                                </button><button
+                                  type="button"
+                                  class="flex shrink-0 items-center gap-1 cursor-default"
+                                  data-base-ui-tooltip-trigger=""
+                                >
+                                  <img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[17px] shrink-0"
+                                    src="./boards/8cb1d43db5cb.png"
+                                  /><span class="num w-[48px] text-right">27.8%</span>
+                                </button>
+                              </li>
+                              <li
+                                class="box-border flex min-h-[48px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="relative size-game-icon shrink-0 select-none"
+                                  ><span
+                                    role="img"
+                                    aria-label="맹룡단공참"
+                                    class="sk block size-game-icon bg-no-repeat "
+                                    style="background-position: -224px -84px;"
+                                  ></span></span
+                                ><span class="min-w-0 grow truncate">맹룡단공참</span
+                                ><button
+                                  type="button"
+                                  class="flex shrink-0 items-center gap-1 cursor-default"
+                                  data-base-ui-tooltip-trigger=""
+                                >
+                                  <img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[17px] shrink-0"
+                                    src="./boards/ffe62b7353da.png"
+                                  /><span class="num w-[48px] text-right">46.7%</span>
+                                </button><button
+                                  type="button"
+                                  class="flex shrink-0 items-center gap-1 cursor-default"
+                                  data-base-ui-tooltip-trigger=""
+                                >
+                                  <img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[17px] shrink-0"
+                                    src="./boards/8cb1d43db5cb.png"
+                                  /><span class="num w-[48px] text-right">43.3%</span>
+                                </button>
+                              </li>
+                            </ol>
+                          </section>
+                          <section aria-label="스킬 강화">
+                            <h2 class="section-title">스킬 강화</h2>
+                            <ol class="m-0 list-none p-0">
+                              <li
+                                class="box-border flex min-h-[48px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="relative size-game-icon shrink-0 select-none"
+                                  ><span
+                                    role="img"
+                                    aria-label="차지 크래시"
+                                    class="sk block size-game-icon bg-no-repeat "
+                                    style="background-position: -196px -84px;"
+                                  ></span></span
+                                ><span class="min-w-0 grow truncate">차지 크래시</span
+                                ><span class="flex shrink-0 items-center gap-1"
+                                  ><img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[18px] shrink-0"
+                                    src="./boards/b6bca15d7bf1.png"
+                                  /><span class="num w-[48px] text-right">33.3%</span></span
+                                ><span class="flex shrink-0 items-center gap-1"
+                                  ><img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[18px] shrink-0"
+                                    src="./boards/4e92cb625f55.png"
+                                  /><span class="num w-[48px] text-right">53.3%</span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex min-h-[48px] items-center gap-3 border-b border-line px-4 py-2"
+                              >
+                                <span class="relative size-game-icon shrink-0 select-none"
+                                  ><span
+                                    role="img"
+                                    aria-label="맹룡단공참"
+                                    class="sk block size-game-icon bg-no-repeat "
+                                    style="background-position: -224px -84px;"
+                                  ></span></span
+                                ><span class="min-w-0 grow truncate">맹룡단공참</span
+                                ><span class="flex shrink-0 items-center gap-1"
+                                  ><img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[18px] shrink-0"
+                                    src="./boards/b6bca15d7bf1.png"
+                                  /><span class="num w-[48px] text-right">46.7%</span></span
+                                ><span class="flex shrink-0 items-center gap-1"
+                                  ><img
+                                    alt=""
+                                    draggable="false"
+                                    class="size-[18px] shrink-0"
+                                    src="./boards/4e92cb625f55.png"
+                                  /><span class="num w-[48px] text-right">43.3%</span></span
+                                >
+                              </li>
+                            </ol>
+                          </section>
+                          <section aria-label="묵언의 진의">
+                            <h2 class="section-title">묵언의 진의</h2>
+                            <div
+                              class="box-border flex items-center gap-3 border-b border-line px-4 py-2 text-2xs text-fg-muted"
+                              style="min-height:32px;gap:16px"
+                            >
+                              <span class="inline-flex items-center" style="gap:6px"
+                                ><span
+                                  aria-hidden="true"
+                                  style="width:8px;height:8px;border-radius:2px;background:var(--color-chart-1)"
+                                ></span
+                                >최종 데미지</span
+                              ><span class="inline-flex items-center" style="gap:6px"
+                                ><span
+                                  aria-hidden="true"
+                                  style="width:8px;height:8px;border-radius:2px;background:var(--color-chart-3)"
+                                ></span
+                                >쿨타임 감소</span
+                              ><span class="inline-flex items-center" style="gap:6px"
+                                ><span
+                                  aria-hidden="true"
+                                  style="width:8px;height:8px;border-radius:2px;background:var(--color-chart-5)"
+                                ></span
+                                >서약 포인트</span
+                              >
+                            </div>
+                            <ol class="m-0 list-none p-0">
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >첫 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="최종 데미지 62.4%"
+                                    style="width:62.4%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="쿨타임 감소 29.1%"
+                                    style="width:29.1%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="서약 포인트 8.5%"
+                                    style="width:8.5%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >두 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="최종 데미지 58.7%"
+                                    style="width:58.7%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="쿨타임 감소 33.6%"
+                                    style="width:33.6%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="서약 포인트 7.7%"
+                                    style="width:7.7%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >세 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="최종 데미지 44.2%"
+                                    style="width:44.2%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="쿨타임 감소 47.9%"
+                                    style="width:47.9%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="서약 포인트 7.9%"
+                                    style="width:7.9%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >네 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="최종 데미지 51.3%"
+                                    style="width:51.3%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="쿨타임 감소 40.2%"
+                                    style="width:40.2%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="서약 포인트 8.5%"
+                                    style="width:8.5%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                            </ol>
+                            <div
+                              class="box-border flex items-center gap-3 border-b border-line px-4 py-2 text-2xs text-fg-muted"
+                              style="min-height:32px;gap:16px"
+                            >
+                              <span class="inline-flex items-center" style="gap:6px"
+                                ><span
+                                  aria-hidden="true"
+                                  style="width:8px;height:8px;border-radius:2px;background:var(--color-chart-1)"
+                                ></span
+                                >이동속도</span
+                              ><span class="inline-flex items-center" style="gap:6px"
+                                ><span
+                                  aria-hidden="true"
+                                  style="width:8px;height:8px;border-radius:2px;background:var(--color-chart-3)"
+                                ></span
+                                >범위</span
+                              ><span class="inline-flex items-center" style="gap:6px"
+                                ><span
+                                  aria-hidden="true"
+                                  style="width:8px;height:8px;border-radius:2px;background:var(--color-chart-5)"
+                                ></span
+                                >방어력</span
+                              >
+                            </div>
+                            <ol class="m-0 list-none p-0">
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >다섯 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="이동속도 21.8%"
+                                    style="width:21.8%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="범위 64.5%"
+                                    style="width:64.5%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="방어력 13.7%"
+                                    style="width:13.7%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >여섯 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="이동속도 18.9%"
+                                    style="width:18.9%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="범위 69.0%"
+                                    style="width:69.0%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="방어력 12.1%"
+                                    style="width:12.1%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >일곱 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="이동속도 25.4%"
+                                    style="width:25.4%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="범위 60.3%"
+                                    style="width:60.3%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="방어력 14.3%"
+                                    style="width:14.3%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >여덟 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="이동속도 23.1%"
+                                    style="width:23.1%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="범위 58.8%"
+                                    style="width:58.8%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="방어력 18.1%"
+                                    style="width:18.1%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                              <li
+                                class="box-border flex items-center gap-3 border-b border-line px-4 py-2"
+                                style="min-height:40px"
+                              >
+                                <span class="shrink-0 truncate" style="width:104px"
+                                  >아홉 번째 진의</span
+                                ><span
+                                  class="flex grow overflow-hidden"
+                                  style="height:8px;border-radius:2px;gap:1px"
+                                  ><span
+                                    title="이동속도 19.6%"
+                                    style="width:19.6%;background:var(--color-chart-1)"
+                                  ></span><span
+                                    title="범위 66.7%"
+                                    style="width:66.7%;background:var(--color-chart-3)"
+                                  ></span><span
+                                    title="방어력 13.7%"
+                                    style="width:13.7%;background:var(--color-chart-5)"
+                                  ></span></span
+                                >
+                              </li>
+                            </ol>
+                          </section>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="px-4 py-2 text-2xs text-fg-subtle">
+              캐릭터 400, 마지막 업데이트
+              <time datetime="2026-11-24T15:00:29.502Z" title="11-25 00:00">4일 전</time>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
