@@ -54,6 +54,8 @@ import { formatResetDate, startOfResetWeek } from '@dfragon/server-core/domain/s
 const at = (time: string) => new Date(`${time}:00+09:00`)
 const NOW = at('2026-11-10T12:00')
 const LAST_WEEK = at('2026-11-05T06:00')
+// 이 파일의 수집 시각은 모두 각인된 악몽 두 번째 미션 출시(2026-12-03) 전이라 그 미션의 주는 생기지 않는다.
+const RELEASED_CONTENTS = CLEAR_CONTENTS.filter(({ releasedAt }) => releasedAt <= LAST_WEEK)
 const COLLECTED_AT = at('2026-11-12T07:00')
 const NIGHTMARE_TITLE_ID = '070577c19e70e3ea723bbc924b111a12'
 
@@ -344,7 +346,7 @@ const populationsOf = (state: ReturnType<typeof memoryClearStore>['state'], week
     .sort()
 
 const everyContent = (population: number, closed: boolean) =>
-  CLEAR_CONTENTS.map(({ id }) => `${id}/${population}/${closed}`).sort()
+  RELEASED_CONTENTS.map(({ id }) => `${id}/${population}/${closed}`).sort()
 
 test('한 번 돌면 수집 대상 캐릭터마다 code 201, 209, 210, 504로 끝난 지난주를 한 번씩 요청하고 집계 대상 기록만 클리어 집계에 저장한다', async () => {
   const { state, store } = memoryClearStore(
@@ -812,7 +814,7 @@ test('출시 첫 주와 마감하지 않은 지난주만 저장한 레이드는 
   ])
   assert.deepEqual(populationsOf(state, LAST_WEEK), everyContent(1, true))
 
-  for (const content of CLEAR_CONTENTS) {
+  for (const content of RELEASED_CONTENTS) {
     const releaseWeek = startOfResetWeek(content.releasedAt)
     const expected = [...weeksBefore(releaseWeek, LAST_WEEK), LAST_WEEK].map((week) =>
       formatResetDate(week)

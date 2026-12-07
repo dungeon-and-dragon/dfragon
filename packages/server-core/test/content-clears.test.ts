@@ -33,6 +33,7 @@ const boxRow = (itemId: string, itemName: string): TimelineRow => ({
   data: { itemId, itemName, itemRarity: '레전더리', channelName: '합성 채널', channelNo: 7 }
 })
 const NIGHTMARE_TITLE_ID = '070577c19e70e3ea723bbc924b111a12'
+const ASTAROTH_TITLE_ID = 'bfec5c6671e2a19abf406843adb18ef5'
 const michaela = (modeName: string, extra: Record<string, unknown> = {}) => ({
   raidName: '무너진 성자 미카엘라',
   modeName,
@@ -118,6 +119,10 @@ test('code 504이고 itemId가 칭호와 같은 기록만 챌린지 항목이다
   assert.equal(match?.content.kind, 'challenge')
   assert.equal(match?.content.name, '각인된 악몽 "죽음을 딛고 선 자"')
   assert.equal(match?.ratio, null)
+  assert.equal(
+    matchedName(boxRow(ASTAROTH_TITLE_ID, '검은 공포를 거둔 자')),
+    '각인된 악몽 "공포의 기사 아스타로스"'
+  )
   assert.equal(findContentClear(boxRow('fixture-item-box', '합성 상자 아이템')), undefined)
   assert.equal(
     findContentClear({ ...boxRow(NIGHTMARE_TITLE_ID, '황혼의 악연을 끊은 자'), code: 505 }),
@@ -150,7 +155,7 @@ test('저장할 클리어 기록은 클리어 시각이 든 초기화 주의 시
 test('종류마다 첫 출시일이 가장 늦은 묶음이 최신이다', () => {
   assert.deepEqual(
     toLatestContents().map(({ id }) => id),
-    ['michaela-normal', 'michaela-hard', 'engraved-nightmare-1']
+    ['michaela-normal', 'michaela-hard', 'engraved-nightmare-2']
   )
 })
 
@@ -175,7 +180,7 @@ test('더 늦게 출시한 항목을 더하면 그 종류의 최신이 바뀌고
 
   assert.deepEqual(
     toLatestContents([...CLEAR_CONTENTS, newRaid, lateDiregieMode]).map(({ id }) => id),
-    ['engraved-nightmare-1', 'synthetic-raid-normal']
+    ['engraved-nightmare-2', 'synthetic-raid-normal']
   )
   assert.equal(toLatestContentsMinFame([...CLEAR_CONTENTS, newRaid, lateDiregieMode]), 119_414)
 })
@@ -203,6 +208,7 @@ test('분모 기준 명성은 컨텐츠마다 그 입장 명성이고, 입장 �
       ['michaela-normal', 104_292],
       ['michaela-hard', 104_292],
       ['engraved-nightmare-1', 119_414],
+      ['engraved-nightmare-2', 119_414],
       ['legion-apocalypse', 73_993],
       ['legion-venus', 47_684]
     ]
