@@ -39,7 +39,7 @@ import {
   jobMetricTickOf,
   scoreKindChoices
 } from './clear-scores'
-import { clearContentsOf } from './clear-groups'
+import { clearContentsOf, listedContentsOf } from './clear-groups'
 
 const OVERVIEW_LAST_SINGLE_ADVENTURE_SIZE = 12
 const OVERVIEW_ADVENTURE_RANGE_STARTS = [13]
@@ -78,7 +78,7 @@ export function ClearOverviewScreen({
         </div>
       )
     case 'success': {
-      const contents = clearContentsOf(result.value)
+      const contents = listedContentsOf(clearContentsOf(result.value))
       const weeks = overviewWeeks(contents)
       const selected = weeks.at(-1)
       if (selected === undefined) {
