@@ -415,7 +415,7 @@ export function skillEvolutionBranchesOf(
   return evolutionBranchesOf(skill)
 }
 
-export function skillUpgradeBoardOf(
+export function skillUpgradeCandidatesOf(
   catalog: SkillWindowCatalog,
   character: SkillCharacter,
   style: SkillStyle
@@ -444,14 +444,27 @@ export function skillUpgradeBoardOf(
       return []
     }
     const enhancement = upgradeSkillOf(tree.job, learnableSkill, enhancementByName, levelByName)
-    if (enhancement.picked === null) {
-      return []
-    }
 
     return [{ ...enhancement, branches: [{ type: 1 }, { type: 2 }] }]
   })
 
   return { marks: catalog.marks, evolutions, enhancements }
+}
+
+export function skillUpgradeBoardOf(
+  catalog: SkillWindowCatalog,
+  character: SkillCharacter,
+  style: SkillStyle
+): SkillUpgradeBoard | null {
+  const candidates = skillUpgradeCandidatesOf(catalog, character, style)
+
+  if (candidates === null) {
+    return null
+  }
+
+  const enhancements = candidates.enhancements.filter(({ picked }) => picked !== null)
+
+  return { ...candidates, enhancements }
 }
 
 export type SkillChainLink = Readonly<{ name: string | null; icon: SkillIconImage | null }>

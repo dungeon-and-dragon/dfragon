@@ -3,11 +3,10 @@ import {
   type SkillMarks,
   type SkillWindow,
   type SkillWindowIcon,
-  skillMarkOf,
   SkillSprite
 } from '#entities/catalog'
 import { type SkillAdoptionSource, SkillAdoptionHover } from './SkillAdoptionTooltip'
-import { ENHANCEMENT_MARK, EVOLUTION_MARK } from './skill-classes'
+import { SkillIconMarks } from './SkillIconMarks'
 
 const COMMON_ROW = 0
 
@@ -79,22 +78,7 @@ function SkillIconImage({
       style={{ zoom: 'var(--skill-scale)' }}
     >
       <SkillSprite icon={icon.icon} label={icon.name} dim={dim} />
-      {icon.evolution !== null && (
-        <img
-          src={skillMarkOf(marks, 'evolution', icon.evolution)}
-          alt=""
-          draggable={false}
-          className={EVOLUTION_MARK}
-        />
-      )}
-      {icon.enhancement !== null && (
-        <img
-          src={skillMarkOf(marks, 'enhancement', icon.enhancement)}
-          alt=""
-          draggable={false}
-          className={ENHANCEMENT_MARK}
-        />
-      )}
+      <SkillIconMarks marks={marks} evolution={icon.evolution} enhancement={icon.enhancement} />
     </span>
   )
 }

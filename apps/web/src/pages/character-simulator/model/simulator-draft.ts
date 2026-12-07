@@ -22,6 +22,7 @@ import {
   weaponVariantsOf
 } from '@dfragon/lib/equipment-variants'
 import type { BuffSwitching } from '@dfragon/lib/buff-switching'
+import type { UpgradeType } from '#entities/catalog'
 import {
   type CharacterDetailView,
   type EnchantOption,
@@ -228,9 +229,23 @@ export type SlotDraft = Readonly<{
   release: number | null
 }>
 
+/** 0은 캐릭터가 고른 갈래를 지운 것이다. */
+export type SavedSkillUpgrades = Readonly<Record<string, UpgradeType | 0>>
+
+export type SkillUpgradeChanges = Readonly<{
+  evolution: SavedSkillUpgrades
+  enhancement: SavedSkillUpgrades
+}>
+
+export const NO_SKILL_UPGRADES: SkillUpgradeChanges = { evolution: {}, enhancement: {} }
+
+export function hasSkillUpgradeChanges({ evolution, enhancement }: SkillUpgradeChanges): boolean {
+  return Object.keys(evolution).length > 0 || Object.keys(enhancement).length > 0
+}
+
 /**
  * 고른 장비 세트, 기준과 다른 장비 부위, 바꾸려고 고른 칭호, 크리쳐, 오라 묶음 id, 아바타 프리셋, 버프 강화 스킬 레벨,
- * 짙편린 등록 수, 서약, 서약 세트 선택지와 스킬 레벨의 바꾼 것만 담는다. 스킬 레벨의 key는 스킬 창 데이터 묶음의 skillId다.
+ * 짙편린 등록 수, 서약, 서약 세트 선택지, 스킬 레벨과 스킬 개화, 강화의 바꾼 것만 담는다. 스킬 변경의 key는 스킬 창 데이터 묶음의 skillId다.
  */
 export type SimulatorChanges = Readonly<{
   equipmentSet: string | null
@@ -242,6 +257,7 @@ export type SimulatorChanges = Readonly<{
   oath: OathChanges
   oathSetOption: string | null
   skillLevels: Readonly<Record<string, number>>
+  skillUpgrades: SkillUpgradeChanges
 }>
 
 export const NO_CHANGES: SimulatorChanges = {
@@ -253,8 +269,12 @@ export const NO_CHANGES: SimulatorChanges = {
   switchingEquipment: null,
   oath: NO_OATH_CHANGES,
   oathSetOption: null,
-  skillLevels: {}
+  skillLevels: {},
+  skillUpgrades: NO_SKILL_UPGRADES
 }
+
+/** skillId는 API의 32자리 스킬 ID이고, type이 null이면 고른 갈래를 지운다. */
+export type SkillUpgradeChange = Readonly<{ skillId: string; type: UpgradeType | null }>
 
 /** skillId는 API의 32자리 스킬 ID이고, level은 계산에 쓰는 레벨이다. */
 export type SkillLevelChange = Readonly<{ skillId: string; level: number }>
@@ -284,6 +304,8 @@ export type SimulationBody = Readonly<
     switchingEquipment?: number
     oathSetOption?: string
     skillLevels?: readonly SkillLevelChange[]
+    skillEvolutions?: readonly SkillUpgradeChange[]
+    skillEnhancements?: readonly SkillUpgradeChange[]
   } & Partial<Record<SlotItemCategory, string>>
 >
 
@@ -316,6 +338,7 @@ export type SimulatorAction =
     }>
   | Readonly<{ type: 'oathSetOption'; option: string | null }>
   | Readonly<{ type: 'skillLevels'; skillLevels: Readonly<Record<string, number>> }>
+  | Readonly<{ type: 'skillUpgrades'; skillUpgrades: SkillUpgradeChanges }>
   | Readonly<{ type: 'reset' }>
 
 function hasEnchantChoice(slot: SimulatorSlot, enchantId: string): boolean {
@@ -1413,6 +1436,8 @@ export function simulatorReducer(
       }
 
       return { ...changes, skillLevels: action.skillLevels }
+    case 'skillUpgrades':
+      return { ...changes, skillUpgrades: action.skillUpgrades }
     case 'reset':
       return NO_CHANGES
   }
@@ -1565,6 +1590,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
   const changedSwitchingEquipment = changes.switchingEquipment !== null
   const changedOathSetOption = changes.oathSetOption !== null
   const changedSkillLevels = Object.keys(changes.skillLevels).length > 0
+  const changedSkillUpgrades = hasSkillUpgradeChanges(changes.skillUpgrades)
 
   return (
     changedSet ||
@@ -1575,6 +1601,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
     changedSwitchingEquipment ||
     hasOathChanges(changes.oath) ||
     changedOathSetOption ||
-    changedSkillLevels
+    changedSkillLevels ||
+    changedSkillUpgrades
   )
 }

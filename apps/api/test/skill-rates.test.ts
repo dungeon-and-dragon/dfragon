@@ -578,7 +578,17 @@ export function calculate() {
 })
 
 type StyleEntry = { skillId: string; name: string; level: number; requiredLevel: number }
-type SkillStyle = { skill: { style: { active: StyleEntry[]; passive: StyleEntry[] } } }
+type UpgradeEntry = { skillId: string; type: number }
+type SkillStyle = {
+  skill: {
+    style: {
+      active: StyleEntry[]
+      passive: StyleEntry[]
+      evolution: UpgradeEntry[]
+      enhancement: UpgradeEntry[]
+    }
+  }
+}
 
 // 표본 dealer-blade가 배운 공격 스킬(블랙아웃 51, 섀터드 글래스 46)과 패시브(라이선스 25)다.
 const BLACKOUT = 'f1fdc6c2482ecc510a2a9f04201ba125'
@@ -872,6 +882,105 @@ test('더할 스킬의 상세에서 종류를 읽지 못하면 바꾼 뒤 표만
   })
   assert.equal(calculator.inputs.length, 1)
 })
+
+function upgradeTypeOf(entries: readonly UpgradeEntry[], skillId: string) {
+  return entries.filter((entry) => entry.skillId === skillId).map(({ type }) => type)
+}
+
+test('개화와 강화를 바꾸면 그 스킬만 고르거나 바꾸거나 지운 캐릭터로 계산하고, 스킬 레벨과 다른 스킬의 선택은 그대로다', async (t) => {
+  const calculator = leveledModule()
+  const { original, origin } = await leveledOrigin(t, calculator.module)
+  const style = styleOf(original)
+  style.evolution = [
+    { skillId: BLACKOUT, type: 1 },
+    { skillId: SHATTERED_GLASS, type: 2 }
+  ]
+  style.enhancement = [
+    { skillId: BLACKOUT, type: 1 },
+    { skillId: SHATTERED_GLASS, type: 2 }
+  ]
+  const before = structuredClone(style)
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    skillEvolutions: [
+      { skillId: BLACKOUT, type: 2 },
+      { skillId: UNLEARNED_ACTIVE, type: 1 }
+    ],
+    skillEnhancements: [{ skillId: BLACKOUT, type: null }]
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { ...LEVELED_UNCHANGED, simulated: calculator.simulatedRates } }
+  })
+  const simulated = calculator.inputs[1]!
+  const changed = styleOf(simulated.character)
+  assert.equal(simulated.worn, undefined)
+  assert.deepEqual(upgradeTypeOf(changed.evolution, BLACKOUT), [2])
+  assert.deepEqual(upgradeTypeOf(changed.evolution, SHATTERED_GLASS), [2])
+  assert.deepEqual(upgradeTypeOf(changed.evolution, UNLEARNED_ACTIVE), [1])
+  assert.deepEqual(changed.enhancement, [{ skillId: SHATTERED_GLASS, type: 2 }])
+  assert.deepEqual(changed.active, before.active)
+  assert.deepEqual(changed.passive, before.passive)
+  assert.deepEqual(styleOf(original), before)
+})
+
+test('스킬 레벨과 개화를 함께 바꾸면 두 변경을 모두 적용한 캐릭터로 계산한다', async (t) => {
+  const calculator = leveledModule()
+  const { origin } = await leveledOrigin(t, calculator.module)
+
+  await skillRates(origin, 'first', {
+    equipment: [],
+    skillLevels: [{ skillId: UNLEARNED_ACTIVE, level: 5 }],
+    skillEvolutions: [{ skillId: UNLEARNED_ACTIVE, type: 1 }]
+  })
+
+  const style = styleOf(calculator.inputs[1]!.character)
+  assert.equal(entryOf(style.active, UNLEARNED_ACTIVE)?.level, 5)
+  assert.deepEqual(upgradeTypeOf(style.evolution, UNLEARNED_ACTIVE), [1])
+})
+
+test('모듈이 받는 스킬 목록에 없는 스킬의 개화와 강화는 버리고 다시 계산하지 않는다', async (t) => {
+  const calculator = leveledModule()
+  const { origin } = await leveledOrigin(t, calculator.module)
+  const unknown = [{ skillId: '4c5d6e7f80910a1b2c3d4e5f60718293', type: 1 }]
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    skillEvolutions: unknown,
+    skillEnhancements: unknown
+  })
+
+  assert.deepEqual(response, { status: 200, body: { skillRates: LEVELED_UNCHANGED } })
+  assert.equal(calculator.inputs.length, 1)
+})
+
+const INVALID_SKILL_UPGRADES = [
+  ['없는 갈래를', [{ skillId: BLACKOUT, type: 3 }]],
+  [
+    '같은 스킬을 두 번',
+    [
+      { skillId: BLACKOUT, type: 1 },
+      { skillId: BLACKOUT, type: 2 }
+    ]
+  ]
+] as const
+
+for (const field of ['skillEvolutions', 'skillEnhancements']) {
+  for (const [name, upgrades] of INVALID_SKILL_UPGRADES) {
+    test(`${field}에 ${name} 보내면 400 INVALID_SIMULATION_REQUEST이고 바꾼 캐릭터를 계산하지 않는다`, async (t) => {
+      const calculator = leveledModule()
+      const { origin } = await leveledOrigin(t, calculator.module)
+
+      const response = await skillRates(origin, 'first', { equipment: [], [field]: upgrades })
+
+      assert.equal(response.status, 400)
+      assert.equal(response.body.error.code, 'INVALID_SIMULATION_REQUEST')
+      assert.deepEqual(calculator.inputs, [])
+    })
+  }
+}
 
 const PURIFY_OATH_SET = 16205
 

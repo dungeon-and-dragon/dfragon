@@ -48,15 +48,22 @@ function savedSkillLevelsIn(
 
 // 요청의 스킬 ID는 API ID라 배운 스킬과 퍼쿨 응답의 전직 스킬 목록에 이름으로 잇는다. 목록을 받기 전이거나 목록이 없는 옛 API면
 // 배우지 않은 스킬은 API ID를 알 수 없어 보내지 않는다.
+export function apiSkillIdsByName(
+  style: SkillStyle,
+  jobSkills: readonly JobSkill[]
+): ReadonlyMap<string | null, string | null> {
+  return new Map(
+    [...jobSkills, ...style.active, ...style.passive].map((skill) => [skill.name, skill.skillId])
+  )
+}
+
 function requestChangesOf(
   leveling: SkillLeveling,
   unchanged: SkillLeveling,
   style: SkillStyle,
   jobSkills: readonly JobSkill[]
 ): SkillLevelChange[] {
-  const apiIdByName = new Map(
-    [...jobSkills, ...style.active, ...style.passive].map((skill) => [skill.name, skill.skillId])
-  )
+  const apiIdByName = apiSkillIdsByName(style, jobSkills)
 
   return [...leveling.skills.values()].flatMap((skill) => {
     const before = unchanged.skills.get(skill.skillId)

@@ -7,7 +7,7 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
-import { fromBase64Url } from '#shared/lib/base64url'
+import { fromBase64Url, toBase64Url } from '#shared/lib/base64url'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -33,6 +33,7 @@ import { encodeChanges } from './model/simulator-share'
 // 캐릭터 상세 fixture의 API 스킬 ID다.
 const BAPTISM_FLAME = 'fc7a3f4c2852c832a2f20af63d5d212f'
 const SACRED_FIRE = '4b2c90ec226fd40e967875aa5eabefb2'
+const BEHEADING = 'c27418ae613c647527200a7ca17d97fd'
 // 퍼쿨 응답 fixture의 전직 스킬 목록에만 있는 배우지 않은 스킬의 API 스킬 ID다.
 const UNLEARNED = '5d6e7f80910a1b2c3d4e5f6071829304'
 // 착용 무기를 레거시 태초 낫으로 바꾼 값이다.
@@ -522,4 +523,149 @@ it('뒤 응답의 전직 스킬 목록이 달라져도 처음 받은 목록으�
   ])
   await vi.waitFor(() => expect(tableRowNames()).toContain('배우지 않은 스킬'))
   expect(bodies).toHaveLength(3)
+})
+
+function upgradeButton(scope: ParentNode, group: string, name: string): HTMLButtonElement {
+  const found = [
+    ...scope.querySelectorAll<HTMLButtonElement>(`[aria-label="${group}"] button`)
+  ].find((candidate) => candidate.textContent === name)
+
+  expect(found, `${group} ${name}`).toBeDefined()
+
+  return found!
+}
+
+function upgradeSection(label: string): HTMLElement {
+  return container.querySelector<HTMLElement>(`section[aria-label="${label}"]`)!
+}
+
+async function pick(scope: ParentNode, group: string, name: string): Promise<void> {
+  await act(async () => upgradeButton(scope, group, name).click())
+}
+
+function aside(): HTMLElement {
+  return container.querySelector('aside')!
+}
+
+it('고른 스킬의 조작 칸에서 개화를 바꾸면 퍼쿨 표에 바로 보이고, 바꾼 개화를 퍼쿨 요청에 싣는다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(skillCellInTable('참수')).not.toBeNull())
+  await press('참수')
+  expect(upgradeButton(aside(), '스킬 개화', '처형').getAttribute('aria-pressed')).toBe('true')
+  const requested = bodies.length
+
+  await pick(aside(), '스킬 개화', '단죄')
+
+  expect(upgradeButton(aside(), '스킬 개화', '단죄').getAttribute('aria-pressed')).toBe('true')
+  expect(skillCellInTable('참수')?.textContent).toContain('개화 Ⅰ')
+  expect(bodies).toHaveLength(requested)
+  expect(savedChanges()?.skillUpgrades).toEqual({ evolution: { 4: 1 }, enhancement: {} })
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({
+      equipment: [],
+      skillEvolutions: [{ skillId: BEHEADING, type: 1 }]
+    })
+  )
+
+  await pick(aside(), '스킬 개화', '처형')
+
+  expect(skillCellInTable('참수')?.textContent).not.toContain('개화')
+  expect(saves.at(-1)).toBeUndefined()
+})
+
+it('강화를 세 개 고른 캐릭터는 하나를 지워야 다른 스킬을 강화할 수 있다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+  await press('성화', { secondary: true })
+  await press('성화')
+  const blocked = upgradeButton(aside(), '스킬 강화', '쿨타임 감소')
+
+  expect(upgradeSection('스킬 강화').textContent).toContain('3 / 3')
+  expect(blocked.getAttribute('aria-disabled')).toBe('true')
+  await act(async () => blocked.click())
+  expect(saves.at(-1)).toBeUndefined()
+
+  // 목록에는 묶음 fixture에서 강화한 스킬인 참수만 있다.
+  await pick(upgradeSection('스킬 강화'), '스킬 강화', '데미지 증가')
+  expect(upgradeSection('스킬 강화').textContent).toContain('2 / 3')
+  await pick(aside(), '스킬 강화', '쿨타임 감소')
+
+  expect(upgradeSection('스킬 강화').textContent).toContain('3 / 3')
+  expect(skillCellInTable('참수')?.textContent).toContain('강화 해제')
+  expect(skillCellInTable('성화')?.textContent).toContain('강화 쿨타임 감소')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.skillEnhancements).toEqual([
+      { skillId: SACRED_FIRE, type: 2 },
+      { skillId: BEHEADING, type: null }
+    ])
+  )
+})
+
+it('배우지 않은 스킬은 강화하지 못하고, 레벨을 찍으면 강화할 수 있다', async () => {
+  const saved = encodeChanges({
+    ...NO_CHANGES,
+    skillLevels: { 5: 0 },
+    skillUpgrades: { evolution: {}, enhancement: { 4: 0 } }
+  })
+  await render(saved)
+  await showView('스킬')
+  await vi.waitFor(() => expect(cell('성화')).toBeDefined())
+  await press('성화', { secondary: true })
+  const damage = () => upgradeButton(aside(), '스킬 강화', '데미지 증가')
+
+  expect(damage().getAttribute('aria-disabled')).toBe('true')
+
+  await press('성화')
+  expect(damage().getAttribute('aria-disabled')).toBeNull()
+})
+
+it('바꾼 개화와 강화는 주소에 남아 다시 열면 처음부터 같은 요청을 보내고, 스킬 초기화로 지운다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('참수')).toBe(38))
+  await pick(upgradeSection('스킬 강화'), '스킬 강화', '쿨타임 감소')
+  await pick(upgradeSection('스킬 개화'), '스킬 개화', '정화의 세례')
+  const request = {
+    equipment: [],
+    skillEvolutions: [{ skillId: BAPTISM_FLAME, type: null }],
+    skillEnhancements: [{ skillId: BEHEADING, type: 2 }]
+  }
+
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual(request))
+
+  await reopen(saves.at(-1))
+  await vi.waitFor(() => expect(bodies).toEqual([request]))
+
+  await showView('스킬')
+  await act(async () => skillReset().click())
+  expect(saves.at(-1)).toBeUndefined()
+  expect(upgradeSection('스킬 개화').textContent).toContain('5 / 5')
+  expect(
+    upgradeButton(upgradeSection('스킬 강화'), '스킬 강화', '데미지 증가').getAttribute(
+      'aria-pressed'
+    )
+  ).toBe('true')
+})
+
+it('개화와 강화를 더하기 전에 공유한 주소도 바꾼 스킬 레벨을 그대로 연다', async () => {
+  const { skillUpgrades: _added, ...oldChanges } = { ...NO_CHANGES, skillLevels: { 5: 11 } }
+  await render(toBase64Url(JSON.stringify(oldChanges)))
+
+  await vi.waitFor(() =>
+    expect(bodies).toEqual([{ equipment: [], skillLevels: [{ skillId: SACRED_FIRE, level: 11 }] }])
+  )
+})
+
+it('주소의 개화와 강화에 없는 갈래가 있으면 그 값만 버린다', async () => {
+  const changes = {
+    ...NO_CHANGES,
+    skillUpgrades: { evolution: { 3: 7, 4: 1 }, enhancement: 'x' }
+  }
+  await render(toBase64Url(JSON.stringify(changes)))
+
+  await vi.waitFor(() =>
+    expect(bodies).toEqual([{ equipment: [], skillEvolutions: [{ skillId: BEHEADING, type: 1 }] }])
+  )
 })
