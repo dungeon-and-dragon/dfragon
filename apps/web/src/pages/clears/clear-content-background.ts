@@ -16,6 +16,7 @@ const CLEAR_CONTENT_BACKGROUNDS = new Map<string, string>([
   ['michaela-normal', season11],
   ['michaela-hard', season11],
   ['engraved-nightmare-1', nightmare],
+  ['engraved-nightmare-2', nightmare],
   ['legion-apocalypse', apocalypse],
   ['legion-venus', venus]
 ])

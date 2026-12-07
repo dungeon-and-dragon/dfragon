@@ -75,7 +75,7 @@ test('컨텐츠 설정 목록은 모든 클리어 컨텐츠를 주고, 바꾼 �
   const of = (id: string) => contents.find((content: { id: string }) => content.id === id)
 
   assert.equal(response.status, 200)
-  assert.equal(contents.length, 10)
+  assert.equal(contents.length, 11)
   assert.deepEqual(of('legion-venus'), {
     id: 'legion-venus',
     kind: 'legion',
