@@ -7,4 +7,6 @@ export type {
   SkillRatesJob,
   SkillRatesSimulation
 } from './skill-rates.js'
-export { leveledCharacter, type SkillLevelChange } from './skill-levels.js'
+export type { SkillChanges } from './skill-changes.js'
+export { leveledCharacter } from './skill-levels.js'
+export { upgradedCharacter } from './skill-upgrades.js'

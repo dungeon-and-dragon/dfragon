@@ -1,8 +1,8 @@
-import { isRecord } from '@dfragon/lib/utils/shape-check'
 import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import { z } from 'zod'
 import { records } from '#domain/equipment-simulation/index.js'
+import { skillStyleOf, withSkillStyle } from './skill-style.js'
 
 export interface SkillLevelChange {
   readonly skillId: string
@@ -21,24 +21,6 @@ const learnedSkill = z.object({
 })
 
 type Style = Record<StyleList, CharacterPayload[]>
-
-type StyledSkill = Readonly<{ skill: CharacterPayload; style: CharacterPayload }>
-
-function styledSkillOf(skillStyle: CharacterPayload): StyledSkill | null {
-  const { skill } = skillStyle
-
-  if (!isRecord(skill) || !isRecord(skill.style)) {
-    return null
-  }
-
-  const { style } = skill
-
-  if (!STYLE_LISTS.every((list) => Array.isArray(style[list]))) {
-    return null
-  }
-
-  return { skill, style }
-}
 
 function changedList(
   entries: readonly CharacterPayload[],
@@ -69,13 +51,12 @@ export function leveledCharacter(
   changes: readonly SkillLevelChange[],
   skills: Readonly<Record<string, CharacterPayload>>
 ): ScoreEngineInput | null {
-  const styled = styledSkillOf(character.skill_style)
+  const style = skillStyleOf(character)
 
-  if (styled === null) {
+  if (style === null || !STYLE_LISTS.every((list) => Array.isArray(style[list]))) {
     return null
   }
 
-  const { skill, style } = styled
   const levels = new Map(changes.map(({ skillId, level }) => [skillId, level]))
   const active = changedList(records(style.active), levels)
   const passive = changedList(records(style.passive), levels)
@@ -99,10 +80,5 @@ export function leveledCharacter(
     changed[type].push({ skillId, name, level, requiredLevel })
   }
 
-  const skillStyle = {
-    ...character.skill_style,
-    skill: { ...skill, style: { ...style, ...changed } }
-  }
-
-  return { ...character, skill_style: skillStyle }
+  return withSkillStyle(character, { ...style, ...changed })
 }

@@ -7,7 +7,7 @@ import type {
   EquipmentSimulationScores
 } from '#application/equipment-simulation/index.js'
 import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
-import type { SkillLevelChange } from '#domain/skill-rates/index.js'
+import type { SkillChanges } from '#domain/skill-rates/index.js'
 
 const POTENCY_LIMIT = 100
 
@@ -42,6 +42,17 @@ const skillLevelChange = z.strictObject({
   level: z.int().min(0)
 })
 
+const skillUpgradeChange = z.strictObject({
+  skillId: z.string(),
+  type: z.union([z.literal(1), z.literal(2)]).nullable()
+})
+
+function hasUniqueSkills(changes: readonly Readonly<{ skillId: string }>[]): boolean {
+  return new Set(changes.map(({ skillId }) => skillId)).size === changes.length
+}
+
+const skillUpgradeChanges = z.array(skillUpgradeChange).refine(hasUniqueSkills).default([])
+
 // 생략과 null은 착용한 아이템을 그대로 둔다.
 const slotItemId = z.string().nullable().default(null)
 
@@ -75,10 +86,9 @@ const simulationRequest = z.strictObject({
 
 const skillRatesRequest = z.strictObject({
   ...equipmentFields,
-  skillLevels: z
-    .array(skillLevelChange)
-    .refine((changes) => new Set(changes.map(({ skillId }) => skillId)).size === changes.length)
-    .default([]),
+  skillLevels: z.array(skillLevelChange).refine(hasUniqueSkills).default([]),
+  skillEvolutions: skillUpgradeChanges,
+  skillEnhancements: skillUpgradeChanges,
   // 생략과 null은 착용한 선택지를 그대로 두고, 바꾼 세트에서 고를 수 없으면 가운데 선택지를 쓴다.
   oathSetOption: z.string().refine(isOathSetOption).nullable().default(null)
 })
@@ -87,7 +97,7 @@ type SimulationBody = z.output<typeof simulationRequest>
 
 export interface SkillRatesRequest {
   readonly simulation: EquipmentSimulationRequest
-  readonly skillLevels: readonly SkillLevelChange[]
+  readonly skillChanges: SkillChanges
   readonly oathSetOption: string | null
 }
 
@@ -145,8 +155,14 @@ export function parseSimulationRequest(text: string): EquipmentSimulationRequest
 
 export function parseSkillRatesRequest(text: string): SkillRatesRequest {
   const body = parseBody(text, skillRatesRequest)
-  const { skillLevels, oathSetOption } = body
+  const { skillLevels, skillEvolutions, skillEnhancements, oathSetOption } = body
+  const skillChanges = {
+    levels: skillLevels,
+    evolutions: skillEvolutions,
+    enhancements: skillEnhancements
+  }
+
   const simulation = equipmentSimulationRequest(body)
 
-  return { simulation, skillLevels, oathSetOption }
+  return { simulation, skillChanges, oathSetOption }
 }
