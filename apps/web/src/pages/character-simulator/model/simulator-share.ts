@@ -14,7 +14,12 @@ import {
   simulatorReducer,
   variantChoiceOf
 } from './simulator-draft'
-import { oathInSet, type SimulatorOath } from './simulator-oath'
+import {
+  crystalChoiceOf,
+  oathInSet,
+  type SimulatorOath,
+  type SimulatorOathCrystal
+} from './simulator-oath'
 import { oathSetOptionChangeOf, simulatorOathOptionOf } from './simulator-oath-option'
 
 const slotDraftSchema = z.object({
@@ -211,6 +216,15 @@ function restoreUpgrade(
   })
 }
 
+function restoresPrimeval(
+  crystal: SimulatorOathCrystal,
+  saved: SavedChanges['oath']['crystals']
+): boolean {
+  const variantId = saved[crystal.slotNo]?.variantId ?? null
+
+  return crystalChoiceOf(crystal, variantId)?.rarity === 'primordial'
+}
+
 function restoreOath(
   changes: SimulatorChanges,
   wornOath: SimulatorOath,
@@ -229,7 +243,14 @@ function restoreOath(
 
   // 서약이 없는 캐릭터는 본체를 고르면 서약 세트도 바뀌므로, 결정은 본체까지 고른 세트에서 찾는다.
   const oath = oathInSet(wornOath, withBody.oath.set)
-  const withCrystals = oath.crystals.reduce((restored, crystal) => {
+  // 태초 결정 상한에 걸리지 않게 태초가 아닌 결정을 먼저 바꾼다.
+  const crystals = oath.crystals.toSorted(
+    (left, right) =>
+      Number(restoresPrimeval(left, saved.crystals)) -
+      Number(restoresPrimeval(right, saved.crystals))
+  )
+
+  const withCrystals = crystals.reduce((restored, crystal) => {
     const draft = saved.crystals[crystal.slotNo]
 
     if (draft === undefined) {

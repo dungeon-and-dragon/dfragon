@@ -1124,7 +1124,9 @@ function isAllowed(slot: SimulatorSlot, current: SlotDraft, next: SlotDraft): bo
     return false
   }
 
-  if (next.enchantId !== null && !hasEnchantChoice(slot, next.enchantId)) {
+  const changesEnchant = next.enchantId !== current.enchantId
+
+  if (changesEnchant && next.enchantId !== null && !hasEnchantChoice(slot, next.enchantId)) {
     return false
   }
 
@@ -1171,12 +1173,27 @@ function switchVariant(
   return { ...current, variantId, tune, potency, release }
 }
 
+// 마법부여 목록을 받기 전이나 받지 못했을 때 다른 값을 바꿔도 주소에서 복원한 마법부여를 지우지 않는다.
+function storedDraftOf(slot: SimulatorSlot, changes: SimulatorChanges): SlotDraft {
+  if (slot.enchantChoicesStatus === 'success') {
+    return draftOf(slot, changes)
+  }
+
+  const stored = changes.equipment[slot.slotId]
+
+  if (stored === undefined) {
+    return originalDraft(slot)
+  }
+
+  return stored
+}
+
 function changeSlot(
   changes: SimulatorChanges,
   slot: SimulatorSlot,
   draft: Partial<SlotDraft>
 ): SimulatorChanges {
-  const current = draftOf(slot, changes)
+  const current = storedDraftOf(slot, changes)
   const { variantId, ...values } = draft
   const switched = variantId !== undefined ? switchVariant(slot, current, variantId) : current
   const next = { ...switched, ...values }
@@ -1254,7 +1271,7 @@ function changeEquipmentSet(
 
       const { slot } = row
       const moved = movedDraftOf(
-        draftOf(currentRow.slot, changes),
+        storedDraftOf(currentRow.slot, changes),
         currentRow.slot,
         slot,
         setItemId
