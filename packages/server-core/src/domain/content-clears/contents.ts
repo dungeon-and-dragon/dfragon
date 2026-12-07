@@ -65,6 +65,19 @@ function raidClear(raidName: string, stage: string | null): ClearRecordRule {
   return { type: 'clear', codes: RAID_CLEAR_CODES, name: raidName, stage }
 }
 
+// 클리어 뒤 사냥 장비로 바꾼 캐릭터가 낮은 구간을 채워서 소유자가 정한 값이다(2026-11-30, 2026-12-01).
+// 두 번째 미션도 같은 값을 쓴다(2026-12-08).
+const NIGHTMARE_BAND_CHART: ClearBandChart = {
+  fame: 118_000,
+  equipmentScoreFolds: [400_000, 500_000]
+}
+
+// 클리어 뒤 사냥 장비로 바꾼 캐릭터가 전직별 분포를 아래로 끌어내려 소유자가 정한 값이다(2026-12-01).
+const NIGHTMARE_JOB_DISTRIBUTION_FLOOR: ClearJobDistributionFloor = {
+  fame: 119_414,
+  equipmentScore: 200_000
+}
+
 // 출시일은 공식 업데이트 공지와 운영 DB의 첫 클리어 시각이 같은 날이다(2026-11-10). 업데이트는 06:00(KST) 초기화에 열린다.
 // 입장 명성은 공식 게임 가이드의 채널 입장 명성이며 일반과 하드가 같다(2026-11-10).
 export const CLEAR_CONTENTS: readonly ClearContent[] = [
@@ -124,18 +137,27 @@ export const CLEAR_CONTENTS: readonly ClearContent[] = [
     entryFame: 104_292,
     rule: raidClear('무너진 성자 미카엘라', '하드')
   },
-  // 챌린지 클리어는 클리어 기록으로 남지 않고 보상 칭호 "황혼의 악연을 끊은 자"를 상자에서 얻은 기록으로만 남는다.
+  // 챌린지 클리어는 클리어 기록으로 남지 않고 미션마다 다른 보상 칭호를 상자에서 얻은 기록으로만 남는다.
+  // 첫 미션의 칭호는 "황혼의 악연을 끊은 자", 두 번째 미션의 칭호는 "검은 공포를 거둔 자"다.
   {
     id: 'engraved-nightmare-1',
     kind: 'challenge',
     name: '각인된 악몽 "죽음을 딛고 선 자"',
     releasedAt: new Date('2026-11-05T06:00:00+09:00'),
     entryFame: 119_414,
-    // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 낮은 구간을 채워서 소유자가 정한 값이다(2026-11-30, 2026-12-01).
-    bandChart: { fame: 118_000, equipmentScoreFolds: [400_000, 500_000] },
-    // 클리어 뒤 사냥 장비로 바꾼 캐릭터가 전직별 분포를 아래로 끌어내려 소유자가 정한 값이다(2026-12-01).
-    jobDistributionFloor: { fame: 119_414, equipmentScore: 200_000 },
+    bandChart: NIGHTMARE_BAND_CHART,
+    jobDistributionFloor: NIGHTMARE_JOB_DISTRIBUTION_FLOOR,
     rule: { type: 'item', code: BOX_ACQUISITION_CODE, itemId: '070577c19e70e3ea723bbc924b111a12' }
+  },
+  {
+    id: 'engraved-nightmare-2',
+    kind: 'challenge',
+    name: '각인된 악몽 "공포의 기사 아스타로스"',
+    releasedAt: new Date('2026-12-03T06:00:00+09:00'),
+    entryFame: 119_414,
+    bandChart: NIGHTMARE_BAND_CHART,
+    jobDistributionFloor: NIGHTMARE_JOB_DISTRIBUTION_FLOOR,
+    rule: { type: 'item', code: BOX_ACQUISITION_CODE, itemId: 'bfec5c6671e2a19abf406843adb18ef5' }
   }
 ]
 
