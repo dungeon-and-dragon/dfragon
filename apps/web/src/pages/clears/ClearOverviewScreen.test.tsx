@@ -708,3 +708,27 @@ it('전직 점수가 있으면 전직별 클리어에 명성, 장비 점수 전�
   expect(jobNames()).toEqual(fameNames)
   expect(jobNames()[0]).toBe('레인저(남)')
 })
+
+it('주소로만 여는 각인된 악몽 아스타로스는 집계가 있어도 카드와 명성 분포에 두지 않는다', async () => {
+  const astaroth = content(
+    'engraved-nightmare-2',
+    'challenge',
+    '각인된 악몽 "공포의 기사 아스타로스"',
+    '2026-11-04T21:00:00.000Z',
+    [week(LAST_CLOSED_WEEK, 4), week(LATEST_WEEK, 9)]
+  )
+
+  const hiddenStats: ClearStats = { contents: [...stats.contents, astaroth], legions: [] }
+  const overview = (weekStart: string) => {
+    const base = overviewOf(weekStart)
+    const hidden = { id: astaroth.id, cleared: 9, fame, scores: noScores, jobs: [] }
+
+    return HttpResponse.json({ ...base, contents: [...base.contents, hidden] })
+  }
+
+  await open({ stats: () => HttpResponse.json(hiddenStats), overview })
+
+  expect(cards()).toHaveLength(3)
+  expect(panel('클리어 캐릭터의 명성')?.textContent).toContain('미카엘라')
+  expect(container.textContent).not.toContain('아스타로스')
+})

@@ -173,8 +173,12 @@ const RAID_STREAKS = [
   { weeks: 2, characters: 37 }
 ]
 
-function statsOf(contentId: string, weekStart: string): ClearContentStats {
-  const { weeks, ...header } = [...stats.contents, ...stats.legions].find(
+function statsOf(
+  contentId: string,
+  weekStart: string,
+  source: ClearStats = stats
+): ClearContentStats {
+  const { weeks, ...header } = [...source.contents, ...source.legions].find(
     ({ id }) => id === contentId
   )!
   const raid = header.kind === 'raid'
@@ -961,4 +965,40 @@ it('레기온 상세는 단계 선택 없이 컨텐츠 줄만 두고 레기온 �
   expect(
     cardButtons().find((card) => card.getAttribute('aria-pressed') === 'true')?.textContent
   ).toMatch(/^레기온아포칼립스/)
+})
+
+const astaroth = content(
+  'engraved-nightmare-2',
+  'challenge',
+  '각인된 악몽 "공포의 기사 아스타로스"',
+  '2026-11-04T21:00:00.000Z',
+  [week(LAST_CLOSED_WEEK, 4), week(LATEST_WEEK, 9)]
+)
+
+const hiddenStats: ClearStats = { ...stats, contents: [...stats.contents, astaroth] }
+const hiddenReplies: Replies = {
+  stats: () => HttpResponse.json(hiddenStats),
+  contentStats: (contentId, weekStart) =>
+    HttpResponse.json(statsOf(contentId, weekStart, hiddenStats))
+}
+
+it('주소로만 여는 각인된 악몽 아스타로스는 다른 컨텐츠 상세의 카드 줄에 두지 않는다', async () => {
+  await open({ contentKey: 'michaela' }, hiddenReplies)
+
+  expect(cardButtons()).toHaveLength(4)
+  expect(container.querySelector('nav[aria-label="컨텐츠"]')?.textContent).not.toContain(
+    '아스타로스'
+  )
+})
+
+it('각인된 악몽 아스타로스는 묶음 주소로 열면 미션 선택 없이 그 집계를 받고 고른 카드로 둔다', async () => {
+  await open({ contentKey: 'astaroth' }, hiddenReplies)
+
+  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-2?week=${LATEST_WEEK}`])
+  expect(container.querySelector('[aria-label="단계"]')).toBeNull()
+  expect(panel('컨텐츠')?.textContent).toContain('챌린지 · 출시 2026-11-05각인된 악몽')
+  expect(cardButtons()).toHaveLength(5)
+  expect(
+    cardButtons().find((card) => card.getAttribute('aria-pressed') === 'true')?.textContent
+  ).toMatch(/^챌린지각인된 악몽공포의 기사 아스타로스/)
 })
