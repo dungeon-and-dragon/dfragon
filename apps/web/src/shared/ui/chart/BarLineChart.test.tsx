@@ -67,7 +67,7 @@ describe('BarLineChart', () => {
       <BarLineChart label="주차별 클리어" x={weeks} bars={bars} layout="stack" formats={formats} />
     )
 
-    const pieceCount = () => container.querySelectorAll('[data-chart-bar] path').length
+    const pieceCount = () => container.querySelectorAll('[data-chart-bar] rect').length
     const [again, first] = [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
     expect(pieceCount()).toBe(6)
 
@@ -168,7 +168,7 @@ describe('BarLineChart', () => {
     await act(async () => again!.click())
 
     expect(again!.getAttribute('aria-pressed')).toBe('false')
-    expect(container.querySelectorAll('[data-chart-bar] path')).toHaveLength(3)
+    expect(container.querySelectorAll('[data-chart-bar] rect')).toHaveLength(3)
     expect(lineCount()).toBe(0)
     expect(axisTexts()).not.toContain('3%')
     expect(legendNames()).toEqual(['다시 클리어', '첫 클리어', '컨텐츠3'])
@@ -222,24 +222,19 @@ describe('BarLineChart', () => {
       />
     )
 
-    const barPaths = [...container.querySelectorAll('[data-chart-bar]')].map(
-      (bar) => bar.querySelectorAll('path').length
+    const pieceCounts = [...container.querySelectorAll('[data-chart-bar]')].map(
+      (bar) => bar.querySelectorAll('rect').length
     )
 
-    expect(barPaths).toEqual([1, 2, 1, 2])
-    const selected = container.querySelector('rect')
+    expect(pieceCounts).toEqual([1, 2, 1, 2])
+    const [selected, ...otherBands] = container.querySelectorAll('svg > rect:not([data-chart-end])')
     const selectedLeft = Number(selected?.getAttribute('x'))
     const selectedRight = selectedLeft + Number(selected?.getAttribute('width'))
     const barLefts = [...container.querySelectorAll('[data-chart-bar]')].map((bar) =>
-      Number(
-        bar
-          .querySelector('path')
-          ?.getAttribute('d')
-          ?.match(/^M([\d.]+)/)?.[1]
-      )
+      Number(bar.querySelector('rect')?.getAttribute('x'))
     )
 
-    expect(container.querySelectorAll('rect')).toHaveLength(1)
+    expect(otherBands).toEqual([])
     expect(barLefts.map((left) => left > selectedLeft && left < selectedRight)).toEqual([
       false,
       false,
