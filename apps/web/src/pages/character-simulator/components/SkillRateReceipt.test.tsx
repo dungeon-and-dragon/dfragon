@@ -50,7 +50,7 @@ async function receiptLines(row: SkillRateRow): Promise<string[]> {
 it('배율을 곱한 중간 계수와 줄어든 쿨타임을 차례로 적고, 최종 쿨타임에는 전체 감소율을 적는다', async () => {
   expect(await receiptLines(fixtureRow('세례의 불길'))).toEqual([
     '세례의 불길',
-    'Lv 5 (찍은 레벨 3 + 장비 2)',
+    'Lv 5 (찍은 레벨 3 + 추가 2)',
     '계수',
     '타격 1 40,000% ×1 40,000%',
     '타격 2 10,000% ×6 60,000%',
