@@ -208,6 +208,21 @@ it('장비를 바꾸면 바꾼 값을 보내고 바꾼 뒤 퍼쿨과 지금 장�
   })
 })
 
+it('계산 내역이 있는 스킬의 아이콘에 마우스를 올리면 바꾼 장비의 계산 영수증을 보인다', async () => {
+  await render(skillRatesResponse(), WEAPON_CHANGED)
+  await vi.waitFor(() => expect(textsOf('세례의 불길').퍼쿨).toBe('20,303'))
+  const icon = cellsOf('세례의 불길').스킬!.querySelector('[role="img"]')!.parentElement!
+
+  // Base UI Tooltip은 trigger의 mouseenter를 직접 듣는다.
+  await act(async () => {
+    icon.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+
+  await vi.waitFor(() =>
+    expect(document.querySelector('.tooltip-receipt')?.textContent).toContain('268,000 ÷ 13.200')
+  )
+})
+
 it('착용 무기가 없어 지금 표가 없으면 바꾼 뒤 퍼쿨만 보이고 변화 칸은 비운다', async () => {
   await render(
     () =>

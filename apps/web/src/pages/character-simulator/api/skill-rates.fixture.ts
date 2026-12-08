@@ -1,7 +1,30 @@
 import type { SkillWindowCatalog } from '#entities/catalog'
 import { storySkillWindowCatalog } from '#pages/character/api/character.fixture'
 import type { SkillDescription } from './useSkillDescriptions'
-import type { JobSkill, SkillRates } from './useSkillRatesSimulation'
+import type { JobSkill, SkillRateBreakdown, SkillRates } from './useSkillRatesSimulation'
+
+// 40,000 + 10,000 × 6에 배율을 모두 곱하면 268,000이고, 쿨타임은 20초에서 40% 줄어 12초다.
+const baptismBreakdown: SkillRateBreakdown = {
+  attacks: [
+    { coefficient: 40_000, hits: 1 },
+    { coefficient: 10_000, hits: 6 }
+  ],
+  multipliers: [
+    { kind: 'skill', name: '스킬 강화', rate: 1.6 },
+    { kind: 'equipment', name: '합성 융합석', rate: 1.25 },
+    { kind: 'passive', name: '합성 패시브 1', rate: 1.34 }
+  ],
+  cooldown: {
+    baseName: '기본 쿨타임',
+    base: 20,
+    steps: [
+      { name: '정보창 쿨타임 감소', change: -0.25, seconds: 15 },
+      { name: '합성 무기 마스터리', change: -0.2, seconds: 12 }
+    ],
+    seconds: 12,
+    divisor: 12
+  }
+}
 
 // 스킬 이름은 캐릭터 상세 fixture(眞 이단심판관)가 배운 스킬이고, 레벨과 계수, 쿨타임, 레벨별 SP는 합성 값이다. 정렬을
 // 확인하도록 행은 습득 레벨 순이 아니고 쿨타임이 없는 행을 맨 앞에 둔다.
@@ -17,7 +40,12 @@ export const skillRatesFixture: SkillRates = {
       level: 38,
       coefficient: 412_000,
       cooldown: null,
-      perCooldown: null
+      perCooldown: null,
+      breakdown: {
+        attacks: [{ coefficient: 206_000, hits: 1 }],
+        multipliers: [{ kind: 'passive', name: '합성 패시브 1', rate: 2 }],
+        cooldown: null
+      }
     },
     {
       skillId: 'synthetic-baptism-flame',
@@ -27,7 +55,8 @@ export const skillRatesFixture: SkillRates = {
       level: 5,
       coefficient: 268_000,
       cooldown: 12,
-      perCooldown: 22_333
+      perCooldown: 22_333,
+      breakdown: baptismBreakdown
     },
     {
       skillId: 'synthetic-sacred-fire',
@@ -47,7 +76,20 @@ export const skillRatesSimulatedFixture: SkillRates = {
   ...skillRatesFixture,
   rows: skillRatesFixture.rows.map((row) => {
     if (row.name === '세례의 불길') {
-      return { ...row, cooldown: 13.2, perCooldown: 20_303 }
+      const cooldown = {
+        baseName: '기본 쿨타임',
+        base: 20,
+        steps: [
+          { name: '정보창 쿨타임 감소', change: -0.175, seconds: 16.5 },
+          { name: '합성 무기 마스터리', change: -0.2, seconds: 13.2 }
+        ],
+        seconds: 13.2,
+        divisor: 13.2
+      }
+
+      const breakdown = { ...baptismBreakdown, cooldown }
+
+      return { ...row, cooldown: 13.2, perCooldown: 20_303, breakdown }
     }
 
     if (row.name === '성화') {

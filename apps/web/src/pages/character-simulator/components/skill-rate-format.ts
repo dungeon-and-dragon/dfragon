@@ -5,6 +5,16 @@ export const oneDecimal = new Intl.NumberFormat('ko-KR', {
   maximumFractionDigits: 1
 })
 
+export const threeDecimals = new Intl.NumberFormat('ko-KR', {
+  minimumFractionDigits: 3,
+  maximumFractionDigits: 3
+})
+
+export const multiplier = new Intl.NumberFormat('ko-KR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 3
+})
+
 export const signedPercent = new Intl.NumberFormat('ko-KR', {
   style: 'percent',
   minimumFractionDigits: 1,
