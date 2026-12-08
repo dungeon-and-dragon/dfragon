@@ -5,6 +5,36 @@ const skillRatesJob = z.object({ jobId: z.string(), jobGrowId: z.string() })
 
 export type SkillRatesJob = Readonly<z.output<typeof skillRatesJob>>
 
+export interface SkillRateMultiplier {
+  readonly kind: 'skill' | 'equipment' | 'passive'
+  readonly name: string
+  readonly rate: number
+}
+
+export interface SkillRateCooldownStep {
+  readonly name: string
+  /** 이 줄에서 쿨타임이 바뀐 비율이다. 5% 감소는 -0.05다. */
+  readonly change: number
+  readonly seconds: number
+}
+
+export interface SkillRateCooldown {
+  /** `기본 쿨타임`이나, 쿨타임 대신 정해진 시간으로 나누는 스킬의 `기준 시간`이다. */
+  readonly baseName: string
+  readonly base: number
+  readonly steps: readonly SkillRateCooldownStep[]
+  readonly seconds: number
+  /** 퍼쿨을 낼 때 계수를 나눈 초이고, 퍼쿨이 없으면 null이다. */
+  readonly divisor: number | null
+}
+
+/** 공격력을 모두 더하고 배율을 모두 곱하면 그 행의 계수다. */
+export interface SkillRateBreakdown {
+  readonly attacks: readonly { readonly coefficient: number; readonly hits: number }[]
+  readonly multipliers: readonly SkillRateMultiplier[]
+  readonly cooldown: SkillRateCooldown | null
+}
+
 export interface SkillRateRow {
   readonly skillId: string
   readonly name: string
@@ -14,6 +44,8 @@ export interface SkillRateRow {
   readonly coefficient: number
   readonly cooldown: number | null
   readonly perCooldown: number | null
+  /** 모듈이 계산 내역을 주지 않으면 null이다. */
+  readonly breakdown: SkillRateBreakdown | null
 }
 
 export interface SkillRates {
