@@ -32,7 +32,8 @@ import {
   valueTiersOf,
   valueToneOf
 } from '#pages/character-simulator/model/skill-rate-rows'
-import { SkillDescriptionHover } from './SkillDescriptionTooltip'
+import { SkillDescriptionContent, SkillIconHover } from './SkillDescriptionTooltip'
+import { SkillRateReceipt } from './SkillRateReceipt'
 import { changeTone, integer, oneDecimal, signedPercent } from './skill-rate-format'
 
 const NUMBER_CELL = 'table-num'
@@ -246,7 +247,7 @@ function RatesTable({
       <table className="table table-fixed">
         <colgroup>
           <col />
-          <col className="w-[88px]" />
+          <col className="w-[96px]" />
           <col className="w-[88px]" />
           <col className="w-[72px]" />
         </colgroup>
@@ -307,11 +308,17 @@ function SkillName({
 }): React.JSX.Element {
   const evolution = upgrades !== null ? upgradeRowOf(upgrades.evolution, row.name) : undefined
   const enhancement = upgrades !== null ? upgradeRowOf(upgrades.enhancement, row.name) : undefined
+  const content =
+    row.breakdown != null ? (
+      <SkillRateReceipt row={row} breakdown={row.breakdown} />
+    ) : (
+      <SkillDescriptionContent name={row.name} level={row.level} descriptions={descriptions} />
+    )
 
   return (
     <div className="flex min-w-0 items-center gap-3 py-2">
       {row.icon !== null ? (
-        <SkillDescriptionHover name={row.name} level={row.level} descriptions={descriptions}>
+        <SkillIconHover content={content}>
           <SkillSprite icon={row.icon} label={row.name} />
           {upgrades !== null && (
             <SkillIconMarks
@@ -320,7 +327,7 @@ function SkillName({
               enhancement={enhancement?.picked ?? null}
             />
           )}
-        </SkillDescriptionHover>
+        </SkillIconHover>
       ) : (
         <span aria-hidden="true" className="block size-game-icon shrink-0" />
       )}

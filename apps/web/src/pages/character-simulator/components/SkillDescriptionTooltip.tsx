@@ -75,15 +75,11 @@ export function SkillDescriptionContent({
   )
 }
 
-export function SkillDescriptionHover({
-  name,
-  level,
-  descriptions,
+export function SkillIconHover({
+  content,
   children
 }: {
-  name: string
-  level: number
-  descriptions: SkillDescriptions
+  content: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
   return (
@@ -101,8 +97,24 @@ export function SkillDescriptionHover({
        * align이 center면 반대쪽으로 뒤집기 전에 옮겨 짧은 설명도 아이콘을 덮으므로 start를 쓴다.
        */}
       <Tooltip.Popup side="left" align="start" sticky>
-        <SkillDescriptionContent name={name} level={level} descriptions={descriptions} />
+        {content}
       </Tooltip.Popup>
     </Tooltip.Root>
   )
+}
+
+export function SkillDescriptionHover({
+  name,
+  level,
+  descriptions,
+  children
+}: {
+  name: string
+  level: number
+  descriptions: SkillDescriptions
+  children: React.ReactNode
+}): React.JSX.Element {
+  const content = <SkillDescriptionContent name={name} level={level} descriptions={descriptions} />
+
+  return <SkillIconHover content={content}>{children}</SkillIconHover>
 }
