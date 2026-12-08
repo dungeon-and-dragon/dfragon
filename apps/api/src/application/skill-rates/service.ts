@@ -1,3 +1,4 @@
+import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import {
   type ScoreEngineInput,
@@ -12,6 +13,8 @@ import {
   jobSkillsOf,
   learnedSkillIdsOf,
   leveledCharacter,
+  type PlatinumLevels,
+  platinumItemsOf,
   type SkillChanges,
   type SkillDescription,
   skillDescriptionOf,
@@ -19,11 +22,13 @@ import {
   type SkillRatesSimulation,
   simulatedCharacter,
   skillRatesJobOf,
-  upgradedCharacter
+  upgradedCharacter,
+  withPlatinumItems
 } from '#domain/skill-rates/index.js'
 import type {
   BuildSimulationInput,
   LoadCharacterScoreSource,
+  LoadItemDetails,
   SkillDetail,
   SkillRatesModule
 } from './ports.js'
@@ -34,8 +39,14 @@ export const unsupportedSkillRatesModule: SkillRatesModule = {
   calculate: async () => null
 }
 
+export type SkillRatesGearChanges = Readonly<{
+  oathSetOption: string | null
+  platinumLevels: PlatinumLevels
+}>
+
 type WornRates = Readonly<{
   source: CharacterScoreSource
+  jobId: string
   worn: ScoreEngineInput
   skills: Readonly<Record<string, SkillDetail>>
   baseline: SkillRates | null
@@ -69,6 +80,7 @@ export class SkillRatesService {
   constructor(
     private readonly loadScoreSource: LoadCharacterScoreSource,
     private readonly buildSimulationInput: BuildSimulationInput,
+    private readonly loadItemDetails: LoadItemDetails,
     private readonly skillDetails: SkillDetailCache,
     private readonly module: SkillRatesModule
   ) {}
@@ -91,7 +103,7 @@ export class SkillRatesService {
     identity: CharacterIdentity,
     request: EquipmentSimulationRequest,
     skillChanges: SkillChanges,
-    oathSetOption: string | null,
+    gearChanges: SkillRatesGearChanges,
     signal: AbortSignal
   ): Promise<SkillRatesSimulation | null> {
     const wornRates = await this.wornRates(identity, signal)
@@ -103,7 +115,7 @@ export class SkillRatesService {
     const { source, skills, baseline } = wornRates
     const usedChanges = usedChangesOf(skillChanges, skills)
     const built = await this.buildSimulationInput(source, request, signal)
-    const simulated = await this.simulatedRates(built, usedChanges, oathSetOption, wornRates)
+    const simulated = await this.simulatedRates(built, usedChanges, gearChanges, wornRates, signal)
 
     if (baseline === null && simulated === null) {
       return null
@@ -140,15 +152,17 @@ export class SkillRatesService {
   private async simulatedRates(
     built: EquipmentSimulationInput | null,
     skillChanges: SkillChanges,
-    oathSetOption: string | null,
-    { worn, skills, baseline }: WornRates
+    { oathSetOption, platinumLevels }: SkillRatesGearChanges,
+    { jobId, worn, skills, baseline }: WornRates,
+    signal: AbortSignal
   ): Promise<SkillRates | null> {
     if (built === null) {
       return null
     }
 
     const { input } = built
-    const changesGear = input.simulation !== undefined || oathSetOption !== null
+    const changesPlatinum = Object.values(platinumLevels).some((level) => level !== null)
+    const changesGear = input.simulation !== undefined || oathSetOption !== null || changesPlatinum
     const changesSkills = Object.values(skillChanges).some((changes) => changes.length > 0)
 
     if (!changesGear && !changesSkills) {
@@ -161,16 +175,51 @@ export class SkillRatesService {
       return null
     }
 
-    const character = skilledCharacter(equipped, skillChanges, skills)
+    const leveledGear = await this.platinumCharacter(equipped, jobId, platinumLevels, signal)
+
+    if (leveledGear === null) {
+      return null
+    }
+
+    const character = skilledCharacter(leveledGear, skillChanges, skills)
 
     if (character === null) {
       return null
     }
 
-    // status는 착용 장비로 잰 값이라, 장비나 서약 세트 선택지를 바꿨을 때만 착용 캐릭터를 넘겨 그 몫을 바꾸게 한다.
+    // status는 착용 장비로 잰 값이라, 장비나 서약 세트 선택지, 플래티넘 레벨을 바꿨을 때만 착용 캐릭터를 넘겨 그 몫을 바꾸게 한다.
     const wornField = changesGear ? { worn } : {}
 
     return await this.module.calculate({ character, skills, ...wornField })
+  }
+
+  private async platinumCharacter(
+    character: ScoreEngineInput,
+    jobId: string,
+    levels: PlatinumLevels,
+    signal: AbortSignal
+  ): Promise<ScoreEngineInput | null> {
+    const platinumItems = platinumItemsOf(character, jobId, levels)
+    const itemIds = Object.values(platinumItems).flatMap((item) => item?.itemId ?? [])
+
+    if (itemIds.length === 0) {
+      return character
+    }
+
+    const loaded = await this.loadItemDetails(itemIds, signal)
+    const details: Record<string, CharacterPayload> = {}
+
+    for (const itemId of itemIds) {
+      const data = loaded.get(itemId)?.data
+
+      if (data == null) {
+        return null
+      }
+
+      details[itemId] = data
+    }
+
+    return withPlatinumItems(character, platinumItems, details)
   }
 
   private async wornRates(
@@ -200,6 +249,6 @@ export class SkillRatesService {
     const worn = toScoreEngineInput(payloads, items)
     const baseline = await this.module.calculate({ character: worn, skills })
 
-    return { source, worn, skills, baseline }
+    return { source, jobId: job.jobId, worn, skills, baseline }
   }
 }

@@ -1,3 +1,4 @@
+import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalog/index.js'
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import type { CharacterScoreSource } from '#application/character-detail/index.js'
@@ -15,6 +16,11 @@ export type LoadCharacterScoreSource = (
   identity: CharacterIdentity,
   signal: AbortSignal
 ) => Promise<CharacterScoreSource>
+
+export type LoadItemDetails = (
+  itemIds: string[],
+  signal: AbortSignal
+) => Promise<ReadonlyMap<string, CatalogDetail>>
 
 /** 새 아이템 상세나 주 스탯을 얻지 못해 바꾼 캐릭터를 만들 수 없으면 null이다. */
 export type BuildSimulationInput = (

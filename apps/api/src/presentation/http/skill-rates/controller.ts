@@ -56,14 +56,14 @@ export class SkillRatesController {
 
     routes.post('/:serverId/:characterId/skill-rates', limitBody, async (c) => {
       const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
-      const { simulation, skillChanges, oathSetOption } = parseSkillRatesRequest(await c.req.text())
+      const { simulation, skillChanges, gearChanges } = parseSkillRatesRequest(await c.req.text())
 
       return respondUnlessDisconnected(c, async (signal) => {
         const skillRates = await this.service.simulate(
           identity,
           simulation,
           skillChanges,
-          oathSetOption,
+          gearChanges,
           signal
         )
         const response: SkillRatesSimulationResponse = { skillRates }

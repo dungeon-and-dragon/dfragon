@@ -52,6 +52,10 @@
       "types": "./dist/patch-skills.d.ts",
       "import": "./dist/patch-skills.js"
     },
+    "./platinum-items": {
+      "types": "./dist/platinum-items.d.ts",
+      "import": "./dist/platinum-items.js"
+    },
     "./port": {
       "types": "./dist/port.d.ts",
       "import": "./dist/port.js"

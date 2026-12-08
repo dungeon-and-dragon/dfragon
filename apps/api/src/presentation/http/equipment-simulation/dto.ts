@@ -6,6 +6,7 @@ import type {
   EquipmentSimulationRequest,
   EquipmentSimulationScores
 } from '#application/equipment-simulation/index.js'
+import type { SkillRatesGearChanges } from '#application/skill-rates/index.js'
 import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
 import type { SkillChanges } from '#domain/skill-rates/index.js'
 
@@ -84,13 +85,22 @@ const simulationRequest = z.strictObject({
   skillLevels: z.unknown().optional()
 })
 
+const platinumLevel = z.int().nullable().default(null)
+
+const platinumLevels = z.strictObject({
+  title: platinumLevel,
+  creature: platinumLevel,
+  weaponAvatar: platinumLevel
+})
+
 const skillRatesRequest = z.strictObject({
   ...equipmentFields,
   skillLevels: z.array(skillLevelChange).refine(hasUniqueSkills).default([]),
   skillEvolutions: skillUpgradeChanges,
   skillEnhancements: skillUpgradeChanges,
   // 생략과 null은 착용한 선택지를 그대로 두고, 바꾼 세트에서 고를 수 없으면 가운데 선택지를 쓴다.
-  oathSetOption: z.string().refine(isOathSetOption).nullable().default(null)
+  oathSetOption: z.string().refine(isOathSetOption).nullable().default(null),
+  platinumLevels: platinumLevels.prefault({})
 })
 
 type SimulationBody = z.output<typeof simulationRequest>
@@ -98,7 +108,7 @@ type SimulationBody = z.output<typeof simulationRequest>
 export interface SkillRatesRequest {
   readonly simulation: EquipmentSimulationRequest
   readonly skillChanges: SkillChanges
-  readonly oathSetOption: string | null
+  readonly gearChanges: SkillRatesGearChanges
 }
 
 export type EquipmentSimulationResponse = EquipmentSimulationScores
@@ -155,7 +165,7 @@ export function parseSimulationRequest(text: string): EquipmentSimulationRequest
 
 export function parseSkillRatesRequest(text: string): SkillRatesRequest {
   const body = parseBody(text, skillRatesRequest)
-  const { skillLevels, skillEvolutions, skillEnhancements, oathSetOption } = body
+  const { skillLevels, skillEvolutions, skillEnhancements, oathSetOption, platinumLevels } = body
   const skillChanges = {
     levels: skillLevels,
     evolutions: skillEvolutions,
@@ -163,6 +173,7 @@ export function parseSkillRatesRequest(text: string): SkillRatesRequest {
   }
 
   const simulation = equipmentSimulationRequest(body)
+  const gearChanges = { oathSetOption, platinumLevels }
 
-  return { simulation, skillChanges, oathSetOption }
+  return { simulation, skillChanges, gearChanges }
 }
