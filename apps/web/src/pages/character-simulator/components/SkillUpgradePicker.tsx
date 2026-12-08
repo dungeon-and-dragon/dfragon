@@ -5,6 +5,7 @@ import {
   UPGRADE_ROW_BODY,
   UPGRADE_ROWS
 } from '#widgets/skill-window'
+import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import {
   isUpgradeBlocked,
   type SimulatorSkillUpgrades,
@@ -12,6 +13,7 @@ import {
   type UpgradeKind,
   upgradeRowOf
 } from '#pages/character-simulator/model/simulator-skill-upgrades'
+import { SkillDescriptionHover } from './SkillDescriptionTooltip'
 
 const UPGRADE_KINDS = [
   { kind: 'evolution', label: '스킬 개화' },
@@ -97,7 +99,15 @@ function isListed(kind: UpgradeKind, { picked, original }: SimulatorUpgradeRow):
   return kind === 'evolution' || picked !== null || original !== null
 }
 
-export function SkillUpgradeLists({ picker }: { picker: SkillUpgradePicker }): React.JSX.Element {
+export function SkillUpgradeLists({
+  picker,
+  finalLevelOf,
+  descriptions
+}: {
+  picker: SkillUpgradePicker
+  finalLevelOf: (row: SimulatorUpgradeRow) => number
+  descriptions: SkillDescriptions
+}): React.JSX.Element {
   return (
     <>
       {UPGRADE_KINDS.map(({ kind, label }) => {
@@ -118,7 +128,13 @@ export function SkillUpgradeLists({ picker }: { picker: SkillUpgradePicker }): R
                 .filter((row) => isListed(kind, row))
                 .map((row) => (
                   <li key={row.skillId} className={UPGRADE_ROW}>
-                    <SkillSprite icon={row.icon} dim={row.picked === null} />
+                    <SkillDescriptionHover
+                      name={row.name}
+                      level={finalLevelOf(row)}
+                      descriptions={descriptions}
+                    >
+                      <SkillSprite icon={row.icon} dim={row.picked === null} />
+                    </SkillDescriptionHover>
                     <div className={UPGRADE_ROW_BODY}>
                       <span className="col-span-2 text-sm font-medium">{row.name}</span>
                       <PickableBranches picker={picker} kind={kind} row={row} />

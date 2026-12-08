@@ -22,6 +22,7 @@ import {
   skillRatesSimulatedFixture
 } from './api/skill-rates.fixture'
 import {
+  skillDescriptionsRoute,
   skillRatesResponse,
   skillRatesRoute,
   unsupportedSkillRates
@@ -89,6 +90,7 @@ async function render(
     http.post(simulationUrl({ serverId, characterId }), () =>
       HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
     ),
+    skillDescriptionsRoute(detail),
     skillRatesRoute(detail, (body) => {
       bodies.push(body)
 

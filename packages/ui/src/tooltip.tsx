@@ -12,7 +12,7 @@ import { type ForwardedStyle, type PublicProps, withForwardedStyle } from './pub
 
 export type TooltipPopupProps = PublicProps<typeof BaseTooltip.Popup> &
   Pick<BaseTooltip.Portal.Props, 'container'> &
-  Pick<BaseTooltip.Positioner.Props, 'side' | 'align' | 'sideOffset'>
+  Pick<BaseTooltip.Positioner.Props, 'side' | 'align' | 'sideOffset' | 'sticky'>
 
 type TouchRoot = Readonly<{ handle: BaseTooltip.Handle<unknown>; disabled: boolean }>
 
@@ -109,6 +109,7 @@ function TooltipPopupImpl({
   side = 'top',
   align = 'center',
   sideOffset = 6,
+  sticky = false,
   className,
   style,
   ...props
@@ -119,6 +120,7 @@ function TooltipPopupImpl({
         side={side}
         align={align}
         sideOffset={sideOffset}
+        sticky={sticky}
         collisionPadding={VIEWPORT_GUTTER}
         className="tooltip-positioner"
         onClick={stopPropagation}

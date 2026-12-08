@@ -1,9 +1,11 @@
 import { NumberField } from '@dfragon/ui'
 import { SkillSprite } from '#entities/catalog'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import type { SkillLevelDetail } from '#pages/character-simulator/model/simulator-skill-levels'
 import type { SkillRateOfSkill } from '#pages/character-simulator/model/skill-rate-rows'
 import { changeTone, integer, signedPercent } from './skill-rate-format'
+import { SkillDescriptionHover } from './SkillDescriptionTooltip'
 import { SkillUpgradeFields, type SkillUpgradePicker } from './SkillUpgradePicker'
 
 const DANGER = 'text-fg-danger'
@@ -41,11 +43,13 @@ export function SkillLevelEditor({
   detail,
   rate,
   upgradePicker,
+  descriptions,
   onLevelChange
 }: {
   detail: SkillLevelDetail
   rate: SkillRateOfSkill | null
   upgradePicker: SkillUpgradePicker | null
+  descriptions: SkillDescriptions
   onLevelChange: (level: number) => void
 }): React.JSX.Element {
   const { skill, icon, nextLevelSp, prerequisites } = detail
@@ -60,7 +64,13 @@ export function SkillLevelEditor({
     <div className="flex flex-col gap-4 p-4 text-sm">
       <div className="flex min-w-0 items-center gap-3">
         {icon !== null ? (
-          <SkillSprite icon={icon.icon} dim={skill.level === 0} />
+          <SkillDescriptionHover
+            name={skill.name}
+            level={skill.appliedLevel + bonus}
+            descriptions={descriptions}
+          >
+            <SkillSprite icon={icon.icon} dim={skill.level === 0} />
+          </SkillDescriptionHover>
         ) : (
           <span aria-hidden="true" className="block size-game-icon shrink-0" />
         )}

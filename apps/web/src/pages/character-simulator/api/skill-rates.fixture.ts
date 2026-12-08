@@ -1,5 +1,6 @@
 import type { SkillWindowCatalog } from '#entities/catalog'
 import { storySkillWindowCatalog } from '#pages/character/api/character.fixture'
+import type { SkillDescription } from './useSkillDescriptions'
 import type { JobSkill, SkillRates } from './useSkillRatesSimulation'
 
 // 스킬 이름은 캐릭터 상세 fixture(眞 이단심판관)가 배운 스킬이고, 레벨과 계수, 쿨타임, 레벨별 SP는 합성 값이다. 정렬을
@@ -172,3 +173,35 @@ export const skillLevelingUnlearnedRowFixture: SkillRates['rows'][number] = {
   cooldown: 5,
   perCooldown: null
 }
+
+// 설명과 수치는 합성 값이다. 세례의 불길은 레벨마다 값이 다르고, 성화는 실제로 가장 긴 설명만큼 길어 여러 단으로 보이는 스킬이다.
+const baptismLevels = Array.from({ length: 60 }, (_, index) => ({
+  level: index + 1,
+  cooldown: 20,
+  mp: 170 + index * 10,
+  values: { value1: 1_000 + index * 100, value2: 2_000.5 + index * 100, value3: '보통' }
+}))
+const longDescription = Array.from({ length: 34 }, (_, index) => `성화 설명 ${index + 1}`).join(
+  '\n'
+)
+const longEffect = Array.from(
+  { length: 54 },
+  (_, index) => `성화 수치 ${index + 1} : {value1}%`
+).join('\n')
+
+export const skillDescriptionsFixture: readonly SkillDescription[] = [
+  {
+    name: '세례의 불길',
+    kind: 'active',
+    description: '전방에 불길을 일으켜 적을 공격한다.\n스킬 키를 누르고 있으면 불길이 커진다.',
+    effect: '불길 공격력 : {value1}%\n폭발 공격력 : {value2}%\n\n[범위 정보]\n불길 크기 : {value3}',
+    levels: baptismLevels
+  },
+  {
+    name: '성화',
+    kind: 'active',
+    description: longDescription,
+    effect: longEffect,
+    levels: [{ level: 1, cooldown: 15, mp: 100, values: { value1: 50 } }]
+  }
+]

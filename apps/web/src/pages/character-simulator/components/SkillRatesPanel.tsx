@@ -12,6 +12,7 @@ import { LoadingLine } from '#shared/ui/LoadingLine'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
 import { ENHANCEMENT_LABELS, SkillIconMarks } from '#widgets/skill-window'
 import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
+import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import type {
   SkillRateRow,
   SkillRates,
@@ -31,6 +32,7 @@ import {
   valueTiersOf,
   valueToneOf
 } from '#pages/character-simulator/model/skill-rate-rows'
+import { SkillDescriptionHover } from './SkillDescriptionTooltip'
 import { changeTone, integer, oneDecimal, signedPercent } from './skill-rate-format'
 
 const NUMBER_CELL = 'table-num'
@@ -60,10 +62,12 @@ function cooldownOrCoefficient({ cooldown, coefficient }: SkillRateTableRow): st
 export function SkillRatesPanel({
   character,
   upgrades,
+  descriptions,
   result
 }: {
   character: Character
   upgrades: SimulatorSkillUpgrades | null
+  descriptions: SkillDescriptions
   result: SkillRatesResult
 }): React.JSX.Element {
   const headingId = useId()
@@ -81,7 +85,12 @@ export function SkillRatesPanel({
           {weapon !== null && <span className="truncate text-sm text-fg-muted">{weapon}</span>}
         </div>
       </div>
-      <PanelBody character={character} upgrades={upgrades} result={result} />
+      <PanelBody
+        character={character}
+        upgrades={upgrades}
+        descriptions={descriptions}
+        result={result}
+      />
     </section>
   )
 }
@@ -89,10 +98,12 @@ export function SkillRatesPanel({
 function PanelBody({
   character,
   upgrades,
+  descriptions,
   result
 }: {
   character: Character
   upgrades: SimulatorSkillUpgrades | null
+  descriptions: SkillDescriptions
   result: SkillRatesResult
 }): React.JSX.Element {
   switch (result.status) {
@@ -114,17 +125,26 @@ function PanelBody({
         return <p className={NOTE}>퍼쿨 표가 없는 전직입니다.</p>
       }
 
-      return <SimulatedRates character={character} upgrades={upgrades} skillRates={result.data} />
+      return (
+        <SimulatedRates
+          character={character}
+          upgrades={upgrades}
+          descriptions={descriptions}
+          skillRates={result.data}
+        />
+      )
   }
 }
 
 function SimulatedRates({
   character,
   upgrades,
+  descriptions,
   skillRates
 }: {
   character: Character
   upgrades: SimulatorSkillUpgrades | null
+  descriptions: SkillDescriptions
   skillRates: SkillRatesSimulation
 }): React.JSX.Element {
   const { baseline, simulated } = skillRates
@@ -136,6 +156,7 @@ function SimulatedRates({
       <RatesTable
         character={character}
         upgrades={upgrades}
+        descriptions={descriptions}
         rates={simulated}
         baselineRows={baselineRows}
       />
@@ -154,6 +175,7 @@ function SimulatedRates({
       <RatesTable
         character={character}
         upgrades={upgrades}
+        descriptions={descriptions}
         rates={baseline}
         baselineRows={baseline.rows}
       />
@@ -166,11 +188,13 @@ function SimulatedRates({
 function RatesTable({
   character,
   upgrades,
+  descriptions,
   rates,
   baselineRows
 }: {
   character: Character
   upgrades: SimulatorSkillUpgrades | null
+  descriptions: SkillDescriptions
   rates: SkillRates
   baselineRows: readonly SkillRateRow[]
 }): React.JSX.Element {
@@ -238,7 +262,7 @@ function RatesTable({
           {sorted.map((row) => (
             <tr key={row.skillId}>
               <td className="py-0">
-                <SkillName row={row} upgrades={upgrades} />
+                <SkillName row={row} upgrades={upgrades} descriptions={descriptions} />
               </td>
               <NumberCell
                 text={row.perCooldown !== null ? integer.format(row.perCooldown) : null}
@@ -274,10 +298,12 @@ function toneClass(tone: ValueTone | null): string {
 
 function SkillName({
   row,
-  upgrades
+  upgrades,
+  descriptions
 }: {
   row: SkillRateTableRow
   upgrades: SimulatorSkillUpgrades | null
+  descriptions: SkillDescriptions
 }): React.JSX.Element {
   const evolution = upgrades !== null ? upgradeRowOf(upgrades.evolution, row.name) : undefined
   const enhancement = upgrades !== null ? upgradeRowOf(upgrades.enhancement, row.name) : undefined
@@ -285,7 +311,7 @@ function SkillName({
   return (
     <div className="flex min-w-0 items-center gap-3 py-2">
       {row.icon !== null ? (
-        <span className="relative shrink-0">
+        <SkillDescriptionHover name={row.name} level={row.level} descriptions={descriptions}>
           <SkillSprite icon={row.icon} label={row.name} />
           {upgrades !== null && (
             <SkillIconMarks
@@ -294,7 +320,7 @@ function SkillName({
               enhancement={enhancement?.picked ?? null}
             />
           )}
-        </span>
+        </SkillDescriptionHover>
       ) : (
         <span aria-hidden="true" className="block size-game-icon shrink-0" />
       )}
