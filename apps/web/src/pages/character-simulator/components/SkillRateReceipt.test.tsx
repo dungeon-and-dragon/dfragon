@@ -103,3 +103,16 @@ it('시전과 무관하게 반복되는 공격은 자기 주기로, 나머지는
 
   expect(lines.slice(-3)).toEqual(['10,000 ÷ 10.000', '+ 8,000 ÷ 5.000', '퍼쿨 2,600'])
 })
+
+it('반복되는 공격의 주기가 줄어든 쿨타임과 같으면 식을 한 줄로 적는다', async () => {
+  const cooldown = { baseName: '기본 쿨타임', base: 10, steps: [], seconds: 10, divisor: 10 }
+  const attacks = [
+    { coefficient: 5_000, hits: 1, repeatSeconds: 10 },
+    { coefficient: 4_000, hits: 1 }
+  ]
+  const breakdown = { attacks, multipliers: [], cooldown }
+  const row = { ...fixtureRow('세례의 불길'), coefficient: 9_000, perCooldown: 900, breakdown }
+  const lines = await receiptLines(row)
+
+  expect(lines.slice(-2)).toEqual(['9,000 ÷ 10.000', '퍼쿨 900'])
+})
