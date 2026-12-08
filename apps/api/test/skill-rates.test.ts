@@ -1195,6 +1195,14 @@ test('목록과 itemId만 다른 같은 칭호는 지금 표와 바꾼 뒤 표 �
       { itemId: PLATINUM_TITLE_40, itemName: '군자의 사계 플래티넘[40Lv]' }
     ]
   )
+
+  const { original } = dealer()
+  const wornDetail = original.items[String(platinumItemsIn(original).title.itemId)]
+  assert.ok(wornDetail)
+
+  for (const { character } of calculator.inputs) {
+    assert.deepEqual(character.items[PLATINUM_TITLE_40], wornDetail)
+  }
 })
 
 test('플래티넘 레벨을 하나만 보내면 나머지 아이템은 착용한 그대로다', async (t) => {
