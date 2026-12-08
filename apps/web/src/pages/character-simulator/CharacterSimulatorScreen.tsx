@@ -44,6 +44,13 @@ import {
 import { hasAvatarPreset } from './model/simulator-avatar'
 import { oathInSet, toSimulatorOath } from './model/simulator-oath'
 import { oathSetOptionChangeOf, simulatorOathOptionOf } from './model/simulator-oath-option'
+import {
+  NO_PLATINUMS,
+  platinumLevelChangeOf,
+  platinumRequestOf,
+  simulatorPlatinumsOf,
+  withSelectablePlatinum
+} from './model/simulator-platinum'
 import { simulatorSetPointsOf } from './model/simulator-set-points'
 import { encodeChanges, restoreChanges } from './model/simulator-share'
 import {
@@ -282,12 +289,18 @@ function Simulator({
     [skillRates, rows, oath, changes]
   )
   const oathSetOption = oathSetOptionChangeOf(oathOption, changes.oathSetOption)
+  // 플래티넘 레벨은 고른 레벨의 스킬에만 듣고 장비 점수에는 들어가지 않아 퍼쿨 화면에서만 고른다.
+  const platinums = useMemo(
+    () => (skillRates ? simulatorPlatinumsOf(detail, rows, changes) : NO_PLATINUMS),
+    [skillRates, detail, rows, changes]
+  )
   const skillRatesBody = useMemo((): SimulationBody => {
     const option = oathSetOption !== null ? { oathSetOption } : {}
     const skillLevels = requestChanges.length > 0 ? { skillLevels: requestChanges } : {}
+    const platinumLevels = platinumRequestOf(platinums)
 
-    return { ...body, ...option, ...skillLevels, ...upgradeRequest }
-  }, [body, oathSetOption, requestChanges, upgradeRequest])
+    return { ...body, ...option, ...platinumLevels, ...skillLevels, ...upgradeRequest }
+  }, [body, oathSetOption, platinums, requestChanges, upgradeRequest])
   const skillChanged =
     Object.keys(changes.skillLevels).length > 0 || hasSkillUpgradeChanges(changes.skillUpgrades)
   // 주소에 바꾼 스킬이 있으면 스킬 창 묶음을 받아 레벨과 개화, 강화를 정한 뒤에 퍼쿨을 요청한다.
@@ -323,8 +336,15 @@ function Simulator({
     onEquipmentSetChange: (set, setItemId) =>
       dispatch({ type: 'equipmentSet', rows: wornRows, equipmentSet: set, setItemId }),
     onChange: (slot, draft) => dispatch({ type: 'change', slot, draft }),
-    onSlotItemChange: (slotItem, id) => dispatch({ type: 'slotItem', slotItem, id }),
-    onAvatarPresetChange: (preset) => dispatch({ type: 'avatarPreset', preset }),
+    onSlotItemChange: (slotItem, id) => {
+      const next = simulatorReducer(changes, { type: 'slotItem', slotItem, id })
+      const { category } = slotItem
+      save(category !== 'aura' ? withSelectablePlatinum(detail, rows, next, category) : next)
+    },
+    onAvatarPresetChange: (preset) => {
+      const next = simulatorReducer(changes, { type: 'avatarPreset', preset })
+      save(withSelectablePlatinum(detail, rows, next, 'weaponAvatar'))
+    },
     onBuffLevelChange: (buffSwitching, level) =>
       dispatch({ type: 'buffLevel', switching: buffSwitching, level }),
     onSwitchingEquipmentChange: (buffSwitching, count) =>
@@ -333,6 +353,10 @@ function Simulator({
     onOathSetOptionChange: (name) => {
       const option = oathSetOptionChangeOf(oathOption, name)
       dispatch({ type: 'oathSetOption', option })
+    },
+    onPlatinumLevelChange: (category, picked) => {
+      const level = platinumLevelChangeOf(platinums[category], picked)
+      dispatch({ type: 'platinumLevel', category, level })
     },
     onOathBodyChange: (oathBody, id) => dispatch({ type: 'oathBody', body: oathBody, id }),
     onOathUpgradeUnlockChange: (upgrade, step, unlocked) =>
@@ -441,6 +465,7 @@ function Simulator({
       target={selected}
       oath={oath}
       oathOption={oathOption}
+      platinums={platinums}
       upgradeOptionsShown={skillRates}
       changes={changes}
       actions={actions}
@@ -533,6 +558,7 @@ function Simulator({
                   rows={rows}
                   targets={targets}
                   changes={changes}
+                  platinums={platinums}
                   setPoint={setPoints.equipment}
                   selectedKey={shownKey}
                   onSelect={select}
@@ -560,6 +586,7 @@ function Simulator({
                   <EtcList
                     targets={targets}
                     changes={changes}
+                    weaponAvatar={platinums.weaponAvatar}
                     selectedKey={shownKey}
                     onSelect={select}
                   />

@@ -1,4 +1,5 @@
 import { type BuffSwitching, selectableBuffLevels } from '@dfragon/lib/buff-switching'
+import type { PlatinumCategory } from '@dfragon/lib/platinum-items'
 import { Checkbox, NumberField } from '@dfragon/ui'
 import { useState } from 'react'
 import {
@@ -37,6 +38,10 @@ import {
   type SimulatorOathUpgrade,
   upgradeOf
 } from '#pages/character-simulator/model/simulator-oath-upgrade'
+import type {
+  SimulatorPlatinum,
+  SimulatorPlatinums
+} from '#pages/character-simulator/model/simulator-platinum'
 import {
   buffLevelOf,
   SWITCHING_EQUIPMENT_COPY,
@@ -45,6 +50,7 @@ import {
 import type { SimulatorTarget } from '#pages/character-simulator/model/simulator-target'
 import { useOathIconOf } from '#pages/character-simulator/model/useOathIconOf'
 import { Field, Fields } from './EditorFields'
+import { PlatinumLevelSelect } from './PlatinumLevelSelect'
 import {
   EnchantControl,
   EquipmentTuneControl,
@@ -68,6 +74,7 @@ export type SlotEditorActions = Readonly<{
   onSwitchingEquipmentChange: (switching: BuffSwitching, count: number) => void
   onOathSetChange: (setId: number) => void
   onOathSetOptionChange: (option: string) => void
+  onPlatinumLevelChange: (category: PlatinumCategory, level: number | null) => void
   onOathBodyChange: (body: SimulatorOathBody, id: string) => void
   onOathUpgradeUnlockChange: (
     upgrade: SimulatorOathUpgrade,
@@ -82,6 +89,7 @@ export function SlotEditor({
   target,
   oath,
   oathOption,
+  platinums,
   upgradeOptionsShown,
   changes,
   actions
@@ -89,6 +97,7 @@ export function SlotEditor({
   target: SimulatorTarget
   oath: SimulatorOath
   oathOption: SimulatorOathOption | null
+  platinums: SimulatorPlatinums
   upgradeOptionsShown: boolean
   changes: SimulatorChanges
   actions: SlotEditorActions
@@ -110,18 +119,17 @@ export function SlotEditor({
       return <EquipmentEditor slot={target.slot} changes={changes} actions={actions} />
     case 'slotItem':
       return (
-        <Fields>
-          <Field label="장비">
-            <SlotItemControl
-              slotItem={target.slotItem}
-              chosen={slotItemChoiceOf(target.slotItem, changes)}
-              onChange={actions.onSlotItemChange}
-            />
-          </Field>
-        </Fields>
+        <SlotItemEditor
+          slotItem={target.slotItem}
+          platinums={platinums}
+          changes={changes}
+          actions={actions}
+        />
       )
     case 'avatar':
-      return <AvatarEditor changes={changes} actions={actions} />
+      return (
+        <AvatarEditor weaponAvatar={platinums.weaponAvatar} changes={changes} actions={actions} />
+      )
     case 'switching':
       return <SwitchingEditor switching={target.switching} changes={changes} actions={actions} />
     case 'oathSet':
@@ -370,6 +378,49 @@ function WeaponEditor({
   )
 }
 
+function SlotItemEditor({
+  slotItem,
+  platinums,
+  changes,
+  actions
+}: {
+  slotItem: SimulatorSlotItem
+  platinums: SimulatorPlatinums
+  changes: SimulatorChanges
+  actions: SlotEditorActions
+}): React.JSX.Element {
+  const { slotName } = slotItem
+  const category = slotItem.category !== 'aura' ? slotItem.category : null
+  const platinum = category !== null ? platinums[category] : null
+
+  function changeLevel(level: number | null): void {
+    if (category !== null) {
+      actions.onPlatinumLevelChange(category, level)
+    }
+  }
+
+  return (
+    <Fields>
+      <Field label="장비">
+        <SlotItemControl
+          slotItem={slotItem}
+          chosen={slotItemChoiceOf(slotItem, changes)}
+          onChange={actions.onSlotItemChange}
+        />
+      </Field>
+      {platinum !== null && (
+        <Field label="플래티넘 레벨">
+          <PlatinumLevelSelect
+            label={`${slotName} 플래티넘 레벨`}
+            platinum={platinum}
+            onChange={changeLevel}
+          />
+        </Field>
+      )}
+    </Fields>
+  )
+}
+
 // 선택 버튼의 값은 문자열이라 프리셋을 고르지 않은 상태에 따로 id를 둔다.
 const WORN_AVATAR = 'worn'
 const WORN_AVATAR_NAME = avatarPresetNameOf(null)
@@ -380,15 +431,21 @@ const AVATAR_OPTIONS = [
 ]
 
 function AvatarEditor({
+  weaponAvatar,
   changes,
   actions
 }: {
+  weaponAvatar: SimulatorPlatinum | null
   changes: SimulatorChanges
   actions: SlotEditorActions
 }): React.JSX.Element {
   function changePreset(id: string): void {
     const preset = id === BEST_AVATAR_PRESET ? BEST_AVATAR_PRESET : null
     actions.onAvatarPresetChange(preset)
+  }
+
+  function changeWeaponAvatar(level: number | null): void {
+    actions.onPlatinumLevelChange('weaponAvatar', level)
   }
 
   return (
@@ -401,6 +458,15 @@ function AvatarEditor({
           onChange={changePreset}
         />
       </Field>
+      {weaponAvatar !== null && (
+        <Field label="레어 무기 아바타 레벨">
+          <PlatinumLevelSelect
+            label="레어 무기 아바타 레벨"
+            platinum={weaponAvatar}
+            onChange={changeWeaponAvatar}
+          />
+        </Field>
+      )}
     </Fields>
   )
 }

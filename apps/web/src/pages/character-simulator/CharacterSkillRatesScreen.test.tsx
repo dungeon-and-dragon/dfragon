@@ -14,6 +14,7 @@ import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { conversionPricesHandlers } from './api/conversion-prices.handlers'
+import { TITLE_FINAL, TITLE_FINAL_PLATINUM } from './api/enchant-options.fixture'
 import { enchantOptionsHandlers } from './api/enchant-options.handlers'
 import { simulationUrl } from './api/simulation.handlers'
 import {
@@ -55,6 +56,7 @@ const WEAPON_CHANGED = encodeChanges({
 let container: HTMLDivElement
 let root: Root
 let bodies: SimulationBody[]
+let equipmentBodies: SimulationBody[]
 let saved: string | undefined
 
 beforeEach(() => {
@@ -65,6 +67,7 @@ beforeEach(() => {
     ...skillWindowHandlers([skillRatesCatalogFixture])
   )
   bodies = []
+  equipmentBodies = []
   saved = undefined
   container = document.createElement('div')
   document.body.append(container)
@@ -81,15 +84,17 @@ type Respond = Parameters<typeof skillRatesRoute>[1]
 async function render(
   respond: Respond,
   savedChanges?: string,
-  Screen = CharacterSkillRatesScreen
+  Screen = CharacterSkillRatesScreen,
+  detail = characterDetailFixture('dealer')
 ): Promise<CharacterDetailView> {
-  const detail = characterDetailFixture('dealer')
   const { serverId, characterId } = detail.character
   server.use(
     http.get(characterUrl({ serverId, characterId }), () => HttpResponse.json(detail)),
-    http.post(simulationUrl({ serverId, characterId }), () =>
-      HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
-    ),
+    http.post(simulationUrl({ serverId, characterId }), async ({ request }) => {
+      equipmentBodies.push((await request.json()) as SimulationBody)
+
+      return HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
+    }),
     skillDescriptionsRoute(detail),
     skillRatesRoute(detail, (body) => {
       bodies.push(body)
@@ -478,4 +483,218 @@ it('진의 해금을 풀면 그 단계의 선택지를 감춘다', async () => {
 
   expect(selectOf('두 번째 진의 선택지')).not.toBeNull()
   expect(selectOf('세 번째 진의 선택지')).toBeNull()
+})
+
+const TITLE_LEVELS = '칭호 플래티넘 레벨'
+const WEAPON_AVATAR_LEVELS = '레어 무기 아바타 레벨'
+
+function rowText(name: string): string | null {
+  const row = [...container.querySelectorAll('tbody tr')].find((candidate) =>
+    candidate.textContent?.includes(name)
+  )
+  expect(row, name).toBeDefined()
+
+  return row!.textContent
+}
+
+function withTitle(itemName: string): CharacterDetailView {
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.equipment.equipment.map((item) =>
+    item.slotId === 'TITLE' ? { ...item, itemId: 'f'.repeat(32), itemName } : item
+  )
+
+  return { ...detail, equipment: { ...detail.equipment, equipment } }
+}
+
+function withRareWeaponAvatar(): CharacterDetailView {
+  const detail = characterDetailFixture('dealer')
+  const avatar = detail.avatar.map((item) =>
+    item.slotId === 'WEAPON'
+      ? { ...item, itemName: '레어 무기 클론 아바타[75Lv]', itemRarity: '레어' }
+      : item
+  )
+
+  return { ...detail, avatar }
+}
+
+// 딜러 fixture의 칭호는 프로스트의 전설 플래티넘[35Lv]이다.
+it('칭호의 플래티넘 레벨을 바꾸면 퍼쿨 요청과 주소에 싣고, 착용한 레벨로 되돌리면 뺀다', async () => {
+  await render(skillRatesResponse())
+  await openRow('프로스트의 전설 플래티넘')
+
+  expect(pressedIn(TITLE_LEVELS)).toBe('35Lv')
+  expect(chipsIn(TITLE_LEVELS).map(({ textContent }) => textContent)).toEqual(
+    [30, 35, 40, 45, 50, 60, 70, 75, 80, 85, 95, 100].map((level) => `${level}Lv`)
+  )
+
+  await press(TITLE_LEVELS, '75Lv')
+
+  const changed = { equipment: [], platinumLevels: { title: 75 } }
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual(changed))
+  expect(pressedIn(TITLE_LEVELS)).toBe('75Lv')
+  expect(rowText('프로스트의 전설 플래티넘')).toContain('75Lv')
+  const shared = saved
+
+  await press(TITLE_LEVELS, '35Lv')
+  expect(pressedIn(TITLE_LEVELS)).toBe('35Lv')
+  expect(saved).toBeUndefined()
+
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  bodies = []
+  await render(skillRatesResponse(), shared)
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual(changed))
+})
+
+it('플래티넘 칭호를 다른 플래티넘 칭호로 바꾸면 착용한 레벨을 유지한다', async () => {
+  const detail = withTitle('진정한 각성을 이룬 자 플래티넘[60Lv]')
+  await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, detail)
+  await openRow('진정한 각성을 이룬 자 플래티넘')
+
+  await vi.waitFor(() => expect(chipsIn('칭호 교체').length).toBeGreaterThan(1))
+  const next = chipsIn('칭호 교체').find(({ textContent }) =>
+    textContent?.includes('프로스트의 전설 플래티넘')
+  )
+  await act(async () => next!.click())
+
+  expect(pressedIn(TITLE_LEVELS)).toBe('60Lv')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({
+      equipment: [],
+      title: TITLE_FINAL_PLATINUM,
+      platinumLevels: { title: 60 }
+    })
+  )
+})
+
+it('이름에 레벨이 없는 칭호와 크리쳐에는 플래티넘 레벨이 없다', async () => {
+  const detail = withTitle('군자의 사계')
+  await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, detail)
+
+  await openRow('군자의 사계')
+  expect(chipsIn(TITLE_LEVELS)).toEqual([])
+
+  await openRow('운명을 담는 재단사')
+  expect(chipsIn('크리쳐 플래티넘 레벨')).toEqual([])
+})
+
+it('크리쳐의 플래티넘 레벨을 바꾸면 퍼쿨 요청에 싣는다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const creature = { ...detail.creature!, itemName: '순백의 옵타티오[75Lv]' }
+  await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, { ...detail, creature })
+  await openRow('순백의 옵타티오')
+  expect(pressedIn('크리쳐 플래티넘 레벨')).toBe('75Lv')
+
+  await press('크리쳐 플래티넘 레벨', '80Lv')
+
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({ equipment: [], platinumLevels: { creature: 80 } })
+  )
+})
+
+it('착용한 레어 무기 아바타의 레벨을 바꾸면 퍼쿨 요청에 싣고 아바타 줄에 보인다', async () => {
+  await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, withRareWeaponAvatar())
+  await openRow('현재 착용 아바타')
+  expect(pressedIn(WEAPON_AVATAR_LEVELS)).toBe('75Lv')
+  expect(chipsIn(WEAPON_AVATAR_LEVELS).map(({ textContent }) => textContent)).toEqual(
+    [40, 45, 60, 70, 75, 80].map((level) => `${level}Lv`)
+  )
+
+  await press(WEAPON_AVATAR_LEVELS, '45Lv')
+
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({ equipment: [], platinumLevels: { weaponAvatar: 45 } })
+  )
+  expect(rowText('현재 착용 아바타')).toContain('레어 무기 아바타 45Lv')
+})
+
+it('레어 무기 아바타를 끼지 않았으면 종결 아바타로 바꿨을 때만 레벨을 고르고, 착용 아바타로 되돌리면 고른 레벨을 지운다', async () => {
+  await render(skillRatesResponse())
+  await openRow('현재 착용 아바타')
+  expect(chipsIn(WEAPON_AVATAR_LEVELS)).toEqual([])
+
+  await press('아바타', '종결 아바타와 엠블렘')
+  expect(pressedIn(WEAPON_AVATAR_LEVELS)).toBeUndefined()
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], avatarPreset: 'best' }))
+
+  await press(WEAPON_AVATAR_LEVELS, '80Lv')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({
+      equipment: [],
+      avatarPreset: 'best',
+      platinumLevels: { weaponAvatar: 80 }
+    })
+  )
+
+  await press('아바타', '현재 착용 아바타')
+  expect(chipsIn(WEAPON_AVATAR_LEVELS)).toEqual([])
+  expect(saved).toBeUndefined()
+})
+
+it('고른 무기 아바타 레벨을 다시 누르면 고르기 전으로 돌아간다', async () => {
+  await render(skillRatesResponse())
+  await openRow('현재 착용 아바타')
+  await press('아바타', '종결 아바타와 엠블렘')
+  const beforeLevel = saved
+
+  await press(WEAPON_AVATAR_LEVELS, '80Lv')
+  expect(saved).not.toBe(beforeLevel)
+
+  await press(WEAPON_AVATAR_LEVELS, '80Lv')
+  expect(pressedIn(WEAPON_AVATAR_LEVELS)).toBeUndefined()
+  expect(saved).toBe(beforeLevel)
+})
+
+it('레벨을 바꾼 플래티넘 칭호를 레벨이 없는 칭호로 바꾸면 바꾼 레벨을 지운다', async () => {
+  await render(skillRatesResponse())
+  await openRow('프로스트의 전설 플래티넘')
+  await press(TITLE_LEVELS, '75Lv')
+
+  const next = chipsIn('칭호 교체').find(({ textContent }) => textContent?.includes('군자의 사계'))
+  await act(async () => next!.click())
+
+  expect(chipsIn(TITLE_LEVELS)).toEqual([])
+  expect(saved).toBe(encodeChanges({ ...NO_CHANGES, slotItems: { title: TITLE_FINAL } }))
+})
+
+it('플래티넘 레벨이 없던 때의 주소와 고를 수 없는 레벨이 든 주소는 착용한 레벨로 연다', async () => {
+  const { platinumLevels, ...old } = { ...NO_CHANGES, avatarPreset: 'best' as const }
+  const addresses = [
+    toBase64Url(JSON.stringify(old)),
+    encodeChanges({ ...old, platinumLevels: { ...platinumLevels, title: 41 } })
+  ]
+
+  for (const address of addresses) {
+    bodies = []
+    await render(skillRatesResponse(), address)
+    await vi.waitFor(() => expect(bodies).toEqual([{ equipment: [], avatarPreset: 'best' }]))
+    await act(async () => root.unmount())
+    root = createRoot(container)
+  }
+})
+
+it('장비 시뮬레이터 화면에는 플래티넘 레벨과 레어 무기 아바타 레벨이 없다', async () => {
+  await render(skillRatesResponse(), undefined, CharacterSimulatorScreen, withRareWeaponAvatar())
+
+  await openRow('프로스트의 전설 플래티넘')
+  expect(chipsIn(TITLE_LEVELS)).toEqual([])
+  expect(rowText('프로스트의 전설 플래티넘')).not.toContain('Lv')
+
+  await openRow('현재 착용 아바타')
+  expect(chipsIn(WEAPON_AVATAR_LEVELS)).toEqual([])
+})
+
+it('플래티넘 레벨은 장비 점수 요청에 싣지 않는다', async () => {
+  const platinumLevels = { title: 75, creature: null, weaponAvatar: 80 }
+  const address = encodeChanges({ ...NO_CHANGES, avatarPreset: 'best', platinumLevels })
+
+  for (const Screen of [CharacterSkillRatesScreen, CharacterSimulatorScreen]) {
+    equipmentBodies = []
+    await render(skillRatesResponse(), address, Screen)
+    await vi.waitFor(() =>
+      expect(equipmentBodies).toEqual([{ equipment: [], avatarPreset: 'best' }])
+    )
+    await act(async () => root.unmount())
+    root = createRoot(container)
+  }
 })
