@@ -311,14 +311,16 @@ async function press(label: string, name: string): Promise<void> {
   await act(async () => chip!.click())
 }
 
-async function openOathSet(): Promise<void> {
+async function openRow(name: string): Promise<void> {
   const findRow = () =>
-    [...container.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('야망의 용투 서약')
-    )
+    [...container.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes(name))
 
   await vi.waitFor(() => expect(findRow()).toBeDefined())
-  await act(async () => findRow()!.click())
+  await act(async () => findRow()!.querySelector('button')!.click())
+}
+
+async function openOathSet(): Promise<void> {
+  await openRow('야망의 용투 서약')
 }
 
 // 딜러 fixture의 장비는 소울 페어리 세트, 서약은 야망의 용투 세트다.
@@ -388,4 +390,77 @@ it('장비 시뮬레이터 화면에는 서약 세트 선택지가 없다', asyn
   await press('서약 세트', '태고의 페어리 서약')
 
   expect(chipsIn('서약 세트 선택지')).toEqual([])
+})
+
+function selectOf(label: string): HTMLElement | null {
+  return container.querySelector(`aside [role="combobox"][aria-label="${label}"]`)
+}
+
+async function openSelect(label: string): Promise<HTMLElement[]> {
+  await act(async () => selectOf(label)!.click())
+
+  return [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+}
+
+async function pick(label: string, name: string): Promise<void> {
+  const options = await openSelect(label)
+  const option = options.find((candidate) => candidate.textContent === name)
+  expect(option, name).toBeDefined()
+  await act(async () => option!.click())
+}
+
+// 딜러 fixture는 진의 9단계를 모두 올렸고 1~3단계는 쿨타임 감소, 4단계는 최종 데미지, 5~9단계는 이동속도다.
+const WORN_UPGRADE = [
+  '고요한 호흡',
+  '자애의 마음',
+  '내면의 조율',
+  '신념의 대가',
+  '이어진 걸음',
+  '영원의 궤적',
+  '만물의 흐름',
+  '순례자의 길',
+  '진리 도달'
+].map((option, index) => ({ step: index + 1, option }))
+
+it('묵언의 진의는 해금한 1~4단계에만 선택지를 보이고, 고른 선택지를 퍼쿨 요청과 주소에 싣는다', async () => {
+  await render(skillRatesResponse())
+  await openRow('묵언의 진의')
+
+  expect(selectOf('첫 번째 진의 선택지')?.textContent).toBe('쿨타임 감소')
+  expect(selectOf('네 번째 진의 선택지')?.textContent).toBe('최종 데미지')
+  expect(selectOf('다섯 번째 진의 선택지')).toBeNull()
+
+  const firstOptions = await openSelect('첫 번째 진의 선택지')
+  const firstNames = firstOptions.map(({ textContent }) => textContent)
+  expect(firstNames).toEqual(['최종 데미지', '쿨타임 감소', '서약 포인트'])
+  await act(async () => firstOptions[0]!.click())
+  await pick('두 번째 진의 선택지', '서약 포인트')
+
+  expect(selectOf('첫 번째 진의 선택지')?.textContent).toBe('최종 데미지')
+  const oathUpgrade = [
+    { step: 1, option: '강인한 통찰' },
+    { step: 2, option: '자비의 맹세' },
+    ...WORN_UPGRADE.slice(2)
+  ]
+
+  const changed = { equipment: [], oathUpgrade }
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual(changed))
+
+  const shared = saved
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  bodies = []
+  await render(skillRatesResponse(), shared)
+  await vi.waitFor(() => expect(bodies).toEqual([changed]))
+})
+
+it('진의 해금을 풀면 그 단계의 선택지를 감춘다', async () => {
+  await render(skillRatesResponse())
+  await openRow('묵언의 진의')
+  const third = container.querySelector<HTMLElement>('aside [aria-label="세 번째 진의"]')
+
+  await act(async () => third!.click())
+
+  expect(selectOf('두 번째 진의 선택지')).not.toBeNull()
+  expect(selectOf('세 번째 진의 선택지')).toBeNull()
 })
