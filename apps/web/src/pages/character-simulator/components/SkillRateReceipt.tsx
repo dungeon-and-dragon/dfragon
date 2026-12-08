@@ -93,14 +93,14 @@ function quotientsOf(
   cooldown: Cooldown,
   divisor: number
 ): string[] {
-  const periods = [...new Set(attacks.map(({ repeatSeconds }) => repeatSeconds))]
+  const castSeconds = divisorOf(cooldown, divisor)
   const total = attackTotalOf(attacks)
+  const groups = Map.groupBy(attacks, ({ repeatSeconds }) =>
+    repeatSeconds !== undefined ? threeDecimals.format(repeatSeconds) : castSeconds
+  )
 
-  return periods.map((period) => {
-    const group = attacks.filter(({ repeatSeconds }) => repeatSeconds === period)
-    const share = periods.length > 1 ? attackTotalOf(group) / total : 1
-    const seconds =
-      period !== undefined ? threeDecimals.format(period) : divisorOf(cooldown, divisor)
+  return [...groups].map(([seconds, group]) => {
+    const share = groups.size > 1 ? attackTotalOf(group) / total : 1
 
     return `${integer.format(coefficient * share)} ÷ ${seconds}`
   })
