@@ -41,7 +41,11 @@ import type {
 import { EMPTY_SLOT_NAME } from './empty-slot'
 import { equippedEnchantLabels, optionEnchantLabels } from './enchant-label'
 import type { AvatarPresetChange } from './simulator-avatar'
-import { changeUpgradeUnlock, type SimulatorOathUpgrade } from './simulator-oath-upgrade'
+import {
+  changeUpgradeOption,
+  changeUpgradeUnlock,
+  type SimulatorOathUpgrade
+} from './simulator-oath-upgrade'
 import {
   type CrystalDraft,
   changeCrystal,
@@ -329,6 +333,12 @@ export type SimulatorAction =
       upgrade: SimulatorOathUpgrade
       step: number
       unlocked: boolean
+    }>
+  | Readonly<{
+      type: 'oathUpgradeOption'
+      upgrade: SimulatorOathUpgrade
+      step: number
+      option: string
     }>
   | Readonly<{
       type: 'crystal'
@@ -1419,6 +1429,16 @@ export function simulatorReducer(
         changes.oath.upgrade,
         action.step,
         action.unlocked
+      )
+
+      return { ...changes, oath: { ...changes.oath, upgrade } }
+    }
+    case 'oathUpgradeOption': {
+      const upgrade = changeUpgradeOption(
+        action.upgrade,
+        changes.oath.upgrade,
+        action.step,
+        action.option
       )
 
       return { ...changes, oath: { ...changes.oath, upgrade } }

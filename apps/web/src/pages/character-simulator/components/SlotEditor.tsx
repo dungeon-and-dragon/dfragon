@@ -74,6 +74,7 @@ export type SlotEditorActions = Readonly<{
     step: number,
     unlocked: boolean
   ) => void
+  onOathUpgradeOptionChange: (upgrade: SimulatorOathUpgrade, step: number, option: string) => void
   onCrystalChange: (crystal: SimulatorOathCrystal, draft: Partial<CrystalDraft>) => void
 }>
 
@@ -81,12 +82,14 @@ export function SlotEditor({
   target,
   oath,
   oathOption,
+  upgradeOptionsShown,
   changes,
   actions
 }: {
   target: SimulatorTarget
   oath: SimulatorOath
   oathOption: SimulatorOathOption | null
+  upgradeOptionsShown: boolean
   changes: SimulatorChanges
   actions: SlotEditorActions
 }): React.JSX.Element {
@@ -126,7 +129,14 @@ export function SlotEditor({
     case 'oathBody':
       return <OathBodyEditor body={target.body} changes={changes} actions={actions} />
     case 'oathUpgrade':
-      return <OathUpgradeEditor upgrade={target.upgrade} changes={changes} actions={actions} />
+      return (
+        <OathUpgradeEditor
+          upgrade={target.upgrade}
+          optionsShown={upgradeOptionsShown}
+          changes={changes}
+          actions={actions}
+        />
+      )
     case 'crystal':
       return (
         <CrystalEditor
@@ -569,29 +579,46 @@ function CrystalEditor({
 
 function OathUpgradeEditor({
   upgrade,
+  optionsShown,
   changes,
   actions
 }: {
   upgrade: SimulatorOathUpgrade
+  optionsShown: boolean
   changes: SimulatorChanges
   actions: SlotEditorActions
 }): React.JSX.Element {
-  const level = upgradeOf(upgrade, changes.oath.upgrade).length
+  const selections = upgradeOf(upgrade, changes.oath.upgrade)
 
   return (
     <div className="flex flex-col gap-2 p-4">
-      {upgrade.steps.map(({ step, name }) => {
-        const unlocked = step <= level
+      {upgrade.steps.map(({ step, name, options }) => {
+        const selection = selections[step - 1]
+        const unlocked = selection !== undefined
 
         function changeUnlock(checked: boolean): void {
           actions.onOathUpgradeUnlockChange(upgrade, step, checked)
         }
 
+        function changeOption(option: string): void {
+          actions.onOathUpgradeOptionChange(upgrade, step, option)
+        }
+
         return (
-          <label key={step} className="flex h-control-sm min-w-0 cursor-pointer items-center gap-2">
-            <Checkbox aria-label={name} checked={unlocked} onCheckedChange={changeUnlock} />
-            <span className="min-w-0 truncate">{name}</span>
-          </label>
+          <div key={step} className="flex min-w-0 items-center justify-between gap-4">
+            <label className="flex h-control-sm min-w-0 cursor-pointer items-center gap-2">
+              <Checkbox aria-label={name} checked={unlocked} onCheckedChange={changeUnlock} />
+              <span className="min-w-0 truncate">{name}</span>
+            </label>
+            {optionsShown && unlocked && options.length > 0 && (
+              <TextControl
+                label={`${name} 선택지`}
+                value={selection.option}
+                options={options}
+                onChange={changeOption}
+              />
+            )}
+          </div>
         )
       })}
     </div>

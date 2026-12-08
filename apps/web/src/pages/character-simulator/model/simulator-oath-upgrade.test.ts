@@ -2,7 +2,13 @@ import { type OathUpgradeKind, oathUpgradeSteps } from '@dfragon/lib/equipment-v
 import { expect, it } from 'vitest'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { NO_CHANGES, simulationBody, simulatorReducer } from './simulator-draft'
-import { changeUpgradeUnlock, toSimulatorOathUpgrade, upgradeOf } from './simulator-oath-upgrade'
+import {
+  changeUpgradeOption,
+  changeUpgradeUnlock,
+  restoredUpgradeOf,
+  toSimulatorOathUpgrade,
+  upgradeOf
+} from './simulator-oath-upgrade'
 
 // 딜러 fixture는 진의 9단계를 모두 올렸고(1~3단계 쿨타임 감소, 4단계 최종 데미지, 5~9단계 이동속도), 버퍼 fixture는 진의가 없는 영겁의 안개 서약을 낀다.
 const DEALER_WORN = [
@@ -97,6 +103,33 @@ it('내렸다가 다시 해금해 착용한 진의와 같아지면 바꾸지 않
   expect(changeUpgradeUnlock(bufferUpgrade, null, 1, false)).toBeNull()
   expect(changeUpgradeUnlock(dealerUpgrade, null, 9, true)).toBeNull()
   expect(changeUpgradeUnlock(dealerUpgrade, lowered, 9, true)).toBeNull()
+})
+
+it('해금한 단계의 선택지만 바꾸고, 착용한 선택지로 되돌리면 바꾸지 않은 것으로 둔다', () => {
+  const damage = optionOf(1, 'Damage')
+  const changed = changeUpgradeOption(dealerUpgrade, null, 1, damage)
+
+  expect(changed).toEqual([{ step: 1, option: damage }, ...DEALER_WORN.slice(1)])
+  expect(changeUpgradeOption(dealerUpgrade, changed, 1, '고요한 호흡')).toBeNull()
+  expect(changeUpgradeOption(bufferUpgrade, null, 1, damage)).toBeNull()
+})
+
+it('저장한 진의는 고른 선택지까지 되살리고, 그 단계에 없는 선택지와 9단계를 넘는 단계는 고친다', () => {
+  const oathpointOption = optionOf(1, 'Oathpoint')
+  const cooltimeOption = optionOf(2, 'Cooltime')
+  const defaultOption = optionOf(2, 'Damage')
+  const oathpoint = { step: 1, option: oathpointOption }
+  const cooltime = { step: 2, option: cooltimeOption }
+  const unknown = { step: 2, option: '없는 선택지' }
+  const tooMany = [...DEALER_WORN, { step: 10, option: '진리 도달' }]
+
+  expect(restoredUpgradeOf(dealerUpgrade, [oathpoint, cooltime])).toEqual([oathpoint, cooltime])
+  expect(restoredUpgradeOf(dealerUpgrade, [oathpoint, unknown])).toEqual([
+    oathpoint,
+    { step: 2, option: defaultOption }
+  ])
+  expect(restoredUpgradeOf(dealerUpgrade, [])).toEqual([])
+  expect(restoredUpgradeOf(dealerUpgrade, tooMany)).toBeNull()
 })
 
 it('요청에는 바꾼 진의 전체를 넣고, 바꾸지 않았으면 넣지 않으며 초기화하면 지운다', () => {
