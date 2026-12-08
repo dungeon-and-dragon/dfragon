@@ -87,3 +87,32 @@ it('기준 시간으로 나누는 스킬은 그 이름을 적고, 1초보다 짧
   expect(lines).toContain('기준 시간 0.500초')
   expect(lines.slice(-2)).toEqual(['1,000 ÷ 1 (최소 쿨타임)', '퍼쿨 1,000'])
 })
+
+it('시전과 무관하게 반복되는 공격은 자기 주기로, 나머지는 줄어든 쿨타임으로 나눈 식을 따로 적는다', async () => {
+  const steps = [{ name: '정보창 쿨타임 감소', change: -0.5, seconds: 5 }]
+  const cooldown = { baseName: '기본 쿨타임', base: 10, steps, seconds: 5, divisor: 5 }
+  const attacks = [
+    { coefficient: 1_000, hits: 2, repeatSeconds: 10 },
+    { coefficient: 3_000, hits: 1, repeatSeconds: 10 },
+    { coefficient: 4_000, hits: 1 }
+  ]
+  const multipliers = [{ kind: 'skill' as const, name: '스킬 강화', rate: 2 }]
+  const breakdown = { attacks, multipliers, cooldown }
+  const row = { ...fixtureRow('세례의 불길'), coefficient: 18_000, perCooldown: 2_600, breakdown }
+  const lines = await receiptLines(row)
+
+  expect(lines.slice(-3)).toEqual(['10,000 ÷ 10.000', '+ 8,000 ÷ 5.000', '퍼쿨 2,600'])
+})
+
+it('반복되는 공격의 주기가 줄어든 쿨타임과 같으면 식을 한 줄로 적는다', async () => {
+  const cooldown = { baseName: '기본 쿨타임', base: 10, steps: [], seconds: 10, divisor: 10 }
+  const attacks = [
+    { coefficient: 5_000, hits: 1, repeatSeconds: 10 },
+    { coefficient: 4_000, hits: 1 }
+  ]
+  const breakdown = { attacks, multipliers: [], cooldown }
+  const row = { ...fixtureRow('세례의 불길'), coefficient: 9_000, perCooldown: 900, breakdown }
+  const lines = await receiptLines(row)
+
+  expect(lines.slice(-2)).toEqual(['9,000 ÷ 10.000', '퍼쿨 900'])
+})

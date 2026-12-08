@@ -36,10 +36,10 @@ const RATES: SkillRates = {
       level: 48,
       coefficient: 120000,
       cooldown: 8,
-      perCooldown: 15000,
+      perCooldown: 13800,
       breakdown: {
         attacks: [
-          { coefficient: 10000, hits: 2 },
+          { coefficient: 10000, hits: 2, repeatSeconds: 10 },
           { coefficient: 30000, hits: 1 }
         ],
         multipliers: [

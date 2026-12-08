@@ -6,7 +6,13 @@ import { type SimulationQueryResult, useSimulationQuery } from './simulation-que
 export const SKILL_RATES_PATH = '/skill-rates'
 
 const skillRateBreakdownSchema = z.object({
-  attacks: z.array(z.object({ coefficient: z.number(), hits: z.number() })),
+  attacks: z.array(
+    z.object({
+      coefficient: z.number(),
+      hits: z.number(),
+      repeatSeconds: z.number().positive().optional()
+    })
+  ),
   multipliers: z.array(
     z.object({
       kind: z.enum(['skill', 'equipment', 'passive']),
