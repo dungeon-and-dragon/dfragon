@@ -28,9 +28,16 @@ export interface SkillRateCooldown {
   readonly divisor: number | null
 }
 
+export interface SkillRateAttack {
+  readonly coefficient: number
+  readonly hits: number
+  /** 소환수의 자동 공격처럼 시전과 무관하게 반복되는 공격의 주기다. 퍼쿨을 낼 때 `divisor` 대신 이 초로 나눈다. */
+  readonly repeatSeconds?: number | undefined
+}
+
 /** 공격력을 모두 더하고 배율을 모두 곱하면 그 행의 계수다. */
 export interface SkillRateBreakdown {
-  readonly attacks: readonly { readonly coefficient: number; readonly hits: number }[]
+  readonly attacks: readonly SkillRateAttack[]
   readonly multipliers: readonly SkillRateMultiplier[]
   readonly cooldown: SkillRateCooldown | null
 }

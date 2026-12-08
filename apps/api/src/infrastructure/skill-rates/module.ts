@@ -25,7 +25,13 @@ const buildInfo = z.object({
 const requirements = z.object({ jobId: z.string(), skillIds: z.array(z.string()) }).nullable()
 
 const skillRateBreakdown = z.object({
-  attacks: z.array(z.object({ coefficient: z.number(), hits: z.number() })),
+  attacks: z.array(
+    z.object({
+      coefficient: z.number(),
+      hits: z.number(),
+      repeatSeconds: z.number().positive().optional()
+    })
+  ),
   multipliers: z.array(
     z.object({
       kind: z.enum(['skill', 'equipment', 'passive']),
