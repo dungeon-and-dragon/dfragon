@@ -544,7 +544,8 @@ function Simulator({
   return (
     // 위에 붙는 요약 줄의 높이다. 조작 패널은 요약 줄 아래에 붙고, 선택 버튼이 길면 창 높이 안에서 따로 스크롤한다.
     // 900px 미만에서는 요약 줄이 서버와 이름, 점수의 두 줄이다.
-    // 스킬 퍼쿨 화면은 data-page-width가 페이지 상자를 넓히고, 1367px 이상에서 퍼쿨을 셋째 열에, 그보다 좁으면 장비 목록 아래에 둔다.
+    // 스킬 퍼쿨 화면은 data-page-width가 페이지 상자를 넓히고, 1367px 이상에서 퍼쿨을 셋째 열에, 그보다 좁으면
+    // 장비 목록 아래에, 900px 미만이면 장비 목록 위에 둔다.
     <div
       data-page-width={skillRates ? 'split' : undefined}
       className="flex flex-col [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]"
@@ -649,7 +650,7 @@ function Simulator({
           )}
         </div>
         {skillRates && (
-          <div className="min-w-0 border-t border-line md:col-start-2 md:border-l xl:sticky xl:top-[var(--summary-height)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--summary-height))] xl:overflow-y-auto xl:border-t-0">
+          <div className="min-w-0 border-t border-line max-md:order-first max-md:border-t-0 max-md:border-b md:col-start-2 md:border-l xl:sticky xl:top-[var(--summary-height)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--summary-height))] xl:overflow-y-auto xl:border-t-0">
             <SkillRatesPanel
               character={character}
               upgrades={skillUpgrades}
