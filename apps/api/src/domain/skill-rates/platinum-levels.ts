@@ -102,6 +102,34 @@ function withSlotItem(
   )
 }
 
+// 이름, 레벨, 옵션이 같은데 itemId만 다른 칭호가 있고, 계산은 그중 목록에 있는 itemId의 레벨 효과만 안다.
+export function withListedTitle(character: ScoreEngineInput): ScoreEngineInput {
+  const { equipment, items } = character
+  const worn = slotOf(equipment.equipment, TITLE_SLOT_ID)
+
+  if (typeof worn?.itemId !== 'string' || typeof worn.itemName !== 'string') {
+    return character
+  }
+
+  const level = platinumLevelOf(worn.itemName)
+  const titles = platinumSlotItemsOf('title', worn.itemName)
+  const listed = titles.find((title) => title.level === level)
+
+  if (listed === undefined || listed.itemId === worn.itemId) {
+    return character
+  }
+
+  const slots = withSlotItem(equipment.equipment, TITLE_SLOT_ID, listed)
+  const detail = items[worn.itemId]
+  const details = detail !== undefined ? { [listed.itemId]: detail } : {}
+
+  return {
+    ...character,
+    equipment: { ...equipment, equipment: slots },
+    items: { ...items, ...details }
+  }
+}
+
 export function withPlatinumItems(
   character: ScoreEngineInput,
   { title, creature, weaponAvatar }: PlatinumItems,

@@ -23,6 +23,7 @@ import {
   simulatedCharacter,
   skillRatesJobOf,
   upgradedCharacter,
+  withListedTitle,
   withPlatinumItems
 } from '#domain/skill-rates/index.js'
 import type {
@@ -175,7 +176,8 @@ export class SkillRatesService {
       return null
     }
 
-    const leveledGear = await this.platinumCharacter(equipped, jobId, platinumLevels, signal)
+    const listed = withListedTitle(equipped)
+    const leveledGear = await this.platinumCharacter(listed, jobId, platinumLevels, signal)
 
     if (leveledGear === null) {
       return null
@@ -246,7 +248,7 @@ export class SkillRatesService {
       return null
     }
 
-    const worn = toScoreEngineInput(payloads, items)
+    const worn = withListedTitle(toScoreEngineInput(payloads, items))
     const baseline = await this.module.calculate({ character: worn, skills })
 
     return { source, jobId: job.jobId, worn, skills, baseline }
