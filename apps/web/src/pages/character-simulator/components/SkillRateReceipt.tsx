@@ -67,11 +67,15 @@ export function SkillRateReceipt({
       {row.perCooldown !== null && (
         <>
           <div className={RULE} />
-          {cooldown !== null && cooldown.divisor !== null && (
-            <div className="text-right text-fg-muted">
-              {`${integer.format(row.coefficient)} ÷ ${divisorOf(cooldown, cooldown.divisor)}`}
-            </div>
-          )}
+          {cooldown !== null &&
+            cooldown.divisor !== null &&
+            quotientsOf(row.coefficient, attacks, cooldown, cooldown.divisor).map(
+              (quotient, index) => (
+                <div key={index} className="text-right text-fg-muted">
+                  {index > 0 ? `+ ${quotient}` : quotient}
+                </div>
+              )
+            )}
           <div className="flex items-baseline justify-between text-xl font-bold">
             <span className="text-base">퍼쿨</span>
             <span>{integer.format(row.perCooldown)}</span>
@@ -82,7 +86,27 @@ export function SkillRateReceipt({
   )
 }
 
-// 쿨타임이 1초보다 짧으면 1초로 나눈다.
+// 시전과 무관하게 반복되는 공격은 줄어든 쿨타임이 아니라 자기 주기로 나누므로, 나누는 초마다 식을 따로 적는다.
+function quotientsOf(
+  coefficient: number,
+  attacks: SkillRateBreakdown['attacks'],
+  cooldown: Cooldown,
+  divisor: number
+): string[] {
+  const periods = [...new Set(attacks.map(({ repeatSeconds }) => repeatSeconds))]
+  const total = attackTotalOf(attacks)
+
+  return periods.map((period) => {
+    const group = attacks.filter(({ repeatSeconds }) => repeatSeconds === period)
+    const share = periods.length > 1 ? attackTotalOf(group) / total : 1
+    const seconds =
+      period !== undefined ? threeDecimals.format(period) : divisorOf(cooldown, divisor)
+
+    return `${integer.format(coefficient * share)} ÷ ${seconds}`
+  })
+}
+
+// 쿨타임이 1초나 스킬마다 정한 하한보다 짧으면 그 하한으로 나눈다.
 function divisorOf({ seconds }: Cooldown, divisor: number): string {
   if (divisor > seconds) {
     return `${integer.format(divisor)} (최소 쿨타임)`
