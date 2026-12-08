@@ -155,7 +155,7 @@ function JobTable({
                   )}
                 </span>
               </th>
-              <th scope="col" className={`${HEAD} table-num w-16`}>
+              <th scope="col" className={`${HEAD} table-num w-[88px]`}>
                 클리어율
               </th>
             </tr>
