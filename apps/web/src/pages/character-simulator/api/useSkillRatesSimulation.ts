@@ -5,6 +5,27 @@ import { type SimulationQueryResult, useSimulationQuery } from './simulation-que
 
 export const SKILL_RATES_PATH = '/skill-rates'
 
+const skillRateBreakdownSchema = z.object({
+  attacks: z.array(z.object({ coefficient: z.number(), hits: z.number() })),
+  multipliers: z.array(
+    z.object({
+      kind: z.enum(['skill', 'equipment', 'passive']),
+      name: z.string(),
+      rate: z.number()
+    })
+  ),
+  cooldown: z
+    .object({
+      baseName: z.string(),
+      base: z.number(),
+      steps: z.array(z.object({ name: z.string(), change: z.number(), seconds: z.number() })),
+      seconds: z.number(),
+      divisor: z.number().nullable()
+    })
+    .nullable()
+})
+
+// breakdown은 응답에 계산 내역이 없던 API에서도 표를 받게 optional로 둔다.
 const skillRateRowSchema = z.object({
   skillId: z.string(),
   name: z.string(),
@@ -13,7 +34,8 @@ const skillRateRowSchema = z.object({
   level: z.number().int(),
   coefficient: z.number(),
   cooldown: z.number().positive().nullable(),
-  perCooldown: z.number().nullable()
+  perCooldown: z.number().nullable(),
+  breakdown: skillRateBreakdownSchema.nullable().optional()
 })
 
 const skillRatesSchema = z.object({
@@ -35,6 +57,7 @@ const skillRatesResponseSchema = z.object({
     .nullable()
 })
 
+export type SkillRateBreakdown = z.output<typeof skillRateBreakdownSchema>
 export type SkillRateRow = z.output<typeof skillRateRowSchema>
 export type SkillRates = z.output<typeof skillRatesSchema>
 export type JobSkill = z.output<typeof jobSkillSchema>
