@@ -91,16 +91,14 @@ export function lastDefined(values: readonly (number | null)[]): Point | undefin
   return definedRuns(values).at(-1)?.at(-1)
 }
 
-export type StackPiece = Readonly<{ from: number; to: number; top: boolean }>
+export type StackPiece = Readonly<{ from: number; to: number }>
 
 export function stackPieces(values: readonly number[]): StackPiece[] {
-  const topIndex = values.findLastIndex((value) => value > 0)
   let from = 0
 
-  return values.map((value, index) => {
+  return values.map((value) => {
     const to = from + Math.max(value, 0)
-    const top = index === topIndex
-    const piece = { from, to, top }
+    const piece = { from, to }
     from = to
 
     return piece
@@ -113,33 +111,6 @@ export function splitLabelShown(value: number, total: number): boolean {
 
 function svgNumber(value: number): string {
   return value.toFixed(1)
-}
-
-export function topRoundedBarPath({
-  x,
-  width,
-  top,
-  bottom,
-  radius
-}: {
-  x: number
-  width: number
-  top: number
-  bottom: number
-  radius: number
-}): string {
-  const r = Math.max(0, Math.min(radius, width / 2, bottom - top))
-  const right = x + width
-
-  return [
-    `M${svgNumber(x)} ${svgNumber(bottom)}`,
-    `V${svgNumber(top + r)}`,
-    `Q${svgNumber(x)} ${svgNumber(top)} ${svgNumber(x + r)} ${svgNumber(top)}`,
-    `H${svgNumber(right - r)}`,
-    `Q${svgNumber(right)} ${svgNumber(top)} ${svgNumber(right)} ${svgNumber(top + r)}`,
-    `V${svgNumber(bottom)}`,
-    'Z'
-  ].join(' ')
 }
 
 type PathPoint = Readonly<{ x: number; y: number }>

@@ -15,12 +15,9 @@ export type SplitSegment = Readonly<{
 }>
 
 const TOOLTIP_GAP = 6
-const SEGMENT_CLASS =
-  'relative flex min-w-[2px] items-center overflow-hidden rounded-[3px] transition-opacity'
-const PLOT_CLASS = 'm-0 flex h-[28px] list-none gap-1 p-0'
+const SEGMENT_CLASS = 'relative flex min-w-[2px] items-center overflow-hidden transition-opacity'
+const PLOT_CLASS = 'm-0 flex h-[28px] list-none gap-px p-0'
 const THIN_PLOT_CLASS = 'm-0 flex h-2 list-none gap-px p-0'
-const THIN_SEGMENT_CLASS =
-  'relative flex min-w-[2px] items-center overflow-hidden rounded-[2px] transition-opacity'
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })
 
 function belowTooltipPlaceOf(
@@ -103,7 +100,6 @@ function SplitBarPlot({
           <Segment
             key={segment.key}
             segment={segment}
-            segmentClass={thin ? THIN_SEGMENT_CLASS : SEGMENT_CLASS}
             text={
               !thin && splitLabelShown(segment.value, total) ? formatValue(segment.value) : null
             }
@@ -120,14 +116,12 @@ function SplitBarPlot({
 
 function Segment({
   segment: { key, value, color, textColor },
-  segmentClass,
   text,
   dimmed,
   onHover,
   register
 }: {
   segment: SplitSegment
-  segmentClass: string
   text: string | null
   dimmed: boolean
   onHover: (key: string) => void
@@ -145,7 +139,7 @@ function Segment({
     <li
       ref={segmentRef}
       onMouseEnter={handleMouseEnter}
-      className={`${segmentClass} ${dimmed ? 'opacity-45' : ''}`}
+      className={`${SEGMENT_CLASS} ${dimmed ? 'opacity-45' : ''}`}
       style={{
         flexGrow: value,
         flexShrink: 1,

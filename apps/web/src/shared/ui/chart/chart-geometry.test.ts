@@ -100,11 +100,11 @@ it('lastDefined는 끝에 값이 없어도 마지막으로 값이 있는 칸을 
   expect(lastDefined([null])).toBeUndefined()
 })
 
-it('stackPieces는 값이 있는 맨 위 조각만 위쪽으로 표시한다', () => {
+it('stackPieces는 조각을 앞 조각이 끝난 값부터 쌓는다', () => {
   expect(stackPieces([30, 10, 0])).toEqual([
-    { from: 0, to: 30, top: false },
-    { from: 30, to: 40, top: true },
-    { from: 40, to: 40, top: false }
+    { from: 0, to: 30 },
+    { from: 30, to: 40 },
+    { from: 40, to: 40 }
   ])
 })
 

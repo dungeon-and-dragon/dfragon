@@ -3,7 +3,7 @@ import { type CSSProperties, type PointerEvent, useId, useRef, useState } from '
 import { LINE_REVEAL, useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { niceScale, positionOf, type Scale } from './chart-geometry'
-import { ChartTooltip } from './plot-parts'
+import { ChartTooltip, SquareMark } from './plot-parts'
 import { AXIS_TEXT_CLASS, axisWidth, besideTooltipPlaceOf, type TooltipRow } from './plot-layout'
 import { useChartHover } from './useChartHover'
 import { useChartSize } from './useChartSize'
@@ -30,8 +30,8 @@ const TICK_LABEL_OFFSET = 4
 const X_LABEL_BASELINE = 6
 const X_TICK_SPACING = 80
 const Y_TICK_SPACING = 52
-const DOT_RADIUS = 5
-const HOVER_DOT_RADIUS = 7
+const MARK_SIZE = 7
+const HOVER_MARK_SIZE = 11
 // 점이 작아 손가락으로도 누르기 쉽게 점보다 넓은 칸을 hover 영역으로 둔다.
 const HIT_SIZE = 20
 const IMAGE_SIZE = 26
@@ -358,12 +358,11 @@ function ScatterPlot({
             {visible
               .filter(({ image }) => image === undefined)
               .map(({ key, x, y }) => (
-                <circle
+                <SquareMark
                   key={key}
-                  cx={xOf(x)}
-                  cy={yOf(y)}
-                  r={key === shownPoint?.key ? HOVER_DOT_RADIUS : DOT_RADIUS}
-                  className="stroke-canvas stroke-1"
+                  x={xOf(x)}
+                  y={yOf(y)}
+                  size={key === shownPoint?.key ? HOVER_MARK_SIZE : MARK_SIZE}
                   style={{ fill: color }}
                 />
               ))}
@@ -532,12 +531,12 @@ function ScatterHit({
         aria-label={name}
         onFocus={showPoint}
         onBlur={onLeave}
-        className="block size-full cursor-default rounded-full focus-ring"
+        className="block size-full cursor-default focus-ring"
       >
         {image !== undefined && (
           <span
             aria-hidden="true"
-            className="box-content block rounded-full border-2 bg-no-repeat"
+            className="box-content block border-2 bg-no-repeat"
             style={portraitStyle(image, size - PORTRAIT_BORDER * 2, color)}
           />
         )}

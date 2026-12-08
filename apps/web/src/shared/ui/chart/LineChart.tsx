@@ -12,9 +12,11 @@ import {
   positionOf,
   valuedSpan
 } from './chart-geometry'
-import { ChartTooltip, HitList } from './plot-parts'
+import { ChartTooltip, HitList, SquareMark } from './plot-parts'
 import {
   AXIS_TEXT_CLASS,
+  END_MARK_SIZE,
+  FADED_LINE_CLASS,
   LINE_CLASS,
   axisWidth,
   besideTooltipPlaceOf,
@@ -54,8 +56,7 @@ const RIGHT = 12
 const TICK_LABEL_OFFSET = 4
 const X_LABEL_BASELINE = 4
 const Y_TICK_SPACING = 30
-const END_DOT_RADIUS = 4
-const HOVER_DOT_RADIUS = 5
+const HOVER_MARK_SIZE = 9
 const ZOOM_CLIP_PAD = 6
 
 type LineChartProps = LineXAxis &
@@ -334,14 +335,14 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
                       key={`${key}-${run[0]?.index}`}
                       d={curvePath(run.map(pointOf))}
                       vectorEffect="non-scaling-stroke"
-                      className={`${LINE_CLASS} ${faded ? 'opacity-50' : ''}`}
+                      className={`${LINE_CLASS} ${faded ? FADED_LINE_CLASS : ''}`}
                       style={{ stroke: color }}
                     />
                   ))
                 )}
               </g>
             </g>
-            {drawn.map(({ key, color, faded, values }) => {
+            {drawn.map(({ key, color, values }) => {
               const end = lastDefined(values)
 
               if (end == null) {
@@ -349,22 +350,21 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
               }
 
               return (
-                <circle
+                <SquareMark
                   key={key}
                   data-chart-end=""
                   data-chart-zoom-x={xOf(end.index)}
                   data-chart-zoom-y={yOf(end.value)}
-                  cx={xOf(end.index)}
-                  cy={yOf(end.value)}
-                  r={END_DOT_RADIUS}
-                  className={`stroke-canvas stroke-2 ${faded ? 'opacity-50' : ''}`}
+                  x={xOf(end.index)}
+                  y={yOf(end.value)}
+                  size={END_MARK_SIZE}
                   style={{ fill: color }}
                 />
               )
             })}
           </g>
           {crosshairIndex >= 0 &&
-            drawn.map(({ key, color, faded, values }) => {
+            drawn.map(({ key, color, values }) => {
               const value = values[crosshairIndex]
 
               if (value == null) {
@@ -372,13 +372,12 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
               }
 
               return (
-                <circle
+                <SquareMark
                   key={key}
-                  cx={xOf(crosshairIndex)}
-                  cy={yOf(value)}
-                  r={hoverIndex >= 0 ? HOVER_DOT_RADIUS : END_DOT_RADIUS}
-                  className={`fill-canvas stroke-2 ${faded ? 'opacity-50' : ''}`}
-                  style={{ stroke: color }}
+                  x={xOf(crosshairIndex)}
+                  y={yOf(value)}
+                  size={hoverIndex >= 0 ? HOVER_MARK_SIZE : END_MARK_SIZE}
+                  style={{ fill: color }}
                 />
               )
             })}

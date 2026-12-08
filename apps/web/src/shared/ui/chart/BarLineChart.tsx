@@ -13,15 +13,15 @@ import {
   type Point,
   positionOf,
   stackPieces,
-  topRoundedBarPath,
   valuedSpan
 } from './chart-geometry'
 import type { LineSeries } from './LineChart'
-import { ChartTooltip, HitList } from './plot-parts'
+import { ChartTooltip, HitList, SquareMark } from './plot-parts'
 import {
   axisWidth,
   besideTooltipPlaceOf,
   AXIS_TEXT_CLASS,
+  END_MARK_SIZE,
   LINE_CLASS,
   type ChartX,
   type TooltipRow
@@ -48,12 +48,10 @@ const X_LABEL_BASELINE = 6
 const Y_TICK_SPACING = 52
 const BAR_SHARE = 0.62
 const MIN_BAR_WIDTH = 2
-const BAR_RADIUS = 3
-const POINT_RADIUS = 2.5
+const POINT_SIZE = 5
 // 좁은 화면에서만 x축 이름이 들어갈 폭으로 넓혀 가로로 스크롤한다.
 const NARROW_SCROLL_CLASS = 'max-sm:overflow-x-auto'
 const NARROW_WIDTH_CLASS = 'max-sm:min-w-(--narrow-width)'
-const END_DOT_RADIUS = 4
 
 type Formats = Readonly<{
   barTick: (value: number) => string
@@ -298,15 +296,16 @@ function BarLinePlot({
                 data-chart-slot={key}
                 className={`transition-opacity ${hoverIndex >= 0 && hoverIndex !== index ? 'opacity-30' : ''}`}
               >
-                {barPiecesAt(shownBars, layout, index).map((piece) => {
-                  const barX = centerOf(index) - barWidth / 2
-                  const top = barY(piece.to)
-                  const bottom = barY(piece.from)
-                  const radius = piece.rounded ? BAR_RADIUS : 0
-                  const path = topRoundedBarPath({ x: barX, width: barWidth, top, bottom, radius })
-
-                  return <path key={piece.key} d={path} style={{ fill: piece.color }} />
-                })}
+                {barPiecesAt(shownBars, layout, index).map(({ key: pieceKey, color, from, to }) => (
+                  <rect
+                    key={pieceKey}
+                    x={centerOf(index) - barWidth / 2}
+                    y={barY(to)}
+                    width={barWidth}
+                    height={barY(from) - barY(to)}
+                    style={{ fill: color }}
+                  />
+                ))}
               </g>
             ))}
             {x.map(
@@ -338,24 +337,22 @@ function BarLinePlot({
                   .flat()
                   .filter(({ index }) => index !== end?.index)
                   .map(({ index, value }) => (
-                    <circle
+                    <SquareMark
                       key={index}
-                      cx={centerOf(index)}
-                      cy={lineY(value)}
-                      r={POINT_RADIUS}
-                      className="fill-canvas stroke-2"
-                      style={{ stroke: line.color }}
+                      x={centerOf(index)}
+                      y={lineY(value)}
+                      size={POINT_SIZE}
+                      style={{ fill: line.color }}
                     />
                   ))}
               </g>
             )}
             {line != null && end != null && (
-              <circle
+              <SquareMark
                 data-chart-end=""
-                cx={centerOf(end.index)}
-                cy={lineY(end.value)}
-                r={END_DOT_RADIUS}
-                className="stroke-canvas stroke-2"
+                x={centerOf(end.index)}
+                y={lineY(end.value)}
+                size={END_MARK_SIZE}
                 style={{ fill: line.color }}
               />
             )}
@@ -378,7 +375,7 @@ function BarLinePlot({
   )
 }
 
-type BarPiece = Readonly<{ key: string; color: string; from: number; to: number; rounded: boolean }>
+type BarPiece = Readonly<{ key: string; color: string; from: number; to: number }>
 
 function barExtentAt(bars: readonly BarSeries[], layout: BarLayout, index: number): number {
   const values = bars.map(({ values }) => Math.max(values[index] ?? 0, 0))
@@ -400,7 +397,7 @@ function barPiecesAt(bars: readonly BarSeries[], layout: BarLayout, index: numbe
         return []
       }
 
-      return [{ key, color, from: piece.from, to: piece.to, rounded: piece.top }]
+      return [{ key, color, from: piece.from, to: piece.to }]
     })
   }
 
@@ -411,7 +408,7 @@ function barPiecesAt(bars: readonly BarSeries[], layout: BarLayout, index: numbe
       return []
     }
 
-    return [{ key, color, from: 0, to: value, rounded: true }]
+    return [{ key, color, from: 0, to: value }]
   })
 }
 

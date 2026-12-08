@@ -76,7 +76,9 @@ describe('BoxPlot', () => {
     const axisTicks = [...container.querySelectorAll('svg text')].map((text) => text.textContent)
 
     expect(rowPlots).toHaveLength(2)
-    expect(rowPlots.map((plot) => plot.querySelectorAll('rect').length)).toEqual([1, 1])
+    expect(
+      rowPlots.map((plot) => plot.querySelectorAll('rect:not([data-chart-end])').length)
+    ).toEqual([1, 1])
     expect(axisTicks.length).toBeGreaterThan(1)
     expect(axisTicks).toContain('110,000')
   })
