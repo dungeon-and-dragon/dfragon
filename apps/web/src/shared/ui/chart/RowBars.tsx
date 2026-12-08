@@ -46,8 +46,7 @@ const LINK_COLUMN_CLASS = 'grid-cols-[minmax(0,1fr)_16px]'
 // DETAIL_ROW_COLUMNS_CLASS의 8px과 같은 값이다.
 const DETAIL_NAME_SHRINK = 8
 const BODY_CLASS = 'absolute inset-0 transition-opacity'
-const RAIL_CLASS =
-  "relative block before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-['']"
+const RAIL_CLASS = 'relative block bg-inset'
 
 function percentOf(value: number, max: number): number {
   if (max <= 0) {
@@ -222,10 +221,10 @@ type RowLayout = Readonly<{
 
 function railHeightOf(small: boolean): string {
   if (small) {
-    return 'h-[4px]'
+    return 'h-[6px]'
   }
 
-  return 'h-[6px]'
+  return 'h-[10px]'
 }
 
 type DetailsToggle = Readonly<{ open: boolean; onToggle: (key: string) => void }>
@@ -290,7 +289,7 @@ function BarRow({
           className="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
           style={{ '--bar-width': `${percent}%` }}
         >
-          <span className={`${BODY_CLASS} rounded-[3px] ${fill} ${dimmed ? 'opacity-30' : ''}`} />
+          <span className={`${BODY_CLASS} ${fill} ${dimmed ? 'opacity-30' : ''}`} />
         </span>
       </span>
       <span

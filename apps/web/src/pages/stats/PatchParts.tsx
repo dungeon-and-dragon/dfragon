@@ -12,8 +12,7 @@ export const PATCH_COLUMNS =
 const RATE_HEADINGS =
   'ml-auto grid grid-cols-[56px_56px_68px] gap-x-3 text-right text-xs font-normal text-fg-subtle'
 const RATE_ROW = 'grid grid-cols-[minmax(0,1fr)_56px_56px_68px] items-center gap-x-3'
-const RAIL =
-  "relative block h-[6px] before:absolute before:inset-x-0 before:top-1/2 before:-mt-[0.5px] before:h-px before:bg-inset before:content-['']"
+const RAIL = 'relative block h-[6px] bg-inset'
 const integer = new Intl.NumberFormat('ko-KR')
 
 export function ShareBar({ share, fill }: { share: number; fill: string }): React.JSX.Element {
@@ -24,7 +23,7 @@ export function ShareBar({ share, fill }: { share: number; fill: string }): Reac
         className="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
         style={{ '--bar-width': `${share}%` }}
       >
-        <span className={`absolute inset-0 rounded-[3px] ${fill}`} />
+        <span className={`absolute inset-0 ${fill}`} />
       </span>
     </span>
   )

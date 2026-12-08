@@ -11,10 +11,10 @@ export type LegendItem = Readonly<{
 const MIN_LEGEND_ITEMS = 2
 const LEGEND_CLASS = 'm-0 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-xs text-fg-muted'
 const LEGEND_ITEM_CLASS = 'flex items-center gap-2'
-const MARK_CLASS = 'shrink-0 h-2 w-2 rounded-[2px]'
-const LINE_MARK_CLASS = 'shrink-0 h-[2px] w-[14px] rounded-none'
-const WIDE_MARK_CLASS = 'shrink-0 h-2 w-[14px] rounded-[2px]'
-const DOT_MARK_CLASS = 'shrink-0 h-2 w-2 rounded-full'
+const MARK_CLASS = 'shrink-0 h-2 w-2'
+const LINE_MARK_CLASS = 'shrink-0 h-[2px] w-[15px]'
+const FADED_LINE_MASK = 'mask-[repeating-linear-gradient(90deg,black_0_3px,transparent_3px_6px)]'
+const WIDE_MARK_CLASS = 'shrink-0 h-2 w-[14px]'
 
 const TOGGLE_CLASS = 'flex cursor-pointer items-center gap-2 transition-colors hover:text-fg'
 const HIDDEN_TOGGLE_CLASS = 'text-fg-subtle line-through'
@@ -57,7 +57,7 @@ function LegendItemView({
 }): React.JSX.Element {
   const { key, name, color, faded, mark } = item
   const off = toggle.hiddenKeys.has(key)
-  const dimmed = faded || off
+  const fadedClass = mark === 'line' ? FADED_LINE_MASK : 'opacity-50'
   const handleClick = (): void => toggle.onToggle(key)
 
   return (
@@ -69,7 +69,7 @@ function LegendItemView({
     >
       <i
         aria-hidden="true"
-        className={`${mark === 'line' ? LINE_MARK_CLASS : MARK_CLASS} ${dimmed ? 'opacity-50' : ''}`}
+        className={`${mark === 'line' ? LINE_MARK_CLASS : MARK_CLASS} ${faded ? fadedClass : ''} ${off ? 'opacity-50' : ''}`}
         style={{ backgroundColor: off ? 'var(--color-chart-base)' : color }}
       />
       {name}
@@ -100,7 +100,7 @@ export function BoxPlotLegend(): React.JSX.Element {
         5%~95%
       </li>
       <li className={LEGEND_ITEM_CLASS}>
-        <i aria-hidden="true" className={`${DOT_MARK_CLASS} bg-fg-muted`} />
+        <i aria-hidden="true" className={`${MARK_CLASS} bg-fg-muted`} />
         최고
       </li>
     </ul>
