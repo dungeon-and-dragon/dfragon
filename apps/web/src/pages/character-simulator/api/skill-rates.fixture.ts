@@ -174,18 +174,18 @@ export const skillLevelingUnlearnedRowFixture: SkillRates['rows'][number] = {
   perCooldown: null
 }
 
-// 설명과 수치는 합성 값이다. 세례의 불길은 레벨마다 값이 다르고, 성화는 설명과 수치가 길어 두 열로 보이는 스킬이다.
+// 설명과 수치는 합성 값이다. 세례의 불길은 레벨마다 값이 다르고, 성화는 실제로 가장 긴 설명만큼 길어 여러 단으로 보이는 스킬이다.
 const baptismLevels = Array.from({ length: 60 }, (_, index) => ({
   level: index + 1,
   cooldown: 20,
   mp: 170 + index * 10,
   values: { value1: 1_000 + index * 100, value2: 2_000.5 + index * 100, value3: '보통' }
 }))
-const longDescription = Array.from({ length: 14 }, (_, index) => `성화 설명 ${index + 1}`).join(
+const longDescription = Array.from({ length: 34 }, (_, index) => `성화 설명 ${index + 1}`).join(
   '\n'
 )
 const longEffect = Array.from(
-  { length: 20 },
+  { length: 54 },
   (_, index) => `성화 수치 ${index + 1} : {value1}%`
 ).join('\n')
 
