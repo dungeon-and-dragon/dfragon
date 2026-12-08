@@ -7,6 +7,7 @@ import {
 } from '@dfragon/lib/platinum-items'
 import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
+import { z } from 'zod'
 import { EquipmentSimulationFailure, records } from '#domain/equipment-simulation/index.js'
 
 /** null이면 그 아이템의 레벨을 그대로 둔다. */
@@ -18,6 +19,8 @@ export type PlatinumItems = Readonly<Record<PlatinumCategory, PlatinumItem | nul
 const TITLE_SLOT_ID = 'TITLE'
 const WEAPON_AVATAR_SLOT_ID = 'WEAPON'
 const RARE = '레어'
+
+const titleItem = z.object({ itemId: z.string(), itemName: z.string() })
 
 function selectableItems(
   category: PlatinumCategory,
@@ -105,22 +108,23 @@ function withSlotItem(
 // 이름, 레벨, 옵션이 같은데 itemId만 다른 칭호가 있고, 계산은 그중 목록에 있는 itemId의 레벨 효과만 안다.
 export function withListedTitle(character: ScoreEngineInput): ScoreEngineInput {
   const { equipment, items } = character
-  const worn = slotOf(equipment.equipment, TITLE_SLOT_ID)
+  const worn = titleItem.safeParse(slotOf(equipment.equipment, TITLE_SLOT_ID))
 
-  if (typeof worn?.itemId !== 'string' || typeof worn.itemName !== 'string') {
+  if (!worn.success) {
     return character
   }
 
-  const level = platinumLevelOf(worn.itemName)
-  const titles = platinumSlotItemsOf('title', worn.itemName)
+  const { itemId, itemName } = worn.data
+  const level = platinumLevelOf(itemName)
+  const titles = platinumSlotItemsOf('title', itemName)
   const listed = titles.find((title) => title.level === level)
 
-  if (listed === undefined || listed.itemId === worn.itemId) {
+  if (listed === undefined || listed.itemId === itemId) {
     return character
   }
 
   const slots = withSlotItem(equipment.equipment, TITLE_SLOT_ID, listed)
-  const detail = items[worn.itemId]
+  const detail = items[itemId]
   const details = detail !== undefined ? { [listed.itemId]: detail } : {}
 
   return {
