@@ -115,6 +115,12 @@ async function render(
   )
 }
 
+function stubNarrowScreen(): void {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), { matches: query === '(width < 900px)', media: query })
+  )
+}
+
 async function reopen(savedChanges: string | undefined): Promise<void> {
   await act(async () => root.unmount())
   root = createRoot(container)
@@ -431,9 +437,7 @@ it('장비와 스킬 보기를 오가도 바꾼 장비와 스킬이 함께 유�
 })
 
 it('좁은 화면에서는 칸을 눌러도 레벨을 바꾸지 않고 시트를 열며, 시트의 [+], [-]로 레벨을 바꾼다', async () => {
-  vi.stubGlobal('matchMedia', (query: string) =>
-    Object.assign(new EventTarget(), { matches: query === '(width < 900px)', media: query })
-  )
+  stubNarrowScreen()
   await render()
   await showView('스킬')
   await vi.waitFor(() => expect(levelOf('세례의 불길')).toBe(43))
@@ -543,7 +547,7 @@ it('뒤 응답의 전직 스킬 목록이 달라져도 처음 받은 목록으�
 
 function upgradeButton(scope: ParentNode, group: string, name: string): HTMLButtonElement {
   const found = [
-    ...scope.querySelectorAll<HTMLButtonElement>(`[aria-label="${group}"] button`)
+    ...scope.querySelectorAll<HTMLButtonElement>(`[role="group"][aria-label="${group}"] button`)
   ].find((candidate) => candidate.textContent === name)
 
   expect(found, `${group} ${name}`).toBeDefined()
@@ -553,6 +557,30 @@ function upgradeButton(scope: ParentNode, group: string, name: string): HTMLButt
 
 function upgradeSection(label: string): HTMLElement {
   return container.querySelector<HTMLElement>(`section[aria-label="${label}"]`)!
+}
+
+function upgradeRow(label: string, skillName: string): HTMLElement {
+  const found = [...upgradeSection(label).querySelectorAll('li')].find((row) =>
+    row.textContent.startsWith(skillName)
+  )
+
+  expect(found, `${label} ${skillName}`).toBeDefined()
+
+  return found!
+}
+
+function branchIn(row: HTMLElement, name: string): HTMLButtonElement {
+  const found = [...row.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent === name
+  )
+
+  expect(found, name).toBeDefined()
+
+  return found!
+}
+
+async function pickInList(label: string, skillName: string, name: string): Promise<void> {
+  await act(async () => branchIn(upgradeRow(label, skillName), name).click())
 }
 
 async function pick(scope: ParentNode, group: string, name: string): Promise<void> {
@@ -590,6 +618,63 @@ it('고른 스킬의 조작 칸에서 개화를 바꾸면 퍼쿨 표에 바로 �
   expect(saves.at(-1)).toBeUndefined()
 })
 
+it('스킬을 고르지 않아도 왼쪽 패널에서 강화하지 않은 스킬까지 골라 강화한다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+
+  expect(aside().contains(upgradeSection('스킬 개화'))).toBe(true)
+  expect(aside().contains(upgradeSection('스킬 강화'))).toBe(true)
+
+  await pickInList('스킬 강화', '참수', '데미지 증가')
+  await pickInList('스킬 강화', '성화', '데미지 증가')
+
+  expect(savedChanges()?.skillUpgrades).toEqual({ evolution: {}, enhancement: { 4: 0, 5: 1 } })
+
+  await showView('장비')
+  expect(container.querySelector('section[aria-label="스킬 강화"]')).toBeNull()
+})
+
+it('왼쪽 패널을 내려 둔 채 다른 스킬을 고르거나 보기를 바꾸면 맨 위로 올리고, 목록에서 고를 때는 그대로 둔다', async () => {
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+
+  aside().scrollTop = 300
+  await pickInList('스킬 강화', '참수', '데미지 증가')
+  expect(aside().scrollTop).toBe(300)
+
+  await press('성화')
+  expect(aside().scrollTop).toBe(0)
+
+  aside().scrollTop = 300
+  await press('성화', { secondary: true })
+  expect(aside().scrollTop).toBe(300)
+
+  await showView('장비')
+  expect(aside().scrollTop).toBe(0)
+})
+
+it('좁은 화면에서는 숨긴 왼쪽 패널 대신 스킬 창 아래에 개화와 강화 목록을 둔다', async () => {
+  stubNarrowScreen()
+  await render()
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+
+  const skillWindow = container.querySelector('[aria-label="스킬 창"]')!
+
+  for (const label of ['스킬 개화', '스킬 강화']) {
+    const sections = container.querySelectorAll(`section[aria-label="${label}"]`)
+
+    expect(sections, label).toHaveLength(1)
+    expect(aside().contains(sections[0]!), label).toBe(false)
+    expect(
+      skillWindow.compareDocumentPosition(sections[0]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      label
+    ).not.toBe(0)
+  }
+})
+
 it('강화를 세 개 고른 캐릭터는 하나를 지워야 다른 스킬을 강화할 수 있다', async () => {
   await render()
   await showView('스킬')
@@ -603,8 +688,7 @@ it('강화를 세 개 고른 캐릭터는 하나를 지워야 다른 스킬을 �
   await act(async () => blocked.click())
   expect(saves.at(-1)).toBeUndefined()
 
-  // 목록에는 묶음 fixture에서 강화한 스킬인 참수만 있다.
-  await pick(upgradeSection('스킬 강화'), '스킬 강화', '데미지 증가')
+  await pickInList('스킬 강화', '참수', '데미지 증가')
   expect(upgradeSection('스킬 강화').textContent).toContain('2 / 3')
   await pick(aside(), '스킬 강화', '쿨타임 감소')
 
@@ -641,8 +725,8 @@ it('바꾼 개화와 강화는 주소에 남아 다시 열면 처음부터 같�
   await render()
   await showView('스킬')
   await vi.waitFor(() => expect(levelOf('참수')).toBe(38))
-  await pick(upgradeSection('스킬 강화'), '스킬 강화', '쿨타임 감소')
-  await pick(upgradeSection('스킬 개화'), '스킬 개화', '정화의 세례')
+  await pickInList('스킬 강화', '참수', '쿨타임 감소')
+  await pickInList('스킬 개화', '세례의 불길', '정화의 세례')
   const request = {
     equipment: [],
     skillEvolutions: [{ skillId: BAPTISM_FLAME, type: null }],
@@ -659,9 +743,7 @@ it('바꾼 개화와 강화는 주소에 남아 다시 열면 처음부터 같�
   expect(saves.at(-1)).toBeUndefined()
   expect(upgradeSection('스킬 개화').textContent).toContain('5 / 5')
   expect(
-    upgradeButton(upgradeSection('스킬 강화'), '스킬 강화', '데미지 증가').getAttribute(
-      'aria-pressed'
-    )
+    branchIn(upgradeRow('스킬 강화', '참수'), '데미지 증가').getAttribute('aria-pressed')
   ).toBe('true')
 })
 
