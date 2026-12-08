@@ -94,11 +94,6 @@ export function SkillUpgradeFields({
   )
 }
 
-// 강화할 수 있는 스킬은 전직마다 스무 개 가까이 되어, 고른 스킬과 이번에 지운 스킬만 둔다. 나머지는 스킬 창에서 골라 강화한다.
-function isListed(kind: UpgradeKind, { picked, original }: SimulatorUpgradeRow): boolean {
-  return kind === 'evolution' || picked !== null || original !== null
-}
-
 export function SkillUpgradeLists({
   picker,
   finalLevelOf,
@@ -124,23 +119,21 @@ export function SkillUpgradeLists({
               <UpgradeCount upgrades={picker.upgrades} kind={kind} />
             </div>
             <ul className={UPGRADE_ROWS}>
-              {rows
-                .filter((row) => isListed(kind, row))
-                .map((row) => (
-                  <li key={row.skillId} className={UPGRADE_ROW}>
-                    <SkillDescriptionHover
-                      name={row.name}
-                      level={finalLevelOf(row)}
-                      descriptions={descriptions}
-                    >
-                      <SkillSprite icon={row.icon} dim={row.picked === null} />
-                    </SkillDescriptionHover>
-                    <div className={UPGRADE_ROW_BODY}>
-                      <span className="col-span-2 text-sm font-medium">{row.name}</span>
-                      <PickableBranches picker={picker} kind={kind} row={row} />
-                    </div>
-                  </li>
-                ))}
+              {rows.map((row) => (
+                <li key={row.skillId} className={UPGRADE_ROW}>
+                  <SkillDescriptionHover
+                    name={row.name}
+                    level={finalLevelOf(row)}
+                    descriptions={descriptions}
+                  >
+                    <SkillSprite icon={row.icon} dim={row.picked === null} />
+                  </SkillDescriptionHover>
+                  <div className={UPGRADE_ROW_BODY}>
+                    <span className="col-span-2 text-sm font-medium">{row.name}</span>
+                    <PickableBranches picker={picker} kind={kind} row={row} />
+                  </div>
+                </li>
+              ))}
             </ul>
           </section>
         )

@@ -1,5 +1,5 @@
 import { Button } from '@dfragon/ui'
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   type SkillLevelAction,
   type SkillLevels,
@@ -23,6 +23,7 @@ import { SimulatorSummaryBar } from './components/SimulatorSummaryBar'
 import { SkillLevelEditor } from './components/SkillLevelEditor'
 import { SkillLevelingSection } from './components/SkillLevelingSection'
 import { SkillRatesPanel } from './components/SkillRatesPanel'
+import { SkillUpgradeLists } from './components/SkillUpgradePicker'
 import { SlotEditor, type SlotEditorActions } from './components/SlotEditor'
 import { type BulkChange, bulkStatusOf, changeInBulk } from './model/simulator-bulk'
 import {
@@ -86,6 +87,23 @@ const SECTION_TITLE = 'section-title bg-surface'
 const NO_SKILL_LEVEL_CHANGES: readonly SkillLevelChange[] = []
 const NO_SKILL_LEVELS: SkillLevels = new Map()
 const NO_UPGRADE_REQUEST = {}
+
+type DescribedSkill = Readonly<{ skillId: number; name: string; level?: number | null }>
+
+function subscribeNarrow(onChange: () => void): () => void {
+  const query = window.matchMedia(NARROW_QUERY)
+  query.addEventListener('change', onChange)
+
+  return () => query.removeEventListener('change', onChange)
+}
+
+function isNarrow(): boolean {
+  return window.matchMedia(NARROW_QUERY).matches
+}
+
+function isServerNarrow(): boolean {
+  return false
+}
 
 type ScreenProps = Readonly<{
   serverId: string
@@ -226,6 +244,8 @@ function Simulator({
   const [selectedSkillId, setSelectedSkillId] = useState<number | null>(null)
   const [view, setView] = useState<SimulatorView>('equipment')
   const [sheetOpen, setSheetOpen] = useState(false)
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, isServerNarrow)
+  const editorPanel = useRef<HTMLElement>(null)
   const { equipmentSet: setChange, equipment, slotItems, avatarPreset, buffLevel } = changes
   const { switchingEquipment, oath: oathChanges } = changes
   // 스킬 레벨만 바꾸면 장비 시뮬레이션 본문이 같은 객체로 남아, 장비 점수의 요청 대기와 계산 중 표시가 다시 시작되지 않는다.
@@ -382,12 +402,12 @@ function Simulator({
   function select(key: string): void {
     setSelectedKey(key)
     setBulkOpen(false)
-    setSheetOpen(window.matchMedia(NARROW_QUERY).matches)
+    setSheetOpen(narrow)
   }
 
   function openBulk(): void {
     setBulkOpen(true)
-    setSheetOpen(window.matchMedia(NARROW_QUERY).matches)
+    setSheetOpen(narrow)
   }
 
   function reset(): void {
@@ -398,11 +418,26 @@ function Simulator({
     dispatch({ type: 'skillLevels', skillLevels: skillLevelRecordOf(next) })
   }
 
+  function scrollEditorToTop(): void {
+    if (editorPanel.current !== null) {
+      editorPanel.current.scrollTop = 0
+    }
+  }
+
+  function changeView(next: SimulatorView): void {
+    setView(next)
+    scrollEditorToTop()
+  }
+
   // 좁은 화면은 칸을 눌러 시트를 열고 시트의 버튼으로만 레벨을 바꾼다.
   function pressSkill(skillId: number, action: SkillLevelAction): void {
-    setSelectedSkillId(skillId)
+    // 조작 칸이 개화와 강화 목록 위에 있어, 목록을 내려 둔 채 다른 스킬을 고르면 보이지 않는다.
+    if (skillId !== selectedSkillId) {
+      setSelectedSkillId(skillId)
+      scrollEditorToTop()
+    }
 
-    if (window.matchMedia(NARROW_QUERY).matches) {
+    if (narrow) {
       setSheetOpen(true)
 
       return
@@ -444,6 +479,13 @@ function Simulator({
     return skill.level
   }
 
+  function finalSkillLevelOf({ skillId, name, level }: DescribedSkill): number {
+    const appliedLevel = skillLeveling?.leveling.skills.get(skillId)?.appliedLevel ?? level ?? 0
+    const bonus = ratesByName.get(name)?.bonus ?? 0
+
+    return appliedLevel + bonus
+  }
+
   const upgradePicker =
     skillUpgrades !== null
       ? { upgrades: skillUpgrades, levelOf: skillLevelOf, onPick: pickUpgrade }
@@ -480,6 +522,13 @@ function Simulator({
       onLevelChange={changeSkillLevel}
     />
   )
+  const upgradeLists = shownView === 'skill' && upgradePicker !== null && (
+    <SkillUpgradeLists
+      picker={upgradePicker}
+      finalLevelOf={finalSkillLevelOf}
+      descriptions={descriptions}
+    />
+  )
   const equipmentEditor = bulkOpen ? bulkEditor : slotEditor
   const editor = shownView === 'skill' ? skillEditor : equipmentEditor
   const slotTitle = selected !== undefined ? targetTitleOf(selected) : null
@@ -514,6 +563,7 @@ function Simulator({
         className={`section grid grid-cols-[320px_minmax(0,1fr)] items-start py-0 max-md:grid-cols-1 ${skillRates ? 'xl:grid-cols-[320px_minmax(0,1fr)_400px]' : ''}`}
       >
         <aside
+          ref={editorPanel}
           aria-label={editorTitle ?? undefined}
           className="min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
         >
@@ -523,12 +573,13 @@ function Simulator({
             </div>
           )}
           {editor}
+          {!narrow && upgradeLists}
         </aside>
         <div className="flex min-w-0 flex-col gap-4 border-l border-line max-md:border-l-0">
           {skillViewShown && (
             <SimulatorViewBar
               view={shownView}
-              onViewChange={setView}
+              onViewChange={changeView}
               skillPoints={skillPoints}
               skillChanged={skillChanged}
               onSkillReset={resetSkills}
@@ -538,13 +589,15 @@ function Simulator({
             <SkillLevelingSection
               status={catalogResult.status}
               skillLeveling={skillLeveling}
-              upgradePicker={upgradePicker}
+              upgrades={skillUpgrades}
               ratesByName={ratesByName}
+              finalLevelOf={finalSkillLevelOf}
               descriptions={descriptions}
               selectedSkillId={selectedSkillId}
               onPress={pressSkill}
             />
           )}
+          {narrow && upgradeLists}
           {shownView === 'equipment' && (
             <>
               <section aria-labelledby={equipmentHeadingId}>
