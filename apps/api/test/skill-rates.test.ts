@@ -1096,6 +1096,7 @@ test('모르는 서약 세트 선택지를 보내면 400 INVALID_SIMULATION_REQU
   assert.deepEqual(calculator.inputs, [])
 })
 
+const PLATINUM_TITLE_40 = '3ebee628ce2299601362ce7825680fc9'
 const PLATINUM_TITLE_75 = '4596884bd125e1a49cfc68c35f4ae794'
 const PLATINUM_CREATURE_80 = '6a775cf60603b66698441b72aca2bbac'
 const BLADE_WEAPON_AVATAR_45 = '96817800491b577108acd2ad470188f7'
@@ -1179,6 +1180,21 @@ test('칭호, 크리쳐, 무기 아바타의 플래티넘 레벨을 바꾸면 �
   for (const itemId of [PLATINUM_TITLE_75, PLATINUM_CREATURE_80, BLADE_WEAPON_AVATAR_45]) {
     assert.deepEqual(simulated!.character.items[itemId], { itemId, itemName: '새 상세' })
   }
+})
+
+test('목록과 itemId만 다른 같은 칭호는 지금 표와 바꾼 뒤 표 모두 목록의 itemId로 계산한다', async (t) => {
+  const { origin, calculator } = await platinumOrigin(t)
+
+  await skillRates(origin, 'first', { equipment: [], platinumLevels: { creature: 80 } })
+
+  const titles = calculator.inputs.map(({ character }) => platinumItemsIn(character).title)
+  assert.deepEqual(
+    titles.map(({ itemId, itemName }) => ({ itemId, itemName })),
+    [
+      { itemId: PLATINUM_TITLE_40, itemName: '군자의 사계 플래티넘[40Lv]' },
+      { itemId: PLATINUM_TITLE_40, itemName: '군자의 사계 플래티넘[40Lv]' }
+    ]
+  )
 })
 
 test('플래티넘 레벨을 하나만 보내면 나머지 아이템은 착용한 그대로다', async (t) => {
