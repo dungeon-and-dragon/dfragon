@@ -45,7 +45,7 @@ export function SkillRateReceipt({
       <div className="text-center text-xl font-bold">{row.name}</div>
       <div className="text-center text-fg-muted">
         {bonus > 0
-          ? `Lv ${row.level} (찍은 레벨 ${row.learnedLevel} + 장비 ${bonus})`
+          ? `Lv ${row.level} (찍은 레벨 ${row.learnedLevel} + 추가 ${bonus})`
           : `Lv ${row.level}`}
       </div>
       <div className={RULE} />
