@@ -3,7 +3,7 @@ import { type MainSetPoint, setGradeOf } from '@dfragon/lib/set-points'
 import { isRecord } from '@dfragon/lib/utils/shape-check'
 import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
-import { appliedSimulation, records } from '#domain/equipment-simulation/index.js'
+import { appliedSimulation, type OathUpgrade, records } from '#domain/equipment-simulation/index.js'
 
 function setItemInfoOf(
   worn: readonly CharacterPayload[],
@@ -64,6 +64,16 @@ function withOathSetOption(
   return { ...character, oath: { ...character.oath, oath: changed } }
 }
 
+function oathInfoOf(info: unknown, upgrade: OathUpgrade | undefined): unknown {
+  if (!isRecord(info) || upgrade === undefined) {
+    return info
+  }
+
+  const options = upgrade.map(({ option }) => ({ optionName: option }))
+
+  return { ...info, oathUpgrade: { options } }
+}
+
 /**
  * 엔진에 넘기던 `simulation`을 Neople 응답에 그대로 적용한 캐릭터를 만든다. 장비 세트와 서약 세트의 등급은 바꾼 장비와 서약으로
  * 시뮬레이터와 같은 세트 포인트 규칙으로 다시 정한다. 서약 세트 선택지는 고른 것, 착용한 것, 가운데 선택지 순서로 바꾼 세트에서
@@ -99,7 +109,8 @@ export function simulatedCharacter(
   const equipmentSetId = points.equipment?.setKey ?? null
   const setInfo = oathSetInfoOf(applied.oath.setInfo, points.oath, equipmentSetId, oathSetOption)
   const hasOath = isRecord(wornOath) || simulation.oath !== undefined
-  const oath = hasOath ? { ...worn.oath, oath: { ...applied.oath, setInfo } } : worn.oath
+  const info = oathInfoOf(applied.oath.info, simulation.oath?.upgrade)
+  const oath = hasOath ? { ...worn.oath, oath: { ...applied.oath, info, setInfo } } : worn.oath
 
   return { ...worn, equipment, avatar, creature, oath }
 }

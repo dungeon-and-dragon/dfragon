@@ -238,6 +238,29 @@ test('장비 세트와 서약 세트가 다르면 가운데가 아닌 선택지�
   assert.deepEqual(simulatedOf(original, '정화 : 혼돈'), original)
 })
 
+test('바꾼 묵언의 진의로 착용한 진의를 덮어쓰고 본체의 나머지 값은 그대로 둔다', () => {
+  const upgrade = [
+    { step: 1, option: '고요한 호흡' },
+    { step: 2, option: '포용의 권능' }
+  ]
+
+  const { info: originalInfo } = original.oath.oath as { info: CharacterPayload }
+  const wornUpgrade = { options: [{ optionName: '강인한 통찰', status: [] }] }
+  const wornInfo = { ...originalInfo, oathUpgrade: wornUpgrade }
+  const oath = { ...original.oath, oath: { ...(original.oath.oath as object), info: wornInfo } }
+  const worn = { ...original, oath }
+
+  const simulated = simulatedOf({ ...worn, simulation: { equipment: [], oath: { upgrade } } })
+  const cleared = simulatedOf({ ...worn, simulation: { equipment: [], oath: { upgrade: [] } } })
+
+  const { info } = simulated.oath.oath as { info: CharacterPayload }
+  const { info: clearedInfo } = cleared.oath.oath as { info: CharacterPayload }
+  const options = [{ optionName: '고요한 호흡' }, { optionName: '포용의 권능' }]
+
+  assert.deepEqual(info, { ...wornInfo, oathUpgrade: { options } })
+  assert.deepEqual(clearedInfo, { ...wornInfo, oathUpgrade: { options: [] } })
+})
+
 test('버프 강화 레벨이나 스위칭 장비 수를 바꾸면 계산하지 않아 null이다', () => {
   for (const buff of [{ level: 40 }, { switchingEquipment: 3 }]) {
     assert.equal(
