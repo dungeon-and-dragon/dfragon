@@ -248,7 +248,9 @@ function SkillLevelButton({
           </span>
         </button>
       </Tooltip.Trigger>
-      <Tooltip.Popup side="right">{tooltip}</Tooltip.Popup>
+      <Tooltip.Popup side="right" align="start" sticky>
+        {tooltip}
+      </Tooltip.Popup>
     </Tooltip.Root>
   )
 }

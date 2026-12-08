@@ -3,15 +3,31 @@ import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillD
 import { skillDescriptionAt } from '#pages/character-simulator/model/skill-description'
 import { SKILL_TOOLTIP } from '#widgets/skill-window'
 
-// 설명과 수치가 모두 긴 스킬은 한 열로 두면 창 높이를 넘어 두 열로 나눈다.
-const ONE_COLUMN_LINES = 24
+// 설명 창은 스크롤할 수 없어, 긴 설명은 낮은 창에서도 다 보이게 단을 나눈다.
+const COLUMN_LINES = 24
+// 한 단(340px)에 들어가는 한글 글자 수의 어림값이다.
+const LINE_CHARACTERS = 28
 
 function lineCount(text: string | null): number {
   if (text === null) {
     return 0
   }
 
-  return text.split('\n').length
+  return text
+    .split('\n')
+    .reduce((lines, line) => lines + Math.max(1, Math.ceil(line.length / LINE_CHARACTERS)), 0)
+}
+
+function widthOf(lines: number): string {
+  if (lines > COLUMN_LINES * 2) {
+    return 'w-[960px]'
+  }
+
+  if (lines > COLUMN_LINES) {
+    return 'w-[640px]'
+  }
+
+  return 'w-[340px]'
 }
 
 export function SkillDescriptionContent({
@@ -32,14 +48,11 @@ export function SkillDescriptionContent({
   const { description } = skill
   const shown = skillDescriptionAt(skill, level)
   const effect = shown?.effect ?? null
-  const wide =
-    description !== null &&
-    effect !== null &&
-    lineCount(description) + lineCount(effect) > ONE_COLUMN_LINES
+  const width = widthOf(lineCount(description) + lineCount(effect))
 
   return (
     <span
-      className={`flex flex-col gap-2 py-1 text-xs leading-relaxed break-keep whitespace-normal ${wide ? 'w-[640px]' : 'w-[340px]'}`}
+      className={`flex flex-col gap-2 py-1 text-xs leading-relaxed break-keep whitespace-normal ${width}`}
     >
       <span className="flex items-baseline justify-between gap-4">
         <b className="text-sm font-semibold">{name}</b>
@@ -52,15 +65,11 @@ export function SkillDescriptionContent({
         )}
         {shown !== null && shown.mp !== null && <span>{`MP ${shown.mp}`}</span>}
       </span>
-      <span
-        className={
-          wide ? 'grid grid-cols-2 gap-x-4 gap-y-2 max-sm:grid-cols-1' : 'flex flex-col gap-2'
-        }
-      >
+      <span className="block columns-[280px] gap-4">
         {description !== null && (
-          <span className="whitespace-pre-line text-fg-muted">{description}</span>
+          <span className="mb-2 block whitespace-pre-line text-fg-muted">{description}</span>
         )}
-        {effect !== null && <span className="whitespace-pre-line">{effect}</span>}
+        {effect !== null && <span className="block whitespace-pre-line">{effect}</span>}
       </span>
     </span>
   )
@@ -87,7 +96,8 @@ export function SkillDescriptionHover({
       >
         {children}
       </Tooltip.Trigger>
-      <Tooltip.Popup side="left">
+      {/* 좌우 어느 쪽에도 다 들어가지 않는 넓은 설명 창은 sticky가 아이콘을 덮어서라도 화면 안으로 옮긴다. */}
+      <Tooltip.Popup side="left" align="start" sticky>
         <SkillDescriptionContent name={name} level={level} descriptions={descriptions} />
       </Tooltip.Popup>
     </Tooltip.Root>
