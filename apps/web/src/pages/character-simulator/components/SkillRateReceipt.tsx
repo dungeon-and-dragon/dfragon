@@ -1,16 +1,14 @@
+import { type SkillIconImage, SkillSprite } from '#entities/catalog'
 import type {
   SkillRateBreakdown,
   SkillRateRow
 } from '#pages/character-simulator/api/useSkillRatesSimulation'
-import { integer, multiplier, signedPercent, threeDecimals } from './skill-rate-format'
+import { integer, multiplier, oneDecimal, signedPercent, threeDecimals } from './skill-rate-format'
 
-type Multiplier = SkillRateBreakdown['multipliers'][number]
 type Cooldown = NonNullable<SkillRateBreakdown['cooldown']>
 
 // 영수증은 스크롤할 수 없어, 타격 종류가 이보다 많은 스킬은 공격력 합만 적는다.
 const LISTED_ATTACKS = 6
-const RULE = 'my-3 border-0 border-t border-dashed border-line-input'
-const TOTAL = 'mt-2 text-sm font-bold'
 
 function percentOf(coefficient: number): string {
   return `${integer.format(coefficient)}%`
@@ -20,67 +18,108 @@ function secondsOf(seconds: number): string {
   return `${threeDecimals.format(seconds)}초`
 }
 
+// 줄어든 비율은 부호 없이 적고, 쿨타임이 늘어난 스킬만 +를 붙여 구분한다.
+function shortCooldownOf({ base, steps, seconds }: Cooldown): string {
+  const text = `${oneDecimal.format(seconds)}초`
+
+  if (steps.length === 0) {
+    return text
+  }
+
+  const change = Math.round(Math.abs(seconds / base - 1) * 100)
+  const sign = seconds > base && change > 0 ? '+' : ''
+
+  return `${text} (${sign}${percentOf(change)})`
+}
+
 function attackTotalOf(attacks: SkillRateBreakdown['attacks']): number {
   return attacks.reduce((total, { coefficient, hits }) => total + coefficient * hits, 0)
 }
 
 export function SkillRateReceipt({
   row,
+  icon,
   breakdown
 }: {
   row: SkillRateRow
+  icon: SkillIconImage
   breakdown: SkillRateBreakdown
 }): React.JSX.Element {
   const { attacks, multipliers, cooldown } = breakdown
   const bonus = row.level - row.learnedLevel
   const attack = attackTotalOf(attacks)
-  const own = multipliers.filter(({ kind }) => kind !== 'passive')
-  const passives = multipliers.filter(({ kind }) => kind === 'passive')
-  const ownTotal = own.reduce((total, { rate }) => total * rate, attack)
+  const passivesLast = [
+    ...multipliers.filter(({ kind }) => kind !== 'passive'),
+    ...multipliers.filter(({ kind }) => kind === 'passive')
+  ]
   const listsAttacks =
     attacks.length <= LISTED_ATTACKS && (attacks.length > 1 || attacks[0]?.hits !== 1)
 
   return (
     <div className="tooltip-receipt text-xs break-keep whitespace-normal text-fg">
-      <div className="text-center text-xl font-bold">{row.name}</div>
-      <div className="text-center text-fg-muted">
-        {bonus > 0
-          ? `Lv ${row.level} (찍은 레벨 ${row.learnedLevel} + 추가 ${bonus})`
-          : `Lv ${row.level}`}
-      </div>
-      <div className={RULE} />
-      <div className="mb-1 font-bold">계수</div>
-      {listsAttacks &&
-        attacks.map(({ coefficient, hits }, index) => (
-          <Line
-            key={index}
-            name={`타격 ${index + 1}`}
-            change={`${percentOf(coefficient)} ×${hits}`}
-            value={percentOf(coefficient * hits)}
-          />
-        ))}
-      <Line name={`스킬 공격력 Lv ${row.level}`} value={percentOf(attack)} />
-      <Multipliers title="강화, 장비" multipliers={own} before={attack} />
-      <Multipliers title="패시브" multipliers={passives} before={ownTotal} />
-      <Line name="최종 계수" value={percentOf(row.coefficient)} className={TOTAL} />
-      {cooldown !== null && <CooldownLines cooldown={cooldown} />}
-      {row.perCooldown !== null && (
-        <>
-          <div className={RULE} />
-          {cooldown !== null &&
-            cooldown.divisor !== null &&
-            quotientsOf(row.coefficient, attacks, cooldown, cooldown.divisor).map(
-              (quotient, index) => (
-                <div key={index} className="text-right text-fg-muted">
-                  {index > 0 ? `+ ${quotient}` : quotient}
-                </div>
-              )
-            )}
-          <div className="flex items-baseline justify-between text-xl font-bold">
-            <span className="text-base">퍼쿨</span>
-            <span>{integer.format(row.perCooldown)}</span>
+      <header className="flex items-baseline justify-between gap-3 bg-signal px-2 py-1 text-on-signal">
+        <span className="min-w-0 text-sm font-semibold">{row.name}</span>
+        <span className="num shrink-0 text-sm leading-none">{`Lv ${row.level}`}</span>
+      </header>
+      <div className="flex">
+        <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center border-r border-signal bg-surface">
+          <div className="scale-200 [image-rendering:pixelated]">
+            <SkillSprite icon={icon} />
           </div>
-        </>
+        </div>
+        <dl className="m-0 grid min-w-0 grow grid-cols-2 gap-px bg-line">
+          {row.perCooldown !== null && (
+            <Field name="퍼쿨" value={integer.format(row.perCooldown)} main />
+          )}
+          <Field
+            name="최종 계수"
+            value={percentOf(row.coefficient)}
+            main={row.perCooldown === null}
+          />
+          {cooldown !== null && <Field name="최종 쿨타임" value={shortCooldownOf(cooldown)} />}
+          {bonus > 0 && (
+            <Field name="스킬 레벨" value={`${row.learnedLevel} + (추가 ${bonus})`} wide />
+          )}
+        </dl>
+      </div>
+      <Section title="계수">
+        {listsAttacks &&
+          attacks.map(({ coefficient, hits }, index) => (
+            <Line
+              key={index}
+              name={`타격 ${index + 1}`}
+              change={`${percentOf(coefficient)} ×${hits}`}
+              value={percentOf(coefficient * hits)}
+            />
+          ))}
+        <Line name={`스킬 공격력 Lv ${row.level}`} value={percentOf(attack)} />
+        {passivesLast.map(({ name, rate }, index) => {
+          const value = passivesLast
+            .slice(0, index + 1)
+            .reduce((total, applied) => total * applied.rate, attack)
+
+          return (
+            <Line
+              key={index}
+              name={name}
+              change={`×${multiplier.format(rate)}`}
+              value={percentOf(value)}
+            />
+          )
+        })}
+        <Total name="최종 계수" value={percentOf(row.coefficient)} />
+      </Section>
+      {cooldown !== null && <CooldownLines cooldown={cooldown} />}
+      {row.perCooldown !== null && cooldown !== null && cooldown.divisor !== null && (
+        <footer className="border-t border-signal px-2 py-1">
+          {quotientsOf(row.coefficient, attacks, cooldown, cooldown.divisor).map(
+            (quotient, index) => (
+              <div key={index} className="tooltip-receipt-code">
+                <span>{index > 0 ? `+ ${quotient}` : quotient}</span>
+              </div>
+            )
+          )}
+        </footer>
       )}
     </div>
   )
@@ -119,9 +158,7 @@ function CooldownLines({ cooldown }: { cooldown: Cooldown }): React.JSX.Element 
   const { baseName, base, steps, seconds } = cooldown
 
   return (
-    <>
-      <div className={RULE} />
-      <div className="mb-1 font-bold">쿨타임</div>
+    <Section title="쿨타임">
       <Line name={baseName} value={secondsOf(base)} />
       {steps.map((step, index) => (
         <Line
@@ -131,66 +168,73 @@ function CooldownLines({ cooldown }: { cooldown: Cooldown }): React.JSX.Element 
           value={secondsOf(step.seconds)}
         />
       ))}
-      <Line
+      <Total
         name="최종 쿨타임"
         change={steps.length > 0 ? signedPercent.format(seconds / base - 1) : undefined}
         value={secondsOf(seconds)}
-        className={TOTAL}
       />
-    </>
+    </Section>
   )
 }
 
-function Multipliers({
-  title,
-  multipliers,
-  before
-}: {
-  title: string
-  multipliers: readonly Multiplier[]
-  before: number
-}): React.JSX.Element | null {
-  if (multipliers.length === 0) {
-    return null
-  }
-
-  return (
-    <>
-      <div className="mt-2 text-2xs text-fg-muted">{title}</div>
-      {multipliers.map(({ name, rate }, index) => {
-        const value = multipliers
-          .slice(0, index + 1)
-          .reduce((total, applied) => total * applied.rate, before)
-
-        return (
-          <Line
-            key={index}
-            name={name}
-            change={`×${multiplier.format(rate)}`}
-            value={percentOf(value)}
-          />
-        )
-      })}
-    </>
-  )
-}
-
-function Line({
+function Field({
   name,
-  change,
   value,
-  className = ''
+  main = false,
+  wide = main
 }: {
   name: string
-  change?: string
   value: string
-  className?: string
+  main?: boolean
+  wide?: boolean
 }): React.JSX.Element {
   return (
-    <div className={`flex items-baseline gap-2 ${className}`}>
-      <span className="min-w-0 grow">{name}</span>
-      {change !== undefined && <span className="shrink-0 text-fg-muted">{change}</span>}
-      <span className="w-[88px] shrink-0 text-right">{value}</span>
+    <div className={`bg-canvas px-2 py-1 ${wide ? 'col-span-2' : ''}`}>
+      <dt className="text-2xs text-fg-muted">{name}</dt>
+      <dd className={`num m-0 ${main ? 'text-xl font-bold' : ''}`}>{value}</dd>
     </div>
+  )
+}
+
+function Section({
+  title,
+  children
+}: {
+  title: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <section className="border-t border-signal px-2">
+      <div className="py-px text-2xs text-fg-muted">{title}</div>
+      {children}
+    </section>
+  )
+}
+
+type LineProps = { name: string; change?: string; value: string }
+
+function Line(props: LineProps): React.JSX.Element {
+  return (
+    <div className="flex items-baseline gap-2 border-t border-line py-px">
+      <LineCells {...props} />
+    </div>
+  )
+}
+
+function Total(props: LineProps): React.JSX.Element {
+  return (
+    <div className="flex items-baseline gap-2 -mx-2 bg-surface px-2 py-1 font-bold">
+      <LineCells {...props} />
+    </div>
+  )
+}
+
+function LineCells({ name, change, value }: LineProps): React.JSX.Element {
+  return (
+    <>
+      <span className="min-w-0 grow">{name}</span>
+      {change !== undefined && <span className="num shrink-0 text-fg-muted">{change}</span>}
+      <span className="num w-[80px] shrink-0 text-right">{value}</span>
+    </>
   )
 }

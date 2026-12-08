@@ -309,8 +309,8 @@ function SkillName({
   const evolution = upgrades !== null ? upgradeRowOf(upgrades.evolution, row.name) : undefined
   const enhancement = upgrades !== null ? upgradeRowOf(upgrades.enhancement, row.name) : undefined
   const content =
-    row.breakdown != null ? (
-      <SkillRateReceipt row={row} breakdown={row.breakdown} />
+    row.icon !== null && row.breakdown != null ? (
+      <SkillRateReceipt row={row} icon={row.icon} breakdown={row.breakdown} />
     ) : (
       <SkillDescriptionContent name={row.name} level={row.level} descriptions={descriptions} />
     )

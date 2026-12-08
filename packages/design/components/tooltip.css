@@ -74,29 +74,38 @@
 }
 
 /*
- * <div class="tooltip"><div class="tooltip-receipt">계산 내역</div></div>. 아래를 톱니로 자른 흰 영수증이다.
- * 색 모드와 관계없이 흰 종이로 두고, 그림자는 잘린 모양을 따라가게 filter로 그린다.
+ * <div class="tooltip"><div class="tooltip-receipt">계산 내역</div></div>. 여권의 신원 면처럼 선으로 칸을 나눈 계산 내역이다.
+ * 헤더와 테두리가 화면 바탕에 묻히지 않게, 다른 tooltip과 달리 색 모드를 반전하지 않고 화면을 따른다.
  */
-.tooltip:has(> .tooltip-receipt) {
+:root .tooltip:has(> .tooltip-receipt) {
   padding: 0;
   border-radius: 0;
-  color-scheme: light;
-  background-color: transparent;
-  box-shadow: none;
-  filter: drop-shadow(var(--shadow-popover));
+  color-scheme: inherit;
+  box-shadow: var(--shadow-popover);
 }
 
 .tooltip-receipt {
   box-sizing: border-box;
-  width: 360px;
-  padding: 20px 20px 24px;
-  background-color: var(--color-canvas);
-  font-family: var(--font-mono);
+  width: 296px;
+  border: 1px solid var(--color-signal);
   font-weight: var(--font-weight-normal);
-  font-variant-numeric: tabular-nums;
-  mask:
-    conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% /
-    16px 100%;
+}
+
+/* <div class="tooltip-receipt-code"><span>계산식</span></div>. 여권 맨 아래 판독 줄처럼 남는 폭을 <로 채운다. */
+.tooltip-receipt-code {
+  display: flex;
+  gap: 1ch;
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  white-space: pre;
+}
+
+.tooltip-receipt-code::after {
+  content: '<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<' / '';
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-fg-disabled);
 }
 
 /*
