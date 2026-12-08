@@ -337,6 +337,8 @@ function Simulator({
     onOathBodyChange: (oathBody, id) => dispatch({ type: 'oathBody', body: oathBody, id }),
     onOathUpgradeUnlockChange: (upgrade, step, unlocked) =>
       dispatch({ type: 'oathUpgradeUnlock', upgrade, step, unlocked }),
+    onOathUpgradeOptionChange: (upgrade, step, option) =>
+      dispatch({ type: 'oathUpgradeOption', upgrade, step, option }),
     onCrystalChange: (crystal, draft) => dispatch({ type: 'crystal', oath, crystal, draft })
   }
 
@@ -439,6 +441,7 @@ function Simulator({
       target={selected}
       oath={oath}
       oathOption={oathOption}
+      upgradeOptionsShown={skillRates}
       changes={changes}
       actions={actions}
     />

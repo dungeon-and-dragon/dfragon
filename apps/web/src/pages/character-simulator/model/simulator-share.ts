@@ -22,6 +22,7 @@ import {
   type SimulatorOathCrystal
 } from './simulator-oath'
 import { oathSetOptionChangeOf, simulatorOathOptionOf } from './simulator-oath-option'
+import { restoredUpgradeOf } from './simulator-oath-upgrade'
 
 const slotDraftSchema = z.object({
   reinforce: z.number(),
@@ -201,7 +202,6 @@ function restoreRows(
   }, changes)
 }
 
-// 화면에서는 착용한 진의 앞부분을 남기고 그 뒤를 기본 선택지로 해금하는 것만 만들 수 있어, 같은 순서로 풀고 다시 해금한다.
 function restoreUpgrade(
   changes: SimulatorChanges,
   oath: SimulatorOath,
@@ -211,29 +211,9 @@ function restoreUpgrade(
     return changes
   }
 
-  const { upgrade } = oath
-  const differs = upgrade.worn.findIndex(
-    ({ step, option }, index) => saved[index]?.step !== step || saved[index]?.option !== option
-  )
+  const upgrade = restoredUpgradeOf(oath.upgrade, saved)
 
-  const keptLength = differs === -1 ? upgrade.worn.length : differs
-  const lowered = simulatorReducer(changes, {
-    type: 'oathUpgradeUnlock',
-    upgrade,
-    step: keptLength + 1,
-    unlocked: false
-  })
-
-  if (saved.length <= keptLength) {
-    return lowered
-  }
-
-  return simulatorReducer(lowered, {
-    type: 'oathUpgradeUnlock',
-    upgrade,
-    step: saved.length,
-    unlocked: true
-  })
+  return { ...changes, oath: { ...changes.oath, upgrade } }
 }
 
 function restoresPrimeval(

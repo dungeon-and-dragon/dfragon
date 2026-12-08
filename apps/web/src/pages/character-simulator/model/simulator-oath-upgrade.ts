@@ -4,7 +4,11 @@ import {
   type OathUpgradeSelection,
   oathUpgradeSteps
 } from '@dfragon/lib/equipment-variants'
-import type { CharacterDetailView } from '#entities/character'
+import {
+  type CharacterDetailView,
+  OATH_UPGRADE_CHOICE_LABELS,
+  oathUpgradeChoiceOf
+} from '#entities/character'
 
 type OathInfo = NonNullable<NonNullable<CharacterDetailView['oath']>['info']>
 
@@ -15,10 +19,14 @@ const UPGRADE_STEP_PREFIX = /^<[^>]+>\s*-\s*/
 // 엔진은 서약 포인트가 아닌 선택지를 모두 같은 값으로 계산해, 새로 올리는 단계는 1~4단계는 최종 데미지, 5~9단계는 이동속도로 둔다.
 const DEFAULT_KINDS: ReadonlySet<OathUpgradeKind> = new Set(['Damage', 'Speed'])
 
+// 5~9단계 선택지는 어느 것을 골라도 퍼쿨이 같아 1~4단계의 선택지만 고르게 한다.
+const SELECTABLE_KINDS: ReadonlySet<OathUpgradeKind> = new Set(['Damage', 'Cooltime', 'Oathpoint'])
+
 export type OathUpgradeStepView = Readonly<{
   step: number
   name: string
   defaultOption: string
+  options: readonly Readonly<{ id: string; name: string }>[]
 }>
 
 /** worn은 착용한 진의를 1단계부터 차례로 둔 것이다. */
@@ -41,6 +49,20 @@ function titleOf(stepName: string): string {
   return title
 }
 
+function selectableOptionsOf(
+  options: ReturnType<typeof oathUpgradeSteps>[number]['options']
+): OathUpgradeStepView['options'] {
+  return options.flatMap(({ option, kind }) => {
+    const choice = oathUpgradeChoiceOf(option)
+
+    if (!SELECTABLE_KINDS.has(kind) || choice === null) {
+      return []
+    }
+
+    return [{ id: option, name: OATH_UPGRADE_CHOICE_LABELS[choice] }]
+  })
+}
+
 function toStepView({
   step,
   name,
@@ -53,8 +75,9 @@ function toStepView({
   }
 
   const stepName = name.replace(UPGRADE_STEP_PREFIX, '')
+  const selectable = selectableOptionsOf(options)
 
-  return { step, name: stepName, defaultOption }
+  return { step, name: stepName, defaultOption, options: selectable }
 }
 
 // 응답의 단계를 lib 단계 이름으로 맞추고, 1단계부터 끊기지 않고 이어진 단계까지만 착용한 진의로 읽는다.
@@ -165,4 +188,34 @@ export function changeUpgradeUnlock(
     .map((view) => ({ step: view.step, option: view.defaultOption }))
 
   return settledUpgrade(upgrade, [...current, ...added])
+}
+
+export function changeUpgradeOption(
+  upgrade: SimulatorOathUpgrade,
+  changes: OathUpgradeChanges,
+  step: number,
+  option: string
+): OathUpgradeChanges {
+  const next = upgradeOf(upgrade, changes).map((selection) =>
+    selection.step === step ? { step, option } : selection
+  )
+
+  return settledUpgrade(upgrade, next)
+}
+
+export function restoredUpgradeOf(
+  upgrade: SimulatorOathUpgrade,
+  saved: readonly OathUpgradeSelection[]
+): OathUpgradeChanges {
+  const restored = upgrade.steps.slice(0, saved.length).map(({ step, defaultOption }, index) => {
+    const option = saved[index]?.option ?? defaultOption
+
+    if (findOathUpgradeOption(step, option) === null) {
+      return { step, option: defaultOption }
+    }
+
+    return { step, option }
+  })
+
+  return settledUpgrade(upgrade, restored)
 }
