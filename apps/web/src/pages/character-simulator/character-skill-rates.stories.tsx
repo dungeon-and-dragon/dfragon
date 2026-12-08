@@ -127,6 +127,17 @@ function selectRow(name: string): NonNullable<Story['play']> {
   }
 }
 
+// Base UI Tooltip은 trigger의 mouseenter를 직접 듣는다.
+function hoverIcon(name: string): NonNullable<Story['play']> {
+  return async ({ canvasElement }) => {
+    const icon = await waitForElement(
+      () => canvasElement.querySelector(`tbody [role="img"][aria-label="${name}"]`) ?? undefined
+    )
+
+    icon.parentElement?.dispatchEvent(new MouseEvent('mouseenter'))
+  }
+}
+
 const PHONE = { viewport: { value: 'phone', isRotated: false } }
 
 function screenStory(
@@ -153,6 +164,11 @@ function screenStory(
 }
 
 export const 표: Story = screenStory(skillRatesHandlers.table)
+
+export const 계산내역: Story = {
+  ...screenStory(skillRatesHandlers.table),
+  play: hoverIcon('세례의 불길')
+}
 
 export const 장비바꿈: Story = screenStory(skillRatesHandlers.table, WEAPON_CHANGED)
 
