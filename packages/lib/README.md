@@ -19,6 +19,8 @@ itemId가 없는 선택지는 목록에서 빠지고, 해방 계열 무기는 �
 `src/avatar-presets.json`은 관측 파일에서 선택에 필요한 값만 뽑은 생성 파일이며 `pnpm --filter @dfragon/lib generate:avatar-presets`로만 만듭니다.
 관측 파일을 바꾸면 `pnpm format`을 실행하고 생성 명령을 다시 실행한 뒤 `test/avatar-presets.test.mjs`의 전직별 기대값을 맞추고 `pnpm --filter @dfragon/lib test`를 실행합니다.
 
+`@dfragon/lib/platinum-items`는 이름 끝 `[NLv]`의 레벨만 다른 칭호, 크리쳐와 직업별 레어 무기 클론 아바타의 목록입니다. 새 아이템이 나오면 `src/platinum-items.json`에 레벨별 itemId를 더합니다. 퍼쿨 계산이 레벨 효과를 아는 아이템만 넣습니다.
+
 ## 던파 캐릭터명 검사
 
 `validateDFNickname`과 `cp949Characters`는 이 저장소의 앱이 호출하지 않습니다. OCR 학습용 닉네임을 만드는 [dfragon-ocr](https://github.com/dungeon-and-dragon/dfragon-ocr)이 둘을 허용 문자 판정의 원본으로 복사해 쓰므로, 규칙을 바꿀 때는 그 저장소의 사본도 함께 갱신합니다.

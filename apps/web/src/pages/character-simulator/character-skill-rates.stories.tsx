@@ -109,6 +109,12 @@ const OATH_OPTION_CHANGED = encodeChanges({
   oathSetOption: '페어리 : 페어리 랜드'
 })
 
+const PLATINUM_CHANGED = encodeChanges({
+  ...NO_CHANGES,
+  avatarPreset: 'best',
+  platinumLevels: { title: 75, creature: null, weaponAvatar: 80 }
+})
+
 function selectRow(name: string): NonNullable<Story['play']> {
   return async ({ canvasElement }) => {
     const row = await waitForElement(() =>
@@ -156,6 +162,18 @@ export const 서약선택지: Story = {
 }
 
 export const 서약선택지휴대폰: Story = { ...서약선택지, globals: PHONE }
+
+export const 플래티넘레벨: Story = {
+  ...screenStory(skillRatesHandlers.table, PLATINUM_CHANGED),
+  play: selectRow('프로스트의 전설 플래티넘')
+}
+
+export const 플래티넘레벨휴대폰: Story = { ...플래티넘레벨, globals: PHONE }
+
+export const 무기아바타레벨: Story = {
+  ...screenStory(skillRatesHandlers.table, PLATINUM_CHANGED),
+  play: selectRow('종결 아바타와 엠블렘')
+}
 
 export const 진의: Story = {
   ...screenStory(skillRatesHandlers.table),

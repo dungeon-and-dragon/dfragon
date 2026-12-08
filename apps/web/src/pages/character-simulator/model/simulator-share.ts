@@ -6,6 +6,7 @@ import {
   draftOf,
   hasChanges,
   NO_CHANGES,
+  NO_PLATINUM_LEVELS,
   NO_SKILL_UPGRADES,
   rowsInEquipmentSet,
   type SimulatorChanges,
@@ -86,6 +87,14 @@ const savedChangesSchema = z.object({
   }),
   // 서약 세트 선택지를 더하기 전의 주소에는 키가 없다.
   oathSetOption: z.string().nullable().catch(null),
+  // 플래티넘 레벨을 더하기 전의 주소에는 키가 없다.
+  platinumLevels: z
+    .object({
+      title: z.number().nullable(),
+      creature: z.number().nullable(),
+      weaponAvatar: z.number().nullable()
+    })
+    .catch(NO_PLATINUM_LEVELS),
   skillLevels: savedSkillLevelsSchema,
   // 스킬 개화와 강화를 더하기 전의 주소에는 키가 없다.
   skillUpgrades: z
@@ -328,8 +337,10 @@ export function restoreChanges(
   const withOption = simulatorReducer(withOath, { type: 'oathSetOption', option })
   const withEtc = restoreEtc(withOption, context, decoded)
 
-  const { skillLevels, skillUpgrades } = decoded
-  const withLevels = simulatorReducer(withEtc, { type: 'skillLevels', skillLevels })
+  const { platinumLevels, skillLevels, skillUpgrades } = decoded
+  // 칭호와 크리쳐 선택지를 아직 받지 못했을 수 있어 고른 레벨을 그대로 두고, 고를 수 없는 레벨은 simulatorPlatinumsOf가 거른다.
+  const withPlatinum = { ...withEtc, platinumLevels }
+  const withLevels = simulatorReducer(withPlatinum, { type: 'skillLevels', skillLevels })
 
   return simulatorReducer(withLevels, { type: 'skillUpgrades', skillUpgrades })
 }

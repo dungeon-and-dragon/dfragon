@@ -22,6 +22,11 @@ import {
   weaponVariantsOf
 } from '@dfragon/lib/equipment-variants'
 import type { BuffSwitching } from '@dfragon/lib/buff-switching'
+import {
+  type PlatinumCategory,
+  platinumLevelOf,
+  withoutPlatinumLevel
+} from '@dfragon/lib/platinum-items'
 import type { UpgradeType } from '#entities/catalog'
 import {
   type CharacterDetailView,
@@ -185,11 +190,12 @@ export type SimulatorSlot = ItemView &
     wornWeaponType: string | null
   }>
 
-/** name, itemId, rarity는 엔진에 넘길 게임 아이템이고, cards는 화면에 보일 실험실 아이템과 가격이다. */
+/** name, platinumLevel, itemId, rarity는 엔진에 넘길 게임 아이템이고, cards는 화면에 보일 실험실 아이템과 가격이다. */
 export type SlotItemChoice = Readonly<{
   id: string
   tier: LabItemTier
   name: string
+  platinumLevel: number | null
   itemId: string
   rarity: ItemView['rarity']
   cards: LabSlotItemCard[]
@@ -199,6 +205,7 @@ export type SimulatorSlotItem = ItemView &
   Readonly<{
     category: SlotItemCategory
     slotName: string
+    platinumLevel: number | null
     choices: readonly SlotItemChoice[]
     choicesStatus: EnchantChoicesStatus
     wornChoiceId: string | null
@@ -247,9 +254,17 @@ export function hasSkillUpgradeChanges({ evolution, enhancement }: SkillUpgradeC
   return Object.keys(evolution).length > 0 || Object.keys(enhancement).length > 0
 }
 
+export type PlatinumLevelChanges = Readonly<Record<PlatinumCategory, number | null>>
+
+export const NO_PLATINUM_LEVELS: PlatinumLevelChanges = {
+  title: null,
+  creature: null,
+  weaponAvatar: null
+}
+
 /**
  * 고른 장비 세트, 기준과 다른 장비 부위, 바꾸려고 고른 칭호, 크리쳐, 오라 묶음 id, 아바타 프리셋, 버프 강화 스킬 레벨,
- * 짙편린 등록 수, 서약, 서약 세트 선택지, 스킬 레벨과 스킬 개화, 강화의 바꾼 것만 담는다. 스킬 변경의 key는 스킬 창 데이터 묶음의 skillId다.
+ * 짙편린 등록 수, 서약, 서약 세트 선택지, 플래티넘 레벨, 스킬 레벨과 스킬 개화, 강화의 바꾼 것만 담는다. 스킬 변경의 key는 스킬 창 데이터 묶음의 skillId다.
  */
 export type SimulatorChanges = Readonly<{
   equipmentSet: string | null
@@ -260,6 +275,7 @@ export type SimulatorChanges = Readonly<{
   switchingEquipment: SwitchingEquipmentChange
   oath: OathChanges
   oathSetOption: string | null
+  platinumLevels: PlatinumLevelChanges
   skillLevels: Readonly<Record<string, number>>
   skillUpgrades: SkillUpgradeChanges
 }>
@@ -273,6 +289,7 @@ export const NO_CHANGES: SimulatorChanges = {
   switchingEquipment: null,
   oath: NO_OATH_CHANGES,
   oathSetOption: null,
+  platinumLevels: NO_PLATINUM_LEVELS,
   skillLevels: {},
   skillUpgrades: NO_SKILL_UPGRADES
 }
@@ -307,6 +324,7 @@ export type SimulationBody = Readonly<
     buffLevel?: number
     switchingEquipment?: number
     oathSetOption?: string
+    platinumLevels?: Readonly<Partial<Record<PlatinumCategory, number>>>
     skillLevels?: readonly SkillLevelChange[]
     skillEvolutions?: readonly SkillUpgradeChange[]
     skillEnhancements?: readonly SkillUpgradeChange[]
@@ -347,6 +365,7 @@ export type SimulatorAction =
       draft: Partial<CrystalDraft>
     }>
   | Readonly<{ type: 'oathSetOption'; option: string | null }>
+  | Readonly<{ type: 'platinumLevel'; category: PlatinumCategory; level: number | null }>
   | Readonly<{ type: 'skillLevels'; skillLevels: Readonly<Record<string, number>> }>
   | Readonly<{ type: 'skillUpgrades'; skillUpgrades: SkillUpgradeChanges }>
   | Readonly<{ type: 'reset' }>
@@ -746,20 +765,15 @@ function emptySlot(
   }
 }
 
-const LEVEL_SUFFIX = /\[\d+Lv\]$/
-
-function withoutLevel(name: string): string {
-  return name.replace(LEVEL_SUFFIX, '')
-}
-
 function slotItemChoiceOfOption(tier: LabItemTier, option: LabSlotItemOption): SlotItemChoice {
   // API는 엔진에 넘길 아이템을 찾은 카드가 하나 이상인 선택지만 준다.
   const represented = option.cards.find((card) => card.itemId !== null)!
-  const name = withoutLevel(represented.gameItemName)
+  const name = withoutPlatinumLevel(represented.gameItemName)
+  const platinumLevel = platinumLevelOf(represented.gameItemName)
   const rarity = itemRarityOfGrade(represented.itemRarity)
   const cards = shownCardsOf(option.cards)
 
-  return { id: option.id, tier, name, itemId: represented.itemId!, rarity, cards }
+  return { id: option.id, tier, name, platinumLevel, itemId: represented.itemId!, rarity, cards }
 }
 
 type SlotItemOptions = Readonly<{
@@ -785,10 +799,10 @@ function wornSlotItemChoiceOf(
   options: SlotItemOptions['options'],
   item: { readonly itemId: string; readonly itemName: string | null }
 ): string | null {
-  const wornName = item.itemName !== null ? withoutLevel(item.itemName) : null
+  const wornName = item.itemName !== null ? withoutPlatinumLevel(item.itemName) : null
   const found = options.find(({ option }) =>
     option.cards.some(
-      (card) => card.itemId === item.itemId || withoutLevel(card.gameItemName) === wornName
+      (card) => card.itemId === item.itemId || withoutPlatinumLevel(card.gameItemName) === wornName
     )
   )
 
@@ -816,6 +830,7 @@ function slotItemRow(
       ...empty,
       category,
       slotName: name,
+      platinumLevel: null,
       choices,
       choicesStatus,
       wornChoiceId: null
@@ -825,7 +840,8 @@ function slotItemRow(
   }
 
   const view = toItemView(item)
-  const itemName = view.itemName !== null ? withoutLevel(view.itemName) : null
+  const itemName = view.itemName !== null ? withoutPlatinumLevel(view.itemName) : null
+  const platinumLevel = view.itemName !== null ? platinumLevelOf(view.itemName) : null
   const wornChoiceId = wornSlotItemChoiceOf(slotItemOptions.options, {
     itemId: item.itemId,
     itemName: item.itemName
@@ -835,6 +851,7 @@ function slotItemRow(
     itemName,
     category,
     slotName: name,
+    platinumLevel,
     choices,
     choicesStatus,
     wornChoiceId
@@ -1450,6 +1467,15 @@ export function simulatorReducer(
     }
     case 'oathSetOption':
       return { ...changes, oathSetOption: action.option }
+    case 'platinumLevel': {
+      if (changes.platinumLevels[action.category] === action.level) {
+        return changes
+      }
+
+      const platinumLevels = { ...changes.platinumLevels, [action.category]: action.level }
+
+      return { ...changes, platinumLevels }
+    }
     case 'skillLevels':
       if (sameSkillLevels(changes.skillLevels, action.skillLevels)) {
         return changes
@@ -1609,6 +1635,9 @@ export function hasChanges(changes: SimulatorChanges): boolean {
   const changedBuffLevel = changes.buffLevel !== null
   const changedSwitchingEquipment = changes.switchingEquipment !== null
   const changedOathSetOption = changes.oathSetOption !== null
+  const changedPlatinumLevels = Object.values(changes.platinumLevels).some(
+    (level) => level !== null
+  )
   const changedSkillLevels = Object.keys(changes.skillLevels).length > 0
   const changedSkillUpgrades = hasSkillUpgradeChanges(changes.skillUpgrades)
 
@@ -1621,6 +1650,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
     changedSwitchingEquipment ||
     hasOathChanges(changes.oath) ||
     changedOathSetOption ||
+    changedPlatinumLevels ||
     changedSkillLevels ||
     changedSkillUpgrades
   )

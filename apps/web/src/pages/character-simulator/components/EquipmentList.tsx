@@ -23,6 +23,11 @@ import {
 } from '#pages/character-simulator/model/simulator-draft'
 import { avatarPresetNameOf } from '#pages/character-simulator/model/simulator-avatar'
 import { upgradeOf } from '#pages/character-simulator/model/simulator-oath-upgrade'
+import {
+  platinumLevelText,
+  type SimulatorPlatinum,
+  type SimulatorPlatinums
+} from '#pages/character-simulator/model/simulator-platinum'
 import { switchingTextOf } from '#pages/character-simulator/model/simulator-switching'
 import { useOathIconOf } from '#pages/character-simulator/model/useOathIconOf'
 import {
@@ -46,6 +51,7 @@ export function EquipmentList({
   rows,
   targets,
   changes,
+  platinums,
   setPoint,
   selectedKey,
   onSelect
@@ -53,6 +59,7 @@ export function EquipmentList({
   rows: readonly SimulatorRow[]
   targets: readonly SimulatorTarget[]
   changes: SimulatorChanges
+  platinums: SimulatorPlatinums
   setPoint: SetPointView | null
   selectedKey: string | undefined
   onSelect: SelectTarget
@@ -111,6 +118,7 @@ export function EquipmentList({
                   target={target.key}
                   slotItem={target.slotItem}
                   changes={changes}
+                  platinums={platinums}
                   selected={selected}
                   onSelect={onSelect}
                 />
@@ -219,11 +227,13 @@ function ItemText({
   item,
   icon = null,
   tune = null,
+  platinumLevel = null,
   potency = null
 }: {
   item: ItemView
   icon?: string | null
   tune?: string | null
+  platinumLevel?: number | null
   potency?: number | null
 }): React.JSX.Element {
   return (
@@ -232,6 +242,9 @@ function ItemText({
       <span className="flex min-w-0 flex-wrap items-center gap-2">
         <ItemName name={item.itemName} rarity={item.rarity} weight="normal" />
         {tune !== null && <span className="label">{tune}</span>}
+        {platinumLevel !== null && (
+          <span className="label">{platinumLevelText(platinumLevel)}</span>
+        )}
         {/* 캐릭터 상세 화면처럼 정밀도가 다 찬 100%는 보이지 않는다. */}
         {potency !== null && potency !== FULL_POTENCY && (
           <span className="num text-xs text-game-precision">{`${potency}%`}</span>
@@ -292,12 +305,14 @@ function SlotItemRow({
   target,
   slotItem,
   changes,
+  platinums,
   selected,
   onSelect
 }: {
   target: string
   slotItem: SimulatorSlotItem
   changes: SimulatorChanges
+  platinums: SimulatorPlatinums
   selected: boolean
   onSelect: SelectTarget
 }): React.JSX.Element {
@@ -307,13 +322,14 @@ function SlotItemRow({
     chosen !== undefined
       ? { itemId: chosen.itemId, itemName: chosen.name, rarity: chosen.rarity }
       : slotItem
+  const platinum = slotItem.category !== 'aura' ? platinums[slotItem.category] : null
 
   return (
     <PickRow target={target} selected={selected} onSelect={onSelect}>
       <td className={`${SLOT} max-sm:hidden`}>{slotItem.slotName}</td>
       <td>
         <PickButton selected={selected}>
-          <ItemText item={item} />
+          <ItemText item={item} platinumLevel={platinum?.value ?? null} />
         </PickButton>
       </td>
       <td />
@@ -399,14 +415,27 @@ export function OathList({
   )
 }
 
+function avatarTextOf(changes: SimulatorChanges, weaponAvatar: SimulatorPlatinum | null): string {
+  const name = avatarPresetNameOf(changes.avatarPreset)
+  const level = weaponAvatar?.value ?? null
+
+  if (level === null) {
+    return name
+  }
+
+  return `${name}, 레어 무기 아바타 ${platinumLevelText(level)}`
+}
+
 export function EtcList({
   targets,
   changes,
+  weaponAvatar,
   selectedKey,
   onSelect
 }: {
   targets: readonly SimulatorTarget[]
   changes: SimulatorChanges
+  weaponAvatar: SimulatorPlatinum | null
   selectedKey: string | undefined
   onSelect: SelectTarget
 }): React.JSX.Element {
@@ -426,7 +455,7 @@ export function EtcList({
                   selected={selected}
                   onSelect={onSelect}
                 >
-                  <span className="min-w-0">{avatarPresetNameOf(changes.avatarPreset)}</span>
+                  <span className="min-w-0">{avatarTextOf(changes, weaponAvatar)}</span>
                 </LabelRow>
               )
             case 'switching':
