@@ -1096,6 +1096,187 @@ test('모르는 서약 세트 선택지를 보내면 400 INVALID_SIMULATION_REQU
   assert.deepEqual(calculator.inputs, [])
 })
 
+const PLATINUM_TITLE_75 = '4596884bd125e1a49cfc68c35f4ae794'
+const PLATINUM_CREATURE_80 = '6a775cf60603b66698441b72aca2bbac'
+const BLADE_WEAPON_AVATAR_45 = '96817800491b577108acd2ad470188f7'
+const BLADE_WEAPON_AVATAR_75 = '251ba0b529ffd20116a43da273884758'
+
+type WornItem = Record<string, unknown>
+
+function platinumItemsIn({ equipment, creature, avatar }: SkillRatesInput['character']) {
+  const inSlot = (slots: unknown, slotId: string) =>
+    (slots as WornItem[]).find((slot) => slot.slotId === slotId)
+
+  return {
+    title: inSlot(equipment.equipment, 'TITLE')!,
+    creature: creature.creature as WornItem,
+    weaponAvatar: inSlot(avatar.avatar, 'WEAPON')!
+  }
+}
+
+// 표본은 플래티넘 칭호, 크리쳐와 레어 무기 아바타를 끼지 않아, 세 아이템의 이름과 등급만 바꾼다.
+async function platinumOrigin(t: TestContext, missing: readonly string[] = []) {
+  const { original, details: base } = dealer()
+  const worn = structuredClone(original)
+  const { title, creature, weaponAvatar } = platinumItemsIn(worn)
+
+  Object.assign(title, { itemName: '군자의 사계 플래티넘[40Lv]' })
+  Object.assign(creature, { itemName: '순백의 옵타티오[75Lv]' })
+  Object.assign(weaponAvatar, { itemName: '레어 무기 클론 아바타[75Lv]', itemRarity: '레어' })
+
+  const details: ApiHttpAppOptions['details'] = {
+    fetchDetails: async () => payloadsFromEngineInput(worn),
+    catalog: new CatalogService(async (itemIds) => {
+      const found = itemIds.filter((itemId) => !missing.includes(itemId))
+
+      return new Map(
+        found.map((itemId) => [itemId, original.items[itemId] ?? { itemId, itemName: '새 상세' }])
+      )
+    })
+  }
+
+  const neople = neopleSkills(new Set(), UNLEARNED_FIELDS)
+  const calculator = leveledModule()
+  const origin = await listen(t, {
+    details: { ...base, ...details },
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+  })
+
+  return { origin, calculator }
+}
+
+test('칭호, 크리쳐, 무기 아바타의 플래티넘 레벨을 바꾸면 그 레벨의 아이템과 상세로 바꿔 착용 캐릭터와 함께 한 번 더 계산한다', async (t) => {
+  const { origin, calculator } = await platinumOrigin(t)
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    platinumLevels: { title: 75, creature: 80, weaponAvatar: 45 }
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(calculator.inputs.length, 2)
+  const [baseline, simulated] = calculator.inputs
+  const before = platinumItemsIn(baseline!.character)
+  assert.deepEqual(simulated!.worn, baseline!.character)
+  assert.deepEqual(platinumItemsIn(simulated!.character), {
+    title: {
+      ...before.title,
+      itemId: PLATINUM_TITLE_75,
+      itemName: '군자의 사계 플래티넘[75Lv]'
+    },
+    creature: {
+      ...before.creature,
+      itemId: PLATINUM_CREATURE_80,
+      itemName: '순백의 옵타티오[80Lv]'
+    },
+    weaponAvatar: {
+      ...before.weaponAvatar,
+      itemId: BLADE_WEAPON_AVATAR_45,
+      itemName: '레어 무기 클론 아바타[45Lv]'
+    }
+  })
+
+  for (const itemId of [PLATINUM_TITLE_75, PLATINUM_CREATURE_80, BLADE_WEAPON_AVATAR_45]) {
+    assert.deepEqual(simulated!.character.items[itemId], { itemId, itemName: '새 상세' })
+  }
+})
+
+test('플래티넘 레벨을 하나만 보내면 나머지 아이템은 착용한 그대로다', async (t) => {
+  const { origin, calculator } = await platinumOrigin(t)
+
+  await skillRates(origin, 'first', { equipment: [], platinumLevels: { title: 75 } })
+
+  const [baseline, simulated] = calculator.inputs
+  const before = platinumItemsIn(baseline!.character)
+  const after = platinumItemsIn(simulated!.character)
+  assert.equal(after.title.itemId, PLATINUM_TITLE_75)
+  assert.deepEqual(after.creature, before.creature)
+  assert.deepEqual(after.weaponAvatar, before.weaponAvatar)
+})
+
+test('바꿀 레벨의 아이템 상세를 받지 못하면 지금 표만 응답하고 simulated는 null이다', async (t) => {
+  const { origin, calculator } = await platinumOrigin(t, [PLATINUM_TITLE_75])
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    platinumLevels: { title: 75 }
+  })
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.skillRates.baseline, RATES)
+  assert.equal(response.body.skillRates.simulated, null)
+  assert.equal(calculator.inputs.length, 1)
+})
+
+for (const [name, wearsWeaponAvatar] of [
+  ['커먼 무기 아바타를 낀', true],
+  ['무기 아바타를 끼지 않은', false]
+] as const) {
+  test(`${name} 캐릭터도 종결 아바타로 바꾸면 고른 레벨의 무기 아바타로 계산한다`, async (t) => {
+    const neople = neopleSkills(new Set(), UNLEARNED_FIELDS)
+    const calculator = leveledModule()
+    const { original, details: base } = dealer()
+    const worn = structuredClone(original)
+    const avatars = worn.avatar.avatar as WornItem[]
+    const avatar = wearsWeaponAvatar ? avatars : avatars.filter(({ slotId }) => slotId !== 'WEAPON')
+    const payloads = payloadsFromEngineInput({ ...worn, avatar: { ...worn.avatar, avatar } })
+    const details: ApiHttpAppOptions['details'] = {
+      ...base,
+      fetchDetails: async () => payloads,
+      catalog: new CatalogService(
+        async (itemIds) =>
+          new Map(itemIds.map((itemId) => [itemId, original.items[itemId] ?? { itemId }]))
+      )
+    }
+
+    const origin = await listen(t, {
+      details,
+      skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+    })
+
+    const response = await skillRates(origin, 'first', {
+      equipment: [],
+      avatarPreset: 'best',
+      platinumLevels: { weaponAvatar: 75 }
+    })
+
+    assert.equal(response.status, 200)
+    const { weaponAvatar } = platinumItemsIn(calculator.inputs[1]!.character)
+    assert.equal(weaponAvatar.itemId, BLADE_WEAPON_AVATAR_75)
+    assert.equal(weaponAvatar.itemName, '레어 무기 클론 아바타[75Lv]')
+  })
+}
+
+for (const [name, platinumLevels] of [
+  ['그 칭호에 없는 레벨을', { title: 41 }],
+  ['그 크리쳐에 없는 레벨을', { creature: 95 }],
+  ['무기 아바타에 없는 레벨을', { weaponAvatar: 50 }],
+  ['모르는 아이템의 레벨을', { aura: 75 }]
+] as const) {
+  test(`플래티넘 레벨로 ${name} 보내면 400 INVALID_SIMULATION_REQUEST다`, async (t) => {
+    const { origin } = await platinumOrigin(t)
+
+    const response = await skillRates(origin, 'first', { equipment: [], platinumLevels })
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.error.code, 'INVALID_SIMULATION_REQUEST')
+  })
+}
+
+for (const category of ['title', 'creature', 'weaponAvatar']) {
+  test(`레벨이 없는 아이템을 낀 캐릭터가 ${category} 레벨을 바꾸면 400 INVALID_SIMULATION_REQUEST다`, async (t) => {
+    const { origin } = await leveledOrigin(t, leveledModule().module)
+
+    const response = await skillRates(origin, 'first', {
+      equipment: [],
+      platinumLevels: { [category]: 75 }
+    })
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.error.code, 'INVALID_SIMULATION_REQUEST')
+  })
+}
+
 test('스킬 설명은 모듈의 전직 스킬과 배운 스킬의 설명, 레벨별 수치를 응답하고, 상세를 받지 못했거나 설명 형식이 아닌 스킬은 뺀다', async (t) => {
   const { original, details } = dealer()
   const learned = [...styleOf(original).active, ...styleOf(original).passive]
