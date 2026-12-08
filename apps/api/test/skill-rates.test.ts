@@ -36,7 +36,24 @@ const RATES: SkillRates = {
       level: 48,
       coefficient: 120000,
       cooldown: 8,
-      perCooldown: 15000
+      perCooldown: 15000,
+      breakdown: {
+        attacks: [
+          { coefficient: 10000, hits: 2 },
+          { coefficient: 30000, hits: 1 }
+        ],
+        multipliers: [
+          { kind: 'skill', name: '스킬 강화', rate: 1.6 },
+          { kind: 'passive', name: '패시브1', rate: 1.5 }
+        ],
+        cooldown: {
+          baseName: '기본 쿨타임',
+          base: 10,
+          steps: [{ name: '정보창 쿨타임 감소', change: -0.2, seconds: 8 }],
+          seconds: 8,
+          divisor: 8
+        }
+      }
     },
     {
       skillId: SECOND_SKILL,
@@ -46,7 +63,8 @@ const RATES: SkillRates = {
       level: 1,
       coefficient: 3000,
       cooldown: null,
-      perCooldown: null
+      perCooldown: null,
+      breakdown: null
     }
   ]
 }
@@ -499,6 +517,33 @@ test('모듈 디렉터리를 가리키면 그 모듈의 표를 응답하고, ver
     payloads,
     items,
     skills: { [FIRST_SKILL]: { jobId, skillId: FIRST_SKILL, name: `스킬 ${FIRST_SKILL}` } }
+  })
+})
+
+test('행에 계산 내역이 없는 이전 모듈의 표도 내역만 null로 응답한다', async (t) => {
+  const { details } = dealer()
+  const neople = neopleSkills()
+  const [{ breakdown: _breakdown, ...row }] = RATES.rows
+  const calculated = { version: 'calculated-version', weapon: '광검', rows: [row] }
+  const directory = await moduleDirectory(t, {
+    'index.js': `
+export const version = 'index-version'
+export const requirements = ({ jobId }) => ({ jobId, skillIds: ['${FIRST_SKILL}'] })
+export const calculate = () => (${JSON.stringify(calculated)})
+`,
+    'build-info.json': JSON.stringify(SYNTHETIC_BUILD_INFO)
+  })
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, moduleDirectory: directory }
+  })
+
+  const response = await skillRates(origin, 'first')
+
+  const rates = { version: '0.2.0', weapon: '광검', rows: [{ ...row, breakdown: null }] }
+  assert.deepEqual(response, {
+    status: 200,
+    body: { skillRates: { baseline: rates, simulated: rates, skills: jobSkills([FIRST_SKILL]) } }
   })
 })
 
