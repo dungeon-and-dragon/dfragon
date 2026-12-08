@@ -1,3 +1,4 @@
+import { Tooltip } from '@dfragon/ui'
 import {
   type SkillLevelAction,
   type SkillMarks,
@@ -49,8 +50,9 @@ const LEVEL_SIZE = { height: scaled(10), fontSize: scaled(10), lineHeight: scale
 
 const rowTop = (row: number): string => scaled(`${row} * var(--skill-cell-height)`)
 
-const SKILL_CELL =
-  'absolute flex flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit'
+const SKILL_CELL = 'absolute flex flex-col items-center justify-center'
+const SKILL_BUTTON =
+  'flex size-full flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit'
 const SELECTED_ICON = 'outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected'
 
 function cellPlacement(icon: SkillWindowIcon): React.CSSProperties {
@@ -198,12 +200,14 @@ function SkillLevelButton({
   cell,
   marks,
   selected,
+  tooltip,
   onPress
 }: {
   icon: SkillWindowIcon
   cell: SkillLevelCell
   marks: SkillMarks
   selected: boolean
+  tooltip: React.ReactNode
   onPress: (skillId: number, action: SkillLevelAction) => void
 }): React.JSX.Element {
   function press(event: React.MouseEvent<HTMLButtonElement>): void {
@@ -217,35 +221,51 @@ function SkillLevelButton({
   }
 
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      aria-label={`${icon.name} ${cell.level ?? 0}레벨`}
-      data-skill-id={icon.skillId}
-      className={`${SKILL_CELL} ${cell.locked ? 'cursor-default' : 'cursor-pointer'}`}
-      style={cellPlacement(icon)}
-      onClick={press}
-      onContextMenu={pressSecondary}
-    >
-      <SkillIconImage icon={icon} marks={marks} selected={selected} dim={cell.dim} />
-      <span className="num whitespace-nowrap select-none" style={LEVEL_SIZE}>
-        {cell.level !== null && <span className={LEVEL_TONES[cell.tone]}>{cell.level}</span>}
-        {cell.level !== null && cell.bonus > 0 && (
-          <span className="font-semibold text-fg-subtle">{`+${cell.bonus}`}</span>
-        )}
-      </span>
-    </button>
+    // 레벨을 바꾸는 동안 설명을 계속 보이게 눌러도 닫지 않는다. 터치는 안쪽 버튼의 동작이 이기도록 버튼을 감싼 요소를 trigger로 둔다.
+    <Tooltip.Root disableHoverablePopup>
+      <Tooltip.Trigger
+        delay={0}
+        closeDelay={0}
+        closeOnClick={false}
+        render={<span className={SKILL_CELL} style={cellPlacement(icon)} />}
+      >
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={`${icon.name} ${cell.level ?? 0}레벨`}
+          data-skill-id={icon.skillId}
+          className={`${SKILL_BUTTON} ${cell.locked ? 'cursor-default' : 'cursor-pointer'}`}
+          style={{ gap: ICON_SIZE.gap }}
+          onClick={press}
+          onContextMenu={pressSecondary}
+        >
+          <SkillIconImage icon={icon} marks={marks} selected={selected} dim={cell.dim} />
+          <span className="num whitespace-nowrap select-none" style={LEVEL_SIZE}>
+            {cell.level !== null && <span className={LEVEL_TONES[cell.tone]}>{cell.level}</span>}
+            {cell.level !== null && cell.bonus > 0 && (
+              <span className="font-semibold text-fg-subtle">{`+${cell.bonus}`}</span>
+            )}
+          </span>
+        </button>
+      </Tooltip.Trigger>
+      {/* 넓은 설명은 화면 안으로 옮긴다(sticky). align이 center면 뒤집기 전에 옮겨 아이콘을 덮는다. */}
+      <Tooltip.Popup side="right" align="start" sticky>
+        {tooltip}
+      </Tooltip.Popup>
+    </Tooltip.Root>
   )
 }
 
 export function SkillLevelingGrid({
   skillWindow,
   cellOf,
+  tooltipOf,
   selectedSkillId,
   onPress
 }: {
   skillWindow: SkillWindow
   cellOf: (icon: SkillWindowIcon) => SkillLevelCell
+  tooltipOf: (icon: SkillWindowIcon) => React.ReactNode
   selectedSkillId: number | null
   onPress: (skillId: number, action: SkillLevelAction) => void
 }): React.JSX.Element {
@@ -258,6 +278,7 @@ export function SkillLevelingGrid({
           cell={cellOf(icon)}
           marks={skillWindow.marks}
           selected={icon.skillId === selectedSkillId}
+          tooltip={tooltipOf(icon)}
           onPress={onPress}
         />
       ))}

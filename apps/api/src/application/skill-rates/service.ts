@@ -10,8 +10,11 @@ import type {
 } from '#application/equipment-simulation/index.js'
 import {
   jobSkillsOf,
+  learnedSkillIdsOf,
   leveledCharacter,
   type SkillChanges,
+  type SkillDescription,
+  skillDescriptionOf,
   type SkillRates,
   type SkillRatesSimulation,
   simulatedCharacter,
@@ -109,6 +112,29 @@ export class SkillRatesService {
     const jobSkills = jobSkillsOf(skills)
 
     return { baseline, simulated, skills: jobSkills }
+  }
+
+  async descriptions(
+    identity: CharacterIdentity,
+    signal: AbortSignal
+  ): Promise<SkillDescription[]> {
+    const { payloads, items } = await this.loadScoreSource(identity, signal)
+    const job = skillRatesJobOf(payloads.basic)
+
+    if (job === null) {
+      return []
+    }
+
+    const requirements = await this.module.requirements(job)
+    const learned = learnedSkillIdsOf(toScoreEngineInput(payloads, items))
+    const skillIds = new Set([...(requirements?.skillIds ?? []), ...learned])
+    const loaded = await Promise.all(
+      [...skillIds].map((skillId) => this.skillDetails.load(job.jobId, [skillId]))
+    )
+    const details = loaded.flatMap((skills) => Object.values(skills ?? {}))
+    const descriptions = details.map((detail) => skillDescriptionOf(detail))
+
+    return descriptions.filter((description) => description !== null)
   }
 
   private async simulatedRates(

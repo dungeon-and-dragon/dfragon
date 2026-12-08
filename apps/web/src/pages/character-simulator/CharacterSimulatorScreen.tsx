@@ -13,6 +13,7 @@ import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
+import { useSkillDescriptions } from './api/useSkillDescriptions'
 import { type JobSkill, useSkillRatesSimulation } from './api/useSkillRatesSimulation'
 import { BulkEditor } from './components/BulkEditor'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
@@ -296,6 +297,7 @@ function Simulator({
     skillRatesBody,
     skillRates && !waitsForCatalog
   )
+  const descriptions = useSkillDescriptions(identity, skillRates)
   const receivedJobSkills = jobSkillsIn(skillRatesResult)
 
   // 배우지 않은 스킬의 API ID는 퍼쿨 응답에서야 알 수 있어, 목록을 받으면 바로 다시 그려 그 스킬을 실은 요청을 한 번 더 보낸다. 처음
@@ -446,6 +448,7 @@ function Simulator({
       detail={skillDetail}
       rate={ratesByName.get(skillDetail.skill.name) ?? null}
       upgradePicker={upgradePicker}
+      descriptions={descriptions}
       onLevelChange={changeSkillLevel}
     />
   )
@@ -509,6 +512,7 @@ function Simulator({
               skillLeveling={skillLeveling}
               upgradePicker={upgradePicker}
               ratesByName={ratesByName}
+              descriptions={descriptions}
               selectedSkillId={selectedSkillId}
               onPress={pressSkill}
             />
@@ -566,6 +570,7 @@ function Simulator({
             <SkillRatesPanel
               character={character}
               upgrades={skillUpgrades}
+              descriptions={descriptions}
               result={skillRatesResult}
             />
           </div>

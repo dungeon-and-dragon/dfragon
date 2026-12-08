@@ -1,13 +1,17 @@
 import type { SkillLevelAction, SkillWindowIcon } from '#entities/catalog'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { type SkillLevelCell, SkillLevelingGrid } from '#widgets/skill-window'
+import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import {
   type SimulatorSkillLeveling,
   skillLevelCellOf
 } from '#pages/character-simulator/model/simulator-skill-levels'
 import { upgradedSkillWindowOf } from '#pages/character-simulator/model/simulator-skill-upgrades'
 import type { SkillRateOfSkill } from '#pages/character-simulator/model/skill-rate-rows'
+import { SkillDescriptionContent } from './SkillDescriptionTooltip'
 import { SkillUpgradeLists, type SkillUpgradePicker } from './SkillUpgradePicker'
+
+type DescribedSkill = Readonly<{ skillId: number; name: string; level?: number | null }>
 
 export type SkillLevelingStatus = 'loading' | 'error' | 'success'
 
@@ -16,6 +20,7 @@ export function SkillLevelingSection({
   skillLeveling,
   upgradePicker,
   ratesByName,
+  descriptions,
   selectedSkillId,
   onPress
 }: {
@@ -23,6 +28,7 @@ export function SkillLevelingSection({
   skillLeveling: SimulatorSkillLeveling | null
   upgradePicker: SkillUpgradePicker | null
   ratesByName: ReadonlyMap<string, SkillRateOfSkill>
+  descriptions: SkillDescriptions
   selectedSkillId: number | null
   onPress: (skillId: number, action: SkillLevelAction) => void
 }): React.JSX.Element | null {
@@ -68,17 +74,41 @@ export function SkillLevelingSection({
     return skillLevelCellOf(skill, bonus)
   }
 
+  function finalLevelOf({ skillId, name, level }: DescribedSkill): number {
+    const appliedLevel = leveling.skills.get(skillId)?.appliedLevel ?? level ?? 0
+    const bonus = ratesByName.get(name)?.bonus ?? 0
+
+    return appliedLevel + bonus
+  }
+
+  function tooltipOf(icon: SkillWindowIcon): React.JSX.Element {
+    return (
+      <SkillDescriptionContent
+        name={icon.name}
+        level={finalLevelOf(icon)}
+        descriptions={descriptions}
+      />
+    )
+  }
+
   return (
     <>
       <div className="p-4">
         <SkillLevelingGrid
           skillWindow={shownWindow}
           cellOf={cellOf}
+          tooltipOf={tooltipOf}
           selectedSkillId={selectedSkillId}
           onPress={onPress}
         />
       </div>
-      {upgradePicker !== null && <SkillUpgradeLists picker={upgradePicker} />}
+      {upgradePicker !== null && (
+        <SkillUpgradeLists
+          picker={upgradePicker}
+          finalLevelOf={finalLevelOf}
+          descriptions={descriptions}
+        />
+      )}
     </>
   )
 }

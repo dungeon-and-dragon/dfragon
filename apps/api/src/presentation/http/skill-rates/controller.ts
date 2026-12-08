@@ -4,7 +4,11 @@ import { bodyLimit } from 'hono/body-limit'
 import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import type { SkillRatesService } from '#application/skill-rates/index.js'
 import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
-import type { SkillRates, SkillRatesSimulation } from '#domain/skill-rates/index.js'
+import type {
+  SkillDescription,
+  SkillRates,
+  SkillRatesSimulation
+} from '#domain/skill-rates/index.js'
 import { respondUnlessDisconnected } from '#presentation/http/disconnected-request.js'
 import {
   equipmentSimulationFailureResponse,
@@ -18,6 +22,10 @@ export interface SkillRatesResponse {
 
 export interface SkillRatesSimulationResponse {
   skillRates: SkillRatesSimulation | null
+}
+
+export interface SkillDescriptionsResponse {
+  skills: SkillDescription[]
 }
 
 const limitBody = bodyLimit({
@@ -59,6 +67,17 @@ export class SkillRatesController {
           signal
         )
         const response: SkillRatesSimulationResponse = { skillRates }
+
+        return c.json(response)
+      })
+    })
+
+    routes.get('/:serverId/:characterId/skill-descriptions', async (c) => {
+      const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
+
+      return respondUnlessDisconnected(c, async (signal) => {
+        const skills = await this.service.descriptions(identity, signal)
+        const response: SkillDescriptionsResponse = { skills }
 
         return c.json(response)
       })
