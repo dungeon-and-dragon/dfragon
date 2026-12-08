@@ -109,14 +109,16 @@ const OATH_OPTION_CHANGED = encodeChanges({
   oathSetOption: '페어리 : 페어리 랜드'
 })
 
-async function selectOathSet({ canvasElement }: { canvasElement: HTMLElement }): Promise<void> {
-  const row = await waitForElement(() =>
-    [...canvasElement.querySelectorAll<HTMLElement>('table button')].find((button) =>
-      button.textContent?.includes('태고의 페어리 서약')
+function selectRow(name: string): NonNullable<Story['play']> {
+  return async ({ canvasElement }) => {
+    const row = await waitForElement(() =>
+      [...canvasElement.querySelectorAll<HTMLElement>('tbody tr')].find((candidate) =>
+        candidate.textContent?.includes(name)
+      )
     )
-  )
 
-  row.click()
+    row.querySelector('button')?.click()
+  }
 }
 
 const PHONE = { viewport: { value: 'phone', isRotated: false } }
@@ -150,10 +152,17 @@ export const 장비바꿈: Story = screenStory(skillRatesHandlers.table, WEAPON_
 
 export const 서약선택지: Story = {
   ...screenStory(skillRatesHandlers.table, OATH_OPTION_CHANGED),
-  play: selectOathSet
+  play: selectRow('태고의 페어리 서약')
 }
 
 export const 서약선택지휴대폰: Story = { ...서약선택지, globals: PHONE }
+
+export const 진의: Story = {
+  ...screenStory(skillRatesHandlers.table),
+  play: selectRow('묵언의 진의')
+}
+
+export const 진의휴대폰: Story = { ...진의, globals: PHONE }
 
 export const 휴대폰: Story = {
   ...screenStory(skillRatesHandlers.table, WEAPON_CHANGED),
