@@ -5,7 +5,7 @@ import { SKILL_TOOLTIP } from '#widgets/skill-window'
 
 // 설명 창은 스크롤할 수 없어, 긴 설명은 낮은 창에서도 다 보이게 단을 나눈다.
 const COLUMN_LINES = 24
-// 한 단(340px)에 들어가는 한글 글자 수의 어림값이다.
+// 한 단에 들어가는 한글 글자 수의 어림값이다.
 const LINE_CHARACTERS = 28
 
 function lineCount(text: string | null): number {
@@ -96,7 +96,10 @@ export function SkillDescriptionHover({
       >
         {children}
       </Tooltip.Trigger>
-      {/* 좌우 어느 쪽에도 다 들어가지 않는 넓은 설명 창은 sticky가 아이콘을 덮어서라도 화면 안으로 옮긴다. */}
+      {/*
+       * 좌우 어느 쪽에도 다 들어가지 않는 넓은 설명 창은 sticky가 아이콘을 덮어서라도 화면 안으로 옮긴다.
+       * align이 center면 반대쪽으로 뒤집기 전에 옮겨 짧은 설명도 아이콘을 덮으므로 start를 쓴다.
+       */}
       <Tooltip.Popup side="left" align="start" sticky>
         <SkillDescriptionContent name={name} level={level} descriptions={descriptions} />
       </Tooltip.Popup>

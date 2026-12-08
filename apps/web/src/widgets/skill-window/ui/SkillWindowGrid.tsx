@@ -248,6 +248,7 @@ function SkillLevelButton({
           </span>
         </button>
       </Tooltip.Trigger>
+      {/* 넓은 설명은 화면 안으로 옮긴다(sticky). align이 center면 뒤집기 전에 옮겨 아이콘을 덮는다. */}
       <Tooltip.Popup side="right" align="start" sticky>
         {tooltip}
       </Tooltip.Popup>
