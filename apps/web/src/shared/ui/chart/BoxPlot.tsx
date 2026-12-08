@@ -9,8 +9,8 @@ import {
   boxStatsTooltipRows
 } from './box-plot-layout'
 import { type BoxStats, positionOf, type Scale } from './chart-geometry'
-import { ChartTooltip } from './plot-parts'
-import { AXIS_TEXT_CLASS, type TooltipRow } from './plot-layout'
+import { ChartTooltip, SquareMark } from './plot-parts'
+import { AXIS_TEXT_CLASS, END_MARK_SIZE, type TooltipRow } from './plot-layout'
 import { useChartHover } from './useChartHover'
 import { useChartSize } from './useChartSize'
 
@@ -35,7 +35,6 @@ const INLINE_HEIGHT = 20
 const CHART_ROW_HEIGHT = 24
 const BOX_SHARE = 0.6
 const CAP_HALF = 4
-const DOT_SHARE = 0.15
 const DEFAULT_PLOT_WIDTH = 360
 const ROW_CLASS = 'grid items-center gap-x-2'
 const VALUE_CLASS = 'text-right num text-sm'
@@ -135,7 +134,6 @@ export function BoxPlot({
           y={boxTop}
           width={Math.max(boxRight - boxLeft, 1)}
           height={boxHeight}
-          rx={2}
           className={faded ? '[fill-opacity:0.5] stroke-1' : undefined}
           style={faded ? { fill: color, stroke: color } : { fill: color }}
         />
@@ -147,11 +145,11 @@ export function BoxPlot({
           className="stroke-canvas stroke-2"
         />
       </g>
-      <circle
+      <SquareMark
         data-chart-end=""
-        cx={xOf(stats.max, scale, width)}
-        cy={middle}
-        r={height * DOT_SHARE}
+        x={xOf(stats.max, scale, width)}
+        y={middle}
+        size={END_MARK_SIZE}
         style={{ fill: color }}
       />
     </svg>

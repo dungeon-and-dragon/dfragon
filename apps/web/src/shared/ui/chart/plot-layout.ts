@@ -20,7 +20,11 @@ export const TOOLTIP_CLASS =
   'pointer-events-none invisible absolute left-0 z-raised flex flex-col items-start rounded-control border border-line-strong bg-surface px-2 py-[5px] whitespace-nowrap opacity-0 shadow-popover'
 export const TOOLTIP_TITLE_CLASS = 'text-xs text-fg-subtle'
 export const TOOLTIP_COUNT_CLASS = 'num text-xs font-semibold'
-export const LINE_CLASS = 'fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round]'
+// 앞뒤 값이 없는 칸 하나짜리 선은 길이가 0이라 선 끝이 butt이면 그려지지 않는다.
+export const LINE_CLASS = 'fill-none stroke-[1.5] [stroke-linecap:square] [stroke-linejoin:miter]'
+// 네모난 선 끝이 조각마다 1.5px을 더해, 화면에는 3px 조각과 3px 간격으로 보인다.
+export const FADED_LINE_CLASS = '[stroke-dasharray:1.5_4.5]'
+export const END_MARK_SIZE = 7
 // 눈금 글자는 "12.5만"처럼 한글 단위가 섞여 숫자 글꼴을 쓰지 않는다. Monoplex KR의 한글은 전각이라 좁은 막대 아래 라벨이 겹친다.
 export const AXIS_TEXT_CLASS = 'fill-fg-subtle text-2xs tabular-nums'
 

@@ -38,6 +38,10 @@ function series(index: number, values: readonly (number | null)[]): LineSeries {
   return { key: `series-${index}`, name: `컨텐츠${index}`, color: `#00000${index}`, values }
 }
 
+function centerXOf(mark: Element): number {
+  return Number(mark.getAttribute('x')) + Number(mark.getAttribute('width')) / 2
+}
+
 function legendNames(): string[] {
   return [...container.querySelectorAll('ul li')]
     .filter((item) => item.querySelector('i') != null)
@@ -61,7 +65,7 @@ describe('LineChart', () => {
       .slice(1)
       .map((path) => path.getAttribute('d')?.match(/([\d.]+) [\d.]+(?: h0)?$/)?.[1])
     const endXs = [...container.querySelectorAll('[data-chart-end]')].map((end) =>
-      Number(end.getAttribute('cx')).toFixed(1)
+      centerXOf(end).toFixed(1)
     )
 
     expect(endXs).toEqual(lastXs)
@@ -218,7 +222,7 @@ describe('LineChart', () => {
     expect(new Set(gaps.map((gap) => gap.toFixed(1))).size).toBe(1)
   })
 
-  it('selectedKey 칸에 세로선과 빈 점을 두고, fitValues면 0이 아닌 값부터 축을 둔다', async () => {
+  it('selectedKey 칸에 세로선과 점을 두고, fitValues면 0이 아닌 값부터 축을 둔다', async () => {
     await render(
       <LineChart
         label="명성 추이"
@@ -236,13 +240,11 @@ describe('LineChart', () => {
     const crosshair = [...container.querySelectorAll('line')].find(
       (line) => line.getAttribute('x1') === line.getAttribute('x2')
     )
-    const openDots = [...container.querySelectorAll('circle')].filter(
-      (circle) => !circle.hasAttribute('data-chart-end')
-    )
+    const selectedMarks = [...container.querySelectorAll('svg > rect')]
     const ticks = [...container.querySelectorAll('text')].map((text) => text.textContent)
 
     expect(Number(crosshair?.getAttribute('x1')).toFixed(1)).toBe(Number(secondX).toFixed(1))
-    expect(openDots.map((dot) => Number(dot.getAttribute('cx')).toFixed(1))).toEqual([
+    expect(selectedMarks.map((mark) => centerXOf(mark).toFixed(1))).toEqual([
       Number(secondX).toFixed(1)
     ])
     expect(ticks).not.toContain('0')

@@ -21,7 +21,6 @@ const DEFAULT_HEIGHT = 320
 const TITLE_HEIGHT = 20
 const NODE_WIDTH = 10
 const NODE_GAP = 14
-const NODE_RADIUS = 2
 const LABEL_WIDTH = 72
 const LABEL_GAP = 8
 const LABEL_LINE_GAP = 8
@@ -173,7 +172,6 @@ function SankeyPlot({
         y={node.y}
         width={NODE_WIDTH}
         height={node.height}
-        rx={NODE_RADIUS}
         style={{ fill: node.color, opacity: node.faded ? FADED_NODE_OPACITY : 1 }}
       />
     )

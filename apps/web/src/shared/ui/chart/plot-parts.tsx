@@ -1,6 +1,18 @@
 import { type ChartX, TOOLTIP_CLASS, TOOLTIP_TITLE_CLASS, type TooltipRow } from './plot-layout'
 import type { ChartHoverAreaProps } from './useChartHover'
 
+export function SquareMark({
+  x,
+  y,
+  size,
+  ...rectProps
+}: { x: number; y: number; size: number } & Omit<
+  React.ComponentProps<'rect'>,
+  'x' | 'y' | 'width' | 'height'
+>): React.JSX.Element {
+  return <rect x={x - size / 2} y={y - size / 2} width={size} height={size} {...rectProps} />
+}
+
 export function ChartTooltip({
   tooltipRef,
   title,
@@ -17,7 +29,7 @@ export function ChartTooltip({
         {rows.map(({ key, name, color, faded, value, share }) => (
           <span key={key} className="flex items-center gap-2 text-xs tabular-nums">
             <i
-              className={`h-2 w-2 shrink-0 rounded-[2px] ${faded ? 'opacity-50' : ''}`}
+              className={`h-2 w-2 shrink-0 ${faded ? 'opacity-50' : ''}`}
               style={{ backgroundColor: color }}
             />
             <span className="text-fg-muted">{name}</span>
