@@ -32,6 +32,7 @@ const population = (
   contentId,
   weekStart: week(date),
   population: size,
+  adventurePopulation: null,
   minFame: 126000,
   jobs: [{ ...job, jobGrowName: '합성전직', count: size }],
   collectedAt: at(collectedAt),
@@ -47,7 +48,7 @@ const count = (
 const noScores = { equipment: null, buff: null }
 
 const populations = [
-  population('michaela-hard', '2026-11-05', 1000),
+  { ...population('michaela-hard', '2026-11-05', 1000), adventurePopulation: 400 },
   population('michaela-hard', '2026-10-29', 900),
   population('diregie-hard', '2026-02-05', 800),
   population('diregie-hard', '2026-02-12', 850),
@@ -146,7 +147,7 @@ function contentOf(body: ClearStats, id: string) {
   return content
 }
 
-test('클리어 목록은 레이드를 주마다 세고 배율별 수의 합이 클리어 수와 같다', async () => {
+test('클리어 목록은 레이드를 주마다 세고 배율별 수의 합이 클리어 수와 같으며 저장한 모험단 분모를 그대로 보인다', async () => {
   const { app, origin } = await listen(fakeReader())
   try {
     const { status, body } = await getJson(origin, '/stats/clears')
@@ -165,6 +166,7 @@ test('클리어 목록은 레이드를 주마다 세고 배율별 수의 합이 
           closed: true,
           collectedAt: '2026-11-09T21:30:00.000Z',
           population: 900,
+          adventurePopulation: null,
           minFame: 126000,
           cleared: 7,
           newlyCleared: null,
@@ -175,6 +177,7 @@ test('클리어 목록은 레이드를 주마다 세고 배율별 수의 합이 
           closed: true,
           collectedAt: '2026-11-09T21:30:00.000Z',
           population: 1000,
+          adventurePopulation: 400,
           minFame: 126000,
           cleared: 15,
           newlyCleared: null,

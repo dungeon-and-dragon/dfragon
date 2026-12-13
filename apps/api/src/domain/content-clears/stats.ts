@@ -20,6 +20,7 @@ export type ClearWeek = {
   closed: boolean
   collectedAt: string
   population: number
+  adventurePopulation: number | null
   minFame: number | null
   cleared: number
   newlyCleared: number | null
@@ -95,6 +96,7 @@ function toClearWeek(
     closed,
     collectedAt,
     population: populationSize,
+    adventurePopulation: population.adventurePopulation,
     minFame,
     cleared,
     newlyCleared,

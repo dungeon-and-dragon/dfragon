@@ -22,6 +22,7 @@ export interface ClearCollectionRepository {
     page: ClearPopulationPage
   ): Promise<TimelineCharacter[]>
   readPopulationJobs(minMaxFame: number): Promise<ClearPopulationJob[]>
+  countPopulationAdventures(minMaxFame: number): Promise<number>
   readPopulations(): Promise<StoredClearPopulation[]>
   readProgress(): Promise<ContentClearCollectionProgress | undefined>
   startProgress(startedAt: Date): Promise<void>

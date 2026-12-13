@@ -180,11 +180,13 @@ const compareCharacters = (left: TimelineCharacter, right: TimelineCharacter) =>
   left.serverId.localeCompare(right.serverId) || left.characterId.localeCompare(right.characterId)
 
 // 저장 함수의 규칙(수집 대상은 서버, 캐릭터 순, 레이드는 주마다, 챌린지는 캐릭터당 가장 이른 클리어 한 행, 마감한 주의 분모는 바꾸지 않음)을 메모리에 흉내 낸 fake이며 DB를 쓰지 않는다.
+// 모험단 이름을 주지 않은 캐릭터는 자기 이름의 모험단 하나로 본다.
 function memoryClearStore(
   population: ClearPopulationCharacter[],
   seeded: StoredClearPopulation[] = [],
   inactiveIds: ReadonlySet<string> = new Set(),
-  settings: ContentClearSetting[] = []
+  settings: ContentClearSetting[] = [],
+  adventureNames: ReadonlyMap<string, string> = new Map()
 ) {
   const state = {
     population,
@@ -233,6 +235,12 @@ function memoryClearStore(
 
       return [...jobs.values()]
     },
+    countPopulationAdventures: async (minMaxFame) =>
+      new Set(
+        state.population
+          .filter(({ maxFame }) => maxFame >= minMaxFame)
+          .map(({ characterId }) => adventureNames.get(characterId) ?? characterId)
+      ).size,
     readPopulations: async () => [...state.populations.values()],
     readProgress: async () => (state.progress === undefined ? undefined : { ...state.progress }),
     startProgress: async (startedAt) => {
@@ -287,6 +295,7 @@ const storedPopulation = (
   contentId,
   weekStart,
   population: 1,
+  adventurePopulation: 1,
   minFame: 120_000,
   jobs: [],
   collectedAt: at('2026-11-01T06:00'),
@@ -586,7 +595,7 @@ test('수집 대상이 한 번에 읽는 10,000명을 넘으면 읽은 캐릭터
   assert.deepEqual(populationsOf(state, LAST_WEEK), everyContent(10_001, true))
 })
 
-test('최고 명성 47,684 이상을 모두 받고, 분모와 직업별 수는 컨텐츠마다 그 입장 명성 이상인 캐릭터로 센다', async () => {
+test('최고 명성 47,684 이상을 모두 받고, 분모와 직업별 수, 모험단 수는 컨텐츠마다 그 입장 명성 이상인 캐릭터로 센다', async () => {
   const other = (characterId: string, maxFame: number): ClearPopulationCharacter => ({
     ...character(characterId, maxFame),
     jobGrowId: 'other-grow',
@@ -603,7 +612,15 @@ test('최고 명성 47,684 이상을 모두 받고, 분모와 직업별 수는 �
       character('g', 47_684),
       character('h', 47_683)
     ],
-    closedPastWeeks()
+    closedPastWeeks(),
+    new Set(),
+    [],
+    new Map([
+      ['a', '모험단A'],
+      ['b', '모험단A'],
+      ['c', '모험단B'],
+      ['d', '모험단B']
+    ])
   )
   const { neople, requests } = fakeNeople({})
 
@@ -618,17 +635,62 @@ test('최고 명성 47,684 이상을 모두 받고, 분모와 직업별 수는 �
     const stored = state.populations.get(populationKey({ contentId, weekStart: LAST_WEEK }))
     const jobs = stored?.jobs.map(({ jobGrowId, count }) => `${jobGrowId}/${count}`).sort()
 
-    return { population: stored?.population, minFame: stored?.minFame, jobs }
+    return {
+      population: stored?.population,
+      adventurePopulation: stored?.adventurePopulation,
+      minFame: stored?.minFame,
+      jobs
+    }
   }
   const expected = {
-    'engraved-nightmare-1': { population: 2, minFame: 119_414, jobs: ['grow/1', 'other-grow/1'] },
-    'michaela-normal': { population: 4, minFame: 104_292, jobs: ['grow/2', 'other-grow/2'] },
-    'michaela-hard': { population: 4, minFame: 104_292, jobs: ['grow/2', 'other-grow/2'] },
-    'inae-twilight': { population: 5, minFame: 72_688, jobs: ['grow/3', 'other-grow/2'] },
-    'diregie-normal': { population: 6, minFame: 63_257, jobs: ['grow/4', 'other-grow/2'] },
-    'diregie-hard': { population: 6, minFame: 63_257, jobs: ['grow/4', 'other-grow/2'] },
-    'nabel-normal': { population: 7, minFame: 47_684, jobs: ['grow/5', 'other-grow/2'] },
-    'nabel-hard': { population: 7, minFame: 47_684, jobs: ['grow/5', 'other-grow/2'] }
+    'engraved-nightmare-1': {
+      population: 2,
+      adventurePopulation: 1,
+      minFame: 119_414,
+      jobs: ['grow/1', 'other-grow/1']
+    },
+    'michaela-normal': {
+      population: 4,
+      adventurePopulation: 2,
+      minFame: 104_292,
+      jobs: ['grow/2', 'other-grow/2']
+    },
+    'michaela-hard': {
+      population: 4,
+      adventurePopulation: 2,
+      minFame: 104_292,
+      jobs: ['grow/2', 'other-grow/2']
+    },
+    'inae-twilight': {
+      population: 5,
+      adventurePopulation: 3,
+      minFame: 72_688,
+      jobs: ['grow/3', 'other-grow/2']
+    },
+    'diregie-normal': {
+      population: 6,
+      adventurePopulation: 4,
+      minFame: 63_257,
+      jobs: ['grow/4', 'other-grow/2']
+    },
+    'diregie-hard': {
+      population: 6,
+      adventurePopulation: 4,
+      minFame: 63_257,
+      jobs: ['grow/4', 'other-grow/2']
+    },
+    'nabel-normal': {
+      population: 7,
+      adventurePopulation: 5,
+      minFame: 47_684,
+      jobs: ['grow/5', 'other-grow/2']
+    },
+    'nabel-hard': {
+      population: 7,
+      adventurePopulation: 5,
+      minFame: 47_684,
+      jobs: ['grow/5', 'other-grow/2']
+    }
   }
   for (const [contentId, population] of Object.entries(expected)) {
     assert.deepEqual(weekPopulation(contentId), population, contentId)
@@ -1781,7 +1843,11 @@ test('진행 중인 주 수집은 실시간 집계 컨텐츠의 입장 명성 �
     ],
     closedPastWeeks(),
     new Set(['d']),
-    [liveSetting('engraved-nightmare-1')]
+    [liveSetting('engraved-nightmare-1')],
+    new Map([
+      ['a', '모험단A'],
+      ['d', '모험단A']
+    ])
   )
   const progress = { startedAt: at('2026-11-19T06:00'), done: 3 }
   state.progress = { ...progress }
@@ -1806,6 +1872,7 @@ test('진행 중인 주 수집은 실시간 집계 컨텐츠의 입장 명성 �
     populationKey({ contentId: 'engraved-nightmare-1', weekStart: THIS_WEEK })
   )
   assert.equal(stored?.minFame, 119_414)
+  assert.equal(stored?.adventurePopulation, 2)
   assert.deepEqual(stored?.collectedAt, at('2026-11-22T00:00'))
   assert.deepEqual(state.progress, progress)
   assert.deepEqual(summary, {

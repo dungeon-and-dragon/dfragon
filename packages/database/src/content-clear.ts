@@ -28,6 +28,7 @@ export type ContentClearPopulationInput = {
   contentId: string
   weekStart: Date
   population: number
+  adventurePopulation: number
   minFame: number | null
   jobs: readonly ClearPopulationJob[]
   collectedAt: Date
@@ -225,17 +226,28 @@ export async function recordContentClearPopulation(
   client: DatabaseClient,
   population: ContentClearPopulationInput
 ): Promise<void> {
-  const { contentId, weekStart, population: size, minFame, jobs, collectedAt, closed } = population
+  const {
+    contentId,
+    weekStart,
+    population: size,
+    adventurePopulation,
+    minFame,
+    jobs,
+    collectedAt,
+    closed
+  } = population
 
   await client.$executeRaw`
     INSERT INTO "content_clear_populations"
-      ("content_id", "week_start", "population", "min_fame", "jobs", "collected_at", "closed")
+      ("content_id", "week_start", "population", "adventure_population", "min_fame", "jobs",
+       "collected_at", "closed")
     VALUES (
-      ${contentId}, ${weekStart}, ${size}, ${minFame}, ${JSON.stringify(jobs)}::jsonb,
-      ${collectedAt}, ${closed}
+      ${contentId}, ${weekStart}, ${size}, ${adventurePopulation}, ${minFame},
+      ${JSON.stringify(jobs)}::jsonb, ${collectedAt}, ${closed}
     )
     ON CONFLICT ("content_id", "week_start") DO UPDATE SET
       "population" = EXCLUDED."population",
+      "adventure_population" = EXCLUDED."adventure_population",
       "min_fame" = EXCLUDED."min_fame",
       "jobs" = EXCLUDED."jobs",
       "collected_at" = EXCLUDED."collected_at",
@@ -380,10 +392,29 @@ export function readClearPopulationJobs(
     GROUP BY job_id, job_grow_id`
 }
 
+// 클리어 모험단 분포와 같이 모험단 이름으로 센다.
+export async function countClearPopulationAdventures(
+  client: DatabaseClient,
+  minMaxFame: number
+): Promise<number> {
+  const [row] = await client.$queryRaw<{ count: number }[]>`
+    SELECT count(DISTINCT a.name)::int AS count
+    FROM characters c
+    JOIN adventures a ON a.id = c.adventure_id
+    WHERE c.max_fame >= ${minMaxFame} AND ${awakenedSql}`
+
+  if (row === undefined) {
+    return 0
+  }
+
+  return row.count
+}
+
 export type StoredClearPopulation = {
   contentId: string
   weekStart: Date
   population: number
+  adventurePopulation: number | null
   minFame: number | null
   jobs: ClearPopulationJob[]
   collectedAt: Date
@@ -428,6 +459,7 @@ export function readContentClearPopulations(
       content_id AS "contentId",
       week_start AS "weekStart",
       population,
+      adventure_population AS "adventurePopulation",
       min_fame AS "minFame",
       jobs,
       collected_at AS "collectedAt",

@@ -18,6 +18,7 @@ export type ClearLiveCollectionRepository = Pick<
   | 'countPopulation'
   | 'readPopulationPage'
   | 'readPopulationJobs'
+  | 'countPopulationAdventures'
   | 'recordClears'
   | 'recordRecords'
   | 'recordActivities'
@@ -126,15 +127,21 @@ export class ClearLiveCollectionService {
     })
 
     const collectedAt = now()
+    const adventuresByMinFame = new Map<number, number>()
 
     for (const { content, minFame } of targets) {
       const jobs = await this.repository.readPopulationJobs(minFame)
       const population = jobs.reduce((sum, { count }) => sum + count, 0)
+      const adventurePopulation =
+        adventuresByMinFame.get(minFame) ??
+        (await this.repository.countPopulationAdventures(minFame))
+      adventuresByMinFame.set(minFame, adventurePopulation)
 
       await this.repository.recordPopulation({
         contentId: content.id,
         weekStart,
         population,
+        adventurePopulation,
         minFame,
         jobs,
         collectedAt,

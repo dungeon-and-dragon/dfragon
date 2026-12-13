@@ -294,13 +294,14 @@ model ContentClear {
 }
 
 model ContentClearPopulation {
-  contentId   String   @map("content_id")
-  weekStart   DateTime @map("week_start") @db.Timestamptz(3)
-  population  Int
-  minFame     Int?     @map("min_fame")
-  jobs        Json
-  collectedAt DateTime @map("collected_at") @db.Timestamptz(3)
-  closed      Boolean  @default(false)
+  contentId           String   @map("content_id")
+  weekStart           DateTime @map("week_start") @db.Timestamptz(3)
+  population          Int
+  adventurePopulation Int?     @map("adventure_population")
+  minFame             Int?     @map("min_fame")
+  jobs                Json
+  collectedAt         DateTime @map("collected_at") @db.Timestamptz(3)
+  closed              Boolean  @default(false)
 
   @@id([contentId, weekStart])
   @@map("content_clear_populations")

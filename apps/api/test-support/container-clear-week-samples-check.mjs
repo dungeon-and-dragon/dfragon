@@ -23,6 +23,7 @@ try {
     contentId: 'engraved-nightmare-1',
     weekStart: openWeek,
     population: 1000,
+    adventurePopulation: null,
     minFame: 126000,
     jobs: [
       {
