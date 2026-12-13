@@ -106,7 +106,7 @@ function GoldTotal({ terms }: { terms: readonly GoldTerm[] }): React.JSX.Element
               <dd className="m-0 text-right">{integer.format(gold)}</dd>
             </div>
           ))}
-          <div className="col-span-3 mt-1 grid grid-cols-subgrid [border-top:1px_dashed_var(--color-line-strong)] pt-1 font-bold">
+          <div className="col-span-3 mt-1 grid grid-cols-subgrid [border-top:var(--tooltip-card-rule)] pt-1 font-bold">
             <dt className="pr-4">총 가격</dt>
             <dd className="m-0" />
             <dd className="m-0 text-right">{integer.format(total)}</dd>

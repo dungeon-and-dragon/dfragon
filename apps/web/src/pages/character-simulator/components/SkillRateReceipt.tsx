@@ -62,7 +62,7 @@ export function SkillRateReceipt({
         <span className="tooltip-card-head-value">{`Lv ${row.level}`}</span>
       </header>
       <div className="flex">
-        <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center [border-right:1px_dashed_var(--color-line-strong)] bg-surface">
+        <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center [border-right:var(--tooltip-card-rule)] bg-surface">
           <div className="scale-200 [image-rendering:pixelated]">
             <SkillSprite icon={icon} />
           </div>

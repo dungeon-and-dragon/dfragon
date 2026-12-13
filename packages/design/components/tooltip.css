@@ -82,6 +82,7 @@
   text-align: start;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  --tooltip-card-rule: 1px dashed var(--color-line-strong);
 }
 
 .tooltip-card-head {
@@ -108,12 +109,15 @@
   font-weight: var(--font-weight-normal);
 }
 
-/* 헤더 아래 이름과 값. 한 줄에 하나씩, 이름은 왼쪽, 값은 오른쪽에 둔다. */
 .tooltip-card-fields {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 4px 8px;
+}
+
+.tooltip-card-fields:empty {
+  display: none;
 }
 
 .tooltip-card-fields > * {
@@ -162,7 +166,7 @@
   top: 0;
   right: 8px;
   left: 8px;
-  border-top: 1px dashed var(--color-line-strong);
+  border-top: var(--tooltip-card-rule);
 }
 
 .tooltip-card-head::after {
@@ -181,7 +185,6 @@
   line-height: var(--text-2xs--line-height);
 }
 
-/* 이름과 값 한 줄 */
 .tooltip-card-row {
   display: flex;
   align-items: center;
