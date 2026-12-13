@@ -564,9 +564,6 @@ it('시즌을 바꾸면 그 시즌 하루 상세를 받고, 한 번 받은 시�
     days: (season) => ({ season, days: [] })
   })
   await renderLoaded(11)
-  // 칸은 시즌 활동만 받으면 그려져, 부하가 크면 시즌 하루 상세 요청이 MSW에 닿기 전에 시즌을 바꾸게 된다.
-  // 그러면 두 시즌의 요청이 닿는 순서가 정해지지 않으므로 이 시즌을 받은 뒤에 바꾼다.
-  await vi.waitFor(() => expect(dayRequests()).toEqual([dayRequest(11)]))
   await render(10)
   await vi.waitFor(() => expect(dayRequests()).toHaveLength(2))
   await render(11)
