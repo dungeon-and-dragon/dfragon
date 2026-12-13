@@ -16,15 +16,22 @@ export function SquareMark({
 export function ChartTooltip({
   tooltipRef,
   title,
+  titleValue,
   rows
 }: {
   tooltipRef: React.RefObject<HTMLSpanElement | null>
   title: string | undefined
+  titleValue?: string
   rows: readonly TooltipRow[]
 }): React.JSX.Element {
   return (
     <span ref={tooltipRef} aria-hidden="true" className={`${TOOLTIP_CLASS} top-0`}>
-      {title != null && <span className={TOOLTIP_TITLE_CLASS}>{title}</span>}
+      {title != null && (
+        <span className={TOOLTIP_TITLE_CLASS}>
+          {title}
+          {titleValue != null && <span className="tooltip-card-head-value">{titleValue}</span>}
+        </span>
+      )}
       <span className="tooltip-card-section flex flex-col">
         {rows.map(({ key, name, color, faded, value, share }) => (
           <span

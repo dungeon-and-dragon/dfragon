@@ -248,6 +248,33 @@ it('직업별 명성 막대에 전직명을 쓰고 동명 전직에만 성별을
   expect(jobNamesOf()).toEqual(['넨마스터(남)', '넨마스터(여)', '웨펀마스터'])
 })
 
+it('직업별 명성 툴팁은 전직명 옆에 켜 둔 구간의 총인원을 표시한다', async () => {
+  const [job, ...others] = stats.jobs
+  await render({
+    ...stats,
+    jobs: [
+      {
+        ...job!,
+        count: 12345,
+        fameBuckets: [
+          { from: 70000, to: 80000, count: 12195 },
+          { from: 80000, to: 90000, count: 150 }
+        ]
+      },
+      ...others
+    ]
+  })
+
+  const chart = boxOf('직업별 명성')
+  const first = chart.querySelector('[role="group"] li')!
+  await moveMouse(document.body, first)
+  expect(chart.querySelector('.tooltip-card-head')?.textContent).toBe('전직1총 12,345명')
+
+  await act(async () => legendOf('8만 미만').click())
+  expect(jobNamesOf()).toEqual(['전직2', '전직1'])
+  expect(chart.querySelector('.tooltip-card-head')?.textContent).toBe('전직1총 150명')
+})
+
 it('직업별 명성 범례를 누르면 그 구간에 취소선을 긋고 다시 누르면 되돌린다', async () => {
   await render(stats)
 
