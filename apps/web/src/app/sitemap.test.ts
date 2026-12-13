@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, expect, it, vi } from 'vitest'
+
+// 서버 쪽 API 주소는 module을 읽을 때 정하므로 router를 import하기 전에 넣는다.
+vi.hoisted(() => {
+  vi.stubEnv('DFRAGON_API_ORIGIN', 'http://api.internal.test:3000')
+})
+
+// 모든 route module을 읽는 데 시간이 들어, 테스트 제한 시간에 들지 않게 파일을 읽을 때 import한다.
+import { getRouter } from './router'
 
 const SITE_ORIGIN = 'https://dfragon.com'
 const SITEMAP_LOC_PATTERN = /<loc>(.*?)<\/loc>/g
 const LLMS_LINK_PATTERN = /\]\(([^)]+)\)/g
 
-beforeEach(() => {
-  vi.stubEnv('DFRAGON_API_ORIGIN', 'http://api.internal.test:3000')
-})
-
-afterEach(() => {
+afterAll(() => {
   vi.unstubAllEnvs()
-  vi.resetModules()
 })
 
 function sitemapUrls(): string[] {
@@ -22,8 +25,7 @@ function sitemapUrls(): string[] {
 
 type Head = { links?: { rel: string; href: string }[]; meta?: Record<string, string>[] }
 
-it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소를 canonical로 내며 noindex가 아니다', async () => {
-  const { getRouter } = await import('./router')
+it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소를 canonical로 내며 noindex가 아니다', () => {
   const router = getRouter()
   const urls = sitemapUrls()
 
