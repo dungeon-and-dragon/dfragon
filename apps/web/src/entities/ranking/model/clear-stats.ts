@@ -18,6 +18,8 @@ export const clearWeekSchema = z.object({
   weekStart: z.iso.date(),
   closed: z.boolean(),
   population: count,
+  // API보다 웹이 먼저 배포돼도 화면이 깨지지 않게 이전 응답의 빠진 값을 분모 없음으로 받는다.
+  adventurePopulation: count.nullable().default(null),
   minFame: z.number().int().nullable(),
   cleared: count,
   newlyCleared: count.nullable(),

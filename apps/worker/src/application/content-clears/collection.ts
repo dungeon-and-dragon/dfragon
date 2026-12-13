@@ -97,14 +97,20 @@ export class ContentClearCollectionService {
     })
 
     const collectedAt = now()
+    const adventuresByMinFame = new Map<number, number>()
     for (const content of contents) {
       const minFame = toPopulationMinFame(content, collectionMinFame)
       const jobs = await this.repository.readPopulationJobs(minFame)
       const members = jobs.reduce((sum, { count }) => sum + count, 0)
+      const adventurePopulation =
+        adventuresByMinFame.get(minFame) ??
+        (await this.repository.countPopulationAdventures(minFame))
+      adventuresByMinFame.set(minFame, adventurePopulation)
       for (const week of plan.weeks.filter(({ contentId }) => contentId === content.id)) {
         await this.repository.recordPopulation({
           ...week,
           population: members,
+          adventurePopulation,
           minFame,
           jobs,
           collectedAt,

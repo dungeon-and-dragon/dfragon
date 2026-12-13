@@ -14,6 +14,7 @@ import {
   type StoredClearPopulation,
   type TimelineCharacter,
   countClearPopulation,
+  countClearPopulationAdventures,
   finishClearRecordBackfill,
   finishContentClearCollection,
   readClearPopulationJobs,
@@ -58,6 +59,10 @@ export class DatabaseClearCollectionRepository implements ClearCollectionReposit
 
   readPopulationJobs(minMaxFame: number): Promise<ClearPopulationJob[]> {
     return readClearPopulationJobs(this.client, minMaxFame)
+  }
+
+  countPopulationAdventures(minMaxFame: number): Promise<number> {
+    return countClearPopulationAdventures(this.client, minMaxFame)
   }
 
   readPopulations(): Promise<StoredClearPopulation[]> {

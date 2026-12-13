@@ -928,6 +928,7 @@ function serveClears(): void {
     closed: true,
     collectedAt: '2026-11-11T22:00:00.000Z',
     population: 1000,
+    adventurePopulation: null,
     minFame: 104292,
     cleared: 50,
     newlyCleared: null,

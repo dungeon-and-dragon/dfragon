@@ -4,6 +4,7 @@ import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfra
 import {
   applyMigrations,
   countClearPopulation,
+  countClearPopulationAdventures,
   countFameRefreshTargets,
   countInactiveCharacters,
   createDatabaseClient,
@@ -232,6 +233,36 @@ test('클리어 수집 대상과 전직별 수는 眞 각성 전 캐릭터를 �
 
   const grows = (await readClearPopulationJobs(client, 50000)).map(({ jobGrowId }) => jobGrowId)
   assert.deepEqual(grows, ['grow-a1'])
+})
+
+test('클리어 분모 모험단 수는 하한 이상 眞 각성 캐릭터의 모험단을 모험단마다 한 번 셈', {
+  skip: port === undefined
+}, async () => {
+  const fame = 900000
+  const awakened = { id: 'grow-a1', name: '眞 합성전직' }
+  const record = (characterId, adventureName, grow = awakened, maxFame = fame) =>
+    recordCharacterBasic(client, {
+      serverId: 'anton',
+      characterId,
+      characterName: `합성${characterId}`,
+      adventureName,
+      level: 115,
+      jobId: 'job-a',
+      jobGrowId: grow.id,
+      jobName: '합성직업',
+      jobGrowName: grow.name,
+      fame: maxFame,
+      guildId: null,
+      guildName: null
+    })
+
+  await record('a1', '합성모험단A')
+  await record('a2', '합성모험단A')
+  await record('b1', '합성모험단B')
+  await record('c1', '합성모험단C', { id: 'grow-a0', name: '합성전직' })
+  await record('d1', '합성모험단D', awakened, fame - 1)
+
+  assert.equal(await countClearPopulationAdventures(client, fame), 2)
 })
 
 test('스킬 스타일 수집 대상에서 비활성 캐릭터를 뺌', {

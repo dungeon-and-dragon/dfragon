@@ -42,6 +42,7 @@ const population = (contentId: string, date: string, closed: boolean): StoredCle
   contentId,
   weekStart: week(date),
   population: 1000,
+  adventurePopulation: 400,
   minFame: 126000,
   jobs: [],
   collectedAt: week('2026-11-13'),
@@ -100,6 +101,7 @@ test('마감한 주 집계는 저장하지 않은 마감한 주를 최근 주부
     ],
     readOverviewSampleWeeks: async () => [...movedOverviewWeeks, week('2026-10-29')],
     readPopulationJobs: async () => [],
+    countPopulationAdventures: async () => 0,
     recordLegionClears: async () => undefined,
     analyzeContentClears: async () => undefined,
     recordPopulation: async () => undefined,
@@ -183,6 +185,7 @@ test('레기온은 출시 주부터 레이드 분모가 마감한 가장 최근 
         week('2026-11-05')
       ],
       readPopulationJobs: async (minFame) => jobsFrom(minFame),
+      countPopulationAdventures: async (minFame) => 100_000 - minFame,
       recordLegionClears: async ({ contentId, name, weekStart, copySnapshot }: LegionClearWeek) => {
         moved.push(`${contentId}/${name}/${formatResetDate(weekStart)}/${copySnapshot}`)
       },
@@ -212,18 +215,30 @@ test('레기온은 출시 주부터 레이드 분모가 마감한 가장 최근 
   ])
   assert.deepEqual(
     recorded
-      .map(({ contentId, weekStart, population: size, minFame, jobs, closed }) => ({
-        week: `${contentId}/${formatResetDate(weekStart)}`,
-        size,
-        minFame,
-        jobs,
-        closed
-      }))
+      .map(
+        ({
+          contentId,
+          weekStart,
+          population: size,
+          adventurePopulation,
+          minFame,
+          jobs,
+          closed
+        }) => ({
+          week: `${contentId}/${formatResetDate(weekStart)}`,
+          size,
+          adventurePopulation,
+          minFame,
+          jobs,
+          closed
+        })
+      )
       .toSorted((left, right) => left.week.localeCompare(right.week)),
     [
       {
         week: 'legion-apocalypse/2026-10-29',
         size: 126_007,
+        adventurePopulation: 26_007,
         minFame: 73_993,
         jobs: jobsFrom(73_993),
         closed: true
@@ -231,6 +246,7 @@ test('레기온은 출시 주부터 레이드 분모가 마감한 가장 최근 
       {
         week: 'legion-apocalypse/2026-11-05',
         size: 126_007,
+        adventurePopulation: 26_007,
         minFame: 73_993,
         jobs: jobsFrom(73_993),
         closed: true
@@ -239,6 +255,7 @@ test('레기온은 출시 주부터 레이드 분모가 마감한 가장 최근 
       {
         week: 'legion-venus/2026-10-29',
         size: 152_316,
+        adventurePopulation: 52_316,
         minFame: 47_684,
         jobs: jobsFrom(47_684),
         closed: true
@@ -246,6 +263,7 @@ test('레기온은 출시 주부터 레이드 분모가 마감한 가장 최근 
       {
         week: 'legion-venus/2026-11-05',
         size: 152_316,
+        adventurePopulation: 52_316,
         minFame: 47_684,
         jobs: jobsFrom(47_684),
         closed: true
@@ -289,6 +307,7 @@ test('수집을 끈 레기온은 레이드 분모가 마감해도 클리어를 �
       readContentWeekSampleWeeks: async () => [],
       readOverviewSampleWeeks: async () => [],
       readPopulationJobs: async () => [],
+      countPopulationAdventures: async () => 0,
       recordLegionClears: async ({ contentId, weekStart }: LegionClearWeek) => {
         moved.push(`${contentId}/${formatResetDate(weekStart)}`)
       },
@@ -319,6 +338,7 @@ test('첫 레이드 출시 전에 나온 레기온은 레이드 분모가 없는
       readContentWeekSampleWeeks: async () => [],
       readOverviewSampleWeeks: async () => [],
       readPopulationJobs: async () => [],
+      countPopulationAdventures: async () => 0,
       recordLegionClears: async ({ contentId, weekStart, copySnapshot }: LegionClearWeek) => {
         moved.push(`${contentId}/${formatResetDate(weekStart)}/${copySnapshot}`)
       },
@@ -378,6 +398,7 @@ test('집계할 마감한 주가 있으면 레기온을 옮긴 뒤 집계 전에
           })),
         readOverviewSampleWeeks: async () => sampledWeeks.map(({ weekStart }) => weekStart),
         readPopulationJobs: async () => [],
+        countPopulationAdventures: async () => 0,
         recordLegionClears: async () => step('move'),
         analyzeContentClears: async () => step('analyze'),
         recordPopulation: async () => undefined,
@@ -418,6 +439,7 @@ test('각인된 악몽 1주차 전 주는 상세의 점수 구간과 전체 개�
     readContentWeekSampleWeeks: async () => [],
     readOverviewSampleWeeks: async () => [],
     readPopulationJobs: async () => [],
+    countPopulationAdventures: async () => 0,
     recordLegionClears: async () => undefined,
     analyzeContentClears: async () => undefined,
     recordPopulation: async () => undefined,
@@ -465,6 +487,7 @@ test('지난주 행의 점수를 쓰는 지난주 대비 그룹 점수는 지난
     readContentWeekSampleWeeks: async () => [],
     readOverviewSampleWeeks: async () => [],
     readPopulationJobs: async () => [],
+    countPopulationAdventures: async () => 0,
     recordLegionClears: async () => undefined,
     analyzeContentClears: async () => undefined,
     recordPopulation: async () => undefined,
@@ -529,6 +552,7 @@ test('실시간 집계 컨텐츠는 마감하지 않은 주도 미리 계산하�
       ],
       readOverviewSampleWeeks: async () => legionWeeks.map(({ weekStart }) => weekStart),
       readPopulationJobs: async () => [],
+      countPopulationAdventures: async () => 0,
       recordLegionClears: async () => undefined,
       analyzeContentClears: async () => undefined,
       recordPopulation: async () => undefined,

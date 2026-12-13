@@ -30,6 +30,7 @@ function week(weekStart: string, cleared: number, population: number): ClearWeek
     weekStart,
     closed: true,
     population,
+    adventurePopulation: Math.round(population * 0.4),
     minFame: 104292,
     cleared,
     newlyCleared: null,

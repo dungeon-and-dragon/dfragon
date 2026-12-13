@@ -70,6 +70,7 @@ export interface ClearWeekSampleRepository extends ClearSampleRepository {
   readContentWeekSampleWeeks(): Promise<StoredClearContentWeekSample[]>
   readOverviewSampleWeeks(): Promise<Date[]>
   readPopulationJobs(minMaxFame: number): Promise<ClearPopulationJob[]>
+  countPopulationAdventures(minMaxFame: number): Promise<number>
   recordLegionClears(week: LegionClearWeek): Promise<void>
   analyzeContentClears(): Promise<void>
   recordPopulation(population: ContentClearPopulationInput): Promise<void>

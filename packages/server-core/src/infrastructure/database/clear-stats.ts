@@ -27,6 +27,7 @@ import {
   type LegionClearWeek,
   type StoredClearPopulation,
   analyzeContentClears,
+  countClearPopulationAdventures,
   readClearPopulationJobs,
   readContentClearAdventureSizes,
   readContentClearCollectedAt,
@@ -174,6 +175,10 @@ export class DatabaseClearStatsRepository
 
   readPopulationJobs(minMaxFame: number): Promise<ClearPopulationJob[]> {
     return readClearPopulationJobs(this.client, minMaxFame)
+  }
+
+  countPopulationAdventures(minMaxFame: number): Promise<number> {
+    return countClearPopulationAdventures(this.client, minMaxFame)
   }
 
   recordLegionClears(week: LegionClearWeek): Promise<void> {
