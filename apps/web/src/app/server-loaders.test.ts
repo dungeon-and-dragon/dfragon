@@ -188,6 +188,19 @@ it('랭킹 loader는 주소의 필터로 첫 쪽을 서버에서 받아 캐시�
   expect(queryClient.getQueryData(queryKey)).toEqual({ ...fameRankingFixture.firstPage, page: 1 })
 })
 
+it('랭킹 loader는 검색 조건이 없거나 검색 기준만 있는 주소면 목록을 받지 않는다', async () => {
+  const { Route } = await import('./routes/find')
+  const loader = Route.options.loader as Loader
+
+  await expect(loader({ context: { queryClient }, params: {}, deps: {} })).resolves.toEqual({
+    characters: []
+  })
+  await expect(
+    loader({ context: { queryClient }, params: {}, deps: { sort: 'equipmentScore' } })
+  ).resolves.toEqual({ characters: [] })
+  expect(requestedSearches()).toEqual([])
+})
+
 it('통계 loader는 캐릭터 통계를 서버에서 받아 캐시에 둔다', async () => {
   const { characterStatsHandlers } = await import('#pages/stats/api/stats.handlers')
   const { Route } = await import('./routes/stats.index')
