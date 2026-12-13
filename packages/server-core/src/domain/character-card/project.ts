@@ -12,5 +12,5 @@ export function projectCharacterCard({
 }: CharacterCardSource): CharacterCard {
   const role = characterFromDetails(character, skillStyle)?.role() ?? null
 
-  return { role, score: null }
+  return { role, score: null, equipmentScore: null }
 }
