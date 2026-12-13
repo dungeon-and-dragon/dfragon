@@ -89,6 +89,7 @@ const CHART_FORMATS = {
   lineTick: formatRateTick,
   lineValue: formatRateValue
 }
+const FAME_BAND_HIDDEN_KEYS = ['population']
 
 type DetailHandlers = Readonly<{
   onStageSelect: (stage: string) => void
@@ -369,6 +370,7 @@ export function DetailStats({
               line={fameBands.line}
               formats={CHART_FORMATS}
               height={FIRST_ROW_CHART_HEIGHT}
+              initialHiddenKeys={FAME_BAND_HIDDEN_KEYS}
             />
           </Panel>
         )}
