@@ -129,7 +129,7 @@ function SplitItemRows({
   return (
     <>
       {hasItems && <RarityGroup title="장비" counts={items} />}
-      {hasItems && hasOaths && <div className="-mx-2 my-1 border-t border-line-tooltip" />}
+      {hasItems && hasOaths && <div className="my-1 [border-top:var(--tooltip-card-rule)]" />}
       {hasOaths && <RarityGroup title="서약" counts={oaths} />}
     </>
   )
@@ -203,7 +203,7 @@ export function ActivitySummary({
           targets={enhancement.reinforce}
           labelTone={enhancementTextClasses.enhance}
         />
-        {hasTargets && <div className="-mx-2 my-1 border-t border-line-tooltip" />}
+        {hasTargets && <div className="my-1 [border-top:var(--tooltip-card-rule)]" />}
         <DetailRow
           label="10증폭 미만"
           value={`${numberFormat.format(enhancement.amplifyBelow10)}회`}

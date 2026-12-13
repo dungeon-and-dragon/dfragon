@@ -100,16 +100,13 @@ function GoldTotal({ terms }: { terms: readonly GoldTerm[] }): React.JSX.Element
       <Tooltip.Popup side="bottom" align="end" sideOffset={8}>
         <dl className="tooltip-card m-0 grid grid-cols-[auto_auto_auto] gap-x-2 px-2 py-1 tabular-nums">
           {terms.map(({ category, gold }, index) => (
-            <div
-              key={category}
-              className="col-span-3 grid grid-cols-subgrid py-[2px] not-first:border-t not-first:border-line"
-            >
+            <div key={category} className="col-span-3 grid grid-cols-subgrid">
               <dt className="pr-4 text-fg-muted">{CATEGORY_NAMES[category]}</dt>
               <dd className="m-0 text-fg-muted">{index > 0 && '+'}</dd>
               <dd className="m-0 text-right">{integer.format(gold)}</dd>
             </div>
           ))}
-          <div className="col-span-3 mt-1 grid grid-cols-subgrid border-t border-line-tooltip pt-1 font-bold">
+          <div className="col-span-3 mt-1 grid grid-cols-subgrid [border-top:var(--tooltip-card-rule)] pt-1 font-bold">
             <dt className="pr-4">총 가격</dt>
             <dd className="m-0" />
             <dd className="m-0 text-right">{integer.format(total)}</dd>

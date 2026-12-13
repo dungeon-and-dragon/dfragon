@@ -40,9 +40,9 @@ function Field({
   numeric?: boolean
 }): React.JSX.Element {
   return (
-    <span className="block">
-      <span className="block text-2xs text-fg-muted">{name}</span>
-      <span className={`block ${numeric ? 'num' : ''}`}>{value}</span>
+    <span>
+      <span className="text-fg-muted">{name}</span>
+      <span className={numeric ? 'num' : ''}>{value}</span>
     </span>
   )
 }
@@ -68,12 +68,12 @@ export function SkillDescriptionContent({
   const width = widthOf(lineCount(description) + lineCount(effect))
 
   return (
-    <span className={`tooltip-card block leading-relaxed ${width}`}>
+    <span className={`tooltip-card block ${width}`}>
       <span className="tooltip-card-head">
         <b className="font-semibold">{name}</b>
         {shown !== null && <span className="tooltip-card-head-value">{`Lv ${shown.level}`}</span>}
       </span>
-      <span className="tooltip-card-fields">
+      <span className="tooltip-card-fields max-w-[280px]">
         <Field name="종류" value={skill.kind === 'active' ? '액티브' : '패시브'} numeric={false} />
         {shown !== null && shown.cooldown !== null && (
           <Field name="기본 쿨타임" value={shown.cooldown} />

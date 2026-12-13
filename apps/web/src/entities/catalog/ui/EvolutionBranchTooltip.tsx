@@ -15,7 +15,7 @@ export function EvolutionBranchTooltip({
     <Tooltip.Root disableHoverablePopup>
       <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
       <Tooltip.Popup side="bottom" align="end">
-        <span className="tooltip-card flex w-[340px] flex-col leading-relaxed">
+        <span className="tooltip-card flex w-[340px] flex-col">
           <b className="tooltip-card-head">{`${EVOLUTION_NUMERALS[branch.type]} ${branch.name}`}</b>
           <GameText lines={branch.basicExplain} className="tooltip-card-section text-fg-muted" />
           <GameText lines={branch.explain} className="tooltip-card-section" />

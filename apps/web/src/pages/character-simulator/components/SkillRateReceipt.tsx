@@ -62,12 +62,12 @@ export function SkillRateReceipt({
         <span className="tooltip-card-head-value">{`Lv ${row.level}`}</span>
       </header>
       <div className="flex">
-        <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center border-r border-line-tooltip bg-surface">
+        <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center [border-right:var(--tooltip-card-rule)] bg-surface">
           <div className="scale-200 [image-rendering:pixelated]">
             <SkillSprite icon={icon} />
           </div>
         </div>
-        <dl className="tooltip-card-fields min-w-0 grow grid-flow-row grid-cols-2">
+        <dl className="tooltip-card-fields min-w-0 grow">
           {row.perCooldown !== null && (
             <Field name="퍼쿨" value={integer.format(row.perCooldown)} main />
           )}
@@ -77,9 +77,7 @@ export function SkillRateReceipt({
             main={row.perCooldown === null}
           />
           {cooldown !== null && <Field name="최종 쿨타임" value={shortCooldownOf(cooldown)} />}
-          {bonus > 0 && (
-            <Field name="스킬 레벨" value={`${row.learnedLevel} + (추가 ${bonus})`} wide />
-          )}
+          {bonus > 0 && <Field name="스킬 레벨" value={`${row.learnedLevel} + (추가 ${bonus})`} />}
         </dl>
       </div>
       <Section title="계수">
@@ -111,7 +109,7 @@ export function SkillRateReceipt({
       </Section>
       {cooldown !== null && <CooldownLines cooldown={cooldown} />}
       {row.perCooldown !== null && cooldown !== null && cooldown.divisor !== null && (
-        <footer className="border-t border-line-tooltip px-2 py-1 text-xs text-fg">
+        <footer className="tooltip-card-rule px-2 py-1 text-fg">
           {quotientsOf(row.coefficient, attacks, cooldown, cooldown.divisor).map(
             (quotient, index) => (
               <div key={index} className="tooltip-receipt-code">
@@ -180,16 +178,14 @@ function CooldownLines({ cooldown }: { cooldown: Cooldown }): React.JSX.Element 
 function Field({
   name,
   value,
-  main = false,
-  wide = main
+  main = false
 }: {
   name: string
   value: string
   main?: boolean
-  wide?: boolean
 }): React.JSX.Element {
   return (
-    <div data-wide={wide ? '' : undefined}>
+    <div>
       <dt>{name}</dt>
       <dd className={`num ${main ? 'text-xl font-bold' : ''}`}>{value}</dd>
     </div>
@@ -204,7 +200,7 @@ function Section({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <section className="tooltip-card-section border-t border-line-tooltip">
+    <section className="tooltip-card-section tooltip-card-rule">
       <div className="tooltip-card-label">{title}</div>
       {children}
     </section>
