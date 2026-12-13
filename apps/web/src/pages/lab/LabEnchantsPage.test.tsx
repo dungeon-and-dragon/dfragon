@@ -566,13 +566,13 @@ it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 �
     expect(box.textContent).toContain(text)
   }
   expect(box.querySelector('[data-card-slots]')?.textContent).toBe('무기, 보조장비')
-  expect(lines).toEqual(['모든 속성 강화 13 | 15', '올스탯 90 | -'])
+  expect(lines).toEqual(['모든 속성 강화 15', '올스탯 90'])
   expect(emphasized).toEqual(['모든 속성 강화'])
   expect(box.textContent).toContain('합성 설명\n둘째 줄')
   expect(requestedItemIds).toEqual([])
 })
 
-it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 부여 부위와 공격력처럼 묶은 옵션마다 단계별 값을 모은 줄을 모험가 명성까지 보이고, 카드가 아니면 보이지 않는다', async () => {
+it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 부여 부위와 공격력처럼 묶은 옵션마다 가장 높은 강화 단계의 값 하나를 모험가 명성까지 보이고, 카드가 아니면 보이지 않는다', async () => {
   server.use(itemDetailHandlers.detail)
   await renderLoaded()
   const card = nameOf(enchantTable(), '멸절의 폭룡왕 바칼 카드').parentElement!
@@ -588,17 +588,9 @@ it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 �
   const emphasized = rows
     .filter((row) => row.firstElementChild?.hasAttribute('data-emphasized'))
     .map((row) => row.firstElementChild?.textContent)
-  const separator = rows[0]?.children[2]
 
-  expect(lines).toEqual([
-    '모든 속성 강화 13 | 14 | 15',
-    '공격력 20 | 25 | 30',
-    '모험가 명성 196 | 196 | 210'
-  ])
+  expect(lines).toEqual(['모든 속성 강화 15', '공격력 30', '모험가 명성 210'])
   expect(emphasized).toEqual(['모든 속성 강화'])
-  expect(separator?.textContent).toBe('|')
-  expect(separator?.classList).toContain('item-card-option-separator')
-  expect(separator?.hasAttribute('data-emphasized')).toBe(false)
 
   await leave(card)
   await vi.waitFor(() => expect(document.querySelector('.tooltip-item')).toBeNull())
@@ -719,7 +711,7 @@ it('벨트 버퍼 준종결 묶음도 DB에 아이템이 있으면 버퍼 표에
   )
 })
 
-it('버퍼 탭에서 버퍼 카드에 마우스를 올리면 버프 패시브 스킬 줄을 단계별 값과 함께 맨 위에 강조해 보인다', async () => {
+it('버퍼 탭에서 버퍼 카드에 마우스를 올리면 버프 패시브 스킬 줄을 가장 높은 강화 단계의 값과 함께 맨 위에 강조해 보인다', async () => {
   server.use(itemDetailHandlers.detail)
   await renderLoaded()
   await act(async () => roleChip('버퍼').click())
@@ -734,7 +726,7 @@ it('버퍼 탭에서 버퍼 카드에 마우스를 올리면 버프 패시브 �
   const [buffRow] = document.querySelectorAll('.tooltip-item [data-card-option]')
   const cells = [...buffRow!.children]
 
-  expect(cells.map((cell) => cell.textContent).join(' ')).toBe('버프 패시브 스킬 4 | 4 | 4')
+  expect(cells.map((cell) => cell.textContent).join(' ')).toBe('버프 패시브 스킬 4')
   expect(cells[0]?.hasAttribute('data-emphasized')).toBe(true)
   expect(cells[1]?.hasAttribute('data-emphasized')).toBe(true)
 })

@@ -40,7 +40,7 @@ const buffCard = {
   ]
 }
 
-test('힘, 지능, 체력, 정신력은 올스탯, 공격력과 크리티컬 히트도 각 묶음 한 줄로 합치고, 단계마다 묶음의 가장 큰 값을 보인다', () => {
+test('힘, 지능, 체력, 정신력은 올스탯, 공격력과 크리티컬 히트도 각 묶음 한 줄로 합치고, 가장 높은 강화 단계에서 묶음의 가장 큰 값 하나를 보인다', () => {
   const card = {
     slots: ['무기'],
     enchants: [
@@ -62,11 +62,11 @@ test('힘, 지능, 체력, 정신력은 올스탯, 공격력과 크리티컬 히
   }
 
   assert.deepEqual(
-    cardOptionRows(card, 'dealer').map(({ name, values }) => [name, values]),
+    cardOptionRows(card, 'dealer').map(({ name, value }) => [name, value]),
     [
-      ['공격력', ['30', '35']],
-      ['올스탯', ['120', '110']],
-      ['크리티컬', ['3%', '5%']]
+      ['공격력', '35'],
+      ['올스탯', '110'],
+      ['크리티컬', '5%']
     ]
   )
 })
@@ -120,46 +120,41 @@ test('단일 속성 강화는 모든 속성 강화로 바꾸지 않고 이름 �
   }
 
   assert.deepEqual(
-    cardOptionRows(card, 'dealer').map(({ name, values, emphasized }) => [
-      name,
-      values,
-      emphasized
-    ]),
+    cardOptionRows(card, 'dealer').map(({ name, value, emphasized }) => [name, value, emphasized]),
     [
-      ['화속성강화', ['20'], true],
-      ['수속성 강화', ['18'], true],
-      ['올스탯', ['50'], false]
+      ['화속성강화', '20', true],
+      ['수속성 강화', '18', true],
+      ['올스탯', '50', false]
     ]
   )
 })
 
-test('어떤 단계에만 있는 옵션은 없는 단계를 -로 채우되 순서는 강조와 옵션 순서를 따르고, 단계가 하나면 값도 하나다', () => {
+test('높은 단계에 없는 옵션은 그 옵션이 있는 가장 높은 단계의 값을 보이고, 순서는 강조와 옵션 순서를 따른다', () => {
   const partial = {
     slots: ['무기'],
     enchants: [
-      stage(0, [['물리 공격력', '20']]),
+      stage(0, [
+        ['물리 공격력', '20'],
+        ['체력', '40']
+      ]),
       stage(1, [
         ['물리 공격력', '25'],
         ['모든 속성 강화', '3']
       ])
     ]
   }
-  const single = { slots: ['칭호'], enchants: [stage(0, [['모든 속성 강화', '13']])] }
 
   assert.deepEqual(
-    cardOptionRows(partial, 'dealer').map(({ name, values }) => [name, values]),
+    cardOptionRows(partial, 'dealer').map(({ name, value }) => [name, value]),
     [
-      ['모든 속성 강화', ['-', '3']],
-      ['공격력', ['20', '25']]
+      ['모든 속성 강화', '3'],
+      ['공격력', '25'],
+      ['올스탯', '40']
     ]
-  )
-  assert.deepEqual(
-    cardOptionRows(single, 'dealer').map(({ values }) => values),
-    [['13']]
   )
 })
 
-test('버프 스킬은 직업별 값 가운데 단계마다 가장 큰 값을 버프 패시브 스킬 한 줄로 묶고, 버퍼 기준에서 강조해 맨 위에 둔다', () => {
+test('버프 스킬은 버프 스킬이 있는 가장 높은 단계에서 직업별 값 가운데 가장 큰 값을 버프 패시브 스킬 한 줄로 묶고, 버퍼 기준에서 강조해 맨 위에 둔다', () => {
   const card = {
     slots: ['상의'],
     enchants: [
@@ -178,7 +173,7 @@ test('버프 스킬은 직업별 값 가운데 단계마다 가장 큰 값을 �
           ['힘', '115'],
           ['모험가 명성', '221']
         ],
-        ['4']
+        ['3', '2']
       ),
       stage(2, [
         ['힘', '125'],
@@ -190,10 +185,10 @@ test('버프 스킬은 직업별 값 가운데 단계마다 가장 큰 값을 �
   const { name, emphasized } = cardOptionRows(card, 'dealer')[1]
 
   assert.deepEqual(cardOptionRows(card, 'buffer'), [
-    { name: '버프 패시브 스킬', values: ['4', '4', '-'], emphasized: true },
-    { name: '올스탯', values: ['105', '115', '125'], emphasized: true },
-    { name: '모든 속성 강화', values: ['10', '-', '-'], emphasized: false },
-    { name: '모험가 명성', values: ['210', '221', '240'], emphasized: false }
+    { name: '버프 패시브 스킬', value: '3', emphasized: true },
+    { name: '올스탯', value: '125', emphasized: true },
+    { name: '모든 속성 강화', value: '10', emphasized: false },
+    { name: '모험가 명성', value: '240', emphasized: false }
   ])
   assert.deepEqual({ name, emphasized }, { name: '버프 패시브 스킬', emphasized: false })
 })

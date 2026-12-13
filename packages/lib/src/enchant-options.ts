@@ -15,7 +15,7 @@ export type EnchantCard = Readonly<{ enchants: readonly EnchantCardStage[] }>
 
 export type CardOptionRow = Readonly<{
   name: string
-  values: readonly string[]
+  value: string
   emphasized: boolean
 }>
 
@@ -27,7 +27,6 @@ const CRITICAL = '크리티컬'
 const FINAL_DAMAGE = '최종 데미지 증가'
 const ATTACK_AMPLIFY = '공격력 증폭'
 const SINGLE_ELEMENT_PATTERN = /^[화수명암]속성\s?강화$/
-const MISSING_STAGE_VALUE = '-'
 const ALL_ROLES: readonly EnchantRole[] = ['dealer', 'buffer']
 
 // 2026-11-06 저장소 소유자 결정의 마법부여 묶음이다.
@@ -149,22 +148,26 @@ function isEmphasized(name: string, roles: readonly EnchantRole[]): boolean {
   return roles.some((role) => isEmphasizedEnchant(enchantGroup(name), role))
 }
 
-function levelText(level: number | null): string {
-  if (level === null) {
-    return MISSING_STAGE_VALUE
-  }
+function buffSkillValues(card: EnchantCard): StageValues {
+  return card.enchants.map(({ reinforceSkill }) => {
+    const level = buffSkillLevel({ reinforceSkill })
 
-  return String(level)
+    if (level === null) {
+      return null
+    }
+
+    return String(level)
+  })
 }
 
-function buffSkillValues(card: EnchantCard): StageValues | null {
-  const levels = card.enchants.map(({ reinforceSkill }) => buffSkillLevel({ reinforceSkill }))
+function highestStageValue(values: StageValues): string | null {
+  const highest = [...values].reverse().find((value) => value !== null)
 
-  if (levels.every((level) => level === null)) {
+  if (highest === undefined) {
     return null
   }
 
-  return levels.map(levelText)
+  return highest
 }
 
 function byEmphasisAndOrder(a: CardOptionRow, b: CardOptionRow): number {
@@ -180,17 +183,19 @@ function byEmphasisAndOrder(a: CardOptionRow, b: CardOptionRow): number {
 export function cardOptionRows(card: EnchantCard, role: EnchantRole | undefined): CardOptionRow[] {
   const roles = rolesOf(role)
   const groups = groupedStageValues(card)
-  const buffValues = buffSkillValues(card)
 
-  if (buffValues !== null) {
-    groups.set(BUFF_PASSIVE_SKILL, buffValues)
-  }
+  groups.set(BUFF_PASSIVE_SKILL, buffSkillValues(card))
 
-  const rows = [...groups].map(([name, stageValues]) => {
-    const values = stageValues.map((value) => value ?? MISSING_STAGE_VALUE)
+  const rows = [...groups].flatMap(([name, stageValues]) => {
+    const value = highestStageValue(stageValues)
+
+    if (value === null) {
+      return []
+    }
+
     const emphasized = isEmphasized(name, roles)
 
-    return { name, values, emphasized }
+    return [{ name, value, emphasized }]
   })
 
   return rows.sort(byEmphasisAndOrder)

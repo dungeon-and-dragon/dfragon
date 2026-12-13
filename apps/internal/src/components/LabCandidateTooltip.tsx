@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { LabCandidate, LabItemCard } from '#ops-api/ops-schemas'
 
 function detailOf(candidate: LabCandidate): ItemDetail {
-  // 마법부여 카드는 옵션 줄 대신 카드 단계별 옵션을 보인다.
+  // 마법부여 카드는 옵션 줄 대신 카드의 가장 높은 강화 단계 옵션을 보인다.
   const status = candidate.card !== null ? [] : candidate.options
 
   return {

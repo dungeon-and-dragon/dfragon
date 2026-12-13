@@ -484,7 +484,7 @@ describe('실험실 후보 페이지', () => {
     expect(box.querySelector('[data-buff-lines]')).toBeNull()
   })
 
-  it('마법부여 카드 이름에 마우스를 올리면 옵션 줄 대신 부위와 카드 단계별 옵션을 보이고, 딜러와 버퍼 역할에서 강조하는 줄이 다르다', async () => {
+  it('마법부여 카드 이름에 마우스를 올리면 옵션 줄 대신 부위와 카드의 가장 높은 강화 단계 옵션을 보이고, 딜러와 버퍼 역할에서 강조하는 줄이 다르다', async () => {
     const api = new FakeOpsApi()
     api.labCandidates = [
       labCandidate({
@@ -534,16 +534,16 @@ describe('실험실 후보 페이지', () => {
     )
 
     expect(box.querySelector('[data-card-slots]')?.textContent).toBe('무기')
-    expect(lines).toEqual(['최종 데미지 증가 2% | 3%', '올스탯 90 | 100'])
+    expect(lines).toEqual(['최종 데미지 증가 3%', '올스탯 100'])
     expect(box.textContent).not.toContain('무시')
     await leaveName('합성 양용 카드')
 
-    expect(await emphasizedCells()).toEqual(['최종 데미지 증가', '2%', '3%'])
+    expect(await emphasizedCells()).toEqual(['최종 데미지 증가', '3%'])
 
     await choose('역할', '버퍼')
     await waitFor(() => expect(rowNames()).toEqual(['합성 양용 카드']))
 
-    expect(await emphasizedCells()).toEqual(['올스탯', '90', '100'])
+    expect(await emphasizedCells()).toEqual(['올스탯', '100'])
   })
 
   it('응답의 미조회, 검색 없음, 매물 없음 배지를 tone과 함께 보이고 검색 없음은 danger로 구분한다', async () => {

@@ -186,6 +186,7 @@
 
 .item-card-options {
   display: grid;
+  grid-template-columns: max-content max-content;
   column-gap: 8px;
 }
 
@@ -199,10 +200,6 @@
 
 .item-card-option-value {
   text-align: right;
-}
-
-.item-card-option-separator {
-  color: var(--color-fg-subtle);
 }
 
 .item-card-option-name[data-emphasized],

@@ -33,9 +33,9 @@ const card: ItemDetail = {
 const cardOptions: ItemDetailCardOptions = {
   slots: ['무기', '보조장비'],
   rows: [
-    { name: '모든 속성 강화', values: ['13', '14', '15'], emphasized: true },
-    { name: '공격력', values: ['20', '25', '30'], emphasized: false },
-    { name: '모험가 명성', values: ['196', '196', '210'], emphasized: false }
+    { name: '모든 속성 강화', value: '15', emphasized: true },
+    { name: '공격력', value: '30', emphasized: false },
+    { name: '모험가 명성', value: '210', emphasized: false }
   ]
 }
 
