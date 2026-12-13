@@ -53,7 +53,9 @@ const rowTop = (row: number): string => scaled(`${row} * var(--skill-cell-height
 const SKILL_CELL = 'absolute flex flex-col items-center justify-center'
 const SKILL_BUTTON =
   'flex size-full flex-col items-center justify-center border-0 bg-transparent p-0 text-inherit'
-const SELECTED_ICON = 'outline-1 -outline-offset-1 outline-solid outline-signal shadow-selected'
+// 선택 테두리는 아이콘 경계 안팎 1px씩이다. outline과 box-shadow로 나눠 그리면 Safari에서 zoom 배율이 1이 아닐 때 둘 사이가 벌어져
+// outline 하나로 그린다.
+const SELECTED_ICON = 'outline-2 -outline-offset-1 outline-solid outline-signal'
 
 function cellPlacement(icon: SkillWindowIcon): React.CSSProperties {
   const left = `calc(${scaled('var(--skill-label-width)')} + ${icon.col} * var(--skill-cell-width))`
