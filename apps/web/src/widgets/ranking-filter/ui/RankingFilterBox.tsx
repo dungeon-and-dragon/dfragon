@@ -4,6 +4,7 @@ import { RANKING_JOBS, type RankingGrow, type RankingJob } from '#entities/chara
 import type { FameRankingFilter } from '#entities/ranking'
 import { growSprite, jobSprite, roleBadgeSprite } from '#widgets/ranking-filter/lib/job-sprites'
 import { growFilter, growLabel } from '#widgets/ranking-filter/lib/ranking-jobs'
+import { hasRankingFilter } from '#widgets/ranking-filter/model/ranking-search'
 
 // 600px 미만에서는 칩, 선택 상자, 버튼, 입력칸을 24px 높이와 12px 글자로 줄인다.
 const FILTER_BOX =
@@ -121,17 +122,14 @@ function narrowingOf({
   }
 }
 
-function hasFilter(filter: FameRankingFilter): boolean {
-  return Object.values(filter).some(
-    (value) => value !== undefined && !(Array.isArray(value) && value.length === 0)
-  )
-}
-
 // 직업, 전직을 바꿔도 세트, 아이템, 검색 기준과 범위는 그대로 두고 그 전직의 개화 선택만 버린다.
 export function RankingFilterBox({
   filter,
   onChange,
   onReset,
+  resetDisabled = !hasRankingFilter(filter),
+  onConfirm,
+  confirmDisabled = false,
   rows = [],
   growRequired = false,
   allJobs = !growRequired
@@ -139,6 +137,9 @@ export function RankingFilterBox({
   filter: FameRankingFilter
   onChange: (filter: FameRankingFilter) => void
   onReset?: () => void
+  resetDisabled?: boolean
+  onConfirm?: () => void
+  confirmDisabled?: boolean
   rows?: readonly FilterRow[]
   growRequired?: boolean
   allJobs?: boolean
@@ -195,11 +196,18 @@ export function RankingFilterBox({
       {rows.map((row) => (
         <LabeledRow key={row.label} row={row} />
       ))}
-      {onReset !== undefined && (
-        <div className="flex justify-end">
-          <Button variant="secondary" size="sm" disabled={!hasFilter(filter)} onClick={onReset}>
-            초기화
-          </Button>
+      {(onConfirm !== undefined || onReset !== undefined) && (
+        <div className="flex justify-end gap-2">
+          {onConfirm !== undefined && (
+            <Button variant="primary" size="sm" disabled={confirmDisabled} onClick={onConfirm}>
+              확인
+            </Button>
+          )}
+          {onReset !== undefined && (
+            <Button variant="secondary" size="sm" disabled={resetDisabled} onClick={onReset}>
+              초기화
+            </Button>
+          )}
         </div>
       )}
     </div>

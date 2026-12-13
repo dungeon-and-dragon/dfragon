@@ -480,7 +480,7 @@ it('남성 크루세이더는 고른 역할을 함께 보내 그 역할의 통�
 it('세트와 무기는 많은 순 5개만 그리고, 막대마다 고른 전직과 그 조합, 무기로 거른 검색 화면에 잇는다', async () => {
   await renderStats(skillStatsFixture)
 
-  const job = { path: '/rankings', jobId: SWORDMAN.jobId, jobGrowId: WEAPON_MASTER.jobGrowId }
+  const job = { path: '/find', jobId: SWORDMAN.jobId, jobGrowId: WEAPON_MASTER.jobGrowId }
   const combos = barRows('세트')
   expect(combos.map(({ value }) => value)).toEqual(['9.7%', '8.9%', '7.6%', '6.2%', '5.8%'])
   expect(combos[0]!.link).toEqual({
@@ -571,7 +571,7 @@ it('맨 윗줄은 조합, 무기, 유일 장비 순의 세 칸이고, 유일 장
     '영롱한 날씨의 큐브27.3만명'
   ])
   expect(uniques[0]!.link).toEqual({
-    path: '/rankings',
+    path: '/find',
     jobId: SWORDMAN.jobId,
     jobGrowId: WEAPON_MASTER.jobGrowId,
     itemIds: 'aa5273499f19ddba846919dbb6857d82'

@@ -162,6 +162,22 @@ function chip(label: string): HTMLButtonElement {
   return findButton(label)!
 }
 
+// 조건 없는 검색은 목록을 그리지 않으므로, 목록 동작을 보는 테스트는 이 조건으로 검색한 화면을 그린다.
+const LISTED: FameRankingFilter = { fameFrom: 1 }
+const LISTED_QUERY = { fameFrom: '1' }
+
+function confirmButton(): HTMLButtonElement {
+  return chip('확인')
+}
+
+function confirm(): Promise<void> {
+  return act(async () => confirmButton().click())
+}
+
+function listSection(): Element | null {
+  return container.querySelector('section[aria-label$="검색 결과"]')
+}
+
 function pagination(): HTMLElement {
   return container.querySelector<HTMLElement>('nav[aria-label="페이지"]')!
 }
@@ -193,8 +209,24 @@ async function showPageOf(firstName: string, click: () => Promise<void>): Promis
   await vi.waitFor(() => expect(firstCharacterName()).toBe(firstName))
 }
 
+it('검색 조건 없이 들어오면 목록을 그리지 않고 목록을 받지 않으며 확인을 막는다', async () => {
+  await render(
+    async () => rankingOf(1),
+    {},
+    () => {},
+    itemResponses(itemStatsOf([['weapon-a', 3]]))
+  )
+  // 목록 요청은 아이템 통계 요청과 같은 때 나가므로, 아이템 통계 요청이 닿은 뒤에 목록 요청이 없음을 본다.
+  await vi.waitFor(() => expect(itemStatsQueries).toHaveLength(1))
+
+  expect(listSection()).toBeNull()
+  expect(container.querySelector('table')).toBeNull()
+  expect(queries()).toEqual([])
+  expect(confirmButton().disabled).toBe(true)
+})
+
 it('쪽마다 20명을 받아 보이고, 이전은 받아 둔 앞 쪽을 다시 받지 않는다', async () => {
-  await render(rankingOfTotal(100))
+  await render(rankingOfTotal(100), LISTED)
 
   expect(bodyRows()).toHaveLength(20)
   expect(firstCharacterName()).toBe('합성1')
@@ -210,67 +242,76 @@ it('쪽마다 20명을 받아 보이고, 이전은 받아 둔 앞 쪽을 다시 
   await showPageOf('합성61', showPrevious)
 
   expect(bodyRows()).toHaveLength(20)
-  expect(queries()).toEqual([{}, { page: '2' }, { page: '3' }, { page: '4' }, { page: '5' }])
+  expect(queries()).toEqual([
+    LISTED_QUERY,
+    { ...LISTED_QUERY, page: '2' },
+    { ...LISTED_QUERY, page: '3' },
+    { ...LISTED_QUERY, page: '4' },
+    { ...LISTED_QUERY, page: '5' }
+  ])
 })
 
 it('번호를 누르면 그 쪽을 받아 보이고, API가 준 쪽 수로 누른 쪽을 가운데 둔다', async () => {
-  await render(rankingOfTotal(1000))
+  await render(rankingOfTotal(1000), LISTED)
 
   await showPageOf('합성81', () => act(async () => findButton('5')!.click()))
 
   expect(currentPage()).toBe('5')
   expect(pagination().textContent).toBe('이전34567다음')
-  expect(queries()).toEqual([{}, { page: '5' }])
+  expect(queries()).toEqual([LISTED_QUERY, { ...LISTED_QUERY, page: '5' }])
 })
 
 it('결과가 한 쪽이면 이전과 다음을 모두 막는다', async () => {
-  await render(async () => rankingOf(20))
+  await render(async () => rankingOf(20), LISTED)
 
   expect(pageButton('이전').disabled).toBe(true)
   expect(pageButton('다음').disabled).toBe(true)
 })
 
 it('3쪽에서 필터를 바꾸면 1쪽을 보인다', async () => {
-  const weapon = { itemIds: ['synthetic-weapon'] }
-  await render(rankingOfTotal(100))
+  const weapon = { ...LISTED, itemIds: ['synthetic-weapon'] }
+  await render(rankingOfTotal(100), LISTED)
   await render(rankingOfTotal(100), weapon)
   await vi.waitFor(() => expect(firstCharacterName()).toBe('합성1'))
   await showPageOf('합성21', showNext)
   await showPageOf('합성41', showNext)
   expect(currentPage()).toBe('3')
 
-  await render(rankingOfTotal(100))
+  await render(rankingOfTotal(100), LISTED)
 
   expect(currentPage()).toBe('1')
   expect(firstCharacterName()).toBe('합성1')
   expect(queries()).toEqual([
-    {},
-    { itemIds: 'synthetic-weapon' },
-    { itemIds: 'synthetic-weapon', page: '2' },
-    { itemIds: 'synthetic-weapon', page: '3' }
+    LISTED_QUERY,
+    { ...LISTED_QUERY, itemIds: 'synthetic-weapon' },
+    { ...LISTED_QUERY, itemIds: 'synthetic-weapon', page: '2' },
+    { ...LISTED_QUERY, itemIds: 'synthetic-weapon', page: '3' }
   ])
 })
 
 it('열은 캐릭터, 세트, 명성, 점수, 모험단이고 기준인 명성 헤더에 내림차순을 표시하며, 세트 값이나 점수가 없는 행은 그 칸을 -로 그린다', async () => {
-  await render(async () => ({
-    characters: [
-      rankedCharacter(1, {
-        guildName: '합성 길드',
-        equipmentSet: {
-          id: '7f788a703a87d783079b41d0fe6448c9',
-          name: '영원히 이어지는 황금향 세트'
-        },
-        oathSet: { id: 16204, name: '야망의 용투 서약', option: '용투 : 용제 강림' },
-        score: { calculator: 'equipment', value: 1_388_832, approximate: null }
-      }),
-      rankedCharacter(2, {
-        role: 'buffer',
-        score: { calculator: 'buff', value: 4_120_000, approximate: null }
-      }),
-      rankedCharacter(4, { level: null, jobGrowName: null, jobName: '합성 직업' })
-    ],
-    pageCount: 1
-  }))
+  await render(
+    async () => ({
+      characters: [
+        rankedCharacter(1, {
+          guildName: '합성 길드',
+          equipmentSet: {
+            id: '7f788a703a87d783079b41d0fe6448c9',
+            name: '영원히 이어지는 황금향 세트'
+          },
+          oathSet: { id: 16204, name: '야망의 용투 서약', option: '용투 : 용제 강림' },
+          score: { calculator: 'equipment', value: 1_388_832, approximate: null }
+        }),
+        rankedCharacter(2, {
+          role: 'buffer',
+          score: { calculator: 'buff', value: 4_120_000, approximate: null }
+        }),
+        rankedCharacter(4, { level: null, jobGrowName: null, jobName: '합성 직업' })
+      ],
+      pageCount: 1
+    }),
+    LISTED
+  )
 
   expect([...container.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual([
     '캐릭터',
@@ -308,10 +349,13 @@ function characterLines(row: Element): (string | null)[] {
 }
 
 it('서버, 이름, 직업명을 한 줄로 두고 만렙이 아니면 직업명 오른쪽 같은 줄에 레벨을, 다음 줄에 명성, 점수, 모험단을 둔다', async () => {
-  await render(async () => ({
-    characters: [rankedCharacter(1), rankedCharacter(2, { level: 110 })],
-    pageCount: 1
-  }))
+  await render(
+    async () => ({
+      characters: [rankedCharacter(1), rankedCharacter(2, { level: 110 })],
+      pageCount: 1
+    }),
+    LISTED
+  )
 
   const [maxLevel, belowMax] = bodyRows()
   expect(characterLines(maxLevel!)).toEqual(['카인합성1합성 전직', '99,999-모험단1'])
@@ -320,17 +364,24 @@ it('서버, 이름, 직업명을 한 줄로 두고 만렙이 아니면 직업명
 
 it('동명 전직에는 성별을 붙이고 남성 크루세이더는 역할을 알면 함께 표시한다', async () => {
   const maleCrusader = { jobName: '프리스트(남)', jobGrowName: '眞 크루세이더' }
-  await render(async () => ({
-    characters: [
-      rankedCharacter(1, { ...maleCrusader, role: 'dealer' }),
-      rankedCharacter(2, { ...maleCrusader, role: 'buffer' }),
-      rankedCharacter(3, { ...maleCrusader, role: null }),
-      rankedCharacter(4, { jobName: '프리스트(여)', jobGrowName: '眞 크루세이더', role: 'buffer' }),
-      rankedCharacter(5, { jobName: '프리스트(남)', jobGrowName: '眞 인파이터', role: 'dealer' }),
-      rankedCharacter(6, { jobName: '격투가(여)', jobGrowName: '眞 넨마스터' })
-    ],
-    pageCount: 1
-  }))
+  await render(
+    async () => ({
+      characters: [
+        rankedCharacter(1, { ...maleCrusader, role: 'dealer' }),
+        rankedCharacter(2, { ...maleCrusader, role: 'buffer' }),
+        rankedCharacter(3, { ...maleCrusader, role: null }),
+        rankedCharacter(4, {
+          jobName: '프리스트(여)',
+          jobGrowName: '眞 크루세이더',
+          role: 'buffer'
+        }),
+        rankedCharacter(5, { jobName: '프리스트(남)', jobGrowName: '眞 인파이터', role: 'dealer' }),
+        rankedCharacter(6, { jobName: '격투가(여)', jobGrowName: '眞 넨마스터' })
+      ],
+      pageCount: 1
+    }),
+    LISTED
+  )
 
   expect(bodyRows().map((row) => characterLines(row)[0])).toEqual([
     '카인합성1크루세이더(남, 딜러)',
@@ -343,7 +394,7 @@ it('동명 전직에는 성별을 붙이고 남성 크루세이더는 역할을 
 })
 
 it('빈 결과는 목록 상자에 빈 문구만 둔다', async () => {
-  await render(async () => ({ characters: [], pageCount: 0 }))
+  await render(async () => ({ characters: [], pageCount: 0 }), LISTED)
 
   expect(container.querySelector('section[aria-label="검색 결과"] p')?.textContent).toBe(
     '조건에 맞는 캐릭터가 없습니다.'
@@ -351,7 +402,7 @@ it('빈 결과는 목록 상자에 빈 문구만 둔다', async () => {
   expect(container.querySelector('table')).toBeNull()
 })
 
-it('고른 직업으로 목록 이름을 바꾸고, 앞의 眞을 뺀 전직 이름 칩으로 필터 변경을 알리며, 고른 직업 칩을 다시 누르면 직업 전체로 돌린다', async () => {
+it('고른 직업으로 목록 이름을 바꾸고, 앞의 眞을 뺀 전직 이름 칩을 고르면 확인을 누를 때만 그 조건으로 검색하며, 고른 직업 칩을 다시 누르면 직업 전체로 돌려 확인을 막는다', async () => {
   const [job] = RANKING_JOBS
   const onFilterChange = vi.fn()
   await render(async () => rankingOf(1), { jobId: job.jobId }, onFilterChange)
@@ -360,12 +411,21 @@ it('고른 직업으로 목록 이름을 바꾸고, 앞의 眞을 뺀 전직 이
   expect(chip(job.name).hasAttribute('data-pressed')).toBe(true)
   expect(chip('직업 전체')).toBeUndefined()
   await act(async () => chip('웨펀마스터').click())
+  expect(chip('웨펀마스터').hasAttribute('data-pressed')).toBe(true)
+  expect(onFilterChange).not.toHaveBeenCalled()
+  expect(queries()).toEqual([{ jobId: job.jobId }])
+  await confirm()
+  expect(onFilterChange).toHaveBeenCalledTimes(1)
   expect(onFilterChange).toHaveBeenLastCalledWith({
     jobId: job.jobId,
     jobGrowId: job.grows[0].jobGrowId
   })
   await act(async () => chip(job.name).click())
-  expect(onFilterChange).toHaveBeenLastCalledWith({})
+  expect(chip(job.name).hasAttribute('data-pressed')).toBe(false)
+  expect(rowLabels()).not.toContain('전직')
+  expect(confirmButton().disabled).toBe(true)
+  expect(chip('초기화').disabled).toBe(false)
+  expect(onFilterChange).toHaveBeenCalledTimes(1)
 })
 
 it('전직이 하나뿐인 제국기사 칩을 고르면 그 전직까지 넘기고, 전직 줄에는 전직 전체 없이 브레이커만 고른 채로 보인다', async () => {
@@ -375,6 +435,7 @@ it('전직이 하나뿐인 제국기사 칩을 고르면 그 전직까지 넘기
   await render(async () => rankingOf(1), {}, onFilterChange)
 
   await act(async () => chip('제국기사').click())
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith(breaker)
 
   await render(async () => rankingOf(1), breaker, onFilterChange)
@@ -428,12 +489,14 @@ it('프리스트(남)는 크루세이더 칩 대신 딜러, 버퍼 칩을 두고
     '어벤저'
   ])
   await act(async () => chip('크루세이더(버퍼)').click())
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
     jobId: MALE_PRIEST,
     jobGrowId: CRUSADER,
     role: 'buffer'
   })
   await act(async () => chip('인파이터').click())
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
     jobId: MALE_PRIEST,
     jobGrowId: '618326026de1a1f1cfba5dbd0b8396e7'
@@ -455,6 +518,7 @@ it('크루세이더(딜러)를 고르면 역할로 조회하고 그 칩만 눌�
   expect(chip('크루세이더(딜러)').hasAttribute('data-pressed')).toBe(true)
   expect(chip('크루세이더(버퍼)').hasAttribute('data-pressed')).toBe(false)
   await act(async () => chip('크루세이더(딜러)').click())
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({ jobId: MALE_PRIEST })
 })
 
@@ -472,7 +536,7 @@ it('다른 쪽을 받는 동안 표 자리에 빈 줄을 두고 이전, 번호, 
     return new Promise<FameRanking>((resolve) => {
       finish = resolve
     })
-  })
+  }, LISTED)
   await showNext()
 
   await vi.waitFor(() => expect(container.querySelectorAll('tr[aria-hidden]')).toHaveLength(5))
@@ -537,7 +601,7 @@ it('다른 쪽을 받지 못하면 오류와 함께 이전만 누를 수 있게 
     }
 
     return fameRankingFailure('합성 API 오류')
-  })
+  }, LISTED)
   await showNext()
 
   await vi.waitFor(() =>
@@ -670,6 +734,8 @@ it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바�
   )
 
   await pickOption('장비 세트', '황금향')
+  expect(onFilterChange).not.toHaveBeenCalled()
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
     jobId,
     equipmentSetId: GOLDEN,
@@ -677,12 +743,11 @@ it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바�
     oathSetOption: '용투 : 용제 강림'
   })
   await pickOption('서약 세트', '서약 세트 전체')
-  expect(onFilterChange).toHaveBeenLastCalledWith({ jobId })
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ jobId, equipmentSetId: GOLDEN })
   await act(async () => chip(RANKING_JOBS[0].name).click())
-  expect(onFilterChange).toHaveBeenLastCalledWith({
-    oathSetId: DRAGON,
-    oathSetOption: '용투 : 용제 강림'
-  })
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ equipmentSetId: GOLDEN })
 })
 
 it('세트로 거르면 세트를 query로 보내고 목록 띠 제목에 고른 세트를 쓴다', async () => {
@@ -882,13 +947,16 @@ it('무기는 하나만 골라 바꾸고, 유일 장비는 다른 부위를 더�
   )
 
   await pickOption('무기', '무기 weapon-b')
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['ring-1', 'weapon-b'] })
   await pickOption('유일 장비', '만병을 잉태한 역병의 심장')
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
-    itemIds: ['ring-1', 'support-1', 'weapon-a']
+    itemIds: ['ring-1', 'support-1', 'weapon-b']
   })
   await pickOption('유일 장비', '광휘를 머금은 눈동자')
-  expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['weapon-a'] })
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['support-1', 'weapon-b'] })
 })
 
 it('같은 부위의 다른 유일 장비를 고르면 그 부위의 선택을 바꾸고 개수는 늘리지 않는다', async () => {
@@ -901,6 +969,7 @@ it('같은 부위의 다른 유일 장비를 고르면 그 부위의 선택을 �
   )
 
   await pickOption('유일 장비', '만병을 잉태한 역병의 심장')
+  await confirm()
 
   expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['ring-1', 'support-1'] })
 })
@@ -991,7 +1060,7 @@ it('아이템 아이콘을 받지 못해도 옵션 이름은 보인다', async (
   ])
 })
 
-it('고른 전직의 아이템 통계에 없는 무기 필터는 지우고 유일 장비 필터는 남긴다', async () => {
+it('검색한 전직의 아이템 통계에 없는 무기는 고르던 조건과 검색 조건에서 지우고 유일 장비는 남긴다', async () => {
   const onFilterChange = vi.fn()
   const responses = itemResponses(itemStatsOf([['weapon-a', 3]]))
   const jobId = RANKING_JOBS[0].jobId
@@ -1002,9 +1071,10 @@ it('고른 전직의 아이템 통계에 없는 무기 필터는 지우고 유�
     responses
   )
 
-  await vi.waitFor(() =>
-    expect(onFilterChange).toHaveBeenLastCalledWith({ jobId, itemIds: ['ring-1'] })
-  )
+  await vi.waitFor(() => expect(setSelect('무기').textContent).toBe('무기 전체'))
+  expect(setSelect('유일 장비').textContent).toBe('광휘를 머금은 눈동자')
+  expect(onFilterChange).toHaveBeenCalledTimes(1)
+  expect(onFilterChange).toHaveBeenLastCalledWith({ jobId, itemIds: ['ring-1'] })
 })
 
 it('아이템 통계가 비어 있으면 주소의 아이템 필터를 지우지 않는다', async () => {
@@ -1259,10 +1329,11 @@ it('무기 셀렉트는 가장 높은 레벨의 태초 무기만 두고, 접두�
   )
 
   await pickOption('무기', '도1')
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ itemIds: ['sword-1'] }))
 })
 
-it('직업을 고르지 않았을 때 주소에만 있는 무기는 묶음 앞에 따로 두어 고른 값으로 보인다', async () => {
+it('직업을 고르지 않았을 때 셀렉트 목록에 없는 지난 시즌 무기가 주소에 있으면 묶음 앞에 따로 두어 고른 값으로 보인다', async () => {
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
     sampleSize: 20,
@@ -1271,24 +1342,39 @@ it('직업을 고르지 않았을 때 주소에만 있는 무기는 묶음 앞�
       {
         slotId: 'WEAPON',
         items: [
-          { itemId: 'sword-1', name: '도1', typeDetail: '도', rarity: '태초', level: 115, count: 6 }
+          {
+            itemId: 'sword-1',
+            name: '도1',
+            typeDetail: '도',
+            rarity: '태초',
+            level: 115,
+            count: 6
+          },
+          {
+            itemId: 'last-season-weapon',
+            name: '지난 시즌 무기',
+            typeDetail: '도',
+            rarity: '태초',
+            level: 110,
+            count: 2
+          }
         ]
       }
     ]
   }
   await render(
     async () => rankingOf(1),
-    { itemIds: ['gone-weapon'] },
+    { itemIds: ['last-season-weapon'] },
     () => {},
     itemResponses(stats)
   )
 
-  expect(setSelect('무기').textContent).toContain('gone-weapon')
+  expect(setSelect('무기').textContent).toContain('last-season-weapon')
   await act(async () => setSelect('무기').click())
   await vi.waitFor(() =>
     expect(weaponOptionGroups()).toEqual([
       [null, '무기 전체'],
-      [null, 'gone-weapon'],
+      [null, 'last-season-weapon'],
       ['도', '도1']
     ])
   )
@@ -1354,6 +1440,7 @@ it('전직을 고르면 스킬 개화 줄에 스킬마다 개화 이름 두 개�
       .filter((label) => label?.startsWith('발도') || label?.startsWith('환영검무'))
   ).toEqual(['발도 명가의 손놀림', '발도 속전속결', '환영검무 그림자 유희', '환영검무 무형검무'])
   await act(async () => evolutionButton('발도 명가의 손놀림').click())
+  await confirm()
 
   expect(onFilterChange).toHaveBeenLastCalledWith({
     ...GROW_FILTER,
@@ -1403,6 +1490,7 @@ it('고른 개화가 든 필터로 들어오면 그 개화를 눌린 채 두고 
   expect(evolutionButton('환영검무 무형검무').getAttribute('aria-pressed')).toBe('true')
   expect(queries()).toEqual([{ ...GROW_FILTER, evolutions: '발도~1,환영검무~2' }])
   await act(async () => evolutionButton('발도 속전속결').click())
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
     ...filter,
     evolutions: [
@@ -1411,9 +1499,10 @@ it('고른 개화가 든 필터로 들어오면 그 개화를 눌린 채 두고 
     ]
   })
   await act(async () => evolutionButton('환영검무 무형검무').click())
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
     ...filter,
-    evolutions: [{ name: '발도', type: 1 }]
+    evolutions: [{ name: '발도', type: 2 }]
   })
 })
 
@@ -1427,6 +1516,7 @@ it('전직을 바꾸면 개화 선택을 지운 필터를 넘긴다', async () =
   )
 
   await act(async () => chip(WEAPON_MASTER.grows[1].name).click())
+  await confirm()
 
   expect(onFilterChange).toHaveBeenLastCalledWith({
     jobId: WEAPON_MASTER.jobId,
@@ -1506,6 +1596,9 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
 
   expect(setSelect('검색 기준').textContent).toContain('명성')
   await pickOption('검색 기준', '장비 점수')
+  expect(rangeInputs().map((input) => input.value)).toEqual(['', ''])
+  expect(onFilterChange).not.toHaveBeenCalled()
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
     jobId: WEAPON_MASTER.jobId,
     sort: 'equipmentScore',
@@ -1519,7 +1612,10 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
     onFilterChange
   )
   await pickOption('검색 기준', '명성')
-  expect(onFilterChange).toHaveBeenLastCalledWith({ fameFrom: undefined, fameTo: undefined })
+  expect(setSelect('검색 기준').textContent).toContain('명성')
+  expect(rangeInputs().map((input) => input.value)).toEqual(['', ''])
+  expect(confirmButton().disabled).toBe(true)
+  expect(onFilterChange).toHaveBeenCalledTimes(1)
 })
 
 function headingButton(label: string): HTMLButtonElement {
@@ -1570,7 +1666,7 @@ it('이미 그 기준으로 정렬한 헤더를 누르면 넣어 둔 범위를 �
   expect(onFilterChange).not.toHaveBeenCalled()
 })
 
-it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값을 보이고, 적용하면 점수 범위로 넘기며 점수 헤더에 내림차순을 표시한다', async () => {
+it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값을 보이고, 범위 입력에서 Enter를 누르면 점수 범위로 검색하며 점수 헤더에 내림차순을 표시한다', async () => {
   const onFilterChange = vi.fn()
   await render(
     async () => rankingOf(1),
@@ -1595,8 +1691,12 @@ it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값�
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(from, '1350000')
     from!.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  await act(async () => chip('적용').click())
+  expect(onFilterChange).not.toHaveBeenCalled()
+  await act(async () => {
+    from!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
 
+  expect(onFilterChange).toHaveBeenCalledTimes(1)
   expect(onFilterChange).toHaveBeenLastCalledWith({
     sort: 'equipmentScore',
     scoreFrom: 1350000,
@@ -1604,9 +1704,11 @@ it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값�
   })
 })
 
-it('최저가 최대보다 크면 두 입력을 invalid로 두고 적용을 막는다', async () => {
-  await render(async () => rankingOf(1), { sort: 'buffScore' })
+it('최저가 최대보다 크면 두 입력을 invalid로 두고 확인과 Enter 검색을 막는다', async () => {
+  const onFilterChange = vi.fn()
+  await render(async () => rankingOf(1), { sort: 'buffScore' }, onFilterChange)
 
+  expect(confirmButton().disabled).toBe(false)
   const [from, to] = rangeInputs()
   await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
@@ -1616,14 +1718,18 @@ it('최저가 최대보다 크면 두 입력을 invalid로 두고 적용을 막�
     to!.dispatchEvent(new Event('input', { bubbles: true }))
   })
 
-  expect(chip('적용').disabled).toBe(true)
+  expect(confirmButton().disabled).toBe(true)
   expect(rangeInputs().map((input) => input.closest('[data-invalid]') !== null)).toEqual([
     true,
     true
   ])
+  await act(async () => {
+    to!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  expect(onFilterChange).not.toHaveBeenCalled()
 })
 
-it('범위 입력은 숫자만 남겨 세 자리마다 쉼표를 넣어 보이고, 적용하면 쉼표 없는 수로 넘긴다', async () => {
+it('범위 입력은 숫자만 남겨 세 자리마다 쉼표를 넣어 보이고, 확인하면 쉼표 없는 수로 넘긴다', async () => {
   const onFilterChange = vi.fn()
   await render(async () => rankingOf(1), {}, onFilterChange)
 
@@ -1637,7 +1743,7 @@ it('범위 입력은 숫자만 남겨 세 자리마다 쉼표를 넣어 보이�
   })
 
   expect(rangeInputs()[0]!.value).toBe('1,234')
-  await act(async () => chip('적용').click())
+  await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
     sort: undefined,
     fameFrom: 1234,
@@ -1678,6 +1784,7 @@ it('점수 기준에서 세트를 고르면 기준과 점수 범위를 그대로
   )
 
   await pickOption('장비 세트', '황금향')
+  await confirm()
 
   expect(onFilterChange).toHaveBeenLastCalledWith({
     sort: 'equipmentScore',

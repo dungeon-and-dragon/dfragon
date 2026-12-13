@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as FavoritesRouteImport } from './routes/favorites'
+import { Route as FindRouteImport } from './routes/find'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
 import { Route as MyRouteImport } from './routes/my'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -49,6 +50,11 @@ const IndexRoute = IndexRouteImport.update({
 const FavoritesRoute = FavoritesRouteImport.update({
   id: '/favorites',
   path: '/favorites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FindRoute = FindRouteImport.update({
+  id: '/find',
+  path: '/find',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MultisearchRoute = MultisearchRouteImport.update({
@@ -205,6 +211,7 @@ const CServerIdCharacterIdSkillRatesRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/favorites': typeof FavoritesRoute
+  '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
@@ -238,6 +245,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/favorites': typeof FavoritesRoute
+  '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
@@ -272,6 +280,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/favorites': typeof FavoritesRoute
+  '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/favorites'
+    | '/find'
     | '/multisearch'
     | '/my'
     | '/privacy'
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/favorites'
+    | '/find'
     | '/multisearch'
     | '/my'
     | '/privacy'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/favorites'
+    | '/find'
     | '/multisearch'
     | '/my'
     | '/privacy'
@@ -407,6 +419,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   FavoritesRoute: typeof FavoritesRoute
+  FindRoute: typeof FindRoute
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -452,6 +465,13 @@ declare module '@tanstack/react-router' {
       path: '/favorites'
       fullPath: '/favorites'
       preLoaderRoute: typeof FavoritesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/find': {
+      id: '/find'
+      path: '/find'
+      fullPath: '/find'
+      preLoaderRoute: typeof FindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/multisearch': {
@@ -663,6 +683,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   FavoritesRoute: FavoritesRoute,
+  FindRoute: FindRoute,
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
   PrivacyRoute: PrivacyRoute,

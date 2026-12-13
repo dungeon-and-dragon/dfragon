@@ -472,7 +472,7 @@ it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면�
   ])
 })
 
-it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없는 검색 주소로 가서 필터를 처음 상태로 돌린다', async () => {
+it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없는 검색 주소로 가서 필터를 처음 상태로 돌리고 목록을 치운다', async () => {
   server.use(
     http.get(`${SITE_API_URL}/stats/sets`, failure),
     http.get(`${SITE_API_URL}/stats/items`, failure),
@@ -483,7 +483,7 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   window.history.replaceState(
     null,
     '',
-    `/rankings?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}&oathSetId=16204&itemIds=synthetic-weapon&fameFrom=136000&fameTo=138000`
+    `/find?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}&oathSetId=16204&itemIds=synthetic-weapon&fameFrom=136000&fameTo=138000`
   )
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -495,11 +495,21 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
 
     return button!
   })
+  await vi.waitFor(() =>
+    expect(container.querySelector('main section[aria-label$="검색 결과"]')).not.toBeNull()
+  )
+  const rankingRequestCount = requestedPaths('/rankings/fame').length
   await act(async () => reset.click())
 
   await vi.waitFor(() => expect(window.location.search).toBe(''))
-  expect(window.location.pathname).toBe('/rankings')
-  expect(reset.disabled).toBe(true)
+  expect(window.location.pathname).toBe('/find')
+  expect(container.querySelector('main section[aria-label$="검색 결과"]')).toBeNull()
+  expect(requestedPaths('/rankings/fame')).toHaveLength(rankingRequestCount)
+  expect(
+    [...container.querySelectorAll<HTMLButtonElement>('main button')]
+      .filter((button) => ['확인', '초기화'].includes(button.textContent ?? ''))
+      .map((button) => button.disabled)
+  ).toEqual([true, true])
   expect(
     [...container.querySelectorAll('main button[data-pressed]')].map((chip) => chip.textContent)
   ).toEqual([])
@@ -523,7 +533,7 @@ it('직업 필터가 붙은 검색 주소에서도 전역 메뉴의 검색을 �
     http.get(`${SITE_API_URL}/stats/sets`, failure),
     http.get(`${SITE_API_URL}/stats/items`, failure)
   )
-  window.history.replaceState(null, '', `/rankings?jobId=${RANKING_JOBS[0]!.jobId}`)
+  window.history.replaceState(null, '', `/find?jobId=${RANKING_JOBS[0]!.jobId}`)
   await act(async () => root.render(<WebApp host={host} />))
 
   expect(globalMenu()).toEqual([
@@ -682,6 +692,22 @@ it('옛 멀티서치 주소는 기록을 늘리지 않고 실험실 멀티서치
   expect(window.history.length).toBe(historyLength)
   expect(document.title).toBe('실험실 멀티서치 - DFragon')
   await vi.waitFor(() => expect(seats()).toHaveLength(4))
+})
+
+it('옛 검색 주소는 기록을 늘리지 않고 검색 조건을 그대로 둔 /find 주소로 바꾼다', async () => {
+  server.use(
+    http.get(`${SITE_API_URL}/stats/sets`, failure),
+    http.get(`${SITE_API_URL}/stats/items`, failure)
+  )
+  const [job] = RANKING_JOBS
+  window.history.replaceState(null, '', `/rankings?jobId=${job!.jobId}&fameFrom=136000`)
+  const historyLength = window.history.length
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await waitForPath('/find')
+  expect(window.history.length).toBe(historyLength)
+  expect(new URLSearchParams(window.location.search).get('jobId')).toBe(job!.jobId)
+  expect(new URLSearchParams(window.location.search).get('fameFrom')).toBe('136000')
 })
 
 it('길드 주소를 열면 길드를 받은 뒤 제목이 길드 이름으로 바뀐다', async () => {
@@ -1974,7 +2000,7 @@ it('직업 통계의 무기 막대를 누르면 그 itemId로 거른 랭킹 주�
     return link!
   })
   await act(async () => weaponLink.click())
-  await waitForPath('/rankings')
+  await waitForPath('/find')
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     jobId: job!.jobId,
     jobGrowId: job!.grows[0]!.jobGrowId,
@@ -1983,11 +2009,7 @@ it('직업 통계의 무기 막대를 누르면 그 itemId로 거른 랭킹 주�
 
   await act(async () => root.unmount())
   root = createRoot(container)
-  window.history.replaceState(
-    null,
-    '',
-    `/rankings?itemIds=${encodeURIComponent('weapon-1,ring-1')}`
-  )
+  window.history.replaceState(null, '', `/find?itemIds=${encodeURIComponent('weapon-1,ring-1')}`)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() => {
     expect(rankingRequests().map(({ searchParams }) => searchParams.get('itemIds'))).toContain(

@@ -27,7 +27,7 @@ export const 상단바: Story = {
 export const 검색창있는상단바: Story = {
   parameters: { msw: [todayGradeHandlers.grade(13)] },
   render: () => (
-    <StoryFrame path="/rankings">
+    <StoryFrame path="/find">
       <GlobalBar />
     </StoryFrame>
   )

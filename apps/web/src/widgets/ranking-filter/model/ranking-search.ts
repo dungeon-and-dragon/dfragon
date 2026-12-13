@@ -239,3 +239,9 @@ export function parseSetStatsSearch(search: Record<string, unknown>): SetStatsFi
 export function parseJobStatsSearch(search: Record<string, unknown>): FameRankingFilter {
   return jobFilterOf(searchSchema.parse(search))
 }
+
+export function hasRankingFilter(filter: FameRankingFilter): boolean {
+  return Object.values(filter).some(
+    (value) => value !== undefined && !(Array.isArray(value) && value.length === 0)
+  )
+}
