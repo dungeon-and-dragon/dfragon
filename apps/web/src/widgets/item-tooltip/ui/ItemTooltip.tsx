@@ -47,9 +47,9 @@ function ItemTooltipBody({
 
   switch (result.status) {
     case 'loading':
-      return <span className="skeleton block h-[160px] w-[280px]" />
+      return <span className="skeleton m-2 block h-[160px]" />
     case 'error':
-      return <p className="m-0 text-fg-muted">{FAILED}</p>
+      return <p className="tooltip-card-section text-fg-muted">{FAILED}</p>
     case 'success':
       return (
         <TooltipCard
@@ -79,7 +79,7 @@ export function ItemTooltip({
     <Tooltip.Root>
       <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
       <Tooltip.Popup side="right" align="start" sideOffset={8}>
-        <div className="tooltip-item">
+        <div className="tooltip-card tooltip-item">
           <ItemTooltipBody itemId={itemId} iconUrl={iconUrl} role={role} />
           {footer}
         </div>
@@ -112,7 +112,7 @@ export function ItemDetailTooltip({
     <Tooltip.Root>
       <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
       <Tooltip.Popup side="right" align="start" sideOffset={8}>
-        <div className="tooltip-item">
+        <div className="tooltip-card tooltip-item">
           <TooltipCard item={item} icon={icon} role={role} />
           {footer}
         </div>

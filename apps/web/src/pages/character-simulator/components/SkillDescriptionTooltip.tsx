@@ -30,6 +30,23 @@ function widthOf(lines: number): string {
   return 'w-[340px]'
 }
 
+function Field({
+  name,
+  value,
+  numeric = true
+}: {
+  name: string
+  value: string
+  numeric?: boolean
+}): React.JSX.Element {
+  return (
+    <span className="block">
+      <span className="block text-2xs text-fg-muted">{name}</span>
+      <span className={`block ${numeric ? 'num' : ''}`}>{value}</span>
+    </span>
+  )
+}
+
 export function SkillDescriptionContent({
   name,
   level,
@@ -51,21 +68,19 @@ export function SkillDescriptionContent({
   const width = widthOf(lineCount(description) + lineCount(effect))
 
   return (
-    <span
-      className={`flex flex-col gap-2 py-1 text-xs leading-relaxed break-keep whitespace-normal ${width}`}
-    >
-      <span className="flex items-baseline justify-between gap-4">
-        <b className="text-sm font-semibold">{name}</b>
-        {shown !== null && <span className="num">{`Lv ${shown.level}`}</span>}
+    <span className={`tooltip-card block leading-relaxed ${width}`}>
+      <span className="tooltip-card-head">
+        <b className="font-semibold">{name}</b>
+        {shown !== null && <span className="tooltip-card-head-value">{`Lv ${shown.level}`}</span>}
       </span>
-      <span className="flex flex-wrap gap-x-3 text-fg-muted">
-        <span>{skill.kind === 'active' ? '액티브' : '패시브'}</span>
+      <span className="tooltip-card-fields">
+        <Field name="종류" value={skill.kind === 'active' ? '액티브' : '패시브'} numeric={false} />
         {shown !== null && shown.cooldown !== null && (
-          <span>{`기본 쿨타임 ${shown.cooldown}`}</span>
+          <Field name="기본 쿨타임" value={shown.cooldown} />
         )}
-        {shown !== null && shown.mp !== null && <span>{`MP ${shown.mp}`}</span>}
+        {shown !== null && shown.mp !== null && <Field name="MP" value={shown.mp} />}
       </span>
-      <span className="block columns-[280px] gap-4">
+      <span className="tooltip-card-section block columns-[280px] gap-4">
         {description !== null && (
           <span className="mb-2 block whitespace-pre-line text-fg-muted">{description}</span>
         )}

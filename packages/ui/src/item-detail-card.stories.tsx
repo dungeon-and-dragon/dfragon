@@ -53,7 +53,7 @@ function ItemDetailCardStory({ item, card, buffs }: ItemDetailCardStoryProps) {
       <Tooltip.Root defaultOpen>
         <Tooltip.Trigger render={<Button size="sm" />}>{item.name}</Tooltip.Trigger>
         <Tooltip.Popup side="right" align="start" sideOffset={8}>
-          <div className="tooltip-item">
+          <div className="tooltip-card tooltip-item">
             <ItemDetailCard item={item} icon={icon} card={card} buffs={buffs} />
           </div>
         </Tooltip.Popup>

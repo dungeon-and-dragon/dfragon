@@ -61,9 +61,9 @@ function RarityCountTooltip({
     <Tooltip.Root>
       <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
       <Tooltip.Popup side="bottom" sideOffset={8}>
-        <dl className="m-0 flex min-w-[120px] flex-col text-fg">
+        <dl className="tooltip-card tooltip-card-section min-w-[120px]">
           {cell.rarityCounts.map(({ rarity, count }) => (
-            <div key={rarity} className="flex justify-between gap-4 py-1 text-xs">
+            <div key={rarity} className="tooltip-card-row">
               <dt className={raritySolidOfName(rarity)}>{rarity}</dt>
               <dd className="m-0 num text-fg-muted">{`${count}개`}</dd>
             </div>

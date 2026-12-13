@@ -29,7 +29,6 @@
   max-height: var(--available-height);
   overflow-y: auto;
   padding: 4px 8px;
-  border-radius: var(--radius-control);
   color-scheme: dark;
   background-color: var(--color-canvas);
   box-shadow: var(--shadow-tooltip);
@@ -41,12 +40,16 @@
   transition: opacity var(--duration-hover) var(--ease-standard);
 }
 
-:root[data-color-mode='dark'] .tooltip {
+.tooltip-card-head {
+  color-scheme: dark;
+}
+
+:root[data-color-mode='dark'] :is(.tooltip, .tooltip-card-head) {
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-color-mode='light']) .tooltip {
+  :root:not([data-color-mode='light']) :is(.tooltip, .tooltip-card-head) {
     color-scheme: light;
   }
 }
@@ -60,35 +63,156 @@
 }
 
 /*
- * <div class="tooltip"><img class="tooltip-portrait" alt=""></div>. 캐릭터 썸네일에 마우스를 올렸을 때의 확대 이미지다.
- * Neople 캐릭터 이미지(zoom=1)의 원본 크기로 전신을 그리고, PC 화면으로 보는 1024px보다 좁은 화면에서는 그리지 않는다.
+ * <div class="tooltip"><div class="tooltip-card">…</div></div>. 여권의 신원 면처럼 회색 선으로 칸을 나눈 카드다.
+ * 헤더만 반전 색 모드로 그리고, 본문은 헤더와 테두리가 화면 바탕에 묻히지 않게 화면의 색 모드를 따른다.
+ * 차트 tooltip처럼 공용 Tooltip 밖에서도 같은 카드를 쓴다.
  */
-.tooltip:has(> .tooltip-portrait) {
-  padding: 4px;
+:root .tooltip:has(> :is(.tooltip-card, .tooltip-portrait)) {
+  padding: 0;
+  color-scheme: inherit;
+  background-color: transparent;
+  box-shadow: var(--shadow-popover);
+  white-space: normal;
 }
 
-.tooltip-portrait {
-  display: block;
-  width: 200px;
-  height: 230px;
+.tooltip-card {
+  box-sizing: border-box;
+  border: 1px solid var(--color-line-tooltip);
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-normal);
+  text-align: start;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.tooltip-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.tooltip-card-head > :first-child {
+  min-width: 0;
+}
+
+/* 이름 옆의 레벨, 합계처럼 헤더 오른쪽에 두는 값 */
+.tooltip-card-head-value {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-normal);
+}
+
+/* 이름표 아래 칸. 칸은 한 줄에 같은 폭으로 나누고, 칸 사이 1px 선은 grid 틈으로 그린다. */
+.tooltip-card-fields {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1px;
+  margin: 0;
+  background-color: var(--color-line);
+}
+
+.tooltip-card-fields > * {
+  margin: 0;
+  padding: 4px 8px;
+  background-color: var(--color-canvas);
+}
+
+.tooltip-card-fields > [data-wide] {
+  grid-column: 1 / -1;
+}
+
+.tooltip-card-fields dt {
+  color: var(--color-fg-muted);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+}
+
+.tooltip-card-fields dd {
+  margin: 0;
+}
+
+.tooltip-card-section {
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.tooltip-card-section + .tooltip-card-section,
+.tooltip-card-fields + .tooltip-card-section,
+.tooltip-card-section + .tooltip-card-fields {
+  border-top: 1px solid var(--color-line-tooltip);
+}
+
+/* 칸 안의 작은 제목 */
+.tooltip-card-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 2px;
+  color: var(--color-fg-muted);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+}
+
+/* 이름과 값 한 줄. 같은 칸의 줄 사이는 옅은 선으로 나눈다. */
+.tooltip-card-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 2px 0;
+}
+
+.tooltip-card-row + .tooltip-card-row {
+  border-top: 1px solid var(--color-line);
+}
+
+/* 합계 줄. 칸 좌우 여백까지 면을 깐다. */
+.tooltip-card-total {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  background-color: var(--color-surface);
+  font-weight: var(--font-weight-bold);
+}
+
+.tooltip-card-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--color-line-tooltip);
+  color: var(--color-fg-subtle);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
 }
 
 /*
- * <div class="tooltip"><div class="tooltip-receipt">계산 내역</div></div>. 여권의 신원 면처럼 선으로 칸을 나눈 계산 내역이다.
- * 헤더와 테두리가 화면 바탕에 묻히지 않게, 다른 tooltip과 달리 색 모드를 반전하지 않고 화면을 따른다.
+ * <div class="tooltip"><img class="tooltip-portrait" alt=""></div>. 캐릭터 썸네일에 마우스를 올렸을 때의 확대 이미지다.
+ * Neople 캐릭터 이미지(zoom=1)의 원본 크기로 전신을 그리고, PC 화면으로 보는 1024px보다 좁은 화면에서는 그리지 않는다.
  */
-:root .tooltip:has(> .tooltip-receipt) {
-  padding: 0;
-  border-radius: 0;
-  color-scheme: inherit;
-  box-shadow: var(--shadow-popover);
+.tooltip-portrait {
+  display: block;
+  box-sizing: border-box;
+  width: 202px;
+  height: 232px;
+  border: 1px solid var(--color-line-tooltip);
+  background-color: var(--color-surface);
 }
 
+/* <div class="tooltip-card tooltip-receipt">계산 내역</div>. 스킬 퍼쿨의 계산 내역이다. */
 .tooltip-receipt {
-  box-sizing: border-box;
   width: 296px;
-  border: 1px solid var(--color-signal);
-  font-weight: var(--font-weight-normal);
 }
 
 /* <div class="tooltip-receipt-code"><span>계산식</span></div>. 여권 맨 아래 판독 줄처럼 남는 폭을 <로 채운다. */
@@ -108,57 +232,28 @@
   color: var(--color-fg-disabled);
 }
 
-/*
- * <div class="tooltip"><div class="tooltip-item">아이템 상세</div></div>. 게임 아이템 툴팁처럼 여러 줄을 촘촘히 그린다.
- * 기본 tooltip의 4px 8px는 한 줄 설명에 맞춘 값이라, 여러 줄 카드에서는 사방을 같게 둔다.
- */
-.tooltip:has(> .tooltip-item) {
-  padding: 8px;
-  white-space: normal;
-}
-
+/* <div class="tooltip-card tooltip-item">아이템 상세</div>. 게임 아이템 툴팁처럼 여러 줄을 촘촘히 그린다. */
 .tooltip-item {
-  line-height: 14px;
-  font-weight: var(--font-weight-normal);
+  width: 296px;
 }
 
 /*
- * <div class="tooltip-item"><div class="item-card">…</div></div>. 아이템 정보 카드다.
+ * <div class="tooltip-card tooltip-item"><div class="item-card">…</div></div>. 아이템 정보 카드다.
  * 이름과 등급의 색은 data-rarity(common부터 mythic), 마법부여 옵션 강조는 이름과 값 칸의 data-emphasized로 그린다.
- * 버프 줄은 옵션 줄과 같은 item-card-status 목록에 item-card-section을 더해 구분선 아래에 둔다.
+ * 헤더, 칸, 줄은 tooltip-card의 클래스를 쓰고, 여기에는 아이템에만 있는 모양을 둔다.
  */
 .item-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 280px;
-  color: var(--color-fg);
 }
 
 .item-card-head {
-  display: flex;
-  align-items: flex-start;
+  justify-content: flex-start;
   gap: 8px;
 }
 
 .item-card-name {
-  min-width: 0;
   flex-grow: 1;
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-}
-
-.item-card-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  color: var(--color-fg-muted);
-}
-
-.item-card-section {
-  margin: 0;
-  border-top: 1px solid var(--color-line);
-  padding-top: 8px;
 }
 
 .item-card-fame {
@@ -166,17 +261,8 @@
 }
 
 .item-card-status {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding-inline-start: 0;
+  padding-inline-start: 8px;
   list-style: none;
-}
-
-.item-card-enchant {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .item-card-slots {
@@ -188,6 +274,7 @@
   display: grid;
   grid-template-columns: max-content max-content;
   column-gap: 8px;
+  padding-top: 2px;
 }
 
 .item-card-option {
@@ -208,11 +295,13 @@
 }
 
 .item-card-explain {
+  margin: 0;
   white-space: pre-line;
 }
 
 .item-card-flavor {
   margin: 0;
+  padding-top: 4px;
   white-space: pre-line;
   color: var(--color-fg-subtle);
 }

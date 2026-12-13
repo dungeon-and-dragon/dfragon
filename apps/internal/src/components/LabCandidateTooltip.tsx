@@ -44,7 +44,7 @@ export function LabCandidateTooltip({
     <Tooltip.Root>
       <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
       <Tooltip.Popup side="right" align="start" sideOffset={8}>
-        <div className="tooltip-item">
+        <div className="tooltip-card tooltip-item">
           <ItemDetailCard
             item={detailOf(candidate)}
             icon={icon}

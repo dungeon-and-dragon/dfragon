@@ -84,9 +84,15 @@ async function renderTooltip(
 }
 
 function lines(): string[] {
-  const shown = [...(container.firstElementChild?.children ?? [])].filter(
-    (line) => !line.hasAttribute('aria-hidden')
-  )
+  const shown = [...(container.firstElementChild?.children ?? [])]
+    .flatMap((part) => {
+      if (part.matches('.tooltip-card-section, .tooltip-card-fields')) {
+        return [...part.children]
+      }
+
+      return [part]
+    })
+    .filter((line) => !line.hasAttribute('aria-hidden'))
 
   return shown.map((line) => {
     if (line.children.length > 0) {

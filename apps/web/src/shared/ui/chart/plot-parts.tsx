@@ -25,9 +25,12 @@ export function ChartTooltip({
   return (
     <span ref={tooltipRef} aria-hidden="true" className={`${TOOLTIP_CLASS} top-0`}>
       {title != null && <span className={TOOLTIP_TITLE_CLASS}>{title}</span>}
-      <span className="mt-1 flex flex-col gap-1">
+      <span className="tooltip-card-section flex flex-col">
         {rows.map(({ key, name, color, faded, value, share }) => (
-          <span key={key} className="flex items-center gap-2 text-xs tabular-nums">
+          <span
+            key={key}
+            className="tooltip-card-row items-center justify-start gap-2 tabular-nums"
+          >
             <i
               className={`h-2 w-2 shrink-0 ${faded ? 'opacity-50' : ''}`}
               style={{ backgroundColor: color }}

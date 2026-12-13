@@ -98,18 +98,21 @@ function GoldTotal({ terms }: { terms: readonly GoldTerm[] }): React.JSX.Element
         <b>{goldText(total)}</b>
       </Tooltip.Trigger>
       <Tooltip.Popup side="bottom" align="end" sideOffset={8}>
-        <dl className="m-0 grid grid-cols-[auto_auto_auto] gap-x-2 gap-y-1 tabular-nums">
+        <dl className="tooltip-card m-0 grid grid-cols-[auto_auto_auto] gap-x-2 px-2 py-1 tabular-nums">
           {terms.map(({ category, gold }, index) => (
-            <div key={category} className="col-span-3 grid grid-cols-subgrid">
+            <div
+              key={category}
+              className="col-span-3 grid grid-cols-subgrid py-[2px] not-first:border-t not-first:border-line"
+            >
               <dt className="pr-4 text-fg-muted">{CATEGORY_NAMES[category]}</dt>
               <dd className="m-0 text-fg-muted">{index > 0 && '+'}</dd>
               <dd className="m-0 text-right">{integer.format(gold)}</dd>
             </div>
           ))}
-          <div className="col-span-3 grid grid-cols-subgrid border-t border-line pt-1">
-            <dt className="pr-4 text-fg-muted">총 가격</dt>
+          <div className="col-span-3 mt-1 grid grid-cols-subgrid border-t border-line-tooltip pt-1 font-bold">
+            <dt className="pr-4">총 가격</dt>
             <dd className="m-0" />
-            <dd className="m-0 text-right font-semibold">{integer.format(total)}</dd>
+            <dd className="m-0 text-right">{integer.format(total)}</dd>
           </div>
         </dl>
       </Tooltip.Popup>
