@@ -399,9 +399,10 @@ export async function countClearPopulationAdventures(
 ): Promise<number> {
   const [row] = await client.$queryRaw<{ count: number }[]>`
     SELECT count(DISTINCT a.name)::int AS count
-    FROM characters c
-    JOIN adventures a ON a.id = c.adventure_id
-    WHERE c.max_fame >= ${minMaxFame} AND ${awakenedSql}`
+    FROM adventures a
+    WHERE a.id IN (
+      SELECT adventure_id FROM characters WHERE max_fame >= ${minMaxFame} AND ${awakenedSql}
+    )`
 
   if (row === undefined) {
     return 0
