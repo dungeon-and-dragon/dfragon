@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { runJobs, verify } from '../verify.mjs'
+import {
+  affectedWorkspaces,
+  readWorkspaces,
+  runJobs,
+  selectJobs,
+  verify,
+  verifyChanged
+} from '../verify.mjs'
 
 const run = promisify(execFile)
 const script = fileURLToPath(new URL('../verify.mjs', import.meta.url))
@@ -159,10 +166,73 @@ test('VITEST_MAX_WORKERS를 직접 주면 그 값을 넘긴다', async (t) => {
   assert.equal(await runEnvJob(t), '3')
 })
 
+const WORKSPACES = [
+  { name: 'lib', directory: 'packages/lib', dependencies: [] },
+  { name: 'ui', directory: 'packages/ui', dependencies: ['lib'] },
+  { name: 'api', directory: 'apps/api', dependencies: ['lib'] },
+  { name: 'web', directory: 'apps/web', dependencies: ['ui'] },
+  { name: 'storybook', directory: 'apps/storybook', dependencies: ['web'] }
+]
+
+test('바뀐 workspace와 그것에 직접, 간접으로 기대는 workspace를 고른다', () => {
+  assert.deepEqual([...affectedWorkspaces(['packages/ui/src/Button.tsx'], WORKSPACES)].toSorted(), [
+    'storybook',
+    'ui',
+    'web'
+  ])
+  assert.deepEqual([...affectedWorkspaces(['apps/api/src/app.ts'], WORKSPACES)], ['api'])
+  assert.deepEqual([...affectedWorkspaces([], WORKSPACES)], [])
+})
+
+test('저장소의 workspace를 읽을 때 경로로만 읽는 의존을 package.json 의존에 더한다', () => {
+  const dependenciesOf = (name) => {
+    const workspace = readWorkspaces().find((candidate) => candidate.name === name)
+
+    if (workspace === undefined) {
+      return []
+    }
+
+    return workspace.dependencies
+  }
+
+  assert.ok(dependenciesOf('@dfragon/storybook').includes('@dfragon/web'))
+  assert.ok(dependenciesOf('@dfragon/storybook').includes('@dfragon/internal'))
+  assert.ok(dependenciesOf('@dfragon/web').includes('@dfragon/server-core'))
+  assert.ok(dependenciesOf('@dfragon/server-core').includes('@dfragon/models'))
+})
+
+test('workspace 밖 파일이 하나라도 바뀌면 모든 job을 실행하도록 null을 돌려준다', () => {
+  for (const file of ['pnpm-lock.yaml', 'biome.json', 'scripts/verify.mjs', 'apps/README.md']) {
+    assert.equal(affectedWorkspaces(['apps/web/src/a.ts', file], WORKSPACES), null, file)
+  }
+})
+
+test('고르지 않은 workspace의 명령과 남은 명령이 없는 job을 빼고, workspace를 고르지 않은 명령은 남긴다', () => {
+  const jobs = [
+    { job: 'static', commands: [['pnpm', 'lint']] },
+    {
+      job: 'packages',
+      commands: [
+        ['pnpm', '--filter', 'lib', 'test'],
+        ['pnpm', '--filter', 'ui', 'test']
+      ]
+    },
+    { job: 'api', commands: [['pnpm', '--filter', 'api', 'test']] }
+  ]
+
+  assert.deepEqual(selectJobs(jobs, new Set(['ui'])), [
+    { job: 'static', commands: [['pnpm', 'lint']] },
+    { job: 'packages', commands: [['pnpm', '--filter', 'ui', 'test']] }
+  ])
+})
+
 test('인자를 주면 검사를 실행하지 않고 사용법과 함께 2로 끝난다', async () => {
   await assert.rejects(run('node', [script, '--database']), (error) => {
     assert.equal(error.code, 2)
-    assert.match(error.stderr, /Usage: node scripts\/verify\.mjs \[--reuse-pass\]$/mu)
+    assert.match(
+      error.stderr,
+      /Usage: node scripts\/verify\.mjs \[--reuse-pass \| --changed\[=<base>\]\]$/mu
+    )
     assert.doesNotMatch(error.stdout, /\[verify\]/u)
 
     return true
@@ -268,4 +338,85 @@ test('검사 중에 작업 트리가 바뀌면 통과로 기록하지 않는다'
   verify(jobsWith(), { cwd: repository, reusePass: true })
 
   assert.equal(await ranCount(), 1)
+})
+
+async function createChangedRepository(t) {
+  const { repository, git, ranCount } = await createVerifyRepository(t)
+  const trace = join(dirname(repository), 'trace')
+  const workspaceStep = (name) => ['pnpm', '--filter', name, trace, name, '0']
+  const libStep = workspaceStep('lib')
+  const webStep = workspaceStep('web')
+  const apiStep = workspaceStep('api')
+  const jobs = [
+    { job: 'static', commands: [['pnpm', trace, 'lint', '0']] },
+    { job: 'packages', commands: [libStep] },
+    { job: 'web', commands: [webStep] },
+    { job: 'api', commands: [apiStep] }
+  ]
+  const ran = async () => (await readFile(trace, 'utf8')).trim().split('\n')
+
+  for (const [path, manifest] of [
+    ['packages/lib', { name: 'lib' }],
+    ['apps/web', { name: 'web', dependencies: { lib: 'workspace:*' } }],
+    ['apps/api', { name: 'api' }]
+  ]) {
+    await mkdir(join(repository, path), { recursive: true })
+    await writeFile(join(repository, path, 'package.json'), JSON.stringify(manifest))
+    await writeFile(join(repository, path, 'index.mjs'), 'export const value = 1\n')
+  }
+
+  git('add', '-A')
+  git('commit', '-q', '-m', 'workspaces')
+  git('switch', '-q', '-c', 'work')
+
+  useEnv(t, 'npm_execpath', join(dirname(stepScript), 'pnpm.mjs'))
+
+  return { repository, git, jobs, ran, ranCount }
+}
+
+test('--changed는 base 이후 바뀐 workspace와 그것에 기대는 workspace의 job만 실행한다', async (t) => {
+  const { repository, git, jobs, ran } = await createChangedRepository(t)
+  await writeFile(join(repository, 'packages/lib/index.mjs'), 'export const value = 2\n')
+  git('commit', '-q', '-am', 'lib')
+
+  assert.equal(verifyChanged(jobs, { cwd: repository, base: 'main' }), 0)
+  assert.deepEqual(await ran(), ['lint', 'lib', 'web'])
+})
+
+test('--changed는 base 이후 workspace 밖 파일이 바뀌었으면 모든 job을 실행한다', async (t) => {
+  const { repository, git, jobs, ran } = await createChangedRepository(t)
+  await writeFile(join(repository, 'apps/api/index.mjs'), 'export const value = 2\n')
+  await writeFile(join(repository, 'app.mjs'), 'export const value = 2\n')
+  git('commit', '-q', '-am', 'root')
+
+  assert.equal(verifyChanged(jobs, { cwd: repository, base: 'main' }), 0)
+  assert.deepEqual(await ran(), ['lint', 'lib', 'web', 'api'])
+})
+
+test('--changed로 통과해도 통과를 기록하지 않아 reusePass가 다시 검사한다', async (t) => {
+  const { repository, git, jobs, ranCount } = await createChangedRepository(t)
+  await writeFile(join(repository, 'apps/api/index.mjs'), 'export const value = 2\n')
+  git('commit', '-q', '-am', 'api')
+
+  verifyChanged(jobs, { cwd: repository, base: 'main' })
+  verify(jobs, { cwd: repository, reusePass: true })
+
+  assert.equal(await ranCount(), 2 + jobs.length)
+})
+
+test('--changed는 커밋하지 않은 새 파일의 workspace도 실행한다', async (t) => {
+  const { repository, jobs, ran } = await createChangedRepository(t)
+  await writeFile(join(repository, 'apps/api/new.mjs'), 'export const next = 1\n')
+
+  assert.equal(verifyChanged(jobs, { cwd: repository, base: 'main' }), 0)
+  assert.deepEqual(await ran(), ['lint', 'api'])
+})
+
+test('--changed는 다른 workspace로 옮긴 파일의 옛 workspace도 실행한다', async (t) => {
+  const { repository, git, jobs, ran } = await createChangedRepository(t)
+  git('mv', 'apps/web/index.mjs', 'apps/api/moved.mjs')
+  git('commit', '-q', '-m', 'move')
+
+  assert.equal(verifyChanged(jobs, { cwd: repository, base: 'main' }), 0)
+  assert.deepEqual(await ran(), ['lint', 'web', 'api'])
 })
