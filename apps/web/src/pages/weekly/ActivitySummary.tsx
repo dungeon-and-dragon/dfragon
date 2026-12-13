@@ -27,7 +27,7 @@ function DetailRow({
   value: string
 }): React.JSX.Element {
   return (
-    <div className="flex justify-between gap-4 py-1 text-xs">
+    <div className="tooltip-card-row">
       <span className={labelTone}>{label}</span>
       <span className="num text-fg-muted">{value}</span>
     </div>
@@ -52,7 +52,7 @@ function SummaryStat({
         </b>
       </Tooltip.Trigger>
       <Tooltip.Popup side="bottom" align="start" sideOffset={8}>
-        <div className="flex min-w-[200px] flex-col text-fg">{children}</div>
+        <div className="tooltip-card tooltip-card-section min-w-[200px] pb-2">{children}</div>
       </Tooltip.Popup>
     </Tooltip.Root>
   )
@@ -107,11 +107,9 @@ function RarityGroup({
 }): React.JSX.Element {
   return (
     <>
-      <div className="label flex justify-between gap-4 pt-2 pb-1">
+      <div className="tooltip-card-label pt-1">
         {title}
-        <span className="num text-fg-muted normal-case">
-          {numberFormat.format(rarityTotal(counts))}
-        </span>
+        <span className="num">{numberFormat.format(rarityTotal(counts))}</span>
       </div>
       <RarityRows counts={counts} />
     </>
@@ -131,7 +129,7 @@ function SplitItemRows({
   return (
     <>
       {hasItems && <RarityGroup title="장비" counts={items} />}
-      {hasItems && hasOaths && <div className="mt-1 border-t border-line" />}
+      {hasItems && hasOaths && <div className="-mx-2 my-1 border-t border-line-tooltip" />}
       {hasOaths && <RarityGroup title="서약" counts={oaths} />}
     </>
   )
@@ -156,7 +154,7 @@ function TargetRows({
 
   return (
     <>
-      <div className="label pt-2 pb-1">{title}</div>
+      <div className="tooltip-card-label pt-1">{title}</div>
       {targets.toReversed().map((target) => (
         <DetailRow
           key={target.target}
@@ -205,7 +203,7 @@ export function ActivitySummary({
           targets={enhancement.reinforce}
           labelTone={enhancementTextClasses.enhance}
         />
-        {hasTargets && <div className="mt-1 border-t border-line" />}
+        {hasTargets && <div className="-mx-2 my-1 border-t border-line-tooltip" />}
         <DetailRow
           label="10증폭 미만"
           value={`${numberFormat.format(enhancement.amplifyBelow10)}회`}

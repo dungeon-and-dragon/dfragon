@@ -151,8 +151,8 @@ function SamePerformanceItems({ others }: { others: readonly LabItem[] }): React
   }
 
   return (
-    <div className="w-[280px] not-first:mt-2 not-first:border-t not-first:border-line not-first:pt-2">
-      <p className="m-0 mb-1 text-fg-muted">동일한 성능의 아이템</p>
+    <div className="tooltip-card-section not-first:border-t not-first:border-line-tooltip">
+      <p className="tooltip-card-label m-0">동일한 성능의 아이템</p>
       <ul className="m-0 grid list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 p-0">
         {others.map((other) => {
           const rarity = itemRarityOfGrade(other.itemRarity)
@@ -211,7 +211,7 @@ function LabItemName({
       <Tooltip.Root>
         <Tooltip.Trigger delay={0} closeDelay={0} render={name} />
         <Tooltip.Popup side="right" align="start" sideOffset={8}>
-          <div className="tooltip-item">{footer}</div>
+          <div className="tooltip-card tooltip-item">{footer}</div>
         </Tooltip.Popup>
       </Tooltip.Root>
     )
@@ -236,8 +236,6 @@ function LabItemName({
 
 // 재화는 Neople 아이템 정보가 없어 운영 화면에서 넣은 이름과 설명을 아이템 정보 tooltip과 같은 모양의 상자로 보인다.
 function CurrencyTooltip({ cost }: { cost: LabCurrencyCost }): React.JSX.Element {
-  const icon = <img src={cost.iconUrl} alt="" className="size-[24px]" />
-
   return (
     <Tooltip.Root>
       <Tooltip.Trigger
@@ -246,18 +244,14 @@ function CurrencyTooltip({ cost }: { cost: LabCurrencyCost }): React.JSX.Element
         render={<img src={cost.iconUrl} alt={cost.currencyName} className="size-[24px]" />}
       />
       <Tooltip.Popup side="left" align="start" sideOffset={8}>
-        <div className="tooltip-item">
-          <div className="flex max-w-[280px] flex-col gap-2 text-fg">
-            <div className="flex items-center gap-2">
-              {icon}
-              <b className="min-w-0 grow text-sm">{cost.currencyName}</b>
-            </div>
-            {cost.description !== null && (
-              <p className="m-0 border-t border-line pt-2 whitespace-pre-line">
-                {cost.description}
-              </p>
-            )}
+        <div className="tooltip-card tooltip-item">
+          <div className="tooltip-card-head item-card-head">
+            <img src={cost.iconUrl} alt="" className="size-[24px]" />
+            <b className="item-card-name">{cost.currencyName}</b>
           </div>
+          {cost.description !== null && (
+            <p className="tooltip-card-section whitespace-pre-line">{cost.description}</p>
+          )}
         </div>
       </Tooltip.Popup>
     </Tooltip.Root>

@@ -15,15 +15,14 @@ const MAX_ENHANCEMENT_ROWS = 8
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
-const ROW = 'flex py-1 text-xs'
-const SPREAD_ROW = `${ROW} justify-between gap-4`
+const ROW = 'tooltip-card-row'
 const TEXT = 'min-w-0 overflow-hidden text-ellipsis'
 const COUNT = 'num text-fg-muted'
 
 type NameCount = AdventureActivityDay['raids'][number]
 
 function Group({ title }: { title: string }): React.JSX.Element {
-  return <div className="label flex justify-between gap-4 pt-2 pb-1">{title}</div>
+  return <div className="tooltip-card-label pt-1">{title}</div>
 }
 
 function ClearGroup({
@@ -41,7 +40,7 @@ function ClearGroup({
     <>
       <Group title={title} />
       {counts.map((clear) => (
-        <div key={clear.name} className={SPREAD_ROW}>
+        <div key={clear.name} className={ROW}>
           <span className={TEXT}>{clear.name}</span>
           <span className={COUNT}>{formatClearCount(clear)}</span>
         </div>
@@ -69,7 +68,7 @@ function ItemRow({ row }: { row: DayItemRow }): React.JSX.Element {
   }
 
   return (
-    <div className={SPREAD_ROW}>
+    <div className={ROW}>
       <span className={`${TEXT} ${rarityTextOfName(row.rarity) ?? ''}`}>{row.rarity}</span>
       <span className={COUNT}>{numberFormat.format(row.count)}개</span>
     </div>
@@ -136,9 +135,7 @@ function EnhancementGroup({
           <EnhancementResult {...enhancement} />
         </TimelineRow>
       ))}
-      {rest > 0 && (
-        <div className={`${SPREAD_ROW} text-fg-muted`}>외 {numberFormat.format(rest)}회</div>
-      )}
+      {rest > 0 && <div className={`${ROW} text-fg-muted`}>외 {numberFormat.format(rest)}회</div>}
     </>
   )
 }
@@ -195,24 +192,22 @@ export function ActivityDayDetail({
   hasOaths: boolean
 }): React.JSX.Element {
   return (
-    <div className="flex w-[256px] flex-col text-fg">
-      <div className="mb-1 flex justify-between gap-4 border-b border-line pb-2 text-xs text-fg-muted">
-        <span className="text-fg">{formatActivityDate(date)}</span>
-      </div>
-      {seasonDays.status === 'loading' && (
-        <span aria-hidden="true" className="skeleton my-1 h-12" />
-      )}
+    <div className="tooltip-card flex w-[256px] flex-col">
+      <div className="tooltip-card-head">{formatActivityDate(date)}</div>
+      {seasonDays.status === 'loading' && <span aria-hidden="true" className="skeleton m-2 h-12" />}
       {seasonDays.status === 'error' && (
         <p role="alert" className="state state-error">
           {seasonDays.message}
         </p>
       )}
       {seasonDays.status === 'success' && (
-        <DayRecords
-          day={seasonDays.value.find((day) => day.date === date)}
-          kind={kind}
-          hasOaths={hasOaths}
-        />
+        <div className="tooltip-card-section pb-2">
+          <DayRecords
+            day={seasonDays.value.find((day) => day.date === date)}
+            kind={kind}
+            hasOaths={hasOaths}
+          />
+        </div>
       )}
     </div>
   )

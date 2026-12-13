@@ -33,7 +33,7 @@ const ROWS = 'grid grid-cols-[auto_auto] items-center gap-x-6 gap-y-1'
 const TOP_LEVEL_ROWS = 'grid grid-cols-[auto_auto] items-center gap-x-6'
 const LABEL = 'text-fg-muted'
 const VALUE = 'text-right num'
-const HEADING = 'mt-1 text-2xs text-fg-subtle'
+const SECTION = 'tooltip-card-section flex flex-col gap-1'
 
 function formatRate(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`
@@ -56,8 +56,8 @@ function UpgradeRows({
   marks: SkillMarks
 }): React.JSX.Element {
   return (
-    <>
-      <span className={HEADING}>{UPGRADE_LABELS[kind]}</span>
+    <span className={SECTION}>
+      <span className="tooltip-card-label">{UPGRADE_LABELS[kind]}</span>
       <span className={ROWS}>
         {UPGRADE_TYPES.map((type, index) => (
           <Fragment key={type}>
@@ -73,7 +73,7 @@ function UpgradeRows({
           </Fragment>
         ))}
       </span>
-    </>
+    </span>
   )
 }
 
@@ -97,8 +97,8 @@ function LevelDistribution({ levels }: { levels: SkillLevelDistribution }): Reac
   const lastLevel = rates.length
 
   return (
-    <>
-      <span className={HEADING}>레벨</span>
+    <span className={SECTION}>
+      <span className="tooltip-card-label">레벨</span>
       <span aria-hidden="true" className="flex h-[40px] items-end">
         {rates.map(({ level, rate }) => {
           const step = skillLevelStepOf(rate)
@@ -131,7 +131,7 @@ function LevelDistribution({ levels }: { levels: SkillLevelDistribution }): Reac
           </Fragment>
         ))}
       </span>
-    </>
+    </span>
   )
 }
 
@@ -160,12 +160,13 @@ export function SkillAdoptionTooltip({
   const { levels, evolution, enhancement } = adoption
 
   return (
-    // 시안의 Tooltip은 위아래 8px이라 공통 Tooltip 틀(4px)에 4px을 더한다. 최소 폭 200px에서 좌우 여백 24px을 뺀 176px이다.
-    <span className="flex min-w-[176px] flex-col gap-1 py-1 text-xs">
-      <span className="text-sm font-semibold">{name}</span>
-      <span className={ROWS}>
-        <span className={LABEL}>채택률</span>
-        <span className={VALUE}>{formatRate(adoption.adoption)}</span>
+    <span className="tooltip-card flex min-w-[200px] flex-col">
+      <span className="tooltip-card-head">{name}</span>
+      <span className="tooltip-card-fields">
+        <span className="block">
+          <span className="block text-2xs text-fg-muted">채택률</span>
+          <span className="num block text-xl font-bold">{formatRate(adoption.adoption)}</span>
+        </span>
       </span>
       {levels !== null && <LevelDistribution levels={levels} />}
       {evolution !== null && (
@@ -184,7 +185,7 @@ export function SkillAdoptionTooltip({
           marks={marks}
         />
       )}
-      <span className="mt-1 flex justify-between gap-4 border-t border-line pt-2 text-2xs text-fg-subtle tabular-nums">
+      <span className="tooltip-card-foot tabular-nums">
         <span>{sampleText(adoption.sampleSize, role)}</span>
         {adoption.computedAt !== null && (
           <span>{formatSeoulDateTime(adoption.computedAt, now)}</span>

@@ -17,9 +17,9 @@ export const NO_HOVER: Hover = { key: null, open: false }
 
 // 처음에는 숨겨 두고, useChartTooltipSlide의 GSAP이 inline style의 visibility, opacity로 보이고 숨긴다.
 export const TOOLTIP_CLASS =
-  'pointer-events-none invisible absolute left-0 z-raised flex flex-col items-start rounded-control border border-line-strong bg-surface px-2 py-[5px] whitespace-nowrap opacity-0 shadow-popover'
-export const TOOLTIP_TITLE_CLASS = 'text-xs text-fg-subtle'
-export const TOOLTIP_COUNT_CLASS = 'num text-xs font-semibold'
+  'tooltip-card pointer-events-none invisible absolute left-0 z-raised flex flex-col items-stretch whitespace-nowrap opacity-0 shadow-popover'
+export const TOOLTIP_TITLE_CLASS = 'tooltip-card-head text-xs'
+export const TOOLTIP_COUNT_CLASS = 'tooltip-card-section num text-xs font-semibold'
 // 앞뒤 값이 없는 칸 하나짜리 선은 길이가 0이라 선 끝이 butt이면 그려지지 않는다.
 export const LINE_CLASS = 'fill-none stroke-[1.5] [stroke-linecap:square] [stroke-linejoin:miter]'
 // 네모난 선 끝이 조각마다 1.5px을 더해, 화면에는 3px 조각과 3px 간격으로 보인다.
