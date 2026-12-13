@@ -1,10 +1,10 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 export type ItemDetailStatus = Readonly<{ name: string; value: string }>
 
 export type ItemDetailCardOption = Readonly<{
   name: string
-  values: readonly string[]
+  value: string
   emphasized: boolean
 }>
 
@@ -32,7 +32,6 @@ export type ItemDetailCardProps = Readonly<{
 }>
 
 const FAME_STATUS = '모험가 명성'
-const SEPARATOR = '|'
 const integer = new Intl.NumberFormat('ko-KR')
 
 const RARITY_BY_NAME: Readonly<Record<string, string>> = {
@@ -56,29 +55,20 @@ function emphasis(emphasized: boolean): '' | undefined {
 }
 
 function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Element {
-  const stageCount = card.rows[0]?.values.length ?? 0
-  // 이름 열 뒤로 단계 값과 구분자 열을 번갈아 두어 단계마다 값이 세로로 맞는다.
-  const gridTemplateColumns = `max-content repeat(${Math.max(stageCount * 2 - 1, 1)}, max-content)`
-
   return (
     <div className="item-card-section item-card-enchant">
       <p data-card-slots="" className="item-card-slots">
         {card.slots.join(', ')}
       </p>
-      <div className="item-card-options" style={{ gridTemplateColumns }}>
-        {card.rows.map(({ name, values, emphasized }) => (
+      <div className="item-card-options">
+        {card.rows.map(({ name, value, emphasized }) => (
           <div key={name} data-card-option="" className="item-card-option">
             <span data-emphasized={emphasis(emphasized)} className="item-card-option-name">
               {name}
             </span>
-            {values.map((value, index) => (
-              <Fragment key={index}>
-                {index > 0 && <span className="item-card-option-separator">{SEPARATOR}</span>}
-                <span data-emphasized={emphasis(emphasized)} className="item-card-option-value num">
-                  {value}
-                </span>
-              </Fragment>
-            ))}
+            <span data-emphasized={emphasis(emphasized)} className="item-card-option-value num">
+              {value}
+            </span>
           </div>
         ))}
       </div>
