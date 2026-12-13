@@ -103,6 +103,8 @@
   --color-line: light-dark(var(--gray-100), var(--gray-800));
   /* 버튼 테두리, 강한 구분선 */
   --color-line-strong: light-dark(var(--gray-200), var(--gray-700));
+  /* tooltip 카드의 테두리와 칸 사이 선 */
+  --color-line-tooltip: light-dark(var(--gray-350), var(--gray-600));
   /* 입력 칸 테두리 */
   --color-line-input: light-dark(var(--gray-350), var(--gray-500));
   /* 오류 입력 칸 테두리 */

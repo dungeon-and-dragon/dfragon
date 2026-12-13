@@ -15,10 +15,10 @@ export function EvolutionBranchTooltip({
     <Tooltip.Root disableHoverablePopup>
       <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
       <Tooltip.Popup side="bottom" align="end">
-        <span className="flex w-[340px] flex-col gap-2 py-1 text-xs leading-relaxed break-keep whitespace-normal">
-          <b className="font-semibold">{`${EVOLUTION_NUMERALS[branch.type]} ${branch.name}`}</b>
-          <GameText lines={branch.basicExplain} className="text-fg-muted" />
-          <GameText lines={branch.explain} />
+        <span className="tooltip-card flex w-[340px] flex-col leading-relaxed">
+          <b className="tooltip-card-head">{`${EVOLUTION_NUMERALS[branch.type]} ${branch.name}`}</b>
+          <GameText lines={branch.basicExplain} className="tooltip-card-section text-fg-muted" />
+          <GameText lines={branch.explain} className="tooltip-card-section" />
         </span>
       </Tooltip.Popup>
     </Tooltip.Root>

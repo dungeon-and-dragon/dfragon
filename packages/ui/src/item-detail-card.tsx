@@ -54,9 +54,18 @@ function emphasis(emphasized: boolean): '' | undefined {
   return ''
 }
 
+function Field({ name, children }: { name: string; children: ReactNode }): React.JSX.Element {
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
 function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Element {
   return (
-    <div className="item-card-section item-card-enchant">
+    <div className="tooltip-card-section">
       <p data-card-slots="" className="item-card-slots">
         {card.slots.join(', ')}
       </p>
@@ -87,45 +96,56 @@ export function ItemDetailCard({
 
   return (
     <div className="item-card">
-      <div className="item-card-head">
+      <div className="tooltip-card-head item-card-head">
         {icon}
         <b data-rarity={rarity} className="item-card-name">
           {item.name}
         </b>
       </div>
-      <div className="item-card-meta">
+      <dl className="tooltip-card-fields">
         {item.rarity !== null && (
-          <span data-rarity={rarity} className="item-card-rarity">
-            {item.rarity}
-          </span>
+          <Field name="등급">
+            <span data-rarity={rarity} className="item-card-rarity">
+              {item.rarity}
+            </span>
+          </Field>
         )}
-        {item.availableLevel !== null && <span>{`레벨제한 ${item.availableLevel}`}</span>}
-        {item.typeDetail !== null && <span>{item.typeDetail}</span>}
-      </div>
-      {item.fame !== null && (
-        <p className="item-card-section item-card-fame">
-          {`${FAME_STATUS} ${integer.format(item.fame)}`}
-        </p>
-      )}
+        {item.typeDetail !== null && <Field name="종류">{item.typeDetail}</Field>}
+        {item.availableLevel !== null && (
+          <Field name="레벨제한">
+            <span className="num">{item.availableLevel}</span>
+          </Field>
+        )}
+        {item.fame !== null && (
+          <Field name={FAME_STATUS}>
+            <span className="num item-card-fame">{integer.format(item.fame)}</span>
+          </Field>
+        )}
+      </dl>
       {status.length > 0 && (
-        <ul className="item-card-status">
+        <ul className="tooltip-card-section item-card-status">
           {status.map(({ name, value }) => (
-            <li key={name}>{`${name} ${value}`}</li>
+            <li key={name} className="tooltip-card-row">
+              <span>{name}</span>
+              <span className="num shrink-0">{value}</span>
+            </li>
           ))}
         </ul>
       )}
       {card !== null && <CardOptions card={card} />}
       {buffs.length > 0 && (
-        <ul data-buff-lines="" className="item-card-section item-card-status">
+        <ul data-buff-lines="" className="tooltip-card-section item-card-status">
           {buffs.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
       )}
-      {item.explain !== null && (
-        <p className="item-card-section item-card-explain">{item.explain}</p>
+      {(item.explain !== null || item.flavorText !== null) && (
+        <div className="tooltip-card-section">
+          {item.explain !== null && <p className="item-card-explain">{item.explain}</p>}
+          {item.flavorText !== null && <p className="item-card-flavor">{item.flavorText}</p>}
+        </div>
       )}
-      {item.flavorText !== null && <p className="item-card-flavor">{item.flavorText}</p>}
     </div>
   )
 }

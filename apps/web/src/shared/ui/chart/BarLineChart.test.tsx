@@ -129,7 +129,7 @@ describe('BarLineChart', () => {
     }
 
     const rows = () =>
-      [...container.querySelectorAll('[role="group"] > span .text-xs')]
+      [...container.querySelectorAll('[role="group"] > span .tooltip-card-row')]
         .filter((row) => row.querySelector('i') != null)
         .map((row) => [...row.querySelectorAll('span')].map((cell) => cell.textContent))
 

@@ -56,18 +56,18 @@ export function SkillRateReceipt({
     attacks.length <= LISTED_ATTACKS && (attacks.length > 1 || attacks[0]?.hits !== 1)
 
   return (
-    <div className="tooltip-receipt text-xs break-keep whitespace-normal text-fg">
-      <header className="flex items-baseline justify-between gap-3 bg-signal px-2 py-1 text-on-signal">
-        <span className="min-w-0 text-sm font-semibold">{row.name}</span>
-        <span className="num shrink-0 text-sm leading-none">{`Lv ${row.level}`}</span>
+    <div className="tooltip-card tooltip-receipt">
+      <header className="tooltip-card-head">
+        <span>{row.name}</span>
+        <span className="tooltip-card-head-value">{`Lv ${row.level}`}</span>
       </header>
       <div className="flex">
-        <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center border-r border-signal bg-surface">
+        <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center border-r border-line-tooltip bg-surface">
           <div className="scale-200 [image-rendering:pixelated]">
             <SkillSprite icon={icon} />
           </div>
         </div>
-        <dl className="m-0 grid min-w-0 grow grid-cols-2 gap-px bg-line">
+        <dl className="tooltip-card-fields min-w-0 grow grid-flow-row grid-cols-2">
           {row.perCooldown !== null && (
             <Field name="퍼쿨" value={integer.format(row.perCooldown)} main />
           )}
@@ -111,7 +111,7 @@ export function SkillRateReceipt({
       </Section>
       {cooldown !== null && <CooldownLines cooldown={cooldown} />}
       {row.perCooldown !== null && cooldown !== null && cooldown.divisor !== null && (
-        <footer className="border-t border-signal px-2 py-1">
+        <footer className="border-t border-line-tooltip px-2 py-1 text-xs text-fg">
           {quotientsOf(row.coefficient, attacks, cooldown, cooldown.divisor).map(
             (quotient, index) => (
               <div key={index} className="tooltip-receipt-code">
@@ -189,9 +189,9 @@ function Field({
   wide?: boolean
 }): React.JSX.Element {
   return (
-    <div className={`bg-canvas px-2 py-1 ${wide ? 'col-span-2' : ''}`}>
-      <dt className="text-2xs text-fg-muted">{name}</dt>
-      <dd className={`num m-0 ${main ? 'text-xl font-bold' : ''}`}>{value}</dd>
+    <div data-wide={wide ? '' : undefined}>
+      <dt>{name}</dt>
+      <dd className={`num ${main ? 'text-xl font-bold' : ''}`}>{value}</dd>
     </div>
   )
 }
@@ -204,8 +204,8 @@ function Section({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <section className="border-t border-signal px-2">
-      <div className="py-px text-2xs text-fg-muted">{title}</div>
+    <section className="tooltip-card-section border-t border-line-tooltip">
+      <div className="tooltip-card-label">{title}</div>
       {children}
     </section>
   )
@@ -215,7 +215,7 @@ type LineProps = { name: string; change?: string; value: string }
 
 function Line(props: LineProps): React.JSX.Element {
   return (
-    <div className="flex items-baseline gap-2 border-t border-line py-px">
+    <div className="tooltip-card-row justify-start gap-2">
       <LineCells {...props} />
     </div>
   )
@@ -223,7 +223,7 @@ function Line(props: LineProps): React.JSX.Element {
 
 function Total(props: LineProps): React.JSX.Element {
   return (
-    <div className="flex items-baseline gap-2 -mx-2 bg-surface px-2 py-1 font-bold">
+    <div className="tooltip-card-row tooltip-card-total justify-start gap-2">
       <LineCells {...props} />
     </div>
   )
