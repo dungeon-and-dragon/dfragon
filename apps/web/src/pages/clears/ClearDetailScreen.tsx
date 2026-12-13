@@ -254,13 +254,18 @@ function ContentHead({
       )}
       {week !== undefined && (
         <dl className="ml-auto flex gap-6">
-          <Figure label="클리어 캐릭터" value={countShareText(week.cleared, week.population)} />
+          <Figure
+            label="클리어 캐릭터"
+            value={integer.format(week.cleared)}
+            share={shareOf(week.cleared, week.population)}
+          />
           <Figure
             label="클리어 모험단"
-            value={
+            value={clearedAdventures !== null ? integer.format(clearedAdventures) : '—'}
+            share={
               clearedAdventures !== null
-                ? countShareText(clearedAdventures, week.adventurePopulation)
-                : '—'
+                ? shareOf(clearedAdventures, week.adventurePopulation)
+                : undefined
             }
           />
           {change !== null && (
@@ -282,28 +287,35 @@ function ContentHead({
   )
 }
 
-// 수집이 모험단 분모를 세기 전에 저장한 주는 비율 없이 수만 보인다.
-function countShareText(count: number, total: number | null): string {
+// 수집이 모험단 분모를 세기 전에 저장한 주는 비율을 보이지 않는다.
+function shareOf(count: number, total: number | null): string | undefined {
   if (total === null) {
-    return integer.format(count)
+    return undefined
   }
 
-  return `${integer.format(count)}(${shareText(count, total)})`
+  return shareText(count, total)
 }
 
 function Figure({
   label,
   value,
+  share,
   tone
 }: Readonly<{
   label: string
   value: string
+  share?: string | undefined
   tone?: 'up' | 'down'
 }>): React.JSX.Element {
   return (
     <div className="stat">
       <dt className="stat-label">{label}</dt>
-      <dd className={`stat-value ${tone !== undefined ? TONE_CLASSES[tone] : ''}`}>{value}</dd>
+      <dd className={`stat-value ${tone !== undefined ? TONE_CLASSES[tone] : ''}`}>
+        {value}
+        {share !== undefined && (
+          <span className="text-sm font-medium text-fg-subtle"> {share}</span>
+        )}
+      </dd>
     </div>
   )
 }
