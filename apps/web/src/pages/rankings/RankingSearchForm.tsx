@@ -70,7 +70,7 @@ export function RankingSearchForm({
   const range = searchRangeOf(fromText, toText)
   const pending = range !== null ? { ...draft, ...criterionFilterOf(sort, range) } : draft
   const choices = setChoicesOf(stats, catalog, draft)
-  const itemChoices = itemChoicesOf(itemStats, jobId === undefined)
+  const itemChoices = itemChoicesOf(itemStats, jobId !== undefined)
 
   function changeSets(sets: FameRankingSetFilter): void {
     const { equipmentSetId: _equipment, oathSetId: _oath, oathSetOption: _option, ...rest } = draft

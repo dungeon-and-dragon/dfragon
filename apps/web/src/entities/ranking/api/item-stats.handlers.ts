@@ -1,6 +1,6 @@
 import { delay, HttpResponse, http } from 'msw'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
-import { storyItemStats } from './item-stats.fixture'
+import { storyItemStats, storySwordmanItemStats } from './item-stats.fixture'
 
 export const ITEM_STATS_URL = `${API_BASE_URL}/stats/items`
 
@@ -11,6 +11,11 @@ export const itemStatsHandlers = {
 
       return HttpResponse.json(storyItemStats(computedAt))
     }),
+  swordmanWeapons: http.get(ITEM_STATS_URL, () => {
+    const computedAt = new Date().toISOString()
+
+    return HttpResponse.json(storySwordmanItemStats(computedAt))
+  }),
   empty: http.get(ITEM_STATS_URL, () =>
     HttpResponse.json({ computedAt: null, sampleSize: 0, slots: [], oathUpgrades: [] })
   ),

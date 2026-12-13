@@ -169,3 +169,36 @@ export function storyItemStats(computedAt: string): ItemStats {
     oathUpgrades
   }
 }
+
+// 귀검사(남)가 끼는 종류의 무기로만 채운 통계다. 이름은 게임 데이터 그대로이고 종류는 이름에 든 종류를 따랐다.
+const SWORDMAN_WEAPONS: readonly (readonly [string, string, number])[] = [
+  ['태초의 별 - 광검', '광검', 9.4],
+  ['요도 : 날뛰는 흑혈', '도', 14.8],
+  ['태초의 별 - 대검', '대검', 6.2],
+  ['구속된 공작의 아귀', '둔기', 5.7],
+  ['태초의 별 - 도', '도', 4.1],
+  ['태초의 별 - 둔기', '둔기', 3.3],
+  ['첫 섬광', '도', 2.8],
+  ['태초의 별 - 소검', '소검', 1.9]
+]
+
+export function storySwordmanItemStats(computedAt: string): ItemStats {
+  const stats = storyItemStats(computedAt)
+  const weapons = SWORDMAN_WEAPONS.map(([name, typeDetail, percent], index) => ({
+    itemId: `story-swordman-weapon-${index + 1}`,
+    name,
+    typeDetail,
+    rarity: '태초',
+    level: 115,
+    count: countOf(percent)
+  }))
+  const slots = stats.slots.map((slot) => {
+    if (slot.slotId !== 'WEAPON') {
+      return slot
+    }
+
+    return { ...slot, items: weapons }
+  })
+
+  return { ...stats, slots }
+}
