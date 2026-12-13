@@ -9,7 +9,7 @@ import {
   utimesSync,
   writeFileSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -109,11 +109,22 @@ function describeSkipped(skipped) {
   return ''
 }
 
+// Vitest는 기본으로 코어 수보다 하나 적은 worker를 띄운다. 웹 테스트는 절반만 써도 걸리는 시간이 같고,
+// 여러 worktree에서 verify가 겹쳐도 코어 수를 크게 넘지 않게 절반으로 줄인다.
+// 이 env는 설정의 fileParallelism: false와 maxWorkers보다 앞서므로, 차례로 돌아야 하는 suite는 verify에 넣기 전에 따로 다룬다.
+function commandEnv() {
+  const half = Math.max(1, Math.floor(availableParallelism() / 2))
+  const maxWorkers = process.env.VITEST_MAX_WORKERS ?? String(half)
+
+  return { ...process.env, VITEST_MAX_WORKERS: maxWorkers }
+}
+
 // job끼리 같은 build 산출물을 쓰므로 병렬로 실행하지 않는다.
 export function runJobs(jobs, cwd = repositoryRoot) {
   const startedAt = Date.now()
   const failures = []
   let commandCount = 0
+  const env = commandEnv()
 
   for (const { job, commands } of jobs) {
     for (const [index, [file, ...args]] of commands.entries()) {
@@ -121,7 +132,7 @@ export function runJobs(jobs, cwd = repositoryRoot) {
       console.log(`\n[verify] ${job}: ${command}`)
       commandCount += 1
       const [executable, ...prefix] = executableOf(file)
-      const result = spawnSync(executable, [...prefix, ...args], { cwd, stdio: 'inherit' })
+      const result = spawnSync(executable, [...prefix, ...args], { cwd, env, stdio: 'inherit' })
 
       if (result.status !== 0) {
         const reason = describeFailure(result)
