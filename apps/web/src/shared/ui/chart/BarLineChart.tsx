@@ -56,6 +56,7 @@ const NARROW_WIDTH_CLASS = 'max-sm:min-w-(--narrow-width)'
 type Formats = Readonly<{
   barTick: (value: number) => string
   barValue: (value: number) => string
+  barTotal?: (value: number) => string
   lineTick: (value: number) => string
   lineValue: (value: number) => string
 }>
@@ -191,8 +192,7 @@ function BarLinePlot({
     }
   }
 
-  function rowsAt(index: number): TooltipRow[] {
-    const total = shownBars.reduce((sum, { values }) => sum + Math.max(values[index] ?? 0, 0), 0)
+  function rowsAt(index: number, total: number): TooltipRow[] {
     const barRows = shownBars.map(({ key, name, color, values }) => {
       const count = values[index] ?? 0
       const value = formats.barValue(count)
@@ -212,6 +212,7 @@ function BarLinePlot({
     return [...barRows, lineRow]
   }
 
+  const hoverTotal = hoverIndex >= 0 ? barTotalAt(shownBars, hoverIndex) : 0
   const barLegend = bars.map(({ key, name, color }) => ({
     key,
     name,
@@ -367,7 +368,8 @@ function BarLinePlot({
           <ChartTooltip
             tooltipRef={tooltipRef}
             title={hoverIndex >= 0 ? x[hoverIndex]?.title : undefined}
-            rows={hoverIndex >= 0 ? rowsAt(hoverIndex) : []}
+            titleValue={hoverIndex >= 0 ? formats.barTotal?.(hoverTotal) : undefined}
+            rows={hoverIndex >= 0 ? rowsAt(hoverIndex, hoverTotal) : []}
           />
         </div>
       </div>
@@ -423,10 +425,12 @@ function tickCountOf(plotHeight: number): number {
   return Math.max(2, Math.floor(plotHeight / Y_TICK_SPACING))
 }
 
+function barTotalAt(bars: readonly BarSeries[], index: number): number {
+  return bars.reduce((sum, { values }) => sum + Math.max(values[index] ?? 0, 0), 0)
+}
+
 function orderByTotal(bars: readonly BarSeries[], length: number): number[] {
-  const totals = Array.from({ length }, (_, index) =>
-    bars.reduce((sum, { values }) => sum + Math.max(values[index] ?? 0, 0), 0)
-  )
+  const totals = Array.from({ length }, (_, index) => barTotalAt(bars, index))
 
   return totals
     .map((total, index) => ({ total, index }))

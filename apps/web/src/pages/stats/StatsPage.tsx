@@ -107,6 +107,7 @@ function manText(value: number): string {
 const JOB_FAME_FORMATS = {
   barTick: manText,
   barValue: (value: number) => integer.format(value),
+  barTotal: (value: number) => `총 ${integer.format(value)}명`,
   lineTick: manText,
   lineValue: manText
 }
