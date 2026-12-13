@@ -73,6 +73,18 @@ export const 세트선택: Story = {
   )
 }
 
+export const 무기종류순: Story = {
+  parameters: {
+    msw: [
+      fameRankingHandlers.pages,
+      setStatsHandlers.statsComputedAgo(0),
+      itemStatsHandlers.swordmanWeapons,
+      oathCatalogHandlers.catalog(oathCatalogFixture.setStats)
+    ]
+  },
+  render: () => <Screen initialFilter={{ jobId: RANKING_JOBS[0]!.jobId }} />
+}
+
 export const 아이템선택: Story = {
   parameters: rankingPagesParameters,
   render: () => (

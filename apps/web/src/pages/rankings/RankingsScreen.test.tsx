@@ -1220,24 +1220,30 @@ it('직업을 고르지 않으면 무기를 종류별로 묶고, 종류는 그 �
   )
 })
 
-it('직업을 고르면 무기를 묶지 않고 많이 낀 순으로 둔다', async () => {
+it('직업을 고르면 무기를 종류별로 묶어 게임의 무기 종류 순으로 두고, 묶음 안은 많이 낀 순이며 종류를 모르는 무기는 묶음 없이 맨 끝이다', async () => {
+  const weapon = (itemId: string, typeDetail: string | null, count: number) => ({
+    itemId,
+    name: itemId,
+    typeDetail,
+    rarity: '태초',
+    level: 115,
+    count
+  })
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
-    sampleSize: 20,
+    sampleSize: 40,
     oathUpgrades: [],
     slots: [
       {
         slotId: 'WEAPON',
         items: [
-          {
-            itemId: 'scythe-1',
-            name: '낫1',
-            typeDetail: '낫',
-            rarity: '태초',
-            level: 115,
-            count: 5
-          },
-          { itemId: 'sword-1', name: '도1', typeDetail: '도', rarity: '태초', level: 115, count: 6 }
+          weapon('모름', null, 10),
+          weapon('광검', '광검', 9),
+          weapon('도-적게', '도', 2),
+          weapon('대검', '대검', 8),
+          weapon('도-많이', '도', 7),
+          weapon('소검', '소검', 1),
+          weapon('둔기', '둔기', 3)
         ]
       }
     ]
@@ -1253,8 +1259,13 @@ it('직업을 고르면 무기를 묶지 않고 많이 낀 순으로 둔다', as
   await vi.waitFor(() =>
     expect(weaponOptionGroups()).toEqual([
       [null, '무기 전체'],
-      [null, '도1'],
-      [null, '낫1']
+      ['소검', '소검'],
+      ['도', '도-많이', '도-적게'],
+      ['둔기', '둔기'],
+      ['대검', '대검'],
+      ['광검', '광검'],
+      [SEPARATOR],
+      [null, '모름']
     ])
   )
 })
@@ -1348,9 +1359,8 @@ it('무기 셀렉트는 가장 높은 레벨의 태초 무기만 두고, 접두�
   await vi.waitFor(() =>
     expect(weaponOptionGroups()).toEqual([
       [null, '무기 전체'],
-      [null, '도1'],
-      [null, '낫1'],
-      [null, '도1']
+      ['도', '도1'],
+      ['낫', '낫1', '도1']
     ])
   )
 
