@@ -472,7 +472,7 @@ it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면�
   ])
 })
 
-it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없는 검색 주소로 가서 필터를 처음 상태로 돌린다', async () => {
+it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없는 검색 주소로 가서 필터를 처음 상태로 돌리고 목록을 치운다', async () => {
   server.use(
     http.get(`${SITE_API_URL}/stats/sets`, failure),
     http.get(`${SITE_API_URL}/stats/items`, failure),
@@ -495,11 +495,21 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
 
     return button!
   })
+  await vi.waitFor(() =>
+    expect(container.querySelector('main section[aria-label$="검색 결과"]')).not.toBeNull()
+  )
+  const rankingRequestCount = requestedPaths('/rankings/fame').length
   await act(async () => reset.click())
 
   await vi.waitFor(() => expect(window.location.search).toBe(''))
-  expect(window.location.pathname).toBe('/rankings')
-  expect(reset.disabled).toBe(true)
+  expect(window.location.pathname).toBe('/find')
+  expect(container.querySelector('main section[aria-label$="검색 결과"]')).toBeNull()
+  expect(requestedPaths('/rankings/fame')).toHaveLength(rankingRequestCount)
+  expect(
+    [...container.querySelectorAll<HTMLButtonElement>('main button')]
+      .filter((button) => ['확인', '초기화'].includes(button.textContent ?? ''))
+      .map((button) => button.disabled)
+  ).toEqual([true, true])
   expect(
     [...container.querySelectorAll('main button[data-pressed]')].map((chip) => chip.textContent)
   ).toEqual([])
