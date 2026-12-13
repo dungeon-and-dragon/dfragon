@@ -225,6 +225,32 @@ it('검색 조건 없이 들어오면 목록을 그리지 않고 목록을 받�
   expect(confirmButton().disabled).toBe(true)
 })
 
+it('검색 기준만 고른 주소는 목록을 그리지 않고 받지 않으며, 검색 기준만 바꾼 조건으로는 확인을 막는다', async () => {
+  const onFilterChange = vi.fn()
+  await render(
+    async () => rankingOf(1),
+    { sort: 'equipmentScore' },
+    onFilterChange,
+    itemResponses(itemStatsOf([['weapon-a', 3]]))
+  )
+  // 목록 요청은 아이템 통계 요청과 같은 때 나가므로, 아이템 통계 요청이 닿은 뒤에 목록 요청이 없음을 본다.
+  await vi.waitFor(() => expect(itemStatsQueries).toHaveLength(1))
+
+  expect(listSection()).toBeNull()
+  expect(queries()).toEqual([])
+  expect(confirmButton().disabled).toBe(true)
+  expect(chip('초기화').disabled).toBe(false)
+
+  await pickOption('검색 기준', '버프 점수')
+  expect(confirmButton().disabled).toBe(true)
+  await act(async () => chip(RANKING_JOBS[0].name).click())
+  expect(confirmButton().disabled).toBe(false)
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({ jobId: RANKING_JOBS[0].jobId, sort: 'buffScore' })
+  )
+})
+
 it('쪽마다 20명을 받아 보이고, 이전은 받아 둔 앞 쪽을 다시 받지 않는다', async () => {
   await render(rankingOfTotal(100), LISTED)
 
@@ -1646,12 +1672,42 @@ it('명성 헤더를 누르면 명성 기준으로, 점수 헤더를 누르면 �
     scoreTo: undefined
   })
 
-  await render(async () => rankingOf(1), { sort: 'buffScore', scoreFrom: 240000 }, onFilterChange)
+  await render(
+    async () => rankingOf(1),
+    { jobId: WEAPON_MASTER.jobId, sort: 'buffScore', scoreFrom: 240000 },
+    onFilterChange
+  )
   await act(async () => headingButton('점수').click())
-  expect(onFilterChange).toHaveBeenLastCalledWith({ sort: 'equipmentScore' })
+  expect(onFilterChange).toHaveBeenLastCalledWith({
+    jobId: WEAPON_MASTER.jobId,
+    sort: 'equipmentScore',
+    fameFrom: undefined,
+    fameTo: undefined,
+    scoreFrom: undefined,
+    scoreTo: undefined
+  })
 
   await act(async () => headingButton('명성').click())
-  expect(onFilterChange).toHaveBeenLastCalledWith({ fameFrom: undefined, fameTo: undefined })
+  expect(onFilterChange).toHaveBeenLastCalledWith({
+    jobId: WEAPON_MASTER.jobId,
+    sort: undefined,
+    fameFrom: undefined,
+    fameTo: undefined,
+    scoreFrom: undefined,
+    scoreTo: undefined
+  })
+})
+
+it('범위만으로 검색한 목록에서 다른 기준 헤더를 누르면 조건이 남지 않으므로 기준을 바꾸지 않고 목록을 둔다', async () => {
+  const onFilterChange = vi.fn()
+  await render(async () => rankingOf(1), { fameFrom: 136000 }, onFilterChange)
+
+  await act(async () => headingButton('점수').click())
+  await render(async () => rankingOf(1), { sort: 'buffScore', scoreFrom: 240000 }, onFilterChange)
+  await act(async () => headingButton('명성').click())
+
+  expect(onFilterChange).not.toHaveBeenCalled()
+  expect(listSection()).not.toBeNull()
 })
 
 it('이미 그 기준으로 정렬한 헤더를 누르면 넣어 둔 범위를 그대로 둔다', async () => {
@@ -1706,7 +1762,11 @@ it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값�
 
 it('최저가 최대보다 크면 두 입력을 invalid로 두고 확인과 Enter 검색을 막는다', async () => {
   const onFilterChange = vi.fn()
-  await render(async () => rankingOf(1), { sort: 'buffScore' }, onFilterChange)
+  await render(
+    async () => rankingOf(1),
+    { jobId: WEAPON_MASTER.jobId, sort: 'buffScore' },
+    onFilterChange
+  )
 
   expect(confirmButton().disabled).toBe(false)
   const [from, to] = rangeInputs()

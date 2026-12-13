@@ -4,6 +4,7 @@ export { rankingName } from './lib/ranking-jobs'
 export { rankingSetLines, setChoicesOf, setFilterLabel } from './lib/ranking-sets'
 export {
   hasRankingFilter,
+  hasSearchCondition,
   parseJobStatsSearch,
   parseRankingSearch,
   parseSetStatsSearch,

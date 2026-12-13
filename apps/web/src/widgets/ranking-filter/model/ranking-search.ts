@@ -245,3 +245,8 @@ export function hasRankingFilter(filter: FameRankingFilter): boolean {
     (value) => value !== undefined && !(Array.isArray(value) && value.length === 0)
   )
 }
+
+// 검색 기준(sort)만 고른 조건은 전체 캐릭터를 줄 세울 뿐이라 검색 조건으로 치지 않는다.
+export function hasSearchCondition({ sort: _sort, ...narrowing }: FameRankingFilter): boolean {
+  return hasRankingFilter(narrowing)
+}
