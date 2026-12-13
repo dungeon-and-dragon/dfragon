@@ -416,10 +416,15 @@ function selectOf(label: string): HTMLElement | null {
   return container.querySelector(`aside [role="combobox"][aria-label="${label}"]`)
 }
 
+// 닫힌 Select도 trigger가 focus를 받으면 숨긴 선택지를 미리 그리므로, 연 trigger가 가리키는 목록에서만 찾는다.
 async function openSelect(label: string): Promise<HTMLElement[]> {
-  await act(async () => selectOf(label)!.click())
+  const trigger = selectOf(label)!
 
-  return [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+  await act(async () => trigger.click())
+  const listbox = document.getElementById(trigger.getAttribute('aria-controls') ?? '')
+  expect(listbox, label).not.toBeNull()
+
+  return [...listbox!.querySelectorAll<HTMLElement>('[role="option"]')]
 }
 
 async function pick(label: string, name: string): Promise<void> {
