@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -110,6 +110,53 @@ test('pnpm script로 시작하면 PATH 대신 실행 중인 pnpm으로 pnpm 명�
 
   assert.equal(code, 0)
   assert.deepEqual((await readFile(trace, 'utf8')).trim().split('\n'), ['lint', 'docs'])
+})
+
+async function runEnvJob(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'verify-env-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const trace = join(directory, 'trace')
+  const write = `require('node:fs').writeFileSync(${JSON.stringify(trace)}, process.env.VITEST_MAX_WORKERS)`
+  t.mock.method(console, 'log', () => {})
+  t.mock.method(console, 'error', () => {})
+
+  runJobs([{ job: 'web', commands: [[process.execPath, '-e', write]] }], directory)
+
+  return readFile(trace, 'utf8')
+}
+
+function useEnv(t, name, value) {
+  const previous = process.env[name]
+
+  if (value === undefined) {
+    delete process.env[name]
+  } else {
+    process.env[name] = value
+  }
+
+  t.after(() => {
+    if (previous === undefined) {
+      delete process.env[name]
+    } else {
+      process.env[name] = previous
+    }
+  })
+}
+
+test('VITEST_MAX_WORKERS가 없으면 명령에 1 이상, 코어 수의 절반 이하의 worker 수를 넘긴다', async (t) => {
+  useEnv(t, 'VITEST_MAX_WORKERS', undefined)
+
+  const workers = Number(await runEnvJob(t))
+  const maxWorkers = Math.max(1, availableParallelism() / 2)
+
+  assert.ok(Number.isInteger(workers), String(workers))
+  assert.ok(workers >= 1 && workers <= maxWorkers, String(workers))
+})
+
+test('VITEST_MAX_WORKERS를 직접 주면 그 값을 넘긴다', async (t) => {
+  useEnv(t, 'VITEST_MAX_WORKERS', '3')
+
+  assert.equal(await runEnvJob(t), '3')
 })
 
 test('인자를 주면 검사를 실행하지 않고 사용법과 함께 2로 끝난다', async () => {
