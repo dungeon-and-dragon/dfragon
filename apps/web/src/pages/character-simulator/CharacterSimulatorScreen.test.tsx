@@ -755,7 +755,7 @@ it('선택 버튼의 아이콘에 마우스를 올리면 그 아이템의 정보
   })
 
   await vi.waitFor(() => {
-    expect(document.body.textContent).toContain('레벨제한 115')
+    expect(document.body.textContent).toContain('레벨제한115')
   })
   expect(requestedItemIds).toEqual(['efef96c0ebc3ace0a7aed5bb82b4ff67'])
   expect(pressedSlotItem('칭호 교체')).toBe('프로스트의 전설 플래티넘')

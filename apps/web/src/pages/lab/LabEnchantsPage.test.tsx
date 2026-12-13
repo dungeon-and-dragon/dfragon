@@ -431,7 +431,7 @@ it('itemId가 있는 아이템 이름에 마우스를 올리면 그 아이템 �
 
   await hover(nameOf(enchantTable(), '합성 보주').parentElement!)
 
-  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한 115'))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한115'))
   expect(requestedItemIds).toEqual(['synthetic-orb'])
 })
 
@@ -562,7 +562,7 @@ it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 �
   expect(box.querySelector('img')?.getAttribute('src')).toBe(`/api${iconPath}`)
   expect(name.textContent).toBe('합성 상자')
   expect(name.dataset.rarity).toBe('unique')
-  for (const text of ['유니크', '레벨제한 115', '합성 재료', '모험가 명성 232']) {
+  for (const text of ['유니크', '레벨제한115', '합성 재료', '모험가 명성232']) {
     expect(box.textContent).toContain(text)
   }
   expect(box.querySelector('[data-card-slots]')?.textContent).toBe('무기, 보조장비')
@@ -596,7 +596,7 @@ it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 �
   await vi.waitFor(() => expect(document.querySelector('.tooltip-item')).toBeNull())
   await hover(nameOf(accessoryTable(), '프로스트의 전설').parentElement!)
 
-  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한 115'))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한115'))
   expect(document.querySelector('.tooltip-item [data-card-slots]')).toBeNull()
   expect(document.querySelector('.tooltip-item [data-card-option]')).toBeNull()
 })
@@ -838,7 +838,7 @@ it('같은 묶음의 performanceKey가 같은 카드는 가장 싼 카드 한 �
 
   await hover(nameOf(enchantTable(), '합성 카드 B').parentElement!)
 
-  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한 115'))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한115'))
   expect(samePerformanceLines()).toEqual([
     ['합성 카드 C', '-'],
     ['합성 카드 A', '300']
@@ -884,7 +884,7 @@ it('같은 성능 재화 아이템은 재화 개수가 가장 작은 아이템 �
 
   await hover(nameOf(enchantTable(), '합성 보주 B').parentElement!)
 
-  expect(document.body.textContent).toContain('레벨제한 115')
+  expect(document.body.textContent).toContain('레벨제한115')
   expect(samePerformanceLines()).toEqual([['합성 보주 A', '5']])
 
   const price = document.querySelector('.tooltip-item > div:last-child > ul > li')!

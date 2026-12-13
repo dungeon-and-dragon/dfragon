@@ -255,7 +255,15 @@ function panelText(): string {
 function popupText(): string[] {
   const popup = document.querySelector('[data-base-ui-portal] [data-open][data-base-ui-focusable]')
 
-  return [...(popup?.firstElementChild?.children ?? [])].map((row) => row.textContent ?? '')
+  return [...(popup?.firstElementChild?.children ?? [])]
+    .flatMap((part) => {
+      if (part.classList.contains('tooltip-card-section')) {
+        return [...part.children]
+      }
+
+      return [part]
+    })
+    .map((row) => row.textContent ?? '')
 }
 
 function hover(element: HTMLElement): void {

@@ -777,8 +777,8 @@ it('스킬 창 아이콘에 마우스를 올리면 장비로 오른 레벨의 �
   await hover(trigger)
   await vi.waitFor(() => expect(tooltipText()).toContain('전방에 불길을 일으켜 적을 공격한다.'))
   expect(tooltipText()).toContain('Lv 46')
-  expect(tooltipText()).toContain('기본 쿨타임 20초')
-  expect(tooltipText()).toContain('MP 620')
+  expect(tooltipText()).toContain('기본 쿨타임20초')
+  expect(tooltipText()).toContain('MP620')
   expect(tooltipText()).toContain('불길 공격력 : 5,500%\n폭발 공격력 : 6,500.5%')
   expect(tooltipText()).toContain('불길 크기 : 보통')
 

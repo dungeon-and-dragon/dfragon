@@ -251,6 +251,28 @@ function textsOf(scope: ParentNode, selector: string): string[] {
   return [...scope.querySelectorAll(selector)].map((element) => element.textContent ?? '')
 }
 
+function cardLineText(line: Element): string {
+  if (line.children.length > 0) {
+    return [...line.children].map((cell) => cell.textContent).join(' ')
+  }
+
+  const text = line.textContent ?? ''
+
+  return text
+}
+
+function cardBlocks(box: HTMLElement): string[] {
+  return [...box.querySelector('.item-card')!.children].map((block) => {
+    if (!block.matches('dl, ul')) {
+      const text = block.textContent ?? ''
+
+      return text
+    }
+
+    return [...block.children].map(cardLineText).join(', ')
+  })
+}
+
 const TITLE = { category: 'TITLE', role: 'all' }
 
 describe('실험실 후보 페이지', () => {
@@ -447,21 +469,18 @@ describe('실험실 후보 페이지', () => {
 
     const box = await hoverName('합성 칭호 A')
     const name = box.querySelector<HTMLElement>('b')!
-    const blocks = [...box.querySelector('.item-card')!.children].map(
-      (block) => block.textContent ?? ''
-    )
+    const blocks = cardBlocks(box)
 
     expect(name.textContent).toBe('합성 칭호 A')
     expect(name.dataset.rarity).toBe('rare')
     expect(blocks).toEqual([
       '합성 칭호 A',
-      '레어레벨제한 1칭호',
-      '모험가 명성 1,123',
-      '공격력 증폭 20%힘 100',
-      '1~95레벨 스킬 / Lv +1[버프 강화] 50레벨 액티브 스킬 / Lv +2',
+      '등급 레어, 종류 칭호, 레벨제한 1, 모험가 명성 1,123',
+      '공격력 증폭 20%, 힘 100',
+      '1~95레벨 스킬 / Lv +1, [버프 강화] 50레벨 액티브 스킬 / Lv +2',
       '<합성 왕국>'
     ])
-    expect(box.querySelector('[data-buff-lines]')?.classList).toContain('item-card-section')
+    expect(box.querySelector('[data-buff-lines]')?.classList).toContain('tooltip-card-section')
     expect(textsOf(box, '[data-buff-lines] li')).toEqual([
       '1~95레벨 스킬 / Lv +1',
       '[버프 강화] 50레벨 액티브 스킬 / Lv +2'
@@ -476,11 +495,9 @@ describe('실험실 후보 페이지', () => {
     await openCandidates(api)
 
     const box = await hoverName('합성 칭호 B')
-    const blocks = [...box.querySelector('.item-card')!.children].map(
-      (block) => block.textContent ?? ''
-    )
+    const blocks = cardBlocks(box)
 
-    expect(blocks).toEqual(['합성 칭호 B', '레어', '모험가 명성 100', '힘 10'])
+    expect(blocks).toEqual(['합성 칭호 B', '등급 레어, 모험가 명성 100', '힘 10'])
     expect(box.querySelector('[data-buff-lines]')).toBeNull()
   })
 
