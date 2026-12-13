@@ -1,7 +1,7 @@
-import { Button, Select, TextField, TextFieldInput } from '@dfragon/ui'
-import { type ChangeEvent, type FormEvent, useState } from 'react'
+import { Select, TextField, TextFieldInput } from '@dfragon/ui'
+import type { ChangeEvent, KeyboardEvent } from 'react'
 import type { ScoreSort } from '#entities/ranking'
-import { MAX_RANGE_DIGITS, type SearchRange, searchRangeOf } from './search-range'
+import { MAX_RANGE_DIGITS } from './search-range'
 
 const RANGE_INPUT = 'w-[112px] max-sm:w-[88px]'
 const FAME = 'fame'
@@ -17,14 +17,6 @@ type CriterionValue = (typeof CRITERIA)[number]['value']
 const GROUPED = new Intl.NumberFormat('en-US')
 const NON_DIGIT_PATTERN = /\D/g
 const LEADING_ZEROS_PATTERN = /^0+(?=\d)/
-
-function textOf(bound: number | undefined): string {
-  if (bound === undefined) {
-    return ''
-  }
-
-  return String(bound)
-}
 
 function digitsOf(text: string): string {
   return text
@@ -51,18 +43,23 @@ function sortOf(value: CriterionValue): ScoreSort | undefined {
 
 export function SearchCriterionFilter({
   sort,
-  range,
+  fromText,
+  toText,
+  invalid,
   onSortChange,
-  onRangeChange
+  onFromTextChange,
+  onToTextChange,
+  onSubmit
 }: {
   sort: ScoreSort | undefined
-  range: SearchRange
+  fromText: string
+  toText: string
+  invalid: boolean
   onSortChange: (sort: ScoreSort | undefined) => void
-  onRangeChange: (range: SearchRange) => void
+  onFromTextChange: (text: string) => void
+  onToTextChange: (text: string) => void
+  onSubmit: () => void
 }): React.JSX.Element {
-  const [from, setFrom] = useState(textOf(range.from))
-  const [to, setTo] = useState(textOf(range.to))
-  const next = searchRangeOf(from, to)
   const criterion = CRITERIA.find(({ value }) => value === (sort ?? FAME)) ?? CRITERIA[0]
 
   function handleCriterionChange(value: CriterionValue | null): void {
@@ -74,23 +71,21 @@ export function SearchCriterionFilter({
   }
 
   function handleFromChange(event: ChangeEvent<HTMLInputElement>): void {
-    setFrom(digitsOf(event.target.value))
+    onFromTextChange(digitsOf(event.target.value))
   }
 
   function handleToChange(event: ChangeEvent<HTMLInputElement>): void {
-    setTo(digitsOf(event.target.value))
+    onToTextChange(digitsOf(event.target.value))
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault()
-
-    if (next !== null) {
-      onRangeChange(next)
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      onSubmit()
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Select.Root value={criterion.value} onValueChange={handleCriterionChange} items={CRITERIA}>
         <Select.Trigger size="sm" aria-label={LABEL}>
           <Select.Value />
@@ -105,32 +100,31 @@ export function SearchCriterionFilter({
       </Select.Root>
       <div className="flex items-center gap-2">
         <div className={RANGE_INPUT}>
-          <TextField size="sm" invalid={next === null}>
+          <TextField size="sm" invalid={invalid}>
             <TextFieldInput
               aria-label={`최저 ${criterion.label}`}
               inputMode="numeric"
               autoComplete="off"
-              value={groupedOf(from)}
+              value={groupedOf(fromText)}
               onChange={handleFromChange}
+              onKeyDown={handleKeyDown}
             />
           </TextField>
         </div>
         <span className="text-fg-muted">~</span>
         <div className={RANGE_INPUT}>
-          <TextField size="sm" invalid={next === null}>
+          <TextField size="sm" invalid={invalid}>
             <TextFieldInput
               aria-label={`최대 ${criterion.label}`}
               inputMode="numeric"
               autoComplete="off"
-              value={groupedOf(to)}
+              value={groupedOf(toText)}
               onChange={handleToChange}
+              onKeyDown={handleKeyDown}
             />
           </TextField>
         </div>
       </div>
-      <Button type="submit" variant="secondary" size="sm" disabled={next === null}>
-        적용
-      </Button>
-    </form>
+    </div>
   )
 }

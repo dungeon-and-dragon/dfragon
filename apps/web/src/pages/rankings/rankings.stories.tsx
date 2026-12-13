@@ -50,7 +50,7 @@ function Screen({ initialFilter = {} }: { initialFilter?: FameRankingFilter }): 
   )
 }
 
-export const 전체: Story = {
+export const 첫화면: Story = {
   parameters: rankingPagesParameters,
   render: () => <Screen />
 }
@@ -92,12 +92,12 @@ export const 거른결과없음: Story = {
 
 export const 받는중: Story = {
   parameters: { msw: [fameRankingHandlers.loading, ...pendingSetHandlers] },
-  render: () => <Screen />
+  render: () => <Screen initialFilter={{ jobId: RANKING_JOBS[0]!.jobId }} />
 }
 
 export const 받지못함: Story = {
   parameters: { msw: [fameRankingHandlers.failure, ...pendingSetHandlers] },
-  render: () => <Screen />
+  render: () => <Screen initialFilter={{ jobId: RANKING_JOBS[0]!.jobId }} />
 }
 
 const WEAPON_MASTER_FILTER: FameRankingFilter = {
