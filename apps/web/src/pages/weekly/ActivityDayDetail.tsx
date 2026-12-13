@@ -16,7 +16,7 @@ const MAX_ENHANCEMENT_ROWS = 8
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
 const ROW = 'tooltip-card-row'
-const TEXT = 'min-w-0 overflow-hidden text-ellipsis'
+const TEXT = 'min-w-0 truncate'
 const COUNT = 'num text-fg-muted'
 
 type NameCount = AdventureActivityDay['raids'][number]

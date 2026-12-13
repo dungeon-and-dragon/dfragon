@@ -246,7 +246,7 @@ function CurrencyTooltip({ cost }: { cost: LabCurrencyCost }): React.JSX.Element
       <Tooltip.Popup side="left" align="start" sideOffset={8}>
         <div className="tooltip-card tooltip-item">
           <div className="tooltip-card-head item-card-head">
-            <img src={cost.iconUrl} alt="" className="size-[24px]" />
+            <img src={cost.iconUrl} alt="" className="size-[24px] shrink-0" />
             <b className="item-card-name">{cost.currencyName}</b>
           </div>
           {cost.description !== null && (
