@@ -171,7 +171,7 @@ it('랭킹 loader는 주소의 필터로 첫 쪽을 서버에서 받아 캐시�
   const { fameRankingHandlers } = await import('#entities/ranking/api/fame-ranking.handlers')
   const { fameRankingFixture } = await import('#entities/ranking/api/fame-ranking.fixture')
   const { fameRankingQuery } = await import('#entities/ranking')
-  const { Route } = await import('./routes/rankings')
+  const { Route } = await import('./routes/find')
   const loader = Route.options.loader as Loader
   const { queryKey } = fameRankingQuery({ jobId: 'job-1', role: 'buffer' })
 

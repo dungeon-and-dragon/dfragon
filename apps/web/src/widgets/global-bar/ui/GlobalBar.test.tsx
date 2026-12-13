@@ -90,7 +90,7 @@ function underline(): { left: string; width: string; visibility: string } {
 }
 
 it('지금 항목이 바뀌면 메뉴의 밑줄 하나가 새 항목 아래로 옮겨진다', async () => {
-  await render('/rankings')
+  await render('/find')
 
   expect(underlines()).toHaveLength(1)
   expect(underline()).toEqual({ left: '0px', width: '70px', visibility: 'visible' })
@@ -134,16 +134,16 @@ it('메인 화면에서는 검색창과 메뉴 밑줄을 숨기고, 다른 화�
   ])
   expect(underline().visibility).toBe('hidden')
 
-  await act(async () => router.navigate({ to: '/rankings' }))
+  await act(async () => router.navigate({ to: '/find' }))
 
   expect(container.querySelector('form[role="search"]')).not.toBeNull()
 })
 
 it('통계는 직업 통계 주소로, 메뉴 끝의 장비 시뮬레이터는 시뮬레이터 검색 주소로, 실험실은 마법부여 주소로 가고, 메뉴에 즐겨찾기 항목은 없다', async () => {
-  await render('/rankings')
+  await render('/find')
 
   expect(menuLinks().map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-    ['검색', '/rankings'],
+    ['검색', '/find'],
     ['통계', '/stats/jobs'],
     ['모험단', '/adventures'],
     ['장비 시뮬레이터', '/simulator'],

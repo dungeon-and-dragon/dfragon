@@ -31,7 +31,7 @@ export function rankingSearchOf(link: Element | null | undefined): Record<string
   }
 
   const url = new URL(href, 'https://site.test')
-  expect(url.pathname).toBe('/rankings')
+  expect(url.pathname).toBe('/find')
 
   return Object.fromEntries(url.searchParams)
 }
