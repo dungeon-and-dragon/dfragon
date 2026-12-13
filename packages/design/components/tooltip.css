@@ -40,16 +40,12 @@
   transition: opacity var(--duration-hover) var(--ease-standard);
 }
 
-.tooltip-card-head {
-  color-scheme: dark;
-}
-
-:root[data-color-mode='dark'] :is(.tooltip, .tooltip-card-head) {
+:root[data-color-mode='dark'] .tooltip {
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-color-mode='light']) :is(.tooltip, .tooltip-card-head) {
+  :root:not([data-color-mode='light']) .tooltip {
     color-scheme: light;
   }
 }
@@ -63,8 +59,8 @@
 }
 
 /*
- * <div class="tooltip"><div class="tooltip-card">…</div></div>. 여권의 신원 면처럼 회색 선으로 칸을 나눈 카드다.
- * 헤더만 반전 색 모드로 그리고, 본문은 헤더와 테두리가 화면 바탕에 묻히지 않게 화면의 색 모드를 따른다.
+ * <div class="tooltip"><div class="tooltip-card">…</div></div>. 회색 테두리 안에 헤더와 칸을 옅은 점선으로 나눈 카드다.
+ * 헤더와 본문 모두 화면의 색 모드를 따른다.
  * 차트 tooltip처럼 공용 Tooltip 밖에서도 같은 카드를 쓴다.
  */
 :root .tooltip:has(> :is(.tooltip-card, .tooltip-portrait)) {
@@ -112,33 +108,30 @@
   font-weight: var(--font-weight-normal);
 }
 
-/* 이름표 아래 칸. 칸은 한 줄에 같은 폭으로 나누고, 칸 사이 1px 선은 grid 틈으로 그린다. */
+/* 헤더 아래 이름과 값. 한 줄에 하나씩, 이름은 왼쪽, 값은 오른쪽에 둔다. */
 .tooltip-card-fields {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 1px;
+  display: flex;
+  flex-direction: column;
   margin: 0;
-  background-color: var(--color-line);
+  padding: 4px 8px;
 }
 
 .tooltip-card-fields > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   margin: 0;
-  padding: 4px 8px;
-  background-color: var(--color-canvas);
-}
-
-.tooltip-card-fields > [data-wide] {
-  grid-column: 1 / -1;
 }
 
 .tooltip-card-fields dt {
   color: var(--color-fg-muted);
-  font-size: var(--text-2xs);
-  line-height: var(--text-2xs--line-height);
 }
 
+/* 값 안의 숫자 글꼴이 한글과 같은 줄에 섞여 줄이 커지지 않도록 값을 flex로 둔다. */
 .tooltip-card-fields dd {
+  display: flex;
+  align-items: center;
   margin: 0;
 }
 
@@ -147,10 +140,34 @@
   padding: 4px 8px;
 }
 
-.tooltip-card-section + .tooltip-card-section,
-.tooltip-card-fields + .tooltip-card-section,
-.tooltip-card-section + .tooltip-card-fields {
-  border-top: 1px solid var(--color-line-tooltip);
+/* 카드 안 구분선. 양옆을 8px 띄운 점선이고, 다른 칸 뒤에 오는 칸이나 tooltip-card-rule을 붙인 요소 위에 긋는다. */
+:is(
+  .tooltip-card-head,
+  .tooltip-card-section,
+  .tooltip-card-fields,
+  .tooltip-card-foot,
+  .tooltip-card-rule
+) {
+  position: relative;
+}
+
+.tooltip-card-head::after,
+.tooltip-card-section + .tooltip-card-section::before,
+.tooltip-card-fields + .tooltip-card-section::before,
+.tooltip-card-section + .tooltip-card-fields::before,
+.tooltip-card-foot::before,
+.tooltip-card-rule:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 8px;
+  left: 8px;
+  border-top: 1px dashed var(--color-line-strong);
+}
+
+.tooltip-card-head::after {
+  top: auto;
+  bottom: 0;
 }
 
 /* 칸 안의 작은 제목 */
@@ -164,18 +181,13 @@
   line-height: var(--text-2xs--line-height);
 }
 
-/* 이름과 값 한 줄. 같은 칸의 줄 사이는 옅은 선으로 나눈다. */
+/* 이름과 값 한 줄 */
 .tooltip-card-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin: 0;
-  padding: 2px 0;
-}
-
-.tooltip-card-row + .tooltip-card-row {
-  border-top: 1px solid var(--color-line);
 }
 
 /* 합계 줄. 칸 좌우 여백까지 면을 깐다. */
@@ -191,7 +203,6 @@
   justify-content: space-between;
   gap: 16px;
   padding: 4px 8px;
-  border-top: 1px solid var(--color-line-tooltip);
   color: var(--color-fg-subtle);
   font-size: var(--text-2xs);
   line-height: var(--text-2xs--line-height);

@@ -151,7 +151,7 @@ function SamePerformanceItems({ others }: { others: readonly LabItem[] }): React
   }
 
   return (
-    <div className="tooltip-card-section not-first:border-t not-first:border-line-tooltip">
+    <div className="tooltip-card-section tooltip-card-rule">
       <p className="tooltip-card-label m-0">동일한 성능의 아이템</p>
       <ul className="m-0 grid list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 p-0">
         {others.map((other) => {
@@ -246,7 +246,11 @@ function CurrencyTooltip({ cost }: { cost: LabCurrencyCost }): React.JSX.Element
       <Tooltip.Popup side="left" align="start" sideOffset={8}>
         <div className="tooltip-card tooltip-item">
           <div className="tooltip-card-head item-card-head">
-            <img src={cost.iconUrl} alt="" className="size-[24px] shrink-0" />
+            <img
+              src={cost.iconUrl}
+              alt=""
+              className={`${itemPartClasses.iconFrameless} size-[24px]`}
+            />
             <b className="item-card-name">{cost.currencyName}</b>
           </div>
           {cost.description !== null && (
