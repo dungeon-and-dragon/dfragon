@@ -430,6 +430,8 @@ it('실시간 집계 컨텐츠는 week 없이 열면 진행 중인 주를 열고
 it('컨텐츠 줄에 종류와 출시일, 이름, 단계, 클리어 캐릭터와 클리어 모험단의 수와 비율, 지난주 대비와 주차 휠을 둔다', async () => {
   await open({ contentKey: 'michaela', week: LAST_CLOSED_WEEK })
 
+  expect(container.querySelector('header')?.textContent).toContain('캐릭터 수1,000모험단 수500')
+
   expect(panel('컨텐츠')?.textContent).toBe(
     '레이드 · 출시 2026-08-06무너진 성자 미카엘라하드일반클리어 캐릭터57(5.7%)클리어 모험단75(15.0%)지난주 대비▼ 0.4%p13주차14주차15주차집계 중'
   )
@@ -449,6 +451,7 @@ it('단계를 고르면 그 단계를 알리고, 고른 단계의 컨텐츠 집�
     `/stats/clears/michaela-normal?week=${LATEST_WEEK}`
   ])
   expect(panel('컨텐츠')?.textContent).toContain('클리어 캐릭터100(10.0%)클리어 모험단75지난주')
+  expect(container.querySelector('header')?.textContent).not.toContain('모험단 수')
 })
 
 it('휠의 이전 주를 누르면 그 주를 고른다', async () => {
