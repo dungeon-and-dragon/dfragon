@@ -562,6 +562,20 @@ it('주차별 클리어는 레이드면 다시 클리어와 신규 막대를, �
   expect(legendNames('주차별 클리어')).toEqual(['신규', '한 번이라도 깬 캐릭터 비율'])
 })
 
+it('명성 구간은 캐릭터 수를 끈 채로 열고 범례에서 다시 켤 수 있다', async () => {
+  await open({ contentKey: 'michaela' })
+
+  const population = [
+    ...panel('명성 구간')!.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')
+  ].find((button) => button.textContent === '캐릭터 수')!
+
+  expect(population.getAttribute('aria-pressed')).toBe('false')
+
+  await click(population)
+
+  expect(population.getAttribute('aria-pressed')).toBe('true')
+})
+
 it('지난주 대비 이동은 지난주 하드, 일반, 싱글/매칭, 복귀, 신규에서 이번 주 하드, 일반, 싱글/매칭, 이탈로 가는 수를 노드마다 적는다', async () => {
   await open({ contentKey: 'michaela', week: LAST_CLOSED_WEEK })
 
