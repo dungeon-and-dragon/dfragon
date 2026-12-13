@@ -29,8 +29,7 @@ const UPGRADE_TYPES = [1, 2] as const satisfies readonly UpgradeType[]
 
 const integer = new Intl.NumberFormat('ko-KR')
 
-const ROWS = 'grid grid-cols-[auto_auto] items-center gap-x-6 gap-y-1'
-const TOP_LEVEL_ROWS = 'grid grid-cols-[auto_auto] items-center gap-x-6'
+const ROWS = 'grid grid-cols-[auto_auto] items-center gap-x-6'
 const LABEL = 'text-fg-muted'
 const VALUE = 'text-right num'
 const SECTION = 'tooltip-card-section flex flex-col gap-1'
@@ -120,7 +119,7 @@ function LevelDistribution({ levels }: { levels: SkillLevelDistribution }): Reac
         <span>1</span>
         {lastLevel > 1 && <span>{lastLevel}</span>}
       </span>
-      <span className={TOP_LEVEL_ROWS}>
+      <span className={ROWS}>
         {levels.top.map(({ level, rate }) => (
           <Fragment key={level}>
             <span className={LABEL}>
@@ -163,9 +162,9 @@ export function SkillAdoptionTooltip({
     <span className="tooltip-card flex min-w-[200px] flex-col">
       <span className="tooltip-card-head">{name}</span>
       <span className="tooltip-card-fields">
-        <span className="block">
-          <span className="block text-2xs text-fg-muted">채택률</span>
-          <span className="num block text-xl font-bold">{formatRate(adoption.adoption)}</span>
+        <span>
+          <span className="text-fg-muted">채택률</span>
+          <span className="num text-xl font-bold">{formatRate(adoption.adoption)}</span>
         </span>
       </span>
       {levels !== null && <LevelDistribution levels={levels} />}
