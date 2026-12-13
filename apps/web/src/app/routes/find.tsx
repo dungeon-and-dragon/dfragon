@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { fameRankingQuery } from '#entities/ranking'
 import { RankingsPage } from '#pages/rankings'
-import { hasRankingFilter, parseRankingSearch, rankingFilterOf } from '#widgets/ranking-filter'
+import { hasSearchCondition, parseRankingSearch, rankingFilterOf } from '#widgets/ranking-filter'
 import { pageHead, siteUrl } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/find')({
@@ -13,7 +13,7 @@ export const Route = createFileRoute('/find')({
   loader: async ({ context: { queryClient }, deps }) => {
     const filter = rankingFilterOf(deps)
 
-    if (!hasRankingFilter(filter)) {
+    if (!hasSearchCondition(filter)) {
       return { characters: [] }
     }
 

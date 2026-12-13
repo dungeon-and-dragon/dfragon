@@ -13,6 +13,7 @@ import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import {
   type FilterRow,
   hasRankingFilter,
+  hasSearchCondition,
   RankingFilterBox,
   RankingSetFilter,
   UniqueItemSelect,
@@ -102,7 +103,7 @@ export function RankingSearchForm({
     onReset()
   }
 
-  const canSearch = range !== null && hasRankingFilter(pending)
+  const canSearch = range !== null && hasSearchCondition(pending)
 
   function search(): void {
     if (canSearch) {

@@ -11,7 +11,7 @@ import {
 import { type OathCatalog, useOathCatalog } from '#entities/catalog'
 import type { SortedColumn } from '#widgets/character-table'
 import {
-  hasRankingFilter,
+  hasSearchCondition,
   itemIdsInStats,
   rankingSearchOf,
   setFilterLabel
@@ -54,7 +54,7 @@ export function RankingsScreen({
   const itemStats: ItemStats | null = loadedValue(useItemStats({ jobId, jobGrowId, role }))
   const keptItemIds = itemStats !== null ? itemIdsInStats(itemStats, itemIds) : itemIds
   const dropsItems = keptItemIds.length !== itemIds.length
-  const searched = hasRankingFilter(filter)
+  const searched = hasSearchCondition(filter)
 
   // 검색한 전직의 아이템 통계에 없는 itemId(그 전직이 끼지 않는 무기)가 주소에 있으면 지워 다시 검색한다.
   useEffect(() => {
@@ -68,12 +68,14 @@ export function RankingsScreen({
   }
 
   // 이미 그 기준이면 넣어 둔 범위를 지우지 않게 그대로 둔다.
+  // 범위만으로 검색한 목록은 기준을 바꾸면 범위가 지워져 조건이 남지 않으므로, 목록을 치우지 않게 그대로 둔다.
   function sortByColumn(column: SortedColumn): void {
     const next = sortOfColumn(column)
+    const criterionFilter = criterionFilterOf(next, {})
+    const sorted = { ...filter, ...criterionFilter }
 
-    if (next !== filter.sort) {
-      const criterionFilter = criterionFilterOf(next, {})
-      onFilterChange({ ...filter, ...criterionFilter })
+    if (next !== filter.sort && hasSearchCondition(sorted)) {
+      onFilterChange(sorted)
     }
   }
 
