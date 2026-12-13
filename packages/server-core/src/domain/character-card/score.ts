@@ -56,3 +56,16 @@ export function withCardScore(
 
   return { ...card, score: toCardScore(result) }
 }
+
+export function withEquipmentScore(
+  card: CharacterCard,
+  result: ScoreEngineResult | null
+): CharacterCard {
+  if (result === null) {
+    return card
+  }
+
+  const equipmentScore = toCardScore(result)
+
+  return { ...card, equipmentScore }
+}

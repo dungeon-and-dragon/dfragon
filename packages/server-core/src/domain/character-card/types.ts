@@ -14,4 +14,5 @@ export interface CharacterCardScore {
 export interface CharacterCard {
   role: CharacterRole | null
   score: CharacterCardScore | null
+  equipmentScore: CharacterCardScore | null
 }
