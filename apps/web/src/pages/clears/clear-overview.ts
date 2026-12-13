@@ -87,6 +87,7 @@ export function weekRangeText(weekStart: string): string {
 export type WeekSummary = Readonly<{
   minFame: number | null
   population: number
+  adventurePopulation: number | null
 }>
 
 // 컨텐츠마다 입장 명성으로 분모를 거르므로, 그 주에 가장 넓은 분모를 화면 전체의 기준으로 보인다.
@@ -103,7 +104,9 @@ export function weekSummaryOf(
     return undefined
   }
 
-  return { minFame: widest.minFame, population: widest.population }
+  const { minFame, population, adventurePopulation } = widest
+
+  return { minFame, population, adventurePopulation }
 }
 
 const TREND_MARKS: Readonly<Record<Trend, string>> = { up: '▲ ', down: '▼ ', flat: '' }

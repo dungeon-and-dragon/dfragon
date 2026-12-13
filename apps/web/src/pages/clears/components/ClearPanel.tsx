@@ -39,6 +39,9 @@ export function ClearTitle({
         {summary !== undefined && (
           <TitleStat label="캐릭터 수" value={integer.format(summary.population)} />
         )}
+        {summary?.adventurePopulation != null && (
+          <TitleStat label="모험단 수" value={integer.format(summary.adventurePopulation)} />
+        )}
       </div>
     </header>
   )
