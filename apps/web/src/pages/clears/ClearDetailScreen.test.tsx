@@ -49,6 +49,7 @@ function week(
     weekStart,
     closed: weekStart !== LATEST_WEEK,
     population: 1000,
+    adventurePopulation: 500,
     minFame: 104292,
     cleared,
     newlyCleared: null,
@@ -90,7 +91,11 @@ const michaelaNormal = content(
   'raid',
   '무너진 성자 미카엘라 (일반)',
   MICHAELA_RELEASE,
-  [week(PREVIOUS_WEEK, 106), week(LAST_CLOSED_WEEK, 106), week(LATEST_WEEK, 100)]
+  [
+    week(PREVIOUS_WEEK, 106),
+    week(LAST_CLOSED_WEEK, 106),
+    { ...week(LATEST_WEEK, 100), adventurePopulation: null }
+  ]
 )
 const inae = content('inae-twilight', 'raid', '이내 황혼전', '2025-08-20T21:00:00.000Z', [
   week(LAST_CLOSED_WEEK, 50),
@@ -422,15 +427,15 @@ it('실시간 집계 컨텐츠는 week 없이 열면 진행 중인 주를 열고
   expect(cardButtons()[1]?.textContent).toContain('6.0%')
 })
 
-it('컨텐츠 줄에 종류와 출시일, 이름, 단계, 클리어 캐릭터, 비율, 지난주 대비와 주차 휠을 둔다', async () => {
+it('컨텐츠 줄에 종류와 출시일, 이름, 단계, 클리어 캐릭터와 클리어 모험단의 수와 비율, 지난주 대비와 주차 휠을 둔다', async () => {
   await open({ contentKey: 'michaela', week: LAST_CLOSED_WEEK })
 
   expect(panel('컨텐츠')?.textContent).toBe(
-    '레이드 · 출시 2026-08-06무너진 성자 미카엘라하드일반클리어 캐릭터57클리어 비율5.7%지난주 대비▼ 0.4%p13주차14주차15주차집계 중'
+    '레이드 · 출시 2026-08-06무너진 성자 미카엘라하드일반클리어 캐릭터57(5.7%)클리어 모험단75(15.0%)지난주 대비▼ 0.4%p13주차14주차15주차집계 중'
   )
 })
 
-it('단계를 고르면 그 단계를 알리고, 고른 단계의 컨텐츠 집계를 받아 컨텐츠 줄을 그 단계 값으로 바꾼다', async () => {
+it('단계를 고르면 그 단계를 알리고, 고른 단계의 컨텐츠 집계를 받아 컨텐츠 줄을 그 단계 값으로 바꾸며 모험단 분모가 없는 주는 모험단 수만 보인다', async () => {
   const onStageSelect = vi.fn()
   await open({ contentKey: 'michaela', onStageSelect })
   expect(contentRequests()).toEqual([`/stats/clears/michaela-hard?week=${LATEST_WEEK}`])
@@ -443,7 +448,7 @@ it('단계를 고르면 그 단계를 알리고, 고른 단계의 컨텐츠 집�
     `/stats/clears/michaela-hard?week=${LATEST_WEEK}`,
     `/stats/clears/michaela-normal?week=${LATEST_WEEK}`
   ])
-  expect(panel('컨텐츠')?.textContent).toContain('클리어 캐릭터100클리어 비율10.0%')
+  expect(panel('컨텐츠')?.textContent).toContain('클리어 캐릭터100(10.0%)클리어 모험단75지난주')
 })
 
 it('휠의 이전 주를 누르면 그 주를 고른다', async () => {

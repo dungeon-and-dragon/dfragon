@@ -51,6 +51,7 @@ function week(weekStart: string, cleared: number, population = 1000): ClearWeek 
     weekStart,
     closed: true,
     population,
+    adventurePopulation: null,
     minFame: 104292,
     cleared,
     newlyCleared: null,
