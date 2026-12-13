@@ -136,11 +136,17 @@ export class ClearWeekSampleService {
     const moves = planLegionClearMoves(legions, populations, this.now())
     const collectionMinFame = toCollectionMinFame(CLEAR_CONTENTS)
     const jobsByMinFame = new Map<number, ClearPopulationJob[]>()
+    const adventuresByMinFame = new Map<number, number>()
 
     for (const { legion, weekStart, copySnapshot } of moves) {
       const minFame = toPopulationMinFame(legion, collectionMinFame)
       const jobs = jobsByMinFame.get(minFame) ?? (await this.repository.readPopulationJobs(minFame))
       jobsByMinFame.set(minFame, jobs)
+
+      const adventurePopulation =
+        adventuresByMinFame.get(minFame) ??
+        (await this.repository.countPopulationAdventures(minFame))
+      adventuresByMinFame.set(minFame, adventurePopulation)
 
       await this.repository.recordLegionClears({
         contentId: legion.id,
@@ -155,6 +161,7 @@ export class ClearWeekSampleService {
         contentId: legion.id,
         weekStart,
         population,
+        adventurePopulation,
         minFame,
         jobs,
         collectedAt,

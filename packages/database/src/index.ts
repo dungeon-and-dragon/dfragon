@@ -196,6 +196,7 @@ export type { ContentFirstClear } from './content-first-clear.js'
 export {
   analyzeContentClears,
   countClearPopulation,
+  countClearPopulationAdventures,
   finishContentClearCollection,
   readClearPopulation,
   readClearPopulationJobs,
