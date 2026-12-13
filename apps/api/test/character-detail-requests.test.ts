@@ -301,7 +301,7 @@ test('상세 응답 JSON은 섹션마다 revision 1과 조회 시각을, freshne
       buff_creature: metadata
     },
     freshness: { lastSuccessfulFetchAt: fetchedAt, expiresAt: '2026-10-29T01:00:00.000Z' },
-    card: { role: null, score: null }
+    card: { role: null, score: null, equipmentScore: null }
   })
 })
 
@@ -562,7 +562,7 @@ test('상세 응답은 기존 필드에 역할과 점수만 담은 card를 더�
 
   const result = await readDetail(service.get(identity, signal, ignoredTimings))
 
-  assert.deepEqual(result.card, { role: null, score: null })
+  assert.deepEqual(result.card, { role: null, score: null, equipmentScore: null })
   const { card: _card, ...rest } = result
   assert.deepEqual(
     Object.keys(rest).sort(),
