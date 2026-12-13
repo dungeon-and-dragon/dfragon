@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -58,6 +60,99 @@ export const checkJobs = [
     commands: [workspace('@dfragon/storybook', 'test'), workspace('@dfragon/storybook', 'build')]
   }
 ]
+
+const WORKSPACE_ROOTS = ['apps', 'packages']
+
+// package.json에 드러나지 않고 경로로 읽는 의존이다. Storybook은 웹과 운영 화면 source의 story를,
+// 웹 테스트는 server-core의 테스트 fixture를, server-core 테스트는 models의 점수 엔진 lock과 그 산출물을 읽는다.
+const SOURCE_DEPENDENCIES = {
+  '@dfragon/storybook': ['@dfragon/web', '@dfragon/internal'],
+  '@dfragon/web': ['@dfragon/server-core'],
+  '@dfragon/server-core': ['@dfragon/models']
+}
+
+function workspaceDependencies(manifest) {
+  const declared = {
+    ...manifest.dependencies,
+    ...manifest.devDependencies,
+    ...manifest.peerDependencies
+  }
+  const linked = Object.entries(declared)
+    .filter(([, version]) => version.startsWith('workspace:'))
+    .map(([name]) => name)
+  const sources = SOURCE_DEPENDENCIES[manifest.name] ?? []
+
+  return [...linked, ...sources]
+}
+
+export function readWorkspaces(cwd = repositoryRoot) {
+  return WORKSPACE_ROOTS.flatMap((root) =>
+    readdirSync(join(cwd, root), { withFileTypes: true })
+      .filter(
+        (entry) => entry.isDirectory() && existsSync(join(cwd, root, entry.name, 'package.json'))
+      )
+      .map((entry) => {
+        const directory = `${root}/${entry.name}`
+        const manifestPath = join(cwd, directory, 'package.json')
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+        const dependencies = workspaceDependencies(manifest)
+
+        return { name: manifest.name, directory, dependencies }
+      })
+  )
+}
+
+// workspace 밖 파일(lockfile, root 설정, scripts/)은 어느 job에 닿는지 가릴 수 없으므로 null을 돌려 모두 실행하게 한다.
+export function affectedWorkspaces(changedFiles, workspaces) {
+  const affected = new Set()
+
+  for (const file of changedFiles) {
+    const owner = workspaces.find(({ directory }) => file.startsWith(`${directory}/`))
+
+    if (owner === undefined) {
+      return null
+    }
+
+    affected.add(owner.name)
+  }
+
+  let previousSize = 0
+
+  while (affected.size !== previousSize) {
+    previousSize = affected.size
+
+    for (const { name, dependencies } of workspaces) {
+      if (dependencies.some((dependency) => affected.has(dependency))) {
+        affected.add(name)
+      }
+    }
+  }
+
+  return affected
+}
+
+function filteredWorkspace([, ...args]) {
+  if (args[0] !== '--filter') {
+    return null
+  }
+
+  return args[1]
+}
+
+// workspace를 고르지 않은 명령(lint, 도구 테스트)은 저장소 전체를 보므로 늘 실행한다.
+export function selectJobs(jobs, affected) {
+  return jobs
+    .map(({ job, commands }) => {
+      const selected = commands.filter((command) => {
+        const workspace = filteredWorkspace(command)
+
+        return workspace === null || affected.has(workspace)
+      })
+
+      return { job, commands: selected }
+    })
+    .filter(({ commands }) => commands.length > 0)
+}
 
 function describeFailure(result) {
   if (result.error) {
@@ -270,16 +365,74 @@ export function verify(jobs, { cwd = repositoryRoot, reusePass = false } = {}) {
   return code
 }
 
+const CHANGED_FLAG = '--changed'
+const DEFAULT_BASE = 'origin/main'
+
+function changedFiles(cwd, base) {
+  const mergeBase = git(cwd, ['merge-base', base, 'HEAD'])
+
+  if (mergeBase == null) {
+    return null
+  }
+
+  // 이름을 바꾼 파일은 옛 경로의 workspace도 영향을 받으므로 두 경로를 모두 받는다.
+  const tracked = git(cwd, ['diff', '--name-only', '--no-renames', mergeBase])
+  const untracked = git(cwd, ['ls-files', '--others', '--exclude-standard'])
+
+  if (tracked == null || untracked == null) {
+    return null
+  }
+
+  return [...tracked.split('\n'), ...untracked.split('\n')].filter((file) => file !== '')
+}
+
+// 일부 job만 실행하므로 통과를 기록하지 않는다. --reuse-pass는 전체 검사의 통과만 믿는다.
+export function verifyChanged(jobs, { cwd = repositoryRoot, base = DEFAULT_BASE } = {}) {
+  const files = changedFiles(cwd, base)
+
+  if (files == null) {
+    console.error(`[verify] ${base}와 HEAD의 merge-base를 찾지 못했습니다.`)
+
+    return 2
+  }
+
+  const affected = affectedWorkspaces(files, readWorkspaces(cwd))
+
+  if (affected === null) {
+    console.log(`\n[verify] ${base} 이후 workspace 밖 파일이 바뀌어 모든 job을 실행합니다.`)
+
+    return runJobs(jobs, cwd)
+  }
+
+  const selected = selectJobs(jobs, affected)
+  const names = selected.map(({ job }) => job).join(', ')
+  console.log(`\n[verify] ${base} 이후 바뀐 workspace에 닿는 job만 실행합니다: ${names}`)
+
+  return runJobs(selected, cwd)
+}
+
 function main(args) {
   if (args.length === 0) {
     return verify(checkJobs)
   }
 
-  if (args.length === 1 && args[0] === REUSE_PASS_FLAG) {
+  const [flag, ...rest] = args
+
+  if (rest.length === 0 && flag === REUSE_PASS_FLAG) {
     return verify(checkJobs, { reusePass: true })
   }
 
-  console.error(`Usage: node scripts/verify.mjs [${REUSE_PASS_FLAG}]`)
+  if (rest.length === 0 && flag === CHANGED_FLAG) {
+    return verifyChanged(checkJobs)
+  }
+
+  if (rest.length === 0 && flag.startsWith(`${CHANGED_FLAG}=`)) {
+    const base = flag.slice(CHANGED_FLAG.length + 1)
+
+    return verifyChanged(checkJobs, { base })
+  }
+
+  console.error(`Usage: node scripts/verify.mjs [${REUSE_PASS_FLAG} | ${CHANGED_FLAG}[=<base>]]`)
 
   return 2
 }
