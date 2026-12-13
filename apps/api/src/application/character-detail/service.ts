@@ -1,7 +1,8 @@
 import {
   projectCharacterCard,
   cardScoreCalculator,
-  withCardScore
+  withCardScore,
+  withEquipmentScore
 } from '@dfragon/server-core/domain/character-card/index.js'
 import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalog/index.js'
 import {
@@ -144,13 +145,12 @@ export class CharacterDetailService {
     signal.throwIfAborted()
     const unscored = projectCharacterCard(projected)
     const input = toScoreEngineInput(payloads, items)
-    const result = await this.ports.calculateScore(
-      input,
-      cardScoreCalculator(unscored.role),
-      signal
-    )
+    const [result, equipmentResult] = await Promise.all([
+      this.ports.calculateScore(input, cardScoreCalculator(unscored.role), signal),
+      unscored.role === 'buffer' ? this.ports.calculateScore(input, 'equipment', signal) : null
+    ])
     const score = toCalculatedScore(result, new Date())
-    const card = withCardScore(unscored, result)
+    const card = withEquipmentScore(withCardScore(unscored, result), equipmentResult)
     // Plain JSON.stringify output with no replacer, spaces or HTML escaping, so the stored bytes match what a
     // JSON response sends.
     const body = Buffer.from(JSON.stringify({ ...details, freshness, card }))

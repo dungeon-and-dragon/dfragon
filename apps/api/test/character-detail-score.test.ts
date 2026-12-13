@@ -122,25 +122,43 @@ test('딜러 card.score는 공용 아이템까지 붙인 Neople 원문을 장비
     approximate: null,
     versions: cardVersions
   })
+  assert.equal(card.equipmentScore, null)
 })
 
-test('버퍼는 버프 점수 계산기로 계산한다', async (t) => {
+test('버퍼는 card.score에 버프 점수를, card.equipmentScore에 같은 입력의 장비 점수를 담는다', async (t) => {
   const { calls, calculateScore } = recordingScore((calculator) => ({
     ...engineResult,
     calculator,
-    score: 136617
+    score: calculator === 'buff' ? 136617 : 288893
   }))
   const { identity, service } = fixtureService(t, 'buffer-muse', calculateScore)
 
   const card = await readCard(service.get(identity, signal, ignoredTimings))
 
-  assert.deepEqual(
-    calls.map((call) => call.calculator),
-    ['buff']
-  )
+  assert.deepEqual(calls.map((call) => call.calculator).sort(), ['buff', 'equipment'])
+  assert.equal(calls[0]!.input, calls[1]!.input)
   assert.equal(card.role, 'buffer')
   assert.equal(card.score.calculator, 'buff')
   assert.equal(card.score.value, 136617)
+  assert.deepEqual(card.equipmentScore, {
+    calculator: 'equipment',
+    value: 288893,
+    skipped: null,
+    approximate: null,
+    versions: cardVersions
+  })
+})
+
+test('버퍼의 장비 점수를 엔진이 내지 못하면 버프 점수는 그대로 두고 card.equipmentScore만 null이다', async (t) => {
+  const { calculateScore } = recordingScore((calculator) =>
+    calculator === 'buff' ? { ...engineResult, calculator, score: 136617 } : null
+  )
+  const { identity, service } = fixtureService(t, 'buffer-muse', calculateScore)
+
+  const card = await readCard(service.get(identity, signal, ignoredTimings))
+
+  assert.equal(card.score.value, 136617)
+  assert.equal(card.equipmentScore, null)
 })
 
 test('엔진이 건너뛴 점수의 근사값은 approximate에 담고, 점수를 내지 못하면 card.score는 null이다', async (t) => {
@@ -224,8 +242,11 @@ test('실제 엔진을 연 API는 상세 응답에 golden 입력을 엔진에 �
       `${await app.getUrl()}/characters/${identity.serverId}/${identity.characterId}`
     )
     const { card } = await response.json()
+    const equipment = calculator === 'buff' ? JSON.parse(direct(original, 'equipment')!) : null
 
     assert.equal(response.status, 200, name)
+    assert.equal(card.equipmentScore?.calculator ?? null, equipment?.calculator ?? null, name)
+    assert.equal(card.equipmentScore?.value ?? null, equipment?.score ?? null, name)
     assert.equal(Number.isInteger(expected.score), true, name)
     assert.deepEqual(
       card.score,

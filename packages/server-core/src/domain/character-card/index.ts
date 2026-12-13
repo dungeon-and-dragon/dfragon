@@ -3,6 +3,7 @@ export {
   cardScoreCalculator,
   toCardScore,
   toSimulatedCardScore,
-  withCardScore
+  withCardScore,
+  withEquipmentScore
 } from './score.js'
 export type { CharacterCard, CharacterCardScore } from './types.js'
