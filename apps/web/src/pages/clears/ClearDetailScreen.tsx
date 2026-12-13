@@ -167,6 +167,10 @@ function Detail({
   const { weekStart } = selected
   const week = weekOf(content, weekStart)
   const result = useClearContentStats(content.id, weekStart)
+  const clearedAdventures =
+    result.status === 'success'
+      ? result.value.adventures.reduce((sum, { adventures }) => sum + adventures, 0)
+      : null
   const cardWeekOf = selected.closed ? weekOf : weekOrLatestClosed
   const listedContents = listedContentsOf(contents, place.group.key)
 
@@ -187,6 +191,7 @@ function Detail({
         chosen={chosen}
         selected={selected}
         week={week}
+        clearedAdventures={clearedAdventures}
         onStageSelect={onStageSelect}
         onWeekSelect={onWeekSelect}
       />
@@ -208,6 +213,7 @@ function ContentHead({
   chosen: { content, place },
   selected,
   week,
+  clearedAdventures,
   onStageSelect,
   onWeekSelect
 }: Readonly<{
@@ -215,6 +221,7 @@ function ContentHead({
   chosen: GroupedContent
   selected: OverviewWeek
   week: ClearWeek | undefined
+  clearedAdventures: number | null
   onStageSelect: (stage: string) => void
   onWeekSelect: (weekStart: string) => void
 }>): React.JSX.Element {
@@ -246,8 +253,15 @@ function ContentHead({
       )}
       {week !== undefined && (
         <dl className="ml-auto flex gap-6">
-          <Figure label="클리어 캐릭터" value={integer.format(week.cleared)} />
-          <Figure label="클리어 비율" value={shareText(week.cleared, week.population)} />
+          <Figure label="클리어 캐릭터" value={countShareText(week.cleared, week.population)} />
+          <Figure
+            label="클리어 모험단"
+            value={
+              clearedAdventures !== null
+                ? countShareText(clearedAdventures, week.adventurePopulation)
+                : '—'
+            }
+          />
           {change !== null && (
             <Figure
               label="지난주 대비"
@@ -265,6 +279,15 @@ function ContentHead({
       />
     </section>
   )
+}
+
+// 수집이 모험단 분모를 세기 전에 저장한 주는 비율 없이 수만 보인다.
+function countShareText(count: number, total: number | null): string {
+  if (total === null) {
+    return integer.format(count)
+  }
+
+  return `${integer.format(count)}(${shareText(count, total)})`
 }
 
 function Figure({
