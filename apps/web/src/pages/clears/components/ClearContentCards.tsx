@@ -155,8 +155,11 @@ function Card({
       {background !== undefined && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 bg-cover bg-[center_20%]"
-          style={{ backgroundImage: `url("${background}")` }}
+          className="absolute inset-0 bg-cover"
+          style={{
+            backgroundImage: `url("${background.image}")`,
+            backgroundPosition: background.position
+          }}
         />
       )}
       <span aria-hidden="true" className={SHADE} />
