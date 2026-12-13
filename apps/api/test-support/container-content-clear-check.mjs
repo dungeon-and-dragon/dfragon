@@ -79,6 +79,7 @@ const population = (
   contentId,
   weekStart: at(weekStart),
   population,
+  adventurePopulation: null,
   minFame: 126000,
   jobs: [
     {

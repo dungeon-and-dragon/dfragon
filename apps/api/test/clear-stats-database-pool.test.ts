@@ -79,6 +79,7 @@ test('클리어 통계 쿼리가 끝나지 않는 동안에도 랭킹과 통계 
         contentId: content.id,
         weekStart,
         population: 100,
+        adventurePopulation: 40,
         minFame: 100_000,
         jobs: [],
         collectedAt: new Date('2026-11-13T06:30:00+09:00'),
