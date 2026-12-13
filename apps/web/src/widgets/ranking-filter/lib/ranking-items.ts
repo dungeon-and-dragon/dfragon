@@ -57,7 +57,7 @@ function byCountDesc(a: { count: number }, b: { count: number }): number {
   return b.count - a.count
 }
 
-// 게임 클라이언트 PVF의 계열별 무기 [sub type] 번호 순서다. 한 직업은 자기 계열의 종류만 끼므로 계열 사이의 순서는 뜻이 없다.
+// 게임에서 계열마다 무기 종류를 늘어놓는 순서다. 한 직업은 자기 계열의 종류만 끼므로 계열 사이의 순서는 뜻이 없다.
 const WEAPON_TYPE_ORDER: readonly string[] = [
   ...['소검', '도', '둔기', '대검', '광검'],
   ...['너클', '건틀릿', '클로', '권투글러브', '통파'],
