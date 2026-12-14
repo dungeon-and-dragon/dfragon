@@ -105,7 +105,7 @@ const ports = { parseSkillStyle: parseCharacterSkillStyle, now: () => new Date(0
 const args = { snapshotDate: '2026-12-02', observedBefore: '2026-12-03T05:00:00+09:00' }
 const ignoreProgress = { reportProgress: () => {} }
 
-test('스킬 채택률 이력 날짜 저장 job은 상위 1000명 표본의 이력 원문을 기준 시각으로 읽어 전직, 역할마다 한 행을 그 날짜로 한 번에 바꾼다', async () => {
+test('스킬 채택률 이력 날짜 저장 job은 상위 500명 표본의 이력 원문을 기준 시각으로 읽어 전직, 역할마다 한 행을 그 날짜로 한 번에 바꾼다', async () => {
   const { store, sampleOptions, sourceOptions, replaced } = memoryStore({
     famedJobGrows: [weaponMaster, maleCrusader],
     sample: ['a'],
@@ -122,7 +122,7 @@ test('스킬 채택률 이력 날짜 저장 job은 상위 1000명 표본의 이�
 
   const observedBefore = new Date('2026-12-02T20:00:00Z')
 
-  assert.deepEqual(sampleOptions, Array(4).fill({ topCount: 1000 }))
+  assert.deepEqual(sampleOptions, Array(4).fill({ topCount: 500 }))
   assert.deepEqual(sourceOptions, Array(4).fill({ observedBefore }))
   assert.equal(replaced.length, 1)
   assert.equal(replaced[0]?.snapshotDate, '2026-12-02')

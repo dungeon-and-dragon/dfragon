@@ -10,8 +10,8 @@ import {
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 
-// 합성 캐릭터다. 한 전직에 명성 있는 캐릭터 5018명을 두어 상위 5000명이 표본이 된다.
-// adopt-19가 정확히 5000위라 경계의 캐릭터가 표본에 드는지 확인한다.
+// 합성 캐릭터다. 한 전직에 명성 있는 캐릭터 518명을 두어 상위 500명이 표본이 된다.
+// adopt-19가 정확히 500위라 경계의 캐릭터가 표본에 드는지 확인한다.
 const jobId = 'synthetic-adopt-job'
 const jobGrowId = 'synthetic-adopt-grow'
 const job = { jobId, jobGrowId }
@@ -65,7 +65,7 @@ try {
     chains: []
   })
 
-  for (let index = 1; index <= SKILL_STYLE_SAMPLE_TOP_COUNT - 3; index++) {
+  for (let index = 1; index <= 497; index++) {
     await recordCharacterBasic(client, basic(`adopt-filler-${index}`, 300000 + index))
   }
   for (let index = 1; index <= 21; index++) {
