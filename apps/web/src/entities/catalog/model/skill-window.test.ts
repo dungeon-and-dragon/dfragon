@@ -8,6 +8,7 @@ import {
   skillChainOf,
   skillWindowJobSchema,
   skillUpgradeBoardOf,
+  skillUpgradeCandidatesOf,
   skillUpgradesOf,
   skillWindowOf
 } from './skill-window'
@@ -479,4 +480,44 @@ describe('스킬 묶음 schema의 sp', () => {
 
     expect(parsed.success).toBe(false)
   })
+})
+
+describe('공용 스킬 강화', () => {
+  const names = ['단공참', '고어 크로스', '달빛 베기', '파동검 지열', '블러드러스트']
+  const catalog: SkillWindowCatalog = {
+    marks: MARKS,
+    job: {
+      jobId: 'swordman',
+      jobName: '귀검사(남)',
+      sprite: 'sprite.png',
+      advancements: ['웨펀마스터', '소울브링어', '버서커', '아수라', '검귀'].map((name, i) => ({
+        name,
+        growtype: i + 1,
+        awakeningNames: [`眞 ${name}`],
+        slots: names.map((_, index) => slot(index, index, 0))
+      })),
+      skills: Object.fromEntries(
+        names.map((name, i) => [i, { ...skill(name, 15), enhancement: ENHANCEMENT }])
+      )
+    }
+  }
+
+  it.each([
+    ['眞 웨펀마스터', ['단공참']],
+    ['소울브링어', ['달빛 베기', '블러드러스트']],
+    ['버서커', ['고어 크로스', '블러드러스트']],
+    ['아수라', ['파동검 지열']],
+    ['검귀', []]
+  ] as const)(
+    '%s의 공용 스킬은 모두 남기고 강화할 수 있는 스킬만 후보로 표시한다',
+    (jobGrowName, expected) => {
+      const { style } = inquisitor()
+      const icons = skillWindowOf(catalog, { jobGrowName }, style)?.icons
+      const board = skillUpgradeCandidatesOf(catalog, { jobGrowName }, style)
+
+      expect(icons?.map((icon) => icon.name)).toEqual(names)
+      expect(icons?.filter((icon) => icon.enhanceable).map((icon) => icon.name)).toEqual(expected)
+      expect(board?.enhancements.map((row) => row.name)).toEqual(expected)
+    }
+  )
 })
