@@ -1,6 +1,4 @@
-import { Button } from '@dfragon/ui'
-import type { WeeklyCharacter } from '#entities/adventure-guild'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode } from 'react'
 import { useOathCatalog } from '#entities/catalog'
 import { AdventureNameForm } from '#features/adventure-search'
 import { SkeletonRow } from '#widgets/character-table'
@@ -72,47 +70,15 @@ export function WeeklyScreen({
   )
 }
 
-const SORT_ITEMS = [
-  { value: 'fame', label: '최고 명성', name: '최고 명성', tone: '' },
-  { value: 'equipment', label: '최고 점수', name: '최고 장비 점수', tone: 'text-score-dealer' },
-  { value: 'buff', label: '최고 점수', name: '최고 버프 점수', tone: 'text-score-buffer' }
-] as const
-
-type WeeklySort = (typeof SORT_ITEMS)[number]['value']
-
-function sortedCharacters(rows: WeeklyCharacter[], sort: WeeklySort): WeeklyCharacter[] {
-  if (sort === 'fame') {
-    return rows
-  }
-
-  function score(row: WeeklyCharacter): number {
-    if (row.score?.calculator !== sort) {
-      return -1
-    }
-
-    return row.score.value
-  }
-
-  return rows.toSorted((a, b) => score(b) - score(a))
-}
-
-function WeeklyClearBox({
-  children,
-  controls
-}: {
-  children: ReactNode
-  controls?: ReactNode
-}): React.JSX.Element {
+function WeeklyClearBox({ children }: { children: ReactNode }): React.JSX.Element {
   return (
     <section aria-label="이번 주 클리어" className="section min-w-0">
-      {controls}
       <div className={WIDE_STICKY_TABLE_FRAME}>{children}</div>
     </section>
   )
 }
 
 function WeeklyClearList({ adventureName }: { adventureName: string }): React.JSX.Element {
-  const [sort, setSort] = useState<WeeklySort>('fame')
   const result = useAdventureWeekly(adventureName)
   const catalogResult = useOathCatalog()
   const catalog = catalogResult.status === 'success' ? catalogResult.value : null
@@ -153,39 +119,10 @@ function WeeklyClearList({ adventureName }: { adventureName: string }): React.JS
       }
 
       return (
-        <WeeklyClearBox
-          controls={
-            <div
-              role="group"
-              aria-label="이번 주 클리어 정렬"
-              className="mb-3 flex justify-end gap-1"
-            >
-              {SORT_ITEMS.map(({ value, label, name, tone }) => {
-                function selectSort(): void {
-                  setSort(value)
-                }
-
-                return (
-                  <Button
-                    key={value}
-                    type="button"
-                    size="sm"
-                    variant={sort === value ? 'secondary' : 'ghost'}
-                    aria-pressed={sort === value}
-                    aria-label={name}
-                    title={name}
-                    onClick={selectSort}
-                  >
-                    <span className={tone}>{label}</span>
-                  </Button>
-                )
-              })}
-            </div>
-          }
-        >
+        <WeeklyClearBox>
           <WeeklyClearTable
             clearNames={result.value.clearNames}
-            rows={sortedCharacters(result.value.characters, sort)}
+            rows={result.value.characters}
             catalog={catalog}
           />
         </WeeklyClearBox>
