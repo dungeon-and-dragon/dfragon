@@ -20,11 +20,13 @@ export type CharacterCellCharacter = Pick<
 export function CharacterCell({
   character,
   adventureName = null,
+  afterJob,
   narrowStats,
   characterPage = 'detail'
 }: {
   character: CharacterCellCharacter
   adventureName?: string | null
+  afterJob?: ReactNode
   narrowStats?: ReactNode
   characterPage?: CharacterPage
 }): React.JSX.Element {
@@ -62,6 +64,7 @@ export function CharacterCell({
               </Link>
             )}
             {job != null && <span className="min-w-0 truncate text-xs text-fg-subtle">{job}</span>}
+            {afterJob}
             {showsLevel && (
               <span className="shrink-0 num text-xs text-fg-subtle">{`Lv ${character.level}`}</span>
             )}
