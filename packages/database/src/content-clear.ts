@@ -3,6 +3,7 @@ import { awakenedSql } from './awakened.js'
 import type { CharacterScoreKind } from './character-score.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
+import { scoreVersionSql } from './score-version.js'
 import type { TimelineCharacter } from './timeline.js'
 
 export type ContentClearKind = 'raid' | 'challenge' | 'legion'
@@ -57,35 +58,21 @@ function toColumns(clears: readonly ContentClearInput[]) {
   }
 }
 
-// 점수 구간은 클리어할 때의 장비를 찾으려고 엔진 버전과 근사 방식에 상관없이 같은 종류 이력의 최고치를 쓴다.
-// 클리어 뒤 장비를 바꾼 캐릭터는 엔진 버전이 바뀌거나 근사값으로 덮이면 같은 기준의 이력에 예전 점수가 남지 않는다.
-function bestScoreOfKindJoinSql(character: string, score: string): Prisma.Sql {
-  const characterAlias = Prisma.raw(character)
-  const scoreAlias = Prisma.raw(score)
-
-  return Prisma.sql`
-    LEFT JOIN LATERAL (
-      SELECT max(history.score) AS score
-      FROM "character_score_history" AS history
-      WHERE history.server_id = ${characterAlias}.server_id
-        AND history.character_id = ${characterAlias}.character_id
-        AND history.kind = ${scoreAlias}.kind
-    ) AS best_score ON TRUE`
-}
-
 // 클리어를 처음 저장할 때만 그 시점 캐릭터의 최고 명성과 점수를 복사한다. 아래 ON CONFLICT 갱신은 이 칸을 바꾸지 않아,
 // 그 뒤 명성이나 점수가 바뀌거나 같은 기록을 다시 저장해도 복사한 값은 그대로이고, 비어 있던 지난 행도 채우지 않는다.
 const snapshotColumns = Prisma.sql`
   "max_fame", "score", "score_kind", "score_engine_package", "score_engine_rules_rev", "score_engine_bundle_id"`
 const snapshotValues = Prisma.sql`
   copied_character.max_fame, GREATEST(copied_score.score, best_score.score), copied_score.kind,
-  copied_score.engine_package, copied_score.engine_rules_rev, copied_score.engine_bundle_id`
+  COALESCE(best_score.package, copied_score.engine_package),
+  COALESCE(best_score.rules_rev, copied_score.engine_rules_rev),
+  COALESCE(best_score.bundle_id, copied_score.engine_bundle_id)`
 const snapshotJoins = Prisma.sql`
   LEFT JOIN "characters" AS copied_character
     ON copied_character.server_id = clear.server_id AND copied_character.character_id = clear.character_id
   LEFT JOIN "character_scores" AS copied_score
     ON copied_score.server_id = clear.server_id AND copied_score.character_id = clear.character_id
-  ${bestScoreJoinSql('clear', 'copied_score')}`
+  ${bestScoreJoinSql('snapshot')}`
 
 // 한 INSERT 안에서 같은 행을 두 번 고치면 PostgreSQL이 거절하므로 DISTINCT ON으로 가장 이른 클리어만 남긴다.
 // 이미 있는 행도 더 이른 클리어가 들어올 때만 바꿔, 같은 기록을 어떤 순서로 다시 저장해도 결과가 같다.
@@ -902,10 +889,7 @@ export type ClearScoreBandCount = {
   cleared: number
 }
 
-// 점수는 클리어할 때 복사한 값만 쓴다. 엔진 버전마다 같은 장비의 점수가 달라지므로, 고른 행 가운데
-// 가장 많은 버전(package, rules, bundle이 모두 같은 것)의 행만 남긴다. 같은 수면 버전 이름 순으로 앞의 것이다.
-// 챌린지는 출시부터의 누적이라 여러 주에 걸쳐 엔진이 바뀌므로 버전을 가리지 않고 모두 남긴다(소유자 결정 2026-12-01).
-// 버전은 챌린지가 아닌 행으로만 고른다.
+// 누적 기록인 챌린지는 초기화 전후를 모두 포함하고, 나머지는 표본이 가장 많은 구간만 쓴다.
 function versionedScoresSql(
   columns: Prisma.Sql,
   from: Prisma.Sql,
@@ -918,28 +902,21 @@ function versionedScoresSql(
         ${columns},
         clear.score_kind AS kind,
         clear.score,
-        clear.score_engine_package AS engine_package,
-        clear.score_engine_rules_rev AS engine_rules_rev,
-        clear.score_engine_bundle_id AS engine_bundle_id,
+        ${scoreVersionSql(Prisma.sql`clear.score_engine_package`)} AS score_version,
         (${allEngines}) AS all_engines
       FROM ${from}
       WHERE ${where} AND clear.score IS NOT NULL
     ),
-    engine AS (
-      SELECT engine_package, engine_rules_rev, engine_bundle_id
-      FROM scored
-      WHERE NOT all_engines
-      GROUP BY engine_package, engine_rules_rev, engine_bundle_id
-      ORDER BY count(*) DESC, engine_package, engine_rules_rev, engine_bundle_id
-      LIMIT 1
-    ),
     versioned AS (
       SELECT scored.*
       FROM scored
-      WHERE all_engines
-        OR (engine_package, engine_rules_rev, engine_bundle_id) IN (
-          SELECT engine_package, engine_rules_rev, engine_bundle_id FROM engine
-        )
+      WHERE all_engines OR score_version = (
+        SELECT score_version FROM scored
+        WHERE NOT all_engines
+        GROUP BY score_version
+        ORDER BY count(*) DESC, score_version
+        LIMIT 1
+      )
     )`
 }
 
@@ -999,7 +976,7 @@ export function readContentClearJobScores(
   return readJobScores(client, weekClearsSql(weekStart))
 }
 
-// 엔진 버전은 거르기 전 행으로 고르고, 장비 점수 분포에서만 minEquipmentScore 아래 클리어를 뺀다.
+// 점수 초기화 구간은 거르기 전 행으로 고르고, 장비 점수 분포에서만 minEquipmentScore 아래 클리어를 뺀다.
 export function readSelectedContentClearJobScores(
   client: DatabaseClient,
   selection: ClearWeekSelection,
@@ -1031,7 +1008,7 @@ const SCORE_BAND_WIDTHS: Readonly<Record<CharacterScoreKind, number>> = {
   buff: 5_000
 }
 
-// 구간별 캐릭터 수는 분모 기준 명성 이상인 캐릭터를 엔진 버전과 상관없이 지금 점수와 같은 종류 이력의 최고치로 센다.
+// 구간별 캐릭터 수는 분모 기준 명성 이상인 캐릭터를 지금 점수와 같은 종류, 같은 초기화 구간의 최고치로 센다.
 // 클리어 수도 이 분모 캐릭터 가운데 클리어한 캐릭터만 같은 구간으로 센다.
 // 클리어 때 복사한 점수로 따로 세면 그 뒤 점수 구간이 달라진 캐릭터가 분자에만 남아 클리어율이 100%를 넘는다.
 export function readContentClearScoreBands(
@@ -1060,7 +1037,7 @@ export function readContentClearScoreBands(
     FROM character_scores stored
     JOIN characters c ON c.server_id = stored.server_id AND c.character_id = stored.character_id
     JOIN width ON width.kind = stored.kind
-    ${bestScoreOfKindJoinSql('stored', 'stored')}
+    ${bestScoreJoinSql('bands')}
     LEFT JOIN cleared_character
       ON cleared_character.server_id = stored.server_id
       AND cleared_character.character_id = stored.character_id

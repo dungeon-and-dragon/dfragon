@@ -1,4 +1,6 @@
 import type { DatabaseClient } from './client.js'
+import { Prisma } from './generated/prisma/client.js'
+import { scoreVersionSql } from './score-version.js'
 
 export type CharacterScoreKind = 'equipment' | 'buff'
 
@@ -49,7 +51,9 @@ export async function recordCharacterScore(
   const approximateSource = approximate?.source ?? null
 
   // 비교와 갱신을 한 문장으로 해, 같은 캐릭터를 동시에 저장해도 낮은 점수가 높은 점수를 덮지 않는다.
-  // 엔진 버전, 점수 종류, 계산한 전직이나 근사 방식이 다르면 값끼리 비교할 수 없으므로 새 값으로 덮는다.
+  const storedVersion = scoreVersionSql(Prisma.sql`character_scores.engine_package`)
+  const incomingVersion = scoreVersionSql(Prisma.sql`EXCLUDED.engine_package`)
+
   await client.$executeRaw`
     INSERT INTO "character_scores"
       ("server_id", "character_id", "kind", "score", "calculated_at",
@@ -68,13 +72,13 @@ export async function recordCharacterScore(
       "job_id" = EXCLUDED."job_id",
       "job_grow_id" = EXCLUDED."job_grow_id",
       "approximate_source" = EXCLUDED."approximate_source"
-    WHERE ("character_scores"."kind", "character_scores"."engine_package",
-           "character_scores"."engine_rules_rev", "character_scores"."engine_bundle_id",
-           "character_scores"."job_id", "character_scores"."job_grow_id", "character_scores"."approximate_source")
-          IS DISTINCT FROM
-          (EXCLUDED."kind", EXCLUDED."engine_package", EXCLUDED."engine_rules_rev", EXCLUDED."engine_bundle_id",
-           EXCLUDED."job_id", EXCLUDED."job_grow_id", EXCLUDED."approximate_source")
-       OR "character_scores"."score" <= EXCLUDED."score"`
+    WHERE ${incomingVersion} > ${storedVersion}
+       OR (${incomingVersion} = ${storedVersion} AND (
+         (character_scores.kind, character_scores.job_id, character_scores.job_grow_id, character_scores.approximate_source)
+         IS DISTINCT FROM
+         (EXCLUDED.kind, EXCLUDED.job_id, EXCLUDED.job_grow_id, EXCLUDED.approximate_source)
+         OR character_scores.score <= EXCLUDED.score
+       ))`
 }
 
 export function readCharacterScores(

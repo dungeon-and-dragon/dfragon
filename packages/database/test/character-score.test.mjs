@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { Prisma } from '../dist/generated/prisma/client.js'
+import { scoreVersionSql } from '../dist/score-version.js'
 import { createDatabaseClient, recordCharacterScore } from '../dist/index.js'
 
 const port = process.env.DFRAGON_TEST_CHARACTER_SCORE_PORT
@@ -28,6 +30,19 @@ const approximate = {
   skipped: { kind: 'resolution', message: '판정 불가' }
 }
 
+function connect(t) {
+  const client = createDatabaseClient({
+    host: '127.0.0.1',
+    port: Number(port),
+    database: 'character_score_test',
+    username: 'character_score_test',
+    password: 'synthetic'
+  })
+  t.after(() => client.$disconnect())
+
+  return client
+}
+
 async function readStored(client) {
   const [row] = await client.$queryRaw`
     SELECT "kind", "score", "calculated_at", "engine_package", "engine_rules_rev", "engine_bundle_id",
@@ -38,17 +53,10 @@ async function readStored(client) {
   return row
 }
 
-test('같은 엔진 버전, 종류, 전직, 근사 방식에서는 높은 점수만 남기고, 버전, 종류, 전직, 근사 여부나 근사 방식이 바뀌면 낮아도 새 값으로 덮으며, 동시에 저장해도 최고값이 남는다', {
+test('엔진을 올려도 최고 점수를 유지하고 종류, 전직, 근사 방식이 바뀌면 새 점수를 쓴다', {
   skip: port === undefined
 }, async (t) => {
-  const client = createDatabaseClient({
-    host: '127.0.0.1',
-    port: Number(port),
-    database: 'character_score_test',
-    username: 'character_score_test',
-    password: 'synthetic'
-  })
-  t.after(() => client.$disconnect())
+  const client = connect(t)
   const migrations = await Promise.all(
     [
       '20261114130000_add_character_scores',
@@ -96,22 +104,31 @@ test('같은 엔진 버전, 종류, 전직, 근사 방식에서는 높은 점수
   )
   assert.equal((await readStored(client)).score, 1800)
 
-  const nextEngine = { ...engine, bundleId: 'phase33-rev15a' }
+  const nextEngine = {
+    package: 'dnfscore-native 0.5.0',
+    rulesRev: 'rev15',
+    bundleId: 'phase33-rev15a'
+  }
+
   await recordCharacterScore(
     client,
     scoreOf(1500, { engine: nextEngine, calculatedAt: new Date('2026-11-17T00:00:00Z') })
   )
   assert.deepEqual(await readStored(client), {
     kind: 'equipment',
-    score: 1500,
-    calculated_at: new Date('2026-11-17T00:00:00Z'),
+    score: 1800,
+    calculated_at: new Date('2026-11-16T00:00:00Z'),
     engine_package: engine.package,
     engine_rules_rev: engine.rulesRev,
-    engine_bundle_id: 'phase33-rev15a',
+    engine_bundle_id: engine.bundleId,
     job_id: job.jobId,
     job_grow_id: job.jobGrowId,
     approximate_source: null
   })
+
+  await recordCharacterScore(client, scoreOf(1900, { engine: nextEngine }))
+  const upgraded = await readStored(client)
+  assert.deepEqual([upgraded.score, upgraded.engine_package], [1900, nextEngine.package])
 
   await recordCharacterScore(client, scoreOf(900, { kind: 'buff', engine: nextEngine }))
   const buff = await readStored(client)
@@ -157,4 +174,28 @@ test('같은 엔진 버전, 종류, 전직, 근사 방식에서는 높은 점수
 
   await client.$executeRaw`DELETE FROM "characters" WHERE "server_id" = ${character.serverId}`
   assert.equal(await readStored(client), undefined)
+})
+
+test('초기화를 지정한 버전부터 다음 초기화 전까지 같은 점수로 비교한다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = connect(t)
+  const versions = ['0.9.9', '0.10.0', '0.10.1', '0.21.0', '1.0.0', '1.2.0']
+  const packages = versions.map((version) => `dnfscore-native ${version}`)
+  const column = Prisma.sql`engine.package`
+  const group = scoreVersionSql(column, ['0.10.0', '1.0.0'])
+  const unchanged = scoreVersionSql(column, [])
+  const rows = await client.$queryRaw`
+    SELECT ${group} AS period, ${unchanged} AS unchanged
+    FROM unnest(${packages}::text[]) WITH ORDINALITY AS engine(package, n)
+    ORDER BY engine.n`
+
+  assert.deepEqual(
+    rows.map((row) => row.period),
+    [0, 1, 1, 1, 2, 2]
+  )
+  assert.deepEqual(
+    rows.map((row) => row.unchanged),
+    [0, 0, 0, 0, 0, 0]
+  )
 })
