@@ -78,10 +78,10 @@ export function WeeklyClearTable({
             세트
           </th>
           <th scope="col" className={`table-num max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
-            명성
+            최고 명성
           </th>
           <th scope="col" className={`table-num max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
-            점수
+            최고 점수
           </th>
           {clearNames.map(({ kind, name }) => (
             <th

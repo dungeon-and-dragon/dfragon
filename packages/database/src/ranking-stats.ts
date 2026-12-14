@@ -95,10 +95,12 @@ export async function readAdventureWeeklyCharacters(
     SELECT w.warnings FROM character_setup_warnings w
     WHERE w.server_id = c.server_id AND w.character_id = c.character_id
   ) AS "setupWarnings"`
-  const rows = await readStoredCharacters<RankedRow & { setupWarnings: unknown }>(
+  const rows = await readStoredCharacterRows<RankedRow & { setupWarnings: unknown }>(
     client,
-    Prisma.sql`a.name = ${adventureName}`,
-    columns
+    Prisma.sql`WHERE a.name = ${adventureName} ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
+    columns,
+    Prisma.empty,
+    'best'
   )
 
   return rows.map(({ setupWarnings, ...row }) => ({ ...toRankedCharacter(row), setupWarnings }))
