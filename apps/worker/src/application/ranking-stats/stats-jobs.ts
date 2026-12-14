@@ -3,7 +3,7 @@ import type {
   MaleCrusaderRole,
   SkillStyleSampleJob
 } from '@dfragon/database'
-import { PATCH_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
 import { roundAverageFame } from '#domain/ranking-stats/index.js'
@@ -85,7 +85,7 @@ export class StatsJobService {
         const computedAt = this.now()
         const adoption = await this.repository.readJobSkillAdoption(
           { ...jobGrow, role },
-          { activeOnly: true, topCount: PATCH_SAMPLE_TOP_COUNT, fetchedFrom, fetchedBefore }
+          { activeOnly: true, topCount: SKILL_STYLE_SAMPLE_TOP_COUNT, fetchedFrom, fetchedBefore }
         )
 
         snapshots.push({ ...jobGrow, role, computedAt, adoption })
@@ -164,7 +164,7 @@ export function createSkillAdoptionSnapshotJob(service: StatsJobService) {
   return defineJob({
     name: 'skill-adoption-snapshot',
     displayName: '스킬 채택률 날짜 저장',
-    description: `전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 계산해 snapshotDate 날짜로 저장합니다. fetchedFrom, fetchedBefore를 주면 그 범위에 받은 스킬 스타일만 셉니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.`,
+    description: `전직별 명성 상위 ${SKILL_STYLE_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 계산해 snapshotDate 날짜로 저장합니다. fetchedFrom, fetchedBefore를 주면 그 범위에 받은 스킬 스타일만 셉니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.`,
     argsSchema: skillAdoptionSnapshotArgs,
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
     neopleApi: null,
@@ -185,7 +185,7 @@ export function createSkillAdoptionPatchRefreshJob(service: StatsJobService) {
   return defineJob({
     name: 'skill-adoption-patch-refresh',
     displayName: '패치 뒤 스킬 채택률 갱신',
-    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 받은 스킬 스타일로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다.`,
+    description: `1시간마다 전직별 명성 상위 ${SKILL_STYLE_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 마지막 패치(${LAST_PATCH_STARTED_AT}) 뒤에 받은 스킬 스타일로 계산해 패치 날짜(${LAST_PATCH_DATE})의 값을 바꿉니다.`,
     schedule: HOURLY_AT_HALF_PAST,
     argsSchema: z.strictObject({}),
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,

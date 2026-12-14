@@ -252,7 +252,7 @@ test('매일 도는 스킬 채택률 job은 표본 조건 없이 센다', async 
   assert.deepEqual(adoptionFilters, [undefined])
 })
 
-test('스킬 채택률 날짜 저장 job은 상위 1000명 안의 활성 표본과 받은 시각 범위로 세어 전직, 역할마다 한 행을 그 날짜로 한 번에 바꾼다', async () => {
+test('스킬 채택률 날짜 저장 job은 상위 500명 안의 활성 표본과 받은 시각 범위로 세어 전직, 역할마다 한 행을 그 날짜로 한 번에 바꾼다', async () => {
   const { store, adoptionFilters, dateSnapshots, adoptionRows } = memoryStatsStore({
     famedJobGrows: [weaponMaster, maleCrusader]
   })
@@ -270,7 +270,7 @@ test('스킬 채택률 날짜 저장 job은 상위 1000명 안의 활성 표본�
 
   const filter = {
     activeOnly: true,
-    topCount: 1000,
+    topCount: 500,
     fetchedFrom: new Date('2026-11-24T20:00:00Z'),
     fetchedBefore: new Date('2026-12-02T20:00:00Z')
   }
@@ -297,7 +297,7 @@ test('스킬 채택률 날짜 저장 job은 상위 1000명 안의 활성 표본�
   assert.equal(job.schedule, undefined)
 })
 
-test('스킬 채택률 날짜 저장 job은 받은 시각 범위를 주지 않으면 상위 1000명 안의 활성 표본만 고른다', async () => {
+test('스킬 채택률 날짜 저장 job은 받은 시각 범위를 주지 않으면 상위 500명 안의 활성 표본만 고른다', async () => {
   const { store, adoptionFilters } = memoryStatsStore({ famedJobGrows: [weaponMaster] })
 
   await createSkillAdoptionSnapshotJob(new StatsJobService(store, sequentialClock())).run(
@@ -306,7 +306,7 @@ test('스킬 채택률 날짜 저장 job은 받은 시각 범위를 주지 않�
   )
 
   assert.deepEqual(adoptionFilters, [
-    { activeOnly: true, topCount: 1000, fetchedFrom: undefined, fetchedBefore: undefined }
+    { activeOnly: true, topCount: 500, fetchedFrom: undefined, fetchedBefore: undefined }
   ])
 })
 
@@ -322,7 +322,7 @@ test('패치 뒤 스킬 채택률 갱신 job은 매시 30분에 패치 뒤 받�
   assert.deepEqual(adoptionFilters, [
     {
       activeOnly: true,
-      topCount: 1000,
+      topCount: 500,
       fetchedFrom: new Date('2026-12-02T20:00:00Z'),
       fetchedBefore: undefined
     }

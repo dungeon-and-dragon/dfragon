@@ -66,7 +66,7 @@ const SKILL_STATS: SkillStats = {
 }
 
 it('스킬 채택률 응답을 schema로 읽어 계약에 없는 필드는 버린다', async () => {
-  respondSkillStats({ ...SKILL_STATS, topCount: 5000 })
+  respondSkillStats({ ...SKILL_STATS, topCount: 500 })
 
   expect(await render()).toEqual({ status: 'success', value: SKILL_STATS })
 })

@@ -8,7 +8,6 @@ import {
   patchSkillVisibilityQuery,
   setStatsQuery,
   skillStatsQuery,
-  skillStatsTopCountOf,
   toFameRankingResponse,
   toItemStatsResponse,
   toSetStatsResponse,
@@ -53,9 +52,8 @@ export class RankingStatsController {
         this.service.skillStats(job.data),
         this.service.skillLevelCaps({ jobId, jobGrowId })
       ])
-      const topCount = skillStatsTopCountOf(job.data)
 
-      return c.json(toSkillStatsResponse(snapshot, topCount, levelCaps))
+      return c.json(toSkillStatsResponse(snapshot, levelCaps))
     })
 
     routes.get('/stats/skills/patch-visibility', async (c) => {
