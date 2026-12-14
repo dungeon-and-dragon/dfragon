@@ -88,6 +88,7 @@ const weekly: AdventureWeekly = {
       score: null,
       equipmentSet: null,
       oathSet: null,
+      setupWarnings: [],
       weeklyClears: [{ kind: 'raid', name: '합성 레이드' }]
     }
   ]
@@ -100,6 +101,30 @@ it('모험단 이름을 encode해 한 경로 조각으로 담아 주간 클리�
   expect(requested).toEqual([
     `${API_BASE_URL}/adventures/${encodeURIComponent('합성 모험단/1')}/weekly`
   ])
+})
+
+it('세팅 경고가 없는 예전 응답과 일부 경고를 읽지 못한 응답도 나머지 항목을 보존한다', async () => {
+  const { setupWarnings: _warnings, ...first } = weekly.characters[0]!
+  const second = { ...first, characterId: 'character-2' }
+  const valid = { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }
+  respond({
+    ...weekly,
+    characters: [
+      first,
+      { ...second, setupWarnings: [{ kind: 'future' }, valid, { kind: 'amplification' }, null] }
+    ]
+  })
+
+  await expect(settle(weekly.adventureName)).resolves.toEqual({
+    status: 'success',
+    value: {
+      ...weekly,
+      characters: [
+        { ...first, setupWarnings: [] },
+        { ...second, setupWarnings: [valid] }
+      ]
+    }
+  })
 })
 
 it.each<[string, AdventureWeekly]>([

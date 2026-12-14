@@ -8,7 +8,8 @@ import {
   type AdventureWeekly,
   EQUIPMENT_SLOTS,
   type EquipmentCharacter,
-  type EquipmentSlot
+  type EquipmentSlot,
+  type WeeklyCharacter
 } from '#entities/adventure-guild'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 
@@ -272,7 +273,24 @@ const weeklyCharacters: AdventureWeekly['characters'] = members.map((character, 
   const legion = index < 5 ? [{ kind: 'legion' as const, name: LEGION }] : []
   const weeklyClears = [...firstRaid, ...secondRaid, ...legion]
 
-  return { ...character, weeklyClears }
+  const row: WeeklyCharacter = { ...character, weeklyClears, setupWarnings: [] }
+
+  if (character.characterName === '캐릭터2') {
+    row.setupWarnings = [{ kind: 'guildBuff' }]
+  }
+
+  if (character.characterName === '캐릭터5') {
+    row.role = 'buffer'
+    row.score = { calculator: 'buff', value: 4_113_200, approximate: null }
+    row.setupWarnings = [
+      { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
+      { kind: 'guildBuff' },
+      { kind: 'buffCreature' },
+      { kind: 'awakeningCooldown', skillName: '테러블 로어' }
+    ]
+  }
+
+  return row
 })
 
 export const storyAdventureWeekly: AdventureWeekly = {
@@ -429,8 +447,7 @@ function storyEquipmentCharacter(
   serverId: EquipmentCharacter['serverId'],
   setIds: readonly StorySetId[]
 ): EquipmentCharacter {
-  const base = weeklyCharacters[index % weeklyCharacters.length]!
-  const { weeklyClears: _weeklyClears, ...character } = base
+  const character = members[index % members.length]!
   const empty = index === 3
   const equipment = empty
     ? []

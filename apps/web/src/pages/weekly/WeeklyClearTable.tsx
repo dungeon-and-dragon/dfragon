@@ -13,6 +13,7 @@ import {
   ScoreValue
 } from '#widgets/character-table'
 import { RankingSetLines } from '#widgets/ranking-filter'
+import { SetupWarnings } from './SetupWarnings'
 import { WIDE_STICKY_HEAD, WIDE_STICKY_HEAD_CELL } from './sticky-head'
 
 const integer = new Intl.NumberFormat('ko-KR')
@@ -23,8 +24,8 @@ const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
   '무너진 성자 미카엘라': '미카엘라'
 }
 
-// 검색 화면의 세트 열과 같은 폭이다.
-const SET_COLUMN = 'w-[160px] max-sm:hidden'
+// 클리어 세 열을 모두 보여도 캐릭터 이름과 경고가 잘리지 않게 중간 폭에서 열 간격을 줄인다.
+const SET_COLUMN = 'w-[160px] max-sm:hidden sm:max-[1040px]:w-[112px]'
 const SET_CELL = 'py-0 max-sm:hidden'
 
 function clearLabel(name: string): string {
@@ -54,15 +55,15 @@ export function WeeklyClearTable({
   trailing?: ReactNode
 }): React.JSX.Element {
   return (
-    <table className="table table-fixed table-wide">
+    <table className="table table-fixed table-wide sm:max-md:min-w-[900px]">
       <colgroup>
-        <col className={`${RANK_COLUMN} max-sm:hidden`} />
+        <col className={`${RANK_COLUMN} max-sm:hidden sm:max-[1040px]:w-[52px]`} />
         <col />
         <col className={SET_COLUMN} />
         <col className={`${FAME_COLUMN} max-sm:hidden`} />
-        <col className={`${SCORE_COLUMN} max-sm:hidden`} />
+        <col className={`${SCORE_COLUMN} max-sm:hidden sm:max-[1040px]:w-[120px]`} />
         {clearNames.map(({ kind, name }) => (
-          <col key={`${kind}/${name}`} className="w-[96px]" />
+          <col key={`${kind}/${name}`} className="w-[96px] sm:max-[1040px]:w-[80px]" />
         ))}
       </colgroup>
       <thead className={WIDE_STICKY_HEAD}>
@@ -103,6 +104,7 @@ export function WeeklyClearTable({
             <td className="py-0">
               <CharacterCell
                 character={row}
+                afterJob={<SetupWarnings warnings={row.setupWarnings} />}
                 narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
               />
             </td>

@@ -6,6 +6,7 @@ import {
   type CharacterHistoryInput,
   type CharacterScoreInput,
   type CharacterSetsInput,
+  type CharacterSetupWarningsInput,
   type CharacterSkillStyleInput,
   type DatabaseClient,
   recordCharacter,
@@ -158,6 +159,7 @@ async function listen(
     | 'recordCharacterScore'
     | 'recordCharacterHistory'
     | 'recordCharacterSets'
+    | 'recordCharacterSetupWarnings'
     | 'scoreLibraryPath'
     | 'spawnScoreWorker'
     | 'writeAccessLog'
@@ -673,6 +675,158 @@ test('상세 조회는 기본 정보를 저장한 뒤 계산한 점수를 종류
   )
 })
 
+test('상세 갱신은 점수가 같아도 길드 미가입과 개화 경고를 교체하고 캐시 응답에서는 다시 저장하지 않는다', {
+  timeout: 10_000
+}, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-14T00:00:00Z') })
+  t.mock.method(performance, 'now', () => Date.now())
+  const basic = {
+    ...basicFields,
+    jobName: '아처',
+    jobGrowName: '眞 뮤즈',
+    guildId: null,
+    guildName: null
+  }
+  const active = [{ name: '사운드 오브 뮤즈', skillId: 'sound' }]
+  const first = payloadsWith(basic, { style: { active, passive: [], evolution: [] } })
+  const updated = payloadsWith(
+    { ...basic, guildId: 'guild', guildName: '길드' },
+    {
+      style: { active, passive: [], evolution: [{ skillId: 'sound', type: 2 }] }
+    }
+  )
+  updated.status.buff = [{ name: '기간제 길드능력치' }]
+  const observations: CharacterSetupWarningsInput[] = []
+  let fetches = 0
+  const { app, origin } = await listen({
+    details: {
+      fetchDetails: async () => (++fetches === 1 ? first : updated),
+      catalog: new CatalogService(async () => new Map())
+    },
+    ...scoring(() => ({ ...engineResult, calculator: 'buff' })),
+    recordCharacterBasic: async () => undefined,
+    recordCharacterSetupWarnings: async (input) => {
+      observations.push(input)
+    }
+  })
+  t.after(() => app.close())
+
+  const before = new Date()
+  assert.equal((await getDetails(origin)).status, 200)
+  assert.equal((await getDetails(origin)).status, 200)
+  t.mock.timers.tick(120_000)
+  const after = new Date()
+  const refreshed = await fetch(
+    new URL(`/characters/${character.serverId}/${character.characterId}/refresh`, origin),
+    { method: 'POST' }
+  )
+  assert.equal(refreshed.status, 200)
+  await waitUntil(() => observations.length >= 2)
+
+  assert.equal(fetches, 2)
+  assert.deepEqual(observations, [
+    {
+      ...character,
+      observedAt: before,
+      complete: true,
+      warnings: [
+        { kind: 'guildBuff' },
+        { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }
+      ]
+    },
+    { ...character, observedAt: after, complete: true, warnings: [] }
+  ])
+})
+
+test('누락한 아이템 상세를 다시 받으면 같은 관측 시각에 증폭 경고를 추가한다', {
+  timeout: 10_000
+}, async (t) => {
+  const payloads = payloadsWith(basicFields)
+  const item = {
+    slotName: '상의',
+    slotId: 'JACKET',
+    itemId: 'test-jacket',
+    amplificationName: '차원의 지능'
+  }
+  payloads.equipment.equipment = [item]
+  let lookups = 0
+  const records: CharacterSetupWarningsInput[] = []
+  const { app, origin } = await listen({
+    details: {
+      fetchDetails: async () => payloads,
+      catalog: new CatalogService(async () => {
+        lookups++
+
+        if (lookups === 1) {
+          return new Map()
+        }
+
+        return new Map([[item.itemId, item]])
+      })
+    },
+    ...scoring(() => ({ ...engineResult, display: { ...engineResult.display, mainStat: '힘' } })),
+    recordCharacterBasic: async () => undefined,
+    recordCharacterSetupWarnings: async (input) => {
+      records.push(input)
+    }
+  })
+  t.after(() => app.close())
+
+  await getDetails(origin)
+  await waitUntil(() => records.length > 0)
+  await getDetails(origin)
+  await waitUntil(() => records.length > 1)
+  assert.equal(lookups, 2)
+  const observedAt = records[0]!.observedAt
+  assert.deepEqual(records, [
+    { ...character, observedAt, complete: false, warnings: [{ kind: 'guildBuff' }] },
+    {
+      ...character,
+      observedAt,
+      complete: true,
+      warnings: [
+        { kind: 'amplification', slotName: '상의', actualStat: '지능', expectedStat: '힘' },
+        { kind: 'guildBuff' }
+      ]
+    }
+  ])
+})
+
+test('경고 저장이 실패해도 상세 응답과 점수, 이력을 유지한다', { timeout: 10_000 }, async (t) => {
+  const scores: CharacterScoreInput[] = []
+  const histories: CharacterHistoryInput[] = []
+  const codes: string[] = []
+  const { app, origin } = await listen({
+    details: detailsReturning(payloadsWith(basicFields)),
+    ...scoring(() => engineResult),
+    recordCharacterBasic: async () => undefined,
+    recordCharacterScore: async (score) => {
+      scores.push(score)
+    },
+    recordCharacterHistory: async (history) => {
+      histories.push(history)
+    },
+    recordCharacterSetupWarnings: async () => {
+      throw new Error('database closed')
+    },
+    writeAccessLog: (line) => {
+      const { code } = JSON.parse(line)
+      if (code !== undefined) {
+        codes.push(code)
+      }
+    }
+  })
+  t.after(() => app.close())
+
+  const { status, body } = await getDetails(origin)
+  await waitUntil(() => codes.length > 0)
+  assert.equal(status, 200)
+  assert.equal(body.card.score.value, engineResult.score)
+  assert.equal(scores[0]?.score, engineResult.score)
+  assert.equal(histories[0]?.score?.score, engineResult.score)
+  assert.deepEqual(codes, ['CHARACTER_SETUP_WARNINGS_RECORD_FAILED'])
+})
+
 test('근사값만 낸 결과는 근사값을 점수로 두고 근사 방식, 경고, 건너뛴 이유와 함께 저장한다', {
   timeout: 10_000
 }, async (t) => {
@@ -1027,5 +1181,6 @@ for (const [name, database, connected] of [
 
     assert.equal(options.timeline?.requests !== undefined, connected)
     assert.equal(options.recordCharacterBasic !== undefined, connected)
+    assert.equal(options.recordCharacterSetupWarnings !== undefined, connected)
   })
 }

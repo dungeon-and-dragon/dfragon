@@ -1,10 +1,11 @@
 import type {
   CharacterEquipmentSet,
   CharacterOathSet,
-  RankedStoredCharacter,
+  StoredWeeklyCharacter,
   TimelineCharacter
 } from '@dfragon/database'
 import { type CharacterRow, toCharacterRow } from '#domain/character-row.js'
+import { parseSetupWarnings, type SetupWarning } from '@dfragon/server-core/domain/score/index.js'
 import type { TimelineClear } from '@dfragon/server-core/domain/character-timeline/index.js'
 
 type WeeklyClearRecord = { serverId: string; characterId: string; clears: TimelineClear[] }
@@ -21,6 +22,7 @@ export type ClearName = Pick<TimelineClear, 'kind' | 'name'>
 export type WeeklyCharacter = CharacterRow & {
   equipmentSet: CharacterEquipmentSet | null
   oathSet: CharacterOathSet | null
+  setupWarnings: SetupWarning[]
   weeklyClears: ClearName[]
 }
 
@@ -34,7 +36,7 @@ function characterKey({ serverId, characterId }: TimelineCharacter): string {
 }
 
 export function toAdventureWeeklyClears(
-  characters: readonly RankedStoredCharacter[],
+  characters: readonly StoredWeeklyCharacter[],
   events: readonly WeeklyClearRecord[],
   weekStart: Date
 ): AdventureWeeklyClears {
@@ -48,16 +50,25 @@ export function toAdventureWeeklyClears(
     }
   }
 
-  const weeklyCharacters = characters.map(({ equipmentSet, oathSet, ...character }) => {
-    const clears = weeklyClears.get(characterKey(character)) ?? []
-    const characterClears = WEEKLY_CLEAR_NAMES.filter((clearName) =>
-      clears.some(({ kind, name }) => kind === clearName.kind && name === clearName.name)
-    )
+  const weeklyCharacters = characters.map(
+    ({ equipmentSet, oathSet, setupWarnings, ...character }) => {
+      const clears = weeklyClears.get(characterKey(character)) ?? []
+      const characterClears = WEEKLY_CLEAR_NAMES.filter((clearName) =>
+        clears.some(({ kind, name }) => kind === clearName.kind && name === clearName.name)
+      )
 
-    const row = toCharacterRow(character)
+      const row = toCharacterRow(character)
+      const warnings = parseSetupWarnings(setupWarnings, row.role)
 
-    return { ...row, equipmentSet, oathSet, weeklyClears: characterClears }
-  })
+      return {
+        ...row,
+        equipmentSet,
+        oathSet,
+        setupWarnings: warnings,
+        weeklyClears: characterClears
+      }
+    }
+  )
 
   const clearNames = [...WEEKLY_CLEAR_NAMES]
 

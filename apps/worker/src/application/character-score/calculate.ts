@@ -9,6 +9,7 @@ import {
 } from '@dfragon/server-core/domain/character-detail/index.js'
 import {
   toScoreEngineInput,
+  type ScoreEngineInput,
   type ScoreEngineResult
 } from '@dfragon/server-core/domain/score/index.js'
 import {
@@ -19,6 +20,7 @@ import type { CharacterCatalog } from '@dfragon/server-core/application/characte
 import type { CalculateScore } from '@dfragon/server-core/application/character-detail/ports.js'
 
 export type CharacterScoreCalculation = {
+  input: ScoreEngineInput
   result: ScoreEngineResult | null
   /** 아이템 상세를 하나라도 받지 못해 그 아이템을 빼고 계산했다. */
   missingItems: boolean
@@ -35,11 +37,9 @@ export async function calculateCharacterScore(
   const projected = projectCharacterDetails(identity, payloads, fetchedAt)
   const { details, items } = await enrichCharacterDetails(projected, catalog, signal)
   const { role } = projectCharacterCard(projected)
-  const result = await calculateScore(
-    toScoreEngineInput(payloads, items),
-    cardScoreCalculator(role),
-    signal
-  )
+  const input = toScoreEngineInput(payloads, items)
+  const result = await calculateScore(input, cardScoreCalculator(role), signal)
+  const missingItems = hasUnavailableItemDetail(details)
 
-  return { result, missingItems: hasUnavailableItemDetail(details) }
+  return { input, result, missingItems }
 }

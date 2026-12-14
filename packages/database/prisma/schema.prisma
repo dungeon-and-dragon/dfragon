@@ -52,6 +52,7 @@ model Character {
   skillStyle     CharacterSkillStyle?
   items          CharacterItem[]
   score          CharacterScore?
+  setupWarnings  CharacterSetupWarnings?
   basicHistory   CharacterBasicHistory[]
   sectionHistory CharacterSectionHistory[]
   scoreHistory   CharacterScoreHistory[]
@@ -95,6 +96,17 @@ model CharacterSkillStyle {
 
   @@id([serverId, characterId])
   @@map("character_skill_styles")
+}
+
+model CharacterSetupWarnings {
+  serverId    String    @map("server_id")
+  characterId String    @map("character_id")
+  character   Character @relation(fields: [serverId, characterId], references: [serverId, characterId], onDelete: Cascade, map: "character_setup_warnings_character_fkey")
+  observedAt  DateTime  @map("observed_at") @db.Timestamptz(3)
+  warnings    Json
+
+  @@id([serverId, characterId])
+  @@map("character_setup_warnings")
 }
 
 model CharacterScore {
