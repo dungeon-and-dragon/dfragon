@@ -81,7 +81,10 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
     await tx.$executeRaw`UPDATE characters SET max_fame = fame`
     const earlier = new Date('2026-12-14T00:00:00.000Z')
     const later = new Date('2026-12-14T00:00:00.001Z')
-    const warnings = [{ kind: 'guildBuff' }, { kind: 'awakeningCooldown', skillName: '운명의 창' }]
+    const warnings = [
+      { kind: 'buffCreature' },
+      { kind: 'awakeningCooldown', skillName: '운명의 창' }
+    ]
     const first = {
       serverId: 'cain',
       characterId: 'one',
@@ -94,7 +97,7 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
       ...first,
       serverId: 'bakal',
       complete: false,
-      warnings: [{ kind: 'guildBuff' }]
+      warnings: [{ kind: 'buffCreature' }]
     }
     await recordCharacterSetupWarnings(tx, partial)
     await recordCharacterSetupWarnings(tx, { ...first, serverId: 'bakal' })

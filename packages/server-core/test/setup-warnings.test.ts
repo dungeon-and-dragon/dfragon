@@ -42,7 +42,7 @@ test('네 주스탯에 대해 증폭 스탯이 다른 부위만 반환한다', (
   }
 })
 
-test('여러 증폭 오류와 길드 경고를 함께 반환하고 주스탯을 몰라도 길드 경고는 남긴다', () => {
+test('기간제 길드능력치가 없어도 주스탯과 다른 증폭만 경고한다', () => {
   const input = {
     ...muse,
     status: { ...muse.status, buff: [{ name: '무제한 길드능력치' }, { name: '모험단 버프' }] },
@@ -59,17 +59,14 @@ test('여러 증폭 오류와 길드 경고를 함께 반환하고 주스탯을 
   }
   assert.deepEqual(setupWarnings(input, result), [
     { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
-    { kind: 'amplification', slotName: '반지', actualStat: '체력', expectedStat: '지능' },
-    { kind: 'guildBuff' }
+    { kind: 'amplification', slotName: '반지', actualStat: '체력', expectedStat: '지능' }
   ])
-  assert.deepEqual(setupWarnings(input, current), [{ kind: 'guildBuff' }])
-  assert.deepEqual(setupWarnings(input, null), [{ kind: 'guildBuff' }])
+  assert.deepEqual(setupWarnings(input, current), [])
+  assert.deepEqual(setupWarnings(input, null), [])
 })
 
-test('길드 미가입자의 빈 목록은 경고하고 기간제 적용 중이거나 버프 목록을 확인할 수 없으면 건너뛴다', () => {
-  assert.deepEqual(setupWarnings({ ...muse, status: { buff: [], guildId: null } }, null), [
-    { kind: 'guildBuff' }
-  ])
+test('길드 가입 여부와 버프 목록에 관계없이 길드 경고를 내지 않는다', () => {
+  assert.deepEqual(setupWarnings({ ...muse, status: { buff: [], guildId: null } }, null), [])
   for (const buff of [[{ name: '기간제 길드능력치' }], undefined, null, [{}]]) {
     assert.deepEqual(setupWarnings({ ...muse, status: { buff } }, null), [])
   }
@@ -156,18 +153,13 @@ test('버퍼 다섯 전직의 1각 쿨타임 감소 개화는 두 가지 중 하
         },
         null
       )
-    const guild = { kind: 'guildBuff' }
     for (const evolution of [[], [{ skillId: 'other', type: 1 }]]) {
-      assert.deepEqual(
-        warnings(evolution),
-        [guild, { kind: 'awakeningCooldown', skillName }],
-        jobName
-      )
+      assert.deepEqual(warnings(evolution), [{ kind: 'awakeningCooldown', skillName }], jobName)
     }
     for (const type of [1, 2]) {
-      assert.deepEqual(warnings([{ skillId: 'target', type }]), [guild], jobName)
+      assert.deepEqual(warnings([{ skillId: 'target', type }]), [], jobName)
     }
-    assert.deepEqual(warnings(undefined), [guild], jobName)
+    assert.deepEqual(warnings(undefined), [], jobName)
   }
 })
 
@@ -192,7 +184,7 @@ test('남성 크루세이더의 패시브가 누락되면 버퍼 전용 경고�
   assert.equal(buffCreatureReplacementInput(input, current), null)
 })
 
-test('교체 후 버프 점수가 오르면 크리쳐 경고가 추가되고 계산이 실패해도 길드 경고는 남는다', async () => {
+test('교체 후 버프 점수가 오르면 크리쳐 경고를 추가하고 계산이 실패하면 판정을 보류한다', async () => {
   const input = { ...creatureInput, status: { ...muse.status, buff: [] } }
   const observation = { input, result: current, score: null, missingItems: false }
   const improved = await calculateSetupWarnings(observation, async (changed, calculator) => {
@@ -206,12 +198,12 @@ test('교체 후 버프 점수가 오르면 크리쳐 경고가 추가되고 계
 
   assert.deepEqual(improved, {
     complete: true,
-    warnings: [{ kind: 'guildBuff' }, { kind: 'buffCreature' }]
+    warnings: [{ kind: 'buffCreature' }]
   })
   const unavailable = await calculateSetupWarnings(observation, async () => {
     throw new Error('queue full')
   })
-  assert.deepEqual(unavailable, { complete: false, warnings: [{ kind: 'guildBuff' }] })
+  assert.deepEqual(unavailable, { complete: false, warnings: [] })
   let comparisons = 0
   const partial = await calculateSetupWarnings({ ...observation, missingItems: true }, async () => {
     comparisons++
@@ -219,7 +211,7 @@ test('교체 후 버프 점수가 오르면 크리쳐 경고가 추가되고 계
     return { ...current, score: 120 }
   })
   assert.equal(comparisons, 0)
-  assert.deepEqual(partial, { complete: false, warnings: [{ kind: 'guildBuff' }] })
+  assert.deepEqual(partial, { complete: false, warnings: [] })
 })
 
 test('버퍼 남크루의 체력과 정신력 증폭은 엔진이 어느 쪽을 선택해도 경고하지 않는다', () => {
