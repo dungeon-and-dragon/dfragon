@@ -231,7 +231,7 @@ test('인자를 주면 검사를 실행하지 않고 사용법과 함께 2로 �
     assert.equal(error.code, 2)
     assert.match(
       error.stderr,
-      /Usage: node scripts\/verify\.mjs \[--reuse-pass \| --changed\[=<base>\]\]$/mu
+      /Usage: node scripts\/verify\.mjs \[--cached \| --reuse-pass \| --changed\[=<base>\]\]$/mu
     )
     assert.doesNotMatch(error.stdout, /\[verify\]/u)
 
@@ -454,4 +454,54 @@ test('같은 실행에서 의존 package 테스트가 모두 통과했을 때만
   assert.deepEqual(await runTests(['lib', 'api'], 0), ['lib test', 'api test'])
   useEnv(t, 'FAIL_WORKSPACE', 'core')
   assert.deepEqual(await runTests(['lib', 'core', 'api'], 1), ['lib test', 'core test', 'api test'])
+})
+
+test('마지막 통과 이후 바뀐 파일과 의존 workspace를 검사하고 같은 내용의 커밋에 재사용한다', async (t) => {
+  const { repository, git, jobs, ran } = await createChangedRepository(t)
+  const cached = () => verify(jobs, { cwd: repository, cached: true })
+  assert.equal(cached(), 0)
+  await writeFile(join(repository, 'packages/lib/new.mjs'), 'export const next = 1\n')
+  assert.equal(cached(), 0)
+  assert.equal(cached(), 0)
+  git('add', '-A')
+  git('commit', '-q', '-m', 'lib')
+  assert.equal(verify(jobs, { cwd: repository, reusePass: true }), 0)
+  assert.deepEqual(await ran(), ['lint', 'lib', 'web', 'api', 'lint', 'lib', 'web'])
+
+  git('mv', 'packages/lib/new.mjs', 'apps/api/new.mjs')
+  git('commit', '-q', '-m', 'move')
+  assert.equal(verify(jobs, { cwd: repository, reusePass: true }), 0)
+  assert.deepEqual((await ran()).slice(7), ['lint', 'lib', 'web', 'api'])
+})
+
+test('push 검사도 직전 통과 이후 바뀐 앱과 공통 검사만 실행한다', async (t) => {
+  const { repository, git, jobs, ran } = await createChangedRepository(t)
+  const options = { cwd: repository, reusePass: true }
+  assert.equal(verify(jobs, options), 0)
+  await writeFile(join(repository, 'apps/api/index.mjs'), 'export const value = 2\n')
+  git('commit', '-q', '-am', 'api')
+  assert.equal(verify(jobs, options), 0)
+  assert.deepEqual(await ran(), ['lint', 'lib', 'web', 'api', 'lint', 'api'])
+})
+
+test('공통 설정, 패키지 선언, DB 테스트 설정이 바뀌면 전체를 다시 검사한다', async (t) => {
+  const { repository, jobs, ran } = await createChangedRepository(t)
+  const cached = () => verify(jobs, { cwd: repository, cached: true })
+  const all = ['lint', 'lib', 'web', 'api']
+  assert.equal(cached(), 0)
+  await writeFile(join(repository, 'pnpm-lock.yaml'), 'lockfileVersion: 1\n')
+  assert.equal(cached(), 0)
+  await writeFile(join(repository, 'apps/web/package.json'), JSON.stringify({ name: 'web' }))
+  assert.equal(cached(), 0)
+  useEnv(t, 'DFRAGON_TEST_EXAMPLE_PORT', '5001')
+  assert.equal(cached(), 0)
+  assert.deepEqual(await ran(), [...all, ...all, ...all, ...all])
+})
+
+test('전체 검사가 실패하면 같은 내용의 이전 성공도 재사용하지 않는다', async (t) => {
+  const { repository, jobsWith, ranCount } = await createVerifyRepository(t)
+  assert.equal(verify(jobsWith(), { cwd: repository }), 0)
+  assert.equal(verify(jobsWith('3'), { cwd: repository }), 1)
+  assert.equal(verify(jobsWith(), { cwd: repository, cached: true }), 0)
+  assert.equal(await ranCount(), 3)
 })
