@@ -5,7 +5,7 @@ import type {
   SkillAdoptionStyle,
   SkillStyleSampleCharacter
 } from '@dfragon/database'
-import { PATCH_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import type { ParseCharacterSkillStyle } from '@dfragon/server-core/application/character-basic/ports.js'
 import { z } from 'zod'
 import { defineJob } from '#application/jobs/index.js'
@@ -90,7 +90,9 @@ export class SkillAdoptionHistorySnapshotService {
       for (const role of rolesOf(jobGrow)) {
         const job = { ...jobGrow, role }
         const computedAt = this.ports.now()
-        const sample = await this.repository.readSample(job, { topCount: PATCH_SAMPLE_TOP_COUNT })
+        const sample = await this.repository.readSample(job, {
+          topCount: SKILL_STYLE_SAMPLE_TOP_COUNT
+        })
         const styles = await this.readStyles(sample.characters, job, observedBefore)
         const counts = await this.repository.readAdoptionOfStyles(styles)
         const adoption = { minFame: sample.minFame, ...counts }
@@ -119,7 +121,7 @@ export function createSkillAdoptionHistorySnapshotJob(
   return defineJob({
     name: 'skill-adoption-history-snapshot',
     displayName: '스킬 채택률 이력 날짜 저장',
-    description: `전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 observedBefore보다 이르게 받은 가장 새 스킬 스타일 이력 원문으로 계산해 snapshotDate 날짜로 저장합니다. 원문을 받을 때의 전직이 지금과 다르거나 원문이 없는 캐릭터는 세지 않습니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꾸고, Neople은 부르지 않습니다.`,
+    description: `전직별 명성 상위 ${SKILL_STYLE_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 observedBefore보다 이르게 받은 가장 새 스킬 스타일 이력 원문으로 계산해 snapshotDate 날짜로 저장합니다. 원문을 받을 때의 전직이 지금과 다르거나 원문이 없는 캐릭터는 세지 않습니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꾸고, Neople은 부르지 않습니다.`,
     argsSchema: skillAdoptionHistorySnapshotArgs,
     delayMinutes: SKILL_ADOPTION_HISTORY_SNAPSHOT_DELAY_MINUTES,
     neopleApi: null,
