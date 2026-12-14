@@ -276,7 +276,9 @@ const weeklyCharacters: AdventureWeekly['characters'] = members.map((character, 
   const row: WeeklyCharacter = { ...character, weeklyClears, setupWarnings: [] }
 
   if (character.characterName === '캐릭터2') {
-    row.setupWarnings = [{ kind: 'guildBuff' }]
+    row.setupWarnings = [
+      { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' }
+    ]
   }
 
   if (character.characterName === '캐릭터5') {
@@ -284,7 +286,6 @@ const weeklyCharacters: AdventureWeekly['characters'] = members.map((character, 
     row.score = { calculator: 'buff', value: 4_113_200, approximate: null }
     row.setupWarnings = [
       { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
-      { kind: 'guildBuff' },
       { kind: 'buffCreature' },
       { kind: 'awakeningCooldown', skillName: '테러블 로어' }
     ]
