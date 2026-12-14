@@ -710,7 +710,7 @@ it('전직 점수가 있으면 전직별 클리어에 명성, 장비 점수 전�
   expect(jobNames()[0]).toBe('레인저(남)')
 })
 
-it('주소로만 여는 각인된 악몽 아스타로스는 집계가 있어도 카드와 명성 분포에 두지 않는다', async () => {
+it('각인된 악몽 아스타로스 집계가 있으면 카드와 명성 분포에 표시한다', async () => {
   const astaroth = content(
     'engraved-nightmare-2',
     'challenge',
@@ -719,17 +719,16 @@ it('주소로만 여는 각인된 악몽 아스타로스는 집계가 있어도 
     [week(LAST_CLOSED_WEEK, 4), week(LATEST_WEEK, 9)]
   )
 
-  const hiddenStats: ClearStats = { contents: [...stats.contents, astaroth], legions: [] }
+  const astarothStats: ClearStats = { contents: [...stats.contents, astaroth], legions: [] }
   const overview = (weekStart: string) => {
     const base = overviewOf(weekStart)
-    const hidden = { id: astaroth.id, cleared: 9, fame, scores: noScores, jobs: [] }
+    const astarothOverview = { id: astaroth.id, cleared: 9, fame, scores: noScores, jobs: [] }
 
-    return HttpResponse.json({ ...base, contents: [...base.contents, hidden] })
+    return HttpResponse.json({ ...base, contents: [...base.contents, astarothOverview] })
   }
 
-  await open({ stats: () => HttpResponse.json(hiddenStats), overview })
+  await open({ stats: () => HttpResponse.json(astarothStats), overview })
 
-  expect(cards()).toHaveLength(3)
-  expect(panel('클리어 캐릭터의 명성')?.textContent).toContain('미카엘라')
-  expect(container.textContent).not.toContain('아스타로스')
+  expect(cards()).toContainEqual(expect.stringMatching(/^챌린지각인된 악몽공포의 기사 아스타로스/))
+  expect(panel('클리어 캐릭터의 명성')?.textContent).toContain('아스타로스')
 })
