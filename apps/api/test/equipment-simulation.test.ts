@@ -7,21 +7,19 @@ import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
-import type {
-  ScoreCalculator,
-  ScoreEngineInput,
-  ScoreEngineResult,
-  ScoreSimulationInput
+import {
+  ScoreEngineOverloadedError,
+  type ScoreCalculator,
+  type ScoreEngineInput,
+  type ScoreEngineResult,
+  type ScoreSimulationInput
 } from '@dfragon/server-core/domain/score/index.js'
 import type {
   ScoreWorker,
   ScoreWorkerMessage,
   ScoreWorkerRequest
 } from '@dfragon/server-core/infrastructure/score/index.js'
-import {
-  openNativeScore,
-  ScoreEngineOverloadedError
-} from '@dfragon/server-core/infrastructure/score/index.js'
+import { openNativeScore } from '@dfragon/server-core/infrastructure/score/index.js'
 import {
   REAL_SCORE_LIBRARY_PATH,
   payloadsFromEngineInput,

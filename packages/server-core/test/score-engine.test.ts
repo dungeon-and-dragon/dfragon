@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
+import { ScoreEngineOverloadedError } from '../src/domain/score/index.js'
 import {
   type ScoreEngineDiagnostic,
-  ScoreEngineOverloadedError,
   createScoreEngine
 } from '../src/infrastructure/score/engine.js'
 import type {
@@ -127,13 +127,16 @@ test('계산은 worker에 하나씩 보내고 앞 계산이 끝나면 기다리�
   const first = calculate(engine)
   const second = engine.calculate(input, 'buff', new AbortController().signal)
 
-  assert.deepEqual(workers[0]!.requests.map(({ calculator }) => calculator), ['equipment'])
+  assert.deepEqual(
+    workers[0]!.requests.map(({ calculator }) => calculator),
+    ['equipment']
+  )
   workers[0]!.reply(JSON.stringify(engineResult))
   assert.deepEqual(await first, engineResult)
-  assert.deepEqual(workers[0]!.requests.map(({ calculator }) => calculator), [
-    'equipment',
-    'buff'
-  ])
+  assert.deepEqual(
+    workers[0]!.requests.map(({ calculator }) => calculator),
+    ['equipment', 'buff']
+  )
   workers[0]!.reply(JSON.stringify({ ...engineResult, calculator: 'buff' }))
   assert.deepEqual(await second, { ...engineResult, calculator: 'buff' })
 })
@@ -345,7 +348,7 @@ for (const [name, stop] of [
 }
 
 test('취소된 계산은 응답을 기다리지 않고 취소 이유로 끝나며 늦은 응답은 버린다', async () => {
-  const { engine, workers, reports } = scoreEngine()
+  const { engine, workers, reports } = scoreEngine(LIBRARY_PATH, 1)
   const controller = new AbortController()
   const cancelled = calculate(engine, controller.signal)
   const request = workers[0]!.requests[0]
@@ -353,6 +356,7 @@ test('취소된 계산은 응답을 기다리지 않고 취소 이유로 끝나�
   controller.abort(new Error('cancelled'))
 
   await assert.rejects(cancelled, { message: 'cancelled' })
+  await assert.rejects(calculate(engine), ScoreEngineOverloadedError)
   workers[0]!.reply('not json', request)
   const next = calculate(engine)
   workers[0]!.reply(JSON.stringify(engineResult))
