@@ -10,11 +10,13 @@ import {
   recordCharacterSkillStyle
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME } from '@dfragon/lib'
+import { LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from './dist/application/jobs/index.js'
 import { roundAverageFame } from './dist/domain/ranking-stats/stats.js'
 import {
   StatsJobService,
   createCharacterStatsJob,
   createSkillAdoptionJob,
+  createSkillAdoptionPatchRefreshJob,
   createSkillAdoptionSnapshotJob
 } from './dist/application/ranking-stats/stats-jobs.js'
 import { DatabaseStatsJobRepository } from './dist/infrastructure/database/stats-jobs.js'
@@ -27,7 +29,7 @@ const maleCrusader = {
 }
 const vanishingJob = { jobId: 'synthetic-snapshot-job', jobGrowId: 'synthetic-snapshot-grow' }
 const plainJob = { jobId: 'synthetic-snapshot-job', jobGrowId: 'synthetic-snapshot-plain' }
-const fetchedAt = new Date('2026-11-07T00:00:00Z')
+const fetchedAt = new Date(LAST_PATCH_STARTED_AT)
 const basic = (characterId, job, fame) => ({
   serverId: 'cain',
   characterId,
@@ -92,7 +94,7 @@ try {
       const query = { jobId, jobGrowId, ...(role !== 'all' ? { role } : {}) }
       assert.deepEqual(
         stored,
-        await readJobSkillAdoption(client, query),
+        await readJobSkillAdoption(client, query, { activeOnly: true, fetchedFrom: fetchedAt }),
         `${jobId}/${jobGrowId}/${role}`
       )
     }
@@ -140,7 +142,6 @@ try {
   )
   await assertAdoptionMatchesComputed(secondRows)
 
-  // 날짜 저장 job은 활성 표본만 세므로, 명성 하한을 넘는 비활성 버퍼는 날짜 행에서 빠지고 조건 없는 집계에는 든다.
   for (const characterId of ['snapshot-date-active', 'snapshot-date-inactive']) {
     await recordCharacterBasic(
       client,
@@ -209,6 +210,24 @@ try {
     rerunDateRows.find(crusaderBuffer).sampleSize < firstDateRows.find(crusaderBuffer).sampleSize
   )
   assert.deepEqual(await readDateRows('2026-12-10'), otherDateRows)
+
+  const oldId = 'snapshot-before-patch'
+  await recordCharacterBasic(client, basic(oldId, maleCrusader, SKILL_STYLE_SAMPLE_MIN_FAME + 1000))
+  await recordCharacterSkillStyle(client, {
+    ...style(oldId, maleCrusader, [{ name: '패치 전 버프', level: 20 }]),
+    fetchedAt: new Date(fetchedAt.getTime() - 1)
+  })
+  await skillJob.run({}, ignoreProgress)
+  const dailyRows = await readStoredAdoption()
+  const dailyBuffer = dailyRows.find(crusaderBuffer)
+  await createSkillAdoptionPatchRefreshJob(service).run({}, ignoreProgress)
+  const patchRows = await readDateRows(LAST_PATCH_DATE)
+  const { snapshotDate: _date, ...patchBuffer } = patchRows.find(crusaderBuffer)
+
+  assert.ok(dailyBuffer.skills.some(({ name }) => name === '합성버프'))
+  assert.ok(!dailyBuffer.skills.some(({ name }) => name === '패치 전 버프'))
+  assert.ok(dailyBuffer.sampleSize < allBuffers.sampleSize)
+  assert.deepEqual(withoutComputedAt(dailyBuffer), withoutComputedAt(patchBuffer))
 } finally {
   await client.$disconnect()
 }

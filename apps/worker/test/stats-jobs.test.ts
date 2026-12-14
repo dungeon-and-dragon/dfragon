@@ -241,7 +241,7 @@ test('중간 전직의 계산이 실패하면 지난 실행의 행을 지우지 
   assert.ok(adoptionRows.has('synthetic-job/old-grow/all'))
 })
 
-test('매일 도는 스킬 채택률 job은 표본 조건 없이 센다', async () => {
+test('매일 도는 스킬 채택률 job은 패치 뒤 갱신과 같은 상위 500명 중 활성 캐릭터의 패치 이후 기록만 센다', async () => {
   const { store, adoptionFilters } = memoryStatsStore({ famedJobGrows: [weaponMaster] })
 
   await createSkillAdoptionJob(new StatsJobService(store, sequentialClock())).run(
@@ -249,7 +249,19 @@ test('매일 도는 스킬 채택률 job은 표본 조건 없이 센다', async 
     ignoreProgress
   )
 
-  assert.deepEqual(adoptionFilters, [undefined])
+  await createSkillAdoptionPatchRefreshJob(new StatsJobService(store, sequentialClock())).run(
+    {},
+    ignoreProgress
+  )
+
+  const filter = {
+    activeOnly: true,
+    topCount: 500,
+    fetchedFrom: new Date('2026-12-02T20:00:00Z'),
+    fetchedBefore: undefined
+  }
+
+  assert.deepEqual(adoptionFilters, [filter, filter])
 })
 
 test('스킬 채택률 날짜 저장 job은 상위 500명 안의 활성 표본과 받은 시각 범위로 세어 전직, 역할마다 한 행을 그 날짜로 한 번에 바꾼다', async () => {
