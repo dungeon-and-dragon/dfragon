@@ -221,3 +221,30 @@ test('교체 후 버프 점수가 오르면 크리쳐 경고가 추가되고 계
   assert.equal(comparisons, 0)
   assert.deepEqual(partial, { complete: false, warnings: [{ kind: 'guildBuff' }] })
 })
+
+test('버퍼 남크루의 체력과 정신력 증폭은 엔진이 어느 쪽을 선택해도 경고하지 않는다', () => {
+  const status = {
+    jobName: '프리스트(남)',
+    jobGrowName: '眞 크루세이더',
+    status: [
+      { name: '체력', value: 8000 },
+      { name: '정신력', value: 8000 }
+    ]
+  }
+  const style = { active: [], passive: [{ name: '묵상', level: 1 }] }
+  const equipment = [
+    { slotName: '상의', amplificationName: '차원의 체력' },
+    { slotName: '하의', amplificationName: '차원의 정신력' },
+    { slotName: '벨트', amplificationName: '차원의 힘' },
+    { slotName: '반지', amplificationName: '차원의 지능' }
+  ]
+  const input = { ...muse, status, skill_style: { skill: { style } }, equipment: { equipment } }
+
+  for (const mainStat of ['체력', '정신력'] as const) {
+    const result = { ...current, display: { ...current.display, mainStat } }
+    assert.deepEqual(setupWarnings(input, result), [
+      { kind: 'amplification', slotName: '벨트', actualStat: '힘', expectedStat: mainStat },
+      { kind: 'amplification', slotName: '반지', actualStat: '지능', expectedStat: mainStat }
+    ])
+  }
+})
