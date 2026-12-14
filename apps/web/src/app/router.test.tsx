@@ -1933,11 +1933,11 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
 
   await vi.waitFor(() =>
     expect(requestedPaths('/stats/items').map(({ search }) => search)).toEqual([
-      `${jobSearch}&sample=fame`
+      `${jobSearch}&sample=top`
     ])
   )
   expect(requestedPaths('/stats/sets').map(({ search }) => search)).toEqual([
-    `${jobSearch}&sample=fame`
+    `${jobSearch}&sample=top`
   ])
   expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([jobSearch])
   expect(globalMenu()).toContainEqual(['통계', 'page'])

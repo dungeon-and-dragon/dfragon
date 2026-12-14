@@ -11,7 +11,7 @@ const SAMPLE_NAMES: Record<SetSample, string> = {
   fame: `명성 ${integer.format(SET_SAMPLE_MIN_FAME)} 이상`,
   all: '전체'
 }
-const SAMPLE_ORDER: readonly SetSample[] = ['fame', 'top', 'all']
+const SAMPLE_ORDER: readonly SetSample[] = ['top', 'fame', 'all']
 const SAMPLE_ITEMS: readonly ChipGroupItem<SetSample>[] = SAMPLE_ORDER.map((sample) => ({
   value: sample,
   label: SAMPLE_NAMES[sample]

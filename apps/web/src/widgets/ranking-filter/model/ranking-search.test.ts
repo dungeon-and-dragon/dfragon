@@ -122,16 +122,16 @@ it('세트 통계 주소는 직업, 전직, 역할, 표본만 읽고 세트 값�
       jobId: job.jobId,
       jobGrowId: grow.jobGrowId,
       equipmentSetId: 'set-1',
-      sample: 'top'
+      sample: 'fame'
     })
-  ).toEqual({ jobId: job.jobId, jobGrowId: grow.jobGrowId, sample: 'top' })
+  ).toEqual({ jobId: job.jobId, jobGrowId: grow.jobGrowId, sample: 'fame' })
 })
 
-it('세트 통계 주소의 기본 표본인 명성과 모르는 표본은 표본 없이 읽고 전체는 남긴다', () => {
-  expect(parseSetStatsSearch({ sample: 'fame' })).toEqual({})
+it('직업 통계 주소에서 기본값인 상위 500명과 모르는 표본은 생략하고 명성, 전체는 유지한다', () => {
+  expect(parseSetStatsSearch({ sample: 'top' })).toEqual({})
   expect(parseSetStatsSearch({ sample: 'all' })).toEqual({ sample: 'all' })
   expect(parseSetStatsSearch({ sample: 'top500' })).toEqual({})
-  expect(parseSetStatsSearch({ sample: 'top' })).toEqual({ sample: 'top' })
+  expect(parseSetStatsSearch({ sample: 'fame' })).toEqual({ sample: 'fame' })
 })
 
 it('itemIds는 쉼표로 이은 값을 읽어 빈 항목과 중복을 버리고, 여섯 개 이상이면 아이템 필터를 버린다', () => {
