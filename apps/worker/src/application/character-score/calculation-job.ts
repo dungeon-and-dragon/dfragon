@@ -1,4 +1,5 @@
 import type { CharacterScoreJob, FinishedJobRun } from '@dfragon/database'
+import PQueue from 'p-queue'
 import { z } from 'zod'
 import type {
   CharacterIdentity,
@@ -178,7 +179,14 @@ export class ScoreCalculationService {
       throw new ScoreEngineUnavailable('SCORE_ENGINE_NOT_CONFIGURED')
     }
 
-    return engine
+    // 상세 조회 묶음이 엔진 대기 한도보다 클 수 있다. 엔진은 한 번에 하나만 계산한다.
+    const queue = new PQueue({ concurrency: 1 })
+
+    return {
+      calculate: (...args) => queue.add(() => engine.calculate(...args)),
+      isRunning: () => engine.isRunning(),
+      close: () => engine.close()
+    }
   }
 
   private async calculateTargets(
