@@ -15,6 +15,7 @@ export function storyItemDetail(itemId: string): ItemDetail {
       { name: '물리 공격력', value: '1683' },
       { name: '마법 공격력', value: '1683' },
       { name: '독립 공격력', value: '1683' },
+      { name: '내구도', value: '48' },
       { name: '힘', value: '138' },
       { name: '지능', value: '138' },
       { name: '적중률', value: '15%' }
