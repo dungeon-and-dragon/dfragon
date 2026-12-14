@@ -52,7 +52,7 @@ function storedScoreSql(stats: 'current' | 'best'): Prisma.Sql {
   return Prisma.sql`(
   SELECT jsonb_build_object('kind', score.kind, 'value', ${value}, 'approximateSource', score.approximate_source)
   FROM character_scores score
-  ${stats === 'best' ? bestScoreJoinSql('c', 'score') : Prisma.empty}
+  ${stats === 'best' ? bestScoreJoinSql('weekly') : Prisma.empty}
   WHERE score.server_id = c.server_id
     AND score.character_id = c.character_id
 )`

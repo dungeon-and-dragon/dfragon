@@ -782,13 +782,13 @@ try {
   const scoredMichaela = scoredOverview.contents.find(({ id }) => id === 'michaela-hard')
   assert.equal(scoredMichaela.fame.max, 130000)
   assert.deepEqual(scoredMichaela.scores, {
-    equipment: { p5: 902000, p25: 906000, median: 911000, p75: 917000, p95: 921000, max: 922000 },
+    equipment: { p5: 902000, p25: 907000, median: 913000, p75: 919000, p95: 2000000, max: 2000000 },
     buff: null
   })
   const scoredGrow = scoredMichaela.jobs.find(
     ({ jobGrowId }) => jobGrowId === 'synthetic-clear-grow'
   )
-  assert.equal(scoredGrow.scores.equipment.max, 922000)
+  assert.equal(scoredGrow.scores.equipment.max, 2000000)
   assert.equal(scoredGrow.scores.buff, null)
 
   const scoredDetail = await scoredService.contentStats('michaela-hard', '2026-11-05')
@@ -848,7 +848,7 @@ try {
   const nextWeekService = new ClearStatsService(reader, reportRefreshFailure)
   const nextWeekDetail = await nextWeekService.contentStats('michaela-hard', '2026-11-12')
   assert.deepEqual(nextWeekDetail.weekOverWeek.left.scores, {
-    equipment: { p5: 902000, p25: 906000, median: 911000, p75: 917000, p95: 921000, max: 922000 },
+    equipment: { p5: 902000, p25: 907000, median: 913000, p75: 919000, p95: 2000000, max: 2000000 },
     buff: null
   })
 } finally {
