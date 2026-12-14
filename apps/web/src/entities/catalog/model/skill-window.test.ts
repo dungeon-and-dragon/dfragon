@@ -486,7 +486,7 @@ describe('공용 스킬 강화', () => {
   const names = ['단공참', '고어 크로스', '달빛 베기', '파동검 지열', '블러드러스트']
   const catalog: SkillWindowCatalog = {
     marks: MARKS,
-    job: {
+    job: skillWindowJobSchema.parse({
       jobId: 'swordman',
       jobName: '귀검사(남)',
       sprite: 'sprite.png',
@@ -494,17 +494,18 @@ describe('공용 스킬 강화', () => {
         name,
         growtype: i + 1,
         awakeningNames: [`眞 ${name}`],
+        enhancementSkillIds: [[0], [2], [1, 4], [3], []][i],
         slots: names.map((_, index) => slot(index, index, 0))
       })),
       skills: Object.fromEntries(
         names.map((name, i) => [i, { ...skill(name, 15), enhancement: ENHANCEMENT }])
       )
-    }
+    })
   }
 
   it.each([
     ['眞 웨펀마스터', ['단공참']],
-    ['소울브링어', ['달빛 베기', '블러드러스트']],
+    ['소울브링어', ['달빛 베기']],
     ['버서커', ['고어 크로스', '블러드러스트']],
     ['아수라', ['파동검 지열']],
     ['검귀', []]
@@ -520,4 +521,23 @@ describe('공용 스킬 강화', () => {
       expect(board?.enhancements.map((row) => row.name)).toEqual(expected)
     }
   )
+
+  it('전직별 강화 목록이 바뀌어도 캐릭터가 이미 선택한 강화는 상세에 남긴다', () => {
+    const { style, character } = inquisitor()
+    const job = skillWindowJobSchema.parse({
+      ...INQUISITOR_CATALOG.job,
+      advancements: INQUISITOR_CATALOG.job.advancements.map((advancement) => ({
+        ...advancement,
+        enhancementSkillIds: [5]
+      }))
+    })
+    const updated = { ...INQUISITOR_CATALOG, job }
+
+    expect(
+      skillUpgradeCandidatesOf(updated, character, style)?.enhancements.map((row) => row.name)
+    ).toEqual(['성화'])
+    expect(
+      skillUpgradeBoardOf(updated, character, style)?.enhancements.map((row) => row.name)
+    ).toEqual(['즉결심판', '참수'])
+  })
 })

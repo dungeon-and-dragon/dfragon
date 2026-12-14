@@ -703,6 +703,29 @@ it('강화를 세 개 고른 캐릭터는 하나를 지워야 다른 스킬을 �
   )
 })
 
+it('공유 주소의 강화 중 전직 목록에 없는 스킬은 후보와 계산 요청에서 제외한다', async () => {
+  const { job } = skillLevelingCatalogFixture
+  const advancements = job.advancements.map((advancement) => ({
+    ...advancement,
+    enhancementSkillIds: [4]
+  }))
+  const catalog = { ...skillLevelingCatalogFixture, job: { ...job, advancements } }
+  const saved = encodeChanges({
+    ...NO_CHANGES,
+    skillUpgrades: { evolution: {}, enhancement: { 4: 2, 5: 1 } }
+  })
+
+  await render(saved, skillLevelingResponse, skillWindowHandlers([catalog]))
+  await showView('스킬')
+  await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
+
+  expect(upgradeSection('스킬 강화').textContent).toContain('참수')
+  expect(upgradeSection('스킬 강화').textContent).not.toContain('성화')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.skillEnhancements).toEqual([{ skillId: BEHEADING, type: 2 }])
+  )
+})
+
 it('배우지 않은 스킬은 강화하지 못하고, 레벨을 찍으면 강화할 수 있다', async () => {
   const saved = encodeChanges({
     ...NO_CHANGES,
