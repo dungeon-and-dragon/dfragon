@@ -5,6 +5,7 @@ import {
   createDatabaseClient,
   readContentClearFameBands,
   readContentClearScoreBands,
+  readContentClearScores,
   recordCharacterBasic,
   recordCharacterHistory,
   recordCharacterScore,
@@ -146,7 +147,7 @@ async function prepareDatabase(t, database) {
   return client
 }
 
-test('클리어를 처음 저장할 때 그 시점의 최고 명성과 지금 점수와 같은 종류, 엔진 버전, 근사 방식의 최고 점수를 복사하고, 그 뒤 값이 바뀌거나 다시 저장해도 그대로 두며 지난 행은 채우지 않는다', {
+test('클리어를 처음 저장할 때 그 시점의 최고 명성과 같은 종류, 근사 방식의 최고 점수와 그 엔진 정보를 복사하고, 그 뒤 값이 바뀌거나 다시 저장해도 그대로 두며 지난 행은 채우지 않는다', {
   skip: port === undefined
 }, async (t) => {
   const client = await prepareDatabase(t, 'content_clear_snapshot')
@@ -195,11 +196,17 @@ test('클리어를 처음 저장할 때 그 시점의 최고 명성과 지금 �
     'challenge-a/scored': { clearedAt: '2026-11-13T13:00:00.000Z', ...copied(70_000, 1741) },
     'raid-a/legacy': { clearedAt: '2026-11-13T12:00:00.000Z', ...copied(null, null) },
     'raid-a/scored': { clearedAt: '2026-11-13T12:00:00.000Z', ...copied(70_000, 1741) },
-    'raid-a/swapped': { clearedAt: '2026-11-13T12:00:00.000Z', ...copied(66_000, 1900) },
+    'raid-a/swapped': {
+      clearedAt: '2026-11-13T12:00:00.000Z',
+      ...copied(66_000, 2100, 'equipment', 'phase31-rev13a')
+    },
     'raid-a/unscored': { clearedAt: '2026-11-13T12:00:00.000Z', ...copied(65_000, null) }
   }
 
   assert.deepEqual(await readSnapshots(client), first)
+  const samples = await readContentClearScores(client, weekStart)
+  const raid = samples.find((sample) => sample.contentId === 'raid-a')
+  assert.deepEqual([raid.characters, raid.max], [2, 2100])
 
   await recordCharacterBasic(client, basic('scored', 72_000))
   await recordCharacterBasic(client, basic('unscored', 68_000))
@@ -225,7 +232,7 @@ test('클리어를 처음 저장할 때 그 시점의 최고 명성과 지금 �
 
   assert.deepEqual((await readSnapshots(client))['raid-b/scored'], {
     clearedAt: '2026-11-13T14:00:00.000Z',
-    ...copied(72_000, 1200, 'equipment', 'phase33-rev15a')
+    ...copied(72_000, 1741)
   })
 })
 

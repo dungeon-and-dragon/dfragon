@@ -124,10 +124,10 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
       rows.map(({ setupWarnings: _, ...row }) => row)
     )
     await tx.$executeRaw`UPDATE characters SET max_fame = 300 WHERE server_id = 'cain' AND character_id = 'one'`
-    await tx.$executeRaw`INSERT INTO score_engines VALUES (1, 'p', 'r', 'b'), (2, 'p', 'old', 'b')`
+    await tx.$executeRaw`INSERT INTO score_engines VALUES (1, 'dnfscore-native 0.4.2', 'r', 'b'), (2, 'dnfscore-native 0.4.1', 'old', 'a')`
     await tx.$executeRaw`INSERT INTO character_scores VALUES
-      ('cain', 'one', 'buff', 100, NULL, 'p', 'r', 'b'),
-      ('bakal', 'one', 'equipment', 200, NULL, 'p', 'r', 'b')`
+      ('cain', 'one', 'buff', 100, NULL, 'dnfscore-native 0.4.2', 'r', 'b'),
+      ('bakal', 'one', 'equipment', 200, NULL, 'dnfscore-native 0.4.2', 'r', 'b')`
     await tx.$executeRaw`INSERT INTO character_score_history VALUES
       ('cain', 'one', 'buff', 400, NULL, 1),
       ('cain', 'one', 'buff', 500, NULL, 2),
@@ -138,7 +138,7 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
     assert.deepEqual(
       best.map(({ serverId, fame, score }) => [serverId, fame, score]),
       [
-        ['cain', 300, { kind: 'buff', value: 400, approximateSource: null }],
+        ['cain', 300, { kind: 'buff', value: 500, approximateSource: null }],
         ['bakal', 200, { kind: 'equipment', value: 200, approximateSource: null }],
         ['cain', 50, null]
       ]
