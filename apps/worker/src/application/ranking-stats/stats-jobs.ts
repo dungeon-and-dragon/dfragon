@@ -1,6 +1,7 @@
 import type {
   JobSkillAdoptionSnapshot,
   MaleCrusaderRole,
+  SkillAdoptionSampleFilter,
   SkillStyleSampleJob
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
@@ -36,6 +37,10 @@ export type SkillAdoptionSnapshotArgs = {
   fetchedBefore?: Date
 }
 
+function skillAdoptionFilter(fetchedFrom?: Date, fetchedBefore?: Date): SkillAdoptionSampleFilter {
+  return { activeOnly: true, topCount: SKILL_STYLE_SAMPLE_TOP_COUNT, fetchedFrom, fetchedBefore }
+}
+
 export class StatsJobService {
   constructor(
     private readonly repository: StatsJobRepository,
@@ -54,12 +59,13 @@ export class StatsJobService {
     reportProgress: (done: number, total: number) => void
   ): Promise<{ jobGrows: number; deleted: number }> {
     const startedAt = this.now()
+    const filter = skillAdoptionFilter(new Date(LAST_PATCH_STARTED_AT))
     const jobGrows = await this.repository.readFamedJobGrows()
     reportProgress(0, jobGrows.length)
     for (const [index, jobGrow] of jobGrows.entries()) {
       for (const role of rolesOf(jobGrow)) {
         const computedAt = this.now()
-        const adoption = await this.repository.readJobSkillAdoption({ ...jobGrow, role })
+        const adoption = await this.repository.readJobSkillAdoption({ ...jobGrow, role }, filter)
         await this.repository.saveJobSkillAdoption({ ...jobGrow, role, computedAt, adoption })
       }
       reportProgress(index + 1, jobGrows.length)
@@ -70,23 +76,20 @@ export class StatsJobService {
     return { jobGrows: jobGrows.length, deleted }
   }
 
-  // 패치 전후를 비교할 날짜의 값은 다시 받는 범위인 상위 표본에서 비활성 캐릭터를 빼고 센다.
   async computeSkillAdoptionSnapshot(
     { snapshotDate, fetchedFrom, fetchedBefore }: SkillAdoptionSnapshotArgs,
     reportProgress: (done: number, total: number) => void
   ): Promise<{ jobGrows: number; rows: number }> {
     const jobGrows = await this.repository.readFamedJobGrows()
     const snapshots: JobSkillAdoptionSnapshot[] = []
+    const filter = skillAdoptionFilter(fetchedFrom, fetchedBefore)
 
     reportProgress(0, jobGrows.length)
 
     for (const [index, jobGrow] of jobGrows.entries()) {
       for (const role of rolesOf(jobGrow)) {
         const computedAt = this.now()
-        const adoption = await this.repository.readJobSkillAdoption(
-          { ...jobGrow, role },
-          { activeOnly: true, topCount: SKILL_STYLE_SAMPLE_TOP_COUNT, fetchedFrom, fetchedBefore }
-        )
+        const adoption = await this.repository.readJobSkillAdoption({ ...jobGrow, role }, filter)
 
         snapshots.push({ ...jobGrow, role, computedAt, adoption })
       }
@@ -137,7 +140,7 @@ export function createSkillAdoptionJob(service: StatsJobService) {
   return defineJob({
     name: 'skill-adoption',
     displayName: '스킬 채택률',
-    description: '전직별 스킬 채택률을 계산해 저장합니다.',
+    description: `전직별 명성 상위 ${SKILL_STYLE_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터를 대상으로 마지막 패치(${LAST_PATCH_STARTED_AT}) 이후에 수집한 스킬 스타일로 채택률을 계산합니다.`,
     schedule: DAILY_AT_MIDNIGHT,
     argsSchema: z.object({}),
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
