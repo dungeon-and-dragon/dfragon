@@ -139,9 +139,9 @@ it('공유한 변경을 열면 장비 점수 오른쪽에 솔플 점수를 두�
   )
 
   const solo = () =>
-    container.querySelector('section[aria-label="장비 점수"] + section[aria-label="솔플 점수"]')
-  await expect.poll(() => solo()?.textContent).toBe('솔플 점수2,510-90')
-  expect(solo()?.previousElementSibling?.textContent).toBe('장비 점수9,000+1,000')
+    container.querySelector('section[aria-label="장비"] + section[aria-label="솔플"]')
+  await expect.poll(() => solo()?.textContent).toBe('솔플2,510-90')
+  expect(solo()?.previousElementSibling?.textContent).toBe('장비9,000+1,000')
 })
 
 it('솔플 점수가 없는 응답에서도 장비 점수를 표시하고 차이가 0이면 생략한다', async () => {
@@ -158,9 +158,9 @@ it('솔플 점수가 없는 응답에서도 장비 점수를 표시하고 차이
   )
 
   await expect
-    .poll(() => container.querySelector('section[aria-label="장비 점수"]')?.textContent)
-    .toBe('장비 점수8,000')
-  expect(container.querySelector('section[aria-label="솔플 점수"]')).toBeNull()
+    .poll(() => container.querySelector('section[aria-label="장비"]')?.textContent)
+    .toBe('장비8,000')
+  expect(container.querySelector('section[aria-label="솔플"]')).toBeNull()
 })
 
 function panel(): HTMLElement {

@@ -47,7 +47,7 @@ export function ScorePanel({
   skillRates: boolean
   inline?: boolean
 }): React.JSX.Element {
-  const { label } = scoreViewOf(role, null)
+  const label = skillRates && role !== 'buffer' ? '장비' : scoreViewOf(role, null).label
   const layout = inline ? LAYOUTS.inline : LAYOUTS.stacked
   const calculating = result.status === 'success' && result.calculating
 
@@ -68,7 +68,7 @@ export function ScorePanel({
           />
           {role !== 'buffer' && solo && (
             <CompactScore
-              label="솔플 점수"
+              label="솔플"
               before={{ ...before, value: solo.baseline }}
               after={{ ...after, value: solo.simulated, description: undefined }}
               calculating={calculating}
