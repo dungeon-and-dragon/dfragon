@@ -48,8 +48,8 @@ import {
 import { StatsNote } from './StatsNote'
 
 const BAR_LIMIT = 5
-const TOP_ROW =
-  'section section-cols md:grid-cols-3 max-md:grid-cols-1 max-md:[&>*+*]:border-l-0 max-md:[&>*+*]:border-t max-md:[&>*+*]:border-line'
+const STATS_ROW =
+  'section section-cols max-md:grid-cols-1 max-md:[&>*+*]:border-l-0 max-md:[&>*+*]:border-t max-md:[&>*+*]:border-line md:grid-cols-3'
 const COMBO_BOX = {
   name: '세트',
   empty: '세트 통계가 없습니다.',
@@ -236,12 +236,12 @@ function skillColumnsOf(
         main: <SkillWindowGrid skillWindow={board.skillWindow} source={source} />,
         side: (
           <>
+            <SkillUpgradeContent board={board} />
             {showsSkillChain(grow.job.name) && (
               <SkillChainPanel>
                 <SkillChainContent board={board} grow={grow} />
               </SkillChainPanel>
             )}
-            <SkillUpgradeContent board={board} />
           </>
         )
       }
@@ -269,7 +269,7 @@ export function JobStatsScreen({
     <div className="flex flex-col">
       <StatsTabs />
       <SetStatsFilterBox filter={statsFilter} onFilterChange={onFilterChange} growRequired />
-      <div className={TOP_ROW}>
+      <div className={STATS_ROW}>
         <StatsBox box={COMBO_BOX} result={setStats}>
           {(stats) => (
             <RowBars
@@ -298,36 +298,32 @@ export function JobStatsScreen({
           )}
         </StatsBox>
       </div>
-      <SkillWindowColumns
-        sideWidth="wide"
-        main={skill.main}
-        sideLead={
-          <StatsBox box={SKILL_LEVEL_BOX} result={itemStats}>
-            {(stats) => {
-              const chart = skillLevelChart(stats, SKILL_LEVEL_SERIES)
+      <div className={`${STATS_ROW} md:[&>:only-child]:col-span-full`}>
+        <StatsBox box={SKILL_LEVEL_BOX} result={itemStats}>
+          {(stats) => {
+            const chart = skillLevelChart(stats, SKILL_LEVEL_SERIES)
 
-              if (chart.x.length === 0) {
-                return <p className="state">{SKILL_LEVEL_BOX.empty}</p>
-              }
+            if (chart.x.length === 0) {
+              return <p className="state">{SKILL_LEVEL_BOX.empty}</p>
+            }
 
-              return (
-                <BarLineChart
-                  label={SKILL_LEVEL_BOX.name}
-                  x={chart.x}
-                  bars={chart.bars}
-                  layout="stack"
-                  formats={SKILL_LEVEL_FORMATS}
-                  initialHiddenKeys={SKILL_LEVEL_HIDDEN_KEYS}
-                />
-              )
-            }}
-          </StatsBox>
-        }
-        side={skill.side}
-      />
-      {itemStats.status === 'success' && (
-        <OathUpgradeRates rows={itemStats.value.oathCombinations} />
-      )}
+            return (
+              <BarLineChart
+                label={SKILL_LEVEL_BOX.name}
+                x={chart.x}
+                bars={chart.bars}
+                layout="stack"
+                formats={SKILL_LEVEL_FORMATS}
+                initialHiddenKeys={SKILL_LEVEL_HIDDEN_KEYS}
+              />
+            )
+          }}
+        </StatsBox>
+        {itemStats.status === 'success' && (
+          <OathUpgradeRates rows={itemStats.value.oathCombinations} />
+        )}
+      </div>
+      <SkillWindowColumns sideWidth="wide" main={skill.main} side={skill.side} />
       {setStats.status === 'success' && setStats.value.computedAt !== null && (
         <StatsNote count={setStats.value.sampleSize} computedAt={setStats.value.computedAt} />
       )}

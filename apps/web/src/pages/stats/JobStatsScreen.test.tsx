@@ -287,6 +287,28 @@ it('배운 표본의 절반 이상이 고른 개화, 강화 갈래만 표식과 
   expect(cellOf('맹룡단공참')).toMatchObject({ marks: [], picked: false })
 })
 
+it('장비 통계 다음에 스킬 창, 개화, 강화, 체인 순서로 보인다', async () => {
+  await renderStats(skillStatsFixture)
+
+  const panels = [
+    ...container.querySelectorAll('section[aria-label], [role="group"][aria-label="스킬 창"]')
+  ]
+  const names = panels.map((panel) => panel.getAttribute('aria-label'))
+  const order = [
+    '세트',
+    '무기',
+    '유일 장비',
+    '플래티넘 레벨',
+    '묵언의 진의',
+    '스킬 창',
+    '스킬 개화',
+    '스킬 강화',
+    '스킬 체인'
+  ]
+
+  expect(names.filter((name) => name !== null && order.includes(name))).toEqual(order)
+})
+
 it('스킬 체인은 응답 순서대로 조합마다 아이콘 4칸과 체인 표본 대비 비율을 보이고 비운 칸은 빈 칸으로 둔다', async () => {
   await renderStats(skillStatsFixture)
 
