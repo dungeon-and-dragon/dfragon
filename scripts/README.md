@@ -22,15 +22,22 @@ pnpm verify
 - 한 job에서 명령이 실패하면 그 job의 남은 명령을 건너뛰고, 끝에 실패를 모아 출력한 뒤 non-zero로 종료합니다.
 - Vitest worker 수는 코어 수의 절반입니다. 바꾸려면 `VITEST_MAX_WORKERS`를 줍니다.
 
-`--changed`는 `origin/main`과의 merge-base 이후 바뀐 파일(커밋하지 않은 변경과 새 파일 포함)이 속한 workspace와 그 workspace에 기대는 workspace의 명령, 그리고 workspace를 고르지 않는 정적 검사와 도구 테스트만 실행합니다. workspace(`apps/*`, `packages/*`) 밖 파일(lockfile, root 설정, `scripts/` 등)이 하나라도 바뀌었으면 모두 실행합니다. 다른 base는 `--changed=<ref>`로 줍니다. 일부만 실행하므로 통과를 기록하지 않아 `--reuse-pass`가 다시 검사합니다.
+`--changed`는 `origin/main`과의 merge-base 이후 바뀐 파일(커밋하지 않은 변경과 새 파일 포함)이 속한 workspace와 그 workspace에 기대는 workspace의 명령, 그리고 workspace를 고르지 않는 정적 검사와 도구 테스트만 실행합니다. workspace(`apps/*`, `packages/*`) 밖 파일(lockfile, root 설정, `scripts/` 등)이 하나라도 바뀌었으면 모두 실행합니다. 다른 base는 `--changed=<ref>`로 줍니다. 이 명령은 통과 기록을 갱신하지 않습니다.
 
 ```bash
 pnpm verify --changed
 ```
 
-`pnpm install`이 설치하는 husky `pre-push` hook이 push 전에 `pnpm verify --reuse-pass`를 실행하고, 실패하면 push가 중단됩니다.
-`pnpm verify`가 통과하면 검사한 작업 트리 내용을 기록하고, `--reuse-pass`는 커밋하지 않은 변경이 없고 HEAD 내용이 기록과 같으면 검사를 건너뜁니다.
-의존성 설치 상태, `.env`처럼 Git이 무시하는 파일, Node.js 같은 실행 환경은 기록에 들어가지 않으므로 이것만 바꾼 뒤에는 `pnpm verify`를 직접 다시 실행합니다.
+`pnpm verify --cached`는 이 worktree에서 마지막으로 통과한 내용과 현재 파일을 비교합니다. 커밋 전 변경과 새 파일도 포함합니다.
+
+```bash
+pnpm verify --cached
+```
+
+- 내용이 같으면 검사를 건너뜁니다. 파일이 바뀌면 정적 검사, 도구 테스트와 변경 영향을 받는 workspace 검사를 실행합니다.
+- 통과 기록이 없거나 비교할 수 없을 때, workspace 밖 파일이나 `package.json`이 바뀌었을 때는 전체를 검사합니다.
+- `pnpm install`이 설치하는 husky `pre-push` hook은 `pnpm verify --reuse-pass`를 실행합니다. 커밋하지 않은 변경이 있으면 전체를 검사하고, 없으면 `--cached`와 같이 실행합니다. 검사에 실패하면 push가 중단됩니다.
+- 캐시는 검사 결과만 재사용합니다. 빌드 산출물을 다시 만들거나 `.env`, 외부 DB 상태 등 Git이 추적하지 않는 입력을 바꾼 뒤 전체를 검사하려면 `pnpm verify`를 실행합니다.
 
 로컬 통과는 인프라 빌드 노드의 이미지 빌드를 대신하지 않습니다. Windows에서는 `node scripts/verify.mjs` 대신 `pnpm verify`로 실행합니다.
 
