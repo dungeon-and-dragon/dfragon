@@ -8,8 +8,8 @@ export const itemClasses = {
   itemText: 'flex min-w-0 flex-wrap items-center gap-2',
   strip: `${STRIP_LAYOUT} min-h-12 border-b border-line py-2`,
   // 600px 미만에서는 장비 줄을 풀어 안개 융화를 서약 줄 아래 오른쪽에 둔다.
-  stripGroup: 'border-b border-line py-2 max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:px-4',
-  stripRow: `${STRIP_LAYOUT} min-h-8 max-sm:min-h-0`,
+  stripGroup: 'flex flex-col gap-3 border-b border-line py-3 max-sm:gap-2 max-sm:px-4 max-sm:py-2',
+  stripRow: STRIP_LAYOUT,
   stripMuted: 'text-fg-muted',
   stripNumber: 'num text-fg-muted',
   stripBonus: 'text-xs text-fg-subtle',
