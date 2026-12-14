@@ -2,6 +2,7 @@ import { skillWindowAdvancementOf } from '@dfragon/lib/skill-window'
 import { z } from 'zod'
 import type { CharacterDetailView } from '#entities/character/@x/catalog'
 import { type GameTextLines, gameTextSchema } from './game-text'
+import { allowsSkillEnhancement } from './skill-enhancement'
 
 const evolutionBranchSchema = z.object({
   name: z.string(),
@@ -267,7 +268,7 @@ export function skillWindowByPicks(
       evolution: pick?.evolution ?? null,
       enhancement: pick?.enhancement ?? null,
       evolutionNames: evolutionNamesOf(skill),
-      enhanceable: skill.enhancement !== undefined
+      enhanceable: canEnhance(tree, skill)
     }
     const candidate = { icon, stage: skill.stage }
     const key = `${col},${row}`
@@ -358,8 +359,15 @@ function learnableSkillsOf({ job, advancement }: SkillTree): LearnableSkill[] {
   return [...learnable.values()]
 }
 
+function canEnhance({ job, advancement }: SkillTree, skill: CatalogSkill): boolean {
+  return (
+    skill.enhancement !== undefined &&
+    allowsSkillEnhancement(job.jobName, advancement.name, skill.name)
+  )
+}
+
 function upgradeSkillOf(
-  job: SkillWindowJob,
+  tree: SkillTree,
   { skillId, skill }: LearnableSkill,
   picked: Map<string | null, UpgradeType>,
   levelByName: Map<string | null, number | null>
@@ -373,10 +381,10 @@ function upgradeSkillOf(
     requiredLevel: skill.requiredLevel,
     level,
     maxLevel: skill.maxLevel,
-    icon: { sprite: job.sprite, ...skill.icon },
+    icon: { sprite: tree.job.sprite, ...skill.icon },
     picked: pickedType,
     evolutionNames: evolutionNamesOf(skill),
-    enhanceable: skill.enhancement !== undefined
+    enhanceable: canEnhance(tree, skill)
   }
 }
 
@@ -435,15 +443,15 @@ export function skillUpgradeCandidatesOf(
       return []
     }
 
-    const evolution = upgradeSkillOf(tree.job, learnableSkill, evolutionByName, levelByName)
+    const evolution = upgradeSkillOf(tree, learnableSkill, evolutionByName, levelByName)
 
     return [{ ...evolution, branches }]
   })
   const enhancements = learnable.flatMap((learnableSkill): EnhancementRow[] => {
-    if (learnableSkill.skill.enhancement === undefined) {
+    if (!canEnhance(tree, learnableSkill.skill)) {
       return []
     }
-    const enhancement = upgradeSkillOf(tree.job, learnableSkill, enhancementByName, levelByName)
+    const enhancement = upgradeSkillOf(tree, learnableSkill, enhancementByName, levelByName)
 
     return [{ ...enhancement, branches: [{ type: 1 }, { type: 2 }] }]
   })
