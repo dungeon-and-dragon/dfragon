@@ -6,6 +6,7 @@ import {
   type ScoreEngineResult,
   setupWarnings
 } from '../src/domain/score/index.js'
+import { calculateSetupWarnings } from '../src/application/character-detail/index.js'
 import { readEngineInput } from './score-fixtures.js'
 
 const muse = readEngineInput('buffer-muse')
@@ -189,4 +190,34 @@ test('남성 크루세이더의 패시브가 누락되면 버퍼 전용 경고�
   }
   assert.deepEqual(setupWarnings(input, current), [])
   assert.equal(buffCreatureReplacementInput(input, current), null)
+})
+
+test('교체 후 버프 점수가 오르면 크리쳐 경고가 추가되고 계산이 실패해도 길드 경고는 남는다', async () => {
+  const input = { ...creatureInput, status: { ...muse.status, buff: [] } }
+  const observation = { input, result: current, score: null, missingItems: false }
+  const improved = await calculateSetupWarnings(observation, async (changed, calculator) => {
+    assert.equal(calculator, 'buff')
+    assert.deepEqual(changed.buff_equip_creature, {
+      skill: { buff: { creature: [equipped], skillInfo } }
+    })
+
+    return { ...current, score: 120 }
+  })
+
+  assert.deepEqual(improved, {
+    complete: true,
+    warnings: [{ kind: 'guildBuff' }, { kind: 'buffCreature' }]
+  })
+  const unavailable = await calculateSetupWarnings(observation, async () => {
+    throw new Error('queue full')
+  })
+  assert.deepEqual(unavailable, { complete: false, warnings: [{ kind: 'guildBuff' }] })
+  let comparisons = 0
+  const partial = await calculateSetupWarnings({ ...observation, missingItems: true }, async () => {
+    comparisons++
+
+    return { ...current, score: 120 }
+  })
+  assert.equal(comparisons, 0)
+  assert.deepEqual(partial, { complete: false, warnings: [{ kind: 'guildBuff' }] })
 })

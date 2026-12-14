@@ -6,6 +6,7 @@ import type {
   CharacterHistoryInput,
   CharacterScoreInput,
   CharacterSetsInput,
+  CharacterSetupWarningsInput,
   ClearPopulationCharacter,
   DatabaseClient,
   FinishedJobRun
@@ -236,6 +237,7 @@ function calculation(
   const basics: CharacterBasicInput[] = []
   const histories: CharacterHistoryInput[] = []
   const sets: CharacterSetsInput[] = []
+  const warnings: CharacterSetupWarningsInput[] = []
   const writes: string[] = []
   const pauses: number[] = []
   const progress: [number, number][] = []
@@ -311,6 +313,9 @@ function calculation(
 
         histories.push(history)
       },
+      recordSetupWarnings: async (input) => {
+        warnings.push(input)
+      },
       recordSets: async (input) => {
         writes.push(`sets/${input.characterId}`)
 
@@ -352,6 +357,7 @@ function calculation(
     basics,
     histories,
     sets,
+    warnings,
     writes,
     pauses,
     progress,
@@ -471,6 +477,39 @@ test('상세를 받은 캐릭터마다 characters를 받은 기본 정보로 덮
   assert.equal(unscored?.characterId, 'n')
   assert.equal(unscored?.score, null)
   assert.deepEqual(unscored?.sections, expectedSectionBodies)
+})
+
+test('주간 계산은 점수가 없어도 미가입 길드 경고를 저장하고 경고 저장 실패는 점수와 이력에 영향을 주지 않는다', async () => {
+  const { dependencies, warnings, reports, saved, histories } = calculation(
+    [character('a'), character('b')],
+    { unscored: ['a'] }
+  )
+  const save = dependencies.store.recordSetupWarnings
+  dependencies.store.recordSetupWarnings = async (input) => {
+    if (input.characterId === 'b') {
+      throw new Error('database closed')
+    }
+
+    await save(input)
+  }
+
+  const summary = await calculateScores(dependencies)
+  assert.deepEqual(warnings, [
+    {
+      serverId: 'cain',
+      characterId: 'a',
+      observedAt: NOW,
+      complete: false,
+      warnings: [{ kind: 'guildBuff' }]
+    }
+  ])
+  assert.deepEqual(saved, [scoreOf('b')])
+  assert.equal(histories.length, 2)
+  assert.equal(summary.historyFailed, 0)
+  assert.deepEqual(
+    reports.filter(([code]) => code === 'SCORE_SETUP_WARNINGS_RECORD_FAILED'),
+    [['SCORE_SETUP_WARNINGS_RECORD_FAILED', { position: 1 }]]
+  )
 })
 
 test('점수 없이 근사값만 낸 캐릭터는 건너뛰지 않고 근사값을 점수로 근사 정보와 함께 저장하고 이력에도 남긴다', async () => {
@@ -706,6 +745,7 @@ async function calculateFixture(
       },
       recordBasic: async () => undefined,
       recordHistory: async () => undefined,
+      recordSetupWarnings: async () => undefined,
       recordSets: async () => undefined
     },
     openEngine: () => ({
