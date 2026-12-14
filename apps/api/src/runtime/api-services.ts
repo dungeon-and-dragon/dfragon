@@ -204,7 +204,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     options.enchantCards ??
       (await loadEnchantCardRows(options.skillRates?.moduleDirectory ?? null, reportCode))
   )
-  // worker는 listen을 기다리지 않고 시작해 준비 계산을 하며, 그동안 온 계산은 worker에 쌓였다가 차례로 계산된다.
+  // worker는 listen을 기다리지 않고 준비 계산을 시작하며, dispatcher는 계산을 하나씩만 worker에 보낸다.
   const engine = createScoreEngine({
     path: options.scoreLibraryPath ?? null,
     report: reportCode,

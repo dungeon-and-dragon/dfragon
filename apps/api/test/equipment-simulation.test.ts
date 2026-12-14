@@ -18,7 +18,10 @@ import type {
   ScoreWorkerMessage,
   ScoreWorkerRequest
 } from '@dfragon/server-core/infrastructure/score/index.js'
-import { openNativeScore } from '@dfragon/server-core/infrastructure/score/index.js'
+import {
+  openNativeScore,
+  ScoreEngineOverloadedError
+} from '@dfragon/server-core/infrastructure/score/index.js'
 import {
   REAL_SCORE_LIBRARY_PATH,
   payloadsFromEngineInput,
@@ -31,6 +34,7 @@ import {
 import { emptyCharacterHistoryRepository } from '../src/application/character-history/repository.js'
 import { TEST_ENCHANT_CARDS } from './fixtures/enchant-cards.js'
 import type { FindGameItem } from '../src/application/lab-items/ports.js'
+import { equipmentSimulationFailureResponse } from '../src/presentation/http/equipment-simulation/failures.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 
 type FixtureName = 'dealer-blade' | 'buffer-muse'
@@ -39,6 +43,19 @@ type Reply = (request: ScoreWorkerRequest) => ScoreEngineResult | null
 
 const INVALID_REQUEST = 'INVALID_SIMULATION_REQUEST'
 const SYNTHETIC_LIBRARY_PATH = '/synthetic/libdnfscore.so'
+
+test('점수 대기열이 가득 차면 재시도 시간을 붙인 정제된 503 응답으로 거절한다', () => {
+  assert.deepEqual(equipmentSimulationFailureResponse(new ScoreEngineOverloadedError()), {
+    status: 503,
+    headers: { 'Retry-After': '1' },
+    body: {
+      error: {
+        code: 'SCORE_ENGINE_BUSY',
+        message: '현재 점수 계산을 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+      }
+    }
+  })
+})
 
 // 합성 결과다. 실제 엔진을 열지 않고, fake worker가 요청마다 이 결과로 답한다.
 const versions = {

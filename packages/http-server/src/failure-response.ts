@@ -9,6 +9,7 @@ import {
 export interface FailureResponse {
   readonly status: ContentfulStatusCode
   readonly body: { readonly error: { readonly code: string; readonly message?: string } }
+  readonly headers?: Readonly<Record<string, string>>
 }
 
 export type FailureHandler = (error: unknown, c: Context<AccessLogEnv>) => Response
@@ -20,6 +21,9 @@ export function createFailureHandler(
     const failure = toFailureResponse(error)
     recordAccessLogErrorCode(c, failure.body.error.code)
     recordAccessLogErrorChain(c, error)
+    for (const [name, value] of Object.entries(failure.headers ?? {})) {
+      c.header(name, value)
+    }
 
     return c.json(failure.body, failure.status)
   }

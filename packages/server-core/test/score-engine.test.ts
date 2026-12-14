@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import {
   type ScoreEngineDiagnostic,
+  ScoreEngineOverloadedError,
   createScoreEngine
 } from '../src/infrastructure/score/engine.js'
 import type {
@@ -71,12 +72,13 @@ class FakeWorker extends EventEmitter {
   }
 }
 
-function scoreEngine(path: string | null = LIBRARY_PATH) {
+function scoreEngine(path: string | null = LIBRARY_PATH, maxPendingRequests?: number) {
   const workers: FakeWorker[] = []
   const reports: ScoreEngineDiagnostic[] = []
   const spawned: { path: string }[] = []
   const engine = createScoreEngine({
     path,
+    maxPendingRequests,
     report: (code) => reports.push(code),
     spawn: (data) => {
       spawned.push(data)
@@ -117,6 +119,56 @@ test('만들 때 라이브러리 경로로 worker 하나를 띄우고 모든 계
     ]
   )
   assert.deepEqual(reports, [])
+})
+
+test('계산은 worker에 하나씩 보내고 앞 계산이 끝나면 기다리던 계산을 순서대로 보낸다', async () => {
+  const { engine, workers } = scoreEngine()
+
+  const first = calculate(engine)
+  const second = engine.calculate(input, 'buff', new AbortController().signal)
+
+  assert.deepEqual(workers[0]!.requests.map(({ calculator }) => calculator), ['equipment'])
+  workers[0]!.reply(JSON.stringify(engineResult))
+  assert.deepEqual(await first, engineResult)
+  assert.deepEqual(workers[0]!.requests.map(({ calculator }) => calculator), [
+    'equipment',
+    'buff'
+  ])
+  workers[0]!.reply(JSON.stringify({ ...engineResult, calculator: 'buff' }))
+  assert.deepEqual(await second, { ...engineResult, calculator: 'buff' })
+})
+
+test('최대 대기 수를 넘는 계산은 worker에 보내지 않고 과부하로 거절한다', async () => {
+  const { engine, workers } = scoreEngine(LIBRARY_PATH, 2)
+
+  const first = calculate(engine)
+  const second = calculate(engine)
+
+  await assert.rejects(calculate(engine), ScoreEngineOverloadedError)
+  assert.equal(workers[0]!.requests.length, 1)
+  workers[0]!.reply(JSON.stringify(engineResult))
+  assert.deepEqual(await first, engineResult)
+  assert.equal(workers[0]!.requests.length, 2)
+  workers[0]!.reply(JSON.stringify(engineResult))
+  assert.deepEqual(await second, engineResult)
+})
+
+test('보내기 전에 취소된 계산은 대기열에서 빼고 worker에 보내지 않는다', async () => {
+  const { engine, workers } = scoreEngine()
+  const controller = new AbortController()
+  const first = calculate(engine)
+  const cancelled = calculate(engine, controller.signal)
+
+  controller.abort(new Error('cancelled before dispatch'))
+
+  await assert.rejects(cancelled, { message: 'cancelled before dispatch' })
+  workers[0]!.reply(JSON.stringify(engineResult))
+  assert.deepEqual(await first, engineResult)
+  assert.equal(workers[0]!.requests.length, 1)
+
+  const next = calculate(engine)
+  workers[0]!.reply(JSON.stringify(engineResult))
+  assert.deepEqual(await next, engineResult)
 })
 
 test('라이브러리 경로가 없으면 worker를 띄우지 않고 진단 없이 점수를 null로 둔다', async () => {
