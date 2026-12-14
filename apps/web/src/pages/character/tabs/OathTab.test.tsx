@@ -97,13 +97,13 @@ function hasTone(segment: Element | null | undefined, tone: GameTextTone): boole
   return className.split(' ').every((name) => segment.className.split(' ').includes(name))
 }
 
-function lines(name: string): string[][] {
-  return [...section(name).querySelectorAll('dl > div')].map((line) =>
-    [...line.children].map((cell) => cell.textContent ?? '')
+function upgradeRows(): string[][] {
+  return [...section('묵언의 진의').querySelectorAll('tr')].map((row) =>
+    [...row.children].map((cell) => cell.textContent ?? '')
   )
 }
 
-it('딜러의 서약, 세트, 결정과 진의 단계마다 고른 효과를 그리고, 쿨타임 감소는 파랑, 최종 데미지는 빨강으로 칠한다', async () => {
+it('딜러의 서약, 세트, 결정과 진의 효과별 선택 횟수를 그린다', async () => {
   await render(characterDetailFixture('dealer'))
 
   expect(container.textContent).toContain('서약세계를 태우는 용투 서약서약 세트')
@@ -121,45 +121,33 @@ it('딜러의 서약, 세트, 결정과 진의 단계마다 고른 효과를 그
   expect(container.querySelector('section[aria-label="서약 세트 효과"]')).toBeNull()
   expect(container.querySelector('section[aria-label="서약의 가호"]')).toBeNull()
   expect(section('묵언의 진의').querySelector('h2')?.textContent).toBe('묵언의 진의')
-  expect(lines('묵언의 진의')).toEqual([
-    ['첫 번째 진의', '쿨타임 감소'],
-    ['두 번째 진의', '쿨타임 감소'],
-    ['세 번째 진의', '쿨타임 감소'],
-    ['네 번째 진의', '최종 데미지'],
-    ['다섯 번째 진의', '이동속도'],
-    ['여섯 번째 진의', '이동속도'],
-    ['일곱 번째 진의', '이동속도'],
-    ['여덟 번째 진의', '이동속도'],
-    ['아홉 번째 진의', '이동속도']
-  ])
-  const tones = [...section('묵언의 진의').querySelectorAll('dd')]
-    .slice(2, 5)
-    .map((value) => [
-      value.textContent,
-      value.classList.contains('text-game-enhance'),
-      value.classList.contains('text-game-decrease')
-    ])
-  expect(tones).toEqual([
-    ['쿨타임 감소', true, false],
-    ['최종 데미지', false, true],
-    ['이동속도', false, false]
+  expect(upgradeRows()).toEqual([
+    ['최종 데미지', '쿨타임 감소', '이동속도', '범위', '방어력'],
+    ['1', '3', '5', '0', '0']
   ])
 })
 
-it('진의를 배우지 않은 버퍼 서약도 아홉 번째 진의까지 효과 칸을 비워 그린다', async () => {
+it('진의를 배우지 않은 버퍼는 모든 효과의 선택 횟수를 0으로 그린다', async () => {
   await render(characterDetailFixture('buffer'))
 
   expect(container.textContent).toContain('레어 Ⅱ')
-  expect(lines('묵언의 진의')).toEqual([
-    ['첫 번째 진의', ''],
-    ['두 번째 진의', ''],
-    ['세 번째 진의', ''],
-    ['네 번째 진의', ''],
-    ['다섯 번째 진의', ''],
-    ['여섯 번째 진의', ''],
-    ['일곱 번째 진의', ''],
-    ['여덟 번째 진의', ''],
-    ['아홉 번째 진의', '']
+  expect(upgradeRows()[1]).toEqual(['0', '0', '0', '0', '0'])
+})
+
+it('서약 포인트를 고르면 같은 줄에 선택 횟수를 함께 그린다', async () => {
+  const dealer = characterDetailFixture('dealer')
+  const upgrade = dealer.oath?.info?.oathUpgrade
+
+  if (upgrade == null) {
+    throw new Error('dealer fixture에 진의가 없다')
+  }
+
+  upgrade.options[0].optionName = '깨어난 서약'
+  await render(dealer)
+
+  expect(upgradeRows()).toEqual([
+    ['최종 데미지', '쿨타임 감소', '서약 포인트', '이동속도', '범위', '방어력'],
+    ['1', '2', '1', '5', '0', '0']
   ])
 })
 

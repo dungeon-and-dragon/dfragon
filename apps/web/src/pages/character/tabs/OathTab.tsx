@@ -24,19 +24,13 @@ import { itemClasses, itemTableClasses } from './equipment/item-classes'
 import { SetPoint, TuneNumeral } from './equipment/item-parts'
 
 const { heading } = itemTableClasses
-const UPGRADE_CHOICE_TONES: Readonly<Partial<Record<OathUpgradeChoice, string>>> = {
-  finalDamage: 'text-game-decrease',
-  cooldown: 'text-game-enhance'
-}
-
-function choiceToneOf(choice: OathUpgradeChoice | null): string {
-  const tone = choice !== null ? UPGRADE_CHOICE_TONES[choice] : undefined
-
-  if (tone === undefined) {
-    return ''
-  }
-
-  return tone
+const tones: Record<OathUpgradeChoice, string> = {
+  finalDamage: 'text-chart-1',
+  cooldown: 'text-chart-3',
+  oathPoint: 'text-chart-5',
+  speed: 'text-chart-1',
+  range: 'text-chart-3',
+  defense: 'text-chart-5'
 }
 
 const OPTION = 'm-0 flex items-start gap-4 rounded-control border p-4'
@@ -246,37 +240,58 @@ function OathCrystals({
   )
 }
 
-function OathEffects({ view: { upgrade } }: { view: OathView }): React.JSX.Element {
-  return (
-    <div className="w-[480px] shrink-0 max-md:w-full">
-      {upgrade !== null && <UpgradeSection title={upgrade.title} steps={upgrade.steps} />}
-    </div>
-  )
-}
+function OathEffects({ view: { upgrade } }: { view: OathView }): React.JSX.Element | null {
+  if (upgrade === null) {
+    return null
+  }
 
-function UpgradeSection({
-  title,
-  steps
-}: {
-  title: string | null
-  steps: NonNullable<OathView['upgrade']>['steps']
-}): React.JSX.Element {
+  const { title, steps } = upgrade
+  const counts = { finalDamage: 0, cooldown: 0, oathPoint: 0, speed: 0, range: 0, defense: 0 }
+
+  for (const { choice } of steps) {
+    if (choice !== null) {
+      counts[choice] += 1
+    }
+  }
+
+  const choices: OathUpgradeChoice[] = ['finalDamage', 'cooldown']
+
+  if (counts.oathPoint > 0) {
+    choices.push('oathPoint')
+  }
+
+  choices.push('speed', 'range', 'defense')
+
   return (
-    <section aria-label={title ?? undefined}>
+    <section aria-label={title ?? undefined} className="w-[480px] shrink-0 max-md:w-full">
       {title !== null && <h2 className={heading}>{title}</h2>}
-      <dl>
-        {steps.map(({ name, choice }) => (
-          <div
-            key={name}
-            className="flex min-h-[40px] items-center justify-between gap-3 border-b border-line px-4"
-          >
-            <dt className="text-fg-muted">{name}</dt>
-            <dd className={`font-semibold ${choiceToneOf(choice)}`}>
-              {choice !== null && OATH_UPGRADE_CHOICE_LABELS[choice]}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <table className="table table-fixed" aria-label={title ?? undefined}>
+        <thead>
+          <tr>
+            {choices.map((choice) => (
+              <th
+                key={choice}
+                scope="col"
+                className="whitespace-normal break-keep px-1 text-center max-sm:text-2xs"
+              >
+                {OATH_UPGRADE_CHOICE_LABELS[choice]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {choices.map((choice) => (
+              <td
+                key={choice}
+                className={`px-0 text-center font-mono tabular-nums ${counts[choice] === 0 ? 'text-fg-disabled' : tones[choice] + ' font-semibold'}`}
+              >
+                {counts[choice]}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
     </section>
   )
 }
