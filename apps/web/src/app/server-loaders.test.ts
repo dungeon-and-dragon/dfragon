@@ -235,7 +235,7 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   await loader({
     context: { queryClient },
     params: {},
-    deps: { jobId: job.jobId, jobGrowId: soulBringer!.jobGrowId, sample: 'top' }
+    deps: { jobId: job.jobId, jobGrowId: soulBringer!.jobGrowId, sample: 'fame' }
   })
 
   const first = `jobId=${job.jobId}&jobGrowId=${weaponMaster!.jobGrowId}`
@@ -243,17 +243,17 @@ it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으�
   expect(requestedSearches().toSorted()).toEqual(
     [
       `/stats/skills?${first}`,
-      `/stats/sets?${first}&sample=fame`,
-      `/stats/items?${first}&sample=fame`,
+      `/stats/sets?${first}&sample=top`,
+      `/stats/items?${first}&sample=top`,
       `/stats/skills?${second}`,
-      `/stats/sets?${second}&sample=top`,
-      `/stats/items?${second}&sample=top`
+      `/stats/sets?${second}&sample=fame`,
+      `/stats/items?${second}&sample=fame`
     ].toSorted()
   )
 
   const skillStatsKey = skillStatsQuery({ ...firstFilter, role: null }).queryKey
-  const setStatsKey = setStatsQuery({ ...firstFilter, sample: 'fame' }).queryKey
-  const itemStatsKey = itemStatsQuery({ ...firstFilter, sample: 'fame' }).queryKey
+  const setStatsKey = setStatsQuery({ ...firstFilter, sample: 'top' }).queryKey
+  const itemStatsKey = itemStatsQuery({ ...firstFilter, sample: 'top' }).queryKey
   expect(queryClient.getQueryData(skillStatsKey)).toBeDefined()
   expect(queryClient.getQueryData(setStatsKey)).toBeDefined()
   expect(queryClient.getQueryData(itemStatsKey)).toBeDefined()
