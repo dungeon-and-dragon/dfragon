@@ -49,7 +49,7 @@ import { StatsNote } from './StatsNote'
 
 const BAR_LIMIT = 5
 const STATS_ROW =
-  'section section-cols max-md:grid-cols-1 max-md:[&>*+*]:border-l-0 max-md:[&>*+*]:border-t max-md:[&>*+*]:border-line md:grid-cols-3'
+  'section section-cols max-md:grid-cols-1 max-md:[&>*+*]:border-l-0 max-md:[&>*+*]:border-t max-md:[&>*+*]:border-line md:grid-cols-3 *:pb-0'
 const COMBO_BOX = {
   name: '세트',
   empty: '세트 통계가 없습니다.',
