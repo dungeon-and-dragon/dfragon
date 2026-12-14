@@ -1,3 +1,4 @@
+import { bestScoreJoinSql } from './best-score.js'
 import type { StoredCharacterScore } from './character-score.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
@@ -44,18 +45,25 @@ export const storedDealerSkillLearnedSql = Prisma.sql`(
 )`
 
 // 스킬 스타일과 같은 이유로 JOIN 대신 행마다 PK로 읽는 subquery로 둔다.
-const storedScoreSql = Prisma.sql`(
-  SELECT jsonb_build_object('kind', score.kind, 'value', score.score, 'approximateSource', score.approximate_source)
+function storedScoreSql(stats: 'current' | 'best'): Prisma.Sql {
+  const value =
+    stats === 'best' ? Prisma.sql`GREATEST(score.score, best_score.score)` : Prisma.sql`score.score`
+
+  return Prisma.sql`(
+  SELECT jsonb_build_object('kind', score.kind, 'value', ${value}, 'approximateSource', score.approximate_source)
   FROM character_scores score
+  ${stats === 'best' ? bestScoreJoinSql('c', 'score') : Prisma.empty}
   WHERE score.server_id = c.server_id
     AND score.character_id = c.character_id
 )`
+}
 
 export function readStoredCharacterRows<Row extends StoredCharacter = StoredCharacter>(
   client: DatabaseClient,
   filterAndOrder: Prisma.Sql,
   extraColumns: Prisma.Sql = Prisma.empty,
-  extraJoins: Prisma.Sql = Prisma.empty
+  extraJoins: Prisma.Sql = Prisma.empty,
+  stats: 'current' | 'best' = 'current'
 ): Promise<Row[]> {
   return client.$queryRaw<Row[]>`
     SELECT
@@ -68,12 +76,12 @@ export function readStoredCharacterRows<Row extends StoredCharacter = StoredChar
       c.job_grow_id AS "jobGrowId",
       c.job_name AS "jobName",
       c.job_grow_name AS "jobGrowName",
-      c.fame,
+      ${stats === 'best' ? Prisma.sql`c.max_fame` : Prisma.sql`c.fame`} AS fame,
       c.guild_id AS "guildId",
       c.guild_name AS "guildName",
       c.basic_fetched_at AS "fetchedAt",
       ${storedDealerSkillLearnedSql} AS "dealerSkillLearned",
-      ${storedScoreSql} AS "score"
+      ${storedScoreSql(stats)} AS "score"
       ${extraColumns}
     FROM characters c
     JOIN adventures a ON a.id = c.adventure_id
