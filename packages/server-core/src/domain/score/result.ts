@@ -10,6 +10,7 @@ export class ScoreEngineOverloadedError extends Error {
 export type ScoreMainStat = '힘' | '지능' | '체력' | '정신력'
 
 export interface ScoreOutcome {
+  solo_score?: number
   score: number | null
   skipped: { kind: string; message: string } | null
   approximate_score: number | null
