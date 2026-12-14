@@ -4,7 +4,6 @@ import { formatShare, shareOf } from './set-stats-bars'
 
 type Combinations = NonNullable<ItemStats['oathCombinations']>
 const COMBINATION_LIMIT = 5
-const integer = new Intl.NumberFormat('ko-KR')
 const tones = ['text-chart-1', 'text-chart-3', 'text-chart-5']
 
 function CombinationTable({
@@ -24,10 +23,6 @@ function CombinationTable({
 
   return (
     <section aria-label={range}>
-      <h3 className="section-title">
-        {range}
-        <span className="section-title-count ml-auto">표본 {integer.format(total)}명</span>
-      </h3>
       <table className="table table-fixed" aria-label={range}>
         <thead>
           <tr>
