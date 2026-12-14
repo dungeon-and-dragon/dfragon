@@ -14,7 +14,6 @@ const setupWarning = z.discriminatedUnion('kind', [
     actualStat: mainStat,
     expectedStat: mainStat
   }),
-  z.object({ kind: z.literal('guildBuff') }),
   z.object({ kind: z.literal('buffCreature') }),
   z.object({ kind: z.literal('awakeningCooldown'), skillName: z.string().trim().min(1) })
 ])
@@ -114,15 +113,6 @@ function amplificationWarnings(
   }
 
   return warnings
-}
-
-function missingGuildBuff(buffs: unknown): boolean {
-  return (
-    Array.isArray(buffs) &&
-    buffs.every(
-      (buff) => isRecord(buff) && isNonblankString(buff.name) && buff.name !== '기간제 길드능력치'
-    )
-  )
 }
 
 function isBuffer(input: ScoreEngineInput): boolean {
@@ -233,9 +223,6 @@ export function setupWarnings(
   replacement: ScoreEngineResult | null = null
 ): SetupWarning[] {
   const warnings = amplificationWarnings(input.equipment.equipment, current?.display.mainStat)
-  if (missingGuildBuff(input.status.buff)) {
-    warnings.push({ kind: 'guildBuff' })
-  }
 
   if (
     replacement !== null &&

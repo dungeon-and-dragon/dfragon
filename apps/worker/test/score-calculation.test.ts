@@ -479,7 +479,7 @@ test('상세를 받은 캐릭터마다 characters를 받은 기본 정보로 덮
   assert.deepEqual(unscored?.sections, expectedSectionBodies)
 })
 
-test('주간 계산은 점수가 없어도 미가입 길드 경고를 저장하고 경고 저장 실패는 점수와 이력에 영향을 주지 않는다', async () => {
+test('주간 계산은 점수가 없으면 경고 판정을 미완료로 저장하고 경고 저장 실패는 점수와 이력에 영향을 주지 않는다', async () => {
   const { dependencies, warnings, reports, saved, histories } = calculation(
     [character('a'), character('b')],
     { unscored: ['a'] }
@@ -500,7 +500,7 @@ test('주간 계산은 점수가 없어도 미가입 길드 경고를 저장하�
       characterId: 'a',
       observedAt: NOW,
       complete: false,
-      warnings: [{ kind: 'guildBuff' }]
+      warnings: []
     }
   ])
   assert.deepEqual(saved, [scoreOf('b')])

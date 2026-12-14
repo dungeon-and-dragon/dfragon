@@ -7,8 +7,6 @@ function warningMessage(warning: Warnings[number]): string {
   switch (warning.kind) {
     case 'amplification':
       return `${warning.slotName} 증폭 불일치 (${warning.actualStat} → ${warning.expectedStat})`
-    case 'guildBuff':
-      return '기간제 길드 능력치 비활성화'
     case 'buffCreature':
       return '버프 강화 크리쳐를 장착 중인 크리쳐로 바꾸면 버프 점수가 올라갑니다'
     case 'awakeningCooldown':
