@@ -23,15 +23,11 @@ function CombinationTable({
 
   return (
     <section aria-label={range}>
-      <table className="table table-fixed" aria-label={range}>
+      <table className="table" aria-label={range}>
         <thead>
           <tr>
             {labels.map((label) => (
-              <th
-                key={label}
-                scope="col"
-                className={`px-0 text-center ${labels.length === 2 ? 'w-[25.5%] max-md:w-[30%]' : 'w-[17%] max-md:w-[20%]'}`}
-              >
+              <th key={label} scope="col" className="w-px px-1 text-center first:pl-3">
                 {label}
               </th>
             ))}
@@ -49,7 +45,7 @@ function CombinationTable({
                 {choices.map((value, index) => (
                   <td
                     key={labels[index]}
-                    className={`px-0 text-center font-mono tabular-nums ${value === 0 ? 'text-fg-disabled' : tones[index] + ' font-semibold'}`}
+                    className={`px-1 text-center font-mono tabular-nums first:pl-3 ${value === 0 ? 'text-fg-disabled' : tones[index] + ' font-semibold'}`}
                   >
                     {value}
                   </td>
