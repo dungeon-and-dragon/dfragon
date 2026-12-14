@@ -66,7 +66,15 @@ function missingGuildBuff(buffs: unknown): boolean {
 }
 
 function isBuffer(input: ScoreEngineInput): boolean {
-  return characterFromDetails(input.status, input.skill_style.skill)?.role() === 'buffer'
+  const { skill } = input.skill_style
+  if (input.status.jobName === '프리스트(남)') {
+    const style = isRecord(skill) ? skill.style : null
+    if (!isRecord(style) || !Array.isArray(style.active) || !Array.isArray(style.passive)) {
+      return false
+    }
+  }
+
+  return characterFromDetails(input.status, skill)?.role() === 'buffer'
 }
 
 function missingCooldownSkill(input: ScoreEngineInput): string | null {
