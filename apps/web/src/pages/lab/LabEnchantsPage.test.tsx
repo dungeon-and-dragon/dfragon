@@ -562,9 +562,10 @@ it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 �
   expect(box.querySelector('img')?.getAttribute('src')).toBe(`/api${iconPath}`)
   expect(name.textContent).toBe('합성 상자')
   expect(name.dataset.rarity).toBe('unique')
-  for (const text of ['유니크', '레벨제한115', '합성 재료', '모험가 명성232']) {
+  for (const text of ['유니크', '레벨제한115', '합성 재료']) {
     expect(box.textContent).toContain(text)
   }
+  expect(box.textContent).not.toContain('모험가 명성')
   expect(box.querySelector('[data-card-slots]')?.textContent).toBe('무기, 보조장비')
   expect(lines).toEqual(['모든 속성 강화 15', '올스탯 90'])
   expect(emphasized).toEqual(['모든 속성 강화'])
@@ -572,7 +573,7 @@ it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 �
   expect(requestedItemIds).toEqual([])
 })
 
-it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 부여 부위와 공격력처럼 묶은 옵션마다 가장 높은 강화 단계의 값 하나를 모험가 명성까지 보이고, 카드가 아니면 보이지 않는다', async () => {
+it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 부여 부위와 공격력처럼 묶은 옵션마다 가장 높은 강화 단계의 값 하나를 명성 없이 보이고, 카드가 아니면 보이지 않는다', async () => {
   server.use(itemDetailHandlers.detail)
   await renderLoaded()
   const card = nameOf(enchantTable(), '멸절의 폭룡왕 바칼 카드').parentElement!
@@ -589,7 +590,8 @@ it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 �
     .filter((row) => row.firstElementChild?.hasAttribute('data-emphasized'))
     .map((row) => row.firstElementChild?.textContent)
 
-  expect(lines).toEqual(['모든 속성 강화 15', '공격력 30', '모험가 명성 210'])
+  expect(document.querySelector('.tooltip-item')?.textContent).not.toContain('모험가 명성')
+  expect(lines).toEqual(['모든 속성 강화 15', '공격력 30'])
   expect(emphasized).toEqual(['모든 속성 강화'])
 
   await leave(card)

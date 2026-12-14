@@ -270,10 +270,6 @@
   flex-grow: 1;
 }
 
-.item-card-fame {
-  color: var(--color-game-fame);
-}
-
 .item-card-status {
   padding-inline-start: 8px;
   list-style: none;

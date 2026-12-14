@@ -449,7 +449,7 @@ describe('실험실 후보 페이지', () => {
     ])
   })
 
-  it('칭호 이름에 마우스를 올리면 등급 색 이름, 등급, 레벨제한, 종류, 명성, 옵션 줄, 구분선 아래 버프 줄, 설명을 tooltip으로 보인다', async () => {
+  it('칭호 이름에 마우스를 올리면 등급 색 이름, 등급, 레벨제한, 종류, 옵션 줄, 구분선 아래 버프 줄, 설명을 tooltip으로 보인다', async () => {
     const api = new FakeOpsApi()
     api.labCandidates = [
       labCandidate({
@@ -475,7 +475,7 @@ describe('실험실 후보 페이지', () => {
     expect(name.dataset.rarity).toBe('rare')
     expect(blocks).toEqual([
       '합성 칭호 A',
-      '등급 레어, 종류 칭호, 레벨제한 1, 모험가 명성 1,123',
+      '등급 레어, 종류 칭호, 레벨제한 1',
       '공격력 증폭 20%, 힘 100',
       '1~95레벨 스킬 / Lv +1, [버프 강화] 50레벨 액티브 스킬 / Lv +2',
       '<합성 왕국>'
@@ -497,7 +497,7 @@ describe('실험실 후보 페이지', () => {
     const box = await hoverName('합성 칭호 B')
     const blocks = cardBlocks(box)
 
-    expect(blocks).toEqual(['합성 칭호 B', '등급 레어, 모험가 명성 100', '힘 10'])
+    expect(blocks).toEqual(['합성 칭호 B', '등급 레어', '힘 10'])
     expect(box.querySelector('[data-buff-lines]')).toBeNull()
   })
 
