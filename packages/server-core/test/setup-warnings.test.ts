@@ -180,3 +180,13 @@ test('딜러 남성 크루세이더와 역할을 모르는 캐릭터는 개화 �
     assert.deepEqual(setupWarnings({ ...muse, status, skill_style }, null), [])
   }
 })
+
+test('남성 크루세이더의 패시브가 누락되면 버퍼 전용 경고를 보류한다', () => {
+  const input = {
+    ...creatureInput,
+    status: { jobName: '프리스트(남)', jobGrowName: '眞 크루세이더' },
+    skill_style: { skill: { style: { active: [], evolution: [] } } }
+  }
+  assert.deepEqual(setupWarnings(input, current), [])
+  assert.equal(buffCreatureReplacementInput(input, current), null)
+})
