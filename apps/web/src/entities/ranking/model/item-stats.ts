@@ -39,10 +39,29 @@ export const itemStatsSchema = z
         step: z.number().int().positive(),
         options: z.array(z.object({ name: z.string().min(1), count }))
       })
-    )
+    ),
+    oathCombinations: z
+      .array(
+        z.object({
+          choices: z.union([
+            z.tuple([count, count]).refine(([damage, cooldown]) => damage + cooldown === 4),
+            z
+              .tuple([count, count, count])
+              .refine(([speed, range, defense]) => speed + range + defense === 5)
+          ]),
+          count: count.positive()
+        })
+      )
+      .optional()
   })
   .refine(
-    ({ sampleSize, slots, oathUpgrades }) =>
+    ({ sampleSize, slots, oathUpgrades, oathCombinations = [] }) =>
+      [2, 3].every(
+        (size) =>
+          oathCombinations
+            .filter((row) => row.choices.length === size)
+            .reduce((sum, row) => sum + row.count, 0) <= sampleSize
+      ) &&
       slots.every(({ items }) => items.reduce((sum, item) => sum + item.count, 0) <= sampleSize) &&
       oathUpgrades.every(
         ({ options }) => options.reduce((sum, option) => sum + option.count, 0) <= sampleSize

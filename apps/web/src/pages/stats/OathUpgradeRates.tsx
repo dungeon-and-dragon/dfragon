@@ -1,53 +1,100 @@
-import { ChartLegend } from '#shared/ui/chart/ChartLegend'
-import { SplitBar } from '#shared/ui/chart/SplitBar'
-import { useLegendToggle } from '#shared/ui/chart/useLegendToggle'
-import { formatHeadcount } from './item-stats-bars'
-import type { OathUpgradeGroup } from './oath-upgrade-bars'
+import type { ItemStats } from '#entities/ranking'
+import { ShareBar } from './PatchParts'
+import { formatShare, shareOf } from './set-stats-bars'
 
-const ROW = 'box-border flex items-center gap-3 border-b border-line px-4 py-2'
-const HEADING = '묵언의 진의'
+type Combinations = NonNullable<ItemStats['oathCombinations']>
+const COMBINATION_LIMIT = 5
+const integer = new Intl.NumberFormat('ko-KR')
+const tones = ['text-chart-1', 'text-chart-3', 'text-chart-5']
 
-function OathUpgradeGroupRows({ group }: { group: OathUpgradeGroup }): React.JSX.Element {
-  const toggle = useLegendToggle(group.legend.map(({ key }) => key))
-
-  return (
-    <div>
-      <div className={`${ROW} min-h-[32px]`}>
-        <ChartLegend items={group.legend} below toggle={toggle} />
-      </div>
-      <ol className="m-0 list-none p-0">
-        {group.steps.map(({ step, name, segments }) => {
-          const shown = segments.filter(({ key }) => !toggle.hiddenKeys.has(key))
-
-          return (
-            <li key={step} className={`${ROW} min-h-[40px]`}>
-              <span className="w-[104px] shrink-0 truncate">{name}</span>
-              <div className="min-w-0 grow">
-                <SplitBar label={name} segments={shown} formatValue={formatHeadcount} thin />
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
-}
-
-export function OathUpgradeRates({
-  groups
+function CombinationTable({
+  range,
+  labels,
+  rows
 }: {
-  groups: readonly OathUpgradeGroup[]
-}): React.JSX.Element | null {
-  if (groups.length === 0) {
+  range: string
+  labels: string[]
+  rows: Combinations
+}) {
+  const total = rows.reduce((sum, row) => sum + row.count, 0)
+
+  if (total === 0) {
     return null
   }
 
   return (
-    <section aria-label={HEADING}>
-      <h2 className="section-title">{HEADING}</h2>
-      {groups.map((group) => (
-        <OathUpgradeGroupRows key={group.key} group={group} />
-      ))}
+    <section aria-label={range}>
+      <h3 className="section-title">
+        {range}
+        <span className="section-title-count ml-auto">표본 {integer.format(total)}명</span>
+      </h3>
+      <table className="table table-fixed" aria-label={range}>
+        <thead>
+          <tr>
+            {labels.map((label) => (
+              <th
+                key={label}
+                scope="col"
+                className={`px-0 text-center ${labels.length === 2 ? 'w-[25.5%] max-md:w-[30%]' : 'w-[17%] max-md:w-[20%]'}`}
+              >
+                {label}
+              </th>
+            ))}
+            <th scope="col" className="table-num">
+              채택률
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, COMBINATION_LIMIT).map(({ choices, count }) => {
+            const share = shareOf(count, total)
+
+            return (
+              <tr key={choices.join('-')}>
+                {choices.map((value, index) => (
+                  <td
+                    key={labels[index]}
+                    className={`px-0 text-center font-mono tabular-nums ${value === 0 ? 'text-fg-disabled' : tones[index] + ' font-semibold'}`}
+                  >
+                    {value}
+                  </td>
+                ))}
+                <td className="table-num">
+                  <div className="grid grid-cols-[1fr_56px] items-center gap-2">
+                    <ShareBar share={share} fill="bg-chart-1" />
+                    <span>{formatShare(share)}</span>
+                  </div>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+export function OathUpgradeRates({ rows = [] }: { rows: ItemStats['oathCombinations'] }) {
+  if (rows.length === 0) {
+    return null
+  }
+
+  const early = rows.filter((row) => row.choices.length === 2)
+  const late = rows.filter((row) => row.choices.length === 3)
+
+  return (
+    <section aria-label="묵언의 진의" className="border-t border-line">
+      <h2 className="section-title bg-surface">묵언의 진의</h2>
+      <div
+        className={
+          early.length > 0 && late.length > 0
+            ? 'grid divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0'
+            : ''
+        }
+      >
+        <CombinationTable range="1~4단계" labels={['최종 데미지', '쿨타임 감소']} rows={early} />
+        <CombinationTable range="5~9단계" labels={['이동속도', '범위', '방어력']} rows={late} />
+      </div>
     </section>
   )
 }
