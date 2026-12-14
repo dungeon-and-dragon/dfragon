@@ -259,7 +259,7 @@ it('응답이 고른 서버와 세트의 칩을 켜고 세트 칩은 응답 순�
   ])
 })
 
-it('결정은 아이콘을 3개까지 보이고 남은 개수를 +N으로 보인다', async () => {
+it('태초, 에픽 결정은 등급마다 아이콘 하나 옆에 전체 개수를 +N으로 보인다', async () => {
   serve(json(equipment))
   await render({})
   await waitForTable()
@@ -270,10 +270,10 @@ it('결정은 아이콘을 3개까지 보이고 남은 개수를 +N으로 보인
   const primeval = crystalCells[2]!
   const epic = crystalCells[3]!
 
-  expect(primeval.querySelectorAll('img')).toHaveLength(3)
-  expect(primeval.textContent).toBe('+2')
-  expect(epic.querySelectorAll('img')).toHaveLength(3)
-  expect(epic.textContent).toBe('')
+  expect(primeval.querySelectorAll('img')).toHaveLength(1)
+  expect(primeval.textContent).toBe('+5')
+  expect(epic.querySelectorAll('img')).toHaveLength(1)
+  expect(epic.textContent).toBe('+3')
 })
 
 it('서약 본체 아이콘은 서약 카탈로그의 그림을 쓴다', async () => {
