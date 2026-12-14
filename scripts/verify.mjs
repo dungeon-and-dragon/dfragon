@@ -71,18 +71,16 @@ const SOURCE_DEPENDENCIES = {
   '@dfragon/server-core': ['@dfragon/models']
 }
 
-function workspaceDependencies(manifest) {
+function linkedWorkspaces(manifest) {
   const declared = {
     ...manifest.dependencies,
     ...manifest.devDependencies,
     ...manifest.peerDependencies
   }
-  const linked = Object.entries(declared)
+
+  return Object.entries(declared)
     .filter(([, version]) => version.startsWith('workspace:'))
     .map(([name]) => name)
-  const sources = SOURCE_DEPENDENCIES[manifest.name] ?? []
-
-  return [...linked, ...sources]
 }
 
 export function readWorkspaces(cwd = repositoryRoot) {
@@ -95,9 +93,11 @@ export function readWorkspaces(cwd = repositoryRoot) {
         const directory = `${root}/${entry.name}`
         const manifestPath = join(cwd, directory, 'package.json')
         const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-        const dependencies = workspaceDependencies(manifest)
+        const linked = linkedWorkspaces(manifest)
+        const dependencies = [...linked, ...(SOURCE_DEPENDENCIES[manifest.name] ?? [])]
+        const buildDependencies = manifest.scripts?.['test:local'] ? linked : null
 
-        return { name: manifest.name, directory, dependencies }
+        return { name: manifest.name, directory, dependencies, buildDependencies }
       })
   )
 }
@@ -214,15 +214,31 @@ function commandEnv() {
   return { ...process.env, VITEST_MAX_WORKERS: maxWorkers }
 }
 
+function isWorkspaceTest(command) {
+  return (
+    command.length === 4 &&
+    command[0] === 'pnpm' &&
+    command[1] === '--filter' &&
+    command[3] === 'test'
+  )
+}
+
 // job끼리 같은 build 산출물을 쓰므로 병렬로 실행하지 않는다.
 export function runJobs(jobs, cwd = repositoryRoot) {
   const startedAt = Date.now()
   const failures = []
   let commandCount = 0
   const env = commandEnv()
+  const passed = new Set()
+  const hasTests = jobs.some(({ commands }) => commands.some(isWorkspaceTest))
+  const workspaces = hasTests ? readWorkspaces(cwd) : []
 
   for (const { job, commands } of jobs) {
-    for (const [index, [file, ...args]] of commands.entries()) {
+    for (const [index, step] of commands.entries()) {
+      const name = isWorkspaceTest(step) ? filteredWorkspace(step) : null
+      const dependencies = workspaces.find((entry) => entry.name === name)?.buildDependencies
+      const ready = dependencies?.every((dependency) => passed.has(dependency))
+      const [file, ...args] = ready ? workspace(name, 'test:local') : step
       const command = [file, ...args].join(' ')
       console.log(`\n[verify] ${job}: ${command}`)
       commandCount += 1
@@ -235,6 +251,10 @@ export function runJobs(jobs, cwd = repositoryRoot) {
         failures.push({ job, command, reason, skipped })
         console.error(`[verify] 실패 ${job}: ${command} (${reason})`)
         break
+      }
+
+      if (name != null) {
+        passed.add(name)
       }
     }
   }

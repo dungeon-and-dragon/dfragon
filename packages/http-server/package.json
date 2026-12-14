@@ -15,8 +15,11 @@
     "README.md"
   ],
   "scripts": {
-    "build": "pnpm --filter @dfragon/lib build && node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
-    "test": "pnpm build && node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('.test-dist', { recursive: true, force: true })\" && tsc -p tsconfig.test.json && node --test \".test-dist/test/**/*.test.js\"",
+    "build": "pnpm build:deps && pnpm build:local",
+    "build:deps": "pnpm --filter @dfragon/lib build",
+    "build:local": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "test": "pnpm build:deps && pnpm test:local",
+    "test:local": "pnpm build:local && node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('.test-dist', { recursive: true, force: true })\" && tsc -p tsconfig.test.json && node --test \".test-dist/test/**/*.test.js\"",
     "lint": "biome lint",
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check"
   },

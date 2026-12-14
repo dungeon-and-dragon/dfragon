@@ -420,3 +420,38 @@ test('--changed는 다른 workspace로 옮긴 파일의 옛 workspace도 실행�
   assert.equal(verifyChanged(jobs, { cwd: repository, base: 'main' }), 0)
   assert.deepEqual(await ran(), ['lint', 'web', 'api'])
 })
+
+test('같은 실행에서 의존 package 테스트가 모두 통과했을 때만 빌드를 재사용한다', async (t) => {
+  const { repository } = await createChangedRepository(t)
+  const manifest = {
+    name: 'api',
+    dependencies: { lib: 'workspace:*', core: 'workspace:*' },
+    scripts: { 'test:local': 'pnpm build:local && node --test' }
+  }
+
+  await writeFile(join(repository, 'apps/api/package.json'), JSON.stringify(manifest))
+  await mkdir(join(repository, 'packages/core'))
+  await writeFile(join(repository, 'packages/core/package.json'), JSON.stringify({ name: 'core' }))
+  const executable = join(dirname(stepScript), 'pnpm-test.mjs')
+  useEnv(t, 'npm_execpath', executable)
+  useEnv(t, 'FAIL_WORKSPACE', undefined)
+
+  const trace = join(repository, 'commands')
+  const job = (name) => ({ job: name, commands: [['pnpm', '--filter', name, 'test']] })
+  const runTests = async (names, code) => {
+    await writeFile(trace, '')
+    const jobs = names.map(job)
+    assert.equal(runJobs(jobs, repository), code)
+
+    return (await readFile(trace, 'utf8')).trim().split('\n')
+  }
+
+  assert.deepEqual(await runTests(['lib', 'core', 'api'], 0), [
+    'lib test',
+    'core test',
+    'api test:local'
+  ])
+  assert.deepEqual(await runTests(['lib', 'api'], 0), ['lib test', 'api test'])
+  useEnv(t, 'FAIL_WORKSPACE', 'core')
+  assert.deepEqual(await runTests(['lib', 'core', 'api'], 1), ['lib test', 'core test', 'api test'])
+})
