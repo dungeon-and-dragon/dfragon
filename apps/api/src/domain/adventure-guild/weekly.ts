@@ -58,7 +58,7 @@ export function toAdventureWeeklyClears(
       )
 
       const row = toCharacterRow(character)
-      const warnings = parseSetupWarnings(setupWarnings, row.role)
+      const warnings = parseSetupWarnings(setupWarnings, row)
 
       return {
         ...row,
