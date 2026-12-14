@@ -3,11 +3,17 @@ import { apiCardScoreSchema, type CharacterIdentity } from '#entities/character'
 import type { SimulationBody } from '#pages/character-simulator/model/simulator-draft'
 import { useSimulationQuery } from './simulation-query'
 
+const scorePairSchema = z.object({
+  baseline: z.number().nullable(),
+  simulated: z.number().nullable()
+})
+
 const simulationSchema = z.object({
   baseline: apiCardScoreSchema.nullable(),
   simulated: apiCardScoreSchema.nullable(),
   // 명성을 내기 전 API가 답해도 점수는 그대로 보인다.
-  fame: z.object({ baseline: z.number().nullable(), simulated: z.number().nullable() }).optional()
+  solo: scorePairSchema.optional(),
+  fame: scorePairSchema.optional()
 })
 
 export type EquipmentSimulation = z.infer<typeof simulationSchema>

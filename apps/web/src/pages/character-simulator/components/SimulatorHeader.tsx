@@ -11,18 +11,20 @@ export function SimulatorHeader({
   title,
   detail,
   simulation,
+  skillRates,
   changed,
   onReset
 }: {
   title: string
   detail: CharacterDetailView
   simulation: EquipmentSimulationResult
+  skillRates: boolean
   changed: boolean
   onReset: () => void
 }): React.JSX.Element {
   return (
     <CharacterPageHeader title={title} detail={detail}>
-      <ScorePanel role={detail.card?.role ?? null} result={simulation} />
+      <ScorePanel skillRates={skillRates} role={detail.card?.role ?? null} result={simulation} />
       <FameStat fame={detail.character.fame} simulation={simulation} />
       <Button size="sm" disabled={!changed} onClick={onReset}>
         초기화
