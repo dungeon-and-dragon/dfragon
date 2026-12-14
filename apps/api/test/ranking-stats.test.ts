@@ -1144,7 +1144,7 @@ test('스킬 채택률은 요청마다 그 전직의 저장분을 읽어 저장�
 
     assert.deepEqual(first, {
       status: 200,
-      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 5000, levelCaps: [], ...adoption }
+      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 500, levelCaps: [], ...adoption }
     })
     assert.equal(next.body.sampleSize, 3)
     const job = { jobId: 'synthetic-job', jobGrowId: 'synthetic-grow' }
@@ -1154,7 +1154,7 @@ test('스킬 채택률은 요청마다 그 전직의 저장분을 읽어 저장�
   }
 })
 
-test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 값과 상위 1000명 표본 수를, 주지 않으면 최신 집계를 준다', async () => {
+test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 값과 상위 500명 표본 수를, 주지 않으면 최신 집계를 준다', async () => {
   const dateReads: SkillAdoptionDateQuery[] = []
   const snapshotComputedAt = new Date('2026-12-02T10:00:00.000Z')
   const { app, origin } = await listen({
@@ -1177,13 +1177,13 @@ test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 
 
     assert.deepEqual(latest, {
       status: 200,
-      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 5000, levelCaps: [], ...adoption }
+      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 500, levelCaps: [], ...adoption }
     })
     assert.deepEqual(dated, {
       status: 200,
       body: {
         computedAt: '2026-12-02T10:00:00.000Z',
-        topCount: 1000,
+        topCount: 500,
         levelCaps: [],
         ...adoption,
         sampleSize: 7
@@ -1218,7 +1218,7 @@ test('스킬 채택률은 저장한 적 없는 날짜면 날짜 저장의 표본
         status: 200,
         body: {
           computedAt: null,
-          topCount: 1000,
+          topCount: 500,
           levelCaps: [],
           minFame: null,
           sampleSize: 0,
@@ -1276,7 +1276,7 @@ test('스킬 채택률 저장분이 없는 전직은 표본 0인 빈 값과 comp
         status: 200,
         body: {
           computedAt: null,
-          topCount: 5000,
+          topCount: 500,
           levelCaps: [],
           minFame: null,
           sampleSize: 0,
@@ -1348,7 +1348,7 @@ test('DB 설정이 없는 API는 표본 0인 빈 스킬 채택률과 computedAt 
         status: 200,
         body: {
           computedAt: null,
-          topCount: 5000,
+          topCount: 500,
           levelCaps: [],
           minFame: null,
           sampleSize: 0,
