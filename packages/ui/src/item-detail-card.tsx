@@ -31,8 +31,6 @@ export type ItemDetailCardProps = Readonly<{
   buffs?: readonly string[]
 }>
 
-const FAME_STATUS = '모험가 명성'
-
 const RARITY_BY_NAME: Readonly<Record<string, string>> = {
   커먼: 'common',
   언커먼: 'uncommon',
@@ -63,7 +61,7 @@ function Field({ name, children }: { name: string; children: ReactNode }): React
 }
 
 function isVisibleOption({ name }: ItemDetailStatus): boolean {
-  return name !== FAME_STATUS
+  return name !== '모험가 명성' && name !== '내구도'
 }
 
 function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Element {
