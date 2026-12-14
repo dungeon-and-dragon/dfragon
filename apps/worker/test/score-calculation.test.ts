@@ -369,6 +369,27 @@ function calculation(
   }
 }
 
+test('한 묶음의 상세를 함께 받아도 엔진에는 앞선 계산이 끝난 뒤 다음 계산을 보낸다', async () => {
+  const { dependencies, saved, warnings } = calculation([character('a'), character('b')])
+  const engine = dependencies.openEngine()
+  assert.ok(engine)
+  const calculate = engine.calculate
+  let busy = false
+  engine.calculate = async (...args) => {
+    assert.equal(busy, false)
+    busy = true
+    await setImmediate()
+    busy = false
+
+    return calculate(...args)
+  }
+
+  await calculateScores({ ...dependencies, openEngine: () => engine })
+
+  assert.equal(saved.length, 2)
+  assert.equal(warnings.length, 2)
+})
+
 test('대상의 상세를 받아 계산한 점수를 종류, 계산 시각, 엔진 버전과 함께 저장하고, 없는 캐릭터와 점수를 내지 못한 캐릭터는 건너뛰며 요청 수를 남긴다', async () => {
   const { dependencies, saved, pauses, progress, isEngineClosed } = calculation(
     [character('a'), character('deleted'), character('n')],
