@@ -277,6 +277,7 @@ try {
     role: null,
     equipmentSet: null,
     oathSet: null,
+    setupWarnings: [],
     weeklyClears: []
   })
   assert.deepEqual(await readAdventureWeeklyClears(client, '없는모험단', now), {

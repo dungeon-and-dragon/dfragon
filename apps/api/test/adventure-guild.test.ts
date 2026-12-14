@@ -312,11 +312,24 @@ const syntheticOathSet = { id: 16204, name: '합성 서약', option: '합성 선
 
 test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00부터의 클리어만 표시한다', () => {
   const noSets = { equipmentSet: null, oathSet: null }
+  const setupWarnings = [
+    { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
+    { kind: 'guildBuff' },
+    { kind: 'buffCreature' },
+    { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }
+  ]
+  const muse = { jobName: '아처', jobGrowName: '眞 뮤즈' }
   const weekly = toAdventureWeeklyClears(
     [
-      { ...member('a', 70000), equipmentSet: syntheticEquipmentSet, oathSet: syntheticOathSet },
-      { ...member('b', 60000), ...noSets },
-      { ...member('none', null), ...noSets }
+      {
+        ...member('a', 70000),
+        ...muse,
+        equipmentSet: syntheticEquipmentSet,
+        oathSet: syntheticOathSet,
+        setupWarnings: [...setupWarnings, { kind: 'unknown' }, { kind: 'awakeningCooldown' }]
+      },
+      { ...member('b', 60000), ...noSets, setupWarnings: [] },
+      { ...member('none', null), ...noSets, setupWarnings: null }
     ],
     [
       raid('a', '2026-11-05T05:59:00+09:00', '무너진 성자 미카엘라'),
@@ -352,8 +365,11 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
   )
   assert.deepEqual(weekly.characters.at(0), {
     ...memberRow('a', 70000, null),
+    ...muse,
+    role: 'buffer',
     equipmentSet: syntheticEquipmentSet,
     oathSet: syntheticOathSet,
+    setupWarnings,
     weeklyClears: [
       { kind: 'raid', name: '디레지에 레이드' },
       { kind: 'legion', name: '아포칼립스' }
@@ -363,8 +379,42 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
     ...memberRow('none', null, null),
     equipmentSet: null,
     oathSet: null,
+    setupWarnings: [],
     weeklyClears: []
   })
+})
+
+test('주간 표의 남성 크루세이더가 딜러이거나 역할을 모르면 저장된 버퍼 경고만 제외한다', () => {
+  const crusader = {
+    ...member('a', 70000),
+    jobName: '프리스트(남)',
+    jobGrowName: '眞 크루세이더',
+    equipmentSet: null,
+    oathSet: null,
+    setupWarnings: [
+      { kind: 'guildBuff' },
+      { kind: 'awakeningCooldown', skillName: '운명의 창' },
+      { kind: 'buffCreature' }
+    ]
+  }
+  const { characters } = toAdventureWeeklyClears(
+    [
+      { ...crusader, dealerSkillLearned: true },
+      { ...crusader, characterId: 'b', dealerSkillLearned: null },
+      { ...crusader, characterId: 'c', dealerSkillLearned: false }
+    ],
+    [],
+    weekStart
+  )
+
+  assert.deepEqual(
+    characters.map(({ role, setupWarnings }) => [role, setupWarnings]),
+    [
+      ['dealer', [{ kind: 'guildBuff' }]],
+      [null, [{ kind: 'guildBuff' }]],
+      ['buffer', crusader.setupWarnings]
+    ]
+  )
 })
 
 test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝나기를 기다리지 않는다', async () => {
@@ -377,6 +427,7 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
     ...character,
     equipmentSet: null,
     oathSet: null,
+    setupWarnings: character.characterId === 'a' ? [{ kind: 'guildBuff' as const }] : [],
     weeklyClears: []
   }))
   const { app, origin } = await listen(
@@ -413,6 +464,8 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
       body.characters.map(({ characterId }: StoredCharacter) => characterId),
       ['a', 'b']
     )
+    assert.deepEqual(body.characters[0].setupWarnings, [{ kind: 'guildBuff' }])
+    assert.deepEqual(body.characters[1].setupWarnings, [])
     release()
     while (requested.length < 2) {
       await nextTurn()

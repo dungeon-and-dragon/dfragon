@@ -1,6 +1,6 @@
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
-import type { CalculatedScore } from '@dfragon/server-core/domain/score/index.js'
+import type { CharacterScoreObservation } from '@dfragon/server-core/domain/score/index.js'
 
 export class CharacterFetched implements CharacterIdentity {
   constructor(
@@ -10,7 +10,7 @@ export class CharacterFetched implements CharacterIdentity {
     readonly payloads: Readonly<CharacterPayloads>,
     // 캐시가 맞았을 때는 지금이 아니라 그 섹션을 Neople에서 받은 시각이다.
     readonly fetchedAt: Date,
-    // 이벤트는 점수 계산 전에 나가므로 계산이 끝나면 풀린다. 다시 계산하지 않았거나 점수를 내지 못하면 null이다.
-    readonly score: Promise<CalculatedScore | null>
+    // 이벤트는 점수 계산 전에 나가므로 계산이 끝나면 풀린다. 캐시한 응답을 다시 쓰면 null이다.
+    readonly observation: Promise<CharacterScoreObservation | null>
   ) {}
 }

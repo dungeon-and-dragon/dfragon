@@ -90,6 +90,7 @@ export interface ApiServicesOptions {
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
   readonly recordCharacterScore?: CharacterBasicRepository['recordScore']
+  readonly recordCharacterSetupWarnings?: CharacterBasicRepository['recordSetupWarnings']
   readonly recordCharacterHistory?: CharacterBasicRepository['recordHistory']
   readonly recordCharacterSets?: CharacterBasicRepository['recordSets']
   readonly characterHistory?: CharacterHistoryRepository
@@ -224,12 +225,14 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     // 스킬 스타일, 점수, 이력, 세트 기록 함수를 주지 않은 app은 그 기록을 하지 않는다.
     const repository: CharacterBasicRepository = {
       recordBasic: recordCharacterBasic,
+      recordSetupWarnings: options.recordCharacterSetupWarnings ?? (async () => undefined),
       recordSkillStyle: options.recordCharacterSkillStyle ?? (async () => undefined),
       recordScore: options.recordCharacterScore ?? (async () => undefined),
       recordHistory: options.recordCharacterHistory ?? (async () => undefined),
       recordSets: options.recordCharacterSets ?? (async () => undefined)
     }
     const characterBasic = new CharacterBasicService(repository, {
+      calculateScore: engine.calculate,
       parseBasic: parseCharacterBasic,
       parseSkillStyle: parseCharacterSkillStyle,
       parseSets: parseCharacterSets,
@@ -258,8 +261,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     ...options.details,
     readStoredDetail: (identity, signal) => characterHistory.readLatestSnapshot(identity, signal),
     calculateScore: engine.calculate,
-    publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, score) => {
-      const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, score)
+    publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, observation) => {
+      const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, observation)
       for (const notify of subscribers) {
         try {
           notify(event)

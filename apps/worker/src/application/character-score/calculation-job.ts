@@ -8,7 +8,11 @@ import type {
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import { toSectionBodies } from '@dfragon/server-core/domain/character-history/index.js'
 import { toLatestContentsMinFame } from '@dfragon/server-core/domain/content-clears/index.js'
-import { type CalculatedScore, toCalculatedScore } from '@dfragon/server-core/domain/score/index.js'
+import { calculateSetupWarnings } from '@dfragon/server-core/application/character-detail/index.js'
+import {
+  type CharacterScoreObservation,
+  toCalculatedScore
+} from '@dfragon/server-core/domain/score/index.js'
 import { defineJob, fetchGroupWithRetry, NEOPLE_APIS } from '#application/jobs/index.js'
 import { calculateCharacterScore } from './calculate.js'
 import type { ScoreCalculationPorts, ScoreEngineHandle, ScoreSources } from './ports.js'
@@ -42,21 +46,18 @@ export type ScoreCalculationSummary = {
   requests: number
 }
 
+type ObservedCharacter = FetchedCharacterPayloads & { observation: CharacterScoreObservation }
+
 // 상세를 받지 못한 캐릭터는 fetched가 null이다.
 type CharacterScoreResult =
-  | { status: 'scored'; score: CalculatedScore; fetched: FetchedCharacterPayloads }
-  | { status: 'skipped'; fetched: FetchedCharacterPayloads | null }
+  | { status: 'scored'; fetched: ObservedCharacter }
+  | { status: 'skipped'; fetched: ObservedCharacter | null }
   | { status: 'unavailable' }
 
 type CharacterCalculation =
   | { status: 'skipped'; fetched: null }
   | { status: 'unavailable' }
-  | {
-      status: 'calculated'
-      score: CalculatedScore | null
-      missingItems: boolean
-      fetched: FetchedCharacterPayloads
-    }
+  | { status: 'calculated'; fetched: ObservedCharacter }
 
 type HistoryOutcome = 'saved' | 'failed' | 'none'
 
@@ -108,7 +109,7 @@ async function calculateCharacter(
 
   const fetchedAt = now()
   const fetched = { payloads, fetchedAt }
-  const { result, missingItems } = await calculateCharacterScore(
+  const { input, result, missingItems } = await calculateCharacterScore(
     identity,
     fetched,
     catalog,
@@ -117,7 +118,9 @@ async function calculateCharacter(
   )
   const score = toCalculatedScore(result, now())
 
-  return { status: 'calculated', score, missingItems, fetched }
+  const observation = { input, result, score, missingItems }
+
+  return { status: 'calculated', fetched: { ...fetched, observation } }
 }
 
 /**
@@ -132,17 +135,16 @@ function settle(
     return calculation
   }
 
-  if (calculation.missingItems && itemLookupUnavailable) {
+  const { fetched } = calculation
+  if (fetched.observation.missingItems && itemLookupUnavailable) {
     return { status: 'unavailable' }
   }
 
-  const { score, fetched } = calculation
-
-  if (score === null) {
+  if (fetched.observation.score === null) {
     return { status: 'skipped', fetched }
   }
 
-  return { status: 'scored', score, fetched }
+  return { status: 'scored', fetched }
 }
 
 function emptyCounts() {
@@ -242,7 +244,9 @@ export class ScoreCalculationService {
 
         // 캐릭터마다 DB transaction이 둘 늘어 차례로 저장하면 92만 명에 몇 시간이 더해지므로, 묶음 안의 캐릭터는 함께 저장한다.
         const histories = await Promise.all(
-          results.map((result, index) => this.recordResult(group[index]!, result, done + index))
+          results.map((result, index) =>
+            this.recordResult(group[index]!, result, done + index, engine)
+          )
         )
 
         for (const [index, result] of results.entries()) {
@@ -274,26 +278,21 @@ export class ScoreCalculationService {
   private async recordResult(
     character: CharacterIdentity,
     result: CharacterScoreResult,
-    position: number
+    position: number,
+    engine: ScoreEngineHandle
   ): Promise<HistoryOutcome> {
-    if (result.status === 'unavailable') {
+    if (result.status === 'unavailable' || result.fetched === null) {
       return 'none'
     }
 
     const { serverId, characterId } = character
-
-    if (result.status === 'scored') {
+    const { score } = result.fetched.observation
+    if (score !== null) {
       const job = this.scoredJob(result.fetched)
-      await this.repository.recordScore({ serverId, characterId, job, ...result.score })
+      await this.repository.recordScore({ serverId, characterId, job, ...score })
     }
 
-    if (result.fetched === null) {
-      return 'none'
-    }
-
-    const score = result.status === 'scored' ? result.score : null
-
-    return this.saveHistory(result.fetched, score, position)
+    return this.saveHistory(result.fetched, engine, position)
   }
 
   // 점수를 계산한 상세의 기본 정보를 읽지 못하면 전직을 모르는 점수로 저장한다.
@@ -312,8 +311,8 @@ export class ScoreCalculationService {
   // 이력의 최신 값과 characters가 어긋나지 않게 받은 기본 정보로 characters를 덮어쓴 뒤 이력을 저장한다.
   // 이력 행이 characters를 참조하므로 순서를 바꾸지 않는다.
   private async saveHistory(
-    { payloads, fetchedAt }: FetchedCharacterPayloads,
-    score: CalculatedScore | null,
+    { payloads, fetchedAt, observation }: ObservedCharacter,
+    engine: ScoreEngineHandle,
     position: number
   ): Promise<HistoryOutcome> {
     const basic = this.ports.parseBasic(payloads.basic)
@@ -328,6 +327,18 @@ export class ScoreCalculationService {
 
     try {
       await this.repository.recordBasic(basic)
+      try {
+        const setup = await calculateSetupWarnings(observation, engine.calculate)
+        await this.repository.recordSetupWarnings({
+          serverId,
+          characterId,
+          observedAt: fetchedAt,
+          ...setup
+        })
+      } catch {
+        this.ports.report('SCORE_SETUP_WARNINGS_RECORD_FAILED', { position })
+      }
+
       await this.saveSets({ serverId, characterId }, payloads, fetchedAt, position)
       await this.repository.recordHistory({
         serverId,
@@ -335,7 +346,7 @@ export class ScoreCalculationService {
         observedAt: fetchedAt,
         basic: basicColumns,
         sections,
-        score
+        score: observation.score
       })
 
       return 'saved'

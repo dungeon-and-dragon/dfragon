@@ -3,11 +3,13 @@ import {
   type CharacterHistoryInput,
   type CharacterScoreInput,
   type CharacterSetsInput,
+  type CharacterSetupWarningsInput,
   type CharacterSkillStyleInput,
   type DatabaseClient,
   recordCharacterBasic,
   recordCharacterHistory,
   recordCharacterScore,
+  recordCharacterSetupWarnings,
   recordCharacterSets,
   recordCharacterSkillStyle
 } from '@dfragon/database'
@@ -26,6 +28,10 @@ export class DatabaseCharacterBasicRepository implements CharacterBasicRepositor
 
   recordScore(score: CharacterScoreInput): Promise<void> {
     return recordCharacterScore(this.client, score)
+  }
+
+  recordSetupWarnings(input: CharacterSetupWarningsInput): Promise<void> {
+    return recordCharacterSetupWarnings(this.client, input)
   }
 
   recordHistory(history: CharacterHistoryInput): Promise<void> {

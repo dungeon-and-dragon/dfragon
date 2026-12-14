@@ -3,6 +3,7 @@ import {
   type CharacterHistoryInput,
   type CharacterScoreInput,
   type CharacterSetsInput,
+  type CharacterSetupWarningsInput,
   type ClearPopulationCharacter,
   type DatabaseClient,
   type FinishedJobRun,
@@ -11,6 +12,7 @@ import {
   recordCharacterBasic,
   recordCharacterHistory,
   recordCharacterScore,
+  recordCharacterSetupWarnings,
   recordCharacterSets
 } from '@dfragon/database'
 import PQueue from 'p-queue'
@@ -43,6 +45,10 @@ export class DatabaseScoreCalculationRepository implements ScoreCalculationRepos
 
   recordBasic(basic: CharacterBasicInput): Promise<void> {
     return this.writes.add(() => recordCharacterBasic(this.client, basic))
+  }
+
+  recordSetupWarnings(input: CharacterSetupWarningsInput): Promise<void> {
+    return this.writes.add(() => recordCharacterSetupWarnings(this.client, input))
   }
 
   recordHistory(history: CharacterHistoryInput): Promise<void> {
