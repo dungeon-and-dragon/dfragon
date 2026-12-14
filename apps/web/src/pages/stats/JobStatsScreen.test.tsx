@@ -657,10 +657,22 @@ it('진의는 구간별 전체 표본으로 채택률을 계산하고 다섯 조
   const early = box('1~4단계')
   const late = box('5~9단계')
 
-  expect(early.textContent).toContain('표본 491명')
+  expect(early.textContent).not.toContain('1~4단계')
+  expect(late.textContent).not.toContain('5~9단계')
+  expect(box('묵언의 진의').textContent).not.toContain('표본')
+  expect([...early.querySelectorAll('th')].map((cell) => cell.textContent)).toEqual([
+    '최종 데미지',
+    '쿨타임 감소',
+    '채택률'
+  ])
   expect(early.textContent).not.toContain('서약 포인트')
   expect(early.querySelectorAll('tbody tr')).toHaveLength(5)
-  expect(late.textContent).toContain('표본 400명')
+  expect([...late.querySelectorAll('th')].map((cell) => cell.textContent)).toEqual([
+    '이동속도',
+    '범위',
+    '방어력',
+    '채택률'
+  ])
   expect(
     [...late.querySelectorAll<HTMLTableRowElement>('tbody tr')].map((row) =>
       [...row.cells].map((cell) => cell.textContent)
