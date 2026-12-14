@@ -18,13 +18,11 @@ import {
   Portrait,
   raritySolidOfName
 } from '#entities/character'
-import { STICKY_HEAD, STICKY_HEAD_CELL, STICKY_TABLE_FRAME } from './sticky-head'
+import { STICKY_HEAD, STICKY_HEAD_CELL } from './sticky-head'
 
 export const LOADING_ROWS = 4
 
 const CHARACTER_COLUMN = 'w-[232px]'
-const CRYSTAL_COLUMN = 'w-[160px]'
-const CRYSTAL_ICON_LIMIT = 3
 const SLOT_CELL = 'px-0 text-center'
 
 function CharacterIdentity({ character }: { character: EquipmentCharacter }): React.JSX.Element {
@@ -175,18 +173,16 @@ function EquipmentList({ rows }: { rows: readonly EquipmentBoardRow[] }): React.
           className="flex flex-col gap-3 border-t border-line px-4 py-3 first:border-t-0"
         >
           <CharacterIdentity character={character} />
-          <div className="overflow-x-auto">
-            <dl className="m-0 grid grid-cols-[repeat(6,52px)] gap-2 pb-1">
-              {slots.map(({ slot, cell }) => (
-                <div key={slot} className="flex flex-col items-center gap-1">
-                  <dt className="text-xs text-fg-subtle">{slot}</dt>
-                  <dd className="m-0">
-                    <HoldingIcon cell={cell} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          <dl className="m-0 grid grid-cols-6 gap-x-1 gap-y-2">
+            {slots.map(({ slot, cell }) => (
+              <div key={slot} className="flex flex-col items-center gap-1">
+                <dt className="text-xs text-fg-subtle">{slot}</dt>
+                <dd className="m-0 flex size-game-icon">
+                  <HoldingIcon cell={cell} />
+                </dd>
+              </div>
+            ))}
+          </dl>
         </li>
       ))}
     </ul>
@@ -235,14 +231,12 @@ export function EquipmentSkeleton(): React.JSX.Element {
   )
 }
 
-function CrystalIcons({ crystal }: { crystal: CrystalCell | null }): React.JSX.Element | null {
+function CrystalCount({ crystal }: { crystal: CrystalCell | null }): React.JSX.Element | null {
   if (crystal === null) {
     return null
   }
 
   const rarity = itemRarityOfGrade(crystal.rarity)
-  const shown = Math.min(crystal.count, CRYSTAL_ICON_LIMIT)
-  const extraCount = crystal.count - shown
 
   return (
     <span
@@ -250,10 +244,8 @@ function CrystalIcons({ crystal }: { crystal: CrystalCell | null }): React.JSX.E
       aria-label={`${crystal.itemName} ${crystal.count}개`}
       className="inline-flex items-center gap-1 align-middle"
     >
-      {Array.from({ length: shown }, (_, index) => (
-        <ItemIcon key={index} itemId={crystal.itemId} rarity={rarity} />
-      ))}
-      {extraCount > 0 && <span className="num text-xs text-fg-muted">{`+${extraCount}`}</span>}
+      <ItemIcon itemId={crystal.itemId} rarity={rarity} />
+      <span className="num text-xs text-fg-muted">{`+${crystal.count}`}</span>
     </span>
   )
 }
@@ -280,49 +272,47 @@ export function OathSection({ rows }: { rows: readonly EquipmentBoardRow[] }): R
   return (
     <section aria-label="서약" className="section min-w-0">
       <h2 className="section-title">서약</h2>
-      <div className={STICKY_TABLE_FRAME}>
-        <table className="table table-fixed">
-          <colgroup>
-            <col className={CHARACTER_COLUMN} />
-            <col />
+      <table className="table table-fixed max-sm:[&_:is(th,td):not(:first-child)]:px-1">
+        <colgroup>
+          <col className="sm:w-[232px]" />
+          <col className="max-sm:w-12" />
+          {HOLDING_RARITIES.map((rarity) => (
+            <col key={rarity} className="w-[76px] sm:w-[112px]" />
+          ))}
+        </colgroup>
+        <thead className={STICKY_HEAD}>
+          <tr>
+            <th scope="col" className={STICKY_HEAD_CELL}>
+              캐릭터
+            </th>
+            <th scope="col" className={STICKY_HEAD_CELL}>
+              서약
+            </th>
             {HOLDING_RARITIES.map((rarity) => (
-              <col key={rarity} className={CRYSTAL_COLUMN} />
+              <th key={rarity} scope="col" className={STICKY_HEAD_CELL}>
+                {`${rarity} 결정`}
+              </th>
             ))}
-          </colgroup>
-          <thead className={STICKY_HEAD}>
-            <tr>
-              <th scope="col" className={STICKY_HEAD_CELL}>
-                캐릭터
-              </th>
-              <th scope="col" className={STICKY_HEAD_CELL}>
-                서약
-              </th>
-              {HOLDING_RARITIES.map((rarity) => (
-                <th key={rarity} scope="col" className={STICKY_HEAD_CELL}>
-                  {`${rarity} 결정`}
-                </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ character, oath, crystals }) => (
+            <tr key={character.characterId}>
+              <td className="py-0">
+                <CharacterIdentity character={character} />
+              </td>
+              <td>
+                <HoldingIcon cell={oath} src={oath !== null ? oathIconOf(oath) : null} />
+              </td>
+              {HOLDING_RARITIES.map((rarity, index) => (
+                <td key={rarity}>
+                  <CrystalCount crystal={crystals[index] ?? null} />
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ character, oath, crystals }) => (
-              <tr key={character.characterId}>
-                <td className="py-0">
-                  <CharacterIdentity character={character} />
-                </td>
-                <td>
-                  <HoldingIcon cell={oath} src={oath !== null ? oathIconOf(oath) : null} />
-                </td>
-                {HOLDING_RARITIES.map((rarity, index) => (
-                  <td key={rarity}>
-                    <CrystalIcons crystal={crystals[index] ?? null} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </section>
   )
 }
