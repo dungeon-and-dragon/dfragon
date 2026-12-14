@@ -241,37 +241,37 @@ it('표 위에 제목 없이 한 줄 헤더에 세트 열과 줄인 레이드 �
   expect(link.getAttribute('href')).toBe('/c/cain/character-1')
 })
 
-it('선택한 종류의 최고 점수가 높은 순으로 정렬하고 나머지 캐릭터는 최고 명성 순으로 유지한다', async () => {
+it('최고 명성 헤더만 정렬하고 동점 순서와 명성이 없는 행의 마지막 위치를 유지한다', async () => {
   const characters = [
     weeklyCharacter(1, []),
-    weeklyCharacter(2, [], { calculator: 'buff', value: 4000000, approximate: null }),
-    weeklyCharacter(3, [], { calculator: 'equipment', value: 1000000, approximate: null }),
-    weeklyCharacter(4, [], { calculator: 'buff', value: 5000000, approximate: null }),
-    weeklyCharacter(5, [], { calculator: 'equipment', value: 2000000, approximate: null })
+    weeklyCharacter(2, []),
+    { ...weeklyCharacter(3, []), fame: 89998 },
+    { ...weeklyCharacter(4, []), fame: null }
   ]
 
   await renderWeekly('합성 모험단', [respondWeekly({ ...weekly, characters })])
-  await vi.waitFor(() => expect(characterLinks()).toBe(5))
+  await vi.waitFor(() => expect(characterLinks()).toBe(4))
 
-  const controls = container.querySelectorAll<HTMLButtonElement>(
-    '[aria-label="이번 주 클리어 정렬"] button'
-  )
-  expect([...controls].map((button) => button.textContent)).toEqual([
-    '최고 명성',
-    '최고 점수',
-    '최고 점수'
-  ])
-
-  async function sortBy(label: string): Promise<string[]> {
-    const button = [...controls].find((item) => item.getAttribute('aria-label') === label)!
-    await act(async () => button.click())
-
+  function names(): string[] {
     return [...container.querySelectorAll('tbody a')].map((link) => link.textContent)
   }
 
-  expect(await sortBy('최고 장비 점수')).toEqual(['합성5', '합성3', '합성1', '합성2', '합성4'])
-  expect(await sortBy('최고 버프 점수')).toEqual(['합성4', '합성2', '합성1', '합성3', '합성5'])
-  expect(await sortBy('최고 명성')).toEqual(['합성1', '합성2', '합성3', '합성4', '합성5'])
+  expect(container.querySelector('[aria-label="이번 주 클리어 정렬"]')).toBeNull()
+  const buttons = container.querySelectorAll<HTMLButtonElement>('thead button')
+  expect(buttons).toHaveLength(1)
+  const button = buttons[0]!
+  const heading = button.closest('th')!
+  expect(button.textContent).toBe('최고 명성')
+  expect(heading.getAttribute('aria-sort')).toBe('descending')
+  expect(names()).toEqual(['합성1', '합성2', '합성3', '합성4'])
+
+  await act(async () => button.click())
+  expect(heading.getAttribute('aria-sort')).toBe('ascending')
+  expect(names()).toEqual(['합성2', '합성3', '합성1', '합성4'])
+
+  await act(async () => button.click())
+  expect(heading.getAttribute('aria-sort')).toBe('descending')
+  expect(names()).toEqual(['합성1', '합성2', '합성3', '합성4'])
 })
 
 it('캐릭터마다 이름 링크와 분리된 아이콘 하나로 해당 세팅 경고만 보여준다', async () => {
