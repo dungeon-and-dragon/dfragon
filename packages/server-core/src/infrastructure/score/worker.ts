@@ -15,7 +15,7 @@ export function serveScoreRequests(port: ScoreWorkerPort, score: NativeScore | n
     return
   }
   // 첫 계산 초기화는 thread마다 따로 들므로, 이후 요청을 계산할 이 thread에서 두 계산기를 먼저 한 번씩 부른다.
-  // 그동안 도착한 요청은 port에 쌓였다가 아래 listener를 붙인 뒤 차례로 계산한다.
+  // 그동안 dispatcher가 보낸 첫 요청 하나는 port에서 기다렸다가 아래 listener를 붙인 뒤 계산한다.
   score(SCORE_WARMUP_INPUT, 'equipment')
   score(SCORE_WARMUP_INPUT, 'buff')
   port.on('message', (request) => {

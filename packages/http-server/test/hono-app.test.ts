@@ -131,6 +131,7 @@ test('route 묶음에 따로 둔 실패 표가 그 묶음의 실패에만 쓰이
   feature.onError(
     createFailureHandler(() => ({
       status: 502,
+      headers: { 'Retry-After': '3' },
       body: { error: { code: 'FEATURE_FAILURE', message: '기능 실패' } }
     }))
   )
@@ -151,6 +152,7 @@ test('route 묶음에 따로 둔 실패 표가 그 묶음의 실패에만 쓰이
     [featureResponse.status, await featureResponse.json()],
     [502, { error: { code: 'FEATURE_FAILURE', message: '기능 실패' } }]
   )
+  assert.equal(featureResponse.headers.get('Retry-After'), '3')
   assert.deepEqual(
     [otherResponse.status, await otherResponse.json()],
     [500, { error: { code: 'COMMON_FAILURE' } }]

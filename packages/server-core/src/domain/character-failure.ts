@@ -1,10 +1,12 @@
 import { type FailureOptions, SanitizedFailure } from '@dfragon/lib/error-chain'
 import { NeopleSearchFailure } from './character-search/index.js'
+import { ScoreEngineOverloadedError } from './score/index.js'
 
 export type CharacterFailureKind =
   | 'query'
   | 'notFound'
   | 'internal'
+  | 'scoreBusy'
   | 'api'
   | 'unavailable'
   | 'timeout'
@@ -22,6 +24,10 @@ export class CharacterDetailFailure extends SanitizedFailure {
 export function characterDetailFailure(error: unknown): CharacterDetailFailure {
   if (error instanceof CharacterDetailFailure) {
     return error
+  }
+
+  if (error instanceof ScoreEngineOverloadedError) {
+    return new CharacterDetailFailure('scoreBusy', { cause: error })
   }
 
   if (error instanceof NeopleSearchFailure) {

@@ -1,14 +1,17 @@
 import { Worker } from 'node:worker_threads'
 import { z } from 'zod'
-import type {
-  ScoreCalculator,
-  ScoreEngineInput,
-  ScoreEngineResult,
-  ScoreOutcome
+import {
+  type ScoreCalculator,
+  type ScoreEngineInput,
+  ScoreEngineOverloadedError,
+  type ScoreEngineResult,
+  type ScoreOutcome
 } from '#domain/score/index.js'
 import type { ScoreWorkerData, ScoreWorkerMessage, ScoreWorkerRequest } from './worker-protocol.js'
 
 export type ScoreEngineDiagnostic = 'SCORE_ENGINE_UNAVAILABLE' | 'SCORE_ENGINE_FAILED'
+
+const DEFAULT_MAX_PENDING_REQUESTS = 64
 
 const nonblank = z.string().refine((value) => value.trim().length > 0)
 const nullableNumber = z.number().nullable()
@@ -77,14 +80,23 @@ export type ScoreEngineOptions = Readonly<{
   /** null이면 worker를 띄우지 않고 모든 점수를 null로 둔다. */
   path: string | null
   report: (code: ScoreEngineDiagnostic) => void
+  /** 실행 중인 계산을 포함해 받아 둘 최대 계산 수다. */
+  maxPendingRequests?: number
   spawn?: (data: ScoreWorkerData) => ScoreWorker
 }>
 
 type ScoreReply = Extract<ScoreWorkerMessage, { kind: 'result' }>
-type RunningWorker = Readonly<{
+type PendingRequest = {
+  id: number
+  message: ScoreWorkerRequest
+  resolve: (reply: ScoreReply | null) => void
+  reject: (reason: unknown) => void
+}
+type RunningWorker = {
   worker: ScoreWorker
-  pending: Map<number, (reply: ScoreReply | null) => void>
-}>
+  active: PendingRequest | null
+  queue: PendingRequest[]
+}
 
 function spawnScoreWorker(data: ScoreWorkerData): ScoreWorker {
   return new Worker(new URL('./worker.js', import.meta.url), { workerData: data })
@@ -110,7 +122,16 @@ function parseResult(text: string, calculator: ScoreCalculator): ScoreEngineResu
  * worker에서 한다. worker가 끝나면 다시 띄우지 않고 이후 점수를 null로 둔다.
  */
 export function createScoreEngine(options: ScoreEngineOptions) {
-  const { path, report, spawn = spawnScoreWorker } = options
+  const {
+    path,
+    report,
+    maxPendingRequests = DEFAULT_MAX_PENDING_REQUESTS,
+    spawn = spawnScoreWorker
+  } = options
+  if (!Number.isSafeInteger(maxPendingRequests) || maxPendingRequests < 1) {
+    throw new RangeError('maxPendingRequests must be a positive safe integer')
+  }
+
   let running: RunningWorker | null = null
   let nextRequestId = 0
 
@@ -118,17 +139,38 @@ export function createScoreEngine(options: ScoreEngineOptions) {
     if (running?.worker !== worker) {
       return Promise.resolve()
     }
-    const { pending } = running
+    const current = running
     running = null
     if (code !== null) {
       report(code)
     }
-    for (const settle of pending.values()) {
-      settle(null)
+
+    const pending = [current.active, ...current.queue]
+    current.active = null
+    current.queue.length = 0
+    for (const request of pending) {
+      request?.resolve(null)
     }
-    pending.clear()
 
     return worker.terminate()
+  }
+
+  function dispatch(current: RunningWorker): void {
+    if (running !== current || current.active !== null) {
+      return
+    }
+
+    const request = current.queue.shift()
+    if (request === undefined) {
+      return
+    }
+
+    current.active = request
+    try {
+      current.worker.postMessage(request.message)
+    } catch {
+      stop(current.worker, 'SCORE_ENGINE_FAILED').catch(() => undefined)
+    }
   }
 
   function start(libraryPath: string): void {
@@ -140,7 +182,7 @@ export function createScoreEngine(options: ScoreEngineOptions) {
 
       return
     }
-    running = { worker, pending: new Map() }
+    running = { worker, active: null, queue: [] }
     const fail = (): void => {
       stop(worker, 'SCORE_ENGINE_FAILED').catch(() => undefined)
     }
@@ -151,9 +193,15 @@ export function createScoreEngine(options: ScoreEngineOptions) {
         return
       }
 
-      if (running?.worker === worker) {
-        running.pending.get(message.id)?.(message)
+      const current = running
+      if (current?.worker !== worker || current.active?.id !== message.id) {
+        return
       }
+
+      const completed = current.active
+      current.active = null
+      completed.resolve(message)
+      dispatch(current)
     })
     worker.on('error', fail)
     worker.on('exit', fail)
@@ -165,26 +213,54 @@ export function createScoreEngine(options: ScoreEngineOptions) {
     calculator: ScoreCalculator,
     signal: AbortSignal
   ): Promise<ScoreReply | null> {
+    const pendingCount = current.queue.length + (current.active === null ? 0 : 1)
+    if (pendingCount >= maxPendingRequests) {
+      throw new ScoreEngineOverloadedError()
+    }
+
     const id = nextRequestId
     nextRequestId += 1
 
-    return new Promise((resolve, reject) => {
-      const cleanup = (): void => {
-        signal.removeEventListener('abort', abort)
-        current.pending.delete(id)
-      }
-      // 계산 중인 네이티브 호출은 멈출 수 없으므로, 취소된 요청은 응답을 기다리지 않고 늦은 응답은 버린다.
-      const abort = (): void => {
-        cleanup()
-        reject(signal.reason)
-      }
-      current.pending.set(id, (reply) => {
-        cleanup()
-        resolve(reply)
-      })
-      signal.addEventListener('abort', abort, { once: true })
-      current.worker.postMessage({ id, input, calculator })
+    let resolvePromise!: (reply: ScoreReply | null) => void
+    let rejectPromise!: (reason: unknown) => void
+    const promise = new Promise<ScoreReply | null>((resolve, reject) => {
+      resolvePromise = resolve
+      rejectPromise = reject
     })
+    let settled = false
+    let pending: PendingRequest
+    const resolve = (reply: ScoreReply | null): void => {
+      if (settled) {
+        return
+      }
+
+      settled = true
+      signal.removeEventListener('abort', abort)
+      resolvePromise(reply)
+    }
+    const reject = (reason: unknown): void => {
+      if (settled) {
+        return
+      }
+
+      settled = true
+      signal.removeEventListener('abort', abort)
+      rejectPromise(reason)
+    }
+    const abort = (): void => {
+      const index = current.queue.indexOf(pending)
+      if (index !== -1) {
+        current.queue.splice(index, 1)
+      }
+      // 실행 중인 네이티브 호출 하나는 멈출 수 없으므로 응답까지 active 자리를 유지하고, 늦은 응답은 버린다.
+      reject(signal.reason)
+    }
+    pending = { id, message: { id, input, calculator }, resolve, reject }
+    signal.addEventListener('abort', abort, { once: true })
+    current.queue.push(pending)
+    dispatch(current)
+
+    return promise
   }
 
   if (path !== null) {

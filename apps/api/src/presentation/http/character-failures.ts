@@ -20,6 +20,16 @@ const failureResponses: Record<CharacterFailureKind, FailureResponse> = {
       }
     }
   },
+  scoreBusy: {
+    status: 503,
+    headers: { 'Retry-After': '1' },
+    body: {
+      error: {
+        code: 'SCORE_ENGINE_BUSY',
+        message: '현재 점수 계산을 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+      }
+    }
+  },
   internal: {
     status: 500,
     body: {

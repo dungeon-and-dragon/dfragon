@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { createHonoApp, createHonoAppHandle } from '@dfragon/http-server'
+import { CharacterDetailController } from '../src/presentation/http/character-detail/index.js'
+import { characterFailureResponse } from '../src/presentation/http/character-failures.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import { CharacterDetailService } from '../src/application/character-detail/service.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
-import type {
-  ScoreEngineResult,
-  ScoreCalculator,
-  ScoreEngineInput
+import {
+  ScoreEngineOverloadedError,
+  type ScoreEngineResult,
+  type ScoreCalculator,
+  type ScoreEngineInput
 } from '@dfragon/server-core/domain/score/index.js'
 import {
   type ScoreEngine,
@@ -190,6 +194,37 @@ test('엔진이 건너뛴 점수의 근사값은 approximate에 담고, 점수�
   })
   assert.equal(missingCard.role, 'dealer')
   assert.equal(missingCard.score, null)
+})
+
+test('점수 계산 대기열이 가득 차면 캐릭터 상세 조회와 갱신은 503과 재시도 시간을 반환한다', async (t) => {
+  const { identity, service } = fixtureService(t, 'dealer-blade', async () => {
+    throw new ScoreEngineOverloadedError()
+  })
+  const app = createHonoApp({
+    accessLogService: 'api',
+    writeAccessLog: () => undefined,
+    toFailureResponse: characterFailureResponse
+  })
+  app.route('/characters', new CharacterDetailController(service).routes())
+  const handle = createHonoAppHandle(app)
+  t.after(() => handle.close())
+  await handle.listen(0, '127.0.0.1')
+  const url = `${await handle.getUrl()}/characters/${identity.serverId}/${identity.characterId}`
+
+  for (const [method, path] of [
+    ['GET', url],
+    ['POST', `${url}/refresh`]
+  ] as const) {
+    const response = await fetch(path, { method })
+    assert.equal(response.status, 503, method)
+    assert.equal(response.headers.get('Retry-After'), '1', method)
+    assert.deepEqual(await response.json(), {
+      error: {
+        code: 'SCORE_ENGINE_BUSY',
+        message: '현재 점수 계산을 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+      }
+    })
+  }
 })
 
 test('캐시한 캐릭터는 점수를 다시 계산하지 않고, 1분이 지난 강제 갱신은 다시 계산한다', async (t) => {
