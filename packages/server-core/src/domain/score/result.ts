@@ -1,5 +1,12 @@
 import type { ScoreCalculator } from './input.js'
 
+export class ScoreEngineOverloadedError extends Error {
+  constructor() {
+    super('Score engine pending request limit reached')
+    this.name = 'ScoreEngineOverloadedError'
+  }
+}
+
 export type ScoreMainStat = '힘' | '지능' | '체력' | '정신력'
 
 export interface ScoreOutcome {

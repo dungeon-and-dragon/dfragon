@@ -3,18 +3,6 @@ import {
   type CharacterFailureKind,
   characterDetailFailure
 } from '@dfragon/server-core/domain/character-failure.js'
-import { ScoreEngineOverloadedError } from '@dfragon/server-core/infrastructure/score/index.js'
-
-const scoreEngineOverloadedResponse = {
-  status: 503,
-  headers: { 'Retry-After': '1' },
-  body: {
-    error: {
-      code: 'SCORE_ENGINE_BUSY',
-      message: '현재 점수 계산을 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.'
-    }
-  }
-} satisfies FailureResponse
 
 const failureResponses: Record<CharacterFailureKind, FailureResponse> = {
   query: {
@@ -29,6 +17,16 @@ const failureResponses: Record<CharacterFailureKind, FailureResponse> = {
       error: {
         code: 'CHARACTER_NOT_FOUND',
         message: '캐릭터를 찾을 수 없습니다. 서버와 캐릭터 ID를 확인해 주세요.'
+      }
+    }
+  },
+  scoreBusy: {
+    status: 503,
+    headers: { 'Retry-After': '1' },
+    body: {
+      error: {
+        code: 'SCORE_ENGINE_BUSY',
+        message: '현재 점수 계산을 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.'
       }
     }
   },
@@ -68,9 +66,5 @@ const failureResponses: Record<CharacterFailureKind, FailureResponse> = {
 }
 
 export function characterFailureResponse(error: unknown): FailureResponse {
-  if (error instanceof ScoreEngineOverloadedError) {
-    return scoreEngineOverloadedResponse
-  }
-
   return failureResponses[characterDetailFailure(error).kind]
 }

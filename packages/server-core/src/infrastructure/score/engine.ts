@@ -1,21 +1,15 @@
 import { Worker } from 'node:worker_threads'
 import { z } from 'zod'
-import type {
-  ScoreCalculator,
-  ScoreEngineInput,
-  ScoreEngineResult,
-  ScoreOutcome
+import {
+  type ScoreCalculator,
+  type ScoreEngineInput,
+  ScoreEngineOverloadedError,
+  type ScoreEngineResult,
+  type ScoreOutcome
 } from '#domain/score/index.js'
 import type { ScoreWorkerData, ScoreWorkerMessage, ScoreWorkerRequest } from './worker-protocol.js'
 
 export type ScoreEngineDiagnostic = 'SCORE_ENGINE_UNAVAILABLE' | 'SCORE_ENGINE_FAILED'
-
-export class ScoreEngineOverloadedError extends Error {
-  constructor() {
-    super('Score engine pending request limit reached')
-    this.name = 'ScoreEngineOverloadedError'
-  }
-}
 
 const DEFAULT_MAX_PENDING_REQUESTS = 64
 
