@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   copyFileSync,
   existsSync,
@@ -280,6 +281,7 @@ export function runJobs(jobs, cwd = repositoryRoot) {
   return 1
 }
 
+const CACHED_FLAG = '--cached'
 const REUSE_PASS_FLAG = '--reuse-pass'
 const PASS_RECORD_PATH = join('dfragon-verify', 'passed-tree')
 
@@ -290,7 +292,7 @@ function git(cwd, args, env = {}) {
     return null
   }
 
-  return result.stdout.trim()
+  return result.stdout.trimEnd()
 }
 
 // index 수정 시각이 바뀌면 git이 같은 초에 수정된 파일을 놓치므로 복사본의 시각을 원본과 맞춘다.
@@ -335,51 +337,137 @@ function passRecordFile(cwd) {
   return join(gitDirectory, PASS_RECORD_PATH)
 }
 
-function readPassedTree(cwd) {
-  const file = passRecordFile(cwd)
+const CACHE_INPUTS = [
+  'node_modules/.modules.yaml',
+  'packages/models/ocr-finetuned/model.onnx',
+  'packages/models/ocr-finetuned/characters.txt',
+  'packages/models/ocr-finetuned/NOTICE',
+  'packages/models/score-engine/dnfscore.dll',
+  'packages/models/score-engine/libdnfscore.dylib',
+  'packages/models/score-engine/libdnfscore.so'
+]
+const CACHE_ENV = [
+  'NODE_OPTIONS',
+  'NODE_ENV',
+  'TZ',
+  'SOURCE_COMMIT',
+  'VITEST_MAX_WORKERS',
+  'npm_config_user_agent'
+]
+const TREE_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 
-  if (file == null) {
-    return null
-  }
+function cacheContext(cwd) {
+  const env = Object.keys(process.env)
+    .filter(
+      (name) =>
+        CACHE_ENV.includes(name) || name.startsWith('DFRAGON_TEST_') || name.startsWith('VITE_')
+    )
+    .sort()
+    .map((name) => [name, process.env[name]])
+  const inputs = CACHE_INPUTS.map((path) => {
+    const file = join(cwd, path)
+    const stat = statSync(file, { throwIfNoEntry: false })
 
+    return [stat?.size, stat?.mtimeMs]
+  })
+  const context = JSON.stringify([process.version, process.platform, process.arch, env, inputs])
+
+  return createHash('sha256').update(context).digest('hex')
+}
+
+function readPassedTree(file, context) {
   try {
-    return readFileSync(file, 'utf8').trim()
+    const [tree, previousContext] = readFileSync(file, 'utf8').trim().split(' ')
+
+    if (previousContext === context && TREE_PATTERN.test(tree)) {
+      return tree
+    }
   } catch {
     return null
   }
+
+  return null
 }
 
-function writePassedTree(cwd, tree) {
+function cachedJobs(jobs, cwd, previous, current) {
+  if (previous === current) {
+    console.log(
+      `\n[verify] 같은 내용(tree ${current.slice(0, 12)})을 이미 통과해 검사를 건너뜁니다. 다시 검사하려면 pnpm verify를 실행합니다.`
+    )
+
+    return []
+  }
+
+  // 두 트리를 비교해야 커밋 전 검사한 파일의 삭제와 이름 변경도 이전 경로까지 확인할 수 있다.
+  const diff = git(cwd, [
+    'diff-tree',
+    '-r',
+    '-z',
+    '--name-only',
+    '--no-renames',
+    '--ignore-submodules=none',
+    previous,
+    current,
+    '--'
+  ])
+
+  if (!diff) {
+    return jobs
+  }
+
+  const files = diff.split('\0').filter(Boolean)
+  const requiresFullCheck = files.some((path) => {
+    const [root] = path.split('/')
+
+    return !WORKSPACE_ROOTS.includes(root) || path.endsWith('/package.json')
+  })
+
+  if (requiresFullCheck) {
+    return jobs
+  }
+
+  const workspaces = readWorkspaces(cwd)
+  const affected = affectedWorkspaces(files, workspaces)
+
+  if (affected == null) {
+    return jobs
+  }
+
+  const selected = selectJobs(jobs, affected)
+  const names = selected.map(({ job }) => job).join(', ')
+  console.log(`\n[verify] 이전 통과 결과를 재사용하고 다음 job을 실행합니다: ${names}`)
+
+  return selected
+}
+
+export function verify(jobs, { cwd = repositoryRoot, reusePass = false, cached = false } = {}) {
+  const before = worktreeTree(cwd)
   const file = passRecordFile(cwd)
 
-  if (file == null) {
-    return
+  if (before == null || file == null) {
+    return runJobs(jobs, cwd)
   }
 
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, `${tree}\n`)
-}
+  const context = cacheContext(cwd)
+  const canReuse = cached || (reusePass && before === git(cwd, ['rev-parse', 'HEAD^{tree}']))
+  const previous = canReuse ? readPassedTree(file, context) : null
+  const selected = previous != null ? cachedJobs(jobs, cwd, previous, before) : jobs
 
-export function verify(jobs, { cwd = repositoryRoot, reusePass = false } = {}) {
-  const before = worktreeTree(cwd)
-
-  if (reusePass && before != null) {
-    const isCommitted = before === git(cwd, ['rev-parse', 'HEAD^{tree}'])
-
-    if (isCommitted && before === readPassedTree(cwd)) {
-      console.log(
-        `\n[verify] 같은 내용(tree ${before.slice(0, 12)})을 이미 통과해 검사를 건너뜁니다. 다시 검사하려면 pnpm verify를 실행합니다.`
-      )
-
-      return 0
-    }
+  if (selected.length === 0) {
+    return 0
   }
 
-  const code = runJobs(jobs, cwd)
+  const code = runJobs(selected, cwd)
 
-  // 검사 중에 파일이 바뀌었으면 어떤 내용이 통과했는지 특정할 수 없으므로 기록하지 않는다.
-  if (code === 0 && before != null && worktreeTree(cwd) === before) {
-    writePassedTree(cwd, before)
+  if (code !== 0) {
+    rmSync(file, { force: true })
+
+    return code
+  }
+
+  if (worktreeTree(cwd) === before && cacheContext(cwd) === context) {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, `${before} ${context}\n`)
   }
 
   return code
@@ -438,6 +526,10 @@ function main(args) {
 
   const [flag, ...rest] = args
 
+  if (rest.length === 0 && flag === CACHED_FLAG) {
+    return verify(checkJobs, { cached: true })
+  }
+
   if (rest.length === 0 && flag === REUSE_PASS_FLAG) {
     return verify(checkJobs, { reusePass: true })
   }
@@ -452,7 +544,9 @@ function main(args) {
     return verifyChanged(checkJobs, { base })
   }
 
-  console.error(`Usage: node scripts/verify.mjs [${REUSE_PASS_FLAG} | ${CHANGED_FLAG}[=<base>]]`)
+  console.error(
+    `Usage: node scripts/verify.mjs [${CACHED_FLAG} | ${REUSE_PASS_FLAG} | ${CHANGED_FLAG}[=<base>]]`
+  )
 
   return 2
 }
