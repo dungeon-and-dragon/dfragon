@@ -34,7 +34,7 @@ import {
   weekNumberText,
   weekOverWeekCard
 } from './clear-detail'
-import { clearContentsOf, type GroupedContent, KIND_LABELS, listedContentsOf } from './clear-groups'
+import { clearContentsOf, type GroupedContent, KIND_LABELS } from './clear-groups'
 import { bandScoreKindChoices, formatScoreTick, scoreKindChoices } from './clear-scores'
 import { useChoice } from './hooks/useChoice'
 import {
@@ -173,7 +173,6 @@ function Detail({
       ? result.value.adventures.reduce((sum, { adventures }) => sum + adventures, 0)
       : null
   const cardWeekOf = selected.closed ? weekOf : weekOrLatestClosed
-  const listedContents = listedContentsOf(contents, place.group.key)
 
   function openCard(card: ContentCard): void {
     onContentOpen(card.key)
@@ -183,7 +182,7 @@ function Detail({
     <div className={clearClasses.screen}>
       <ClearTitle summary={week} />
       <ClearContentCards
-        cards={contentCards(listedContents, weekStart, cardWeekOf)}
+        cards={contentCards(contents, weekStart, cardWeekOf)}
         selectedKey={place.group.key}
         onOpen={openCard}
       />

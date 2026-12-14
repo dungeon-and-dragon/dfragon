@@ -993,33 +993,31 @@ const astaroth = content(
   'engraved-nightmare-2',
   'challenge',
   '각인된 악몽 "공포의 기사 아스타로스"',
-  '2026-11-04T21:00:00.000Z',
-  [week(LAST_CLOSED_WEEK, 4), week(LATEST_WEEK, 9)]
+  '2026-12-02T21:00:00.000Z',
+  [week('2026-12-03', 9)]
 )
 
-const hiddenStats: ClearStats = { ...stats, contents: [...stats.contents, astaroth] }
-const hiddenReplies: Replies = {
-  stats: () => HttpResponse.json(hiddenStats),
+const astarothStats: ClearStats = { ...stats, contents: [...stats.contents, astaroth] }
+const astarothReplies: Replies = {
+  stats: () => HttpResponse.json(astarothStats),
   contentStats: (contentId, weekStart) =>
-    HttpResponse.json(statsOf(contentId, weekStart, hiddenStats))
+    HttpResponse.json(statsOf(contentId, weekStart, astarothStats))
 }
 
-it('주소로만 여는 각인된 악몽 아스타로스는 다른 컨텐츠 상세의 카드 줄에 두지 않는다', async () => {
-  await open({ contentKey: 'michaela' }, hiddenReplies)
+it('다른 컨텐츠 상세에서도 각인된 악몽 아스타로스 카드를 보여 준다', async () => {
+  await open({ contentKey: 'michaela' }, astarothReplies)
 
-  expect(cardButtons()).toHaveLength(4)
-  expect(container.querySelector('nav[aria-label="컨텐츠"]')?.textContent).not.toContain(
-    '아스타로스'
+  expect(container.querySelector('nav[aria-label="컨텐츠"]')?.textContent).toContain(
+    '공포의 기사 아스타로스'
   )
 })
 
 it('각인된 악몽 아스타로스는 묶음 주소로 열면 미션 선택 없이 그 집계를 받고 고른 카드로 둔다', async () => {
-  await open({ contentKey: 'astaroth' }, hiddenReplies)
+  await open({ contentKey: 'astaroth', week: '2026-12-03' }, astarothReplies)
 
-  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-2?week=${LATEST_WEEK}`])
+  expect(contentRequests()).toEqual(['/stats/clears/engraved-nightmare-2?week=2026-12-03'])
   expect(container.querySelector('[aria-label="단계"]')).toBeNull()
-  expect(panel('컨텐츠')?.textContent).toContain('챌린지 · 출시 2026-11-05각인된 악몽')
-  expect(cardButtons()).toHaveLength(5)
+  expect(panel('컨텐츠')?.textContent).toContain('챌린지 · 출시 2026-12-03각인된 악몽')
   expect(
     cardButtons().find((card) => card.getAttribute('aria-pressed') === 'true')?.textContent
   ).toMatch(/^챌린지각인된 악몽공포의 기사 아스타로스/)
