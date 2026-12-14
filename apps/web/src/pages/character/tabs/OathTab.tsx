@@ -25,8 +25,8 @@ import { SetPoint, TuneNumeral } from './equipment/item-parts'
 
 const { heading } = itemTableClasses
 const tones: Record<OathUpgradeChoice, string> = {
-  finalDamage: 'text-chart-1',
-  cooldown: 'text-chart-3',
+  finalDamage: 'text-game-decrease',
+  cooldown: 'text-chart-1',
   oathPoint: 'text-chart-5',
   speed: 'text-chart-1',
   range: 'text-chart-3',
