@@ -102,6 +102,7 @@ export interface EquipmentSimulationScores {
   baseline: CharacterCardScore | null
   simulated: CharacterCardScore | null
   fame: EquipmentSimulationFame
+  solo?: { baseline: number | null; simulated: number | null }
 }
 
 export interface EquipmentSimulationInput {
@@ -116,6 +117,18 @@ interface BuiltSimulation extends EquipmentSimulationInput {
   readonly cardNames: ReadonlyMap<string, string>
   /** 바꾼 것이 없으면 null이다. */
   readonly features: SimulationFeatures | null
+}
+
+function soloScores(result: ScoreEngineResult) {
+  const baseline = result.solo_score ?? null
+  const simulated =
+    result.simulation !== undefined ? (result.simulation.solo_score ?? null) : baseline
+
+  if (result.calculator !== 'equipment' || (baseline === null && simulated === null)) {
+    return undefined
+  }
+
+  return { baseline, simulated }
 }
 
 const noFame: EquipmentSimulationFame = { baseline: null, simulated: null }
@@ -186,7 +199,7 @@ export class EquipmentSimulationService {
     if (features === null) {
       const score = toCardScore(result)
 
-      return { baseline: score, simulated: score, fame }
+      return { baseline: score, simulated: score, fame, solo: soloScores(result) }
     }
 
     // 옛 엔진은 반영하지 못하는 변경을 빼고 계산한 점수를 바꾼 점수로 낼 수 있다.
@@ -202,7 +215,7 @@ export class EquipmentSimulationService {
 
     const baseline = toCardScore(result)
 
-    return { baseline, simulated, fame }
+    return { baseline, simulated, fame, solo: soloScores(result) }
   }
 
   private async fameOf(

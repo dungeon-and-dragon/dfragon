@@ -39,15 +39,46 @@ function scoreViewOf(role: Role, score: CharacterCardScore | null): ScoreView {
 export function ScorePanel({
   role,
   result,
+  skillRates,
   inline = false
 }: {
   role: Role
   result: EquipmentSimulationResult
+  skillRates: boolean
   inline?: boolean
 }): React.JSX.Element {
   const { label } = scoreViewOf(role, null)
   const layout = inline ? LAYOUTS.inline : LAYOUTS.stacked
   const calculating = result.status === 'success' && result.calculating
+
+  if (skillRates && result.status === 'success') {
+    const { baseline, simulated, solo } = result.simulation
+    if (baseline !== null || simulated !== null) {
+      const before = scoreViewOf(role, baseline)
+      const after = scoreViewOf(role, simulated)
+
+      return (
+        <>
+          <CompactScore
+            label={label}
+            before={before}
+            after={after}
+            calculating={calculating}
+            inline={inline}
+          />
+          {role !== 'buffer' && solo && (
+            <CompactScore
+              label="솔플 점수"
+              before={{ ...before, value: solo.baseline }}
+              after={{ ...after, value: solo.simulated, description: undefined }}
+              calculating={calculating}
+              inline={inline}
+            />
+          )}
+        </>
+      )
+    }
+  }
 
   return (
     <section aria-label={label} aria-busy={calculating || undefined} className={layout.section}>
@@ -56,6 +87,53 @@ export function ScorePanel({
         {calculating && <LoadingLine short />}
       </div>
       <ScoreBody role={role} result={result} layout={layout} />
+    </section>
+  )
+}
+
+function CompactScore({
+  label,
+  before,
+  after,
+  calculating,
+  inline
+}: {
+  label: string
+  before: ScoreView
+  after: ScoreView
+  calculating: boolean
+  inline: boolean
+}): React.JSX.Element {
+  const difference = before.value !== null && after.value !== null ? after.value - before.value : 0
+  const tone = after.tone !== null ? SCORE_TONES[after.tone] : ''
+  const section = inline
+    ? 'flex items-baseline gap-2 [&_.stat-value]:text-sm'
+    : 'stat min-w-0 max-sm:[&_.stat-value]:text-sm'
+
+  return (
+    <section aria-label={label} aria-busy={calculating || undefined} className={section}>
+      <h2 className="stat-label m-0">{label}</h2>
+      <span className="flex items-baseline gap-2">
+        {after.value !== null ? (
+          <span
+            className={`${VALUE} ${tone} ${after.approximate ? APPROXIMATE_CLASS : ''}`}
+            title={after.description}
+          >
+            {after.approximate ? formatApproximateScore(after.value) : integer.format(after.value)}
+          </span>
+        ) : (
+          <span className="stat-value text-fg-subtle" title={after.description}>
+            {MISSING_VALUE}
+          </span>
+        )}
+        {difference !== 0 && (
+          <span className={`text-sm tabular-nums ${differenceTone(difference)}`}>
+            {before.approximate || after.approximate ? '≈' : ''}
+            {signedInteger.format(difference)}
+          </span>
+        )}
+        {calculating && <LoadingLine short />}
+      </span>
     </section>
   )
 }

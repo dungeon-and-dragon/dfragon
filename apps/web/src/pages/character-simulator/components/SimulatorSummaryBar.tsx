@@ -9,10 +9,12 @@ import { ScorePanel } from './ScorePanel'
  * 사라져도 아래 내용이 움직이지 않는다.
  */
 export function SimulatorSummaryBar({
+  skillRates,
   shown,
   detail,
   simulation
 }: {
+  skillRates: boolean
   shown: boolean
   detail: CharacterDetailView
   simulation: EquipmentSimulationResult
@@ -32,7 +34,12 @@ export function SimulatorSummaryBar({
             {character.characterName ?? MISSING_VALUE}
           </span>
         </div>
-        <ScorePanel role={detail.card?.role ?? null} result={simulation} inline />
+        <ScorePanel
+          skillRates={skillRates}
+          role={detail.card?.role ?? null}
+          result={simulation}
+          inline
+        />
       </div>
     </div>
   )

@@ -37,6 +37,7 @@ function hasConsistentApproximation(outcome: ScoreOutcome): boolean {
 const simulationSchema = z
   .object({
     score: z.int().nullable(),
+    solo_score: z.int().optional(),
     skipped: skippedSchema,
     approximate_score: z.int().nullable(),
     approximate_source: nonblank.nullable(),
@@ -50,6 +51,7 @@ const resultSchema = z
   .object({
     calculator: z.enum(['equipment', 'buff']),
     score: z.int().nullable(),
+    solo_score: z.int().optional(),
     skipped: skippedSchema,
     // rev14 이전 엔진은 근사값 칸을 보내지 않으므로 빠진 칸은 null로 받는다.
     approximate_score: z.int().nullable().default(null),

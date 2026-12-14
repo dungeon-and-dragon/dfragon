@@ -552,6 +552,7 @@ function Simulator({
     >
       <div ref={watchHeader}>
         <SimulatorHeader
+          skillRates={skillRates}
           title={title}
           detail={detail}
           simulation={simulation}
@@ -559,7 +560,12 @@ function Simulator({
           onReset={reset}
         />
       </div>
-      <SimulatorSummaryBar shown={!headerInView} detail={detail} simulation={simulation} />
+      <SimulatorSummaryBar
+        skillRates={skillRates}
+        shown={!headerInView}
+        detail={detail}
+        simulation={simulation}
+      />
       <div
         className={`section grid grid-cols-[320px_minmax(0,1fr)] items-start py-0 max-md:grid-cols-1 ${skillRates ? 'xl:grid-cols-[320px_minmax(0,1fr)_400px]' : ''}`}
       >
