@@ -78,12 +78,12 @@ export function OathUpgradeRates({ rows = [] }: { rows: ItemStats['oathCombinati
   const late = rows.filter((row) => row.choices.length === 3)
 
   return (
-    <section aria-label="묵언의 진의" className="border-t border-line">
+    <section aria-label="묵언의 진의" className="@container md:col-span-2">
       <h2 className="section-title bg-surface">묵언의 진의</h2>
       <div
         className={
           early.length > 0 && late.length > 0
-            ? 'grid divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0'
+            ? 'grid divide-y divide-line @min-[42rem]:grid-cols-2 @min-[42rem]:divide-x @min-[42rem]:divide-y-0'
             : ''
         }
       >
