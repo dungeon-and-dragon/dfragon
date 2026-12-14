@@ -50,6 +50,7 @@ function weeklyCharacter(
     role: null,
     score,
     ...sets,
+    setupWarnings: [],
     weeklyClears
   }
 }
@@ -238,6 +239,61 @@ it('표 위에 제목 없이 한 줄 헤더에 세트 열과 줄인 레이드 �
   const link = container.querySelector<HTMLAnchorElement>('tbody a')!
   expect(link.textContent).toBe('합성1')
   expect(link.getAttribute('href')).toBe('/c/cain/character-1')
+})
+
+it('캐릭터마다 이름 링크와 분리된 아이콘 하나로 해당 세팅 경고만 보여준다', async () => {
+  const characters: WeeklyCharacter[] = [
+    {
+      ...weeklyCharacter(1, []),
+      setupWarnings: [
+        { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
+        { kind: 'guildBuff' },
+        { kind: 'buffCreature' },
+        { kind: 'awakeningCooldown', skillName: '테러블 로어' }
+      ]
+    },
+    {
+      ...weeklyCharacter(2, []),
+      setupWarnings: [{ kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }]
+    },
+    weeklyCharacter(3, [])
+  ]
+
+  await renderWeekly(weekly.adventureName, [respondWeekly({ ...weekly, characters })])
+  await vi.waitFor(() => expect(characterLinks()).toBe(3))
+  const triggers = container.querySelectorAll<HTMLButtonElement>(
+    'tbody button[aria-label="세팅 경고"]'
+  )
+  expect(
+    [...triggers].map((trigger) => trigger.closest('tr')?.querySelector('a')?.textContent)
+  ).toEqual(['합성1', '합성2'])
+  expect(triggers[0]!.closest('a')).toBeNull()
+  expect(triggers[1]!.getAttribute('aria-description')).toBe(
+    '1각 쿨타임 감소 VP 미선택 (사운드 오브 뮤즈)'
+  )
+  const messages = () =>
+    [...document.querySelectorAll('[data-base-ui-portal] [data-open] li')].map(
+      (line) => line.textContent
+    )
+
+  await act(async () => triggers[0]!.focus())
+  await vi.waitFor(() =>
+    expect(messages()).toEqual([
+      '상의 증폭 불일치 (힘 → 지능)',
+      '기간제 길드 능력치 비활성화',
+      '버프 강화 크리쳐를 장착 중인 크리쳐로 바꾸면 버프 점수가 올라갑니다',
+      '1각 쿨타임 감소 VP 미선택 (테러블 로어)'
+    ])
+  )
+
+  await act(async () => triggers[0]!.blur())
+  await vi.waitFor(() => expect(messages()).toEqual([]))
+  await act(async () => {
+    triggers[1]!.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+  await vi.waitFor(() =>
+    expect(messages()).toEqual(['1각 쿨타임 감소 VP 미선택 (사운드 오브 뮤즈)'])
+  )
 })
 
 it('클리어 이름이 없는 응답은 #, 캐릭터, 세트, 명성, 점수 열만 그린다', async () => {
