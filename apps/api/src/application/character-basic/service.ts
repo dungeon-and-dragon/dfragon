@@ -1,4 +1,6 @@
 import type { CharacterBasicInput } from '@dfragon/database'
+import { calculateSetupWarnings } from '@dfragon/server-core/application/character-detail/index.js'
+import type { CalculateScore } from '@dfragon/server-core/application/character-detail/ports.js'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { CharacterFetched } from '#domain/character-events.js'
 import { toSectionBodies } from '@dfragon/server-core/domain/character-history/index.js'
@@ -11,6 +13,7 @@ import type {
 import type { CharacterBasicRepository } from './repository.js'
 
 export interface CharacterBasicDependencies {
+  readonly calculateScore: CalculateScore
   readonly parseBasic: ParseCharacterBasic
   readonly parseSkillStyle: ParseCharacterSkillStyle
   readonly parseSets: ParseCharacterSets
@@ -23,7 +26,7 @@ export class CharacterBasicService {
     private readonly ports: CharacterBasicDependencies
   ) {}
 
-  record({ serverId, characterId, payloads, fetchedAt, score }: CharacterFetched): void {
+  record({ serverId, characterId, payloads, fetchedAt, observation }: CharacterFetched): void {
     const parsedBasic = this.ports.parseBasic(payloads.basic)
 
     // 모험단 이름이 없는 캐릭터처럼 characters에 넣을 수 없는 응답은 저장하지 않는다.
@@ -36,7 +39,7 @@ export class CharacterBasicService {
     // 스킬 스타일, 점수, 이력 행은 characters를 참조하고 세트는 characters 행을 고치므로 기본 정보를 저장한 뒤에 저장한다.
     this.repository.recordBasic(parsedBasic).then(
       () => {
-        this.recordScoreAndHistory(parsedBasic, payloads, fetchedAt, score).catch(() =>
+        this.recordScoreAndHistory(parsedBasic, payloads, fetchedAt, observation).catch(() =>
           this.ports.reportFailure('CHARACTER_HISTORY_RECORD_FAILED')
         )
 
@@ -63,11 +66,25 @@ export class CharacterBasicService {
     basic: CharacterBasicInput,
     payloads: CharacterPayloads,
     fetchedAt: Date,
-    score: CharacterFetched['score']
+    observation: CharacterFetched['observation']
   ): Promise<void> {
     const { serverId, characterId, ...basicColumns } = basic
     const { jobId, jobGrowId } = basic
-    const calculated = await score
+    const observed = await observation
+    if (observed !== null) {
+      calculateSetupWarnings(observed, this.ports.calculateScore)
+        .then((setup) =>
+          this.repository.recordSetupWarnings({
+            serverId,
+            characterId,
+            observedAt: fetchedAt,
+            ...setup
+          })
+        )
+        .catch(() => this.ports.reportFailure('CHARACTER_SETUP_WARNINGS_RECORD_FAILED'))
+    }
+
+    const calculated = observed?.score ?? null
     const sections = toSectionBodies(payloads)
 
     if (calculated !== null) {

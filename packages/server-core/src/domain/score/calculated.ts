@@ -1,7 +1,15 @@
 import type { CharacterScoreApproximation, CharacterScoreInput } from '@dfragon/database'
+import type { ScoreEngineInput } from './input.js'
 import type { ScoreEngineResult } from './result.js'
 
 export type CalculatedScore = Omit<CharacterScoreInput, 'serverId' | 'characterId' | 'job'>
+
+export type CharacterScoreObservation = {
+  input: ScoreEngineInput
+  missingItems: boolean
+  result: ScoreEngineResult | null
+  score: CalculatedScore | null
+}
 
 type StoredScoreValue = Pick<CalculatedScore, 'score' | 'approximate'>
 

@@ -1,18 +1,49 @@
 import { isNonblankString, isRecord } from '@dfragon/lib/utils/shape-check'
+import { z } from 'zod'
+import type { CharacterRole } from '#domain/character-role.js'
 import { characterFromDetails } from '#domain/character-from-details.js'
 import type { ScoreEngineInput } from './input.js'
 import type { ScoreEngineResult, ScoreMainStat } from './result.js'
 
-export type SetupWarning =
-  | {
-      kind: 'amplification'
-      slotName: string
-      actualStat: ScoreMainStat
-      expectedStat: ScoreMainStat
+const mainStat = z.enum(['힘', '지능', '체력', '정신력']) satisfies z.ZodType<ScoreMainStat>
+
+const setupWarning = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('amplification'),
+    slotName: z.string().trim().min(1),
+    actualStat: mainStat,
+    expectedStat: mainStat
+  }),
+  z.object({ kind: z.literal('guildBuff') }),
+  z.object({ kind: z.literal('buffCreature') }),
+  z.object({ kind: z.literal('awakeningCooldown'), skillName: z.string().trim().min(1) })
+])
+
+export type SetupWarning = z.infer<typeof setupWarning>
+
+export function parseSetupWarnings(value: unknown, role: CharacterRole | null): SetupWarning[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.flatMap((item) => {
+    const parsed = setupWarning.safeParse(item)
+
+    if (!parsed.success) {
+      return []
     }
-  | { kind: 'guildBuff' }
-  | { kind: 'buffCreature' }
-  | { kind: 'awakeningCooldown'; skillName: string }
+
+    const warning = parsed.data
+    if (
+      role !== 'buffer' &&
+      (warning.kind === 'awakeningCooldown' || warning.kind === 'buffCreature')
+    ) {
+      return []
+    }
+
+    return [warning]
+  })
+}
 
 const amplificationStats = new Map<string, ScoreMainStat>([
   ['차원의 힘', '힘'],

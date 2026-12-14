@@ -85,6 +85,25 @@ export async function readAdventureSetCharacters(
   return rows.map(toRankedCharacter)
 }
 
+export type StoredWeeklyCharacter = RankedStoredCharacter & { setupWarnings: unknown }
+
+export async function readAdventureWeeklyCharacters(
+  client: DatabaseClient,
+  adventureName: string
+): Promise<StoredWeeklyCharacter[]> {
+  const columns = Prisma.sql`${setColumns}, (
+    SELECT w.warnings FROM character_setup_warnings w
+    WHERE w.server_id = c.server_id AND w.character_id = c.character_id
+  ) AS "setupWarnings"`
+  const rows = await readStoredCharacters<RankedRow & { setupWarnings: unknown }>(
+    client,
+    Prisma.sql`a.name = ${adventureName}`,
+    columns
+  )
+
+  return rows.map(({ setupWarnings, ...row }) => ({ ...toRankedCharacter(row), setupWarnings }))
+}
+
 // 낀 캐릭터가 이 수보다 적은 아이템은 그 캐릭터를 먼저 모아 명성 순으로 정렬하고, 많으면 명성 index를 따라 읽으며 거른다.
 // planner는 드문 아이템에도 명성 순서로 읽어, 합성 100만 명에서 50명이 낀 아이템이 4.7초, 아무도 끼지 않은 아이템이 3.1초였다.
 // 먼저 모으는 형태는 30만 명이 낀 아이템에서 page마다 0.7초였다. 아이템 하나만 걸었을 때 1만 명에서 두 형태가 87ms, 238ms, 2만 명에서 162ms, 132ms라

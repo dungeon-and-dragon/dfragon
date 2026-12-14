@@ -108,6 +108,8 @@ export type {
   TimelineSyncRequestCount,
   TimelineSyncRequestKind
 } from './timeline-sync-request.js'
+export { recordCharacterSetupWarnings } from './character-setup-warnings.js'
+export type { CharacterSetupWarningsInput } from './character-setup-warnings.js'
 export { recordCharacter } from './character.js'
 export type { CharacterBasicInput, CharacterInput } from './character.js'
 export {
@@ -451,6 +453,7 @@ export type {
 } from './timeline.js'
 export {
   readAdventureSetCharacters,
+  readAdventureWeeklyCharacters,
   readCharacterStats,
   countFameRanking,
   readCharacterStatsSnapshot,
@@ -464,6 +467,7 @@ export type {
   FameRankingFilter,
   JobCount,
   RankedStoredCharacter,
+  StoredWeeklyCharacter,
   RankingSort,
   ServerCount
 } from './ranking-stats.js'

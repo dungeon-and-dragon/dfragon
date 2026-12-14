@@ -1,7 +1,7 @@
 import type { CharacterIdentity } from '#domain/character-identity.js'
 import type { CharacterPayloads } from '#domain/character-detail/index.js'
 import type {
-  CalculatedScore,
+  CharacterScoreObservation,
   ScoreCalculator,
   ScoreEngineInput,
   ScoreEngineResult
@@ -24,5 +24,5 @@ export type PublishCharacterFetched = (
   identity: CharacterIdentity,
   payloads: CharacterPayloads,
   fetchedAt: Date,
-  score: Promise<CalculatedScore | null>
+  observation: Promise<CharacterScoreObservation | null>
 ) => void

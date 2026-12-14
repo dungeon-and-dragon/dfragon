@@ -11,6 +11,7 @@ export type CharacterRecordFailure =
   | 'CHARACTER_SCORE_RECORD_FAILED'
   | 'CHARACTER_HISTORY_RECORD_FAILED'
   | 'CHARACTER_SETS_RECORD_FAILED'
+  | 'CHARACTER_SETUP_WARNINGS_RECORD_FAILED'
 
 export type ParseCharacterBasic = (
   payload: Readonly<Record<string, unknown>>

@@ -45,6 +45,7 @@ function createDatabaseSubscribers(
   | 'recordCharacterBasic'
   | 'recordCharacterSkillStyle'
   | 'recordCharacterScore'
+  | 'recordCharacterSetupWarnings'
   | 'recordCharacterHistory'
   | 'recordCharacterSets'
   | 'characterHistory'
@@ -77,6 +78,7 @@ function createDatabaseSubscribers(
     recordCharacterBasic: (basic) => characterBasic.recordBasic(basic),
     recordCharacterSkillStyle: (style) => characterBasic.recordSkillStyle(style),
     recordCharacterScore: (score) => characterBasic.recordScore(score),
+    recordCharacterSetupWarnings: (input) => characterBasic.recordSetupWarnings(input),
     recordCharacterHistory: (history) => characterBasic.recordHistory(history),
     recordCharacterSets: (sets) => characterBasic.recordSets(sets),
     characterHistory: new DatabaseCharacterHistoryRepository(client),

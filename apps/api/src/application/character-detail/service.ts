@@ -19,7 +19,7 @@ import {
   characterDetailFailure
 } from '@dfragon/server-core/domain/character-failure.js'
 import {
-  type CalculatedScore,
+  type CharacterScoreObservation,
   toCalculatedScore,
   toScoreEngineInput
 } from '@dfragon/server-core/domain/score/index.js'
@@ -128,12 +128,12 @@ export class CharacterDetailService {
     character: FetchedCharacterPayloads,
     signal: AbortSignal,
     timings: NeopleStageTimings
-  ): Promise<{ response: CharacterDetailResponse; score: CalculatedScore | null }> {
+  ): Promise<{ response: CharacterDetailResponse; observation: CharacterScoreObservation | null }> {
     signal.throwIfAborted()
     const reusable = this.bodies.get(character)
 
     if (reusable !== undefined) {
-      return { response: { body: reusable, reused: true }, score: null }
+      return { response: { body: reusable, reused: true }, observation: null }
     }
 
     const { payloads, fetchedAt } = character
@@ -156,11 +156,15 @@ export class CharacterDetailService {
     const body = Buffer.from(JSON.stringify({ ...details, freshness, card }))
 
     // An unavailable item stays out of the stored body so the next request looks it up again.
-    if (!this.bodies.has(character) && !hasUnavailableItemDetail(details)) {
+    const missingItems = hasUnavailableItemDetail(details)
+    if (!this.bodies.has(character) && !missingItems) {
       this.bodies.set(character, body)
     }
 
-    return { response: { body, reused: false }, score }
+    return {
+      response: { body, reused: false },
+      observation: { input, result, score, missingItems }
+    }
   }
 
   private async respond(
@@ -178,13 +182,18 @@ export class CharacterDetailService {
 
       const character = await loadCharacter(identity, signal, timings)
       const built = this.buildResponse(identity, character, signal, timings)
-      const score = built.then(
-        (value) => value.score,
+      const observation = built.then(
+        (value) => value.observation,
         () => null
       )
 
       // 받은 뒤에 내서, 존재하지 않는 캐릭터 ID로 구독자가 기록을 만들지 않게 한다.
-      this.ports.publishCharacterFetched?.(identity, character.payloads, character.fetchedAt, score)
+      this.ports.publishCharacterFetched?.(
+        identity,
+        character.payloads,
+        character.fetchedAt,
+        observation
+      )
 
       return (await built).response
     } catch (error) {
