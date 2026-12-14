@@ -248,6 +248,27 @@ const BUFFER_WAIST_ENCHANT = {
   ]
 }
 
+test('솔플 점수는 변경 전후의 엔진 값을 보내고 장비를 그대로 두면 현재 값을 함께 쓴다', async (t) => {
+  const { details, path } = fixture('dealer-blade')
+  const engine = scoring(({ calculator, input }) => {
+    const result = engineResult(calculator, input)
+    result.solo_score = 420
+    if (result.simulation) {
+      result.simulation.solo_score = 453
+    }
+
+    return result
+  })
+  const origin = await listen(t, { details, ...engine.options })
+  const worn = await simulate(origin, path, { equipment: [] })
+  const changed = await simulate(origin, path, {
+    equipment: [{ slotId: 'JACKET', reinforce: 12, amplified: false, enchantId: null }]
+  })
+
+  assert.deepEqual(worn.body.solo, { baseline: 420, simulated: 420 })
+  assert.deepEqual(changed.body.solo, { baseline: 420, simulated: 453 })
+})
+
 test('딜러가 바꾼 부위는 강화 수치와 마법부여만 바꾸고 나머지 칸과 다른 부위는 원본 그대로 엔진에 넣는다', async (t) => {
   const { original, payloads, details, path } = fixture('dealer-blade')
   const before = structuredClone(payloads)
