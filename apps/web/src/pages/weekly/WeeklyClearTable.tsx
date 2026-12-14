@@ -1,5 +1,6 @@
 import { CheckIcon } from '@dfragon/ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
+import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import type { OathCatalog } from '#entities/catalog'
@@ -54,6 +55,16 @@ export function WeeklyClearTable({
   catalog: OathCatalog | null
   trailing?: ReactNode
 }): React.JSX.Element {
+  const [direction, setDirection] = useState<SortDirection>('descending')
+  const sortedRows =
+    direction === 'descending'
+      ? rows
+      : rows.toSorted((left, right) => (left.fame ?? Infinity) - (right.fame ?? Infinity))
+
+  function toggleFame(): void {
+    setDirection(direction === 'descending' ? 'ascending' : 'descending')
+  }
+
   return (
     <table className="table table-fixed table-wide sm:max-md:min-w-[900px]">
       <colgroup>
@@ -71,15 +82,19 @@ export function WeeklyClearTable({
           <th scope="col" className={`table-num max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
             #
           </th>
-          <th scope="col" className={WIDE_STICKY_HEAD_CELL}>
+          <th scope="col" className={`max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
             캐릭터
           </th>
           <th scope="col" className={`max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
             세트
           </th>
-          <th scope="col" className={`table-num max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
-            최고 명성
-          </th>
+          <SortableHeading
+            label="최고 명성"
+            direction={direction}
+            sorted
+            onSort={rows.length === 0 ? undefined : toggleFame}
+            className={`sm:text-right ${WIDE_STICKY_HEAD_CELL}`}
+          />
           <th scope="col" className={`table-num max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
             최고 점수
           </th>
@@ -95,7 +110,7 @@ export function WeeklyClearTable({
         </tr>
       </thead>
       <tbody>
-        {rows.map((row, index) => (
+        {sortedRows.map((row, index) => (
           <tr key={`${row.serverId}/${row.characterId}`}>
             <td className="table-num max-sm:hidden">
               <RankNumber rank={index + 1} />
