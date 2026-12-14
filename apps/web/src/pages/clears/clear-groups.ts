@@ -9,7 +9,6 @@ export type ClearGroup = Readonly<{
   color: string
   caption?: string
   closed?: ClosedContent
-  unlisted?: true
 }>
 
 // 끝난 컨텐츠는 카드를 마지막 주 값으로 고정하고, 누르면 상세 대신 끝난 화면을 연다.
@@ -72,14 +71,12 @@ const NIGHTMARE: ClearGroup = {
   caption: '더러운 피를 흘리는 자',
   closed: { page: '/clears/closed/nightmare', lastWeekStart: '2026-11-26' }
 }
-// 카드를 보일 때까지 주소로만 연다(저장소 소유자 결정 2026-12-08).
 const ASTAROTH: ClearGroup = {
   key: 'astaroth',
   name: '각인된 악몽',
   shortName: '아스타로스',
   color: 'var(--color-chart-8)',
-  caption: '공포의 기사 아스타로스',
-  unlisted: true
+  caption: '공포의 기사 아스타로스'
 }
 
 // 같은 레이드의 일반과 하드를 카드 하나로 묶고, 기간이나 전환을 바꿔도 같은 색을 쓰게 컨텐츠마다 묶음을 고정한다(ADR 0055).
@@ -182,17 +179,6 @@ export function groupsOf(contents: readonly ClearContent[]): GroupedContent[][] 
       )
     )
     .toSorted((left, right) => releaseOf(right) - releaseOf(left))
-}
-
-export function listedContentsOf(
-  contents: readonly ClearContent[],
-  openGroupKey?: string
-): ClearContent[] {
-  return contents.filter((content) => {
-    const { key, unlisted } = placeOf(content).group
-
-    return unlisted !== true || key === openGroupKey
-  })
 }
 
 export function orderedContents(contents: readonly ClearContent[]): ClearContent[] {
