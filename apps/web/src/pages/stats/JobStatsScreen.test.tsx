@@ -234,9 +234,9 @@ it('주소에 고른 직업이 없으면 귀검사(남) 웨펀마스터를 고�
   await vi.waitFor(() => expect(container.querySelector('[aria-label="스킬 창"]')).not.toBeNull())
   const weaponMaster = `?jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`
   expect(skillRequests()).toEqual([weaponMaster])
-  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
-  expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
-  expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '명성 117,014 이상'])
+  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=top`])
+  expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=top`])
+  expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '상위 500명'])
   expect(chip('직업 전체')).toBeUndefined()
   expect(chip('전직 전체')).toBeUndefined()
 })
@@ -252,7 +252,7 @@ it('주소에 직업만 있으면 그 직업의 첫 전직 통계를 받고, 다
   await vi.waitFor(() =>
     expect(skillRequests()).toEqual([`?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}`])
   )
-  expect(pressedChips()).toEqual([job!.name, job!.grows[0]!.name, '명성 117,014 이상'])
+  expect(pressedChips()).toEqual([job!.name, job!.grows[0]!.name, '상위 500명'])
 
   await act(async () => chip(nextJob!.name)?.click())
 
@@ -479,20 +479,22 @@ it('세트와 무기는 많은 순 5개만 그리고, 막대마다 고른 전직
 it('표본 칩은 조합과 무기 요청의 표본만 바꾸고 스킬 통계 요청에는 표본을 보내지 않는다', async () => {
   const onFilterChange = vi.fn()
   server.use(skillStatsHandlers.of(skillStatsFixture))
-  await render({ ...WEAPON_MASTER_FILTER, sample: 'top' }, onFilterChange)
+  await render({ ...WEAPON_MASTER_FILTER, sample: 'fame' }, onFilterChange)
 
   const weaponMaster = `?jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`
-  await vi.waitFor(() => expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=top`]))
-  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=top`])
+  await vi.waitFor(() =>
+    expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
+  )
+  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
   expect(skillRequests()).toEqual([weaponMaster])
-  expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '상위 500명'])
-  expect(sampleChipLabels()).toEqual(['명성 117,014 이상', '상위 500명', '전체'])
+  expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '명성 117,014 이상'])
+  expect(sampleChipLabels()).toEqual(['상위 500명', '명성 117,014 이상', '전체'])
 
   await act(async () => chip('전체')?.click())
 
   expect(onFilterChange).toHaveBeenLastCalledWith({ ...WEAPON_MASTER_FILTER, sample: 'all' })
 
-  await act(async () => chip('명성 117,014 이상')?.click())
+  await act(async () => chip('상위 500명')?.click())
 
   expect(onFilterChange).toHaveBeenLastCalledWith({ ...WEAPON_MASTER_FILTER, sample: undefined })
 })
