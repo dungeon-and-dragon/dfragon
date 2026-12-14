@@ -153,6 +153,30 @@ try {
     })
   }
 
+  const comboGrow = { ...oathGrow, jobGrowId: 'synthetic-item-combo' }
+  const speed = ['이어진 걸음', '영원의 궤적', '만물의 흐름', '순례자의 길', '진리 도달']
+  const first = ['강인한 통찰', '자애의 마음', '심연의 고동', '신념의 대가']
+
+  for (const [index, oathUpgrade] of [
+    [...first, ...speed],
+    ['고요한 호흡', '포용의 권능', '심연의 고동', '신념의 대가', ...speed.slice(0, 4)],
+    ['깨어난 서약', ...first.slice(1), ...speed],
+    [...first, '숭고한 동행', '본질의 선언', ...speed.slice(2)],
+    ['알 수 없음', ...first.slice(1), ...speed.slice(0, 4), '알 수 없음']
+  ].entries()) {
+    const characterId = `item-combo-${index}`
+    await recordCharacterBasic(client, basic(characterId, comboGrow, 60000 - index))
+    await recordCharacterSets(client, {
+      serverId: 'cain',
+      characterId,
+      equipmentSet: null,
+      oathSet: null,
+      oathUpgrade,
+      items: [],
+      fetchedAt
+    })
+  }
+
   for (const [characterId, skills] of [
     ['item-crusader-dealer', [{ name: '용기의 은총', level: 1 }]],
     ['item-crusader-buffer', [{ name: '합성버프', level: 20 }]]
@@ -196,6 +220,7 @@ try {
       computedAt: undefined,
       sampleSize: 5,
       oathUpgrades: [],
+      oathCombinations: [],
       slots: [
         {
           slotId: 'WEAPON',
@@ -325,6 +350,14 @@ try {
         { name: '포용의 권능', count: 1 }
       ]
     }
+  ])
+
+  const combinations = await readItemAdoption(client, everyone(comboGrow))
+  assert.deepEqual(combinations.slots, [])
+  assert.deepEqual(combinations.oathCombinations, [
+    { choices: [3, 1], count: 3 },
+    { choices: [5, 0, 0], count: 2 },
+    { choices: [3, 1, 1], count: 1 }
   ])
 
   // 아이템 상자는 세트 상자와 같은 표본을 센다.

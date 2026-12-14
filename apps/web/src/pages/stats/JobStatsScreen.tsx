@@ -34,7 +34,6 @@ import {
   uniqueItemBars,
   weaponBars
 } from './item-stats-bars'
-import { oathUpgradeGroupsOf } from './oath-upgrade-bars'
 import { OathUpgradeRates } from './OathUpgradeRates'
 import { comboBars, formatShare } from './set-stats-bars'
 import { SetStatsFilterBox } from './SetStatsFilterBox'
@@ -324,15 +323,11 @@ export function JobStatsScreen({
             }}
           </StatsBox>
         }
-        side={
-          <>
-            {skill.side}
-            {itemStats.status === 'success' && (
-              <OathUpgradeRates groups={oathUpgradeGroupsOf(itemStats.value)} />
-            )}
-          </>
-        }
+        side={skill.side}
       />
+      {itemStats.status === 'success' && (
+        <OathUpgradeRates rows={itemStats.value.oathCombinations} />
+      )}
       {setStats.status === 'success' && setStats.value.computedAt !== null && (
         <StatsNote count={setStats.value.sampleSize} computedAt={setStats.value.computedAt} />
       )}
