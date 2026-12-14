@@ -58,7 +58,7 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
     await tx.$executeRaw`CREATE TABLE adventures (id BIGINT PRIMARY KEY, name TEXT)`
     await tx.$executeRaw`CREATE TABLE characters (
       server_id TEXT, character_id TEXT, character_name TEXT, adventure_id BIGINT, level INT,
-      job_id TEXT, job_grow_id TEXT, job_name TEXT, job_grow_name TEXT, fame INT,
+      job_id TEXT, job_grow_id TEXT, job_name TEXT, job_grow_name TEXT, fame INT, max_fame INT,
       guild_id TEXT, guild_name TEXT, basic_fetched_at TIMESTAMPTZ,
       equipment_set_id TEXT, equipment_set_name TEXT, oath_set_id INT,
       oath_set_name TEXT, oath_set_option TEXT, PRIMARY KEY (server_id, character_id)
@@ -67,12 +67,18 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
       server_id TEXT, character_id TEXT, job_id TEXT, job_grow_id TEXT, skills JSONB
     )`
     await tx.$executeRaw`CREATE TABLE character_scores (
-      server_id TEXT, character_id TEXT, kind TEXT, score INT, approximate_source TEXT
+      server_id TEXT, character_id TEXT, kind TEXT, score INT, approximate_source TEXT,
+      engine_package TEXT, engine_rules_rev TEXT, engine_bundle_id TEXT
+    )`
+    await tx.$executeRaw`CREATE TABLE score_engines (id INT, package TEXT, rules_rev TEXT, bundle_id TEXT)`
+    await tx.$executeRaw`CREATE TABLE character_score_history (
+      server_id TEXT, character_id TEXT, kind TEXT, score INT, approximate_source TEXT, engine_id INT
     )`
     await tx.$executeRawUnsafe(sql)
     await tx.$executeRaw`INSERT INTO adventures VALUES (1, '모험단')`
     await tx.$executeRaw`INSERT INTO characters (server_id, character_id, character_name, adventure_id, fame)
       VALUES ('cain', 'one', '동명', 1, 100), ('bakal', 'one', '동명', 1, 200), ('cain', 'two', '미관측', 1, 50)`
+    await tx.$executeRaw`UPDATE characters SET max_fame = fame`
     const earlier = new Date('2026-12-14T00:00:00.000Z')
     const later = new Date('2026-12-14T00:00:00.001Z')
     const warnings = [{ kind: 'guildBuff' }, { kind: 'awakeningCooldown', skillName: '운명의 창' }]
@@ -114,6 +120,35 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
       regular,
       rows.map(({ setupWarnings: _, ...row }) => row)
     )
-    await tx.$executeRaw`DROP TABLE character_setup_warnings, character_scores, character_skill_styles, characters, adventures`
+    await tx.$executeRaw`UPDATE characters SET max_fame = 300 WHERE server_id = 'cain' AND character_id = 'one'`
+    await tx.$executeRaw`INSERT INTO score_engines VALUES (1, 'p', 'r', 'b'), (2, 'p', 'old', 'b')`
+    await tx.$executeRaw`INSERT INTO character_scores VALUES
+      ('cain', 'one', 'buff', 100, NULL, 'p', 'r', 'b'),
+      ('bakal', 'one', 'equipment', 200, NULL, 'p', 'r', 'b')`
+    await tx.$executeRaw`INSERT INTO character_score_history VALUES
+      ('cain', 'one', 'buff', 400, NULL, 1),
+      ('cain', 'one', 'buff', 500, NULL, 2),
+      ('cain', 'one', 'buff', 600, 'estimate', 1),
+      ('cain', 'one', 'equipment', 700, NULL, 1),
+      ('bakal', 'one', 'equipment', 150, NULL, 1)`
+    const best = await readAdventureWeeklyCharacters(tx, '모험단')
+    assert.deepEqual(
+      best.map(({ serverId, fame, score }) => [serverId, fame, score]),
+      [
+        ['cain', 300, { kind: 'buff', value: 400, approximateSource: null }],
+        ['bakal', 200, { kind: 'equipment', value: 200, approximateSource: null }],
+        ['cain', 50, null]
+      ]
+    )
+    const current = await readAdventureSetCharacters(tx, '모험단')
+    assert.deepEqual(
+      current.map(({ fame, score }) => [fame, score?.value]),
+      [
+        [200, 200],
+        [100, 100],
+        [50, undefined]
+      ]
+    )
+    await tx.$executeRaw`DROP TABLE score_engines, character_score_history, character_setup_warnings, character_scores, character_skill_styles, characters, adventures`
   })
 })
