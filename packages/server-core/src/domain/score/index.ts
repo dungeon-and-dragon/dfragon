@@ -9,3 +9,5 @@ export type {
   ScoreOutcome,
   ScoreSimulationResult
 } from './result.js'
+export type { SetupWarning } from './setup-warnings.js'
+export { buffCreatureReplacementInput, setupWarnings } from './setup-warnings.js'

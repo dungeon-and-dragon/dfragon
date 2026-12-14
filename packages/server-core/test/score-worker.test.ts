@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
+import { isRecord } from '@dfragon/lib/utils/shape-check'
+import { buffCreatureReplacementInput, setupWarnings } from '../src/domain/score/index.js'
 import {
   type ScoreEngineDiagnostic,
   createScoreEngine
@@ -213,6 +215,56 @@ test(
         assert.deepEqual(converted, golden, name)
       }
       assert.deepEqual(reports, [])
+    } finally {
+      await engine.close()
+    }
+  }
+)
+
+test(
+  '버프 강화 크리쳐 교체는 30레벨 버프 효과와 카드 점수가 반대로 변해도 카드 점수를 따른다',
+  realLibrary,
+  async () => {
+    const muse = readEngineInput('buffer-muse')
+    const blade = readEngineInput('dealer-blade')
+    const worn = muse.creature.creature
+    const skill = muse.buff_equip_creature.skill
+    const dealerSkill = blade.buff_equip_creature.skill
+    assert.ok(isRecord(worn) && isRecord(skill) && isRecord(skill.buff))
+    assert.ok(isRecord(dealerSkill) && isRecord(dealerSkill.buff))
+    const registered = dealerSkill.buff.creature
+    assert.ok(Array.isArray(registered) && isRecord(registered[0]))
+    const other = registered[0]
+    const engine = createScoreEngine({ path: REAL_SCORE_LIBRARY_PATH, report: assert.fail })
+    try {
+      const signal = AbortSignal.timeout(30_000)
+      for (const improves of [true, false]) {
+        const input = {
+          ...muse,
+          items: { ...blade.items, ...muse.items },
+          creature: { ...muse.creature, creature: improves ? worn : { ...worn, ...other } },
+          buff_equip_creature: {
+            ...muse.buff_equip_creature,
+            skill: { ...skill, buff: { ...skill.buff, creature: [improves ? other : worn] } }
+          }
+        }
+        const current = await engine.calculate(input, 'buff', signal)
+        assert.ok(current?.score != null && current.display.buff30 != null)
+        const changed = buffCreatureReplacementInput(input, current)
+        assert.ok(changed)
+        const replacement = await engine.calculate(changed, 'buff', signal)
+        assert.ok(replacement?.score != null && replacement.display.buff30 != null)
+        assert.equal(Math.sign(replacement.score - current.score), improves ? 1 : -1)
+        assert.equal(
+          Math.sign(replacement.display.buff30 - current.display.buff30),
+          improves ? -1 : 1
+        )
+        const warnings = setupWarnings(input, current, replacement)
+        assert.equal(
+          warnings.some((warning) => warning.kind === 'buffCreature'),
+          improves
+        )
+      }
     } finally {
       await engine.close()
     }
