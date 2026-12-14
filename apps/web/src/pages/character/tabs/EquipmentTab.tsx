@@ -36,18 +36,19 @@ function EquipmentStrip({ view: { set, mistLevel } }: { view: EquipmentView }): 
   return (
     <div className={`${itemClasses.stripRow} max-sm:contents`}>
       {set !== null && (
-        <span className={itemClasses.itemText}>
+        <>
           <span className="label">장비</span>
           <ItemName name={set.name} rarity={set.rarity} />
           {set.rarityName !== null && (
             <RarityBadge rarity={set.rarity}>{set.rarityName}</RarityBadge>
           )}
           {set.point !== null && <SetPoint point={set.point} rule={EQUIPMENT_SET_POINT_BONUS} />}
-        </span>
+        </>
       )}
-      <span className={`${itemClasses.spacer} max-sm:hidden`} />
       {mistLevel !== null && (
-        <span className={`${itemClasses.itemText} max-sm:order-last max-sm:self-end`}>
+        <span
+          className={`${itemClasses.itemText} justify-self-end max-sm:order-last max-sm:col-span-full sm:col-start-6`}
+        >
           <span className="label">안개 융화</span>
           <b className={`${itemPartClasses.name} num`}>{`Lv ${mistLevel}`}</b>
         </span>
@@ -58,13 +59,11 @@ function EquipmentStrip({ view: { set, mistLevel } }: { view: EquipmentView }): 
 
 function OathSetStrip({ set }: { set: NonNullable<OathView['set']> }): React.JSX.Element {
   return (
-    <div className={`${itemClasses.stripRow} max-sm:px-0`}>
-      <span className={itemClasses.itemText}>
-        <span className="label">서약</span>
-        <ItemName name={set.name} rarity={set.rarity} />
-        {set.rarityName !== null && <RarityBadge rarity={set.rarity}>{set.rarityName}</RarityBadge>}
-        {set.point !== null && <SetPoint point={set.point} rule={OATH_SET_POINT_BONUS} />}
-      </span>
+    <div className={itemClasses.stripRow}>
+      <span className="label">서약</span>
+      <ItemName name={set.name} rarity={set.rarity} />
+      {set.rarityName !== null && <RarityBadge rarity={set.rarity}>{set.rarityName}</RarityBadge>}
+      {set.point !== null && <SetPoint point={set.point} rule={OATH_SET_POINT_BONUS} />}
     </div>
   )
 }

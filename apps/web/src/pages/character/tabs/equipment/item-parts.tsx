@@ -61,7 +61,7 @@ export function SetPoint({
 
   return (
     <>
-      <span className={itemClasses.stripNumber}>{formatPoint(point)}</span>
+      <span className={`${itemClasses.stripNumber} col-start-4`}>{formatPoint(point)}</span>
       {bonus !== null && <span className={itemClasses.stripBonus}>{bonus}</span>}
     </>
   )
