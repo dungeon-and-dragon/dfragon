@@ -675,7 +675,7 @@ test('상세 조회는 기본 정보를 저장한 뒤 계산한 점수를 종류
   )
 })
 
-test('상세 갱신은 점수가 같아도 길드 미가입과 개화 경고를 교체하고 캐시 응답에서는 다시 저장하지 않는다', {
+test('상세 갱신은 점수가 같아도 개화 경고를 교체하고 캐시 응답에서는 다시 저장하지 않는다', {
   timeout: 10_000
 }, async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-14T00:00:00Z') })
@@ -729,10 +729,7 @@ test('상세 갱신은 점수가 같아도 길드 미가입과 개화 경고를 
       ...character,
       observedAt: before,
       complete: true,
-      warnings: [
-        { kind: 'guildBuff' },
-        { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }
-      ]
+      warnings: [{ kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }]
     },
     { ...character, observedAt: after, complete: true, warnings: [] }
   ])
@@ -779,14 +776,13 @@ test('누락한 아이템 상세를 다시 받으면 같은 관측 시각에 증
   assert.equal(lookups, 2)
   const observedAt = records[0]!.observedAt
   assert.deepEqual(records, [
-    { ...character, observedAt, complete: false, warnings: [{ kind: 'guildBuff' }] },
+    { ...character, observedAt, complete: false, warnings: [] },
     {
       ...character,
       observedAt,
       complete: true,
       warnings: [
-        { kind: 'amplification', slotName: '상의', actualStat: '지능', expectedStat: '힘' },
-        { kind: 'guildBuff' }
+        { kind: 'amplification', slotName: '상의', actualStat: '지능', expectedStat: '힘' }
       ]
     }
   ])

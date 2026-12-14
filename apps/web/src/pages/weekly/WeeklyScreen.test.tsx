@@ -280,7 +280,6 @@ it('캐릭터마다 이름 링크와 분리된 아이콘 하나로 해당 세팅
       ...weeklyCharacter(1, []),
       setupWarnings: [
         { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
-        { kind: 'guildBuff' },
         { kind: 'buffCreature' },
         { kind: 'awakeningCooldown', skillName: '테러블 로어' }
       ]
@@ -313,7 +312,6 @@ it('캐릭터마다 이름 링크와 분리된 아이콘 하나로 해당 세팅
   await vi.waitFor(() =>
     expect(messages()).toEqual([
       '상의 증폭 불일치 (힘 → 지능)',
-      '기간제 길드 능력치 비활성화',
       '버프 강화 크리쳐를 장착 중인 크리쳐로 바꾸면 버프 점수가 올라갑니다',
       '1각 쿨타임 감소 VP 미선택 (테러블 로어)'
     ])

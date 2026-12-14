@@ -12,7 +12,6 @@ const setupWarning = z.discriminatedUnion('kind', [
     actualStat: stat,
     expectedStat: stat
   }),
-  z.object({ kind: z.literal('guildBuff') }),
   z.object({ kind: z.literal('buffCreature') }),
   z.object({ kind: z.literal('awakeningCooldown'), skillName: z.string().trim().min(1) })
 ])

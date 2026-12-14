@@ -314,7 +314,6 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
   const noSets = { equipmentSet: null, oathSet: null }
   const setupWarnings = [
     { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
-    { kind: 'guildBuff' },
     { kind: 'buffCreature' },
     { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }
   ]
@@ -326,7 +325,12 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
         ...muse,
         equipmentSet: syntheticEquipmentSet,
         oathSet: syntheticOathSet,
-        setupWarnings: [...setupWarnings, { kind: 'unknown' }, { kind: 'awakeningCooldown' }]
+        setupWarnings: [
+          ...setupWarnings,
+          { kind: 'guildBuff' },
+          { kind: 'unknown' },
+          { kind: 'awakeningCooldown' }
+        ]
       },
       { ...member('b', 60000), ...noSets, setupWarnings: [] },
       { ...member('none', null), ...noSets, setupWarnings: null }
@@ -391,11 +395,7 @@ test('주간 표의 남성 크루세이더가 딜러이거나 역할을 모르�
     jobGrowName: '眞 크루세이더',
     equipmentSet: null,
     oathSet: null,
-    setupWarnings: [
-      { kind: 'guildBuff' },
-      { kind: 'awakeningCooldown', skillName: '운명의 창' },
-      { kind: 'buffCreature' }
-    ]
+    setupWarnings: [{ kind: 'awakeningCooldown', skillName: '운명의 창' }, { kind: 'buffCreature' }]
   }
   const { characters } = toAdventureWeeklyClears(
     [
@@ -410,8 +410,8 @@ test('주간 표의 남성 크루세이더가 딜러이거나 역할을 모르�
   assert.deepEqual(
     characters.map(({ role, setupWarnings }) => [role, setupWarnings]),
     [
-      ['dealer', [{ kind: 'guildBuff' }]],
-      [null, [{ kind: 'guildBuff' }]],
+      ['dealer', []],
+      [null, []],
       ['buffer', crusader.setupWarnings]
     ]
   )
@@ -427,7 +427,17 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
     ...character,
     equipmentSet: null,
     oathSet: null,
-    setupWarnings: character.characterId === 'a' ? [{ kind: 'guildBuff' as const }] : [],
+    setupWarnings:
+      character.characterId === 'a'
+        ? [
+            {
+              kind: 'amplification' as const,
+              slotName: '상의',
+              actualStat: '힘' as const,
+              expectedStat: '지능' as const
+            }
+          ]
+        : [],
     weeklyClears: []
   }))
   const { app, origin } = await listen(
@@ -464,7 +474,9 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
       body.characters.map(({ characterId }: StoredCharacter) => characterId),
       ['a', 'b']
     )
-    assert.deepEqual(body.characters[0].setupWarnings, [{ kind: 'guildBuff' }])
+    assert.deepEqual(body.characters[0].setupWarnings, [
+      { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' }
+    ])
     assert.deepEqual(body.characters[1].setupWarnings, [])
     release()
     while (requested.length < 2) {
@@ -572,7 +584,6 @@ test('주간 표는 버퍼 남크루에게 저장된 체력과 정신력 간 증
     expectedStat: '정신력'
   }
   const other = { ...old, slotName: '하의', actualStat: '지능' }
-  const guild = { kind: 'guildBuff' }
   const row = {
     ...member('a', 70000),
     jobName: '프리스트(남)',
@@ -580,7 +591,7 @@ test('주간 표는 버퍼 남크루에게 저장된 체력과 정신력 간 증
     dealerSkillLearned: false,
     equipmentSet: null,
     oathSet: null,
-    setupWarnings: [old, other, guild]
+    setupWarnings: [old, other]
   }
   const { characters } = toAdventureWeeklyClears(
     [
@@ -594,6 +605,6 @@ test('주간 표는 버퍼 남크루에게 저장된 체력과 정신력 간 증
 
   assert.deepEqual(
     characters.map((character) => character.setupWarnings),
-    [[other, guild], row.setupWarnings, row.setupWarnings]
+    [[other], row.setupWarnings, row.setupWarnings]
   )
 })
