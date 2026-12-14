@@ -563,3 +563,37 @@ test('모험단 장비 조회는 고른 서버, 세트의 보유만 주고, 모�
     await app.close()
   }
 })
+
+test('주간 표는 버퍼 남크루에게 저장된 체력과 정신력 간 증폭 경고만 숨긴다', () => {
+  const old = {
+    kind: 'amplification',
+    slotName: '상의',
+    actualStat: '체력',
+    expectedStat: '정신력'
+  }
+  const other = { ...old, slotName: '하의', actualStat: '지능' }
+  const guild = { kind: 'guildBuff' }
+  const row = {
+    ...member('a', 70000),
+    jobName: '프리스트(남)',
+    jobGrowName: '眞 크루세이더',
+    dealerSkillLearned: false,
+    equipmentSet: null,
+    oathSet: null,
+    setupWarnings: [old, other, guild]
+  }
+  const { characters } = toAdventureWeeklyClears(
+    [
+      row,
+      { ...row, characterId: 'b', dealerSkillLearned: true },
+      { ...row, characterId: 'c', jobName: '아처', jobGrowName: '眞 뮤즈' }
+    ],
+    [],
+    weekStart
+  )
+
+  assert.deepEqual(
+    characters.map((character) => character.setupWarnings),
+    [[other, guild], row.setupWarnings, row.setupWarnings]
+  )
+})

@@ -21,12 +21,39 @@ const setupWarning = z.discriminatedUnion('kind', [
 
 export type SetupWarning = z.infer<typeof setupWarning>
 
-export function parseSetupWarnings(value: unknown, role: CharacterRole | null): SetupWarning[] {
+// 묵상으로 두 스탯이 같아지면 엔진은 정신력을 반환하지만 체력 증폭도 유효하다.
+function filterCrusaderWarnings(
+  warnings: SetupWarning[],
+  jobName: unknown,
+  role: CharacterRole | null | undefined
+): SetupWarning[] {
+  if (jobName !== '프리스트(남)' || role !== 'buffer') {
+    return warnings
+  }
+
+  return warnings.filter((warning) => {
+    if (warning.kind !== 'amplification') {
+      return true
+    }
+
+    const { actualStat, expectedStat } = warning
+
+    return !(
+      (actualStat === '체력' && expectedStat === '정신력') ||
+      (actualStat === '정신력' && expectedStat === '체력')
+    )
+  })
+}
+
+export function parseSetupWarnings(
+  value: unknown,
+  { role, jobName }: { role: CharacterRole | null; jobName: string | null }
+): SetupWarning[] {
   if (!Array.isArray(value)) {
     return []
   }
 
-  return value.flatMap((item) => {
+  const warnings = value.flatMap((item) => {
     const parsed = setupWarning.safeParse(item)
 
     if (!parsed.success) {
@@ -43,6 +70,8 @@ export function parseSetupWarnings(value: unknown, role: CharacterRole | null): 
 
     return [warning]
   })
+
+  return filterCrusaderWarnings(warnings, jobName, role)
 }
 
 const amplificationStats = new Map<string, ScoreMainStat>([
@@ -221,5 +250,5 @@ export function setupWarnings(
     warnings.push({ kind: 'awakeningCooldown', skillName })
   }
 
-  return warnings
+  return filterCrusaderWarnings(warnings, input.status.jobName, current?.display.role)
 }
