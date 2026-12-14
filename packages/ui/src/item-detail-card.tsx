@@ -32,7 +32,6 @@ export type ItemDetailCardProps = Readonly<{
 }>
 
 const FAME_STATUS = '모험가 명성'
-const integer = new Intl.NumberFormat('ko-KR')
 
 const RARITY_BY_NAME: Readonly<Record<string, string>> = {
   커먼: 'common',
@@ -63,6 +62,10 @@ function Field({ name, children }: { name: string; children: ReactNode }): React
   )
 }
 
+function isVisibleOption({ name }: ItemDetailStatus): boolean {
+  return name !== FAME_STATUS
+}
+
 function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Element {
   return (
     <div className="tooltip-card-section">
@@ -70,7 +73,7 @@ function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Eleme
         {card.slots.join(', ')}
       </p>
       <div className="item-card-options">
-        {card.rows.map(({ name, value, emphasized }) => (
+        {card.rows.filter(isVisibleOption).map(({ name, value, emphasized }) => (
           <div key={name} data-card-option="" className="item-card-option">
             <span data-emphasized={emphasis(emphasized)} className="item-card-option-name">
               {name}
@@ -91,7 +94,7 @@ export function ItemDetailCard({
   card,
   buffs = []
 }: ItemDetailCardProps): React.JSX.Element {
-  const status = item.status.filter(({ name }) => name !== FAME_STATUS)
+  const status = item.status.filter(isVisibleOption)
   const rarity = item.rarity !== null ? RARITY_BY_NAME[item.rarity] : undefined
 
   return (
@@ -114,11 +117,6 @@ export function ItemDetailCard({
         {item.availableLevel !== null && (
           <Field name="레벨제한">
             <span className="num">{item.availableLevel}</span>
-          </Field>
-        )}
-        {item.fame !== null && (
-          <Field name={FAME_STATUS}>
-            <span className="num item-card-fame">{integer.format(item.fame)}</span>
           </Field>
         )}
       </dl>
