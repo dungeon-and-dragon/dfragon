@@ -166,7 +166,22 @@ export function storyItemStats(computedAt: string): ItemStats {
       { slotId: 'CREATURE', items: creatures },
       { slotId: 'WEAPON_AVATAR', items: weaponAvatars }
     ],
-    oathUpgrades
+    oathUpgrades,
+    oathCombinations: [
+      { choices: [4, 0], count: 241 },
+      { choices: [3, 1], count: 132 },
+      { choices: [2, 2], count: 72 },
+      { choices: [1, 3], count: 30 },
+      { choices: [0, 4], count: 16 },
+      { choices: [0, 5, 0], count: 169 },
+      { choices: [5, 0, 0], count: 92 },
+      { choices: [2, 3, 0], count: 62 },
+      { choices: [3, 2, 0], count: 33 },
+      { choices: [1, 4, 0], count: 23 },
+      { choices: [4, 1, 0], count: 12 },
+      { choices: [0, 4, 1], count: 6 },
+      { choices: [0, 0, 5], count: 3 }
+    ]
   }
 }
 
