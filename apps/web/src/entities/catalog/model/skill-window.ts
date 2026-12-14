@@ -44,6 +44,7 @@ const advancementSchema = z.object({
   name: z.string(),
   awakeningNames: z.array(z.string()),
   slots: z.array(slotSchema),
+  enhancementSkillIds: z.array(z.number().int()).optional(),
   baseLevels: z.record(z.string(), z.number().int().nonnegative()).optional(),
   levelCaps: z.record(z.string(), z.number().int().nonnegative()).optional()
 })
@@ -267,7 +268,7 @@ export function skillWindowByPicks(
       evolution: pick?.evolution ?? null,
       enhancement: pick?.enhancement ?? null,
       evolutionNames: evolutionNamesOf(skill),
-      enhanceable: skill.enhancement !== undefined
+      enhanceable: canEnhance(advancement, skillId, skill)
     }
     const candidate = { icon, stage: skill.stage }
     const key = `${col},${row}`
@@ -358,8 +359,19 @@ function learnableSkillsOf({ job, advancement }: SkillTree): LearnableSkill[] {
   return [...learnable.values()]
 }
 
+function canEnhance(
+  advancement: CatalogAdvancement,
+  skillId: number,
+  skill: CatalogSkill
+): boolean {
+  // 전직별 목록이 없는 이전 묶음에서만 스킬의 강화 정보로 판단한다. 빈 목록은 강화할 수 있는 스킬이 없다는 뜻이다.
+  return (
+    skill.enhancement !== undefined && (advancement.enhancementSkillIds?.includes(skillId) ?? true)
+  )
+}
+
 function upgradeSkillOf(
-  job: SkillWindowJob,
+  tree: SkillTree,
   { skillId, skill }: LearnableSkill,
   picked: Map<string | null, UpgradeType>,
   levelByName: Map<string | null, number | null>
@@ -373,10 +385,10 @@ function upgradeSkillOf(
     requiredLevel: skill.requiredLevel,
     level,
     maxLevel: skill.maxLevel,
-    icon: { sprite: job.sprite, ...skill.icon },
+    icon: { sprite: tree.job.sprite, ...skill.icon },
     picked: pickedType,
     evolutionNames: evolutionNamesOf(skill),
-    enhanceable: skill.enhancement !== undefined
+    enhanceable: canEnhance(tree.advancement, skillId, skill)
   }
 }
 
@@ -415,10 +427,11 @@ export function skillEvolutionBranchesOf(
   return evolutionBranchesOf(skill)
 }
 
-export function skillUpgradeCandidatesOf(
+function upgradeBoardOf(
   catalog: SkillWindowCatalog,
   character: SkillCharacter,
-  style: SkillStyle
+  style: SkillStyle,
+  mode: 'candidates' | 'picked'
 ): SkillUpgradeBoard | null {
   const tree = skillTreeOf(catalog, character)
   if (tree === null) {
@@ -435,7 +448,7 @@ export function skillUpgradeCandidatesOf(
       return []
     }
 
-    const evolution = upgradeSkillOf(tree.job, learnableSkill, evolutionByName, levelByName)
+    const evolution = upgradeSkillOf(tree, learnableSkill, evolutionByName, levelByName)
 
     return [{ ...evolution, branches }]
   })
@@ -443,7 +456,12 @@ export function skillUpgradeCandidatesOf(
     if (learnableSkill.skill.enhancement === undefined) {
       return []
     }
-    const enhancement = upgradeSkillOf(tree.job, learnableSkill, enhancementByName, levelByName)
+    const enhancement = upgradeSkillOf(tree, learnableSkill, enhancementByName, levelByName)
+
+    // 상세는 실제 선택을 유지하고 시뮬레이터는 현재 전직에서 고를 수 있는 강화만 받는다.
+    if (mode === 'picked' ? enhancement.picked === null : !enhancement.enhanceable) {
+      return []
+    }
 
     return [{ ...enhancement, branches: [{ type: 1 }, { type: 2 }] }]
   })
@@ -451,20 +469,20 @@ export function skillUpgradeCandidatesOf(
   return { marks: catalog.marks, evolutions, enhancements }
 }
 
+export function skillUpgradeCandidatesOf(
+  catalog: SkillWindowCatalog,
+  character: SkillCharacter,
+  style: SkillStyle
+): SkillUpgradeBoard | null {
+  return upgradeBoardOf(catalog, character, style, 'candidates')
+}
+
 export function skillUpgradeBoardOf(
   catalog: SkillWindowCatalog,
   character: SkillCharacter,
   style: SkillStyle
 ): SkillUpgradeBoard | null {
-  const candidates = skillUpgradeCandidatesOf(catalog, character, style)
-
-  if (candidates === null) {
-    return null
-  }
-
-  const enhancements = candidates.enhancements.filter(({ picked }) => picked !== null)
-
-  return { ...candidates, enhancements }
+  return upgradeBoardOf(catalog, character, style, 'picked')
 }
 
 export type SkillChainLink = Readonly<{ name: string | null; icon: SkillIconImage | null }>

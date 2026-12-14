@@ -8,6 +8,7 @@ import {
   skillChainOf,
   skillWindowJobSchema,
   skillUpgradeBoardOf,
+  skillUpgradeCandidatesOf,
   skillUpgradesOf,
   skillWindowOf
 } from './skill-window'
@@ -478,5 +479,65 @@ describe('스킬 묶음 schema의 sp', () => {
     const parsed = skillWindowJobSchema.safeParse(jobWith({ sp }))
 
     expect(parsed.success).toBe(false)
+  })
+})
+
+describe('공용 스킬 강화', () => {
+  const names = ['단공참', '고어 크로스', '달빛 베기', '파동검 지열', '블러드러스트']
+  const catalog: SkillWindowCatalog = {
+    marks: MARKS,
+    job: skillWindowJobSchema.parse({
+      jobId: 'swordman',
+      jobName: '귀검사(남)',
+      sprite: 'sprite.png',
+      advancements: ['웨펀마스터', '소울브링어', '버서커', '아수라', '검귀'].map((name, i) => ({
+        name,
+        growtype: i + 1,
+        awakeningNames: [`眞 ${name}`],
+        enhancementSkillIds: [[0], [2], [1, 4], [3], []][i],
+        slots: names.map((_, index) => slot(index, index, 0))
+      })),
+      skills: Object.fromEntries(
+        names.map((name, i) => [i, { ...skill(name, 15), enhancement: ENHANCEMENT }])
+      )
+    })
+  }
+
+  it.each([
+    ['眞 웨펀마스터', ['단공참']],
+    ['소울브링어', ['달빛 베기']],
+    ['버서커', ['고어 크로스', '블러드러스트']],
+    ['아수라', ['파동검 지열']],
+    ['검귀', []]
+  ] as const)(
+    '%s의 공용 스킬은 모두 남기고 강화할 수 있는 스킬만 후보로 표시한다',
+    (jobGrowName, expected) => {
+      const { style } = inquisitor()
+      const icons = skillWindowOf(catalog, { jobGrowName }, style)?.icons
+      const board = skillUpgradeCandidatesOf(catalog, { jobGrowName }, style)
+
+      expect(icons?.map((icon) => icon.name)).toEqual(names)
+      expect(icons?.filter((icon) => icon.enhanceable).map((icon) => icon.name)).toEqual(expected)
+      expect(board?.enhancements.map((row) => row.name)).toEqual(expected)
+    }
+  )
+
+  it('전직별 강화 목록이 바뀌어도 캐릭터가 이미 선택한 강화는 상세에 남긴다', () => {
+    const { style, character } = inquisitor()
+    const job = skillWindowJobSchema.parse({
+      ...INQUISITOR_CATALOG.job,
+      advancements: INQUISITOR_CATALOG.job.advancements.map((advancement) => ({
+        ...advancement,
+        enhancementSkillIds: [5]
+      }))
+    })
+    const updated = { ...INQUISITOR_CATALOG, job }
+
+    expect(
+      skillUpgradeCandidatesOf(updated, character, style)?.enhancements.map((row) => row.name)
+    ).toEqual(['성화'])
+    expect(
+      skillUpgradeBoardOf(updated, character, style)?.enhancements.map((row) => row.name)
+    ).toEqual(['즉결심판', '참수'])
   })
 })
