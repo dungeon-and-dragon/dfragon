@@ -16,8 +16,11 @@
     "README.md"
   ],
   "scripts": {
-    "build": "pnpm --filter @dfragon/lib build && node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && prisma generate --schema prisma/schema.prisma && tsc -p tsconfig.json",
-    "test": "pnpm build && node --test test/*.test.mjs",
+    "build": "pnpm build:deps && pnpm build:local",
+    "build:deps": "pnpm --filter @dfragon/lib build",
+    "build:local": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && prisma generate --schema prisma/schema.prisma && tsc -p tsconfig.json",
+    "test": "pnpm build:deps && pnpm test:local",
+    "test:local": "pnpm build:local && node --test test/*.test.mjs",
     "lint": "biome lint",
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check",
     "db:migrate:dev": "pnpm run build && dotenv --no-expand -e ../../apps/api/.env -- prisma migrate dev --config dist/prisma.config.js",

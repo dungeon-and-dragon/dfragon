@@ -6,25 +6,31 @@ import { cruiseAppSamples } from './fixtures/dependency-cruiser.mjs'
 const src = 'apps/api/src'
 const CLI_WHITESPACE_PATTERN = /\s+/g
 
+const aliasFiles = []
+
 for (const workspace of ['api', 'ops', 'worker']) {
   for (const folder of ['domain', 'application', 'infrastructure', 'presentation', 'runtime', '']) {
     if (workspace === 'worker' && folder === 'presentation') {
       continue
     }
 
-    const file = `apps/${workspace}/src/${folder ? `${folder}/alias-check` : 'main'}.ts`
+    aliasFiles.push(`apps/${workspace}/src/${folder ? `${folder}/alias-check` : 'main'}.ts`)
+  }
+}
 
-    for (const source of ['../sibling.js', '../../sibling.js', '../neighbor/file.js']) {
-      test(`Biome: ${file}에서 ${source} import를 거부한다`, async () => {
-        const sample = importing(source)
-        const diagnostics = await lintSamples({ [file]: sample })
-        const reported = diagnostics.get(file)
+for (const source of ['../sibling.js', '../../sibling.js', '../neighbor/file.js']) {
+  const sample = importing(source)
+  const samples = Object.fromEntries(aliasFiles.map((file) => [file, sample]))
+  const diagnostics = await lintSamples(samples)
 
-        assert.equal(reported.length, 1)
-        assert.equal(reported[0].category, 'lint/style/noRestrictedImports')
-        assert.ok(reported[0].message.includes('#<계층>/...'))
-      })
-    }
+  for (const file of aliasFiles) {
+    test(`Biome: ${file}에서 ${source} import를 거부한다`, () => {
+      const reported = diagnostics.get(file)
+
+      assert.equal(reported.length, 1)
+      assert.equal(reported[0].category, 'lint/style/noRestrictedImports')
+      assert.ok(reported[0].message.includes('#<계층>/...'))
+    })
   }
 }
 

@@ -143,7 +143,9 @@ test('응답을 기다리던 클라이언트가 연결을 끊으면 진행 중�
   }
 })
 
-test('compiled main은 잘못된 필수 설정을 거절하고 정제된 문구로 종료한다', async (t) => {
+test('compiled main은 잘못된 필수 설정을 거절하고 정제된 문구로 종료한다', {
+  concurrency: 3
+}, async (t) => {
   // 실제 환경, credential은 상속하지 않고 합성 입력만 전달한다.
   const environment: NodeJS.ProcessEnv = {
     PORT: '3000',
@@ -160,8 +162,8 @@ test('compiled main은 잘못된 필수 설정을 거절하고 정제된 문구�
     { name: '점수 엔진 상대 경로', change: { SCORE_LIBRARY_FILE: 'libdnfscore.so' } },
     { name: '스킬 계산 모듈 상대 경로', change: { SKILL_RATES_MODULE_DIR: 'skill-rates' } }
   ]
-  for (const { name, change } of cases) {
-    await t.test(name, async () => {
+  const checks = cases.map(({ name, change }) =>
+    t.test(name, async () => {
       await assert.rejects(
         promisify(execFile)(process.execPath, [compiledMainPath], {
           cwd: apiRoot,
@@ -177,7 +179,9 @@ test('compiled main은 잘못된 필수 설정을 거절하고 정제된 문구�
         }
       )
     })
-  }
+  )
+
+  await Promise.all(checks)
 })
 
 async function findFreePort(): Promise<number> {
