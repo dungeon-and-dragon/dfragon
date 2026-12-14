@@ -197,7 +197,12 @@ export function syntheticSimulation(
   const simulated = simulationScore(calculator, { value })
   const fame = syntheticFame(detail, points)
 
-  return { baseline, simulated, fame }
+  const solo =
+    calculator === 'equipment'
+      ? { baseline: 12_340, simulated: 12_340 + Math.round(points / 100) }
+      : undefined
+
+  return { baseline, simulated, fame, solo }
 }
 
 // 바꾼 값마다 점수와 같은 크기로 명성을 올리는 합성 값이다.

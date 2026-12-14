@@ -16,6 +16,8 @@ import { TestRouter } from '#testing/test-support/test-router'
 import { conversionPricesHandlers } from './api/conversion-prices.handlers'
 import { TITLE_FINAL, TITLE_FINAL_PLATINUM } from './api/enchant-options.fixture'
 import { enchantOptionsHandlers } from './api/enchant-options.handlers'
+import type { EquipmentSimulation } from './api/useEquipmentSimulation'
+import { simulationScore } from './api/simulation.fixture'
 import { simulationUrl } from './api/simulation.handlers'
 import {
   skillRatesBaseLevelCatalogFixture,
@@ -85,7 +87,8 @@ async function render(
   respond: Respond,
   savedChanges?: string,
   Screen = CharacterSkillRatesScreen,
-  detail = characterDetailFixture('dealer')
+  detail = characterDetailFixture('dealer'),
+  scores: EquipmentSimulation = { baseline: null, simulated: null }
 ): Promise<CharacterDetailView> {
   const { serverId, characterId } = detail.character
   server.use(
@@ -93,7 +96,7 @@ async function render(
     http.post(simulationUrl({ serverId, characterId }), async ({ request }) => {
       equipmentBodies.push((await request.json()) as SimulationBody)
 
-      return HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
+      return HttpResponse.json({ ...scores, fame: NO_FAME })
     }),
     skillDescriptionsRoute(detail),
     skillRatesRoute(detail, (body) => {
@@ -121,6 +124,44 @@ async function render(
 
   return detail
 }
+
+it('공유한 변경을 열면 장비 점수 오른쪽에 솔플 점수를 두고 바꾼 값 옆에 증감을 표시한다', async () => {
+  await render(
+    skillRatesResponse(),
+    WEAPON_CHANGED,
+    CharacterSkillRatesScreen,
+    characterDetailFixture('dealer'),
+    {
+      baseline: simulationScore('equipment', { value: 8000 }),
+      simulated: simulationScore('equipment', { value: 9000 }),
+      solo: { baseline: 2600, simulated: 2510 }
+    }
+  )
+
+  const solo = () =>
+    container.querySelector('section[aria-label="장비"] + section[aria-label="솔플"]')
+  await expect.poll(() => solo()?.textContent).toBe('솔플2,510-90')
+  expect(solo()?.previousElementSibling?.textContent).toBe('장비9,000+1,000')
+})
+
+it('솔플 점수가 없는 응답에서도 장비 점수를 표시하고 차이가 0이면 생략한다', async () => {
+  const score = simulationScore('equipment', { value: 8000 })
+  await render(
+    skillRatesResponse(),
+    undefined,
+    CharacterSkillRatesScreen,
+    characterDetailFixture('dealer'),
+    {
+      baseline: score,
+      simulated: score
+    }
+  )
+
+  await expect
+    .poll(() => container.querySelector('section[aria-label="장비"]')?.textContent)
+    .toBe('장비8,000')
+  expect(container.querySelector('section[aria-label="솔플"]')).toBeNull()
+})
 
 function panel(): HTMLElement {
   const heading = [...container.querySelectorAll('h2')].find(
