@@ -10,7 +10,7 @@ export {
   enchantOrderRank,
   isEmphasizedEnchant
 } from '@dfragon/lib/enchant-options'
-export { signedEnchantValue, toEquipmentView } from './lib/character-equipment'
+export { groupEnchant, signedEnchantValue, toEquipmentView } from './lib/character-equipment'
 export type {
   EnchantOption,
   EnchantStats,

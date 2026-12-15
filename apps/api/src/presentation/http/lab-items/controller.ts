@@ -21,6 +21,23 @@ export class LabItemController {
   routes(): Hono<AccessLogEnv> {
     const routes = new Hono<AccessLogEnv>()
 
+    routes.get('/auction-orbs', (c) =>
+      respondUnlessDisconnected(c, async (signal) => {
+        const catalog = await this.service.auctionOrbs(signal)
+        const orbs = catalog.map(({ id, name, icon, slot, role, sources, effect }) => ({
+          id,
+          name,
+          icon,
+          slot,
+          role,
+          sources,
+          effect
+        }))
+
+        return c.json({ orbs })
+      })
+    )
+
     routes.get('/items', (c) =>
       respondUnlessDisconnected(c, async (signal) => {
         const labItems: LabItemsResponse = await this.service.get(signal)

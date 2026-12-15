@@ -5,6 +5,7 @@ import {
   readLabCandidateIcon,
   readLabCurrencyIcon,
   readLabItemDetailIcon,
+  readAuctionOrbs,
   readLabItemPrices,
   readMostWornItemIds,
   type WornItemId
@@ -13,6 +14,10 @@ import type { LabItemRepository } from '#application/lab-items/repository.js'
 
 export class DatabaseLabItemRepository implements LabItemRepository {
   constructor(private readonly client: DatabaseClient) {}
+
+  readAuctionOrbs() {
+    return readAuctionOrbs(this.client)
+  }
 
   readLabItemPrices(): Promise<LabItemPriceRow[]> {
     return readLabItemPrices(this.client)

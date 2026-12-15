@@ -45,6 +45,7 @@ export interface CharacterDetailResponse {
 }
 
 export interface CharacterScoreSource {
+  fetchedAt: Date
   /** 캐시 항목이 가진 원문 객체 그대로라 같은 항목이면 같은 객체다. 항목에 묶은 값의 key로 쓰고 바꾸지 않는다. */
   payloads: CharacterPayloads
   role: CharacterRole | null
@@ -267,7 +268,7 @@ export class CharacterDetailService {
       signal.throwIfAborted()
       const { role } = projectCharacterCard(projected)
 
-      return { payloads, role, items }
+      return { payloads, role, items, fetchedAt }
     } catch (error) {
       throw characterDetailFailure(error)
     }
