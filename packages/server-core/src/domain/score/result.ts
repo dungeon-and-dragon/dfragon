@@ -9,6 +9,11 @@ export class ScoreEngineOverloadedError extends Error {
 
 export type ScoreMainStat = '힘' | '지능' | '체력' | '정신력'
 
+export interface ScoreExplanation {
+  readonly factors: readonly Readonly<Record<string, unknown>>[]
+  readonly steps: readonly Readonly<Record<string, unknown>>[]
+}
+
 export interface ScoreOutcome {
   solo_score?: number
   score: number | null
@@ -16,6 +21,7 @@ export interface ScoreOutcome {
   approximate_score: number | null
   approximate_source: string | null
   warning: string | null
+  explanation?: ScoreExplanation | undefined
 }
 
 /** 입력에 `simulation`이 있을 때만 온다. 최상위 칸은 그대로 원본 점수다. */

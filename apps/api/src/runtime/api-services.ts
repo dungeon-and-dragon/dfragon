@@ -289,6 +289,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const skillRates = new SkillRatesService(
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
     (source, request, signal) => equipmentSimulation.simulationInput(source, request, signal),
+    (worn, built, signal) => equipmentSimulation.bossStats(worn, built, signal),
     (itemIds, signal) => options.details.catalog.load(itemIds, signal),
     new SkillDetailCache(options.skillRates?.fetchSkillDetail ?? noSkillDetail),
     skillRatesModule

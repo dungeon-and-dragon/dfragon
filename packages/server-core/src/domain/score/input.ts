@@ -45,6 +45,7 @@ export type ScoreEngineInput = Readonly<{
   buff_equip_creature: CharacterPayload
   items: Readonly<Record<string, CharacterPayload>>
   simulation?: ScoreSimulationInput
+  explain?: true
 }>
 
 /** 엔진은 Neople 섹션 응답 원문을 받으므로 상세 응답용으로 고친 값이 아니라 받은 그대로를 넘긴다. */

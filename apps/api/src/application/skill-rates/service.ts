@@ -2,10 +2,12 @@ import type { CharacterPayload } from '@dfragon/server-core/domain/character-det
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import {
   type ScoreEngineInput,
+  type ScoreExplanation,
   toScoreEngineInput
 } from '@dfragon/server-core/domain/score/index.js'
 import type { CharacterScoreSource } from '#application/character-detail/index.js'
 import type {
+  EquipmentBossStats,
   EquipmentSimulationInput,
   EquipmentSimulationRequest
 } from '#application/equipment-simulation/index.js'
@@ -28,6 +30,7 @@ import {
 } from '#domain/skill-rates/index.js'
 import type {
   BuildSimulationInput,
+  CalculateBossStats,
   LoadCharacterScoreSource,
   LoadItemDetails,
   SkillDetail,
@@ -45,16 +48,16 @@ export type SkillRatesGearChanges = Readonly<{
   platinumLevels: PlatinumLevels
 }>
 
-type WornRates = Readonly<{
+type WornCharacter = Readonly<{
   source: CharacterScoreSource
   jobId: string
+  scoreInput: ScoreEngineInput
   worn: ScoreEngineInput
   skills: Readonly<Record<string, SkillDetail>>
-  baseline: SkillRates | null
 }>
 
 // API에는 전직의 전체 스킬 목록이 없어, 모듈이 받는 스킬 목록에 없는 변경은 거절하지 않고 버린다. 모듈도 그 스킬을 계산에 쓰지 않는다.
-function usedChangesOf(changes: SkillChanges, skills: WornRates['skills']): SkillChanges {
+function usedChangesOf(changes: SkillChanges, skills: WornCharacter['skills']): SkillChanges {
   const isUsed = ({ skillId }: Readonly<{ skillId: string }>) => Object.hasOwn(skills, skillId)
   const levels = changes.levels.filter(isUsed)
   const evolutions = changes.evolutions.filter(isUsed)
@@ -66,7 +69,7 @@ function usedChangesOf(changes: SkillChanges, skills: WornRates['skills']): Skil
 function skilledCharacter(
   character: ScoreEngineInput,
   { levels, evolutions, enhancements }: SkillChanges,
-  skills: WornRates['skills']
+  skills: WornCharacter['skills']
 ): ScoreEngineInput | null {
   const leveled = leveledCharacter(character, levels, skills)
 
@@ -81,19 +84,27 @@ export class SkillRatesService {
   constructor(
     private readonly loadScoreSource: LoadCharacterScoreSource,
     private readonly buildSimulationInput: BuildSimulationInput,
+    private readonly calculateBossStats: CalculateBossStats,
     private readonly loadItemDetails: LoadItemDetails,
     private readonly skillDetails: SkillDetailCache,
     private readonly module: SkillRatesModule
   ) {}
 
   async rates(identity: CharacterIdentity, signal: AbortSignal): Promise<SkillRates | null> {
-    const wornRates = await this.wornRates(identity, signal)
+    const current = await this.wornCharacter(identity, signal)
 
-    if (wornRates === null) {
+    if (current === null) {
       return null
     }
 
-    return wornRates.baseline
+    const { worn, skills } = current
+    const { baseline } = await this.bossStats(current, null, signal)
+
+    return this.module.calculate({
+      character: worn,
+      skills,
+      ...(baseline !== undefined ? { bossStats: baseline } : {})
+    })
   }
 
   /**
@@ -107,16 +118,31 @@ export class SkillRatesService {
     gearChanges: SkillRatesGearChanges,
     signal: AbortSignal
   ): Promise<SkillRatesSimulation | null> {
-    const wornRates = await this.wornRates(identity, signal)
+    const current = await this.wornCharacter(identity, signal)
 
-    if (wornRates === null) {
+    if (current === null) {
       return null
     }
 
-    const { source, skills, baseline } = wornRates
+    const { source, worn, skills } = current
     const usedChanges = usedChangesOf(skillChanges, skills)
     const built = await this.buildSimulationInput(source, request, signal)
-    const simulated = await this.simulatedRates(built, usedChanges, gearChanges, wornRates, signal)
+    const stats = await this.bossStats(current, built, signal)
+    const baseline = await this.module.calculate({
+      character: worn,
+      skills,
+      ...(stats.baseline !== undefined ? { bossStats: stats.baseline } : {})
+    })
+    // 점수에 반영하지 않는 서약 세트 선택지는 변경 후 계산 내역으로 확인할 수 없다.
+    const simulatedStats = gearChanges.oathSetOption === null ? stats.simulated : undefined
+    const simulated = await this.simulatedRates(
+      built,
+      usedChanges,
+      gearChanges,
+      { ...current, baseline },
+      simulatedStats,
+      signal
+    )
 
     if (baseline === null && simulated === null) {
       return null
@@ -150,11 +176,24 @@ export class SkillRatesService {
     return descriptions.filter((description) => description !== null)
   }
 
+  private async bossStats(
+    { scoreInput, source }: WornCharacter,
+    built: EquipmentSimulationInput | null,
+    signal: AbortSignal
+  ): Promise<EquipmentBossStats> {
+    if (this.module.bossDamageVersion !== '1' || source.role !== 'dealer') {
+      return {}
+    }
+
+    return await this.calculateBossStats(scoreInput, built, signal)
+  }
+
   private async simulatedRates(
     built: EquipmentSimulationInput | null,
     skillChanges: SkillChanges,
     { oathSetOption, platinumLevels }: SkillRatesGearChanges,
-    { jobId, worn, skills, baseline }: WornRates,
+    { jobId, worn, skills, baseline }: WornCharacter & { readonly baseline: SkillRates | null },
+    bossStats: ScoreExplanation | undefined,
     signal: AbortSignal
   ): Promise<SkillRates | null> {
     if (built === null) {
@@ -191,8 +230,9 @@ export class SkillRatesService {
 
     // status는 착용 장비로 잰 값이라, 장비나 서약 세트 선택지, 플래티넘 레벨을 바꿨을 때만 착용 캐릭터를 넘겨 그 몫을 바꾸게 한다.
     const wornField = changesGear ? { worn } : {}
+    const bossField = bossStats !== undefined ? { bossStats } : {}
 
-    return await this.module.calculate({ character, skills, ...wornField })
+    return await this.module.calculate({ character, skills, ...wornField, ...bossField })
   }
 
   private async platinumCharacter(
@@ -224,10 +264,10 @@ export class SkillRatesService {
     return withPlatinumItems(character, platinumItems, details)
   }
 
-  private async wornRates(
+  private async wornCharacter(
     identity: CharacterIdentity,
     signal: AbortSignal
-  ): Promise<WornRates | null> {
+  ): Promise<WornCharacter | null> {
     const source = await this.loadScoreSource(identity, signal)
     const { payloads, items } = source
     const job = skillRatesJobOf(payloads.basic)
@@ -248,9 +288,9 @@ export class SkillRatesService {
       return null
     }
 
-    const worn = withListedTitle(toScoreEngineInput(payloads, items))
-    const baseline = await this.module.calculate({ character: worn, skills })
+    const scoreInput = toScoreEngineInput(payloads, items)
+    const worn = withListedTitle(scoreInput)
 
-    return { source, jobId: job.jobId, worn, skills, baseline }
+    return { source, jobId: job.jobId, scoreInput, worn, skills }
   }
 }
