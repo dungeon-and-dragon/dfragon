@@ -690,3 +690,30 @@ model LabCandidateExclusion {
 
   @@map("lab_candidate_exclusions")
 }
+
+model AuctionOrb {
+  id       Int                @id @default(autoincrement())
+  name     String             @unique
+  itemId   String?            @unique @map("item_id")
+  cardName String             @map("card_name")
+  slot     String
+  role     String
+  icon     String?
+  sources  AuctionOrbSource[]
+
+  @@map("auction_orbs")
+}
+
+model AuctionOrbSource {
+  orbId    Int        @map("orb_id")
+  orb      AuctionOrb @relation(fields: [orbId], references: [id], onDelete: Cascade)
+  position Int
+  content  String
+  kind     String
+  stage    String
+  startsOn String?    @map("starts_on")
+  endsOn   String?    @map("ends_on")
+
+  @@id([orbId, position])
+  @@map("auction_orb_sources")
+}
