@@ -332,8 +332,7 @@ it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, �
   expect(labTabs()).toEqual([
     ['마법부여', '/lab/enchants', null],
     ['멀티서치', '/lab/multisearch', 'page'],
-    ['숨은 에소찾기', '/lab/epic-souls', null],
-    ['경매 보주', '/lab/auction-orbs', null]
+    ['숨은 에소찾기', '/lab/epic-souls', null]
   ])
   const labNav = main.querySelector('nav[aria-label="실험실 종류"]')!
   const tabs = main.querySelector('[role="tablist"][aria-label="화면"]')!
@@ -679,10 +678,19 @@ it('숨은 에소찾기 주소는 실험실 탭에서 그 탭을 고르고 제�
   expect(labTabs()).toEqual([
     ['마법부여', '/lab/enchants', null],
     ['멀티서치', '/lab/multisearch', null],
-    ['숨은 에소찾기', '/lab/epic-souls', 'page'],
-    ['경매 보주', '/lab/auction-orbs', null]
+    ['숨은 에소찾기', '/lab/epic-souls', 'page']
   ])
   expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
+})
+
+it('경매 보주는 실험실 탭에 노출하지 않고 직접 주소로 모험단 검색 화면을 연다', async () => {
+  server.use(http.get(`${SITE_API_URL}/lab/auction-orbs`, () => HttpResponse.json({ orbs: [] })))
+  window.history.replaceState(null, '', '/lab/auction-orbs')
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await vi.waitFor(() => expect(document.title).toBe('실험실 경매 보주 - DFragon'))
+  expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
+  expect(container.querySelector('a[href="/lab/auction-orbs"]')).toBeNull()
 })
 
 it('옛 멀티서치 주소는 기록을 늘리지 않고 실험실 멀티서치 주소로 바꾼다', async () => {
