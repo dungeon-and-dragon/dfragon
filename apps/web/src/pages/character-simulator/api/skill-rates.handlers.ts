@@ -19,7 +19,8 @@ import {
   skillLevelingUnlearnedRowFixture,
   skillRatesCatalogFixture,
   skillRatesFixture,
-  skillRatesSimulatedFixture
+  skillRatesSimulatedFixture,
+  withBossDamage
 } from './skill-rates.fixture'
 import { SKILL_DESCRIPTIONS_PATH } from './useSkillDescriptions'
 import {
@@ -125,7 +126,17 @@ function skillLevelingStoryHandlers(
   ]
 }
 
+function bossResponse(body: SimulationBody) {
+  const baseline = withBossDamage(skillRatesFixture)
+  const simulated = hasSimulationChanges(body)
+    ? withBossDamage(skillRatesSimulatedFixture)
+    : baseline
+
+  return HttpResponse.json({ skillRates: { baseline, simulated } })
+}
+
 export const skillRatesHandlers = {
+  boss: (detail: CharacterDetailView) => skillRatesStoryHandlers(detail, bossResponse),
   table: (detail: CharacterDetailView) => skillRatesStoryHandlers(detail, skillRatesResponse()),
   unsupported: (detail: CharacterDetailView) =>
     skillRatesStoryHandlers(detail, unsupportedSkillRates),

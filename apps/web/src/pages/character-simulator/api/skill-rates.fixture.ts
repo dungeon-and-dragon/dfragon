@@ -247,3 +247,25 @@ export const skillDescriptionsFixture: readonly SkillDescription[] = [
     levels: [{ level: 1, cooldown: 15, mp: 100, values: { value1: 50 } }]
   }
 ]
+
+export function withBossDamage(rates: SkillRates): SkillRates {
+  const rows = rates.rows.map(({ skillId, cooldown, coefficient, perCooldown }) => ({
+    skillId,
+    kind: 'cast' as const,
+    seconds: cooldown,
+    coefficient,
+    perCooldown,
+    damage: coefficient * 450000
+  }))
+
+  return {
+    ...rates,
+    bossDamage: {
+      name: '진실을 꿰뚫어 보는 자',
+      version: '1',
+      estimated: true,
+      maxHp: 10_000_000_000_000,
+      rows
+    }
+  }
+}

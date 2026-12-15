@@ -10,7 +10,6 @@ import {
   type SimulatorSkillUpgrades,
   upgradedSkillWindowOf
 } from '#pages/character-simulator/model/simulator-skill-upgrades'
-import type { SkillRateOfSkill } from '#pages/character-simulator/model/skill-rate-rows'
 import { SkillDescriptionContent } from './SkillDescriptionTooltip'
 
 export type SkillLevelingStatus = 'loading' | 'error' | 'success'
@@ -19,7 +18,6 @@ export function SkillLevelingSection({
   status,
   skillLeveling,
   upgrades,
-  ratesByName,
   finalLevelOf,
   descriptions,
   selectedSkillId,
@@ -28,7 +26,6 @@ export function SkillLevelingSection({
   status: SkillLevelingStatus
   skillLeveling: SimulatorSkillLeveling | null
   upgrades: SimulatorSkillUpgrades | null
-  ratesByName: ReadonlyMap<string, SkillRateOfSkill>
   finalLevelOf: (icon: SkillWindowIcon) => number
   descriptions: SkillDescriptions
   selectedSkillId: number | null
@@ -65,12 +62,10 @@ export function SkillLevelingSection({
     if (skill === undefined) {
       const dim = !icon.learned
 
-      return { level: icon.level, bonus: 0, tone: 'fixed', dim, locked: true }
+      return { level: icon.level, dim, locked: true }
     }
 
-    const bonus = ratesByName.get(skill.name)?.bonus ?? 0
-
-    return skillLevelCellOf(skill, bonus)
+    return skillLevelCellOf(skill)
   }
 
   function tooltipOf(icon: SkillWindowIcon): React.JSX.Element {

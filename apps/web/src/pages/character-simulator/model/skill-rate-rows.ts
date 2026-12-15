@@ -1,5 +1,7 @@
 import { type LearnableSkillArt, type SkillIconImage, spSpentOf } from '#entities/catalog'
 import type {
+  BossDamageRow,
+  SkillRates,
   SkillRateRow,
   SkillRatesSimulation
 } from '#pages/character-simulator/api/useSkillRatesSimulation'
@@ -11,8 +13,9 @@ export type SkillRateTableRow = SkillRateRow &
     spEfficiency: number | null
     /** 지금 장비의 퍼쿨에 대한 바꾼 장비의 퍼쿨 비율에서 1을 뺀 값이고, 어느 쪽이든 퍼쿨이 없으면 null이다. */
     perCooldownChange: number | null
-    /** 지금 표의 레벨이다. 지금 표에 없는 스킬은 배우지 않았던 것이라 0이고, 지금 표가 없으면 null이다. */
-    baselineLevel: number | null
+    part: BossDamageRow | null
+    split: boolean
+    damageChange: number | null
   }>
 
 export type SkillRateOfSkill = Readonly<{
@@ -44,23 +47,83 @@ function changeOf(perCooldown: number | null, baseline: number | null | undefine
   return perCooldown / baseline - 1
 }
 
+function breakdownForPart(row: SkillRateRow, part: BossDamageRow) {
+  const breakdown = row.breakdown
+  if (!breakdown) {
+    return null
+  }
+
+  const automatic = part.kind === 'automatic'
+  const attacks = breakdown.attacks.filter(({ repeatSeconds }) =>
+    automatic ? repeatSeconds === part.seconds : repeatSeconds === undefined
+  )
+  if (attacks.length === 0) {
+    return null
+  }
+
+  const cooldown =
+    automatic && part.seconds !== null
+      ? {
+          baseName: '기준 시간',
+          base: part.seconds,
+          steps: [],
+          seconds: part.seconds,
+          divisor: part.seconds
+        }
+      : breakdown.cooldown
+
+  return { ...breakdown, attacks, cooldown }
+}
+
 export function skillRateTableRowsOf(
-  rows: readonly SkillRateRow[],
-  baselineRows: readonly SkillRateRow[],
+  rates: SkillRates,
+  baseline: SkillRates | null,
   artOf: (skillName: string) => LearnableSkillArt | null
 ): SkillRateTableRow[] {
-  const baselines = new Map(baselineRows.map((row) => [row.skillId, row]))
+  const baselines = new Map(baseline?.rows.map((row) => [row.skillId, row]))
+  const boss = rates.bossDamage
+  const original = baseline?.bossDamage
+  const comparable =
+    boss && original && boss.name === original.name && boss.maxHp === original.maxHp
+  const before = Map.groupBy(original?.rows ?? [], (row) => row.skillId)
+  const parts = Map.groupBy(boss?.rows ?? [], (row) => row.skillId)
 
-  return rows.map((row) => {
+  return rates.rows.flatMap((row) => {
     const art = artOf(row.name)
     const spSpent = art?.sp != null ? spSpentOf(art.sp, row.learnedLevel) : null
-    const spEfficiency = spEfficiencyOf(row.perCooldown, spSpent)
     const icon = art?.icon ?? null
-    const baseline = baselines.get(row.skillId)
-    const perCooldownChange = changeOf(row.perCooldown, baseline?.perCooldown)
-    const baselineLevel = baselineRows.length > 0 ? (baseline?.level ?? 0) : null
+    const baselineRow = baselines.get(row.skillId)
+    const currentParts = parts.get(row.skillId) ?? []
+    const baselineParts = before.get(row.skillId) ?? []
+    const split = currentParts.length > 1
 
-    return { ...row, icon, spSpent, spEfficiency, perCooldownChange, baselineLevel }
+    return (currentParts.length > 0 ? currentParts : [null]).map((part) => {
+      const previous = baselineParts.find((entry) => entry.kind === part?.kind)
+      const perCooldown = part && split ? part.perCooldown : row.perCooldown
+      const beforeRate =
+        split || (part && baselineParts.length > 0)
+          ? previous?.perCooldown
+          : baselineRow?.perCooldown
+      const perCooldownChange = changeOf(perCooldown, beforeRate)
+      const damageChange = comparable && part ? changeOf(part.damage, previous?.damage) : null
+      const spEfficiency = spEfficiencyOf(perCooldown, spSpent)
+      const breakdown = part && split ? breakdownForPart(row, part) : row.breakdown
+      const coefficient = part && split ? part.coefficient : row.coefficient
+
+      return {
+        ...row,
+        part,
+        split,
+        icon,
+        spSpent,
+        spEfficiency,
+        perCooldown,
+        perCooldownChange,
+        damageChange,
+        coefficient,
+        breakdown
+      }
+    })
   })
 }
 
