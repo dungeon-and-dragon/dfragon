@@ -3,6 +3,7 @@ export type { PlatinumLevels } from './platinum-levels.js'
 export { simulatedCharacter } from './simulated-character.js'
 export { jobSkillsOf, skillRatesJobOf } from './skill-rates.js'
 export type {
+  BossDamage,
   JobSkill,
   SkillRateRow,
   SkillRates,

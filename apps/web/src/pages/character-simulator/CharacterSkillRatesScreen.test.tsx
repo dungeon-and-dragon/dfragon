@@ -179,7 +179,7 @@ function headings(): string[] {
 
 function cellsOf(skillName: string): Record<string, HTMLTableCellElement> {
   const row = [...panel().querySelectorAll('tbody tr')].find(
-    (candidate) => candidate.querySelector('td span.truncate')?.textContent === skillName
+    (candidate) => candidate.querySelector('td [data-skill-name]')?.textContent === skillName
   )
 
   expect(row, skillName).toBeDefined()
@@ -196,7 +196,7 @@ function textsOf(skillName: string): Record<string, string> {
 
 function skillOrder(): string[] {
   return [...panel().querySelectorAll('tbody tr')].map(
-    (row) => row.querySelector('td span.truncate')?.textContent ?? ''
+    (row) => row.querySelector('td [data-skill-name]')?.textContent ?? ''
   )
 }
 
@@ -220,9 +220,9 @@ it('스킬 퍼쿨 화면은 장비 시뮬레이터 화면에 지금 장비의 �
   expect(headings()).toEqual(HEADINGS)
   expect(panel().querySelector('.section-title')?.textContent).toBe('스킬 퍼쿨낫')
   expect(textsOf('세례의 불길')).toEqual({
-    스킬: '세례의 불길Lv 512.0초',
+    스킬: '세례의 불길12초',
     퍼쿨: '22,333',
-    변화: '0.0%',
+    변화: '',
     'SP 효율': '55.8'
   })
   expect(
@@ -236,21 +236,21 @@ it('장비를 바꾸면 바꾼 값을 보내고 바꾼 뒤 퍼쿨과 지금 장�
   await vi.waitFor(() => expect(textsOf('세례의 불길').퍼쿨).toBe('20,303'))
   expect(bodies.at(-1)?.equipment.map(({ slotId }) => slotId)).toEqual(['WEAPON'])
   expect(textsOf('세례의 불길')).toMatchObject({
-    스킬: '세례의 불길Lv 513.2초',
+    스킬: '세례의 불길13.2초',
     변화: '-9.1%'
   })
   expect(cellsOf('세례의 불길').변화?.classList).toContain('text-fg-danger')
   expect(textsOf('성화')).toMatchObject({
-    스킬: '성화Lv 12 → 137.5초',
+    스킬: '성화7.5초',
     퍼쿨: '8,320',
-    변화: '+20.0%'
+    변화: '+20%'
   })
-  expect(cellsOf('성화').스킬?.querySelector('.text-game-increase')?.textContent).toBe('13')
+  expect(cellsOf('성화').스킬?.textContent).not.toContain('Lv')
   expect(cellsOf('성화').변화?.classList).toContain('text-fg-success')
   expect(textsOf('참수')).toMatchObject({
-    스킬: '참수Lv 38412,000%',
+    스킬: '참수412,000%',
     퍼쿨: MISSING_VALUE,
-    변화: MISSING_VALUE
+    변화: ''
   })
 })
 
@@ -277,7 +277,7 @@ it('착용 무기가 없어 지금 표가 없으면 바꾼 뒤 퍼쿨만 보이�
   )
 
   await vi.waitFor(() => expect(textsOf('세례의 불길').퍼쿨).toBe('20,303'))
-  expect(textsOf('세례의 불길').변화).toBe(MISSING_VALUE)
+  expect(textsOf('세례의 불길').변화).toBe('')
   expect(panel().querySelector('[role="alert"]')).toBeNull()
 })
 
@@ -289,7 +289,7 @@ it('바꾼 장비로 계산하지 못하면 실패 문구와 함께 지금 장�
       '바꾼 장비로 퍼쿨을 계산하지 못했습니다.'
     )
   )
-  expect(textsOf('세례의 불길')).toMatchObject({ 퍼쿨: '22,333', 변화: '0.0%' })
+  expect(textsOf('세례의 불길')).toMatchObject({ 퍼쿨: '22,333', 변화: '' })
 })
 
 it('묶음에 레벨별 SP가 없는 스킬은 SP 효율 칸이 비고, 기본 레벨이 있는 스킬은 그 레벨까지의 SP를 빼고 계산한다', async () => {
@@ -743,4 +743,66 @@ it('플래티넘 레벨은 장비 점수 요청에 싣지 않는다', async () =
     await act(async () => root.unmount())
     root = createRoot(container)
   }
+})
+
+it('자동 공격과 사용 공격을 별도 행으로 비교하고 합계를 중복으로 보이지 않는다', async () => {
+  const first = skillRatesSimulatedFixture.rows.find((row) => row.name === '세례의 불길')!
+  const rates = (changed: boolean) => ({
+    ...skillRatesSimulatedFixture,
+    rows: [first],
+    bossDamage: {
+      version: '1',
+      name: '합성 보스',
+      estimated: true,
+      maxHp: 100000,
+      incompleteEquipment: true,
+      rows: [
+        {
+          skillId: first.skillId,
+          kind: 'automatic',
+          seconds: 10,
+          coefficient: 20000,
+          perCooldown: 2000,
+          damage: changed ? 1200 : 1000
+        },
+        {
+          skillId: first.skillId,
+          kind: 'cast',
+          seconds: changed ? 32 : 40,
+          coefficient: 40000,
+          perCooldown: changed ? 1250 : 1000,
+          damage: changed ? 800 : 1000
+        }
+      ]
+    }
+  })
+  await render(
+    () => HttpResponse.json({ skillRates: { baseline: rates(false), simulated: rates(true) } }),
+    WEAPON_CHANGED
+  )
+  const rows = () =>
+    Array.from(container.querySelectorAll('table[aria-label] tbody tr'))
+      .filter((row) => row.textContent?.includes('세례의 불길'))
+      .map((row) => Array.from(row.querySelectorAll('td'), (cell) => cell.textContent))
+  await vi.waitFor(() => expect(rows()).toHaveLength(2))
+  expect(rows()[0]?.slice(0, 3)).toEqual(['세례의 불길자동 공격 10초', '2,000', ''])
+  expect(rows()[1]?.slice(0, 3)).toEqual(['세례의 불길사용 1회 (쿨 32초)', '1,250', '+25%'])
+  const show = async (name: string) => {
+    const option = Array.from(container.querySelectorAll('label,button,[role=radio]')).find(
+      (el) => el.textContent === name
+    )
+    expect(option).toBeDefined()
+    await act(async () => (option as HTMLElement).click())
+  }
+  await show('보스 데미지')
+  await vi.waitFor(() => expect(container.textContent).toContain('합성 보스'))
+  expect(container.textContent).toContain('장비점수 기준 버프')
+  expect(container.textContent).toContain('일부 장비 스킬 옵션 제외')
+  expect(rows().map((r) => r.slice(2))).toEqual([
+    ['1.2%', '+20%'],
+    ['0.8%', '-20%']
+  ])
+  await show('스킬 퍼쿨')
+  expect(rows()).toHaveLength(2)
+  expect(rows()[1]?.[2]).toBe('+25%')
 })

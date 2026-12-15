@@ -55,10 +55,29 @@ export interface SkillRateRow {
   readonly breakdown: SkillRateBreakdown | null
 }
 
+export interface BossDamageRow {
+  readonly skillId: string
+  readonly kind: 'cast' | 'automatic' | 'interval'
+  readonly seconds: number | null
+  readonly coefficient: number
+  readonly perCooldown: number | null
+  readonly damage: number
+}
+
+export interface BossDamage {
+  readonly version: '1'
+  readonly name: string
+  readonly maxHp: number
+  readonly estimated: true
+  readonly incompleteEquipment?: boolean | undefined
+  readonly rows: readonly BossDamageRow[]
+}
+
 export interface SkillRates {
   readonly version: string
   readonly weapon: string
   readonly rows: readonly SkillRateRow[]
+  readonly bossDamage?: BossDamage | null
 }
 
 export function skillRatesJobOf(basic: CharacterPayload): SkillRatesJob | null {

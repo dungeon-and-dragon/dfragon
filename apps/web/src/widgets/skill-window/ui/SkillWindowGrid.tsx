@@ -178,24 +178,11 @@ export function SkillWindowGrid({
   )
 }
 
-export type SkillLevelTone = 'open' | 'capped' | 'fixed' | 'raised' | 'lowered'
-
-/** level이 null이면 숫자를 그리지 않는다. bonus는 장비로 오른 레벨이다. */
 export type SkillLevelCell = Readonly<{
   level: number | null
-  bonus: number
-  tone: SkillLevelTone
   dim: boolean
   locked: boolean
 }>
-
-const LEVEL_TONES: Readonly<Record<SkillLevelTone, string>> = {
-  open: 'font-semibold text-fg-muted',
-  capped: 'font-bold text-fg',
-  fixed: 'font-semibold text-fg-subtle',
-  raised: 'font-bold text-game-increase',
-  lowered: 'font-bold text-game-decrease'
-}
 
 function SkillLevelButton({
   icon,
@@ -242,12 +229,6 @@ function SkillLevelButton({
           onContextMenu={pressSecondary}
         >
           <SkillIconImage icon={icon} marks={marks} selected={selected} dim={cell.dim} />
-          <span className="num whitespace-nowrap select-none" style={LEVEL_SIZE}>
-            {cell.level !== null && <span className={LEVEL_TONES[cell.tone]}>{cell.level}</span>}
-            {cell.level !== null && cell.bonus > 0 && (
-              <span className="font-semibold text-fg-subtle">{`+${cell.bonus}`}</span>
-            )}
-          </span>
         </button>
       </Tooltip.Trigger>
       {/* 넓은 설명은 화면 안으로 옮긴다(sticky). align이 center면 뒤집기 전에 옮겨 아이콘을 덮는다. */}

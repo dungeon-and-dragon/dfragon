@@ -13,6 +13,7 @@ import {
   type ScoreCalculator,
   type ScoreEngineInput,
   type ScoreEngineResult,
+  type ScoreExplanation,
   type ScoreMainStat,
   toScoreEngineInput
 } from '@dfragon/server-core/domain/score/index.js'
@@ -109,14 +110,18 @@ export interface EquipmentSimulationInput {
   readonly payloads: CharacterPayloads
   /** 바꾼 것이 있으면 `simulation`이 있다. */
   readonly input: ScoreEngineInput
+  readonly features: SimulationFeatures | null
 }
 
 interface BuiltSimulation extends EquipmentSimulationInput {
   readonly calculator: ScoreCalculator
   /** 마법부여를 바꾼 부위마다 고른 카드 이름이다. */
   readonly cardNames: ReadonlyMap<string, string>
-  /** 바꾼 것이 없으면 null이다. */
-  readonly features: SimulationFeatures | null
+}
+
+export interface EquipmentBossStats {
+  readonly baseline?: ScoreExplanation | undefined
+  readonly simulated?: ScoreExplanation | undefined
 }
 
 function soloScores(result: ScoreEngineResult) {
@@ -172,6 +177,51 @@ export class EquipmentSimulationService {
     signal: AbortSignal
   ): Promise<EquipmentSimulationInput | null> {
     return this.track(this.build(source, request, signal))
+  }
+
+  bossStats(
+    worn: ScoreEngineInput,
+    built: EquipmentSimulationInput | null,
+    signal: AbortSignal
+  ): Promise<EquipmentBossStats> {
+    return this.track(this.calculateBossStats(worn, built, signal))
+  }
+
+  private async calculateBossStats(
+    worn: ScoreEngineInput,
+    built: EquipmentSimulationInput | null,
+    signal: AbortSignal
+  ): Promise<EquipmentBossStats> {
+    let result: ScoreEngineResult | null
+
+    try {
+      result = await this.calculateScore(
+        { ...(built?.input ?? worn), explain: true },
+        'equipment',
+        signal
+      )
+    } catch {
+      signal.throwIfAborted()
+
+      return {}
+    }
+
+    if (result === null || result.calculator !== 'equipment' || result.display.role !== 'dealer') {
+      return {}
+    }
+
+    const baseline = result.score !== null ? result.explanation : undefined
+    if (built === null || built.features === null) {
+      return { baseline, simulated: baseline }
+    }
+
+    const simulation = result.simulation
+    const simulated =
+      simulation?.score != null && supportsSimulation(result.versions.package, built.features)
+        ? simulation.explanation
+        : undefined
+
+    return { baseline, simulated }
   }
 
   private async run(

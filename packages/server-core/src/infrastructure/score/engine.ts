@@ -16,6 +16,22 @@ const DEFAULT_MAX_PENDING_REQUESTS = 64
 const nonblank = z.string().refine((value) => value.trim().length > 0)
 const nullableNumber = z.number().nullable()
 const skippedSchema = z.object({ kind: nonblank, message: nonblank }).nullable()
+const explanation = z.object({
+  factors: z.array(z.record(z.string(), z.unknown())).nonempty(),
+  steps: z.array(z.record(z.string(), z.unknown())).nonempty()
+})
+const optionalExplanation = z
+  .unknown()
+  .transform((input) => {
+    const parsed = explanation.safeParse(input)
+
+    if (parsed.success) {
+      return parsed.data
+    }
+
+    return undefined
+  })
+  .optional()
 
 function hasOneOutcome(outcome: ScoreOutcome): boolean {
   return (outcome.score === null) !== (outcome.skipped === null)
@@ -42,6 +58,7 @@ const simulationSchema = z
     approximate_score: z.int().nullable(),
     approximate_source: nonblank.nullable(),
     warning: nonblank.nullable(),
+    explanation: optionalExplanation,
     display: z.object({ buff30: nullableNumber, buff50: nullableNumber })
   })
   .refine(hasOneOutcome)
@@ -57,6 +74,7 @@ const resultSchema = z
     approximate_score: z.int().nullable().default(null),
     approximate_source: nonblank.nullable().default(null),
     warning: nonblank.nullable().default(null),
+    explanation: optionalExplanation,
     versions: z.object({ package: nonblank, rules_rev: nonblank, bundle_id: nonblank }),
     display: z.object({
       role: z.enum(['dealer', 'buffer']),

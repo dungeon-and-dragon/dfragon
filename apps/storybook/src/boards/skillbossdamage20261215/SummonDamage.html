@@ -1,0 +1,216 @@
+<main class="min-h-screen bg-canvas font-sans text-sm text-fg sm:py-8">
+  <div class="section mx-auto w-full max-w-[400px] py-0">
+    <section class="group min-w-0" aria-label="스킬 분석">
+      <div class="section-title sticky top-0 z-raised justify-between bg-surface">
+        <div class="chip-segmented">
+          <div class="chip-group" role="radiogroup" aria-label="표 선택">
+            <label
+              class="chip has-checked:bg-signal has-checked:text-on-signal has-checked:font-medium has-focus-visible:outline-2 -outline-offset-2"
+              ><input name="metric" value="rate" type="radio" class="sr-only" />스킬 퍼쿨</label
+            >
+            <label
+              class="chip has-checked:bg-signal has-checked:text-on-signal has-checked:font-medium has-focus-visible:outline-2 -outline-offset-2"
+              ><input name="metric" value="boss" type="radio" class="sr-only" checked="" />보스
+              데미지</label
+            >
+          </div>
+        </div>
+        <span class="text-sm text-fg-muted">소환사</span>
+      </div>
+      <div class="group-has-[[value=rate]:checked]:hidden">
+        <div
+          class="relative flex flex-col items-start gap-1 overflow-hidden border-b border-line px-4 py-4"
+        >
+          <div
+            aria-hidden="true"
+            class="absolute inset-y-0 right-0 w-[180px] max-[375px]:w-[144px] bg-no-repeat [mask-image:linear-gradient(90deg,transparent,black_55%)]"
+            style="background-image:url({{michaela}});background-size:520px auto;background-position:42% 14%"
+          ></div>
+          <div class="relative flex items-center gap-2">
+            <span class="text-xs text-fg-muted">무너진 성자 미카엘라</span
+            ><span class="badge bg-inset text-fg-muted">추정 예시</span>
+          </div>
+          <h2 class="relative m-0 text-sm font-semibold">진실을 꿰뚫어 보는 자</h2>
+          <div class="relative flex items-baseline gap-2">
+            <span class="text-xs text-fg-muted">최대 HP</span><span class="num">1,000조</span>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="table table-fixed" aria-label="보스 데미지">
+            <colgroup>
+              <col />
+              <col class="w-[100px]" />
+              <col class="w-[68px]" />
+              <col class="w-[64px]" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">스킬</th>
+                <th scope="col" class="table-num pl-0 pr-2">데미지</th>
+                <th scope="col" class="table-num pl-0 pr-2" aria-sort="descending">
+                  <span class="inline-flex items-center gap-1 text-fg"
+                    >HP 대비<svg
+                      viewBox="0 0 24 24"
+                      width="1em"
+                      height="1em"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1"
+                      stroke-linecap="square"
+                      stroke-linejoin="miter"
+                      aria-hidden="true"
+                      focusable="false"
+                      class="size-icon-sm"
+                    >
+                      <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                    </svg></span
+                  >
+                </th>
+                <th scope="col" class="table-num">변화</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="py-0 pr-0">
+                  <div class="flex min-w-0 items-center gap-2 py-2">
+                    <img alt="" class="size-game-icon shrink-0" src="./boards/640d49f27ae4.png" />
+                    <span class="flex min-w-0 flex-col gap-1"
+                      ><span>쿠루타</span
+                      ><span
+                        class="text-xs text-fg-subtle whitespace-normal break-keep tabular-nums"
+                        >자동 공격 10초</span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num pl-0 pr-2 text-fg-muted">4조 4,210억</td>
+                <td class="table-num pl-0 pr-2">0.442%</td>
+                <td class="table-num pl-0 text-fg-success">+8%</td>
+              </tr>
+              <tr>
+                <td class="py-0 pr-0">
+                  <div class="flex min-w-0 items-center gap-2 py-2">
+                    <img alt="" class="size-game-icon shrink-0" src="./boards/640d49f27ae4.png" />
+                    <span class="flex min-w-0 flex-col gap-1"
+                      ><span>쿠루타</span
+                      ><span
+                        class="text-xs text-fg-subtle whitespace-normal break-keep tabular-nums"
+                        >사용 1회</span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num pl-0 pr-2 text-fg-muted">3조 5,430억</td>
+                <td class="table-num pl-0 pr-2">0.354%</td>
+                <td class="table-num pl-0 text-fg-success">+8%</td>
+              </tr>
+              <tr>
+                <td class="py-0 pr-0">
+                  <div class="flex min-w-0 items-center gap-2 py-2">
+                    <img alt="" class="size-game-icon shrink-0" src="./boards/1b595eb553ea.png" />
+                    <span class="flex min-w-0 flex-col gap-1"
+                      ><span>위스프</span
+                      ><span
+                        class="text-xs text-fg-subtle whitespace-normal break-keep tabular-nums"
+                        >자동 공격 10초</span
+                      ></span
+                    >
+                  </div>
+                </td>
+                <td class="table-num pl-0 pr-2 text-fg-muted">1,720억</td>
+                <td class="table-num pl-0 pr-2">0.017%</td>
+                <td class="table-num pl-0 text-fg-danger">-5%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="table-scroll group-has-[[value=boss]:checked]:hidden">
+        <table class="table table-fixed" aria-label="스킬 퍼쿨">
+          <colgroup>
+            <col />
+            <col class="w-[80px]" />
+            <col class="w-[68px]" />
+            <col class="w-[68px]" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">스킬</th>
+              <th scope="col" aria-sort="descending" class="table-num">
+                <span class="inline-flex items-center gap-1 text-fg"
+                  >퍼쿨<svg
+                    viewBox="0 0 24 24"
+                    width="1em"
+                    height="1em"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1"
+                    stroke-linecap="square"
+                    stroke-linejoin="miter"
+                    aria-hidden="true"
+                    focusable="false"
+                    class="size-icon-sm"
+                  >
+                    <path vector-effect="non-scaling-stroke" d="m6 9 6 6 6-6"></path>
+                  </svg></span
+                >
+              </th>
+              <th scope="col" class="table-num px-2">변화</th>
+              <th scope="col" class="table-num">SP 효율</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="py-0 pr-0">
+                <div class="flex min-w-0 items-center gap-2 py-2">
+                  <img alt="" class="size-game-icon shrink-0" src="./boards/640d49f27ae4.png" />
+                  <span class="flex min-w-0 flex-col gap-1"
+                    ><span>쿠루타</span
+                    ><span class="text-xs text-fg-subtle whitespace-normal break-keep tabular-nums"
+                      >자동 공격 10초</span
+                    ></span
+                  >
+                </div>
+              </td>
+              <td class="table-num">4,421</td>
+              <td class="table-num px-2 text-fg-success">+8%</td>
+              <td class="table-num">110.5</td>
+            </tr>
+            <tr>
+              <td class="py-0 pr-0">
+                <div class="flex min-w-0 items-center gap-2 py-2">
+                  <img alt="" class="size-game-icon shrink-0" src="./boards/640d49f27ae4.png" />
+                  <span class="flex min-w-0 flex-col gap-1"
+                    ><span>쿠루타</span
+                    ><span class="text-xs text-fg-subtle whitespace-normal break-keep tabular-nums"
+                      >사용 1회 (쿨 32초)</span
+                    ></span
+                  >
+                </div>
+              </td>
+              <td class="table-num">1,107</td>
+              <td class="table-num px-2 text-fg-success">+35%</td>
+              <td class="table-num">27.7</td>
+            </tr>
+            <tr>
+              <td class="py-0 pr-0">
+                <div class="flex min-w-0 items-center gap-2 py-2">
+                  <img alt="" class="size-game-icon shrink-0" src="./boards/1b595eb553ea.png" />
+                  <span class="flex min-w-0 flex-col gap-1"
+                    ><span>위스프</span
+                    ><span class="text-xs text-fg-subtle whitespace-normal break-keep tabular-nums"
+                      >자동 공격 10초</span
+                    ></span
+                  >
+                </div>
+              </td>
+              <td class="table-num">172</td>
+              <td class="table-num px-2 text-fg-danger">-5%</td>
+              <td class="table-num">8.6</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>

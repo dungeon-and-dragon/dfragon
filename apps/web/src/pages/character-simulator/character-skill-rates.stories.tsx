@@ -252,3 +252,17 @@ export const 스킬휴대폰시트: Story = {
   globals: PHONE,
   play: skillStory('세례의 불길')
 }
+
+export const 보스데미지: Story = {
+  ...screenStory(skillRatesHandlers.boss, WEAPON_CHANGED),
+  play: async ({ canvasElement }) => {
+    const tab = await waitForElement(() =>
+      [...canvasElement.querySelectorAll<HTMLElement>('[aria-label="표 선택"] button')].find(
+        (button) => button.textContent === '보스 데미지'
+      )
+    )
+    tab.click()
+  }
+}
+
+export const 보스데미지휴대폰: Story = { ...보스데미지, globals: PHONE }

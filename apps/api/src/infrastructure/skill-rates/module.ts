@@ -7,11 +7,13 @@ import { z } from 'zod'
 import type { EnchantCardRow } from '#domain/equipment-simulation/index.js'
 import type { SkillRatesModule } from '#application/skill-rates/ports.js'
 import { unsupportedSkillRatesModule } from '#application/skill-rates/index.js'
+import type { BossDamage, SkillRateRow } from '#domain/skill-rates/index.js'
 
 const moduleFunction = z.custom<(input: unknown) => unknown>((value) => typeof value === 'function')
 
 const moduleExports = z.object({
   version: z.string(),
+  bossDamageVersion: z.unknown().optional(),
   requirements: moduleFunction,
   calculate: moduleFunction
 })
@@ -62,7 +64,51 @@ const skillRateRow = z.object({
   breakdown: skillRateBreakdown.nullable().default(null)
 })
 
-const calculated = z.object({ weapon: z.string(), rows: z.array(skillRateRow) }).nullable()
+const calculated = z
+  .object({
+    weapon: z.string(),
+    rows: z.array(skillRateRow),
+    bossDamage: z.unknown().optional()
+  })
+  .nullable()
+
+const bossDamageSchema = z.object({
+  version: z.literal('1'),
+  name: z.string().trim().min(1),
+  maxHp: z.number().positive(),
+  estimated: z.literal(true),
+  incompleteEquipment: z.boolean().optional(),
+  rows: z.array(
+    z.object({
+      skillId: z.string().min(1),
+      kind: z.enum(['cast', 'automatic', 'interval']),
+      seconds: z.number().positive().nullable(),
+      coefficient: z.number().nonnegative(),
+      perCooldown: z.number().nonnegative().nullable(),
+      damage: z.number().nonnegative()
+    })
+  )
+})
+
+function bossDamageOf(data: unknown, rows: readonly SkillRateRow[]): BossDamage | null {
+  const parsed = bossDamageSchema.safeParse(data)
+  if (!parsed.success) {
+    return null
+  }
+
+  const skillIds = new Set(rows.map(({ skillId }) => skillId))
+  const seen = new Set<string>()
+  for (const { skillId, kind } of parsed.data.rows) {
+    const key = `${kind}:${skillId}`
+    if (!skillIds.has(skillId) || seen.has(key)) {
+      return null
+    }
+
+    seen.add(key)
+  }
+
+  return parsed.data
+}
 
 // 모듈은 Neople 섹션 응답(payloads)과 아이템 상세(items)를 따로 받는다.
 function moduleCharacter(character: ScoreEngineInput) {
@@ -77,6 +123,7 @@ async function readModule(directory: string, report: ReportCode): Promise<SkillR
   const indexUrl = pathToFileURL(join(directory, 'index.js'))
   const loaded: unknown = await import(indexUrl.href)
   const module = moduleExports.parse(loaded)
+  const bossDamageVersion = module.bossDamageVersion === '1' ? module.bossDamageVersion : undefined
 
   function calculateRates(input: unknown) {
     try {
@@ -84,25 +131,36 @@ async function readModule(directory: string, report: ReportCode): Promise<SkillR
     } catch {
       report('SKILL_RATES_CALCULATION_FAILED')
 
-      return null
+      return undefined
     }
   }
 
   return {
+    ...(bossDamageVersion !== undefined ? { bossDamageVersion } : {}),
     requirements: async (job) => requirements.parse(module.requirements(job)),
-    calculate: async ({ character, skills, worn }) => {
+    calculate: async ({ character, skills, worn, bossStats }) => {
       const characterInput = moduleCharacter(character)
       const wornCharacter = worn !== undefined ? moduleCharacter(worn) : undefined
       const wornField = wornCharacter !== undefined ? { worn: wornCharacter } : {}
-      const rates = calculateRates({ ...characterInput, skills, ...wornField })
+      const input = { ...characterInput, skills, ...wornField }
+      const hasBossStats = bossDamageVersion === '1' && bossStats !== undefined
+      const result = calculateRates(hasBossStats ? { ...input, bossStats } : input)
+      const rates = result === undefined && hasBossStats ? calculateRates(input) : result
 
-      if (rates === null) {
+      if (rates == null) {
         return null
       }
 
-      // 응답의 version은 이미지에 넣은 모듈의 build-info.json과 맞춘다.
+      const { bossDamage: rawBossDamage, ...grid } = rates
 
-      return { version, ...rates }
+      if (bossDamageVersion === undefined) {
+        return { version, ...grid }
+      }
+
+      const bossDamage =
+        hasBossStats && result !== undefined ? bossDamageOf(rawBossDamage, grid.rows) : null
+
+      return { version, ...grid, bossDamage }
     }
   }
 }

@@ -44,7 +44,29 @@ const skillRateRowSchema = z.object({
   breakdown: skillRateBreakdownSchema.nullable().optional()
 })
 
+const bossDamageRowSchema = z.object({
+  skillId: z.string(),
+  kind: z.enum(['cast', 'automatic', 'interval']),
+  seconds: z.number().nonnegative().nullable(),
+  coefficient: z.number().nonnegative(),
+  perCooldown: z.number().nonnegative().nullable(),
+  damage: z.number().nonnegative()
+})
+
+const bossDamageSchema = z.object({
+  version: z.literal('1'),
+  name: z.string().min(1),
+  maxHp: z.number().positive(),
+  estimated: z.literal(true),
+  incompleteEquipment: z.boolean().optional(),
+  rows: z.array(bossDamageRowSchema)
+})
+
+export type BossDamage = z.output<typeof bossDamageSchema>
+export type BossDamageRow = z.output<typeof bossDamageRowSchema>
+
 const skillRatesSchema = z.object({
+  bossDamage: bossDamageSchema.nullable().catch(null).optional(),
   version: z.string(),
   weapon: z.string(),
   rows: z.array(skillRateRowSchema)

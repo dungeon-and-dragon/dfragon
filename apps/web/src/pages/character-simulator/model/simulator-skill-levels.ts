@@ -163,30 +163,14 @@ export function skillLevelChangesTo(
   return next
 }
 
-export function skillLevelCellOf(skill: LeveledSkill, bonus: number): SkillLevelCell {
+export function skillLevelCellOf(skill: LeveledSkill): SkillLevelCell {
   const fixed = skill.raiseBlock === 'fixedLevel'
   const unlearnable = skill.raiseBlock === 'prerequisite' && skill.level === 0
   const level = unlearnable ? null : skill.level
   const dim = skill.level === 0
   const locked = fixed || unlearnable
 
-  if (skill.level > skill.originalLevel) {
-    return { level, bonus, tone: 'raised', dim, locked }
-  }
-
-  if (skill.level < skill.originalLevel) {
-    return { level, bonus, tone: 'lowered', dim, locked }
-  }
-
-  if (fixed) {
-    return { level, bonus, tone: 'fixed', dim, locked }
-  }
-
-  if (skill.raiseBlock === 'levelCap') {
-    return { level, bonus, tone: 'capped', dim, locked }
-  }
-
-  return { level, bonus, tone: 'open', dim, locked }
+  return { level, dim, locked }
 }
 
 export type SkillLevelDetail = Readonly<{

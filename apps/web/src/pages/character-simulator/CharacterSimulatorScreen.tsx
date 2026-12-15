@@ -597,7 +597,6 @@ function Simulator({
               status={catalogResult.status}
               skillLeveling={skillLeveling}
               upgrades={skillUpgrades}
-              ratesByName={ratesByName}
               finalLevelOf={finalSkillLevelOf}
               descriptions={descriptions}
               selectedSkillId={selectedSkillId}
