@@ -6,11 +6,12 @@ import {
   toScoreView
 } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { valueDelta } from '#shared/ui/value-delta'
+import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import type { EquipmentSimulationResult } from '#pages/character-simulator/api/useEquipmentSimulation'
 
 const integer = new Intl.NumberFormat('ko-KR')
-const signedInteger = new Intl.NumberFormat('ko-KR', { signDisplay: 'exceptZero' })
 
 const SCORE_TONES = { dealer: 'text-score-dealer', buffer: 'text-score-buffer' } as const
 const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
@@ -104,7 +105,6 @@ function CompactScore({
   calculating: boolean
   inline: boolean
 }): React.JSX.Element {
-  const difference = before.value !== null && after.value !== null ? after.value - before.value : 0
   const tone = after.tone !== null ? SCORE_TONES[after.tone] : ''
   const section = inline
     ? 'flex items-baseline gap-2 [&_.stat-value]:text-sm'
@@ -114,24 +114,16 @@ function CompactScore({
     <section aria-label={label} aria-busy={calculating || undefined} className={section}>
       <h2 className="stat-label m-0">{label}</h2>
       <span className="flex items-baseline gap-2">
-        {after.value !== null ? (
-          <span
-            className={`${VALUE} ${tone} ${after.approximate ? APPROXIMATE_CLASS : ''}`}
-            title={after.description}
-          >
-            {after.approximate ? formatApproximateScore(after.value) : integer.format(after.value)}
-          </span>
-        ) : (
-          <span className="stat-value text-fg-subtle" title={after.description}>
-            {MISSING_VALUE}
-          </span>
-        )}
-        {difference !== 0 && (
-          <span className={`text-sm tabular-nums ${differenceTone(difference)}`}>
-            {before.approximate || after.approximate ? '≈' : ''}
-            {signedInteger.format(difference)}
-          </span>
-        )}
+        <span className={tone}>
+          <ValueWithDelta
+            display="simulated"
+            baseline={before.value}
+            simulated={after.value}
+            approximate={after.approximate}
+            approximateDelta={before.approximate || after.approximate}
+            description={after.description}
+          />
+        </span>
         {calculating && <LoadingLine short />}
       </span>
     </section>
@@ -213,18 +205,6 @@ function ScoreRow({
   )
 }
 
-function differenceTone(difference: number): string {
-  if (difference > 0) {
-    return 'text-fg-success'
-  }
-
-  if (difference < 0) {
-    return 'text-fg-danger'
-  }
-
-  return 'text-fg-muted'
-}
-
 function DifferenceRow({
   before,
   after,
@@ -234,25 +214,16 @@ function DifferenceRow({
   after: ScoreView
   row: string
 }): React.JSX.Element {
-  if (before.value == null || after.value == null) {
-    return (
-      <div className={row}>
-        <dt className="stat-label">차이</dt>
-        <dd className={`${VALUE} text-fg-subtle`}>{MISSING_VALUE}</dd>
-      </div>
-    )
-  }
-
-  const difference = after.value - before.value
-  const approximate = before.approximate || after.approximate
-  const text = signedInteger.format(difference)
+  const delta = valueDelta({
+    baseline: before.value,
+    simulated: after.value,
+    approximateDelta: before.approximate || after.approximate
+  })
 
   return (
     <div className={row}>
       <dt className="stat-label">차이</dt>
-      <dd className={`${VALUE} ${differenceTone(difference)}`}>
-        {approximate ? `≈${text}` : text}
-      </dd>
+      <dd className={`${VALUE} ${delta.tone}`}>{delta.text}</dd>
     </div>
   )
 }
