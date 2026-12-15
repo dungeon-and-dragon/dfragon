@@ -90,6 +90,7 @@ async function startApi(
   readMostWornItemIds: LabItemRepository['readMostWornItemIds'] = async () => []
 ) {
   const labItems: LabItemRepository = {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon,
     readItemIcon,
@@ -735,6 +736,7 @@ test('같은 아이템 아이콘을 동시에 요청하면 DB를 한 번만 읽�
   const requested: string[] = []
   const service = new LabItemService(
     {
+      readAuctionOrbs: async () => [],
       readLabItemPrices: async () => [],
       readMostWornItemIds: async () => [],
       readCurrencyIcon: async () => null,
