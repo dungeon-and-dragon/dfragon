@@ -27,7 +27,7 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   routes.route('/characters', new CharacterDetailController(services.details).routes())
   routes.route(
     '/characters',
-    new EquipmentSimulationController(services.equipmentSimulation).routes()
+    new EquipmentSimulationController(services.equipmentSimulation, services.labItems).routes()
   )
   routes.route('/characters', new SkillRatesController(services.skillRates).routes())
   routes.route('/characters', new EpicSoulRecoveryController(services.epicSoulRecovery).routes())

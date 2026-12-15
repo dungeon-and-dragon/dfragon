@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useOathCatalog } from '#entities/catalog'
-import { AdventureNameForm } from '#features/adventure-search'
+import { AdventureNameForm, useAdventureCharacters } from '#features/adventure-search'
 import { LabTabs } from '#widgets/lab-tabs'
-import { useAdventureCharacters } from './api/useAdventureCharacters'
 import { EpicSoulTable } from './ui/EpicSoulTable'
 
 const SKELETON_ROWS = 3

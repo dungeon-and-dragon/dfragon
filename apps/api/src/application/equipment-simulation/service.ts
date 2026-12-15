@@ -58,6 +58,8 @@ import {
   simulatedAvatar,
   simulatedBuff,
   simulatedEquipment,
+  records,
+  toNeopleEnchant,
   simulatedOath,
   simulatedSlotItems,
   simulationInputOf,
@@ -70,6 +72,7 @@ import {
   wornFame,
   wornMainStat
 } from '#domain/equipment-simulation/index.js'
+import type { LabItemService } from '#application/lab-items/index.js'
 import type { CharacterScoreSource } from '#application/character-detail/index.js'
 import type {
   LoadCharacterScoreSource,
@@ -79,6 +82,7 @@ import type {
   LoadSlotItemOptions
 } from './ports.js'
 
+type OrbCatalog = Awaited<ReturnType<LabItemService['auctionOrbs']>>
 export interface EquipmentSimulationRequest {
   /** 고른 장비 세트의 setItemId이고, null이면 그대로 둔다. */
   readonly equipmentSet: string | null
@@ -222,6 +226,66 @@ export class EquipmentSimulationService {
         : undefined
 
     return { baseline, simulated }
+  }
+
+  compareOrbs(identity: CharacterIdentity, orbs: OrbCatalog, signal: AbortSignal) {
+    return this.track(this.orbResults(identity, orbs, signal))
+  }
+
+  private async orbResults(identity: CharacterIdentity, orbs: OrbCatalog, signal: AbortSignal) {
+    const {
+      payloads,
+      role: characterRole,
+      items,
+      fetchedAt
+    } = await this.loadScoreSource(identity, signal)
+    const role = characterRole === 'synergy' ? 'dealer' : characterRole
+    const worn = records(payloads.equipment.equipment)
+    const base = toScoreEngineInput(payloads, items)
+    const results = []
+    let failure: PromiseRejectedResult | undefined
+
+    for (const orb of orbs) {
+      if (role !== orb.role) {
+        continue
+      }
+      const item = worn.find((candidate) => candidate.slotId === orb.slot)
+      if (!item || !orb.entry || !orb.effect) {
+        continue
+      }
+      const enchant = toNeopleEnchant(orb.entry)
+      const input = { ...base, simulation: { equipment: [{ ...item, enchant }] } }
+      const cardNames = new Map([[orb.slot, orb.cardName]])
+      signal.throwIfAborted()
+      const [fameResult, scoreResult] = await Promise.allSettled([
+        this.fameOf(identity, input, cardNames, signal),
+        this.calculateScore(input, 'equipment', signal)
+      ])
+      signal.throwIfAborted()
+      const fame = fameResult.status === 'fulfilled' ? fameResult.value : noFame
+      if (scoreResult.status === 'rejected') {
+        failure = scoreResult
+        continue
+      }
+
+      const result = scoreResult.value
+      const baseline = result ? toCardScore(result).value : null
+      const simulated = result ? (toSimulatedCardScore(result)?.value ?? null) : null
+      const current = item.enchant ?? null
+      results.push({
+        id: orb.id,
+        effectId: orb.effect.id,
+        current,
+        fame,
+        score: { baseline, simulated }
+      })
+    }
+
+    if (failure && results.length === 0) {
+      throw failure.reason
+    }
+
+    return { role, fetchedAt, results }
   }
 
   private async run(

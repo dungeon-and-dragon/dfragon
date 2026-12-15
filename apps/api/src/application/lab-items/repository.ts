@@ -1,6 +1,7 @@
-import type { LabCurrencyIcon, LabItemPriceRow, WornItemId } from '@dfragon/database'
+import type { AuctionOrb, LabCurrencyIcon, LabItemPriceRow, WornItemId } from '@dfragon/database'
 
 export interface LabItemRepository {
+  readAuctionOrbs(): Promise<AuctionOrb[]>
   readLabItemPrices(): Promise<LabItemPriceRow[]>
   readCurrencyIcon(id: number): Promise<LabCurrencyIcon | null>
   readItemIcon(itemName: string): Promise<LabCurrencyIcon | null>

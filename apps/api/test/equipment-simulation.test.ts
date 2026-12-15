@@ -718,6 +718,7 @@ const LAB_JACKET_CARD = {
 
 function labItemsOf(rows: readonly LabItemPriceRow[]) {
   return {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => [...rows],
     readCurrencyIcon: async () => null,
     readItemIcon: async () => null,
@@ -782,6 +783,7 @@ test('착용 카드를 마법부여만으로 정하지 못하면 캐릭터 이�
     ])
   ]
   const labItems = {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon: async () => null,
     readItemIcon: async () => null,
@@ -837,6 +839,7 @@ test('캐릭터 이력을 읽지 못하면 바꾼 뒤 명성만 비우고 점수
     ])
   ]
   const labItems = {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon: async () => null,
     readItemIcon: async () => null,
@@ -874,6 +877,7 @@ test('실험실 카드로 바꾸면 착용 카드와의 명성 차이를 더한�
   ]
   const rows = [labRow('JACKET', 'dealer', '정직한 픽툼 카드', null, status)]
   const labItems = {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon: async () => null,
     readItemIcon: async () => null,
@@ -896,6 +900,7 @@ test('실험실 선택지 id로 계산하면 그 부위 enchant에 카드의 가
   const engine = scoring()
   const rows = [labRow('JACKET', 'dealer', '합성 상의 카드', 'lab-jacket-card')]
   const labItems = {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon: async () => null,
     readItemIcon: async () => null,
@@ -939,6 +944,7 @@ test('소유자가 넣은 버프 패시브 스킬 항목으로 계산하면 직�
     ])
   ]
   const labItems = {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon: async () => null,
     readItemIcon: async () => null,
@@ -989,6 +995,7 @@ test('다른 부위, 다른 역할의 실험실 선택지 id와 지운 뒤의 �
     labRow('PANTS', 'dealer', '합성 하의 카드', 'lab-jacket-card')
   ]
   const labItems = {
+    readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon: async () => null,
     readItemIcon: async () => null,
@@ -4882,4 +4889,133 @@ test('실제 엔진은 짙편린 등록 수를 바꾼 딜러의 요청을 건너
 }, async (t) => {
   const dealerRaised = await realScoresOf(t, 'dealer-blade', { switchingEquipment: 12 })
   assert.ok(dealerRaised.simulated.value > dealerRaised.baseline.value)
+})
+
+const auctionSource = {
+  content: 'diregie',
+  kind: 'hard',
+  stage: 'max',
+  startsOn: null,
+  endsOn: null
+}
+function orbLab(role: string) {
+  const cardName = '합성 상의 카드'
+  const row = labRow('JACKET', role, cardName, 'lab-jacket-card')
+  const orb = {
+    id: 1,
+    name: '합성 상의 보주',
+    icon: null,
+    itemId: null,
+    slot: 'JACKET',
+    role,
+    cardName
+  }
+  const unknown = { ...auctionSource, kind: 'special', stage: 'unknown' }
+  const expired = {
+    content: 'michaela',
+    kind: 'event',
+    stage: 'max',
+    startsOn: '2020-01-01',
+    endsOn: '2020-02-01'
+  }
+  const future = { ...expired, startsOn: '2099-01-01', endsOn: '2099-02-01' }
+  const sources = [auctionSource, unknown, expired, future]
+  const readAuctionOrbs = async () => [
+    { ...orb, sources },
+    { ...orb, id: 2, cardName: '목록에서 빠진 카드', sources: [auctionSource] }
+  ]
+
+  return { ...labItemsOf([row]), readAuctionOrbs }
+}
+
+test('경매 보주는 상시 획득처만 남기고 미확인 단계와 빠진 카드로는 점수를 계산하지 않는다', async (t) => {
+  const { details, path, fetches } = fixture('dealer-blade', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD
+  })
+  const engine = scoring()
+  const labItems = orbLab('dealer')
+  const origin = await listen(t, { details, labItems, ...engine.options })
+  const catalog = await fetch(origin + '/lab/auction-orbs')
+  const { orbs } = await catalog.json()
+  assert.equal(orbs.length, 2)
+  assert.deepEqual(
+    orbs[0].sources.map((source: { kind: string }) => source.kind),
+    ['hard', 'special']
+  )
+  assert.equal(orbs[1].effect, null)
+  assert.equal('entry' in orbs[0], false)
+  const url = origin + path + '/auction-orbs?content=diregie&kind='
+  const unknown = await fetch(url + 'special')
+  assert.equal(unknown.status, 400)
+  assert.equal(fetches(), 0)
+  const comparison = await fetch(url + 'hard')
+  const body = await comparison.json()
+  assert.equal(body.results.length, 1)
+  assert.equal(body.results[0].effectId, orbs[0].effect.id)
+  assert.deepEqual(body.results[0].score, { baseline: 1741, simulated: 1802 })
+  assert.equal(body.results[0].fame.baseline, WORN_FAME)
+})
+
+test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 장비 점수로 계산한다', async (t) => {
+  const { details, path, original } = fixture('buffer-muse', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD
+  })
+  const engine = scoring()
+  const labItems = orbLab('buffer')
+  const origin = await listen(t, { details, labItems, ...engine.options })
+  const response = await fetch(origin + path + '/auction-orbs?content=diregie&kind=hard')
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  const worn = itemOf(original.equipment.equipment as unknown[], 'JACKET')
+  assert.equal(body.role, 'buffer')
+  assert.deepEqual(body.results[0].current, worn.enchant ?? null)
+  assert.equal(engine.requests[0]?.calculator, 'equipment')
+  assert.deepEqual(engine.requests[0]?.input.simulation?.equipment, [
+    {
+      ...worn,
+      enchant: {
+        status: [
+          { name: '힘', value: 25 },
+          { name: '최종 데미지 증가', value: '1%' }
+        ]
+      }
+    }
+  ])
+})
+
+test('경매 보주 장비 점수는 같은 카드를 고른 실제 시뮬레이터의 전후 점수와 일치한다', {
+  skip: !REAL_ENGINE_PACKAGE,
+  timeout: 60000
+}, async (t) => {
+  const { details, path, original } = fixture('dealer-blade', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD
+  })
+  const labItems = orbLab('dealer')
+  const origin = await listen(t, { details, labItems, scoreLibraryPath: REAL_SCORE_LIBRARY_PATH })
+  const enchantId = await labEnchantId(origin, 'JACKET', 'dealer')
+  const equipment = [itemChange(original.equipment.equipment as unknown[], 'JACKET', { enchantId })]
+  const { body } = await simulate(origin, path, { equipment })
+  assert.equal(typeof body.simulated.value, 'number')
+  const comparison = await fetch(origin + path + '/auction-orbs?content=diregie&kind=hard')
+  const { results } = await comparison.json()
+  assert.deepEqual(results[0].score, {
+    baseline: body.baseline.value,
+    simulated: body.simulated.value
+  })
+  assert.deepEqual(results[0].fame, body.fame)
+})
+
+test('실제 엔진으로 버퍼의 장비 점수도 경매 보주 교체 전과 후에 계산한다', {
+  skip: !REAL_ENGINE_PACKAGE,
+  timeout: 60000
+}, async (t) => {
+  const { details, path } = fixture('buffer-muse', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD
+  })
+  const labItems = orbLab('buffer')
+  const origin = await listen(t, { details, labItems, scoreLibraryPath: REAL_SCORE_LIBRARY_PATH })
+  const response = await fetch(origin + path + '/auction-orbs?content=diregie&kind=hard')
+  const { results } = await response.json()
+  assert.equal(typeof results[0].score.baseline, 'number')
+  assert.equal(typeof results[0].score.simulated, 'number')
 })
