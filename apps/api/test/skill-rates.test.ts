@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,6 +8,14 @@ import { createNeopleClientForTest } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
+import type {
+  ScoreEngineResult,
+  ScoreExplanation
+} from '@dfragon/server-core/domain/score/index.js'
+import type {
+  ScoreWorker,
+  ScoreWorkerRequest
+} from '@dfragon/server-core/infrastructure/score/index.js'
 import {
   payloadsFromEngineInput,
   readEngineInput
@@ -491,6 +500,298 @@ async function moduleDirectory(t: TestContext, files: Readonly<Record<string, st
 
   return directory
 }
+
+const WORN_BOSS_STATS: ScoreExplanation = {
+  factors: [{ key: 'example', label: '예시 항목', value: 15, entries: [{ value: 15 }] }],
+  steps: [{ key: 'example', label: '예시 단계', value: 30 }]
+}
+const CHANGED_BOSS_STATS: ScoreExplanation = {
+  factors: [{ key: 'example', label: '예시 항목', value: 20, entries: [{ value: 20 }] }],
+  steps: [{ key: 'example', label: '예시 단계', value: 40 }]
+}
+
+const BOSS_ROW = {
+  skillId: FIRST_SKILL,
+  kind: 'cast',
+  seconds: null,
+  coefficient: 2_000,
+  perCooldown: 200,
+  damage: 125_000_000_000_000
+}
+
+const BOSS_DAMAGE = {
+  version: '1',
+  name: '예시 보스',
+  maxHp: 1_000_000_000_000_000,
+  estimated: true,
+  incompleteEquipment: true,
+  rows: [
+    BOSS_ROW,
+    {
+      ...BOSS_ROW,
+      kind: 'automatic',
+      seconds: 5,
+      coefficient: 250,
+      perCooldown: 50,
+      damage: 1
+    }
+  ]
+}
+
+const BOSS_MODULE_INPUT = Symbol.for('dfragon.test.bossModuleInput')
+
+async function bossModuleDirectory(
+  t: TestContext,
+  bossDamage: unknown = BOSS_DAMAGE,
+  version = '1'
+) {
+  return moduleDirectory(t, {
+    'build-info.json': JSON.stringify(SYNTHETIC_BUILD_INFO),
+    'index.js': `
+export const version = 'index-version'
+export const bossDamageVersion = ${JSON.stringify(version)}
+export function requirements({ jobId }) {
+  return { jobId, skillIds: ['${FIRST_SKILL}'] }
+}
+export function calculate(input) {
+  const key = Symbol.for('dfragon.test.bossModuleInput')
+  globalThis[key].push(input)
+  const bossDamage = ${JSON.stringify(bossDamage)}
+  if (input.bossStats && bossDamage === 'error') {
+    throw new Error('보스 계산 실패')
+  }
+  return {
+    weapon: '광검',
+    rows: ${JSON.stringify(RATES.rows)},
+    bossDamage,
+    explanation: input.bossStats
+  }
+}
+`
+  })
+}
+
+function bossScoring(
+  reply: (request: ScoreWorkerRequest) => unknown = ({ input }) => ({
+    ...BOSS_SCORE,
+    ...(input.simulation === undefined
+      ? {}
+      : { simulation: { ...BOSS_SCORE, explanation: CHANGED_BOSS_STATS } })
+  })
+) {
+  const requests: ScoreWorkerRequest[] = []
+  const spawnScoreWorker = (): ScoreWorker => {
+    const events = new EventEmitter()
+
+    return {
+      postMessage: (request) => {
+        requests.push(request)
+        const result = reply(request)
+        const resultText = result === null ? null : JSON.stringify(result)
+        queueMicrotask(() =>
+          events.emit('message', { kind: 'result', id: request.id, text: resultText })
+        )
+      },
+      on: events.on.bind(events),
+      terminate: async () => undefined
+    }
+  }
+
+  return { requests, options: { scoreLibraryPath: '/example/score-library', spawnScoreWorker } }
+}
+
+const BOSS_SCORE: ScoreEngineResult = {
+  calculator: 'equipment',
+  versions: { package: 'score 0.21.0', rules_rev: 'example', bundle_id: 'example' },
+  score: 150,
+  skipped: null,
+  approximate_score: null,
+  approximate_source: null,
+  warning: null,
+  display: { role: 'dealer', switchingLevel: null, buff30: null, buff50: null },
+  explanation: WORN_BOSS_STATS
+}
+
+async function bossOrigin(
+  t: TestContext,
+  scoring: ReturnType<typeof bossScoring>,
+  data: unknown = BOSS_DAMAGE,
+  version = '1'
+) {
+  const { original, details } = dealer()
+  const neople = neopleSkills(new Set(), { [FIRST_SKILL]: { type: 'active', requiredLevel: 15 } })
+  const directory = await bossModuleDirectory(t, data, version)
+  const moduleInputs: Array<{ bossStats?: ScoreExplanation }> = []
+  Object.defineProperty(globalThis, BOSS_MODULE_INPUT, { value: moduleInputs, configurable: true })
+  t.after(() => Reflect.deleteProperty(globalThis, BOSS_MODULE_INPUT))
+  const origin = await listen(t, {
+    ...scoring.options,
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, moduleDirectory: directory }
+  })
+
+  return { origin, original, moduleInputs, neople }
+}
+
+test('장비와 스킬을 함께 바꾸면 점수를 한 번 계산하고 스킬 계산에 착용 상태와 변경 상태의 설명을 각각 전달한다', async (t) => {
+  const scoring = bossScoring()
+  const { origin, original, moduleInputs, neople } = await bossOrigin(t, scoring)
+  const response = await skillRates(origin, 'first', {
+    ...TUNED_CRYSTALS,
+    skillLevels: [{ skillId: FIRST_SKILL, level: 5 }]
+  })
+  const grid = { ...RATES, bossDamage: BOSS_DAMAGE }
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: {
+      skillRates: { baseline: grid, simulated: grid, skills: jobSkills([FIRST_SKILL]) }
+    }
+  })
+  assert.equal(scoring.requests.length, 1)
+  const [{ input, calculator }] = scoring.requests
+  const { explain, simulation, ...wornInput } = input
+  assert.equal(calculator, 'equipment')
+  assert.equal(explain, true)
+  assert.deepEqual(wornInput, original)
+  assert.partialDeepStrictEqual(simulation?.oath?.crystal?.[0], { tune: { level: 3 } })
+  assert.deepEqual(
+    moduleInputs.map(({ bossStats }) => bossStats),
+    [WORN_BOSS_STATS, CHANGED_BOSS_STATS]
+  )
+  assert.deepEqual(neople.requested, [FIRST_SKILL])
+})
+
+test('스킬만 바꾸면 착용 상태의 설명을 재사용하고 초기화하면 스킬 계산도 한 번만 한다', async (t) => {
+  const scoring = bossScoring()
+  const { origin, moduleInputs } = await bossOrigin(t, scoring)
+  const changed = await skillRates(origin, 'first', {
+    ...NO_CHANGES,
+    skillLevels: [{ skillId: FIRST_SKILL, level: 5 }]
+  })
+  const grid = { ...RATES, bossDamage: BOSS_DAMAGE }
+  const expected = { baseline: grid, simulated: grid, skills: jobSkills([FIRST_SKILL]) }
+  assert.deepEqual(changed.body.skillRates, expected)
+  assert.equal(scoring.requests.length, 1)
+  assert.equal(scoring.requests[0]?.input.simulation, undefined)
+  assert.deepEqual(
+    moduleInputs.map(({ bossStats }) => bossStats),
+    [WORN_BOSS_STATS, WORN_BOSS_STATS]
+  )
+
+  const cleared = await skillRates(origin, 'first')
+
+  assert.deepEqual(cleared.body.skillRates, expected)
+  assert.equal(moduleInputs.length, 3)
+})
+
+test('변경한 장비의 정확한 점수나 계산 내역이 없으면 착용 상태의 보스 데미지만 응답한다', async (t) => {
+  for (const [name, simulation] of [
+    [
+      '근사 점수',
+      {
+        ...BOSS_SCORE,
+        score: null,
+        skipped: { kind: 'unresolved', message: '예시' },
+        approximate_score: 100,
+        approximate_source: 'example',
+        warning: '예시'
+      }
+    ],
+    ['잘못된 계산 내역', { ...BOSS_SCORE, explanation: { factors: [], steps: null } }]
+  ] as const) {
+    await t.test(name, async (subtest) => {
+      const scoring = bossScoring(() => ({ ...BOSS_SCORE, simulation }))
+      const { origin, moduleInputs } = await bossOrigin(subtest, scoring)
+      const response = await skillRates(origin, 'first', TUNED_CRYSTALS)
+
+      assert.deepEqual(response.body.skillRates, {
+        baseline: { ...RATES, bossDamage: BOSS_DAMAGE },
+        simulated: { ...RATES, bossDamage: null },
+        skills: jobSkills([FIRST_SKILL])
+      })
+      assert.deepEqual(
+        moduleInputs.map(({ bossStats }) => bossStats),
+        [WORN_BOSS_STATS, undefined]
+      )
+    })
+  }
+})
+
+test('점수 계산에 실패하거나 보스 계산 결과가 잘못되어도 퍼쿨 표를 유지한다', async (t) => {
+  const cases = [
+    { name: '점수 계산 실패', scoring: bossScoring(() => null), data: BOSS_DAMAGE },
+    { name: '최대 HP가 0', scoring: bossScoring(), data: { ...BOSS_DAMAGE, maxHp: 0 } },
+    {
+      name: '데미지가 음수',
+      scoring: bossScoring(),
+      data: {
+        ...BOSS_DAMAGE,
+        rows: [{ ...BOSS_ROW, damage: -1 }]
+      }
+    },
+    {
+      name: '공격 종류가 같은 스킬 중복',
+      scoring: bossScoring(),
+      data: {
+        ...BOSS_DAMAGE,
+        rows: [BOSS_ROW, BOSS_ROW]
+      }
+    },
+    {
+      name: '퍼쿨 표에 없는 스킬',
+      scoring: bossScoring(),
+      data: {
+        ...BOSS_DAMAGE,
+        rows: [{ ...BOSS_ROW, skillId: 'unknown' }]
+      }
+    }
+  ]
+  for (const { name, scoring, data } of cases) {
+    await t.test(name, async (subtest) => {
+      const { origin } = await bossOrigin(subtest, scoring, data)
+      const response = await skillRates(origin, 'first')
+      const grid = { ...RATES, bossDamage: null }
+
+      assert.deepEqual(response, {
+        status: 200,
+        body: { skillRates: { baseline: grid, simulated: grid, skills: jobSkills([FIRST_SKILL]) } }
+      })
+    })
+  }
+})
+
+test('보스 계산에서 예외가 나면 보스 설명 없이 퍼쿨 표를 다시 계산한다', async (t) => {
+  const scoring = bossScoring()
+  const { origin, moduleInputs } = await bossOrigin(t, scoring, 'error')
+  const response = await skillRates(origin, 'first')
+  const grid = { ...RATES, bossDamage: null }
+
+  assert.deepEqual(response.body.skillRates, {
+    baseline: grid,
+    simulated: grid,
+    skills: jobSkills([FIRST_SKILL])
+  })
+  assert.equal(scoring.requests.length, 1)
+  assert.deepEqual(
+    moduleInputs.map(({ bossStats }) => bossStats),
+    [WORN_BOSS_STATS, undefined]
+  )
+})
+
+test('지원하는 보스 데미지 모듈 버전이 없으면 점수 계산을 추가하지 않고 기존 응답을 보낸다', async (t) => {
+  const scoring = bossScoring()
+  const { origin, moduleInputs } = await bossOrigin(t, scoring, BOSS_DAMAGE, '2')
+  const response = await skillRates(origin, 'first')
+
+  assert.deepEqual(response.body.skillRates, {
+    baseline: RATES,
+    simulated: RATES,
+    skills: jobSkills([FIRST_SKILL])
+  })
+  assert.equal(scoring.requests.length, 0)
+  assert.equal(moduleInputs[0]?.bossStats, undefined)
+})
 
 test('모듈 디렉터리를 가리키면 그 모듈의 표를 응답하고, version은 build-info.json의 값이다', async (t) => {
   const { original, details, jobId } = dealer()
