@@ -54,6 +54,10 @@ async function startOpsApp(t: test.TestContext, labItemDetails: LabItemDetailRep
       include: unused,
       readExclusions: unused
     },
+    auctionOrbs: {
+      read: () => assert.fail('경매 보주 목록을 읽으면 안 된다'),
+      save: () => assert.fail('경매 보주를 저장하면 안 된다')
+    },
     patchSkills: {
       readAdoption: () => assert.fail('패치 스킬 채택률을 읽으면 안 된다'),
       readVisibility: () => assert.fail('패치 스킬 노출 설정을 읽으면 안 된다'),

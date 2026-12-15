@@ -1,3 +1,4 @@
+import type { AuctionOrb, OrbDraft } from '#ops-api/ops-schemas'
 export type RunBody = {
   id: number
   trigger: 'schedule' | 'catchup' | 'manual'
@@ -314,6 +315,7 @@ export class FakeOpsApi {
   collection: CollectionBody = { waiting: 0, oldestQueuedAt: null, failures: [] }
   batchKeys: BatchKeyBody[] = []
   contentClearSettings: ContentClearSettingBody[] = []
+  auctionOrbs: AuctionOrb[] = []
   labItems: LabItemGroupBody[] = []
   labCurrencies: LabCurrencyBody[] = []
   labCurrencyIcons = new Map<number, string>()
@@ -398,6 +400,23 @@ export class FakeOpsApi {
 
     if (method === 'POST' && path === 'batch-neople-keys') {
       return this.addBatchKeyRequest(body)
+    }
+
+    if (path === 'auction-orbs' && method === 'GET') {
+      return json(200, { orbs: this.auctionOrbs })
+    }
+
+    if (path === 'auction-orbs' && method === 'POST') {
+      const draft = body as OrbDraft
+      const id = draft.id ?? this.auctionOrbs.length + 1
+      const original = this.auctionOrbs.find((orb) => orb.id === id)
+      const icon = draft.icon ? 'data:image/png;base64,' + draft.icon : (original?.icon ?? null)
+      this.auctionOrbs = [
+        ...this.auctionOrbs.filter((orb) => orb.id !== id),
+        { ...draft, id, icon }
+      ]
+
+      return json(200, { id })
     }
 
     if (method === 'GET' && path === 'lab-items') {
