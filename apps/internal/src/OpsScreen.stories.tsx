@@ -409,3 +409,69 @@ export const 실험실후보빈목록: Story = {
 export const 실험실후보받지못함: Story = {
   render: () => <Screen fetch={failingFetch} page="lab-candidates" />
 }
+
+function auctionApi() {
+  const api = emptyApi()
+  const cardName = '제6사도 디레지에 카드'
+  const items = [{ itemName: cardName, cost: null }]
+  api.labItems = [{ category: 'AMULET', role: 'dealer', tier: '종결', items }]
+  api.labItemDetails = [
+    {
+      itemName: cardName,
+      itemRarity: '레전더리',
+      description: null,
+      hasIcon: false,
+      updatedAt: '2026-12-15T00:00:00Z',
+      itemTypeDetail: null,
+      availableLevel: 1,
+      fame: 221,
+      card: {
+        slots: ['목걸이'],
+        enchants: [
+          {
+            upgrade: 2,
+            status: [
+              { name: '모든 속성 강화', value: '35' },
+              { name: '최종 데미지 증가', value: '2%' }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+  api.auctionOrbs = [
+    {
+      id: 1,
+      name: '제6사도 디레지에 보주',
+      icon: './boards/auction2697/diregie.png',
+      cardName,
+      itemId: null,
+      slot: 'AMULET',
+      role: 'dealer',
+      sources: [
+        { content: 'diregie', kind: 'hard', stage: 'max', startsOn: null, endsOn: null },
+        { content: 'diregie', kind: 'special', stage: 'unknown', startsOn: null, endsOn: null },
+        {
+          content: 'michaela',
+          kind: 'event',
+          stage: 'max',
+          startsOn: '2026-11-12',
+          endsOn: '2026-11-19'
+        },
+        {
+          content: 'michaela',
+          kind: 'event',
+          stage: 'max',
+          startsOn: '2026-12-03',
+          endsOn: '2026-12-24'
+        }
+      ]
+    }
+  ]
+
+  return api
+}
+
+export const 경매보주: Story = {
+  render: () => <Screen fetch={auctionApi().fetch} page="auction-orbs" />
+}

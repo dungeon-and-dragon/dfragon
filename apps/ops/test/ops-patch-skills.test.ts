@@ -114,6 +114,10 @@ async function startOpsApp(t: test.TestContext, patchSkills: PatchSkillRepositor
     labCurrencies: unusedStore as never,
     labItemDetails: unusedStore as never,
     labCandidates: unusedStore as never,
+    auctionOrbs: {
+      read: () => assert.fail('경매 보주 목록을 읽으면 안 된다'),
+      save: () => assert.fail('경매 보주를 저장하면 안 된다')
+    },
     patchSkills,
     writeAccessLog: () => undefined
   })
