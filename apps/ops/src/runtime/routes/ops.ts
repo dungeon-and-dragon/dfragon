@@ -1,3 +1,6 @@
+import type { AuctionOrbRepository } from '#application/auction-orbs/repository.js'
+import { AuctionOrbService } from '#application/auction-orbs/index.js'
+import { AuctionOrbController } from '#presentation/http/auction-orbs/index.js'
 import { Hono } from 'hono'
 import { except } from 'hono/combine'
 import type { BatchNeopleKeyRepository } from '#application/batch-neople-keys/repository.js'
@@ -37,9 +40,15 @@ import { PatchSkillController } from '#presentation/http/patch-skills/index.js'
 import { QueueController } from '#presentation/http/queues/index.js'
 
 // 아이콘을 base64로 받는 경로다.
-const ICON_PATHS = ['/api/lab-currencies/*', '/api/lab-item-details/*', '/api/lab-candidates/icon']
+const ICON_PATHS = [
+  '/api/auction-orbs',
+  '/api/lab-currencies/*',
+  '/api/lab-item-details/*',
+  '/api/lab-candidates/icon'
+]
 
 export interface OpsRouteOptions {
+  readonly auctionOrbs: AuctionOrbRepository
   readonly jobs: JobRepository
   readonly readQueueCounts: QueueRepository['readCounts']
   readonly collection: CollectionRepository
@@ -53,6 +62,7 @@ export interface OpsRouteOptions {
 }
 
 export function createOpsRoutes({
+  auctionOrbs,
   jobs,
   readQueueCounts,
   collection,
@@ -64,6 +74,9 @@ export function createOpsRoutes({
   labCandidates,
   patchSkills
 }: OpsRouteOptions): Hono {
+  const auctionOrbController = new AuctionOrbController(
+    new AuctionOrbService(auctionOrbs, labItems)
+  )
   const queues: QueueRepository = { readCounts: readQueueCounts }
   const jobController = new JobController(new JobService(jobs))
   const queueController = new QueueController(new QueueService(queues))
@@ -89,6 +102,7 @@ export function createOpsRoutes({
     routes.use(path, limitIconJsonBody)
   }
 
+  routes.route('/api/auction-orbs', auctionOrbController.routes())
   routes.route('/api/jobs', jobController.routes())
   routes.route('/api/queues', queueController.routes())
   routes.route('/api/collection', collectionController.routes())

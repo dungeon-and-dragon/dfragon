@@ -473,3 +473,10 @@ export type {
 } from './ranking-stats.js'
 export { deleteWorkerEventsBefore, recordWorkerEvents } from './worker-events.js'
 export type { WorkerEventInput } from './worker-events.js'
+export {
+  readAuctionOrbs,
+  saveAuctionOrb,
+  type AuctionOrb,
+  type AuctionOrbInput,
+  type AuctionOrbSource
+} from './auction-orbs.js'

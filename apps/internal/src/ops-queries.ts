@@ -382,3 +382,20 @@ export function useSetPatchSkillLevelCap(): UseMutationResult<
     onSettled: () => queryClient.invalidateQueries({ queryKey: PATCH_SKILLS_KEY })
   })
 }
+
+const ORBS_KEY = ['auction-orbs'] as const
+export function useAuctionOrbs() {
+  const client = useOpsClient()
+
+  return useQuery({ queryKey: ORBS_KEY, queryFn: client.readAuctionOrbs })
+}
+
+export function useSaveAuctionOrb() {
+  const client = useOpsClient()
+  const cache = useQueryClient()
+
+  return useMutation({
+    mutationFn: client.saveAuctionOrb,
+    onSuccess: () => cache.invalidateQueries({ queryKey: ORBS_KEY })
+  })
+}
