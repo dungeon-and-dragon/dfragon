@@ -5,6 +5,7 @@ export { toScoreEngineInput } from './input.js'
 export { ScoreEngineOverloadedError } from './result.js'
 export type {
   ScoreEngineResult,
+  ScoreExplanation,
   ScoreMainStat,
   ScoreOutcome,
   ScoreSimulationResult

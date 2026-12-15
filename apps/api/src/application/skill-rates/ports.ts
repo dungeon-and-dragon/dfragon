@@ -1,8 +1,9 @@
 import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalog/index.js'
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
-import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
+import type { ScoreEngineInput, ScoreExplanation } from '@dfragon/server-core/domain/score/index.js'
 import type { CharacterScoreSource } from '#application/character-detail/index.js'
 import type {
+  EquipmentBossStats,
   EquipmentSimulationInput,
   EquipmentSimulationRequest
 } from '#application/equipment-simulation/index.js'
@@ -29,6 +30,12 @@ export type BuildSimulationInput = (
   signal: AbortSignal
 ) => Promise<EquipmentSimulationInput | null>
 
+export type CalculateBossStats = (
+  worn: ScoreEngineInput,
+  built: EquipmentSimulationInput | null,
+  signal: AbortSignal
+) => Promise<EquipmentBossStats>
+
 export interface SkillRequirements {
   readonly jobId: string
   readonly skillIds: readonly string[]
@@ -39,9 +46,11 @@ export interface SkillRatesInput {
   readonly skills: Readonly<Record<string, SkillDetail>>
   /** 장비를 바꾼 캐릭터면 게임이 status를 잰 실제 착용 캐릭터다. */
   readonly worn?: ScoreEngineInput
+  readonly bossStats?: ScoreExplanation
 }
 
 export interface SkillRatesModule {
+  readonly bossDamageVersion?: '1'
   /** 지원하지 않는 전직이면 null이다. */
   requirements(job: SkillRatesJob): Promise<SkillRequirements | null>
   /** 계산을 건너뛰면 null이다. */
