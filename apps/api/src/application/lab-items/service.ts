@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import { LRUCache } from 'lru-cache'
 import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalog/index.js'
 import type {
@@ -102,6 +103,7 @@ const ENCHANT_CATEGORIES: ReadonlySet<string> = new Set(
 )
 
 export const emptyLabItemRepository: LabItemRepository = {
+  readAuctionOrbs: async () => [],
   readLabItemPrices: async () => [],
   readMostWornItemIds: async () => [],
   readCurrencyIcon: async () => null,
@@ -470,6 +472,8 @@ type IconRead = () => Promise<LabCurrencyIcon | null>
 // 운영 아이콘은 2KB 안쪽이라 8MB면 표의 아이콘과 후보 아이콘이 모두 남는다.
 const ICON_CACHE_MAX_BYTES = 8 * 1024 * 1024
 
+const ORB_CATALOG_TTL_MS = 5000
+
 export class LabItemService {
   // 표를 열면 아이콘 수십 개가 한꺼번에 와 DB 연결을 기다리므로, 주소의 v까지 key로 두어 바꾼 아이콘은 새로 읽는다.
   // fetch는 같은 key를 동시에 읽는 요청을 하나로 묶고, 없는 아이콘(undefined)은 기억하지 않는다.
@@ -637,6 +641,67 @@ export class LabItemService {
     const slots = labEnchantOptions(sources, digestOptionKey)
 
     return { slots }
+  }
+
+  // 같은 경매에서 여러 캐릭터를 비교할 때 보주와 카드 목록을 공유한다.
+  private readonly orbCatalog = new LRUCache<
+    string,
+    Awaited<ReturnType<LabItemService['loadOrbs']>>
+  >({
+    max: 1,
+    ttl: ORB_CATALOG_TTL_MS,
+    fetchMethod: (day, _previous, { signal }) => this.loadOrbs(day, signal)
+  })
+
+  async auctionOrbs(signal: AbortSignal) {
+    const today = formatResetDate(new Date())
+    signal.throwIfAborted()
+    const orbs = await this.orbCatalog.fetch(today)
+    signal.throwIfAborted()
+    if (!orbs) {
+      return []
+    }
+
+    return orbs
+  }
+
+  private async loadOrbs(today: string, signal: AbortSignal) {
+    const rows = await this.repository.readAuctionOrbs()
+    const active = rows.flatMap(({ id, name, icon, slot, role, cardName, sources }) => {
+      const available = sources.filter(
+        ({ startsOn, endsOn }) =>
+          (startsOn === null || startsOn <= today) && (endsOn === null || today < endsOn)
+      )
+      if (available.length === 0) {
+        return []
+      }
+
+      return [{ id, name, icon, slot, role, cardName, sources: available }]
+    })
+    if (!active.length) {
+      return []
+    }
+    const names = new Set(active.map(({ cardName }) => cardName))
+    const prices = await this.repository.readLabItemPrices()
+    const linked = prices.filter((row) => names.has(row.itemName))
+    const { slots } = await this.enchantOptionsOf(linked, signal)
+
+    return active.map((orb) => {
+      const slot = slots.find(
+        (candidate) => candidate.slotId === orb.slot && candidate.role === orb.role
+      )
+      const options = slot?.tiers.flatMap((tier) => tier.options)
+      const option = options?.find((entry) =>
+        entry.cards.some((card) => card.itemName === orb.cardName)
+      )
+      const member = option?.members.find((entry) => entry.card.itemName === orb.cardName)
+      const entry = member ? { status: member.status, reinforceSkill: member.reinforceSkill } : null
+      const effect = option
+        ? { id: option.id, display: option.display, skillLevel: option.skillLevel }
+        : null
+
+      return { ...orb, entry, effect }
+    })
   }
 
   async enchantOptions(signal: AbortSignal): Promise<LabEnchantOptions> {

@@ -29,6 +29,7 @@ export {
   editEquipment,
   needsMainStat,
   simulatedEquipment,
+  toNeopleEnchant,
   wornMainStat
 } from './equipment.js'
 export {

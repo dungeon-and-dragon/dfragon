@@ -2,6 +2,7 @@ import type { FailureResponse } from '@dfragon/http-server'
 import { type OpsFailureKind, OpsFailure } from '#domain/failure.js'
 
 const failureResponses = {
+  auctionOrbConflict: { status: 409, body: { error: { code: 'AUCTION_ORB_CONFLICT' } } },
   request: { status: 400, body: { error: { code: 'INVALID_OPS_REQUEST' } } },
   mediaType: { status: 415, body: { error: { code: 'UNSUPPORTED_MEDIA_TYPE' } } },
   jobNotFound: { status: 404, body: { error: { code: 'JOB_NOT_FOUND' } } },

@@ -1,3 +1,4 @@
+import { AuctionOrbPanel } from '#ops-components/AuctionOrbPanel'
 import { Tabs } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { BatchKeyPanel } from '#ops-components/BatchKeyPanel'
@@ -99,6 +100,8 @@ function PageContent({ page }: { page: OpsPageId }): React.JSX.Element {
   switch (page) {
     case 'lab-candidates':
       return <LabCandidatesContent />
+    case 'auction-orbs':
+      return <AuctionOrbPanel />
     case 'patch-skills':
       return <PatchSkillPanel />
     case 'ops':

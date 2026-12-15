@@ -1,4 +1,5 @@
 export type OpsFailureKind =
+  | 'auctionOrbConflict'
   | 'request'
   | 'mediaType'
   | 'jobNotFound'

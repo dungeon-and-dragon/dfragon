@@ -211,7 +211,7 @@ function amplificationName(edit: EquipmentEdit, mainStat: ScoreMainStat | null):
 }
 
 // Neople 응답은 직업별 스킬 강화가 없는 마법부여에 reinforceSkill 키를 두지 않는다.
-function toNeopleEnchant(grade: EnchantEntry): CharacterPayload {
+export function toNeopleEnchant(grade: EnchantEntry): CharacterPayload {
   const status = structuredClone(grade.status)
 
   if (grade.reinforceSkill.length === 0) {
