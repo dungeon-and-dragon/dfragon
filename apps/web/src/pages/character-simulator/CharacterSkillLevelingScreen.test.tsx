@@ -164,14 +164,14 @@ async function press(name: string, { secondary = false, shift = false } = {}): P
 }
 
 function tableRowNames(): string[] {
-  return [...container.querySelectorAll('tbody tr td span.truncate')].map(
+  return [...container.querySelectorAll('tbody tr td [data-skill-name]')].map(
     (name) => name.textContent
   )
 }
 
 function skillCellInTable(name: string): Element | null {
   const row = [...container.querySelectorAll('tbody tr')].find(
-    (candidate) => candidate.querySelector('td span.truncate')?.textContent === name
+    (candidate) => candidate.querySelector('td [data-skill-name]')?.textContent === name
   )
 
   expect(row, name).toBeDefined()
@@ -279,7 +279,7 @@ it('좌클릭은 1 올리고 우클릭은 1 내리며, Shift를 누르면 습득
   ])
 })
 
-it('고른 스킬의 조작 칸에서 [+], [-]로 레벨을 바꾸고, 바꾼 레벨은 오른쪽 표에 바뀐 쪽 색으로 보인다', async () => {
+it('고른 스킬의 조작 칸에서 [+], [-]로 레벨을 바꾸고, 바꾼 레벨은 편집 영역에만 보인다', async () => {
   await render()
   await showView('스킬')
   await vi.waitFor(() => expect(levelOf('성화')).toBe(10))
@@ -292,17 +292,19 @@ it('고른 스킬의 조작 칸에서 [+], [-]로 레벨을 바꾸고, 바꾼 �
   await act(async () => button(aside, '성화 레벨 올리기').click())
 
   expect(levelOf('성화')).toBe(11)
-  expect(cell('성화').querySelector('.text-game-increase')?.textContent).toBe('11')
+  expect(cell('성화').textContent).toBe('')
   await waitForSkillLevels([{ skillId: SACRED_FIRE, level: 11 }])
-  await vi.waitFor(() => expect(skillCellInTable('성화')?.textContent).toContain('Lv 13 → 14'))
-  expect(skillCellInTable('성화')?.querySelector('.text-game-increase')?.textContent).toBe('14')
+  await vi.waitFor(() =>
+    expect(skillCellInTable('성화')?.nextElementSibling?.textContent).toBe('7,466')
+  )
+  expect(skillCellInTable('성화')?.textContent).not.toContain('Lv')
   expect(detailRows(aside)['최종 레벨']?.textContent).toBe('14')
 
   await act(async () => button(aside, '성화 레벨 내리기').click())
   await act(async () => button(aside, '성화 레벨 내리기').click())
 
   expect(levelOf('성화')).toBe(9)
-  expect(cell('성화').querySelector('.text-game-decrease')?.textContent).toBe('9')
+  expect(cell('성화').textContent).toBe('')
 })
 
 it('남은 SP가 모자라거나 습득 상한에 닿았거나 선행 스킬을 배우지 않은 칸은 올라가지 않고 그 상태를 보인다', async () => {
@@ -313,7 +315,7 @@ it('남은 SP가 모자라거나 습득 상한에 닿았거나 선행 스킬을 
 
   await press('참수')
   expect(levelOf('참수')).toBe(38)
-  expect(cell('참수').querySelector('.font-bold.text-fg')?.textContent).toBe('38')
+  expect(cell('참수').textContent).toBe('')
   expect(button(aside, '참수 레벨 올리기').disabled).toBe(true)
 
   expect(cell('배우지 않은 스킬').textContent).toBe('')
@@ -377,7 +379,7 @@ it('스킬 보기의 초기화는 스킬만, 헤더의 초기화는 장비와 �
   await press('세례의 불길')
   await waitForSkillLevels([{ skillId: BAPTISM_FLAME, level: 44 }])
   await vi.waitFor(() =>
-    expect(skillCellInTable('세례의 불길')?.textContent).toContain('Lv 46 → 47')
+    expect(skillCellInTable('세례의 불길')?.nextElementSibling?.textContent).toBe('22,819')
   )
   await act(async () => skillReset().click())
 
@@ -386,7 +388,9 @@ it('스킬 보기의 초기화는 스킬만, 헤더의 초기화는 장비와 �
   expect(savedChanges()).toMatchObject({ equipment: { WEAPON: WEAPON_CHANGE } })
   expect(savedChanges()?.skillLevels).toEqual({})
   // 장비만 바꾼 본문은 처음에 받은 결과가 있어 다시 요청하지 않고 그 결과를 보인다.
-  await vi.waitFor(() => expect(skillCellInTable('세례의 불길')?.textContent).not.toContain('→'))
+  await vi.waitFor(() =>
+    expect(skillCellInTable('세례의 불길')?.nextElementSibling?.textContent).toBe('22,333')
+  )
 
   await press('성화')
   await act(async () => headerReset().click())
@@ -508,7 +512,9 @@ it('퍼쿨 응답에 전직 스킬 목록이 없는 옛 API면 배우지 않은 
 
   expect(levelOf('배우지 않은 스킬')).toBe(1)
   await waitForSkillLevels([{ skillId: SACRED_FIRE, level: 11 }])
-  await vi.waitFor(() => expect(skillCellInTable('성화')?.textContent).toContain('Lv 13 → 14'))
+  await vi.waitFor(() =>
+    expect(skillCellInTable('성화')?.nextElementSibling?.textContent).toBe('7,466')
+  )
   expect(tableRowNames()).not.toContain('배우지 않은 스킬')
 })
 
@@ -534,7 +540,9 @@ it('뒤 응답의 전직 스킬 목록이 달라져도 처음 받은 목록으�
 
   await press('성화')
   await waitForSkillLevels([{ skillId: SACRED_FIRE, level: 11 }])
-  await vi.waitFor(() => expect(skillCellInTable('성화')?.textContent).toContain('Lv 13 → 14'))
+  await vi.waitFor(() =>
+    expect(skillCellInTable('성화')?.nextElementSibling?.textContent).toBe('7,466')
+  )
   await press('배우지 않은 스킬')
 
   await waitForSkillLevels([
