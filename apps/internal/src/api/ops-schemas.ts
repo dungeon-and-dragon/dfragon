@@ -1,3 +1,4 @@
+import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { LAB_ITEM_CATEGORIES, LAB_ITEM_TIERS } from '@dfragon/lib/lab-items'
 import { z } from 'zod'
 
@@ -272,3 +273,27 @@ export type LabCandidateExclusionList = z.infer<typeof labCandidateExclusionList
 export type PatchSkill = z.infer<typeof patchSkillSchema>
 export type PatchSkillList = z.infer<typeof patchSkillListSchema>
 export type SkillWindowJob = z.infer<typeof skillWindowJobSchema>
+
+export const ORB_CONTENTS = ['michaela', 'diregie', 'antienbi'] as const
+export const AUCTION_KINDS = ['normal', 'special', 'hard', 'event'] as const
+const sourceSchema = z.object({
+  content: z.enum(ORB_CONTENTS),
+  kind: z.enum(AUCTION_KINDS),
+  stage: z.enum(['unknown', 'max']),
+  startsOn: z.iso.date().nullable(),
+  endsOn: z.iso.date().nullable()
+})
+export const savedOrbSchema = z.object({ id: z.int().positive() })
+const auctionOrbSchema = savedOrbSchema.extend({
+  name: z.string(),
+  itemId: z.string().nullable(),
+  icon: z.string().nullable(),
+  cardName: z.string(),
+  slot: z.enum(ENCHANT_GRADE_SLOTS),
+  role: z.enum(['dealer', 'buffer']),
+  sources: z.array(sourceSchema).min(1)
+})
+export const auctionOrbsSchema = z.object({ orbs: z.array(auctionOrbSchema) })
+export type AuctionOrb = z.infer<typeof auctionOrbSchema>
+export type OrbSource = z.infer<typeof sourceSchema>
+export type OrbDraft = Omit<AuctionOrb, 'id' | 'icon'> & { id: number | null; icon?: string }

@@ -3,6 +3,10 @@ import { SKILL_WINDOW_INDEX_PATH } from '@dfragon/lib/skill-window'
 import ky, { type KyInstance, type KyResponse } from 'ky'
 import type { z } from 'zod'
 import {
+  type AuctionOrb,
+  type OrbDraft,
+  auctionOrbsSchema,
+  savedOrbSchema,
   type BatchKeyList,
   batchKeyAdditionSchema,
   batchKeyListSchema,
@@ -116,6 +120,8 @@ export type OpsClient = {
   deleteBatchKey: (id: number) => Promise<void>
   readContentClearSettings: () => Promise<ContentClearSettingList>
   changeContentClearSetting: (change: ContentClearSettingChange) => Promise<void>
+  readAuctionOrbs: () => Promise<{ orbs: AuctionOrb[] }>
+  saveAuctionOrb: (input: OrbDraft) => Promise<{ id: number }>
   readLabItems: () => Promise<LabItemList>
   replaceLabItems: (group: LabItemGroup) => Promise<void>
   readLabCurrencies: () => Promise<LabCurrencyList>
@@ -262,6 +268,9 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
       const path = `content-clear-settings/${encodeURIComponent(contentId)}`
       await expectNoContent(await http.patch(path, { json: change }))
     },
+    readAuctionOrbs: async () => readBody(await http.get('auction-orbs'), auctionOrbsSchema),
+    saveAuctionOrb: async (json) =>
+      readBody(await http.post('auction-orbs', { json }), savedOrbSchema),
     readLabItems: async () => readBody(await http.get('lab-items'), labItemListSchema),
     replaceLabItems: async (group) => {
       await expectNoContent(await http.put('lab-items', { json: group }))
