@@ -56,7 +56,10 @@ export function OpsHeader({
           <span className="text-sm font-medium text-fg-muted">운영</span>
         </a>
         <span aria-hidden="true" className={DIVIDER} />
-        <nav aria-label="운영 화면" className="flex h-topbar min-w-0 items-stretch max-sm:h-12">
+        <nav
+          aria-label="운영 화면"
+          className="flex h-topbar min-w-0 items-stretch overflow-x-auto max-sm:h-12"
+        >
           {OPS_PAGES.map(({ id, label, path }) => {
             const current = id === page
 
