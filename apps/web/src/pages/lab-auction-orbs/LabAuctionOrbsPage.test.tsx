@@ -87,6 +87,9 @@ it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천
   expect(first?.textContent).toContain('136,647+11')
   expect(first?.querySelector('.text-score-dealer')?.textContent).toBe('1,388,832+4,100')
   expect(container.querySelector('thead')?.textContent).toContain('명성, 장비 점수')
+  const second = container.querySelector('tbody tr:nth-child(2) .text-score-dealer')
+  expect(second?.textContent).toBe('≈1,388,219≈+8,200')
+  expect(second?.querySelector('[title]')?.getAttribute('title')).toContain('이전 시즌 융합석')
   expect(container.querySelector('tbody')?.textContent).toContain('미부여')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터5')
   await choose('동일 이상 1')
@@ -294,6 +297,68 @@ it.each([
     expect(categoryOf(change)).toBe(expected)
   }
 )
+
+it.each([
+  ['slot_contributions', 'slot_contributions', 101, 0, 'recommended'],
+  ['slot_contributions', 'slot_contributions', 100, 0, 'same'],
+  ['slot_contributions', 'slot_contributions', 99, 0, 'same'],
+  ['slot_contributions', 'legacy_fusion_policy_a', 101, 0, 'unknown'],
+  ['legacy_fusion_policy_a', 'legacy_fusion_policy_a_input_gate_diagnostic', 99, 0, 'unknown'],
+  ['slot_contributions', undefined, 101, 0, 'unknown'],
+  [undefined, 'slot_contributions', 101, 0, 'unknown'],
+  ['slot_contributions', 'legacy_fusion_policy_a', 99, 1, 'recommended']
+] as const)(
+  '근사 방식 %s → %s, 점수 100 → %s, 명성 변화 %s이면 %s로 분류한다',
+  (before, after, simulated, fameGain, expected) => {
+    const change: Change = {
+      id: 1,
+      effectId: 'necklace',
+      current: null,
+      score: {
+        baseline: 100,
+        simulated,
+        ...(before && { baselineSource: before }),
+        ...(after && { simulatedSource: after })
+      },
+      fame: { baseline: 10000, simulated: 10000 + fameGain }
+    }
+
+    expect(categoryOf(change)).toBe(expected)
+  }
+)
+
+it('교체 후에만 근사값이 있으면 증감에만 근사 표시를 붙이고 확인 필요로 분류한다', async () => {
+  const character = { ...storyRankedCharacters(1)[0], adventureName: '모험단1' }
+  const comparison = {
+    role: 'dealer',
+    fetchedAt: new Date().toISOString(),
+    results: [
+      {
+        id: storyOrbs[0].id,
+        effectId: storyOrbs[0].effect?.id,
+        current: null,
+        fame: { baseline: 10000, simulated: 10000 },
+        score: {
+          baseline: 1000,
+          simulated: null,
+          simulatedApproximate: { value: 1500, source: 'slot_contributions' }
+        }
+      }
+    ]
+  }
+  server.use(
+    http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
+      HttpResponse.json({ adventureName: '모험단1', characters: [character] })
+    ),
+    http.post(compareUrl, () => HttpResponse.json({ comparisons: [{ ...character, comparison }] }))
+  )
+  await render()
+  await waitFor('디레지에')
+  await search()
+  await waitFor('확인 필요 1')
+  await choose('확인 필요 1')
+  expect(container.querySelector('tbody .text-score-dealer')?.textContent).toBe('1,000≈+500')
+})
 
 it('모험단에 역할이 없어도 비교 응답이 버퍼면 현재 마법부여의 올스탯을 강조한다', async () => {
   const characters = [{ ...storyRankedCharacters(4)[3], role: null, adventureName: '모험단1' }]

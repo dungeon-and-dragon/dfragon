@@ -128,6 +128,15 @@ export interface EquipmentBossStats {
   readonly simulated?: ScoreExplanation | undefined
 }
 
+function orbApproximation(score: CharacterCardScore | null) {
+  if (score === null || score.value !== null || score.approximate === null) {
+    return undefined
+  }
+  const { value, source } = score.approximate
+
+  return { value, source }
+}
+
 function soloScores(result: ScoreEngineResult) {
   const baseline = result.solo_score ?? null
   const simulated =
@@ -270,15 +279,20 @@ export class EquipmentSimulationService {
       }
 
       const result = scoreResult.value
-      const baseline = result ? toCardScore(result).value : null
-      const simulated = result ? (toSimulatedCardScore(result)?.value ?? null) : null
+      const baseline = result ? toCardScore(result) : null
+      const simulated = result ? toSimulatedCardScore(result) : null
       const current = item.enchant ?? null
       results.push({
         id: orb.id,
         effectId: orb.effect.id,
         current,
         fame,
-        score: { baseline, simulated }
+        score: {
+          baseline: baseline?.value ?? null,
+          simulated: simulated?.value ?? null,
+          baselineApproximate: orbApproximation(baseline),
+          simulatedApproximate: orbApproximation(simulated)
+        }
       })
     }
 
