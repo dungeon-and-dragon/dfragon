@@ -44,7 +44,7 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
     title: 'Screens/캐릭터 상세'
   }
   const entries = [
-    { ...story, id: 'row--wrapped', exportName: '장비' },
+    { ...story, id: 'row--wrapped', exportName: '장비', tags: ['ui-example-equipment'] },
     { ...story, id: 'row--standalone', exportName: 'Standalone' }
   ]
   const catalog = buildCatalog(root, entries)
@@ -77,7 +77,14 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
   const next = join(dirname(first), 'New.tsx')
   renameSync(first, next)
   save('src/entities/character/index.ts', "export { Item as ItemIcon } from './New'")
-  const updated = buildCatalog(root, [{ ...entries[0], id: 'new--wrapped' }])
+  save(
+    'src/Row.stories.tsx',
+    "import {Row} from './Row'; export const NewName={render:()=> <Row/>}"
+  )
+  const updated = buildCatalog(root, [
+    { ...entries[0], title: 'Screens/이름 변경', exportName: 'NewName', id: 'new--wrapped' }
+  ])
+  expect(updated[0].representative).toEqual(['new--wrapped'])
   expect(updated[0].source).toBe('apps/web/src/entities/character/New.tsx')
   expect(updated[0].indirect).toEqual(['new--wrapped'])
   expect(updated[1].direct).toEqual([])

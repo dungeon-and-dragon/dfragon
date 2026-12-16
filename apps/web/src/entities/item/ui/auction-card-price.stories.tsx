@@ -10,5 +10,11 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const 카드최저가: Story = { args: { unitPrice: 19_300_000 } }
-export const 가격없음: Story = { args: { unitPrice: null } }
+export const 카드최저가: Story = {
+  tags: ['ui-example-card-price'],
+  args: { unitPrice: 19_300_000 }
+}
+export const 가격없음: Story = {
+  tags: ['ui-example-missing-price'],
+  args: { unitPrice: null }
+}
