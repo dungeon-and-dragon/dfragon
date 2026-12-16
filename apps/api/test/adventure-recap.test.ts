@@ -3,7 +3,11 @@ import test from 'node:test'
 import { createDatabaseClient } from '@dfragon/database'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { emptyAdventureGuildRepository } from '../src/application/adventure-guild/service.js'
-import { type RecapCharacter, toRecapSummary } from '../src/domain/adventure-guild/index.js'
+import {
+  type RecapCharacter,
+  toRecapSeasonCoverage,
+  toRecapSummary
+} from '../src/domain/adventure-guild/index.js'
 import { readAdventureRecap } from '../src/infrastructure/database/adventure-recap.js'
 import { DatabaseTimelineSyncRequestRepository } from '../src/infrastructure/database/character-timeline.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
@@ -30,7 +34,8 @@ function item(
   itemId: string,
   itemRarity: string,
   character: RecapCharacter = alpha,
-  code = 505
+  code = 505,
+  data: unknown = {}
 ): Item {
   return {
     serverId: character.serverId,
@@ -40,7 +45,8 @@ function item(
     occurredAt,
     itemId,
     itemName: '장비 ' + id,
-    itemRarity
+    itemRarity,
+    data
   }
 }
 
@@ -155,6 +161,75 @@ test('클리어 기록에서 하드, 첫 시각과 최다 출전을 집계하고
     hard: 0,
     firstClearedAt: null,
     mostPlayedCharacter: null
+  })
+})
+
+test('초월 송신은 장비와 서약에서 제외하고 받은 캐릭터를 최초 태초 무기에 표시한다', () => {
+  const weapon = {
+    itemId: 'weapon',
+    availableLevel: 115,
+    itemType: '무기',
+    itemTypeDetail: null,
+    itemRarity: '태초',
+    setItemId: null,
+    setItemName: null
+  }
+  const itemDictionary = new Map([['weapon', weapon]])
+  const acquiredAt = at('2026-03-26T06:02')
+  const summary = toRecapSummary([alpha, beta], seasons, {
+    ...noRecords,
+    itemDictionary,
+    items: [
+      item(1n, cheonhaecheon, 'weapon', '태초', alpha, 516, { adventureSafeMoveType: 'out' }),
+      item(2n, acquiredAt, 'weapon', '태초', beta, 516, { adventureSafeMoveType: 'in' }),
+      item(3n, cheonhaecheon, 'oath', '에픽', alpha, 556, { adventureSafeMoveType: 'out' }),
+      item(4n, acquiredAt, 'oath', '에픽', beta, 556, { adventureSafeMoveType: 'in' })
+    ]
+  })
+
+  assert.deepEqual(summary.equipment, { primeval: 1, epic: 0 })
+  assert.deepEqual(summary.oaths, { primeval: 0, epic: 1 })
+  assert.deepEqual(summary.firstPrimevalWeapon, { itemName: '장비 2', character: beta, acquiredAt })
+})
+
+test('서버가 다른 캐릭터의 출전 수가 같으면 명성을 먼저 비교하고 명성도 같으면 서버로 정한다', () => {
+  const higher = { ...beta, serverId: 'siroco', fame: 100 }
+  const records = { ...noRecords, clears: [clear(jungcheon, alpha), clear(jungcheon, higher)] }
+  const byFame = toRecapSummary([alpha, higher], seasons, records)
+  assert.deepEqual(byFame.contents[1].mostPlayedCharacter, { ...higher, count: 1 })
+
+  const sameFame = { ...higher, fame: alpha.fame }
+  const byServer = toRecapSummary([sameFame, alpha], seasons, records)
+  assert.deepEqual(byServer.contents[1].mostPlayedCharacter, { ...alpha, count: 1 })
+})
+
+test('백필이 0/0이어도 정기 동기화가 시즌 끝까지 오지 않았으면 미완료로 판정한다', () => {
+  const jungcheonSpan = { startsAt: jungcheon, nextStartsAt: cheonhaecheon }
+  const cheonhaecheonSpan = { startsAt: cheonhaecheon, nextStartsAt: undefined }
+  const sync = (time: string) => [{ ...alpha, syncedFrom: jungcheon, syncedUntil: at(time) }]
+
+  const beforeEnd = sync('2026-03-26T05:58')
+  assert.deepEqual(toRecapSeasonCoverage(jungcheonSpan, [alpha], beforeEnd, [], now), {
+    done: 0,
+    total: 0,
+    covered: false
+  })
+  const atEnd = sync('2026-03-26T05:59')
+  assert.deepEqual(toRecapSeasonCoverage(jungcheonSpan, [alpha], atEnd, [], now), {
+    done: 0,
+    total: 0,
+    covered: true
+  })
+  assert.deepEqual(toRecapSeasonCoverage(cheonhaecheonSpan, [alpha], atEnd, [], now), {
+    done: 0,
+    total: 0,
+    covered: false
+  })
+  const atCurrentEnd = sync('2026-06-25T05:59')
+  assert.deepEqual(toRecapSeasonCoverage(cheonhaecheonSpan, [alpha], atCurrentEnd, [], now), {
+    done: 0,
+    total: 0,
+    covered: true
   })
 })
 
@@ -334,5 +409,27 @@ test('PostgreSQL의 모험단, 백필 위치, 요청과 기록을 Recap 응답�
     backfill: { done: 4, total: 4, running: false }
   })
   assert.equal(complete.contents[1].total, 0)
+  await client.timelineSeasonBackfill.deleteMany({ where: progress })
+  await client.timelineSyncState.updateMany({
+    where: character,
+    data: { syncedFrom: jungcheon, syncedUntil: at('2026-03-26T05:58') }
+  })
+
+  const stopped = await recap(adventureName)
+  assert.deepEqual(stopped.seasons, [
+    { id: 10, complete: false, backfill: { done: 0, total: 0, running: false } },
+    { id: 11, complete: false, backfill: { done: 0, total: 0, running: false } }
+  ])
+
+  await client.timelineSyncState.updateMany({
+    where: character,
+    data: { syncedUntil: at('2026-03-26T05:59') }
+  })
+
+  const closedSeasonOnly = await recap(adventureName)
+  assert.deepEqual(closedSeasonOnly.seasons, [
+    { id: 10, complete: true, backfill: { done: 0, total: 0, running: false } },
+    { id: 11, complete: false, backfill: { done: 0, total: 0, running: false } }
+  ])
   assert.equal(await client.timelineSyncRequest.count(), 0)
 })
