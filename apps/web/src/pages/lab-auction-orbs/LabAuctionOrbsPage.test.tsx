@@ -130,7 +130,7 @@ it('선택 여부에 관계없이 카드에 최저가와 마법부여를 표시�
   expect(main?.nextElementSibling?.textContent).toBe('올스탯 +100')
   expect(main?.nextElementSibling?.classList.contains('text-fg-muted')).toBe(true)
   expect([...container.querySelectorAll('h1')].map((node) => node.textContent)).toEqual([
-    '경매 보주'
+    '마부 현황'
   ])
   expect(container.textContent?.match(/카드 최저가/g)).toHaveLength(4)
 
