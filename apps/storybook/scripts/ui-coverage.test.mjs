@@ -48,6 +48,13 @@ test('다른 직접 예시가 남아도 삭제된 대표 story와 심벌을 보�
   expect(unlinked).toEqual(['#entities/member#Cell — 직접 story 또는 대표 예시 없음'])
 })
 
+test('기존에 깨진 링크가 있어도 남은 대표 연결을 지우면 보고한다', () => {
+  const before = { ...ui, direct: ['button'], representative: ['screen'], missingStories: ['old'] }
+  const after = { ...before, representative: [] }
+  const issues = coverageIssues(state(before), state(after))
+  expect(issues).toEqual(['#entities/member#Cell — 대표 story 연결 삭제'])
+})
+
 test('공개한 컴포넌트만 검사하며 대표 화면 삭제를 인덱스에서 찾는다', ({ onTestFinished }) => {
   const prefix = join(tmpdir(), 'coverage-test-')
   const root = mkdtempSync(prefix)
