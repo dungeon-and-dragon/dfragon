@@ -8,7 +8,8 @@ import { storyEntries } from './find-ui.mjs'
 test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동한 소스와 새 ID만 보여 준다', ({
   onTestFinished
 }) => {
-  const root = mkdtempSync(join(tmpdir(), 'ui-catalog-'))
+  const prefix = join(tmpdir(), 'ui-catalog-')
+  const root = mkdtempSync(prefix)
   onTestFinished(() => rmSync(root, { recursive: true, force: true }))
   function save(path, text) {
     const file = join(root, 'apps/web', path)
@@ -21,11 +22,11 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
     'tsconfig.paths.json',
     JSON.stringify({ compilerOptions: { paths: { '#entities/*': ['./src/entities/*'] } } })
   )
-  const first = save('src/entities/a/Cell.tsx', 'export function Item(){return <p/>}')
-  save('src/entities/a/index.ts', "export { Item as Cell } from './Cell'")
-  save('src/entities/b/index.tsx', 'export function Cell(){return <button/>}')
+  const first = save('src/entities/character/ItemIcon.tsx', 'export function Item(){return <p/>}')
+  save('src/entities/character/index.ts', "export { Item as ItemIcon } from './ItemIcon'")
+  save('src/entities/other/index.tsx', 'export function ItemIcon(){return <button/>}')
   const usage =
-    "import {Cell as Alias} from '#entities/a';export function Row(){return <><Alias/><Alias/></>}"
+    "import {ItemIcon as Alias} from '#entities/character';export function Row(){return <><Alias/><Alias/></>}"
   save('src/Row.tsx', usage)
   save('src/Row.test.tsx', usage)
   save('src/Row.fixture.tsx', usage)
@@ -33,32 +34,47 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
   save(
     'src/Row.stories.tsx',
     `import {Row} from './Row'
- import {Cell} from '#entities/b'
- export const Wrapped={render:()=> <Row/>}
- export const Standalone={render:()=> <Cell/>}`
+ import {ItemIcon} from '#entities/other'
+ export const 장비={render:()=> <Row/>}
+ export const Standalone={render:()=> <ItemIcon/>}`
   )
-  const story = { type: 'story', importPath: '../web/src/Row.stories.tsx', title: 'Patterns/행' }
+  const story = {
+    type: 'story',
+    importPath: '../web/src/Row.stories.tsx',
+    title: 'Screens/캐릭터 상세'
+  }
   const entries = [
-    { ...story, id: 'row--wrapped', exportName: 'Wrapped' },
+    { ...story, id: 'row--wrapped', exportName: '장비' },
     { ...story, id: 'row--standalone', exportName: 'Standalone' }
   ]
   const catalog = buildCatalog(root, entries)
+  expect(catalog[0].representative).toEqual(['row--wrapped'])
+  expect(catalog[1].representative).toEqual([])
+  expect(searchCatalog(catalog, '아이템 아이콘')).toEqual([catalog[0]])
   expect(catalog).toMatchObject([
     {
-      name: 'Cell',
-      importPath: '#entities/a',
-      source: 'apps/web/src/entities/a/Cell.tsx',
+      name: 'ItemIcon',
+      importPath: '#entities/character',
+      source: 'apps/web/src/entities/character/ItemIcon.tsx',
       uses: ['apps/web/src/Row.tsx'],
       direct: [],
       indirect: ['row--wrapped']
     },
-    { name: 'Cell', importPath: '#entities/b', uses: [], direct: ['row--standalone'], indirect: [] }
+    {
+      name: 'ItemIcon',
+      importPath: '#entities/other',
+      uses: [],
+      direct: ['row--standalone'],
+      indirect: []
+    }
   ])
-  expect(buildCatalog(root, entries.toReversed())).toEqual(catalog)
-  renameSync(first, join(dirname(first), 'New.tsx'))
-  save('src/entities/a/index.ts', "export { Item as Cell } from './New'")
+  const reversed = buildCatalog(root, entries.toReversed())
+  expect(reversed).toEqual(catalog)
+  const next = join(dirname(first), 'New.tsx')
+  renameSync(first, next)
+  save('src/entities/character/index.ts', "export { Item as ItemIcon } from './New'")
   const updated = buildCatalog(root, [{ ...entries[0], id: 'new--wrapped' }])
-  expect(updated[0].source).toBe('apps/web/src/entities/a/New.tsx')
+  expect(updated[0].source).toBe('apps/web/src/entities/character/New.tsx')
   expect(updated[0].indirect).toEqual(['new--wrapped'])
   expect(updated[1].direct).toEqual([])
 })
