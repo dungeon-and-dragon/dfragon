@@ -4,7 +4,8 @@ import { ROUTE_TAB_CLASS, RouteTabs } from '#shared/ui/RouteTabs'
 const LAB_TABS = [
   { to: '/lab/enchants', label: '마법부여' },
   { to: '/lab/multisearch', label: '멀티서치' },
-  { to: '/lab/epic-souls', label: '숨은 에소찾기' }
+  { to: '/lab/epic-souls', label: '숨은 에소찾기' },
+  { to: '/lab/auction-orbs', label: '마부 현황' }
 ] as const
 
 export function LabTabs(): React.JSX.Element {

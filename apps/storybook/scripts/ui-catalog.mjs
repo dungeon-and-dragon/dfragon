@@ -29,7 +29,7 @@ const examples = {
   '#widgets/character-table#ScoreValue': ['Patterns/표/캐릭터수치'],
   '#widgets/character-table#CharacterComparisonTable': [
     'Patterns/표/캐릭터비교표',
-    'Screens/실험실 경매 보주/비교'
+    'Screens/실험실 마부 현황/비교'
   ],
   '#entities/character#EnchantLines': ['Components/EnchantLines/버퍼'],
   '#entities/item#AuctionCardPrice': [
@@ -38,7 +38,7 @@ const examples = {
   ],
   '#shared/lib/gold-text#goldText': ['Components/AuctionCardPrice/카드최저가'],
   '#entities/character#ItemIcon': ['Components/ItemIcon/이미지없음', 'Screens/캐릭터 상세/장비'],
-  '#widgets/auction-orb-choice#AuctionOrbChoice': ['Screens/실험실 경매 보주/비교'],
+  '#widgets/auction-orb-choice#AuctionOrbChoice': ['Screens/실험실 마부 현황/비교'],
   '#features/adventure-search#AdventureNameForm': ['Screens/모험단/모험단입력'],
   '#shared/ui/ListBox#ListBox': ['Patterns/상태/빈상태', 'Patterns/상태/오류'],
   '#shared/ui/StateMessage#StateMessage': [
