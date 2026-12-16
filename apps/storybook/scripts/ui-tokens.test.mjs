@@ -15,7 +15,8 @@ test('변경한 줄의 색, 글자 크기, 간격을 파일과 줄 번호로 찾
     '<span style={{ backgroundColor: "rgb(1, 2, 3)", paddingTop: 5 }} />'
   ].join('\n')
 
-  expect(tokenWarnings({ path, source, lines: new Set([2, 3]) })).toEqual([
+  const lines = new Set([2, 3])
+  expect(tokenWarnings({ path, source, lines })).toEqual([
     { path, line: 2, kind: '색상', value: '#abc' },
     { path, line: 2, kind: '글자 크기', value: 'text-[13px]' },
     { path, line: 2, kind: '간격', value: 'gap-[3px]' },
@@ -35,16 +36,26 @@ test('표 열 폭, 차트 좌표, 이미지 치수, 브라우저 색, 보드 번
     'const color = "#2697"'
   ].join('\n')
 
-  expect(tokenWarnings({ path, source, lines: new Set([1, 2, 3, 4, 5, 6, 7]) })).toEqual([
+  const lines = new Set([1, 2, 3, 4, 5, 6, 7])
+  expect(tokenWarnings({ path, source, lines })).toEqual([
     { path, line: 7, kind: '색상', value: '#2697' }
   ])
 })
 
+test('그라데이션과 축약 간격의 두 번째 값도 검사하고 줄 끝 주석을 무시한다', () => {
+  const source =
+    '<div className="bg-[linear-gradient(#fff_0%,#ccc_100%)]" style={{ padding: "0 12px" }} /> // issue #2697'
+  const lines = new Set([1])
+  const warnings = tokenWarnings({ path, source, lines })
+  expect(warnings.map((item) => item.value)).toEqual(['#fff', '#ccc', 'padding: "0 12px'])
+})
+
 test('HTML 보드는 새 파일일 때만 직접 스타일을 확인한다', () => {
+  const lines = new Set([1])
   const board = {
     path: 'apps/storybook/src/boards/example/Example.html',
     source: '<p style="font-size:11px; color:rgba(0,0,0,.5); margin-left: 2rem">',
-    lines: new Set([1])
+    lines
   }
 
   expect(tokenWarnings({ ...board, added: false })).toEqual([])
@@ -58,7 +69,8 @@ test('HTML 보드는 새 파일일 때만 직접 스타일을 확인한다', () 
 test('기준점 이후의 새 줄과 미추적 보드만 검사하고 삭제한 줄과 테스트는 건너뛴다', ({
   onTestFinished
 }) => {
-  const root = mkdtempSync(join(tmpdir(), 'ui-changes-'))
+  const prefix = join(tmpdir(), 'ui-changes-')
+  const root = mkdtempSync(prefix)
   onTestFinished(() => rmSync(root, { recursive: true, force: true }))
   function git(...args) {
     execFileSync('git', args, { cwd: root })
@@ -68,6 +80,8 @@ test('기준점 이후의 새 줄과 미추적 보드만 검사하고 삭제한 
   mkdirSync(join(root, 'apps/storybook/src/boards'), { recursive: true })
   const board = 'apps/storybook/src/boards/New board.html'
   writeFileSync(join(root, path), 'a\nb\nc\nd\ne\n')
+  const removed = join(root, 'apps/web/src/pages/Removed.tsx')
+  writeFileSync(removed, 'one\ntwo\n')
   git('add', '.')
   git(
     '-c',
@@ -81,12 +95,18 @@ test('기준점 이후의 새 줄과 미추적 보드만 검사하고 삭제한 
     'initial'
   )
   writeFileSync(join(root, path), 'a\nB\nc\nd\n')
+  writeFileSync(removed, 'two\n')
   git('add', path)
   writeFileSync(join(root, path), 'a\nB\nc\nD1\nD2\n')
   writeFileSync(join(root, board), 'one\ntwo\n')
   writeFileSync(join(root, 'apps/web/src/pages/Example.test.tsx'), 'ignored')
   const files = changedUiFiles(root, 'HEAD')
-  expect(files.map(({ path, lines, added }) => ({ path, lines: [...lines], added }))).toEqual([
+  const changes = files.map(({ path, lines, added }) => {
+    const numbers = [...lines]
+
+    return { path, lines: numbers, added }
+  })
+  expect(changes).toEqual([
     { path, lines: [2, 4, 5], added: false },
     { path: board, lines: [1, 2], added: true }
   ])
