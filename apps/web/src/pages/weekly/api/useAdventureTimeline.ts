@@ -4,10 +4,10 @@ import {
   type AdventureTimelineItem,
   type AdventureTimelineKind,
   type AdventureTimelinePage,
-  adventureTimelinePageSchema
+  adventureTimelinePageSchema,
+  requestAdventureJson
 } from '#entities/adventure-guild'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
-import { requestAdventureJson } from './adventure-request'
 
 export type AdventureTimelinePages = Readonly<{
   items: readonly AdventureTimelineItem[]

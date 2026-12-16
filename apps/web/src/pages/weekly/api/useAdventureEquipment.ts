@@ -1,8 +1,11 @@
 import { type QueryKey, useQueryClient } from '@tanstack/react-query'
-import { type AdventureEquipment, adventureEquipmentSchema } from '#entities/adventure-guild'
+import {
+  type AdventureEquipment,
+  adventureEquipmentSchema,
+  requestAdventureJson
+} from '#entities/adventure-guild'
 import { type LoadedResult, useLoadedResult } from '#shared/lib/useLoadedResult'
 import type { EquipmentSearch } from '#pages/weekly/equipment-search'
-import { requestAdventureJson } from './adventure-request'
 
 function adventureEquipmentKey(adventureName: string) {
   return ['adventure', adventureName, 'equipment'] as const

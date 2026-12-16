@@ -4,11 +4,11 @@ import {
   type AdventureActivity,
   type AdventureActivityDay,
   type AdventureActivitySeasonDays,
-  activitySeasonSchema,
   adventureActivitySchema,
-  adventureActivitySeasonDaysSchema
+  adventureActivitySeasonDaysSchema,
+  requestAdventureJson,
+  requestSeasonBackfill
 } from '#entities/adventure-guild'
-import { requestAdventureJson } from './adventure-request'
 
 export type AdventureActivityResult =
   | Readonly<{ status: 'loading' }>
@@ -35,18 +35,6 @@ async function requestSeasonDays(
     adventureName,
     `/activity/seasons/${season}/days`,
     adventureActivitySeasonDaysSchema
-  )
-}
-
-async function requestSeasonBackfill(
-  adventureName: string,
-  season: number
-): Promise<ActivitySeason> {
-  return requestAdventureJson(
-    adventureName,
-    `/activity/seasons/${season}/backfill`,
-    activitySeasonSchema,
-    { method: 'post' }
   )
 }
 

@@ -28,6 +28,8 @@ import { Route as LabAuctionOrbsRouteImport } from './routes/lab.auction-orbs'
 import { Route as LabEnchantsRouteImport } from './routes/lab.enchants'
 import { Route as LabEpicSoulsRouteImport } from './routes/lab.epic-souls'
 import { Route as LabMultisearchRouteImport } from './routes/lab.multisearch'
+import { Route as RecapIndexRouteImport } from './routes/recap.index'
+import { Route as RecapAdventureNameRouteImport } from './routes/recap.$adventureName'
 import { Route as StatsIndexRouteImport } from './routes/stats.index'
 import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
@@ -138,6 +140,16 @@ const LabMultisearchRoute = LabMultisearchRouteImport.update({
   path: '/lab/multisearch',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecapIndexRoute = RecapIndexRouteImport.update({
+  id: '/recap/',
+  path: '/recap/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecapAdventureNameRoute = RecapAdventureNameRouteImport.update({
+  id: '/recap/$adventureName',
+  path: '/recap/$adventureName',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatsIndexRoute = StatsIndexRouteImport.update({
   id: '/stats/',
   path: '/stats/',
@@ -231,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/recap/$adventureName': typeof RecapAdventureNameRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -240,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/adventures/': typeof AdventuresIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
+  '/recap/': typeof RecapIndexRoute
   '/stats/': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
@@ -266,6 +280,7 @@ export interface FileRoutesByTo {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/recap/$adventureName': typeof RecapAdventureNameRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -275,6 +290,7 @@ export interface FileRoutesByTo {
   '/adventures': typeof AdventuresIndexRoute
   '/clears': typeof ClearsIndexRoute
   '/lab': typeof LabIndexRoute
+  '/recap': typeof RecapIndexRoute
   '/stats': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
@@ -302,6 +318,7 @@ export interface FileRoutesById {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/recap/$adventureName': typeof RecapAdventureNameRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -311,6 +328,7 @@ export interface FileRoutesById {
   '/adventures/': typeof AdventuresIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
+  '/recap/': typeof RecapIndexRoute
   '/stats/': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
@@ -339,6 +357,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/recap/$adventureName'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -348,6 +367,7 @@ export interface FileRouteTypes {
     | '/adventures/'
     | '/clears/'
     | '/lab/'
+    | '/recap/'
     | '/stats/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
@@ -374,6 +394,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/recap/$adventureName'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -383,6 +404,7 @@ export interface FileRouteTypes {
     | '/adventures'
     | '/clears'
     | '/lab'
+    | '/recap'
     | '/stats'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
@@ -409,6 +431,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/recap/$adventureName'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -418,6 +441,7 @@ export interface FileRouteTypes {
     | '/adventures/'
     | '/clears/'
     | '/lab/'
+    | '/recap/'
     | '/stats/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
@@ -445,6 +469,7 @@ export interface RootRouteChildren {
   LabEnchantsRoute: typeof LabEnchantsRoute
   LabEpicSoulsRoute: typeof LabEpicSoulsRoute
   LabMultisearchRoute: typeof LabMultisearchRoute
+  RecapAdventureNameRoute: typeof RecapAdventureNameRoute
   StatsCombosRoute: typeof StatsCombosRoute
   StatsJobsRoute: typeof StatsJobsRoute
   StatsSetsRoute: typeof StatsSetsRoute
@@ -454,6 +479,7 @@ export interface RootRouteChildren {
   AdventuresIndexRoute: typeof AdventuresIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
   LabIndexRoute: typeof LabIndexRoute
+  RecapIndexRoute: typeof RecapIndexRoute
   StatsIndexRoute: typeof StatsIndexRoute
   AdventuresAdventureNameEquipmentRoute: typeof AdventuresAdventureNameEquipmentRoute
   AdventuresAdventureNameTimelineRoute: typeof AdventuresAdventureNameTimelineRoute
@@ -599,6 +625,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabMultisearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recap/': {
+      id: '/recap/'
+      path: '/recap'
+      fullPath: '/recap/'
+      preLoaderRoute: typeof RecapIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recap/$adventureName': {
+      id: '/recap/$adventureName'
+      path: '/recap/$adventureName'
+      fullPath: '/recap/$adventureName'
+      preLoaderRoute: typeof RecapAdventureNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stats/': {
       id: '/stats/'
       path: '/stats'
@@ -717,6 +757,7 @@ const rootRouteChildren: RootRouteChildren = {
   LabEnchantsRoute: LabEnchantsRoute,
   LabEpicSoulsRoute: LabEpicSoulsRoute,
   LabMultisearchRoute: LabMultisearchRoute,
+  RecapAdventureNameRoute: RecapAdventureNameRoute,
   StatsCombosRoute: StatsCombosRoute,
   StatsJobsRoute: StatsJobsRoute,
   StatsSetsRoute: StatsSetsRoute,
@@ -726,6 +767,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdventuresIndexRoute: AdventuresIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
   LabIndexRoute: LabIndexRoute,
+  RecapIndexRoute: RecapIndexRoute,
   StatsIndexRoute: StatsIndexRoute,
   AdventuresAdventureNameEquipmentRoute: AdventuresAdventureNameEquipmentRoute,
   AdventuresAdventureNameTimelineRoute: AdventuresAdventureNameTimelineRoute,

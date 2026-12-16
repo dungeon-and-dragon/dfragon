@@ -2034,3 +2034,256 @@ it('직업 통계의 무기 막대를 누르면 그 itemId로 거른 랭킹 주�
     )
   })
 })
+
+const RECAP_NAME = '모험단1'
+const RECAP_PATH = `/recap/${encodeURIComponent(RECAP_NAME)}`
+const RECAP_API = `${SITE_API_URL}/adventures/${encodeURIComponent(RECAP_NAME)}`
+const COMPLETE_SEASONS = [
+  { id: 10, complete: true, backfill: { done: 4, total: 4, running: false } },
+  { id: 11, complete: true, backfill: { done: 4, total: 4, running: false } }
+]
+const IDLE_SEASON = { id: 10, complete: false, backfill: { done: 0, total: 0, running: false } }
+const RUNNING_SEASON = { id: 10, complete: false, backfill: { done: 1, total: 4, running: true } }
+
+function recapResponse(seasons = COMPLETE_SEASONS, characterCount = 4, adventureName = RECAP_NAME) {
+  return HttpResponse.json({
+    adventureName,
+    characterCount,
+    representativeCharacter: null,
+    firstPrimevalWeapon: null,
+    equipment: { primeval: 0, epic: 0 },
+    contents: [],
+    oaths: { primeval: 0, epic: 0 },
+    seasons
+  })
+}
+
+function backfillResponse(id = 10) {
+  return HttpResponse.json({
+    id,
+    name: id === 10 ? '중천' : '천해천',
+    startsAt: '2025-01-09T00:00:00.000Z',
+    available: false,
+    backfill: { done: 0, total: 0, running: true }
+  })
+}
+
+function recapButton(label: string): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll<HTMLButtonElement>('main button')].find(
+    (button) => button.textContent === label
+  )
+}
+
+function playbackChapters(): NodeListOf<HTMLLIElement> {
+  return container.querySelectorAll('ol[aria-label="장면 순서"] li')
+}
+
+it('모험단 이름의 앞뒤 공백을 정리해 재생 주소로 이동하고, 전역 레이아웃을 진입 화면에만 둔다', async () => {
+  window.history.replaceState(null, '', '/recap')
+  server.use(http.get(`${RECAP_API}/recap`, () => recapResponse()))
+
+  await act(async () => root.render(<WebApp host={host} />))
+
+  expect(container.querySelector('main h1')?.textContent).toBe('중천, 천해천')
+  expect(container.querySelector('.page.screen main')).not.toBeNull()
+  expect(globalMenu()).not.toHaveLength(0)
+  expect(footerLinks()).not.toHaveLength(0)
+  expect(container.textContent).toContain(__BUILD_COMMIT__)
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+  expect(recapButton('시작')?.disabled).toBe(true)
+
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      input,
+      `  ${RECAP_NAME}  `
+    )
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+  vi.mocked(window.scrollTo).mockClear()
+  await act(async () => recapButton('시작')?.click())
+  await waitForPath(RECAP_PATH)
+  await vi.waitFor(() => expect(playbackChapters()).toHaveLength(7))
+
+  expect(container.querySelector('main h1')?.textContent).toBe(RECAP_NAME)
+  expect(container.querySelector('.page.screen')).toBeNull()
+  expect(globalMenu()).toHaveLength(0)
+  expect(footerLinks()).toHaveLength(0)
+  expect(container.textContent).not.toContain(__BUILD_COMMIT__)
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+  expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 0, top: 0 }))
+})
+
+it('인코딩된 주소에서 미완료 시즌만 한 번 요청하고 두 시즌 완료를 확인한 뒤 재생한다', async () => {
+  window.history.replaceState(null, '', RECAP_PATH)
+  let seasons = [
+    IDLE_SEASON,
+    { ...IDLE_SEASON, id: 11, backfill: { done: 0, total: 0, running: true } }
+  ]
+  const requests: string[] = []
+  server.use(
+    http.get(`${RECAP_API}/recap`, () => recapResponse(seasons)),
+    http.post(`${RECAP_API}/activity/seasons/:season/backfill`, ({ params }) => {
+      requests.push(String(params.season))
+
+      return backfillResponse()
+    })
+  )
+
+  vi.useFakeTimers()
+  try {
+    await act(async () => root.render(<WebApp host={host} />))
+    await vi.waitFor(() => expect(requests).toEqual(['10']))
+
+    expect(container.querySelector('main h1')?.textContent).toBe(RECAP_NAME)
+    expect(container.textContent).toContain('캐릭터 4명')
+    expect(container.textContent).toContain('수집 준비 중')
+    expect(container.textContent).not.toContain('0 / 0')
+    expect(recapButton('시작')?.disabled).toBe(true)
+
+    seasons = [RUNNING_SEASON, COMPLETE_SEASONS[1]!]
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    await vi.waitFor(() => expect(container.textContent).toContain('25%'))
+    expect(container.textContent).toContain('1 / 4')
+    expect(playbackChapters()).toHaveLength(0)
+
+    seasons = COMPLETE_SEASONS
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    await vi.waitFor(() => expect(playbackChapters()).toHaveLength(7))
+    expect(requests).toEqual(['10'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('다른 모험단 주소로 바로 이동하면 이전 진행률과 폴링을 지우고 새 모험단의 시즌을 요청한다', async () => {
+  window.history.replaceState(null, '', RECAP_PATH)
+  const nextName = '모험단2'
+  const nextApi = `${SITE_API_URL}/adventures/${encodeURIComponent(nextName)}`
+  const nextResponse = Promise.withResolvers<void>()
+  const currentSeason = {
+    ...RUNNING_SEASON,
+    backfill: { ...RUNNING_SEASON.backfill, running: false }
+  }
+  const currentRecap = vi.fn(() => recapResponse([currentSeason, COMPLETE_SEASONS[1]!]))
+  const currentBackfill = vi.fn(() => backfillResponse())
+  const nextBackfill = vi.fn(() => backfillResponse())
+  server.use(
+    http.get(`${RECAP_API}/recap`, currentRecap),
+    http.post(`${RECAP_API}/activity/seasons/10/backfill`, currentBackfill),
+    http.get(`${nextApi}/recap`, async () => {
+      await nextResponse.promise
+
+      return recapResponse([IDLE_SEASON, COMPLETE_SEASONS[1]!], 5, nextName)
+    }),
+    http.post(`${nextApi}/activity/seasons/10/backfill`, nextBackfill)
+  )
+
+  vi.useFakeTimers()
+  try {
+    const router = getRouter()
+    await act(async () =>
+      root.render(
+        <BrowserHostContext value={host}>
+          <RouterProvider router={router} />
+        </BrowserHostContext>
+      )
+    )
+    await vi.waitFor(() => expect(currentBackfill).toHaveBeenCalledTimes(1))
+    expect(container.querySelector('main h1')?.textContent).toBe(RECAP_NAME)
+    expect(container.textContent).toContain('25%')
+
+    await act(async () =>
+      router.navigate({ to: '/recap/$adventureName', params: { adventureName: nextName } })
+    )
+    expect(container.querySelector('main h1')?.textContent).toBe(nextName)
+    expect(container.textContent).toContain('기록 확인 중')
+    expect(container.textContent).not.toContain('25%')
+
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(currentRecap).toHaveBeenCalledTimes(1)
+    expect(nextBackfill).not.toHaveBeenCalled()
+
+    await act(async () => nextResponse.resolve())
+    await vi.waitFor(() => expect(nextBackfill).toHaveBeenCalledTimes(1))
+    expect(container.textContent).toContain('캐릭터 5명')
+    expect(container.textContent).toContain('수집 준비 중')
+  } finally {
+    nextResponse.resolve()
+    vi.useRealTimers()
+  }
+})
+
+it.each(['GET 오류', 'POST 오류', '수집 중단', '시즌 누락'])(
+  '%s에서 재생을 막고 재시도하면 미완료 시즌을 다시 확인한다',
+  async (failureMode) => {
+    window.history.replaceState(null, '', RECAP_PATH)
+    let retrying = false
+    const post = vi.fn(() => {
+      if (!retrying && failureMode === 'POST 오류') {
+        return failure()
+      }
+
+      return backfillResponse()
+    })
+    server.use(
+      http.get(`${RECAP_API}/recap`, () => {
+        if (!retrying && failureMode === 'GET 오류') {
+          return failure()
+        }
+
+        if (!retrying && failureMode === '시즌 누락') {
+          return recapResponse([IDLE_SEASON])
+        }
+
+        return recapResponse([IDLE_SEASON, COMPLETE_SEASONS[1]!])
+      }),
+      http.post(`${RECAP_API}/activity/seasons/10/backfill`, post)
+    )
+
+    vi.useFakeTimers()
+    try {
+      await act(async () => root.render(<WebApp host={host} />))
+      if (failureMode === '수집 중단') {
+        await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+        await act(async () => vi.advanceTimersByTimeAsync(3000))
+      }
+
+      await vi.waitFor(() =>
+        expect(container.querySelector('main [role="alert"]')?.textContent?.trim()).toBe(
+          '기록 수집 실패'
+        )
+      )
+      expect(recapButton('시작')?.disabled).toBe(true)
+      expect(playbackChapters()).toHaveLength(0)
+
+      const attempts = post.mock.calls.length
+      retrying = true
+      await act(async () => recapButton('다시 시도')?.click())
+      await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(attempts + 1))
+      expect(container.querySelector('main [role="alert"]')).toBeNull()
+      expect(recapButton('시작')?.disabled).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+)
+
+it('캐릭터가 없으면 시즌이 완료돼도 재생을 막고 모험단을 다시 입력할 수 있다', async () => {
+  window.history.replaceState(null, '', RECAP_PATH)
+  server.use(http.get(`${RECAP_API}/recap`, () => recapResponse(COMPLETE_SEASONS, 0)))
+
+  await act(async () => root.render(<WebApp host={host} />))
+  await vi.waitFor(() => expect(container.textContent).toContain('등록된 모험단 캐릭터 없음'))
+
+  expect(playbackChapters()).toHaveLength(0)
+  expect(recapButton('시작')?.disabled).toBe(true)
+  const back = container.querySelector<HTMLAnchorElement>('main a[href="/recap"]')!
+  await act(async () => back.click())
+  await waitForPath('/recap')
+  expect(container.querySelector('.page.screen main.max-md\\:overflow-x-auto')).not.toBeNull()
+  expect(globalMenu()).not.toHaveLength(0)
+  expect(footerLinks()).not.toHaveLength(0)
+  expect(container.textContent).toContain(__BUILD_COMMIT__)
+})

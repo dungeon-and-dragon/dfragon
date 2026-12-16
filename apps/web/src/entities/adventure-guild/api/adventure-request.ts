@@ -2,6 +2,10 @@ import type { z } from 'zod'
 import { SearchHttpFailure } from '#shared/api/api-error'
 import { createJsonRequest } from '#shared/api/json-request'
 import { API_BASE_URL, dfragonHttp } from '#shared/api/dfragon-api'
+import {
+  type ActivitySeason,
+  activitySeasonSchema
+} from '#entities/adventure-guild/model/adventure-activity'
 
 const requestJson = createJsonRequest(dfragonHttp, API_BASE_URL)
 
@@ -18,4 +22,17 @@ export async function requestAdventureJson<Schema extends z.ZodType>(
   }
 
   return requestJson(`/adventures/${encodeURIComponent(adventureName)}${path}`, schema, options)
+}
+
+export function requestSeasonBackfill(
+  adventureName: string,
+  season: number,
+  signal?: AbortSignal
+): Promise<ActivitySeason> {
+  return requestAdventureJson(
+    adventureName,
+    `/activity/seasons/${season}/backfill`,
+    activitySeasonSchema,
+    { method: 'post', signal }
+  )
 }
