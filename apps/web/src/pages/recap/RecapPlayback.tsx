@@ -3,13 +3,14 @@ import { useState } from 'react'
 import type { AdventureRecap } from '#entities/adventure-guild'
 import { ChapterRail } from './RecapFrame'
 import { Scene2Records } from './scene2/Scene2Records'
-import { type CameraMode, hasScene2Records, scrollDistance } from './scene2/timeline'
+import { type CameraMode, clampProgress, hasScene2Records, scrollDistance } from './scene2/timeline'
 import { useScene2Playback } from './scene2/useScene2Playback'
 
 const STAGE_HEIGHT = 'var(--recap-viewport-height, 100svh)'
 const STAGE_SCRIM =
   'linear-gradient(180deg, var(--color-canvas) 0%, color-mix(in srgb, var(--color-canvas) 83%, transparent) 13%, transparent 31%, transparent 70%, var(--color-canvas) 100%)'
 
+const RECORD_TEXT_START = 0.35
 const RECORD_SCRIM =
   'linear-gradient(180deg, color-mix(in srgb, var(--color-canvas) 62%, transparent) 0%, color-mix(in srgb, var(--color-canvas) 82%, transparent) 28%, color-mix(in srgb, var(--color-canvas) 86%, transparent) 66%, color-mix(in srgb, var(--color-canvas) 64%, transparent) 100%)'
 
@@ -20,7 +21,9 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
   const { overlay, trackRef, stageRef, canvasRef } = useScene2Playback(hasRecords, camera, bright)
   const { phase, record } = overlay
   const trackHeight = `calc(${STAGE_HEIGHT} * ${1 + scrollDistance(hasRecords)})`
-  const offsetY = (1 - record) * 16
+  const scrimOpacity = Math.min(1, record / RECORD_TEXT_START)
+  const textReveal = clampProgress((record - RECORD_TEXT_START) / (1 - RECORD_TEXT_START))
+  const offsetY = (1 - textReveal) * 24
 
   function selectFixed(): void {
     setCamera('fixed')
@@ -53,15 +56,19 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
-          style={{ background: RECORD_SCRIM, opacity: record }}
+          style={{ background: RECORD_SCRIM, opacity: scrimOpacity }}
         />
 
         <div className="relative box-border flex h-full min-h-0 flex-col gap-4 px-6 py-4 pr-8">
           <h1 className="sr-only">{recap.adventureName}</h1>
-          {record > 0 && (
+          {record >= RECORD_TEXT_START && (
             <div
               className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-              style={{ opacity: record, transform: `translateY(${offsetY}px)` }}
+              style={{
+                opacity: 1,
+                transform: `translateY(${offsetY}px)`,
+                clipPath: `inset(${(1 - textReveal) * 100}% 0 0 0)`
+              }}
             >
               <Scene2Records
                 firstPrimevalWeapon={recap.firstPrimevalWeapon}
