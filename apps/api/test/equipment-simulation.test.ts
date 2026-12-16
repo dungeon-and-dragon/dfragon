@@ -4998,6 +4998,47 @@ test('경매 보주는 던전의 여러 경매를 합쳐 한 번씩 계산하고
   assert.deepEqual(specialBody.results, body.results)
 })
 
+test('경매 보주는 효과가 같은 카드가 여러 개여도 연결한 카드의 최저가만 돌려준다', async (t) => {
+  const cardRows = [
+    { ...labRow('JACKET', 'dealer', '합성 상의 카드', 'lab-jacket-card'), unitPrice: 19_300_000 },
+    { ...labRow('JACKET', 'dealer', '다른 상의 카드', 'other-jacket-card'), unitPrice: 900_000 },
+    labRow('JACKET', 'dealer', '매물 없는 카드', 'unlisted-jacket-card'),
+    { ...labRow('JACKET', 'dealer', '상세 없는 카드', 'unknown-jacket-card'), unitPrice: 100_000 }
+  ]
+  const { details } = fixture('dealer-blade', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD,
+    'other-jacket-card': { ...LAB_JACKET_CARD, itemName: '다른 상의 카드' },
+    'unlisted-jacket-card': { ...LAB_JACKET_CARD, itemName: '매물 없는 카드' }
+  })
+  const labItems = {
+    ...labItemsOf(cardRows),
+    readAuctionOrbs: async () =>
+      cardRows.map(({ itemName }, index) => ({
+        id: index + 1,
+        name: itemName.replace('카드', '보주'),
+        icon: null,
+        itemId: null,
+        slot: 'JACKET',
+        role: 'dealer',
+        cardName: itemName,
+        sources: [auctionSource]
+      }))
+  }
+  const origin = await listen(t, { details, labItems })
+  const catalog = await fetch(origin + '/lab/auction-orbs')
+  assert.equal(catalog.status, 200)
+
+  const { orbs } = await catalog.json()
+  assert.ok(orbs[0].effect)
+  assert.deepEqual(orbs[1].effect, orbs[0].effect)
+  assert.deepEqual(orbs[2].effect, orbs[0].effect)
+  assert.equal(orbs[3].effect, null)
+  assert.deepEqual(
+    orbs.map(({ unitPrice }: { unitPrice: number | null }) => unitPrice),
+    [19_300_000, 900_000, null, 100_000]
+  )
+})
+
 test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 장비 점수로 계산한다', async (t) => {
   const { details, path, original } = fixture('buffer-muse', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD

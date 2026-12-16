@@ -2,6 +2,8 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { useMyAdventureStore } from '#entities/adventure-guild'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -62,6 +64,14 @@ async function choose(label: string) {
   await act(async () => button.click())
 }
 
+function orbCard(name: string) {
+  const heading = [...container.querySelectorAll('article h2')].find(
+    (node) => node.textContent === name
+  )
+
+  return heading?.closest('article')
+}
+
 async function waitFor(label: string) {
   await vi.waitFor(() => expect(container.textContent).toContain(label))
 }
@@ -93,7 +103,51 @@ it('검색하기 전에 고른 보주를 모험단 조회 뒤에도 유지한다
   await choose('더러운 피를 흘리는 자')
   await search()
   await waitFor('캐릭터4')
-  expect(container.querySelector('h1')?.textContent).toBe('더러운 피를 흘리는 자 보주')
+  expect(container.querySelector('article h2 button[aria-pressed="true"]')?.textContent).toBe(
+    '더러운 피를 흘리는 자 보주'
+  )
+})
+
+it('선택 여부에 관계없이 카드에 최저가와 마법부여를 표시하고 선택한 보주의 비교 결과를 보여 준다', async () => {
+  await render()
+  await waitFor('1,930만 골드')
+  const first = orbCard('제6사도 디레지에 보주')
+  const earring = orbCard('붕괴한 광신, 마흐나발 보주')
+  const main = earring?.querySelector('.text-game-enchant')
+  expect(first?.querySelector('button')?.getAttribute('aria-pressed')).toBe('true')
+  expect(earring?.querySelector('button')?.getAttribute('aria-pressed')).toBe('false')
+  expect(first?.textContent).toContain('카드 최저가1,930만 골드')
+  expect(earring?.textContent).toContain('카드 최저가700만 골드')
+  expect(main?.textContent).toBe('모든 속성 강화 +25')
+  expect(main?.nextElementSibling?.textContent).toBe('올스탯 +100')
+  expect(main?.nextElementSibling?.classList.contains('text-fg-muted')).toBe(true)
+  expect([...container.querySelectorAll('h1')].map((node) => node.textContent)).toEqual([
+    '경매 보주'
+  ])
+  expect(container.textContent?.match(/카드 최저가/g)).toHaveLength(4)
+
+  await search()
+  await waitFor('캐릭터1')
+  await choose('더러운 피를 흘리는 자')
+
+  const buffer = orbCard('더러운 피를 흘리는 자 보주')
+  expect(buffer?.querySelector('button')?.getAttribute('aria-pressed')).toBe('true')
+  expect(buffer?.textContent).toContain('카드 최저가1,640만 골드')
+  expect(orbCard('제6사도 디레지에 보주')?.textContent).toContain('카드 최저가1,930만 골드')
+  expect(container.querySelector('tbody')?.textContent).toContain('캐릭터4')
+  expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터1')
+})
+
+it('집계 가격이 없거나 이전 API가 가격을 생략하면 대시로 표시한다', async () => {
+  const orbs = [
+    { ...storyOrbs[0], unitPrice: null },
+    { ...storyOrbs[1], unitPrice: undefined }
+  ]
+  server.use(http.get(catalogUrl, () => HttpResponse.json({ orbs })))
+  await render()
+  await waitFor('카드 최저가')
+  expect(orbCard('제6사도 디레지에 보주')?.textContent).toContain('카드 최저가—')
+  expect(orbCard('더러운 피를 흘리는 자 보주')?.textContent).toContain('카드 최저가—')
 })
 
 it('캐릭터 계산 실패를 변화 없음으로 처리하지 않는다', async () => {
@@ -179,3 +233,39 @@ it.each([
     expect(categoryOf(change)).toBe(expected)
   }
 )
+
+it('모험단에 역할이 없어도 비교 응답이 버퍼면 현재 마법부여의 올스탯을 강조한다', async () => {
+  const characters = [{ ...storyRankedCharacters(4)[3], role: null, adventureName: '모험단1' }]
+  const current = {
+    status: [
+      { name: '지능', value: 110 },
+      { name: '캐스트속도', value: '7%' }
+    ]
+  }
+  const results = [
+    {
+      id: 2,
+      effectId: 'buffer',
+      current,
+      fame: { baseline: 10000, simulated: 10011 },
+      score: { baseline: 200, simulated: 200 }
+    }
+  ]
+  const fetchedAt = new Date().toISOString()
+  server.use(
+    http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
+      HttpResponse.json({ adventureName: '모험단1', characters })
+    ),
+    http.get(compareUrl, () => HttpResponse.json({ role: 'buffer', fetchedAt, results }))
+  )
+  await render()
+  await waitFor('더러운 피를 흘리는 자')
+  await choose('더러운 피를 흘리는 자')
+  await search()
+  await waitFor('캐릭터4')
+  const main = container.querySelector('tbody .text-game-enchant')
+  expect(main?.textContent).toBe('올스탯 +110')
+  expect(main?.nextElementSibling?.textContent).toBe('캐스트속도 +7%')
+  expect(main?.nextElementSibling?.classList.contains('text-fg-muted')).toBe(true)
+  expect(container.querySelector('thead')?.textContent).not.toContain('갱신')
+})
