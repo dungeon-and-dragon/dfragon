@@ -1,3 +1,4 @@
+import { approximateScoreNote } from '#entities/character'
 import { type ReactNode, useState } from 'react'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
 import { CharacterMetric } from './CharacterMetric'
@@ -11,7 +12,7 @@ type Row = {
   enchant: ReactNode
   fame: Metric
   fameForSort?: number | null
-  score: Metric
+  score: Metric & { baselineSource?: string; simulatedSource?: string }
 }
 
 export function CharacterComparisonTable({
@@ -81,7 +82,17 @@ export function CharacterComparisonTable({
             <CharacterMetric kind="fame" value={fame.baseline} simulated={fame.simulated} />
           )
           const scoreValue = (
-            <CharacterMetric kind={scoreKind} value={score.baseline} simulated={score.simulated} />
+            <CharacterMetric
+              kind={scoreKind}
+              value={score.baseline}
+              simulated={score.simulated}
+              approximateNote={
+                score.baselineSource
+                  ? approximateScoreNote(score.baselineSource, scoreLabel)
+                  : undefined
+              }
+              approximateDelta={Boolean(score.baselineSource || score.simulatedSource)}
+            />
           )
 
           return (

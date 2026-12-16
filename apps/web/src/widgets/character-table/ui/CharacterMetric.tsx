@@ -14,12 +14,14 @@ export function CharacterMetric({
   value,
   simulated,
   approximateNote,
+  approximateDelta = approximateNote !== undefined,
   compact = false
 }: {
   kind: keyof typeof TONES
   value: number | null
   simulated?: number | null
   approximateNote?: string | undefined
+  approximateDelta?: boolean
   compact?: boolean
 }): React.JSX.Element {
   const layout = compact ? 'num text-xs leading-4' : 'num font-semibold'
@@ -33,6 +35,7 @@ export function CharacterMetric({
           display="baseline"
           variant="table"
           approximate={approximateNote !== undefined}
+          approximateDelta={approximateDelta}
           description={approximateNote}
         />
         {(value === null || simulated === null || simulated === value) && (
