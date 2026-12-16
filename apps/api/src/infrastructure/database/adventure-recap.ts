@@ -4,6 +4,7 @@ import {
   readCharactersTimelineItemCounts,
   readCharactersTimelineItems,
   readItemDictionary,
+  readSeasonBackfillStates,
   readSeasons
 } from '@dfragon/database'
 import type { AdventureRecapRead } from '#application/adventure-guild/repository.js'
@@ -12,14 +13,14 @@ import {
   emptyRecapSummary,
   findActivitySeason,
   toActivitySeasons,
-  toRecapSummary,
-  toSeasonBackfillSpans
+  toRecapSeasonCoverage,
+  toRecapSummary
 } from '#domain/adventure-guild/index.js'
 import {
   ACQUISITION_CODES,
   CLEAR_CODES
 } from '@dfragon/server-core/domain/character-timeline/index.js'
-import { readSeasonBackfills } from './adventure-activity.js'
+import { startOfMinute } from 'date-fns'
 import { parseTimelineClearRow } from './timeline-rows.js'
 
 export async function readAdventureRecap(
@@ -50,15 +51,22 @@ export async function readAdventureRecap(
     return { characters, summary, backfills: new Map() }
   }
 
-  const spans = new Map(
-    [...toSeasonBackfillSpans(startedSeasons)].filter(
-      ([id, span]) =>
-        seasons.some((season) => season.id === id) &&
-        now.getTime() - span.startsAt.getTime() >= 60_000
-    )
+  const timelineNow = startOfMinute(now)
+  const syncStates = await client.timelineSyncState.findMany({
+    where: { OR: characters.map(({ serverId, characterId }) => ({ serverId, characterId })) },
+    select: { serverId: true, characterId: true, syncedFrom: true, syncedUntil: true }
+  })
+  // 완료 위치를 읽은 뒤 기록을 읽어 동기화와 백필이 막 저장한 구간도 함께 응답한다.
+  const coverage = await Promise.all(
+    seasons.map(async ({ id, startsAt, endsAt }) => {
+      const span = { startsAt, nextStartsAt: endsAt ?? undefined }
+      const states = await readSeasonBackfillStates(client, characters, id)
+      const progress = toRecapSeasonCoverage(span, characters, syncStates, states, timelineNow)
+
+      return [id, progress] as const
+    })
   )
-  // 완료 위치를 읽은 뒤 기록을 읽어 백필이 막 저장한 구간도 함께 응답한다.
-  const backfills = await readSeasonBackfills(client, characters, spans, now)
+  const backfills = new Map(coverage)
   const since = firstSeason.startsAt
   const until = lastSeason.endsAt ?? now
   const [events, items, counts] = await Promise.all([

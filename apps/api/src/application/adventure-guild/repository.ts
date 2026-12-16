@@ -3,13 +3,13 @@ import type {
   AdventureActivityOf,
   AdventureEquipment,
   RecapSummary,
+  RecapSeasonCoverage,
   AdventureSeasonDays,
   AdventureTimelinePage,
   AdventureTimelineQuery,
   AdventureWeeklyClears,
   StoredActivitySeason
 } from '#domain/adventure-guild/index.js'
-import type { SeasonBackfillProgress } from '#domain/character-timeline/index.js'
 import type { SeasonBackfillJob } from '@dfragon/server-core/domain/character-timeline/index.js'
 
 export type AdventureActivityRead = {
@@ -20,7 +20,7 @@ export type AdventureActivityRead = {
 export type AdventureRecapRead = {
   characters: readonly TimelineCharacter[]
   summary: RecapSummary
-  backfills: ReadonlyMap<number, SeasonBackfillProgress>
+  backfills: ReadonlyMap<number, RecapSeasonCoverage>
 }
 
 export type AdventureSeasonBackfillRead = {

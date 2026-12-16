@@ -148,7 +148,7 @@ async function readSeasonBackfillCharacters(
   })
 }
 
-export async function readSeasonBackfills(
+async function readSeasonBackfills(
   client: DatabaseClient,
   characters: readonly TimelineCharacter[],
   spans: ReadonlyMap<number, SeasonBackfillSpan>,

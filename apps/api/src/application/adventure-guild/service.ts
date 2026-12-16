@@ -97,7 +97,7 @@ export class AdventureGuildService {
       const progress = backfills.get(id)
       const { done, total } = progress ?? { done: 0, total: 0 }
       const running = runningSeasons.has(id)
-      const complete = characters.length > 0 && progress !== undefined && done === total && !running
+      const complete = progress?.covered === true && !running
 
       return { id, complete, backfill: { done, total, running } }
     })

@@ -9,6 +9,7 @@ import {
   toAcquisition,
   toCountedAcquisition
 } from './activity.js'
+import { TRANSCENDENCE_CODES, readTranscendenceDirection } from './season-equipment.js'
 
 const RECAP_CONTENTS = [
   { name: '베누스', kind: 'legion' },
@@ -26,7 +27,7 @@ export type RecapCharacter = TimelineCharacter & {
   fame: number | null
 }
 
-type RecapItem = TimelineCharacter & Omit<ActivityItem, 'data' | 'enhancements'> & { id: bigint }
+type RecapItem = TimelineCharacter & Omit<ActivityItem, 'enhancements'> & { id: bigint }
 type RecapClear = TimelineCharacter & TimelineClear
 
 type RecapRecords = {
@@ -160,6 +161,10 @@ export function toRecapSummary(
   }
 
   for (const row of records.items) {
+    if (TRANSCENDENCE_CODES.has(row.code) && readTranscendenceDirection(row.data) === 'out') {
+      continue
+    }
+
     const season = seasonOf(row.occurredAt)
     if (season === undefined) {
       continue

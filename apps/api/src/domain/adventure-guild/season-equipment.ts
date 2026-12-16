@@ -8,6 +8,8 @@ const SEASON_EQUIPMENT_LEVELS: ReadonlyMap<number, number> = new Map([
   [10, 115],
   [11, 115]
 ])
+export const TRANSCENDENCE_CODES: ReadonlySet<number> = new Set([516, 556])
+
 const transcendenceData = z.object({ adventureSafeMoveType: z.enum(['in', 'out']) })
 
 export type TranscendenceDirection = z.infer<typeof transcendenceData>['adventureSafeMoveType']
