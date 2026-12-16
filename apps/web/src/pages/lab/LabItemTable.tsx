@@ -1,9 +1,7 @@
 import {
   ItemIcon,
-  type ItemRarity,
   itemPartClasses,
   itemRarityOfGrade,
-  raritySolidOf,
   rarityTextClasses
 } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
@@ -120,31 +118,6 @@ export function LabItemTable({
   )
 }
 
-const ICON_SIZE_CLASSES = { md: 'size-game-icon', sm: 'size-[24px]' } as const
-
-function LabItemIcon({
-  item,
-  rarity,
-  size = 'md'
-}: {
-  item: LabItem
-  rarity: ItemRarity | null
-  size?: keyof typeof ICON_SIZE_CLASSES
-}): React.JSX.Element {
-  if (item.iconUrl === null) {
-    return <ItemIcon itemId={item.itemId} rarity={rarity} size={size} />
-  }
-
-  return (
-    <img
-      src={item.iconUrl}
-      alt=""
-      loading="lazy"
-      className={`${itemPartClasses.icon} ${ICON_SIZE_CLASSES[size]} ${raritySolidOf(rarity)}`}
-    />
-  )
-}
-
 function SamePerformanceItems({ others }: { others: readonly LabItem[] }): React.ReactNode {
   if (others.length === 0) {
     return null
@@ -159,7 +132,7 @@ function SamePerformanceItems({ others }: { others: readonly LabItem[] }): React
 
           return (
             <li key={other.itemName} className="col-span-3 grid grid-cols-subgrid items-center">
-              <LabItemIcon item={other} rarity={rarity} size="sm" />
+              <ItemIcon itemId={other.itemId} src={other.iconUrl} rarity={rarity} size="sm" />
               <span className={`truncate ${rarityTextClasses[rarity ?? 'unknown']}`}>
                 {other.itemName}
               </span>
@@ -187,7 +160,7 @@ function LabItemName({
   const nameClassName = rarityTextClasses[rarity ?? 'unknown']
   const name = (
     <div className="inline-flex max-w-full items-center gap-3 align-middle">
-      <LabItemIcon item={item} rarity={rarity} />
+      <ItemIcon itemId={item.itemId} src={item.iconUrl} rarity={rarity} />
       <span className={`min-w-0 truncate font-semibold ${nameClassName}`}>{item.itemName}</span>
     </div>
   )
