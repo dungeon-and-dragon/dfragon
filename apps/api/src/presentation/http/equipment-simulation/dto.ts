@@ -1,6 +1,7 @@
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { WEAPON_RELEASE_MAX } from '@dfragon/lib/equipment-variants'
 import { isOathSetOption } from '@dfragon/lib/oath-set-options'
+import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import { z } from 'zod'
 import type {
   EquipmentSimulationRequest,
@@ -157,6 +158,25 @@ function equipmentSimulationRequest(body: SimulationBody): EquipmentSimulationRe
     switchingEquipment,
     avatarPreset
   }
+}
+
+// 한 화면에서 점수 worker에 동시에 보내던 캐릭터 수를 넘기지 않는다.
+const orbBatch = z
+  .array(z.strictObject({ serverId: z.string(), characterId: z.string() }))
+  .min(1)
+  .max(6)
+
+export function parseOrbBatch(text: string) {
+  const characters = parseBody(text, orbBatch)
+  const identities = characters.map(({ serverId, characterId }) =>
+    parseCharacterIdentity(serverId, characterId)
+  )
+  const keys = new Set(identities.map(({ serverId, characterId }) => serverId + '/' + characterId))
+  if (keys.size !== identities.length) {
+    throw new EquipmentSimulationFailure('request')
+  }
+
+  return identities
 }
 
 export function parseSimulationRequest(text: string): EquipmentSimulationRequest {

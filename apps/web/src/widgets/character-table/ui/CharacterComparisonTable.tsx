@@ -14,7 +14,15 @@ type Row = {
   score: Metric
 }
 
-export function CharacterComparisonTable({ rows }: { rows: readonly Row[] }): React.JSX.Element {
+export function CharacterComparisonTable({
+  rows,
+  role
+}: {
+  rows: readonly Row[]
+  role: 'dealer' | 'buffer'
+}): React.JSX.Element {
+  const scoreKind = role === 'buffer' ? 'buff' : 'equipment'
+  const scoreLabel = role === 'buffer' ? '버프 점수' : '장비 점수'
   const [direction, setDirection] = useState<SortDirection>('descending')
   const missingFame = direction === 'ascending' ? Infinity : -Infinity
   const sortOrder = direction === 'ascending' ? 1 : -1
@@ -56,10 +64,10 @@ export function CharacterComparisonTable({ rows }: { rows: readonly Row[] }): Re
             className="table-num max-md:hidden"
           />
           <th scope="col" className="table-num max-md:hidden">
-            장비 점수
+            {scoreLabel}
           </th>
           <SortableHeading
-            label="명성, 장비 점수"
+            label={`명성, ${scoreLabel}`}
             direction={direction}
             sorted
             onSort={toggleFame}
@@ -73,7 +81,7 @@ export function CharacterComparisonTable({ rows }: { rows: readonly Row[] }): Re
             <CharacterMetric kind="fame" value={fame.baseline} simulated={fame.simulated} />
           )
           const scoreValue = (
-            <CharacterMetric kind="equipment" value={score.baseline} simulated={score.simulated} />
+            <CharacterMetric kind={scoreKind} value={score.baseline} simulated={score.simulated} />
           )
 
           return (
