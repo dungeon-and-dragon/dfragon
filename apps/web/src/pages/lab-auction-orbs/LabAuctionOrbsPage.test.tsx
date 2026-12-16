@@ -143,6 +143,8 @@ it.each([
   [100, 99, 200, 211, 'recommended'],
   [100, 101, 200, null, 'recommended'],
   [100, 100, 200, 200, 'same'],
+  [100, 100, 200, null, 'unknown'],
+  [100, 99, null, 211, 'unknown'],
   [100, null, 200, 200, 'unknown'],
   [null, null, null, 211, 'unknown']
 ] as const)(
