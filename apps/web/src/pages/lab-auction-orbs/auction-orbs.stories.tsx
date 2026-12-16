@@ -5,7 +5,7 @@ import { auctionHandlers } from './api/auction-orbs.handlers'
 import { LabAuctionOrbsScreen } from './LabAuctionOrbsScreen'
 
 const meta = {
-  title: 'Screens/실험실 경매 보주',
+  title: 'Screens/실험실 마부 현황',
   parameters: { layout: 'fullscreen', msw: auctionHandlers }
 } satisfies Meta
 export default meta
@@ -14,7 +14,7 @@ type Story = StoryObj<typeof meta>
 export const 비교: Story = {
   tags: ['ui-example-orb-comparison'],
   render: () => (
-    <StoryFrame>
+    <StoryFrame path="/lab/auction-orbs">
       <StoryScreen>
         <LabAuctionOrbsScreen initialAdventureName="모험단1" />
       </StoryScreen>
@@ -24,7 +24,7 @@ export const 비교: Story = {
 
 export const 검색전: Story = {
   render: () => (
-    <StoryFrame>
+    <StoryFrame path="/lab/auction-orbs">
       <StoryScreen>
         <LabAuctionOrbsScreen />
       </StoryScreen>

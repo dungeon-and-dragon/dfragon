@@ -35,8 +35,47 @@ pnpm --filter @dfragon/storybook ui:find --json
 - `direct`는 해당 story 파일이 직접 참조한 UI입니다. `indirect`는 호출을 따라간 간접 후보이며 조건에 따라 실제 화면에 나타나지 않을 수 있습니다.
 - 기본 출력은 종류별로 최대 3개 링크를 보여 줍니다. `--json`은 일치하는 모든 결과와 story ID를 반환합니다.
 
-[검색 도구](scripts/ui-catalog.mjs)에서 도메인 표현과 대표 예시의 제목, export 이름을 관리합니다.
-구현 경로와 사용처, 링크는 검색할 때 다시 계산합니다.
+대표 예시에는 `tags: ['ui-example-character-metrics']`처럼 용도별 별칭을 붙입니다.
+[검색 도구](scripts/ui-catalog.mjs)에서 공개 심벌의 용도와 별칭을 연결합니다.
+story 제목이나 export 이름을 바꿔도 같은 태그가 있으면 현재 링크를 찾습니다.
+
+## 웹 UI 변경 검토
+
+저장소 루트에서 실행합니다.
+첫 두 명령은 기준 브랜치를 생략하면 `origin/main`을 씁니다.
+작업 PR에서는 기준 브랜치 자리에 해당 PR의 최신 원격 base를 넣습니다.
+
+```sh
+pnpm --filter @dfragon/storybook ui:review origin/main
+pnpm --filter @dfragon/storybook ui:coverage origin/main
+pnpm --filter @dfragon/storybook ui:metrics
+```
+
+- `ui:review`는 웹과 보드에서 공통 조상 이후 추가하거나 고친 줄과 미추적 파일을 확인합니다.
+  직접 지정한 색, 글자 크기, 간격과 도메인 UI 중복 후보에 위치를 표시하고 관련 API와 비교 화면을 추천합니다.
+  표 열 폭, 차트 좌표, 기존 HTML 기록은 구분합니다.
+  경고는 작업을 차단하지 않습니다.
+  의미가 다른 수치, 크기와 맞물린 여백 등은 실제 사용처를 보고 판단합니다.
+- `ui:coverage`는 Git 기준 커밋과 현재 카탈로그를 비교합니다.
+  기준 소스를 임시로 읽을 때 Git과 tar를 사용합니다.
+  `@dfragon/ui`에는 `Components`의 직접 예시가 필요하고 웹 UI에는 직접 예시나 대표 화면을 연결합니다.
+  새 누락과 사라진 대표 연결은 실패로 보고하며 기존 누락은 차단하지 않습니다.
+- Storybook 테스트는 보드와 보조 파일이 웹 슬라이스의 공개 경로를 사용하는지 검사합니다.
+  API fixture와 MSW handler는 직접 가져올 수 있습니다.
+  동적으로 계산한 경로는 별도로 확인합니다.
+
+### 시안과 검색 지표
+
+`ui:metrics`는 `Boards/`의 story ID를 한 건씩 세어 JSON으로 출력합니다.
+기준 표본 50개의 ID와 일치하는 항목은 `previous`, 나머지는 `added`에 집계합니다.
+ID를 바꾸면 신규 항목으로 분류됩니다.
+`direct`는 React 직접 사용, `includingStatic`은 정적 변환까지 포함한 비율입니다.
+코드에서 분류하기 어려운 항목은 `review`에서 확인합니다.
+
+제품 UI를 재사용할 수 있는 보드에는 `ui-reusable`, 정적 형태만 탐색하는 보드에는 `ui-static` 태그를 붙입니다.
+태그가 없거나 둘 다 있으면 `unspecified`에 세고 재사용 가능 표본에서는 제외합니다.
+분모가 0이면 비율은 `null`입니다.
+`search`에는 한국어 검색 결과에 기대 심벌이 포함된 건수와 전체 건수, 실패 목록이 나옵니다.
 
 ## 코드 위치
 

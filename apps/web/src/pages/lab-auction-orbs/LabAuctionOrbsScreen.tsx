@@ -118,7 +118,7 @@ export function LabAuctionOrbsScreen({
 
   return (
     <div className="flex flex-col">
-      <h1 className="sr-only">경매 보주</h1>
+      <h1 className="sr-only">마부 현황</h1>
       <LabTabs />
       <div className="section flex flex-wrap items-center justify-between gap-3 px-4">
         <AdventureNameForm

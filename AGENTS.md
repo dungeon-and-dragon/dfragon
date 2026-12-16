@@ -55,6 +55,8 @@
 
 [웹 UI 검색](apps/storybook/README.md#웹-ui-검색)에서 `pnpm --filter @dfragon/storybook ui:find "모험단 캐릭터 표"`처럼 검색한다. 검색 결과에서 공개 import와 사용 예시, 제품 사용처, 대표 story를 확인한다. 간접 후보는 화면 상태에 따라 실제로 보이지 않을 수 있다.
 
+UI 변경을 검토할 때는 [웹 UI 변경 검토](apps/storybook/README.md#웹-ui-변경-검토)의 `ui:review`로 재사용 후보와 비교 화면을 찾고, `ui:coverage`로 새 공개 API와 대표 story의 연결을 확인한다.
+
 - 캐릭터 정보는 모험단 캐릭터 표, 명성, 장비 점수, 버프 점수, 장비 교체 비교표, 증감으로 찾는다.
 - 장비는 마법부여 부스탯, 주요 스탯, 아이템 아이콘, 등급으로 찾는다.
 - 경매 가격은 카드 최저가와 골드 숫자 포맷을 구분한다.

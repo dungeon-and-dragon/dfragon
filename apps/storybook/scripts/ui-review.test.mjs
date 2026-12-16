@@ -13,7 +13,10 @@ const PRICE_TARGET = /AuctionCardPrice.*0 골드.*가격없음/u
 const root = resolve(import.meta.dirname, '../../..')
 
 function change(path, source) {
-  return { path: 'apps/web/src/' + path, source, lines: new Set([1]), added: false }
+  const file = 'apps/web/src/' + path
+  const lines = new Set([1])
+
+  return { path: file, source, lines, added: false }
 }
 
 test('보주 표와 가격 포맷의 비교 대상, 추천 근거와 검사 결과를 변경별로 구분한다', () => {
