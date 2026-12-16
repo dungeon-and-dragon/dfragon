@@ -28,13 +28,9 @@ function Icon({ orb }: { orb: Orb }) {
   return <img src={orb.icon} alt="" width={28} height={28} className="shrink-0" />
 }
 
-function effectText({ orb, ready }: Comparison) {
+function effectText({ orb }: Comparison) {
   if (!orb.effect) {
     return '카드 정보 미확인'
-  }
-
-  if (!ready) {
-    return '지급 단계 미확인'
   }
 
   const { display, skillLevel } = orb.effect

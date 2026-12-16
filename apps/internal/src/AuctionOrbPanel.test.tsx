@@ -8,7 +8,7 @@ import { FakeOpsApi } from '#ops-testing/fake-ops-api'
 import { OpsApp } from './OpsApp'
 import { pageOf } from './pages'
 
-it('처음 등록한 보주의 카드에서 부위와 역할을 가져오고, 취소하면 저장한 지급 단계로 돌아간다', async () => {
+it('보주는 최대 단계로 저장하고 경매 종류 변경을 취소하면 원래 값으로 돌아간다', async () => {
   const api = new FakeOpsApi()
   const itemName = '제6사도 디레지에 카드'
   api.labItems = [
@@ -80,22 +80,23 @@ it('처음 등록한 보주의 카드에서 부위와 역할을 가져오고, �
         icon: null,
         id: 1,
         itemId: null,
-        sources: [
-          { content: 'diregie', kind: 'hard', stage: 'unknown', startsOn: null, endsOn: null }
-        ]
+        sources: [{ content: 'diregie', kind: 'hard', stage: 'max', startsOn: null, endsOn: null }]
       }
     ])
-    const stage = () =>
-      control<HTMLOptionElement>('option[value=max]').closest('select') as HTMLSelectElement
-    choose(stage(), 'max')
+    expect(container.textContent).not.toContain('지급 단계')
+    expect(container.textContent).toContain('아포칼립스')
+    const kind = () =>
+      control<HTMLOptionElement>('option[value=special]').closest('select') as HTMLSelectElement
+    choose(kind(), 'special')
     click('디레지에')
-    expect(stage().value).toBe('max')
+    expect(kind().value).toBe('special')
     click('취소')
     expect(container.textContent).not.toContain('저장했습니다.')
-    expect(stage().value).toBe('unknown')
-    choose(stage(), 'max')
+    expect(kind().value).toBe('hard')
+    choose(kind(), 'special')
     click('저장')
-    await waitForText('지급 단계 확정')
+    await waitForText('저장했습니다.')
+    expect(api.auctionOrbs[0].sources[0].kind).toBe('special')
     expect(api.auctionOrbs[0].sources[0].stage).toBe('max')
   } finally {
     act(() => root.unmount())

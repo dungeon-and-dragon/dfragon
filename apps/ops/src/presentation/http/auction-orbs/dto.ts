@@ -6,7 +6,10 @@ const source = z
   .strictObject({
     content: z.enum(['michaela', 'diregie', 'antienbi']),
     kind: z.enum(['normal', 'special', 'hard', 'event']),
-    stage: z.enum(['unknown', 'max']),
+    stage: z
+      .enum(['unknown', 'max'])
+      .default('max')
+      .transform(() => 'max' as const),
     startsOn: z.iso.date().nullable(),
     endsOn: z.iso.date().nullable()
   })

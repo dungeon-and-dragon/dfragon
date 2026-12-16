@@ -450,7 +450,7 @@ function auctionApi() {
       role: 'dealer',
       sources: [
         { content: 'diregie', kind: 'hard', stage: 'max', startsOn: null, endsOn: null },
-        { content: 'diregie', kind: 'special', stage: 'unknown', startsOn: null, endsOn: null },
+        { content: 'diregie', kind: 'special', stage: 'max', startsOn: null, endsOn: null },
         {
           content: 'michaela',
           kind: 'event',

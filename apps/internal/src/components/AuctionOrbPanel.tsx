@@ -22,7 +22,7 @@ import { IconInput, ICON_SIZE } from './lab-fields'
 
 type Content = OrbSource['content']
 type Kind = OrbSource['kind']
-const CONTENTS = { michaela: '미카엘라', diregie: '디레지에', antienbi: '안티엔바이' }
+const CONTENTS = { michaela: '미카엘라', diregie: '디레지에', antienbi: '아포칼립스' }
 const KINDS = { normal: '콘텐츠 일반', special: '콘텐츠 특별', hard: '하드', event: '하드 이벤트' }
 const OPTIONS: Record<Content, Kind[]> = {
   michaela: ['hard', 'normal', 'event'],
@@ -34,7 +34,7 @@ const LABEL = 'flex min-w-0 flex-col gap-2 text-xs text-fg-muted'
 function sourceFor(content: Content): OrbSource {
   const kind = OPTIONS[content][0]
 
-  return { content, kind, stage: 'unknown', startsOn: null, endsOn: null }
+  return { content, kind, stage: 'max', startsOn: null, endsOn: null }
 }
 
 function SourceRow({
@@ -54,10 +54,6 @@ function SourceRow({
     selectKind(event.target.value as Kind)
   }
 
-  function handleStage(event: React.ChangeEvent<HTMLSelectElement>) {
-    change({ ...row, stage: event.target.value as OrbSource['stage'] })
-  }
-
   function handleStart(event: React.ChangeEvent<HTMLInputElement>) {
     change({ ...row, startsOn: event.target.value })
   }
@@ -72,7 +68,7 @@ function SourceRow({
   }
 
   return (
-    <div className="grid grid-cols-2 items-end gap-3 border-t border-line py-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+    <div className="grid grid-cols-2 items-end gap-3 border-t border-line py-3 sm:grid-cols-[1fr_1fr_auto]">
       <label className={LABEL}>
         콘텐츠
         <select className={FIELD} value={row.content} onChange={handleContent}>
@@ -91,13 +87,6 @@ function SourceRow({
               {KINDS[kind]}
             </option>
           ))}
-        </select>
-      </label>
-      <label className={LABEL}>
-        지급 단계
-        <select className={FIELD} value={row.stage} onChange={handleStage}>
-          <option value="unknown">미확인</option>
-          <option value="max">최대</option>
         </select>
       </label>
       <Button type="button" size="sm" variant="ghost" onClick={remove}>
@@ -418,12 +407,6 @@ export function AuctionOrbPanel() {
               }
             }
             const active = !adding && selected?.id === orb.id
-            const unknown = orb.sources
-              .filter((row) => row.content === content)
-              .some((row) => row.stage === 'unknown')
-            const badge = unknown
-              ? 'text-fg-warning bg-warning-weak'
-              : 'text-fg-success bg-success-weak'
             const tone = active ? 'bg-surface border-l-2 border-l-signal' : ''
 
             return (
@@ -441,9 +424,6 @@ export function AuctionOrbPanel() {
                   <span className="block text-xs text-fg-muted">
                     {CATEGORY_NAMES[orb.slot]} / {ROLE_NAMES[orb.role]}
                   </span>
-                </span>
-                <span className={`badge ${badge}`}>
-                  {unknown ? '단계 미확인' : '지급 단계 확정'}
                 </span>
               </button>
             )

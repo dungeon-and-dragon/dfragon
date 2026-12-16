@@ -69,7 +69,7 @@ async function start(t: test.TestContext) {
   return { url, save }
 }
 
-test('경매 보주에 상시 경매와 두 이벤트 기간을 연결하고 지급 단계만 고쳐도 아이콘이 남는다', async (t) => {
+test('경매 보주에 상시 경매와 두 이벤트 기간을 연결하고 미확인 값으로 수정해도 최대 단계와 아이콘이 유지된다', async (t) => {
   const { url, save } = await start(t)
   const icon = 'iVBORw0KGgo='
   const first = { ...event, startsOn: '2026-11-12', endsOn: '2026-11-19' }
@@ -80,7 +80,7 @@ test('경매 보주에 상시 경매와 두 이벤트 기간을 연결하고 지
   assert.equal((await save({ ...draft, id: 1, sources: updated })).status, 200)
   const result = await fetch(url)
   assert.deepEqual(await result.json(), {
-    orbs: [{ ...draft, id: 1, sources: updated, icon: 'data:image/png;base64,' + icon }]
+    orbs: [{ ...draft, id: 1, sources, icon: 'data:image/png;base64,' + icon }]
   })
 })
 
