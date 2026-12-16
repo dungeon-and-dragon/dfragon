@@ -15,6 +15,10 @@ pnpm --filter @dfragon/storybook build
 
 `dev` 서버는 `http://localhost:6006/`에 뜹니다. toolbar의 색 모드로 `html`의 `data-color-mode`를 라이트와 다크로 바꿉니다. `build`는 typecheck 뒤 정적 Storybook을 `dist`에 만듭니다. `pnpm verify`는 이 앱의 `test`, `build`를 실행합니다.
 
+## 웹 UI 검색
+
+[웹 UI 카탈로그](../../AGENTS.md#웹-ui-카탈로그)에서 모험단 캐릭터 표, 마법부여 부스탯 등으로 검색하면 공개 import 경로와 사용 예시, 제품 코드, 로컬 story를 함께 확인할 수 있습니다.
+
 ## 코드 위치
 
 - `.storybook/`: Storybook 설정과 웹 화면과 같은 순서로 불러오는 전역 CSS를 둡니다.
