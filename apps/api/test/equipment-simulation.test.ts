@@ -4998,6 +4998,52 @@ test('경매 보주는 던전의 여러 경매를 합쳐 한 번씩 계산하고
   assert.deepEqual(specialBody.results, body.results)
 })
 
+test('경매 보주 단건과 일괄 비교는 정확한 점수와 구분해 교체 전후 근사값과 계산 방식을 보낸다', async (t) => {
+  const { details, path } = fixture('dealer-blade', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD
+  })
+  const engine = scoring(({ calculator, input }) => {
+    const result = engineResult(calculator, input)
+    const skipped = { kind: 'resolution', message: '장비 옵션 미확인' }
+    const approximation = {
+      score: null,
+      skipped,
+      approximate_score: 1741,
+      approximate_source: 'slot_contributions',
+      warning: '근사값'
+    }
+
+    return {
+      ...result,
+      ...approximation,
+      simulation: {
+        ...approximation,
+        approximate_score: 1802,
+        approximate_source: 'legacy_fusion_policy_a',
+        display: { buff30: null, buff50: null }
+      }
+    }
+  })
+  const origin = await listen(t, { details, labItems: orbLab('dealer'), ...engine.options })
+  const single = await fetch(origin + path + '/auction-orbs?content=diregie')
+  assert.equal(single.status, 200)
+  const comparison = await single.json()
+  assert.deepEqual(comparison.results[0].score, {
+    baseline: null,
+    simulated: null,
+    baselineApproximate: { value: 1741, source: 'slot_contributions' },
+    simulatedApproximate: { value: 1802, source: 'legacy_fusion_policy_a' }
+  })
+  const character = { serverId: 'siroco', characterId: path.split('/').at(-1) }
+  const batch = await fetch(origin + '/characters/auction-orbs?content=diregie', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([character])
+  })
+  assert.equal(batch.status, 200)
+  assert.deepEqual(await batch.json(), { comparisons: [{ ...character, comparison }] })
+})
+
 test('경매 보주는 효과가 같은 카드가 여러 개여도 연결한 카드의 최저가만 돌려준다', async (t) => {
   const cardRows = [
     { ...labRow('JACKET', 'dealer', '합성 상의 카드', 'lab-jacket-card'), unitPrice: 19_300_000 },
