@@ -259,7 +259,7 @@ function Preview() {
             onValueChange={changeContent}
           />
         </div>
-        <h1 className="sr-only">경매 보주</h1>
+        <h1 className="sr-only">마부 현황</h1>
         <AuctionOrbGrid>
           {groups[content].map((id) => {
             const item = orbs.find((entry) => entry.id === id)!
