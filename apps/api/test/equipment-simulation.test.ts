@@ -5039,10 +5039,14 @@ test('경매 보주는 효과가 같은 카드가 여러 개여도 연결한 카
   )
 })
 
-test('경매 보주 일괄 비교는 한 명의 조회가 실패해도 나머지 캐릭터의 결과를 반환한다', async (t) => {
+test('경매 보주 일괄 비교는 조회 실패와 시간 초과가 있어도 나머지 캐릭터의 결과를 반환한다', {
+  timeout: 5000
+}, async (t) => {
   const { details, path, fetches } = fixture('dealer-blade', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD
   })
+  const timeout = AbortSignal.timeout.bind(AbortSignal)
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => timeout(ms === 10_000 ? 500 : ms))
   const labItems = orbLab('dealer')
   const origin = await listen(t, {
     details: {
@@ -5050,6 +5054,14 @@ test('경매 보주 일괄 비교는 한 명의 조회가 실패해도 나머지
       fetchDetails: async (...args) => {
         if (args[0].characterId === 'missing') {
           throw new Error('조회 실패')
+        }
+
+        if (args[0].characterId === 'slow') {
+          const signal = args[1]
+
+          return new Promise<never>((_, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+          })
         }
 
         return details.fetchDetails(...args)
@@ -5060,6 +5072,7 @@ test('경매 보주 일괄 비교는 한 명의 조회가 실패해도 나머지
   })
   const character = { serverId: 'siroco', characterId: path.split('/').at(-1) }
   const missing = { serverId: 'siroco', characterId: 'missing' }
+  const slow = { serverId: 'siroco', characterId: 'slow' }
   const post = (characters: unknown[]) =>
     fetch(origin + '/characters/auction-orbs?content=diregie', {
       method: 'POST',
@@ -5079,7 +5092,7 @@ test('경매 보주 일괄 비교는 한 명의 조회가 실패해도 나머지
     assert.equal((await post(invalid)).status, 400)
   }
   assert.equal(fetches(), 0)
-  const response = await post([missing, character])
+  const response = await post([missing, character, slow])
   assert.equal(response.status, 200)
   const { comparisons } = await response.json()
   assert.equal(fetches(), 1)
@@ -5087,7 +5100,8 @@ test('경매 보주 일괄 비교는 한 명의 조회가 실패해도 나머지
   assert.equal(single.status, 200)
   assert.deepEqual(comparisons, [
     { ...missing, comparison: null },
-    { ...character, comparison: await single.json() }
+    { ...character, comparison: await single.json() },
+    { ...slow, comparison: null }
   ])
 })
 
