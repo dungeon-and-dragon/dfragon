@@ -23,7 +23,7 @@ it('명성 헤더를 누르면 현재 명성 순서가 바뀌고 값이 없는 �
   }))
 
   try {
-    await act(async () => root.render(<CharacterComparisonTable rows={rows} />))
+    await act(async () => root.render(<CharacterComparisonTable role="dealer" rows={rows} />))
     const heading = container.querySelector<HTMLButtonElement>('th[aria-sort] button')!
     const names = () =>
       [...container.querySelectorAll('tbody td:nth-child(2)')].map((cell) => cell.textContent)

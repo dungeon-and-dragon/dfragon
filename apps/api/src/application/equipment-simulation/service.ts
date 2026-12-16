@@ -240,6 +240,7 @@ export class EquipmentSimulationService {
       fetchedAt
     } = await this.loadScoreSource(identity, signal)
     const role = characterRole === 'synergy' ? 'dealer' : characterRole
+    const calculator = cardScoreCalculator(characterRole)
     const worn = records(payloads.equipment.equipment)
     const base = toScoreEngineInput(payloads, items)
     const results = []
@@ -259,7 +260,7 @@ export class EquipmentSimulationService {
       signal.throwIfAborted()
       const [fameResult, scoreResult] = await Promise.allSettled([
         this.fameOf(identity, input, cardNames, signal),
-        this.calculateScore(input, 'equipment', signal)
+        this.calculateScore(input, calculator, signal)
       ])
       signal.throwIfAborted()
       const fame = fameResult.status === 'fulfilled' ? fameResult.value : noFame

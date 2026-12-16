@@ -8,10 +8,14 @@ import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.j
 import { respondUnlessDisconnected } from '#presentation/http/disconnected-request.js'
 import {
   type EquipmentSimulationResponse,
+  parseOrbBatch,
   parseSimulationRequest,
   SIMULATION_BODY_LIMIT_BYTES
 } from './dto.js'
 import { equipmentSimulationFailureResponse } from './failures.js'
+
+// 웹 요청이 끝나기 전에 계산을 마친 캐릭터부터 반환한다.
+const ORB_BATCH_TIMEOUT_MS = 10_000
 
 const limitBody = bodyLimit({
   maxSize: SIMULATION_BODY_LIMIT_BYTES,
@@ -32,27 +36,38 @@ export class EquipmentSimulationController {
 
     routes.get('/:serverId/:characterId/auction-orbs', (c) => {
       const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
-      const content = c.req.query('content')
-      const kind = c.req.query('kind')
-      if (!content || kind === '') {
-        throw new EquipmentSimulationFailure('request')
-      }
 
       return respondUnlessDisconnected(c, async (signal) => {
-        const catalog = await this.lab.auctionOrbs(signal)
-        const orbs = catalog.filter(
-          (orb) =>
-            orb.entry &&
-            orb.sources.some(
-              (source) => source.content === content && (kind === undefined || source.kind === kind)
-            )
-        )
-        if (orbs.length === 0) {
-          throw new EquipmentSimulationFailure('request')
-        }
+        const orbs = await this.contentOrbs(c.req.query('content'), c.req.query('kind'), signal)
         const comparison = await this.service.compareOrbs(identity, orbs, signal)
 
         return c.json(comparison)
+      })
+    })
+
+    routes.post('/auction-orbs', limitBody, async (c) => {
+      const identities = parseOrbBatch(await c.req.text())
+
+      return respondUnlessDisconnected(c, async (signal) => {
+        const orbs = await this.contentOrbs(c.req.query('content'), undefined, signal)
+        signal.throwIfAborted()
+        const deadline = AbortSignal.timeout(ORB_BATCH_TIMEOUT_MS)
+        const batchSignal = AbortSignal.any([signal, deadline])
+        const expired = new Promise<null>((resolve) => {
+          batchSignal.addEventListener('abort', () => resolve(null), { once: true })
+        })
+        const results = await Promise.allSettled(
+          identities.map((identity) =>
+            Promise.race([this.service.compareOrbs(identity, orbs, batchSignal), expired])
+          )
+        )
+        signal.throwIfAborted()
+        const comparisons = results.map((result, index) => ({
+          ...identities[index],
+          comparison: result.status === 'fulfilled' ? result.value : null
+        }))
+
+        return c.json({ comparisons })
       })
     })
 
@@ -72,5 +87,28 @@ export class EquipmentSimulationController {
     })
 
     return routes
+  }
+
+  private async contentOrbs(
+    content: string | undefined,
+    kind: string | undefined,
+    signal: AbortSignal
+  ) {
+    if (!content || kind === '') {
+      throw new EquipmentSimulationFailure('request')
+    }
+    const catalog = await this.lab.auctionOrbs(signal)
+    const orbs = catalog.filter(
+      (orb) =>
+        orb.entry &&
+        orb.sources.some(
+          (source) => source.content === content && (kind === undefined || source.kind === kind)
+        )
+    )
+    if (orbs.length === 0) {
+      throw new EquipmentSimulationFailure('request')
+    }
+
+    return orbs
   }
 }

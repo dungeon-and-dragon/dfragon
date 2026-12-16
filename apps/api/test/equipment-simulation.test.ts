@@ -5039,7 +5039,73 @@ test('경매 보주는 효과가 같은 카드가 여러 개여도 연결한 카
   )
 })
 
-test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 장비 점수로 계산한다', async (t) => {
+test('경매 보주 일괄 비교는 조회 실패와 시간 초과가 있어도 나머지 캐릭터의 결과를 반환한다', {
+  timeout: 5000
+}, async (t) => {
+  const { details, path, fetches } = fixture('dealer-blade', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD
+  })
+  const timeout = AbortSignal.timeout.bind(AbortSignal)
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => timeout(ms === 10_000 ? 500 : ms))
+  const labItems = orbLab('dealer')
+  const origin = await listen(t, {
+    details: {
+      ...details,
+      fetchDetails: async (...args) => {
+        if (args[0].characterId === 'missing') {
+          throw new Error('조회 실패')
+        }
+
+        if (args[0].characterId === 'slow') {
+          const signal = args[1]
+
+          return new Promise<never>((_, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+          })
+        }
+
+        return details.fetchDetails(...args)
+      }
+    },
+    labItems,
+    ...scoring().options
+  })
+  const character = { serverId: 'siroco', characterId: path.split('/').at(-1) }
+  const missing = { serverId: 'siroco', characterId: 'missing' }
+  const slow = { serverId: 'siroco', characterId: 'slow' }
+  const post = (characters: unknown[]) =>
+    fetch(origin + '/characters/auction-orbs?content=diregie', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(characters)
+    })
+  const oversized = Array.from({ length: 7 }, (_, index) => ({
+    ...character,
+    characterId: String(index)
+  }))
+  for (const invalid of [
+    [],
+    oversized,
+    [character, character],
+    [character, { ...missing, serverId: 'invalid' }]
+  ]) {
+    assert.equal((await post(invalid)).status, 400)
+  }
+  assert.equal(fetches(), 0)
+  const response = await post([missing, character, slow])
+  assert.equal(response.status, 200)
+  const { comparisons } = await response.json()
+  assert.equal(fetches(), 1)
+  const single = await fetch(origin + path + '/auction-orbs?content=diregie')
+  assert.equal(single.status, 200)
+  assert.deepEqual(comparisons, [
+    { ...missing, comparison: null },
+    { ...character, comparison: await single.json() },
+    { ...slow, comparison: null }
+  ])
+})
+
+test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 버프 점수로 계산한다', async (t) => {
   const { details, path, original } = fixture('buffer-muse', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD
   })
@@ -5052,7 +5118,8 @@ test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 장비 점
   const worn = itemOf(original.equipment.equipment as unknown[], 'JACKET')
   assert.equal(body.role, 'buffer')
   assert.deepEqual(body.results[0].current, worn.enchant ?? null)
-  assert.equal(engine.requests[0]?.calculator, 'equipment')
+  assert.equal(engine.requests[0]?.calculator, 'buff')
+  assert.deepEqual(body.results[0].score, { baseline: 1741, simulated: 1802 })
   assert.deepEqual(engine.requests[0]?.input.simulation?.equipment, [
     {
       ...worn,
@@ -5066,39 +5133,34 @@ test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 장비 점
   ])
 })
 
-test('경매 보주 장비 점수는 같은 카드를 고른 실제 시뮬레이터의 전후 점수와 일치한다', {
-  skip: !REAL_ENGINE_PACKAGE,
-  timeout: 60000
-}, async (t) => {
-  const { details, path, original } = fixture('dealer-blade', undefined, {
-    'lab-jacket-card': LAB_JACKET_CARD
+for (const [role, character, calculator, label] of [
+  ['dealer', 'dealer-blade', 'equipment', '장비 점수'],
+  ['buffer', 'buffer-muse', 'buff', '버프 점수']
+] as const) {
+  test(`경매 보주 ${label}는 같은 카드를 고른 실제 시뮬레이터의 전후 점수와 일치한다`, {
+    skip: !REAL_ENGINE_PACKAGE,
+    timeout: 60000
+  }, async (t) => {
+    const { details, path, original } = fixture(character, undefined, {
+      'lab-jacket-card': LAB_JACKET_CARD
+    })
+    const labItems = orbLab(role)
+    const origin = await listen(t, { details, labItems, scoreLibraryPath: REAL_SCORE_LIBRARY_PATH })
+    const enchantId = await labEnchantId(origin, 'JACKET', role)
+    const equipment = [
+      itemChange(original.equipment.equipment as unknown[], 'JACKET', { enchantId })
+    ]
+    const { body } = await simulate(origin, path, { equipment })
+    assert.equal(body.baseline.calculator, calculator)
+    assert.equal(body.simulated.calculator, calculator)
+    assert.equal(typeof body.baseline.value, 'number')
+    assert.equal(typeof body.simulated.value, 'number')
+    const comparison = await fetch(origin + path + '/auction-orbs?content=diregie&kind=hard')
+    const { results } = await comparison.json()
+    assert.deepEqual(results[0].score, {
+      baseline: body.baseline.value,
+      simulated: body.simulated.value
+    })
+    assert.deepEqual(results[0].fame, body.fame)
   })
-  const labItems = orbLab('dealer')
-  const origin = await listen(t, { details, labItems, scoreLibraryPath: REAL_SCORE_LIBRARY_PATH })
-  const enchantId = await labEnchantId(origin, 'JACKET', 'dealer')
-  const equipment = [itemChange(original.equipment.equipment as unknown[], 'JACKET', { enchantId })]
-  const { body } = await simulate(origin, path, { equipment })
-  assert.equal(typeof body.simulated.value, 'number')
-  const comparison = await fetch(origin + path + '/auction-orbs?content=diregie&kind=hard')
-  const { results } = await comparison.json()
-  assert.deepEqual(results[0].score, {
-    baseline: body.baseline.value,
-    simulated: body.simulated.value
-  })
-  assert.deepEqual(results[0].fame, body.fame)
-})
-
-test('실제 엔진으로 버퍼의 장비 점수도 경매 보주 교체 전과 후에 계산한다', {
-  skip: !REAL_ENGINE_PACKAGE,
-  timeout: 60000
-}, async (t) => {
-  const { details, path } = fixture('buffer-muse', undefined, {
-    'lab-jacket-card': LAB_JACKET_CARD
-  })
-  const labItems = orbLab('buffer')
-  const origin = await listen(t, { details, labItems, scoreLibraryPath: REAL_SCORE_LIBRARY_PATH })
-  const response = await fetch(origin + path + '/auction-orbs?content=diregie&kind=hard')
-  const { results } = await response.json()
-  assert.equal(typeof results[0].score.baseline, 'number')
-  assert.equal(typeof results[0].score.simulated, 'number')
-})
+}
