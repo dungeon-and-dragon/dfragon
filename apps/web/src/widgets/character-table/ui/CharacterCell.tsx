@@ -22,35 +22,53 @@ export function CharacterCell({
   adventureName = null,
   afterJob,
   narrowStats,
+  portrait,
+  stackOnCompact,
   characterPage = 'detail'
 }: {
   character: CharacterCellCharacter
   adventureName?: string | null
   afterJob?: ReactNode
   narrowStats?: ReactNode
+  portrait?: ReactNode
+  stackOnCompact?: boolean
   characterPage?: CharacterPage
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
   const showsLevel = character.level != null && !isMaxLevel(character.level)
   const image = characterImageUrl(character)
+  const portraitFrame = (
+    <span className="portrait portrait-sm">{portrait ?? <Portrait src={image} />}</span>
+  )
+  const portraitGap = stackOnCompact ? 'max-md:gap-2' : ''
+  const stack = stackOnCompact
+    ? 'max-md:flex-wrap max-md:gap-y-0'
+    : 'sm:max-md:flex-wrap sm:max-md:gap-y-0'
+  const lineBreak = stackOnCompact
+    ? 'max-md:block max-md:basis-full'
+    : 'sm:max-md:block sm:max-md:basis-full'
+  const details = stackOnCompact
+    ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0'
+    : 'sm:max-md:max-w-full'
+  const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : 'sm:max-md:shrink-0'
 
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <PortraitPreview src={image}>
-        <span className="portrait portrait-sm">
-          <Portrait src={image} />
-        </span>
-      </PortraitPreview>
+    <div className={`flex min-w-0 items-center gap-3 ${portraitGap}`}>
+      {portrait == null ? (
+        <PortraitPreview src={image}>{portraitFrame}</PortraitPreview>
+      ) : (
+        portraitFrame
+      )}
       <span className="flex min-w-0 flex-col">
-        {/* 600~899px에서는 칸이 좁아 서버를 윗줄에 두고 이름과 직업을 아랫줄로 내린다. */}
-        <span className="flex min-w-0 items-center gap-2 sm:max-md:flex-wrap sm:max-md:gap-y-0">
+        {/* 칸이 좁으면 서버를 윗줄에 두고 이름과 직업을 아랫줄로 내린다. */}
+        <span className={`flex min-w-0 items-center gap-2 ${stack}`}>
           <ServerBadge serverId={character.serverId} />
-          <span aria-hidden="true" className="hidden sm:max-md:block sm:max-md:basis-full" />
-          <span className="flex min-w-0 items-center gap-2 sm:max-md:max-w-full">
+          <span aria-hidden="true" className={`hidden ${lineBreak}`} />
+          <span className={`flex min-w-0 items-center gap-2 ${details}`}>
             <Link
               to={CHARACTER_PAGE_PATHS[characterPage]}
               params={{ serverId: character.serverId, characterId: character.characterId }}
-              className="link min-w-0 truncate text-sm font-semibold text-fg sm:max-md:shrink-0"
+              className={`link min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`}
             >
               {character.characterName}
             </Link>

@@ -1,12 +1,8 @@
 export { CharacterCell } from './ui/CharacterCell'
-export {
-  CharacterTable,
-  FAME_COLUMN,
-  NarrowStats,
-  RANK_COLUMN,
-  SCORE_COLUMN,
-  SkeletonRow
-} from './ui/CharacterTable'
+export { CharacterComparisonTable } from './ui/CharacterComparisonTable'
+export { CharacterMetric } from './ui/CharacterMetric'
+export { CharacterTable, NarrowStats, SkeletonRow } from './ui/CharacterTable'
+export { FAME_COLUMN, RANK_COLUMN, SCORE_COLUMN } from './ui/table-columns'
 export type {
   Affiliation,
   CharacterTableAction,

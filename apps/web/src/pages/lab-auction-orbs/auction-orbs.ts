@@ -32,7 +32,8 @@ const orbSchema = z.object({
   role,
   icon: z.string().nullable(),
   sources: z.array(source),
-  effect: effect.nullable()
+  effect: effect.nullable(),
+  unitPrice: z.number().int().positive().nullable().default(null)
 })
 const catalog = z.object({ orbs: z.array(orbSchema) })
 const metric = z.object({ baseline: z.number().nullable(), simulated: z.number().nullable() })

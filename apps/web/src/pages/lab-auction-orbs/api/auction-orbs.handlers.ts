@@ -23,6 +23,7 @@ export const storyOrbs: Orb[] = [
     role: 'dealer',
     icon: './boards/auction2697/diregie.png',
     sources: [hard, special, { content: 'michaela', kind: 'event' }],
+    unitPrice: 19_300_000,
     effect: { id: 'necklace', display: necklace, skillLevel: null }
   },
   {
@@ -32,6 +33,7 @@ export const storyOrbs: Orb[] = [
     role: 'buffer',
     icon: './boards/auction2697/blood.png',
     sources: [hard, special],
+    unitPrice: 16_400_000,
     effect: { id: 'buffer', display: [{ name: '올스탯', value: 120 }], skillLevel: 1 }
   },
   {
@@ -41,6 +43,7 @@ export const storyOrbs: Orb[] = [
     role: 'dealer',
     icon: './boards/auction2697/mahnabal.png',
     sources: [hard],
+    unitPrice: 7_000_000,
     effect: {
       id: 'earring',
       display: [
@@ -57,6 +60,7 @@ export const storyOrbs: Orb[] = [
     role: 'buffer',
     icon: './boards/auction2697/largo.png',
     sources: [hard],
+    unitPrice: 10_500_000,
     effect: { id: 'largo', display: [{ name: '올스탯', value: 250 }], skillLevel: null }
   },
   {
@@ -66,6 +70,7 @@ export const storyOrbs: Orb[] = [
     role: 'dealer',
     icon: './boards/auction2697/pictum.png',
     sources: [antienbiNormal],
+    unitPrice: 2_500_000,
     effect: {
       id: 'pictum',
       display: [
@@ -83,6 +88,7 @@ export const storyOrbs: Orb[] = [
     role: 'buffer',
     icon: './boards/auction2697/bliss.png',
     sources: [antienbiNormal],
+    unitPrice: 1_000_000,
     effect: { id: 'bliss', display: [{ name: '올스탯', value: 125 }], skillLevel: 4 }
   },
   {
@@ -92,6 +98,7 @@ export const storyOrbs: Orb[] = [
     role: 'buffer',
     icon: './boards/auction2697/ika.png',
     sources: [antienbiNormal],
+    unitPrice: 19_300_000,
     effect: { id: 'ika', display: [{ name: '올스탯', value: 200 }], skillLevel: null }
   },
   {
@@ -101,6 +108,7 @@ export const storyOrbs: Orb[] = [
     role: 'dealer',
     icon: './boards/auction2697/lopez.png',
     sources: [antienbiSpecial],
+    unitPrice: 145_888_888,
     effect: {
       id: 'lopez',
       display: [
@@ -118,6 +126,7 @@ export const storyOrbs: Orb[] = [
     role: 'buffer',
     icon: './boards/auction2697/sokors.png',
     sources: [antienbiSpecial],
+    unitPrice: 70_000_000,
     effect: { id: 'sokors', display: [{ name: '올스탯', value: 210 }], skillLevel: null }
   }
 ]

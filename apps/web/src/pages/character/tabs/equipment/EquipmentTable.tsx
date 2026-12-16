@@ -1,6 +1,6 @@
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
-  type EnchantOption,
+  EnchantLines,
   type EquipmentReinforce,
   type EquipmentRow,
   type EquipmentView,
@@ -71,28 +71,11 @@ function EquipmentItemRow({ item }: { item: EquipmentRow }): React.JSX.Element {
       <td className="whitespace-nowrap">
         <Reinforce reinforce={item.reinforce} refine={item.refine} />
       </td>
-      <td className="text-xs text-game-enchant">
-        <Enchants options={item.enchants} />
+      <td>
+        <EnchantLines options={item.enchants} hideMinorOnMobile />
       </td>
     </tr>
   )
-}
-
-function Enchants({ options }: { options: EnchantOption[] }): React.JSX.Element {
-  const important = joinLabels(options.filter(({ emphasized }) => emphasized))
-  const minor = joinLabels(options.filter(({ emphasized }) => !emphasized))
-
-  return (
-    <>
-      {important !== '' && <span className="block">{important}</span>}
-      {/* 600px 미만에서는 강조한 옵션만 보인다. */}
-      {minor !== '' && <span className="block text-2xs text-fg-muted max-sm:hidden">{minor}</span>}
-    </>
-  )
-}
-
-function joinLabels(options: EnchantOption[]): string {
-  return options.map(({ label }) => label).join(', ')
 }
 
 function ExtraRow({ slotName, item }: { slotName: string; item: ItemView }): React.JSX.Element {

@@ -701,8 +701,17 @@ export class LabItemService {
       const effect = option
         ? { id: option.id, display: option.display, skillLevel: option.skillLevel }
         : null
+      const card = linked.find(
+        ({ itemName, category, role, cost, unitPrice }) =>
+          itemName === orb.cardName &&
+          category === orb.slot &&
+          role === orb.role &&
+          cost === null &&
+          unitPrice !== null
+      )
+      const unitPrice = card?.unitPrice ?? null
 
-      return { ...orb, entry, effect }
+      return { ...orb, entry, effect, unitPrice }
     })
   }
 

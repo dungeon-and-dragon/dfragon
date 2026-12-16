@@ -24,14 +24,15 @@ export class LabItemController {
     routes.get('/auction-orbs', (c) =>
       respondUnlessDisconnected(c, async (signal) => {
         const catalog = await this.service.auctionOrbs(signal)
-        const orbs = catalog.map(({ id, name, icon, slot, role, sources, effect }) => ({
+        const orbs = catalog.map(({ id, name, icon, slot, role, sources, effect, unitPrice }) => ({
           id,
           name,
           icon,
           slot,
           role,
           sources,
-          effect
+          effect,
+          unitPrice
         }))
 
         return c.json({ orbs })

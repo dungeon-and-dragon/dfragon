@@ -15,5 +15,5 @@
     "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", ".storybook"]
+  "include": ["src", ".storybook", "../web/src/app/react-css-variables.d.ts"]
 }
