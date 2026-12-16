@@ -533,7 +533,7 @@ it('엔진이 지원하지 않는 변경은 바꾼 뒤 점수와 차이를 비�
   )
 })
 
-it('근사값은 ≈를 붙이고 점선 밑줄로 보이며 차이에도 ≈를 붙인다', async () => {
+it('근사값과 근사값에서 계산한 차이를 점선 밑줄로 표시한다', async () => {
   const skipped = { kind: 'input_gate', message: 'gate' }
   const approximate = { value: BASELINE + 500, source: 'input_gate_diagnostic', warning: 'w' }
   await render(characterDetailFixture('dealer'), () =>
@@ -546,10 +546,13 @@ it('근사값은 ≈를 붙이고 점선 밑줄로 보이며 차이에도 ≈를
 
   await waitForScores([
     ['현재', '1,000,000'],
-    ['변경 후', '≈1,000,500'],
-    ['차이', '≈+500']
+    ['변경 후', '1,000,500'],
+    ['차이', '+500']
   ])
+  expect(scoreValue('현재').className).not.toContain('border-dotted')
   expect(scoreValue('변경 후').className).toContain('border-dotted')
+  expect(scoreValue('차이').className).toContain('border-dotted')
+  expect(scoreValue('차이').getAttribute('title')).toBe('근사값')
 })
 
 it.each([

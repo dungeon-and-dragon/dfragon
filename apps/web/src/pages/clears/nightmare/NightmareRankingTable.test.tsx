@@ -38,6 +38,7 @@ it('악몽 랭킹에서 명성 0과 누락을 구분하고 근사 버프 점수�
   expect([...fame].map((cell) => cell.textContent)).toEqual(['0', '-'])
   expect(container.querySelector('.text-score-dealer')?.textContent).toBe('1,200,000')
   const approximate = container.querySelector('.text-score-buffer')
-  expect(approximate?.textContent).toBe('≈321,000')
+  expect(approximate?.textContent).toBe('321,000')
+  expect(approximate?.classList.contains('border-dotted')).toBe(true)
   expect(approximate?.getAttribute('title')).toContain('입력값 차이를 무시하고 계산한 값')
 })

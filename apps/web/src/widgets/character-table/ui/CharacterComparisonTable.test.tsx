@@ -56,7 +56,8 @@ it('모험단 표의 근사 버프 점수는 색과 설명을 표시하고 누�
     </>
   )
   const approximate = container.querySelector('.text-score-buffer')
-  expect(approximate?.textContent).toBe('≈321,000')
+  expect(approximate?.textContent).toBe('321,000')
+  expect(approximate?.classList.contains('border-dotted')).toBe(true)
   expect(approximate?.getAttribute('title')).toContain('근사값.')
   expect(container.querySelector('.text-fg-subtle')?.textContent).toBe('-')
 })

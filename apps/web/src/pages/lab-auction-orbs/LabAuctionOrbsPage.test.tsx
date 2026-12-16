@@ -88,7 +88,10 @@ it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천
   expect(first?.querySelector('.text-score-dealer')?.textContent).toBe('1,388,832+4,100')
   expect(container.querySelector('thead')?.textContent).toContain('명성, 장비 점수')
   const second = container.querySelector('tbody tr:nth-child(2) .text-score-dealer')
-  expect(second?.textContent).toBe('≈1,388,219≈+8,200')
+  expect(second?.textContent).toBe('1,388,219+8,200')
+  expect([...second!.querySelectorAll('.border-dotted')].map((value) => value.textContent)).toEqual(
+    ['1,388,219', '+8,200']
+  )
   expect(second?.querySelector('[title]')?.getAttribute('title')).toContain('이전 시즌 융합석')
   expect(container.querySelector('tbody')?.textContent).toContain('미부여')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터5')
@@ -357,7 +360,9 @@ it('교체 후에만 근사값이 있으면 증감에만 근사 표시를 붙이
   await search()
   await waitFor('확인 필요 1')
   await choose('확인 필요 1')
-  expect(container.querySelector('tbody .text-score-dealer')?.textContent).toBe('1,000≈+500')
+  const score = container.querySelector('tbody .text-score-dealer')
+  expect(score?.textContent).toBe('1,000+500')
+  expect(score?.querySelector('.border-dotted')?.textContent).toBe('+500')
 })
 
 it('모험단에 역할이 없어도 비교 응답이 버퍼면 현재 마법부여의 올스탯을 강조한다', async () => {
