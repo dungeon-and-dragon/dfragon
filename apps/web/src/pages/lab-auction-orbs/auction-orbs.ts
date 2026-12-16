@@ -10,7 +10,7 @@ import { useLoadedResult } from '#shared/lib/useLoadedResult'
 export const CONTENTS = [
   { value: 'michaela', label: '미카엘라' },
   { value: 'diregie', label: '디레지에' },
-  { value: 'antienbi', label: '안티엔바이' }
+  { value: 'antienbi', label: '아포칼립스' }
 ] as const
 export const KINDS = [
   { value: 'hard', label: '하드' },
@@ -25,8 +25,7 @@ const amount = z.union([z.number(), z.string()])
 const stat = z.object({ name: z.string(), value: amount })
 const source = z.object({
   content: z.enum(['michaela', 'diregie', 'antienbi']),
-  kind: z.enum(['hard', 'normal', 'special', 'event']),
-  stage: z.enum(['unknown', 'max'])
+  kind: z.enum(['hard', 'normal', 'special', 'event'])
 })
 const effect = z.object({
   id: z.string(),
@@ -76,16 +75,21 @@ export function available(orb: Orb, content: Content, kind: Kind) {
   return orb.sources.find((item) => item.content === content && item.kind === kind)
 }
 
-export function confirmed(orb: Orb, content: Content, kind: Kind) {
-  return orb.effect !== null && available(orb, content, kind)?.stage === 'max'
-}
-
 export function categoryOf(change: Change | undefined): Category {
-  if (!change || change.score.baseline === null || change.score.simulated === null) {
+  if (!change) {
     return 'unknown'
   }
 
-  if (change.score.simulated > change.score.baseline) {
+  const { fame, score } = change
+  if (fame.baseline !== null && fame.simulated !== null && fame.simulated > fame.baseline) {
+    return 'recommended'
+  }
+
+  if (score.baseline === null || score.simulated === null) {
+    return 'unknown'
+  }
+
+  if (score.simulated > score.baseline) {
     return 'recommended'
   }
 
@@ -135,7 +139,7 @@ export function useComparisons(
   kind: Kind
 ) {
   const [run] = useState(characterQueue)
-  const known = orbs.filter((orb) => confirmed(orb, content, kind))
+  const known = orbs.filter((orb) => orb.effect !== null)
   const effects = known.map((orb) => [orb.id, orb.effect?.id])
   const queries = characters.map((character) => {
     const enabled = known.some(
@@ -167,7 +171,7 @@ export function useComparisons(
   const results = useQueries({ queries })
 
   return orbs.map((orb) => {
-    const ready = confirmed(orb, content, kind)
+    const ready = orb.effect !== null
     const rows = characters.flatMap((character, index) => {
       const query = results[index]
       const data = query.isError ? undefined : query.data

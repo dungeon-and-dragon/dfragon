@@ -279,7 +279,7 @@ export const AUCTION_KINDS = ['normal', 'special', 'hard', 'event'] as const
 const sourceSchema = z.object({
   content: z.enum(ORB_CONTENTS),
   kind: z.enum(AUCTION_KINDS),
-  stage: z.enum(['unknown', 'max']),
+  stage: z.enum(['unknown', 'max']).transform(() => 'max' as const),
   startsOn: z.iso.date().nullable(),
   endsOn: z.iso.date().nullable()
 })
