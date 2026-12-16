@@ -132,50 +132,53 @@ export const storyOrbs: Orb[] = [
 ]
 
 export const catalogUrl = API_BASE_URL + '/lab/auction-orbs'
-export const compareUrl = API_BASE_URL + '/characters/:serverId/:characterId/auction-orbs'
+export const compareUrl = API_BASE_URL + '/characters/auction-orbs'
 export const auctionHandlers = [
   http.get(catalogUrl, () => HttpResponse.json({ orbs: storyOrbs })),
   http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
     HttpResponse.json({ adventureName: '모험단1', characters })
   ),
-  http.get(compareUrl, ({ params, request }) => {
-    const { searchParams } = new URL(request.url)
-    const content = searchParams.get('content')
-    const kind = searchParams.get('kind')
-    const index = characters.findIndex((character) => character.characterId === params.characterId)
-    const { role, fame } = characters[index]
-    const results = storyOrbs
-      .filter(
-        (orb) =>
-          orb.role === role &&
-          orb.effect &&
-          orb.sources.some(
-            (source) => source.content === content && (kind === null || source.kind === kind)
-          )
+  http.post(compareUrl, async ({ request }) => {
+    const content = new URL(request.url).searchParams.get('content')
+    const identities = (await request.json()) as { serverId: string; characterId: string }[]
+    const comparisons = identities.map(({ serverId, characterId }) => {
+      const index = characters.findIndex(
+        (character) => character.characterId === characterId && character.serverId === serverId
       )
-      .map((orb) => {
-        const baseline = 1388832 - index * 613
-        const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null
-        const delta = orb.slot === 'EARRING' ? 0 : added
-        const simulated = delta !== null ? baseline + delta : null
-        const status = [
-          { name: '모든 속성 강화', value: 35 },
-          { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
-        ]
-        const current = index === 2 ? null : { status }
-        const fameGain = orb.slot === 'EARRING' ? 0 : [11, 0, 221, 11, 11, 0, 0][index]
-        const nextFame = (fame ?? 0) + fameGain
+      const { role, fame } = characters[index]
+      const results = storyOrbs
+        .filter(
+          (orb) =>
+            orb.role === role &&
+            orb.effect &&
+            orb.sources.some((source) => source.content === content)
+        )
+        .map((orb) => {
+          const baseline = 1388832 - index * 613
+          const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null
+          const delta = orb.slot === 'EARRING' ? 0 : added
+          const simulated = delta !== null ? baseline + delta : null
+          const status = [
+            { name: '모든 속성 강화', value: 35 },
+            { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
+          ]
+          const current = index === 2 ? null : { status }
+          const fameGain = orb.slot === 'EARRING' ? 0 : [11, 0, 221, 11, 11, 0, 0][index]
+          const nextFame = (fame ?? 0) + fameGain
 
-        return {
-          id: orb.id,
-          effectId: orb.effect?.id,
-          current,
-          score: { baseline, simulated },
-          fame: { baseline: fame, simulated: nextFame }
-        }
-      })
-    const fetchedAt = new Date(Date.now() - 60000 * (index + 1)).toISOString()
+          return {
+            id: orb.id,
+            effectId: orb.effect?.id,
+            current,
+            score: { baseline, simulated },
+            fame: { baseline: fame, simulated: nextFame }
+          }
+        })
+      const fetchedAt = new Date(Date.now() - 60000 * (index + 1)).toISOString()
 
-    return HttpResponse.json({ role, fetchedAt, results })
+      return { serverId, characterId, comparison: { role, fetchedAt, results } }
+    })
+
+    return HttpResponse.json({ comparisons })
   })
 ]

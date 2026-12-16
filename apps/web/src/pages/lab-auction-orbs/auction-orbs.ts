@@ -1,8 +1,7 @@
-import { useState } from 'react'
+import { useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { z } from 'zod'
 import type { AdventureCharacter } from '#entities/adventure-guild'
-import { requestCharacterJson } from '#entities/character-detail'
 import { API_BASE_URL, dfragonHttp } from '#shared/api/dfragon-api'
 import { createJsonRequest } from '#shared/api/json-request'
 import { useLoadedResult } from '#shared/lib/useLoadedResult'
@@ -104,31 +103,103 @@ function enchantRole(role: AdventureCharacter['role']) {
   return role
 }
 
-// 캐릭터가 많은 모험단도 한 화면에서 점수 worker의 대기열을 모두 채우지 않게 한다.
-const MAX_PARALLEL = 6
-function characterQueue() {
-  let active = 0
-  const waiting: (() => void)[] = []
+const batchResponse = z.object({
+  comparisons: z.array(
+    z.object({
+      serverId: z.string(),
+      characterId: z.string(),
+      comparison: response.nullable().catch(null)
+    })
+  )
+})
 
-  return async function run<T>(signal: AbortSignal, load: () => Promise<T>): Promise<T> {
-    if (active >= MAX_PARALLEL) {
-      await new Promise<void>((resolve) => waiting.push(resolve))
-    } else {
-      active++
+// 캐릭터별 캐시를 유지하면서 같은 던전의 캐시 미스만 한 요청에 모은다.
+const BATCH_SIZE = 6
+// API의 10초 계산 제한 뒤에도 완료된 결과를 받을 시간을 둔다.
+const BATCH_REQUEST_TIMEOUT_MS = 15_000
+type OrbResult = z.infer<typeof response>
+type Pending = {
+  serverId: string
+  characterId: string
+  signal: AbortSignal
+  resolve: (value: OrbResult) => void
+  reject: (reason: unknown) => void
+}
+
+async function compareBatch(content: Content, batch: Pending[]) {
+  const controller = new AbortController()
+  function cancelIfUnused() {
+    if (batch.every((item) => item.signal.aborted)) {
+      controller.abort()
     }
+  }
+  for (const item of batch) {
+    item.signal.addEventListener('abort', cancelIfUnused)
+  }
 
-    try {
-      signal.throwIfAborted()
-
-      return await load()
-    } finally {
-      const resume = waiting.shift()
-      if (resume) {
-        resume()
+  try {
+    const { comparisons } = await request('/characters/auction-orbs', batchResponse, {
+      method: 'post',
+      searchParams: { content },
+      json: batch.map(({ serverId, characterId }) => ({ serverId, characterId })),
+      timeout: BATCH_REQUEST_TIMEOUT_MS,
+      signal: controller.signal
+    })
+    for (const item of batch) {
+      const row = comparisons.find(
+        ({ serverId, characterId }) =>
+          serverId === item.serverId && characterId === item.characterId
+      )
+      if (item.signal.aborted) {
+        item.reject(item.signal.reason)
+      } else if (row?.comparison) {
+        item.resolve(row.comparison)
       } else {
-        active--
+        item.reject(new Error('캐릭터의 보주 비교 결과를 받지 못했습니다.'))
       }
     }
+  } catch (error) {
+    for (const item of batch) {
+      item.reject(error)
+    }
+  } finally {
+    for (const item of batch) {
+      item.signal.removeEventListener('abort', cancelIfUnused)
+    }
+  }
+}
+
+function characterQueue(content: Content) {
+  const waiting: Pending[] = []
+  let running = false
+
+  async function drain() {
+    while (waiting.length) {
+      const batch = waiting.splice(0, BATCH_SIZE).filter((item) => {
+        if (item.signal.aborted) {
+          item.reject(item.signal.reason)
+
+          return false
+        }
+
+        return true
+      })
+      if (batch.length) {
+        await compareBatch(content, batch)
+      }
+    }
+    running = false
+  }
+
+  return ({ serverId, characterId }: AdventureCharacter, signal: AbortSignal) => {
+    const { promise, resolve, reject } = Promise.withResolvers<OrbResult>()
+    waiting.push({ serverId, characterId, signal, resolve, reject })
+    if (!running) {
+      running = true
+      queueMicrotask(drain)
+    }
+
+    return promise
   }
 }
 
@@ -137,7 +208,7 @@ export function useComparisons(
   orbs: Orb[],
   content: Content
 ) {
-  const [run] = useState(characterQueue)
+  const run = useMemo(() => characterQueue(content), [content])
   const known = orbs.filter((orb) => orb.effect !== null)
   const effects = known.map((orb) => [orb.id, orb.effect?.id])
   const queries = characters.map((character) => {
@@ -157,13 +228,7 @@ export function useComparisons(
       queryKey,
       enabled,
       retry: false,
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        run(signal, () =>
-          requestCharacterJson(character, '/auction-orbs', response, {
-            searchParams: { content },
-            signal
-          })
-        )
+      queryFn: ({ signal }: { signal: AbortSignal }) => run(character, signal)
     }
   })
   const results = useQueries({ queries })

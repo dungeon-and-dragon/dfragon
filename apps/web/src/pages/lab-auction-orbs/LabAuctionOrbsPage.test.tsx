@@ -85,7 +85,8 @@ it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
   const first = container.querySelector('tbody tr')
   expect(first?.textContent).toContain('136,647+11')
-  expect(first?.textContent).toContain('1,388,832+4,100')
+  expect(first?.querySelector('.text-score-dealer')?.textContent).toBe('1,388,832+4,100')
+  expect(container.querySelector('thead')?.textContent).toContain('명성, 장비 점수')
   expect(container.querySelector('tbody')?.textContent).toContain('미부여')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터5')
   await choose('동일 이상 1')
@@ -93,6 +94,10 @@ it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천
   await choose('확인 필요 1')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터7')
   await choose('더러운 피를 흘리는 자')
+  const header = container.querySelector('thead')
+  expect(header?.textContent).toContain('명성, 버프 점수')
+  expect(header?.textContent).not.toContain('장비 점수')
+  expect(container.querySelector('tbody .text-score-buffer')?.textContent).toBe('1,386,993+1,250')
   expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터4')
 })
@@ -151,7 +156,7 @@ it('집계 가격이 없거나 이전 API가 가격을 생략하면 대시로 �
 })
 
 it('캐릭터 계산 실패를 변화 없음으로 처리하지 않는다', async () => {
-  server.use(http.get(compareUrl, () => HttpResponse.error()))
+  server.use(http.post(compareUrl, () => HttpResponse.error()))
   await render()
   await waitFor('디레지에')
   await search()
@@ -164,12 +169,12 @@ it('캐릭터 계산 실패를 변화 없음으로 처리하지 않는다', asyn
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
 })
 
-it('던전 내 모든 보주를 한 번씩 표시하고 캐릭터마다 던전 전체를 한 번 비교한다', async () => {
-  const requests: URL[] = []
+it('던전별로 일곱 명을 두 요청에 나눠 비교하고 보주를 바꾸면 결과를 재사용한다', async () => {
+  const requests: Request[] = []
   server.events.on('request:start', ({ request }) => {
     const url = new URL(request.url)
     if (url.pathname.includes('/characters/') && url.pathname.endsWith('/auction-orbs')) {
-      requests.push(url)
+      requests.push(request.clone())
     }
   })
   await render()
@@ -189,8 +194,64 @@ it('던전 내 모든 보주를 한 번씩 표시하고 캐릭터마다 던전 �
   await waitFor('캐릭터1')
   await choose('신실한 소코르스')
   await waitFor('캐릭터4')
-  expect(new Set(requests.map((url) => url.pathname)).size).toBe(7)
-  expect(requests.map((url) => url.search)).toEqual(Array(7).fill('?content=antienbi'))
+  expect(requests.map((request) => request.url)).toEqual(
+    Array(2).fill(compareUrl + '?content=antienbi')
+  )
+  const batches = await Promise.all(requests.map((request) => request.json()))
+  expect(batches.map((batch) => batch.length)).toEqual([6, 1])
+  expect(batches.flat()).toEqual(
+    storyRankedCharacters(7).map(({ serverId, characterId }) => ({ serverId, characterId }))
+  )
+})
+
+it('30명을 다섯 번에 나눠 요청하고 응답 순서가 달라도 실패한 한 명만 확인 필요로 분류한다', async () => {
+  const characters = storyRankedCharacters(30).map((character) => ({
+    ...character,
+    role: 'dealer',
+    adventureName: '모험단1'
+  }))
+  const sizes: number[] = []
+  const first = Promise.withResolvers<void>()
+  const comparison = {
+    role: 'dealer',
+    fetchedAt: new Date().toISOString(),
+    results: [
+      {
+        id: storyOrbs[0].id,
+        effectId: storyOrbs[0].effect?.id,
+        current: null,
+        fame: { baseline: 10000, simulated: 10011 },
+        score: { baseline: 200, simulated: 200 }
+      }
+    ]
+  }
+  server.use(
+    http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
+      HttpResponse.json({ adventureName: '모험단1', characters })
+    ),
+    http.post(compareUrl, async ({ request }) => {
+      const batch = (await request.json()) as { serverId: string; characterId: string }[]
+      sizes.push(batch.length)
+      await first.promise
+      const comparisons = batch.reverse().map((identity) => ({
+        ...identity,
+        comparison: identity.characterId === characters[0].characterId ? null : comparison
+      }))
+
+      return HttpResponse.json({ comparisons })
+    })
+  )
+  await render()
+  await waitFor('디레지에')
+  await search()
+  await waitFor('30명 계산 중')
+  expect(sizes).toEqual([6])
+  first.resolve()
+  await waitFor('추천 29')
+  expect(sizes).toEqual([6, 6, 6, 6, 6])
+  await choose('확인 필요 1')
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
+  expect(container.querySelector('tbody')?.textContent).toContain('캐릭터1')
 })
 
 it('선택한 던전의 보주에 카드 정보가 없으면 캐릭터 계산을 요청하지 않는다', async () => {
@@ -200,7 +261,7 @@ it('선택한 던전의 보주에 카드 정보가 없으면 캐릭터 계산을
     .map((orb) => ({ ...orb, effect: null }))
   server.use(
     http.get(catalogUrl, () => HttpResponse.json({ orbs })),
-    http.get(compareUrl, compare)
+    http.post(compareUrl, compare)
   )
   await render()
   await waitFor('카드 정보 미확인')
@@ -256,7 +317,11 @@ it('모험단에 역할이 없어도 비교 응답이 버퍼면 현재 마법부
     http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
       HttpResponse.json({ adventureName: '모험단1', characters })
     ),
-    http.get(compareUrl, () => HttpResponse.json({ role: 'buffer', fetchedAt, results }))
+    http.post(compareUrl, () =>
+      HttpResponse.json({
+        comparisons: [{ ...characters[0], comparison: { role: 'buffer', fetchedAt, results } }]
+      })
+    )
   )
   await render()
   await waitFor('더러운 피를 흘리는 자')

@@ -71,7 +71,6 @@ const bufferRow: Character = {
   scoreGain: 1_250
 }
 
-const bufferOrbs = new Set([2, 4, 6, 7, 9, 11, 13, 15])
 type WornEnchant = {
   display: readonly { name: string; value: number | string }[]
   skillLevel?: number
@@ -162,12 +161,13 @@ function PortraitSprite({ sprite: [x, y] }: { sprite: Character['sprite'] }): Re
 
 export function ComparisonTable({
   orbId,
+  role,
   category
 }: {
   orbId: number
+  role: 'dealer' | 'buffer'
   category: Category
 }): React.JSX.Element {
-  const role = bufferOrbs.has(orbId) ? 'buffer' : 'dealer'
   const recommended = role === 'buffer' ? [bufferRow] : dealerRows
   const characters = category === 'recommended' ? recommended : recommended.slice(0, 1)
   const rows = characters.map((character) => {
@@ -208,5 +208,5 @@ export function ComparisonTable({
     }
   })
 
-  return <CharacterComparisonTable rows={rows} />
+  return <CharacterComparisonTable role={role} rows={rows} />
 }
