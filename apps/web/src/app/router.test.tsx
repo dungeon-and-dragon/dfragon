@@ -2045,9 +2045,9 @@ const COMPLETE_SEASONS = [
 const IDLE_SEASON = { id: 10, complete: false, backfill: { done: 0, total: 0, running: false } }
 const RUNNING_SEASON = { id: 10, complete: false, backfill: { done: 1, total: 4, running: true } }
 
-function recapResponse(seasons = COMPLETE_SEASONS, characterCount = 4) {
+function recapResponse(seasons = COMPLETE_SEASONS, characterCount = 4, adventureName = RECAP_NAME) {
   return HttpResponse.json({
-    adventureName: RECAP_NAME,
+    adventureName,
     characterCount,
     representativeCharacter: null,
     firstPrimevalWeapon: null,
@@ -2153,6 +2153,64 @@ it('인코딩된 주소에서 미완료 시즌만 한 번 요청하고 두 시�
     await vi.waitFor(() => expect(playbackChapters()).toHaveLength(7))
     expect(requests).toEqual(['10'])
   } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('다른 모험단 주소로 바로 이동하면 이전 진행률과 폴링을 지우고 새 모험단의 시즌을 요청한다', async () => {
+  window.history.replaceState(null, '', RECAP_PATH)
+  const nextName = '모험단2'
+  const nextApi = `${SITE_API_URL}/adventures/${encodeURIComponent(nextName)}`
+  const nextResponse = Promise.withResolvers<void>()
+  const currentSeason = {
+    ...RUNNING_SEASON,
+    backfill: { ...RUNNING_SEASON.backfill, running: false }
+  }
+  const currentRecap = vi.fn(() => recapResponse([currentSeason, COMPLETE_SEASONS[1]!]))
+  const currentBackfill = vi.fn(() => backfillResponse())
+  const nextBackfill = vi.fn(() => backfillResponse())
+  server.use(
+    http.get(`${RECAP_API}/recap`, currentRecap),
+    http.post(`${RECAP_API}/activity/seasons/10/backfill`, currentBackfill),
+    http.get(`${nextApi}/recap`, async () => {
+      await nextResponse.promise
+
+      return recapResponse([IDLE_SEASON, COMPLETE_SEASONS[1]!], 5, nextName)
+    }),
+    http.post(`${nextApi}/activity/seasons/10/backfill`, nextBackfill)
+  )
+
+  vi.useFakeTimers()
+  try {
+    const router = getRouter()
+    await act(async () =>
+      root.render(
+        <BrowserHostContext value={host}>
+          <RouterProvider router={router} />
+        </BrowserHostContext>
+      )
+    )
+    await vi.waitFor(() => expect(currentBackfill).toHaveBeenCalledTimes(1))
+    expect(container.querySelector('main h1')?.textContent).toBe(RECAP_NAME)
+    expect(container.textContent).toContain('25%')
+
+    await act(async () =>
+      router.navigate({ to: '/recap/$adventureName', params: { adventureName: nextName } })
+    )
+    expect(container.querySelector('main h1')?.textContent).toBe(nextName)
+    expect(container.textContent).toContain('기록 확인 중')
+    expect(container.textContent).not.toContain('25%')
+
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(currentRecap).toHaveBeenCalledTimes(1)
+    expect(nextBackfill).not.toHaveBeenCalled()
+
+    await act(async () => nextResponse.resolve())
+    await vi.waitFor(() => expect(nextBackfill).toHaveBeenCalledTimes(1))
+    expect(container.textContent).toContain('캐릭터 5명')
+    expect(container.textContent).toContain('수집 준비 중')
+  } finally {
+    nextResponse.resolve()
     vi.useRealTimers()
   }
 })

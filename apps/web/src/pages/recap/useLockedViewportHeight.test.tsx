@@ -2,46 +2,39 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { useLockedViewportHeight } from './useLockedViewportHeight'
+import { RecapFrame } from './RecapFrame'
 
-function Frame(): React.JSX.Element {
-  const { frameRef, probeRef } = useLockedViewportHeight()
-
-  return (
-    <div ref={frameRef}>
-      <div ref={probeRef} />
-    </div>
-  )
-}
-
-it('처음 측정한 높이는 세로 resize에서 유지되고 폭 변경과 회전에서 갱신된다', async () => {
+it('측정값이 0이면 CSS 높이를 쓰고, 이후 측정 요소의 높이는 폭 변경과 회전에서만 갱신한다', async () => {
   const container = document.createElement('div')
   const root = createRoot(container)
-  const viewport = { width: 375, height: 667 }
+  let probeHeight = 0
   const rect = vi
     .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    .mockImplementation(() => new DOMRect(0, 0, 0, viewport.height))
-  vi.stubGlobal('innerWidth', viewport.width)
+    .mockImplementation(function mockRect(this: HTMLElement) {
+      const height = this.classList.contains('h-svh') ? probeHeight : 900
+
+      return new DOMRect(0, 0, 0, height)
+    })
+  vi.stubGlobal('innerWidth', 375)
 
   try {
-    await act(async () => root.render(<Frame />))
+    await act(async () => root.render(<RecapFrame fullscreen>{null}</RecapFrame>))
     const frame = container.firstElementChild as HTMLElement
     const height = () => frame.style.getPropertyValue('--recap-viewport-height')
 
-    expect(height()).toBe('667px')
+    expect(height()).toBe('')
 
-    viewport.height = 710
+    probeHeight = 667
+    vi.stubGlobal('innerWidth', 420)
     window.dispatchEvent(new Event('resize'))
     expect(height()).toBe('667px')
 
-    viewport.width = 420
-    vi.stubGlobal('innerWidth', viewport.width)
+    probeHeight = 710
     window.dispatchEvent(new Event('resize'))
-    expect(height()).toBe('710px')
+    expect(height()).toBe('667px')
 
-    viewport.height = 390
     window.dispatchEvent(new Event('orientationchange'))
-    expect(height()).toBe('390px')
+    expect(height()).toBe('710px')
 
     await act(async () => root.unmount())
     rect.mockClear()
