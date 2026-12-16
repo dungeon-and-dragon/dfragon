@@ -13,8 +13,6 @@ export const SCORE_TONES = {
   buffer: 'text-score-buffer'
 } as const
 
-const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
-
 const skippedReasons: Readonly<Record<string, string>> = {
   input_gate: '입력값이 게임 스탯과 다름',
   resolution: '아이템을 판별하지 못함',
@@ -34,8 +32,6 @@ const approximateMethods: Readonly<Record<string, string>> = {
 
 const scoreNote = (label: ScoreView['label']): string =>
   `DFragon 계산값이라 게임 ${label}와 조금 다를 수 있습니다.`
-
-export const formatApproximateScore = (value: number): string => `≈${integer.format(value)}`
 
 export function approximateScoreNote(source: string, label: ScoreView['label']): string {
   const method = Object.hasOwn(approximateMethods, source)

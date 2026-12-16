@@ -1,6 +1,5 @@
 export {
   approximateScoreNote,
-  formatApproximateScore,
   SCORE_TONES,
   toScoreView
 } from './lib/card-score'

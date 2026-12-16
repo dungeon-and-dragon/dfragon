@@ -3,7 +3,6 @@ import {
   type CharacterDetailView,
   characterImageUrl,
   displayJobName,
-  formatApproximateScore,
   SCORE_TONES,
   toScoreView,
   ServerBadge,
@@ -202,7 +201,7 @@ function ScoreStat({ card }: { card: CharacterDetailView['card'] }): React.JSX.E
       <span className="stat-label">{label}</span>
       {value != null ? (
         <span title={description} className={`stat-value ${toneClass} ${approximateClass}`}>
-          {approximate ? formatApproximateScore(value) : integer.format(value)}
+          {integer.format(value)}
         </span>
       ) : (
         <span title={description} className="stat-value text-fg-subtle">
