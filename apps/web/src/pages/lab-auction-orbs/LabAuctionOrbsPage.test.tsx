@@ -8,6 +8,7 @@ import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { auctionHandlers, compareUrl } from './api/auction-orbs.handlers'
 import { http, HttpResponse } from 'msw'
+import { categoryOf, type Change } from './auction-orbs'
 import { LabAuctionOrbsPage } from './LabAuctionOrbsPage'
 
 let container: HTMLDivElement
@@ -65,25 +66,26 @@ async function waitFor(label: string) {
   await vi.waitFor(() => expect(container.textContent).toContain(label))
 }
 
-it('모험단에서 장비 점수가 오르는 캐릭터만 추천하고 현재 값과 변화량을 표시한다', async () => {
+it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천하고 현재 값과 변화량을 표시한다', async () => {
   await render()
   await waitFor('디레지에')
   await search()
-  await waitFor('동일 이상 2')
+  await waitFor('동일 이상 1')
   await waitFor('확인 필요 1')
-  expect(container.querySelectorAll('tbody tr')).toHaveLength(3)
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
   const first = container.querySelector('tbody tr')
   expect(first?.textContent).toContain('136,647+11')
   expect(first?.textContent).toContain('1,388,832+4,100')
   expect(container.querySelector('tbody')?.textContent).toContain('미부여')
-  await choose('동일 이상 2')
+  expect(container.querySelector('tbody')?.textContent).toContain('캐릭터5')
+  await choose('동일 이상 1')
   expect(container.querySelector('tbody')?.textContent).toContain('-1,400')
   await choose('확인 필요 1')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터7')
   await choose('더러운 피를 흘리는 자')
   expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터4')
-  await choose('안티엔바이')
+  await choose('아포칼립스')
   expect(container.textContent).toContain('카드 정보 미확인')
   expect(container.querySelector('tbody')?.textContent).not.toContain('+4,100')
 })
@@ -107,11 +109,11 @@ it('캐릭터 계산 실패를 변화 없음으로 처리하지 않는다', asyn
   expect(container.querySelector('tbody')).toBeNull()
   server.use(...auctionHandlers)
   await search()
-  await waitFor('동일 이상 2')
-  expect(container.querySelectorAll('tbody tr')).toHaveLength(3)
+  await waitFor('동일 이상 1')
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
 })
 
-it('같은 경매의 다른 보주를 고를 때 캐릭터를 다시 계산하지 않고 미확인 획득처에서는 계산을 요청하지 않는다', async () => {
+it('같은 경매의 다른 보주를 고를 때 캐릭터를 다시 계산하지 않고 카드 정보가 없으면 계산을 요청하지 않는다', async () => {
   const requests: string[] = []
   server.events.on('request:start', ({ request }) => {
     const url = new URL(request.url)
@@ -121,15 +123,38 @@ it('같은 경매의 다른 보주를 고를 때 캐릭터를 다시 계산하�
   })
   await render()
   await waitFor('디레지에')
-  await choose('안티엔바이')
+  await choose('아포칼립스')
   await search()
   await waitFor('확인 필요 6')
   expect(requests).toHaveLength(0)
   await choose('디레지에')
-  await waitFor('동일 이상 2')
+  await waitFor('동일 이상 1')
   await waitFor('확인 필요 1')
   await choose('붕괴한 광신')
   await waitFor('동일 이상 6')
   expect(new Set(requests).size).toBe(7)
   expect(requests).toHaveLength(7)
 })
+
+it.each([
+  [100, 100, 200, 211, 'recommended'],
+  [null, null, 200, 211, 'recommended'],
+  [100, null, 200, 211, 'recommended'],
+  [100, 99, 200, 211, 'recommended'],
+  [100, 101, 200, null, 'recommended'],
+  [100, 100, 200, 200, 'same'],
+  [100, null, 200, 200, 'unknown'],
+  [null, null, null, 211, 'unknown']
+] as const)(
+  '장비 점수 %s → %s, 명성 %s → %s이면 %s로 분류한다',
+  (before, after, fame, nextFame, expected) => {
+    const change: Change = {
+      id: 1,
+      effectId: 'necklace',
+      current: null,
+      score: { baseline: before, simulated: after },
+      fame: { baseline: fame, simulated: nextFame }
+    }
+    expect(categoryOf(change)).toBe(expected)
+  }
+)
