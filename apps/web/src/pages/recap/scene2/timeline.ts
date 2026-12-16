@@ -1,15 +1,15 @@
 import type { AdventureRecap } from '#entities/adventure-guild'
 
-const RECORD_START = 0.16
-const RECORD_END = 0.56
-const RECORD_SLIDE = 0.06
-const MEMORIAL_START = 0.73
-const TRANSITION_MS = 500
-const VISHMA_FADE_START = 0.22
-const MAX_PROGRESS_PER_SECOND = 1.25
-const MAX_PROGRESS_PER_FRAME = 0.04
+const RECORD_START = 0.22
+const RECORD_END = 0.58
+const RECORD_SLIDE = 0.1
+const MEMORIAL_START = 0.76
+const TRANSITION_MS = 600
+const VISHMA_FADE_START = 0.15
+const MAX_PROGRESS_PER_SECOND = 0.45
+const MAX_PROGRESS_PER_FRAME = 0.016
 const MAX_SCROLL_FRAME_MS = 64
-const DAMPING_PER_SECOND = 12
+const DAMPING_PER_SECOND = 6
 const SETTLE_DISTANCE = 0.0001
 
 export type CameraMode = 'fixed' | 'pan'
@@ -25,10 +25,10 @@ export function hasScene2Records({
 
 export function scrollDistance(hasRecords: boolean): number {
   if (hasRecords) {
-    return 2.5
+    return 5
   }
 
-  return 1.5
+  return 2.8
 }
 
 export function clampProgress(value: number): number {
@@ -36,7 +36,7 @@ export function clampProgress(value: number): number {
 }
 
 function pauseStart(hasRecords: boolean): number {
-  const start = hasRecords ? RECORD_END : 0.4
+  const start = hasRecords ? RECORD_END : 0.44
 
   return start
 }
@@ -104,13 +104,14 @@ export function sceneFrame(
   const motionReveal = reducedMotion ? 1 : recordReveal
   const record = recordVisible ? motionReveal : 0
   const panEnd = hasRecords ? RECORD_START : pause
-  const pan = reducedMotion || camera === 'fixed' ? 0 : clampProgress(progress / panEnd) * width
+  const panProgress = clampProgress(progress / panEnd)
+  const panShift = reducedMotion || camera === 'fixed' ? 0 : (0.5 - panProgress) * width
 
-  const skyX = pan * 0.02
-  const buildingX = pan * 0.04
-  const groundX = pan * 0.06
-  const particleX = pan * 0.08
-  const curtain = transitioning && !reducedMotion ? Math.sin(Math.PI * transition) : 0
+  const skyX = panShift * 0.03
+  const buildingX = panShift * 0.06
+  const groundX = panShift * 0.09
+  const particleX = panShift * 0.12
+  const curtain = transitioning && !reducedMotion ? Math.sin(Math.PI * transition) ** 1.5 : 0
   const light = (atPause ? 0.08 : 0) + transition * 0.24
 
   let phase: 'before' | 'record' | 'pause' | 'transition' | 'after' = 'before'
@@ -152,6 +153,7 @@ export function sceneFrame(
     buildingX,
     groundX,
     particleX,
+    transition,
     curtain,
     light,
     ambientParticles

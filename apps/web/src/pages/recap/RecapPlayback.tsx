@@ -17,7 +17,7 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
   const { overlay, trackRef, stageRef, canvasRef } = useScene2Playback(hasRecords, camera, bright)
   const { phase, record } = overlay
   const trackHeight = `calc(${STAGE_HEIGHT} * ${1 + scrollDistance(hasRecords)})`
-  const slide = (1 - record) * 100
+  const slide = (1 - record) * 28
 
   function selectFixed(): void {
     setCamera('fixed')
@@ -60,7 +60,7 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
             <div className="flex min-h-0 flex-col overflow-hidden">
               <div
                 className="min-h-0 overflow-y-auto"
-                style={{ transform: `translateX(${slide}%)` }}
+                style={{ opacity: record, transform: `translateX(${slide}px)` }}
               >
                 <Scene2Records
                   firstPrimevalWeapon={recap.firstPrimevalWeapon}

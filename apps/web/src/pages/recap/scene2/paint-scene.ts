@@ -16,6 +16,11 @@ type Sprite = SceneFrame['senir'] | NonNullable<SceneFrame['vishma']>
 type Viewport = { width: number; height: number }
 type Point = { x: number; y: number }
 
+const LAYER_WIDTH_SCALE = 1.16
+const DUST_COUNT = 8
+const GLOW_COUNT = 18
+const GLOW_COLORS = ['#dfd0c3', '#9ab0cf'] as const
+
 const SPRITES: Record<Sprite, { height: number; foot: number; shadow: number }> = {
   senir: { height: 152, foot: 23 / 102, shadow: 48 },
   senirBack: { height: 164, foot: 0.48, shadow: 48 },
@@ -29,8 +34,8 @@ export function groundPlacement(
   groundX: number
 ): { ground: Point; senir: Point; vishma: Point } {
   const floor = height * 0.86
-  const senir = { x: width * 0.29 + groundX, y: floor }
-  const vishma = { x: width * 0.77 + groundX, y: floor }
+  const senir = { x: width * 0.27 + groundX, y: floor }
+  const vishma = { x: width * 0.74 + groundX, y: floor }
   const ground = { x: groundX, y: height }
 
   return { ground, senir, vishma }
@@ -43,7 +48,7 @@ function drawCover(
   offset: number,
   alignment: number
 ): void {
-  const scale = Math.max((width * 1.12) / bitmap.width, height / bitmap.height)
+  const scale = Math.max((width * LAYER_WIDTH_SCALE) / bitmap.width, height / bitmap.height)
   const drawWidth = Math.ceil(bitmap.width * scale)
   const drawHeight = Math.ceil(bitmap.height * scale)
   const x = Math.round((width - drawWidth) / 2 + offset)
@@ -79,26 +84,90 @@ function drawActor(
   context.drawImage(bitmap.source, left, bottom - drawHeight, drawWidth, drawHeight)
 }
 
-function drawParticles(
+function drawDust(
   context: CanvasRenderingContext2D,
   { width, height }: Viewport,
-  frame: SceneFrame,
+  offset: number,
   progress: number
 ): void {
-  if (!frame.ambientParticles) {
+  context.fillStyle = '#c1c4cc'
+  for (let index = 0; index < DUST_COUNT; index++) {
+    const shiftedX = index * 137 + offset
+    const x = ((shiftedX % width) + width) % width
+    const y = height * (0.12 + ((index * 173) % 100) / 125) - progress * 32
+    const radius = 1 + (index % 3) * 0.5
+    context.globalAlpha = 0.08 + (index % 5) * 0.02
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.fill()
+  }
+
+  context.globalAlpha = 1
+}
+
+function drawVishmaGlow(
+  context: CanvasRenderingContext2D,
+  origin: Point,
+  { curtain, transition }: SceneFrame,
+  scale: number
+): void {
+  for (let index = 0; index < GLOW_COUNT; index++) {
+    const angle = index * 2.4
+    const spread = (12 + (index % 6) * 6 + transition * 24) * scale
+    const rise = (54 + transition * (34 + (index % 5) * 9)) * scale
+    const x = origin.x + Math.cos(angle) * spread
+    const y = origin.y - rise + Math.sin(angle) * spread * 0.6
+    const radius = 2 + (index % 5)
+    const color = index % 2 === 0 ? GLOW_COLORS[0] : GLOW_COLORS[1]
+    const glow = context.createRadialGradient(x, y, 0, x, y, radius)
+    glow.addColorStop(0, color)
+    glow.addColorStop(1, `${color}00`)
+    context.fillStyle = glow
+    context.globalAlpha = curtain * 0.34 * (0.64 + (index % 4) * 0.12)
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.fill()
+  }
+
+  context.globalAlpha = 1
+}
+
+function drawTransitionLight(
+  context: CanvasRenderingContext2D,
+  { width, height }: Viewport,
+  { curtain, light }: SceneFrame
+): void {
+  context.fillStyle = '#06070d'
+  context.globalAlpha = light + curtain * 0.58
+  context.fillRect(0, 0, width, height)
+  context.globalAlpha = 1
+  if (curtain === 0) {
     return
   }
 
-  const count = frame.curtain > 0 ? 144 : 14
-  for (let index = 0; index < count; index++) {
-    const x = (index * 137 + frame.particleX + index * frame.curtain * 3) % width
-    const y =
-      (((index * 173 + height - progress * 38 - frame.curtain * 120) % height) + height) % height
-    const size = 2 + (index % 4) * frame.curtain
-    context.globalAlpha = 0.18 + frame.curtain * 0.53
-    context.fillStyle = index % 3 === 0 ? '#c1a8a2' : '#76849c'
-    context.fillRect(Math.round(x), Math.round(y), size, size)
-  }
+  const centerX = width / 2
+  const centerY = height / 2
+  const edge = Math.hypot(centerX, centerY)
+  const vignette = context.createRadialGradient(
+    centerX,
+    centerY,
+    edge * 0.35,
+    centerX,
+    centerY,
+    edge
+  )
+  vignette.addColorStop(0, 'rgba(4, 5, 10, 0)')
+  vignette.addColorStop(1, 'rgb(4, 5, 10)')
+  context.fillStyle = vignette
+  context.globalAlpha = curtain * 0.45
+  context.fillRect(0, 0, width, height)
+
+  const fog = context.createLinearGradient(0, height, 0, height * 0.42)
+  fog.addColorStop(0, '#161d2e')
+  fog.addColorStop(1, '#161d2e00')
+  context.fillStyle = fog
+  context.globalAlpha = curtain * 0.32
+  context.fillRect(0, height * 0.42, width, height * 0.58)
   context.globalAlpha = 1
 }
 
@@ -144,15 +213,18 @@ export function paintScene2(
 
   const floor = get(SCENE2_FILES.ground)
   if (floor !== undefined) {
-    const floorWidth = Math.ceil(width * 1.12)
+    const floorWidth = Math.ceil(width * LAYER_WIDTH_SCALE)
     const floorHeight = Math.round((floor.height / floor.width) * floorWidth)
     const left = Math.round((width - floorWidth) / 2 + ground.x)
     context.drawImage(floor.source, left, ground.y - floorHeight, floorWidth, floorHeight)
   }
 
-  context.fillStyle = '#090a12'
-  context.globalAlpha = frame.light + frame.curtain * 0.47
-  context.fillRect(0, 0, width, height)
-  context.globalAlpha = 1
-  drawParticles(context, viewport, frame, progress)
+  drawTransitionLight(context, viewport, frame)
+
+  if (frame.ambientParticles) {
+    drawDust(context, viewport, frame.particleX, progress)
+    if (frame.curtain > 0) {
+      drawVishmaGlow(context, vishma, frame, scale)
+    }
+  }
 }
