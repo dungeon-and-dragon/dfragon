@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChipGroup, Select } from '@dfragon/ui'
+import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
 import { itemSlotName } from '#entities/ranking'
@@ -9,9 +9,7 @@ import { LabTabs } from '#widgets/lab-tabs'
 import {
   available,
   CONTENTS,
-  KINDS,
   type Content,
-  type Kind,
   type Orb,
   type Comparison,
   useCatalog,
@@ -45,7 +43,6 @@ function effectText({ orb }: Comparison) {
 type AuctionProps = {
   orbs: Orb[]
   content: Content
-  kind: Kind
   selectedId: number | undefined
   onSelect: (id: number) => void
 }
@@ -53,12 +50,11 @@ type AuctionProps = {
 function Auction({
   orbs,
   content,
-  kind,
   selectedId,
   onSelect,
   characters
 }: AuctionProps & { characters?: AdventureCharacter[] }) {
-  const comparisons = useComparisons(characters ?? [], orbs, content, kind)
+  const comparisons = useComparisons(characters ?? [], orbs, content)
   const selected = comparisons.find((item) => item.orb.id === selectedId) ?? comparisons[0]
   if (!selected) {
     return <p className="state">등록된 보주가 없습니다.</p>
@@ -159,28 +155,16 @@ export function LabAuctionOrbsScreen({
   const [selectedId, onSelect] = useState<number>()
   const [name, setName] = useState(initialAdventureName)
   const [selected, setContent] = useState<Content>('diregie')
-  const [choice, setChoice] = useState<Kind>()
   const catalog = useCatalog()
   const orbs = catalog.status === 'success' ? catalog.value.orbs : []
-  const contents = CONTENTS.filter((item) =>
-    orbs.some((orb) => orb.sources.some((row) => row.content === item.value))
-  )
+  const contents = CONTENTS.filter((item) => orbs.some((orb) => available(orb, item.value)))
   const content =
     contents.find((item) => item.value === selected)?.value ?? contents[0]?.value ?? 'michaela'
-  const kinds = KINDS.filter((item) => orbs.some((orb) => available(orb, content, item.value)))
-  const kind = kinds.find((item) => item.value === choice)?.value ?? kinds[0]?.value ?? 'hard'
-  const visible = orbs.filter((orb) => available(orb, content, kind))
+  const visible = orbs.filter((orb) => available(orb, content))
 
   function changeContent(next: Content) {
     onSelect(undefined)
     setContent(next)
-    setChoice(undefined)
-  }
-
-  function changeKind(next: Kind | null) {
-    if (next) {
-      setChoice(next)
-    }
   }
 
   function search(next: string) {
@@ -196,8 +180,7 @@ export function LabAuctionOrbsScreen({
     onAdventureOpen?.(next)
   }
 
-  const key = content + kind
-  const props = { orbs: visible, content, kind, selectedId, onSelect }
+  const props = { orbs: visible, content, selectedId, onSelect }
 
   return (
     <div className="flex flex-col">
@@ -208,30 +191,14 @@ export function LabAuctionOrbsScreen({
           onAdventureOpen={search}
           className="max-sm:w-full"
         />
-        <div className="flex flex-wrap items-center gap-2">
-          {contents.length > 0 && (
-            <ChipGroup
-              aria-label="콘텐츠"
-              items={contents}
-              value={content}
-              onValueChange={changeContent}
-            />
-          )}
-          {kinds.length > 0 && (
-            <Select.Root items={kinds} value={kind} onValueChange={changeKind}>
-              <Select.Trigger aria-label="경매 종류" size="sm">
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popup aria-label="경매 종류">
-                {kinds.map((item) => (
-                  <Select.Item key={item.value} value={item.value}>
-                    <Select.ItemText>{item.label}</Select.ItemText>
-                  </Select.Item>
-                ))}
-              </Select.Popup>
-            </Select.Root>
-          )}
-        </div>
+        {contents.length > 0 && (
+          <ChipGroup
+            aria-label="콘텐츠"
+            items={contents}
+            value={content}
+            onValueChange={changeContent}
+          />
+        )}
       </div>
       {catalog.status === 'loading' && (
         <p role="status" className="state">
@@ -245,9 +212,9 @@ export function LabAuctionOrbsScreen({
       )}
       {catalog.status === 'success' &&
         (name && visible.length > 0 ? (
-          <Adventure key={key} name={name} {...props} />
+          <Adventure key={content} name={name} {...props} />
         ) : (
-          <Auction key={key} {...props} />
+          <Auction key={content} {...props} />
         ))}
     </div>
   )

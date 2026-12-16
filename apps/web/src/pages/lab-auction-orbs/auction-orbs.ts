@@ -12,14 +12,7 @@ export const CONTENTS = [
   { value: 'diregie', label: '디레지에' },
   { value: 'antienbi', label: '아포칼립스' }
 ] as const
-export const KINDS = [
-  { value: 'hard', label: '하드' },
-  { value: 'normal', label: '콘텐츠 일반' },
-  { value: 'special', label: '콘텐츠 특별' },
-  { value: 'event', label: '하드 이벤트' }
-] as const
 export type Content = (typeof CONTENTS)[number]['value']
-export type Kind = (typeof KINDS)[number]['value']
 const role = z.enum(['dealer', 'buffer'])
 const amount = z.union([z.number(), z.string()])
 const stat = z.object({ name: z.string(), value: amount })
@@ -71,8 +64,8 @@ export function useCatalog() {
   return useLoadedResult(['lab', 'auction-orbs'], () => request('/lab/auction-orbs', catalog))
 }
 
-export function available(orb: Orb, content: Content, kind: Kind) {
-  return orb.sources.find((item) => item.content === content && item.kind === kind)
+export function available(orb: Orb, content: Content) {
+  return orb.sources.some((source) => source.content === content)
 }
 
 function difference({ baseline, simulated }: Change['score']): number | null {
@@ -141,8 +134,7 @@ function characterQueue() {
 export function useComparisons(
   characters: readonly AdventureCharacter[],
   orbs: Orb[],
-  content: Content,
-  kind: Kind
+  content: Content
 ) {
   const [run] = useState(characterQueue)
   const known = orbs.filter((orb) => orb.effect !== null)
@@ -157,7 +149,6 @@ export function useComparisons(
       character.characterId,
       'auction-orbs',
       content,
-      kind,
       effects
     ]
 
@@ -168,7 +159,7 @@ export function useComparisons(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         run(signal, () =>
           requestCharacterJson(character, '/auction-orbs', response, {
-            searchParams: { content, kind },
+            searchParams: { content },
             signal
           })
         )
