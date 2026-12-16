@@ -5,6 +5,7 @@
 ## 먼저 읽을 곳
 
 - 각 app, package의 README와 `package.json`: 설치, 실행, 빌드, 검증 명령과 입력, 폴더 위치. README에는 이 범위만 적고 동작 설명, 응답 필드의 뜻, 측정 근거, 운영 절차는 늘리지 않는다. 동작은 코드와 테스트가 원본이다.
+- [웹 UI 카탈로그](#웹-ui-카탈로그)에서 한국어로 검색한다. 목록에 없으면 화면의 한국어 라벨로 `apps/web/src`의 사용처와 Storybook의 `Screens`를 찾고, JSX에서 심벌을 따라 `shared/ui`, 각 슬라이스의 `index.ts`, `packages/ui/src/index.tsx`의 공개 API와 `Components`, `Patterns` 예시를 대조한다. 예를 들어 모험단은 `pages/weekly/WeeklyClearTable.tsx`에서 `#widgets/character-table`의 `CharacterCell`과 수치를 조합한다. 수치 예시는 `Patterns/표/캐릭터수치`에 있다.
 - [Storybook 안내의 시안 보드](apps/storybook/README.md#시안-보드): 화면 시안을 보고, 고치고, 더하는 방법. 토큰과 컴포넌트 클래스를 쓰는 법은 [디자인 시스템 안내](packages/design/design-system/README.md)에 있다.
 - [scripts 안내의 Native validation](scripts/README.md#native-validation): 로컬 실행과 변경 범위별 검증 명령
 
@@ -49,3 +50,19 @@
 ## PR
 
 최근 merge된 PR처럼 요약 뒤에 항목별 문제와 변경을 적고, 실제 실행한 검증과 머지 위험을 따로 적는다. 문서와 사용자 문구는 `pnpm check:writing`([check-writing 안내](scripts/README.md#check-writing))이 검사하는 제품 이름 표기와 문체 규칙을 따른다.
+
+## 웹 UI 카탈로그
+
+[Storybook을 실행](apps/storybook/README.md#실행과-검증)한 뒤 검색어 링크로 예시를 연다. 공개 경로에서 예시의 심벌을 named import한다. 예를 들어 모험단 캐릭터 표에는 `import { CharacterCell } from '#widgets/character-table'`을 쓴다.
+
+| 검색어와 story | 공개 경로 | 사용 예시 | 제품 사용처와 선택 기준 |
+| --- | --- | --- | --- |
+| [모험단 캐릭터 표](http://localhost:6006/?path=/story/screens-모험단--모험단) | `#widgets/character-table` | `<CharacterCell character={row} />` | [WeeklyClearTable](apps/web/src/pages/weekly/WeeklyClearTable.tsx)에서 서버, 이름, 직업을 조합한다. 레이드 열은 표에서 정한다. |
+| [명성, 장비 점수, 버프 점수](http://localhost:6006/?path=/story/patterns-표--캐릭터수치) | `#widgets/character-table` | `<CharacterMetric kind="fame" value={fame} />` | [ScoreValue](apps/web/src/widgets/character-table/ui/ScoreValue.tsx)에서 장비는 `equipment`, 버프는 `buff`로 구분한다. 근사값 정보가 있는 목록은 `<ScoreValue score={row.score} />`를 쓴다. |
+| [장비 교체 비교표, 증감](http://localhost:6006/?path=/story/screens-실험실-경매-보주--비교) | `#widgets/character-table` | `<CharacterComparisonTable role={comparison.orb.role} rows={rows} />` | [OrbTable](apps/web/src/pages/lab-auction-orbs/OrbTable.tsx)처럼 현재 마법부여와 명성, 점수의 변화량을 함께 비교한다. 보주 역할에 따라 딜러는 장비 점수, 버퍼는 버프 점수를 표시한다. |
+| [마법부여 부스탯, 주요 스탯](http://localhost:6006/?path=/story/components-enchantlines--버퍼) | `#entities/character` | `<EnchantLines options={item.enchants} />` | [EquipmentTable](apps/web/src/pages/character/tabs/equipment/EquipmentTable.tsx)은 좁은 화면에서 부 스탯을 숨기려고 `hideMinorOnMobile`을 더한다. |
+| [경매 가격, 카드 최저가](http://localhost:6006/?path=/story/components-auctioncardprice--카드최저가) | `#entities/item` | `<AuctionCardPrice unitPrice={orb.unitPrice} />` | [AuctionOrbChoice](apps/web/src/widgets/auction-orb-choice/AuctionOrbChoice.tsx)처럼 라벨과 골드 단위를 함께 표시한다. [가격 없음](http://localhost:6006/?path=/story/components-auctioncardprice--가격없음)은 `null`로 전달한다. |
+| [골드 숫자 포맷](http://localhost:6006/?path=/story/components-auctioncardprice--카드최저가) | `#shared/lib/gold-text` | `goldText(19300000)` | [LabItemTable](apps/web/src/pages/lab/LabItemTable.tsx)처럼 숫자만 필요할 때 쓴다. 카드 가격 예시에서 단위를 뺀 `1,930만`에 해당한다. |
+| [아이템 아이콘, 등급](http://localhost:6006/?path=/story/screens-캐릭터-상세--장비) | `#entities/character` | `<ItemIcon itemId={item.itemId} rarity={item.rarity} />` | [장비 행](apps/web/src/pages/character/tabs/equipment/item-parts.tsx)에서 등급 테두리를 표시한다. ID가 없으면 URL이 있어도 빈 칸이다. |
+| [빈 상태](http://localhost:6006/?path=/story/patterns-상태--빈상태), [오류 상태](http://localhost:6006/?path=/story/patterns-상태--오류) | `#shared/ui/ListBox` | `<ListBox name={name}>{message}</ListBox>` | [CharacterListBox](apps/web/src/pages/guild/components/CharacterListBox.tsx)처럼 목록을 감싼다. 오류 문구에만 `role="alert"`를 둔다. |
+| [로딩 상태](http://localhost:6006/?path=/story/patterns-상태--받는중) | `#shared/ui/LoadingLine` | `<LoadingLine />` | [SkillTab](apps/web/src/pages/character/tabs/SkillTab.tsx)처럼 진행 표시와 상태 문구를 함께 둔다. |
