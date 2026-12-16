@@ -69,7 +69,12 @@ export const 캐릭터수치: Story = {
             <CharacterMetric kind="equipment" value={1_388_832} simulated={1_392_932} />
           </td>
           <td className="table-num">
-            <ScoreValue score={null} />
+            <CharacterMetric
+              kind="buff"
+              value={321_000}
+              simulated={322_250}
+              approximateNote="이전 시즌 융합석을 빼고 계산한 값"
+            />
           </td>
         </tr>
       </tbody>

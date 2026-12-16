@@ -13,6 +13,7 @@ type Character = {
   sprite: readonly [number, number]
   fame: number
   score: number
+  approximateSource?: string
   fameGain: number
   scoreGain: number
 }
@@ -35,6 +36,7 @@ const dealerRows: readonly Character[] = [
     sprite: [290, 0],
     fame: 136_610,
     score: 1_388_219,
+    approximateSource: 'legacy_fusion_policy_a',
     fameGain: 11,
     scoreGain: 8_200
   },
@@ -202,6 +204,10 @@ export function ComparisonTable({
         simulated: category === 'unknown' ? null : fame + (category === 'same' ? 0 : fameGain)
       },
       score: {
+        ...(character.approximateSource && {
+          baselineSource: character.approximateSource,
+          simulatedSource: character.approximateSource
+        }),
         baseline: score,
         simulated: category === 'unknown' ? null : score + (category === 'same' ? 0 : scoreGain)
       }
