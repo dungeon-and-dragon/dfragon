@@ -1,7 +1,6 @@
 import {
   type CharacterCard,
   type CharacterCardScore,
-  formatApproximateScore,
   type ScoreView,
   SCORE_TONES,
   toScoreView
@@ -194,7 +193,7 @@ function ScoreRow({
           title={description}
           className={`${VALUE} ${toneClass} ${approximate ? APPROXIMATE_CLASS : ''}`}
         >
-          {approximate ? formatApproximateScore(value) : integer.format(value)}
+          {integer.format(value)}
         </dd>
       ) : (
         <dd title={description} className={`${VALUE} text-fg-subtle`}>
@@ -216,14 +215,19 @@ function DifferenceRow({
 }): React.JSX.Element {
   const delta = valueDelta({
     baseline: before.value,
-    simulated: after.value,
-    approximateDelta: before.approximate || after.approximate
+    simulated: after.value
   })
+  const approximate = delta.value !== null && (before.approximate || after.approximate)
 
   return (
     <div className={row}>
       <dt className="stat-label">차이</dt>
-      <dd className={`${VALUE} ${delta.tone}`}>{delta.text}</dd>
+      <dd
+        className={`${VALUE} ${delta.tone} ${approximate ? APPROXIMATE_CLASS : ''}`}
+        title={approximate ? '근사값' : undefined}
+      >
+        {delta.text}
+      </dd>
     </div>
   )
 }

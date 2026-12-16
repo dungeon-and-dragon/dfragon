@@ -404,7 +404,7 @@ it('점수 열은 종류 라벨 없이 딜러는 파란 숫자, 버퍼는 초록
   expect(await score({ ...dealerCard, role: null })).toEqual(['330,556', []])
 })
 
-it('근사값 점수는 ≈를 붙이고 이유를 마우스 설명으로 전한다', async () => {
+it('근사값 점수에 점선 밑줄을 긋고 이유를 마우스 설명으로 전한다', async () => {
   await render({
     state: 'success',
     character: {
@@ -424,7 +424,8 @@ it('근사값 점수는 ≈를 붙이고 이유를 마우스 설명으로 전한
   const reason =
     '근사값, 장비 정보 부족. 이전 시즌 융합석을 빼고 계산한 값이라 게임 장비 점수와 1% 넘게 다를 수 있습니다.'
 
-  expect(visibleText(value)).toBe('≈321,000')
+  expect(visibleText(value)).toBe('321,000')
+  expect(value.classList.contains('border-dotted')).toBe(true)
   expect(value.getAttribute('title')).toBe(reason)
 })
 
