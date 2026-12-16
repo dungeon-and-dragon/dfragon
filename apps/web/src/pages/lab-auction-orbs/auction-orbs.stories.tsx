@@ -12,6 +12,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const 비교: Story = {
+  tags: ['ui-example-orb-comparison'],
   render: () => (
     <StoryFrame path="/lab/auction-orbs">
       <StoryScreen>

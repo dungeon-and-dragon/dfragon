@@ -30,6 +30,7 @@ type Story = StoryObj<typeof meta>
 const rows = storyRankedCharacters(10)
 
 export const 캐릭터수치: Story = {
+  tags: ['ui-example-character-metrics'],
   render: () => (
     <table className="table table-fixed">
       <thead>
@@ -93,6 +94,7 @@ export const 캐릭터표: Story = {
 }
 
 export const 캐릭터비교표: Story = {
+  tags: ['ui-example-character-comparison'],
   render: () => (
     <CharacterComparisonTable
       role="dealer"
@@ -159,6 +161,7 @@ const longNameRows = [
 ]
 
 export const 말줄임: Story = {
+  tags: ['ui-example-name-overflow'],
   render: () => (
     <ListBox name="명성 랭킹">
       <CharacterTable rows={longNameRows} />

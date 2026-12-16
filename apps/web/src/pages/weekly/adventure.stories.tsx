@@ -39,6 +39,7 @@ function Screen({ initialSeason }: { initialSeason?: number }): React.JSX.Elemen
 }
 
 export const 모험단: Story = {
+  tags: ['ui-example-adventure-list'],
   parameters: { msw: adventureHandlers.adventure },
   render: () => <Screen />
 }
@@ -64,6 +65,7 @@ export const 받지못함: Story = {
 }
 
 export const 모험단입력: Story = {
+  tags: ['ui-example-adventure-search'],
   render: () => (
     <StoryFrame>
       <StoryScreen>

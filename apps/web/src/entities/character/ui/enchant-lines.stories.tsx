@@ -27,6 +27,7 @@ export const 딜러: Story = {
 }
 
 export const 버퍼: Story = {
+  tags: ['ui-example-buffer-enchants'],
   args: {
     options: enchantLabelsForDisplay(
       [

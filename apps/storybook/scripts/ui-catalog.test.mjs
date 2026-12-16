@@ -44,7 +44,7 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
     title: 'Screens/캐릭터 상세'
   }
   const entries = [
-    { ...story, id: 'row--wrapped', exportName: '장비' },
+    { ...story, id: 'row--wrapped', exportName: '장비', tags: ['ui-example-equipment'] },
     { ...story, id: 'row--standalone', exportName: 'Standalone' }
   ]
   const catalog = buildCatalog(root, entries)
@@ -77,14 +77,24 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
   const next = join(dirname(first), 'New.tsx')
   renameSync(first, next)
   save('src/entities/character/index.ts', "export { Item as ItemIcon } from './New'")
-  const updated = buildCatalog(root, [{ ...entries[0], id: 'new--wrapped' }])
+  save(
+    'src/Row.stories.tsx',
+    "import {Row} from './Row'; export const NewName={render:()=> <Row/>}"
+  )
+  const updated = buildCatalog(root, [
+    { ...entries[0], title: 'Screens/이름 변경', exportName: 'NewName', id: 'new--wrapped' }
+  ])
+  expect(updated[0].representative).toEqual(['new--wrapped'])
   expect(updated[0].source).toBe('apps/web/src/entities/character/New.tsx')
   expect(updated[0].indirect).toEqual(['new--wrapped'])
   expect(updated[1].direct).toEqual([])
 })
 
 test('제품 검색어가 실제 공개 API, JSX 호출자와 Storybook 예시로 연결된다', () => {
-  const catalog = buildCatalog(resolve(import.meta.dirname, '../../..'), storyEntries())
+  const entries = storyEntries()
+  const comparison = entries.find((entry) => entry.tags?.includes('ui-example-orb-comparison'))
+  expect(comparison?.id).toBeTruthy()
+  const catalog = buildCatalog(resolve(import.meta.dirname, '../../..'), entries)
   const [cell] = searchCatalog(catalog, '모험단 캐릭터 표')
   expect(cell.name).toBe('CharacterCell')
   expect(cell.uses).toContain('apps/web/src/pages/weekly/WeeklyClearTable.tsx')
@@ -92,12 +102,12 @@ test('제품 검색어가 실제 공개 API, JSX 호출자와 Storybook 예시�
   expect(cell.representative).toContain('patterns-표--말줄임')
   expect(cell.indirect).toContain('patterns-표--말줄임')
   const [table] = searchCatalog(catalog, 'CharacterComparisonTable')
-  expect(table.representative).toContain('screens-실험실-마부-현황--비교')
+  expect(table.representative).toContain(comparison.id)
   expect(table.representative).toContain('patterns-표--캐릭터비교표')
   expect(table.direct).toContain('patterns-표--캐릭터비교표')
   const [orb] = searchCatalog(catalog, '보주 선택 카드')
-  expect(orb.representative).toContain('screens-실험실-마부-현황--비교')
-  expect(orb.indirect).toContain('screens-실험실-마부-현황--비교')
+  expect(orb.representative).toContain(comparison.id)
+  expect(orb.indirect).toContain(comparison.id)
   const [form] = searchCatalog(catalog, '모험단 이름 검색 폼')
   expect(form.representative).toContain('screens-모험단--모험단입력')
   expect(form.indirect).toContain('screens-모험단--모험단입력')
