@@ -41,13 +41,12 @@ export function coverageIssues(previous, current) {
   const issues = []
   for (const [symbol, { reasons, count }] of coverage(current.catalog, current.entries)) {
     const previousItem = before.get(symbol)
-    if (previousItem && count < previousItem.count && reasons.length === 0) {
-      issues.push(symbol + ' — 대표 story 연결 삭제')
+    const added = reasons.filter((reason) => !previousItem?.reasons.includes(reason))
+    if (previousItem && count < previousItem.count && added.length === 0) {
+      added.push('대표 story 연결 삭제')
     }
-    for (const reason of reasons) {
-      if (!previousItem?.reasons.includes(reason)) {
-        issues.push(symbol + ' — ' + reason)
-      }
+    for (const reason of added) {
+      issues.push(symbol + ' — ' + reason)
     }
   }
 
