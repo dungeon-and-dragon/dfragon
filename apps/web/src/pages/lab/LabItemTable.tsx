@@ -6,8 +6,8 @@ import {
   raritySolidOf,
   rarityTextClasses
 } from '#entities/character'
+import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { goldText } from './gold-text'
 import { Tooltip } from '@dfragon/ui'
 import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
 import type { LabCurrencyCost, LabItem } from './api/useLabItems'

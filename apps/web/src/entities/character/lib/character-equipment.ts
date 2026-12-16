@@ -23,6 +23,7 @@ const AURA_SLOT_ID = 'AURORA'
 const WEAPON_SLOT_ID = 'WEAPON'
 const SUB_WEAPON_SLOT_ID = 'SUPPORT_WEAPON'
 const PLAIN_VALUE_PATTERN = /^(-?\d+(?:\.\d+)?)(%?)$/
+const SINGLE_ELEMENT_NAME = /^([화수명암])속성\s?강화$/
 
 export type EnchantOption = Readonly<{ label: string; emphasized: boolean }>
 
@@ -85,6 +86,32 @@ export function signedEnchantValue(value: StatValue): string {
   return `+${text}`
 }
 
+export function enchantLabelsForDisplay(
+  display: readonly { name: string; value: StatValue }[],
+  skillLevel: number | null,
+  role: EnchantRole
+): EnchantOption[] {
+  const skill = skillLevel !== null ? [{ name: BUFF_PASSIVE_SKILL, value: skillLevel }] : []
+  const options = [...display, ...skill].map(({ name, value }) => {
+    const group = enchantGroup(name)
+    const emphasized = isEmphasizedEnchant(group, role)
+    const shownName = name.replace(SINGLE_ELEMENT_NAME, '$1속성 강화')
+
+    return { group, emphasized, label: `${shownName} ${signedEnchantValue(value)}` }
+  })
+  const sorted = options.sort((a, b) => {
+    const emphasisOrder = Number(b.emphasized) - Number(a.emphasized)
+
+    if (emphasisOrder !== 0) {
+      return emphasisOrder
+    }
+
+    return enchantOrderRank(a.group) - enchantOrderRank(b.group)
+  })
+
+  return sorted.map(({ label, emphasized }) => ({ label, emphasized }))
+}
+
 export function groupEnchant(enchant: EnchantStats | null, role: EnchantRole): EnchantOption[] {
   const groups = new Map<string, StatValue>()
 
@@ -107,22 +134,9 @@ export function groupEnchant(enchant: EnchantStats | null, role: EnchantRole): E
     groups.set(BUFF_PASSIVE_SKILL, skillLevel)
   }
 
-  const options = [...groups].map(([name, value]) => ({
-    name,
-    label: `${name} ${signedEnchantValue(value)}`,
-    emphasized: isEmphasizedEnchant(name, role)
-  }))
-  const sorted = options.toSorted((a, b) => {
-    const emphasisOrder = Number(b.emphasized) - Number(a.emphasized)
+  const display = Array.from(groups, ([name, value]) => ({ name, value }))
 
-    if (emphasisOrder !== 0) {
-      return emphasisOrder
-    }
-
-    return enchantOrderRank(a.name) - enchantOrderRank(b.name)
-  })
-
-  return sorted.map(({ label, emphasized }) => ({ label, emphasized }))
+  return enchantLabelsForDisplay(display, null, role)
 }
 
 function enchantRole(card: CharacterDetailView['card']): EnchantRole {

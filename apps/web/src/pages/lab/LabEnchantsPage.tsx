@@ -1,11 +1,11 @@
 import { LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
 import { ChipGroup, ToggleChipGroup, Tooltip } from '@dfragon/ui'
 import { useState } from 'react'
+import { goldText } from '#shared/lib/gold-text'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { useLabItems } from './api/useLabItems'
-import { goldText } from './gold-text'
 import { LabItemTable } from './LabItemTable'
 import { LabTabs } from '#widgets/lab-tabs'
 import {

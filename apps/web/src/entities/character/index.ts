@@ -10,7 +10,12 @@ export {
   enchantOrderRank,
   isEmphasizedEnchant
 } from '@dfragon/lib/enchant-options'
-export { groupEnchant, signedEnchantValue, toEquipmentView } from './lib/character-equipment'
+export {
+  enchantLabelsForDisplay,
+  groupEnchant,
+  signedEnchantValue,
+  toEquipmentView
+} from './lib/character-equipment'
 export type {
   EnchantOption,
   EnchantStats,
@@ -136,6 +141,7 @@ export {
 } from './ui/game-colors'
 export { ItemIcon } from './ui/ItemIcon'
 export { ItemName } from './ui/ItemName'
+export { EnchantLines } from './ui/EnchantLines'
 export { itemPartClasses } from './ui/item-part-classes'
 export { RarityBadge } from './ui/RarityBadge'
 export { ServerBadge } from './ui/ServerBadge'

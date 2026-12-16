@@ -9,11 +9,13 @@ const characters = storyRankedCharacters(7).map((character) => ({
 }))
 const hard = { content: 'diregie', kind: 'hard' } as const
 const special = { content: 'diregie', kind: 'special' } as const
+const antienbiNormal = { content: 'antienbi', kind: 'normal' } as const
+const antienbiSpecial = { content: 'antienbi', kind: 'special' } as const
 const necklace = [
   { name: '모든 속성 강화', value: 35 },
   { name: '최종 데미지 증가', value: '2%' }
 ]
-const orbs: Orb[] = [
+export const storyOrbs: Orb[] = [
   {
     id: 1,
     name: '제6사도 디레지에 보주',
@@ -21,6 +23,7 @@ const orbs: Orb[] = [
     role: 'dealer',
     icon: './boards/auction2697/diregie.png',
     sources: [hard, special, { content: 'michaela', kind: 'event' }],
+    unitPrice: 19_300_000,
     effect: { id: 'necklace', display: necklace, skillLevel: null }
   },
   {
@@ -30,6 +33,7 @@ const orbs: Orb[] = [
     role: 'buffer',
     icon: './boards/auction2697/blood.png',
     sources: [hard, special],
+    unitPrice: 16_400_000,
     effect: { id: 'buffer', display: [{ name: '올스탯', value: 120 }], skillLevel: 1 }
   },
   {
@@ -39,6 +43,7 @@ const orbs: Orb[] = [
     role: 'dealer',
     icon: './boards/auction2697/mahnabal.png',
     sources: [hard],
+    unitPrice: 7_000_000,
     effect: {
       id: 'earring',
       display: [
@@ -55,6 +60,7 @@ const orbs: Orb[] = [
     role: 'buffer',
     icon: './boards/auction2697/largo.png',
     sources: [hard],
+    unitPrice: 10_500_000,
     effect: { id: 'largo', display: [{ name: '올스탯', value: 250 }], skillLevel: null }
   },
   {
@@ -62,24 +68,91 @@ const orbs: Orb[] = [
     name: '정직한 픽툼 보주',
     slot: 'JACKET',
     role: 'dealer',
-    icon: null,
-    sources: [{ content: 'antienbi', kind: 'normal' }],
-    effect: null
+    icon: './boards/auction2697/pictum.png',
+    sources: [antienbiNormal],
+    unitPrice: 2_500_000,
+    effect: {
+      id: 'pictum',
+      display: [
+        { name: '최종 데미지 증가', value: '2%' },
+        { name: '공격력', value: 110 },
+        { name: '올스탯', value: 90 }
+      ],
+      skillLevel: null
+    }
+  },
+  {
+    id: 6,
+    name: '눈물짓는 블리스 보주',
+    slot: 'JACKET',
+    role: 'buffer',
+    icon: './boards/auction2697/bliss.png',
+    sources: [antienbiNormal],
+    unitPrice: 1_000_000,
+    effect: { id: 'bliss', display: [{ name: '올스탯', value: 125 }], skillLevel: 4 }
+  },
+  {
+    id: 7,
+    name: '자유로운 이카 보주',
+    slot: 'SUPPORT',
+    role: 'buffer',
+    icon: './boards/auction2697/ika.png',
+    sources: [antienbiNormal],
+    unitPrice: 19_300_000,
+    effect: { id: 'ika', display: [{ name: '올스탯', value: 200 }], skillLevel: null }
+  },
+  {
+    id: 8,
+    name: '종말의 칼날 로페즈 보주',
+    slot: 'JACKET',
+    role: 'dealer',
+    icon: './boards/auction2697/lopez.png',
+    sources: [antienbiSpecial],
+    unitPrice: 145_888_888,
+    effect: {
+      id: 'lopez',
+      display: [
+        { name: '올스탯', value: 90 },
+        { name: '공격력', value: 110 },
+        { name: '최종 데미지 증가', value: '3%' }
+      ],
+      skillLevel: null
+    }
+  },
+  {
+    id: 9,
+    name: '신실한 소코르스 보주',
+    slot: 'JACKET',
+    role: 'buffer',
+    icon: './boards/auction2697/sokors.png',
+    sources: [antienbiSpecial],
+    unitPrice: 70_000_000,
+    effect: { id: 'sokors', display: [{ name: '올스탯', value: 210 }], skillLevel: null }
   }
 ]
 
 export const catalogUrl = API_BASE_URL + '/lab/auction-orbs'
 export const compareUrl = API_BASE_URL + '/characters/:serverId/:characterId/auction-orbs'
 export const auctionHandlers = [
-  http.get(catalogUrl, () => HttpResponse.json({ orbs })),
+  http.get(catalogUrl, () => HttpResponse.json({ orbs: storyOrbs })),
   http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
     HttpResponse.json({ adventureName: '모험단1', characters })
   ),
-  http.get(compareUrl, ({ params }) => {
+  http.get(compareUrl, ({ params, request }) => {
+    const { searchParams } = new URL(request.url)
+    const content = searchParams.get('content')
+    const kind = searchParams.get('kind')
     const index = characters.findIndex((character) => character.characterId === params.characterId)
     const { role, fame } = characters[index]
-    const results = orbs
-      .filter((orb) => orb.role === role && orb.effect)
+    const results = storyOrbs
+      .filter(
+        (orb) =>
+          orb.role === role &&
+          orb.effect &&
+          orb.sources.some(
+            (source) => source.content === content && (kind === null || source.kind === kind)
+          )
+      )
       .map((orb) => {
         const baseline = 1388832 - index * 613
         const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null

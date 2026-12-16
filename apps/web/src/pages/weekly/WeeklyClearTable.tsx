@@ -1,11 +1,11 @@
 import { CheckIcon } from '@dfragon/ui'
 import { type ReactNode, useState } from 'react'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
-import { MISSING_VALUE } from '#shared/lib/missing-value'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import type { OathCatalog } from '#entities/catalog'
 import {
   CharacterCell,
+  CharacterMetric,
   FAME_COLUMN,
   NarrowStats,
   RANK_COLUMN,
@@ -16,8 +16,6 @@ import {
 import { RankingSetLines } from '#widgets/ranking-filter'
 import { SetupWarnings } from './SetupWarnings'
 import { WIDE_STICKY_HEAD, WIDE_STICKY_HEAD_CELL } from './sticky-head'
-
-const integer = new Intl.NumberFormat('ko-KR')
 
 // 열이 좁아 레이드 이름을 줄여 쓴다. 클리어 판정은 API가 보낸 원래 이름으로 한다.
 const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
@@ -126,8 +124,8 @@ export function WeeklyClearTable({
             <td className={SET_CELL}>
               <RankingSetLines character={row} catalog={catalog} />
             </td>
-            <td className="table-num font-semibold text-game-fame max-sm:hidden">
-              {row.fame != null ? integer.format(row.fame) : MISSING_VALUE}
+            <td className="table-num max-sm:hidden">
+              <CharacterMetric kind="fame" value={row.fame} />
             </td>
             <td className="table-num max-sm:hidden">
               <ScoreValue score={row.score} />

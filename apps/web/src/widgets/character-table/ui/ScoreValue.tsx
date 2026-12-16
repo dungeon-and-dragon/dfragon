@@ -1,49 +1,33 @@
-import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { approximateScoreNote, formatApproximateScore, type ListScore } from '#entities/character'
+import { approximateScoreNote, type ListScore } from '#entities/character'
+import { CharacterMetric } from './CharacterMetric'
 
-const integer = new Intl.NumberFormat('ko-KR')
-
-const SCORE_TONES: Record<NonNullable<ListScore>['calculator'], string> = {
-  equipment: 'text-score-dealer',
-  buff: 'text-score-buffer'
-}
 const SCORE_NOTE_LABELS = { equipment: '장비 점수', buff: '버프 점수' } as const
-const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
 
 function ScoreNumber({
   score,
-  className
+  compact
 }: {
-  score: NonNullable<ListScore>
-  className: string
+  score: ListScore | undefined
+  compact: boolean
 }): React.JSX.Element {
-  const tone = SCORE_TONES[score.calculator]
-
-  if (score.approximate === null) {
-    return <span className={`${className} ${tone}`}>{integer.format(score.value)}</span>
-  }
-
-  const note = approximateScoreNote(score.approximate.source, SCORE_NOTE_LABELS[score.calculator])
+  const approximateNote = score?.approximate
+    ? approximateScoreNote(score.approximate.source, SCORE_NOTE_LABELS[score.calculator])
+    : undefined
 
   return (
-    <span title={`근사값. ${note}`} className={`${className} ${tone} ${APPROXIMATE_CLASS}`}>
-      {formatApproximateScore(score.value)}
-    </span>
+    <CharacterMetric
+      kind={score?.calculator ?? 'equipment'}
+      value={score?.value ?? null}
+      approximateNote={approximateNote}
+      compact={compact}
+    />
   )
 }
 
 export function ScoreValue({ score }: { score: ListScore | undefined }): React.JSX.Element {
-  if (score == null) {
-    return <span className="num font-semibold text-fg-subtle">{MISSING_VALUE}</span>
-  }
-
-  return <ScoreNumber score={score} className="num font-semibold" />
+  return <ScoreNumber score={score} compact={false} />
 }
 
 export function ScoreLine({ score }: { score: ListScore | undefined }): React.JSX.Element {
-  if (score == null) {
-    return <span className="num text-xs leading-4 text-fg-subtle">{MISSING_VALUE}</span>
-  }
-
-  return <ScoreNumber score={score} className="num text-xs leading-4" />
+  return <ScoreNumber score={score} compact />
 }

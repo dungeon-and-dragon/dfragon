@@ -34,7 +34,7 @@ export class EquipmentSimulationController {
       const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
       const content = c.req.query('content')
       const kind = c.req.query('kind')
-      if (!content || !kind) {
+      if (!content || kind === '') {
         throw new EquipmentSimulationFailure('request')
       }
 
@@ -43,7 +43,9 @@ export class EquipmentSimulationController {
         const orbs = catalog.filter(
           (orb) =>
             orb.entry &&
-            orb.sources.some((source) => source.content === content && source.kind === kind)
+            orb.sources.some(
+              (source) => source.content === content && (kind === undefined || source.kind === kind)
+            )
         )
         if (orbs.length === 0) {
           throw new EquipmentSimulationFailure('request')
