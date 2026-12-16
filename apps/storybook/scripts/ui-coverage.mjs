@@ -7,6 +7,8 @@ import ts from 'typescript-compiler-api'
 import { buildCatalog } from './ui-catalog.mjs'
 import { storyEntries } from './find-ui.mjs'
 
+const maxArchiveBytes = 32 * 1024 * 1024
+const sources = ['apps/web/src', 'apps/internal/src', 'apps/storybook/src', 'packages/ui/src']
 const exempt = /(?:Provider|Context)$/u
 const eligible = /^(?:Components|Patterns|Screens)\//u
 const group = /^Components\//u
@@ -76,7 +78,7 @@ function previousExamples(file, text) {
 }
 
 function baseline(root, base) {
-  const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: 32 * 1024 * 1024 })
+  const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: maxArchiveBytes })
   const commit = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}')
     .toString()
     .trim()
@@ -88,15 +90,13 @@ function baseline(root, base) {
       commit,
       '--',
       'apps/web/tsconfig.paths.json',
-      'apps/web/src/*.ts',
-      'apps/web/src/*.tsx',
-      'packages/ui/src'
+      ...sources.flatMap((path) => [path + '/*.ts', path + '/*.tsx'])
     )
     execFileSync('tar', ['-xf', '-', '-C', dir], { input: files })
     const directory = join(dir, 'apps/storybook')
     const entries = []
     for (const path of globSync(
-      ['apps/web/src/**/*.stories.tsx', 'packages/ui/src/**/*.stories.tsx'],
+      sources.map((path) => path + '/**/*.stories.tsx'),
       { cwd: dir }
     )) {
       const fileName = join(dir, path)
