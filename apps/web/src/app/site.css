@@ -11,6 +11,11 @@ html {
   scrollbar-gutter: stable;
 }
 
+html:has([data-recap-fullscreen]) {
+  color-scheme: dark;
+  scrollbar-gutter: auto;
+}
+
 /* 푸터의 모드별 Neople 로고는 html의 data-color-mode와 시스템 설정을 함께 보고 고른다. 숨긴 로고는 display: none이라
    보조 기술에도 읽히지 않는다. */
 [data-neople-logo] {

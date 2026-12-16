@@ -1,3 +1,9 @@
+export { requestAdventureJson, requestSeasonBackfill } from './api/adventure-request'
+export {
+  adventureRecapSchema,
+  type AdventureRecap,
+  type RecapSeason
+} from './model/adventure-recap'
 export {
   activitySeasonSchema,
   adventureActivitySchema,
