@@ -38,75 +38,75 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Entry: Story = {
-  name: '진입',
+  name: '진입 확정',
   render: () => <RecapEntryScreen />
 }
 
 export const Progress: Story = {
-  name: '진행률',
+  name: '진행률 확정',
   render: () => <RecapProgressScreen recap={recapBackfillFixture} />
 }
 
 export const Failure: Story = {
-  name: '수집 실패',
+  name: '수집 실패 확정',
   render: () => <RecapFailureScreen recap={recapFailureFixture} />
 }
 
 export const Scene2Before: Story = {
-  name: '2장면 진입',
+  name: '2장면 진입 확정',
   render: () => <Scene2Pilot phase="before" recap={recapFixture} />
 }
 
 export const Scene2Record: Story = {
-  name: '2장면 기록',
+  name: '2장면 기록 확정',
   render: () => <Scene2Pilot phase="record" recap={recapFixture} />
 }
 
 export const Scene2Pause: Story = {
-  name: '2장면 정적',
+  name: '2장면 정적 확정',
   render: () => <Scene2Pilot phase="pause" recap={recapFixture} />
 }
 
 export const Scene2After: Story = {
-  name: '2장면 추모',
+  name: '2장면 추모 확정',
   render: () => <Scene2Pilot phase="after" recap={recapFixture} />
 }
 
 export const Scene2Ratio916: Story = {
-  name: '2장면 9:16',
+  name: '2장면 9:16 확정',
   globals: viewport916,
   render: () => <Scene2Pilot phase="record" recap={recapFixture} heightMode="ratio-9-16" />
 }
 
 export const Scene2Ratio920: Story = {
-  name: '2장면 9:20',
+  name: '2장면 9:20 확정',
   globals: viewport920,
   render: () => <Scene2Pilot phase="record" recap={recapFixture} heightMode="ratio-9-20" />
 }
 
 export const Scene2Desktop: Story = {
-  name: '2장면 PC',
+  name: '2장면 PC 확정',
   globals: viewportDesktop,
   render: () => <Scene2Pilot phase="record" recap={recapFixture} />
 }
 
 export const BrightBackgroundContrast: Story = {
-  name: '고명도 배경 대비',
+  name: '고명도 배경 대비 확정',
   render: () => <Scene2Pilot phase="bright-contrast" recap={recapFixture} />
 }
 
 export const Scene7EpilogueStory: Story = {
-  name: '7장면 에필로그',
+  name: '7장면 에필로그 확정',
   render: () => <Scene7Epilogue recap={recapFixture} />
 }
 
 export const Scene7SummaryCard: Story = {
-  name: '7장면 결산 카드',
+  name: '7장면 결산 카드 확정',
   render: () => <Scene7Epilogue recap={recapFixture} initialHideAdventureName cardOnly />
 }
 
 export const Scene7Desktop: Story = {
-  name: '7장면 PC',
+  name: '7장면 PC 확정',
   globals: viewportDesktop,
   render: () => <Scene7Epilogue recap={recapFixture} />
 }

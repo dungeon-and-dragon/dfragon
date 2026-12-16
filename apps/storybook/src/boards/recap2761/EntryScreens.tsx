@@ -8,7 +8,6 @@ import {
   WarningIcon
 } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
-import { LoadingLine } from '#shared/ui/LoadingLine'
 import { RecapFrame, type RecapFrameHeight } from './RecapFrame'
 import {
   type AdventureRecapFixture,
@@ -17,19 +16,20 @@ import {
   SEASON_LABELS
 } from './recap2761.fixture'
 
-function DawnBackdrop(): React.JSX.Element {
+function InaeBackdrop(): React.JSX.Element {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <img
-        src={RECAP_ASSETS.entryDawn}
+        src={RECAP_ASSETS.entryInae}
         alt=""
-        className="h-full w-full object-cover object-center opacity-70"
+        className="h-full w-full object-cover object-center"
+        style={{ imageRendering: 'pixelated' }}
       />
       <div
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, color-mix(in srgb, var(--color-canvas) 88%, transparent) 0%, color-mix(in srgb, var(--color-canvas) 45%, transparent) 38%, color-mix(in srgb, var(--color-canvas) 78%, transparent) 66%, var(--color-canvas) 100%)'
+            'linear-gradient(180deg, color-mix(in srgb, var(--color-canvas) 92%, transparent) 0%, color-mix(in srgb, var(--color-canvas) 82%, transparent) 22%, color-mix(in srgb, var(--color-canvas) 26%, transparent) 40%, color-mix(in srgb, var(--color-canvas) 28%, transparent) 62%, color-mix(in srgb, var(--color-canvas) 82%, transparent) 78%, var(--color-canvas) 100%)'
         }}
       />
     </div>
@@ -129,7 +129,7 @@ export function RecapEntryScreen({
 
   return (
     <RecapFrame heightMode={heightMode}>
-      <DawnBackdrop />
+      <InaeBackdrop />
       <main className="relative z-10 box-border flex h-full flex-col justify-between px-6 py-8">
         <header className="flex flex-col gap-2 pt-6">
           <p className="m-0 text-xs font-medium text-fg-muted tabular-nums">시즌 10, 시즌 11</p>
@@ -173,29 +173,27 @@ export function RecapProgressScreen({
 
   return (
     <RecapFrame heightMode={heightMode}>
-      <DawnBackdrop />
+      <InaeBackdrop />
       <main className="relative z-10 box-border flex h-full flex-col justify-between px-6 py-8">
         <header className="flex flex-col gap-2 pt-2">
           <p className="m-0 text-xs font-medium text-fg-muted">모험단</p>
-          <h1 className="m-0 text-xl font-bold tracking-heading text-on-image">
-            {recap.adventureName}
-          </h1>
+          <div className="flex items-baseline justify-between gap-2">
+            <h1 className="m-0 text-xl font-bold tracking-heading text-on-image">
+              {recap.adventureName}
+            </h1>
+            <span className="text-xs text-fg-muted tabular-nums">
+              캐릭터 {recap.characterCount}명
+            </span>
+          </div>
         </header>
 
         <section
           aria-label="시즌 수집 진행률"
-          className="box-border flex flex-col gap-4 rounded-panel border border-line-strong p-4"
+          className="box-border flex flex-col rounded-panel border border-line-strong px-4 py-2"
           style={{
             background: 'color-mix(in srgb, var(--color-canvas) 82%, transparent)'
           }}
         >
-          <div className="flex flex-col gap-2">
-            <LoadingLine />
-            <div className="flex items-center justify-between text-xs text-fg-muted">
-              <span>시즌 수집</span>
-              <span className="tabular-nums">캐릭터 {recap.characterCount}명</span>
-            </div>
-          </div>
           <div className="flex flex-col">
             {recap.seasons.map((season) => (
               <SeasonProgressRow key={season.id} season={season} failed={false} />
@@ -223,7 +221,7 @@ export function RecapFailureScreen({
 }): React.JSX.Element {
   return (
     <RecapFrame heightMode={heightMode}>
-      <DawnBackdrop />
+      <InaeBackdrop />
       <main className="relative z-10 box-border flex h-full flex-col justify-between px-6 py-8">
         <header className="flex flex-col gap-2 pt-2">
           <p className="m-0 text-xs font-medium text-fg-muted">모험단</p>

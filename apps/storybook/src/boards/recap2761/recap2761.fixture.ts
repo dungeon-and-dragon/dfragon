@@ -52,7 +52,7 @@ export type AdventureRecapFixture = {
 }
 
 export const RECAP_ASSETS = {
-  entryDawn: './boards/recap2761/entry-dawn.webp',
+  entryInae: './boards/recap2761/entry-inae.webp',
   brightSky: './boards/recap2761/bright-sky.webp',
   scene2Bg: './boards/recap2761/scene2-bg.webp',
   scene2Fg: './boards/recap2761/scene2-fg.webp',
