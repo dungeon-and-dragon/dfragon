@@ -42,6 +42,8 @@ test('다른 직접 예시가 남아도 삭제된 대표 story와 심벌을 보�
   const broken = { ...previous, representative: [], missingStories: ['Screens/길드/기본'] }
   const brokenLinks = coverageIssues(state(previous), state(broken))
   expect(brokenLinks).toEqual(['#entities/member#Cell — 대표 story 없음 Screens/길드/기본'])
+  const withoutMapping = coverageIssues(state(previous), state({ ...ui, direct: ['button'] }))
+  expect(withoutMapping).toEqual(['#entities/member#Cell — 대표 story 연결 삭제'])
   const unlinked = coverageIssues(state(previous), state(ui))
   expect(unlinked).toEqual(['#entities/member#Cell — 직접 story 또는 대표 예시 없음'])
 })

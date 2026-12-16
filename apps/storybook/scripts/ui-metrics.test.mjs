@@ -73,15 +73,20 @@ test('같은 보드의 HTML, 정적 치환, 제품 JSX 호출을 story별로 구
 
 test('검색 결과에 기대 심벌이 없으면 같은 검색어의 다른 결과도 실패 목록에 남긴다', () => {
   const result = searchMetrics([
-    { name: 'CharacterCell', description: '모험단 캐릭터 표' },
-    { name: 'Other', description: '마법부여 부스탯' }
+    {
+      name: 'CharacterCell',
+      importPath: '#widgets/character-table',
+      description: '모험단 캐릭터 표'
+    },
+    { name: 'ItemIcon', importPath: '#entities/other', description: '아이템 아이콘' },
+    { name: 'Other', importPath: '#entities/other', description: '마법부여 부스탯' }
   ])
   expect(result.hits).toBe(1)
   expect(result.total).toBe(7)
   expect(result.failures).toHaveLength(6)
   expect(result.failures).toContainEqual({
     query: '마법부여 부스탯',
-    expected: 'EnchantLines',
-    found: ['Other']
+    expected: '#entities/character#EnchantLines',
+    found: ['#entities/other#Other']
   })
 })
