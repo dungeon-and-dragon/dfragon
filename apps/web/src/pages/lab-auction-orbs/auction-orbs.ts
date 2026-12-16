@@ -75,22 +75,28 @@ export function available(orb: Orb, content: Content, kind: Kind) {
   return orb.sources.find((item) => item.content === content && item.kind === kind)
 }
 
+function difference({ baseline, simulated }: Change['score']): number | null {
+  if (baseline === null || simulated === null) {
+    return null
+  }
+
+  return simulated - baseline
+}
+
 export function categoryOf(change: Change | undefined): Category {
   if (!change) {
     return 'unknown'
   }
 
-  const { fame, score } = change
-  if (fame.baseline !== null && fame.simulated !== null && fame.simulated > fame.baseline) {
+  const fame = difference(change.fame)
+  const score = difference(change.score)
+
+  if ((fame !== null && fame > 0) || (score !== null && score > 0)) {
     return 'recommended'
   }
 
-  if (score.baseline === null || score.simulated === null) {
+  if (fame === null || score === null) {
     return 'unknown'
-  }
-
-  if (score.simulated > score.baseline) {
-    return 'recommended'
   }
 
   return 'same'
