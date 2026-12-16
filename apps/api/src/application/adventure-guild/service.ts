@@ -92,6 +92,9 @@ export class AdventureGuildService {
   async adventureRecap(adventureName: string): Promise<AdventureRecap> {
     const { characters, summary, backfills } =
       await this.repository.readAdventureRecap(adventureName)
+
+    this.requestTimelineSync(characters.map(toTimelineCharacter))
+
     const runningSeasons = await this.seasonBackfill.readSeasonBackfillRunning(characters)
     const seasons = RECAP_SEASON_IDS.map((id) => {
       const progress = backfills.get(id)

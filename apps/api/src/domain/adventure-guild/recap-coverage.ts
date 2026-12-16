@@ -29,25 +29,29 @@ export function toRecapSeasonCoverage(
   }))
   const progress = toSeasonBackfillProgress(span, backfillCharacters, backfillStates, now)
   const { start, end } = toSeasonBackfillRange(span.startsAt, span.nextStartsAt ?? now)
+  const requiredSyncUntil = span.nextStartsAt === undefined ? start : end
   const covered =
     characters.length > 0 &&
-    end >= start &&
     characters.every((character) => {
       const key = characterKey(character)
       const backfilledUntil = backfillOf.get(key)?.backfilledUntil
-      if (backfilledUntil !== undefined && backfilledUntil >= end) {
+      if (backfilledUntil !== undefined && backfilledUntil >= end && end >= start) {
         return true
       }
 
       const sync = syncOf.get(key)
-      if (sync?.syncedFrom == null || sync.syncedUntil == null || sync.syncedUntil < end) {
+      if (
+        sync?.syncedFrom == null ||
+        sync.syncedUntil == null ||
+        sync.syncedUntil < requiredSyncUntil
+      ) {
         return false
       }
 
       const beforeSync = toSeasonBackfillRange(span.startsAt, sync.syncedFrom)
 
       return (
-        beforeSync.end < start ||
+        sync.syncedFrom <= start ||
         (backfilledUntil !== undefined && backfilledUntil >= beforeSync.end)
       )
     })

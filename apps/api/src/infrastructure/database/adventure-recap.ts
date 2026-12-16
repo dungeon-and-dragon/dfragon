@@ -5,7 +5,8 @@ import {
   readCharactersTimelineItems,
   readItemDictionary,
   readSeasonBackfillStates,
-  readSeasons
+  readSeasons,
+  readTimelineSyncStates
 } from '@dfragon/database'
 import type { AdventureRecapRead } from '#application/adventure-guild/repository.js'
 import {
@@ -52,10 +53,7 @@ export async function readAdventureRecap(
   }
 
   const timelineNow = startOfMinute(now)
-  const syncStates = await client.timelineSyncState.findMany({
-    where: { OR: characters.map(({ serverId, characterId }) => ({ serverId, characterId })) },
-    select: { serverId: true, characterId: true, syncedFrom: true, syncedUntil: true }
-  })
+  const syncStates = await readTimelineSyncStates(client, characters)
   // 완료 위치를 읽은 뒤 기록을 읽어 동기화와 백필이 막 저장한 구간도 함께 응답한다.
   const coverage = await Promise.all(
     seasons.map(async ({ id, startsAt, endsAt }) => {
