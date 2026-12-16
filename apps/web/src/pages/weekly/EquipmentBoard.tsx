@@ -18,6 +18,7 @@ import {
   Portrait,
   raritySolidOfName
 } from '#entities/character'
+import { ListBox } from '#shared/ui/ListBox'
 import { STICKY_HEAD, STICKY_HEAD_CELL } from './sticky-head'
 
 export const LOADING_ROWS = 4
@@ -195,11 +196,10 @@ export function EquipmentSection({
   rows: readonly EquipmentBoardRow[]
 }): React.JSX.Element {
   return (
-    <section aria-label="장비" className="section min-w-0">
-      <h2 className="section-title">장비</h2>
+    <ListBox name="장비">
       <EquipmentTable rows={rows} />
       <EquipmentList rows={rows} />
-    </section>
+    </ListBox>
   )
 }
 
@@ -270,8 +270,7 @@ export function OathSection({ rows }: { rows: readonly EquipmentBoardRow[] }): R
   const oathIconOf = useOathIconOf()
 
   return (
-    <section aria-label="서약" className="section min-w-0">
-      <h2 className="section-title">서약</h2>
+    <ListBox name="서약">
       <table className="table table-fixed max-sm:[&_:is(th,td):not(:first-child)]:px-1">
         <colgroup>
           <col className="sm:w-[232px]" />
@@ -313,6 +312,6 @@ export function OathSection({ rows }: { rows: readonly EquipmentBoardRow[] }): R
           ))}
         </tbody>
       </table>
-    </section>
+    </ListBox>
   )
 }
