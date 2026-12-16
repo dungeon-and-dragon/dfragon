@@ -13,7 +13,7 @@ const exempt = /(?:Provider|Context)$/u
 const eligible = /^(?:Components|Patterns|Screens)\//u
 const group = /^Components\//u
 
-function missing(catalog, entries) {
+function coverage(catalog, entries) {
   const labels = new Map(entries.map(({ id, title }) => [id, title]))
   const gaps = new Map()
   for (const item of catalog) {
@@ -30,18 +30,22 @@ function missing(catalog, entries) {
     } else if (![...direct, ...representative].some((id) => eligible.test(labels.get(id)))) {
       reasons.push('직접 story 또는 대표 예시 없음')
     }
-    gaps.set(key, reasons)
+    gaps.set(key, { reasons, count: representative.length })
   }
 
   return gaps
 }
 
 export function coverageIssues(previous, current) {
-  const before = missing(previous.catalog, previous.entries)
+  const before = coverage(previous.catalog, previous.entries)
   const issues = []
-  for (const [symbol, reasons] of missing(current.catalog, current.entries)) {
+  for (const [symbol, { reasons, count }] of coverage(current.catalog, current.entries)) {
+    const previousItem = before.get(symbol)
+    if (previousItem && count < previousItem.count && reasons.length === 0) {
+      issues.push(symbol + ' — 대표 story 연결 삭제')
+    }
     for (const reason of reasons) {
-      if (!before.get(symbol)?.includes(reason)) {
+      if (!previousItem?.reasons.includes(reason)) {
         issues.push(symbol + ' — ' + reason)
       }
     }

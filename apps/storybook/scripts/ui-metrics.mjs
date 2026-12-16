@@ -59,13 +59,13 @@ const baseline = new Set([
 ])
 
 const queries = [
-  ['모험단 캐릭터 표', 'CharacterCell'],
-  ['명성 장비 점수', 'CharacterMetric'],
-  ['마법부여 부스탯', 'EnchantLines'],
-  ['카드 최저가', 'AuctionCardPrice'],
-  ['골드 숫자 포맷', 'goldText'],
-  ['아이템 아이콘', 'ItemIcon'],
-  ['로딩 상태', 'LoadingLine']
+  ['모험단 캐릭터 표', '#widgets/character-table#CharacterCell'],
+  ['명성 장비 점수', '#widgets/character-table#CharacterMetric'],
+  ['마법부여 부스탯', '#entities/character#EnchantLines'],
+  ['카드 최저가', '#entities/item#AuctionCardPrice'],
+  ['골드 숫자 포맷', '#shared/lib/gold-text#goldText'],
+  ['아이템 아이콘', '#entities/character#ItemIcon'],
+  ['로딩 상태', '#shared/ui/LoadingLine#LoadingLine']
 ]
 const productPath = /^(?:apps\/(?:web|internal)|packages\/ui)\/src\/.+\.tsx$/u
 const supportPath = /(?:\/testing\/|\.(?:stories|fixture|test)\.)/u
@@ -80,8 +80,8 @@ export function searchMetrics(catalog) {
   const failures = []
   for (const [query, expected] of queries) {
     const matches = searchCatalog(catalog, query)
-    if (!matches.some((item) => item.name === expected)) {
-      const found = matches.map((item) => item.name)
+    const found = matches.map((item) => item.importPath + '#' + item.name)
+    if (!found.includes(expected)) {
       failures.push({ query, expected, found })
     }
   }

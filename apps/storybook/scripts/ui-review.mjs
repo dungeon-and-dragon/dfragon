@@ -16,6 +16,7 @@ const DOMAINS = [
     compareOrbs: true,
     match: CHARACTER_CELL,
     api: 'CharacterCell',
+    importPath: '#widgets/character-table',
     story: 'ui-example-adventure-list',
     reason: '캐릭터 셀의 긴 이름, 서버와 직업 배치를 비교합니다.'
   },
@@ -23,6 +24,7 @@ const DOMAINS = [
     compareOrbs: true,
     match: ENCHANTMENT,
     api: 'EnchantLines',
+    importPath: '#entities/character',
     story: 'ui-example-equipment',
     reason: '착용 옵션의 주요 스탯 강조, 부 스탯, 미부여와 누락을 구분합니다.'
   },
@@ -30,12 +32,14 @@ const DOMAINS = [
     compareOrbs: true,
     match: CHARACTER_METRIC,
     api: 'CharacterMetric',
+    importPath: '#widgets/character-table',
     story: 'ui-example-character-metrics',
     reason: '명성과 역할별 점수 색, 0과 누락, 근사값과 증감을 확인합니다.'
   },
   {
     match: AUCTION_PRICE,
     api: 'AuctionCardPrice',
+    importPath: '#entities/item',
     story: 'ui-example-missing-price',
     reason: '가격 없음과 0 골드를 구분하고 만, 억 단위 경계를 비교합니다.'
   }
@@ -64,11 +68,11 @@ function reviewTargets(file, catalog, stories) {
     }
   }
 
-  for (const { match, api, story, reason, compareOrbs } of DOMAINS) {
+  for (const { match, api, importPath, story, reason, compareOrbs } of DOMAINS) {
     const hit = match.exec(text) ?? (compareOrbs ? ORB_TABLE.exec(text) : null)
 
     if (hit) {
-      const item = catalog.find((record) => record.name === api)
+      const item = catalog.find((record) => record.name === api && record.importPath === importPath)
 
       if (item) {
         add(stories.get(story), item.importPath + ' ' + api, hit[0] + ' 관련 후보. ' + reason)
