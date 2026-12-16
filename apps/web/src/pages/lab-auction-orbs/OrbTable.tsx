@@ -58,7 +58,7 @@ export function OrbTable({ comparison }: { comparison: Comparison }) {
           {pending}명 계산 중
         </p>
       )}
-      {rows.length > 0 && <CharacterComparisonTable rows={rows} />}
+      {rows.length > 0 && <CharacterComparisonTable role={comparison.orb.role} rows={rows} />}
       {!rows.length && !pending && <p className="state">해당하는 캐릭터가 없습니다.</p>}
     </>
   )

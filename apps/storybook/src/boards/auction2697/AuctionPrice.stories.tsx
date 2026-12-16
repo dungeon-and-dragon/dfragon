@@ -283,7 +283,7 @@ function Preview() {
             onValueChange={setCategory}
           />
         </div>
-        <ComparisonTable orbId={selected} category={category} />
+        <ComparisonTable orbId={selected} role={orb.role} category={category} />
       </main>
     </div>
   )
