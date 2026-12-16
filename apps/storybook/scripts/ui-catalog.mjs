@@ -38,6 +38,7 @@ const examples = {
   ],
   '#shared/lib/gold-text#goldText': ['Components/AuctionCardPrice/카드최저가'],
   '#entities/character#ItemIcon': ['Components/ItemIcon/이미지없음', 'Screens/캐릭터 상세/장비'],
+  '#widgets/auction-orb-choice#AuctionOrbChoice': ['Screens/실험실 경매 보주/비교'],
   '#features/adventure-search#AdventureNameForm': ['Screens/모험단/모험단입력'],
   '#shared/ui/ListBox#ListBox': ['Patterns/상태/빈상태', 'Patterns/상태/오류'],
   '#shared/ui/StateMessage#StateMessage': [

@@ -92,14 +92,15 @@ export const 캐릭터비교표: Story = {
     <CharacterComparisonTable
       role="dealer"
       rows={[rows[0]!, { ...rows[1]!, score: null }].map((character) => {
-        const score = character.score?.value ?? null
+        const baseline = character.score?.value ?? null
+        const simulated = baseline !== null ? baseline + 4_100 : null
 
         return {
           id: character.characterId,
           character: <CharacterCell character={character} stackOnCompact />,
           enchant: '미부여',
           fame: { baseline: character.fame, simulated: null },
-          score: { baseline: score, simulated: score === null ? null : score + 4_100 }
+          score: { baseline, simulated }
         }
       })}
     />
