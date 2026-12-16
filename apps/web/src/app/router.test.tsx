@@ -332,7 +332,8 @@ it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, �
   expect(labTabs()).toEqual([
     ['마법부여', '/lab/enchants', null],
     ['멀티서치', '/lab/multisearch', 'page'],
-    ['숨은 에소찾기', '/lab/epic-souls', null]
+    ['숨은 에소찾기', '/lab/epic-souls', null],
+    ['마부 현황', '/lab/auction-orbs', null]
   ])
   const labNav = main.querySelector('nav[aria-label="실험실 종류"]')!
   const tabs = main.querySelector('[role="tablist"][aria-label="화면"]')!
@@ -678,19 +679,27 @@ it('숨은 에소찾기 주소는 실험실 탭에서 그 탭을 고르고 제�
   expect(labTabs()).toEqual([
     ['마법부여', '/lab/enchants', null],
     ['멀티서치', '/lab/multisearch', null],
-    ['숨은 에소찾기', '/lab/epic-souls', 'page']
+    ['숨은 에소찾기', '/lab/epic-souls', 'page'],
+    ['마부 현황', '/lab/auction-orbs', null]
   ])
   expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
 })
 
-it('경매 보주는 실험실 탭에 노출하지 않고 직접 주소로 모험단 검색 화면을 연다', async () => {
+it('마부 현황 탭을 누르면 기존 보주 주소에서 모험단 검색 화면을 열고 탭을 선택한다', async () => {
   server.use(http.get(`${SITE_API_URL}/lab/auction-orbs`, () => HttpResponse.json({ orbs: [] })))
-  window.history.replaceState(null, '', '/lab/auction-orbs')
+  window.history.replaceState(null, '', '/lab/epic-souls')
   await act(async () => root.render(<WebApp host={host} />))
-
-  await vi.waitFor(() => expect(document.title).toBe('실험실 경매 보주 - DFragon'))
+  await vi.waitFor(() => expect(labTabs()).toContainEqual(['마부 현황', '/lab/auction-orbs', null]))
+  const link = container.querySelector<HTMLAnchorElement>(
+    'nav[aria-label="실험실 종류"] a[href="/lab/auction-orbs"]'
+  )!
+  await act(async () => link.click())
+  await waitForPath('/lab/auction-orbs')
+  await vi.waitFor(() => expect(document.title).toBe('실험실 마부 현황 - DFragon'))
   expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
-  expect(container.querySelector('a[href="/lab/auction-orbs"]')).toBeNull()
+  expect(labTabs().filter(([, , current]) => current === 'page')).toEqual([
+    ['마부 현황', '/lab/auction-orbs', 'page']
+  ])
 })
 
 it('옛 멀티서치 주소는 기록을 늘리지 않고 실험실 멀티서치 주소로 바꾼다', async () => {
