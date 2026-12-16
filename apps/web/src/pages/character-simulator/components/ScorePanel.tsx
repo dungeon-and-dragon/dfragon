@@ -3,6 +3,7 @@ import {
   type CharacterCardScore,
   formatApproximateScore,
   type ScoreView,
+  SCORE_TONES,
   toScoreView
 } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -13,7 +14,6 @@ import type { EquipmentSimulationResult } from '#pages/character-simulator/api/u
 
 const integer = new Intl.NumberFormat('ko-KR')
 
-const SCORE_TONES = { dealer: 'text-score-dealer', buffer: 'text-score-buffer' } as const
 const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
 const LAYOUTS = {
   stacked: {

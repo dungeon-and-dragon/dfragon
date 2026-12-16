@@ -2,6 +2,7 @@ import {
   formatApproximateScore,
   formatJobName,
   type ScoreView,
+  SCORE_TONES,
   toScoreView,
   Portrait
 } from '#entities/character'
@@ -37,11 +38,6 @@ const tagClass = 'badge badge-sm border border-current font-semibold'
 const tierClasses: Readonly<Record<CharacterTier, string>> = {
   top: 'text-tier-top',
   ranker: 'text-tier-ranker'
-}
-
-const scoreToneClasses: Readonly<Record<NonNullable<ScoreView['tone']>, string>> = {
-  dealer: 'text-score-dealer',
-  buffer: 'text-score-buffer'
 }
 
 const noticeToneClasses: Readonly<Record<SlotNotice['tone'], string>> = {
@@ -491,7 +487,7 @@ function ScoreCell({ score }: { score: ScoreView }): React.JSX.Element {
       {value != null ? (
         <span
           title={description}
-          className={`${numberClass}${tone !== null ? ` ${scoreToneClasses[tone]}` : ''}${approximate ? ' border-0 border-b border-dotted border-fg-subtle' : ''}`}
+          className={`${numberClass}${tone !== null ? ` ${SCORE_TONES[tone]}` : ''}${approximate ? ' border-0 border-b border-dotted border-fg-subtle' : ''}`}
         >
           {approximate ? formatApproximateScore(value) : integer.format(value)}
         </span>

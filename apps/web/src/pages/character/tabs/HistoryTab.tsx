@@ -9,6 +9,7 @@ import {
   type ScoreCalculator,
   toHistoryPoints,
   toHistorySnapshotSummary,
+  SCORE_TONES,
   toScoreView
 } from '#entities/character'
 import { formatSeoulDateTime } from '#shared/lib/time-format'
@@ -81,7 +82,7 @@ function HistoryContent({
     points.findIndex(({ observedAt }) => observedAt === selectedAt)
   )
   const selected = points[selectedIndex]
-  const scoreTone = calculator === 'buff' ? 'text-score-buffer' : 'text-score-dealer'
+  const scoreTone = calculator === 'buff' ? SCORE_TONES.buffer : SCORE_TONES.dealer
 
   if (selected === undefined) {
     return (

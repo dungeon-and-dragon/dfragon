@@ -1,12 +1,12 @@
-import { formatApproximateScore } from '#entities/character'
+import { formatApproximateScore, SCORE_TONES } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
 
 const integer = new Intl.NumberFormat('ko-KR')
 const TONES = {
   fame: 'text-game-fame',
-  equipment: 'text-score-dealer',
-  buff: 'text-score-buffer'
+  equipment: SCORE_TONES.dealer,
+  buff: SCORE_TONES.buffer
 } as const
 
 export function CharacterMetric({
