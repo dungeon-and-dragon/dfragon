@@ -111,6 +111,7 @@ test('모험단 조회는 인코딩한 이름을 풀어 읽고 그 이름과 근
     readAdventureEquipment: async () => assert.fail('모험단 장비를 읽으면 안 된다'),
     readAdventureTimeline: async () => assert.fail('모험단 타임라인을 읽으면 안 된다'),
     readAdventureActivity: async () => assert.fail('시즌 활동을 읽으면 안 된다'),
+    readAdventureRecap: async () => assert.fail('Recap을 읽으면 안 된다'),
     readAdventureSeasonDays: async () => assert.fail('시즌 하루 활동을 읽으면 안 된다'),
     readAdventureSeasonBackfill: async () => assert.fail('옛 시즌 받기를 읽으면 안 된다')
   })
@@ -166,6 +167,7 @@ test('길드 조회는 평균 명성 없이 길드 이름, 길드원 수, 저장
     readAdventureEquipment: async () => assert.fail('모험단 장비를 읽으면 안 된다'),
     readAdventureTimeline: async () => assert.fail('모험단 타임라인을 읽으면 안 된다'),
     readAdventureActivity: async () => assert.fail('시즌 활동을 읽으면 안 된다'),
+    readAdventureRecap: async () => assert.fail('Recap을 읽으면 안 된다'),
     readAdventureSeasonDays: async () => assert.fail('시즌 하루 활동을 읽으면 안 된다'),
     readAdventureSeasonBackfill: async () => assert.fail('옛 시즌 받기를 읽으면 안 된다')
   })
@@ -266,6 +268,7 @@ test('DB 읽기가 실패하면 500 INTERNAL_SERVER_ERROR를 준다', async () =
     readAdventureActivity: async () => {
       throw new Error('synthetic database failure')
     },
+    readAdventureRecap: async () => assert.fail('Recap을 읽으면 안 된다'),
     readAdventureSeasonDays: async () => assert.fail('시즌 하루 활동을 읽으면 안 된다'),
     readAdventureSeasonBackfill: async () => {
       throw new Error('synthetic database failure')
@@ -452,6 +455,7 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
       readAdventureEquipment: async () => assert.fail('모험단 장비를 읽으면 안 된다'),
       readAdventureTimeline: async () => assert.fail('모험단 타임라인을 읽으면 안 된다'),
       readAdventureActivity: async () => assert.fail('시즌 활동을 읽으면 안 된다'),
+      readAdventureRecap: async () => assert.fail('Recap을 읽으면 안 된다'),
       readAdventureSeasonDays: async () => assert.fail('시즌 하루 활동을 읽으면 안 된다'),
       readAdventureSeasonBackfill: async () => assert.fail('옛 시즌 받기를 읽으면 안 된다')
     },
@@ -532,6 +536,7 @@ test('모험단 장비 조회는 고른 서버, 세트의 보유만 주고, 모�
         return equipment
       },
       readAdventureActivity: async () => assert.fail('시즌 활동을 읽으면 안 된다'),
+      readAdventureRecap: async () => assert.fail('Recap을 읽으면 안 된다'),
       readAdventureSeasonDays: async () => assert.fail('시즌 하루 활동을 읽으면 안 된다'),
       readAdventureSeasonBackfill: async () => assert.fail('옛 시즌 받기를 읽으면 안 된다')
     },

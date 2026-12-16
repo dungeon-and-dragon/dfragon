@@ -1055,6 +1055,7 @@ async function listen(
       readAdventureEquipment: unused,
       readAdventureTimeline: unused,
       readAdventureActivity: unused,
+      readAdventureRecap: unused,
       readAdventureSeasonDays: unused,
       readAdventureSeasonBackfill: unused,
       ...reader

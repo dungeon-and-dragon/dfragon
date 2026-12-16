@@ -302,6 +302,7 @@ async function listen(
       readAdventureEquipment: unusedRead,
       readAdventureTimeline,
       readAdventureActivity: unusedRead,
+      readAdventureRecap: unusedRead,
       readAdventureSeasonDays: unusedRead,
       readAdventureSeasonBackfill: unusedRead
     },
