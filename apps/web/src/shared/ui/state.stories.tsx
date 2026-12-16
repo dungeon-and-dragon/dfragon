@@ -20,6 +20,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const 빈상태: Story = {
+  tags: ['ui-example-empty'],
   render: () => (
     <ListBox name="즐겨찾기한 캐릭터">
       <StateMessage kind="empty">즐겨찾기한 캐릭터가 없습니다.</StateMessage>
@@ -28,6 +29,7 @@ export const 빈상태: Story = {
 }
 
 export const 오류: Story = {
+  tags: ['ui-example-error'],
   render: () => (
     <ListBox name="명성 랭킹">
       <StateMessage kind="error">랭킹을 받지 못했습니다.</StateMessage>
@@ -36,6 +38,7 @@ export const 오류: Story = {
 }
 
 export const 받는중: Story = {
+  tags: ['ui-example-pending'],
   render: () => (
     <ListBox name="타임라인">
       <StateMessage kind="pending">타임라인을 받는 중입니다.</StateMessage>

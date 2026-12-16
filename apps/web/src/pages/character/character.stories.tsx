@@ -63,7 +63,7 @@ function tabStory(
   }
 }
 
-export const 장비: Story = tabStory('equipment')
+export const 장비: Story = { ...tabStory('equipment'), tags: ['ui-example-equipment'] }
 
 export const 서약: Story = tabStory('oath')
 

@@ -11,5 +11,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const 이미지없음: Story = {
+  tags: ['ui-example-missing-icon'],
   args: { itemId: null, rarity: 'epic' }
 }

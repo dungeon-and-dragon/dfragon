@@ -24,29 +24,29 @@ const descriptions = {
   '#widgets/auction-orb-choice#AuctionOrbChoice': '경매 보주 선택 카드'
 }
 const examples = {
-  '#widgets/character-table#CharacterCell': ['Patterns/표/말줄임', 'Screens/모험단/모험단'],
-  '#widgets/character-table#CharacterMetric': ['Patterns/표/캐릭터수치'],
-  '#widgets/character-table#ScoreValue': ['Patterns/표/캐릭터수치'],
+  '#widgets/character-table#CharacterCell': [
+    'ui-example-name-overflow',
+    'ui-example-adventure-list'
+  ],
+  '#widgets/character-table#CharacterMetric': ['ui-example-character-metrics'],
+  '#widgets/character-table#ScoreValue': ['ui-example-character-metrics'],
   '#widgets/character-table#CharacterComparisonTable': [
-    'Patterns/표/캐릭터비교표',
-    'Screens/실험실 경매 보주/비교'
+    'ui-example-character-comparison',
+    'ui-example-orb-comparison'
   ],
-  '#entities/character#EnchantLines': ['Components/EnchantLines/버퍼'],
-  '#entities/item#AuctionCardPrice': [
-    'Components/AuctionCardPrice/카드최저가',
-    'Components/AuctionCardPrice/가격없음'
-  ],
-  '#shared/lib/gold-text#goldText': ['Components/AuctionCardPrice/카드최저가'],
-  '#entities/character#ItemIcon': ['Components/ItemIcon/이미지없음', 'Screens/캐릭터 상세/장비'],
-  '#widgets/auction-orb-choice#AuctionOrbChoice': ['Screens/실험실 경매 보주/비교'],
-  '#features/adventure-search#AdventureNameForm': ['Screens/모험단/모험단입력'],
-  '#shared/ui/ListBox#ListBox': ['Patterns/상태/빈상태', 'Patterns/상태/오류'],
+  '#entities/character#EnchantLines': ['ui-example-buffer-enchants'],
+  '#entities/item#AuctionCardPrice': ['ui-example-card-price', 'ui-example-missing-price'],
+  '#shared/lib/gold-text#goldText': ['ui-example-card-price'],
+  '#entities/character#ItemIcon': ['ui-example-missing-icon', 'ui-example-equipment'],
+  '#widgets/auction-orb-choice#AuctionOrbChoice': ['ui-example-orb-comparison'],
+  '#features/adventure-search#AdventureNameForm': ['ui-example-adventure-search'],
+  '#shared/ui/ListBox#ListBox': ['ui-example-empty', 'ui-example-error'],
   '#shared/ui/StateMessage#StateMessage': [
-    'Patterns/상태/빈상태',
-    'Patterns/상태/오류',
-    'Patterns/상태/받는중'
+    'ui-example-empty',
+    'ui-example-error',
+    'ui-example-pending'
   ],
-  '#shared/ui/LoadingLine#LoadingLine': ['Patterns/상태/받는중']
+  '#shared/ui/LoadingLine#LoadingLine': ['ui-example-pending']
 }
 const excluded = /(?:\/(?:testing|__tests__|fixtures?)\/|\.(?:test|spec|fixture|handlers)\.)/u
 const publicSlice = /^apps\/web\/src\/((?:entities|features|widgets)\/[^/]+)\/index\.tsx?$/u
@@ -124,7 +124,7 @@ function usageExample(file, node, ref, name) {
   return example.replace(whitespace, ' ')
 }
 
-export function buildCatalog(root, entries) {
+export function buildCatalog(root, entries, links = examples) {
   const stories = entries
     .filter((entry) => entry.type === 'story')
     .map((entry) => {
@@ -266,19 +266,31 @@ export function buildCatalog(root, entries) {
     }
   }
 
-  const storyIds = new Map(stories.map((story) => [story.title + '/' + story.exportName, story.id]))
+  const storyIds = new Map()
+  for (const story of stories) {
+    for (const tag of story.tags ?? []) {
+      if (!tag.startsWith('ui-example-')) {
+        continue
+      }
+
+      if (storyIds.has(tag)) {
+        throw new Error('대표 story 태그 중복 ' + tag)
+      }
+      storyIds.set(tag, story.id)
+    }
+  }
 
   return [...records.values()]
     .flat()
     .map((record) => {
-      const representative = (examples[record.importPath + '#' + record.name] ?? [])
-        .map((key) => storyIds.get(key))
-        .filter(Boolean)
+      const keys = links[record.importPath + '#' + record.name] ?? []
+      const missingStories = keys.filter((key) => !storyIds.has(key))
+      const representative = keys.map((key) => storyIds.get(key)).filter(Boolean)
       const uses = [...record.uses].sort()
       const direct = [...record.direct].sort()
       const indirect = [...record.indirect].filter((id) => !record.direct.has(id)).sort()
 
-      return { ...record, uses, direct, indirect, representative }
+      return { ...record, uses, direct, indirect, representative, missingStories }
     })
     .sort(
       (a, b) => a.importPath.localeCompare(b.importPath, 'en') || a.name.localeCompare(b.name, 'en')
