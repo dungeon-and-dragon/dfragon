@@ -7,8 +7,8 @@ const characters = storyRankedCharacters(7).map((character) => ({
   ...character,
   adventureName: '모험단1'
 }))
-const hard = { content: 'diregie', kind: 'hard', stage: 'max' } as const
-const special = { content: 'diregie', kind: 'special', stage: 'unknown' } as const
+const hard = { content: 'diregie', kind: 'hard' } as const
+const special = { content: 'diregie', kind: 'special' } as const
 const necklace = [
   { name: '모든 속성 강화', value: 35 },
   { name: '최종 데미지 증가', value: '2%' }
@@ -20,7 +20,7 @@ const orbs: Orb[] = [
     slot: 'AMULET',
     role: 'dealer',
     icon: './boards/auction2697/diregie.png',
-    sources: [hard, special, { content: 'michaela', kind: 'event', stage: 'max' }],
+    sources: [hard, special, { content: 'michaela', kind: 'event' }],
     effect: { id: 'necklace', display: necklace, skillLevel: null }
   },
   {
@@ -63,7 +63,7 @@ const orbs: Orb[] = [
     slot: 'JACKET',
     role: 'dealer',
     icon: null,
-    sources: [{ content: 'antienbi', kind: 'normal', stage: 'unknown' }],
+    sources: [{ content: 'antienbi', kind: 'normal' }],
     effect: null
   }
 ]
@@ -90,7 +90,8 @@ export const auctionHandlers = [
           { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
         ]
         const current = index === 2 ? null : { status }
-        const nextFame = (fame ?? 0) + (index === 2 ? 221 : 11)
+        const fameGain = orb.slot === 'EARRING' ? 0 : [11, 0, 221, 11, 11, 0, 0][index]
+        const nextFame = (fame ?? 0) + fameGain
 
         return {
           id: orb.id,

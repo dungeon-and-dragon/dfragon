@@ -4928,7 +4928,7 @@ function orbLab(role: string) {
   return { ...labItemsOf([row]), readAuctionOrbs }
 }
 
-test('경매 보주는 상시 획득처만 남기고 미확인 단계와 빠진 카드로는 점수를 계산하지 않는다', async (t) => {
+test('경매 보주는 이전에 미확인으로 등록한 획득처도 최대 단계로 비교하고 기간 밖 이벤트와 빠진 카드는 제외한다', async (t) => {
   const { details, path, fetches } = fixture('dealer-blade', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD
   })
@@ -4945,9 +4945,12 @@ test('경매 보주는 상시 획득처만 남기고 미확인 단계와 빠진 
   assert.equal(orbs[1].effect, null)
   assert.equal('entry' in orbs[0], false)
   const url = origin + path + '/auction-orbs?content=diregie&kind='
-  const unknown = await fetch(url + 'special')
-  assert.equal(unknown.status, 400)
-  assert.equal(fetches(), 0)
+  assert.equal(orbs[0].sources[1].stage, 'max')
+  const special = await fetch(url + 'special')
+  assert.equal(special.status, 200)
+  const specialBody = await special.json()
+  assert.deepEqual(specialBody.results[0].score, { baseline: 1741, simulated: 1802 })
+  assert.equal(fetches(), 1)
   const comparison = await fetch(url + 'hard')
   const body = await comparison.json()
   assert.equal(body.results.length, 1)

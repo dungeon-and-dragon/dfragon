@@ -676,7 +676,9 @@ export class LabItemService {
         return []
       }
 
-      return [{ id, name, icon, slot, role, cardName, sources: available }]
+      const activeSources = available.map((source) => ({ ...source, stage: 'max' }))
+
+      return [{ id, name, icon, slot, role, cardName, sources: activeSources }]
     })
     if (!active.length) {
       return []

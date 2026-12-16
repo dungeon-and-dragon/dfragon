@@ -43,10 +43,7 @@ export class EquipmentSimulationController {
         const orbs = catalog.filter(
           (orb) =>
             orb.entry &&
-            orb.sources.some(
-              (source) =>
-                source.content === content && source.kind === kind && source.stage === 'max'
-            )
+            orb.sources.some((source) => source.content === content && source.kind === kind)
         )
         if (orbs.length === 0) {
           throw new EquipmentSimulationFailure('request')
