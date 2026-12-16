@@ -9,9 +9,7 @@ import {
   ItemIcon,
   ItemName,
   type ItemView,
-  itemPartClasses,
-  itemRarityOfGrade,
-  raritySolidOf
+  itemRarityOfGrade
 } from '#entities/character'
 import { ItemTooltip } from '#widgets/item-tooltip'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -387,7 +385,6 @@ export function ReinforceControl({
   )
 }
 
-// iconUrl은 소유자가 올린 그림이라 Neople 아이콘보다 먼저 쓴다.
 function EnchantCardIcon({ card }: { card: LabEnchantCard | null }): React.JSX.Element {
   if (card === null) {
     return <ItemIcon itemId={null} rarity={null} />
@@ -395,18 +392,7 @@ function EnchantCardIcon({ card }: { card: LabEnchantCard | null }): React.JSX.E
 
   const rarity = itemRarityOfGrade(card.itemRarity)
 
-  if (card.iconUrl === null) {
-    return <ItemIcon itemId={card.itemId} rarity={rarity} />
-  }
-
-  return (
-    <img
-      src={card.iconUrl}
-      alt=""
-      loading="lazy"
-      className={`${itemPartClasses.icon} size-game-icon ${raritySolidOf(rarity)}`}
-    />
-  )
+  return <ItemIcon itemId={card.itemId} src={card.iconUrl} rarity={rarity} />
 }
 
 export function EnchantText({ options }: { options: readonly EnchantOption[] }): React.JSX.Element {

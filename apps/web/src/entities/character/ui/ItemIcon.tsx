@@ -17,25 +17,28 @@ export function ItemIcon({
   rarity: ItemRarity | null
   size?: keyof typeof SIZE_CLASSES
 }): React.JSX.Element {
-  // Neople 이미지 서버에 그림이 없는 아이템(서약 본체 등)은 404라 빈 칸으로 둔다.
-  const [failedItemId, setFailedItemId] = useState<string | null>(null)
+  const url = src ?? (itemId !== null ? itemIconUrl(itemId) : null)
   const className = `${itemPartClasses.icon} ${SIZE_CLASSES[size]} ${raritySolidOf(rarity)}`
 
-  if (itemId === null || itemId === failedItemId) {
+  return <IconImage key={url} url={url} className={className} />
+}
+
+function IconImage({
+  url,
+  className
+}: {
+  url: string | null
+  className: string
+}): React.JSX.Element {
+  const [failed, setFailed] = useState(false)
+
+  if (url === null || failed) {
     return <span aria-hidden="true" className={className} />
   }
 
   function handleError(): void {
-    setFailedItemId(itemId)
+    setFailed(true)
   }
 
-  return (
-    <img
-      src={src ?? itemIconUrl(itemId)}
-      alt=""
-      loading="lazy"
-      onError={handleError}
-      className={className}
-    />
-  )
+  return <img src={url} alt="" loading="lazy" onError={handleError} className={className} />
 }
