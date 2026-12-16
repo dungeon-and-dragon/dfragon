@@ -304,5 +304,5 @@ function renderPreview() {
     </TestRouter>
   )
 }
-export const Desktop: Story = { name: 'PC', render: renderPreview }
-export const Mobile: Story = { name: '모바일', globals: mobile, render: renderPreview }
+export const Desktop: Story = { name: '현재 PC', render: renderPreview }
+export const Mobile: Story = { name: '현재 모바일', globals: mobile, render: renderPreview }

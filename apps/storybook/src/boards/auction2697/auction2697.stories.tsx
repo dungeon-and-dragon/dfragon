@@ -48,12 +48,12 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Adventure: Story = {
-  name: '모험단 비교 확정',
+  name: '이전 모험단 비교 확정',
   args: { html: comparison }
 }
 
 export const Mobile: Story = {
-  name: '모험단 비교 모바일 확정',
+  name: '이전 모험단 비교 모바일 확정',
   globals: mobileViewport,
   args: { html: comparison }
 }
