@@ -36,7 +36,7 @@ export function ChapterRail({ activeChapter }: { activeChapter: number }): React
   return (
     <ol
       aria-label="장면 순서"
-      className="pointer-events-none absolute top-1/2 right-3 z-20 m-0 flex -translate-y-1/2 list-none flex-col items-center gap-2 p-0"
+      className="pointer-events-none absolute top-1/2 right-3 z-20 m-0 flex -translate-y-1/2 list-none flex-col items-center gap-2 rounded-panel bg-canvas/90 px-1 py-2"
     >
       {Array.from({ length: CHAPTER_COUNT }, (_, index) => {
         const chapter = index + 1
@@ -47,9 +47,7 @@ export function ChapterRail({ activeChapter }: { activeChapter: number }): React
             key={chapter}
             aria-current={active ? 'step' : undefined}
             className={
-              active
-                ? 'h-4 w-1 rounded-badge bg-on-image'
-                : 'h-1 w-1 rounded-badge bg-on-image opacity-35'
+              active ? 'h-4 w-1 rounded-badge bg-on-image' : 'h-1 w-1 rounded-badge bg-fg-muted'
             }
           >
             <span className="sr-only">{chapter}장면</span>

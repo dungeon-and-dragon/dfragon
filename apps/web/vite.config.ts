@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { extname, join, normalize, sep } from 'node:path'
+import { readFile, realpath } from 'node:fs/promises'
+import { extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CSS_TARGET } from '@dfragon/design/css-target'
 import { clientNotices, uiNotices } from '@dfragon/licenses/vite'
@@ -81,6 +81,59 @@ function localSkillTab(directory: string | undefined): Plugin {
   }
 }
 
+const RECAP_ASSET_TYPES: Readonly<Record<string, string>> = {
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.json': 'application/json'
+}
+const WORKSPACE_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+function localRecapAssets(directory: string | undefined): Plugin {
+  return {
+    name: 'local-recap-assets',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/recap-assets/', async (request, response) => {
+        try {
+          if (!directory || (request.method !== 'GET' && request.method !== 'HEAD')) {
+            response.statusCode = 404
+            response.end()
+
+            return
+          }
+
+          const root = await realpath(resolve(WORKSPACE_ROOT, directory))
+          const pathname = decodeURIComponent((request.url ?? '').split('?')[0] ?? '')
+          const candidate = resolve(root, `.${pathname}`)
+          const contentType = RECAP_ASSET_TYPES[extname(candidate)]
+          if (contentType === undefined || !candidate.startsWith(root + sep)) {
+            response.statusCode = 404
+            response.end()
+
+            return
+          }
+
+          const file = await realpath(candidate)
+          if (!file.startsWith(root + sep)) {
+            response.statusCode = 404
+            response.end()
+
+            return
+          }
+
+          const body = await readFile(file)
+          response.setHeader('Content-Type', contentType)
+          response.setHeader('Content-Length', body.byteLength)
+          response.end(request.method === 'HEAD' ? undefined : body)
+        } catch {
+          response.statusCode = 404
+          response.end()
+        }
+      })
+    }
+  }
+}
+
 const HASHED_ASSET_CACHE = 'public, max-age=31536000, immutable'
 
 // Cross-origin isolation이 있어야 OCR worker가 ONNX Runtime WASM을 thread로 돌린다. worker script도 같은 헤더가
@@ -153,7 +206,8 @@ export default defineConfig(({ command }) => {
       uiNotices(),
       clientNotices(),
       siteNotices,
-      localSkillTab(process.env.DFRAGON_SKILLTAB_DIR)
+      localSkillTab(process.env.DFRAGON_SKILLTAB_DIR),
+      localRecapAssets(process.env.DFRAGON_RECAP_ASSETS_DIR)
     ],
     define: { __BUILD_COMMIT__: JSON.stringify(buildCommit(process.env.SOURCE_COMMIT)) },
     build: { cssTarget: CSS_TARGET },
