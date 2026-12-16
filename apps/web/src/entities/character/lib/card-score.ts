@@ -8,6 +8,11 @@ export type ScoreView = {
   description: string | undefined
 }
 
+export const SCORE_TONES = {
+  dealer: 'text-score-dealer',
+  buffer: 'text-score-buffer'
+} as const
+
 const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 
 const skippedReasons: Readonly<Record<string, string>> = {

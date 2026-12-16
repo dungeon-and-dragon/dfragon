@@ -1,8 +1,8 @@
 import { Tooltip, WarningIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { CHARACTER_PAGE_PATHS, ServerBadge } from '#entities/character'
-import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
+  CharacterMetric,
   FAME_COLUMN,
   RANK_COLUMN,
   RankNumber,
@@ -144,8 +144,8 @@ export function NightmareRankingTable({
               <td className="table-num">
                 <ScoreValue score={row.maxScore} />
               </td>
-              <td className="table-num font-semibold text-game-fame">
-                {row.maxFame != null ? integer.format(row.maxFame) : MISSING_VALUE}
+              <td className="table-num">
+                <CharacterMetric kind="fame" value={row.maxFame} />
               </td>
             </tr>
           ))}
