@@ -1,15 +1,14 @@
-import { enchantLabelsForDisplay } from '#entities/character/lib/character-equipment'
-import { EnchantLines } from '#entities/character/ui/EnchantLines'
+import { enchantLabelsForDisplay, EnchantLines } from '#entities/character'
 import {
   CharacterCell,
-  type CharacterCellCharacter
-} from '#widgets/character-table/ui/CharacterCell'
-import { CharacterComparisonTable } from '#widgets/character-table/ui/CharacterComparisonTable'
+  CharacterComparisonTable,
+  type CharacterTableRow
+} from '#widgets/character-table'
 
 type Category = 'recommended' | 'same' | 'unknown'
 type Character = {
   name: string
-  server: CharacterCellCharacter['serverId']
+  server: CharacterTableRow['serverId']
   job: string
   sprite: readonly [number, number]
   fame: number
