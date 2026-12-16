@@ -31,21 +31,19 @@ test('대표 화면은 도메인 UI에 허용하고 패키지 UI는 Components�
   const linked = { ...ui, representative: ['screen'] }
   const button = { ...linked, name: 'Button', importPath: '@dfragon/ui', direct: ['board'] }
   const direct = { ...button, direct: ['button'] }
-  expect(coverageIssues(state(), state(linked, direct))).toEqual([])
-  expect(coverageIssues(state(), state(button))).toEqual([
-    '@dfragon/ui#Button — Components 직접 story 없음'
-  ])
+  const valid = coverageIssues(state(), state(linked, direct))
+  expect(valid).toEqual([])
+  const missing = coverageIssues(state(), state(button))
+  expect(missing).toEqual(['@dfragon/ui#Button — Components 직접 story 없음'])
 })
 
 test('다른 직접 예시가 남아도 삭제된 대표 story와 심벌을 보고한다', () => {
   const previous = { ...ui, direct: ['button'], representative: ['screen'] }
   const broken = { ...previous, representative: [], missingStories: ['Screens/길드/기본'] }
-  expect(coverageIssues(state(previous), state(broken))).toEqual([
-    '#entities/member#Cell — 대표 story 없음 Screens/길드/기본'
-  ])
-  expect(coverageIssues(state(previous), state(ui))).toEqual([
-    '#entities/member#Cell — 직접 story 또는 대표 예시 없음'
-  ])
+  const brokenLinks = coverageIssues(state(previous), state(broken))
+  expect(brokenLinks).toEqual(['#entities/member#Cell — 대표 story 없음 Screens/길드/기본'])
+  const unlinked = coverageIssues(state(previous), state(ui))
+  expect(unlinked).toEqual(['#entities/member#Cell — 직접 story 또는 대표 예시 없음'])
 })
 
 test('공개한 컴포넌트만 검사하며 대표 화면 삭제를 인덱스에서 찾는다', ({ onTestFinished }) => {
@@ -74,6 +72,7 @@ test('공개한 컴포넌트만 검사하며 대표 화면 삭제를 인덱스�
   const previous = { catalog: present, entries: [screen] }
   const removed = buildCatalog(root, [], links)
   const issues = coverageIssues(previous, { catalog: removed, entries: [] })
-  expect(coverageIssues(state(), previous)).toEqual([])
+  const registered = coverageIssues(state(), previous)
+  expect(registered).toEqual([])
   expect(issues).toContain('#entities/member#Cell — 대표 story 없음 ui-example-guild')
 })
