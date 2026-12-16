@@ -5,6 +5,7 @@
 ## 먼저 읽을 곳
 
 - 각 app, package의 README와 `package.json`: 설치, 실행, 빌드, 검증 명령과 입력, 폴더 위치. README에는 이 범위만 적고 동작 설명, 응답 필드의 뜻, 측정 근거, 운영 절차는 늘리지 않는다. 동작은 코드와 테스트가 원본이다.
+- 웹 UI 검색은 화면의 한국어 라벨로 `apps/web/src`의 사용처와 Storybook의 `Screens`를 찾고, JSX에서 심벌을 따라 `shared/ui`, 각 슬라이스의 `index.ts`, `packages/ui/src/index.tsx`의 공개 API와 `Components`, `Patterns` 예시를 대조한다. 예를 들어 모험단은 `pages/weekly/WeeklyClearTable.tsx`에서 `#widgets/character-table`의 `CharacterCell`과 수치를 조합한다. 수치 예시는 `Patterns/표/캐릭터수치`에 있다.
 - [Storybook 안내의 시안 보드](apps/storybook/README.md#시안-보드): 화면 시안을 보고, 고치고, 더하는 방법. 토큰과 컴포넌트 클래스를 쓰는 법은 [디자인 시스템 안내](packages/design/design-system/README.md)에 있다.
 - [scripts 안내의 Native validation](scripts/README.md#native-validation): 로컬 실행과 변경 범위별 검증 명령
 
