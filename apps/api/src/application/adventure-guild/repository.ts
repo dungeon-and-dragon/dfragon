@@ -2,6 +2,8 @@ import type { RankedStoredCharacter, StoredGuild, TimelineCharacter } from '@dfr
 import type {
   AdventureActivityOf,
   AdventureEquipment,
+  RecapSummary,
+  RecapSeasonCoverage,
   AdventureSeasonDays,
   AdventureTimelinePage,
   AdventureTimelineQuery,
@@ -13,6 +15,12 @@ import type { SeasonBackfillJob } from '@dfragon/server-core/domain/character-ti
 export type AdventureActivityRead = {
   characters: TimelineCharacter[]
   activity: AdventureActivityOf<StoredActivitySeason>
+}
+
+export type AdventureRecapRead = {
+  characters: readonly TimelineCharacter[]
+  summary: RecapSummary
+  backfills: ReadonlyMap<number, RecapSeasonCoverage>
 }
 
 export type AdventureSeasonBackfillRead = {
@@ -39,6 +47,7 @@ export interface AdventureGuildRepository {
     adventureName: string,
     seasonId: number | undefined
   ): Promise<AdventureActivityRead | undefined>
+  readAdventureRecap(adventureName: string): Promise<AdventureRecapRead>
   readAdventureSeasonDays(
     adventureName: string,
     seasonId: number

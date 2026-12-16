@@ -5,6 +5,7 @@ import { readQuery } from '#presentation/http/request-query.js'
 import {
   type ActivitySeasonResponse,
   type AdventureActivityResponse,
+  type AdventureRecapResponse,
   type AdventureSeasonDaysResponse,
   type AdventureTimelineResponse,
   activityQuery,
@@ -84,6 +85,14 @@ export class AdventureGuildController {
       )
 
       return c.json(activity)
+    })
+
+    routes.get('/adventures/:adventureName/recap', async (c) => {
+      const adventureName = c.req.param('adventureName')
+      const recap = await this.service.adventureRecap(adventureName)
+      const response: AdventureRecapResponse = { adventureName, ...recap }
+
+      return c.json(response)
     })
 
     routes.get('/adventures/:adventureName/activity/seasons/:season/days', async (c) => {

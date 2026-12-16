@@ -347,7 +347,7 @@ function toLegacyAcquisition(code: number, itemRarity: string | null): Acquisiti
 }
 
 function isSeasonEquipmentItem(
-  { itemId }: ActivityItem,
+  { itemId }: Pick<ActivityItem, 'itemId'>,
   itemDictionary: ActivityItemDictionary,
   equipmentLevel: number
 ): boolean {
@@ -377,9 +377,9 @@ function toSplitAcquisition(
   return undefined
 }
 
-function toAcquisition(
+export function toAcquisition(
   seasonId: number,
-  row: ActivityItem,
+  row: Pick<ActivityItem, 'code' | 'itemId' | 'itemRarity'>,
   itemDictionary: ActivityItemDictionary
 ): Acquisition | undefined {
   const equipmentLevel = seasonEquipmentLevel(seasonId)
@@ -394,7 +394,10 @@ function toAcquisition(
   )
 }
 
-function toCountedAcquisition(seasonId: number, row: ActivityItemCount): Acquisition | undefined {
+export function toCountedAcquisition(
+  seasonId: number,
+  row: ActivityItemCount
+): Acquisition | undefined {
   const equipmentLevel = seasonEquipmentLevel(seasonId)
 
   if (equipmentLevel === undefined) {

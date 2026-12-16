@@ -342,6 +342,7 @@ export async function readEnhancementBackfilledUntil(
 
 export type TimelineSyncStateRow = TimelineCharacter & {
   syncedFrom: Date | null
+  syncedUntil: Date | null
   lastSucceededAt: Date | null
   enhancementBackfilledUntil: Date | null
 }
@@ -356,6 +357,7 @@ export function readTimelineSyncStates(
       serverId: true,
       characterId: true,
       syncedFrom: true,
+      syncedUntil: true,
       lastSucceededAt: true,
       enhancementBackfilledUntil: true
     }

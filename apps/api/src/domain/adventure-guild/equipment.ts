@@ -12,6 +12,7 @@ import {
 } from '@dfragon/server-core/domain/item-dictionary/index.js'
 import { type CharacterRow, toCharacterRow } from '#domain/character-row.js'
 import {
+  TRANSCENDENCE_CODES,
   isSeasonEquipment,
   readTranscendenceDirection,
   seasonEquipmentLevel
@@ -25,7 +26,6 @@ const OATH_KINDS: ReadonlyMap<string | null, OathKind> = new Map([
 ])
 const EQUIPMENT_CODES: ReadonlySet<number> = new Set(EQUIPMENT_ACQUISITION_CODES)
 const OATH_CODES: ReadonlySet<number> = new Set(OATH_ACQUISITION_CODES)
-const TRANSCENDENCE_CODES: ReadonlySet<number> = new Set([516, 556])
 // 업그레이드(511), 제작서(514), 서약 업그레이드(553), 무기고(555)는 이미 가진 것을 바꾸거나 꺼낸 기록일 수 있어
 // 개수를 더하지 않고 없던 칸만 1로 만든다(2026-11-19 저장소 소유자 결정, #1852).
 const KEEP_CODES: ReadonlySet<number> = new Set([511, 514, 553, 555])

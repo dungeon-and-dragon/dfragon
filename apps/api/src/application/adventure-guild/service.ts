@@ -2,6 +2,9 @@ import type { RankedStoredCharacter, StoredGuild, TimelineCharacter } from '@dfr
 import {
   type ActivitySeason,
   type AdventureActivity,
+  type AdventureRecap,
+  RECAP_SEASON_IDS,
+  emptyRecapSummary,
   type AdventureSeasonDays,
   type AdventureTimelinePage,
   type AdventureTimelineQuery,
@@ -86,6 +89,25 @@ export class AdventureGuildService {
     return { ...read.activity, seasons }
   }
 
+  async adventureRecap(adventureName: string): Promise<AdventureRecap> {
+    const { characters, summary, backfills } =
+      await this.repository.readAdventureRecap(adventureName)
+
+    this.requestTimelineSync(characters.map(toTimelineCharacter))
+
+    const runningSeasons = await this.seasonBackfill.readSeasonBackfillRunning(characters)
+    const seasons = RECAP_SEASON_IDS.map((id) => {
+      const progress = backfills.get(id)
+      const { done, total } = progress ?? { done: 0, total: 0 }
+      const running = runningSeasons.has(id)
+      const complete = progress?.covered === true && !running
+
+      return { id, complete, backfill: { done, total, running } }
+    })
+
+    return { ...summary, seasons }
+  }
+
   async adventureSeasonDays(adventureName: string, seasonId: number): Promise<AdventureSeasonDays> {
     const days = await this.repository.readAdventureSeasonDays(adventureName, seasonId)
 
@@ -149,6 +171,11 @@ export const emptyAdventureGuildRepository: AdventureGuildRepository = {
 
     return { characters: [], activity: { seasons: [], season: null, ...activity } }
   },
+  readAdventureRecap: async () => ({
+    characters: [],
+    summary: emptyRecapSummary(),
+    backfills: new Map()
+  }),
   readAdventureSeasonDays: async () => undefined,
   readAdventureSeasonBackfill: async () => undefined
 }

@@ -41,6 +41,7 @@ const state = (
   serverId: 'siroco',
   characterId,
   syncedFrom: null,
+  syncedUntil: null,
   lastSucceededAt: null,
   enhancementBackfilledUntil: null,
   ...fields
