@@ -57,11 +57,16 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
           </header>
 
           {record > 0 && (
-            <div className="min-h-0 overflow-y-auto" style={{ transform: `translateX(${slide}%)` }}>
-              <Scene2Records
-                firstPrimevalWeapon={recap.firstPrimevalWeapon}
-                equipment={recap.equipment}
-              />
+            <div className="flex min-h-0 flex-col overflow-hidden">
+              <div
+                className="min-h-0 overflow-y-auto"
+                style={{ transform: `translateX(${slide}%)` }}
+              >
+                <Scene2Records
+                  firstPrimevalWeapon={recap.firstPrimevalWeapon}
+                  equipment={recap.equipment}
+                />
+              </div>
             </div>
           )}
 

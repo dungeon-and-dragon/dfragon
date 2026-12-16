@@ -8,6 +8,7 @@ const TRANSITION_MS = 500
 const VISHMA_FADE_START = 0.22
 const MAX_PROGRESS_PER_SECOND = 1.25
 const MAX_PROGRESS_PER_FRAME = 0.04
+const MAX_SCROLL_FRAME_MS = 64
 const DAMPING_PER_SECOND = 12
 const SETTLE_DISTANCE = 0.0001
 
@@ -34,6 +35,16 @@ export function clampProgress(value: number): number {
   return Math.min(1, Math.max(0, value))
 }
 
+function pauseStart(hasRecords: boolean): number {
+  const start = hasRecords ? RECORD_END : 0.4
+
+  return start
+}
+
+export function memorialTarget(progress: number): number {
+  return Number(progress >= MEMORIAL_START)
+}
+
 function dampProgress(current: number, target: number, elapsed: number): number {
   const delta = target - current
   const speedLimit = Math.min(MAX_PROGRESS_PER_FRAME, (MAX_PROGRESS_PER_SECOND * elapsed) / 1000)
@@ -51,18 +62,26 @@ export function advancePlayhead(
   current: typeof INITIAL_PLAYHEAD,
   target: number,
   elapsed: number,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  hasRecords: boolean
 ): typeof INITIAL_PLAYHEAD {
-  const progress = reducedMotion ? target : dampProgress(current.progress, target, elapsed)
-  const memorial = progress >= MEMORIAL_START
   if (reducedMotion) {
-    const transition = Number(memorial)
+    const transition = memorialTarget(target)
 
-    return { progress, transition }
+    return { progress: target, transition }
   }
 
-  const direction = memorial ? 1 : -1
-  const transition = clampProgress(current.transition + (direction * elapsed) / TRANSITION_MS)
+  const scrollTarget = current.transition > 0 ? Math.max(target, pauseStart(hasRecords)) : target
+  const scrollElapsed = Math.min(MAX_SCROLL_FRAME_MS, elapsed)
+  const progress = dampProgress(current.progress, scrollTarget, scrollElapsed)
+  // 방금 지난 시간은 직전 프레임에 표시한 전환에만 더한다.
+  const poseTarget = memorialTarget(current.progress)
+  const transitionDelta = poseTarget - current.transition
+  const transitionStep = elapsed / TRANSITION_MS
+  const transition =
+    Math.abs(transitionDelta) <= transitionStep + Number.EPSILON
+      ? poseTarget
+      : current.transition + Math.sign(transitionDelta) * transitionStep
 
   return { progress, transition }
 }
@@ -76,15 +95,15 @@ export function sceneFrame(
 ) {
   const memorialPose = transition >= 0.5
   const transitioning = transition > 0 && transition < 1
-  const pauseStart = hasRecords ? RECORD_END : 0.4
-  const atPause = progress >= pauseStart
+  const pause = pauseStart(hasRecords)
+  const atPause = progress >= pause
   const recordReveal = clampProgress(
     Math.min((progress - RECORD_START) / RECORD_SLIDE, (RECORD_END - progress) / RECORD_SLIDE)
   )
   const recordVisible = hasRecords && transition === 0 && recordReveal > 0
   const motionReveal = reducedMotion ? 1 : recordReveal
   const record = recordVisible ? motionReveal : 0
-  const panEnd = hasRecords ? RECORD_START : pauseStart
+  const panEnd = hasRecords ? RECORD_START : pause
   const pan = reducedMotion || camera === 'fixed' ? 0 : clampProgress(progress / panEnd) * width
 
   const skyX = pan * 0.02

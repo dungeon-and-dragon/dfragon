@@ -6,6 +6,7 @@ import {
   type CameraMode,
   clampProgress,
   INITIAL_PLAYHEAD,
+  memorialTarget,
   sceneFrame,
   type SceneFrame
 } from './timeline'
@@ -13,7 +14,6 @@ import {
 const SCENES = [[], Object.values(SCENE2_FILES)]
 const SCENE_INDEX = 1
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
-const MAX_FRAME_MS = 64
 const INITIAL_OVERLAY = { phase: 'before', record: 0 } as const
 
 export function useScene2Playback(hasRecords: boolean, camera: CameraMode, bright: boolean) {
@@ -67,9 +67,9 @@ export function useScene2Playback(hasRecords: boolean, camera: CameraMode, brigh
 
       const distance = track.offsetHeight - height
       const target = distance > 0 ? clampProgress(-track.getBoundingClientRect().top / distance) : 0
-      const elapsed = Math.min(MAX_FRAME_MS, time - (lastTime ?? time))
+      const elapsed = time - (lastTime ?? time)
       const settings = readSettings()
-      playhead = advancePlayhead(playhead, target, elapsed, motion.matches)
+      playhead = advancePlayhead(playhead, target, elapsed, motion.matches, hasRecords)
       const frame = sceneFrame(playhead, hasRecords, settings.camera, motion.matches, width)
       const { phase, record } = frame
       if (lastOverlay.phase !== phase || lastOverlay.record !== record) {
@@ -90,7 +90,10 @@ export function useScene2Playback(hasRecords: boolean, camera: CameraMode, brigh
         bitmaps.get(SCENE_INDEX, file)
       )
 
-      if (playhead.progress !== target || phase === 'transition') {
+      if (
+        playhead.progress !== target ||
+        playhead.transition !== memorialTarget(playhead.progress)
+      ) {
         lastTime = time
         schedule()
       } else {
