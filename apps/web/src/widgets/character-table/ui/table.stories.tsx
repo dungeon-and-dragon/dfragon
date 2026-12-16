@@ -3,6 +3,8 @@ import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { CharacterTable, SkeletonRow } from './CharacterTable'
+import { CharacterCell } from './CharacterCell'
+import { CharacterComparisonTable } from './CharacterComparisonTable'
 import { CharacterMetric } from './CharacterMetric'
 import { ScoreValue } from './ScoreValue'
 import { ListBox } from '#shared/ui/ListBox'
@@ -82,6 +84,25 @@ export const 캐릭터표: Story = {
     <ListBox name="명성 랭킹">
       <CharacterTable rows={rows} scorePlacement="column" />
     </ListBox>
+  )
+}
+
+export const 캐릭터비교표: Story = {
+  render: () => (
+    <CharacterComparisonTable
+      role="dealer"
+      rows={[rows[0]!, { ...rows[1]!, score: null }].map((character) => {
+        const score = character.score?.value ?? null
+
+        return {
+          id: character.characterId,
+          character: <CharacterCell character={character} stackOnCompact />,
+          enchant: '미부여',
+          fame: { baseline: character.fame, simulated: null },
+          score: { baseline: score, simulated: score === null ? null : score + 4_100 }
+        }
+      })}
+    />
   )
 }
 
