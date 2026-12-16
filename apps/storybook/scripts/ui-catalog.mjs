@@ -106,6 +106,24 @@ function reference(node, file) {
   return undefined
 }
 
+function usageExample(file, node, ref, name) {
+  const paired = ts.isJsxOpeningElement(node)
+  const snippet = paired ? node.parent : node
+  const start = snippet.getStart(file)
+  let example = snippet.getText(file)
+  const length = ref.getWidth(file)
+  const offsets = paired
+    ? [snippet.closingElement.tagName.getStart(file), ref.getStart(file)]
+    : [ref.getStart(file)]
+
+  for (const offset of offsets) {
+    const index = offset - start
+    example = example.slice(0, index) + name + example.slice(index + length)
+  }
+
+  return example.replace(whitespace, ' ')
+}
+
 export function buildCatalog(root, entries) {
   const stories = entries
     .filter((entry) => entry.type === 'story')
@@ -205,8 +223,12 @@ export function buildCatalog(root, entries) {
           if (product && !ts.isPropertyAssignment(node) && callee.getSourceFile() !== file) {
             for (const record of records.get(callee) ?? []) {
               record.uses.add(path)
-              const snippet = ts.isJsxOpeningElement(node) ? node.parent : node
-              const example = snippet.getText(file).replace(whitespace, ' ')
+              const example = usageExample(
+                file,
+                node,
+                records.has(base) ? ref.expression : ref,
+                record.name
+              )
               if (!record.example || example.length < record.example.length) {
                 record.example = example
               }
