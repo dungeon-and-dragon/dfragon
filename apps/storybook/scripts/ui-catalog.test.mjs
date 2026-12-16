@@ -57,6 +57,7 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
       importPath: '#entities/character',
       source: 'apps/web/src/entities/character/ItemIcon.tsx',
       uses: ['apps/web/src/Row.tsx'],
+      example: '<ItemIcon/>',
       direct: [],
       indirect: ['row--wrapped']
     },
@@ -68,6 +69,9 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
       indirect: []
     }
   ])
+  save('src/Row.tsx', usage.replace('<Alias/><Alias/>', '<Alias>Alias</Alias>'))
+  expect(buildCatalog(root, entries)[0].example).toBe('<ItemIcon>Alias</ItemIcon>')
+  save('src/Row.tsx', usage)
   const reversed = buildCatalog(root, entries.toReversed())
   expect(reversed).toEqual(catalog)
   const next = join(dirname(first), 'New.tsx')
