@@ -158,6 +158,16 @@ export const auctionHandlers = [
           const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null
           const delta = orb.slot === 'EARRING' ? 0 : added
           const simulated = delta !== null ? baseline + delta : null
+          const source = 'legacy_fusion_policy_a'
+          const score =
+            index === 1 && simulated !== null
+              ? {
+                  baseline: null,
+                  simulated: null,
+                  baselineApproximate: { value: baseline, source },
+                  simulatedApproximate: { value: simulated, source }
+                }
+              : { baseline, simulated }
           const status = [
             { name: '모든 속성 강화', value: 35 },
             { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
@@ -170,7 +180,7 @@ export const auctionHandlers = [
             id: orb.id,
             effectId: orb.effect?.id,
             current,
-            score: { baseline, simulated },
+            score,
             fame: { baseline: fame, simulated: nextFame }
           }
         })

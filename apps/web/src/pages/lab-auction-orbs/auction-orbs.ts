@@ -36,6 +36,19 @@ const orbSchema = z.object({
 })
 const catalog = z.object({ orbs: z.array(orbSchema) })
 const metric = z.object({ baseline: z.number().nullable(), simulated: z.number().nullable() })
+const approximate = z.object({ value: z.number(), source: z.string().trim().min(1) })
+const scoreMetric = metric
+  .extend({
+    baselineApproximate: approximate.optional().catch(undefined),
+    simulatedApproximate: approximate.optional().catch(undefined)
+  })
+  .transform(({ baseline, simulated, baselineApproximate, simulatedApproximate }) => ({
+    baseline: baseline ?? baselineApproximate?.value ?? null,
+    simulated: simulated ?? simulatedApproximate?.value ?? null,
+    ...(baseline === null && baselineApproximate && { baselineSource: baselineApproximate.source }),
+    ...(simulated === null &&
+      simulatedApproximate && { simulatedSource: simulatedApproximate.source })
+  }))
 const skill = z.object({
   skills: z.array(z.object({ value: amount.nullable().catch(null) })).catch([])
 })
@@ -47,7 +60,7 @@ const result = z.object({
   id: z.number(),
   effectId: z.string(),
   current: current.nullable().catch({ status: [], reinforceSkill: [] }),
-  score: metric,
+  score: scoreMetric,
   fame: metric
 })
 const response = z.object({
@@ -68,8 +81,13 @@ export function available(orb: Orb, content: Content) {
   return orb.sources.some((source) => source.content === content)
 }
 
-function difference({ baseline, simulated }: Change['score']): number | null {
-  if (baseline === null || simulated === null) {
+function difference({
+  baseline,
+  simulated,
+  baselineSource,
+  simulatedSource
+}: Change['score']): number | null {
+  if (baseline === null || simulated === null || baselineSource !== simulatedSource) {
     return null
   }
 
