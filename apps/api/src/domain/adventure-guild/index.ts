@@ -46,3 +46,5 @@ export type {
   AdventureTimelineQuery,
   AdventureTimelineSource
 } from './timeline.js'
+export { emptyRecapSummary, RECAP_SEASON_IDS, toRecapSummary } from './recap.js'
+export type { AdventureRecap, RecapCharacter, RecapSummary } from './recap.js'

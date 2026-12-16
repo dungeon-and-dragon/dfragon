@@ -8,6 +8,7 @@ import {
 import type {
   AdventureActivityRead,
   AdventureGuildRepository,
+  AdventureRecapRead,
   AdventureSeasonBackfillRead,
   AdventureTimelineRead
 } from '#application/adventure-guild/repository.js'
@@ -22,6 +23,7 @@ import {
   readAdventureSeasonBackfill,
   readAdventureSeasonDays
 } from './adventure-activity.js'
+import { readAdventureRecap } from './adventure-recap.js'
 import { readAdventureEquipment } from './adventure-equipment.js'
 import { readAdventureTimeline } from './adventure-timeline.js'
 import { readAdventureWeeklyClears } from './adventure-weekly.js'
@@ -57,6 +59,10 @@ export class DatabaseAdventureGuildRepository implements AdventureGuildRepositor
     seasonId: number | undefined
   ): Promise<AdventureActivityRead | undefined> {
     return readAdventureActivity(this.client, adventureName, seasonId, new Date())
+  }
+
+  readAdventureRecap(adventureName: string): Promise<AdventureRecapRead> {
+    return readAdventureRecap(this.client, adventureName, new Date())
   }
 
   readAdventureSeasonDays(

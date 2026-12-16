@@ -10,6 +10,7 @@ import {
   parseAdventureTimelineCursor,
   type ActivitySeason,
   type AdventureActivity,
+  type AdventureRecap,
   type AdventureSeasonDays,
   type AdventureTimelinePage,
   type AdventureTimelineQuery,
@@ -57,6 +58,8 @@ export type AdventureWeeklyResponse = AdventureWeeklyClears & { adventureName: s
 export type AdventureEquipmentResponse = SelectedAdventureEquipment & { adventureName: string }
 
 export type AdventureActivityResponse = AdventureActivity
+
+export type AdventureRecapResponse = AdventureRecap & { adventureName: string }
 
 export type AdventureSeasonDaysResponse = AdventureSeasonDays
 
