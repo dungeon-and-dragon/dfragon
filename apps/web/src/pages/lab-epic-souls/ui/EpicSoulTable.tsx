@@ -6,6 +6,7 @@ import { formatCount } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
   CharacterCell,
+  CharacterMetric,
   FAME_COLUMN,
   NarrowStats,
   SCORE_COLUMN,
@@ -180,8 +181,8 @@ function CharacterRows({
         <td className={SET_CELL}>
           <RankingSetLines character={character} catalog={catalog} />
         </td>
-        <td className={`table-num font-semibold text-game-fame ${WIDE_ONLY}`}>
-          {character.fame != null ? formatCount(character.fame) : MISSING_VALUE}
+        <td className={`table-num ${WIDE_ONLY}`}>
+          <CharacterMetric kind="fame" value={character.fame} />
         </td>
         <td className={`table-num ${WIDE_ONLY}`}>
           <ScoreValue score={character.score} />

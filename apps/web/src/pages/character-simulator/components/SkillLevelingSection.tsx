@@ -1,5 +1,5 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import type { SkillLevelAction, SkillWindowIcon } from '#entities/catalog'
-import { LoadingLine } from '#shared/ui/LoadingLine'
 import { type SkillLevelCell, SkillLevelingGrid } from '#widgets/skill-window'
 import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import {
@@ -32,20 +32,11 @@ export function SkillLevelingSection({
   onPress: (skillId: number, action: SkillLevelAction) => void
 }): React.JSX.Element | null {
   if (status === 'loading') {
-    return (
-      <div aria-busy="true" className="state state-pending">
-        <LoadingLine />
-        <span role="status">스킬 창을 받는 중입니다.</span>
-      </div>
-    )
+    return <StateMessage kind="pending">스킬 창을 받는 중입니다.</StateMessage>
   }
 
   if (status === 'error') {
-    return (
-      <p role="alert" className="state state-error">
-        스킬 창을 받지 못했습니다.
-      </p>
-    )
+    return <StateMessage kind="error">스킬 창을 받지 못했습니다.</StateMessage>
   }
 
   if (skillLeveling === null) {

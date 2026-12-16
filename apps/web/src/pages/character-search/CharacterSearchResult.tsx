@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import {
   type CharacterPage,
   type CharacterSearchQuery,
@@ -21,7 +22,7 @@ export function CharacterSearchResult({
   if (!isSearchableCharacterName(query.characterName)) {
     return (
       <ListBox name={query.characterName}>
-        <p className="state">검색할 수 없는 이름입니다.</p>
+        <StateMessage kind="empty">검색할 수 없는 이름입니다.</StateMessage>
       </ListBox>
     )
   }
@@ -64,16 +65,14 @@ function SearchedCharacterList({
     case 'error':
       return (
         <ListBox name={name}>
-          <p role="alert" className="state state-error">
-            {result.message}
-          </p>
+          <StateMessage kind="error">{result.message}</StateMessage>
         </ListBox>
       )
     case 'success':
       if (result.value.length === 0) {
         return (
           <ListBox name={name}>
-            <p className="state">캐릭터를 찾지 못했습니다.</p>
+            <StateMessage kind="empty">캐릭터를 찾지 못했습니다.</StateMessage>
           </ListBox>
         )
       }

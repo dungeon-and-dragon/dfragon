@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { type ReactNode } from 'react'
 import { useOathCatalog } from '#entities/catalog'
 import { AdventureNameForm } from '#features/adventure-search'
@@ -108,9 +109,7 @@ function WeeklyClearList({ adventureName }: { adventureName: string }): React.JS
     case 'error':
       return (
         <WeeklyClearBox>
-          <p role="alert" className="state state-error">
-            {result.message}
-          </p>
+          <StateMessage kind="error">{result.message}</StateMessage>
         </WeeklyClearBox>
       )
     case 'success':
