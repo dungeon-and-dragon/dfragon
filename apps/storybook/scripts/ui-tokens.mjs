@@ -5,14 +5,15 @@ const THEME_COLOR = /<meta\b[^>]*\bname\s*=\s*["']theme-color["'][^>]*>/giu
 const HTML_COMMENT = /<!--[\s\S]*?-->/gu
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu
 const STORY_TITLE = /\btitle\s*:\s*['"]Boards\/[^'"]*['"]/gu
-const COMMENT_LINE = /^\s*\/\//u
+const LINE_COMMENT = /(?:^|\s)\/\/.*$/u
 const NON_NEWLINE = /[^\n]/gu
-const COLOR = /(?<![\w/#])#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})(?![\w-])|\brgba?\(\s*\d[^)]*\)/giu
+const COLOR =
+  /(?<![\w/#])#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})(?![a-z0-9-])|\brgba?\(\s*\d[^)]*\)/giu
 const FONT_SIZE =
   /\btext-\[-?[\d.]+(?:px|rem|em|%)\]|\bfont(?:Size|-size)\s*:\s*['"]?\d[\d.]*(?:px|rem|em|%)?/gu
 const SPACING_CLASS = /\b(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-\[-?[\d.]+(?:px|rem|em|%)\]/gu
 const SPACING_STYLE =
-  /\b(?:(?:padding|margin)(?:-?(?:top|bottom|left|right))?|(?:(?:row|column)-?)?gap)\s*:\s*['"]?-?(?!0\b(?!\.))\d*\.?\d+(?:px|rem|em|%)?/giu
+  /\b(?:(?:padding|margin)(?:-?(?:top|bottom|left|right))?|(?:(?:row|column)-?)?gap)\s*:\s*['"]?(?:0\s+)*-?(?!0\b(?!\.))\d*\.?\d+(?:px|rem|em|%)?/giu
 const RULES = [
   ['색상', COLOR],
   ['글자 크기', FONT_SIZE],
@@ -38,10 +39,7 @@ export function tokenWarnings({ path, source, lines, added }) {
   const warnings = []
 
   for (const line of lines) {
-    const row = rows[line - 1]
-    if (COMMENT_LINE.test(row)) {
-      continue
-    }
+    const row = rows[line - 1].replace(LINE_COMMENT, '')
 
     for (const [kind, pattern] of RULES) {
       for (const [value] of row.matchAll(pattern)) {
