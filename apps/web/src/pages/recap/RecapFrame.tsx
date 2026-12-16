@@ -9,21 +9,21 @@ export function RecapFrame({
   children: ReactNode
 }): React.JSX.Element {
   const { frameRef, probeRef } = useLockedViewportHeight()
+  const minHeight = fullscreen ? 'min-h-[var(--recap-viewport-height,100svh)]' : ''
+  const frameSize = fullscreen
+    ? 'min-[640px]:w-[min(100%,calc(var(--recap-viewport-height,100svh)*9/16))] min-[640px]:border-x'
+    : 'aspect-[9/16] sm:w-[420px] sm:border-x'
 
   return (
     <div
       ref={frameRef}
       style={{ colorScheme: 'dark' }}
-      className="flex w-full justify-center bg-canvas font-sans text-sm text-fg antialiased"
+      className={`flex w-full justify-center bg-canvas font-sans text-sm text-fg antialiased ${minHeight}`}
     >
       {fullscreen && (
         <div ref={probeRef} aria-hidden="true" className="invisible fixed top-0 left-0 h-svh w-0" />
       )}
-      <div
-        className={`relative box-border grid w-full sm:w-[420px] sm:border-x sm:border-line ${
-          fullscreen ? 'min-h-[var(--recap-viewport-height,100svh)]' : 'aspect-[9/16]'
-        }`}
-      >
+      <div className={`relative box-border grid w-full border-line ${minHeight} ${frameSize}`}>
         {children}
       </div>
     </div>

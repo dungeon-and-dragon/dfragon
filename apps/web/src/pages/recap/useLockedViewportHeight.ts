@@ -16,7 +16,9 @@ export function useLockedViewportHeight() {
     const measure = (): void => {
       width = window.innerWidth
       const height = probe.getBoundingClientRect().height
-      frame.style.setProperty('--recap-viewport-height', `${height}px`)
+      if (height > 0) {
+        frame.style.setProperty('--recap-viewport-height', `${height}px`)
+      }
     }
 
     function handleResize(): void {
