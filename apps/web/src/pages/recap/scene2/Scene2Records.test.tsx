@@ -19,8 +19,9 @@ it('긴 최초 태초 무기와 캐릭터의 이름, 날짜를 그대로 보여 
   )
 
   expect(container.querySelector('aside')?.textContent).toContain('최초 태초 무기')
-  expect(container.textContent).toContain(itemName)
-  expect(container.textContent).toContain(characterName)
+  expect(container.querySelector('.text-display.wrap-anywhere')?.textContent).toBe(itemName)
+  expect(container.querySelector('.text-base.wrap-anywhere')?.textContent).toBe(characterName)
+  expect(container.querySelector('.border, .rounded-panel, [class*="bg-"], .text-right')).toBeNull()
   expect(container.querySelector('time')?.textContent).toBe('2025.03.15')
   expect(container.querySelector('aside img')?.getAttribute('src')).toBe(
     '/recap-assets/primeval-weapon.png'
@@ -37,4 +38,19 @@ it('양수인 장비 종류만 순서대로 표시한다', () => {
   expect(
     Array.from(container.querySelectorAll('dt, dd'), (element) => element.textContent)
   ).toEqual(['에픽 장비', '1,245'])
+})
+
+it('태초, 에픽 장비 수를 큰 숫자로 나란히 강조한다', () => {
+  const container = document.createElement('div')
+  container.innerHTML = renderToStaticMarkup(
+    <Scene2Records firstPrimevalWeapon={null} equipment={{ primeval: 12, epic: 1245 }} />
+  )
+
+  expect(
+    Array.from(
+      container.querySelectorAll('dl.flex-wrap dd.num.text-display'),
+      (node) => node.textContent
+    )
+  ).toEqual(['12', '1,245'])
+  expect(container.querySelector('dd.text-rarity-epic')?.textContent).toBe('1,245')
 })
