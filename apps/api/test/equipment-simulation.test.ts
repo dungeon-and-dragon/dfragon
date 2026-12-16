@@ -4998,6 +4998,80 @@ test('경매 보주는 던전의 여러 경매를 합쳐 한 번씩 계산하고
   assert.deepEqual(specialBody.results, body.results)
 })
 
+test('경매 보주는 현재 목걸이 카드의 명성을 이력으로 확정할 수 없을 때만 최대 후보를 쓴다', async (t) => {
+  const slot = 'AMULET'
+  const cardName = '제6사도 디레지에 카드'
+  const status = [
+    { name: '모든 속성 강화', value: '35' },
+    { name: '최종 데미지 증가', value: '2%' }
+  ]
+  const labItems = {
+    ...labItemsOf([labRow(slot, 'dealer', cardName, null, status)]),
+    readAuctionOrbs: async () => [
+      {
+        id: 1,
+        name: '제6사도 디레지에 보주',
+        icon: null,
+        itemId: null,
+        slot,
+        role: 'dealer',
+        cardName,
+        sources: [auctionSource]
+      }
+    ]
+  }
+  const enchantCards = [
+    ...TEST_ENCHANT_CARDS,
+    { name: cardName, slots: [slot], status, skillLevels: [], fame: 221 }
+  ]
+  const { details, path, payloads } = fixture('dealer-blade', (items) =>
+    items.map((item) =>
+      item.slotId === slot
+        ? { ...item, enchant: { status: [{ name: '모든 속성 강화', value: 26 }] } }
+        : item
+    )
+  )
+  const options = { details, labItems, enchantCards, ...scoring().options }
+  const origin = await listen(t, options)
+  const url = path + '/auction-orbs?content=diregie'
+  const single = await fetch(origin + url)
+  assert.equal(single.status, 200)
+  const { results } = await single.json()
+  assert.deepEqual(results[0].fame, { baseline: WORN_FAME, simulated: WORN_FAME + 65 })
+  const worn = payloads.equipment
+  const bare = (worn.equipment as Item[]).map((item) => {
+    if (item.slotId !== slot) {
+      return item
+    }
+
+    const { enchant: _enchant, ...rest } = item
+
+    return rest
+  })
+  const before = new Date('2026-11-10T00:00:00Z')
+  const after = new Date('2026-11-20T00:00:00Z')
+  const history = [
+    { section: 'equipment', observedAt: before, data: { ...worn, equipment: bare } },
+    {
+      section: 'status',
+      observedAt: before,
+      data: { status: [{ name: '모험가 명성', value: WORN_FAME - 130 }] }
+    },
+    { section: 'equipment', observedAt: after, data: worn },
+    {
+      section: 'status',
+      observedAt: after,
+      data: { status: [{ name: '모험가 명성', value: WORN_FAME }] }
+    }
+  ]
+  const characterHistory = { ...emptyCharacterHistoryRepository, readSections: async () => history }
+  const withHistory = await listen(t, { ...options, characterHistory })
+  const resolved = await fetch(withHistory + url)
+  assert.equal(resolved.status, 200)
+  const comparison = await resolved.json()
+  assert.deepEqual(comparison.results[0].fame, { baseline: WORN_FAME, simulated: WORN_FAME + 91 })
+})
+
 test('경매 보주 단건과 일괄 비교는 정확한 점수와 구분해 교체 전후 근사값과 계산 방식을 보낸다', async (t) => {
   const { details, path } = fixture('dealer-blade', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD
