@@ -151,18 +151,23 @@ export function enchantCardFames(
   return [0]
 }
 
-/** 카드 명성의 후보가 하나일 때만 그 명성이고, 아니면 null이다. */
+/** 경매 보주 비교에서는 현재 카드의 명성이 여러 개면 가장 높은 값으로 교체 이득을 계산한다. */
 export function enchantCardFame(
   cards: EnchantCardIndex,
   slotId: string,
   enchant: unknown,
-  cardName: string | null
+  cardName: string | null,
+  wornFallback: 'unknown' | 'maximum' = 'unknown'
 ): number | null {
-  const [fame, ...others] = enchantCardFames(cards, slotId, enchant, cardName)
+  const candidates = enchantCardFames(cards, slotId, enchant, cardName)
 
-  if (fame === undefined || others.length > 0) {
-    return null
+  if (candidates.length === 1) {
+    return candidates[0]!
   }
 
-  return fame
+  if (cardName === null && wornFallback === 'maximum' && candidates.length > 1) {
+    return Math.max(...candidates)
+  }
+
+  return null
 }
