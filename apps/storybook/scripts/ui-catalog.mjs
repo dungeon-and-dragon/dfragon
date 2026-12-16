@@ -3,38 +3,45 @@ import { relative, resolve, sep } from 'node:path'
 import ts from 'typescript-compiler-api'
 
 const descriptions = {
-  CharacterCell: '모험단 캐릭터 표, 서버, 이름, 직업을 조합한다. 레이드 열은 표에서 정한다.',
-  CharacterMetric: '명성, 장비 점수, 버프 점수, 증감 수치를 표시한다.',
-  ScoreValue: '장비 점수, 버프 점수의 근사값 정보가 있는 목록에서 쓴다.',
-  CharacterComparisonTable: '장비 교체 비교표, 증감. 현재 마법부여와 명성, 점수 변화를 비교한다.',
-  EnchantLines:
+  '#widgets/character-table#CharacterCell':
+    '모험단 캐릭터 표, 서버, 이름, 직업을 조합한다. 레이드 열은 표에서 정한다.',
+  '#widgets/character-table#CharacterMetric': '명성, 장비 점수, 버프 점수, 증감 수치를 표시한다.',
+  '#widgets/character-table#ScoreValue': '장비 점수, 버프 점수의 근사값 정보가 있는 목록에서 쓴다.',
+  '#widgets/character-table#CharacterComparisonTable':
+    '장비 교체 비교표, 증감. 현재 마법부여와 명성, 점수 변화를 비교한다.',
+  '#entities/character#EnchantLines':
     '마법부여 부스탯, 주요 스탯. 좁은 화면에서 부 스탯을 숨기려면 hideMinorOnMobile을 쓴다.',
-  AuctionCardPrice:
+  '#entities/item#AuctionCardPrice':
     '경매 가격, 카드 최저가. 라벨과 골드 단위를 함께 표시한다. 가격 없음은 null이다.',
-  goldText: '골드 숫자 포맷. 카드 가격에서 단위를 뺀 숫자만 필요할 때 쓴다.',
-  ItemIcon: '아이템 아이콘, 등급 테두리를 표시한다.',
-  ListBox: '빈 상태, 오류 상태에서 제목과 목록을 감싼다.',
-  LoadingLine: '로딩 상태의 진행 표시를 상태 문구와 함께 쓴다.',
-  StateMessage:
+  '#shared/lib/gold-text#goldText':
+    '골드 숫자 포맷. 카드 가격에서 단위를 뺀 숫자만 필요할 때 쓴다.',
+  '#entities/character#ItemIcon': '아이템 아이콘, 등급 테두리를 표시한다.',
+  '#shared/ui/ListBox#ListBox': '빈 상태, 오류 상태에서 제목과 목록을 감싼다.',
+  '#shared/ui/LoadingLine#LoadingLine': '로딩 상태의 진행 표시를 상태 문구와 함께 쓴다.',
+  '#shared/ui/StateMessage#StateMessage':
     '빈 상태, 오류 상태, 로딩 상태의 문구를 표시한다. 재시도와 표 스켈레톤은 화면이 맡는다.',
-  AdventureNameForm: '모험단 이름 검색 폼',
-  AuctionOrbChoice: '경매 보주 선택 카드'
+  '#features/adventure-search#AdventureNameForm': '모험단 이름 검색 폼',
+  '#widgets/auction-orb-choice#AuctionOrbChoice': '경매 보주 선택 카드'
 }
 const examples = {
-  CharacterCell: ['Screens/모험단/모험단'],
-  CharacterMetric: ['Patterns/표/캐릭터수치'],
-  ScoreValue: ['Patterns/표/캐릭터수치'],
-  CharacterComparisonTable: ['Screens/실험실 경매 보주/비교'],
-  EnchantLines: ['Components/EnchantLines/버퍼'],
-  AuctionCardPrice: [
+  '#widgets/character-table#CharacterCell': ['Screens/모험단/모험단'],
+  '#widgets/character-table#CharacterMetric': ['Patterns/표/캐릭터수치'],
+  '#widgets/character-table#ScoreValue': ['Patterns/표/캐릭터수치'],
+  '#widgets/character-table#CharacterComparisonTable': ['Screens/실험실 경매 보주/비교'],
+  '#entities/character#EnchantLines': ['Components/EnchantLines/버퍼'],
+  '#entities/item#AuctionCardPrice': [
     'Components/AuctionCardPrice/카드최저가',
     'Components/AuctionCardPrice/가격없음'
   ],
-  goldText: ['Components/AuctionCardPrice/카드최저가'],
-  ItemIcon: ['Screens/캐릭터 상세/장비'],
-  ListBox: ['Patterns/상태/빈상태', 'Patterns/상태/오류'],
-  StateMessage: ['Patterns/상태/빈상태', 'Patterns/상태/오류', 'Patterns/상태/받는중'],
-  LoadingLine: ['Patterns/상태/받는중']
+  '#shared/lib/gold-text#goldText': ['Components/AuctionCardPrice/카드최저가'],
+  '#entities/character#ItemIcon': ['Screens/캐릭터 상세/장비'],
+  '#shared/ui/ListBox#ListBox': ['Patterns/상태/빈상태', 'Patterns/상태/오류'],
+  '#shared/ui/StateMessage#StateMessage': [
+    'Patterns/상태/빈상태',
+    'Patterns/상태/오류',
+    'Patterns/상태/받는중'
+  ],
+  '#shared/ui/LoadingLine#LoadingLine': ['Patterns/상태/받는중']
 }
 const excluded = /(?:\/(?:testing|__tests__|fixtures?)\/|\.(?:test|spec|fixture|handlers)\.)/u
 const publicSlice = /^apps\/web\/src\/((?:entities|features|widgets)\/[^/]+)\/index\.tsx?$/u
@@ -61,7 +68,8 @@ function publicPath(path) {
 
 function project(root, stories) {
   const web = resolve(root, 'apps/web')
-  const { compilerOptions } = JSON.parse(readFileSync(resolve(web, 'tsconfig.paths.json'), 'utf8'))
+  const paths = resolve(web, 'tsconfig.paths.json')
+  const { compilerOptions } = JSON.parse(readFileSync(paths, 'utf8'))
   const files = ts.sys
     .readDirectory(web + '/src', ['.tsx', '.ts'])
     .filter((file) => !excluded.test(file))
@@ -96,10 +104,11 @@ function reference(node, file) {
 export function buildCatalog(root, entries) {
   const stories = entries
     .filter((entry) => entry.type === 'story')
-    .map((entry) => ({
-      ...entry,
-      file: resolve(root, 'apps/storybook', entry.importPath)
-    }))
+    .map((entry) => {
+      const file = resolve(root, 'apps/storybook', entry.importPath)
+
+      return { ...entry, file }
+    })
   const program = project(
     root,
     stories.map((story) => story.file)
@@ -144,14 +153,19 @@ export function buildCatalog(root, entries) {
       if (!node || (!componentName.test(name) && name !== 'goldText')) {
         continue
       }
+      const source = sourcePath(node.getSourceFile())
+      const description = descriptions[importPath + '#' + name] ?? ''
+      const uses = new Set()
+      const direct = new Set()
+      const indirect = new Set()
       const record = {
         name,
         importPath,
-        source: sourcePath(node.getSourceFile()),
-        description: descriptions[name] ?? '',
-        uses: new Set(),
-        direct: new Set(),
-        indirect: new Set(),
+        source,
+        description,
+        uses,
+        direct,
+        indirect,
         example: ''
       }
       if (!records.has(node)) {
@@ -229,13 +243,16 @@ export function buildCatalog(root, entries) {
 
   return [...records.values()]
     .flat()
-    .map((record) => ({
-      ...record,
-      representative: (examples[record.name] ?? []).map((key) => storyIds.get(key)).filter(Boolean),
-      uses: [...record.uses].sort(),
-      direct: [...record.direct].sort(),
-      indirect: [...record.indirect].filter((id) => !record.direct.has(id)).sort()
-    }))
+    .map((record) => {
+      const representative = (examples[record.importPath + '#' + record.name] ?? [])
+        .map((key) => storyIds.get(key))
+        .filter(Boolean)
+      const uses = [...record.uses].sort()
+      const direct = [...record.direct].sort()
+      const indirect = [...record.indirect].filter((id) => !record.direct.has(id)).sort()
+
+      return { ...record, uses, direct, indirect, representative }
+    })
     .sort(
       (a, b) => a.importPath.localeCompare(b.importPath, 'en') || a.name.localeCompare(b.name, 'en')
     )

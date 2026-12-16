@@ -7,18 +7,22 @@ import { buildCatalog, searchCatalog } from './ui-catalog.mjs'
 
 const directory = resolve(import.meta.dirname, '..')
 export function storyEntries() {
-  const temp = mkdtempSync(join(tmpdir(), 'dfragon-ui-'))
+  const prefix = join(tmpdir(), 'dfragon-ui-')
+  const temp = mkdtempSync(prefix)
   try {
     const output = join(temp, 'index.json')
     const manifest = fileURLToPath(import.meta.resolve('storybook/package.json'))
-    const cli = resolve(dirname(manifest), JSON.parse(readFileSync(manifest, 'utf8')).bin)
+    const { bin } = JSON.parse(readFileSync(manifest, 'utf8'))
+    const cli = resolve(dirname(manifest), bin)
     execFileSync(
       process.execPath,
       [cli, 'index', '--disable-telemetry', '--quiet', '--loglevel', 'silent', '-o', output],
       { cwd: directory }
     )
 
-    return Object.values(JSON.parse(readFileSync(output, 'utf8')).entries)
+    const { entries } = JSON.parse(readFileSync(output, 'utf8'))
+
+    return Object.values(entries)
   } finally {
     rmSync(temp, { recursive: true, force: true })
   }
