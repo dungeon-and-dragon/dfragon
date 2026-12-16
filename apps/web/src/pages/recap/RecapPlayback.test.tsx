@@ -39,8 +39,9 @@ it('긴 이름은 한글 단어 줄바꿈을 적용하고 슬라이드 패널은
     (node) => node.textContent
   )
   expect(wrappableTexts).toEqual([itemName, characterName])
-  expect(slider.style.transform).toMatch(/^translateX\([\d.]+%\)$/)
-  expect(Number.parseFloat(slider.style.transform.slice('translateX('.length))).toBeCloseTo(10)
+  expect(slider.style.transform).toMatch(/^translateX\([\d.]+px\)$/)
+  expect(Number.parseFloat(slider.style.transform.slice('translateX('.length))).toBeCloseTo(2.8)
+  expect(slider.style.opacity).toBe('0.9')
   expect(clip.classList.contains('overflow-hidden')).toBe(true)
   expect(clip.style.transform).toBe('')
   expect(clip.parentElement?.classList.contains('pr-8')).toBe(true)
