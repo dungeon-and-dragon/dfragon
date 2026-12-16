@@ -5,7 +5,11 @@ import { recapAsset } from './scene-bitmaps'
 
 type Records = Pick<AdventureRecap, 'firstPrimevalWeapon' | 'equipment'>
 
+const DISPLAY_SHADOW = {
+  filter: 'drop-shadow(0 4px 18px rgb(from var(--color-canvas) 0 0 0 / 70%))'
+}
 const PRIMEVAL_TEXT = {
+  ...DISPLAY_SHADOW,
   backgroundImage: 'var(--gradient-rarity-primordial)',
   backgroundClip: 'text',
   color: 'transparent'
@@ -29,7 +33,7 @@ function WeaponIcon(): React.JSX.Element | null {
       width={28}
       height={28}
       style={{ imageRendering: 'pixelated' }}
-      className="shrink-0 rounded-control border border-line-strong bg-canvas"
+      className="shrink-0"
       onError={hideIcon}
     />
   )
@@ -46,24 +50,27 @@ export function Scene2Records({
   const { primeval, epic } = equipment
 
   return (
-    <aside
-      aria-label="죽음의 여신전 기록"
-      className="ml-auto box-border flex w-[236px] max-w-full flex-col gap-3 rounded-panel border border-line-strong bg-canvas/90 p-4 text-right tabular-nums"
-    >
+    <aside aria-label="죽음의 여신전 기록" className="flex flex-1 flex-col justify-center gap-8">
       {weapon !== null && (
         <div className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-medium text-fg-muted">최초 태초 무기</span>
-          <div className="flex min-w-0 items-center justify-end gap-2">
-            <span className="min-w-0 wrap-anywhere text-base font-bold" style={PRIMEVAL_TEXT}>
-              {weapon.itemName}
-            </span>
+          <div className="flex items-center gap-2 text-sm font-medium text-fg-muted">
             <WeaponIcon />
+            최초 태초 무기
           </div>
-          <div className="flex flex-wrap items-baseline justify-end gap-x-2 text-xs">
-            <span className="min-w-0 wrap-anywhere font-medium text-on-image">
+          <span
+            className="wrap-anywhere text-display font-bold tracking-display"
+            style={PRIMEVAL_TEXT}
+          >
+            {weapon.itemName}
+          </span>
+          <div
+            className="flex flex-wrap items-baseline gap-x-2 gap-y-1"
+            style={{ textShadow: '0 2px 4px var(--color-canvas)' }}
+          >
+            <span className="min-w-0 wrap-anywhere text-base font-semibold text-on-image">
               {weapon.character.characterName}
             </span>
-            <time className="shrink-0 text-fg-muted" dateTime={weapon.acquiredAt}>
+            <time className="num shrink-0 text-sm text-fg-muted" dateTime={weapon.acquiredAt}>
               {date}
             </time>
           </div>
@@ -71,19 +78,22 @@ export function Scene2Records({
       )}
 
       {(primeval > 0 || epic > 0) && (
-        <dl className="m-0 flex flex-col gap-2">
+        <dl className="m-0 flex flex-wrap gap-x-12 gap-y-4">
           {primeval > 0 && (
-            <div className="flex items-baseline justify-end gap-4">
+            <div>
               <dt className="text-xs font-medium text-fg-muted">태초 장비</dt>
-              <dd className="m-0 num text-xl font-bold" style={PRIMEVAL_TEXT}>
+              <dd className="m-0 num text-display font-bold tracking-display" style={PRIMEVAL_TEXT}>
                 {primeval.toLocaleString('ko-KR')}
               </dd>
             </div>
           )}
           {epic > 0 && (
-            <div className="flex items-baseline justify-end gap-4">
+            <div>
               <dt className="text-xs font-medium text-fg-muted">에픽 장비</dt>
-              <dd className="m-0 num text-xl font-bold text-rarity-epic">
+              <dd
+                className="m-0 num text-display font-bold tracking-display text-rarity-epic"
+                style={DISPLAY_SHADOW}
+              >
                 {epic.toLocaleString('ko-KR')}
               </dd>
             </div>

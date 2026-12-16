@@ -10,6 +10,9 @@ const STAGE_HEIGHT = 'var(--recap-viewport-height, 100svh)'
 const STAGE_SCRIM =
   'linear-gradient(180deg, var(--color-canvas) 0%, color-mix(in srgb, var(--color-canvas) 83%, transparent) 13%, transparent 31%, transparent 70%, var(--color-canvas) 100%)'
 
+const RECORD_SCRIM =
+  'linear-gradient(180deg, color-mix(in srgb, var(--color-canvas) 62%, transparent) 0%, color-mix(in srgb, var(--color-canvas) 82%, transparent) 28%, color-mix(in srgb, var(--color-canvas) 86%, transparent) 66%, color-mix(in srgb, var(--color-canvas) 64%, transparent) 100%)'
+
 export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.Element {
   const [camera, setCamera] = useState<CameraMode>('fixed')
   const [bright, setBright] = useState(false)
@@ -17,7 +20,7 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
   const { overlay, trackRef, stageRef, canvasRef } = useScene2Playback(hasRecords, camera, bright)
   const { phase, record } = overlay
   const trackHeight = `calc(${STAGE_HEIGHT} * ${1 + scrollDistance(hasRecords)})`
-  const slide = (1 - record) * 28
+  const offsetY = (1 - record) * 16
 
   function selectFixed(): void {
     setCamera('fixed')
@@ -35,7 +38,7 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
     <div ref={trackRef} style={{ height: trackHeight }}>
       <section
         ref={stageRef}
-        aria-labelledby="recap-chapter-title"
+        aria-label="죽음의 여신전"
         className="sticky top-0 isolate overflow-hidden bg-canvas tabular-nums"
         style={{ height: STAGE_HEIGHT, wordBreak: 'keep-all' }}
         data-scene-phase={phase}
@@ -47,34 +50,29 @@ export function RecapPlayback({ recap }: { recap: AdventureRecap }): React.JSX.E
           style={{ background: STAGE_SCRIM }}
         />
 
-        <div className="relative flex h-full min-h-0 flex-col gap-4 px-4 py-5 pr-8 box-border">
-          <header className="self-start rounded-panel bg-canvas/90 px-3 py-2 text-on-image">
-            <h1 className="sr-only">{recap.adventureName}</h1>
-            <p className="m-0 text-xs font-medium text-fg-muted">02</p>
-            <h2 id="recap-chapter-title" className="m-0 text-xl font-bold tracking-heading">
-              죽음의 여신전
-            </h2>
-          </header>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: RECORD_SCRIM, opacity: record }}
+        />
 
+        <div className="relative box-border flex h-full min-h-0 flex-col gap-4 px-6 py-4 pr-8">
+          <h1 className="sr-only">{recap.adventureName}</h1>
           {record > 0 && (
-            <div className="flex min-h-0 flex-col overflow-hidden">
-              <div
-                className="min-h-0 overflow-y-auto"
-                style={{ opacity: record, transform: `translateX(${slide}px)` }}
-              >
-                <Scene2Records
-                  firstPrimevalWeapon={recap.firstPrimevalWeapon}
-                  equipment={recap.equipment}
-                />
-              </div>
+            <div
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+              style={{ opacity: record, transform: `translateY(${offsetY}px)` }}
+            >
+              <Scene2Records
+                firstPrimevalWeapon={recap.firstPrimevalWeapon}
+                equipment={recap.equipment}
+              />
             </div>
           )}
 
           <div className="mt-auto flex flex-col items-center gap-2">
             {phase === 'before' && (
-              <span className="flex size-8 items-center justify-center rounded-panel bg-canvas/90 text-on-image">
-                <ChevronDownIcon className="size-icon-sm" aria-label="아래로 스크롤" />
-              </span>
+              <ChevronDownIcon className="size-icon-sm text-on-image" aria-label="아래로 스크롤" />
             )}
             <div
               role="group"
