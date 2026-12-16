@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { Button } from '@dfragon/ui'
 import { useState } from 'react'
 import type { StoredCharacter } from '#entities/ranking'
@@ -45,16 +46,14 @@ export function CharacterListBox({
     case 'error':
       return (
         <ListBox name={name}>
-          <p role="alert" className="state state-error">
-            {result.message}
-          </p>
+          <StateMessage kind="error">{result.message}</StateMessage>
         </ListBox>
       )
     case 'success':
       if (result.value.length === 0) {
         return (
           <ListBox name={name}>
-            <p className="state">저장된 캐릭터가 없습니다.</p>
+            <StateMessage kind="empty">저장된 캐릭터가 없습니다.</StateMessage>
           </ListBox>
         )
       }

@@ -1,3 +1,5 @@
+import { ListBox } from '#shared/ui/ListBox'
+import { StateMessage } from '#shared/ui/StateMessage'
 import { Button } from '@dfragon/ui'
 import type { CSSProperties, Ref } from 'react'
 import {
@@ -127,15 +129,13 @@ function EquipmentBody({
   switch (result.status) {
     case 'loading':
       return (
-        <section aria-label="장비" className="section min-w-0">
-          <h2 className="section-title">장비</h2>
+        <ListBox name="장비">
           <EquipmentSkeleton />
-        </section>
+        </ListBox>
       )
     case 'error':
       return (
-        <section aria-label="장비" className="section min-w-0">
-          <h2 className="section-title">장비</h2>
+        <ListBox name="장비">
           <div className="state state-error flex-col gap-3">
             <p role="alert" className="m-0">
               장비를 받지 못했습니다.
@@ -144,7 +144,7 @@ function EquipmentBody({
               다시 시도
             </Button>
           </div>
-        </section>
+        </ListBox>
       )
     case 'success': {
       const equipment = result.value
@@ -152,10 +152,9 @@ function EquipmentBody({
 
       if (selected === null) {
         return (
-          <section aria-label="장비" className="section min-w-0">
-            <h2 className="section-title">장비</h2>
-            <p className="state">모험단 캐릭터가 없습니다.</p>
-          </section>
+          <ListBox name="장비">
+            <StateMessage kind="empty">모험단 캐릭터가 없습니다.</StateMessage>
+          </ListBox>
         )
       }
 

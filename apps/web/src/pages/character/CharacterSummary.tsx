@@ -4,6 +4,7 @@ import {
   characterImageUrl,
   displayJobName,
   formatApproximateScore,
+  SCORE_TONES,
   toScoreView,
   ServerBadge,
   characterDisplayOf,
@@ -30,7 +31,6 @@ const STATS = 'flex shrink-0 gap-12 max-sm:basis-full max-sm:gap-6'
 const STAT =
   'stat min-w-[104px] items-end max-sm:min-w-0 max-sm:flex-row max-sm:items-baseline max-sm:gap-2 max-sm:[&_.stat-value]:text-sm'
 const LINE = 'flex items-center gap-2 whitespace-nowrap'
-const SCORE_TONES = { dealer: 'text-score-dealer', buffer: 'text-score-buffer' } as const
 
 export function CharacterSummary({ detail }: { detail: CharacterDetailView }): React.JSX.Element {
   const { character } = detail

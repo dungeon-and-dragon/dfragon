@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import type { ReactNode } from 'react'
 import type {
   ActivityDayEnhancement,
@@ -196,9 +197,7 @@ export function ActivityDayDetail({
       <div className="tooltip-card-head">{formatActivityDate(date)}</div>
       {seasonDays.status === 'loading' && <span aria-hidden="true" className="skeleton m-2 h-12" />}
       {seasonDays.status === 'error' && (
-        <p role="alert" className="state state-error">
-          {seasonDays.message}
-        </p>
+        <StateMessage kind="error">{seasonDays.message}</StateMessage>
       )}
       {seasonDays.status === 'success' && (
         <div className="tooltip-card-section pb-2">

@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { useState } from 'react'
 import {
   type CharacterHistory,
@@ -8,6 +9,7 @@ import {
   type ScoreCalculator,
   toHistoryPoints,
   toHistorySnapshotSummary,
+  SCORE_TONES,
   toScoreView
 } from '#entities/character'
 import { formatSeoulDateTime } from '#shared/lib/time-format'
@@ -47,11 +49,7 @@ export function HistoryTab({ detail }: CharacterTabProps): React.JSX.Element {
     case 'loading':
       return <HistorySkeleton />
     case 'error':
-      return (
-        <p role="alert" className="state state-error">
-          이력을 받지 못했습니다.
-        </p>
-      )
+      return <StateMessage kind="error">이력을 받지 못했습니다.</StateMessage>
     case 'success':
       return (
         <HistoryContent
@@ -84,7 +82,7 @@ function HistoryContent({
     points.findIndex(({ observedAt }) => observedAt === selectedAt)
   )
   const selected = points[selectedIndex]
-  const scoreTone = calculator === 'buff' ? 'text-score-buffer' : 'text-score-dealer'
+  const scoreTone = calculator === 'buff' ? SCORE_TONES.buffer : SCORE_TONES.dealer
 
   if (selected === undefined) {
     return (
@@ -293,11 +291,7 @@ function SummaryBody({
   const before = useHistorySnapshot(identity, previous?.observedAt ?? null)
 
   if (current.status === 'error' || before.status === 'error') {
-    return (
-      <p role="alert" className="state state-error">
-        시점 요약을 받지 못했습니다.
-      </p>
-    )
+    return <StateMessage kind="error">시점 요약을 받지 못했습니다.</StateMessage>
   }
 
   if (current.status === 'loading' || before.status === 'loading' || current.value === null) {

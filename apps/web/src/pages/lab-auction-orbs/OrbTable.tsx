@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
 import { EnchantLines, groupEnchant } from '#entities/character'
@@ -59,7 +60,9 @@ export function OrbTable({ comparison }: { comparison: Comparison }) {
         </p>
       )}
       {rows.length > 0 && <CharacterComparisonTable role={comparison.orb.role} rows={rows} />}
-      {!rows.length && !pending && <p className="state">해당하는 캐릭터가 없습니다.</p>}
+      {!rows.length && !pending && (
+        <StateMessage kind="empty">해당하는 캐릭터가 없습니다.</StateMessage>
+      )}
     </>
   )
 }

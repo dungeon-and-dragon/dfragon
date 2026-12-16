@@ -2,7 +2,12 @@ import { Tabs } from '@base-ui/react/tabs'
 import { Tooltip } from '@dfragon/ui'
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import type { ActivitySummary, AdventureActivity } from '#entities/adventure-guild'
-import { enhancementTextClasses, rarityTextClasses, raritySolidClasses } from '#entities/character'
+import {
+  enhancementTextClasses,
+  RarityBadge,
+  rarityTextClasses,
+  raritySolidClasses
+} from '#entities/character'
 import {
   type AdventureActivitySeasonDaysResult,
   useAdventureActivity,
@@ -59,7 +64,6 @@ const LEVEL_FILLS = [
 const CELL = 'relative box-border block size-3 rounded-control'
 const ROWS = 'grid-rows-[14px_repeat(7,12px)]'
 const LABEL = 'text-2xs whitespace-nowrap text-fg-subtle'
-const TAG = 'badge badge-sm border border-current tabular-nums'
 // 600px 미만에서는 활동 종류 탭을 히트맵 위 가로 줄로 둔다.
 const BOX =
   'section grid grid-cols-[minmax(0,1fr)_120px] xl:grid-cols-[minmax(0,1fr)] py-0 max-sm:grid-cols-[minmax(0,1fr)]'
@@ -161,30 +165,30 @@ function RarityTags({
   }
 
   return (
-    <span className={wrap ? 'flex flex-wrap gap-2' : 'flex gap-2'}>
+    <span className={wrap ? 'flex flex-wrap gap-2 tabular-nums' : 'flex gap-2 tabular-nums'}>
       {legendary > 0 && (
-        <span className={`${TAG} ${raritySolidClasses.legendary}`}>
+        <RarityBadge rarity="legendary">
           {prefix}레전더리 {numberFormat.format(legendary)}
-        </span>
+        </RarityBadge>
       )}
       {epic > 0 && (
-        <span className={`${TAG} ${raritySolidClasses.epic}`}>
+        <RarityBadge rarity="epic">
           {prefix}에픽 {numberFormat.format(epic)}
-        </span>
+        </RarityBadge>
       )}
       {primeval > 0 && (
-        <span className={`${TAG} ${raritySolidClasses.primordial}`}>
+        <RarityBadge rarity="primordial">
           <span className={rarityTextClasses.primordial}>
             {prefix}태초 {numberFormat.format(primeval)}
           </span>
-        </span>
+        </RarityBadge>
       )}
       {mythic > 0 && (
-        <span className={`${TAG} ${raritySolidClasses.mythic}`}>
+        <RarityBadge rarity="mythic">
           <span className={rarityTextClasses.mythic}>
             {prefix}신화 {numberFormat.format(mythic)}
           </span>
-        </span>
+        </RarityBadge>
       )}
     </span>
   )
