@@ -1,0 +1,252 @@
+import { readFileSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
+import ts from 'typescript-compiler-api'
+
+const descriptions = {
+  CharacterCell: '모험단 캐릭터 표, 서버, 이름, 직업을 조합한다. 레이드 열은 표에서 정한다.',
+  CharacterMetric: '명성, 장비 점수, 버프 점수, 증감 수치를 표시한다.',
+  ScoreValue: '장비 점수, 버프 점수의 근사값 정보가 있는 목록에서 쓴다.',
+  CharacterComparisonTable: '장비 교체 비교표, 증감. 현재 마법부여와 명성, 점수 변화를 비교한다.',
+  EnchantLines:
+    '마법부여 부스탯, 주요 스탯. 좁은 화면에서 부 스탯을 숨기려면 hideMinorOnMobile을 쓴다.',
+  AuctionCardPrice:
+    '경매 가격, 카드 최저가. 라벨과 골드 단위를 함께 표시한다. 가격 없음은 null이다.',
+  goldText: '골드 숫자 포맷. 카드 가격에서 단위를 뺀 숫자만 필요할 때 쓴다.',
+  ItemIcon: '아이템 아이콘, 등급 테두리를 표시한다.',
+  ListBox: '빈 상태, 오류 상태에서 제목과 목록을 감싼다.',
+  LoadingLine: '로딩 상태의 진행 표시를 상태 문구와 함께 쓴다.',
+  StateMessage:
+    '빈 상태, 오류 상태, 로딩 상태의 문구를 표시한다. 재시도와 표 스켈레톤은 화면이 맡는다.',
+  AdventureNameForm: '모험단 이름 검색 폼',
+  AuctionOrbChoice: '경매 보주 선택 카드'
+}
+const examples = {
+  CharacterCell: ['Screens/모험단/모험단'],
+  CharacterMetric: ['Patterns/표/캐릭터수치'],
+  ScoreValue: ['Patterns/표/캐릭터수치'],
+  CharacterComparisonTable: ['Screens/실험실 경매 보주/비교'],
+  EnchantLines: ['Components/EnchantLines/버퍼'],
+  AuctionCardPrice: [
+    'Components/AuctionCardPrice/카드최저가',
+    'Components/AuctionCardPrice/가격없음'
+  ],
+  goldText: ['Components/AuctionCardPrice/카드최저가'],
+  ItemIcon: ['Screens/캐릭터 상세/장비'],
+  ListBox: ['Patterns/상태/빈상태', 'Patterns/상태/오류'],
+  StateMessage: ['Patterns/상태/빈상태', 'Patterns/상태/오류', 'Patterns/상태/받는중'],
+  LoadingLine: ['Patterns/상태/받는중']
+}
+const excluded = /(?:\/(?:testing|__tests__|fixtures?)\/|\.(?:test|spec|fixture|handlers)\.)/u
+const publicSlice = /^apps\/web\/src\/((?:entities|features|widgets)\/[^/]+)\/index\.tsx?$/u
+const sharedUi = /^apps\/web\/src\/(shared\/ui\/.+)\.tsx$/u
+const componentName = /^[A-Z][a-zA-Z0-9]*$/u
+const whitespace = /\s+/gu
+
+function publicPath(path) {
+  if (path === 'packages/ui/src/index.tsx') {
+    return '@dfragon/ui'
+  }
+
+  if (path === 'apps/web/src/shared/lib/gold-text.ts') {
+    return '#shared/lib/gold-text'
+  }
+  const match = publicSlice.exec(path) ?? sharedUi.exec(path)
+
+  if (!match) {
+    return null
+  }
+
+  return '#' + match[1]
+}
+
+function project(root, stories) {
+  const web = resolve(root, 'apps/web')
+  const { compilerOptions } = JSON.parse(readFileSync(resolve(web, 'tsconfig.paths.json'), 'utf8'))
+  const files = ts.sys
+    .readDirectory(web + '/src', ['.tsx', '.ts'])
+    .filter((file) => !excluded.test(file))
+
+  return ts.createProgram([...files, resolve(root, 'packages/ui/src/index.tsx'), ...stories], {
+    ...compilerOptions,
+    baseUrl: web,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: ts.JsxEmit.ReactJSX,
+    noLib: true,
+    types: []
+  })
+}
+
+function reference(node, file) {
+  if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+    return node.tagName
+  }
+
+  if (ts.isCallExpression(node)) {
+    return node.expression
+  }
+
+  if (ts.isPropertyAssignment(node) && ['component', 'render'].includes(node.name.getText(file))) {
+    return node.initializer
+  }
+
+  return undefined
+}
+
+export function buildCatalog(root, entries) {
+  const stories = entries
+    .filter((entry) => entry.type === 'story')
+    .map((entry) => ({
+      ...entry,
+      file: resolve(root, 'apps/storybook', entry.importPath)
+    }))
+  const program = project(
+    root,
+    stories.map((story) => story.file)
+  )
+  const checker = program.getTypeChecker()
+  const records = new Map()
+  const sourcePath = (file) => relative(root, file.fileName).split(sep).join('/')
+  const sources = program
+    .getSourceFiles()
+    .filter(
+      (file) =>
+        !file.isDeclarationFile &&
+        !excluded.test(sourcePath(file)) &&
+        !file.fileName.includes('/node_modules/')
+    )
+  function declaration(symbol) {
+    if (!symbol) {
+      return undefined
+    }
+    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+
+    return target.valueDeclaration
+  }
+  function exportsOf(file) {
+    const symbol = checker.getSymbolAtLocation(file)
+
+    if (!symbol) {
+      return []
+    }
+
+    return checker.getExportsOfModule(symbol)
+  }
+  for (const file of sources) {
+    const path = sourcePath(file)
+    const importPath = publicPath(path)
+    if (!importPath || path.endsWith('.stories.tsx')) {
+      continue
+    }
+    for (const symbol of exportsOf(file)) {
+      const name = symbol.name
+      const node = declaration(symbol)
+      if (!node || (!componentName.test(name) && name !== 'goldText')) {
+        continue
+      }
+      const record = {
+        name,
+        importPath,
+        source: sourcePath(node.getSourceFile()),
+        description: descriptions[name] ?? '',
+        uses: new Set(),
+        direct: new Set(),
+        indirect: new Set(),
+        example: ''
+      }
+      if (!records.has(node)) {
+        records.set(node, [])
+      }
+      records.get(node).push(record)
+    }
+  }
+
+  const edges = new Map()
+  for (const file of sources) {
+    const path = sourcePath(file)
+    const product = path.startsWith('apps/web/src/') && !path.endsWith('.stories.tsx')
+    function visit(node, owner) {
+      const ownsCalls =
+        ts.isExportAssignment(node) ||
+        ts.isFunctionDeclaration(node) ||
+        (ts.isVariableDeclaration(node) && ts.isSourceFile(node.parent.parent.parent))
+      const parent = ownsCalls ? node : owner
+      const ref = reference(node, file)
+      if (ref) {
+        const target = declaration(checker.getSymbolAtLocation(ref))
+        const base = ts.isPropertyAccessExpression(ref)
+          ? declaration(checker.getSymbolAtLocation(ref.expression))
+          : null
+        const callee = records.has(base) ? base : target
+        if (callee) {
+          if (!edges.has(parent)) {
+            edges.set(parent, new Set())
+          }
+          edges.get(parent).add(callee)
+          if (product && !ts.isPropertyAssignment(node) && callee.getSourceFile() !== file) {
+            for (const record of records.get(callee) ?? []) {
+              record.uses.add(path)
+              const snippet = ts.isJsxOpeningElement(node) ? node.parent : node
+              const example = snippet.getText(file).replace(whitespace, ' ')
+              if (!record.example || example.length < record.example.length) {
+                record.example = example
+              }
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, (child) => visit(child, parent))
+    }
+    visit(file, file)
+  }
+
+  for (const story of stories) {
+    const file = program.getSourceFile(story.file)
+    if (!file) {
+      continue
+    }
+    const symbols = exportsOf(file)
+    const pending = symbols
+      .filter((symbol) => symbol.name === 'default' || symbol.name === story.exportName)
+      .map(declaration)
+    const seen = new Set()
+    for (const owner of pending) {
+      if (seen.has(owner)) {
+        continue
+      }
+      seen.add(owner)
+      for (const callee of edges.get(owner) ?? []) {
+        for (const record of records.get(callee) ?? []) {
+          const kind = owner.getSourceFile() === file ? 'direct' : 'indirect'
+          record[kind].add(story.id)
+        }
+        pending.push(callee)
+      }
+    }
+  }
+
+  const storyIds = new Map(stories.map((story) => [story.title + '/' + story.exportName, story.id]))
+
+  return [...records.values()]
+    .flat()
+    .map((record) => ({
+      ...record,
+      representative: (examples[record.name] ?? []).map((key) => storyIds.get(key)).filter(Boolean),
+      uses: [...record.uses].sort(),
+      direct: [...record.direct].sort(),
+      indirect: [...record.indirect].filter((id) => !record.direct.has(id)).sort()
+    }))
+    .sort(
+      (a, b) => a.importPath.localeCompare(b.importPath, 'en') || a.name.localeCompare(b.name, 'en')
+    )
+}
+
+export function searchCatalog(catalog, query) {
+  const terms = query.toLowerCase().trim().split(whitespace)
+
+  return catalog.filter((item) => {
+    const text = [item.name, item.description, item.importPath].join(' ').toLowerCase()
+
+    return terms.every((term) => text.includes(term))
+  })
+}
