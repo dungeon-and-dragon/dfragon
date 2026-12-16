@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { useState } from 'react'
 import { preload } from 'react-dom'
 import type { AdventureActivity } from '#entities/adventure-guild'
@@ -98,9 +99,7 @@ export function AdventureDashboard({
             <h1 className={TITLE}>{adventureName}</h1>
           </div>
         </div>
-        <p role="alert" className="state state-error">
-          {result.message}
-        </p>
+        <StateMessage kind="error">{result.message}</StateMessage>
       </>
     )
   }

@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { type ReactNode, useState } from 'react'
 import { BarLineChart } from '#shared/ui/chart/BarLineChart'
 import { RowBars } from '#shared/ui/chart/RowBars'
@@ -138,15 +139,17 @@ function StatsBox<Stats extends SampledStats>({
     case 'error':
       return (
         <ListBox name={box.name}>
-          <p role="alert" className="state state-error">
-            {box.failed}
-          </p>
+          <StateMessage kind="error">{box.failed}</StateMessage>
         </ListBox>
       )
     case 'success':
       return (
         <ListBox name={box.name}>
-          {hasSample(result.value) ? children(result.value) : <p className="state">{box.empty}</p>}
+          {hasSample(result.value) ? (
+            children(result.value)
+          ) : (
+            <StateMessage kind="empty">{box.empty}</StateMessage>
+          )}
         </ListBox>
       )
   }
@@ -162,9 +165,9 @@ function SkillChainContent({
   const chains = skillChainBoardOf(board, board.catalog, grow.grow)
   switch (chains.status) {
     case 'few-samples':
-      return <p className="state">{FEW_SAMPLES}</p>
+      return <StateMessage kind="empty">{FEW_SAMPLES}</StateMessage>
     case 'no-chains':
-      return <p className="state">{NO_CHAINS}</p>
+      return <StateMessage kind="empty">{NO_CHAINS}</StateMessage>
     case 'rates':
       return <SkillChainRates chains={chains.chains} />
   }
@@ -210,18 +213,14 @@ function skillColumnsOf(
     }
     case 'error':
       return {
-        main: (
-          <p role="alert" className="state state-error">
-            {SKILL_FAILED}
-          </p>
-        ),
+        main: <StateMessage kind="error">{SKILL_FAILED}</StateMessage>,
         side: null
       }
     case 'success': {
       const board = result.value
 
       if (!hasSample(board)) {
-        return { main: <p className="state">{SKILL_EMPTY}</p>, side: null }
+        return { main: <StateMessage kind="empty">{SKILL_EMPTY}</StateMessage>, side: null }
       }
 
       const source = {
@@ -304,7 +303,7 @@ export function JobStatsScreen({
             const chart = skillLevelChart(stats, SKILL_LEVEL_SERIES)
 
             if (chart.x.length === 0) {
-              return <p className="state">{SKILL_LEVEL_BOX.empty}</p>
+              return <StateMessage kind="empty">{SKILL_LEVEL_BOX.empty}</StateMessage>
             }
 
             return (

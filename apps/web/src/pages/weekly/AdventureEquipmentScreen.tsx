@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { Button } from '@dfragon/ui'
 import type { CSSProperties, Ref } from 'react'
 import {
@@ -154,7 +155,7 @@ function EquipmentBody({
         return (
           <section aria-label="장비" className="section min-w-0">
             <h2 className="section-title">장비</h2>
-            <p className="state">모험단 캐릭터가 없습니다.</p>
+            <StateMessage kind="empty">모험단 캐릭터가 없습니다.</StateMessage>
           </section>
         )
       }

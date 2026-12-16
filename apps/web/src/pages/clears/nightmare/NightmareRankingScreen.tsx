@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { Pagination } from '@dfragon/ui'
 import { useState } from 'react'
 import type { FameRankingFilter } from '#entities/ranking'
@@ -110,7 +111,7 @@ function RankingPages({
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   if (rows.length === 0) {
-    return <p className="state">{EMPTY_MESSAGE}</p>
+    return <StateMessage kind="empty">{EMPTY_MESSAGE}</StateMessage>
   }
 
   return (
