@@ -17,7 +17,26 @@ pnpm --filter @dfragon/storybook build
 
 ## 웹 UI 검색
 
-[웹 UI 카탈로그](../../AGENTS.md#웹-ui-카탈로그)에서 모험단 캐릭터 표, 마법부여 부스탯 등으로 검색하면 공개 import 경로와 사용 예시, 제품 코드, 로컬 story를 함께 확인할 수 있습니다.
+저장소 루트에서 실행하면 설치된 Storybook의 `index` 명령으로 최신 story를 읽고 TypeScript 심벌로 웹 공개 API와 호출자를 연결합니다.
+검색에는 서버나 기존 빌드가 필요하지 않습니다.
+링크를 열 때는 위의 개발 서버를 실행합니다.
+
+```sh
+pnpm --filter @dfragon/storybook ui:find "모험단 캐릭터 표"
+pnpm --filter @dfragon/storybook ui:find "마법부여 부스탯"
+pnpm --filter @dfragon/storybook ui:find --json
+```
+
+검색어는 용도, 심벌, import 경로에 포함된 단어로 찾습니다.
+각 결과에서 공개 import, 구현 파일, 실제 호출 예시와 사용 파일을 확인합니다.
+웹 제품의 JSX와 함수 호출을 파일당 한 번 세며 테스트, fixture, handler, story를 제외합니다.
+
+- `representative`는 용도별 대표 예시입니다. 선택한 탭에 따라 바뀌는 화면처럼 정적으로 찾기 어려운 경우도 포함합니다.
+- `direct`는 해당 story 파일이 직접 참조한 UI입니다. `indirect`는 호출을 따라간 간접 후보이며 조건에 따라 실제 화면에 나타나지 않을 수 있습니다.
+- 기본 출력은 종류별로 최대 3개 링크를 보여 줍니다. `--json`은 일치하는 모든 결과와 story ID를 반환합니다.
+
+[검색 도구](scripts/ui-catalog.mjs)에서 도메인 표현과 대표 예시의 제목, export 이름을 관리합니다.
+구현 경로와 사용처, 링크는 검색할 때 다시 계산합니다.
 
 ## 코드 위치
 
