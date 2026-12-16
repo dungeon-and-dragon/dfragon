@@ -77,7 +77,7 @@ export function OathUpgradeRates({ rows = [] }: { rows: ItemStats['oathCombinati
 
   return (
     <section aria-label="묵언의 진의" className="@container md:col-span-2">
-      <h2 className="section-title bg-surface">묵언의 진의</h2>
+      <h2 className="section-title">묵언의 진의</h2>
       <div
         className={
           early.length > 0 && late.length > 0
