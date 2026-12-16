@@ -115,6 +115,8 @@ const batchResponse = z.object({
 
 // 캐릭터별 캐시를 유지하면서 같은 던전의 캐시 미스만 한 요청에 모은다.
 const BATCH_SIZE = 6
+// API의 10초 계산 제한 뒤에도 완료된 결과를 받을 시간을 둔다.
+const BATCH_REQUEST_TIMEOUT_MS = 15_000
 type OrbResult = z.infer<typeof response>
 type Pending = {
   serverId: string
@@ -140,6 +142,7 @@ async function compareBatch(content: Content, batch: Pending[]) {
       method: 'post',
       searchParams: { content },
       json: batch.map(({ serverId, characterId }) => ({ serverId, characterId })),
+      timeout: BATCH_REQUEST_TIMEOUT_MS,
       signal: controller.signal
     })
     for (const item of batch) {

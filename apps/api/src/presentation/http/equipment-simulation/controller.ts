@@ -14,6 +14,9 @@ import {
 } from './dto.js'
 import { equipmentSimulationFailureResponse } from './failures.js'
 
+// 웹 요청이 끝나기 전에 계산을 마친 캐릭터부터 반환한다.
+const ORB_BATCH_TIMEOUT_MS = 10_000
+
 const limitBody = bodyLimit({
   maxSize: SIMULATION_BODY_LIMIT_BYTES,
   onError: () => {
@@ -47,8 +50,16 @@ export class EquipmentSimulationController {
 
       return respondUnlessDisconnected(c, async (signal) => {
         const orbs = await this.contentOrbs(c.req.query('content'), undefined, signal)
+        signal.throwIfAborted()
+        const deadline = AbortSignal.timeout(ORB_BATCH_TIMEOUT_MS)
+        const batchSignal = AbortSignal.any([signal, deadline])
+        const expired = new Promise<null>((resolve) => {
+          batchSignal.addEventListener('abort', () => resolve(null), { once: true })
+        })
         const results = await Promise.allSettled(
-          identities.map((identity) => this.service.compareOrbs(identity, orbs, signal))
+          identities.map((identity) =>
+            Promise.race([this.service.compareOrbs(identity, orbs, batchSignal), expired])
+          )
         )
         signal.throwIfAborted()
         const comparisons = results.map((result, index) => ({
