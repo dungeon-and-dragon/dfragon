@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { boardParameters, boardViewport } from '../board-viewport'
+import { boardParameters } from '../board-viewport'
 import { Epilogue, RecapEntry, Temple } from './SeasonRecap'
 
 const meta = {
@@ -17,8 +17,7 @@ const meta = {
         recap920: { name: '375 × 833', styles: { width: '375px', height: '833px' }, type: 'mobile' }
       }
     }
-  },
-  globals: boardViewport(1440)
+  }
 } satisfies Meta
 
 export default meta
