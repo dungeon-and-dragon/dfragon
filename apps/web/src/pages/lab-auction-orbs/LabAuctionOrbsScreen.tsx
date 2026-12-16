@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
@@ -32,7 +33,7 @@ function Auction({
   const comparisons = useComparisons(characters ?? [], orbs, content)
   const selected = comparisons.find((item) => item.orb.id === selectedId) ?? comparisons[0]
   if (!selected) {
-    return <p className="state">등록된 보주가 없습니다.</p>
+    return <StateMessage kind="empty">등록된 보주가 없습니다.</StateMessage>
   }
 
   return (
@@ -59,11 +60,7 @@ function Auction({
 function Adventure({ name, ...props }: AuctionProps & { name: string }) {
   const result = useAdventureCharacters(name)
   if (result.status === 'error') {
-    return (
-      <p role="alert" className="state state-error">
-        모험단 캐릭터를 받지 못했습니다.
-      </p>
-    )
+    return <StateMessage kind="error">모험단 캐릭터를 받지 못했습니다.</StateMessage>
   }
 
   if (result.status === 'loading') {
@@ -75,7 +72,7 @@ function Adventure({ name, ...props }: AuctionProps & { name: string }) {
   }
 
   if (!result.value.characters.length) {
-    return <p className="state">모험단을 찾지 못했습니다.</p>
+    return <StateMessage kind="empty">모험단을 찾지 못했습니다.</StateMessage>
   }
 
   return <Auction {...props} characters={result.value.characters} />
@@ -144,9 +141,7 @@ export function LabAuctionOrbsScreen({
         </p>
       )}
       {catalog.status === 'error' && (
-        <p role="alert" className="state state-error">
-          보주 목록을 받지 못했습니다.
-        </p>
+        <StateMessage kind="error">보주 목록을 받지 못했습니다.</StateMessage>
       )}
       {catalog.status === 'success' &&
         (name && visible.length > 0 ? (

@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { ListBox } from '#shared/ui/ListBox'
@@ -50,9 +51,7 @@ function SoulPrices(): React.JSX.Element {
     case 'error':
       return (
         <ListBox name={NAME}>
-          <p role="alert" className="state state-error">
-            {result.message}
-          </p>
+          <StateMessage kind="error">{result.message}</StateMessage>
         </ListBox>
       )
     case 'success':

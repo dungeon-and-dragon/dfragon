@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { useState } from 'react'
 import {
   type CharacterDetailView,
@@ -28,7 +29,6 @@ import {
   SkillWindowGrid
 } from '#widgets/skill-window'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
-import { LoadingLine } from '#shared/ui/LoadingLine'
 import type { CharacterTabProps } from './character-tab-props'
 import { detailTabClasses as layout } from './detail-tab-classes'
 import { SkillTreeCode } from './skill/SkillTreeCode'
@@ -201,12 +201,7 @@ export function SkillTab({ detail }: CharacterTabProps): React.JSX.Element | nul
   }
 
   if (catalog.status === 'loading') {
-    return (
-      <div aria-busy="true" className="state state-pending">
-        <LoadingLine />
-        <span role="status">스킬 창을 받는 중입니다.</span>
-      </div>
-    )
+    return <StateMessage kind="pending">스킬 창을 받는 중입니다.</StateMessage>
   }
 
   const loaded = loadedCatalog(catalog)

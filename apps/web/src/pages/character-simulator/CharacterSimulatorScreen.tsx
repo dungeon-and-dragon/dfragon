@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { Button } from '@dfragon/ui'
 import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -150,9 +151,7 @@ function SimulatorScreen({
             <h1 className="screen-title">{title}</h1>
           </header>
           <div className="section">
-            <p role="alert" className="state state-error">
-              {result.message}
-            </p>
+            <StateMessage kind="error">{result.message}</StateMessage>
           </div>
         </div>
       )

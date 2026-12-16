@@ -1,3 +1,4 @@
+import { StateMessage } from './StateMessage'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ClipboardCopyButton } from './ClipboardCopyButton'
 import { LoadingLine } from './LoadingLine'
@@ -21,7 +22,7 @@ type Story = StoryObj<typeof meta>
 export const 빈상태: Story = {
   render: () => (
     <ListBox name="즐겨찾기한 캐릭터">
-      <p className="state">즐겨찾기한 캐릭터가 없습니다.</p>
+      <StateMessage kind="empty">즐겨찾기한 캐릭터가 없습니다.</StateMessage>
     </ListBox>
   )
 }
@@ -29,9 +30,7 @@ export const 빈상태: Story = {
 export const 오류: Story = {
   render: () => (
     <ListBox name="명성 랭킹">
-      <p role="alert" className="state state-error">
-        랭킹을 받지 못했습니다.
-      </p>
+      <StateMessage kind="error">랭킹을 받지 못했습니다.</StateMessage>
     </ListBox>
   )
 }
@@ -39,10 +38,7 @@ export const 오류: Story = {
 export const 받는중: Story = {
   render: () => (
     <ListBox name="타임라인">
-      <div aria-busy="true" className="state state-pending">
-        <LoadingLine />
-        <span role="status">타임라인을 받는 중입니다.</span>
-      </div>
+      <StateMessage kind="pending">타임라인을 받는 중입니다.</StateMessage>
     </ListBox>
   )
 }

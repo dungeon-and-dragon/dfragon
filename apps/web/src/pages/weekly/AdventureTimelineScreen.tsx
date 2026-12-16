@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { Button } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import {
@@ -161,7 +162,7 @@ function TimelineMore({ pages }: { pages: AdventureTimelinePages }): React.JSX.E
 
 function TimelineTable({ pages }: { pages: AdventureTimelinePages }): React.JSX.Element {
   if (pages.items.length === 0) {
-    return <p className="state">기록이 없습니다.</p>
+    return <StateMessage kind="empty">기록이 없습니다.</StateMessage>
   }
 
   return (
@@ -223,18 +224,9 @@ function TimelineBody({
 
   switch (result.status) {
     case 'loading':
-      return (
-        <div aria-busy="true" className="state state-pending">
-          <LoadingLine />
-          <span role="status">타임라인을 받는 중입니다.</span>
-        </div>
-      )
+      return <StateMessage kind="pending">타임라인을 받는 중입니다.</StateMessage>
     case 'error':
-      return (
-        <p role="alert" className="state state-error">
-          {result.message}
-        </p>
-      )
+      return <StateMessage kind="error">{result.message}</StateMessage>
     case 'success':
       return <TimelineTable pages={result.value} />
   }

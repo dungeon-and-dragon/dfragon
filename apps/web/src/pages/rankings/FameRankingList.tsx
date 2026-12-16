@@ -1,3 +1,4 @@
+import { StateMessage } from '#shared/ui/StateMessage'
 import { Pagination } from '@dfragon/ui'
 import { useState } from 'react'
 import type { OathCatalog } from '#entities/catalog'
@@ -119,9 +120,7 @@ function RankingPages({
     case 'error':
       return (
         <>
-          <p role="alert" className="state state-error">
-            {FAILURE_MESSAGE}
-          </p>
+          <StateMessage kind="error">{FAILURE_MESSAGE}</StateMessage>
           {page > 1 && <Pagination page={page} pageCount={page} onPageChange={setPage} />}
         </>
       )
@@ -130,7 +129,7 @@ function RankingPages({
       const waiting = result.value.page !== page
 
       if (pageCount === 0) {
-        return <p className="state">조건에 맞는 캐릭터가 없습니다.</p>
+        return <StateMessage kind="empty">조건에 맞는 캐릭터가 없습니다.</StateMessage>
       }
 
       return (
