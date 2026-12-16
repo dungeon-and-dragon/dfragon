@@ -4922,13 +4922,32 @@ function orbLab(role: string) {
   const sources = [auctionSource, unknown, expired, future]
   const readAuctionOrbs = async () => [
     { ...orb, sources },
-    { ...orb, id: 2, cardName: '목록에서 빠진 카드', sources: [auctionSource] }
+    {
+      ...orb,
+      id: 2,
+      name: '합성 미확인 보주',
+      cardName: '목록에서 빠진 카드',
+      sources: [auctionSource]
+    },
+    {
+      ...orb,
+      id: 3,
+      name: '합성 특별 보주',
+      sources: [{ ...auctionSource, kind: 'special' }]
+    },
+    {
+      ...orb,
+      id: 4,
+      name: '합성 미카엘라 보주',
+      sources: [{ ...auctionSource, content: 'michaela' }]
+    },
+    { ...orb, id: 5, name: '합성 이벤트 보주', sources: [expired, future] }
   ]
 
   return { ...labItemsOf([row]), readAuctionOrbs }
 }
 
-test('경매 보주는 이전에 미확인으로 등록한 획득처도 최대 단계로 비교하고 기간 밖 이벤트와 빠진 카드는 제외한다', async (t) => {
+test('경매 보주는 던전의 여러 경매를 합쳐 한 번씩 계산하고 기간 밖 이벤트와 미연결 카드를 제외한다', async (t) => {
   const { details, path, fetches } = fixture('dealer-blade', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD
   })
@@ -4937,26 +4956,46 @@ test('경매 보주는 이전에 미확인으로 등록한 획득처도 최대 �
   const origin = await listen(t, { details, labItems, ...engine.options })
   const catalog = await fetch(origin + '/lab/auction-orbs')
   const { orbs } = await catalog.json()
-  assert.equal(orbs.length, 2)
+  assert.deepEqual(
+    orbs.map(({ id }: { id: number }) => id),
+    [1, 2, 3, 4]
+  )
   assert.deepEqual(
     orbs[0].sources.map((source: { kind: string }) => source.kind),
     ['hard', 'special']
   )
   assert.equal(orbs[1].effect, null)
   assert.equal('entry' in orbs[0], false)
-  const url = origin + path + '/auction-orbs?content=diregie&kind='
   assert.equal(orbs[0].sources[1].stage, 'max')
-  const special = await fetch(url + 'special')
-  assert.equal(special.status, 200)
-  const specialBody = await special.json()
-  assert.deepEqual(specialBody.results[0].score, { baseline: 1741, simulated: 1802 })
-  assert.equal(fetches(), 1)
-  const comparison = await fetch(url + 'hard')
-  const body = await comparison.json()
-  assert.equal(body.results.length, 1)
+  const url = origin + path + '/auction-orbs?content='
+  const combined = await fetch(url + 'diregie')
+  assert.equal(combined.status, 200)
+  const body = await combined.json()
+  assert.deepEqual(
+    body.results.map(({ id }: { id: number }) => id),
+    [1, 3]
+  )
   assert.equal(body.results[0].effectId, orbs[0].effect.id)
   assert.deepEqual(body.results[0].score, { baseline: 1741, simulated: 1802 })
   assert.equal(body.results[0].fame.baseline, WORN_FAME)
+  assert.equal(fetches(), 1)
+
+  const michaela = await fetch(url + 'michaela')
+  assert.equal(michaela.status, 200)
+  const michaelaBody = await michaela.json()
+  assert.deepEqual(
+    michaelaBody.results.map(({ id }: { id: number }) => id),
+    [4]
+  )
+
+  const hard = await fetch(url + 'diregie&kind=hard')
+  assert.equal(hard.status, 200)
+  const hardBody = await hard.json()
+  assert.deepEqual(hardBody.results, [body.results[0]])
+  const special = await fetch(url + 'diregie&kind=special')
+  assert.equal(special.status, 200)
+  const specialBody = await special.json()
+  assert.deepEqual(specialBody.results, body.results)
 })
 
 test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 장비 점수로 계산한다', async (t) => {

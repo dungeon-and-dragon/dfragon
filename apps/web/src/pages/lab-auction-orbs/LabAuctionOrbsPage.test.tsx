@@ -6,7 +6,7 @@ import { useMyAdventureStore } from '#entities/adventure-guild'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
-import { auctionHandlers, compareUrl } from './api/auction-orbs.handlers'
+import { auctionHandlers, catalogUrl, compareUrl, storyOrbs } from './api/auction-orbs.handlers'
 import { http, HttpResponse } from 'msw'
 import { categoryOf, type Change } from './auction-orbs'
 import { LabAuctionOrbsPage } from './LabAuctionOrbsPage'
@@ -85,9 +85,6 @@ it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천
   await choose('더러운 피를 흘리는 자')
   expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터4')
-  await choose('아포칼립스')
-  expect(container.textContent).toContain('카드 정보 미확인')
-  expect(container.querySelector('tbody')?.textContent).not.toContain('+4,100')
 })
 
 it('검색하기 전에 고른 보주를 모험단 조회 뒤에도 유지한다', async () => {
@@ -113,27 +110,49 @@ it('캐릭터 계산 실패를 변화 없음으로 처리하지 않는다', asyn
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
 })
 
-it('같은 경매의 다른 보주를 고를 때 캐릭터를 다시 계산하지 않고 카드 정보가 없으면 계산을 요청하지 않는다', async () => {
-  const requests: string[] = []
+it('던전 내 모든 보주를 한 번씩 표시하고 캐릭터마다 던전 전체를 한 번 비교한다', async () => {
+  const requests: URL[] = []
   server.events.on('request:start', ({ request }) => {
     const url = new URL(request.url)
     if (url.pathname.includes('/characters/') && url.pathname.endsWith('/auction-orbs')) {
-      requests.push(url.pathname)
+      requests.push(url)
     }
   })
   await render()
-  await waitFor('디레지에')
+  await waitFor('제6사도 디레지에')
+  const diregieCards = [...container.querySelectorAll('button[aria-pressed]')].filter((button) =>
+    button.textContent?.includes('제6사도 디레지에')
+  )
+  expect(diregieCards).toHaveLength(1)
+  expect(container.querySelector('[aria-label="경매 종류"]')).toBeNull()
   await choose('아포칼립스')
+  expect(container.textContent).toContain('정직한 픽툼')
+  expect(container.textContent).toContain('종말의 칼날 로페즈')
+  expect(container.textContent).not.toContain('제6사도 디레지에')
+  await search()
+  await waitFor('캐릭터1')
+  await choose('종말의 칼날 로페즈')
+  await waitFor('캐릭터1')
+  await choose('신실한 소코르스')
+  await waitFor('캐릭터4')
+  expect(new Set(requests.map((url) => url.pathname)).size).toBe(7)
+  expect(requests.map((url) => url.search)).toEqual(Array(7).fill('?content=antienbi'))
+})
+
+it('선택한 던전의 보주에 카드 정보가 없으면 캐릭터 계산을 요청하지 않는다', async () => {
+  const compare = vi.fn(() => HttpResponse.error())
+  const orbs = storyOrbs
+    .filter((orb) => orb.name === '정직한 픽툼 보주')
+    .map((orb) => ({ ...orb, effect: null }))
+  server.use(
+    http.get(catalogUrl, () => HttpResponse.json({ orbs })),
+    http.get(compareUrl, compare)
+  )
+  await render()
+  await waitFor('카드 정보 미확인')
   await search()
   await waitFor('확인 필요 6')
-  expect(requests).toHaveLength(0)
-  await choose('디레지에')
-  await waitFor('동일 이상 1')
-  await waitFor('확인 필요 1')
-  await choose('붕괴한 광신')
-  await waitFor('동일 이상 6')
-  expect(new Set(requests).size).toBe(7)
-  expect(requests).toHaveLength(7)
+  expect(compare).not.toHaveBeenCalled()
 })
 
 it.each([
