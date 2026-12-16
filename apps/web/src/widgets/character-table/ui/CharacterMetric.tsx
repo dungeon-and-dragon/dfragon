@@ -1,4 +1,4 @@
-import { formatApproximateScore, SCORE_TONES } from '#entities/character'
+import { SCORE_TONES } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
 
@@ -26,6 +26,7 @@ export function CharacterMetric({
 }): React.JSX.Element {
   const layout = compact ? 'num text-xs leading-4' : 'num font-semibold'
   const tone = value === null && kind !== 'fame' ? 'text-fg-subtle' : TONES[kind]
+  const description = approximateNote !== undefined ? `근사값. ${approximateNote}` : undefined
   if (simulated !== undefined) {
     return (
       <span className={`inline-flex items-baseline ${layout} ${tone}`}>
@@ -36,7 +37,7 @@ export function CharacterMetric({
           variant="table"
           approximate={approximateNote !== undefined}
           approximateDelta={approximateDelta}
-          description={approximateNote}
+          description={description}
         />
         {(value === null || simulated === null || simulated === value) && (
           <span aria-hidden="true" className="ml-2 w-[7ch]" />
@@ -49,16 +50,12 @@ export function CharacterMetric({
     return <span className={`${layout} ${tone}`}>{MISSING_VALUE}</span>
   }
 
-  if (approximateNote !== undefined) {
-    return (
-      <span
-        className={`${layout} ${tone} border-0 border-b border-dotted border-fg-subtle`}
-        title={`근사값. ${approximateNote}`}
-      >
-        {formatApproximateScore(value)}
-      </span>
-    )
-  }
+  const underline =
+    approximateNote === undefined ? '' : ' border-0 border-b border-dotted border-fg-subtle'
 
-  return <span className={`${layout} ${tone}`}>{integer.format(value)}</span>
+  return (
+    <span className={`${layout} ${tone}${underline}`} title={description}>
+      {integer.format(value)}
+    </span>
+  )
 }

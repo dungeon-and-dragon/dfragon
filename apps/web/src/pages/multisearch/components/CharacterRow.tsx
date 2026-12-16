@@ -1,5 +1,4 @@
 import {
-  formatApproximateScore,
   formatJobName,
   type ScoreView,
   SCORE_TONES,
@@ -489,7 +488,7 @@ function ScoreCell({ score }: { score: ScoreView }): React.JSX.Element {
           title={description}
           className={`${numberClass}${tone !== null ? ` ${SCORE_TONES[tone]}` : ''}${approximate ? ' border-0 border-b border-dotted border-fg-subtle' : ''}`}
         >
-          {approximate ? formatApproximateScore(value) : integer.format(value)}
+          {integer.format(value)}
         </span>
       ) : (
         <span title={description} className={`${numberClass} text-fg-subtle`}>

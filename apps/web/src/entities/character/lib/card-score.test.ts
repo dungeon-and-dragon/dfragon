@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { bufferCard, dealerCard } from '#entities/character/api/character-cards.fixture'
 import type { CharacterCard } from '#entities/character/model/character'
-import { approximateScoreNote, formatApproximateScore, toScoreView } from './card-score'
+import { approximateScoreNote, toScoreView } from './card-score'
 
 it('카드 값이 없으면 점수 값 대신 null을 두고 라벨은 장비 점수로 둔다', () => {
   expect(toScoreView(null)).toEqual({
@@ -168,10 +168,6 @@ it('목록과 이력에 쓰는 근사 설명은 근사 방법과 점수 라벨�
   expect(approximateScoreNote('toString', '장비 점수')).toBe(
     '정확히 계산하지 못한 추정값이라 게임 장비 점수와 1% 넘게 다를 수 있습니다.'
   )
-})
-
-it('근사값 점수의 화면 글자는 천 단위 구분 앞에 ≈를 붙인다', () => {
-  expect(formatApproximateScore(321000)).toBe('≈321,000')
 })
 
 it('상세와 점수를 채우는 중인 카드는 값 없이 계산 중이라고 보조 기술에 전한다', () => {

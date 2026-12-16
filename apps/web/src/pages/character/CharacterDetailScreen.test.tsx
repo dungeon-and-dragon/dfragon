@@ -260,7 +260,7 @@ it('캐릭터 탭 바에는 스킬 퍼쿨 화면으로 가는 링크가 없다',
   )
 })
 
-it('버퍼 요약은 점수 라벨이 버프 점수이고 버퍼 색이며, 근사값은 표처럼 ≈를 붙인다', async () => {
+it('버퍼 요약은 버프 점수 라벨과 버퍼 색을 쓰고 근사값에 점선 밑줄을 긋는다', async () => {
   const card: Card = {
     role: 'buffer',
     score: scoreOf({
@@ -271,7 +271,8 @@ it('버퍼 요약은 점수 라벨이 버프 점수이고 버퍼 색이며, 근�
   }
   await renderLoaded(detailOf({ card }))
 
-  expect(statValue('버프 점수').firstChild?.textContent).toBe('≈151,199')
+  expect(statValue('버프 점수').textContent).toBe('151,199')
+  expect(statValue('버프 점수').classList.contains('border-dotted')).toBe(true)
   expect(toneClassesOf(statValue('버프 점수'))).toEqual(['buffer'])
   expect(summary().textContent).not.toContain('장비 점수')
 })

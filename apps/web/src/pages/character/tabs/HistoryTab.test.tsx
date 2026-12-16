@@ -278,22 +278,25 @@ it('한 시점뿐이어도 명성과 점수 차트, 첫 기록 시점과 요약 
   expect(text('ul li')).toContain('첫 기록')
 })
 
-it('근사값으로 저장한 점수는 시점 목록과 요약 숫자에서 ≈를 붙여 보인다', async () => {
+it('시점 목록과 요약에서 근사 점수와 그 점수로 계산한 증감에 점선 밑줄을 긋는다', async () => {
   const approximate: CharacterHistory = {
-    ...ONE,
+    ...TWO,
     scores: [
+      TWO.scores[0]!,
       {
-        observedAt: FIRST,
+        observedAt: LATEST,
         calculator: 'equipment',
-        value: 1268402,
+        value: 1369647,
         approximate: { source: 'legacy_fusion_policy_a' }
       }
     ]
   }
-  await renderLoaded(approximate, { [FIRST]: detailOf(2555, 100) })
+  await renderLoaded(approximate, { [FIRST]: detailOf(2500, 99), [LATEST]: detailOf(2555, 100) })
 
-  expect(text('button[aria-pressed="true"]')).toEqual(['11-05 22:00첫 기록134,861≈1,268,402'])
-  expect(tiles()).toContainEqual(['장비 점수', '≈1,268,402', '-'])
+  expect(tiles()).toContainEqual(['장비 점수', '1,369,647', '+101,245'])
+  expect(text('button[aria-pressed="true"] .border-dotted[title="근사값"]')).toEqual(['1,369,647'])
+  expect(text('button[aria-pressed="false"] .border-dotted')).toEqual([])
+  expect(text('dl .border-dotted[title="근사값"]')).toEqual(['1,369,647', '+101,245'])
 })
 
 it('여러 시점이면 최신 시점을 골라 두 차트와 직전 시점 대비 증감, 변경점, 그대로를 보인다', async () => {

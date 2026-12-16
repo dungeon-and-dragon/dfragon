@@ -3,7 +3,6 @@ import { useState } from 'react'
 import {
   type CharacterHistory,
   type CharacterIdentity,
-  formatApproximateScore,
   formatPoint,
   type HistoryPoint,
   type ScoreCalculator,
@@ -30,6 +29,7 @@ type ScoreLabel = ReturnType<typeof toScoreView>['label']
 const LINE = 'border-b border-line'
 const POINT_COLUMNS = 'grid grid-cols-[400px_minmax(0,1fr)] max-md:grid-cols-1'
 const FAME = 'text-game-fame'
+const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
 const STRIP = `box-border flex min-h-12 items-center px-4 py-2 ${LINE}`
 const DELTA_TONES = { up: 'text-game-increase', down: 'text-game-decrease' } as const
 const POINT =
@@ -146,6 +146,8 @@ function PointButton({
   scoreTone: string
   onSelect: (observedAt: string) => void
 }): React.JSX.Element {
+  const approximate = point.score !== null && point.approximate
+
   function handleClick(): void {
     onSelect(point.observedAt)
   }
@@ -166,19 +168,16 @@ function PointButton({
         <span className="min-w-0 truncate text-xs text-fg-muted">{partsText(point)}</span>
         <span className="ms-auto flex flex-col items-end num text-xs">
           <span className={FAME}>{formatOptional(point.fame)}</span>
-          <span className={scoreTone}>{formatPointScore(point)}</span>
+          <span
+            className={`${scoreTone} ${approximate ? APPROXIMATE_CLASS : ''}`}
+            title={approximate ? '근사값' : undefined}
+          >
+            {formatOptional(point.score)}
+          </span>
         </span>
       </button>
     </li>
   )
-}
-
-function formatPointScore({ score, approximate }: HistoryPoint): string {
-  if (score !== null && approximate) {
-    return formatApproximateScore(score)
-  }
-
-  return formatOptional(score)
 }
 
 function partsText(point: HistoryPoint): string {
@@ -314,9 +313,11 @@ function SummaryBody({
         />
         <Tile
           label={scoreLabel}
-          value={formatPointScore(point)}
+          value={formatOptional(point.score)}
           tone={scoreTone}
           delta={deltaOf(point.score, previous?.score)}
+          approximate={point.score !== null && point.approximate}
+          approximateDelta={point.approximate || previous?.approximate === true}
         />
         <Tile
           label="세트 포인트"
@@ -338,20 +339,39 @@ function Tile({
   label,
   value,
   tone,
-  delta
+  delta,
+  approximate,
+  approximateDelta
 }: {
   label: string
   value: string
   tone?: string
   delta: Delta
+  approximate?: boolean
+  approximateDelta?: boolean
 }): React.JSX.Element {
   const deltaTone = delta.direction !== null ? DELTA_TONES[delta.direction] : 'text-fg-subtle'
+  const underlineDelta = delta.direction !== null && approximateDelta
 
   return (
     <div className="stat border-s border-line p-4 first:border-s-0">
       <dt className="stat-label">{label}</dt>
-      <dd className={`stat-value ${tone ?? ''}`}>{value}</dd>
-      <dd className={`mt-1 text-right num text-2xs ${deltaTone}`}>{delta.text}</dd>
+      <dd className={`stat-value ${tone ?? ''}`}>
+        <span
+          className={approximate ? APPROXIMATE_CLASS : undefined}
+          title={approximate ? '근사값' : undefined}
+        >
+          {value}
+        </span>
+      </dd>
+      <dd className={`mt-1 text-right num text-2xs ${deltaTone}`}>
+        <span
+          className={underlineDelta ? APPROXIMATE_CLASS : undefined}
+          title={underlineDelta ? '근사값' : undefined}
+        >
+          {delta.text}
+        </span>
+      </dd>
     </div>
   )
 }
