@@ -85,10 +85,18 @@ it('마법부여는 중요 옵션을 첫 줄에, 나머지 옵션을 다음 줄�
   await render(characterDetailFixture('dealer'))
 
   const enchantCell = container.querySelectorAll('tbody tr')[3].querySelectorAll('td')[3]
-  expect([...enchantCell.children].map((line) => [line.textContent, line.className])).toEqual([
-    ['최종 데미지 증가 +3%', 'block'],
-    ['공격력 +10, 올스탯 +40, 크리티컬 +5%', 'block text-2xs text-fg-muted max-sm:hidden']
+  const [main, minor] = enchantCell.children
+
+  expect([...enchantCell.children].map((line) => line.textContent)).toEqual([
+    '최종 데미지 증가 +3%',
+    '공격력 +10, 올스탯 +40, 크리티컬 +5%'
   ])
+  expect([...main.classList]).toEqual(
+    expect.arrayContaining(['block', 'text-xs', 'text-game-enchant'])
+  )
+  expect([...minor.classList]).toEqual(
+    expect.arrayContaining(['block', 'text-2xs', 'text-fg-muted', 'max-sm:hidden'])
+  )
 })
 
 it('버퍼의 재련과 버프 패시브 스킬 마법부여를 그린다', async () => {

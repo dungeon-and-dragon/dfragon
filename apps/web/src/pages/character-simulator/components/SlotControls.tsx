@@ -3,6 +3,7 @@ import { LAB_ITEM_TIERS } from '@dfragon/lib/lab-items'
 import { Chip, NumberField, Select, Switch } from '@dfragon/ui'
 import { Fragment } from 'react'
 import {
+  EnchantLines,
   type EnchantOption,
   enhancementTextClasses,
   ItemIcon,
@@ -386,10 +387,6 @@ export function ReinforceControl({
   )
 }
 
-function joinLabels(options: readonly EnchantOption[]): string {
-  return options.map(({ label }) => label).join(', ')
-}
-
 // iconUrl은 소유자가 올린 그림이라 Neople 아이콘보다 먼저 쓴다.
 function EnchantCardIcon({ card }: { card: LabEnchantCard | null }): React.JSX.Element {
   if (card === null) {
@@ -413,18 +410,12 @@ function EnchantCardIcon({ card }: { card: LabEnchantCard | null }): React.JSX.E
 }
 
 export function EnchantText({ options }: { options: readonly EnchantOption[] }): React.JSX.Element {
-  const important = joinLabels(options.filter(({ emphasized }) => emphasized))
-  const minor = joinLabels(options.filter(({ emphasized }) => !emphasized))
-
-  if (important === '' && minor === '') {
-    return <span className="text-fg-subtle">{MISSING_VALUE}</span>
-  }
-
   return (
-    <>
-      {important !== '' && <span className="block text-game-enchant">{important}</span>}
-      {minor !== '' && <span className="block text-fg-subtle">{minor}</span>}
-    </>
+    <EnchantLines
+      options={options}
+      variant="simulator"
+      empty={<span className="text-fg-subtle">{MISSING_VALUE}</span>}
+    />
   )
 }
 

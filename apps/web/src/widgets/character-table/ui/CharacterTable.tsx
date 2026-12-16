@@ -5,10 +5,10 @@ import { SortableHeading } from '#shared/ui/SortableHeading'
 import type { CharacterPage, ListScore } from '#entities/character'
 import type { StoredCharacter } from '#entities/ranking'
 import { CharacterCell, type CharacterCellCharacter } from './CharacterCell'
+import { CharacterMetric } from './CharacterMetric'
 import { RankNumber } from './RankNumber'
 import { ScoreLine, ScoreValue } from './ScoreValue'
-
-const integer = new Intl.NumberFormat('ko-KR')
+import { FAME_COLUMN, RANK_COLUMN, SCORE_COLUMN } from './table-columns'
 
 export type CharacterTableRow = CharacterCellCharacter &
   Pick<StoredCharacter, 'fame' | 'guildId' | 'guildName'> & {
@@ -34,12 +34,6 @@ export type CharacterTableDetail<Row> = {
 
 // 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다.
 const PORTRAIT_CELL = 'py-0'
-const FAME_CELL = 'table-num font-semibold text-game-fame'
-// 순위는 여섯 자리(123456), 명성은 일곱 자리(1,999,999)까지 셀 여백 안에 들어가는 폭이다.
-export const RANK_COLUMN = 'w-[76px]'
-export const FAME_COLUMN = 'w-[96px]'
-// 종류 글자와 일곱 자리 점수(1,999,999)가 셀 여백 안에 들어가는 폭이다.
-export const SCORE_COLUMN = 'w-[136px]'
 // 모험단, 길드 이름도 캐릭터 이름처럼 12바이트 제한이라고 보고 한글 6자가 다 들어가게 잡는다.
 const AFFILIATION_COLUMN = 'w-[128px]'
 const DETAIL_COLUMN = 'w-[160px] max-sm:hidden'
@@ -163,15 +157,15 @@ export function CharacterTable<Row extends CharacterTableRow>({
               {scorePlacement === 'belowFame' ? (
                 <td className={`table-num py-0 ${WIDE_ONLY}`}>
                   <span className="flex flex-col items-end">
-                    <span className="num font-semibold leading-4 text-game-fame">
-                      {row.fame != null ? integer.format(row.fame) : MISSING_VALUE}
+                    <span className="leading-4">
+                      <CharacterMetric kind="fame" value={row.fame} />
                     </span>
                     <ScoreLine score={row.score} />
                   </span>
                 </td>
               ) : (
-                <td className={`${FAME_CELL} ${WIDE_ONLY}`}>
-                  {row.fame != null ? integer.format(row.fame) : MISSING_VALUE}
+                <td className={`table-num ${WIDE_ONLY}`}>
+                  <CharacterMetric kind="fame" value={row.fame} />
                 </td>
               )}
               {scorePlacement === 'column' && (
@@ -323,9 +317,7 @@ export function NarrowStats({
 }): React.JSX.Element {
   return (
     <>
-      <span className="num font-semibold text-game-fame">
-        {fame != null ? integer.format(fame) : MISSING_VALUE}
-      </span>
+      <CharacterMetric kind="fame" value={fame} />
       {showsScore && (
         <>
           <span aria-hidden="true" className="h-[10px] w-px bg-line-strong" />

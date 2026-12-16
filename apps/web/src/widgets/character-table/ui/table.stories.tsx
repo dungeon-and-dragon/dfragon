@@ -3,6 +3,8 @@ import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { CharacterTable, SkeletonRow } from './CharacterTable'
+import { CharacterMetric } from './CharacterMetric'
+import { ScoreValue } from './ScoreValue'
 import { ListBox } from '#shared/ui/ListBox'
 import { TitleBox, TitleStat } from '#shared/ui/TitleBox'
 
@@ -24,6 +26,56 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const rows = storyRankedCharacters(10)
+
+export const 캐릭터수치: Story = {
+  render: () => (
+    <table className="table table-fixed">
+      <thead>
+        <tr>
+          <th scope="col" className="table-num">
+            명성
+          </th>
+          <th scope="col" className="table-num">
+            장비 점수
+          </th>
+          <th scope="col" className="table-num">
+            버프 점수
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td className="table-num">
+            <CharacterMetric kind="fame" value={136_647} />
+          </td>
+          <td className="table-num">
+            <CharacterMetric kind="equipment" value={1_388_832} />
+          </td>
+          <td className="table-num">
+            <ScoreValue
+              score={{
+                calculator: 'buff',
+                value: 321_000,
+                approximate: { source: 'input_gate_diagnostic' }
+              }}
+            />
+          </td>
+        </tr>
+        <tr>
+          <td className="table-num">
+            <CharacterMetric kind="fame" value={136_647} simulated={136_658} />
+          </td>
+          <td className="table-num">
+            <CharacterMetric kind="equipment" value={1_388_832} simulated={1_392_932} />
+          </td>
+          <td className="table-num">
+            <ScoreValue score={null} />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}
 
 export const 캐릭터표: Story = {
   render: () => (
