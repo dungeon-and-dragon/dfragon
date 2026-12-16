@@ -268,7 +268,7 @@ export class EquipmentSimulationService {
       const cardNames = new Map([[orb.slot, orb.cardName]])
       signal.throwIfAborted()
       const [fameResult, scoreResult] = await Promise.allSettled([
-        this.fameOf(identity, input, cardNames, signal),
+        this.fameOf(identity, input, cardNames, signal, 'maximum'),
         this.calculateScore(input, calculator, signal)
       ])
       signal.throwIfAborted()
@@ -351,7 +351,8 @@ export class EquipmentSimulationService {
     identity: CharacterIdentity,
     input: ScoreEngineInput,
     cardNames: ReadonlyMap<string, string>,
-    signal: AbortSignal
+    signal: AbortSignal,
+    wornFallback: 'unknown' | 'maximum' = 'unknown'
   ): Promise<EquipmentSimulationFame> {
     const { simulation, ...worn } = input
     const baseline = wornFame(worn)
@@ -363,7 +364,7 @@ export class EquipmentSimulationService {
     const applied = await this.withOathItems(appliedSimulation(worn, simulation), signal)
     const wornCardFames = await this.wornCardFames(identity, applied, cardNames)
     const cardFameOf: CardFameOf = (slotId, enchant, cardName) =>
-      enchantCardFame(this.cards, slotId, enchant, cardName)
+      enchantCardFame(this.cards, slotId, enchant, cardName, wornFallback)
 
     const simulated = simulatedFame(applied, cardFameOf, cardNames, wornCardFames)
 
