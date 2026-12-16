@@ -193,8 +193,8 @@ test('초월 송신은 장비와 서약에서 제외하고 받은 캐릭터를 �
 })
 
 test('서버가 다른 캐릭터의 출전 수가 같으면 명성을 먼저 비교하고 명성도 같으면 서버로 정한다', () => {
-  const higher = { ...beta, serverId: 'siroco', fame: 100 }
-  const records = { ...noRecords, clears: [clear(jungcheon, alpha), clear(jungcheon, higher)] }
+  const higher = { ...beta, serverId: 'siroco', characterId: 'a-recap', fame: 100 }
+  const records = { ...noRecords, clears: [clear(jungcheon, higher), clear(jungcheon, alpha)] }
   const byFame = toRecapSummary([alpha, higher], seasons, records)
   assert.deepEqual(byFame.contents[1].mostPlayedCharacter, { ...higher, count: 1 })
 
@@ -233,6 +233,20 @@ test('백필이 0/0이어도 정기 동기화가 시즌 끝까지 오지 않았�
   })
 })
 
+test('진행 중 시즌은 캐릭터마다 최근 동기화 시각이 달라도 시즌에 진입했으면 완료다', () => {
+  const span = { startsAt: cheonhaecheon, nextStartsAt: undefined }
+  const alphaSync = { ...alpha, syncedFrom: jungcheon, syncedUntil: at('2026-06-25T05:58') }
+  const betaSync = { ...beta, syncedFrom: jungcheon, syncedUntil: at('2026-06-25T05:01') }
+
+  for (const states of [[alphaSync], [betaSync], [alphaSync, betaSync]]) {
+    assert.deepEqual(toRecapSeasonCoverage(span, states, states, [], now), {
+      done: 0,
+      total: 0,
+      covered: true
+    })
+  }
+})
+
 async function listenRecap(port?: number) {
   const unused = async (): Promise<never> => assert.fail('외부 API를 호출하면 안 된다')
   const client =
@@ -245,6 +259,7 @@ async function listenRecap(port?: number) {
           username: 'postgres',
           password: 'recap-fixture'
         })
+  const requests = client && new DatabaseTimelineSyncRequestRepository(client)
   const { app } = await createApiHttpApp({
     search: { searchCharacters: unused },
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
@@ -253,10 +268,11 @@ async function listenRecap(port?: number) {
       ...emptyAdventureGuildRepository,
       readAdventureRecap: (name) => readAdventureRecap(client, name, now)
     },
-    timeline: client && {
-      requests: new DatabaseTimelineSyncRequestRepository(client),
-      close: () => client.$disconnect()
-    },
+    timeline: client &&
+      requests && {
+        requests,
+        close: () => client.$disconnect()
+      },
     writeAccessLog: () => undefined
   })
   await app.listen(0, '127.0.0.1')
@@ -265,6 +281,7 @@ async function listenRecap(port?: number) {
   return {
     app,
     client,
+    requests,
     async recap(name: string) {
       const response = await fetch(origin + '/adventures/' + encodeURIComponent(name) + '/recap')
       assert.equal(response.status, 200)
@@ -315,11 +332,13 @@ test('DB 미설정이면 빈 집계와 미완료 상태를 준다', async (t) =>
 const databasePort = process.env.DFRAGON_RECAP_TEST_PORT
 
 test('PostgreSQL의 모험단, 백필 위치, 요청과 기록을 Recap 응답에 반영한다', {
-  skip: databasePort === undefined
+  skip: databasePort === undefined,
+  timeout: 10_000
 }, async (t) => {
-  const { app, client, recap } = await listenRecap(Number(databasePort))
+  const { app, client, requests, recap } = await listenRecap(Number(databasePort))
   t.after(() => app.close())
   assert.ok(client)
+  assert.ok(requests)
 
   assertEmptyRecap(await recap('모험단 없음'), '모험단 없음')
 
@@ -331,7 +350,8 @@ test('PostgreSQL의 모험단, 백필 위치, 요청과 기록을 Recap 응답�
     data: {
       ...character,
       syncedFrom: at('2025-12-01T06:00'),
-      syncedUntil: at('2026-06-25T05:59')
+      syncedUntil: at('2026-06-25T05:58'),
+      lastSucceededAt: new Date()
     }
   })
   const progress = { ...character, seasonId: 10 }
@@ -412,9 +432,18 @@ test('PostgreSQL의 모험단, 백필 위치, 요청과 기록을 Recap 응답�
   await client.timelineSeasonBackfill.deleteMany({ where: progress })
   await client.timelineSyncState.updateMany({
     where: character,
-    data: { syncedFrom: jungcheon, syncedUntil: at('2026-03-26T05:58') }
+    data: { syncedFrom: jungcheon, syncedUntil: at('2026-03-26T05:58'), lastSucceededAt: null }
   })
 
+  let resolveSyncRequest!: () => void
+  const syncRequested = new Promise<void>((resolve) => {
+    resolveSyncRequest = resolve
+  })
+  const writeRequests = requests.request.bind(requests)
+  t.mock.method(requests, 'request', async (rows: Parameters<typeof writeRequests>[0]) => {
+    await writeRequests(rows)
+    resolveSyncRequest()
+  })
   const stopped = await recap(adventureName)
   assert.deepEqual(stopped.seasons, [
     { id: 10, complete: false, backfill: { done: 0, total: 0, running: false } },
@@ -423,7 +452,7 @@ test('PostgreSQL의 모험단, 백필 위치, 요청과 기록을 Recap 응답�
 
   await client.timelineSyncState.updateMany({
     where: character,
-    data: { syncedUntil: at('2026-03-26T05:59') }
+    data: { syncedUntil: at('2026-03-26T05:59'), lastSucceededAt: new Date() }
   })
 
   const closedSeasonOnly = await recap(adventureName)
@@ -431,5 +460,32 @@ test('PostgreSQL의 모험단, 백필 위치, 요청과 기록을 Recap 응답�
     { id: 10, complete: true, backfill: { done: 0, total: 0, running: false } },
     { id: 11, complete: false, backfill: { done: 0, total: 0, running: false } }
   ])
-  assert.equal(await client.timelineSyncRequest.count(), 0)
+  await syncRequested
+  const queued = await client.timelineSyncRequest.findMany({
+    select: { serverId: true, characterId: true, kind: true, seasonId: true }
+  })
+  assert.deepEqual(queued, [{ ...character, kind: 'sync', seasonId: 0 }])
+
+  await client.character.create({ data: { ...beta, adventureId: adventure.id } })
+  await client.timelineSyncState.updateMany({
+    where: character,
+    data: { syncedUntil: at('2026-06-25T05:58') }
+  })
+  await client.timelineSyncState.create({
+    data: {
+      serverId: beta.serverId,
+      characterId: beta.characterId,
+      syncedFrom: jungcheon,
+      syncedUntil: at('2026-06-25T05:01'),
+      lastSucceededAt: new Date()
+    }
+  })
+
+  const bothSynced = await recap(adventureName)
+  assert.equal(bothSynced.characterCount, 2)
+  assert.deepEqual(bothSynced.seasons[1], {
+    id: 11,
+    complete: true,
+    backfill: { done: 0, total: 0, running: false }
+  })
 })
