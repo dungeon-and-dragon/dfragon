@@ -20,7 +20,7 @@ API와 함께 쓰는 코드는 [`@dfragon/server-core`](../../packages/server-co
 
 Job 정의와 실행 흐름은 `src/application/jobs/`, 예약은 `src/infrastructure/jobs/`, 실행 이력 DB adapter는 `src/infrastructure/database/`에 있고, worker가 돌릴 job은 `src/runtime/worker-jobs.ts`에 등록합니다.
 worker가 돌리는 기능은 HTTP 경로가 없어 Controller와 DTO 없이 Service와 Repository만 두고, job 정의(`defineJob`)의 `run`이 Service를 부릅니다.
-worker 기능의 Service는 `application/equipment-refetch/equipment-refetch.ts`처럼 해당 use case 파일에 둡니다.
+worker 기능의 Service는 `src/application/ranking-stats/skill-style-collection.ts`처럼 해당 use case 파일에 둡니다.
 캐릭터 목록 수집 Service, Repository interface와 port는 `src/application/character-collection/`, Neople과 DB adapter는 `src/infrastructure/neople/character-collection.ts`, `src/infrastructure/database/character-collection.ts`, 파일 읽기는 `src/infrastructure/files/character-collection.ts`에 있습니다.
 Neople 명성 검색으로 새 캐릭터를 찾아 같은 대기열에 넣는 job은 `src/application/character-collection/discovery.ts`, 명성 구간을 내려가는 규칙은 `src/domain/character-collection/fame-sweep.ts`, Neople adapter는 `src/infrastructure/neople/character-discovery.ts`에 있습니다.
 Worker 설정과 연결은 `src/runtime/collector-configuration.ts`, `src/runtime/character-collector.ts`에 있고, 시작 함수 `runCharacterCollector`는 `src/runtime/run-character-collector.ts`에 있습니다.
