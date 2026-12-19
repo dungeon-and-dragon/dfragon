@@ -5,7 +5,7 @@ import { isJobSchedule } from '#infrastructure/jobs/index.js'
 
 const invalidConfiguration = 'Invalid character collector configuration'
 const DEFAULT_REQUESTS_PER_SECOND = 5
-const MAX_REQUESTS_PER_SECOND = 100
+const MAX_REQUESTS_PER_SECOND = 50
 const DEFAULT_CONCURRENCY = 1
 const MAX_CONCURRENCY = 1024
 

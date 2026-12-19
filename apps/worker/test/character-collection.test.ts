@@ -473,13 +473,21 @@ test('수집 worker는 목록 파일을 쉼표로 나누고 전체 Neople 초당
     }).requestsPerSecond,
     0.5
   )
-  assert.equal(
-    readCollectorConfiguration({
+
+  for (const [configured, expected] of [
+    ['49', 49],
+    ['50', 50],
+    ['51', 50],
+    ['700', 50]
+  ] as const) {
+    const limited = readCollectorConfiguration({
       ...collectorEnvironment,
-      CHARACTER_COLLECTOR_REQUESTS_PER_SECOND: '500'
-    }).requestsPerSecond,
-    100
-  )
+      CHARACTER_COLLECTOR_REQUESTS_PER_SECOND: configured
+    })
+
+    assert.equal(limited.requestsPerSecond, expected)
+  }
+
   const { DB_HOST: _, ...withoutDatabase } = collectorEnvironment
   for (const invalid of [
     withoutDatabase,
