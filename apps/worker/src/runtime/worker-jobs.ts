@@ -31,10 +31,7 @@ import {
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
-import {
-  createAuctionPriceJob,
-  createLabCandidatePriceJob
-} from '#application/auction-prices/index.js'
+import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
@@ -48,7 +45,6 @@ import {
   DatabaseSkillStyleCollectionRepository,
   DatabaseStatsJobRepository,
   DatabaseJobRunCleanupRepository,
-  DatabaseLabCandidatePriceRepository,
   DatabaseLabCandidateWearCountRepository,
   DatabaseLabItemRepository
 } from '#infrastructure/database/index.js'
@@ -208,7 +204,6 @@ export function createWorkerJobs(
     createEquipmentRefetchJob(equipmentRefetchService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
-    createLabCandidatePriceJob(new DatabaseLabCandidatePriceRepository(client), auctionPrices),
     createLabCandidateWearCountJob(new DatabaseLabCandidateWearCountRepository(client))
   ]
 }

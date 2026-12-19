@@ -1,5 +1,4 @@
 import { labItemBaseName } from '@dfragon/lib/lab-items'
-import type { LabItemPriceTarget } from './auction-price.js'
 import type { DatabaseClient } from './client.js'
 import type { Prisma } from './generated/prisma/client.js'
 import type { LabCurrencyIcon } from './lab-currency.js'
@@ -319,14 +318,4 @@ function groupLabCandidateVariants(candidates: LabCandidateSummary[]): LabCandid
   }
 
   return result
-}
-
-export async function readLabCandidatePriceTargets(
-  client: DatabaseClient
-): Promise<LabItemPriceTarget[]> {
-  return client.$queryRaw<LabItemPriceTarget[]>`
-    SELECT c."item_name" AS "itemName", FALSE AS "exchanged", c."categories"
-    FROM "lab_candidates" c
-    WHERE NOT EXISTS (SELECT 1 FROM "lab_items" i WHERE i."item_name" = c."item_name")
-    ORDER BY c."item_name"`
 }

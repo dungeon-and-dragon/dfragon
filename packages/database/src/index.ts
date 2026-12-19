@@ -14,7 +14,6 @@ export type {
 export {
   deleteLabCandidatesOtherVersions,
   readLabCandidateIcon,
-  readLabCandidatePriceTargets,
   readLabCandidates,
   saveLabCandidateIcon,
   upsertLabCandidates

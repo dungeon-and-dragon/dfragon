@@ -1,5 +1,6 @@
 import {
   type DatabaseClient,
+  deleteAuctionPriceHistoryBefore,
   type LabItemPriceTarget,
   readLabItemPriceTargets
 } from '@dfragon/database'
@@ -10,5 +11,9 @@ export class DatabaseLabItemRepository implements LabItemRepository {
 
   readPriceTargets(): Promise<LabItemPriceTarget[]> {
     return readLabItemPriceTargets(this.client)
+  }
+
+  deleteHistoryBefore(before: Date): Promise<number> {
+    return deleteAuctionPriceHistoryBefore(this.client, before)
   }
 }

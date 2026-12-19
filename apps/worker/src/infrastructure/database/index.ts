@@ -14,7 +14,4 @@ export { DatabaseJobRunCleanupRepository } from './job-run-cleanup.js'
 export { DatabaseAcquisitionItemRepository } from './item-dictionary.js'
 export { DatabaseTimelineSyncRequestRepository } from './timeline-sync-request.js'
 export { DatabaseLabItemRepository } from './lab-items.js'
-export {
-  DatabaseLabCandidatePriceRepository,
-  DatabaseLabCandidateWearCountRepository
-} from './lab-candidates.js'
+export { DatabaseLabCandidateWearCountRepository } from './lab-candidates.js'
