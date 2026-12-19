@@ -35,13 +35,11 @@ import {
   createSkillChainBackfillJob,
   StatsJobService,
   createCharacterStatsJob,
-  createEquipmentAdoptionPatchRefreshJob,
   createEquipmentAdoptionSnapshotJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
   createSkillAdoptionHistorySnapshotJob,
   createSkillAdoptionJob,
-  createSkillAdoptionPatchRefreshJob,
   createSkillAdoptionSnapshotJob
 } from '#application/ranking-stats/index.js'
 import {
@@ -94,9 +92,7 @@ export function createWorkerJobs(
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),
     createSkillAdoptionHistorySnapshotJob(skillAdoptionHistoryService),
-    createSkillAdoptionPatchRefreshJob(statsService),
     createEquipmentAdoptionSnapshotJob(equipmentAdoptionService),
-    createEquipmentAdoptionPatchRefreshJob(equipmentAdoptionService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
