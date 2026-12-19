@@ -12,16 +12,15 @@ const unusedStore = new Proxy(
   }
 )
 
-// 저장 함수처럼 행이 없으면 수집, 노출을 켜고 최소 인원을 0, 실시간 집계를 끈 채로 만들고, 있으면 준 값만 바꾸는 메모리 fake다.
 function memoryStore() {
   const rows = new Map<string, ContentClearSetting>()
   const store: ContentClearSettingRepository = {
     readSettings: async () => [...rows.values()],
-    change: async ({ contentId, collected, shown, scoreBandMinPopulation }) => {
+    change: async ({ contentId, shown, scoreBandMinPopulation }) => {
       const stored = rows.get(contentId)
       rows.set(contentId, {
         contentId,
-        collected: collected ?? stored?.collected ?? true,
+        collected: stored?.collected ?? true,
         shown: shown ?? stored?.shown ?? true,
         scoreBandMinPopulation: scoreBandMinPopulation ?? stored?.scoreBandMinPopulation ?? 0,
         live: stored?.live ?? false,
@@ -66,11 +65,10 @@ const patch = (body: unknown): RequestInit => ({
   body: JSON.stringify(body)
 })
 
-test('컨텐츠 설정 목록은 모든 클리어 컨텐츠를 주고, 바꾼 적 없는 컨텐츠는 수집과 노출이 켜져 있고 최소 인원이 0이다', async (t) => {
+test('컨텐츠 설정 목록은 모든 클리어 컨텐츠를 주고, 바꾼 적 없는 컨텐츠는 노출이 켜져 있고 최소 인원이 0이다', async (t) => {
   const { store } = memoryStore()
   const request = await startOpsApp(t, store)
 
-  await request('/api/content-clear-settings/legion-venus', patch({ collected: false }))
   await request('/api/content-clear-settings/inae-twilight', patch({ shown: false }))
   await request('/api/content-clear-settings/inae-twilight', patch({ scoreBandMinPopulation: 30 }))
   const response = await request('/api/content-clear-settings')
@@ -92,7 +90,7 @@ test('컨텐츠 설정 목록은 모든 클리어 컨텐츠를 주고, 바꾼 �
     id: 'inae-twilight',
     kind: 'raid',
     name: '이내 황혼전',
-    collected: true,
+    collected: false,
     shown: false,
     scoreBandMinPopulation: 30,
     live: false
@@ -101,14 +99,14 @@ test('컨텐츠 설정 목록은 모든 클리어 컨텐츠를 주고, 바꾼 �
     id: 'michaela-hard',
     kind: 'raid',
     name: '무너진 성자 미카엘라 (하드)',
-    collected: true,
+    collected: false,
     shown: true,
     scoreBandMinPopulation: 0,
     live: false
   })
 })
 
-test('예전 실시간 설정은 꺼진 상태로 응답하고, 값을 바꾸는 요청을 거절한다', async (t) => {
+test('예전 수집과 실시간 설정은 꺼진 상태로 응답하고, 값을 바꾸는 요청을 거절한다', async (t) => {
   const { rows, store } = memoryStore()
   const contentId = 'engraved-nightmare-1'
   const saved = {
@@ -133,20 +131,22 @@ test('예전 실시간 설정은 꺼진 상태로 응답하고, 값을 바꾸는
       id: contentId,
       kind: 'challenge',
       name: '각인된 악몽 "죽음을 딛고 선 자"',
-      collected: true,
+      collected: false,
       shown: true,
       scoreBandMinPopulation: 25,
       live: false
     }
   )
 
-  for (const live of [true, false]) {
-    assert.equal((await request(path, patch({ live, shown: false }))).status, 400)
+  for (const field of ['collected', 'live']) {
+    assert.equal((await request(path, patch({ [field]: true }))).status, 400)
+    assert.equal((await request(path, patch({ [field]: false, shown: false }))).status, 400)
     assert.deepEqual(rows.get(contentId), saved)
   }
 
   assert.equal((await request(path, patch({ shown: false }))).status, 204)
   assert.equal(rows.get(contentId)?.shown, false)
+  assert.equal(rows.get(contentId)?.collected, true)
   assert.equal(rows.get(contentId)?.live, true)
 })
 

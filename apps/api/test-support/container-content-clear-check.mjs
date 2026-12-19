@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {
   createDatabaseClient,
-  readClearPopulationJobs,
   readContentClearAdventureSizes,
   readContentClearCollectedAt,
   readContentClearFameBands,
@@ -177,21 +176,6 @@ try {
   ]) {
     await recordCharacterBasic(client, character)
   }
-  const syntheticJobs = async (minMaxFame) =>
-    (await readClearPopulationJobs(client, minMaxFame)).filter(
-      ({ jobId }) => jobId === 'synthetic-clear-job'
-    )
-  const syntheticJob = (count) => ({
-    jobId: 'synthetic-clear-job',
-    jobGrowId: 'synthetic-clear-grow',
-    jobName: '합성직업',
-    jobGrowName: '眞 합성전직',
-    count
-  })
-
-  assert.deepEqual(await syntheticJobs(collectionMinFame), [syntheticJob(6)])
-  assert.deepEqual(await syntheticJobs(900001), [syntheticJob(2)])
-
   // 조회 경로가 읽는 집계다. 앞 단계의 clear-a, clear-b는 캐릭터 행이 없어 전직 없음, 혼자인 모험단으로 센다.
   for (const character of [
     basic('cain', 'clear-c', 1000),

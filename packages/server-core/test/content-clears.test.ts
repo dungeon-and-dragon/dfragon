@@ -85,7 +85,7 @@ test('운영 화면의 클리어 컨텐츠 목록은 레이드, 챌린지, 레�
   )
 })
 
-test('컨텐츠 설정은 그 스위치를 끈 컨텐츠만 빼고, 설정 행이 없는 컨텐츠는 켜진 것으로 본다', () => {
+test('기존 수집 설정과 관계없이 노출을 끈 컨텐츠만 제외한다', () => {
   const setting = (contentId: string, collected: boolean, shown: boolean): ContentClearSetting => ({
     contentId,
     collected,
@@ -98,11 +98,7 @@ test('컨텐츠 설정은 그 스위치를 끈 컨텐츠만 빼고, 설정 행�
   const idsOf = (contents: readonly ClearContent[]) => contents.map(({ id }) => id)
 
   assert.deepEqual(
-    idsOf(filterClearContents(CLEAR_CONTENTS, settings, 'collected')),
-    idsOf(CLEAR_CONTENTS).filter((id) => id !== 'nabel-normal')
-  )
-  assert.deepEqual(
-    idsOf(filterClearContents(CLEAR_CONTENTS, settings, 'shown')),
+    idsOf(filterClearContents(CLEAR_CONTENTS, settings)),
     idsOf(CLEAR_CONTENTS).filter((id) => id !== 'inae-twilight')
   )
 })
