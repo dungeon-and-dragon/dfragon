@@ -6,13 +6,11 @@ import {
   countClearPopulation,
   countClearPopulationAdventures,
   countFameRefreshTargets,
-  countInactiveCharacters,
   createDatabaseClient,
   readClearPopulationJobs,
   readClearPopulationPage,
   readEquipmentRefetchTargets,
   readFameRefreshTargets,
-  readInactiveCharacters,
   readSampleCharactersWithoutSkillStyle,
   readSkillStyleRefetchTargets,
   recordCharacter,
@@ -124,12 +122,9 @@ test('명성 갱신 대상은 기본 정보를 받은 활성 캐릭터를 서버
     keysOf(await readFameRefreshTargets(client, { serverId: 'cain', characterId: 'b' }, 2)),
     ['siroco/b']
   )
-  assert.equal(await countInactiveCharacters(client), 1)
-  assert.deepEqual(keysOf(await readInactiveCharacters(client, null, 10)), ['cain/c'])
 
   await recordCharacterActive(client, inactive, at('18T21:05:00'))
 
-  assert.equal(await countInactiveCharacters(client), 0)
   const targets = await readFameRefreshTargets(client, null, 10)
   assert.deepEqual(keysOf(targets), ['cain/a', 'cain/b', 'cain/c', 'siroco/b'])
   assert.deepEqual(
