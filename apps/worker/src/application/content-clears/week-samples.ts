@@ -3,7 +3,6 @@ import {
   CLEAR_CONTENTS,
   CLEAR_LEGIONS,
   filterClearContents,
-  filterLiveClearContents,
   toCollectionMinFame,
   toPopulationMinFame,
   type ClearContent
@@ -68,15 +67,12 @@ export class ClearWeekSampleService {
         ({ contentId, weekStart, computedAt }) => [contentWeekKey(contentId, weekStart), computedAt]
       )
     )
-    const settings = await this.repository.readSettings()
-    const liveIds = new Set(filterLiveClearContents(CLEAR_CONTENTS, settings).map(({ id }) => id))
     const storedOverviewWeeks = new Set(
       (await this.repository.readOverviewSampleWeeks()).map((weekStart) => weekStart.getTime())
     )
 
-    // 진행 중에 계산한 집계는 그 뒤 수집이 분모를 다시 저장하면 수집 시각보다 이르므로 다시 계산한다.
     const contentWeeks = populations
-      .filter(({ contentId, closed }) => closed || liveIds.has(contentId))
+      .filter(({ closed }) => closed)
       .filter(({ contentId, weekStart, collectedAt }) => {
         const computedAt = computedAts.get(contentWeekKey(contentId, weekStart))
 
