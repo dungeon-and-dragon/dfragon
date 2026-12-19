@@ -9,7 +9,6 @@ import {
   readSkillStyleHistorySources,
   recordCharacterBasic,
   recordCharacterHistory,
-  recordCharacterInactive,
   recordCharacterSkillStyle,
   replaceSkillAdoptionDateSnapshots
 } from '../dist/index.js'
@@ -102,7 +101,10 @@ test('활성 표본은 명성 순위를 매긴 뒤 비활성 캐릭터를 빼고
   await recordCharacterBasic(client, basic('active-at-last-rank', 250001))
   await recordCharacterBasic(client, basic('active-outside-rank', 250000))
   await addFillers(client, SKILL_STYLE_SAMPLE_TOP_COUNT - 2, 400000)
-  await recordCharacterInactive(client, character('inactive-in-rank'), fetchedAt)
+  await client.character.update({
+    where: { serverId_characterId: character('inactive-in-rank') },
+    data: { inactiveSince: fetchedAt }
+  })
   await recordCharacterSkillStyle(client, style('inactive-in-rank', '비활성', fetchedAt))
   await recordCharacterSkillStyle(client, style('active-at-last-rank', '활성', fetchedAt))
   await recordCharacterSkillStyle(client, style('active-outside-rank', '순위밖', fetchedAt))
@@ -130,7 +132,10 @@ test('topCount를 주면 전직의 명성 상위 그 수까지만 세고, 순위
     await recordCharacterSkillStyle(client, style(characterId, characterId, fetchedAt))
   }
 
-  await recordCharacterInactive(client, character('second-inactive'), fetchedAt)
+  await client.character.update({
+    where: { serverId_characterId: character('second-inactive') },
+    data: { inactiveSince: fetchedAt }
+  })
 
   const top = await readJobSkillAdoption(client, job, { activeOnly: true, topCount: 3 })
   const all = await readJobSkillAdoption(client, job, { activeOnly: true })

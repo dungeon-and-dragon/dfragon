@@ -5,19 +5,15 @@ import {
   applyMigrations,
   countClearPopulation,
   countClearPopulationAdventures,
-  countFameRefreshTargets,
   createDatabaseClient,
   readClearPopulationJobs,
   readClearPopulationPage,
   readEquipmentRefetchTargets,
-  readFameRefreshTargets,
   readSampleCharactersWithoutSkillStyle,
   readSkillStyleRefetchTargets,
-  recordCharacter,
   recordCharacterActive,
   recordCharacterBasic,
   recordCharacterHistory,
-  recordCharacterInactive,
   recordCharacterSkillStyle,
   recordCharactersActive
 } from '../dist/index.js'
@@ -101,52 +97,28 @@ const maleCrusader = { jobId: 'job-crusader', jobGrowId: 'grow-crusader' }
 
 const keysOf = (rows) => rows.map(({ serverId, characterId }) => `${serverId}/${characterId}`)
 
-test('명성 갱신 대상은 기본 정보를 받은 활성 캐릭터를 서버, 캐릭터 순으로 after 다음부터 나눠 읽음', {
-  skip: port === undefined
-}, async () => {
-  await createFetched('siroco', 'b')
-  await createFetched('cain', 'b')
-  await createFetched('cain', 'a')
-  const inactive = await createFetched('cain', 'c')
-  await recordCharacter(client, {
-    serverId: 'cain',
-    characterId: 'unfetched',
-    characterName: '합성미수집',
-    adventureName: '합성모험단'
+async function seedInactive(character, inactiveSince) {
+  await client.character.update({
+    where: { serverId_characterId: character },
+    data: { inactiveSince }
   })
-  await recordCharacterInactive(client, inactive, at('19T03:00:00'))
-
-  assert.equal(await countFameRefreshTargets(client), 3)
-  assert.deepEqual(keysOf(await readFameRefreshTargets(client, null, 2)), ['cain/a', 'cain/b'])
-  assert.deepEqual(
-    keysOf(await readFameRefreshTargets(client, { serverId: 'cain', characterId: 'b' }, 2)),
-    ['siroco/b']
-  )
-
-  await recordCharacterActive(client, inactive, at('18T21:05:00'))
-
-  const targets = await readFameRefreshTargets(client, null, 10)
-  assert.deepEqual(keysOf(targets), ['cain/a', 'cain/b', 'cain/c', 'siroco/b'])
-  assert.deepEqual(
-    targets.find(({ characterId }) => characterId === 'c').lastActiveAt,
-    at('18T21:05:00')
-  )
-})
+}
 
 test('마지막 활동은 더 최근 시각일 때만 바꾸고, 활동을 기록한 비활성 캐릭터는 활성으로 돌림', {
   skip: port === undefined
 }, async () => {
-  const lastActiveOf = async (characterId) =>
-    (await readFameRefreshTargets(client, null, 100)).find(
-      (target) => target.serverId === 'anton' && target.characterId === characterId
-    )?.lastActiveAt
+  const activityOf = (character) =>
+    client.character.findUniqueOrThrow({
+      where: { serverId_characterId: character },
+      select: { lastActiveAt: true, inactiveSince: true }
+    })
 
   const active = await createFetched('anton', 'active')
   const inactive = await createFetched('anton', 'inactive')
   const unseen = await createFetched('anton', 'unseen')
 
   await recordCharacterActive(client, active, at('18T21:00:00'))
-  await recordCharacterInactive(client, inactive, at('19T03:00:00'))
+  await seedInactive(inactive, at('19T03:00:00'))
 
   await recordCharactersActive(client, [
     { ...active, lastActiveAt: at('10T21:00:00') },
@@ -154,13 +126,25 @@ test('마지막 활동은 더 최근 시각일 때만 바꾸고, 활동을 기�
     { ...unseen, lastActiveAt: at('12T21:00:00') }
   ])
 
-  assert.deepEqual(await lastActiveOf('active'), at('18T21:00:00'))
-  assert.deepEqual(await lastActiveOf('inactive'), at('19T22:00:00'))
-  assert.deepEqual(await lastActiveOf('unseen'), at('12T21:00:00'))
+  assert.deepEqual(await activityOf(active), {
+    lastActiveAt: at('18T21:00:00'),
+    inactiveSince: null
+  })
+  assert.deepEqual(await activityOf(inactive), {
+    lastActiveAt: at('19T22:00:00'),
+    inactiveSince: null
+  })
+  assert.deepEqual(await activityOf(unseen), {
+    lastActiveAt: at('12T21:00:00'),
+    inactiveSince: null
+  })
 
   await recordCharactersActive(client, [{ ...active, lastActiveAt: at('20T21:00:00') }])
 
-  assert.deepEqual(await lastActiveOf('active'), at('20T21:00:00'))
+  assert.deepEqual(await activityOf(active), {
+    lastActiveAt: at('20T21:00:00'),
+    inactiveSince: null
+  })
 })
 
 test('클리어 수집 대상은 활성만 읽으면 비활성 캐릭터를 빼고, 비활성까지 읽으면 함께 읽음', {
@@ -170,7 +154,7 @@ test('클리어 수집 대상은 활성만 읽으면 비활성 캐릭터를 빼�
 
   await createFetched('bakal', 'active')
   const inactive = await createFetched('bakal', 'inactive')
-  await recordCharacterInactive(client, inactive, at('19T03:00:00'))
+  await seedInactive(inactive, at('19T03:00:00'))
 
   const everyone = { after: undefined, skip: 0, limit: 1000 }
   const activePage = await readClearPopulationPage(
@@ -258,7 +242,7 @@ test('스킬 스타일 수집 대상에서 비활성 캐릭터를 뺌', {
 }, async () => {
   await createFetched('hilder', 'active', undefined, SKILL_STYLE_SAMPLE_MIN_FAME)
   const inactive = await createFetched('hilder', 'inactive', undefined, SKILL_STYLE_SAMPLE_MIN_FAME)
-  await recordCharacterInactive(client, inactive, at('19T03:00:00'))
+  await seedInactive(inactive, at('19T03:00:00'))
 
   const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
 
@@ -315,7 +299,7 @@ test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다
   await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-03T04:59:59.999+09:00')))
   await recordCharacterSkillStyle(client, style(fresh, patchedAt))
   await recordCharacterSkillStyle(client, style(staleInactive, new Date('2026-11-20T00:00:00Z')))
-  await recordCharacterInactive(client, staleInactive, at('19T03:00:00'))
+  await seedInactive(staleInactive, at('19T03:00:00'))
 
   assert.deepEqual(await refetchKeys(undefined), ['refetch/missing'])
   assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), [
@@ -386,7 +370,7 @@ test('스킬 스타일 다시 받기 대상은 전직별 상위 topCount명 안�
     client,
     style(created['below-top'], growA, new Date('2026-11-01T00:00:00Z'))
   )
-  await recordCharacterInactive(client, created.inactive, at('19T03:00:00'))
+  await seedInactive(created.inactive, at('19T03:00:00'))
 
   assert.deepEqual(
     await read(),
@@ -459,7 +443,7 @@ test('장비 다시 받기 대상은 전직별 상위 topCount명 안의 활성 
   await fetchAt('b-z-earlier', growB, new Date('2026-12-02T00:00:00Z'))
   await fetchAt('b-c-later', growB, new Date('2026-12-02T00:05:00Z'))
   await fetchAt('below-top', growA, new Date('2026-11-01T00:00:00Z'))
-  await recordCharacterInactive(client, created.inactive, at('19T03:00:00'))
+  await seedInactive(created.inactive, at('19T03:00:00'))
 
   assert.deepEqual(
     await read(),

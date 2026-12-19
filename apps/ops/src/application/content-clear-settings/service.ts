@@ -10,13 +10,14 @@ export type ContentClearSettingSummary = ClearContentCatalogEntry & {
   collected: boolean
   shown: boolean
   scoreBandMinPopulation: number
+  // 운영 화면의 이전 버전은 이 필드가 있어야 설정 목록 응답을 읽을 수 있다.
   live: boolean
 }
 
 export class ContentClearSettingService {
   constructor(private readonly repository: ContentClearSettingRepository) {}
 
-  // 설정 행이 없는 컨텐츠는 수집과 노출이 켜져 있고, 점수 구간을 묶지 않고, 실시간 집계가 꺼진 것으로 본다.
+  // 설정 행이 없는 컨텐츠는 수집과 노출이 켜져 있고, 점수 구간을 묶지 않는다.
   async readSettings(): Promise<ContentClearSettingSummary[]> {
     const settings = await this.repository.readSettings()
 
@@ -25,22 +26,14 @@ export class ContentClearSettingService {
       const collected = setting?.collected ?? true
       const shown = setting?.shown ?? true
       const scoreBandMinPopulation = setting?.scoreBandMinPopulation ?? 0
-      const live = setting?.live ?? false
 
-      return { ...content, collected, shown, scoreBandMinPopulation, live }
+      return { ...content, collected, shown, scoreBandMinPopulation, live: false }
     })
   }
 
   async change(change: ContentClearSettingChange): Promise<void> {
-    const content = CLEAR_CONTENT_CATALOG.find(({ id }) => id === change.contentId)
-
-    if (content === undefined) {
+    if (!CLEAR_CONTENT_CATALOG.some(({ id }) => id === change.contentId)) {
       throw new OpsFailure('contentClearNotFound')
-    }
-
-    // 레이드는 지난주 대비와 주 사이 이동을 덜 끝난 주로 계산하게 되고, 레기온은 밤 수집이 받지 않아 챌린지만 켠다.
-    if (change.live === true && content.kind !== 'challenge') {
-      throw new OpsFailure('request')
     }
 
     await this.repository.change(change)
