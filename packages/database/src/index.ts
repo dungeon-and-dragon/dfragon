@@ -138,11 +138,7 @@ export type {
   CharacterSets,
   CharacterSetsInput
 } from './character-sets.js'
-export {
-  recordCharacterActive,
-  recordCharactersActive
-} from './character-activity.js'
-export type { CharacterActivityInput } from './character-activity.js'
+export { recordCharacterActive } from './character-activity.js'
 export {
   enqueueCollectedCharacters,
   readCollectionSummary,
@@ -167,14 +163,10 @@ export { readContentFirstClears } from './content-first-clear.js'
 export type { ContentFirstClear } from './content-first-clear.js'
 export {
   analyzeContentClears,
-  countClearPopulation,
   countClearPopulationAdventures,
-  finishContentClearCollection,
   readClearPopulationJobs,
-  readClearPopulationPage,
   readContentClearAdventureSizes,
   readContentClearCollectedAt,
-  readContentClearCollection,
   readContentClearFameBands,
   readContentClearFames,
   readContentClearFirstWeeks,
@@ -192,11 +184,9 @@ export {
   readSelectedContentClearJobFames,
   readSelectedContentClearJobScores,
   readSelectedContentClearTimes,
-  recordContentClearCollectionProgress,
   recordContentClearPopulation,
   recordContentClears,
-  recordLegionContentClears,
-  startContentClearCollection
+  recordLegionContentClears
 } from './content-clear.js'
 export type {
   ClearAdventureSize,
@@ -207,8 +197,6 @@ export type {
   ClearFirstWeekCount,
   ClearJobFameSample,
   ClearJobScoreSample,
-  ClearPopulationPage,
-  ClearPopulationSelection,
   ClearPopulationJob,
   ClearScoreBandCount,
   ClearScoreSample,
@@ -224,12 +212,10 @@ export type {
   ClearWeekMoveTo,
   ClearWeekRatioCount,
   ClearWeekSelection,
-  ContentClearCollectionProgress,
   ContentClearInput,
   ContentClearKind,
   ContentClearPopulationInput,
   LegionClearWeek,
-  PopulationActivity,
   StoredClearPopulation
 } from './content-clear.js'
 export { changeContentClearSetting, readContentClearSettings } from './content-clear-setting.js'

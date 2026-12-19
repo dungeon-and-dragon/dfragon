@@ -1,10 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 import type { DatabaseClient } from '@dfragon/database'
-import type { ClearCollectionPorts } from '#application/content-clears/ports.js'
 import {
   createClearWeekSampleJob,
-  createContentClearCollectionJob,
-  ContentClearCollectionService,
   ClearWeekSampleService
 } from '#application/content-clears/index.js'
 import {
@@ -30,7 +27,6 @@ import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
-  DatabaseClearCollectionRepository,
   DatabaseCollectionRepository,
   DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseEquipmentRefetchRepository,
@@ -80,8 +76,7 @@ import {
 
 type ClockKey = 'now' | 'pause'
 
-export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
-  Omit<SkillStyleCollectionPorts, ClockKey> &
+export type WorkerJobDependencies = Omit<SkillStyleCollectionPorts, ClockKey> &
   Omit<CharacterDiscoveryPorts, ClockKey> & {
     fetchItemDetails: FetchItemDetails
     fetchLowestListing: FetchLowestListing
@@ -102,7 +97,6 @@ export function createWorkerJobs(
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
   const retry = { ...clock, isKeyUnavailable: collection.isKeyUnavailable }
   const {
-    createFetchTimeline,
     fetchSkillStyle,
     fetchItemDetails,
     fetchLowestListing,
@@ -116,10 +110,6 @@ export function createWorkerJobs(
     report
   } = collection
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
-  const clearCollectionService = new ContentClearCollectionService(
-    new DatabaseClearCollectionRepository(client),
-    { createFetchTimeline, readConcurrency, report, ...retry }
-  )
   const weekSampleService = new ClearWeekSampleService(
     new DatabaseClearStatsRepository(client),
     clock.now
@@ -173,7 +163,6 @@ export function createWorkerJobs(
 
   return [
     createJobRunCleanupJob(cleanupService),
-    createContentClearCollectionJob(clearCollectionService),
     createClearWeekSampleJob(weekSampleService),
     createSkillStyleCollectionJob(skillStyleService),
     createSkillStyleRefetchJob(skillStyleService),

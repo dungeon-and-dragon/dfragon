@@ -1,22 +1,8 @@
-import type {
-  ContentClearInput,
-  ContentClearKind,
-  ContentClearSetting,
-  TimelineCharacter
-} from '@dfragon/database'
-import { z } from 'zod'
-import { toRaidStageLabel } from '#domain/raid-stage.js'
-import {
-  RAID_CLEAR_CODES,
-  toClear,
-  toTimelineClearData,
-  type TimelineRow
-} from '#domain/character-timeline/index.js'
-import { startOfResetWeek } from '#domain/seoul-time.js'
+import type { ContentClearKind, ContentClearSetting } from '@dfragon/database'
+import { RAID_CLEAR_CODES } from '#domain/character-timeline/index.js'
 
 const BOX_ACQUISITION_CODE = 504
 
-// 클리어 기록은 toClear의 이름(레이드는 raidName)과 활동 집계의 단계 라벨이 모두 같아야 맞는다.
 // 단계가 null이면 modeName이 없는 기록이다.
 export type ClearRecordRule = {
   type: 'clear'
@@ -54,11 +40,6 @@ export type ClearContent = {
   bandChart?: ClearBandChart
   jobDistributionFloor?: ClearJobDistributionFloor
   rule: ClearContentRule
-}
-
-export type ContentClearMatch = {
-  content: ClearContent
-  ratio: number | null
 }
 
 function raidClear(raidName: string, stage: string | null): ClearRecordRule {
@@ -174,70 +155,6 @@ export function filterClearContents(
   )
 
   return contents.filter(({ id }) => !turnedOff.has(id))
-}
-
-// 배율을 올려 깬 기록에만 data.ratio가 있다.
-const ratioData = z.object({ ratio: z.number().int().nullable().catch(null) })
-const raidNameData = z.object({ raidName: z.string().nullable().catch(null) })
-const itemData = z.object({ itemId: z.string() })
-
-function matchesClearRecord(rule: ClearRecordRule, row: TimelineRow): boolean {
-  if (!rule.codes.includes(row.code)) {
-    return false
-  }
-  const { raidName } = raidNameData.parse(row.data)
-
-  return toClear({ ...row, raidName, data: toTimelineClearData(row.code, row.data) }).some(
-    (clear) => clear.name === rule.name && toRaidStageLabel(clear) === rule.stage
-  )
-}
-
-function matchesItemAcquisition(rule: ItemAcquisitionRule, row: TimelineRow): boolean {
-  return row.code === rule.code && itemData.safeParse(row.data).data?.itemId === rule.itemId
-}
-
-function matchesRule(rule: ClearContentRule, row: TimelineRow): boolean {
-  if (rule.type === 'clear') {
-    return matchesClearRecord(rule, row)
-  }
-
-  return matchesItemAcquisition(rule, row)
-}
-
-export function findContentClear(
-  row: TimelineRow,
-  contents: readonly ClearContent[] = CLEAR_CONTENTS
-): ContentClearMatch | undefined {
-  const content = contents.find(({ rule }) => matchesRule(rule, row))
-  if (content === undefined) {
-    return undefined
-  }
-  const { ratio } = ratioData.parse(row.data)
-
-  return { content, ratio }
-}
-
-export function toContentClearInput(
-  character: TimelineCharacter,
-  row: TimelineRow,
-  contents: readonly ClearContent[] = CLEAR_CONTENTS
-): ContentClearInput | undefined {
-  const match = findContentClear(row, contents)
-  if (match === undefined) {
-    return undefined
-  }
-  const { content, ratio } = match
-  const weekStart = startOfResetWeek(row.occurredAt)
-
-  return {
-    contentId: content.id,
-    kind: content.kind,
-    serverId: character.serverId,
-    characterId: character.characterId,
-    clearedAt: row.occurredAt,
-    weekStart,
-    ratio
-  }
 }
 
 // 같은 레이드의 일반과 하드는 한 묶음이다.

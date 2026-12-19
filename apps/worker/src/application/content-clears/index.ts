@@ -1,3 +1,2 @@
-export { createClearWeekSampleJob, createContentClearCollectionJob } from './collection-job.js'
-export { ContentClearCollectionService } from './collection.js'
+export { createClearWeekSampleJob } from './collection-job.js'
 export { ClearWeekSampleService } from './week-samples.js'

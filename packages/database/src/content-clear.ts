@@ -4,7 +4,6 @@ import type { CharacterScoreKind } from './character-score.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import { scoreVersionSql } from './score-version.js'
-import type { TimelineCharacter } from './timeline.js'
 
 export type ContentClearKind = 'raid' | 'challenge' | 'legion'
 
@@ -210,104 +209,6 @@ export async function recordContentClearPopulation(
       "collected_at" = EXCLUDED."collected_at",
       "closed" = EXCLUDED."closed"
     WHERE NOT "content_clear_populations"."closed"`
-}
-
-export type ContentClearCollectionProgress = {
-  startedAt: Date
-  done: number
-}
-
-// 수집이 끝나기 전까지만 행이 있어, 다시 시작한 수집이 같은 시작 시각과 처리한 캐릭터 수로 이어 받는다.
-export async function readContentClearCollection(
-  client: DatabaseClient
-): Promise<ContentClearCollectionProgress | undefined> {
-  const progress = await client.contentClearCollection.findFirst({
-    orderBy: { startedAt: 'asc' },
-    select: { startedAt: true, done: true }
-  })
-
-  if (progress === null) {
-    return undefined
-  }
-
-  return progress
-}
-
-export async function startContentClearCollection(
-  client: DatabaseClient,
-  startedAt: Date
-): Promise<void> {
-  await client.contentClearCollection.create({ data: { startedAt } })
-}
-
-export async function recordContentClearCollectionProgress(
-  client: DatabaseClient,
-  progress: ContentClearCollectionProgress
-): Promise<void> {
-  const { startedAt, done } = progress
-  await client.contentClearCollection.update({ where: { startedAt }, data: { done } })
-}
-
-export async function finishContentClearCollection(
-  client: DatabaseClient,
-  startedAt: Date
-): Promise<void> {
-  await client.contentClearCollection.deleteMany({ where: { startedAt } })
-}
-
-export type PopulationActivity = 'active-only' | 'include-inactive'
-
-export type ClearPopulationSelection = {
-  minMaxFame: number
-  activity: PopulationActivity
-}
-
-export type ClearPopulationPage = {
-  after: TimelineCharacter | undefined
-  skip: number
-  limit: number
-}
-
-// 眞 각성 전 캐릭터는 클리어 집계에 드러내지 않으므로 클리어도 모으지 않는다.
-function populationWhereSql({ minMaxFame, activity }: ClearPopulationSelection): Prisma.Sql {
-  const activeOnly =
-    activity === 'active-only' ? Prisma.sql`AND inactive_since IS NULL` : Prisma.empty
-
-  return Prisma.sql`max_fame >= ${minMaxFame} AND ${awakenedSql} ${activeOnly}`
-}
-
-// 수집이 도는 동안 최고 명성이 올라도 읽는 위치가 바뀌지 않게 서버, 캐릭터 순으로 읽는다.
-export function readClearPopulationPage(
-  client: DatabaseClient,
-  selection: ClearPopulationSelection,
-  { after, skip, limit }: ClearPopulationPage
-): Promise<TimelineCharacter[]> {
-  const afterSql =
-    after !== undefined
-      ? Prisma.sql`AND (server_id, character_id) > (${after.serverId}, ${after.characterId})`
-      : Prisma.empty
-
-  return client.$queryRaw<TimelineCharacter[]>`
-    SELECT server_id AS "serverId", character_id AS "characterId"
-    FROM characters
-    WHERE ${populationWhereSql(selection)} ${afterSql}
-    ORDER BY server_id, character_id
-    OFFSET ${skip}
-    LIMIT ${limit}`
-}
-
-export async function countClearPopulation(
-  client: DatabaseClient,
-  selection: ClearPopulationSelection
-): Promise<number> {
-  const [row] = await client.$queryRaw<{ count: number }[]>`
-    SELECT count(*)::int AS count FROM characters WHERE ${populationWhereSql(selection)}`
-
-  if (row === undefined) {
-    return 0
-  }
-
-  return row.count
 }
 
 export function readClearPopulationJobs(
