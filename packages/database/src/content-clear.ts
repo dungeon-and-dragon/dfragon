@@ -37,16 +37,6 @@ export type ContentClearPopulationInput = {
   closed: boolean
 }
 
-export type ClearPopulationCharacter = {
-  serverId: string
-  characterId: string
-  maxFame: number
-  jobId: string | null
-  jobGrowId: string | null
-  jobName: string | null
-  jobGrowName: string | null
-}
-
 function toColumns(clears: readonly ContentClearInput[]) {
   return {
     contentIds: clears.map(({ contentId }) => contentId),
@@ -266,29 +256,6 @@ export async function finishContentClearCollection(
 }
 
 export type PopulationActivity = 'active-only' | 'include-inactive'
-
-// 최고 명성 index로 하한 이상만 읽는다. 같은 최고 명성은 서버, 캐릭터 순이라 다시 읽어도 순서가 같다.
-export function readClearPopulation(
-  client: DatabaseClient,
-  minMaxFame: number,
-  activity: PopulationActivity
-): Promise<ClearPopulationCharacter[]> {
-  const activeOnly =
-    activity === 'active-only' ? Prisma.sql`AND inactive_since IS NULL` : Prisma.empty
-
-  return client.$queryRaw<ClearPopulationCharacter[]>`
-    SELECT
-      server_id AS "serverId",
-      character_id AS "characterId",
-      max_fame AS "maxFame",
-      job_id AS "jobId",
-      job_grow_id AS "jobGrowId",
-      job_name AS "jobName",
-      job_grow_name AS "jobGrowName"
-    FROM characters
-    WHERE max_fame >= ${minMaxFame} ${activeOnly}
-    ORDER BY max_fame DESC, server_id, character_id`
-}
 
 export type ClearPopulationSelection = {
   minMaxFame: number

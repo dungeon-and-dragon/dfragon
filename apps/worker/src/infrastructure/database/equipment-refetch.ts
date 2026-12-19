@@ -4,39 +4,36 @@ import {
   type CharacterSetsInput,
   type DatabaseClient,
   type SkillStyleSampleCharacter,
-  readEquipmentRefetchTargets
+  readEquipmentRefetchTargets,
+  recordCharacterBasic,
+  recordCharacterHistory,
+  recordCharacterSets
 } from '@dfragon/database'
 import { MALE_CRUSADER_JOB } from '@dfragon/server-core/domain/male-crusader.js'
-import type {
-  EquipmentRefetchRepository,
-  ScoreCalculationRepository
-} from '#application/character-score/repository.js'
+import PQueue from 'p-queue'
+import type { EquipmentRefetchRepository } from '#application/equipment-refetch/repository.js'
 
-type CharacterWrites = Pick<
-  ScoreCalculationRepository,
-  'recordBasic' | 'recordHistory' | 'recordSets'
->
+// 저장을 전용 pool 크기만큼만 함께 보내 Prisma transaction이 연결을 기다리다 P2028로 끝나지 않게 한다.
+export const EQUIPMENT_REFETCH_POOL = { maxConnections: 8 }
 
-// 저장은 점수 계산 repository에 맡겨, 두 job이 함께 돌아도 전용 pool 크기만큼만 쿼리를 함께 보낸다.
 export class DatabaseEquipmentRefetchRepository implements EquipmentRefetchRepository {
-  constructor(
-    private readonly client: DatabaseClient,
-    private readonly writes: CharacterWrites
-  ) {}
+  private readonly writes = new PQueue({ concurrency: EQUIPMENT_REFETCH_POOL.maxConnections })
+
+  constructor(private readonly client: DatabaseClient) {}
 
   readTargets(options: { topCount: number }): Promise<SkillStyleSampleCharacter[]> {
     return readEquipmentRefetchTargets(this.client, MALE_CRUSADER_JOB, options)
   }
 
   recordBasic(basic: CharacterBasicInput): Promise<void> {
-    return this.writes.recordBasic(basic)
+    return this.writes.add(() => recordCharacterBasic(this.client, basic))
   }
 
   recordHistory(history: CharacterHistoryInput): Promise<void> {
-    return this.writes.recordHistory(history)
+    return this.writes.add(() => recordCharacterHistory(this.client, history))
   }
 
   recordSets(sets: CharacterSetsInput): Promise<void> {
-    return this.writes.recordSets(sets)
+    return this.writes.add(() => recordCharacterSets(this.client, sets))
   }
 }

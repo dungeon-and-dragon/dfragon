@@ -16,9 +16,7 @@ import {
   createNeopleItemDetails,
   createNeopleItemSearch,
   createNeopleLowestLevelListing,
-  createNeopleLowestListing,
-  parseCharacterBasic,
-  parseCharacterSets
+  createNeopleLowestListing
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
@@ -26,12 +24,11 @@ import {
   CHARACTER_ACTIVITY_POOL,
   DatabaseCollectionRepository,
   DatabaseJobRepository,
-  SCORE_CALCULATION_POOL
+  EQUIPMENT_REFETCH_POOL
 } from '#infrastructure/database/index.js'
 import { importCollectedCharacters, readImportModifiedTime } from '#infrastructure/files/index.js'
 import { JobSchedulerService } from '#application/jobs/index.js'
 import { startJobScheduler } from '#infrastructure/jobs/index.js'
-import { createScoreEngineOpener, createScoreSources } from './score-calculation.js'
 import { createTimelineSyncRequests } from './timeline-sync.js'
 import { createWorkerJobs } from './worker-jobs.js'
 import { startWorkerEventRecorder } from './worker-events.js'
@@ -79,10 +76,12 @@ export async function startCharacterCollector(
 
   const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
-  const openScoreEngine = createScoreEngineOpener(configuration.scoreLibraryPath, report)
   const activityClient = createDatabaseClient(configuration.database, CHARACTER_ACTIVITY_POOL)
-  const scoreClient = createDatabaseClient(configuration.database, SCORE_CALCULATION_POOL)
-  const clients = { client, activityClient, scoreClient }
+  const equipmentRefetchClient = createDatabaseClient(
+    configuration.database,
+    EQUIPMENT_REFETCH_POOL
+  )
+  const clients = { client, activityClient, equipmentRefetchClient }
   const jobs = createWorkerJobs(clients, {
     isKeyUnavailable,
     createFetchTimeline: createNeopleClearTimeline(neople),
@@ -97,16 +96,7 @@ export async function startCharacterCollector(
     fetchLatestActivity: createNeopleLatestActivity(neople),
     fetchBasic,
     readConcurrency,
-    report,
-    score: {
-      openEngine: openScoreEngine,
-      createSources: (onRequest) => createScoreSources(neople, onRequest),
-      readConcurrency,
-      parseBasic: parseCharacterBasic,
-      parseSets: parseCharacterSets,
-      report,
-      schedule: configuration.scoreCalculationSchedule
-    }
+    report
   })
   const scheduler = new JobSchedulerService(new DatabaseJobRepository(client), {
     jobs,

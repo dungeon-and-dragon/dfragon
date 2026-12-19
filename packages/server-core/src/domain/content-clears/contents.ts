@@ -292,13 +292,6 @@ export function toCollectionMinFame(contents: readonly ClearContent[] = CLEAR_CO
   return Math.min(...contents.map(({ entryFame }) => entryFame))
 }
 
-// 점수 계산 대상은 클리어 수집 하한과 달리 종류별 최신 컨텐츠에 입장할 수 있는 캐릭터까지다.
-export function toLatestContentsMinFame(
-  contents: readonly ClearContent[] = CLEAR_CONTENTS
-): number {
-  return toCollectionMinFame(toLatestContents(contents))
-}
-
 // 입장 명성이 수집 하한보다 낮은 컨텐츠는 하한 아래 캐릭터의 클리어를 받지 않아 하한부터 센다.
 export function toPopulationMinFame(content: ClearContent, collectionMinFame: number): number {
   return Math.max(content.entryFame, collectionMinFame)

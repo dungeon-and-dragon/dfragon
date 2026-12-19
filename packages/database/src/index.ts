@@ -186,7 +186,6 @@ export {
   countClearPopulation,
   countClearPopulationAdventures,
   finishContentClearCollection,
-  readClearPopulation,
   readClearPopulationJobs,
   readClearPopulationPage,
   readContentClearAdventureSizes,
@@ -224,7 +223,6 @@ export type {
   ClearFirstWeekCount,
   ClearJobFameSample,
   ClearJobScoreSample,
-  ClearPopulationCharacter,
   ClearPopulationPage,
   ClearPopulationSelection,
   ClearPopulationJob,
@@ -285,7 +283,6 @@ export {
   isJobPaused,
   readJobOverviews,
   readJobRuns,
-  readLastFinishedJobRun,
   readLastScheduledJobSuccess,
   recordJobNextRun,
   recordJobRunProgress,
@@ -297,7 +294,6 @@ export {
 } from './jobs.js'
 export type {
   ClaimedJobRun,
-  FinishedJobRun,
   InterruptedJobRun,
   JobNeopleApi,
   JobOverview,
