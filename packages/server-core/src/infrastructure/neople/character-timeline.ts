@@ -58,7 +58,7 @@ export function createNeopleCharacterTimeline(
         throw new TimelineFailure(error.kind, {
           ...forwardCause(error),
           upstream: error.upstream,
-          keyShortage: error.keyShortage
+          keyUnavailable: error.keyUnavailable
         })
       }
 

@@ -76,6 +76,7 @@ export class ContentClearCollectionService {
       resumedAt,
       rangesOf: () => plan.ranges,
       fetchTimeline,
+      isKeyUnavailable: this.ports.isKeyUnavailable,
       readConcurrency,
       pause,
       report,

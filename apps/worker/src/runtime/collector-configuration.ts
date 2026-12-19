@@ -1,10 +1,11 @@
 import { isAbsolute } from 'node:path'
-import { readDatabaseConfiguration } from '@dfragon/database'
+import { readDatabaseConfiguration, readSecretInput } from '@dfragon/database'
 import { z } from 'zod'
 import { isJobSchedule } from '#infrastructure/jobs/index.js'
 
 const invalidConfiguration = 'Invalid character collector configuration'
 const DEFAULT_REQUESTS_PER_SECOND = 5
+const MAX_REQUESTS_PER_SECOND = 100
 const DEFAULT_CONCURRENCY = 1
 const MAX_CONCURRENCY = 1024
 
@@ -32,18 +33,22 @@ export function readCollectorConfiguration(environment: NodeJS.ProcessEnv) {
   try {
     const {
       CHARACTER_IMPORT_FILES: importFiles,
-      CHARACTER_COLLECTOR_REQUESTS_PER_SECOND: requestsPerSecond,
+      CHARACTER_COLLECTOR_REQUESTS_PER_SECOND: configuredRate,
       CHARACTER_COLLECTOR_CONCURRENCY: concurrency,
       SCORE_LIBRARY_FILE: scoreLibraryPath,
       SCORE_CALCULATION_SCHEDULE: scoreCalculationSchedule
     } = collectorEnvironmentSchema.parse(environment)
+    const apiKey = readSecretInput(environment.NEOPLE_API_KEY, environment.NEOPLE_API_KEY_FILE)
     const database = readDatabaseConfiguration(environment)
-    if (database === undefined) {
+    if (apiKey === undefined || database === undefined) {
       throw new Error(invalidConfiguration)
     }
 
+    const requestsPerSecond = Math.min(configuredRate, MAX_REQUESTS_PER_SECOND)
+
     return {
       database,
+      apiKey,
       importFiles,
       requestsPerSecond,
       concurrency,

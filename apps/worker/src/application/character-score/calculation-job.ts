@@ -231,6 +231,7 @@ export class ScoreCalculationService {
             return calculations.map((calculation) => settle(calculation, itemLookupUnavailable))
           },
           {
+            isKeyUnavailable: this.ports.isKeyUnavailable,
             isUnavailable: (result) => result.status === 'unavailable',
             pause,
             onUnavailable: ({ attempted, unavailable, paused }) => {
