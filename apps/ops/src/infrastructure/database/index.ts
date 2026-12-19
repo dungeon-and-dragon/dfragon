@@ -1,4 +1,3 @@
-export { DatabaseBatchNeopleKeyRepository } from './batch-neople-keys.js'
 export { DatabaseCollectionRepository } from './collection.js'
 export { DatabaseContentClearSettingRepository } from './content-clear-settings.js'
 export { DatabaseJobRepository } from './jobs.js'

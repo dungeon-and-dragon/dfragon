@@ -35,6 +35,7 @@ export type PopulationCollection = {
   rangesOf: (character: TimelineCharacter) => readonly TimelineRange[]
   fetchTimeline: FetchCharacterTimeline
   readConcurrency: () => number
+  isKeyUnavailable?: () => boolean
   pause: (ms: number) => Promise<void>
   report: (code: string, details: Readonly<Record<string, string | number>>) => void
   reportProgress: (done: number, total: number) => void
@@ -58,11 +59,7 @@ export async function readOrStartProgress(
   return { startedAt, done: 0 }
 }
 
-function toUnavailableReason({ kind, upstream, keyShortage }: TimelineFailure): string {
-  if (keyShortage !== undefined) {
-    return keyShortage
-  }
-
+function toUnavailableReason({ kind, upstream }: TimelineFailure): string {
   if (upstream === undefined) {
     return kind
   }
@@ -125,6 +122,7 @@ export async function collectPopulation({
   rangesOf,
   fetchTimeline,
   readConcurrency,
+  isKeyUnavailable,
   pause,
   report,
   reportProgress,
@@ -148,6 +146,7 @@ export async function collectPopulation({
             )
           ),
         {
+          isKeyUnavailable,
           isUnavailable: (result) => result.status === 'unavailable',
           pause,
           onUnavailable: ({ attempted, unavailable, paused }) => {

@@ -163,6 +163,17 @@ function blurFrom(element: HTMLElement): void {
 }
 
 describe('운영 화면', () => {
+  it('batch key 관리 탭을 표시하거나 목록 API를 요청하지 않는다', async () => {
+    const api = new FakeOpsApi()
+
+    await renderScreen(api)
+    await waitFor(() => expect(api.requests.map(({ path }) => path)).toContain('/api/jobs'))
+
+    const tabs = [...container.querySelectorAll('[role="tab"]')]
+    expect(tabs.map((tab) => tab.textContent)).not.toContain('batch key')
+    expect(api.requests.map(({ path }) => path)).not.toContain('/api/batch-neople-keys')
+  })
+
   it('job 이름에 focus를 주면 설명을 Tooltip으로 보이고 벗어나면 닫는다', async () => {
     const api = new FakeOpsApi()
     api.jobs = [{ ...statsJob(), description: '직업별 통계를 다시 계산한다' }]
@@ -468,39 +479,6 @@ describe('운영 화면', () => {
   })
 })
 
-// batch key 원문은 모두 합성 값이며 실제 Neople key가 아니다.
-const NEW_KEY = 'synthetic-batch-key-0000-9d4e'
-
-function batchKeyRowOf(label: string): HTMLTableRowElement {
-  const row = [...section('batch key').querySelectorAll('tbody tr')].find(
-    (candidate) => candidate.querySelector('td')?.textContent === label
-  )
-
-  if (!(row instanceof HTMLTableRowElement)) {
-    throw new Error(`${label} 행이 없습니다.`)
-  }
-
-  return row
-}
-
-function batchKeyInput(id: 'batch-key-label' | 'batch-key-value'): HTMLInputElement {
-  const input = section('batch key').querySelector<HTMLInputElement>(`#${id}`)
-
-  if (input === null) {
-    throw new Error(`${id} 입력란이 없습니다.`)
-  }
-
-  return input
-}
-
-async function submitBatchKey(label: string, key: string): Promise<void> {
-  typeInto(batchKeyInput('batch-key-label'), label)
-  typeInto(batchKeyInput('batch-key-value'), key)
-  const form = batchKeyInput('batch-key-value').form as HTMLFormElement
-  act(() => form.requestSubmit())
-  await flush()
-}
-
 describe('클리어 집계 패널', () => {
   it('컨텐츠마다 수집과 노출 스위치를 따로 끄면 그 스위치만 꺼진다', async () => {
     const api = new FakeOpsApi()
@@ -601,138 +579,6 @@ describe('클리어 집계 패널', () => {
     await waitFor(() => expect(api.contentClearSettings[0]?.scoreBandMinPopulation).toBe(30))
     expect(api.writes().map(({ method, path, body }) => [method, path, body])).toEqual([
       ['PATCH', '/api/content-clear-settings/legion-venus', { scoreBandMinPopulation: 30 }]
-    ])
-  })
-})
-
-describe('batch key 패널', () => {
-  it('key를 추가하면 끝 4자로 목록에 나타나고 입력란을 비우며 원문은 화면 어디에도 없다', async () => {
-    const api = new FakeOpsApi()
-    await renderScreen(api)
-    await openTab('batch key')
-    expect(batchKeyInput('batch-key-value').type).toBe('password')
-
-    await submitBatchKey('batch5', NEW_KEY)
-
-    await waitFor(() => expect(batchKeyRowOf('batch5').textContent).toContain('••••9d4e'))
-    expect(api.writes()).toMatchObject([
-      {
-        method: 'POST',
-        path: '/api/batch-neople-keys',
-        contentType: 'application/json',
-        body: { label: 'batch5', key: NEW_KEY }
-      }
-    ])
-    expect(batchKeyRowOf('batch5').textContent).toContain('사용')
-    expect(section('batch key').querySelector('h2')?.textContent).toBe('batch key1')
-    expect(batchKeyInput('batch-key-label').value).toBe('')
-    expect(batchKeyInput('batch-key-value').value).toBe('')
-    expect(document.body.innerHTML).not.toContain(NEW_KEY)
-  })
-
-  it('사용 스위치를 끄면 꺼짐으로 바뀌고 다시 켜면 사용으로 돌아온다', async () => {
-    const api = new FakeOpsApi()
-    const added = api.addBatchKey('batch1', 'synthetic-batch-key-0001-3f9a')
-    await renderScreen(api)
-    await openTab('batch key')
-    const toggle = () => batchKeyRowOf('batch1').querySelector<HTMLElement>('[role="switch"]')
-
-    await click(toggle() as HTMLElement)
-    await waitFor(() => expect(batchKeyRowOf('batch1').textContent).toContain('꺼짐'))
-    expect(toggle()?.getAttribute('aria-checked')).toBe('false')
-
-    await click(toggle() as HTMLElement)
-    await waitFor(() => expect(batchKeyRowOf('batch1').textContent).toContain('사용'))
-    expect(api.writes().map(({ method, path }) => `${method} ${path}`)).toEqual([
-      `POST /api/batch-neople-keys/${added.id}/disable`,
-      `POST /api/batch-neople-keys/${added.id}/enable`
-    ])
-  })
-
-  it('Neople이 거절한 key는 거절됨과 거절 시각을 보이고 다시 켜면 사용으로 바뀐다', async () => {
-    const api = new FakeOpsApi()
-    api.addBatchKey('batch4', 'synthetic-batch-key-0004-41b2', {
-      enabled: false,
-      rejectedAt: '2026-11-10T06:04:00.000Z'
-    })
-    await renderScreen(api)
-    await openTab('batch key')
-
-    expect(batchKeyRowOf('batch4').textContent).toContain('거절됨11-10 15:04')
-
-    await click(batchKeyRowOf('batch4').querySelector('[role="switch"]') as HTMLElement)
-
-    await waitFor(() => expect(batchKeyRowOf('batch4').textContent).not.toContain('거절됨'))
-    expect(batchKeyRowOf('batch4').textContent).toContain('사용')
-    expect(batchKeyRowOf('batch4').textContent).not.toContain('15:04')
-  })
-
-  it('같은 key를 다시 넣으면 key 입력란 아래에 오류를 보이고 목록은 그대로다', async () => {
-    const api = new FakeOpsApi()
-    api.addBatchKey('batch1', NEW_KEY)
-    await renderScreen(api)
-    await openTab('batch key')
-
-    await submitBatchKey('batch5', NEW_KEY)
-
-    await waitFor(() =>
-      expect(section('batch key').querySelector('[role="alert"]')?.textContent).toBe(
-        '이미 있는 key입니다.'
-      )
-    )
-    expect(batchKeyInput('batch-key-value').getAttribute('aria-invalid')).toBe('true')
-    expect(section('batch key').querySelectorAll('tbody tr')).toHaveLength(1)
-    expect(api.batchKeys.map(({ label }) => label)).toEqual(['batch1'])
-  })
-
-  it('이름이 비면 오류를 보이고 key를 추가하지 않는다', async () => {
-    const api = new FakeOpsApi()
-    await renderScreen(api)
-    await openTab('batch key')
-
-    await submitBatchKey('  ', NEW_KEY)
-
-    await waitFor(() =>
-      expect(section('batch key').querySelector('[role="alert"]')?.textContent).toBe(
-        '이름과 key를 넣어야 합니다.'
-      )
-    )
-    expect(api.batchKeys).toEqual([])
-  })
-
-  it('key가 없으면 추가 줄 아래에 빈 목록 한 줄만 보인다', async () => {
-    const api = new FakeOpsApi()
-
-    await renderScreen(api)
-    await openTab('batch key')
-
-    expect(section('batch key').querySelector('table')).toBeNull()
-    expect(section('batch key').querySelector('p')?.textContent).toBe('batch key가 없습니다.')
-    expect(section('batch key').querySelector('h2')?.textContent).toBe('batch key0')
-  })
-
-  it('삭제는 이름을 확인한 뒤 요청하고 그 key가 목록에서 빠진다', async () => {
-    const api = new FakeOpsApi()
-    const added = api.addBatchKey('batch3', 'synthetic-batch-key-0003-8e5d')
-    await renderScreen(api)
-    await openTab('batch key')
-
-    await click(buttonIn(batchKeyRowOf('batch3'), '삭제'))
-    const dialog = document.body.querySelector<HTMLElement>('[role="alertdialog"]')
-    expect(dialog?.textContent).toContain('batch3 삭제')
-    expect(api.writes()).toEqual([])
-
-    await click(buttonIn(dialog as HTMLElement, '삭제'))
-
-    await waitFor(() =>
-      expect(section('batch key').querySelector('p')?.textContent).toBe('batch key가 없습니다.')
-    )
-    expect(api.writes()).toMatchObject([
-      {
-        method: 'DELETE',
-        path: `/api/batch-neople-keys/${added.id}`,
-        contentType: 'application/json'
-      }
     ])
   })
 })

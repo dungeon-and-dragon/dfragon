@@ -100,6 +100,7 @@ export class CharacterActivityService {
           group,
           (targets) => Promise.all(targets.map(handle)),
           {
+            isKeyUnavailable: this.ports.isKeyUnavailable,
             isUnavailable: (outcome) => outcome === 'unavailable',
             pause,
             onUnavailable: ({ attempted, unavailable, paused }) => {

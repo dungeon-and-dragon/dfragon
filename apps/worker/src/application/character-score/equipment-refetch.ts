@@ -55,6 +55,7 @@ export class EquipmentRefetchService {
           return Promise.all(characters.map((character) => fetchEquipment(character, now)))
         },
         {
+          isKeyUnavailable: this.ports.isKeyUnavailable,
           isUnavailable: (result) => result.status === 'unavailable',
           pause,
           onUnavailable: ({ attempted, unavailable, paused }) => {

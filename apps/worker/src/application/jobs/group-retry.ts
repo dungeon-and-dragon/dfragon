@@ -24,6 +24,7 @@ export type UnavailableAttempt<Result> = {
 
 export type GroupRetry<Result> = {
   isUnavailable: (result: Result) => boolean
+  isKeyUnavailable?: () => boolean
   pause: (ms: number) => Promise<void>
   onUnavailable: (attempt: UnavailableAttempt<Result>) => void
 }
@@ -31,7 +32,7 @@ export type GroupRetry<Result> = {
 export async function fetchGroupWithRetry<Target, Result>(
   group: readonly Target[],
   fetchGroup: (targets: readonly Target[]) => Promise<readonly Result[]>,
-  { isUnavailable, pause, onUnavailable }: GroupRetry<Result>
+  { isUnavailable, isKeyUnavailable, pause, onUnavailable }: GroupRetry<Result>
 ): Promise<Result[]> {
   const results = new Map<number, Result>()
   const attempts = new Map<number, number>()
@@ -54,7 +55,7 @@ export async function fetchGroupWithRetry<Target, Result>(
     const unavailableResults = unavailable.map((index) => results.get(index)!)
     const attempt = { attempted: pending.length, unavailable: unavailableResults }
 
-    if (unavailable.length === group.length) {
+    if (unavailable.length === group.length || isKeyUnavailable?.()) {
       const delay = UNAVAILABLE_RETRY_DELAYS_MS[groupFailures]
       onUnavailable({ ...attempt, paused: delay !== undefined })
 
@@ -62,6 +63,7 @@ export async function fetchGroupWithRetry<Target, Result>(
         throw new NeopleGroupRetryExhausted()
       }
 
+      pending = unavailable
       groupFailures++
       await pause(delay)
       continue

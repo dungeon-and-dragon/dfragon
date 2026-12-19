@@ -17,6 +17,7 @@ export type CharacterActivityPorts = {
   fetchLatestActivity: FetchLatestActivity
   fetchBasic: FetchCharacterBasic
   readConcurrency: () => number
+  isKeyUnavailable?: () => boolean
   now: () => Date
   pause: Pause
   report: (code: string, details: Readonly<Record<string, string | number>>) => void

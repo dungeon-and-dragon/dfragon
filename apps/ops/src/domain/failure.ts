@@ -5,8 +5,6 @@ export type OpsFailureKind =
   | 'jobNotFound'
   | 'jobAlreadyRunning'
   | 'jobNotScheduled'
-  | 'batchNeopleKeyNotFound'
-  | 'batchNeopleKeyDuplicate'
   | 'contentClearNotFound'
   | 'labCurrencyNotFound'
   | 'labCurrencyDuplicate'

@@ -126,6 +126,7 @@ export function createWorkerJobs(
   collection: WorkerJobDependencies
 ): JobDefinition[] {
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
+  const retry = { ...clock, isKeyUnavailable: collection.isKeyUnavailable }
   const {
     createFetchTimeline,
     createFetchRecordTimeline,
@@ -148,15 +149,15 @@ export function createWorkerJobs(
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
   const clearCollectionService = new ContentClearCollectionService(
     new DatabaseClearCollectionRepository(client),
-    { createFetchTimeline, readConcurrency, report, ...clock }
+    { createFetchTimeline, readConcurrency, report, ...retry }
   )
   const liveCollectionService = new ClearLiveCollectionService(
     new DatabaseClearCollectionRepository(client),
-    { createFetchTimeline, readConcurrency, report, ...clock }
+    { createFetchTimeline, readConcurrency, report, ...retry }
   )
   const recordBackfillService = new ClearRecordBackfillService(
     new DatabaseClearRecordBackfillRepository(client),
-    { createFetchTimeline: createFetchRecordTimeline, readConcurrency, report, ...clock }
+    { createFetchTimeline: createFetchRecordTimeline, readConcurrency, report, ...retry }
   )
   const weekSampleService = new ClearWeekSampleService(
     new DatabaseClearStatsRepository(client),
@@ -164,7 +165,7 @@ export function createWorkerJobs(
   )
   const skillStyleService = new SkillStyleCollectionService(
     new DatabaseSkillStyleCollectionRepository(client),
-    { fetchSkillStyle, readConcurrency, report, ...clock }
+    { fetchSkillStyle, readConcurrency, report, ...retry }
   )
   const skillChainService = new SkillChainBackfillService(
     new DatabaseSkillChainBackfillRepository(client),
@@ -180,7 +181,7 @@ export function createWorkerJobs(
   })
   const activityService = new CharacterActivityService(
     new DatabaseCharacterActivityRepository(activityClient),
-    { fetchLatestActivity, fetchBasic, readConcurrency, report, ...clock }
+    { fetchLatestActivity, fetchBasic, readConcurrency, report, ...retry }
   )
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
   const skillAdoptionHistoryService = new SkillAdoptionHistorySnapshotService(
@@ -205,7 +206,7 @@ export function createWorkerJobs(
     scoreClient,
     SCORE_CALCULATION_JOB_NAME
   )
-  const scoreService = new ScoreCalculationService(scoreRepository, { ...score, ...clock })
+  const scoreService = new ScoreCalculationService(scoreRepository, { ...score, ...retry })
   const equipmentRefetchService = new EquipmentRefetchService(
     new DatabaseEquipmentRefetchRepository(scoreClient, scoreRepository),
     {
@@ -214,7 +215,7 @@ export function createWorkerJobs(
       parseBasic: score.parseBasic,
       parseSets: score.parseSets,
       report,
-      ...clock
+      ...retry
     }
   )
 

@@ -1,4 +1,3 @@
-export { createBatchNeopleKeyPool } from './batch-key-pool.js'
 export {
   createNeopleClearRecordTimeline,
   createNeopleClearTimeline
@@ -10,5 +9,3 @@ export { createNeopleFameSearch } from './character-discovery.js'
 export { createNeopleCharacterBasic } from './character-collection.js'
 export type { WorkerNeople } from './character-collection.js'
 export { pacePrioritizedNeopleRequests } from './request-priority.js'
-export type { PrioritizedNeople } from './request-priority.js'
-export type { BatchNeopleKeyRepository } from './batch-key-pool.js'

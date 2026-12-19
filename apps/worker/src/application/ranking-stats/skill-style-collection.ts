@@ -54,6 +54,7 @@ export class SkillStyleCollectionService {
         group,
         (characters) => Promise.all(characters.map((character) => fetchSkillStyle(character, now))),
         {
+          isKeyUnavailable: this.ports.isKeyUnavailable,
           isUnavailable: (result) => result.status === 'unavailable',
           pause,
           onUnavailable: ({ attempted, unavailable, paused }) => {

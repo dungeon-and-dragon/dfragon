@@ -103,6 +103,7 @@ export class ClearLiveCollectionService {
       resumedAt: 0,
       rangesOf: () => ranges,
       fetchTimeline,
+      isKeyUnavailable: this.ports.isKeyUnavailable,
       readConcurrency,
       pause,
       report,

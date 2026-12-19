@@ -3,8 +3,6 @@ import { AuctionOrbService } from '#application/auction-orbs/index.js'
 import { AuctionOrbController } from '#presentation/http/auction-orbs/index.js'
 import { Hono } from 'hono'
 import { except } from 'hono/combine'
-import type { BatchNeopleKeyRepository } from '#application/batch-neople-keys/repository.js'
-import { BatchNeopleKeyService } from '#application/batch-neople-keys/index.js'
 import type { CollectionRepository } from '#application/collection/repository.js'
 import { CollectionService } from '#application/collection/index.js'
 import type { ContentClearSettingRepository } from '#application/content-clear-settings/repository.js'
@@ -23,7 +21,6 @@ import type { PatchSkillRepository } from '#application/patch-skills/repository.
 import { PatchSkillService } from '#application/patch-skills/index.js'
 import type { QueueRepository } from '#application/queues/repository.js'
 import { QueueService } from '#application/queues/index.js'
-import { BatchNeopleKeyController } from '#presentation/http/batch-neople-keys/index.js'
 import { CollectionController } from '#presentation/http/collection/index.js'
 import { ContentClearSettingController } from '#presentation/http/content-clear-settings/index.js'
 import { JobController } from '#presentation/http/jobs/index.js'
@@ -52,7 +49,6 @@ export interface OpsRouteOptions {
   readonly jobs: JobRepository
   readonly readQueueCounts: QueueRepository['readCounts']
   readonly collection: CollectionRepository
-  readonly batchNeopleKeys: BatchNeopleKeyRepository
   readonly contentClearSettings: ContentClearSettingRepository
   readonly labItems: LabItemRepository
   readonly labCurrencies: LabCurrencyRepository
@@ -66,7 +62,6 @@ export function createOpsRoutes({
   jobs,
   readQueueCounts,
   collection,
-  batchNeopleKeys,
   contentClearSettings,
   labItems,
   labCurrencies,
@@ -81,9 +76,6 @@ export function createOpsRoutes({
   const jobController = new JobController(new JobService(jobs))
   const queueController = new QueueController(new QueueService(queues))
   const collectionController = new CollectionController(new CollectionService(collection))
-  const batchNeopleKeyController = new BatchNeopleKeyController(
-    new BatchNeopleKeyService(batchNeopleKeys)
-  )
   const contentClearSettingController = new ContentClearSettingController(
     new ContentClearSettingService(contentClearSettings)
   )
@@ -106,7 +98,6 @@ export function createOpsRoutes({
   routes.route('/api/jobs', jobController.routes())
   routes.route('/api/queues', queueController.routes())
   routes.route('/api/collection', collectionController.routes())
-  routes.route('/api/batch-neople-keys', batchNeopleKeyController.routes())
   routes.route('/api/content-clear-settings', contentClearSettingController.routes())
   routes.route('/api/lab-items', labItemController.routes())
   routes.route('/api/lab-currencies', labCurrencyController.routes())

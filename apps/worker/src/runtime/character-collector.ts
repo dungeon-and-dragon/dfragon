@@ -3,7 +3,6 @@ import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
 import { createNeopleClient } from '@dfragon/neople'
 import {
-  createBatchNeopleKeyPool,
   createNeopleClearRecordTimeline,
   createNeopleClearTimeline,
   createNeopleEquipment,
@@ -25,7 +24,6 @@ import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
 import {
   CHARACTER_ACTIVITY_POOL,
-  DatabaseBatchNeopleKeyRepository,
   DatabaseCollectionRepository,
   DatabaseJobRepository,
   SCORE_CALCULATION_POOL
@@ -38,9 +36,7 @@ import { createTimelineSyncRequests } from './timeline-sync.js'
 import { createWorkerJobs } from './worker-jobs.js'
 import { startWorkerEventRecorder } from './worker-events.js'
 
-const BATCH_KEY_REFRESH_MS = 5000
-// Neople 공지(2026-03-05)의 애플리케이션 기준 허용량이다. IP 기준 분당 5만 건은 worker 전체 상한(설정)으로 지킨다.
-const KEY_REQUESTS_PER_SECOND = 500
+const NEOPLE_FAILURE_REPORT_INTERVAL_MS = 5000
 
 export function writeReport(code: string, details?: Readonly<Record<string, unknown>>): void {
   writeAccessLogToStdout(
@@ -70,45 +66,25 @@ export async function startCharacterCollector(
     events.record(code, details)
   }
 
-  const keyRepository = new DatabaseBatchNeopleKeyRepository(client)
-  const keyRequestsPerSecond = Math.min(KEY_REQUESTS_PER_SECOND, configuration.requestsPerSecond)
-  const keyPool = createBatchNeopleKeyPool({
-    store: keyRepository,
-    createNeople: (key) => {
-      const keyClient = createNeopleClient(key)
-
-      return pacePrioritizedNeopleRequests(
-        { neople: keyClient, priorityNeople: keyClient },
-        keyRequestsPerSecond
-      )
-    },
-    concurrencyPerKey: configuration.concurrency,
-    report
-  })
-
-  await keyPool.refresh()
+  const { neople, priorityNeople, isKeyUnavailable, drainFailures } = pacePrioritizedNeopleRequests(
+    createNeopleClient(configuration.apiKey),
+    configuration
+  )
   setInterval(() => {
-    keyPool.refresh().catch(() => {
-      report('BATCH_NEOPLE_KEY_READ_FAILED')
-    })
-
-    const failures = keyPool.drainFailures()
+    const failures = drainFailures()
     if (failures !== '') {
       report('BATCH_NEOPLE_REQUEST_FAILURES', { reasons: failures })
     }
-  }, BATCH_KEY_REFRESH_MS)
+  }, NEOPLE_FAILURE_REPORT_INTERVAL_MS)
 
-  const { readConcurrency } = keyPool
-  const { neople, priorityNeople } = pacePrioritizedNeopleRequests(
-    keyPool,
-    configuration.requestsPerSecond
-  )
+  const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
   const openScoreEngine = createScoreEngineOpener(configuration.scoreLibraryPath, report)
   const activityClient = createDatabaseClient(configuration.database, CHARACTER_ACTIVITY_POOL)
   const scoreClient = createDatabaseClient(configuration.database, SCORE_CALCULATION_POOL)
   const clients = { client, activityClient, scoreClient }
   const jobs = createWorkerJobs(clients, {
+    isKeyUnavailable,
     createFetchTimeline: createNeopleClearTimeline(neople),
     createFetchRecordTimeline: createNeopleClearRecordTimeline(neople),
     fetchSkillStyle: createNeopleSkillStyle(neople),

@@ -1,7 +1,6 @@
 import { type DatabaseConfiguration, createDatabaseClient } from '@dfragon/database'
 import {
   DatabaseAuctionOrbRepository,
-  DatabaseBatchNeopleKeyRepository,
   DatabaseCollectionRepository,
   DatabaseContentClearSettingRepository,
   DatabaseJobRepository,
@@ -23,7 +22,6 @@ export function createOpsRuntime(database: DatabaseConfiguration) {
     jobs: new DatabaseJobRepository(client),
     readQueueCounts: () => queues.readCounts(),
     collection: new DatabaseCollectionRepository(client),
-    batchNeopleKeys: new DatabaseBatchNeopleKeyRepository(client),
     contentClearSettings: new DatabaseContentClearSettingRepository(client),
     labItems: new DatabaseLabItemRepository(client),
     labCurrencies: new DatabaseLabCurrencyRepository(client),

@@ -41,7 +41,6 @@ async function startOpsApp(
     jobs: unusedStore as never,
     readQueueCounts: unused,
     collection: unusedStore as never,
-    batchNeopleKeys: unusedStore as never,
     contentClearSettings,
     labItems: unusedStore as never,
     labCurrencies: unusedStore as never,

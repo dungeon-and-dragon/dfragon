@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CollectionSummary } from '@dfragon/database'
-import type { BatchNeopleKeyRepository } from '../src/application/batch-neople-keys/repository.js'
 import type { LabCurrencyRepository } from '../src/application/lab-currencies/repository.js'
 import type { LabCandidateRepository } from '../src/application/lab-candidates/repository.js'
 import type { LabItemDetailRepository } from '../src/application/lab-item-details/repository.js'
@@ -10,15 +9,6 @@ import type { CollectionRepository } from '../src/application/collection/reposit
 import { createOpsHttpApp, type OpsHttpAppOptions } from '../src/runtime/ops-app.js'
 
 const unusedJobs = async () => assert.fail('queue, 수집 대기열 경로 테스트는 job을 읽으면 안 된다')
-
-const unusedBatchNeopleKeys = async () =>
-  assert.fail('queue, 수집 대기열 경로 테스트는 batch key를 다루면 안 된다')
-const unusedBatchNeopleKeyStore: BatchNeopleKeyRepository = {
-  readKeys: unusedBatchNeopleKeys,
-  add: unusedBatchNeopleKeys,
-  setEnabled: unusedBatchNeopleKeys,
-  delete: unusedBatchNeopleKeys
-}
 
 const unusedLabItems = async () =>
   assert.fail('queue, 수집 대기열 경로 테스트는 실험실 아이템을 다루면 안 된다')
@@ -60,7 +50,6 @@ async function startOpsApp(
       requestRun: unusedJobs,
       setPaused: unusedJobs
     },
-    batchNeopleKeys: unusedBatchNeopleKeyStore,
     contentClearSettings: {
       readSettings: () => assert.fail('컨텐츠 설정을 읽으면 안 된다'),
       change: () => assert.fail('컨텐츠 설정을 바꾸면 안 된다')

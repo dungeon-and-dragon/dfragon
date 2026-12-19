@@ -1,20 +1,6 @@
 export { readAdventureCharacters, readAdventureNames, readGuild } from './adventure-guild.js'
 export type { StoredAdventureName, StoredCharacter, StoredGuild } from './adventure-guild.js'
 export {
-  addBatchNeopleKey,
-  deleteBatchNeopleKey,
-  readBatchNeopleKeys,
-  readUsableBatchNeopleKeys,
-  recordBatchNeopleKeyRejected,
-  setBatchNeopleKeyEnabled
-} from './batch-neople-key.js'
-export type {
-  BatchNeopleKeyAddition,
-  BatchNeopleKeyInput,
-  BatchNeopleKeySummary,
-  UsableBatchNeopleKey
-} from './batch-neople-key.js'
-export {
   deleteAuctionPriceHistoryBefore,
   readAuctionPriceHistory,
   readLabItemPriceTargets,

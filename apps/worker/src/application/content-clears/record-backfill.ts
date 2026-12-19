@@ -68,6 +68,7 @@ export class ClearRecordBackfillService {
         return toClearRecordRanges(characterFetchedUntil, startedAt)
       },
       fetchTimeline,
+      isKeyUnavailable: this.ports.isKeyUnavailable,
       readConcurrency,
       pause,
       report,
