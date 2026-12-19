@@ -23,8 +23,10 @@ const basic = {
 
 function recordingClient(body) {
   const requests = []
+  const calls = []
   const neople = createNeopleClientForTest(apiKey, {
     origin: 'http://neople.test',
+    recordCall: (operation) => calls.push(operation),
     fetch: async (request) => {
       requests.push(request)
 
@@ -32,13 +34,14 @@ function recordingClient(body) {
     }
   })
 
-  return { neople, requests }
+  return { neople, requests, calls }
 }
 
 test('endpoint마다 고정 경로와 encode한 값, query로 한 번 부르고 key는 헤더로만 보낸다', async () => {
   const character = { ...identity, characterName: '이름', status: [], buff: null }
   const cases = [
     {
+      operation: 'searchCharacters',
       call: (neople) =>
         neople.searchCharacters('ca/in', {
           characterName: '가 나+&',
@@ -49,36 +52,43 @@ test('endpoint마다 고정 경로와 encode한 값, query로 한 번 부르고 
       url: 'http://neople.test/df/servers/ca%2Fin/characters?characterName=%EA%B0%80+%EB%82%98%2B%26&limit=10&wordType=match'
     },
     {
+      operation: 'character',
       call: (neople) => neople.character(identity, 'status', signal),
       body: character,
       url: 'http://neople.test/df/servers/cain/characters/a%2Fb%20c/status'
     },
     {
+      operation: 'character',
       call: (neople) => neople.character(identity, 'skill_style', signal),
       body: { ...identity, characterName: '이름', skill: { style: { active: [] } } },
       url: 'http://neople.test/df/servers/cain/characters/a%2Fb%20c/skill/style'
     },
     {
+      operation: 'characterBasic',
       call: (neople) => neople.characterBasic(identity),
       body: basic,
       url: 'http://neople.test/df/servers/cain/characters/a%2Fb%20c'
     },
     {
+      operation: 'characterTimeline',
       call: (neople) => neople.characterTimeline(identity, { next: 'cursor' }),
       body: { timeline: { rows: [], next: null } },
       url: 'http://neople.test/df/servers/cain/characters/a%2Fb%20c/timeline?next=cursor'
     },
     {
+      operation: 'multiItems',
       call: (neople) => neople.multiItems(['item-1', 'item-2'], signal),
       body: { rows: [] },
       url: 'http://neople.test/df/multi/items?itemIds=item-1%2Citem-2'
     },
     {
+      operation: 'itemShop',
       call: (neople) => neople.itemShop('item/1', signal),
       body: { itemGradeValue: 42 },
       url: 'http://neople.test/df/items/item%2F1/shop'
     },
     {
+      operation: 'auction',
       call: (neople) =>
         neople.auction({
           itemName: '레어 소울 결정',
@@ -94,24 +104,27 @@ test('endpoint마다 고정 경로와 encode한 값, query로 한 번 부르고 
       url: 'http://neople.test/df/auction?itemName=%EB%A0%88%EC%96%B4+%EC%86%8C%EC%9A%B8+%EA%B2%B0%EC%A0%95&wordType=match&sort=unitPrice%3Aasc&limit=10'
     },
     {
+      operation: 'searchItems',
       call: (neople) =>
         neople.searchItems({ itemName: '레어 소울 결정', wordType: 'match', limit: 10 }),
       body: { rows: [{ itemId: 'item-1', itemName: '레어 소울 결정', itemRarity: '레어' }] },
       url: 'http://neople.test/df/items?itemName=%EB%A0%88%EC%96%B4+%EC%86%8C%EC%9A%B8+%EA%B2%B0%EC%A0%95&wordType=match&limit=10'
     },
     {
+      operation: 'skill',
       call: (neople) => neople.skill('job/1', 'skill 1'),
       body: { jobId: 'job/1', name: '스킬' },
       url: 'http://neople.test/df/skills/job%2F1/skill%201'
     }
   ]
-  for (const { call, body, url } of cases) {
-    const { neople, requests } = recordingClient(body)
+  for (const { operation, call, body, url } of cases) {
+    const { neople, requests, calls } = recordingClient(body)
     assert.deepEqual(await call(neople), body, url)
     assert.equal(requests.length, 1, url)
     assert.equal(requests[0].url, url)
     assert.equal(requests[0].headers.get('apikey'), apiKey, url)
     assert.equal(requests[0].redirect, 'error', url)
+    assert.deepEqual(calls, [operation], url)
   }
 })
 
