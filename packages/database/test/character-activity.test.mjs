@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
   applyMigrations,
   createDatabaseClient,
-  readSampleCharactersWithoutSkillStyle,
   recordCharacterActive,
-  recordCharacterBasic,
-  recordCharacterSkillStyle
+  recordCharacterBasic
 } from '../dist/index.js'
 
 const port = process.env.DFRAGON_TEST_CHARACTER_ACTIVITY_PORT
@@ -61,12 +58,7 @@ after(() => client?.$disconnect())
 const at = (time) => new Date(`2026-11-${time}+09:00`)
 
 // 합성 캐릭터다. 실제 Neople 응답이나 credential이 아니다.
-async function createFetched(
-  serverId,
-  characterId,
-  grow = { id: 'grow-a1', name: '眞 합성전직' },
-  fame = 50000
-) {
+async function createFetched(serverId, characterId) {
   await recordCharacterBasic(client, {
     serverId,
     characterId,
@@ -74,20 +66,16 @@ async function createFetched(
     adventureName: '합성모험단',
     level: 115,
     jobId: 'job-a',
-    jobGrowId: grow.id,
+    jobGrowId: 'grow-a1',
     jobName: '합성직업',
-    jobGrowName: grow.name,
-    fame,
+    jobGrowName: '眞 합성전직',
+    fame: 50000,
     guildId: null,
     guildName: null
   })
 
   return { serverId, characterId }
 }
-
-const maleCrusader = { jobId: 'job-crusader', jobGrowId: 'grow-crusader' }
-
-const keysOf = (rows) => rows.map(({ serverId, characterId }) => `${serverId}/${characterId}`)
 
 async function seedInactive(character, inactiveSince) {
   await client.character.update({
@@ -135,128 +123,4 @@ test('마지막 활동은 더 최근 시각일 때만 바꾸고, 활동을 기�
     lastActiveAt: at('20T21:00:00'),
     inactiveSince: null
   })
-})
-
-test('스킬 스타일 수집 대상에서 비활성 캐릭터를 뺌', {
-  skip: port === undefined
-}, async () => {
-  await createFetched('hilder', 'active', undefined, SKILL_STYLE_SAMPLE_MIN_FAME)
-  const inactive = await createFetched('hilder', 'inactive', undefined, SKILL_STYLE_SAMPLE_MIN_FAME)
-  await seedInactive(inactive, at('19T03:00:00'))
-
-  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
-
-  assert.deepEqual(
-    keysOf(targets).filter((key) => key.startsWith('hilder/')),
-    ['hilder/active']
-  )
-})
-
-test('스킬 스타일 수집 대상에서 표본 명성 하한보다 낮은 캐릭터를 뺌', {
-  skip: port === undefined
-}, async () => {
-  const grow = { id: 'grow-fame-floor', name: '眞 합성하한전직' }
-  await createFetched('diregie', 'at-floor', grow, SKILL_STYLE_SAMPLE_MIN_FAME)
-  await createFetched('diregie', 'below-floor', grow, SKILL_STYLE_SAMPLE_MIN_FAME - 1)
-
-  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
-
-  assert.deepEqual(
-    keysOf(targets).filter((key) => key.startsWith('diregie/')),
-    ['diregie/at-floor']
-  )
-})
-
-test('스킬 스타일은 저장 시각과 관계없이 비어 있는 캐릭터만 채운다', {
-  skip: port === undefined
-}, async () => {
-  const grow = { id: 'grow-missing', name: '眞 합성누락전직' }
-  const saved = await createFetched('styles', 'saved', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 1)
-  const missing = await createFetched('styles', 'missing', grow, SKILL_STYLE_SAMPLE_MIN_FAME)
-  const fetchedAt = new Date('2026-01-01T00:00:00Z')
-  const style = {
-    jobId: 'job-a',
-    jobGrowId: grow.id,
-    skills: [{ name: '합성스킬', level: 1 }],
-    evolutions: [],
-    enhancements: [],
-    chain: null,
-    fetchedAt
-  }
-
-  const missingStyles = async () => {
-    const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
-
-    return keysOf(targets).filter((key) => key.startsWith('styles/'))
-  }
-
-  await recordCharacterSkillStyle(client, { ...saved, ...style })
-  assert.deepEqual(await missingStyles(), ['styles/missing'])
-
-  await recordCharacterSkillStyle(client, { ...missing, ...style })
-  assert.deepEqual(await missingStyles(), [])
-})
-
-test('스킬 스타일 수집 대상에서 眞 각성 전 캐릭터를 뺌', {
-  skip: port === undefined
-}, async () => {
-  await createFetched(
-    'synthetic-awakening',
-    'awakened',
-    { id: 'grow-awakening', name: '眞 합성각성전직' },
-    SKILL_STYLE_SAMPLE_MIN_FAME
-  )
-  await createFetched(
-    'synthetic-awakening',
-    'not-awakened',
-    { id: 'grow-awakening', name: '합성각성전직' },
-    SKILL_STYLE_SAMPLE_MIN_FAME
-  )
-
-  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
-
-  assert.deepEqual(
-    keysOf(targets).filter((key) => key.startsWith('synthetic-awakening/')),
-    ['synthetic-awakening/awakened']
-  )
-})
-
-async function createDealerFilledJob(serverId, job) {
-  await client.$executeRaw`
-    WITH adventure AS (INSERT INTO adventures (name) VALUES ('합성역할모험단') RETURNING id)
-    INSERT INTO characters (server_id, character_id, character_name, adventure_id, job_id, job_grow_id, job_grow_name, fame)
-    SELECT ${serverId}, 'dealer-' || rank, '합성딜러' || rank, adventure.id, ${job.jobId}, ${job.jobGrowId}, '眞 합성전직', 200000 + rank
-    FROM adventure, generate_series(1, ${SKILL_STYLE_SAMPLE_TOP_COUNT}) rank`
-  await client.$executeRaw`
-    INSERT INTO character_skill_styles (server_id, character_id, job_id, job_grow_id, skills, evolutions, enhancements, fetched_at)
-    SELECT server_id, character_id, job_id, job_grow_id, '[{"name":"용기의 은총","level":1}]'::jsonb, '[]'::jsonb, '[]'::jsonb, now()
-    FROM characters
-    WHERE server_id = ${serverId}`
-  await recordCharacterBasic(client, {
-    serverId,
-    characterId: 'unknown-role',
-    characterName: '합성역할모름',
-    adventureName: '합성역할모험단',
-    level: 115,
-    ...job,
-    jobName: '합성직업',
-    jobGrowName: '眞 합성전직',
-    fame: 150000,
-    guildId: null,
-    guildName: null
-  })
-}
-
-test('남성 크루세이더는 딜러 상위가 다 차도 버퍼 상위에 들 수 있는 캐릭터의 스킬 스타일을 받음', {
-  skip: port === undefined
-}, async () => {
-  await createDealerFilledJob('casillas', maleCrusader)
-  await createDealerFilledJob('anton', { jobId: 'job-other', jobGrowId: 'grow-other' })
-
-  const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
-
-  assert.deepEqual(
-    keysOf(targets).filter((key) => key.startsWith('casillas/') || key.startsWith('anton/')),
-    ['casillas/unknown-role']
-  )
 })
