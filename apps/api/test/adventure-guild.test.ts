@@ -13,7 +13,7 @@ import type { CharacterRow, CharacterRowScore } from '../src/domain/character-ro
 import { parseAdventureWeeklyClears as toAdventureWeeklyClears } from '../src/infrastructure/database/adventure-weekly.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
-import { syncRequestRecorder } from './timeline-request-fixtures.js'
+import { memoryTimelineRequests, syncRequestRecorder } from './timeline-request-fixtures.js'
 
 // 합성 캐릭터다. DB 읽기는 fake이며 정렬, 저장과 주간 경계는 container-adventure-guild-check.mjs가 실제 DB로 확인한다.
 const fetchedAt = new Date('2026-11-06T00:00:00.000Z')
@@ -101,6 +101,7 @@ test('모험단 조회는 인코딩한 이름을 풀어 읽고 그 이름과 근
     }
   ]
   const { app, origin } = await listen({
+    hasAdventureTimelineSyncRequests: async () => assert.fail('갱신 상태를 읽으면 안 된다'),
     readAdventureCharacters: async (adventureName) => {
       names.push(adventureName)
 
@@ -156,6 +157,7 @@ test('길드 조회는 평균 명성 없이 길드 이름, 길드원 수, 저장
     member('c', null)
   ]
   const { app, origin } = await listen({
+    hasAdventureTimelineSyncRequests: async () => assert.fail('갱신 상태를 읽으면 안 된다'),
     readAdventureCharacters: async () => assert.fail('모험단을 읽으면 안 된다'),
     readGuild: async (guildId) => {
       assert.equal(guildId, 'synthetic-guild')
@@ -188,6 +190,71 @@ test('길드 조회는 평균 명성 없이 길드 이름, 길드원 수, 저장
   } finally {
     await app.close()
   }
+})
+
+test('모험단 갱신 POST만 전체 캐릭터의 정기 동기화를 요청한다', async (t) => {
+  const requests = memoryTimelineRequests()
+  const reads: string[] = []
+  const characters = [
+    { ...member('a', 70000), equipmentSet: null, oathSet: null },
+    { ...member('b', 60000), serverId: 'siroco', equipmentSet: null, oathSet: null }
+  ]
+  const unused = async (): Promise<never> => assert.fail('다른 데이터를 읽으면 안 된다')
+  const { app } = await createApiHttpApp({
+    search: { searchCharacters: unused },
+    details: { fetchDetails: unused, catalog: new CatalogService(unused) },
+    todayGrade: { fetchShopGrade: unused },
+    adventureGuild: {
+      hasAdventureTimelineSyncRequests: async (name) => {
+        assert.equal(name, '합성 모험단/1')
+
+        return requests.keys().some((key) => key.startsWith('sync/'))
+      },
+      readAdventureCharacters: async (name) => {
+        reads.push(name)
+
+        return characters
+      },
+      readGuild: unused,
+      readAdventureWeeklyClears: unused,
+      readAdventureEquipment: unused,
+      readAdventureTimeline: unused,
+      readAdventureActivity: unused,
+      readAdventureSeasonDays: unused,
+      readAdventureSeasonBackfill: unused
+    },
+    timeline: { requests: requests.repository, close: async () => undefined },
+    writeAccessLog: () => undefined
+  })
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const origin = await app.getUrl()
+  const base = `/adventures/${encodeURIComponent('합성 모험단/1')}`
+  const noName = await fetch(new URL('/adventures/%20/refresh', origin), { method: 'POST' })
+  assert.equal(noName.status, 400)
+  const list = await getJson(origin, `${base}/characters`)
+  assert.equal(list.status, 200)
+  await nextTurn()
+  assert.deepEqual(requests.inserted, [])
+
+  const refresh = await fetch(new URL(`${base}/refresh`, origin), { method: 'POST' })
+
+  assert.equal(refresh.status, 200)
+  assert.deepEqual(await refresh.json(), { accepted: true })
+  assert.deepEqual(reads, ['합성 모험단/1', '합성 모험단/1'])
+  assert.deepEqual(requests.keys(), ['sync/cain/a/0', 'sync/siroco/b/0'])
+  assert.deepEqual(await getJson(origin, `${base}/refresh`), {
+    status: 200,
+    body: { pending: true }
+  })
+  for (const request of requests.inserted) {
+    requests.remove(request)
+  }
+  assert.deepEqual(await getJson(origin, `${base}/refresh`), {
+    status: 200,
+    body: { pending: false }
+  })
+  assert.equal(requests.inserted.length, 2)
 })
 
 test('DB 설정이 없는 API는 모험단 캐릭터, 길드, 주간, 장비, 시즌 활동 조회에 빈 목록을 준다', async () => {
@@ -248,6 +315,7 @@ test('DB 설정이 없는 API는 모험단 캐릭터, 길드, 주간, 장비, �
 
 test('DB 읽기가 실패하면 500 INTERNAL_SERVER_ERROR를 준다', async () => {
   const { app, origin } = await listen({
+    hasAdventureTimelineSyncRequests: async () => assert.fail('갱신 상태를 읽으면 안 된다'),
     readAdventureCharacters: async () => {
       throw new Error('synthetic database failure')
     },
@@ -417,12 +485,8 @@ test('주간 표의 남성 크루세이더가 딜러이거나 역할을 모르�
   )
 })
 
-test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝나기를 기다리지 않는다', async () => {
+test('주간 클리어 조회는 저장된 기록을 주고 정기 동기화를 요청하지 않는다', async () => {
   const requested: TimelineCharacter[] = []
-  let release!: () => void
-  const syncing = new Promise<void>((resolve) => {
-    release = resolve
-  })
   const characters = [memberRow('a', 70000, null), memberRow('b', null, null)].map((character) => ({
     ...character,
     equipmentSet: null,
@@ -442,6 +506,7 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
   }))
   const { app, origin } = await listen(
     {
+      hasAdventureTimelineSyncRequests: async () => assert.fail('갱신 상태를 읽으면 안 된다'),
       readAdventureCharacters: async () => assert.fail('모험단만 읽으면 안 된다'),
       readGuild: async () => assert.fail('길드를 읽으면 안 된다'),
       readAdventureWeeklyClears: async (adventureName) => {
@@ -458,7 +523,7 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
     (character) => {
       requested.push(character)
 
-      return syncing
+      return Promise.resolve()
     }
   )
   try {
@@ -478,26 +543,15 @@ test('주간 클리어 조회는 캐릭터마다 동기화를 요청하고 끝�
       { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' }
     ])
     assert.deepEqual(body.characters[1].setupWarnings, [])
-    release()
-    while (requested.length < 2) {
-      await nextTurn()
-    }
-    assert.deepEqual(requested, [
-      { serverId: 'cain', characterId: 'a' },
-      { serverId: 'cain', characterId: 'b' }
-    ])
+    await nextTurn()
+    assert.deepEqual(requested, [])
   } finally {
-    release()
     await app.close()
   }
 })
 
-test('모험단 장비 조회는 고른 서버, 세트의 보유만 주고, 모든 서버의 캐릭터마다 동기화를 요청하고 끝나기를 기다리지 않는다', async () => {
+test('모험단 장비 조회는 고른 서버, 세트의 보유만 주고 정기 동기화를 요청하지 않는다', async () => {
   const requested: TimelineCharacter[] = []
-  let release!: () => void
-  const syncing = new Promise<void>((resolve) => {
-    release = resolve
-  })
   const holding = {
     setItemId: 'v'.repeat(32),
     slot: '상의',
@@ -522,6 +576,7 @@ test('모험단 장비 조회는 고른 서버, 세트의 보유만 주고, 모�
   }
   const { app, origin } = await listen(
     {
+      hasAdventureTimelineSyncRequests: async () => assert.fail('갱신 상태를 읽으면 안 된다'),
       readAdventureCharacters: async () => assert.fail('모험단만 읽으면 안 된다'),
       readGuild: async () => assert.fail('길드를 읽으면 안 된다'),
       readAdventureWeeklyClears: async () => assert.fail('주간 클리어를 읽으면 안 된다'),
@@ -538,7 +593,7 @@ test('모험단 장비 조회는 고른 서버, 세트의 보유만 주고, 모�
     (character) => {
       requested.push(character)
 
-      return syncing
+      return Promise.resolve()
     }
   )
 
@@ -560,18 +615,9 @@ test('모험단 장비 조회는 고른 서버, 세트의 보유만 주고, 모�
     assert.equal(status, 200)
     assert.deepEqual(body, expected)
     assert.equal((await getJson(origin, `${path}?set=a&set=b`)).status, 400)
-    release()
-
-    while (requested.length < 2) {
-      await nextTurn()
-    }
-
-    assert.deepEqual(requested, [
-      { serverId: 'cain', characterId: 'a' },
-      { serverId: 'siroco', characterId: 'b' }
-    ])
+    await nextTurn()
+    assert.deepEqual(requested, [])
   } finally {
-    release()
     await app.close()
   }
 })

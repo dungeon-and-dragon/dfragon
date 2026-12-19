@@ -11,9 +11,13 @@ import type {
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
-import { ADVENTURE_ACTIVITY_URL, ADVENTURE_SEASON_DAYS_URL } from './api/adventure.handlers'
-import { useRefreshAdventureActivity } from './api/useAdventureActivity'
+import {
+  ADVENTURE_ACTIVITY_URL,
+  ADVENTURE_REFRESH_URL,
+  ADVENTURE_SEASON_DAYS_URL
+} from './api/adventure.handlers'
 import { ActivityHeatmap } from './ActivityHeatmap'
+import { AdventureTabsForm } from './AdventureTabsForm'
 
 let container: HTMLDivElement
 let root: Root
@@ -21,6 +25,10 @@ let requested: string[]
 
 beforeEach(() => {
   requested = []
+  server.use(
+    http.get(ADVENTURE_REFRESH_URL, () => HttpResponse.json({ pending: false })),
+    http.post(ADVENTURE_REFRESH_URL, () => HttpResponse.json({ accepted: true }))
+  )
   vi.useFakeTimers({ toFake: ['Date'] })
   // 2026-04-10(금) 12:00 KST
   vi.setSystemTime(new Date('2026-04-10T03:00:00.000Z'))
@@ -113,16 +121,6 @@ function seasonDays(...days: AdventureActivityDay[]): AdventureActivitySeasonDay
   return { season: 11, days }
 }
 
-function RefreshButton(): React.JSX.Element {
-  const refresh = useRefreshAdventureActivity()
-
-  return (
-    <button type="button" onClick={() => refresh('합성 모험단')}>
-      새로고침
-    </button>
-  )
-}
-
 type Body<Value> = Value | Response | Promise<Value | Response>
 
 type Replies = Readonly<{
@@ -184,7 +182,7 @@ function render(season?: number): Promise<void> {
   return act(async () =>
     root.render(
       <TestQueryClient>
-        <RefreshButton />
+        <AdventureTabsForm adventureName="합성 모험단" onAdventureOpen={vi.fn()} />
         <ActivityHeatmap adventureName="합성 모험단" season={season} />
       </TestQueryClient>
     )
@@ -219,7 +217,7 @@ function failure(message: string): Response {
 
 function refreshButton(): HTMLButtonElement {
   return [...container.querySelectorAll('button')].find(
-    (element) => element.textContent === '새로고침'
+    (element) => element.textContent === '갱신'
   )!
 }
 
