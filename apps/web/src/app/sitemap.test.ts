@@ -67,14 +67,24 @@ it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () =
   expect(linked.toSorted()).toEqual(sitemapUrls().toSorted())
 })
 
-it('클리어 아카이브는 공개 주소 목록에서 빼고 기존 주소는 noindex로 유지한다', () => {
+it('클리어 아카이브와 링크로만 여는 통계 화면은 공개 주소 목록에서 빼고 noindex로 유지한다', () => {
   const router = getRouter()
   const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8')
+  const urls = sitemapUrls()
 
-  expect(sitemapUrls().some((url) => url.startsWith(`${SITE_ORIGIN}/clears`))).toBe(false)
-  expect(llms).not.toContain('/clears')
+  expect(urls.some((url) => url.startsWith(`${SITE_ORIGIN}/clears`))).toBe(false)
+  expect(urls).toContain(`${SITE_ORIGIN}/stats`)
 
-  for (const path of ['/clears', '/clears/michaela', '/clears/closed/nightmare']) {
+  for (const path of [
+    '/clears',
+    '/clears/michaela',
+    '/clears/closed/nightmare',
+    '/stats/jobs',
+    '/stats/skills-before-after'
+  ]) {
+    expect(urls).not.toContain(`${SITE_ORIGIN}${path}`)
+    expect(llms).not.toContain(path)
+
     const [matches, params, found] = router.getMatchedRoutes(path)
     const head = matches.at(-1)?.options.head as ((context: object) => Head) | undefined
     const metadata = head?.({ params, loaderData: undefined })
