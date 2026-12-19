@@ -4,7 +4,6 @@ export { defineJob } from './definition.js'
 export type { JobDefinition } from './definition.js'
 export {
   NeopleGroupRetryExhausted,
-  UNAVAILABLE_PAUSE_MS,
   UNAVAILABLE_RETRY_DELAYS_MS,
   fetchGroupWithRetry
 } from './group-retry.js'

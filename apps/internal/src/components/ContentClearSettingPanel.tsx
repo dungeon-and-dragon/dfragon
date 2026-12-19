@@ -8,10 +8,6 @@ function ContentClearSettingRow({ content }: { content: ContentClearSetting }): 
   const change = useChangeContentClearSetting()
   const [minPopulation, setMinPopulation] = useState(String(content.scoreBandMinPopulation))
 
-  function handleCollectedChange(checked: boolean): void {
-    change.mutate({ contentId: content.id, collected: checked })
-  }
-
   function handleShownChange(checked: boolean): void {
     change.mutate({ contentId: content.id, shown: checked })
   }
@@ -30,14 +26,6 @@ function ContentClearSettingRow({ content }: { content: ContentClearSetting }): 
   return (
     <tr>
       <td className="font-semibold">{content.name}</td>
-      <td>
-        <Switch
-          checked={content.collected}
-          disabled={change.isPending}
-          onCheckedChange={handleCollectedChange}
-          aria-label={`${content.name} 수집`}
-        />
-      </td>
       <td>
         <Switch
           checked={content.shown}
@@ -91,7 +79,6 @@ export function ContentClearSettingPanel(): React.JSX.Element {
             <thead>
               <tr>
                 <th>컨텐츠</th>
-                <th>수집</th>
                 <th>노출</th>
                 <th>최소 인원</th>
               </tr>

@@ -3,14 +3,13 @@ import type { ContentClearSettingSummary } from '#application/content-clear-sett
 
 export const changeBody = z
   .object({
-    collected: z.boolean().optional(),
     shown: z.boolean().optional(),
     scoreBandMinPopulation: z.int32().nonnegative().optional()
   })
   .strict()
   .refine(
-    ({ collected, shown, scoreBandMinPopulation }) =>
-      collected !== undefined || shown !== undefined || scoreBandMinPopulation !== undefined
+    ({ shown, scoreBandMinPopulation }) =>
+      shown !== undefined || scoreBandMinPopulation !== undefined
   )
 
 export type ChangeBody = z.infer<typeof changeBody>

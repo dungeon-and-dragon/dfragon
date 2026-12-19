@@ -480,14 +480,14 @@ describe('운영 화면', () => {
 })
 
 describe('클리어 집계 패널', () => {
-  it('컨텐츠마다 수집과 노출 스위치를 따로 끄면 그 스위치만 꺼진다', async () => {
+  it('컨텐츠의 노출 스위치를 끄면 노출 설정만 바꾼다', async () => {
     const api = new FakeOpsApi()
     api.contentClearSettings = [
       {
         id: 'legion-venus',
         kind: 'legion',
         name: '베누스',
-        collected: true,
+        collected: false,
         shown: true,
         scoreBandMinPopulation: 0,
         live: false
@@ -495,21 +495,18 @@ describe('클리어 집계 패널', () => {
     ]
     await renderScreen(api)
     await openTab('클리어 집계')
-    const switchOf = (label: string) =>
-      section('클리어 집계').querySelector<HTMLElement>(`[aria-label="베누스 ${label}"]`)
+    const shown = () =>
+      section('클리어 집계').querySelector<HTMLElement>('[aria-label="베누스 노출"]')
 
-    await click(switchOf('수집') as HTMLElement)
-    await waitFor(() => expect(switchOf('수집')?.getAttribute('aria-checked')).toBe('false'))
-    await click(switchOf('노출') as HTMLElement)
-    await waitFor(() => expect(switchOf('노출')?.getAttribute('aria-checked')).toBe('false'))
+    await click(shown() as HTMLElement)
+    await waitFor(() => expect(shown()?.getAttribute('aria-checked')).toBe('false'))
 
     expect(api.writes().map(({ method, path, body }) => [method, path, body])).toEqual([
-      ['PATCH', '/api/content-clear-settings/legion-venus', { collected: false }],
       ['PATCH', '/api/content-clear-settings/legion-venus', { shown: false }]
     ])
   })
 
-  it('이전 응답에서 실시간 집계가 켜진 챌린지도 수집, 노출과 최소 인원 설정만 표시한다', async () => {
+  it('이전 응답에서 수집과 실시간 집계가 켜진 챌린지도 노출과 최소 인원만 표시한다', async () => {
     const api = new FakeOpsApi()
     api.contentClearSettings = [
       {
@@ -528,10 +525,10 @@ describe('클리어 집계 패널', () => {
 
     expect([...panel.querySelectorAll('th')].map((header) => header.textContent)).toEqual([
       '컨텐츠',
-      '수집',
       '노출',
       '최소 인원'
     ])
+    expect(panel.querySelector('[aria-label="각인된 악몽 수집"]')).toBeNull()
     expect(panel.querySelector('[aria-label="각인된 악몽 실시간 집계"]')).toBeNull()
   })
 
@@ -542,7 +539,7 @@ describe('클리어 집계 패널', () => {
         id: 'legion-venus',
         kind: 'legion',
         name: '베누스',
-        collected: true,
+        collected: false,
         shown: true,
         scoreBandMinPopulation: 0,
         live: false

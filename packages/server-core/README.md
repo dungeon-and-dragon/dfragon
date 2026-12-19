@@ -1,6 +1,6 @@
 # @dfragon/server-core
 
-API의 점수 엔진과 API, 캐릭터 수집 worker가 함께 쓰는 캐릭터 상세, 공용 아이템, 타임라인, 클리어 통계 코드입니다.
+API의 점수 엔진, 클리어 통계와 API, 캐릭터 수집 worker가 함께 쓰는 캐릭터 상세, 공용 아이템, 타임라인 코드입니다.
 API와 worker는 `"@dfragon/server-core": "workspace:*"`로 파일 단위 export를 씁니다.
 이 package는 `apps/` 아래 앱, `@dfragon/http-server`, `hono`를 import하지 않습니다.
 

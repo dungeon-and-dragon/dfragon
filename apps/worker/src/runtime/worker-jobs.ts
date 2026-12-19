@@ -1,20 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 import type { DatabaseClient } from '@dfragon/database'
-import type {
-  ClearCollectionPorts,
-  CreateClearTimeline
-} from '#application/content-clears/ports.js'
-import {
-  createClearRecordBackfillJob,
-  createClearWeekSampleJob,
-  createContentClearCollectionJob,
-  ContentClearCollectionService,
-  ClearRecordBackfillService,
-  ClearWeekSampleService
-} from '#application/content-clears/index.js'
 import {
   DatabaseAuctionPriceRepository,
-  DatabaseClearStatsRepository,
   DatabaseItemDictionaryRepository
 } from '@dfragon/server-core/infrastructure/database/index.js'
 import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
@@ -35,8 +22,6 @@ import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
-  DatabaseClearCollectionRepository,
-  DatabaseClearRecordBackfillRepository,
   DatabaseCollectionRepository,
   DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseEquipmentRefetchRepository,
@@ -86,10 +71,8 @@ import {
 
 type ClockKey = 'now' | 'pause'
 
-export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
-  Omit<SkillStyleCollectionPorts, ClockKey> &
+export type WorkerJobDependencies = Omit<SkillStyleCollectionPorts, ClockKey> &
   Omit<CharacterDiscoveryPorts, ClockKey> & {
-    createFetchRecordTimeline: CreateClearTimeline
     fetchItemDetails: FetchItemDetails
     fetchLowestListing: FetchLowestListing
     fetchLowestLevelListing: FetchLowestLevelListing
@@ -109,8 +92,6 @@ export function createWorkerJobs(
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
   const retry = { ...clock, isKeyUnavailable: collection.isKeyUnavailable }
   const {
-    createFetchTimeline,
-    createFetchRecordTimeline,
     fetchSkillStyle,
     fetchItemDetails,
     fetchLowestListing,
@@ -124,18 +105,6 @@ export function createWorkerJobs(
     report
   } = collection
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
-  const clearCollectionService = new ContentClearCollectionService(
-    new DatabaseClearCollectionRepository(client),
-    { createFetchTimeline, readConcurrency, report, ...retry }
-  )
-  const recordBackfillService = new ClearRecordBackfillService(
-    new DatabaseClearRecordBackfillRepository(client),
-    { createFetchTimeline: createFetchRecordTimeline, readConcurrency, report, ...retry }
-  )
-  const weekSampleService = new ClearWeekSampleService(
-    new DatabaseClearStatsRepository(client),
-    clock.now
-  )
   const skillStyleService = new SkillStyleCollectionService(
     new DatabaseSkillStyleCollectionRepository(client),
     { fetchSkillStyle, readConcurrency, report, ...retry }
@@ -185,9 +154,6 @@ export function createWorkerJobs(
 
   return [
     createJobRunCleanupJob(cleanupService),
-    createContentClearCollectionJob(clearCollectionService),
-    createClearRecordBackfillJob(recordBackfillService),
-    createClearWeekSampleJob(weekSampleService),
     createSkillStyleCollectionJob(skillStyleService),
     createSkillStyleRefetchJob(skillStyleService),
     createSkillChainBackfillJob(skillChainService),
