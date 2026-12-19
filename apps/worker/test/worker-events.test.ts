@@ -14,7 +14,7 @@ test('1초 동안 남긴 이벤트를 한 번에 저장하고, 남긴 이벤트�
     onFailure: () => assert.fail('저장 실패가 보고되면 안 된다')
   })
 
-  recorder.record('EQUIPMENT_REFETCH_NEOPLE_UNAVAILABLE', { unavailable: 1 })
+  recorder.record('CHARACTER_IMPORT_DONE', { count: 1 })
   t.mock.timers.tick(500)
   recorder.record('CHARACTER_NEOPLE_UNAVAILABLE')
   t.mock.timers.tick(500)
@@ -24,8 +24,8 @@ test('1초 동안 남긴 이벤트를 한 번에 저장하고, 남긴 이벤트�
     [
       {
         occurredAt: new Date(0),
-        code: 'EQUIPMENT_REFETCH_NEOPLE_UNAVAILABLE',
-        details: { unavailable: 1 }
+        code: 'CHARACTER_IMPORT_DONE',
+        details: { count: 1 }
       },
       { occurredAt: new Date(500), code: 'CHARACTER_NEOPLE_UNAVAILABLE', details: {} }
     ]

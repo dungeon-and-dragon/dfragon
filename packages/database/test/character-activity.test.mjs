@@ -4,12 +4,10 @@ import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfra
 import {
   applyMigrations,
   createDatabaseClient,
-  readEquipmentRefetchTargets,
   readSampleCharactersWithoutSkillStyle,
   readSkillStyleRefetchTargets,
   recordCharacterActive,
   recordCharacterBasic,
-  recordCharacterHistory,
   recordCharacterSkillStyle
 } from '../dist/index.js'
 
@@ -291,77 +289,6 @@ test('스킬 스타일 다시 받기 대상은 전직별 상위 topCount명 안�
     await read(),
     ['a-changed', 'a-missing', 'b-z-earlier', 'b-c-later', 'a-old'].map(
       (name) => `refetch-order/${name}`
-    )
-  )
-})
-
-test('장비 다시 받기 대상은 전직별 상위 topCount명 안의 활성 캐릭터 전체를 기본 정보 이력이 없는 캐릭터 먼저, 그다음 마지막으로 받은 시각이 이른 순서로 읽음', {
-  skip: port === undefined
-}, async () => {
-  const growA = { id: 'grow-equipment-refetch-a', name: '眞 합성장비받기전직A' }
-  const growB = { id: 'grow-equipment-refetch-b', name: '眞 합성장비받기전직B' }
-  const read = async () =>
-    keysOf(await readEquipmentRefetchTargets(client, maleCrusader, { topCount: 4 })).filter((key) =>
-      key.startsWith('equipment-refetch/')
-    )
-  const top = SKILL_STYLE_SAMPLE_MIN_FAME + 100
-  const created = {}
-  const fetchAt = (name, grow, observedAt) =>
-    recordCharacterHistory(client, {
-      ...created[name],
-      observedAt,
-      basic: {
-        characterName: `합성${name}`,
-        adventureName: '합성모험단',
-        level: 115,
-        jobId: 'job-a',
-        jobGrowId: grow.id,
-        jobName: '합성직업',
-        jobGrowName: grow.name,
-        fame: top,
-        guildId: null,
-        guildName: null
-      },
-      sections: { equipment: { equipment: [] } },
-      score: null
-    })
-
-  // 전직 A는 상위 4명이 inactive까지 채워, 5위인 below-top은 inactive가 빠져도 대상에 들지 않는다.
-  for (const [index, name] of [
-    'a-missing',
-    'a-recent',
-    'inactive',
-    'a-old',
-    'below-top'
-  ].entries()) {
-    created[name] = await createFetched('equipment-refetch', name, growA, top - index)
-  }
-
-  for (const [index, name] of ['b-c-later', 'b-z-earlier'].entries()) {
-    created[name] = await createFetched('equipment-refetch', name, growB, top - index)
-  }
-
-  await fetchAt('a-recent', growA, new Date('2026-12-04T00:00:00Z'))
-  await fetchAt('a-old', growA, new Date('2026-11-25T00:00:00Z'))
-  await fetchAt('b-z-earlier', growB, new Date('2026-12-02T00:00:00Z'))
-  await fetchAt('b-c-later', growB, new Date('2026-12-02T00:05:00Z'))
-  await fetchAt('below-top', growA, new Date('2026-11-01T00:00:00Z'))
-  await seedInactive(created.inactive, at('19T03:00:00'))
-
-  assert.deepEqual(
-    await read(),
-    ['a-missing', 'a-old', 'b-z-earlier', 'b-c-later', 'a-recent'].map(
-      (name) => `equipment-refetch/${name}`
-    )
-  )
-
-  // 내용이 같은 응답도 기본 정보 이력의 확인 시각을 옮겨 맨 뒤로 간다.
-  await fetchAt('a-old', growA, new Date('2026-12-05T00:00:00Z'))
-
-  assert.deepEqual(
-    await read(),
-    ['a-missing', 'b-z-earlier', 'b-c-later', 'a-recent', 'a-old'].map(
-      (name) => `equipment-refetch/${name}`
     )
   )
 })
