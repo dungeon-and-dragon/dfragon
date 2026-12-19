@@ -1,16 +1,7 @@
 import assert from 'node:assert/strict'
-import {
-  createDatabaseClient,
-  finishContentClearCollection,
-  readContentClearCollection,
-  readDatabaseConfiguration,
-  recordContentClearCollectionProgress,
-  startContentClearCollection
-} from '@dfragon/database'
+import { createDatabaseClient, readDatabaseConfiguration } from '@dfragon/database'
 import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { ClearStatsService } from './dist/application/content-clears/service.js'
-
-const at = (time) => new Date(`${time}+09:00`)
 
 class ComputingRepository extends DatabaseClearStatsRepository {
   async readContentWeekSamples() {
@@ -47,18 +38,6 @@ try {
     await computed.contentStats('legion-venus', '2026-11-05')
   )
   assert.deepEqual(await stored.overview('2026-11-05'), await computed.overview('2026-11-05'))
-
-  // 수집 진행 위치는 끝나기 전까지만 남는다.
-  const collectionStartedAt = at('2026-11-10T06:00:00')
-  assert.equal(await readContentClearCollection(client), undefined)
-  await startContentClearCollection(client, collectionStartedAt)
-  await recordContentClearCollectionProgress(client, { startedAt: collectionStartedAt, done: 300 })
-  assert.deepEqual(await readContentClearCollection(client), {
-    startedAt: collectionStartedAt,
-    done: 300
-  })
-  await finishContentClearCollection(client, collectionStartedAt)
-  assert.equal(await readContentClearCollection(client), undefined)
 } finally {
   await client.$disconnect()
 }

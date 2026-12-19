@@ -3,19 +3,16 @@ import { after, before, test } from 'node:test'
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
   applyMigrations,
-  countClearPopulation,
   countClearPopulationAdventures,
   createDatabaseClient,
   readClearPopulationJobs,
-  readClearPopulationPage,
   readEquipmentRefetchTargets,
   readSampleCharactersWithoutSkillStyle,
   readSkillStyleRefetchTargets,
   recordCharacterActive,
   recordCharacterBasic,
   recordCharacterHistory,
-  recordCharacterSkillStyle,
-  recordCharactersActive
+  recordCharacterSkillStyle
 } from '../dist/index.js'
 
 const port = process.env.DFRAGON_TEST_CHARACTER_ACTIVITY_PORT
@@ -120,11 +117,9 @@ test('마지막 활동은 더 최근 시각일 때만 바꾸고, 활동을 기�
   await recordCharacterActive(client, active, at('18T21:00:00'))
   await seedInactive(inactive, at('19T03:00:00'))
 
-  await recordCharactersActive(client, [
-    { ...active, lastActiveAt: at('10T21:00:00') },
-    { ...inactive, lastActiveAt: at('19T22:00:00') },
-    { ...unseen, lastActiveAt: at('12T21:00:00') }
-  ])
+  await recordCharacterActive(client, active, at('10T21:00:00'))
+  await recordCharacterActive(client, inactive, at('19T22:00:00'))
+  await recordCharacterActive(client, unseen, at('12T21:00:00'))
 
   assert.deepEqual(await activityOf(active), {
     lastActiveAt: at('18T21:00:00'),
@@ -139,7 +134,7 @@ test('마지막 활동은 더 최근 시각일 때만 바꾸고, 활동을 기�
     inactiveSince: null
   })
 
-  await recordCharactersActive(client, [{ ...active, lastActiveAt: at('20T21:00:00') }])
+  await recordCharacterActive(client, active, at('20T21:00:00'))
 
   assert.deepEqual(await activityOf(active), {
     lastActiveAt: at('20T21:00:00'),
@@ -147,61 +142,11 @@ test('마지막 활동은 더 최근 시각일 때만 바꾸고, 활동을 기�
   })
 })
 
-test('클리어 수집 대상은 활성만 읽으면 비활성 캐릭터를 빼고, 비활성까지 읽으면 함께 읽음', {
-  skip: port === undefined
-}, async () => {
-  const bakalOf = (rows) => keysOf(rows).filter((key) => key.startsWith('bakal/'))
-
-  await createFetched('bakal', 'active')
-  const inactive = await createFetched('bakal', 'inactive')
-  await seedInactive(inactive, at('19T03:00:00'))
-
-  const everyone = { after: undefined, skip: 0, limit: 1000 }
-  const activePage = await readClearPopulationPage(
-    client,
-    { minMaxFame: 50000, activity: 'active-only' },
-    everyone
-  )
-
-  assert.deepEqual(bakalOf(activePage), ['bakal/active'])
-  assert.equal(
-    await countClearPopulation(client, { minMaxFame: 50000, activity: 'active-only' }),
-    activePage.length
-  )
-
-  const includingInactivePage = await readClearPopulationPage(
-    client,
-    { minMaxFame: 50000, activity: 'include-inactive' },
-    everyone
-  )
-
-  assert.deepEqual(bakalOf(includingInactivePage), ['bakal/active', 'bakal/inactive'])
-  assert.equal(
-    await countClearPopulation(client, { minMaxFame: 50000, activity: 'include-inactive' }),
-    includingInactivePage.length
-  )
-})
-
-test('클리어 수집 대상과 전직별 수는 眞 각성 전 캐릭터를 뺌', {
+test('클리어 분모의 전직별 수는 眞 각성 전 캐릭터를 뺌', {
   skip: port === undefined
 }, async () => {
   await createFetched('prey', 'awakened')
   await createFetched('prey', 'unawakened', { id: 'grow-a0', name: '합성전직' })
-
-  const page = await readClearPopulationPage(
-    client,
-    { minMaxFame: 50000, activity: 'include-inactive' },
-    { after: undefined, skip: 0, limit: 1000 }
-  )
-
-  assert.deepEqual(
-    keysOf(page).filter((key) => key.startsWith('prey/')),
-    ['prey/awakened']
-  )
-  assert.equal(
-    await countClearPopulation(client, { minMaxFame: 50000, activity: 'include-inactive' }),
-    page.length
-  )
 
   const grows = (await readClearPopulationJobs(client, 50000)).map(({ jobGrowId }) => jobGrowId)
   assert.deepEqual(grows, ['grow-a1'])

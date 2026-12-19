@@ -91,6 +91,33 @@ test('동기화 요청과 일반 요청은 전체 동시 요청 상한을 공유
   assert.deepEqual(sent, ['first', 'second', 'queued'])
 })
 
+test('동기화 요청과 일반 요청은 초당 요청 수 상한을 공유한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
+  const sent: number[] = []
+  const client = createNeopleClientForTest(apiKey, {
+    fetch: async () => {
+      sent.push(Date.now())
+
+      return Response.json(basic)
+    }
+  })
+  const { neople, priorityNeople } = pacePrioritizedNeopleRequests(client, {
+    concurrency: 2,
+    requestsPerSecond: 1
+  })
+  const first = neople.characterBasic(identity)
+  const second = priorityNeople.characterBasic(identity)
+
+  await first
+  t.mock.timers.tick(999)
+  await setImmediate()
+  assert.deepEqual(sent, [0])
+
+  t.mock.timers.tick(1)
+  await second
+  assert.deepEqual(sent, [0, 1_000])
+})
+
 function workerWithFirstResponse(firstResponse: Promise<Response>) {
   const sent: Request[] = []
   const client = createNeopleClientForTest(apiKey, {
