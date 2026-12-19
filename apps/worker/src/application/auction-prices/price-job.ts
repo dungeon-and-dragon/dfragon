@@ -15,10 +15,10 @@ export function createAuctionPriceJob(
 ) {
   return defineJob({
     name: 'auction-price-refresh',
-    displayName: '실험실 경매장 가격 받기',
+    displayName: '실험실 등록 아이템 경매장 최저가 갱신',
     description:
-      '매일 15:10에 실험실에 보일 아이템 이름마다 경매장에서 이름이 정확히 같은 매물의 최저가를 받아 저장합니다. 매물이 없거나 재화로 교환하는 아이템이면 가격을 비우고 아이템 검색으로 찾은 아이콘만 저장하며, 모든 가격을 갱신한 뒤 180일이 지난 가격 이력을 지웁니다. 조회가 실패하면 이미 저장한 가격은 그대로 둡니다.',
-    schedule: '10 15 * * *',
+      '매일 낮 12시에 실험실에 보일 아이템 이름마다 경매장에서 이름이 정확히 같은 매물의 최저가를 받아 저장합니다. 매물이 없거나 재화로 교환하는 아이템이면 가격을 비우고 아이템 검색으로 찾은 아이콘만 저장하며, 모든 가격을 갱신한 뒤 180일이 지난 가격 이력을 지웁니다. 조회가 실패하면 이미 저장한 가격은 그대로 둡니다.',
+    schedule: '0 12 * * *',
     catchup: false,
     argsSchema: z.object({}),
     delayMinutes: DELAY_MINUTES,

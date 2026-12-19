@@ -13,10 +13,10 @@ export function createItemDictionaryFillJob(
 ) {
   return defineJob({
     name: 'item-dictionary-fill',
-    displayName: '아이템 사전 채우기',
+    displayName: '획득한 장비와 서약의 누락 정보 채우기',
     description:
-      '매일 12:10에 중천 시작부터 저장한 레전더리 이상 장비 획득 기록과 서약 획득 기록 가운데 아이템 사전에 없거나 세트, 부위, 등급을 아직 받지 않은 아이템의 레벨, 종류, 부위, 등급, 세트를 Neople에서 받아 저장합니다. 다시 실행하면 남은 아이템만 받습니다.',
-    schedule: '10 12 * * *',
+      '매일 낮 12시에 중천 시작부터 저장한 레전더리 이상 장비 획득 기록과 서약 획득 기록 가운데 아이템 사전에 없거나 세트, 부위, 등급을 아직 받지 않은 아이템의 레벨, 종류, 부위, 등급, 세트를 Neople에서 받아 저장합니다. 다시 실행하면 남은 아이템만 받습니다.',
+    schedule: '0 12 * * *',
     catchup: false,
     argsSchema: z.object({}),
     delayMinutes: DELAY_MINUTES,
