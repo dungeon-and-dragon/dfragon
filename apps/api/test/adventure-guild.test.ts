@@ -284,7 +284,7 @@ test('DB 읽기가 실패하면 500 INTERNAL_SERVER_ERROR를 준다', async () =
       assert.equal(status, 500, path)
       assert.equal(body.error.code, 'INTERNAL_SERVER_ERROR', path)
     }
-    const backfill = await fetch(new URL('/adventures/합성/activity/seasons/9/backfill', origin), {
+    const backfill = await fetch(new URL('/adventures/합성/activity/seasons/10/backfill', origin), {
       method: 'POST'
     })
     assert.equal(backfill.status, 500)

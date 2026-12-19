@@ -706,24 +706,21 @@ test('10증폭, 12강부터 단계별로 넣고 그 아래와 재련은 횟수�
   )
 })
 
-test('시즌 목록은 시작한 시즌만 두고 중천부터 available이며, 시즌을 고르지 않으면 지금 시즌이다', () => {
-  const now = at('2026-11-07T12:00:00')
-  const seasons = toActivitySeasons(
-    [
-      { id: 9, name: '선계', startsAt: at('2023-09-14T06:00:00') },
-      { id: 10, name: '중천', startsAt: at('2025-01-09T06:00:00') },
-      { id: 11, name: '천해천', startsAt: at('2026-03-26T06:00:00') },
-      { id: 12, name: '합성 다음 시즌', startsAt: at('2026-12-17T06:00:00') }
-    ],
-    now
-  )
+test('활동 시즌 목록은 시작한 시즌 이름을 유지하고 중천과 천해천만 활성화한다', () => {
+  const storedSeasons = [
+    { id: 9, name: '선계', startsAt: at('2023-09-14T06:00:00') },
+    { id: 10, name: '중천', startsAt: at('2025-01-09T06:00:00') },
+    { id: 11, name: '천해천', startsAt: at('2026-03-26T06:00:00') },
+    { id: 12, name: '합성 다음 시즌', startsAt: at('2026-12-17T06:00:00') }
+  ]
+  const seasons = toActivitySeasons(storedSeasons, at('2026-11-07T12:00:00'))
 
   assert.deepEqual(
-    seasons.map(({ id, available }) => [id, available]),
+    seasons.map(({ id, name, available }) => [id, name, available]),
     [
-      [9, false],
-      [10, true],
-      [11, true]
+      [9, '선계', false],
+      [10, '중천', true],
+      [11, '천해천', true]
     ]
   )
   assert.deepEqual(findActivitySeason(seasons, undefined), {
@@ -738,8 +735,23 @@ test('시즌 목록은 시작한 시즌만 두고 중천부터 available이며, 
     endsAt: at('2026-03-26T06:00:00'),
     timelineStartsAt: at('2025-01-09T06:00:00')
   })
+  assert.equal(findActivitySeason(seasons, 9), undefined)
   assert.equal(findActivitySeason(seasons, 12), undefined)
+  assert.equal(
+    findActivitySeason(toActivitySeasons(storedSeasons, at('2024-07-18T06:00:00')), undefined),
+    undefined
+  )
   assert.equal(findActivitySeason([], undefined), undefined)
+
+  const afterNextSeason = toActivitySeasons(storedSeasons, at('2026-12-17T06:00:00'))
+  assert.deepEqual(afterNextSeason.at(-1), {
+    id: 12,
+    name: '합성 다음 시즌',
+    startsAt: at('2026-12-17T06:00:00'),
+    available: false
+  })
+  assert.deepEqual(findActivitySeason(afterNextSeason, undefined), season)
+  assert.equal(findActivitySeason(afterNextSeason, 12), undefined)
 })
 
 const dayDetail = (records: Partial<Parameters<typeof toActivityDayDetail>[2]>) =>
@@ -909,7 +921,6 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
   let itemQueries = 0
   let countQueries = 0
   let dictionaryQueries = 0
-  let backfillComplete = false
   const filter = <T extends { occurredAt: Date }>(
     rows: T[],
     args: { where: { occurredAt: { gte: Date; lt?: Date } } }
@@ -941,8 +952,8 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
       ]
     },
     timelineSeasonBackfill: {
-      findMany: async () =>
-        backfillComplete
+      findMany: async ({ where }: { where: { seasonId: number } }) =>
+        where.seasonId === 9
           ? [
               {
                 serverId: 'cain',
@@ -1020,12 +1031,8 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
     enhancements: [{ at: '2026-07-18T06:01:00+09:00', kind: 'amplify', target: 10, success: true }]
   })
   assert.deepEqual([eventQueries, itemQueries, countQueries, dictionaryQueries], [1, 1, 1, 1])
-  assert.deepEqual(await readAdventureSeasonDays(client, '합성', 9, now), { season: 9, days: [] })
-  backfillComplete = true
-  assert.deepEqual(
-    (await readAdventureSeasonDays(client, '합성', 9, now))?.days.map(({ date }) => date),
-    ['2023-09-14']
-  )
+  // 선계는 완료 상태와 활동 기록이 있어도 읽을 수 없다.
+  assert.equal(await readAdventureSeasonDays(client, '합성', 9, now), undefined)
   assert.deepEqual(
     (await readAdventureSeasonDays(client, '합성', 10, now))?.days.map(({ date }) => date),
     ['2025-01-09', '2026-03-25']
@@ -1135,7 +1142,7 @@ test('시즌 활동 조회는 고른 시즌을 넘기고 캐릭터마다 동기�
   }
 })
 
-test('시즌 번호가 정수가 아니거나 없는 시즌이면 400 INVALID_CHARACTER_QUERY를 준다', async () => {
+test('시즌 활동 조회는 잘못된 시즌 번호와 비활성 시즌을 repository 호출 전에 거절한다', async () => {
   const reads: (number | undefined)[] = []
   const { app, origin } = await listen(
     {
@@ -1154,7 +1161,11 @@ test('시즌 번호가 정수가 아니거나 없는 시즌이면 400 INVALID_CH
       'season=1.5',
       'season=abc',
       'season=11&season=10',
-      'season=99'
+      'season=5',
+      'season=9',
+      'season=12',
+      'season=99',
+      'season=10'
     ]) {
       const response = await fetch(new URL(`/adventures/a/activity?${query}`, origin))
       const body = await response.json()
@@ -1162,28 +1173,25 @@ test('시즌 번호가 정수가 아니거나 없는 시즌이면 400 INVALID_CH
       assert.equal(response.status, 400, query)
       assert.equal(body.error.code, 'INVALID_CHARACTER_QUERY', query)
     }
-    assert.deepEqual(reads, [99])
+    assert.deepEqual(reads, [10])
   } finally {
     await app.close()
   }
 })
 
-test('시즌 하루 상세는 시즌을 전달하고 동기화하지 않으며 잘못된 시즌에 query 오류를 준다', async () => {
+test('시즌 하루 상세는 중천과 천해천을 조회하고 잘못된 시즌은 repository 호출 전에 거절한다', async () => {
   const reads: [string, number][] = []
   const requested: TimelineCharacter[] = []
-  const result = {
-    season: 11,
-    days: [dayDetail({ clears: [raid('2026-07-18T12:00:00', '디레지에 레이드')] })]
-  }
+  const results = [
+    { season: 10, days: [] },
+    { season: 11, days: [dayDetail({ clears: [raid('2026-07-18T12:00:00', '디레지에 레이드')] })] }
+  ]
   const { app, origin } = await listen(
     {
       readAdventureSeasonDays: async (name, seasonId) => {
         reads.push([name, seasonId])
-        if (seasonId === 11) {
-          return result
-        }
 
-        return undefined
+        return results.find(({ season }) => season === seasonId)
       }
     },
     async (character) => {
@@ -1192,10 +1200,14 @@ test('시즌 하루 상세는 시즌을 전달하고 동기화하지 않으며 �
   )
   try {
     const name = encodeURIComponent('합성 모험단')
-    const response = await fetch(new URL(`/adventures/${name}/activity/seasons/11/days`, origin))
-    assert.equal(response.status, 200)
-    assert.deepEqual(await response.json(), result)
-    for (const value of ['0', '1.5', 'abc', '10000', '12', '99']) {
+    for (const result of results) {
+      const response = await fetch(
+        new URL(`/adventures/${name}/activity/seasons/${result.season}/days`, origin)
+      )
+      assert.equal(response.status, 200)
+      assert.deepEqual(await response.json(), result)
+    }
+    for (const value of ['0', '1.5', 'abc', '10000', '5', '9', '12', '99']) {
       const invalid = await fetch(
         new URL(`/adventures/${name}/activity/seasons/${value}/days`, origin)
       )
@@ -1203,9 +1215,8 @@ test('시즌 하루 상세는 시즌을 전달하고 동기화하지 않으며 �
       assert.equal((await invalid.json()).error.code, 'INVALID_CHARACTER_QUERY', value)
     }
     assert.deepEqual(reads, [
-      ['합성 모험단', 11],
-      ['합성 모험단', 12],
-      ['합성 모험단', 99]
+      ['합성 모험단', 10],
+      ['합성 모험단', 11]
     ])
     assert.deepEqual(requested, [])
   } finally {
