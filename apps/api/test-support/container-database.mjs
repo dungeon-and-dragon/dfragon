@@ -1219,11 +1219,11 @@ try {
 
   // 테스트가 정기 실행 시각에 걸려도 Neople을 부르지 않도록 관련 job을 정지한다. 다시 등록해도 정지 시각은 남는다.
   await psql(
-    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'probe', '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'probe', '{}', 0, now(), now()), ('auction-price-refresh', 'probe', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('auction-price-refresh', 'probe', '{}', 0, now(), now())"
   )
 
   await psql(
-    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('equipment-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
   )
 
   // 앞 단계의 모험단 동기화 요청을 지워 이번 검사의 합성 응답을 먼저 받지 않게 한다.
@@ -1292,7 +1292,7 @@ try {
         "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs WHERE schedule IS NOT NULL"
       )
     ).stdout.trim(),
-    'auction-price-refresh:0 12 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,equipment-adoption-patch-refresh:30 * * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-adoption-patch-refresh:30 * * * *:true:object:true'
+    'auction-price-refresh:0 12 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
   )
   assert.equal(
     (
@@ -1347,7 +1347,7 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT count(*) FROM jobs WHERE name IN ('skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
+        "SELECT count(*) FROM jobs WHERE name IN ('equipment-adoption-patch-refresh', 'skill-adoption-patch-refresh', 'skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
       )
     ).stdout.trim(),
     '0'
