@@ -4,12 +4,7 @@ import { CharacterCollectionFailure } from '#domain/character-collection/index.j
 
 export type WorkerNeople = Pick<
   NeopleClient,
-  | 'auction'
-  | 'characterBasic'
-  | 'characterSkillStyle'
-  | 'characterTimeline'
-  | 'multiItems'
-  | 'searchItems'
+  'auction' | 'characterBasic' | 'characterTimeline' | 'multiItems' | 'searchItems'
 >
 
 export function createNeopleCharacterBasic(

@@ -1,4 +1,3 @@
-import { setTimeout } from 'node:timers/promises'
 import type { DatabaseClient } from '@dfragon/database'
 import {
   DatabaseAuctionPriceRepository,
@@ -24,20 +23,16 @@ import {
   DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseSkillAdoptionHistorySnapshotRepository,
   DatabaseSkillChainBackfillRepository,
-  DatabaseSkillStyleCollectionRepository,
   DatabaseStatsJobRepository,
   DatabaseJobRunCleanupRepository,
   DatabaseLabCandidateWearCountRepository,
   DatabaseLabItemRepository
 } from '#infrastructure/database/index.js'
-import type { SkillStyleCollectionPorts } from '#application/ranking-stats/ports.js'
 import {
   EquipmentAdoptionSnapshotService,
   SkillAdoptionHistorySnapshotService,
   SkillChainBackfillService,
-  SkillStyleCollectionService,
   createSkillChainBackfillJob,
-  createSkillStyleCollectionJob,
   StatsJobService,
   createCharacterStatsJob,
   createEquipmentAdoptionPatchRefreshJob,
@@ -55,9 +50,7 @@ import {
   createJobRunCleanupJob
 } from '#application/jobs/index.js'
 
-type ClockKey = 'now' | 'pause'
-
-export type WorkerJobDependencies = Omit<SkillStyleCollectionPorts, ClockKey> & {
+export type WorkerJobDependencies = {
   fetchItemDetails: FetchItemDetails
   fetchLowestListing: FetchLowestListing
   fetchLowestLevelListing: FetchLowestLevelListing
@@ -66,24 +59,10 @@ export type WorkerJobDependencies = Omit<SkillStyleCollectionPorts, ClockKey> & 
 
 export function createWorkerJobs(
   client: DatabaseClient,
-  collection: WorkerJobDependencies
+  { fetchItemDetails, fetchLowestListing, fetchLowestLevelListing, findItem }: WorkerJobDependencies
 ): JobDefinition[] {
-  const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
-  const retry = { ...clock, isKeyUnavailable: collection.isKeyUnavailable }
-  const {
-    fetchSkillStyle,
-    fetchItemDetails,
-    fetchLowestListing,
-    fetchLowestLevelListing,
-    findItem,
-    readConcurrency,
-    report
-  } = collection
+  const now = () => new Date()
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
-  const skillStyleService = new SkillStyleCollectionService(
-    new DatabaseSkillStyleCollectionRepository(client),
-    { fetchSkillStyle, readConcurrency, report, ...retry }
-  )
   const skillChainService = new SkillChainBackfillService(
     new DatabaseSkillChainBackfillRepository(client),
     parseCharacterSkillStyle
@@ -91,11 +70,11 @@ export function createWorkerJobs(
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
   const skillAdoptionHistoryService = new SkillAdoptionHistorySnapshotService(
     new DatabaseSkillAdoptionHistorySnapshotRepository(client),
-    { parseSkillStyle: parseCharacterSkillStyle, now: clock.now }
+    { parseSkillStyle: parseCharacterSkillStyle, now }
   )
   const equipmentAdoptionService = new EquipmentAdoptionSnapshotService(
     new DatabaseEquipmentAdoptionSnapshotRepository(client),
-    { parseSets: parseCharacterSets, now: clock.now }
+    { parseSets: parseCharacterSets, now }
   )
   const itemDictionary = new ItemDictionaryService(
     new DatabaseItemDictionaryRepository(client),
@@ -110,7 +89,6 @@ export function createWorkerJobs(
 
   return [
     createJobRunCleanupJob(cleanupService),
-    createSkillStyleCollectionJob(skillStyleService),
     createSkillChainBackfillJob(skillChainService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),

@@ -16,7 +16,6 @@ function dispatchNeople(dispatch: NeopleDispatch): WorkerNeople {
   return {
     auction: (query) => dispatch((neople) => neople.auction(query)),
     characterBasic: (identity) => dispatch((neople) => neople.characterBasic(identity)),
-    characterSkillStyle: (identity) => dispatch((neople) => neople.characterSkillStyle(identity)),
     characterTimeline: (identity, query) =>
       dispatch((neople) => neople.characterTimeline(identity, query)),
     multiItems: (itemIds, signal) => dispatch((neople) => neople.multiItems(itemIds, signal)),
@@ -99,7 +98,6 @@ export function pacePrioritizedNeopleRequests(
   return {
     neople,
     priorityNeople,
-    isKeyUnavailable,
     drainFailures() {
       const drained = [...failures]
         .sort(([left], [right]) => left.localeCompare(right))
