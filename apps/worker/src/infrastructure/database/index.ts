@@ -1,7 +1,6 @@
 export { DatabaseCollectionRepository } from './character-collection.js'
 export { DatabaseJobRepository } from './jobs.js'
 export { DatabaseSkillChainBackfillRepository } from './skill-chain-backfill.js'
-export { DatabaseSkillStyleCollectionRepository } from './skill-style-collection.js'
 export { DatabaseStatsJobRepository } from './stats-jobs.js'
 export { DatabaseEquipmentAdoptionSnapshotRepository } from './equipment-adoption-snapshot.js'
 export { DatabaseSkillAdoptionHistorySnapshotRepository } from './skill-adoption-history-snapshot.js'

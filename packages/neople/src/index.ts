@@ -29,7 +29,6 @@ export {
   type NeopleCharacterSearchRow,
   type NeopleCharacterSection,
   type NeopleItemSearchRow,
-  type NeopleCharacterSkillStyle,
   type NeopleSkill,
   type NeopleTimelinePage,
   type NeopleTimelineRow,

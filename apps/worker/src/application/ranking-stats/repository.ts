@@ -34,11 +34,6 @@ export interface StatsJobRepository {
   replaceItemAdoption(replacement: SetAdoptionReplacement): Promise<number>
 }
 
-export interface SkillStyleCollectionRepository {
-  readTargets(): Promise<SkillStyleSampleCharacter[]>
-  recordSkillStyle(style: CharacterSkillStyleInput): Promise<void>
-}
-
 export interface SkillChainBackfillRepository {
   readPage(page: {
     after: SkillStyleChainBackfillKey | null
