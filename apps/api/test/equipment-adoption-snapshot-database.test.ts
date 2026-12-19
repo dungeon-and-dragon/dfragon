@@ -4,8 +4,7 @@ import {
   applyMigrations,
   createDatabaseClient,
   type DatabaseConfiguration,
-  recordItemDictionary,
-  replaceEquipmentAdoptionDateSnapshots
+  recordItemDictionary
 } from '@dfragon/database'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
@@ -90,11 +89,13 @@ test('세트, 아이템 선택 수는 snapshotDate를 주면 실제 DB의 그 �
       setItemName: null
     }
   ])
-  await replaceEquipmentAdoptionDateSnapshots(seed, {
-    snapshotDate: '2026-12-02',
-    snapshots: [
-      { ...maleCrusader, computedAt, adoption: adoption(2) },
-      { ...maleCrusader, role: 'dealer', computedAt, adoption: adoption(1) }
+  const snapshotDate = new Date('2026-12-02T00:00:00Z')
+  const all = adoption(2)
+  const dealer = adoption(1)
+  await seed.equipmentAdoptionDateSnapshot.createMany({
+    data: [
+      { ...maleCrusader, role: 'all', snapshotDate, computedAt, ...all },
+      { ...maleCrusader, role: 'dealer', snapshotDate, computedAt, ...dealer }
     ]
   })
 

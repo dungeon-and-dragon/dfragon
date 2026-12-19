@@ -5,30 +5,19 @@ import {
   readItemAdoption,
   readSetAdoption,
   recordCharacterBasic,
-  recordCharacterHistory,
   recordCharacterSets
 } from '@dfragon/database'
 import { parseCharacterSets } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
-  EquipmentAdoptionSnapshotService,
   StatsJobService,
-  createEquipmentAdoptionSnapshotJob,
   createItemAdoptionJob,
   createSetAdoptionJob
 } from './dist/application/ranking-stats/index.js'
-import {
-  DatabaseEquipmentAdoptionSnapshotRepository,
-  DatabaseStatsJobRepository
-} from './dist/infrastructure/database/index.js'
+import { DatabaseStatsJobRepository } from './dist/infrastructure/database/index.js'
 
 // 합성 캐릭터와 Neople 응답 모양만 따른 섹션 원문이다. 앞 단계가 넣은 캐릭터도 있어 이 검사의 전직만 비교한다.
-// 점수 계산처럼 받은 섹션 원문을 섹션 이력에 남기고 같은 원문을 기존 파서로 읽어 세트 열과 아이템 행을 채운 뒤,
-// 날짜 저장 job이 섹션 이력에서 다시 센 값이 item-adoption, set-adoption의 같은 표본 결과와 같은지 본다.
-// equipment-b는 패치 시각 뒤에 무기를 바꾼 섹션이 더 있어, observedBefore가 그 행을 빼는지도 본다.
 const job = { jobId: 'synthetic-equipment-job', jobGrowId: 'synthetic-equipment-blade' }
 const observedAt = new Date('2026-12-02T12:00:00Z')
-const patchedAt = new Date('2026-12-03T05:00:00+09:00')
-const afterPatch = new Date('2026-12-04T00:00:00Z')
 const effect = { status: [{ name: '합성 효과' }] }
 const ignoreProgress = { reportProgress: () => {} }
 
@@ -116,13 +105,6 @@ const characters = [
     })
   ]
 ]
-const patchedB = sectionsOf({
-  weapon: { itemId: 'equipment-weapon-z', itemName: '합성 패치 무기', itemTypeDetail: '도' },
-  equipmentSet: null,
-  oathSet: null,
-  upgrades: []
-})
-
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
 
 try {
@@ -130,14 +112,6 @@ try {
     const fame = 200000 - index
 
     await recordCharacterBasic(client, { serverId: 'cain', characterId, ...basic(fame) })
-    await recordCharacterHistory(client, {
-      serverId: 'cain',
-      characterId,
-      observedAt,
-      basic: basic(fame),
-      sections,
-      score: null
-    })
     await recordCharacterSets(client, {
       serverId: 'cain',
       characterId,
@@ -146,65 +120,20 @@ try {
     })
   }
 
-  await recordCharacterHistory(client, {
-    serverId: 'cain',
-    characterId: 'equipment-b',
-    observedAt: afterPatch,
-    basic: basic(199999),
-    sections: patchedB,
-    score: null
-  })
-
   const stats = new StatsJobService(new DatabaseStatsJobRepository(client))
   await createItemAdoptionJob(stats).run({}, ignoreProgress)
   await createSetAdoptionJob(stats).run({}, ignoreProgress)
 
-  const snapshots = new EquipmentAdoptionSnapshotService(
-    new DatabaseEquipmentAdoptionSnapshotRepository(client),
-    { parseSets: parseCharacterSets, now: () => new Date() }
-  )
-
-  await createEquipmentAdoptionSnapshotJob(snapshots).run(
-    { snapshotDate: '2026-12-02', observedBefore: patchedAt.toISOString() },
-    ignoreProgress
-  )
-
-  const [snapshot] = await client.$queryRaw`
-    SELECT role, min_fame AS "minFame", sample_size AS "sampleSize", items,
-      equipment_sets AS "equipmentSets", oath_sets AS "oathSets", oath_upgrades AS "oathUpgrades"
-    FROM equipment_adoption_snapshots
-    WHERE snapshot_date = '2026-12-02' AND job_id = ${job.jobId} AND job_grow_id = ${job.jobGrowId}`
   const query = { ...job, sample: 'top' }
   const items = await readItemAdoption(client, query)
   const sets = await readSetAdoption(client, query)
-  const withoutDictionary = ({ slotId, items }) => ({
-    slotId,
-    items: items.map(({ rarity: _rarity, level: _level, ...item }) => item)
-  })
-  // 수가 같은 이름의 순서는 DB collation(en_US.utf8)과 job의 문자 비교가 달라, 수만 비교한다.
-  const byName = (counts) =>
-    counts
-      .map(({ name, count }) => [name, count])
-      .toSorted(([left], [right]) => (left < right ? -1 : 1))
-  const sortedOptions = (groups) =>
-    groups.map(({ options, ...group }) => ({ ...group, options: byName(options) }))
-
-  assert.equal(snapshot.role, 'all')
-  assert.equal(snapshot.minFame, 199998)
-  assert.equal(snapshot.sampleSize, 3)
-  assert.equal(snapshot.sampleSize, items.sampleSize)
-  assert.equal(snapshot.sampleSize, sets.sampleSize)
-  // 저장 행은 부위 ID 순이고, 화면의 부위 순서는 읽는 쪽이 정한다.
-  assert.deepEqual(
-    snapshot.items,
-    items.slots
-      .map(withoutDictionary)
-      .toSorted((left, right) => (left.slotId < right.slotId ? -1 : 1))
-  )
-  assert.deepEqual(snapshot.equipmentSets, sets.equipmentSets)
-  assert.deepEqual(sortedOptions(snapshot.oathSets), sortedOptions(sets.oathSets))
-  assert.deepEqual(sortedOptions(snapshot.oathUpgrades), sortedOptions(items.oathUpgrades))
-  assert.deepEqual(snapshot.oathUpgrades, [
+  assert.equal(items.sampleSize, 3)
+  assert.equal(sets.sampleSize, 3)
+  assert.equal(sets.equipmentSets.find(({ setId }) => setId === setA.setItemId)?.count, 2)
+  assert.equal(sets.oathSets.find(({ setId }) => setId === oathA.setId)?.count, 2)
+  const weapons = items.slots.find(({ slotId }) => slotId === 'WEAPON')
+  assert.equal(weapons.items.find(({ itemId }) => itemId === weaponA.itemId)?.count, 2)
+  assert.deepEqual(items.oathUpgrades, [
     {
       step: 1,
       options: [
@@ -214,10 +143,6 @@ try {
     },
     { step: 2, options: [{ name: '둘째 진의', count: 1 }] }
   ])
-  assert.equal(
-    snapshot.items.some(({ items }) => items.some(({ itemId }) => itemId === 'equipment-weapon-z')),
-    false
-  )
 } finally {
   await client.$disconnect()
 }
