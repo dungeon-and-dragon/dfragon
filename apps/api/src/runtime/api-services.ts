@@ -87,7 +87,11 @@ export interface ApiServicesOptions {
   }
   readonly details: Omit<
     CharacterDetailDependencies,
-    'calculateScore' | 'publishCharacterFetched' | 'readStoredDetail' | 'readStoredPayloads'
+    | 'calculateScore'
+    | 'publishCharacterFetched'
+    | 'readStoredDetail'
+    | 'readStoredPayloads'
+    | 'readFreshStoredPayloads'
   >
   readonly timeline?: TimelineSyncOptions
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
@@ -269,6 +273,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     ...options.details,
     readStoredDetail: (identity, signal) => characterHistory.readLatestSnapshot(identity, signal),
     readStoredPayloads: (identity) => characterHistory.readLatestPayloads(identity),
+    readFreshStoredPayloads: (identity) => characterHistory.readFreshStoredPayloads(identity),
     calculateScore: engine.calculate,
     publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, observation) => {
       const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, observation)

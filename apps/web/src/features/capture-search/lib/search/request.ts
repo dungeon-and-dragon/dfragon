@@ -19,8 +19,8 @@ import {
 import { toRaidObservedValues } from '#features/capture-search/lib/capture/raid/raid-candidate'
 import { SearchHttpFailure } from '#shared/api/api-error'
 import type {
-  CharacterCandidatesHttp,
-  CharacterDetailsHttp
+  CharacterCardSummaryHttp,
+  CharacterCandidatesHttp
 } from '#features/capture-search/api/character-requests'
 import type { CharacterImageHttp } from './character-image-source'
 import type { PortraitColorScorer } from './portrait-color'
@@ -30,7 +30,7 @@ import { buildCharacterCard } from './card-assembler'
 export type IdentificationAdapters = {
   candidates: CharacterCandidatesHttp
   image: CharacterImageHttp
-  details: CharacterDetailsHttp
+  details: CharacterCardSummaryHttp
   scorePortrait: PortraitColorScorer
   selection: CharacterSelectionPolicy
 }
@@ -174,28 +174,28 @@ async function loadDetailsSummary(
 ): Promise<SelectedCharacterSummary> {
   const identity = { serverId: base.serverId, characterId: base.characterId }
   const details = await execution.run((signal) => adapters.details({ ...identity, signal }))
-  const card = buildCharacterCard(details)
+  if (details === null) {
+    return base
+  }
+
+  const card = buildCharacterCard(details.card)
   const character = details.character
-  const adventureName = displayText(character.adventureName)
-  const jobName = displayText(character.jobName)
-  const jobGrowName = displayText(character.jobGrowName)
+  const adventureName = base.adventureName ?? displayText(character.adventureName)
+  const jobName = base.jobName ?? displayText(character.jobName)
+  const jobGrowName = base.jobGrowName ?? displayText(character.jobGrowName)
   const level = displayNumber(character.level)
-  const fame = displayNumber(character.fame)
+  const fame = base.fame ?? displayNumber(character.fame)
   const guildId = displayText(character.guildId)
   const guildName = displayText(character.guildName)
   const equipmentScore = card?.score?.value ?? null
 
   return {
-    characterId: character.characterId,
-    characterName: character.characterName,
-    serverId: character.serverId,
-    serverName: character.serverName,
+    ...base,
     adventureName,
     jobName,
     jobGrowName,
     level,
     fame,
-    imageUrl: base.imageUrl,
     guildId,
     guildName,
     equipmentScore,

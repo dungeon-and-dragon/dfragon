@@ -1,7 +1,8 @@
-import type { CharacterCandidate, CharacterDetails } from '#entities/character'
+import type { CharacterCandidate } from '#entities/character'
 import type {
-  CharacterCandidatesHttp,
-  CharacterDetailsHttp
+  CharacterCardSummary,
+  CharacterCardSummaryHttp,
+  CharacterCandidatesHttp
 } from '#features/capture-search/api/character-requests'
 import { CompletedCache } from './completed-cache'
 
@@ -21,8 +22,10 @@ function cacheCompleted<Input extends { signal: AbortSignal }, Value>(
     }
     const value = await load(input)
     input.signal.throwIfAborted()
-    const serialized = JSON.stringify(value)
-    cache.write(key, structuredClone(value), new TextEncoder().encode(serialized).byteLength)
+    if (value !== null) {
+      const serialized = JSON.stringify(value)
+      cache.write(key, structuredClone(value), new TextEncoder().encode(serialized).byteLength)
+    }
 
     return value
   }
@@ -40,10 +43,12 @@ export function createCachedCharacterCandidates(
   return cacheCompleted(load, ({ nickname }) => nickname, cache)
 }
 
-export function createCachedCharacterDetails(load: CharacterDetailsHttp): CharacterDetailsHttp {
-  const cache = new CompletedCache<CharacterDetails>({
+export function createCachedCharacterCardSummary(
+  load: CharacterCardSummaryHttp
+): CharacterCardSummaryHttp {
+  const cache = new CompletedCache<CharacterCardSummary | null>({
     maximumEntries: 128,
-    maximumBytes: 64 * 1024 * 1024,
+    maximumBytes: 1024 * 1024,
     ttlMs: TTL_MS
   })
 

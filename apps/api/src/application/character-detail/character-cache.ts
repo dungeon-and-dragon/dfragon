@@ -22,15 +22,24 @@ export type FetchCharacter = (
   recordStage: RecordNeopleStage
 ) => Promise<FetchedCharacterPayloads>
 
+export type ReadStoredPayloads = (
+  identity: CharacterIdentity
+) => Promise<FetchedCharacterPayloads | null>
+
+interface CachedCharacter {
+  character: FetchedCharacterPayloads
+  source: 'live' | 'stored'
+}
+
 export type LoadCharacter = (
   identity: CharacterIdentity,
   signal: AbortSignal,
   timings: NeopleStageTimings
-) => Promise<FetchedCharacterPayloads>
+) => Promise<CachedCharacter>
 
 interface SharedFetch {
   controller: AbortController
-  promise: Promise<FetchedCharacterPayloads>
+  promise: Promise<CachedCharacter>
   waiters: number
   settled: boolean
   stages: Map<NeopleStage, number>
@@ -39,8 +48,11 @@ interface SharedFetch {
 
 // lru-cache's fetchMethod reports Neople stages only to the first caller and cancels a shared
 // fetch only through delete(), which would also drop the value a failed refresh must keep.
-export function createCharacterCache(fetchCharacter: FetchCharacter) {
-  const fetched = new LRUCache<string, FetchedCharacterPayloads>({
+export function createCharacterCache(
+  fetchCharacter: FetchCharacter,
+  readFreshStoredPayloads?: ReadStoredPayloads
+) {
+  const fetched = new LRUCache<string, CachedCharacter>({
     max: CHARACTER_CACHE_MAX_CHARACTERS,
     ttl: CHARACTER_CACHE_TTL_MS
   })
@@ -62,12 +74,13 @@ export function createCharacterCache(fetchCharacter: FetchCharacter) {
       controller,
       promise: Promise.resolve()
         .then(() => fetchCharacter(identity, controller.signal, recordStage))
-        .then((result) => {
+        .then((character) => {
           // A fetch abandoned by every waiter or by shutdown must not overwrite the cache late.
           controller.signal.throwIfAborted()
-          fetched.set(key, result)
+          const cached = { character, source: 'live' } as const
+          fetched.set(key, cached)
 
-          return result
+          return cached
         }),
       waiters: 0,
       settled: false,
@@ -94,7 +107,7 @@ export function createCharacterCache(fetchCharacter: FetchCharacter) {
     identity: CharacterIdentity,
     signal: AbortSignal,
     timings: NeopleStageTimings
-  ): Promise<FetchedCharacterPayloads> => {
+  ): Promise<CachedCharacter> => {
     const key = cacheKey(identity)
     let sharedFetch = inFlight.get(key)
     if (!sharedFetch || sharedFetch.controller.signal.aborted) {
@@ -111,7 +124,7 @@ export function createCharacterCache(fetchCharacter: FetchCharacter) {
     shared.timings.add(timings)
     let cancel: () => void = () => undefined
     try {
-      return await new Promise<FetchedCharacterPayloads>((resolve, reject) => {
+      return await new Promise<CachedCharacter>((resolve, reject) => {
         cancel = () => reject(new Error('Character fetch canceled'))
         signal.addEventListener('abort', cancel, { once: true })
         shared.promise.then(resolve, reject)
@@ -138,12 +151,38 @@ export function createCharacterCache(fetchCharacter: FetchCharacter) {
 
   const get: LoadCharacter = async (identity, signal, timings) => {
     ensureOpen(signal)
-    const cached = fetched.get(cacheKey(identity))
+    const key = cacheKey(identity)
+    const cached = fetched.get(key)
     if (cached !== undefined) {
       return cached
     }
 
-    return join(identity, signal, timings)
+    if (readFreshStoredPayloads === undefined || inFlight.has(key)) {
+      return join(identity, signal, timings)
+    }
+
+    // DB 읽기가 실패하면 일반 조회의 Neople 응답을 그대로 사용한다.
+    const character = await readFreshStoredPayloads(identity).catch(() => null)
+    ensureOpen(signal)
+
+    // DB를 읽던 중 갱신한 캐시나 진행 중인 조회를 덮어쓰지 않는다.
+    const current = fetched.get(key)
+    if (current !== undefined) {
+      return current
+    }
+
+    if (character === null || inFlight.has(key)) {
+      return join(identity, signal, timings)
+    }
+
+    const ttl = character.fetchedAt.getTime() + CHARACTER_CACHE_TTL_MS - Date.now()
+    if (ttl <= 0) {
+      return join(identity, signal, timings)
+    }
+    const stored = { character, source: 'stored' } as const
+    fetched.set(key, stored, { ttl })
+
+    return stored
   }
 
   // A failed refresh leaves the previous entry untouched because only a successful fetch writes it.
@@ -151,8 +190,8 @@ export function createCharacterCache(fetchCharacter: FetchCharacter) {
     ensureOpen(signal)
     const cached = fetched.get(cacheKey(identity))
     if (
-      cached !== undefined &&
-      Date.now() - cached.fetchedAt.getTime() < CHARACTER_REFRESH_MIN_INTERVAL_MS
+      cached?.source === 'live' &&
+      Date.now() - cached.character.fetchedAt.getTime() < CHARACTER_REFRESH_MIN_INTERVAL_MS
     ) {
       return cached
     }

@@ -11,6 +11,12 @@ export class CharacterHistoryController {
   routes(): Hono<AccessLogEnv> {
     const routes = new Hono<AccessLogEnv>()
 
+    routes.get('/:serverId/:characterId/card', async (c) => {
+      const summary = await this.service.readLatestCard(readIdentity(c))
+
+      return c.json({ summary })
+    })
+
     routes.get('/:serverId/:characterId/history', async (c) => {
       const history = await this.service.readHistory(readIdentity(c))
 
