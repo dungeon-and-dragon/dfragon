@@ -363,17 +363,17 @@ it('수집한 주가 하나도 없으면 제목 줄 아래 한 줄만 두고 개
       })
   })
 
-  expect(container.textContent).toBe('클리어 집계수집 기록이 없습니다.')
+  expect(container.textContent).toBe('클리어 집계아카이브수집 기록이 없습니다.')
   expect(requested).toEqual(['/stats/clears'])
 })
 
-it('제목은 화면에서 숨기고 가장 최근 주의 기간을 수집 날짜로 기준 명성 왼쪽에 두며 가장 넓은 분모의 기준 명성과 캐릭터 수, 모험단 수를 보인다', async () => {
+it('클리어 집계 제목 옆에 아카이브를 표시하고 가장 최근 주의 기간을 수집 날짜로 기준 명성 왼쪽에 두며 가장 넓은 분모의 기준 명성과 캐릭터 수, 모험단 수를 보인다', async () => {
   await open()
 
   expect(container.querySelector('[aria-label="주 선택"]')).toBeNull()
-  expect(container.querySelector('h1')?.className).toBe('sr-only')
+  expect(container.querySelector('h1')?.classList.contains('sr-only')).toBe(false)
   expect(container.querySelector('header')?.textContent).toBe(
-    '클리어 집계수집 날짜11-12 ~ 11-18기준 명성104,292 이상캐릭터 수2,000모험단 수800'
+    '클리어 집계아카이브수집 날짜11-12 ~ 11-18기준 명성104,292 이상캐릭터 수2,000모험단 수800'
   )
   expect(requestsTo('/stats/clears/overview')).toEqual([
     `/stats/clears/overview?week=${LATEST_WEEK}`
@@ -438,7 +438,7 @@ it('끝난 각인된 악몽 카드는 개요의 주와 관계없이 미션 마�
       week(LAST_CLOSED_WEEK, 3),
       week(LATEST_WEEK, 6),
       week('2026-11-19', 7),
-      { ...week('2026-11-26', 8), closed: false },
+      week('2026-11-26', 8),
       week('2026-12-03', 9)
     ]
   )

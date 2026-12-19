@@ -1012,6 +1012,22 @@ function serveClears(): void {
   )
 }
 
+it('클리어 집계 주소를 직접 열면 통계 탭 없이 마감 주의 아카이브를 보여 준다', async () => {
+  serveClears()
+  window.history.replaceState(null, '', '/clears')
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await vi.waitFor(() => {
+    expect(requestedPaths('/stats/clears/overview').map(({ search }) => search)).toEqual([
+      '?week=2026-11-05'
+    ])
+    expect(container.querySelector('h1')?.parentElement?.textContent).toContain('아카이브')
+  })
+  expect(container.querySelector('nav[aria-label="통계 종류"]')).toBeNull()
+  expect(window.location.pathname).toBe('/clears')
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+})
+
 it('클리어 상세에서 고른 컨텐츠 카드를 다시 누르면 주를 뺀 전체 개요로 돌아간다', async () => {
   serveClears()
   window.history.replaceState(null, '', '/clears/michaela?week=2026-11-05')
