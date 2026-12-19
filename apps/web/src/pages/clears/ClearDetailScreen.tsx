@@ -14,10 +14,8 @@ import {
   type ClearWeekOverWeek,
   shareText
 } from '#entities/ranking'
-import { TitleBox } from '#shared/ui/TitleBox'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import {
-  contentWeeks,
   fameBandChart,
   findGroup,
   findStage,
@@ -47,14 +45,13 @@ import {
   rateOf,
   splitAdventureColumns,
   weekChangeOf,
-  weekOf,
-  weekOrLatestClosed
+  weekOf
 } from './clear-overview'
 import { seoulDateOf } from './clear-weeks'
 import { ClearContentCards } from './components/ClearContentCards'
 import { ClearScreenSkeleton, ClearStatsSkeleton } from './components/ClearSkeleton'
 import { ClearJobTable } from './components/ClearJobTable'
-import { CLEAR_TITLE, ClearTimePanel, ClearTitle, Panel } from './components/ClearPanel'
+import { ClearTimePanel, ClearTitle, Panel } from './components/ClearPanel'
 import { clearClasses } from './components/clear-classes'
 import { ClearWeekWheel } from './components/ClearWeekWheel'
 import { useClearContentStats, useClearStats } from './api/useClearStats'
@@ -115,7 +112,7 @@ export function ClearDetailScreen({
     case 'error':
       return (
         <div className={clearClasses.screen}>
-          <TitleBox title={CLEAR_TITLE} />
+          <ClearTitle />
           <p role="alert" className={clearClasses.state}>
             {result.message}
           </p>
@@ -126,11 +123,11 @@ export function ClearDetailScreen({
       const group = findGroup(contents, contentKey)
       const chosen = group !== undefined ? findStage(group, stage) : undefined
       const selected =
-        chosen !== undefined ? findOverviewWeek(contentWeeks(chosen.content), week) : undefined
+        chosen !== undefined ? findOverviewWeek(chosen.content.weeks, week) : undefined
       if (group === undefined || chosen === undefined || selected === undefined) {
         return (
           <div className={clearClasses.screen}>
-            <TitleBox title={CLEAR_TITLE} />
+            <ClearTitle />
             <p className={clearClasses.empty}>수집 기록이 없습니다.</p>
           </div>
         )
@@ -172,7 +169,6 @@ function Detail({
     result.status === 'success'
       ? result.value.adventures.reduce((sum, { adventures }) => sum + adventures, 0)
       : null
-  const cardWeekOf = selected.closed ? weekOf : weekOrLatestClosed
 
   function openCard(card: ContentCard): void {
     onContentOpen(card.key)
@@ -182,7 +178,7 @@ function Detail({
     <div className={clearClasses.screen}>
       <ClearTitle summary={week} />
       <ClearContentCards
-        cards={contentCards(contents, weekStart, cardWeekOf)}
+        cards={contentCards(contents, weekStart)}
         selectedKey={place.group.key}
         onOpen={openCard}
       />
@@ -277,7 +273,7 @@ function ContentHead({
         </dl>
       )}
       <ClearWeekWheel
-        weeks={contentWeeks(content)}
+        weeks={content.weeks}
         selected={selected}
         labelOf={weekLabelOf}
         onSelect={onWeekSelect}

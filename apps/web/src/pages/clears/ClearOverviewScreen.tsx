@@ -5,7 +5,6 @@ import { BoxPlotChart } from '#shared/ui/chart/BoxPlot'
 import { BoxPlotLegend } from '#shared/ui/chart/ChartLegend'
 import { Columns } from '#shared/ui/chart/Columns'
 import { LineChart } from '#shared/ui/chart/LineChart'
-import { TitleBox } from '#shared/ui/TitleBox'
 import {
   adventureColumns,
   type BaseContentOption,
@@ -27,7 +26,7 @@ import {
 import { BaseContentSelect } from './components/BaseContentSelect'
 import { ClearContentCards } from './components/ClearContentCards'
 import { ClearScreenSkeleton, ClearStatsSkeleton } from './components/ClearSkeleton'
-import { CLEAR_TITLE, ClearTimePanel, ClearTitle, Panel } from './components/ClearPanel'
+import { ClearTimePanel, ClearTitle, Panel } from './components/ClearPanel'
 import { clearClasses } from './components/clear-classes'
 import { useChoice } from './hooks/useChoice'
 import { useClearContentStats, useClearOverview, useClearStats } from './api/useClearStats'
@@ -71,7 +70,7 @@ export function ClearOverviewScreen({
     case 'error':
       return (
         <div className={clearClasses.screen}>
-          <TitleBox title={CLEAR_TITLE} />
+          <ClearTitle />
           <p role="alert" className={clearClasses.state}>
             {result.message}
           </p>
@@ -84,7 +83,7 @@ export function ClearOverviewScreen({
       if (selected === undefined) {
         return (
           <div className={clearClasses.screen}>
-            <TitleBox title={CLEAR_TITLE} />
+            <ClearTitle />
             <p className={clearClasses.empty}>수집 기록이 없습니다.</p>
           </div>
         )
@@ -122,11 +121,7 @@ function Overview({
 
   return (
     <div className={clearClasses.screen}>
-      <ClearTitle
-        summary={weekSummaryOf(contents, weekStart)}
-        period={weekRangeText(weekStart)}
-        titleHidden
-      />
+      <ClearTitle summary={weekSummaryOf(contents, weekStart)} period={weekRangeText(weekStart)} />
       <ClearContentCards cards={contentCards(contents, weekStart)} onOpen={openContent} />
       {hasRateValues(contents) && (
         <ClearRatePanel contents={contents} weeks={weeks} weekStart={weekStart} />

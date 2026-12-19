@@ -100,7 +100,6 @@ function WheelRow({
       className={`${ROW} ${selected ? ROW_SELECTED : ROW_IDLE}`}
     >
       {labelOf(week.weekStart)}
-      {!week.closed && <small className="badge bg-inset text-fg-muted">집계 중</small>}
     </button>
   )
 }
