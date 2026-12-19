@@ -1,6 +1,5 @@
 export {
   EquipmentAdoptionSnapshotService,
-  createEquipmentAdoptionPatchRefreshJob,
   createEquipmentAdoptionSnapshotJob
 } from './equipment-adoption-snapshot.js'
 export {
@@ -17,6 +16,5 @@ export {
   createItemAdoptionJob,
   createSetAdoptionJob,
   createSkillAdoptionJob,
-  createSkillAdoptionPatchRefreshJob,
   createSkillAdoptionSnapshotJob
 } from './stats-jobs.js'
