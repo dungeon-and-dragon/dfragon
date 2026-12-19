@@ -14,7 +14,7 @@ import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
-import { useSkillDescriptions } from './api/useSkillDescriptions'
+import { SkillDescriptionSource } from './api/useSkillDescriptions'
 import { type JobSkill, useSkillRatesSimulation } from './api/useSkillRatesSimulation'
 import { BulkEditor } from './components/BulkEditor'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
@@ -329,7 +329,6 @@ function Simulator({
     skillRatesBody,
     skillRates && !waitsForCatalog
   )
-  const descriptions = useSkillDescriptions(identity, skillRates)
   const receivedJobSkills = jobSkillsIn(skillRatesResult)
 
   // 배우지 않은 스킬의 API ID는 퍼쿨 응답에서야 알 수 있어, 목록을 받으면 바로 다시 그려 그 스킬을 실은 요청을 한 번 더 보낸다. 처음
@@ -338,6 +337,21 @@ function Simulator({
     setJobSkills(receivedJobSkills)
   }
 
+  const skillIdsByName = useMemo(() => {
+    const skillIds = new Map<string, string>()
+
+    for (const { name, skillId } of [
+      ...(jobSkills ?? NO_JOB_SKILLS),
+      ...(style?.active ?? []),
+      ...(style?.passive ?? [])
+    ]) {
+      if (name && skillId) {
+        skillIds.set(name.trim(), skillId)
+      }
+    }
+
+    return skillIds
+  }, [jobSkills, style])
   const ratesByName = useMemo(
     () => skillRatesByName(skillRatesResult.status === 'success' ? skillRatesResult.data : null),
     [skillRatesResult]
@@ -517,16 +531,11 @@ function Simulator({
       detail={skillDetail}
       rate={ratesByName.get(skillDetail.skill.name) ?? null}
       upgradePicker={upgradePicker}
-      descriptions={descriptions}
       onLevelChange={changeSkillLevel}
     />
   )
   const upgradeLists = shownView === 'skill' && upgradePicker !== null && (
-    <SkillUpgradeLists
-      picker={upgradePicker}
-      finalLevelOf={finalSkillLevelOf}
-      descriptions={descriptions}
-    />
+    <SkillUpgradeLists picker={upgradePicker} finalLevelOf={finalSkillLevelOf} />
   )
   const equipmentEditor = bulkOpen ? bulkEditor : slotEditor
   const editor = shownView === 'skill' ? skillEditor : equipmentEditor
@@ -540,7 +549,7 @@ function Simulator({
       ? { remaining: skillLeveling.leveling.remainingSp, total: skillLeveling.leveling.totalSp }
       : null
 
-  return (
+  const screen = (
     // 위에 붙는 요약 줄의 높이다. 조작 패널은 요약 줄 아래에 붙고, 선택 버튼이 길면 창 높이 안에서 따로 스크롤한다.
     // 900px 미만에서는 요약 줄이 서버와 이름, 점수의 두 줄이다.
     // 스킬 퍼쿨 화면은 data-page-width가 페이지 상자를 넓히고, 1367px 이상에서 퍼쿨을 셋째 열에, 그보다 좁으면
@@ -597,7 +606,6 @@ function Simulator({
               skillLeveling={skillLeveling}
               upgrades={skillUpgrades}
               finalLevelOf={finalSkillLevelOf}
-              descriptions={descriptions}
               selectedSkillId={selectedSkillId}
               onPress={pressSkill}
             />
@@ -658,7 +666,6 @@ function Simulator({
             <SkillRatesPanel
               character={character}
               upgrades={skillUpgrades}
-              descriptions={descriptions}
               result={skillRatesResult}
             />
           </div>
@@ -668,5 +675,9 @@ function Simulator({
         {editor}
       </BottomSheet>
     </div>
+  )
+
+  return (
+    <SkillDescriptionSource value={{ identity, skillIdsByName }}>{screen}</SkillDescriptionSource>
   )
 }

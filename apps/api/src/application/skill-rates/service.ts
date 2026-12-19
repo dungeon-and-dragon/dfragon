@@ -155,7 +155,8 @@ export class SkillRatesService {
 
   async descriptions(
     identity: CharacterIdentity,
-    signal: AbortSignal
+    signal: AbortSignal,
+    requestedSkillId?: string
   ): Promise<SkillDescription[]> {
     const { payloads, items } = await this.loadScoreSource(identity, signal)
     const job = skillRatesJobOf(payloads.basic)
@@ -167,8 +168,13 @@ export class SkillRatesService {
     const requirements = await this.module.requirements(job)
     const learned = learnedSkillIdsOf(toScoreEngineInput(payloads, items))
     const skillIds = new Set([...(requirements?.skillIds ?? []), ...learned])
+    if (requestedSkillId !== undefined && !skillIds.has(requestedSkillId)) {
+      return []
+    }
+
+    const selected = requestedSkillId !== undefined ? [requestedSkillId] : [...skillIds]
     const loaded = await Promise.all(
-      [...skillIds].map((skillId) => this.skillDetails.load(job.jobId, [skillId]))
+      selected.map((skillId) => this.skillDetails.load(job.jobId, [skillId]))
     )
     const details = loaded.flatMap((skills) => Object.values(skills ?? {}))
     const descriptions = details.map((detail) => skillDescriptionOf(detail))

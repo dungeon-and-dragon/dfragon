@@ -97,12 +97,23 @@ export function skillRatesRoute(detail: CharacterDetailView, respond: Respond) {
   )
 }
 
-export function skillDescriptionsRoute({ character }: CharacterDetailView) {
+export function skillDescriptionsRoute({ character, skillStyle }: CharacterDetailView) {
   const { serverId, characterId } = character
+  const { style } = skillStyle ?? {}
+  const skills = [
+    ...(style?.active ?? []),
+    ...(style?.passive ?? []),
+    ...skillLevelingJobSkillsFixture
+  ]
+  const url = characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH)
 
-  return http.get(characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH), () =>
-    HttpResponse.json({ skills: skillDescriptionsFixture })
-  )
+  return http.get(`${url}/:skillId`, ({ params }) => {
+    const name = skills.find(({ skillId }) => skillId === params.skillId)?.name
+
+    return HttpResponse.json({
+      skills: skillDescriptionsFixture.filter((skill) => skill.name === name)
+    })
+  })
 }
 
 function skillRatesStoryHandlers(detail: CharacterDetailView, respond: Respond) {
