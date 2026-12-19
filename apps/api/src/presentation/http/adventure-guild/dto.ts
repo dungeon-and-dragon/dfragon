@@ -7,6 +7,7 @@ import type {
 import { z } from 'zod'
 import {
   ADVENTURE_TIMELINE_KINDS,
+  isActivitySeasonAllowed,
   parseAdventureTimelineCursor,
   type ActivitySeason,
   type AdventureActivity,
@@ -20,7 +21,11 @@ import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-fa
 import { type CharacterRow, toCharacterRow } from '#domain/character-row.js'
 
 const SEASON_NUMBER_PATTERN = /^[1-9]\d{0,3}$/
-const seasonNumber = z.string().regex(SEASON_NUMBER_PATTERN).transform(Number)
+const seasonNumber = z
+  .string()
+  .regex(SEASON_NUMBER_PATTERN)
+  .transform(Number)
+  .refine(isActivitySeasonAllowed)
 
 export const activityQuery = z.object({ season: seasonNumber.optional() })
 

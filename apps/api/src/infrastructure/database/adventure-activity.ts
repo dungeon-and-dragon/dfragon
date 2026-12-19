@@ -205,10 +205,7 @@ export async function readAdventureActivity(
 
     return { characters, activity: { seasons, season: null, ...activity } }
   }
-  const available = seasons.some(({ id, available }) => id === season.id && available)
-  const activity = available
-    ? await readSeasonActivity(client, characters, season)
-    : emptySeasonActivity()
+  const activity = await readSeasonActivity(client, characters, season)
 
   return { characters, activity: { seasons, season, ...activity } }
 }
@@ -223,11 +220,7 @@ export async function readAdventureSeasonDays(
   if (context === undefined || context.season === undefined) {
     return undefined
   }
-  const { characters, seasons, season } = context
-  const available = seasons.some(({ id, available }) => id === season.id && available)
-  if (!available) {
-    return { season: season.id, days: [] }
-  }
+  const { characters, season } = context
   const records = await readActivityRecords(
     client,
     characters,
