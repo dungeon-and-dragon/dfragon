@@ -81,7 +81,6 @@ const contentClearSettingSchema = z.object({
   id: z.string(),
   kind: z.enum(['raid', 'challenge', 'legion']),
   name: z.string(),
-  collected: z.boolean(),
   shown: z.boolean(),
   scoreBandMinPopulation: z.int().nonnegative()
 })

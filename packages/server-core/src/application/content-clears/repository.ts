@@ -9,7 +9,6 @@ import type {
   ClearJobFameSample,
   ClearJobScoreSample,
   ClearOverviewWeekSamples,
-  ClearPopulationJob,
   ClearScoreBandCount,
   ClearWeekMoveCount,
   ClearWeekMoveSelection,
@@ -20,10 +19,7 @@ import type {
   ClearWeekGroupScoreSample,
   ClearWeekRatioCount,
   ClearWeekSelection,
-  ContentClearPopulationInput,
   ContentClearSetting,
-  LegionClearWeek,
-  StoredClearContentWeekSample,
   StoredClearPopulation
 } from '@dfragon/database'
 
@@ -62,26 +58,4 @@ export interface ClearStatsRepository extends ClearSampleRepository {
     computedSince: Date
   ): Promise<ClearContentWeekSamples | null>
   readOverviewSamples(weekStart: Date): Promise<ClearOverviewWeekSamples | null>
-}
-
-export interface ClearWeekSampleRepository extends ClearSampleRepository {
-  readSettings(): Promise<ContentClearSetting[]>
-  readPopulations(): Promise<StoredClearPopulation[]>
-  readContentWeekSampleWeeks(): Promise<StoredClearContentWeekSample[]>
-  readOverviewSampleWeeks(): Promise<Date[]>
-  readPopulationJobs(minMaxFame: number): Promise<ClearPopulationJob[]>
-  countPopulationAdventures(minMaxFame: number): Promise<number>
-  recordLegionClears(week: LegionClearWeek): Promise<void>
-  analyzeContentClears(): Promise<void>
-  recordPopulation(population: ContentClearPopulationInput): Promise<void>
-  recordContentWeekSamples(
-    week: ClearContentWeek,
-    samples: ClearContentWeekSamples,
-    computedAt: Date
-  ): Promise<void>
-  recordOverviewSamples(
-    weekStart: Date,
-    samples: ClearOverviewWeekSamples,
-    computedAt: Date
-  ): Promise<void>
 }

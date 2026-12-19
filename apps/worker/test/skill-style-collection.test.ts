@@ -107,11 +107,11 @@ test('대상 캐릭터의 스킬 스타일을 받아 받은 시각과 함께 저
 })
 
 for (const kind of ['unavailable', 'timeout'] as const) {
-  test(`Neople ${kind} 실패는 건너뛰지 않고 쉬지 않은 채 그 캐릭터만 다시 받는다`, async () => {
-    const { dependencies, saved, pauses } = collection(
+  test(`Neople ${kind}로 두 번 실패한 캐릭터만 쉬지 않고 세 번째까지 다시 받아 저장한다`, async () => {
+    const { dependencies, saved, pauses, attempts } = collection(
       [character('a'), character('b'), character('c')],
       (characterId, attempt) => {
-        if (characterId === 'b' && attempt === 1) {
+        if (characterId === 'b' && attempt < 3) {
           throw new NeopleRequestFailure(kind)
         }
 
@@ -126,12 +126,20 @@ for (const kind of ['unavailable', 'timeout'] as const) {
       ['a', 'b', 'c']
     )
     assert.deepEqual(summary, { characters: 3, saved: 3, skipped: 0 })
+    assert.deepEqual(
+      attempts,
+      new Map([
+        ['a', 1],
+        ['b', 3],
+        ['c', 1]
+      ])
+    )
     assert.deepEqual(pauses, [])
   })
 }
 
 test('묶음의 다른 캐릭터는 받았는데 한 캐릭터만 세 번 연속 unavailable이면 쉬지 않고 그 캐릭터만 건너뛰고 다음 묶음으로 넘어간다', async () => {
-  const { dependencies, saved, pauses, progress } = collection(
+  const { dependencies, saved, pauses, progress, attempts } = collection(
     [character('a'), character('stuck'), character('c')],
     (characterId) => {
       if (characterId === 'stuck') {
@@ -154,6 +162,14 @@ test('묶음의 다른 캐릭터는 받았는데 한 캐릭터만 세 번 연속
   assert.deepEqual(
     saved.map(({ characterId }) => characterId),
     ['a', 'c']
+  )
+  assert.deepEqual(
+    attempts,
+    new Map([
+      ['a', 1],
+      ['stuck', 3],
+      ['c', 1]
+    ])
   )
   assert.deepEqual(pauses, [])
   assert.deepEqual(

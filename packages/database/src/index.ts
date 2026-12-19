@@ -138,11 +138,7 @@ export type {
   CharacterSets,
   CharacterSetsInput
 } from './character-sets.js'
-export {
-  recordCharacterActive,
-  recordCharactersActive
-} from './character-activity.js'
-export type { CharacterActivityInput } from './character-activity.js'
+export { recordCharacterActive } from './character-activity.js'
 export {
   enqueueCollectedCharacters,
   readCollectionSummary,
@@ -156,18 +152,8 @@ export type {
   CollectionFailureCount,
   CollectionSummary
 } from './character-collection.js'
-export {
-  finishClearRecordBackfill,
-  readClearRecordBackfill,
-  readClearRecordCursors,
-  recordClearRecordBackfillProgress,
-  recordClearRecordCursors,
-  recordClearRecords,
-  startClearRecordBackfill
-} from './clear-record.js'
+export { recordClearRecords } from './clear-record.js'
 export type {
-  ClearRecordBackfillProgress,
-  ClearRecordCursor,
   ClearRecordInput,
   LegionClearRecordInput,
   RaidClearRecordInput
@@ -176,15 +162,8 @@ export { createDatabaseClient } from './client.js'
 export { readContentFirstClears } from './content-first-clear.js'
 export type { ContentFirstClear } from './content-first-clear.js'
 export {
-  analyzeContentClears,
-  countClearPopulation,
-  countClearPopulationAdventures,
-  finishContentClearCollection,
-  readClearPopulationJobs,
-  readClearPopulationPage,
   readContentClearAdventureSizes,
   readContentClearCollectedAt,
-  readContentClearCollection,
   readContentClearFameBands,
   readContentClearFames,
   readContentClearFirstWeeks,
@@ -202,11 +181,9 @@ export {
   readSelectedContentClearJobFames,
   readSelectedContentClearJobScores,
   readSelectedContentClearTimes,
-  recordContentClearCollectionProgress,
   recordContentClearPopulation,
   recordContentClears,
-  recordLegionContentClears,
-  startContentClearCollection
+  recordLegionContentClears
 } from './content-clear.js'
 export type {
   ClearAdventureSize,
@@ -217,8 +194,6 @@ export type {
   ClearFirstWeekCount,
   ClearJobFameSample,
   ClearJobScoreSample,
-  ClearPopulationPage,
-  ClearPopulationSelection,
   ClearPopulationJob,
   ClearScoreBandCount,
   ClearScoreSample,
@@ -234,12 +209,10 @@ export type {
   ClearWeekMoveTo,
   ClearWeekRatioCount,
   ClearWeekSelection,
-  ContentClearCollectionProgress,
   ContentClearInput,
   ContentClearKind,
   ContentClearPopulationInput,
   LegionClearWeek,
-  PopulationActivity,
   StoredClearPopulation
 } from './content-clear.js'
 export { changeContentClearSetting, readContentClearSettings } from './content-clear-setting.js'
@@ -253,18 +226,13 @@ export { readSkillLevelCaps, resetSkillLevelCap, setSkillLevelCap } from './skil
 export type { SkillLevelCap, SkillLevelCapChange } from './skill-level-cap.js'
 export type { ContentClearSetting, ContentClearSettingChange } from './content-clear-setting.js'
 export {
-  readContentClearOverviewSampleWeeks,
   readContentClearOverviewSamples,
-  readContentClearWeekSampleWeeks,
-  readContentClearWeekSamples,
-  recordContentClearOverviewSamples,
-  recordContentClearWeekSamples
+  readContentClearWeekSamples
 } from './content-clear-week-sample.js'
 export type {
   ClearContentWeek,
   ClearContentWeekSamples,
-  ClearOverviewWeekSamples,
-  StoredClearContentWeekSample
+  ClearOverviewWeekSamples
 } from './content-clear-week-sample.js'
 export type { DatabaseClient, DatabasePoolOptions } from './client.js'
 export { readDatabaseConfiguration } from './configuration.js'

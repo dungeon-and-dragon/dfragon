@@ -1,11 +1,9 @@
 export {
   CLEAR_CONTENTS,
   filterClearContents,
-  findContentClear,
   findStagePair,
   hasScoreStats,
   toCollectionMinFame,
-  toContentClearInput,
   toLatestContents,
   toPopulationMinFame
 } from './contents.js'

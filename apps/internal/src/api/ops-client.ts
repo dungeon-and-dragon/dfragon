@@ -76,7 +76,6 @@ export type LabCandidateQuery =
 
 export type ContentClearSettingChange = {
   contentId: string
-  collected?: boolean
   shown?: boolean
   scoreBandMinPopulation?: number
 }

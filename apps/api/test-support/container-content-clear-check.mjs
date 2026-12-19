@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  countClearPopulation,
   createDatabaseClient,
-  readClearPopulationJobs,
-  readClearPopulationPage,
   readContentClearAdventureSizes,
   readContentClearCollectedAt,
   readContentClearFameBands,
@@ -36,8 +33,7 @@ import {
 } from '@dfragon/database'
 import { ClearStatsService } from './dist/application/content-clears/service.js'
 
-// 합성 캐릭터와 클리어 기록이다. 최고 명성은 앞 단계가 넣은 캐릭터보다 높게 두어 수집 대상의 맨 앞에 온다.
-// 수집 대상은 眞 전직 캐릭터라 합성 전직 이름도 眞으로 시작한다.
+// 클리어 분모는 眞 각성 캐릭터를 세므로 합성 전직 이름도 眞으로 시작한다.
 const at = (time) => new Date(`${time}+09:00`)
 const basic = (
   serverId,
@@ -180,77 +176,6 @@ try {
   ]) {
     await recordCharacterBasic(client, character)
   }
-  const allEligible = { minMaxFame: collectionMinFame, activity: 'include-inactive' }
-  const eligible = await readClearPopulationPage(client, allEligible, {
-    after: undefined,
-    skip: 0,
-    limit: 1000
-  })
-  const ids = eligible.map(({ characterId }) => characterId)
-  assert.ok(ids.includes('clear-floor'))
-  assert.ok(!ids.includes('clear-below-floor'))
-  assert.ok(!ids.includes('clear-no-fame'))
-
-  // 나눠 읽을 때는 최고 명성과 상관없이 서버, 캐릭터 순이고, 읽은 캐릭터 다음부터나 건너뛴 수 다음부터 잇는다.
-  const selection = { minMaxFame: 900000, activity: 'include-inactive' }
-  const everyPage = await readClearPopulationPage(client, selection, {
-    after: undefined,
-    skip: 0,
-    limit: 1000
-  })
-  assert.deepEqual(
-    everyPage.filter(({ characterId }) => characterId.startsWith('clear-')),
-    [
-      { serverId: 'cain', characterId: 'clear-dropped' },
-      { serverId: 'cain', characterId: 'clear-tie' },
-      { serverId: 'cain', characterId: 'clear-tie-2' },
-      { serverId: 'cain', characterId: 'clear-top' },
-      { serverId: 'siroco', characterId: 'clear-tie' }
-    ]
-  )
-  assert.equal(await countClearPopulation(client, selection), everyPage.length)
-  assert.deepEqual(
-    await readClearPopulationPage(client, selection, { after: everyPage[1], skip: 0, limit: 2 }),
-    everyPage.slice(2, 4)
-  )
-  assert.deepEqual(
-    await readClearPopulationPage(client, selection, { after: undefined, skip: 3, limit: 2 }),
-    everyPage.slice(3, 5)
-  )
-  const syntheticJobs = async (minMaxFame) =>
-    (await readClearPopulationJobs(client, minMaxFame)).filter(
-      ({ jobId }) => jobId === 'synthetic-clear-job'
-    )
-  const syntheticJob = (count) => ({
-    jobId: 'synthetic-clear-job',
-    jobGrowId: 'synthetic-clear-grow',
-    jobName: '합성직업',
-    jobGrowName: '眞 합성전직',
-    count
-  })
-
-  assert.deepEqual(await syntheticJobs(collectionMinFame), [syntheticJob(6)])
-  assert.deepEqual(await syntheticJobs(900001), [syntheticJob(2)])
-
-  // 예전 상한 10만 명을 넘는 수집 대상도 모두 읽는다.
-  const previousCount = await countClearPopulation(client, allEligible)
-  const bulkCharacters = 100001
-  await client.$executeRaw`
-    INSERT INTO characters (server_id, character_id, character_name, adventure_id, max_fame, job_grow_name)
-    SELECT 'cain', 'clear-bulk-' || n, '합성대량' || n, adventure_id, ${collectionMinFame} + n, '眞 합성전직'
-    FROM generate_series(1, ${bulkCharacters}) AS n
-    CROSS JOIN (SELECT adventure_id FROM characters WHERE character_id = 'clear-top') adventure`
-  const bulkPage = await readClearPopulationPage(client, allEligible, {
-    after: undefined,
-    skip: 0,
-    limit: previousCount + bulkCharacters
-  })
-  assert.equal(
-    bulkPage.filter(({ characterId }) => characterId.startsWith('clear-bulk-')).length,
-    bulkCharacters
-  )
-  await client.$executeRaw`DELETE FROM characters WHERE character_id LIKE 'clear-bulk-%'`
-
   // 조회 경로가 읽는 집계다. 앞 단계의 clear-a, clear-b는 캐릭터 행이 없어 전직 없음, 혼자인 모험단으로 센다.
   for (const character of [
     basic('cain', 'clear-c', 1000),
