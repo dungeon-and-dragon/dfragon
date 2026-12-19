@@ -5,7 +5,8 @@ import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/clears/closed/nightmare')({
   ssr: true,
-  head: () => pageHead({ title: NIGHTMARE_TITLE, path: '/clears/closed/nightmare' }),
+  head: () =>
+    pageHead({ indexed: false, title: NIGHTMARE_TITLE, path: '/clears/closed/nightmare' }),
   loader: async ({ context: { queryClient } }) => {
     await prefetchOnServer(queryClient, clearStatsQuery)
   },

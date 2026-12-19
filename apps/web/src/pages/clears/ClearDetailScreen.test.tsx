@@ -37,7 +37,7 @@ afterEach(async () => {
 })
 
 const LATEST_WEEK = '2026-11-12'
-const LAST_CLOSED_WEEK = '2026-11-05'
+const MIDDLE_WEEK = '2026-11-05'
 const PREVIOUS_WEEK = '2026-10-29'
 
 function week(
@@ -47,7 +47,7 @@ function week(
 ): ClearWeek {
   return {
     weekStart,
-    closed: weekStart !== LATEST_WEEK,
+    closed: true,
     population: 1000,
     adventurePopulation: 500,
     minFame: 104292,
@@ -79,7 +79,7 @@ const michaelaHard = content(
       { ratio: null, cleared: 61 },
       { ratio: 50, cleared: 0 }
     ]),
-    week(LAST_CLOSED_WEEK, 57, [
+    week(MIDDLE_WEEK, 57, [
       { ratio: null, cleared: 47 },
       { ratio: 50, cleared: 10 }
     ]),
@@ -93,12 +93,12 @@ const michaelaNormal = content(
   MICHAELA_RELEASE,
   [
     week(PREVIOUS_WEEK, 106),
-    week(LAST_CLOSED_WEEK, 106),
+    week(MIDDLE_WEEK, 106),
     { ...week(LATEST_WEEK, 100), adventurePopulation: null }
   ]
 )
 const inae = content('inae-twilight', 'raid', '이내 황혼전', '2025-08-20T21:00:00.000Z', [
-  week(LAST_CLOSED_WEEK, 50),
+  week(MIDDLE_WEEK, 50),
   week(LATEST_WEEK, 53)
 ])
 const nightmare = content(
@@ -106,7 +106,7 @@ const nightmare = content(
   'challenge',
   '각인된 악몽 "죽음을 딛고 선 자"',
   '2026-11-04T21:00:00.000Z',
-  [week(LAST_CLOSED_WEEK, 3), week(LATEST_WEEK, 6)]
+  [week(MIDDLE_WEEK, 3), week(LATEST_WEEK, 6)]
 )
 
 const apocalypse = content(
@@ -114,7 +114,7 @@ const apocalypse = content(
   'legion',
   '아포칼립스',
   '2026-04-22T21:00:00.000Z',
-  [week(LAST_CLOSED_WEEK, 400), week(LATEST_WEEK, 420)]
+  [week(MIDDLE_WEEK, 400), week(LATEST_WEEK, 420)]
 )
 
 const stats: ClearStats = {
@@ -380,7 +380,19 @@ it('받는 중에는 제목을 두고 패널은 두지 않는다', async () => {
 it('모르는 컨텐츠 주소는 제목 줄 아래 한 줄만 둔다', async () => {
   await open({ contentKey: 'unknown' })
 
-  expect(container.textContent).toBe('클리어 집계수집 기록이 없습니다.')
+  expect(container.textContent).toBe('클리어 집계아카이브수집 기록이 없습니다.')
+})
+
+it('마감 주가 없는 컨텐츠는 빈 상태를 보이고 상세를 조회하지 않는다', async () => {
+  const unclosedStats: ClearStats = {
+    contents: [{ ...inae, weeks: [{ ...week(LATEST_WEEK, 53), closed: false }] }],
+    legions: []
+  }
+
+  await open({ contentKey: 'inae' }, { stats: () => HttpResponse.json(unclosedStats) })
+
+  expect(container.textContent).toBe('클리어 집계아카이브수집 기록이 없습니다.')
+  expect(contentRequests()).toEqual([])
 })
 
 it('고른 컨텐츠 카드를 눌린 상태로 두고, 고른 카드나 다른 카드를 누르면 그 컨텐츠 묶음을 알린다', async () => {
@@ -396,44 +408,43 @@ it('고른 컨텐츠 카드를 눌린 상태로 두고, 고른 카드나 다른 
   expect(onContentOpen).toHaveBeenLastCalledWith('nightmare')
 })
 
-it('실시간 집계 컨텐츠는 week 없이 열면 진행 중인 주를 열고, 그 주가 없는 컨텐츠 카드는 마지막 마감 주 값으로 둔다', async () => {
-  const LIVE_WEEK = '2026-11-19'
-  const closedWeeks = (content: ClearContent): ClearContent => ({
-    ...content,
-    weeks: content.weeks.map((stored) => ({ ...stored, closed: true }))
-  })
-  const liveStats: ClearStats = {
+it('미마감 주가 있어도 상세는 마지막 마감 주를 열고, 미마감 주 주소로 접근해도 그 주를 조회하지 않는다', async () => {
+  const unclosedWeek = '2026-11-19'
+  const unclosedStats: ClearStats = {
+    ...stats,
     contents: [
-      closedWeeks(inae),
-      closedWeeks(michaelaNormal),
-      closedWeeks(michaelaHard),
+      inae,
+      michaelaNormal,
+      michaelaHard,
       {
-        ...closedWeeks(nightmare),
-        weeks: [...closedWeeks(nightmare).weeks, { ...week(LIVE_WEEK, 9), closed: false }]
+        ...nightmare,
+        weeks: [...nightmare.weeks, { ...week(unclosedWeek, 9), closed: false }]
       }
-    ],
-    legions: []
+    ]
   }
+  const replies = { stats: () => HttpResponse.json(unclosedStats) }
 
-  await open({ contentKey: 'nightmare' }, { stats: () => HttpResponse.json(liveStats) })
+  await open({ contentKey: 'nightmare' }, replies)
 
-  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-1?week=${LIVE_WEEK}`])
-  expect(panel('컨텐츠')?.textContent).toContain('집계 중')
-  expect(cardButtons().map((card) => card.getAttribute('aria-pressed'))).toEqual([
-    'true',
-    'false',
-    'false'
-  ])
+  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-1?week=${LATEST_WEEK}`])
+  expect(panel('컨텐츠')?.textContent).not.toContain('집계 중')
   expect(cardButtons()[1]?.textContent).toContain('6.0%')
+
+  await open({ contentKey: 'nightmare', week: unclosedWeek }, replies)
+
+  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-1?week=${LATEST_WEEK}`])
+  expect(panel('컨텐츠')?.textContent).toContain('클리어 캐릭터6 0.6%')
 })
 
 it('컨텐츠 줄에 종류와 출시일, 이름, 단계, 클리어 캐릭터와 클리어 모험단의 수와 비율, 지난주 대비와 주차 휠을 둔다', async () => {
-  await open({ contentKey: 'michaela', week: LAST_CLOSED_WEEK })
+  await open({ contentKey: 'michaela', week: MIDDLE_WEEK })
 
-  expect(container.querySelector('header')?.textContent).toContain('캐릭터 수1,000모험단 수500')
+  expect(container.querySelector('header')?.textContent).toContain(
+    '클리어 집계아카이브기준 명성104,292 이상캐릭터 수1,000모험단 수500'
+  )
 
   expect(panel('컨텐츠')?.textContent).toBe(
-    '레이드 · 출시 2026-08-06무너진 성자 미카엘라하드일반클리어 캐릭터57 5.7%클리어 모험단75 15.0%지난주 대비▼ 0.4%p13주차14주차15주차집계 중'
+    '레이드 · 출시 2026-08-06무너진 성자 미카엘라하드일반클리어 캐릭터57 5.7%클리어 모험단75 15.0%지난주 대비▼ 0.4%p13주차14주차15주차'
   )
 })
 
@@ -460,11 +471,11 @@ it('휠의 이전 주를 누르면 그 주를 고른다', async () => {
 
   await click(buttonNamed('14주차'))
 
-  expect(onWeekSelect).toHaveBeenCalledWith(LAST_CLOSED_WEEK)
+  expect(onWeekSelect).toHaveBeenCalledWith(MIDDLE_WEEK)
 })
 
 it('일반과 하드가 있는 레이드는 상세 카드를 모두 두고, 클리어가 있는 배율이 둘 이상인 주에만 배율별 클리어를 둔다', async () => {
-  await open({ contentKey: 'michaela', week: LAST_CLOSED_WEEK })
+  await open({ contentKey: 'michaela', week: MIDDLE_WEEK })
 
   expect(panelNames()).toEqual([
     '컨텐츠',
@@ -485,7 +496,7 @@ it('일반과 하드가 있는 레이드는 상세 카드를 모두 두고, 클�
   await open({ contentKey: 'michaela', week: PREVIOUS_WEEK })
   expect(panelNames()).not.toContain('배율별 클리어')
 
-  await open({ contentKey: 'michaela', stage: 'normal', week: LAST_CLOSED_WEEK })
+  await open({ contentKey: 'michaela', stage: 'normal', week: MIDDLE_WEEK })
   expect(panelNames()).not.toContain('배율별 클리어')
 })
 
@@ -526,7 +537,7 @@ it('지난주 대비 이탈과 복귀 카드의 범례에서 잔존을 끄면 �
 
 it('일반과 하드가 있는 레이드에 그 주 이동이 없으면 2행에 이동 생키도 이탈과 복귀 카드도 두지 않는다', async () => {
   await open(
-    { contentKey: 'michaela', week: LAST_CLOSED_WEEK },
+    { contentKey: 'michaela', week: MIDDLE_WEEK },
     {
       contentStats: (contentId, weekStart) =>
         HttpResponse.json({ ...statsOf(contentId, weekStart), weekMoves: [] })
@@ -577,7 +588,7 @@ it('명성 구간은 캐릭터 수를 끈 채로 열고 범례에서 다시 켤 
 })
 
 it('지난주 대비 이동은 지난주 하드, 일반, 싱글/매칭, 복귀, 신규에서 이번 주 하드, 일반, 싱글/매칭, 이탈로 가는 수를 노드마다 적는다', async () => {
-  await open({ contentKey: 'michaela', week: LAST_CLOSED_WEEK })
+  await open({ contentKey: 'michaela', week: MIDDLE_WEEK })
 
   const labels = [...(panel('지난주 대비 이동')?.querySelectorAll('svg text') ?? [])].map(
     (text) => text.textContent
@@ -822,7 +833,7 @@ function panelTicks(name: string): string[] {
 
 it('점수가 있으면 그룹별 장비 점수와 장비 점수 구간별 클리어율을 시안 자리에 둔다', async () => {
   await open(
-    { contentKey: 'michaela', week: LAST_CLOSED_WEEK },
+    { contentKey: 'michaela', week: MIDDLE_WEEK },
     {
       contentStats: (contentId, weekStart) => HttpResponse.json(scoredStatsOf(contentId, weekStart))
     }
@@ -997,7 +1008,14 @@ const astaroth = content(
   [week('2026-12-03', 9)]
 )
 
-const astarothStats: ClearStats = { ...stats, contents: [...stats.contents, astaroth] }
+const astarothStats: ClearStats = {
+  ...stats,
+  contents: [
+    ...stats.contents.filter(({ id }) => id !== michaelaHard.id),
+    { ...michaelaHard, weeks: [...michaelaHard.weeks, week('2026-12-03', 61)] },
+    astaroth
+  ]
+}
 const astarothReplies: Replies = {
   stats: () => HttpResponse.json(astarothStats),
   contentStats: (contentId, weekStart) =>

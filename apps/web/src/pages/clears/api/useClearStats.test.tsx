@@ -100,6 +100,40 @@ it('수집한 주가 없거나 챌린지인 컨텐츠 집계는 week와 레이�
 const [content] = storyClearStats.contents
 const [week] = content.weeks
 
+it('레이드와 레기온 모두 아카이브 마지막 주까지 마감된 기록만 남긴다', async () => {
+  const last = { ...week, weekStart: '2026-12-10', closed: true }
+  const weeks = [
+    week,
+    { ...week, weekStart: '2026-12-03', closed: false },
+    last,
+    { ...last, weekStart: '2026-12-17' }
+  ]
+  const [legion] = storyClearStats.legions
+  respond(CLEAR_STATS_URL, {
+    contents: [{ ...content, weeks }],
+    legions: [{ ...legion, weeks }]
+  })
+
+  await expect(settle(useClearStats)).resolves.toEqual({
+    status: 'success',
+    value: {
+      contents: [{ ...content, weeks: [week, last] }],
+      legions: [{ ...legion, weeks: [week, last] }]
+    }
+  })
+})
+
+it('지난 주차를 열어도 주차별 클리어 차트에 아카이브 이후의 주를 넣지 않는다', async () => {
+  const last = { ...michaelaHard.weeklyClears[0], weekStart: '2026-12-10' }
+  const weeklyClears = [last, { ...last, weekStart: '2026-12-17' }]
+  respond(CLEAR_CONTENT_STATS_URL, { ...michaelaHard, weeklyClears })
+
+  await expect(settle(() => useClearContentStats('michaela-hard', WEEK))).resolves.toMatchObject({
+    status: 'success',
+    value: { weeklyClears: [last] }
+  })
+})
+
 it.each<[string, JsonBodyType]>([
   ['모르는 종류', { ...storyClearStats, contents: [{ ...content, kind: 'world-boss' }] }],
   [

@@ -48,9 +48,8 @@ export function weekOf(content: ClearContent, weekStart: string): ClearWeek | un
   return content.weeks.find((week) => week.weekStart === weekStart)
 }
 
-export type OverviewWeek = Readonly<{ weekStart: string; closed: boolean }>
+export type OverviewWeek = Readonly<{ weekStart: string }>
 
-// 개요는 마감한 주만 집계해, 실시간 집계 컨텐츠의 진행 중인 주는 고를 주에서 뺀다.
 // 첫 레이드 전 베누스만 있던 주는 개요에 보일 레이드 집계가 없어 고를 주에서 뺀다.
 export function overviewWeeks(contents: readonly ClearContent[]): OverviewWeek[] {
   const raidWeeks = new Set(
@@ -62,7 +61,7 @@ export function overviewWeeks(contents: readonly ClearContent[]): OverviewWeek[]
   )
 
   return [...raidWeeks]
-    .map((weekStart) => ({ weekStart, closed: true }))
+    .map((weekStart) => ({ weekStart }))
     .toSorted((left, right) => left.weekStart.localeCompare(right.weekStart))
 }
 
@@ -147,19 +146,6 @@ export function weekChangeOf(
   return { text, trend }
 }
 
-// 컨텐츠 상세는 고른 주가 없는 컨텐츠도 카드로 넘어갈 수 있게 그 컨텐츠의 마지막 마감 주를 보인다.
-export function weekOrLatestClosed(
-  content: ClearContent,
-  weekStart: string
-): ClearWeek | undefined {
-  const found = weekOf(content, weekStart)
-  if (found !== undefined) {
-    return found
-  }
-
-  return content.weeks.findLast(({ closed }) => closed)
-}
-
 export function closedWeekOf(content: ClearContent): ClearWeek | undefined {
   const { closed } = placeOf(content).group
   if (closed === undefined) {
@@ -179,15 +165,11 @@ function closedCardWeekOf(content: ClearContent, weekStart: string): ClearWeek |
 }
 
 // 끝난 컨텐츠는 출시 뒤의 주를 고르면 마지막 주의 값으로 고정하고 지난주 대비 증감을 적지 않는다. 출시 전 주에는 카드를 두지 않는다.
-export function contentCards(
-  contents: readonly ClearContent[],
-  weekStart: string,
-  pickWeek: (content: ClearContent, weekStart: string) => ClearWeek | undefined = weekOf
-): ContentCard[] {
+export function contentCards(contents: readonly ClearContent[], weekStart: string): ContentCard[] {
   return groupsOf(contents).flatMap((group) => {
     const stages = group.flatMap(({ content, place }) => {
       const closed = place.group.closed !== undefined
-      const week = closed ? closedCardWeekOf(content, weekStart) : pickWeek(content, weekStart)
+      const week = closed ? closedCardWeekOf(content, weekStart) : weekOf(content, weekStart)
 
       const rate = week !== undefined ? rateOf(week) : null
 
