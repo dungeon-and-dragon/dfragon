@@ -7,9 +7,6 @@ import {
   type OrbDraft,
   auctionOrbsSchema,
   savedOrbSchema,
-  type BatchKeyList,
-  batchKeyAdditionSchema,
-  batchKeyListSchema,
   type Collection,
   collectionSchema,
   type ContentClearSettingList,
@@ -47,7 +44,6 @@ import {
 } from './ops-schemas'
 
 export const JOB_ALREADY_RUNNING = 'JOB_ALREADY_RUNNING'
-export const BATCH_NEOPLE_KEY_DUPLICATE = 'BATCH_NEOPLE_KEY_DUPLICATE'
 export const LAB_CURRENCY_DUPLICATE = 'LAB_CURRENCY_DUPLICATE'
 
 export class OpsRequestFailure extends Error {
@@ -114,10 +110,6 @@ export type OpsClient = {
   readQueues: () => Promise<QueueList>
   readCollection: () => Promise<Collection>
   requeue: (failure: string | undefined) => Promise<number>
-  readBatchKeys: () => Promise<BatchKeyList>
-  addBatchKey: (label: string, key: string) => Promise<void>
-  setBatchKeyEnabled: (id: number, enabled: boolean) => Promise<void>
-  deleteBatchKey: (id: number) => Promise<void>
   readContentClearSettings: () => Promise<ContentClearSettingList>
   changeContentClearSetting: (change: ContentClearSettingChange) => Promise<void>
   readAuctionOrbs: () => Promise<{ orbs: AuctionOrb[] }>
@@ -168,16 +160,6 @@ async function expectNoContent(response: KyResponse): Promise<void> {
   if (!response.ok) {
     await throwFailure(response)
   }
-}
-
-function batchKeyPath(id: number, action?: string): string {
-  const path = `batch-neople-keys/${id}`
-
-  if (action === undefined) {
-    return path
-  }
-
-  return `${path}/${action}`
 }
 
 function jobPath(name: string, action: string): string {
@@ -245,22 +227,6 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
       )
 
       return requeued
-    },
-    readBatchKeys: async () => readBody(await http.get('batch-neople-keys'), batchKeyListSchema),
-    addBatchKey: async (label, key) => {
-      await readBody(
-        await http.post('batch-neople-keys', { json: { label, key } }),
-        batchKeyAdditionSchema
-      )
-    },
-    setBatchKeyEnabled: async (id, enabled) => {
-      const action = enabled ? 'enable' : 'disable'
-      const path = batchKeyPath(id, action)
-      await expectNoContent(await http.post(path, { json: {} }))
-    },
-    deleteBatchKey: async (id) => {
-      const path = batchKeyPath(id)
-      await expectNoContent(await http.delete(path, { json: {} }))
     },
     readContentClearSettings: async () =>
       readBody(await http.get('content-clear-settings'), contentClearSettingListSchema),

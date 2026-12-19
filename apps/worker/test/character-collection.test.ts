@@ -436,18 +436,20 @@ test('묶음 안에서 한 명만 Neople을 쓸 수 없으면 나머지는 저�
   )
 })
 
-// 합성 DB 입력이다. 실제 credential이 아니다.
+// 합성 DB와 Neople 입력이다. 실제 credential이 아니다.
 const collectorEnvironment = {
   DB_HOST: 'postgres',
   DB_PORT: '5432',
   DB_NAME: 'dfragon',
   DB_USERNAME: 'dfragon_api',
   DB_PASSWORD: 'synthetic',
+  NEOPLE_API_KEY: 'synthetic-neople-key',
   CHARACTER_IMPORT_FILES: '/data/1/characters.jsonl,/data/2/characters.jsonl'
 }
 
-test('수집 worker 설정은 Neople key 없이 읽히고, 목록 파일을 쉼표로 나눠 받으며 key당 요청 상한 기본값이 5, 동시 처리 기본값이 1이고, 잘못된 입력은 값 없이 거절한다', () => {
+test('수집 worker는 목록 파일을 쉼표로 나누고 전체 Neople 초당 요청 수와 동시 요청 수를 검증한다', () => {
   const configuration = readCollectorConfiguration(collectorEnvironment)
+  assert.equal(configuration.apiKey, collectorEnvironment.NEOPLE_API_KEY)
   assert.deepEqual(configuration.importFiles, [
     '/data/1/characters.jsonl',
     '/data/2/characters.jsonl'
@@ -471,6 +473,13 @@ test('수집 worker 설정은 Neople key 없이 읽히고, 목록 파일을 쉼�
     }).requestsPerSecond,
     0.5
   )
+  assert.equal(
+    readCollectorConfiguration({
+      ...collectorEnvironment,
+      CHARACTER_COLLECTOR_REQUESTS_PER_SECOND: '500'
+    }).requestsPerSecond,
+    100
+  )
   const { DB_HOST: _, ...withoutDatabase } = collectorEnvironment
   for (const invalid of [
     withoutDatabase,
@@ -488,6 +497,41 @@ test('수집 worker 설정은 Neople key 없이 읽히고, 목록 파일을 쉼�
     assert.throws(() => readCollectorConfiguration(invalid), {
       message: 'Invalid character collector configuration'
     })
+  }
+})
+
+test('수집 worker는 Neople key 파일을 읽고 입력이 누락되거나 잘못되면 설정 값 없이 거절한다', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'dfragon-worker-config-'))
+  t.after(() => rm(directory, { recursive: true }))
+  const keyFile = join(directory, 'synthetic-neople-secret')
+  const blankKeyFile = join(directory, 'blank-secret')
+  await writeFile(keyFile, `${collectorEnvironment.NEOPLE_API_KEY}\n`)
+  await writeFile(blankKeyFile, ' \n')
+  const { NEOPLE_API_KEY: _, ...fileEnvironment } = collectorEnvironment
+
+  assert.equal(
+    readCollectorConfiguration({ ...fileEnvironment, NEOPLE_API_KEY_FILE: keyFile }).apiKey,
+    collectorEnvironment.NEOPLE_API_KEY
+  )
+
+  for (const change of [
+    {},
+    { NEOPLE_API_KEY: ' \n' },
+    { NEOPLE_API_KEY_FILE: 'relative-secret-file' },
+    { NEOPLE_API_KEY_FILE: join(directory, 'missing-secret') },
+    { NEOPLE_API_KEY_FILE: blankKeyFile },
+    { NEOPLE_API_KEY: collectorEnvironment.NEOPLE_API_KEY, NEOPLE_API_KEY_FILE: keyFile }
+  ]) {
+    assert.throws(
+      () => readCollectorConfiguration({ ...fileEnvironment, ...change }),
+      (error) => {
+        assert(error instanceof Error)
+        assert.equal(error.message, 'Invalid character collector configuration')
+        assert.equal(error.cause, undefined)
+
+        return true
+      }
+    )
   }
 })
 

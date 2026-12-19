@@ -77,19 +77,6 @@ export const collectionSchema = z.object({
 
 export const requeueSchema = z.object({ requeued: count })
 
-const batchKeySchema = z.object({
-  id: z.int().positive(),
-  label: z.string(),
-  keySuffix: z.string(),
-  enabled: z.boolean(),
-  createdAt: timestamp,
-  rejectedAt: timestamp.nullable()
-})
-
-export const batchKeyListSchema = z.object({ keys: z.array(batchKeySchema) })
-
-export const batchKeyAdditionSchema = z.object({ id: z.int().positive() })
-
 const contentClearSettingSchema = z.object({
   id: z.string(),
   kind: z.enum(['raid', 'challenge', 'legion']),
@@ -249,8 +236,6 @@ export type JobList = z.infer<typeof jobListSchema>
 export type RunPage = z.infer<typeof runPageSchema>
 export type QueueList = z.infer<typeof queueListSchema>
 export type Collection = z.infer<typeof collectionSchema>
-export type BatchKey = z.infer<typeof batchKeySchema>
-export type BatchKeyList = z.infer<typeof batchKeyListSchema>
 export type ContentClearSetting = z.infer<typeof contentClearSettingSchema>
 export type ContentClearSettingList = z.infer<typeof contentClearSettingListSchema>
 export type LabItemCost = z.infer<typeof labItemCostSchema>

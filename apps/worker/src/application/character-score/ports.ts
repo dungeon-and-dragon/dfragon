@@ -35,6 +35,7 @@ export type ScoreCalculationPorts = {
   /** 실행마다 아이템 상세 캐시를 새로 둔다. */
   createSources: (events: ScoreSourceEvents) => ScoreSources
   readConcurrency: () => number
+  isKeyUnavailable?: () => boolean
   parseBasic: ParseCharacterBasic
   parseSets: ParseCharacterSets
   now: () => Date
@@ -59,6 +60,7 @@ export type FetchEquipment = (
 export type EquipmentRefetchPorts = {
   fetchEquipment: FetchEquipment
   readConcurrency: () => number
+  isKeyUnavailable?: () => boolean
   parseBasic: ParseCharacterBasic
   parseSets: ParseCharacterSets
   now: () => Date

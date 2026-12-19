@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { JobOverview, JobRunRecord } from '@dfragon/database'
 import { createOpsHttpApp } from '../src/runtime/ops-app.js'
-import type { BatchNeopleKeyRepository } from '../src/application/batch-neople-keys/repository.js'
 import type { LabCurrencyRepository } from '../src/application/lab-currencies/repository.js'
 import type { LabCandidateRepository } from '../src/application/lab-candidates/repository.js'
 import type { LabItemDetailRepository } from '../src/application/lab-item-details/repository.js'
@@ -100,15 +99,6 @@ function storedRun(overrides: Partial<StoredRun> & Pick<StoredRun, 'id' | 'jobNa
 
 const unusedCollection = async () => assert.fail('job 경로 테스트는 수집 대기열을 읽으면 안 된다')
 
-const unusedBatchNeopleKeys = async () =>
-  assert.fail('job 경로 테스트는 batch key를 다루면 안 된다')
-const unusedBatchNeopleKeyStore: BatchNeopleKeyRepository = {
-  readKeys: unusedBatchNeopleKeys,
-  add: unusedBatchNeopleKeys,
-  setEnabled: unusedBatchNeopleKeys,
-  delete: unusedBatchNeopleKeys
-}
-
 const unusedLabItems = async () => assert.fail('job 경로 테스트는 실험실 아이템을 다루면 안 된다')
 const unusedLabItemStore: LabItemRepository = {
   readGroups: unusedLabItems,
@@ -142,7 +132,6 @@ async function startOpsApp(t: test.TestContext, store: JobRepository, logs: stri
     jobs: store,
     readQueueCounts: () => assert.fail('job 경로 테스트는 queue를 읽으면 안 된다'),
     collection: { readSummary: unusedCollection, requeue: unusedCollection },
-    batchNeopleKeys: unusedBatchNeopleKeyStore,
     contentClearSettings: {
       readSettings: () => assert.fail('컨텐츠 설정을 읽으면 안 된다'),
       change: () => assert.fail('컨텐츠 설정을 바꾸면 안 된다')

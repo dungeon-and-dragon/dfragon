@@ -14,6 +14,7 @@ export type FetchSkillStyle = (
 export type SkillStyleCollectionPorts = {
   fetchSkillStyle: FetchSkillStyle
   readConcurrency: () => number
+  isKeyUnavailable?: () => boolean
   now: () => Date
   pause: (ms: number) => Promise<void>
   report: (code: string, details: Readonly<Record<string, string | number>>) => void

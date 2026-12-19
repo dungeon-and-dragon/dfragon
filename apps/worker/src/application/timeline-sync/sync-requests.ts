@@ -22,7 +22,7 @@ export type TimelineSyncLane = {
   concurrency: number
 }
 
-// 측정으로 정한 값이 아닌 시작값이다. API 안에서 4와 2로 돌 때 초당 2~6명을 처리했고, 수집은 key당 동시 32로 돈다(#1990).
+// API 안에서 4와 2로 돌 때 초당 2~6명을 처리한 값을 바탕으로 정했다(#1990).
 export const TIMELINE_SYNC_LANES: readonly TimelineSyncLane[] = [
   { kind: 'sync', concurrency: 16 },
   { kind: 'enhancement-backfill', concurrency: 4 },
@@ -48,22 +48,22 @@ export type TimelineSyncRequestRepositories = {
   seasonBackfill: SeasonBackfillRepository
 }
 
-// 정기 동기화는 Neople 실패를 동기화 상태에 남기고 던지지 않아, 쓸 key가 없었는지는 요청마다 받은 실패에서 본다.
-function watchKeyShortage(fetchTimeline: FetchCharacterTimeline) {
-  let shortage = false
+// 정기 동기화는 Neople 실패를 상태에 저장하므로 요청 행을 되돌릴지는 fetch에서 받은 실패로 판단한다.
+function watchKeyUnavailable(fetchTimeline: FetchCharacterTimeline) {
+  let keyUnavailable = false
   const fetch: FetchCharacterTimeline = async (identity, range) => {
     try {
       return await fetchTimeline(identity, range)
     } catch (error) {
-      if (error instanceof TimelineFailure && error.keyShortage !== undefined) {
-        shortage = true
+      if (error instanceof TimelineFailure && error.keyUnavailable) {
+        keyUnavailable = true
       }
 
       throw error
     }
   }
 
-  return { fetch, hadShortage: () => shortage }
+  return { fetch, wasKeyUnavailable: () => keyUnavailable }
 }
 
 export class TimelineSyncRequestService {
@@ -146,17 +146,17 @@ export class TimelineSyncRequestService {
     const { fetchTimeline, fetchEnhancementTimeline, report } = this.ports
     const fetchRequestTimeline =
       request.kind === 'enhancement-backfill' ? fetchEnhancementTimeline : fetchTimeline
-    const watched = watchKeyShortage(fetchRequestTimeline)
+    const watched = watchKeyUnavailable(fetchRequestTimeline)
 
     try {
       await this.runRequest(request, watched.fetch)
     } catch {
-      if (!watched.hadShortage()) {
+      if (!watched.wasKeyUnavailable()) {
         report(FAILURE_CODES[request.kind])
       }
     }
 
-    if (watched.hadShortage()) {
+    if (watched.wasKeyUnavailable()) {
       return 'unavailable'
     }
 

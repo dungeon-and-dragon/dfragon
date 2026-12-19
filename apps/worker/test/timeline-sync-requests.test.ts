@@ -281,14 +281,15 @@ test('집는 요청이 LIMIT보다 많이 와 처리 중인 요청이 상한을 
 })
 
 for (const kind of ['sync', 'enhancement-backfill', 'season-backfill'] as const) {
-  test(`${kind} 요청이 쓸 Neople key가 없어 실패하면 행을 남겨 되돌리고 60초 쉰 뒤 다시 처리한다`, async (t) => {
-    const requests = memoryRequests([{ request: request(kind, 'no-key', 9) }])
-    let keys = false
+  test(`${kind} 요청이 Neople key 사용 중단으로 실패하면 행을 남겨 되돌리고 60초 쉰 뒤 다시 처리한다`, async (t) => {
+    const blocked = request(kind, 'blocked', 9)
+    const requests = memoryRequests([{ request: blocked }])
+    let keyAvailable = false
     const { waiting, pause } = pauses(t, [60_000])
     const { reports } = startService(requests, {
       fetchTimeline: async () => {
-        if (!keys) {
-          throw new TimelineFailure('unavailable', { keyShortage: 'no-key' })
+        if (!keyAvailable) {
+          throw new TimelineFailure('unavailable', { keyUnavailable: true })
         }
 
         return emptyInputs
@@ -297,11 +298,11 @@ for (const kind of ['sync', 'enhancement-backfill', 'season-backfill'] as const)
     })
 
     await waitUntil(() => waiting.some(({ milliseconds }) => milliseconds === 60_000))
-    assert.deepEqual(requests.keys(), [keyOf(request(kind, 'no-key', 9))])
+    assert.deepEqual(requests.keys(), [keyOf(blocked)])
     assert.deepEqual(requests.started(), [])
     assert.deepEqual(reports, [['TIMELINE_SYNC_NEOPLE_UNAVAILABLE', { kind }]])
 
-    keys = true
+    keyAvailable = true
 
     for (const { resume } of waiting.splice(0)) {
       resume()

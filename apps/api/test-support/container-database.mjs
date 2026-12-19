@@ -79,7 +79,9 @@ const opsCheckPath = fileURLToPath(new URL('./container-ops-check.mjs', import.m
 const timelineSyncRequestCheckPath = fileURLToPath(
   new URL('./container-timeline-sync-request-check.mjs', import.meta.url)
 )
+const workerNeoplePath = fileURLToPath(new URL('./container-worker-neople.mjs', import.meta.url))
 const failingMigrationPath = fileURLToPath(new URL('./failing-migration', import.meta.url))
+const collectorFailurePattern = /"CHARACTER_COLLECTOR_FAILED"/
 const pgcryptoPermissionDeniedPattern = /permission denied to create extension "pgcrypto"/
 
 const runId = `apidb${randomUUID().replaceAll('-', '')}`
@@ -1227,7 +1229,7 @@ try {
     "UPDATE jobs SET schedule = '0 * * * *', next_run_at = now() + interval '1 hour' WHERE name IN ('equipment-refetch', 'skill-style-refetch')"
   )
 
-  // 앞 단계의 모험단 조회가 넣은 동기화 요청은 batch key가 없어 처리되지 않으므로 지운다.
+  // 앞 단계의 모험단 동기화 요청을 지워 이번 검사의 합성 응답을 먼저 받지 않게 한다.
   // 1시간 안에 동기화에 성공한 캐릭터라 Neople을 부르지 않고 끝나는 요청이다. 끝난 worker가 집어 둔 채 남긴 행으로 넣는다.
   await psql(
     [
@@ -1239,7 +1241,17 @@ try {
 
   stage = 'character collector waits on the empty queue and stops'
   // 대기열이 비어 있어 Neople을 부르지 않는다.
-  const collectorOptions = [...workerOptions, '--network', networkName]
+  const collectorOptions = [
+    ...workerOptions,
+    '--network',
+    networkName,
+    '--mount',
+    `type=bind,source=${join(directory, 'neople_api_key')},target=/run/secrets/neople_api_key,readonly`,
+    '--mount',
+    `type=bind,source=${workerNeoplePath},target=/app/container-worker-neople.mjs,readonly`,
+    '--env',
+    'NODE_OPTIONS=--import=/app/container-worker-neople.mjs'
+  ]
   await podman([
     'run',
     '--detach',
@@ -1396,24 +1408,26 @@ try {
     "INSERT INTO timeline_sync_requests (kind, server_id, character_id) VALUES ('sync', 'cain', 'timeline-request-recent')"
   )
   await waitFor(async () => (await timelineRequestCount('timeline-request-recent')) === '0')
-  // 처음 보는 캐릭터라 Neople을 불러야 하는데 batch key가 없어, 실패를 동기화 상태에 남기고 요청 행은 되돌려 남긴다.
+  // 운영 키와 같은 경로에 마운트한 합성 키로 요청한 경우에만 429 응답을 받는다.
   await psql(
-    "INSERT INTO timeline_sync_requests (kind, server_id, character_id) VALUES ('sync', 'cain', 'timeline-request-no-key')"
+    "INSERT INTO timeline_sync_requests (kind, server_id, character_id) VALUES ('sync', 'cain', 'timeline-request-rate-limited')"
   )
   await waitFor(
     async () =>
       (
         await psql(
-          "SELECT count(*) FROM timeline_sync_state WHERE character_id = 'timeline-request-no-key' AND last_failure = 'neople-unavailable'"
+          "SELECT count(*) FROM timeline_sync_state WHERE character_id = 'timeline-request-rate-limited' AND last_failure = 'neople-unavailable'"
         )
       ).stdout.trim() === '1'
   )
   await waitFor(
     async () =>
-      (await timelineRequestCount('timeline-request-no-key', 'started_at IS NULL')) === '1'
+      (await timelineRequestCount('timeline-request-rate-limited', 'started_at IS NULL')) === '1'
   )
+  const collectorLogs = await podman(['logs', collectorName])
+  assert.ok(collectorLogs.stdout.split('\n').includes('synthetic-neople-request'))
   await psql(
-    "DELETE FROM timeline_sync_requests; DELETE FROM timeline_sync_state WHERE character_id IN ('timeline-request-recent', 'timeline-request-no-key')"
+    "DELETE FROM timeline_sync_requests; DELETE FROM timeline_sync_state WHERE character_id IN ('timeline-request-recent', 'timeline-request-rate-limited')"
   )
 
   assert.equal(
@@ -1478,15 +1492,6 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT string_agg(label || ':' || key || ':' || enabled || ':' || (rejected_at IS NULL), ',') FROM batch_neople_keys"
-      )
-    ).stdout.trim(),
-    'stored:synthetic-container-batch-key-4e7d:true:true'
-  )
-  await psql('DELETE FROM batch_neople_keys')
-  assert.equal(
-    (
-      await psql(
         "SELECT string_agg(job_name || ':' || status || ':' || args::text, ',') FROM job_runs WHERE status = 'requested'"
       )
     ).stdout.trim(),
@@ -1499,6 +1504,25 @@ try {
   await psql(
     "DELETE FROM job_runs WHERE status = 'requested'; DELETE FROM jobs WHERE name = 'ops-probe'"
   )
+  const missingNeopleKey = await podman(
+    [
+      'run',
+      '--rm',
+      '--name',
+      collectorName,
+      ...workerOptions,
+      '--network',
+      networkName,
+      '--env',
+      'CHARACTER_IMPORT_FILES=/data/characters.jsonl',
+      workerImageId
+    ],
+    { allowFailure: true }
+  )
+  assert.equal(missingNeopleKey.code, 1)
+  assert.equal(missingNeopleKey.stderr, '')
+  assert.match(missingNeopleKey.stdout, collectorFailurePattern)
+
   const missingImportFile = await podman(
     ['run', '--rm', '--name', collectorName, ...collectorOptions, workerImageId],
     { allowFailure: true }
@@ -1640,6 +1664,6 @@ try {
 }
 if (process.exitCode === undefined) {
   process.stdout.write(
-    'PASS: api image migration on startup, timeline sync request table and requests, lab item and auction price tables, lab currency cost, lab item details, timeline replacement, old season backfill and read, character records, adventure and guild reads, fame ranking and stats reads, stats snapshot tables and jobs, set adoption job, item adoption job, job run uniqueness, character collector job registration, requested runs, timeline sync requests, start and stop, ops image job, queue, collection and batch Neople key routes, HTTP and database input rejection, ops image build info and database requirement, worker image build info\n'
+    'PASS: api image migration on startup, timeline sync request table and requests, lab item and auction price tables, lab currency cost, lab item details, timeline replacement, old season backfill and read, character records, adventure and guild reads, fame ranking and stats reads, stats snapshot tables and jobs, set adoption job, item adoption job, job run uniqueness, character collector job registration, requested runs, timeline sync requests, start and stop, ops image job, queue, collection and removed key routes, HTTP and database input rejection, ops image build info and database requirement, worker image build info\n'
   )
 }
