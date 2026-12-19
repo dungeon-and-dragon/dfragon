@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { get } from 'node:http'
 import test from 'node:test'
-import type { BatchNeopleKeyRepository } from '../src/application/batch-neople-keys/repository.js'
 import type { LabCurrencyRepository } from '../src/application/lab-currencies/repository.js'
 import type { LabCandidateRepository } from '../src/application/lab-candidates/repository.js'
 import type { LabItemDetailRepository } from '../src/application/lab-item-details/repository.js'
@@ -75,14 +74,6 @@ const statsOnlyJobs: JobRepository = {
 
 const unusedCollection = async () => assert.fail('이 테스트는 수집 대기열을 읽으면 안 된다')
 
-const unusedBatchNeopleKeys = async () => assert.fail('이 테스트는 batch key를 다루면 안 된다')
-const unusedBatchNeopleKeyStore: BatchNeopleKeyRepository = {
-  readKeys: unusedBatchNeopleKeys,
-  add: unusedBatchNeopleKeys,
-  setEnabled: unusedBatchNeopleKeys,
-  delete: unusedBatchNeopleKeys
-}
-
 const unusedLabItems = async () => assert.fail('이 테스트는 실험실 아이템을 다루면 안 된다')
 const unusedLabItemStore: LabItemRepository = {
   readGroups: unusedLabItems,
@@ -116,7 +107,6 @@ function opsApp(options: Partial<OpsHttpAppOptions>) {
     jobs: statsOnlyJobs,
     readQueueCounts: async () => [],
     collection: { readSummary: unusedCollection, requeue: unusedCollection },
-    batchNeopleKeys: unusedBatchNeopleKeyStore,
     contentClearSettings: {
       readSettings: () => assert.fail('컨텐츠 설정을 읽으면 안 된다'),
       change: () => assert.fail('컨텐츠 설정을 바꾸면 안 된다')
@@ -153,6 +143,24 @@ async function startOpsApp(t: test.TestContext, options: Partial<OpsHttpAppOptio
 }
 
 const json = { 'Content-Type': 'application/json' }
+
+test('운영 app은 배치 Neople 키 관리 경로에 404를 반환한다', async (t) => {
+  const request = await startOpsApp(t, {})
+  const path = '/api/batch-neople-keys'
+  const removedRoutes = [
+    ['GET', path],
+    ['POST', path],
+    ['POST', `${path}/1/enable`],
+    ['POST', `${path}/1/disable`],
+    ['DELETE', `${path}/1`]
+  ] as const
+
+  for (const [method, url] of removedRoutes) {
+    const response = await request(url, { method, headers: json })
+    assert.equal(response.status, 404, `${method} ${url}`)
+    assert.deepEqual(await response.json(), { statusCode: 404, message: 'Not Found' })
+  }
+})
 
 test('운영 app 접근 로그는 요청마다 route template과 allowlist field만 남기고 경로 값, query, body, header는 남기지 않는다', {
   timeout: 5000

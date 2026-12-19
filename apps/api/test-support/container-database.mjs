@@ -1492,15 +1492,6 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT string_agg(label || ':' || key || ':' || enabled || ':' || (rejected_at IS NULL), ',') FROM batch_neople_keys"
-      )
-    ).stdout.trim(),
-    'stored:synthetic-container-batch-key-4e7d:true:true'
-  )
-  await psql('DELETE FROM batch_neople_keys')
-  assert.equal(
-    (
-      await psql(
         "SELECT string_agg(job_name || ':' || status || ':' || args::text, ',') FROM job_runs WHERE status = 'requested'"
       )
     ).stdout.trim(),
@@ -1673,6 +1664,6 @@ try {
 }
 if (process.exitCode === undefined) {
   process.stdout.write(
-    'PASS: api image migration on startup, timeline sync request table and requests, lab item and auction price tables, lab currency cost, lab item details, timeline replacement, old season backfill and read, character records, adventure and guild reads, fame ranking and stats reads, stats snapshot tables and jobs, set adoption job, item adoption job, job run uniqueness, character collector job registration, requested runs, timeline sync requests, start and stop, ops image job, queue, collection and batch Neople key routes, HTTP and database input rejection, ops image build info and database requirement, worker image build info\n'
+    'PASS: api image migration on startup, timeline sync request table and requests, lab item and auction price tables, lab currency cost, lab item details, timeline replacement, old season backfill and read, character records, adventure and guild reads, fame ranking and stats reads, stats snapshot tables and jobs, set adoption job, item adoption job, job run uniqueness, character collector job registration, requested runs, timeline sync requests, start and stop, ops image job, queue, collection and removed key routes, HTTP and database input rejection, ops image build info and database requirement, worker image build info\n'
   )
 }

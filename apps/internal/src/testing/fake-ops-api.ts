@@ -42,15 +42,6 @@ export type ContentClearSettingBody = {
   live: boolean
 }
 
-export type BatchKeyBody = {
-  id: number
-  label: string
-  keySuffix: string
-  enabled: boolean
-  createdAt: string
-  rejectedAt: string | null
-}
-
 export type LabItemBody = {
   itemName: string
   cost: { currencyId: number; count: number } | null
@@ -293,7 +284,6 @@ function json(status: number, body: unknown): Response {
 const API_PREFIX_PATTERN = /^\/api\//
 const SKILLTAB_PREFIX = '/skilltab/'
 const JOB_ACTION_PATH_PATTERN = /^jobs\/([^/]+)\/(runs|pause|resume)$/
-const BATCH_KEY_PATH_PATTERN = /^batch-neople-keys\/(\d+)(?:\/(enable|disable))?$/
 const CONTENT_CLEAR_SETTING_PATH_PATTERN = /^content-clear-settings\/([^/]+)$/
 const LAB_CURRENCY_PATH_PATTERN = /^lab-currencies\/(\d+)$/
 
@@ -313,7 +303,6 @@ export class FakeOpsApi {
     { name: 'season-backfill', waiting: 9870, running: 1 }
   ]
   collection: CollectionBody = { waiting: 0, oldestQueuedAt: null, failures: [] }
-  batchKeys: BatchKeyBody[] = []
   contentClearSettings: ContentClearSettingBody[] = []
   auctionOrbs: AuctionOrb[] = []
   labItems: LabItemGroupBody[] = []
@@ -331,8 +320,6 @@ export class FakeOpsApi {
   now = () => new Date().toISOString()
   requests: RecordedRequest[] = []
   private nextRunId = 1000
-  private nextBatchKeyId = 100
-  private readonly batchKeyValues = new Map<number, string>()
 
   readonly fetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init)
@@ -347,25 +334,6 @@ export class FakeOpsApi {
     })
 
     return this.respond(request.method, url, body)
-  }
-
-  /** 원문은 중복 판정에만 쓰고 목록 응답에는 싣지 않는다. */
-  addBatchKey(label: string, key: string, overrides: Partial<BatchKeyBody> = {}): BatchKeyBody {
-    const id = this.nextBatchKeyId++
-    const keySuffix = key.slice(-4)
-    const added: BatchKeyBody = {
-      id,
-      label,
-      keySuffix,
-      enabled: true,
-      createdAt: '2026-11-10T05:20:00.000Z',
-      rejectedAt: null,
-      ...overrides
-    }
-    this.batchKeys.push(added)
-    this.batchKeyValues.set(added.id, key)
-
-    return added
   }
 
   writes(): RecordedRequest[] {
@@ -392,14 +360,6 @@ export class FakeOpsApi {
 
     if (method === 'POST' && path === 'collection/requeue') {
       return this.requeue(body)
-    }
-
-    if (method === 'GET' && path === 'batch-neople-keys') {
-      return json(200, { keys: this.batchKeys })
-    }
-
-    if (method === 'POST' && path === 'batch-neople-keys') {
-      return this.addBatchKeyRequest(body)
     }
 
     if (path === 'auction-orbs' && method === 'GET') {
@@ -474,10 +434,6 @@ export class FakeOpsApi {
       const [, id] = LAB_CURRENCY_PATH_PATTERN.exec(path) ?? []
 
       return this.updateLabCurrency(Number(id), body as LabCurrencyRequest)
-    }
-
-    if (BATCH_KEY_PATH_PATTERN.test(path)) {
-      return this.changeBatchKey(method, path)
     }
 
     if (method === 'GET' && path === 'content-clear-settings') {
@@ -571,26 +527,6 @@ export class FakeOpsApi {
     }
 
     return json(200, { requeued })
-  }
-
-  private addBatchKeyRequest(body: unknown): Response {
-    const { label, key } = body as { label?: string; key?: string }
-    const trimmedLabel = label?.trim() ?? ''
-    const trimmedKey = key?.trim() ?? ''
-
-    if (trimmedLabel === '' || trimmedKey === '') {
-      return failure(400, 'INVALID_REQUEST')
-    }
-
-    if ([...this.batchKeyValues.values()].includes(trimmedKey)) {
-      return failure(409, 'BATCH_NEOPLE_KEY_DUPLICATE')
-    }
-
-    const added = this.addBatchKey(trimmedLabel, trimmedKey, {
-      createdAt: '2026-11-10T05:32:00.000Z'
-    })
-
-    return json(201, { id: added.id })
   }
 
   private readLabCandidates(url: URL): Response {
@@ -807,32 +743,5 @@ export class FakeOpsApi {
     Object.assign(target, body)
 
     return new Response(null, { status: 204 })
-  }
-
-  private changeBatchKey(method: string, path: string): Response {
-    const [, id, action] = BATCH_KEY_PATH_PATTERN.exec(path) ?? []
-    const target = this.batchKeys.find((candidate) => candidate.id === Number(id))
-    if (target === undefined) {
-      return failure(404, 'BATCH_NEOPLE_KEY_NOT_FOUND')
-    }
-
-    if (method === 'POST' && action !== undefined) {
-      target.enabled = action === 'enable'
-
-      if (target.enabled) {
-        target.rejectedAt = null
-      }
-
-      return new Response(null, { status: 204 })
-    }
-
-    if (method === 'DELETE' && action === undefined) {
-      this.batchKeys = this.batchKeys.filter((candidate) => candidate !== target)
-      this.batchKeyValues.delete(target.id)
-
-      return new Response(null, { status: 204 })
-    }
-
-    return failure(404, 'NOT_FOUND')
   }
 }
