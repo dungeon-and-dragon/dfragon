@@ -23,7 +23,6 @@ export const REFRESH_INTERVAL_MS = 1_000
 const JOBS_KEY = ['jobs'] as const
 const QUEUES_KEY = ['queues'] as const
 const COLLECTION_KEY = ['collection'] as const
-const BATCH_KEYS_KEY = ['batch-keys'] as const
 const CONTENT_CLEAR_SETTINGS_KEY = ['content-clear-settings'] as const
 const LAB_ITEMS_KEY = ['lab-items'] as const
 const LAB_CURRENCIES_KEY = ['lab-currencies'] as const
@@ -86,16 +85,6 @@ export function useCollection() {
   })
 }
 
-export function useBatchKeys() {
-  const client = useOpsClient()
-
-  return useQuery({
-    queryKey: BATCH_KEYS_KEY,
-    queryFn: client.readBatchKeys,
-    refetchInterval: REFRESH_INTERVAL_MS
-  })
-}
-
 export function useContentClearSettings() {
   const client = useOpsClient()
 
@@ -147,30 +136,6 @@ export function useRequeue(): UseMutationResult<number, Error, string | undefine
   })
 }
 
-type BatchKeyAddition = { label: string; key: string }
-
-export function useAddBatchKey(): UseMutationResult<void, Error, BatchKeyAddition> {
-  const client = useOpsClient()
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({ label, key }: BatchKeyAddition) => client.addBatchKey(label, key),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: BATCH_KEYS_KEY })
-  })
-}
-
-type BatchKeyEnabledChange = { id: number; enabled: boolean }
-
-export function useSetBatchKeyEnabled(): UseMutationResult<void, Error, BatchKeyEnabledChange> {
-  const client = useOpsClient()
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({ id, enabled }: BatchKeyEnabledChange) => client.setBatchKeyEnabled(id, enabled),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: BATCH_KEYS_KEY })
-  })
-}
-
 export function useChangeContentClearSetting(): UseMutationResult<
   void,
   Error,
@@ -182,16 +147,6 @@ export function useChangeContentClearSetting(): UseMutationResult<
   return useMutation({
     mutationFn: client.changeContentClearSetting,
     onSettled: () => queryClient.invalidateQueries({ queryKey: CONTENT_CLEAR_SETTINGS_KEY })
-  })
-}
-
-export function useDeleteBatchKey(): UseMutationResult<void, Error, number> {
-  const client = useOpsClient()
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (id: number) => client.deleteBatchKey(id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: BATCH_KEYS_KEY })
   })
 }
 

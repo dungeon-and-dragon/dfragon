@@ -29,25 +29,3 @@ export function PausedTag(): React.JSX.Element {
     </span>
   )
 }
-
-const BATCH_KEY_STATUS_LABELS = {
-  enabled: '사용',
-  disabled: '꺼짐',
-  rejected: '거절됨'
-} as const
-
-export type BatchKeyStatus = keyof typeof BATCH_KEY_STATUS_LABELS
-
-const BATCH_KEY_STATUS_TONES = {
-  enabled: 'success',
-  disabled: 'neutral',
-  rejected: 'danger'
-} as const satisfies Record<BatchKeyStatus, StatusTone>
-
-export function BatchKeyStatusTag({ status }: { status: BatchKeyStatus }): React.JSX.Element {
-  return (
-    <span className={TAG} data-tone={BATCH_KEY_STATUS_TONES[status]}>
-      {BATCH_KEY_STATUS_LABELS[status]}
-    </span>
-  )
-}

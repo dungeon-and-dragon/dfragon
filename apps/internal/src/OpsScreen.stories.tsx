@@ -100,7 +100,7 @@ function seasonBackfillJob() {
   })
 }
 
-// 모든 값은 합성 값이며 batch key 끝 4자도 실제 Neople key가 아니다.
+// 모든 값은 합성 값이다.
 function filledApi(): FakeOpsApi {
   const api = new FakeOpsApi()
   const workerSeenAt = minutesAgo(1)
@@ -132,7 +132,6 @@ function filledApi(): FakeOpsApi {
   const oldestQueuedAt = minutesAgo(318)
   const internalFailedAt = minutesAgo(4)
   const notFoundFailedAt = minutesAgo(52)
-  const rejectedAt = minutesAgo(90)
 
   api.workerSeenAt = workerSeenAt
   api.jobs = [statsJob(), timelineBackfillJob(), seasonBackfillJob(), manualJob]
@@ -145,9 +144,6 @@ function filledApi(): FakeOpsApi {
       { failure: 'character-not-found', count: 7, lastAttemptedAt: notFoundFailedAt }
     ]
   }
-  api.addBatchKey('batch-1', 'synthetic-0000-a1b2')
-  api.addBatchKey('batch-2', 'synthetic-0000-c3d4', { enabled: false })
-  api.addBatchKey('batch-3', 'synthetic-0000-e5f6', { enabled: false, rejectedAt })
   // 실험실 아이템과 재화 이름은 지어낸 이름이다.
   api.labCurrencies = [
     {

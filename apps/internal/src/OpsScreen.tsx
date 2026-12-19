@@ -1,7 +1,6 @@
 import { AuctionOrbPanel } from '#ops-components/AuctionOrbPanel'
 import { Tabs } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
-import { BatchKeyPanel } from '#ops-components/BatchKeyPanel'
 import { CollectionPanel } from '#ops-components/CollectionPanel'
 import { ContentClearSettingPanel } from '#ops-components/ContentClearSettingPanel'
 import { JobTable } from '#ops-components/JobTable'
@@ -60,7 +59,6 @@ function OperationsContent(): React.JSX.Element {
           <Tabs.List aria-label="운영" render={<div className={TAB_LIST} />}>
             <Tabs.Tab value="jobs">Job</Tabs.Tab>
             <Tabs.Tab value="queues">타임라인 queue</Tabs.Tab>
-            <Tabs.Tab value="batch-keys">batch key</Tabs.Tab>
             <Tabs.Tab value="content-clears">클리어 집계</Tabs.Tab>
             <Tabs.Tab value="lab-items">실험실 아이템</Tabs.Tab>
           </Tabs.List>
@@ -70,9 +68,6 @@ function OperationsContent(): React.JSX.Element {
         </Tabs.Panel>
         <Tabs.Panel value="queues" className={TAB_PANEL}>
           <QueuePanel />
-        </Tabs.Panel>
-        <Tabs.Panel value="batch-keys" className={TAB_PANEL}>
-          <BatchKeyPanel />
         </Tabs.Panel>
         <Tabs.Panel value="content-clears" className={TAB_PANEL}>
           <ContentClearSettingPanel />
