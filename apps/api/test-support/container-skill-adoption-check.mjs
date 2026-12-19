@@ -5,7 +5,6 @@ import {
   readJobSkillAdoption,
   recordCharacterBasic,
   recordCharacterSkillStyle,
-  replaceSkillAdoptionDateSnapshots,
   saveJobSkillAdoption
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
@@ -134,6 +133,7 @@ try {
   assert.deepEqual(await get(), {
     computedAt: null,
     topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+    levelCaps: [],
     minFame: null,
     sampleSize: 0,
     skills: [],
@@ -148,6 +148,7 @@ try {
   assert.deepEqual(answer, {
     computedAt: computedAt.toISOString(),
     topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+    levelCaps: [],
     ...expected
   })
   // 요청은 계산하지 않으므로 저장 뒤 받은 스킬 스타일은 다음 job 실행 전까지 응답에 들지 않는다.
@@ -164,19 +165,21 @@ try {
     enhancements: [{ name: '발도', type1: 0, type2: 1 }]
   }
 
-  await replaceSkillAdoptionDateSnapshots(client, {
-    snapshotDate: '2026-12-02',
-    snapshots: [{ ...job, computedAt: snapshotComputedAt, adoption: snapshotAdoption }]
+  const snapshotDate = new Date('2026-12-02T00:00:00Z')
+  await client.skillAdoptionDateSnapshot.create({
+    data: { ...job, role: 'all', snapshotDate, computedAt: snapshotComputedAt, ...snapshotAdoption }
   })
   assert.deepEqual(await get('2026-12-02'), {
     computedAt: snapshotComputedAt.toISOString(),
     topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+    levelCaps: [],
     ...snapshotAdoption
   })
   assert.deepEqual(await get(), answer)
   assert.deepEqual(await get('2026-12-10'), {
     computedAt: null,
     topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+    levelCaps: [],
     minFame: null,
     sampleSize: 0,
     skills: [],

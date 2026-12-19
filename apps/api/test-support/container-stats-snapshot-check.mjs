@@ -14,8 +14,7 @@ import { roundAverageFame } from './dist/domain/ranking-stats/stats.js'
 import {
   StatsJobService,
   createCharacterStatsJob,
-  createSkillAdoptionJob,
-  createSkillAdoptionSnapshotJob
+  createSkillAdoptionJob
 } from './dist/application/ranking-stats/stats-jobs.js'
 import { DatabaseStatsJobRepository } from './dist/infrastructure/database/stats-jobs.js'
 
@@ -155,58 +154,15 @@ try {
     where: { serverId_characterId: { serverId: 'cain', characterId: 'snapshot-date-inactive' } },
     data: { inactiveSince: new Date('2026-11-30T00:00:00Z') }
   })
-  const dateJob = createSkillAdoptionSnapshotJob(service)
-  const readDateRows = (date) =>
-    client.skillAdoptionDateSnapshot.findMany({
-      where: { snapshotDate: new Date(`${date}T00:00:00Z`) },
-      orderBy: [{ jobId: 'asc' }, { jobGrowId: 'asc' }, { role: 'asc' }]
-    })
-
-  const assertDateRowsMatchComputed = async (rows, filter) => {
-    for (const {
-      snapshotDate: _date,
-      jobId,
-      jobGrowId,
-      role,
-      computedAt: _at,
-      ...stored
-    } of rows) {
-      const query = { jobId, jobGrowId, ...(role !== 'all' ? { role } : {}) }
-      assert.deepEqual(
-        stored,
-        await readJobSkillAdoption(client, query, { activeOnly: true, ...filter }),
-        `${jobId}/${jobGrowId}/${role}`
-      )
-    }
-  }
-
-  await dateJob.run({ snapshotDate: '2026-12-10' }, ignoreProgress)
-  await dateJob.run({ snapshotDate: '2026-12-02' }, ignoreProgress)
-  const firstDateRows = await readDateRows('2026-12-02')
-  const otherDateRows = await readDateRows('2026-12-10')
-  assert.equal(firstDateRows.length, secondRows.length)
-  await assertDateRowsMatchComputed(firstDateRows, {})
   const crusaderBuffer = ({ jobGrowId, role }) =>
     jobGrowId === maleCrusader.jobGrowId && role === 'buffer'
-
   const allBuffers = await readJobSkillAdoption(client, { ...maleCrusader, role: 'buffer' })
-  assert.ok(firstDateRows.find(crusaderBuffer).sampleSize > 0)
-  assert.ok(firstDateRows.find(crusaderBuffer).sampleSize < allBuffers.sampleSize)
-
-  const fetchedBefore = fetchedAt.toISOString()
-  await dateJob.run({ snapshotDate: '2026-12-02', fetchedBefore }, ignoreProgress)
-  const rerunDateRows = await readDateRows('2026-12-02')
-  assert.equal(rerunDateRows.length, firstDateRows.length)
-  assert.ok(
-    rerunDateRows.every(({ computedAt }) =>
-      firstDateRows.every((first) => computedAt > first.computedAt)
-    )
-  )
-  await assertDateRowsMatchComputed(rerunDateRows, { fetchedBefore: fetchedAt })
-  assert.ok(
-    rerunDateRows.find(crusaderBuffer).sampleSize < firstDateRows.find(crusaderBuffer).sampleSize
-  )
-  assert.deepEqual(await readDateRows('2026-12-10'), otherDateRows)
+  const snapshotDate = new Date('2026-12-02T00:00:00Z')
+  const buffer = secondRows.find(crusaderBuffer)
+  assert.ok(buffer)
+  const before = await client.skillAdoptionDateSnapshot.create({
+    data: { ...buffer, snapshotDate }
+  })
 
   const oldId = 'snapshot-before-patch'
   await recordCharacterBasic(client, basic(oldId, maleCrusader, SKILL_STYLE_SAMPLE_MIN_FAME + 1000))
@@ -221,8 +177,10 @@ try {
   assert.ok(dailyBuffer.skills.some(({ name }) => name === '합성버프'))
   assert.ok(!dailyBuffer.skills.some(({ name }) => name === '패치 전 버프'))
   assert.ok(dailyBuffer.sampleSize < allBuffers.sampleSize)
-  assert.deepEqual(await readDateRows('2026-12-02'), rerunDateRows)
-  assert.deepEqual(await readDateRows('2026-12-10'), otherDateRows)
+  const after = await client.skillAdoptionDateSnapshot.findFirstOrThrow({
+    where: { snapshotDate, ...maleCrusader, role: 'buffer' }
+  })
+  assert.deepEqual(after, before)
 } finally {
   await client.$disconnect()
 }

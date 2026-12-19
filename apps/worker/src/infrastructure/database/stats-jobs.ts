@@ -6,7 +6,6 @@ import {
   type JobSkillAdoptionQuery,
   type JobSkillAdoptionSnapshot,
   type SetAdoptionReplacement,
-  type SkillAdoptionDateSnapshots,
   type SkillAdoptionSampleFilter,
   type SkillStyleSampleJob,
   deleteJobSkillAdoptionComputedBefore,
@@ -15,7 +14,6 @@ import {
   readJobSkillAdoption,
   replaceItemAdoption,
   replaceSetAdoption,
-  replaceSkillAdoptionDateSnapshots,
   saveCharacterStats,
   saveJobSkillAdoption
 } from '@dfragon/database'
@@ -45,10 +43,6 @@ export class DatabaseStatsJobRepository implements StatsJobRepository {
 
   saveJobSkillAdoption(snapshot: JobSkillAdoptionSnapshot): Promise<void> {
     return saveJobSkillAdoption(this.client, snapshot)
-  }
-
-  replaceSkillAdoptionDateSnapshots(snapshots: SkillAdoptionDateSnapshots): Promise<void> {
-    return replaceSkillAdoptionDateSnapshots(this.client, snapshots)
   }
 
   deleteJobSkillAdoptionComputedBefore(before: Date): Promise<number> {

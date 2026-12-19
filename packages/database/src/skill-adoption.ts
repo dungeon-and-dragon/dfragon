@@ -2,7 +2,6 @@ import { awakenedSql } from './awakened.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import type { MaleCrusaderRole } from './male-crusader.js'
-import type { CharacterSkillStyleInput } from './skill-style.js'
 import {
   type SkillStyleSampleJob,
   type SkillStyleSampleQuery,
@@ -92,32 +91,6 @@ function fetchedAtCondition({ fetchedFrom, fetchedBefore }: SkillAdoptionSampleF
   return Prisma.sql`${from} ${before}`
 }
 
-// styles(skills, evolutions, enhancements, chain)의 스킬별 레벨 수다.
-const skillLevelsSql = Prisma.sql`
-    skill_levels AS (
-      SELECT skill->>'name' AS name, (skill->>'level')::int AS level, count(*)::int AS count
-      FROM styles CROSS JOIN jsonb_array_elements(styles.skills) AS skill
-      GROUP BY 1, 2
-    )`
-
-// FROM 없는 SELECT의 열이라 styles가 비어도 한 행이 나온다.
-function adoptionColumnsSql(): Prisma.Sql {
-  return Prisma.sql`
-      (SELECT count(*)::int FROM styles) AS "sampleSize",
-      (
-        SELECT COALESCE(jsonb_agg(jsonb_build_object('name', name, 'learned', learned, 'levels', levels) ORDER BY name), '[]'::jsonb)
-        FROM (
-          SELECT name, sum(count)::int AS learned, jsonb_agg(jsonb_build_array(level, count) ORDER BY level) AS levels
-          FROM skill_levels
-          GROUP BY name
-        ) learned_skills
-      ) AS skills,
-      (${selectionCountsSql('evolutions')}) AS evolutions,
-      (${selectionCountsSql('enhancements')}) AS enhancements,
-      (SELECT count(*)::int FROM styles WHERE chain IS NOT NULL) AS "chainSampleSize",
-      (${chainCountsSql()}) AS chains`
-}
-
 export async function readJobSkillAdoption(
   client: DatabaseClient,
   query: JobSkillAdoptionQuery,
@@ -136,39 +109,26 @@ export async function readJobSkillAdoption(
         AND style.job_grow_id = ${query.jobGrowId}
         ${fetchedAtCondition(filter)}
     ),
-    ${skillLevelsSql}
+    skill_levels AS (
+      SELECT skill->>'name' AS name, (skill->>'level')::int AS level, count(*)::int AS count
+      FROM styles CROSS JOIN jsonb_array_elements(styles.skills) AS skill
+      GROUP BY 1, 2
+    )
     SELECT
       (SELECT min(fame) FROM sample) AS "minFame",
-      ${adoptionColumnsSql()}`
-
-  return adoption
-}
-
-export type SkillAdoptionStyle = Pick<
-  CharacterSkillStyleInput,
-  'skills' | 'evolutions' | 'enhancements' | 'chain'
->
-
-export async function readSkillAdoptionOfStyles(
-  client: DatabaseClient,
-  styles: readonly SkillAdoptionStyle[]
-): Promise<Omit<JobSkillAdoption, 'minFame'>> {
-  const rows = JSON.stringify(
-    styles.map(({ skills, evolutions, enhancements, chain }) => ({
-      skills,
-      evolutions,
-      enhancements,
-      chain
-    }))
-  )
-  const [adoption] = await client.$queryRaw<Omit<JobSkillAdoption, 'minFame'>[]>`
-    WITH styles AS (
-      SELECT style.skills, style.evolutions, style.enhancements, style.chain
-      FROM jsonb_to_recordset(${rows}::jsonb)
-        AS style(skills jsonb, evolutions jsonb, enhancements jsonb, chain jsonb)
-    ),
-    ${skillLevelsSql}
-    SELECT ${adoptionColumnsSql()}`
+      (SELECT count(*)::int FROM styles) AS "sampleSize",
+      (
+        SELECT COALESCE(jsonb_agg(jsonb_build_object('name', name, 'learned', learned, 'levels', levels) ORDER BY name), '[]'::jsonb)
+        FROM (
+          SELECT name, sum(count)::int AS learned, jsonb_agg(jsonb_build_array(level, count) ORDER BY level) AS levels
+          FROM skill_levels
+          GROUP BY name
+        ) learned_skills
+      ) AS skills,
+      (${selectionCountsSql('evolutions')}) AS evolutions,
+      (${selectionCountsSql('enhancements')}) AS enhancements,
+      (SELECT count(*)::int FROM styles WHERE chain IS NOT NULL) AS "chainSampleSize",
+      (${chainCountsSql()}) AS chains`
 
   return adoption
 }
@@ -206,30 +166,6 @@ export async function saveJobSkillAdoption(
     create: { ...key, ...values },
     update: values
   })
-}
-
-export type SkillAdoptionDateSnapshots = {
-  /** `YYYY-MM-DD` 날짜다. */
-  snapshotDate: string
-  snapshots: JobSkillAdoptionSnapshot[]
-}
-
-// 같은 날짜로 다시 저장하면 그 날짜의 행만 새 결과로 바꾸고, 도중에 실패하면 지난 행을 남긴다.
-export async function replaceSkillAdoptionDateSnapshots(
-  client: DatabaseClient,
-  { snapshotDate, snapshots }: SkillAdoptionDateSnapshots
-): Promise<void> {
-  const date = new Date(`${snapshotDate}T00:00:00Z`)
-  const rows = snapshots.map(({ jobId, jobGrowId, role, computedAt, adoption }) => {
-    const stored = storedRole(role)
-
-    return { snapshotDate: date, jobId, jobGrowId, role: stored, computedAt, ...adoption }
-  })
-
-  await client.$transaction([
-    client.skillAdoptionDateSnapshot.deleteMany({ where: { snapshotDate: date } }),
-    client.skillAdoptionDateSnapshot.createMany({ data: rows })
-  ])
 }
 
 export type SkillAdoptionDateQuery = JobSkillAdoptionQuery & {

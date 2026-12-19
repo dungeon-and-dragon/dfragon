@@ -6,7 +6,6 @@ import type {
   JobSkillAdoption,
   JobSkillAdoptionQuery,
   SetAdoptionReplacement,
-  SkillAdoptionDateSnapshots,
   SkillAdoptionSampleFilter,
   SkillStyleSampleJob
 } from '@dfragon/database'
@@ -16,8 +15,7 @@ import {
   createCharacterStatsJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
-  createSkillAdoptionJob,
-  createSkillAdoptionSnapshotJob
+  createSkillAdoptionJob
 } from '../src/application/ranking-stats/stats-jobs.js'
 
 // 합성 값이다. DB 읽기와 저장은 저장 행을 메모리에 두는 fake이며, 실제 DB의 덮어쓰기와 삭제는 container-stats-snapshot-check.mjs가,
@@ -89,7 +87,6 @@ function memoryStatsStore({
   const setReplacements: SetAdoptionReplacement[] = []
   const itemReplacements: SetAdoptionReplacement[] = []
   const adoptionFilters: (SkillAdoptionSampleFilter | undefined)[] = []
-  const dateSnapshots: SkillAdoptionDateSnapshots[] = []
   const store: StatsJobRepository = {
     readCharacterStats: async () => stats,
     saveCharacterStats: async (snapshot) => {
@@ -107,9 +104,6 @@ function memoryStatsStore({
     },
     saveJobSkillAdoption: async ({ jobId, jobGrowId, role, computedAt, adoption }) => {
       adoptionRows.set(`${jobId}/${jobGrowId}/${role ?? 'all'}`, { computedAt, adoption })
-    },
-    replaceSkillAdoptionDateSnapshots: async (snapshots) => {
-      dateSnapshots.push(snapshots)
     },
     deleteJobSkillAdoptionComputedBefore: async (before) => {
       let deleted = 0
@@ -134,15 +128,7 @@ function memoryStatsStore({
     }
   }
 
-  return {
-    store,
-    savedStats,
-    adoptionRows,
-    adoptionFilters,
-    dateSnapshots,
-    setReplacements,
-    itemReplacements
-  }
+  return { store, savedStats, adoptionRows, adoptionFilters, setReplacements, itemReplacements }
 }
 
 const ignoreProgress = { reportProgress: () => {} }
@@ -241,7 +227,7 @@ test('중간 전직의 계산이 실패하면 지난 실행의 행을 지우지 
 })
 
 test('스킬 채택률 job은 매일 0시에 상위 500명 중 활성 캐릭터의 패치 이후 기록으로 현재 통계를 갱신한다', async () => {
-  const { store, adoptionFilters, dateSnapshots } = memoryStatsStore({
+  const { store, adoptionFilters } = memoryStatsStore({
     famedJobGrows: [weaponMaster]
   })
   const job = createSkillAdoptionJob(new StatsJobService(store, sequentialClock()))
@@ -253,119 +239,9 @@ test('스킬 채택률 job은 매일 0시에 상위 500명 중 활성 캐릭터�
     {
       activeOnly: true,
       topCount: 500,
-      fetchedFrom: new Date('2026-12-02T20:00:00Z'),
-      fetchedBefore: undefined
+      fetchedFrom: new Date('2026-12-02T20:00:00Z')
     }
   ])
-  assert.deepEqual(dateSnapshots, [])
-})
-
-test('스킬 채택률 날짜 저장 job은 상위 500명 안의 활성 표본과 받은 시각 범위로 세어 전직, 역할마다 한 행을 그 날짜로 한 번에 바꾼다', async () => {
-  const { store, adoptionFilters, dateSnapshots, adoptionRows } = memoryStatsStore({
-    famedJobGrows: [weaponMaster, maleCrusader]
-  })
-  const job = createSkillAdoptionSnapshotJob(new StatsJobService(store, sequentialClock()))
-  const progress: [number, number | undefined][] = []
-
-  const summary = await job.run(
-    {
-      snapshotDate: '2026-12-02',
-      fetchedFrom: '2026-11-25T05:00:00+09:00',
-      fetchedBefore: '2026-12-03T05:00:00+09:00'
-    },
-    { reportProgress: (done, total) => progress.push([done, total]) }
-  )
-
-  const filter = {
-    activeOnly: true,
-    topCount: 500,
-    fetchedFrom: new Date('2026-11-24T20:00:00Z'),
-    fetchedBefore: new Date('2026-12-02T20:00:00Z')
-  }
-
-  assert.deepEqual(adoptionFilters, [filter, filter, filter, filter])
-  assert.equal(dateSnapshots.length, 1)
-  assert.equal(dateSnapshots[0]?.snapshotDate, '2026-12-02')
-  assert.deepEqual(
-    dateSnapshots[0]?.snapshots.map(({ jobGrowId, role, adoption }) => [jobGrowId, role, adoption]),
-    [
-      [weaponMaster.jobGrowId, undefined, adoptionFor(weaponMaster)],
-      [maleCrusader.jobGrowId, undefined, adoptionFor(maleCrusader)],
-      [maleCrusader.jobGrowId, 'dealer', adoptionFor({ ...maleCrusader, role: 'dealer' })],
-      [maleCrusader.jobGrowId, 'buffer', adoptionFor({ ...maleCrusader, role: 'buffer' })]
-    ]
-  )
-  assert.equal(adoptionRows.size, 0)
-  assert.deepEqual(progress, [
-    [0, 2],
-    [1, 2],
-    [2, 2]
-  ])
-  assert.deepEqual(summary, { jobGrows: 2, rows: 4 })
-  assert.equal(job.schedule, undefined)
-})
-
-test('스킬 채택률 날짜 저장 job은 받은 시각 범위를 주지 않으면 상위 500명 안의 활성 표본만 고른다', async () => {
-  const { store, adoptionFilters } = memoryStatsStore({ famedJobGrows: [weaponMaster] })
-
-  await createSkillAdoptionSnapshotJob(new StatsJobService(store, sequentialClock())).run(
-    { snapshotDate: '2026-12-10' },
-    ignoreProgress
-  )
-
-  assert.deepEqual(adoptionFilters, [
-    { activeOnly: true, topCount: 500, fetchedFrom: undefined, fetchedBefore: undefined }
-  ])
-})
-
-test('스킬 채택률 날짜 저장 job은 날짜 없이, 시간대 없는 시각, 모르는 인자, 빈 시각 범위로 실행하지 않는다', () => {
-  const { store } = memoryStatsStore()
-  const { argsSchema } = createSkillAdoptionSnapshotJob(new StatsJobService(store))
-
-  assert.equal(argsSchema.safeParse({}).success, false)
-  assert.equal(argsSchema.safeParse({ snapshotDate: '2026-12-02T00:00:00Z' }).success, false)
-  assert.equal(
-    argsSchema.safeParse({ snapshotDate: '2026-12-02', fetchedBefore: '2026-12-03T05:00:00' })
-      .success,
-    false
-  )
-  assert.equal(
-    argsSchema.safeParse({ snapshotDate: '2026-12-02', fetchBefore: '2026-12-03T05:00:00+09:00' })
-      .success,
-    false
-  )
-  assert.equal(
-    argsSchema.safeParse({
-      snapshotDate: '2026-12-10',
-      fetchedFrom: '2026-12-03T05:00:00+09:00',
-      fetchedBefore: '2026-12-02T20:00:00Z'
-    }).success,
-    false
-  )
-  assert.equal(
-    argsSchema.safeParse({
-      snapshotDate: '2026-12-10',
-      fetchedFrom: '2026-12-03T05:00:00+09:00',
-      fetchedBefore: '2026-12-02T20:00:00.001Z'
-    }).success,
-    true
-  )
-})
-
-test('스킬 채택률 날짜 저장 job은 중간 전직의 계산이 실패하면 그 날짜의 행을 바꾸지 않는다', async () => {
-  const { store, dateSnapshots } = memoryStatsStore({
-    famedJobGrows: [weaponMaster, blade],
-    failOn: blade.jobGrowId
-  })
-
-  await assert.rejects(
-    createSkillAdoptionSnapshotJob(new StatsJobService(store, sequentialClock())).run(
-      { snapshotDate: '2026-12-02' },
-      ignoreProgress
-    )
-  )
-
-  assert.deepEqual(dateSnapshots, [])
 })
 
 test('세트 선택 비율 job은 매일 0시에 돌며 계산을 시작한 시각과 남성 크루세이더 전직으로 표를 바꾸고 조합 수를 남긴다', async () => {
