@@ -17,14 +17,14 @@ function memoryStore() {
   const rows = new Map<string, ContentClearSetting>()
   const store: ContentClearSettingRepository = {
     readSettings: async () => [...rows.values()],
-    change: async ({ contentId, collected, shown, scoreBandMinPopulation, live }) => {
+    change: async ({ contentId, collected, shown, scoreBandMinPopulation }) => {
       const stored = rows.get(contentId)
       rows.set(contentId, {
         contentId,
         collected: collected ?? stored?.collected ?? true,
         shown: shown ?? stored?.shown ?? true,
         scoreBandMinPopulation: scoreBandMinPopulation ?? stored?.scoreBandMinPopulation ?? 0,
-        live: live ?? stored?.live ?? false,
+        live: stored?.live ?? false,
         updatedAt: new Date('2026-11-12T00:00:00Z')
       })
     }
@@ -108,45 +108,46 @@ test('컨텐츠 설정 목록은 모든 클리어 컨텐츠를 주고, 바꾼 �
   })
 })
 
-test('실시간 집계는 챌린지만 켜고, 켜도 수집, 노출, 최소 인원은 그대로다', async (t) => {
+test('예전 실시간 설정은 꺼진 상태로 응답하고, 값을 바꾸는 요청을 거절한다', async (t) => {
   const { rows, store } = memoryStore()
+  const contentId = 'engraved-nightmare-1'
+  const saved = {
+    contentId,
+    collected: true,
+    shown: true,
+    scoreBandMinPopulation: 25,
+    live: true,
+    updatedAt: new Date('2026-12-01T00:00:00Z')
+  }
+  rows.set(contentId, saved)
   const request = await startOpsApp(t, store)
+  const path = `/api/content-clear-settings/${contentId}`
 
-  const turnedOn = await request(
-    '/api/content-clear-settings/engraved-nightmare-1',
-    patch({ live: true })
-  )
   const response = await request('/api/content-clear-settings')
   const { contents } = await response.json()
 
-  assert.equal(turnedOn.status, 204)
+  assert.equal(response.status, 200)
   assert.deepEqual(
-    contents.find((content: { id: string }) => content.id === 'engraved-nightmare-1'),
+    contents.find((content: { id: string }) => content.id === contentId),
     {
-      id: 'engraved-nightmare-1',
+      id: contentId,
       kind: 'challenge',
       name: '각인된 악몽 "죽음을 딛고 선 자"',
       collected: true,
       shown: true,
-      scoreBandMinPopulation: 0,
-      live: true
+      scoreBandMinPopulation: 25,
+      live: false
     }
   )
 
-  for (const contentId of ['michaela-hard', 'legion-venus']) {
-    const rejected = await request(
-      `/api/content-clear-settings/${contentId}`,
-      patch({ live: true })
-    )
-    assert.equal(rejected.status, 400, contentId)
-    assert.equal(rows.has(contentId), false, contentId)
+  for (const live of [true, false]) {
+    assert.equal((await request(path, patch({ live, shown: false }))).status, 400)
+    assert.deepEqual(rows.get(contentId), saved)
   }
 
-  const turnedOff = await request(
-    '/api/content-clear-settings/michaela-hard',
-    patch({ live: false })
-  )
-  assert.equal(turnedOff.status, 204)
+  assert.equal((await request(path, patch({ shown: false }))).status, 204)
+  assert.equal(rows.get(contentId)?.shown, false)
+  assert.equal(rows.get(contentId)?.live, true)
 })
 
 test('컨텐츠 설정 바꾸기는 모르는 컨텐츠를 404, 바꿀 값이 없거나 잘못된 본문과 JSON이 아닌 요청을 거절하고 저장하지 않는다', async (t) => {
@@ -161,7 +162,6 @@ test('컨텐츠 설정 바꾸기는 모르는 컨텐츠를 404, 바꿀 값이 �
     {},
     { shown: 'false' },
     { shown: false, name: '베누스' },
-    { live: 'true' },
     { scoreBandMinPopulation: -1 },
     { scoreBandMinPopulation: 1.5 },
     { scoreBandMinPopulation: '30' },
