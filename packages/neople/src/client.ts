@@ -1,3 +1,4 @@
+import type { RecordNeopleCall } from './call-counter.js'
 import {
   NEOPLE_CHARACTER_SECTIONS,
   type NeopleCharacterSection,
@@ -47,6 +48,7 @@ export type CharacterTimelineQuery =
 export interface NeopleTestDependencies {
   fetch?: FetchTransport
   origin?: string
+  recordCall?: RecordNeopleCall
 }
 
 function characterPath({ serverId, characterId }: NeopleCharacterIdentity): string {
@@ -57,6 +59,7 @@ function makeClient(transport: Transport) {
   return {
     searchCharacters: (serverId: string, query: CharacterSearchQuery) =>
       transport.get(
+        'searchCharacters',
         `/df/servers/${encodeURIComponent(serverId)}/characters`,
         characterSearchSchema,
         { searchParams: { ...query } }
@@ -67,29 +70,38 @@ function makeClient(transport: Transport) {
       signal: AbortSignal
     ) =>
       transport.get(
+        'character',
         `${characterPath(identity)}${NEOPLE_CHARACTER_SECTIONS[section].path}`,
         characterSectionSchemas[section],
         { signal }
       ),
     characterBasic: (identity: NeopleCharacterIdentity) =>
-      transport.get(characterPath(identity), characterBasicSchema),
+      transport.get('characterBasic', characterPath(identity), characterBasicSchema),
     characterTimeline: (identity: NeopleCharacterIdentity, query: CharacterTimelineQuery) =>
-      transport.get(`${characterPath(identity)}/timeline`, timelinePageSchema, {
-        searchParams: { ...query }
-      }),
+      transport.get(
+        'characterTimeline',
+        `${characterPath(identity)}/timeline`,
+        timelinePageSchema,
+        {
+          searchParams: { ...query }
+        }
+      ),
     multiItems: (itemIds: readonly string[], signal?: AbortSignal) =>
-      transport.get('/df/multi/items', multiItemsSchema, {
+      transport.get('multiItems', '/df/multi/items', multiItemsSchema, {
         signal,
         searchParams: { itemIds: itemIds.join(',') }
       }),
     searchItems: (query: ItemSearchQuery) =>
-      transport.get('/df/items', itemSearchSchema, { searchParams: { ...query } }),
+      transport.get('searchItems', '/df/items', itemSearchSchema, { searchParams: { ...query } }),
     itemShop: (itemId: string, signal: AbortSignal) =>
-      transport.get(`/df/items/${encodeURIComponent(itemId)}/shop`, itemShopSchema, { signal }),
+      transport.get('itemShop', `/df/items/${encodeURIComponent(itemId)}/shop`, itemShopSchema, {
+        signal
+      }),
     auction: (query: AuctionQuery) =>
-      transport.get('/df/auction', auctionSchema, { searchParams: { ...query } }),
+      transport.get('auction', '/df/auction', auctionSchema, { searchParams: { ...query } }),
     skill: (jobId: string, skillId: string) =>
       transport.get(
+        'skill',
         `/df/skills/${encodeURIComponent(jobId)}/${encodeURIComponent(skillId)}`,
         skillSchema
       )
@@ -98,8 +110,8 @@ function makeClient(transport: Transport) {
 
 export type NeopleClient = ReturnType<typeof makeClient>
 
-export function createNeopleClient(apiKey: string): NeopleClient {
-  return makeClient(createTransport(apiKey, { origin: NEOPLE_ORIGIN }))
+export function createNeopleClient(apiKey: string, recordCall?: RecordNeopleCall): NeopleClient {
+  return makeClient(createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall }))
 }
 
 export function createNeopleClientForTest(

@@ -1,3 +1,4 @@
+export { type RecordNeopleCall, startNeopleCallCounter } from './call-counter.js'
 export {
   type AuctionQuery,
   type CharacterSearchQuery,

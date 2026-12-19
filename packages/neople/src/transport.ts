@@ -5,6 +5,7 @@ import ky, {
   type StandardSchemaV1InferOutput,
   isTimeoutError
 } from 'ky'
+import type { NeopleOperation, RecordNeopleCall } from './call-counter.js'
 import {
   NeopleRequestFailure,
   classifyNeopleUpstreamFailure,
@@ -18,6 +19,7 @@ export type FetchTransport = (request: Request, init?: RequestInit) => Promise<R
 export interface TransportDependencies {
   fetch?: FetchTransport
   origin: string
+  recordCall?: RecordNeopleCall
 }
 
 export interface RequestOptions {
@@ -27,6 +29,7 @@ export interface RequestOptions {
 
 export interface Transport {
   get<Schema extends StandardSchemaV1>(
+    operation: NeopleOperation,
     path: string,
     schema: Schema,
     options?: RequestOptions
@@ -55,6 +58,7 @@ function readBody(rawBody: string, response: Response): unknown {
 }
 
 export function createTransport(apiKey: string, deps: TransportDependencies): Transport {
+  const { recordCall } = deps
   const neople = ky.create({
     baseUrl: deps.origin,
     fetch: deps.fetch,
@@ -65,11 +69,21 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
   })
 
   return {
-    async get(path, schema, options = {}) {
+    async get(operation, path, schema, options = {}) {
       try {
         return await neople
           .get(path, {
             ...options,
+            ...(recordCall && {
+              fetch: (request: Request, init?: RequestInit) => {
+                if (!request.signal.aborted) {
+                  recordCall(operation)
+                }
+                const fetch = deps.fetch ?? globalThis.fetch.bind(globalThis)
+
+                return fetch(request, init)
+              }
+            }),
             // Only parseJson sees the response status while ky's .json() keeps its timeout on the body read.
             // Reading response.text() directly after awaiting the request would leave the body unbounded.
             parseJson: (rawBody, { response }) => readBody(rawBody, response)
