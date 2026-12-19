@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { CharacterCandidate, CharacterDetails } from '#entities/character'
+import type { CharacterCandidate } from '#entities/character'
 import { createDfragonHttp } from '#shared/api/dfragon-http'
 import {
   type CharacterCandidatesHttp,
+  type CharacterCardSummary,
   requestCharacterCandidates,
-  requestCharacterDetails
+  requestCharacterCardSummary
 } from '#features/capture-search/api/character-requests'
 import {
   createCachedCharacterCandidates,
-  createCachedCharacterDetails
+  createCachedCharacterCardSummary
 } from './character-response-cache'
 
 const API_ORIGIN = 'https://api.example.test'
@@ -33,57 +34,9 @@ function signal(): AbortSignal {
   return new AbortController().signal
 }
 
-function detail(): CharacterDetails {
-  const metadata = {
-    revision: 1,
-    contentUpdatedAt: '2026-10-07T00:00:00.000Z',
-    lastSuccessfulFetchAt: '2026-10-07T00:00:00.000Z'
-  }
-  const character = {
-    ...identity,
-    characterName: '가나',
-    serverName: '카인',
-    level: 115,
-    jobName: '귀검사(남)',
-    jobGrowName: '眞 웨펀마스터',
-    fame: null,
-    adventureName: '모험단',
-    guildId: null,
-    guildName: null
-  }
-  const sections = {
-    basic: metadata,
-    status: metadata,
-    equipment: metadata,
-    avatar: metadata,
-    creature: metadata,
-    oath: metadata,
-    mist_assimilation: metadata,
-    skill_style: metadata,
-    buff_equipment: metadata,
-    buff_avatar: metadata,
-    buff_creature: metadata
-  }
-
-  return {
-    character,
-    status: { status: [{ name: '힘', value: 100 }], buff: null },
-    equipment: {
-      equipment: [{ itemId: 'item-1', seasonOptions: [false, { value: 0 }] }],
-      setItemInfo: []
-    },
-    avatar: null,
-    creature: { itemId: 'creature-1' },
-    oath: [],
-    mistAssimilation: null,
-    skillStyle: { skill: { active: [] } },
-    buff: { equipment: null, avatar: [], creature: null },
-    sections,
-    freshness: {
-      lastSuccessfulFetchAt: '2026-10-07T00:00:00.000Z',
-      expiresAt: '2026-10-07T00:05:00.000Z'
-    }
-  }
+const summary: CharacterCardSummary = {
+  character: { ...identity, characterName: '가나', serverName: '카인', level: 115 },
+  card: { role: 'dealer', score: null }
 }
 
 describe('완료한 캐릭터 응답 캐시', () => {
@@ -95,14 +48,16 @@ describe('완료한 캐릭터 응답 캐시', () => {
       const fetch = vi
         .fn<typeof globalThis.fetch>()
         .mockImplementation(async () =>
-          json(kind === 'candidates' ? { rows: [candidate] } : detail())
+          json(kind === 'candidates' ? { rows: [candidate] } : { summary })
         )
       const http = createDfragonHttp(fetch)
       const api = { http, apiOrigin: API_ORIGIN }
       const candidates = createCachedCharacterCandidates((input) =>
         requestCharacterCandidates(api, input)
       )
-      const details = createCachedCharacterDetails((input) => requestCharacterDetails(api, input))
+      const details = createCachedCharacterCardSummary((input) =>
+        requestCharacterCardSummary(api, input)
+      )
       const read = () => {
         if (kind === 'candidates') {
           return candidates({ nickname: '가나', signal: signal() })
@@ -112,12 +67,12 @@ describe('완료한 캐릭터 응답 캐시', () => {
       }
       try {
         // 응답 schema가 점수를 보내지 않은 행의 score를 null로 채운다.
-        const original = kind === 'candidates' ? [{ ...candidate, score: null }] : detail()
+        const original = kind === 'candidates' ? [{ ...candidate, score: null }] : summary
         const rename = (value: Awaited<ReturnType<typeof read>>) => {
           if (Array.isArray(value)) {
             Reflect.set(value[0], 'characterName', '변경')
           } else {
-            Reflect.set((value as CharacterDetails).character, 'characterName', '변경')
+            Reflect.set((value as CharacterCardSummary).character, 'characterName', '변경')
           }
         }
         rename(await read())
@@ -142,13 +97,15 @@ describe('완료한 캐릭터 응답 캐시', () => {
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(json({ error: { code: 'NEOPLE_API_ERROR' } }, 502))
       .mockResolvedValueOnce(json({ error: { code } }, 429))
-      .mockResolvedValueOnce(json(kind === 'candidates' ? { rows: [candidate] } : detail()))
+      .mockResolvedValueOnce(json(kind === 'candidates' ? { rows: [candidate] } : { summary }))
     const http = createDfragonHttp(fetch)
     const api = { http, apiOrigin: API_ORIGIN }
     const candidates = createCachedCharacterCandidates((input) =>
       requestCharacterCandidates(api, input)
     )
-    const details = createCachedCharacterDetails((input) => requestCharacterDetails(api, input))
+    const details = createCachedCharacterCardSummary((input) =>
+      requestCharacterCardSummary(api, input)
+    )
     const read = () => {
       if (kind === 'candidates') {
         return candidates({ nickname: '가나', signal: signal() })

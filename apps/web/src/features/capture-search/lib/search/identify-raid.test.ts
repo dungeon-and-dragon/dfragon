@@ -5,7 +5,7 @@ import { deferred } from '#testing/test-support/async-test-fixture'
 import { runDetailsRequest, runSearchRequest } from './request'
 import type {
   CharacterCandidatesHttp,
-  CharacterDetailsHttp
+  CharacterCardSummaryHttp
 } from '#features/capture-search/api/character-requests'
 import { dealerCard, scoredDealerCard } from '#entities/character/api/card-test.fixture'
 import { INITIAL_PORTRAIT_COLOR_POLICY } from './portrait-policy'
@@ -67,7 +67,7 @@ function fixture(detailScores: Record<string, number>) {
     candidate('third', 70_000),
     candidate('second', 80_000)
   ])
-  const getDetails: MockedFunction<CharacterDetailsHttp> = vi.fn(async ({ characterId }) => {
+  const getDetails: MockedFunction<CharacterCardSummaryHttp> = vi.fn(async ({ characterId }) => {
     calls.push(`details:${characterId}`)
 
     return details(characterId, detailScores[characterId] ?? null)

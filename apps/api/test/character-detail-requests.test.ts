@@ -110,6 +110,31 @@ test('1시간 안에 다시 조회하면 Neople을 부르지 않고 1시간이 �
   })
 })
 
+test('DB에서 가져온 상세는 메모리에 올려도 원래 기록 시각으로부터 1시간 뒤에 만료된다', async (t) => {
+  const recordedAt = new Date('2026-10-29T00:00:00Z')
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: recordedAt.getTime() + 59 * MINUTE_MS })
+  t.mock.method(performance, 'now', () => Date.now())
+  const { neople, fetchDetails } = countingNeople()
+  const stored = payloadsNamed('저장값')
+  const service = new CharacterDetailService({
+    catalog,
+    fetchDetails,
+    calculateScore: noScore,
+    readFreshStoredPayloads: async () => ({ payloads: stored, fetchedAt: recordedAt })
+  })
+  t.after(() => service.close())
+
+  const initial = await readDetail(service.get(identity, signal, ignoredTimings))
+  assert.equal(initial.character.characterName, '저장값')
+  const source = await service.scoreSource(identity, signal, ignoredTimings)
+  assert.equal(source.payloads.basic.characterName, '저장값')
+  assert.equal(neople.calls, 0)
+  t.mock.timers.tick(2 * MINUTE_MS)
+  const expired = await readDetail(service.get(identity, signal, ignoredTimings))
+  assert.equal(expired.character.characterName, '조회 1')
+  assert.equal(neople.calls, 1)
+})
+
 test('강제 갱신은 캐시를 건너뛰고 다시 받아 캐시를 덮어쓰며 이후 조회는 새 값을 받는다', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-29T00:00:00Z') })
   t.mock.method(performance, 'now', () => Date.now())

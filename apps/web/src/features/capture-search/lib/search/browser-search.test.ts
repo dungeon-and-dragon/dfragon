@@ -10,40 +10,15 @@ vi.mock('#features/capture-search/lib/browser-png', () => ({ decodeBrowserPng: v
 // 같은 origin 빌드의 API 주소처럼 경로가 붙은 base도 요청 주소에 그대로 남는지 본다.
 const API_BASE_URL = 'https://site.example.test/api'
 const identity = { serverId: 'cain', characterId: 'character-1' }
-const metadata = {
-  revision: 1,
-  contentUpdatedAt: '2026-10-07T00:00:00.000Z',
-  lastSuccessfulFetchAt: '2026-10-07T00:00:00.000Z'
-}
-const details = {
-  character: { ...identity, characterName: '가나', serverName: '카인', level: 115 },
-  status: { status: [], buff: null },
-  equipment: { equipment: [], setItemInfo: [] },
-  avatar: null,
-  creature: null,
-  oath: null,
-  mistAssimilation: null,
-  skillStyle: null,
-  buff: { equipment: null, avatar: null, creature: null },
-  sections: Object.fromEntries(
-    [
-      'basic',
-      'status',
-      'equipment',
-      'avatar',
-      'creature',
-      'oath',
-      'mist_assimilation',
-      'skill_style',
-      'buff_equipment',
-      'buff_avatar',
-      'buff_creature'
-    ].map((section) => [section, metadata])
-  ),
-  freshness: {
-    lastSuccessfulFetchAt: '2026-10-07T00:00:00.000Z',
-    expiresAt: '2026-10-07T01:00:00.000Z'
-  }
+const summary = {
+  character: {
+    ...identity,
+    characterName: '이전이름',
+    serverName: '카인',
+    fame: 65_000,
+    level: 115
+  },
+  card: { role: 'dealer', score: null }
 }
 
 const candidate = {
@@ -95,11 +70,11 @@ afterEach(() => {
   vi.mocked(decodeBrowserPng).mockReset()
 })
 
-it('닉네임과 서버로 조회하면 API에서 상세를 받아 슬롯을 채우고, 명령 호출 중에는 동기적으로 알리지 않는다', async () => {
+it('닉네임과 서버로 조회하면 후보에 저장된 카드 요약을 보강하고, 명령 호출 중에는 동기적으로 알리지 않는다', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async (...args) =>
     new URL(new Request(...args).url).pathname === '/api/characters/candidates'
       ? json({ rows: [candidate] })
-      : json(details)
+      : json({ summary })
   )
   vi.stubGlobal('fetch', fetch)
   const search = createBrowserCardSearch('party', createRuntime())
@@ -126,11 +101,56 @@ it('닉네임과 서버로 조회하면 API에서 상세를 받아 슬롯을 채
   expect(snapshots.at(-1)?.slots[0].selected).toMatchObject({
     ...identity,
     characterName: '가나',
-    card: null
+    fame: 71_000,
+    level: 115,
+    card: { role: 'dealer', score: null }
   })
   expect(requestUrls(fetch)).toEqual([
     `${API_BASE_URL}/characters/candidates?characterName=%EA%B0%80%EB%82%98`,
-    `${API_BASE_URL}/characters/cain/character-1`
+    `${API_BASE_URL}/characters/cain/character-1/card`
+  ])
+})
+
+it('공대 OCR 후보의 카드 이력이 없으면 기본 요약을 남기고 전체 상세를 요청하지 않는다', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (...args) => {
+    const { pathname } = new URL(new Request(...args).url)
+    if (pathname === '/api/characters/candidates') {
+      return json({ rows: [candidate] })
+    }
+
+    if (pathname === '/api/characters/cain/character-1/card') {
+      return json({ summary: null })
+    }
+
+    throw new Error(`Unexpected request for ${pathname}`)
+  })
+  vi.stubGlobal('fetch', fetch)
+  const search = createBrowserCardSearch('raid', createRuntime())
+  const snapshots: SearchSnapshot[] = []
+  search.onCharacterSearchChanged((snapshot) => snapshots.push(snapshot))
+  const begun = await search.controlCharacterSearch({ action: 'begin' })
+
+  await search.notifyOcrCandidatesDetected({
+    captureId: begun.snapshot.captureId!,
+    slot: 0,
+    observationRevision: 1,
+    nickname: '가나',
+    candidateNicknames: ['가나'],
+    portrait: null,
+    raidRow: { jobText: null, valueColumn: 'fame', valueText: '71000' }
+  })
+  await vi.waitFor(() => {
+    const slot = snapshots.at(-1)?.slots[0]
+    expect(slot).toMatchObject({
+      state: 'success',
+      error: null,
+      selected: { ...identity, characterName: '가나', fame: 71_000, level: null, card: null }
+    })
+    expect(slot).not.toHaveProperty('details')
+  })
+  expect(requestUrls(fetch)).toEqual([
+    `${API_BASE_URL}/characters/candidates?characterName=%EA%B0%80%EB%82%98`,
+    `${API_BASE_URL}/characters/cain/character-1/card`
   ])
 })
 
