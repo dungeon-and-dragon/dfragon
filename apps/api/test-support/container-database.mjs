@@ -1230,7 +1230,7 @@ try {
   )
 
   await psql(
-    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
   )
 
   // 앞 단계의 모험단 동기화 요청을 지워 이번 검사의 합성 응답을 먼저 받지 않게 한다.
@@ -1354,7 +1354,7 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT count(*) FROM jobs WHERE name IN ('score-calculation', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
+        "SELECT count(*) FROM jobs WHERE name IN ('score-calculation', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
       )
     ).stdout.trim(),
     '0'
