@@ -1,4 +1,3 @@
-import type { SkillStyleSampleCharacter } from '@dfragon/database'
 import { z } from 'zod'
 import { defineJob, fetchGroupWithRetry, NEOPLE_APIS } from '#application/jobs/index.js'
 import type { SkillStyleCollectionPorts } from './ports.js'
@@ -20,29 +19,10 @@ export class SkillStyleCollectionService {
     private readonly ports: SkillStyleCollectionPorts
   ) {}
 
-  /** 저장한 캐릭터는 다음 실행의 대상에서 빠지므로, 도중에 끝난 수집은 같은 인자로 다시 실행하면 남은 캐릭터부터 받는다. */
   async collect(
-    { refetchBefore }: { refetchBefore?: Date },
     reportProgress: (done: number, total: number) => void
   ): Promise<SkillStyleCollectionSummary> {
-    const targets = await this.repository.readTargets({ refetchBefore })
-
-    return this.fetchAndRecord(targets, reportProgress)
-  }
-
-  async refetch(
-    options: { topCount: number },
-    reportProgress: (done: number, total: number) => void
-  ): Promise<SkillStyleCollectionSummary> {
-    const targets = await this.repository.readRefetchTargets(options)
-
-    return this.fetchAndRecord(targets, reportProgress)
-  }
-
-  private async fetchAndRecord(
-    targets: readonly SkillStyleSampleCharacter[],
-    reportProgress: (done: number, total: number) => void
-  ): Promise<SkillStyleCollectionSummary> {
+    const targets = await this.repository.readTargets()
     const { fetchSkillStyle, readConcurrency, now, pause, report } = this.ports
     const counts = { saved: 0, skipped: 0 }
     reportProgress(0, targets.length)
@@ -96,16 +76,11 @@ export function createSkillStyleCollectionJob(service: SkillStyleCollectionServi
     name: 'skill-style-collection',
     displayName: '스킬 스타일 수집',
     description:
-      '매주 금요일 스킬 채택률 표본 가운데 스킬 스타일이 없는 활성 캐릭터의 스킬 스타일을 Neople에서 받아 저장합니다. refetchBefore(시간대가 있는 시각)를 주면 그보다 이르게 받은 활성 캐릭터도 다시 받습니다. 같은 인자로 다시 실행하면 남은 캐릭터부터 받습니다.',
+      '매주 금요일 스킬 채택률 표본 가운데 스킬 스타일이 없는 활성 캐릭터의 스킬 스타일을 Neople에서 받아 저장합니다. 중단된 수집을 다시 시작하면 남은 캐릭터부터 받습니다.',
     schedule: '0 0 * * 5',
-    // 정기 실행은 인자 없이 돌고, 이름을 잘못 쓴 인자는 버리지 않고 거절해 의도와 다른 대상을 받지 않는다.
-    argsSchema: z.strictObject({ refetchBefore: z.iso.datetime({ offset: true }).optional() }),
+    argsSchema: z.strictObject({}),
     delayMinutes: DELAY_MINUTES,
     neopleApi: NEOPLE_APIS.skillStyle,
-    run: ({ refetchBefore }, { reportProgress }) => {
-      const before = refetchBefore !== undefined ? new Date(refetchBefore) : undefined
-
-      return service.collect({ refetchBefore: before }, reportProgress)
-    }
+    run: (_args, { reportProgress }) => service.collect(reportProgress)
   })
 }

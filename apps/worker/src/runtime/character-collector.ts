@@ -3,9 +3,7 @@ import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
 import { createNeopleClient } from '@dfragon/neople'
 import {
-  createNeopleEquipment,
   createNeopleSkillStyle,
-  createNeopleFameSearch,
   createNeopleCharacterBasic,
   pacePrioritizedNeopleRequests
 } from '#infrastructure/neople/index.js'
@@ -19,8 +17,7 @@ import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
 import {
   DatabaseCollectionRepository,
-  DatabaseJobRepository,
-  EQUIPMENT_REFETCH_POOL
+  DatabaseJobRepository
 } from '#infrastructure/database/index.js'
 import { importCollectedCharacters, readImportModifiedTime } from '#infrastructure/files/index.js'
 import { JobSchedulerService } from '#application/jobs/index.js'
@@ -72,20 +69,13 @@ export async function startCharacterCollector(
 
   const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
-  const equipmentRefetchClient = createDatabaseClient(
-    configuration.database,
-    EQUIPMENT_REFETCH_POOL
-  )
-  const clients = { client, equipmentRefetchClient }
-  const jobs = createWorkerJobs(clients, {
+  const jobs = createWorkerJobs(client, {
     isKeyUnavailable,
     fetchSkillStyle: createNeopleSkillStyle(neople),
-    fetchEquipment: createNeopleEquipment(neople),
     fetchItemDetails: createNeopleItemDetails(neople),
     fetchLowestListing: createNeopleLowestListing(neople),
     fetchLowestLevelListing: createNeopleLowestLevelListing(neople),
     findItem: createNeopleItemSearch(neople),
-    ...createNeopleFameSearch(neople),
     readConcurrency,
     report
   })

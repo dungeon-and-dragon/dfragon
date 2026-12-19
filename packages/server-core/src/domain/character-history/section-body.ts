@@ -16,7 +16,7 @@ const historySections = characterDetailSections.filter(
 )
 
 // Neople은 섹션마다 기본 정보 섹션과 같은 캐릭터 헤더를 붙인다. 헤더를 남기면 명성만 바뀌어도 모든 섹션이 바뀐 것으로 보인다.
-export function stripCharacterHeader(
+function stripCharacterHeader(
   header: CharacterPayload,
   section: CharacterPayload
 ): CharacterPayload {

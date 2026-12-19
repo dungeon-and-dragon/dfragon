@@ -2,7 +2,6 @@ export {
   type AuctionQuery,
   type CharacterSearchQuery,
   type CharacterTimelineQuery,
-  type CharactersFameQuery,
   type ItemSearchQuery,
   type NeopleCharacterIdentity,
   type NeopleClient,

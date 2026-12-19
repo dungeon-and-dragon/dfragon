@@ -238,7 +238,6 @@ test('refetchedFrom을 주면 명성이 최신 이력보다 낮아져 섹션 이
     await addCharacter(client, characterId, fame)
     await recordHistory(client, characterId, recordedFame, recordedScore)
     await recordScoreCalculatedAt(client, characterId, new Date('2026-12-02T00:00:00Z'))
-    // 패치 뒤 장비 다시 받기처럼 점수 없이 다시 받는다. 명성이 낮아졌으면 확인 시각만 옮기고 섹션은 남기지 않는다.
     await recordCharacterHistory(client, {
       ...character(characterId),
       observedAt: afterPatch,

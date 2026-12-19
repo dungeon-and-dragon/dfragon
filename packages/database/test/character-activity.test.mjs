@@ -4,12 +4,9 @@ import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfra
 import {
   applyMigrations,
   createDatabaseClient,
-  readEquipmentRefetchTargets,
   readSampleCharactersWithoutSkillStyle,
-  readSkillStyleRefetchTargets,
   recordCharacterActive,
   recordCharacterBasic,
-  recordCharacterHistory,
   recordCharacterSkillStyle
 } from '../dist/index.js'
 
@@ -170,13 +167,14 @@ test('스킬 스타일 수집 대상에서 표본 명성 하한보다 낮은 캐
   )
 })
 
-test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다시 받고, 다시 받은 뒤에는 대상에서 빠짐', {
+test('스킬 스타일은 저장 시각과 관계없이 비어 있는 캐릭터만 채운다', {
   skip: port === undefined
 }, async () => {
-  const grow = { id: 'grow-refetch', name: '眞 합성다시받기전직' }
-  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
-  const style = (character, fetchedAt) => ({
-    ...character,
+  const grow = { id: 'grow-missing', name: '眞 합성누락전직' }
+  const saved = await createFetched('styles', 'saved', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 1)
+  const missing = await createFetched('styles', 'missing', grow, SKILL_STYLE_SAMPLE_MIN_FAME)
+  const fetchedAt = new Date('2026-01-01T00:00:00Z')
+  const style = {
     jobId: 'job-a',
     jobGrowId: grow.id,
     skills: [{ name: '합성스킬', level: 1 }],
@@ -184,186 +182,19 @@ test('refetchBefore를 주면 그보다 이르게 받은 활성 캐릭터만 다
     enhancements: [],
     chain: null,
     fetchedAt
-  })
-  const refetchKeys = async (options) =>
-    keysOf(await readSampleCharactersWithoutSkillStyle(client, maleCrusader, options)).filter(
-      (key) => key.startsWith('refetch/')
-    )
-
-  const stale = await createFetched('refetch', 'stale', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 3)
-  const fresh = await createFetched('refetch', 'fresh', grow, SKILL_STYLE_SAMPLE_MIN_FAME + 2)
-  const staleInactive = await createFetched(
-    'refetch',
-    'stale-inactive',
-    grow,
-    SKILL_STYLE_SAMPLE_MIN_FAME + 1
-  )
-  await createFetched('refetch', 'missing', grow, SKILL_STYLE_SAMPLE_MIN_FAME)
-  await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-03T04:59:59.999+09:00')))
-  await recordCharacterSkillStyle(client, style(fresh, patchedAt))
-  await recordCharacterSkillStyle(client, style(staleInactive, new Date('2026-11-20T00:00:00Z')))
-  await seedInactive(staleInactive, at('19T03:00:00'))
-
-  assert.deepEqual(await refetchKeys(undefined), ['refetch/missing'])
-  assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), [
-    'refetch/stale',
-    'refetch/missing'
-  ])
-
-  await recordCharacterSkillStyle(client, style(stale, new Date('2026-12-09T22:00:00+09:00')))
-
-  assert.deepEqual(await refetchKeys({ refetchBefore: patchedAt }), ['refetch/missing'])
-})
-
-test('스킬 스타일 다시 받기 대상은 전직별 상위 topCount명 안의 활성 캐릭터 전체를 행이 없는 캐릭터 먼저, 그다음 받은 시각이 이른 순서로 읽음', {
-  skip: port === undefined
-}, async () => {
-  const growA = { id: 'grow-refetch-order-a', name: '眞 합성나눠받기전직A' }
-  const growB = { id: 'grow-refetch-order-b', name: '眞 합성나눠받기전직B' }
-  const style = (character, grow, fetchedAt, jobGrowId = grow.id) => ({
-    ...character,
-    jobId: 'job-a',
-    jobGrowId,
-    skills: [{ name: '합성스킬', level: 1 }],
-    evolutions: [],
-    enhancements: [],
-    chain: null,
-    fetchedAt
-  })
-  const read = async () =>
-    keysOf(await readSkillStyleRefetchTargets(client, maleCrusader, { topCount: 4 })).filter(
-      (key) => key.startsWith('refetch-order/')
-    )
-  const top = SKILL_STYLE_SAMPLE_MIN_FAME + 100
-  const created = {}
-
-  // 전직 A는 상위 4명이 inactive까지 채워, 5위인 below-top은 inactive가 빠져도 대상에 들지 않는다.
-  for (const [index, name] of [
-    'a-missing',
-    'a-changed',
-    'inactive',
-    'a-old',
-    'below-top'
-  ].entries()) {
-    created[name] = await createFetched('refetch-order', name, growA, top - index)
   }
 
-  for (const [index, name] of ['b-c-later', 'b-z-earlier'].entries()) {
-    created[name] = await createFetched('refetch-order', name, growB, top - index)
+  const missingStyles = async () => {
+    const targets = await readSampleCharactersWithoutSkillStyle(client, maleCrusader)
+
+    return keysOf(targets).filter((key) => key.startsWith('styles/'))
   }
 
-  await recordCharacterSkillStyle(
-    client,
-    style(created['a-changed'], growA, new Date('2026-12-03T00:00:00Z'), 'grow-before-change')
-  )
-  await recordCharacterSkillStyle(
-    client,
-    style(created['a-old'], growA, new Date('2026-12-01T00:00:00Z'))
-  )
-  // 같은 시간에 몇 분 차이로 받은 두 캐릭터는 캐릭터 key, key hash 순서와 반대로 받은 시각 순서를 따라야 한다.
-  await recordCharacterSkillStyle(
-    client,
-    style(created['b-z-earlier'], growB, new Date('2026-12-02T00:00:00Z'))
-  )
-  await recordCharacterSkillStyle(
-    client,
-    style(created['b-c-later'], growB, new Date('2026-12-02T00:05:00Z'))
-  )
-  await recordCharacterSkillStyle(
-    client,
-    style(created['below-top'], growA, new Date('2026-11-01T00:00:00Z'))
-  )
-  await seedInactive(created.inactive, at('19T03:00:00'))
+  await recordCharacterSkillStyle(client, { ...saved, ...style })
+  assert.deepEqual(await missingStyles(), ['styles/missing'])
 
-  assert.deepEqual(
-    await read(),
-    ['a-changed', 'a-missing', 'a-old', 'b-z-earlier', 'b-c-later'].map(
-      (name) => `refetch-order/${name}`
-    )
-  )
-
-  await recordCharacterSkillStyle(
-    client,
-    style(created['a-old'], growA, new Date('2026-12-04T00:00:00Z'))
-  )
-
-  assert.deepEqual(
-    await read(),
-    ['a-changed', 'a-missing', 'b-z-earlier', 'b-c-later', 'a-old'].map(
-      (name) => `refetch-order/${name}`
-    )
-  )
-})
-
-test('장비 다시 받기 대상은 전직별 상위 topCount명 안의 활성 캐릭터 전체를 기본 정보 이력이 없는 캐릭터 먼저, 그다음 마지막으로 받은 시각이 이른 순서로 읽음', {
-  skip: port === undefined
-}, async () => {
-  const growA = { id: 'grow-equipment-refetch-a', name: '眞 합성장비받기전직A' }
-  const growB = { id: 'grow-equipment-refetch-b', name: '眞 합성장비받기전직B' }
-  const read = async () =>
-    keysOf(await readEquipmentRefetchTargets(client, maleCrusader, { topCount: 4 })).filter((key) =>
-      key.startsWith('equipment-refetch/')
-    )
-  const top = SKILL_STYLE_SAMPLE_MIN_FAME + 100
-  const created = {}
-  const fetchAt = (name, grow, observedAt) =>
-    recordCharacterHistory(client, {
-      ...created[name],
-      observedAt,
-      basic: {
-        characterName: `합성${name}`,
-        adventureName: '합성모험단',
-        level: 115,
-        jobId: 'job-a',
-        jobGrowId: grow.id,
-        jobName: '합성직업',
-        jobGrowName: grow.name,
-        fame: top,
-        guildId: null,
-        guildName: null
-      },
-      sections: { equipment: { equipment: [] } },
-      score: null
-    })
-
-  // 전직 A는 상위 4명이 inactive까지 채워, 5위인 below-top은 inactive가 빠져도 대상에 들지 않는다.
-  for (const [index, name] of [
-    'a-missing',
-    'a-recent',
-    'inactive',
-    'a-old',
-    'below-top'
-  ].entries()) {
-    created[name] = await createFetched('equipment-refetch', name, growA, top - index)
-  }
-
-  for (const [index, name] of ['b-c-later', 'b-z-earlier'].entries()) {
-    created[name] = await createFetched('equipment-refetch', name, growB, top - index)
-  }
-
-  await fetchAt('a-recent', growA, new Date('2026-12-04T00:00:00Z'))
-  await fetchAt('a-old', growA, new Date('2026-11-25T00:00:00Z'))
-  await fetchAt('b-z-earlier', growB, new Date('2026-12-02T00:00:00Z'))
-  await fetchAt('b-c-later', growB, new Date('2026-12-02T00:05:00Z'))
-  await fetchAt('below-top', growA, new Date('2026-11-01T00:00:00Z'))
-  await seedInactive(created.inactive, at('19T03:00:00'))
-
-  assert.deepEqual(
-    await read(),
-    ['a-missing', 'a-old', 'b-z-earlier', 'b-c-later', 'a-recent'].map(
-      (name) => `equipment-refetch/${name}`
-    )
-  )
-
-  // 내용이 같은 응답도 기본 정보 이력의 확인 시각을 옮겨 맨 뒤로 간다.
-  await fetchAt('a-old', growA, new Date('2026-12-05T00:00:00Z'))
-
-  assert.deepEqual(
-    await read(),
-    ['a-missing', 'b-z-earlier', 'b-c-later', 'a-recent', 'a-old'].map(
-      (name) => `equipment-refetch/${name}`
-    )
-  )
+  await recordCharacterSkillStyle(client, { ...missing, ...style })
+  assert.deepEqual(await missingStyles(), [])
 })
 
 test('스킬 스타일 수집 대상에서 眞 각성 전 캐릭터를 뺌', {
