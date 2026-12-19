@@ -3,8 +3,6 @@ import {
   type ClearPopulationJob,
   type ClearPopulationPage,
   type ClearPopulationSelection,
-  type ClearRecordBackfillProgress,
-  type ClearRecordCursor,
   type ClearRecordInput,
   type ContentClearCollectionProgress,
   type ContentClearInput,
@@ -15,29 +13,20 @@ import {
   type TimelineCharacter,
   countClearPopulation,
   countClearPopulationAdventures,
-  finishClearRecordBackfill,
   finishContentClearCollection,
   readClearPopulationJobs,
   readClearPopulationPage,
-  readClearRecordBackfill,
-  readClearRecordCursors,
   readContentClearCollection,
   readContentClearPopulations,
   readContentClearSettings,
-  recordClearRecordBackfillProgress,
-  recordClearRecordCursors,
   recordCharactersActive,
   recordClearRecords,
   recordContentClearCollectionProgress,
   recordContentClearPopulation,
   recordContentClears,
-  startClearRecordBackfill,
   startContentClearCollection
 } from '@dfragon/database'
-import type {
-  ClearCollectionRepository,
-  ClearRecordBackfillRepository
-} from '#application/content-clears/repository.js'
+import type { ClearCollectionRepository } from '#application/content-clears/repository.js'
 
 export class DatabaseClearCollectionRepository implements ClearCollectionRepository {
   constructor(private readonly client: DatabaseClient) {}
@@ -99,48 +88,5 @@ export class DatabaseClearCollectionRepository implements ClearCollectionReposit
 
   finishProgress(startedAt: Date): Promise<void> {
     return finishContentClearCollection(this.client, startedAt)
-  }
-}
-
-export class DatabaseClearRecordBackfillRepository implements ClearRecordBackfillRepository {
-  constructor(private readonly client: DatabaseClient) {}
-
-  countPopulation(selection: ClearPopulationSelection): Promise<number> {
-    return countClearPopulation(this.client, selection)
-  }
-
-  readPopulationPage(
-    selection: ClearPopulationSelection,
-    page: ClearPopulationPage
-  ): Promise<TimelineCharacter[]> {
-    return readClearPopulationPage(this.client, selection, page)
-  }
-
-  readProgress(): Promise<ClearRecordBackfillProgress | undefined> {
-    return readClearRecordBackfill(this.client)
-  }
-
-  startProgress(startedAt: Date): Promise<void> {
-    return startClearRecordBackfill(this.client, startedAt)
-  }
-
-  recordProgress(progress: ClearRecordBackfillProgress): Promise<void> {
-    return recordClearRecordBackfillProgress(this.client, progress)
-  }
-
-  recordRecords(records: readonly ClearRecordInput[]): Promise<void> {
-    return recordClearRecords(this.client, records)
-  }
-
-  readCursors(): Promise<ClearRecordCursor[]> {
-    return readClearRecordCursors(this.client)
-  }
-
-  recordCursors(characters: readonly TimelineCharacter[], fetchedUntil: Date): Promise<void> {
-    return recordClearRecordCursors(this.client, characters, fetchedUntil)
-  }
-
-  finishProgress(startedAt: Date): Promise<void> {
-    return finishClearRecordBackfill(this.client, startedAt)
   }
 }

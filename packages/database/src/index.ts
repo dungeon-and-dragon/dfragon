@@ -156,18 +156,8 @@ export type {
   CollectionFailureCount,
   CollectionSummary
 } from './character-collection.js'
-export {
-  finishClearRecordBackfill,
-  readClearRecordBackfill,
-  readClearRecordCursors,
-  recordClearRecordBackfillProgress,
-  recordClearRecordCursors,
-  recordClearRecords,
-  startClearRecordBackfill
-} from './clear-record.js'
+export { recordClearRecords } from './clear-record.js'
 export type {
-  ClearRecordBackfillProgress,
-  ClearRecordCursor,
   ClearRecordInput,
   LegionClearRecordInput,
   RaidClearRecordInput

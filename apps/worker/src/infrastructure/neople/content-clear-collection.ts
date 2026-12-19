@@ -12,11 +12,9 @@ const CLEAR_TIMELINE_CODES = sortCodes([
   ...CLEAR_CODES,
   ...CLEAR_CONTENTS.flatMap(({ rule }) => (rule.type === 'clear' ? rule.codes : [rule.code]))
 ])
-const CLEAR_RECORD_TIMELINE_CODES = sortCodes(CLEAR_CODES)
 
-function createCountedTimeline(
-  neople: Pick<NeopleClient, 'characterTimeline'>,
-  codes: readonly number[]
+export function createNeopleClearTimeline(
+  neople: Pick<NeopleClient, 'characterTimeline'>
 ): CreateClearTimeline {
   return (onRequest) =>
     createNeopleCharacterTimeline(
@@ -27,18 +25,6 @@ function createCountedTimeline(
           return neople.characterTimeline(identity, query)
         }
       },
-      codes
+      CLEAR_TIMELINE_CODES
     )
-}
-
-export function createNeopleClearTimeline(
-  neople: Pick<NeopleClient, 'characterTimeline'>
-): CreateClearTimeline {
-  return createCountedTimeline(neople, CLEAR_TIMELINE_CODES)
-}
-
-export function createNeopleClearRecordTimeline(
-  neople: Pick<NeopleClient, 'characterTimeline'>
-): CreateClearTimeline {
-  return createCountedTimeline(neople, CLEAR_RECORD_TIMELINE_CODES)
 }

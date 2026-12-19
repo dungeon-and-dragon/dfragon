@@ -1,7 +1,4 @@
-export {
-  createNeopleClearRecordTimeline,
-  createNeopleClearTimeline
-} from './content-clear-collection.js'
+export { createNeopleClearTimeline } from './content-clear-collection.js'
 export { createNeopleEquipment } from './equipment-refetch.js'
 export { createNeopleSkillStyle } from './skill-style-collection.js'
 export { createNeopleFameSearch } from './character-discovery.js'

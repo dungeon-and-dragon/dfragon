@@ -1,15 +1,10 @@
 import { setTimeout } from 'node:timers/promises'
 import type { DatabaseClient } from '@dfragon/database'
-import type {
-  ClearCollectionPorts,
-  CreateClearTimeline
-} from '#application/content-clears/ports.js'
+import type { ClearCollectionPorts } from '#application/content-clears/ports.js'
 import {
-  createClearRecordBackfillJob,
   createClearWeekSampleJob,
   createContentClearCollectionJob,
   ContentClearCollectionService,
-  ClearRecordBackfillService,
   ClearWeekSampleService
 } from '#application/content-clears/index.js'
 import {
@@ -36,7 +31,6 @@ import { createLabCandidateWearCountJob } from '#application/lab-candidates/inde
 import {
   DatabaseAcquisitionItemRepository,
   DatabaseClearCollectionRepository,
-  DatabaseClearRecordBackfillRepository,
   DatabaseCollectionRepository,
   DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseEquipmentRefetchRepository,
@@ -89,7 +83,6 @@ type ClockKey = 'now' | 'pause'
 export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
   Omit<SkillStyleCollectionPorts, ClockKey> &
   Omit<CharacterDiscoveryPorts, ClockKey> & {
-    createFetchRecordTimeline: CreateClearTimeline
     fetchItemDetails: FetchItemDetails
     fetchLowestListing: FetchLowestListing
     fetchLowestLevelListing: FetchLowestLevelListing
@@ -110,7 +103,6 @@ export function createWorkerJobs(
   const retry = { ...clock, isKeyUnavailable: collection.isKeyUnavailable }
   const {
     createFetchTimeline,
-    createFetchRecordTimeline,
     fetchSkillStyle,
     fetchItemDetails,
     fetchLowestListing,
@@ -127,10 +119,6 @@ export function createWorkerJobs(
   const clearCollectionService = new ContentClearCollectionService(
     new DatabaseClearCollectionRepository(client),
     { createFetchTimeline, readConcurrency, report, ...retry }
-  )
-  const recordBackfillService = new ClearRecordBackfillService(
-    new DatabaseClearRecordBackfillRepository(client),
-    { createFetchTimeline: createFetchRecordTimeline, readConcurrency, report, ...retry }
   )
   const weekSampleService = new ClearWeekSampleService(
     new DatabaseClearStatsRepository(client),
@@ -186,7 +174,6 @@ export function createWorkerJobs(
   return [
     createJobRunCleanupJob(cleanupService),
     createContentClearCollectionJob(clearCollectionService),
-    createClearRecordBackfillJob(recordBackfillService),
     createClearWeekSampleJob(weekSampleService),
     createSkillStyleCollectionJob(skillStyleService),
     createSkillStyleRefetchJob(skillStyleService),

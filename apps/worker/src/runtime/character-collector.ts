@@ -3,7 +3,6 @@ import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
 import { createNeopleClient } from '@dfragon/neople'
 import {
-  createNeopleClearRecordTimeline,
   createNeopleClearTimeline,
   createNeopleEquipment,
   createNeopleSkillStyle,
@@ -82,7 +81,6 @@ export async function startCharacterCollector(
   const jobs = createWorkerJobs(clients, {
     isKeyUnavailable,
     createFetchTimeline: createNeopleClearTimeline(neople),
-    createFetchRecordTimeline: createNeopleClearRecordTimeline(neople),
     fetchSkillStyle: createNeopleSkillStyle(neople),
     fetchEquipment: createNeopleEquipment(neople),
     fetchItemDetails: createNeopleItemDetails(neople),
