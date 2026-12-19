@@ -1,6 +1,8 @@
 import { projectCharacterCard } from '@dfragon/server-core/domain/character-card/index.js'
 import {
   type CharacterPayload,
+  type FetchedCharacterPayloads,
+  characterDetailSections,
   projectCharacterDetails,
   projectCharacterFreshness
 } from '@dfragon/server-core/domain/character-detail/index.js'
@@ -22,6 +24,13 @@ import { enrichCharacterDetails } from '@dfragon/server-core/application/charact
 import type { CharacterCatalog } from '@dfragon/server-core/application/character-catalog/ports.js'
 import type { StoredCharacterHistorySnapshot } from '@dfragon/database'
 import type { CharacterHistoryRepository } from './repository.js'
+
+// 이력은 바뀐 행만 쌓으므로, 마지막으로 확인된 시각은 기본 정보의 lastSeenAt까지 봐야 한다.
+function latestFetchedAt({ observedAt, basic }: StoredCharacterHistorySnapshot): Date {
+  const timestamp = Math.max(observedAt.getTime(), basic.lastSeenAt.getTime())
+
+  return new Date(timestamp)
+}
 
 export class CharacterHistoryService {
   constructor(
@@ -63,14 +72,30 @@ export class CharacterHistoryService {
       return null
     }
 
-    // 이력은 바뀐 행만 쌓으므로, 마지막으로 받은 시각은 바뀐 시각이 아니라 기본 정보 행이 마지막으로 확인된 시각이다.
-    const lastFetchedTime = Math.max(
-      snapshot.observedAt.getTime(),
-      snapshot.basic.lastSeenAt.getTime()
-    )
-    const lastFetchedAt = new Date(lastFetchedTime)
+    const fetchedAt = latestFetchedAt(snapshot)
 
-    return this.projectSnapshot(character, snapshot, lastFetchedAt, signal)
+    return this.projectSnapshot(character, snapshot, fetchedAt, signal)
+  }
+
+  async readLatestPayloads(character: CharacterIdentity): Promise<FetchedCharacterPayloads | null> {
+    const snapshot = await this.repository.readSnapshot(character, new Date())
+    if (snapshot === null) {
+      return null
+    }
+
+    const { basic, sections } = snapshot
+    const complete = characterDetailSections.every(
+      (section) => section === 'basic' || Object.hasOwn(sections, section)
+    )
+    if (!complete || !Array.isArray(sections.equipment?.equipment)) {
+      return null
+    }
+
+    const header = toCharacterHeader(character, basic)
+    const payloads = restoreCharacterPayloads(header, sections)
+    const fetchedAt = latestFetchedAt(snapshot)
+
+    return { payloads, fetchedAt }
   }
 
   private async projectSnapshot(

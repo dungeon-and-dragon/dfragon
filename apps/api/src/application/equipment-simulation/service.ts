@@ -79,7 +79,8 @@ import type {
   LoadEnchantOptions,
   LoadItemDetails,
   LoadSectionHistory,
-  LoadSlotItemOptions
+  LoadSlotItemOptions,
+  LoadStoredCharacterScoreSource
 } from './ports.js'
 
 type OrbCatalog = Awaited<ReturnType<LabItemService['auctionOrbs']>>
@@ -158,6 +159,7 @@ export class EquipmentSimulationService {
 
   constructor(
     private readonly loadScoreSource: LoadCharacterScoreSource,
+    private readonly loadStoredScoreSource: LoadStoredCharacterScoreSource,
     private readonly loadItemDetails: LoadItemDetails,
     private readonly calculateScore: CalculateScore,
     private readonly loadEnchantOptions: LoadEnchantOptions,
@@ -238,16 +240,48 @@ export class EquipmentSimulationService {
   }
 
   compareOrbs(identity: CharacterIdentity, orbs: OrbCatalog, signal: AbortSignal) {
-    return this.track(this.orbResults(identity, orbs, signal))
+    return this.track(this.compareLoadedOrbs(identity, orbs, signal))
   }
 
-  private async orbResults(identity: CharacterIdentity, orbs: OrbCatalog, signal: AbortSignal) {
-    const {
-      payloads,
-      role: characterRole,
-      items,
-      fetchedAt
-    } = await this.loadScoreSource(identity, signal)
+  compareStoredOrbs(
+    identity: CharacterIdentity,
+    orbs: OrbCatalog,
+    refresh: boolean,
+    signal: AbortSignal
+  ) {
+    return this.track(this.compareStoredOrbResults(identity, orbs, refresh, signal))
+  }
+
+  private async compareLoadedOrbs(
+    identity: CharacterIdentity,
+    orbs: OrbCatalog,
+    signal: AbortSignal
+  ) {
+    const source = await this.loadScoreSource(identity, signal)
+
+    return this.orbResults(identity, orbs, source, signal)
+  }
+
+  private async compareStoredOrbResults(
+    identity: CharacterIdentity,
+    orbs: OrbCatalog,
+    refresh: boolean,
+    signal: AbortSignal
+  ) {
+    const source = await this.loadStoredScoreSource(identity, refresh, signal)
+    if (source === null) {
+      return null
+    }
+
+    return this.orbResults(identity, orbs, source, signal)
+  }
+
+  private async orbResults(
+    identity: CharacterIdentity,
+    orbs: OrbCatalog,
+    { payloads, role: characterRole, items, fetchedAt }: CharacterScoreSource,
+    signal: AbortSignal
+  ) {
     const role = characterRole === 'synergy' ? 'dealer' : characterRole
     const calculator = cardScoreCalculator(characterRole)
     const worn = records(payloads.equipment.equipment)

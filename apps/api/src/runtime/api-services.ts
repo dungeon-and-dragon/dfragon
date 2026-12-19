@@ -84,7 +84,7 @@ export interface ApiServicesOptions {
   }
   readonly details: Omit<
     CharacterDetailDependencies,
-    'calculateScore' | 'publishCharacterFetched' | 'readStoredDetail'
+    'calculateScore' | 'publishCharacterFetched' | 'readStoredDetail' | 'readStoredPayloads'
   >
   readonly timeline?: TimelineSyncOptions
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
@@ -221,23 +221,27 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     })
   }
 
-  if (recordCharacterBasic !== undefined) {
-    // 스킬 스타일, 점수, 이력, 세트 기록 함수를 주지 않은 app은 그 기록을 하지 않는다.
-    const repository: CharacterBasicRepository = {
-      recordBasic: recordCharacterBasic,
-      recordSetupWarnings: options.recordCharacterSetupWarnings ?? (async () => undefined),
-      recordSkillStyle: options.recordCharacterSkillStyle ?? (async () => undefined),
-      recordScore: options.recordCharacterScore ?? (async () => undefined),
-      recordHistory: options.recordCharacterHistory ?? (async () => undefined),
-      recordSets: options.recordCharacterSets ?? (async () => undefined)
-    }
-    const characterBasic = new CharacterBasicService(repository, {
-      calculateScore: engine.calculate,
-      parseBasic: parseCharacterBasic,
-      parseSkillStyle: parseCharacterSkillStyle,
-      parseSets: parseCharacterSets,
-      reportFailure: reportCode
-    })
+  // 스킬 스타일, 점수, 이력, 세트 기록 함수를 주지 않은 app은 그 기록을 하지 않는다.
+  const characterBasic =
+    recordCharacterBasic &&
+    new CharacterBasicService(
+      {
+        recordBasic: recordCharacterBasic,
+        recordSetupWarnings: options.recordCharacterSetupWarnings ?? (async () => undefined),
+        recordSkillStyle: options.recordCharacterSkillStyle ?? (async () => undefined),
+        recordScore: options.recordCharacterScore ?? (async () => undefined),
+        recordHistory: options.recordCharacterHistory ?? (async () => undefined),
+        recordSets: options.recordCharacterSets ?? (async () => undefined)
+      },
+      {
+        calculateScore: engine.calculate,
+        parseBasic: parseCharacterBasic,
+        parseSkillStyle: parseCharacterSkillStyle,
+        parseSets: parseCharacterSets,
+        reportFailure: reportCode
+      }
+    )
+  if (characterBasic !== undefined) {
     subscribers.push((event) => characterBasic.record(event))
   }
 
@@ -260,6 +264,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const details = new CharacterDetailService({
     ...options.details,
     readStoredDetail: (identity, signal) => characterHistory.readLatestSnapshot(identity, signal),
+    readStoredPayloads: (identity) => characterHistory.readLatestPayloads(identity),
     calculateScore: engine.calculate,
     publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, observation) => {
       const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, observation)
@@ -279,6 +284,20 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   )
   const equipmentSimulation = new EquipmentSimulationService(
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
+    async (identity, refresh, signal) => {
+      if (!refresh) {
+        return details.storedScoreSource(identity, signal)
+      }
+
+      if (characterBasic === undefined || options.recordCharacterHistory === undefined) {
+        return null
+      }
+
+      const source = await details.refreshScoreSource(identity, signal, unrecordedTimings)
+      await characterBasic.recordRefreshedHistory(source, signal)
+
+      return source
+    },
     (itemIds, signal) => options.details.catalog.load(itemIds, signal),
     engine.calculate,
     async (signal) => (await labItems.enchantOptions(signal)).slots,

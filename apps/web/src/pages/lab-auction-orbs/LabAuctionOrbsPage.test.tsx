@@ -175,7 +175,7 @@ it('캐릭터 계산 실패를 변화 없음으로 처리하지 않는다', asyn
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
 })
 
-it('던전별로 일곱 명을 두 요청에 나눠 비교하고 보주를 바꾸면 결과를 재사용한다', async () => {
+it('검색, 던전 전환과 다시 열기에서는 저장된 비교를 읽고 보주 선택에는 재사용한다', async () => {
   const requests: Request[] = []
   server.events.on('request:start', ({ request }) => {
     const url = new URL(request.url)
@@ -208,6 +208,20 @@ it('던전별로 일곱 명을 두 요청에 나눠 비교하고 보주를 바�
   expect(batches.flat()).toEqual(
     storyRankedCharacters(7).map(({ serverId, characterId }) => ({ serverId, characterId }))
   )
+
+  await search()
+  await vi.waitFor(() => expect(requests).toHaveLength(4))
+  await choose('미카엘라')
+  await waitFor('캐릭터1')
+  await act(async () => root.render(null))
+  await render()
+  await waitFor('캐릭터1')
+  await waitFor('확인 필요 1')
+  expect(requests.map((request) => request.url)).toEqual([
+    ...Array(4).fill(compareUrl + '?content=antienbi'),
+    compareUrl + '?content=michaela',
+    ...Array(2).fill(compareUrl + '?content=diregie')
+  ])
 })
 
 it('30명을 다섯 번에 나눠 요청하고 응답 순서가 달라도 실패한 한 명만 확인 필요로 분류한다', async () => {
@@ -250,7 +264,7 @@ it('30명을 다섯 번에 나눠 요청하고 응답 순서가 달라도 실패
   await render()
   await waitFor('디레지에')
   await search()
-  await waitFor('30명 계산 중')
+  await waitFor('30명 조회 중')
   expect(sizes).toEqual([6])
   first.resolve()
   await waitFor('추천 29')
@@ -258,6 +272,158 @@ it('30명을 다섯 번에 나눠 요청하고 응답 순서가 달라도 실패
   await choose('확인 필요 1')
   expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터1')
+})
+
+it('새로고침은 순서대로 요청하고 실패한 캐릭터의 이전 결과를 유지한다', async () => {
+  const characters = storyRankedCharacters(7)
+  const missed = characters[6].characterId
+  const failed = characters[1].characterId
+  const refreshed = new Set<string>()
+  const firstRefresh = Promise.withResolvers<void>()
+  const requests: { url: string; size: number }[] = []
+  server.use(
+    http.post(compareUrl, async ({ request }) => {
+      const identities = (await request.json()) as { serverId: string; characterId: string }[]
+      const refresh = new URL(request.url).searchParams.get('refresh') === 'true'
+      requests.push({ url: request.url, size: identities.length })
+      if (refresh) {
+        await firstRefresh.promise
+      }
+
+      const comparisons = identities.map((identity) => {
+        const { characterId } = identity
+        const character = characters.find((row) => row.characterId === characterId)!
+        if (refresh && characterId !== failed) {
+          refreshed.add(characterId)
+        }
+
+        if (
+          (refresh && characterId === failed) ||
+          (characterId === missed && !refreshed.has(missed))
+        ) {
+          return { ...identity, comparison: null }
+        }
+
+        return {
+          ...identity,
+          comparison: {
+            role: character.role,
+            fetchedAt: new Date().toISOString(),
+            results: [
+              {
+                id: storyOrbs[0].id,
+                effectId: storyOrbs[0].effect?.id,
+                current: null,
+                fame: { baseline: 10000, simulated: refreshed.has(characterId) ? 10099 : 10011 },
+                score: { baseline: 200, simulated: 200 }
+              }
+            ]
+          }
+        }
+      })
+
+      return HttpResponse.json({ comparisons })
+    })
+  )
+  await render()
+  await waitFor('디레지에')
+  await search()
+  await waitFor('확인 필요 1')
+  await choose('미카엘라')
+  await waitFor('확인 필요 1')
+  await choose('디레지에')
+  await waitFor('추천 5')
+  expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
+
+  await choose('새로고침')
+  await waitFor('새로고침 중')
+  await vi.waitFor(() => expect(requests).toHaveLength(4))
+  expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
+  await choose('새로고침 중')
+  expect(requests).toHaveLength(4)
+  firstRefresh.resolve()
+  await waitFor('1명 새로고침 실패')
+  expect(container.querySelector('tbody')?.textContent).toContain('10,000+99')
+  expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
+  expect(container.textContent).toContain('추천 6')
+  expect(requests).toEqual([
+    { url: compareUrl + '?content=diregie', size: 6 },
+    { url: compareUrl + '?content=diregie', size: 1 },
+    { url: compareUrl + '?content=michaela', size: 6 },
+    { url: compareUrl + '?content=diregie&refresh=true', size: 6 },
+    { url: compareUrl + '?content=diregie&refresh=true', size: 1 }
+  ])
+
+  await choose('미카엘라')
+  await waitFor('추천 6')
+  expect(container.querySelector('tbody')?.textContent).toContain('10,000+99')
+  expect(requests.slice(5)).toEqual([{ url: compareUrl + '?content=michaela', size: 5 }])
+})
+
+it('새로고침 도중 모험단을 바꾸면 새 모험단의 비교만 표시한다', async () => {
+  const first = { ...storyRankedCharacters(1)[0], adventureName: '모험단1' }
+  const next = {
+    ...first,
+    characterId: 'other',
+    characterName: '다른캐릭터',
+    adventureName: '모험단2'
+  }
+  const pendingRefresh = Promise.withResolvers<void>()
+  server.use(
+    http.get(API_BASE_URL + '/adventures/:adventureName/characters', ({ params }) =>
+      HttpResponse.json({
+        adventureName: params.adventureName,
+        characters: [params.adventureName === '모험단1' ? first : next]
+      })
+    ),
+    http.post(compareUrl, async ({ request }) => {
+      const refresh = new URL(request.url).searchParams.get('refresh') === 'true'
+      if (refresh) {
+        await pendingRefresh.promise
+      }
+
+      const identities = (await request.json()) as { serverId: string; characterId: string }[]
+
+      return HttpResponse.json({
+        comparisons: identities.map((identity) => ({
+          ...identity,
+          comparison: refresh
+            ? null
+            : {
+                role: 'dealer',
+                fetchedAt: new Date().toISOString(),
+                results: [
+                  {
+                    id: storyOrbs[0].id,
+                    effectId: storyOrbs[0].effect?.id,
+                    current: null,
+                    fame: { baseline: 10000, simulated: 10011 },
+                    score: { baseline: 200, simulated: 200 }
+                  }
+                ]
+              }
+        }))
+      })
+    })
+  )
+  await render()
+  await waitFor('디레지에')
+  await search()
+  await waitFor('캐릭터1')
+  await choose('새로고침')
+  await waitFor('새로고침 중')
+  await search('모험단2')
+  await waitFor('다른캐릭터')
+  pendingRefresh.resolve()
+  await vi.waitFor(() =>
+    expect(
+      [...container.querySelectorAll('button')].find((button) => button.textContent === '새로고침')
+        ?.disabled
+    ).toBe(false)
+  )
+  expect(container.querySelector('tbody')?.textContent).toContain('다른캐릭터')
+  expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터1')
+  expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 
 it('선택한 던전의 보주에 카드 정보가 없으면 캐릭터 계산을 요청하지 않는다', async () => {

@@ -1,4 +1,8 @@
-import type { CharacterBasicInput } from '@dfragon/database'
+import type { CharacterBasicInput, CharacterHistoryScore } from '@dfragon/database'
+import type { CharacterScoreSource } from '#application/character-detail/index.js'
+import { cardScoreCalculator } from '@dfragon/server-core/domain/character-card/index.js'
+import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
+import { toCalculatedScore, toScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import { calculateSetupWarnings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { CalculateScore } from '@dfragon/server-core/application/character-detail/ports.js'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
@@ -61,6 +65,22 @@ export class CharacterBasicService {
     )
   }
 
+  async recordRefreshedHistory(
+    { payloads, items, role, fetchedAt }: CharacterScoreSource,
+    signal: AbortSignal
+  ): Promise<void> {
+    const basic = this.ports.parseBasic(payloads.basic)
+    if (basic === undefined) {
+      throw new CharacterDetailFailure('internal')
+    }
+
+    const input = toScoreEngineInput(payloads, items)
+    const result = await this.ports.calculateScore(input, cardScoreCalculator(role), signal)
+    signal.throwIfAborted()
+    await this.repository.recordBasic(basic)
+    await this.writeHistory(basic, payloads, fetchedAt, toCalculatedScore(result, new Date()))
+  }
+
   // 점수 이력에 그 점수를 함께 넣으므로 이력은 점수 계산이 끝난 뒤에 저장한다.
   private async recordScoreAndHistory(
     basic: CharacterBasicInput,
@@ -68,8 +88,7 @@ export class CharacterBasicService {
     fetchedAt: Date,
     observation: CharacterFetched['observation']
   ): Promise<void> {
-    const { serverId, characterId, ...basicColumns } = basic
-    const { jobId, jobGrowId } = basic
+    const { serverId, characterId, jobId, jobGrowId } = basic
     const observed = await observation
     if (observed !== null) {
       calculateSetupWarnings(observed, this.ports.calculateScore)
@@ -85,7 +104,6 @@ export class CharacterBasicService {
     }
 
     const calculated = observed?.score ?? null
-    const sections = toSectionBodies(payloads)
 
     if (calculated !== null) {
       this.repository
@@ -93,13 +111,22 @@ export class CharacterBasicService {
         .catch(() => this.ports.reportFailure('CHARACTER_SCORE_RECORD_FAILED'))
     }
 
-    await this.repository.recordHistory({
+    await this.writeHistory(basic, payloads, fetchedAt, calculated)
+  }
+
+  private writeHistory(
+    { serverId, characterId, ...basic }: CharacterBasicInput,
+    payloads: CharacterPayloads,
+    fetchedAt: Date,
+    score: CharacterHistoryScore | null
+  ): Promise<void> {
+    return this.repository.recordHistory({
       serverId,
       characterId,
       observedAt: fetchedAt,
-      basic: basicColumns,
-      sections,
-      score: calculated
+      basic,
+      sections: toSectionBodies(payloads),
+      score
     })
   }
 }
