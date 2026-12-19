@@ -1,5 +1,4 @@
 export {
-  isSeasonBackfilled,
   toSeasonBackfillJobs,
   toSeasonBackfillProgress
 } from './season-backfill.js'
