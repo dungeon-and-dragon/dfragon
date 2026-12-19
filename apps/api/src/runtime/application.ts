@@ -1,5 +1,5 @@
 import { type DatabaseConfiguration, createDatabaseClient } from '@dfragon/database'
-import { createNeopleClient } from '@dfragon/neople'
+import { type RecordNeopleCall, createNeopleClient } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
   createNeopleCatalog,
@@ -92,8 +92,11 @@ function createDatabaseSubscribers(
   }
 }
 
-export function createApiRuntimeOptions(configuration: RuntimeConfiguration): ApiHttpAppOptions {
-  const neople = createNeopleClient(configuration.apiKey)
+export function createApiRuntimeOptions(
+  configuration: RuntimeConfiguration,
+  recordNeopleCall?: RecordNeopleCall
+): ApiHttpAppOptions {
+  const neople = createNeopleClient(configuration.apiKey, recordNeopleCall)
   const {
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
@@ -126,8 +129,11 @@ export function createApiRuntimeOptions(configuration: RuntimeConfiguration): Ap
   }
 }
 
-export async function createApiRuntime(configuration: RuntimeConfiguration) {
-  const runtime = await createApiHttpApp(createApiRuntimeOptions(configuration))
+export async function createApiRuntime(
+  configuration: RuntimeConfiguration,
+  recordNeopleCall: RecordNeopleCall
+) {
+  const runtime = await createApiHttpApp(createApiRuntimeOptions(configuration, recordNeopleCall))
 
   // 첫 요청이 계산을 기다리지 않게 listen을 기다리지 않고 최신 주를 미리 계산한다. 실패는 진단 code로 남고 던지지 않는다.
   runtime.refreshClearStats()

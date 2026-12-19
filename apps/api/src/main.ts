@@ -1,11 +1,13 @@
 import { applyMigrations } from '@dfragon/database'
-import type { HttpAppHandle } from '@dfragon/http-server'
+import { type HttpAppHandle, writeAccessLogToStdout } from '@dfragon/http-server'
+import { startNeopleCallCounter } from '@dfragon/neople'
 import { createApiRuntime } from './runtime/application.js'
 import { readRuntimeConfiguration } from './runtime/configuration.js'
 
 type RuntimeConfiguration = Awaited<ReturnType<typeof readRuntimeConfiguration>>
 
 const failureMessage = 'API failed to start'
+const neopleCalls = startNeopleCallCounter(writeAccessLogToStdout)
 
 try {
   const configuration = await readRuntimeConfiguration(process.env)
@@ -17,12 +19,13 @@ try {
   const app = await startApp(configuration)
   closeOnSignal(app)
 } catch {
+  neopleCalls.stop()
   reportFailure()
 }
 
 async function startApp(configuration: RuntimeConfiguration): Promise<HttpAppHandle> {
   const hostname = configuration.localHttps === undefined ? undefined : '127.0.0.1'
-  const { app } = await createApiRuntime(configuration)
+  const { app } = await createApiRuntime(configuration, neopleCalls.record)
 
   try {
     await app.listen(configuration.port, hostname)
@@ -40,7 +43,7 @@ function closeOnSignal(app: HttpAppHandle): void {
   const shutdown = (): void => {
     process.off('SIGINT', shutdown)
     process.off('SIGTERM', shutdown)
-    app.close().catch(reportFailure)
+    app.close().catch(reportFailure).finally(neopleCalls.stop)
   }
 
   process.on('SIGINT', shutdown)
