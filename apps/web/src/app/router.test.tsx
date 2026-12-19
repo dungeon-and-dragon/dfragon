@@ -157,6 +157,16 @@ function globalMenu(): [string | null, string | null][] {
   ])
 }
 
+function expectNoStatsLinks(): void {
+  const paths = [...container.querySelectorAll<HTMLAnchorElement>('a[href]')].map(
+    (link) => link.pathname
+  )
+  expect(paths).not.toContain('/stats')
+  expect(paths).not.toContain('/stats/jobs')
+  expect(paths).not.toContain('/stats/skills-before-after')
+  expect(container.querySelector('nav[aria-label="통계 종류"]')).toBeNull()
+}
+
 function footerLinks(): [string | null, string | null, string | null][] {
   return [...container.querySelectorAll('footer[aria-label="사이트 정보"] a')].map((link) => [
     link.textContent,
@@ -301,6 +311,7 @@ it('통계 화면의 표본 정보를 화면 밖 빌드 commit 위에 둔다', a
       )
     ).toBe(true)
   )
+  expectNoStatsLinks()
 })
 
 it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, 실험실을 지금 항목으로 둔 전역 메뉴, 검색창, 오늘 등급, 모드 전환 버튼을 두고 화면 상자에 멀티서치를 고른 실험실 탭과 게임 바, 표를 둔다', async () => {
@@ -314,7 +325,6 @@ it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, �
   expect(brand.querySelector('img')).toBeNull()
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', null],
     ['실험실', 'page']
@@ -355,7 +365,6 @@ it('메인 화면은 전역 바에 검색창과 현재 메뉴 항목 없이, 화
   ).toEqual(['다크 모드로 바꾸기'])
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', null],
     ['실험실', null]
@@ -384,7 +393,6 @@ it('없는 주소는 전역 바 아래에 열려던 주소, 안내, 첫 화면 �
   expect(homeLink().getAttribute('href')).toBe('/')
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', null],
     ['실험실', null]
@@ -415,7 +423,6 @@ it.each([
   expect(article.getAttribute('aria-labelledby')).toBe(heading.id)
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', null],
     ['실험실', null]
@@ -539,7 +546,6 @@ it('직업 필터가 붙은 검색 주소에서도 전역 메뉴의 검색을 �
 
   expect(globalMenu()).toEqual([
     ['검색', 'page'],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', null],
     ['실험실', null]
@@ -590,7 +596,6 @@ it('캐릭터 주소를 직접 열면 주소의 tab으로 요약과 탭을 그�
   await vi.waitFor(() => expect(document.title).toBe('하늘 - DFragon'))
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', null],
     ['실험실', null]
@@ -627,7 +632,6 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시�
   expect(container.querySelector('[role="tablist"]')).toBeNull()
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', 'page'],
     ['실험실', null]
@@ -664,7 +668,6 @@ it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸
   await vi.waitFor(() => expect(container.querySelector('main table')).not.toBeNull())
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', null],
     ['장비 시뮬레이터', null],
     ['실험실', 'page']
@@ -774,7 +777,6 @@ it('한글 모험단 이름의 주소를 직접 열면 저장한 모험단과 �
   )
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', 'page'],
     ['장비 시뮬레이터', null],
     ['실험실', null]
@@ -1023,7 +1025,7 @@ it('클리어 집계 주소를 직접 열면 통계 탭 없이 마감 주의 아
     ])
     expect(container.querySelector('h1')?.parentElement?.textContent).toContain('아카이브')
   })
-  expect(container.querySelector('nav[aria-label="통계 종류"]')).toBeNull()
+  expectNoStatsLinks()
   expect(window.location.pathname).toBe('/clears')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
@@ -1818,7 +1820,6 @@ it('저장한 모험단이 없으면 예전 내 모험단 주소는 모험단 �
   expect(container.querySelector('main h1')?.textContent).toBe('모험단')
   expect(globalMenu()).toEqual([
     ['검색', null],
-    ['통계', null],
     ['모험단', 'page'],
     ['장비 시뮬레이터', null],
     ['실험실', null]
@@ -1946,14 +1947,12 @@ it.each(['/stats/sets', '/stats/weapons', '/stats/combos', '/stats/skills'])(
     await waitForPath('/stats/jobs')
     expect(window.location.search).toBe(search)
     await vi.waitFor(() =>
-      expect(
-        container.querySelector('nav[aria-label="통계 종류"] a[aria-current="page"]')?.textContent
-      ).toBe('직업')
+      expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([search])
     )
   }
 )
 
-it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 고르고 주소의 전직으로 세 통계를 받으며 캐릭터 수는 세트 통계의 표본 수로 보인다', async () => {
+it('직업 통계 주소를 직접 열면 통계 메뉴 없이 주소의 전직 통계와 세트 표본의 캐릭터 수를 보여 준다', async () => {
   serveJobStats()
   server.use(
     http.get(`${SITE_API_URL}/stats/items`, () =>
@@ -1975,13 +1974,10 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
     `${jobSearch}&sample=top`
   ])
   expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([jobSearch])
-  expect(globalMenu()).toContainEqual(['통계', 'page'])
-  const statsTabs = [...container.querySelectorAll('nav[aria-label="통계 종류"] a')]
-  expect(statsTabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([
-    ['직업', 'page'],
-    ['패치 후 스킬 변화', null]
-  ])
+  expect(window.location.search).toBe(jobSearch)
+  expectNoStatsLinks()
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   await vi.waitFor(() =>
     expect(
       [...container.querySelectorAll('div')].some(
@@ -1993,7 +1989,7 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
   )
 })
 
-it('패치 후 스킬 변화 주소를 전직과 함께 바로 열면 통계 탭 줄에서 그 탭을 고르고 그 전직의 두 날짜 통계를 받는다', async () => {
+it('패치 후 스킬 변화 주소를 직접 열면 통계 메뉴 없이 주소의 전직으로 두 날짜 통계를 받는다', async () => {
   serveJobStats()
   server.use(patchSkillVisibilityHandler({ hidden: [], shown: [] }))
   const [job] = RANKING_JOBS
@@ -2009,13 +2005,9 @@ it('패치 후 스킬 변화 주소를 전직과 함께 바로 열면 통계 탭
     ])
   )
   expect(window.location.search).toBe(jobSearch)
-  const statsTabs = [...container.querySelectorAll('nav[aria-label="통계 종류"] a')]
-  expect(statsTabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([
-    ['직업', null],
-    ['패치 후 스킬 변화', 'page']
-  ])
-  expect(globalMenu()).toContainEqual(['통계', 'page'])
+  expectNoStatsLinks()
   await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon'))
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
 
 it('직업 통계의 무기 막대를 누르면 그 itemId로 거른 랭킹 주소로 가고, 새로 열어도 같은 아이템으로 랭킹을 받는다', async () => {

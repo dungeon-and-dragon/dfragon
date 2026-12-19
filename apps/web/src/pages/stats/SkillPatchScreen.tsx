@@ -32,7 +32,6 @@ import {
   type SkillAdoptionSkill,
   type SkillAdoptionSource
 } from '#widgets/skill-window'
-import { StatsTabs } from '#widgets/stats-tabs'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { EDGE_LABEL } from '#shared/ui/edge-label'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
@@ -527,7 +526,6 @@ export function SkillPatchScreen({
 
   return (
     <div className="flex flex-col">
-      <StatsTabs />
       <RankingFilterBox filter={grow.filter} onChange={onFilterChange} rows={rows} growRequired />
       {view === 'skill' ? (
         <PatchBody result={result} role={grow.statsJob.role} now={now} />
