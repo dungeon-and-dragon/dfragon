@@ -1229,6 +1229,10 @@ try {
     "UPDATE jobs SET schedule = '0 * * * *', next_run_at = now() + interval '1 hour' WHERE name IN ('equipment-refetch', 'skill-style-refetch')"
   )
 
+  await psql(
+    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now())"
+  )
+
   // 앞 단계의 모험단 동기화 요청을 지워 이번 검사의 합성 응답을 먼저 받지 않게 한다.
   // 1시간 안에 동기화에 성공한 캐릭터라 Neople을 부르지 않고 끝나는 요청이다. 끝난 worker가 집어 둔 채 남긴 행으로 넣는다.
   await psql(
@@ -1295,7 +1299,7 @@ try {
         "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs WHERE schedule IS NOT NULL OR name IN ('equipment-refetch', 'skill-style-refetch')"
       )
     ).stdout.trim(),
-    'auction-price-refresh:10 15 * * *:true:object:true,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,content-clear-live-collection:0 0 * * *:true:object:false,equipment-adoption-patch-refresh:30 * * * *:true:object:true,equipment-refetch:-:-:object:true,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:10 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:10 14 * * *:true:object:true,lab-candidate-wear-count:30 0 * * *:true:object:false,score-calculation:0 22 * * 3:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-adoption-patch-refresh:30 * * * *:true:object:true,skill-style-collection:0 0 * * 5:true:object:true,skill-style-refetch:-:-:object:true'
+    'auction-price-refresh:10 15 * * *:true:object:true,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,content-clear-live-collection:0 0 * * *:true:object:false,equipment-adoption-patch-refresh:30 * * * *:true:object:true,equipment-refetch:-:-:object:true,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:10 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:10 14 * * *:true:object:true,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-adoption-patch-refresh:30 * * * *:true:object:true,skill-style-collection:0 0 * * 5:true:object:true,skill-style-refetch:-:-:object:true'
   )
   assert.equal(
     (
@@ -1345,6 +1349,11 @@ try {
       )
     ).stdout.trim(),
     'succeeded:true'
+  )
+
+  assert.equal(
+    (await psql("SELECT count(*) FROM jobs WHERE name = 'score-calculation'")).stdout.trim(),
+    '0'
   )
 
   stage = 'character collector runs requested jobs'

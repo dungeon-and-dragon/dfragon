@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import type {
   CharacterBasicInput,
   CharacterHistoryInput,
   CharacterSetsInput,
+  DatabaseClient,
   SkillStyleSampleCharacter
 } from '@dfragon/database'
 import {
@@ -19,12 +21,13 @@ import {
 import type {
   EquipmentPayloads,
   FetchedEquipment
-} from '../src/application/character-score/ports.js'
-import type { EquipmentRefetchRepository } from '../src/application/character-score/repository.js'
+} from '../src/application/equipment-refetch/ports.js'
+import type { EquipmentRefetchRepository } from '../src/application/equipment-refetch/repository.js'
 import {
   EquipmentRefetchService,
   createEquipmentRefetchJob
-} from '../src/application/character-score/equipment-refetch.js'
+} from '../src/application/equipment-refetch/equipment-refetch.js'
+import { DatabaseEquipmentRefetchRepository } from '../src/infrastructure/database/equipment-refetch.js'
 import { createNeopleEquipment } from '../src/infrastructure/neople/equipment-refetch.js'
 
 // 합성 캐릭터와 Neople 응답 모양만 따른 섹션이다. DB 저장과 Neople 요청은 메모리 fake다.
@@ -220,6 +223,38 @@ test('저장에 실패한 캐릭터는 알리고 세지만 나머지 캐릭터�
     ['b']
   )
   assert.deepEqual(summary, { characters: 2, saved: 1, skipped: 0, failed: 1, requests: 8 })
+})
+
+test('장비 다시 받기는 여러 캐릭터의 기본 정보, 세트, 이력을 저장할 때 동시에 보내는 DB transaction을 8개로 제한한다', async () => {
+  const characterIds = Array.from({ length: 32 }, (_, index) => `c${index}`)
+  let open = 0
+  let mostOpen = 0
+  let finished = 0
+  // DB transaction 진입과 완료만 흉내 낸다. 실제 저장 쿼리는 DB 테스트에서 확인한다.
+  const client = {
+    $queryRaw: async () => characterIds.map(key),
+    $transaction: async () => {
+      open++
+      mostOpen = Math.max(mostOpen, open)
+      await setImmediate()
+      open--
+      finished++
+    }
+  } as unknown as DatabaseClient
+  const { ports } = servicePorts(
+    new Map(characterIds.map((characterId) => [characterId, [fetchedOf(characterId)]]))
+  )
+  const repository = new DatabaseEquipmentRefetchRepository(client)
+  const service = new EquipmentRefetchService(repository, {
+    ...ports,
+    readConcurrency: () => characterIds.length
+  })
+
+  const { saved } = await service.refetch({ topCount: 1000 }, () => undefined)
+
+  assert.equal(saved, characterIds.length)
+  assert.equal(mostOpen, 8)
+  assert.equal(finished, 3 * characterIds.length)
 })
 
 function neopleOf(

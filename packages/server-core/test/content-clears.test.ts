@@ -13,7 +13,6 @@ import {
   toCollectionMinFame,
   toContentClearInput,
   toLatestContents,
-  toLatestContentsMinFame,
   toPopulationMinFame
 } from '../src/domain/content-clears/contents.js'
 import { CLEAR_LEGIONS } from '../src/domain/content-clears/legions.js'
@@ -182,15 +181,10 @@ test('더 늦게 출시한 항목을 더하면 그 종류의 최신이 바뀌고
     toLatestContents([...CLEAR_CONTENTS, newRaid, lateDiregieMode]).map(({ id }) => id),
     ['engraved-nightmare-2', 'synthetic-raid-normal']
   )
-  assert.equal(toLatestContentsMinFame([...CLEAR_CONTENTS, newRaid, lateDiregieMode]), 119_414)
 })
 
 test('클리어 수집 하한은 모든 컨텐츠의 입장 명성 가운데 가장 낮은 나벨의 47,684다', () => {
   assert.equal(toCollectionMinFame(), 47_684)
-})
-
-test('점수 계산 하한은 종류별 최신 컨텐츠의 입장 명성 가운데 가장 낮은 미카엘라의 104,292다', () => {
-  assert.equal(toLatestContentsMinFame(), 104_292)
 })
 
 test('분모 기준 명성은 컨텐츠마다 그 입장 명성이고, 입장 명성이 수집 하한보다 낮은 베누스는 수집 하한이다', () => {

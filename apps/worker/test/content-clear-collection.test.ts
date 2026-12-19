@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import type {
-  ClearPopulationCharacter,
   ClearPopulationJob,
   ClearPopulationSelection,
   ClearRecordBackfillProgress,
@@ -99,6 +98,9 @@ const boxRow = (date: string, itemId: string, itemName: string): NeopleTimelineR
 })
 const nightmareTitle = (date: string) => boxRow(date, NIGHTMARE_TITLE_ID, '황혼의 악연을 끊은 자')
 const otherBox = (date: string) => boxRow(date, 'fixture-item-box', '합성 상자 아이템')
+
+type ClearPopulationCharacter = TimelineCharacter &
+  Omit<ClearPopulationJob, 'count'> & { maxFame: number }
 
 // 합성 캐릭터다.
 const character = (characterId: string, maxFame = 120_000): ClearPopulationCharacter => ({

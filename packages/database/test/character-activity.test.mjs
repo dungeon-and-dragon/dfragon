@@ -8,7 +8,6 @@ import {
   countFameRefreshTargets,
   countInactiveCharacters,
   createDatabaseClient,
-  readClearPopulation,
   readClearPopulationJobs,
   readClearPopulationPage,
   readEquipmentRefetchTargets,
@@ -177,12 +176,6 @@ test('클리어 수집 대상은 활성만 읽으면 비활성 캐릭터를 빼�
   await createFetched('bakal', 'active')
   const inactive = await createFetched('bakal', 'inactive')
   await recordCharacterInactive(client, inactive, at('19T03:00:00'))
-
-  const activeOnly = await readClearPopulation(client, 50000, 'active-only')
-  assert.deepEqual(bakalOf(activeOnly), ['bakal/active'])
-
-  const includingInactive = await readClearPopulation(client, 50000, 'include-inactive')
-  assert.deepEqual(bakalOf(includingInactive), ['bakal/active', 'bakal/inactive'])
 
   const everyone = { after: undefined, skip: 0, limit: 1000 }
   const activePage = await readClearPopulationPage(
