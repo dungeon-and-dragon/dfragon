@@ -289,6 +289,8 @@ try {
     population(1000, false, 'engraved-nightmare-1', '2026-11-12T06:00:00', '2026-11-13T06:00:00')
   )
 
+  assert.deepEqual(await readContentClearCollectedAt(client), at('2026-11-10T06:00:00'))
+
   const reader = {
     readCollectedAt: () => readContentClearCollectedAt(client),
     readSettings: () => readContentClearSettings(client),

@@ -9,7 +9,6 @@ import {
   readSetAdoptionDateSnapshot,
   recordCharacterBasic,
   recordCharacterHistory,
-  recordCharacterInactive,
   recordItemDictionary,
   replaceEquipmentAdoptionDateSnapshots
 } from '../dist/index.js'
@@ -172,7 +171,10 @@ test('표본은 비활성 캐릭터를 빼고, refetchedFrom을 주면 그 뒤�
   await addCharacter(client, 'stale', 250001)
   await addCharacter(client, 'unfetched', 250000)
   await addCharacter(client, 'inactive', 260000)
-  await recordCharacterInactive(client, character('inactive'), patchedAt)
+  await client.character.update({
+    where: { serverId_characterId: character('inactive') },
+    data: { inactiveSince: patchedAt }
+  })
   await recordSections(client, 'refetched', new Date('2026-12-09T22:00:00+09:00'), sectionsOf('a'))
   await recordSections(client, 'refetched-at-patch', patchedAt, sectionsOf('a'))
   // 같은 내용을 패치 뒤에 다시 받으면 섹션 이력은 쌓이지 않고 기본 정보 이력의 확인 시각만 옮겨 간다.

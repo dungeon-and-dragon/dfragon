@@ -277,7 +277,14 @@ export async function readLabItemPrices(client: DatabaseClient): Promise<LabItem
     const normals = isVariantGroupedKind(category)
       ? variants.filter((variant) => !isPlatinumVariant(variant.itemName))
       : variants
-    const { itemId, itemRarity, unitPrice, checkedAt } = cheapestVariantOf([own, ...normals])
+    const currentVariants = normals.filter(
+      (variant) =>
+        own.checkedAt === null || (variant.checkedAt !== null && variant.checkedAt >= own.checkedAt)
+    )
+    const { itemId, itemRarity, unitPrice, checkedAt } = cheapestVariantOf([
+      own,
+      ...currentVariants
+    ])
     const cost = toPriceCost(row)
     const detail = toPriceDetail(row)
     const candidate = toPriceCandidate(row) ?? variantCandidateOf(itemName, variants)

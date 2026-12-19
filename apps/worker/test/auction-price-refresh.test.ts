@@ -10,20 +10,28 @@ const targets = [
   { itemName: '허망한 맹신, 호스디그 카드', exchanged: true, categories: ['WEAPON'] }
 ]
 
-test('경매장 가격 job은 실험실 아이템 이름마다 가격을 저장하고 받은 이름 수를 남긴다', async () => {
-  const recorded: string[] = []
+test('경매장 가격 job은 실험실 아이템 가격을 모두 저장한 뒤 180일 지난 이력을 지우고 받은 이름 수를 남긴다', async () => {
+  const operations: (string | Date)[] = []
   const job = createAuctionPriceJob(
-    { readPriceTargets: async () => targets },
+    {
+      readPriceTargets: async () => targets,
+      deleteHistoryBefore: async (before) => {
+        operations.push(before)
+
+        return 4
+      }
+    },
     new AuctionPriceService(
       {
         record: async ({ itemName }) => {
-          recorded.push(itemName)
+          operations.push(itemName)
         }
       },
       async () => null,
       async () => null,
       async () => null
-    )
+    ),
+    () => new Date('2026-11-28T12:00:00.000Z')
   )
   const progress: [number, number | undefined][] = []
 
@@ -33,16 +41,50 @@ test('경매장 가격 job은 실험실 아이템 이름마다 가격을 저장�
   )
 
   assert.deepEqual(summary, { checked: 2 })
-  assert.deepEqual(
-    recorded,
-    targets.map(({ itemName }) => itemName)
-  )
+  assert.deepEqual(operations, [
+    ...targets.map(({ itemName }) => itemName),
+    new Date('2026-06-01T12:00:00.000Z')
+  ])
   assert.deepEqual(progress.at(-1), [2, 2])
+})
+
+test('경매장 가격 job에서 조회가 실패하면 앞서 저장한 가격을 남기고 이력을 지우지 않는다', async () => {
+  const operations: (string | Date)[] = []
+  const lookupError = new Error('item lookup failed')
+  const job = createAuctionPriceJob(
+    {
+      readPriceTargets: async () => targets,
+      deleteHistoryBefore: async (before) => {
+        operations.push(before)
+
+        return 0
+      }
+    },
+    new AuctionPriceService(
+      {
+        record: async ({ itemName }) => {
+          operations.push(itemName)
+        }
+      },
+      async () => null,
+      async () => null,
+      async (itemName) => {
+        if (itemName === targets[1].itemName) {
+          throw lookupError
+        }
+
+        return null
+      }
+    )
+  )
+
+  await assert.rejects(job.run({}, { reportProgress: () => undefined }), lookupError)
+  assert.deepEqual(operations, [targets[0].itemName])
 })
 
 test('경매장 가격 job은 매일 15:10에 돌고 놓친 실행은 보충하지 않으며 경매장과 아이템 검색 API를 쓴다', () => {
   const job = createAuctionPriceJob(
-    { readPriceTargets: async () => [] },
+    { readPriceTargets: async () => [], deleteHistoryBefore: async () => 0 },
     { refresh: async () => 0 }
   )
 

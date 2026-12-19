@@ -8,23 +8,18 @@ import { Button, Select, StatusChip, type StatusChipTone, Tabs } from '@dfragon/
 import { Fragment, useState } from 'react'
 import type { LabCandidateQuery } from '#ops-api/ops-client'
 import type {
-  JobList,
   LabCandidate,
   LabCandidateBadge,
   LabCandidateKind,
-  LabItemCost,
-  Run
+  LabItemCost
 } from '#ops-api/ops-schemas'
 import { formatCount, formatDateSecond } from '#ops-app/format'
 import {
   useExcludeLabCandidate,
-  useJobs,
   useLabCandidateIconUrl,
   useLabCandidates,
   useLabItems,
-  useRefreshLabCandidatesAfterRun,
-  useReplaceLabItems,
-  useRequestRun
+  useReplaceLabItems
 } from '#ops-app/ops-queries'
 import {
   DEFAULT_SORT,
@@ -53,8 +48,6 @@ import { ICON_SIZE } from './lab-fields'
 import { PriceHistoryRow } from './LabCandidatePriceHistory'
 import { LabCandidateTooltip } from './LabCandidateTooltip'
 import { panelClasses } from './panel-classes'
-
-const PRICE_JOB_NAME = 'lab-candidate-price-refresh'
 
 const KIND_TABS: readonly { kind: LabCandidateKind; label: string }[] = [
   { kind: 'TITLE', label: '칭호' },
@@ -105,20 +98,6 @@ function slotOf(query: LabCandidateQuery): TierSlot {
   return { category: query.kind, role: 'all' }
 }
 
-function LastRun({ run }: { run: Run | null }): React.JSX.Element | null {
-  const finishedAt = run?.finishedAt ?? null
-
-  if (finishedAt === null) {
-    return null
-  }
-
-  return (
-    <span className="text-xs text-fg-subtle">
-      마지막 실행 <b className="num font-medium text-fg-muted">{formatDateSecond(finishedAt)}</b>
-    </span>
-  )
-}
-
 // 착용 수는 표를 통째로 바꾸므로 집계 시각이 모든 후보에 같다. 마법부여 후보는 착용 수를 세지 않아 비어 있다.
 function WearCountedAt({
   candidates
@@ -135,66 +114,6 @@ function WearCountedAt({
     <span className="text-xs text-fg-subtle">
       착용 집계 <b className="num font-medium text-fg-muted">{formatDateSecond(countedAt)}</b>
     </span>
-  )
-}
-
-function lastRunIdOf(jobs: JobList | undefined): number | null | undefined {
-  if (jobs === undefined) {
-    return undefined
-  }
-
-  const job = jobs.jobs.find(({ name }) => name === PRICE_JOB_NAME)
-  const run = job?.lastFinishedRun ?? null
-
-  if (run === null) {
-    return null
-  }
-
-  return run.id
-}
-
-function PriceJobActions(): React.JSX.Element | null {
-  const jobs = useJobs()
-  const requestRun = useRequestRun()
-  useRefreshLabCandidatesAfterRun(lastRunIdOf(jobs.data))
-
-  if (jobs.data === undefined) {
-    return null
-  }
-
-  const job = jobs.data.jobs.find(({ name }) => name === PRICE_JOB_NAME)
-
-  if (job === undefined) {
-    return (
-      <span className="text-xs text-fg-subtle">worker가 후보 가격 job을 올리지 않았습니다.</span>
-    )
-  }
-
-  const running = job.activeRun !== null
-
-  function handleRun(): void {
-    requestRun.mutate({ name: PRICE_JOB_NAME, args: {} })
-  }
-
-  return (
-    <>
-      {running ? (
-        <span className="inline-flex items-center gap-2 text-xs text-fg-muted">
-          <span aria-hidden="true" className="status-spinner" />
-          받는 중
-        </span>
-      ) : (
-        <LastRun run={job.lastFinishedRun} />
-      )}
-      {requestRun.isError && !running && (
-        <span role="alert" className="text-xs text-fg-danger">
-          요청에 실패했습니다.
-        </span>
-      )}
-      <Button size="sm" disabled={running || requestRun.isPending} onClick={handleRun}>
-        지금 받기
-      </Button>
-    </>
   )
 }
 
@@ -803,12 +722,7 @@ export function LabCandidatePanel(): React.JSX.Element {
 
   return (
     <section aria-label="실험실 후보" className={panelClasses.box}>
-      <h2 className="section-title">
-        실험실 후보
-        <span className="section-title-actions">
-          <PriceJobActions />
-        </span>
-      </h2>
+      <h2 className="section-title">실험실 후보</h2>
       <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
         <Tabs.Root value={kind} onValueChange={handleKindChange}>
           <Tabs.List aria-label="후보 종류" render={<div className="shadow-none" />}>

@@ -218,12 +218,8 @@ function candidatesApi(): FakeOpsApi {
     unitPrice,
     checkedAt: previousCheckedAt
   })
-  const lastFinishedRun = finishedRun(50, 'succeeded', 12)
 
   api.workerSeenAt = minutesAgo(1)
-  api.jobs = [
-    job({ name: 'lab-candidate-price-refresh', schedule: '10 14 * * *', lastFinishedRun })
-  ]
   api.labCandidates = [
     labCandidate({
       itemName: '합성 칭호 플래티넘[80Lv]',

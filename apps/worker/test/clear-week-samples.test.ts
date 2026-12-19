@@ -504,7 +504,7 @@ test('지난주 행의 점수를 쓰는 지난주 대비 그룹 점수는 지난
   assert.deepEqual(contentSamples.get('2026-11-12')?.weekGroupScores, [groupScore])
 })
 
-test('실시간 집계 컨텐츠는 마감하지 않은 주도 미리 계산하고, 저장한 집계가 분모 수집 시각보다 이르면 마감한 주도 다시 계산한다', async () => {
+test('예전 실시간 설정으로 저장한 미마감 주는 집계하지 않고, 마감 전에 저장한 집계는 다시 계산한다', async () => {
   const at = (time: string) => new Date(`${time}:00+09:00`)
   const collected = (stored: StoredClearPopulation, collectedAt: Date): StoredClearPopulation => ({
     ...stored,
@@ -566,9 +566,7 @@ test('실시간 집계 컨텐츠는 마감하지 않은 주도 미리 계산하�
 
   const summary = await service.recordMissing(() => undefined)
 
-  assert.deepEqual(recorded.toSorted(), [
-    'engraved-nightmare-1/2026-11-12',
-    'engraved-nightmare-1/2026-11-19'
-  ])
-  assert.equal(summary.contents, 2)
+  assert.deepEqual(recorded, ['engraved-nightmare-1/2026-11-12'])
+  assert.equal(summary.contents, 1)
+  assert.equal(summary.overviews, 0)
 })

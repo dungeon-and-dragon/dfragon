@@ -6,7 +6,6 @@ import {
   readFamedJobGrows,
   readJobSkillAdoption,
   recordCharacterBasic,
-  recordCharacterInactive,
   recordCharacterSkillStyle
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME } from '@dfragon/lib'
@@ -153,11 +152,10 @@ try {
     )
   }
 
-  await recordCharacterInactive(
-    client,
-    { serverId: 'cain', characterId: 'snapshot-date-inactive' },
-    new Date('2026-11-30T00:00:00Z')
-  )
+  await client.character.update({
+    where: { serverId_characterId: { serverId: 'cain', characterId: 'snapshot-date-inactive' } },
+    data: { inactiveSince: new Date('2026-11-30T00:00:00Z') }
+  })
   const dateJob = createSkillAdoptionSnapshotJob(service)
   const readDateRows = (date) =>
     client.skillAdoptionDateSnapshot.findMany({

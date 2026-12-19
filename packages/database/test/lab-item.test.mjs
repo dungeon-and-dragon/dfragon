@@ -7,9 +7,9 @@ import {
   excludeLabCandidate,
   includeLabCandidate,
   deleteLabCandidatesOtherVersions,
+  readAuctionPriceHistory,
   readLabCandidateIcon,
   readLabCandidateExclusions,
-  readLabCandidatePriceTargets,
   readLabCandidates,
   readLabCurrencies,
   readLabCurrencyIcon,
@@ -571,7 +571,7 @@ test('후보 조회는 종류, 부위, 역할을 거르고 명성순으로 가�
   })
 })
 
-test('후보 가격 대상은 고른 이름을 빼고, 고른 아이템의 가격 조회는 후보 상세를 이름으로 붙인다', {
+test('고른 아이템의 가격 조회는 후보 상세를 이름으로 붙인다', {
   skip: port === undefined
 }, async (t) => {
   const client = await connectWithEmptyTables(t)
@@ -580,15 +580,7 @@ test('후보 가격 대상은 고른 이름을 빼고, 고른 아이템의 가�
   await upsertLabCandidates(client, {
     versionId: 'first',
     importedAt,
-    items: [
-      selected,
-      noIcon,
-      candidate('합성 미선택 카드', {
-        kind: 'ENCHANT',
-        categories: ['WEAPON', 'JACKET'],
-        roles: ['dealer']
-      })
-    ]
+    items: [selected, noIcon]
   })
   await saveLabCandidateIcon(client, selected.itemName, pngIcon)
   await replaceLabItemGroup(client, {
@@ -601,9 +593,6 @@ test('후보 가격 대상은 고른 이름을 빼고, 고른 아이템의 가�
   })
   await replaceLabItemGroup(client, { ...weaponDealerFinal, items: [unpriced(selected.itemName)] })
 
-  assert.deepEqual(await readLabCandidatePriceTargets(client), [
-    { itemName: '합성 미선택 카드', exchanged: false, categories: ['WEAPON', 'JACKET'] }
-  ])
   const [{ iconUpdatedAt }] = await readLabCandidates(client, { kind: 'TITLE' })
   const rows = await readLabItemPrices(client)
   const candidateLines = { options: [{ name: '힘', value: '100' }], buffLines: ['합성 버프 옵션'] }
@@ -664,9 +653,6 @@ test('제외하면 후보 줄을 지우고 목록에 남기며, 같은 이름을
   assert.deepEqual(exclusions.map(({ itemName }) => itemName).sort(), [
     '합성 제외 후보',
     '합성 후보 없는 이름'
-  ])
-  assert.deepEqual(await readLabCandidatePriceTargets(client), [
-    { itemName: '합성 남는 후보', exchanged: false, categories: ['TITLE'] }
   ])
   assert.deepEqual(await saveLabCandidateIcon(client, '합성 제외 후보', pngIcon), {
     status: 'notFound'
@@ -744,13 +730,13 @@ const titleBase = '합성 전설'
 const titlePlatinum = '합성 전설 플래티넘[30Lv]'
 const titlePlatinumHigh = '합성 전설 플래티넘[100Lv]'
 
-async function recordPrice(client, itemName, unitPrice) {
+async function recordPrice(client, itemName, unitPrice, checkedAt = importedAt) {
   await recordAuctionPrice(client, {
     itemName,
     itemId: `synthetic-${itemName}`,
     itemRarity: '레어',
     unitPrice,
-    checkedAt: importedAt
+    checkedAt
   })
 }
 
@@ -923,10 +909,6 @@ test('실험실 아이템에 기본 이름만 있으면 가격 읽기는 플래�
       [null, null]
     ]
   )
-  assert.deepEqual(
-    (await readLabCandidatePriceTargets(client)).map(({ itemName }) => itemName).sort(),
-    ['합성 변형만[30Lv]', '합성 변형만[40Lv]', titlePlatinum].sort()
-  )
 })
 
 test('후보에 없는 이름은 경매장 item_id가 같은 후보의 이름과 상세를 아이콘 없이 붙이고, 이름이 같은 후보가 있으면 그 후보를 쓴다', {
@@ -1039,6 +1021,29 @@ test('칭호, 크리쳐의 최저가는 플래티넘 변형을 빼고 고르고,
       ['합성 카드', 'synthetic-합성 카드', 4_000]
     ]
   )
+})
+
+test('등록 가격을 갱신하면 예전 후보 가격이 더 싸거나 현재 매물이 없어도 공개 최저가에 쓰지 않는다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await connectWithEmptyTables(t)
+  const variant = '합성 전설[40Lv]'
+  await upsertLabCandidates(client, { versionId: 'first', importedAt, items: [candidate(variant)] })
+  await replaceLabItemGroup(client, { ...titleFinal, items: [unpriced(titleBase)] })
+  await recordPrice(client, variant, 9_000)
+
+  for (const [index, price] of [30_000, null].entries()) {
+    const checkedAt = new Date(importedAt.getTime() + index + 1)
+    await recordPrice(client, titleBase, price, checkedAt)
+    const [row] = await readLabItemPrices(client)
+
+    assert.equal(row.unitPrice, price)
+    assert.deepEqual(row.checkedAt, checkedAt)
+    assert.equal(row.candidate.itemName, variant)
+  }
+
+  const history = await readAuctionPriceHistory(client, variant)
+  assert.equal(history[0].unitPrice, 9_000)
 })
 
 test('칭호를 기본 이름으로 제외하면 변형까지 지우고, 변형 이름의 batch도 건너뛰며, 변형이 실험실 아이템에 있으면 제외하지 않는다', {

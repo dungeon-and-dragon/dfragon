@@ -8,9 +8,7 @@ import {
   createClearRecordBackfillJob,
   createClearWeekSampleJob,
   createContentClearCollectionJob,
-  createClearLiveCollectionJob,
   ContentClearCollectionService,
-  ClearLiveCollectionService,
   ClearRecordBackfillService,
   ClearWeekSampleService
 } from '#application/content-clears/index.js'
@@ -33,14 +31,10 @@ import {
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
-import {
-  createAuctionPriceJob,
-  createLabCandidatePriceJob
-} from '#application/auction-prices/index.js'
+import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
-  DatabaseCharacterActivityRepository,
   DatabaseClearCollectionRepository,
   DatabaseClearRecordBackfillRepository,
   DatabaseCollectionRepository,
@@ -51,7 +45,6 @@ import {
   DatabaseSkillStyleCollectionRepository,
   DatabaseStatsJobRepository,
   DatabaseJobRunCleanupRepository,
-  DatabaseLabCandidatePriceRepository,
   DatabaseLabCandidateWearCountRepository,
   DatabaseLabItemRepository
 } from '#infrastructure/database/index.js'
@@ -81,11 +74,6 @@ import {
   createJobRunCleanupJob
 } from '#application/jobs/index.js'
 import type { FetchEquipment } from '#application/equipment-refetch/ports.js'
-import type { CharacterActivityPorts } from '#application/character-activity/ports.js'
-import {
-  CharacterActivityService,
-  createFameRefreshJob
-} from '#application/character-activity/index.js'
 import type { CharacterDiscoveryPorts } from '#application/character-collection/ports.js'
 import {
   CharacterDiscoveryService,
@@ -100,8 +88,7 @@ type ClockKey = 'now' | 'pause'
 
 export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
   Omit<SkillStyleCollectionPorts, ClockKey> &
-  Omit<CharacterDiscoveryPorts, ClockKey> &
-  Omit<CharacterActivityPorts, ClockKey> & {
+  Omit<CharacterDiscoveryPorts, ClockKey> & {
     createFetchRecordTimeline: CreateClearTimeline
     fetchItemDetails: FetchItemDetails
     fetchLowestListing: FetchLowestListing
@@ -112,12 +99,11 @@ export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
 
 export type WorkerJobClients = {
   client: DatabaseClient
-  activityClient: DatabaseClient
   equipmentRefetchClient: DatabaseClient
 }
 
 export function createWorkerJobs(
-  { client, activityClient, equipmentRefetchClient }: WorkerJobClients,
+  { client, equipmentRefetchClient }: WorkerJobClients,
   collection: WorkerJobDependencies
 ): JobDefinition[] {
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
@@ -134,17 +120,11 @@ export function createWorkerJobs(
     readTargets,
     readTopFame,
     fetchFamePage,
-    fetchLatestActivity,
-    fetchBasic,
     readConcurrency,
     report
   } = collection
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
   const clearCollectionService = new ContentClearCollectionService(
-    new DatabaseClearCollectionRepository(client),
-    { createFetchTimeline, readConcurrency, report, ...retry }
-  )
-  const liveCollectionService = new ClearLiveCollectionService(
     new DatabaseClearCollectionRepository(client),
     { createFetchTimeline, readConcurrency, report, ...retry }
   )
@@ -172,10 +152,6 @@ export function createWorkerJobs(
     report,
     pause: clock.pause
   })
-  const activityService = new CharacterActivityService(
-    new DatabaseCharacterActivityRepository(activityClient),
-    { fetchLatestActivity, fetchBasic, readConcurrency, report, ...retry }
-  )
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
   const skillAdoptionHistoryService = new SkillAdoptionHistorySnapshotService(
     new DatabaseSkillAdoptionHistorySnapshotRepository(client),
@@ -210,14 +186,12 @@ export function createWorkerJobs(
   return [
     createJobRunCleanupJob(cleanupService),
     createContentClearCollectionJob(clearCollectionService),
-    createClearLiveCollectionJob(liveCollectionService),
     createClearRecordBackfillJob(recordBackfillService),
     createClearWeekSampleJob(weekSampleService),
     createSkillStyleCollectionJob(skillStyleService),
     createSkillStyleRefetchJob(skillStyleService),
     createSkillChainBackfillJob(skillChainService),
     createCharacterDiscoveryJob(discoveryService),
-    createFameRefreshJob(activityService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),
@@ -230,7 +204,6 @@ export function createWorkerJobs(
     createEquipmentRefetchJob(equipmentRefetchService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
-    createLabCandidatePriceJob(new DatabaseLabCandidatePriceRepository(client), auctionPrices),
     createLabCandidateWearCountJob(new DatabaseLabCandidateWearCountRepository(client))
   ]
 }
