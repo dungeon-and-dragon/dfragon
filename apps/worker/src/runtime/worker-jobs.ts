@@ -39,7 +39,6 @@ import {
   SkillStyleCollectionService,
   createSkillChainBackfillJob,
   createSkillStyleCollectionJob,
-  createSkillStyleRefetchJob,
   StatsJobService,
   createCharacterStatsJob,
   createEquipmentAdoptionPatchRefreshJob,
@@ -130,7 +129,6 @@ export function createWorkerJobs(
   return [
     createJobRunCleanupJob(cleanupService),
     createSkillStyleCollectionJob(skillStyleService),
-    createSkillStyleRefetchJob(skillStyleService),
     createSkillChainBackfillJob(skillChainService),
     createCharacterDiscoveryJob(discoveryService),
     createCharacterStatsJob(statsService),

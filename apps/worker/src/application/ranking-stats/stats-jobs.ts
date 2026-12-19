@@ -12,7 +12,6 @@ import { defineJob, LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from '#application/
 import type { StatsJobRepository } from './repository.js'
 
 const DAILY_AT_MIDNIGHT = '0 0 * * *'
-// 매시 정각의 다시 받기 job이 끝난 뒤에 돈다.
 export const HOURLY_AT_HALF_PAST = '30 * * * *'
 // 운영 크기 합성 데이터(캐릭터 55.8만, 스킬 스타일 40.4만 행, PostgreSQL 18.6)에서 통계는 0.3초, 스킬 채택률은
 // 82 전직에 22.5초 걸렸다. 운영 장비와 설정 차이를 감안해 열 배 넘게 둔다.
