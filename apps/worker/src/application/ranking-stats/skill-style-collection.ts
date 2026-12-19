@@ -4,8 +4,6 @@ import { defineJob, fetchGroupWithRetry, NEOPLE_APIS } from '#application/jobs/i
 import type { SkillStyleCollectionPorts } from './ports.js'
 import type { SkillStyleCollectionRepository } from './repository.js'
 
-export { UNAVAILABLE_PAUSE_MS } from '#application/jobs/index.js'
-
 // 운영 표본 35.5만 명(2026-11-10)을 초당 40건으로 처음부터 채우면 2시간 반이 걸린다.
 // 다른 수집과 Neople 요청을 나눠 보내므로 두 배 넘게 둔다.
 const DELAY_MINUTES = 6 * 60

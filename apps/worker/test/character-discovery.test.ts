@@ -4,7 +4,6 @@ import type { CollectedCharacter } from '@dfragon/database'
 import { type CharactersFameQuery, NeopleRequestFailure } from '@dfragon/neople'
 import {
   CharacterDiscoveryService,
-  UNAVAILABLE_PAUSE_MS,
   createCharacterDiscoveryJob
 } from '../src/application/character-collection/discovery.js'
 import { CharacterCollectionFailure } from '../src/domain/character-collection/failure.js'
@@ -208,7 +207,7 @@ for (const kind of ['unavailable', 'timeout'] as const) {
 
     assert.deepEqual(idsOf(queued), idsOf(population))
     assert.equal(summary.skipped, 0)
-    assert.deepEqual(pauses, [UNAVAILABLE_PAUSE_MS])
+    assert.deepEqual(pauses, [60_000])
     assert.deepEqual(reports, [
       [
         'CHARACTER_DISCOVERY_NEOPLE_UNAVAILABLE',
@@ -217,6 +216,25 @@ for (const kind of ['unavailable', 'timeout'] as const) {
     ])
   })
 }
+
+test('같은 명성 구간을 네 번 연속 받지 못하면 다음 구간이나 다음 묶음을 조회하지 않고 실패한다', async () => {
+  const population = charactersOf('cain', 'grow-a1', [50_000])
+  const { discover, pauses, requests, progress } = discovery(population, (request, attempt) => {
+    if (request.jobGrowId === 'grow-a1' && attempt <= 4) {
+      return new NeopleRequestFailure('unavailable')
+    }
+
+    return undefined
+  })
+
+  await assert.rejects(discover(), { code: 'NEOPLE_GROUP_RETRY_EXHAUSTED' })
+  assert.deepEqual(pauses, [60_000, 120_000, 240_000])
+  assert.deepEqual(progress, [[0, TARGET_COUNT]])
+  assert.deepEqual(
+    requests.filter(({ jobGrowId }) => jobGrowId === 'grow-a1').map(({ maxFame }) => maxFame),
+    [50_000, 50_000, 50_000, 50_000]
+  )
+})
 
 test('명성 검색이 그 밖의 실패로 답한 서버와 전직만 건너뛰고 나머지는 끝까지 찾는다', async () => {
   const broken = charactersOf('cain', 'grow-a2', [50_000, 10])

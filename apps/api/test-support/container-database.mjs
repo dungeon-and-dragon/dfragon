@@ -1219,9 +1219,12 @@ try {
     ].join('; ')
   )
 
-  // 클리어 수집, 명성 갱신, 비활성 재확인, 아이템 사전 채우기, 스킬 스타일 수집, 스킬 스타일과 장비 다시 받기 job은 정지해 두어 보충 실행으로 Neople을 부르지 않는다. 다시 등록해도 정지 시각은 남는다.
+  // 테스트가 정기 실행 시각에 걸려도 Neople을 부르지 않도록 관련 job을 정지한다. 다시 등록해도 정지 시각은 남는다.
   await psql(
-    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('content-clear-collection', 'probe', '{}', 0, now(), now()), ('character-fame-refresh', 'probe', '{}', 0, now(), now()), ('inactive-character-recheck', 'probe', '{}', 0, now(), now()), ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('skill-style-collection', 'probe', '{}', 0, now(), now()), ('skill-style-refetch', 'probe', '{}', 0, now(), now()), ('equipment-refetch', 'probe', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'probe', '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'probe', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('content-clear-collection', 'probe', '{}', 0, now(), now()), ('character-fame-refresh', 'probe', '{}', 0, now(), now()), ('inactive-character-recheck', 'probe', '{}', 0, now(), now()), ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('skill-style-collection', 'probe', '{}', 0, now(), now()), ('skill-style-refetch', 'probe', '{}', 0, now(), now()), ('equipment-refetch', 'probe', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'probe', '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'probe', '{}', 0, now(), now()), ('auction-price-refresh', 'probe', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'probe', '{}', 0, now(), now())"
+  )
+  await psql(
+    "UPDATE jobs SET schedule = '0 * * * *', next_run_at = now() + interval '1 hour' WHERE name IN ('equipment-refetch', 'skill-style-refetch')"
   )
 
   // 앞 단계의 모험단 조회가 넣은 동기화 요청은 batch key가 없어 처리되지 않으므로 지운다.
@@ -1272,20 +1275,20 @@ try {
         await psql(
           "SELECT count(*) FROM job_runs WHERE trigger = 'catchup' AND status IN ('succeeded', 'failed')"
         )
-      ).stdout.trim() === '8'
+      ).stdout.trim() === '6'
   )
   assert.equal(
     (
       await psql(
-        "SELECT string_agg(name || ':' || schedule || ':' || (next_run_at > now()) || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs"
+        "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs WHERE schedule IS NOT NULL OR name IN ('equipment-refetch', 'skill-style-refetch')"
       )
     ).stdout.trim(),
-    'auction-price-refresh:*/10 * * * *:true:object:false,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,content-clear-live-collection:0 0 * * *:true:object:false,equipment-adoption-patch-refresh:30 * * * *:true:object:true,equipment-refetch:0 * * * *:true:object:true,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 * * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:0 * * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,score-calculation:0 22 * * 3:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-adoption-patch-refresh:30 * * * *:true:object:true,skill-style-collection:0 0 * * 5:true:object:true,skill-style-refetch:0 * * * *:true:object:true'
+    'auction-price-refresh:10 15 * * *:true:object:true,character-fame-refresh:0 3 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,clear-week-samples:30 * * * *:true:object:false,content-clear-collection:0 6 * * 4:true:object:true,content-clear-live-collection:0 0 * * *:true:object:false,equipment-adoption-patch-refresh:30 * * * *:true:object:true,equipment-refetch:-:-:object:true,inactive-character-recheck:0 4 L * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:10 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-price-refresh:10 14 * * *:true:object:true,lab-candidate-wear-count:30 0 * * *:true:object:false,score-calculation:0 22 * * 3:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-adoption-patch-refresh:30 * * * *:true:object:true,skill-style-collection:0 0 * * 5:true:object:true,skill-style-refetch:-:-:object:true'
   )
   assert.equal(
     (
       await psql(
-        "SELECT string_agg(job_name || ':' || trigger || ':' || status || ':' || coalesce(summary::text, '-'), ',' ORDER BY id) FROM job_runs WHERE job_name NOT IN ('character-stats', 'skill-adoption', 'set-adoption', 'item-adoption', 'auction-price-refresh', 'lab-candidate-price-refresh', 'lab-candidate-wear-count')"
+        "SELECT string_agg(job_name || ':' || trigger || ':' || status || ':' || coalesce(summary::text, '-'), ',' ORDER BY id) FROM job_runs WHERE job_name NOT IN ('character-stats', 'skill-adoption', 'set-adoption', 'item-adoption', 'lab-candidate-wear-count')"
       )
     ).stdout.trim(),
     'job-run-cleanup:schedule:interrupted:-,kept-probe:manual:succeeded:-,job-run-cleanup:catchup:succeeded:{"deleted": 1, "deletedEvents": 0}'
@@ -1326,22 +1329,6 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT status || ':' || (summary ? 'checked') FROM job_runs WHERE job_name = 'auction-price-refresh'"
-      )
-    ).stdout.trim(),
-    'succeeded:true'
-  )
-  assert.equal(
-    (
-      await psql(
-        "SELECT status || ':' || coalesce(summary::text, '-') FROM job_runs WHERE job_name = 'lab-candidate-price-refresh'"
-      )
-    ).stdout.trim(),
-    'succeeded:{"checked": 0, "deleted": 0}'
-  )
-  assert.equal(
-    (
-      await psql(
         "SELECT status || ':' || (summary ? 'names') FROM job_runs WHERE job_name = 'lab-candidate-wear-count'"
       )
     ).stdout.trim(),
@@ -1349,6 +1336,31 @@ try {
   )
 
   stage = 'character collector runs requested jobs'
+  await psql(
+    "INSERT INTO job_runs (job_name, trigger, status, args) VALUES ('auction-price-refresh', 'manual', 'requested', '{}'), ('lab-candidate-price-refresh', 'manual', 'requested', '{}')"
+  )
+  await waitFor(
+    async () =>
+      (
+        await psql("SELECT count(*) FROM job_runs WHERE status IN ('requested', 'running')")
+      ).stdout.trim() === '0'
+  )
+  assert.equal(
+    (
+      await psql(
+        "SELECT status || ':' || (summary ? 'checked') FROM job_runs WHERE job_name = 'auction-price-refresh' AND trigger = 'manual'"
+      )
+    ).stdout.trim(),
+    'succeeded:true'
+  )
+  assert.equal(
+    (
+      await psql(
+        "SELECT status || ':' || coalesce(summary::text, '-') FROM job_runs WHERE job_name = 'lab-candidate-price-refresh' AND trigger = 'manual'"
+      )
+    ).stdout.trim(),
+    'succeeded:{"checked": 0, "deleted": 0}'
+  )
   const requestCleanup = async (args) => {
     await psql(
       `INSERT INTO job_runs (job_name, trigger, status, args) VALUES ('job-run-cleanup', 'manual', 'requested', '${args}')`
