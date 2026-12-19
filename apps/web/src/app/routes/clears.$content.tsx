@@ -62,7 +62,7 @@ export const Route = createFileRoute('/clears/$content')({
     const groupName = loaderData?.groupName ?? null
     const title = groupName !== null ? `${groupName} 클리어 집계` : '클리어 집계'
 
-    return pageHead({ title, path: `/clears/${encodeURIComponent(content)}` })
+    return pageHead({ indexed: false, title, path: `/clears/${encodeURIComponent(content)}` })
   },
   component: ClearDetailPage
 })
