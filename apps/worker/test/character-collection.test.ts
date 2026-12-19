@@ -542,28 +542,3 @@ test('수집 worker는 Neople key 파일을 읽고 입력이 누락되거나 잘
     )
   }
 })
-
-test('수집 worker 설정은 점수 엔진 경로와 점수 계산 일정이 없어도 읽히고, 있으면 절대 경로와 올바른 cron 식만 받는다', () => {
-  const defaults = readCollectorConfiguration(collectorEnvironment)
-  assert.equal(defaults.scoreLibraryPath, null)
-  assert.equal(defaults.scoreCalculationSchedule, undefined)
-
-  const configured = readCollectorConfiguration({
-    ...collectorEnvironment,
-    SCORE_LIBRARY_FILE: '/app/score/libdnfscore.so',
-    SCORE_CALCULATION_SCHEDULE: '30 20 * * 3'
-  })
-
-  assert.equal(configured.scoreLibraryPath, '/app/score/libdnfscore.so')
-  assert.equal(configured.scoreCalculationSchedule, '30 20 * * 3')
-
-  for (const invalid of [
-    { ...collectorEnvironment, SCORE_LIBRARY_FILE: 'libdnfscore.so' },
-    { ...collectorEnvironment, SCORE_CALCULATION_SCHEDULE: 'wednesday night' },
-    { ...collectorEnvironment, SCORE_CALCULATION_SCHEDULE: '' }
-  ]) {
-    assert.throws(() => readCollectorConfiguration(invalid), {
-      message: 'Invalid character collector configuration'
-    })
-  }
-})

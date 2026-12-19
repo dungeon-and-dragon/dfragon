@@ -97,7 +97,6 @@ export class EquipmentRefetchService {
     const { payloads, fetchedAt } = result
     const basic = this.ports.parseBasic(payloads.basic)
 
-    // 모험단 이름이 없는 캐릭터처럼 characters에 넣을 수 없는 응답은 점수 계산과 같게 저장하지 않는다.
     if (basic === undefined) {
       return 'skipped'
     }

@@ -4,9 +4,7 @@ import {
   type DatabaseClient,
   type FameRefreshTarget,
   countFameRefreshTargets,
-  countInactiveCharacters,
   readFameRefreshTargets,
-  readInactiveCharacters,
   recordCharacterActive,
   recordCharacterBasic,
   recordCharacterInactive
@@ -32,14 +30,6 @@ export class DatabaseCharacterActivityRepository implements CharacterActivityRep
     limit: number
   ): Promise<FameRefreshTarget[]> {
     return readFameRefreshTargets(this.client, after, limit)
-  }
-
-  countInactive(): Promise<number> {
-    return countInactiveCharacters(this.client)
-  }
-
-  readInactive(after: CollectedCharacter | null, limit: number): Promise<CollectedCharacter[]> {
-    return readInactiveCharacters(this.client, after, limit)
   }
 
   recordActive(character: CollectedCharacter, lastActiveAt: Date): Promise<void> {

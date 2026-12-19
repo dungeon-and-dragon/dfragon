@@ -6,8 +6,7 @@ import { type CharacterTimelineQuery, NeopleRequestFailure } from '@dfragon/neop
 import {
   CharacterActivityService,
   UNAVAILABLE_PAUSE_MS,
-  createFameRefreshJob,
-  createInactiveRecheckJob
+  createFameRefreshJob
 } from '../src/application/character-activity/activity-jobs.js'
 import type {
   CharacterActivityPorts,
@@ -76,31 +75,22 @@ function activity(
     return attempt
   }
 
-  const rows = (
-    filter: (character: SyntheticCharacter) => boolean,
-    after: CollectedCharacter | null
-  ) =>
+  const refreshTargets = (after: CollectedCharacter | null) =>
     [...stored.values()]
-      .filter(filter)
+      .filter(({ inactiveSince }) => inactiveSince === null)
       .filter((character) => after === null || compareKeys(character, after) > 0)
       .sort(compareKeys)
 
   const repository: CharacterActivityRepository = {
-    countRefreshTargets: async () =>
-      rows(({ inactiveSince }) => inactiveSince === null, null).length,
+    countRefreshTargets: async () => refreshTargets(null).length,
     readRefreshTargets: async (after, limit) =>
-      rows(({ inactiveSince }) => inactiveSince === null, after)
+      refreshTargets(after)
         .slice(0, limit)
         .map(({ serverId, characterId, lastActiveAt }) => ({
           serverId,
           characterId,
           lastActiveAt
         })),
-    countInactive: async () => rows(({ inactiveSince }) => inactiveSince !== null, null).length,
-    readInactive: async (after, limit) =>
-      rows(({ inactiveSince }) => inactiveSince !== null, after)
-        .slice(0, limit)
-        .map(({ serverId, characterId }) => ({ serverId, characterId })),
     recordActive: async (character, lastActiveAt) => {
       Object.assign(stored.get(keyOf(character))!, { lastActiveAt, inactiveSince: null })
     },
@@ -233,11 +223,14 @@ test('실행 중에 비활성이 된 캐릭터가 대상에서 빠져도 한 페
     })
   )
   const run = activity(characters)
+  const progress: [number, number][] = []
 
-  const summary = await run.service.refreshFame(ignoreProgress)
+  const summary = await run.service.refreshFame((done, total) => progress.push([done, total]))
 
   assert.deepEqual(summary, { characters: 3000, refreshed: 1500, inactive: 1500, skipped: 0 })
   assert.equal(new Set(run.timelineCalls).size, 3000)
+  assert.deepEqual(progress[0], [0, 3000])
+  assert.deepEqual(progress.at(-1), [3000, 3000])
 })
 
 test('묶음 전체가 Neople 점검, 한도 초과로 실패하면 쉬었다가 같은 캐릭터를 다시 부름', async () => {
@@ -276,42 +269,13 @@ test('기본 정보가 캐릭터 문제로 실패하면 그 캐릭터만 건너�
   assert.deepEqual(run.pauses, [])
 })
 
-test('월말 재확인은 30일 안에 활동이 생긴 비활성 캐릭터만 활성으로 돌리고 다음 명성 갱신에 넣음', async () => {
-  const run = activity([
-    synthetic('returned', { inactiveSince: daysAgo(20), lastPlayedAt: daysAgo(2) }),
-    synthetic('gone', { inactiveSince: daysAgo(20), lastPlayedAt: daysAgo(45) })
-  ])
-
-  const summary = await run.service.recheckInactive(ignoreProgress)
-
-  assert.deepEqual(summary, { characters: 2, reactivated: 1, inactive: 1, skipped: 0 })
-  assert.deepEqual(run.basicCalls, [])
-  assert.equal(run.stored('returned').inactiveSince, null)
-  assert.deepEqual(run.stored('returned').lastActiveAt, daysAgo(2))
-  assert.deepEqual(run.stored('gone').inactiveSince, daysAgo(20))
-
-  await run.service.refreshFame(ignoreProgress)
-
-  assert.deepEqual([...run.recordedFame.keys()], ['cain/returned'])
-})
-
-test('명성 갱신은 매일 03:00, 비활성 재확인은 매월 마지막 날 04:00(KST)에 돔', () => {
+test('명성 갱신은 매일 03:00(KST)에 돔', () => {
   const service = activity([]).service
-  const nextRun = (schedule: string | undefined, from: string) =>
-    createJobSchedule(schedule!).nextRun(new Date(from))?.toISOString()
+  const { schedule } = createFameRefreshJob(service)
+  assert.ok(schedule !== undefined)
+  const nextRun = createJobSchedule(schedule).nextRun(new Date('2026-11-19T03:30:00+09:00'))
 
-  assert.equal(
-    nextRun(createFameRefreshJob(service).schedule, '2026-11-19T03:30:00+09:00'),
-    new Date('2026-11-20T03:00:00+09:00').toISOString()
-  )
-  assert.equal(
-    nextRun(createInactiveRecheckJob(service).schedule, '2026-11-19T12:00:00+09:00'),
-    new Date('2026-11-30T04:00:00+09:00').toISOString()
-  )
-  assert.equal(
-    nextRun(createInactiveRecheckJob(service).schedule, '2027-02-01T00:00:00+09:00'),
-    new Date('2027-02-28T04:00:00+09:00').toISOString()
-  )
+  assert.deepEqual(nextRun, new Date('2026-11-20T03:00:00+09:00'))
 })
 
 test('최근 활동 조회는 30일 범위를 KST로 보내고 가장 최근 한 행을 마지막 활동 시각으로 읽음', async () => {

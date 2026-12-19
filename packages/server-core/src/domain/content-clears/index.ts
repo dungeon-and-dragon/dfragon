@@ -8,7 +8,6 @@ export {
   toCollectionMinFame,
   toContentClearInput,
   toLatestContents,
-  toLatestContentsMinFame,
   toPopulationMinFame
 } from './contents.js'
 export type { ClearBandChart, ClearContent } from './contents.js'

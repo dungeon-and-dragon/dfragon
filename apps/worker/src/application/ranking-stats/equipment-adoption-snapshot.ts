@@ -41,7 +41,6 @@ export class EquipmentAdoptionSnapshotService {
     private readonly ports: EquipmentAdoptionSnapshotPorts
   ) {}
 
-  // 섹션이 하나라도 없거나 원문을 읽지 못한 캐릭터는 점수 계산이 세트 값을 저장하지 않는 캐릭터와 같아 세지 않는다.
   private parse({ sections }: EquipmentAdoptionSections): CharacterSets | undefined {
     const { equipment, avatar, creature, oath } = sections
 

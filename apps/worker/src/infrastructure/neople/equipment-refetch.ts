@@ -5,7 +5,7 @@ import {
   NeopleRequestFailure
 } from '@dfragon/neople'
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-detail/index.js'
-import type { FetchedEquipment, FetchEquipment } from '#application/character-score/ports.js'
+import type { FetchedEquipment, FetchEquipment } from '#application/equipment-refetch/ports.js'
 
 const EQUIPMENT_SECTIONS = ['equipment', 'avatar', 'creature', 'oath'] as const
 
