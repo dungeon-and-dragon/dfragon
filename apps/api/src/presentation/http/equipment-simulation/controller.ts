@@ -47,6 +47,7 @@ export class EquipmentSimulationController {
 
     routes.post('/auction-orbs', limitBody, async (c) => {
       const identities = parseOrbBatch(await c.req.text())
+      const refresh = c.req.query('refresh') === 'true'
 
       return respondUnlessDisconnected(c, async (signal) => {
         const orbs = await this.contentOrbs(c.req.query('content'), undefined, signal)
@@ -58,7 +59,10 @@ export class EquipmentSimulationController {
         })
         const results = await Promise.allSettled(
           identities.map((identity) =>
-            Promise.race([this.service.compareOrbs(identity, orbs, batchSignal), expired])
+            Promise.race([
+              this.service.compareStoredOrbs(identity, orbs, refresh, batchSignal),
+              expired
+            ])
           )
         )
         signal.throwIfAborted()
