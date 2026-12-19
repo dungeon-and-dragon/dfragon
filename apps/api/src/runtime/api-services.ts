@@ -19,7 +19,10 @@ import {
   type CharacterDetailDependencies,
   CharacterDetailService
 } from '#application/character-detail/index.js'
-import { EpicSoulRecoveryService } from '#application/epic-soul-recovery/index.js'
+import {
+  type EpicSoulRecoveryDependencies,
+  EpicSoulRecoveryService
+} from '#application/epic-soul-recovery/index.js'
 import { EquipmentSimulationService } from '#application/equipment-simulation/index.js'
 import type { FetchCharacterImage } from '#application/character-image/ports.js'
 import { CharacterImageService } from '#application/character-image/index.js'
@@ -84,7 +87,11 @@ export interface ApiServicesOptions {
   }
   readonly details: Omit<
     CharacterDetailDependencies,
-    'calculateScore' | 'publishCharacterFetched' | 'readStoredDetail' | 'readStoredPayloads'
+    | 'calculateScore'
+    | 'publishCharacterFetched'
+    | 'readStoredDetail'
+    | 'readStoredPayloads'
+    | 'readFreshStoredPayloads'
   >
   readonly timeline?: TimelineSyncOptions
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
@@ -93,6 +100,7 @@ export interface ApiServicesOptions {
   readonly recordCharacterSetupWarnings?: CharacterBasicRepository['recordSetupWarnings']
   readonly recordCharacterHistory?: CharacterBasicRepository['recordHistory']
   readonly recordCharacterSets?: CharacterBasicRepository['recordSets']
+  readonly epicSoulRecovery?: EpicSoulRecoveryDependencies
   readonly characterHistory?: CharacterHistoryRepository
   readonly adventureGuild?: AdventureGuildRepository
   readonly rankingStats?: RankingStatsRepository
@@ -166,7 +174,7 @@ function createAdventureGuild(
   if (repository === undefined) {
     return new AdventureGuildService(
       emptyAdventureGuildRepository,
-      () => undefined,
+      async () => undefined,
       noSeasonBackfill
     )
   }
@@ -174,8 +182,8 @@ function createAdventureGuild(
   // 요청 테이블은 DB 설정이 있을 때만 있어, 테스트처럼 모험단 읽기만 준 앱은 동기화를 요청하지 않는다.
   const requestTimelineSync: RequestTimelineSync =
     timelineSync !== undefined
-      ? (characters) => timelineSync.requestInBackground(characters, false)
-      : () => undefined
+      ? (characters) => timelineSync.requests.request(characters, { enhancementBackfill: false })
+      : async () => undefined
   const seasonBackfill = timelineSync?.requests ?? noSeasonBackfill
 
   return new AdventureGuildService(repository, requestTimelineSync, seasonBackfill)
@@ -265,6 +273,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     ...options.details,
     readStoredDetail: (identity, signal) => characterHistory.readLatestSnapshot(identity, signal),
     readStoredPayloads: (identity) => characterHistory.readLatestPayloads(identity),
+    readFreshStoredPayloads: (identity) => characterHistory.readFreshStoredPayloads(identity),
     calculateScore: engine.calculate,
     publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, observation) => {
       const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, observation)
@@ -314,8 +323,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     skillRatesModule
   )
   const epicSoulRecovery = new EpicSoulRecoveryService(
-    (identity) => characterHistory.readEquipment(identity),
-    (identity, signal) => details.equipment(identity, signal, unrecordedTimings)
+    options.epicSoulRecovery ?? {
+      read: async () => null,
+      save: async () => undefined,
+      fetch: async () => {
+        throw new Error('Equipment storage is not configured')
+      }
+    }
   )
   const itemDetail = new ItemDetailService(options.details.catalog)
   const todayGrade = new TodayGradeService(options.todayGrade.fetchShopGrade)
@@ -359,6 +373,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         () => search.close(),
         // 시뮬레이션은 진행 중인 계산을 끊지 않고 기다리므로, 그 계산이 쓰는 점수 worker보다 먼저 닫는다.
         () => equipmentSimulation.close(),
+        () => epicSoulRecovery.close(),
         () => details.close(),
         () => todayGrade.close(),
         () => clearStats.close(),

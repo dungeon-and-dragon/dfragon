@@ -5,6 +5,7 @@ export function AdventureNameForm({
   initialName,
   onAdventureOpen,
   refreshing = false,
+  refreshLabel = '갱신',
   refreshDisabled = false,
   onRefresh,
   className = 'border-t border-line px-4 py-3 first:border-t-0'
@@ -13,6 +14,7 @@ export function AdventureNameForm({
   className?: string
   onAdventureOpen: (adventureName: string) => void
   refreshing?: boolean
+  refreshLabel?: string
   refreshDisabled?: boolean
   onRefresh?: () => void
 }): React.JSX.Element {
@@ -63,7 +65,7 @@ export function AdventureNameForm({
           <RefreshIcon
             className={`size-icon-sm ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
-          {refreshing ? '받는 중' : '갱신'}
+          {refreshing ? '받는 중' : refreshLabel}
         </Button>
       )}
     </form>

@@ -4,7 +4,7 @@ import { createDfragonHttp } from '#shared/api/dfragon-http'
 import {
   type CharacterApi,
   requestCharacterCandidates,
-  requestCharacterDetails,
+  requestCharacterCardSummary,
   requestCharacterImage
 } from './character-requests'
 
@@ -22,7 +22,7 @@ function respondWith(body: unknown, status: number): CharacterApi {
 }
 
 function readDetails(body: unknown, status: number) {
-  return requestCharacterDetails(respondWith(body, status), {
+  return requestCharacterCardSummary(respondWith(body, status), {
     serverId: 'cain',
     characterId: 'missing-character',
     signal: new AbortController().signal
@@ -64,7 +64,7 @@ function request(route: Route, response: Response): Promise<unknown> {
     case 'candidates':
       return requestCharacterCandidates(api, { nickname: '가나', signal })
     case 'details':
-      return requestCharacterDetails(api, { ...identity, signal })
+      return requestCharacterCardSummary(api, { ...identity, signal })
   }
 }
 
@@ -217,7 +217,7 @@ describe('카드 검색 요청의 timeout과 재시도', () => {
       case 'candidates':
         return requestCharacterCandidates(api, { nickname: '가나', signal })
       case 'details':
-        return requestCharacterDetails(api, identity)
+        return requestCharacterCardSummary(api, identity)
       case 'image':
         return requestCharacterImage(api, identity)
     }

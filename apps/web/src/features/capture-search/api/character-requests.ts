@@ -1,8 +1,10 @@
 import type { KyInstance } from 'ky'
+import { z } from 'zod'
 import {
   type CharacterCandidate,
   type CharacterDetails,
   type CharacterIdentity,
+  type CharacterJsonValue,
   candidatesSchema,
   detailsSchema,
   validateIdentity,
@@ -19,7 +21,17 @@ export type CharacterCandidatesHttp = (input: {
   nickname: string
   signal: AbortSignal
 }) => Promise<readonly CharacterCandidate[]>
-export type CharacterDetailsHttp = (input: IdentityRequest) => Promise<CharacterDetails>
+const cardSummarySchema = z.object({
+  character: detailsSchema.shape.character,
+  card: z.json().optional()
+})
+export type CharacterCardSummary = Readonly<{
+  character: CharacterDetails['character']
+  card?: CharacterJsonValue
+}>
+export type CharacterCardSummaryHttp = (
+  input: IdentityRequest
+) => Promise<CharacterCardSummary | null>
 
 function characterPath({ serverId, characterId }: CharacterIdentity): string {
   return `/characters/${serverId}/${characterId}`
@@ -81,16 +93,22 @@ export async function requestCharacterImage(
   }
 }
 
-export async function requestCharacterDetails(
+export async function requestCharacterCardSummary(
   { http, apiOrigin }: CharacterApi,
   { serverId, characterId, signal }: IdentityRequest
-): Promise<CharacterDetails> {
+): Promise<CharacterCardSummary | null> {
   const identity = { serverId, characterId }
   validateIdentity(identity)
 
-  return createJsonRequest(http, apiOrigin)(
-    characterPath(identity),
-    detailsSchema.refine(({ character }) => sameIdentity(character, identity)),
+  const { summary } = await createJsonRequest(http, apiOrigin)(
+    `${characterPath(identity)}/card`,
+    z.object({
+      summary: cardSummarySchema
+        .refine(({ character }) => sameIdentity(character, identity))
+        .nullable()
+    }),
     { signal }
   )
+
+  return summary
 }

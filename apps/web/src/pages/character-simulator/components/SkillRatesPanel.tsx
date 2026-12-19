@@ -15,7 +15,6 @@ import { LoadingLine } from '#shared/ui/LoadingLine'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
 import { ENHANCEMENT_LABELS, SkillIconMarks } from '#widgets/skill-window'
 import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
-import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import type {
   BossDamage,
   SkillRates,
@@ -97,12 +96,10 @@ function cooldownOrCoefficient({ cooldown, coefficient, part, split }: SkillRate
 export function SkillRatesPanel({
   character,
   upgrades,
-  descriptions,
   result
 }: {
   character: Character
   upgrades: SimulatorSkillUpgrades | null
-  descriptions: SkillDescriptions
   result: SkillRatesResult
 }): React.JSX.Element {
   const headingId = useId()
@@ -142,7 +139,6 @@ export function SkillRatesPanel({
         metric={available ? metric : 'rate'}
         character={character}
         upgrades={upgrades}
-        descriptions={descriptions}
         result={result}
       />
     </section>
@@ -153,13 +149,11 @@ function PanelBody({
   metric,
   character,
   upgrades,
-  descriptions,
   result
 }: {
   metric: Metric
   character: Character
   upgrades: SimulatorSkillUpgrades | null
-  descriptions: SkillDescriptions
   result: SkillRatesResult
 }): React.JSX.Element {
   switch (result.status) {
@@ -205,7 +199,6 @@ function PanelBody({
           <RatesTable
             character={character}
             upgrades={upgrades}
-            descriptions={descriptions}
             rates={rates}
             baseline={baseline}
             metric={metric}
@@ -219,14 +212,12 @@ function PanelBody({
 function RatesTable({
   character,
   upgrades,
-  descriptions,
   rates,
   baseline,
   metric
 }: {
   character: Character
   upgrades: SimulatorSkillUpgrades | null
-  descriptions: SkillDescriptions
   rates: SkillRates
   baseline: SkillRates | null
   metric: Metric
@@ -326,7 +317,7 @@ function RatesTable({
               {sorted.map((row) => (
                 <tr key={`${row.skillId}:${row.part?.kind ?? 'rate'}`}>
                   <td className="py-0 pr-0">
-                    <SkillName row={row} upgrades={upgrades} descriptions={descriptions} />
+                    <SkillName row={row} upgrades={upgrades} />
                   </td>
                   {boss && row.part ? (
                     <>
@@ -420,12 +411,10 @@ function toneClass(tone: ValueTone | null): string {
 
 function SkillName({
   row,
-  upgrades,
-  descriptions
+  upgrades
 }: {
   row: SkillRateTableRow
   upgrades: SimulatorSkillUpgrades | null
-  descriptions: SkillDescriptions
 }): React.JSX.Element {
   const evolution = upgrades !== null ? upgradeRowOf(upgrades.evolution, row.name) : undefined
   const enhancement = upgrades !== null ? upgradeRowOf(upgrades.enhancement, row.name) : undefined
@@ -433,7 +422,7 @@ function SkillName({
     row.icon !== null && row.breakdown != null ? (
       <SkillRateReceipt row={row} icon={row.icon} breakdown={row.breakdown} />
     ) : (
-      <SkillDescriptionContent name={row.name} level={row.level} descriptions={descriptions} />
+      <SkillDescriptionContent name={row.name} level={row.level} />
     )
 
   return (

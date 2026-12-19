@@ -1,6 +1,6 @@
 import { projectCharacterCard } from '@dfragon/server-core/domain/character-card/index.js'
 import {
-  type CharacterPayload,
+  CHARACTER_CACHE_TTL_MS,
   type FetchedCharacterPayloads,
   characterDetailSections,
   projectCharacterDetails,
@@ -77,13 +77,49 @@ export class CharacterHistoryService {
     return this.projectSnapshot(character, snapshot, fetchedAt, signal)
   }
 
+  async readFreshStoredPayloads(
+    character: CharacterIdentity
+  ): Promise<FetchedCharacterPayloads | null> {
+    const snapshot = await this.repository.readSnapshot(character, new Date())
+    if (snapshot === null) {
+      return null
+    }
+
+    // 이전 값을 유지한 관측도 lastSeenAt을 갱신하므로 실제 값이 기록된 시각을 사용한다.
+    const fetchedAt = snapshot.observedAt
+    if (Date.now() - fetchedAt.getTime() >= CHARACTER_CACHE_TTL_MS) {
+      return null
+    }
+
+    return this.restoreCompletePayloads(character, snapshot, fetchedAt)
+  }
+
   async readLatestPayloads(character: CharacterIdentity): Promise<FetchedCharacterPayloads | null> {
     const snapshot = await this.repository.readSnapshot(character, new Date())
     if (snapshot === null) {
       return null
     }
 
-    const { basic, sections } = snapshot
+    return this.restoreCompletePayloads(character, snapshot, latestFetchedAt(snapshot))
+  }
+
+  async readLatestCard(character: CharacterIdentity) {
+    const snapshot = await this.repository.readSnapshot(character, new Date())
+    if (snapshot === null) {
+      return null
+    }
+
+    const projected = this.projectStoredDetails(character, snapshot)
+    const card = this.projectStoredCard(projected, snapshot.score)
+
+    return { character: projected.character, card }
+  }
+
+  private restoreCompletePayloads(
+    character: CharacterIdentity,
+    { basic, sections }: StoredCharacterHistorySnapshot,
+    fetchedAt: Date
+  ): FetchedCharacterPayloads | null {
     const complete = characterDetailSections.every(
       (section) => section === 'basic' || Object.hasOwn(sections, section)
     )
@@ -93,25 +129,40 @@ export class CharacterHistoryService {
 
     const header = toCharacterHeader(character, basic)
     const payloads = restoreCharacterPayloads(header, sections)
-    const fetchedAt = latestFetchedAt(snapshot)
 
     return { payloads, fetchedAt }
   }
 
-  private async projectSnapshot(
+  private projectStoredDetails(
     character: CharacterIdentity,
-    { observedAt, basic, score, sections }: StoredCharacterHistorySnapshot,
-    fetchedAt: Date,
-    signal: AbortSignal
+    { observedAt, basic, sections }: StoredCharacterHistorySnapshot
   ) {
     const header = toCharacterHeader(character, basic)
     const payloads = restoreCharacterPayloads(header, sections)
-    const projected = projectCharacterDetails(character, payloads, observedAt)
-    const { details } = await enrichCharacterDetails(projected, this.catalog, signal)
-    const freshness = projectCharacterFreshness(fetchedAt)
+
+    return projectCharacterDetails(character, payloads, observedAt)
+  }
+
+  private projectStoredCard(
+    projected: ReturnType<typeof projectCharacterDetails>,
+    score: StoredCharacterHistorySnapshot['score']
+  ) {
     const unscored = projectCharacterCard(projected)
     const cardScore = score !== null ? projectHistoryScore(score) : null
-    const card = { ...unscored, score: cardScore }
+
+    return { ...unscored, score: cardScore }
+  }
+
+  private async projectSnapshot(
+    character: CharacterIdentity,
+    snapshot: StoredCharacterHistorySnapshot,
+    fetchedAt: Date,
+    signal: AbortSignal
+  ) {
+    const projected = this.projectStoredDetails(character, snapshot)
+    const { details } = await enrichCharacterDetails(projected, this.catalog, signal)
+    const freshness = projectCharacterFreshness(fetchedAt)
+    const card = this.projectStoredCard(projected, snapshot.score)
 
     return { ...details, freshness, card }
   }
@@ -119,17 +170,5 @@ export class CharacterHistoryService {
   /** 고른 섹션의 이력 행을 시각 순서로 읽는다. */
   readSections(character: CharacterIdentity, sections: readonly string[]) {
     return this.repository.readSections(character, sections)
-  }
-
-  /** 가장 최근에 저장한 장비 섹션 원문이고, 없으면 null이다. Neople을 부르지 않는다. */
-  async readEquipment(character: CharacterIdentity): Promise<CharacterPayload | null> {
-    const stored = await this.repository.readSections(character, ['equipment'])
-    const latest = stored.at(-1)
-
-    if (latest === undefined) {
-      return null
-    }
-
-    return latest.data
   }
 }

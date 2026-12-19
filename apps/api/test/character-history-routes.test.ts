@@ -122,7 +122,10 @@ function repository(
 }
 
 async function listen(
-  options: Pick<ApiHttpAppOptions, 'characterHistory' | 'details' | 'timeline'> = {
+  options: Pick<
+    ApiHttpAppOptions,
+    'characterHistory' | 'details' | 'recordCharacterBasic' | 'timeline'
+  > = {
     details: { fetchDetails: unused, catalog: new CatalogService(unused) }
   }
 ): Promise<{ app: HttpAppHandle; origin: string }> {
@@ -452,6 +455,119 @@ test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 
 
 const detailPath = `/characters/${character.serverId}/${character.characterId}`
 
+test('카드 조회는 오래된 이력도 기본 정보와 점수로 읽고 공용 아이템을 요청하지 않는다', async (t) => {
+  const score = { observedAt: firstAt, kind: 'equipment', score: 1741, engine, approximate: null }
+  let itemRequests = 0
+  const { app, origin } = await listen({
+    details: {
+      fetchDetails: unused,
+      catalog: new CatalogService(async () => {
+        itemRequests++
+
+        return new Map()
+      })
+    },
+    characterHistory: repository({
+      readSnapshot: async (identity) =>
+        identity.characterId === character.characterId ? snapshotOf(score) : null
+    })
+  })
+  t.after(() => app.close())
+
+  const stored = await getJson(origin, `${detailPath}/card`)
+  const missing = await getJson(origin, `/characters/${character.serverId}/missing-character/card`)
+
+  assert.equal(stored.status, 200)
+  const { summary } = stored.body
+  assert.deepEqual(Object.keys(summary).sort(), ['card', 'character'])
+  assert.equal(summary.character.characterName, basic.characterName)
+  assert.equal(summary.character.fame, 60_000)
+  assert.equal(summary.card.role, 'dealer')
+  assert.deepEqual(summary.card.score, {
+    calculator: 'equipment',
+    value: 1741,
+    skipped: null,
+    approximate: null,
+    versions: engine
+  })
+  assert.deepEqual(missing, { status: 200, body: { summary: null } })
+  assert.equal(itemRequests, 0)
+})
+
+test('일반 상세 조회는 새로운 API에서도 신선한 전체 이력을 다시 쓰지 않고 사용하고 강제 갱신은 Neople에서 받는다', async (t) => {
+  const recordedAt = new Date()
+  const snapshot = snapshotOf(null)
+  let fetches = 0
+  let writes = 0
+  const timeline = memoryTimelineRequests()
+  const { app, origin } = await listen({
+    details: {
+      catalog: new CatalogService(async () => new Map()),
+      fetchDetails: async () => {
+        fetches++
+
+        return { ...sections, basic: { ...sections.basic, fame: 62_000 } }
+      }
+    },
+    recordCharacterBasic: async () => {
+      writes++
+    },
+    characterHistory: repository({
+      readSnapshot: async () => ({
+        ...snapshot,
+        observedAt: recordedAt,
+        basic: { ...snapshot.basic, lastSeenAt: recordedAt }
+      })
+    }),
+    timeline: { requests: timeline.repository, close: async () => undefined }
+  })
+  t.after(() => app.close())
+
+  const initial = await getJson(origin, detailPath)
+  assert.equal(initial.status, 200)
+  assert.equal(initial.body.character.fame, 60_000)
+  assert.deepEqual(initial.body.freshness, {
+    lastSuccessfulFetchAt: recordedAt.toISOString(),
+    expiresAt: new Date(recordedAt.getTime() + 60 * 60_000).toISOString()
+  })
+  assert.equal(fetches, 0)
+  assert.equal(writes, 0)
+  assert.deepEqual(timeline.inserted, [])
+
+  const refreshed = await fetch(new URL(`${detailPath}/refresh`, origin), { method: 'POST' })
+  assert.equal(refreshed.status, 200)
+  assert.equal((await refreshed.json()).character.fame, 62_000)
+  assert.equal(fetches, 1)
+  assert.equal(writes, 1)
+})
+
+test('저장한 상세가 불완전하거나 내용이 실제로 저장된 시각이 오래되면 Neople에서 받는다', async (t) => {
+  const now = new Date()
+  const snapshot = snapshotOf(null)
+  for (const stored of [
+    { ...snapshot, observedAt: now, sections: { equipment: snapshot.sections.equipment } },
+    { ...snapshot, basic: { ...snapshot.basic, lastSeenAt: now } }
+  ]) {
+    let fetches = 0
+    const { app, origin } = await listen({
+      details: {
+        catalog: new CatalogService(async () => new Map()),
+        fetchDetails: async () => {
+          fetches++
+
+          return sections
+        }
+      },
+      characterHistory: repository({ readSnapshot: async () => stored })
+    })
+    t.after(() => app.close())
+
+    const detail = await getJson(origin, detailPath)
+    assert.equal(detail.status, 200)
+    assert.equal(fetches, 1)
+  }
+})
+
 function failingFetch(kind: CharacterFailureKind) {
   return async (): Promise<never> => {
     throw new CharacterDetailFailure(kind)
@@ -519,7 +635,7 @@ test('Neople 점검 중 저장한 상세가 없거나 DB를 읽지 못하면 상
   }
 })
 
-test('점검이 아닌 Neople 오류는 저장한 상세를 읽지 않고 그 오류를 준다', async (t) => {
+test('오래된 이력이 있어도 점검이 아닌 Neople 오류는 그 오류를 준다', async (t) => {
   let snapshotReads = 0
   const { app, origin } = await listen({
     details: { fetchDetails: failingFetch('api'), catalog: new CatalogService(unused) },
@@ -537,5 +653,5 @@ test('점검이 아닌 Neople 오류는 저장한 상세를 읽지 않고 그 �
 
   assert.equal(status, 502)
   assert.equal(body.error.code, 'NEOPLE_API_ERROR')
-  assert.equal(snapshotReads, 0)
+  assert.equal(snapshotReads, 1)
 })

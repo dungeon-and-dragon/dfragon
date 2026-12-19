@@ -30,6 +30,28 @@ export class AdventureGuildController {
       return c.json(toAdventureCharactersResponse(adventureName, characters))
     })
 
+    routes.post('/adventures/:adventureName/refresh', async (c) => {
+      const adventureName = c.req.param('adventureName')
+      if (adventureName.trim() === '') {
+        throw new CharacterDetailFailure('query')
+      }
+
+      await this.service.refreshAdventure(adventureName)
+
+      return c.json({ accepted: true })
+    })
+
+    routes.get('/adventures/:adventureName/refresh', async (c) => {
+      const adventureName = c.req.param('adventureName')
+      if (adventureName.trim() === '') {
+        throw new CharacterDetailFailure('query')
+      }
+
+      const pending = await this.service.adventureRefreshPending(adventureName)
+
+      return c.json({ pending })
+    })
+
     routes.get('/guilds/:guildId', async (c) => {
       const guildId = c.req.param('guildId')
       const guild = await this.service.guild(guildId)

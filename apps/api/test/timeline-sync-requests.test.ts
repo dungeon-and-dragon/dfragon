@@ -9,7 +9,6 @@ import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-fa
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import { CharacterDetailService } from '../src/application/character-detail/service.js'
 import { TimelineSyncRequestService } from '../src/application/character-timeline/sync-requests.js'
-import { emptyAdventureGuildRepository } from '../src/application/adventure-guild/service.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 
@@ -196,44 +195,4 @@ test('상세 조회는 요청 넣기를 기다리지 않고 응답하고, 그 �
     'sync/siroco/timeline-fixture/0',
     'enhancement-backfill/siroco/timeline-fixture/0'
   ])
-})
-
-test('모험단 화면은 캐릭터마다 정기 동기화만 넣고 강화 백필은 넣지 않는다', async (t) => {
-  const requests = memoryTimelineRequests()
-  const characters = ['a', 'b'].map((characterId) => ({ serverId: 'siroco', characterId }))
-  const { app } = await createApiHttpApp({
-    search: { searchCharacters: async () => assert.fail('검색을 부르면 안 된다') },
-    details: {
-      fetchDetails: async () => assert.fail('상세 조회를 부르면 안 된다'),
-      catalog: new CatalogService(async () => new Map())
-    },
-    adventureGuild: {
-      ...emptyAdventureGuildRepository,
-      readAdventureTimeline: async () => ({
-        characters,
-        page: { items: [], nextCursor: null }
-      })
-    },
-    timeline: {
-      requests: requests.repository,
-      close: async () => undefined
-    },
-    todayGrade: { fetchShopGrade: async () => assert.fail('오늘의 등급을 부르면 안 된다') },
-    writeAccessLog: () => undefined
-  })
-  t.after(() => app.close())
-  await app.listen(0, '127.0.0.1')
-  const origin = await app.getUrl()
-
-  const response = await fetch(
-    new URL(`/adventures/${encodeURIComponent('합성 모험단')}/timeline`, origin)
-  )
-
-  assert.equal(response.status, 200)
-
-  while (requests.inserted.length < 2) {
-    await nextTurn()
-  }
-
-  assert.deepEqual(requests.keys(), ['sync/siroco/a/0', 'sync/siroco/b/0'])
 })

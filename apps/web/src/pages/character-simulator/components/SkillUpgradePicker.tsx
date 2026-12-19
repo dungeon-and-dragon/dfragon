@@ -5,7 +5,6 @@ import {
   UPGRADE_ROW_BODY,
   UPGRADE_ROWS
 } from '#widgets/skill-window'
-import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import {
   isUpgradeBlocked,
   type SimulatorSkillUpgrades,
@@ -96,12 +95,10 @@ export function SkillUpgradeFields({
 
 export function SkillUpgradeLists({
   picker,
-  finalLevelOf,
-  descriptions
+  finalLevelOf
 }: {
   picker: SkillUpgradePicker
   finalLevelOf: (row: SimulatorUpgradeRow) => number
-  descriptions: SkillDescriptions
 }): React.JSX.Element {
   return (
     <>
@@ -121,11 +118,7 @@ export function SkillUpgradeLists({
             <ul className={UPGRADE_ROWS}>
               {rows.map((row) => (
                 <li key={row.skillId} className={UPGRADE_ROW}>
-                  <SkillDescriptionHover
-                    name={row.name}
-                    level={finalLevelOf(row)}
-                    descriptions={descriptions}
-                  >
+                  <SkillDescriptionHover name={row.name} level={finalLevelOf(row)}>
                     <SkillSprite icon={row.icon} dim={row.picked === null} />
                   </SkillDescriptionHover>
                   <div className={UPGRADE_ROW_BODY}>

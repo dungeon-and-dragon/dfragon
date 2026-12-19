@@ -15,6 +15,7 @@ import { conversionPricesHandlers } from './api/conversion-prices.handlers'
 import { enchantOptionsHandlers } from './api/enchant-options.handlers'
 import { simulationUrl } from './api/simulation.handlers'
 import {
+  skillDescriptionsFixture,
   skillLevelingCatalogFixture,
   skillLevelingJobSkillsFixture,
   skillLevelingRatesFixture,
@@ -800,13 +801,29 @@ it('주소의 개화와 강화에 없는 갈래가 있으면 그 값만 버린�
 })
 
 it('스킬 창 아이콘에 마우스를 올리면 장비로 오른 레벨의 설명과 수치를 보이고, 레벨을 바꾸면 열린 설명도 바뀐다', async () => {
-  await render()
+  const { serverId, characterId } = characterDetailFixture('dealer').character
+  const url = characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH)
+  const requests: string[] = []
+  await render(undefined, skillLevelingResponse, [
+    http.get(url, () => {
+      requests.push('all')
+
+      return HttpResponse.json({ skills: skillDescriptionsFixture })
+    }),
+    http.get(`${url}/:skillId`, ({ params }) => {
+      requests.push(String(params.skillId))
+
+      return HttpResponse.json({ skills: skillDescriptionsFixture.slice(0, 1) })
+    })
+  ])
   await showView('스킬')
   await vi.waitFor(() => expect(skillCellInTable('세례의 불길')).not.toBeNull())
+  expect(requests).toEqual([])
   const trigger = cell('세례의 불길').parentElement!
 
   await hover(trigger)
   await vi.waitFor(() => expect(tooltipText()).toContain('전방에 불길을 일으켜 적을 공격한다.'))
+  expect(requests).toEqual([BAPTISM_FLAME])
   expect(tooltipText()).toContain('Lv 46')
   expect(tooltipText()).toContain('기본 쿨타임20초')
   expect(tooltipText()).toContain('MP620')
@@ -819,6 +836,9 @@ it('스킬 창 아이콘에 마우스를 올리면 장비로 오른 레벨의 �
 
   await hover(trigger, 'mouseleave')
   await vi.waitFor(() => expect(tooltipText()).toBeUndefined())
+  await hover(trigger)
+  await vi.waitFor(() => expect(tooltipText()).toContain('Lv 47'))
+  expect(requests).toEqual([BAPTISM_FLAME])
 })
 
 it('퍼쿨 표의 아이콘에 마우스를 올려도 설명을 보이고, 설명이 없는 스킬은 이름만 보인다', async () => {
@@ -859,14 +879,33 @@ it('조작 칸과 개화 목록의 아이콘도 장비로 오른 레벨의 설�
 it('설명을 받지 못해도 퍼쿨 표와 스킬 창을 쓰고, 아이콘에는 이름만 보인다', async () => {
   const { serverId, characterId } = characterDetailFixture('dealer').character
   const descriptionsFailed = vi.fn(() => new HttpResponse(null, { status: 404 }))
+  const url = characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH)
   await render(undefined, skillLevelingResponse, [
-    http.get(characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH), descriptionsFailed)
+    http.get(`${url}/${BAPTISM_FLAME}`, descriptionsFailed)
   ])
   await showView('스킬')
-  await vi.waitFor(() => expect(descriptionsFailed).toHaveBeenCalled())
+  await vi.waitFor(() => expect(skillCellInTable('세례의 불길')).not.toBeNull())
   await press('세례의 불길')
   expect(levelOf('세례의 불길')).toBe(44)
 
   await hover(cell('세례의 불길').parentElement!)
-  await vi.waitFor(() => expect(tooltipText()).toBe('세례의 불길'))
+  await vi.waitFor(() => expect(descriptionsFailed).toHaveBeenCalled())
+  expect(tooltipText()).toBe('세례의 불길')
+})
+
+it('API 스킬 ID를 모르는 스킬의 설명 창은 이름을 보여 주고 설명을 요청하지 않는다', async () => {
+  const { serverId, characterId } = characterDetailFixture('dealer').character
+  const url = characterUrl({ serverId, characterId }, SKILL_DESCRIPTIONS_PATH)
+  const load = vi.fn(() => HttpResponse.json({ skills: [] }))
+  await render(undefined, skillLevelingResponseWithoutJobSkills, [
+    http.get(url, load),
+    http.get(`${url}/:skillId`, load)
+  ])
+  await showView('스킬')
+  await vi.waitFor(() => expect(skillCellInTable('세례의 불길')).not.toBeNull())
+
+  await hover(cell('배우지 않은 스킬').parentElement!)
+
+  await vi.waitFor(() => expect(tooltipText()).toBe('배우지 않은 스킬'))
+  expect(load).not.toHaveBeenCalled()
 })

@@ -1,5 +1,5 @@
 import { Tooltip } from '@dfragon/ui'
-import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
+import { useSkillDescription } from '#pages/character-simulator/api/useSkillDescriptions'
 import { skillDescriptionAt } from '#pages/character-simulator/model/skill-description'
 import { SKILL_TOOLTIP } from '#widgets/skill-window'
 
@@ -49,14 +49,12 @@ function Field({
 
 export function SkillDescriptionContent({
   name,
-  level,
-  descriptions
+  level
 }: {
   name: string
   level: number
-  descriptions: SkillDescriptions
 }): React.JSX.Element {
-  const skill = descriptions.get(name)
+  const skill = useSkillDescription(name)
 
   if (skill === undefined) {
     return <span className={SKILL_TOOLTIP}>{name}</span>
@@ -121,15 +119,13 @@ export function SkillIconHover({
 export function SkillDescriptionHover({
   name,
   level,
-  descriptions,
   children
 }: {
   name: string
   level: number
-  descriptions: SkillDescriptions
   children: React.ReactNode
 }): React.JSX.Element {
-  const content = <SkillDescriptionContent name={name} level={level} descriptions={descriptions} />
+  const content = <SkillDescriptionContent name={name} level={level} />
 
   return <SkillIconHover content={content}>{children}</SkillIconHover>
 }

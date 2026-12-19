@@ -750,6 +750,12 @@ function serveAdventure(): void {
     http.get(`${SITE_API_URL}/adventures/:adventureName/weekly`, ({ params }) =>
       HttpResponse.json({ adventureName: params.adventureName, clearNames: [], characters: [] })
     ),
+    http.get(`${SITE_API_URL}/adventures/:adventureName/refresh`, () =>
+      HttpResponse.json({ pending: false })
+    ),
+    http.post(`${SITE_API_URL}/adventures/:adventureName/refresh`, () =>
+      HttpResponse.json({ accepted: true })
+    ),
     http.get(`${SITE_API_URL}/adventures/:adventureName/activity`, failure)
   )
 }
@@ -947,6 +953,7 @@ it('활동 탭의 갱신을 누르면 받아 둔 장비 조회도 다시 받는�
   await vi.waitFor(() =>
     expect(requestedPaths(`/adventures/${encodedName}/equipment`)).toHaveLength(2)
   )
+  expect(requestedPaths(`/adventures/${encodedName}/refresh`)).toHaveLength(2)
 })
 
 it('컨텐츠를 고른 예전 클리어 주소는 기록을 늘리지 않고 같은 컨텐츠 묶음과 단계, 주의 상세 주소로 바꾼다', async () => {

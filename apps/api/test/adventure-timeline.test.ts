@@ -41,8 +41,7 @@ const PAGE_CURSOR =
 const DROPPED_ROW = '형식이 맞지 않아 뺀 강화 행도 묶음의 개수와 cursor에 든다'
 const ROW_TYPES =
   '강화 행은 enhancement, 획득 행은 acquisition, 레이드 클리어 행은 clear로 캐릭터 이름과 함께 주고, 형식이 맞지 않는 행은 비운다'
-const ROUTE =
-  '타임라인 조회는 kind와 before를 읽어 넘기고, 첫 묶음을 줄 때만 캐릭터마다 동기화를 요청한다'
+const ROUTE = '타임라인 조회는 kind와 before를 읽어 넘기고 정기 동기화를 요청하지 않는다'
 const INVALID_QUERY = 'kind, before가 잘못됐거나 다른 query가 있으면 400으로 거절한다'
 
 // 합성 캐릭터와 기록이다.
@@ -297,6 +296,7 @@ async function listen(
     todayGrade: { fetchShopGrade: unused },
     adventureGuild: {
       readAdventureCharacters: unusedRead,
+      hasAdventureTimelineSyncRequests: unusedRead,
       readGuild: unusedRead,
       readAdventureWeeklyClears: unusedRead,
       readAdventureEquipment: unusedRead,
@@ -360,28 +360,18 @@ test(ROUTE, async () => {
       nextCursor: null
     })
 
-    while (requested.length < 2) {
-      await nextTurn()
-    }
-
     const before = '1763607600000.1.42'
     const next = await fetch(new URL(`${path}?before=${before}`, origin))
 
     assert.equal(next.status, 200)
 
-    // 동기화 요청은 queue를 거쳐 다음 차례에 불리므로 몇 차례 넘긴 뒤에도 늘지 않았는지 본다.
-    for (let turn = 0; turn < 5; turn++) {
-      await nextTurn()
-    }
+    await nextTurn()
 
     assert.deepEqual(queries, [
       ['합성 모험단', { kind: 'acquisition' }],
       ['합성 모험단', { kind: undefined, before: parseAdventureTimelineCursor(before) }]
     ])
-    assert.deepEqual(requested, [
-      { serverId: 'cain', characterId: 'a' },
-      { serverId: 'siroco', characterId: 'b' }
-    ])
+    assert.deepEqual(requested, [])
   } finally {
     await app.close()
   }

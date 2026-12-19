@@ -1,4 +1,9 @@
-import { type DatabaseConfiguration, createDatabaseClient } from '@dfragon/database'
+import {
+  type DatabaseConfiguration,
+  createDatabaseClient,
+  readEpicSoulEquipment,
+  saveEpicSoulEquipment
+} from '@dfragon/database'
 import { type RecordNeopleCall, createNeopleClient } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
@@ -16,6 +21,7 @@ import {
   DatabaseTimelineSyncRequestRepository
 } from '#infrastructure/database/index.js'
 import {
+  createNeopleEpicSoulEquipment,
   createNeopleCharacterSearch,
   createNeopleConversionListing,
   createNeopleLowestListing,
@@ -38,7 +44,8 @@ const CLEAR_STATS_POOL = {
 }
 
 function createDatabaseSubscribers(
-  database: DatabaseConfiguration | undefined
+  database: DatabaseConfiguration | undefined,
+  neople: ReturnType<typeof createNeopleClient>
 ): Pick<
   ApiHttpAppOptions,
   | 'timeline'
@@ -48,6 +55,7 @@ function createDatabaseSubscribers(
   | 'recordCharacterSetupWarnings'
   | 'recordCharacterHistory'
   | 'recordCharacterSets'
+  | 'epicSoulRecovery'
   | 'characterHistory'
   | 'adventureGuild'
   | 'rankingStats'
@@ -81,6 +89,12 @@ function createDatabaseSubscribers(
     recordCharacterSetupWarnings: (input) => characterBasic.recordSetupWarnings(input),
     recordCharacterHistory: (history) => characterBasic.recordHistory(history),
     recordCharacterSets: (sets) => characterBasic.recordSets(sets),
+    epicSoulRecovery: {
+      read: (identity) => readEpicSoulEquipment(client, identity),
+      save: (identity, equipment, fetchedAt) =>
+        saveEpicSoulEquipment(client, identity, equipment, fetchedAt),
+      fetch: createNeopleEpicSoulEquipment(neople)
+    },
     characterHistory: new DatabaseCharacterHistoryRepository(client),
     readAdventureNames: (characters) => characterSearch.readAdventureNames(characters),
     readCharacterScores: (characters) => characterSearch.readCharacterScores(characters),
@@ -102,7 +116,7 @@ export function createApiRuntimeOptions(
     readCharacterScores,
     searchStoredCharacters,
     ...database
-  } = createDatabaseSubscribers(configuration.database)
+  } = createDatabaseSubscribers(configuration.database, neople)
 
   return {
     search: {

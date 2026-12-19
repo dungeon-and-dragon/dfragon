@@ -12,8 +12,22 @@ function requestAdventureCharacters(adventureName: string): Promise<AdventureCha
   )
 }
 
-export function useAdventureCharacters(adventureName: string): LoadedResult<AdventureCharacters> {
-  return useLoadedResult(['adventure', adventureName, 'characters'], () =>
-    requestAdventureCharacters(adventureName)
+export function useAdventureCharacters(adventureName: string): LoadedResult<AdventureCharacters>
+export function useAdventureCharacters(
+  adventureName: string | null
+): LoadedResult<AdventureCharacters> | null
+export function useAdventureCharacters(
+  adventureName: string | null
+): LoadedResult<AdventureCharacters> | null {
+  const result = useLoadedResult(
+    ['adventure', adventureName, 'characters'],
+    () => requestAdventureCharacters(adventureName ?? ''),
+    { enabled: adventureName !== null }
   )
+
+  if (adventureName === null) {
+    return null
+  }
+
+  return result
 }

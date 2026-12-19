@@ -1,11 +1,11 @@
 import {
   apiCharacterCardSchema,
   type CharacterCard,
-  type CharacterDetails
+  type CharacterJsonValue
 } from '#entities/character'
 
-export function buildCharacterCard(details: CharacterDetails): CharacterCard | null {
-  const parsed = apiCharacterCardSchema.safeParse(details.card)
+export function buildCharacterCard(card: CharacterJsonValue | undefined): CharacterCard | null {
+  const parsed = apiCharacterCardSchema.safeParse(card)
   if (!parsed.success) {
     return null
   }
