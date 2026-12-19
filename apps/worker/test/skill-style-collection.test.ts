@@ -7,7 +7,6 @@ import type { SkillStyleCollectionPorts } from '../src/application/ranking-stats
 import type { SkillStyleCollectionRepository } from '../src/application/ranking-stats/repository.js'
 import {
   SkillStyleCollectionService,
-  UNAVAILABLE_PAUSE_MS,
   createSkillStyleCollectionJob
 } from '../src/application/ranking-stats/skill-style-collection.js'
 import { createSkillStyleRefetchJob } from '../src/application/ranking-stats/skill-style-refetch.js'
@@ -171,12 +170,11 @@ test('묶음의 다른 캐릭터는 받았는데 한 캐릭터만 세 번 연속
   assert.deepEqual(progress.at(-1), [3, 3])
 })
 
-test('묶음 전체가 unavailable이면 몇 번이 이어져도 건너뛰지 않고 같은 묶음을 다시 받는다', async () => {
-  const outageAttempts = 5
-  const { dependencies, saved, pauses, progress } = collection(
-    [character('a'), character('b')],
+test('묶음마다 처음 세 번 전체가 unavailable이어도 네 번째에 회복하면 캐릭터를 모두 저장한다', async () => {
+  const { dependencies, saved, pauses, progress, attempts } = collection(
+    [character('a'), character('b'), character('c'), character('d')],
     (characterId, attempt) => {
-      if (attempt <= outageAttempts) {
+      if (attempt <= 3) {
         throw new NeopleRequestFailure('unavailable')
       }
 
@@ -186,15 +184,17 @@ test('묶음 전체가 unavailable이면 몇 번이 이어져도 건너뛰지 �
 
   const summary = await collectSkillStyles(dependencies)
 
-  assert.deepEqual(summary, { characters: 2, saved: 2, skipped: 0 })
+  assert.deepEqual(summary, { characters: 4, saved: 4, skipped: 0 })
   assert.deepEqual(
     saved.map(({ characterId }) => characterId),
-    ['a', 'b']
+    ['a', 'b', 'c', 'd']
   )
-  assert.deepEqual(pauses, Array(outageAttempts).fill(UNAVAILABLE_PAUSE_MS))
+  assert.deepEqual([...attempts.values()], [4, 4, 4, 4])
+  assert.deepEqual(pauses, [60_000, 120_000, 240_000, 60_000, 120_000, 240_000])
   assert.deepEqual(progress, [
-    [0, 2],
-    [2, 2]
+    [0, 4],
+    [2, 4],
+    [4, 4]
   ])
 })
 
