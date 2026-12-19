@@ -1,4 +1,3 @@
-export { createNeopleEquipment } from './equipment-refetch.js'
 export { createNeopleSkillStyle } from './skill-style-collection.js'
 export { createNeopleFameSearch } from './character-discovery.js'
 export { createNeopleCharacterBasic } from './character-collection.js'

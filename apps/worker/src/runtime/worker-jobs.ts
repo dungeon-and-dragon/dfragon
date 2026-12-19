@@ -12,7 +12,6 @@ import type {
 } from '@dfragon/server-core/application/auction-prices/ports.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
 import {
-  parseCharacterBasic,
   parseCharacterSets,
   parseCharacterSkillStyle
 } from '@dfragon/server-core/infrastructure/neople/index.js'
@@ -24,7 +23,6 @@ import {
   DatabaseAcquisitionItemRepository,
   DatabaseCollectionRepository,
   DatabaseEquipmentAdoptionSnapshotRepository,
-  DatabaseEquipmentRefetchRepository,
   DatabaseSkillAdoptionHistorySnapshotRepository,
   DatabaseSkillChainBackfillRepository,
   DatabaseSkillStyleCollectionRepository,
@@ -58,16 +56,11 @@ import {
   JobRunCleanupService,
   createJobRunCleanupJob
 } from '#application/jobs/index.js'
-import type { FetchEquipment } from '#application/equipment-refetch/ports.js'
 import type { CharacterDiscoveryPorts } from '#application/character-collection/ports.js'
 import {
   CharacterDiscoveryService,
   createCharacterDiscoveryJob
 } from '#application/character-collection/index.js'
-import {
-  createEquipmentRefetchJob,
-  EquipmentRefetchService
-} from '#application/equipment-refetch/index.js'
 
 type ClockKey = 'now' | 'pause'
 
@@ -77,16 +70,10 @@ export type WorkerJobDependencies = Omit<SkillStyleCollectionPorts, ClockKey> &
     fetchLowestListing: FetchLowestListing
     fetchLowestLevelListing: FetchLowestLevelListing
     findItem: FindItem
-    fetchEquipment: FetchEquipment
   }
 
-export type WorkerJobClients = {
-  client: DatabaseClient
-  equipmentRefetchClient: DatabaseClient
-}
-
 export function createWorkerJobs(
-  { client, equipmentRefetchClient }: WorkerJobClients,
+  client: DatabaseClient,
   collection: WorkerJobDependencies
 ): JobDefinition[] {
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
@@ -97,7 +84,6 @@ export function createWorkerJobs(
     fetchLowestListing,
     fetchLowestLevelListing,
     findItem,
-    fetchEquipment,
     readTargets,
     readTopFame,
     fetchFamePage,
@@ -140,17 +126,6 @@ export function createWorkerJobs(
     fetchLowestLevelListing,
     findItem
   )
-  const equipmentRefetchService = new EquipmentRefetchService(
-    new DatabaseEquipmentRefetchRepository(equipmentRefetchClient),
-    {
-      fetchEquipment,
-      readConcurrency,
-      parseBasic: parseCharacterBasic,
-      parseSets: parseCharacterSets,
-      report,
-      ...retry
-    }
-  )
 
   return [
     createJobRunCleanupJob(cleanupService),
@@ -167,7 +142,6 @@ export function createWorkerJobs(
     createEquipmentAdoptionPatchRefreshJob(equipmentAdoptionService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
-    createEquipmentRefetchJob(equipmentRefetchService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
     createLabCandidateWearCountJob(new DatabaseLabCandidateWearCountRepository(client))

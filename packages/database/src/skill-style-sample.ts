@@ -128,25 +128,3 @@ export async function readSkillStyleRefetchTargets(
     ORDER BY "style"."fetched_at" IS NULL DESC, "style"."fetched_at",
       "sample"."server_id", "sample"."character_id"`
 }
-
-// 도중에 끊겨도 다음 실행이 오래된 캐릭터부터 받도록, 기본 정보 이력이 없는 캐릭터를 먼저 그다음 마지막으로 받은 시각이 이른 순서로 읽는다.
-// 받은 시각은 가장 새 기본 정보 이력의 확인 시각이다. 상세 조회와 장비 다시 받기가 이 시각을 옮긴다.
-export async function readEquipmentRefetchTargets(
-  client: DatabaseClient,
-  maleCrusader: SkillStyleSampleJob,
-  { topCount }: { topCount: number }
-): Promise<SkillStyleSampleCharacter[]> {
-  return client.$queryRaw<SkillStyleSampleCharacter[]>`
-    SELECT "sample"."server_id" AS "serverId", "sample"."character_id" AS "characterId"
-    FROM (${activeSampleSql(maleCrusader, topCount)}) AS "sample"
-    LEFT JOIN LATERAL (
-      SELECT "basic"."last_seen_at"
-      FROM "character_basic_history" AS "basic"
-      WHERE "basic"."server_id" = "sample"."server_id"
-        AND "basic"."character_id" = "sample"."character_id"
-      ORDER BY "basic"."observed_at" DESC
-      LIMIT 1
-    ) AS "latest" ON true
-    ORDER BY "latest"."last_seen_at" IS NULL DESC, "latest"."last_seen_at",
-      "sample"."server_id", "sample"."character_id"`
-}

@@ -15,8 +15,6 @@ type NeopleDispatch = <Result>(
 function dispatchNeople(dispatch: NeopleDispatch): WorkerNeople {
   return {
     auction: (query) => dispatch((neople) => neople.auction(query)),
-    character: (identity, section, signal) =>
-      dispatch((neople) => neople.character(identity, section, signal)),
     characterBasic: (identity) => dispatch((neople) => neople.characterBasic(identity)),
     characterSkillStyle: (identity) => dispatch((neople) => neople.characterSkillStyle(identity)),
     characterTimeline: (identity, query) =>

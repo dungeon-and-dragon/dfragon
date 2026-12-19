@@ -341,7 +341,6 @@ export {
   recordCharacterSkillStyle
 } from './skill-style.js'
 export {
-  readEquipmentRefetchTargets,
   readSampleCharactersWithoutSkillStyle,
   readSkillStyleRefetchTargets
 } from './skill-style-sample.js'
