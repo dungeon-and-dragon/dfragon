@@ -138,8 +138,7 @@ export function createEquipmentRefetchJob(service: EquipmentRefetchService) {
   return defineJob({
     name: 'equipment-refetch',
     displayName: '상위 캐릭터 장비 다시 받기',
-    description: `1시간마다 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터 전체의 장착 장비, 아바타, 크리쳐, 서약을 다시 받아 저장해, 패치 뒤에도 바뀌는 장비를 갱신합니다. 전직, 명성은 장비 응답에 함께 오는 값으로 갱신하고, 점수는 다시 계산하지 않습니다. 장비를 받지 않았던 캐릭터를 먼저, 그다음 받은 지 오래된 캐릭터부터 받습니다.`,
-    schedule: '0 * * * *',
+    description: `수동으로 실행하면 전직별 명성 상위 ${PATCH_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터 전체의 장착 장비, 아바타, 크리쳐, 서약을 다시 받아 저장해, 패치 뒤에도 바뀌는 장비를 갱신합니다. 전직, 명성은 장비 응답에 함께 오는 값으로 갱신하고, 점수는 다시 계산하지 않습니다. 장비를 받지 않았던 캐릭터를 먼저, 그다음 받은 지 오래된 캐릭터부터 받습니다.`,
     argsSchema: z.strictObject({}),
     // 캐릭터당 4요청이라 약 6.4만 명(2026-12-03 운영 DB)은 약 26만 요청이다. 운영에서 같은 표본의 스킬 스타일 다시 받기가 약 5분 걸렸고(2026-12-03),
     // 요청이 네 배라 다른 수집과 요청을 나눠 써도 1시간 안에 끝난다(추정).
