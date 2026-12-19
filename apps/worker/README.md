@@ -25,7 +25,7 @@ worker 기능의 Service는 `service.ts`가 아니라 기존 use case 파일(예
 Neople 명성 검색으로 새 캐릭터를 찾아 같은 대기열에 넣는 job은 `src/application/character-collection/discovery.ts`, 명성 구간을 내려가는 규칙은 `src/domain/character-collection/fame-sweep.ts`, Neople adapter는 `src/infrastructure/neople/character-discovery.ts`에 있습니다.
 명성 갱신 job과 월말 비활성 캐릭터 재확인 job은 `src/application/character-activity/activity-jobs.ts`, 비활성 판정 기준은 `src/domain/character-activity/activity.ts`, 최근 활동을 읽는 Neople adapter는 `src/infrastructure/neople/character-activity.ts`에 있습니다.
 Worker 설정과 연결은 `src/runtime/collector-configuration.ts`, `src/runtime/character-collector.ts`에 있고, 시작 함수 `runCharacterCollector`는 `src/runtime/run-character-collector.ts`에 있습니다.
-Worker가 batch Neople key마다 요청을 나눠 보내는 코드는 `src/infrastructure/neople/batch-key-pool.ts`, worker 전체와 key별 요청 속도 제한, 타임라인 동기화 요청을 먼저 내보내는 우선순위는 `src/infrastructure/neople/request-priority.ts`에 있습니다.
+Worker의 Neople 요청 속도 제한과 동기화 요청 우선순위는 `src/infrastructure/neople/request-priority.ts`에 있습니다.
 요청 테이블의 타임라인 동기화 요청을 집어 처리하는 Service는 `src/application/timeline-sync/`, DB adapter는 `src/infrastructure/database/timeline-sync-request.ts`, 연결은 `src/runtime/timeline-sync.ts`에 있습니다.
 
 ## 입력
@@ -33,8 +33,9 @@ Worker가 batch Neople key마다 요청을 나눠 보내는 코드는 `src/infra
 | 입력 | 필수 | 내용 |
 | --- | --- | --- |
 | `CHARACTER_IMPORT_FILES` | 필수 | 캐릭터 목록 파일의 절대 경로. 여러 개면 쉼표로 잇습니다 |
-| `CHARACTER_COLLECTOR_REQUESTS_PER_SECOND` | 선택 | worker 전체의 초당 Neople 요청 수. key 하나는 이 값과 500 가운데 작은 값을 넘지 않습니다. 없으면 5입니다 |
-| `CHARACTER_COLLECTOR_CONCURRENCY` | 선택 | batch Neople key 하나의 동시 요청 수(1~1024). 없으면 1입니다 |
+| `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | 운영 Neople key 직접 입력 또는 key 파일의 절대 경로 |
+| `CHARACTER_COLLECTOR_REQUESTS_PER_SECOND` | 선택 | worker 전체의 초당 Neople 요청 수. 최대 100이며 없으면 5입니다 |
+| `CHARACTER_COLLECTOR_CONCURRENCY` | 선택 | worker 전체의 동시 Neople 요청 수(1~1024). 없으면 1입니다 |
 | `SCORE_LIBRARY_FILE` | 선택 | 점수 엔진 라이브러리(macOS `libdnfscore.dylib`, Linux `libdnfscore.so`)의 절대 경로. 없으면 점수 계산 job만 실패로 끝냅니다 |
 | `SCORE_CALCULATION_SCHEDULE` | 선택 | 점수 계산 job 일정(Asia/Seoul cron 식). 없으면 수요일 22:00입니다 |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 또는 `DB_PASSWORD_FILE` | 필수 | [API의 DB 입력](../api/README.md#db와-migration)과 같습니다 |
@@ -62,4 +63,5 @@ podman build --platform linux/amd64 --build-arg SOURCE_COMMIT="$(git rev-parse H
 이미지는 UID/GID `1000:1000`으로 실행하며 migration을 적용하지 않습니다.
 `SCORE_LIBRARY_FILE`은 이미지 안의 엔진 라이브러리를 가리킵니다.
 `DB_HOST`를 지정하고 비밀번호 입력을 둘 다 생략하면 `/run/secrets/db_password`를 읽습니다.
+Neople key 입력을 둘 다 생략하면 `/run/secrets/neople_api_key`를 읽습니다.
 실제 PostgreSQL을 붙인 검사는 [API 컨테이너 검사](../api/README.md#컨테이너-검사)가 API 이미지와 함께 실행합니다.
