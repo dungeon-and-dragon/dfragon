@@ -162,9 +162,6 @@ export { createDatabaseClient } from './client.js'
 export { readContentFirstClears } from './content-first-clear.js'
 export type { ContentFirstClear } from './content-first-clear.js'
 export {
-  analyzeContentClears,
-  countClearPopulationAdventures,
-  readClearPopulationJobs,
   readContentClearAdventureSizes,
   readContentClearCollectedAt,
   readContentClearFameBands,
@@ -229,18 +226,13 @@ export { readSkillLevelCaps, resetSkillLevelCap, setSkillLevelCap } from './skil
 export type { SkillLevelCap, SkillLevelCapChange } from './skill-level-cap.js'
 export type { ContentClearSetting, ContentClearSettingChange } from './content-clear-setting.js'
 export {
-  readContentClearOverviewSampleWeeks,
   readContentClearOverviewSamples,
-  readContentClearWeekSampleWeeks,
-  readContentClearWeekSamples,
-  recordContentClearOverviewSamples,
-  recordContentClearWeekSamples
+  readContentClearWeekSamples
 } from './content-clear-week-sample.js'
 export type {
   ClearContentWeek,
   ClearContentWeekSamples,
-  ClearOverviewWeekSamples,
-  StoredClearContentWeekSample
+  ClearOverviewWeekSamples
 } from './content-clear-week-sample.js'
 export type { DatabaseClient, DatabasePoolOptions } from './client.js'
 export { readDatabaseConfiguration } from './configuration.js'

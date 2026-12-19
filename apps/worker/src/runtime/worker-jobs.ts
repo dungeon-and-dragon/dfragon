@@ -1,12 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 import type { DatabaseClient } from '@dfragon/database'
 import {
-  createClearWeekSampleJob,
-  ClearWeekSampleService
-} from '#application/content-clears/index.js'
-import {
   DatabaseAuctionPriceRepository,
-  DatabaseClearStatsRepository,
   DatabaseItemDictionaryRepository
 } from '@dfragon/server-core/infrastructure/database/index.js'
 import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
@@ -110,10 +105,6 @@ export function createWorkerJobs(
     report
   } = collection
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
-  const weekSampleService = new ClearWeekSampleService(
-    new DatabaseClearStatsRepository(client),
-    clock.now
-  )
   const skillStyleService = new SkillStyleCollectionService(
     new DatabaseSkillStyleCollectionRepository(client),
     { fetchSkillStyle, readConcurrency, report, ...retry }
@@ -163,7 +154,6 @@ export function createWorkerJobs(
 
   return [
     createJobRunCleanupJob(cleanupService),
-    createClearWeekSampleJob(weekSampleService),
     createSkillStyleCollectionJob(skillStyleService),
     createSkillStyleRefetchJob(skillStyleService),
     createSkillChainBackfillJob(skillChainService),

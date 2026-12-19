@@ -337,8 +337,8 @@ export class ClearStatsService {
   private async readVersion(): Promise<ClearVersion> {
     const collectedAt = await this.repository.readCollectedAt()
     const settings = await this.repository.readSettings()
-    const contents = filterClearContents(CLEAR_CONTENTS, settings, 'shown')
-    const legions = filterClearContents(CLEAR_LEGIONS, settings, 'shown')
+    const contents = filterClearContents(CLEAR_CONTENTS, settings)
+    const legions = filterClearContents(CLEAR_LEGIONS, settings)
     const shownIds = [...contents, ...legions].map(({ id }) => id)
     const scoreBandMinPopulations = new Map(
       settings.map(({ contentId, scoreBandMinPopulation }) => [contentId, scoreBandMinPopulation])

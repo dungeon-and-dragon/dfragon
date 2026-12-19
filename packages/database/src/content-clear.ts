@@ -171,12 +171,6 @@ export async function recordLegionContentClears(
     WHERE "content_clears"."cleared_at" > EXCLUDED."cleared_at"`
 }
 
-// 새로 쌓인 주는 통계에 없어 planner가 그 주를 한 행으로 보고, 이전 주 EXISTS가 pkey 대신 주 index를 훑어 끝나지 않는다.
-// 수억 행 table이라 autoanalyze가 한참 뒤에 돌아, 마감한 주를 집계하기 전에 통계를 다시 모은다.
-export async function analyzeContentClears(client: DatabaseClient): Promise<void> {
-  await client.$executeRaw`ANALYZE "content_clears"`
-}
-
 // 마감한 주의 분모는 나중에 다시 저장해도 바뀌지 않는다.
 export async function recordContentClearPopulation(
   client: DatabaseClient,
@@ -209,41 +203,6 @@ export async function recordContentClearPopulation(
       "collected_at" = EXCLUDED."collected_at",
       "closed" = EXCLUDED."closed"
     WHERE NOT "content_clear_populations"."closed"`
-}
-
-export function readClearPopulationJobs(
-  client: DatabaseClient,
-  minMaxFame: number
-): Promise<ClearPopulationJob[]> {
-  return client.$queryRaw<ClearPopulationJob[]>`
-    SELECT
-      job_id AS "jobId",
-      job_grow_id AS "jobGrowId",
-      min(job_name) AS "jobName",
-      min(job_grow_name) AS "jobGrowName",
-      count(*)::int AS count
-    FROM characters
-    WHERE max_fame >= ${minMaxFame} AND ${awakenedSql}
-    GROUP BY job_id, job_grow_id`
-}
-
-// 클리어 모험단 분포와 같이 모험단 이름으로 센다.
-export async function countClearPopulationAdventures(
-  client: DatabaseClient,
-  minMaxFame: number
-): Promise<number> {
-  const [row] = await client.$queryRaw<{ count: number }[]>`
-    SELECT count(DISTINCT a.name)::int AS count
-    FROM adventures a
-    WHERE a.id IN (
-      SELECT adventure_id FROM characters WHERE max_fame >= ${minMaxFame} AND ${awakenedSql}
-    )`
-
-  if (row === undefined) {
-    return 0
-  }
-
-  return row.count
 }
 
 export type StoredClearPopulation = {

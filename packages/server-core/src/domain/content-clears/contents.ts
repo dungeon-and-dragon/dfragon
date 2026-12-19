@@ -142,16 +142,13 @@ export const CLEAR_CONTENTS: readonly ClearContent[] = [
   }
 ]
 
-export type ClearContentSwitch = 'collected' | 'shown'
-
 // 설정 행이 없는 컨텐츠는 켜진 것으로 본다.
 export function filterClearContents(
   contents: readonly ClearContent[],
-  settings: readonly ContentClearSetting[],
-  key: ClearContentSwitch
+  settings: readonly ContentClearSetting[]
 ): ClearContent[] {
   const turnedOff = new Set(
-    settings.filter((setting) => !setting[key]).map(({ contentId }) => contentId)
+    settings.filter((setting) => !setting.shown).map(({ contentId }) => contentId)
   )
 
   return contents.filter(({ id }) => !turnedOff.has(id))
