@@ -27,6 +27,7 @@ import type {
 } from '@dfragon/server-core/application/auction-prices/ports.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
 import {
+  parseCharacterBasic,
   parseCharacterSets,
   parseCharacterSkillStyle
 } from '@dfragon/server-core/infrastructure/neople/index.js'
@@ -52,8 +53,7 @@ import {
   DatabaseJobRunCleanupRepository,
   DatabaseLabCandidatePriceRepository,
   DatabaseLabCandidateWearCountRepository,
-  DatabaseLabItemRepository,
-  DatabaseScoreCalculationRepository
+  DatabaseLabItemRepository
 } from '#infrastructure/database/index.js'
 import type { SkillStyleCollectionPorts } from '#application/ranking-stats/ports.js'
 import {
@@ -80,12 +80,11 @@ import {
   JobRunCleanupService,
   createJobRunCleanupJob
 } from '#application/jobs/index.js'
-import type { FetchEquipment, ScoreCalculationPorts } from '#application/character-score/ports.js'
+import type { FetchEquipment } from '#application/equipment-refetch/ports.js'
 import type { CharacterActivityPorts } from '#application/character-activity/ports.js'
 import {
   CharacterActivityService,
-  createFameRefreshJob,
-  createInactiveRecheckJob
+  createFameRefreshJob
 } from '#application/character-activity/index.js'
 import type { CharacterDiscoveryPorts } from '#application/character-collection/ports.js'
 import {
@@ -93,12 +92,9 @@ import {
   createCharacterDiscoveryJob
 } from '#application/character-collection/index.js'
 import {
-  SCORE_CALCULATION_JOB_NAME,
-  ScoreCalculationService,
   createEquipmentRefetchJob,
-  EquipmentRefetchService,
-  createScoreCalculationJob
-} from '#application/character-score/index.js'
+  EquipmentRefetchService
+} from '#application/equipment-refetch/index.js'
 
 type ClockKey = 'now' | 'pause'
 
@@ -112,17 +108,16 @@ export type WorkerJobDependencies = Omit<ClearCollectionPorts, ClockKey> &
     fetchLowestLevelListing: FetchLowestLevelListing
     findItem: FindItem
     fetchEquipment: FetchEquipment
-    score: Omit<ScoreCalculationPorts, ClockKey> & { schedule?: string }
   }
 
 export type WorkerJobClients = {
   client: DatabaseClient
   activityClient: DatabaseClient
-  scoreClient: DatabaseClient
+  equipmentRefetchClient: DatabaseClient
 }
 
 export function createWorkerJobs(
-  { client, activityClient, scoreClient }: WorkerJobClients,
+  { client, activityClient, equipmentRefetchClient }: WorkerJobClients,
   collection: WorkerJobDependencies
 ): JobDefinition[] {
   const clock = { now: () => new Date(), pause: (ms: number) => setTimeout(ms) }
@@ -144,8 +139,6 @@ export function createWorkerJobs(
     readConcurrency,
     report
   } = collection
-  const { schedule: scoreSchedule, ...score } = collection.score
-
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
   const clearCollectionService = new ContentClearCollectionService(
     new DatabaseClearCollectionRepository(client),
@@ -202,18 +195,13 @@ export function createWorkerJobs(
     fetchLowestLevelListing,
     findItem
   )
-  const scoreRepository = new DatabaseScoreCalculationRepository(
-    scoreClient,
-    SCORE_CALCULATION_JOB_NAME
-  )
-  const scoreService = new ScoreCalculationService(scoreRepository, { ...score, ...retry })
   const equipmentRefetchService = new EquipmentRefetchService(
-    new DatabaseEquipmentRefetchRepository(scoreClient, scoreRepository),
+    new DatabaseEquipmentRefetchRepository(equipmentRefetchClient),
     {
       fetchEquipment,
       readConcurrency,
-      parseBasic: score.parseBasic,
-      parseSets: score.parseSets,
+      parseBasic: parseCharacterBasic,
+      parseSets: parseCharacterSets,
       report,
       ...retry
     }
@@ -230,7 +218,6 @@ export function createWorkerJobs(
     createSkillChainBackfillJob(skillChainService),
     createCharacterDiscoveryJob(discoveryService),
     createFameRefreshJob(activityService),
-    createInactiveRecheckJob(activityService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),
@@ -240,7 +227,6 @@ export function createWorkerJobs(
     createEquipmentAdoptionPatchRefreshJob(equipmentAdoptionService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
-    createScoreCalculationJob(scoreService, scoreSchedule),
     createEquipmentRefetchJob(equipmentRefetchService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),

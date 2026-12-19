@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import {
   countClearPopulation,
   createDatabaseClient,
-  readClearPopulation,
   readClearPopulationJobs,
   readClearPopulationPage,
   readContentClearAdventureSizes,
@@ -181,33 +180,16 @@ try {
   ]) {
     await recordCharacterBasic(client, character)
   }
-  const populationCharacter = (serverId, characterId, maxFame) => ({
-    serverId,
-    characterId,
-    maxFame,
-    jobId: 'synthetic-clear-job',
-    jobGrowId: 'synthetic-clear-grow',
-    jobName: '합성직업',
-    jobGrowName: '眞 합성전직'
+  const allEligible = { minMaxFame: collectionMinFame, activity: 'include-inactive' }
+  const eligible = await readClearPopulationPage(client, allEligible, {
+    after: undefined,
+    skip: 0,
+    limit: 1000
   })
-  const characters = await readClearPopulation(client, collectionMinFame)
-  assert.deepEqual(characters.slice(0, 5), [
-    populationCharacter('cain', 'clear-dropped', 900002),
-    populationCharacter('cain', 'clear-top', 900001),
-    populationCharacter('cain', 'clear-tie', 900000),
-    populationCharacter('cain', 'clear-tie-2', 900000),
-    populationCharacter('siroco', 'clear-tie', 900000)
-  ])
-  assert.deepEqual(
-    characters.filter(({ characterId }) => characterId.startsWith('clear-')).at(-1),
-    populationCharacter('cain', 'clear-floor', collectionMinFame)
-  )
-  assert.ok(characters.every(({ maxFame }) => maxFame >= collectionMinFame))
-  assert.ok(
-    !characters.some(({ characterId }) =>
-      ['clear-below-floor', 'clear-no-fame'].includes(characterId)
-    )
-  )
+  const ids = eligible.map(({ characterId }) => characterId)
+  assert.ok(ids.includes('clear-floor'))
+  assert.ok(!ids.includes('clear-below-floor'))
+  assert.ok(!ids.includes('clear-no-fame'))
 
   // 나눠 읽을 때는 최고 명성과 상관없이 서버, 캐릭터 순이고, 읽은 캐릭터 다음부터나 건너뛴 수 다음부터 잇는다.
   const selection = { minMaxFame: 900000, activity: 'include-inactive' }
@@ -251,16 +233,20 @@ try {
   assert.deepEqual(await syntheticJobs(900001), [syntheticJob(2)])
 
   // 예전 상한 10만 명을 넘는 수집 대상도 모두 읽는다.
+  const previousCount = await countClearPopulation(client, allEligible)
   const bulkCharacters = 100001
   await client.$executeRaw`
     INSERT INTO characters (server_id, character_id, character_name, adventure_id, max_fame, job_grow_name)
     SELECT 'cain', 'clear-bulk-' || n, '합성대량' || n, adventure_id, ${collectionMinFame} + n, '眞 합성전직'
     FROM generate_series(1, ${bulkCharacters}) AS n
     CROSS JOIN (SELECT adventure_id FROM characters WHERE character_id = 'clear-top') adventure`
+  const bulkPage = await readClearPopulationPage(client, allEligible, {
+    after: undefined,
+    skip: 0,
+    limit: previousCount + bulkCharacters
+  })
   assert.equal(
-    (await readClearPopulation(client, collectionMinFame)).filter(({ characterId }) =>
-      characterId.startsWith('clear-bulk-')
-    ).length,
+    bulkPage.filter(({ characterId }) => characterId.startsWith('clear-bulk-')).length,
     bulkCharacters
   )
   await client.$executeRaw`DELETE FROM characters WHERE character_id LIKE 'clear-bulk-%'`

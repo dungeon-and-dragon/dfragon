@@ -31,26 +31,6 @@ export function readFameRefreshTargets(
     LIMIT ${limit}`
 }
 
-export function countInactiveCharacters(client: DatabaseClient): Promise<number> {
-  return client.character.count({ where: { inactiveSince: { not: null } } })
-}
-
-export function readInactiveCharacters(
-  client: DatabaseClient,
-  after: CollectedCharacter | null,
-  limit: number
-): Promise<CollectedCharacter[]> {
-  const { serverId, characterId } = after ?? FIRST_KEY
-
-  return client.$queryRaw<CollectedCharacter[]>`
-    SELECT server_id AS "serverId", character_id AS "characterId"
-    FROM characters
-    WHERE inactive_since IS NOT NULL
-      AND (server_id, character_id) > (${serverId}, ${characterId})
-    ORDER BY server_id, character_id
-    LIMIT ${limit}`
-}
-
 export type CharacterActivityInput = CollectedCharacter & {
   lastActiveAt: Date
 }

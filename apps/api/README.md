@@ -55,7 +55,7 @@ Repository와 port를 쓰지 않는 경로(`health`, `version`)는 Controller만
 여러 기능이 함께 쓰는 코드는 `src/presentation/http/disconnected-request.ts`처럼 그 계층 폴더 바로 아래에 둡니다.
 여러 기능이 함께 쓰는 실패는 `packages/server-core/src/domain/character-failure.ts`처럼 종류만 두고, 응답 표는 `src/presentation/http/character-failures.ts`처럼 둡니다.
 API, 운영 app, worker가 함께 쓰는 access log, 404와 실패 응답, 공통 header, 공통 middleware 등록과 server 시작, 종료는 [`@dfragon/http-server`](../../packages/http-server/README.md)에 있습니다.
-API와 캐릭터 수집 worker가 함께 쓰는 캐릭터 상세, 공용 아이템, 점수 엔진, 타임라인, 클리어 통계 코드는 [`@dfragon/server-core`](../../packages/server-core/README.md)에 있습니다.
+API의 점수 엔진과 API, 캐릭터 수집 worker가 함께 쓰는 캐릭터 상세, 공용 아이템, 타임라인, 클리어 통계 코드는 [`@dfragon/server-core`](../../packages/server-core/README.md)에 있습니다.
 오류 chain 정제는 `@dfragon/lib/error-chain`, 빌드 정보 읽기는 `src/infrastructure/build-info.ts`, 버전 route는 `src/presentation/http/version/controller.ts`에 있습니다.
 
 ## 준비할 입력

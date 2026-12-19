@@ -188,7 +188,7 @@ test('장비 채택률 날짜 저장 job은 시각을 주지 않으면 조건 �
   assert.deepEqual(sectionOptions, [{ observedBefore: undefined }])
 })
 
-test('패치 뒤 장비 채택률 갱신 job은 매시 30분에 패치 뒤 점수를 계산한 표본으로 세어 패치 날짜의 값을 바꾼다', async () => {
+test('패치 뒤 장비 채택률 갱신 job은 매시 30분에 패치 뒤 상세나 장비를 다시 받은 표본으로 패치 날짜의 값을 바꾼다', async () => {
   const { store, sampleOptions, sectionOptions, replaced } = memoryStore({
     sections: new Map([['a', sectionsOf()]])
   })
