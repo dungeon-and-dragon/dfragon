@@ -15,8 +15,9 @@ export function createLabCandidatePriceJob(
     name: 'lab-candidate-price-refresh',
     displayName: '실험실 후보 경매장 가격 받기',
     description:
-      '실험실에 아직 고르지 않은 후보 이름마다 1시간마다 경매장에서 최저가를 받아 저장하고, 180일이 지난 가격 이력을 지웁니다. 조회가 실패하면 이미 저장한 가격은 그대로 둡니다.',
-    schedule: '0 * * * *',
+      '매일 14:10에 실험실에 아직 고르지 않은 후보 이름마다 경매장에서 최저가를 받아 저장하고, 180일이 지난 가격 이력을 지웁니다. 조회가 실패하면 이미 저장한 가격은 그대로 둡니다.',
+    schedule: '10 14 * * *',
+    catchup: false,
     argsSchema: z.object({}),
     delayMinutes: 30,
     neopleApi: NEOPLE_APIS.auction,

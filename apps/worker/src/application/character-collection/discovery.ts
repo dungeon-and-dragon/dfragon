@@ -1,10 +1,13 @@
 import { z } from 'zod'
 import { fameWindowBelow, nextMaxFame } from '#domain/character-collection/index.js'
-import { defineJob, NEOPLE_APIS } from '#application/jobs/index.js'
+import {
+  defineJob,
+  NEOPLE_APIS,
+  NeopleGroupRetryExhausted,
+  UNAVAILABLE_RETRY_DELAYS_MS
+} from '#application/jobs/index.js'
 import type { CharacterDiscoveryPorts, FameSearchTarget } from './ports.js'
 import type { CollectionRepository } from './repository.js'
-
-export const UNAVAILABLE_PAUSE_MS = 60_000
 
 // 서버 8개와 1차 전직 71개의 조합 568개마다 최고 명성 136,927에서 0까지 구간 69개를 부르면 빈 구간만 약 3.9만 요청이다(2026-11-18 실제 응답).
 // key 하나의 기본 속도(초당 5건)로 약 2시간 10분이고, 다른 수집과 Neople 요청을 나눠 보내므로 두 배 넘게 둔다.
@@ -41,7 +44,10 @@ export class CharacterDiscoveryService {
 
     while (done < targets.length) {
       const group = targets.slice(done, done + readConcurrency())
-      const sweeps = await Promise.all(group.map((target) => this.sweepTarget(target, topFame)))
+      const controller = new AbortController()
+      const sweeps = await Promise.all(
+        group.map((target) => this.sweepTarget(target, topFame, controller.signal))
+      ).finally(() => controller.abort())
 
       for (const sweep of sweeps) {
         counts.listed += sweep.listed
@@ -58,19 +64,33 @@ export class CharacterDiscoveryService {
     return { targets: targets.length, ...counts }
   }
 
-  private async sweepTarget(target: FameSearchTarget, topFame: number): Promise<TargetSweep> {
+  private async sweepTarget(
+    target: FameSearchTarget,
+    topFame: number,
+    signal: AbortSignal
+  ): Promise<TargetSweep> {
     const { fetchFamePage, pause, report } = this.ports
     let listed = 0
     let maxFame: number | undefined = topFame
+    let retries = 0
 
     while (maxFame !== undefined) {
+      signal.throwIfAborted()
       const window = fameWindowBelow(maxFame)
       const page = await fetchFamePage(target, window)
+      signal.throwIfAborted()
 
       // 한도 초과, 점검, timeout은 이 조합의 문제가 아니라 쉬었다가 같은 구간을 다시 부른다.
       if (page.status === 'unavailable') {
         report('CHARACTER_DISCOVERY_NEOPLE_UNAVAILABLE', { ...target, maxFame })
-        await pause(UNAVAILABLE_PAUSE_MS)
+        const delay = UNAVAILABLE_RETRY_DELAYS_MS[retries]
+
+        if (delay === undefined) {
+          throw new NeopleGroupRetryExhausted()
+        }
+
+        retries++
+        await pause(delay)
         continue
       }
 
@@ -80,6 +100,7 @@ export class CharacterDiscoveryService {
         return { listed, skipped: true }
       }
 
+      retries = 0
       const { characters } = page
 
       if (characters.length > 0) {

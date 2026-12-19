@@ -12,6 +12,7 @@ import type {
   ContentClearCollectionProgress,
   ContentClearInput,
   ContentClearSetting,
+  JobRunOutcome,
   StoredClearPopulation,
   TimelineCharacter
 } from '@dfragon/database'
@@ -48,6 +49,7 @@ import { UNAVAILABLE_PAUSE_MS } from '../src/application/content-clears/populati
 import { ClearRecordBackfillService } from '../src/application/content-clears/record-backfill.js'
 import { CLEAR_CONTENTS } from '@dfragon/server-core/domain/content-clears/index.js'
 import type { JobRepository } from '../src/application/jobs/repository.js'
+import { JobRunService } from '../src/application/jobs/run.js'
 import { JobSchedulerService } from '../src/application/jobs/scheduler.js'
 import { formatResetDate, startOfResetWeek } from '@dfragon/server-core/domain/seoul-time.js'
 
@@ -1024,39 +1026,107 @@ test('묶음의 다른 캐릭터는 받았는데 한 캐릭터만 unavailable이
   assert.equal(state.progress, undefined)
 })
 
-test('묶음 전체가 unavailable이면 몇 번이 이어져도 건너뛰지 않고 진행 위치를 그대로 둔 채 같은 묶음을 다시 받는다', async () => {
-  const outageAttempts = 5
-  const memory = memoryClearStore([character('a'), character('b')], closedPastWeeks())
-  const progressDuringOutage: (number | undefined)[] = []
-  const { neople } = fakeNeople(
-    { a: [michaelaHard('2026-11-07 21:15')], b: [michaelaHard('2026-11-08 21:15')] },
-    ({ characterId }, previous) => {
-      const attempts = previous.filter((request) => request.characterId === characterId).length
-      if (attempts >= outageAttempts) {
-        return undefined
+test('전체 묶음이 네 번 연속 unavailable이면 클리어 수집 job이 실패하고, 다음 실행은 남은 묶음부터 받는다', async () => {
+  const ids = ['a', 'b', 'c', 'd']
+  const { state, store } = memoryClearStore(
+    ids.map((id) => character(id)),
+    closedPastWeeks()
+  )
+  const { neople, requests } = fakeNeople(
+    Object.fromEntries(ids.map((id) => [id, [michaelaHard('2026-11-07 21:15')]])),
+    ({ characterId }, previous) =>
+      (characterId === 'c' || characterId === 'd') &&
+      previous.filter((request) => request.characterId === characterId).length < 4
+        ? new NeopleRequestFailure('unavailable')
+        : undefined
+  )
+  const pauses: number[] = []
+  const unavailableReports: Readonly<Record<string, string | number>>[] = []
+  const createFetchTimeline = createNeopleClearTimeline(neople)
+  const job = createContentClearCollectionJob(
+    new ContentClearCollectionService(store, {
+      createFetchTimeline,
+      readConcurrency: () => 2,
+      now: () => COLLECTED_AT,
+      pause: async (ms) => {
+        pauses.push(ms)
+      },
+      report: (code, details) => {
+        if (code === 'CONTENT_CLEAR_NEOPLE_UNAVAILABLE') {
+          unavailableReports.push(details)
+        }
       }
-      progressDuringOutage.push(memory.state.progress?.done)
+    })
+  )
+  const outcomes: JobRunOutcome[] = []
+  const unused = async () => {
+    throw new Error('not used')
+  }
+  const jobStore: JobRepository = {
+    registerJobs: unused,
+    interruptRunningRuns: unused,
+    isPaused: unused,
+    readLastScheduledSuccess: unused,
+    startRun: unused,
+    claimRequestedRun: unused,
+    recordProgress: async () => {},
+    finishRun: async (_id, outcome) => {
+      outcomes.push(outcome)
+    },
+    recordNextRun: unused,
+    recordWorkerSeen: unused
+  }
 
-      return new NeopleRequestFailure('unavailable')
-    }
+  await new JobRunService(jobStore, () => {}).execute(job, { id: 1, trigger: 'schedule', args: {} })
+
+  const [outcome] = outcomes
+  assert.equal(outcome?.status, 'failed')
+  assert.deepEqual(outcome.progress, { done: 2, total: 4 })
+  assert.deepEqual(
+    outcome.error.map(({ code }) => code),
+    ['NEOPLE_GROUP_RETRY_EXHAUSTED']
+  )
+  assert.deepEqual(state.progress, { startedAt: COLLECTED_AT, done: 2 })
+  assert.deepEqual(pauses, [60_000, 120_000, 240_000])
+  assert.deepEqual(
+    unavailableReports,
+    [1, 1, 1, 0].map((paused) => ({
+      done: 2,
+      characters: 2,
+      unavailable: 2,
+      paused,
+      reasons: 'unavailable=2'
+    }))
+  )
+  assert.deepEqual(
+    requests.map(({ characterId }) => characterId),
+    ['a', 'b', 'c', 'd', 'c', 'd', 'c', 'd', 'c', 'd']
+  )
+  assert.deepEqual(
+    storedClears(state).map((clear) => clear.split('/').slice(0, 2).join('/')),
+    ['michaela-hard/a', 'michaela-hard/b']
   )
 
-  const { summary, pauses } = collectGroup(memory.store, neople, 2)
+  const resumed = collectGroup(store, neople, 2)
 
-  assert.deepEqual(await summary, {
+  assert.deepEqual(await resumed.summary, {
     startedAt: COLLECTED_AT.toISOString(),
-    characters: 2,
-    requests: 12,
+    characters: 4,
+    requests: 2,
     clears: 2,
     records: 2,
     skipped: 0
   })
-  assert.deepEqual(pauses, Array(outageAttempts).fill(UNAVAILABLE_PAUSE_MS))
-  assert.deepEqual(progressDuringOutage, Array(outageAttempts * 2).fill(0))
+  assert.deepEqual(resumed.pauses, [])
   assert.deepEqual(
-    storedClears(memory.state).map((clear) => clear.split('/').slice(0, 2).join('/')),
-    ['michaela-hard/a', 'michaela-hard/b']
+    requests.slice(10).map(({ characterId }) => characterId),
+    ['c', 'd']
   )
+  assert.deepEqual(
+    storedClears(state).map((clear) => clear.split('/').slice(0, 2).join('/')),
+    ids.map((id) => `michaela-hard/${id}`)
+  )
+  assert.equal(state.progress, undefined)
 })
 
 test('두 번 연속 unavailable이던 캐릭터가 세 번째에 받아지면 건너뛰지 않고 저장한다', async () => {
@@ -1467,7 +1537,7 @@ test('실행 중에 key를 더하거나 끄면 다음 묶음부터 묶음 크기
   assert.deepEqual(keysOf(['c6', 'c7', 'c8', 'c9']), ['synthetic-key-2'])
 })
 
-test('켜진 key가 없으면 Neople을 부르지 않고 no-key로 남긴 뒤 1분 쉬고, key가 켜지면 이어서 받는다', async () => {
+test('켜진 key가 없으면 Neople을 부르지 않고 1분, 2분 기다린 뒤 key가 켜지면 이어서 받는다', async () => {
   const { store } = memoryClearStore(syntheticPopulation(3), closedPastWeeks())
   const { keys, pool, requests } = fakeBatchKeys([], 2)
   await pool.refresh()
@@ -1486,7 +1556,7 @@ test('켜진 key가 없으면 Neople을 부르지 않고 no-key로 남긴 뒤 1�
 
   assert.equal((await summary).skipped, 0)
   assert.deepEqual(requestsBeforeKey, [0, 0])
-  assert.deepEqual(pauses, [UNAVAILABLE_PAUSE_MS, UNAVAILABLE_PAUSE_MS])
+  assert.deepEqual(pauses, [60_000, 120_000])
   assert.deepEqual(
     reports.filter(([code]) => code === 'CONTENT_CLEAR_NEOPLE_UNAVAILABLE'),
     Array(2).fill([

@@ -1,6 +1,20 @@
 const UNAVAILABLE_SKIP_ATTEMPTS = 3
 
 export const UNAVAILABLE_PAUSE_MS = 60_000
+export const UNAVAILABLE_RETRY_DELAYS_MS = [
+  UNAVAILABLE_PAUSE_MS,
+  2 * UNAVAILABLE_PAUSE_MS,
+  4 * UNAVAILABLE_PAUSE_MS
+] as const
+
+export class NeopleGroupRetryExhausted extends Error {
+  readonly code = 'NEOPLE_GROUP_RETRY_EXHAUSTED'
+
+  constructor() {
+    super('Neople group retry limit reached')
+    this.name = 'NeopleGroupRetryExhausted'
+  }
+}
 
 export type UnavailableAttempt<Result> = {
   attempted: number
@@ -14,10 +28,6 @@ export type GroupRetry<Result> = {
   onUnavailable: (attempt: UnavailableAttempt<Result>) => void
 }
 
-/**
- * 묶음 전체가 unavailable이면 Neople 점검, 장애로 보고 쉬었다가 묶음을 다시 받으며 횟수를 세지 않는다.
- * 일부만 unavailable이면 쉬지 않고 그 대상만 다시 받고, 세 번 연속 unavailable인 대상은 unavailable 결과로 돌려준다.
- */
 export async function fetchGroupWithRetry<Target, Result>(
   group: readonly Target[],
   fetchGroup: (targets: readonly Target[]) => Promise<readonly Result[]>,
@@ -26,6 +36,7 @@ export async function fetchGroupWithRetry<Target, Result>(
   const results = new Map<number, Result>()
   const attempts = new Map<number, number>()
   let pending = group.map((_, index) => index)
+  let groupFailures = 0
 
   while (pending.length > 0) {
     const fetched = await fetchGroup(pending.map((index) => group[index]!))
@@ -44,8 +55,15 @@ export async function fetchGroupWithRetry<Target, Result>(
     const attempt = { attempted: pending.length, unavailable: unavailableResults }
 
     if (unavailable.length === group.length) {
-      onUnavailable({ ...attempt, paused: true })
-      await pause(UNAVAILABLE_PAUSE_MS)
+      const delay = UNAVAILABLE_RETRY_DELAYS_MS[groupFailures]
+      onUnavailable({ ...attempt, paused: delay !== undefined })
+
+      if (delay === undefined) {
+        throw new NeopleGroupRetryExhausted()
+      }
+
+      groupFailures++
+      await pause(delay)
       continue
     }
 
