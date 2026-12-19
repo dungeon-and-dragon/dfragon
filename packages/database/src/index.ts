@@ -140,13 +140,10 @@ export type {
   CharacterSetsInput
 } from './character-sets.js'
 export {
-  countFameRefreshTargets,
-  readFameRefreshTargets,
   recordCharacterActive,
-  recordCharacterInactive,
   recordCharactersActive
 } from './character-activity.js'
-export type { CharacterActivityInput, FameRefreshTarget } from './character-activity.js'
+export type { CharacterActivityInput } from './character-activity.js'
 export {
   enqueueCollectedCharacters,
   readCollectionSummary,

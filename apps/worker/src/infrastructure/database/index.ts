@@ -12,10 +12,6 @@ export { DatabaseEquipmentRefetchRepository, EQUIPMENT_REFETCH_POOL } from './eq
 export { DatabaseSkillAdoptionHistorySnapshotRepository } from './skill-adoption-history-snapshot.js'
 export { DatabaseJobRunCleanupRepository } from './job-run-cleanup.js'
 export { DatabaseAcquisitionItemRepository } from './item-dictionary.js'
-export {
-  CHARACTER_ACTIVITY_POOL,
-  DatabaseCharacterActivityRepository
-} from './character-activity.js'
 export { DatabaseTimelineSyncRequestRepository } from './timeline-sync-request.js'
 export { DatabaseLabItemRepository } from './lab-items.js'
 export {

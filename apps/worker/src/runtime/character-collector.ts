@@ -9,7 +9,6 @@ import {
   createNeopleSkillStyle,
   createNeopleFameSearch,
   createNeopleCharacterBasic,
-  createNeopleLatestActivity,
   pacePrioritizedNeopleRequests
 } from '#infrastructure/neople/index.js'
 import {
@@ -21,7 +20,6 @@ import {
 import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
 import {
-  CHARACTER_ACTIVITY_POOL,
   DatabaseCollectionRepository,
   DatabaseJobRepository,
   EQUIPMENT_REFETCH_POOL
@@ -76,12 +74,11 @@ export async function startCharacterCollector(
 
   const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
-  const activityClient = createDatabaseClient(configuration.database, CHARACTER_ACTIVITY_POOL)
   const equipmentRefetchClient = createDatabaseClient(
     configuration.database,
     EQUIPMENT_REFETCH_POOL
   )
-  const clients = { client, activityClient, equipmentRefetchClient }
+  const clients = { client, equipmentRefetchClient }
   const jobs = createWorkerJobs(clients, {
     isKeyUnavailable,
     createFetchTimeline: createNeopleClearTimeline(neople),
@@ -93,8 +90,6 @@ export async function startCharacterCollector(
     fetchLowestLevelListing: createNeopleLowestLevelListing(neople),
     findItem: createNeopleItemSearch(neople),
     ...createNeopleFameSearch(neople),
-    fetchLatestActivity: createNeopleLatestActivity(neople),
-    fetchBasic,
     readConcurrency,
     report
   })
