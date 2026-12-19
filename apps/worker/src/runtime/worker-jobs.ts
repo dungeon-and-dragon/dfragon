@@ -84,8 +84,7 @@ import type { FetchEquipment } from '#application/equipment-refetch/ports.js'
 import type { CharacterActivityPorts } from '#application/character-activity/ports.js'
 import {
   CharacterActivityService,
-  createFameRefreshJob,
-  createInactiveRecheckJob
+  createFameRefreshJob
 } from '#application/character-activity/index.js'
 import type { CharacterDiscoveryPorts } from '#application/character-collection/ports.js'
 import {
@@ -219,7 +218,6 @@ export function createWorkerJobs(
     createSkillChainBackfillJob(skillChainService),
     createCharacterDiscoveryJob(discoveryService),
     createFameRefreshJob(activityService),
-    createInactiveRecheckJob(activityService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),

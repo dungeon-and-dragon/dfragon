@@ -141,9 +141,7 @@ export type {
 } from './character-sets.js'
 export {
   countFameRefreshTargets,
-  countInactiveCharacters,
   readFameRefreshTargets,
-  readInactiveCharacters,
   recordCharacterActive,
   recordCharacterInactive,
   recordCharactersActive
