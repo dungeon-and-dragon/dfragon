@@ -2,10 +2,18 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import test, { type TestContext } from 'node:test'
-import type { CharacterBasicInput, CharacterScoreInput, LabItemPriceRow } from '@dfragon/database'
+import type {
+  CharacterBasicInput,
+  CharacterHistoryInput,
+  CharacterScoreInput,
+  LabItemPriceRow,
+  StoredCharacterHistorySnapshot
+} from '@dfragon/database'
 import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
+import { toSectionBodies } from '@dfragon/server-core/domain/character-history/index.js'
+import { parseCharacterBasic } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
 import {
   ScoreEngineOverloadedError,
@@ -34,6 +42,7 @@ import { TEST_ENCHANT_CARDS } from './fixtures/enchant-cards.js'
 import type { FindGameItem } from '../src/application/lab-items/ports.js'
 import { equipmentSimulationFailureResponse } from '../src/presentation/http/equipment-simulation/failures.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
+import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 
 type FixtureName = 'dealer-blade' | 'buffer-muse'
 type Item = Record<string, unknown>
@@ -5072,8 +5081,61 @@ test('경매 보주는 현재 목걸이 카드의 명성을 이력으로 확정�
   assert.deepEqual(comparison.results[0].fame, { baseline: WORN_FAME, simulated: WORN_FAME + 91 })
 })
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+
+  return { promise, resolve }
+}
+
+function orbSnapshot(history: CharacterHistoryInput): StoredCharacterHistorySnapshot {
+  const { basic, observedAt, score, sections } = history
+  const storedScore = score === null ? null : { ...score, observedAt }
+
+  return {
+    basic: { ...basic, observedAt, lastSeenAt: observedAt },
+    observedAt,
+    score: storedScore,
+    sections
+  }
+}
+
+function savedOrbSnapshot(payloads: CharacterPayloads): StoredCharacterHistorySnapshot {
+  const parsed = parseCharacterBasic({
+    ...payloads.basic,
+    serverId: 'siroco',
+    adventureName: '합성모험단'
+  })
+  assert.ok(parsed)
+  const { serverId, characterId, ...basic } = parsed
+
+  return orbSnapshot({
+    serverId,
+    characterId,
+    basic,
+    observedAt: new Date('2026-11-13T00:00:00Z'),
+    score: null,
+    sections: toSectionBodies(payloads)
+  })
+}
+
+function postOrbBatch(origin: string, characters: unknown[], refresh = false) {
+  const query = new URLSearchParams({ content: 'diregie' })
+  if (refresh) {
+    query.set('refresh', 'true')
+  }
+
+  return fetch(new URL(`/characters/auction-orbs?${query}`, origin), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(characters)
+  })
+}
+
 test('경매 보주 단건과 일괄 비교는 정확한 점수와 구분해 교체 전후 근사값과 계산 방식을 보낸다', async (t) => {
-  const { details, path } = fixture('dealer-blade', undefined, {
+  const { details, path, payloads, fetches } = fixture('dealer-blade', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD
   })
   const engine = scoring(({ calculator, input }) => {
@@ -5098,7 +5160,22 @@ test('경매 보주 단건과 일괄 비교는 정확한 점수와 구분해 교
       }
     }
   })
-  const origin = await listen(t, { details, labItems: orbLab('dealer'), ...engine.options })
+  const stored = savedOrbSnapshot(payloads)
+  const lastSeenAt = new Date('2026-11-14T00:00:00Z')
+  const origin = await listen(t, {
+    details,
+    labItems: orbLab('dealer'),
+    characterHistory: {
+      ...emptyCharacterHistoryRepository,
+      readSnapshot: async () => ({ ...stored, basic: { ...stored.basic, lastSeenAt } })
+    },
+    ...engine.options
+  })
+  const character = { serverId: 'siroco', characterId: path.split('/').at(-1) }
+  const batch = await postOrbBatch(origin, [character])
+  assert.equal(batch.status, 200)
+  const { comparisons } = await batch.json()
+  assert.equal(fetches(), 0)
   const single = await fetch(origin + path + '/auction-orbs?content=diregie')
   assert.equal(single.status, 200)
   const comparison = await single.json()
@@ -5108,14 +5185,9 @@ test('경매 보주 단건과 일괄 비교는 정확한 점수와 구분해 교
     baselineApproximate: { value: 1741, source: 'slot_contributions' },
     simulatedApproximate: { value: 1802, source: 'legacy_fusion_policy_a' }
   })
-  const character = { serverId: 'siroco', characterId: path.split('/').at(-1) }
-  const batch = await fetch(origin + '/characters/auction-orbs?content=diregie', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify([character])
-  })
-  assert.equal(batch.status, 200)
-  assert.deepEqual(await batch.json(), { comparisons: [{ ...character, comparison }] })
+  assert.deepEqual(comparisons, [
+    { ...character, comparison: { ...comparison, fetchedAt: lastSeenAt.toISOString() } }
+  ])
 })
 
 test('경매 보주는 효과가 같은 카드가 여러 개여도 연결한 카드의 최저가만 돌려준다', async (t) => {
@@ -5159,46 +5231,44 @@ test('경매 보주는 효과가 같은 카드가 여러 개여도 연결한 카
   )
 })
 
-test('경매 보주 일괄 비교는 조회 실패와 시간 초과가 있어도 나머지 캐릭터의 결과를 반환한다', {
+test('경매 보주 일괄 비교는 이력 조회 실패, 누락, 시간 초과가 있어도 나머지 결과를 반환한다', {
   timeout: 5000
 }, async (t) => {
-  const { details, path, fetches } = fixture('dealer-blade', undefined, {
+  const { details, path, payloads, fetches } = fixture('dealer-blade', undefined, {
     'lab-jacket-card': LAB_JACKET_CARD
   })
   const timeout = AbortSignal.timeout.bind(AbortSignal)
   t.mock.method(AbortSignal, 'timeout', (ms: number) => timeout(ms === 10_000 ? 500 : ms))
-  const labItems = orbLab('dealer')
+  const stored = savedOrbSnapshot(payloads)
+  const { avatar: _avatar, ...partialSections } = stored.sections
+  const slowSnapshot = deferred<null>()
+  t.after(() => slowSnapshot.resolve(null))
   const origin = await listen(t, {
-    details: {
-      ...details,
-      fetchDetails: async (...args) => {
-        if (args[0].characterId === 'missing') {
-          throw new Error('조회 실패')
+    details,
+    characterHistory: {
+      ...emptyCharacterHistoryRepository,
+      readSnapshot: async ({ characterId }) => {
+        switch (characterId) {
+          case 'missing':
+            return null
+          case 'error':
+            throw new Error('조회 실패')
+          case 'incomplete':
+            return { ...stored, sections: partialSections }
+          case 'slow':
+            return slowSnapshot.promise
+          default:
+            return stored
         }
-
-        if (args[0].characterId === 'slow') {
-          const signal = args[1]
-
-          return new Promise<never>((_, reject) => {
-            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-          })
-        }
-
-        return details.fetchDetails(...args)
       }
     },
-    labItems,
+    labItems: orbLab('dealer'),
     ...scoring().options
   })
   const character = { serverId: 'siroco', characterId: path.split('/').at(-1) }
-  const missing = { serverId: 'siroco', characterId: 'missing' }
-  const slow = { serverId: 'siroco', characterId: 'slow' }
-  const post = (characters: unknown[]) =>
-    fetch(origin + '/characters/auction-orbs?content=diregie', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(characters)
-    })
+  const [missing, incomplete, error, slow] = ['missing', 'incomplete', 'error', 'slow'].map(
+    (characterId) => ({ serverId: character.serverId, characterId })
+  )
   const oversized = Array.from({ length: 7 }, (_, index) => ({
     ...character,
     characterId: String(index)
@@ -5209,20 +5279,120 @@ test('경매 보주 일괄 비교는 조회 실패와 시간 초과가 있어도
     [character, character],
     [character, { ...missing, serverId: 'invalid' }]
   ]) {
-    assert.equal((await post(invalid)).status, 400)
+    assert.equal((await postOrbBatch(origin, invalid)).status, 400)
   }
-  assert.equal(fetches(), 0)
-  const response = await post([missing, character, slow])
+
+  const response = await postOrbBatch(origin, [missing, character, incomplete, error, slow])
   assert.equal(response.status, 200)
   const { comparisons } = await response.json()
-  assert.equal(fetches(), 1)
+  assert.equal(fetches(), 0)
   const single = await fetch(origin + path + '/auction-orbs?content=diregie')
   assert.equal(single.status, 200)
   assert.deepEqual(comparisons, [
     { ...missing, comparison: null },
-    { ...character, comparison: await single.json() },
+    {
+      ...character,
+      comparison: { ...(await single.json()), fetchedAt: stored.observedAt.toISOString() }
+    },
+    { ...incomplete, comparison: null },
+    { ...error, comparison: null },
     { ...slow, comparison: null }
   ])
+})
+
+test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교하고 다음 조회에서 이력을 읽는다', {
+  timeout: 5000
+}, async (t) => {
+  const newEnchant = { status: [{ name: '힘', value: 42 }] }
+  const { details, path, payloads, fetches } = fixture(
+    'dealer-blade',
+    (items) =>
+      items.map((item) => (item.slotId === 'JACKET' ? { ...item, enchant: newEnchant } : item)),
+    { 'lab-jacket-card': LAB_JACKET_CARD }
+  )
+  const character = { serverId: 'siroco', characterId: path.split('/').at(-1) }
+  const missing = { ...character, characterId: 'missing' }
+  const timeline = memoryTimelineRequests()
+  const basicWrites: CharacterBasicInput[] = []
+  const started = deferred<CharacterHistoryInput>()
+  const commit = deferred<void>()
+  t.after(() => commit.resolve())
+  let stored: StoredCharacterHistorySnapshot | null = null
+  const origin = await listen(t, {
+    details: {
+      ...details,
+      fetchDetails: async (identity, ...args) => {
+        if (identity.characterId === missing.characterId) {
+          throw new Error('조회 실패')
+        }
+
+        const fresh = await details.fetchDetails(identity, ...args)
+
+        return { ...fresh, basic: { ...fresh.basic, ...identity, adventureName: '합성모험단' } }
+      }
+    },
+    characterHistory: {
+      ...emptyCharacterHistoryRepository,
+      readSnapshot: async (identity) =>
+        identity.characterId === character.characterId ? stored : null
+    },
+    recordCharacterBasic: async (basic) => {
+      basicWrites.push(basic)
+    },
+    recordCharacterHistory: async (history) => {
+      started.resolve(history)
+      await commit.promise
+      stored = orbSnapshot(history)
+    },
+    timeline: { requests: timeline.repository, close: async () => undefined },
+    labItems: orbLab('dealer'),
+    ...scoring().options
+  })
+
+  const before = await postOrbBatch(origin, [character, missing])
+  assert.deepEqual(await before.json(), {
+    comparisons: [
+      { ...character, comparison: null },
+      { ...missing, comparison: null }
+    ]
+  })
+  assert.equal(fetches(), 0)
+
+  let responded = false
+  const refreshing = postOrbBatch(origin, [character, missing], true).then((response) => {
+    responded = true
+
+    return response
+  })
+  const saved = await started.promise
+  assert.deepEqual(
+    basicWrites.map(({ serverId, characterId }) => ({ serverId, characterId })),
+    [character]
+  )
+  const whileSaving = await postOrbBatch(origin, [character])
+  assert.deepEqual(await whileSaving.json(), { comparisons: [{ ...character, comparison: null }] })
+  assert.equal(responded, false)
+  commit.resolve()
+
+  const refreshed = await refreshing
+  assert.equal(refreshed.status, 200)
+  const { comparisons } = await refreshed.json()
+  assert.deepEqual(comparisons[1], { ...missing, comparison: null })
+  assert.deepEqual(comparisons[0].comparison.results[0].current, newEnchant)
+  assert.deepEqual(comparisons[0].comparison.results[0].score, { baseline: 1741, simulated: 1802 })
+  assert.equal(saved.score?.score, 1741)
+  assert.deepEqual(
+    itemOf(saved.sections.equipment?.equipment as Item[], 'JACKET').enchant,
+    newEnchant
+  )
+  assert.deepEqual(timeline.inserted, [])
+
+  const after = await postOrbBatch(origin, [character, missing])
+  assert.deepEqual(await after.json(), { comparisons })
+  const repeated = await postOrbBatch(origin, [character], true)
+  assert.deepEqual(await repeated.json(), { comparisons: [comparisons[0]] })
+  assert.equal(fetches(), 1)
+  assert.deepEqual(itemOf(payloads.equipment.equipment as Item[], 'JACKET').enchant, newEnchant)
 })
 
 test('버퍼 경매 보주는 원래 장비의 마법부여만 바꿔 버프 점수로 계산한다', async (t) => {
