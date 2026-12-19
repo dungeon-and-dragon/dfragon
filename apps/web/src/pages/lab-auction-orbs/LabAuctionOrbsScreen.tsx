@@ -30,7 +30,11 @@ function Auction({
   onSelect,
   characters
 }: AuctionProps & { characters?: AdventureCharacter[] }) {
-  const comparisons = useComparisons(characters ?? [], orbs, content)
+  const { comparisons, canRefresh, refreshing, refreshResults, refreshFailed } = useComparisons(
+    characters ?? [],
+    orbs,
+    content
+  )
   const selected = comparisons.find((item) => item.orb.id === selectedId) ?? comparisons[0]
   if (!selected) {
     return <StateMessage kind="empty">등록된 보주가 없습니다.</StateMessage>
@@ -51,7 +55,14 @@ function Auction({
         ))}
       </AuctionOrbGrid>
       {characters && (
-        <OrbTable key={`${selected.orb.id}:${selected.ready}`} comparison={selected} />
+        <OrbTable
+          key={`${selected.orb.id}:${selected.ready}`}
+          comparison={selected}
+          refreshing={refreshing}
+          refreshDisabled={!canRefresh}
+          refreshFailed={refreshFailed}
+          onRefresh={refreshResults}
+        />
       )}
     </>
   )
@@ -145,7 +156,7 @@ export function LabAuctionOrbsScreen({
       )}
       {catalog.status === 'success' &&
         (name && visible.length > 0 ? (
-          <Adventure key={content} name={name} {...props} />
+          <Adventure key={`${name}:${content}`} name={name} {...props} />
         ) : (
           <Auction key={content} {...props} />
         ))}

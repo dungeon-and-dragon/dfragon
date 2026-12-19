@@ -12,6 +12,12 @@ export type LoadCharacterScoreSource = (
   signal: AbortSignal
 ) => Promise<CharacterScoreSource>
 
+export type LoadStoredCharacterScoreSource = (
+  identity: CharacterIdentity,
+  refresh: boolean,
+  signal: AbortSignal
+) => Promise<CharacterScoreSource | null>
+
 export type LoadItemDetails = (
   itemIds: string[],
   signal: AbortSignal

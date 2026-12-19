@@ -58,6 +58,7 @@ export interface CharacterDetailDependencies {
   calculateScore: CalculateScore
   publishCharacterFetched?: PublishCharacterFetched
   readStoredDetail?: ReadStoredCharacterDetail
+  readStoredPayloads?: (identity: CharacterIdentity) => Promise<FetchedCharacterPayloads | null>
 }
 
 export type ReadStoredCharacterDetail = (
@@ -107,7 +108,21 @@ export class CharacterDetailService {
     signal: AbortSignal,
     timings: NeopleStageTimings
   ): Promise<CharacterScoreSource> {
-    return this.track(this.loadScoreSource(identity, signal, timings))
+    return this.track(this.loadScoreSource(identity, signal, timings, this.characters.get))
+  }
+
+  refreshScoreSource(
+    identity: CharacterIdentity,
+    signal: AbortSignal,
+    timings: NeopleStageTimings
+  ): Promise<CharacterScoreSource> {
+    return this.track(this.loadScoreSource(identity, signal, timings, this.characters.refresh))
+  }
+
+  storedScoreSource(identity: CharacterIdentity, requestSignal: AbortSignal) {
+    const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
+
+    return this.track(this.loadStoredScoreSource(identity, signal))
   }
 
   /** 상세 조회와 같은 캐시의 장비 섹션 원문만 돌려주며, 상세 본문을 저장하거나 조회를 알리지 않는다. */
@@ -253,7 +268,8 @@ export class CharacterDetailService {
   private async loadScoreSource(
     identity: CharacterIdentity,
     requestSignal: AbortSignal,
-    timings: NeopleStageTimings
+    timings: NeopleStageTimings,
+    loadCharacter: LoadCharacter
   ): Promise<CharacterScoreSource> {
     const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
 
@@ -262,16 +278,36 @@ export class CharacterDetailService {
         throw new CharacterDetailFailure('internal')
       }
 
-      const { payloads, fetchedAt } = await this.characters.get(identity, signal, timings)
-      const projected = projectCharacterDetails(identity, payloads, fetchedAt)
-      const { items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
-      signal.throwIfAborted()
-      const { role } = projectCharacterCard(projected)
+      const character = await loadCharacter(identity, signal, timings)
 
-      return { payloads, role, items, fetchedAt }
+      return await this.projectScoreSource(identity, character, signal)
     } catch (error) {
       throw characterDetailFailure(error)
     }
+  }
+
+  private async loadStoredScoreSource(identity: CharacterIdentity, signal: AbortSignal) {
+    signal.throwIfAborted()
+    const character = await this.ports.readStoredPayloads?.(identity)
+    if (character == null) {
+      return null
+    }
+
+    return this.projectScoreSource(identity, character, signal)
+  }
+
+  private async projectScoreSource(
+    identity: CharacterIdentity,
+    { payloads, fetchedAt }: FetchedCharacterPayloads,
+    signal: AbortSignal
+  ): Promise<CharacterScoreSource> {
+    signal.throwIfAborted()
+    const projected = projectCharacterDetails(identity, payloads, fetchedAt)
+    const { items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
+    signal.throwIfAborted()
+    const { role } = projectCharacterCard(projected)
+
+    return { payloads, role, items, fetchedAt }
   }
 
   private track<T>(operation: Promise<T>): Promise<T> {
