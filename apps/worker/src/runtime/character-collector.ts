@@ -3,7 +3,6 @@ import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
 import { createNeopleClient } from '@dfragon/neople'
 import {
-  createNeopleSkillStyle,
   createNeopleCharacterBasic,
   pacePrioritizedNeopleRequests
 } from '#infrastructure/neople/index.js'
@@ -56,7 +55,7 @@ export async function startCharacterCollector(
     events.record(code, details)
   }
 
-  const { neople, priorityNeople, isKeyUnavailable, drainFailures } = pacePrioritizedNeopleRequests(
+  const { neople, priorityNeople, drainFailures } = pacePrioritizedNeopleRequests(
     createNeopleClient(configuration.apiKey),
     configuration
   )
@@ -70,14 +69,10 @@ export async function startCharacterCollector(
   const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
   const jobs = createWorkerJobs(client, {
-    isKeyUnavailable,
-    fetchSkillStyle: createNeopleSkillStyle(neople),
     fetchItemDetails: createNeopleItemDetails(neople),
     fetchLowestListing: createNeopleLowestListing(neople),
     fetchLowestLevelListing: createNeopleLowestLevelListing(neople),
-    findItem: createNeopleItemSearch(neople),
-    readConcurrency,
-    report
+    findItem: createNeopleItemSearch(neople)
   })
   const scheduler = new JobSchedulerService(new DatabaseJobRepository(client), {
     jobs,

@@ -159,8 +159,6 @@ export const characterSkillStyleSchema = z
     return { jobId, jobGrowId, skills, evolutions, enhancements, chain }
   })
 
-export type NeopleCharacterSkillStyle = z.output<typeof characterSkillStyleSchema>
-
 const TIMELINE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
 
 export const timelinePageSchema = z.object({
