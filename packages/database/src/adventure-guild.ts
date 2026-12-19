@@ -108,6 +108,23 @@ export function readAdventureCharacters(
   return readStoredCharacters(client, Prisma.sql`a.name = ${adventureName}`)
 }
 
+export async function hasAdventureTimelineSyncRequests(
+  client: DatabaseClient,
+  adventureName: string
+): Promise<boolean> {
+  const [{ pending }] = await client.$queryRaw<[{ pending: boolean }]>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM adventures a
+      JOIN characters c ON c.adventure_id = a.id
+      JOIN timeline_sync_requests request
+        ON request.server_id = c.server_id AND request.character_id = c.character_id
+      WHERE a.name = ${adventureName} AND request.kind = 'sync' AND request.season_id = 0
+    ) AS pending`
+
+  return pending
+}
+
 export async function readAdventureNames(
   client: DatabaseClient,
   characters: readonly { serverId: string; characterId: string }[]

@@ -71,14 +71,12 @@ function SeasonButton({
   season,
   days,
   selected,
-  onSelect,
-  onBackfill
+  onSelect
 }: {
   season: ActivitySeason
   days: number
   selected: boolean
   onSelect: (seasonId: number) => void
-  onBackfill: (seasonId: number) => void
 }): React.JSX.Element {
   const bar: SeasonBar = seasonBar(season)
   const running = bar.state === 'backfill' && bar.running
@@ -86,25 +84,19 @@ function SeasonButton({
   usePrimevalFillFade(primevalRef, filledLength(bar), running)
 
   function handleClick(): void {
-    const selectable = bar.state === 'ready' || (bar.state === 'backfill' && bar.selectable)
-    if (selectable && !selected) {
+    if (season.available && !selected) {
       onSelect(season.id)
-    }
-
-    if (bar.state === 'backfill' && !bar.running) {
-      onBackfill(season.id)
     }
   }
 
   return (
     <button
       type="button"
-      disabled={bar.state === 'locked'}
-      aria-disabled={running ? 'true' : undefined}
+      disabled={!season.available}
       aria-busy={running ? 'true' : undefined}
       aria-current={selected ? 'true' : undefined}
       onClick={handleClick}
-      className="group relative flex min-w-[84px] shrink basis-0 cursor-pointer flex-col items-start gap-1 px-0 pt-3 pb-0 text-left disabled:cursor-default aria-disabled:cursor-default"
+      className="group relative flex min-w-[84px] shrink basis-0 cursor-pointer flex-col items-start gap-1 px-0 pt-3 pb-0 text-left disabled:cursor-default"
       style={{ flexGrow: days }}
     >
       {bar.state === 'backfill' ? (
@@ -131,13 +123,11 @@ function SeasonButton({
 export function SeasonTimeline({
   seasons,
   selectedId,
-  onSelect,
-  onBackfill
+  onSelect
 }: {
   seasons: readonly ActivitySeason[]
   selectedId: number
   onSelect: (seasonId: number) => void
-  onBackfill: (seasonId: number) => void
 }): React.JSX.Element {
   const [now] = useState(Date.now)
   const timelineRef = useRef<HTMLElement>(null)
@@ -183,7 +173,6 @@ export function SeasonTimeline({
           days={seasonDays(seasons, index, now)}
           selected={season.id === selectedId}
           onSelect={onSelect}
-          onBackfill={onBackfill}
         />
       ))}
     </nav>

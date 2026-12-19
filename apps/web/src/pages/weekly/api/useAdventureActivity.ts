@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient
+} from '@tanstack/react-query'
 import {
   type ActivitySeason,
   type AdventureActivity,
@@ -20,10 +26,12 @@ const BACKFILL_POLL_MS = 3000
 
 async function requestAdventureActivity(
   adventureName: string,
-  season: number | undefined
+  season: number | undefined,
+  signal: AbortSignal
 ): Promise<AdventureActivity> {
   return requestAdventureJson(adventureName, '/activity', adventureActivitySchema, {
-    searchParams: { ...(season !== undefined && { season: String(season) }) }
+    searchParams: { ...(season !== undefined && { season: String(season) }) },
+    signal
   })
 }
 
@@ -93,8 +101,9 @@ export function useAdventureActivity(
   const queryClient = useQueryClient()
   const { data, error, isPlaceholderData } = useQuery({
     queryKey: seasonActivityKey(adventureName, season),
-    queryFn: async () => {
-      const activity = await requestAdventureActivity(adventureName, season)
+    queryFn: async ({ signal }) => {
+      const activity = await requestAdventureActivity(adventureName, season, signal)
+      signal.throwIfAborted()
       const currentQuery = queryClient.getQueryCache().find({
         queryKey: seasonActivityKey(adventureName, season),
         exact: true
@@ -150,29 +159,55 @@ export function useAdventureActivity(
 
 // 받기 요청이 돌려준 시즌 상태를 받아 둔 모든 시즌 응답에 바로 넣어, 받는 중이면 다음 조회를 기다리지 않고 진행 조회를 시작한다.
 // 받는 중에 받아 둔 다른 시즌으로 바꿔도 그 응답이 받는 중을 알아야 진행 조회가 이어진다.
-export function useBackfillAdventureSeason(adventureName: string): (seasonId: number) => void {
+export function useBackfillAdventureSeason(adventureName: string): {
+  start: (seasonId: number) => void
+  pendingSeasons: readonly number[]
+} {
   const queryClient = useQueryClient()
+  const mutationKey = [...activityKey(adventureName), 'backfill'] as const
+  const pending = { mutationKey, status: 'pending' } as const
+  const pendingSeasons = useMutationState({
+    filters: pending,
+    select: ({ state }) => state.variables
+  }).filter((value): value is number => typeof value === 'number')
   const { mutate } = useMutation({
+    mutationKey,
     mutationFn: (seasonId: number) => requestSeasonBackfill(adventureName, seasonId),
-    onSuccess(updated: ActivitySeason) {
-      queryClient.setQueriesData<AdventureActivity>(
-        { queryKey: seasonsActivityKey(adventureName) },
-        (activity) => {
-          if (activity === undefined) {
-            return activity
-          }
+    async onSuccess(updated: ActivitySeason) {
+      const filters = { queryKey: seasonsActivityKey(adventureName) }
+      const overlapped = queryClient.isFetching(filters) > 0
+      if (overlapped) {
+        // 받기를 시작하기 전에 읽은 응답이 새 진행 상태를 덮어쓰지 않도록 다시 읽는다.
+        await queryClient.cancelQueries(filters)
+      }
 
-          const seasons = activity.seasons.map((entry) =>
-            entry.id === updated.id ? updated : entry
-          )
-
-          return { ...activity, seasons }
+      queryClient.setQueriesData<AdventureActivity>(filters, (activity) => {
+        if (activity === undefined) {
+          return activity
         }
-      )
+
+        const seasons = activity.seasons.map((entry) => (entry.id === updated.id ? updated : entry))
+
+        return { ...activity, seasons }
+      })
+      if (overlapped || updated.backfill?.running !== true) {
+        await queryClient.invalidateQueries(filters)
+      }
     }
   })
 
-  return mutate
+  function start(seasonId: number): void {
+    if (
+      !queryClient.isMutating({
+        ...pending,
+        predicate: ({ state }) => state.variables === seasonId
+      })
+    ) {
+      mutate(seasonId)
+    }
+  }
+
+  return { start, pendingSeasons }
 }
 
 export type AdventureActivitySeasonDaysResult =
@@ -199,10 +234,4 @@ export function useAdventureActivitySeasonDays(
   }
 
   return LOADING
-}
-
-export function useRefreshAdventureActivity(): (adventureName: string) => Promise<void> {
-  const queryClient = useQueryClient()
-
-  return (adventureName) => queryClient.invalidateQueries({ queryKey: activityKey(adventureName) })
 }

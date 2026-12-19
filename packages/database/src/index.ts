@@ -1,5 +1,10 @@
 export { readEpicSoulEquipment, saveEpicSoulEquipment } from './epic-soul-equipment.js'
-export { readAdventureCharacters, readAdventureNames, readGuild } from './adventure-guild.js'
+export {
+  hasAdventureTimelineSyncRequests,
+  readAdventureCharacters,
+  readAdventureNames,
+  readGuild
+} from './adventure-guild.js'
 export type { StoredAdventureName, StoredCharacter, StoredGuild } from './adventure-guild.js'
 export {
   deleteAuctionPriceHistoryBefore,

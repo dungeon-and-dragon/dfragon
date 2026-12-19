@@ -170,7 +170,7 @@ function createAdventureGuild(
   if (repository === undefined) {
     return new AdventureGuildService(
       emptyAdventureGuildRepository,
-      () => undefined,
+      async () => undefined,
       noSeasonBackfill
     )
   }
@@ -178,8 +178,8 @@ function createAdventureGuild(
   // 요청 테이블은 DB 설정이 있을 때만 있어, 테스트처럼 모험단 읽기만 준 앱은 동기화를 요청하지 않는다.
   const requestTimelineSync: RequestTimelineSync =
     timelineSync !== undefined
-      ? (characters) => timelineSync.requestInBackground(characters, false)
-      : () => undefined
+      ? (characters) => timelineSync.requests.request(characters, { enhancementBackfill: false })
+      : async () => undefined
   const seasonBackfill = timelineSync?.requests ?? noSeasonBackfill
 
   return new AdventureGuildService(repository, requestTimelineSync, seasonBackfill)
