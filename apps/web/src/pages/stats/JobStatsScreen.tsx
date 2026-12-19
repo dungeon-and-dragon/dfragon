@@ -25,7 +25,6 @@ import {
   SkillWindowColumns,
   SkillWindowGrid
 } from '#widgets/skill-window'
-import { StatsTabs } from '#widgets/stats-tabs'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { ItemRowBars } from './ItemRowBars'
 import {
@@ -266,7 +265,6 @@ export function JobStatsScreen({
 
   return (
     <div className="flex flex-col">
-      <StatsTabs />
       <SetStatsFilterBox filter={statsFilter} onFilterChange={onFilterChange} growRequired />
       <div className={STATS_ROW}>
         <StatsBox box={COMBO_BOX} result={setStats}>

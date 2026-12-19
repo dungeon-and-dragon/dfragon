@@ -100,7 +100,7 @@ it('지금 항목이 바뀌면 메뉴의 밑줄 하나가 새 항목 아래로 �
 
   expect(adventures.getAttribute('aria-current')).toBe('page')
   expect(underlines()).toHaveLength(1)
-  expect(underline()).toEqual({ left: '180px', width: '80px', visibility: 'visible' })
+  expect(underline()).toEqual({ left: '90px', width: '75px', visibility: 'visible' })
 })
 
 it('메뉴에 없는 화면에서는 밑줄을 숨기고, 메뉴 항목 화면으로 오면 그 항목 아래에 다시 보인다', async () => {
@@ -108,25 +108,26 @@ it('메뉴에 없는 화면에서는 밑줄을 숨기고, 메뉴 항목 화면�
 
   expect(underline().visibility).toBe('hidden')
 
-  await act(async () => router.navigate({ to: '/stats' }))
+  await act(async () => router.navigate({ to: '/adventures' }))
 
   expect(underline()).toEqual({ left: '90px', width: '75px', visibility: 'visible' })
 })
 
-it('클리어 집계 주소에서는 통계 메뉴를 현재 화면으로 표시한다', async () => {
-  await render('/clears')
+it.each(['/stats', '/stats/jobs', '/stats/skills-before-after', '/clears'])(
+  '%s 주소에서는 전역 메뉴의 현재 항목과 밑줄을 표시하지 않는다',
+  async (path) => {
+    await render(path)
 
-  const stats = menuLinks().find((link) => link.textContent === '통계')!
-  expect(stats.getAttribute('aria-current')).toBe('page')
-  expect(menuLinks().map((link) => link.textContent)).not.toContain('클리어')
-})
+    expect(currentLabels()).toEqual([])
+    expect(underline().visibility).toBe('hidden')
+  }
+)
 
 it('메인 화면에서는 검색창과 메뉴 밑줄을 숨기고, 다른 화면으로 가면 검색창을 다시 보인다', async () => {
   await render('/')
 
   expect(container.querySelector('form[role="search"]')).toBeNull()
   expect(menuLinks().map((link) => link.getAttribute('aria-current'))).toEqual([
-    null,
     null,
     null,
     null,
@@ -139,12 +140,11 @@ it('메인 화면에서는 검색창과 메뉴 밑줄을 숨기고, 다른 화�
   expect(container.querySelector('form[role="search"]')).not.toBeNull()
 })
 
-it('통계는 직업 통계 주소로, 메뉴 끝의 장비 시뮬레이터는 시뮬레이터 검색 주소로, 실험실은 마법부여 주소로 가고, 메뉴에 즐겨찾기 항목은 없다', async () => {
+it('전역 메뉴에는 검색, 모험단, 장비 시뮬레이터, 실험실 링크를 둔다', async () => {
   await render('/find')
 
   expect(menuLinks().map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     ['검색', '/find'],
-    ['통계', '/stats/jobs'],
     ['모험단', '/adventures'],
     ['장비 시뮬레이터', '/simulator'],
     ['실험실', '/lab/enchants']

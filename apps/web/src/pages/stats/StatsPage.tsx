@@ -1,7 +1,6 @@
 import { BarLineChart } from '#shared/ui/chart/BarLineChart'
 import { Columns } from '#shared/ui/chart/Columns'
 import { ListBox } from '#shared/ui/ListBox'
-import { StatsTabs } from '#widgets/stats-tabs'
 import { useCharacterStats } from './api/useCharacterStats'
 import { type FameBar, fameBars, type JobFameChart, jobFameChart } from '#entities/ranking'
 import { StatsNote } from './StatsNote'
@@ -16,15 +15,6 @@ type StatBoxId = keyof typeof STAT_BOX_NAMES
 const STAT_BOX_IDS: readonly StatBoxId[] = ['fame', 'jobFame']
 
 export function StatsPage(): React.JSX.Element {
-  return (
-    <div className={SCREEN}>
-      <StatsTabs />
-      <CharacterStatsBody />
-    </div>
-  )
-}
-
-function CharacterStatsBody(): React.JSX.Element {
   const result = useCharacterStats()
   switch (result.status) {
     case 'loading':
