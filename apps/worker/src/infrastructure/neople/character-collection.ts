@@ -8,11 +8,8 @@ export type WorkerNeople = Pick<
   | 'characterBasic'
   | 'characterSkillStyle'
   | 'characterTimeline'
-  | 'charactersFame'
-  | 'jobs'
   | 'multiItems'
   | 'searchItems'
-  | 'servers'
 >
 
 export function createNeopleCharacterBasic(

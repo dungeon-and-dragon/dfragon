@@ -19,12 +19,8 @@ function dispatchNeople(dispatch: NeopleDispatch): WorkerNeople {
     characterSkillStyle: (identity) => dispatch((neople) => neople.characterSkillStyle(identity)),
     characterTimeline: (identity, query) =>
       dispatch((neople) => neople.characterTimeline(identity, query)),
-    charactersFame: (serverId, query) =>
-      dispatch((neople) => neople.charactersFame(serverId, query)),
-    jobs: () => dispatch((neople) => neople.jobs()),
     multiItems: (itemIds, signal) => dispatch((neople) => neople.multiItems(itemIds, signal)),
-    searchItems: (query) => dispatch((neople) => neople.searchItems(query)),
-    servers: () => dispatch((neople) => neople.servers())
+    searchItems: (query) => dispatch((neople) => neople.searchItems(query))
   }
 }
 

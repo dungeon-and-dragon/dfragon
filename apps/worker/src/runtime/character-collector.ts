@@ -4,7 +4,6 @@ import { writeAccessLogToStdout } from '@dfragon/http-server'
 import { createNeopleClient } from '@dfragon/neople'
 import {
   createNeopleSkillStyle,
-  createNeopleFameSearch,
   createNeopleCharacterBasic,
   pacePrioritizedNeopleRequests
 } from '#infrastructure/neople/index.js'
@@ -77,7 +76,6 @@ export async function startCharacterCollector(
     fetchLowestListing: createNeopleLowestListing(neople),
     fetchLowestLevelListing: createNeopleLowestLevelListing(neople),
     findItem: createNeopleItemSearch(neople),
-    ...createNeopleFameSearch(neople),
     readConcurrency,
     report
   })

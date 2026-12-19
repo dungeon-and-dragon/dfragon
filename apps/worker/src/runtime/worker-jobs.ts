@@ -21,7 +21,6 @@ import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
-  DatabaseCollectionRepository,
   DatabaseEquipmentAdoptionSnapshotRepository,
   DatabaseSkillAdoptionHistorySnapshotRepository,
   DatabaseSkillChainBackfillRepository,
@@ -55,21 +54,15 @@ import {
   JobRunCleanupService,
   createJobRunCleanupJob
 } from '#application/jobs/index.js'
-import type { CharacterDiscoveryPorts } from '#application/character-collection/ports.js'
-import {
-  CharacterDiscoveryService,
-  createCharacterDiscoveryJob
-} from '#application/character-collection/index.js'
 
 type ClockKey = 'now' | 'pause'
 
-export type WorkerJobDependencies = Omit<SkillStyleCollectionPorts, ClockKey> &
-  Omit<CharacterDiscoveryPorts, ClockKey> & {
-    fetchItemDetails: FetchItemDetails
-    fetchLowestListing: FetchLowestListing
-    fetchLowestLevelListing: FetchLowestLevelListing
-    findItem: FindItem
-  }
+export type WorkerJobDependencies = Omit<SkillStyleCollectionPorts, ClockKey> & {
+  fetchItemDetails: FetchItemDetails
+  fetchLowestListing: FetchLowestListing
+  fetchLowestLevelListing: FetchLowestLevelListing
+  findItem: FindItem
+}
 
 export function createWorkerJobs(
   client: DatabaseClient,
@@ -83,9 +76,6 @@ export function createWorkerJobs(
     fetchLowestListing,
     fetchLowestLevelListing,
     findItem,
-    readTargets,
-    readTopFame,
-    fetchFamePage,
     readConcurrency,
     report
   } = collection
@@ -98,14 +88,6 @@ export function createWorkerJobs(
     new DatabaseSkillChainBackfillRepository(client),
     parseCharacterSkillStyle
   )
-  const discoveryService = new CharacterDiscoveryService(new DatabaseCollectionRepository(client), {
-    readTargets,
-    readTopFame,
-    fetchFamePage,
-    readConcurrency,
-    report,
-    pause: clock.pause
-  })
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
   const skillAdoptionHistoryService = new SkillAdoptionHistorySnapshotService(
     new DatabaseSkillAdoptionHistorySnapshotRepository(client),
@@ -130,7 +112,6 @@ export function createWorkerJobs(
     createJobRunCleanupJob(cleanupService),
     createSkillStyleCollectionJob(skillStyleService),
     createSkillChainBackfillJob(skillChainService),
-    createCharacterDiscoveryJob(discoveryService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSkillAdoptionSnapshotJob(statsService),
