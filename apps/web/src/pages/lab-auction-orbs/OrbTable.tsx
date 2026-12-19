@@ -1,5 +1,5 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { ChipGroup } from '@dfragon/ui'
+import { Button, ChipGroup, RefreshIcon } from '@dfragon/ui'
 import { useState } from 'react'
 import { EnchantLines, groupEnchant } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -27,7 +27,19 @@ function currentEnchant(change: Row['change'], role: Comparison['orb']['role']) 
   )
 }
 
-export function OrbTable({ comparison }: { comparison: Comparison }) {
+export function OrbTable({
+  comparison,
+  refreshing,
+  refreshDisabled,
+  refreshFailed,
+  onRefresh
+}: {
+  comparison: Comparison
+  refreshing: boolean
+  refreshDisabled: boolean
+  refreshFailed: number
+  onRefresh: () => void
+}) {
   const [category, setCategory] = useState<Category>(comparison.ready ? 'recommended' : 'unknown')
   const { recommended, same, unknown, pending } = comparison
   const items = [
@@ -40,23 +52,38 @@ export function OrbTable({ comparison }: { comparison: Comparison }) {
     character: <CharacterCell character={row.character} stackOnCompact />,
     enchant: currentEnchant(row.change, comparison.orb.role),
     fame: row.change?.fame ?? { baseline: row.character.fame, simulated: null },
-    fameForSort: row.character.fame,
+    fameForSort: row.change?.fame.baseline ?? row.character.fame,
     score: row.change?.score ?? { baseline: null, simulated: null }
   }))
 
   return (
     <>
-      <div className="p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <ChipGroup
           aria-label="비교 결과"
           items={items}
           value={category}
           onValueChange={setCategory}
         />
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          disabled={refreshing || refreshDisabled}
+          onClick={onRefresh}
+        >
+          <RefreshIcon
+            className={`size-icon-sm ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`}
+          />
+          {refreshing ? '새로고침 중' : '새로고침'}
+        </Button>
       </div>
+      {refreshFailed > 0 && (
+        <StateMessage kind="error">{`${refreshFailed}명 새로고침 실패`}</StateMessage>
+      )}
       {pending > 0 && (
         <p role="status" className="px-4 pb-3 text-xs text-fg-muted">
-          {pending}명 계산 중
+          {pending}명 조회 중
         </p>
       )}
       {rows.length > 0 && <CharacterComparisonTable role={comparison.orb.role} rows={rows} />}
