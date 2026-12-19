@@ -293,7 +293,7 @@ try {
   )
   assert.deepEqual(
     activity.activity.seasons.map(({ id, available }) => [id, available]),
-    seasonIds.map((id) => [id, id >= 10])
+    seasonIds.map((id) => [id, id === 10 || id === 11])
   )
   const seasonActivity = {
     summary: {
@@ -394,31 +394,35 @@ try {
     },
     ...emptySeasonActivity()
   })
-  assert.deepEqual(await emptyActivity(adventureName, 9), {
-    season: {
-      id: 9,
-      startsAt: new Date('2023-09-14T06:00:00+09:00'),
-      endsAt: new Date('2025-01-09T06:00:00+09:00'),
-      timelineStartsAt: new Date('2023-09-14T06:00:00+09:00')
-    },
-    ...emptySeasonActivity()
-  })
-  assert.equal(await readAdventureActivity(client, adventureName, 12, now), undefined)
-
-  // 옛 시즌 받기다. Neople 대신 합성 행을 주는 fake로 받고, 저장과 받은 위치는 실제 DB 함수로 남긴다.
+  // 기존에 모두 받은 귀환도 새로 열리거나 다음 수집 대상에 들어가지 않는다.
   const kst = (time) => new Date(`${time}+09:00`)
-  const oldSeasonRows = {
+  const backfilledUntil = kst('2022-03-17T05:59:00')
+  const completed = adventure.map(({ serverId, characterId }) => ({
+    serverId,
+    characterId,
+    seasonId: 7,
+    backfilledUntil,
+    completedAt: now
+  }))
+  await client.timelineSeasonBackfill.createMany({ data: completed })
+  for (const id of [5, 6, 7, 8, 9, 12]) {
+    assert.equal(await readAdventureActivity(client, adventureName, id, now), undefined)
+    assert.equal(await readAdventureSeasonDays(client, adventureName, id, now), undefined)
+    assert.equal(await readAdventureSeasonBackfill(client, adventureName, id, now), undefined)
+  }
+
+  // 중천 타임라인만 합성 응답으로 채우고 진행률, 집계와 일별 조회는 실제 DB를 사용한다.
+  const seasonRows = {
     events: [
       {
-        ...raid(201, '04-01T12:00:00', '합성 귀환 레이드'),
-        occurredAt: kst('2021-05-01T12:00:00')
+        ...raid(201, '04-01T12:00:00', '합성 중천 레이드'),
+        occurredAt: kst('2025-05-01T12:00:00')
       },
-      { ...legion('04-01T12:00:00', '합성 귀환 레기온'), occurredAt: kst('2021-05-01T13:00:00') },
-      { ...raid(201, '04-01T12:00:00', '합성 NEXT 레이드'), occurredAt: kst('2022-05-01T12:00:00') }
+      { ...legion('04-01T12:00:00', '합성 중천 레기온'), occurredAt: kst('2025-05-01T13:00:00') }
     ],
     items: [
-      item(505, kst('2021-05-01T14:00:00'), '신화'),
-      item(402, kst('2021-05-01T15:00:00'), '에픽', { before: 9, after: 10, result: true })
+      item(505, kst('2025-05-01T14:00:00'), '태초', {}, 'synthetic-armor-115'),
+      item(402, kst('2025-05-01T15:00:00'), '에픽', { before: 9, after: 10, result: true })
     ]
   }
   const fetched = []
@@ -432,23 +436,11 @@ try {
       const inRange = ({ occurredAt }) => occurredAt >= range.start && occurredAt <= range.end
 
       return {
-        events: oldSeasonRows.events.filter(inRange),
-        items: oldSeasonRows.items.filter(inRange)
+        events: seasonRows.events.filter(inRange),
+        items: seasonRows.items.filter(inRange)
       }
     },
     { lookup: async () => new Map() }
-  )
-  const returning = await readAdventureSeasonBackfill(client, adventureName, 7, now)
-  assert.deepEqual(returning.season, {
-    id: 7,
-    name: returning.season.name,
-    startsAt: kst('2020-01-09T06:00:00'),
-    available: false,
-    backfill: { done: 0, total: 36 }
-  })
-  assert.deepEqual(
-    returning.jobs.map(({ character: { characterId } }) => characterId),
-    adventure.map(({ characterId }) => characterId)
   )
   const collected = await readAdventureSeasonBackfill(client, adventureName, 10, now)
   assert.deepEqual(
@@ -467,42 +459,35 @@ try {
     }
   ])
   await recordSyncedFrom('adventure-low', collectionStart)
-  assert.equal(await readAdventureSeasonBackfill(client, adventureName, 12, now), undefined)
-  for (const job of returning.jobs) {
-    await seasonBackfill.backfill(job)
-  }
-  assert.equal(fetched.length, 36)
-  const [nextJourneyFirst] = (await readAdventureSeasonBackfill(client, adventureName, 8, now)).jobs
-  await seasonBackfill.backfill(nextJourneyFirst)
+  await recordSyncedFrom('adventure-high', at('03-26T06:00:00'))
+  const missing = await readAdventureSeasonBackfill(client, adventureName, 10, now)
+  assert.equal(missing.jobs.length, 1)
+  assert.deepEqual(missing.season.backfill, { done: 0, total: 5 })
+  await seasonBackfill.backfill(missing.jobs[0])
+  assert.equal(fetched.length, 5)
 
-  const returned = await readAdventureActivity(client, adventureName, 7, now)
+  const returned = await readAdventureActivity(client, adventureName, 10, now)
   assert.deepEqual(
     returned.activity.seasons
       .filter(({ id }) => id < 10)
       .map(({ id, available, backfill }) => [id, available, backfill]),
-    [
-      [5, false, { done: 0, total: 16 }],
-      [6, false, { done: 0, total: 24 }],
-      [7, true, { done: 36, total: 36 }],
-      [8, false, { done: 7, total: 28 }],
-      [9, false, { done: 0, total: 24 }]
-    ]
+    [5, 6, 7, 8, 9].map((id) => [id, false, undefined])
   )
   const returnedActivity = {
     summary: {
       raids: [
         {
-          name: '합성 귀환 레이드',
-          raid: '합성 귀환 레이드',
+          name: '합성 중천 레이드',
+          raid: '합성 중천 레이드',
           stage: null,
           count: 1,
           hard: 0,
           normal: 1,
-          releasedAt: kst('2021-05-01T12:00:00')
+          releasedAt: kst('2025-05-01T12:00:00')
         }
       ],
-      legions: [{ name: '합성 귀환 레기온', count: 1, releasedAt: kst('2021-05-01T13:00:00') }],
-      items: { legendary: 0, epic: 0, primeval: 0, mythic: 1 },
+      legions: [{ name: '합성 중천 레기온', count: 1, releasedAt: kst('2025-05-01T13:00:00') }],
+      items: { legendary: 0, epic: 0, primeval: 1, mythic: 0 },
       oaths: { legendary: 0, epic: 0, primeval: 0 },
       enhancement: {
         ...emptySeasonActivity().summary.enhancement,
@@ -512,13 +497,13 @@ try {
     },
     days: [
       {
-        date: '2021-05-01',
+        date: '2025-05-01',
         raid: 1,
         legion: 1,
         item: 1,
         enhance: 1,
-        primeval: false,
-        mythic: true,
+        primeval: true,
+        mythic: false,
         highEnhancement: true,
         oath: 0,
         oathPrimeval: false
@@ -529,46 +514,32 @@ try {
     { summary: returned.activity.summary, days: returned.activity.days },
     returnedActivity
   )
-  // 한 캐릭터만 받은 시즌은 그 캐릭터의 행이 있어도 집계하지 않는다.
-  assert.deepEqual(await emptyActivity(adventureName, 8), {
-    season: {
-      id: 8,
-      startsAt: kst('2022-03-17T06:00:00'),
-      endsAt: kst('2023-09-14T06:00:00'),
-      timelineStartsAt: kst('2022-03-17T06:00:00')
-    },
-    ...emptySeasonActivity()
-  })
-  assert.deepEqual((await readAdventureActivity(client, adventureName, 5, now)).activity.season, {
-    id: 5,
-    startsAt: returned.activity.seasons[0].startsAt,
-    endsAt: kst('2018-08-09T06:00:00'),
-    timelineStartsAt: kst('2017-09-21T00:00:00')
-  })
-  assert.deepEqual((await readAdventureSeasonBackfill(client, adventureName, 7, now)).jobs, [])
+  const finished = await readAdventureSeasonBackfill(client, adventureName, 10, now)
+  assert.deepEqual(finished.jobs, [])
+  assert.deepEqual(finished.season.backfill, { done: 5, total: 5 })
   assert.deepEqual(
-    (await readAdventureSeasonDays(client, adventureName, 7, now)).days.find(
-      ({ date }) => date === '2021-05-01'
+    (await readAdventureSeasonDays(client, adventureName, 10, now)).days.find(
+      ({ date }) => date === '2025-05-01'
     ),
     {
-      date: '2021-05-01',
+      date: '2025-05-01',
       raids: [
         {
-          name: '합성 귀환 레이드',
-          raid: '합성 귀환 레이드',
+          name: '합성 중천 레이드',
+          raid: '합성 중천 레이드',
           stage: null,
           count: 1,
           hard: 0,
           normal: 1
         }
       ],
-      legions: [{ name: '합성 귀환 레기온', count: 1 }],
-      items: [{ at: '2021-05-01T14:00:00+09:00', name: null, rarity: '신화' }],
+      legions: [{ name: '합성 중천 레기온', count: 1 }],
+      items: [{ at: '2025-05-01T14:00:00+09:00', name: null, rarity: '태초' }],
       itemCounts: [],
       oaths: [],
       oathCounts: [],
       enhancements: [
-        { at: '2021-05-01T15:00:00+09:00', kind: 'amplify', target: 10, success: true }
+        { at: '2025-05-01T15:00:00+09:00', kind: 'amplify', target: 10, success: true }
       ]
     }
   )
@@ -699,24 +670,33 @@ try {
     activityDay
   )
   const returnedAnswer = await get(
-    `/adventures/${encodeURIComponent(adventureName)}/activity?season=7`
+    `/adventures/${encodeURIComponent(adventureName)}/activity?season=10`
   )
   assert.deepEqual(
     { summary: returnedAnswer.summary, days: returnedAnswer.days },
     JSON.parse(JSON.stringify(returnedActivity))
   )
-  // 모두 끝까지 받은 시즌이라 Neople을 부르지 않고 바로 다 받은 상태를 준다.
-  const backfillPath = (season) =>
-    new URL(
-      `/adventures/${encodeURIComponent(adventureName)}/activity/seasons/${season}/backfill`,
-      'http://127.0.0.1:3000'
-    )
-  const backfillAnswer = await fetch(backfillPath(7), { method: 'POST' })
-  assert.equal(backfillAnswer.status, 200)
-  assert.deepEqual((await backfillAnswer.json()).backfill, { done: 36, total: 36, running: false })
-  const collectedAnswer = await fetch(backfillPath(10), { method: 'POST' })
+  const activityUrl = `http://127.0.0.1:3000/adventures/${encodeURIComponent(adventureName)}/activity`
+  for (const { id, available, backfill } of activityAnswer.seasons) {
+    if (id === 10 || id === 11) {
+      assert.equal(available, true)
+      continue
+    }
+
+    assert.equal(available, false)
+    assert.equal(backfill, undefined)
+  }
+
+  for (const id of [7, 9, 12]) {
+    const blocked = await fetch(`${activityUrl}?season=${id}`)
+    const days = await fetch(`${activityUrl}/seasons/${id}/days`)
+    const backfill = await fetch(`${activityUrl}/seasons/${id}/backfill`, { method: 'POST' })
+    assert.deepEqual([blocked.status, days.status, backfill.status], [400, 400, 400])
+  }
+
+  const collectedAnswer = await fetch(`${activityUrl}/seasons/10/backfill`, { method: 'POST' })
   assert.equal(collectedAnswer.status, 200)
-  assert.deepEqual((await collectedAnswer.json()).backfill, { done: 0, total: 0, running: false })
+  assert.deepEqual((await collectedAnswer.json()).backfill, { done: 5, total: 5, running: false })
   assert.deepEqual(await get('/guilds/missing-guild'), {
     guildId: 'missing-guild',
     guildName: null,

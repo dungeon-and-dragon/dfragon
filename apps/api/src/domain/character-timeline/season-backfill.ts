@@ -65,10 +65,6 @@ export function toSeasonBackfillProgress(
   return { done, total }
 }
 
-export function isSeasonBackfilled({ done, total }: SeasonBackfillProgress): boolean {
-  return total > 0 && done === total
-}
-
 export function toSeasonBackfillJobs(
   characters: readonly SeasonBackfillCharacter[],
   seasonId: number,

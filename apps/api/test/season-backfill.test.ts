@@ -25,7 +25,6 @@ import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 
 // 시즌 시작은 운영 DB seasons 표와 같은 값이고, 캐릭터와 타임라인은 합성이다.
 const at = (time: string) => new Date(`${time}+09:00`)
-const MINUTE_MS = 60_000
 const storedSeasons = [
   { id: 5, name: '마계', startsAt: at('2016-09-01T06:00:00') },
   { id: 6, name: '할렘', startsAt: at('2018-08-09T06:00:00') },
@@ -70,65 +69,56 @@ function state(
   return { serverId, characterId, backfilledUntil, completedAt }
 }
 
-test('옛 시즌 구간은 시즌 시작부터 다음 시즌 시작 직전 분까지이고 캐릭터당 90일 구간 수는 시즌마다 정한 값이다', () => {
-  assert.deepEqual([...spans.keys()], [5, 6, 7, 8, 9, 10, 11])
-  assert.deepEqual(seasonRange(7), {
-    start: at('2020-01-09T06:00:00'),
-    end: at('2022-03-17T05:59:00')
-  })
-  // 선계 끝이 중천 정기 동기화가 받기 시작하는 06:00과 겹치지 않는다.
-  assert.equal(seasonRange(9).end.getTime(), collectionStart.getTime() - MINUTE_MS)
-  assert.deepEqual(
-    [5, 6, 7, 8, 9].map((seasonId) => [
-      seasonId,
-      toSeasonBackfillProgress(span(seasonId), [syncedFrom(character, collectionStart)], [], now)
-        .total
-    ]),
-    [
-      [5, 4],
-      [6, 6],
-      [7, 9],
-      [8, 7],
-      [9, 6]
-    ]
+test('중천과 천해천만 받을 수 있고 비활성 시즌의 시작도 이전 시즌의 종료 경계가 된다', () => {
+  const nextStartsAt = at('2026-12-17T06:00:00')
+  const afterNextSeason = toActivitySeasons(
+    [...storedSeasons, { id: 12, name: '합성 다음 시즌', startsAt: nextStartsAt }],
+    nextStartsAt
   )
-})
 
-test('마계는 시즌 시작이 아니라 Neople이 타임라인을 주는 2017-09-21 00:00부터 받는다', () => {
-  assert.deepEqual(seasonRange(5), {
-    start: at('2017-09-21T00:00:00'),
-    end: at('2018-08-09T05:59:00')
+  assert.deepEqual(
+    toSeasonBackfillSpans(afterNextSeason),
+    new Map([
+      [10, { startsAt: at('2025-01-09T06:00:00'), nextStartsAt: at('2026-03-26T06:00:00') }],
+      [11, { startsAt: at('2026-03-26T06:00:00'), nextStartsAt }]
+    ])
+  )
+  assert.deepEqual(seasonRange(10), {
+    start: at('2025-01-09T06:00:00'),
+    end: at('2026-03-26T05:59:00')
   })
 })
 
 test('진행률은 캐릭터들의 구간 수를 더하고, 받은 위치까지 끝난 구간만 받은 것으로 센다', () => {
-  // 귀환은 캐릭터당 9구간이고 첫 구간은 2020-04-07 05:59에 끝난다.
-  const range = seasonRange(7)
-  const firstRangeEnd = at('2020-04-07T05:59:00')
+  // 중천은 캐릭터당 5구간이고 첫 구간은 2025-04-08 05:59에 끝난다.
+  const range = seasonRange(10)
+  const firstRangeEnd = at('2025-04-08T05:59:00')
   const third = { serverId: 'bakal', characterId: 'season-backfill-third' }
-  const characters = [character, other, third].map((each) => syncedFrom(each, collectionStart))
+  const characters = [character, other, third].map((each) =>
+    syncedFrom(each, at('2026-03-26T06:00:00'))
+  )
 
-  assert.deepEqual(toSeasonBackfillProgress(span(7), characters, [], now), {
+  assert.deepEqual(toSeasonBackfillProgress(span(10), characters, [], now), {
     done: 0,
-    total: 27
+    total: 15
   })
   assert.deepEqual(
     toSeasonBackfillProgress(
-      span(7),
+      span(10),
       characters,
       [state(character, firstRangeEnd), state(other, range.end, at('2026-11-07T00:00:00'))],
       now
     ),
-    { done: 10, total: 27 }
+    { done: 6, total: 15 }
   )
   assert.deepEqual(
     toSeasonBackfillProgress(
-      span(7),
+      span(10),
       characters,
       [state(character, new Date(firstRangeEnd.getTime() - 1))],
       now
     ),
-    { done: 0, total: 27 }
+    { done: 0, total: 15 }
   )
 })
 
@@ -184,7 +174,7 @@ test('아직 동기화하지 않은 캐릭터는 지금까지 받고, 끝까지 
   )
 })
 
-test('중천 전 시즌은 모든 캐릭터가 끝까지 받았을 때만, 중천 이후 시즌은 받을 구간이 남아도 available이다', () => {
+test('중천 전 시즌은 완료 이력이 있어도 비활성이고 받기 진행률을 노출하지 않는다', () => {
   const full = { done: 9, total: 9 }
   const partial = { done: 3, total: 9 }
   const empty = { done: 0, total: 0 }
@@ -201,29 +191,31 @@ test('중천 전 시즌은 모든 캐릭터가 끝까지 받았을 때만, 중�
   assert.deepEqual(available, [
     [5, false, undefined],
     [6, false, undefined],
-    [7, true, full],
-    [8, false, partial],
-    [9, false, empty],
+    [7, false, undefined],
+    [8, false, undefined],
+    [9, false, undefined],
     [10, true, undefined],
     [11, true, partial]
   ])
 })
 
 test('끝까지 받은 캐릭터는 받기 대상에서 빼고, 받는 중이던 캐릭터와 처음 받는 캐릭터는 넣는다', () => {
-  const range = { start: at('2023-09-14T06:00:00'), end: at('2025-01-09T05:59:00') }
+  const range = { start: at('2025-01-09T06:00:00'), end: at('2026-03-26T05:59:00') }
   const fresh = { serverId: 'bakal', characterId: 'season-backfill-fresh' }
-  const characters = [character, other, fresh].map((each) => syncedFrom(each, collectionStart))
+  const characters = [character, other, fresh].map((each) =>
+    syncedFrom(each, at('2026-03-26T06:00:00'))
+  )
   const jobs = toSeasonBackfillJobs(
     characters,
-    9,
-    span(9),
+    10,
+    span(10),
     [state(character, range.end, at('2026-11-07T00:00:00')), state(other, range.start)],
     now
   )
 
   assert.deepEqual(jobs, [
-    { character: other, seasonId: 9, range },
-    { character: fresh, seasonId: 9, range }
+    { character: other, seasonId: 10, range },
+    { character: fresh, seasonId: 10, range }
   ])
 })
 
@@ -257,9 +249,9 @@ async function listen(
 }
 
 const backfillSeasonView: StoredActivitySeason = {
-  ...storedSeasons[4]!,
-  available: false,
-  backfill: { done: 0, total: 12 }
+  ...storedSeasons[5]!,
+  available: true,
+  backfill: { done: 0, total: 10 }
 }
 
 function backfillRead(): AdventureSeasonBackfillRead {
@@ -268,8 +260,8 @@ function backfillRead(): AdventureSeasonBackfillRead {
     season: backfillSeasonView,
     jobs: [character, other].map((requested) => ({
       character: requested,
-      seasonId: 9,
-      range: seasonRange(9)
+      seasonId: 10,
+      range: seasonRange(10)
     }))
   }
 }
@@ -287,7 +279,7 @@ test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 
       readAdventureActivity: async () => ({
         characters: [character, other],
         activity: {
-          seasons: [backfillSeasonView, { ...storedSeasons[5]!, available: true }],
+          seasons: [backfillSeasonView, { ...storedSeasons[6]!, available: true }],
           season: null,
           ...emptySeasonActivity()
         }
@@ -296,7 +288,7 @@ test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 
     requests.repository
   )
   t.after(() => app.close())
-  const path = `/adventures/${encodeURIComponent('합성 모험단')}/activity/seasons/9/backfill`
+  const path = `/adventures/${encodeURIComponent('합성 모험단')}/activity/seasons/10/backfill`
   const activityPath = `/adventures/${encodeURIComponent('합성 모험단')}/activity`
 
   const first = await fetch(new URL(path, origin), { method: 'POST' })
@@ -304,31 +296,32 @@ test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 
   const activity = await fetch(new URL(activityPath, origin))
 
   const expected = {
-    id: 9,
-    name: '선계',
-    startsAt: '2023-09-13T21:00:00.000Z',
-    available: false,
-    backfill: { done: 0, total: 12, running: true }
+    id: 10,
+    name: '중천',
+    startsAt: '2025-01-08T21:00:00.000Z',
+    available: true,
+    backfill: { done: 0, total: 10, running: true }
   }
   assert.equal(first.status, 200)
+  assert.equal(second.status, 200)
   assert.deepEqual(await first.json(), expected)
   assert.deepEqual(await second.json(), expected)
   assert.deepEqual(reads, [
-    ['합성 모험단', 9],
-    ['합성 모험단', 9]
+    ['합성 모험단', 10],
+    ['합성 모험단', 10]
   ])
   // 시즌 활동 조회는 캐릭터마다 정기 동기화도 넣어, 옛 시즌 받기 행만 본다.
   assert.deepEqual(
     requests.keys().filter((key) => key.startsWith('season-backfill/')),
-    ['season-backfill/cain/season-backfill/9', 'season-backfill/siroco/season-backfill-other/9']
+    ['season-backfill/cain/season-backfill/10', 'season-backfill/siroco/season-backfill-other/10']
   )
   assert.deepEqual((await activity.json()).seasons, [
     expected,
-    { id: 10, name: '중천', startsAt: '2025-01-08T21:00:00.000Z', available: true }
+    { id: 11, name: '천해천', startsAt: '2026-03-25T21:00:00.000Z', available: true }
   ])
 
   for (const requested of [character, other]) {
-    requests.remove({ kind: 'season-backfill', ...requested, seasonId: 9 })
+    requests.remove({ kind: 'season-backfill', ...requested, seasonId: 10 })
   }
   const done = await fetch(new URL(activityPath, origin))
 
@@ -340,7 +333,7 @@ test('받을 캐릭터가 없으면 running이 false이다', async (t) => {
     {
       readAdventureSeasonBackfill: async () => ({
         characters: [character],
-        season: { ...backfillSeasonView, available: true, backfill: { done: 6, total: 6 } },
+        season: { ...storedSeasons[6]!, available: true, backfill: { done: 3, total: 3 } },
         jobs: []
       }),
       readAdventureActivity: async () => assert.fail('시즌 활동을 읽으면 안 된다')
@@ -349,16 +342,19 @@ test('받을 캐릭터가 없으면 running이 false이다', async (t) => {
   )
   t.after(() => app.close())
 
-  const response = await fetch(new URL('/adventures/a/activity/seasons/9/backfill', origin), {
+  const response = await fetch(new URL('/adventures/a/activity/seasons/11/backfill', origin), {
     method: 'POST'
   })
 
   assert.equal(response.status, 200)
-  assert.deepEqual((await response.json()).backfill, { done: 6, total: 6, running: false })
+  assert.deepEqual((await response.json()).backfill, { done: 3, total: 3, running: false })
 })
 
-test('옛 시즌 받기의 시즌 번호가 정수가 아니거나 받을 수 없는 시즌이면 400 INVALID_CHARACTER_QUERY를 준다', async (t) => {
+test('시즌 받기는 잘못된 시즌 번호와 비활성 시즌을 repository와 대기열 호출 전에 거절한다', async (t) => {
   const reads: number[] = []
+  const requests = memoryTimelineRequests().repository
+  const request = t.mock.fn(requests.request)
+  const readSeasonBackfillSeasons = t.mock.fn(requests.readSeasonBackfillSeasons)
   const { app, origin } = await listen(
     {
       readAdventureSeasonBackfill: async (_adventureName, seasonId) => {
@@ -368,11 +364,11 @@ test('옛 시즌 받기의 시즌 번호가 정수가 아니거나 받을 수 �
       },
       readAdventureActivity: async () => assert.fail('시즌 활동을 읽으면 안 된다')
     },
-    memoryTimelineRequests().repository
+    { ...requests, request, readSeasonBackfillSeasons }
   )
   t.after(() => app.close())
 
-  for (const season of ['0', '1.5', 'abc', '10']) {
+  for (const season of ['0', '1.5', 'abc', '5', '9', '12', '99', '10']) {
     const response = await fetch(
       new URL(`/adventures/a/activity/seasons/${season}/backfill`, origin),
       { method: 'POST' }
@@ -382,4 +378,6 @@ test('옛 시즌 받기의 시즌 번호가 정수가 아니거나 받을 수 �
     assert.equal((await response.json()).error.code, 'INVALID_CHARACTER_QUERY', season)
   }
   assert.deepEqual(reads, [10])
+  assert.equal(request.mock.callCount(), 0)
+  assert.equal(readSeasonBackfillSeasons.mock.callCount(), 0)
 })

@@ -1,6 +1,7 @@
 export {
   emptySeasonActivity,
   findActivitySeason,
+  isActivitySeasonAllowed,
   toActivityDayDetail,
   toActivitySeasons,
   toContentReleases,

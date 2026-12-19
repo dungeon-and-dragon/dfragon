@@ -13,10 +13,9 @@ import {
   EQUIPMENT_ACQUISITION_CODES,
   OATH_ACQUISITION_CODES
 } from '@dfragon/server-core/domain/item-dictionary/index.js'
-import {
-  type SeasonBackfillProgress,
-  type SeasonBackfillSpan,
-  isSeasonBackfilled
+import type {
+  SeasonBackfillProgress,
+  SeasonBackfillSpan
 } from '#domain/character-timeline/index.js'
 import {
   formatResetDate,
@@ -26,9 +25,8 @@ import {
 import { toRaidStageLabel } from '@dfragon/server-core/domain/raid-stage.js'
 import { isSeasonEquipment, seasonEquipmentLevel } from './season-equipment.js'
 
-// 타임라인 정기 동기화는 중천(시즌 10)부터 받아 그 뒤 시즌은 받은 만큼 집계한다.
-// 그 전 시즌은 강화 백필 행만 있어, 모험단 캐릭터가 모두 시즌 받기를 끝내야 집계한다.
-const FIRST_COLLECTED_SEASON_ID = 10
+// 이전 시즌을 이미 받았거나 새 시즌이 시작돼도 중천과 천해천만 열어 둔다.
+const ACTIVITY_SEASON_IDS: ReadonlySet<number> = new Set([10, 11])
 
 const HIGH_AMPLIFY_TARGET = 10
 const HIGH_REINFORCE_TARGET = 12
@@ -255,8 +253,8 @@ export type AdventureSeasonDays = {
   days: ActivityDayDetail[]
 }
 
-function isCollectedSeason(id: number): boolean {
-  return id >= FIRST_COLLECTED_SEASON_ID
+export function isActivitySeasonAllowed(id: number): boolean {
+  return ACTIVITY_SEASON_IDS.has(id)
 }
 
 export function toActivitySeasons(
@@ -266,7 +264,7 @@ export function toActivitySeasons(
   return seasons
     .filter(({ startsAt }) => startsAt <= now)
     .map(({ id, name, startsAt }) => {
-      const available = isCollectedSeason(id)
+      const available = isActivitySeasonAllowed(id)
 
       return { id, name, startsAt, available }
     })
@@ -277,7 +275,9 @@ export function findActivitySeason(
   seasonId: number | undefined
 ): ActivitySeasonRange | undefined {
   const index =
-    seasonId !== undefined ? seasons.findIndex(({ id }) => id === seasonId) : seasons.length - 1
+    seasonId !== undefined
+      ? seasons.findIndex(({ id, available }) => id === seasonId && available)
+      : seasons.findLastIndex(({ available }) => available)
   const season = seasons[index]
   if (season === undefined) {
     return undefined
@@ -291,22 +291,30 @@ export function findActivitySeason(
 export function toSeasonBackfillSpans(
   seasons: readonly StoredActivitySeason[]
 ): Map<number, SeasonBackfillSpan> {
-  return new Map(
-    seasons.map(({ id, startsAt }, index) => {
-      const nextStartsAt = seasons[index + 1]?.startsAt
+  const spans = new Map<number, SeasonBackfillSpan>()
 
-      return [id, { startsAt, nextStartsAt }]
-    })
-  )
+  for (const [index, season] of seasons.entries()) {
+    if (!season.available) {
+      continue
+    }
+
+    // 비활성 시즌의 시작 시각도 직전 시즌의 수집 경계다.
+    const nextStartsAt = seasons[index + 1]?.startsAt
+    spans.set(season.id, { startsAt: season.startsAt, nextStartsAt })
+  }
+
+  return spans
 }
 
 export function withSeasonBackfill(
   season: StoredActivitySeason,
   backfill: SeasonBackfillProgress
 ): StoredActivitySeason {
-  const available = season.available || isSeasonBackfilled(backfill)
+  if (!season.available) {
+    return season
+  }
 
-  return { ...season, available, backfill }
+  return { ...season, backfill }
 }
 
 export function withSeasonBackfills(
