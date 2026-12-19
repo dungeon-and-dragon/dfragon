@@ -9,7 +9,16 @@ import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
-import { ADVENTURE_ACTIVITY_URL, ADVENTURE_WEEKLY_URL } from './api/adventure.handlers'
+import { storyAdventureEquipment, storyAdventureTimeline } from './api/adventure.fixture'
+import {
+  ADVENTURE_ACTIVITY_URL,
+  ADVENTURE_EQUIPMENT_URL,
+  ADVENTURE_REFRESH_URL,
+  ADVENTURE_TIMELINE_URL,
+  ADVENTURE_WEEKLY_URL
+} from './api/adventure.handlers'
+import { AdventureEquipmentScreen } from './AdventureEquipmentScreen'
+import { AdventureTimelineScreen } from './AdventureTimelineScreen'
 import { AdventureEntryScreen, WeeklyScreen } from './WeeklyScreen'
 
 let container: HTMLDivElement
@@ -18,6 +27,18 @@ let requested: string[]
 
 beforeEach(() => {
   requested = []
+  server.use(
+    http.get(ADVENTURE_REFRESH_URL, ({ request }) => {
+      record(request)
+
+      return HttpResponse.json({ pending: false })
+    }),
+    http.post(ADVENTURE_REFRESH_URL, ({ request }) => {
+      record(request)
+
+      return HttpResponse.json({ accepted: true })
+    })
+  )
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -381,8 +402,10 @@ it('갱신을 누르면 다시 받는 동안 받아 둔 표와 받는 중 버튼
   expect(requested.toSorted()).toEqual([
     'GET /adventures/합성 모험단/activity',
     'GET /adventures/합성 모험단/activity',
+    'GET /adventures/합성 모험단/refresh',
     'GET /adventures/합성 모험단/weekly',
-    'GET /adventures/합성 모험단/weekly'
+    'GET /adventures/합성 모험단/weekly',
+    'POST /adventures/합성 모험단/refresh'
   ])
 })
 
@@ -405,6 +428,133 @@ it('갱신이 실패하면 오류 문구 없이 받아 둔 표를 둔다', async
   expect(bodyRows()).toHaveLength(2)
   expect(container.querySelector('section [role="alert"]')).toBeNull()
 })
+
+const REFRESH_POST = 'POST /adventures/합성 모험단/refresh'
+const REFRESH_GET = 'GET /adventures/합성 모험단/refresh'
+const WEEKLY_GET = 'GET /adventures/합성 모험단/weekly'
+
+it('갱신 요청을 보내지 못하면 기다리지 않고 다시 시도할 수 있다', async () => {
+  server.use(
+    http.post(
+      ADVENTURE_REFRESH_URL,
+      ({ request }) => {
+        record(request)
+
+        return failure()
+      },
+      { once: true }
+    )
+  )
+  await renderWeekly('합성 모험단', [respondWeekly(weekly)], { activityReplies: [failure] })
+  await vi.waitFor(() => expect(characterLinks()).toBe(2))
+
+  await act(async () => button('갱신')!.click())
+  await vi.waitFor(() => expect(button('갱신 다시 시도')?.disabled).toBe(false))
+  expect(requested.filter((request) => request.endsWith('/refresh'))).toEqual([REFRESH_POST])
+  expect(requested.filter((request) => request === WEEKLY_GET)).toHaveLength(1)
+
+  await act(async () => button('갱신 다시 시도')!.click())
+  await vi.waitFor(() => expect(button('갱신')?.disabled).toBe(true))
+  expect(requested.filter((request) => request.endsWith('/refresh'))).toEqual([
+    REFRESH_POST,
+    REFRESH_POST,
+    REFRESH_GET
+  ])
+})
+
+it('갱신 진행 상태가 남아 있는 동안 받아 둔 표를 보이고 화면을 떠나면 상태 조회를 멈춘다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    let pending = true
+    server.use(
+      http.get(ADVENTURE_REFRESH_URL, ({ request }) => {
+        record(request)
+
+        return HttpResponse.json({ pending })
+      })
+    )
+    const original = { ...weekly, characters: [weekly.characters[1]] }
+    await renderWeekly('합성 모험단', [respondWeekly(original), respondWeekly(weekly)], {
+      activityReplies: [failure]
+    })
+    await vi.waitFor(() => expect(characterLinks()).toBe(1))
+    expect(requested.filter((request) => request.endsWith('/refresh'))).toEqual([])
+
+    await act(async () => button('갱신')!.click())
+    await vi.waitFor(() => expect(requested).toContain(REFRESH_GET))
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    await vi.waitFor(() =>
+      expect(requested.filter((request) => request === REFRESH_GET)).toHaveLength(2)
+    )
+    expect(requested.filter((request) => request === WEEKLY_GET)).toHaveLength(1)
+    expect(characterLinks()).toBe(1)
+
+    await render(<AdventureEntryScreen onAdventureOpen={vi.fn()} />)
+    await act(async () => vi.advanceTimersByTimeAsync(12_000))
+    expect(requested.filter((request) => request === REFRESH_GET)).toHaveLength(2)
+
+    pending = false
+    await render(
+      <WeeklyScreen
+        adventureName="합성 모험단"
+        season={undefined}
+        onAdventureOpen={vi.fn()}
+        onSeasonChange={vi.fn()}
+      />
+    )
+    await vi.waitFor(() => expect(characterLinks()).toBe(2))
+    expect(requested.filter((request) => request === REFRESH_POST)).toHaveLength(1)
+    expect(requested.filter((request) => request === REFRESH_GET)).toHaveLength(3)
+    expect(requested.lastIndexOf(WEEKLY_GET)).toBeGreaterThan(requested.lastIndexOf(REFRESH_GET))
+    await act(async () => vi.advanceTimersByTimeAsync(12_000))
+    expect(requested.filter((request) => request === REFRESH_GET)).toHaveLength(3)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each(['상태 조회 실패', '대기 시간 초과'])(
+  '%s면 상태 확인을 멈추고 다시 확인할 때 동기화를 추가로 요청하지 않는다',
+  async (outcome) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let pending = true
+      server.use(
+        http.get(ADVENTURE_REFRESH_URL, ({ request }) => {
+          record(request)
+
+          if (pending && outcome === '상태 조회 실패') {
+            return failure()
+          }
+
+          return HttpResponse.json({ pending })
+        })
+      )
+      await renderWeekly('합성 모험단', [respondWeekly(weekly)], { activityReplies: [failure] })
+      await vi.waitFor(() => expect(characterLinks()).toBe(2))
+      await act(async () => button('갱신')!.click())
+      await vi.waitFor(() => expect(requested).toContain(REFRESH_GET))
+      if (outcome === '대기 시간 초과') {
+        await act(async () => vi.advanceTimersByTimeAsync(93_000))
+      }
+
+      await vi.waitFor(() => expect(button('상태 다시 확인')?.disabled).toBe(false))
+      const reads = requested.filter((request) => request === REFRESH_GET).length
+      await act(async () => vi.advanceTimersByTimeAsync(9000))
+      expect(requested.filter((request) => request === REFRESH_GET)).toHaveLength(reads)
+      expect(requested.filter((request) => request === WEEKLY_GET)).toHaveLength(1)
+
+      pending = false
+      await act(async () => button('상태 다시 확인')!.click())
+      await vi.waitFor(() => expect(button('갱신')?.disabled).toBe(true))
+      expect(requested.filter((request) => request === REFRESH_POST)).toHaveLength(1)
+      expect(requested.filter((request) => request === REFRESH_GET)).toHaveLength(reads + 1)
+      expect(requested.filter((request) => request === WEEKLY_GET)).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+)
 
 it('갱신 버튼은 누른 뒤 5분 동안 꺼 두고, 화면을 다시 그려도 그대로 두며 5분이 지나면 켠다', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -439,3 +589,52 @@ it('갱신 버튼은 누른 뒤 5분 동안 꺼 두고, 화면을 다시 그려�
     vi.useRealTimers()
   }
 })
+
+it.each([
+  ['장비', AdventureEquipmentScreen, 'equipment'],
+  ['타임라인', AdventureTimelineScreen, 'timeline']
+] as const)(
+  '%s 탭에서 갱신하면 새 조회를 시작하고, 받는 중에 탭을 옮겨도 동기화를 한 번만 요청한다',
+  async (_name, Screen, path) => {
+    const accepted = Promise.withResolvers<Response>()
+    server.use(
+      oathCatalogHandlers.notUploaded,
+      http.post(ADVENTURE_REFRESH_URL, ({ request }) => {
+        record(request)
+
+        return accepted.promise
+      })
+    )
+    serve(ADVENTURE_EQUIPMENT_URL, [() => HttpResponse.json(storyAdventureEquipment(null, null))])
+    serve(ADVENTURE_TIMELINE_URL, [() => HttpResponse.json(storyAdventureTimeline(null))])
+    const secondTab = path === 'equipment' ? 'timeline' : 'equipment'
+    const OtherScreen = path === 'equipment' ? AdventureTimelineScreen : AdventureEquipmentScreen
+    const props = {
+      adventureName: '합성 모험단',
+      search: {},
+      onSearchChange: vi.fn(),
+      onAdventureOpen: vi.fn()
+    }
+    await render(<Screen {...props} />)
+    const get = `GET /adventures/합성 모험단/${path}`
+    const otherGet = `GET /adventures/합성 모험단/${secondTab}`
+    const post = 'POST /adventures/합성 모험단/refresh'
+    await vi.waitFor(() => expect(requested).toEqual([get]))
+
+    await act(async () => button('갱신')!.click())
+    await vi.waitFor(() => expect(requested).toEqual([get, post]))
+    await render(<OtherScreen {...props} />)
+    await vi.waitFor(() => expect(button('받는 중')?.disabled).toBe(true))
+    await act(async () => button('받는 중')!.click())
+    await vi.waitFor(() => expect(requested).toEqual([get, post, otherGet]))
+    await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
+
+    accepted.resolve(HttpResponse.json({ accepted: true }))
+    await vi.waitFor(() => expect(button('갱신')?.disabled).toBe(true))
+    const status = 'GET /adventures/합성 모험단/refresh'
+    expect(requested).toEqual([get, post, otherGet, status, otherGet])
+    await render(<Screen {...props} />)
+    await vi.waitFor(() => expect(requested).toEqual([get, post, otherGet, status, otherGet, get]))
+    expect(button('갱신')?.disabled).toBe(true)
+  }
+)

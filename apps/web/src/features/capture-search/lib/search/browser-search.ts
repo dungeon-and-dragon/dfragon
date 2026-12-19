@@ -1,7 +1,7 @@
 import type { DiagnosticCode } from '#shared/lib/diagnostics'
 import {
   createCachedCharacterCandidates,
-  createCachedCharacterDetails
+  createCachedCharacterCardSummary
 } from './character-response-cache'
 import { createCaptureSearchLifetime } from './capture-lifetime'
 import { createCharacterImageSource } from './character-image-source'
@@ -16,7 +16,7 @@ import {
 } from './search'
 import {
   requestCharacterCandidates,
-  requestCharacterDetails,
+  requestCharacterCardSummary,
   requestCharacterImage,
   type CharacterApi
 } from '#features/capture-search/api/character-requests'
@@ -62,7 +62,9 @@ export function createBrowserSearchRuntime(
       }
     }
   })
-  const details = createCachedCharacterDetails((input) => requestCharacterDetails(api, input))
+  const details = createCachedCharacterCardSummary((input) =>
+    requestCharacterCardSummary(api, input)
+  )
   const scorePortrait = createPortraitColorScorer(policy, createMessageChannelYield())
 
   return {

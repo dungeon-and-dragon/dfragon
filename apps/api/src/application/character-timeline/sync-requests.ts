@@ -15,8 +15,7 @@ const syncRequest = ({ serverId, characterId }: TimelineCharacter): TimelineSync
   seasonId: 0
 })
 
-// 상세 조회와 모험단 화면이 부르며 넣기를 기다리지 않는다. 넣기가 실패하면 부르는 쪽이 아니라 넣는 쪽이 알린다.
-export type RequestTimelineSync = (characters: readonly TimelineCharacter[]) => void
+export type RequestTimelineSync = (characters: readonly TimelineCharacter[]) => Promise<void>
 
 export type TimelineSyncRequestPorts = {
   now: () => Date

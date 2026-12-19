@@ -9,7 +9,6 @@ import {
   projectCharacterDetails,
   projectCharacterFreshness,
   type CharacterIdentity,
-  type CharacterPayload,
   type CharacterPayloads,
   type FetchedCharacterPayloads
 } from '@dfragon/server-core/domain/character-detail/index.js'
@@ -28,7 +27,11 @@ import {
   hasUnavailableItemDetail
 } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { CharacterCatalog } from '@dfragon/server-core/application/character-catalog/ports.js'
-import { type LoadCharacter, createCharacterCache } from './character-cache.js'
+import {
+  type LoadCharacter,
+  type ReadStoredPayloads,
+  createCharacterCache
+} from './character-cache.js'
 import {
   type NeopleStageTimings,
   elapsedMs
@@ -58,7 +61,8 @@ export interface CharacterDetailDependencies {
   calculateScore: CalculateScore
   publishCharacterFetched?: PublishCharacterFetched
   readStoredDetail?: ReadStoredCharacterDetail
-  readStoredPayloads?: (identity: CharacterIdentity) => Promise<FetchedCharacterPayloads | null>
+  readStoredPayloads?: ReadStoredPayloads
+  readFreshStoredPayloads?: ReadStoredPayloads
 }
 
 export type ReadStoredCharacterDetail = (
@@ -83,7 +87,7 @@ export class CharacterDetailService {
       const fetchedAt = new Date()
 
       return { payloads, fetchedAt }
-    })
+    }, this.ports.readFreshStoredPayloads)
   }
 
   get(
@@ -123,15 +127,6 @@ export class CharacterDetailService {
     const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
 
     return this.track(this.loadStoredScoreSource(identity, signal))
-  }
-
-  /** 상세 조회와 같은 캐시의 장비 섹션 원문만 돌려주며, 상세 본문을 저장하거나 조회를 알리지 않는다. */
-  equipment(
-    identity: CharacterIdentity,
-    signal: AbortSignal,
-    timings: NeopleStageTimings
-  ): Promise<CharacterPayload> {
-    return this.track(this.loadEquipment(identity, signal, timings))
   }
 
   async close(): Promise<void> {
@@ -196,8 +191,12 @@ export class CharacterDetailService {
         throw new CharacterDetailFailure('internal')
       }
 
-      const character = await loadCharacter(identity, signal, timings)
+      const { character, source } = await loadCharacter(identity, signal, timings)
       const built = this.buildResponse(identity, character, signal, timings)
+      if (source === 'stored') {
+        return (await built).response
+      }
+
       const observation = built.then(
         (value) => value.observation,
         () => null
@@ -245,26 +244,6 @@ export class CharacterDetailService {
     return { body, reused: false }
   }
 
-  private async loadEquipment(
-    identity: CharacterIdentity,
-    requestSignal: AbortSignal,
-    timings: NeopleStageTimings
-  ): Promise<CharacterPayload> {
-    const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
-
-    try {
-      if (signal.aborted) {
-        throw new CharacterDetailFailure('internal')
-      }
-
-      const { payloads } = await this.characters.get(identity, signal, timings)
-
-      return payloads.equipment
-    } catch (error) {
-      throw characterDetailFailure(error)
-    }
-  }
-
   private async loadScoreSource(
     identity: CharacterIdentity,
     requestSignal: AbortSignal,
@@ -278,7 +257,7 @@ export class CharacterDetailService {
         throw new CharacterDetailFailure('internal')
       }
 
-      const character = await loadCharacter(identity, signal, timings)
+      const { character } = await loadCharacter(identity, signal, timings)
 
       return await this.projectScoreSource(identity, character, signal)
     } catch (error) {

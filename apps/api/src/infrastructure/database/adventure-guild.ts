@@ -2,6 +2,7 @@ import {
   type DatabaseClient,
   type RankedStoredCharacter,
   type StoredGuild,
+  hasAdventureTimelineSyncRequests,
   readAdventureSetCharacters,
   readGuild
 } from '@dfragon/database'
@@ -31,6 +32,10 @@ export class DatabaseAdventureGuildRepository implements AdventureGuildRepositor
 
   readAdventureCharacters(adventureName: string): Promise<RankedStoredCharacter[]> {
     return readAdventureSetCharacters(this.client, adventureName)
+  }
+
+  hasAdventureTimelineSyncRequests(adventureName: string): Promise<boolean> {
+    return hasAdventureTimelineSyncRequests(this.client, adventureName)
   }
 
   readGuild(guildId: string): Promise<StoredGuild> {

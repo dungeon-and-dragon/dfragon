@@ -77,7 +77,7 @@ const FULL_EPIC: readonly WornSlot[] = [
   { slotId: 'EARRING', tune: 0 }
 ]
 
-/** 캐릭터 순서별 회수 응답이다. null은 계산하지 못한 캐릭터다. */
+/** 캐릭터 순서별 회수 응답이다. null은 저장 장비가 없는 캐릭터다. */
 export function storyRecoveries(): readonly (EpicSouls | null)[] {
   return [
     storyEpicSouls(FULL_EPIC, 3),

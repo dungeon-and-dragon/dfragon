@@ -1,7 +1,6 @@
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { SkillLevelAction, SkillWindowIcon } from '#entities/catalog'
 import { type SkillLevelCell, SkillLevelingGrid } from '#widgets/skill-window'
-import type { SkillDescriptions } from '#pages/character-simulator/api/useSkillDescriptions'
 import {
   type SimulatorSkillLeveling,
   skillLevelCellOf
@@ -19,7 +18,6 @@ export function SkillLevelingSection({
   skillLeveling,
   upgrades,
   finalLevelOf,
-  descriptions,
   selectedSkillId,
   onPress
 }: {
@@ -27,7 +25,6 @@ export function SkillLevelingSection({
   skillLeveling: SimulatorSkillLeveling | null
   upgrades: SimulatorSkillUpgrades | null
   finalLevelOf: (icon: SkillWindowIcon) => number
-  descriptions: SkillDescriptions
   selectedSkillId: number | null
   onPress: (skillId: number, action: SkillLevelAction) => void
 }): React.JSX.Element | null {
@@ -60,13 +57,7 @@ export function SkillLevelingSection({
   }
 
   function tooltipOf(icon: SkillWindowIcon): React.JSX.Element {
-    return (
-      <SkillDescriptionContent
-        name={icon.name}
-        level={finalLevelOf(icon)}
-        descriptions={descriptions}
-      />
-    )
+    return <SkillDescriptionContent name={icon.name} level={finalLevelOf(icon)} />
   }
 
   return (

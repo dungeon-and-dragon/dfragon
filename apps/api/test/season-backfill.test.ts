@@ -21,7 +21,7 @@ import {
 } from '../src/domain/character-timeline/season-backfill.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import type { TimelineSyncRequestRepository } from '../src/application/character-timeline/repository.js'
-import { memoryTimelineRequests } from './timeline-request-fixtures.js'
+import { memoryTimelineRequests, requestKey } from './timeline-request-fixtures.js'
 
 // 시즌 시작은 운영 DB seasons 표와 같은 값이고, 캐릭터와 타임라인은 합성이다.
 const at = (time: string) => new Date(`${time}+09:00`)
@@ -230,6 +230,7 @@ async function listen(
     todayGrade: { fetchShopGrade: unused },
     adventureGuild: {
       readAdventureCharacters: unused,
+      hasAdventureTimelineSyncRequests: unused,
       readGuild: unused,
       readAdventureWeeklyClears: unused,
       readAdventureEquipment: unused,
@@ -266,7 +267,7 @@ function backfillRead(): AdventureSeasonBackfillRead {
   }
 }
 
-test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 요청을 넣은 뒤 진행률을 주며, 요청 행이 없어지면 running이 false이다', async (t) => {
+test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 요청을 한 번만 넣고, 요청 행이 없어지면 running이 false이다', async (t) => {
   const requests = memoryTimelineRequests()
   const reads: [string, number][] = []
   const { app, origin } = await listen(
@@ -310,11 +311,10 @@ test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 
     ['합성 모험단', 10],
     ['합성 모험단', 10]
   ])
-  // 시즌 활동 조회는 캐릭터마다 정기 동기화도 넣어, 옛 시즌 받기 행만 본다.
-  assert.deepEqual(
-    requests.keys().filter((key) => key.startsWith('season-backfill/')),
-    ['season-backfill/cain/season-backfill/10', 'season-backfill/siroco/season-backfill-other/10']
-  )
+  assert.deepEqual(requests.inserted.map(requestKey), [
+    'season-backfill/cain/season-backfill/10',
+    'season-backfill/siroco/season-backfill-other/10'
+  ])
   assert.deepEqual((await activity.json()).seasons, [
     expected,
     { id: 11, name: '천해천', startsAt: '2026-03-25T21:00:00.000Z', available: true }

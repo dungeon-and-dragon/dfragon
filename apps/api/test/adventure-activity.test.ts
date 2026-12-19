@@ -1057,6 +1057,7 @@ async function listen(
     todayGrade: { fetchShopGrade: unused },
     adventureGuild: {
       readAdventureCharacters: unused,
+      hasAdventureTimelineSyncRequests: unused,
       readGuild: unused,
       readAdventureWeeklyClears: unused,
       readAdventureEquipment: unused,
@@ -1089,13 +1090,9 @@ const activityRead: AdventureActivityRead = {
   }
 }
 
-test('시즌 활동 조회는 고른 시즌을 넘기고 캐릭터마다 동기화를 요청하되 끝나기를 기다리지 않는다', async () => {
+test('시즌 활동 조회와 다시 조회는 고른 시즌을 넘기고 정기 동기화를 요청하지 않는다', async () => {
   const reads: [string, number | undefined][] = []
   const requested: TimelineCharacter[] = []
-  let release!: () => void
-  const syncing = new Promise<void>((resolve) => {
-    release = resolve
-  })
   const { app, origin } = await listen(
     {
       readAdventureActivity: async (adventureName, seasonId) => {
@@ -1107,7 +1104,7 @@ test('시즌 활동 조회는 고른 시즌을 넘기고 캐릭터마다 동기�
     (character) => {
       requested.push(character)
 
-      return syncing
+      return Promise.resolve()
     }
   )
   try {
@@ -1131,13 +1128,9 @@ test('시즌 활동 조회는 고른 시즌을 넘기고 캐릭터마다 동기�
       ['합성 모험단', undefined],
       ['합성 모험단', 10]
     ])
-    release()
-    while (requested.length < 2) {
-      await nextTurn()
-    }
-    assert.deepEqual(requested.slice(0, 2), activityRead.characters)
+    await nextTurn()
+    assert.deepEqual(requested, [])
   } finally {
-    release()
     await app.close()
   }
 })

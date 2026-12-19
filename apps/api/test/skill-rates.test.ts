@@ -1657,3 +1657,50 @@ test('스킬 설명은 모듈의 전직 스킬과 배운 스킬의 설명, 레�
   )
   assert.deepEqual(calculator.inputs, [])
 })
+
+test('스킬 ID로 설명을 받을 때 고른 스킬만 조회하고 같은 직업의 동시 요청은 스킬 상세를 공유한다', async (t) => {
+  const { original, details } = dealer()
+  const learned = styleOf(original).active[0]!.skillId
+  const levelInfo = { optionDesc: null, rows: [{ level: 1 }] }
+  const neople = neopleSkills(new Set(), {
+    [FIRST_SKILL]: { type: 'active', levelInfo },
+    [learned]: { type: 'active', levelInfo }
+  })
+  const calculator = skillModule([FIRST_SKILL])
+  const origin = await listen(t, {
+    details,
+    skillRates: { fetchSkillDetail: neople.fetchSkillDetail, module: calculator.module }
+  })
+  const description = (characterId: string, skillId: string) =>
+    fetch(new URL(`/characters/siroco/${characterId}/skill-descriptions/${skillId}`, origin))
+
+  const responses = await Promise.all([
+    description('first', learned),
+    description('second', learned)
+  ])
+  for (const response of responses) {
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), {
+      skills: [
+        {
+          name: `스킬 ${learned}`,
+          kind: 'active',
+          description: null,
+          effect: null,
+          levels: [{ level: 1, cooldown: null, mp: null, values: {} }]
+        }
+      ]
+    })
+  }
+  assert.deepEqual(neople.requested, [learned])
+
+  const unlearned = await description('first', FIRST_SKILL)
+  assert.equal(unlearned.status, 200)
+  assert.equal((await unlearned.json()).skills[0].name, `스킬 ${FIRST_SKILL}`)
+
+  const unknown = await description('first', SECOND_SKILL)
+  assert.equal(unknown.status, 200)
+  assert.deepEqual(await unknown.json(), { skills: [] })
+  assert.deepEqual(neople.requested, [learned, FIRST_SKILL])
+  assert.deepEqual(calculator.inputs, [])
+})

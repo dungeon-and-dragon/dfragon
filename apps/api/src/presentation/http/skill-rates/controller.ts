@@ -72,11 +72,12 @@ export class SkillRatesController {
       })
     })
 
-    routes.get('/:serverId/:characterId/skill-descriptions', async (c) => {
+    // 경로에 스킬 ID가 없는 요청은 이전 웹에서 열린 탭이 보낸다.
+    routes.get('/:serverId/:characterId/skill-descriptions/:skillId?', async (c) => {
       const identity = parseCharacterIdentity(c.req.param('serverId'), c.req.param('characterId'))
 
       return respondUnlessDisconnected(c, async (signal) => {
-        const skills = await this.service.descriptions(identity, signal)
+        const skills = await this.service.descriptions(identity, signal, c.req.param('skillId'))
         const response: SkillDescriptionsResponse = { skills }
 
         return c.json(response)

@@ -1,4 +1,4 @@
-import type { RankedStoredCharacter, StoredGuild, TimelineCharacter } from '@dfragon/database'
+import type { RankedStoredCharacter, StoredGuild } from '@dfragon/database'
 import {
   type ActivitySeason,
   type AdventureActivity,
@@ -28,17 +28,24 @@ export class AdventureGuildService {
     return this.repository.readAdventureCharacters(adventureName)
   }
 
+  async refreshAdventure(adventureName: string): Promise<void> {
+    const characters = await this.repository.readAdventureCharacters(adventureName)
+
+    await this.requestTimelineSync(
+      characters.map(({ serverId, characterId }) => ({ serverId, characterId }))
+    )
+  }
+
+  adventureRefreshPending(adventureName: string): Promise<boolean> {
+    return this.repository.hasAdventureTimelineSyncRequests(adventureName)
+  }
+
   guild(guildId: string): Promise<StoredGuild> {
     return this.repository.readGuild(guildId)
   }
 
-  async adventureWeekly(adventureName: string): Promise<AdventureWeeklyClears> {
-    const weekly = await this.repository.readAdventureWeeklyClears(adventureName)
-
-    // 동기화는 기다리지 않아 이번 응답은 지금 저장된 값이고, 다음 조회부터 새 클리어가 보인다.
-    this.requestTimelineSync(weekly.characters.map(toTimelineCharacter))
-
-    return weekly
+  adventureWeekly(adventureName: string): Promise<AdventureWeeklyClears> {
+    return this.repository.readAdventureWeeklyClears(adventureName)
   }
 
   async adventureEquipment(
@@ -47,10 +54,6 @@ export class AdventureGuildService {
   ): Promise<SelectedAdventureEquipment> {
     const equipment = await this.repository.readAdventureEquipment(adventureName)
 
-    this.requestTimelineSync(
-      equipment.servers.flatMap(({ characters }) => characters.map(toTimelineCharacter))
-    )
-
     return selectAdventureEquipment(equipment, query)
   }
 
@@ -58,12 +61,7 @@ export class AdventureGuildService {
     adventureName: string,
     query: AdventureTimelineQuery
   ): Promise<AdventureTimelinePage> {
-    const { characters, page } = await this.repository.readAdventureTimeline(adventureName, query)
-
-    // 이어 받기는 첫 묶음 뒤에만 오므로 첫 묶음을 줄 때만 동기화를 요청한다.
-    if (query.before === undefined) {
-      this.requestTimelineSync(characters.map(toTimelineCharacter))
-    }
+    const { page } = await this.repository.readAdventureTimeline(adventureName, query)
 
     return page
   }
@@ -77,8 +75,6 @@ export class AdventureGuildService {
     if (read === undefined) {
       throw new CharacterDetailFailure('query')
     }
-
-    this.requestTimelineSync(read.characters.map(toTimelineCharacter))
 
     const running = await this.seasonBackfill.readSeasonBackfillRunning(read.characters)
     const seasons = read.activity.seasons.map((season) => withRunning(season, running))
@@ -104,15 +100,16 @@ export class AdventureGuildService {
       throw new CharacterDetailFailure('query')
     }
 
-    await this.seasonBackfill.requestSeasonBackfill(read.jobs)
     const running = await this.seasonBackfill.readSeasonBackfillRunning(read.characters)
+    if (running.has(seasonId) || read.jobs.length === 0) {
+      return withRunning(read.season, running)
+    }
 
-    return withRunning(read.season, running)
+    await this.seasonBackfill.requestSeasonBackfill(read.jobs)
+    const started = await this.seasonBackfill.readSeasonBackfillRunning(read.characters)
+
+    return withRunning(read.season, started)
   }
-}
-
-function toTimelineCharacter({ serverId, characterId }: TimelineCharacter): TimelineCharacter {
-  return { serverId, characterId }
 }
 
 // 받는 중인지는 요청 행으로 알아, DB에서 읽은 진행률에 여기서 붙인다.
@@ -136,6 +133,7 @@ export const noSeasonBackfill: SeasonBackfillRequests = {
 
 export const emptyAdventureGuildRepository: AdventureGuildRepository = {
   readAdventureCharacters: async () => [],
+  hasAdventureTimelineSyncRequests: async () => false,
   readGuild: async () => ({ guildName: null, members: [] }),
   readAdventureWeeklyClears: async () => ({ clearNames: [], characters: [] }),
   readAdventureEquipment: async () => ({ sets: [], servers: [] }),

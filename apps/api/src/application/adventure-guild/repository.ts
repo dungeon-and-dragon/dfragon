@@ -28,6 +28,7 @@ export type AdventureTimelineRead = {
 
 export interface AdventureGuildRepository {
   readAdventureCharacters(adventureName: string): Promise<RankedStoredCharacter[]>
+  hasAdventureTimelineSyncRequests(adventureName: string): Promise<boolean>
   readGuild(guildId: string): Promise<StoredGuild>
   readAdventureWeeklyClears(adventureName: string): Promise<AdventureWeeklyClears>
   readAdventureEquipment(adventureName: string): Promise<AdventureEquipment>

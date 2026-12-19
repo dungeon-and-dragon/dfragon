@@ -6,6 +6,8 @@ import {
   readCharacterHistory,
   readCharacterHistorySnapshot,
   readCharacterSectionHistory,
+  readEpicSoulEquipment,
+  saveEpicSoulEquipment,
   recordCharacter,
   recordCharacterHistory
 } from '../dist/index.js'
@@ -562,4 +564,39 @@ test('섹션 이력 읽기는 고른 섹션의 행만 받은 시각 순으로 �
     { section: 'equipment', observedAt: nov16At2200, data: sections.equipment },
     { section: 'equipment', observedAt: nov17At0900, data: changedEquipment }
   ])
+})
+
+test('에소찾기는 최근 장비만 사용하고 장비 단독 갱신은 상세 이력과 분리한다', {
+  skip: port === undefined
+}, async () => {
+  const key = await createCharacter('epic-soul')
+  assert.equal(await readEpicSoulEquipment(client, key), null)
+  await recordCharacterHistory(client, historyOf(key, nov10At2200))
+  const stored = await readEpicSoulEquipment(client, key)
+  assert.deepEqual(stored.equipment.equipment, sections.equipment.equipment)
+
+  const refreshed = { equipment: [{ slotId: 'JACKET', itemId: 'new' }] }
+  await saveEpicSoulEquipment(client, key, refreshed, nov12At2200)
+  await saveEpicSoulEquipment(client, key, { equipment: [] }, nov12At215959)
+  assert.deepEqual(await readEpicSoulEquipment(client, key), {
+    equipment: refreshed,
+    fetchedAt: nov12At2200
+  })
+  const snapshot = await readCharacterHistorySnapshot(client, key, nov14At2200)
+  assert.deepEqual(snapshot.sections.equipment, sections.equipment)
+
+  const lowered = { ...basic, fame: basic.fame - 1 }
+  await recordCharacterHistory(client, historyOf(key, at('14T21:59:59'), { basic: lowered }))
+  assert.deepEqual(await readEpicSoulEquipment(client, key), {
+    equipment: refreshed,
+    fetchedAt: nov12At2200
+  })
+
+  await recordCharacterHistory(client, historyOf(key, nov14At2200))
+  const updated = await readEpicSoulEquipment(client, key)
+  assert.deepEqual(updated.equipment.equipment, sections.equipment.equipment)
+  assert.deepEqual(updated.fetchedAt, nov14At2200)
+  await saveEpicSoulEquipment(client, key, { equipment: null }, nov16At2200)
+  const empty = await readEpicSoulEquipment(client, key)
+  assert.deepEqual(empty.equipment.equipment, [])
 })

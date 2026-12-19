@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react'
 import { z } from 'zod'
 import type { CharacterIdentity } from '#entities/character'
 import { requestCharacterJson } from '#entities/character-detail'
@@ -20,37 +21,50 @@ const skillDescriptionSchema = z.object({
   )
 })
 
-// 스킬 탭 묶음과 이름으로 잇도록 이름으로 찾는 Map으로 만든다.
-const skillDescriptionsSchema = z
-  .object({ skills: z.array(skillDescriptionSchema) })
-  .transform(
-    ({ skills }): SkillDescriptions => new Map(skills.map((skill) => [skill.name.trim(), skill]))
-  )
+const skillDescriptionsSchema = z.object({ skills: z.array(skillDescriptionSchema) })
 
 export type SkillDescription = z.output<typeof skillDescriptionSchema>
-export type SkillDescriptions = ReadonlyMap<string, SkillDescription>
 
-const NO_DESCRIPTIONS: SkillDescriptions = new Map()
+export const SkillDescriptionSource = createContext<Readonly<{
+  identity: CharacterIdentity
+  skillIdsByName: ReadonlyMap<string, string>
+}> | null>(null)
 
-/** 설명은 없어도 화면을 쓸 수 있어, 받는 중이거나 받지 못하면 비어 있다. */
-export function useSkillDescriptions(
-  { serverId, characterId }: CharacterIdentity,
-  enabled: boolean
-): SkillDescriptions {
+export function useSkillDescription(name: string): SkillDescription | undefined {
+  const source = useContext(SkillDescriptionSource)
+  const skillName = name.trim()
+  const skillId = source?.skillIdsByName.get(skillName)
   const result = useLoadedResult(
-    ['character', serverId, characterId, SKILL_DESCRIPTIONS_PATH],
-    () =>
-      requestCharacterJson(
-        { serverId, characterId },
-        SKILL_DESCRIPTIONS_PATH,
+    [
+      'character',
+      source?.identity.serverId,
+      source?.identity.characterId,
+      SKILL_DESCRIPTIONS_PATH,
+      skillId
+    ],
+    async () => {
+      if (source === null || skillId === undefined) {
+        return null
+      }
+
+      const { skills } = await requestCharacterJson(
+        source.identity,
+        `${SKILL_DESCRIPTIONS_PATH}/${encodeURIComponent(skillId)}`,
         skillDescriptionsSchema
-      ),
-    { enabled }
+      )
+
+      const description = skills[0] ?? null
+
+      return description
+    },
+    { enabled: skillId !== undefined }
   )
 
-  if (result.status !== 'success') {
-    return NO_DESCRIPTIONS
+  const skill = result.status === 'success' ? result.value : null
+
+  if (skill?.name.trim() === skillName) {
+    return skill
   }
 
-  return result.value
+  return undefined
 }

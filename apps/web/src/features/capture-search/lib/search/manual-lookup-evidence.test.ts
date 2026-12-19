@@ -3,7 +3,7 @@ import type { CharacterCandidate, CharacterDetails } from '#entities/character'
 import type { ManualCharacterLookup, OcrSearchObservation, RaidRowObservation } from './search'
 import type {
   CharacterCandidatesHttp,
-  CharacterDetailsHttp
+  CharacterCardSummaryHttp
 } from '#features/capture-search/api/character-requests'
 import type { CharacterImageHttp } from './character-image-source'
 import type { PortraitColorScorer } from './portrait-color'
@@ -93,7 +93,7 @@ function fixture(kind: 'party' | 'raid') {
       alignment: { x: 0, y: 0, width: 1, height: 1 }
     }
   })
-  const getDetails = vi.fn<CharacterDetailsHttp>(async (identity) => details(identity))
+  const getDetails = vi.fn<CharacterCardSummaryHttp>(async (identity) => details(identity))
   const lifetime = createCaptureSearchLifetime({
     publish: vi.fn(),
     slotCount: kind === 'raid' ? 12 : 4,

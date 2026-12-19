@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi, type MockedFunction } from 'v
 import type { CharacterCandidate, CharacterDetails } from '#entities/character'
 import type {
   CharacterCandidatesHttp,
-  CharacterDetailsHttp
+  CharacterCardSummaryHttp
 } from '#features/capture-search/api/character-requests'
 import { createCaptureSearchLifetime } from './capture-lifetime'
 import { deferred } from '#testing/test-support/async-test-fixture'
@@ -65,7 +65,7 @@ function fixture() {
     ({ nickname }) => searches.get(nickname)!.promise
   )
   const loads: DetailsLoad[] = []
-  const getDetails: MockedFunction<CharacterDetailsHttp> = vi.fn(
+  const getDetails: MockedFunction<CharacterCardSummaryHttp> = vi.fn(
     ({ characterId, signal }) =>
       new Promise<CharacterDetails>((resolve, reject) => {
         loads.push({ characterId, signal, resolve: () => resolve(details(characterId)), reject })

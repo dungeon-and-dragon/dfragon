@@ -32,32 +32,37 @@ describe('seasonBar', () => {
     ).toEqual({ state: 'ready' })
   })
 
-  it('받기 상태가 없는 고를 수 없는 시즌은 잠근다', () => {
+  it('고를 수 없는 시즌은 예전 진행 상태가 남아 있어도 잠근다', () => {
     expect(seasonBar(SEASON)).toEqual({ state: 'locked' })
+    expect(seasonBar({ ...SEASON, backfill: { done: 12, total: 30, running: true } })).toEqual({
+      state: 'locked'
+    })
   })
 
   it('받는 중인 시즌은 진행률과 받는 중임을 준다', () => {
-    expect(seasonBar({ ...SEASON, backfill: { done: 12, total: 30, running: true } })).toEqual({
+    expect(
+      seasonBar({ ...SEASON, available: true, backfill: { done: 12, total: 30, running: true } })
+    ).toEqual({
       state: 'backfill',
       progress: 0.4,
-      running: true,
-      selectable: false
+      running: true
     })
   })
 
   it('받다 멈춘 시즌은 받은 만큼의 진행률을 그대로 두고 받는 중이 아니다', () => {
-    expect(seasonBar({ ...SEASON, backfill: { done: 12, total: 30, running: false } })).toEqual({
+    expect(
+      seasonBar({ ...SEASON, available: true, backfill: { done: 12, total: 30, running: false } })
+    ).toEqual({
       state: 'backfill',
       progress: 0.4,
-      running: false,
-      selectable: false
+      running: false
     })
   })
 
   it('받은 만큼 집계하는 시즌은 받을 구간이 남았으면 고를 수 있는 받기 막대이고, 다 받았으면 다른 시즌과 같다', () => {
     expect(
       seasonBar({ ...SEASON, available: true, backfill: { done: 1, total: 4, running: false } })
-    ).toEqual({ state: 'backfill', progress: 0.25, running: false, selectable: true })
+    ).toEqual({ state: 'backfill', progress: 0.25, running: false })
     expect(
       seasonBar({ ...SEASON, available: true, backfill: { done: 0, total: 0, running: false } })
     ).toEqual({ state: 'ready' })

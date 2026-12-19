@@ -13,7 +13,7 @@ import type { CharacterIdentificationInput } from './identify'
 import type { SearchOperationContext } from './operation'
 import type {
   CharacterCandidatesHttp,
-  CharacterDetailsHttp
+  CharacterCardSummaryHttp
 } from '#features/capture-search/api/character-requests'
 import {
   type CharacterImageHttp,
@@ -99,7 +99,7 @@ function fixture(shifts: Record<string, number> = { high: 20, low: 10, null: 30 
   candidates: MockedFunction<CharacterCandidatesHttp>
   image: MockedFunction<CharacterImageHttp>
   scorePortrait: MockedFunction<PortraitColorScorer>
-  getDetails: MockedFunction<CharacterDetailsHttp>
+  getDetails: MockedFunction<CharacterCardSummaryHttp>
   identify: ReturnType<typeof requestWith>
   input: CharacterIdentificationInput & SearchOperationContext
 } {
@@ -122,7 +122,7 @@ function fixture(shifts: Record<string, number> = { high: 20, low: 10, null: 30 
   const scorePortrait = vi.fn<PortraitColorScorer>(
     createPortraitColorScorer(INITIAL_PORTRAIT_COLOR_POLICY, () => setImmediate())
   )
-  const getDetails = vi.fn<CharacterDetailsHttp>(async ({ characterId }) => {
+  const getDetails = vi.fn<CharacterCardSummaryHttp>(async ({ characterId }) => {
     calls.push(`details:${characterId}`)
 
     return details(characterId)
