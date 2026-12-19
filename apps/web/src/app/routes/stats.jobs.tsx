@@ -7,7 +7,7 @@ import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/stats/jobs')({
   ssr: true,
-  head: () => pageHead({ title: '직업 통계', path: '/stats/jobs' }),
+  head: () => pageHead({ indexed: false, title: '직업 통계', path: '/stats/jobs' }),
   validateSearch: parseSetStatsSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ context: { queryClient }, deps }) => {
