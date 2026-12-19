@@ -4,12 +4,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOpsClient } from '#ops-api/ops-client'
-import { FakeOpsApi, job, labCandidate, run } from '#ops-testing/fake-ops-api'
+import { FakeOpsApi, labCandidate } from '#ops-testing/fake-ops-api'
 import { OpsApp } from './OpsApp'
 import { pageOf } from './pages'
 
 const NOW = new Date('2026-11-10T05:32:05.000Z')
-const PRICE_JOB = 'lab-candidate-price-refresh'
 
 let root: Root | undefined
 let container: HTMLDivElement
@@ -709,45 +708,13 @@ describe('실험실 후보 페이지', () => {
     expect(pendingDot('합성 칭호 A')).not.toBeNull()
   })
 
-  it('지금 받기를 누르면 후보 가격 job을 수동 실행하고, 실행 중이면 받는 중과 잠긴 버튼을 보인다', async () => {
+  it('후보 가격 job 상태와 실행 버튼 없이 저장된 최저가를 보인다', async () => {
     const api = new FakeOpsApi()
-    api.jobs = [
-      job({
-        name: PRICE_JOB,
-        lastFinishedRun: run({ id: 10, finishedAt: '2026-11-10T05:00:12.000Z' })
-      })
-    ]
-    api.labCandidates = [labCandidate({ itemName: '합성 칭호 A' })]
+    api.labCandidates = [labCandidate({ itemName: '합성 칭호 A', unitPrice: 1_000 })]
     await openCandidates(api)
 
-    const title = panel().querySelector('.section-title') as HTMLElement
-    expect(title.textContent).toBe('실험실 후보마지막 실행 11-10 14:00:12지금 받기')
-
-    await click(buttonIn(title, '지금 받기'))
-
-    await waitFor(() => expect(title.textContent).toContain('받는 중'))
-    expect(api.writes()).toEqual([
-      {
-        method: 'POST',
-        path: `/api/jobs/${PRICE_JOB}/runs`,
-        contentType: 'application/json',
-        body: { args: {} }
-      }
-    ])
-    expect(buttonIn(title, '지금 받기').disabled).toBe(true)
-  })
-
-  it('worker가 후보 가격 job을 올리지 않았으면 지금 받기 대신 그 문구를 보이고 표는 그대로 보인다', async () => {
-    const api = new FakeOpsApi()
-    api.jobs = [job({ name: 'stats' })]
-    api.labCandidates = [labCandidate({ itemName: '합성 칭호 A' })]
-    await openCandidates(api)
-
-    const title = panel().querySelector('.section-title') as HTMLElement
-    await waitFor(() =>
-      expect(title.textContent).toBe('실험실 후보worker가 후보 가격 job을 올리지 않았습니다.')
-    )
-    expect(rowNames()).toEqual(['합성 칭호 A'])
+    expect(panel().querySelector('h2')?.textContent).toBe('실험실 후보')
+    expect(cellsOf('합성 칭호 A')[4]).toBe('1,000')
   })
 
   it('최저가 칸을 펼치면 가격 이력을 받아 시각 순서로 값을 보이고 추이 그림을 그리며, 다시 누르면 접는다', async () => {
@@ -1003,30 +970,6 @@ describe('실험실 후보 페이지', () => {
       ['11-09 14:00', '120'],
       ['11-10 14:00', '100']
     ])
-  })
-
-  it('후보 가격 job의 새 실행이 끝나면 후보를 다시 읽어 바뀐 최저가를 보인다', async () => {
-    const api = new FakeOpsApi()
-    api.jobs = [job({ name: PRICE_JOB, lastFinishedRun: run({ id: 10 }) })]
-    api.labCandidates = [labCandidate({ itemName: '합성 칭호 A', unitPrice: 1_000 })]
-    const transport: typeof fetch = async (input, init) => {
-      const request = new Request(input, init)
-      const response = await api.fetch(request)
-
-      if (request.method === 'POST') {
-        api.jobs = [job({ name: PRICE_JOB, lastFinishedRun: run({ id: 11 }) })]
-        api.labCandidates = [labCandidate({ itemName: '합성 칭호 A', unitPrice: 2_000 })]
-      }
-
-      return response
-    }
-    await openCandidates(api, transport)
-    expect(cellsOf('합성 칭호 A')[4]).toBe('1,000')
-
-    await click(buttonIn(panel(), '지금 받기'))
-
-    await waitFor(() => expect(cellsOf('합성 칭호 A')[4]).toBe('2,000'))
-    expect(api.labCandidateQueries).toHaveLength(2)
   })
 
   it('제외를 누르면 확인 창 없이 제외하고, 후보 표에서 빼고 제외한 후보에 이름과 제외 시각을 보인다', async () => {

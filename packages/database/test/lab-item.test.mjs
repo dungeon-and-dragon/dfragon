@@ -9,7 +9,6 @@ import {
   deleteLabCandidatesOtherVersions,
   readLabCandidateIcon,
   readLabCandidateExclusions,
-  readLabCandidatePriceTargets,
   readLabCandidates,
   readLabCurrencies,
   readLabCurrencyIcon,
@@ -571,7 +570,7 @@ test('후보 조회는 종류, 부위, 역할을 거르고 명성순으로 가�
   })
 })
 
-test('후보 가격 대상은 고른 이름을 빼고, 고른 아이템의 가격 조회는 후보 상세를 이름으로 붙인다', {
+test('고른 아이템의 가격 조회는 후보 상세를 이름으로 붙인다', {
   skip: port === undefined
 }, async (t) => {
   const client = await connectWithEmptyTables(t)
@@ -580,15 +579,7 @@ test('후보 가격 대상은 고른 이름을 빼고, 고른 아이템의 가�
   await upsertLabCandidates(client, {
     versionId: 'first',
     importedAt,
-    items: [
-      selected,
-      noIcon,
-      candidate('합성 미선택 카드', {
-        kind: 'ENCHANT',
-        categories: ['WEAPON', 'JACKET'],
-        roles: ['dealer']
-      })
-    ]
+    items: [selected, noIcon]
   })
   await saveLabCandidateIcon(client, selected.itemName, pngIcon)
   await replaceLabItemGroup(client, {
@@ -601,9 +592,6 @@ test('후보 가격 대상은 고른 이름을 빼고, 고른 아이템의 가�
   })
   await replaceLabItemGroup(client, { ...weaponDealerFinal, items: [unpriced(selected.itemName)] })
 
-  assert.deepEqual(await readLabCandidatePriceTargets(client), [
-    { itemName: '합성 미선택 카드', exchanged: false, categories: ['WEAPON', 'JACKET'] }
-  ])
   const [{ iconUpdatedAt }] = await readLabCandidates(client, { kind: 'TITLE' })
   const rows = await readLabItemPrices(client)
   const candidateLines = { options: [{ name: '힘', value: '100' }], buffLines: ['합성 버프 옵션'] }
@@ -664,9 +652,6 @@ test('제외하면 후보 줄을 지우고 목록에 남기며, 같은 이름을
   assert.deepEqual(exclusions.map(({ itemName }) => itemName).sort(), [
     '합성 제외 후보',
     '합성 후보 없는 이름'
-  ])
-  assert.deepEqual(await readLabCandidatePriceTargets(client), [
-    { itemName: '합성 남는 후보', exchanged: false, categories: ['TITLE'] }
   ])
   assert.deepEqual(await saveLabCandidateIcon(client, '합성 제외 후보', pngIcon), {
     status: 'notFound'
@@ -922,10 +907,6 @@ test('실험실 아이템에 기본 이름만 있으면 가격 읽기는 플래�
       [[{ name: '힘', value: '100' }], ['합성 버프 옵션']],
       [null, null]
     ]
-  )
-  assert.deepEqual(
-    (await readLabCandidatePriceTargets(client)).map(({ itemName }) => itemName).sort(),
-    ['합성 변형만[30Lv]', '합성 변형만[40Lv]', titlePlatinum].sort()
   )
 })
 
