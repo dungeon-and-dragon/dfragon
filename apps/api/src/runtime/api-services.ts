@@ -19,7 +19,10 @@ import {
   type CharacterDetailDependencies,
   CharacterDetailService
 } from '#application/character-detail/index.js'
-import { EpicSoulRecoveryService } from '#application/epic-soul-recovery/index.js'
+import {
+  type EpicSoulRecoveryDependencies,
+  EpicSoulRecoveryService
+} from '#application/epic-soul-recovery/index.js'
 import { EquipmentSimulationService } from '#application/equipment-simulation/index.js'
 import type { FetchCharacterImage } from '#application/character-image/ports.js'
 import { CharacterImageService } from '#application/character-image/index.js'
@@ -93,6 +96,7 @@ export interface ApiServicesOptions {
   readonly recordCharacterSetupWarnings?: CharacterBasicRepository['recordSetupWarnings']
   readonly recordCharacterHistory?: CharacterBasicRepository['recordHistory']
   readonly recordCharacterSets?: CharacterBasicRepository['recordSets']
+  readonly epicSoulRecovery?: EpicSoulRecoveryDependencies
   readonly characterHistory?: CharacterHistoryRepository
   readonly adventureGuild?: AdventureGuildRepository
   readonly rankingStats?: RankingStatsRepository
@@ -314,8 +318,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     skillRatesModule
   )
   const epicSoulRecovery = new EpicSoulRecoveryService(
-    (identity) => characterHistory.readEquipment(identity),
-    (identity, signal) => details.equipment(identity, signal, unrecordedTimings)
+    options.epicSoulRecovery ?? {
+      read: async () => null,
+      save: async () => undefined,
+      fetch: async () => {
+        throw new Error('Equipment storage is not configured')
+      }
+    }
   )
   const itemDetail = new ItemDetailService(options.details.catalog)
   const todayGrade = new TodayGradeService(options.todayGrade.fetchShopGrade)
@@ -359,6 +368,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         () => search.close(),
         // 시뮬레이션은 진행 중인 계산을 끊지 않고 기다리므로, 그 계산이 쓰는 점수 worker보다 먼저 닫는다.
         () => equipmentSimulation.close(),
+        () => epicSoulRecovery.close(),
         () => details.close(),
         () => todayGrade.close(),
         () => clearStats.close(),

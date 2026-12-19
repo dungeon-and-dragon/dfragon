@@ -1,7 +1,7 @@
 import { ChevronDownIcon, ChevronRightIcon, IconButton } from '@dfragon/ui'
 import { useState, useSyncExternalStore } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
-import type { OathCatalog } from '#entities/catalog'
+import { type OathCatalog, useOathCatalog } from '#entities/catalog'
 import { formatCount } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
@@ -13,10 +13,7 @@ import {
   ScoreValue
 } from '#widgets/character-table'
 import { RankingSetLines } from '#widgets/ranking-filter'
-import {
-  type EpicSoulRecoveryResult,
-  useEpicSoulRecoveries
-} from '#pages/lab-epic-souls/api/useEpicSoulRecoveries'
+import type { EpicSoulRecoveryResult } from '#pages/lab-epic-souls/api/useEpicSoulRecoveries'
 import type { EpicSoulSlot } from '#pages/lab-epic-souls/model/epic-soul-recovery'
 import { EpicSoulSlotTable } from './EpicSoulSlotTable'
 
@@ -47,12 +44,13 @@ function isServerNarrow(): boolean {
 
 export function EpicSoulTable({
   characters,
-  catalog
+  results
 }: {
   characters: readonly AdventureCharacter[]
-  catalog: OathCatalog | null
+  results: readonly EpicSoulRecoveryResult[]
 }): React.JSX.Element {
-  const results = useEpicSoulRecoveries(characters)
+  const catalogResult = useOathCatalog()
+  const catalog = catalogResult.status === 'success' ? catalogResult.value : null
   const total = results.reduce((sum, result) => {
     if (result.status !== 'success') {
       return sum
@@ -218,6 +216,7 @@ function RecoveryCell({ result }: { result: EpicSoulRecoveryResult }): React.JSX
           <span aria-label="받는 중" className="skeleton h-[14px]" />
         </td>
       )
+    case 'missing':
     case 'error':
       return <td className="table-num text-fg-muted">{MISSING_VALUE}</td>
     case 'success':

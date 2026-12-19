@@ -165,6 +165,17 @@ export async function recordCharacterHistory(
     await writeBasic(transaction, input, latest)
     await writeSections(transaction, input)
 
+    // 장비가 과거와 같아 새 이력 행이 생기지 않아도 중간에 따로 갱신한 장비보다 최근 관측이다.
+    const equipment = input.sections.equipment?.equipment
+    if (Array.isArray(equipment) || equipment === null) {
+      const items = JSON.stringify(equipment ?? [])
+      await transaction.$executeRaw`
+        UPDATE character_epic_soul_equipment
+        SET fetched_at = ${input.observedAt}, equipment = ${items}::jsonb
+        WHERE server_id = ${serverId} AND character_id = ${characterId}
+          AND fetched_at < ${input.observedAt}`
+    }
+
     if (input.score !== null) {
       await writeScore(transaction, input, input.score)
     }

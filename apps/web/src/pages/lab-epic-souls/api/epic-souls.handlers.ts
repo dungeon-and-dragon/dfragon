@@ -1,6 +1,6 @@
 import { delay, HttpResponse, http } from 'msw'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
-import { storyAdventureCharacters, storyRecoveries } from './epic-souls.fixture'
+import { storyAdventureCharacters, storyEpicSouls, storyRecoveries } from './epic-souls.fixture'
 
 export const ADVENTURE_CHARACTERS_URL = `${API_BASE_URL}/adventures/:adventureName/characters`
 export const EPIC_SOUL_RECOVERY_URL = `${API_BASE_URL}/characters/:serverId/:characterId/epic-soul-recovery`
@@ -26,14 +26,15 @@ export const epicSoulsHandlers = {
   charactersFailure: http.get(ADVENTURE_CHARACTERS_URL, () =>
     failure('모험단 캐릭터를 받지 못했습니다.')
   ),
-  /** 캐릭터 순서대로 합성 응답을 주고, 응답이 없는 캐릭터는 실패로 답한다. */
   recoveries: http.get(EPIC_SOUL_RECOVERY_URL, ({ params }) => {
     const number = Number(String(params.characterId).replace(STORY_CHARACTER_PREFIX, ''))
-    const recovery = storyRecoveries()[number - 1]
+    const recovery = storyRecoveries()[number - 1] ?? null
 
-    if (recovery == null) {
-      return failure('계산하지 못했습니다.')
-    }
+    return HttpResponse.json(recovery)
+  }),
+  refreshRecoveries: http.post(EPIC_SOUL_RECOVERY_URL, ({ params }) => {
+    const number = Number(String(params.characterId).replace(STORY_CHARACTER_PREFIX, ''))
+    const recovery = storyRecoveries()[number - 1] ?? storyEpicSouls([], 2)
 
     return HttpResponse.json(recovery)
   }),

@@ -30,7 +30,8 @@ export const 에픽소울: Story = {
     msw: [
       oathCatalogHandlers.notUploaded,
       epicSoulsHandlers.characters,
-      epicSoulsHandlers.recoveries
+      epicSoulsHandlers.recoveries,
+      epicSoulsHandlers.refreshRecoveries
     ]
   },
   render: () => <Screen adventureName={STORY_ADVENTURE} />
