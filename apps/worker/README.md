@@ -34,7 +34,7 @@ Worker의 Neople 요청 속도 제한과 동기화 요청 우선순위는 `src/i
 | --- | --- | --- |
 | `CHARACTER_IMPORT_FILES` | 필수 | 캐릭터 목록 파일의 절대 경로. 여러 개면 쉼표로 잇습니다 |
 | `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | 운영 Neople key 직접 입력 또는 key 파일의 절대 경로 |
-| `CHARACTER_COLLECTOR_REQUESTS_PER_SECOND` | 선택 | worker 전체의 초당 Neople 요청 수. 최대 100이며 없으면 5입니다 |
+| `CHARACTER_COLLECTOR_REQUESTS_PER_SECOND` | 선택 | worker 전체의 초당 Neople 요청 수. 최대 50이며 없으면 5입니다 |
 | `CHARACTER_COLLECTOR_CONCURRENCY` | 선택 | worker 전체의 동시 Neople 요청 수(1~1024). 없으면 1입니다 |
 | `SCORE_LIBRARY_FILE` | 선택 | 점수 엔진 라이브러리(macOS `libdnfscore.dylib`, Linux `libdnfscore.so`)의 절대 경로. 없으면 점수 계산 job만 실패로 끝냅니다 |
 | `SCORE_CALCULATION_SCHEDULE` | 선택 | 점수 계산 job 일정(Asia/Seoul cron 식). 없으면 수요일 22:00입니다 |
