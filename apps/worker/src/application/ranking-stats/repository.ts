@@ -1,21 +1,11 @@
 import type {
-  CharacterSkillStyleHistorySource,
-  CharacterSkillStyleInput,
   CharacterStats,
   CharacterStatsSnapshot,
-  EquipmentAdoptionDateSnapshots,
-  EquipmentAdoptionSample,
-  EquipmentAdoptionSections,
   JobSkillAdoption,
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
   SetAdoptionReplacement,
-  SkillAdoptionDateSnapshots,
   SkillAdoptionSampleFilter,
-  SkillAdoptionStyle,
-  SkillStyleChainBackfillKey,
-  SkillStyleChainBackfillRow,
-  SkillStyleSampleCharacter,
   SkillStyleSampleJob
 } from '@dfragon/database'
 
@@ -28,45 +18,7 @@ export interface StatsJobRepository {
     filter?: SkillAdoptionSampleFilter
   ): Promise<JobSkillAdoption>
   saveJobSkillAdoption(snapshot: JobSkillAdoptionSnapshot): Promise<void>
-  replaceSkillAdoptionDateSnapshots(snapshots: SkillAdoptionDateSnapshots): Promise<void>
   deleteJobSkillAdoptionComputedBefore(before: Date): Promise<number>
   replaceSetAdoption(replacement: SetAdoptionReplacement): Promise<number>
   replaceItemAdoption(replacement: SetAdoptionReplacement): Promise<number>
-}
-
-export interface SkillChainBackfillRepository {
-  readPage(page: {
-    after: SkillStyleChainBackfillKey | null
-    limit: number
-  }): Promise<SkillStyleChainBackfillRow[]>
-  fillChain(style: CharacterSkillStyleInput): Promise<boolean>
-}
-
-export interface EquipmentAdoptionSnapshotRepository {
-  readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
-  readSample(
-    query: JobSkillAdoptionQuery,
-    options: { refetchedFrom?: Date; topCount: number }
-  ): Promise<EquipmentAdoptionSample>
-  readSections(
-    characters: readonly SkillStyleSampleCharacter[],
-    options: { observedBefore?: Date }
-  ): Promise<EquipmentAdoptionSections[]>
-  replaceSnapshots(snapshots: EquipmentAdoptionDateSnapshots): Promise<void>
-}
-
-export interface SkillAdoptionHistorySnapshotRepository {
-  readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
-  readSample(
-    query: JobSkillAdoptionQuery,
-    options: { topCount: number }
-  ): Promise<EquipmentAdoptionSample>
-  readSources(
-    characters: readonly SkillStyleSampleCharacter[],
-    options: { observedBefore: Date }
-  ): Promise<CharacterSkillStyleHistorySource[]>
-  readAdoptionOfStyles(
-    styles: readonly SkillAdoptionStyle[]
-  ): Promise<Omit<JobSkillAdoption, 'minFame'>>
-  replaceSnapshots(snapshots: SkillAdoptionDateSnapshots): Promise<void>
 }

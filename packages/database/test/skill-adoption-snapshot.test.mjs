@@ -5,12 +5,8 @@ import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import {
   createDatabaseClient,
   readJobSkillAdoption,
-  readSkillAdoptionOfStyles,
-  readSkillStyleHistorySources,
   recordCharacterBasic,
-  recordCharacterHistory,
-  recordCharacterSkillStyle,
-  replaceSkillAdoptionDateSnapshots
+  recordCharacterSkillStyle
 } from '../dist/index.js'
 
 const port = process.env.DFRAGON_TEST_TIMELINE_PORT
@@ -171,10 +167,10 @@ test('받은 시각 범위는 시작 시각의 행을 넣고 끝 시각의 행�
   assert.deepEqual(learnedNames(all), ['after-patch', 'at-patch', 'before-patch'])
 })
 
-test('스킬 스타일 값을 직접 주어 센 채택 수는 같은 값을 저장한 행을 센 채택 수와 같다', {
+test('저장한 스킬 스타일의 스킬, 선택, 체인 채택 수를 센다', {
   skip: port === undefined
 }, async (t) => {
-  const client = await migratedDatabase(t, 'skill_adoption_of_styles')
+  const client = await migratedDatabase(t, 'skill_adoption_counts')
   const fetchedAt = new Date('2026-12-01T00:00:00Z')
   const styles = [
     {
@@ -207,13 +203,10 @@ test('스킬 스타일 값을 직접 주어 센 채택 수는 같은 값을 저�
     })
   }
 
-  const { minFame, ...stored } = await readJobSkillAdoption(client, job)
-  const given = await readSkillAdoptionOfStyles(client, styles)
-  const none = await readSkillAdoptionOfStyles(client, [])
+  const adoption = await readJobSkillAdoption(client, job)
 
-  assert.equal(minFame, 299998)
-  assert.deepEqual(given, stored)
-  assert.deepEqual(given.skills, [
+  assert.equal(adoption.minFame, 299998)
+  assert.deepEqual(adoption.skills, [
     { name: '류심', learned: 2, levels: [[1, 2]] },
     {
       name: '발도',
@@ -224,108 +217,9 @@ test('스킬 스타일 값을 직접 주어 센 채택 수는 같은 값을 저�
       ]
     }
   ])
-  assert.deepEqual(given.evolutions, [{ name: '발도', type1: 1, type2: 1 }])
-  assert.deepEqual(given.enhancements, [{ name: '발도', type1: 0, type2: 1 }])
-  assert.equal(given.sampleSize, 3)
-  assert.equal(given.chainSampleSize, 2)
-  assert.deepEqual(given.chains, [{ skills: ['발도', null, '류심', null], count: 1 }])
-  assert.deepEqual(none, {
-    sampleSize: 0,
-    skills: [],
-    evolutions: [],
-    enhancements: [],
-    chainSampleSize: 0,
-    chains: []
-  })
-})
-
-test('스킬 스타일 이력 원문은 기준 시각보다 이르게 받은 가장 새 원문과 그때의 전직을 읽고, 그런 원문이 없는 캐릭터는 뺀다', {
-  skip: port === undefined
-}, async (t) => {
-  const client = await migratedDatabase(t, 'skill_style_history_sources')
-  const patchedAt = new Date('2026-12-03T05:00:00+09:00')
-  const previousJob = { jobId: job.jobId, jobGrowId: 'synthetic-previous-grow' }
-  const bodyOf = (name) => ({ skill: { style: { active: [{ name }], passive: [] } } })
-  const record = (characterId, observedAt, name, recordedJob = job) =>
-    recordCharacterHistory(client, {
-      ...character(characterId),
-      observedAt,
-      basic: { ...basic(characterId, 250000), ...recordedJob },
-      sections: { skill_style: bodyOf(name) },
-      score: null
-    })
-
-  for (const characterId of ['changed', 'late', 'job-changed']) {
-    await recordCharacterBasic(client, basic(characterId, 250000))
-  }
-
-  await record('changed', new Date('2026-11-20T00:00:00Z'), 'old')
-  await record('changed', new Date('2026-12-03T04:59:59.999+09:00'), 'pre')
-  await record('changed', patchedAt, 'patched')
-  await record('late', patchedAt, 'patched')
-  await record('job-changed', new Date('2026-11-20T00:00:00Z'), 'previous', previousJob)
-  await record('job-changed', new Date('2026-12-09T00:00:00Z'), 'current')
-
-  const sources = await readSkillStyleHistorySources(
-    client,
-    ['changed', 'late', 'job-changed', 'no-history'].map(character),
-    { observedBefore: patchedAt }
-  )
-
-  assert.deepEqual(
-    sources.map(({ characterId, jobGrowId, observedAt, body }) => [
-      characterId,
-      jobGrowId,
-      observedAt.toISOString(),
-      body.skill.style.active[0].name
-    ]),
-    [
-      ['changed', job.jobGrowId, '2026-12-02T19:59:59.999Z', 'pre'],
-      ['job-changed', previousJob.jobGrowId, '2026-11-20T00:00:00.000Z', 'previous']
-    ]
-  )
-})
-
-test('같은 날짜로 다시 저장하면 그 날짜의 행만 새 값으로 바꾸고 다른 날짜는 그대로 둔다', {
-  skip: port === undefined
-}, async (t) => {
-  const client = await migratedDatabase(t, 'skill_adoption_snapshot_replace')
-  const adoption = (sampleSize) => ({
-    minFame: 117014,
-    sampleSize,
-    skills: [],
-    evolutions: [],
-    enhancements: [],
-    chainSampleSize: 0,
-    chains: []
-  })
-  const snapshots = (sampleSize) => [
-    { ...job, computedAt: new Date(), adoption: adoption(sampleSize) },
-    { ...job, role: 'dealer', computedAt: new Date(), adoption: adoption(sampleSize) }
-  ]
-  const rows = () =>
-    client.$queryRaw`
-      SELECT to_char(snapshot_date, 'YYYY-MM-DD') AS date, role, sample_size AS "sampleSize"
-      FROM skill_adoption_snapshots
-      ORDER BY 1, 2`
-
-  await replaceSkillAdoptionDateSnapshots(client, {
-    snapshotDate: '2026-12-02',
-    snapshots: snapshots(1)
-  })
-  await replaceSkillAdoptionDateSnapshots(client, {
-    snapshotDate: '2026-12-10',
-    snapshots: snapshots(2)
-  })
-  await replaceSkillAdoptionDateSnapshots(client, {
-    snapshotDate: '2026-12-02',
-    snapshots: snapshots(3)
-  })
-
-  assert.deepEqual(await rows(), [
-    { date: '2026-12-02', role: 'all', sampleSize: 3 },
-    { date: '2026-12-02', role: 'dealer', sampleSize: 3 },
-    { date: '2026-12-10', role: 'all', sampleSize: 2 },
-    { date: '2026-12-10', role: 'dealer', sampleSize: 2 }
-  ])
+  assert.deepEqual(adoption.evolutions, [{ name: '발도', type1: 1, type2: 1 }])
+  assert.deepEqual(adoption.enhancements, [{ name: '발도', type1: 0, type2: 1 }])
+  assert.equal(adoption.sampleSize, 3)
+  assert.equal(adoption.chainSampleSize, 2)
+  assert.deepEqual(adoption.chains, [{ skills: ['발도', null, '류심', null], count: 1 }])
 })

@@ -45,9 +45,6 @@ const rankingStatsCheckPath = fileURLToPath(
 const skillStyleCheckPath = fileURLToPath(
   new URL('./container-skill-style-check.mjs', import.meta.url)
 )
-const skillChainBackfillCheckPath = fileURLToPath(
-  new URL('./container-skill-chain-backfill-check.mjs', import.meta.url)
-)
 const skillAdoptionCheckPath = fileURLToPath(
   new URL('./container-skill-adoption-check.mjs', import.meta.url)
 )
@@ -1116,9 +1113,6 @@ try {
     'skill-a'
   )
 
-  stage = 'skill chain backfill job'
-  await runWorkerCheck(skillChainBackfillCheckPath)
-
   stage = 'skill adoption reads'
   await podman([
     'exec',
@@ -1148,7 +1142,7 @@ try {
   stage = 'item adoption job'
   await runWorkerCheck(itemAdoptionCheckPath)
 
-  stage = 'equipment adoption snapshot job'
+  stage = 'daily equipment adoption jobs'
   await runWorkerCheck(equipmentAdoptionCheckPath)
 
   stage = 'content clear records'
@@ -1223,7 +1217,7 @@ try {
   )
 
   await psql(
-    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('equipment-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('equipment-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-history-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-chain-backfill', 'retired', NULL, '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
   )
 
   // 앞 단계의 모험단 동기화 요청을 지워 이번 검사의 합성 응답을 먼저 받지 않게 한다.
@@ -1289,7 +1283,7 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs WHERE schedule IS NOT NULL"
+        "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs"
       )
     ).stdout.trim(),
     'auction-price-refresh:0 12 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
@@ -1347,7 +1341,7 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT count(*) FROM jobs WHERE name IN ('equipment-adoption-patch-refresh', 'skill-adoption-patch-refresh', 'skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
+        "SELECT count(*) FROM jobs WHERE name IN ('equipment-adoption-snapshot', 'skill-adoption-snapshot', 'skill-adoption-history-snapshot', 'skill-chain-backfill', 'equipment-adoption-patch-refresh', 'skill-adoption-patch-refresh', 'skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
       )
     ).stdout.trim(),
     '0'

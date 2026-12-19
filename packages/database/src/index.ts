@@ -280,8 +280,6 @@ export {
   readJobSkillAdoption,
   readJobSkillAdoptionSnapshot,
   readSkillAdoptionDateSnapshot,
-  readSkillAdoptionOfStyles,
-  replaceSkillAdoptionDateSnapshots,
   saveJobSkillAdoption
 } from './skill-adoption.js'
 export type {
@@ -290,9 +288,7 @@ export type {
   JobSkillAdoptionSnapshot,
   SkillAdoption,
   SkillAdoptionDateQuery,
-  SkillAdoptionDateSnapshots,
   SkillAdoptionSampleFilter,
-  SkillAdoptionStyle,
   SkillChainCount,
   SkillLevelCount,
   SkillSelectionCount
@@ -306,23 +302,10 @@ export type {
   SlotItemCounts
 } from './item-adoption.js'
 export {
-  readEquipmentAdoptionSample,
-  readEquipmentAdoptionSections,
   readItemAdoptionDateSnapshot,
-  readSetAdoptionDateSnapshot,
-  replaceEquipmentAdoptionDateSnapshots
+  readSetAdoptionDateSnapshot
 } from './equipment-adoption-snapshot.js'
-export type {
-  EquipmentAdoption,
-  EquipmentAdoptionDateQuery,
-  EquipmentAdoptionDateSnapshot,
-  EquipmentAdoptionDateSnapshots,
-  EquipmentAdoptionItemCount,
-  EquipmentAdoptionSample,
-  EquipmentAdoptionSectionName,
-  EquipmentAdoptionSections,
-  EquipmentAdoptionSlot
-} from './equipment-adoption-snapshot.js'
+export type { EquipmentAdoptionDateQuery } from './equipment-adoption-snapshot.js'
 export { readSetAdoption, replaceSetAdoption } from './set-adoption.js'
 export type {
   EquipmentSetCount,
@@ -334,19 +317,10 @@ export type {
   SetAdoptionReplacement,
   SetComboCount
 } from './set-adoption.js'
-export {
-  fillCharacterSkillStyleChain,
-  readSkillStyleChainBackfillPage,
-  readSkillStyleHistorySources,
-  recordCharacterSkillStyle
-} from './skill-style.js'
-export type { SkillStyleSampleCharacter, SkillStyleSampleJob } from './skill-style-sample.js'
+export { recordCharacterSkillStyle } from './skill-style.js'
+export type { SkillStyleSampleJob } from './skill-style-sample.js'
 export type {
-  CharacterSkillStyleHistorySource,
   CharacterSkillStyleInput,
-  SkillStyleChainBackfillKey,
-  SkillStyleChainBackfillRow,
-  SkillStyleHistorySource,
   SkillStyleSelection,
   SkillStyleSkill
 } from './skill-style.js'

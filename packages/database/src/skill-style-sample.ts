@@ -42,8 +42,3 @@ export function skillStyleSampleSql(
     WHERE "fame_rank" <= ${topCount}
       ${activeCondition}`
 }
-
-export type SkillStyleSampleCharacter = {
-  serverId: string
-  characterId: string
-}
