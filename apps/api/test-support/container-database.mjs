@@ -1292,7 +1292,7 @@ try {
         "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs WHERE schedule IS NOT NULL"
       )
     ).stdout.trim(),
-    'auction-price-refresh:10 15 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,equipment-adoption-patch-refresh:30 * * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:10 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-adoption-patch-refresh:30 * * * *:true:object:true'
+    'auction-price-refresh:0 12 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,equipment-adoption-patch-refresh:30 * * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false,skill-adoption-patch-refresh:30 * * * *:true:object:true'
   )
   assert.equal(
     (

@@ -74,13 +74,14 @@ test('아이템 사전 채우기는 사전에 없는 itemId만 조회하고, 바
   assert.deepEqual(requested, [])
 })
 
-test('아이템 사전 채우기 job은 매일 12:10에 돌고 놓친 실행은 보충하지 않는다', () => {
+test('아이템 사전 채우기 job은 매일 낮 12시에 한 번 돌고 놓친 실행은 보충하지 않는다', () => {
   const stores = memoryStores()
   const job = createItemDictionaryFillJob(
     stores.acquisitions,
     new ItemDictionaryService(stores.dictionary, async () => new Map())
   )
 
-  assert.equal(job.schedule, '10 12 * * *')
+  assert.equal(job.displayName, '획득한 장비와 서약의 누락 정보 채우기')
+  assert.equal(job.schedule, '0 12 * * *')
   assert.equal(job.catchup, false)
 })

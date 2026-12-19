@@ -82,13 +82,14 @@ test('경매장 가격 job에서 조회가 실패하면 앞서 저장한 가격�
   assert.deepEqual(operations, [targets[0].itemName])
 })
 
-test('경매장 가격 job은 매일 15:10에 돌고 놓친 실행은 보충하지 않으며 경매장과 아이템 검색 API를 쓴다', () => {
+test('경매장 가격 job은 매일 낮 12시에 한 번 돌고 놓친 실행은 보충하지 않으며 경매장과 아이템 검색 API를 쓴다', () => {
   const job = createAuctionPriceJob(
     { readPriceTargets: async () => [], deleteHistoryBefore: async () => 0 },
     { refresh: async () => 0 }
   )
 
-  assert.equal(job.schedule, '10 15 * * *')
+  assert.equal(job.displayName, '실험실 등록 아이템 경매장 최저가 갱신')
+  assert.equal(job.schedule, '0 12 * * *')
   assert.equal(job.catchup, false)
   assert.deepEqual(job.neopleApi, {
     group: '경매장, 아이템 검색',
