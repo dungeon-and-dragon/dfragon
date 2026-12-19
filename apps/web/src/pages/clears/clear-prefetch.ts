@@ -1,6 +1,6 @@
 import type { ClearStats } from '#entities/ranking'
 import { clearContentStatsQuery, clearOverviewQuery } from './api/useClearStats'
-import { contentWeeks, findGroup, findStage } from './clear-detail'
+import { findGroup, findStage } from './clear-detail'
 import { clearContentsOf } from './clear-groups'
 import { findOverviewWeek, overviewWeeks } from './clear-overview'
 
@@ -30,8 +30,7 @@ export function clearDetailOf(stats: ClearStats, { contentKey, stage, week }: Cl
 
   const groupName = first.place.group.name
   const chosen = findStage(group, stage)
-  const selected =
-    chosen !== undefined ? findOverviewWeek(contentWeeks(chosen.content), week) : undefined
+  const selected = chosen !== undefined ? findOverviewWeek(chosen.content.weeks, week) : undefined
   if (chosen === undefined || selected === undefined) {
     return { groupName, query: null }
   }

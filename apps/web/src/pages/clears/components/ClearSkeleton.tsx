@@ -1,6 +1,5 @@
-import { TitleBox } from '#shared/ui/TitleBox'
 import { CARD_SIZE } from './ClearContentCards'
-import { CLEAR_TITLE } from './ClearPanel'
+import { ClearTitle } from './ClearPanel'
 import { clearClasses } from './clear-classes'
 
 const CARD_SKELETON_COUNT = 6
@@ -8,7 +7,7 @@ const CARD_SKELETON_COUNT = 6
 export function ClearScreenSkeleton(): React.JSX.Element {
   return (
     <div aria-busy="true" className={clearClasses.screen}>
-      <TitleBox title={CLEAR_TITLE} />
+      <ClearTitle />
       <div aria-hidden="true" className="section px-4">
         <div className="-m-1 flex gap-3 overflow-hidden p-1">
           {Array.from({ length: CARD_SKELETON_COUNT }, (_, index) => (

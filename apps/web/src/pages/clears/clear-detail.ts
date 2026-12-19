@@ -22,7 +22,7 @@ import {
   shareText
 } from '#entities/ranking'
 import { type ContentChoice, type GroupedContent, groupsOf } from './clear-groups'
-import { columnsOf, type OverviewWeek, weekRangeText } from './clear-overview'
+import { columnsOf, weekRangeText } from './clear-overview'
 import { addDays, weekNumberOf } from './clear-weeks'
 import { formatScoreTick, type JobMetric, jobStatsOf } from './clear-scores'
 
@@ -54,10 +54,6 @@ export function findStage(
 
 export function stageChoices(group: readonly GroupedContent[]): ContentChoice[] {
   return group.flatMap(({ place }) => place.choice ?? [])
-}
-
-export function contentWeeks({ weeks }: ClearContent): OverviewWeek[] {
-  return weeks.map(({ weekStart, closed }) => ({ weekStart, closed }))
 }
 
 export function weekNumberText(weekStart: string, releasedAt: string): string {

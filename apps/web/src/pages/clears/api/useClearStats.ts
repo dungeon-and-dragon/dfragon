@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { createJsonRequest } from '#shared/api/json-request'
 import {
+  type ClearContent,
   type ClearContentStats,
   type ClearOverview,
   type ClearStats,
@@ -20,23 +21,46 @@ const SERVER_TIMEOUT_MS = 5000
 const CLEAR_STATS_TIMEOUT_MS =
   typeof window === 'undefined' ? SERVER_TIMEOUT_MS : BROWSER_TIMEOUT_MS
 const CLEAR_STATS_KEY = ['clear-stats']
+// 아카이브 전환 시점에 마감한 마지막 주의 시작일(KST)이다.
+const LAST_ARCHIVED_WEEK = '2026-12-10'
 
-function requestClearStats(): Promise<ClearStats> {
-  return requestJson('/stats/clears', clearStatsSchema, { timeout: CLEAR_STATS_TIMEOUT_MS })
+function archivedContent(content: ClearContent): ClearContent {
+  const weeks = content.weeks.filter(
+    ({ closed, weekStart }) => closed && weekStart <= LAST_ARCHIVED_WEEK
+  )
+
+  return { ...content, weeks }
+}
+
+async function requestClearStats(): Promise<ClearStats> {
+  const stats = await requestJson('/stats/clears', clearStatsSchema, {
+    timeout: CLEAR_STATS_TIMEOUT_MS
+  })
+  const contents = stats.contents.map(archivedContent)
+  const legions = stats.legions.map(archivedContent)
+
+  return { contents, legions }
 }
 
 function clearContentStatsKey(contentId: string, weekStart: string) {
   return ['clear-stats', contentId, weekStart]
 }
 
-function requestClearContentStats(
+async function requestClearContentStats(
   contentId: string,
   weekStart: string
 ): Promise<ClearContentStats> {
-  return requestJson(`/stats/clears/${encodeURIComponent(contentId)}`, clearContentStatsSchema, {
-    searchParams: { week: weekStart },
-    timeout: CLEAR_STATS_TIMEOUT_MS
-  })
+  const stats = await requestJson(
+    `/stats/clears/${encodeURIComponent(contentId)}`,
+    clearContentStatsSchema,
+    {
+      searchParams: { week: weekStart },
+      timeout: CLEAR_STATS_TIMEOUT_MS
+    }
+  )
+  const weeklyClears = stats.weeklyClears.filter((week) => week.weekStart <= LAST_ARCHIVED_WEEK)
+
+  return { ...stats, weeklyClears }
 }
 
 function clearOverviewKey(weekStart: string) {

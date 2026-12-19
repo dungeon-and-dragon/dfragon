@@ -1,5 +1,4 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { StatsTabs } from '#widgets/stats-tabs'
 import { closedPageOf } from './clear-groups'
 import { ClearOverviewScreen } from './ClearOverviewScreen'
 
@@ -20,10 +19,5 @@ export function ClearsPage(): React.JSX.Element {
     await navigate({ to: '/clears/$content', params: { content }, search: {}, resetScroll: false })
   }
 
-  return (
-    <div className="flex flex-col">
-      <StatsTabs />
-      <ClearOverviewScreen onContentOpen={openContent} />
-    </div>
-  )
+  return <ClearOverviewScreen onContentOpen={openContent} />
 }
