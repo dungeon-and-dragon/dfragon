@@ -48,10 +48,10 @@ export type EquipmentAdoptionSections = SkillStyleSampleCharacter & {
   sections: Partial<Record<EquipmentAdoptionSectionName, Record<string, unknown>>>
 }
 
-// 스킬 채택률 날짜 저장과 같은 활성 표본이다. refetchedFrom을 주면 그 뒤에 상세나 장비를 다시 받은 캐릭터만 남긴다.
+// 스킬 채택률 날짜 저장과 같은 활성 표본이다. refetchedFrom을 주면 그 시각부터 조회 이력이 있는 캐릭터만 남긴다.
 // 섹션 이력은 내용이 바뀔 때만 쌓이므로, 다시 받았는지는 가장 새 기본 정보 이력의 확인 시각으로 본다.
 // 명성이 최신 이력보다 낮아진 조회는 확인 시각만 옮기고 섹션 이력을 남기지 않아(ADR 0096) 섹션이 다시 받기 전 상태에 멈춰 있으므로 뺀다.
-// 장비 다시 받기는 점수 없이 저장해 점수가 낮아져도 섹션을 남기므로, 점수로는 빼지 않는다. 이력 저장과 같이 명성은 한쪽이 없으면 낮아졌다고 보지 않는다.
+// 점수 없이 저장한 섹션 이력도 집계 대상이다. 명성은 이력 저장과 같이 두 값이 모두 있을 때 비교한다.
 export async function readEquipmentAdoptionSample(
   client: DatabaseClient,
   query: SkillStyleSampleQuery,
