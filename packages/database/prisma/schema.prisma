@@ -53,6 +53,7 @@ model Character {
   items          CharacterItem[]
   score          CharacterScore?
   setupWarnings  CharacterSetupWarnings?
+  epicSoulEquipment CharacterEpicSoulEquipment?
   basicHistory   CharacterBasicHistory[]
   sectionHistory CharacterSectionHistory[]
   scoreHistory   CharacterScoreHistory[]
@@ -96,6 +97,17 @@ model CharacterSkillStyle {
 
   @@id([serverId, characterId])
   @@map("character_skill_styles")
+}
+
+model CharacterEpicSoulEquipment {
+  serverId    String    @map("server_id")
+  characterId String    @map("character_id")
+  character   Character @relation(fields: [serverId, characterId], references: [serverId, characterId], onDelete: Cascade, map: "character_epic_soul_equipment_character_fkey")
+  fetchedAt   DateTime  @map("fetched_at") @db.Timestamptz(3)
+  equipment   Json
+
+  @@id([serverId, characterId])
+  @@map("character_epic_soul_equipment")
 }
 
 model CharacterSetupWarnings {
