@@ -9,13 +9,12 @@ import {
   recordCharacterSkillStyle
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME } from '@dfragon/lib'
-import { LAST_PATCH_DATE, LAST_PATCH_STARTED_AT } from './dist/application/jobs/index.js'
+import { LAST_PATCH_STARTED_AT } from './dist/application/jobs/index.js'
 import { roundAverageFame } from './dist/domain/ranking-stats/stats.js'
 import {
   StatsJobService,
   createCharacterStatsJob,
   createSkillAdoptionJob,
-  createSkillAdoptionPatchRefreshJob,
   createSkillAdoptionSnapshotJob
 } from './dist/application/ranking-stats/stats-jobs.js'
 import { DatabaseStatsJobRepository } from './dist/infrastructure/database/stats-jobs.js'
@@ -218,14 +217,12 @@ try {
   await skillJob.run({}, ignoreProgress)
   const dailyRows = await readStoredAdoption()
   const dailyBuffer = dailyRows.find(crusaderBuffer)
-  await createSkillAdoptionPatchRefreshJob(service).run({}, ignoreProgress)
-  const patchRows = await readDateRows(LAST_PATCH_DATE)
-  const { snapshotDate: _date, ...patchBuffer } = patchRows.find(crusaderBuffer)
 
   assert.ok(dailyBuffer.skills.some(({ name }) => name === '합성버프'))
   assert.ok(!dailyBuffer.skills.some(({ name }) => name === '패치 전 버프'))
   assert.ok(dailyBuffer.sampleSize < allBuffers.sampleSize)
-  assert.deepEqual(withoutComputedAt(dailyBuffer), withoutComputedAt(patchBuffer))
+  assert.deepEqual(await readDateRows('2026-12-02'), rerunDateRows)
+  assert.deepEqual(await readDateRows('2026-12-10'), otherDateRows)
 } finally {
   await client.$disconnect()
 }
