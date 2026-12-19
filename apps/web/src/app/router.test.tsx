@@ -1963,7 +1963,6 @@ it('직업 통계 주소를 직접 열면 통계 탭의 맨 앞 직업 탭을 �
   const statsTabs = [...container.querySelectorAll('nav[aria-label="통계 종류"] a')]
   expect(statsTabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([
     ['직업', 'page'],
-    ['클리어', null],
     ['패치 후 스킬 변화', null]
   ])
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
@@ -1997,7 +1996,6 @@ it('패치 후 스킬 변화 주소를 전직과 함께 바로 열면 통계 탭
   const statsTabs = [...container.querySelectorAll('nav[aria-label="통계 종류"] a')]
   expect(statsTabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([
     ['직업', null],
-    ['클리어', null],
     ['패치 후 스킬 변화', 'page']
   ])
   expect(globalMenu()).toContainEqual(['통계', 'page'])
