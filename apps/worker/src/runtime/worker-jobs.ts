@@ -10,37 +10,23 @@ import type {
   FindItem
 } from '@dfragon/server-core/application/auction-prices/ports.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
-import {
-  parseCharacterSets,
-  parseCharacterSkillStyle
-} from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
 import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
-  DatabaseEquipmentAdoptionSnapshotRepository,
-  DatabaseSkillAdoptionHistorySnapshotRepository,
-  DatabaseSkillChainBackfillRepository,
   DatabaseStatsJobRepository,
   DatabaseJobRunCleanupRepository,
   DatabaseLabCandidateWearCountRepository,
   DatabaseLabItemRepository
 } from '#infrastructure/database/index.js'
 import {
-  EquipmentAdoptionSnapshotService,
-  SkillAdoptionHistorySnapshotService,
-  SkillChainBackfillService,
-  createSkillChainBackfillJob,
   StatsJobService,
   createCharacterStatsJob,
-  createEquipmentAdoptionSnapshotJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
-  createSkillAdoptionHistorySnapshotJob,
-  createSkillAdoptionJob,
-  createSkillAdoptionSnapshotJob
+  createSkillAdoptionJob
 } from '#application/ranking-stats/index.js'
 import {
   type JobDefinition,
@@ -59,21 +45,8 @@ export function createWorkerJobs(
   client: DatabaseClient,
   { fetchItemDetails, fetchLowestListing, fetchLowestLevelListing, findItem }: WorkerJobDependencies
 ): JobDefinition[] {
-  const now = () => new Date()
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
-  const skillChainService = new SkillChainBackfillService(
-    new DatabaseSkillChainBackfillRepository(client),
-    parseCharacterSkillStyle
-  )
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
-  const skillAdoptionHistoryService = new SkillAdoptionHistorySnapshotService(
-    new DatabaseSkillAdoptionHistorySnapshotRepository(client),
-    { parseSkillStyle: parseCharacterSkillStyle, now }
-  )
-  const equipmentAdoptionService = new EquipmentAdoptionSnapshotService(
-    new DatabaseEquipmentAdoptionSnapshotRepository(client),
-    { parseSets: parseCharacterSets, now }
-  )
   const itemDictionary = new ItemDictionaryService(
     new DatabaseItemDictionaryRepository(client),
     fetchItemDetails
@@ -87,12 +60,8 @@ export function createWorkerJobs(
 
   return [
     createJobRunCleanupJob(cleanupService),
-    createSkillChainBackfillJob(skillChainService),
     createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
-    createSkillAdoptionSnapshotJob(statsService),
-    createSkillAdoptionHistorySnapshotJob(skillAdoptionHistoryService),
-    createEquipmentAdoptionSnapshotJob(equipmentAdoptionService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),

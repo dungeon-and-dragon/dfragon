@@ -119,7 +119,6 @@ export { MALE_CRUSADER_DEALER_SKILL, MALE_CRUSADER_JOB } from './dnf-male-crusad
 export { SET_SAMPLES, SET_SAMPLE_MIN_FAME, SET_SAMPLE_TOP_COUNT } from './dnf-set-sample.js'
 export type { SetSample } from './dnf-set-sample.js'
 export {
-  PATCH_SAMPLE_TOP_COUNT,
   SKILL_STYLE_SAMPLE_MIN_FAME,
   SKILL_STYLE_SAMPLE_TOP_COUNT
 } from './dnf-skill-style.js'

@@ -1,9 +1,4 @@
-import type {
-  JobSkillAdoptionSnapshot,
-  MaleCrusaderRole,
-  SkillAdoptionSampleFilter,
-  SkillStyleSampleJob
-} from '@dfragon/database'
+import type { MaleCrusaderRole, SkillStyleSampleJob } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
@@ -21,22 +16,12 @@ const SET_ADOPTION_DELAY_MINUTES = 5
 // 같은 합성 데이터에 아이템 149만 행을 더해 약 15초 걸렸다. 위와 같이 넉넉히 둔다.
 const ITEM_ADOPTION_DELAY_MINUTES = 10
 
-export function rolesOf(job: SkillStyleSampleJob): (MaleCrusaderRole | undefined)[] {
+function rolesOf(job: SkillStyleSampleJob): (MaleCrusaderRole | undefined)[] {
   if (isMaleCrusaderJob(job)) {
     return [undefined, 'dealer', 'buffer']
   }
 
   return [undefined]
-}
-
-export type SkillAdoptionSnapshotArgs = {
-  snapshotDate: string
-  fetchedFrom?: Date
-  fetchedBefore?: Date
-}
-
-function skillAdoptionFilter(fetchedFrom?: Date, fetchedBefore?: Date): SkillAdoptionSampleFilter {
-  return { activeOnly: true, topCount: SKILL_STYLE_SAMPLE_TOP_COUNT, fetchedFrom, fetchedBefore }
 }
 
 export class StatsJobService {
@@ -57,7 +42,13 @@ export class StatsJobService {
     reportProgress: (done: number, total: number) => void
   ): Promise<{ jobGrows: number; deleted: number }> {
     const startedAt = this.now()
-    const filter = skillAdoptionFilter(new Date(LAST_PATCH_STARTED_AT))
+    const fetchedFrom = new Date(LAST_PATCH_STARTED_AT)
+    const filter = {
+      activeOnly: true,
+      topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
+      fetchedFrom
+    }
+
     const jobGrows = await this.repository.readFamedJobGrows()
     reportProgress(0, jobGrows.length)
     for (const [index, jobGrow] of jobGrows.entries()) {
@@ -72,32 +63,6 @@ export class StatsJobService {
     const deleted = await this.repository.deleteJobSkillAdoptionComputedBefore(startedAt)
 
     return { jobGrows: jobGrows.length, deleted }
-  }
-
-  async computeSkillAdoptionSnapshot(
-    { snapshotDate, fetchedFrom, fetchedBefore }: SkillAdoptionSnapshotArgs,
-    reportProgress: (done: number, total: number) => void
-  ): Promise<{ jobGrows: number; rows: number }> {
-    const jobGrows = await this.repository.readFamedJobGrows()
-    const snapshots: JobSkillAdoptionSnapshot[] = []
-    const filter = skillAdoptionFilter(fetchedFrom, fetchedBefore)
-
-    reportProgress(0, jobGrows.length)
-
-    for (const [index, jobGrow] of jobGrows.entries()) {
-      for (const role of rolesOf(jobGrow)) {
-        const computedAt = this.now()
-        const adoption = await this.repository.readJobSkillAdoption({ ...jobGrow, role }, filter)
-
-        snapshots.push({ ...jobGrow, role, computedAt, adoption })
-      }
-
-      reportProgress(index + 1, jobGrows.length)
-    }
-
-    await this.repository.replaceSkillAdoptionDateSnapshots({ snapshotDate, snapshots })
-
-    return { jobGrows: jobGrows.length, rows: snapshots.length }
   }
 
   async computeSetAdoption(): Promise<{ combinations: number }> {
@@ -144,40 +109,6 @@ export function createSkillAdoptionJob(service: StatsJobService) {
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
     neopleApi: null,
     run: (_args, { reportProgress }) => service.computeSkillAdoption(reportProgress)
-  })
-}
-
-// 같은 날짜의 값을 덮어쓰므로, 이름을 잘못 쓴 인자나 아무 행도 들 수 없는 범위는 저장 전에 거절한다.
-const skillAdoptionSnapshotArgs = z
-  .strictObject({
-    snapshotDate: z.iso.date(),
-    fetchedFrom: z.iso.datetime({ offset: true }).optional(),
-    fetchedBefore: z.iso.datetime({ offset: true }).optional()
-  })
-  .refine(
-    ({ fetchedFrom, fetchedBefore }) =>
-      fetchedFrom === undefined ||
-      fetchedBefore === undefined ||
-      Date.parse(fetchedFrom) < Date.parse(fetchedBefore)
-  )
-
-export function createSkillAdoptionSnapshotJob(service: StatsJobService) {
-  return defineJob({
-    name: 'skill-adoption-snapshot',
-    displayName: '스킬 채택률 날짜 저장',
-    description: `전직별 명성 상위 ${SKILL_STYLE_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터의 스킬 채택률을 계산해 snapshotDate 날짜로 저장합니다. fetchedFrom, fetchedBefore를 주면 그 범위에 받은 스킬 스타일만 셉니다. 같은 날짜로 다시 실행하면 그 날짜의 값을 바꿉니다.`,
-    argsSchema: skillAdoptionSnapshotArgs,
-    delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
-    neopleApi: null,
-    run: ({ snapshotDate, fetchedFrom, fetchedBefore }, { reportProgress }) => {
-      const fromDate = fetchedFrom !== undefined ? new Date(fetchedFrom) : undefined
-      const beforeDate = fetchedBefore !== undefined ? new Date(fetchedBefore) : undefined
-
-      return service.computeSkillAdoptionSnapshot(
-        { snapshotDate, fetchedFrom: fromDate, fetchedBefore: beforeDate },
-        reportProgress
-      )
-    }
   })
 }
 
