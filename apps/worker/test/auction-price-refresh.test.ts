@@ -40,13 +40,14 @@ test('경매장 가격 job은 실험실 아이템 이름마다 가격을 저장�
   assert.deepEqual(progress.at(-1), [2, 2])
 })
 
-test('경매장 가격 job은 10분마다 돌고 경매장과 아이템 검색 API를 쓴다고 알린다', () => {
+test('경매장 가격 job은 매일 15:10에 돌고 놓친 실행은 보충하지 않으며 경매장과 아이템 검색 API를 쓴다', () => {
   const job = createAuctionPriceJob(
     { readPriceTargets: async () => [] },
     { refresh: async () => 0 }
   )
 
-  assert.equal(job.schedule, '*/10 * * * *')
+  assert.equal(job.schedule, '10 15 * * *')
+  assert.equal(job.catchup, false)
   assert.deepEqual(job.neopleApi, {
     group: '경매장, 아이템 검색',
     endpoints: ['/df/auction', '/df/items']

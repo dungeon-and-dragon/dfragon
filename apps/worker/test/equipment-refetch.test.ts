@@ -128,7 +128,7 @@ const fetchedOf = (characterId: string): FetchedEquipment => ({
   fetchedAt: NOW
 })
 
-test('상위 캐릭터 장비 다시 받기 job은 매시간 상위 1000명 전체를 읽어 받은 캐릭터의 기본 정보, 세트, 점수 없는 이력을 저장한다', async () => {
+test('상위 캐릭터 장비 다시 받기 job은 수동으로 실행하며 상위 1000명 전체를 읽어 받은 캐릭터의 기본 정보, 세트, 점수 없는 이력을 저장한다', async () => {
   const { store, targetReads, basics, histories, sets } = memoryStore(['a', 'b', 'missing'])
   const { ports } = servicePorts(
     new Map([
@@ -144,7 +144,7 @@ test('상위 캐릭터 장비 다시 받기 job은 매시간 상위 1000명 전�
   })
 
   assert.equal(job.name, 'equipment-refetch')
-  assert.equal(job.schedule, '0 * * * *')
+  assert.equal(job.schedule, undefined)
   assert.deepEqual(targetReads, [{ topCount: 1000 }])
   assert.deepEqual(
     basics.map(({ characterId, fame, jobGrowId }) => [characterId, fame, jobGrowId]),

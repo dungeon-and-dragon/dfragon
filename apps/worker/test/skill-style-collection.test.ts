@@ -244,7 +244,7 @@ test('스킬 스타일 수집 job은 시간대 없는 시각이나 모르는 인
   assert.equal(argsSchema.safeParse({ refetchAfter: '2026-12-03T05:00:00+09:00' }).success, false)
 })
 
-test('스킬 스타일 다시 받기 job은 매시간 돌고, 전직별 상위 500명으로 읽은 대상 전체를 그 순서대로 받아 저장한다', async () => {
+test('스킬 스타일 다시 받기 job은 수동으로 실행하며 전직별 상위 500명으로 읽은 대상 전체를 그 순서대로 받아 저장한다', async () => {
   const { dependencies, saved, refetchTargetReads } = collection(
     [character('missing'), character('oldest'), character('older')],
     styleOf
@@ -255,7 +255,7 @@ test('스킬 스타일 다시 받기 job은 매시간 돌고, 전직별 상위 5
   const summary = await job.run(job.argsSchema.parse({}), { reportProgress: () => {} })
 
   assert.equal(job.name, 'skill-style-refetch')
-  assert.equal(job.schedule, '0 * * * *')
+  assert.equal(job.schedule, undefined)
   assert.deepEqual(refetchTargetReads, [{ topCount: 500 }])
   assert.deepEqual(
     saved.map(({ characterId, fetchedAt }) => [characterId, fetchedAt]),

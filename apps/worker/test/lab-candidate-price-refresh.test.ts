@@ -82,14 +82,15 @@ test('실험실 후보 가격 job은 두 번째 이름의 조회가 실패하면
   assert.deepEqual(deletedBefore, [])
 })
 
-test('실험실 후보 가격 job은 매시 0분에 돌고 30분 늦으면 지연으로 보며 경매장 API 묶음을 쓴다', () => {
+test('실험실 후보 가격 job은 매일 14:10에 돌고 놓친 실행은 보충하지 않으며 30분 늦으면 지연으로 본다', () => {
   const job = createLabCandidatePriceJob(
     { readPriceTargets: async () => [], deleteHistoryBefore: async () => 0 },
     { refresh: async () => 0 }
   )
 
   assert.equal(job.name, 'lab-candidate-price-refresh')
-  assert.equal(job.schedule, '0 * * * *')
+  assert.equal(job.schedule, '10 14 * * *')
+  assert.equal(job.catchup, false)
   assert.equal(job.delayMinutes, 30)
   assert.deepEqual(job.neopleApi, {
     group: '경매장, 아이템 검색',
