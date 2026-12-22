@@ -22,6 +22,9 @@ model Adventure {
   owner      AdventureOwner?
   verifications AdventureVerification[]
 
+  settings      AdventureSettings[]
+  hiddenCharacters AdventureHiddenCharacter[]
+
   @@index([name])
   @@map("adventures")
 }
@@ -744,6 +747,8 @@ model Account {
   ownedAdventures       AdventureOwner[]
   adventureVerifications AdventureVerification[]
 
+  adventureSettings AdventureSettings[]
+
   @@map("accounts")
 }
 
@@ -820,4 +825,43 @@ model AdventureVerification {
   @@index([adventureId])
   @@index([createdAt])
   @@map("adventure_verifications")
+}
+
+
+model AdventureSettings {
+  accountId          BigInt    @map("account_id")
+  account            Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  adventureId        BigInt    @map("adventure_id")
+  adventure          Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  alias              String?
+  sortOrder          Int?      @map("sort_order") @db.SmallInt
+  color              String    @default("blue")
+  defaultVisible     Boolean   @default(true) @map("default_visible")
+  defaultWeekly      Boolean   @default(true) @map("default_weekly")
+  excludedCharacters AdventureExcludedCharacter[]
+
+  @@id([accountId, adventureId])
+  @@index([adventureId])
+  @@map("adventure_settings")
+}
+
+model AdventureHiddenCharacter {
+  adventureId BigInt    @map("adventure_id")
+  adventure   Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  serverId    String    @map("server_id")
+  characterId String    @map("character_id")
+
+  @@id([adventureId, serverId, characterId])
+  @@map("adventure_hidden_characters")
+}
+
+model AdventureExcludedCharacter {
+  accountId   BigInt            @map("account_id")
+  adventureId BigInt            @map("adventure_id")
+  settings    AdventureSettings @relation(fields: [accountId, adventureId], references: [accountId, adventureId], onDelete: Cascade, map: "adventure_excluded_characters_settings_fkey")
+  serverId    String            @map("server_id")
+  characterId String            @map("character_id")
+
+  @@id([accountId, adventureId, serverId, characterId])
+  @@map("adventure_excluded_characters")
 }
