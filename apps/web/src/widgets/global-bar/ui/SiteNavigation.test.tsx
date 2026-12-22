@@ -142,6 +142,24 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   expect(container.querySelector('.site-mobile-header')?.textContent).toContain('조건 검색')
 })
 
+it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하나씩 보인다', async () => {
+  await render('/')
+  await openDrawer()
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
+      (link) => !link.pathname.startsWith('/blog/')
+    )
+    expect(links).toHaveLength(12)
+    for (const link of links) {
+      expect(
+        link.querySelectorAll('svg.site-nav-icon[aria-hidden="true"]'),
+        link.textContent ?? ''
+      ).toHaveLength(1)
+    }
+  }
+})
+
 it('캐릭터 상세에서는 검색 메뉴를 표시하고 모바일 제목은 캐릭터 상세로 표시한다', async () => {
   await render('/c/cain/character1')
 
