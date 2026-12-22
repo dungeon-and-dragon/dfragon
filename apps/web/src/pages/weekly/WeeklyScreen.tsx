@@ -10,7 +10,7 @@ import { useAdventureWeekly } from './api/useAdventureWeekly'
 import { ActivityHeatmap } from './ActivityHeatmap'
 import { AdventureDashboard } from './AdventureDashboard'
 import { SeasonClears } from './SeasonClears'
-import { adventureTabsHeight, WIDE_STICKY_TABLE_FRAME } from './sticky-head'
+import { adventureTabsHeight } from './sticky-head'
 import { WeeklyClearTable } from './WeeklyClearTable'
 import { useObservedHeight } from './use-observed-height'
 
@@ -74,7 +74,7 @@ export function WeeklyScreen({
 function WeeklyClearBox({ children }: { children: ReactNode }): React.JSX.Element {
   return (
     <section aria-label="이번 주 클리어" className="section min-w-0">
-      <div className={WIDE_STICKY_TABLE_FRAME}>{children}</div>
+      {children}
     </section>
   )
 }

@@ -222,13 +222,6 @@ body:has(.site-drawer[open]) {
   }
 }
 
-@container site-content (width < 722px) {
-  .weekly-clear-scroll {
-    position: relative;
-    overflow-x: auto;
-  }
-}
-
 @media (width < 640px) {
   .site-workspace {
     --site-sidebar-width: 0px;
