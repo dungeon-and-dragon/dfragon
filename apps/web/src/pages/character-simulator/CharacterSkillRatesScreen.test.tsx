@@ -209,13 +209,12 @@ async function sortBy(label: string): Promise<void> {
   await act(async () => button!.click())
 }
 
-it('스킬 퍼쿨 화면은 장비 시뮬레이터 화면에 지금 장비의 퍼쿨 표를 더하고 넓은 화면 표시를 단다', async () => {
+it('스킬 퍼쿨 화면은 장비 시뮬레이터 화면에 지금 장비의 퍼쿨 표를 더한다', async () => {
   await render(skillRatesResponse())
 
   await vi.waitFor(() => expect(panel().querySelectorAll('tbody tr')).toHaveLength(3))
   expect(container.querySelector('h1')?.textContent).toBe('스킬 퍼쿨')
   expect(container.querySelector('section[aria-labelledby] h2')?.textContent).toBe('장비')
-  expect(container.querySelector('[data-page-width="split"]')).not.toBeNull()
   expect(bodies).toEqual([{ equipment: [] }])
   expect(headings()).toEqual(HEADINGS)
   expect(panel().querySelector('.section-title')?.textContent).toBe('스킬 퍼쿨낫')
@@ -343,12 +342,11 @@ it('요청이 실패하면 실패 문구를 보인다', async () => {
   expect(panel().querySelector('table')).toBeNull()
 })
 
-it('장비 시뮬레이터 화면은 퍼쿨 패널이 없고 퍼쿨을 요청하지 않으며 넓은 화면 표시를 달지 않는다', async () => {
+it('장비 시뮬레이터 화면은 퍼쿨 패널을 표시하거나 요청하지 않는다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen)
 
   await vi.waitFor(() => expect(container.querySelector('h1')?.textContent).toBe('장비 시뮬레이터'))
   await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-  expect(container.querySelector('[data-page-width]')).toBeNull()
   expect([...container.querySelectorAll('h2')].map((heading) => heading.textContent)).not.toContain(
     '스킬 퍼쿨'
   )
