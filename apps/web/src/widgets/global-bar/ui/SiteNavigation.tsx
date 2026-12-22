@@ -201,6 +201,7 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
     select: ({ matches }) =>
       matches.flatMap(({ meta }) => meta ?? []).findLast((meta) => meta?.title)?.title
   })
+
   const pageLabel = mobilePageLabel(pathname, current, title)
   const drawerId = useId()
   const drawer = useRef<HTMLDialogElement>(null)
@@ -211,6 +212,7 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
 
   function openDrawer(): void {
     const dialog = drawer.current
+
     if (dialog === null || dialog.open) {
       return
     }
