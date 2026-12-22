@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { blogPostPath, publishedBlogPosts } from '#entities/blog'
 import { BlogArticlePage } from '#pages/blog'
+import { isDevelopmentSite } from '#shared/config/development-site'
 import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/blog/$slug')({
@@ -21,7 +22,7 @@ export const Route = createFileRoute('/blog/$slug')({
 
     const path = blogPostPath(post.slug)
 
-    return pageHead({ title: post.title, path })
+    return pageHead({ title: post.title, path, indexed: !isDevelopmentSite })
   },
   component: BlogArticleRoute
 })
