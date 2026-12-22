@@ -190,21 +190,44 @@
 
 .site-drawer {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: 0 0 0 auto;
   box-sizing: border-box;
-  width: min(232px, 100vw);
+  width: calc(100% - var(--spacing-16));
   max-width: 100%;
   height: 100dvh;
   max-height: 100%;
   margin: 0;
   padding: 0;
   border: 0;
-  border-inline-end: 1px solid var(--color-line);
+  border-inline-start: 1px solid var(--color-line);
   color: var(--color-fg);
 }
 
 .site-drawer::backdrop {
   background: var(--color-overlay);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-drawer[open] {
+    animation: site-drawer-enter 100ms var(--ease-standard);
+  }
+
+  .site-drawer[open]::backdrop {
+    animation: site-backdrop-enter 100ms var(--ease-standard);
+  }
+}
+
+@keyframes site-drawer-enter {
+  from {
+    opacity: 0.92;
+    transform: translateX(var(--spacing-1));
+  }
+}
+
+@keyframes site-backdrop-enter {
+  from {
+    opacity: 0.65;
+  }
 }
 
 body:has(.site-drawer[open]) {
