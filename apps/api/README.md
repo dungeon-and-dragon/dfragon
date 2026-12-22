@@ -97,6 +97,7 @@ Discord 입력을 모두 생략하면 공개 API를 그대로 실행합니다.
    Redirects에 운영은 `https://dfragon.com/api/auth/discord/callback`, 개발은 `https://dev.dfragon.com/api/auth/discord/callback`을 등록합니다.
 2. `DISCORD_WEB_ORIGIN`에 콜백을 등록한 웹의 HTTPS origin을 넣고 `DISCORD_CLIENT_ID`와 secret 입력을 지정합니다.
    웹에서 같은 origin의 `/api/`를 API로 프록시하고 `/api` prefix를 뗍니다.
+   가입 동의 취소와 탈퇴 요청은 각각 `POST /api/auth/consent/cancel`, `POST /api/auth/account/delete`로 받습니다.
    프록시에서 계정 응답을 캐시하지 않고 요청 query, cookie와 응답의 `Location`, `Set-Cookie`를 로그에 남기지 않도록 설정합니다.
 3. 웹에서 로그인 진입을 열기 전에 API를 시작합니다.
    API가 listen 전에 DB migration을 적용합니다.
