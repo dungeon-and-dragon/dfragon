@@ -1,7 +1,7 @@
 import { type CSSProperties, useState } from 'react'
 import {
   type CharacterFaceWindow,
-  mobilePortraitWindow,
+  tablePortraitWindow,
   PORTRAIT_CANVAS_WIDTH
 } from '#entities/character/model/character-face'
 
@@ -18,7 +18,7 @@ function faceWindowStyle({ x, y, width: faceWidth }: CharacterFaceWindow): CSSPr
   return { left, top, width }
 }
 
-function imageLayout(face: CharacterFaceWindow | null | undefined, mobileJobName?: string | null) {
+function imageLayout(face: CharacterFaceWindow | null | undefined, jobName?: string | null) {
   if (face != null) {
     return {
       className: 'absolute h-auto max-w-none [image-rendering:pixelated]',
@@ -26,28 +26,22 @@ function imageLayout(face: CharacterFaceWindow | null | undefined, mobileJobName
     }
   }
 
-  const mobileFace = mobilePortraitWindow(mobileJobName ?? null)
-  if (mobileFace === null) {
+  const tableFace = tablePortraitWindow(jobName ?? null)
+  if (tableFace === null) {
     return { className: 'size-full scale-170 object-contain' }
   }
 
-  const { left, top, width } = faceWindowStyle(mobileFace)
-
-  return {
-    className:
-      'max-sm:absolute max-sm:h-auto max-sm:max-w-none max-sm:left-(--face-left) max-sm:top-(--face-top) max-sm:w-(--face-width) sm:size-full sm:scale-170 sm:object-contain',
-    style: { '--face-left': left, '--face-top': top, '--face-width': width } as CSSProperties
-  }
+  return { className: 'absolute h-auto max-w-none', style: faceWindowStyle(tableFace) }
 }
 
 export function CardImage({
   src,
   face,
-  mobileJobName
+  jobName
 }: {
   src?: string
   face?: CharacterFaceWindow | null
-  mobileJobName?: string | null
+  jobName?: string | null
 }): React.JSX.Element {
   const [failedSource, setFailedSource] = useState<string>()
   if (src == null || failedSource === src) {
@@ -65,12 +59,6 @@ export function CardImage({
   const handleError = () => setFailedSource(src)
 
   return (
-    <img
-      src={src}
-      alt=""
-      draggable={false}
-      onError={handleError}
-      {...imageLayout(face, mobileJobName)}
-    />
+    <img src={src} alt="" draggable={false} onError={handleError} {...imageLayout(face, jobName)} />
   )
 }
