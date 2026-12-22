@@ -283,19 +283,39 @@ test('Discord OAuth, 동의, PostgreSQL 세션 갱신, 로그아웃, 탈퇴를 A
   assert.notEqual(secondSignupId, firstSignupId)
   assert.equal((await write('/auth/consent', 'POST', differentCookie, firstConsent)).status, 400)
   assert.equal(
-    (await write('/auth/consent', 'DELETE', differentCookie, { signupId: firstSignupId })).status,
+    (await write('/auth/consent/cancel', 'POST', differentCookie, { signupId: firstSignupId }))
+      .status,
     400
   )
   assert.equal(await database.account.count(), 0)
   assert.equal(await database.discordPendingSignup.count(), 2)
   assert.equal(
-    (await write('/auth/consent', 'DELETE', differentCookie, { signupId: secondSignupId })).status,
+    (await write('/auth/consent/cancel', 'POST', differentCookie, { signupId: secondSignupId }))
+      .status,
     200
   )
 
-  const cancelled = await write('/auth/consent', 'DELETE', pendingCookie, {
-    signupId: firstSignupId
-  })
+  const pendingSignupToCancel = { signupId: firstSignupId }
+  assert.equal(
+    (
+      await write(
+        '/auth/consent/cancel',
+        'POST',
+        pendingCookie,
+        pendingSignupToCancel,
+        'https://other.example'
+      )
+    ).status,
+    403
+  )
+  assert.equal(await database.discordPendingSignup.count(), 1)
+
+  const cancelled = await write(
+    '/auth/consent/cancel',
+    'POST',
+    pendingCookie,
+    pendingSignupToCancel
+  )
   assert.equal(cancelled.status, 200)
   assert.deepEqual(await cancelled.json(), { returnTo })
   assert.equal(await database.discordPendingSignup.count(), 0)
@@ -364,7 +384,10 @@ test('Discord OAuth, 동의, PostgreSQL 세션 갱신, 로그아웃, 탈퇴를 A
   assert.equal((await write('/auth/logout', 'POST', secondSession)).status, 204)
   assert.deepEqual(await (await read('/auth/session', secondSession)).json(), { account: null })
   const accountToDelete = { accountId: id }
-  assert.equal((await write('/auth/account', 'DELETE', secondSession, accountToDelete)).status, 401)
+  assert.equal(
+    (await write('/auth/account/delete', 'POST', secondSession, accountToDelete)).status,
+    401
+  )
 
   const anotherDevice = await loginExisting()
   discordUserId = secondDiscordId
@@ -375,24 +398,37 @@ test('Discord OAuth, 동의, PostgreSQL 세션 갱신, 로그아웃, 탈퇴를 A
   })
   const otherAccountId = otherAccount.id.toString()
   assert.equal(
-    (await write('/auth/account', 'DELETE', secondAccountSession, accountToDelete)).status,
+    (await write('/auth/account/delete', 'POST', secondAccountSession, accountToDelete)).status,
     401
   )
-  assert.equal((await write('/auth/account', 'DELETE', thirdSession)).status, 400)
+  assert.equal((await write('/auth/account/delete', 'POST', thirdSession)).status, 400)
   assert.equal(await database.account.count(), 2)
   assert.equal(await database.accountSession.count(), 3)
   assert.equal(
-    (await write('/auth/account', 'DELETE', secondAccountSession, { accountId: otherAccountId }))
-      .status,
+    (
+      await write('/auth/account/delete', 'POST', secondAccountSession, {
+        accountId: otherAccountId
+      })
+    ).status,
     204
   )
   assert.equal(
-    (await write('/auth/account', 'DELETE', thirdSession, accountToDelete, 'https://other.example'))
-      .status,
+    (
+      await write(
+        '/auth/account/delete',
+        'POST',
+        thirdSession,
+        accountToDelete,
+        'https://other.example'
+      )
+    ).status,
     403
   )
   assert.equal(await database.accountSession.count(), 2)
-  assert.equal((await write('/auth/account', 'DELETE', thirdSession, accountToDelete)).status, 204)
+  assert.equal(
+    (await write('/auth/account/delete', 'POST', thirdSession, accountToDelete)).status,
+    204
+  )
   assert.equal(await database.account.count(), 0)
   assert.equal(await database.accountSession.count(), 0)
   assert.deepEqual(await (await read('/auth/session', anotherDevice)).json(), { account: null })
