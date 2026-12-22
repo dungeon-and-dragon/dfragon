@@ -21,7 +21,7 @@ const integer = new Intl.NumberFormat('ko-KR')
 // API도 마지막으로 받은 지 1분 안의 강제 갱신에는 Neople을 다시 부르지 않고 받아 둔 응답을 준다.
 const REFRESH_INTERVAL_MS = 60_000
 
-const SUMMARY = 'section flex flex-wrap items-center gap-6 px-4'
+const SUMMARY = 'site-panel section flex flex-wrap items-center gap-6 px-4 md:px-3'
 // 600px 미만에서는 초상화 옆 같은 줄에 두도록 기준 폭을 두지 않는다.
 const IDENTITY = 'flex min-w-0 grow basis-[280px] flex-col gap-2 max-sm:basis-0'
 // 600px 미만에서는 초상화와 이름 줄을 좁히지 않도록 늘 다음 줄에 둔다.

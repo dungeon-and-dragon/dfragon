@@ -61,7 +61,7 @@ export function SkillLevelingSection({
   }
 
   return (
-    <div className="p-4">
+    <div className="p-4 md:p-3">
       <SkillLevelingGrid
         skillWindow={shownWindow}
         cellOf={cellOf}

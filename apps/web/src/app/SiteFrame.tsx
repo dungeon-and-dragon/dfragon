@@ -19,7 +19,7 @@ export function SiteFrame({
       <div className="site-workspace">
         <SiteNavigation main={main} blogPosts={blogPosts} />
         <div className="site-content">
-          <main className="site-main page screen bg-canvas" ref={main} tabIndex={-1}>
+          <main className="site-main" ref={main} tabIndex={-1}>
             {children}
           </main>
         </div>

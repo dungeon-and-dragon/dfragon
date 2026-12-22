@@ -27,7 +27,7 @@ const CHANGE_SKELETON_HEIGHTS = ['h-[32px]', 'h-[38px]', 'h-[38px]', 'h-[38px]']
 type ScoreLabel = ReturnType<typeof toScoreView>['label']
 
 const LINE = 'border-b border-line'
-const POINT_COLUMNS = 'grid grid-cols-[400px_minmax(0,1fr)] max-md:grid-cols-1'
+const POINT_COLUMNS = 'grid grid-cols-[400px_minmax(0,1fr)] gap-4 max-md:grid-cols-1'
 const FAME = 'text-game-fame'
 const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
 const STRIP = `box-border flex min-h-12 items-center px-4 py-2 ${LINE}`
@@ -107,7 +107,7 @@ function HistoryContent({
       />
       <Heading title="시점" count={points.length} />
       <div className={`${POINT_COLUMNS} ${LINE}`}>
-        <ul className="m-0 flex list-none flex-col border-e border-line p-0 max-md:border-e-0">
+        <ul className="m-0 flex list-none flex-col p-0">
           {points.map((point) => (
             <PointButton
               key={point.observedAt}
@@ -215,9 +215,7 @@ function HistoryCharts({
   ]
 
   return (
-    <div
-      className={`grid grid-cols-2 divide-x divide-line max-sm:grid-cols-1 max-sm:divide-x-0 max-sm:divide-y ${LINE}`}
-    >
+    <div className={`grid grid-cols-2 gap-4 max-sm:grid-cols-1 ${LINE}`}>
       {charts.map((series) => (
         <section
           key={series.key}
@@ -354,7 +352,7 @@ function Tile({
   const underlineDelta = delta.direction !== null && approximateDelta
 
   return (
-    <div className="stat border-s border-line p-4 first:border-s-0">
+    <div className="stat p-4">
       <dt className="stat-label">{label}</dt>
       <dd className={`stat-value ${tone ?? ''}`}>
         <span

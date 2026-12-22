@@ -657,7 +657,7 @@ function OathUpgradeEditor({
   const selections = upgradeOf(upgrade, changes.oath.upgrade)
 
   return (
-    <div className="flex flex-col gap-2 p-4">
+    <div className="flex flex-col gap-2 p-4 md:p-3">
       {upgrade.steps.map(({ step, name, options }) => {
         const selection = selections[step - 1]
         const unlocked = selection !== undefined

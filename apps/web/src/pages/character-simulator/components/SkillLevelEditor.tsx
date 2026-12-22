@@ -58,7 +58,7 @@ export function SkillLevelEditor({
   const change = rate?.perCooldownChange ?? null
 
   return (
-    <div className="flex flex-col gap-4 p-4 text-sm">
+    <div className="flex flex-col gap-4 p-4 text-sm md:p-3">
       <div className="flex min-w-0 items-center gap-3">
         {icon !== null ? (
           <SkillDescriptionHover name={skill.name} level={skill.appliedLevel + bonus}>

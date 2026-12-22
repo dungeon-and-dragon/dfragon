@@ -32,21 +32,18 @@
 :root[data-theme='public-web'] {
   color-scheme: only light;
 
-  /* 차트 파랑을 흰색에 6% 섞은 외곽 배경. 브라우저 UI의 theme-color에는 같은 sRGB 값을 넣는다. */
+  /* 브라우저 UI의 theme-color에는 바깥 배경과 같은 sRGB 값을 넣는다. */
   --color-web-outer: #f2f7fd;
-  --color-web-pale: color-mix(in srgb, var(--color-chart-1) 4%, var(--gray-0));
-  --color-web-sidebar: color-mix(in srgb, var(--color-chart-1) 10%, var(--gray-0));
+  --color-web-pale: var(--color-web-outer);
+  --color-web-sidebar: var(--color-canvas);
 
   /* 반전 tooltip이 공용 다크 색을 쓸 수 있도록 두 값을 둔다. */
-  --color-surface: light-dark(
-    color-mix(in srgb, var(--color-chart-1) 7%, var(--gray-0)),
-    var(--gray-900)
+  --color-surface: light-dark(var(--color-web-outer), var(--gray-900));
+  --color-inset: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 13%, var(--gray-0)),
+    var(--gray-850)
   );
-  --color-inset: light-dark(var(--color-web-sidebar), var(--gray-850));
-  --color-control: light-dark(
-    color-mix(in srgb, var(--color-chart-1) 12%, var(--gray-0)),
-    var(--gray-825)
-  );
+  --color-control: light-dark(var(--color-inset), var(--gray-825));
   --color-control-hover: light-dark(
     color-mix(in srgb, var(--color-chart-1) 17%, var(--gray-0)),
     var(--gray-750)
@@ -135,11 +132,21 @@
     color-mix(in srgb, var(--color-chart-8) 78%, var(--gray-950)),
     var(--color-chart-8)
   );
+
+  --text-2xs: var(--text-xs);
+  --text-2xs--line-height: var(--text-xs--line-height);
+  --text-base: var(--text-sm);
+  --text-base--line-height: var(--text-sm--line-height);
+  --font-weight-medium: var(--font-weight-normal);
+  --font-weight-bold: var(--font-weight-semibold);
 }
 
 :root[data-theme='public-web'] body {
   background: var(--color-web-outer);
   font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-normal);
 }
 
 /* 화면의 inline style과 시안 보드가 utility로 쓰이지 않은 토큰도 읽으므로 static으로 모든 변수를 낸다. */

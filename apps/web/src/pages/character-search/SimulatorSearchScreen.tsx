@@ -10,10 +10,8 @@ export function SimulatorSearchScreen({
   const searched = query.characterName !== ''
 
   return (
-    <div className="flex flex-col">
-      <div
-        className={`section flex min-w-0 justify-center px-4${searched ? '' : ' pt-16 pb-16 max-sm:pt-12'}`}
-      >
+    <div className="site-panels">
+      <div className="site-panel section flex min-w-0 justify-center px-4 pt-12 pb-12 md:p-3">
         <CharacterSearchBox size="large" characterPage="simulator" />
       </div>
       {searched && <CharacterSearchResult query={query} characterPage="simulator" />}

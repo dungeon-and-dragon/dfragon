@@ -63,8 +63,8 @@ export function OathTab({ detail }: CharacterTabProps): React.JSX.Element | null
           icon={loaded !== null && view.info !== null ? oathItemIconOf(loaded, view.info) : null}
         />
       )}
-      <div className="flex items-start max-md:flex-col">
-        <div className="min-w-0 grow border-e border-line max-md:w-full max-md:border-e-0">
+      <div className="flex items-start gap-4 max-md:flex-col">
+        <div className="min-w-0 grow max-md:w-full">
           {loaded !== null && board !== null && <OathBody view={view} catalog={loaded} />}
           <OathCrystals view={view} />
         </div>

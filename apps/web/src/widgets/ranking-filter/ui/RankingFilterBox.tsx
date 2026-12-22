@@ -8,7 +8,7 @@ import { hasRankingFilter } from '#widgets/ranking-filter/model/ranking-search'
 
 // 600px 미만에서는 칩, 선택 상자, 버튼, 입력칸을 24px 높이와 12px 글자로 줄인다.
 const FILTER_BOX =
-  'section flex flex-col gap-3 px-4 [&_*]:font-normal max-sm:[&_:is(.chip,.select,.btn,.field-box)]:h-6 max-sm:[&_:is(.chip,.select,.btn)]:px-2 max-sm:[&_:is(.chip,.select,.btn,.field-input)]:text-xs'
+  'section flex flex-col gap-3 px-4 [&_*]:font-normal max-sm:[&_:is(.chip,.select,.btn,.field-box)]:h-6 max-sm:[&_:is(.chip,.select,.btn)]:px-2 max-sm:[&_:is(.chip,.select,.btn,.field-input)]:text-xs md:px-3'
 // 600px 미만에서는 라벨을 고르는 줄 위에 작은 글자로 둔다.
 const FILTER_ROW = 'flex items-start gap-4 max-sm:flex-col max-sm:gap-1'
 const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto'

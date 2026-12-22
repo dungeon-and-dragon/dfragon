@@ -135,7 +135,7 @@ export function CharacterSearchBox({
       role="search"
       aria-label={isAdventure ? '모험단 검색' : '캐릭터 검색'}
       onSubmit={handleSubmit}
-      className={`m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected ${sizeClasses.box}`}
+      className={`field-box m-0 box-border shrink-0 px-0 ${sizeClasses.box}`}
     >
       <BaseSelect.Root
         value={scope}
@@ -170,7 +170,7 @@ export function CharacterSearchBox({
         onChange={handleNameChange}
         onFocus={openRecent}
         onKeyDown={focusFirstResult}
-        className={`m-0 h-full min-w-0 grow border-0 bg-transparent py-0 text-inherit [font-family:inherit] outline-none placeholder:text-fg-placeholder [&::-webkit-search-cancel-button]:hidden ${sizeClasses.input}`}
+        className={`field-input [&::-webkit-search-cancel-button]:hidden ${sizeClasses.input}`}
       />
       {name !== '' && (
         <button

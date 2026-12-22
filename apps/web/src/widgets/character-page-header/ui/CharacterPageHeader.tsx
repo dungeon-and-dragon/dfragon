@@ -9,7 +9,7 @@ import {
 } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 
-const STRIP = 'section flex flex-wrap items-center gap-6 px-4 py-6'
+const STRIP = 'section flex flex-wrap items-center gap-6 px-4 py-6 md:p-3'
 const IDENTITY = 'flex min-w-0 grow basis-[240px] flex-col gap-2 max-sm:basis-0'
 const STATS = 'flex min-w-0 flex-wrap items-end gap-x-12 gap-y-4 max-sm:basis-full max-sm:gap-x-6'
 const LINE = 'flex min-w-0 items-center gap-2 whitespace-nowrap'

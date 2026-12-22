@@ -101,3 +101,69 @@
 .field-error {
   color: var(--color-fg-danger);
 }
+
+:root[data-theme='public-web'] .field-box {
+  box-sizing: border-box;
+}
+
+.field-inline {
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--color-line-input);
+  border-radius: var(--radius-control);
+  outline: none;
+  font-family: inherit;
+}
+
+.field-inline::placeholder {
+  color: var(--color-fg-placeholder);
+}
+
+:root[data-theme='public-web']
+  :is(.field-box, .number-field, .select:where(:not(.select-2xs)), .field-inline) {
+  border-color: var(--color-line-input);
+  background-color: var(--color-web-pale);
+  transition-property: border-color, background-color, box-shadow;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--ease-standard);
+
+  &:hover {
+    border-color: var(--color-signal-hover);
+    background-color: var(--color-canvas);
+  }
+
+  &:is([data-invalid], [aria-invalid='true'], :where(.field[data-invalid] *)) {
+    border-color: var(--color-line-danger);
+  }
+
+  &:is(:disabled, [data-disabled], .field[data-disabled] *) {
+    border-color: var(--color-line);
+    background-color: var(--color-inset);
+    color: var(--color-fg-disabled);
+    cursor: not-allowed;
+  }
+}
+
+:root[data-theme='public-web'] .field-inline[data-quiet]:where(:not(:hover, :focus-within)) {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+:root[data-theme='public-web'] :is(.field-box, .number-field, .field-inline):focus-within {
+  border-color: var(--color-signal);
+  box-shadow: var(--shadow-selected);
+
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+:root[data-theme='public-web']
+  .select:where(:not(.select-2xs)):is(:focus-visible, [data-popup-open]) {
+  border-color: var(--color-signal);
+}
+
+:root[data-theme='public-web'] .number-field-button:hover:not(:disabled) {
+  background-color: var(--color-inset);
+}

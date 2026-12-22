@@ -33,7 +33,7 @@
 .icon-btn-sm {
   width: var(--height-control-sm);
   height: var(--height-control-sm);
-  font-size: var(--text-base);
+  font-size: var(--size-icon-sm);
 }
 
 .icon-btn-md {

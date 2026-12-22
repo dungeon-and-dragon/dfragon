@@ -112,7 +112,7 @@ export function SkillRatesPanel({
 
   return (
     <section aria-labelledby={headingId} aria-busy={calculating || undefined} className="min-w-0">
-      <div className="section-title sticky top-0 z-raised justify-between bg-surface">
+      <div className="section-title sticky top-0 z-raised justify-between rounded-t-panel bg-canvas">
         {available ? (
           <>
             <h2 id={headingId} className="sr-only">
@@ -359,7 +359,7 @@ function RatesTable({
 
 function BossSummary({ boss }: { boss: BossDamage }): React.JSX.Element {
   return (
-    <div className="relative flex flex-col items-start gap-1 overflow-hidden border-b border-line px-4 py-4">
+    <div className="relative flex flex-col items-start gap-1 overflow-hidden border-b border-line p-4 md:p-3">
       <div
         aria-hidden="true"
         className="absolute inset-y-0 right-0 w-[180px] max-[375px]:w-[144px] bg-no-repeat [mask-image:linear-gradient(90deg,transparent,black_55%)]"
