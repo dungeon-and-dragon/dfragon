@@ -5,7 +5,7 @@ import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/lab/enchants')({
   ssr: true,
-  head: () => pageHead({ title: '실험실 마법부여', path: '/lab/enchants' }),
+  head: () => pageHead({ title: '마법부여', path: '/lab/enchants' }),
   loader: ({ context: { queryClient } }) => prefetchOnServer(queryClient, labItemsQuery),
   component: LabEnchantsPage
 })

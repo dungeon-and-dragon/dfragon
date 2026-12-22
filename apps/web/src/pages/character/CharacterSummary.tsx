@@ -29,7 +29,7 @@ const STATS = 'flex shrink-0 gap-12 max-sm:basis-full max-sm:gap-6'
 // 600px 미만에서는 라벨과 값을 한 줄에 두고 값을 14px로 줄인다.
 const STAT =
   'stat min-w-[104px] items-end max-sm:min-w-0 max-sm:flex-row max-sm:items-baseline max-sm:gap-2 max-sm:[&_.stat-value]:text-sm'
-const LINE = 'flex items-center gap-2 whitespace-nowrap'
+const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
 
 export function CharacterSummary({ detail }: { detail: CharacterDetailView }): React.JSX.Element {
   const { character } = detail
@@ -83,15 +83,24 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="screen-title">{character.characterName ?? MISSING_VALUE}</h1>
           {favorite != null && <FavoriteToggle character={favorite} />}
-          {/* 받은 지 얼마나 됐는지는 그리는 시각에 따라 달라, 서버가 그린 값이 브라우저와 어긋나지 않게 브라우저에서만 그린다. */}
-          <ClientOnly>
-            <RefreshControl
-              key={lastSuccessfulFetchAt}
-              fetchedAt={lastSuccessfulFetchAt}
-              refreshing={refreshing}
-              onRefresh={refreshCharacter}
-            />
-          </ClientOnly>
+          <div className="flex shrink-0 items-center gap-2">
+            {/* 상대 시각은 서버와 브라우저가 그리는 시점이 달라 브라우저에서만 표시한다. */}
+            <ClientOnly>
+              <RefreshControl
+                key={lastSuccessfulFetchAt}
+                fetchedAt={lastSuccessfulFetchAt}
+                refreshing={refreshing}
+                onRefresh={refreshCharacter}
+              />
+            </ClientOnly>
+            <Link
+              to="/c/$serverId/$characterId/simulator"
+              params={{ serverId: character.serverId, characterId: character.characterId }}
+              className="btn btn-secondary btn-sm focus-ring"
+            >
+              장비 시뮬레이터
+            </Link>
+          </div>
         </div>
         <div className={LINE}>
           <ServerBadge serverId={character.serverId} />
@@ -133,7 +142,7 @@ function RefreshControl({
   const justFetched = now - Date.parse(fetchedAt) < REFRESH_INTERVAL_MS
 
   return (
-    <div className="ml-2 flex shrink-0 items-center gap-2">
+    <>
       <Button
         size="sm"
         variant="secondary"
@@ -152,7 +161,7 @@ function RefreshControl({
       >
         {justFetched ? '방금 전' : formatTimeAgo(fetchedAt, now)}
       </time>
-    </div>
+    </>
   )
 }
 

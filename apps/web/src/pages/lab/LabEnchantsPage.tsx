@@ -7,7 +7,6 @@ import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { useLabItems } from './api/useLabItems'
 import { LabItemTable } from './LabItemTable'
-import { LabTabs } from '#widgets/lab-tabs'
 import {
   accessoryRowsOf,
   type EnchantRole,
@@ -43,7 +42,6 @@ export function LabEnchantsPage(): React.JSX.Element {
 
   return (
     <div className="flex flex-col">
-      <LabTabs />
       <LabEnchantsBody role={role} tier={tier} onRoleChange={setRole} onTierChange={setTier} />
     </div>
   )

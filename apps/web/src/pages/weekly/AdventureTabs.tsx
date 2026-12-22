@@ -14,7 +14,7 @@ export function AdventureTabs({
   return (
     <div
       ref={ref}
-      className="section sticky top-0 z-sticky flex flex-wrap items-center gap-x-4 bg-canvas py-0"
+      className="section sticky top-(--site-sticky-top,0px) z-sticky flex flex-wrap items-center gap-x-4 bg-canvas py-0"
     >
       <RouteTabs label="모험단" className="min-w-0 grow px-1">
         <Link

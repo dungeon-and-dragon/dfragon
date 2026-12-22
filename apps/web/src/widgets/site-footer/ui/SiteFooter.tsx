@@ -11,7 +11,7 @@ export function SiteFooter(): React.JSX.Element {
   return (
     <footer
       aria-label="사이트 정보"
-      className="mt-auto flex items-center justify-center gap-3 pt-12 text-xs text-fg-subtle max-sm:flex-col"
+      className="flex items-center justify-center gap-3 p-4 text-xs text-fg-subtle max-sm:flex-col"
     >
       <a
         href={NEOPLE_API_URL}

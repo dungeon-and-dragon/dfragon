@@ -1,7 +1,6 @@
 import { ChevronDownIcon, CloseIcon, SearchIcon, ViewfinderIcon } from '@dfragon/ui'
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '#testing/test-support/test-router'
 import { CharacterDetailScreen, parseCharacterTabSearch } from '#pages/character'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
@@ -134,43 +133,27 @@ function BoardCharacter({
   initialTab: CharacterTab
 }): React.JSX.Element {
   const [tab, setTab] = useState(initialTab)
-  const [refreshGroup, setRefreshGroup] = useState<HTMLElement | null>(null)
-  const detail = useRef<HTMLDivElement>(null)
   const { serverId, characterId } = CHARACTER_IDENTITIES[role]
 
-  useLayoutEffect(() => {
-    const root = detail.current
-
-    if (root === null) {
-      return
+  // 이 보드의 라우터에는 캐릭터 상세 시안만 있어 시뮬레이터 화면은 시뮬레이터 story에서 연다.
+  function keepCharacterPreview(event: MouseEvent<HTMLDivElement>): void {
+    if (event.target instanceof Element && event.target.closest('a[href$="/simulator"]') !== null) {
+      event.preventDefault()
     }
-
-    function findRefreshGroup(): void {
-      setRefreshGroup(root?.querySelector('[aria-label="캐릭터 요약"] time')?.parentElement ?? null)
-    }
-
-    findRefreshGroup()
-    const observer = new MutationObserver(findRefreshGroup)
-    observer.observe(root, { childList: true, subtree: true })
-
-    return () => observer.disconnect()
-  }, [])
+  }
 
   return (
-    <div className="web2811-character" ref={detail}>
+    <div
+      className="web2811-character"
+      onClickCapture={keepCharacterPreview}
+      onAuxClickCapture={keepCharacterPreview}
+    >
       <CharacterDetailScreen
         serverId={serverId}
         characterId={characterId}
         tab={tab}
         onTabChange={setTab}
       />
-      {refreshGroup !== null &&
-        createPortal(
-          <button type="button" className="web2811-summary-simulator" disabled>
-            {SIMULATOR_LABEL}
-          </button>,
-          refreshGroup
-        )}
     </div>
   )
 }

@@ -305,27 +305,6 @@ body:has(.web2811-drawer[open]) {
   height: 112px;
 }
 
-.web2811-character a.tab[href$='/simulator'] {
-  display: none;
-}
-
-.web2811-summary-simulator {
-  display: inline-flex;
-  align-items: center;
-  height: var(--spacing-8);
-  padding-inline: var(--spacing-3);
-  border-radius: var(--radius-control);
-  background: var(--color-control);
-  color: var(--color-fg);
-  font-size: var(--text-xs);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.web2811-summary-simulator:hover {
-  background: var(--color-control-hover);
-}
-
 .web2811 :is(.web2811-entry, .web2811-feed, .web2811-blog) :is(h1, h2, p) {
   margin: 0;
 }
@@ -739,10 +718,6 @@ body:has(.web2811-drawer[open]) {
 }
 
 @media (width < 600px) {
-  .web2811-character [aria-label='캐릭터 요약'] div:has(> .web2811-summary-simulator) {
-    margin-inline-start: 0;
-  }
-
   .web2811-frame {
     border-inline: 0;
   }

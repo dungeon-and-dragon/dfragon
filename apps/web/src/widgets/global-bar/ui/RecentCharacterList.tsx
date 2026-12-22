@@ -13,7 +13,7 @@ import { Link } from '@tanstack/react-router'
 import { type KeyboardEvent, type RefObject, useId } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { useFavoriteCharacterStore, FavoriteToggle } from '#features/favorite-character'
-import { type RecentCharacter, useRecentCharacterStore } from '#features/recent-characters'
+import { useRecentCharacterStore } from '#features/recent-characters'
 import { moveItemFocus } from '#shared/ui/move-item-focus'
 
 const integer = new Intl.NumberFormat('ko-KR')
@@ -62,7 +62,7 @@ export function RecentCharacterList({
     moveItemFocus(event)
   }
 
-  function remove(character: RecentCharacter): void {
+  function remove(character: CharacterDisplay): void {
     removeRecentCharacter(character)
     input.current?.focus()
   }
@@ -92,6 +92,7 @@ export function RecentCharacterList({
               characterPage={characterPage}
               onPick={onClose}
               onFavoriteToggle={focusInput}
+              onRemove={remove}
             />
           </div>
         ) : (
@@ -142,11 +143,13 @@ export function RecentCharacterList({
 function SavedCharacterSections({
   characterPage,
   onPick,
-  onFavoriteToggle
+  onFavoriteToggle,
+  onRemove
 }: {
   characterPage: CharacterPage
   onPick: () => void
   onFavoriteToggle: () => void
+  onRemove: (character: CharacterDisplay) => void
 }): React.JSX.Element {
   const recentCharacters = useRecentCharacterStore((state) => state.recentCharacters)
   const favoriteCharacters = useFavoriteCharacterStore((state) => state.favoriteCharacters)
@@ -159,6 +162,7 @@ function SavedCharacterSections({
         characters={recentCharacters.slice(0, SECTION_ROW_LIMIT)}
         characterPage={characterPage}
         onPick={onPick}
+        onRemove={onRemove}
       />
       <SavedCharacterSection
         title="즐겨찾기"
@@ -178,7 +182,8 @@ function SavedCharacterSection({
   characters,
   characterPage,
   onPick,
-  onFavoriteToggle
+  onFavoriteToggle,
+  onRemove
 }: {
   title: string
   emptyMessage: string
@@ -186,6 +191,7 @@ function SavedCharacterSection({
   characterPage: CharacterPage
   onPick: () => void
   onFavoriteToggle?: () => void
+  onRemove?: (character: CharacterDisplay) => void
 }): React.JSX.Element {
   const titleId = useId()
 
@@ -210,6 +216,9 @@ function SavedCharacterSection({
                 onPick={onPick}
               />
               <FavoriteToggle character={character} onToggle={onFavoriteToggle} />
+              {onRemove !== undefined && (
+                <RemoveButton character={character} onRemove={onRemove} inline />
+              )}
             </li>
           ))}
         </ul>
@@ -267,10 +276,12 @@ function RecentItem({
 
 function RemoveButton({
   character,
-  onRemove
+  onRemove,
+  inline = false
 }: {
-  character: RecentCharacter
-  onRemove: (character: RecentCharacter) => void
+  character: CharacterDisplay
+  onRemove: (character: CharacterDisplay) => void
+  inline?: boolean
 }): React.JSX.Element {
   function handleClick(): void {
     onRemove(character)
@@ -281,7 +292,7 @@ function RemoveButton({
       type="button"
       aria-label={`${character.characterName} 최근 목록에서 지우기`}
       onClick={handleClick}
-      className="absolute end-3 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-control text-fg-muted transition-colors focus-ring-inset hover:bg-control-hover hover:text-fg"
+      className={`inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-control text-fg-muted transition-colors focus-ring-inset hover:bg-control-hover hover:text-fg ${inline ? '' : 'absolute end-3 top-1/2 -translate-y-1/2'}`}
     >
       <CloseIcon className="size-icon-sm" />
     </button>

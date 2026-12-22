@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { AdventureNameForm } from '#features/adventure-search'
 import { AuctionOrbGrid, AuctionOrbChoice, type AuctionOrbItem } from '#widgets/auction-orb-choice'
 import { TestRouter } from '#testing/test-support/test-router'
-import { LabTabs } from '#widgets/lab-tabs'
 import { Board } from '../Board'
 import { boardParameters, boardViewport } from '../board-viewport'
 import auction from './Auction.html?raw'
@@ -245,7 +244,6 @@ function Preview() {
     <div className="min-h-dvh overflow-x-clip bg-canvas font-sans text-sm text-fg">
       <Board html={header} />
       <main className="page screen">
-        <LabTabs />
         <div className="section flex flex-wrap items-center justify-between gap-3 px-4">
           <AdventureNameForm
             initialName="모험단1"
