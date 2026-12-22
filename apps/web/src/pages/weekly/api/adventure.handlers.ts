@@ -16,7 +16,6 @@ export const ADVENTURE_EQUIPMENT_URL = `${API_BASE_URL}/adventures/:adventureNam
 export const ADVENTURE_TIMELINE_URL = `${API_BASE_URL}/adventures/:adventureName/timeline`
 export const ADVENTURE_ACTIVITY_URL = `${API_BASE_URL}/adventures/:adventureName/activity`
 export const ADVENTURE_REFRESH_URL = `${API_BASE_URL}/adventures/:adventureName/refresh`
-export const ADVENTURE_BACKFILL_URL = `${API_BASE_URL}/adventures/:adventureName/activity/seasons/:season/backfill`
 export const ADVENTURE_SEASON_DAYS_URL = `${API_BASE_URL}/adventures/:adventureName/activity/seasons/:season/days`
 
 function failure(message: string): HttpResponse<object> {
@@ -32,15 +31,6 @@ export const adventureHandlers = {
     oathCatalogHandlers.catalog(oathCatalogFixture.setStats),
     http.get(ADVENTURE_REFRESH_URL, () => HttpResponse.json({ pending: false })),
     http.post(ADVENTURE_REFRESH_URL, () => HttpResponse.json({ accepted: true })),
-    http.post(ADVENTURE_BACKFILL_URL, ({ params }) => {
-      const seasonId = Number(params.season)
-      const season = storyAdventureActivity().seasons.find(({ id }) => id === seasonId)
-      if (season?.backfill === undefined) {
-        return HttpResponse.json({ error: { code: 'INVALID_CHARACTER_QUERY' } }, { status: 400 })
-      }
-
-      return HttpResponse.json({ ...season, backfill: { ...season.backfill, running: true } })
-    }),
     http.get(ADVENTURE_WEEKLY_URL, () => HttpResponse.json(storyAdventureWeekly)),
     http.get(ADVENTURE_EQUIPMENT_URL, ({ request }) => {
       const { searchParams } = new URL(request.url)
