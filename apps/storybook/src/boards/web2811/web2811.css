@@ -331,7 +331,7 @@ body:has(.web2811-drawer[open]) {
   height: 112px;
 }
 
-.web2811-character:has(.web2811-summary-simulator) a.tab[href$='/simulator'] {
+.web2811-character a.tab[href$='/simulator'] {
   display: none;
 }
 
@@ -767,7 +767,6 @@ body:has(.web2811-drawer[open]) {
 @media (width < 600px) {
   .web2811-character [aria-label='캐릭터 요약'] div:has(> .web2811-summary-simulator) {
     margin-inline-start: 0;
-    flex-wrap: wrap;
   }
 
   .web2811-frame {

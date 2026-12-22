@@ -128,12 +128,10 @@ function Navigation({
 
 function BoardCharacter({
   role,
-  initialTab,
-  simulatorInSummary
+  initialTab
 }: {
   role: CharacterRole
   initialTab: CharacterTab
-  simulatorInSummary: boolean
 }): React.JSX.Element {
   const [tab, setTab] = useState(initialTab)
   const [refreshGroup, setRefreshGroup] = useState<HTMLElement | null>(null)
@@ -143,7 +141,7 @@ function BoardCharacter({
 
   useLayoutEffect(() => {
     const root = detail.current
-    if (!simulatorInSummary || root === null) {
+    if (root === null) {
       return
     }
 
@@ -156,7 +154,7 @@ function BoardCharacter({
     observer.observe(root, { childList: true, subtree: true })
 
     return () => observer.disconnect()
-  }, [simulatorInSummary])
+  }, [])
 
   async function openSimulator(event: React.MouseEvent<HTMLAnchorElement>): Promise<void> {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -193,13 +191,11 @@ function BoardCharacter({
 export function WebBoard({
   initialScreen,
   role = 'dealer',
-  initiallyOpen = false,
-  simulatorInSummary = false
+  initiallyOpen = false
 }: {
   initialScreen: WebScreen
   role?: CharacterRole
   initiallyOpen?: boolean
-  simulatorInSummary?: boolean
 }): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen)
   const [post, setPost] = useState<PostId>('multisearch-ocr')
@@ -322,12 +318,7 @@ export function WebBoard({
         const tab = parseCharacterTabSearch(routeSearch).tab ?? characterTab
 
         return (
-          <BoardCharacter
-            key={`${selectedRole}/${tab}`}
-            role={selectedRole}
-            initialTab={tab}
-            simulatorInSummary={simulatorInSummary}
-          />
+          <BoardCharacter key={`${selectedRole}/${tab}`} role={selectedRole} initialTab={tab} />
         )
       }
       case 'search':

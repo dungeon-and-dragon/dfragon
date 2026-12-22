@@ -87,11 +87,10 @@ function screenStory(
     role?: CharacterRole
     priceState?: keyof typeof priceHandlers
     drawerOpen?: boolean
-    simulatorInSummary?: boolean
     path?: string
   } = {}
 ): Story {
-  const { role, priceState = 'prices', drawerOpen, path, simulatorInSummary } = options
+  const { role, priceState = 'prices', drawerOpen, path } = options
 
   return {
     globals: boardViewport(width),
@@ -106,40 +105,108 @@ function screenStory(
     },
     render: () => (
       <StoryFrame path={path}>
-        <WebBoard
-          initialScreen={screen}
-          role={role}
-          initiallyOpen={drawerOpen}
-          simulatorInSummary={simulatorInSummary}
-        />
+        <WebBoard initialScreen={screen} role={role} initiallyOpen={drawerOpen} />
       </StoryFrame>
     )
   }
 }
 
-export const 홈: Story = screenStory('home', 1440)
-export const 모바일홈: Story = screenStory('home', 390)
-export const 모바일메뉴: Story = screenStory('home', 390, { drawerOpen: true })
-export const 캐릭터검색: Story = screenStory('search', 1440)
-export const 모바일캐릭터검색: Story = screenStory('search', 390)
-export const 검색결과없음: Story = screenStory('search', 390, {
-  path: '/search?characterName=없는캐릭터&serverId=all'
-})
-export const 소울결정가격: Story = screenStory('prices', 1440)
-export const 모바일소울결정가격: Story = screenStory('prices', 390)
-export const 소울결정가격받는중: Story = screenStory('prices', 390, { priceState: 'loading' })
-export const 소울결정가격오류: Story = screenStory('prices', 390, { priceState: 'failure' })
-export const 소울결정가격매물없음: Story = screenStory('prices', 390, { priceState: 'unavailable' })
-export const 소울결정가격빈목록: Story = screenStory('prices', 390, { priceState: 'empty' })
-export const 딜러: Story = screenStory('character', 1440)
-export const 모바일딜러: Story = screenStory('character', 390)
-export const 딜러갱신옆시뮬레이터: Story = screenStory('character', 1440, {
-  simulatorInSummary: true
-})
-export const 모바일딜러갱신옆시뮬레이터: Story = screenStory('character', 390, {
-  simulatorInSummary: true
-})
-export const 버퍼: Story = screenStory('character', 1440, { role: 'buffer' })
-export const 모바일버퍼: Story = screenStory('character', 390, { role: 'buffer' })
-export const 블로그: Story = screenStory('blog', 1440)
-export const 모바일블로그: Story = screenStory('blog', 390)
+export const 홈: Story = {
+  ...screenStory('home', 1440),
+  name: '홈 확정'
+}
+
+export const 모바일홈: Story = {
+  ...screenStory('home', 390),
+  name: '모바일 홈 확정'
+}
+
+export const 모바일메뉴: Story = {
+  ...screenStory('home', 390, { drawerOpen: true }),
+  name: '모바일 메뉴 확정'
+}
+
+export const 캐릭터검색: Story = {
+  ...screenStory('search', 1440),
+  name: '캐릭터 검색 확정'
+}
+
+export const 모바일캐릭터검색: Story = {
+  ...screenStory('search', 390),
+  name: '모바일 캐릭터 검색 확정'
+}
+
+export const 검색결과없음: Story = {
+  ...screenStory('search', 390, {
+    path: '/search?characterName=없는캐릭터&serverId=all'
+  }),
+  name: '검색 결과 없음 확정'
+}
+
+export const 소울결정가격: Story = {
+  ...screenStory('prices', 1440),
+  name: '소울 결정 가격 확정'
+}
+
+export const 모바일소울결정가격: Story = {
+  ...screenStory('prices', 390),
+  name: '모바일 소울 결정 가격 확정'
+}
+
+export const 소울결정가격받는중: Story = {
+  ...screenStory('prices', 390, {
+    priceState: 'loading'
+  }),
+  name: '소울 결정 가격 받는 중 확정'
+}
+
+export const 소울결정가격오류: Story = {
+  ...screenStory('prices', 390, {
+    priceState: 'failure'
+  }),
+  name: '소울 결정 가격 오류 확정'
+}
+
+export const 소울결정가격매물없음: Story = {
+  ...screenStory('prices', 390, {
+    priceState: 'unavailable'
+  }),
+  name: '소울 결정 가격 매물 없음 확정'
+}
+
+export const 소울결정가격빈목록: Story = {
+  ...screenStory('prices', 390, {
+    priceState: 'empty'
+  }),
+  name: '소울 결정 가격 목록 없음 확정'
+}
+
+export const 딜러: Story = {
+  ...screenStory('character', 1440),
+  name: '딜러 확정'
+}
+
+export const 모바일딜러: Story = {
+  ...screenStory('character', 390),
+  name: '모바일 딜러 확정'
+}
+
+export const 버퍼: Story = {
+  ...screenStory('character', 1440, { role: 'buffer' }),
+  name: '버퍼 확정'
+}
+
+export const 모바일버퍼: Story = {
+  ...screenStory('character', 390, { role: 'buffer' }),
+  name: '모바일 버퍼 확정'
+}
+
+export const 블로그: Story = {
+  ...screenStory('blog', 1440),
+  name: '블로그 확정'
+}
+
+export const 모바일블로그: Story = {
+  ...screenStory('blog', 390),
+  name: '모바일 블로그 확정'
+}
