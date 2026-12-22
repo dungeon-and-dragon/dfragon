@@ -123,7 +123,7 @@
   display: none;
 }
 
-.site-nav-group summary[data-current] {
+.site-nav-group:has(a[aria-current='page']) > summary {
   color: var(--color-fg);
 }
 

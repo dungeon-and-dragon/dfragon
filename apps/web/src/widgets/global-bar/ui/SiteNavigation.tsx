@@ -8,16 +8,7 @@ import {
   useMatch,
   useRouterState
 } from '@tanstack/react-router'
-import {
-  type MouseEvent,
-  type RefObject,
-  type SyntheticEvent,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState
-} from 'react'
+import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
 import { TodayGrade } from './TodayGrade'
@@ -160,7 +151,7 @@ function NavigationGroup({
 
   return (
     <details className="site-nav-group" ref={details} open>
-      <summary className="focus-ring-inset" data-current={active || undefined}>
+      <summary className="focus-ring-inset">
         <ChevronDownIcon aria-hidden="true" className="site-nav-chevron" />
         {group.label}
       </summary>
@@ -222,6 +213,11 @@ function Navigation({
   )
 }
 
+function setDrawerAutofocus(button: HTMLButtonElement | null): void {
+  // React는 클라이언트 렌더에서 autofocus 속성을 설정하지 않는다.
+  button?.setAttribute('autofocus', '')
+}
+
 export function SiteNavigation({
   main,
   blogPosts = publishedBlogPosts
@@ -248,11 +244,12 @@ export function SiteNavigation({
   const drawerId = useId()
   const drawer = useRef<HTMLDialogElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
-  const closeButton = useRef<HTMLButtonElement>(null)
   const openedAt = useRef(href)
   const [open, setOpen] = useState(false)
+  const openCommand = { commandfor: drawerId, command: 'show-modal' }
+  const closeCommand = { commandfor: drawerId, command: 'close' }
 
-  function openDrawer(): void {
+  function openDrawer(event: MouseEvent<HTMLButtonElement>): void {
     const dialog = drawer.current
 
     if (dialog === null || dialog.open) {
@@ -260,24 +257,53 @@ export function SiteNavigation({
     }
 
     openedAt.current = href
-    dialog.showModal()
-    closeButton.current?.focus({ preventScroll: true })
-    setOpen(true)
+
+    if (event.currentTarget.commandForElement !== dialog) {
+      dialog.showModal()
+      setOpen(dialog.open)
+    }
   }
 
-  function closeDrawer(focus: 'trigger' | 'main'): void {
-    drawer.current?.close()
+  function dismissDrawer(event: MouseEvent<HTMLButtonElement>): void {
+    if (event.currentTarget.commandForElement !== drawer.current) {
+      drawer.current?.close()
+    }
+  }
+
+  function syncClosedDrawer(): void {
+    if (drawer.current?.open) {
+      return
+    }
+
     setOpen(false)
-    const target = focus === 'main' ? main.current : menuButton.current
+    const mobile = window.matchMedia(MOBILE_QUERY).matches
+    const target = openedAt.current === href && mobile ? menuButton.current : main.current
     target?.focus({ preventScroll: true })
   }
 
-  const focusMainAfterClose = useEffectEvent(() => closeDrawer('main'))
   useEffect(() => {
-    if (open && openedAt.current !== href) {
-      focusMainAfterClose()
+    const dialog = drawer.current
+
+    if (dialog === null) {
+      return
     }
-  }, [open, href])
+
+    const syncOpenDrawer = (): void => {
+      setOpen(dialog.open)
+    }
+
+    // React는 SSR로 렌더한 dialog를 hydration할 때 toggle 리스너를 연결하지 않는다.
+    dialog.addEventListener('toggle', syncOpenDrawer)
+    syncOpenDrawer()
+
+    return () => dialog.removeEventListener('toggle', syncOpenDrawer)
+  }, [])
+
+  useEffect(() => {
+    if (drawer.current?.open && openedAt.current !== href) {
+      drawer.current.close()
+    }
+  }, [href])
 
   useEffect(() => {
     if (!open) {
@@ -285,12 +311,13 @@ export function SiteNavigation({
     }
 
     const mobile = window.matchMedia(MOBILE_QUERY)
-    function onWidthChange(event: MediaQueryListEvent): void {
-      if (!event.matches) {
-        focusMainAfterClose()
+    function onWidthChange(): void {
+      if (!mobile.matches) {
+        drawer.current?.close()
       }
     }
 
+    onWidthChange()
     mobile.addEventListener('change', onWidthChange)
 
     return () => mobile.removeEventListener('change', onWidthChange)
@@ -310,22 +337,22 @@ export function SiteNavigation({
 
     if (event.currentTarget.href === window.location.href) {
       event.preventDefault()
-      closeDrawer('trigger')
+      drawer.current?.close()
     }
   }
 
-  function dismissDrawer(): void {
-    closeDrawer('trigger')
-  }
-
-  function cancelDrawer(event: SyntheticEvent<HTMLDialogElement>): void {
-    event.preventDefault()
-    dismissDrawer()
-  }
-
   function dismissFromBackdrop(event: MouseEvent<HTMLDialogElement>): void {
-    if (event.target === event.currentTarget) {
-      dismissDrawer()
+    const dialog = event.currentTarget
+
+    if (dialog.closedBy === 'any' || event.target !== dialog) {
+      return
+    }
+
+    const { left, right, top, bottom } = dialog.getBoundingClientRect()
+    const { clientX, clientY } = event
+
+    if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) {
+      dialog.close()
     }
   }
 
@@ -341,6 +368,7 @@ export function SiteNavigation({
             aria-haspopup="dialog"
             aria-controls={drawerId}
             aria-expanded={open}
+            {...openCommand}
             icon={<span className="site-menu-icon" />}
             onClick={openDrawer}
           />
@@ -367,7 +395,8 @@ export function SiteNavigation({
         ref={drawer}
         className="site-drawer"
         aria-label="사이트 메뉴"
-        onCancel={cancelDrawer}
+        closedby="any"
+        onClose={syncClosedDrawer}
         onClick={dismissFromBackdrop}
       >
         <div className="site-sidebar-inner">
@@ -376,7 +405,9 @@ export function SiteNavigation({
             <div className="site-brand-group">
               <TodayGrade grade={grade} />
               <IconButton
-                ref={closeButton}
+                autoFocus
+                ref={setDrawerAutofocus}
+                {...closeCommand}
                 size="sm"
                 type="button"
                 aria-label="사이트 메뉴 닫기"
