@@ -259,6 +259,10 @@ export function SeasonClears({
 
   const { summary, season: range } = result.value
   const rows = toClearRows(summary)
+  if (rows.length === 0) {
+    return null
+  }
+
   const seasonStartsAt = range !== null ? Date.parse(range.startsAt) : Number.NEGATIVE_INFINITY
   const pastCount = rows.filter((row) => isPastSeasonContent(row, seasonStartsAt)).length
   const shownRows = showsPast
@@ -271,7 +275,6 @@ export function SeasonClears({
 
   return (
     <section aria-label="시즌 클리어" className="section min-w-0">
-      {rows.length === 0 && <p className="m-0 px-4 py-3 text-fg-subtle">클리어 기록이 없습니다.</p>}
       {shownRows.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 px-4 py-3">
           {shownRows.map((row) => (
