@@ -1,6 +1,6 @@
 import { bestScoreJoinSql } from './best-score.js'
 import type { StoredCharacterScore } from './character-score.js'
-import type { DatabaseClient } from './client.js'
+import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import { learnedDealerSkillSql } from './male-crusader.js'
 
@@ -59,7 +59,7 @@ function storedScoreSql(stats: 'current' | 'best'): Prisma.Sql {
 }
 
 export function readStoredCharacterRows<Row extends StoredCharacter = StoredCharacter>(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   filterAndOrder: Prisma.Sql,
   extraColumns: Prisma.Sql = Prisma.empty,
   extraJoins: Prisma.Sql = Prisma.empty,
@@ -70,7 +70,10 @@ export function readStoredCharacterRows<Row extends StoredCharacter = StoredChar
       c.server_id AS "serverId",
       c.character_id AS "characterId",
       c.character_name AS "characterName",
-      a.name AS "adventureName",
+      COALESCE((
+        SELECT pending.observed_name FROM adventure_pending_memberships pending
+        WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
+      ), a.name) AS "adventureName",
       c.level,
       c.job_id AS "jobId",
       c.job_grow_id AS "jobGrowId",
@@ -90,7 +93,7 @@ export function readStoredCharacterRows<Row extends StoredCharacter = StoredChar
 }
 
 export function readStoredCharacters<Row extends StoredCharacter = StoredCharacter>(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   condition: Prisma.Sql,
   extraColumns: Prisma.Sql = Prisma.empty
 ): Promise<Row[]> {
@@ -101,25 +104,50 @@ export function readStoredCharacters<Row extends StoredCharacter = StoredCharact
   )
 }
 
+export function adventureIdCondition(adventure: bigint | string): Prisma.Sql {
+  if (typeof adventure === 'bigint') {
+    return Prisma.sql`a.id = ${adventure}`
+  }
+
+  return Prisma.sql`a.id = (
+    SELECT min(id) FROM adventures WHERE name = ${adventure} HAVING count(*) = 1
+  )`
+}
+
+export const settledAdventureCharacter = Prisma.sql`NOT EXISTS (
+  SELECT 1 FROM adventure_pending_memberships pending
+  WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
+)`
+
+export const visibleAdventureCharacter = Prisma.sql`NOT EXISTS (
+  SELECT 1 FROM adventure_hidden_characters hidden
+  WHERE hidden.adventure_id = c.adventure_id
+    AND hidden.server_id = c.server_id AND hidden.character_id = c.character_id
+)`
+
 export function readAdventureCharacters(
-  client: DatabaseClient,
-  adventureName: string
+  client: DatabaseTransaction,
+  adventure: bigint | string
 ): Promise<StoredCharacter[]> {
-  return readStoredCharacters(client, Prisma.sql`a.name = ${adventureName}`)
+  const adventureFilter = adventureIdCondition(adventure)
+
+  return readStoredCharacters(
+    client,
+    Prisma.sql`${adventureFilter} AND ${settledAdventureCharacter}`
+  )
 }
 
 export async function hasAdventureTimelineSyncRequests(
-  client: DatabaseClient,
-  adventureName: string
+  client: DatabaseTransaction,
+  adventureId: bigint
 ): Promise<boolean> {
   const [{ pending }] = await client.$queryRaw<[{ pending: boolean }]>`
     SELECT EXISTS (
       SELECT 1
-      FROM adventures a
-      JOIN characters c ON c.adventure_id = a.id
+      FROM characters c
       JOIN timeline_sync_requests request
         ON request.server_id = c.server_id AND request.character_id = c.character_id
-      WHERE a.name = ${adventureName} AND request.kind = 'sync' AND request.season_id = 0
+      WHERE c.adventure_id = ${adventureId} AND ${settledAdventureCharacter} AND request.kind = 'sync' AND request.season_id = 0
     ) AS pending`
 
   return pending
@@ -131,13 +159,25 @@ export async function readAdventureNames(
 ): Promise<StoredAdventureName[]> {
   const rows = await client.character.findMany({
     where: { OR: characters.map(({ serverId, characterId }) => ({ serverId, characterId })) },
-    select: { serverId: true, characterId: true, adventure: { select: { name: true } } }
+    select: {
+      serverId: true,
+      characterId: true,
+      adventure: { select: { name: true } },
+      pendingMembership: { select: { observedName: true } }
+    }
   })
 
-  return rows.map(({ adventure, ...row }) => ({ ...row, adventureName: adventure.name }))
+  return rows.map(({ adventure, pendingMembership, ...row }) => {
+    const adventureName = pendingMembership?.observedName ?? adventure.name
+
+    return { ...row, adventureName }
+  })
 }
 
-export async function readGuild(client: DatabaseClient, guildId: string): Promise<StoredGuild> {
+export async function readGuild(
+  client: DatabaseTransaction,
+  guildId: string
+): Promise<StoredGuild> {
   // 길드 ID는 서버가 달라도 같은 길드라 서버로 거르지 않는다.
   const members = await readStoredCharacters(client, Prisma.sql`c.guild_id = ${guildId}`)
   // 길드 이름이 바뀌면 다시 받기 전의 길드원 행에는 옛 이름이 남아 있어 가장 최근에 받은 행의 이름을 쓴다.

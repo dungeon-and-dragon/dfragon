@@ -2,7 +2,10 @@ import type { AccessLogEnv } from '@dfragon/http-server'
 import { Hono } from 'hono'
 import { AccountController } from '#presentation/http/account/index.js'
 import { AdventureVerificationController } from '#presentation/http/adventure-verification/index.js'
-import { AdventureGuildController } from '#presentation/http/adventure-guild/index.js'
+import {
+  AdventureGuildController,
+  OwnedAdventureController
+} from '#presentation/http/adventure-guild/index.js'
 import { CharacterDetailController } from '#presentation/http/character-detail/index.js'
 import { CharacterHistoryController } from '#presentation/http/character-history/index.js'
 import { CharacterImageController } from '#presentation/http/character-image/index.js'
@@ -26,6 +29,11 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   if (services.accountLogin !== undefined) {
     const { service, webOrigin } = services.accountLogin
     routes.route('/auth', new AccountController(service, webOrigin).routes())
+    if (services.adventureSettings !== undefined) {
+      const owned = new OwnedAdventureController(services.adventureSettings, service, webOrigin)
+      routes.route('/account/adventures', owned.routes())
+    }
+
     if (services.adventureVerificationService !== undefined) {
       const verification = new AdventureVerificationController(
         services.adventureVerificationService,
@@ -51,7 +59,10 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   routes.route('/characters', new EpicSoulRecoveryController(services.epicSoulRecovery).routes())
   routes.route('/characters', new CharacterImageController(services.characterImage).routes())
   routes.route('/characters', new CharacterHistoryController(services.characterHistory).routes())
-  routes.route('/', new AdventureGuildController(services.adventureGuild).routes())
+  routes.route(
+    '/',
+    new AdventureGuildController(services.adventureGuild, services.adventureSettings).routes()
+  )
   routes.route('/', new RankingStatsController(services.rankingStats).routes())
   routes.route('/stats/clears', new ClearStatsController(services.clearStats).routes())
   routes.route('/lab', new LabItemController(services.labItems).routes())

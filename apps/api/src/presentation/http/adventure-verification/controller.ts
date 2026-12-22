@@ -121,7 +121,10 @@ export class AdventureVerificationController {
           return invalidRequest(c)
         }
         const accountId = await this.requireAccount(c, input.data.accountId)
-        const issued = await this.service.start(accountId, input.data.adventureName, signal)
+        const issued =
+          'adventureId' in input.data
+            ? await this.service.restartOwned(accountId, input.data.adventureId, signal)
+            : await this.service.start(accountId, input.data.adventureName, signal)
         const challenge = toChallengeResponse(issued)
 
         return c.json({ challenge })

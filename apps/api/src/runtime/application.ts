@@ -16,6 +16,7 @@ import {
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
   DatabaseAdventureGuildRepository,
+  createAdventureSettingsRepository,
   DatabaseCharacterBasicRepository,
   DatabaseCharacterHistoryRepository,
   DatabaseCharacterSearchRepository,
@@ -71,6 +72,7 @@ function createDatabaseSubscribers(
   | 'epicSoulRecovery'
   | 'characterHistory'
   | 'adventureGuild'
+  | 'adventureSettings'
   | 'rankingStats'
   | 'labItems'
   | 'clearStats'
@@ -145,6 +147,7 @@ function createDatabaseSubscribers(
     readCharacterScores: (characters) => characterSearch.readCharacterScores(characters),
     searchStoredCharacters: (input) => characterSearch.searchCharacters(input),
     adventureGuild: new DatabaseAdventureGuildRepository(client),
+    adventureSettings: createAdventureSettingsRepository(client, development),
     rankingStats: new DatabaseRankingStatsRepository(client),
     labItems: new DatabaseLabItemRepository(client),
     clearStats: new DatabaseClearStatsRepository(clearStatsClient)

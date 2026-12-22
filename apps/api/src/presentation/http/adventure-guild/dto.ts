@@ -44,7 +44,7 @@ export type SeasonNumber = z.infer<typeof seasonNumber>
 
 export type AdventureCharactersResponse = {
   adventureName: string
-  characters: (CharacterRow & {
+  characters: (Omit<CharacterRow, 'fetchedAt'> & {
     equipmentSet: CharacterEquipmentSet | null
     oathSet: CharacterOathSet | null
   })[]
@@ -106,9 +106,9 @@ export function toAdventureCharactersResponse(
   characters: readonly RankedStoredCharacter[]
 ): AdventureCharactersResponse {
   const rows = characters.map(({ equipmentSet, oathSet, ...stored }) => {
-    const row = toCharacterRow(stored)
+    const { fetchedAt: _fetchedAt, ...row } = toCharacterRow(stored)
 
-    return { ...row, equipmentSet, oathSet }
+    return { ...row, guildId: null, guildName: null, equipmentSet, oathSet }
   })
 
   return { adventureName, characters: rows }

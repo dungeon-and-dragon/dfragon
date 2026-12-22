@@ -24,60 +24,60 @@ export class AdventureGuildService {
     private readonly seasonBackfill: SeasonBackfillRequests
   ) {}
 
-  adventure(adventureName: string): Promise<RankedStoredCharacter[]> {
-    return this.repository.readAdventureCharacters(adventureName)
+  adventure(adventureId: bigint): Promise<RankedStoredCharacter[]> {
+    return this.repository.readAdventureCharacters(adventureId)
   }
 
-  async refreshAdventure(adventureName: string): Promise<void> {
+  async refreshAdventure(adventureId: bigint): Promise<void> {
     if (this.requestTimelineSync === undefined) {
       return
     }
-    const characters = await this.repository.readAdventureCharacters(adventureName)
+    const characters = await this.repository.readAdventureCharacters(adventureId)
 
     await this.requestTimelineSync(
       characters.map(({ serverId, characterId }) => ({ serverId, characterId }))
     )
   }
 
-  async adventureRefreshPending(adventureName: string): Promise<boolean> {
+  async adventureRefreshPending(adventureId: bigint): Promise<boolean> {
     if (this.requestTimelineSync === undefined) {
       return false
     }
 
-    return this.repository.hasAdventureTimelineSyncRequests(adventureName)
+    return this.repository.hasAdventureTimelineSyncRequests(adventureId)
   }
 
   guild(guildId: string): Promise<StoredGuild> {
     return this.repository.readGuild(guildId)
   }
 
-  adventureWeekly(adventureName: string): Promise<AdventureWeeklyClears> {
-    return this.repository.readAdventureWeeklyClears(adventureName)
+  adventureWeekly(adventureId: bigint, accountId: bigint): Promise<AdventureWeeklyClears> {
+    return this.repository.readAdventureWeeklyClears(adventureId, accountId)
   }
 
   async adventureEquipment(
-    adventureName: string,
+    adventureId: bigint,
     query: EquipmentQuery
   ): Promise<SelectedAdventureEquipment> {
-    const equipment = await this.repository.readAdventureEquipment(adventureName)
+    const equipment = await this.repository.readAdventureEquipment(adventureId)
 
     return selectAdventureEquipment(equipment, query)
   }
 
   async adventureTimeline(
-    adventureName: string,
+    adventureId: bigint,
     query: AdventureTimelineQuery
   ): Promise<AdventureTimelinePage> {
-    const { page } = await this.repository.readAdventureTimeline(adventureName, query)
+    const { page } = await this.repository.readAdventureTimeline(adventureId, query)
 
     return page
   }
 
   async adventureActivity(
-    adventureName: string,
+    adventureId: bigint,
     seasonId: number | undefined
   ): Promise<AdventureActivity> {
-    const read = await this.repository.readAdventureActivity(adventureName, seasonId)
+    const read = await this.repository.readAdventureActivity(adventureId, seasonId)
 
     if (read === undefined) {
       throw new CharacterDetailFailure('query')
@@ -89,8 +89,8 @@ export class AdventureGuildService {
     return { ...read.activity, seasons }
   }
 
-  async adventureSeasonDays(adventureName: string, seasonId: number): Promise<AdventureSeasonDays> {
-    const days = await this.repository.readAdventureSeasonDays(adventureName, seasonId)
+  async adventureSeasonDays(adventureId: bigint, seasonId: number): Promise<AdventureSeasonDays> {
+    const days = await this.repository.readAdventureSeasonDays(adventureId, seasonId)
 
     if (days === undefined) {
       throw new CharacterDetailFailure('query')
@@ -100,8 +100,8 @@ export class AdventureGuildService {
   }
 
   // 받기는 기다리지 않고, 요청 행을 넣은 직후의 진행률과 받는 중 여부를 준다.
-  async adventureSeasonBackfill(adventureName: string, seasonId: number): Promise<ActivitySeason> {
-    const read = await this.repository.readAdventureSeasonBackfill(adventureName, seasonId)
+  async adventureSeasonBackfill(adventureId: bigint, seasonId: number): Promise<ActivitySeason> {
+    const read = await this.repository.readAdventureSeasonBackfill(adventureId, seasonId)
 
     if (read === undefined) {
       throw new CharacterDetailFailure('query')

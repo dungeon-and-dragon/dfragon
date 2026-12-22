@@ -1,5 +1,5 @@
 import { Prisma } from './generated/prisma/client.js'
-import type { DatabaseClient } from './client.js'
+import type { DatabaseClient, DatabaseTransaction } from './client.js'
 
 export type ItemDictionaryEntry = {
   itemId: string
@@ -24,7 +24,7 @@ const filledItem = { OR: [{ itemType: null }, { itemRarity: { not: null } }] }
 const unfilledItemSql = Prisma.sql`item."item_type" IS NOT NULL AND item."item_rarity" IS NULL`
 
 export async function readItemDictionary(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   itemIds: readonly string[]
 ): Promise<ItemDictionaryEntry[]> {
   return client.item.findMany({

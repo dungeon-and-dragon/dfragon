@@ -1,6 +1,9 @@
 import { WEAPON_VARIANT_PREFIXES } from '@dfragon/lib'
 import {
   type StoredCharacter,
+  adventureIdCondition,
+  settledAdventureCharacter,
+  visibleAdventureCharacter,
   readStoredCharacterRows,
   readStoredCharacters,
   storedDealerSkillLearnedSql
@@ -8,7 +11,7 @@ import {
 import { awakenedSql, awakenedWhere } from './awakened.js'
 import type { CharacterEquipmentSet, CharacterOathSet } from './character-sets.js'
 import type { CharacterScoreKind } from './character-score.js'
-import type { DatabaseClient } from './client.js'
+import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import { type MaleCrusaderRole, maleCrusaderRoleSql } from './male-crusader.js'
 import type { SkillStyleSelection } from './skill-style.js'
@@ -73,14 +76,16 @@ function toRankedCharacter({
 }
 
 export async function readAdventureSetCharacters(
-  client: DatabaseClient,
-  adventureName: string
+  client: DatabaseTransaction,
+  adventure: bigint | string,
+  { publicOnly = false }: { publicOnly?: boolean } = {}
 ): Promise<RankedStoredCharacter[]> {
-  const rows = await readStoredCharacters<RankedRow>(
-    client,
-    Prisma.sql`a.name = ${adventureName}`,
-    setColumns
-  )
+  const scope = adventureIdCondition(adventure)
+  const adventureFilter = Prisma.sql`${scope} AND ${settledAdventureCharacter}`
+  const filter = publicOnly
+    ? Prisma.sql`${adventureFilter} AND ${visibleAdventureCharacter}`
+    : adventureFilter
+  const rows = await readStoredCharacters<RankedRow>(client, filter, setColumns)
 
   return rows.map(toRankedCharacter)
 }
@@ -88,16 +93,27 @@ export async function readAdventureSetCharacters(
 export type StoredWeeklyCharacter = RankedStoredCharacter & { setupWarnings: unknown }
 
 export async function readAdventureWeeklyCharacters(
-  client: DatabaseClient,
-  adventureName: string
+  client: DatabaseTransaction,
+  adventure: bigint | string,
+  accountId?: bigint
 ): Promise<StoredWeeklyCharacter[]> {
   const columns = Prisma.sql`${setColumns}, (
     SELECT w.warnings FROM character_setup_warnings w
     WHERE w.server_id = c.server_id AND w.character_id = c.character_id
   ) AS "setupWarnings"`
+  const included =
+    accountId !== undefined
+      ? Prisma.sql`AND NOT EXISTS (
+      SELECT 1 FROM adventure_excluded_characters excluded
+      WHERE excluded.account_id = ${accountId} AND excluded.adventure_id = c.adventure_id
+        AND excluded.server_id = c.server_id AND excluded.character_id = c.character_id
+    )`
+      : Prisma.empty
+  const scope = adventureIdCondition(adventure)
+  const adventureFilter = Prisma.sql`${scope} AND ${settledAdventureCharacter}`
   const rows = await readStoredCharacterRows<RankedRow & { setupWarnings: unknown }>(
     client,
-    Prisma.sql`WHERE a.name = ${adventureName} ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
+    Prisma.sql`WHERE ${adventureFilter} ${included} ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
     columns,
     Prisma.empty,
     'best'

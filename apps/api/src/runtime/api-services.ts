@@ -10,9 +10,13 @@ import { AdventureVerificationService } from '#application/adventure-verificatio
 import type { FetchVerificationEquipment } from '#application/adventure-verification/ports.js'
 import type { AdventureVerificationRepository } from '#application/adventure-verification/repository.js'
 import { accountTokens } from '#infrastructure/discord/index.js'
-import type { AdventureGuildRepository } from '#application/adventure-guild/repository.js'
+import type {
+  AdventureGuildRepository,
+  AdventureSettingsRepository
+} from '#application/adventure-guild/repository.js'
 import {
   AdventureGuildService,
+  AdventureSettingsService,
   emptyAdventureGuildRepository,
   noSeasonBackfill
 } from '#application/adventure-guild/index.js'
@@ -119,6 +123,7 @@ export interface ApiServicesOptions {
   readonly epicSoulRecovery?: EpicSoulRecoveryDependencies
   readonly characterHistory?: CharacterHistoryRepository
   readonly adventureGuild?: AdventureGuildRepository
+  readonly adventureSettings?: AdventureSettingsRepository
   readonly rankingStats?: RankingStatsRepository
   readonly labItems?: LabItemRepository
   readonly labIconCacheScope?: 'dev'
@@ -375,6 +380,10 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     options.fetchCharacterImage ?? createNeopleCharacterImage()
   )
   const adventureGuild = createAdventureGuild(options.adventureGuild, timelineSync)
+  const adventureSettings =
+    options.adventureSettings !== undefined
+      ? new AdventureSettingsService(options.adventureSettings)
+      : undefined
   const rankingStats = new RankingStatsService(options.rankingStats ?? emptyRankingStatsRepository)
   const clearStats = new ClearStatsService(options.clearStats ?? emptyClearStatsRepository, () =>
     reportCode('CLEAR_STATS_REFRESH_FAILED')
@@ -395,6 +404,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       characterHistory,
       characterImage,
       adventureGuild,
+      adventureSettings,
       rankingStats,
       clearStats,
       itemDetail,

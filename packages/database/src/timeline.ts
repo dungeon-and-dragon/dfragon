@@ -1,4 +1,4 @@
-import type { DatabaseClient } from './client.js'
+import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import { recordContentFirstClears } from './content-first-clear.js'
 import type { Prisma } from './generated/prisma/client.js'
 
@@ -310,7 +310,7 @@ export async function recordSeasonBackfillCompleted(
 }
 
 export function readSeasonBackfillStates(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[],
   seasonId: number
 ): Promise<SeasonBackfillState[]> {
@@ -347,7 +347,7 @@ export type TimelineSyncStateRow = TimelineCharacter & {
 }
 
 export function readTimelineSyncStates(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[]
 ): Promise<TimelineSyncStateRow[]> {
   return client.timelineSyncState.findMany({
@@ -423,7 +423,7 @@ export async function recordTimelineSyncFailure(
   })
 }
 
-export function readSeasons(client: DatabaseClient): Promise<StoredSeason[]> {
+export function readSeasons(client: DatabaseTransaction): Promise<StoredSeason[]> {
   return client.season.findMany({
     orderBy: { startsAt: 'asc' },
     select: { id: true, name: true, startsAt: true }
@@ -447,7 +447,7 @@ export function readTimelineEvents(
 }
 
 export function readCharactersTimelineEvents(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[],
   codes: readonly number[],
   since: Date,
@@ -473,7 +473,7 @@ export function readCharactersTimelineEvents(
 }
 
 export function readCharactersTimelineItems(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[],
   codes: readonly number[],
   since: Date,
@@ -502,7 +502,7 @@ export function readCharactersTimelineItems(
 }
 
 export function readCharactersTimelineItemCounts(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[],
   since: Date,
   until?: Date
@@ -526,7 +526,7 @@ export function readCharactersTimelineItemCounts(
 }
 
 export function readRecentTimelineEvents(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   character: TimelineCharacter,
   { codes, limit, before }: RecentTimelineEventQuery
 ): Promise<RecentTimelineEventRow[]> {
@@ -549,7 +549,7 @@ export function readRecentTimelineEvents(
 }
 
 export function readRecentTimelineItems(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   character: TimelineCharacter,
   { codes, itemRarities, limit, before }: RecentTimelineItemQuery
 ): Promise<TimelineItemRow[]> {
