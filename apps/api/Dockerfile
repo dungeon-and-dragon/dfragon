@@ -41,7 +41,7 @@ COPY packages/licenses/notices/upstream/remeda-2.53.0-LICENSE.txt apps/api/dist/
 COPY packages/licenses/notices/score-engine apps/api/dist/notices/score-engine
 
 FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS runtime
-LABEL com.dfragon.api.dev-guards="1"
+LABEL com.dfragon.api.dev-guards="2"
 ARG SOURCE_COMMIT=""
 ENV NODE_ENV=production
 ENV SCORE_LIBRARY_FILE=/app/score-engine/libdnfscore.so

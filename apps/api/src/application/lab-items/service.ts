@@ -110,16 +110,30 @@ export const emptyLabItemRepository: LabItemRepository = {
   readItemIcon: async () => null
 }
 
+type LabIconCacheScope = 'dev' | undefined
+
+function scopedIconPath(path: string, cacheScope: LabIconCacheScope): string {
+  if (cacheScope === undefined) {
+    return path
+  }
+
+  return `${path}&cacheScope=${cacheScope}`
+}
+
 // 아이콘을 바꾸면 주소의 v가 바뀌어, 아이콘 응답을 오래 캐시해도 바꾼 아이콘이 보인다.
-function currencyIconPath(currencyId: number, updatedAt: Date): string {
-  return `/lab/currencies/${currencyId}/icon?v=${updatedAt.getTime()}`
+function currencyIconPath(
+  currencyId: number,
+  updatedAt: Date,
+  cacheScope: LabIconCacheScope
+): string {
+  return scopedIconPath(`/lab/currencies/${currencyId}/icon?v=${updatedAt.getTime()}`, cacheScope)
 }
 
 // 아이템 이름에 쉼표, 괄호, 공백이 들어가 경로 대신 query로 넘긴다.
-function itemIconPath(itemName: string, updatedAt: Date): string {
+function itemIconPath(itemName: string, updatedAt: Date, cacheScope: LabIconCacheScope): string {
   const query = new URLSearchParams({ itemName, v: String(updatedAt.getTime()) })
 
-  return `/lab/item-icon?${query}`
+  return scopedIconPath(`/lab/item-icon?${query}`, cacheScope)
 }
 
 type ItemLook = Pick<LabItemPrice, 'itemRarity' | 'iconPath' | 'description' | 'tooltip'>
@@ -146,11 +160,12 @@ function lookOf(
   itemName: string,
   neopleRarity: string | null,
   detail: LabItemPriceDetail | null,
-  candidate: LabItemPriceDetail | null
+  candidate: LabItemPriceDetail | null,
+  cacheScope: LabIconCacheScope
 ): ItemLook {
   const itemRarity = detail?.itemRarity ?? candidate?.itemRarity ?? neopleRarity
   const iconUpdatedAt = detail?.iconUpdatedAt ?? candidate?.iconUpdatedAt ?? null
-  const iconPath = iconUpdatedAt !== null ? itemIconPath(itemName, iconUpdatedAt) : null
+  const iconPath = iconUpdatedAt !== null ? itemIconPath(itemName, iconUpdatedAt, cacheScope) : null
   const description = detail?.description ?? candidate?.description ?? null
   const tooltipDetail = detail ?? candidate
   const tooltip = tooltipDetail !== null ? toTooltip(tooltipDetail) : null
@@ -158,14 +173,11 @@ function lookOf(
   return { itemRarity, iconPath, description, tooltip }
 }
 
-function toCurrencyCost({
-  currencyId,
-  currencyName,
-  currencyDescription,
-  currencyUpdatedAt,
-  count
-}: LabItemPriceCost): LabItemCurrencyCost {
-  const iconPath = currencyIconPath(currencyId, currencyUpdatedAt)
+function toCurrencyCost(
+  { currencyId, currencyName, currencyDescription, currencyUpdatedAt, count }: LabItemPriceCost,
+  cacheScope: LabIconCacheScope
+): LabItemCurrencyCost {
+  const iconPath = currencyIconPath(currencyId, currencyUpdatedAt, cacheScope)
 
   return { currencyName, description: currencyDescription, count, iconPath }
 }
@@ -256,13 +268,14 @@ function chunks<T>(values: readonly T[], size: number): T[][] {
 function toPrice(
   { itemName, itemId, itemRarity, unitPrice, checkedAt, cost, detail }: LabItemPriceRow,
   fame: number | null,
-  candidate: LabItemPriceCandidate | null
+  candidate: LabItemPriceCandidate | null,
+  cacheScope: LabIconCacheScope
 ): LabItemPrice {
-  const look = lookOf(itemName, itemRarity, detail, candidate)
+  const look = lookOf(itemName, itemRarity, detail, candidate, cacheScope)
   const performanceKey = performanceKeyOf(detail, candidate, fame, cost)
 
   if (cost !== null) {
-    const currencyCost = toCurrencyCost(cost)
+    const currencyCost = toCurrencyCost(cost, cacheScope)
 
     return {
       itemName,
@@ -311,8 +324,13 @@ function enchantEntryOf(
   return ownerCardEntry(ownerCard)
 }
 
-function toEnchantCard(row: LabItemPriceRow): LabEnchantCard {
-  const { itemName, itemId, itemRarity, iconPath, unitPrice, cost } = toPrice(row, null, null)
+function toEnchantCard(row: LabItemPriceRow, cacheScope: LabIconCacheScope): LabEnchantCard {
+  const { itemName, itemId, itemRarity, iconPath, unitPrice, cost } = toPrice(
+    row,
+    null,
+    null,
+    cacheScope
+  )
 
   return { itemName, itemId, itemRarity, iconPath, unitPrice, cost }
 }
@@ -344,7 +362,8 @@ function gameItemNameOf({ candidate, itemName }: LabItemPriceRow): string {
 
 function enchantSourceOf(
   row: LabItemPriceRow,
-  details: ReadonlyMap<string, CatalogDetail>
+  details: ReadonlyMap<string, CatalogDetail>,
+  cacheScope: LabIconCacheScope
 ): LabEnchantSource<LabEnchantCard>[] {
   const category = LAB_ITEM_CATEGORIES.find((candidate) => candidate === row.category)
   const role = ENCHANT_ROLES.find((candidate) => candidate === row.role)
@@ -360,7 +379,7 @@ function enchantSourceOf(
     return []
   }
 
-  const card = toEnchantCard(row)
+  const card = toEnchantCard(row, cacheScope)
 
   return [{ slotId: category, role, tier, entry, card }]
 }
@@ -497,7 +516,8 @@ export class LabItemService {
   constructor(
     private readonly repository: LabItemRepository,
     private readonly loadItemDetails: LoadItemDetails,
-    private readonly findGameItem: FindGameItem
+    private readonly findGameItem: FindGameItem,
+    private readonly iconCacheScope?: LabIconCacheScope
   ) {}
 
   // Neople 아이템 검색은 크리쳐, 오라를 찾지 못해 운영 캐릭터가 착용한 id를 먼저 쓰고, 아무도 끼지 않은 아이템만 검색한다.
@@ -560,7 +580,7 @@ export class LabItemService {
     }
 
     const fame = row.detail?.fame ?? row.candidate?.fame ?? null
-    const price = toPrice(row, fame, row.candidate)
+    const price = toPrice(row, fame, row.candidate, this.iconCacheScope)
     const itemName = gameItemNameOf(row)
     const itemId = gameItemIds.get(itemName) ?? null
     const item = itemId !== null ? { itemId, itemName } : null
@@ -637,7 +657,7 @@ export class LabItemService {
     const rows = allRows.filter(isEnchantRow)
     const itemIds = rows.flatMap(({ itemId }) => (itemId !== null ? [itemId] : []))
     const details = await this.itemDetails(itemIds, signal)
-    const sources = rows.flatMap((row) => enchantSourceOf(row, details))
+    const sources = rows.flatMap((row) => enchantSourceOf(row, details, this.iconCacheScope))
     const slots = labEnchantOptions(sources, digestOptionKey)
 
     return { slots }
@@ -753,7 +773,8 @@ export class LabItemService {
   async get(signal: AbortSignal): Promise<LabItems> {
     const rows = await this.withGameItemIds(await this.repository.readLabItemPrices())
     const fames = await this.neopleFames(rows, signal)
-    const toItem = (row: LabItemPriceRow) => toPrice(row, fameOf(row, fames), row.candidate)
+    const toItem = (row: LabItemPriceRow) =>
+      toPrice(row, fameOf(row, fames), row.candidate, this.iconCacheScope)
     const keys = LAB_ITEM_CATEGORIES.flatMap((category) =>
       labItemRolesOf(category).flatMap((role) =>
         LAB_ITEM_TIERS.map((tier) => ({ category, role, tier }))

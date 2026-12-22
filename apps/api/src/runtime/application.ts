@@ -132,6 +132,7 @@ export function createApiRuntimeOptions(
   recordNeopleCall?: RecordNeopleCall
 ): ApiHttpAppOptions {
   const schedule = configuration.development ? createDevelopmentNeopleScheduler() : undefined
+  const labIconCacheScope = configuration.development ? 'dev' : undefined
   const neople = createNeopleClient(configuration.apiKey, recordNeopleCall, schedule)
   const {
     readAdventureNames: readCandidateAdventureNames,
@@ -152,6 +153,7 @@ export function createApiRuntimeOptions(
       catalog: new CatalogService(createNeopleCatalog(neople))
     },
     ...database,
+    labIconCacheScope,
     fetchCharacterImage: createNeopleCharacterImage(createNeopleImageClient(schedule)),
     todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },

@@ -101,6 +101,7 @@ export interface ApiServicesOptions {
   readonly adventureGuild?: AdventureGuildRepository
   readonly rankingStats?: RankingStatsRepository
   readonly labItems?: LabItemRepository
+  readonly labIconCacheScope?: 'dev'
   readonly findGameItem?: FindGameItem
   readonly clearStats?: ClearStatsRepository
   readonly todayGrade: { readonly fetchShopGrade: FetchShopGrade }
@@ -279,7 +280,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const labItems = new LabItemService(
     options.labItems ?? emptyLabItemRepository,
     (itemIds, signal) => options.details.catalog.load(itemIds, signal),
-    options.findGameItem ?? noGameItem
+    options.findGameItem ?? noGameItem,
+    options.labIconCacheScope
   )
   const equipmentSimulation = new EquipmentSimulationService(
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),

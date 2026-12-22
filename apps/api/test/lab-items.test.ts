@@ -8,11 +8,17 @@ import type {
 } from '@dfragon/database'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { FetchCatalog } from '@dfragon/server-core/application/character-catalog/ports.js'
-import { LabItemService } from '../src/application/lab-items/index.js'
+import { LabItemService, emptyLabItemRepository } from '../src/application/lab-items/index.js'
 import type { FindGameItem } from '../src/application/lab-items/ports.js'
 import type { LabItemRepository } from '../src/application/lab-items/repository.js'
 import { DatabaseLabItemRepository } from '../src/infrastructure/database/lab-items.js'
+import type {
+  LabEnchantOptionsResponse,
+  LabItemsResponse
+} from '../src/presentation/http/lab-items/dto.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
+import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 const unusedProvider = async () =>
   assert.fail('실험실 아이템 경로는 카드 상세 말고 Neople을 부르면 안 된다')
@@ -1112,6 +1118,91 @@ async function requestEnchantOptions(
 
   return (await response.json()) as EnchantOptionsBody
 }
+
+test('개발 배포의 실험실 목록과 장비 선택지는 아이콘 주소를 운영과 구분하고 같은 갱신 시각으로 읽는다', async (t) => {
+  const itemName = '합성 보주 (1)'
+  const itemUpdatedAt = new Date(1_000)
+  const currencyUpdatedAt = new Date(2_000)
+  const owner = ownerRow('WEAPON', 'dealer', '종결', itemName, ATTACK_30)
+  const currencyCost = {
+    currencyId: 7,
+    currencyName: '합성 재화',
+    currencyDescription: null,
+    currencyUpdatedAt,
+    count: 5
+  }
+  const rows: LabItemPriceRow[] = [
+    {
+      ...owner,
+      detail: { ...EMPTY_DETAIL, ...owner.detail, iconUpdatedAt: itemUpdatedAt },
+      cost: currencyCost
+    },
+    {
+      ...row('TITLE', 'all', '종결', '합성 칭호', null),
+      detail: { ...EMPTY_DETAIL, iconUpdatedAt: itemUpdatedAt },
+      cost: currencyCost
+    }
+  ]
+  const icon = { bytes: Buffer.from('synthetic icon'), contentType: 'image/png' }
+
+  for (const deployment of [undefined, 'dev']) {
+    await t.test(deployment ?? '기본 배포', async (t) => {
+      const configuration = await readRuntimeConfiguration({
+        PORT: '3000',
+        NEOPLE_API_KEY: 'synthetic-key',
+        DFRAGON_DEPLOYMENT: deployment,
+        DB_HOST: '127.0.0.1',
+        DB_PORT: '5432',
+        DB_NAME: 'dfragon_dev',
+        DB_USERNAME: 'dfragon_dev_api',
+        DB_PASSWORD: 'synthetic'
+      })
+      const { app } = await createApiHttpApp({
+        ...createApiRuntimeOptions(configuration),
+        details: { fetchDetails: unusedProvider, catalog: new CatalogService(noCatalog) },
+        labItems: {
+          ...emptyLabItemRepository,
+          readLabItemPrices: async () => rows,
+          readCurrencyIcon: async (id) => (id === 7 ? icon : null),
+          readItemIcon: async (name) => (rows.some((row) => row.itemName === name) ? icon : null)
+        },
+        findGameItem: async () => ({ itemId: 'synthetic-title', itemRarity: '유니크' }),
+        writeAccessLog: () => undefined
+      })
+      t.after(() => app.close())
+      await app.listen(0, '127.0.0.1')
+      const origin = await app.getUrl()
+      const request = (path: string) => fetch(new URL(path, origin))
+      const itemsResponse = await request('/lab/items')
+      assert.equal(itemsResponse.status, 200)
+      const { groups } = (await itemsResponse.json()) as LabItemsResponse
+      const optionsResponse = await request('/lab/enchant-options')
+      assert.equal(optionsResponse.status, 200)
+      const { slots, slotItems } = (await optionsResponse.json()) as LabEnchantOptionsResponse
+      const items = groups.flatMap(({ items }) => items)
+      const cards = [...slots, ...slotItems].flatMap(({ tiers }) =>
+        tiers.flatMap(({ options }) => options.flatMap(({ cards }) => cards))
+      )
+      const iconPaths = (entries: readonly ((typeof items)[number] | (typeof cards)[number])[]) =>
+        entries.map(({ itemName, iconPath, cost }) => [itemName, iconPath, cost?.iconPath])
+      const scope = deployment === 'dev' ? '&cacheScope=dev' : ''
+      const expected = rows.map(({ itemName }) => [
+        itemName,
+        `/lab/item-icon?${new URLSearchParams({ itemName, v: '1000' })}${scope}`,
+        `/lab/currencies/7/icon?v=2000${scope}`
+      ])
+      assert.deepEqual(iconPaths(items), expected)
+      assert.deepEqual(iconPaths(cards), expected)
+
+      for (const path of expected[0]!.slice(1)) {
+        const response = await request(path)
+        assert.equal(response.status, 200)
+        assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), icon.bytes)
+      }
+    })
+  }
+})
 
 function cardNamesOf(body: EnchantOptionsBody) {
   return body.slots.map(({ slotId, role, tiers }) => ({
