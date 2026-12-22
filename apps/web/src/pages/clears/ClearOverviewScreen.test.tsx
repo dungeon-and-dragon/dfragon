@@ -405,6 +405,49 @@ it('컨텐츠 카드를 누르면 주를 넘기지 않고 그 컨텐츠 묶음�
   expect(onContentOpen).toHaveBeenCalledWith('michaela')
 })
 
+it('컨텐츠 카드 버튼은 바뀐 동작 줄이기 설정을 따르고 세로 휠은 즉시 이동한다', async () => {
+  let reducedMotion = false
+  const matchMedia = window.matchMedia.bind(window)
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(matchMedia(query), {
+      matches: query === `(prefers-reduced-motion: ${reducedMotion ? 'reduce' : 'no-preference'})`
+    })
+  )
+
+  try {
+    await open()
+
+    const track = container.querySelector<HTMLDivElement>('nav[aria-label="컨텐츠"] > div')!
+    const scrollBy = vi.fn<typeof track.scrollBy>()
+
+    Object.defineProperties(track, {
+      clientWidth: { value: 300 },
+      scrollWidth: { value: 620 },
+      scrollBy: { value: scrollBy }
+    })
+
+    await act(async () => {
+      track.dispatchEvent(new Event('scroll'))
+    })
+
+    const next = container.querySelector<HTMLButtonElement>('button[aria-label="다음 컨텐츠"]')!
+    await click(next)
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 300, behavior: 'smooth' })
+
+    reducedMotion = true
+    await click(next)
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 300, behavior: 'instant' })
+
+    reducedMotion = false
+    const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true })
+    track.dispatchEvent(wheel)
+    expect(wheel.defaultPrevented).toBe(true)
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 120, behavior: 'instant' })
+  } finally {
+    media.mockRestore()
+  }
+})
+
 it('실시간 집계 컨텐츠의 진행 중인 주는 개요의 주로 고르지 않고 마감한 가장 최근 주를 연다', async () => {
   const liveNightmare = content(
     'engraved-nightmare-1',
