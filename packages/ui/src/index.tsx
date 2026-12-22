@@ -64,7 +64,9 @@ export type { PaginationProps } from './pagination'
 export { StatusChip } from './status-chip'
 export type { StatusChipProps, StatusChipTone } from './status-chip'
 export {
+  AdventureIcon,
   ArrowRightIcon,
+  BlogIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -72,8 +74,14 @@ export {
   ChevronUpIcon,
   CloseIcon,
   CopyIcon,
+  EnchantIcon,
+  EnchantStatusIcon,
+  EpicSoulIcon,
   ExternalLinkIcon,
+  FameIcon,
+  FilterIcon,
   HeartIcon,
+  HomeIcon,
   MinusIcon,
   MonitorIcon,
   MoonIcon,
@@ -81,6 +89,8 @@ export {
   PlusIcon,
   RefreshIcon,
   SearchIcon,
+  SimulatorIcon,
+  SoulPriceIcon,
   SunIcon,
   ViewfinderIcon,
   WarningIcon

@@ -1,5 +1,21 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { ChevronDownIcon, CloseIcon, IconButton, SearchIcon, ViewfinderIcon } from '@dfragon/ui'
+import {
+  AdventureIcon,
+  BlogIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  EnchantIcon,
+  EnchantStatusIcon,
+  EpicSoulIcon,
+  FameIcon,
+  FilterIcon,
+  HomeIcon,
+  IconButton,
+  SearchIcon,
+  SimulatorIcon,
+  SoulPriceIcon,
+  ViewfinderIcon
+} from '@dfragon/ui'
 import {
   Link,
   type LinkProps,
@@ -17,7 +33,7 @@ type MenuItem = {
   label: string
   to: NonNullable<LinkProps['to']>
   currentOn?: RegExp
-  Icon?: typeof SearchIcon
+  Icon: typeof SearchIcon
 }
 
 type MenuGroup = {
@@ -29,30 +45,35 @@ const MOBILE_QUERY = '(width < 640px)'
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
-const HOME: MenuItem = { label: '홈', to: '/' }
-const BLOG: MenuItem = { label: '블로그', to: '/blog' }
+const HOME: MenuItem = { label: '홈', to: '/', Icon: HomeIcon }
+const BLOG: MenuItem = { label: '블로그', to: '/blog', Icon: BlogIcon }
 
 const MENU_GROUPS: readonly MenuGroup[] = [
   {
     label: '캐릭터',
     items: [
       { label: '캐릭터 검색', to: '/search', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
-      { label: '조건 검색', to: '/find' },
-      { label: '모험단', to: '/adventures', currentOn: ADVENTURE_PATH },
+      { label: '조건 검색', to: '/find', Icon: FilterIcon },
+      { label: '모험단', to: '/adventures', currentOn: ADVENTURE_PATH, Icon: AdventureIcon },
       { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
     ]
   },
   {
     label: '장비',
     items: [
-      { label: '장비 시뮬레이터', to: '/simulator', currentOn: CHARACTER_SIMULATOR_PATH },
-      { label: '마법부여', to: '/lab/enchants' },
-      { label: '마부 현황', to: '/lab/auction-orbs' },
-      { label: '숨은 에소찾기', to: '/lab/epic-souls' },
-      { label: '소울 결정 가격', to: '/soul-prices' }
+      {
+        label: '장비 시뮬레이터',
+        to: '/simulator',
+        currentOn: CHARACTER_SIMULATOR_PATH,
+        Icon: SimulatorIcon
+      },
+      { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
+      { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
+      { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
+      { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon }
     ]
   },
-  { label: '통계', items: [{ label: '명성 통계', to: '/stats' }] }
+  { label: '통계', items: [{ label: '명성 통계', to: '/stats', Icon: FameIcon }] }
 ]
 
 function currentItem(pathname: string): MenuItem | undefined {
@@ -123,7 +144,7 @@ function NavigationLink({
       aria-current={current ? 'page' : undefined}
       className="site-nav-item focus-ring-inset"
     >
-      {Icon !== undefined && <Icon aria-hidden="true" className="site-nav-icon" />}
+      <Icon aria-hidden="true" className="site-nav-icon" />
       {item.label}
     </a>
   )
