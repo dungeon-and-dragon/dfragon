@@ -168,6 +168,23 @@ it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 가격은
   expect(goldTotalText()).toBe('9억 9,400만')
 })
 
+it('다시 누르면 역할은 유지하고 등급만 풀어 고른 역할의 다른 등급 카드도 보인다', async () => {
+  await renderLoaded()
+
+  await act(async () => roleChip('딜러').click())
+
+  expect(roleChip('딜러').getAttribute('aria-pressed')).toBe('true')
+  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('true')
+  expect(enchantTable().textContent).not.toContain('합성 무기 보주')
+
+  await act(async () => tierChip('종결').click())
+
+  expect(roleChip('딜러').getAttribute('aria-pressed')).toBe('true')
+  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('false')
+  expect(enchantTable().textContent).toContain('멸절의 폭룡왕 바칼 카드')
+  expect(enchantTable().textContent).toContain('합성 무기 보주')
+})
+
 it('총 가격에 마우스를 올리면 더한 부위와 가격을 쉼표 표기로 한 줄씩 보이고 마지막 줄에 총 가격을 보인다', async () => {
   await renderLoaded()
 
