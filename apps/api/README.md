@@ -60,7 +60,8 @@ API의 점수 엔진, 클리어 통계와 API, 캐릭터 수집 worker가 함께
 
 ## 준비할 입력
 
-`.env.example`을 앱의 `.env`로 복사해 채웁니다. 실제 secret은 Git 밖에서 관리하고, 운영 credential을 개발에 쓰지 않습니다.
+`.env.example`을 앱의 `.env`로 복사해 채웁니다. 실제 secret은 Git 밖에서 관리하고, 로컬 개발과 테스트에는 실제 credential을 쓰지 않습니다.
+공개 개발 API는 운영 Neople key를 공유하며 개발 전용 DB, 계정을 씁니다.
 
 | 입력 | 필수 | 내용 |
 | --- | --- | --- |
