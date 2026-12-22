@@ -1,7 +1,7 @@
 /*
  * <div class="table-scroll"><table class="table table-wide">…<td class="table-num">98,412</td>…</table></div>.
  * 셀은 한 줄로 두고 넘치면 말줄임하며, 이름이 두 줄이 되는 표만 table-wrap을 붙인다. 열 폭을 지켜야 하는 표는
- * Tailwind CSS의 table-fixed를 함께 붙인다. 행 양 끝 칸은 구획의 제목 줄과 같은 16px에서 글자가 시작한다.
+ * Tailwind CSS의 table-fixed를 함께 붙인다. 행 양 끝 칸은 구획 제목 줄과 글자 시작점이 같다.
  */
 .table {
   width: 100%;
@@ -42,6 +42,16 @@
   padding-right: 16px;
 }
 
+@media (width >= 900px) {
+  :where(:root[data-theme='public-web']) .table :is(th, td):first-child {
+    padding-left: var(--spacing-3);
+  }
+
+  :where(:root[data-theme='public-web']) .table :is(th, td):last-child {
+    padding-right: var(--spacing-3);
+  }
+}
+
 .table tbody tr:last-child > * {
   border-bottom: 0;
 }
@@ -52,6 +62,10 @@
 
 .table tbody tr:is(:hover, [aria-selected='true']) {
   background-color: var(--color-surface);
+}
+
+:where(:root[data-theme='public-web']) .table tbody tr[aria-selected='true'] {
+  background-color: var(--color-control-hover);
 }
 
 .table .table-num {

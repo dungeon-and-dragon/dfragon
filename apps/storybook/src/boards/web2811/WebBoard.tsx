@@ -343,10 +343,10 @@ export function WebBoard({
         </div>
       </header>
 
-      <div className="web2811-layout">
-        <aside className="web2811-sidebar">
-          <div className="web2811-sidebar-inner">
-            <header className="web2811-sidebar-head">
+      <div className="site-workspace">
+        <aside className="site-sidebar">
+          <div className="site-sidebar-inner">
+            <header className="site-sidebar-header">
               {brand()}
               <TodayGrade grade={grade} />
             </header>
@@ -354,8 +354,8 @@ export function WebBoard({
           </div>
         </aside>
 
-        <main className="web2811-main" ref={main} tabIndex={-1}>
-          <div className="web2811-frame">{renderScreen()}</div>
+        <main className="web2811-main site-content" ref={main} tabIndex={-1}>
+          <div className="site-main">{renderScreen()}</div>
         </main>
       </div>
 
@@ -372,8 +372,8 @@ export function WebBoard({
         onCancel={cancelDrawer}
         onClick={dismissDrawerOnBackdrop}
       >
-        <div className="web2811-sidebar-inner">
-          <header className="web2811-sidebar-head">
+        <div className="site-sidebar-inner">
+          <header className="site-sidebar-header">
             {brand()}
             <div className="web2811-brand-group">
               <TodayGrade grade={grade} />

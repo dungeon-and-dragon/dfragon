@@ -85,7 +85,7 @@
 .select-icon {
   display: inline-flex;
   flex-shrink: 0;
-  font-size: var(--text-base);
+  font-size: var(--size-icon-sm);
   transition: transform var(--duration-state) var(--ease-standard);
 }
 

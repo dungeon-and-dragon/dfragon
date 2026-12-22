@@ -37,7 +37,7 @@
   justify-content: center;
   width: var(--height-control-xs);
   color: var(--color-fg-muted);
-  font-size: var(--text-base);
+  font-size: var(--size-icon-sm);
   cursor: pointer;
   transition-property: color, background-color;
   transition-duration: var(--duration-hover);

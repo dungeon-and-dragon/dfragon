@@ -84,7 +84,6 @@ const SKILL_RATES_TITLE = '스킬 퍼쿨'
 // 이 폭보다 좁으면 조작 패널을 숨기고 줄을 누를 때 시트로 연다. 디자인 토큰의 md 경계와 같다.
 const NARROW_QUERY = '(width < 900px)'
 const BULK_TITLE = '일괄 변경'
-const SECTION_TITLE = 'section-title bg-surface'
 const NO_SKILL_LEVEL_CHANGES: readonly SkillLevelChange[] = []
 const NO_SKILL_LEVELS: SkillLevels = new Map()
 const NO_UPGRADE_REQUEST = {}
@@ -552,13 +551,9 @@ function Simulator({
   const screen = (
     // 위에 붙는 요약 줄의 높이다. 조작 패널은 요약 줄 아래에 붙고, 선택 버튼이 길면 창 높이 안에서 따로 스크롤한다.
     // 900px 미만에서는 요약 줄이 서버와 이름, 점수의 두 줄이다.
-    // 스킬 퍼쿨 화면은 data-page-width가 페이지 상자를 넓히고, 본문이 1367px 이상이면 퍼쿨을 셋째 열에, 그보다 좁으면
-    // 장비 목록 아래에, 900px 미만이면 장비 목록 위에 둔다.
-    <div
-      data-page-width={skillRates ? 'split' : undefined}
-      className="@container/simulator flex flex-col [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]"
-    >
-      <div ref={watchHeader}>
+    // 본문이 1367px 이상이면 퍼쿨을 셋째 열에, 그보다 좁으면 장비 목록 아래에, 창이 900px 미만이면 장비 목록 위에 둔다.
+    <div className="site-panels @container/simulator [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]">
+      <div ref={watchHeader} className="site-panel">
         <SimulatorHeader
           skillRates={skillRates}
           title={title}
@@ -575,12 +570,12 @@ function Simulator({
         simulation={simulation}
       />
       <div
-        className={`section grid grid-cols-[320px_minmax(0,1fr)] items-start py-0 max-md:grid-cols-1 ${skillRates ? '@min-[1367px]/simulator:grid-cols-[320px_minmax(0,1fr)_400px]' : ''}`}
+        className={`grid grid-cols-[320px_minmax(0,1fr)] items-start gap-4 max-md:grid-cols-1 max-sm:gap-3 ${skillRates ? '@min-[1367px]/simulator:grid-cols-[320px_minmax(0,1fr)_400px]' : ''}`}
       >
         <aside
           ref={editorPanel}
           aria-label={editorTitle ?? undefined}
-          className="min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
+          className="site-panel min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
         >
           {editorTitle !== null && (
             <div className="section-title">
@@ -590,7 +585,7 @@ function Simulator({
           {editor}
           {!narrow && upgradeLists}
         </aside>
-        <div className="flex min-w-0 flex-col gap-4 border-l border-line max-md:border-l-0">
+        <div className="site-panel flex min-w-0 flex-col gap-4">
           {skillViewShown && (
             <SimulatorViewBar
               view={shownView}
@@ -614,7 +609,7 @@ function Simulator({
           {shownView === 'equipment' && (
             <>
               <section aria-labelledby={equipmentHeadingId}>
-                <div className={`${SECTION_TITLE} justify-between gap-4`}>
+                <div className="section-title justify-between gap-4">
                   <h2 id={equipmentHeadingId}>장비</h2>
                   <Button size="sm" aria-pressed={bulkOpen} onClick={openBulk}>
                     {BULK_TITLE}
@@ -631,8 +626,8 @@ function Simulator({
                 />
               </section>
               {hasOathRows && (
-                <section aria-labelledby={oathHeadingId} className="border-t border-line">
-                  <div className={SECTION_TITLE}>
+                <section aria-labelledby={oathHeadingId}>
+                  <div className="section-title">
                     <h2 id={oathHeadingId}>서약</h2>
                   </div>
                   <OathList
@@ -645,8 +640,8 @@ function Simulator({
                 </section>
               )}
               {hasEtcRows && (
-                <section aria-labelledby={etcHeadingId} className="border-t border-line">
-                  <div className={SECTION_TITLE}>
+                <section aria-labelledby={etcHeadingId}>
+                  <div className="section-title">
                     <h2 id={etcHeadingId}>기타</h2>
                   </div>
                   <EtcList
@@ -662,7 +657,7 @@ function Simulator({
           )}
         </div>
         {skillRates && (
-          <div className="min-w-0 border-t border-line max-md:order-first max-md:border-t-0 max-md:border-b md:col-start-2 md:border-l @min-[1367px]/simulator:sticky @min-[1367px]/simulator:top-(--summary-height) @min-[1367px]/simulator:col-start-3 @min-[1367px]/simulator:row-start-1 @min-[1367px]/simulator:max-h-[calc(100dvh-var(--summary-height))] @min-[1367px]/simulator:overflow-y-auto @min-[1367px]/simulator:border-t-0">
+          <div className="site-panel min-w-0 max-md:order-first md:col-start-2 @min-[1367px]/simulator:sticky @min-[1367px]/simulator:top-(--summary-height) @min-[1367px]/simulator:col-start-3 @min-[1367px]/simulator:row-start-1 @min-[1367px]/simulator:max-h-[calc(100dvh-var(--summary-height))] @min-[1367px]/simulator:overflow-y-auto">
             <SkillRatesPanel
               character={character}
               upgrades={skillUpgrades}

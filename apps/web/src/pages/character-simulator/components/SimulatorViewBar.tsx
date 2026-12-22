@@ -25,7 +25,7 @@ export function SimulatorViewBar({
   onSkillReset: () => void
 }): React.JSX.Element {
   return (
-    <div className="section-title justify-between gap-4 bg-surface">
+    <div className="section-title justify-between gap-4">
       <SegmentedChips>
         <ChipGroup aria-label="보기" items={VIEW_ITEMS} value={view} onValueChange={onViewChange} />
       </SegmentedChips>

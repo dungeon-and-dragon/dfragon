@@ -158,6 +158,22 @@
   place-items: center;
 }
 
+@media (width >= 900px) {
+  .home-feed h1 {
+    padding-inline: var(--spacing-3);
+  }
+
+  .home-feed .tabs {
+    padding-inline: 0;
+  }
+
+  .home-feed-card,
+  .home-feed-card[data-category='tool']:has(> img),
+  .home-feed-empty {
+    padding: var(--spacing-3);
+  }
+}
+
 @media (width < 900px) {
   .home-feed-card:has(> img) {
     grid-template-columns: minmax(0, 1fr);

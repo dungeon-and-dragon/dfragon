@@ -79,11 +79,7 @@ export function OathUpgradeRates({ rows = [] }: { rows: ItemStats['oathCombinati
     <section aria-label="묵언의 진의" className="@container md:col-span-2">
       <h2 className="section-title">묵언의 진의</h2>
       <div
-        className={
-          early.length > 0 && late.length > 0
-            ? 'grid divide-y divide-line @min-[42rem]:grid-cols-2 @min-[42rem]:divide-x @min-[42rem]:divide-y-0'
-            : ''
-        }
+        className={early.length > 0 && late.length > 0 ? 'grid gap-4 @min-[42rem]:grid-cols-2' : ''}
       >
         <CombinationTable range="1~4단계" labels={['최종 데미지', '쿨타임 감소']} rows={early} />
         <CombinationTable range="5~9단계" labels={['이동속도', '범위', '방어력']} rows={late} />
