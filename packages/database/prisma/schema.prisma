@@ -19,6 +19,8 @@ model Adventure {
   id         BigInt      @id @default(autoincrement())
   name       String
   characters Character[]
+  owner      AdventureOwner?
+  verifications AdventureVerification[]
 
   @@index([name])
   @@map("adventures")
@@ -739,6 +741,8 @@ model Account {
   termsAcceptedAt       DateTime         @map("terms_accepted_at") @db.Timestamptz(3)
   privacyAcknowledgedAt DateTime         @map("privacy_acknowledged_at") @db.Timestamptz(3)
   sessions              AccountSession[]
+  ownedAdventures       AdventureOwner[]
+  adventureVerifications AdventureVerification[]
 
   @@map("accounts")
 }
@@ -777,4 +781,43 @@ model DiscordPendingSignup {
   @@index([discordUserId])
   @@index([expiresAt])
   @@map("discord_pending_signups")
+}
+
+
+model AdventureOwner {
+  adventureId       BigInt    @id @map("adventure_id")
+  adventure         Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  accountId         BigInt    @map("account_id")
+  account           Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  anchorServerId    String    @map("anchor_server_id")
+  anchorCharacterId String    @map("anchor_character_id")
+  verifiedAt        DateTime  @map("verified_at") @db.Timestamptz(3)
+
+  @@index([accountId])
+  @@map("adventure_owners")
+}
+
+model AdventureVerification {
+  id                String    @id @db.Uuid
+  adventureId       BigInt    @map("adventure_id")
+  adventure         Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  accountId         BigInt    @map("account_id")
+  account           Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  serverId          String    @map("server_id")
+  characterId       String    @map("character_id")
+  characterName     String    @map("character_name")
+  jobName           String    @map("job_name")
+  fame              Int
+  slotId            String    @map("slot_id")
+  equipmentSnapshot Json      @map("equipment_snapshot")
+  createdAt         DateTime  @map("created_at") @db.Timestamptz(3)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastAttemptAt     DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  attemptCount      Int       @default(0) @map("attempt_count")
+  resolvedAt        DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  @@index([accountId, createdAt])
+  @@index([adventureId])
+  @@index([createdAt])
+  @@map("adventure_verifications")
 }
