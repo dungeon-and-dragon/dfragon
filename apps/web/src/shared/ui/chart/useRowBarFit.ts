@@ -25,12 +25,13 @@ function widestOf(
 
 // useChartBarGrow가 막대 길이를 재기 전에 칸을 맞춰야 하므로 그 hook보다 먼저 부른다.
 export function useRowBarFit(
-  listRef: RefObject<HTMLElement | null>,
+  listRef: RefObject<HTMLElement | null> | null,
   detailShrink: number,
   bars: readonly unknown[]
 ): void {
   useLayoutEffect(() => {
-    const list = listRef.current
+    const list = listRef?.current
+
     if (list == null) {
       return
     }
