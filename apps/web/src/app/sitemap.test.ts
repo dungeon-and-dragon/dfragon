@@ -96,3 +96,11 @@ it('클리어 아카이브와 링크로만 여는 통계 화면은 공개 주소
     expect(metadata?.links, path).toEqual([])
   }
 })
+
+it('비어 있는 블로그와 소식 분류 주소는 sitemap과 llms.txt에 싣지 않는다', () => {
+  const urls = sitemapUrls()
+
+  expect(urls).toContain(`${SITE_ORIGIN}/`)
+  expect(urls.some((url) => url.startsWith(`${SITE_ORIGIN}/blog`))).toBe(false)
+  expect(urls.some((url) => new URL(url).search !== '')).toBe(false)
+})
