@@ -1,6 +1,7 @@
 import {
   type DatabaseConfiguration,
   createDatabaseClient,
+  createDatabaseAccountStore,
   readEpicSoulEquipment,
   saveEpicSoulEquipment,
   verifyDevelopmentConnection
@@ -30,6 +31,7 @@ import {
   createNeopleShopGrade,
   createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
+import { createDiscordOAuth } from '#infrastructure/discord/index.js'
 import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
@@ -49,9 +51,11 @@ const CLEAR_STATS_STATEMENT_TIMEOUT_MS = 180_000
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
   neople: ReturnType<typeof createNeopleClient>,
-  development: boolean
+  development: boolean,
+  discord: RuntimeConfiguration['discord']
 ): Pick<
   ApiHttpAppOptions,
+  | 'account'
   | 'timelineRequests'
   | 'closeDatabase'
   | 'checkReady'
@@ -81,6 +85,14 @@ function createDatabaseSubscribers(
     ...CLEAR_STATS_POOL,
     statementTimeoutMs
   })
+  const account =
+    discord !== undefined
+      ? {
+          repository: createDatabaseAccountStore(client),
+          discord: createDiscordOAuth(discord),
+          webOrigin: discord.webOrigin
+        }
+      : undefined
   const characterBasic = new DatabaseCharacterBasicRepository(client)
   const characterSearch = new DatabaseCharacterSearchRepository(client)
   const timelineRequests = development
@@ -99,6 +111,7 @@ function createDatabaseSubscribers(
     : undefined
 
   return {
+    account,
     timelineRequests,
     checkReady,
     closeDatabase: async () => {
@@ -139,7 +152,12 @@ export function createApiRuntimeOptions(
     readCharacterScores,
     searchStoredCharacters,
     ...database
-  } = createDatabaseSubscribers(configuration.database, neople, configuration.development)
+  } = createDatabaseSubscribers(
+    configuration.database,
+    neople,
+    configuration.development,
+    configuration.discord
+  )
 
   return {
     search: {

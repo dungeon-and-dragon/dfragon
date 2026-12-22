@@ -2,6 +2,10 @@ import type { TimelineCharacter } from '@dfragon/database'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
+import { AccountService } from '#application/account/index.js'
+import type { DiscordOAuth } from '#application/account/ports.js'
+import type { AccountRepository } from '#application/account/repository.js'
+import { accountTokens } from '#infrastructure/discord/index.js'
 import type { AdventureGuildRepository } from '#application/adventure-guild/repository.js'
 import {
   AdventureGuildService,
@@ -73,6 +77,12 @@ import {
 } from '@dfragon/server-core/infrastructure/score/index.js'
 
 export interface ApiServicesOptions {
+  readonly account?: {
+    readonly repository: AccountRepository
+    readonly discord: DiscordOAuth
+    readonly webOrigin: string
+    readonly now?: () => Date
+  }
   readonly search: {
     readonly searchCharacters: SearchCharacters
     readonly readAdventureNames?: CharacterSearchRepository['readAdventureNames']
@@ -196,7 +206,19 @@ async function runCloseSteps(steps: readonly (() => unknown)[]): Promise<void> {
 }
 
 export async function createApiServices(options: ApiServicesOptions, reportCode: ReportCode) {
-  const { timelineRequests, recordCharacterBasic } = options
+  const { account, timelineRequests, recordCharacterBasic } = options
+  const accountLogin =
+    account !== undefined
+      ? {
+          service: new AccountService(
+            account.repository,
+            account.discord,
+            accountTokens,
+            account.now
+          ),
+          webOrigin: account.webOrigin
+        }
+      : undefined
   const buildInfo = await readApiBuildInfo(options.buildInfoPath)
   const skillRatesModule =
     options.skillRates?.module ??
@@ -340,6 +362,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
 
   return {
     services: {
+      accountLogin,
       buildInfo,
       checkReady: options.checkReady,
       search,
