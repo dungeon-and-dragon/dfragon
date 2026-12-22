@@ -59,8 +59,8 @@ it('글이 없는 블로그 목록을 서버에서 렌더링하고 색인을 막
   expect(html).not.toContain('rel="canonical"')
 })
 
-it('없는 글과 시안에만 있는 글은 직접 주소를 열면 404를 렌더링한다', async () => {
-  for (const slug of ['missing', 'multisearch-ocr', '동명-파티원']) {
+it('없는 글과 시안, 개발 사이트에만 있는 글은 직접 주소를 열면 404를 렌더링한다', async () => {
+  for (const slug of ['missing', 'multisearch-ocr', '동명-파티원', 'example-multisearch-ocr']) {
     const pathname = `/blog/${encodeURIComponent(slug)}`
     const response = await renderBlogPath(pathname)
     const html = await response.text()
