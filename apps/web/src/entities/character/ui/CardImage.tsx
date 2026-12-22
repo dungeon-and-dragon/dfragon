@@ -1,6 +1,7 @@
 import { type CSSProperties, useState } from 'react'
 import {
   type CharacterFaceWindow,
+  mobilePortraitWindow,
   PORTRAIT_CANVAS_WIDTH
 } from '#entities/character/model/character-face'
 
@@ -17,12 +18,36 @@ function faceWindowStyle({ x, y, width: faceWidth }: CharacterFaceWindow): CSSPr
   return { left, top, width }
 }
 
+function imageLayout(face: CharacterFaceWindow | null | undefined, mobileJobName?: string | null) {
+  if (face != null) {
+    return {
+      className: 'absolute h-auto max-w-none [image-rendering:pixelated]',
+      style: faceWindowStyle(face)
+    }
+  }
+
+  const mobileFace = mobilePortraitWindow(mobileJobName ?? null)
+  if (mobileFace === null) {
+    return { className: 'size-full scale-170 object-contain' }
+  }
+
+  const { left, top, width } = faceWindowStyle(mobileFace)
+
+  return {
+    className:
+      'max-sm:absolute max-sm:h-auto max-sm:max-w-none max-sm:left-(--face-left) max-sm:top-(--face-top) max-sm:w-(--face-width) sm:size-full sm:scale-170 sm:object-contain',
+    style: { '--face-left': left, '--face-top': top, '--face-width': width } as CSSProperties
+  }
+}
+
 export function CardImage({
   src,
-  face
+  face,
+  mobileJobName
 }: {
   src?: string
   face?: CharacterFaceWindow | null
+  mobileJobName?: string | null
 }): React.JSX.Element {
   const [failedSource, setFailedSource] = useState<string>()
   if (src == null || failedSource === src) {
@@ -45,12 +70,7 @@ export function CardImage({
       alt=""
       draggable={false}
       onError={handleError}
-      className={
-        face != null
-          ? 'absolute h-auto max-w-none [image-rendering:pixelated]'
-          : 'size-full scale-170 object-contain'
-      }
-      style={face != null ? faceWindowStyle(face) : undefined}
+      {...imageLayout(face, mobileJobName)}
     />
   )
 }

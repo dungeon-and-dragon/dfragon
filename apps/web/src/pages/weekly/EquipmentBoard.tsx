@@ -33,7 +33,7 @@ function CharacterIdentity({ character }: { character: EquipmentCharacter }): Re
   return (
     <div className="flex min-w-0 items-center gap-3">
       <span className="portrait portrait-sm">
-        <Portrait src={image} />
+        <Portrait src={image} mobileJobName={character.jobName} />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <Link

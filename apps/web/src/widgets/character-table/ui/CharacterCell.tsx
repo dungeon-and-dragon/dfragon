@@ -38,7 +38,9 @@ export function CharacterCell({
   const showsLevel = character.level != null && !isMaxLevel(character.level)
   const image = characterImageUrl(character)
   const portraitFrame = (
-    <span className="portrait portrait-sm">{portrait ?? <Portrait src={image} />}</span>
+    <span className="portrait portrait-sm">
+      {portrait ?? <Portrait src={image} mobileJobName={character.jobName} />}
+    </span>
   )
   const portraitGap = stackOnCompact ? 'max-md:gap-2' : ''
   const stack = stackOnCompact
