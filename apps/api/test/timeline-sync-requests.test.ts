@@ -160,15 +160,12 @@ test('상세 조회는 요청 넣기를 기다리지 않고 응답하고, 그 �
       fetchDetails: async () => payloads,
       catalog: new CatalogService(async () => new Map())
     },
-    timeline: {
-      requests: {
-        ...requests.repository,
-        request: async (inserted) => {
-          await inserting.promise
-          await requests.repository.request(inserted)
-        }
-      },
-      close: async () => undefined
+    timelineRequests: {
+      ...requests.repository,
+      request: async (inserted) => {
+        await inserting.promise
+        await requests.repository.request(inserted)
+      }
     },
     todayGrade: { fetchShopGrade: async () => assert.fail('오늘의 등급을 부르면 안 된다') },
     writeAccessLog: () => undefined

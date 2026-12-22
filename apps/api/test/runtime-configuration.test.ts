@@ -45,6 +45,7 @@ test('API runtime 설정은 인증 secret, DB 입력 없이 읽고 이전 인증
     apiKey: 'synthetic',
     localHttps: undefined,
     database: undefined,
+    development: false,
     scoreLibraryPath: null,
     skillRatesModuleDirectory: null
   })
@@ -65,6 +66,29 @@ test('API runtime 설정은 인증 secret, DB 입력 없이 읽고 이전 인증
     readRuntimeConfiguration({ ...environment, NEOPLE_API_KEY: '' }),
     /Invalid API runtime configuration/
   )
+})
+
+test('개발 배포는 전용 DB와 계정을 요구하고 알 수 없는 배포 입력을 거절한다', async () => {
+  const deployment = { ...environment, DFRAGON_DEPLOYMENT: 'dev' }
+  const accepted = {
+    ...deployment,
+    ...databaseEnvironment,
+    DB_NAME: 'dfragon_dev',
+    DB_USERNAME: 'dfragon_dev_api'
+  }
+
+  assert.equal((await readRuntimeConfiguration(accepted)).development, true)
+  for (const candidate of [
+    deployment,
+    { ...accepted, DB_NAME: databaseEnvironment.DB_NAME },
+    { ...accepted, DB_USERNAME: databaseEnvironment.DB_USERNAME },
+    { ...accepted, DFRAGON_DEPLOYMENT: 'development' }
+  ]) {
+    await assert.rejects(
+      readRuntimeConfiguration(candidate),
+      new Error('Invalid API runtime configuration')
+    )
+  }
 })
 
 test('DB 설정은 다섯 입력이 모두 있을 때 읽고 비밀번호 파일은 끝 줄바꿈과 공백을 뺀다', async (t) => {

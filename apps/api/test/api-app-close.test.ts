@@ -3,20 +3,12 @@ import test from 'node:test'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { ScoreWorker } from '@dfragon/server-core/infrastructure/score/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
-import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 
 // 실제 라이브러리를 열지 않는다. worker는 테스트가 준 fake다.
 const SYNTHETIC_LIBRARY_PATH = '/synthetic/libdnfscore.so'
 
 function scoreWorker(terminate: () => Promise<void>): ScoreWorker {
   return { postMessage: () => undefined, on: () => undefined, terminate }
-}
-
-function timelineClosedBy(close: () => Promise<void>): ApiHttpAppOptions['timeline'] {
-  return {
-    requests: memoryTimelineRequests().repository,
-    close
-  }
 }
 
 const unused = {
@@ -57,9 +49,9 @@ test('진행 중인 상세 조회가 있을 때 app을 닫으면 조회를 취�
       scoreWorker(async () => {
         steps.push('점수 worker 정지')
       }),
-    timeline: timelineClosedBy(async () => {
+    closeDatabase: async () => {
       steps.push('DB 연결 닫기')
-    })
+    }
   })
   await app.listen(0, '127.0.0.1')
   const response = fetch(`${await app.getUrl()}/characters/cain/close-fixture`)
@@ -82,9 +74,9 @@ test('닫기의 한 단계가 실패해도 뒤 단계를 실행하고 닫기는 
       scoreWorker(async () => {
         throw new Error('synthetic worker failure')
       }),
-    timeline: timelineClosedBy(async () => {
+    closeDatabase: async () => {
       databaseClosed++
-    })
+    }
   })
   await app.listen(0, '127.0.0.1')
 
@@ -108,9 +100,9 @@ test('server를 만들지 못하면 이미 띄운 점수 worker를 멈추고 DB 
         scoreWorker(async () => {
           steps.push('점수 worker 정지')
         }),
-      timeline: timelineClosedBy(async () => {
+      closeDatabase: async () => {
         steps.push('DB 연결 닫기')
-      })
+      }
     })
   )
 

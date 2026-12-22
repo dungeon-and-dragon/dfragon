@@ -124,7 +124,7 @@ function repository(
 async function listen(
   options: Pick<
     ApiHttpAppOptions,
-    'characterHistory' | 'details' | 'recordCharacterBasic' | 'timeline'
+    'characterHistory' | 'details' | 'recordCharacterBasic' | 'timelineRequests'
   > = {
     details: { fetchDetails: unused, catalog: new CatalogService(unused) }
   }
@@ -152,10 +152,7 @@ test('history는 기본 정보, 점수, 섹션별 변경 시각을 주고 타임
   const { app, origin } = await listen({
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
     characterHistory: repository(),
-    timeline: {
-      requests: memoryTimelineRequests().repository,
-      close: async () => undefined
-    }
+    timelineRequests: memoryTimelineRequests().repository
   })
   t.after(() => app.close())
 
@@ -519,7 +516,7 @@ test('일반 상세 조회는 새로운 API에서도 신선한 전체 이력을 
         basic: { ...snapshot.basic, lastSeenAt: recordedAt }
       })
     }),
-    timeline: { requests: timeline.repository, close: async () => undefined }
+    timelineRequests: timeline.repository
   })
   t.after(() => app.close())
 
