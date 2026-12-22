@@ -25,6 +25,8 @@ model Adventure {
   settings      AdventureSettings[]
   hiddenCharacters AdventureHiddenCharacter[]
 
+  pendingMemberships AdventurePendingMembership[]
+
   @@index([name])
   @@map("adventures")
 }
@@ -62,6 +64,8 @@ model Character {
   basicHistory   CharacterBasicHistory[]
   sectionHistory CharacterSectionHistory[]
   scoreHistory   CharacterScoreHistory[]
+
+  pendingMembership AdventurePendingMembership?
 
   @@id([serverId, characterId])
   @@index([adventureId])
@@ -864,4 +868,19 @@ model AdventureExcludedCharacter {
 
   @@id([accountId, adventureId, serverId, characterId])
   @@map("adventure_excluded_characters")
+}
+
+
+model AdventurePendingMembership {
+  serverId     String    @map("server_id")
+  characterId  String    @map("character_id")
+  character    Character @relation(fields: [serverId, characterId], references: [serverId, characterId], onDelete: Cascade, map: "adventure_pending_memberships_character_fkey")
+  adventureId  BigInt    @map("adventure_id")
+  adventure    Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  observedName String    @map("observed_name")
+  observedAt   DateTime  @map("observed_at") @db.Timestamptz(3)
+
+  @@id([serverId, characterId])
+  @@index([adventureId, observedAt])
+  @@map("adventure_pending_memberships")
 }
