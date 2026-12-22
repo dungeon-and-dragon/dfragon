@@ -14,10 +14,14 @@ import { LAB_ITEMS_URL, labItemsHandlers } from './api/lab-items.handlers'
 import type { LabItemsResponse } from './api/useLabItems'
 import { LabEnchantsPage } from './LabEnchantsPage'
 
+const developmentSite = vi.hoisted(() => ({ isDevelopmentSite: false }))
+vi.mock('#shared/config/development-site', () => developmentSite)
+
 let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  developmentSite.isDevelopmentSite = false
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   // 2026-11-26 14:40 KST. 타이머는 그대로 두고 지금 시각만 고정한다.
   vi.useFakeTimers({ now: new Date('2026-11-26T05:40:00.000Z'), toFake: ['Date'] })
@@ -338,7 +342,8 @@ it('받는 중에는 역할 칩 아래에 뼈대를 두고 표는 그리지 않�
   expect(container.querySelector('table')).toBeNull()
 })
 
-it('받지 못하면 역할 칩 아래에 받지 못했다는 한 줄을 보인다', async () => {
+it('개발 사이트에서도 받지 못하면 역할 칩 아래에 오류 한 줄을 보인다', async () => {
+  developmentSite.isDevelopmentSite = true
   server.use(labItemsHandlers.failure)
   await render()
 
@@ -351,13 +356,51 @@ it('받지 못하면 역할 칩 아래에 받지 못했다는 한 줄을 보인�
   expect(container.querySelector('table')).toBeNull()
 })
 
-it('묶음이 없으면 역할 칩 없이 카드가 없다는 한 줄만 보인다', async () => {
+it('일반 사이트에서 묶음이 없으면 역할 칩 없이 카드가 없다는 한 줄만 보인다', async () => {
   server.use(labItemsHandlers.empty)
   await render()
 
   await vi.waitFor(() => expect(container.textContent).toContain('마법부여 카드가 없습니다.'))
   expect(container.querySelector('[aria-label="역할"]')).toBeNull()
   expect(container.querySelector('table')).toBeNull()
+})
+
+it('개발 사이트에서 받은 묶음이 비어 있으면 역할별 가격 예시를 날짜와 함께 보인다', async () => {
+  developmentSite.isDevelopmentSite = true
+  server.use(labItemsHandlers.empty)
+  await render()
+
+  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
+  expect(container.textContent).toContain('2026. 12. 22. 기준 가격 예시')
+  expect(cellTexts(enchantTable())[0]).toEqual(['무기', '종결', '더 파이퍼 카드', '210', '385만'])
+  expect(goldTotal()).toBeUndefined()
+  expect(container.textContent).not.toContain('마지막 업데이트')
+
+  await act(async () => roleChip('버퍼').click())
+  await act(async () => tierChip('준종결').click())
+
+  expect(cellTexts(enchantTable())[0]).toEqual([
+    '무기',
+    '준종결',
+    '뒤얽힌 사념 : 종언 카드',
+    '196',
+    '2만 7,777'
+  ])
+})
+
+it('개발 사이트에서도 서버가 준 묶음이 있으면 그 카드와 총 가격을 보인다', async () => {
+  developmentSite.isDevelopmentSite = true
+  await renderLoaded()
+
+  expect(cellTexts(enchantTable())[0]).toEqual([
+    '무기',
+    '종결',
+    '멸절의 폭룡왕 바칼 카드',
+    '210',
+    '14억 8,000만'
+  ])
+  expect(container.textContent).not.toContain('가격 예시')
+  expect(goldTotalText()).toBe('18억 9,700만')
 })
 
 function exchangedItems(): LabItemsResponse {
