@@ -30,20 +30,22 @@ const characters = [
   { ...storyCharacterDetail('dealer'), card: dealerCard },
   { ...storyCharacterDetail('buffer'), card: bufferCard }
 ]
+
 const characterHandlers = [
   ...characters.flatMap((detail) => [
     ...characterDetailHandlers(detail),
-    http.post(characterUrl(detail.character, '/refresh'), () =>
-      HttpResponse.json({
-        ...detail,
-        freshness: { lastSuccessfulFetchAt: new Date().toISOString() }
-      })
-    ),
-    http.get(characterImageUrl(detail.character).split('?')[0], () =>
-      previewCharacter.image !== undefined
-        ? fetch(previewCharacter.image)
-        : new HttpResponse(null, { status: 404 })
-    )
+    http.post(characterUrl(detail.character, '/refresh'), () => {
+      const lastSuccessfulFetchAt = new Date().toISOString()
+
+      return HttpResponse.json({ ...detail, freshness: { lastSuccessfulFetchAt } })
+    }),
+    http.get(characterImageUrl(detail.character).split('?')[0], () => {
+      if (previewCharacter.image !== undefined) {
+        return fetch(previewCharacter.image)
+      }
+
+      return new HttpResponse(null, { status: 404 })
+    })
   ]),
   itemDetailHandlers.detail
 ]
@@ -62,22 +64,26 @@ const searchHandler = http.get(`${API_BASE_URL}/characters`, ({ request }) => {
       return []
     }
 
-    return [{ ...character, imageUrl: characterImageUrl(character), score: card.score }]
+    const imageUrl = characterImageUrl(character)
+
+    return [{ ...character, imageUrl, score: card.score }]
   })
 
   return HttpResponse.json({ rows })
 })
 
-const unavailablePrices = http.get(SOUL_PRICES_URL, () =>
-  HttpResponse.json({
-    crystals: soulPricesFixture.crystals.map((crystal) => ({ ...crystal, unitPrice: null }))
-  })
-)
+const unavailablePrices = http.get(SOUL_PRICES_URL, () => {
+  const crystals = soulPricesFixture.crystals.map((crystal) => ({ ...crystal, unitPrice: null }))
+
+  return HttpResponse.json({ crystals })
+})
+
+const emptyPrices = http.get(SOUL_PRICES_URL, () => HttpResponse.json({ crystals: [] }))
 
 const priceHandlers = {
   ...soulPricesHandlers,
   unavailable: unavailablePrices,
-  empty: http.get(SOUL_PRICES_URL, () => HttpResponse.json({ crystals: [] }))
+  empty: emptyPrices
 }
 
 function screenStory(
@@ -91,18 +97,18 @@ function screenStory(
   } = {}
 ): Story {
   const { role, priceState = 'prices', drawerOpen, path } = options
+  const globals = boardViewport(width)
+  const msw = [
+    todayGradeHandlers.grade(85),
+    priceHandlers[priceState],
+    searchHandler,
+    ...catalogHandlers,
+    ...characterHandlers
+  ]
 
   return {
-    globals: boardViewport(width),
-    parameters: {
-      msw: [
-        todayGradeHandlers.grade(85),
-        priceHandlers[priceState],
-        searchHandler,
-        ...catalogHandlers,
-        ...characterHandlers
-      ]
-    },
+    globals,
+    parameters: { msw },
     render: () => (
       <StoryFrame path={path}>
         <WebBoard initialScreen={screen} role={role} initiallyOpen={drawerOpen} />

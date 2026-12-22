@@ -2,7 +2,6 @@ import { ChevronDownIcon, CloseIcon, SearchIcon, ViewfinderIcon } from '@dfragon
 import { PRODUCT_NAME } from '@dfragon/lib'
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CHARACTER_PAGE_PATHS } from '#entities/character'
 import { useNavigate, useRouterState } from '#testing/test-support/test-router'
 import { CharacterDetailScreen, parseCharacterTabSearch } from '#pages/character'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
@@ -27,6 +26,7 @@ const LEGAL_LABELS = {
   '/terms': '이용약관',
   '/privacy': '개인정보처리방침'
 }
+
 const SIMULATOR_LABEL = '장비 시뮬레이터'
 
 export type WebScreen = keyof typeof SCREEN_LABELS
@@ -37,13 +37,13 @@ type NavItem = {
   beta?: boolean
   Icon?: typeof SearchIcon
 }
-export type CharacterRole = 'dealer' | 'buffer'
 type CharacterTab = NonNullable<ReturnType<typeof parseCharacterTabSearch>['tab']>
 
-const CHARACTER_IDENTITIES = {
-  dealer: storyCharacterDetail('dealer').character,
-  buffer: storyCharacterDetail('buffer').character
-}
+const dealer = storyCharacterDetail('dealer').character
+const buffer = storyCharacterDetail('buffer').character
+const CHARACTER_IDENTITIES = { dealer, buffer }
+
+export type CharacterRole = keyof typeof CHARACTER_IDENTITIES
 
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
@@ -136,11 +136,11 @@ function BoardCharacter({
   const [tab, setTab] = useState(initialTab)
   const [refreshGroup, setRefreshGroup] = useState<HTMLElement | null>(null)
   const detail = useRef<HTMLDivElement>(null)
-  const navigate = useNavigate()
   const { serverId, characterId } = CHARACTER_IDENTITIES[role]
 
   useLayoutEffect(() => {
     const root = detail.current
+
     if (root === null) {
       return
     }
@@ -156,15 +156,6 @@ function BoardCharacter({
     return () => observer.disconnect()
   }, [])
 
-  async function openSimulator(event: React.MouseEvent<HTMLAnchorElement>): Promise<void> {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return
-    }
-
-    event.preventDefault()
-    await navigate({ to: CHARACTER_PAGE_PATHS.simulator, params: { serverId, characterId } })
-  }
-
   return (
     <div className="web2811-character" ref={detail}>
       <CharacterDetailScreen
@@ -175,13 +166,9 @@ function BoardCharacter({
       />
       {refreshGroup !== null &&
         createPortal(
-          <a
-            className="web2811-summary-simulator focus-ring"
-            href={`/c/${encodeURIComponent(serverId)}/${encodeURIComponent(characterId)}/simulator`}
-            onClick={openSimulator}
-          >
+          <button type="button" className="web2811-summary-simulator" disabled>
             {SIMULATOR_LABEL}
-          </a>,
+          </button>,
           refreshGroup
         )}
     </div>
@@ -212,6 +199,7 @@ export function WebBoard({
 
   useLayoutEffect(() => {
     const dialog = drawer.current
+
     if (!drawerOpen || dialog === null) {
       return
     }
@@ -248,6 +236,7 @@ export function WebBoard({
     setScreen(next)
     setDrawerOpen(false)
     window.scrollTo(0, 0)
+
     if (drawerOpen) {
       requestAnimationFrame(() => main.current?.focus({ preventScroll: true }))
     }
@@ -273,6 +262,7 @@ export function WebBoard({
   const characterRoute = [character, alternateCharacter].find(
     (candidate) => path === `/c/${candidate.serverId}/${candidate.characterId}`
   )
+
   const screenOutsideSearch = characterRoute !== undefined ? 'character' : screen
   const selectedScreen = path === '/search' ? 'search' : screenOutsideSearch
   const selectedRole = characterRoute === alternateCharacter ? alternateRole : role
@@ -315,7 +305,8 @@ export function WebBoard({
       case 'blog':
         return <BoardBlog postId={post} onRead={openPost} />
       case 'character': {
-        const tab = parseCharacterTabSearch(routeSearch).tab ?? characterTab
+        const defaultTab = characterRoute !== undefined ? 'equipment' : characterTab
+        const tab = parseCharacterTabSearch(routeSearch).tab ?? defaultTab
 
         return (
           <BoardCharacter key={`${selectedRole}/${tab}`} role={selectedRole} initialTab={tab} />
