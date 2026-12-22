@@ -8,6 +8,7 @@ import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { ADVENTURE_ACTIVITY_URL } from './api/adventure.handlers'
 import { storyAdventureActivity } from './api/adventure.fixture'
+import { useAdventureActivity } from './api/useAdventureActivity'
 import { SeasonClears } from './SeasonClears'
 
 let container: HTMLDivElement
@@ -258,14 +259,30 @@ it('처음 본 클리어 시각이 시즌 시작보다 앞인 줄만 접고, 레
   expect(button()?.getAttribute('aria-label')).toBe('지난 시즌 컨텐츠 3개 보기')
 })
 
-it('클리어가 없는 시즌은 제목 없이 빈 상태 한 줄만 보인다', async () => {
-  await renderClears(activityWith({ raids: [], legions: [] }))
+it('클리어가 없는 시즌은 활동 조회가 끝나도 클리어 영역을 표시하지 않는다', async () => {
+  const activity = activityWith({ raids: [], legions: [] })
+  server.use(http.get(ADVENTURE_ACTIVITY_URL, () => HttpResponse.json(activity)))
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('section[aria-label="시즌 클리어"]')?.textContent).toBe(
-      '클리어 기록이 없습니다.'
+  function LoadedClears() {
+    const result = useAdventureActivity('합성 모험단', 11)
+    if (result.status !== 'success') {
+      return null
+    }
+
+    return (
+      <main>
+        <SeasonClears adventureName="합성 모험단" season={11} />
+      </main>
+    )
+  }
+
+  await act(async () =>
+    root.render(
+      <TestQueryClient>
+        <LoadedClears />
+      </TestQueryClient>
     )
   )
-  expect(container.querySelector('section h2')).toBeNull()
-  expect(button()).toBeNull()
+  await vi.waitFor(() => expect(container.querySelector('main')).not.toBeNull())
+  expect(container.querySelector('main')?.childNodes).toHaveLength(0)
 })
