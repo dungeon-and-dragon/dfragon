@@ -339,24 +339,42 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(seats()).toHaveLength(4)
 })
 
-it('홈을 지금 메뉴로 표시하고 화면 상자에 큰 검색창과 소울 결정 가격을 둔다', async () => {
+it('홈을 지금 메뉴로 표시하고 검색과 가격을 전용 메뉴에 두며 빈 소식과 분류 탭을 보여 준다', async () => {
   window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
-  expect(currentMenu()).toBe('홈')
-
   const main = container.querySelector('main')!
-  expect(
-    [...mainSearchBox().querySelectorAll('button, input[type="search"]')].map((control) =>
-      control.getAttribute('aria-label')
-    )
-  ).toEqual(['검색 대상', '캐릭터 이름', '검색'])
-  expect([...main.querySelectorAll('h1, h2, h3')].map((title) => title.textContent)).toEqual([
-    '소울 결정 가격'
-  ])
-  expect(main.querySelector('p')).toBeNull()
-  expect(seats()).toHaveLength(0)
+  const tabs = [...main.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
+
+  expect(currentMenu()).toBe('홈')
+  expect(main.querySelector('h1')?.textContent).toBe('최근 소식')
+  expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
+  expect(mainSearchBox()).toBeNull()
+  expect(siteMenu().querySelector('a[href="/search"]')?.textContent).toBe('캐릭터 검색')
+  expect(siteMenu().querySelector('a[href="/soul-prices"]')?.textContent).toBe('소울 결정 가격')
+  expect(searchRequests()).toEqual([])
+  expect(requestedPaths('/items/soul-prices')).toEqual([])
+
+  await act(async () => tabs[3].click())
+  expect(new URLSearchParams(window.location.search).get('category')).toBe('stats')
+  expect(tabs[3].getAttribute('aria-selected')).toBe('true')
+  expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
 })
+
+it.each(['/?category=unknown', '/?category=blog&category=tool'])(
+  '지원하지 않는 소식 분류가 있는 주소 %s는 전체 탭으로 연다',
+  async (path) => {
+    window.history.replaceState(null, '', path)
+    await act(async () => root.render(<WebApp host={host} />))
+
+    const main = container.querySelector('main')!
+    expect(main.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('전체')
+    expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe(
+      '아직 등록된 소식이 없습니다.'
+    )
+  }
+)
 
 it('없는 주소는 전역 바 아래에 열려던 주소, 안내, 첫 화면 링크만 두고 링크를 누르면 메인 화면으로 간다', async () => {
   window.history.replaceState(null, '', '/guide?from=1')
@@ -374,8 +392,8 @@ it('없는 주소는 전역 바 아래에 열려던 주소, 안내, 첫 화면 �
   await act(async () => homeLink().click())
 
   await waitForPath('/')
-  expect(mainSearchBox()).not.toBeNull()
-  expect(container.querySelector('main section h2')?.textContent).toBe('소울 결정 가격')
+  expect(main.querySelector('h1')?.textContent).toBe('최근 소식')
+  expect(mainSearchBox()).toBeNull()
   expect(container.querySelector('header form[role="search"]')).toBeNull()
 })
 
@@ -1366,8 +1384,8 @@ function searchResultRows(): [string | null, string | null][] {
   ])
 }
 
-it('홈 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대상 기본값은 전체다', async () => {
-  window.history.replaceState(null, '', '/')
+it('캐릭터 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대상 기본값은 전체다', async () => {
+  window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
 
   const box = mainSearchBox()
@@ -1380,7 +1398,7 @@ it('홈 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 �
 })
 
 it('검색 대상 목록은 전체, 서버, 모험단 순이고 모험단을 고르면 이름 칸이 모험단 이름으로 바뀐다', async () => {
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
   await act(async () =>
     mainSearchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
@@ -1399,7 +1417,7 @@ it('검색 대상 목록은 전체, 서버, 모험단 순이고 모험단을 고
 
 it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으로 가서 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
   serveCharacterSearch([candidateRow('한명', 'cain', 'only-1', 50000)])
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
 
   await searchName(' 한명 ')
@@ -1429,7 +1447,7 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
     candidateRow('카인검색1', 'cain', 'server-1', 90000, { calculator: 'buff', value: 4_120_000 }),
     candidateRow('카인검색', 'cain', 'server-2', null)
   ])
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
   await chooseScope('카인')
 
@@ -1448,7 +1466,7 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
 
 it('캐릭터 이름 한 글자를 제출하면 검색 화면으로 가서 그 이름으로 찾는다', async () => {
   serveCharacterSearch([candidateRow('가', 'cain', 'single-1', 1000)])
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
 
   await searchName('가')
@@ -1608,7 +1626,7 @@ it.each(['/search?characterName=', '/search?serverId=prey'])(
   }
 )
 
-it('소울 결정 가격 전용 주소와 홈에 같은 가격 표를 보이고 캐시를 공유한다', async () => {
+it('소울 결정 가격은 전용 주소에서만 보이고 홈을 다녀와도 가격 캐시를 유지한다', async () => {
   window.history.replaceState(null, '', '/soul-prices')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -1631,8 +1649,7 @@ it('소울 결정 가격 전용 주소와 홈에 같은 가격 표를 보이고 
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 
   await openHome()
-  expect(mainSearchBox()).not.toBeNull()
-  expect(priceRows()).toEqual(rows)
+  expect(priceRows()).toEqual([])
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 
   const menuLink = siteMenu().querySelector<HTMLAnchorElement>('a[href="/soul-prices"]')!
@@ -1695,9 +1712,9 @@ it('시뮬레이터 검색 결과가 없으면 검색 화면과 같은 문구를
   expect(container.querySelector('main section h2')?.textContent).toBe('없는이름')
 })
 
-it('메인 화면의 큰 검색창에서 모험단을 고르고 제출하면 그 모험단 대시보드로 간다', async () => {
+it('캐릭터 검색의 큰 검색창에서 모험단을 고르고 제출하면 그 모험단 대시보드로 간다', async () => {
   serveAdventure()
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
   await chooseScope('모험단', mainSearchBox())
 
@@ -1767,12 +1784,14 @@ function recentPopup(): HTMLElement | null {
   return document.querySelector('[aria-label="최근 본 캐릭터와 즐겨찾기"]')
 }
 
-it('상세에서 홈으로 돌아오면 최근 본 캐릭터를 검색창에서 열고 지울 수 있다', async () => {
+it('상세에서 캐릭터 검색으로 돌아오면 최근 본 캐릭터를 검색창에서 열고 지울 수 있다', async () => {
   serveDetail()
   window.history.replaceState(null, '', DETAIL_PATH)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() => expect(summaryHeart()).not.toBeNull())
-  await openHome()
+  const searchLink = siteMenu().querySelector<HTMLAnchorElement>('a[href="/search"]')!
+  await act(async () => searchLink.click())
+  await waitForPath('/search')
   const input = mainSearchBox().querySelector<HTMLInputElement>('input[aria-label="캐릭터 이름"]')!
   expect(recentPopup()).toBeNull()
 
