@@ -1,16 +1,8 @@
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  keepPreviousData,
-  useMutation,
-  useMutationState,
-  useQuery,
-  useQueryClient
-} from '@tanstack/react-query'
-import {
-  type ActivitySeason,
   type AdventureActivity,
   type AdventureActivityDay,
   type AdventureActivitySeasonDays,
-  activitySeasonSchema,
   adventureActivitySchema,
   adventureActivitySeasonDaysSchema
 } from '#entities/adventure-guild'
@@ -43,18 +35,6 @@ async function requestSeasonDays(
     adventureName,
     `/activity/seasons/${season}/days`,
     adventureActivitySeasonDaysSchema
-  )
-}
-
-async function requestSeasonBackfill(
-  adventureName: string,
-  season: number
-): Promise<ActivitySeason> {
-  return requestAdventureJson(
-    adventureName,
-    `/activity/seasons/${season}/backfill`,
-    activitySeasonSchema,
-    { method: 'post' }
   )
 }
 
@@ -155,59 +135,6 @@ export function useAdventureActivity(
   }
 
   return LOADING
-}
-
-// 받기 요청이 돌려준 시즌 상태를 받아 둔 모든 시즌 응답에 바로 넣어, 받는 중이면 다음 조회를 기다리지 않고 진행 조회를 시작한다.
-// 받는 중에 받아 둔 다른 시즌으로 바꿔도 그 응답이 받는 중을 알아야 진행 조회가 이어진다.
-export function useBackfillAdventureSeason(adventureName: string): {
-  start: (seasonId: number) => void
-  pendingSeasons: readonly number[]
-} {
-  const queryClient = useQueryClient()
-  const mutationKey = [...activityKey(adventureName), 'backfill'] as const
-  const pending = { mutationKey, status: 'pending' } as const
-  const pendingSeasons = useMutationState({
-    filters: pending,
-    select: ({ state }) => state.variables
-  }).filter((value): value is number => typeof value === 'number')
-  const { mutate } = useMutation({
-    mutationKey,
-    mutationFn: (seasonId: number) => requestSeasonBackfill(adventureName, seasonId),
-    async onSuccess(updated: ActivitySeason) {
-      const filters = { queryKey: seasonsActivityKey(adventureName) }
-      const overlapped = queryClient.isFetching(filters) > 0
-      if (overlapped) {
-        // 받기를 시작하기 전에 읽은 응답이 새 진행 상태를 덮어쓰지 않도록 다시 읽는다.
-        await queryClient.cancelQueries(filters)
-      }
-
-      queryClient.setQueriesData<AdventureActivity>(filters, (activity) => {
-        if (activity === undefined) {
-          return activity
-        }
-
-        const seasons = activity.seasons.map((entry) => (entry.id === updated.id ? updated : entry))
-
-        return { ...activity, seasons }
-      })
-      if (overlapped || updated.backfill?.running !== true) {
-        await queryClient.invalidateQueries(filters)
-      }
-    }
-  })
-
-  function start(seasonId: number): void {
-    if (
-      !queryClient.isMutating({
-        ...pending,
-        predicate: ({ state }) => state.variables === seasonId
-      })
-    ) {
-      mutate(seasonId)
-    }
-  }
-
-  return { start, pendingSeasons }
 }
 
 export type AdventureActivitySeasonDaysResult =

@@ -3,24 +3,12 @@ import { HttpResponse, http, type JsonBodyType } from 'msw'
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type {
-  ActivitySeason,
-  AdventureActivity,
-  AdventureActivitySeasonDays
-} from '#entities/adventure-guild'
+import type { AdventureActivity, AdventureActivitySeasonDays } from '#entities/adventure-guild'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
-import {
-  ADVENTURE_ACTIVITY_URL,
-  ADVENTURE_BACKFILL_URL,
-  ADVENTURE_SEASON_DAYS_URL
-} from './adventure.handlers'
-import {
-  useAdventureActivity,
-  useAdventureActivitySeasonDays,
-  useBackfillAdventureSeason
-} from './useAdventureActivity'
+import { ADVENTURE_ACTIVITY_URL, ADVENTURE_SEASON_DAYS_URL } from './adventure.handlers'
+import { useAdventureActivity, useAdventureActivitySeasonDays } from './useAdventureActivity'
 
 const INVALID_QUERY = '검색 조건을 확인해 주세요.'
 const ADVENTURE_URL = `${API_BASE_URL}/adventures/${encodeURIComponent('합성 모험단/1')}`
@@ -213,38 +201,4 @@ it('갯수를 보내기 전의 API가 준 하루 상세는 빈 갯수 목록으�
     status: 'success',
     value: [{ ...day, itemCounts: [], oathCounts: [] }]
   })
-})
-
-it('옛 시즌 받기는 시즌 번호를 경로에 담아 POST로 요청하고, 받은 시즌 상태를 받아 둔 시즌 활동에 넣는다', async () => {
-  const running: ActivitySeason = {
-    ...activity.seasons[1],
-    backfill: { done: 12, total: 30, running: true }
-  }
-  respond(ADVENTURE_ACTIVITY_URL, activity)
-  server.use(
-    http.post(ADVENTURE_BACKFILL_URL, ({ request }) => {
-      requested.push(`${request.method} ${request.url}`)
-
-      return HttpResponse.json(running)
-    })
-  )
-  let backfill: (seasonId: number) => void = () => {}
-
-  await settle(() => {
-    backfill = useBackfillAdventureSeason('합성 모험단/1').start
-
-    return useAdventureActivity('합성 모험단/1', 10)
-  })
-  await act(async () => backfill(10))
-
-  await vi.waitFor(() =>
-    expect(result).toMatchObject({
-      status: 'success',
-      value: { seasons: [activity.seasons[0], running] }
-    })
-  )
-  expect(requested).toEqual([
-    `GET ${ADVENTURE_URL}/activity?season=10`,
-    `POST ${ADVENTURE_URL}/activity/seasons/10/backfill`
-  ])
 })

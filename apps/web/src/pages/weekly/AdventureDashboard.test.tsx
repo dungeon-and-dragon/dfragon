@@ -3,7 +3,7 @@ import { delay, HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { ActivitySeason, AdventureActivity, AdventureWeekly } from '#entities/adventure-guild'
+import type { AdventureActivity, AdventureWeekly } from '#entities/adventure-guild'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
@@ -11,7 +11,6 @@ import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import {
   ADVENTURE_ACTIVITY_URL,
-  ADVENTURE_BACKFILL_URL,
   ADVENTURE_REFRESH_URL,
   ADVENTURE_SEASON_DAYS_URL,
   ADVENTURE_WEEKLY_URL
@@ -165,18 +164,6 @@ function serveActivity(...replies: ActivityReply[]): void {
   )
 }
 
-function serveBackfill(reply: (season: number) => ActivitySeason | Promise<ActivitySeason>): void {
-  server.use(
-    http.post(ADVENTURE_BACKFILL_URL, async ({ params, request }) => {
-      record(request)
-      const season = Number(params.season)
-      const body = await reply(season)
-
-      return HttpResponse.json(body)
-    })
-  )
-}
-
 function serveWeekly(weekly: AdventureWeekly): void {
   server.use(http.get(ADVENTURE_WEEKLY_URL, () => HttpResponse.json(weekly)))
 }
@@ -189,14 +176,6 @@ function activityRequest(season?: number): string {
 
 function activityRequests(): string[] {
   return requested.filter((request) => request.startsWith('GET'))
-}
-
-function backfillRequests(): string[] {
-  return requested.filter((request) => request.startsWith('POST'))
-}
-
-function backfillRequest(season: number): string {
-  return `POST ${ADVENTURE_PATH}/activity/seasons/${season}/backfill`
 }
 
 function render(
@@ -294,10 +273,6 @@ function withBackfill(
       season.id === seasonId ? { ...season, backfill } : season
     )
   }
-}
-
-function backfillSeason(activity: AdventureActivity, seasonId = 10): ActivitySeason {
-  return activity.seasons.find(({ id }) => id === seasonId)!
 }
 
 function heroBusy(): string | null | undefined {
@@ -422,40 +397,16 @@ it('타임라인 수집 전 시즌은 누를 수 없고 눌러도 시즌을 바�
   expect(currentSeasonName()).toBe('합성 시즌 11')
 })
 
-it('시즌 선택은 조회만 하고 남은 구간 수가 적힌 받기 버튼을 누르면 그 시즌 받기를 한 번 요청한다', async () => {
-  const onSeasonChange = vi.fn()
-  const started = Promise.withResolvers<ActivitySeason>()
-  const remaining = { done: 0, total: 30, running: false }
-  serveActivity((season) => withBackfill(season === 10 ? previousSeason : currentSeason, remaining))
-  serveBackfill(() => started.promise)
-  await renderSettled(undefined, onSeasonChange)
-  expect(refreshButton('기록 받기 (30구간)')).toBeUndefined()
-  expect(filledPercent('합성 시즌 10')).toBe(0)
-
-  await act(async () => seasonButton('합성 시즌 10').click())
-  expect(onSeasonChange).toHaveBeenCalledWith(10)
-  await renderSettled(10, onSeasonChange)
-  expect(currentSeasonName()).toBe('합성 시즌 10')
-  expect(backfillRequests()).toEqual([])
-
-  const button = refreshButton('기록 받기 (30구간)')
-  await act(async () => {
-    button.click()
-    button.click()
-  })
-  await vi.waitFor(() => expect(backfillRequests()).toEqual([backfillRequest(10)]))
-  expect(refreshButton('기록 받는 중 (30구간)').disabled).toBe(true)
-  await renderSettled(undefined)
-  await renderSettled(10)
-  expect(refreshButton('기록 받는 중 (30구간)').disabled).toBe(true)
-
-  started.resolve(
-    backfillSeason(withBackfill(previousSeason, { done: 12, total: 30, running: true }))
-  )
-  await vi.waitFor(() => expect(filledPercent('합성 시즌 10')).toBe(40))
-  expect(refreshButton('기록 받는 중 (18구간)').disabled).toBe(true)
-  expect(backfillRequests()).toEqual([backfillRequest(10)])
-})
+it.each([0, 12])(
+  '30구간 중 %i구간을 받은 시즌은 진행률만 보이고 수집 버튼은 보이지 않는다',
+  async (done) => {
+    serveActivity(respond(withBackfill(previousSeason, { done, total: 30, running: false })))
+    await renderSettled(10)
+    expect(currentSeasonName()).toBe('합성 시즌 10')
+    expect(filledPercent('합성 시즌 10')).toBe(done === 0 ? 0 : 40)
+    expect(container.textContent).not.toMatch(/기록 받기|이어 받기/)
+  }
+)
 
 it('받는 동안 시즌 활동을 다시 조회해 막대를 늘리고, 다 받으면 조회를 멈추고 그 시즌을 고를 수 있다', async () => {
   vi.useFakeTimers()
@@ -487,88 +438,15 @@ it('받는 동안 시즌 활동을 다시 조회해 막대를 늘리고, 다 받
   }
 })
 
-it('받기 요청 중 다른 시즌 조회를 시작해도 늦게 도착한 응답이 새 진행 상태를 되돌리지 않는다', async () => {
-  const stale = Promise.withResolvers<AdventureActivity>()
-  const started = Promise.withResolvers<ActivitySeason>()
-  const stopped = { done: 12, total: 30, running: false }
-  const running = { done: 18, total: 30, running: true }
-  serveActivity(
-    respond(withBackfill(previousSeason, stopped)),
-    respond(stale.promise),
-    respond(withBackfill(currentSeason, running))
-  )
-  serveBackfill(() => started.promise)
-  await renderSettled(10)
-  await act(async () => refreshButton('이어 받기 (18구간)').click())
-  await vi.waitFor(() => expect(backfillRequests()).toEqual([backfillRequest(10)]))
-  await render(11)
-  await vi.waitFor(() =>
-    expect(activityRequests()).toEqual([activityRequest(10), activityRequest(11)])
-  )
-
-  started.resolve(backfillSeason(withBackfill(previousSeason, running)))
-  await vi.waitFor(() => expect(heroBusy()).toBe('false'))
-  await act(async () => stale.resolve(withBackfill(currentSeason, stopped)))
-
-  expect(activityRequests()).toEqual([
-    activityRequest(10),
-    activityRequest(11),
-    activityRequest(11)
-  ])
-  expect(seasonButton('합성 시즌 10').getAttribute('aria-busy')).toBe('true')
-  expect(backfillRequests()).toEqual([backfillRequest(10)])
-  await render(10)
-  expect(refreshButton('기록 받는 중 (12구간)').disabled).toBe(true)
-})
-
-it('받다 멈춘 옛 시즌은 받은 만큼 채운 막대를 그대로 보이고, 다시 누르면 이어 받기를 요청하고 진행을 다시 조회한다', async () => {
-  vi.useFakeTimers()
-  try {
-    const onSeasonChange = vi.fn()
-    serveActivity(
-      respond(withBackfill(currentSeason, { done: 12, total: 30, running: false })),
-      respond(withBackfill(currentSeason, { done: 18, total: 30, running: true }))
-    )
-    serveBackfill(() =>
-      backfillSeason(withBackfill(currentSeason, { done: 12, total: 30, running: true }))
-    )
-    await renderSettled(10, onSeasonChange)
-    expect(filledPercent('합성 시즌 10')).toBe(40)
-    expect(seasonButton('합성 시즌 10').getAttribute('aria-busy')).toBeNull()
-
-    await act(async () => vi.advanceTimersByTimeAsync(30_000))
-    expect(activityRequests()).toHaveLength(1)
-
-    await act(async () => refreshButton('이어 받기 (18구간)').click())
-    await vi.waitFor(() =>
-      expect(seasonButton('합성 시즌 10').getAttribute('aria-busy')).toBe('true')
-    )
-    expect(backfillRequests()).toEqual([backfillRequest(10)])
-    expect(onSeasonChange).not.toHaveBeenCalled()
-
-    await act(async () => vi.advanceTimersByTimeAsync(3000))
-    await vi.waitFor(() => expect(filledPercent('합성 시즌 10')).toBe(60))
-    expect(activityRequests()).toHaveLength(2)
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
 it('받는 중에 받아 둔 다른 시즌으로 바꿔도 그 시즌 응답으로 진행 조회를 이어 간다', async () => {
   vi.useFakeTimers()
   try {
-    let backfill = { done: 12, total: 30, running: false }
+    let backfill = { done: 12, total: 30, running: true }
     serveActivity((season) =>
       withBackfill(season === 10 ? previousSeason : currentSeason, backfill)
     )
-    serveBackfill(() => {
-      backfill = { done: 12, total: 30, running: true }
-
-      return backfillSeason(withBackfill(currentSeason, backfill))
-    })
     await renderSettled(11)
     await renderSettled(10)
-    await act(async () => refreshButton('이어 받기 (18구간)').click())
     await vi.waitFor(() =>
       expect(seasonButton('합성 시즌 10').getAttribute('aria-busy')).toBe('true')
     )
@@ -588,18 +466,12 @@ it('받는 중에 받아 둔 다른 시즌으로 바꿔도 그 시즌 응답으�
 it('받기가 끝난 뒤 받아 둔 다른 시즌으로 돌아가도 완료된 막대를 유지한다', async () => {
   vi.useFakeTimers()
   try {
-    let backfill = { done: 12, total: 30, running: false }
+    let backfill = { done: 12, total: 30, running: true }
     serveActivity((season) =>
       withBackfill(season === 10 ? previousSeason : currentSeason, backfill)
     )
-    serveBackfill(() => {
-      backfill = { done: 12, total: 30, running: true }
-
-      return backfillSeason(withBackfill(currentSeason, backfill))
-    })
     await renderSettled(11)
     await renderSettled(10)
-    await act(async () => refreshButton('이어 받기 (18구간)').click())
     await vi.waitFor(() => expect(hasPrimeval('합성 시즌 10')).toBe(true))
 
     backfill = { done: 30, total: 30, running: false }
@@ -621,8 +493,8 @@ it('옛 시즌 둘을 받으며 시즌을 오가도 완료된 막대가 다시 �
   vi.useFakeTimers()
   try {
     const backfills = {
-      10: { done: 0, total: 30, running: false },
-      11: { done: 0, total: 30, running: false }
+      10: { done: 0, total: 30, running: true },
+      11: { done: 0, total: 30, running: true }
     }
     function activity(season: number | undefined): AdventureActivity {
       const selected = season === 10 ? previousSeason : currentSeason
@@ -631,16 +503,8 @@ it('옛 시즌 둘을 받으며 시즌을 오가도 완료된 막대가 다시 �
     }
 
     serveActivity(activity)
-    serveBackfill((id) => {
-      if (id === 10 || id === 11) {
-        backfills[id] = { ...backfills[id], running: true }
-      }
-
-      return activity(11).seasons.find((entry) => entry.id === id)!
-    })
     for (const id of [10, 11]) {
       await renderSettled(id)
-      await act(async () => refreshButton('기록 받기 (30구간)').click())
       await vi.waitFor(() =>
         expect(seasonButton(`합성 시즌 ${id}`).getAttribute('aria-busy')).toBe('true')
       )
@@ -668,7 +532,6 @@ it('옛 시즌 둘을 받으며 시즌을 오가도 완료된 막대가 다시 �
       expect(seasonButton(name).getAttribute('aria-busy')).toBeNull()
       expect(hasPrimeval(name)).toBe(false)
     }
-    expect(backfillRequests()).toEqual([backfillRequest(10), backfillRequest(11)])
   } finally {
     vi.useRealTimers()
   }

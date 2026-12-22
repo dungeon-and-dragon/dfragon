@@ -62,7 +62,7 @@ export const adventureActivitySchema = z.object({
 })
 
 export type AdventureActivity = z.infer<typeof adventureActivitySchema>
-export const activitySeasonSchema = adventureActivitySchema.shape.seasons.element
+const activitySeasonSchema = adventureActivitySchema.shape.seasons.element
 export type ActivitySeason = z.infer<typeof activitySeasonSchema>
 export type SeasonBackfill = NonNullable<ActivitySeason['backfill']>
 export type ActivitySummary = AdventureActivity['summary']
