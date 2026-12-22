@@ -1,7 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { createSecureContext } from 'node:tls'
-import { readDatabaseConfiguration, readSecretInput } from '@dfragon/database'
+import {
+  isDevelopmentDeployment,
+  readDatabaseConfiguration,
+  readSecretInput,
+  requireDevelopmentDatabase
+} from '@dfragon/database'
 import { parsePort } from '@dfragon/lib/port'
 
 const invalidConfiguration = 'Invalid API runtime configuration'
@@ -39,12 +44,16 @@ async function readLocalHttps(environment: NodeJS.ProcessEnv, port: number, apiO
 
 export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
   try {
+    const development = isDevelopmentDeployment(environment)
     const port = parsePort(environment.PORT)
     const apiKey = readSecretInput(environment.NEOPLE_API_KEY, environment.NEOPLE_API_KEY_FILE)
     if (apiKey === undefined) {
       throw new Error(invalidConfiguration)
     }
     const database = readDatabaseConfiguration(environment)
+    if (development) {
+      requireDevelopmentDatabase(database)
+    }
     const localHttps = await readLocalHttps(environment, port, environment.API_ORIGIN ?? '')
     const scoreLibraryPath = environment.SCORE_LIBRARY_FILE ?? null
     if (scoreLibraryPath !== null && !isAbsolute(scoreLibraryPath)) {
@@ -61,6 +70,7 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
       localHttps,
       apiKey,
       database,
+      development,
       scoreLibraryPath,
       skillRatesModuleDirectory
     }

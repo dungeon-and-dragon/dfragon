@@ -58,6 +58,7 @@
     "date-fns": "catalog:",
     "hono": "catalog:",
     "lru-cache": "catalog:",
+    "p-queue": "catalog:",
     "remeda": "catalog:",
     "zod": "catalog:"
   },
