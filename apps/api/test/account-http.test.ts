@@ -381,9 +381,14 @@ test('Discord OAuth, 동의, PostgreSQL 세션 갱신, 로그아웃, 탈퇴를 A
   })
   assert.equal(await database.account.count(), 1)
   assert.equal((await write('/auth/logout', 'POST', secondSession, undefined, 'null')).status, 403)
-  assert.equal((await write('/auth/logout', 'POST', secondSession)).status, 204)
-  assert.deepEqual(await (await read('/auth/session', secondSession)).json(), { account: null })
+  assert.equal((await write('/auth/logout', 'POST', secondSession)).status, 400)
   const accountToDelete = { accountId: id }
+  const loggedOut = await write('/auth/logout', 'POST', secondSession, accountToDelete)
+  assert.equal(loggedOut.status, 204)
+  assert.deepEqual(loggedOut.headers.getSetCookie(), [])
+  const afterLogout = await read('/auth/session', secondSession)
+  assert.deepEqual(await afterLogout.json(), { account: null })
+  assert.equal(readCookie(afterLogout, '__Host-dfragon-session', 0), '__Host-dfragon-session=')
   assert.equal(
     (await write('/auth/account/delete', 'POST', secondSession, accountToDelete)).status,
     401
@@ -397,6 +402,12 @@ test('Discord OAuth, 동의, PostgreSQL 세션 갱신, 로그아웃, 탈퇴를 A
     where: { discordUserId: secondDiscordId }
   })
   const otherAccountId = otherAccount.id.toString()
+  const staleLogout = await write('/auth/logout', 'POST', secondAccountSession, accountToDelete)
+  assert.equal(staleLogout.status, 401)
+  assert.equal((await staleLogout.json()).error.code, 'ACCOUNT_SESSION_REQUIRED')
+  assert.deepEqual(staleLogout.headers.getSetCookie(), [])
+  const currentAccount = await read('/auth/session', secondAccountSession)
+  assert.equal((await currentAccount.json()).account.id, otherAccountId)
   assert.equal(
     (await write('/auth/account/delete', 'POST', secondAccountSession, accountToDelete)).status,
     401
@@ -425,13 +436,14 @@ test('Discord OAuth, 동의, PostgreSQL 세션 갱신, 로그아웃, 탈퇴를 A
     403
   )
   assert.equal(await database.accountSession.count(), 2)
-  assert.equal(
-    (await write('/auth/account/delete', 'POST', thirdSession, accountToDelete)).status,
-    204
-  )
+  const withdrew = await write('/auth/account/delete', 'POST', thirdSession, accountToDelete)
+  assert.equal(withdrew.status, 204)
+  assert.deepEqual(withdrew.headers.getSetCookie(), [])
   assert.equal(await database.account.count(), 0)
   assert.equal(await database.accountSession.count(), 0)
-  assert.deepEqual(await (await read('/auth/session', anotherDevice)).json(), { account: null })
+  const afterWithdrawal = await read('/auth/session', anotherDevice)
+  assert.deepEqual(await afterWithdrawal.json(), { account: null })
+  assert.equal(readCookie(afterWithdrawal, '__Host-dfragon-session', 0), '__Host-dfragon-session=')
   assert.ok(logs.some((line) => line.includes('/auth/discord/callback')))
   for (const line of logs) {
     assert.ok(!line.includes(syntheticDiscordCode))

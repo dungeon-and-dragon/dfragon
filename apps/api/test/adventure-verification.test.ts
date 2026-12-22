@@ -250,6 +250,7 @@ async function startApi(
 
 async function challengeOf(response: Response): Promise<ChallengePayload> {
   assert.equal(response.status, 200)
+  assert.deepEqual(response.headers.getSetCookie(), [])
   const body = await response.json()
   assert.equal(typeof body.challenge.id, 'string')
 
@@ -309,16 +310,24 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
     ),
     'ACCOUNT_SESSION_REQUIRED'
   )
-  assert.equal(
-    await failureCode(
-      await request(
-        verificationPath,
-        { adventureName: group.name, accountId: first.id.toString() },
-        visitor
-      ),
-      401
-    ),
-    'ACCOUNT_SESSION_REQUIRED'
+  const visitorSession = await client.accountSession.findFirstOrThrow({
+    where: { accountId: visitor.id }
+  })
+  timestamp += 1_000
+  const mismatchedStart = await request(
+    verificationPath,
+    { adventureName: group.name, accountId: first.id.toString() },
+    visitor
+  )
+  assert.equal(await failureCode(mismatchedStart, 401), 'ACCOUNT_SESSION_REQUIRED')
+  assert.deepEqual(mismatchedStart.headers.getSetCookie(), [])
+  assert.deepEqual(
+    (
+      await client.accountSession.findUniqueOrThrow({
+        where: { tokenHash: visitorSession.tokenHash }
+      })
+    ).expiresAt,
+    visitorSession.expiresAt
   )
   assert.equal(externalCalls.length, 0)
 
@@ -370,6 +379,21 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
   }
 
   const beforeChecks = externalCalls.length
+  const mismatchedConfirm = await request(
+    `${verificationPath}/${challenge.id}/confirm`,
+    { characterName: target.characterName, accountId: first.id.toString() },
+    visitor
+  )
+  assert.equal(await failureCode(mismatchedConfirm, 401), 'ACCOUNT_SESSION_REQUIRED')
+  assert.deepEqual(mismatchedConfirm.headers.getSetCookie(), [])
+  assert.deepEqual(
+    (
+      await client.accountSession.findUniqueOrThrow({
+        where: { tokenHash: visitorSession.tokenHash }
+      })
+    ).expiresAt,
+    visitorSession.expiresAt
+  )
   assert.equal(
     await failureCode(await confirm(second, challenge.id, target.characterName), 404),
     'VERIFICATION_REQUEST_NOT_FOUND'
@@ -421,6 +445,7 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
   const success = await confirm(first, challenge.id, target.characterName)
   assert.equal(success.status, 200)
   assert.equal(success.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(success.headers.getSetCookie(), [])
   assert.deepEqual(await success.json(), {
     adventureId: group.id.toString(),
     adventureName: group.name

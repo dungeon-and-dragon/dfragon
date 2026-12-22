@@ -24,8 +24,11 @@ export function ownedAdventureOptions(
       webOrigin: origin,
       discord: { authorizeUrl: () => assert.fail('Discord 요청'), fetchProfile: unused },
       repository: {
-        refreshSession: async (hash) => {
-          if (hash === tokenHash) {
+        refreshSession: async (hash, _now, _expiresAt, expectedId) => {
+          if (
+            hash === tokenHash &&
+            (expectedId === undefined || expectedId === ownedAccountId.toString())
+          ) {
             return {
               id: ownedAccountId,
               username: 'fixture',
@@ -79,7 +82,11 @@ export function ownedAdventureOptions(
 }
 
 export function ownedFetch(url: URL, { method = 'GET' }: RequestInit = {}) {
-  const headers = new Headers({ Cookie: `__Host-dfragon-session=${token}`, Origin: origin })
+  const headers = new Headers({
+    Cookie: `__Host-dfragon-session=${token}`,
+    Origin: origin,
+    'X-DFragon-Account-Id': ownedAccountId.toString()
+  })
   if (method === 'POST') {
     headers.set('Content-Type', 'application/json')
 

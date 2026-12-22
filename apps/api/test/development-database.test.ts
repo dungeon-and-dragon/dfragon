@@ -223,7 +223,8 @@ test('개발 환경 Prisma CLI와 API는 실제 DB 계정을 검증하고 migrat
     const headers = {
       Cookie: `__Host-dfragon-session=${token}`,
       Origin: webOrigin,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'X-DFragon-Account-Id': account.id.toString()
     }
     const body =
       method === 'POST' ? JSON.stringify({ accountId: account.id.toString() }) : undefined
