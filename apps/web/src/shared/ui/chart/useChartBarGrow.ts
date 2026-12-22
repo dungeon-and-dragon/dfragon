@@ -60,11 +60,12 @@ export function useChartBarGrow(chartRef: RefObject<HTMLElement | null>, grow: B
       const at = index * stagger
       const mark = item.querySelector<HTMLElement>('[data-chart-mark]')
       if (mark != null) {
+        const finalSize = mark.dataset.chartGrowTo ?? getComputedStyle(mark)[grow.property]
         timeline.fromTo(
           mark,
           { [grow.property]: 0 },
           {
-            [grow.property]: getComputedStyle(mark)[grow.property],
+            [grow.property]: finalSize,
             duration: grow.seconds,
             ease: GROW_EASE,
             clearProps: grow.property

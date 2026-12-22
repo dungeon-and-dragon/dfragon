@@ -41,6 +41,8 @@ const ROW_COLUMNS_CLASS =
 const DETAIL_ROW_COLUMNS_CLASS =
   'grid-cols-[min(calc(var(--bar-name-width,120px)_-_8px),40%)_minmax(0,1fr)_var(--bar-value-width,80px)]'
 const NO_BAR_NARROW_COLUMNS_CLASS = 'max-md:grid-cols-[minmax(0,1fr)_var(--bar-value-width,80px)]'
+const SUBGRID_COLUMNS_CLASS = 'grid grid-cols-[fit-content(40%)_minmax(0,1fr)_max-content] gap-x-3'
+const SUBGRID_ROW_CLASS = 'col-span-full grid-cols-subgrid'
 const LINK_COLUMN_CLASS = 'grid-cols-[minmax(0,1fr)_16px]'
 // 하위 막대는 펼침 단추 아래 세로 선 오른쪽으로 들여 쓰고, 이름 칸을 이만큼만 줄여 막대가 부모 막대보다 조금 안쪽에서 시작한다.
 // DETAIL_ROW_COLUMNS_CLASS의 8px과 같은 값이다.
@@ -84,12 +86,14 @@ export function RowBars({
   tone = 'count',
   max = Math.max(0, ...bars.map(({ value }) => value)),
   formatValue,
+  subgrid = false,
   barFromMd = false
 }: {
   bars: readonly Bar[]
   tone?: BarTone
   max?: number
   formatValue?: (value: number) => string
+  subgrid?: boolean
   // true면 900px 미만에서 가운데 막대를 숨기고 이름과 값만 둔다.
   barFromMd?: boolean
 }): React.JSX.Element {
@@ -101,8 +105,9 @@ export function RowBars({
   const hasShare = bars.some(({ share }) => share != null)
   const linked = bars.some(({ link }) => link != null)
   const toggleSlot = bars.some(({ details }) => details != null)
+  const hasSharedColumns = subgrid && !linked && !toggleSlot && !barFromMd
   const shownBar = bars.find(({ key }) => key === hover.key)
-  useRowBarFit(listRef, DETAIL_NAME_SHRINK, bars)
+  useRowBarFit(hasSharedColumns ? null : listRef, DETAIL_NAME_SHRINK, bars)
   useChartBarGrow(listRef, ROW_BAR_GROW)
   useChartTooltipSlide({
     chartRef: listRef,
@@ -143,7 +148,11 @@ export function RowBars({
 
   return (
     <div className="relative">
-      <ul ref={listRef} {...areaProps} className="m-0 list-none p-4">
+      <ul
+        ref={listRef}
+        {...areaProps}
+        className={`m-0 list-none p-4 ${hasSharedColumns ? SUBGRID_COLUMNS_CLASS : ''}`}
+      >
         {bars.map((bar) => {
           const open = !collapsed.has(bar.key)
           const rowColumns = columnsOf(false)
@@ -152,6 +161,7 @@ export function RowBars({
             tone,
             formatValue: formatValue ?? formatInteger,
             countUp: formatValue === undefined,
+            subgrid: hasSharedColumns,
             linked,
             toggleSlot
           }
@@ -213,6 +223,7 @@ type RowLayout = Readonly<{
   tone: BarTone
   formatValue: (value: number) => string
   countUp: boolean
+  subgrid: boolean
   linked: boolean
   toggleSlot: boolean
   small?: boolean
@@ -236,6 +247,7 @@ function BarRow({
     tone,
     formatValue,
     countUp,
+    subgrid,
     linked,
     toggleSlot,
     small = false,
@@ -260,6 +272,10 @@ function BarRow({
   const detailsId = useId()
   const fame = tone === 'fame'
   const fill = base ? 'bg-chart-base' : TONE_FILL[tone]
+  // 진입 모션 도중 값이 바뀌면 이전 tween이 쓰는 요소를 새 요소로 교체한다.
+  const barWidth = `${percent}%`
+  const formattedValue = formatValue(value)
+  const overlayCount = subgrid && countUp
 
   function handleMouseEnter(): void {
     onHover(key)
@@ -273,31 +289,47 @@ function BarRow({
     return register(key, element)
   }
 
-  const rowClass = `grid items-center gap-x-3 ${columns} ${small ? 'h-[24px] text-xs' : 'h-[28px] text-sm'}`
+  const rowClass = `grid items-center gap-x-3 ${subgrid ? SUBGRID_ROW_CLASS : columns} ${small ? 'h-[24px] text-xs' : 'h-[28px] text-sm'}`
   const cells = (
     <>
       <span
         data-chart-name={small ? 'detail' : ''}
-        className={`truncate ${small || base ? 'text-fg-muted' : ''}`}
+        className={`truncate ${subgrid ? 'min-w-0' : ''} ${small || base ? 'text-fg-muted' : ''}`}
       >
         {label ?? name}
       </span>
       <span className={`${RAIL_CLASS} ${railHeightOf(small)}${barFromMd ? ' max-md:hidden' : ''}`}>
         <span
+          key={subgrid ? barWidth : undefined}
           ref={markRef}
           data-chart-mark=""
+          data-chart-grow-to={subgrid ? barWidth : undefined}
           className="absolute top-0 left-0 block h-full w-(--bar-width) min-w-[2px]"
-          style={{ '--bar-width': `${percent}%` }}
+          style={{ '--bar-width': barWidth }}
         >
           <span className={`${BODY_CLASS} ${fill} ${dimmed ? 'opacity-30' : ''}`} />
         </span>
       </span>
       <span
         data-chart-value=""
-        data-chart-count={countUp ? value : undefined}
-        className={`text-right num ${fame ? 'text-game-fame' : ''} ${small ? 'text-fg-muted' : ''}`}
+        data-chart-count={countUp && !overlayCount ? value : undefined}
+        className={`text-right num ${overlayCount ? 'relative' : ''} ${fame ? 'text-game-fame' : ''} ${small ? 'text-fg-muted' : ''}`}
       >
-        {formatValue(value)}
+        {overlayCount ? (
+          <>
+            <span className="opacity-0 select-none">{formattedValue}</span>
+            <span
+              key={value}
+              aria-hidden="true"
+              data-chart-count={value}
+              className="absolute inset-0"
+            >
+              {formattedValue}
+            </span>
+          </>
+        ) : (
+          formattedValue
+        )}
       </span>
     </>
   )

@@ -419,7 +419,7 @@ export function DetailStats({
       <div className={clearClasses.row}>
         {ratios.length > 0 && (
           <Panel name="배율별 클리어">
-            <RowBars bars={ratios} />
+            <RowBars bars={ratios} subgrid />
           </Panel>
         )}
       </div>
