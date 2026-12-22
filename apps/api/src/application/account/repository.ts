@@ -28,7 +28,12 @@ export interface AccountRepository {
   findPendingSignup(tokenHash: string, now: Date): Promise<PendingSignup | null>
   cancelSignup(tokenHash: string, now: Date): Promise<string | null>
   completeSignup(tokenHash: string, now: Date, session: AccountSession): Promise<string | null>
-  refreshSession(tokenHash: string, now: Date, expiresAt: Date): Promise<Account | null>
-  revokeSession(tokenHash: string): Promise<void>
+  refreshSession(
+    tokenHash: string,
+    now: Date,
+    expiresAt: Date,
+    expectedAccountId?: string
+  ): Promise<Account | null>
+  revokeSession(tokenHash: string, accountId: string, now: Date): Promise<boolean>
   deleteAccount(tokenHash: string, accountId: string, now: Date): Promise<boolean>
 }

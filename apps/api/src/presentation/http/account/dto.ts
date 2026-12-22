@@ -12,7 +12,7 @@ export const consentInput = signupInput.extend({
   privacyAcknowledged: z.literal(true)
 })
 
-export const deleteAccountInput = z.object({ accountId: z.string().regex(accountId) })
+export const accountRequestInput = z.object({ accountId: z.string().regex(accountId) })
 
 function isInvalidReturnCharacter(character: string) {
   const code = character.charCodeAt(0)

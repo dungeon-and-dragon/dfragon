@@ -101,15 +101,17 @@ export class AccountService {
     return returnTo
   }
 
-  async authenticate(token: string) {
+  async authenticate(token: string, expectedAccountId?: string) {
     const now = this.now()
     const { tokenHash, expiresAt } = this.session(token, now)
 
-    return this.repository.refreshSession(tokenHash, now, expiresAt)
+    return this.repository.refreshSession(tokenHash, now, expiresAt, expectedAccountId)
   }
 
-  async logout(token: string) {
-    await this.repository.revokeSession(this.tokens.hash(token))
+  async logout(token: string, accountId: string) {
+    if (!(await this.repository.revokeSession(this.tokens.hash(token), accountId, this.now()))) {
+      throw new AccountFailure('unauthenticated')
+    }
   }
 
   async deleteAccount(token: string, accountId: string) {

@@ -54,7 +54,8 @@ export async function openContainerAdventureOwner(client, adventureId) {
       const headers = {
         Cookie: `__Host-dfragon-session=${token}`,
         Origin: origin,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'X-DFragon-Account-Id': account.id.toString()
       }
       const body =
         method === 'POST' ? JSON.stringify({ accountId: account.id.toString() }) : undefined

@@ -10,13 +10,12 @@ import { AccountFailure } from '#domain/account/index.js'
 import {
   SESSION_COOKIE,
   accountCookieOptions,
-  authenticateAccount,
   readAccountCookie,
   writeAccountCookie
 } from '#presentation/http/account-session.js'
 import {
   consentInput,
-  deleteAccountInput,
+  accountRequestInput,
   readDiscordCallback,
   readReturnTo,
   signupInput,
@@ -138,10 +137,17 @@ export class AccountController {
     })
 
     routes.get('/session', async (c) => {
-      const account = await authenticateAccount(c, this.service)
-      if (account === null) {
+      const token = readAccountCookie(c, SESSION_COOKIE)
+      if (token === undefined) {
         return c.json({ account: null })
       }
+      const account = await this.service.authenticate(token)
+      if (account === null) {
+        deleteCookie(c, SESSION_COOKIE, accountCookieOptions)
+
+        return c.json({ account: null })
+      }
+      writeAccountCookie(c, SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS)
       const accountResponse = toAccountResponse(account)
 
       return c.json({ account: accountResponse })
@@ -149,10 +155,16 @@ export class AccountController {
 
     routes.post('/logout', async (c) => {
       const token = readAccountCookie(c, SESSION_COOKIE)
-      if (token !== undefined) {
-        await this.service.logout(token)
+      if (token === undefined) {
+        throw new AccountFailure('unauthenticated')
       }
-      deleteCookie(c, SESSION_COOKIE, accountCookieOptions)
+      const input = accountRequestInput.safeParse(await c.req.json().catch(() => null))
+      if (!input.success) {
+        recordAccessLogErrorCode(c, 'INVALID_ACCOUNT_REQUEST')
+
+        return c.json({ error: { code: 'INVALID_ACCOUNT_REQUEST' } }, 400)
+      }
+      await this.service.logout(token, input.data.accountId)
 
       return c.body(null, 204)
     })
@@ -162,16 +174,13 @@ export class AccountController {
       if (token === undefined) {
         throw new AccountFailure('unauthenticated')
       }
-      const input = deleteAccountInput.safeParse(await c.req.json().catch(() => null))
+      const input = accountRequestInput.safeParse(await c.req.json().catch(() => null))
       if (!input.success) {
         recordAccessLogErrorCode(c, 'INVALID_ACCOUNT_REQUEST')
 
         return c.json({ error: { code: 'INVALID_ACCOUNT_REQUEST' } }, 400)
       }
       await this.service.deleteAccount(token, input.data.accountId)
-      deleteCookie(c, SESSION_COOKIE, accountCookieOptions)
-      deleteCookie(c, SIGNUP_COOKIE, accountCookieOptions)
-      deleteCookie(c, OAUTH_COOKIE, accountCookieOptions)
 
       return c.body(null, 204)
     })

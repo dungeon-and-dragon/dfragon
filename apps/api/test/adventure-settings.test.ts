@@ -166,7 +166,8 @@ async function startApi(
     path: string,
     browser?: BrowserAccount,
     body?: Record<string, unknown>,
-    requestOrigin = webOrigin
+    requestOrigin = webOrigin,
+    getAccountId: string | null | undefined = browser?.id.toString()
   ) => {
     const headers = new Headers()
     if (browser !== undefined) {
@@ -182,6 +183,10 @@ async function startApi(
         headers,
         body: JSON.stringify({ accountId: browser?.id.toString(), ...body })
       })
+    }
+
+    if (path.startsWith(accountPath) && getAccountId != null) {
+      headers.set('X-DFragon-Account-Id', getAccountId)
     }
 
     return fetch(api + path, { headers })
@@ -217,6 +222,32 @@ test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개�
   const legacyPath = `/adventures/${encodeURIComponent(name)}`
   const publicPath = `/public/adventures/${id}/characters`
   assert.equal((await request(accountPath)).status, 401)
+  const beforeStaleGet = await client.accountSession.findFirstOrThrow({
+    where: { accountId: first.id }
+  })
+  for (const path of [
+    accountPath,
+    ...[
+      'characters',
+      'weekly',
+      'equipment',
+      'timeline',
+      'activity',
+      'activity/seasons/10/days',
+      'refresh'
+    ].map((route) => `${ownedPath}/${route}`)
+  ]) {
+    for (const expectedId of [second.id.toString(), null]) {
+      const rejected = await request(path, first, undefined, webOrigin, expectedId)
+      assert.equal(rejected.status, 401, path)
+      assert.equal((await rejected.json()).error.code, 'ACCOUNT_SESSION_REQUIRED')
+      assert.deepEqual(rejected.headers.getSetCookie(), [])
+    }
+  }
+  const afterStaleGet = await client.accountSession.findUniqueOrThrow({
+    where: { tokenHash: beforeStaleGet.tokenHash }
+  })
+  assert.deepEqual(afterStaleGet.expiresAt, beforeStaleGet.expiresAt)
   assert.equal((await request(`${ownedPath}/weekly`, second)).status, 404)
   assert.equal(
     (await request(`${ownedPath}/refresh`, first, {}, 'https://other.example')).status,
@@ -255,6 +286,7 @@ test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개�
   assert.equal((await request(`${accountPath}/order`, first, { adventureIds: [id] })).status, 204)
   const list = await request(accountPath, first)
   assert.equal(list.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(list.headers.getSetCookie(), [])
   assert.deepEqual(await list.json(), {
     adventures: [{ adventureId: id, adventureName: name, needsVerification: false, ...settings }]
   })
