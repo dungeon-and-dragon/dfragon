@@ -149,20 +149,33 @@ function nameOf(seat: HTMLTableRowElement): string | undefined {
   return seat.querySelector<HTMLInputElement>('input[aria-label$="번 캐릭터 이름"]')?.value
 }
 
-function globalMenu(): [string | null, string | null][] {
-  return [...container.querySelectorAll('nav[aria-label="전역 메뉴"] a')].map((link) => [
-    link.textContent,
-    link.getAttribute('aria-current')
-  ])
+function siteMenu(): HTMLElement {
+  return container.querySelector<HTMLElement>('aside nav[aria-label="사이트 메뉴"]')!
 }
 
-function expectNoStatsLinks(): void {
-  const paths = [...container.querySelectorAll<HTMLAnchorElement>('a[href]')].map(
-    (link) => link.pathname
-  )
-  expect(paths).not.toContain('/stats')
+function currentMenu(): string | null {
+  const desktop = [...siteMenu().querySelectorAll('a[aria-current="page"]')]
+  const mobile = [...container.querySelectorAll('dialog nav a[aria-current="page"]')]
+  expect(desktop.length).toBeLessThanOrEqual(1)
+  expect(mobile.map((item) => item.textContent)).toEqual(desktop.map((item) => item.textContent))
+
+  const [current] = desktop
+  if (current === undefined) {
+    return null
+  }
+
+  return current.textContent
+}
+
+function expectRestrictedStatsLinksToStayHidden(): void {
+  const menuLinks = [...siteMenu().querySelectorAll<HTMLAnchorElement>('a[href]')]
+  expect(menuLinks.map((link) => link.pathname)).toContain('/stats')
+  const links = [...container.querySelectorAll<HTMLAnchorElement>('a[href]')]
+  const paths = links.map((link) => link.pathname)
+
   expect(paths).not.toContain('/stats/jobs')
   expect(paths).not.toContain('/stats/skills-before-after')
+  expect(paths).not.toContain('/clears')
   expect(container.querySelector('nav[aria-label="통계 종류"]')).toBeNull()
 }
 
@@ -186,18 +199,8 @@ function homeLink(): HTMLAnchorElement {
   )!
 }
 
-function labTabs(): [string | null, string | null, string | null][] {
-  return [...container.querySelectorAll('nav[aria-label="실험실 종류"] a')].map((link) => [
-    link.textContent,
-    link.getAttribute('href'),
-    link.getAttribute('aria-current')
-  ])
-}
-
 async function openLabMultisearch(): Promise<void> {
-  const link = [
-    ...container.querySelectorAll<HTMLAnchorElement>('nav[aria-label="실험실 종류"] a')
-  ].find((tab) => tab.textContent === '멀티서치')!
+  const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/lab/multisearch"]')!
 
   await act(async () => link.click())
   await waitForPath('/lab/multisearch')
@@ -273,11 +276,11 @@ afterEach(async () => {
   localStorage.clear()
 })
 
-it('브라우저 host만으로 전역 바의 오늘 등급과 파티 표의 네 자리 행을 그린다', async () => {
+it('브라우저 host만으로 사이트 메뉴의 오늘 등급과 파티 표의 네 자리 행을 그린다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() =>
-    expect(container.querySelector('header [role="img"]')?.getAttribute('aria-label')).toBe(
+    expect(container.querySelector('aside header [role="img"]')?.getAttribute('aria-label')).toBe(
       '오늘 등급 85퍼센트, 언커먼'
     )
   )
@@ -310,58 +313,36 @@ it('통계 화면의 표본 정보를 화면 밖 빌드 commit 위에 둔다', a
       )
     ).toBe(true)
   )
-  expectNoStatsLinks()
+  expectRestrictedStatsLinksToStayHidden()
 })
 
-it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, 실험실을 지금 항목으로 둔 전역 메뉴, 검색창, 오늘 등급을 두고 화면 상자에 멀티서치를 고른 실험실 탭과 게임 바, 표를 둔다', async () => {
+it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
-  const header = container.querySelector('header')!
+  const header = container.querySelector('aside header')!
   const brand = header.querySelector('a[aria-label="DFragon 첫 화면"]')!
   const grade = header.querySelector('[role="img"]')!
   expect(brand.getAttribute('href')).toBe('/')
   expect(brand.textContent).toBe('DFragon')
-  expect(brand.querySelector('img')).toBeNull()
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', null],
-    ['장비 시뮬레이터', null],
-    ['실험실', 'page']
-  ])
+  expect(brand.querySelector('img, svg')).toBeNull()
   expect(brand.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
-  const buttons = [...header.querySelectorAll('button')]
-  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['검색 대상', '검색'])
-  expect(buttons[1].compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  expect(currentMenu()).toBe('멀티서치')
+  expect(siteMenu().querySelector('summary[data-current]')?.textContent).toBe('캐릭터')
 
   const main = container.querySelector('main')!
-  expect(labTabs()).toEqual([
-    ['마법부여', '/lab/enchants', null],
-    ['멀티서치', '/lab/multisearch', 'page'],
-    ['숨은 에소찾기', '/lab/epic-souls', null],
-    ['마부 현황', '/lab/auction-orbs', null]
-  ])
-  const labNav = main.querySelector('nav[aria-label="실험실 종류"]')!
+  expect(main.querySelector('nav[aria-label="실험실 종류"]')).toBeNull()
   const tabs = main.querySelector('[role="tablist"][aria-label="화면"]')!
   const boardTitle = main.querySelector('h1')!
-  expect(labNav.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(boardTitle.textContent).toBe('파티')
   expect(tabs.compareDocumentPosition(boardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(seats()).toHaveLength(4)
 })
 
-it('메인 화면은 전역 바에 검색창과 현재 메뉴 항목 없이, 화면 상자에 큰 검색창과 소울 결정 가격 제목만 둔다', async () => {
+it('홈을 지금 메뉴로 표시하고 화면 상자에 큰 검색창과 소울 결정 가격을 둔다', async () => {
   window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
-  const header = container.querySelector('header')!
-  expect(header.querySelector('form[role="search"]')).toBeNull()
-  expect(header.querySelectorAll('button')).toHaveLength(0)
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', null],
-    ['장비 시뮬레이터', null],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBe('홈')
 
   const main = container.querySelector('main')!
   expect(
@@ -384,12 +365,7 @@ it('없는 주소는 전역 바 아래에 열려던 주소, 안내, 첫 화면 �
   expect(main.querySelector('h1')?.textContent).toBe('없는 주소입니다.')
   expect(main.querySelector('p')?.textContent).toBe(`${window.location.host}/guide?from=1`)
   expect(homeLink().getAttribute('href')).toBe('/')
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', null],
-    ['장비 시뮬레이터', null],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBeNull()
   expect(container.querySelector('[role="tablist"]')).toBeNull()
   expect(container.querySelector('button[aria-label^="화면 공유"]')).toBeNull()
   expect(seats()).toHaveLength(0)
@@ -414,12 +390,7 @@ it.each([
   const heading = article.querySelector('h1')!
   expect(heading.textContent).toBe(title)
   expect(article.getAttribute('aria-labelledby')).toBe(heading.id)
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', null],
-    ['장비 시뮬레이터', null],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBeNull()
 })
 
 it('화면 상자 아래 푸터에 Neople 로고 링크, 두 약관 화면 링크, 카카오톡 링크를 두고 지금 화면 표시는 하지 않는다', async () => {
@@ -429,6 +400,8 @@ it('화면 상자 아래 푸터에 Neople 로고 링크, 두 약관 화면 링�
   const footer = container.querySelector('footer[aria-label="사이트 정보"]')!
   const neopleLink = footer.querySelector('a')!
   expect(main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  expect(container.querySelectorAll('footer[aria-label="사이트 정보"]')).toHaveLength(1)
+  expect(footer.closest('.site-workspace')).toBeNull()
   expect(neopleLink.getAttribute('target')).toBe('_blank')
   expect(
     [...neopleLink.querySelectorAll('img')].map((logo) => [
@@ -523,7 +496,7 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   ).toEqual(['', ''])
 })
 
-it('직업 필터가 붙은 검색 주소에서도 전역 메뉴의 검색을 지금 화면으로 표시한다', async () => {
+it('직업 필터가 붙은 검색 주소에서도 사이트 메뉴에서 조건 검색을 지금 화면으로 표시한다', async () => {
   server.use(
     http.get(`${SITE_API_URL}/stats/sets`, failure),
     http.get(`${SITE_API_URL}/stats/items`, failure)
@@ -531,12 +504,7 @@ it('직업 필터가 붙은 검색 주소에서도 전역 메뉴의 검색을 �
   window.history.replaceState(null, '', `/find?jobId=${RANKING_JOBS[0]!.jobId}`)
   await act(async () => root.render(<WebApp host={host} />))
 
-  expect(globalMenu()).toEqual([
-    ['검색', 'page'],
-    ['모험단', null],
-    ['장비 시뮬레이터', null],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBe('조건 검색')
 })
 
 const DETAIL_PATH = '/c/prey/buffer-1'
@@ -581,12 +549,7 @@ it('캐릭터 주소를 직접 열면 주소의 tab으로 요약과 탭을 그�
   expect(selectedTab()).toBe('스킬')
   // 브라우저에서는 loader가 상세를 기다리지 않으므로, 받은 뒤에 제목이 캐릭터 이름으로 바뀐다.
   await vi.waitFor(() => expect(document.title).toBe('하늘 - DFragon'))
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', null],
-    ['장비 시뮬레이터', null],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBe('캐릭터 검색')
 
   const statusTab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
     (tab) => tab.textContent === '스탯'
@@ -599,7 +562,7 @@ it('캐릭터 주소를 직접 열면 주소의 tab으로 요약과 탭을 그�
   expect(detailRequests()).toBe(1)
 })
 
-it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시뮬레이터 화면만 그리고 전역 메뉴의 장비 시뮬레이터를 지금 항목으로 둔다', async () => {
+it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시뮬레이터 화면만 그리고 사이트 메뉴에서 장비 시뮬레이터를 지금 항목으로 둔다', async () => {
   serveDetail()
   server.use(
     http.post(`${DETAIL_URL}/simulation`, () =>
@@ -617,12 +580,7 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시�
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   expect(container.querySelector('section[aria-label="캐릭터 요약"]')).toBeNull()
   expect(container.querySelector('[role="tablist"]')).toBeNull()
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', null],
-    ['장비 시뮬레이터', 'page'],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBe('장비 시뮬레이터')
 })
 
 it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', async () => {
@@ -643,7 +601,7 @@ it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', as
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
 
-it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸고, 전역 메뉴의 실험실을 지금 항목으로 둔다', async () => {
+it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸고, 사이트 메뉴에서 마법부여를 지금 항목으로 둔다', async () => {
   server.use(labItemsHandlers.items)
   window.history.replaceState(null, '', '/lab')
   const historyLength = window.history.length
@@ -651,45 +609,34 @@ it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸
 
   await waitForPath('/lab/enchants')
   expect(window.history.length).toBe(historyLength)
-  expect(document.title).toBe('실험실 마법부여 - DFragon')
+  expect(document.title).toBe('마법부여 - DFragon')
   await vi.waitFor(() => expect(container.querySelector('main table')).not.toBeNull())
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', null],
-    ['장비 시뮬레이터', null],
-    ['실험실', 'page']
-  ])
+  expect(currentMenu()).toBe('마법부여')
 })
 
-it('숨은 에소찾기 주소는 실험실 탭에서 그 탭을 고르고 제목을 실험실 숨은 에소찾기로 둔다', async () => {
+it('숨은 에소찾기 주소는 장비 분류에서 현재 메뉴가 되고 제목은 숨은 에소찾기다', async () => {
   window.history.replaceState(null, '', '/lab/epic-souls')
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() => expect(document.title).toBe('실험실 숨은 에소찾기 - DFragon'))
-  expect(labTabs()).toEqual([
-    ['마법부여', '/lab/enchants', null],
-    ['멀티서치', '/lab/multisearch', null],
-    ['숨은 에소찾기', '/lab/epic-souls', 'page'],
-    ['마부 현황', '/lab/auction-orbs', null]
-  ])
+  await vi.waitFor(() => expect(document.title).toBe('숨은 에소찾기 - DFragon'))
+  expect(currentMenu()).toBe('숨은 에소찾기')
+  expect(siteMenu().querySelector('summary[data-current]')?.textContent).toBe('장비')
   expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
 })
 
-it('마부 현황 탭을 누르면 기존 보주 주소에서 모험단 검색 화면을 열고 탭을 선택한다', async () => {
+it('사이트 메뉴의 마부 현황으로 기존 주소에서 모험단 검색 화면을 연다', async () => {
   server.use(http.get(`${SITE_API_URL}/lab/auction-orbs`, () => HttpResponse.json({ orbs: [] })))
   window.history.replaceState(null, '', '/lab/epic-souls')
   await act(async () => root.render(<WebApp host={host} />))
-  await vi.waitFor(() => expect(labTabs()).toContainEqual(['마부 현황', '/lab/auction-orbs', null]))
-  const link = container.querySelector<HTMLAnchorElement>(
-    'nav[aria-label="실험실 종류"] a[href="/lab/auction-orbs"]'
-  )!
+  const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/lab/auction-orbs"]')!
   await act(async () => link.click())
   await waitForPath('/lab/auction-orbs')
-  await vi.waitFor(() => expect(document.title).toBe('실험실 마부 현황 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('마부 현황 - DFragon'))
   expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
-  expect(labTabs().filter(([, , current]) => current === 'page')).toEqual([
-    ['마부 현황', '/lab/auction-orbs', 'page']
-  ])
+  expect(currentMenu()).toBe('마부 현황')
+  await act(async () => window.history.back())
+  await waitForPath('/lab/epic-souls')
+  expect(currentMenu()).toBe('숨은 에소찾기')
 })
 
 it('옛 멀티서치 주소는 기록을 늘리지 않고 실험실 멀티서치 주소로 바꾼다', async () => {
@@ -699,7 +646,7 @@ it('옛 멀티서치 주소는 기록을 늘리지 않고 실험실 멀티서치
 
   await waitForPath('/lab/multisearch')
   expect(window.history.length).toBe(historyLength)
-  expect(document.title).toBe('실험실 멀티서치 - DFragon')
+  expect(document.title).toBe('멀티서치 - DFragon')
   await vi.waitFor(() => expect(seats()).toHaveLength(4))
 })
 
@@ -768,12 +715,7 @@ it('한글 모험단 이름의 주소를 직접 열면 저장한 모험단과 �
   expect(container.querySelector<HTMLInputElement>('main input[aria-label="모험단"]')?.value).toBe(
     '동네커피'
   )
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', 'page'],
-    ['장비 시뮬레이터', null],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBe('모험단')
   expect(adventureRequests()).toEqual([
     `${SITE_API_URL}/adventures/${encodedName}/activity`,
     `${SITE_API_URL}/adventures/${encodedName}/weekly`
@@ -1019,7 +961,7 @@ it('클리어 집계 주소를 직접 열면 통계 탭 없이 마감 주의 아
     ])
     expect(container.querySelector('h1')?.parentElement?.textContent).toContain('아카이브')
   })
-  expectNoStatsLinks()
+  expectRestrictedStatsLinksToStayHidden()
   expect(window.location.pathname).toBe('/clears')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
@@ -1393,15 +1335,11 @@ function searchRequests(): URL[] {
   return requestedPaths('/characters')
 }
 
-function searchBox(): HTMLFormElement {
-  return container.querySelector<HTMLFormElement>('header form[role="search"]')!
-}
-
 function homeSearchBox(): HTMLFormElement {
   return container.querySelector<HTMLFormElement>('main form[role="search"]')!
 }
 
-async function chooseScope(label: string, box = searchBox()): Promise<void> {
+async function chooseScope(label: string, box = homeSearchBox()): Promise<void> {
   await act(async () =>
     box.querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
   )
@@ -1411,7 +1349,7 @@ async function chooseScope(label: string, box = searchBox()): Promise<void> {
   await act(async () => option.click())
 }
 
-async function searchName(name: string, box = searchBox()): Promise<void> {
+async function searchName(name: string, box = homeSearchBox()): Promise<void> {
   const input = box.querySelector<HTMLInputElement>('input[type="search"]')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, name)
@@ -1427,13 +1365,11 @@ function searchResultRows(): [string | null, string | null][] {
   ])
 }
 
-it('전역 검색창은 오늘 등급 왼쪽에 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대상 기본값은 전체다', async () => {
+it('홈 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대상 기본값은 전체다', async () => {
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
-  const header = container.querySelector('header')!
-  const box = searchBox()
-  const grade = header.querySelector('[role="img"]')!
-  expect(box.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  const box = homeSearchBox()
   expect(
     [...box.querySelectorAll('button, input[type="search"]')].map((control) =>
       control.getAttribute('aria-label')
@@ -1443,9 +1379,10 @@ it('전역 검색창은 오늘 등급 왼쪽에 검색 대상, 이름 칸, 검�
 })
 
 it('검색 대상 목록은 전체, 서버, 모험단 순이고 모험단을 고르면 이름 칸이 모험단 이름으로 바뀐다', async () => {
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   await act(async () =>
-    searchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
+    homeSearchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
   )
 
   const options = [...document.querySelectorAll('[role="option"]')].map((item) => item.textContent)
@@ -1454,13 +1391,14 @@ it('검색 대상 목록은 전체, 서버, 모험단 순이고 모험단을 고
   expect(options.slice(1, -1).toSorted()).toEqual(Object.values(CHARACTER_SERVER_NAMES).toSorted())
   await act(async () => document.querySelector<HTMLElement>('[role="option"]:last-child')!.click())
 
-  const input = searchBox().querySelector<HTMLInputElement>('input[type="search"]')!
+  const input = homeSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
   expect(input.getAttribute('aria-label')).toBe('모험단 이름')
   expect(input.getAttribute('placeholder')).toBe('모험단 이름')
 })
 
 it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으로 가서 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
   serveCharacterSearch([candidateRow('한명', 'cain', 'only-1', 50000)])
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
   await searchName(' 한명 ')
@@ -1490,6 +1428,7 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
     candidateRow('카인검색1', 'cain', 'server-1', 90000, { calculator: 'buff', value: 4_120_000 }),
     candidateRow('카인검색', 'cain', 'server-2', null)
   ])
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   await chooseScope('카인')
 
@@ -1508,6 +1447,7 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
 
 it('캐릭터 이름 한 글자를 제출하면 검색 화면으로 가서 그 이름으로 찾는다', async () => {
   serveCharacterSearch([candidateRow('가', 'cain', 'single-1', 1000)])
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
   await searchName('가')
@@ -1548,6 +1488,7 @@ it('주소의 이름이 열세 글자면 검색 화면은 요청하지 않는다
 
 it('모험단 검색을 제출하면 다듬은 이름의 모험단 대시보드로 가고 저장한 이름은 바꾸지 않는다', async () => {
   serveAdventure()
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   await chooseScope('모험단')
 
@@ -1562,7 +1503,7 @@ it('모험단 검색을 제출하면 다듬은 이름의 모험단 대시보드�
   expect(useMyAdventureStore.getState().adventureName).toBeNull()
 })
 
-it('메인 화면의 큰 검색창에 캐릭터 이름을 제출하면 전역 검색창처럼 검색 화면으로 가고, 그 화면의 전역 바에는 검색창이 다시 보인다', async () => {
+it('이름 검색 결과에서는 사이트 메뉴의 캐릭터 검색으로 홈 검색창을 다시 연다', async () => {
   serveCharacterSearch([candidateRow('큰검색', 'cain', 'home-1', 1000)])
   window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
@@ -1578,7 +1519,12 @@ it('메인 화면의 큰 검색창에 캐릭터 이름을 제출하면 전역 �
     expect(searchResultRows()).toEqual([['/c/cain/home-1', '카인큰검색크루세이더(남)1,000-1,000-']])
   )
   expect(searchRequests()).toHaveLength(1)
-  expect(container.querySelector('header form[role="search"]')).not.toBeNull()
+  expect(currentMenu()).toBe('캐릭터 검색')
+  expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
+  const nameSearchLink = siteMenu().querySelector<HTMLAnchorElement>('a[aria-current="page"]')!
+  await act(async () => nameSearchLink.click())
+  await waitForPath('/')
+  expect(homeSearchBox()).not.toBeNull()
 })
 
 it('시뮬레이터 검색 주소는 전역 바에 검색창 없이 화면 상자에 모험단 대상이 없는 큰 검색창 하나만 둔다', async () => {
@@ -1588,10 +1534,7 @@ it('시뮬레이터 검색 주소는 전역 바에 검색창 없이 화면 상�
   await vi.waitFor(() => expect(document.title).toBe('장비 시뮬레이터 - DFragon'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   expect(container.querySelector('header form[role="search"]')).toBeNull()
-  expect(globalMenu().find(([label]) => label === '장비 시뮬레이터')).toEqual([
-    '장비 시뮬레이터',
-    'page'
-  ])
+  expect(currentMenu()).toBe('장비 시뮬레이터')
   const main = container.querySelector('main')!
   expect(main.querySelectorAll('form[role="search"]')).toHaveLength(1)
   expect(main.querySelectorAll('h1, h2, h3, p, table')).toHaveLength(0)
@@ -1647,33 +1590,6 @@ it('메인 화면의 큰 검색창에서 모험단을 고르고 제출하면 그
 
   await waitForPath(`/adventures/${encodeURIComponent('큰 모험단')}`)
   await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('큰 모험단'))
-})
-
-it('전역 검색창의 Alt+방향키와 글자 붙여넣기는 브라우저 기본 동작을 막지 않고 표의 자리와 회차 안내를 바꾸지 않는다', async () => {
-  await act(async () => root.render(<WebApp host={host} />))
-  const input = container.querySelector<HTMLInputElement>('header input[aria-label="캐릭터 이름"]')!
-  const before = seats().map(nameOf)
-  const status = await captureStatus()
-  const altArrow = new KeyboardEvent('keydown', {
-    key: 'ArrowDown',
-    altKey: true,
-    bubbles: true,
-    cancelable: true
-  })
-  const paste = new Event('paste', { bubbles: true, cancelable: true })
-  Object.defineProperty(paste, 'clipboardData', {
-    value: { items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }] }
-  })
-
-  await act(async () => {
-    input.dispatchEvent(altArrow)
-    input.dispatchEvent(paste)
-  })
-
-  expect(altArrow.defaultPrevented).toBe(false)
-  expect(paste.defaultPrevented).toBe(false)
-  expect(seats().map(nameOf)).toEqual(before)
-  expect(await captureStatus()).toBe(status)
 })
 
 function summaryHeart(): HTMLButtonElement | null {
@@ -1736,12 +1652,13 @@ function recentPopup(): HTMLElement | null {
   return document.querySelector('[aria-label="최근 본 캐릭터와 즐겨찾기"]')
 }
 
-it('상세를 연 캐릭터는 비어 있는 이름 칸에 초점이 가면 최근 본 캐릭터로 보이고, 이름을 쓰면 닫히며, 지우면 목록에서 빠진다', async () => {
+it('상세에서 홈으로 돌아오면 최근 본 캐릭터를 검색창에서 열고 지울 수 있다', async () => {
   serveDetail()
   window.history.replaceState(null, '', DETAIL_PATH)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() => expect(summaryHeart()).not.toBeNull())
-  const input = container.querySelector<HTMLInputElement>('header input[aria-label="캐릭터 이름"]')!
+  await openHome()
+  const input = homeSearchBox().querySelector<HTMLInputElement>('input[aria-label="캐릭터 이름"]')!
   expect(recentPopup()).toBeNull()
 
   await act(async () => input.focus())
@@ -1767,7 +1684,7 @@ it('상세를 연 캐릭터는 비어 있는 이름 칸에 초점이 가면 최�
   )!
   await act(async () => remove.click())
 
-  await vi.waitFor(() => expect(recentPopup()).toBeNull())
+  await vi.waitFor(() => expect(recentPopup()?.textContent).toContain('최근 본 캐릭터가 없습니다.'))
   expect(document.activeElement).toBe(input)
   expect(JSON.parse(localStorage.getItem('dfragon:recent-characters') ?? '{}')).toMatchObject({
     state: { recentCharacters: [] }
@@ -1812,12 +1729,7 @@ it('저장한 모험단이 없으면 예전 내 모험단 주소는 모험단 �
 
   await waitForPath('/adventures')
   expect(container.querySelector('main h1')?.textContent).toBe('모험단')
-  expect(globalMenu()).toEqual([
-    ['검색', null],
-    ['모험단', 'page'],
-    ['장비 시뮬레이터', null],
-    ['실험실', null]
-  ])
+  expect(currentMenu()).toBe('모험단')
   const form = container.querySelector<HTMLFormElement>('main form')!
   const input = form.querySelector<HTMLInputElement>('input[aria-label="모험단"]')!
   await act(async () => {
@@ -1969,7 +1881,7 @@ it('직업 통계 주소를 직접 열면 통계 메뉴 없이 주소의 전직 
   ])
   expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([jobSearch])
   expect(window.location.search).toBe(jobSearch)
-  expectNoStatsLinks()
+  expectRestrictedStatsLinksToStayHidden()
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   await vi.waitFor(() =>
@@ -1999,7 +1911,7 @@ it('패치 후 스킬 변화 주소를 직접 열면 통계 메뉴 없이 주소
     ])
   )
   expect(window.location.search).toBe(jobSearch)
-  expectNoStatsLinks()
+  expectRestrictedStatsLinksToStayHidden()
   await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
