@@ -729,3 +729,52 @@ model AuctionOrbSource {
   @@id([orbId, position])
   @@map("auction_orb_sources")
 }
+
+model Account {
+  id                    BigInt           @id @default(autoincrement())
+  discordUserId         String           @unique @map("discord_user_id")
+  username              String
+  displayName           String           @map("display_name")
+  avatarUrl             String?          @map("avatar_url")
+  termsAcceptedAt       DateTime         @map("terms_accepted_at") @db.Timestamptz(3)
+  privacyAcknowledgedAt DateTime         @map("privacy_acknowledged_at") @db.Timestamptz(3)
+  sessions              AccountSession[]
+
+  @@map("accounts")
+}
+
+model AccountSession {
+  tokenHash String   @id @map("token_hash")
+  accountId BigInt   @map("account_id")
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([accountId])
+  @@index([expiresAt])
+  @@map("account_sessions")
+}
+
+model DiscordLoginRequest {
+  tokenHash    String   @id @map("token_hash")
+  state        String
+  codeVerifier String   @map("code_verifier")
+  returnTo     String   @map("return_to")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("discord_login_requests")
+}
+
+model DiscordPendingSignup {
+  tokenHash     String   @id @map("token_hash")
+  discordUserId String   @map("discord_user_id")
+  username      String
+  displayName   String   @map("display_name")
+  avatarUrl     String?  @map("avatar_url")
+  returnTo      String   @map("return_to")
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([discordUserId])
+  @@index([expiresAt])
+  @@map("discord_pending_signups")
+}
