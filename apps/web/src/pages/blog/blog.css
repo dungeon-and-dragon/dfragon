@@ -1,0 +1,206 @@
+.blog-article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  grid-template-areas:
+    'header rail'
+    'body rail';
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.blog-header,
+.blog-body {
+  display: grid;
+  min-width: 0;
+  padding: var(--spacing-6) var(--spacing-4);
+}
+
+.blog-header {
+  grid-area: header;
+  justify-items: start;
+  gap: var(--spacing-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.blog-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  text-wrap: pretty;
+}
+
+.blog-header p {
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+
+.blog-badge {
+  border: 1px solid var(--color-line);
+  background: var(--color-web-pale);
+  color: var(--color-signal);
+}
+
+.blog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-2) var(--spacing-3);
+  font-size: var(--text-xs);
+}
+
+.blog-time {
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.blog-body {
+  grid-area: body;
+  gap: var(--spacing-6);
+  line-height: 1.6;
+}
+
+.blog-body section {
+  display: grid;
+  min-width: 0;
+  gap: var(--spacing-3);
+}
+
+.blog-body h2 {
+  margin: 0;
+  scroll-margin-top: calc(var(--site-sticky-top, 0px) + var(--spacing-4));
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-semibold);
+  text-wrap: pretty;
+}
+
+.blog-section-content {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-3);
+}
+
+.blog-section-content > p {
+  margin: 0;
+}
+
+.blog-body :is(img, video) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.blog-body figure {
+  margin-inline: 0;
+}
+
+.blog-rail {
+  position: sticky;
+  top: var(--site-sticky-top, 0px);
+  grid-area: rail;
+  min-width: 0;
+  max-height: calc(100dvh - var(--site-sticky-top, 0px));
+  border-inline-start: 1px solid var(--color-line);
+  overflow-y: auto;
+}
+
+.blog-rail details + details {
+  border-top: 1px solid var(--color-line);
+}
+
+.blog-rail summary {
+  display: flex;
+  min-height: var(--height-row);
+  padding-inline: var(--spacing-4);
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  list-style: none;
+}
+
+.blog-rail summary::-webkit-details-marker {
+  display: none;
+}
+
+.blog-chevron {
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+}
+
+.blog-rail details:not([open]) .blog-chevron {
+  rotate: -90deg;
+}
+
+.blog-links {
+  margin: 0;
+  padding: 0 var(--spacing-3) var(--spacing-3);
+  list-style: none;
+  font-size: var(--text-xs);
+}
+
+.blog-link {
+  display: grid;
+  min-height: var(--spacing-8);
+  padding: var(--spacing-2);
+  box-sizing: border-box;
+  align-content: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.blog-link:is(:hover, [aria-current='page']) {
+  background: var(--color-surface);
+}
+
+.blog-index .blog-title {
+  padding: var(--spacing-4);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.blog-index .blog-links {
+  padding-block-start: var(--spacing-3);
+  font-size: var(--text-sm);
+}
+
+.blog-empty {
+  display: grid;
+  min-height: 160px;
+  margin: 0;
+  padding: var(--spacing-4);
+  place-items: center;
+  color: var(--color-fg-muted);
+}
+
+@media (width < 1024px) {
+  .blog-article {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'header' 'rail' 'body';
+  }
+
+  .blog-rail {
+    position: static;
+    display: grid;
+    max-height: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-inline-start: 0;
+    border-bottom: 1px solid var(--color-line);
+    overflow-y: visible;
+  }
+
+  .blog-rail details[open] {
+    grid-column: 1 / -1;
+  }
+
+  .blog-rail details + details {
+    border-top: 0;
+  }
+
+  .blog-rail details:not([open]) + details:not([open]) {
+    border-inline-start: 1px solid var(--color-line);
+  }
+}

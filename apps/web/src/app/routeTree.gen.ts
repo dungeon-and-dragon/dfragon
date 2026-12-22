@@ -21,6 +21,8 @@ import { Route as SimulatorRouteImport } from './routes/simulator'
 import { Route as SoulPricesRouteImport } from './routes/soul-prices'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdventuresIndexRouteImport } from './routes/adventures.index'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as ClearsIndexRouteImport } from './routes/clears.index'
 import { Route as ClearsContentRouteImport } from './routes/clears.$content'
 import { Route as GuildsGuildIdRouteImport } from './routes/guilds.$guildId'
@@ -102,6 +104,16 @@ const TermsRoute = TermsRouteImport.update({
 const AdventuresIndexRoute = AdventuresIndexRouteImport.update({
   id: '/adventures/',
   path: '/adventures/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClearsIndexRoute = ClearsIndexRouteImport.update({
@@ -232,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/simulator': typeof SimulatorRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
@@ -245,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures/': typeof AdventuresIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
   '/stats/': typeof StatsIndexRoute
@@ -268,6 +282,7 @@ export interface FileRoutesByTo {
   '/simulator': typeof SimulatorRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
@@ -281,6 +296,7 @@ export interface FileRoutesByTo {
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures': typeof AdventuresIndexRoute
+  '/blog': typeof BlogIndexRoute
   '/clears': typeof ClearsIndexRoute
   '/lab': typeof LabIndexRoute
   '/stats': typeof StatsIndexRoute
@@ -305,6 +321,7 @@ export interface FileRoutesById {
   '/simulator': typeof SimulatorRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
@@ -318,6 +335,7 @@ export interface FileRoutesById {
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
   '/adventures/': typeof AdventuresIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
   '/stats/': typeof StatsIndexRoute
@@ -343,6 +361,7 @@ export interface FileRouteTypes {
     | '/simulator'
     | '/soul-prices'
     | '/terms'
+    | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
     | '/lab/auction-orbs'
@@ -356,6 +375,7 @@ export interface FileRouteTypes {
     | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures/'
+    | '/blog/'
     | '/clears/'
     | '/lab/'
     | '/stats/'
@@ -379,6 +399,7 @@ export interface FileRouteTypes {
     | '/simulator'
     | '/soul-prices'
     | '/terms'
+    | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
     | '/lab/auction-orbs'
@@ -392,6 +413,7 @@ export interface FileRouteTypes {
     | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures'
+    | '/blog'
     | '/clears'
     | '/lab'
     | '/stats'
@@ -415,6 +437,7 @@ export interface FileRouteTypes {
     | '/simulator'
     | '/soul-prices'
     | '/terms'
+    | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
     | '/lab/auction-orbs'
@@ -428,6 +451,7 @@ export interface FileRouteTypes {
     | '/stats/skills-before-after'
     | '/stats/weapons'
     | '/adventures/'
+    | '/blog/'
     | '/clears/'
     | '/lab/'
     | '/stats/'
@@ -452,6 +476,7 @@ export interface RootRouteChildren {
   SimulatorRoute: typeof SimulatorRoute
   SoulPricesRoute: typeof SoulPricesRoute
   TermsRoute: typeof TermsRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   ClearsContentRoute: typeof ClearsContentRoute
   GuildsGuildIdRoute: typeof GuildsGuildIdRoute
   LabAuctionOrbsRoute: typeof LabAuctionOrbsRoute
@@ -465,6 +490,7 @@ export interface RootRouteChildren {
   StatsSkillsBeforeAfterRoute: typeof StatsSkillsBeforeAfterRoute
   StatsWeaponsRoute: typeof StatsWeaponsRoute
   AdventuresIndexRoute: typeof AdventuresIndexRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
   LabIndexRoute: typeof LabIndexRoute
   StatsIndexRoute: typeof StatsIndexRoute
@@ -561,6 +587,20 @@ declare module '@tanstack/react-router' {
       path: '/adventures'
       fullPath: '/adventures/'
       preLoaderRoute: typeof AdventuresIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clears/': {
@@ -732,6 +772,7 @@ const rootRouteChildren: RootRouteChildren = {
   SimulatorRoute: SimulatorRoute,
   SoulPricesRoute: SoulPricesRoute,
   TermsRoute: TermsRoute,
+  BlogSlugRoute: BlogSlugRoute,
   ClearsContentRoute: ClearsContentRoute,
   GuildsGuildIdRoute: GuildsGuildIdRoute,
   LabAuctionOrbsRoute: LabAuctionOrbsRoute,
@@ -745,6 +786,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatsSkillsBeforeAfterRoute: StatsSkillsBeforeAfterRoute,
   StatsWeaponsRoute: StatsWeaponsRoute,
   AdventuresIndexRoute: AdventuresIndexRoute,
+  BlogIndexRoute: BlogIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
   LabIndexRoute: LabIndexRoute,
   StatsIndexRoute: StatsIndexRoute,

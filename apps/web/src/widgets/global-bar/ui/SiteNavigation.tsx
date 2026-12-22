@@ -5,6 +5,7 @@ import {
   type LinkProps,
   useLinkProps,
   useLocation,
+  useMatch,
   useRouterState
 } from '@tanstack/react-router'
 import {
@@ -17,6 +18,7 @@ import {
   useRef,
   useState
 } from 'react'
+import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
 import { TodayGrade } from './TodayGrade'
 
@@ -37,6 +39,7 @@ const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const HOME: MenuItem = { label: '홈', to: '/' }
+const BLOG: MenuItem = { label: '블로그', to: '/blog' }
 
 const MENU_GROUPS: readonly MenuGroup[] = [
   {
@@ -68,7 +71,11 @@ function currentItem(pathname: string): MenuItem | undefined {
     return HOME
   }
 
-  return MENU_GROUPS.flatMap(({ items }) => items).find(({ to, currentOn }) => {
+  if (path === BLOG.to) {
+    return BLOG
+  }
+
+  return MENU_GROUPS.flatMap((group) => group.items).find(({ to, currentOn }) => {
     return to === path || currentOn?.test(path) === true
   })
 }
@@ -169,10 +176,12 @@ function NavigationGroup({
 }
 
 function Navigation({
+  blogPosts,
   pathname,
   current,
   onClick
 }: {
+  blogPosts: readonly BlogPostSummary[]
   pathname: string
   current: MenuItem | undefined
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
@@ -189,11 +198,37 @@ function Navigation({
           onClick={onClick}
         />
       ))}
+      <div className="site-nav-group">
+        <NavigationLink item={BLOG} current={current === BLOG} onClick={onClick} />
+        {blogPosts.length > 0 && (
+          <ul>
+            {blogPosts.map(({ slug, title }) => (
+              <li key={slug}>
+                <Link
+                  to="/blog/$slug"
+                  params={{ slug }}
+                  activeOptions={{ exact: true, includeSearch: false }}
+                  className="site-nav-item focus-ring-inset"
+                  onClick={onClick}
+                >
+                  {title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </nav>
   )
 }
 
-export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }) {
+export function SiteNavigation({
+  main,
+  blogPosts = publishedBlogPosts
+}: {
+  main: RefObject<HTMLElement | null>
+  blogPosts?: readonly BlogPostSummary[]
+}) {
   const grade = useTodayGrade()
   const { pathname, href } = useLocation()
   const current = currentItem(pathname)
@@ -202,7 +237,14 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
       matches.flatMap(({ meta }) => meta ?? []).findLast((meta) => meta?.title)?.title
   })
 
-  const pageLabel = mobilePageLabel(pathname, current, title)
+  const blogSlug = useMatch({
+    from: '/blog/$slug',
+    shouldThrow: false,
+    select: ({ params }) => params.slug
+  })
+
+  const articleTitle = blogPosts.find(({ slug }) => slug === blogSlug)?.title
+  const pageLabel = articleTitle ?? mobilePageLabel(pathname, current, title)
   const drawerId = useId()
   const drawer = useRef<HTMLDialogElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -316,7 +358,7 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
             <Brand />
             <TodayGrade grade={grade} />
           </header>
-          <Navigation pathname={pathname} current={current} />
+          <Navigation blogPosts={blogPosts} pathname={pathname} current={current} />
         </div>
       </aside>
 
@@ -343,7 +385,12 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
               />
             </div>
           </header>
-          <Navigation pathname={pathname} current={current} onClick={selectFromDrawer} />
+          <Navigation
+            blogPosts={blogPosts}
+            pathname={pathname}
+            current={current}
+            onClick={selectFromDrawer}
+          />
         </div>
       </dialog>
     </>

@@ -1,0 +1,38 @@
+import { createFileRoute, notFound } from '@tanstack/react-router'
+import { blogPostPath, publishedBlogPosts } from '#entities/blog'
+import { BlogArticlePage } from '#pages/blog'
+import { pageHead } from '#shared/lib/page-head'
+
+export const Route = createFileRoute('/blog/$slug')({
+  ssr: true,
+  beforeLoad: ({ params: { slug } }) => {
+    const post = publishedBlogPosts.find((item) => item.slug === slug)
+
+    if (post === undefined) {
+      throw notFound()
+    }
+  },
+  head: ({ params: { slug } }) => {
+    const post = publishedBlogPosts.find((item) => item.slug === slug)
+
+    if (post === undefined) {
+      return {}
+    }
+
+    const path = blogPostPath(post.slug)
+
+    return pageHead({ title: post.title, path })
+  },
+  component: BlogArticleRoute
+})
+
+function BlogArticleRoute(): React.JSX.Element | null {
+  const { slug } = Route.useParams()
+  const post = publishedBlogPosts.find((item) => item.slug === slug)
+
+  if (post === undefined) {
+    return null
+  }
+
+  return <BlogArticlePage post={post} posts={publishedBlogPosts} />
+}
