@@ -15,10 +15,13 @@ import { SiteNavigation } from './SiteNavigation'
 
 let root: Root
 let container: HTMLDivElement
+let mobile: MediaQueryList
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('scrollTo', vi.fn())
+  mobile = Object.assign(window.matchMedia('(width < 640px)'), { matches: true })
+  vi.spyOn(window, 'matchMedia').mockReturnValue(mobile)
   server.use(todayGradeHandlers.grade(85))
   container = document.createElement('div')
   document.body.append(container)
@@ -76,18 +79,28 @@ function closeButton(): HTMLButtonElement {
 }
 
 async function openDrawer(): Promise<void> {
-  // jsdom은 showModal과 close의 포커스 이동을 구현하지 않아 dialog 상태만 바꾼다.
+  // jsdom에 없는 dialog의 열림, 닫힘, 초기 포커스 동작을 구현한다.
   const dialog = drawer()
   Object.assign(dialog, {
     showModal: () => {
       dialog.open = true
+      dialog.querySelector<HTMLElement>('[autofocus]')?.focus()
     },
     close: () => {
-      dialog.open = false
+      if (dialog.open) {
+        dialog.open = false
+        queueMicrotask(() => dialog.dispatchEvent(new Event('close')))
+      }
     }
   })
   trigger().focus()
   await act(async () => trigger().click())
+}
+
+async function clickDrawerAt(clientX: number, clientY: number): Promise<void> {
+  await act(async () => {
+    drawer().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+  })
 }
 
 it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에서도 현재 항목을 연다', async () => {
@@ -122,7 +135,10 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
     ['통계', [['명성 통계', '/stats']]]
   ])
   expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe('조건 검색')
-  expect(menu.querySelector('details[open] summary[data-current]')?.textContent).toBe('캐릭터')
+  expect(
+    menu.querySelector('a[aria-current="page"]')?.closest('details[open]')?.querySelector('summary')
+      ?.textContent
+  ).toBe('캐릭터')
   expect(container.querySelector('.site-mobile-header')?.textContent).toContain('조건 검색')
 })
 
@@ -133,7 +149,7 @@ it('캐릭터 상세에서는 검색 메뉴를 표시하고 모바일 제목은 
   expect(container.querySelector('.site-mobile-header')?.textContent).toContain('캐릭터 상세')
 })
 
-it('모바일 드로어는 닫기 버튼으로 포커스를 옮기고 Escape와 바깥 클릭 때 기존 버튼으로 돌린다', async () => {
+it('모바일 드로어는 안쪽 여백을 눌러도 유지하고 바깥 클릭 때 열기 버튼으로 포커스를 돌린다', async () => {
   await render('/')
   vi.mocked(window.scrollTo).mockClear()
   await openDrawer()
@@ -143,16 +159,16 @@ it('모바일 드로어는 닫기 버튼으로 포커스를 옮기고 Escape와 
   expect(document.activeElement).toBe(closeButton())
   expect(drawer().querySelector('nav')?.textContent).toBe(desktopMenu().textContent)
 
-  await act(async () => drawer().dispatchEvent(new Event('cancel', { cancelable: true })))
+  vi.spyOn(drawer(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 232, 940))
+  await clickDrawerAt(130, 900)
+  expect(drawer().open).toBe(true)
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+
+  await clickDrawerAt(260, 900)
   expect(drawer().open).toBe(false)
   expect(trigger().getAttribute('aria-expanded')).toBe('false')
   expect(document.activeElement).toBe(trigger())
   expect(window.scrollTo).not.toHaveBeenCalled()
-
-  await openDrawer()
-  await act(async () => drawer().click())
-  expect(drawer().open).toBe(false)
-  expect(document.activeElement).toBe(trigger())
 })
 
 it('같은 주소의 메뉴를 누르면 포커스를 돌리고 query가 달라지면 드로어를 닫고 본문에 포커스를 둔다', async () => {
@@ -175,4 +191,36 @@ it('같은 주소의 메뉴를 누르면 포커스를 돌리고 query가 달라�
   await act(async () => link.click())
   expect(drawer().open).toBe(false)
   expect(document.activeElement).toBe(trigger())
+})
+
+it('닫기 버튼으로 닫으면 열기 버튼으로 포커스를 돌리고 데스크톱 전환에서는 본문으로 옮긴다', async () => {
+  await render('/')
+  await openDrawer()
+  await act(async () => closeButton().click())
+
+  expect(drawer().open).toBe(false)
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(trigger())
+
+  await openDrawer()
+  await act(async () => {
+    Object.assign(mobile, { matches: false })
+    mobile.dispatchEvent(new Event('change'))
+  })
+
+  expect(drawer().open).toBe(false)
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(container.querySelector('main'))
+})
+
+it('주소 기록에서 뒤로 가면 드로어를 닫고 본문으로 포커스를 옮긴다', async () => {
+  const router = await render('/')
+  await act(async () => router.navigate({ to: '/find' }))
+  await openDrawer()
+  await act(async () => router.history.back())
+
+  expect(router.state.location.href).toBe('/')
+  expect(drawer().open).toBe(false)
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(container.querySelector('main'))
 })

@@ -328,7 +328,9 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(brand.querySelector('img, svg')).toBeNull()
   expect(brand.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(currentMenu()).toBe('멀티서치')
-  expect(siteMenu().querySelector('summary[data-current]')?.textContent).toBe('캐릭터')
+  expect(
+    siteMenu().querySelector('details[open]:has(a[aria-current="page"]) > summary')?.textContent
+  ).toBe('캐릭터')
 
   const main = container.querySelector('main')!
   expect(main.querySelector('nav[aria-label="실험실 종류"]')).toBeNull()
@@ -639,7 +641,9 @@ it('숨은 에소찾기 주소는 장비 분류에서 현재 메뉴가 되고 �
 
   await vi.waitFor(() => expect(document.title).toBe('숨은 에소찾기 - DFragon'))
   expect(currentMenu()).toBe('숨은 에소찾기')
-  expect(siteMenu().querySelector('summary[data-current]')?.textContent).toBe('장비')
+  expect(
+    siteMenu().querySelector('details[open]:has(a[aria-current="page"]) > summary')?.textContent
+  ).toBe('장비')
   expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
 })
 
