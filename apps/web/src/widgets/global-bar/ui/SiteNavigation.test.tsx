@@ -159,12 +159,12 @@ it('모바일 드로어는 안쪽 여백을 눌러도 유지하고 바깥 클릭
   expect(document.activeElement).toBe(closeButton())
   expect(drawer().querySelector('nav')?.textContent).toBe(desktopMenu().textContent)
 
-  vi.spyOn(drawer(), 'getBoundingClientRect').mockReturnValue(new DOMRect(64, 0, 326, 940))
+  vi.spyOn(drawer(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 326, 940))
   await clickDrawerAt(130, 900)
   expect(drawer().open).toBe(true)
   expect(trigger().getAttribute('aria-expanded')).toBe('true')
 
-  await clickDrawerAt(32, 900)
+  await clickDrawerAt(358, 900)
   expect(drawer().open).toBe(false)
   expect(trigger().getAttribute('aria-expanded')).toBe('false')
   expect(document.activeElement).toBe(trigger())
