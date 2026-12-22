@@ -1,6 +1,6 @@
 import { type AccessLogEnv, recordAccessLogErrorCode } from '@dfragon/http-server'
 import { type Context, Hono } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { deleteCookie } from 'hono/cookie'
 import {
   type AccountService,
   LOGIN_MAX_AGE_SECONDS,
@@ -8,9 +8,15 @@ import {
 } from '#application/account/index.js'
 import { AccountFailure } from '#domain/account/index.js'
 import {
+  SESSION_COOKIE,
+  accountCookieOptions,
+  authenticateAccount,
+  readAccountCookie,
+  writeAccountCookie
+} from '#presentation/http/account-session.js'
+import {
   consentInput,
   deleteAccountInput,
-  isAccountToken,
   readDiscordCallback,
   readReturnTo,
   signupInput,
@@ -20,9 +26,7 @@ import {
 
 const OAUTH_COOKIE = '__Host-dfragon-discord-login'
 const SIGNUP_COOKIE = '__Host-dfragon-signup'
-const SESSION_COOKIE = '__Host-dfragon-session'
 const CONSENT_PATH = '/account/consent'
-const cookieOptions = { path: '/', secure: true, httpOnly: true, sameSite: 'Lax' } as const
 
 const failureResponses = {
   invalidCallback: [400, 'INVALID_DISCORD_CALLBACK', 'Discord 로그인을 다시 시작해 주세요.'],
@@ -30,19 +34,6 @@ const failureResponses = {
   unauthenticated: [401, 'ACCOUNT_SESSION_REQUIRED', 'Discord로 로그인해 주세요.'],
   discord: [502, 'DISCORD_OAUTH_FAILED', 'Discord에 연결하지 못했습니다. 다시 시도해 주세요.']
 } as const
-
-function readToken(c: Context<AccessLogEnv>, name: string) {
-  const token = getCookie(c, name)
-  if (isAccountToken(token)) {
-    return token
-  }
-
-  return undefined
-}
-
-function writeCookie(c: Context<AccessLogEnv>, name: string, value: string, maxAge: number) {
-  setCookie(c, name, value, { ...cookieOptions, maxAge })
-}
 
 export class AccountController {
   constructor(
@@ -86,28 +77,28 @@ export class AccountController {
         return c.json({ error: { code: 'INVALID_LOGIN_RETURN_TO' } }, 400)
       }
       const { token, location } = await this.service.startLogin(returnTo)
-      writeCookie(c, OAUTH_COOKIE, token, LOGIN_MAX_AGE_SECONDS)
+      writeAccountCookie(c, OAUTH_COOKIE, token, LOGIN_MAX_AGE_SECONDS)
 
       return c.redirect(location)
     })
 
     routes.get('/discord/callback', async (c) => {
-      const token = readToken(c, OAUTH_COOKIE)
+      const token = readAccountCookie(c, OAUTH_COOKIE)
       const callback = readDiscordCallback(c.req.url)
       if (token === undefined || callback === null) {
         throw new AccountFailure('invalidCallback')
       }
       const result = await this.service.finishLogin(token, callback.state, callback.code)
-      deleteCookie(c, OAUTH_COOKIE, cookieOptions)
+      deleteCookie(c, OAUTH_COOKIE, accountCookieOptions)
       if (result.kind === 'consentRequired') {
-        writeCookie(c, SIGNUP_COOKIE, result.token, LOGIN_MAX_AGE_SECONDS)
+        writeAccountCookie(c, SIGNUP_COOKIE, result.token, LOGIN_MAX_AGE_SECONDS)
 
         return c.redirect(this.webLocation(CONSENT_PATH), 303)
       }
 
       if (result.kind === 'signedIn') {
-        deleteCookie(c, SIGNUP_COOKIE, cookieOptions)
-        writeCookie(c, SESSION_COOKIE, result.token, SESSION_MAX_AGE_SECONDS)
+        deleteCookie(c, SIGNUP_COOKIE, accountCookieOptions)
+        writeAccountCookie(c, SESSION_COOKIE, result.token, SESSION_MAX_AGE_SECONDS)
       }
 
       return c.redirect(this.webLocation(result.returnTo), 303)
@@ -129,8 +120,8 @@ export class AccountController {
         this.signupToken(c),
         input.data.signupId
       )
-      deleteCookie(c, SIGNUP_COOKIE, cookieOptions)
-      writeCookie(c, SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS)
+      deleteCookie(c, SIGNUP_COOKIE, accountCookieOptions)
+      writeAccountCookie(c, SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS)
 
       return c.json({ returnTo })
     })
@@ -141,40 +132,33 @@ export class AccountController {
         throw new AccountFailure('invalidConsent')
       }
       const returnTo = await this.service.cancelSignup(this.signupToken(c), input.data.signupId)
-      deleteCookie(c, SIGNUP_COOKIE, cookieOptions)
+      deleteCookie(c, SIGNUP_COOKIE, accountCookieOptions)
 
       return c.json({ returnTo })
     })
 
     routes.get('/session', async (c) => {
-      const token = readToken(c, SESSION_COOKIE)
-      if (token === undefined) {
-        return c.json({ account: null })
-      }
-      const account = await this.service.authenticate(token)
+      const account = await authenticateAccount(c, this.service)
       if (account === null) {
-        deleteCookie(c, SESSION_COOKIE, cookieOptions)
-
         return c.json({ account: null })
       }
-      writeCookie(c, SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS)
       const accountResponse = toAccountResponse(account)
 
       return c.json({ account: accountResponse })
     })
 
     routes.post('/logout', async (c) => {
-      const token = readToken(c, SESSION_COOKIE)
+      const token = readAccountCookie(c, SESSION_COOKIE)
       if (token !== undefined) {
         await this.service.logout(token)
       }
-      deleteCookie(c, SESSION_COOKIE, cookieOptions)
+      deleteCookie(c, SESSION_COOKIE, accountCookieOptions)
 
       return c.body(null, 204)
     })
 
     routes.post('/account/delete', async (c) => {
-      const token = readToken(c, SESSION_COOKIE)
+      const token = readAccountCookie(c, SESSION_COOKIE)
       if (token === undefined) {
         throw new AccountFailure('unauthenticated')
       }
@@ -185,9 +169,9 @@ export class AccountController {
         return c.json({ error: { code: 'INVALID_ACCOUNT_REQUEST' } }, 400)
       }
       await this.service.deleteAccount(token, input.data.accountId)
-      deleteCookie(c, SESSION_COOKIE, cookieOptions)
-      deleteCookie(c, SIGNUP_COOKIE, cookieOptions)
-      deleteCookie(c, OAUTH_COOKIE, cookieOptions)
+      deleteCookie(c, SESSION_COOKIE, accountCookieOptions)
+      deleteCookie(c, SIGNUP_COOKIE, accountCookieOptions)
+      deleteCookie(c, OAUTH_COOKIE, accountCookieOptions)
 
       return c.body(null, 204)
     })
@@ -196,7 +180,7 @@ export class AccountController {
   }
 
   private signupToken(c: Context<AccessLogEnv>) {
-    const token = readToken(c, SIGNUP_COOKIE)
+    const token = readAccountCookie(c, SIGNUP_COOKIE)
     if (token === undefined) {
       throw new AccountFailure('invalidConsent')
     }

@@ -1,3 +1,4 @@
+import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
@@ -5,6 +6,9 @@ import { neopleCharacterImageUrl } from '@dfragon/neople'
 import { AccountService } from '#application/account/index.js'
 import type { DiscordOAuth } from '#application/account/ports.js'
 import type { AccountRepository } from '#application/account/repository.js'
+import { AdventureVerificationService } from '#application/adventure-verification/index.js'
+import type { FetchVerificationEquipment } from '#application/adventure-verification/ports.js'
+import type { AdventureVerificationRepository } from '#application/adventure-verification/repository.js'
 import { accountTokens } from '#infrastructure/discord/index.js'
 import type { AdventureGuildRepository } from '#application/adventure-guild/repository.js'
 import {
@@ -81,6 +85,12 @@ export interface ApiServicesOptions {
     readonly repository: AccountRepository
     readonly discord: DiscordOAuth
     readonly webOrigin: string
+    readonly now?: () => Date
+  }
+  readonly adventureVerification?: {
+    readonly repository: AdventureVerificationRepository
+    readonly fetchEquipment: FetchVerificationEquipment
+    readonly randomIndex?: (length: number) => number
     readonly now?: () => Date
   }
   readonly search: {
@@ -206,7 +216,7 @@ async function runCloseSteps(steps: readonly (() => unknown)[]): Promise<void> {
 }
 
 export async function createApiServices(options: ApiServicesOptions, reportCode: ReportCode) {
-  const { account, timelineRequests, recordCharacterBasic } = options
+  const { account, adventureVerification, timelineRequests, recordCharacterBasic } = options
   const accountLogin =
     account !== undefined
       ? {
@@ -219,6 +229,16 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
           webOrigin: account.webOrigin
         }
       : undefined
+  const adventureVerificationService =
+    adventureVerification !== undefined
+      ? new AdventureVerificationService(
+          adventureVerification.repository,
+          adventureVerification.fetchEquipment,
+          randomUUID,
+          adventureVerification.randomIndex ?? randomInt
+        )
+      : undefined
+  const verificationClock = adventureVerification?.now
   const buildInfo = await readApiBuildInfo(options.buildInfoPath)
   const skillRatesModule =
     options.skillRates?.module ??
@@ -363,6 +383,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   return {
     services: {
       accountLogin,
+      adventureVerificationService,
+      verificationClock,
       buildInfo,
       checkReady: options.checkReady,
       search,

@@ -2,6 +2,7 @@ import {
   type DatabaseConfiguration,
   createDatabaseClient,
   createDatabaseAccountStore,
+  createDatabaseAdventureVerificationStore,
   readEpicSoulEquipment,
   saveEpicSoulEquipment,
   verifyDevelopmentConnection
@@ -29,6 +30,7 @@ import {
   createNeopleConversionListing,
   createNeopleLowestListing,
   createNeopleShopGrade,
+  createNeopleVerificationEquipment,
   createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
@@ -56,6 +58,7 @@ function createDatabaseSubscribers(
 ): Pick<
   ApiHttpAppOptions,
   | 'account'
+  | 'adventureVerification'
   | 'timelineRequests'
   | 'closeDatabase'
   | 'checkReady'
@@ -93,6 +96,13 @@ function createDatabaseSubscribers(
           webOrigin: discord.webOrigin
         }
       : undefined
+  const adventureVerification =
+    discord !== undefined
+      ? {
+          repository: createDatabaseAdventureVerificationStore(client),
+          fetchEquipment: createNeopleVerificationEquipment(neople)
+        }
+      : undefined
   const characterBasic = new DatabaseCharacterBasicRepository(client)
   const characterSearch = new DatabaseCharacterSearchRepository(client)
   const timelineRequests = development
@@ -112,6 +122,7 @@ function createDatabaseSubscribers(
 
   return {
     account,
+    adventureVerification,
     timelineRequests,
     checkReady,
     closeDatabase: async () => {
