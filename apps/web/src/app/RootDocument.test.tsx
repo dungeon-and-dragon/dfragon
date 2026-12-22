@@ -38,3 +38,17 @@ it('SSR 문서가 브라우저 UI와 페이지에 같은 라이트 테마를 적
   expect(themeColor.content).toBe(OUTER_COLOR_PATTERN.exec(themeCss)?.[1])
   expect(markup).not.toContain('dfragon:color-mode')
 })
+
+it('모바일에서 입력할 때도 브라우저의 확대 배율을 제한하지 않는다', () => {
+  const markup = renderToStaticMarkup(
+    <RootDocument>
+      <main />
+    </RootDocument>
+  )
+  const document = new DOMParser().parseFromString(markup, 'text/html')
+  const viewport = document.head.querySelector<HTMLMetaElement>('meta[name="viewport"]')
+
+  expect(viewport?.content).toBe('width=device-width, initial-scale=1.0')
+  expect(markup).not.toContain('maximum-scale')
+  expect(markup).not.toContain('user-scalable')
+})
