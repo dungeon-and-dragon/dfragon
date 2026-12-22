@@ -378,8 +378,8 @@ it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 �
     return [bars, change]
   }
 
-  expect(colorsOf('환영검무')).toEqual([['bg-chart-base', 'bg-chart-1'], 'text-chart-1'])
-  expect(colorsOf('맹룡단공참')).toEqual([['bg-chart-base', 'bg-chart-8'], 'text-chart-8'])
+  expect(colorsOf('환영검무')).toEqual([['bg-chart-base', 'bg-chart-1'], 'text-chart-label-1'])
+  expect(colorsOf('맹룡단공참')).toEqual([['bg-chart-base', 'bg-chart-8'], 'text-chart-label-8'])
   expect(colorsOf('차지 크래시')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
 })
 
@@ -419,7 +419,7 @@ it('스킬 개화, 스킬 강화 상자의 증감은 늘면 1번 색, 줄면 8�
     return changes.map((change) => change.className.match(TEXT_CLASS)?.at(-1))
   }
 
-  expect(changeColorsOf('스킬 개화', '발도')).toEqual(['text-chart-8', 'text-chart-1'])
+  expect(changeColorsOf('스킬 개화', '발도')).toEqual(['text-chart-label-8', 'text-chart-label-1'])
   expect(changeColorsOf('스킬 강화', '차지 크래시')).toEqual(['text-fg-muted', 'text-fg-muted'])
 })
 

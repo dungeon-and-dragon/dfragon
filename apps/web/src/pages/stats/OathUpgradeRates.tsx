@@ -4,8 +4,8 @@ import { formatShare, shareOf } from './set-stats-bars'
 
 type Combinations = NonNullable<ItemStats['oathCombinations']>
 const COMBINATION_LIMIT = 5
-const EARLY_TONES = ['text-chart-8', 'text-chart-1']
-const LATE_TONES = ['text-chart-1', 'text-chart-3', 'text-chart-5']
+const EARLY_TONES = ['text-chart-label-8', 'text-chart-label-1']
+const LATE_TONES = ['text-chart-label-1', 'text-chart-label-3', 'text-chart-label-5']
 
 function CombinationTable({
   range,
@@ -47,7 +47,7 @@ function CombinationTable({
                 {choices.map((value, index) => (
                   <td
                     key={labels[index]}
-                    className={`px-1 text-center font-mono tabular-nums first:pl-3 ${value === 0 ? 'text-fg-disabled' : tones[index] + ' font-semibold'}`}
+                    className={`px-1 text-center font-mono tabular-nums first:pl-3 ${value === 0 ? 'text-fg-subtle' : tones[index] + ' font-semibold'}`}
                   >
                     {value}
                   </td>

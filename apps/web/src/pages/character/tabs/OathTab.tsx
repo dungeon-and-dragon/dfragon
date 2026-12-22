@@ -26,11 +26,11 @@ import { SetPoint, TuneNumeral } from './equipment/item-parts'
 const { heading } = itemTableClasses
 const tones: Record<OathUpgradeChoice, string> = {
   finalDamage: 'text-game-decrease',
-  cooldown: 'text-chart-1',
-  oathPoint: 'text-chart-5',
-  speed: 'text-chart-1',
-  range: 'text-chart-3',
-  defense: 'text-chart-5'
+  cooldown: 'text-chart-label-1',
+  oathPoint: 'text-chart-label-5',
+  speed: 'text-chart-label-1',
+  range: 'text-chart-label-3',
+  defense: 'text-chart-label-5'
 }
 
 const OPTION = 'm-0 flex items-start gap-4 rounded-control border p-4'
@@ -284,7 +284,7 @@ function OathEffects({ view: { upgrade } }: { view: OathView }): React.JSX.Eleme
             {choices.map((choice) => (
               <td
                 key={choice}
-                className={`px-0 text-center font-mono tabular-nums ${counts[choice] === 0 ? 'text-fg-disabled' : tones[choice] + ' font-semibold'}`}
+                className={`px-0 text-center font-mono tabular-nums ${counts[choice] === 0 ? 'text-fg-subtle' : tones[choice] + ' font-semibold'}`}
               >
                 {counts[choice]}
               </td>

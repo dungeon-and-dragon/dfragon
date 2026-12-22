@@ -5,7 +5,6 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
-import neopleOpenApiGrayLogo from '#shared/assets/neople-open-api-gray.png'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
 import { useMyAdventureStore } from '#entities/adventure-guild'
 import {
@@ -314,7 +313,7 @@ it('통계 화면의 표본 정보를 화면 밖 빌드 commit 위에 둔다', a
   expectNoStatsLinks()
 })
 
-it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, 실험실을 지금 항목으로 둔 전역 메뉴, 검색창, 오늘 등급, 모드 전환 버튼을 두고 화면 상자에 멀티서치를 고른 실험실 탭과 게임 바, 표를 둔다', async () => {
+it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, 실험실을 지금 항목으로 둔 전역 메뉴, 검색창, 오늘 등급을 두고 화면 상자에 멀티서치를 고른 실험실 탭과 게임 바, 표를 둔다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
   const header = container.querySelector('header')!
@@ -331,12 +330,8 @@ it('실험실 멀티서치는 전역 바에 아이콘 없는 브랜드 글자, �
   ])
   expect(brand.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   const buttons = [...header.querySelectorAll('button')]
-  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-    '검색 대상',
-    '검색',
-    '다크 모드로 바꾸기'
-  ])
-  expect(grade.compareDocumentPosition(buttons[2]) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['검색 대상', '검색'])
+  expect(buttons[1].compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
 
   const main = container.querySelector('main')!
   expect(labTabs()).toEqual([
@@ -360,9 +355,7 @@ it('메인 화면은 전역 바에 검색창과 현재 메뉴 항목 없이, 화
 
   const header = container.querySelector('header')!
   expect(header.querySelector('form[role="search"]')).toBeNull()
-  expect(
-    [...header.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))
-  ).toEqual(['다크 모드로 바꾸기'])
+  expect(header.querySelectorAll('button')).toHaveLength(0)
   expect(globalMenu()).toEqual([
     ['검색', null],
     ['모험단', null],
@@ -439,14 +432,10 @@ it('화면 상자 아래 푸터에 Neople 로고 링크, 두 약관 화면 링�
   expect(neopleLink.getAttribute('target')).toBe('_blank')
   expect(
     [...neopleLink.querySelectorAll('img')].map((logo) => [
-      logo.dataset.neopleLogo,
       logo.getAttribute('src'),
       logo.getAttribute('alt')
     ])
-  ).toEqual([
-    ['light', neopleOpenApiColorLogo, 'Neople 오픈 API'],
-    ['dark', neopleOpenApiGrayLogo, 'Neople 오픈 API']
-  ])
+  ).toEqual([[neopleOpenApiColorLogo, 'Neople 오픈 API']])
   expect(footerLinks()).toEqual([
     ['', 'https://developers.neople.co.kr', null],
     ['이용약관', '/terms', null],

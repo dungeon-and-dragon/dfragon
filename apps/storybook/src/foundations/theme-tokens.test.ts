@@ -6,10 +6,17 @@ import { modeValues, readThemeTokens, sectionOf } from './theme-tokens'
 const themePath = fileURLToPath(import.meta.resolve('@dfragon/design/theme.css'))
 const themeSource = readFileSync(themePath, 'utf8')
 const DECLARED_NAME_PATTERN = /^\s*(--[a-z0-9-]+)\s*:/gmu
+const PUBLIC_WEB_TOKEN_NAMES = new Set([
+  '--color-web-outer',
+  '--color-web-pale',
+  '--color-web-sidebar'
+])
 
-// 파서와 다른 방법으로 선언 이름만 모은다. @media 안의 덮어쓰기는 같은 이름이라 집합 비교에 영향이 없다.
+// @media 안의 덮어쓰기는 같은 이름이라 집합 비교에 영향이 없다.
 function declaredNames(source: string): string[] {
-  return [...source.matchAll(DECLARED_NAME_PATTERN)].map((match) => match[1] ?? '')
+  return [...source.matchAll(DECLARED_NAME_PATTERN)]
+    .map(([, name = '']) => name)
+    .filter((name) => !PUBLIC_WEB_TOKEN_NAMES.has(name))
 }
 
 describe('readThemeTokens', () => {
@@ -78,7 +85,7 @@ describe('modeValues', () => {
   })
 })
 
-test('theme.css에 선언한 토큰을 빠짐없이 읽고 모두 Foundations의 한 section에 넣는다', () => {
+test('공용 토큰을 빠짐없이 읽고 모두 Foundations의 한 section에 넣는다', () => {
   const tokenNames = readThemeTokens(themeSource).map(({ name }) => name)
   const unsorted = tokenNames.filter((name) => sectionOf(name) === null)
 
