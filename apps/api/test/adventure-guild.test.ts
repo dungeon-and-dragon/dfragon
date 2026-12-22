@@ -61,10 +61,7 @@ async function listen(
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
     todayGrade: { fetchShopGrade: unused },
     adventureGuild,
-    timeline: syncTimeline && {
-      requests: syncRequestRecorder(syncTimeline),
-      close: async () => undefined
-    },
+    timelineRequests: syncTimeline && syncRequestRecorder(syncTimeline),
     writeAccessLog: () => undefined
   })
   await app.listen(0, '127.0.0.1')
@@ -223,7 +220,7 @@ test('모험단 갱신 POST만 전체 캐릭터의 정기 동기화를 요청한
       readAdventureSeasonDays: unused,
       readAdventureSeasonBackfill: unused
     },
-    timeline: { requests: requests.repository, close: async () => undefined },
+    timelineRequests: requests.repository,
     writeAccessLog: () => undefined
   })
   t.after(() => app.close())

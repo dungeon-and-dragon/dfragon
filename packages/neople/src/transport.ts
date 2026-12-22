@@ -15,11 +15,18 @@ import {
 } from './failure.js'
 
 export type FetchTransport = (request: Request, init?: RequestInit) => Promise<Response>
+export type ScheduleNeopleRequest = <Result>(
+  request: () => Promise<Result>,
+  signal?: AbortSignal
+) => Promise<Result>
+
+export const sendNeopleRequest: ScheduleNeopleRequest = (request) => request()
 
 export interface TransportDependencies {
   fetch?: FetchTransport
   origin: string
   recordCall?: RecordNeopleCall
+  schedule?: ScheduleNeopleRequest
 }
 
 export interface RequestOptions {
@@ -58,7 +65,7 @@ function readBody(rawBody: string, response: Response): unknown {
 }
 
 export function createTransport(apiKey: string, deps: TransportDependencies): Transport {
-  const { recordCall } = deps
+  const { recordCall, schedule = sendNeopleRequest } = deps
   const neople = ky.create({
     baseUrl: deps.origin,
     fetch: deps.fetch,
@@ -71,24 +78,28 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
   return {
     async get(operation, path, schema, options = {}) {
       try {
-        return await neople
-          .get(path, {
-            ...options,
-            ...(recordCall && {
-              fetch: (request: Request, init?: RequestInit) => {
-                if (!request.signal.aborted) {
-                  recordCall(operation)
-                }
-                const fetch = deps.fetch ?? globalThis.fetch.bind(globalThis)
+        return await schedule(
+          () =>
+            neople
+              .get(path, {
+                ...options,
+                ...(recordCall && {
+                  fetch: (request: Request, init?: RequestInit) => {
+                    if (!request.signal.aborted) {
+                      recordCall(operation)
+                    }
+                    const fetch = deps.fetch ?? globalThis.fetch.bind(globalThis)
 
-                return fetch(request, init)
-              }
-            }),
-            // Only parseJson sees the response status while ky's .json() keeps its timeout on the body read.
-            // Reading response.text() directly after awaiting the request would leave the body unbounded.
-            parseJson: (rawBody, { response }) => readBody(rawBody, response)
-          })
-          .json(schema)
+                    return fetch(request, init)
+                  }
+                }),
+                // Only parseJson sees the response status while ky's .json() keeps its timeout on the body read.
+                // Reading response.text() directly after awaiting the request would leave the body unbounded.
+                parseJson: (rawBody, { response }) => readBody(rawBody, response)
+              })
+              .json(schema),
+          options.signal
+        )
       } catch (error) {
         if (error instanceof NeopleRequestFailure) {
           throw error

@@ -72,12 +72,6 @@ import {
   createScoreEngine
 } from '@dfragon/server-core/infrastructure/score/index.js'
 
-export interface TimelineSyncOptions {
-  // 동기화는 캐릭터 목록 worker가 하고, API는 요청 테이블에 넣는다(ADR 0091).
-  readonly requests: TimelineSyncRequestRepository
-  readonly close: () => Promise<void>
-}
-
 export interface ApiServicesOptions {
   readonly search: {
     readonly searchCharacters: SearchCharacters
@@ -93,7 +87,9 @@ export interface ApiServicesOptions {
     | 'readStoredPayloads'
     | 'readFreshStoredPayloads'
   >
-  readonly timeline?: TimelineSyncOptions
+  readonly timelineRequests?: TimelineSyncRequestRepository
+  readonly closeDatabase?: () => Promise<void>
+  readonly checkReady?: () => Promise<void>
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
   readonly recordCharacterScore?: CharacterBasicRepository['recordScore']
@@ -146,8 +142,8 @@ const noSkillDetail: FetchSkillDetail = async () => {
   throw new Error('Skill detail lookup is not configured')
 }
 
-function createTimelineSync(timeline: TimelineSyncOptions, reportCode: ReportCode) {
-  const requests = new TimelineSyncRequestService(timeline.requests, {
+function createTimelineSync(repository: TimelineSyncRequestRepository, reportCode: ReportCode) {
+  const requests = new TimelineSyncRequestService(repository, {
     now: () => new Date()
   })
 
@@ -172,18 +168,13 @@ function createAdventureGuild(
   timelineSync: TimelineSync | undefined
 ): AdventureGuildService {
   if (repository === undefined) {
-    return new AdventureGuildService(
-      emptyAdventureGuildRepository,
-      async () => undefined,
-      noSeasonBackfill
-    )
+    return new AdventureGuildService(emptyAdventureGuildRepository, undefined, noSeasonBackfill)
   }
 
-  // 요청 테이블은 DB 설정이 있을 때만 있어, 테스트처럼 모험단 읽기만 준 앱은 동기화를 요청하지 않는다.
-  const requestTimelineSync: RequestTimelineSync =
+  const requestTimelineSync: RequestTimelineSync | undefined =
     timelineSync !== undefined
       ? (characters) => timelineSync.requests.request(characters, { enhancementBackfill: false })
-      : async () => undefined
+      : undefined
   const seasonBackfill = timelineSync?.requests ?? noSeasonBackfill
 
   return new AdventureGuildService(repository, requestTimelineSync, seasonBackfill)
@@ -204,7 +195,7 @@ async function runCloseSteps(steps: readonly (() => unknown)[]): Promise<void> {
 }
 
 export async function createApiServices(options: ApiServicesOptions, reportCode: ReportCode) {
-  const { timeline, recordCharacterBasic } = options
+  const { timelineRequests, recordCharacterBasic } = options
   const buildInfo = await readApiBuildInfo(options.buildInfoPath)
   const skillRatesModule =
     options.skillRates?.module ??
@@ -219,9 +210,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     report: reportCode,
     spawn: options.spawnScoreWorker
   })
-  const timelineSync = timeline && createTimelineSync(timeline, reportCode)
+  const timelineSync = timelineRequests && createTimelineSync(timelineRequests, reportCode)
 
-  // DB 설정이 없으면 구독 함수가 없어, 상세 조회가 캐릭터를 받아도 동기화와 기록을 하지 않는다.
   const subscribers: CharacterFetchedSubscriber[] = []
   if (timelineSync !== undefined) {
     subscribers.push(({ serverId, characterId }) => {
@@ -349,6 +339,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   return {
     services: {
       buildInfo,
+      checkReady: options.checkReady,
       search,
       details,
       equipmentSimulation,
@@ -380,7 +371,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         closeServer,
         // worker를 멈추면 기다리던 계산이 점수 없이 끝나므로, 상세 조회가 진행 중인 요청을 취소한 뒤에 멈춘다.
         () => engine.close(),
-        () => timeline?.close()
+        () => options.closeDatabase?.()
       ])
     }
   }

@@ -36,4 +36,4 @@ export {
   characterBasicSchema,
   characterSkillStyleSchema
 } from './schemas.js'
-export type { FetchTransport } from './transport.js'
+export type { FetchTransport, ScheduleNeopleRequest } from './transport.js'

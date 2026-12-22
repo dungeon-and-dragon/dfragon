@@ -238,10 +238,7 @@ async function listen(
       readAdventureSeasonDays: unused,
       ...reader
     },
-    timeline: {
-      requests,
-      close: async () => undefined
-    },
+    timelineRequests: requests,
     writeAccessLog: () => undefined
   })
   await app.listen(0, '127.0.0.1')

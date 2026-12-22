@@ -21,7 +21,9 @@ import type { ApiServices } from '#runtime/api-services.js'
 
 export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   const routes = new Hono<AccessLogEnv>()
-  routes.route('/health', new HealthController().routes())
+  const health = new HealthController(services.checkReady)
+  routes.route('/health', health.routes())
+  routes.route('/ready', health.readinessRoutes())
   routes.route('/version', new VersionController(services.buildInfo).routes())
   routes.route('/characters', new CharacterSearchController(services.search).routes())
   routes.route('/characters', new CharacterDetailController(services.details).routes())

@@ -20,7 +20,7 @@ import type { AdventureGuildRepository } from './repository.js'
 export class AdventureGuildService {
   constructor(
     private readonly repository: AdventureGuildRepository,
-    private readonly requestTimelineSync: RequestTimelineSync,
+    private readonly requestTimelineSync: RequestTimelineSync | undefined,
     private readonly seasonBackfill: SeasonBackfillRequests
   ) {}
 
@@ -29,6 +29,9 @@ export class AdventureGuildService {
   }
 
   async refreshAdventure(adventureName: string): Promise<void> {
+    if (this.requestTimelineSync === undefined) {
+      return
+    }
     const characters = await this.repository.readAdventureCharacters(adventureName)
 
     await this.requestTimelineSync(
@@ -36,7 +39,11 @@ export class AdventureGuildService {
     )
   }
 
-  adventureRefreshPending(adventureName: string): Promise<boolean> {
+  async adventureRefreshPending(adventureName: string): Promise<boolean> {
+    if (this.requestTimelineSync === undefined) {
+      return false
+    }
+
     return this.repository.hasAdventureTimelineSyncRequests(adventureName)
   }
 

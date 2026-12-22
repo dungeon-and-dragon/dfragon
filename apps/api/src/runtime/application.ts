@@ -2,9 +2,10 @@ import {
   type DatabaseConfiguration,
   createDatabaseClient,
   readEpicSoulEquipment,
-  saveEpicSoulEquipment
+  saveEpicSoulEquipment,
+  verifyDevelopmentConnection
 } from '@dfragon/database'
-import { type RecordNeopleCall, createNeopleClient } from '@dfragon/neople'
+import { type RecordNeopleCall, createNeopleClient, createNeopleImageClient } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
   createNeopleCatalog,
@@ -22,6 +23,7 @@ import {
 } from '#infrastructure/database/index.js'
 import {
   createNeopleEpicSoulEquipment,
+  createNeopleCharacterImage,
   createNeopleCharacterSearch,
   createNeopleConversionListing,
   createNeopleLowestListing,
@@ -31,6 +33,7 @@ import {
 import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
+import { createDevelopmentNeopleScheduler } from './development-neople.js'
 
 type RuntimeConfiguration = Awaited<ReturnType<typeof readRuntimeConfiguration>>
 
@@ -39,16 +42,19 @@ type RuntimeConfiguration = Awaited<ReturnType<typeof readRuntimeConfiguration>>
 // 운영의 첫 계산은 쿼리 12개를 함께 보낸 상세 하나가 길어야 55초였으므로, 쿼리 하나가 3분을 넘으면 비정상으로 보고 끊는다.
 const CLEAR_STATS_POOL = {
   maxConnections: 2,
-  connectionTimeoutMs: 10_000,
-  statementTimeoutMs: 180_000
+  connectionTimeoutMs: 10_000
 }
+const CLEAR_STATS_STATEMENT_TIMEOUT_MS = 180_000
 
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
-  neople: ReturnType<typeof createNeopleClient>
+  neople: ReturnType<typeof createNeopleClient>,
+  development: boolean
 ): Pick<
   ApiHttpAppOptions,
-  | 'timeline'
+  | 'timelineRequests'
+  | 'closeDatabase'
+  | 'checkReady'
   | 'recordCharacterBasic'
   | 'recordCharacterSkillStyle'
   | 'recordCharacterScore'
@@ -70,18 +76,33 @@ function createDatabaseSubscribers(
     return {}
   }
   const client = createDatabaseClient(database)
-  const clearStatsClient = createDatabaseClient(database, CLEAR_STATS_POOL)
+  const statementTimeoutMs = development ? undefined : CLEAR_STATS_STATEMENT_TIMEOUT_MS
+  const clearStatsClient = createDatabaseClient(database, {
+    ...CLEAR_STATS_POOL,
+    statementTimeoutMs
+  })
   const characterBasic = new DatabaseCharacterBasicRepository(client)
   const characterSearch = new DatabaseCharacterSearchRepository(client)
+  const timelineRequests = development
+    ? undefined
+    : new DatabaseTimelineSyncRequestRepository(client)
 
-  // 클리어 통계는 clearStatsClient, 나머지 option은 client를 함께 쓰며, 공개 app이 닫힐 때 `timeline.close`로 모두 닫는다.
+  let checking: Promise<void> | undefined
+  const checkReady = development
+    ? () => {
+        checking ??= verifyDevelopmentConnection(database).finally(() => {
+          checking = undefined
+        })
+
+        return checking
+      }
+    : undefined
 
   return {
-    timeline: {
-      requests: new DatabaseTimelineSyncRequestRepository(client),
-      close: async () => {
-        await Promise.all([client.$disconnect(), clearStatsClient.$disconnect()])
-      }
+    timelineRequests,
+    checkReady,
+    closeDatabase: async () => {
+      await Promise.all([client.$disconnect(), clearStatsClient.$disconnect()])
     },
     recordCharacterBasic: (basic) => characterBasic.recordBasic(basic),
     recordCharacterSkillStyle: (style) => characterBasic.recordSkillStyle(style),
@@ -110,13 +131,14 @@ export function createApiRuntimeOptions(
   configuration: RuntimeConfiguration,
   recordNeopleCall?: RecordNeopleCall
 ): ApiHttpAppOptions {
-  const neople = createNeopleClient(configuration.apiKey, recordNeopleCall)
+  const schedule = configuration.development ? createDevelopmentNeopleScheduler() : undefined
+  const neople = createNeopleClient(configuration.apiKey, recordNeopleCall, schedule)
   const {
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
     searchStoredCharacters,
     ...database
-  } = createDatabaseSubscribers(configuration.database, neople)
+  } = createDatabaseSubscribers(configuration.database, neople, configuration.development)
 
   return {
     search: {
@@ -130,6 +152,7 @@ export function createApiRuntimeOptions(
       catalog: new CatalogService(createNeopleCatalog(neople))
     },
     ...database,
+    fetchCharacterImage: createNeopleCharacterImage(createNeopleImageClient(schedule)),
     todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
