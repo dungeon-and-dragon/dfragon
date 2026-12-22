@@ -33,7 +33,6 @@ type MenuGroup = {
 }
 
 const MOBILE_QUERY = '(width < 640px)'
-const CHARACTER_SEARCH_PATH = /^\/(?:search\/?$|c\/[^/]+\/[^/]+\/?$)/
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
@@ -43,7 +42,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
   {
     label: '캐릭터',
     items: [
-      { label: '캐릭터 검색', to: '/', currentOn: CHARACTER_SEARCH_PATH, Icon: SearchIcon },
+      { label: '캐릭터 검색', to: '/search', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
       { label: '조건 검색', to: '/find' },
       { label: '모험단', to: '/adventures', currentOn: ADVENTURE_PATH },
       { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
@@ -55,7 +54,8 @@ const MENU_GROUPS: readonly MenuGroup[] = [
       { label: '장비 시뮬레이터', to: '/simulator', currentOn: CHARACTER_SIMULATOR_PATH },
       { label: '마법부여', to: '/lab/enchants' },
       { label: '마부 현황', to: '/lab/auction-orbs' },
-      { label: '숨은 에소찾기', to: '/lab/epic-souls' }
+      { label: '숨은 에소찾기', to: '/lab/epic-souls' },
+      { label: '소울 결정 가격', to: '/soul-prices' }
     ]
   },
   { label: '통계', items: [{ label: '명성 통계', to: '/stats' }] }

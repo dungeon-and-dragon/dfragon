@@ -24,10 +24,12 @@ function goldPerRevelation({ unitPrice, revelationCount }: SoulPrice): number | 
   return Math.round(unitPrice / revelationCount)
 }
 
-export function SoulPriceBox(): React.JSX.Element {
+export function SoulPriceBox({ heading = 'h2' }: { heading?: 'h1' | 'h2' }): React.JSX.Element {
   return (
     <div className="min-w-0 flex-[1_1_400px]">
-      <SoulPrices />
+      <ListBox name={NAME} heading={heading}>
+        <SoulPrices />
+      </ListBox>
     </div>
   )
 }
@@ -38,42 +40,34 @@ function SoulPrices(): React.JSX.Element {
   switch (result.status) {
     case 'loading':
       return (
-        <ListBox name={NAME}>
-          <div aria-busy="true">
-            <SoulPriceTable>
-              {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-                <SkeletonRow key={index} />
-              ))}
-            </SoulPriceTable>
-          </div>
-        </ListBox>
-      )
-    case 'error':
-      return (
-        <ListBox name={NAME}>
-          <StateMessage kind="error">{result.message}</StateMessage>
-        </ListBox>
-      )
-    case 'success':
-      return (
-        <ListBox name={NAME}>
+        <div aria-busy="true">
           <SoulPriceTable>
-            {result.value.map((crystal) => (
-              <tr key={crystal.itemName}>
-                <td>
-                  <span title={crystal.itemName} className="inline-block align-middle">
-                    <ItemIcon
-                      itemId={crystal.itemId}
-                      rarity={itemRarityOfGrade(crystal.itemRarity)}
-                    />
-                  </span>
-                </td>
-                <td className="table-num">{goldOf(crystal.unitPrice)}</td>
-                <td className="table-num font-semibold">{goldOf(goldPerRevelation(crystal))}</td>
-              </tr>
+            {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+              <SkeletonRow key={index} />
             ))}
           </SoulPriceTable>
-        </ListBox>
+        </div>
+      )
+    case 'error':
+      return <StateMessage kind="error">{result.message}</StateMessage>
+    case 'success':
+      return (
+        <SoulPriceTable>
+          {result.value.map((crystal) => (
+            <tr key={crystal.itemName}>
+              <td>
+                <span title={crystal.itemName} className="inline-block align-middle">
+                  <ItemIcon
+                    itemId={crystal.itemId}
+                    rarity={itemRarityOfGrade(crystal.itemRarity)}
+                  />
+                </span>
+              </td>
+              <td className="table-num">{goldOf(crystal.unitPrice)}</td>
+              <td className="table-num font-semibold">{goldOf(goldPerRevelation(crystal))}</td>
+            </tr>
+          ))}
+        </SoulPriceTable>
       )
   }
 }

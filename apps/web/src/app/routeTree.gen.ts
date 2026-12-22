@@ -18,6 +18,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RankingsRouteImport } from './routes/rankings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SimulatorRouteImport } from './routes/simulator'
+import { Route as SoulPricesRouteImport } from './routes/soul-prices'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdventuresIndexRouteImport } from './routes/adventures.index'
 import { Route as ClearsIndexRouteImport } from './routes/clears.index'
@@ -86,6 +87,11 @@ const SearchRoute = SearchRouteImport.update({
 const SimulatorRoute = SimulatorRouteImport.update({
   id: '/simulator',
   path: '/simulator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoulPricesRoute = SoulPricesRouteImport.update({
+  id: '/soul-prices',
+  path: '/soul-prices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -224,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
@@ -332,6 +341,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/soul-prices'
     | '/terms'
     | '/clears/$content'
     | '/guilds/$guildId'
@@ -367,6 +377,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/soul-prices'
     | '/terms'
     | '/clears/$content'
     | '/guilds/$guildId'
@@ -402,6 +413,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/soul-prices'
     | '/terms'
     | '/clears/$content'
     | '/guilds/$guildId'
@@ -438,6 +450,7 @@ export interface RootRouteChildren {
   RankingsRoute: typeof RankingsRoute
   SearchRoute: typeof SearchRoute
   SimulatorRoute: typeof SimulatorRoute
+  SoulPricesRoute: typeof SoulPricesRoute
   TermsRoute: typeof TermsRoute
   ClearsContentRoute: typeof ClearsContentRoute
   GuildsGuildIdRoute: typeof GuildsGuildIdRoute
@@ -527,6 +540,13 @@ declare module '@tanstack/react-router' {
       path: '/simulator'
       fullPath: '/simulator'
       preLoaderRoute: typeof SimulatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/soul-prices': {
+      id: '/soul-prices'
+      path: '/soul-prices'
+      fullPath: '/soul-prices'
+      preLoaderRoute: typeof SoulPricesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -710,6 +730,7 @@ const rootRouteChildren: RootRouteChildren = {
   RankingsRoute: RankingsRoute,
   SearchRoute: SearchRoute,
   SimulatorRoute: SimulatorRoute,
+  SoulPricesRoute: SoulPricesRoute,
   TermsRoute: TermsRoute,
   ClearsContentRoute: ClearsContentRoute,
   GuildsGuildIdRoute: GuildsGuildIdRoute,

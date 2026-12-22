@@ -3,15 +3,17 @@ import type { ReactNode } from 'react'
 export function ListBox({
   name,
   fillHeight = false,
+  heading: Heading = 'h2',
   children
 }: {
   name: string
   fillHeight?: boolean
+  heading?: 'h1' | 'h2'
   children?: ReactNode
 }): React.JSX.Element {
   return (
     <section aria-label={name} className={`section min-w-0${fillHeight ? ' flex flex-col' : ''}`}>
-      <h2 className="section-title">{name}</h2>
+      <Heading className="section-title">{name}</Heading>
       {children}
     </section>
   )

@@ -29,7 +29,8 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
   const router = getRouter()
   const urls = sitemapUrls()
 
-  expect(urls.length).toBeGreaterThan(0)
+  expect(urls).toContain(`${SITE_ORIGIN}/search`)
+  expect(urls).toContain(`${SITE_ORIGIN}/soul-prices`)
 
   for (const url of urls) {
     expect(url.startsWith(SITE_ORIGIN)).toBe(true)
@@ -37,7 +38,8 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
     const pathname = url.slice(SITE_ORIGIN.length)
     const [matchedRoutes, , foundRoute] = router.getMatchedRoutes(pathname)
     const head = matchedRoutes.at(-1)?.options.head as ((context: object) => Head) | undefined
-    const { links = [], meta = [] } = head?.({ params: {}, loaderData: undefined }) ?? {}
+    const context = { params: {}, loaderData: undefined, match: { search: {} } }
+    const { links = [], meta = [] } = head?.(context) ?? {}
 
     expect(foundRoute, url).toBeDefined()
     expect(links, url).toContainEqual({ rel: 'canonical', href: url })

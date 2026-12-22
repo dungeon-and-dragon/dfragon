@@ -5,7 +5,6 @@ import { characterUrl } from '#entities/character-detail/api/character-detail.ha
 import { bufferCard, dealerCard } from '#entities/character/api/character-cards.fixture'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { characterDetailHandlers } from '#pages/character/api/character.handlers'
-import { soulPricesFixture } from '#pages/home/api/soul-prices.fixture'
 import { SOUL_PRICES_URL, soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
 import { previewCharacter } from '#pages/multisearch/api/card-preview.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
@@ -72,17 +71,10 @@ const searchHandler = http.get(`${API_BASE_URL}/characters`, ({ request }) => {
   return HttpResponse.json({ rows })
 })
 
-const unavailablePrices = http.get(SOUL_PRICES_URL, () => {
-  const crystals = soulPricesFixture.crystals.map((crystal) => ({ ...crystal, unitPrice: null }))
-
-  return HttpResponse.json({ crystals })
-})
-
 const emptyPrices = http.get(SOUL_PRICES_URL, () => HttpResponse.json({ crystals: [] }))
 
 const priceHandlers = {
   ...soulPricesHandlers,
-  unavailable: unavailablePrices,
   empty: emptyPrices
 }
 

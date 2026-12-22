@@ -276,20 +276,6 @@ body:has(.web2811-drawer[open]) {
     0 5px currentColor;
 }
 
-.web2811-entry {
-  display: flex;
-  max-width: 640px;
-  margin-inline: auto;
-  padding: var(--spacing-12) var(--spacing-4);
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--spacing-4);
-}
-
-.web2811-entry > div {
-  flex: initial;
-}
-
 .web2811-character {
   min-width: 0;
   container: web2811-character / inline-size;
@@ -305,11 +291,11 @@ body:has(.web2811-drawer[open]) {
   height: 112px;
 }
 
-.web2811 :is(.web2811-entry, .web2811-feed, .web2811-blog) :is(h1, h2, p) {
+.web2811 :is(.web2811-feed, .web2811-blog) :is(h1, h2, p) {
   margin: 0;
 }
 
-.web2811 :is(.web2811-entry, .web2811-feed, .web2811-blog) h1,
+.web2811 :is(.web2811-feed, .web2811-blog) h1,
 .web2811-feed-lead h2 {
   font-size: var(--text-xl);
   line-height: var(--text-xl--line-height);
@@ -746,10 +732,6 @@ body:has(.web2811-drawer[open]) {
 
   .web2811-build {
     left: var(--spacing-3);
-  }
-
-  .web2811-entry {
-    padding-block: var(--spacing-6);
   }
 }
 

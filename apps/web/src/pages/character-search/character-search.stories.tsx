@@ -39,6 +39,16 @@ const searchHandler = http.get(`${API_BASE_URL}/characters`, () =>
   HttpResponse.json({ rows: searchedCharacters })
 )
 
+export const 캐릭터검색: Story = {
+  render: () => (
+    <StoryFrame path="/search">
+      <StoryScreen>
+        <CharacterSearchScreen />
+      </StoryScreen>
+    </StoryFrame>
+  )
+}
+
 export const 캐릭터검색결과: Story = {
   parameters: { msw: [searchHandler] },
   render: () => (
