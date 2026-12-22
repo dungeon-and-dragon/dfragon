@@ -5,6 +5,7 @@
 @import '@dfragon/design/base.css' layer(base);
 @import '@dfragon/design/components.css' layer(components);
 @import 'tailwindcss/utilities.css' layer(utilities);
+@import '../../web/src/app/site-frame.css';
 
 @source '../src';
 @source '../../../packages/ui/src';

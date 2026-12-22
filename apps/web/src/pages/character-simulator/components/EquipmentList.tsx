@@ -67,73 +67,75 @@ export function EquipmentList({
   const resolved = resolvedItemsOf(rows, changes)
 
   return (
-    <table className="table table-wrap table-fixed">
-      <thead>
-        <tr>
-          <th scope="col" className="w-[80px] max-sm:hidden">
-            부위
-          </th>
-          <th scope="col">장비</th>
-          <th scope="col" className="w-[88px]">
-            강화, 증폭
-          </th>
-          <th scope="col" className="w-[240px] max-sm:hidden">
-            마법부여
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {targets.map((target) => {
-          const selected = target.key === selectedKey
+    <div className="table-scroll">
+      <table className="table table-wrap table-fixed sm:min-w-[600px]">
+        <thead>
+          <tr>
+            <th scope="col" className="w-[80px] max-sm:hidden">
+              부위
+            </th>
+            <th scope="col">장비</th>
+            <th scope="col" className="w-[88px]">
+              강화, 증폭
+            </th>
+            <th scope="col" className="w-[240px] max-sm:hidden">
+              마법부여
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {targets.map((target) => {
+            const selected = target.key === selectedKey
 
-          switch (target.kind) {
-            case 'equipmentSet':
-              return (
-                <EquipmentSetRow
-                  key={target.key}
-                  target={target.key}
-                  equipmentSet={target.equipmentSet}
-                  changes={changes}
-                  setPoint={setPoint}
-                  selected={selected}
-                  onSelect={onSelect}
-                />
-              )
-            case 'equipment':
-              return (
-                <EquipmentRow
-                  key={target.key}
-                  target={target.key}
-                  slot={target.slot}
-                  shown={resolved[target.slot.slotId] ?? target.slot}
-                  changes={changes}
-                  selected={selected}
-                  onSelect={onSelect}
-                />
-              )
-            case 'slotItem':
-              return (
-                <SlotItemRow
-                  key={target.key}
-                  target={target.key}
-                  slotItem={target.slotItem}
-                  changes={changes}
-                  platinums={platinums}
-                  selected={selected}
-                  onSelect={onSelect}
-                />
-              )
-            case 'avatar':
-            case 'switching':
-            case 'oathSet':
-            case 'oathBody':
-            case 'oathUpgrade':
-            case 'crystal':
-              return null
-          }
-        })}
-      </tbody>
-    </table>
+            switch (target.kind) {
+              case 'equipmentSet':
+                return (
+                  <EquipmentSetRow
+                    key={target.key}
+                    target={target.key}
+                    equipmentSet={target.equipmentSet}
+                    changes={changes}
+                    setPoint={setPoint}
+                    selected={selected}
+                    onSelect={onSelect}
+                  />
+                )
+              case 'equipment':
+                return (
+                  <EquipmentRow
+                    key={target.key}
+                    target={target.key}
+                    slot={target.slot}
+                    shown={resolved[target.slot.slotId] ?? target.slot}
+                    changes={changes}
+                    selected={selected}
+                    onSelect={onSelect}
+                  />
+                )
+              case 'slotItem':
+                return (
+                  <SlotItemRow
+                    key={target.key}
+                    target={target.key}
+                    slotItem={target.slotItem}
+                    changes={changes}
+                    platinums={platinums}
+                    selected={selected}
+                    onSelect={onSelect}
+                  />
+                )
+              case 'avatar':
+              case 'switching':
+              case 'oathSet':
+              case 'oathBody':
+              case 'oathUpgrade':
+              case 'crystal':
+                return null
+            }
+          })}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

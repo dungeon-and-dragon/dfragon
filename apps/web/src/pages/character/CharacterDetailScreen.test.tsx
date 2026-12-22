@@ -202,7 +202,11 @@ it('딜러 요약은 이름, 서버와 모험단과 길드, 전직과 레벨, �
   const card: Card = { role: 'dealer', score: scoreOf({ value: 392332 }) }
   await renderLoaded(detailOf({ card }))
 
-  expect(textLines()).toEqual(['커피갱신30분 전', '바칼동네커피필로시스', '버서커Lv 115'])
+  expect(textLines()).toEqual([
+    '커피갱신30분 전장비 시뮬레이터',
+    '바칼동네커피필로시스',
+    '버서커Lv 115'
+  ])
   expect(summary().querySelector('img')?.getAttribute('src')).toBe(
     'https://img-api.neople.co.kr/df/servers/bakal/characters/dealer-1?zoom=1'
   )
@@ -237,18 +241,21 @@ it('모험단, 길드 이름은 그 페이지로 가는 링크다', async () => 
     link.getAttribute('href')
   ])
   expect(links).toEqual([
+    ['장비 시뮬레이터', '/c/bakal/dealer-1/simulator'],
     ['동네커피', '/adventures/%EB%8F%99%EB%84%A4%EC%BB%A4%ED%94%BC'],
     ['필로시스', '/guilds/guild-1']
   ])
 })
 
-it('장비 시뮬레이터는 마지막 탭 바로 오른쪽에서 시뮬레이터 화면으로 가는 링크다', async () => {
+it('캐릭터 요약에서 갱신 버튼 옆의 장비 시뮬레이터 링크로 이동할 수 있다', async () => {
   await renderLoaded(detailOf())
 
-  const simulator = container.querySelector('[role="tablist"]')?.nextElementSibling
+  const simulator = refreshButton().parentElement?.querySelector('a[href$="/simulator"]')
   expect(simulator?.tagName).toBe('A')
   expect(simulator?.textContent).toBe('장비 시뮬레이터')
   expect(simulator?.getAttribute('href')).toBe('/c/bakal/dealer-1/simulator')
+  expect(container.querySelector('[role="tablist"] a[href$="/simulator"]')).toBeNull()
+  expect(container.querySelectorAll('a[href$="/simulator"]')).toHaveLength(1)
 })
 
 it('캐릭터 탭 바에는 스킬 퍼쿨 화면으로 가는 링크가 없다', async () => {

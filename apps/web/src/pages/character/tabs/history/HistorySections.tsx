@@ -177,40 +177,42 @@ export function NameChanges({
   return (
     <section aria-label="이름 변경">
       <Heading title="이름 변경" count={changes.length} />
-      <table className="table table-wrap">
-        <thead>
-          <tr>
-            <th scope="col" className="w-[160px]">
-              일시
-            </th>
-            <th scope="col" className="w-[96px]">
-              종류
-            </th>
-            <th scope="col">이름</th>
-          </tr>
-        </thead>
-        <tbody>
-          {changes.toReversed().map(({ kind, at, before, after }, index) => (
-            <tr key={`${index}-${kind}-${at}`}>
-              <td className="num text-xs whitespace-nowrap text-fg-subtle">
-                {formatSeoulFullDateTime(at)}
-              </td>
-              <td>
-                <span className={BADGE}>{NAME_CHANGE_LABELS[kind]}</span>
-              </td>
-              <td>
-                <span className="text-fg-subtle">{before}</span>
-                <span aria-label="에서" className="mx-2 text-fg-subtle">
-                  →
-                </span>
-                <span className={`font-semibold ${kind === 'adventure' ? 'text-fg-muted' : ''}`}>
-                  {after}
-                </span>
-              </td>
+      <div className="table-scroll">
+        <table className="table table-wrap">
+          <thead>
+            <tr>
+              <th scope="col" className="w-[160px]">
+                일시
+              </th>
+              <th scope="col" className="w-[96px]">
+                종류
+              </th>
+              <th scope="col">이름</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {changes.toReversed().map(({ kind, at, before, after }, index) => (
+              <tr key={`${index}-${kind}-${at}`}>
+                <td className="num text-xs whitespace-nowrap text-fg-subtle">
+                  {formatSeoulFullDateTime(at)}
+                </td>
+                <td>
+                  <span className={BADGE}>{NAME_CHANGE_LABELS[kind]}</span>
+                </td>
+                <td>
+                  <span className="text-fg-subtle">{before}</span>
+                  <span aria-label="에서" className="mx-2 text-fg-subtle">
+                    →
+                  </span>
+                  <span className={`font-semibold ${kind === 'adventure' ? 'text-fg-muted' : ''}`}>
+                    {after}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }

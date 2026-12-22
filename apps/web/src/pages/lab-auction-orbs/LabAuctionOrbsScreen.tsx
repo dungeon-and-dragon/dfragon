@@ -5,7 +5,6 @@ import { useState } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
 import { AdventureNameForm, useAdventureCharacters } from '#features/adventure-search'
 import { AuctionOrbGrid, AuctionOrbChoice } from '#widgets/auction-orb-choice'
-import { LabTabs } from '#widgets/lab-tabs'
 import {
   available,
   CONTENTS,
@@ -130,7 +129,6 @@ export function LabAuctionOrbsScreen({
   return (
     <div className="flex flex-col">
       <h1 className="sr-only">마부 현황</h1>
-      <LabTabs />
       <div className="section flex flex-wrap items-center justify-between gap-3 px-4">
         <AdventureNameForm
           initialName={initialAdventureName ?? ''}

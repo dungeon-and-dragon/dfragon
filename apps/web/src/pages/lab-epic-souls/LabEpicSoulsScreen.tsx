@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdventureNameForm, useAdventureCharacters } from '#features/adventure-search'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { LabTabs } from '#widgets/lab-tabs'
 import { useEpicSoulRecoveries } from './api/useEpicSoulRecoveries'
 import { EpicSoulTable } from './ui/EpicSoulTable'
 
@@ -35,7 +34,6 @@ export function LabEpicSoulsScreen({
 
   return (
     <div className="flex flex-col">
-      <LabTabs />
       <div className="section flex flex-wrap items-center gap-3 px-4">
         <AdventureNameForm
           initialName={initialAdventureName ?? ''}

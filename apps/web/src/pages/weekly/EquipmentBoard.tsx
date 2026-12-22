@@ -142,8 +142,8 @@ function SlotHead({ sticky = false }: { sticky?: boolean }): React.JSX.Element {
 
 function EquipmentTable({ rows }: { rows: readonly EquipmentBoardRow[] }): React.JSX.Element {
   return (
-    <div className="max-sm:hidden">
-      <table className="table table-fixed">
+    <div className="max-sm:hidden @max-[650px]/site-content:relative @max-[650px]/site-content:overflow-x-auto">
+      <table className="table table-fixed @max-[650px]/site-content:min-w-[650px]">
         <SlotColumns />
         <SlotHead sticky />
         <tbody>
