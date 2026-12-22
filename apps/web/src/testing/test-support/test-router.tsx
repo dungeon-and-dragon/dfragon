@@ -6,6 +6,8 @@ import {
 } from '@tanstack/react-router'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 
+export { useNavigate, useRouterState } from '@tanstack/react-router'
+
 const RouteContent = createContext<ReactNode>(null)
 
 function RenderedContent(): ReactNode {
