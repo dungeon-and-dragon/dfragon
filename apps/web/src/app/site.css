@@ -10,26 +10,3 @@
 html {
   scrollbar-gutter: stable;
 }
-
-/* 푸터의 모드별 Neople 로고는 html의 data-color-mode와 시스템 설정을 함께 보고 고른다. 숨긴 로고는 display: none이라
-   보조 기술에도 읽히지 않는다. */
-[data-neople-logo] {
-  display: block;
-}
-
-:root[data-color-mode='dark'] [data-neople-logo='light'],
-:root[data-color-mode='light'] [data-neople-logo='dark'] {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-color-mode='light']) [data-neople-logo='light'] {
-    display: none;
-  }
-}
-
-@media not all and (prefers-color-scheme: dark) {
-  :root:not([data-color-mode='dark']) [data-neople-logo='dark'] {
-    display: none;
-  }
-}

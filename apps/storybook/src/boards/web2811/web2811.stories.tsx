@@ -18,7 +18,7 @@ import { catalogHandlers } from './catalogHandlers'
 
 const meta = {
   title: 'Boards/공개 웹 레이아웃',
-  parameters: boardParameters,
+  parameters: { ...boardParameters, publicWebTheme: true },
   globals: { colorMode: 'light' }
 } satisfies Meta
 

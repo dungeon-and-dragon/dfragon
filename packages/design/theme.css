@@ -1,7 +1,6 @@
 /*
  * DFragon 디자인 토큰의 원본. 값은 이 파일에서만 고친다.
- * 바탕, 글자, 선과 신호색은 무채색이고, 색은 상황별 색(성공, 경고, 검색 실패, 오류), 게임 클라이언트 값을 쓰는 게임 색과
- * 차트 계열 색에만 쓴다. 게임 색 밖의 강조 색은 두지 않는다.
+ * 공용 바탕, 글자, 선과 신호색은 무채색이다. 공개 웹은 별도 스코프에서 아이스 블루를 쓴다.
  * 색 토큰은 light-dark(라이트, 다크)로 두 모드 값을 함께 둔다. 모드 고르기는 base.css가 color-scheme으로 한다.
  * 상황별 색의 옅은 면(--color-*-weak)은 canvas 위에 그 색을 다크 14%, 라이트 10%로 섞은 불투명 값이다.
  * 반투명이면 hover, 선택 행 바탕과 섞여 어두워져 글자 명암비가 떨어진다.
@@ -28,6 +27,119 @@
   --gray-850: #1c1c1f;
   --gray-900: #151517;
   --gray-950: #0a0a0b;
+}
+
+:root[data-theme='public-web'] {
+  color-scheme: only light;
+
+  /* 차트 파랑을 흰색에 6% 섞은 외곽 배경. 브라우저 UI의 theme-color에는 같은 sRGB 값을 넣는다. */
+  --color-web-outer: #f2f7fd;
+  --color-web-pale: color-mix(in srgb, var(--color-chart-1) 4%, var(--gray-0));
+  --color-web-sidebar: color-mix(in srgb, var(--color-chart-1) 10%, var(--gray-0));
+
+  /* 반전 tooltip이 공용 다크 색을 쓸 수 있도록 두 값을 둔다. */
+  --color-surface: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 7%, var(--gray-0)),
+    var(--gray-900)
+  );
+  --color-inset: light-dark(var(--color-web-sidebar), var(--gray-850));
+  --color-control: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 12%, var(--gray-0)),
+    var(--gray-825)
+  );
+  --color-control-hover: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 17%, var(--gray-0)),
+    var(--gray-750)
+  );
+  --color-line: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 11%, var(--gray-150)),
+    var(--gray-800)
+  );
+  --color-line-strong: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 17%, var(--gray-200)),
+    var(--gray-700)
+  );
+  --color-line-tooltip: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 30%, var(--gray-350)),
+    var(--gray-600)
+  );
+  --color-line-input: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 30%, var(--gray-350)),
+    var(--gray-500)
+  );
+  --color-signal: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 79%, var(--gray-950)),
+    var(--gray-50)
+  );
+  --color-signal-hover: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 65%, var(--gray-950)),
+    var(--gray-0)
+  );
+  --color-fg-subtle: light-dark(var(--gray-600), var(--gray-400));
+  --color-fg-placeholder: var(--color-fg-subtle);
+
+  --color-card-control: var(--color-control);
+  --color-card-control-hover: var(--color-control-hover);
+  --color-card-border: var(--color-line);
+  --color-card-border-strong: var(--color-line-strong);
+  --color-card-fg-subtle: var(--color-fg-subtle);
+  --color-card-signal: var(--color-signal);
+
+  /* 선택 면과 hover 면에서도 상태, 수치, 아이템 이름을 읽을 수 있게 라이트 값의 밝기를 낮춘다. */
+  --color-fg-success: light-dark(#047706, #00d809);
+  --color-fg-danger: light-dark(#ce080d, #fe352c);
+  --color-fg-warning: light-dark(#895e00, #ffb400);
+  --color-line-danger: var(--color-fg-danger);
+  --color-card-failure: light-dark(#7c6407, #ffd54a);
+  --color-raid-party-red: light-dark(#ce080d, #ff8f82);
+  --color-raid-party-yellow: light-dark(#7c6407, #e8c262);
+  --color-raid-party-green: light-dark(#047706, #6cd268);
+  --color-score-dealer: light-dark(#3c5ecd, #5f88ff);
+  --color-score-buffer: light-dark(#477206, #97e334);
+  --color-tier-top: light-dark(#1d762f, #4aa256);
+  --color-tier-ranker: var(--color-tier-top);
+  --color-rarity-uncommon: light-dark(#077183, #68d5ed);
+  --color-rarity-rare: light-dark(#8941cd, #b36bff);
+  --color-rarity-unique: light-dark(#b608b6, #ff00ff);
+  --color-rarity-epic: var(--color-fg-warning);
+  --color-rarity-legendary: light-dark(#a54d07, #ff7800);
+  --color-rarity-chronicle: light-dark(#bf2e37, #ff6666);
+  --color-rarity-primordial: light-dark(#0a7556, #59e2b0);
+  --color-rarity-primordial-start: light-dark(#007716, #5aff62);
+  --color-rarity-primordial-end: light-dark(#046e98, #58c6ff);
+  --color-rarity-mythic: light-dark(#95554c, #e2988e);
+  --color-rarity-mythic-start: light-dark(#796508, #ffd61d);
+  --color-rarity-mythic-end: light-dark(#9c2dd1, #c659ff);
+  --color-game-enhance: var(--color-rarity-uncommon);
+  --color-game-refine: var(--color-rarity-rare);
+  --color-game-amplify: var(--color-rarity-unique);
+  --color-game-enchant: light-dark(#037644, #68eda1);
+  --color-game-set: var(--color-score-buffer);
+  --color-game-increase: var(--color-tier-top);
+  --color-game-fame: var(--color-tier-top);
+  --color-game-precision: light-dark(#756537, #d6c592);
+
+  --color-chart-label-1: light-dark(
+    color-mix(in srgb, var(--color-chart-1) 83%, var(--gray-950)),
+    var(--color-chart-1)
+  );
+  --color-chart-label-3: light-dark(
+    color-mix(in srgb, var(--color-chart-3) 63%, var(--gray-950)),
+    var(--color-chart-3)
+  );
+  --color-chart-label-5: light-dark(
+    color-mix(in srgb, var(--color-chart-5) 62%, var(--gray-950)),
+    var(--color-chart-5)
+  );
+  --color-chart-label-8: light-dark(
+    color-mix(in srgb, var(--color-chart-8) 78%, var(--gray-950)),
+    var(--color-chart-8)
+  );
+}
+
+:root[data-theme='public-web'] body {
+  background: var(--color-web-outer);
+  font-family: var(--font-sans);
 }
 
 /* 화면의 inline style과 시안 보드가 utility로 쓰이지 않은 토큰도 읽으므로 static으로 모든 변수를 낸다. */
@@ -182,6 +294,11 @@
   --color-chart-8: light-dark(#e34948, #e66767);
   /* 차트의 기준 항목. ADR 0055가 다크 값만 정해 라이트도 같다. */
   --color-chart-base: light-dark(var(--gray-500), var(--gray-500));
+  /* 차트에 대응하는 표의 수치와 변화량 */
+  --color-chart-label-1: var(--color-chart-1);
+  --color-chart-label-3: var(--color-chart-3);
+  --color-chart-label-5: var(--color-chart-5);
+  --color-chart-label-8: var(--color-chart-8);
 
   /* 태초, 신화 아이템 이름의 세로 그라데이션 */
   --gradient-rarity-primordial: linear-gradient(

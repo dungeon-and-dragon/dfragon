@@ -3,6 +3,8 @@ import { setupWorker } from 'msw/browser'
 import { mswLoader } from 'msw-storybook-addon/csf3'
 import './preview.css'
 
+const WEB_STORY_PATH = /(?:^|\/)web\/src\//
+
 const preview: Preview = {
   globalTypes: {
     colorMode: {
@@ -29,7 +31,18 @@ const preview: Preview = {
   ],
   decorators: [
     (Story, context) => {
-      document.documentElement.dataset.colorMode = context.globals.colorMode
+      const root = document.documentElement
+      const publicWeb =
+        context.parameters.publicWebTheme === true ||
+        WEB_STORY_PATH.test(context.parameters.fileName)
+
+      if (publicWeb) {
+        root.dataset.theme = 'public-web'
+      } else {
+        delete root.dataset.theme
+      }
+
+      root.dataset.colorMode = publicWeb ? 'light' : context.globals.colorMode
 
       return <Story />
     }
