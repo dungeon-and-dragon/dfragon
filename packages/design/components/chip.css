@@ -61,7 +61,7 @@
 
 /*
  * 테두리 하나로 묶은 칩 묶음은 <div class="chip-segmented"> 안에 <span class="chip-segmented-thumb">과 .chip-group을 둔다.
- * 켜진 칩의 면은 칩이 아니라 thumb가 그리고, 화면이 고른 칩의 위치와 폭으로 thumb를 옮긴다.
+ * 켜진 칩은 자기 배경을 그리고, 위치와 폭을 잰 thumb가 있을 때만 배경을 넘긴다.
  * 칩이 많아 폭을 넘으면 줄을 바꾸지 않고 가로로 넘긴다. thumb는 한 줄의 높이만 덮기 때문이다.
  */
 .chip-segmented {
@@ -85,12 +85,19 @@
 .chip-segmented .chip[data-pressed],
 .chip-segmented .chip[data-pressed]:hover:not(:disabled) {
   border-color: transparent;
+}
+
+.chip-segmented .chip:not([data-pressed]) {
   background-color: transparent;
 }
 
-.chip-segmented .chip[data-pressed],
 .chip-segmented .chip[data-pressed]:hover:not(:disabled) {
-  color: var(--color-on-signal);
+  background-color: var(--color-signal);
+}
+
+.chip-segmented .chip {
+  /* hydration 때 thumb와 같은 프레임에 칩 배경을 끈다. */
+  transition-property: color;
 }
 
 /* 묶음은 가로로 넘기려고 바깥을 잘라, 칩 밖으로 그리는 포커스 링을 칩 안쪽에 그린다. */
@@ -103,12 +110,34 @@
 }
 
 .chip-segmented-thumb {
+  display: none;
   position: absolute;
   top: 0;
   bottom: 0;
   border-radius: var(--radius-control);
   background-color: var(--color-signal);
   pointer-events: none;
+}
+
+@media (forced-colors: none) {
+  .chip-segmented-thumb[data-positioned] {
+    display: block;
+  }
+
+  .chip-segmented-thumb[data-positioned] + .chip-group .chip[data-pressed] {
+    background-color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .chip-segmented {
+    --color-signal: Highlight;
+    --color-on-signal: HighlightText;
+  }
+
+  .chip-segmented .chip[data-pressed] {
+    forced-color-adjust: none;
+  }
 }
 
 /*

@@ -42,13 +42,15 @@ export function useIndicatorSlide({
   indicatorRef,
   targetSelector,
   box = 'border',
-  handoffKey
+  handoffKey,
+  positionedAttribute
 }: {
   containerRef: RefObject<HTMLElement | null>
   indicatorRef: RefObject<HTMLElement | null>
   targetSelector: string
   box?: 'border' | 'content'
   handoffKey?: string
+  positionedAttribute?: `data-${string}`
 }): void {
   const placedRef = useRef<Placement | null>(null)
   const allowed = useMotionAllowed()
@@ -70,6 +72,11 @@ export function useIndicatorSlide({
     if (target == null) {
       gsap.killTweensOf(indicator)
       gsap.set(indicator, { visibility: 'hidden' })
+
+      if (positionedAttribute != null) {
+        indicator.removeAttribute(positionedAttribute)
+      }
+
       placedRef.current = null
 
       return null
@@ -87,8 +94,10 @@ export function useIndicatorSlide({
       return target
     }
 
+    const canSlide = current != null && (positionedAttribute == null || current.width > 0)
     placedRef.current = { element: indicator, left, width }
-    if (sliding && current != null && allowed.current) {
+
+    if (sliding && canSlide && allowed.current) {
       gsap.to(indicator, {
         left,
         width,
@@ -112,6 +121,10 @@ export function useIndicatorSlide({
       )
     } else {
       gsap.set(indicator, { left, width, visibility: 'visible', overwrite: true, autoRound: false })
+    }
+
+    if (positionedAttribute != null) {
+      indicator.toggleAttribute(positionedAttribute, width > 0)
     }
 
     return target
