@@ -8,7 +8,8 @@ export function SegmentedChips({ children }: { children: ReactNode }): React.JSX
   useIndicatorSlide({
     containerRef,
     indicatorRef: thumbRef,
-    targetSelector: '.chip[data-pressed]'
+    targetSelector: '.chip[data-pressed]',
+    positionedAttribute: 'data-positioned'
   })
 
   return (
