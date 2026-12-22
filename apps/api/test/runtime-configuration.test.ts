@@ -46,6 +46,7 @@ test('API runtime 설정은 인증 secret, DB 입력 없이 읽고 이전 인증
     localHttps: undefined,
     database: undefined,
     development: false,
+    discord: undefined,
     scoreLibraryPath: null,
     skillRatesModuleDirectory: null
   })
@@ -375,5 +376,38 @@ test('로컬 HTTPS는 두 절대 파일 경로, 일치하는 loopback origin, �
         }
       )
     })
+  }
+})
+
+test('Discord 로그인은 DB와 모든 OAuth 입력이 있고 HTTPS 웹 origin이 유효할 때 설정된다', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'api-discord-secret-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const secretPath = join(directory, 'discord-secret')
+  await writeFile(secretPath, 'synthetic-discord-secret\n')
+
+  const discord = {
+    DISCORD_CLIENT_ID: '123',
+    DISCORD_CLIENT_SECRET_FILE: secretPath,
+    DISCORD_WEB_ORIGIN: 'https://dev.dfragon.example'
+  }
+  const configured = { ...environment, ...databaseEnvironment, ...discord }
+  assert.deepEqual((await readRuntimeConfiguration(configured)).discord, {
+    clientId: '123',
+    clientSecret: 'synthetic-discord-secret',
+    webOrigin: 'https://dev.dfragon.example',
+    redirectUri: 'https://dev.dfragon.example/api/auth/discord/callback'
+  })
+  for (const candidate of [
+    { ...environment, ...discord },
+    { ...configured, DISCORD_CLIENT_ID: undefined },
+    { ...configured, DISCORD_CLIENT_SECRET: 'synthetic-second-secret' },
+    { ...configured, DISCORD_WEB_ORIGIN: 'http://dfragon.example' },
+    { ...configured, DISCORD_WEB_ORIGIN: 'https://dfragon.example/callback' },
+    { ...configured, DISCORD_WEB_ORIGIN: 'https://user@dfragon.example' }
+  ]) {
+    await assert.rejects(
+      readRuntimeConfiguration(candidate),
+      new Error('Invalid API runtime configuration')
+    )
   }
 })

@@ -1166,6 +1166,7 @@ for (const [name, database, connected] of [
       localHttps: undefined,
       apiKey: 'synthetic-neople-key',
       development: false,
+      discord: undefined,
       database,
       scoreLibraryPath: null,
       skillRatesModuleDirectory: null
