@@ -135,7 +135,7 @@ export class AccountController {
       return c.json({ returnTo })
     })
 
-    routes.delete('/consent', async (c) => {
+    routes.post('/consent/cancel', async (c) => {
       const input = signupInput.safeParse(await c.req.json().catch(() => null))
       if (!input.success) {
         throw new AccountFailure('invalidConsent')
@@ -173,7 +173,7 @@ export class AccountController {
       return c.body(null, 204)
     })
 
-    routes.delete('/account', async (c) => {
+    routes.post('/account/delete', async (c) => {
       const token = readToken(c, SESSION_COOKIE)
       if (token === undefined) {
         throw new AccountFailure('unauthenticated')
