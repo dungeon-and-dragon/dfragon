@@ -305,10 +305,7 @@ async function listen(
       readAdventureSeasonDays: unusedRead,
       readAdventureSeasonBackfill: unusedRead
     },
-    timeline: {
-      requests: syncRequestRecorder(sync),
-      close: async () => undefined
-    },
+    timelineRequests: syncRequestRecorder(sync),
     writeAccessLog: () => undefined
   })
 

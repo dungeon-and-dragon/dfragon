@@ -1067,10 +1067,7 @@ async function listen(
       readAdventureSeasonBackfill: unused,
       ...reader
     },
-    timeline: {
-      requests: syncRequestRecorder(syncTimeline),
-      close: async () => undefined
-    },
+    timelineRequests: syncRequestRecorder(syncTimeline),
     writeAccessLog: () => undefined
   })
   await app.listen(0, '127.0.0.1')

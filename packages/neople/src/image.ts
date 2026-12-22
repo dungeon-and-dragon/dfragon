@@ -1,7 +1,7 @@
 import ky, { isTimeoutError } from 'ky'
 import type { NeopleCharacterIdentity, NeopleTestDependencies } from './client.js'
 import { NeopleRequestFailure, neopleStatusFailureKind } from './failure.js'
-import type { FetchTransport } from './transport.js'
+import { type FetchTransport, type ScheduleNeopleRequest, sendNeopleRequest } from './transport.js'
 
 const NEOPLE_IMAGE_ORIGIN = 'https://img-api.neople.co.kr'
 // API가 초상화 본문을 메모리에 모두 읽어 클라이언트로 넘기므로, 비정상적으로 큰 응답은 받는 도중 끊는다.
@@ -15,7 +15,10 @@ export function neopleCharacterImageUrl({
 }
 
 /** 이미지 서버는 API key를 받지 않으므로 key header 없이 부른다. */
-function makeImageClient(fetch: FetchTransport | undefined) {
+function makeImageClient(
+  fetch: FetchTransport | undefined,
+  schedule: ScheduleNeopleRequest = sendNeopleRequest
+) {
   const images = ky.create({
     fetch,
     redirect: 'error',
@@ -31,24 +34,31 @@ function makeImageClient(fetch: FetchTransport | undefined) {
     ): Promise<ArrayBuffer> {
       try {
         signal.throwIfAborted()
-        const request = images.get(neopleCharacterImageUrl(identity), {
-          headers: { Accept: 'image/png' },
-          signal
-        })
-        const response = await request
-        if (!response.ok) {
-          await response.body?.cancel().catch(() => undefined)
-          throw new NeopleRequestFailure(neopleStatusFailureKind(response.status))
-        }
-        const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
-        if (contentType !== 'image/png') {
-          await response.body?.cancel().catch(() => undefined)
-          throw new NeopleRequestFailure('api')
-        }
 
-        // ky의 body 메서드만 본문 읽기에도 timeout과 크기 상한을 건다.
+        return await schedule(async () => {
+          const request = images.get(neopleCharacterImageUrl(identity), {
+            headers: { Accept: 'image/png' },
+            signal
+          })
+          const response = await request
+          if (!response.ok) {
+            await response.body?.cancel().catch(() => undefined)
+            throw new NeopleRequestFailure(neopleStatusFailureKind(response.status))
+          }
+          const contentType = response.headers
+            .get('Content-Type')
+            ?.split(';')[0]
+            .trim()
+            .toLowerCase()
+          if (contentType !== 'image/png') {
+            await response.body?.cancel().catch(() => undefined)
+            throw new NeopleRequestFailure('api')
+          }
 
-        return await request.arrayBuffer()
+          // ky의 body 메서드만 본문 읽기에도 timeout과 크기 상한을 건다.
+
+          return await request.arrayBuffer()
+        }, signal)
       } catch (error) {
         if (error instanceof NeopleRequestFailure) {
           throw error
@@ -65,8 +75,8 @@ function makeImageClient(fetch: FetchTransport | undefined) {
 
 export type NeopleImageClient = ReturnType<typeof makeImageClient>
 
-export function createNeopleImageClient(): NeopleImageClient {
-  return makeImageClient(undefined)
+export function createNeopleImageClient(schedule?: ScheduleNeopleRequest): NeopleImageClient {
+  return makeImageClient(undefined, schedule)
 }
 
 export function createNeopleImageClientForTest(

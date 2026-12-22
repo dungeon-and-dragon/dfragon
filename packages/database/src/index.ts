@@ -241,7 +241,11 @@ export type {
   ClearOverviewWeekSamples
 } from './content-clear-week-sample.js'
 export type { DatabaseClient, DatabasePoolOptions } from './client.js'
-export { readDatabaseConfiguration } from './configuration.js'
+export {
+  isDevelopmentDeployment,
+  readDatabaseConfiguration,
+  requireDevelopmentDatabase
+} from './configuration.js'
 export type { DatabaseConfiguration } from './configuration.js'
 export {
   claimRequestedJobRun,
@@ -279,6 +283,7 @@ export type {
 } from './jobs.js'
 export type { MaleCrusaderRole } from './male-crusader.js'
 export { applyMigrations } from './migrate.js'
+export { verifyDevelopmentConnection } from './development-connection.js'
 export { readSecretInput } from './secret-input.js'
 export {
   deleteJobSkillAdoptionComputedBefore,

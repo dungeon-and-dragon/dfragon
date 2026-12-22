@@ -60,16 +60,18 @@ API의 점수 엔진, 클리어 통계와 API, 캐릭터 수집 worker가 함께
 
 ## 준비할 입력
 
-`.env.example`을 앱의 `.env`로 복사해 채웁니다. 실제 secret은 Git 밖에서 관리하고, 운영 credential을 개발에 쓰지 않습니다.
+`.env.example`을 앱의 `.env`로 복사해 채웁니다. 실제 secret은 Git 밖에서 관리하고, 로컬 개발과 테스트에는 실제 credential을 쓰지 않습니다.
+공개 개발 API는 운영 Neople key를 공유하며 개발 전용 DB, 계정을 씁니다.
 
 | 입력 | 필수 | 내용 |
 | --- | --- | --- |
 | `PORT` | 필수 | ASCII 십진 정수 1~65535 |
+| `DFRAGON_DEPLOYMENT` | 개발 배포 | `dev`를 지정합니다. 운영 배포와 로컬 실행에서는 생략합니다 |
 | `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | Neople key 직접 입력 또는 key 파일의 절대 경로 |
 | `LOCAL_HTTPS_CERT_FILE`, `LOCAL_HTTPS_KEY_FILE`, `API_ORIGIN` | 로컬 개발 | [로컬 개발 명령](#로컬-개발-명령) 참고 |
 | `SCORE_LIBRARY_FILE` | 선택 | 점수 엔진 라이브러리(macOS `libdnfscore.dylib`, Linux `libdnfscore.so`)의 절대 경로. 없으면 점수 없이 실행합니다 |
 | `SKILL_RATES_MODULE_DIR` | 선택 | 스킬 계산 모듈(`index.js`, `build-info.json`)이 있는 디렉터리의 절대 경로. 없으면 스킬 퍼쿨 표 없이 실행합니다 |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 또는 `DB_PASSWORD_FILE` | 선택 | [DB와 migration](#db와-migration) 참고 |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 또는 `DB_PASSWORD_FILE` | 개발 배포 필수, 그 외 선택 | [DB와 migration](#db와-migration) 참고 |
 
 Secret은 직접 입력과 `_FILE` 가운데 하나만 지정합니다. 둘 다 지정하거나 빈 값, 상대 경로, 읽을 수 없는 파일이면 값과 경로 없이 시작 전에 실패합니다.
 파일은 UTF-8로 읽고 끝의 줄바꿈을 뺍니다. DB 비밀번호는 끝의 공백까지 뺍니다. 값을 바꾸면 앱을 다시 시작합니다.
@@ -77,7 +79,8 @@ Secret은 직접 입력과 `_FILE` 가운데 하나만 지정합니다. 둘 다 
 
 ## DB와 migration
 
-DB는 선택입니다. DB 입력 다섯 개를 모두 지정하면 PostgreSQL을 쓰고, 모두 생략하면 DB 없이 뜹니다. 일부만 지정하면 시작 전에 실패합니다.
+개발 배포에는 `DB_NAME=dfragon_dev`, `DB_USERNAME=dfragon_dev_api`와 나머지 DB 입력을 모두 지정합니다.
+운영 배포와 로컬 실행에서는 DB 입력 다섯 개를 모두 지정하면 PostgreSQL을 쓰고, 모두 생략하면 DB 없이 뜹니다. 일부만 지정하면 시작 전에 실패합니다.
 DB 설정이 있으면 listen 전에 [`@dfragon/database`](../../packages/database/README.md)가 적용하지 않은 migration을 적용합니다(ADR 0014). Migration은 `public` schema 안에서만 합니다.
 연결, 인증, migration이 실패하면 `API failed to start`와 nonzero exit로 끝나고 `/health`를 열지 않습니다.
 시작 경로는 Prisma 출력을 버리므로, 원인은 같은 DB 설정으로 `@dfragon/database`의 `db:migrate:status`, `db:migrate:deploy`를 실행해 봅니다.
@@ -123,7 +126,7 @@ podman build --platform linux/amd64 --build-arg SOURCE_COMMIT="$(git rev-parse H
 
 - `PORT`(운영은 3000)는 반드시 지정합니다. `EXPOSE 3000`은 기본값이 아닙니다.
 - Neople key는 직접 입력이나 `_FILE`로 받고, 둘 다 생략하면 `/run/secrets/neople_api_key`를 읽습니다.
-- DB 설정은 선택입니다. `DB_HOST`를 지정하고 비밀번호 입력을 둘 다 생략하면 `/run/secrets/db_password`를 읽습니다.
+- `DB_HOST`를 지정하고 비밀번호 입력을 둘 다 생략하면 `/run/secrets/db_password`를 읽습니다.
 - 이미지에 스킬 계산 모듈이 있고 `SKILL_RATES_MODULE_DIR`를 생략하면 `/app/skill-rates`를 읽습니다.
 - 기본 CMD는 API(`node dist/main.js`)입니다.
 
@@ -131,6 +134,7 @@ podman build --platform linux/amd64 --build-arg SOURCE_COMMIT="$(git rev-parse H
 
 `GET /version`은 서비스명과 이미지에 고정한 제품 commit을 `{"service":"api","commit":"<40자리 SHA>"}`로 돌려줍니다.
 `GET /health`는 200과 `{"status":"ok"}`로 HTTP 시작만 알립니다.
+개발 배포의 readiness probe 경로는 `GET /ready`이며 성공 상태 코드는 200입니다.
 
 ### 컨테이너 검사
 

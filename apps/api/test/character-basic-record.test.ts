@@ -153,7 +153,7 @@ async function listen(
   options: Pick<
     ApiHttpAppOptions,
     | 'details'
-    | 'timeline'
+    | 'timelineRequests'
     | 'recordCharacterBasic'
     | 'recordCharacterSkillStyle'
     | 'recordCharacterScore'
@@ -1113,15 +1113,12 @@ test('타임라인 동기화 요청 넣기가 실패해도 상세 응답은 그�
   })
   const failing = await listen({
     details: detailsReturning(payloads),
-    timeline: {
-      requests: {
-        readStates: async () => {
-          throw new Error('database closed')
-        },
-        request: async () => assert.fail('상태를 읽지 못하면 넣으면 안 된다'),
-        readSeasonBackfillSeasons: async () => assert.fail('옛 시즌 받기를 읽으면 안 된다')
+    timelineRequests: {
+      readStates: async () => {
+        throw new Error('database closed')
       },
-      close: async () => undefined
+      request: async () => assert.fail('상태를 읽지 못하면 넣으면 안 된다'),
+      readSeasonBackfillSeasons: async () => assert.fail('옛 시즌 받기를 읽으면 안 된다')
     },
     recordCharacterBasic: async (basic) => {
       recorded.push(basic)
@@ -1168,6 +1165,7 @@ for (const [name, database, connected] of [
       port: 0,
       localHttps: undefined,
       apiKey: 'synthetic-neople-key',
+      development: false,
       database,
       scoreLibraryPath: null,
       skillRatesModuleDirectory: null
@@ -1175,7 +1173,7 @@ for (const [name, database, connected] of [
     const { app } = await createApiHttpApp(options)
     t.after(() => app.close())
 
-    assert.equal(options.timeline?.requests !== undefined, connected)
+    assert.equal(options.timelineRequests !== undefined, connected)
     assert.equal(options.recordCharacterBasic !== undefined, connected)
     assert.equal(options.recordCharacterSetupWarnings !== undefined, connected)
   })

@@ -5344,7 +5344,7 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
       await commit.promise
       stored = orbSnapshot(history)
     },
-    timeline: { requests: timeline.repository, close: async () => undefined },
+    timelineRequests: timeline.repository,
     labItems: orbLab('dealer'),
     ...scoring().options
   })

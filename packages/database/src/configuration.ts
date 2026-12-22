@@ -10,6 +10,33 @@ export interface DatabaseConfiguration {
 }
 
 const invalidDatabaseConfiguration = 'Invalid database configuration'
+const DEVELOPMENT_DATABASE = 'dfragon_dev'
+const DEVELOPMENT_USERNAME = 'dfragon_dev_api'
+
+export function isDevelopmentDeployment(environment: NodeJS.ProcessEnv): boolean {
+  const deployment = environment.DFRAGON_DEPLOYMENT
+  if (deployment === undefined) {
+    return false
+  }
+
+  if (deployment !== 'dev') {
+    throw new Error('Invalid DFragon deployment')
+  }
+
+  return true
+}
+
+export function requireDevelopmentDatabase(
+  configuration: DatabaseConfiguration | undefined
+): asserts configuration is DatabaseConfiguration {
+  if (
+    configuration === undefined ||
+    configuration.database !== DEVELOPMENT_DATABASE ||
+    configuration.username !== DEVELOPMENT_USERNAME
+  ) {
+    throw new Error(invalidDatabaseConfiguration)
+  }
+}
 
 function requireValue(value: string | undefined): string {
   if (value === undefined || value.trim() === '') {

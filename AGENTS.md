@@ -30,18 +30,19 @@
 - PR merge에는 리뷰 승인을 요구하지 않는다. `.github/CODEOWNERS`는 리뷰 요청 대상만 정한다. 저장소 관리자는 PR merge 때 ruleset 조건을 건너뛸 수 있다.
 - `v*` tag 생성과 삭제, Release 게시는 저장소 소유자가 한다. Desktop 앱은 중단했고 소스는 `v1.0.2` tag에 있다(ADR 0008).
 - Ruleset, Secret, Environment와 저장소 설정도 저장소 소유자가 바꾼다.
-- API, 웹, 운영 화면, 운영 app, worker 이미지는 인프라 저장소(dfragon-infra)의 fleet이 빌드, 배포한다. 운영자가 Semaphore `앱 배포` template이나 `fleet/deploy.yml`로 제품 main commit을 고르면 빌드 노드가 rootless Podman으로 빌드해 tailnet 전용 registry에 올리고 서비스를 바꾼다. 에이전트는 Semaphore integration으로만 배포한다. main merge는 배포로 이어지지 않으며, 이 저장소는 이미지를 빌드, 발행하지 않는다.
-- 개발과 테스트에는 실제 credential을 쓰지 않는다.
+- API, 웹, 운영 화면, 운영 app, worker 이미지는 인프라 저장소(dfragon-infra)의 fleet이 빌드, 배포한다. 운영자가 Semaphore `앱 배포` template이나 `fleet/deploy.yml`에서 서비스와 제품 commit을 고르면 빌드 노드가 rootless Podman으로 빌드해 tailnet 전용 registry에 올리고 서비스를 바꾼다. 에이전트는 Semaphore integration으로만 배포한다. Push나 merge로 배포를 시작하지 않으며 이 저장소는 이미지를 빌드, 발행하지 않는다.
+- 로컬 개발과 테스트에는 실제 credential을 쓰지 않는다. 공개 개발 API는 운영 Neople key를 공유하며 개발 전용 DB, 계정을 쓴다.
 - 포맷은 `pnpm format`(Biome 포맷과 문장 간격 도구)으로만 맞춘다. Prettier 같은 다른 formatter를 실행하면 손대지 않은 코드의 줄바꿈까지 바뀐다.
 - `pnpm-lock.yaml`과 `packages/lib/src/cp949-characters.ts`처럼 도구가 만든 파일은 손으로 고치지 않고 `pnpm install`, `pnpm --filter @dfragon/lib generate:cp949` 같은 생성 명령으로 다시 만든다.
 
 ## 배포
 
-운영 배포는 인프라 저장소(dfragon-infra)가 맡는다. 명령과 입력의 원본은 그 저장소 `fleet/README.md`의 [배포](https://github.com/dungeon-and-dragon/dfragon-infra/blob/main/fleet/README.md#배포) 절이다.
+운영, 개발 배포는 인프라 저장소(dfragon-infra)가 맡는다. 명령과 입력의 원본은 그 저장소 `fleet/README.md`의 [배포](https://github.com/dungeon-and-dragon/dfragon-infra/blob/main/fleet/README.md#배포) 절이다.
 
-- **배포 단위**: 서비스는 `api`, `web`(dfragon.com), `web-dev`(dev.dfragon.com), `internal`(운영 화면), `ops`(운영 app), `collector`(캐릭터 목록 worker)다. `web-dev`는 `web` 이미지를, `collector`는 `apps/worker` 이미지를 쓴다.
-- **대상**: 제품 main에 포함된 40자리 commit 하나를 서비스 하나에 올리고, 고른 서비스만 다시 시작한다. `apps/worker`나 `packages/server-core`를 바꾼 commit으로 `api`만 올리면 `collector`는 이전 commit으로 남는다.
-- **순서**: migration은 API가 시작할 때만 적용한다. `ops`, `collector`의 commit은 API commit에 포함돼야 하므로 `api`를 먼저 올린다. `internal`은 `ops`의 응답을 같은 commit의 schema로 검사하므로 `ops` 다음에 같은 commit으로 올린다.
+- **배포 단위**: 운영 서비스는 `api`, `web`(dfragon.com), `internal`(운영 화면), `ops`(운영 app), `collector`(캐릭터 목록 worker)다. 전환 후 개발 서비스는 각자의 이미지 경로 `web-dev:<SHA>`, `api-dev:<SHA>`를 쓴다. 이미지의 서비스 값은 각각 `web`, `api`다.
+- **운영 대상**: 제품 main에 포함된 40자리 commit 하나를 서비스 하나에 수동으로 올리고 고른 서비스만 다시 시작한다. 개발에서 검증한 변경도 main 병합 결과를 확인한 뒤 해당 commit을 별도로 운영에 배포한다.
+- **개발 대상**: 최초 설치와 전환에는 제품 main commit만 쓰며 `api-dev` 이미지는 개발 보호 기능을 갖춰야 한다. 개발 DB 격리와 SSR, 브라우저 요청 경로를 확인하고 전환을 마치면 `web-dev`(dev.dfragon.com), `api-dev`에 원격 `dev`에 포함된 commit도 허용한다. 원격 `dev` 갱신과 검토한 40자리 commit의 개발 배포는 저장소 소유자만 수동으로 한다.
+- **순서**: `api`, `api-dev`의 migration은 각 환경의 DB에 적용한다. 운영에서는 `ops`, `collector`의 commit이 API commit에 포함돼야 하므로 `api`를 먼저 올린다. `internal`은 `ops`의 응답을 같은 commit의 schema로 검사하므로 `ops` 다음에 같은 commit으로 올린다. 개발에서는 `api-dev`를 먼저 올리고 같은 commit이나 호환되는 웹을 `web-dev`에 올린다.
 - **엔진 lock**: `packages/models/score-engine.lock.json`을 바꾼 commit은 `api`와 `collector`를 같은 commit으로 올린다. 점수 엔진은 API 이미지에만 넣는다.
 - **API 호환성**: `api`는 배포 전에 새 migration을 되돌릴 수 있는지, 이전 이미지가 새 schema에서 뜨는지, 새 env와 Secret이 필요한지를 확인한다. 인프라 저장소의 배포는 빌드만 하고 제품 테스트를 실행하지 않는다.
 - **env, Secret, 자원 상한**: 서비스가 받는 값은 인프라 저장소가 정한다. 새 필수 env나 Secret을 읽는 변경은 인프라 저장소 PR과 노드 적용이 먼저 있어야 배포할 수 있다.

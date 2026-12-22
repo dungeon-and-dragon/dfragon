@@ -377,6 +377,9 @@ importers:
       lru-cache:
         specifier: 'catalog:'
         version: 11.5.3
+      p-queue:
+        specifier: 'catalog:'
+        version: 10.0.0
       remeda:
         specifier: 'catalog:'
         version: 2.62.3

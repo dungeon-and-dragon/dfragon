@@ -12,7 +12,12 @@ import {
   skillSchema,
   timelinePageSchema
 } from './schemas.js'
-import { type FetchTransport, type Transport, createTransport } from './transport.js'
+import {
+  type FetchTransport,
+  type ScheduleNeopleRequest,
+  type Transport,
+  createTransport
+} from './transport.js'
 
 export const NEOPLE_ORIGIN = 'https://api.neople.co.kr'
 
@@ -110,8 +115,12 @@ function makeClient(transport: Transport) {
 
 export type NeopleClient = ReturnType<typeof makeClient>
 
-export function createNeopleClient(apiKey: string, recordCall?: RecordNeopleCall): NeopleClient {
-  return makeClient(createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall }))
+export function createNeopleClient(
+  apiKey: string,
+  recordCall?: RecordNeopleCall,
+  schedule?: ScheduleNeopleRequest
+): NeopleClient {
+  return makeClient(createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule }))
 }
 
 export function createNeopleClientForTest(
