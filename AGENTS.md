@@ -41,7 +41,7 @@
 
 - **배포 단위**: 운영 서비스는 `api`, `web`(dfragon.com), `internal`(운영 화면), `ops`(운영 app), `collector`(캐릭터 목록 worker)다. 전환 후 개발 서비스는 각자의 이미지 경로 `web-dev:<SHA>`, `api-dev:<SHA>`를 쓴다. 이미지의 서비스 값은 각각 `web`, `api`다.
 - **운영 대상**: 제품 main에 포함된 40자리 commit 하나를 서비스 하나에 수동으로 올리고 고른 서비스만 다시 시작한다. 개발에서 검증한 변경도 main 병합 결과를 확인한 뒤 해당 commit을 별도로 운영에 배포한다.
-- **개발 대상**: 최초 설치와 전환에는 제품 main commit만 쓰며 `api-dev` 이미지는 개발 보호 기능을 갖춰야 한다. 개발 DB 격리와 SSR, 브라우저 요청 경로를 확인하고 전환을 마치면 `web-dev`(dev.dfragon.com), `api-dev`에 원격 `dev`에 포함된 commit도 허용한다. 원격 `dev` 갱신과 검토한 40자리 commit의 개발 배포는 저장소 소유자만 수동으로 한다.
+- **개발 대상**: 최초 설치와 전환에는 제품 main commit만 쓰며 `api-dev` 이미지는 개발 보호 기능을 갖춰야 한다. 개발 DB 격리와 SSR, 브라우저 요청 경로를 확인하고 전환을 마치면 `web-dev`(dev.dfragon.com), `api-dev`에 원격 `dev`에 포함된 commit도 허용한다. 에이전트는 검증한 PR을 원격 `dev`에 merge할 수 있다. 사용자가 개발 웹 배포를 요청하면 에이전트는 별도 승인 없이 원격 `dev` 이력에서 검토한 40자리 commit을 Semaphore의 `개발 웹 배포` 전용 integration(`deploy-web-dev`)으로 배포한다. Push나 merge만으로 배포하지 않는다. `api-dev` 배포와 `개발 앱 배포` template 실행은 저장소 소유자만 한다.
 - **순서**: `api`, `api-dev`의 migration은 각 환경의 DB에 적용한다. 운영에서는 `ops`, `collector`의 commit이 API commit에 포함돼야 하므로 `api`를 먼저 올린다. `internal`은 `ops`의 응답을 같은 commit의 schema로 검사하므로 `ops` 다음에 같은 commit으로 올린다. 개발에서는 `api-dev`를 먼저 올리고 같은 commit이나 호환되는 웹을 `web-dev`에 올린다.
 - **엔진 lock**: `packages/models/score-engine.lock.json`을 바꾼 commit은 `api`와 `collector`를 같은 commit으로 올린다. 점수 엔진은 API 이미지에만 넣는다.
 - **API 호환성**: `api`는 배포 전에 새 migration을 되돌릴 수 있는지, 이전 이미지가 새 schema에서 뜨는지, 새 env와 Secret이 필요한지를 확인한다. 인프라 저장소의 배포는 빌드만 하고 제품 테스트를 실행하지 않는다.
