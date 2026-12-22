@@ -10,6 +10,7 @@ import {
 } from '../scripts/build-design-system.mjs'
 
 const VARIABLE_DEFINITION_PATTERN = /^\s*(--[a-z0-9-]+)\s*:/gm
+const PUBLIC_WEB_TOKEN_NAMES = new Set(['color-web-outer', 'color-web-pale', 'color-web-sidebar'])
 const UNUSED_COLOR_UTILITY_PATTERN =
   /\.border-chart-1\s*\{\s*border-color:\s*var\(--color-chart-1\)/
 const TEXT_STYLE_SUFFIXES = {
@@ -60,13 +61,13 @@ function themeVariableNames(theme) {
   const reducedMotion = theme.indexOf('@media (prefers-reduced-motion')
 
   return new Set(
-    [...theme.slice(0, reducedMotion).matchAll(VARIABLE_DEFINITION_PATTERN)].map((match) => {
-      return match[1].slice(2)
-    })
+    [...theme.slice(0, reducedMotion).matchAll(VARIABLE_DEFINITION_PATTERN)]
+      .map((match) => match[1].slice(2))
+      .filter((name) => !PUBLIC_WEB_TOKEN_NAMES.has(name))
   )
 }
 
-test('artifact 토큰은 theme.css의 변수와 이름이 하나씩 맞는다', async () => {
+test('artifact 토큰은 theme.css의 공용 변수와 이름이 하나씩 맞는다', async () => {
   const theme = await readFile(new URL('../theme.css', import.meta.url), 'utf8')
   const tokens = await readJson('tokens.json')
   const listed = Object.values(tokens)
