@@ -35,11 +35,11 @@ export function portraitAnchorOf(jobName: string | null): PortraitAnchor | null 
   return PORTRAIT_ANCHORS[jobName]
 }
 
-const MOBILE_FACE_SIZE = 40
-const FACE_MARGIN = (MOBILE_FACE_SIZE - HUD_FACE_SIZE) / 2
+const TABLE_FACE_SIZE = 40
+const FACE_MARGIN = (TABLE_FACE_SIZE - HUD_FACE_SIZE) / 2
 
-export function mobilePortraitWindow(jobName: string | null): CharacterFaceWindow | null {
-  const anchor = mobilePortraitAnchor(jobName)
+export function tablePortraitWindow(jobName: string | null): CharacterFaceWindow | null {
+  const anchor = tablePortraitAnchor(jobName)
   if (anchor === null) {
     return null
   }
@@ -47,12 +47,12 @@ export function mobilePortraitWindow(jobName: string | null): CharacterFaceWindo
   return {
     x: anchor.x - FACE_MARGIN,
     y: anchor.y - FACE_MARGIN,
-    width: MOBILE_FACE_SIZE,
-    height: MOBILE_FACE_SIZE
+    width: TABLE_FACE_SIZE,
+    height: TABLE_FACE_SIZE
   }
 }
 
-function mobilePortraitAnchor(jobName: string | null): PortraitAnchor | null {
+function tablePortraitAnchor(jobName: string | null): PortraitAnchor | null {
   switch (jobName) {
     case '크리에이터':
       return portraitAnchorOf('마법사(여)')

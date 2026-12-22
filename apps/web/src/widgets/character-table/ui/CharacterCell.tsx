@@ -39,7 +39,7 @@ export function CharacterCell({
   const image = characterImageUrl(character)
   const portraitFrame = (
     <span className="portrait portrait-sm">
-      {portrait ?? <Portrait src={image} mobileJobName={character.jobName} />}
+      {portrait ?? <Portrait src={image} jobName={character.jobName} />}
     </span>
   )
   const portraitGap = stackOnCompact ? 'max-md:gap-2' : ''
