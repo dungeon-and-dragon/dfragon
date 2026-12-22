@@ -149,8 +149,8 @@ export class AdventureVerificationController {
   }
 
   private async requireAccount(c: Context<AccessLogEnv>, expectedId: string) {
-    const account = await authenticateAccount(c, this.accounts)
-    if (account === null || account.id.toString() !== expectedId) {
+    const account = await authenticateAccount(c, this.accounts, expectedId)
+    if (account === null) {
       throw new AdventureVerificationFailure('accountMissing')
     }
 

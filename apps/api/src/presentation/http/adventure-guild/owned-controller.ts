@@ -237,9 +237,15 @@ export class OwnedAdventureController {
     return routes
   }
 
-  private async requireAccount(c: Context<AccessLogEnv>, expectedId?: string) {
-    const account = await authenticateAccount(c, this.accounts)
-    if (account === null || (expectedId !== undefined && account.id.toString() !== expectedId)) {
+  private async requireAccount(
+    c: Context<AccessLogEnv>,
+    expectedId = c.req.header('X-DFragon-Account-Id')
+  ) {
+    if (expectedId === undefined) {
+      throw new AdventureAccessFailure('accountMissing')
+    }
+    const account = await authenticateAccount(c, this.accounts, expectedId)
+    if (account === null) {
       throw new AdventureAccessFailure('accountMissing')
     }
 

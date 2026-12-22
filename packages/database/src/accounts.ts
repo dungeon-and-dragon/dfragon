@@ -136,7 +136,13 @@ export function createDatabaseAccountStore(client: DatabaseClient) {
       })
     },
 
-    async refreshSession(tokenHash: string, now: Date, expiresAt: Date) {
+    async refreshSession(
+      tokenHash: string,
+      now: Date,
+      expiresAt: Date,
+      expectedAccountId?: string
+    ) {
+      const accountId = expectedAccountId ?? null
       const [account] = await client.$queryRaw<
         { id: bigint; username: string; displayName: string; avatarUrl: string | null }[]
       >`
@@ -144,6 +150,7 @@ export function createDatabaseAccountStore(client: DatabaseClient) {
           UPDATE account_sessions
           SET expires_at = GREATEST(account_sessions.expires_at, ${expiresAt})
           WHERE token_hash = ${tokenHash} AND expires_at > ${now}
+            AND (${accountId}::text IS NULL OR account_id::text = ${accountId})
           RETURNING account_id
         )
         SELECT accounts.id, username, display_name AS "displayName", avatar_url AS "avatarUrl"
@@ -157,8 +164,13 @@ export function createDatabaseAccountStore(client: DatabaseClient) {
       return account
     },
 
-    async revokeSession(tokenHash: string) {
-      await client.accountSession.deleteMany({ where: { tokenHash } })
+    async revokeSession(tokenHash: string, accountId: string, now: Date) {
+      const deleted = await client.$executeRaw`
+        DELETE FROM account_sessions
+        WHERE token_hash = ${tokenHash} AND account_id::text = ${accountId} AND expires_at > ${now}
+      `
+
+      return deleted === 1
     },
 
     deleteAccount(tokenHash: string, accountId: string, now: Date) {

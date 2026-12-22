@@ -1,7 +1,7 @@
 import type { AccessLogEnv } from '@dfragon/http-server'
 import type { Context } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { type AccountService, SESSION_MAX_AGE_SECONDS } from '#application/account/index.js'
+import { getCookie, setCookie } from 'hono/cookie'
+import type { AccountService } from '#application/account/index.js'
 
 export const SESSION_COOKIE = '__Host-dfragon-session'
 export const accountCookieOptions = {
@@ -35,18 +35,15 @@ export function writeAccountCookie(
   setCookie(c, name, token, { ...accountCookieOptions, maxAge })
 }
 
-export async function authenticateAccount(c: Context<AccessLogEnv>, service: AccountService) {
+export async function authenticateAccount(
+  c: Context<AccessLogEnv>,
+  service: AccountService,
+  expectedAccountId: string
+) {
   const token = readAccountCookie(c, SESSION_COOKIE)
   if (token === undefined) {
     return null
   }
-  const account = await service.authenticate(token)
-  if (account === null) {
-    deleteCookie(c, SESSION_COOKIE, accountCookieOptions)
 
-    return null
-  }
-  writeAccountCookie(c, SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS)
-
-  return account
+  return service.authenticate(token, expectedAccountId)
 }
