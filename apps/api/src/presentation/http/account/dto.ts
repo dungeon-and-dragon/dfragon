@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Account, AccountProfile } from '#domain/account/index.js'
+import { isAccountToken } from '#presentation/http/account-session.js'
 
 const accountToken = /^[A-Za-z0-9_-]{43}$/
 const accountId = /^[1-9][0-9]{0,18}$/
@@ -12,10 +13,6 @@ export const consentInput = signupInput.extend({
 })
 
 export const deleteAccountInput = z.object({ accountId: z.string().regex(accountId) })
-
-export function isAccountToken(value: string | undefined): value is string {
-  return value !== undefined && accountToken.test(value)
-}
 
 function isInvalidReturnCharacter(character: string) {
   const code = character.charCodeAt(0)

@@ -1,6 +1,7 @@
 import type { AccessLogEnv } from '@dfragon/http-server'
 import { Hono } from 'hono'
 import { AccountController } from '#presentation/http/account/index.js'
+import { AdventureVerificationController } from '#presentation/http/adventure-verification/index.js'
 import { AdventureGuildController } from '#presentation/http/adventure-guild/index.js'
 import { CharacterDetailController } from '#presentation/http/character-detail/index.js'
 import { CharacterHistoryController } from '#presentation/http/character-history/index.js'
@@ -25,6 +26,15 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   if (services.accountLogin !== undefined) {
     const { service, webOrigin } = services.accountLogin
     routes.route('/auth', new AccountController(service, webOrigin).routes())
+    if (services.adventureVerificationService !== undefined) {
+      const verification = new AdventureVerificationController(
+        services.adventureVerificationService,
+        service,
+        webOrigin,
+        services.verificationClock
+      )
+      routes.route('/account/adventure-verifications', verification.routes())
+    }
   }
 
   const health = new HealthController(services.checkReady)
