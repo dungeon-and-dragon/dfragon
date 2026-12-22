@@ -1,5 +1,4 @@
 export {
-  activitySeasonSchema,
   adventureActivitySchema,
   adventureActivitySeasonDaysSchema
 } from './model/adventure-activity'

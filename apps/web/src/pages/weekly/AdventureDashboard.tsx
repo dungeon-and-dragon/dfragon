@@ -1,10 +1,9 @@
-import { Button } from '@dfragon/ui'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { useState } from 'react'
 import { preload } from 'react-dom'
-import type { ActivitySeason, AdventureActivity } from '#entities/adventure-guild'
+import type { AdventureActivity } from '#entities/adventure-guild'
 import { SeasonBackdrop } from './SeasonBackdrop'
-import { useAdventureActivity, useBackfillAdventureSeason } from './api/useAdventureActivity'
+import { useAdventureActivity } from './api/useAdventureActivity'
 import { findSeasonRaidBackground } from './season-raid-background'
 import { ActivitySummary, ActivitySummarySkeleton } from './ActivitySummary'
 import { seasonPeriod } from './season-format'
@@ -17,7 +16,6 @@ const HERO =
 const CONTENT = 'relative flex flex-col gap-1'
 const TITLE = 'screen-title break-keep [overflow-wrap:anywhere]'
 const PERIOD = 'num text-xs text-fg-muted'
-const numberFormat = new Intl.NumberFormat('ko-KR')
 
 // 시즌을 고르는 순간 배경이 크로스페이드되도록 고를 수 있는 시즌의 배경을 미리 받는다.
 function preloadSeasonBackgrounds(activity: AdventureActivity): void {
@@ -33,16 +31,12 @@ function DashboardHero({
   adventureName,
   activity,
   seasonId,
-  settled,
-  pendingSeasons,
-  onBackfill
+  settled
 }: {
   adventureName: string
   activity: AdventureActivity | undefined
   seasonId: number | undefined
   settled: boolean
-  pendingSeasons: readonly number[]
-  onBackfill: (seasonId: number) => void
 }): React.JSX.Element {
   const [now] = useState(Date.now)
   const seasonIndex = activity?.seasons.findIndex(({ id }) => id === seasonId) ?? -1
@@ -70,13 +64,6 @@ function DashboardHero({
               <span className={PERIOD}>{period.days}일</span>
             </div>
             <span className={PERIOD}>{period.range}</span>
-            {settled && (
-              <SeasonBackfillButton
-                season={season}
-                pending={pendingSeasons.includes(season.id)}
-                onBackfill={onBackfill}
-              />
-            )}
           </div>
         )}
         {settled && activity !== undefined ? (
@@ -93,37 +80,6 @@ function DashboardHero({
   )
 }
 
-function SeasonBackfillButton({
-  season,
-  pending,
-  onBackfill
-}: {
-  season: ActivitySeason
-  pending: boolean
-  onBackfill: (seasonId: number) => void
-}): React.JSX.Element | null {
-  const { available, backfill, id } = season
-  if (!available || backfill === undefined || backfill.done >= backfill.total) {
-    return null
-  }
-
-  const receiving = pending || backfill.running
-  const label = backfill.done > 0 ? '이어 받기' : '기록 받기'
-  const remaining = numberFormat.format(backfill.total - backfill.done)
-
-  function start(): void {
-    onBackfill(id)
-  }
-
-  return (
-    <div>
-      <Button type="button" size="sm" disabled={receiving} onClick={start}>
-        {receiving ? '기록 받는 중' : label} ({remaining}구간)
-      </Button>
-    </div>
-  )
-}
-
 export function AdventureDashboard({
   adventureName,
   season,
@@ -134,7 +90,6 @@ export function AdventureDashboard({
   onSeasonChange: (season: number) => void
 }): React.JSX.Element {
   const result = useAdventureActivity(adventureName, season)
-  const { start, pendingSeasons } = useBackfillAdventureSeason(adventureName)
   if (result.status === 'error') {
     return (
       <>
@@ -171,8 +126,6 @@ export function AdventureDashboard({
         activity={activity}
         seasonId={seasonId}
         settled={settled}
-        pendingSeasons={pendingSeasons}
-        onBackfill={start}
       />
     </>
   )
