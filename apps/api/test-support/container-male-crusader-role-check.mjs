@@ -8,6 +8,7 @@ import {
   recordCharacterSkillStyle,
   saveJobSkillAdoption
 } from '@dfragon/database'
+import { openContainerAdventureOwner } from './container-adventure-owner.mjs'
 
 // 합성 캐릭터다. 직업, 전직 ID는 Neople /df/jobs의 프리스트(남), 프리스트(여)와 眞 크루세이더다.
 const maleJob = { jobId: 'f6a4ad30555b99b499c07835f87ce522', jobName: '프리스트(남)' }
@@ -60,6 +61,7 @@ const bufferChain = { chain: ['영광의 축복', null, null, null] }
 const ids = (rows) => rows.map(({ characterId }) => characterId)
 
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
+let owned
 try {
   for (const character of [
     basic('mc-dealer-1', 300000),
@@ -200,10 +202,14 @@ try {
   assert.deepEqual(roles(adventure.characters), expectedRowRoles)
   assert.equal('dealerSkillLearned' in adventure.characters[0], false)
   assert.deepEqual(roles((await get(`/guilds/${guildId}`)).members), expectedRowRoles)
-  assert.deepEqual(
-    roles((await get(`/adventures/${encodeURIComponent(adventureName)}/weekly`)).characters),
-    expectedRowRoles
-  )
+  const { id: adventureId } = await client.adventure.findFirstOrThrow({
+    where: { name: adventureName },
+    select: { id: true }
+  })
+  owned = await openContainerAdventureOwner(client, adventureId)
+  const weekly = await owned.request('/weekly')
+  assert.equal(weekly.status, 200)
+  assert.deepEqual(roles((await weekly.json()).characters), expectedRowRoles)
 
   const computedAt = new Date('2026-11-09T15:00:00.000Z')
   for (const [role, adoption] of [
@@ -226,5 +232,6 @@ try {
   assert.deepEqual(await skillStats(`${maleQuery}&role=buffer`), bufferAdoption)
   assert.deepEqual(await skillStats(maleQuery), allAdoption)
 } finally {
+  await owned?.close()
   await client.$disconnect()
 }

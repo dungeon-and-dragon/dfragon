@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import type { RankedStoredCharacter } from '@dfragon/database'
+import type { AdventureGuildRepository } from '../src/application/adventure-guild/repository.js'
+import type { TimelineSyncRequestRepository } from '../src/application/character-timeline/repository.js'
+import type { ApiHttpAppOptions } from '../src/runtime/api-app.js'
+
+export const ownedAdventureId = 42n
+export const ownedAccountId = 7n
+export const ownedAdventurePath = `/account/adventures/${ownedAdventureId}`
+const origin = 'https://dfragon.example'
+const token = 'Q'.repeat(43)
+const tokenHash = createHash('sha256').update(token).digest('base64url')
+const unused = async (): Promise<never> => assert.fail('테스트 범위에 없는 계정 작업을 요청했다')
+
+export function ownedAdventureOptions(
+  repository: AdventureGuildRepository,
+  timelineRequests?: TimelineSyncRequestRepository,
+  legacyCharacters: (name: string) => Promise<RankedStoredCharacter[] | null> = async () => []
+): Pick<ApiHttpAppOptions, 'account' | 'adventureGuild' | 'adventureSettings'> {
+  return {
+    adventureGuild: repository,
+    account: {
+      webOrigin: origin,
+      discord: { authorizeUrl: () => assert.fail('Discord 요청'), fetchProfile: unused },
+      repository: {
+        refreshSession: async (hash) => {
+          if (hash === tokenHash) {
+            return {
+              id: ownedAccountId,
+              username: 'fixture',
+              displayName: '합성 계정',
+              avatarUrl: null
+            }
+          }
+
+          return null
+        },
+        saveLoginRequest: unused,
+        consumeLoginRequest: unused,
+        loginExistingAccount: unused,
+        savePendingSignup: unused,
+        findPendingSignup: unused,
+        cancelSignup: unused,
+        completeSignup: unused,
+        revokeSession: unused,
+        deleteAccount: unused
+      }
+    },
+    adventureSettings: {
+      legacyCharacters,
+      listOwned: unused,
+      publicCharacters: unused,
+      publicLinkForCharacter: unused,
+      withOwned: async (accountId, adventureId, action) => {
+        if (accountId !== ownedAccountId || adventureId !== ownedAdventureId) {
+          return { kind: 'notFound' }
+        }
+        const result = await action({
+          adventureId,
+          adventureName: '합성 모험단',
+          timelineRequests,
+          repository,
+          readCharacters: async () => {
+            const characters = await repository.readAdventureCharacters(adventureId)
+
+            return characters.map((character) => ({ ...character, visible: true, weekly: true }))
+          }
+        })
+
+        return { kind: 'owned', result }
+      },
+      updateSettings: unused,
+      updateCharacters: unused,
+      reorder: unused,
+      unlink: unused
+    }
+  }
+}
+
+export function ownedFetch(url: URL, { method = 'GET' }: RequestInit = {}) {
+  const headers = new Headers({ Cookie: `__Host-dfragon-session=${token}`, Origin: origin })
+  if (method === 'POST') {
+    headers.set('Content-Type', 'application/json')
+
+    return fetch(url, {
+      method,
+      headers,
+      body: JSON.stringify({ accountId: ownedAccountId.toString() })
+    })
+  }
+
+  return fetch(url, { method, headers })
+}

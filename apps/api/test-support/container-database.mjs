@@ -36,6 +36,9 @@ const characterCheckPath = fileURLToPath(
 const collectionCheckPath = fileURLToPath(
   new URL('./container-collection-check.mjs', import.meta.url)
 )
+const adventureOwnerPath = fileURLToPath(
+  new URL('./container-adventure-owner.mjs', import.meta.url)
+)
 const adventureGuildCheckPath = fileURLToPath(
   new URL('./container-adventure-guild-check.mjs', import.meta.url)
 )
@@ -455,6 +458,8 @@ try {
         `type=bind,source=${characterCheckPath},target=/app/container-character-check.mjs,readonly`,
         '--mount',
         `type=bind,source=${collectionCheckPath},target=/app/container-collection-check.mjs,readonly`,
+        '--mount',
+        `type=bind,source=${adventureOwnerPath},target=/app/container-adventure-owner.mjs,readonly`,
         '--mount',
         `type=bind,source=${adventureGuildCheckPath},target=/app/container-adventure-guild-check.mjs,readonly`,
         '--mount',
