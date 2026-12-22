@@ -52,6 +52,7 @@ async function render(path: string, browserHistory = false) {
   const history = browserHistory
     ? createBrowserHistory()
     : createMemoryHistory({ initialEntries: [path] })
+
   const router = createRouter({ routeTree, history })
   await act(async () => root.render(<RouterProvider router={router} />))
 
@@ -97,6 +98,7 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
     group.querySelector('summary')?.textContent,
     [...group.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])
   ])
+
   expect(groups).toEqual([
     [
       '캐릭터',

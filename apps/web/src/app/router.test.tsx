@@ -160,6 +160,7 @@ function currentMenu(): string | null {
   expect(mobile.map((item) => item.textContent)).toEqual(desktop.map((item) => item.textContent))
 
   const [current] = desktop
+
   if (current === undefined) {
     return null
   }
