@@ -1,3 +1,3 @@
 export { soulPricesQuery } from './api/useSoulPrices'
 export { HomePage } from './HomePage'
-export { SoulPriceBox } from './SoulPriceBox'
+export { SoulPricesPage } from './SoulPricesPage'

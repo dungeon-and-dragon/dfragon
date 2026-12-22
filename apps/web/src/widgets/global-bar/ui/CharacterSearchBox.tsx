@@ -9,7 +9,11 @@ import {
   useRef,
   useState
 } from 'react'
-import { type CharacterPage, isSearchableCharacterName } from '#entities/character'
+import {
+  type CharacterPage,
+  type CharacterSearchQuery,
+  isSearchableCharacterName
+} from '#entities/character'
 import { ALL_CHARACTER_SERVERS, characterSearchServerOptions } from '#shared/config/server-options'
 import { RecentCharacterList } from './RecentCharacterList'
 
@@ -51,16 +55,18 @@ const SIZE_CLASSES = {
 
 export function CharacterSearchBox({
   size = 'medium',
-  characterPage = 'detail'
+  characterPage = 'detail',
+  initialQuery
 }: {
   size?: 'medium' | 'large'
   characterPage?: CharacterPage
+  initialQuery?: CharacterSearchQuery | undefined
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
   const scopeOptions = SCOPE_OPTIONS[characterPage]
   const navigate = useNavigate()
-  const [scope, setScope] = useState(ALL_CHARACTER_SERVERS)
-  const [name, setName] = useState('')
+  const [scope, setScope] = useState(initialQuery?.serverId ?? ALL_CHARACTER_SERVERS)
+  const [name, setName] = useState(initialQuery?.characterName ?? '')
   const [recentOpen, setRecentOpen] = useState(false)
   const boxRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)

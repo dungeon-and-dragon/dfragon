@@ -4,10 +4,10 @@ import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useSta
 import { useNavigate, useRouterState } from '#testing/test-support/test-router'
 import { CharacterDetailScreen, parseCharacterTabSearch } from '#pages/character'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
-import { CharacterSearchScreen, parseCharacterSearch } from '#pages/character-search'
-import { SoulPriceBox } from '#pages/home'
+import { CharacterSearchScreen, parseCharacterSearchEntry } from '#pages/character-search'
+import { SoulPricesPage } from '#pages/home'
 import { PrivacyPage, TermsPage } from '#pages/legal'
-import { CharacterSearchBox, TodayGrade, useTodayGrade } from '#widgets/global-bar'
+import { TodayGrade, useTodayGrade } from '#widgets/global-bar'
 import { SiteFooter } from '#widgets/site-footer'
 import { BoardFeed } from './BoardFeed'
 import { BoardBlog, type PostId } from './BoardBlog'
@@ -224,7 +224,11 @@ export function WebBoard({
       requestAnimationFrame(() => main.current?.focus({ preventScroll: true }))
     }
 
-    if (path !== '/') {
+    if (next === 'search') {
+      await navigate({ to: '/search', search: {} })
+    } else if (next === 'prices') {
+      await navigate({ to: '/soul-prices' })
+    } else if (path !== '/') {
       await navigate({ to: '/' })
     }
   }
@@ -246,8 +250,9 @@ export function WebBoard({
     (candidate) => path === `/c/${candidate.serverId}/${candidate.characterId}`
   )
 
-  const screenOutsideSearch = characterRoute !== undefined ? 'character' : screen
-  const selectedScreen = path === '/search' ? 'search' : screenOutsideSearch
+  const screenOutsideSearch = path === '/soul-prices' ? 'prices' : screen
+  const defaultScreen = characterRoute !== undefined ? 'character' : screenOutsideSearch
+  const selectedScreen = path === '/search' ? 'search' : defaultScreen
   const selectedRole = characterRoute === alternateCharacter ? alternateRole : role
 
   const legalPage = path === '/terms' || path === '/privacy'
@@ -295,24 +300,14 @@ export function WebBoard({
           <BoardCharacter key={`${selectedRole}/${tab}`} role={selectedRole} initialTab={tab} />
         )
       }
-      case 'search':
-        return (
-          <>
-            <div className="web2811-entry">
-              {path !== '/search' && <h1>{SCREEN_LABELS.search}</h1>}
-              <CharacterSearchBox size="large" />
-            </div>
-            {path === '/search' && (
-              <CharacterSearchScreen query={parseCharacterSearch(routeSearch)} />
-            )}
-          </>
-        )
+      case 'search': {
+        const query = parseCharacterSearchEntry(routeSearch)
+        const submitted = query.characterName !== undefined ? query : undefined
+
+        return <CharacterSearchScreen query={submitted} />
+      }
       case 'prices':
-        return (
-          <section className="web2811-entry">
-            <SoulPriceBox />
-          </section>
-        )
+        return <SoulPricesPage />
     }
   }
 

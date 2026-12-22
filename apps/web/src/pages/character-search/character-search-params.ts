@@ -13,3 +13,13 @@ const searchSchema = z.object({
 export function parseCharacterSearch(search: Record<string, unknown>): CharacterSearchQuery {
   return searchSchema.parse(search)
 }
+
+export function parseCharacterSearchEntry(
+  search: Record<string, unknown>
+): CharacterSearchQuery | { characterName?: never; serverId?: never } {
+  if (!Object.hasOwn(search, 'characterName') && !Object.hasOwn(search, 'serverId')) {
+    return {}
+  }
+
+  return parseCharacterSearch(search)
+}
