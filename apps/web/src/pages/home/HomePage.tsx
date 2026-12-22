@@ -48,17 +48,11 @@ function FeedTime({ at }: { at: string }): React.JSX.Element {
 function FeedCard({ entry }: { entry: FeedEntry }): React.JSX.Element {
   const { category, excerpt, image, publishedAt } = entry
   const label = FEED_CATEGORIES.find(({ id }) => id === category)?.label
-  const featured = category === 'tool' && image !== undefined
 
   return (
-    <article className="home-feed-card" data-featured={featured || undefined}>
+    <article className="home-feed-card" data-category={category}>
       <div className="home-feed-copy">
-        <span
-          className="badge home-feed-badge"
-          data-accent={category === 'blog' || category === 'tool' || undefined}
-        >
-          {label}
-        </span>
+        <span className="badge home-feed-badge">{label}</span>
         <h2>
           <FeedTitle entry={entry} />
         </h2>
