@@ -2,7 +2,7 @@ import {
   type CharacterTimelineItemCountRow,
   type CharacterTimelineItemRow,
   type ContentFirstClear,
-  type DatabaseClient,
+  type DatabaseTransaction,
   type ItemDictionaryEntry,
   type TimelineCharacter,
   type TimelineEventRow,
@@ -92,7 +92,7 @@ export function parseSeasonDays(seasonId: number, records: ActivityRecords): Act
 }
 
 async function readActivityRecords(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[],
   since: Date,
   until: Date | undefined
@@ -116,7 +116,7 @@ async function readActivityRecords(
 }
 
 async function readSeasonActivity(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[],
   season: ActivitySeasonRange
 ): Promise<SeasonActivity> {
@@ -129,7 +129,7 @@ async function readSeasonActivity(
 }
 
 async function readSeasonBackfillCharacters(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[]
 ): Promise<SeasonBackfillCharacter[]> {
   if (characters.length === 0) {
@@ -149,7 +149,7 @@ async function readSeasonBackfillCharacters(
 }
 
 async function readSeasonBackfills(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[],
   spans: ReadonlyMap<number, SeasonBackfillSpan>,
   now: Date
@@ -167,8 +167,8 @@ async function readSeasonBackfills(
 }
 
 async function readActivitySeasonContext(
-  client: DatabaseClient,
-  adventureName: string,
+  client: DatabaseTransaction,
+  adventureId: bigint,
   seasonId: number | undefined,
   now: Date
 ) {
@@ -177,7 +177,7 @@ async function readActivitySeasonContext(
   if (season === undefined && seasonId !== undefined) {
     return undefined
   }
-  const characters = await readAdventureCharacters(client, adventureName)
+  const characters = await readAdventureCharacters(client, adventureId)
   const backfills = await readSeasonBackfills(
     client,
     characters,
@@ -190,12 +190,12 @@ async function readActivitySeasonContext(
 }
 
 export async function readAdventureActivity(
-  client: DatabaseClient,
-  adventureName: string,
+  client: DatabaseTransaction,
+  adventureId: bigint,
   seasonId: number | undefined,
   now: Date
 ): Promise<AdventureActivityRead | undefined> {
-  const context = await readActivitySeasonContext(client, adventureName, seasonId, now)
+  const context = await readActivitySeasonContext(client, adventureId, seasonId, now)
   if (context === undefined) {
     return undefined
   }
@@ -211,12 +211,12 @@ export async function readAdventureActivity(
 }
 
 export async function readAdventureSeasonDays(
-  client: DatabaseClient,
-  adventureName: string,
+  client: DatabaseTransaction,
+  adventureId: bigint,
   seasonId: number,
   now: Date
 ): Promise<AdventureSeasonDays | undefined> {
-  const context = await readActivitySeasonContext(client, adventureName, seasonId, now)
+  const context = await readActivitySeasonContext(client, adventureId, seasonId, now)
   if (context === undefined || context.season === undefined) {
     return undefined
   }
@@ -233,8 +233,8 @@ export async function readAdventureSeasonDays(
 }
 
 export async function readAdventureSeasonBackfill(
-  client: DatabaseClient,
-  adventureName: string,
+  client: DatabaseTransaction,
+  adventureId: bigint,
   seasonId: number,
   now: Date
 ): Promise<AdventureSeasonBackfillRead | undefined> {
@@ -246,7 +246,7 @@ export async function readAdventureSeasonBackfill(
     return undefined
   }
 
-  const characters = await readAdventureCharacters(client, adventureName)
+  const characters = await readAdventureCharacters(client, adventureId)
   const backfillCharacters = await readSeasonBackfillCharacters(client, characters)
   const states = await readSeasonBackfillStates(client, characters, seasonId)
   const backfill = toSeasonBackfillProgress(span, backfillCharacters, states, now)

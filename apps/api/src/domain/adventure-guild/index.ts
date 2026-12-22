@@ -47,3 +47,4 @@ export type {
   AdventureTimelineQuery,
   AdventureTimelineSource
 } from './timeline.js'
+export { AdventureAccessFailure } from './access-failure.js'

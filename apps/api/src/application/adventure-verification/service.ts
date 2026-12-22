@@ -31,6 +31,20 @@ export class AdventureVerificationService {
     if (adventures.length !== 1) {
       throw new AdventureVerificationFailure('identityChanged')
     }
+
+    return this.issue(accountId, adventure, signal)
+  }
+
+  async restartOwned(accountId: bigint, adventureId: bigint, signal: AbortSignal) {
+    const adventure = await this.repository.findOwnedAdventure(adventureId, accountId)
+    if (adventure === null) {
+      throw new AdventureVerificationFailure('adventureNotFound')
+    }
+
+    return this.issue(accountId, adventure, signal)
+  }
+
+  private async issue(accountId: bigint, adventure: VerificationAdventure, signal: AbortSignal) {
     const existing = await this.repository.findActive(accountId, adventure.id)
     if (existing !== null) {
       return existing
@@ -40,7 +54,7 @@ export class AdventureVerificationService {
       throw new AdventureVerificationFailure('issueRateLimited', undefined, retryAt)
     }
 
-    const candidates = await this.candidates(adventure, signal)
+    const candidates = await this.candidates(adventure, accountId, signal)
     if (candidates.length === 0) {
       throw new AdventureVerificationFailure('noCandidate')
     }
@@ -127,7 +141,11 @@ export class AdventureVerificationService {
     throw new AdventureVerificationFailure(result.kind)
   }
 
-  private async candidates(adventure: VerificationAdventure, signal: AbortSignal) {
+  private async candidates(
+    adventure: VerificationAdventure,
+    accountId: bigint,
+    signal: AbortSignal
+  ) {
     const characters = await this.repository.listCandidates(adventure.id)
     const owner = adventure.owner
     const anchor =
@@ -135,7 +153,10 @@ export class AdventureVerificationService {
         ? { serverId: owner.anchorServerId, characterId: owner.anchorCharacterId }
         : null
     const anchorObservation = anchor !== null ? await this.fetchEquipment(anchor, signal) : null
-    if (anchor !== null && anchorObservation?.adventureName !== adventure.name) {
+    if (
+      (anchorObservation !== null && anchorObservation.adventureName !== adventure.name) ||
+      (owner !== null && owner.accountId !== accountId && anchorObservation === null)
+    ) {
       throw new AdventureVerificationFailure('identityChanged')
     }
 
@@ -146,8 +167,12 @@ export class AdventureVerificationService {
         group.map((identity) => this.observe(identity, anchor, anchorObservation, signal))
       )
       for (const observed of observations) {
-        if (observed === null || observed.adventureName !== adventure.name) {
+        if (observed === null) {
           continue
+        }
+
+        if (observed.adventureName !== adventure.name) {
+          throw new AdventureVerificationFailure('identityChanged')
         }
         const candidate = this.candidate(observed)
         if (candidate !== null) {

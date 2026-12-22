@@ -4,10 +4,20 @@ import type { VerificationChallenge } from '#domain/adventure-verification/index
 const accountId = /^[1-9][0-9]{0,18}$/
 const verificationId = z.uuidv4()
 
-export const startVerificationInput = z.object({
-  accountId: z.string().regex(accountId),
-  adventureName: z.string().trim().min(1).max(40)
-})
+export const startVerificationInput = z.union([
+  z.strictObject({
+    accountId: z.string().regex(accountId),
+    adventureName: z.string().trim().min(1).max(40)
+  }),
+  z.strictObject({
+    accountId: z.string().regex(accountId),
+    adventureId: z
+      .string()
+      .regex(accountId)
+      .transform(BigInt)
+      .refine((id) => id <= 9_223_372_036_854_775_807n)
+  })
+])
 
 export const confirmVerificationInput = z.object({
   accountId: z.string().regex(accountId),

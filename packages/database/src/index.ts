@@ -240,7 +240,7 @@ export type {
   ClearContentWeekSamples,
   ClearOverviewWeekSamples
 } from './content-clear-week-sample.js'
-export type { DatabaseClient, DatabasePoolOptions } from './client.js'
+export type { DatabaseClient, DatabaseTransaction, DatabasePoolOptions } from './client.js'
 export {
   isDevelopmentDeployment,
   readDatabaseConfiguration,
@@ -406,3 +406,11 @@ export {
 } from './auction-orbs.js'
 export { createDatabaseAccountStore } from './accounts.js'
 export { createDatabaseAdventureVerificationStore } from './adventure-verification.js'
+
+export {
+  type AdventureCharacterSettingsPatch,
+  type AdventureSettingsPatch,
+  type OwnedAdventure,
+  createDatabaseAdventureSettingsStore,
+  readOwnedAdventureCharacters
+} from './adventure-settings.js'

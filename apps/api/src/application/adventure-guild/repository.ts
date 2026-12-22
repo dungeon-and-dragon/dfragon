@@ -1,4 +1,11 @@
-import type { RankedStoredCharacter, StoredGuild, TimelineCharacter } from '@dfragon/database'
+import type {
+  AdventureCharacterSettingsPatch,
+  AdventureSettingsPatch,
+  OwnedAdventure,
+  RankedStoredCharacter,
+  StoredGuild,
+  TimelineCharacter
+} from '@dfragon/database'
 import type {
   AdventureActivityOf,
   AdventureEquipment,
@@ -8,6 +15,7 @@ import type {
   AdventureWeeklyClears,
   StoredActivitySeason
 } from '#domain/adventure-guild/index.js'
+import type { TimelineSyncRequestRepository } from '#application/character-timeline/repository.js'
 import type { SeasonBackfillJob } from '@dfragon/server-core/domain/character-timeline/index.js'
 
 export type AdventureActivityRead = {
@@ -27,25 +35,75 @@ export type AdventureTimelineRead = {
 }
 
 export interface AdventureGuildRepository {
-  readAdventureCharacters(adventureName: string): Promise<RankedStoredCharacter[]>
-  hasAdventureTimelineSyncRequests(adventureName: string): Promise<boolean>
+  readAdventureCharacters(adventureId: bigint): Promise<RankedStoredCharacter[]>
+  hasAdventureTimelineSyncRequests(adventureId: bigint): Promise<boolean>
   readGuild(guildId: string): Promise<StoredGuild>
-  readAdventureWeeklyClears(adventureName: string): Promise<AdventureWeeklyClears>
-  readAdventureEquipment(adventureName: string): Promise<AdventureEquipment>
+  readAdventureWeeklyClears(adventureId: bigint, accountId: bigint): Promise<AdventureWeeklyClears>
+  readAdventureEquipment(adventureId: bigint): Promise<AdventureEquipment>
   readAdventureTimeline(
-    adventureName: string,
+    adventureId: bigint,
     query: AdventureTimelineQuery
   ): Promise<AdventureTimelineRead>
   readAdventureActivity(
-    adventureName: string,
+    adventureId: bigint,
     seasonId: number | undefined
   ): Promise<AdventureActivityRead | undefined>
   readAdventureSeasonDays(
-    adventureName: string,
+    adventureId: bigint,
     seasonId: number
   ): Promise<AdventureSeasonDays | undefined>
   readAdventureSeasonBackfill(
-    adventureName: string,
+    adventureId: bigint,
     seasonId: number
   ): Promise<AdventureSeasonBackfillRead | undefined>
+}
+
+export interface ManagedAdventureCharacter extends RankedStoredCharacter {
+  readonly visible: boolean
+  readonly weekly: boolean
+}
+
+export interface OwnedAdventureScope {
+  readonly adventureId: bigint
+  readonly adventureName: string
+  readonly repository: AdventureGuildRepository
+  readonly timelineRequests?: TimelineSyncRequestRepository
+  readCharacters(): Promise<ManagedAdventureCharacter[]>
+}
+
+type OwnedResult<Result> =
+  | { kind: 'notFound' | 'needsVerification' }
+  | { kind: 'owned'; result: Result }
+type WriteResult = 'saved' | 'notFound' | 'needsVerification' | 'invalidSelection'
+
+export interface AdventureSettingsRepository {
+  listOwned(accountId: bigint): Promise<OwnedAdventure[]>
+  legacyCharacters(adventureName: string): Promise<RankedStoredCharacter[] | null>
+  publicCharacters(adventureId: bigint): Promise<{
+    adventureId: bigint
+    adventureName: string
+    characters: RankedStoredCharacter[]
+  } | null>
+  publicLinkForCharacter(identity: { serverId: string; characterId: string }): Promise<{
+    adventureId: bigint
+    adventureName: string
+    hasVisibleCharacters: boolean
+  } | null>
+  withOwned<Result>(
+    accountId: bigint,
+    adventureId: bigint,
+    action: (scope: OwnedAdventureScope) => Promise<Result>
+  ): Promise<OwnedResult<Result>>
+  updateSettings(
+    accountId: bigint,
+    adventureId: bigint,
+    patch: AdventureSettingsPatch
+  ): Promise<WriteResult>
+  updateCharacters(
+    accountId: bigint,
+    adventureId: bigint,
+    patch: AdventureCharacterSettingsPatch
+  ): Promise<WriteResult>
+  reorder(accountId: bigint, adventureIds: readonly bigint[]): Promise<WriteResult>
+  unlink(accountId: bigint, adventureId: bigint): Promise<WriteResult>
 }

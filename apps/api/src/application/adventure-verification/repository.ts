@@ -29,6 +29,7 @@ type Claim =
 
 export interface AdventureVerificationRepository {
   findAdventures(name: string): Promise<readonly VerificationAdventure[]>
+  findOwnedAdventure(adventureId: bigint, accountId: bigint): Promise<VerificationAdventure | null>
   listCandidates(adventureId: bigint): Promise<readonly VerificationCharacter[]>
   findActive(accountId: bigint, adventureId: bigint): Promise<VerificationChallenge | null>
   issueRetryAt(accountId: bigint): Promise<Date | null>

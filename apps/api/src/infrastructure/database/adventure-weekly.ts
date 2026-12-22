@@ -1,6 +1,6 @@
 import {
   type CharacterTimelineEventRow,
-  type DatabaseClient,
+  type DatabaseTransaction,
   type StoredWeeklyCharacter,
   readAdventureWeeklyCharacters,
   readCharactersTimelineEvents
@@ -28,12 +28,13 @@ export function parseAdventureWeeklyClears(
 }
 
 export async function readAdventureWeeklyClears(
-  client: DatabaseClient,
-  adventureName: string,
+  client: DatabaseTransaction,
+  adventureId: bigint,
+  accountId: bigint,
   now: Date
 ): Promise<AdventureWeeklyClears> {
   const weekStart = startOfResetWeek(now)
-  const characters = await readAdventureWeeklyCharacters(client, adventureName)
+  const characters = await readAdventureWeeklyCharacters(client, adventureId, accountId)
   const events = await readCharactersTimelineEvents(client, characters, CLEAR_CODES, weekStart)
 
   return parseAdventureWeeklyClears(characters, events, weekStart)

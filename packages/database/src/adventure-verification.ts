@@ -129,6 +129,10 @@ async function characterBelongsToAdventure(
     FROM characters
     WHERE server_id = ${identity.serverId} AND character_id = ${identity.characterId}
       AND adventure_id = ${adventureId}
+      AND NOT EXISTS (
+        SELECT 1 FROM adventure_pending_memberships pending
+        WHERE pending.server_id = ${identity.serverId} AND pending.character_id = ${identity.characterId}
+      )
     FOR SHARE
   `
 
@@ -169,9 +173,16 @@ export function createDatabaseAdventureVerificationStore(
       return client.adventure.findMany({ where: { name }, select: adventureSelect, take: 2 })
     },
 
+    findOwnedAdventure(adventureId: bigint, accountId: bigint) {
+      return client.adventure.findFirst({
+        where: { id: adventureId, owner: { accountId } },
+        select: adventureSelect
+      })
+    },
+
     listCandidates(adventureId: bigint) {
       return client.character.findMany({
-        where: { adventureId },
+        where: { adventureId, pendingMembership: null },
         orderBy: [
           { fame: { sort: 'desc', nulls: 'last' } },
           { serverId: 'asc' },
@@ -210,13 +221,19 @@ export function createDatabaseAdventureVerificationStore(
         if (
           adventure.name !== expected.name ||
           !sameOwner(expected.owner, adventure.owner) ||
-          !(await ownerAnchorBelongs(transaction, adventure))
+          (adventure.owner?.accountId !== accountId &&
+            !(await ownerAnchorBelongs(transaction, adventure)))
         ) {
           return { kind: 'identityChanged' } as const
         }
-        const sameNameCount = await transaction.adventure.count({ where: { name: expected.name } })
-        if (sameNameCount !== 1) {
-          return { kind: 'identityChanged' } as const
+
+        if (adventure.owner?.accountId !== accountId) {
+          const sameNameCount = await transaction.adventure.count({
+            where: { name: expected.name }
+          })
+          if (sameNameCount !== 1) {
+            return { kind: 'identityChanged' } as const
+          }
         }
 
         const createdAt = now()
@@ -369,7 +386,8 @@ export function createDatabaseAdventureVerificationStore(
         if (
           adventure.name !== observedAdventureName ||
           !(await characterBelongsToAdventure(transaction, adventureId, challenge)) ||
-          !(await ownerAnchorBelongs(transaction, adventure))
+          (adventure.owner?.accountId !== accountId &&
+            !(await ownerAnchorBelongs(transaction, adventure)))
         ) {
           return { kind: 'identityChanged' } as const
         }
@@ -387,6 +405,9 @@ export function createDatabaseAdventureVerificationStore(
           where: { adventureId },
           create: { adventureId, ...ownership },
           update: ownership
+        })
+        await transaction.adventureSettings.deleteMany({
+          where: { adventureId, accountId: { not: accountId } }
         })
         await transaction.adventureVerification.updateMany({
           where: { adventureId, resolvedAt: null },

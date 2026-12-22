@@ -1,0 +1,649 @@
+import assert from 'node:assert/strict'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import test, { type TestContext } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import {
+  type DatabaseClient,
+  createDatabaseAccountStore,
+  createDatabaseAdventureSettingsStore,
+  createDatabaseAdventureVerificationStore,
+  createDatabaseClient,
+  countTimelineSyncRequests,
+  readAdventureNames,
+  recordCharacter,
+  recordCharacterBasic,
+  recordCharacterScore
+} from '@dfragon/database'
+import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
+import {
+  DatabaseAdventureGuildRepository,
+  createAdventureSettingsRepository
+} from '../src/infrastructure/database/index.js'
+import type { FetchVerificationEquipment } from '../src/application/adventure-verification/ports.js'
+import { createApiHttpApp } from '../src/runtime/api-app.js'
+
+const databasePort = process.env.DFRAGON_TEST_ADVENTURE_SETTINGS_PORT
+const origin = 'https://dfragon.example'
+const accountPath = '/account/adventures'
+const webOrigin = origin
+const gear = [
+  'WEAPON',
+  'JACKET',
+  'SHOULDER',
+  'PANTS',
+  'SHOES',
+  'WAIST',
+  'AMULET',
+  'WRIST',
+  'RING',
+  'SUPPORT',
+  'MAGIC_STON',
+  'EARRING'
+]
+const equipmentSnapshot = Object.fromEntries(gear.map((slot) => [slot, `fixture-${slot}`]))
+
+interface BrowserAccount {
+  id: bigint
+  cookie: string
+}
+
+function database(t: TestContext) {
+  const client = createDatabaseClient({
+    host: '127.0.0.1',
+    port: Number(databasePort),
+    database: 'adventure_settings_test',
+    username: 'account_test',
+    password: 'synthetic'
+  })
+  t.after(() => client.$disconnect())
+
+  return client
+}
+
+async function user(client: DatabaseClient) {
+  const token = randomBytes(32).toString('base64url')
+  const tokenHash = createHash('sha256').update(token).digest('base64url')
+  const expiresAt = new Date(Date.now() + 86_400_000)
+  const account = await client.account.create({
+    data: {
+      discordUserId: randomUUID(),
+      username: 'fixture',
+      displayName: '합성',
+      termsAcceptedAt: new Date(),
+      privacyAcknowledgedAt: new Date(),
+      sessions: { create: { tokenHash, expiresAt } }
+    }
+  })
+
+  return { id: account.id, cookie: `__Host-dfragon-session=${token}` }
+}
+
+async function enroll(client: DatabaseClient, adventureName: string, characterName: string) {
+  const identity = { serverId: 'cain', characterId: randomUUID(), characterName }
+  await recordCharacterBasic(client, {
+    ...identity,
+    adventureName,
+    level: 115,
+    jobId: 'fixture-dealer',
+    jobGrowId: 'fixture-grow',
+    jobName: '귀검사(남)',
+    jobGrowName: '眞 웨펀마스터',
+    fame: 80_000,
+    guildId: 'g-fixture',
+    guildName: '샘플 길드'
+  })
+  const stored = await client.character.findUniqueOrThrow({
+    where: {
+      serverId_characterId: { serverId: identity.serverId, characterId: identity.characterId }
+    }
+  })
+
+  return { ...identity, adventureId: stored.adventureId }
+}
+
+async function claim(
+  client: DatabaseClient,
+  accountId: bigint,
+  adventureName: string,
+  member: Awaited<ReturnType<typeof enroll>>
+) {
+  const repository = createDatabaseAdventureVerificationStore(client)
+  const adventure = await client.adventure.findUniqueOrThrow({
+    where: { id: member.adventureId },
+    include: { owner: true }
+  })
+  const id = randomUUID()
+  const issued = await repository.issue(id, accountId, adventure, [
+    {
+      ...member,
+      jobName: '검신',
+      fame: 80_000,
+      equipmentSnapshot,
+      slots: ['WEAPON']
+    }
+  ])
+  assert.equal(issued.kind, 'issued')
+  const attempt = await repository.reserveAttempt(id, accountId)
+  assert.equal(attempt.kind, 'reserved')
+  const result = await repository.claim({
+    id,
+    accountId,
+    adventureId: member.adventureId,
+    attemptCount: 1,
+    observedAdventureName: adventureName
+  })
+  assert.equal(result.kind, 'claimed')
+}
+
+async function startApi(
+  t: TestContext,
+  client: DatabaseClient,
+  fetchEquipment?: FetchVerificationEquipment
+) {
+  const unused = async (): Promise<never> => assert.fail('테스트에서 외부 공급자를 호출하지 않는다')
+  const { app } = await createApiHttpApp({
+    search: { searchCharacters: unused },
+    details: { fetchDetails: unused, catalog: new CatalogService(unused) },
+    todayGrade: { fetchShopGrade: unused },
+    account: {
+      repository: createDatabaseAccountStore(client),
+      discord: { authorizeUrl: () => assert.fail('Discord 요청'), fetchProfile: unused },
+      webOrigin
+    },
+    adventureVerification:
+      fetchEquipment !== undefined
+        ? { repository: createDatabaseAdventureVerificationStore(client), fetchEquipment }
+        : undefined,
+    adventureGuild: new DatabaseAdventureGuildRepository(client),
+    adventureSettings: createAdventureSettingsRepository(client, false),
+    writeAccessLog: () => undefined
+  })
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const api = await app.getUrl()
+
+  return (
+    path: string,
+    browser?: BrowserAccount,
+    body?: Record<string, unknown>,
+    requestOrigin = webOrigin
+  ) => {
+    const headers = new Headers()
+    if (browser !== undefined) {
+      headers.set('Cookie', browser.cookie)
+    }
+
+    if (body !== undefined) {
+      headers.set('Origin', requestOrigin)
+      headers.set('Content-Type', 'application/json')
+
+      return fetch(api + path, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ accountId: browser?.id.toString(), ...body })
+      })
+    }
+
+    return fetch(api + path, { headers })
+  }
+}
+
+function characterIds(response: { characters: { characterId: string }[] }) {
+  return response.characters.map(({ characterId }) => characterId).sort()
+}
+
+test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개인 설정과 타임라인 요청을 관리한다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const first = await user(client)
+  const second = await user(client)
+  const name = `설정-${randomUUID().slice(0, 8)}`
+  const hero = await enroll(client, name, '기존 캐릭터')
+  const other = await enroll(client, name, '공개 캐릭터')
+  await recordCharacterScore(client, {
+    ...other,
+    job: null,
+    kind: 'equipment',
+    score: 123456,
+    calculatedAt: new Date(),
+    engine: { package: '1.0.0', rulesRev: 'fixture', bundleId: 'fixture' },
+    approximate: null
+  })
+  await claim(client, first.id, name, hero)
+  const request = await startApi(t, client)
+  const id = hero.adventureId.toString()
+  const ownedPath = `${accountPath}/${id}`
+  const legacyPath = `/adventures/${encodeURIComponent(name)}`
+  const publicPath = `/public/adventures/${id}/characters`
+  assert.equal((await request(accountPath)).status, 401)
+  assert.equal((await request(`${ownedPath}/weekly`, second)).status, 404)
+  assert.equal(
+    (await request(`${ownedPath}/refresh`, first, {}, 'https://other.example')).status,
+    403
+  )
+  assert.equal(
+    (await request(`${ownedPath}/refresh`, second, { accountId: first.id.toString() })).status,
+    401
+  )
+  const queuedBefore = await countTimelineSyncRequests(client)
+
+  for (const path of [
+    'weekly',
+    'equipment',
+    'timeline',
+    'activity',
+    'refresh',
+    'activity/seasons/10/days'
+  ]) {
+    assert.equal((await request(`${legacyPath}/${path}`)).status, 404)
+    assert.equal((await request(`${ownedPath}/${path}`, second)).status, 404)
+  }
+  for (const path of ['refresh', 'activity/seasons/10/backfill']) {
+    assert.equal((await request(`${legacyPath}/${path}`, first, {})).status, 404)
+    assert.equal((await request(`${ownedPath}/${path}`, second, {})).status, 404)
+  }
+  assert.deepEqual(await countTimelineSyncRequests(client), queuedBefore)
+
+  const settings = {
+    alias: '본 계정',
+    color: 'purple',
+    defaultVisible: false,
+    defaultWeekly: false
+  }
+  assert.equal((await request(`${ownedPath}/settings`, first, settings)).status, 204)
+  assert.equal((await request(`${accountPath}/order`, first, { adventureIds: [id] })).status, 204)
+  const list = await request(accountPath, first)
+  assert.equal(list.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(await list.json(), {
+    adventures: [{ adventureId: id, adventureName: name, needsVerification: false, ...settings }]
+  })
+  const initial = await request(publicPath)
+  assert.deepEqual(characterIds(await initial.json()), [hero.characterId, other.characterId].sort())
+
+  const hidden = await request(`${ownedPath}/characters`, first, {
+    targets: [{ serverId: hero.serverId, characterId: hero.characterId }],
+    visible: false
+  })
+  assert.equal(hidden.status, 204)
+  const publicCharacters = await (await request(publicPath)).json()
+  assert.deepEqual(characterIds(publicCharacters), [other.characterId])
+  assert.deepEqual(Object.keys(publicCharacters).sort(), [
+    'adventureId',
+    'adventureName',
+    'characters'
+  ])
+  const [publicCharacter] = publicCharacters.characters
+  assert.equal(publicCharacter.role, 'dealer')
+  assert.equal(publicCharacter.score.value, 123456)
+  for (const excluded of [
+    'guildId',
+    'guildName',
+    'fetchedAt',
+    'equipmentSet',
+    'oathSet',
+    'visible',
+    'weekly'
+  ]) {
+    assert.equal(Object.hasOwn(publicCharacter, excluded), false, excluded)
+  }
+  const compatibility = await (await request(`${legacyPath}/characters`)).json()
+  assert.deepEqual(characterIds(compatibility), [other.characterId])
+  assert.equal(compatibility.characters[0].guildId, null)
+  assert.equal(Object.hasOwn(compatibility.characters[0], 'equipmentSet'), true)
+  assert.equal(Object.hasOwn(compatibility.characters[0], 'fetchedAt'), false)
+  const firstLink = await request(
+    `/public/adventures/by-character/${hero.serverId}/${hero.characterId}`
+  )
+  assert.deepEqual(await firstLink.json(), {
+    adventureId: id,
+    adventureName: name,
+    hasVisibleCharacters: true
+  })
+
+  assert.equal(
+    (
+      await request(`${ownedPath}/characters`, first, {
+        targets: [{ serverId: other.serverId, characterId: other.characterId }],
+        weekly: false
+      })
+    ).status,
+    204
+  )
+  const firstWeekly = await (await request(`${ownedPath}/weekly`, first)).json()
+  assert.deepEqual(characterIds(firstWeekly), [hero.characterId])
+
+  const newcomer = await enroll(client, name, '신규 캐릭터')
+  assert.equal(newcomer.adventureId, hero.adventureId)
+  const staged = await client.adventurePendingMembership.findUniqueOrThrow({
+    where: {
+      serverId_characterId: { serverId: newcomer.serverId, characterId: newcomer.characterId }
+    }
+  })
+  assert.equal(staged.observedName, name)
+  assert.deepEqual(
+    characterIds(await (await request(`${ownedPath}/characters`, first)).json()),
+    [hero.characterId, other.characterId].sort()
+  )
+  assert.equal(
+    (
+      await request(`${ownedPath}/characters`, first, {
+        targets: [{ serverId: newcomer.serverId, characterId: newcomer.characterId }],
+        visible: true
+      })
+    ).status,
+    400
+  )
+  await recordCharacter(client, { ...hero, adventureName: name })
+  const afterDiscovery = await (await request(`${ownedPath}/characters`, first)).json()
+  assert.deepEqual(
+    afterDiscovery.characters
+      .map(
+        ({
+          characterId,
+          weekly,
+          visible
+        }: {
+          characterId: string
+          weekly: boolean
+          visible: boolean
+        }) => [characterId, weekly, visible]
+      )
+      .sort(),
+    [
+      [hero.characterId, true, false],
+      [other.characterId, false, true],
+      [newcomer.characterId, false, false]
+    ].sort()
+  )
+  assert.deepEqual(characterIds(await (await request(publicPath)).json()), [other.characterId])
+  assert.equal(
+    (await request(`${ownedPath}/characters`, first, { targets: 'all', visible: false })).status,
+    204
+  )
+  assert.deepEqual(
+    (
+      await (
+        await request(`/public/adventures/by-character/${hero.serverId}/${hero.characterId}`)
+      ).json()
+    ).hasVisibleCharacters,
+    false
+  )
+  assert.deepEqual(characterIds(await (await request(`${ownedPath}/weekly`, first)).json()), [
+    hero.characterId
+  ])
+  assert.equal((await request(`${ownedPath}/refresh`, first, {})).status, 200)
+  const jobs = await client.timelineSyncRequest.findMany({
+    where: { kind: 'sync', characterId: { in: [hero.characterId, newcomer.characterId] } }
+  })
+  assert.equal(jobs.length, 2)
+
+  assert.equal((await request(`${ownedPath}/unlink`, first, {})).status, 204)
+  assert.equal((await request(`${ownedPath}/weekly`, first)).status, 404)
+  assert.deepEqual(characterIds(await (await request(publicPath)).json()), [])
+  await claim(client, first.id, name, hero)
+  assert.deepEqual(
+    (await (await request(accountPath, first)).json()).adventures[0].alias,
+    settings.alias
+  )
+  assert.deepEqual(characterIds(await (await request(`${ownedPath}/weekly`, first)).json()), [
+    hero.characterId
+  ])
+
+  await claim(client, second.id, name, hero)
+  assert.equal(
+    (await request(`${ownedPath}/characters`, first, { targets: 'all', visible: true })).status,
+    404
+  )
+  assert.equal(
+    await client.adventureSettings.count({
+      where: { accountId: first.id, adventureId: hero.adventureId }
+    }),
+    0
+  )
+  assert.equal((await (await request(accountPath, second)).json()).adventures[0].alias, null)
+  assert.deepEqual(
+    characterIds(await (await request(`${ownedPath}/weekly`, second)).json()),
+    [hero.characterId, other.characterId, newcomer.characterId].sort()
+  )
+  assert.deepEqual(characterIds(await (await request(publicPath)).json()), [])
+
+  await client.character.delete({
+    where: { serverId_characterId: { serverId: hero.serverId, characterId: hero.characterId } }
+  })
+  const unknown = await request(accountPath, second)
+  assert.equal((await unknown.json()).adventures[0].needsVerification, true)
+  assert.equal((await request(`${ownedPath}/characters`, second)).status, 409)
+  await claim(client, second.id, name, other)
+  assert.equal(
+    (await (await request(accountPath, second)).json()).adventures[0].needsVerification,
+    false
+  )
+  assert.equal((await request(`${ownedPath}/settings`, second, { alias: '새 계정' })).status, 204)
+  assert.equal((await request('/auth/account/delete', second, {})).status, 204)
+  assert.equal(await client.adventureSettings.count({ where: { accountId: second.id } }), 0)
+  assert.equal(await client.adventureOwner.count({ where: { adventureId: hero.adventureId } }), 0)
+  assert.deepEqual(characterIds(await (await request(publicPath)).json()), [])
+})
+
+test('개명이 수집되기 전에 옛 이름으로 들어온 캐릭터는 기존 관리 데이터에서 제외되고 별도 ID로 확정된다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const previous = `이전-${randomUUID().slice(0, 8)}`
+  const current = `새-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, previous, '기존 인증 캐릭터')
+  await claim(client, owner.id, previous, anchor)
+  const unknown = await enroll(client, previous, '옛 이름 재사용')
+  const pendingRealMember = await enroll(client, previous, '개명한 모험단 소속')
+  const request = await startApi(t, client)
+  const path = `${accountPath}/${anchor.adventureId}/characters`
+  assert.equal(
+    (
+      await request(`${accountPath}/${anchor.adventureId}/settings`, owner, {
+        defaultVisible: false
+      })
+    ).status,
+    204
+  )
+  assert.deepEqual(characterIds(await (await request(path, owner)).json()), [anchor.characterId])
+  assert.equal(
+    (await request(`/public/adventures/by-character/${unknown.serverId}/${unknown.characterId}`))
+      .status,
+    404
+  )
+
+  await recordCharacter(client, { ...anchor, adventureName: current })
+  const updated = await request(path, owner)
+  const owned = await updated.json()
+  assert.equal(owned.adventureName, current)
+  assert.deepEqual(characterIds(owned), [anchor.characterId])
+  assert.equal(
+    (await request(`/public/adventures/by-character/${unknown.serverId}/${unknown.characterId}`))
+      .status,
+    404
+  )
+  assert.equal(
+    (
+      await request(
+        `/public/adventures/by-character/${pendingRealMember.serverId}/${pendingRealMember.characterId}`
+      )
+    ).status,
+    404
+  )
+  await recordCharacter(client, { ...unknown, adventureName: previous })
+  const newLink = await (
+    await request(`/public/adventures/by-character/${unknown.serverId}/${unknown.characterId}`)
+  ).json()
+  assert.equal(newLink.adventureName, previous)
+  assert.notEqual(newLink.adventureId, anchor.adventureId.toString())
+  assert.deepEqual(
+    characterIds(
+      await (await request(`/public/adventures/${newLink.adventureId}/characters`)).json()
+    ),
+    [unknown.characterId]
+  )
+
+  await recordCharacter(client, { ...pendingRealMember, adventureName: current })
+  assert.deepEqual(characterIds(await (await request(path, owner)).json()), [anchor.characterId])
+  await recordCharacter(client, { ...anchor, adventureName: current })
+  const confirmed = await (await request(path, owner)).json()
+  assert.deepEqual(
+    characterIds(confirmed),
+    [anchor.characterId, pendingRealMember.characterId].sort()
+  )
+  assert.deepEqual(
+    characterIds(
+      await (await request(`/public/adventures/${anchor.adventureId}/characters`)).json()
+    ),
+    [anchor.characterId]
+  )
+
+  const duplicate = await client.adventure.create({ data: { name: current } })
+  const ambiguous = await enroll(client, current, '동명이름 후보')
+  assert.equal(ambiguous.adventureId, duplicate.id)
+  assert.equal((await request(`/adventures/${encodeURIComponent(current)}/characters`)).status, 404)
+  assert.equal(
+    (
+      await request(
+        `/public/adventures/by-character/${ambiguous.serverId}/${ambiguous.characterId}`
+      )
+    ).status,
+    404
+  )
+  assert.deepEqual(
+    characterIds(await (await request(path, owner)).json()),
+    [anchor.characterId, pendingRealMember.characterId].sort()
+  )
+  assert.equal(await createDatabaseAdventureSettingsStore(client).legacyCharacters(current), null)
+})
+
+test('이름으로 찾은 모험단 행이 잠금 대기 중 개명되면 신규 캐릭터는 옛 이름의 다른 ID를 얻는다', {
+  skip: databasePort === undefined,
+  timeout: 6000
+}, async (t) => {
+  const client = database(t)
+  const previous = `잠금전-${randomUUID().slice(0, 8)}`
+  const current = `잠금후-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, previous, '기존 캐릭터')
+  let observed: ReturnType<typeof enroll> | undefined
+  await client.$transaction(async (transaction) => {
+    const [blocker] = await transaction.$queryRaw<{ pid: number }[]>`
+      SELECT pg_backend_pid() AS pid FROM adventures WHERE id = ${anchor.adventureId} FOR UPDATE
+    `
+    assert.ok(blocker)
+    observed = enroll(client, previous, '대기 캐릭터')
+    for (;;) {
+      const [state] = await client.$queryRaw<{ waiting: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity WHERE ${blocker.pid} = ANY(pg_blocking_pids(pid))
+        ) AS waiting
+      `
+      if (state?.waiting === true) {
+        break
+      }
+      await delay(5, undefined, { signal: t.signal })
+    }
+    await transaction.adventure.update({
+      where: { id: anchor.adventureId },
+      data: { name: current }
+    })
+  })
+  assert.ok(observed)
+  const other = await observed
+  assert.notEqual(other.adventureId, anchor.adventureId)
+  assert.equal(
+    (await client.adventure.findUniqueOrThrow({ where: { id: other.adventureId } })).name,
+    previous
+  )
+})
+
+test('연동하지 않은 모험단의 DB 소속과 실측 소속이 다르면 새 소유권 발급을 막는다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const applicant = await user(client)
+  const previous = `발급전-${randomUUID().slice(0, 8)}`
+  const current = `발급후-${randomUUID().slice(0, 8)}`
+  const renamed = await enroll(client, previous, '다른 모험단')
+  const oldNameReuse = await enroll(client, previous, '이름 재사용 후보')
+  assert.equal(oldNameReuse.adventureId, renamed.adventureId)
+  const request = await startApi(t, client, async (identity) => {
+    const fromRenamed = identity.characterId === renamed.characterId
+    const adventureName = fromRenamed ? current : previous
+    const characterName = fromRenamed ? renamed.characterName : oldNameReuse.characterName
+
+    return {
+      ...identity,
+      characterName,
+      adventureName,
+      fame: 80_000,
+      jobName: '귀검사',
+      jobGrowName: '검신',
+      equipment: new Map(Object.entries(equipmentSnapshot))
+    }
+  })
+
+  const issued = await request('/account/adventure-verifications', applicant, {
+    adventureName: previous
+  })
+  assert.equal(issued.status, 409)
+  assert.equal((await issued.json()).error.code, 'VERIFICATION_IDENTITY_CHANGED')
+  assert.equal(await client.adventureVerification.count({ where: { accountId: applicant.id } }), 0)
+})
+
+test('개명한 모험단의 대기 캐릭터가 anchor보다 먼저 수집되면 새 ID를 만들지 않고 기존 숨김 기본값을 적용한다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const previous = `개명전-${randomUUID().slice(0, 8)}`
+  const current = `개명후-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, previous, '기존 인증 캐릭터')
+  await claim(client, owner.id, previous, anchor)
+  const store = createDatabaseAdventureSettingsStore(client)
+  assert.equal(
+    await store.updateSettings(owner.id, anchor.adventureId, { defaultVisible: false }),
+    'saved'
+  )
+  const candidate = await enroll(client, previous, '먼저 수집된 캐릭터')
+
+  await recordCharacter(client, { ...candidate, adventureName: current })
+  assert.equal(await client.adventure.count({ where: { name: current } }), 0)
+  assert.equal(await store.publicLinkForCharacter(candidate), null)
+  assert.deepEqual(await readAdventureNames(client, [candidate]), [
+    {
+      serverId: candidate.serverId,
+      characterId: candidate.characterId,
+      adventureName: current
+    }
+  ])
+
+  await recordCharacter(client, { ...anchor, adventureName: current })
+  const updated = await client.character.findUniqueOrThrow({
+    where: {
+      serverId_characterId: { serverId: candidate.serverId, characterId: candidate.characterId }
+    }
+  })
+  assert.equal(updated.adventureId, anchor.adventureId)
+  assert.equal(await client.adventure.count({ where: { name: current } }), 1)
+  assert.equal(
+    await client.adventurePendingMembership.count({
+      where: { characterId: candidate.characterId }
+    }),
+    0
+  )
+  assert.equal(
+    await client.adventureHiddenCharacter.count({
+      where: { adventureId: anchor.adventureId, characterId: candidate.characterId }
+    }),
+    1
+  )
+  const publicCharacters = await store.publicCharacters(anchor.adventureId)
+  assert.ok(publicCharacters)
+  assert.deepEqual(
+    publicCharacters.characters.map(({ characterId }) => characterId),
+    [anchor.characterId]
+  )
+})

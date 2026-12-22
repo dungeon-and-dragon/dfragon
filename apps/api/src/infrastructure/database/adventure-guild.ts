@@ -1,5 +1,5 @@
 import {
-  type DatabaseClient,
+  type DatabaseTransaction,
   type RankedStoredCharacter,
   type StoredGuild,
   hasAdventureTimelineSyncRequests,
@@ -28,53 +28,56 @@ import { readAdventureTimeline } from './adventure-timeline.js'
 import { readAdventureWeeklyClears } from './adventure-weekly.js'
 
 export class DatabaseAdventureGuildRepository implements AdventureGuildRepository {
-  constructor(private readonly client: DatabaseClient) {}
+  constructor(private readonly client: DatabaseTransaction) {}
 
-  readAdventureCharacters(adventureName: string): Promise<RankedStoredCharacter[]> {
-    return readAdventureSetCharacters(this.client, adventureName)
+  readAdventureCharacters(adventureId: bigint): Promise<RankedStoredCharacter[]> {
+    return readAdventureSetCharacters(this.client, adventureId)
   }
 
-  hasAdventureTimelineSyncRequests(adventureName: string): Promise<boolean> {
-    return hasAdventureTimelineSyncRequests(this.client, adventureName)
+  hasAdventureTimelineSyncRequests(adventureId: bigint): Promise<boolean> {
+    return hasAdventureTimelineSyncRequests(this.client, adventureId)
   }
 
   readGuild(guildId: string): Promise<StoredGuild> {
     return readGuild(this.client, guildId)
   }
 
-  readAdventureWeeklyClears(adventureName: string): Promise<AdventureWeeklyClears> {
-    return readAdventureWeeklyClears(this.client, adventureName, new Date())
+  readAdventureWeeklyClears(
+    adventureId: bigint,
+    accountId: bigint
+  ): Promise<AdventureWeeklyClears> {
+    return readAdventureWeeklyClears(this.client, adventureId, accountId, new Date())
   }
 
-  readAdventureEquipment(adventureName: string): Promise<AdventureEquipment> {
-    return readAdventureEquipment(this.client, adventureName, new Date())
+  readAdventureEquipment(adventureId: bigint): Promise<AdventureEquipment> {
+    return readAdventureEquipment(this.client, adventureId, new Date())
   }
 
   readAdventureTimeline(
-    adventureName: string,
+    adventureId: bigint,
     query: AdventureTimelineQuery
   ): Promise<AdventureTimelineRead> {
-    return readAdventureTimeline(this.client, adventureName, query)
+    return readAdventureTimeline(this.client, adventureId, query)
   }
 
   readAdventureActivity(
-    adventureName: string,
+    adventureId: bigint,
     seasonId: number | undefined
   ): Promise<AdventureActivityRead | undefined> {
-    return readAdventureActivity(this.client, adventureName, seasonId, new Date())
+    return readAdventureActivity(this.client, adventureId, seasonId, new Date())
   }
 
   readAdventureSeasonDays(
-    adventureName: string,
+    adventureId: bigint,
     seasonId: number
   ): Promise<AdventureSeasonDays | undefined> {
-    return readAdventureSeasonDays(this.client, adventureName, seasonId, new Date())
+    return readAdventureSeasonDays(this.client, adventureId, seasonId, new Date())
   }
 
   readAdventureSeasonBackfill(
-    adventureName: string,
+    adventureId: bigint,
     seasonId: number
   ): Promise<AdventureSeasonBackfillRead | undefined> {
-    return readAdventureSeasonBackfill(this.client, adventureName, seasonId, new Date())
+    return readAdventureSeasonBackfill(this.client, adventureId, seasonId, new Date())
   }
 }
