@@ -3,7 +3,11 @@ import { delay, HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AdventureEquipment, EquipmentCharacter } from '#entities/adventure-guild'
+import {
+  type AdventureEquipment,
+  EQUIPMENT_SLOTS,
+  type EquipmentCharacter
+} from '#entities/adventure-guild'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { OATH_CATALOG_URL, oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { server } from '#testing/test-support/msw-server'
@@ -13,7 +17,7 @@ import { TestRouter } from '#testing/test-support/test-router'
 import { ADVENTURE_EQUIPMENT_URL } from './api/adventure.handlers'
 import { AdventureEquipmentScreen } from './AdventureEquipmentScreen'
 import { EquipmentSkeleton } from './EquipmentBoard'
-import { defaultEquipmentColumnLayout } from './equipment-layout'
+import { DEFAULT_EQUIPMENT_ORDER, defaultEquipmentColumnLayout } from './equipment-layout'
 import type { EquipmentSearch } from './equipment-search'
 
 // 세트 id는 웹의 줄임말 표에 있는 게임 값이다.
@@ -26,6 +30,7 @@ let requests: string[]
 let changes: EquipmentSearch[]
 
 beforeEach(() => {
+  localStorage.clear()
   requests = []
   changes = []
   server.use(oathCatalogHandlers.notUploaded)
@@ -37,6 +42,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  localStorage.clear()
 })
 
 function character(
@@ -550,6 +556,10 @@ async function openEquipmentColumnSettings(): Promise<HTMLElement> {
   })
 }
 
+it('저장 설정의 기본 열 순서는 캐릭터 다음에 장비 슬롯 순서를 따른다', () => {
+  expect(DEFAULT_EQUIPMENT_ORDER).toEqual(['character', ...EQUIPMENT_SLOTS])
+})
+
 it('장비 열 너비를 조절해도 표가 패널을 넘칠 때만 헤더 고정을 해제하고 가로 스크롤을 켠다', async ({
   onTestFinished
 }) => {
@@ -605,6 +615,11 @@ it('장비 열 너비를 조절해도 표가 패널을 넘칠 때만 헤더 고�
 })
 
 it('장비 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조절과 초기화가 동작하고 로딩 행 배치를 일치시킨다', async () => {
+  const key = 'dfragon:table-preferences'
+  const other = { version: 1, rankings: { columnVisibility: { score: false } } }
+  const accountKey = 'dfragon:adventures:preferences:1'
+  localStorage.setItem(accountKey, 'keep')
+  localStorage.setItem(key, JSON.stringify(other))
   serve(json(equipment))
   await render({})
   await waitForTable()
@@ -678,6 +693,23 @@ it('장비 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조�
   expect(firstCol.style.width).toBe('280px')
   expect(document.activeElement).toBe(characterResize)
 
+  await act(async () =>
+    table.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 고정 해제"]')!.click()
+  )
+  const settings = await openEquipmentColumnSettings()
+  await act(async () =>
+    settings.querySelector<HTMLButtonElement>('[aria-label="머리어깨 열 왼쪽으로 이동"]')!.click()
+  )
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+    ...other,
+    equipment: {
+      columnOrder: ['character', '머리어깨', '상의', ...initialHeaders.slice(3)],
+      columnVisibility: { 하의: false },
+      columnSizing: { character: 280 },
+      columnPinning: { left: [], right: [] }
+    }
+  })
+
   const skeletonLayout = {
     ...defaultEquipmentColumnLayout(),
     columnVisibility: { 하의: false },
@@ -732,6 +764,11 @@ it('장비 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조�
   serve(json(equipment))
   await render({})
   await waitForTable()
+  expect(equipmentHeaderTexts()).toEqual(['캐릭터', ...slots])
+  expect(
+    container.querySelector<HTMLTableColElement>('section[aria-label="장비"] col')?.style.width
+  ).toBe('280px')
+  expect(container.querySelector('section[aria-label="장비"] th[data-pinned]')).toBeNull()
   const resetPopup = await openEquipmentColumnSettings()
   const hideTop = [...resetPopup.querySelectorAll<HTMLElement>('label')]
     .find((label) => label.textContent?.trim() === '상의')!
@@ -744,6 +781,8 @@ it('장비 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조�
   ].find((button) => button.textContent?.trim() === '초기화')!
   await act(async () => resetBtn.click())
   expect(equipmentHeaderTexts()).toEqual(initialHeaders)
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(other)
+  expect(localStorage.getItem(accountKey)).toBe('keep')
 
   const mobileLink = container.querySelector<HTMLAnchorElement>(
     'section[aria-label="장비"] ul a[href^="/c/"]'
