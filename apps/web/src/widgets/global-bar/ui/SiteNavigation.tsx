@@ -11,6 +11,7 @@ import {
   FilterIcon,
   HomeIcon,
   IconButton,
+  PinIcon,
   SearchIcon,
   SimulatorIcon,
   SoulPriceIcon,
@@ -46,7 +47,9 @@ const MOBILE_QUERY = '(width < 640px)'
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
+const CLEAR_PATH = /^\/clears(?:\/|$)/
 const HOME: MenuItem = { label: '홈', to: '/', Icon: HomeIcon }
+const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
 const BLOG: MenuItem = { label: '블로그', to: '/blog', Icon: BlogIcon }
 
 const MENU_GROUPS: readonly MenuGroup[] = [
@@ -84,6 +87,15 @@ function currentItem(pathname: string): MenuItem | undefined {
     return HOME
   }
 
+  if (
+    path === ARCHIVE.to ||
+    CLEAR_PATH.test(path) ||
+    path === '/stats/jobs' ||
+    path === '/stats/skills-before-after'
+  ) {
+    return ARCHIVE
+  }
+
   if (path === BLOG.to) {
     return BLOG
   }
@@ -102,11 +114,13 @@ function mobilePageLabel(
     return '캐릭터 상세'
   }
 
-  if (current !== undefined) {
+  const hasPageTitle = title && title !== PRODUCT_NAME
+
+  if (current !== undefined && (current !== ARCHIVE || !hasPageTitle)) {
     return current.label
   }
 
-  if (!title || title === PRODUCT_NAME) {
+  if (!hasPageTitle) {
     return '없는 주소입니다.'
   }
 
@@ -211,6 +225,7 @@ function Navigation({
           onClick={onClick}
         />
       ))}
+      <NavigationLink item={ARCHIVE} current={current === ARCHIVE} onClick={onClick} />
       <div className="site-nav-group">
         <NavigationLink item={BLOG} current={current === BLOG} onClick={onClick} />
         {blogPosts.length > 0 && (
