@@ -222,37 +222,83 @@ it('표 위에 제목 없이 한 줄 헤더에 세트 열과 줄인 레이드 �
   expect(link.getAttribute('href')).toBe('/c/cain/character-1')
 })
 
-it('최고 명성 헤더만 정렬하고 동점 순서와 명성이 없는 행의 마지막 위치를 유지한다', async () => {
+it('최고 명성과 최고 점수로 다중 정렬하고 동점, 결측값, 정렬 해제와 캐릭터 열 고정을 처리한다', async () => {
   const characters = [
-    weeklyCharacter(1, []),
-    weeklyCharacter(2, []),
-    { ...weeklyCharacter(3, []), fame: 89998 },
-    { ...weeklyCharacter(4, []), fame: null }
+    {
+      ...weeklyCharacter(1, []),
+      fame: 89999,
+      score: { calculator: 'equipment' as const, value: 1_200_000, approximate: null }
+    },
+    {
+      ...weeklyCharacter(2, []),
+      fame: 89998,
+      score: { calculator: 'equipment' as const, value: 1_500_000, approximate: null }
+    },
+    {
+      ...weeklyCharacter(3, []),
+      fame: 89998,
+      score: { calculator: 'equipment' as const, value: 2_000_000, approximate: null }
+    },
+    {
+      ...weeklyCharacter(4, []),
+      fame: 89998,
+      score: { calculator: 'equipment' as const, value: 2_000_000, approximate: null }
+    },
+    { ...weeklyCharacter(5, []), fame: null, score: null }
   ]
 
   await renderWeekly('합성 모험단', [respondWeekly({ ...weekly, characters })])
-  await vi.waitFor(() => expect(characterLinks()).toBe(4))
+  await vi.waitFor(() => expect(characterLinks()).toBe(5))
 
   function names(): string[] {
-    return [...container.querySelectorAll('tbody a')].map((link) => link.textContent)
+    return [...container.querySelectorAll('tbody a')].map((link) => link.textContent ?? '')
+  }
+
+  function sortButton(label: string): HTMLButtonElement {
+    const match = [...container.querySelectorAll<HTMLButtonElement>('thead button')].find((item) =>
+      item.getAttribute('aria-label')?.startsWith(`${label} 정렬`)
+    )
+    expect(match).toBeDefined()
+
+    return match!
   }
 
   expect(container.querySelector('[aria-label="이번 주 클리어 정렬"]')).toBeNull()
-  const buttons = container.querySelectorAll<HTMLButtonElement>('thead button')
-  expect(buttons).toHaveLength(1)
-  const button = buttons[0]!
-  const heading = button.closest('th')!
-  expect(button.textContent).toBe('최고 명성')
-  expect(heading.getAttribute('aria-sort')).toBe('descending')
-  expect(names()).toEqual(['합성1', '합성2', '합성3', '합성4'])
+  const tableEl = container.querySelector('table')!
+  expect(tableEl.getAttribute('data-pinned')).toBe('true')
+  const pinToggle = button('캐릭터 열 고정 해제')!
+  expect(pinToggle).toBeDefined()
+  await act(async () => pinToggle.click())
+  expect(tableEl.getAttribute('data-pinned')).toBeNull()
+  await act(async () => button('캐릭터 열 고정')!.click())
+  expect(tableEl.getAttribute('data-pinned')).toBe('true')
+  expect(headerRows()).toEqual([
+    ['#', '캐릭터', '세트', '최고 명성', '최고 점수', '디레지에', '미카엘라', '다 레기온']
+  ])
 
-  await act(async () => button.click())
-  expect(heading.getAttribute('aria-sort')).toBe('ascending')
-  expect(names()).toEqual(['합성2', '합성3', '합성1', '합성4'])
+  const fameButton = sortButton('최고 명성')
+  const scoreButton = sortButton('최고 점수')
+  const fameHeading = fameButton.closest('th')!
+  expect(fameHeading.getAttribute('aria-sort')).toBeNull()
+  expect(names()).toEqual(['합성1', '합성2', '합성3', '합성4', '합성5'])
 
-  await act(async () => button.click())
-  expect(heading.getAttribute('aria-sort')).toBe('descending')
-  expect(names()).toEqual(['합성1', '합성2', '합성3', '합성4'])
+  await act(async () => fameButton.click())
+  expect(fameHeading.getAttribute('aria-sort')).toBe('descending')
+  expect(fameButton.getAttribute('aria-label')).toBe('최고 명성 정렬, 1순위 내림차순')
+  expect(names()).toEqual(['합성1', '합성2', '합성3', '합성4', '합성5'])
+
+  await act(async () => scoreButton.click())
+  expect(scoreButton.getAttribute('aria-label')).toBe('최고 점수 정렬, 2순위 내림차순')
+  expect(names()).toEqual(['합성1', '합성3', '합성4', '합성2', '합성5'])
+
+  await act(async () => fameButton.click())
+  expect(fameHeading.getAttribute('aria-sort')).toBe('ascending')
+  expect(names()).toEqual(['합성3', '합성4', '합성2', '합성1', '합성5'])
+
+  await act(async () => button('정렬 해제')!.click())
+  expect(fameHeading.getAttribute('aria-sort')).toBeNull()
+  expect(names()).toEqual(['합성1', '합성2', '합성3', '합성4', '합성5'])
+  expect(button('정렬 해제')).toBeUndefined()
 })
 
 it('캐릭터마다 이름 링크와 분리된 아이콘 하나로 해당 세팅 경고만 보여준다', async () => {
