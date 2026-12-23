@@ -3,6 +3,7 @@ import { AccountRequestError, accountErrorMessage, accountRequest } from '#entit
 import { characterIdentitySchema } from '#entities/character'
 
 const path = '/account/adventure-verifications'
+const ISSUE_TIMEOUT_MS = 120_000
 const challengeSchema = z.object({
   id: z.uuidv4(),
   serverId: characterIdentitySchema.shape.serverId,
@@ -24,7 +25,11 @@ export function issueVerification(
   selection: { adventureName: string } | { adventureId: string },
   signal: AbortSignal
 ) {
-  return accountRequest(path, challengeResponse, { json: { accountId, ...selection }, signal })
+  return accountRequest(path, challengeResponse, {
+    json: { accountId, ...selection },
+    signal,
+    timeout: ISSUE_TIMEOUT_MS
+  })
 }
 
 export function confirmVerification(
