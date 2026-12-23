@@ -1,6 +1,13 @@
-import { CheckIcon, useDataTable } from '@dfragon/ui'
+import {
+  Button,
+  CheckIcon,
+  IconButton,
+  PinIcon,
+  type TableColumnState,
+  useDataTable
+} from '@dfragon/ui'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
+import { SortableHeading } from '#shared/ui/SortableHeading'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import type { OathCatalog } from '#entities/catalog'
 import {
@@ -60,7 +67,6 @@ export function WeeklyClearTable({
   catalog: OathCatalog | null
   trailing?: ReactNode
 }): React.JSX.Element {
-  const [direction, setDirection] = useState<SortDirection>('descending')
   const [scrollable, setScrollable] = useState(true)
   const frameRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
@@ -88,14 +94,22 @@ export function WeeklyClearTable({
     return () => observer.disconnect()
   }, [])
 
-  function toggleFame(): void {
-    setDirection(direction === 'descending' ? 'ascending' : 'descending')
+  function toggleCharacterPin(pinned: boolean): void {
+    if (pinned) {
+      table.setColumnPinning({ left: [], right: [] })
+
+      return
+    }
+
+    table.setColumnPinning({ left: ['rank', 'character'], right: [] })
   }
 
   const table = useDataTable<WeeklyCharacter>({
     data: rows,
     getRowId: characterKey,
-    sort: direction === 'ascending' ? { id: 'fame', desc: false } : undefined,
+    multiSort: true,
+    defaultSorting: [],
+    defaultColumnPinning: { left: ['rank', 'character'] },
     columns: [
       {
         id: 'rank',
@@ -113,26 +127,34 @@ export function WeeklyClearTable({
       },
       {
         id: 'character',
-        col: <col className="w-[240px]" />,
-        header: (
-          <th scope="col" className={`max-sm:hidden ${stickyCell}`}>
-            캐릭터
-          </th>
+        col: <col className="w-[240px] max-sm:w-[168px]" />,
+        header: (column) => (
+          <WeeklyCharacterHeader
+            column={column}
+            stickyCell={stickyCell}
+            onTogglePin={toggleCharacterPin}
+          />
         ),
         // 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다.
-        cell: (row) => (
-          <td className={CHARACTER_CELL}>
-            <CharacterCell
-              character={row}
-              hideServer
-              afterJob={<SetupWarnings warnings={row.setupWarnings} />}
-              narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
-            />
-          </td>
-        )
+        cell: (row, _index, column) => {
+          const pinStyle =
+            column.pinned === 'left' ? { left: 'var(--weekly-rank-width)' } : undefined
+
+          return (
+            <td className={CHARACTER_CELL} style={pinStyle}>
+              <CharacterCell
+                character={row}
+                hideServer
+                afterJob={<SetupWarnings warnings={row.setupWarnings} />}
+                narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
+              />
+            </td>
+          )
+        }
       },
       {
         id: 'set',
+        enablePinning: false,
         col: <col className={SET_COLUMN} />,
         header: (
           <th scope="col" className={`max-sm:hidden ${stickyCell}`}>
@@ -147,13 +169,13 @@ export function WeeklyClearTable({
       },
       {
         id: 'fame',
+        enablePinning: false,
         col: <col className={`${FAME_COLUMN} max-sm:hidden`} />,
-        header: (
-          <SortableHeading
+        header: (column) => (
+          <WeeklySortHeading
+            column={column}
             label="최고 명성"
-            direction={direction}
-            sorted
-            onSort={rows.length === 0 ? undefined : toggleFame}
+            enabled={rows.length > 0}
             className={`sm:text-right ${stickyCell}`}
           />
         ),
@@ -166,14 +188,19 @@ export function WeeklyClearTable({
       },
       {
         id: 'score',
+        enablePinning: false,
         col: (
           <col className={`${SCORE_COLUMN} max-sm:hidden @max-[980px]/weekly-clear:w-[108px]`} />
         ),
-        header: (
-          <th scope="col" className={`table-num max-sm:hidden ${stickyCell}`}>
-            최고 점수
-          </th>
+        header: (column) => (
+          <WeeklySortHeading
+            column={column}
+            label="최고 점수"
+            enabled={rows.length > 0}
+            className={`table-num max-sm:hidden ${stickyCell}`}
+          />
         ),
+        sortValue: ({ score }) => score?.value,
         cell: (row) => (
           <td className="table-num max-sm:hidden">
             <ScoreValue score={row.score} />
@@ -185,6 +212,7 @@ export function WeeklyClearTable({
 
         return {
           id,
+          enablePinning: false,
           col: <col className={CLEAR_COLUMN} />,
           header: (
             <th scope="col" className={`${CLEAR_HEADING} ${stickyCell}`}>
@@ -201,19 +229,116 @@ export function WeeklyClearTable({
     ]
   })
 
+  function handleClearSorting(): void {
+    table.clearSorting()
+  }
+
+  const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
+
   return (
-    <div ref={frameRef} className={`@container/weekly-clear ${scrollable ? 'table-scroll' : ''}`}>
-      <table className="table table-fixed" ref={tableRef}>
-        {table.colgroup}
-        <thead className={stickyHead}>{table.header}</thead>
-        <tbody>
-          {table.rows.map((row) => (
-            <tr key={row.id}>{row.cells}</tr>
-          ))}
-          {trailing}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {table.sorting.length > 0 && (
+        <div className="flex items-center justify-end border-b border-line px-4 py-1 md:px-3">
+          <Button size="sm" variant="ghost" onClick={handleClearSorting}>
+            정렬 해제
+          </Button>
+        </div>
+      )}
+      <div
+        ref={frameRef}
+        className={`@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:76px] sm:@max-[980px]/weekly-clear:[--weekly-rank-width:40px] ${scrollable ? 'table-scroll' : ''}`}
+      >
+        <table className="table table-fixed" data-pinned={pinnedAttr} ref={tableRef}>
+          {table.colgroup}
+          <thead className={stickyHead}>{table.header}</thead>
+          <tbody>
+            {table.rows.map((row) => (
+              <tr key={row.id}>{row.cells}</tr>
+            ))}
+            {trailing}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+function WeeklyCharacterHeader({
+  column,
+  stickyCell,
+  onTogglePin
+}: {
+  column: TableColumnState
+  stickyCell: string
+  onTogglePin: (pinned: boolean) => void
+}): React.JSX.Element {
+  const pinned = column.pinned === 'left'
+  const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
+  const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
+  const pinnedAttr = column.pinned || undefined
+  const edgeAttr = isEdge ? 'true' : undefined
+  const pinStyle = pinned ? { left: 'var(--weekly-rank-width)' } : undefined
+  const headerClass =
+    stickyCell !== '' && pinned && isEdge
+      ? 'md:border-b-0 md:shadow-[1px_0_var(--color-line-strong),inset_0_-1px_0_var(--color-line)]'
+      : stickyCell
+
+  function handlePin(): void {
+    onTogglePin(pinned)
+  }
+
+  return (
+    <th
+      scope="col"
+      className={headerClass}
+      data-pinned={pinnedAttr}
+      data-pinned-edge={edgeAttr}
+      style={pinStyle}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <span>캐릭터</span>
+        <IconButton
+          size="sm"
+          type="button"
+          aria-label={pinLabel}
+          title={pinLabel}
+          pressed={pinned}
+          icon={<PinIcon filled={pinned} />}
+          onClick={handlePin}
+        />
+      </div>
+    </th>
+  )
+}
+
+function WeeklySortHeading({
+  column,
+  label,
+  enabled,
+  className
+}: {
+  column: TableColumnState
+  label: string
+  enabled: boolean
+  className: string
+}): React.JSX.Element {
+  const direction = column.sortDirection === 'asc' ? 'ascending' : 'descending'
+  const sorted = column.sortDirection !== false
+  const priority = column.sortIndex >= 0 ? column.sortIndex : null
+
+  function handleSort(): void {
+    column.toggleSort(true)
+  }
+
+  return (
+    <SortableHeading
+      label={label}
+      direction={direction}
+      sorted={sorted}
+      priority={priority}
+      onSort={enabled ? handleSort : undefined}
+      className={className}
+    />
   )
 }
 

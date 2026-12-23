@@ -179,6 +179,7 @@ function ManagementView({
       )}
       {solo !== undefined && !showSettings && (
         <OwnedAdventureSummary
+          key={`${accountId}:${solo.adventure.adventureId}`}
           group={solo}
           onToggle={toggleRow}
           onNavigate={onNavigate}
@@ -207,6 +208,7 @@ function ManagementView({
                   <GroupStatus key={group.adventure.adventureId} group={group} />
                 ))}
                 <Roster
+                  key={accountId}
                   groupList={groups}
                   onToggle={toggleRow}
                   showAdventure
@@ -218,7 +220,7 @@ function ManagementView({
           {mode === 'grouped' &&
             groups.map((group, index) => (
               <GroupCard
-                key={group.adventure.adventureId}
+                key={`${accountId}:${group.adventure.adventureId}`}
                 group={group}
                 defaultOpen={index === 0}
                 onToggle={toggleRow}
