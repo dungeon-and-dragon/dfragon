@@ -780,3 +780,124 @@ it('장비 통계를 받는 동안 장비 세트 표와 플래티넘 레벨 자�
     '플래티넘 레벨'
   ])
 })
+
+async function setSearchInput(value: string): Promise<void> {
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="스킬 검색"]')!
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  await act(async () => {
+    setter?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function chooseLevelOption(label: string): Promise<void> {
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="습득 레벨"]')!
+  await act(async () => trigger.click())
+  const option = await vi.waitFor(() => {
+    const match = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (item) => item.textContent?.trim() === label
+    )
+    expect(match).toBeDefined()
+
+    return match!
+  })
+  await act(async () => option.click())
+}
+
+it('스킬 검색과 습득 레벨 필터는 채택률, 증감과 표본 분모를 바꾸지 않고 한 조건만 지워도 나머지를 유지한다', async () => {
+  const [advancement] = skillStatsCatalogFixture.job.advancements
+  const slots = advancement!.slots.filter(({ skillId }) => skillId !== 15)
+  const withoutChungIcon = {
+    ...skillStatsCatalogFixture,
+    job: {
+      ...skillStatsCatalogFixture.job,
+      advancements: [{ ...advancement!, slots }]
+    }
+  }
+  server.use(
+    ...skillWindowHandlers([withoutChungIcon]),
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const requestCountBeforeFilter = requests.length
+  const initialNote = note.textContent
+
+  await chooseLevelOption('35Lv')
+  expect(tableRows()).toEqual([
+    ['35환영검무', '', '0.0%', '25.0%', '+25.0%p'],
+    ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p']
+  ])
+  expect(note.textContent).toBe(initialNote)
+
+  await setSearchInput('환영')
+  expect(tableRows()).toEqual([['35환영검무', '', '0.0%', '25.0%', '+25.0%p']])
+  expect(container.textContent).toContain('1 / 7')
+
+  await chooseLevelOption('전체 레벨')
+  expect(tableRows().map(([name]) => name)).toEqual(['35환영검무'])
+
+  await setSearchInput('')
+  await chooseLevelOption('정보 없음')
+  expect(tableRows().map(([name]) => name)).toEqual(['류심 충'])
+
+  await setSearchInput('없는스킬')
+  expect(container.textContent).toContain('조건에 맞는 스킬이 없습니다.')
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+  expect(note.textContent).toBe(initialNote)
+
+  const headers = [...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')]
+  const afterButton = headers
+    .find((header) => header.textContent === '패치 후')
+    ?.querySelector('button')
+  await act(async () => afterButton?.click())
+
+  const resetButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === '초기화'
+  )!
+  await act(async () => resetButton.click())
+
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="스킬 검색"]')?.value).toBe('')
+  expect(tableRows()).toHaveLength(7)
+  expect(
+    headers.find((header) => header.textContent === '스킬 레벨')?.getAttribute('aria-sort')
+  ).toBe('descending')
+  expect(requests.length).toBe(requestCountBeforeFilter)
+})
+
+it('전직을 바꾸면 스킬 검색과 습득 레벨 필터를 초기화한다', async () => {
+  const [weaponMaster] = skillStatsCatalogFixture.job.advancements
+  const dualCatalog = {
+    ...skillStatsCatalogFixture,
+    job: {
+      ...skillStatsCatalogFixture.job,
+      advancements: [
+        weaponMaster!,
+        {
+          ...weaponMaster!,
+          growtype: 2,
+          name: '소울브링어',
+          awakeningNames: ['소울테이커', '다크로드', '眞 소울브링어']
+        }
+      ]
+    }
+  }
+  server.use(
+    ...skillWindowHandlers([dualCatalog]),
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded(WEAPON_MASTER_FILTER)
+  await chooseLevelOption('35Lv')
+  await setSearchInput('환영')
+  expect(tableRows()).toHaveLength(1)
+
+  const soulBringer = SWORDMAN.grows.find((grow) => grow.name === '소울브링어')!
+  await renderLoaded({ jobId: SWORDMAN.jobId, jobGrowId: soulBringer.jobGrowId })
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="스킬 검색"]')?.value).toBe('')
+  expect(
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="습득 레벨"]')
+      ?.textContent?.trim()
+  ).toBe('전체 레벨')
+  expect(tableRows().length).toBeGreaterThan(1)
+})
