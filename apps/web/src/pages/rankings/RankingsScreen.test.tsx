@@ -1935,3 +1935,201 @@ it('서버가 준 행 개수를 다시 자르지 않고, 페이지 수가 줄어
   expect(pageButton('다음').disabled).toBe(true)
   expect(queries()).toEqual([LISTED_QUERY, { ...LISTED_QUERY, page: '2' }])
 })
+
+function dispatchRankingColumnDrag(fromEl: Element, toEl: Element): void {
+  const store = new Map<string, string>()
+  const dataTransfer = {
+    effectAllowed: 'move',
+    setData: (type: string, value: string) => {
+      store.set(type, value)
+    },
+    getData: (type: string) => store.get(type) ?? ''
+  }
+  const dragStart = new Event('dragstart', { bubbles: true, cancelable: true })
+  Object.defineProperty(dragStart, 'dataTransfer', { value: dataTransfer })
+  const dragOver = new Event('dragover', { bubbles: true, cancelable: true })
+  Object.defineProperty(dragOver, 'dataTransfer', { value: dataTransfer })
+  const drop = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
+  fromEl.dispatchEvent(dragStart)
+  toEl.dispatchEvent(dragOver)
+  toEl.dispatchEvent(drop)
+}
+
+it('조건 검색 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조절이 서버 정렬을 건드리지 않고 로딩 행과 초기화에 반영된다', async () => {
+  const onFilterChange = vi.fn()
+  let finishPage2: (page: FameRanking) => void = () => {}
+  await render(
+    async (page) => {
+      if (page === 2) {
+        return new Promise<FameRanking>((resolve) => {
+          finishPage2 = resolve
+        })
+      }
+
+      return rankingPage(1, 25)
+    },
+    { jobId: RANKING_JOBS[0].jobId },
+    onFilterChange
+  )
+
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수', '모험단'])
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('')
+
+  const settingsBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === '열 설정'
+  )!
+  await act(async () => settingsBtn.click())
+  const popup = await vi.waitFor(() => {
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+
+    return dialog!
+  })
+  const adventureCheckbox = [...popup.querySelectorAll<HTMLElement>('label')]
+    .find((label) => label.textContent?.trim() === '모험단')!
+    .querySelector<HTMLElement>('[role="checkbox"]')!
+  await act(async () => adventureCheckbox.click())
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수'])
+  expect(bodyRows()[0]?.querySelectorAll('td')).toHaveLength(4)
+
+  const moveScoreLeft = popup.querySelector<HTMLButtonElement>(
+    'button[aria-label="점수 열 왼쪽으로 이동"]'
+  )!
+  await act(async () => {
+    moveScoreLeft.focus()
+    moveScoreLeft.click()
+  })
+  expect(document.activeElement).toBe(moveScoreLeft)
+  expect(moveScoreLeft.disabled).toBe(false)
+  expect(headings()).toEqual(['캐릭터', '세트', '점수', '명성'])
+  const moveScoreRight = popup.querySelector<HTMLButtonElement>(
+    'button[aria-label="점수 열 오른쪽으로 이동"]'
+  )!
+
+  async function pressEnter(button: HTMLButtonElement) {
+    expect(document.activeElement).toBe(button)
+    expect(button.disabled).toBe(false)
+    await act(async () => {
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      // jsdom은 Enter의 기본 동작인 버튼 클릭을 실행하지 않는다.
+      if (button.dispatchEvent(enter)) {
+        button.click()
+      }
+    })
+  }
+
+  await pressEnter(moveScoreLeft)
+  expect(moveScoreLeft.disabled).toBe(true)
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+  await pressEnter(moveScoreRight)
+  await pressEnter(moveScoreRight)
+  await pressEnter(moveScoreRight)
+  expect(moveScoreRight.disabled).toBe(true)
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수'])
+  await pressEnter(moveScoreLeft)
+  await pressEnter(moveScoreLeft)
+  expect(headings()).toEqual(['캐릭터', '세트', '점수', '명성'])
+  await act(async () => settingsBtn.click())
+
+  const ths = container.querySelectorAll('thead th')
+  await act(async () =>
+    dispatchRankingColumnDrag(ths[2]!.querySelector('.table-col-grip')!, ths[1]!)
+  )
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+
+  const scoreResize = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="점수 열 너비 조절"]'
+  )!
+  const scoreCol = container.querySelectorAll<HTMLTableColElement>('colgroup col')[1]!
+  const sortButton = container.querySelector('th[aria-sort="descending"] button')!
+  expect(sortButton.textContent).toBe('명성')
+  expect(sortButton.getAttribute('aria-label')).toBeNull()
+  expect(sortButton.querySelector('.text-fg svg')).not.toBeNull()
+
+  await act(async () => {
+    scoreResize.focus()
+    scoreResize.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    )
+  })
+  expect(document.activeElement).toBe(scoreResize)
+  expect(scoreCol.style.width).toBe('144px')
+  await act(async () => {
+    scoreResize.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 100 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 124 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 124 }))
+    scoreResize.click()
+  })
+  expect(scoreCol.style.width).toBe('168px')
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('')
+  expect(document.activeElement).toBe(scoreResize)
+  expect(onFilterChange).not.toHaveBeenCalled()
+
+  const charResize = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="캐릭터 열 너비 조절"]'
+  )!
+  expect(charResize.classList.contains('max-sm:hidden')).toBe(true)
+  const characterHeader = charResize.closest('th')!
+  const headerBounds = vi.spyOn(characterHeader, 'getBoundingClientRect')
+  headerBounds.mockReturnValue(new DOMRect(0, 0, 1008, 40))
+  await act(async () => {
+    charResize.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })
+    )
+  })
+  headerBounds.mockRestore()
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('332px')
+  for (let count = 0; count < 15; count += 1) {
+    await act(async () => {
+      charResize.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+      )
+    })
+  }
+  expect(container.querySelector<HTMLElement>('colgroup col')?.style.width).toBe('340px')
+  expect(onFilterChange).not.toHaveBeenCalled()
+
+  await showNext()
+  await vi.waitFor(() =>
+    expect(container.querySelectorAll('tr[aria-hidden="true"]')).toHaveLength(5)
+  )
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+  const cols = [...container.querySelectorAll<HTMLTableColElement>('colgroup col')]
+  expect(cols.map((col) => col.style.width || col.className)).toEqual([
+    '340px',
+    '168px',
+    'w-[160px] max-sm:hidden',
+    'w-[96px] max-sm:hidden'
+  ])
+  for (const row of container.querySelectorAll<HTMLTableRowElement>('tr[aria-hidden="true"]')) {
+    const cells = [...row.cells]
+    expect(cells.map((cell) => cell.dataset.pinned)).toEqual([
+      'left',
+      undefined,
+      undefined,
+      undefined
+    ])
+    expect(cells.map((cell) => cell.querySelector('.skeleton-text')?.className)).toEqual([
+      'skeleton-text w-[88px]',
+      'skeleton-text ml-auto w-[88px]',
+      'skeleton-text w-[56px]',
+      'skeleton-text ml-auto w-[56px]'
+    ])
+  }
+  await act(async () => finishPage2(rankingPage(2, 25)))
+  await vi.waitFor(() => expect(firstCharacterName()).toBe('합성21'))
+
+  const resetBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) =>
+      button.textContent?.trim() === '초기화' &&
+      button.closest('section[aria-label$="검색 결과"]') !== null
+  )!
+  await act(async () => resetBtn.click())
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수', '모험단'])
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('')
+})
