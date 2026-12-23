@@ -657,7 +657,7 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
   expect(localStorage.getItem('dfragon:adventures:preferences:1')).toBeNull()
   await open('/adventures?adventureId=%2231%22&panel=preview')
   await shown(high.characterName)
-  expect(main().querySelector('dl')).toBeNull()
+  expect(main().querySelector('section > dl')).toBeNull()
   expect(main().textContent).not.toContain('공개 미리보기')
   expect(main().textContent).not.toContain('주간 클리어')
   expectNames([high, middle, low])
@@ -1031,4 +1031,62 @@ it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는
       expect(control.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
     }
   }
+})
+
+function compactClearLines(): string[][] {
+  return [...main().querySelectorAll('dl[aria-label="주간 클리어"]')].map((list) =>
+    [...list.querySelectorAll('dt, dd')].map((entry) => entry.textContent ?? '')
+  )
+}
+
+it('좁은 모험단 표는 캐릭터별 콘텐츠 이름과 클리어 상태를 같은 줄에 표시한다', async () => {
+  const clearNames = [
+    { kind: 'raid', name: '디레지에 레이드' },
+    { kind: 'raid', name: '무너진 성자 미카엘라' },
+    { kind: 'legion', name: '아포칼립스' }
+  ]
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters: roster })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        clearNames,
+        characters: [{ ...firstCharacter, weeklyClears: [clearNames[0], clearNames[2]] }]
+      })
+    )
+  )
+
+  await open('/adventures')
+  await shown('아포칼립스')
+  expect(compactClearLines()).toEqual([
+    ['디레지에', '완료', '미카엘라', '미완료', '아포칼립스', '완료'],
+    ['디레지에', '조회되지 않음', '미카엘라', '조회되지 않음', '아포칼립스', '조회되지 않음']
+  ])
+  expect([...main().querySelectorAll('thead th')].map((heading) => heading.textContent)).toEqual([
+    '캐릭터',
+    '명성',
+    '점수',
+    '디레지에',
+    '미카엘라',
+    '아포칼립스',
+    '공개'
+  ])
+})
+
+it('비로그인 예시에도 디레지에, 미카엘라, 아포칼립스 순으로 상태를 표시한다', async () => {
+  account = null
+
+  await open('/adventures')
+  await shown('예시 체험')
+  expect(compactClearLines()[0]).toEqual([
+    '디레지에',
+    '완료',
+    '미카엘라',
+    '완료',
+    '아포칼립스',
+    '완료'
+  ])
 })
