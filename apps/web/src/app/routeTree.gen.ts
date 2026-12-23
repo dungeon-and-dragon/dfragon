@@ -20,6 +20,9 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SimulatorRouteImport } from './routes/simulator'
 import { Route as SoulPricesRouteImport } from './routes/soul-prices'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AccountIndexRouteImport } from './routes/account.index'
+import { Route as AccountAdventureVerificationRouteImport } from './routes/account.adventure-verification'
+import { Route as AccountConsentRouteImport } from './routes/account.consent'
 import { Route as AdventuresIndexRouteImport } from './routes/adventures.index'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
@@ -99,6 +102,22 @@ const SoulPricesRoute = SoulPricesRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountIndexRoute = AccountIndexRouteImport.update({
+  id: '/account/',
+  path: '/account/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountAdventureVerificationRoute =
+  AccountAdventureVerificationRouteImport.update({
+    id: '/account/adventure-verification',
+    path: '/account/adventure-verification',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountConsentRoute = AccountConsentRouteImport.update({
+  id: '/account/consent',
+  path: '/account/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdventuresIndexRoute = AdventuresIndexRouteImport.update({
@@ -244,6 +263,8 @@ export interface FileRoutesByFullPath {
   '/simulator': typeof SimulatorRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/account/adventure-verification': typeof AccountAdventureVerificationRoute
+  '/account/consent': typeof AccountConsentRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
@@ -257,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/stats/skills': typeof StatsSkillsRoute
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
+  '/account/': typeof AccountIndexRoute
   '/adventures/': typeof AdventuresIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
@@ -282,6 +304,8 @@ export interface FileRoutesByTo {
   '/simulator': typeof SimulatorRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/account/adventure-verification': typeof AccountAdventureVerificationRoute
+  '/account/consent': typeof AccountConsentRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
@@ -295,6 +319,7 @@ export interface FileRoutesByTo {
   '/stats/skills': typeof StatsSkillsRoute
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
+  '/account': typeof AccountIndexRoute
   '/adventures': typeof AdventuresIndexRoute
   '/blog': typeof BlogIndexRoute
   '/clears': typeof ClearsIndexRoute
@@ -321,6 +346,8 @@ export interface FileRoutesById {
   '/simulator': typeof SimulatorRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/account/adventure-verification': typeof AccountAdventureVerificationRoute
+  '/account/consent': typeof AccountConsentRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
@@ -334,6 +361,7 @@ export interface FileRoutesById {
   '/stats/skills': typeof StatsSkillsRoute
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
+  '/account/': typeof AccountIndexRoute
   '/adventures/': typeof AdventuresIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
@@ -361,6 +389,8 @@ export interface FileRouteTypes {
     | '/simulator'
     | '/soul-prices'
     | '/terms'
+    | '/account/adventure-verification'
+    | '/account/consent'
     | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
@@ -374,6 +404,7 @@ export interface FileRouteTypes {
     | '/stats/skills'
     | '/stats/skills-before-after'
     | '/stats/weapons'
+    | '/account/'
     | '/adventures/'
     | '/blog/'
     | '/clears/'
@@ -399,6 +430,8 @@ export interface FileRouteTypes {
     | '/simulator'
     | '/soul-prices'
     | '/terms'
+    | '/account/adventure-verification'
+    | '/account/consent'
     | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
@@ -412,6 +445,7 @@ export interface FileRouteTypes {
     | '/stats/skills'
     | '/stats/skills-before-after'
     | '/stats/weapons'
+    | '/account'
     | '/adventures'
     | '/blog'
     | '/clears'
@@ -437,6 +471,8 @@ export interface FileRouteTypes {
     | '/simulator'
     | '/soul-prices'
     | '/terms'
+    | '/account/adventure-verification'
+    | '/account/consent'
     | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
@@ -450,6 +486,7 @@ export interface FileRouteTypes {
     | '/stats/skills'
     | '/stats/skills-before-after'
     | '/stats/weapons'
+    | '/account/'
     | '/adventures/'
     | '/blog/'
     | '/clears/'
@@ -476,6 +513,8 @@ export interface RootRouteChildren {
   SimulatorRoute: typeof SimulatorRoute
   SoulPricesRoute: typeof SoulPricesRoute
   TermsRoute: typeof TermsRoute
+  AccountAdventureVerificationRoute: typeof AccountAdventureVerificationRoute
+  AccountConsentRoute: typeof AccountConsentRoute
   BlogSlugRoute: typeof BlogSlugRoute
   ClearsContentRoute: typeof ClearsContentRoute
   GuildsGuildIdRoute: typeof GuildsGuildIdRoute
@@ -489,6 +528,7 @@ export interface RootRouteChildren {
   StatsSkillsRoute: typeof StatsSkillsRoute
   StatsSkillsBeforeAfterRoute: typeof StatsSkillsBeforeAfterRoute
   StatsWeaponsRoute: typeof StatsWeaponsRoute
+  AccountIndexRoute: typeof AccountIndexRoute
   AdventuresIndexRoute: typeof AdventuresIndexRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
@@ -580,6 +620,27 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/': {
+      id: '/account/'
+      path: '/account'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/adventure-verification': {
+      id: '/account/adventure-verification'
+      path: '/account/adventure-verification'
+      fullPath: '/account/adventure-verification'
+      preLoaderRoute: typeof AccountAdventureVerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/consent': {
+      id: '/account/consent'
+      path: '/account/consent'
+      fullPath: '/account/consent'
+      preLoaderRoute: typeof AccountConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/adventures/': {
@@ -772,6 +833,8 @@ const rootRouteChildren: RootRouteChildren = {
   SimulatorRoute: SimulatorRoute,
   SoulPricesRoute: SoulPricesRoute,
   TermsRoute: TermsRoute,
+  AccountAdventureVerificationRoute: AccountAdventureVerificationRoute,
+  AccountConsentRoute: AccountConsentRoute,
   BlogSlugRoute: BlogSlugRoute,
   ClearsContentRoute: ClearsContentRoute,
   GuildsGuildIdRoute: GuildsGuildIdRoute,
@@ -785,6 +848,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatsSkillsRoute: StatsSkillsRoute,
   StatsSkillsBeforeAfterRoute: StatsSkillsBeforeAfterRoute,
   StatsWeaponsRoute: StatsWeaponsRoute,
+  AccountIndexRoute: AccountIndexRoute,
   AdventuresIndexRoute: AdventuresIndexRoute,
   BlogIndexRoute: BlogIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
