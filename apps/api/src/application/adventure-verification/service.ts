@@ -32,6 +32,10 @@ export class AdventureVerificationService {
       throw new AdventureVerificationFailure('identityChanged')
     }
 
+    if (adventure.owner?.accountId === accountId) {
+      throw new AdventureVerificationFailure('alreadyOwned')
+    }
+
     return this.issue(accountId, adventure, signal)
   }
 
@@ -39,6 +43,10 @@ export class AdventureVerificationService {
     const adventure = await this.repository.findOwnedAdventure(adventureId, accountId)
     if (adventure === null) {
       throw new AdventureVerificationFailure('adventureNotFound')
+    }
+
+    if (!adventure.needsVerification) {
+      throw new AdventureVerificationFailure('alreadyOwned')
     }
 
     return this.issue(accountId, adventure, signal)
