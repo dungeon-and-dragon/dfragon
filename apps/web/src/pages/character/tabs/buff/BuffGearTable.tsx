@@ -1,10 +1,11 @@
+import { useDataTable } from '@dfragon/ui'
 import {
+  avatarSlotLabel,
   type CharacterDetailView,
-  type ItemView,
   signedEnchantValue,
   toItemView
 } from '#entities/character'
-import { AvatarRow } from '#pages/character/tabs/avatar/AvatarTable'
+import { AvatarItem, Emblems } from '#pages/character/tabs/avatar/AvatarTable'
 import { avatarClasses } from '#pages/character/tabs/avatar/avatar-classes'
 import { itemTableClasses } from '#pages/character/tabs/equipment/item-classes'
 import { ItemCell } from '#pages/character/tabs/equipment/item-parts'
@@ -13,6 +14,12 @@ type Buff = CharacterDetailView['buff']
 type BuffEquipment = NonNullable<Buff['equipment']>['equipment'][number]
 type BuffAvatar = NonNullable<Buff['avatar']>['avatar'][number]
 type BuffCreature = NonNullable<Buff['creature']>['creature'][number]
+
+type BuffGearRow = { key: string; slotName: string | null } & (
+  | { kind: 'equipment'; item: BuffEquipment }
+  | { kind: 'avatar'; item: BuffAvatar }
+  | { kind: 'creature'; item: BuffCreature }
+)
 
 const { slot: slotCell } = itemTableClasses
 
@@ -25,45 +32,84 @@ export function BuffGearTable({
   avatars: readonly BuffAvatar[]
   creatures: readonly BuffCreature[]
 }): React.JSX.Element {
+  const rows = [
+    ...equipment.map<BuffGearRow>((item, index) => {
+      const key = `equipment-${item.slotId ?? index}`
+
+      return { kind: 'equipment', key, slotName: item.slotName, item }
+    }),
+    ...avatars.map<BuffGearRow>((item, index) => {
+      const key = `avatar-${item.slotId ?? index}`
+      const slotName = avatarSlotLabel(item.slotName)
+
+      return { kind: 'avatar', key, slotName, item }
+    }),
+    ...creatures.map<BuffGearRow>((item, index) => {
+      const key = `creature-${item.itemId ?? index}`
+
+      return { kind: 'creature', key, slotName: '크리쳐', item }
+    })
+  ]
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.key,
+    columns: [
+      {
+        id: 'slot',
+        header: (
+          <th scope="col" className={`${avatarClasses.slotColumn} max-sm:hidden`}>
+            부위
+          </th>
+        ),
+        cell: ({ slotName }) => <td className={`${slotCell} max-sm:hidden`}>{slotName}</td>
+      },
+      {
+        id: 'item',
+        header: <th scope="col">아이템</th>,
+        cell: (row) => (
+          <td>
+            {row.kind === 'avatar' ? (
+              <AvatarItem avatar={row.item} cloneIconSpace={false} />
+            ) : (
+              <ItemCell item={toItemView(row.item)} tune={null} />
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'option',
+        header: (
+          <th scope="col" className={avatarClasses.optionColumn}>
+            옵션
+          </th>
+        ),
+        cell: (row) => (
+          <td>
+            {row.kind === 'avatar' && row.item.optionAbility}
+            {row.kind === 'equipment' && <BuffEnchant enchant={row.item.enchant} />}
+          </td>
+        )
+      },
+      {
+        id: 'emblem',
+        header: (
+          <th scope="col" className={avatarClasses.emblemColumn}>
+            엠블렘
+          </th>
+        ),
+        cell: (row) => <td>{row.kind === 'avatar' && <Emblems emblems={row.item.emblems} />}</td>
+      }
+    ]
+  })
+
   return (
     <div className="table-scroll">
       <table className="table table-wrap min-w-[800px] max-sm:min-w-0">
-        <thead>
-          <tr>
-            <th scope="col" className={`${avatarClasses.slotColumn} max-sm:hidden`}>
-              부위
-            </th>
-            <th scope="col">아이템</th>
-            <th scope="col" className={`${avatarClasses.optionColumn}`}>
-              옵션
-            </th>
-            <th scope="col" className={`${avatarClasses.emblemColumn}`}>
-              엠블렘
-            </th>
-          </tr>
-        </thead>
+        <thead>{table.header}</thead>
         <tbody>
-          {equipment.map((item, index) => (
-            <ItemRow
-              key={`equipment-${item.slotId ?? index}`}
-              slot={item.slotName}
-              item={toItemView(item)}
-              enchant={item.enchant}
-            />
-          ))}
-          {avatars.map((avatar, index) => (
-            <AvatarRow
-              key={`avatar-${avatar.slotId ?? index}`}
-              avatar={avatar}
-              cloneIconSpace={false}
-            />
-          ))}
-          {creatures.map((creature, index) => (
-            <ItemRow
-              key={`creature-${creature.itemId ?? index}`}
-              slot="크리쳐"
-              item={toItemView(creature)}
-            />
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
           ))}
         </tbody>
       </table>
@@ -71,15 +117,7 @@ export function BuffGearTable({
   )
 }
 
-function ItemRow({
-  slot,
-  item,
-  enchant = null
-}: {
-  slot: string | null
-  item: ItemView
-  enchant?: BuffEquipment['enchant']
-}): React.JSX.Element {
+function BuffEnchant({ enchant }: { enchant: BuffEquipment['enchant'] }): React.JSX.Element | null {
   const skillLines = (enchant?.reinforceSkill ?? []).flatMap(({ skills }) =>
     skills.flatMap(({ name, value }) =>
       name != null && value != null ? [`${name} 스킬Lv ${signedEnchantValue(value)}`] : []
@@ -90,22 +128,15 @@ function ItemRow({
   )
   const lines = [...skillLines, ...statusLines]
 
+  if (lines.length === 0) {
+    return null
+  }
+
   return (
-    <tr>
-      <td className={`${slotCell} max-sm:hidden`}>{slot}</td>
-      <td>
-        <ItemCell item={item} tune={null} />
-      </td>
-      <td>
-        {lines.length > 0 && (
-          <span className={avatarClasses.stack}>
-            {lines.map((line, index) => (
-              <span key={index}>{line}</span>
-            ))}
-          </span>
-        )}
-      </td>
-      <td />
-    </tr>
+    <span className={avatarClasses.stack}>
+      {lines.map((line, index) => (
+        <span key={index}>{line}</span>
+      ))}
+    </span>
   )
 }

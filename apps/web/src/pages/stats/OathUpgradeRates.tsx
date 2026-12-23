@@ -1,3 +1,4 @@
+import { DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
 import type { ItemStats } from '#entities/ranking'
 import { ShareBar } from './PatchParts'
 import { formatShare, shareOf } from './set-stats-bars'
@@ -19,50 +20,59 @@ function CombinationTable({
   const tones = labels.length === 2 ? EARLY_TONES : LATE_TONES
   const total = rows.reduce((sum, row) => sum + row.count, 0)
 
+  const choiceColumns = labels.map<TableColumn<Combinations[number]>>((label, index) => ({
+    id: label,
+    header: (
+      <th scope="col" className="w-px px-1 text-center first:pl-3">
+        {label}
+      </th>
+    ),
+    cell: ({ choices }) => {
+      const value = choices[index]
+      const tone = value === 0 ? 'text-fg-subtle' : `${tones[index]} font-semibold`
+
+      return (
+        <td className={`px-1 text-center font-mono tabular-nums first:pl-3 ${tone}`}>{value}</td>
+      )
+    }
+  }))
+
+  const visibleRows = rows.slice(0, COMBINATION_LIMIT)
+  const table = useDataTable({
+    data: visibleRows,
+    getRowId: ({ choices }) => choices.join('-'),
+    columns: [
+      ...choiceColumns,
+      {
+        id: 'share',
+        header: (
+          <th scope="col" className="table-num">
+            채택률
+          </th>
+        ),
+        cell: ({ count }) => {
+          const share = shareOf(count, total)
+
+          return (
+            <td className="table-num">
+              <div className="grid grid-cols-[1fr_56px] items-center gap-2">
+                <ShareBar share={share} fill="bg-chart-1" />
+                <span>{formatShare(share)}</span>
+              </div>
+            </td>
+          )
+        }
+      }
+    ]
+  })
+
   if (total === 0) {
     return null
   }
 
   return (
     <section aria-label={range}>
-      <table className="table" aria-label={range}>
-        <thead>
-          <tr>
-            {labels.map((label) => (
-              <th key={label} scope="col" className="w-px px-1 text-center first:pl-3">
-                {label}
-              </th>
-            ))}
-            <th scope="col" className="table-num">
-              채택률
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.slice(0, COMBINATION_LIMIT).map(({ choices, count }) => {
-            const share = shareOf(count, total)
-
-            return (
-              <tr key={choices.join('-')}>
-                {choices.map((value, index) => (
-                  <td
-                    key={labels[index]}
-                    className={`px-1 text-center font-mono tabular-nums first:pl-3 ${value === 0 ? 'text-fg-subtle' : tones[index] + ' font-semibold'}`}
-                  >
-                    {value}
-                  </td>
-                ))}
-                <td className="table-num">
-                  <div className="grid grid-cols-[1fr_56px] items-center gap-2">
-                    <ShareBar share={share} fill="bg-chart-1" />
-                    <span>{formatShare(share)}</span>
-                  </div>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <DataTable table={table} aria-label={range} />
     </section>
   )
 }

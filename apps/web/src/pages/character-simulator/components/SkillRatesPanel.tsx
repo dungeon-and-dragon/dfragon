@@ -1,4 +1,4 @@
-import { ChipGroup } from '@dfragon/ui'
+import { ChipGroup, DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
 import { useId, useMemo, useState } from 'react'
 import {
   EVOLUTION_NUMERALS,
@@ -29,7 +29,6 @@ import {
   type SkillRateSort,
   type SkillRateTableRow,
   skillRateTableRowsOf,
-  sortSkillRateRows,
   type ValueTone,
   valueTiersOf,
   valueToneOf
@@ -237,14 +236,6 @@ function RatesTable({
   )
   const [sort, setSort] = useState<SkillRateSort>(DEFAULT_SORT)
   const boss = metric === 'boss' ? rates.bossDamage : null
-  const sorted = boss
-    ? rows
-        .filter((row) => row.part !== null)
-        .toSorted((a, b) => (b.part?.damage ?? 0) - (a.part?.damage ?? 0))
-    : sortSkillRateRows(rows, sort)
-  const perCooldownTiers = valueTiersOf(rows.map((row) => row.perCooldown))
-  const spEfficiencyTiers = valueTiersOf(rows.map((row) => row.spEfficiency))
-
   function heading(label: string, column: SkillRateSort): React.JSX.Element {
     function handleSort(): void {
       setSort(column)
@@ -261,6 +252,123 @@ function RatesTable({
     )
   }
 
+  const bossRows = boss ? rows.filter((row) => row.part !== null) : null
+  const hasIntervals = bossRows?.some((row) => row.part && row.part.kind !== 'cast')
+  const perCooldownTiers = valueTiersOf(rows.map((row) => row.perCooldown))
+  const spEfficiencyTiers = valueTiersOf(rows.map((row) => row.spEfficiency))
+
+  const columns: TableColumn<SkillRateTableRow>[] = [
+    {
+      id: 'skill',
+      header: <th scope="col">스킬</th>,
+      cell: (row) => (
+        <td className="py-0 pr-0">
+          <SkillName row={row} upgrades={upgrades} />
+        </td>
+      )
+    }
+  ]
+
+  if (boss) {
+    columns.push(
+      {
+        id: 'damage',
+        col: <col className="w-[100px]" />,
+        header: (
+          <th scope="col" className="table-num pl-0 pr-2">
+            {hasIntervals ? '데미지' : '1회 데미지'}
+          </th>
+        ),
+        cell: ({ part }) => {
+          if (part === null) {
+            return null
+          }
+
+          return (
+            <td className="table-num pl-0 pr-2 text-fg-muted" title={integer.format(part.damage)}>
+              {damageText(part.damage)}
+            </td>
+          )
+        }
+      },
+      {
+        id: 'hpShare',
+        col: <col className="w-[68px]" />,
+        header: (
+          <SortableHeading
+            label="HP 대비"
+            direction={SORT_DIRECTION}
+            sorted
+            className="table-num pl-0 pr-2"
+          />
+        ),
+        sortValue: ({ part }) => part?.damage,
+        cell: ({ part }) => {
+          if (part === null) {
+            return null
+          }
+
+          return <td className="table-num pl-0 pr-2">{hpShareText(part.damage, boss.maxHp)}</td>
+        }
+      },
+      {
+        id: 'damageChange',
+        col: <col className="w-[68px]" />,
+        header: (
+          <th scope="col" className="table-num pl-0">
+            변화
+          </th>
+        ),
+        cell: (row) => <ChangeCell change={row.damageChange} spacing="pl-0" />
+      }
+    )
+  } else {
+    const cooldownHeading = heading('퍼쿨', 'perCooldown')
+    const changeHeading = heading('변화', 'perCooldownChange')
+    const efficiencyHeading = heading('SP 효율', 'spEfficiency')
+
+    columns.push(
+      {
+        id: 'perCooldown',
+        col: <col className="w-[80px]" />,
+        header: cooldownHeading,
+        sortValue: ({ perCooldown }) => perCooldown,
+        cell: (row) => (
+          <NumberCell
+            text={row.perCooldown !== null ? integer.format(row.perCooldown) : null}
+            className={toneClass(valueToneOf(row.perCooldown, perCooldownTiers))}
+          />
+        )
+      },
+      {
+        id: 'perCooldownChange',
+        col: <col className="w-[68px]" />,
+        header: changeHeading,
+        sortValue: ({ perCooldownChange }) => perCooldownChange,
+        cell: (row) => <ChangeCell change={row.perCooldownChange} spacing="px-2" />
+      },
+      {
+        id: 'spEfficiency',
+        col: <col className="w-[68px]" />,
+        header: efficiencyHeading,
+        sortValue: ({ spEfficiency }) => spEfficiency,
+        cell: (row) => (
+          <NumberCell
+            text={row.spEfficiency !== null ? oneDecimal.format(row.spEfficiency) : null}
+            className={toneClass(valueToneOf(row.spEfficiency, spEfficiencyTiers))}
+          />
+        )
+      }
+    )
+  }
+
+  const table = useDataTable({
+    data: bossRows ?? rows,
+    columns,
+    getRowId: (row) => `${row.skillId}:${row.part?.kind ?? 'rate'}`,
+    sort: { id: boss ? 'hpShare' : sort, desc: true }
+  })
+
   if (catalog.status === 'loading') {
     return (
       <div aria-busy="true" className={`${NOTE} state-pending`}>
@@ -270,87 +378,14 @@ function RatesTable({
     )
   }
 
-  const hasIntervals = sorted.some((row) => row.part && row.part.kind !== 'cast')
-
   return (
     <>
       {boss && <BossSummary boss={boss} />}
-      {sorted.length === 0 ? (
+      {table.rows.length === 0 ? (
         <p className={NOTE}>표시할 스킬이 없습니다.</p>
       ) : (
         <div className="table-scroll">
-          <table className="table table-fixed" aria-label={boss ? '보스 데미지' : '스킬 퍼쿨'}>
-            <colgroup>
-              <col />
-              <col className={boss ? 'w-[100px]' : 'w-[80px]'} />
-              <col className="w-[68px]" />
-              <col className="w-[68px]" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">스킬</th>
-                {boss ? (
-                  <>
-                    <th scope="col" className="table-num pl-0 pr-2">
-                      {hasIntervals ? '데미지' : '1회 데미지'}
-                    </th>
-                    <SortableHeading
-                      label="HP 대비"
-                      direction={SORT_DIRECTION}
-                      sorted
-                      className="table-num pl-0 pr-2"
-                    />
-                    <th scope="col" className="table-num pl-0">
-                      변화
-                    </th>
-                  </>
-                ) : (
-                  <>
-                    {heading('퍼쿨', 'perCooldown')}
-                    {heading('변화', 'perCooldownChange')}
-                    {heading('SP 효율', 'spEfficiency')}
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((row) => (
-                <tr key={`${row.skillId}:${row.part?.kind ?? 'rate'}`}>
-                  <td className="py-0 pr-0">
-                    <SkillName row={row} upgrades={upgrades} />
-                  </td>
-                  {boss && row.part ? (
-                    <>
-                      <td
-                        className="table-num pl-0 pr-2 text-fg-muted"
-                        title={integer.format(row.part.damage)}
-                      >
-                        {damageText(row.part.damage)}
-                      </td>
-                      <td className="table-num pl-0 pr-2">
-                        {hpShareText(row.part.damage, boss.maxHp)}
-                      </td>
-                      <ChangeCell change={row.damageChange} spacing="pl-0" />
-                    </>
-                  ) : (
-                    <>
-                      <NumberCell
-                        text={row.perCooldown !== null ? integer.format(row.perCooldown) : null}
-                        className={toneClass(valueToneOf(row.perCooldown, perCooldownTiers))}
-                      />
-                      <ChangeCell change={row.perCooldownChange} spacing="px-2" />
-                      <NumberCell
-                        text={
-                          row.spEfficiency !== null ? oneDecimal.format(row.spEfficiency) : null
-                        }
-                        className={toneClass(valueToneOf(row.spEfficiency, spEfficiencyTiers))}
-                      />
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable table={table} fixed aria-label={boss ? '보스 데미지' : '스킬 퍼쿨'} />
         </div>
       )}
     </>

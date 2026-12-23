@@ -1,4 +1,4 @@
-import { Button, ChipGroup } from '@dfragon/ui'
+import { Button, ChipGroup, useDataTable } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import type { ClearJob } from '#entities/ranking'
 import { useChartTooltipSlide } from '#shared/ui/chart/useChartTooltipSlide'
@@ -137,34 +137,53 @@ function JobTable({
   const shownTitle = shownRow?.name
   const shownRows = shownRow != null ? tooltipRowsOf(shownRow) : []
 
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.key,
+    columns: [
+      {
+        id: 'job',
+        header: (
+          <th scope="col" className={`${HEAD} w-[184px]`}>
+            전직
+          </th>
+        )
+      },
+      {
+        id: 'metric',
+        header: (
+          <th scope="col" className={HEAD}>
+            {JOB_METRIC_PLOT_LABELS[metric]}
+            <span ref={plotRef} className="mt-1 block">
+              {scale !== undefined && (
+                <BoxPlotAxis scale={scale} width={width} formatTick={formatTick} />
+              )}
+            </span>
+          </th>
+        )
+      },
+      {
+        id: 'rate',
+        header: (
+          <th scope="col" className={`${HEAD} table-num w-[88px]`}>
+            클리어율
+          </th>
+        )
+      }
+    ]
+  })
+
   return (
     // 넓은 화면에서는 스크롤 영역을 두지 않는다. 두면 아래쪽 행의 툴팁이 영역 밖으로 나간 만큼 잘린다.
     <div className="max-sm:overflow-x-auto">
       <div ref={chartRef} className="relative max-sm:min-w-[720px]">
         <table className="table table-fixed">
-          <thead>
-            <tr>
-              <th scope="col" className={`${HEAD} w-[184px]`}>
-                전직
-              </th>
-              <th scope="col" className={HEAD}>
-                {JOB_METRIC_PLOT_LABELS[metric]}
-                <span ref={plotRef} className="mt-1 block">
-                  {scale !== undefined && (
-                    <BoxPlotAxis scale={scale} width={width} formatTick={formatTick} />
-                  )}
-                </span>
-              </th>
-              <th scope="col" className={`${HEAD} table-num w-[88px]`}>
-                클리어율
-              </th>
-            </tr>
-          </thead>
+          <thead>{table.header}</thead>
           <tbody {...areaProps}>
-            {rows.map((row) => (
+            {table.rows.map(({ id, original }) => (
               <JobTableRow
-                key={row.key}
-                row={row}
+                key={id}
+                row={original}
                 scale={scale}
                 width={width}
                 onHover={show}

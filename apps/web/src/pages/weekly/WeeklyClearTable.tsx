@@ -1,4 +1,4 @@
-import { CheckIcon } from '@dfragon/ui'
+import { CheckIcon, useDataTable } from '@dfragon/ui'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
@@ -14,6 +14,7 @@ import {
   ScoreValue
 } from '#widgets/character-table'
 import { RankingSetLines } from '#widgets/ranking-filter'
+import { characterKey } from './api/owned-management'
 import { SetupWarnings } from './SetupWarnings'
 import { WIDE_STICKY_HEAD, WIDE_STICKY_HEAD_CELL } from './sticky-head'
 
@@ -65,10 +66,6 @@ export function WeeklyClearTable({
   const tableRef = useRef<HTMLTableElement>(null)
   const stickyHead = scrollable ? undefined : WIDE_STICKY_HEAD
   const stickyCell = scrollable ? '' : WIDE_STICKY_HEAD_CELL
-  const sortedRows =
-    direction === 'descending'
-      ? rows
-      : rows.toSorted((left, right) => (left.fame ?? Infinity) - (right.fame ?? Infinity))
 
   // 스크롤 틀 안에서 헤더까지 고정하면 표가 막 나타날 때 첫 행을 덮는다.
   useLayoutEffect(() => {
@@ -95,76 +92,122 @@ export function WeeklyClearTable({
     setDirection(direction === 'descending' ? 'ascending' : 'descending')
   }
 
+  const table = useDataTable<WeeklyCharacter>({
+    data: rows,
+    getRowId: characterKey,
+    sort: direction === 'ascending' ? { id: 'fame', desc: false } : undefined,
+    columns: [
+      {
+        id: 'rank',
+        col: <col className={`${RANK_COLUMN} max-sm:hidden @max-[980px]/weekly-clear:w-[40px]`} />,
+        header: (
+          <th scope="col" className={`table-num max-sm:hidden ${stickyCell}`}>
+            #
+          </th>
+        ),
+        cell: (_row, index) => (
+          <td className="table-num max-sm:hidden">
+            <RankNumber rank={index + 1} />
+          </td>
+        )
+      },
+      {
+        id: 'character',
+        col: <col className="w-[240px]" />,
+        header: (
+          <th scope="col" className={`max-sm:hidden ${stickyCell}`}>
+            캐릭터
+          </th>
+        ),
+        // 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다.
+        cell: (row) => (
+          <td className={CHARACTER_CELL}>
+            <CharacterCell
+              character={row}
+              afterJob={<SetupWarnings warnings={row.setupWarnings} />}
+              narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
+            />
+          </td>
+        )
+      },
+      {
+        id: 'set',
+        col: <col className={SET_COLUMN} />,
+        header: (
+          <th scope="col" className={`max-sm:hidden ${stickyCell}`}>
+            세트
+          </th>
+        ),
+        cell: (row) => (
+          <td className={SET_CELL}>
+            <RankingSetLines character={row} catalog={catalog} />
+          </td>
+        )
+      },
+      {
+        id: 'fame',
+        col: <col className={`${FAME_COLUMN} max-sm:hidden`} />,
+        header: (
+          <SortableHeading
+            label="최고 명성"
+            direction={direction}
+            sorted
+            onSort={rows.length === 0 ? undefined : toggleFame}
+            className={`sm:text-right ${stickyCell}`}
+          />
+        ),
+        sortValue: ({ fame }) => fame,
+        cell: (row) => (
+          <td className="table-num max-sm:hidden">
+            <CharacterMetric kind="fame" value={row.fame} />
+          </td>
+        )
+      },
+      {
+        id: 'score',
+        col: (
+          <col className={`${SCORE_COLUMN} max-sm:hidden @max-[980px]/weekly-clear:w-[108px]`} />
+        ),
+        header: (
+          <th scope="col" className={`table-num max-sm:hidden ${stickyCell}`}>
+            최고 점수
+          </th>
+        ),
+        cell: (row) => (
+          <td className="table-num max-sm:hidden">
+            <ScoreValue score={row.score} />
+          </td>
+        )
+      },
+      ...clearNames.map((clearName) => {
+        const id = `${clearName.kind}/${clearName.name}`
+
+        return {
+          id,
+          col: <col className={CLEAR_COLUMN} />,
+          header: (
+            <th scope="col" className={`${CLEAR_HEADING} ${stickyCell}`}>
+              {clearLabel(clearName.name)}
+            </th>
+          ),
+          cell: (row: WeeklyCharacter) => (
+            <td className="text-center">
+              <ClearMark cleared={isCleared(row, clearName)} />
+            </td>
+          )
+        }
+      })
+    ]
+  })
+
   return (
     <div ref={frameRef} className={`@container/weekly-clear ${scrollable ? 'table-scroll' : ''}`}>
       <table className="table table-fixed" ref={tableRef}>
-        <colgroup>
-          <col className={`${RANK_COLUMN} max-sm:hidden @max-[980px]/weekly-clear:w-[40px]`} />
-          <col className="w-[240px]" />
-          <col className={SET_COLUMN} />
-          <col className={`${FAME_COLUMN} max-sm:hidden`} />
-          <col className={`${SCORE_COLUMN} max-sm:hidden @max-[980px]/weekly-clear:w-[108px]`} />
-          {clearNames.map(({ kind, name }) => (
-            <col key={`${kind}/${name}`} className={CLEAR_COLUMN} />
-          ))}
-        </colgroup>
-        <thead className={stickyHead}>
-          <tr>
-            <th scope="col" className={`table-num max-sm:hidden ${stickyCell}`}>
-              #
-            </th>
-            <th scope="col" className={`max-sm:hidden ${stickyCell}`}>
-              캐릭터
-            </th>
-            <th scope="col" className={`max-sm:hidden ${stickyCell}`}>
-              세트
-            </th>
-            <SortableHeading
-              label="최고 명성"
-              direction={direction}
-              sorted
-              onSort={rows.length === 0 ? undefined : toggleFame}
-              className={`sm:text-right ${stickyCell}`}
-            />
-            <th scope="col" className={`table-num max-sm:hidden ${stickyCell}`}>
-              최고 점수
-            </th>
-            {clearNames.map(({ kind, name }) => (
-              <th key={`${kind}/${name}`} scope="col" className={`${CLEAR_HEADING} ${stickyCell}`}>
-                {clearLabel(name)}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead className={stickyHead}>{table.header}</thead>
         <tbody>
-          {sortedRows.map((row, index) => (
-            <tr key={`${row.serverId}/${row.characterId}`}>
-              <td className="table-num max-sm:hidden">
-                <RankNumber rank={index + 1} />
-              </td>
-              {/* 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다. */}
-              <td className={CHARACTER_CELL}>
-                <CharacterCell
-                  character={row}
-                  afterJob={<SetupWarnings warnings={row.setupWarnings} />}
-                  narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
-                />
-              </td>
-              <td className={SET_CELL}>
-                <RankingSetLines character={row} catalog={catalog} />
-              </td>
-              <td className="table-num max-sm:hidden">
-                <CharacterMetric kind="fame" value={row.fame} />
-              </td>
-              <td className="table-num max-sm:hidden">
-                <ScoreValue score={row.score} />
-              </td>
-              {clearNames.map((clearName) => (
-                <td key={`${clearName.kind}/${clearName.name}`} className="text-center">
-                  <ClearMark cleared={isCleared(row, clearName)} />
-                </td>
-              ))}
-            </tr>
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
           ))}
           {trailing}
         </tbody>

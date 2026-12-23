@@ -1,3 +1,4 @@
+import { DataTable, useDataTable } from '@dfragon/ui'
 import {
   ARTIFACT_PART,
   type HistoryChangeItem,
@@ -170,6 +171,55 @@ export function NameChanges({
 }: {
   changes: readonly HistoryNameChange[]
 }): React.JSX.Element | null {
+  const reversedChanges = changes.toReversed()
+  const table = useDataTable({
+    data: reversedChanges,
+    getRowId: ({ kind, at }, index) => `${index}-${kind}-${at}`,
+    columns: [
+      {
+        id: 'date',
+        header: (
+          <th scope="col" className="w-[160px]">
+            일시
+          </th>
+        ),
+        cell: ({ at }) => (
+          <td className="num text-xs whitespace-nowrap text-fg-subtle">
+            {formatSeoulFullDateTime(at)}
+          </td>
+        )
+      },
+      {
+        id: 'kind',
+        header: (
+          <th scope="col" className="w-[96px]">
+            종류
+          </th>
+        ),
+        cell: ({ kind }) => (
+          <td>
+            <span className={BADGE}>{NAME_CHANGE_LABELS[kind]}</span>
+          </td>
+        )
+      },
+      {
+        id: 'name',
+        header: <th scope="col">이름</th>,
+        cell: ({ kind, before, after }) => (
+          <td>
+            <span className="text-fg-subtle">{before}</span>
+            <span aria-label="에서" className="mx-2 text-fg-subtle">
+              →
+            </span>
+            <span className={`font-semibold ${kind === 'adventure' ? 'text-fg-muted' : ''}`}>
+              {after}
+            </span>
+          </td>
+        )
+      }
+    ]
+  })
+
   if (changes.length === 0) {
     return null
   }
@@ -178,40 +228,7 @@ export function NameChanges({
     <section aria-label="이름 변경">
       <Heading title="이름 변경" count={changes.length} />
       <div className="table-scroll">
-        <table className="table table-wrap">
-          <thead>
-            <tr>
-              <th scope="col" className="w-[160px]">
-                일시
-              </th>
-              <th scope="col" className="w-[96px]">
-                종류
-              </th>
-              <th scope="col">이름</th>
-            </tr>
-          </thead>
-          <tbody>
-            {changes.toReversed().map(({ kind, at, before, after }, index) => (
-              <tr key={`${index}-${kind}-${at}`}>
-                <td className="num text-xs whitespace-nowrap text-fg-subtle">
-                  {formatSeoulFullDateTime(at)}
-                </td>
-                <td>
-                  <span className={BADGE}>{NAME_CHANGE_LABELS[kind]}</span>
-                </td>
-                <td>
-                  <span className="text-fg-subtle">{before}</span>
-                  <span aria-label="에서" className="mx-2 text-fg-subtle">
-                    →
-                  </span>
-                  <span className={`font-semibold ${kind === 'adventure' ? 'text-fg-muted' : ''}`}>
-                    {after}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable table={table} wrap />
       </div>
     </section>
   )

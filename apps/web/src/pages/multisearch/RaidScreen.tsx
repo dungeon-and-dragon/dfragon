@@ -28,6 +28,14 @@ const partyClasses: Readonly<Record<RaidParty, string>> = {
   G: 'bg-raid-party-green-weak text-raid-party-green'
 }
 
+type RaidTableRow =
+  | { kind: 'party'; id: string; partyName: RaidParty; found: number }
+  | { kind: 'seat'; id: string; seat: number; slot: number; partyLabelId: string }
+
+function getRowId(row: RaidTableRow): string {
+  return row.id
+}
+
 export function RaidScreen({
   slots,
   resetKey,
@@ -44,8 +52,44 @@ export function RaidScreen({
   const id = useId()
   const { moveSeat } = useSeatMove({ resetKey, seats })
 
-  function renderSeat(seat: number, partyLabelId: string): React.JSX.Element {
-    const slot = seatOrder[seat]
+  // 파티 헤더 행과 자리 행을 한 tbody에 펼쳐 다른 파티와 맞바꿔도 행이 다시 그려지지 않고 옮겨 간다.
+  const rows = parties.flatMap((partySeats, party): RaidTableRow[] => {
+    const partyLabelId = `${id}-party-${party + 1}`
+    const { party: partyName } = toRaidSeat(partySeats[0] + 1)
+    const found = filledSlotCount(partySeats.map((seat) => slots[seatOrder[seat]]))
+
+    return [
+      { kind: 'party', id: partyLabelId, partyName, found },
+      ...partySeats.map((seat): RaidTableRow => {
+        const slot = seatOrder[seat]
+
+        const seatId = `${resetKey}-${slot}`
+
+        return { kind: 'seat', id: seatId, seat, slot, partyLabelId }
+      })
+    ]
+  })
+
+  function renderRow(row: RaidTableRow): React.JSX.Element {
+    if (row.kind === 'party') {
+      // 한 tbody 안의 scope="rowgroup" 헤더는 뒤 파티의 행까지 덮으므로, 파티 이름은 행의 aria-describedby로 잇는다.
+      return (
+        <tr className="h-8 border-b border-line bg-canvas">
+          <td
+            id={row.id}
+            colSpan={SEAT_TABLE_COLUMN_COUNT}
+            className="h-8 px-4 py-0 text-left text-xs font-medium"
+          >
+            <span className={`${badgeClass} ${partyClasses[row.partyName]}`}>
+              {`${row.partyName} 파티`}
+            </span>
+            <span className="ml-2 num text-fg-subtle">{`${row.found}/${RAID_PARTY_SIZE}`}</span>
+          </td>
+        </tr>
+      )
+    }
+
+    const { seat, slot, partyLabelId } = row
     const raidSeat = toRaidSeat(seat + 1)
     const handleLookup = (nickname: string, serverId?: string): void =>
       lookupSlot(slot, nickname, serverId)
@@ -55,7 +99,6 @@ export function RaidScreen({
 
     return (
       <Seat
-        key={`${resetKey}-${slot}`}
         label={`${seat + 1}번 자리`}
         move={moveSeat(seat)}
         busy={isBusySlot(slots[slot])}
@@ -81,32 +124,7 @@ export function RaidScreen({
 
   return (
     <section aria-label="공대">
-      <SeatTable label="공대">
-        {parties.flatMap((partySeats, party) => {
-          // 파티 헤더 행과 자리 행을 한 tbody에 펼쳐 다른 파티와 맞바꿔도 행이 다시 그려지지 않고 옮겨 간다.
-          // 한 tbody 안의 scope="rowgroup" 헤더는 뒤 파티의 행까지 덮으므로, 파티 이름은 칸 대신 행의
-          // aria-describedby로 잇는다.
-          const partyLabelId = `${id}-party-${party + 1}`
-          const { party: partyName } = toRaidSeat(partySeats[0] + 1)
-          const found = filledSlotCount(partySeats.map((seat) => slots[seatOrder[seat]]))
-
-          return [
-            <tr key={partyLabelId} className="h-8 border-b border-line bg-canvas">
-              <td
-                id={partyLabelId}
-                colSpan={SEAT_TABLE_COLUMN_COUNT}
-                className="h-8 px-4 py-0 text-left text-xs font-medium"
-              >
-                <span className={`${badgeClass} ${partyClasses[partyName]}`}>
-                  {`${partyName} 파티`}
-                </span>
-                <span className="ml-2 num text-fg-subtle">{`${found}/${RAID_PARTY_SIZE}`}</span>
-              </td>
-            </tr>,
-            ...partySeats.map((seat) => renderSeat(seat, partyLabelId))
-          ]
-        })}
-      </SeatTable>
+      <SeatTable label="공대" rows={rows} getRowId={getRowId} renderRow={renderRow} />
     </section>
   )
 }

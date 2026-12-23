@@ -1,4 +1,4 @@
-import { Button, Switch } from '@dfragon/ui'
+import { Button, Switch, useDataTable } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
 import type { ContentClearSetting } from '#ops-api/ops-schemas'
 import { useChangeContentClearSetting, useContentClearSettings } from '#ops-app/ops-queries'
@@ -64,6 +64,15 @@ function ContentClearSettingRow({ content }: { content: ContentClearSetting }): 
 
 export function ContentClearSettingPanel(): React.JSX.Element {
   const settings = useContentClearSettings()
+  const table = useDataTable({
+    data: settings.data?.contents ?? [],
+    getRowId: (content) => content.id,
+    columns: [
+      { id: 'content', header: <th>컨텐츠</th> },
+      { id: 'shown', header: <th>노출</th> },
+      { id: 'minPopulation', header: <th>최소 인원</th> }
+    ]
+  })
 
   return (
     <section aria-label="클리어 집계" className={panelClasses.box}>
@@ -76,16 +85,10 @@ export function ContentClearSettingPanel(): React.JSX.Element {
       {settings.data !== undefined && (
         <div className="table-scroll">
           <table className="table">
-            <thead>
-              <tr>
-                <th>컨텐츠</th>
-                <th>노출</th>
-                <th>최소 인원</th>
-              </tr>
-            </thead>
+            <thead>{table.header}</thead>
             <tbody>
-              {settings.data.contents.map((content) => (
-                <ContentClearSettingRow key={content.id} content={content} />
+              {table.rows.map(({ id, original }) => (
+                <ContentClearSettingRow key={id} content={original} />
               ))}
             </tbody>
           </table>

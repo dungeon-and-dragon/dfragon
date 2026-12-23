@@ -4,7 +4,7 @@ import {
   type EnchantGradeSlot
 } from '@dfragon/lib/enchant-grades'
 import { isSameLabItem, LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
-import { Button, Select, StatusChip, type StatusChipTone, Tabs } from '@dfragon/ui'
+import { Button, Select, StatusChip, type StatusChipTone, Tabs, useDataTable } from '@dfragon/ui'
 import { Fragment, useState } from 'react'
 import type { LabCandidateQuery } from '#ops-api/ops-client'
 import type {
@@ -30,8 +30,7 @@ import {
   priceChangeOf,
   rarityClassesOf,
   type Sort,
-  type SortKey,
-  sortCandidates
+  type SortKey
 } from './lab-candidate-display'
 import {
   groupsToSave,
@@ -283,97 +282,49 @@ function TierSelect({
   )
 }
 
-type CandidateRowProps = {
+function CandidateName({
+  candidate,
+  role
+}: {
   candidate: LabCandidate
   role: EnchantGradeRole
-  tier: LabItemTier | null
-  pending: boolean
-  locked: boolean
-  selected: boolean
-  expanded: boolean
-  onToggle: (itemName: string) => void
-  onTierChange: (itemName: string, tier: LabItemTier | null) => void
-  onExclude: (itemName: string) => void
+}): React.JSX.Element {
+  const { name } = rarityClassesOf(candidate.itemRarity)
+
+  return (
+    <LabCandidateTooltip
+      candidate={candidate}
+      role={role}
+      icon={<CandidateIcon candidate={candidate} size="sm" />}
+    >
+      <div tabIndex={0} className="flex min-w-0 items-center gap-3 focus-ring-inset">
+        <CandidateIcon candidate={candidate} size="md" />
+        <span className="flex min-w-0 flex-col">
+          <span className={`min-w-0 truncate font-semibold ${name}`}>{candidate.itemName}</span>
+          <span className="text-2xs text-fg-subtle">{detailOf(candidate)}</span>
+        </span>
+      </div>
+    </LabCandidateTooltip>
+  )
 }
 
-function CandidateRow({
-  candidate,
-  role,
-  tier,
-  pending,
-  locked,
-  selected,
-  expanded,
-  onToggle,
-  onTierChange,
+function ExcludeButton({
+  itemName,
+  disabled,
   onExclude
-}: CandidateRowProps): React.JSX.Element {
-  const { name } = rarityClassesOf(candidate.itemRarity)
-  const options = optionsOf(candidate)
-  const buff = candidate.buffLines.join(', ')
-
+}: {
+  itemName: string
+  disabled: boolean
+  onExclude: (itemName: string) => void
+}): React.JSX.Element {
   function handleExclude(): void {
-    onExclude(candidate.itemName)
+    onExclude(itemName)
   }
 
   return (
-    <tr>
-      <td>
-        <LabCandidateTooltip
-          candidate={candidate}
-          role={role}
-          icon={<CandidateIcon candidate={candidate} size="sm" />}
-        >
-          <div tabIndex={0} className="flex min-w-0 items-center gap-3 focus-ring-inset">
-            <CandidateIcon candidate={candidate} size="md" />
-            <span className="flex min-w-0 flex-col">
-              <span className={`min-w-0 truncate font-semibold ${name}`}>{candidate.itemName}</span>
-              <span className="text-2xs text-fg-subtle">{detailOf(candidate)}</span>
-            </span>
-          </div>
-        </LabCandidateTooltip>
-      </td>
-      <td className="table-num">
-        {candidate.fame !== null ? formatCount(candidate.fame) : MISSING_VALUE}
-      </td>
-      <td>
-        <span className="block truncate" title={options}>
-          {options !== '' ? options : MISSING_VALUE}
-        </span>
-      </td>
-      <td>
-        <span className="block truncate text-fg-muted">{buff !== '' ? buff : MISSING_VALUE}</span>
-      </td>
-      <PriceCell candidate={candidate} expanded={expanded} onToggle={onToggle} />
-      <td className="table-num">
-        {candidate.wearCount !== null ? formatCount(candidate.wearCount) : MISSING_VALUE}
-      </td>
-      <td>
-        {candidate.badge !== null && (
-          <StatusChip tone={BADGE_TONES[candidate.badge]}>{candidate.badge}</StatusChip>
-        )}
-      </td>
-      <td className="text-center text-fg-muted">{candidate.recommendedTier ?? MISSING_VALUE}</td>
-      <td>
-        <TierSelect
-          itemName={candidate.itemName}
-          tier={tier}
-          pending={pending}
-          locked={locked}
-          onChange={onTierChange}
-        />
-      </td>
-      <td className="table-num">
-        <Button
-          size="sm"
-          disabled={locked || selected}
-          aria-label={`${candidate.itemName} 제외`}
-          onClick={handleExclude}
-        >
-          제외
-        </Button>
-      </td>
-    </tr>
+    <Button size="sm" disabled={disabled} aria-label={`${itemName} 제외`} onClick={handleExclude}>
+      제외
+    </Button>
   )
 }
 
@@ -466,62 +417,155 @@ function CandidateTable({
   onTierChange,
   onExclude
 }: CandidateTableProps): React.JSX.Element {
+  const table = useDataTable({
+    data: candidates,
+    getRowId: (candidate) => candidate.itemName,
+    sort: { id: sort.key, desc: sort.direction === 'desc' },
+    columns: [
+      {
+        id: 'name',
+        col: <col className="w-[240px]" />,
+        header: (
+          <SortHeader label="이름" sortKey="name" sort={sort} numeric={false} onSort={onSort} />
+        ),
+        compare: (left, right) => left.itemName.localeCompare(right.itemName),
+        cell: (candidate) => (
+          <td>
+            <CandidateName candidate={candidate} role={role} />
+          </td>
+        )
+      },
+      {
+        id: 'fame',
+        col: <col className="w-[76px]" />,
+        header: <SortHeader label="명성" sortKey="fame" sort={sort} numeric onSort={onSort} />,
+        sortValue: ({ fame }) => fame,
+        cell: ({ fame }) => (
+          <td className="table-num">{fame !== null ? formatCount(fame) : MISSING_VALUE}</td>
+        )
+      },
+      {
+        id: 'options',
+        header: <th scope="col">옵션</th>,
+        cell: (candidate) => {
+          const options = optionsOf(candidate)
+
+          return (
+            <td>
+              <span className="block truncate" title={options}>
+                {options !== '' ? options : MISSING_VALUE}
+              </span>
+            </td>
+          )
+        }
+      },
+      {
+        id: 'buff',
+        col: <col className="w-[150px]" />,
+        header: <th scope="col">버프</th>,
+        cell: ({ buffLines }) => {
+          const buff = buffLines.join(', ')
+
+          return (
+            <td>
+              <span className="block truncate text-fg-muted">
+                {buff !== '' ? buff : MISSING_VALUE}
+              </span>
+            </td>
+          )
+        }
+      },
+      {
+        id: 'price',
+        col: <col className="w-[140px]" />,
+        header: <SortHeader label="최저가" sortKey="price" sort={sort} numeric onSort={onSort} />,
+        sortValue: ({ unitPrice }) => unitPrice,
+        cell: (candidate) => (
+          <PriceCell
+            candidate={candidate}
+            expanded={expanded === candidate.itemName}
+            onToggle={onToggle}
+          />
+        )
+      },
+      {
+        id: 'wear',
+        col: <col className="w-[64px]" />,
+        header: <SortHeader label="착용" sortKey="wear" sort={sort} numeric onSort={onSort} />,
+        sortValue: ({ wearCount }) => wearCount,
+        cell: ({ wearCount }) => (
+          <td className="table-num">
+            {wearCount !== null ? formatCount(wearCount) : MISSING_VALUE}
+          </td>
+        )
+      },
+      {
+        id: 'status',
+        col: <col className="w-[112px]" />,
+        header: <th scope="col">상태</th>,
+        cell: ({ badge }) => (
+          <td>{badge !== null && <StatusChip tone={BADGE_TONES[badge]}>{badge}</StatusChip>}</td>
+        )
+      },
+      {
+        id: 'recommendation',
+        col: <col className="w-[72px]" />,
+        header: (
+          <th scope="col" className="text-center">
+            추천
+          </th>
+        ),
+        cell: ({ recommendedTier }) => (
+          <td className="text-center text-fg-muted">{recommendedTier ?? MISSING_VALUE}</td>
+        )
+      },
+      {
+        id: 'tier',
+        col: <col className="w-[112px]" />,
+        header: <th scope="col">등급</th>,
+        cell: ({ itemName }) => (
+          <td>
+            <TierSelect
+              itemName={itemName}
+              tier={tierOf(itemName)}
+              pending={isPending(itemName)}
+              locked={locked}
+              onChange={onTierChange}
+            />
+          </td>
+        )
+      },
+      {
+        id: 'exclude',
+        col: <col className="w-[88px]" />,
+        header: <th scope="col" aria-label="제외" />,
+        cell: ({ itemName }) => (
+          <td className="table-num">
+            <ExcludeButton
+              itemName={itemName}
+              disabled={locked || isSelected(itemName)}
+              onExclude={onExclude}
+            />
+          </td>
+        )
+      }
+    ]
+  })
+
   return (
     <div className="table-scroll">
       <table className="table table-fixed table-wide table-wrap">
-        <colgroup>
-          <col className="w-[240px]" />
-          <col className="w-[76px]" />
-          <col />
-          <col className="w-[150px]" />
-          <col className="w-[140px]" />
-          <col className="w-[64px]" />
-          <col className="w-[112px]" />
-          <col className="w-[72px]" />
-          <col className="w-[112px]" />
-          <col className="w-[88px]" />
-        </colgroup>
-        <thead>
-          <tr>
-            <SortHeader label="이름" sortKey="name" sort={sort} numeric={false} onSort={onSort} />
-            <SortHeader label="명성" sortKey="fame" sort={sort} numeric onSort={onSort} />
-            <th scope="col">옵션</th>
-            <th scope="col">버프</th>
-            <SortHeader label="최저가" sortKey="price" sort={sort} numeric onSort={onSort} />
-            <SortHeader label="착용" sortKey="wear" sort={sort} numeric onSort={onSort} />
-            <th scope="col">상태</th>
-            <th scope="col" className="text-center">
-              추천
-            </th>
-            <th scope="col">등급</th>
-            <th scope="col" aria-label="제외" />
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead>{table.header}</thead>
         <tbody>
-          {sortCandidates(candidates, sort).map((candidate) => {
-            const { itemName } = candidate
-            const open = expanded === itemName
-
-            return (
-              <Fragment key={itemName}>
-                <CandidateRow
-                  candidate={candidate}
-                  role={role}
-                  tier={tierOf(itemName)}
-                  pending={isPending(itemName)}
-                  locked={locked}
-                  selected={isSelected(itemName)}
-                  expanded={open}
-                  onToggle={onToggle}
-                  onTierChange={onTierChange}
-                  onExclude={onExclude}
-                />
-                {open && (
-                  <PriceHistoryRow itemName={candidate.priceItemName} columns={COLUMN_COUNT} />
-                )}
-              </Fragment>
-            )
-          })}
+          {table.rows.map(({ id, original, cells }) => (
+            <Fragment key={id}>
+              <tr>{cells}</tr>
+              {expanded === original.itemName && (
+                <PriceHistoryRow itemName={original.priceItemName} columns={COLUMN_COUNT} />
+              )}
+            </Fragment>
+          ))}
         </tbody>
       </table>
     </div>

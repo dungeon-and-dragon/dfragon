@@ -1,4 +1,4 @@
-import { Button, CheckIcon, IconButton } from '@dfragon/ui'
+import { Button, CheckIcon, DataTable, IconButton, useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
@@ -49,74 +49,155 @@ export function AdventureRosterTable({
   disabled?: boolean
   portrait?: (row: AdventureRosterRow) => ReactNode
 }): React.JSX.Element {
+  function getRowId(row: AdventureRosterRow): string {
+    return `${row.adventureId}/${characterKey(row)}`
+  }
+
+  const table = useDataTable<AdventureRosterRow>({
+    data: rows,
+    getRowId,
+    columns: [
+      {
+        id: 'character',
+        col: <col />,
+        header: (
+          <th scope="col" className="max-sm:pl-3">
+            캐릭터
+          </th>
+        ),
+        cell: (row) => (
+          <td className="py-0 max-sm:pl-3">
+            <CharacterCell
+              character={row}
+              linkName={portrait === undefined}
+              stackOnCompact
+              narrowStatsClassName={ROSTER_COMPACT_ONLY}
+              portrait={portrait?.(row)}
+              narrowStats={
+                <>
+                  <NarrowStats fame={row.fame} score={row.score} />
+                  {showAdventure && (
+                    <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
+                  )}
+                </>
+              }
+            />
+          </td>
+        )
+      },
+      showAdventure && {
+        id: 'adventure',
+        col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
+        header: (
+          <th scope="col" className={ROSTER_WIDE_ONLY}>
+            모험단
+          </th>
+        ),
+        cell: (row) => (
+          <td className={`text-fg-muted ${ROSTER_WIDE_ONLY}`}>
+            <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
+          </td>
+        )
+      },
+      {
+        id: 'fame',
+        col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
+        header: (
+          <SortableHeading
+            label="명성"
+            direction={fame ?? 'descending'}
+            sorted={fame !== undefined}
+            onSort={onSort}
+            className={`table-num ${ROSTER_WIDE_ONLY}`}
+          />
+        ),
+        cell: (row) => (
+          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            <CharacterMetric kind="fame" value={row.fame} />
+          </td>
+        )
+      },
+      {
+        id: 'score',
+        col: <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />,
+        header: (
+          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            점수
+          </th>
+        ),
+        cell: (row) => (
+          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            <ScoreValue score={row.score} />
+          </td>
+        )
+      },
+      ...columns.map(({ clear, label }) => {
+        const id = clearKey(clear)
+
+        return {
+          id,
+          col: <col className={`w-[64px] ${ROSTER_WIDE_ONLY}`} />,
+          header: (
+            <th scope="col" title={clear.name} className={`text-center ${ROSTER_WIDE_ONLY}`}>
+              {label}
+            </th>
+          ),
+          cell: (row: AdventureRosterRow) => (
+            <td className={`text-center ${ROSTER_WIDE_ONLY}`}>
+              <ClearCell
+                included={row.weekly}
+                available={row.weeklyClears !== null}
+                cleared={hasClear(row, clear)}
+              />
+            </td>
+          )
+        }
+      }),
+      columns.length > 0 && {
+        id: 'compact-clears',
+        col: <col className={`w-[56px] ${ROSTER_COMPACT_ONLY}`} />,
+        header: (
+          <th scope="col" className={`px-1 text-center ${ROSTER_COMPACT_ONLY}`}>
+            숙제
+          </th>
+        ),
+        cell: (row) => (
+          <td className={`px-1 text-center ${ROSTER_COMPACT_ONLY}`}>
+            <CompactClears row={row} columns={columns} />
+          </td>
+        )
+      },
+      {
+        id: 'visibility',
+        col: <col className={ROSTER_VISIBILITY_COLUMN} />,
+        header: (
+          <th scope="col" className="px-0 text-center">
+            공개
+          </th>
+        ),
+        cell: (row) => {
+          function toggle(): void {
+            onToggleVisibility(row)
+          }
+
+          return (
+            <td className="px-0 text-center">
+              <RosterVisibility
+                characterName={row.characterName}
+                visible={row.visible}
+                disabled={disabled}
+                onToggle={toggle}
+              />
+            </td>
+          )
+        }
+      }
+    ]
+  })
+
   return (
     <div className="table-scroll @container/adventure">
-      <table className="table table-fixed">
-        <colgroup>
-          <col />
-          {showAdventure && <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />}
-          <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />
-          <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />
-          {columns.map(({ clear }) => (
-            <col key={clearKey(clear)} className={`w-[64px] ${ROSTER_WIDE_ONLY}`} />
-          ))}
-          {columns.length > 0 && <col className={`w-[56px] ${ROSTER_COMPACT_ONLY}`} />}
-          <col className={ROSTER_VISIBILITY_COLUMN} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col" className="max-sm:pl-3">
-              캐릭터
-            </th>
-            {showAdventure && (
-              <th scope="col" className={ROSTER_WIDE_ONLY}>
-                모험단
-              </th>
-            )}
-            <SortableHeading
-              label="명성"
-              direction={fame ?? 'descending'}
-              sorted={fame !== undefined}
-              onSort={onSort}
-              className={`table-num ${ROSTER_WIDE_ONLY}`}
-            />
-            <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
-              점수
-            </th>
-            {columns.map(({ clear, label }) => (
-              <th
-                key={clearKey(clear)}
-                scope="col"
-                title={clear.name}
-                className={`text-center ${ROSTER_WIDE_ONLY}`}
-              >
-                {label}
-              </th>
-            ))}
-            {columns.length > 0 && (
-              <th scope="col" className={`px-1 text-center ${ROSTER_COMPACT_ONLY}`}>
-                숙제
-              </th>
-            )}
-            <th scope="col" className="px-0 text-center">
-              공개
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <RosterRow
-              key={`${row.adventureId}/${characterKey(row)}`}
-              row={row}
-              columns={columns}
-              showAdventure={showAdventure}
-              portrait={portrait}
-              disabled={disabled}
-              onToggleVisibility={onToggleVisibility}
-            />
-          ))}
-        </tbody>
-      </table>
+      <DataTable table={table} fixed />
     </div>
   )
 }
@@ -125,78 +206,12 @@ function clearKey(clear: ClearName): string {
   return `${clear.kind}/${clear.name}`
 }
 
-function RosterRow({
-  row,
-  columns,
-  showAdventure,
-  portrait,
-  disabled,
-  onToggleVisibility
-}: {
-  row: AdventureRosterRow
-  columns: readonly RosterColumn[]
-  showAdventure: boolean
-  portrait?: (row: AdventureRosterRow) => ReactNode
-  disabled: boolean
-  onToggleVisibility: (character: AdventureRosterRow) => void
-}): React.JSX.Element {
-  const done = new Set(row.weeklyClears?.map(clearKey))
-  const adventureLabel = (
-    <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
-  )
-
-  function toggle(): void {
-    onToggleVisibility(row)
+function hasClear(row: AdventureRosterRow, clear: ClearName): boolean {
+  if (row.weeklyClears === null) {
+    return false
   }
 
-  return (
-    <tr>
-      <td className="py-0 max-sm:pl-3">
-        <CharacterCell
-          character={row}
-          linkName={portrait === undefined}
-          stackOnCompact
-          narrowStatsClassName={ROSTER_COMPACT_ONLY}
-          portrait={portrait?.(row)}
-          narrowStats={
-            <>
-              <NarrowStats fame={row.fame} score={row.score} />
-              {showAdventure && adventureLabel}
-            </>
-          }
-        />
-      </td>
-      {showAdventure && <td className={`text-fg-muted ${ROSTER_WIDE_ONLY}`}>{adventureLabel}</td>}
-      <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
-        <CharacterMetric kind="fame" value={row.fame} />
-      </td>
-      <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
-        <ScoreValue score={row.score} />
-      </td>
-      {columns.map(({ clear }) => (
-        <td key={clearKey(clear)} className={`text-center ${ROSTER_WIDE_ONLY}`}>
-          <ClearCell
-            included={row.weekly}
-            available={row.weeklyClears !== null}
-            cleared={done.has(clearKey(clear))}
-          />
-        </td>
-      ))}
-      {columns.length > 0 && (
-        <td className={`px-1 text-center ${ROSTER_COMPACT_ONLY}`}>
-          <CompactClears row={row} columns={columns} done={done} />
-        </td>
-      )}
-      <td className="px-0 text-center">
-        <RosterVisibility
-          characterName={row.characterName}
-          visible={row.visible}
-          disabled={disabled}
-          onToggle={toggle}
-        />
-      </td>
-    </tr>
-  )
+  return row.weeklyClears.some(({ kind, name }) => kind === clear.kind && name === clear.name)
 }
 
 export function AdventureRosterLabel({
@@ -250,12 +265,10 @@ function ClearCell({
 
 function CompactClears({
   row,
-  columns,
-  done
+  columns
 }: {
   row: AdventureRosterRow
   columns: readonly RosterColumn[]
-  done: ReadonlySet<string>
 }): React.JSX.Element {
   if (!row.weekly) {
     return <span className="badge bg-inset text-fg-subtle">제외</span>
@@ -266,7 +279,7 @@ function CompactClears({
   }
 
   function dot({ clear, label }: RosterColumn): React.JSX.Element {
-    const complete = done.has(clearKey(clear))
+    const complete = hasClear(row, clear)
 
     return (
       <span

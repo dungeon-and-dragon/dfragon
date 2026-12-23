@@ -1,4 +1,4 @@
-import { Tooltip } from '@dfragon/ui'
+import { Tooltip, useDataTable } from '@dfragon/ui'
 import type { Job } from '#ops-api/ops-schemas'
 import {
   EMPTY_VALUE,
@@ -18,26 +18,30 @@ const NAME = 'text-left text-sm font-semibold text-fg focus-ring'
 const COLUMN_COUNT = 8
 const NO_NEOPLE_GROUP = 'Neople 안 부름'
 
+type JobTableRow = ReturnType<typeof useDataTable<Job>>['rows'][number]
+
 type JobGroup = {
   label: string
   endpoints: string[]
-  jobs: Job[]
+  rows: JobTableRow[]
 }
 
-function groupByNeopleApi(jobs: readonly Job[]): JobGroup[] {
+function groupByNeopleApi(rows: readonly JobTableRow[]): JobGroup[] {
   const groups = new Map<string, JobGroup>()
-  const idle: Job[] = []
+  const idle: JobTableRow[] = []
 
-  for (const job of jobs) {
-    if (job.neopleApi === null) {
-      idle.push(job)
+  for (const row of rows) {
+    const { neopleApi } = row.original
+
+    if (neopleApi === null) {
+      idle.push(row)
       continue
     }
 
-    const { group, endpoints } = job.neopleApi
-    const current = groups.get(group) ?? { label: group, endpoints: [], jobs: [] }
+    const { group, endpoints } = neopleApi
+    const current = groups.get(group) ?? { label: group, endpoints: [], rows: [] }
     current.endpoints = [...new Set([...current.endpoints, ...endpoints])]
-    current.jobs.push(job)
+    current.rows.push(row)
     groups.set(group, current)
   }
 
@@ -46,7 +50,7 @@ function groupByNeopleApi(jobs: readonly Job[]): JobGroup[] {
   )
 
   if (idle.length > 0) {
-    sorted.push({ label: NO_NEOPLE_GROUP, endpoints: [], jobs: idle })
+    sorted.push({ label: NO_NEOPLE_GROUP, endpoints: [], rows: idle })
   }
 
   return sorted
@@ -86,68 +90,122 @@ function NextRun({ job }: { job: Job }): React.JSX.Element {
   return <span className="num">{formatDateMinute(job.nextRunAt)}</span>
 }
 
-function JobRow({ job, now }: { job: Job; now: Date }): React.JSX.Element {
-  const { activeRun, lastFinishedRun } = job
-  const lastDuration = lastFinishedRun !== null ? runDuration(lastFinishedRun, now) : undefined
+function JobName({ job }: { job: Job }): React.JSX.Element {
   const hasDescription = job.description !== ''
 
   return (
-    <tr>
-      <td>
-        <Tooltip.Root disabled={!hasDescription}>
-          <Tooltip.Trigger
-            render={
-              <span className={textClasses.twoLine}>
-                <span tabIndex={hasDescription ? 0 : undefined} className={NAME}>
-                  {job.displayName}
-                </span>
-                <small className={textClasses.small}>{job.name}</small>
-              </span>
-            }
-          />
-          <Tooltip.Popup align="start">{job.description}</Tooltip.Popup>
-        </Tooltip.Root>
-      </td>
-      <td>
-        <ScheduleText schedule={job.schedule} stacked />
-      </td>
-      <td>
-        <NextRun job={job} />
-      </td>
-      <td>
-        {activeRun !== null && (
-          <span className={textClasses.inline}>
-            <RunStatusTag status={activeRun.status} />
-            {activeRun.progress !== null && <RunProgress progress={activeRun.progress} />}
-          </span>
-        )}
-      </td>
-      <td>
-        {lastFinishedRun?.finishedAt != null && (
-          <span className={textClasses.inline}>
-            <RunStatusTag status={lastFinishedRun.status} />
-            <span className={`${textClasses.muted} num`}>
-              {formatDateSecond(lastFinishedRun.finishedAt)}
+    <Tooltip.Root disabled={!hasDescription}>
+      <Tooltip.Trigger
+        render={
+          <span className={textClasses.twoLine}>
+            <span tabIndex={hasDescription ? 0 : undefined} className={NAME}>
+              {job.displayName}
             </span>
+            <small className={textClasses.small}>{job.name}</small>
           </span>
-        )}
-      </td>
-      <td className="table-num">{lastDuration !== undefined && formatDuration(lastDuration)}</td>
-      <td>
-        {job.schedule !== null ? (
-          <PauseSwitch job={job} />
-        ) : (
-          <span className={textClasses.subtle}>{EMPTY_VALUE}</span>
-        )}
-      </td>
-      <td className="text-right">
-        <RunJobButton job={job} variant="secondary" />
-      </td>
-    </tr>
+        }
+      />
+      <Tooltip.Popup align="start">{job.description}</Tooltip.Popup>
+    </Tooltip.Root>
   )
 }
 
 export function JobTable({ jobs, now }: JobTableProps): React.JSX.Element {
+  const table = useDataTable({
+    data: jobs,
+    getRowId: (job) => job.name,
+    columns: [
+      {
+        id: 'name',
+        header: <th>이름</th>,
+        cell: (job) => (
+          <td>
+            <JobName job={job} />
+          </td>
+        )
+      },
+      {
+        id: 'schedule',
+        header: <th>스케줄</th>,
+        cell: ({ schedule }) => (
+          <td>
+            <ScheduleText schedule={schedule} stacked />
+          </td>
+        )
+      },
+      {
+        id: 'nextRun',
+        header: <th>다음 실행</th>,
+        cell: (job) => (
+          <td>
+            <NextRun job={job} />
+          </td>
+        )
+      },
+      {
+        id: 'activeRun',
+        header: <th>진행</th>,
+        cell: ({ activeRun }) => (
+          <td>
+            {activeRun !== null && (
+              <span className={textClasses.inline}>
+                <RunStatusTag status={activeRun.status} />
+                {activeRun.progress !== null && <RunProgress progress={activeRun.progress} />}
+              </span>
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'lastRun',
+        header: <th>마지막 실행</th>,
+        cell: ({ lastFinishedRun }) => (
+          <td>
+            {lastFinishedRun?.finishedAt != null && (
+              <span className={textClasses.inline}>
+                <RunStatusTag status={lastFinishedRun.status} />
+                <span className={`${textClasses.muted} num`}>
+                  {formatDateSecond(lastFinishedRun.finishedAt)}
+                </span>
+              </span>
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'duration',
+        header: <th className="table-num">걸린 시간</th>,
+        cell: ({ lastFinishedRun }) => {
+          const duration = lastFinishedRun !== null ? runDuration(lastFinishedRun, now) : undefined
+
+          return <td className="table-num">{duration !== undefined && formatDuration(duration)}</td>
+        }
+      },
+      {
+        id: 'paused',
+        header: <th>정기 실행</th>,
+        cell: (job) => (
+          <td>
+            {job.schedule !== null ? (
+              <PauseSwitch job={job} />
+            ) : (
+              <span className={textClasses.subtle}>{EMPTY_VALUE}</span>
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'run',
+        header: <th className="table-num" />,
+        cell: (job) => (
+          <td className="text-right">
+            <RunJobButton job={job} variant="secondary" />
+          </td>
+        )
+      }
+    ]
+  })
+
   return (
     <section aria-label="job" className={panelClasses.box}>
       <h2 className="section-title">
@@ -157,23 +215,12 @@ export function JobTable({ jobs, now }: JobTableProps): React.JSX.Element {
       {jobs.length > 0 ? (
         <div className="table-scroll">
           <table className="table">
-            <thead>
-              <tr>
-                <th>이름</th>
-                <th>스케줄</th>
-                <th>다음 실행</th>
-                <th>진행</th>
-                <th>마지막 실행</th>
-                <th className="table-num">걸린 시간</th>
-                <th>정기 실행</th>
-                <th className="table-num" />
-              </tr>
-            </thead>
-            {groupByNeopleApi(jobs).map((group) => (
+            <thead>{table.header}</thead>
+            {groupByNeopleApi(table.rows).map((group) => (
               <tbody key={group.label}>
                 <GroupHeader group={group} />
-                {group.jobs.map((job) => (
-                  <JobRow key={job.name} job={job} now={now} />
+                {group.rows.map((row) => (
+                  <tr key={row.id}>{row.cells}</tr>
                 ))}
               </tbody>
             ))}
