@@ -288,6 +288,15 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
   target.fame = 81_000
   const { start, confirm, request, externalCalls, logs } = await startApi(t, client, gameData, now)
 
+  const missing = await start(first, `없는모험단-${randomUUID().slice(0, 8)}`)
+  assert.equal(missing.status, 404)
+  assert.deepEqual(await missing.json(), {
+    error: {
+      code: 'VERIFICATION_ADVENTURE_NOT_FOUND',
+      message: '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
+    }
+  })
+
   assert.equal(
     await failureCode(
       await request(
