@@ -11,9 +11,8 @@ export type ClearGroup = Readonly<{
   closed?: ClosedContent
 }>
 
-// 끝난 컨텐츠는 카드를 마지막 주 값으로 고정하고, 누르면 상세 대신 끝난 화면을 연다.
 // 끝난 뒤에도 수집이 돌아 새 주가 생길 수 있어 마지막 주를 직접 정한다.
-export type ClosedContent = Readonly<{ page: '/clears/closed/nightmare'; lastWeekStart: string }>
+type ClosedContent = Readonly<{ lastWeekStart: string }>
 
 // choice는 상세 화면의 단계, 미션 선택지이고 slug를 주소 query에 쓴다.
 export type ContentChoice = Readonly<{ slug: string; label: string }>
@@ -69,7 +68,7 @@ const NIGHTMARE: ClearGroup = {
   shortName: '각인된 악몽',
   color: 'var(--color-chart-7)',
   caption: '더러운 피를 흘리는 자',
-  closed: { page: '/clears/closed/nightmare', lastWeekStart: '2026-11-26' }
+  closed: { lastWeekStart: '2026-11-26' }
 }
 const ASTAROTH: ClearGroup = {
   key: 'astaroth',
@@ -103,8 +102,8 @@ const STAGE_ORDER: readonly (ClearStage | null)[] = ['하드', '일반', null]
 const GROUPS = [MICHAELA, DIREGIE, INAE, NABEL, APOCALYPSE, VENUS, NIGHTMARE, ASTAROTH]
 const LEGEND_ORDER = GROUPS.map(({ key }) => key)
 
-export function closedPageOf(groupKey: string): ClosedContent['page'] | undefined {
-  return GROUPS.find(({ key }) => key === groupKey)?.closed?.page
+export function clearGroupName(groupKey: string): string | undefined {
+  return GROUPS.find(({ key }) => key === groupKey)?.name
 }
 
 export function legendRankOf({ key }: ClearGroup): number {

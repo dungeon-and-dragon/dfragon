@@ -26,7 +26,10 @@ const siteNotices = {
 // 개발 서버는 같은 origin의 /api 경로를 운영 API로 넘겨, 배포된 사이트와 같은 주소로 API를 부른다.
 // Nitro가 Vite의 server.proxy보다 먼저 요청을 받으므로 Nitro의 route rule로 넘기며, 개발 서버에만 넣는다.
 const DEV_API_ORIGIN = 'https://api.dfragon.com'
-const DEV_API_PROXY_RULE = { '/api/**': { proxy: `${DEV_API_ORIGIN}/**` } }
+const DEV_API_PROXY_RULE = {
+  '/api/**': { proxy: `${DEV_API_ORIGIN}/**` },
+  '/closed/**': { proxy: 'https://dfragon.com/closed/**' }
+}
 
 // 개발 서버의 서버 렌더링은 Node에서 API를 부르므로 proxy와 같은 API를 주소로 준다.
 // 배포한 서버는 이 설정을 읽지 않아 DFRAGON_API_ORIGIN을 직접 받아야 한다.

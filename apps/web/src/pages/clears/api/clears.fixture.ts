@@ -111,6 +111,29 @@ export const storyClearStats: ClearStats = {
   ]
 }
 
+export const storyNightmareClearStats: ClearStats = {
+  ...storyClearStats,
+  contents: [
+    ...storyClearStats.contents.filter(({ id }) => id !== 'engraved-nightmare-1'),
+    content(
+      'engraved-nightmare-1',
+      'challenge',
+      '각인된 악몽 "죽음을 딛고 선 자"',
+      '2026-11-04T21:00:00.000Z',
+      ['2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26'].map((date, index) =>
+        week(date, 240 + index * 60, 12000)
+      )
+    ),
+    content(
+      'engraved-nightmare-2',
+      'challenge',
+      '각인된 악몽 "공포의 기사 아스타로스"',
+      '2026-12-02T21:00:00.000Z',
+      ['2026-12-03', '2026-12-10'].map((date, index) => week(date, 320 + index * 40, 12000))
+    )
+  ]
+}
+
 function spread(median: number, width: number): ClearFameDistribution {
   return {
     p5: median - width * 2,
@@ -208,10 +231,12 @@ const returnedGroup = weekGroup(130, 120000)
 const leftGroup = weekGroup(210, 118000)
 const firstGroup = weekGroup(160, 116000)
 
-export function storyClearContentStats(contentId: string, weekStart: string): ClearContentStats {
-  const found = [...storyClearStats.contents, ...storyClearStats.legions].find(
-    ({ id }) => id === contentId
-  )
+export function storyClearContentStats(
+  contentId: string,
+  weekStart: string,
+  stats = storyClearStats
+): ClearContentStats {
+  const found = [...stats.contents, ...stats.legions].find(({ id }) => id === contentId)
   if (found === undefined) {
     throw new Error(`story에 없는 컨텐츠입니다: ${contentId}`)
   }

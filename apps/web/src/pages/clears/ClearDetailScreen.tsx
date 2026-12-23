@@ -89,9 +89,9 @@ const CHART_FORMATS = {
 const FAME_BAND_HIDDEN_KEYS = ['population']
 
 type DetailHandlers = Readonly<{
-  onStageSelect: (stage: string) => void
-  onWeekSelect: (weekStart: string) => void
-  onContentOpen: (contentKey: string) => void
+  onStageSelect: ((stage: string) => void) | undefined
+  onWeekSelect: (weekStart: string, stage: string | undefined) => void
+  onContentOpen: (contentKey: string, week: string) => void
 }>
 
 export function ClearDetailScreen({
@@ -121,7 +121,7 @@ export function ClearDetailScreen({
     case 'success': {
       const contents = clearContentsOf(result.value)
       const group = findGroup(contents, contentKey)
-      const chosen = group !== undefined ? findStage(group, stage) : undefined
+      const chosen = group !== undefined ? findStage(group, stage, week) : undefined
       const selected =
         chosen !== undefined ? findOverviewWeek(chosen.content.weeks, week) : undefined
       if (group === undefined || chosen === undefined || selected === undefined) {
@@ -170,14 +170,19 @@ function Detail({
       ? result.value.adventures.reduce((sum, { adventures }) => sum + adventures, 0)
       : null
 
+  function selectWeek(next: string): void {
+    onWeekSelect(next, place.choice?.slug)
+  }
+
   function openCard(card: ContentCard): void {
-    onContentOpen(card.key)
+    onContentOpen(card.key, weekStart)
   }
 
   return (
     <div className={clearClasses.screen}>
       <ClearTitle summary={week} />
       <ClearContentCards
+        key={weekStart}
         cards={contentCards(contents, weekStart)}
         selectedKey={place.group.key}
         onOpen={openCard}
@@ -189,7 +194,7 @@ function Detail({
         week={week}
         clearedAdventures={clearedAdventures}
         onStageSelect={onStageSelect}
-        onWeekSelect={onWeekSelect}
+        onWeekSelect={selectWeek}
       />
       {result.status === 'loading' && <ClearStatsSkeleton />}
       {result.status === 'error' && (
@@ -218,7 +223,7 @@ function ContentHead({
   selected: OverviewWeek
   week: ClearWeek | undefined
   clearedAdventures: number | null
-  onStageSelect: (stage: string) => void
+  onStageSelect: DetailHandlers['onStageSelect']
   onWeekSelect: (weekStart: string) => void
 }>): React.JSX.Element {
   const choices = stageChoices(group).map(({ slug, label }) => ({ value: slug, label }))
@@ -236,7 +241,7 @@ function ContentHead({
         <span className="label tabular-nums">{kind}</span>
         <h2 className="screen-title">{place.group.name}</h2>
       </div>
-      {place.choice !== null && (
+      {place.choice !== null && onStageSelect !== undefined && (
         <SegmentedChips>
           <ChipGroup
             aria-label="단계"
