@@ -13,9 +13,9 @@ import {
 import {
   type SetStatsFilter,
   type SkillStats,
-  useItemStats,
-  useSetStats,
-  useSkillStats,
+  useArchivedItemStats,
+  useArchivedSetStats,
+  useArchivedSkillStats,
   WEAPON_AVATAR_SLOT
 } from '#entities/ranking'
 import {
@@ -255,9 +255,9 @@ export function JobStatsScreen({
 }): React.JSX.Element {
   const grow = skillStatsGrowOf(filter)
   const statsFilter = jobStatsFilterOf(filter)
-  const setStats = useSetStats(statsFilter)
-  const itemStats = useItemStats(statsFilter)
-  const skillStats = useSkillStats(grow.statsJob)
+  const setStats = useArchivedSetStats(grow.statsJob, statsFilter.sample)
+  const itemStats = useArchivedItemStats(grow.statsJob, statsFilter.sample)
+  const skillStats = useArchivedSkillStats(grow.statsJob)
   const catalog = useSkillWindowCatalog(grow.job.name)
   const [now] = useState(Date.now)
   const skill = skillColumnsOf(boardResult(skillStats, catalog, grow), grow, now)
@@ -321,7 +321,11 @@ export function JobStatsScreen({
       </div>
       <SkillWindowColumns sideWidth="wide" main={skill.main} side={skill.side} />
       {setStats.status === 'success' && setStats.value.computedAt !== null && (
-        <StatsNote count={setStats.value.sampleSize} computedAt={setStats.value.computedAt} />
+        <StatsNote
+          count={setStats.value.sampleSize}
+          computedAt={setStats.value.computedAt}
+          archived
+        />
       )}
     </div>
   )
