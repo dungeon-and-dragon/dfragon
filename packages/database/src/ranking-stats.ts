@@ -94,26 +94,17 @@ export type StoredWeeklyCharacter = RankedStoredCharacter & { setupWarnings: unk
 
 export async function readAdventureWeeklyCharacters(
   client: DatabaseTransaction,
-  adventure: bigint | string,
-  accountId?: bigint
+  adventure: bigint | string
 ): Promise<StoredWeeklyCharacter[]> {
   const columns = Prisma.sql`${setColumns}, (
     SELECT w.warnings FROM character_setup_warnings w
     WHERE w.server_id = c.server_id AND w.character_id = c.character_id
   ) AS "setupWarnings"`
-  const included =
-    accountId !== undefined
-      ? Prisma.sql`AND NOT EXISTS (
-      SELECT 1 FROM adventure_excluded_characters excluded
-      WHERE excluded.account_id = ${accountId} AND excluded.adventure_id = c.adventure_id
-        AND excluded.server_id = c.server_id AND excluded.character_id = c.character_id
-    )`
-      : Prisma.empty
   const scope = adventureIdCondition(adventure)
   const adventureFilter = Prisma.sql`${scope} AND ${settledAdventureCharacter}`
   const rows = await readStoredCharacterRows<RankedRow & { setupWarnings: unknown }>(
     client,
-    Prisma.sql`WHERE ${adventureFilter} ${included} ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
+    Prisma.sql`WHERE ${adventureFilter} ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
     columns,
     Prisma.empty,
     'best'

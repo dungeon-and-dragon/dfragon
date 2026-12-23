@@ -30,11 +30,10 @@ export function parseAdventureWeeklyClears(
 export async function readAdventureWeeklyClears(
   client: DatabaseTransaction,
   adventureId: bigint,
-  accountId: bigint,
   now: Date
 ): Promise<AdventureWeeklyClears> {
   const weekStart = startOfResetWeek(now)
-  const characters = await readAdventureWeeklyCharacters(client, adventureId, accountId)
+  const characters = await readAdventureWeeklyCharacters(client, adventureId)
   const events = await readCharactersTimelineEvents(client, characters, CLEAR_CODES, weekStart)
 
   return parseAdventureWeeklyClears(characters, events, weekStart)

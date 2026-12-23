@@ -51,8 +51,8 @@ export class AdventureGuildService {
     return this.repository.readGuild(guildId)
   }
 
-  adventureWeekly(adventureId: bigint, accountId: bigint): Promise<AdventureWeeklyClears> {
-    return this.repository.readAdventureWeeklyClears(adventureId, accountId)
+  adventureWeekly(adventureId: bigint): Promise<AdventureWeeklyClears> {
+    return this.repository.readAdventureWeeklyClears(adventureId)
   }
 
   async adventureEquipment(

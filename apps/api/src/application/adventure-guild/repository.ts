@@ -2,6 +2,7 @@ import type {
   AdventureCharacterSettingsPatch,
   AdventureSettingsPatch,
   OwnedAdventure,
+  PublicAdventureLink,
   RankedStoredCharacter,
   StoredGuild,
   TimelineCharacter
@@ -38,7 +39,7 @@ export interface AdventureGuildRepository {
   readAdventureCharacters(adventureId: bigint): Promise<RankedStoredCharacter[]>
   hasAdventureTimelineSyncRequests(adventureId: bigint): Promise<boolean>
   readGuild(guildId: string): Promise<StoredGuild>
-  readAdventureWeeklyClears(adventureId: bigint, accountId: bigint): Promise<AdventureWeeklyClears>
+  readAdventureWeeklyClears(adventureId: bigint): Promise<AdventureWeeklyClears>
   readAdventureEquipment(adventureId: bigint): Promise<AdventureEquipment>
   readAdventureTimeline(
     adventureId: bigint,
@@ -84,11 +85,11 @@ export interface AdventureSettingsRepository {
     adventureName: string
     characters: RankedStoredCharacter[]
   } | null>
-  publicLinkForCharacter(identity: { serverId: string; characterId: string }): Promise<{
-    adventureId: bigint
-    adventureName: string
-    hasVisibleCharacters: boolean
-  } | null>
+  publicLinkForCharacter(identity: {
+    serverId: string
+    characterId: string
+  }): Promise<PublicAdventureLink | null>
+  publicLinkForName(adventureName: string): Promise<PublicAdventureLink | null>
   withOwned<Result>(
     accountId: bigint,
     adventureId: bigint,

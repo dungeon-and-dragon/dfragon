@@ -14,7 +14,11 @@ import {
 
 const failures = {
   alreadyOwned: [409, 'VERIFICATION_ALREADY_OWNED', '이미 연동한 모험단입니다.'],
-  adventureNotFound: [404, 'VERIFICATION_ADVENTURE_NOT_FOUND', '모험단명을 확인해 주세요.'],
+  adventureNotFound: [
+    404,
+    'VERIFICATION_ADVENTURE_NOT_FOUND',
+    '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
+  ],
   identityChanged: [
     409,
     'VERIFICATION_IDENTITY_CHANGED',
