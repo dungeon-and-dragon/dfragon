@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { ChangeEvent } from 'react'
 import { Button } from './button'
 import { Checkbox } from './checkbox'
 import { DataTable, type DataTableProps } from './data-table'
 import { IconButton } from './icon-button'
 import { ChevronDownIcon, ChevronUpIcon, PinIcon, RefreshIcon } from './icons'
+import { Select } from './select'
+import { TextField, TextFieldInput } from './text-field'
 import { useDataTable, type TableColumn, type TableColumnState } from './use-data-table'
 
 const ROWS = [
@@ -264,7 +267,123 @@ type Story = StoryObj<typeof meta>
 
 export const Playground: Story = {}
 
+const ROLE_FILTER_ITEMS = [
+  { value: '', label: '전체 역할' },
+  { value: '딜러', label: '딜러' },
+  { value: '버퍼', label: '버퍼' }
+] as const
+
+function SearchAndFilterTable() {
+  const table = useDataTable<FeatureRow>({
+    data: FEATURE_ROWS,
+    getRowId: (row) => row.id,
+    globalFilterFn: (row, query) =>
+      row.characterName.toLowerCase().includes(query.trim().toLowerCase()),
+    columns: [
+      {
+        id: 'character',
+        size: 160,
+        header: <th scope="col">캐릭터</th>,
+        cell: (row) => <th scope="row">{row.characterName}</th>
+      },
+      {
+        id: 'role',
+        size: 100,
+        filterValue: (row) => row.role,
+        header: <th scope="col">역할</th>,
+        cell: (row) => <td>{row.role}</td>
+      },
+      {
+        id: 'fame',
+        size: 120,
+        sortValue: (row) => row.fame,
+        header: (
+          <th scope="col" className="table-num">
+            명성
+          </th>
+        ),
+        cell: (row) => <td className="table-num text-game-fame">{formatMetric(row.fame)}</td>
+      },
+      {
+        id: 'clears',
+        size: 100,
+        header: (
+          <th scope="col" className="table-num">
+            클리어
+          </th>
+        ),
+        cell: (row) => <td className="table-num">{row.clears}</td>
+      }
+    ]
+  })
+
+  const roleValue = String(table.getColumn('role')?.filterValue ?? '')
+
+  function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
+    table.setGlobalFilter(event.currentTarget.value)
+  }
+
+  function handleRoleChange(next: string | null) {
+    table.setColumnFilter('role', next ?? '')
+  }
+
+  function handleReset() {
+    table.reset()
+  }
+
+  return (
+    <div className="max-w-[560px] border border-line bg-canvas">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
+        <div className="w-[180px] max-w-full">
+          <TextField size="sm">
+            <TextFieldInput
+              type="search"
+              placeholder="캐릭터 검색"
+              aria-label="캐릭터 검색"
+              value={table.globalFilter}
+              onChange={handleSearchChange}
+            />
+          </TextField>
+        </div>
+        <Select.Root items={ROLE_FILTER_ITEMS} value={roleValue} onValueChange={handleRoleChange}>
+          <Select.Trigger size="sm" aria-label="역할 필터">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popup aria-label="역할 필터">
+            {ROLE_FILTER_ITEMS.map((item) => (
+              <Select.Item key={item.value} value={item.value}>
+                <Select.ItemText>{item.label}</Select.ItemText>
+              </Select.Item>
+            ))}
+          </Select.Popup>
+        </Select.Root>
+        <span className="num text-xs text-fg-subtle" aria-live="polite">
+          {table.hasActiveFilters
+            ? `${table.filteredRowCount} / ${table.totalRowCount}명`
+            : `${table.totalRowCount}명`}
+        </span>
+        {table.hasActiveFilters && (
+          <Button size="sm" variant="ghost" onClick={handleReset}>
+            <RefreshIcon className="size-icon-sm" /> 초기화
+          </Button>
+        )}
+      </div>
+      <DataTable
+        table={table}
+        fixed
+        aria-label="검색과 필터 예시"
+        empty={<p className="state">조건에 맞는 캐릭터가 없습니다.</p>}
+      />
+    </div>
+  )
+}
+
 export const MultiSortAndPinning: Story = {
   name: '다중 정렬과 열 고정',
   render: () => <MultiSortPinningTable />
+}
+
+export const SearchAndFilter: Story = {
+  name: '검색과 필터',
+  render: () => <SearchAndFilterTable />
 }

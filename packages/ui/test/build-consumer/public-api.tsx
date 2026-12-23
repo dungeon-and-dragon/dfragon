@@ -26,6 +26,7 @@ import type {
   IconButtonProps,
   SelectPopupProps,
   StatusChipProps,
+  TableColumnFilter,
   TableColumnPinning,
   TableColumnState,
   TableSort,
@@ -61,6 +62,7 @@ export type PublicProps = {
   tableOptions: DataTableOptions<{ job: string; clears: number }>
   tableResult: DataTableResult<{ job: string; clears: number }>
   tableColumnState: TableColumnState
+  tableColumnFilter: TableColumnFilter
   tablePinning: TableColumnPinning
   tableSort: TableSort
   field: TextFieldProps
@@ -122,7 +124,7 @@ export function ClearCounts() {
     ]
   })
 
-  return <DataTable table={table} aria-label="전직별 클리어" fixed />
+  return <DataTable table={table} aria-label="전직별 클리어" fixed empty={<p>없음</p>} />
 }
 
 // @ts-expect-error 공개 Button은 화면별 className override를 허용하지 않는다.

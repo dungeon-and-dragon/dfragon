@@ -1201,3 +1201,313 @@ it('내 모험단 표는 캐릭터 열 고정과 명성, 점수 임시 다중 �
     [...main().querySelectorAll('button')].find((b) => b.textContent?.trim() === '정렬 해제')
   ).toBeUndefined()
 })
+
+async function setInputValue(input: HTMLInputElement, value: string): Promise<void> {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  await act(async () => {
+    setter?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function chooseSelectOption(triggerLabel: string, optionLabel: string): Promise<void> {
+  const trigger = await vi.waitFor(() => {
+    const target = document.querySelector<HTMLButtonElement>(
+      `[role="dialog"] button[aria-label="${triggerLabel}"]`
+    )
+    expect(target).not.toBeNull()
+
+    return target!
+  })
+  await act(async () => trigger.click())
+  const option = await vi.waitFor(() => {
+    const listbox = document.querySelector<HTMLElement>(
+      `[role="listbox"][aria-label="${triggerLabel}"]`
+    )
+    expect(listbox).not.toBeNull()
+    const items = [...listbox!.querySelectorAll<HTMLElement>('[role="option"]')]
+    const match = items.find((item) => item.textContent?.trim() === optionLabel)
+    expect(match).toBeDefined()
+
+    return match!
+  })
+  await act(async () => option.click())
+}
+
+it('내 모험단에서 검색과 복합 필터를 적용하고 정보 없음과 미완료를 구분하며 초기화로 저장 순서를 복원한다', async () => {
+  const [sampleA, sampleB, sampleC, sampleD] = storyAdventureWeekly.characters
+  const allClears = storyAdventureWeekly.clearNames
+  const oneClear = [allClears[0]!]
+  const charA = {
+    ...sampleA!,
+    characterId: 'f-a',
+    characterName: '검사알파',
+    jobName: '귀검사(남)',
+    role: 'dealer' as const,
+    fame: 60_000,
+    score: { calculator: 'equipment' as const, value: 10_000, approximate: null },
+    adventureName: initialAdventure.adventureName,
+    visible: true
+  }
+  const charB = {
+    ...sampleB!,
+    characterId: 'f-b',
+    characterName: '버퍼베타',
+    jobName: '프리스트(여)',
+    role: 'buffer' as const,
+    fame: 70_000,
+    score: { calculator: 'buff' as const, value: 30_000, approximate: null },
+    adventureName: initialAdventure.adventureName,
+    visible: true
+  }
+  const charC = {
+    ...sampleC!,
+    characterId: 'f-c',
+    characterName: '검사감마',
+    jobName: '귀검사(남)',
+    role: 'dealer' as const,
+    fame: 55_000,
+    score: { calculator: 'equipment' as const, value: 20_000, approximate: null },
+    adventureName: initialAdventure.adventureName,
+    visible: true
+  }
+  const charD = {
+    ...sampleD!,
+    characterId: 'f-d',
+    characterName: '검사델타',
+    jobName: '귀검사(남)',
+    role: 'dealer' as const,
+    fame: 75_000,
+    score: { calculator: 'equipment' as const, value: 40_000, approximate: null },
+    adventureName: initialAdventure.adventureName,
+    visible: true
+  }
+  const savedOrder = [charC, charA, charD, charB]
+  const requestsAfterLoad: string[] = []
+  let loaded = false
+  let failWeekly = false
+
+  server.use(
+    http.get(adventurePath, ({ request }) => {
+      if (loaded) {
+        requestsAfterLoad.push(request.url)
+      }
+
+      return HttpResponse.json({ adventures: [initialAdventure] })
+    }),
+    http.get(`${adventurePath}/31/characters`, ({ request }) => {
+      if (loaded) {
+        requestsAfterLoad.push(request.url)
+      }
+
+      return HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        characters: savedOrder,
+        customOrder: true
+      })
+    }),
+    http.get(`${adventurePath}/31/weekly`, ({ request }) => {
+      if (loaded) {
+        requestsAfterLoad.push(request.url)
+      }
+
+      if (failWeekly) {
+        return fail(500)
+      }
+
+      // charD는 주간 응답에서 빠져 weeklyClears가 null(정보 없음)로 남는다.
+
+      return HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        clearNames: allClears,
+        characters: [
+          { ...charA, weeklyClears: allClears },
+          { ...charB, weeklyClears: oneClear },
+          { ...charC, weeklyClears: [] }
+        ]
+      })
+    }),
+    http.post(`${adventurePath}/:adventureId/characters/order`, ({ request }) => {
+      requestsAfterLoad.push(`POST ${request.url}`)
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures?adventureId=%2231%22')
+  await shown('검사델타')
+  loaded = true
+
+  const names = () => [...main().querySelectorAll('tbody tr a')].map((a) => a.textContent)
+  const searchInput = () =>
+    main().querySelector<HTMLInputElement>('input[aria-label="캐릭터 검색"]')!
+
+  expect(names()).toEqual(['검사감마', '검사알파', '검사델타', '버퍼베타'])
+
+  await setInputValue(searchInput(), '검사')
+  expect(names()).toEqual(['검사감마', '검사알파', '검사델타'])
+
+  await clickText('main button', '필터')
+  await chooseSelectOption('클리어 여부', '미완료 있음')
+  expect(names()).toEqual(['검사감마'])
+
+  await chooseSelectOption('클리어 여부', '정보 없음')
+  expect(names()).toEqual(['검사델타'])
+
+  await chooseSelectOption('클리어 여부', '전체')
+  expect(names()).toEqual(['검사감마', '검사알파', '검사델타'])
+
+  await chooseSelectOption('직업', '귀검사(남)')
+  await chooseSelectOption('역할', '딜러')
+  const minFameInput = document.querySelector<HTMLInputElement>(
+    '[role="dialog"] input[type="number"]'
+  )!
+  await setInputValue(minFameInput, '60000')
+  expect(names()).toEqual(['검사알파', '검사델타'])
+
+  await setInputValue(searchInput(), '없는캐릭터')
+  expect(main().textContent).toContain('조건에 맞는 캐릭터가 없습니다.')
+  expect(main().querySelector('[role="alert"]')).toBeNull()
+
+  await setInputValue(searchInput(), '검사')
+  expect(names()).toEqual(['검사알파', '검사델타'])
+  const fameSort = [...main().querySelectorAll<HTMLButtonElement>('thead button')].find((b) =>
+    b.getAttribute('aria-label')?.startsWith('명성 정렬')
+  )!
+  await act(async () => fameSort.click())
+  expect(fameSort.getAttribute('aria-label')).toBe('명성 정렬, 1순위 내림차순')
+  expect(names()).toEqual(['검사델타', '검사알파'])
+
+  await clickText('main button', '초기화')
+  expect(searchInput().value).toBe('')
+  expect(fameSort.getAttribute('aria-label')).toBe('명성 정렬')
+  expect(names()).toEqual(['검사감마', '검사알파', '검사델타', '버퍼베타'])
+  expect(requestsAfterLoad).toEqual([])
+
+  failWeekly = true
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await open('/adventures?adventureId=%2231%22')
+  await shown('주간 현황을 조회하지 못했습니다.')
+  expect(main().querySelector('[role="alert"]')?.textContent).toContain(
+    '주간 현황을 조회하지 못했습니다.'
+  )
+  await clickText('main button', '필터')
+  await chooseSelectOption('클리어 여부', '미완료 있음')
+  expect(main().textContent).toContain('조건에 맞는 캐릭터가 없습니다.')
+  await chooseSelectOption('클리어 여부', '정보 없음')
+  expect(names()).toEqual(['검사감마', '검사알파', '검사델타', '버퍼베타'])
+})
+
+it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로 적용되고 계정 전환 시 초기화된다', async () => {
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const third = { ...initialAdventure, adventureId: '33', adventureName: '모험단3' }
+  const firstChar = {
+    ...roster[0]!,
+    characterId: 'g-1',
+    characterName: '파이터일',
+    jobName: '격투가(남)',
+    role: 'dealer' as const,
+    adventureName: initialAdventure.adventureName
+  }
+  const secondChar = {
+    ...roster[1]!,
+    characterId: 'g-2',
+    characterName: '프리스트이',
+    jobName: '프리스트(여)',
+    role: 'buffer' as const,
+    adventureName: second.adventureName
+  }
+  const nextAccountChar = {
+    ...roster[0]!,
+    characterId: 'g-3',
+    characterName: '다음계정캐릭터',
+    adventureName: third.adventureName
+  }
+  const firstClear = storyAdventureWeekly.clearNames[0]!
+  const secondClear = storyAdventureWeekly.clearNames[1]!
+
+  server.use(
+    http.get(adventurePath, ({ request }) => {
+      const id = request.headers.get(accessHeader)
+
+      return HttpResponse.json({ adventures: id === '1' ? [initialAdventure, second] : [third] })
+    }),
+    http.get(`${adventurePath}/:adventureId/characters`, ({ params }) => {
+      const id = String(params.adventureId)
+      if (id === '31') {
+        return HttpResponse.json({
+          adventureName: initialAdventure.adventureName,
+          characters: [firstChar]
+        })
+      }
+
+      if (id === '32') {
+        return HttpResponse.json({ adventureName: second.adventureName, characters: [secondChar] })
+      }
+
+      return HttpResponse.json({
+        adventureName: third.adventureName,
+        characters: [nextAccountChar]
+      })
+    }),
+    http.get(`${adventurePath}/:adventureId/weekly`, ({ params }) => {
+      if (params.adventureId === '31') {
+        return HttpResponse.json({
+          adventureName: initialAdventure.adventureName,
+          clearNames: [firstClear, secondClear],
+          characters: [{ ...firstChar, weeklyClears: [firstClear] }]
+        })
+      }
+
+      if (params.adventureId === '32') {
+        return HttpResponse.json({
+          adventureName: second.adventureName,
+          clearNames: [firstClear],
+          characters: [{ ...secondChar, weeklyClears: [firstClear] }]
+        })
+      }
+
+      return HttpResponse.json({
+        adventureName: third.adventureName,
+        clearNames: [firstClear],
+        characters: [{ ...nextAccountChar, weeklyClears: [firstClear] }]
+      })
+    })
+  )
+
+  await open('/adventures?adventureId=all')
+  await shown('파이터일')
+  await shown('프리스트이')
+
+  await clickText('main button', '필터')
+  await chooseSelectOption('클리어 여부', '모두 완료')
+  expect(main().textContent).toContain('1 / 2명')
+  expect([...main().querySelectorAll('tbody tr a')].map((a) => a.textContent)).toEqual([
+    '프리스트이'
+  ])
+  await chooseSelectOption('클리어 여부', '전체')
+
+  const searchInput = () =>
+    main().querySelector<HTMLInputElement>('input[aria-label="캐릭터 검색"]')!
+  await setInputValue(searchInput(), '파이터')
+  expect([...main().querySelectorAll('tbody tr a')].map((a) => a.textContent)).toEqual(['파이터일'])
+
+  await clickText('main button', '모험단별 그룹')
+  const summaries = [...main().querySelectorAll('details summary')].map((el) => el.textContent)
+  expect(summaries[0]).toContain('1 / 1명')
+  expect(summaries[1]).toContain('0 / 1명')
+
+  await clickText('main button', '초기화')
+  expect(searchInput().value).toBe('')
+  expect(
+    [...main().querySelectorAll('details summary')].every((el) => !el.textContent?.includes('/'))
+  ).toBe(true)
+
+  await setInputValue(searchInput(), '파이터')
+  account = { ...profile, id: '2', displayName: '프로필2' }
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  await shown('다음계정캐릭터')
+  expect(searchInput().value).toBe('')
+})
