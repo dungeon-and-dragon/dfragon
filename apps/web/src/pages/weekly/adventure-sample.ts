@@ -6,9 +6,9 @@ export const SAMPLE_ADVENTURES = [
 ] as const
 
 export const SAMPLE_COLUMNS = [
-  { clear: { kind: 'raid', name: '무너진 성자 미카엘라' }, label: '미카엘라' },
   { clear: { kind: 'raid', name: '디레지에 레이드' }, label: '디레지에' },
-  { clear: { kind: 'legion', name: '미의 여신 베누스' }, label: '베누스' }
+  { clear: { kind: 'raid', name: '무너진 성자 미카엘라' }, label: '미카엘라' },
+  { clear: { kind: 'legion', name: '아포칼립스' }, label: '아포칼립스' }
 ] as const satisfies readonly { clear: ClearName; label: string }[]
 
 const SERVERS = ['cain', 'bakal', 'diregie', 'casillas', 'hilder'] as const

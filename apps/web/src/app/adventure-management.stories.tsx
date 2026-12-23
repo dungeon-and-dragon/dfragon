@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpResponse, http } from 'msw'
 import { useState } from 'react'
 import { AccountSessionProvider } from '#entities/account'
+import type { ClearName } from '#entities/adventure-guild'
 import {
   type ManagementSelection,
   OwnedAdventureWorkspace,
@@ -38,6 +39,12 @@ const ADVENTURES = [
     defaultVisible: true
   }
 ] as const
+
+const MANAGEMENT_CLEAR_NAMES = [
+  { kind: 'raid', name: '디레지에 레이드' },
+  { kind: 'raid', name: '무너진 성자 미카엘라' },
+  { kind: 'legion', name: '아포칼립스' }
+] as const satisfies readonly ClearName[]
 
 function sampleCharacters(adventureId: string) {
   const first = adventureId === '31'
@@ -124,8 +131,18 @@ const handlers = [
 
     return HttpResponse.json({
       adventureName,
-      clearNames: storyAdventureWeekly.clearNames,
-      characters
+      clearNames: MANAGEMENT_CLEAR_NAMES,
+      characters: characters.map((character) => {
+        const weeklyClears = MANAGEMENT_CLEAR_NAMES.filter((_, index) => {
+          const source = storyAdventureWeekly.clearNames[index]
+
+          return character.weeklyClears.some(
+            ({ kind, name }) => kind === source?.kind && name === source.name
+          )
+        })
+
+        return { ...character, weeklyClears }
+      })
     })
   }),
   publicCharacters
