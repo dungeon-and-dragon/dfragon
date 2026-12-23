@@ -1,0 +1,421 @@
+import type { DatabaseClient } from './client.js'
+import type { Prisma } from './generated/prisma/client.js'
+
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
+const VERIFICATION_DURATION_MS = 10 * 60 * 1000
+const ATTEMPT_INTERVAL_MS = 10 * 1000
+const ATTEMPT_LIMIT = 10
+const ACCOUNT_ADVENTURE_LIMIT = 10
+
+type Connection = Prisma.TransactionClient
+
+interface CharacterIdentity {
+  readonly serverId: string
+  readonly characterId: string
+}
+
+interface ChallengeCandidate extends CharacterIdentity {
+  readonly characterName: string
+  readonly jobName: string
+  readonly fame: number
+  readonly equipmentSnapshot: Readonly<Record<string, string>>
+  readonly slots: readonly string[]
+}
+
+interface OwnerProof {
+  readonly accountId: bigint
+  readonly anchorServerId: string
+  readonly anchorCharacterId: string
+  readonly verifiedAt: Date
+}
+
+interface AdventureIdentity {
+  readonly id: bigint
+  readonly name: string
+  readonly owner: OwnerProof | null
+}
+
+interface Claim {
+  readonly id: string
+  readonly accountId: bigint
+  readonly adventureId: bigint
+  readonly attemptCount: number
+  readonly observedAdventureName: string
+}
+
+const ownerSelect = {
+  accountId: true,
+  anchorServerId: true,
+  anchorCharacterId: true,
+  verifiedAt: true
+} as const
+
+const adventureSelect = { id: true, name: true, owner: { select: ownerSelect } } as const
+
+function sameOwner(previous: OwnerProof | null, current: OwnerProof | null): boolean {
+  if (previous === null || current === null) {
+    return previous === current
+  }
+
+  return (
+    previous.accountId === current.accountId &&
+    previous.anchorServerId === current.anchorServerId &&
+    previous.anchorCharacterId === current.anchorCharacterId &&
+    previous.verifiedAt.getTime() === current.verifiedAt.getTime()
+  )
+}
+
+function findActiveVerification(
+  client: Connection,
+  accountId: bigint,
+  adventureId: bigint,
+  now: Date
+) {
+  return client.adventureVerification.findFirst({
+    where: { accountId, adventureId, resolvedAt: null, expiresAt: { gt: now } }
+  })
+}
+
+async function issueRetryAt(
+  client: Connection,
+  accountId: bigint,
+  now: Date
+): Promise<Date | null> {
+  const cutoff = new Date(now.getTime() - DAY_MS)
+  const attempts = await client.adventureVerification.findMany({
+    where: { accountId, createdAt: { gt: cutoff } },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+    take: 20
+  })
+  const oldestHourly = attempts[4]?.createdAt.getTime()
+  const oldestDaily = attempts[19]?.createdAt.getTime()
+  const hourlyRetry = oldestHourly !== undefined ? oldestHourly + HOUR_MS : 0
+  const dailyRetry = oldestDaily !== undefined ? oldestDaily + DAY_MS : 0
+  const retry = Math.max(hourlyRetry, dailyRetry)
+
+  if (retry > now.getTime()) {
+    return new Date(retry)
+  }
+
+  return null
+}
+
+async function lockAccount(client: Connection, accountId: bigint) {
+  const [account] = await client.$queryRaw<{ id: bigint }[]>`
+    SELECT id FROM accounts WHERE id = ${accountId} FOR UPDATE
+  `
+
+  return account !== undefined
+}
+
+async function lockAdventure(client: Connection, adventureId: bigint) {
+  // 발급과 이전에서 계정, 모험단 순으로 잠가 계정별 상한과 모험단별 성공을 직렬화한다.
+  const [adventure] = await client.$queryRaw<{ id: bigint }[]>`
+    SELECT id FROM adventures WHERE id = ${adventureId} FOR UPDATE
+  `
+
+  return adventure !== undefined
+}
+
+async function characterBelongsToAdventure(
+  client: Connection,
+  adventureId: bigint,
+  identity: CharacterIdentity
+) {
+  const [character] = await client.$queryRaw<{ characterId: string }[]>`
+    SELECT character_id AS "characterId"
+    FROM characters
+    WHERE server_id = ${identity.serverId} AND character_id = ${identity.characterId}
+      AND adventure_id = ${adventureId}
+      AND NOT EXISTS (
+        SELECT 1 FROM adventure_pending_memberships pending
+        WHERE pending.server_id = ${identity.serverId} AND pending.character_id = ${identity.characterId}
+      )
+    FOR SHARE
+  `
+
+  return character !== undefined
+}
+
+async function ownerAnchorBelongs(client: Connection, adventure: AdventureIdentity) {
+  const owner = adventure.owner
+  if (owner === null) {
+    return true
+  }
+
+  return characterBelongsToAdventure(client, adventure.id, {
+    serverId: owner.anchorServerId,
+    characterId: owner.anchorCharacterId
+  })
+}
+
+async function canOwnAdventure(
+  client: Connection,
+  accountId: bigint,
+  currentOwner: OwnerProof | null
+) {
+  if (currentOwner?.accountId === accountId) {
+    return true
+  }
+  const count = await client.adventureOwner.count({ where: { accountId } })
+
+  return count < ACCOUNT_ADVENTURE_LIMIT
+}
+
+export function createDatabaseAdventureVerificationStore(
+  client: DatabaseClient,
+  now = () => new Date()
+) {
+  return {
+    findAdventures(name: string) {
+      return client.adventure.findMany({ where: { name }, select: adventureSelect, take: 2 })
+    },
+
+    findOwnedAdventure(adventureId: bigint, accountId: bigint) {
+      return client.adventure.findFirst({
+        where: { id: adventureId, owner: { accountId } },
+        select: adventureSelect
+      })
+    },
+
+    listCandidates(adventureId: bigint) {
+      return client.character.findMany({
+        where: { adventureId, pendingMembership: null },
+        orderBy: [
+          { fame: { sort: 'desc', nulls: 'last' } },
+          { serverId: 'asc' },
+          { characterId: 'asc' }
+        ],
+        select: { serverId: true, characterId: true }
+      })
+    },
+
+    findActive(accountId: bigint, adventureId: bigint) {
+      return findActiveVerification(client, accountId, adventureId, now())
+    },
+
+    issueRetryAt(accountId: bigint) {
+      return issueRetryAt(client, accountId, now())
+    },
+
+    issue(
+      id: string,
+      accountId: bigint,
+      expected: AdventureIdentity,
+      candidates: readonly ChallengeCandidate[]
+    ) {
+      return client.$transaction(async (transaction) => {
+        if (!(await lockAccount(transaction, accountId))) {
+          return { kind: 'accountMissing' } as const
+        }
+
+        if (!(await lockAdventure(transaction, expected.id))) {
+          return { kind: 'identityChanged' } as const
+        }
+        const adventure = await transaction.adventure.findUniqueOrThrow({
+          where: { id: expected.id },
+          select: adventureSelect
+        })
+        if (
+          adventure.name !== expected.name ||
+          !sameOwner(expected.owner, adventure.owner) ||
+          (adventure.owner?.accountId !== accountId &&
+            !(await ownerAnchorBelongs(transaction, adventure)))
+        ) {
+          return { kind: 'identityChanged' } as const
+        }
+
+        if (adventure.owner?.accountId !== accountId) {
+          const sameNameCount = await transaction.adventure.count({
+            where: { name: expected.name }
+          })
+          if (sameNameCount !== 1) {
+            return { kind: 'identityChanged' } as const
+          }
+        }
+
+        const createdAt = now()
+        const active = await findActiveVerification(transaction, accountId, expected.id, createdAt)
+        if (active !== null) {
+          return { kind: 'issued', challenge: active } as const
+        }
+        const retryAt = await issueRetryAt(transaction, accountId, createdAt)
+        if (retryAt !== null) {
+          return { kind: 'rateLimited', retryAt } as const
+        }
+
+        if (!(await canOwnAdventure(transaction, accountId, adventure.owner))) {
+          return { kind: 'ownershipLimit' } as const
+        }
+        const identities = candidates.map(({ serverId, characterId }) => ({
+          serverId,
+          characterId
+        }))
+        const openCandidates = { resolvedAt: null, OR: identities } as const
+        await transaction.adventureVerification.updateMany({
+          where: { ...openCandidates, expiresAt: { lte: createdAt } },
+          data: { resolvedAt: createdAt }
+        })
+        // 만료된 같은 계정의 요청이 다른 후보를 가리킬 수 있다.
+        await transaction.adventureVerification.updateMany({
+          where: {
+            accountId,
+            adventureId: expected.id,
+            resolvedAt: null,
+            expiresAt: { lte: createdAt }
+          },
+          data: { resolvedAt: createdAt }
+        })
+        const occupied = await transaction.adventureVerification.findMany({
+          where: openCandidates,
+          select: { serverId: true, characterId: true, slotId: true }
+        })
+        for (const { slots, ...candidate } of candidates) {
+          const busy = occupied.filter(
+            (row) =>
+              row.serverId === candidate.serverId && row.characterId === candidate.characterId
+          )
+          const slotId = slots.find((slot) => !busy.some((row) => row.slotId === slot))
+          if (slotId === undefined) {
+            continue
+          }
+
+          if (!(await characterBelongsToAdventure(transaction, expected.id, candidate))) {
+            continue
+          }
+          const expiresAt = new Date(createdAt.getTime() + VERIFICATION_DURATION_MS)
+          const challenge = await transaction.adventureVerification.create({
+            data: {
+              id,
+              accountId,
+              adventureId: expected.id,
+              ...candidate,
+              slotId,
+              createdAt,
+              expiresAt
+            }
+          })
+          const cutoff = new Date(createdAt.getTime() - DAY_MS)
+          await transaction.adventureVerification.deleteMany({
+            where: { createdAt: { lte: cutoff } }
+          })
+
+          return { kind: 'issued', challenge } as const
+        }
+
+        return { kind: 'noCombination' } as const
+      })
+    },
+
+    reserveAttempt(id: string, accountId: bigint) {
+      return client.$transaction(async (transaction) => {
+        const [locked] = await transaction.$queryRaw<{ id: string }[]>`
+          SELECT id FROM adventure_verifications WHERE id = ${id}::uuid AND account_id = ${accountId}
+          FOR UPDATE
+        `
+        if (locked === undefined) {
+          return { kind: 'missing' } as const
+        }
+        const challenge = await transaction.adventureVerification.findUniqueOrThrow({
+          where: { id },
+          include: { adventure: { select: { name: true } } }
+        })
+        const attemptedAt = now()
+        if (challenge.resolvedAt !== null || challenge.expiresAt <= attemptedAt) {
+          return { kind: 'missing' } as const
+        }
+
+        if (challenge.attemptCount >= ATTEMPT_LIMIT) {
+          return { kind: 'attemptsExhausted', challenge } as const
+        }
+
+        if (challenge.lastAttemptAt !== null) {
+          const retryAt = new Date(challenge.lastAttemptAt.getTime() + ATTEMPT_INTERVAL_MS)
+          if (retryAt > attemptedAt) {
+            return { kind: 'attemptTooSoon', challenge, retryAt } as const
+          }
+        }
+        const attemptCount = challenge.attemptCount + 1
+        const updated = await transaction.adventureVerification.update({
+          where: { id },
+          data: { lastAttemptAt: attemptedAt, attemptCount }
+        })
+
+        return {
+          kind: 'reserved',
+          challenge: { ...updated, adventureName: challenge.adventure.name }
+        } as const
+      })
+    },
+
+    claim({ id, accountId, adventureId, attemptCount, observedAdventureName }: Claim) {
+      return client.$transaction(async (transaction) => {
+        if (!(await lockAccount(transaction, accountId))) {
+          return { kind: 'accountMissing' } as const
+        }
+
+        if (!(await lockAdventure(transaction, adventureId))) {
+          return { kind: 'missing' } as const
+        }
+        const [locked] = await transaction.$queryRaw<{ id: string }[]>`
+          SELECT id FROM adventure_verifications WHERE id = ${id}::uuid
+          FOR UPDATE
+        `
+        if (locked === undefined) {
+          return { kind: 'missing' } as const
+        }
+        const verifiedAt = now()
+        const challenge = await transaction.adventureVerification.findUniqueOrThrow({
+          where: { id }
+        })
+        if (
+          challenge.accountId !== accountId ||
+          challenge.adventureId !== adventureId ||
+          challenge.attemptCount !== attemptCount ||
+          challenge.resolvedAt !== null ||
+          challenge.expiresAt <= verifiedAt
+        ) {
+          return { kind: 'missing' } as const
+        }
+        const adventure = await transaction.adventure.findUniqueOrThrow({
+          where: { id: adventureId },
+          select: adventureSelect
+        })
+        if (
+          adventure.name !== observedAdventureName ||
+          !(await characterBelongsToAdventure(transaction, adventureId, challenge)) ||
+          (adventure.owner?.accountId !== accountId &&
+            !(await ownerAnchorBelongs(transaction, adventure)))
+        ) {
+          return { kind: 'identityChanged' } as const
+        }
+
+        if (!(await canOwnAdventure(transaction, accountId, adventure.owner))) {
+          return { kind: 'ownershipLimit' } as const
+        }
+        const ownership = {
+          accountId,
+          anchorServerId: challenge.serverId,
+          anchorCharacterId: challenge.characterId,
+          verifiedAt
+        }
+        await transaction.adventureOwner.upsert({
+          where: { adventureId },
+          create: { adventureId, ...ownership },
+          update: ownership
+        })
+        await transaction.adventureSettings.deleteMany({
+          where: { adventureId, accountId: { not: accountId } }
+        })
+        await transaction.adventureVerification.updateMany({
+          where: { adventureId, resolvedAt: null },
+          data: { resolvedAt: verifiedAt }
+        })
+
+        return { kind: 'claimed', adventureId, adventureName: adventure.name } as const
+      })
+    }
+  }
+}

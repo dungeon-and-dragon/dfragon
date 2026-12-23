@@ -1,22 +1,14 @@
-import { Button, IconButton, RefreshIcon, SearchIcon, TextField, TextFieldInput } from '@dfragon/ui'
+import { IconButton, SearchIcon, TextField, TextFieldInput } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
 
 export function AdventureNameForm({
   initialName,
   onAdventureOpen,
-  refreshing = false,
-  refreshLabel = '갱신',
-  refreshDisabled = false,
-  onRefresh,
   className = 'border-t border-line px-4 py-3 first:border-t-0'
 }: {
   initialName: string
   className?: string
   onAdventureOpen: (adventureName: string) => void
-  refreshing?: boolean
-  refreshLabel?: string
-  refreshDisabled?: boolean
-  onRefresh?: () => void
 }): React.JSX.Element {
   const [draft, setDraft] = useState(initialName)
 
@@ -54,20 +46,6 @@ export function AdventureNameForm({
           />
         </span>
       </div>
-      {onRefresh != null && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={refreshing || refreshDisabled}
-          onClick={onRefresh}
-        >
-          <RefreshIcon
-            className={`size-icon-sm ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`}
-          />
-          {refreshing ? '받는 중' : refreshLabel}
-        </Button>
-      )}
     </form>
   )
 }

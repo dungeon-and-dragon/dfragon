@@ -19,7 +19,7 @@ const LOADING = { status: 'loading' } as const
  */
 export function useLoadedResult<Value>(
   queryKey: QueryKey,
-  load: () => Promise<Value>,
+  load: (context: { signal: AbortSignal }) => Promise<Value>,
   { keepPreviousWhile, enabled = true }: LoadedResultOptions = {}
 ): LoadedResult<Value> {
   const { data, error } = useQuery({

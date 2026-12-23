@@ -38,6 +38,7 @@ export const 에픽소울: Story = {
 }
 
 export const 검색전: Story = {
+  tags: ['ui-example-adventure-search'],
   render: () => <Screen adventureName={null} />
 }
 

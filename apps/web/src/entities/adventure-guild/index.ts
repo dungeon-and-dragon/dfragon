@@ -39,4 +39,9 @@ export { adventureCharactersSchema, guildSchema } from './model/adventure-guild'
 export type { AdventureCharacter, AdventureCharacters, Guild } from './model/adventure-guild'
 export { adventureWeeklySchema } from './model/adventure-weekly'
 export type { AdventureWeekly, ClearName, WeeklyCharacter } from './model/adventure-weekly'
-export { useMyAdventureStore } from './model/useMyAdventureStore'
+export { publicAdventureSchema, type PublicAdventure } from './model/adventure-guild'
+export {
+  adventureAffiliationKey,
+  requestAdventureAffiliation,
+  requestPublicAdventure
+} from './api/public-adventure'

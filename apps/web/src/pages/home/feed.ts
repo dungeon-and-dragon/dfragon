@@ -74,9 +74,8 @@ const developmentNotices: readonly FeedNotice[] = [
   {
     id: 'example-search',
     category: 'update',
-    title: '[예시] 이름으로 캐릭터와 모험단 찾기',
-    excerpt:
-      '캐릭터 이름을 검색할 서버를 선택하거나, 모험단으로 바꿔 모험단 이름을 찾을 수 있습니다.',
+    title: '[예시] 이름으로 캐릭터 찾기',
+    excerpt: '캐릭터 이름과 서버를 고르면 검색 결과를 볼 수 있습니다.',
     publishedAt: '2026-12-19T15:10:00+09:00',
     to: '/search'
   }

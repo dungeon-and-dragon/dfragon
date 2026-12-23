@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { HttpResponse, http } from 'msw'
 import { act, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -12,6 +13,9 @@ import type {
 import type { ServerSelect } from '#shared/ui/ServerSelect'
 import { toneClassesOf } from '#testing/test-support/score-tone-class'
 import { TestRouter } from '#testing/test-support/test-router'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { exposeAdventureLinks } from '#testing/test-support/visible-adventure-links'
+import { server } from '#testing/test-support/msw-server'
 import { CharacterRow } from './CharacterRow'
 
 vi.mock('#shared/ui/ServerSelect', () => ({
@@ -79,25 +83,27 @@ async function render({
 }: RenderProps = {}): Promise<void> {
   await act(async () =>
     root.render(
-      <TestRouter>
-        <table>
-          <tbody>
-            <tr>
-              <CharacterRow
-                key={resetKey}
-                cardKey={{ id: 'party-0', resetKey }}
-                card={{ state, ...card }}
-                slot={1}
-                seat="1"
-                screen="party"
-                onLookup={onLookup}
-                onPickCandidate={onPickCandidate}
-                onChangeSnapshotAdventure={onChangeSnapshotAdventure}
-              />
-            </tr>
-          </tbody>
-        </table>
-      </TestRouter>
+      <TestQueryClient>
+        <TestRouter>
+          <table>
+            <tbody>
+              <tr>
+                <CharacterRow
+                  key={resetKey}
+                  cardKey={{ id: 'party-0', resetKey }}
+                  card={{ state, ...card }}
+                  slot={1}
+                  seat="1"
+                  screen="party"
+                  onLookup={onLookup}
+                  onPickCandidate={onPickCandidate}
+                  onChangeSnapshotAdventure={onChangeSnapshotAdventure}
+                />
+              </tr>
+            </tbody>
+          </table>
+        </TestRouter>
+      </TestQueryClient>
     )
   )
 }
@@ -184,11 +190,24 @@ it('찾은 행은 초상화가 그 캐릭터의 상세 링크이고 이름 칸�
 })
 
 it('초상화, 모험단, 길드 링크는 draggable=false라 링크 자체 드래그를 시작하지 않는다', async () => {
+  exposeAdventureLinks()
+  server.use(
+    http.get('*/api/public/adventures/by-character/cain/found-id', () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: found.adventure,
+        hasVisibleCharacters: true
+      })
+    )
+  )
   await render({
     state: 'success',
     character: { ...found, characterId: 'found-id', guildId: 'guild-id' }
   })
 
+  await vi.waitFor(() =>
+    expect(cell('모험단')?.querySelector('a')?.getAttribute('href')).toBe('/adventures/public/31')
+  )
   for (const column of ['캐릭터', '모험단', '길드']) {
     expect(cell(column)!.querySelector('a')?.getAttribute('draggable')).toBe('false')
   }

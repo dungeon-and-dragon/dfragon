@@ -1,14 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { WeeklyPage, parseWeeklySearch } from '#pages/weekly'
-import { pageHead } from '#shared/lib/page-head'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/adventures/$adventureName/')({
-  head: ({ params: { adventureName } }) =>
-    pageHead({
-      title: '모험단',
-      path: `/adventures/${encodeURIComponent(adventureName)}`,
-      indexed: false
-    }),
-  validateSearch: parseWeeklySearch,
-  component: WeeklyPage
+  beforeLoad: () => {
+    throw redirect({ to: '/adventures', search: { adventureId: 'all' }, replace: true })
+  }
 })

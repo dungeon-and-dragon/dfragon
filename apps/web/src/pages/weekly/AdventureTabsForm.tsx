@@ -1,8 +1,8 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
-import { AdventureNameForm } from '#features/adventure-search'
-import { requestAdventureJson } from './api/adventure-request'
+import { Button, RefreshIcon } from '@dfragon/ui'
+import { useAdventureRequest } from './api/adventure-access'
 
 const REFRESH_COOLDOWN_MS = 5 * 60_000
 const REFRESH_POLL_MS = 3000
@@ -15,13 +15,8 @@ type RefreshState =
   | { phase: 'done' | 'status-failed'; acceptedAt: number }
   | { phase: 'waiting'; acceptedAt: number; checkUntil: number }
 
-export function AdventureTabsForm({
-  adventureName,
-  onAdventureOpen
-}: {
-  adventureName: string
-  onAdventureOpen: (adventureName: string) => void
-}): React.JSX.Element {
+export function AdventureTabsForm({ adventureName }: { adventureName: string }): React.JSX.Element {
+  const requestAdventureJson = useAdventureRequest()
   const queryClient = useQueryClient()
   const stateKey = ['adventure', adventureName, 'refresh-state'] as const
   const { data: progress } = useQuery<RefreshState>({
@@ -38,7 +33,7 @@ export function AdventureTabsForm({
   const { mutate } = useMutation({
     mutationKey,
     mutationFn: async () => {
-      await requestAdventureJson(adventureName, '/refresh', refreshResponse, { method: 'post' })
+      await requestAdventureJson('/refresh', refreshResponse, { method: 'post' })
 
       return Date.now()
     },
@@ -66,7 +61,7 @@ export function AdventureTabsForm({
       }
 
       try {
-        const status = await requestAdventureJson(adventureName, '/refresh', refreshStatus, {
+        const status = await requestAdventureJson('/refresh', refreshStatus, {
           signal
         })
         if (!status.pending) {
@@ -123,15 +118,17 @@ export function AdventureTabsForm({
   const refreshLabel = progress.phase === 'request-failed' ? '갱신 다시 시도' : label
 
   return (
-    <AdventureNameForm
-      initialName={adventureName}
-      onAdventureOpen={onAdventureOpen}
-      refreshing={submitting || watching}
-      refreshLabel={refreshLabel}
-      refreshDisabled={progress.phase === 'done' && coolingDown}
-      onRefresh={handleRefresh}
-      className="px-4 max-sm:w-full max-sm:border-t max-sm:border-line max-sm:py-2"
-    />
+    <div className="px-3 py-1">
+      <Button
+        size="sm"
+        loading={submitting || watching}
+        disabled={submitting || watching || (progress.phase === 'done' && coolingDown)}
+        onClick={handleRefresh}
+      >
+        <RefreshIcon aria-hidden="true" className="size-icon-sm" />
+        {submitting || watching ? '받는 중' : refreshLabel}
+      </Button>
+    </div>
   )
 }
 

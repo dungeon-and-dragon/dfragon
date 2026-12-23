@@ -8,6 +8,7 @@ import {
   ServerBadge
 } from '#entities/character'
 import { Link } from '@tanstack/react-router'
+import { AdventureLink } from '#features/adventure-link'
 import type { ReactNode } from 'react'
 import type { StoredCharacter } from '#entities/ranking'
 import { PortraitPreview } from '#shared/ui/PortraitPreview'
@@ -22,17 +23,21 @@ export function CharacterCell({
   adventureName = null,
   afterJob,
   narrowStats,
+  narrowStatsClassName = 'sm:hidden',
   portrait,
   stackOnCompact,
-  characterPage = 'detail'
+  characterPage = 'detail',
+  linkName = true
 }: {
   character: CharacterCellCharacter
   adventureName?: string | null
   afterJob?: ReactNode
   narrowStats?: ReactNode
+  narrowStatsClassName?: string
   portrait?: ReactNode
   stackOnCompact?: boolean
   characterPage?: CharacterPage
+  linkName?: boolean
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
   const showsLevel = character.level != null && !isMaxLevel(character.level)
@@ -54,6 +59,8 @@ export function CharacterCell({
     : 'sm:max-md:max-w-full'
   const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : 'sm:max-md:shrink-0'
 
+  const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`
+
   return (
     <div className={`flex min-w-0 items-center gap-3 ${portraitGap}`}>
       {portrait == null ? (
@@ -67,21 +74,24 @@ export function CharacterCell({
           <ServerBadge serverId={character.serverId} />
           <span aria-hidden="true" className={`hidden ${lineBreak}`} />
           <span className={`flex min-w-0 items-center gap-2 ${details}`}>
-            <Link
-              to={CHARACTER_PAGE_PATHS[characterPage]}
-              params={{ serverId: character.serverId, characterId: character.characterId }}
-              className={`link min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`}
-            >
-              {character.characterName}
-            </Link>
-            {adventureName != null && (
+            {linkName ? (
               <Link
-                to="/adventures/$adventureName"
-                params={{ adventureName }}
-                className="link truncate text-xs text-fg-muted"
+                to={CHARACTER_PAGE_PATHS[characterPage]}
+                params={{ serverId: character.serverId, characterId: character.characterId }}
+                className={`link ${nameClass}`}
               >
-                {adventureName}
+                {character.characterName}
               </Link>
+            ) : (
+              <span className={nameClass}>{character.characterName}</span>
+            )}
+            {adventureName != null && (
+              <AdventureLink
+                name={adventureName}
+                serverId={character.serverId}
+                characterId={character.characterId}
+                className="truncate text-xs text-fg-muted"
+              />
             )}
             {job != null && <span className="min-w-0 truncate text-xs text-fg-subtle">{job}</span>}
             {afterJob}
@@ -91,7 +101,9 @@ export function CharacterCell({
           </span>
         </span>
         {narrowStats != null && (
-          <span className="flex items-center gap-2 text-xs sm:hidden">{narrowStats}</span>
+          <span className={`flex items-center gap-2 text-xs ${narrowStatsClassName}`}>
+            {narrowStats}
+          </span>
         )}
       </span>
     </div>

@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
-import { useMyAdventureStore } from '#entities/adventure-guild'
 import {
   BrowserHostContext,
   useSearchModeStore,
@@ -255,6 +254,7 @@ beforeEach(() => {
   server.events.on('request:start', recordRequest)
   server.use(
     todayGradeHandlers.grade(85),
+    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: null })),
     fameRankingHandlers.empty,
     soulPricesHandlers.prices,
     oathCatalogHandlers.notUploaded
@@ -273,7 +273,6 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
   useSearchModeStore.setState({ searchMode: 'party' })
-  useMyAdventureStore.setState({ adventureName: null })
   localStorage.clear()
 })
 
@@ -704,16 +703,32 @@ it('길드 주소를 열면 길드를 받은 뒤 제목이 길드 이름으로 �
 
 function serveAdventure(): void {
   server.use(
-    http.get(`${SITE_API_URL}/adventures/:adventureName/weekly`, ({ params }) =>
-      HttpResponse.json({ adventureName: params.adventureName, clearNames: [], characters: [] })
+    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: FIRST_ACCOUNT })),
+    http.get(`${SITE_API_URL}/account/adventures`, () =>
+      HttpResponse.json({
+        adventures: [
+          {
+            adventureId: '31',
+            adventureName: '합성 모험단',
+            alias: null,
+            color: 'blue',
+            needsVerification: false,
+            defaultVisible: true,
+            defaultWeekly: true
+          }
+        ]
+      })
     ),
-    http.get(`${SITE_API_URL}/adventures/:adventureName/refresh`, () =>
+    http.get(`${SITE_API_URL}/account/adventures/31/weekly`, () =>
+      HttpResponse.json({ adventureName: '합성 모험단', clearNames: [], characters: [] })
+    ),
+    http.get(`${SITE_API_URL}/account/adventures/31/refresh`, () =>
       HttpResponse.json({ pending: false })
     ),
-    http.post(`${SITE_API_URL}/adventures/:adventureName/refresh`, () =>
+    http.post(`${SITE_API_URL}/account/adventures/31/refresh`, () =>
       HttpResponse.json({ accepted: true })
     ),
-    http.get(`${SITE_API_URL}/adventures/:adventureName/activity`, failure)
+    http.get(`${SITE_API_URL}/account/adventures/31/activity`, failure)
   )
 }
 
@@ -724,38 +739,358 @@ function adventureRequests(): string[] {
     .toSorted()
 }
 
-it('한글 모험단 이름의 주소를 직접 열면 저장한 모험단과 달라도 그 모험단의 대시보드를 그리고 저장한 이름은 그대로 둔다', async () => {
-  useMyAdventureStore.setState({ adventureName: '저장 모험단' })
-  serveAdventure()
-  const encodedName = encodeURIComponent('동네커피')
-  window.history.replaceState(null, '', `/adventures/${encodedName}`)
+it.each(['', '/equipment', '/timeline'])(
+  '예전 모험단 이름 주소 %s는 예시 체험으로 보내고 비공개 API를 조회하지 않는다',
+  async (tab) => {
+    const old = encodeURIComponent('동네커피')
+    window.history.replaceState(null, '', `/adventures/${old}${tab}`)
+    await act(async () => root.render(<WebApp host={host} />))
+
+    await waitForPath('/adventures')
+    await vi.waitFor(() =>
+      expect(container.querySelector('main h1')?.textContent).toBe('내 모험단')
+    )
+    expect(currentMenu()).toBe('모험단')
+    expect(adventureRequests()).toEqual([])
+    expect(requestedPaths('/account/adventures')).toEqual([])
+  }
+)
+
+it('모험단 주소는 브라우저에 저장한 이름을 조회하지 않고 예시 체험과 내부 복귀 주소를 제공한다', async () => {
+  localStorage.setItem(
+    'dfragon:my-adventure',
+    JSON.stringify({ state: { adventureName: '합성 모험단' }, version: 0 })
+  )
+  window.history.replaceState(null, '', '/adventures?season=10#sample')
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('main section h2')?.textContent).toBe('동네커피')
-  )
-  expect(container.querySelector('main h1')?.textContent).toBe('동네커피')
-  expect(container.querySelector<HTMLInputElement>('main input[aria-label="모험단"]')?.value).toBe(
-    '동네커피'
-  )
-  expect(currentMenu()).toBe('모험단')
-  expect(adventureRequests()).toEqual([
-    `${SITE_API_URL}/adventures/${encodedName}/activity`,
-    `${SITE_API_URL}/adventures/${encodedName}/weekly`
-  ])
-  expect(useMyAdventureStore.getState().adventureName).toBe('저장 모험단')
+  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('내 모험단'))
+  expect(window.location.pathname).toBe('/adventures')
+  expect(adventureRequests()).toEqual([])
+  const login = container.querySelector<HTMLAnchorElement>(
+    'header.site-account-bar a[href^="/api/auth/discord/start"]'
+  )!
+  expect(new URL(login.href).searchParams.get('returnTo')).toBe('/adventures?season=10#sample')
+  expect(container.querySelector('main a[href^="/api/auth/discord/start"]')).toBeNull()
+
+  const button = container.querySelector<HTMLButtonElement>(
+    'main section button[aria-label="캐릭터1 숨기기"]'
+  )!
+  await act(async () => button.click())
+  expect(
+    container
+      .querySelector('main section button[aria-label="캐릭터1 공개하기"]')
+      ?.getAttribute('aria-pressed')
+  ).toBe('true')
+  expect(adventureRequests()).toEqual([])
+  expect(requestedPaths('/account/adventures')).toEqual([])
 })
 
-it('모험단 주소는 저장한 모험단이 있으면 기록을 늘리지 않고 그 모험단 주소로 season과 함께 바꾼다', async () => {
-  useMyAdventureStore.setState({ adventureName: '합성 모험단' })
-  serveAdventure()
-  window.history.replaceState(null, '', '/adventures?season=10')
-  const historyLength = window.history.length
-  await act(async () => root.render(<WebApp host={host} />))
+const FIRST_PROFILE = { username: 'profile1', displayName: '프로필1', avatarUrl: null }
+const FIRST_ACCOUNT = { id: '1', ...FIRST_PROFILE }
+const SECOND_ACCOUNT = { id: '2', username: 'profile2', displayName: '프로필2', avatarUrl: null }
 
-  await waitForPath(`/adventures/${encodeURIComponent('합성 모험단')}`)
-  expect(window.location.search).toBe('?season=10')
-  expect(window.history.length).toBe(historyLength)
+async function openAccountPath(path: string): Promise<void> {
+  window.history.replaceState(null, '', path)
+  await act(async () => root.render(<WebApp host={host} />))
+}
+
+async function typeAccountInput(placeholder: string, value: string): Promise<void> {
+  const input = container.querySelector<HTMLInputElement>(
+    `main input[placeholder="${placeholder}"]`
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function returnToTab(): Promise<void> {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+}
+
+it.each([
+  [
+    '가입하기',
+    '/auth/consent',
+    { signupId: 'signup-1', termsAccepted: true, privacyAcknowledged: true }
+  ],
+  ['취소', '/auth/consent/cancel', { signupId: 'signup-1' }]
+] as const)(
+  '가입 동의 화면에서 %s를 누르면 선택을 저장하고 원래 경로와 검색, 앵커로 돌아간다',
+  async (label, endpoint, body) => {
+    const requests: unknown[] = []
+    const returnTo = '/terms?from=discord#top'
+    server.use(
+      http.get(`${SITE_API_URL}/auth/consent`, () =>
+        HttpResponse.json({
+          signupId: 'signup-1',
+          profile: FIRST_PROFILE,
+          returnTo
+        })
+      ),
+      http.post(`${SITE_API_URL}${endpoint}`, async ({ request }) => {
+        requests.push(await request.json())
+
+        return HttpResponse.json({ returnTo })
+      })
+    )
+
+    await openAccountPath('/account/consent')
+    await vi.waitFor(() =>
+      expect(container.querySelector('main')?.textContent).toContain('프로필1')
+    )
+    const submit = container.querySelector<HTMLButtonElement>('main button[type="submit"]')!
+    expect(submit.disabled).toBe(true)
+    expect(
+      container.querySelector('main a[aria-label="이용약관 보기"]')?.getAttribute('href')
+    ).toBe('/terms')
+    expect(
+      container.querySelector('main a[aria-label="개인정보처리방침 보기"]')?.getAttribute('href')
+    ).toBe('/privacy')
+    if (label === '가입하기') {
+      await act(async () => container.querySelector<HTMLElement>('main [role="checkbox"]')!.click())
+      expect(submit.disabled).toBe(false)
+    }
+
+    await clickText('main button', label)
+    await waitForPath('/terms')
+    expect(window.location.search).toBe('?from=discord')
+    expect(window.location.hash).toBe('#top')
+    expect(requests).toEqual([body])
+  }
+)
+
+it('탭에 돌아왔을 때 가입 대기 프로필이 바뀌면 약관 체크를 지우고, 대기가 만료되면 폼을 버린다', async () => {
+  let valid = true
+  let signupId = 'signup-1'
+  let profile = FIRST_PROFILE
+  server.use(
+    http.get(`${SITE_API_URL}/auth/consent`, () =>
+      valid
+        ? HttpResponse.json({ signupId, profile, returnTo: '/adventures' })
+        : HttpResponse.json(
+            {
+              error: {
+                code: 'INVALID_SIGNUP_CONSENT',
+                message: '가입 동의 절차를 다시 시작해 주세요.'
+              }
+            },
+            { status: 400 }
+          )
+    )
+  )
+
+  await openAccountPath('/account/consent')
+  await vi.waitFor(() => expect(container.querySelector('main')?.textContent).toContain('프로필1'))
+  await act(async () => container.querySelector<HTMLElement>('main [role="checkbox"]')!.click())
+  expect(container.querySelector<HTMLButtonElement>('main button[type="submit"]')?.disabled).toBe(
+    false
+  )
+
+  signupId = 'signup-2'
+  profile = SECOND_ACCOUNT
+  await returnToTab()
+  await vi.waitFor(() => expect(container.querySelector('main')?.textContent).toContain('프로필2'))
+  expect(container.querySelector('main')?.textContent).not.toContain('프로필1')
+  expect(container.querySelector<HTMLButtonElement>('main button[type="submit"]')?.disabled).toBe(
+    true
+  )
+
+  valid = false
+  await returnToTab()
+  await vi.waitFor(() =>
+    expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
+      '가입 동의 절차를 다시 시작해 주세요.'
+    )
+  )
+  expect(container.querySelector('main form')).toBeNull()
+  expect(container.querySelector('main')?.textContent).not.toContain('프로필2')
+})
+
+const CHALLENGE_ID = '6c0910e9-37c8-4399-b5a3-35bb0a6223e7'
+
+function verificationChallenge() {
+  return {
+    id: CHALLENGE_ID,
+    serverId: 'cain',
+    jobName: '眞 웨펀마스터',
+    fame: 136_647,
+    slotId: 'JACKET',
+    expiresAt: new Date(Date.now() + 120_000).toISOString(),
+    remainingAttempts: 10,
+    nextAttemptAt: null
+  }
+}
+
+it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한을 적용하며 캐릭터 확인을 수동으로 처리한다', async () => {
+  const issuedNames: unknown[] = []
+  const confirmations: unknown[] = []
+  const challenge = verificationChallenge()
+  server.use(
+    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: FIRST_ACCOUNT })),
+    http.get(`${SITE_API_URL}/account/adventures`, ({ request }) => {
+      expect(request.headers.get('X-DFragon-Account-Id')).toBe('1')
+
+      return HttpResponse.json({ adventures: [] })
+    }),
+    http.post(`${SITE_API_URL}/account/adventure-verifications`, async ({ request }) => {
+      const input = (await request.json()) as { adventureName: string }
+      issuedNames.push(input)
+      if (input.adventureName === '모험단2') {
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'VERIFICATION_ISSUE_LIMIT',
+              message: '인증 요청 한도를 모두 사용했습니다.'
+            }
+          },
+          { status: 429, headers: { 'Retry-After': '30' } }
+        )
+      }
+
+      return HttpResponse.json({ challenge })
+    }),
+    http.post(
+      `${SITE_API_URL}/account/adventure-verifications/${CHALLENGE_ID}/confirm`,
+      async ({ request }) => {
+        confirmations.push(await request.json())
+        if (confirmations.length === 1) {
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'VERIFICATION_CHARACTER_NAME_MISMATCH',
+                message: '캐릭터명이 일치하지 않습니다.'
+              },
+              challenge: {
+                ...challenge,
+                remainingAttempts: 9,
+                nextAttemptAt: new Date(Date.now() + 1000).toISOString()
+              }
+            },
+            { status: 409 }
+          )
+        }
+
+        return HttpResponse.json({ adventureId: '31', adventureName: '모험단1' })
+      }
+    )
+  )
+
+  await openAccountPath('/adventures')
+  await waitForPath('/account/adventure-verification')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main h1')?.textContent).toBe('모험단 연동')
+  )
+  await typeAccountInput('모험단명 입력', '모험단2')
+  await clickText('main button', '인증 시작')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
+      '인증 요청 한도를 모두 사용했습니다.'
+    )
+  )
+  expect(container.querySelector<HTMLButtonElement>('main button[type="submit"]')?.disabled).toBe(
+    true
+  )
+
+  await typeAccountInput('모험단명 입력', '모험단1')
+  await clickText('main button', '인증 시작')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main h1')?.textContent).toBe('모험단 인증')
+  )
+  expect(container.querySelector('main dl')?.textContent).toContain('상의')
+  expect(container.querySelector('main dl')?.textContent).toContain('136,647')
+  expect(container.querySelector('main')?.textContent).not.toContain('실제 캐릭터명')
+  expect(issuedNames).toEqual([
+    { accountId: '1', adventureName: '모험단2' },
+    { accountId: '1', adventureName: '모험단1' }
+  ])
+
+  await typeAccountInput('장비를 해제한 캐릭터명 입력', '오입력')
+  expect(confirmations).toEqual([])
+  await clickText('main button', '확인')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
+      '캐릭터명이 일치하지 않습니다.'
+    )
+  )
+  expect(container.querySelector('main')?.textContent).toContain('남은 확인 9 / 10회')
+  expect(container.querySelector<HTMLButtonElement>('main button[type="submit"]')?.disabled).toBe(
+    true
+  )
+
+  await typeAccountInput('장비를 해제한 캐릭터명 입력', '실제 캐릭터명')
+  await vi.waitFor(
+    () =>
+      expect(
+        container.querySelector<HTMLButtonElement>('main button[type="submit"]')?.disabled
+      ).toBe(false),
+    { timeout: 2500 }
+  )
+  expect(confirmations).toEqual([{ accountId: '1', characterName: '오입력' }])
+  await clickText('main button', '확인')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main h1')?.textContent).toBe('모험단 인증 완료')
+  )
+  expect(confirmations).toEqual([
+    { accountId: '1', characterName: '오입력' },
+    { accountId: '1', characterName: '실제 캐릭터명' }
+  ])
+})
+
+it('다른 계정으로 바뀌거나 로그아웃하면 이전 모험단이 사라지고 새 계정 ID를 조회와 로그아웃에 사용한다', async () => {
+  let account: typeof FIRST_ACCOUNT | null = FIRST_ACCOUNT
+  const logoutRequests: unknown[] = []
+  const listIds: (string | null)[] = []
+  server.use(
+    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account })),
+    http.get(`${SITE_API_URL}/account/adventures`, ({ request }) => {
+      const accountId = request.headers.get('X-DFragon-Account-Id')
+      listIds.push(accountId)
+
+      return HttpResponse.json({
+        adventures: [
+          {
+            adventureId: accountId,
+            adventureName: accountId === '1' ? '이전 모험단' : '새 모험단',
+            alias: null,
+            needsVerification: false,
+            color: 'blue',
+            defaultVisible: true,
+            defaultWeekly: true
+          }
+        ]
+      })
+    }),
+    http.post(`${SITE_API_URL}/auth/logout`, async ({ request }) => {
+      logoutRequests.push(await request.json())
+      account = null
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await openAccountPath('/account')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main')?.textContent).toContain('이전 모험단')
+  )
+  account = SECOND_ACCOUNT
+  await returnToTab()
+  await vi.waitFor(() =>
+    expect(container.querySelector('main')?.textContent).toContain('새 모험단')
+  )
+  expect(container.querySelector('main')?.textContent).not.toContain('이전 모험단')
+  expect(listIds).toEqual(['1', '2'])
+
+  await clickText('main button', '로그아웃')
+  await waitForPath('/adventures')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main')?.textContent).toContain('예시 체험')
+  )
+  expect(container.textContent).not.toContain('새 모험단')
+  expect(container.textContent).not.toContain('프로필2')
+  expect(logoutRequests).toEqual([{ accountId: '2' }])
 })
 
 // 세트 id는 웹의 줄임말 표에 있는 게임 값이다.
@@ -787,7 +1122,7 @@ function serveEquipment(): void {
   const sirocoCharacter = equipmentCharacter('siroco', '시로코캐릭터')
 
   server.use(
-    http.get(`${SITE_API_URL}/adventures/:adventureName/equipment`, ({ params, request }) => {
+    http.get(`${SITE_API_URL}/account/adventures/31/equipment`, ({ request }) => {
       const query = new URL(request.url).searchParams
       const serverId = query.get('server') === 'siroco' ? 'siroco' : 'cain'
       const setItemId = query.get('set') === FAIRY_SET ? FAIRY_SET : ONYX_SET
@@ -795,7 +1130,7 @@ function serveEquipment(): void {
       const sirocoCharacters = serverId === 'siroco' ? [sirocoCharacter] : []
 
       return HttpResponse.json({
-        adventureName: params.adventureName,
+        adventureName: '합성 모험단',
         sets: [
           { setItemId: ONYX_SET, setItemName: '칠흑의 정화 세트' },
           { setItemId: FAIRY_SET, setItemName: '소울 페어리 세트' }
@@ -839,8 +1174,7 @@ async function clickText(selector: string, text: string): Promise<void> {
 it('모험단 화면의 장비 탭을 누르면 장비 주소로 가고, 세트와 서버를 바꾸면 주소에 남아 다시 열어도 같은 표를 보인다', async () => {
   serveAdventure()
   serveEquipment()
-  const encodedName = encodeURIComponent('합성 모험단')
-  window.history.replaceState(null, '', `/adventures/${encodedName}`)
+  window.history.replaceState(null, '', `/adventures/owned/31`)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() =>
     expect(adventureTabs()).toEqual([
@@ -851,7 +1185,7 @@ it('모험단 화면의 장비 탭을 누르면 장비 주소로 가고, 세트�
   )
 
   await clickText('nav[aria-label="모험단"] a', '장비')
-  await waitForPath(`/adventures/${encodedName}/equipment`)
+  await waitForPath(`/adventures/owned/31/equipment`)
   await vi.waitFor(() => expect(equipmentNames()).toEqual(['카인캐릭터']))
   expect(adventureTabs()).toEqual([
     ['활동', null],
@@ -883,29 +1217,28 @@ it('모험단 화면의 장비 탭을 누르면 장비 주소로 가고, 세트�
 it('활동 탭의 갱신을 누르면 받아 둔 장비 조회도 다시 받는다', async () => {
   serveAdventure()
   serveEquipment()
-  const encodedName = encodeURIComponent('합성 모험단')
-  const equipmentPath = `/adventures/${encodedName}/equipment`
+  const equipmentPath = `/adventures/owned/31/equipment`
   window.history.replaceState(null, '', equipmentPath)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() => expect(equipmentNames()).toEqual(['카인캐릭터']))
 
   await clickText('nav[aria-label="모험단"] a', '활동')
-  await waitForPath(`/adventures/${encodedName}`)
+  await waitForPath(`/adventures/owned/31`)
   await vi.waitFor(() =>
     expect(container.querySelector('main h1')?.textContent).toBe('합성 모험단')
   )
   await clickText('main button', '갱신')
   await vi.waitFor(() => {
-    const refresh = container.querySelector<HTMLButtonElement>('main form button[type="button"]')
+    const refresh = [...container.querySelectorAll<HTMLButtonElement>('main button')].find(
+      (button) => button.textContent === '갱신'
+    )
     expect(refresh?.textContent).toBe('갱신')
     expect(refresh?.disabled).toBe(true)
   })
   await clickText('nav[aria-label="모험단"] a', '장비')
 
-  await vi.waitFor(() =>
-    expect(requestedPaths(`/adventures/${encodedName}/equipment`)).toHaveLength(2)
-  )
-  expect(requestedPaths(`/adventures/${encodedName}/refresh`)).toHaveLength(2)
+  await vi.waitFor(() => expect(requestedPaths('/account/adventures/31/equipment')).toHaveLength(2))
+  expect(requestedPaths('/account/adventures/31/refresh')).toHaveLength(2)
 })
 
 it('컨텐츠를 고른 예전 클리어 주소는 기록을 늘리지 않고 같은 컨텐츠 묶음과 단계, 주의 상세 주소로 바꾼다', async () => {
@@ -1401,22 +1734,22 @@ it('캐릭터 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 �
   expect(box.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('전체')
 })
 
-it('검색 대상 목록은 전체, 서버, 모험단 순이고 모험단을 고르면 이름 칸이 모험단 이름으로 바뀐다', async () => {
+it('검색 대상 목록은 전체와 서버만 보여 주고 서버를 골라도 캐릭터 이름을 입력한다', async () => {
   window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
   await act(async () =>
     mainSearchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
   )
 
-  const options = [...document.querySelectorAll('[role="option"]')].map((item) => item.textContent)
+  const elements = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+  const options = elements.map((item) => item.textContent)
   expect(options[0]).toBe('전체')
-  expect(options.at(-1)).toBe('모험단')
-  expect(options.slice(1, -1).toSorted()).toEqual(Object.values(CHARACTER_SERVER_NAMES).toSorted())
-  await act(async () => document.querySelector<HTMLElement>('[role="option"]:last-child')!.click())
+  expect(options.slice(1).toSorted()).toEqual(Object.values(CHARACTER_SERVER_NAMES).toSorted())
+  await act(async () => elements.at(-1)!.click())
 
   const input = mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
-  expect(input.getAttribute('aria-label')).toBe('모험단 이름')
-  expect(input.getAttribute('placeholder')).toBe('모험단 이름')
+  expect(input.getAttribute('aria-label')).toBe('캐릭터 이름')
+  expect(input.getAttribute('placeholder')).toBe('캐릭터 이름')
 })
 
 it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으로 가서 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
@@ -1507,23 +1840,6 @@ it('주소의 이름이 열세 글자면 검색 화면은 요청하지 않는다
   expect(container.querySelector('main section p')?.textContent).toBe('검색할 수 없는 이름입니다.')
   expect(container.querySelector('main header')?.textContent).toBe('캐릭터 검색서버전체')
   expect(searchRequests()).toEqual([])
-})
-
-it('이름 검색에서 모험단을 검색하면 다듬은 이름의 모험단 대시보드로 가고 저장한 이름은 바꾸지 않는다', async () => {
-  serveAdventure()
-  window.history.replaceState(null, '', '/search')
-  await act(async () => root.render(<WebApp host={host} />))
-  await chooseScope('모험단')
-
-  await searchName(' 없는 모험단 ')
-
-  await waitForPath(`/adventures/${encodeURIComponent('없는 모험단')}`)
-  await vi.waitFor(() =>
-    expect(container.querySelector('main section h2')?.textContent).toBe('없는 모험단')
-  )
-  expect(container.querySelector('main h1')?.textContent).toBe('없는 모험단')
-  expect(searchRequests()).toEqual([])
-  expect(useMyAdventureStore.getState().adventureName).toBeNull()
 })
 
 it.each(['/search', '/search?utm_source=share'])(
@@ -1716,18 +2032,6 @@ it('시뮬레이터 검색 결과가 없으면 검색 화면과 같은 문구를
   expect(container.querySelector('main section h2')?.textContent).toBe('없는이름')
 })
 
-it('캐릭터 검색의 큰 검색창에서 모험단을 고르고 제출하면 그 모험단 대시보드로 간다', async () => {
-  serveAdventure()
-  window.history.replaceState(null, '', '/search')
-  await act(async () => root.render(<WebApp host={host} />))
-  await chooseScope('모험단', mainSearchBox())
-
-  await searchName('큰 모험단', mainSearchBox())
-
-  await waitForPath(`/adventures/${encodeURIComponent('큰 모험단')}`)
-  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('큰 모험단'))
-})
-
 function summaryHeart(): HTMLButtonElement | null {
   return container.querySelector(
     'section[aria-label="캐릭터 요약"] button:is([aria-label="즐겨찾기에 더하기"], [aria-label="즐겨찾기 해제"])'
@@ -1829,66 +2133,19 @@ it('상세에서 캐릭터 검색으로 돌아오면 최근 본 캐릭터를 검
   })
 })
 
-it('예전 내 모험단 주소는 season과 함께 저장한 모험단 주소로 넘어가 그 시즌을 조회하고, 숫자가 아닌 season은 지금 시즌을 조회한다', async () => {
-  useMyAdventureStore.setState({ adventureName: '합성 모험단' })
-  server.use(
-    http.get(`${SITE_API_URL}/adventures/:adventureName/*`, () =>
-      HttpResponse.json({}, { status: 500 })
-    )
+it('예전 내 모험단 주소가 저장한 이름을 사용하지 않고 예시 체험으로 이동한다', async () => {
+  localStorage.setItem(
+    'dfragon:my-adventure',
+    JSON.stringify({ state: { adventureName: '합성 모험단' }, version: 0 })
   )
-  const encodedName = encodeURIComponent('합성 모험단')
-  const activityUrls = () =>
-    requested.map(String).filter((url) => url.includes(`${encodedName}/activity`))
-
   window.history.replaceState(null, '', '/my?season=10')
-  await act(async () => root.render(<WebApp host={host} />))
-  await waitForPath(`/adventures/${encodedName}`)
-  expect(window.location.search).toBe('?season=10')
-  await vi.waitFor(() =>
-    expect(activityUrls()).toEqual([`${SITE_API_URL}/adventures/${encodedName}/activity?season=10`])
-  )
-  await act(async () => root.unmount())
-
-  root = createRoot(container)
-  window.history.replaceState(null, '', '/my?season=abc')
-  await act(async () => root.render(<WebApp host={host} />))
-  await vi.waitFor(() =>
-    expect(activityUrls()).toEqual([
-      `${SITE_API_URL}/adventures/${encodedName}/activity?season=10`,
-      `${SITE_API_URL}/adventures/${encodedName}/activity`
-    ])
-  )
-})
-
-it('저장한 모험단이 없으면 예전 내 모험단 주소는 모험단 이름 입력 화면으로 넘어가고, 이름을 넣고 보기를 누르면 그 모험단 주소로 가서 지금 시즌 활동과 주간 던파만 조회하고 이름은 브라우저에 남긴다', async () => {
-  serveAdventure()
-  window.history.replaceState(null, '', '/my')
   await act(async () => root.render(<WebApp host={host} />))
 
   await waitForPath('/adventures')
-  expect(container.querySelector('main h1')?.textContent).toBe('모험단')
+  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('내 모험단'))
+  expect(window.location.search).toBe('?season=10')
   expect(currentMenu()).toBe('모험단')
-  const form = container.querySelector<HTMLFormElement>('main form')!
-  const input = form.querySelector<HTMLInputElement>('input[aria-label="모험단"]')!
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-      input,
-      ' 합성 모험단 '
-    )
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  await act(async () => form.requestSubmit())
-
-  const encodedName = encodeURIComponent('합성 모험단')
-  await waitForPath(`/adventures/${encodedName}`)
-  await vi.waitFor(() =>
-    expect(container.querySelector('main section h2')?.textContent).toBe('합성 모험단')
-  )
-  expect(adventureRequests()).toEqual([
-    `${SITE_API_URL}/adventures/${encodedName}/activity`,
-    `${SITE_API_URL}/adventures/${encodedName}/weekly`
-  ])
-  expect(localStorage.getItem('dfragon:my-adventure')).toContain('합성 모험단')
+  expect(adventureRequests()).toEqual([])
 })
 
 const SET_STATS = {

@@ -13,6 +13,7 @@ import { useRefreshCharacterDetail } from '#entities/character-detail'
 import { ClientOnly, Link } from '@tanstack/react-router'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { FavoriteToggle } from '#features/favorite-character'
+import { AdventureLink } from '#features/adventure-link'
 import { useRefreshingNow } from '#shared/lib/useRefreshingNow'
 import { formatSeoulDateTime, formatTimeAgo } from '#shared/lib/time-format'
 
@@ -48,13 +49,13 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
       name: character.adventureName,
       tone: 'text-fg-adventure',
       link: character.adventureName != null && (
-        <Link
-          to="/adventures/$adventureName"
-          params={{ adventureName: character.adventureName }}
-          className="link text-fg-adventure"
-        >
-          {character.adventureName}
-        </Link>
+        <AdventureLink
+          name={character.adventureName}
+          serverId={character.serverId}
+          characterId={character.characterId}
+          className="text-fg-adventure"
+          eager
+        />
       )
     },
     {

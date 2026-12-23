@@ -3,7 +3,6 @@ import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useMyAdventureStore } from '#entities/adventure-guild'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -24,7 +23,6 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  useMyAdventureStore.setState({ adventureName: null })
   server.use(oathCatalogHandlers.notUploaded)
 })
 
@@ -93,24 +91,16 @@ it('검색 전에는 검색 폼만 두고 표를 그리지 않는다', async () 
   expect(refreshButton()).toBeUndefined()
 })
 
-it('모험단 탭에서 저장한 모험단이 있으면 검색 폼에 넣고 검색 없이 그 모험단의 캐릭터를 그린다', async () => {
-  useMyAdventureStore.setState({ adventureName: '모험단1' })
-  server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveriesLoading)
-  await render()
-
-  await vi.waitFor(() => expect(characterRows()).toHaveLength(6))
-  expect(container.querySelector<HTMLInputElement>('input[aria-label="모험단"]')!.value).toBe(
-    '모험단1'
+it('예전에 저장한 모험단 이름으로 공개 목록을 자동 조회하지 않는다', async () => {
+  localStorage.setItem(
+    'dfragon:my-adventure',
+    JSON.stringify({ state: { adventureName: '모험단1' }, version: 0 })
   )
-})
-
-it('검색한 모험단은 모험단 탭이 쓰는 저장 모험단으로 바꾼다', async () => {
-  useMyAdventureStore.setState({ adventureName: '모험단1' })
-  server.use(epicSoulsHandlers.noAdventure)
   await render()
-  await search('모험단2')
 
-  expect(useMyAdventureStore.getState().adventureName).toBe('모험단2')
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="모험단"]')?.value).toBe('')
+  expect(container.querySelector('table')).toBeNull()
+  localStorage.removeItem('dfragon:my-adventure')
 })
 
 it('캐릭터 줄은 목록을 받자마자 그리고, 회수 응답이 오기 전에는 에픽 소울 칸을 뼈대로 둔다', async () => {
@@ -224,7 +214,7 @@ it('모험단 캐릭터 목록을 받지 못하면 받지 못했다고 보인다
   )
 })
 
-it('저장 모험단을 처음 열고, 다시 검색하고, 페이지를 다시 열 때는 회수량을 GET으로만 읽는다', async () => {
+it('모험단을 검색하고, 다시 검색하고, 페이지를 다시 열어 검색할 때는 회수량을 GET으로만 읽는다', async () => {
   const { characters } = storyAdventureCharacters()
   const requests: { method: string; characterId: string }[] = []
   server.use(
@@ -235,8 +225,8 @@ it('저장 모험단을 처음 열고, 다시 검색하고, 페이지를 다시 
       return HttpResponse.json(null)
     })
   )
-  useMyAdventureStore.setState({ adventureName: '모험단1' })
   await render()
+  await search()
   await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
 
   await search()
@@ -245,6 +235,7 @@ it('저장 모험단을 처음 열고, 다시 검색하고, 페이지를 다시 
 
   await act(async () => root.render(null))
   await render()
+  await search()
   await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
 
   expect(requests).toHaveLength(18)

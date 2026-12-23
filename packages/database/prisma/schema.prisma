@@ -19,6 +19,13 @@ model Adventure {
   id         BigInt      @id @default(autoincrement())
   name       String
   characters Character[]
+  owner      AdventureOwner?
+  verifications AdventureVerification[]
+
+  settings      AdventureSettings[]
+  hiddenCharacters AdventureHiddenCharacter[]
+
+  pendingMemberships AdventurePendingMembership[]
 
   @@index([name])
   @@map("adventures")
@@ -57,6 +64,8 @@ model Character {
   basicHistory   CharacterBasicHistory[]
   sectionHistory CharacterSectionHistory[]
   scoreHistory   CharacterScoreHistory[]
+
+  pendingMembership AdventurePendingMembership?
 
   @@id([serverId, characterId])
   @@index([adventureId])
@@ -728,4 +737,150 @@ model AuctionOrbSource {
 
   @@id([orbId, position])
   @@map("auction_orb_sources")
+}
+
+model Account {
+  id                    BigInt           @id @default(autoincrement())
+  discordUserId         String           @unique @map("discord_user_id")
+  username              String
+  displayName           String           @map("display_name")
+  avatarUrl             String?          @map("avatar_url")
+  termsAcceptedAt       DateTime         @map("terms_accepted_at") @db.Timestamptz(3)
+  privacyAcknowledgedAt DateTime         @map("privacy_acknowledged_at") @db.Timestamptz(3)
+  sessions              AccountSession[]
+  ownedAdventures       AdventureOwner[]
+  adventureVerifications AdventureVerification[]
+
+  adventureSettings AdventureSettings[]
+
+  @@map("accounts")
+}
+
+model AccountSession {
+  tokenHash String   @id @map("token_hash")
+  accountId BigInt   @map("account_id")
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([accountId])
+  @@index([expiresAt])
+  @@map("account_sessions")
+}
+
+model DiscordLoginRequest {
+  tokenHash    String   @id @map("token_hash")
+  state        String
+  codeVerifier String   @map("code_verifier")
+  returnTo     String   @map("return_to")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("discord_login_requests")
+}
+
+model DiscordPendingSignup {
+  tokenHash     String   @id @map("token_hash")
+  discordUserId String   @map("discord_user_id")
+  username      String
+  displayName   String   @map("display_name")
+  avatarUrl     String?  @map("avatar_url")
+  returnTo      String   @map("return_to")
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([discordUserId])
+  @@index([expiresAt])
+  @@map("discord_pending_signups")
+}
+
+
+model AdventureOwner {
+  adventureId       BigInt    @id @map("adventure_id")
+  adventure         Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  accountId         BigInt    @map("account_id")
+  account           Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  anchorServerId    String    @map("anchor_server_id")
+  anchorCharacterId String    @map("anchor_character_id")
+  verifiedAt        DateTime  @map("verified_at") @db.Timestamptz(3)
+
+  @@index([accountId])
+  @@map("adventure_owners")
+}
+
+model AdventureVerification {
+  id                String    @id @db.Uuid
+  adventureId       BigInt    @map("adventure_id")
+  adventure         Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  accountId         BigInt    @map("account_id")
+  account           Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  serverId          String    @map("server_id")
+  characterId       String    @map("character_id")
+  characterName     String    @map("character_name")
+  jobName           String    @map("job_name")
+  fame              Int
+  slotId            String    @map("slot_id")
+  equipmentSnapshot Json      @map("equipment_snapshot")
+  createdAt         DateTime  @map("created_at") @db.Timestamptz(3)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastAttemptAt     DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  attemptCount      Int       @default(0) @map("attempt_count")
+  resolvedAt        DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  @@index([accountId, createdAt])
+  @@index([adventureId])
+  @@index([createdAt])
+  @@map("adventure_verifications")
+}
+
+
+model AdventureSettings {
+  accountId          BigInt    @map("account_id")
+  account            Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  adventureId        BigInt    @map("adventure_id")
+  adventure          Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  alias              String?
+  sortOrder          Int?      @map("sort_order") @db.SmallInt
+  color              String    @default("blue")
+  defaultVisible     Boolean   @default(true) @map("default_visible")
+  defaultWeekly      Boolean   @default(true) @map("default_weekly")
+  excludedCharacters AdventureExcludedCharacter[]
+
+  @@id([accountId, adventureId])
+  @@index([adventureId])
+  @@map("adventure_settings")
+}
+
+model AdventureHiddenCharacter {
+  adventureId BigInt    @map("adventure_id")
+  adventure   Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  serverId    String    @map("server_id")
+  characterId String    @map("character_id")
+
+  @@id([adventureId, serverId, characterId])
+  @@map("adventure_hidden_characters")
+}
+
+model AdventureExcludedCharacter {
+  accountId   BigInt            @map("account_id")
+  adventureId BigInt            @map("adventure_id")
+  settings    AdventureSettings @relation(fields: [accountId, adventureId], references: [accountId, adventureId], onDelete: Cascade, map: "adventure_excluded_characters_settings_fkey")
+  serverId    String            @map("server_id")
+  characterId String            @map("character_id")
+
+  @@id([accountId, adventureId, serverId, characterId])
+  @@map("adventure_excluded_characters")
+}
+
+
+model AdventurePendingMembership {
+  serverId     String    @map("server_id")
+  characterId  String    @map("character_id")
+  character    Character @relation(fields: [serverId, characterId], references: [serverId, characterId], onDelete: Cascade, map: "adventure_pending_memberships_character_fkey")
+  adventureId  BigInt    @map("adventure_id")
+  adventure    Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  observedName String    @map("observed_name")
+  observedAt   DateTime  @map("observed_at") @db.Timestamptz(3)
+
+  @@id([serverId, characterId])
+  @@index([adventureId, observedAt])
+  @@map("adventure_pending_memberships")
 }

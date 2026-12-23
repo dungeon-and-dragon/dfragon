@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
+import { exposeAdventureLinks } from '#testing/test-support/visible-adventure-links'
 import { searchedCharacterRow } from './api/character-search.fixture'
 import { CHARACTER_SEARCH_URL } from './api/character-search.handlers'
 import { CharacterSearchScreen } from './CharacterSearchScreen'
@@ -83,6 +84,16 @@ it('검색이 실패하면 오류를 알린다', async () => {
 })
 
 it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 그 모험단 링크를 두고 없으면 아무것도 두지 않는다', async () => {
+  exposeAdventureLinks()
+  server.use(
+    http.get('*/api/public/adventures/by-character/prey/with-adventure', () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '합성 모험단',
+        hasVisibleCharacters: true
+      })
+    )
+  )
   respond(() =>
     HttpResponse.json({
       rows: [
@@ -93,7 +104,10 @@ it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 그 모험�
   )
   await render()
 
-  await vi.waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(2))
+  await vi.waitFor(() =>
+    expect(container.querySelector('a[href="/adventures/public/31"]')).not.toBeNull()
+  )
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
   const [withAdventure, withoutAdventure] = [...container.querySelectorAll('tbody tr')].map(
     (row) => row.querySelector('td')!
   )
@@ -104,7 +118,7 @@ it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 그 모험�
     ])
   ).toEqual([
     ['합성', '/c/prey/with-adventure'],
-    ['합성 모험단', `/adventures/${encodeURIComponent('합성 모험단')}`]
+    ['합성 모험단', '/adventures/public/31']
   ])
   expect(withoutAdventure.querySelector('span.flex-col')?.children[0]?.textContent).toBe(
     '프레이합성'

@@ -86,13 +86,7 @@ it('열은 캐릭터, 명성, 모험단, 길드와 제목 없는 해제 열이�
     ''
   ])
   expect(cells()).toEqual([
-    [
-      '합성1 /c/cain/character-1',
-      '100,000',
-      '모험단1 /adventures/%EB%AA%A8%ED%97%98%EB%8B%A81',
-      '길드1 /guilds/guild-1',
-      ''
-    ],
+    ['합성1 /c/cain/character-1', '100,000', '모험단1', '길드1 /guilds/guild-1', ''],
     ['합성2 /c/cain/character-2', '-', '-', '-', '']
   ])
   expect(container.querySelector('header')).toBeNull()

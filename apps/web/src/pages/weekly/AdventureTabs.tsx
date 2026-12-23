@@ -1,16 +1,21 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode, Ref } from 'react'
 import { ROUTE_TAB_CLASS, RouteTabs } from '#shared/ui/RouteTabs'
+import { useOwnedAdventureAccess } from './api/adventure-access'
 
 export function AdventureTabs({
-  adventureName,
   actions,
   ref
 }: {
-  adventureName: string
   actions?: ReactNode
   ref: Ref<HTMLDivElement>
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  const access = useOwnedAdventureAccess()
+  if (access === null) {
+    return null
+  }
+  const params = { adventureId: access.adventureId }
+
   return (
     <div
       ref={ref}
@@ -18,24 +23,24 @@ export function AdventureTabs({
     >
       <RouteTabs label="모험단" className="min-w-0 grow px-1">
         <Link
-          to="/adventures/$adventureName"
-          params={{ adventureName }}
+          to="/adventures/owned/$adventureId"
+          params={params}
           activeOptions={{ exact: true, includeSearch: false }}
           className={ROUTE_TAB_CLASS}
         >
           활동
         </Link>
         <Link
-          to="/adventures/$adventureName/equipment"
-          params={{ adventureName }}
+          to="/adventures/owned/$adventureId/equipment"
+          params={params}
           activeOptions={{ exact: true, includeSearch: false }}
           className={ROUTE_TAB_CLASS}
         >
           장비
         </Link>
         <Link
-          to="/adventures/$adventureName/timeline"
-          params={{ adventureName }}
+          to="/adventures/owned/$adventureId/timeline"
+          params={params}
           activeOptions={{ exact: true, includeSearch: false }}
           className={ROUTE_TAB_CLASS}
         >

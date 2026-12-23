@@ -1,5 +1,5 @@
 import {
-  type DatabaseClient,
+  type DatabaseTransaction,
   type TimelineCharacter,
   type TimelineSyncRequest,
   type TimelineSyncStateRow,
@@ -10,7 +10,7 @@ import {
 import type { TimelineSyncRequestRepository } from '#application/character-timeline/repository.js'
 
 export class DatabaseTimelineSyncRequestRepository implements TimelineSyncRequestRepository {
-  constructor(private readonly client: DatabaseClient) {}
+  constructor(private readonly client: DatabaseTransaction) {}
 
   readStates(characters: readonly TimelineCharacter[]): Promise<TimelineSyncStateRow[]> {
     return readTimelineSyncStates(this.client, characters)

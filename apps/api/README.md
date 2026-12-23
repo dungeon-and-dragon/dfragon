@@ -1,6 +1,7 @@
 # DFragon API
 
-`apps/api`는 로그인 없는 공개 캐릭터 API(Hono)입니다. Neople 응답 캐시는 API 메모리에 있어 노드마다 따로 둡니다.
+`apps/api`는 공개 캐릭터 API와 선택 입력으로 켜는 Discord 계정 API를 제공합니다.
+Neople 응답 캐시는 API 메모리에 있어 노드마다 따로 둡니다.
 DB 설정이 있으면 상세 조회한 캐릭터의 기본 정보를 PostgreSQL에 저장하고 타임라인 동기화 요청을 넣으며, 모험단, 길드, 랭킹, 통계 경로가 저장한 값을 읽습니다.
 캐릭터 수집 worker는 [`apps/worker`](../worker/README.md)에 있습니다.
 
@@ -71,6 +72,7 @@ API의 점수 엔진, 클리어 통계와 API, 캐릭터 수집 worker가 함께
 | `LOCAL_HTTPS_CERT_FILE`, `LOCAL_HTTPS_KEY_FILE`, `API_ORIGIN` | 로컬 개발 | [로컬 개발 명령](#로컬-개발-명령) 참고 |
 | `SCORE_LIBRARY_FILE` | 선택 | 점수 엔진 라이브러리(macOS `libdnfscore.dylib`, Linux `libdnfscore.so`)의 절대 경로. 없으면 점수 없이 실행합니다 |
 | `SKILL_RATES_MODULE_DIR` | 선택 | 스킬 계산 모듈(`index.js`, `build-info.json`)이 있는 디렉터리의 절대 경로. 없으면 스킬 퍼쿨 표 없이 실행합니다 |
+| `DISCORD_WEB_ORIGIN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` 또는 `DISCORD_CLIENT_SECRET_FILE` | 선택 | [Discord 로그인 설정](#discord-로그인-설정) 참고 |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 또는 `DB_PASSWORD_FILE` | 개발 배포 필수, 그 외 선택 | [DB와 migration](#db와-migration) 참고 |
 
 Secret은 직접 입력과 `_FILE` 가운데 하나만 지정합니다. 둘 다 지정하거나 빈 값, 상대 경로, 읽을 수 없는 파일이면 값과 경로 없이 시작 전에 실패합니다.
@@ -85,6 +87,21 @@ DB 설정이 있으면 listen 전에 [`@dfragon/database`](../../packages/databa
 연결, 인증, migration이 실패하면 `API failed to start`와 nonzero exit로 끝나고 `/health`를 열지 않습니다.
 시작 경로는 Prisma 출력을 버리므로, 원인은 같은 DB 설정으로 `@dfragon/database`의 `db:migrate:status`, `db:migrate:deploy`를 실행해 봅니다.
 Migration 파일, 설정 읽기와 CLI는 `packages/database`에 있습니다.
+
+## Discord 로그인 설정
+
+Discord 로그인을 켤 때는 세 설정과 DB 입력을 모두 지정합니다.
+Discord 입력을 모두 생략하면 공개 API를 그대로 실행합니다.
+
+1. [Discord Developer Portal의 Applications](https://discord.com/developers/applications)에서 환경에 맞는 앱의 OAuth2 화면을 엽니다.
+   Redirects에 운영은 `https://dfragon.com/api/auth/discord/callback`, 개발은 `https://dev.dfragon.com/api/auth/discord/callback`을 등록합니다.
+2. `DISCORD_WEB_ORIGIN`에 콜백을 등록한 웹의 HTTPS origin을 넣고 `DISCORD_CLIENT_ID`와 secret 입력을 지정합니다.
+   웹에서 같은 origin의 `/api/`를 API로 프록시하고 `/api` prefix를 뗍니다.
+   가입 동의 취소와 탈퇴 요청은 각각 `POST /api/auth/consent/cancel`, `POST /api/auth/account/delete`로 받습니다.
+   프록시에서 계정 응답을 캐시하지 않고 요청 query, cookie와 응답의 `Location`, `Set-Cookie`를 로그에 남기지 않도록 설정합니다.
+3. 웹에서 로그인 진입을 열기 전에 API를 시작합니다.
+   API가 listen 전에 DB migration을 적용합니다.
+   Migration은 새 테이블만 추가하므로 API 이미지를 이전 버전으로 바꿀 때 기존 데이터와 새 테이블을 남길 수 있습니다.
 
 ## 로컬 개발 명령
 
@@ -106,6 +123,10 @@ pnpm --filter @dfragon/api test
 ```
 
 HTTP, 설정과 build를 검증합니다. `packages/models/score-engine/`에 엔진 라이브러리가 없으면 실제 엔진을 연 상세 응답 확인만 건너뜁니다.
+Discord 계정 통합 테스트를 실행하려면 로컬 PostgreSQL에 DB `discord_accounts_test`, 계정 `account_test`, 합성 비밀번호 `synthetic`을 준비합니다.
+해당 DB에 migration을 적용한 뒤 `DFRAGON_TEST_ACCOUNTS_PORT`에 접속 포트를 넣어 `test`를 실행합니다.
+테스트는 Discord 응답 대역을 사용합니다.
+
 변경 범위별 명령 조합은 [Native validation](../../scripts/README.md#native-validation)을 따릅니다. 로컬 성공은 실제 DNS, TLS 검증을 대신하지 않습니다.
 
 ## 서버 이미지

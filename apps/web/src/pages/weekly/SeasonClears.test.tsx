@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AdventureActivity } from '#entities/adventure-guild'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { ADVENTURE_ACTIVITY_URL } from './api/adventure.handlers'
 import { storyAdventureActivity } from './api/adventure.fixture'
 import { useAdventureActivity } from './api/useAdventureActivity'
@@ -36,7 +37,9 @@ async function renderClears(activity: AdventureActivity): Promise<void> {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <SeasonClears adventureName="합성 모험단" season={11} />
+        <TestOwnedAdventure>
+          <SeasonClears adventureName="합성 모험단" season={11} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -279,7 +282,9 @@ it('클리어가 없는 시즌은 활동 조회가 끝나도 클리어 영역을
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <LoadedClears />
+        <TestOwnedAdventure>
+          <LoadedClears />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )

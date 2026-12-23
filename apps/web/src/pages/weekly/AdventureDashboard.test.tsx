@@ -8,6 +8,7 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { TestRouter } from '#testing/test-support/test-router'
 import {
   ADVENTURE_ACTIVITY_URL,
@@ -17,7 +18,7 @@ import {
 } from './api/adventure.handlers'
 import { WeeklyScreen } from './WeeklyScreen'
 
-const ADVENTURE_PATH = `/adventures/${encodeURIComponent('합성 모험단')}`
+const ADVENTURE_PATH = `/account/adventures/31`
 
 let container: HTMLDivElement
 let root: Root
@@ -185,14 +186,15 @@ function render(
   return act(async () =>
     root.render(
       <TestQueryClient>
-        <TestRouter>
-          <WeeklyScreen
-            adventureName="합성 모험단"
-            season={season}
-            onSeasonChange={onSeasonChange}
-            onAdventureOpen={vi.fn()}
-          />
-        </TestRouter>
+        <TestOwnedAdventure>
+          <TestRouter>
+            <WeeklyScreen
+              adventureName="합성 모험단"
+              season={season}
+              onSeasonChange={onSeasonChange}
+            />
+          </TestRouter>
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )

@@ -46,7 +46,18 @@ const advisoryLockPattern = 'pg_advisory_xact_lock'
 
 function characterDatabase() {
   let stored: { fame: number | null; maxFame: number | null } | null = null
+  const adventure = { id: 1n, name: basicFields.adventureName }
   const transaction = {
+    $queryRaw: async (sql: TemplateStringsArray, adventureId: bigint) => {
+      const statement = sql.join('?')
+      assert.equal(adventureId, adventure.id)
+      if (statement.includes('SELECT id, name FROM adventures WHERE id = ? FOR UPDATE')) {
+        return [adventure]
+      }
+      assert.ok(statement.includes('JOIN adventure_settings settings'), statement)
+
+      return []
+    },
     $executeRaw: async (sql: TemplateStringsArray, ...values: (number | string)[]) => {
       if (sql.join('?').includes(advisoryLockPattern)) {
         return 1
@@ -60,11 +71,17 @@ function characterDatabase() {
       return 1
     },
     adventure: {
-      findFirst: async () => ({ id: 1n }),
+      findFirst: async () => ({ id: adventure.id }),
+      count: async () => 1,
       update: async () => undefined
     },
+    adventureOwner: { findUnique: async () => null },
+    adventurePendingMembership: {
+      findUnique: async () => null,
+      deleteMany: async () => ({ count: 0 })
+    },
     character: {
-      findUnique: async () => (stored === null ? null : { adventureId: 1n }),
+      findUnique: async () => (stored === null ? null : { adventureId: adventure.id }),
       create: async ({ data }: { data: { fame?: number | null; maxFame: number | null } }) => {
         stored = { fame: data.fame ?? null, maxFame: data.maxFame }
       },
@@ -1166,6 +1183,7 @@ for (const [name, database, connected] of [
       localHttps: undefined,
       apiKey: 'synthetic-neople-key',
       development: false,
+      discord: undefined,
       database,
       scoreLibraryPath: null,
       skillRatesModuleDirectory: null

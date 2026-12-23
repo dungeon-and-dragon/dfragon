@@ -1,6 +1,6 @@
 import { type ReactNode, useRef } from 'react'
 import type { BlogPostSummary } from '#entities/blog'
-import { SiteNavigation } from '#widgets/global-bar'
+import { SiteAccountBar, SiteNavigation } from '#widgets/global-bar'
 import { SiteFooter } from '#widgets/site-footer'
 
 export function SiteFrame({
@@ -19,9 +19,12 @@ export function SiteFrame({
       <div className="site-workspace">
         <SiteNavigation main={main} blogPosts={blogPosts} />
         <div className="site-content">
-          <main className="site-main" ref={main} tabIndex={-1}>
-            {children}
-          </main>
+          <div className="site-panels min-w-0 w-full">
+            <SiteAccountBar />
+            <main className="site-main" ref={main} tabIndex={-1}>
+              {children}
+            </main>
+          </div>
         </div>
       </div>
       <div className="site-footer">
