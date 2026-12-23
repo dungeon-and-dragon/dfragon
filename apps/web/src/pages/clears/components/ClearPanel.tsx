@@ -14,7 +14,7 @@ export function ClearTitle({
   period
 }: {
   summary?: WeekSummary
-  period?: string
+  period?: ReactNode
 }): React.JSX.Element {
   return (
     <header className="section screen-head flex-wrap justify-start">
@@ -24,7 +24,7 @@ export function ClearTitle({
       </div>
       {(period !== undefined || summary !== undefined) && (
         <div className="ml-auto flex flex-wrap gap-x-6 gap-y-2 max-sm:ml-0 max-sm:w-full max-sm:gap-x-4">
-          {period !== undefined && <TitleStat label="수집 날짜" value={period} />}
+          {period !== undefined && <TitleStat label="수집 날짜" value={period} numeric={false} />}
           {summary?.minFame != null && (
             <TitleStat
               label="기준 명성"

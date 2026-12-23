@@ -8,10 +8,11 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { TitleStat } from '#shared/ui/TitleBox'
 import { useClearContentStats, useClearStats } from '#pages/clears/api/useClearStats'
 import { DetailStats } from '#pages/clears/ClearDetailScreen'
-import { clearContentsOf } from '#pages/clears/clear-groups'
+import { weekNumberText } from '#pages/clears/clear-detail'
 import { closedWeekOf } from '#pages/clears/clear-overview'
 import { ClearStatsSkeleton } from '#pages/clears/components/ClearSkeleton'
 import { clearClasses } from '#pages/clears/components/clear-classes'
+import { ClearWeekWheel } from '#pages/clears/components/ClearWeekWheel'
 
 const NIGHTMARE_CONTENT_ID = 'engraved-nightmare-1'
 
@@ -22,7 +23,13 @@ function clearedAdventuresOf({ adventures }: ClearContentStats): number {
   return adventures.reduce((sum, size) => sum + size.adventures, 0)
 }
 
-export function NightmareClearStats(): React.JSX.Element | null {
+export function NightmareClearStats({
+  week: weekStart,
+  onWeekSelect
+}: Readonly<{
+  week: string | undefined
+  onWeekSelect: (weekStart: string) => void
+}>): React.JSX.Element | null {
   const result = useClearStats()
 
   switch (result.status) {
@@ -35,35 +42,50 @@ export function NightmareClearStats(): React.JSX.Element | null {
         </p>
       )
     case 'success': {
-      const content = clearContentsOf(result.value).find(({ id }) => id === NIGHTMARE_CONTENT_ID)
+      const content = result.value.contents.find(({ id }) => id === NIGHTMARE_CONTENT_ID)
       if (content === undefined) {
         return null
       }
 
-      // 카드와 같은 주를 써서, 끝난 뒤 수집된 주가 있어도 두 화면의 값이 같다.
-      const week = closedWeekOf(content)
-      if (week === undefined) {
+      const lastWeek = closedWeekOf(content)
+      if (lastWeek === undefined) {
         return null
       }
 
-      return <ContentStats content={content} week={week} />
+      const weeks = content.weeks.filter(({ weekStart }) => weekStart <= lastWeek.weekStart)
+      const week = weeks.find((entry) => entry.weekStart === weekStart) ?? lastWeek
+
+      return (
+        <ContentStats content={content} week={week} weeks={weeks} onWeekSelect={onWeekSelect} />
+      )
     }
   }
 }
 
 function ContentStats({
   content,
-  week
-}: Readonly<{ content: ClearContent; week: ClearWeek }>): React.JSX.Element {
+  week,
+  weeks,
+  onWeekSelect
+}: Readonly<{
+  content: ClearContent
+  week: ClearWeek
+  weeks: readonly ClearWeek[]
+  onWeekSelect: (weekStart: string) => void
+}>): React.JSX.Element {
   const result = useClearContentStats(content.id, week.weekStart)
   const clearedAdventures =
     result.status === 'success' ? integer.format(clearedAdventuresOf(result.value)) : MISSING_VALUE
+
+  function weekLabelOf(weekStart: string): string {
+    return weekNumberText(weekStart, content.releasedAt)
+  }
 
   return (
     <>
       <section
         aria-label="클리어 요약"
-        className="section flex flex-wrap gap-x-6 gap-y-2 px-4 py-4"
+        className="section flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4"
       >
         <TitleStat label="클리어 캐릭터" value={integer.format(week.cleared)} />
         <TitleStat label="클리어 모험단" value={clearedAdventures} />
@@ -81,6 +103,12 @@ function ContentStats({
           />
         )}
         <TitleStat label="캐릭터 수" value={integer.format(week.population)} />
+        <ClearWeekWheel
+          weeks={weeks}
+          selected={week}
+          labelOf={weekLabelOf}
+          onSelect={onWeekSelect}
+        />
       </section>
       {result.status === 'loading' && <ClearStatsSkeleton />}
       {result.status === 'error' && (

@@ -1,14 +1,16 @@
 export { fameRankingQuery, useFameRanking } from './api/useFameRanking'
 export type { FameRankingPage } from './api/useFameRanking'
-export { itemStatsQuery, useItemStats, useItemStatsSnapshot } from './api/useItemStats'
-export { setStatsQuery, useSetStats, useSetStatsSnapshot } from './api/useSetStats'
 export {
-  skillStatsQuery,
-  skillStatsQueryKey,
-  skillStatsSnapshotQuery,
-  useSkillStats,
-  useSkillStatsSnapshot
-} from './api/useSkillStats'
+  useArchivedItemSnapshot,
+  useArchivedItemStats,
+  useArchivedSetSnapshot,
+  useArchivedSetStats,
+  useArchivedSkillSnapshot,
+  useArchivedSkillStats
+} from './api/useArchivedJobStats'
+export { useItemStats } from './api/useItemStats'
+export { useSetStats } from './api/useSetStats'
+export { skillStatsQueryKey, useSkillStats } from './api/useSkillStats'
 export {
   catalogOptionNamesOf,
   equipmentSetShortName,

@@ -28,6 +28,8 @@ import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-o
 import { skillRatesHandlers } from '#pages/character-simulator/api/skill-rates.handlers'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
+import { clearStatsHandlers } from '#pages/clears/api/clears.handlers'
+import { nightmareRankingHandlers } from '#pages/clears/nightmare/api/nightmare-ranking.handlers'
 import { patchSkillVisibilityHandler } from '#pages/stats/api/skill-patch.handlers'
 import { characterStatsHandlers } from '#pages/stats/api/stats.handlers'
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
@@ -167,11 +169,11 @@ function currentMenu(): string | null {
   return current.textContent
 }
 
-function expectRestrictedStatsLinksToStayHidden(): void {
+function expectArchiveMenu(): void {
   const menuLinks = [...siteMenu().querySelectorAll<HTMLAnchorElement>('a[href]')]
   expect(menuLinks.map((link) => link.pathname)).toContain('/stats')
-  const links = [...container.querySelectorAll<HTMLAnchorElement>('a[href]')]
-  const paths = links.map((link) => link.pathname)
+  const paths = menuLinks.map((link) => link.pathname)
+  expect(paths).toContain('/archive')
 
   expect(paths).not.toContain('/stats/jobs')
   expect(paths).not.toContain('/stats/skills-before-after')
@@ -313,7 +315,7 @@ it('통계 화면의 표본 정보를 화면 밖 빌드 commit 위에 둔다', a
       )
     ).toBe(true)
   )
-  expectRestrictedStatsLinksToStayHidden()
+  expectArchiveMenu()
 })
 
 it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {
@@ -1326,7 +1328,7 @@ it('활동 탭의 갱신을 누르면 받아 둔 장비 조회도 다시 받는�
 })
 
 it('컨텐츠를 고른 예전 클리어 주소는 기록을 늘리지 않고 같은 컨텐츠 묶음과 단계, 주의 상세 주소로 바꾼다', async () => {
-  server.use(http.get(`${SITE_API_URL}/stats/clears`, failure))
+  server.use(http.get('*/closed/archive/clears.v1.json', failure))
   window.history.replaceState(null, '', '/clears?content=nabel-hard&week=2026-11-05')
   const historyLength = window.history.length
   await act(async () => root.render(<WebApp host={host} />))
@@ -1337,7 +1339,7 @@ it('컨텐츠를 고른 예전 클리어 주소는 기록을 늘리지 않고 �
 })
 
 it('컨텐츠 id로 연 클리어 상세 주소는 컨텐츠 묶음 주소와 단계 query로 바꾼다', async () => {
-  server.use(http.get(`${SITE_API_URL}/stats/clears`, failure))
+  server.use(http.get('*/closed/archive/clears.v1.json', failure))
   window.history.replaceState(null, '', '/clears/michaela-normal?week=2026-11-05')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -1382,11 +1384,11 @@ function serveClears(): void {
   }
   const overview = { weekStart: '2026-11-05', contents: [], weekdays: [], hours: [] }
   server.use(
-    http.get(`${SITE_API_URL}/stats/clears`, () =>
+    http.get('*/closed/archive/clears.v1.json', () =>
       HttpResponse.json({ contents: [{ ...header, weeks: [week] }], legions: [] })
     ),
-    http.get(`${SITE_API_URL}/stats/clears/overview`, () => HttpResponse.json(overview)),
-    http.get(`${SITE_API_URL}/stats/clears/michaela-hard`, () => HttpResponse.json(detail))
+    http.get('*/closed/archive/overview-2026-11-05.v1.json', () => HttpResponse.json(overview)),
+    http.get('*/closed/archive/michaela-hard-2026-11-05.v1.json', () => HttpResponse.json(detail))
   )
 }
 
@@ -1396,17 +1398,19 @@ it('클리어 집계 주소를 직접 열면 통계 탭 없이 마감 주의 아
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => {
-    expect(requestedPaths('/stats/clears/overview').map(({ search }) => search)).toEqual([
-      '?week=2026-11-05'
-    ])
+    expect(requested.map(({ pathname }) => pathname)).toContain(
+      '/closed/archive/overview-2026-11-05.v1.json'
+    )
+    expect(requested.some(({ pathname }) => pathname.startsWith('/api/stats/clears'))).toBe(false)
+    expect(currentMenu()).toBe('아카이브')
     expect(container.querySelector('h1')?.parentElement?.textContent).toContain('아카이브')
   })
-  expectRestrictedStatsLinksToStayHidden()
+  expectArchiveMenu()
   expect(window.location.pathname).toBe('/clears')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
 
-it('클리어 상세에서 고른 컨텐츠 카드를 다시 누르면 주를 뺀 전체 개요로 돌아간다', async () => {
+it('클리어 상세에서 고른 콘텐츠 카드를 다시 누르면 같은 주의 개요로 돌아간다', async () => {
   serveClears()
   window.history.replaceState(null, '', '/clears/michaela?week=2026-11-05')
   await act(async () => root.render(<WebApp host={host} />))
@@ -1422,19 +1426,78 @@ it('클리어 상세에서 고른 컨텐츠 카드를 다시 누르면 주를 �
   })
 
   await waitForPath('/clears')
-  expect(window.location.search).toBe('')
+  expect(window.location.search).toBe('?week=2026-11-05')
 })
 
-it('주를 고른 예전 클리어 개요 주소는 기록을 늘리지 않고 주를 뺀 주소로 바꾼다', async () => {
+it('공유한 클리어 개요 주소에서 고른 주와 브라우저 기록을 유지한다', async () => {
   serveClears()
   window.history.replaceState(null, '', '/clears?week=2026-11-05')
   const historyLength = window.history.length
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() => expect(window.location.search).toBe(''))
+  await vi.waitFor(() =>
+    expect(archiveRequests()).toContain('/closed/archive/overview-2026-11-05.v1.json')
+  )
   expect(window.location.pathname).toBe('/clears')
+  expect(window.location.search).toBe('?week=2026-11-05')
   expect(window.history.length).toBe(historyLength)
 })
+
+it('사이트 메뉴로 아카이브를 열면 기록 네 종류의 링크를 보여 준다', async () => {
+  await act(async () => root.render(<WebApp host={host} />))
+  const archive = await vi.waitFor(() => {
+    const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/archive"]')
+    expect(link).not.toBeNull()
+
+    return link!
+  })
+  await act(async () => archive.click())
+  await waitForPath('/archive')
+  expect(currentMenu()).toBe('아카이브')
+  expect(
+    [...container.querySelectorAll<HTMLAnchorElement>('main a')].map((link) => link.pathname)
+  ).toEqual(['/clears', '/clears/closed/nightmare', '/stats/jobs', '/stats/skills-before-after'])
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+})
+
+it.each(['/clears/astaroth', '/clears/engraved-nightmare-2'])(
+  '공유한 %s에서 2차의 주차를 유지하고 1차 랭킹으로 전환한다',
+  async (path) => {
+    server.use(...clearStatsHandlers.nightmare, nightmareRankingHandlers.ranking)
+    window.history.replaceState(null, '', `${path}?week=2026-12-03`)
+    await act(async () => root.render(<WebApp host={host} />))
+
+    await waitForPath('/clears/closed/nightmare')
+    await vi.waitFor(() =>
+      expect(archiveRequests()).toContain('/closed/archive/engraved-nightmare-2-2026-12-03.v1.json')
+    )
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+      tab: '2',
+      week: '2026-12-03'
+    })
+    expect(currentMenu()).toBe('아카이브')
+    const tabs = [...container.querySelectorAll<HTMLElement>('main [role="tab"]')]
+    const first = tabs.find((tab) => tab.textContent === '1차')!
+    expect(tabs.find((tab) => tab.textContent === '2차')?.getAttribute('aria-selected')).toBe(
+      'true'
+    )
+    await act(async () => first.click())
+    await vi.waitFor(() => expect(archiveRequests()).toContain('/closed/nightmare/ranking.v1.json'))
+    expect(first.getAttribute('aria-selected')).toBe('true')
+    expect(new URLSearchParams(window.location.search).has('tab')).toBe(false)
+
+    const summary = container.querySelector('section[aria-label="클리어 요약"]')!
+    const previousWeek = [...summary.querySelectorAll('button')].find(
+      (button) => button.textContent === '3주차'
+    )!
+    await act(async () => previousWeek.click())
+    await vi.waitFor(() => {
+      expect(window.location.search).toBe('?week=2026-11-19')
+      expect(summary.textContent).toContain('클리어 캐릭터360')
+    })
+    expect(requested.some(({ pathname }) => pathname.startsWith('/api/stats/clears'))).toBe(false)
+  }
+)
 
 it('캐릭터 주소의 tab이 모르는 값이면 장비 탭을 연다', async () => {
   serveDetail()
@@ -2461,8 +2524,28 @@ function serveJobStats(): void {
   serveSetStats()
   server.use(
     http.get(`${SITE_API_URL}/stats/skills`, () => HttpResponse.json(SKILL_STATS)),
+    http.get('*/closed/:jobId/:file', ({ params }) => {
+      const file = String(params.file)
+      if (file.endsWith('.skills.v1.json')) {
+        return HttpResponse.json(SKILL_STATS)
+      }
+
+      if (file.endsWith('.sets-top.v1.json')) {
+        return HttpResponse.json(SET_STATS)
+      }
+
+      if (file.endsWith('.items-top.v1.json')) {
+        return HttpResponse.json({ ...ITEM_STATS, sampleSize: SET_STATS.sampleSize + 2 })
+      }
+
+      return failure()
+    }),
     ...skillWindowHandlers([])
   )
+}
+
+function archiveRequests(): string[] {
+  return requested.map(({ pathname }) => pathname).filter((path) => path.startsWith('/closed/'))
 }
 
 it.each(['/stats/sets', '/stats/weapons', '/stats/combos', '/stats/skills'])(
@@ -2478,35 +2561,33 @@ it.each(['/stats/sets', '/stats/weapons', '/stats/combos', '/stats/skills'])(
     await waitForPath('/stats/jobs')
     expect(window.location.search).toBe(search)
     await vi.waitFor(() =>
-      expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([search])
+      expect(archiveRequests()).toContain(
+        `/closed/${job!.jobId}/${grow!.jobGrowId}.all.skills.v1.json`
+      )
     )
   }
 )
 
-it('직업 통계 주소를 직접 열면 통계 메뉴 없이 주소의 전직 통계와 세트 표본의 캐릭터 수를 보여 준다', async () => {
+it('직업 통계 주소를 직접 열면 아카이브에서 주소의 전직 통계와 세트 표본의 캐릭터 수를 보여 준다', async () => {
   serveJobStats()
-  server.use(
-    http.get(`${SITE_API_URL}/stats/items`, () =>
-      HttpResponse.json({ ...ITEM_STATS, sampleSize: SET_STATS.sampleSize + 2 })
-    )
-  )
   const [job] = RANKING_JOBS
   const [grow] = job!.grows
   const jobSearch = `?jobId=${job!.jobId}&jobGrowId=${grow!.jobGrowId}`
   window.history.replaceState(null, '', `/stats/jobs${jobSearch}`)
   await act(async () => root.render(<WebApp host={host} />))
 
+  const prefix = `/closed/${job!.jobId}/${grow!.jobGrowId}.all`
   await vi.waitFor(() =>
-    expect(requestedPaths('/stats/items').map(({ search }) => search)).toEqual([
-      `${jobSearch}&sample=top`
+    expect(archiveRequests().toSorted()).toEqual([
+      `${prefix}.items-top.v1.json`,
+      `${prefix}.sets-top.v1.json`,
+      `${prefix}.skills.v1.json`
     ])
   )
-  expect(requestedPaths('/stats/sets').map(({ search }) => search)).toEqual([
-    `${jobSearch}&sample=top`
-  ])
-  expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([jobSearch])
+  expect(currentMenu()).toBe('아카이브')
+  expect(requestedPaths('/stats/skills')).toHaveLength(0)
   expect(window.location.search).toBe(jobSearch)
-  expectRestrictedStatsLinksToStayHidden()
+  expectArchiveMenu()
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   await vi.waitFor(() =>
@@ -2520,7 +2601,7 @@ it('직업 통계 주소를 직접 열면 통계 메뉴 없이 주소의 전직 
   )
 })
 
-it('패치 후 스킬 변화 주소를 직접 열면 통계 메뉴 없이 주소의 전직으로 두 날짜 통계를 받는다', async () => {
+it('패치 후 스킬 변화 주소를 직접 열면 아카이브에서 주소의 전직으로 두 날짜 통계를 받는다', async () => {
   serveJobStats()
   server.use(patchSkillVisibilityHandler({ hidden: [], shown: [] }))
   const [job] = RANKING_JOBS
@@ -2529,14 +2610,18 @@ it('패치 후 스킬 변화 주소를 직접 열면 통계 메뉴 없이 주소
   window.history.replaceState(null, '', `/stats/skills-before-after${jobSearch}`)
   await act(async () => root.render(<WebApp host={host} />))
 
+  const prefix = `/closed/${job!.jobId}/${grow!.jobGrowId}`
   await vi.waitFor(() =>
-    expect(requestedPaths('/stats/skills').map(({ search }) => search)).toEqual([
-      `${jobSearch}&snapshotDate=2026-12-02`,
-      `${jobSearch}&snapshotDate=2026-12-03`
+    expect(archiveRequests().toSorted()).toEqual([
+      `${prefix}.all.2026-12-02.skills.v1.json`,
+      `${prefix}.all.2026-12-03.skills.v1.json`,
+      `${prefix}.visibility.v1.json`
     ])
   )
+  expect(currentMenu()).toBe('아카이브')
+  expect(requestedPaths('/stats/skills')).toHaveLength(0)
   expect(window.location.search).toBe(jobSearch)
-  expectRestrictedStatsLinksToStayHidden()
+  expectArchiveMenu()
   await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })

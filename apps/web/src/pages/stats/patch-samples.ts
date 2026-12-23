@@ -17,7 +17,6 @@ function afterLabelOf(computedAt: string | null): string {
   return `${formatSeoulMonthDay(at)} ${formatSeoulTime(at)}`
 }
 
-// 패치 후 값은 매시 새로 계산해 날짜 대신 계산한 시각을 보인다.
 export function patchSamplesOf(before: SnapshotSample, after: SnapshotSample): PatchSample[] {
   const afterLabel = afterLabelOf(after.computedAt)
 

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FindRouteImport } from './routes/find'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
@@ -57,6 +58,11 @@ import { Route as CServerIdCharacterIdSkillRatesRouteImport } from './routes/c.$
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArchiveRoute = ArchiveRouteImport.update({
+  id: '/archive',
+  path: '/archive',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FavoritesRoute = FavoritesRouteImport.update({
@@ -288,6 +294,7 @@ const CServerIdCharacterIdSkillRatesRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/archive': typeof ArchiveRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
@@ -334,6 +341,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/archive': typeof ArchiveRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
@@ -380,6 +388,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/archive': typeof ArchiveRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
@@ -428,6 +437,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/archive'
     | '/favorites'
     | '/find'
     | '/multisearch'
@@ -474,6 +484,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/archive'
     | '/favorites'
     | '/find'
     | '/multisearch'
@@ -519,6 +530,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/archive'
     | '/favorites'
     | '/find'
     | '/multisearch'
@@ -566,6 +578,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ArchiveRoute: typeof ArchiveRoute
   FavoritesRoute: typeof FavoritesRoute
   FindRoute: typeof FindRoute
   MultisearchRoute: typeof MultisearchRoute
@@ -615,6 +628,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/archive': {
+      id: '/archive'
+      path: '/archive'
+      fullPath: '/archive'
+      preLoaderRoute: typeof ArchiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/favorites': {
@@ -943,6 +963,7 @@ const AdventuresOwnedAdventureIdRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ArchiveRoute: ArchiveRoute,
   FavoritesRoute: FavoritesRoute,
   FindRoute: FindRoute,
   MultisearchRoute: MultisearchRoute,

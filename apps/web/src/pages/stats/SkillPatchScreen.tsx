@@ -22,9 +22,9 @@ import {
   type SetStats,
   type SkillStats,
   type SkillStatsJob,
-  useItemStatsSnapshot,
-  useSetStatsSnapshot,
-  useSkillStatsSnapshot
+  useArchivedItemSnapshot,
+  useArchivedSetSnapshot,
+  useArchivedSkillSnapshot
 } from '#entities/ranking'
 import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
 import {
@@ -181,10 +181,10 @@ function equipmentViewResult(
 
 // 장비 보기를 고르기 전에는 장비 통계를 받지 않는다.
 function useEquipmentView(job: SkillStatsJob, enabled: boolean): LoadedResult<EquipmentPatchView> {
-  const beforeItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
-  const beforeSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
-  const afterItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
-  const afterSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+  const beforeItems = useArchivedItemSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const beforeSets = useArchivedSetSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const afterItems = useArchivedItemSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+  const afterSets = useArchivedSetSnapshot(job, SKILL_PATCH_DATES.after, enabled)
 
   return equipmentViewResult([beforeItems, beforeSets, afterItems, afterSets])
 }
@@ -531,8 +531,8 @@ export function SkillPatchScreen({
   onFilterChange: (filter: FameRankingFilter) => void
 }): React.JSX.Element {
   const grow = skillStatsGrowOf(filter)
-  const before = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.before)
-  const after = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
+  const before = useArchivedSkillSnapshot(grow.statsJob, SKILL_PATCH_DATES.before)
+  const after = useArchivedSkillSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
   const catalog = useSkillWindowCatalog(grow.job.name)
   const visibility = usePatchSkillVisibility(grow.statsJob)
   const result = viewResult(before, after, catalog, visibility, {

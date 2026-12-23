@@ -1,14 +1,13 @@
 import { Select } from '@dfragon/ui'
-import type { BaseContentOption } from '#pages/clears/clear-overview'
 
-export function BaseContentSelect({
+export function ClearSelect({
   label,
   options,
   value,
   onChange
 }: {
   label: string
-  options: readonly BaseContentOption[]
+  options: readonly { id: string; label: string }[]
   value: string
   onChange: (id: string) => void
 }): React.JSX.Element {

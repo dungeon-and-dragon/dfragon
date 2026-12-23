@@ -37,11 +37,17 @@ function listNameOf({ jobId, jobGrowId }: FameRankingFilter): string {
   return `${job.name} ${grow.name} 순위`
 }
 
-export function NightmareRankingScreen(): React.JSX.Element {
+export function NightmareRankingScreen({
+  week,
+  onWeekSelect
+}: Readonly<{
+  week: string | undefined
+  onWeekSelect: (weekStart: string) => void
+}>): React.JSX.Element {
   return (
     <div className="flex flex-col">
       <NightmareRankingHeader />
-      <NightmareClearStats />
+      <NightmareClearStats week={week} onWeekSelect={onWeekSelect} />
       <RankingSections />
       <FunNotice />
     </div>
