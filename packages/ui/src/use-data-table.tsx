@@ -1,5 +1,6 @@
 import {
   getCoreRowModel,
+  getExpandedRowModel,
   getFilteredRowModel,
   getSortedRowModel,
   useReactTable,
@@ -7,7 +8,9 @@ import {
   type ColumnDef,
   type ColumnFiltersState,
   type ColumnPinningState,
+  type ExpandedState,
   type FilterFn,
+  type RowSelectionState,
   type SortingState,
   type Updater
 } from '@tanstack/react-table'
@@ -36,6 +39,28 @@ export type TableColumnVisibility = Readonly<Record<string, boolean>>
 
 export type TableColumnFilter = { id: string; value: unknown }
 
+export type TableRowSelection = Readonly<Record<string, boolean>>
+
+export type TableExpanded = Readonly<Record<string, boolean>>
+
+export interface TableRowState {
+  id: string
+  selected: boolean
+  canSelect: boolean
+  expanded: boolean
+  canExpand: boolean
+  toggleSelected: (selected?: boolean) => void
+  toggleExpanded: (expanded?: boolean) => void
+}
+
+export interface TableHeaderState {
+  totalRowCount: number
+  filteredRowCount: number
+  isAllFilteredRowsSelected: boolean
+  isSomeFilteredRowsSelected: boolean
+  toggleAllFilteredRowsSelected: (selected?: boolean) => void
+}
+
 export interface TableColumnState {
   id: string
   visible: boolean
@@ -61,8 +86,8 @@ export interface TableColumnState {
 export interface TableColumn<T> {
   id: string
   col?: ReactNode
-  header?: ReactNode | ((column: TableColumnState) => ReactNode)
-  cell?: (data: T, index: number, column: TableColumnState) => ReactNode
+  header?: ReactNode | ((column: TableColumnState, header: TableHeaderState) => ReactNode)
+  cell?: (data: T, index: number, column: TableColumnState, row: TableRowState) => ReactNode
   compare?: (a: T, b: T) => number
   sortValue?: (row: T) => TableSortValue
   filterValue?: (row: T) => unknown
@@ -100,10 +125,18 @@ export interface DataTableOptions<T> {
   columnVisibility?: TableColumnVisibility
   defaultColumnVisibility?: TableColumnVisibility
   onColumnVisibilityChange?: (visibility: Record<string, boolean>) => void
+  enableRowSelection?: boolean | ((row: T) => boolean)
+  rowSelection?: TableRowSelection
+  defaultRowSelection?: TableRowSelection
+  onRowSelectionChange?: (selection: Record<string, boolean>) => void
+  enableExpanding?: boolean | ((row: T) => boolean)
+  singleExpand?: boolean
+  expanded?: TableExpanded
+  defaultExpanded?: TableExpanded
+  onExpandedChange?: (expanded: Record<string, boolean>) => void
 }
 
-export interface DataTableRow<T> {
-  id: string
+export interface DataTableRow<T> extends TableRowState {
   original: T
   cells: ReactNode[] | null
 }
@@ -145,6 +178,23 @@ export interface DataTableResult<T = unknown> {
       | ((current: Record<string, boolean>) => TableColumnVisibility)
   ) => void
   toggleColumnVisibility: (id: string, visible?: boolean) => void
+  rowSelection: Record<string, boolean>
+  setRowSelection: (
+    selection: TableRowSelection | ((current: Record<string, boolean>) => TableRowSelection)
+  ) => void
+  selectedRows: readonly DataTableRow<T>[]
+  hiddenSelectedCount: number
+  isAllFilteredRowsSelected: boolean
+  isSomeFilteredRowsSelected: boolean
+  toggleRowSelected: (id: string, selected?: boolean) => void
+  toggleAllFilteredRowsSelected: (selected?: boolean) => void
+  clearRowSelection: () => void
+  expanded: Record<string, boolean>
+  setExpanded: (
+    expanded: TableExpanded | ((current: Record<string, boolean>) => TableExpanded)
+  ) => void
+  toggleRowExpanded: (id: string, expanded?: boolean) => void
+  clearExpanded: () => void
   totalWidth: number | undefined
   reset: () => void
 }
@@ -200,6 +250,29 @@ function normalizeVisibility(visibility?: TableColumnVisibility): Record<string,
   }
 
   return { ...visibility }
+}
+
+function normalizeBooleanMap(
+  map?: Readonly<Record<string, boolean>>,
+  single = false
+): Record<string, boolean> {
+  if (map === undefined) {
+    return {}
+  }
+
+  const normalized: Record<string, boolean> = {}
+
+  for (const [id, enabled] of Object.entries(map)) {
+    if (enabled === true) {
+      normalized[id] = true
+
+      if (single) {
+        return normalized
+      }
+    }
+  }
+
+  return normalized
 }
 
 function resolveActiveSorting(
@@ -453,12 +526,13 @@ function pinStyleOf(
 
 function resolveHeader<T>(
   definition: TableColumn<T> | undefined,
-  state: TableColumnState
+  state: TableColumnState,
+  headerState: TableHeaderState
 ): ReactNode {
   const header = definition?.header
 
   if (typeof header === 'function') {
-    return withPinnedAttributes(header(state), state)
+    return withPinnedAttributes(header(state, headerState), state)
   }
 
   return withPinnedAttributes(header, state)
@@ -468,9 +542,10 @@ function resolveCell<T>(
   definition: TableColumn<T> | undefined,
   data: T,
   index: number,
-  state: TableColumnState
+  state: TableColumnState,
+  rowState: TableRowState
 ): ReactNode {
-  const cell = definition?.cell?.(data, index, state)
+  const cell = definition?.cell?.(data, index, state, rowState)
 
   return withPinnedAttributes(cell, state)
 }
@@ -517,7 +592,16 @@ export function useDataTable<T>({
   onColumnPinningChange,
   columnVisibility: controlledVisibility,
   defaultColumnVisibility,
-  onColumnVisibilityChange
+  onColumnVisibilityChange,
+  enableRowSelection = false,
+  rowSelection: controlledRowSelection,
+  defaultRowSelection,
+  onRowSelectionChange,
+  enableExpanding = false,
+  singleExpand = false,
+  expanded: controlledExpanded,
+  defaultExpanded,
+  onExpandedChange
 }: DataTableOptions<T>): DataTableResult<T> {
   const [uncontrolledSorting, setUncontrolledSorting] = useState<TableSort[]>(() =>
     normalizeSorting(defaultSorting)
@@ -532,11 +616,19 @@ export function useDataTable<T>({
   const [uncontrolledVisibility, setUncontrolledVisibility] = useState<Record<string, boolean>>(
     () => normalizeVisibility(defaultColumnVisibility)
   )
+  const [uncontrolledRowSelection, setUncontrolledRowSelection] = useState<Record<string, boolean>>(
+    () => normalizeBooleanMap(defaultRowSelection)
+  )
+  const [uncontrolledExpanded, setUncontrolledExpanded] = useState<Record<string, boolean>>(() =>
+    normalizeBooleanMap(defaultExpanded, singleExpand)
+  )
   const sortingRef = useRef(uncontrolledSorting)
   const globalFilterRef = useRef(uncontrolledGlobalFilter)
   const columnFiltersRef = useRef(uncontrolledColumnFilters)
   const pinningRef = useRef(uncontrolledPinning)
   const visibilityRef = useRef(uncontrolledVisibility)
+  const rowSelectionRef = useRef(uncontrolledRowSelection)
+  const expandedRef = useRef(uncontrolledExpanded)
 
   const activeColumns = columns.filter(
     (column): column is TableColumn<T> => column != null && column !== false
@@ -568,6 +660,14 @@ export function useDataTable<T>({
     controlledVisibility !== undefined
       ? normalizeVisibility(controlledVisibility)
       : uncontrolledVisibility
+  const rawRowSelection =
+    controlledRowSelection !== undefined
+      ? normalizeBooleanMap(controlledRowSelection)
+      : uncontrolledRowSelection
+  const rawExpanded =
+    controlledExpanded !== undefined
+      ? normalizeBooleanMap(controlledExpanded, singleExpand)
+      : normalizeBooleanMap(uncontrolledExpanded, singleExpand)
 
   const resolvedPinning = effectivePinning(rawPinning, columnsById)
   const resolvedVisibility = effectiveVisibility(rawVisibility, columnsById)
@@ -607,11 +707,20 @@ export function useDataTable<T>({
     visibilityRef.current = resolvedVisibility
   }
 
+  if (controlledRowSelection !== undefined) {
+    rowSelectionRef.current = rawRowSelection
+  }
+
+  if (controlledExpanded !== undefined) {
+    expandedRef.current = rawExpanded
+  }
+
   // data 참조가 같아도 getRowId나 각 열의 sortValue, compare 클로저 변경이 즉시 정렬에 반영되도록 새 배열을 넘긴다.
   const tableData = [...data]
   const coreRowModel = getCoreRowModel<T>()
   const filteredRowModel = getFilteredRowModel<T>()
   const sortedRowModel = getSortedRowModel<T>()
+  const expandedRowModel = getExpandedRowModel<T>()
 
   const resolvedGlobalFilterFn: FilterFn<T> = (row, columnId, value) => {
     const query = String(value)
@@ -706,6 +815,41 @@ export function useDataTable<T>({
     onColumnVisibilityChange?.(next)
   }
 
+  function handleRowSelectionChange(updater: Updater<RowSelectionState>) {
+    const base = controlledRowSelection !== undefined ? rawRowSelection : rowSelectionRef.current
+    const applied = applyUpdater(updater, base)
+    const next = normalizeBooleanMap(applied)
+
+    if (controlledRowSelection === undefined) {
+      rowSelectionRef.current = next
+      setUncontrolledRowSelection(next)
+    }
+
+    onRowSelectionChange?.(next)
+  }
+
+  function handleExpandedChange(updater: Updater<ExpandedState>) {
+    const base = controlledExpanded !== undefined ? rawExpanded : expandedRef.current
+    const applied = applyUpdater(updater, base)
+    const next = typeof applied === 'boolean' ? {} : normalizeBooleanMap(applied, singleExpand)
+
+    if (controlledExpanded === undefined) {
+      expandedRef.current = next
+      setUncontrolledExpanded(next)
+    }
+
+    onExpandedChange?.(next)
+  }
+
+  const canSelectRowOption =
+    typeof enableRowSelection === 'function'
+      ? (row: { original: T }) => enableRowSelection(row.original)
+      : enableRowSelection === true
+  const canExpandRowOption =
+    typeof enableExpanding === 'function'
+      ? (row: { original: T }) => enableExpanding(row.original)
+      : () => enableExpanding === true
+
   const table = useReactTable({
     data: tableData,
     columns: definitions,
@@ -715,11 +859,17 @@ export function useDataTable<T>({
       globalFilter: trimmedGlobalFilter,
       columnFilters: effectiveColumnFilters,
       columnPinning: resolvedPinning,
-      columnVisibility: resolvedVisibility
+      columnVisibility: resolvedVisibility,
+      rowSelection: rawRowSelection,
+      expanded: rawExpanded
     },
     enableMultiSort: true,
     enableSortingRemoval: true,
+    enableRowSelection: canSelectRowOption,
+    enableExpanding: enableExpanding !== false,
+    getRowCanExpand: canExpandRowOption,
     autoResetPageIndex: false,
+    autoResetExpanded: false,
     globalFilterFn: resolvedGlobalFilterFn,
     getColumnCanGlobalFilter: (column) => {
       if (globalFilterFn !== undefined) {
@@ -735,9 +885,12 @@ export function useDataTable<T>({
     onColumnFiltersChange: handleColumnFiltersChange,
     onColumnPinningChange: handlePinningChange,
     onColumnVisibilityChange: handleVisibilityChange,
+    onRowSelectionChange: handleRowSelectionChange,
+    onExpandedChange: handleExpandedChange,
     getCoreRowModel: coreRowModel,
     getFilteredRowModel: filteredRowModel,
-    getSortedRowModel: sortedRowModel
+    getSortedRowModel: sortedRowModel,
+    getExpandedRowModel: expandedRowModel
   })
 
   function toggleSort(id: string, multi?: boolean) {
@@ -813,6 +966,100 @@ export function useDataTable<T>({
     column.toggleVisibility(visible)
   }
 
+  const coreSelectableRows = table.getCoreRowModel().flatRows.filter((row) => row.getCanSelect())
+  const filteredSelectableRows = table
+    .getFilteredRowModel()
+    .flatRows.filter((row) => row.getCanSelect())
+  const filteredSelectableIds = new Set(filteredSelectableRows.map((row) => row.id))
+  const selectedFilteredCount = filteredSelectableRows.filter(
+    (row) => rawRowSelection[row.id] === true
+  ).length
+  const isAllFilteredRowsSelected =
+    filteredSelectableRows.length > 0 && selectedFilteredCount === filteredSelectableRows.length
+  const isSomeFilteredRowsSelected =
+    selectedFilteredCount > 0 && selectedFilteredCount < filteredSelectableRows.length
+  const hiddenSelectedCount = coreSelectableRows.filter(
+    (row) => rawRowSelection[row.id] === true && !filteredSelectableIds.has(row.id)
+  ).length
+
+  function toggleRowSelected(id: string, selected?: boolean) {
+    const row = table.getCoreRowModel().rowsById[id]
+
+    if (row === undefined || !row.getCanSelect()) {
+      return
+    }
+
+    handleRowSelectionChange((current) => {
+      const normalized = normalizeBooleanMap(current)
+      const nextSelected = selected ?? normalized[id] !== true
+      const next = { ...normalized }
+
+      if (nextSelected) {
+        next[id] = true
+      } else {
+        delete next[id]
+      }
+
+      return next
+    })
+  }
+
+  function toggleAllFilteredRowsSelected(selected?: boolean) {
+    handleRowSelectionChange((current) => {
+      const next = normalizeBooleanMap(current)
+      const allSelectedNow =
+        filteredSelectableRows.length > 0 &&
+        filteredSelectableRows.every((row) => next[row.id] === true)
+      const nextSelected = selected ?? !allSelectedNow
+
+      for (const row of filteredSelectableRows) {
+        if (nextSelected) {
+          next[row.id] = true
+        } else {
+          delete next[row.id]
+        }
+      }
+
+      return next
+    })
+  }
+
+  function clearRowSelection() {
+    handleRowSelectionChange({})
+  }
+
+  function toggleRowExpanded(id: string, expanded?: boolean) {
+    const row = table.getCoreRowModel().rowsById[id]
+
+    if (row === undefined || !row.getCanExpand()) {
+      return
+    }
+
+    handleExpandedChange((current) => {
+      const currentMap =
+        typeof current === 'boolean' ? {} : normalizeBooleanMap(current, singleExpand)
+      const nextExpanded = expanded ?? currentMap[id] !== true
+
+      if (nextExpanded && singleExpand) {
+        return { [id]: true }
+      }
+
+      const next = { ...currentMap }
+
+      if (nextExpanded) {
+        next[id] = true
+      } else {
+        delete next[id]
+      }
+
+      return next
+    })
+  }
+
+  function clearExpanded() {
+    handleExpandedChange({})
+  }
+
   function reset() {
     if (sort === undefined && controlledSorting === undefined) {
       const initialSorting = normalizeSorting(defaultSorting)
@@ -841,6 +1088,18 @@ export function useDataTable<T>({
       const initialVisibility = normalizeVisibility(defaultColumnVisibility)
       visibilityRef.current = initialVisibility
       setUncontrolledVisibility(initialVisibility)
+    }
+
+    if (controlledRowSelection === undefined) {
+      const initialSelection = normalizeBooleanMap(defaultRowSelection)
+      rowSelectionRef.current = initialSelection
+      setUncontrolledRowSelection(initialSelection)
+    }
+
+    if (controlledExpanded === undefined) {
+      const initialExpanded = normalizeBooleanMap(defaultExpanded, singleExpand)
+      expandedRef.current = initialExpanded
+      setUncontrolledExpanded(initialExpanded)
     }
   }
 
@@ -923,26 +1182,52 @@ export function useDataTable<T>({
     </colgroup>
   ) : null
 
+  const totalRowCount = data.length
+  const filteredRowCount = table.getFilteredRowModel().rows.length
+  const hasActiveFilters =
+    (hasGlobalTarget && trimmedGlobalFilter.length > 0) || effectiveColumnFilters.length > 0
+  const headerState: TableHeaderState = {
+    totalRowCount,
+    filteredRowCount,
+    isAllFilteredRowsSelected,
+    isSomeFilteredRowsSelected,
+    toggleAllFilteredRowsSelected
+  }
+
   const header = (
     <tr>
       {visibleColumns.map((state) => (
-        <Fragment key={state.id}>{resolveHeader(columnsById.get(state.id), state)}</Fragment>
+        <Fragment key={state.id}>
+          {resolveHeader(columnsById.get(state.id), state, headerState)}
+        </Fragment>
       ))}
     </tr>
   )
 
   const hasCells = activeColumns.some((column) => column.cell !== undefined)
   const rows: DataTableRow<T>[] = table.getRowModel().rows.map((row, index) => {
+    const canSelect = row.getCanSelect()
+    const canExpand = row.getCanExpand()
+    const rowState: TableRowState = {
+      id: row.id,
+      selected: canSelect && rawRowSelection[row.id] === true,
+      canSelect,
+      expanded: canExpand && rawExpanded[row.id] === true,
+      canExpand,
+      toggleSelected: (selected?: boolean) => toggleRowSelected(row.id, selected),
+      toggleExpanded: (expanded?: boolean) => toggleRowExpanded(row.id, expanded)
+    }
     const cells = hasCells
       ? visibleColumns.map((state) => (
           <Fragment key={state.id}>
-            {resolveCell(columnsById.get(state.id), row.original, index, state)}
+            {resolveCell(columnsById.get(state.id), row.original, index, state, rowState)}
           </Fragment>
         ))
       : null
 
-    return { id: row.id, original: row.original, cells }
+    return { ...rowState, original: row.original, cells }
   })
+  const selectedRows = rows.filter((row) => row.selected)
 
   function getColumn(id: string): TableColumnState | undefined {
     return columnStatesById.get(id)
@@ -1006,10 +1291,40 @@ export function useDataTable<T>({
     handleColumnFiltersChange(updater)
   }
 
-  const totalRowCount = data.length
-  const filteredRowCount = table.getFilteredRowModel().rows.length
-  const hasActiveFilters =
-    (hasGlobalTarget && trimmedGlobalFilter.length > 0) || effectiveColumnFilters.length > 0
+  function setRowSelection(
+    next: TableRowSelection | ((current: Record<string, boolean>) => TableRowSelection)
+  ) {
+    function updater(current: RowSelectionState): RowSelectionState {
+      if (typeof next === 'function') {
+        const currentSelection = normalizeBooleanMap(current)
+        const updatedSelection = next(currentSelection)
+
+        return normalizeBooleanMap(updatedSelection)
+      }
+
+      return normalizeBooleanMap(next)
+    }
+
+    handleRowSelectionChange(updater)
+  }
+
+  function setExpanded(
+    next: TableExpanded | ((current: Record<string, boolean>) => TableExpanded)
+  ) {
+    function updater(current: ExpandedState): ExpandedState {
+      if (typeof next === 'function') {
+        const currentExpanded =
+          typeof current === 'boolean' ? {} : normalizeBooleanMap(current, singleExpand)
+        const updatedExpanded = next(currentExpanded)
+
+        return normalizeBooleanMap(updatedExpanded, singleExpand)
+      }
+
+      return normalizeBooleanMap(next, singleExpand)
+    }
+
+    handleExpandedChange(updater)
+  }
 
   return {
     colgroup,
@@ -1038,6 +1353,19 @@ export function useDataTable<T>({
     columnVisibility: resolvedVisibility,
     setColumnVisibility,
     toggleColumnVisibility,
+    rowSelection: rawRowSelection,
+    setRowSelection,
+    selectedRows,
+    hiddenSelectedCount,
+    isAllFilteredRowsSelected,
+    isSomeFilteredRowsSelected,
+    toggleRowSelected,
+    toggleAllFilteredRowsSelected,
+    clearRowSelection,
+    expanded: rawExpanded,
+    setExpanded,
+    toggleRowExpanded,
+    clearExpanded,
     totalWidth,
     reset
   }

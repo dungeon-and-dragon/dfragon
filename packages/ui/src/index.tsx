@@ -74,6 +74,10 @@ export type {
   TableColumnPinning,
   TableColumnState,
   TableColumnVisibility,
+  TableExpanded,
+  TableHeaderState,
+  TableRowSelection,
+  TableRowState,
   TableSort,
   TableSortValue
 } from './use-data-table'

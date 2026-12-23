@@ -16,11 +16,32 @@ export function AdventurePreview(): React.JSX.Element {
   const showAdventure = selected === 'all'
   const members = showAdventure ? rows : rows.filter((row) => row.adventureName === selected)
 
-  function toggleVisibility({ characterId }: AdventureRosterRow): void {
+  function toggleVisibility({ serverId, characterId, adventureId }: AdventureRosterRow): void {
     setRows((current) =>
       current.map((row) =>
-        row.characterId === characterId ? { ...row, visible: !row.visible } : row
+        row.adventureName === adventureId &&
+        row.serverId === serverId &&
+        row.characterId === characterId
+          ? { ...row, visible: !row.visible }
+          : row
       )
+    )
+  }
+
+  function changeVisibilityBatch(targets: readonly AdventureRosterRow[], visible: boolean): void {
+    const keys = new Set(
+      targets.map((row) => `${row.adventureId}/${row.serverId}/${row.characterId}`)
+    )
+    setRows((current) =>
+      current.map((row) => {
+        const key = `${row.adventureName}/${row.serverId}/${row.characterId}`
+
+        if (keys.has(key)) {
+          return { ...row, visible }
+        }
+
+        return row
+      })
     )
   }
 
@@ -57,6 +78,7 @@ export function AdventurePreview(): React.JSX.Element {
           rows={members.map(toRosterRow)}
           columns={SAMPLE_COLUMNS}
           onToggleVisibility={toggleVisibility}
+          onChangeVisibility={changeVisibilityBatch}
           showAdventure={showAdventure}
           portrait={PreviewPortrait}
         />

@@ -7,6 +7,8 @@ import {
   type DataTableResult,
   type TableColumnFilter,
   type TableColumnPinning,
+  type TableExpanded,
+  type TableRowSelection,
   type TableSort
 } from '../src/index'
 
@@ -809,4 +811,177 @@ it('필터할 수 없는 열과 false 값, 전역 검색 대상 없는 열을 �
   await act(async () => holder.current?.setColumnFilter('active', false))
   expect(holder.current?.hasActiveFilters).toBe(true)
   expect(holder.current?.rows.map((row) => row.id)).toEqual(['b'])
+})
+
+it('행 선택과 펼침이 정렬과 필터를 거쳐도 같은 행 ID에 유지되고 전체 선택은 필터된 행에만 적용된다', async () => {
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+
+  function InteractiveTable({
+    rows = MULTI_SORT_ROWS,
+    singleExpand = false
+  }: {
+    rows?: readonly CharacterRow[]
+    singleExpand?: boolean
+  }) {
+    const table = useDataTable<CharacterRow>({
+      data: rows,
+      getRowId: (row) => row.id,
+      enableRowSelection: true,
+      enableExpanding: true,
+      singleExpand,
+      multiSort: true,
+      columns: [
+        {
+          id: 'name',
+          size: 140,
+          header: <th scope="col">캐릭터</th>,
+          cell: (row) => <th scope="row">{row.name}</th>
+        },
+        {
+          id: 'role',
+          size: 80,
+          filterValue: (row) => row.role,
+          header: <th scope="col">역할</th>,
+          cell: (row) => <td>{row.role}</td>
+        },
+        {
+          id: 'fame',
+          size: 100,
+          sortValue: (row) => row.fame,
+          header: <th scope="col">명성</th>,
+          cell: (row) => <td>{row.fame != null && !Number.isNaN(row.fame) ? row.fame : '—'}</td>
+        }
+      ]
+    })
+    holder.current = table
+
+    return (
+      <DataTable
+        table={table}
+        fixed
+        renderDetail={(row) => <div data-detail-id={row.id}>{row.original.name} 상세</div>}
+      />
+    )
+  }
+
+  await render(<InteractiveTable />)
+  await act(async () => {
+    holder.current?.toggleRowSelected('c2', true)
+    holder.current?.toggleRowExpanded('c2', true)
+  })
+  expect(holder.current?.selectedRows.map((row) => row.id)).toEqual(['c2'])
+  expect(holder.current?.hiddenSelectedCount).toBe(0)
+  expect(container.querySelector('tr[aria-selected="true"]')?.textContent).toContain('캐릭터2')
+  expect(container.querySelector('[data-detail-id="c2"]')?.textContent).toBe('캐릭터2 상세')
+
+  await act(async () => holder.current?.toggleSort('fame', false))
+  expect(holder.current?.selectedRows.map((row) => row.id)).toEqual(['c2'])
+  expect(container.querySelector('tr[aria-selected="true"]')?.textContent).toContain('캐릭터2')
+  expect(container.querySelector('[data-detail-id="c2"]')?.textContent).toBe('캐릭터2 상세')
+
+  await act(async () => holder.current?.setColumnFilter('role', '딜러'))
+  expect(holder.current?.selectedRows).toEqual([])
+  expect(holder.current?.hiddenSelectedCount).toBe(1)
+  expect(holder.current?.isAllFilteredRowsSelected).toBe(false)
+  expect(holder.current?.isSomeFilteredRowsSelected).toBe(false)
+
+  await act(async () => holder.current?.toggleAllFilteredRowsSelected(true))
+  expect(holder.current?.isAllFilteredRowsSelected).toBe(true)
+  expect(holder.current?.selectedRows.map((row) => row.id)).toEqual(['c1', 'c3', 'c4', 'c7'])
+  expect(holder.current?.hiddenSelectedCount).toBe(1)
+
+  await act(async () => holder.current?.toggleAllFilteredRowsSelected(false))
+  expect(holder.current?.selectedRows).toEqual([])
+  expect(holder.current?.hiddenSelectedCount).toBe(1)
+
+  await render(<InteractiveTable rows={MULTI_SORT_ROWS.filter((row) => row.id !== 'c2')} />)
+  expect(holder.current?.hiddenSelectedCount).toBe(0)
+
+  await render(<InteractiveTable rows={MULTI_SORT_ROWS} singleExpand />)
+  await act(async () => {
+    holder.current?.toggleRowExpanded('c1', true)
+    holder.current?.toggleRowExpanded('c3', true)
+  })
+  expect(holder.current?.expanded).toEqual({ c3: true })
+
+  await act(async () => holder.current?.reset())
+  expect(holder.current?.rowSelection).toEqual({})
+  expect(holder.current?.expanded).toEqual({})
+})
+
+it('선택과 펼침의 제어 모드는 콜백으로 상태를 위임한다', async () => {
+  const onRowSelectionChange = vi.fn<(next: TableRowSelection) => void>()
+  const onExpandedChange = vi.fn<(next: TableExpanded) => void>()
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+
+  function ControlledTable() {
+    const table = useDataTable<CharacterRow>({
+      data: MULTI_SORT_ROWS.slice(0, 2),
+      getRowId: (row) => row.id,
+      enableRowSelection: true,
+      enableExpanding: true,
+      singleExpand: true,
+      rowSelection: { c1: true },
+      onRowSelectionChange,
+      expanded: { c1: true, c2: true },
+      onExpandedChange,
+      columns: [
+        { id: 'name', header: <th scope="col">캐릭터</th>, cell: (row) => <td>{row.name}</td> }
+      ]
+    })
+    holder.current = table
+
+    return <DataTable table={table} />
+  }
+
+  await render(<ControlledTable />)
+  expect(holder.current?.expanded).toEqual({ c1: true })
+
+  await act(async () => {
+    holder.current?.toggleRowSelected('c2', true)
+    holder.current?.toggleRowExpanded('c2', true)
+  })
+  expect(onRowSelectionChange).toHaveBeenCalledWith({ c1: true, c2: true })
+  expect(onExpandedChange).toHaveBeenCalledWith({ c2: true })
+  expect(holder.current?.rowSelection).toEqual({ c1: true })
+  expect(holder.current?.expanded).toEqual({ c1: true })
+})
+
+it('선택과 펼침의 비제어 모드는 reset으로 초기값을 복원하고 비활성 행을 선택에서 제외한다', async () => {
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+
+  function DefaultTable({ allowC1 }: { allowC1: boolean }) {
+    const table = useDataTable<CharacterRow>({
+      data: MULTI_SORT_ROWS.slice(0, 2),
+      getRowId: (row) => row.id,
+      enableRowSelection: (row) => allowC1 || row.id !== 'c1',
+      enableExpanding: (row) => allowC1 || row.id !== 'c1',
+      defaultRowSelection: { c1: true },
+      defaultExpanded: { c1: true },
+      columns: [
+        { id: 'name', header: <th scope="col">캐릭터</th>, cell: (row) => <td>{row.name}</td> }
+      ]
+    })
+    holder.current = table
+
+    return <DataTable table={table} />
+  }
+
+  await render(<DefaultTable allowC1 />)
+  expect(holder.current?.selectedRows.map((row) => row.id)).toEqual(['c1'])
+  expect(holder.current?.rows[0]?.expanded).toBe(true)
+
+  await render(<DefaultTable allowC1={false} />)
+  expect(holder.current?.selectedRows).toEqual([])
+  expect(holder.current?.rows[0]?.selected).toBe(false)
+  expect(holder.current?.rows[0]?.expanded).toBe(false)
+
+  await render(<DefaultTable allowC1 />)
+  await act(async () => {
+    holder.current?.toggleRowSelected('c2', true)
+    holder.current?.toggleRowExpanded('c2', true)
+  })
+  await act(async () => holder.current?.reset())
+  expect(holder.current?.rowSelection).toEqual({ c1: true })
+  expect(holder.current?.expanded).toEqual({ c1: true })
 })

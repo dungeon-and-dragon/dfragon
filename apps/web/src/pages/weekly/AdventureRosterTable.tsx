@@ -1,9 +1,14 @@
 import {
   Button,
+  Checkbox,
   CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   DataTable,
   IconButton,
   PinIcon,
+  StatusChip,
+  type DataTableRow,
   type TableColumnState,
   type TableSort,
   useDataTable
@@ -51,11 +56,24 @@ export const ROSTER_WIDE_ONLY = '@max-[980px]/adventure:hidden'
 export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
 export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[52px]'
 
+function clearStatusLabel(available: boolean, cleared: boolean): string {
+  if (!available) {
+    return '조회되지 않음'
+  }
+
+  if (cleared) {
+    return '완료'
+  }
+
+  return '미완료'
+}
+
 export function AdventureRosterTable({
   rows,
   columns,
   columnsByAdventure,
   onToggleVisibility,
+  onChangeVisibility,
   showAdventure = false,
   disabled = false,
   portrait,
@@ -67,6 +85,7 @@ export function AdventureRosterTable({
   columns: readonly RosterColumn[]
   columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   onToggleVisibility: (character: AdventureRosterRow) => void
+  onChangeVisibility?: (characters: readonly AdventureRosterRow[], visible: boolean) => void
   showAdventure?: boolean
   disabled?: boolean
   portrait?: (row: AdventureRosterRow) => ReactNode
@@ -83,17 +102,23 @@ export function AdventureRosterTable({
     return `${row.adventureId}/${characterKey(row)}`
   }
 
+  const hasSelection = onChangeVisibility !== undefined
+  const defaultPinnedLeft = hasSelection ? ['select', 'character'] : ['character']
+  const compactSelectWidth = hasSelection ? 40 : 0
   const compactCharacterWidth = 168
   const compactClearWidth = 60
   const compactVisibilityWidth = 52
   const tableStyle = {
+    '--roster-select-width': `${compactSelectWidth}px`,
     '--roster-clear-width': `${compactClearWidth}px`,
-    '--roster-min-width': `${compactCharacterWidth + compactVisibilityWidth + columns.length * compactClearWidth}px`
+    '--roster-min-width': `${compactSelectWidth + compactCharacterWidth + compactVisibilityWidth + columns.length * compactClearWidth}px`
   } as CSSProperties
   const table = useDataTable<AdventureRosterRow>({
     data: rows,
     getRowId,
     multiSort: true,
+    enableRowSelection: hasSelection,
+    enableExpanding: true,
     defaultSorting: [],
     sorting,
     onSortingChange,
@@ -101,32 +126,106 @@ export function AdventureRosterTable({
     globalFilterFn: (row, query) => matchesRosterSearch(row.characterName, query),
     columnFilters: toRosterColumnFilters(activeFilter),
     columnVisibility: { job: false, role: false, clears: false },
-    defaultColumnPinning: { left: ['character'] },
+    defaultColumnPinning: { left: defaultPinnedLeft },
     columns: [
+      hasSelection && {
+        id: 'select',
+        enableSorting: false,
+        enableHiding: false,
+        col: <col className="w-[40px]" />,
+        header: (_column, header) => {
+          function handleToggleAll(checked: boolean): void {
+            header.toggleAllFilteredRowsSelected(checked)
+          }
+
+          return (
+            <th scope="col" className="px-0 text-center">
+              <Checkbox
+                aria-label="전체 선택"
+                checked={header.isAllFilteredRowsSelected}
+                indeterminate={
+                  !header.isAllFilteredRowsSelected && header.isSomeFilteredRowsSelected
+                }
+                disabled={disabled || header.filteredRowCount === 0}
+                onCheckedChange={handleToggleAll}
+              />
+            </th>
+          )
+        },
+        cell: (row, _index, _column, rowState) => {
+          function handleToggleSelected(checked: boolean): void {
+            rowState.toggleSelected(checked)
+          }
+
+          return (
+            <td className="px-0 text-center">
+              <Checkbox
+                aria-label={`${row.characterName} 선택`}
+                checked={rowState.selected}
+                disabled={disabled}
+                onCheckedChange={handleToggleSelected}
+              />
+            </td>
+          )
+        }
+      },
       {
         id: 'character',
         col: <col className="@max-[980px]/adventure:w-[168px]" />,
-        header: (column) => <CharacterPinHeader column={column} className="max-sm:pl-3" />,
-        cell: (row) => (
-          <td className="py-0 max-sm:pl-3 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
-            <CharacterCell
-              character={row}
-              hideServer
-              linkName={portrait === undefined}
-              stackOnCompact
-              narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
-              portrait={portrait?.(row)}
-              narrowStats={
-                <>
-                  <NarrowStats fame={row.fame} score={row.score} />
-                  {showAdventure && (
-                    <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
-                  )}
-                </>
-              }
-            />
-          </td>
-        )
+        header: (column) => {
+          function handleTogglePin(): void {
+            toggleCharacterPin(column.pinned === 'left')
+          }
+
+          return <CharacterPinHeader column={column} onTogglePin={handleTogglePin} />
+        },
+        cell: (row, _index, column, rowState) => {
+          const pinStyle =
+            column.pinned === 'left' ? { left: 'var(--roster-select-width)' } : undefined
+
+          function handleToggleExpand(): void {
+            rowState.toggleExpanded()
+          }
+
+          return (
+            <td
+              className="py-0 pl-1 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1"
+              style={pinStyle}
+            >
+              <div className="flex min-w-0 items-center gap-1">
+                <IconButton
+                  size="sm"
+                  type="button"
+                  aria-label={`${row.characterName} 클리어 상세`}
+                  aria-expanded={rowState.expanded}
+                  icon={rowState.expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                  onClick={handleToggleExpand}
+                />
+                <div className="min-w-0 flex-1">
+                  <CharacterCell
+                    character={row}
+                    hideServer
+                    linkName={portrait === undefined}
+                    stackOnCompact
+                    narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
+                    portrait={portrait?.(row)}
+                    narrowStats={
+                      <>
+                        <NarrowStats fame={row.fame} score={row.score} />
+                        {showAdventure && (
+                          <AdventureRosterLabel
+                            name={row.adventureName}
+                            color={row.adventureColor}
+                          />
+                        )}
+                      </>
+                    }
+                  />
+                </div>
+              </div>
+            </td>
+          )
+        }
       },
       showAdventure && {
         id: 'adventure',
@@ -264,6 +363,16 @@ export function AdventureRosterTable({
     ]
   })
 
+  function toggleCharacterPin(pinned: boolean): void {
+    if (pinned) {
+      table.setColumnPinning({ left: [], right: [] })
+
+      return
+    }
+
+    table.setColumnPinning({ left: defaultPinnedLeft, right: [] })
+  }
+
   function handleClearSorting(): void {
     table.clearSorting()
   }
@@ -272,6 +381,58 @@ export function AdventureRosterTable({
     setLocalFilter(EMPTY_ROSTER_FILTER)
     table.reset()
   }
+
+  function handleBulkPublish(): void {
+    const targets = table.selectedRows.map((row) => row.original)
+    onChangeVisibility?.(targets, true)
+  }
+
+  function handleBulkHide(): void {
+    const targets = table.selectedRows.map((row) => row.original)
+    onChangeVisibility?.(targets, false)
+  }
+
+  function handleClearSelection(): void {
+    table.clearRowSelection()
+  }
+
+  function renderClearDetails(row: DataTableRow<AdventureRosterRow>): ReactNode {
+    const rowColumns = columnsByAdventure?.get(row.original.adventureId) ?? columns
+
+    return (
+      <div className="sticky left-0 w-[min(100cqi,100%)] whitespace-normal bg-surface px-4 py-2 md:px-3">
+        {rowColumns.length === 0 ? (
+          <span className="text-xs text-fg-muted">주간 현황이 조회되지 않았습니다.</span>
+        ) : (
+          <dl
+            aria-label={`${row.original.characterName} 클리어 상세`}
+            className="m-0 flex flex-wrap gap-x-6 gap-y-2 text-xs"
+          >
+            {rowColumns.map(({ clear }) => {
+              const available = row.original.weeklyClears !== null
+              const cleared = hasClear(row.original, clear)
+              const label = clearStatusLabel(available, cleared)
+              const tone = available && cleared ? 'success' : 'neutral'
+
+              return (
+                <div key={clearKey(clear)} className="flex items-center gap-2">
+                  <dt className="text-fg-muted">{clear.name}</dt>
+                  <dd className="m-0">
+                    <StatusChip tone={tone}>{label}</StatusChip>
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        )}
+      </div>
+    )
+  }
+
+  const visibleSelectedCount = table.selectedRows.length
+  const hiddenSelectedCount = table.hiddenSelectedCount
+  const showSelectionBar =
+    onChangeVisibility !== undefined && (visibleSelectedCount > 0 || hiddenSelectedCount > 0)
 
   return (
     <>
@@ -294,6 +455,41 @@ export function AdventureRosterTable({
           </Button>
         </div>
       )}
+      {showSelectionBar && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 md:px-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {visibleSelectedCount > 0 ? (
+              <>
+                <span className="num text-xs font-semibold">{visibleSelectedCount}명 선택</span>
+                {hiddenSelectedCount > 0 && (
+                  <span className="text-xs text-fg-subtle">
+                    (필터로 숨긴 {hiddenSelectedCount}명 미포함)
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="num text-xs text-fg-subtle">
+                필터로 숨긴 선택 {hiddenSelectedCount}명 (변경 대상 0명)
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {visibleSelectedCount > 0 && (
+              <>
+                <Button size="sm" disabled={disabled} onClick={handleBulkPublish}>
+                  선택 공개
+                </Button>
+                <Button size="sm" disabled={disabled} onClick={handleBulkHide}>
+                  선택 숨김
+                </Button>
+              </>
+            )}
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={handleClearSelection}>
+              선택 해제
+            </Button>
+          </div>
+        </div>
+      )}
       <div
         className="table-scroll @container/adventure @max-[980px]/adventure:[&>table]:min-w-(--roster-min-width)"
         style={tableStyle}
@@ -301,6 +497,7 @@ export function AdventureRosterTable({
         <DataTable
           table={table}
           fixed
+          renderDetail={renderClearDetails}
           empty={
             <div className="sticky left-0 w-[min(100cqi,100%)] whitespace-normal">
               <StateMessage kind="empty">조건에 맞는 캐릭터가 없습니다.</StateMessage>
@@ -314,28 +511,25 @@ export function AdventureRosterTable({
 
 function CharacterPinHeader({
   column,
-  className = ''
+  onTogglePin
 }: {
   column: TableColumnState
-  className?: string
+  onTogglePin: () => void
 }): React.JSX.Element {
   const pinned = column.pinned === 'left'
   const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
   const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
   const pinnedAttr = column.pinned || undefined
   const edgeAttr = isEdge ? 'true' : undefined
-
-  function handlePin(): void {
-    column.pin(pinned ? false : 'left')
-  }
+  const pinStyle = pinned ? { left: 'var(--roster-select-width)' } : undefined
 
   return (
     <th
       scope="col"
-      className={className}
+      className="pl-1"
       data-pinned={pinnedAttr}
       data-pinned-edge={edgeAttr}
-      style={column.pinStyle}
+      style={pinStyle}
     >
       <div className="flex items-center justify-between gap-1">
         <span>캐릭터</span>
@@ -346,7 +540,7 @@ function CharacterPinHeader({
           title={pinLabel}
           pressed={pinned}
           icon={<PinIcon filled={pinned} />}
-          onClick={handlePin}
+          onClick={onTogglePin}
         />
       </div>
     </th>

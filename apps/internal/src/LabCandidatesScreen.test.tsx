@@ -1178,4 +1178,87 @@ describe('실험실 후보 페이지', () => {
     await waitFor(() => expect(panel().querySelector('dl')).not.toBeNull())
     expect(textsOf(panel(), 'dl > div > :last-child')).toEqual(['900,000'])
   })
+
+  it('정렬을 바꿔도 펼친 가격 이력과 편집 중인 등급, 선택 상태가 같은 항목에 유지되며 저장 전에는 쓰지 않는다', async () => {
+    const api = new FakeOpsApi()
+    api.labCandidates = [
+      labCandidate({ itemName: '나 칭호', fame: 900, unitPrice: 500 }),
+      labCandidate({ itemName: '가 칭호', fame: 700, unitPrice: 100 })
+    ]
+    api.labCandidateHistory = {
+      '가 칭호': [
+        {
+          id: 1,
+          itemName: '가 칭호',
+          itemId: 'synthetic-item',
+          unitPrice: 100,
+          checkedAt: '2026-11-10T05:00:00.000Z'
+        }
+      ]
+    }
+    await openCandidates(api)
+
+    await choose('가 칭호 등급', '종결')
+    await click(rowOf('가 칭호').querySelector<HTMLButtonElement>('button[aria-expanded]')!)
+    await waitFor(() => expect(panel().querySelector('dl')).not.toBeNull())
+
+    expect(rowOf('가 칭호').getAttribute('aria-selected')).toBe('true')
+    expect(rowOf('나 칭호').hasAttribute('aria-selected')).toBe(false)
+
+    await click(buttonIn(panel(), '이름'))
+    expect(rowNames()).toEqual(['가 칭호', '나 칭호'])
+    expect(rowOf('가 칭호').getAttribute('aria-selected')).toBe('true')
+    expect(
+      rowOf('가 칭호').querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')
+    ).toBe('true')
+    expect(rowOf('가 칭호').nextElementSibling?.querySelector('dl')?.textContent).toContain('100')
+    expect(tierOf('가 칭호')).toBe('종결')
+    expect(pendingDot('가 칭호')).not.toBeNull()
+
+    await click(buttonIn(panel(), '최저가'))
+    expect(rowNames()).toEqual(['나 칭호', '가 칭호'])
+    expect(rowOf('가 칭호').getAttribute('aria-selected')).toBe('true')
+    expect(rowOf('가 칭호').nextElementSibling?.querySelector('dl')?.textContent).toContain('100')
+    expect(pendingDot('가 칭호')).not.toBeNull()
+    expect(api.writes()).toEqual([])
+  })
+
+  it('마법부여 역할을 바꾸면 이전 역할의 펼친 가격 이력과 편집 중인 등급, 선택 상태가 넘어오지 않는다', async () => {
+    const api = new FakeOpsApi()
+    api.labCandidates = [
+      labCandidate({
+        itemName: '합성 양용 카드',
+        kind: 'ENCHANT',
+        categories: ['WEAPON'],
+        roles: ['dealer', 'buffer']
+      })
+    ]
+    api.labCandidateHistory = {
+      '합성 양용 카드': [
+        {
+          id: 1,
+          itemName: '합성 양용 카드',
+          itemId: 'synthetic-item',
+          unitPrice: 200,
+          checkedAt: '2026-11-10T05:00:00.000Z'
+        }
+      ]
+    }
+    await renderPage(api, '/lab-candidates')
+    await openTab('마법부여')
+    await waitFor(() => expect(rowNames()).toEqual(['합성 양용 카드']))
+
+    await choose('합성 양용 카드 등급', '종결')
+    await click(rowOf('합성 양용 카드').querySelector<HTMLButtonElement>('button[aria-expanded]')!)
+    await waitFor(() => expect(panel().querySelector('dl')).not.toBeNull())
+    expect(rowOf('합성 양용 카드').getAttribute('aria-selected')).toBe('true')
+
+    await choose('역할', '버퍼')
+    await waitFor(() => expect(rowNames()).toEqual(['합성 양용 카드']))
+    expect(panel().querySelector('dl')).toBeNull()
+    expect(rowOf('합성 양용 카드').hasAttribute('aria-selected')).toBe(false)
+    expect(tierOf('합성 양용 카드')).toBe('없음')
+    expect(pendingDot('합성 양용 카드')).toBeNull()
+    expect(api.writes()).toEqual([])
+  })
 })
