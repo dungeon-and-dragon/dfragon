@@ -1772,3 +1772,138 @@ it('일괄 공개 변경이 일부 모험단에서만 실패해도 남은 모험
   await act(async () => document.dispatchEvent(new Event('visibilitychange')))
   await shown('0명 선택')
 })
+
+it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 상세와 그룹 펼침 및 다른 페이지 선택 경계를 유지한다', async () => {
+  const firstAdv = { ...initialAdventure, adventureId: '31', adventureName: '모험단가' }
+  const secondAdv = { ...initialAdventure, adventureId: '32', adventureName: '모험단나' }
+  const thirdAdv = { ...initialAdventure, adventureId: '33', adventureName: '모험단다' }
+  const makeChar = (index: number) => ({
+    ...firstCharacter,
+    serverId: 'cain' as const,
+    characterId: `page-char-${index}`,
+    characterName: `페이지캐릭터${String(index).padStart(2, '0')}`,
+    fame: 100_000 - index * 100,
+    visible: true,
+    adventureName: firstAdv.adventureName
+  })
+  const firstAdvChars = Array.from({ length: 10 }, (_, idx) => makeChar(idx + 1))
+  const secondAdvChars = [
+    { ...makeChar(11), adventureName: secondAdv.adventureName, characterId: 'g2-char' }
+  ]
+  const thirdAdvChars = [
+    { ...makeChar(12), adventureName: thirdAdv.adventureName, characterId: 'g3-char' }
+  ]
+  const visibilityPosts: { adventureId: string; body: unknown }[] = []
+
+  server.use(
+    http.get(adventurePath, () =>
+      HttpResponse.json({ adventures: [firstAdv, secondAdv, thirdAdv] })
+    ),
+    http.get(`${adventurePath}/:adventureId/characters`, ({ params }) => {
+      if (params.adventureId === '31') {
+        return HttpResponse.json({
+          adventureName: firstAdv.adventureName,
+          characters: firstAdvChars
+        })
+      }
+
+      if (params.adventureId === '32') {
+        return HttpResponse.json({
+          adventureName: secondAdv.adventureName,
+          characters: secondAdvChars
+        })
+      }
+
+      return HttpResponse.json({ adventureName: thirdAdv.adventureName, characters: thirdAdvChars })
+    }),
+    http.get(`${adventurePath}/:adventureId/weekly`, () =>
+      HttpResponse.json({
+        adventureName: '모험단',
+        clearNames: storyAdventureWeekly.clearNames,
+        characters: []
+      })
+    ),
+    http.post(`${adventurePath}/:adventureId/characters`, async ({ params, request }) => {
+      visibilityPosts.push({ adventureId: String(params.adventureId), body: await request.json() })
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures?adventureId=all')
+  await shown('페이지캐릭터01')
+  expect(main().querySelectorAll('tbody tr:not([data-detail])')).toHaveLength(8)
+  expect(main().textContent).not.toContain('페이지캐릭터09')
+
+  await click('main button[aria-label="페이지캐릭터01 클리어 상세"]')
+  expect(main().querySelectorAll('tbody tr:not([data-detail])')).toHaveLength(8)
+  expect(main().querySelector('tbody tr[data-detail]')).not.toBeNull()
+
+  await click('main [aria-label="페이지캐릭터01 선택"]')
+  await clickText('main nav[aria-label="페이지"] button', '2')
+  await shown('페이지캐릭터09')
+  expect(main().querySelectorAll('tbody tr:not([data-detail])')).toHaveLength(4)
+  expect(main().textContent).toContain('다른 페이지 선택 1명 (변경 대상 0명)')
+  expect(
+    [...main().querySelectorAll('button')].find((b) => b.textContent?.trim() === '선택 숨김')
+  ).toBeUndefined()
+  expect(main().querySelector('[aria-label="전체 선택"]')?.getAttribute('aria-checked')).toBe(
+    'false'
+  )
+
+  await click('main [aria-label="전체 선택"]')
+  expect(main().textContent).toContain('4명 선택')
+  expect(main().textContent).toContain('(다른 페이지 1명 미포함)')
+  await click('main [aria-label="전체 선택"]')
+
+  await click('main [aria-label="페이지캐릭터09 선택"]')
+  expect(main().textContent).toContain('1명 선택')
+  expect(main().textContent).toContain('(다른 페이지 1명 미포함)')
+  await clickText('main button', '선택 숨김')
+  await vi.waitFor(() => expect(visibilityPosts).toHaveLength(1))
+  expect(visibilityPosts).toEqual([
+    {
+      adventureId: '31',
+      body: {
+        accountId: '1',
+        targets: [{ serverId: 'cain', characterId: 'page-char-9' }],
+        visible: false
+      }
+    }
+  ])
+
+  await clickText('main button', '모험단별 그룹')
+  expect(main().querySelectorAll('details')).toHaveLength(2)
+  expect(main().querySelector('nav[aria-label="모험단 페이지"]')?.textContent).toBe('이전12다음')
+  const secondSummary = [...main().querySelectorAll<HTMLElement>('details summary')].find((el) =>
+    el.textContent?.includes('모험단나')
+  )!
+  await act(async () => secondSummary.click())
+  expect(
+    main().querySelector('nav[aria-label="모험단 페이지"] [aria-current="page"]')?.textContent
+  ).toBe('1')
+
+  await clickText('main nav[aria-label="모험단 페이지"] button', '2')
+  expect(main().querySelectorAll('details')).toHaveLength(1)
+  expect(main().textContent).toContain('모험단다')
+
+  await click('main [role="combobox"][aria-label="페이지당 모험단 수"]')
+  const option3 = await vi.waitFor(() => {
+    const listbox = document.querySelector('[role="listbox"][aria-label="페이지당 모험단 수"]')
+    expect(listbox).not.toBeNull()
+    const item = [...listbox!.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (candidate) => candidate.textContent?.trim() === '3개씩'
+    )
+    expect(item).toBeDefined()
+
+    return item!
+  })
+  await act(async () => option3.click())
+  expect(main().querySelectorAll('details')).toHaveLength(3)
+
+  await clickText('main button', '초기화')
+  expect(main().querySelectorAll('details')).toHaveLength(2)
+  expect(
+    main().querySelector('nav[aria-label="모험단 페이지"] [aria-current="page"]')?.textContent
+  ).toBe('1')
+})

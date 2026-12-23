@@ -1912,3 +1912,26 @@ it('조건 검색 표는 캐릭터 열을 고정 및 해제하고 서버가 준 
   )
   expect(names()).toEqual(['합성낮음', '합성높음', '합성중간'])
 })
+
+it('서버가 준 행 개수를 다시 자르지 않고, 페이지 수가 줄어도 잘못된 이동을 막는다', async () => {
+  await render(async (page) => {
+    if (page === 2) {
+      return { characters: rankingOf(5).characters, pageCount: 1 }
+    }
+
+    return { characters: rankingOf(25).characters, pageCount: 2 }
+  }, LISTED)
+
+  expect(bodyRows()).toHaveLength(25)
+  expect(currentPage()).toBe('1')
+  expect(pageButton('이전').disabled).toBe(true)
+  expect(pageButton('다음').disabled).toBe(false)
+
+  await showPageOf('합성1', async () => {
+    await act(async () => pageButton('다음').click())
+  })
+  expect(currentPage()).toBe('1')
+  expect(pageButton('이전').disabled).toBe(true)
+  expect(pageButton('다음').disabled).toBe(true)
+  expect(queries()).toEqual([LISTED_QUERY, { ...LISTED_QUERY, page: '2' }])
+})
