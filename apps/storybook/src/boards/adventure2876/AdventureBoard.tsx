@@ -20,7 +20,7 @@ import { useState } from 'react'
 import { ServerBadge } from '#entities/character'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { CharacterMetric } from '#widgets/character-table'
-import { AdventureShell, DiscordLoginButton } from './AdventureShell'
+import { AdventureShell } from './AdventureShell'
 import { OwnerWeeklyTable, PublicMemberTable, SettingsMemberTable } from './AdventureTables'
 import {
   ACCOUNT_PROFILE,
@@ -70,13 +70,11 @@ function GuestView({
   guilds,
   members,
   guildsById,
-  onStartLogin,
   onToggleVisibility
 }: {
   guilds: readonly GuildConfig[]
   members: readonly BoardMember[]
   guildsById: ReadonlyMap<GuildId, GuildConfig>
-  onStartLogin: () => void
   onToggleVisibility: (characterId: string) => void
 }): React.JSX.Element {
   const [sampleTab, setSampleTab] = useState<'all' | GuildId>('guild-1')
@@ -97,7 +95,6 @@ function GuestView({
             <h1 className="screen-title">내 모험단</h1>
             <StatusChip tone="signal">예시 체험</StatusChip>
           </div>
-          <DiscordLoginButton size="md" onClick={onStartLogin} />
         </div>
         <Tabs.Root value={sampleTab} onValueChange={handleSampleTabChange}>
           <Tabs.List aria-label="예시 모험단 선택">
@@ -622,10 +619,6 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
     setPage(next === 'combined' && guilds.length === 0 ? 'unlinked' : next)
   }
 
-  function handleStartLogin(): void {
-    setPage('terms')
-  }
-
   function handleCancelTerms(): void {
     setPage('guest')
   }
@@ -835,7 +828,6 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
           guilds={guilds}
           members={members}
           guildsById={guildsById}
-          onStartLogin={handleStartLogin}
           onToggleVisibility={handleToggleVisibility}
         />
       )}

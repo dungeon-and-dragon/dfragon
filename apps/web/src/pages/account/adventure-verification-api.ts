@@ -19,8 +19,12 @@ const successResponse = z.object({ adventureId: z.string(), adventureName: z.str
 export type Challenge = z.infer<typeof challengeSchema>
 export type VerifiedAdventure = z.infer<typeof successResponse>
 
-export function issueVerification(accountId: string, adventureName: string, signal: AbortSignal) {
-  return accountRequest(path, challengeResponse, { json: { accountId, adventureName }, signal })
+export function issueVerification(
+  accountId: string,
+  selection: { adventureName: string } | { adventureId: string },
+  signal: AbortSignal
+) {
+  return accountRequest(path, challengeResponse, { json: { accountId, ...selection }, signal })
 }
 
 export function confirmVerification(

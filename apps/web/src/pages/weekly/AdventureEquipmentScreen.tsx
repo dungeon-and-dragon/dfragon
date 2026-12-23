@@ -191,7 +191,7 @@ export function AdventureEquipmentScreen({
   adventureName: string
   search: EquipmentSearch
   onSearchChange: (search: EquipmentSearch) => void
-  onAdventureOpen: (adventureName: string) => void
+  onAdventureOpen?: (adventureName: string) => void
 }): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 
