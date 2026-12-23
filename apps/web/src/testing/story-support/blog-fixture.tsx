@@ -1,4 +1,5 @@
 import type { BlogPost } from '#entities/blog'
+import { PartyLookupTable } from './PartyLookupTable'
 
 export const storyBlogPosts = [
   {
@@ -18,30 +19,7 @@ export const storyBlogPosts = [
               화면 공유를 시작하면 파티 창에서 각 파티원의 이름 영역을 찾습니다. 이름 칸의 위치는 창
               크기와 파티 구성에 따라 달라져, 파티 창의 기준점을 먼저 찾고 각 이름 칸을 잘라 냅니다.
             </p>
-            <div className="table-scroll">
-              <table className="table" style={{ minWidth: 460 }}>
-                <caption>파티원 이름 인식과 조회</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">화면에서 읽은 이름</th>
-                    <th scope="col">검색 결과</th>
-                    <th scope="col">서버와 동명 캐릭터 확인</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>캐릭터1</td>
-                    <td>단일 일치</td>
-                    <td>카인</td>
-                  </tr>
-                  <tr>
-                    <td>캐릭터2</td>
-                    <td>동명 캐릭터</td>
-                    <td>후보 2명</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <PartyLookupTable />
           </>
         )
       },

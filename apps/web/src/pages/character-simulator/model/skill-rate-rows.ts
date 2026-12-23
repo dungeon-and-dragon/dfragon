@@ -152,22 +152,6 @@ export function skillRatesByName(
   )
 }
 
-export function sortSkillRateRows(
-  rows: readonly SkillRateTableRow[],
-  sort: SkillRateSort
-): SkillRateTableRow[] {
-  return rows.toSorted((left, right) => {
-    const leftValue = left[sort]
-    const rightValue = right[sort]
-
-    if (leftValue === null || rightValue === null) {
-      return Number(leftValue === null) - Number(rightValue === null)
-    }
-
-    return rightValue - leftValue
-  })
-}
-
 // 값이 있는 행에서 위 1/4과 아래 1/4을 가른다. 행이 넷보다 적어도 맨 위와 맨 아래 한 행씩은 고른다.
 export function valueTiersOf(values: readonly (number | null)[]): ValueTiers | null {
   const present = values.filter((value) => value !== null).toSorted((left, right) => left - right)

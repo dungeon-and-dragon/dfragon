@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronRightIcon, IconButton } from '@dfragon/ui'
+import { ChevronDownIcon, ChevronRightIcon, IconButton, useDataTable } from '@dfragon/ui'
 import { useState, useSyncExternalStore } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
 import { type OathCatalog, useOathCatalog } from '#entities/catalog'
@@ -59,45 +59,75 @@ export function EpicSoulTable({
     return sum + result.souls.total
   }, 0)
 
-  const rows = characters
-    .map((character, index) => {
-      const result = results[index] ?? ({ status: 'loading' } as const)
+  const rows = characters.map((character, index) => {
+    const result = results[index] ?? ({ status: 'loading' } as const)
 
-      return { character, result }
-    })
-    .toSorted((a, b) => soulCount(b.result) - soulCount(a.result))
+    return { character, result }
+  })
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: ({ character }) => `${character.serverId}/${character.characterId}`,
+    sort: { id: 'souls', desc: true },
+    columns: [
+      {
+        id: 'expand',
+        col: <col className="w-[36px]" />,
+        header: (
+          <th scope="col" className={EDGE_CELL}>
+            <span className="sr-only">펼치기</span>
+          </th>
+        )
+      },
+      {
+        id: 'character',
+        header: <th scope="col">캐릭터</th>
+      },
+      {
+        id: 'set',
+        col: <col className={SET_COLUMN} />,
+        header: (
+          <th scope="col" className={WIDE_ONLY}>
+            세트
+          </th>
+        )
+      },
+      {
+        id: 'fame',
+        col: <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />,
+        header: (
+          <th scope="col" className={`table-num ${WIDE_ONLY}`}>
+            명성
+          </th>
+        )
+      },
+      {
+        id: 'score',
+        col: <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />,
+        header: (
+          <th scope="col" className={`table-num ${WIDE_ONLY}`}>
+            점수
+          </th>
+        )
+      },
+      {
+        id: 'souls',
+        col: <col className="w-[96px]" />,
+        header: (
+          <th scope="col" className="table-num">
+            에픽 소울
+          </th>
+        ),
+        compare: (a, b) => soulCount(a.result) - soulCount(b.result)
+      }
+    ]
+  })
 
   return (
     <div className="table-scroll">
       <table className="table table-fixed table-wide max-sm:min-w-0">
-        <colgroup>
-          <col className="w-[36px]" />
-          <col />
-          <col className={SET_COLUMN} />
-          <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />
-          <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />
-          <col className="w-[96px]" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col" className={EDGE_CELL}>
-              <span className="sr-only">펼치기</span>
-            </th>
-            <th scope="col">캐릭터</th>
-            <th scope="col" className={WIDE_ONLY}>
-              세트
-            </th>
-            <th scope="col" className={`table-num ${WIDE_ONLY}`}>
-              명성
-            </th>
-            <th scope="col" className={`table-num ${WIDE_ONLY}`}>
-              점수
-            </th>
-            <th scope="col" className="table-num">
-              에픽 소울
-            </th>
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead>{table.header}</thead>
         <tbody>
           <tr>
             <td className={EDGE_CELL} />
@@ -109,12 +139,12 @@ export function EpicSoulTable({
             <td className={WIDE_ONLY} />
             <td className="table-num font-bold">{formatCount(total)}</td>
           </tr>
-          {rows.map(({ character, result }) => (
+          {table.rows.map(({ id, original }) => (
             <CharacterRows
-              key={`${character.serverId}/${character.characterId}`}
-              character={character}
+              key={id}
+              character={original.character}
               catalog={catalog}
-              result={result}
+              result={original.result}
             />
           ))}
         </tbody>

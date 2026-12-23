@@ -4,6 +4,7 @@ import {
   Checkbox,
   Chip,
   ChipGroup,
+  DataTable,
   IconButton,
   Select,
   StatusChip,
@@ -14,10 +15,12 @@ import {
   TextFieldError,
   TextFieldInput,
   TextFieldLabel,
-  Tooltip
+  Tooltip,
+  useDataTable
 } from '@dfragon/ui'
 import type {
   ButtonProps,
+  DataTableProps,
   IconButtonProps,
   SelectPopupProps,
   StatusChipProps,
@@ -33,6 +36,7 @@ export const components = [
   Checkbox,
   Chip,
   ChipGroup,
+  DataTable,
   IconButton,
   StatusChip,
   Switch,
@@ -48,6 +52,7 @@ export const components = [
 
 export type PublicProps = {
   button: ButtonProps
+  table: DataTableProps
   field: TextFieldProps
   fieldLabel: TextFieldLabelProps
   input: TextFieldInputProps
@@ -88,6 +93,27 @@ export const statusChip = (
     연결됨
   </StatusChip>
 )
+
+export function ClearCounts() {
+  const table = useDataTable({
+    data: [{ job: '뮤즈', clears: 128 }],
+    getRowId: (row) => row.job,
+    columns: [
+      {
+        id: 'job',
+        header: <th scope="col">전직</th>,
+        cell: (row) => <th scope="row">{row.job}</th>
+      },
+      {
+        id: 'clears',
+        header: <th scope="col">클리어</th>,
+        cell: (row) => <td>{row.clears}</td>
+      }
+    ]
+  })
+
+  return <DataTable table={table} aria-label="전직별 클리어" fixed />
+}
 
 // @ts-expect-error 공개 Button은 화면별 className override를 허용하지 않는다.
 export const unsupportedAppearance = <Button className="override" />

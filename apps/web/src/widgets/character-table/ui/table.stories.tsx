@@ -1,3 +1,4 @@
+import { DataTable, useDataTable } from '@dfragon/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
@@ -29,60 +30,87 @@ type Story = StoryObj<typeof meta>
 
 const rows = storyRankedCharacters(10)
 
-export const 캐릭터수치: Story = {
-  tags: ['ui-example-character-metrics'],
-  render: () => (
-    <table className="table table-fixed">
-      <thead>
-        <tr>
+const CHARACTER_METRICS = [
+  {
+    id: 'current',
+    buffCell: (
+      <ScoreValue
+        score={{
+          calculator: 'buff',
+          value: 321_000,
+          approximate: { source: 'input_gate_diagnostic' }
+        }}
+      />
+    )
+  },
+  {
+    id: 'simulated',
+    simulatedFame: 136_658,
+    simulatedEquipment: 1_392_932,
+    buffCell: (
+      <CharacterMetric
+        kind="buff"
+        value={321_000}
+        simulated={322_250}
+        approximateNote="이전 시즌 융합석을 빼고 계산한 값"
+      />
+    )
+  }
+]
+
+function CharacterMetricsTable(): React.JSX.Element {
+  const table = useDataTable({
+    data: CHARACTER_METRICS,
+    getRowId: (row) => row.id,
+    columns: [
+      {
+        id: 'fame',
+        header: (
           <th scope="col" className="table-num">
             명성
           </th>
+        ),
+        cell: (row) => (
+          <td className="table-num">
+            <CharacterMetric kind="fame" value={136_647} simulated={row.simulatedFame} />
+          </td>
+        )
+      },
+      {
+        id: 'equipment',
+        header: (
           <th scope="col" className="table-num">
             장비 점수
           </th>
+        ),
+        cell: (row) => (
+          <td className="table-num">
+            <CharacterMetric
+              kind="equipment"
+              value={1_388_832}
+              simulated={row.simulatedEquipment}
+            />
+          </td>
+        )
+      },
+      {
+        id: 'buff',
+        header: (
           <th scope="col" className="table-num">
             버프 점수
           </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td className="table-num">
-            <CharacterMetric kind="fame" value={136_647} />
-          </td>
-          <td className="table-num">
-            <CharacterMetric kind="equipment" value={1_388_832} />
-          </td>
-          <td className="table-num">
-            <ScoreValue
-              score={{
-                calculator: 'buff',
-                value: 321_000,
-                approximate: { source: 'input_gate_diagnostic' }
-              }}
-            />
-          </td>
-        </tr>
-        <tr>
-          <td className="table-num">
-            <CharacterMetric kind="fame" value={136_647} simulated={136_658} />
-          </td>
-          <td className="table-num">
-            <CharacterMetric kind="equipment" value={1_388_832} simulated={1_392_932} />
-          </td>
-          <td className="table-num">
-            <CharacterMetric
-              kind="buff"
-              value={321_000}
-              simulated={322_250}
-              approximateNote="이전 시즌 융합석을 빼고 계산한 값"
-            />
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  )
+        ),
+        cell: (row) => <td className="table-num">{row.buffCell}</td>
+      }
+    ]
+  })
+
+  return <DataTable table={table} fixed />
+}
+
+export const 캐릭터수치: Story = {
+  tags: ['ui-example-character-metrics'],
+  render: () => <CharacterMetricsTable />
 }
 
 export const 캐릭터표: Story = {
@@ -223,34 +251,62 @@ const ITEMS = [
 ] as const
 
 function ItemTable({ wrap, selected }: { wrap: boolean; selected?: number }): React.JSX.Element {
+  const table = useDataTable({
+    data: ITEMS,
+    getRowId: ([slot]) => slot,
+    columns: [
+      {
+        id: 'slot',
+        header: (
+          <th scope="col" className="w-[96px]">
+            부위
+          </th>
+        ),
+        cell: ([slot]) => <td className="text-xs text-fg-subtle">{slot}</td>
+      },
+      {
+        id: 'name',
+        header: <th scope="col">아바타</th>,
+        cell: ([, name]) => <td className="font-semibold text-rarity-rare">{name}</td>
+      },
+      {
+        id: 'option',
+        header: (
+          <th scope="col" className="w-[200px]">
+            옵션
+          </th>
+        ),
+        cell: ([, , option]) => <td className="text-fg-muted">{option}</td>
+      },
+      {
+        id: 'emblem',
+        header: (
+          <th scope="col" className="w-[240px]">
+            엠블렘
+          </th>
+        ),
+        cell: ([, , , emblem]) => <td>{emblem}</td>
+      },
+      {
+        id: 'points',
+        header: (
+          <th scope="col" className="table-num w-[96px]">
+            포인트
+          </th>
+        ),
+        cell: (_row, index) => <td className="table-num">{(index + 1) * 120}</td>
+      }
+    ]
+  })
+
   return (
     <div className="table-scroll">
       <table className={`table min-w-[800px]${wrap ? ' table-wrap' : ''}`}>
-        <thead>
-          <tr>
-            <th scope="col" className="w-[96px]">
-              부위
-            </th>
-            <th scope="col">아바타</th>
-            <th scope="col" className="w-[200px]">
-              옵션
-            </th>
-            <th scope="col" className="w-[240px]">
-              엠블렘
-            </th>
-            <th scope="col" className="table-num w-[96px]">
-              포인트
-            </th>
-          </tr>
-        </thead>
+        <thead>{table.header}</thead>
         <tbody>
-          {ITEMS.map(([slot, name, option, emblem], index) => (
-            <tr key={slot} aria-selected={index === selected || undefined}>
-              <td className="text-xs text-fg-subtle">{slot}</td>
-              <td className="font-semibold text-rarity-rare">{name}</td>
-              <td className="text-fg-muted">{option}</td>
-              <td>{emblem}</td>
-              <td className="table-num">{(index + 1) * 120}</td>
+          {table.rows.map((row, index) => (
+            <tr key={row.id} aria-selected={index === selected || undefined}>
+              {row.cells}
             </tr>
           ))}
         </tbody>

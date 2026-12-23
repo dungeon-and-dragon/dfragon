@@ -1,5 +1,5 @@
 import { RANKING_JOBS, type RankingGrow, type RankingJob } from '@dfragon/lib/ranking-jobs'
-import { Button, Select, Switch } from '@dfragon/ui'
+import { Button, DataTable, Select, Switch, useDataTable } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
 import type { PatchSkillQuery } from '#ops-api/ops-client'
 import { formatCount } from '#ops-app/format'
@@ -11,6 +11,7 @@ import {
 } from '#ops-app/ops-queries'
 import {
   changeTenthsOf,
+  comparePatchSkillChanges,
   type PatchSkillRow,
   patchSkillRowsOf,
   type SkillArt,
@@ -150,56 +151,28 @@ function LevelCapForm({
   )
 }
 
-function PatchSkillTableRow({
-  skill,
+function SkillVisibilitySwitch({
+  name,
+  shown,
   locked,
-  onShownChange,
-  onLevelCapChange
+  onShownChange
 }: {
-  skill: PatchSkillRow
+  name: string
+  shown: boolean
   locked: boolean
   onShownChange: (skillName: string, shown: boolean) => void
-  onLevelCapChange: (skillName: string, maxLevel: number | null) => void
 }): React.JSX.Element {
-  const { name, art, before, after, defaultShown, shown, highestLevel, levelCap } = skill
-  const changed = shown !== defaultShown
-
   function handleCheckedChange(checked: boolean): void {
     onShownChange(name, checked)
   }
 
   return (
-    <tr>
-      <td>
-        <span className="flex items-center gap-3">
-          <SkillIcon name={name} art={art} />
-          <span className="font-semibold">{name}</span>
-        </span>
-      </td>
-      <td className="table-num">{formatRate(before)}</td>
-      <td className="table-num">{formatRate(after)}</td>
-      <td className="table-num">{formatChange(before, after)}</td>
-      <td className={changed ? 'font-semibold text-fg-warning' : 'text-fg-muted'}>
-        {defaultShown ? '보임' : '숨김'}
-      </td>
-      <td>
-        <Switch
-          checked={shown}
-          disabled={locked}
-          onCheckedChange={handleCheckedChange}
-          aria-label={`${name} 노출`}
-        />
-      </td>
-      <td className="table-num">{highestLevel}</td>
-      <td>
-        <LevelCapForm
-          name={name}
-          levelCap={levelCap}
-          locked={locked}
-          onLevelCapChange={onLevelCapChange}
-        />
-      </td>
-    </tr>
+    <Switch
+      checked={shown}
+      disabled={locked}
+      onCheckedChange={handleCheckedChange}
+      aria-label={`${name} 노출`}
+    />
   )
 }
 
@@ -218,41 +191,105 @@ function PatchSkillTable({
   onShownChange: (skillName: string, shown: boolean) => void
   onLevelCapChange: (skillName: string, maxLevel: number | null) => void
 }): React.JSX.Element {
-  return (
-    <div className="table-scroll">
-      <table aria-label={label} className="table">
-        <thead>
-          <tr>
-            <th scope="col">스킬</th>
-            <th scope="col" className="table-num">
-              패치 전
-            </th>
-            <th scope="col" className="table-num">
-              패치 후
-            </th>
-            <th scope="col" className="table-num">
-              증감
-            </th>
-            <th scope="col">기본</th>
-            <th scope="col">노출</th>
-            <th scope="col" className="table-num">
-              표본 최고 레벨
-            </th>
-            <th scope="col">차트 끝 레벨</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((skill) => (
-            <PatchSkillTableRow
-              key={rowKeyOf(skill)}
-              skill={skill}
+  const table = useDataTable({
+    data: rows,
+    getRowId: rowKeyOf,
+    sort: { id: 'change', desc: true },
+    columns: [
+      {
+        id: 'skill',
+        header: <th scope="col">스킬</th>,
+        cell: ({ name, art }) => (
+          <td>
+            <span className="flex items-center gap-3">
+              <SkillIcon name={name} art={art} />
+              <span className="font-semibold">{name}</span>
+            </span>
+          </td>
+        )
+      },
+      {
+        id: 'before',
+        header: (
+          <th scope="col" className="table-num">
+            패치 전
+          </th>
+        ),
+        cell: ({ before }) => <td className="table-num">{formatRate(before)}</td>
+      },
+      {
+        id: 'after',
+        header: (
+          <th scope="col" className="table-num">
+            패치 후
+          </th>
+        ),
+        cell: ({ after }) => <td className="table-num">{formatRate(after)}</td>
+      },
+      {
+        id: 'change',
+        compare: comparePatchSkillChanges,
+        header: (
+          <th scope="col" className="table-num">
+            증감
+          </th>
+        ),
+        cell: ({ before, after }) => <td className="table-num">{formatChange(before, after)}</td>
+      },
+      {
+        id: 'defaultShown',
+        header: <th scope="col">기본</th>,
+        cell: ({ shown, defaultShown }) => (
+          <td
+            className={shown !== defaultShown ? 'font-semibold text-fg-warning' : 'text-fg-muted'}
+          >
+            {defaultShown ? '보임' : '숨김'}
+          </td>
+        )
+      },
+      {
+        id: 'shown',
+        header: <th scope="col">노출</th>,
+        cell: ({ name, shown }) => (
+          <td>
+            <SkillVisibilitySwitch
+              name={name}
+              shown={shown}
               locked={locked}
               onShownChange={onShownChange}
+            />
+          </td>
+        )
+      },
+      {
+        id: 'highestLevel',
+        header: (
+          <th scope="col" className="table-num">
+            표본 최고 레벨
+          </th>
+        ),
+        cell: ({ highestLevel }) => <td className="table-num">{highestLevel}</td>
+      },
+      {
+        id: 'levelCap',
+        header: <th scope="col">차트 끝 레벨</th>,
+        cell: ({ name, levelCap }) => (
+          <td>
+            <LevelCapForm
+              name={name}
+              levelCap={levelCap}
+              locked={locked}
               onLevelCapChange={onLevelCapChange}
             />
-          ))}
-        </tbody>
-      </table>
+          </td>
+        )
+      }
+    ]
+  })
+
+  return (
+    <div className="table-scroll">
+      <DataTable table={table} aria-label={label} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import {
@@ -61,7 +62,7 @@ function renderWeaponName(row: EquipmentPatchRow): ReactNode {
 function PatchTable({
   heading,
   nameHeading,
-  table,
+  table: { rows, max },
   renderName
 }: {
   heading: string
@@ -69,7 +70,74 @@ function PatchTable({
   table: EquipmentPatchTable
   renderName: (row: EquipmentPatchRow) => ReactNode
 }): React.JSX.Element | null {
-  if (table.rows.length === 0) {
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.key,
+    columns: [
+      {
+        id: 'name',
+        header: (
+          <th scope="col" className="text-left">
+            {nameHeading}
+          </th>
+        ),
+        cell: (row) => (
+          <th scope="row" className="text-left font-normal">
+            {renderName(row)}
+          </th>
+        )
+      },
+      {
+        id: 'share',
+        header: (
+          <th scope="col" className="max-sm:hidden">
+            <span className="sr-only">막대</span>
+          </th>
+        ),
+        cell: (row) => (
+          <td className="w-[200px] max-sm:hidden">
+            <span className="flex flex-col gap-[3px]">
+              <ShareBar share={barShare(row.before, max)} fill={TREND_BAR.flat} />
+              <ShareBar share={barShare(row.after, max)} fill={TREND_BAR[row.change.trend]} />
+            </span>
+          </td>
+        )
+      },
+      {
+        id: 'before',
+        header: (
+          <th scope="col" className="w-[80px] text-right">
+            패치 전
+          </th>
+        ),
+        cell: (row) => <td className="num text-right text-fg-muted">{formatShare(row.before)}</td>
+      },
+      {
+        id: 'after',
+        header: (
+          <th scope="col" className="w-[80px] text-right">
+            패치 후
+          </th>
+        ),
+        cell: (row) => <td className="num text-right">{formatShare(row.after)}</td>
+      },
+      {
+        id: 'change',
+        header: (
+          <th scope="col" className="w-[88px] text-right">
+            증감
+          </th>
+        ),
+        cell: (row) => (
+          <td className={`num text-right ${TREND_TEXT[row.change.trend]}`}>
+            {formatChange(row.change)}
+          </td>
+        )
+      }
+    ]
+  })
+
+  if (rows.length === 0) {
     return null
   }
 
@@ -77,46 +145,10 @@ function PatchTable({
     <section aria-label={heading} className="min-w-0">
       <h2 className={PATCH_HEADING}>{heading}</h2>
       <table className="table max-sm:table-fixed">
-        <thead>
-          <tr>
-            <th scope="col" className="text-left">
-              {nameHeading}
-            </th>
-            <th scope="col" className="max-sm:hidden">
-              <span className="sr-only">막대</span>
-            </th>
-            <th scope="col" className="w-[80px] text-right">
-              패치 전
-            </th>
-            <th scope="col" className="w-[80px] text-right">
-              패치 후
-            </th>
-            <th scope="col" className="w-[88px] text-right">
-              증감
-            </th>
-          </tr>
-        </thead>
+        <thead>{table.header}</thead>
         <tbody>
           {table.rows.map((row) => (
-            <tr key={row.key}>
-              <th scope="row" className="text-left font-normal">
-                {renderName(row)}
-              </th>
-              <td className="w-[200px] max-sm:hidden">
-                <span className="flex flex-col gap-[3px]">
-                  <ShareBar share={barShare(row.before, table.max)} fill={TREND_BAR.flat} />
-                  <ShareBar
-                    share={barShare(row.after, table.max)}
-                    fill={TREND_BAR[row.change.trend]}
-                  />
-                </span>
-              </td>
-              <td className="num text-right text-fg-muted">{formatShare(row.before)}</td>
-              <td className="num text-right">{formatShare(row.after)}</td>
-              <td className={`num text-right ${TREND_TEXT[row.change.trend]}`}>
-                {formatChange(row.change)}
-              </td>
-            </tr>
+            <tr key={row.id}>{row.cells}</tr>
           ))}
         </tbody>
       </table>

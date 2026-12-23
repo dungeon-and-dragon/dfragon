@@ -3,7 +3,7 @@ import {
   type PatchSkillVisibility,
   patchHiddenSkillsOf
 } from '@dfragon/lib/patch-skills'
-import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
+import { ChipGroup, type ChipGroupItem, useDataTable } from '@dfragon/ui'
 import { useState } from 'react'
 import {
   type SkillIconImage,
@@ -58,8 +58,7 @@ import {
   type SkillPatchSort,
   type SkillPatchSortKey,
   type SkillPatchUpgrade,
-  skillPatchBoardOf,
-  sortSkillPatchRows
+  skillPatchBoardOf
 } from './skill-patch-board'
 import { skillStatsGrowOf } from './skill-stats-board'
 
@@ -262,7 +261,7 @@ function SkillPatchTable({
   hover: SkillHover
 }): React.JSX.Element {
   const [sort, setSort] = useState<SkillPatchSort | null>(INITIAL_SKILL_PATCH_SORT)
-  const sorted = sortSkillPatchRows(rows, sort)
+  const desc = sort?.direction === 'descending'
 
   function heading(label: string, key: SkillPatchSortKey, className: string): React.JSX.Element {
     function handleSort(): void {
@@ -280,6 +279,66 @@ function SkillPatchTable({
     )
   }
 
+  const levelHeading = heading('스킬 레벨', 'requiredLevel', 'text-left')
+  const beforeHeading = heading('패치 전', 'before', 'w-[80px] text-right')
+  const afterHeading = heading('패치 후', 'after', 'w-[80px] text-right')
+  const changeHeading = heading('증감', 'change', 'w-[88px] text-right')
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.name,
+    sort: sort !== null ? { id: sort.key, desc } : undefined,
+    columns: [
+      {
+        id: 'requiredLevel',
+        header: levelHeading,
+        sortValue: ({ requiredLevel }) => requiredLevel,
+        cell: ({ name, icon, requiredLevel }) => (
+          <th scope="row" className="text-left font-normal">
+            <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
+          </th>
+        )
+      },
+      {
+        id: 'share',
+        header: (
+          <th scope="col" className="max-sm:hidden">
+            <span className="sr-only">막대</span>
+          </th>
+        ),
+        cell: ({ before, after, change }) => (
+          <td className="w-[200px] max-sm:hidden">
+            <span className="flex flex-col gap-[3px]">
+              <ShareBar share={before} fill={TREND_BAR.flat} />
+              <ShareBar share={after} fill={TREND_BAR[change.trend]} />
+            </span>
+          </td>
+        )
+      },
+      {
+        id: 'before',
+        header: beforeHeading,
+        sortValue: ({ before }) => before,
+        cell: ({ before }) => (
+          <td className="num text-right text-fg-muted">{formatShare(before)}</td>
+        )
+      },
+      {
+        id: 'after',
+        header: afterHeading,
+        sortValue: ({ after }) => after,
+        cell: ({ after }) => <td className="num text-right">{formatShare(after)}</td>
+      },
+      {
+        id: 'change',
+        header: changeHeading,
+        sortValue: ({ change }) => change.points,
+        cell: ({ change }) => (
+          <td className={`num text-right ${TREND_TEXT[change.trend]}`}>{formatChange(change)}</td>
+        )
+      }
+    ]
+  })
+
   return (
     <section aria-label="스킬 채택률" className="min-w-0">
       <div className={PATCH_HEADING}>
@@ -293,35 +352,10 @@ function SkillPatchTable({
         </span>
       </div>
       <table className="table max-sm:table-fixed">
-        <thead>
-          <tr>
-            {heading('스킬 레벨', 'requiredLevel', 'text-left')}
-            <th scope="col" className="max-sm:hidden">
-              <span className="sr-only">막대</span>
-            </th>
-            {heading('패치 전', 'before', 'w-[80px] text-right')}
-            {heading('패치 후', 'after', 'w-[80px] text-right')}
-            {heading('증감', 'change', 'w-[88px] text-right')}
-          </tr>
-        </thead>
+        <thead>{table.header}</thead>
         <tbody>
-          {sorted.map(({ name, icon, requiredLevel, before, after, change }) => (
-            <tr key={name}>
-              <th scope="row" className="text-left font-normal">
-                <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
-              </th>
-              <td className="w-[200px] max-sm:hidden">
-                <span className="flex flex-col gap-[3px]">
-                  <ShareBar share={before} fill={TREND_BAR.flat} />
-                  <ShareBar share={after} fill={TREND_BAR[change.trend]} />
-                </span>
-              </td>
-              <td className="num text-right text-fg-muted">{formatShare(before)}</td>
-              <td className="num text-right">{formatShare(after)}</td>
-              <td className={`num text-right ${TREND_TEXT[change.trend]}`}>
-                {formatChange(change)}
-              </td>
-            </tr>
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
           ))}
         </tbody>
       </table>

@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@dfragon/ui'
+import { ChevronDownIcon, DataTable, useDataTable } from '@dfragon/ui'
 import { type ReactNode, useState } from 'react'
 import { BoardTime } from './BoardTime'
 
@@ -13,6 +13,30 @@ type Post = {
   date: string
   lead: string
   sections: Section[]
+}
+
+const PARTY_LOOKUP_STEPS = [
+  { step: '마을 판정', input: '공유 프레임', detail: '오른쪽 위 지구본 아이콘 확인' },
+  { step: '이름 영역 분리', input: '파티, 공대 창', detail: '닉네임 영역 분리, 이진화' },
+  { step: '닉네임 조회', input: '인식한 이름', detail: '전체 서버 검색 후 상세 정보 확인' }
+]
+
+function PartyLookupSteps(): React.JSX.Element {
+  const table = useDataTable({
+    data: PARTY_LOOKUP_STEPS,
+    getRowId: (row) => row.step,
+    columns: [
+      { id: 'step', header: <th scope="col">단계</th>, cell: (row) => <td>{row.step}</td> },
+      { id: 'input', header: <th scope="col">입력</th>, cell: (row) => <td>{row.input}</td> },
+      { id: 'detail', header: <th scope="col">처리 내용</th>, cell: (row) => <td>{row.detail}</td> }
+    ]
+  })
+
+  return (
+    <div className="table-scroll">
+      <DataTable table={table} />
+    </div>
+  )
 }
 
 export const posts = {
@@ -95,34 +119,7 @@ export const posts = {
               비슷해서 한 명으로 좁히기 어려울 때는 이름 옆의 후보 버튼을 눌러 직접 고를 수
               있습니다.
             </p>
-            <div className="table-scroll">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">단계</th>
-                    <th scope="col">입력</th>
-                    <th scope="col">처리 내용</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>마을 판정</td>
-                    <td>공유 프레임</td>
-                    <td>오른쪽 위 지구본 아이콘 확인</td>
-                  </tr>
-                  <tr>
-                    <td>이름 영역 분리</td>
-                    <td>파티, 공대 창</td>
-                    <td>닉네임 영역 분리, 이진화</td>
-                  </tr>
-                  <tr>
-                    <td>닉네임 조회</td>
-                    <td>인식한 이름</td>
-                    <td>전체 서버 검색 후 상세 정보 확인</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <PartyLookupSteps />
           </>
         )
       }

@@ -216,7 +216,7 @@ it('운영 화면에서 숨긴 공격 스킬은 빼고, 보이게 한 스킬은 
   expect(names.some((name) => name?.endsWith('도약'))).toBe(true)
 })
 
-it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 증감 순서로 바꾼다', async () => {
+it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 기본 순서로 바꾼다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -253,6 +253,45 @@ it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두
   ])
 })
 
+it('패치 전 헤더는 패치 전 채택률을, 증감 헤더는 부호를 포함한 채택률 차이를 정렬한다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const headers = [...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')]
+  const beforeButton = headers
+    .find((header) => header.textContent === '패치 전')
+    ?.querySelector('button')
+
+  const changeButton = headers
+    .find((header) => header.textContent === '증감')
+    ?.querySelector('button')
+
+  await act(async () => beforeButton?.click())
+  expect(tableRows().map((row) => row[2])).toEqual([
+    '100.0%',
+    '100.0%',
+    '75.0%',
+    '75.0%',
+    '75.0%',
+    '62.5%',
+    '0.0%'
+  ])
+
+  await act(async () => changeButton?.click())
+  await act(async () => changeButton?.click())
+  expect(tableRows().map((row) => row[4])).toEqual([
+    '-75.0%p',
+    '0.0%p',
+    '0.0%p',
+    '0.0%p',
+    '0.0%p',
+    '0.0%p',
+    '+25.0%p'
+  ])
+})
+
 it('모바일에서는 스킬 채택률 표의 막대 열만 숨긴다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
@@ -285,7 +324,7 @@ it('모바일에서는 스킬 채택률 표의 열 폭을 고정하고 스킬 �
   expect(names.some((name) => name.classList.contains('max-sm:hidden'))).toBe(false)
 })
 
-it('모바일에서는 아이콘이 없는 스킬 이름만 말줄임 대신 줄바꿈해 보인다', async () => {
+it('아이콘이 없는 스킬은 모바일에서 이름을 줄바꿈하고 습득 레벨 정렬 방향과 관계없이 맨 뒤에 둔다', async () => {
   const [advancement] = skillStatsCatalogFixture.job.advancements
   const slots = advancement!.slots.filter(({ skillId }) => skillId !== 15)
   const withoutChungIcon = {
@@ -308,6 +347,26 @@ it('모바일에서는 아이콘이 없는 스킬 이름만 말줄임 대신 줄
 
   expect(names).toHaveLength(7)
   expect(wrapped).toEqual(['류심 충'])
+  expect(tableRows().at(-1)?.[0]).toBe('류심 충')
+
+  const levelHeader = [
+    ...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')
+  ].find((header) => header.textContent === '스킬 레벨')
+
+  const levelButton = levelHeader?.querySelector('button')
+
+  await act(async () => levelButton?.click())
+
+  expect(levelHeader?.getAttribute('aria-sort')).toBe('ascending')
+  expect(tableRows().map(([name]) => name)).toEqual([
+    '15류심 쾌',
+    '15류심 승',
+    '25발도',
+    '25차지 크래시',
+    '35환영검무',
+    '35맹룡단공참',
+    '류심 충'
+  ])
 })
 
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {

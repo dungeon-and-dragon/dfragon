@@ -6,9 +6,10 @@ function isExternal(id: string) {
   const isBaseUi = id === '@base-ui/react' || id.startsWith('@base-ui/react/')
   const isReact = id === 'react' || id.startsWith('react/')
   const isReactDom = id === 'react-dom' || id.startsWith('react-dom/')
-  const isPeer = isBaseUi || isReact || isReactDom
+  const isReactTable = id === '@tanstack/react-table'
+  const isRuntimeDependency = isBaseUi || isReact || isReactDom || isReactTable
 
-  return isPeer
+  return isRuntimeDependency
 }
 
 export default defineConfig({

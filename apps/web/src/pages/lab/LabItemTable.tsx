@@ -6,7 +6,7 @@ import {
 } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { Tooltip } from '@dfragon/ui'
+import { Tooltip, useDataTable } from '@dfragon/ui'
 import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
 import type { LabCurrencyCost, LabItem } from './api/useLabItems'
 import { CATEGORY_NAMES, type EnchantRole, type LabCategoryRows } from './lab-tables'
@@ -43,75 +43,117 @@ export function LabItemTable({
   tierOnNarrow?: boolean
 }): React.JSX.Element {
   const tierClass = tierOnNarrow ? '' : WIDE_ONLY
+  const itemRows = rows.flatMap(({ category, tiers }, categoryIndex) => {
+    const categoryRowCount = tiers.reduce((sum, { items }) => sum + items.length, 0)
+    const categoryCellBorder = categoryIndex === rows.length - 1 ? LAST_ROW_CELL : ''
+
+    return tiers.flatMap(({ tier, items }, tierIndex) =>
+      items.map(({ item, others }, itemIndex) => {
+        const categorySpan = tierIndex === 0 && itemIndex === 0 ? categoryRowCount : 0
+        const tierSpan = itemIndex === 0 ? items.length : 0
+
+        return { category, tier, item, others, categorySpan, tierSpan, categoryCellBorder }
+      })
+    )
+  })
+
+  const table = useDataTable({
+    data: itemRows,
+    getRowId: ({ category, tier, item }) => `${category}:${tier}:${item.itemName}`,
+    columns: [
+      {
+        id: 'category',
+        col: <col className="w-[120px] max-sm:w-[80px]" />,
+        header: (
+          <th scope="col" className="text-center">
+            {categoryLabel}
+          </th>
+        ),
+        // 한 tbody 안의 scope="rowgroup"은 뒤 부위의 행까지 덮으므로 합친 행만 덮는 row로 둔다.
+        cell: ({ category, categorySpan, categoryCellBorder }) => {
+          if (categorySpan === 0) {
+            return false
+          }
+
+          return (
+            <th
+              scope="row"
+              rowSpan={categorySpan}
+              className={`text-center font-semibold ${categoryCellBorder}`}
+            >
+              {CATEGORY_NAMES[category]}
+            </th>
+          )
+        }
+      },
+      {
+        id: 'tier',
+        col: <col className={`w-[120px] max-sm:w-[72px] ${tierClass}`} />,
+        header: (
+          <th scope="col" className={`text-center ${tierClass}`}>
+            등급
+          </th>
+        ),
+        cell: ({ tier, tierSpan }) => {
+          if (tierSpan === 0) {
+            return false
+          }
+
+          return (
+            <td
+              rowSpan={tierSpan}
+              className={`${MERGED_ROW_CELL} text-center text-fg-muted ${tierClass}`}
+            >
+              {tier}
+            </td>
+          )
+        }
+      },
+      {
+        id: 'item',
+        header: <th scope="col">{itemLabel}</th>,
+        cell: ({ item, others }) => (
+          <td className={MERGED_ROW_CELL}>
+            <LabItemName item={item} others={others} role={role} />
+          </td>
+        )
+      },
+      withFame && {
+        id: 'fame',
+        col: <col className={`w-[100px] ${WIDE_ONLY}`} />,
+        header: (
+          <th scope="col" className={`table-num ${WIDE_ONLY}`}>
+            명성
+          </th>
+        ),
+        cell: ({ item }) => <td className={`table-num ${WIDE_ONLY}`}>{integerText(item.fame)}</td>
+      },
+      {
+        id: 'price',
+        col: <col className="w-[160px] max-sm:w-[128px]" />,
+        header: (
+          <th scope="col" className="table-num">
+            최저가
+          </th>
+        ),
+        cell: ({ item }) => (
+          <td className="table-num font-semibold">
+            <LabItemPrice item={item} />
+          </td>
+        )
+      }
+    ]
+  })
 
   return (
     <div className="table-scroll">
       <table className="table table-fixed table-wide max-sm:min-w-0">
-        <colgroup>
-          <col className="w-[120px] max-sm:w-[80px]" />
-          <col className={`w-[120px] max-sm:w-[72px] ${tierClass}`} />
-          <col />
-          {withFame && <col className={`w-[100px] ${WIDE_ONLY}`} />}
-          <col className="w-[160px] max-sm:w-[128px]" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col" className="text-center">
-              {categoryLabel}
-            </th>
-            <th scope="col" className={`text-center ${tierClass}`}>
-              등급
-            </th>
-            <th scope="col">{itemLabel}</th>
-            {withFame && (
-              <th scope="col" className={`table-num ${WIDE_ONLY}`}>
-                명성
-              </th>
-            )}
-            <th scope="col" className="table-num">
-              최저가
-            </th>
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead>{table.header}</thead>
         <tbody>
-          {rows.flatMap(({ category, tiers }, categoryIndex) => {
-            const categoryRowCount = tiers.reduce((sum, { items }) => sum + items.length, 0)
-            const categoryCellBorder = categoryIndex === rows.length - 1 ? LAST_ROW_CELL : ''
-
-            return tiers.flatMap(({ tier, items }, tierIndex) =>
-              items.map(({ item, others }, itemIndex) => (
-                <tr key={`${category}:${tier}:${item.itemName}`}>
-                  {tierIndex === 0 && itemIndex === 0 && (
-                    // 한 tbody 안의 scope="rowgroup"은 뒤 부위의 행까지 덮으므로 합친 행만 덮는 row로 둔다.
-                    <th
-                      scope="row"
-                      rowSpan={categoryRowCount}
-                      className={`text-center font-semibold ${categoryCellBorder}`}
-                    >
-                      {CATEGORY_NAMES[category]}
-                    </th>
-                  )}
-                  {itemIndex === 0 && (
-                    <td
-                      rowSpan={items.length}
-                      className={`${MERGED_ROW_CELL} text-center text-fg-muted ${tierClass}`}
-                    >
-                      {tier}
-                    </td>
-                  )}
-                  <td className={MERGED_ROW_CELL}>
-                    <LabItemName item={item} others={others} role={role} />
-                  </td>
-                  {withFame && (
-                    <td className={`table-num ${WIDE_ONLY}`}>{integerText(item.fame)}</td>
-                  )}
-                  <td className="table-num font-semibold">
-                    <LabItemPrice item={item} />
-                  </td>
-                </tr>
-              ))
-            )
-          })}
+          {table.rows.map(({ id, cells }) => (
+            <tr key={id}>{cells}</tr>
+          ))}
         </tbody>
       </table>
     </div>

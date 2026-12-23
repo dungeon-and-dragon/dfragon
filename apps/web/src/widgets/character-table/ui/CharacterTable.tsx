@@ -1,3 +1,4 @@
+import { type TableColumn, useDataTable } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { AdventureLink } from '#features/adventure-link'
 import type { ReactNode } from 'react'
@@ -76,111 +77,140 @@ export function CharacterTable<Row extends CharacterTableRow>({
 }): React.JSX.Element {
   const rankClass = rankOnNarrow ? '' : WIDE_ONLY
 
+  const affiliationColumns = affiliations.map(
+    (affiliation): TableColumn<Row> => ({
+      id: affiliation,
+      col: <col className={`${AFFILIATION_COLUMN} ${WIDE_ONLY}`} />,
+      header: (
+        <th scope="col" className={`text-center ${WIDE_ONLY}`}>
+          {AFFILIATION_HEADINGS[affiliation]}
+        </th>
+      ),
+      cell: (row) => (
+        <td className={`text-center text-fg-adventure ${WIDE_ONLY}`}>
+          <AffiliationLink affiliation={affiliation} character={row} />
+        </td>
+      )
+    })
+  )
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => `${row.serverId}/${row.characterId}`,
+    columns: [
+      ranked && {
+        id: 'rank',
+        col: <col className={`${RANK_COLUMN} ${rankClass}`} />,
+        header: (
+          <th scope="col" className={`table-num ${rankClass}`}>
+            #
+          </th>
+        ),
+        cell: (row) => (
+          <td className={`table-num ${rankClass}`}>
+            {row.rank != null && <RankNumber rank={row.rank} />}
+          </td>
+        )
+      },
+      {
+        id: 'character',
+        header: <th scope="col">캐릭터</th>,
+        cell: (row) => (
+          <td className={PORTRAIT_CELL}>
+            <CharacterCell
+              character={row}
+              adventureName={adventureBesideName ? row.adventureName : null}
+              characterPage={characterPage}
+              narrowStats={
+                <NarrowStats
+                  fame={row.fame}
+                  score={row.score}
+                  showsScore={scorePlacement != null}
+                  adventure={
+                    affiliations.includes('adventure') && !adventureBesideName ? row : undefined
+                  }
+                />
+              }
+            />
+          </td>
+        )
+      },
+      detail != null && {
+        id: 'detail',
+        col: <col className={DETAIL_COLUMN} />,
+        header: (
+          <th scope="col" className={DETAIL_CELL}>
+            {detail.name}
+          </th>
+        ),
+        cell: (row) => <td className={DETAIL_CELL}>{detail.render(row)}</td>
+      },
+      {
+        id: 'fame',
+        col: <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />,
+        header: (
+          <NumberHeading
+            label="명성"
+            column="fame"
+            sortedBy={sortedBy}
+            onSortChange={onSortChange}
+            className={WIDE_ONLY}
+          />
+        ),
+        cell: (row) =>
+          scorePlacement === 'belowFame' ? (
+            <td className={`table-num py-0 ${WIDE_ONLY}`}>
+              <span className="flex flex-col items-end">
+                <span className="leading-4">
+                  <CharacterMetric kind="fame" value={row.fame} />
+                </span>
+                <ScoreLine score={row.score} />
+              </span>
+            </td>
+          ) : (
+            <td className={`table-num ${WIDE_ONLY}`}>
+              <CharacterMetric kind="fame" value={row.fame} />
+            </td>
+          )
+      },
+      scorePlacement === 'column' && {
+        id: 'score',
+        col: <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />,
+        header: (
+          <NumberHeading
+            label="점수"
+            column="score"
+            sortedBy={sortedBy}
+            onSortChange={onSortChange}
+            className={WIDE_ONLY}
+          />
+        ),
+        cell: (row) => (
+          <td className={`table-num ${WIDE_ONLY}`}>
+            <ScoreValue score={row.score} />
+          </td>
+        )
+      },
+      ...affiliationColumns,
+      action != null && {
+        id: 'action',
+        col: <col className="w-[56px]" />,
+        header: <th scope="col" />,
+        cell: (row) => <td className="text-center">{action.render(row)}</td>
+      }
+    ]
+  })
+
   return (
     <div className="table-scroll">
       <table
         className={`table table-fixed${affiliations.length > 0 ? ' table-wide max-sm:min-w-0' : ''}`}
       >
-        <colgroup>
-          {ranked && <col className={`${RANK_COLUMN} ${rankClass}`} />}
-          <col />
-          {detail != null && <col className={DETAIL_COLUMN} />}
-          <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />
-          {scorePlacement === 'column' && <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />}
-          {affiliations.map((affiliation) => (
-            <col key={affiliation} className={`${AFFILIATION_COLUMN} ${WIDE_ONLY}`} />
-          ))}
-          {action != null && <col className="w-[56px]" />}
-        </colgroup>
-        <thead>
-          <tr>
-            {ranked && (
-              <th scope="col" className={`table-num ${rankClass}`}>
-                #
-              </th>
-            )}
-            <th scope="col">캐릭터</th>
-            {detail != null && (
-              <th scope="col" className={DETAIL_CELL}>
-                {detail.name}
-              </th>
-            )}
-            <NumberHeading
-              label="명성"
-              column="fame"
-              sortedBy={sortedBy}
-              onSortChange={onSortChange}
-              className={WIDE_ONLY}
-            />
-            {scorePlacement === 'column' && (
-              <NumberHeading
-                label="점수"
-                column="score"
-                sortedBy={sortedBy}
-                onSortChange={onSortChange}
-                className={WIDE_ONLY}
-              />
-            )}
-            {affiliations.map((affiliation) => (
-              <th key={affiliation} scope="col" className={`text-center ${WIDE_ONLY}`}>
-                {AFFILIATION_HEADINGS[affiliation]}
-              </th>
-            ))}
-            {action != null && <th scope="col" />}
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead>{table.header}</thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.serverId}/${row.characterId}`}>
-              {ranked && (
-                <td className={`table-num ${rankClass}`}>
-                  {row.rank != null && <RankNumber rank={row.rank} />}
-                </td>
-              )}
-              <td className={PORTRAIT_CELL}>
-                <CharacterCell
-                  character={row}
-                  adventureName={adventureBesideName ? row.adventureName : null}
-                  characterPage={characterPage}
-                  narrowStats={
-                    <NarrowStats
-                      fame={row.fame}
-                      score={row.score}
-                      showsScore={scorePlacement != null}
-                      adventure={
-                        affiliations.includes('adventure') && !adventureBesideName ? row : undefined
-                      }
-                    />
-                  }
-                />
-              </td>
-              {detail != null && <td className={DETAIL_CELL}>{detail.render(row)}</td>}
-              {scorePlacement === 'belowFame' ? (
-                <td className={`table-num py-0 ${WIDE_ONLY}`}>
-                  <span className="flex flex-col items-end">
-                    <span className="leading-4">
-                      <CharacterMetric kind="fame" value={row.fame} />
-                    </span>
-                    <ScoreLine score={row.score} />
-                  </span>
-                </td>
-              ) : (
-                <td className={`table-num ${WIDE_ONLY}`}>
-                  <CharacterMetric kind="fame" value={row.fame} />
-                </td>
-              )}
-              {scorePlacement === 'column' && (
-                <td className={`table-num ${WIDE_ONLY}`}>
-                  <ScoreValue score={row.score} />
-                </td>
-              )}
-              {affiliations.map((affiliation) => (
-                <td key={affiliation} className={`text-center text-fg-adventure ${WIDE_ONLY}`}>
-                  <AffiliationLink affiliation={affiliation} character={row} />
-                </td>
-              ))}
-              {action != null && <td className="text-center">{action.render(row)}</td>}
-            </tr>
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
           ))}
           {trailing}
         </tbody>

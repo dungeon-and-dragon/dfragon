@@ -1,3 +1,4 @@
+import { useDataTable } from '@dfragon/ui'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -6,6 +7,7 @@ import { type SoulPrice, useSoulPrices } from './api/useSoulPrices'
 
 const NAME = '소울 결정 가격'
 const SKELETON_COUNT = 6
+const LOADING_ROWS = Array.from({ length: SKELETON_COUNT }, () => null)
 const integer = new Intl.NumberFormat('ko-KR')
 
 function goldOf(value: number | null): string {
@@ -41,70 +43,92 @@ function SoulPrices(): React.JSX.Element {
     case 'loading':
       return (
         <div aria-busy="true">
-          <SoulPriceTable>
-            {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-              <SkeletonRow key={index} />
-            ))}
-          </SoulPriceTable>
+          <SoulPriceTable rows={LOADING_ROWS} />
         </div>
       )
     case 'error':
       return <StateMessage kind="error">{result.message}</StateMessage>
     case 'success':
-      return (
-        <SoulPriceTable>
-          {result.value.map((crystal) => (
-            <tr key={crystal.itemName}>
-              <td>
-                <span title={crystal.itemName} className="inline-block align-middle">
-                  <ItemIcon
-                    itemId={crystal.itemId}
-                    rarity={itemRarityOfGrade(crystal.itemRarity)}
-                  />
-                </span>
-              </td>
-              <td className="table-num">{goldOf(crystal.unitPrice)}</td>
-              <td className="table-num font-semibold">{goldOf(goldPerRevelation(crystal))}</td>
-            </tr>
-          ))}
-        </SoulPriceTable>
-      )
+      return <SoulPriceTable rows={result.value} />
   }
 }
 
-function SoulPriceTable({ children }: { children: React.ReactNode }): React.JSX.Element {
+function SoulPriceTable({ rows }: { rows: readonly (SoulPrice | null)[] }): React.JSX.Element {
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row, index) => {
+      const id = row?.itemName
+
+      if (id == null) {
+        return String(index)
+      }
+
+      return id
+    },
+    columns: [
+      {
+        id: 'crystal',
+        header: <th scope="col" />,
+        cell: (crystal) => (
+          <td>
+            {crystal !== null ? (
+              <span title={crystal.itemName} className="inline-block align-middle">
+                <ItemIcon itemId={crystal.itemId} rarity={itemRarityOfGrade(crystal.itemRarity)} />
+              </span>
+            ) : (
+              <span className="skeleton inline-block size-game-icon align-middle" />
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'price',
+        header: (
+          <th scope="col" className="table-num">
+            가격
+          </th>
+        ),
+        cell: (crystal) => (
+          <td className="table-num">
+            {crystal !== null ? (
+              goldOf(crystal.unitPrice)
+            ) : (
+              <span className="skeleton-text ml-auto w-[64px]" />
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'revelation',
+        header: (
+          <th scope="col" className="table-num">
+            계시 환산
+          </th>
+        ),
+        cell: (crystal) =>
+          crystal !== null ? (
+            <td className="table-num font-semibold">{goldOf(goldPerRevelation(crystal))}</td>
+          ) : (
+            <td className="table-num">
+              <span className="skeleton-text ml-auto w-[56px]" />
+            </td>
+          )
+      }
+    ]
+  })
+
   return (
     <div className="table-scroll">
       <table className="table">
-        <thead>
-          <tr>
-            <th scope="col" />
-            <th scope="col" className="table-num">
-              가격
-            </th>
-            <th scope="col" className="table-num">
-              계시 환산
-            </th>
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
+        <thead>{table.header}</thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <tr key={row.id} aria-hidden={row.original === null || undefined}>
+              {row.cells}
+            </tr>
+          ))}
+        </tbody>
       </table>
     </div>
-  )
-}
-
-function SkeletonRow(): React.JSX.Element {
-  return (
-    <tr aria-hidden>
-      <td>
-        <span className="skeleton inline-block size-game-icon align-middle" />
-      </td>
-      <td className="table-num">
-        <span className="skeleton-text ml-auto w-[64px]" />
-      </td>
-      <td className="table-num">
-        <span className="skeleton-text ml-auto w-[56px]" />
-      </td>
-    </tr>
   )
 }

@@ -9,13 +9,15 @@ import {
   Switch,
   TextField,
   TextFieldInput,
-  TextFieldLabel
+  TextFieldLabel,
+  useDataTable
 } from '@dfragon/ui'
 import {
   type ChangeEvent,
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   useState
 } from 'react'
 import type { OwnedAdventure } from '#entities/account'
@@ -459,6 +461,155 @@ function TeamFlagSettings({
   }
 
   const locked = actions.pending || selection.length === 0
+  const table = useDataTable<OwnedCharacter>({
+    data: orderedRows,
+    getRowId: characterKey,
+    columns: [
+      {
+        id: 'selection',
+        col: <col className="w-[44px] @max-[980px]/adventure:w-[40px]" />,
+        header: (
+          <th scope="col" className="text-center">
+            <Checkbox
+              aria-label="전체 선택"
+              checked={all}
+              indeterminate={!all && selection.length > 0}
+              disabled={actions.pending}
+              onCheckedChange={selectAll}
+            />
+          </th>
+        ),
+        cell: (row) => {
+          function select(checked: boolean): void {
+            toggleSelected(row, checked)
+          }
+
+          return (
+            <td className="px-0 text-center">
+              <Checkbox
+                aria-label={`${row.characterName} 선택`}
+                checked={selected.has(characterKey(row))}
+                disabled={actions.pending}
+                onCheckedChange={select}
+              />
+            </td>
+          )
+        }
+      },
+      {
+        id: 'character',
+        col: <col />,
+        header: <th scope="col">캐릭터</th>,
+        cell: (row) => (
+          <td className="py-0 @max-[980px]/adventure:px-1">
+            <CharacterCell
+              character={row}
+              stackOnCompact
+              narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
+              narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
+            />
+          </td>
+        )
+      },
+      {
+        id: 'fame',
+        col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
+        header: (
+          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            명성
+          </th>
+        ),
+        cell: (row) => (
+          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            <CharacterMetric kind="fame" value={row.fame} />
+          </td>
+        )
+      },
+      {
+        id: 'score',
+        col: <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />,
+        header: (
+          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            점수
+          </th>
+        ),
+        cell: (row) => (
+          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            <ScoreValue score={row.score} />
+          </td>
+        )
+      },
+      {
+        id: 'weekly',
+        col: <col className="w-[96px] @max-[980px]/adventure:w-[56px]" />,
+        header: (
+          <th scope="col" className="px-1 text-center">
+            숙제
+          </th>
+        ),
+        cell: (row) => {
+          function changeWeekly(weekly: boolean): void {
+            changeRow(row, { weekly })
+          }
+
+          return (
+            <td className="px-1 text-center">
+              <Switch
+                checked={row.weekly}
+                aria-label={`${row.characterName} 숙제 ${row.weekly ? '제외' : '포함'}`}
+                disabled={actions.pending}
+                onCheckedChange={changeWeekly}
+              />
+            </td>
+          )
+        }
+      },
+      {
+        id: 'visibility',
+        col: <col className={ROSTER_VISIBILITY_COLUMN} />,
+        header: (
+          <th scope="col" className="px-0 text-center">
+            공개
+          </th>
+        ),
+        cell: (row) => {
+          function toggleVisibility(): void {
+            changeRow(row, { visible: !row.visible })
+          }
+
+          return (
+            <td className="px-0 text-center">
+              <RosterVisibility
+                characterName={row.characterName}
+                visible={row.visible}
+                disabled={actions.pending}
+                onToggle={toggleVisibility}
+              />
+            </td>
+          )
+        }
+      },
+      {
+        id: 'order',
+        col: <col className="w-[96px] @max-[980px]/adventure:w-16" />,
+        header: (
+          <th scope="col" className="px-0 text-center">
+            순서
+          </th>
+        ),
+        cell: (row, index) => (
+          <CharacterOrderCell
+            row={row}
+            previous={orderedKeys[index - 1]}
+            next={orderedKeys[index + 1]}
+            disabled={actions.pending}
+            onMove={moveCharacter}
+          />
+        )
+      }
+    ]
+  })
+
   if (rows.length === 0) {
     return null
   }
@@ -492,57 +643,19 @@ function TeamFlagSettings({
       </div>
       <div className="table-scroll @container/adventure">
         <table className="table table-fixed">
-          <colgroup>
-            <col className="w-[44px] @max-[980px]/adventure:w-[40px]" />
-            <col />
-            <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />
-            <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />
-            <col className="w-[96px] @max-[980px]/adventure:w-[56px]" />
-            <col className={ROSTER_VISIBILITY_COLUMN} />
-            <col className="w-[96px] @max-[980px]/adventure:w-16" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col" className="text-center">
-                <Checkbox
-                  aria-label="전체 선택"
-                  checked={all}
-                  indeterminate={!all && selection.length > 0}
-                  disabled={actions.pending}
-                  onCheckedChange={selectAll}
-                />
-              </th>
-              <th scope="col">캐릭터</th>
-              <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
-                명성
-              </th>
-              <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
-                점수
-              </th>
-              <th scope="col" className="px-1 text-center">
-                숙제
-              </th>
-              <th scope="col" className="px-0 text-center">
-                공개
-              </th>
-              <th scope="col" className="px-0 text-center">
-                순서
-              </th>
-            </tr>
-          </thead>
+          {table.colgroup}
+          <thead>{table.header}</thead>
           <tbody>
-            {orderedRows.map((row, index) => (
+            {table.rows.map((row) => (
               <FlagRow
-                key={characterKey(row)}
-                row={row}
-                previous={orderedKeys[index - 1]}
-                next={orderedKeys[index + 1]}
-                onMove={moveCharacter}
-                checked={selected.has(characterKey(row))}
+                key={row.id}
+                id={row.id}
+                checked={selected.has(row.id)}
                 disabled={actions.pending}
-                onSelect={toggleSelected}
-                onChange={changeRow}
-              />
+                onMove={moveCharacter}
+              >
+                {row.cells}
+              </FlagRow>
             ))}
           </tbody>
         </table>
@@ -572,41 +685,18 @@ function arrangeCharacters(
 }
 
 function FlagRow({
-  row,
-  previous,
-  next,
+  id,
   checked,
   disabled,
-  onSelect,
-  onChange,
-  onMove
+  onMove,
+  children
 }: {
-  row: OwnedCharacter
-  previous?: string
-  next?: string
+  id: string
   checked: boolean
   disabled: boolean
-  onSelect: (row: OwnedCharacter, checked: boolean) => void
-  onChange: (row: OwnedCharacter, patch: Partial<CharacterFlags>) => void
   onMove: (source: string, target: string) => void
+  children: ReactNode
 }): React.JSX.Element {
-  const key = characterKey(row)
-
-  function select(checked: boolean): void {
-    onSelect(row, checked)
-  }
-  function weekly(weekly: boolean): void {
-    onChange(row, { weekly })
-  }
-  function visibility(): void {
-    onChange(row, { visible: !row.visible })
-  }
-
-  function drag(event: DragEvent<HTMLButtonElement>): void {
-    event.dataTransfer.setData(CHARACTER_ORDER_DATA, key)
-    event.dataTransfer.effectAllowed = 'move'
-  }
-
   function allowDrop(event: DragEvent<HTMLTableRowElement>): void {
     if (!disabled && event.dataTransfer.types.includes(CHARACTER_ORDER_DATA)) {
       event.preventDefault()
@@ -617,8 +707,35 @@ function FlagRow({
   function drop(event: DragEvent<HTMLTableRowElement>): void {
     if (!disabled) {
       event.preventDefault()
-      onMove(event.dataTransfer.getData(CHARACTER_ORDER_DATA), key)
+      onMove(event.dataTransfer.getData(CHARACTER_ORDER_DATA), id)
     }
+  }
+
+  return (
+    <tr aria-selected={checked ? true : undefined} onDragOver={allowDrop} onDrop={drop}>
+      {children}
+    </tr>
+  )
+}
+
+function CharacterOrderCell({
+  row,
+  previous,
+  next,
+  disabled,
+  onMove
+}: {
+  row: OwnedCharacter
+  previous?: string
+  next?: string
+  disabled: boolean
+  onMove: (source: string, target: string) => void
+}): React.JSX.Element {
+  const key = characterKey(row)
+
+  function drag(event: DragEvent<HTMLButtonElement>): void {
+    event.dataTransfer.setData(CHARACTER_ORDER_DATA, key)
+    event.dataTransfer.effectAllowed = 'move'
   }
 
   function moveUp(): void {
@@ -644,74 +761,34 @@ function FlagRow({
   }
 
   return (
-    <tr aria-selected={checked ? true : undefined} onDragOver={allowDrop} onDrop={drop}>
-      <td className="px-0 text-center">
-        <Checkbox
-          aria-label={`${row.characterName} 선택`}
-          checked={checked}
+    <td className="px-0 text-center">
+      <div className="inline-flex items-center">
+        <button
+          type="button"
+          draggable={!disabled}
           disabled={disabled}
-          onCheckedChange={select}
+          onDragStart={drag}
+          onKeyDown={moveByKey}
+          aria-label={`${row.characterName} 순서 변경`}
+          className={`focus-ring-inset btn btn-ghost btn-sm w-8 cursor-grab px-0 ${ROSTER_WIDE_ONLY}`}
+        >
+          <span aria-hidden="true">⠿</span>
+        </button>
+        <IconButton
+          size="sm"
+          aria-label={`${row.characterName} 위로`}
+          disabled={disabled || previous === undefined}
+          onClick={moveUp}
+          icon={<ChevronUpIcon />}
         />
-      </td>
-      <td className="py-0 @max-[980px]/adventure:px-1">
-        <CharacterCell
-          character={row}
-          stackOnCompact
-          narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
-          narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
+        <IconButton
+          size="sm"
+          aria-label={`${row.characterName} 아래로`}
+          disabled={disabled || next === undefined}
+          onClick={moveDown}
+          icon={<ChevronDownIcon />}
         />
-      </td>
-      <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
-        <CharacterMetric kind="fame" value={row.fame} />
-      </td>
-      <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
-        <ScoreValue score={row.score} />
-      </td>
-      <td className="px-1 text-center">
-        <Switch
-          checked={row.weekly}
-          aria-label={`${row.characterName} 숙제 ${row.weekly ? '제외' : '포함'}`}
-          disabled={disabled}
-          onCheckedChange={weekly}
-        />
-      </td>
-      <td className="px-0 text-center">
-        <RosterVisibility
-          characterName={row.characterName}
-          visible={row.visible}
-          disabled={disabled}
-          onToggle={visibility}
-        />
-      </td>
-      <td className="px-0 text-center">
-        <div className="inline-flex items-center">
-          <button
-            type="button"
-            draggable={!disabled}
-            disabled={disabled}
-            onDragStart={drag}
-            onKeyDown={moveByKey}
-            aria-label={`${row.characterName} 순서 변경`}
-            className={`focus-ring-inset btn btn-ghost btn-sm w-8 cursor-grab px-0 ${ROSTER_WIDE_ONLY}`}
-          >
-            <span aria-hidden="true">⠿</span>
-          </button>
-          <IconButton
-            size="sm"
-            aria-label={`${row.characterName} 위로`}
-            disabled={disabled || previous === undefined}
-            onClick={moveUp}
-            icon={<ChevronUpIcon />}
-          />
-          <IconButton
-            size="sm"
-            aria-label={`${row.characterName} 아래로`}
-            disabled={disabled || next === undefined}
-            onClick={moveDown}
-            icon={<ChevronDownIcon />}
-          />
-        </div>
-      </td>
-    </tr>
+      </div>
+    </td>
   )
 }

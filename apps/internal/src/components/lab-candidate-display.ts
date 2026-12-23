@@ -63,14 +63,6 @@ export type Sort = { key: SortKey; direction: 'asc' | 'desc' }
 
 export const DEFAULT_SORT: Sort = { key: 'fame', direction: 'desc' }
 
-const NUMBER_OF: Readonly<
-  Record<Exclude<SortKey, 'name'>, (candidate: LabCandidate) => number | null>
-> = {
-  fame: ({ fame }) => fame,
-  price: ({ unitPrice }) => unitPrice,
-  wear: ({ wearCount }) => wearCount
-}
-
 export function nextSort(current: Sort, key: SortKey): Sort {
   if (current.key === key) {
     const direction = current.direction === 'asc' ? 'desc' : 'asc'
@@ -81,26 +73,4 @@ export function nextSort(current: Sort, key: SortKey): Sort {
   const direction = key === 'name' ? 'asc' : 'desc'
 
   return { key, direction }
-}
-
-// 값이 없는 줄은 정렬 방향과 상관없이 맨 뒤에 둔다.
-export function sortCandidates(candidates: readonly LabCandidate[], sort: Sort): LabCandidate[] {
-  const sign = sort.direction === 'asc' ? 1 : -1
-
-  if (sort.key === 'name') {
-    return [...candidates].sort((left, right) => sign * left.itemName.localeCompare(right.itemName))
-  }
-
-  const numberOf = NUMBER_OF[sort.key]
-
-  return [...candidates].sort((left, right) => {
-    const leftValue = numberOf(left)
-    const rightValue = numberOf(right)
-
-    if (leftValue === null || rightValue === null) {
-      return Number(leftValue === null) - Number(rightValue === null)
-    }
-
-    return sign * (leftValue - rightValue)
-  })
 }

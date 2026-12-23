@@ -1,3 +1,4 @@
+import { useDataTable } from '@dfragon/ui'
 import {
   avatarSlotLabel,
   type CharacterDetailView,
@@ -21,45 +22,87 @@ const EMBLEM_STAT = /\[([^\]]+)\]$/
 export function AvatarTable({ avatars }: { avatars: readonly Avatar[] }): React.JSX.Element {
   const aura = avatars.find((avatar) => avatar.slotId === 'AURORA')
   const auraSkin = avatars.find((avatar) => avatar.slotId === 'AURA_SKIN')
+  const rows = avatars.flatMap((avatar, index) => {
+    if (avatar.slotId === 'AURA_SKIN' && aura != null) {
+      return []
+    }
+
+    const showsAuraSkinAsClone =
+      avatar.slotId === 'AURORA' && avatar.clone?.itemId == null && auraSkin != null
+
+    const displayedAvatar = showsAuraSkinAsClone
+      ? { ...avatar, clone: { itemId: auraSkin.itemId, itemName: auraSkin.itemName } }
+      : avatar
+
+    const key = String(avatar.slotId ?? index)
+
+    return [{ key, avatar: displayedAvatar }]
+  })
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.key,
+    columns: [
+      {
+        id: 'slot',
+        header: (
+          <th scope="col" className={`${avatarClasses.slotColumn} max-sm:hidden`}>
+            부위
+          </th>
+        ),
+        cell: ({ avatar }) => (
+          <td className={`${slot} max-sm:hidden`}>{avatarSlotLabel(avatar.slotName)}</td>
+        )
+      },
+      {
+        id: 'item',
+        header: <th scope="col">아바타</th>,
+        cell: ({ avatar }) => (
+          <td>
+            <AvatarItem avatar={avatar} />
+          </td>
+        )
+      },
+      {
+        id: 'option',
+        header: (
+          <th scope="col" className={avatarClasses.optionColumn}>
+            옵션
+          </th>
+        ),
+        cell: ({ avatar }) => <td>{avatar.optionAbility}</td>
+      },
+      {
+        id: 'emblem',
+        header: (
+          <th scope="col" className={avatarClasses.emblemColumn}>
+            엠블렘
+          </th>
+        ),
+        cell: ({ avatar }) => (
+          <td>
+            <Emblems emblems={avatar.emblems} />
+          </td>
+        )
+      }
+    ]
+  })
 
   return (
     <div className="table-scroll">
       <table className="table table-wrap min-w-[800px] max-sm:min-w-0">
-        <thead>
-          <tr>
-            <th scope="col" className={`${avatarClasses.slotColumn} max-sm:hidden`}>
-              부위
-            </th>
-            <th scope="col">아바타</th>
-            <th scope="col" className={`${avatarClasses.optionColumn}`}>
-              옵션
-            </th>
-            <th scope="col" className={`${avatarClasses.emblemColumn}`}>
-              엠블렘
-            </th>
-          </tr>
-        </thead>
+        <thead>{table.header}</thead>
         <tbody>
-          {avatars.map((avatar, index) => {
-            if (avatar.slotId === 'AURA_SKIN' && aura != null) {
-              return null
-            }
-
-            const showsAuraSkinAsClone =
-              avatar.slotId === 'AURORA' && avatar.clone?.itemId == null && auraSkin != null
-            const displayedAvatar = showsAuraSkinAsClone
-              ? { ...avatar, clone: { itemId: auraSkin.itemId, itemName: auraSkin.itemName } }
-              : avatar
-
-            return <AvatarRow key={avatar.slotId ?? index} avatar={displayedAvatar} />
-          })}
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
+          ))}
         </tbody>
       </table>
     </div>
   )
 }
 
-export function AvatarRow({
+export function AvatarItem({
   avatar,
   cloneIconSpace = true
 }: {
@@ -71,34 +114,25 @@ export function AvatarRow({
   const cloneName = avatar.clone?.itemName ?? null
 
   return (
-    <tr>
-      <td className={`${slot} max-sm:hidden`}>{avatarSlotLabel(avatar.slotName)}</td>
-      <td>
-        <div className={itemClasses.item}>
-          <span className="flex shrink-0 gap-1">
-            <ItemIcon itemId={item.itemId} rarity={item.rarity} />
-            {cloneId != null && <ItemIcon itemId={cloneId} rarity={null} />}
-            {cloneId == null && cloneIconSpace && (
-              <span aria-hidden="true" className={itemClasses.iconSpace} />
-            )}
+    <div className={itemClasses.item}>
+      <span className="flex shrink-0 gap-1">
+        <ItemIcon itemId={item.itemId} rarity={item.rarity} />
+        {cloneId != null && <ItemIcon itemId={cloneId} rarity={null} />}
+        {cloneId == null && cloneIconSpace && (
+          <span aria-hidden="true" className={itemClasses.iconSpace} />
+        )}
+      </span>
+      <span className="flex min-w-0 items-baseline gap-2 max-md:flex-col max-md:gap-0">
+        <span className="shrink-0 whitespace-nowrap max-sm:shrink max-sm:whitespace-normal">
+          <ItemName name={item.itemName} rarity={item.rarity} />
+        </span>
+        {cloneName != null && (
+          <span title={cloneName} className={avatarClasses.clone}>
+            {cloneName}
           </span>
-          <span className="flex min-w-0 items-baseline gap-2 max-md:flex-col max-md:gap-0">
-            <span className="shrink-0 whitespace-nowrap max-sm:shrink max-sm:whitespace-normal">
-              <ItemName name={item.itemName} rarity={item.rarity} />
-            </span>
-            {cloneName != null && (
-              <span title={cloneName} className={avatarClasses.clone}>
-                {cloneName}
-              </span>
-            )}
-          </span>
-        </div>
-      </td>
-      <td>{avatar.optionAbility}</td>
-      <td>
-        <Emblems emblems={avatar.emblems} />
-      </td>
-    </tr>
+        )}
+      </span>
+    </div>
   )
 }
 
@@ -106,7 +140,7 @@ type Emblem = Avatar['emblems'][number]
 
 const PLATINUM_SLOT = '플래티넘'
 
-function Emblems({ emblems }: { emblems: readonly Emblem[] }): React.JSX.Element | null {
+export function Emblems({ emblems }: { emblems: readonly Emblem[] }): React.JSX.Element | null {
   const named = emblems.filter((emblem) => emblem.itemName != null)
   if (named.length === 0) {
     return null

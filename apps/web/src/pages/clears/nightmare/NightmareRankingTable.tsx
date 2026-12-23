@@ -1,4 +1,4 @@
-import { Tooltip, WarningIcon } from '@dfragon/ui'
+import { type TableColumn, Tooltip, useDataTable, WarningIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { CHARACTER_PAGE_PATHS, ServerBadge } from '#entities/character'
 import {
@@ -79,74 +79,110 @@ export function NightmareRankingTable({
   rows: readonly RankingRow[]
   showsGrow: boolean
 }): React.JSX.Element {
+  const trialColumns = TRIALS.map<TableColumn<RankingRow>>((trial, index) => ({
+    id: trial,
+    col: <col className={TRIAL_COLUMN} />,
+    header: (
+      <th scope="col" className="text-center">
+        {trial}
+      </th>
+    ),
+    cell: (row) => (
+      <td className="text-center">
+        <TrialLevel level={row.trials[index] ?? 0} />
+      </td>
+    )
+  }))
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => `${row.serverId}/${row.characterName}`,
+    columns: [
+      {
+        id: 'rank',
+        col: <col className={RANK_COLUMN} />,
+        header: (
+          <th scope="col" className="table-num">
+            #
+          </th>
+        ),
+        cell: (row) => (
+          <td className="table-num">
+            <RankNumber rank={row.rank} />
+          </td>
+        )
+      },
+      {
+        id: 'character',
+        header: <th scope="col">캐릭터</th>,
+        cell: (row) => (
+          <td>
+            <span className="flex min-w-0 items-center gap-2">
+              <ServerBadge serverId={row.serverId} />
+              <CharacterName row={row} />
+              {showsGrow && (
+                <span className="min-w-0 truncate text-xs text-fg-subtle">{row.growName}</span>
+              )}
+            </span>
+          </td>
+        )
+      },
+      ...trialColumns,
+      {
+        id: 'actionPoint',
+        col: <col className={ACTION_POINT_COLUMN} />,
+        header: (
+          <th scope="col" className="table-num">
+            액션 포인트
+          </th>
+        ),
+        cell: (row) => (
+          <td className="table-num font-semibold">{integer.format(row.actionPoint)}</td>
+        )
+      },
+      {
+        id: 'score',
+        col: <col className={SCORE_COLUMN} />,
+        header: (
+          <th scope="col" className="table-num">
+            <span className="inline-flex items-center gap-1">
+              점수
+              <ScoreNoticeIcon />
+            </span>
+          </th>
+        ),
+        cell: (row) => (
+          <td className="table-num">
+            <ScoreValue score={row.maxScore} />
+          </td>
+        )
+      },
+      {
+        id: 'fame',
+        col: <col className={FAME_COLUMN} />,
+        header: (
+          <th scope="col" className="table-num">
+            명성
+          </th>
+        ),
+        cell: (row) => (
+          <td className="table-num">
+            <CharacterMetric kind="fame" value={row.maxFame} />
+          </td>
+        )
+      }
+    ]
+  })
+
   return (
     <div className="table-scroll">
       <table className={`table table-fixed ${TABLE_MIN_WIDTH}`}>
-        <colgroup>
-          <col className={RANK_COLUMN} />
-          <col />
-          {TRIALS.map((trial) => (
-            <col key={trial} className={TRIAL_COLUMN} />
-          ))}
-          <col className={ACTION_POINT_COLUMN} />
-          <col className={SCORE_COLUMN} />
-          <col className={FAME_COLUMN} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col" className="table-num">
-              #
-            </th>
-            <th scope="col">캐릭터</th>
-            {TRIALS.map((trial) => (
-              <th key={trial} scope="col" className="text-center">
-                {trial}
-              </th>
-            ))}
-            <th scope="col" className="table-num">
-              액션 포인트
-            </th>
-            <th scope="col" className="table-num">
-              <span className="inline-flex items-center gap-1">
-                점수
-                <ScoreNoticeIcon />
-              </span>
-            </th>
-            <th scope="col" className="table-num">
-              명성
-            </th>
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead>{table.header}</thead>
         <tbody>
-          {rows.map((row) => (
-            <tr
-              key={`${row.serverId}/${row.characterName}`}
-              className={row.cleared ? undefined : UNCLEARED_ROW}
-            >
-              <td className="table-num">
-                <RankNumber rank={row.rank} />
-              </td>
-              <td>
-                <span className="flex min-w-0 items-center gap-2">
-                  <ServerBadge serverId={row.serverId} />
-                  <CharacterName row={row} />
-                  {showsGrow && (
-                    <span className="min-w-0 truncate text-xs text-fg-subtle">{row.growName}</span>
-                  )}
-                </span>
-              </td>
-              {TRIALS.map((trial, index) => (
-                <td key={trial} className="text-center">
-                  <TrialLevel level={row.trials[index] ?? 0} />
-                </td>
-              ))}
-              <td className="table-num font-semibold">{integer.format(row.actionPoint)}</td>
-              <td className="table-num">
-                <ScoreValue score={row.maxScore} />
-              </td>
-              <td className="table-num">
-                <CharacterMetric kind="fame" value={row.maxFame} />
-              </td>
+          {table.rows.map((row) => (
+            <tr key={row.id} className={row.original.cleared ? undefined : UNCLEARED_ROW}>
+              {row.cells}
             </tr>
           ))}
         </tbody>

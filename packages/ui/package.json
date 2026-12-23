@@ -20,6 +20,9 @@
     "format": "biome format --write && node ../../scripts/statement-spacing.mjs --write",
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check"
   },
+  "dependencies": {
+    "@tanstack/react-table": "catalog:"
+  },
   "peerDependencies": {
     "@base-ui/react": "catalog:",
     "react": "catalog:",

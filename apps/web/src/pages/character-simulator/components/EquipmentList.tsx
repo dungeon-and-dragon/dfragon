@@ -1,3 +1,5 @@
+import { useDataTable } from '@dfragon/ui'
+import type { ReactNode } from 'react'
 import {
   enhancementTextClasses,
   ItemIcon,
@@ -14,10 +16,7 @@ import {
   FULL_POTENCY,
   resolvedItemsOf,
   type SimulatorChanges,
-  type SimulatorEquipmentSet,
   type SimulatorRow,
-  type SimulatorSlot,
-  type SimulatorSlotItem,
   slotItemChoiceOf,
   variantChoiceOf
 } from '#pages/character-simulator/model/simulator-draft'
@@ -47,6 +46,21 @@ const PICK =
 
 type SelectTarget = (key: string) => void
 
+type LabelTableRow = {
+  key: string
+  label: string
+  content: ReactNode
+}
+
+type EquipmentTableRow = LabelTableRow & {
+  reinforcement?: ReactNode
+  enchantment?: ReactNode
+}
+
+function getRowId(row: LabelTableRow): string {
+  return row.key
+}
+
 export function EquipmentList({
   rows,
   targets,
@@ -65,109 +79,146 @@ export function EquipmentList({
   onSelect: SelectTarget
 }): React.JSX.Element {
   const resolved = resolvedItemsOf(rows, changes)
+  const data = targets.flatMap((target): EquipmentTableRow[] => {
+    const { key } = target
+
+    switch (target.kind) {
+      case 'equipmentSet':
+        return [
+          {
+            key,
+            label: '세트',
+            content: (
+              <SetText
+                name={equipmentSetNameOf(target.equipmentSet, changes) ?? EMPTY_SLOT_NAME}
+                setPoint={setPoint}
+              />
+            )
+          }
+        ]
+      case 'equipment': {
+        const { slot } = target
+        const draft = draftOf(slot, changes)
+        const exalted = variantChoiceOf(slot, draft.variantId)?.exalted === true
+        const enhancement = draft.amplified ? 'amplify' : 'enhance'
+        const shown = resolved[slot.slotId] ?? slot
+
+        return [
+          {
+            key,
+            label: slot.slotName ?? slot.slotId,
+            content: (
+              <ItemText
+                item={shown}
+                tune={tuneNumeral(draft.tune)}
+                potency={exalted ? draft.potency : null}
+              />
+            ),
+            reinforcement:
+              draft.reinforce > 0 ? (
+                <span
+                  className={`num ${enhancementTextClasses[enhancement]}`}
+                >{`+${draft.reinforce}`}</span>
+              ) : (
+                <span className="text-fg-subtle">{MISSING_VALUE}</span>
+              ),
+            enchantment: <EnchantText options={enchantLabelsOf(slot, draft.enchantId)} />
+          }
+        ]
+      }
+      case 'slotItem': {
+        const { slotItem } = target
+        const chosenId = slotItemChoiceOf(slotItem, changes)
+        const chosen = slotItem.choices.find(({ id }) => id === chosenId)
+        const item: ItemView =
+          chosen !== undefined
+            ? { itemId: chosen.itemId, itemName: chosen.name, rarity: chosen.rarity }
+            : slotItem
+
+        const platinum = slotItem.category !== 'aura' ? platinums[slotItem.category] : null
+
+        return [
+          {
+            key,
+            label: slotItem.slotName,
+            content: <ItemText item={item} platinumLevel={platinum?.value ?? null} />
+          }
+        ]
+      }
+      default:
+        return []
+    }
+  })
+
+  const table = useDataTable({
+    data,
+    getRowId,
+    columns: [
+      {
+        id: 'slot',
+        header: (
+          <th scope="col" className="w-[80px] max-sm:hidden">
+            부위
+          </th>
+        ),
+        cell: (row) => <td className={`${SLOT} max-sm:hidden`}>{row.label}</td>
+      },
+      {
+        id: 'equipment',
+        header: <th scope="col">장비</th>,
+        cell: (row) => (
+          <td>
+            <PickButton selected={row.key === selectedKey}>{row.content}</PickButton>
+          </td>
+        )
+      },
+      {
+        id: 'reinforcement',
+        header: (
+          <th scope="col" className="w-[88px]">
+            강화, 증폭
+          </th>
+        ),
+        cell: (row) => (
+          <td className={row.reinforcement === undefined ? undefined : 'whitespace-nowrap'}>
+            {row.reinforcement}
+          </td>
+        )
+      },
+      {
+        id: 'enchantment',
+        header: (
+          <th scope="col" className="w-[240px] max-sm:hidden">
+            마법부여
+          </th>
+        ),
+        cell: (row) => (
+          <td className={row.enchantment === undefined ? 'max-sm:hidden' : 'text-xs max-sm:hidden'}>
+            {row.enchantment}
+          </td>
+        )
+      }
+    ]
+  })
 
   return (
     <div className="table-scroll">
       <table className="table table-wrap table-fixed sm:min-w-[600px]">
-        <thead>
-          <tr>
-            <th scope="col" className="w-[80px] max-sm:hidden">
-              부위
-            </th>
-            <th scope="col">장비</th>
-            <th scope="col" className="w-[88px]">
-              강화, 증폭
-            </th>
-            <th scope="col" className="w-[240px] max-sm:hidden">
-              마법부여
-            </th>
-          </tr>
-        </thead>
+        <thead>{table.header}</thead>
         <tbody>
-          {targets.map((target) => {
-            const selected = target.key === selectedKey
-
-            switch (target.kind) {
-              case 'equipmentSet':
-                return (
-                  <EquipmentSetRow
-                    key={target.key}
-                    target={target.key}
-                    equipmentSet={target.equipmentSet}
-                    changes={changes}
-                    setPoint={setPoint}
-                    selected={selected}
-                    onSelect={onSelect}
-                  />
-                )
-              case 'equipment':
-                return (
-                  <EquipmentRow
-                    key={target.key}
-                    target={target.key}
-                    slot={target.slot}
-                    shown={resolved[target.slot.slotId] ?? target.slot}
-                    changes={changes}
-                    selected={selected}
-                    onSelect={onSelect}
-                  />
-                )
-              case 'slotItem':
-                return (
-                  <SlotItemRow
-                    key={target.key}
-                    target={target.key}
-                    slotItem={target.slotItem}
-                    changes={changes}
-                    platinums={platinums}
-                    selected={selected}
-                    onSelect={onSelect}
-                  />
-                )
-              case 'avatar':
-              case 'switching':
-              case 'oathSet':
-              case 'oathBody':
-              case 'oathUpgrade':
-              case 'crystal':
-                return null
-            }
-          })}
+          {table.rows.map((row) => (
+            <PickRow
+              key={row.id}
+              target={row.id}
+              selected={row.id === selectedKey}
+              onSelect={onSelect}
+            >
+              {row.cells}
+            </PickRow>
+          ))}
         </tbody>
       </table>
     </div>
-  )
-}
-
-function EquipmentSetRow({
-  target,
-  equipmentSet,
-  changes,
-  setPoint,
-  selected,
-  onSelect
-}: {
-  target: string
-  equipmentSet: SimulatorEquipmentSet
-  changes: SimulatorChanges
-  setPoint: SetPointView | null
-  selected: boolean
-  onSelect: SelectTarget
-}): React.JSX.Element {
-  return (
-    <PickRow target={target} selected={selected} onSelect={onSelect}>
-      <td className={`${SLOT} max-sm:hidden`}>세트</td>
-      <td>
-        <PickButton selected={selected}>
-          <SetText
-            name={equipmentSetNameOf(equipmentSet, changes) ?? EMPTY_SLOT_NAME}
-            setPoint={setPoint}
-          />
-        </PickButton>
-      </td>
-      <td />
-      <td className="max-sm:hidden" />
-    </PickRow>
   )
 }
 
@@ -256,90 +307,6 @@ function ItemText({
   )
 }
 
-function EquipmentRow({
-  target,
-  slot,
-  shown,
-  changes,
-  selected,
-  onSelect
-}: {
-  target: string
-  slot: SimulatorSlot
-  shown: ItemView
-  changes: SimulatorChanges
-  selected: boolean
-  onSelect: SelectTarget
-}): React.JSX.Element {
-  const draft = draftOf(slot, changes)
-  const exalted = variantChoiceOf(slot, draft.variantId)?.exalted === true
-  const enhancement = draft.amplified ? 'amplify' : 'enhance'
-
-  return (
-    <PickRow target={target} selected={selected} onSelect={onSelect}>
-      <td className={`${SLOT} max-sm:hidden`}>{slot.slotName ?? slot.slotId}</td>
-      <td>
-        <PickButton selected={selected}>
-          <ItemText
-            item={shown}
-            tune={tuneNumeral(draft.tune)}
-            potency={exalted ? draft.potency : null}
-          />
-        </PickButton>
-      </td>
-      <td className="whitespace-nowrap">
-        {draft.reinforce > 0 ? (
-          <span
-            className={`num ${enhancementTextClasses[enhancement]}`}
-          >{`+${draft.reinforce}`}</span>
-        ) : (
-          <span className="text-fg-subtle">{MISSING_VALUE}</span>
-        )}
-      </td>
-      <td className="text-xs max-sm:hidden">
-        <EnchantText options={enchantLabelsOf(slot, draft.enchantId)} />
-      </td>
-    </PickRow>
-  )
-}
-
-function SlotItemRow({
-  target,
-  slotItem,
-  changes,
-  platinums,
-  selected,
-  onSelect
-}: {
-  target: string
-  slotItem: SimulatorSlotItem
-  changes: SimulatorChanges
-  platinums: SimulatorPlatinums
-  selected: boolean
-  onSelect: SelectTarget
-}): React.JSX.Element {
-  const chosenId = slotItemChoiceOf(slotItem, changes)
-  const chosen = slotItem.choices.find(({ id }) => id === chosenId)
-  const item: ItemView =
-    chosen !== undefined
-      ? { itemId: chosen.itemId, itemName: chosen.name, rarity: chosen.rarity }
-      : slotItem
-  const platinum = slotItem.category !== 'aura' ? platinums[slotItem.category] : null
-
-  return (
-    <PickRow target={target} selected={selected} onSelect={onSelect}>
-      <td className={`${SLOT} max-sm:hidden`}>{slotItem.slotName}</td>
-      <td>
-        <PickButton selected={selected}>
-          <ItemText item={item} platinumLevel={platinum?.value ?? null} />
-        </PickButton>
-      </td>
-      <td />
-      <td className="max-sm:hidden" />
-    </PickRow>
-  )
-}
-
 export function OathList({
   targets,
   changes,
@@ -353,68 +320,48 @@ export function OathList({
   selectedKey: string | undefined
   onSelect: SelectTarget
 }): React.JSX.Element {
-  return (
-    <table className="table table-wrap table-fixed">
-      <tbody>
-        {targets.map((target) => {
-          const selected = target.key === selectedKey
+  const rows = targets.flatMap((target): LabelTableRow[] => {
+    const { key } = target
 
-          switch (target.kind) {
-            case 'oathSet':
-              return (
-                <LabelRow
-                  key={target.key}
-                  label="세트"
-                  target={target.key}
-                  selected={selected}
-                  onSelect={onSelect}
-                >
-                  <SetText
-                    name={oathSetNameOf(target.oath) ?? EMPTY_SLOT_NAME}
-                    setPoint={setPoint}
-                  />
-                </LabelRow>
-              )
-            case 'oathBody':
-              return (
-                <LabelRow
-                  key={target.key}
-                  label="서약"
-                  target={target.key}
-                  selected={selected}
-                  onSelect={onSelect}
-                >
-                  <OathBodyText body={target.body} changes={changes} />
-                </LabelRow>
-              )
-            case 'crystal': {
-              const { crystal } = target
-              const { tune } = crystalDraftOf(crystal, changes.oath)
-
-              return (
-                <LabelRow
-                  key={target.key}
-                  label={`결정 ${crystal.slotNo + 1}`}
-                  target={target.key}
-                  selected={selected}
-                  onSelect={onSelect}
-                >
-                  <ItemText item={crystalItemOf(crystal, changes.oath)} tune={tuneNumeral(tune)} />
-                </LabelRow>
-              )
-            }
-            case 'equipmentSet':
-            case 'equipment':
-            case 'slotItem':
-            case 'avatar':
-            case 'switching':
-            case 'oathUpgrade':
-              return null
+    switch (target.kind) {
+      case 'oathSet':
+        return [
+          {
+            key,
+            label: '세트',
+            content: (
+              <SetText name={oathSetNameOf(target.oath) ?? EMPTY_SLOT_NAME} setPoint={setPoint} />
+            )
           }
-        })}
-      </tbody>
-    </table>
-  )
+        ]
+      case 'oathBody':
+        return [
+          {
+            key,
+            label: '서약',
+            content: <OathBodyText body={target.body} changes={changes} />
+          }
+        ]
+      case 'crystal': {
+        const { crystal } = target
+        const { tune } = crystalDraftOf(crystal, changes.oath)
+
+        return [
+          {
+            key,
+            label: `결정 ${crystal.slotNo + 1}`,
+            content: (
+              <ItemText item={crystalItemOf(crystal, changes.oath)} tune={tuneNumeral(tune)} />
+            )
+          }
+        ]
+      }
+      default:
+        return []
+    }
+  })
+
+  return <LabelTable rows={rows} selectedKey={selectedKey} onSelect={onSelect} />
 }
 
 function avatarTextOf(changes: SimulatorChanges, weaponAvatar: SimulatorPlatinum | null): string {
@@ -441,93 +388,91 @@ export function EtcList({
   selectedKey: string | undefined
   onSelect: SelectTarget
 }): React.JSX.Element {
+  const rows = targets
+    .flatMap((target): LabelTableRow[] => {
+      const { key } = target
+
+      switch (target.kind) {
+        case 'avatar': {
+          const content = avatarTextOf(changes, weaponAvatar)
+
+          return [{ key, label: '아바타', content }]
+        }
+        case 'switching': {
+          const content = switchingTextOf(
+            target.switching,
+            changes.buffLevel,
+            changes.switchingEquipment
+          )
+
+          return [{ key, label: '스위칭', content }]
+        }
+        case 'oathUpgrade': {
+          const level = upgradeOf(target.upgrade, changes.oath.upgrade).length
+
+          return [
+            {
+              key,
+              label: target.upgrade.title,
+              content: level > 0 ? `${level}단계` : MISSING_VALUE
+            }
+          ]
+        }
+        default:
+          return []
+      }
+    })
+    .map((row) => ({ ...row, content: <span className="min-w-0">{row.content}</span> }))
+
+  return <LabelTable rows={rows} selectedKey={selectedKey} onSelect={onSelect} />
+}
+
+function LabelTable({
+  rows,
+  selectedKey,
+  onSelect
+}: {
+  rows: readonly LabelTableRow[]
+  selectedKey: string | undefined
+  onSelect: SelectTarget
+}): React.JSX.Element {
+  const table = useDataTable({
+    data: rows,
+    getRowId,
+    columns: [
+      {
+        id: 'label',
+        // "묵언의 진의"처럼 칸보다 긴 줄 이름은 말줄임하지 않고 두 줄로 둔다.
+        cell: (row) => (
+          <td className="w-[80px] text-xs text-fg-subtle max-sm:hidden">{row.label}</td>
+        )
+      },
+      {
+        id: 'item',
+        cell: (row) => (
+          <td>
+            <PickButton selected={row.key === selectedKey}>{row.content}</PickButton>
+          </td>
+        )
+      }
+    ]
+  })
+
   return (
     <table className="table table-wrap table-fixed">
       <tbody>
-        {targets.map((target) => {
-          const selected = target.key === selectedKey
-
-          switch (target.kind) {
-            case 'avatar':
-              return (
-                <LabelRow
-                  key={target.key}
-                  label="아바타"
-                  target={target.key}
-                  selected={selected}
-                  onSelect={onSelect}
-                >
-                  <span className="min-w-0">{avatarTextOf(changes, weaponAvatar)}</span>
-                </LabelRow>
-              )
-            case 'switching':
-              return (
-                <LabelRow
-                  key={target.key}
-                  label="스위칭"
-                  target={target.key}
-                  selected={selected}
-                  onSelect={onSelect}
-                >
-                  <span className="min-w-0">
-                    {switchingTextOf(
-                      target.switching,
-                      changes.buffLevel,
-                      changes.switchingEquipment
-                    )}
-                  </span>
-                </LabelRow>
-              )
-            case 'oathUpgrade': {
-              const level = upgradeOf(target.upgrade, changes.oath.upgrade).length
-
-              return (
-                <LabelRow
-                  key={target.key}
-                  label={target.upgrade.title}
-                  target={target.key}
-                  selected={selected}
-                  onSelect={onSelect}
-                >
-                  <span className="min-w-0">{level > 0 ? `${level}단계` : MISSING_VALUE}</span>
-                </LabelRow>
-              )
-            }
-            case 'equipmentSet':
-            case 'equipment':
-            case 'slotItem':
-            case 'oathSet':
-            case 'oathBody':
-            case 'crystal':
-              return null
-          }
-        })}
+        {table.rows.map((row) => (
+          <PickRow
+            key={row.id}
+            target={row.id}
+            selected={row.id === selectedKey}
+            onSelect={onSelect}
+          >
+            {row.cells}
+          </PickRow>
+        ))}
       </tbody>
     </table>
-  )
-}
-
-function LabelRow({
-  label,
-  target,
-  selected,
-  onSelect,
-  children
-}: {
-  label: string
-  target: string
-  selected: boolean
-  onSelect: SelectTarget
-  children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <PickRow target={target} selected={selected} onSelect={onSelect}>
-      {/* "묵언의 진의"처럼 칸보다 긴 줄 이름은 말줄임하지 않고 두 줄로 둔다. */}
-      <td className="w-[80px] text-xs text-fg-subtle max-sm:hidden">{label}</td>
-      <td>
-        <PickButton selected={selected}>{children}</PickButton>
-      </td>
-    </PickRow>
   )
 }
 

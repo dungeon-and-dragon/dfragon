@@ -1,4 +1,5 @@
 import { findWeaponVariant, type WeaponVariantLine } from '@dfragon/lib/equipment-variants'
+import { type TableColumn, useDataTable } from '@dfragon/ui'
 import {
   formatCount,
   ItemIcon,
@@ -67,43 +68,62 @@ function ItemCell({
   )
 }
 
+const SLOT_COLUMNS: readonly TableColumn<EpicSoulSlot>[] = [
+  {
+    id: 'slot',
+    col: <col className="w-[96px]" />,
+    header: <th scope="col">부위</th>,
+    cell: ({ slotId }) => (
+      <th scope="row" className="font-normal">
+        {SLOT_NAMES[slotId] ?? slotId}
+      </th>
+    )
+  },
+  {
+    id: 'item',
+    header: <th scope="col">장비</th>,
+    cell: (slot) => (
+      <td>
+        <ItemCell
+          itemId={slot.itemId}
+          name={wornNameOf(slot)}
+          rarity={slot.itemRarity}
+          tune={slot.tune}
+        />
+      </td>
+    )
+  },
+  {
+    id: 'souls',
+    col: <col className="w-[96px]" />,
+    header: (
+      <th scope="col" className="table-num">
+        에픽 소울
+      </th>
+    ),
+    cell: ({ souls }) => <td className="table-num font-semibold">{formatCount(souls)}</td>
+  }
+]
+
 export function EpicSoulSlotTable({
   slots
 }: {
   slots: readonly EpicSoulSlot[]
 }): React.JSX.Element {
+  const table = useDataTable({
+    data: slots,
+    getRowId: ({ slotId }) => slotId,
+    columns: SLOT_COLUMNS
+  })
+
   return (
     <table className="table table-fixed max-w-[720px]">
-      <colgroup>
-        <col className="w-[96px]" />
-        <col />
-        <col className="w-[96px]" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th scope="col">부위</th>
-          <th scope="col">장비</th>
-          <th scope="col" className="table-num">
-            에픽 소울
-          </th>
-        </tr>
-      </thead>
+      {table.colgroup}
+      <thead>{table.header}</thead>
       <tbody>
-        {slots.map((slot) => {
-          const { slotId, itemId, itemRarity, tune, souls } = slot
-
-          return (
-            <tr key={slotId}>
-              <th scope="row" className="font-normal">
-                {SLOT_NAMES[slotId] ?? slotId}
-              </th>
-              <td>
-                <ItemCell itemId={itemId} name={wornNameOf(slot)} rarity={itemRarity} tune={tune} />
-              </td>
-              <td className="table-num font-semibold">{formatCount(souls)}</td>
-            </tr>
-          )
-        })}
+        {table.rows.map(({ id, cells }) => (
+          <tr key={id}>{cells}</tr>
+        ))}
       </tbody>
     </table>
   )

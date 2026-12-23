@@ -1,3 +1,4 @@
+import { DataTable, useDataTable } from '@dfragon/ui'
 import { EMPTY_VALUE, formatCount, formatDateMinute } from '#ops-app/format'
 import { useCollection } from '#ops-app/ops-queries'
 import { panelClasses, textClasses } from './panel-classes'
@@ -8,6 +9,37 @@ export function CollectionPanel(): React.JSX.Element {
   const summary = collection.data
   const failures = summary?.failures ?? []
   const failureTotal = failures.reduce((total, { count }) => total + count, 0)
+
+  const table = useDataTable({
+    data: failures,
+    getRowId: ({ failure }) => failure,
+    columns: [
+      { id: 'failure', header: <th>실패 종류</th>, cell: ({ failure }) => <td>{failure}</td> },
+      {
+        id: 'count',
+        header: <th className="table-num">건수</th>,
+        cell: ({ count }) => <td className="table-num">{formatCount(count)}</td>
+      },
+      {
+        id: 'lastAttemptedAt',
+        header: <th>마지막 시도</th>,
+        cell: ({ lastAttemptedAt }) => (
+          <td className={`${textClasses.muted} num`}>
+            {lastAttemptedAt !== null ? formatDateMinute(lastAttemptedAt) : EMPTY_VALUE}
+          </td>
+        )
+      },
+      {
+        id: 'requeue',
+        header: <th className="table-num" />,
+        cell: ({ failure, count }) => (
+          <td className="text-right">
+            <RequeueButton label="되돌리기" title={failure} failure={failure} count={count} />
+          </td>
+        )
+      }
+    ]
+  })
 
   return (
     <section aria-label="수집 대기열" className={panelClasses.box}>
@@ -40,35 +72,7 @@ export function CollectionPanel(): React.JSX.Element {
       )}
       {failures.length > 0 && (
         <div className="table-scroll">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>실패 종류</th>
-                <th className="table-num">건수</th>
-                <th>마지막 시도</th>
-                <th className="table-num" />
-              </tr>
-            </thead>
-            <tbody>
-              {failures.map(({ failure, count, lastAttemptedAt }) => (
-                <tr key={failure}>
-                  <td>{failure}</td>
-                  <td className="table-num">{formatCount(count)}</td>
-                  <td className={`${textClasses.muted} num`}>
-                    {lastAttemptedAt !== null ? formatDateMinute(lastAttemptedAt) : EMPTY_VALUE}
-                  </td>
-                  <td className="text-right">
-                    <RequeueButton
-                      label="되돌리기"
-                      title={failure}
-                      failure={failure}
-                      count={count}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable table={table} />
         </div>
       )}
     </section>

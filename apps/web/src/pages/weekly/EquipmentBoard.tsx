@@ -1,4 +1,4 @@
-import { Tooltip } from '@dfragon/ui'
+import { type TableColumn, Tooltip, useDataTable } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import {
@@ -25,6 +25,7 @@ export const LOADING_ROWS = 4
 
 const CHARACTER_COLUMN = 'w-[232px]'
 const SLOT_CELL = 'px-0 text-center'
+const EQUIPMENT_PLACEHOLDERS = Array.from({ length: LOADING_ROWS }, () => null)
 
 function CharacterIdentity({ character }: { character: EquipmentCharacter }): React.JSX.Element {
   const image = characterImageUrl(character)
@@ -109,55 +110,78 @@ function HoldingIcon({
   )
 }
 
-function SlotColumns(): React.JSX.Element {
-  return (
-    <colgroup>
-      <col className={CHARACTER_COLUMN} />
-      {EQUIPMENT_SLOTS.map((slot) => (
-        <col key={slot} />
-      ))}
-    </colgroup>
-  )
-}
-
-function SlotHead({ sticky = false }: { sticky?: boolean }): React.JSX.Element {
-  const cell = sticky ? STICKY_HEAD_CELL : ''
-
-  return (
-    <thead className={sticky ? STICKY_HEAD : undefined}>
-      <tr>
-        <th scope="col" className={cell}>
-          캐릭터
+function useEquipmentTable(rows: readonly (EquipmentBoardRow | null)[], sticky: boolean) {
+  const headingClass = sticky ? STICKY_HEAD_CELL : ''
+  const slotColumns = EQUIPMENT_SLOTS.map(
+    (slot): TableColumn<EquipmentBoardRow | null> => ({
+      id: slot,
+      header: (
+        <th scope="col" className={`${SLOT_CELL} ${headingClass}`}>
+          {/* 900px 미만에서는 칸이 좁아 부위 이름이 겹치므로 숨긴다. */}
+          <span className="max-md:hidden">{slot}</span>
         </th>
-        {EQUIPMENT_SLOTS.map((slot) => (
-          <th key={slot} scope="col" className={`${SLOT_CELL} ${cell}`}>
-            {/* 900px 미만에서는 칸이 좁아 부위 이름이 겹치므로 숨긴다. */}
-            <span className="max-md:hidden">{slot}</span>
-          </th>
-        ))}
-      </tr>
-    </thead>
+      ),
+      cell: (row) => (
+        <td className={SLOT_CELL}>
+          {row !== null ? (
+            <HoldingIcon cell={row.slots.find((entry) => entry.slot === slot)?.cell ?? null} />
+          ) : (
+            <span className="skeleton inline-block size-game-icon align-middle" />
+          )}
+        </td>
+      )
+    })
   )
+
+  return useDataTable({
+    data: rows,
+    getRowId: (row, index) => {
+      const id = row?.character.characterId
+
+      if (id == null) {
+        return String(index)
+      }
+
+      return id
+    },
+    columns: [
+      {
+        id: 'character',
+        col: <col className={CHARACTER_COLUMN} />,
+        header: (
+          <th scope="col" className={headingClass}>
+            캐릭터
+          </th>
+        ),
+        cell: (row) => (
+          <td className="py-0">
+            {row !== null ? (
+              <CharacterIdentity character={row.character} />
+            ) : (
+              <div className="flex items-center gap-3">
+                <span className="skeleton portrait-sm" />
+                <span className="skeleton-text w-[88px]" />
+              </div>
+            )}
+          </td>
+        )
+      },
+      ...slotColumns
+    ]
+  })
 }
 
 function EquipmentTable({ rows }: { rows: readonly EquipmentBoardRow[] }): React.JSX.Element {
+  const table = useEquipmentTable(rows, true)
+
   return (
     <div className="max-sm:hidden @max-[650px]/site-content:relative @max-[650px]/site-content:overflow-x-auto">
       <table className="table table-fixed @max-[650px]/site-content:min-w-[650px]">
-        <SlotColumns />
-        <SlotHead sticky />
+        {table.colgroup}
+        <thead className={STICKY_HEAD}>{table.header}</thead>
         <tbody>
-          {rows.map(({ character, slots }) => (
-            <tr key={character.characterId}>
-              <td className="py-0">
-                <CharacterIdentity character={character} />
-              </td>
-              {slots.map(({ slot, cell }) => (
-                <td key={slot} className={SLOT_CELL}>
-                  <HoldingIcon cell={cell} />
-                </td>
-              ))}
-            </tr>
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
           ))}
         </tbody>
       </table>
@@ -204,25 +228,17 @@ export function EquipmentSection({
 }
 
 export function EquipmentSkeleton(): React.JSX.Element {
+  const table = useEquipmentTable(EQUIPMENT_PLACEHOLDERS, false)
+
   return (
     <div className="table-scroll" aria-busy="true">
       <table className="table table-fixed">
-        <SlotColumns />
-        <SlotHead />
+        {table.colgroup}
+        <thead>{table.header}</thead>
         <tbody>
-          {Array.from({ length: LOADING_ROWS }, (_, index) => (
-            <tr key={index} aria-hidden="true">
-              <td className="py-0">
-                <div className="flex items-center gap-3">
-                  <span className="skeleton portrait-sm" />
-                  <span className="skeleton-text w-[88px]" />
-                </div>
-              </td>
-              {EQUIPMENT_SLOTS.map((slot) => (
-                <td key={slot} className={SLOT_CELL}>
-                  <span className="skeleton inline-block size-game-icon align-middle" />
-                </td>
-              ))}
+          {table.rows.map((row) => (
+            <tr key={row.id} aria-hidden="true">
+              {row.cells}
             </tr>
           ))}
         </tbody>
@@ -269,46 +285,67 @@ function useOathIconOf(): (cell: HoldingCell) => string | null {
 export function OathSection({ rows }: { rows: readonly EquipmentBoardRow[] }): React.JSX.Element {
   const oathIconOf = useOathIconOf()
 
+  const crystalColumns = HOLDING_RARITIES.map(
+    (rarity, index): TableColumn<EquipmentBoardRow> => ({
+      id: rarity,
+      col: <col className="w-[76px] sm:w-[112px]" />,
+      header: (
+        <th scope="col" className={STICKY_HEAD_CELL}>
+          {`${rarity} 결정`}
+        </th>
+      ),
+      cell: ({ crystals }) => (
+        <td>
+          <CrystalCount crystal={crystals[index] ?? null} />
+        </td>
+      )
+    })
+  )
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: ({ character }) => character.characterId,
+    columns: [
+      {
+        id: 'character',
+        col: <col className="sm:w-[232px]" />,
+        header: (
+          <th scope="col" className={STICKY_HEAD_CELL}>
+            캐릭터
+          </th>
+        ),
+        cell: ({ character }) => (
+          <td className="py-0">
+            <CharacterIdentity character={character} />
+          </td>
+        )
+      },
+      {
+        id: 'oath',
+        col: <col className="max-sm:w-12" />,
+        header: (
+          <th scope="col" className={STICKY_HEAD_CELL}>
+            서약
+          </th>
+        ),
+        cell: ({ oath }) => (
+          <td>
+            <HoldingIcon cell={oath} src={oath !== null ? oathIconOf(oath) : null} />
+          </td>
+        )
+      },
+      ...crystalColumns
+    ]
+  })
+
   return (
     <ListBox name="서약">
       <table className="table table-fixed max-sm:[&_:is(th,td):not(:first-child)]:px-1">
-        <colgroup>
-          <col className="sm:w-[232px]" />
-          <col className="max-sm:w-12" />
-          {HOLDING_RARITIES.map((rarity) => (
-            <col key={rarity} className="w-[76px] sm:w-[112px]" />
-          ))}
-        </colgroup>
-        <thead className={STICKY_HEAD}>
-          <tr>
-            <th scope="col" className={STICKY_HEAD_CELL}>
-              캐릭터
-            </th>
-            <th scope="col" className={STICKY_HEAD_CELL}>
-              서약
-            </th>
-            {HOLDING_RARITIES.map((rarity) => (
-              <th key={rarity} scope="col" className={STICKY_HEAD_CELL}>
-                {`${rarity} 결정`}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead className={STICKY_HEAD}>{table.header}</thead>
         <tbody>
-          {rows.map(({ character, oath, crystals }) => (
-            <tr key={character.characterId}>
-              <td className="py-0">
-                <CharacterIdentity character={character} />
-              </td>
-              <td>
-                <HoldingIcon cell={oath} src={oath !== null ? oathIconOf(oath) : null} />
-              </td>
-              {HOLDING_RARITIES.map((rarity, index) => (
-                <td key={rarity}>
-                  <CrystalCount crystal={crystals[index] ?? null} />
-                </td>
-              ))}
-            </tr>
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
           ))}
         </tbody>
       </table>
