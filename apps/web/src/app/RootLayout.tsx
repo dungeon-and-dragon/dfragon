@@ -1,4 +1,5 @@
 import { Outlet } from '@tanstack/react-router'
+import { AccountSessionProvider } from '#entities/account'
 import { use, useEffect, useEffectEvent, useState } from 'react'
 import {
   type BrowserHost,
@@ -50,19 +51,21 @@ export function RootLayout(): React.JSX.Element {
   const [noteTarget, setNoteTarget] = useState<HTMLElement | null>(null)
 
   return (
-    <PageNoteTarget value={noteTarget}>
-      <SiteFrame
-        footerDetails={
-          <div className="site-footer-details">
-            <div ref={setNoteTarget} />
-            <span className="num">{__BUILD_COMMIT__}</span>
-          </div>
-        }
-      >
-        <CaptureScope>
-          <Outlet />
-        </CaptureScope>
-      </SiteFrame>
-    </PageNoteTarget>
+    <AccountSessionProvider>
+      <PageNoteTarget value={noteTarget}>
+        <SiteFrame
+          footerDetails={
+            <div className="site-footer-details">
+              <div ref={setNoteTarget} />
+              <span className="num">{__BUILD_COMMIT__}</span>
+            </div>
+          }
+        >
+          <CaptureScope>
+            <Outlet />
+          </CaptureScope>
+        </SiteFrame>
+      </PageNoteTarget>
+    </AccountSessionProvider>
   )
 }

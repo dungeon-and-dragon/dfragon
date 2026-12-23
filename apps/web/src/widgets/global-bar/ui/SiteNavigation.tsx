@@ -27,6 +27,7 @@ import {
 import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
+import { SiteAccount } from './SiteAccount'
 import { TodayGrade } from './TodayGrade'
 
 type MenuItem = {
@@ -396,8 +397,9 @@ export function SiteNavigation({
           <Brand />
         </div>
         <div className="site-brand-group">
-          <span>{pageLabel}</span>
+          <span className="truncate">{pageLabel}</span>
           <TodayGrade grade={grade} />
+          <SiteAccount compact />
         </div>
       </header>
 

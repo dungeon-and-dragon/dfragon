@@ -94,6 +94,8 @@ const RESPONSE_HEADER_RULES = {
       'Cache-Control': 'no-cache'
     }
   },
+  '/account': { headers: { 'Cache-Control': 'no-store' } },
+  '/account/**': { headers: { 'Cache-Control': 'no-store' } },
   '/assets/**': { headers: { 'Cache-Control': HASHED_ASSET_CACHE } },
   // Nitro는 모르는 확장자를 text/plain으로 내는데, 그러면 edge nginx가 30MB 모델을 요청마다 gzip으로 압축한다.
   '/ocr/korean-rec.onnx': { headers: { 'Content-Type': 'application/octet-stream' } }
