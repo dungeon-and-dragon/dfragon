@@ -5,9 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { RANKING_JOBS } from '#entities/character'
 import type { FameRankingFilter } from '#entities/ranking'
-import { ITEM_STATS_URL, itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
-import { SET_STATS_URL } from '#entities/ranking/api/set-stats.handlers'
-import { SKILL_STATS_URL, skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { PageNoteTarget } from '#shared/ui/page-note-target'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -20,9 +17,20 @@ import {
   fewSampleItemStats,
   fewSampleSetStats
 } from './api/equipment-patch.fixture'
-import { equipmentPatchHandlers } from './api/equipment-patch.handlers'
+import {
+  ARCHIVED_ITEM_SNAPSHOT_URL,
+  ARCHIVED_SET_SNAPSHOT_URL,
+  archivedItemSnapshotHandlers,
+  equipmentPatchHandlers
+} from './api/equipment-patch.handlers'
 import { skillPatchAfterFixture, skillPatchBeforeFixture } from './api/skill-patch.fixture'
-import { patchSkillVisibilityHandler, skillPatchHandler } from './api/skill-patch.handlers'
+import {
+  ARCHIVED_SKILL_SNAPSHOT_URL,
+  ARCHIVED_VISIBILITY_URL,
+  archivedSkillSnapshotHandlers,
+  patchSkillVisibilityHandler,
+  skillPatchHandler
+} from './api/skill-patch.handlers'
 import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import { SkillPatchScreen } from './SkillPatchScreen'
 
@@ -91,15 +99,15 @@ async function renderLoaded(filter: FameRankingFilter = WEAPON_MASTER_FILTER): P
   await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
 }
 
-function searchesOf(statsUrl: string): string[] {
+function pathsOf(path: RegExp): string[] {
   return requests
-    .filter((url) => `${url.origin}${url.pathname}` === statsUrl)
-    .map(({ search }) => search)
+    .filter((url) => path.test(url.pathname))
+    .map(({ pathname, search }) => pathname + search)
     .toSorted()
 }
 
-function skillSearches(): string[] {
-  return searchesOf(SKILL_STATS_URL)
+function skillPaths(): string[] {
+  return pathsOf(ARCHIVED_SKILL_SNAPSHOT_URL)
 }
 
 function tableRows(): string[][] {
@@ -154,10 +162,15 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   )
   await renderLoaded()
 
-  const job = `jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`
-  expect(skillSearches()).toEqual(
-    [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
+  const job = `/closed/${SWORDMAN.jobId}/${WEAPON_MASTER.jobGrowId}.all`
+  expect(skillPaths()).toEqual(
+    [`${job}.${BEFORE}.skills.v1.json`, `${job}.${AFTER}.skills.v1.json`].toSorted()
   )
+
+  expect(pathsOf(ARCHIVED_VISIBILITY_URL)).toEqual([
+    `/closed/${SWORDMAN.jobId}/${WEAPON_MASTER.jobGrowId}.visibility.v1.json`
+  ])
+  expect(requests.some(({ pathname }) => pathname.startsWith('/api/stats/'))).toBe(false)
 
   const levelHeader = [
     ...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')
@@ -488,10 +501,10 @@ it('남성 크루세이더는 고른 역할을 함께 보내 그 역할의 두 �
   server.use(skillPatchHandler({}))
   await render({ jobId: crusader.jobId, jobGrowId: buffer.jobGrowId, role: 'buffer' })
 
-  const job = `jobId=${crusader.jobId}&jobGrowId=${buffer.jobGrowId}&role=buffer`
+  const job = `/closed/${crusader.jobId}/${buffer.jobGrowId}.buffer`
   await vi.waitFor(() =>
-    expect(skillSearches()).toEqual(
-      [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
+    expect(skillPaths()).toEqual(
+      [`${job}.${BEFORE}.skills.v1.json`, `${job}.${AFTER}.skills.v1.json`].toSorted()
     )
   )
 })
@@ -537,7 +550,7 @@ it('한쪽 날짜의 표본이 20명 미만이면 수치를 숨긴다', async ()
 })
 
 it('통계를 받지 못하면 필터 아래에 받지 못했다고만 보인다', async () => {
-  server.use(skillStatsHandlers.failure)
+  server.use(archivedSkillSnapshotHandlers.failure)
   await renderLoaded()
 
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(
@@ -547,7 +560,7 @@ it('통계를 받지 못하면 필터 아래에 받지 못했다고만 보인다
 })
 
 it('받는 동안 표와 스킬 개화 상자 자리에 skeleton을 둔다', async () => {
-  server.use(skillStatsHandlers.loading)
+  server.use(archivedSkillSnapshotHandlers.loading)
   await render(WEAPON_MASTER_FILTER)
 
   const busy = container.querySelector('[aria-busy="true"]')
@@ -598,8 +611,8 @@ it('처음에는 스킬 보기이고 장비 통계를 받지 않는다', async (
 
   const pressed = container.querySelector('[aria-label="보기"] button[aria-pressed="true"]')
   expect(pressed?.textContent).toBe('스킬')
-  expect(searchesOf(ITEM_STATS_URL)).toEqual([])
-  expect(searchesOf(SET_STATS_URL)).toEqual([])
+  expect(pathsOf(ARCHIVED_ITEM_SNAPSHOT_URL)).toEqual([])
+  expect(pathsOf(ARCHIVED_SET_SNAPSHOT_URL)).toEqual([])
 })
 
 it('장비 보기를 고르면 고른 전직의 두 날짜 아이템, 세트 통계를 표본 기준 없이 받는다', async () => {
@@ -609,11 +622,15 @@ it('장비 보기를 고르면 고른 전직의 두 날짜 아이템, 세트 통
   await render({ jobId: crusader.jobId, jobGrowId: buffer.jobGrowId, role: 'buffer' })
   await chooseView('장비')
 
-  const job = `jobId=${crusader.jobId}&jobGrowId=${buffer.jobGrowId}&role=buffer`
-  const expected = [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
+  const job = `/closed/${crusader.jobId}/${buffer.jobGrowId}.buffer`
+  const dates = [BEFORE, AFTER].toSorted()
   await vi.waitFor(() => {
-    expect(searchesOf(ITEM_STATS_URL)).toEqual(expected)
-    expect(searchesOf(SET_STATS_URL)).toEqual(expected)
+    expect(pathsOf(ARCHIVED_ITEM_SNAPSHOT_URL)).toEqual(
+      dates.map((date) => `${job}.${date}.items.v1.json`)
+    )
+    expect(pathsOf(ARCHIVED_SET_SNAPSHOT_URL)).toEqual(
+      dates.map((date) => `${job}.${date}.sets.v1.json`)
+    )
   })
 })
 
@@ -716,7 +733,7 @@ it('장비 표의 패치 후 막대는 그 표에서 가장 큰 값을 끝으로
 })
 
 it('장비 통계를 받지 못하면 필터 아래에 받지 못했다고만 보인다', async () => {
-  server.use(itemStatsHandlers.failure, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  server.use(archivedItemSnapshotHandlers.failure, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
   await renderEquipment()
 
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(
@@ -753,7 +770,7 @@ it('장비 보기에서 패치 후 날짜의 저장분이 없으면 패치 후 �
 })
 
 it('장비 통계를 받는 동안 장비 세트 표와 플래티넘 레벨 자리에 skeleton을 둔다', async () => {
-  server.use(itemStatsHandlers.loading, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  server.use(archivedItemSnapshotHandlers.loading, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
   await render(WEAPON_MASTER_FILTER)
   await chooseView('장비')
 
