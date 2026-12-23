@@ -53,9 +53,9 @@ const MENU_GROUPS: readonly MenuGroup[] = [
   {
     label: '캐릭터',
     items: [
-      { label: '캐릭터 검색', to: '/search', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
+      { label: '검색', to: '/search', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
       { label: '조건 검색', to: '/find', Icon: FilterIcon },
-      { label: '모험단', to: '/adventures', currentOn: ADVENTURE_PATH, Icon: AdventureIcon },
+      { label: '내 모험단', to: '/adventures', currentOn: ADVENTURE_PATH, Icon: AdventureIcon },
       { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
     ]
   },

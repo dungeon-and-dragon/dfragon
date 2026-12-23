@@ -1,5 +1,6 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { ChevronDownIcon, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import {
   type ChangeEvent,
@@ -14,7 +15,17 @@ import {
   type CharacterSearchQuery,
   isSearchableCharacterName
 } from '#entities/character'
-import { ALL_CHARACTER_SERVERS, characterSearchServerOptions } from '#shared/config/server-options'
+import {
+  MAX_ADVENTURE_NAME_LENGTH,
+  isSearchableAdventureName,
+  publicAdventureByNameKey
+} from '#entities/adventure-guild'
+import {
+  ADVENTURE_SEARCH_SCOPE,
+  ALL_CHARACTER_SERVERS,
+  characterSearchServerOptions,
+  searchScopeOptions
+} from '#shared/config/server-options'
 import { RecentCharacterList } from './RecentCharacterList'
 
 const SEARCH_PATHS = {
@@ -55,13 +66,27 @@ export function CharacterSearchBox({
 }: {
   size?: 'medium' | 'large'
   characterPage?: CharacterPage
-  initialQuery?: CharacterSearchQuery | undefined
+  initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
-  const scopeOptions = characterSearchServerOptions
+  const supportsAdventures = characterPage === 'detail'
+  const scopeOptions = supportsAdventures ? searchScopeOptions : characterSearchServerOptions
   const navigate = useNavigate()
-  const [scope, setScope] = useState(initialQuery?.serverId ?? ALL_CHARACTER_SERVERS)
-  const [name, setName] = useState(initialQuery?.characterName ?? '')
+  const queryClient = useQueryClient()
+  const initialAdventureName =
+    initialQuery !== undefined && 'adventureName' in initialQuery
+      ? initialQuery.adventureName
+      : undefined
+  const initialCharacter =
+    initialQuery !== undefined && 'characterName' in initialQuery ? initialQuery : undefined
+  const [scope, setScope] = useState(
+    initialAdventureName !== undefined
+      ? ADVENTURE_SEARCH_SCOPE
+      : (initialCharacter?.serverId ?? ALL_CHARACTER_SERVERS)
+  )
+  const [name, setName] = useState(initialAdventureName ?? initialCharacter?.characterName ?? '')
+  const isAdventure = supportsAdventures && scope === ADVENTURE_SEARCH_SCOPE
+  const inputLabel = isAdventure ? '모험단 이름' : '캐릭터 이름'
   const [recentOpen, setRecentOpen] = useState(false)
   const boxRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -69,6 +94,23 @@ export function CharacterSearchBox({
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     const searchName = name.trim()
+    if (isAdventure) {
+      if (!isSearchableAdventureName(searchName)) {
+        return
+      }
+
+      if (searchName === initialAdventureName) {
+        await queryClient.invalidateQueries({
+          queryKey: publicAdventureByNameKey(searchName),
+          exact: true
+        })
+      } else {
+        await navigate({ to: '/search', search: { adventureName: searchName } })
+      }
+
+      return
+    }
+
     if (isSearchableCharacterName(searchName)) {
       await navigate({
         to: SEARCH_PATHS[characterPage],
@@ -110,6 +152,7 @@ export function CharacterSearchBox({
   function handleScopeChange(next: string | null): void {
     if (next != null) {
       setScope(next)
+      setRecentOpen(false)
     }
   }
 
@@ -117,7 +160,7 @@ export function CharacterSearchBox({
     <form
       ref={boxRef}
       role="search"
-      aria-label="캐릭터 검색"
+      aria-label={supportsAdventures ? '검색' : '캐릭터 검색'}
       onSubmit={handleSubmit}
       className={`field-box m-0 box-border shrink-0 px-0 ${sizeClasses.box}`}
     >
@@ -145,9 +188,9 @@ export function CharacterSearchBox({
       <input
         ref={inputRef}
         type="search"
-        aria-label="캐릭터 이름"
-        placeholder="캐릭터 이름"
-        maxLength={MAX_CHARACTER_NAME_LENGTH}
+        aria-label={inputLabel}
+        placeholder={inputLabel}
+        maxLength={isAdventure ? MAX_ADVENTURE_NAME_LENGTH : MAX_CHARACTER_NAME_LENGTH}
         autoComplete="off"
         spellCheck={false}
         value={name}
@@ -170,7 +213,7 @@ export function CharacterSearchBox({
         <SearchIcon className={sizeClasses.icon} />
       </button>
       <RecentCharacterList
-        open={recentOpen && name === ''}
+        open={!isAdventure && recentOpen && name === ''}
         size={size}
         characterPage={characterPage}
         anchor={boxRef}

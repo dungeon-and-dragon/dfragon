@@ -61,7 +61,12 @@ function expectedErrorCode(status: number, details: boolean): string | undefined
   return statusErrorCode(status, details)
 }
 
-export function assertApiSuccess(response: Response, body: unknown, details: boolean): void {
+export function assertApiSuccess(
+  response: Response,
+  body: unknown,
+  details: boolean,
+  notFoundCode?: SearchErrorCode
+): void {
   if (response.status === 200) {
     if (body != null && typeof body === 'object' && Object.hasOwn(body, 'error')) {
       throw new SearchHttpFailure('SEARCH_RESPONSE_INVALID')
@@ -69,8 +74,9 @@ export function assertApiSuccess(response: Response, body: unknown, details: boo
 
     return
   }
-  const code = statusErrorCode(response.status, details)
-  const expectedCode = expectedErrorCode(response.status, details)
+  const notFound = response.status === 404 ? notFoundCode : undefined
+  const code = notFound ?? statusErrorCode(response.status, details)
+  const expectedCode = notFound ?? expectedErrorCode(response.status, details)
   const failure = failureSchema.safeParse(body)
   if (!code || !failure.success || failure.data.error.code !== expectedCode) {
     throw new SearchHttpFailure('SEARCH_RESPONSE_INVALID')
