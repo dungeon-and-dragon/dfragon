@@ -5,6 +5,7 @@ import {
   DataTable,
   useDataTable,
   type DataTableResult,
+  type TableColumnFilter,
   type TableColumnPinning,
   type TableSort
 } from '../src/index'
@@ -594,4 +595,218 @@ it('비제어 모드는 reset으로 초기값에 복원한다', async () => {
   expect(latestTable?.columnPinning).toEqual({ left: ['name'], right: [] })
   expect(latestTable?.getColumn('role')?.visible).toBe(false)
   expect(latestTable?.getColumn('clears')?.visible).toBe(true)
+})
+
+function FilterTableHarness({
+  defaultGlobalFilter,
+  globalFilter,
+  onGlobalFilterChange,
+  defaultColumnFilters,
+  columnFilters,
+  onColumnFiltersChange,
+  defaultSorting,
+  empty
+}: {
+  defaultGlobalFilter?: string
+  globalFilter?: string
+  onGlobalFilterChange?: (value: string) => void
+  defaultColumnFilters?: readonly TableColumnFilter[]
+  columnFilters?: readonly TableColumnFilter[]
+  onColumnFiltersChange?: (filters: TableColumnFilter[]) => void
+  defaultSorting?: readonly TableSort[]
+  empty?: ReactNode
+}) {
+  const table = useDataTable<CharacterRow>({
+    data: MULTI_SORT_ROWS,
+    getRowId: (row) => row.id,
+    defaultGlobalFilter,
+    globalFilter,
+    onGlobalFilterChange,
+    globalFilterFn: (row, query) => row.name.toLowerCase().includes(query.trim().toLowerCase()),
+    defaultColumnFilters,
+    columnFilters,
+    onColumnFiltersChange,
+    defaultSorting,
+    multiSort: true,
+    columns: [
+      {
+        id: 'name',
+        size: 160,
+        header: <th scope="col">캐릭터</th>,
+        cell: (row) => <th scope="row">{row.name}</th>
+      },
+      {
+        id: 'fame',
+        size: 100,
+        sortValue: (row) => row.fame,
+        filterFn: (row, minFame) => {
+          if (typeof minFame !== 'number') {
+            return true
+          }
+
+          return row.fame != null && !Number.isNaN(row.fame) && row.fame >= minFame
+        },
+        header: <th scope="col">명성</th>,
+        cell: (row) => <td>{row.fame == null || Number.isNaN(row.fame) ? '—' : row.fame}</td>
+      },
+      {
+        id: 'role',
+        size: 80,
+        filterValue: (row) => row.role,
+        header: <th scope="col">역할</th>,
+        cell: (row) => <td>{row.role}</td>
+      },
+      {
+        id: 'clears',
+        size: 90,
+        filterValue: (row) => row.clears,
+        header: <th scope="col">클리어</th>,
+        cell: (row) => <td>{row.clears}</td>
+      }
+    ]
+  })
+
+  latestTable = table
+
+  return <DataTable table={table} fixed empty={empty} aria-label="필터 캐릭터 목록" />
+}
+
+it('검색어와 열별 필터를 조합하고 한 조건만 지워도 다른 조건과 정렬을 유지한다', async () => {
+  await render(
+    <FilterTableHarness
+      defaultSorting={[{ id: 'fame', desc: true }]}
+      empty={<p className="state">결과 없음</p>}
+    />
+  )
+  expect(latestTable?.totalRowCount).toBe(7)
+  expect(latestTable?.filteredRowCount).toBe(7)
+  expect(latestTable?.hasActiveFilters).toBe(false)
+
+  await act(async () => {
+    latestTable?.setColumnFilter('role', '딜러')
+    latestTable?.setColumnFilter('fame', 0)
+  })
+  expect(latestTable?.hasActiveFilters).toBe(true)
+  expect(latestTable?.getColumn('fame')?.filterValue).toBe(0)
+  expect(rowIds()).toEqual(['c1', 'c3'])
+
+  await act(async () => latestTable?.setColumnFilter('fame', null))
+  expect(latestTable?.getColumn('role')?.filterValue).toBe('딜러')
+  expect(rowIds()).toEqual(['c1', 'c3', 'c4', 'c7'])
+
+  await act(async () => latestTable?.setColumnFilter('clears', 0))
+  expect(rowIds()).toEqual(['c4'])
+
+  await act(async () => latestTable?.setGlobalFilter('   '))
+  expect(rowIds()).toEqual(['c4'])
+
+  await act(async () => latestTable?.setGlobalFilter('캐릭터1'))
+  expect(rowIds()).toEqual([])
+  expect(latestTable?.filteredRowCount).toBe(0)
+  expect(latestTable?.totalRowCount).toBe(7)
+  const emptyCell = container.querySelector('tbody td') as HTMLElement | null
+  expect(emptyCell?.getAttribute('colspan')).toBe('4')
+  expect(emptyCell?.style.overflow).toBe('visible')
+  expect(emptyCell?.textContent).toBe('결과 없음')
+
+  await act(async () => latestTable?.clearFilters())
+  expect(latestTable?.globalFilter).toBe('')
+  expect(latestTable?.columnFilters).toEqual([])
+  expect(latestTable?.hasActiveFilters).toBe(false)
+  expect(latestTable?.sorting).toEqual([{ id: 'fame', desc: true }])
+  expect(rowIds()).toEqual(['c1', 'c2', 'c3', 'c5', 'c4', 'c6', 'c7'])
+})
+
+it('필터의 제어 모드와 비제어 연속 호출, reset 복원이 동작한다', async () => {
+  const onGlobalFilterChange = vi.fn()
+  const onColumnFiltersChange = vi.fn()
+
+  await render(
+    <FilterTableHarness
+      globalFilter="캐릭터"
+      onGlobalFilterChange={onGlobalFilterChange}
+      columnFilters={[{ id: 'role', value: '버퍼' }]}
+      onColumnFiltersChange={onColumnFiltersChange}
+    />
+  )
+  await act(async () => {
+    latestTable?.setGlobalFilter('캐릭터2')
+    latestTable?.setColumnFilter('clears', 2)
+  })
+  expect(onGlobalFilterChange).toHaveBeenCalledWith('캐릭터2')
+  expect(onColumnFiltersChange).toHaveBeenCalledWith([
+    { id: 'role', value: '버퍼' },
+    { id: 'clears', value: 2 }
+  ])
+  expect(latestTable?.globalFilter).toBe('캐릭터')
+  expect(latestTable?.columnFilters).toEqual([{ id: 'role', value: '버퍼' }])
+
+  await act(async () => root.render(null))
+  onGlobalFilterChange.mockClear()
+  onColumnFiltersChange.mockClear()
+
+  await render(
+    <FilterTableHarness
+      defaultGlobalFilter="캐릭터"
+      defaultColumnFilters={[{ id: 'role', value: '딜러' }]}
+      onGlobalFilterChange={onGlobalFilterChange}
+      onColumnFiltersChange={onColumnFiltersChange}
+    />
+  )
+  await act(async () => {
+    latestTable?.setColumnFilter('fame', 60000)
+    latestTable?.setColumnFilter('clears', 3)
+  })
+  expect(onColumnFiltersChange).toHaveBeenLastCalledWith([
+    { id: 'role', value: '딜러' },
+    { id: 'fame', value: 60000 },
+    { id: 'clears', value: 3 }
+  ])
+  expect(rowIds()).toEqual(['c3'])
+
+  await act(async () => latestTable?.reset())
+  expect(latestTable?.globalFilter).toBe('캐릭터')
+  expect(latestTable?.columnFilters).toEqual([{ id: 'role', value: '딜러' }])
+  expect(rowIds()).toEqual(['c1', 'c3', 'c4', 'c7'])
+})
+
+it('필터할 수 없는 열과 false 값, 전역 검색 대상 없는 열을 안전하게 구분한다', async () => {
+  type BoolRow = { id: string; label: string; active: boolean; score: number }
+  const rows: BoolRow[] = [
+    { id: 'a', label: '하나', active: true, score: 10 },
+    { id: 'b', label: '둘', active: false, score: 20 }
+  ]
+  const holder: { current: DataTableResult<BoolRow> | null } = { current: null }
+
+  function BoolTable() {
+    const table = useDataTable<BoolRow>({
+      data: rows,
+      getRowId: (row) => row.id,
+      columns: [
+        { id: 'label', enableGlobalFilter: true, header: <th scope="col">이름</th> },
+        { id: 'score', header: <th scope="col">점수</th> },
+        {
+          id: 'active',
+          filterValue: (row) => row.active,
+          header: <th scope="col">활성</th>
+        }
+      ]
+    })
+    holder.current = table
+
+    return <DataTable table={table} />
+  }
+
+  await render(<BoolTable />)
+  await act(async () => {
+    holder.current?.setColumnFilter('score', 10)
+    holder.current?.setGlobalFilter('하나')
+  })
+  expect(holder.current?.columnFilters).toEqual([])
+  expect(holder.current?.hasActiveFilters).toBe(false)
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['a', 'b'])
+
+  await act(async () => holder.current?.setColumnFilter('active', false))
+  expect(holder.current?.hasActiveFilters).toBe(true)
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['b'])
 })

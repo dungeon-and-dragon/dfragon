@@ -40,6 +40,7 @@ import {
   type StatusChipTone,
   type SwitchProps,
   type TableColumn,
+  type TableColumnFilter,
   type TableColumnPinning,
   type TableColumnPinPosition,
   type TableColumnState,
@@ -293,6 +294,8 @@ export function dataTableTypeExamples() {
       { id: 'score', sortValue: (row) => row.score }
     ],
     defaultSorting: [{ id: 'fame', desc: true }] satisfies TableSort[],
+    defaultGlobalFilter: 'a',
+    defaultColumnFilters: [{ id: 'fame', value: 50000 }] satisfies TableColumnFilter[],
     defaultColumnPinning: { left: ['id'] } satisfies TableColumnPinning,
     defaultColumnVisibility: { score: true } satisfies TableColumnVisibility
   }
@@ -300,6 +303,7 @@ export function dataTableTypeExamples() {
   const firstRow: DataTableRow<DataTableRowSample> | undefined = table.rows[0]
   const firstCol: TableColumnState | undefined = table.visibleColumns[0]
   const colDef: TableColumn<DataTableRowSample> = { id: 'extra', size: 100 }
+  const filterItem: TableColumnFilter = { id: 'fame', value: 0 }
   const pinPos: TableColumnPinPosition = 'left'
   const sortVal: TableSortValue = 0
 
@@ -307,6 +311,8 @@ export function dataTableTypeExamples() {
   expectTypeOf(firstCol).toEqualTypeOf<TableColumnState>()
   expectTypeOf<DataTableRow<DataTableRowSample>['original']['id']>().toEqualTypeOf<string>()
   expectTypeOf<TableColumnState['sortIndex']>().toEqualTypeOf<number>()
+  expectTypeOf<TableColumnState['canFilter']>().toEqualTypeOf<boolean>()
+  expectTypeOf(filterItem.id).toEqualTypeOf<string>()
   expectTypeOf(colDef.size).toEqualTypeOf<number | undefined>()
   expectTypeOf<TableColumnPinPosition>().toEqualTypeOf<'left' | 'right'>()
   expectTypeOf<TableSortValue>().toEqualTypeOf<number | string | boolean | null | undefined>()
@@ -315,7 +321,7 @@ export function dataTableTypeExamples() {
 
   return (
     <>
-      <DataTable table={table} fixed />
+      <DataTable table={table} fixed empty={<p>없음</p>} />
       {/* @ts-expect-error DataTable의 임의 className은 공개 prop이 아니다. */}
       <DataTable table={table} className="override" />
       {/* @ts-expect-error DataTable의 임의 inline style은 공개 prop이 아니다. */}
