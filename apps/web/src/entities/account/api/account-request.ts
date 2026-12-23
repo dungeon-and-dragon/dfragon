@@ -23,12 +23,13 @@ type AccountRequestOptions = {
   accountId?: string
   json?: unknown
   signal?: AbortSignal
+  timeout?: number
 }
 
 export async function accountRequest<Schema extends z.ZodType>(
   path: string,
   schema: Schema,
-  { accountId, json, signal }: AccountRequestOptions = {}
+  { accountId, json, signal, timeout }: AccountRequestOptions = {}
 ): Promise<z.infer<Schema>> {
   const request = accountHttp(`${window.location.origin}${BROWSER_API_PATH}${path}`, {
     method: json === undefined ? 'get' : 'post',
@@ -37,7 +38,8 @@ export async function accountRequest<Schema extends z.ZodType>(
       ...(accountId !== undefined && { 'X-DFragon-Account-Id': accountId })
     },
     json,
-    signal
+    signal,
+    ...(timeout !== undefined && { timeout })
   })
   const response = await request
   const body: unknown = response.status === 204 ? undefined : await request.json().catch(() => null)
