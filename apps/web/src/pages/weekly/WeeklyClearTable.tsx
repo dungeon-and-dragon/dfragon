@@ -24,7 +24,7 @@ const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
   '무너진 성자 미카엘라': '미카엘라'
 }
 
-// 본문이 좁으면 보조 열을 줄여 초상화, 서버, 이름과 세팅 경고에 필요한 폭을 남긴다.
+// 본문이 좁으면 보조 열을 줄여 초상화, 이름과 세팅 경고에 필요한 폭을 남긴다.
 const SET_COLUMN = 'w-[160px] max-sm:hidden @max-[980px]/weekly-clear:w-[96px]'
 const SET_CELL = 'py-0 max-sm:hidden'
 const CHARACTER_CELL =
@@ -124,6 +124,7 @@ export function WeeklyClearTable({
           <td className={CHARACTER_CELL}>
             <CharacterCell
               character={row}
+              hideServer
               afterJob={<SetupWarnings warnings={row.setupWarnings} />}
               narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
             />
