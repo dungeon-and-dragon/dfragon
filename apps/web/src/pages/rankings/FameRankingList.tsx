@@ -5,11 +5,16 @@ import type { OathCatalog } from '#entities/catalog'
 import {
   type Affiliation,
   CharacterTable,
+  type CharacterTableColumnLayout,
   type CharacterTableDetail,
-  SkeletonRow,
+  defaultCharacterColumnLayout,
+  hasCharacterColumnLayoutChanges,
+  RANKING_COLUMN_ORDER,
   type SortedColumn
 } from '#widgets/character-table'
+import { type ColumnSettingItem, reorderColumnIds } from '#shared/ui/table-column-layout'
 import { ListBox } from '#shared/ui/ListBox'
+import { TableColumnSettings } from '#shared/ui/TableColumnSettings'
 import {
   evolutionsQueryText,
   type FameRankingFilter,
@@ -30,6 +35,34 @@ function setColumnOf(catalog: OathCatalog | null): CharacterTableDetail<RankedCh
   }
 }
 
+const RANKING_COLUMN_LABELS: Readonly<Record<string, string>> = {
+  character: '캐릭터',
+  detail: '세트',
+  fame: '명성',
+  score: '점수',
+  adventure: '모험단'
+}
+
+function rankingSettingItems(layout: CharacterTableColumnLayout): ColumnSettingItem[] {
+  const pinnedLeft = new Set(layout.columnPinning.left)
+
+  return layout.columnOrder.map((id) => {
+    const isCharacter = id === 'character'
+    const label = RANKING_COLUMN_LABELS[id] ?? id
+    const visible = isCharacter || layout.columnVisibility[id] !== false
+    const pinned = pinnedLeft.has(id)
+
+    return {
+      id,
+      label,
+      visible,
+      canHide: !isCharacter,
+      canReorder: !isCharacter,
+      pinned
+    }
+  })
+}
+
 export function FameRankingList({
   filter,
   setLabel,
@@ -43,9 +76,45 @@ export function FameRankingList({
 }): React.JSX.Element {
   const name = rankingName(filter, setLabel)
   const sortedBy: SortedColumn = filter.sort !== undefined ? 'score' : 'fame'
+  const [columnLayout, setColumnLayout] = useState<CharacterTableColumnLayout>(() =>
+    defaultCharacterColumnLayout(RANKING_COLUMN_ORDER, ['character'])
+  )
+
+  function handleToggleVisibility(id: string, visible: boolean): void {
+    setColumnLayout((current) => ({
+      ...current,
+      columnVisibility: { ...current.columnVisibility, [id]: visible }
+    }))
+  }
+
+  function handleMoveColumn(fromId: string, toId: string): void {
+    setColumnLayout((current) => {
+      const columnOrder = reorderColumnIds(current.columnOrder, RANKING_COLUMN_ORDER, fromId, toId)
+
+      return { ...current, columnOrder }
+    })
+  }
+
+  function handleResetColumns(): void {
+    setColumnLayout(defaultCharacterColumnLayout(RANKING_COLUMN_ORDER, ['character']))
+  }
+
+  const actions = (
+    <div className="max-sm:hidden">
+      <TableColumnSettings
+        items={rankingSettingItems(columnLayout)}
+        hasChanges={hasCharacterColumnLayoutChanges(columnLayout, RANKING_COLUMN_ORDER, [
+          'character'
+        ])}
+        onToggleVisibility={handleToggleVisibility}
+        onMoveColumn={handleMoveColumn}
+        onReset={handleResetColumns}
+      />
+    </div>
+  )
 
   return (
-    <ListBox name={name}>
+    <ListBox name={name} actions={actions}>
       <RankingPages
         key={[
           filter.jobId,
@@ -66,6 +135,8 @@ export function FameRankingList({
         catalog={catalog}
         sortedBy={sortedBy}
         onSortChange={onSortChange}
+        columnLayout={columnLayout}
+        onColumnLayoutChange={setColumnLayout}
       />
     </ListBox>
   )
@@ -75,24 +146,19 @@ function RankingPages({
   filter,
   catalog,
   sortedBy,
-  onSortChange
+  onSortChange,
+  columnLayout,
+  onColumnLayoutChange
 }: {
   filter: FameRankingFilter
   catalog: OathCatalog | null
   sortedBy: SortedColumn
   onSortChange: (column: SortedColumn) => void
+  columnLayout: CharacterTableColumnLayout
+  onColumnLayoutChange: (layout: CharacterTableColumnLayout) => void
 }): React.JSX.Element {
   const [page, setPage] = useState(1)
   const result = useFameRanking(filter, page)
-  const skeletonRows = Array.from({ length: LOADING_ROWS }, (_, index) => (
-    <SkeletonRow
-      key={index}
-      ranked={false}
-      detail
-      scorePlacement="column"
-      affiliations={AFFILIATIONS}
-    />
-  ))
 
   function table(rows: readonly RankedCharacter[], waiting: boolean): React.JSX.Element {
     return (
@@ -102,10 +168,13 @@ function RankingPages({
         affiliations={AFFILIATIONS}
         ranked={false}
         pinCharacter
+        configurableColumns
+        columnLayout={columnLayout}
+        onColumnLayoutChange={onColumnLayoutChange}
         scorePlacement="column"
         sortedBy={sortedBy}
         onSortChange={onSortChange}
-        trailing={waiting ? skeletonRows : undefined}
+        loadingRows={waiting ? LOADING_ROWS : undefined}
       />
     )
   }
