@@ -5,6 +5,7 @@ import {
   Checkbox,
   Chip,
   ChipGroup,
+  DataTable,
   IconButton,
   NumberField,
   Popover,
@@ -19,10 +20,15 @@ import {
   TextFieldLabel,
   ToggleChipGroup,
   Tooltip,
+  useDataTable,
   type ButtonProps,
   type CheckboxProps,
   type ChipGroupProps,
   type ChipProps,
+  type DataTableOptions,
+  type DataTableProps,
+  type DataTableResult,
+  type DataTableRow,
   type IconButtonProps,
   type NumberFieldProps,
   type PopoverPopupProps,
@@ -33,6 +39,13 @@ import {
   type StatusChipProps,
   type StatusChipTone,
   type SwitchProps,
+  type TableColumn,
+  type TableColumnPinning,
+  type TableColumnPinPosition,
+  type TableColumnState,
+  type TableColumnVisibility,
+  type TableSort,
+  type TableSortValue,
   type TabsListProps,
   type TabsTabProps,
   type TextFieldDescriptionProps,
@@ -67,6 +80,7 @@ type PublicPropKeys =
   | keyof PopoverPopupProps
   | keyof PopoverTitleProps
   | keyof StatusChipProps
+  | keyof DataTableProps
 
 expectTypeOf<Extract<PublicPropKeys, 'style' | 'className'>>().toEqualTypeOf<never>()
 expectTypeOf<ButtonProps['ref']>().toEqualTypeOf<Ref<HTMLButtonElement> | undefined>()
@@ -266,3 +280,46 @@ export const invalidComponentExamples = (
     <TextFieldInput ref={buttonRef} />
   </>
 )
+
+type DataTableRowSample = { id: string; fame: number | null; score: number | null }
+
+export function dataTableTypeExamples() {
+  const options: DataTableOptions<DataTableRowSample> = {
+    data: [{ id: 'a', fame: 60000, score: 120 }],
+    getRowId: (row) => row.id,
+    columns: [
+      { id: 'id', header: 'ID', cell: (row) => <td>{row.id}</td> },
+      { id: 'fame', sortValue: (row) => row.fame },
+      { id: 'score', sortValue: (row) => row.score }
+    ],
+    defaultSorting: [{ id: 'fame', desc: true }] satisfies TableSort[],
+    defaultColumnPinning: { left: ['id'] } satisfies TableColumnPinning,
+    defaultColumnVisibility: { score: true } satisfies TableColumnVisibility
+  }
+  const table: DataTableResult<DataTableRowSample> = useDataTable(options)
+  const firstRow: DataTableRow<DataTableRowSample> | undefined = table.rows[0]
+  const firstCol: TableColumnState | undefined = table.visibleColumns[0]
+  const colDef: TableColumn<DataTableRowSample> = { id: 'extra', size: 100 }
+  const pinPos: TableColumnPinPosition = 'left'
+  const sortVal: TableSortValue = 0
+
+  expectTypeOf(firstRow).toEqualTypeOf<DataTableRow<DataTableRowSample>>()
+  expectTypeOf(firstCol).toEqualTypeOf<TableColumnState>()
+  expectTypeOf<DataTableRow<DataTableRowSample>['original']['id']>().toEqualTypeOf<string>()
+  expectTypeOf<TableColumnState['sortIndex']>().toEqualTypeOf<number>()
+  expectTypeOf(colDef.size).toEqualTypeOf<number | undefined>()
+  expectTypeOf<TableColumnPinPosition>().toEqualTypeOf<'left' | 'right'>()
+  expectTypeOf<TableSortValue>().toEqualTypeOf<number | string | boolean | null | undefined>()
+  expectTypeOf(pinPos).toEqualTypeOf<'left'>()
+  expectTypeOf(sortVal).toEqualTypeOf<number>()
+
+  return (
+    <>
+      <DataTable table={table} fixed />
+      {/* @ts-expect-error DataTable의 임의 className은 공개 prop이 아니다. */}
+      <DataTable table={table} className="override" />
+      {/* @ts-expect-error DataTable의 임의 inline style은 공개 prop이 아니다. */}
+      <DataTable table={table} style={{ minWidth: 100 }} />
+    </>
+  )
+}
