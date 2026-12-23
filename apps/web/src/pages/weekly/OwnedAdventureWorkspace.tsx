@@ -12,13 +12,18 @@ import {
 import { Link, Navigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { type OwnedAdventure, MAX_OWNED_ADVENTURES, accountErrorMessage } from '#entities/account'
+import {
+  DEFAULT_ROSTER_PREFERENCES,
+  resetRosterPreferences,
+  updateRosterPreferences,
+  useRosterPreferences
+} from '#shared/ui/table-preferences'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterMetric } from '#widgets/character-table'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
-  DEFAULT_ROSTER_PAGE_SIZE,
   type AdventureRosterRow,
   type RosterColumn
 } from './AdventureRosterTable'
@@ -56,7 +61,7 @@ const VIEW_CHOICES = [
   { value: 'grouped', label: '모험단별 그룹' }
 ] as const
 
-const DEFAULT_GROUP_PAGE_SIZE = 2
+const DEFAULT_GROUP_PAGE_SIZE = DEFAULT_ROSTER_PREFERENCES.groupPageSize
 const GROUP_PAGE_SIZE_ITEMS = [1, 2, 3].map((size) => ({
   value: String(size),
   label: `${size}개씩`
@@ -271,12 +276,9 @@ function AllAdventuresView({
 }): React.JSX.Element {
   const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
   const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
-  const [combinedPagination, setCombinedPagination] = useState<TablePaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_ROSTER_PAGE_SIZE
-  })
+  const { pinned, pageSize, groupPageSize } = useRosterPreferences()
+  const [combinedPageIndex, setCombinedPageIndex] = useState(0)
   const [groupPage, setGroupPage] = useState(1)
-  const [groupPageSize, setGroupPageSize] = useState(DEFAULT_GROUP_PAGE_SIZE)
   const [resetVersion, setResetVersion] = useState(0)
   const allRows = orderedRosterRows(groups)
   const columnsByAdventure = new Map<string, readonly RosterColumn[]>(
@@ -297,16 +299,17 @@ function AllAdventuresView({
   if (groupPageCount > 0 && groupPage > groupPageCount) {
     setGroupPage(groupPageCount)
   }
-  const combinedPageCount = Math.ceil(filteredCount / combinedPagination.pageSize)
+  const combinedPageCount = Math.ceil(filteredCount / pageSize)
   const combinedMaxIndex = Math.max(0, combinedPageCount - 1)
-  if (combinedPagination.pageIndex > combinedMaxIndex) {
-    setCombinedPagination({ ...combinedPagination, pageIndex: combinedMaxIndex })
+  if (combinedPageIndex > combinedMaxIndex) {
+    setCombinedPageIndex(combinedMaxIndex)
   }
-  const safeCombinedPageIndex = Math.min(combinedPagination.pageIndex, combinedMaxIndex)
+  const safeCombinedPageIndex = Math.min(combinedPageIndex, combinedMaxIndex)
   const canReset =
-    view === 'grouped'
-      ? safeGroupPage !== 1 || groupPageSize !== DEFAULT_GROUP_PAGE_SIZE
-      : safeCombinedPageIndex !== 0 || combinedPagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
+    !pinned ||
+    pageSize !== DEFAULT_ROSTER_PREFERENCES.pageSize ||
+    groupPageSize !== DEFAULT_GROUP_PAGE_SIZE ||
+    (view === 'grouped' ? safeGroupPage !== 1 : safeCombinedPageIndex !== 0)
   const visibleGroups = groups.slice(
     (safeGroupPage - 1) * groupPageSize,
     safeGroupPage * groupPageSize
@@ -317,16 +320,12 @@ function AllAdventuresView({
   function handleFilterChange(next: RosterFilterState): void {
     setFilter(next)
     setGroupPage(1)
-    setCombinedPagination((current) =>
-      current.pageIndex !== 0 ? { ...current, pageIndex: 0 } : current
-    )
+    setCombinedPageIndex(0)
   }
 
   function handleViewChange(next: OwnedPreferences['view']): void {
     setGroupPage(1)
-    setCombinedPagination((current) =>
-      current.pageIndex !== 0 ? { ...current, pageIndex: 0 } : current
-    )
+    setCombinedPageIndex(0)
     onChangeView(next)
   }
 
@@ -337,24 +336,23 @@ function AllAdventuresView({
 
   function handleGroupPageSizeChange(value: string | null): void {
     if (value !== null) {
-      setGroupPageSize(Number(value))
+      const nextSize = Number(value)
+      updateRosterPreferences({ groupPageSize: nextSize })
       setGroupPage(1)
     }
   }
 
   function handleClearSorting(): void {
     setCombinedSorting([])
-    setCombinedPagination((current) =>
-      current.pageIndex !== 0 ? { ...current, pageIndex: 0 } : current
-    )
+    setCombinedPageIndex(0)
   }
 
   function handleReset(): void {
     setFilter(EMPTY_ROSTER_FILTER)
     setCombinedSorting([])
-    setCombinedPagination({ pageIndex: 0, pageSize: DEFAULT_ROSTER_PAGE_SIZE })
+    setCombinedPageIndex(0)
     setGroupPage(1)
-    setGroupPageSize(DEFAULT_GROUP_PAGE_SIZE)
+    resetRosterPreferences()
     setResetVersion((current) => current + 1)
   }
 
@@ -403,8 +401,8 @@ function AllAdventuresView({
               filter={filter}
               sorting={combinedSorting}
               onSortingChange={setCombinedSorting}
-              pagination={combinedPagination}
-              onPaginationChange={setCombinedPagination}
+              pageIndex={safeCombinedPageIndex}
+              onPageIndexChange={setCombinedPageIndex}
             />
           </>
         )}
@@ -475,8 +473,8 @@ function Roster({
   filter,
   sorting,
   onSortingChange,
-  pagination,
-  onPaginationChange
+  pageIndex,
+  onPageIndexChange
 }: RosterActions & {
   groupList: readonly AdventureGroup[]
   columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
@@ -484,12 +482,24 @@ function Roster({
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
-  pagination?: TablePaginationState
-  onPaginationChange?: (next: TablePaginationState) => void
+  pageIndex?: number
+  onPageIndexChange?: (next: number) => void
 }): React.JSX.Element | null {
+  const { pinned, pageSize, groupPageSize } = useRosterPreferences()
   const rows = orderedRosterRows(groupList)
   if (rows.length === 0) {
     return null
+  }
+
+  function handlePaginationChange(next: TablePaginationState): void {
+    onPageIndexChange?.(next.pageIndex)
+    if (next.pageSize !== pageSize) {
+      updateRosterPreferences({ pageSize: next.pageSize })
+    }
+  }
+
+  function handlePinnedChange(next: boolean): void {
+    updateRosterPreferences({ pinned: next })
   }
 
   return (
@@ -504,8 +514,13 @@ function Roster({
       filter={filter}
       sorting={sorting}
       onSortingChange={onSortingChange}
-      pagination={pagination}
-      onPaginationChange={onPaginationChange}
+      pinned={pinned}
+      onPinnedChange={handlePinnedChange}
+      onResetPreferences={resetRosterPreferences}
+      canResetPreferences={groupPageSize !== DEFAULT_GROUP_PAGE_SIZE}
+      pageSize={pageSize}
+      pagination={pageIndex !== undefined ? { pageIndex, pageSize } : undefined}
+      onPaginationChange={handlePaginationChange}
     />
   )
 }

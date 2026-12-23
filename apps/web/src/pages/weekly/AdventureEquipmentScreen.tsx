@@ -1,7 +1,7 @@
 import { ListBox } from '#shared/ui/ListBox'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { Button } from '@dfragon/ui'
-import { type CSSProperties, type Ref, useState } from 'react'
+import type { CSSProperties, Ref } from 'react'
 import {
   type AdventureEquipment,
   type EquipmentSelection,
@@ -15,7 +15,7 @@ import { AdventureTabsForm } from './AdventureTabsForm'
 import { AdventureTabs } from './AdventureTabs'
 import { useAdventureEquipment, useRefreshAdventureEquipment } from './api/useAdventureEquipment'
 import { EquipmentSection, EquipmentSkeleton, OathSection } from './EquipmentBoard'
-import { defaultEquipmentColumnLayout, type EquipmentColumnLayout } from './equipment-layout'
+import { useEquipmentPreferences } from './equipment-layout'
 import type { EquipmentSearch } from './equipment-search'
 import { adventureTabsHeight } from './sticky-head'
 import { useObservedHeight } from './use-observed-height'
@@ -122,9 +122,7 @@ function EquipmentBody({
   const result = useAdventureEquipment(adventureName, search)
   const refresh = useRefreshAdventureEquipment()
   const [observePickers, pickersHeight] = useObservedHeight()
-  const [columnLayout, setColumnLayout] = useState<EquipmentColumnLayout>(() =>
-    defaultEquipmentColumnLayout()
-  )
+  const [columnLayout, setColumnLayout] = useEquipmentPreferences()
 
   async function retry(): Promise<void> {
     await refresh(adventureName)

@@ -1,24 +1,15 @@
-import type { TableColumnPinning } from '@dfragon/ui'
+import { type ColumnLayout, RANKING_COLUMN_SIZES } from '#shared/ui/table-preferences'
+
+export { RANKING_COLUMN_SIZES }
 
 // 순위는 여섯 자리(123456), 명성과 점수는 일곱 자리(1,999,999)까지 표시한다.
 export const RANK_COLUMN = 'w-[76px]'
 export const FAME_COLUMN = 'w-[96px]'
 export const SCORE_COLUMN = 'w-[136px]'
 
-export type CharacterTableColumnLayout = {
-  columnVisibility: Record<string, boolean>
-  columnOrder: string[]
-  columnSizing: Record<string, number>
-  columnPinning: Required<TableColumnPinning>
-}
+export type CharacterTableColumnLayout = ColumnLayout
 
-export const RANKING_COLUMN_ORDER: readonly string[] = [
-  'character',
-  'detail',
-  'fame',
-  'score',
-  'adventure'
-]
+export const RANKING_COLUMN_ORDER: readonly string[] = Object.keys(RANKING_COLUMN_SIZES)
 
 export function defaultCharacterColumnLayout(
   defaultOrder: readonly string[] = RANKING_COLUMN_ORDER,

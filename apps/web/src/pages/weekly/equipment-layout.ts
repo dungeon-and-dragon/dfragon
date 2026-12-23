@@ -1,14 +1,15 @@
-import type { TableColumnPinning } from '@dfragon/ui'
-import { EQUIPMENT_SLOTS } from '#entities/adventure-guild'
+import { type ColumnLayout, EQUIPMENT_COLUMN_ORDER } from '#shared/ui/table-preferences'
 
-export const DEFAULT_EQUIPMENT_ORDER: readonly string[] = ['character', ...EQUIPMENT_SLOTS]
+export {
+  EQUIPMENT_CHARACTER_SIZE,
+  EQUIPMENT_SLOT_SIZE,
+  hasEquipmentLayoutChanges,
+  useEquipmentPreferences
+} from '#shared/ui/table-preferences'
 
-export type EquipmentColumnLayout = {
-  columnVisibility: Record<string, boolean>
-  columnOrder: string[]
-  columnSizing: Record<string, number>
-  columnPinning: Required<TableColumnPinning>
-}
+export const DEFAULT_EQUIPMENT_ORDER: readonly string[] = EQUIPMENT_COLUMN_ORDER
+
+export type EquipmentColumnLayout = ColumnLayout
 
 export function defaultEquipmentColumnLayout(): EquipmentColumnLayout {
   return {
@@ -17,16 +18,4 @@ export function defaultEquipmentColumnLayout(): EquipmentColumnLayout {
     columnSizing: {},
     columnPinning: { left: ['character'], right: [] }
   }
-}
-
-export function hasEquipmentLayoutChanges(layout: EquipmentColumnLayout): boolean {
-  const hasHidden = Object.values(layout.columnVisibility).some((visible) => !visible)
-  const hasMoved = layout.columnOrder.some((id, index) => id !== DEFAULT_EQUIPMENT_ORDER[index])
-  const hasResized = Object.keys(layout.columnSizing).length > 0
-  const hasPinChange =
-    layout.columnPinning.left.length !== 1 ||
-    layout.columnPinning.left[0] !== 'character' ||
-    layout.columnPinning.right.length > 0
-
-  return hasHidden || hasMoved || hasResized || hasPinChange
 }

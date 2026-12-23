@@ -9,11 +9,11 @@ import {
   type CharacterTableDetail,
   defaultCharacterColumnLayout,
   hasCharacterColumnLayoutChanges,
-  RANKING_COLUMN_ORDER,
   type SortedColumn
 } from '#widgets/character-table'
 import { type ColumnSettingItem, reorderColumnIds } from '#shared/ui/table-column-layout'
 import { ListBox } from '#shared/ui/ListBox'
+import { RANKING_COLUMN_ORDER, useRankingPreferences } from '#shared/ui/table-preferences'
 import { TableColumnSettings } from '#shared/ui/TableColumnSettings'
 import {
   evolutionsQueryText,
@@ -76,23 +76,23 @@ export function FameRankingList({
 }): React.JSX.Element {
   const name = rankingName(filter, setLabel)
   const sortedBy: SortedColumn = filter.sort !== undefined ? 'score' : 'fame'
-  const [columnLayout, setColumnLayout] = useState<CharacterTableColumnLayout>(() =>
-    defaultCharacterColumnLayout(RANKING_COLUMN_ORDER, ['character'])
-  )
+  const [columnLayout, setColumnLayout] = useRankingPreferences()
 
   function handleToggleVisibility(id: string, visible: boolean): void {
-    setColumnLayout((current) => ({
-      ...current,
-      columnVisibility: { ...current.columnVisibility, [id]: visible }
-    }))
+    setColumnLayout({
+      ...columnLayout,
+      columnVisibility: { ...columnLayout.columnVisibility, [id]: visible }
+    })
   }
 
   function handleMoveColumn(fromId: string, toId: string): void {
-    setColumnLayout((current) => {
-      const columnOrder = reorderColumnIds(current.columnOrder, RANKING_COLUMN_ORDER, fromId, toId)
-
-      return { ...current, columnOrder }
-    })
+    const columnOrder = reorderColumnIds(
+      columnLayout.columnOrder,
+      RANKING_COLUMN_ORDER,
+      fromId,
+      toId
+    )
+    setColumnLayout({ ...columnLayout, columnOrder })
   }
 
   function handleResetColumns(): void {
