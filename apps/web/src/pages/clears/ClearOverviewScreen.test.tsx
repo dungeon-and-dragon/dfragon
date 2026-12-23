@@ -11,7 +11,6 @@ import type {
   ClearStats,
   ClearWeek
 } from '#entities/ranking'
-import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { CLEAR_CONTENT_STATS_URL, CLEAR_OVERVIEW_URL, CLEAR_STATS_URL } from './api/clears.handlers'
@@ -172,13 +171,13 @@ function overviewOf(weekStart: string): ClearOverview {
   }
 }
 
-function contentStatsOf(contentId: string): ClearContentStats {
+function contentStatsOf(contentId: string, weekStart: string): ClearContentStats {
   const { weeks, ...header } = stats.contents.find(({ id }) => id === contentId)!
-  const latest = weeks.at(-1) ?? null
+  const selected = weeks.find((week) => week.weekStart === weekStart) ?? null
 
   return {
     ...header,
-    week: latest,
+    week: selected,
     jobs: [],
     adventures: [
       { characters: 1, adventures: 40 },
@@ -203,10 +202,12 @@ type Reply = () => Response | Promise<Response>
 type Replies = Readonly<{
   stats?: Reply
   overview?: (weekStart: string) => Response | Promise<Response>
-  contentStats?: (contentId: string) => Response | Promise<Response>
+  contentStats?: (contentId: string, weekStart: string) => Response | Promise<Response>
 }>
 
 type Handlers = Readonly<{
+  week?: string
+  onWeekSelect?: (weekStart: string) => void
   onContentOpen?: (contentKey: string) => void
 }>
 
@@ -218,17 +219,15 @@ function pending(): Promise<never> {
   return new Promise<never>(() => {})
 }
 
-function record(request: Request): URL {
-  requested.push(request.url.slice(API_BASE_URL.length))
-
-  return new URL(request.url)
+function record(request: Request): void {
+  requested.push(new URL(request.url).pathname)
 }
 
 // 컨텐츠 집계 경로가 개요 경로도 받으므로 개요 handler를 앞에 둔다.
 function respond({
   stats: statsReply = () => HttpResponse.json(stats),
   overview = (selected) => HttpResponse.json(overviewOf(selected)),
-  contentStats = (contentId) => HttpResponse.json(contentStatsOf(contentId))
+  contentStats = (contentId, weekStart) => HttpResponse.json(contentStatsOf(contentId, weekStart))
 }: Replies): void {
   server.use(
     http.get(CLEAR_STATS_URL, ({ request }) => {
@@ -236,26 +235,33 @@ function respond({
 
       return statsReply()
     }),
-    http.get(CLEAR_OVERVIEW_URL, ({ request }) => {
-      const url = record(request)
-
-      return overview(url.searchParams.get('week') ?? '')
-    }),
-    http.get(CLEAR_CONTENT_STATS_URL, ({ params, request }) => {
+    http.get<{ 0: string }>(CLEAR_OVERVIEW_URL, ({ params, request }) => {
       record(request)
 
-      return contentStats(String(params.contentId))
+      return overview(params[0])
+    }),
+    http.get<{ 0: string; 1: string }>(CLEAR_CONTENT_STATS_URL, ({ params, request }) => {
+      record(request)
+
+      return contentStats(decodeURIComponent(params[0]), params[1])
     })
   )
 }
 
-function render(replies: Replies = {}, { onContentOpen = () => {} }: Handlers = {}): Promise<void> {
+function render(
+  replies: Replies = {},
+  { week, onWeekSelect = () => {}, onContentOpen = () => {} }: Handlers = {}
+): Promise<void> {
   respond(replies)
 
   return act(async () =>
     root.render(
       <TestQueryClient>
-        <ClearOverviewScreen onContentOpen={onContentOpen} />
+        <ClearOverviewScreen
+          week={week}
+          onWeekSelect={onWeekSelect}
+          onContentOpen={onContentOpen}
+        />
       </TestQueryClient>
     )
   )
@@ -364,7 +370,7 @@ it('수집한 주가 하나도 없으면 제목 줄 아래 한 줄만 두고 개
   })
 
   expect(container.textContent).toBe('클리어 집계아카이브수집 기록이 없습니다.')
-  expect(requested).toEqual(['/stats/clears'])
+  expect(requested).toEqual(['/closed/archive/clears.v1.json'])
 })
 
 it('클리어 집계 제목 옆에 아카이브를 표시하고 가장 최근 주의 기간을 수집 날짜로 기준 명성 왼쪽에 두며 가장 넓은 분모의 기준 명성과 캐릭터 수, 모험단 수를 보인다', async () => {
@@ -373,12 +379,43 @@ it('클리어 집계 제목 옆에 아카이브를 표시하고 가장 최근 �
   expect(container.querySelector('[aria-label="주 선택"]')).toBeNull()
   expect(container.querySelector('h1')?.classList.contains('sr-only')).toBe(false)
   expect(container.querySelector('header')?.textContent).toBe(
-    '클리어 집계아카이브수집 날짜11-12 ~ 11-18기준 명성104,292 이상캐릭터 수2,000모험단 수800'
+    '클리어 집계아카이브수집 날짜2026-11-12 ~ 11-18기준 명성104,292 이상캐릭터 수2,000모험단 수800'
   )
-  expect(requestsTo('/stats/clears/overview')).toEqual([
-    `/stats/clears/overview?week=${LATEST_WEEK}`
+  expect(requestsTo('/closed/archive/overview')).toEqual([
+    '/closed/archive/overview-2026-11-12.v1.json'
   ])
   expect(container.textContent).not.toContain('모집단')
+})
+
+it('수집 날짜에서 고른 주의 자료를 개요 파일에서 표시한다', async () => {
+  const onWeekSelect = vi.fn()
+  const replies = {
+    overview: (weekStart: string) => {
+      const overview = overviewOf(weekStart)
+
+      return HttpResponse.json(
+        weekStart === LAST_CLOSED_WEEK ? { ...overview, contents: [] } : overview
+      )
+    }
+  }
+  await open(replies, { onWeekSelect })
+  expect(panel('클리어 캐릭터의 명성')).not.toBeNull()
+
+  const select = container.querySelector<HTMLButtonElement>('button[aria-label="수집 날짜"]')!
+  await act(async () => select.click())
+  const previous = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (option) => option.textContent === '2026-11-05 ~ 11-11'
+  )!
+  await act(async () => previous.click())
+  expect(onWeekSelect).toHaveBeenCalledWith(LAST_CLOSED_WEEK)
+
+  await open(replies, { week: LAST_CLOSED_WEEK, onWeekSelect })
+  expect(select.textContent).toBe('2026-11-05 ~ 11-11')
+  expect(panel('클리어 캐릭터의 명성')).toBeNull()
+  expect(requestsTo('/closed/archive/overview')).toEqual([
+    '/closed/archive/overview-2026-11-12.v1.json',
+    '/closed/archive/overview-2026-11-05.v1.json'
+  ])
 })
 
 it('컨텐츠 카드는 출시가 최근인 것부터 일반과 하드를 한 장에 두고 클리어율, 지난주 대비 증감, 클리어 수를 적으며 끝난 각인된 악몽은 이름 아래 몬스터 이름을 적고 증감은 적지 않는다', async () => {
@@ -395,14 +432,14 @@ it('컨텐츠 카드는 출시가 최근인 것부터 일반과 하드를 한 �
   expect(changes).toEqual(['▲ 0.3%p', '▼ 0.6%p', '0.0%p'])
 })
 
-it('컨텐츠 카드를 누르면 주를 넘기지 않고 그 컨텐츠 묶음의 상세를 연다', async () => {
+it('컨텐츠 카드를 누르면 그 컨텐츠 묶음의 상세를 연다', async () => {
   const onContentOpen = vi.fn()
   await open({}, { onContentOpen })
 
   const card = [...container.querySelectorAll('nav[aria-label="컨텐츠"] > div > button')][1]!
   await click(card)
 
-  expect(onContentOpen).toHaveBeenCalledWith('michaela')
+  expect(onContentOpen).toHaveBeenCalledWith('michaela', LATEST_WEEK)
 })
 
 it('컨텐츠 카드 버튼은 바뀐 동작 줄이기 설정을 따르고 세로 휠은 즉시 이동한다', async () => {
@@ -466,12 +503,12 @@ it('실시간 집계 컨텐츠의 진행 중인 주는 개요의 주로 고르�
   }
   await open({ stats: () => HttpResponse.json(liveStats) })
 
-  expect(requestsTo('/stats/clears/overview')).toEqual([
-    `/stats/clears/overview?week=${LATEST_WEEK}`
+  expect(requestsTo('/closed/archive/overview')).toEqual([
+    '/closed/archive/overview-2026-11-12.v1.json'
   ])
 })
 
-it('끝난 각인된 악몽 카드는 개요의 주와 관계없이 미션 마지막 주까지의 가장 늦은 주 값을 적고 끝난 뒤의 주는 쓰지 않는다', async () => {
+it('각인된 악몽 카드는 진행 기간에는 고른 주의 집계를, 종료 뒤에는 마지막 주의 집계를 표시한다', async () => {
   const liveNightmare = content(
     'engraved-nightmare-1',
     'challenge',
@@ -492,6 +529,9 @@ it('끝난 각인된 악몽 카드는 개요의 주와 관계없이 미션 마�
   await open({ stats: () => HttpResponse.json(liveStats) })
 
   expect(cards()[0]).toBe('챌린지각인된 악몽더러운 피를 흘리는 자0.8%8')
+
+  await open({ stats: () => HttpResponse.json(liveStats) }, { week: LAST_CLOSED_WEEK })
+  expect(cards()[0]).toBe('챌린지각인된 악몽더러운 피를 흘리는 자0.3%3')
 })
 
 it('주간 클리어율은 기간 전환 없이 모든 주를 그리고 레이드의 하드와 일반 선을 같은 색으로 함께 둔다', async () => {
@@ -592,8 +632,8 @@ it('함께 깬 컨텐츠 패널은 두지 않는다', async () => {
 it('모험단 기준 클리어 횟수는 기준 컨텐츠의 상세를 그 주로 받아 1명부터 12명과 13명 이상으로 센다', async () => {
   await open()
 
-  expect(requestsTo('/stats/clears/michaela-hard')).toEqual([
-    `/stats/clears/michaela-hard?week=${LATEST_WEEK}`
+  expect(requestsTo('/closed/archive/michaela-hard')).toEqual([
+    '/closed/archive/michaela-hard-2026-11-12.v1.json'
   ])
   const columns = await columnTooltips('모험단 기준 클리어 횟수')
   expect(columns.at(0)).toMatch(/^1명40 /)
@@ -627,7 +667,8 @@ it('값이 없는 통계는 패널과 점수 전환을 두지 않는다', async 
         weekdays: [4, 5, 6, 7, 1, 2, 3].map((weekday) => ({ weekday, cleared: 0 })),
         hours: []
       }),
-    contentStats: (contentId) => HttpResponse.json({ ...contentStatsOf(contentId), adventures: [] })
+    contentStats: (contentId, weekStart) =>
+      HttpResponse.json({ ...contentStatsOf(contentId, weekStart), adventures: [] })
   })
 
   expect(panelNames()).toEqual(['주간 클리어율'])
