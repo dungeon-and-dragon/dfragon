@@ -756,9 +756,10 @@ it('모험단 주소는 브라우저에 저장한 이름을 조회하지 않고 
   expect(window.location.pathname).toBe('/adventures')
   expect(adventureRequests()).toEqual([])
   const login = container.querySelector<HTMLAnchorElement>(
-    'main section a[href^="/api/auth/discord/start"]'
+    'header.site-account-bar a[href^="/api/auth/discord/start"]'
   )!
   expect(new URL(login.href).searchParams.get('returnTo')).toBe('/adventures?season=10#sample')
+  expect(container.querySelector('main a[href^="/api/auth/discord/start"]')).toBeNull()
 
   const button = container.querySelector<HTMLButtonElement>(
     'main section button[aria-label="캐릭터1 숨기기"]'
