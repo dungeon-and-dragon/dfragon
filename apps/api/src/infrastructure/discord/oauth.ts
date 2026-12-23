@@ -60,6 +60,7 @@ export function createDiscordOAuth(
         client_id: clientId,
         response_type: 'code',
         scope: 'identify',
+        prompt: 'none',
         redirect_uri: redirectUri,
         state,
         code_challenge: accountTokens.hash(codeVerifier),
