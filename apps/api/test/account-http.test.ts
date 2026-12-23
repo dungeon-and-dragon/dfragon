@@ -63,6 +63,27 @@ test('Discord 설정이 없는 API는 공개 상태를 제공하고 계정 경�
   assert.equal((await request('/auth/discord/start')).status, 404)
 })
 
+test('Discord 승인 URL은 기존 identify 승인을 재사용하고 state와 PKCE를 보낸다', () => {
+  const oauth = createDiscordOAuth(
+    { clientId: '123', clientSecret: 'synthetic-client-secret', redirectUri },
+    async () => assert.fail('승인 URL 생성에서 Discord를 호출했다')
+  )
+  const state = 'synthetic-state'
+  const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
+  const url = new URL(oauth.authorizeUrl(state, verifier))
+  assert.equal(url.origin + url.pathname, 'https://discord.com/oauth2/authorize')
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    client_id: '123',
+    response_type: 'code',
+    scope: 'identify',
+    prompt: 'none',
+    redirect_uri: redirectUri,
+    state,
+    code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    code_challenge_method: 'S256'
+  })
+})
+
 test('Discord 응답의 토큰 또는 프로필이 잘못되면 세부 데이터 없이 공급자 실패를 반환한다', async () => {
   for (const [token, user] of [
     [{ token_type: 'Bot', access_token: syntheticAccessToken }, null],

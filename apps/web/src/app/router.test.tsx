@@ -1039,6 +1039,89 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
   ])
 })
 
+it('로그인 전 계정 화면은 본문에 로그인 안내와 버튼을 두고 헤더에는 이름 있는 Discord 아이콘을 둔다', async () => {
+  await openAccountPath('/account')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main h1')?.textContent).toBe('로그인을 하셔야 이용 가능합니다.')
+  )
+  const selector = 'a[href^="/api/auth/discord/start"]'
+  const contentLink = container.querySelector<HTMLAnchorElement>(`main ${selector}`)!
+  expect(contentLink.textContent).toBe('Discord로 로그인')
+  expect(new URL(contentLink.href).searchParams.get('returnTo')).toBe('/account')
+
+  const headerLinks = [
+    ...container.querySelectorAll<HTMLAnchorElement>(
+      `header.site-account-bar ${selector}, header.site-mobile-header ${selector}`
+    )
+  ]
+  expect(headerLinks).toHaveLength(2)
+  for (const link of headerLinks) {
+    expect(link.textContent).toBe('')
+    expect(link.getAttribute('aria-label')).toBe('Discord로 로그인')
+    expect(link.title).toBe('Discord로 로그인')
+    expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(link.href).toBe(contentLink.href)
+  }
+})
+
+it('계정 화면에서 로그아웃과 회원탈퇴를 나란히 두고 확인한 뒤에만 탈퇴 요청을 보낸다', async () => {
+  let account: typeof FIRST_ACCOUNT | null = FIRST_ACCOUNT
+  const withdrawals: unknown[] = []
+  server.use(
+    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account })),
+    http.get(`${SITE_API_URL}/account/adventures`, () =>
+      HttpResponse.json({
+        adventures: [
+          {
+            adventureId: '31',
+            adventureName: '모험단1',
+            alias: null,
+            needsVerification: false,
+            color: 'blue',
+            defaultVisible: true,
+            defaultWeekly: true
+          }
+        ]
+      })
+    ),
+    http.post(`${SITE_API_URL}/auth/account/delete`, async ({ request }) => {
+      withdrawals.push(await request.json())
+      account = null
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await openAccountPath('/account')
+  await vi.waitFor(() => expect(container.querySelector('main')?.textContent).toContain('모험단1'))
+  const settings = container.querySelector('main')!
+  expect(settings.querySelector('h1')?.textContent).toBe('계정 설정')
+  expect(settings.textContent).not.toContain('Discord 연결됨')
+  expect(settings.textContent).not.toContain('마지막 활동 기준 30일 유지')
+  expect(settings.textContent).not.toContain('연동 권한, 개인 설정 삭제, 숨김 상태 유지')
+  expect(settings.querySelector('.section-title-count')).toBeNull()
+  expect([...settings.querySelectorAll('h2')].map((heading) => heading.textContent)).toEqual([
+    '연동한 모험단'
+  ])
+  const add = settings.querySelector('a[href="/account/adventure-verification"]')!
+  expect(add.textContent).toBe('추가하기')
+  expect(add.querySelector('svg')).toBeNull()
+
+  const actions = [...settings.querySelectorAll('button')]
+  expect(actions.map(({ textContent }) => textContent)).toEqual(['로그아웃', '회원탈퇴'])
+  expect(actions[0]?.parentElement).toBe(actions[1]?.parentElement)
+  await clickText('main button', '회원탈퇴')
+  const confirmation = document.body.querySelector('[role="alertdialog"]')!
+  expect(confirmation.textContent).toContain('회원 탈퇴하시겠습니까?')
+  expect(withdrawals).toEqual([])
+  const proceed = [...confirmation.querySelectorAll('button')].find(
+    ({ textContent }) => textContent === '회원 탈퇴'
+  )!
+  await act(async () => proceed.click())
+  await waitForPath('/adventures')
+  expect(withdrawals).toEqual([{ accountId: '1' }])
+})
+
 it('다른 계정으로 바뀌거나 로그아웃하면 이전 모험단이 사라지고 새 계정 ID를 조회와 로그아웃에 사용한다', async () => {
   let account: typeof FIRST_ACCOUNT | null = FIRST_ACCOUNT
   const logoutRequests: unknown[] = []
