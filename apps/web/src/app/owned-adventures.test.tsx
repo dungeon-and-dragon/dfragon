@@ -974,3 +974,61 @@ it('공개 여부를 저장한 뒤 명단 재조회가 실패해도 편집 중�
   await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
   expect(window.location.search).toContain('panel=settings')
 })
+
+it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는 항목을 보여 준다', async (count) => {
+  const adventures = Array.from({ length: count }, (_, index) => ({
+    ...initialAdventure,
+    adventureId: String(31 + index),
+    adventureName: `모험단${index + 1}`
+  }))
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters: roster })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly))
+  )
+
+  await open('/adventures?adventureId=%2231%22&panel=settings')
+  await shown('캐릭터 설정')
+  const settings = main()
+  const alias = settings.querySelector('input[placeholder="모험단1"]')
+  const colors = settings.querySelectorAll('input[type="radio"]')
+  const adventureSave = [...settings.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === '모험단 순서 저장'
+  )
+  const linkOrder = settings.querySelector('button[aria-label="모험단1 최하단으로"]')
+
+  if (count === 1) {
+    expect(alias).toBeNull()
+    expect(colors).toHaveLength(0)
+    expect(adventureSave).toBeUndefined()
+    expect(linkOrder).toBeNull()
+  } else {
+    expect(alias).not.toBeNull()
+    expect(colors).toHaveLength(6)
+    expect(adventureSave).toBeDefined()
+    expect(linkOrder).not.toBeNull()
+  }
+
+  expect(settings.querySelector('fieldset [role="switch"]')?.getAttribute('aria-checked')).toBe(
+    'true'
+  )
+  expect(
+    [...settings.querySelectorAll('button')].map((button) => button.textContent?.trim())
+  ).toContain('연동 해제')
+  expect(
+    settings.querySelector(`button[aria-label="${firstCharacter.characterName} 최하단으로"]`)
+  ).not.toBeNull()
+  for (const { row, label, pressed } of [
+    { row: firstCharacter, label: '숨기기', pressed: 'false' },
+    { row: excludedCharacter, label: '공개하기', pressed: 'true' }
+  ]) {
+    const controls = settings.querySelectorAll(`button[aria-label="${row.characterName} ${label}"]`)
+    expect(controls).toHaveLength(2)
+    for (const control of controls) {
+      expect(control.getAttribute('aria-pressed')).toBe(pressed)
+      expect(control.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+  }
+})
