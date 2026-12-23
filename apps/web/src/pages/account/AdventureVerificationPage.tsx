@@ -24,6 +24,7 @@ import {
 } from './adventure-verification-api'
 
 const MAX_ATTEMPTS = 10
+const ALREADY_OWNED_MESSAGE = '이미 연동한 모험단입니다.'
 
 export function AdventureVerificationPage(): React.JSX.Element {
   const adventureId = useSearch({ strict: false, select: (search) => search.adventureId })
@@ -86,7 +87,20 @@ export function AdventureVerification({
   const atLimit =
     !reverify && owned.status === 'ready' && owned.adventures.length >= MAX_OWNED_ADVENTURES
   const name = target?.adventureName ?? adventureName.trim()
-  const canIssue = !atLimit && name !== '' && (!reverify || target !== undefined)
+  const alreadyLinkedByName =
+    !reverify &&
+    owned.status === 'ready' &&
+    owned.adventures.some(({ adventureName }) => adventureName.trim() === name)
+  const alreadyVerifiedTarget = target !== undefined && !target.needsVerification
+  const alreadyOwned =
+    alreadyLinkedByName || alreadyVerifiedTarget || failure?.code === 'VERIFICATION_ALREADY_OWNED'
+  const issueFailure = alreadyOwned ? ALREADY_OWNED_MESSAGE : failure?.message
+  const canIssue =
+    owned.status !== 'loading' &&
+    !alreadyOwned &&
+    !atLimit &&
+    name !== '' &&
+    (!reverify || target !== undefined)
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -281,7 +295,7 @@ export function AdventureVerification({
                 {reverify ? (
                   <strong className="text-base text-fg">{name}</strong>
                 ) : (
-                  <TextField>
+                  <TextField invalid={alreadyOwned}>
                     <TextFieldLabel>모험단명</TextFieldLabel>
                     <TextFieldInput
                       value={adventureName}
@@ -293,10 +307,10 @@ export function AdventureVerification({
                     />
                   </TextField>
                 )}
-                {atLimit && (
+                {atLimit && !alreadyOwned && (
                   <VerificationNotice message="한 계정에 모험단을 최대 10개까지 연동할 수 있습니다." />
                 )}
-                {failure !== null && <VerificationNotice message={failure.message} />}
+                {issueFailure !== undefined && <VerificationNotice message={issueFailure} />}
                 {retrySeconds > 0 && (
                   <span className="num text-xs text-fg-muted">다시 시도까지 {retrySeconds}초</span>
                 )}

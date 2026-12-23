@@ -14,7 +14,14 @@ export interface VerificationCandidate extends VerificationCharacter {
 
 type Issuance =
   | { kind: 'issued'; challenge: VerificationChallenge }
-  | { kind: 'accountMissing' | 'identityChanged' | 'noCombination' | 'ownershipLimit' }
+  | {
+      kind:
+        | 'accountMissing'
+        | 'alreadyOwned'
+        | 'identityChanged'
+        | 'noCombination'
+        | 'ownershipLimit'
+    }
   | { kind: 'rateLimited'; retryAt: Date }
 
 type Attempt =
@@ -29,7 +36,10 @@ type Claim =
 
 export interface AdventureVerificationRepository {
   findAdventures(name: string): Promise<readonly VerificationAdventure[]>
-  findOwnedAdventure(adventureId: bigint, accountId: bigint): Promise<VerificationAdventure | null>
+  findOwnedAdventure(
+    adventureId: bigint,
+    accountId: bigint
+  ): Promise<(VerificationAdventure & { needsVerification: boolean }) | null>
   listCandidates(adventureId: bigint): Promise<readonly VerificationCharacter[]>
   findActive(accountId: bigint, adventureId: bigint): Promise<VerificationChallenge | null>
   issueRetryAt(accountId: bigint): Promise<Date | null>

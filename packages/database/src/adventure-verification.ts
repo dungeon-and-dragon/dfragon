@@ -173,11 +173,17 @@ export function createDatabaseAdventureVerificationStore(
       return client.adventure.findMany({ where: { name }, select: adventureSelect, take: 2 })
     },
 
-    findOwnedAdventure(adventureId: bigint, accountId: bigint) {
-      return client.adventure.findFirst({
+    async findOwnedAdventure(adventureId: bigint, accountId: bigint) {
+      const adventure = await client.adventure.findFirst({
         where: { id: adventureId, owner: { accountId } },
         select: adventureSelect
       })
+      if (adventure === null) {
+        return null
+      }
+      const needsVerification = !(await ownerAnchorBelongs(client, adventure))
+
+      return { ...adventure, needsVerification }
     },
 
     listCandidates(adventureId: bigint) {
@@ -218,16 +224,20 @@ export function createDatabaseAdventureVerificationStore(
           where: { id: expected.id },
           select: adventureSelect
         })
+        const alreadyOwns = adventure.owner?.accountId === accountId
+        if (alreadyOwns && (await ownerAnchorBelongs(transaction, adventure))) {
+          return { kind: 'alreadyOwned' } as const
+        }
+
         if (
           adventure.name !== expected.name ||
           !sameOwner(expected.owner, adventure.owner) ||
-          (adventure.owner?.accountId !== accountId &&
-            !(await ownerAnchorBelongs(transaction, adventure)))
+          (!alreadyOwns && !(await ownerAnchorBelongs(transaction, adventure)))
         ) {
           return { kind: 'identityChanged' } as const
         }
 
-        if (adventure.owner?.accountId !== accountId) {
+        if (!alreadyOwns) {
           const sameNameCount = await transaction.adventure.count({
             where: { name: expected.name }
           })

@@ -29,6 +29,7 @@ export interface VerificationAdventure {
 
 export type AdventureVerificationFailureKind =
   | 'adventureNotFound'
+  | 'alreadyOwned'
   | 'identityChanged'
   | 'accountMissing'
   | 'issueRateLimited'
