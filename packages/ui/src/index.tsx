@@ -76,6 +76,7 @@ export type {
   TableColumnVisibility,
   TableExpanded,
   TableHeaderState,
+  TablePaginationState,
   TableRowSelection,
   TableRowState,
   TableSort,
