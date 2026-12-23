@@ -57,6 +57,32 @@ function sampleCharacters(adventureId: string) {
   return { adventureName: adventure.adventureName, characters }
 }
 
+const characterOrders = new Map<string, readonly string[]>([
+  [
+    '31',
+    sampleCharacters('31')
+      .characters.toReversed()
+      .map(({ serverId, characterId }) => `${serverId}/${characterId}`)
+  ]
+])
+
+function managedCharacters(adventureId: string) {
+  const sample = sampleCharacters(adventureId)
+  const order = characterOrders.get(adventureId)
+  if (order === undefined) {
+    return { ...sample, customOrder: false }
+  }
+  const positions = new Map(order.map((key, index) => [key, index]))
+  const characters = sample.characters.toSorted((left, right) => {
+    const first = positions.get(`${left.serverId}/${left.characterId}`) ?? Infinity
+    const second = positions.get(`${right.serverId}/${right.characterId}`) ?? Infinity
+
+    return first - second
+  })
+
+  return { ...sample, characters, customOrder: true }
+}
+
 const publicCharacters = http.get(
   '/api/public/adventures/:adventureId/characters',
   ({ params }) => {
@@ -80,7 +106,21 @@ const handlers = [
   ),
   http.get('/api/account/adventures', () => HttpResponse.json({ adventures: ADVENTURES })),
   http.get('/api/account/adventures/:adventureId/characters', ({ params }) =>
-    HttpResponse.json(sampleCharacters(String(params.adventureId)))
+    HttpResponse.json(managedCharacters(String(params.adventureId)))
+  ),
+  http.post(
+    '/api/account/adventures/:adventureId/characters/order',
+    async ({ params, request }) => {
+      const { characters } = (await request.json()) as {
+        characters: { serverId: string; characterId: string }[]
+      }
+      characterOrders.set(
+        String(params.adventureId),
+        characters.map(({ serverId, characterId }) => `${serverId}/${characterId}`)
+      )
+
+      return new HttpResponse(null, { status: 204 })
+    }
   ),
   http.get('/api/account/adventures/:adventureId/weekly', ({ params }) => {
     const { adventureName, characters } = sampleCharacters(String(params.adventureId))
@@ -137,15 +177,9 @@ export const 개별관리: Story = {
 }
 
 export const 공개및숙제설정: Story = {
-  name: '공개 및 숙제 설정',
+  name: '캐릭터 수정',
   parameters: { msw: handlers },
   render: () => <Screen initial={{ adventureId: '31', panel: 'settings' }} />
-}
-
-export const 공개미리보기: Story = {
-  name: '공개 미리보기',
-  parameters: { msw: handlers },
-  render: () => <Screen initial={{ adventureId: '31', panel: 'preview' }} />
 }
 
 export const 공개목록: Story = {

@@ -18,10 +18,10 @@ import {
   unlinkAdventure,
   updateAdventureCharacters,
   updateAdventureOrder,
-  updateAdventureSettings
+  updateAdventureSettings,
+  updateCharacterOrder
 } from './owned-management'
 import type { AdventureWeekly } from '#entities/adventure-guild'
-import { publicAdventureKey } from '#pages/weekly/usePublicAdventure'
 
 const listKey = ['owned-adventures'] as const
 
@@ -193,9 +193,6 @@ export function useOwnedAdventureActions(accountId: string) {
     return run(async () => {
       await updateAdventureCharacters({ accountId, adventureId }, targets, patch)
       await client.cancelQueries({ queryKey: rosterKey(adventureId) })
-      const queryKey = publicAdventureKey(adventureId)
-      await client.cancelQueries({ queryKey })
-      client.removeQueries({ queryKey })
       const keys = new Set(targets.map(characterKey))
       client.setQueryData<OwnedRoster>(rosterKey(adventureId), (roster) => {
         if (roster === undefined) {
@@ -218,6 +215,24 @@ export function useOwnedAdventureActions(accountId: string) {
     }, adventureId)
   }
 
+  function changeCharacterOrder(
+    adventureId: string,
+    characters: readonly CharacterTarget[]
+  ): Promise<boolean> {
+    return run(async () => {
+      const queryKey = rosterKey(adventureId)
+      try {
+        await updateCharacterOrder({ accountId, adventureId }, characters)
+      } catch (error) {
+        if (error instanceof AccountRequestError && error.code === 'INVALID_ADVENTURE_SELECTION') {
+          await client.invalidateQueries({ queryKey })
+        }
+        throw error
+      }
+      await client.invalidateQueries({ queryKey })
+    }, adventureId)
+  }
+
   function changeOrder(adventureIds: readonly string[]): Promise<boolean> {
     return run(async () => {
       await updateAdventureOrder(accountId, adventureIds)
@@ -228,16 +243,21 @@ export function useOwnedAdventureActions(accountId: string) {
   function unlink(adventureId: string): Promise<boolean> {
     return run(async () => {
       await unlinkAdventure({ accountId, adventureId })
-      const queryKey = publicAdventureKey(adventureId)
-      await client.cancelQueries({ queryKey })
-      client.removeQueries({ queryKey })
       client.removeQueries({ queryKey: rosterKey(adventureId) })
       client.removeQueries({ queryKey: weeklyKey(adventureId) })
       await client.invalidateQueries({ queryKey: listKey })
     }, adventureId)
   }
 
-  return { pending, failure, changeSettings, changeCharacters, changeOrder, unlink }
+  return {
+    pending,
+    failure,
+    changeSettings,
+    changeCharacters,
+    changeCharacterOrder,
+    changeOrder,
+    unlink
+  }
 }
 
 export type OwnedAdventureActions = ReturnType<typeof useOwnedAdventureActions>

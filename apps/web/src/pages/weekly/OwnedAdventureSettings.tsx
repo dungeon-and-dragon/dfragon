@@ -38,17 +38,20 @@ const COLOR_OPTIONS = Object.entries(ADVENTURE_COLORS) as [
   (typeof ADVENTURE_COLORS)[OwnedAdventure['color']]
 ][]
 const ORDER_DATA = 'text/plain'
+const CHARACTER_ORDER_DATA = 'application/x-dfragon-character-order'
 
 export function OwnedAdventureSettings({
   group,
   adventures,
   actions,
-  onNavigate
+  onNavigate,
+  onDefaultSort
 }: {
   group: AdventureGroup
   adventures: readonly OwnedAdventure[]
   actions: OwnedAdventureActions
   onNavigate: (selection: ManagementSelection) => void
+  onDefaultSort: () => void
 }): React.JSX.Element {
   const { adventure, roster } = group
   const { adventureId, adventureName } = adventure
@@ -177,12 +180,14 @@ export function OwnedAdventureSettings({
       <section className="site-panel">
         <div className="section-title">
           <h3>공개 및 숙제 설정</h3>
-          <span className="section-title-count">{rows.length}</span>
         </div>
         <GroupStatus group={group} />
-        {rows.length > 0 && (
-          <TeamFlagSettings adventureId={adventureId} rows={rows} actions={actions} />
-        )}
+        <TeamFlagSettings
+          adventureId={adventureId}
+          rows={rows}
+          actions={actions}
+          onDefaultSort={onDefaultSort}
+        />
       </section>
     </>
   )
@@ -371,15 +376,42 @@ function AdventureOrderItem({
 function TeamFlagSettings({
   adventureId,
   rows,
-  actions
+  actions,
+  onDefaultSort
 }: {
   adventureId: string
   rows: readonly OwnedCharacter[]
   actions: OwnedAdventureActions
-}): React.JSX.Element {
+  onDefaultSort: () => void
+}): React.JSX.Element | null {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const [draft, setDraft] = useState<readonly string[] | null>(null)
+  const orderedRows = arrangeCharacters(rows, draft)
+  const savedKeys = rows.map(characterKey)
+  const orderedKeys = orderedRows.map(characterKey)
+  const orderChanged = orderedKeys.some((key, index) => key !== savedKeys[index])
   const selection = rows.filter((row) => selected.has(characterKey(row)))
   const all = selection.length === rows.length
+
+  function moveCharacter(source: string, target: string): void {
+    const from = orderedKeys.indexOf(source)
+    const to = orderedKeys.indexOf(target)
+    if (actions.pending || from < 0 || to < 0 || from === to) {
+      return
+    }
+    const next = [...orderedKeys]
+    next.splice(from, 1)
+    next.splice(to, 0, source)
+    setDraft(next)
+  }
+
+  async function saveOrder(): Promise<void> {
+    const characters = orderedRows.map(({ serverId, characterId }) => ({ serverId, characterId }))
+    if (orderChanged && (await actions.changeCharacterOrder(adventureId, characters))) {
+      setDraft(null)
+      onDefaultSort()
+    }
+  }
 
   function selectAll(checked: boolean): void {
     setSelected(new Set(checked ? rows.map(characterKey) : []))
@@ -427,6 +459,9 @@ function TeamFlagSettings({
   }
 
   const locked = actions.pending || selection.length === 0
+  if (rows.length === 0) {
+    return null
+  }
 
   return (
     <>
@@ -445,6 +480,14 @@ function TeamFlagSettings({
           <Button size="sm" disabled={locked} onClick={exclude}>
             숙제 제외
           </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={actions.pending || !orderChanged}
+            onClick={saveOrder}
+          >
+            순서 저장
+          </Button>
         </div>
       </div>
       <div className="table-scroll @container/adventure">
@@ -456,6 +499,7 @@ function TeamFlagSettings({
             <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />
             <col className="w-[96px] @max-[980px]/adventure:w-[56px]" />
             <col className={ROSTER_VISIBILITY_COLUMN} />
+            <col className="w-[96px] @max-[980px]/adventure:w-16" />
           </colgroup>
           <thead>
             <tr>
@@ -481,13 +525,19 @@ function TeamFlagSettings({
               <th scope="col" className="px-0 text-center">
                 공개
               </th>
+              <th scope="col" className="px-0 text-center">
+                순서
+              </th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {orderedRows.map((row, index) => (
               <FlagRow
                 key={characterKey(row)}
                 row={row}
+                previous={orderedKeys[index - 1]}
+                next={orderedKeys[index + 1]}
+                onMove={moveCharacter}
                 checked={selected.has(characterKey(row))}
                 disabled={actions.pending}
                 onSelect={toggleSelected}
@@ -501,19 +551,47 @@ function TeamFlagSettings({
   )
 }
 
+function arrangeCharacters(
+  rows: readonly OwnedCharacter[],
+  draft: readonly string[] | null
+): readonly OwnedCharacter[] {
+  if (draft === null) {
+    return rows
+  }
+  const remaining = new Map(rows.map((row) => [characterKey(row), row]))
+  const ordered: OwnedCharacter[] = []
+  for (const key of draft) {
+    const row = remaining.get(key)
+    if (row !== undefined) {
+      ordered.push(row)
+      remaining.delete(key)
+    }
+  }
+
+  return [...ordered, ...remaining.values()]
+}
+
 function FlagRow({
   row,
+  previous,
+  next,
   checked,
   disabled,
   onSelect,
-  onChange
+  onChange,
+  onMove
 }: {
   row: OwnedCharacter
+  previous?: string
+  next?: string
   checked: boolean
   disabled: boolean
   onSelect: (row: OwnedCharacter, checked: boolean) => void
   onChange: (row: OwnedCharacter, patch: Partial<CharacterFlags>) => void
+  onMove: (source: string, target: string) => void
 }): React.JSX.Element {
+  const key = characterKey(row)
+
   function select(checked: boolean): void {
     onSelect(row, checked)
   }
@@ -524,8 +602,49 @@ function FlagRow({
     onChange(row, { visible: !row.visible })
   }
 
+  function drag(event: DragEvent<HTMLButtonElement>): void {
+    event.dataTransfer.setData(CHARACTER_ORDER_DATA, key)
+    event.dataTransfer.effectAllowed = 'move'
+  }
+
+  function allowDrop(event: DragEvent<HTMLTableRowElement>): void {
+    if (!disabled && event.dataTransfer.types.includes(CHARACTER_ORDER_DATA)) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+    }
+  }
+
+  function drop(event: DragEvent<HTMLTableRowElement>): void {
+    if (!disabled) {
+      event.preventDefault()
+      onMove(event.dataTransfer.getData(CHARACTER_ORDER_DATA), key)
+    }
+  }
+
+  function moveUp(): void {
+    if (previous !== undefined) {
+      onMove(key, previous)
+    }
+  }
+
+  function moveDown(): void {
+    if (next !== undefined) {
+      onMove(key, next)
+    }
+  }
+
+  function moveByKey(event: KeyboardEvent<HTMLButtonElement>): void {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      moveUp()
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      moveDown()
+    }
+  }
+
   return (
-    <tr aria-selected={checked ? true : undefined}>
+    <tr aria-selected={checked ? true : undefined} onDragOver={allowDrop} onDrop={drop}>
       <td className="px-0 text-center">
         <Checkbox
           aria-label={`${row.characterName} 선택`}
@@ -534,11 +653,11 @@ function FlagRow({
           onCheckedChange={select}
         />
       </td>
-      <td className="py-0">
+      <td className="py-0 @max-[980px]/adventure:px-1">
         <CharacterCell
           character={row}
           stackOnCompact
-          narrowStatsClassName={ROSTER_COMPACT_ONLY}
+          narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
           narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
         />
       </td>
@@ -563,6 +682,35 @@ function FlagRow({
           disabled={disabled}
           onToggle={visibility}
         />
+      </td>
+      <td className="px-0 text-center">
+        <div className="inline-flex items-center">
+          <button
+            type="button"
+            draggable={!disabled}
+            disabled={disabled}
+            onDragStart={drag}
+            onKeyDown={moveByKey}
+            aria-label={`${row.characterName} 순서 변경`}
+            className={`focus-ring-inset btn btn-ghost btn-sm w-8 cursor-grab px-0 ${ROSTER_WIDE_ONLY}`}
+          >
+            <span aria-hidden="true">⠿</span>
+          </button>
+          <IconButton
+            size="sm"
+            aria-label={`${row.characterName} 위로`}
+            disabled={disabled || previous === undefined}
+            onClick={moveUp}
+            icon={<ChevronUpIcon />}
+          />
+          <IconButton
+            size="sm"
+            aria-label={`${row.characterName} 아래로`}
+            disabled={disabled || next === undefined}
+            onClick={moveDown}
+            icon={<ChevronDownIcon />}
+          />
+        </div>
       </td>
     </tr>
   )

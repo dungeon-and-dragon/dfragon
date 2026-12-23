@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRefetchOnRestore } from '#shared/lib/useRefetchOnRestore'
 import { requestPublicAdventure } from '#entities/adventure-guild'
 
-export function publicAdventureKey(adventureId: string) {
+function publicAdventureKey(adventureId: string) {
   return ['public-adventure', adventureId] as const
 }
 

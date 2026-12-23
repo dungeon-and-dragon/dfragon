@@ -18,6 +18,7 @@ import {
 } from './dto.js'
 import {
   accountInput,
+  characterOrderInput,
   charactersInput,
   orderInput,
   parseAdventureId,
@@ -88,7 +89,7 @@ export class OwnedAdventureController {
 
     routes.get('/:adventureId/characters', (c) =>
       this.readOwned(c, async ({ adventureName, readCharacters }) => {
-        const stored = await readCharacters()
+        const { characters: stored, customOrder } = await readCharacters()
         const characters = stored.map(
           ({ equipmentSet, oathSet, visible, weekly, ...character }) => {
             const row = toCharacterRow(character)
@@ -97,7 +98,7 @@ export class OwnedAdventureController {
           }
         )
 
-        return c.json({ adventureName, characters })
+        return c.json({ adventureName, characters, customOrder })
       })
     )
 
@@ -209,6 +210,18 @@ export class OwnedAdventureController {
       const accountId = await this.requireAccount(c, expectedId)
       const adventureId = parseAdventureId(c.req.param('adventureId'))
       await this.settings.updateSettings(accountId, adventureId, patch)
+
+      return c.body(null, 204)
+    })
+
+    routes.post('/:adventureId/characters/order', async (c) => {
+      const input = characterOrderInput.safeParse(await c.req.json().catch(() => null))
+      if (!input.success) {
+        throw new AdventureAccessFailure('invalidSelection')
+      }
+      const accountId = await this.requireAccount(c, input.data.accountId)
+      const adventureId = parseAdventureId(c.req.param('adventureId'))
+      await this.settings.reorderCharacters(accountId, adventureId, input.data.characters)
 
       return c.body(null, 204)
     })
