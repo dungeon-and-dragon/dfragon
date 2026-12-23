@@ -27,7 +27,8 @@ export function CharacterCell({
   portrait,
   stackOnCompact,
   characterPage = 'detail',
-  linkName = true
+  linkName = true,
+  hideServer = false
 }: {
   character: CharacterCellCharacter
   adventureName?: string | null
@@ -38,6 +39,7 @@ export function CharacterCell({
   stackOnCompact?: boolean
   characterPage?: CharacterPage
   linkName?: boolean
+  hideServer?: boolean
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
   const showsLevel = character.level != null && !isMaxLevel(character.level)
@@ -71,8 +73,12 @@ export function CharacterCell({
       <span className="flex min-w-0 flex-col">
         {/* 칸이 좁으면 서버를 윗줄에 두고 이름과 직업을 아랫줄로 내린다. */}
         <span className={`flex min-w-0 items-center gap-2 ${stack}`}>
-          <ServerBadge serverId={character.serverId} />
-          <span aria-hidden="true" className={`hidden ${lineBreak}`} />
+          {!hideServer && (
+            <>
+              <ServerBadge serverId={character.serverId} />
+              <span aria-hidden="true" className={`hidden ${lineBreak}`} />
+            </>
+          )}
           <span className={`flex min-w-0 items-center gap-2 ${details}`}>
             {linkName ? (
               <Link

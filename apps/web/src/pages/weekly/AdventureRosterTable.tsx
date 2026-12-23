@@ -68,6 +68,7 @@ export function AdventureRosterTable({
           <td className="py-0 max-sm:pl-3 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
             <CharacterCell
               character={row}
+              hideServer
               linkName={portrait === undefined}
               stackOnCompact
               narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}

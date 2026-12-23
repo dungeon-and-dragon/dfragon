@@ -472,6 +472,7 @@ function TeamFlagSettings({
           <td className="py-0 @max-[980px]/adventure:px-1">
             <CharacterCell
               character={row}
+              hideServer
               stackOnCompact
               narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
               narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
