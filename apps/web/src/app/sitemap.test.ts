@@ -69,7 +69,7 @@ it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () =
   expect(linked.toSorted()).toEqual(sitemapUrls().toSorted())
 })
 
-it('클리어 아카이브와 링크로만 여는 통계 화면은 공개 주소 목록에서 빼고 noindex로 유지한다', () => {
+it('아카이브 목록과 각 기록 화면은 공개 주소 목록에서 빼고 noindex로 유지한다', () => {
   const router = getRouter()
   const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8')
   const urls = sitemapUrls()
@@ -78,6 +78,7 @@ it('클리어 아카이브와 링크로만 여는 통계 화면은 공개 주소
   expect(urls).toContain(`${SITE_ORIGIN}/stats`)
 
   for (const path of [
+    '/archive',
     '/clears',
     '/clears/michaela',
     '/clears/closed/nightmare',
@@ -89,7 +90,7 @@ it('클리어 아카이브와 링크로만 여는 통계 화면은 공개 주소
 
     const [matches, params, found] = router.getMatchedRoutes(path)
     const head = matches.at(-1)?.options.head as ((context: object) => Head) | undefined
-    const metadata = head?.({ params, loaderData: undefined })
+    const metadata = head?.({ params, match: { search: {} }, loaderData: undefined })
 
     expect(found, path).toBeDefined()
     expect(metadata?.meta, path).toContainEqual({ name: 'robots', content: 'noindex' })
