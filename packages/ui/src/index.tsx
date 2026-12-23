@@ -64,7 +64,18 @@ export type { PaginationProps } from './pagination'
 export { DataTable } from './data-table'
 export type { DataTableProps } from './data-table'
 export { useDataTable } from './use-data-table'
-export type { TableColumn } from './use-data-table'
+export type {
+  DataTableOptions,
+  DataTableResult,
+  DataTableRow,
+  TableColumn,
+  TableColumnPinPosition,
+  TableColumnPinning,
+  TableColumnState,
+  TableColumnVisibility,
+  TableSort,
+  TableSortValue
+} from './use-data-table'
 export { StatusChip } from './status-chip'
 export type { StatusChipProps, StatusChipTone } from './status-chip'
 export {
