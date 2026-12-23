@@ -12,6 +12,8 @@ import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { TestRouter } from '#testing/test-support/test-router'
 import { ADVENTURE_EQUIPMENT_URL } from './api/adventure.handlers'
 import { AdventureEquipmentScreen } from './AdventureEquipmentScreen'
+import { EquipmentSkeleton } from './EquipmentBoard'
+import { defaultEquipmentColumnLayout } from './equipment-layout'
 import type { EquipmentSearch } from './equipment-search'
 
 // 세트 id는 웹의 줄임말 표에 있는 게임 값이다.
@@ -506,4 +508,248 @@ it('캐릭터가 없는 모험단은 서버, 세트 줄 없이 빈 상태 한 �
   )
   expect(container.querySelector('[role="group"]')).toBeNull()
   expect(container.querySelector('section[aria-label="서약"]')).toBeNull()
+})
+
+function equipmentHeaderTexts(): string[] {
+  return [...container.querySelectorAll('section[aria-label="장비"] thead th')].map(
+    (th) => th.textContent?.trim() ?? ''
+  )
+}
+
+function dispatchColumnDrag(fromEl: Element, toEl: Element): void {
+  const store = new Map<string, string>()
+  const dataTransfer = {
+    effectAllowed: 'move',
+    setData: (type: string, value: string) => {
+      store.set(type, value)
+    },
+    getData: (type: string) => store.get(type) ?? ''
+  }
+  const dragStart = new Event('dragstart', { bubbles: true, cancelable: true })
+  Object.defineProperty(dragStart, 'dataTransfer', { value: dataTransfer })
+  const dragOver = new Event('dragover', { bubbles: true, cancelable: true })
+  Object.defineProperty(dragOver, 'dataTransfer', { value: dataTransfer })
+  const drop = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
+  fromEl.dispatchEvent(dragStart)
+  toEl.dispatchEvent(dragOver)
+  toEl.dispatchEvent(drop)
+}
+
+async function openEquipmentColumnSettings(): Promise<HTMLElement> {
+  const trigger = [
+    ...container.querySelectorAll<HTMLButtonElement>('section[aria-label="장비"] button')
+  ].find((button) => button.textContent?.trim() === '열 설정')!
+  await act(async () => trigger.click())
+
+  return vi.waitFor(() => {
+    const popup = document.querySelector<HTMLElement>('[role="dialog"]')
+    expect(popup).not.toBeNull()
+
+    return popup!
+  })
+}
+
+it('장비 열 너비를 조절해도 표가 패널을 넘칠 때만 헤더 고정을 해제하고 가로 스크롤을 켠다', async ({
+  onTestFinished
+}) => {
+  const measurements = new Map<Element, () => void>()
+  class TableObserver extends ResizeObserver {
+    constructor(readonly callback: ResizeObserverCallback) {
+      super(callback)
+    }
+
+    override observe(target: Element) {
+      measurements.set(target, () => this.callback([], this))
+    }
+  }
+
+  vi.stubGlobal('ResizeObserver', TableObserver)
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  serve(json(equipment))
+  await render({})
+  await waitForTable()
+  const table = container.querySelector<HTMLTableElement>('section[aria-label="장비"] table')!
+  const frame = table.parentElement!
+  const head = table.querySelector('thead')!
+  const handle = head.querySelector<HTMLButtonElement>('button[aria-label="캐릭터 열 너비 조절"]')!
+  let panelWidth = 944
+  Object.defineProperty(frame, 'clientWidth', { get: () => panelWidth })
+  Object.defineProperty(table, 'offsetWidth', {
+    get: () => Number.parseInt(table.style.minWidth, 10)
+  })
+
+  async function widen() {
+    await act(async () => {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+  }
+
+  await widen()
+  expect(table.offsetWidth).toBe(944)
+  expect(head.classList.contains('md:sticky')).toBe(true)
+  expect(frame.classList.contains('table-scroll')).toBe(false)
+  await widen()
+  expect(table.offsetWidth).toBe(952)
+  expect(head.classList.contains('md:sticky')).toBe(false)
+  expect(frame.classList.contains('table-scroll')).toBe(true)
+
+  panelWidth = 1000
+  await act(async () => measurements.get(frame)!())
+  expect(head.classList.contains('md:sticky')).toBe(true)
+  expect(head.classList.contains('md:z-[3]')).toBe(true)
+  expect(frame.classList.contains('table-scroll')).toBe(false)
+  expect(frame.className).not.toContain('overflow-x-auto')
+})
+
+it('장비 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조절과 초기화가 동작하고 로딩 행 배치를 일치시킨다', async () => {
+  serve(json(equipment))
+  await render({})
+  await waitForTable()
+
+  const initialHeaders = equipmentHeaderTexts()
+  expect(initialHeaders).toHaveLength(12)
+  expect(initialHeaders.slice(0, 4)).toEqual(['캐릭터', '상의', '머리어깨', '하의'])
+
+  const table = container.querySelector<HTMLTableElement>('section[aria-label="장비"] table')!
+  expect(table.style.minWidth).toBe('')
+  expect(table.parentElement?.classList.contains('table-scroll')).toBe(false)
+  expect(table.querySelector('thead th')?.getAttribute('data-pinned')).toBe('left')
+  expect(
+    [...table.querySelectorAll<HTMLTableColElement>('col')].map(
+      (col) => col.style.width || col.className
+    )
+  ).toEqual(['w-[232px]', ...Array(11).fill('')])
+
+  const popup = await openEquipmentColumnSettings()
+  const bottomCheckbox = [...popup.querySelectorAll<HTMLElement>('label')]
+    .find((label) => label.textContent?.trim() === '하의')!
+    .querySelector<HTMLElement>('[role="checkbox"]')!
+  await act(async () => bottomCheckbox.click())
+
+  expect(equipmentHeaderTexts()).not.toContain('하의')
+  expect(equipmentHeaderTexts()).toHaveLength(11)
+  expect(tableRows('장비')[0]).toHaveLength(11)
+
+  const movePantsLeft = popup.querySelector<HTMLButtonElement>(
+    'button[aria-label="머리어깨 열 왼쪽으로 이동"]'
+  )!
+  await act(async () => movePantsLeft.click())
+  expect(equipmentHeaderTexts().slice(0, 3)).toEqual(['캐릭터', '머리어깨', '상의'])
+  expect(tableRows('장비')[0]?.slice(0, 3)).toEqual(['합성2합성 전직', '', '태초 태초 상의'])
+
+  const closeTrigger = [
+    ...container.querySelectorAll<HTMLButtonElement>('section[aria-label="장비"] button')
+  ].find((button) => button.textContent?.trim() === '열 설정')!
+  await act(async () => closeTrigger.click())
+
+  const slotHeaders = container.querySelectorAll('section[aria-label="장비"] thead th')
+  const shoulderGrip = slotHeaders[1]!.querySelector('.table-col-grip')!
+  const topHeader = slotHeaders[2]!
+  await act(async () => dispatchColumnDrag(shoulderGrip, topHeader))
+  expect(equipmentHeaderTexts().slice(0, 3)).toEqual(['캐릭터', '상의', '머리어깨'])
+
+  const characterResize = container.querySelector<HTMLButtonElement>(
+    'section[aria-label="장비"] button[aria-label="캐릭터 열 너비 조절"]'
+  )!
+  await act(async () => {
+    characterResize.focus()
+    characterResize.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 100 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 120 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 120 }))
+  })
+  expect(table.querySelector('col')?.style.width).toBe('252px')
+  expect(table.style.minWidth).toBe('892px')
+  expect(table.parentElement?.classList.contains('table-scroll')).toBe(false)
+  for (let count = 0; count < 10; count += 1) {
+    await act(async () => {
+      characterResize.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+      )
+    })
+  }
+  const firstCol = container.querySelector<HTMLElement>('section[aria-label="장비"] colgroup col')!
+  expect(firstCol.style.width).toBe('280px')
+  expect(document.activeElement).toBe(characterResize)
+
+  const skeletonLayout = {
+    ...defaultEquipmentColumnLayout(),
+    columnVisibility: { 하의: false },
+    columnOrder: ['character', '머리어깨', '상의', ...initialHeaders.slice(3)],
+    columnSizing: { character: 200, 머리어깨: 80, 상의: 56 }
+  }
+  await act(async () =>
+    root.render(
+      <TestRouter>
+        <EquipmentSkeleton layout={skeletonLayout} />
+      </TestRouter>
+    )
+  )
+  const skeletonHeaders = [...container.querySelectorAll('thead th')].map(
+    (th) => th.textContent?.trim() ?? ''
+  )
+  const slots = [
+    '머리어깨',
+    '상의',
+    '신발',
+    '벨트',
+    '목걸이',
+    '팔찌',
+    '반지',
+    '보조장비',
+    '마법석',
+    '귀걸이'
+  ]
+  expect(skeletonHeaders).toEqual(['캐릭터', ...slots])
+  const cols = [...container.querySelectorAll<HTMLTableColElement>('colgroup col')]
+  expect(cols.map((col) => col.style.width)).toEqual([
+    '200px',
+    '80px',
+    '56px',
+    ...Array(8).fill('')
+  ])
+  const pinned = ['left', ...Array(10).fill(undefined)]
+  expect(
+    [...container.querySelectorAll<HTMLElement>('thead th')].map((th) => th.dataset.pinned)
+  ).toEqual(pinned)
+  const skeletonRows = container.querySelectorAll<HTMLTableRowElement>(
+    'tbody tr[aria-hidden="true"]'
+  )
+  expect(skeletonRows).toHaveLength(4)
+  for (const row of skeletonRows) {
+    const cells = [...row.cells]
+    expect(cells.map((cell) => cell.dataset.slot)).toEqual([undefined, ...slots])
+    expect(cells.map((cell) => cell.dataset.pinned)).toEqual(pinned)
+    expect(cells[0]?.querySelector('.portrait-sm')).not.toBeNull()
+  }
+
+  serve(json(equipment))
+  await render({})
+  await waitForTable()
+  const resetPopup = await openEquipmentColumnSettings()
+  const hideTop = [...resetPopup.querySelectorAll<HTMLElement>('label')]
+    .find((label) => label.textContent?.trim() === '상의')!
+    .querySelector<HTMLElement>('[role="checkbox"]')!
+  await act(async () => hideTop.click())
+  expect(equipmentHeaderTexts()).not.toContain('상의')
+
+  const resetBtn = [
+    ...container.querySelectorAll<HTMLButtonElement>('section[aria-label="장비"] button')
+  ].find((button) => button.textContent?.trim() === '초기화')!
+  await act(async () => resetBtn.click())
+  expect(equipmentHeaderTexts()).toEqual(initialHeaders)
+
+  const mobileLink = container.querySelector<HTMLAnchorElement>(
+    'section[aria-label="장비"] ul a[href^="/c/"]'
+  )
+  expect(mobileLink?.getAttribute('href')).toBe('/c/cain/character-2')
+  const mobileIcon = container.querySelector('section[aria-label="장비"] ul [role="img"]')!
+  await act(async () => hover(mobileIcon))
+  expect(tooltipRows()).toEqual(['에픽2개'])
 })

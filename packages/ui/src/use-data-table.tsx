@@ -7,9 +7,13 @@ import {
   type Column,
   type ColumnDef,
   type ColumnFiltersState,
+  type ColumnOrderState,
   type ColumnPinningState,
+  type ColumnSizingInfoState,
+  type ColumnSizingState,
   type ExpandedState,
   type FilterFn,
+  type Header,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
@@ -19,6 +23,7 @@ import {
   cloneElement,
   Fragment,
   isValidElement,
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -37,6 +42,10 @@ export type TableColumnPinning = {
 }
 
 export type TableColumnVisibility = Readonly<Record<string, boolean>>
+
+export type TableColumnOrder = readonly string[]
+
+export type TableColumnSizing = Readonly<Record<string, number>>
 
 export type TableColumnFilter = { id: string; value: unknown }
 
@@ -83,6 +92,13 @@ export interface TableColumnState {
   isLastPinnedLeft: boolean
   isFirstPinnedRight: boolean
   size?: number
+  minSize: number
+  maxSize: number
+  canResize: boolean
+  isResizing: boolean
+  canReorder: boolean
+  resizeHandler: (event: unknown, renderedWidth?: number) => void
+  resizeBy: (delta: number, renderedWidth?: number) => void
   toggleSort: (multi?: boolean) => void
   setFilterValue: (value: unknown) => void
   pin: (position: TableColumnPinPosition | false) => void
@@ -106,6 +122,8 @@ export interface TableColumn<T> {
   enableGlobalFilter?: boolean
   enablePinning?: boolean
   enableHiding?: boolean
+  enableResizing?: boolean
+  enableReordering?: boolean
   sortDescFirst?: boolean
 }
 
@@ -131,6 +149,13 @@ export interface DataTableOptions<T> {
   columnVisibility?: TableColumnVisibility
   defaultColumnVisibility?: TableColumnVisibility
   onColumnVisibilityChange?: (visibility: Record<string, boolean>) => void
+  columnOrder?: TableColumnOrder
+  defaultColumnOrder?: TableColumnOrder
+  onColumnOrderChange?: (order: string[]) => void
+  enableColumnResizing?: boolean
+  columnSizing?: TableColumnSizing
+  defaultColumnSizing?: TableColumnSizing
+  onColumnSizingChange?: (sizing: Record<string, number>) => void
   enableRowSelection?: boolean | ((row: T) => boolean)
   rowSelection?: TableRowSelection
   defaultRowSelection?: TableRowSelection
@@ -188,6 +213,15 @@ export interface DataTableResult<T = unknown> {
       | ((current: Record<string, boolean>) => TableColumnVisibility)
   ) => void
   toggleColumnVisibility: (id: string, visible?: boolean) => void
+  columnOrder: readonly string[]
+  setColumnOrder: (order: TableColumnOrder | ((current: string[]) => TableColumnOrder)) => void
+  moveColumn: (fromId: string, toId: string) => void
+  columnSizing: Record<string, number>
+  setColumnSizing: (
+    sizing: TableColumnSizing | ((current: Record<string, number>) => TableColumnSizing)
+  ) => void
+  resizeColumn: (id: string, width: number) => void
+  resetColumnLayout: () => void
   rowSelection: Record<string, boolean>
   setRowSelection: (
     selection: TableRowSelection | ((current: Record<string, boolean>) => TableRowSelection)
@@ -265,12 +299,89 @@ function normalizeColumnFilters(filters?: readonly TableColumnFilter[]): TableCo
     .map((entry) => ({ id: entry.id, value: entry.value }))
 }
 
+const DEFAULT_MIN_COLUMN_SIZE = 48
+const DEFAULT_MAX_COLUMN_SIZE = 480
+
+type ResizeDrag = {
+  columnId: string
+  wasResized: boolean
+  initialSize: number | undefined
+  hasMoved: boolean
+  hasCommitted: boolean
+  renderedWidth: number | undefined
+  minSize: number
+  maxSize: number
+}
+
 function normalizeVisibility(visibility?: TableColumnVisibility): Record<string, boolean> {
   if (visibility === undefined) {
     return {}
   }
 
   return { ...visibility }
+}
+
+function normalizeColumnOrder(order?: TableColumnOrder): string[] {
+  if (order === undefined) {
+    return []
+  }
+
+  return [...new Set(order)]
+}
+
+function effectiveColumnSizing<T>(
+  sizing: TableColumnSizing | undefined,
+  columnsById: ReadonlyMap<string, TableColumn<T>>
+): Record<string, number> {
+  const resolved: Record<string, number> = {}
+
+  for (const [id, width] of Object.entries(sizing ?? {})) {
+    const definition = columnsById.get(id)
+
+    if (
+      definition === undefined ||
+      definition.enableResizing === false ||
+      !Number.isFinite(width)
+    ) {
+      continue
+    }
+
+    const minSize = definition.minSize ?? DEFAULT_MIN_COLUMN_SIZE
+    const maxSize = definition.maxSize ?? DEFAULT_MAX_COLUMN_SIZE
+    resolved[id] = clampColumnSize(width, minSize, maxSize)
+  }
+
+  return resolved
+}
+
+function completeColumnOrder(order: readonly string[], columnIds: readonly string[]): string[] {
+  const validIds = new Set(columnIds)
+  const seen = new Set<string>()
+  const result: string[] = []
+
+  for (const id of order) {
+    if (validIds.has(id) && !seen.has(id)) {
+      result.push(id)
+      seen.add(id)
+    }
+  }
+
+  for (const id of columnIds) {
+    if (!seen.has(id)) {
+      result.push(id)
+      seen.add(id)
+    }
+  }
+
+  return result
+}
+
+function clampColumnSize(width: number, minSize: number, maxSize: number): number {
+  return Math.max(minSize, Math.min(maxSize, Math.round(width)))
+}
+
+function isPinnedId(pinning: PinningStateNormalized, id: string): boolean {
+  return pinning.left.includes(id) || pinning.right.includes(id)
 }
 
 const DEFAULT_PAGE_SIZE = 10
@@ -403,6 +514,7 @@ function columnDefinition<T>(
   const { id, compare, sortValue, filterValue } = column
   const enablePinning = column.enablePinning !== false
   const enableHiding = column.enableHiding !== false
+  const enableResizing = column.enableResizing !== false
   const filterFn = columnFilterFn(column)
   const enableColumnFilter = filterFn !== undefined
   const enableGlobalFilter = isGlobalTarget || isColumnGloballySearchable(column)
@@ -410,6 +522,7 @@ function columnDefinition<T>(
     id,
     enablePinning,
     enableHiding,
+    enableResizing,
     enableColumnFilter,
     enableGlobalFilter,
     filterFn,
@@ -529,13 +642,24 @@ function withPinnedAttributes(node: ReactNode, column: TableColumnState): ReactN
 
 function resolveCol<T>(
   definition: TableColumn<T> | undefined,
-  state: TableColumnState | undefined
+  state: TableColumnState | undefined,
+  isResized: boolean
 ): ReactNode {
   if (definition?.col != null) {
+    if (
+      isResized &&
+      state?.size !== undefined &&
+      isValidElement<{ style?: CSSProperties }>(definition.col)
+    ) {
+      const mergedStyle = { ...definition.col.props.style, width: state.size }
+
+      return cloneElement(definition.col, { style: mergedStyle })
+    }
+
     return definition.col
   }
 
-  if (definition?.size !== undefined && state?.size !== undefined) {
+  if (state?.size !== undefined && (definition?.size !== undefined || isResized)) {
     return <col style={{ width: state.size }} />
   }
 
@@ -604,7 +728,8 @@ function resolveCell<T>(
 
 function computeTotalWidth<T>(
   visibleColumns: readonly TableColumnState[],
-  columnsById: ReadonlyMap<string, TableColumn<T>>
+  columnsById: ReadonlyMap<string, TableColumn<T>>,
+  columnSizing: Readonly<Record<string, number>>
 ): number | undefined {
   if (visibleColumns.length === 0) {
     return undefined
@@ -613,7 +738,10 @@ function computeTotalWidth<T>(
   let total = 0
 
   for (const column of visibleColumns) {
-    if (columnsById.get(column.id)?.size === undefined || column.size === undefined) {
+    const hasExplicitWidth =
+      columnsById.get(column.id)?.size !== undefined || columnSizing[column.id] !== undefined
+
+    if (!hasExplicitWidth || column.size === undefined) {
       return undefined
     }
 
@@ -645,6 +773,13 @@ export function useDataTable<T>({
   columnVisibility: controlledVisibility,
   defaultColumnVisibility,
   onColumnVisibilityChange,
+  columnOrder: controlledColumnOrder,
+  defaultColumnOrder,
+  onColumnOrderChange,
+  enableColumnResizing = false,
+  columnSizing: controlledColumnSizing,
+  defaultColumnSizing,
+  onColumnSizingChange,
   enableRowSelection = false,
   rowSelection: controlledRowSelection,
   defaultRowSelection,
@@ -674,6 +809,24 @@ export function useDataTable<T>({
   const [uncontrolledVisibility, setUncontrolledVisibility] = useState<Record<string, boolean>>(
     () => normalizeVisibility(defaultColumnVisibility)
   )
+  const [uncontrolledColumnOrder, setUncontrolledColumnOrder] = useState<string[]>(() =>
+    normalizeColumnOrder(defaultColumnOrder)
+  )
+  const [uncontrolledColumnSizing, setUncontrolledColumnSizing] = useState<Record<string, number>>(
+    () => ({ ...defaultColumnSizing })
+  )
+  const [columnSizingInfo, setColumnSizingInfo] = useState<ColumnSizingInfoState>({
+    startOffset: null,
+    startSize: null,
+    deltaOffset: null,
+    deltaPercentage: null,
+    isResizingColumn: false,
+    columnSizingStart: []
+  })
+  const columnSizingInfoRef = useRef(columnSizingInfo)
+  const resizeDragRef = useRef<ResizeDrag | null>(null)
+  const cancelTouchResizeRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => cancelTouchResizeRef.current?.(), [])
   const [uncontrolledRowSelection, setUncontrolledRowSelection] = useState<Record<string, boolean>>(
     () => normalizeBooleanMap(defaultRowSelection)
   )
@@ -688,6 +841,8 @@ export function useDataTable<T>({
   const columnFiltersRef = useRef(uncontrolledColumnFilters)
   const pinningRef = useRef(uncontrolledPinning)
   const visibilityRef = useRef(uncontrolledVisibility)
+  const columnOrderRef = useRef(uncontrolledColumnOrder)
+  const columnSizingRef = useRef(uncontrolledColumnSizing)
   const rowSelectionRef = useRef(uncontrolledRowSelection)
   const expandedRef = useRef(uncontrolledExpanded)
   const paginationRef = useRef(uncontrolledPagination)
@@ -722,6 +877,17 @@ export function useDataTable<T>({
     controlledVisibility !== undefined
       ? normalizeVisibility(controlledVisibility)
       : uncontrolledVisibility
+  const rawColumnOrder =
+    controlledColumnOrder !== undefined
+      ? normalizeColumnOrder(controlledColumnOrder)
+      : uncontrolledColumnOrder
+  const resolvedColumnSizing = effectiveColumnSizing(
+    controlledColumnSizing ?? uncontrolledColumnSizing,
+    columnsById
+  )
+  const activeColumnIds = activeColumns.map((column) => column.id)
+  const resolvedColumnOrder =
+    rawColumnOrder.length > 0 ? completeColumnOrder(rawColumnOrder, activeColumnIds) : []
   const rawRowSelection =
     controlledRowSelection !== undefined
       ? normalizeBooleanMap(controlledRowSelection)
@@ -772,6 +938,12 @@ export function useDataTable<T>({
   if (controlledVisibility !== undefined) {
     visibilityRef.current = resolvedVisibility
   }
+
+  if (controlledColumnOrder !== undefined) {
+    columnOrderRef.current = resolvedColumnOrder
+  }
+
+  columnSizingRef.current = resolvedColumnSizing
 
   if (controlledRowSelection !== undefined) {
     rowSelectionRef.current = rawRowSelection
@@ -885,6 +1057,103 @@ export function useDataTable<T>({
     onColumnVisibilityChange?.(next)
   }
 
+  function handleColumnOrderChange(updater: Updater<ColumnOrderState>) {
+    const base = controlledColumnOrder !== undefined ? resolvedColumnOrder : columnOrderRef.current
+    const applied = applyUpdater(updater, base)
+    const next = completeColumnOrder(normalizeColumnOrder(applied), activeColumnIds)
+
+    if (controlledColumnOrder === undefined) {
+      columnOrderRef.current = next
+      setUncontrolledColumnOrder(next)
+    }
+
+    onColumnOrderChange?.(next)
+  }
+
+  function handleColumnSizingInfoChange(updater: Updater<ColumnSizingInfoState>) {
+    // TanStack은 같은 이벤트에서 이동량을 갱신한 직후 열 너비를 계산한다.
+    const next = applyUpdater(updater, columnSizingInfoRef.current)
+    columnSizingInfoRef.current = next
+    if (next.isResizingColumn === false) {
+      resizeDragRef.current = null
+    }
+
+    setColumnSizingInfo(next)
+  }
+
+  function watchTouchResize(ownerDocument: Document) {
+    function cleanup() {
+      ownerDocument.removeEventListener('touchcancel', cancel)
+      ownerDocument.removeEventListener('touchend', cleanup)
+      cancelTouchResizeRef.current = null
+    }
+
+    function cancel() {
+      cleanup()
+      // TanStack은 touchend에서만 리스너를 해제하고, 남은 터치가 없으면 너비를 다시 계산하지 않는다.
+      ownerDocument.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }))
+    }
+
+    cancelTouchResizeRef.current = cancel
+    ownerDocument.addEventListener('touchcancel', cancel, { once: true })
+    ownerDocument.addEventListener('touchend', cleanup, { once: true })
+  }
+
+  function commitColumnSizing(next: ColumnSizingState) {
+    if (controlledColumnSizing === undefined) {
+      columnSizingRef.current = next
+      setUncontrolledColumnSizing(next)
+    }
+
+    onColumnSizingChange?.(next)
+  }
+
+  function handleColumnSizingChange(updater: Updater<ColumnSizingState>) {
+    if (!enableColumnResizing) {
+      return
+    }
+
+    const base =
+      controlledColumnSizing !== undefined ? resolvedColumnSizing : columnSizingRef.current
+    const drag = resizeDragRef.current
+    if (drag !== null) {
+      const delta = columnSizingInfoRef.current.deltaOffset ?? 0
+      if (delta !== 0) {
+        drag.hasMoved = true
+      } else if (!drag.hasMoved) {
+        return
+      }
+
+      const { columnId, initialSize, wasResized, renderedWidth, minSize, maxSize } = drag
+      const beyondAutoWidth =
+        !wasResized &&
+        renderedWidth !== undefined &&
+        ((renderedWidth > maxSize && delta > 0) || (renderedWidth < minSize && delta < 0))
+      if (beyondAutoWidth && !drag.hasCommitted && base[columnId] === undefined) {
+        return
+      }
+
+      if (delta === 0 || beyondAutoWidth) {
+        const restored = { ...base }
+        if (initialSize !== undefined) {
+          restored[columnId] = initialSize
+        } else {
+          delete restored[columnId]
+        }
+
+        drag.hasCommitted = false
+        commitColumnSizing(restored)
+
+        return
+      }
+    }
+
+    if (drag !== null) {
+      drag.hasCommitted = true
+    }
+    commitColumnSizing(effectiveColumnSizing(applyUpdater(updater, base), columnsById))
+  }
+
   function handleRowSelectionChange(updater: Updater<RowSelectionState>) {
     const base = controlledRowSelection !== undefined ? rawRowSelection : rowSelectionRef.current
     const applied = applyUpdater(updater, base)
@@ -940,6 +1209,7 @@ export function useDataTable<T>({
   const table = useReactTable({
     data: tableData,
     columns: definitions,
+    defaultColumn: { minSize: DEFAULT_MIN_COLUMN_SIZE, maxSize: DEFAULT_MAX_COLUMN_SIZE },
     getRowId,
     state: {
       sorting: rawSorting,
@@ -947,11 +1217,16 @@ export function useDataTable<T>({
       columnFilters: effectiveColumnFilters,
       columnPinning: resolvedPinning,
       columnVisibility: resolvedVisibility,
+      columnOrder: resolvedColumnOrder,
+      columnSizing: resolvedColumnSizing,
+      columnSizingInfo,
       rowSelection: rawRowSelection,
       expanded: rawExpanded
     },
     enableMultiSort: true,
     enableSortingRemoval: true,
+    enableColumnResizing,
+    columnResizeMode: 'onChange',
     enableRowSelection: canSelectRowOption,
     enableExpanding: enableExpanding !== false,
     getRowCanExpand: canExpandRowOption,
@@ -973,6 +1248,9 @@ export function useDataTable<T>({
     onColumnFiltersChange: handleColumnFiltersChange,
     onColumnPinningChange: handlePinningChange,
     onColumnVisibilityChange: handleVisibilityChange,
+    onColumnOrderChange: handleColumnOrderChange,
+    onColumnSizingChange: handleColumnSizingChange,
+    onColumnSizingInfoChange: handleColumnSizingInfoChange,
     onRowSelectionChange: handleRowSelectionChange,
     onExpandedChange: handleExpandedChange,
     getCoreRowModel: coreRowModel,
@@ -1052,6 +1330,77 @@ export function useDataTable<T>({
     }
 
     column.toggleVisibility(visible)
+  }
+
+  function canReorderColumn(id: string): boolean {
+    const definition = columnsById.get(id)
+
+    if (definition === undefined || definition.enableReordering === false) {
+      return false
+    }
+
+    return !isPinnedId(resolvedPinning, id)
+  }
+
+  function moveColumn(fromId: string, toId: string) {
+    if (fromId === toId || !canReorderColumn(fromId) || !canReorderColumn(toId)) {
+      return
+    }
+
+    handleColumnOrderChange((current) => {
+      const order = completeColumnOrder(current, activeColumnIds)
+      const targetIndex = order.indexOf(toId)
+
+      if (!order.includes(fromId) || targetIndex < 0) {
+        return order
+      }
+
+      const moved = order.filter((id) => id !== fromId)
+      moved.splice(targetIndex, 0, fromId)
+
+      return moved
+    })
+  }
+
+  function resizeColumn(id: string, width: number) {
+    if (!enableColumnResizing || !Number.isFinite(width)) {
+      return
+    }
+
+    const definition = columnsById.get(id)
+    const column = table.getColumn(id)
+
+    if (definition === undefined || column === undefined || !column.getCanResize()) {
+      return
+    }
+
+    handleColumnSizingChange((current) => ({ ...current, [id]: width }))
+  }
+
+  function resetColumnLayout() {
+    if (controlledPinning === undefined) {
+      const initialPinning = normalizePinning(defaultColumnPinning)
+      pinningRef.current = initialPinning
+      setUncontrolledPinning(initialPinning)
+    }
+
+    if (controlledVisibility === undefined) {
+      const initialVisibility = normalizeVisibility(defaultColumnVisibility)
+      visibilityRef.current = initialVisibility
+      setUncontrolledVisibility(initialVisibility)
+    }
+
+    if (controlledColumnOrder === undefined) {
+      const initialOrder = normalizeColumnOrder(defaultColumnOrder)
+      columnOrderRef.current = initialOrder
+      setUncontrolledColumnOrder(initialOrder)
+    }
+
+    if (controlledColumnSizing === undefined) {
+      const initialSizing = effectiveColumnSizing(defaultColumnSizing, columnsById)
+      columnSizingRef.current = initialSizing
+      setUncontrolledColumnSizing(initialSizing)
+    }
   }
 
   const coreSelectableRows = table.getCoreRowModel().flatRows.filter((row) => row.getCanSelect())
@@ -1166,17 +1515,7 @@ export function useDataTable<T>({
       setUncontrolledColumnFilters(initialFilters)
     }
 
-    if (controlledPinning === undefined) {
-      const initialPinning = normalizePinning(defaultColumnPinning)
-      pinningRef.current = initialPinning
-      setUncontrolledPinning(initialPinning)
-    }
-
-    if (controlledVisibility === undefined) {
-      const initialVisibility = normalizeVisibility(defaultColumnVisibility)
-      visibilityRef.current = initialVisibility
-      setUncontrolledVisibility(initialVisibility)
-    }
+    resetColumnLayout()
 
     if (controlledRowSelection === undefined) {
       const initialSelection = normalizeBooleanMap(defaultRowSelection)
@@ -1209,6 +1548,10 @@ export function useDataTable<T>({
   const lastPinnedLeftId = leftVisibleColumns.at(-1)?.id
   const firstPinnedRightId = rightVisibleColumns.at(0)?.id
 
+  const headersById = new Map<string, Header<T, unknown>>(
+    (table.getHeaderGroups()[0]?.headers ?? []).map((header) => [header.column.id, header])
+  )
+
   function createColumnState(column: Column<T, unknown>): TableColumnState {
     const definition = columnsById.get(column.id)
     const visible = column.getIsVisible()
@@ -1222,9 +1565,90 @@ export function useDataTable<T>({
     const pinned = column.getIsPinned()
     const pinOffset = pinOffsetOf(column, pinned)
     const pinStyle = pinStyleOf(pinned, pinOffset)
-    const size = definition?.size !== undefined ? column.getSize() : undefined
+    const minSize = definition?.minSize ?? DEFAULT_MIN_COLUMN_SIZE
+    const maxSize = definition?.maxSize ?? DEFAULT_MAX_COLUMN_SIZE
+    const canResize = enableColumnResizing && column.getCanResize()
+    const isResizing = column.getIsResizing()
+    const canReorder = canReorderColumn(column.id)
+    const isResized = resolvedColumnSizing[column.id] !== undefined
+    const size = definition?.size !== undefined || isResized ? column.getSize() : undefined
     const isLastPinnedLeft = pinned === 'left' && column.id === lastPinnedLeftId
     const isFirstPinnedRight = pinned === 'right' && column.id === firstPinnedRightId
+
+    function resizeHandler(event: unknown, renderedWidth?: number) {
+      if (
+        typeof event === 'object' &&
+        event !== null &&
+        'stopPropagation' in event &&
+        typeof event.stopPropagation === 'function'
+      ) {
+        event.stopPropagation()
+      }
+
+      if (!canResize) {
+        return
+      }
+
+      const isTouch = typeof event === 'object' && event !== null && 'touches' in event
+      if (isTouch && cancelTouchResizeRef.current !== null) {
+        return
+      }
+
+      const target = isTouch && 'target' in event ? event.target : null
+      const ownerDocument = target instanceof Node ? (target.ownerDocument ?? document) : document
+      const header = headersById.get(column.id)
+      cancelTouchResizeRef.current?.()
+      header?.getResizeHandler(ownerDocument)(event)
+
+      if (columnSizingInfoRef.current.isResizingColumn !== column.id) {
+        return
+      }
+
+      if (isTouch) {
+        watchTouchResize(ownerDocument)
+      }
+
+      const base =
+        controlledColumnSizing !== undefined ? resolvedColumnSizing : columnSizingRef.current
+      const initialSize = base[column.id]
+      const measuredWidth =
+        renderedWidth !== undefined && renderedWidth > 0 ? renderedWidth : undefined
+      resizeDragRef.current = {
+        columnId: column.id,
+        wasResized: initialSize !== undefined,
+        initialSize,
+        hasMoved: false,
+        hasCommitted: false,
+        renderedWidth: measuredWidth,
+        minSize,
+        maxSize
+      }
+      if (initialSize === undefined && measuredWidth !== undefined) {
+        const effectiveStart = Math.min(Math.max(measuredWidth, minSize), maxSize)
+        table.setColumnSizingInfo((current) => ({
+          ...current,
+          startSize: effectiveStart,
+          columnSizingStart: [[column.id, effectiveStart]]
+        }))
+      }
+    }
+
+    function resizeBy(delta: number, renderedWidth?: number) {
+      if (delta === 0) {
+        return
+      }
+
+      const base =
+        !isResized && renderedWidth !== undefined && renderedWidth > 0
+          ? renderedWidth
+          : column.getSize()
+      if ((delta < 0 && base <= minSize) || (delta > 0 && base >= maxSize)) {
+        return
+      }
+
+      const effectiveStart = Math.min(Math.max(base, minSize), maxSize)
+      resizeColumn(column.id, effectiveStart + delta)
+    }
 
     return {
       id: column.id,
@@ -1242,6 +1666,13 @@ export function useDataTable<T>({
       isLastPinnedLeft,
       isFirstPinnedRight,
       size,
+      minSize,
+      maxSize,
+      canResize,
+      isResizing,
+      canReorder,
+      resizeHandler,
+      resizeBy,
       toggleSort: (multi?: boolean) => toggleSort(column.id, multi),
       setFilterValue: (nextValue: unknown) => setColumnFilter(column.id, nextValue),
       pin: (position: TableColumnPinPosition | false) => pinColumn(column.id, position),
@@ -1261,17 +1692,27 @@ export function useDataTable<T>({
     return [state]
   })
   const hasPinnedColumns = leftVisibleColumns.length > 0 || rightVisibleColumns.length > 0
-  const totalWidth = computeTotalWidth(visibleColumns, columnsById)
+  const totalWidth = computeTotalWidth(visibleColumns, columnsById, resolvedColumnSizing)
 
   const hasColgroup = visibleColumns.some((state) => {
     const definition = columnsById.get(state.id)
 
-    return definition?.col != null || definition?.size !== undefined
+    return (
+      definition?.col != null ||
+      definition?.size !== undefined ||
+      resolvedColumnSizing[state.id] !== undefined
+    )
   })
   const colgroup = hasColgroup ? (
     <colgroup>
       {visibleColumns.map((state) => (
-        <Fragment key={state.id}>{resolveCol(columnsById.get(state.id), state)}</Fragment>
+        <Fragment key={state.id}>
+          {resolveCol(
+            columnsById.get(state.id),
+            state,
+            resolvedColumnSizing[state.id] !== undefined
+          )}
+        </Fragment>
       ))}
     </colgroup>
   ) : null
@@ -1470,6 +1911,26 @@ export function useDataTable<T>({
     handleExpandedChange(updater)
   }
 
+  function setColumnOrder(next: TableColumnOrder | ((current: string[]) => TableColumnOrder)) {
+    function updater(current: ColumnOrderState): string[] {
+      const normalized = completeColumnOrder(normalizeColumnOrder(current), activeColumnIds)
+
+      if (typeof next === 'function') {
+        return normalizeColumnOrder(next(normalized))
+      }
+
+      return normalizeColumnOrder(next)
+    }
+
+    handleColumnOrderChange(updater)
+  }
+
+  function setColumnSizing(
+    next: TableColumnSizing | ((current: Record<string, number>) => TableColumnSizing)
+  ) {
+    handleColumnSizingChange(next)
+  }
+
   function setPagination(
     next: TablePaginationState | ((current: TablePaginationState) => TablePaginationState)
   ) {
@@ -1530,6 +1991,13 @@ export function useDataTable<T>({
     columnVisibility: resolvedVisibility,
     setColumnVisibility,
     toggleColumnVisibility,
+    columnOrder: resolvedColumnOrder,
+    setColumnOrder,
+    moveColumn,
+    columnSizing: resolvedColumnSizing,
+    setColumnSizing,
+    resizeColumn,
+    resetColumnLayout,
     rowSelection: rawRowSelection,
     setRowSelection,
     selectedRows,

@@ -1,22 +1,32 @@
 import {
+  ChevronDownIcon,
   IconButton,
   PinIcon,
   type TableColumn,
+  type TableColumnPinning,
   type TableColumnState,
   useDataTable
 } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { AdventureLink } from '#features/adventure-link'
-import type { ReactNode } from 'react'
+import type { CSSProperties, DragEvent, ReactNode } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { reorderColumnIds } from '#shared/ui/table-column-layout'
 import { SortableHeading } from '#shared/ui/SortableHeading'
+import { ColumnDragGrip, ColumnResizeHandle } from '#shared/ui/TableColumnSettings'
 import type { CharacterPage, ListScore } from '#entities/character'
 import type { StoredCharacter } from '#entities/ranking'
 import { CharacterCell, type CharacterCellCharacter } from './CharacterCell'
 import { CharacterMetric } from './CharacterMetric'
 import { RankNumber } from './RankNumber'
 import { ScoreLine, ScoreValue } from './ScoreValue'
-import { FAME_COLUMN, RANK_COLUMN, SCORE_COLUMN } from './table-columns'
+import {
+  type CharacterTableColumnLayout,
+  defaultCharacterColumnLayout,
+  FAME_COLUMN,
+  RANK_COLUMN,
+  SCORE_COLUMN
+} from './table-columns'
 
 export type CharacterTableRow = CharacterCellCharacter &
   Pick<StoredCharacter, 'fame' | 'guildId' | 'guildName'> & {
@@ -40,6 +50,8 @@ export type CharacterTableDetail<Row> = {
   render: (row: Row) => ReactNode
 }
 
+const RANKING_COLUMN_MIME = 'application/x-dfragon-ranking-column'
+
 // 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다.
 const PORTRAIT_CELL = 'py-0'
 // 모험단, 길드 이름도 캐릭터 이름처럼 12바이트 제한이라고 보고 한글 6자가 다 들어가게 잡는다.
@@ -54,6 +66,18 @@ const WIDE_ONLY = 'max-sm:hidden'
 const ALL_AFFILIATIONS: readonly Affiliation[] = ['adventure', 'guild']
 const AFFILIATION_HEADINGS: Record<Affiliation, string> = { adventure: '모험단', guild: '길드' }
 
+function defaultPinLeftOf(pinCharacter: boolean, ranked: boolean): string[] {
+  if (!pinCharacter) {
+    return []
+  }
+
+  if (ranked) {
+    return ['rank', 'character']
+  }
+
+  return ['character']
+}
+
 export function CharacterTable<Row extends CharacterTableRow>({
   rows,
   ranked = true,
@@ -61,13 +85,17 @@ export function CharacterTable<Row extends CharacterTableRow>({
   detail,
   action,
   trailing,
+  loadingRows,
   affiliations = ALL_AFFILIATIONS,
   adventureBesideName = false,
   scorePlacement,
   sortedBy,
   onSortChange,
   characterPage,
-  pinCharacter = false
+  pinCharacter = false,
+  configurableColumns = false,
+  columnLayout,
+  onColumnLayoutChange
 }: {
   rows: readonly Row[]
   ranked?: boolean
@@ -78,25 +106,91 @@ export function CharacterTable<Row extends CharacterTableRow>({
   detail?: CharacterTableDetail<Row>
   action?: CharacterTableAction
   trailing?: ReactNode
+  loadingRows?: number
   affiliations?: readonly Affiliation[]
   adventureBesideName?: boolean
   characterPage?: CharacterPage
   pinCharacter?: boolean
+  configurableColumns?: boolean
+  columnLayout?: CharacterTableColumnLayout
+  onColumnLayoutChange?: (layout: CharacterTableColumnLayout) => void
 }): React.JSX.Element {
   const rankClass = rankOnNarrow ? '' : WIDE_ONLY
-  const defaultColumnPinning = pinCharacter
-    ? { left: ranked ? ['rank', 'character'] : ['character'] }
-    : undefined
+  const defaultPinLeft = defaultPinLeftOf(pinCharacter, ranked)
+  const defaultOrder = [
+    ...(ranked ? ['rank'] : []),
+    'character',
+    ...(detail != null ? ['detail'] : []),
+    'fame',
+    ...(scorePlacement === 'column' ? ['score'] : []),
+    ...affiliations,
+    ...(action != null ? ['action'] : [])
+  ]
+  const activeLayout =
+    configurableColumns && columnLayout !== undefined
+      ? columnLayout
+      : defaultCharacterColumnLayout(defaultOrder, defaultPinLeft)
+  const isConfigurable = configurableColumns && onColumnLayoutChange !== undefined
+
+  function updateLayout(patch: Partial<CharacterTableColumnLayout>): void {
+    onColumnLayoutChange?.({ ...activeLayout, ...patch })
+  }
+
+  function handleVisibilityChange(columnVisibility: Record<string, boolean>): void {
+    updateLayout({ columnVisibility })
+  }
+
+  function handleOrderChange(columnOrder: string[]): void {
+    updateLayout({ columnOrder })
+  }
+
+  function handleSizingChange(columnSizing: Record<string, number>): void {
+    updateLayout({ columnSizing })
+  }
+
+  function handlePinningChange(pinning: TableColumnPinning): void {
+    const left = pinning.left !== undefined ? [...pinning.left] : []
+    const right = pinning.right !== undefined ? [...pinning.right] : []
+    updateLayout({ columnPinning: { left, right } })
+  }
+
+  function handleMoveColumn(fromId: string, toId: string): void {
+    const nextOrder = reorderColumnIds(activeLayout.columnOrder, defaultOrder, fromId, toId)
+    handleOrderChange(nextOrder)
+  }
+
+  function toggleCharacterPin(pinned: boolean): void {
+    const nextPinning = pinned ? { left: [], right: [] } : { left: defaultPinLeft, right: [] }
+
+    if (isConfigurable) {
+      handlePinningChange(nextPinning)
+
+      return
+    }
+
+    table.setColumnPinning(nextPinning)
+  }
 
   const affiliationColumns = affiliations.map(
     (affiliation): TableColumn<Row> => ({
       id: affiliation,
       enablePinning: false,
+      enableHiding: isConfigurable,
+      enableReordering: isConfigurable,
+      enableResizing: isConfigurable,
+      size: isConfigurable ? 128 : undefined,
+      minSize: isConfigurable ? 88 : undefined,
+      maxSize: isConfigurable ? 220 : undefined,
       col: <col className={`${AFFILIATION_COLUMN} ${WIDE_ONLY}`} />,
-      header: (
-        <th scope="col" className={`text-center ${WIDE_ONLY}`}>
-          {AFFILIATION_HEADINGS[affiliation]}
-        </th>
+      header: (column) => (
+        <ConfigurableHeading
+          column={column}
+          label={AFFILIATION_HEADINGS[affiliation]}
+          className={`text-center ${WIDE_ONLY}`}
+          center
+          configurable={isConfigurable}
+          onMoveColumn={handleMoveColumn}
+        />
       ),
       cell: (row) => (
         <td className={`text-center text-fg-adventure ${WIDE_ONLY}`}>
@@ -106,25 +200,26 @@ export function CharacterTable<Row extends CharacterTableRow>({
     })
   )
 
-  function toggleCharacterPin(pinned: boolean): void {
-    if (pinned) {
-      table.setColumnPinning({ left: [], right: [] })
-
-      return
-    }
-
-    const left = ranked ? ['rank', 'character'] : ['character']
-    table.setColumnPinning({ left, right: [] })
-  }
-
   const table = useDataTable({
     data: rows,
     getRowId: (row) => `${row.serverId}/${row.characterId}`,
-    defaultColumnPinning,
+    enableColumnResizing: isConfigurable,
+    defaultColumnPinning: isConfigurable ? undefined : { left: defaultPinLeft },
+    columnPinning: isConfigurable ? activeLayout.columnPinning : undefined,
+    onColumnPinningChange: isConfigurable ? handlePinningChange : undefined,
+    columnVisibility: isConfigurable ? activeLayout.columnVisibility : undefined,
+    onColumnVisibilityChange: isConfigurable ? handleVisibilityChange : undefined,
+    columnOrder: isConfigurable ? activeLayout.columnOrder : undefined,
+    onColumnOrderChange: isConfigurable ? handleOrderChange : undefined,
+    columnSizing: isConfigurable ? activeLayout.columnSizing : undefined,
+    onColumnSizingChange: isConfigurable ? handleSizingChange : undefined,
     columns: [
       ranked && {
         id: 'rank',
         enablePinning: pinCharacter,
+        enableHiding: false,
+        enableReordering: false,
+        enableResizing: false,
         col: <col className={`${RANK_COLUMN} ${rankClass}`} />,
         header: (
           <th scope="col" className={`table-num ${rankClass}`}>
@@ -140,11 +235,19 @@ export function CharacterTable<Row extends CharacterTableRow>({
       {
         id: 'character',
         enablePinning: pinCharacter,
+        enableHiding: false,
+        enableReordering: false,
+        enableResizing: isConfigurable,
+        size: isConfigurable ? 260 : undefined,
+        minSize: isConfigurable ? 180 : undefined,
+        maxSize: isConfigurable ? 340 : undefined,
+        col: <col />,
         header: (column) =>
           pinCharacter ? (
             <CharacterTablePinHeader
               column={column}
               ranked={ranked}
+              configurable={isConfigurable}
               onTogglePin={toggleCharacterPin}
             />
           ) : (
@@ -177,25 +280,44 @@ export function CharacterTable<Row extends CharacterTableRow>({
       detail != null && {
         id: 'detail',
         enablePinning: false,
+        enableHiding: isConfigurable,
+        enableReordering: isConfigurable,
+        enableResizing: isConfigurable,
+        size: isConfigurable ? 160 : undefined,
+        minSize: isConfigurable ? 100 : undefined,
+        maxSize: isConfigurable ? 280 : undefined,
         col: <col className={DETAIL_COLUMN} />,
-        header: (
-          <th scope="col" className={DETAIL_CELL}>
-            {detail.name}
-          </th>
+        header: (column) => (
+          <ConfigurableHeading
+            column={column}
+            label={detail.name}
+            className={DETAIL_CELL}
+            configurable={isConfigurable}
+            onMoveColumn={handleMoveColumn}
+          />
         ),
         cell: (row) => <td className={DETAIL_CELL}>{detail.render(row)}</td>
       },
       {
         id: 'fame',
         enablePinning: false,
+        enableHiding: isConfigurable,
+        enableReordering: isConfigurable,
+        enableResizing: isConfigurable,
+        size: isConfigurable ? 96 : undefined,
+        minSize: isConfigurable ? 80 : undefined,
+        maxSize: isConfigurable ? 180 : undefined,
         col: <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />,
-        header: (
+        header: (column) => (
           <NumberHeading
             label="명성"
             column="fame"
+            columnState={column}
             sortedBy={sortedBy}
             onSortChange={onSortChange}
             className={WIDE_ONLY}
+            configurable={isConfigurable}
+            onMoveColumn={handleMoveColumn}
           />
         ),
         cell: (row) =>
@@ -217,14 +339,23 @@ export function CharacterTable<Row extends CharacterTableRow>({
       scorePlacement === 'column' && {
         id: 'score',
         enablePinning: false,
+        enableHiding: isConfigurable,
+        enableReordering: isConfigurable,
+        enableResizing: isConfigurable,
+        size: isConfigurable ? 136 : undefined,
+        minSize: isConfigurable ? 96 : undefined,
+        maxSize: isConfigurable ? 220 : undefined,
         col: <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />,
-        header: (
+        header: (column) => (
           <NumberHeading
             label="점수"
             column="score"
+            columnState={column}
             sortedBy={sortedBy}
             onSortChange={onSortChange}
             className={WIDE_ONLY}
+            configurable={isConfigurable}
+            onMoveColumn={handleMoveColumn}
           />
         ),
         cell: (row) => (
@@ -237,6 +368,9 @@ export function CharacterTable<Row extends CharacterTableRow>({
       action != null && {
         id: 'action',
         enablePinning: false,
+        enableHiding: false,
+        enableReordering: false,
+        enableResizing: false,
         col: <col className="w-[56px]" />,
         header: <th scope="col" />,
         cell: (row) => <td className="text-center">{action.render(row)}</td>
@@ -248,12 +382,39 @@ export function CharacterTable<Row extends CharacterTableRow>({
     ? 'table-scroll max-sm:[&_[data-pinned-edge]]:shadow-none'
     : 'table-scroll'
   const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
+  const hasResizedCharacter = isConfigurable && activeLayout.columnSizing.character !== undefined
+  const widthProperty = hasResizedCharacter ? '--table-width' : '--table-min-width'
+  const desktopWidthClass = hasResizedCharacter
+    ? ' sm:w-(--table-width) sm:min-w-0'
+    : ' sm:min-w-(--table-min-width)'
+  const tableStyle =
+    isConfigurable && table.totalWidth !== undefined
+      ? ({ [widthProperty]: `${table.totalWidth}px` } as CSSProperties)
+      : undefined
+  const widthClass = tableStyle !== undefined ? desktopWidthClass : ''
+  const dynamicSkeletonRows =
+    loadingRows !== undefined && loadingRows > 0
+      ? Array.from({ length: loadingRows }, (_, rowIndex) => (
+          <tr key={`skeleton-${rowIndex}`} aria-hidden="true">
+            {table.visibleColumns.map((column) => (
+              <DynamicSkeletonCell
+                key={column.id}
+                column={column}
+                ranked={ranked}
+                rankClass={rankClass}
+                scorePlacement={scorePlacement}
+              />
+            ))}
+          </tr>
+        ))
+      : null
 
   return (
     <div className={scrollClass}>
       <table
         data-pinned={pinnedAttr}
-        className={`table table-fixed${affiliations.length > 0 ? ' table-wide max-sm:min-w-0' : ''}`}
+        style={tableStyle}
+        className={`table table-fixed${affiliations.length > 0 ? ' table-wide max-sm:min-w-0' : ''}${widthClass}`}
       >
         {table.colgroup}
         <thead>{table.header}</thead>
@@ -261,6 +422,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
           {table.rows.map((row) => (
             <tr key={row.id}>{row.cells}</tr>
           ))}
+          {dynamicSkeletonRows}
           {trailing}
         </tbody>
       </table>
@@ -286,10 +448,12 @@ function characterPinStyle(
 function CharacterTablePinHeader({
   column,
   ranked,
+  configurable,
   onTogglePin
 }: {
   column: TableColumnState
   ranked: boolean
+  configurable: boolean
   onTogglePin: (pinned: boolean) => void
 }): React.JSX.Element {
   const pinned = column.pinned === 'left'
@@ -297,6 +461,8 @@ function CharacterTablePinHeader({
   const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
   const pinnedAttr = column.pinned || undefined
   const edgeAttr = isEdge ? 'true' : undefined
+  const resizableAttr = configurable && column.canResize ? 'true' : undefined
+  const resizingAttr = configurable && column.isResizing ? 'true' : undefined
   const pinStyle = characterPinStyle(column, ranked)
 
   function handlePin(): void {
@@ -304,7 +470,14 @@ function CharacterTablePinHeader({
   }
 
   return (
-    <th scope="col" data-pinned={pinnedAttr} data-pinned-edge={edgeAttr} style={pinStyle}>
+    <th
+      scope="col"
+      data-pinned={pinnedAttr}
+      data-pinned-edge={edgeAttr}
+      data-resizable={resizableAttr}
+      data-resizing={resizingAttr}
+      style={pinStyle}
+    >
       <div className="flex items-center justify-between gap-1">
         <span>캐릭터</span>
         <span className="max-sm:hidden">
@@ -319,6 +492,71 @@ function CharacterTablePinHeader({
           />
         </span>
       </div>
+      {configurable && <ColumnResizeHandle column={column} label="캐릭터" className={WIDE_ONLY} />}
+    </th>
+  )
+}
+
+function ConfigurableHeading({
+  column,
+  label,
+  className,
+  center = false,
+  configurable,
+  onMoveColumn
+}: {
+  column: TableColumnState
+  label: string
+  className: string
+  center?: boolean
+  configurable: boolean
+  onMoveColumn: (fromId: string, toId: string) => void
+}): React.JSX.Element {
+  const resizableAttr = configurable && column.canResize ? 'true' : undefined
+  const resizingAttr = configurable && column.isResizing ? 'true' : undefined
+
+  function handleDragOver(event: DragEvent<HTMLTableCellElement>): void {
+    if (configurable && column.canReorder) {
+      event.preventDefault()
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLTableCellElement>): void {
+    if (!configurable || !column.canReorder) {
+      return
+    }
+
+    event.preventDefault()
+    const fromId = event.dataTransfer.getData(RANKING_COLUMN_MIME)
+    if (fromId !== '') {
+      onMoveColumn(fromId, column.id)
+    }
+  }
+
+  if (!configurable) {
+    return (
+      <th scope="col" className={className}>
+        {label}
+      </th>
+    )
+  }
+
+  return (
+    <th
+      scope="col"
+      className={className}
+      data-resizable={resizableAttr}
+      data-resizing={resizingAttr}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      <div className={`table-col-heading${center ? ' justify-center' : ''}`}>
+        {column.canReorder && (
+          <ColumnDragGrip columnId={column.id} mimeType={RANKING_COLUMN_MIME} />
+        )}
+        <span>{label}</span>
+      </div>
+      <ColumnResizeHandle column={column} label={label} />
     </th>
   )
 }
@@ -326,29 +564,180 @@ function CharacterTablePinHeader({
 function NumberHeading({
   label,
   column,
+  columnState,
   sortedBy,
   onSortChange,
-  className = ''
+  className = '',
+  configurable = false,
+  onMoveColumn
 }: {
   label: string
   column: SortedColumn
+  columnState: TableColumnState
   sortedBy: SortedColumn | undefined
   onSortChange: ((column: SortedColumn) => void) | undefined
   className?: string
+  configurable?: boolean
+  onMoveColumn: (fromId: string, toId: string) => void
 }): React.JSX.Element {
+  const resizableAttr = configurable && columnState.canResize ? 'true' : undefined
+  const resizingAttr = configurable && columnState.isResizing ? 'true' : undefined
+  const ariaSort = sortedBy === column ? 'descending' : undefined
+
   function handleSort(): void {
     onSortChange?.(column)
   }
 
+  function handleDragOver(event: DragEvent<HTMLTableCellElement>): void {
+    if (configurable && columnState.canReorder) {
+      event.preventDefault()
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLTableCellElement>): void {
+    if (!configurable || !columnState.canReorder) {
+      return
+    }
+
+    event.preventDefault()
+    const fromId = event.dataTransfer.getData(RANKING_COLUMN_MIME)
+    if (fromId !== '') {
+      onMoveColumn(fromId, columnState.id)
+    }
+  }
+
+  if (!configurable) {
+    return (
+      <SortableHeading
+        label={label}
+        direction="descending"
+        sorted={sortedBy === column}
+        onSort={onSortChange === undefined ? undefined : handleSort}
+        className={`table-num ${className}`}
+      />
+    )
+  }
+
+  const heading =
+    sortedBy === column ? (
+      <span className="inline-flex items-center gap-1 text-fg">
+        {label}
+        <ChevronDownIcon className="size-icon-sm" />
+      </span>
+    ) : (
+      label
+    )
+
   return (
-    <SortableHeading
-      label={label}
-      direction="descending"
-      sorted={sortedBy === column}
-      onSort={onSortChange === undefined ? undefined : handleSort}
+    <th
+      scope="col"
+      aria-sort={ariaSort}
       className={`table-num ${className}`}
-    />
+      data-resizable={resizableAttr}
+      data-resizing={resizingAttr}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      <div className="table-col-heading justify-end">
+        {columnState.canReorder && (
+          <ColumnDragGrip columnId={columnState.id} mimeType={RANKING_COLUMN_MIME} />
+        )}
+        {onSortChange !== undefined ? (
+          <button
+            type="button"
+            onClick={handleSort}
+            className="inline-flex items-center gap-1 cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit focus-ring hover:text-fg"
+          >
+            {heading}
+          </button>
+        ) : (
+          heading
+        )}
+      </div>
+      <ColumnResizeHandle column={columnState} label={label} />
+    </th>
   )
+}
+
+function DynamicSkeletonCell({
+  column,
+  ranked,
+  rankClass,
+  scorePlacement
+}: {
+  column: TableColumnState
+  ranked: boolean
+  rankClass: string
+  scorePlacement: ScorePlacement | undefined
+}): React.JSX.Element {
+  const pinnedAttr = column.pinned || undefined
+  const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
+  const edgeAttr = isEdge ? 'true' : undefined
+  const pinStyle = characterPinStyle(column, ranked)
+
+  if (column.id === 'rank') {
+    return (
+      <td
+        className={rankClass}
+        data-pinned={pinnedAttr}
+        data-pinned-edge={edgeAttr}
+        style={pinStyle}
+      >
+        <span className="skeleton-text ml-auto w-[12px]" />
+      </td>
+    )
+  }
+
+  if (column.id === 'character') {
+    return (
+      <td
+        className={PORTRAIT_CELL}
+        data-pinned={pinnedAttr}
+        data-pinned-edge={edgeAttr}
+        style={pinStyle}
+      >
+        <div className="flex items-center gap-3">
+          <span className="skeleton portrait-sm" />
+          <span className="skeleton-text w-[88px]" />
+        </div>
+      </td>
+    )
+  }
+
+  if (column.id === 'detail') {
+    return (
+      <td className={DETAIL_CELL}>
+        <span className="skeleton-text w-[56px]" />
+      </td>
+    )
+  }
+
+  if (column.id === 'fame') {
+    return (
+      <td className={WIDE_ONLY}>
+        <span className="skeleton-text ml-auto w-[56px]" />
+        {scorePlacement === 'belowFame' && <span className="skeleton-text mt-1 ml-auto w-[48px]" />}
+      </td>
+    )
+  }
+
+  if (column.id === 'score') {
+    return (
+      <td className={WIDE_ONLY}>
+        <span className="skeleton-text ml-auto w-[88px]" />
+      </td>
+    )
+  }
+
+  if (column.id === 'adventure' || column.id === 'guild') {
+    return (
+      <td className={WIDE_ONLY}>
+        <span className="skeleton-text mx-auto w-[56px]" />
+      </td>
+    )
+  }
+
+  return <td />
 }
 
 function AffiliationLink({

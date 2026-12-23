@@ -1,6 +1,14 @@
-import { type TableColumn, Tooltip, useDataTable } from '@dfragon/ui'
+import {
+  IconButton,
+  PinIcon,
+  type TableColumn,
+  type TableColumnPinning,
+  type TableColumnState,
+  Tooltip,
+  useDataTable
+} from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import type { ReactElement } from 'react'
+import { type DragEvent, type ReactElement, useLayoutEffect, useRef, useState } from 'react'
 import {
   type CrystalCell,
   EQUIPMENT_SLOTS,
@@ -18,14 +26,45 @@ import {
   Portrait,
   raritySolidOfName
 } from '#entities/character'
+import { type ColumnSettingItem, reorderColumnIds } from '#shared/ui/table-column-layout'
 import { ListBox } from '#shared/ui/ListBox'
+import {
+  ColumnDragGrip,
+  ColumnResizeHandle,
+  TableColumnSettings
+} from '#shared/ui/TableColumnSettings'
 import { STICKY_HEAD, STICKY_HEAD_CELL } from './sticky-head'
+import {
+  DEFAULT_EQUIPMENT_ORDER,
+  defaultEquipmentColumnLayout,
+  type EquipmentColumnLayout,
+  hasEquipmentLayoutChanges
+} from './equipment-layout'
 
-export const LOADING_ROWS = 4
-
-const CHARACTER_COLUMN = 'w-[232px]'
+const LOADING_ROWS = 4
 const SLOT_CELL = 'px-0 text-center'
 const EQUIPMENT_PLACEHOLDERS = Array.from({ length: LOADING_ROWS }, () => null)
+const EQUIPMENT_COLUMN_MIME = 'application/x-dfragon-equipment-column'
+
+function equipmentSettingItems(layout: EquipmentColumnLayout): ColumnSettingItem[] {
+  const pinnedLeft = new Set(layout.columnPinning.left)
+
+  return layout.columnOrder.map((id) => {
+    const isCharacter = id === 'character'
+    const label = isCharacter ? '캐릭터' : id
+    const visible = isCharacter || layout.columnVisibility[id] !== false
+    const pinned = pinnedLeft.has(id)
+
+    return {
+      id,
+      label,
+      visible,
+      canHide: !isCharacter,
+      canReorder: !isCharacter,
+      pinned
+    }
+  })
+}
 
 function CharacterIdentity({ character }: { character: EquipmentCharacter }): React.JSX.Element {
   const image = characterImageUrl(character)
@@ -110,19 +149,177 @@ function HoldingIcon({
   )
 }
 
-function useEquipmentTable(rows: readonly (EquipmentBoardRow | null)[], sticky: boolean) {
-  const headingClass = sticky ? STICKY_HEAD_CELL : ''
+function EquipmentCharacterHeader({
+  column,
+  headingClass,
+  onTogglePin
+}: {
+  column: TableColumnState
+  headingClass: string
+  onTogglePin: (pinned: boolean) => void
+}): React.JSX.Element {
+  const pinned = column.pinned === 'left'
+  const pinnedAttr = column.pinned || undefined
+  const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
+  const edgeAttr = isEdge ? 'true' : undefined
+  const headerClass =
+    headingClass !== '' && pinned && isEdge
+      ? 'md:border-b-0 md:shadow-[1px_0_var(--color-line-strong),inset_0_-1px_0_var(--color-line)]'
+      : headingClass
+  const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
+  const resizableAttr = column.canResize ? 'true' : undefined
+  const resizingAttr = column.isResizing ? 'true' : undefined
+
+  function handlePin(): void {
+    onTogglePin(pinned)
+  }
+
+  return (
+    <th
+      scope="col"
+      className={headerClass}
+      data-pinned={pinnedAttr}
+      data-pinned-edge={edgeAttr}
+      style={column.pinStyle}
+      data-resizable={resizableAttr}
+      data-resizing={resizingAttr}
+    >
+      <div className="table-col-heading justify-between">
+        <span>캐릭터</span>
+        <IconButton
+          size="sm"
+          type="button"
+          aria-label={pinLabel}
+          title={pinLabel}
+          pressed={pinned}
+          icon={<PinIcon filled={pinned} />}
+          onClick={handlePin}
+        />
+      </div>
+      <ColumnResizeHandle column={column} label="캐릭터" />
+    </th>
+  )
+}
+
+function EquipmentSlotHeader({
+  column,
+  slot,
+  headingClass,
+  onMoveColumn
+}: {
+  column: TableColumnState
+  slot: string
+  headingClass: string
+  onMoveColumn: (fromId: string, toId: string) => void
+}): React.JSX.Element {
+  const resizableAttr = column.canResize ? 'true' : undefined
+  const resizingAttr = column.isResizing ? 'true' : undefined
+
+  function handleDragOver(event: DragEvent<HTMLTableCellElement>): void {
+    if (column.canReorder) {
+      event.preventDefault()
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLTableCellElement>): void {
+    if (!column.canReorder) {
+      return
+    }
+
+    event.preventDefault()
+    const fromId = event.dataTransfer.getData(EQUIPMENT_COLUMN_MIME)
+    if (fromId !== '') {
+      onMoveColumn(fromId, slot)
+    }
+  }
+
+  return (
+    <th
+      scope="col"
+      className={`${SLOT_CELL} ${headingClass}`}
+      data-resizable={resizableAttr}
+      data-resizing={resizingAttr}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      <div className="table-col-heading justify-center">
+        {column.canReorder && <ColumnDragGrip columnId={slot} mimeType={EQUIPMENT_COLUMN_MIME} />}
+        {/* 900px 미만에서는 칸이 좁아 부위 이름이 겹치므로 숨긴다. */}
+        <span className="max-md:hidden">{slot}</span>
+      </div>
+      <ColumnResizeHandle column={column} label={slot} />
+    </th>
+  )
+}
+
+function useEquipmentTable(
+  rows: readonly (EquipmentBoardRow | null)[],
+  activeLayout: EquipmentColumnLayout,
+  headingClass: string,
+  onLayoutChange?: (layout: EquipmentColumnLayout) => void
+) {
+  function updateLayout(patch: Partial<EquipmentColumnLayout>): void {
+    onLayoutChange?.({ ...activeLayout, ...patch })
+  }
+
+  function handleVisibilityChange(columnVisibility: Record<string, boolean>): void {
+    updateLayout({ columnVisibility })
+  }
+
+  function handleOrderChange(columnOrder: string[]): void {
+    updateLayout({ columnOrder })
+  }
+
+  function handleSizingChange(columnSizing: Record<string, number>): void {
+    updateLayout({ columnSizing })
+  }
+
+  function handlePinningChange(pinning: TableColumnPinning): void {
+    const left = pinning.left !== undefined ? [...pinning.left] : []
+    const right = pinning.right !== undefined ? [...pinning.right] : []
+    updateLayout({ columnPinning: { left, right } })
+  }
+
+  function handleTogglePin(pinned: boolean): void {
+    if (pinned) {
+      handlePinningChange({ left: [], right: [] })
+
+      return
+    }
+
+    handlePinningChange({ left: ['character'], right: [] })
+  }
+
+  function handleMoveColumn(fromId: string, toId: string): void {
+    const nextOrder = reorderColumnIds(
+      activeLayout.columnOrder,
+      DEFAULT_EQUIPMENT_ORDER,
+      fromId,
+      toId
+    )
+    handleOrderChange(nextOrder)
+  }
+
   const slotColumns = EQUIPMENT_SLOTS.map(
     (slot): TableColumn<EquipmentBoardRow | null> => ({
       id: slot,
-      header: (
-        <th scope="col" className={`${SLOT_CELL} ${headingClass}`}>
-          {/* 900px 미만에서는 칸이 좁아 부위 이름이 겹치므로 숨긴다. */}
-          <span className="max-md:hidden">{slot}</span>
-        </th>
+      col: <col />,
+      size: 64,
+      minSize: 48,
+      maxSize: 160,
+      enableHiding: true,
+      enableReordering: true,
+      enablePinning: false,
+      header: (column) => (
+        <EquipmentSlotHeader
+          column={column}
+          slot={slot}
+          headingClass={headingClass}
+          onMoveColumn={handleMoveColumn}
+        />
       ),
       cell: (row) => (
-        <td className={SLOT_CELL}>
+        <td className={SLOT_CELL} data-slot={slot}>
           {row !== null ? (
             <HoldingIcon cell={row.slots.find((entry) => entry.slot === slot)?.cell ?? null} />
           ) : (
@@ -144,14 +341,31 @@ function useEquipmentTable(rows: readonly (EquipmentBoardRow | null)[], sticky: 
 
       return id
     },
+    enableColumnResizing: onLayoutChange !== undefined,
+    columnVisibility: activeLayout.columnVisibility,
+    onColumnVisibilityChange: onLayoutChange !== undefined ? handleVisibilityChange : undefined,
+    columnOrder: activeLayout.columnOrder,
+    onColumnOrderChange: onLayoutChange !== undefined ? handleOrderChange : undefined,
+    columnSizing: activeLayout.columnSizing,
+    onColumnSizingChange: onLayoutChange !== undefined ? handleSizingChange : undefined,
+    columnPinning: activeLayout.columnPinning,
+    onColumnPinningChange: onLayoutChange !== undefined ? handlePinningChange : undefined,
     columns: [
       {
         id: 'character',
-        col: <col className={CHARACTER_COLUMN} />,
-        header: (
-          <th scope="col" className={headingClass}>
-            캐릭터
-          </th>
+        col: <col className="w-[232px]" />,
+        size: 232,
+        minSize: 168,
+        maxSize: 280,
+        enableHiding: false,
+        enableReordering: false,
+        enablePinning: true,
+        header: (column) => (
+          <EquipmentCharacterHeader
+            column={column}
+            headingClass={headingClass}
+            onTogglePin={handleTogglePin}
+          />
         ),
         cell: (row) => (
           <td className="py-0">
@@ -171,17 +385,80 @@ function useEquipmentTable(rows: readonly (EquipmentBoardRow | null)[], sticky: 
   })
 }
 
-function EquipmentTable({ rows }: { rows: readonly EquipmentBoardRow[] }): React.JSX.Element {
-  const table = useEquipmentTable(rows, true)
+function EquipmentTable({
+  rows,
+  layout: activeLayout,
+  onLayoutChange
+}: {
+  rows: readonly (EquipmentBoardRow | null)[]
+  layout: EquipmentColumnLayout
+  onLayoutChange?: (layout: EquipmentColumnLayout) => void
+}): React.JSX.Element {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const tableRef = useRef<HTMLTableElement>(null)
+  const [scrollable, setScrollable] = useState(false)
+  const loading = onLayoutChange === undefined
+  const sticky = !loading && !scrollable
+  const headingClass = sticky ? STICKY_HEAD_CELL : ''
+  const table = useEquipmentTable(rows, activeLayout, headingClass, onLayoutChange)
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    const element = tableRef.current
+    if (frame === null || element === null) {
+      return
+    }
+
+    const measure = (): void => {
+      setScrollable(element.offsetWidth > frame.clientWidth)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [table.totalWidth, table.visibleColumns.length])
+
+  const hasResized = Object.keys(activeLayout.columnSizing).some(
+    (id) => activeLayout.columnVisibility[id] !== false
+  )
+  const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
+  let minWidth = 0
+  let maxWidth = 0
+  for (const column of table.visibleColumns) {
+    const width = column.id === 'character' ? column.size : table.columnSizing[column.id]
+    minWidth += width ?? column.minSize
+    maxWidth += width ?? column.maxSize
+  }
+  const tableStyle = {
+    width: `clamp(${minWidth}px, 100%, ${maxWidth}px)`,
+    minWidth: hasResized ? table.totalWidth : undefined
+  }
+  const wrapperClass =
+    [!loading && 'max-sm:hidden', scrollable && 'table-scroll'].filter(Boolean).join(' ') ||
+    undefined
+  const busy = loading ? 'true' : undefined
+  const stickyHead = sticky
+    ? 'bg-canvas md:sticky md:top-(--sticky-head-top,0px) md:z-[3]'
+    : undefined
 
   return (
-    <div className="max-sm:hidden @max-[650px]/site-content:relative @max-[650px]/site-content:overflow-x-auto">
-      <table className="table table-fixed @max-[650px]/site-content:min-w-[650px]">
+    <div ref={frameRef} className={wrapperClass} aria-busy={busy}>
+      <table
+        ref={tableRef}
+        className="table table-fixed"
+        data-pinned={pinnedAttr}
+        style={tableStyle}
+      >
         {table.colgroup}
-        <thead className={STICKY_HEAD}>{table.header}</thead>
+        <thead className={stickyHead}>{table.header}</thead>
         <tbody>
           {table.rows.map((row) => (
-            <tr key={row.id}>{row.cells}</tr>
+            <tr key={row.id} aria-hidden={busy}>
+              {row.cells}
+            </tr>
           ))}
         </tbody>
       </table>
@@ -215,35 +492,60 @@ function EquipmentList({ rows }: { rows: readonly EquipmentBoardRow[] }): React.
 }
 
 export function EquipmentSection({
-  rows
+  rows,
+  layout,
+  onLayoutChange
 }: {
   rows: readonly EquipmentBoardRow[]
+  layout: EquipmentColumnLayout
+  onLayoutChange: (layout: EquipmentColumnLayout) => void
 }): React.JSX.Element {
+  function handleToggleVisibility(id: string, visible: boolean): void {
+    onLayoutChange({
+      ...layout,
+      columnVisibility: { ...layout.columnVisibility, [id]: visible }
+    })
+  }
+
+  function handleMoveColumn(fromId: string, toId: string): void {
+    const columnOrder = reorderColumnIds(layout.columnOrder, DEFAULT_EQUIPMENT_ORDER, fromId, toId)
+    onLayoutChange({ ...layout, columnOrder })
+  }
+
+  function handleReset(): void {
+    onLayoutChange(defaultEquipmentColumnLayout())
+  }
+
+  const actions = (
+    <div className="max-sm:hidden">
+      <TableColumnSettings
+        items={equipmentSettingItems(layout)}
+        hasChanges={hasEquipmentLayoutChanges(layout)}
+        onToggleVisibility={handleToggleVisibility}
+        onMoveColumn={handleMoveColumn}
+        onReset={handleReset}
+      />
+    </div>
+  )
+
   return (
-    <ListBox name="장비">
-      <EquipmentTable rows={rows} />
+    <ListBox name="장비" actions={actions}>
+      <EquipmentTable rows={rows} layout={layout} onLayoutChange={onLayoutChange} />
       <EquipmentList rows={rows} />
     </ListBox>
   )
 }
 
-export function EquipmentSkeleton(): React.JSX.Element {
-  const table = useEquipmentTable(EQUIPMENT_PLACEHOLDERS, false)
-
+export function EquipmentSkeleton({
+  layout
+}: {
+  layout?: EquipmentColumnLayout
+}): React.JSX.Element {
   return (
-    <div className="table-scroll" aria-busy="true">
-      <table className="table table-fixed">
-        {table.colgroup}
-        <thead>{table.header}</thead>
-        <tbody>
-          {table.rows.map((row) => (
-            <tr key={row.id} aria-hidden="true">
-              {row.cells}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <EquipmentTable
+      rows={EQUIPMENT_PLACEHOLDERS}
+      layout={layout ?? defaultEquipmentColumnLayout()}
+    />
   )
 }
 

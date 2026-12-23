@@ -1068,3 +1068,397 @@ it('페이지 이동은 필터 줄어듦을 보정하고 상세 펼침, 다른 �
   expect(holder.current?.pagination).toEqual({ pageIndex: 0, pageSize: 3 })
   expect(holder.current?.rows.map((row) => row.id)).toEqual(['c1', 'c2', 'c3'])
 })
+
+it.each([
+  { width: 600, outward: 8, expected: 332 },
+  { width: 80, outward: -8, expected: 128 }
+])(
+  '자동 너비 $width 에서 클릭과 범위 밖 조작은 무시하고 반대 방향은 경계부터 조절한다',
+  async ({ width, outward, expected }) => {
+    const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+    const onColumnSizingChange = vi.fn()
+
+    function AutoWidthTable() {
+      const table = useDataTable<CharacterRow>({
+        data: MULTI_SORT_ROWS,
+        getRowId: (row) => row.id,
+        enableColumnResizing: true,
+        onColumnSizingChange,
+        columns: [{ id: 'name', minSize: 120, maxSize: 340, header: <th scope="col">캐릭터</th> }]
+      })
+      holder.current = table
+
+      return <DataTable table={table} fixed />
+    }
+
+    async function drag(delta: number) {
+      await act(async () => {
+        const start = new MouseEvent('mousedown', { clientX: 100 })
+        holder.current!.getColumn('name')!.resizeHandler(start, width)
+      })
+      if (delta !== 0) {
+        await act(async () => {
+          document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + delta }))
+        })
+      }
+
+      await act(async () => {
+        document.dispatchEvent(new MouseEvent('mouseup', { clientX: 100 + delta }))
+      })
+      expect(holder.current!.getColumn('name')!.isResizing).toBe(false)
+    }
+
+    await render(<AutoWidthTable />)
+    await drag(0)
+    expect(holder.current!.columnSizing).toEqual({})
+    await drag(outward)
+    expect(holder.current!.columnSizing).toEqual({})
+    await act(async () => holder.current!.getColumn('name')!.resizeBy(0, width))
+    await act(async () => holder.current!.getColumn('name')!.resizeBy(outward, width))
+    expect(holder.current!.columnSizing).toEqual({})
+    expect(onColumnSizingChange).not.toHaveBeenCalled()
+
+    await drag(-outward)
+    expect(holder.current!.columnSizing).toEqual({ name: expected })
+    await act(async () => holder.current!.resetColumnLayout())
+    expect(holder.current!.columnSizing).toEqual({})
+    await act(async () => holder.current!.getColumn('name')!.resizeBy(-outward, width))
+    expect(holder.current!.columnSizing).toEqual({ name: expected })
+  }
+)
+
+async function renderResizeTable(controlled: boolean, initial: Record<string, number> = {}) {
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+  const onChange = vi.fn()
+
+  function ResizeTable() {
+    const [sizing, setSizing] = useState(initial)
+    const table = useDataTable<CharacterRow>({
+      data: MULTI_SORT_ROWS,
+      getRowId: (row) => row.id,
+      enableColumnResizing: true,
+      defaultColumnSizing: initial,
+      columnSizing: controlled ? sizing : undefined,
+      onColumnSizingChange(next) {
+        onChange(next)
+        if (controlled) {
+          setSizing(next)
+        }
+      },
+      columns: [{ id: 'name', minSize: 120, maxSize: 340, header: <th scope="col">캐릭터</th> }]
+    })
+    holder.current = table
+
+    return <DataTable table={table} fixed />
+  }
+
+  await render(<ResizeTable />)
+
+  return {
+    column: () => holder.current!.getColumn('name')!,
+    sizing: () => holder.current!.columnSizing,
+    onChange
+  }
+}
+
+it.each([
+  { controlled: false, width: 200, initial: undefined, moved: 180, end: 0 },
+  { controlled: true, width: 200, initial: { name: 200 }, moved: 180, end: 0 },
+  { controlled: true, width: 600, initial: undefined, moved: 320, end: 0 },
+  { controlled: false, width: 600, initial: undefined, moved: 320, end: 10 },
+  { controlled: true, width: 80, initial: undefined, moved: 140, end: -10 }
+])(
+  '너비 $width 에서 드래그 후 시작점이나 범위 밖으로 돌아가면 원래 너비를 복원한다 (제어 모드 $controlled, 이동량 $end)',
+  async ({ controlled, width, initial, moved, end }) => {
+    const { column, sizing } = await renderResizeTable(controlled, initial)
+    await act(async () =>
+      column().resizeHandler(new MouseEvent('mousedown', { clientX: 100 }), width)
+    )
+    await act(async () => {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: width === 80 ? 120 : 80 }))
+    })
+    expect(sizing()).toEqual({ name: moved })
+    await act(async () => {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + end }))
+    })
+    const duringDrag = sizing()
+    await act(async () => {
+      document.dispatchEvent(new MouseEvent('mouseup', { clientX: 100 + end }))
+    })
+    expect(duringDrag).toEqual(initial ?? {})
+    expect(sizing()).toEqual(initial ?? {})
+    expect(column().isResizing).toBe(false)
+  }
+)
+
+it('제어 모드에서 부모가 다시 렌더링되기 전에 드래그 방향을 바꾸면 상한을 넘던 자동 너비를 복원한다', async () => {
+  const { column, sizing, onChange } = await renderResizeTable(true)
+  await act(async () => {
+    column().resizeHandler(new MouseEvent('mousedown', { clientX: 100 }), 600)
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 80 }))
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 110 }))
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 110 }))
+  })
+
+  expect(onChange.mock.calls).toStrictEqual([[{ name: 320 }], [{}]])
+  expect(sizing()).toStrictEqual({})
+})
+
+it.each(['touchcancel', 'unmount'])(
+  '%s 후 터치 이동은 열 너비에 영향을 주지 않는다',
+  async (end) => {
+    const { column, sizing, onChange } = await renderResizeTable(false)
+    function touch(type: string, clientX: number) {
+      return Object.assign(new Event(type), { touches: [{ clientX }] })
+    }
+
+    await act(async () => column().resizeHandler(touch('touchstart', 100), 200))
+    await act(async () => {
+      document.dispatchEvent(touch('touchmove', 120))
+    })
+    expect(column().isResizing).toBe(true)
+    expect(sizing()).toEqual({ name: 220 })
+    if (end === 'touchcancel') {
+      await act(async () => {
+        document.dispatchEvent(new Event('touchcancel'))
+      })
+      expect(column().isResizing).toBe(false)
+    } else {
+      await render(null)
+    }
+
+    await act(async () => {
+      document.dispatchEvent(touch('touchmove', 150))
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(sizing()).toEqual({ name: 220 })
+  }
+)
+
+it('열 순서 이동, 너비 조절, 고정 열 오프셋 갱신과 레이아웃 초기화가 동작한다', async () => {
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+
+  function LayoutTable() {
+    const data = MULTI_SORT_ROWS.slice(0, 2)
+    const table = useDataTable<CharacterRow>({
+      data,
+      getRowId: (row) => row.id,
+      enableColumnResizing: true,
+      defaultColumnPinning: { left: ['name'] },
+      defaultColumnOrder: ['name', 'role', 'fame', 'score'],
+      columns: [
+        {
+          id: 'name',
+          size: 160,
+          minSize: 120,
+          maxSize: 220,
+          enableHiding: false,
+          enableReordering: false,
+          col: <col className="w-[160px]" />,
+          header: <th scope="col">캐릭터</th>,
+          cell: (row) => <th scope="row">{row.name}</th>
+        },
+        {
+          id: 'role',
+          size: 80,
+          minSize: 60,
+          maxSize: 140,
+          col: <col className="max-sm:hidden" />,
+          header: <th scope="col">역할</th>,
+          cell: (row) => <td>{row.role}</td>
+        },
+        {
+          id: 'fame',
+          size: 100,
+          minSize: 80,
+          maxSize: 160,
+          col: <col className="w-[100px]" />,
+          header: <th scope="col">명성</th>,
+          cell: (row) => <td>{row.fame ?? '—'}</td>
+        },
+        {
+          id: 'score',
+          size: 100,
+          minSize: 80,
+          maxSize: 160,
+          header: <th scope="col">점수</th>,
+          cell: (row) => <td>{row.score ?? '—'}</td>
+        }
+      ]
+    })
+    holder.current = table
+
+    return <DataTable table={table} fixed />
+  }
+
+  await render(<LayoutTable />)
+  expect(holder.current?.totalWidth).toBe(440)
+  expect(holder.current?.visibleColumns.map((column) => column.id)).toEqual([
+    'name',
+    'role',
+    'fame',
+    'score'
+  ])
+
+  await act(async () => {
+    holder.current?.moveColumn('name', 'fame')
+    holder.current?.moveColumn('score', 'role')
+  })
+  expect(holder.current?.visibleColumns.map((column) => column.id)).toEqual([
+    'name',
+    'score',
+    'role',
+    'fame'
+  ])
+
+  await act(async () => {
+    holder.current?.resizeColumn('name', 999)
+    holder.current?.resizeColumn('role', 120)
+    holder.current?.toggleColumnVisibility('fame', false)
+  })
+  expect(holder.current?.getColumn('name')?.size).toBe(220)
+  expect(holder.current?.getColumn('role')?.size).toBe(120)
+  expect(holder.current?.totalWidth).toBe(440)
+  expect(holder.current?.visibleColumns.map((column) => column.id)).toEqual([
+    'name',
+    'score',
+    'role'
+  ])
+  const cols = [...container.querySelectorAll('colgroup col')]
+  expect((cols[0] as HTMLElement).style.width).toBe('220px')
+  expect((cols[2] as HTMLElement).style.width).toBe('120px')
+  expect(cols[2]?.className).toBe('max-sm:hidden')
+
+  await act(async () => holder.current?.resetColumnLayout())
+  expect(holder.current?.visibleColumns.map((column) => column.id)).toEqual([
+    'name',
+    'role',
+    'fame',
+    'score'
+  ])
+  expect(holder.current?.getColumn('name')?.size).toBe(160)
+  expect(holder.current?.getColumn('role')?.size).toBe(80)
+  expect(holder.current?.totalWidth).toBe(440)
+})
+
+it('열 순서와 너비 제어 모드는 콜백으로 위임하고 고정 열 너비 변경을 오프셋에 반영한다', async () => {
+  const onColumnOrderChange = vi.fn()
+  const onColumnSizingChange = vi.fn()
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+
+  function ControlledLayout({ firstWidth }: { firstWidth: number }) {
+    const data = MULTI_SORT_ROWS.slice(0, 1)
+    const table = useDataTable<CharacterRow>({
+      data,
+      getRowId: (row) => row.id,
+      enableColumnResizing: true,
+      columnPinning: { left: ['name', 'role'] },
+      columnOrder: ['name', 'role', 'fame'],
+      onColumnOrderChange,
+      columnSizing: { name: firstWidth },
+      onColumnSizingChange,
+      columns: [
+        { id: 'name', size: 120, minSize: 80, maxSize: 200, header: <th scope="col">캐릭터</th> },
+        { id: 'role', size: 80, header: <th scope="col">역할</th> },
+        { id: 'fame', size: 100, header: <th scope="col">명성</th> }
+      ]
+    })
+    holder.current = table
+
+    return <DataTable table={table} fixed />
+  }
+
+  await render(<ControlledLayout firstWidth={150} />)
+  expect(holder.current?.getColumn('role')?.pinOffset).toBe(150)
+
+  await render(<ControlledLayout firstWidth={180} />)
+  expect(holder.current?.getColumn('role')?.pinOffset).toBe(180)
+
+  await act(async () => {
+    holder.current?.setColumnOrder(['name', 'fame', 'role'])
+    holder.current?.resizeColumn('name', 190)
+  })
+  expect(onColumnOrderChange).toHaveBeenCalledWith(['name', 'fame', 'role'])
+  expect(onColumnSizingChange).toHaveBeenCalledWith({ name: 190 })
+  expect(holder.current?.columnSizing).toEqual({ name: 180 })
+})
+
+it('기본값, 초기화, 제어 모드에서 같은 열 너비 제한을 적용한다', async () => {
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+  const defaults = { name: 0, score: 999, role: 90, unknown: 85 }
+
+  function LayoutTable({ controlled = false }: { controlled?: boolean }) {
+    const table = useDataTable<CharacterRow>({
+      data: [],
+      getRowId: (row) => row.id,
+      enableColumnResizing: true,
+      defaultColumnSizing: defaults,
+      columnSizing: controlled ? { ...defaults, name: 999, score: -1 } : undefined,
+      columns: [
+        { id: 'name', size: 160, minSize: 120, maxSize: 220 },
+        { id: 'role', size: 80, enableResizing: false },
+        { id: 'score', size: 100 }
+      ]
+    })
+    holder.current = table
+
+    return <DataTable table={table} fixed />
+  }
+
+  await render(<LayoutTable />)
+  expect(holder.current?.columnSizing).toEqual({ name: 120, score: 480 })
+  expect(holder.current?.totalWidth).toBe(680)
+
+  await act(async () => holder.current?.setColumnSizing({ name: 160 }))
+  expect(holder.current?.columnSizing).toEqual({ name: 160 })
+  await act(async () => holder.current?.resetColumnLayout())
+  expect(holder.current?.columnSizing).toEqual({ name: 120, score: 480 })
+
+  await act(async () => holder.current?.setColumnSizing({ score: 100 }))
+  expect(holder.current?.columnSizing).toEqual({ score: 100 })
+  await act(async () => holder.current?.reset())
+  expect(holder.current?.columnSizing).toEqual({ name: 120, score: 480 })
+
+  await render(<LayoutTable controlled />)
+  expect(holder.current?.columnSizing).toEqual({ name: 220, score: 48 })
+  expect(holder.current?.totalWidth).toBe(348)
+  await act(async () => holder.current?.reset())
+  expect(holder.current?.columnSizing).toEqual({ name: 220, score: 48 })
+})
+
+it('setColumnSizing은 0과 음수, 상한을 넘는 너비를 제한하고 고정 너비 열과 없는 열은 무시한다', async () => {
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+  const onColumnSizingChange = vi.fn()
+
+  function LayoutTable() {
+    const table = useDataTable<CharacterRow>({
+      data: [],
+      getRowId: (row) => row.id,
+      enableColumnResizing: true,
+      onColumnSizingChange,
+      columns: [
+        { id: 'name', size: 160, minSize: 120, maxSize: 220, header: <th>캐릭터</th> },
+        { id: 'role', size: 80, enableResizing: false, header: <th>역할</th> },
+        { id: 'score', size: 100, header: <th>점수</th> }
+      ]
+    })
+    holder.current = table
+
+    return <DataTable table={table} fixed />
+  }
+
+  await render(<LayoutTable />)
+  await act(async () =>
+    holder.current?.setColumnSizing({ name: 0, score: -10, role: 90, unknown: 120 })
+  )
+  expect(holder.current?.columnSizing).toEqual({ name: 120, score: 48 })
+  expect(onColumnSizingChange).toHaveBeenCalledWith({ name: 120, score: 48 })
+
+  await act(async () =>
+    holder.current?.setColumnSizing(({ name, score }) => ({
+      name: (name ?? 0) + 500,
+      score: (score ?? 0) + 500
+    }))
+  )
+  expect(holder.current?.columnSizing).toEqual({ name: 220, score: 480 })
+})

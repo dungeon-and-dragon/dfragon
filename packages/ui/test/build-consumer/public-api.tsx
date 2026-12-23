@@ -27,7 +27,9 @@ import type {
   SelectPopupProps,
   StatusChipProps,
   TableColumnFilter,
+  TableColumnOrder,
   TableColumnPinning,
+  TableColumnSizing,
   TableColumnState,
   TableExpanded,
   TableHeaderState,
@@ -73,6 +75,8 @@ export type PublicProps = {
   tableRowState: TableRowState
   tableHeaderState: TableHeaderState
   tablePagination: TablePaginationState
+  tableOrder: TableColumnOrder
+  tableSizing: TableColumnSizing
   tablePinning: TableColumnPinning
   tableSort: TableSort
   field: TextFieldProps
