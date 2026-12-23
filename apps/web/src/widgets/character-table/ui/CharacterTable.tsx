@@ -1,4 +1,10 @@
-import { type TableColumn, useDataTable } from '@dfragon/ui'
+import {
+  IconButton,
+  PinIcon,
+  type TableColumn,
+  type TableColumnState,
+  useDataTable
+} from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { AdventureLink } from '#features/adventure-link'
 import type { ReactNode } from 'react'
@@ -60,7 +66,8 @@ export function CharacterTable<Row extends CharacterTableRow>({
   scorePlacement,
   sortedBy,
   onSortChange,
-  characterPage
+  characterPage,
+  pinCharacter = false
 }: {
   rows: readonly Row[]
   ranked?: boolean
@@ -74,12 +81,17 @@ export function CharacterTable<Row extends CharacterTableRow>({
   affiliations?: readonly Affiliation[]
   adventureBesideName?: boolean
   characterPage?: CharacterPage
+  pinCharacter?: boolean
 }): React.JSX.Element {
   const rankClass = rankOnNarrow ? '' : WIDE_ONLY
+  const defaultColumnPinning = pinCharacter
+    ? { left: ranked ? ['rank', 'character'] : ['character'] }
+    : undefined
 
   const affiliationColumns = affiliations.map(
     (affiliation): TableColumn<Row> => ({
       id: affiliation,
+      enablePinning: false,
       col: <col className={`${AFFILIATION_COLUMN} ${WIDE_ONLY}`} />,
       header: (
         <th scope="col" className={`text-center ${WIDE_ONLY}`}>
@@ -94,12 +106,25 @@ export function CharacterTable<Row extends CharacterTableRow>({
     })
   )
 
+  function toggleCharacterPin(pinned: boolean): void {
+    if (pinned) {
+      table.setColumnPinning({ left: [], right: [] })
+
+      return
+    }
+
+    const left = ranked ? ['rank', 'character'] : ['character']
+    table.setColumnPinning({ left, right: [] })
+  }
+
   const table = useDataTable({
     data: rows,
     getRowId: (row) => `${row.serverId}/${row.characterId}`,
+    defaultColumnPinning,
     columns: [
       ranked && {
         id: 'rank',
+        enablePinning: pinCharacter,
         col: <col className={`${RANK_COLUMN} ${rankClass}`} />,
         header: (
           <th scope="col" className={`table-num ${rankClass}`}>
@@ -114,29 +139,44 @@ export function CharacterTable<Row extends CharacterTableRow>({
       },
       {
         id: 'character',
-        header: <th scope="col">캐릭터</th>,
-        cell: (row) => (
-          <td className={PORTRAIT_CELL}>
-            <CharacterCell
-              character={row}
-              adventureName={adventureBesideName ? row.adventureName : null}
-              characterPage={characterPage}
-              narrowStats={
-                <NarrowStats
-                  fame={row.fame}
-                  score={row.score}
-                  showsScore={scorePlacement != null}
-                  adventure={
-                    affiliations.includes('adventure') && !adventureBesideName ? row : undefined
-                  }
-                />
-              }
+        enablePinning: pinCharacter,
+        header: (column) =>
+          pinCharacter ? (
+            <CharacterTablePinHeader
+              column={column}
+              ranked={ranked}
+              onTogglePin={toggleCharacterPin}
             />
-          </td>
-        )
+          ) : (
+            <th scope="col">캐릭터</th>
+          ),
+        cell: (row, _index, column) => {
+          const pinStyle = characterPinStyle(column, ranked)
+
+          return (
+            <td className={PORTRAIT_CELL} style={pinStyle}>
+              <CharacterCell
+                character={row}
+                adventureName={adventureBesideName ? row.adventureName : null}
+                characterPage={characterPage}
+                narrowStats={
+                  <NarrowStats
+                    fame={row.fame}
+                    score={row.score}
+                    showsScore={scorePlacement != null}
+                    adventure={
+                      affiliations.includes('adventure') && !adventureBesideName ? row : undefined
+                    }
+                  />
+                }
+              />
+            </td>
+          )
+        }
       },
       detail != null && {
         id: 'detail',
+        enablePinning: false,
         col: <col className={DETAIL_COLUMN} />,
         header: (
           <th scope="col" className={DETAIL_CELL}>
@@ -147,6 +187,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       },
       {
         id: 'fame',
+        enablePinning: false,
         col: <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />,
         header: (
           <NumberHeading
@@ -175,6 +216,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       },
       scorePlacement === 'column' && {
         id: 'score',
+        enablePinning: false,
         col: <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />,
         header: (
           <NumberHeading
@@ -194,6 +236,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       ...affiliationColumns,
       action != null && {
         id: 'action',
+        enablePinning: false,
         col: <col className="w-[56px]" />,
         header: <th scope="col" />,
         cell: (row) => <td className="text-center">{action.render(row)}</td>
@@ -201,9 +244,15 @@ export function CharacterTable<Row extends CharacterTableRow>({
     ]
   })
 
+  const scrollClass = pinCharacter
+    ? 'table-scroll max-sm:[&_[data-pinned-edge]]:shadow-none'
+    : 'table-scroll'
+  const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
+
   return (
-    <div className="table-scroll">
+    <div className={scrollClass}>
       <table
+        data-pinned={pinnedAttr}
         className={`table table-fixed${affiliations.length > 0 ? ' table-wide max-sm:min-w-0' : ''}`}
       >
         {table.colgroup}
@@ -216,6 +265,61 @@ export function CharacterTable<Row extends CharacterTableRow>({
         </tbody>
       </table>
     </div>
+  )
+}
+
+function characterPinStyle(
+  column: TableColumnState,
+  ranked: boolean
+): React.CSSProperties | undefined {
+  if (column.pinned !== 'left') {
+    return undefined
+  }
+
+  if (ranked) {
+    return { left: '76px' }
+  }
+
+  return column.pinStyle
+}
+
+function CharacterTablePinHeader({
+  column,
+  ranked,
+  onTogglePin
+}: {
+  column: TableColumnState
+  ranked: boolean
+  onTogglePin: (pinned: boolean) => void
+}): React.JSX.Element {
+  const pinned = column.pinned === 'left'
+  const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
+  const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
+  const pinnedAttr = column.pinned || undefined
+  const edgeAttr = isEdge ? 'true' : undefined
+  const pinStyle = characterPinStyle(column, ranked)
+
+  function handlePin(): void {
+    onTogglePin(pinned)
+  }
+
+  return (
+    <th scope="col" data-pinned={pinnedAttr} data-pinned-edge={edgeAttr} style={pinStyle}>
+      <div className="flex items-center justify-between gap-1">
+        <span>캐릭터</span>
+        <span className="max-sm:hidden">
+          <IconButton
+            size="sm"
+            type="button"
+            aria-label={pinLabel}
+            title={pinLabel}
+            pressed={pinned}
+            icon={<PinIcon filled={pinned} />}
+            onClick={handlePin}
+          />
+        </span>
+      </div>
+    </th>
   )
 }
 
