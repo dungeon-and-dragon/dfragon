@@ -686,3 +686,78 @@ test('동시 소유권 확정으로 한 모험단에 소유자가 둘 생기거�
   assert.equal((await repository.claim(reserved)).kind, 'missing')
   assert.equal(await client.adventureOwner.count({ where: { adventureId: expiringGroup.id } }), 0)
 })
+
+test('이미 연동된 모험단은 기존 요청을 재사용하지 않고, 인증 캐릭터를 확인할 수 없을 때만 ID로 재인증한다', {
+  skip: testDatabasePort === undefined
+}, async (t) => {
+  const { client, adventure, account } = configureDatabase(t)
+  const gameData: GameData = new Map()
+  const now = () => new Date(Date.UTC(2026, 11, 23))
+  const owner = await account(now())
+  const group = await adventure('기존연동', [80_000, 79_000], gameData)
+  const [anchor, replacement] = group.characters
+  assert.ok(anchor && replacement)
+  const replacementProfile = gameData.get(replacement.characterId)
+  assert.ok(replacementProfile)
+  const repository = createDatabaseAdventureVerificationStore(client, now)
+  const [beforeOwnership] = await repository.findAdventures(group.name)
+  assert.ok(beforeOwnership)
+  const { start, confirm, request, externalCalls } = await startApi(t, client, gameData, now)
+  const existing = await challengeOf(await start(owner, group.name))
+  await client.adventureOwner.create({
+    data: {
+      accountId: owner.id,
+      adventureId: group.id,
+      anchorServerId: anchor.serverId,
+      anchorCharacterId: anchor.characterId,
+      verifiedAt: now()
+    }
+  })
+  const issued = await client.adventureVerification.findMany({ where: { accountId: owner.id } })
+  const lookups = externalCalls.length
+  const byId = { adventureId: group.id.toString() }
+
+  for (const body of [{ adventureName: group.name }, byId]) {
+    const refused = await request(verificationPath, body, owner)
+    assert.equal(refused.status, 409)
+    assert.deepEqual(await refused.json(), {
+      error: {
+        code: 'VERIFICATION_ALREADY_OWNED',
+        message: '이미 연동한 모험단입니다.'
+      }
+    })
+  }
+  assert.equal(externalCalls.length, lookups)
+  assert.deepEqual(
+    await client.adventureVerification.findMany({ where: { accountId: owner.id } }),
+    issued
+  )
+
+  const lateIssuance = await repository.issue(randomUUID(), owner.id, beforeOwnership, [])
+  assert.deepEqual(lateIssuance, { kind: 'alreadyOwned' })
+
+  await client.adventureVerification.update({
+    where: { id: existing.id },
+    data: { resolvedAt: now() }
+  })
+  await client.character.delete({
+    where: {
+      serverId_characterId: { serverId: anchor.serverId, characterId: anchor.characterId }
+    }
+  })
+  gameData.set(anchor.characterId, null)
+  assert.equal(await failureCode(await start(owner, group.name), 409), 'VERIFICATION_ALREADY_OWNED')
+  const reissued = await challengeOf(await request(verificationPath, byId, owner))
+  assert.notEqual(reissued.id, existing.id)
+  replacementProfile.equipment = fullEquipment.filter(({ slotId }) => slotId !== reissued.slotId)
+  const confirmed = await confirm(owner, reissued.id, replacementProfile.characterName)
+  assert.equal(confirmed.status, 200)
+  assert.deepEqual(await confirmed.json(), {
+    adventureId: group.id.toString(),
+    adventureName: group.name
+  })
+  const updated = await client.adventureOwner.findUniqueOrThrow({
+    where: { adventureId: group.id }
+  })
+  assert.equal(updated.anchorCharacterId, replacement.characterId)
+})

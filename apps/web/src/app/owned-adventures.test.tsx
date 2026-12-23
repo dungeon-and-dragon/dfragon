@@ -379,6 +379,73 @@ it.each([
   }
 )
 
+it('이미 연동한 실제 이름은 발급을 막고 같은 계정의 별칭으로 입력을 바꾸면 발급할 수 있다', async () => {
+  const requests: unknown[] = []
+  const alias = '계정 별칭'
+  server.use(
+    http.get(adventurePath, () =>
+      HttpResponse.json({ adventures: [{ ...initialAdventure, alias }] })
+    ),
+    http.post(`${API_BASE_URL}/account/adventure-verifications`, async ({ request }) => {
+      requests.push(await request.json())
+
+      return HttpResponse.json({
+        challenge: {
+          id: '6c0910e9-37c8-4399-b5a3-35bb0a6223e7',
+          serverId: 'cain',
+          jobName: '眞 웨펀마스터',
+          fame: 136_647,
+          slotId: 'JACKET',
+          expiresAt: new Date(Date.now() + 90_000).toISOString(),
+          remainingAttempts: 10,
+          nextAttemptAt: null
+        }
+      })
+    })
+  )
+
+  await open('/account/adventure-verification')
+  await shown('1 / 10')
+  const form = main().querySelector('form')!
+  const input = form.querySelector('input')!
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+
+  async function enterName(name: string): Promise<void> {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, name)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  await enterName(` ${initialAdventure.adventureName} `)
+  expect(main().querySelector('[role="alert"]')?.textContent).toBe('이미 연동한 모험단입니다.')
+  expect(submit.disabled).toBe(true)
+  await act(async () => form.requestSubmit())
+  expect(requests).toEqual([])
+
+  await enterName(alias)
+  expect(main().querySelector('[role="alert"]')).toBeNull()
+  expect(submit.disabled).toBe(false)
+  await act(async () => form.requestSubmit())
+  await shown('캐릭터명 비공개')
+  expect(requests).toEqual([{ accountId: '1', adventureName: alias }])
+})
+
+it('정상 연동된 모험단의 ID로 재인증 주소를 열어도 발급을 막는다', async () => {
+  const issue = vi.fn(() => fail(500))
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.post(`${API_BASE_URL}/account/adventure-verifications`, issue)
+  )
+
+  await open('/account/adventure-verification?adventureId=%2231%22')
+  await shown('이미 연동한 모험단입니다.')
+  const form = main().querySelector('form')!
+  expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
+  await act(async () => form.requestSubmit())
+  expect(issue).not.toHaveBeenCalled()
+})
+
 it('10개를 연동한 계정의 재인증은 모험단 이름 대신 선택한 소유 모험단 ID를 보낸다', async () => {
   const requests: unknown[] = []
   server.use(
@@ -387,7 +454,8 @@ it('10개를 연동한 계정의 재인증은 모험단 이름 대신 선택한 
         adventures: Array.from({ length: 10 }, (_, index) => ({
           ...initialAdventure,
           adventureId: String(31 + index),
-          adventureName: `모험단${index + 1}`
+          adventureName: `모험단${index + 1}`,
+          needsVerification: index === 0
         }))
       })
     ),
