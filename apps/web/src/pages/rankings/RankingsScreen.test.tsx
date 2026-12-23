@@ -1871,3 +1871,44 @@ it('검색 기준만 점수로 바꾼 필터도 초기화로 지운다', async (
   await act(async () => chip('초기화').click())
   expect(onFilterChange).toHaveBeenLastCalledWith({})
 })
+
+it('조건 검색 표는 캐릭터 열을 고정 및 해제하고 서버가 준 순서를 클라이언트에서 다시 정렬하지 않는다', async () => {
+  const onFilterChange = vi.fn()
+  const unsorted = [
+    rankedCharacter(1, { characterName: '합성낮음', fame: 50_000 }),
+    rankedCharacter(2, { characterName: '합성높음', fame: 90_000 }),
+    rankedCharacter(3, { characterName: '합성중간', fame: 70_000 })
+  ]
+  await render(
+    async () => ({ characters: unsorted, pageCount: 1 }),
+    { jobId: RANKING_JOBS[0].jobId },
+    onFilterChange
+  )
+
+  const tableEl = container.querySelector('table')!
+  expect(tableEl.getAttribute('data-pinned')).toBe('true')
+  const names = () =>
+    [...container.querySelectorAll('tbody a[href^="/c/"]')].map((a) => a.textContent)
+  expect(names()).toEqual(['합성낮음', '합성높음', '합성중간'])
+
+  const unpin = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="캐릭터 열 고정 해제"]'
+  )!
+  expect(unpin).not.toBeNull()
+  await act(async () => unpin.click())
+  expect(tableEl.getAttribute('data-pinned')).toBeNull()
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="캐릭터 열 고정"]')!.click()
+  )
+  expect(tableEl.getAttribute('data-pinned')).toBe('true')
+
+  const scoreHeading = [...container.querySelectorAll<HTMLButtonElement>('thead button')].find(
+    (btn) => btn.textContent === '점수'
+  )!
+  expect(scoreHeading.getAttribute('aria-label')).toBeNull()
+  await act(async () => scoreHeading.click())
+  expect(onFilterChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sort: 'equipmentScore' })
+  )
+  expect(names()).toEqual(['합성낮음', '합성높음', '합성중간'])
+})
