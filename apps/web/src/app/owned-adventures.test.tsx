@@ -5,6 +5,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { OwnedAdventure } from '#entities/account'
+import { CHARACTER_SERVER_NAMES } from '#entities/character'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import {
   storyAdventureActivity,
@@ -1020,6 +1021,10 @@ it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는
   expect(
     settings.querySelector(`button[aria-label="${firstCharacter.characterName} 최하단으로"]`)
   ).not.toBeNull()
+  expect(settings.querySelector('tbody')?.textContent).not.toContain(
+    CHARACTER_SERVER_NAMES[firstCharacter.serverId]
+  )
+
   for (const { row, label, pressed } of [
     { row: firstCharacter, label: '숨기기', pressed: 'false' },
     { row: excludedCharacter, label: '공개하기', pressed: 'true' }
@@ -1066,6 +1071,15 @@ it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표�
     expect.stringContaining(firstCharacter.characterName),
     expect.stringContaining(excludedCharacter.characterName)
   ])
+  expect(rows[0]?.cells[0]?.textContent).not.toContain(
+    CHARACTER_SERVER_NAMES[firstCharacter.serverId]
+  )
+  const characterLink = [...(rows[0]?.cells[0]?.querySelectorAll('a') ?? [])].find(
+    (link) => link.textContent === firstCharacter.characterName
+  )
+  expect(characterLink?.getAttribute('href')).toBe(
+    `/c/${firstCharacter.serverId}/${firstCharacter.characterId}`
+  )
   expect(rows.map(clearStatuses)).toEqual([
     ['완료', '미완료', '완료'],
     ['조회되지 않음', '조회되지 않음', '조회되지 않음']
@@ -1088,5 +1102,6 @@ it('비로그인 예시에도 디레지에, 미카엘라, 아포칼립스 순으
   await open('/adventures')
   await shown('예시 체험')
   const firstRow = main().querySelector<HTMLTableRowElement>('tbody tr')!
+  expect(firstRow.cells[0]?.textContent).not.toContain('카인')
   expect(clearStatuses(firstRow)).toEqual(['완료', '완료', '완료'])
 })
