@@ -16,7 +16,7 @@ export function SiteAccount({ compact = false }: { compact?: boolean }): React.J
   }
 
   if (account === null) {
-    return <DiscordLogin compact={compact} />
+    return <DiscordLogin iconOnly />
   }
 
   return <AccountMenu key={account.id} compact={compact} pathname={pathname} />

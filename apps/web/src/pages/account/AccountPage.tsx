@@ -1,10 +1,9 @@
-import { Button, ConfirmPopover, PlusIcon, Popover, StatusChip } from '@dfragon/ui'
+import { Button, ConfirmPopover, Popover } from '@dfragon/ui'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   type Account,
   accountErrorMessage,
-  MAX_OWNED_ADVENTURES,
   useAccountSession,
   useOwnedAdventures
 } from '#entities/account'
@@ -21,7 +20,6 @@ function AccountSettings({ account }: { account: Account }): React.JSX.Element {
   const navigate = useNavigate()
   const [failure, setFailure] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const count = list.status === 'ready' ? list.adventures.length : null
 
   async function logout(): Promise<void> {
     setPending(true)
@@ -46,35 +44,18 @@ function AccountSettings({ account }: { account: Account }): React.JSX.Element {
         <div className="section-title">
           <h1>계정 설정</h1>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 p-4 md:p-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <ProfileAvatar profile={account} large />
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-semibold text-fg">{profileName(account)}</span>
-                <StatusChip tone="success">Discord 연결됨</StatusChip>
-              </div>
-              <span className="text-xs text-fg-subtle">마지막 활동 기준 30일 유지</span>
-            </div>
-          </div>
-          <Button size="sm" disabled={pending} onClick={logout}>
-            로그아웃
-          </Button>
+        <div className="flex min-w-0 items-center gap-3 p-4 md:p-3">
+          <ProfileAvatar profile={account} large />
+          <span className="truncate font-semibold text-fg">{profileName(account)}</span>
         </div>
-        {failure !== null && <StateMessage kind="error">{failure}</StateMessage>}
       </section>
 
       <section className="site-panel">
         <div className="section-title">
           <h2>연동한 모험단</h2>
-          {count !== null && (
-            <span className="section-title-count">
-              {count} / {MAX_OWNED_ADVENTURES}
-            </span>
-          )}
           <div className="section-title-actions">
             <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
-              <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
+              추가하기
             </Link>
           </div>
         </div>
@@ -116,23 +97,23 @@ function AccountSettings({ account }: { account: Account }): React.JSX.Element {
         )}
       </section>
 
-      <section className="site-panel">
-        <div className="section-title">
-          <h2>회원 탈퇴</h2>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
-          <span className="text-xs text-fg-muted">연동 권한, 개인 설정 삭제, 숨김 상태 유지</span>
+      <div className="site-panel">
+        <div className="flex flex-wrap items-center justify-end gap-2 p-4 md:p-3">
+          <Button size="sm" disabled={pending} onClick={logout}>
+            로그아웃
+          </Button>
           <ConfirmPopover
             title="회원 탈퇴하시겠습니까?"
             confirmLabel="회원 탈퇴"
             onConfirm={withdraw}
           >
             <Popover.Trigger render={<Button size="sm" variant="danger" disabled={pending} />}>
-              회원 탈퇴
+              회원탈퇴
             </Popover.Trigger>
           </ConfirmPopover>
         </div>
-      </section>
+        {failure !== null && <StateMessage kind="error">{failure}</StateMessage>}
+      </div>
     </div>
   )
 }
