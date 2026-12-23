@@ -679,3 +679,116 @@ test('개명한 모험단의 대기 캐릭터가 anchor보다 먼저 수집되�
     [anchor.characterId]
   )
 })
+
+test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개인 설정과 같은 수명을 가진다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const successor = await user(client)
+  const name = `캐릭터순서-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, name, '원래 캐릭터')
+  const sameIdOnAnotherServer = {
+    serverId: 'siroco',
+    characterId: anchor.characterId,
+    characterName: '다른 서버 캐릭터',
+    adventureName: name
+  }
+  await recordCharacter(client, sameIdOnAnotherServer)
+  const foreign = await enroll(
+    client,
+    `다른모험단-${randomUUID().slice(0, 8)}`,
+    '다른 모험단 캐릭터'
+  )
+  await claim(client, owner.id, name, anchor)
+  const request = await startApi(t, client)
+  const path = `${accountPath}/${anchor.adventureId}/characters`
+  const orderPath = `${path}/order`
+  const publicPath = `/public/adventures/${anchor.adventureId}/characters`
+  const identity = ({ serverId, characterId }: { serverId: string; characterId: string }) => ({
+    serverId,
+    characterId
+  })
+  const anchorId = identity(anchor)
+  const otherServerId = identity(sameIdOnAnotherServer)
+  const originalOrder = [anchorId, otherServerId]
+  const savedOrder = [otherServerId, anchorId]
+
+  async function ownedOrder(account: BrowserAccount) {
+    const response = await request(path, account)
+    assert.equal(response.status, 200)
+    const { characters, customOrder } = await response.json()
+
+    return { characters: characters.map(identity), customOrder }
+  }
+
+  assert.deepEqual(await ownedOrder(owner), { characters: originalOrder, customOrder: false })
+  assert.equal((await request(orderPath, owner, { characters: savedOrder })).status, 204)
+  assert.deepEqual(await ownedOrder(owner), { characters: savedOrder, customOrder: true })
+  const publicRoster = await (await request(publicPath)).json()
+  assert.deepEqual(publicRoster.characters.map(identity), originalOrder)
+  assert.equal(Object.hasOwn(publicRoster, 'customOrder'), false)
+
+  for (const characters of [[anchorId], [anchorId, anchorId], [anchorId, identity(foreign)]]) {
+    const invalid = await request(orderPath, owner, { characters })
+    assert.equal(invalid.status, 400)
+    assert.equal((await invalid.json()).error.code, 'INVALID_ADVENTURE_SELECTION')
+  }
+  assert.equal((await request(orderPath, successor, { characters: originalOrder })).status, 404)
+  assert.equal(
+    (
+      await request(orderPath, successor, {
+        accountId: owner.id.toString(),
+        characters: originalOrder
+      })
+    ).status,
+    401
+  )
+  assert.deepEqual(await ownedOrder(owner), { characters: savedOrder, customOrder: true })
+
+  const newcomer = await enroll(client, name, '새 캐릭터')
+  const newcomerId = identity(newcomer)
+  assert.deepEqual(await ownedOrder(owner), { characters: savedOrder, customOrder: true })
+  await client.character.update({
+    where: { serverId_characterId: newcomerId },
+    data: { fame: 99_000 }
+  })
+  await recordCharacter(client, { ...anchor, adventureName: name })
+  assert.deepEqual(await ownedOrder(owner), {
+    characters: [...savedOrder, newcomerId],
+    customOrder: true
+  })
+  const newPublicRoster = await (await request(publicPath)).json()
+  assert.deepEqual(newPublicRoster.characters.map(identity), [newcomerId, ...originalOrder])
+
+  await client.character.delete({ where: { serverId_characterId: otherServerId } })
+  const updatedOrder = [anchorId, newcomerId]
+  assert.deepEqual(await ownedOrder(owner), { characters: updatedOrder, customOrder: true })
+  assert.equal(
+    (await request(`${accountPath}/${anchor.adventureId}/unlink`, owner, {})).status,
+    204
+  )
+  await claim(client, owner.id, name, anchor)
+  assert.deepEqual(await ownedOrder(owner), { characters: updatedOrder, customOrder: true })
+
+  await claim(client, successor.id, name, anchor)
+  assert.equal((await request(path, owner)).status, 404)
+  assert.deepEqual(await ownedOrder(successor), {
+    characters: [newcomerId, anchorId],
+    customOrder: false
+  })
+  assert.equal(
+    await client.adventureSettings.count({
+      where: { accountId: owner.id, adventureId: anchor.adventureId }
+    }),
+    0
+  )
+  assert.equal((await request(orderPath, successor, { characters: updatedOrder })).status, 204)
+  assert.equal((await request('/auth/account/delete', successor, {})).status, 204)
+  assert.equal(
+    await client.adventureSettings.count({
+      where: { accountId: successor.id, adventureId: anchor.adventureId }
+    }),
+    0
+  )
+})

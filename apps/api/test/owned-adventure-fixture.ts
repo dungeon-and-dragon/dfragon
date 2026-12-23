@@ -67,7 +67,13 @@ export function ownedAdventureOptions(
           readCharacters: async () => {
             const characters = await repository.readAdventureCharacters(adventureId)
 
-            return characters.map((character) => ({ ...character, visible: true, weekly: true }))
+            const rows = characters.map((character) => ({
+              ...character,
+              visible: true,
+              weekly: true
+            }))
+
+            return { characters: rows, customOrder: false }
           }
         })
 
@@ -76,6 +82,7 @@ export function ownedAdventureOptions(
       updateSettings: unused,
       updateCharacters: unused,
       reorder: unused,
+      reorderCharacters: unused,
       unlink: unused
     }
   }

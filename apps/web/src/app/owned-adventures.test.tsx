@@ -144,18 +144,18 @@ it('전체 조회의 일부 실패에도 남은 모험단을 관리하고 계정
   await shown('모험단별 그룹')
   expect(main().querySelectorAll('details')).toHaveLength(2)
   await clickText('[role="tab"]', '모험단1')
-  await shown('공개 및 숙제 설정')
+  await shown('수정')
   const stored = localStorage.getItem('dfragon:adventures:preferences:1')
   expect(JSON.parse(stored ?? '{}')).toMatchObject({ adventureId: '31', view: 'grouped' })
   await clickText('.site-sidebar a', '모험단')
-  await shown('공개 및 숙제 설정')
+  await shown('수정')
   expect(main().querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe(
     '모험단1'
   )
 
-  await clickText('main button', '공개 및 숙제 설정')
+  await clickText('main button', '수정')
   await shown('모험단 설정')
-  const preferences = { adventureId: '33', view: 'combined', fame: 'ascending' }
+  const preferences = { adventureId: '33', view: 'combined', sort: 'ascending' }
   localStorage.setItem('dfragon:adventures:preferences:2', JSON.stringify(preferences))
   account = { ...profile, id: '2', displayName: '프로필2' }
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
@@ -175,12 +175,10 @@ it('전체 조회의 일부 실패에도 남은 모험단을 관리하고 계정
   expect(rosterReads).not.toContain('2/31')
 })
 
-it('행 공개 변경과 일괄 숙제 설정이 독립적으로 저장되며 공개 미리보기는 공개 API 응답을 사용한다', async () => {
+it('행 공개 변경과 일괄 숙제 설정이 독립적으로 저장된다', async () => {
   let characters = roster.map((row) => ({ ...row }))
   const changes: unknown[] = []
-  let previewReads = 0
   let rejectChange = false
-  let waitForSave: Promise<void> | undefined
   server.use(
     http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
     http.get(`${adventurePath}/31/characters`, () =>
@@ -203,7 +201,6 @@ it('행 공개 변경과 일괄 숙제 설정이 독립적으로 저장되며 �
       if (rejectChange) {
         return fail(502)
       }
-      await waitForSave
       const { targets, accountId: _, ...patch } = body
       characters = characters.map((row) => {
         if (
@@ -218,15 +215,6 @@ it('행 공개 변경과 일괄 숙제 설정이 독립적으로 저장되며 �
       })
 
       return new HttpResponse(null, { status: 204 })
-    }),
-    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () => {
-      previewReads++
-
-      return HttpResponse.json({
-        adventureId: '31',
-        adventureName: '모험단1',
-        characters: characters.filter((row) => row.visible)
-      })
     })
   )
 
@@ -241,7 +229,7 @@ it('행 공개 변경과 일괄 숙제 설정이 독립적으로 저장되며 �
   )
   expect(characters[1]).toMatchObject({ visible: true, weekly: false })
 
-  await clickText('main button', '공개 및 숙제 설정')
+  await clickText('main button', '수정')
   await click(`main [aria-label="${excludedCharacter.characterName} 선택"]`)
   await clickText('main button', '숙제 포함')
   await vi.waitFor(() =>
@@ -291,30 +279,6 @@ it('행 공개 변경과 일괄 숙제 설정이 독립적으로 저장되며 �
     main().querySelector(`button[aria-label="${excludedCharacter.characterName} 공개하기"]`)
   ).not.toBeNull()
   expect(characters[1]).toMatchObject({ visible: false, weekly: false })
-  rejectChange = false
-
-  await clickText('main button', '관리로 돌아가기')
-  await clickText('main button', '공개 미리보기')
-  await shown(firstCharacter.characterName)
-  expect(previewReads).toBe(1)
-  expect(main().textContent).not.toContain(excludedCharacter.characterName)
-  expect(main().textContent).not.toContain('주간 현황')
-  expect(main().querySelector('.section-title-count')).toBeNull()
-
-  await clickText('main button', '관리로 돌아가기')
-  const pending = Promise.withResolvers<void>()
-  waitForSave = pending.promise
-  await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
-  const preview = [...main().querySelectorAll('button')].find(
-    (button) => button.textContent === '공개 미리보기'
-  )
-  expect(preview?.disabled).toBe(true)
-  expect(previewReads).toBe(1)
-  pending.resolve()
-  await vi.waitFor(() => expect(preview?.disabled).toBe(false))
-  await clickText('main button', '공개 미리보기')
-  await shown('공개 캐릭터가 없습니다.')
-  expect(previewReads).toBe(2)
 })
 
 it.each([
@@ -634,4 +598,222 @@ it('별칭, 색상, 기본값과 드래그 순서를 저장하고 새로 열면 
   expect(main().querySelector('fieldset label [role="switch"]')?.getAttribute('aria-checked')).toBe(
     'false'
   )
+})
+
+it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 통합 기본 순서에 반영한다', async () => {
+  const high = { ...firstCharacter, fame: 130_000 }
+  const low = { ...excludedCharacter, fame: 90_000 }
+  const middle = {
+    ...high,
+    characterId: 'character-middle',
+    characterName: '중간 캐릭터',
+    fame: 110_000
+  }
+  const other = {
+    ...high,
+    characterId: 'character-other',
+    characterName: '다른 모험단 캐릭터',
+    fame: 120_000
+  }
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  let characters = [high, middle, low]
+  let saved = false
+  let rejected = true
+  const saves: unknown[] = []
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        characters,
+        ...(saved && { customOrder: true })
+      })
+    ),
+    http.get(`${adventurePath}/32/characters`, () =>
+      HttpResponse.json({ adventureName: second.adventureName, characters: [other] })
+    ),
+    http.get(`${adventurePath}/:adventureId/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/characters/order`, async ({ request }) => {
+      const body = (await request.json()) as {
+        accountId: string
+        characters: { serverId: string; characterId: string }[]
+      }
+      saves.push(body)
+      if (rejected) {
+        return fail(502)
+      }
+      characters = body.characters.map(
+        ({ serverId, characterId }) =>
+          characters.find((row) => row.serverId === serverId && row.characterId === characterId)!
+      )
+      saved = true
+
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: initialAdventure.adventureName,
+        characters: [high]
+      })
+    )
+  )
+
+  function names(): (string | null)[] {
+    return [...main().querySelectorAll('tbody tr a')].map((link) => link.textContent)
+  }
+
+  function expectNames(expected: { characterName: string }[]): void {
+    expect(names()).toEqual(expected.map(({ characterName }) => characterName))
+  }
+
+  expect(localStorage.getItem('dfragon:adventures:preferences:1')).toBeNull()
+  await open('/adventures?adventureId=%2231%22&panel=preview')
+  await shown(high.characterName)
+  expect(main().querySelector('dl')).toBeNull()
+  expect(main().textContent).not.toContain('공개 미리보기')
+  expect(main().textContent).not.toContain('주간 클리어')
+  expectNames([high, middle, low])
+
+  await clickText('main th button', '명성')
+  await vi.waitFor(() => expectNames([low, middle, high]))
+  await clickText('main button', '수정')
+  await shown('순서 저장')
+  expectNames([high, middle, low])
+  await click(`main button[aria-label="${low.characterName} 위로"]`)
+  expectNames([high, low, middle])
+  expect(saves).toEqual([])
+
+  const data = {
+    value: '',
+    setData(_type: string, value: string) {
+      this.value = value
+    },
+    getData() {
+      return this.value
+    }
+  }
+  const handle = main().querySelector(`button[aria-label="${middle.characterName} 순서 변경"]`)!
+  const target = main()
+    .querySelector(`button[aria-label="${high.characterName} 순서 변경"]`)!
+    .closest('tr')!
+  const drag = Object.assign(new Event('dragstart', { bubbles: true }), { dataTransfer: data })
+  const drop = Object.assign(new Event('drop', { bubbles: true }), { dataTransfer: data })
+  await act(async () => {
+    handle.dispatchEvent(drag)
+    target.dispatchEvent(drop)
+  })
+  const expectedOrder = [middle, high, low]
+  expectNames(expectedOrder)
+  expect(saves).toEqual([])
+
+  await clickText('main button', '순서 저장')
+  await shown('요청을 처리하지 못했습니다.')
+  expectNames(expectedOrder)
+  expect(characters.map(({ characterName }) => characterName)).toEqual([
+    high.characterName,
+    middle.characterName,
+    low.characterName
+  ])
+
+  rejected = false
+  await clickText('main button', '순서 저장')
+  await vi.waitFor(() => expect(saved).toBe(true))
+  await clickText('main button', '관리로 돌아가기')
+  await vi.waitFor(() => expectNames(expectedOrder))
+  expect(main().querySelector('[aria-label="캐릭터 정렬"]')?.textContent).toBe('저장 순서')
+  const submission = {
+    accountId: '1',
+    characters: expectedOrder.map(({ serverId, characterId }) => ({ serverId, characterId }))
+  }
+  expect(saves).toEqual([submission, submission])
+
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await open('/adventures?adventureId=%2231%22')
+  await vi.waitFor(() => expectNames(expectedOrder))
+  await clickText('[role="tab"]', '전체 보기')
+  await vi.waitFor(() => expectNames([middle, other, high, low]))
+  await clickText('main th button', '명성')
+  await vi.waitFor(() => expectNames([high, other, middle, low]))
+
+  await click('main button[aria-label="캐릭터 정렬"]')
+  const savedOption = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (option) => option.textContent === '저장 순서'
+    )
+    expect(found).toBeDefined()
+
+    return found!
+  })
+  await act(async () => savedOption.click())
+  await clickText('main button', '모험단별 그룹')
+  await vi.waitFor(() => expectNames([middle, high, low, other]))
+})
+
+it('명단이 바뀌어 저장하지 못하면 편집한 순서에 현재 캐릭터만 반영해 다시 저장한다', async () => {
+  const removed = { ...firstCharacter, characterId: 'removed', characterName: '삭제된 캐릭터' }
+  const added = { ...firstCharacter, characterId: 'added', characterName: '추가된 캐릭터' }
+  let characters = [firstCharacter, excludedCharacter, removed]
+  let customOrder = false
+  const saves: unknown[] = []
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        characters,
+        customOrder
+      })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/characters/order`, async ({ request }) => {
+      const body = await request.json()
+      saves.push(body)
+      if (saves.length === 1) {
+        characters = [firstCharacter, excludedCharacter, added]
+
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'INVALID_ADVENTURE_SELECTION',
+              message: '모험단과 캐릭터 목록을 다시 확인해 주세요.'
+            }
+          },
+          { status: 400 }
+        )
+      }
+      characters = [excludedCharacter, firstCharacter, added]
+      customOrder = true
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures?adventureId=%2231%22&panel=settings')
+  await shown(removed.characterName)
+  await click(`main button[aria-label="${excludedCharacter.characterName} 위로"]`)
+  await clickText('main button', '순서 저장')
+  await shown('모험단과 캐릭터 목록을 다시 확인해 주세요.')
+  expect([...main().querySelectorAll('tbody tr a')].map((link) => link.textContent)).toEqual(
+    [excludedCharacter, firstCharacter, added].map(({ characterName }) => characterName)
+  )
+  await clickText('main button', '순서 저장')
+  await vi.waitFor(() => expect(customOrder).toBe(true))
+  expect(saves).toEqual([
+    {
+      accountId: '1',
+      characters: [excludedCharacter, firstCharacter, removed].map(({ serverId, characterId }) => ({
+        serverId,
+        characterId
+      }))
+    },
+    {
+      accountId: '1',
+      characters: [excludedCharacter, firstCharacter, added].map(({ serverId, characterId }) => ({
+        serverId,
+        characterId
+      }))
+    }
+  ])
 })
