@@ -6,10 +6,13 @@ import {
   ChevronRightIcon,
   DataTable,
   IconButton,
+  Pagination,
   PinIcon,
+  Select,
   StatusChip,
   type DataTableRow,
   type TableColumnState,
+  type TablePaginationState,
   type TableSort,
   useDataTable
 } from '@dfragon/ui'
@@ -56,6 +59,12 @@ export const ROSTER_WIDE_ONLY = '@max-[980px]/adventure:hidden'
 export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
 export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[52px]'
 
+export const DEFAULT_ROSTER_PAGE_SIZE = 8
+const ROSTER_PAGE_SIZE_ITEMS = [8, 16, 24].map((size) => ({
+  value: String(size),
+  label: `${size}개씩`
+}))
+
 function clearStatusLabel(available: boolean, cleared: boolean): string {
   if (!available) {
     return '조회되지 않음'
@@ -66,6 +75,38 @@ function clearStatusLabel(available: boolean, cleared: boolean): string {
   }
 
   return '미완료'
+}
+
+function offscreenSelectionNotice(
+  hiddenCount: number,
+  otherPageCount: number,
+  hasVisibleSelection: boolean
+): string | null {
+  if (hiddenCount > 0 && otherPageCount > 0) {
+    if (hasVisibleSelection) {
+      return `(필터 ${hiddenCount}명, 다른 페이지 ${otherPageCount}명 미포함)`
+    }
+
+    return `화면 밖 선택 ${hiddenCount + otherPageCount}명 (변경 대상 0명)`
+  }
+
+  if (hiddenCount > 0) {
+    if (hasVisibleSelection) {
+      return `(필터로 숨긴 ${hiddenCount}명 미포함)`
+    }
+
+    return `필터로 숨긴 선택 ${hiddenCount}명 (변경 대상 0명)`
+  }
+
+  if (otherPageCount > 0) {
+    if (hasVisibleSelection) {
+      return `(다른 페이지 ${otherPageCount}명 미포함)`
+    }
+
+    return `다른 페이지 선택 ${otherPageCount}명 (변경 대상 0명)`
+  }
+
+  return null
 }
 
 export function AdventureRosterTable({
@@ -79,7 +120,9 @@ export function AdventureRosterTable({
   portrait,
   filter,
   sorting,
-  onSortingChange
+  onSortingChange,
+  pagination: controlledPagination,
+  onPaginationChange
 }: {
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
@@ -92,11 +135,48 @@ export function AdventureRosterTable({
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
+  pagination?: TablePaginationState
+  onPaginationChange?: (next: TablePaginationState) => void
 }): React.JSX.Element {
   const [localFilter, setLocalFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
+  const [localPagination, setLocalPagination] = useState<TablePaginationState>({
+    pageIndex: 0,
+    pageSize: DEFAULT_ROSTER_PAGE_SIZE
+  })
+  const activePagination = controlledPagination ?? localPagination
   const activeFilter = filter ?? localFilter
+  const filterKey = JSON.stringify(activeFilter)
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey)
+
+  function updatePagination(next: TablePaginationState): void {
+    if (onPaginationChange !== undefined) {
+      onPaginationChange(next)
+    }
+
+    if (controlledPagination === undefined) {
+      setLocalPagination(next)
+    }
+  }
+
+  if (prevFilterKey !== filterKey) {
+    setPrevFilterKey(filterKey)
+    if (controlledPagination === undefined && localPagination.pageIndex !== 0) {
+      setLocalPagination({ ...localPagination, pageIndex: 0 })
+    }
+  }
   const showToolbar = filter === undefined
   const showSortReset = !showToolbar && onSortingChange === undefined
+
+  function resetToFirstPage(): void {
+    if (activePagination.pageIndex !== 0) {
+      updatePagination({ ...activePagination, pageIndex: 0 })
+    }
+  }
+
+  function handleSortChanged(next: TableSort[]): void {
+    resetToFirstPage()
+    onSortingChange?.(next)
+  }
 
   function getRowId(row: AdventureRosterRow): string {
     return `${row.adventureId}/${characterKey(row)}`
@@ -121,7 +201,9 @@ export function AdventureRosterTable({
     enableExpanding: true,
     defaultSorting: [],
     sorting,
-    onSortingChange,
+    onSortingChange: onSortingChange !== undefined ? handleSortChanged : undefined,
+    pagination: activePagination,
+    onPaginationChange: updatePagination,
     globalFilter: activeFilter.search,
     globalFilterFn: (row, query) => matchesRosterSearch(row.characterName, query),
     columnFilters: toRosterColumnFilters(activeFilter),
@@ -135,17 +217,15 @@ export function AdventureRosterTable({
         col: <col className="w-[40px]" />,
         header: (_column, header) => {
           function handleToggleAll(checked: boolean): void {
-            header.toggleAllFilteredRowsSelected(checked)
+            header.toggleAllPageRowsSelected(checked)
           }
 
           return (
             <th scope="col" className="px-0 text-center">
               <Checkbox
                 aria-label="전체 선택"
-                checked={header.isAllFilteredRowsSelected}
-                indeterminate={
-                  !header.isAllFilteredRowsSelected && header.isSomeFilteredRowsSelected
-                }
+                checked={header.isAllPageRowsSelected}
+                indeterminate={!header.isAllPageRowsSelected && header.isSomePageRowsSelected}
                 disabled={disabled || header.filteredRowCount === 0}
                 onCheckedChange={handleToggleAll}
               />
@@ -254,6 +334,7 @@ export function AdventureRosterTable({
             column={column}
             label="명성"
             className={`table-num ${ROSTER_WIDE_ONLY}`}
+            onSort={onSortingChange === undefined ? resetToFirstPage : undefined}
           />
         ),
         cell: (row) => (
@@ -272,6 +353,7 @@ export function AdventureRosterTable({
             column={column}
             label="점수"
             className={`table-num ${ROSTER_WIDE_ONLY}`}
+            onSort={onSortingChange === undefined ? resetToFirstPage : undefined}
           />
         ),
         cell: (row) => (
@@ -374,12 +456,24 @@ export function AdventureRosterTable({
   }
 
   function handleClearSorting(): void {
+    resetToFirstPage()
     table.clearSorting()
   }
 
   function handleReset(): void {
     setLocalFilter(EMPTY_ROSTER_FILTER)
+    updatePagination({ pageIndex: 0, pageSize: DEFAULT_ROSTER_PAGE_SIZE })
     table.reset()
+  }
+
+  function handlePageChange(page: number): void {
+    table.setPageIndex(page - 1)
+  }
+
+  function handlePageSizeChange(value: string | null): void {
+    if (value !== null) {
+      table.setPageSize(Number(value))
+    }
   }
 
   function handleBulkPublish(): void {
@@ -431,8 +525,17 @@ export function AdventureRosterTable({
 
   const visibleSelectedCount = table.selectedRows.length
   const hiddenSelectedCount = table.hiddenSelectedCount
+  const otherPageSelectedCount = table.otherPageSelectedCount
+  const hasVisibleSelection = visibleSelectedCount > 0
+  const selectionNotice = offscreenSelectionNotice(
+    hiddenSelectedCount,
+    otherPageSelectedCount,
+    hasVisibleSelection
+  )
   const showSelectionBar =
-    onChangeVisibility !== undefined && (visibleSelectedCount > 0 || hiddenSelectedCount > 0)
+    onChangeVisibility !== undefined && (hasVisibleSelection || selectionNotice !== null)
+  const showPagination =
+    table.pageCount > 1 || table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
 
   return (
     <>
@@ -444,6 +547,10 @@ export function AdventureRosterTable({
           totalCount={table.totalRowCount}
           filteredCount={table.filteredRowCount}
           hasSorting={table.sorting.length > 0}
+          canReset={
+            table.pagination.pageIndex !== 0 ||
+            table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
+          }
           onClearSorting={handleClearSorting}
           onReset={handleReset}
         />
@@ -458,23 +565,19 @@ export function AdventureRosterTable({
       {showSelectionBar && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 md:px-3">
           <div className="flex flex-wrap items-center gap-2">
-            {visibleSelectedCount > 0 ? (
+            {hasVisibleSelection ? (
               <>
                 <span className="num text-xs font-semibold">{visibleSelectedCount}명 선택</span>
-                {hiddenSelectedCount > 0 && (
-                  <span className="text-xs text-fg-subtle">
-                    (필터로 숨긴 {hiddenSelectedCount}명 미포함)
-                  </span>
+                {selectionNotice !== null && (
+                  <span className="text-xs text-fg-subtle">{selectionNotice}</span>
                 )}
               </>
             ) : (
-              <span className="num text-xs text-fg-subtle">
-                필터로 숨긴 선택 {hiddenSelectedCount}명 (변경 대상 0명)
-              </span>
+              <span className="num text-xs text-fg-subtle">{selectionNotice}</span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {visibleSelectedCount > 0 && (
+            {hasVisibleSelection && (
               <>
                 <Button size="sm" disabled={disabled} onClick={handleBulkPublish}>
                   선택 공개
@@ -505,6 +608,35 @@ export function AdventureRosterTable({
           }
         />
       </div>
+      {showPagination && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2 md:px-3">
+          <div className="min-w-0 flex-[1_1_252px] [&>.pagination]:justify-start [&>.pagination]:border-t-0">
+            <Pagination
+              page={table.pagination.pageIndex + 1}
+              pageCount={table.pageCount}
+              onPageChange={handlePageChange}
+              disabled={disabled || table.pageCount === 0}
+            />
+          </div>
+          <Select.Root
+            items={ROSTER_PAGE_SIZE_ITEMS}
+            value={String(table.pagination.pageSize)}
+            disabled={disabled}
+            onValueChange={handlePageSizeChange}
+          >
+            <Select.Trigger size="sm" aria-label="페이지당 행 수">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Popup aria-label="페이지당 행 수">
+              {ROSTER_PAGE_SIZE_ITEMS.map((item) => (
+                <Select.Item key={item.value} value={item.value}>
+                  <Select.ItemText>{item.label}</Select.ItemText>
+                </Select.Item>
+              ))}
+            </Select.Popup>
+          </Select.Root>
+        </div>
+      )}
     </>
   )
 }
@@ -550,17 +682,20 @@ function CharacterPinHeader({
 function RosterSortHeading({
   column,
   label,
-  className
+  className,
+  onSort
 }: {
   column: TableColumnState
   label: string
   className: string
+  onSort?: () => void
 }): React.JSX.Element {
   const direction = column.sortDirection === 'asc' ? 'ascending' : 'descending'
   const sorted = column.sortDirection !== false
   const priority = column.sortIndex >= 0 ? column.sortIndex : null
 
   function handleSort(): void {
+    onSort?.()
     column.toggleSort(true)
   }
 
