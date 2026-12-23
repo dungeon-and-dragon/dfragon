@@ -4,8 +4,16 @@ import { Button } from './button'
 import { Checkbox } from './checkbox'
 import { DataTable, type DataTableProps } from './data-table'
 import { IconButton } from './icon-button'
-import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, PinIcon, RefreshIcon } from './icons'
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+  PinIcon,
+  RefreshIcon
+} from './icons'
 import { Pagination } from './pagination'
+import { Popover } from './popover'
 import { Select } from './select'
 import { TextField, TextFieldInput } from './text-field'
 import { useDataTable, type TableColumn, type TableColumnState } from './use-data-table'
@@ -695,6 +703,204 @@ function PaginatedTable() {
   )
 }
 
+const COLUMN_LABELS: Readonly<Record<string, string>> = {
+  character: '캐릭터',
+  role: '역할',
+  fame: '명성',
+  clears: '클리어'
+}
+
+function ColumnLayoutSettingRow({
+  column,
+  previousId,
+  nextId,
+  onMove
+}: {
+  column: TableColumnState
+  previousId: string | undefined
+  nextId: string | undefined
+  onMove: (fromId: string, toId: string) => void
+}) {
+  const label = COLUMN_LABELS[column.id] ?? column.id
+
+  function handleCheckedChange(checked: boolean) {
+    column.toggleVisibility(checked)
+  }
+
+  function handleMoveLeft() {
+    if (previousId !== undefined) {
+      onMove(column.id, previousId)
+    }
+  }
+
+  function handleMoveRight() {
+    if (nextId !== undefined) {
+      onMove(column.id, nextId)
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm text-fg">
+      <label className="flex items-center gap-2">
+        <Checkbox
+          checked={column.visible}
+          disabled={!column.canHide}
+          onCheckedChange={handleCheckedChange}
+        />
+        <span>{label}</span>
+      </label>
+      <div className="flex items-center">
+        <IconButton
+          aria-label={`${label} 열 왼쪽으로 이동`}
+          size="sm"
+          icon={<ChevronLeftIcon className="size-icon-sm" />}
+          disabled={previousId === undefined}
+          onClick={handleMoveLeft}
+        />
+        <IconButton
+          aria-label={`${label} 열 오른쪽으로 이동`}
+          size="sm"
+          icon={<ChevronRightIcon className="size-icon-sm" />}
+          disabled={nextId === undefined}
+          onClick={handleMoveRight}
+        />
+      </div>
+    </div>
+  )
+}
+
+function ColumnLayoutHeader({
+  column,
+  label,
+  numeric = false
+}: {
+  column: TableColumnState
+  label: string
+  numeric?: boolean
+}) {
+  function handleResizeKey(event: React.KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+      return
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+    column.resizeBy(event.key === 'ArrowLeft' ? -8 : 8)
+  }
+
+  function stopClick(event: React.MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation()
+  }
+
+  return (
+    <th
+      scope="col"
+      className={numeric ? 'table-num' : undefined}
+      data-pinned={column.pinned || undefined}
+      data-pinned-edge={column.isLastPinnedLeft || column.isFirstPinnedRight ? 'true' : undefined}
+      style={column.pinStyle}
+      data-resizable={column.canResize ? 'true' : undefined}
+      data-resizing={column.isResizing ? 'true' : undefined}
+    >
+      <div className="table-col-heading">
+        <span>{label}</span>
+      </div>
+      {column.canResize && (
+        <button
+          type="button"
+          className="table-col-resize"
+          aria-label={`${label} 열 너비 조절`}
+          onMouseDown={column.resizeHandler}
+          onTouchStart={column.resizeHandler}
+          onClick={stopClick}
+          onKeyDown={handleResizeKey}
+        />
+      )}
+    </th>
+  )
+}
+
+function ColumnLayoutTable() {
+  const table = useDataTable<FeatureRow>({
+    data: FEATURE_ROWS,
+    getRowId: (row) => row.id,
+    enableColumnResizing: true,
+    defaultColumnPinning: { left: ['character'] },
+    columns: [
+      {
+        id: 'character',
+        size: 160,
+        minSize: 120,
+        maxSize: 240,
+        enableHiding: false,
+        enableReordering: false,
+        header: (column) => <ColumnLayoutHeader column={column} label="캐릭터" />,
+        cell: (row) => <th scope="row">{row.characterName}</th>
+      },
+      {
+        id: 'role',
+        size: 96,
+        minSize: 72,
+        maxSize: 160,
+        header: (column) => <ColumnLayoutHeader column={column} label="역할" />,
+        cell: (row) => <td>{row.role}</td>
+      },
+      {
+        id: 'fame',
+        size: 112,
+        minSize: 80,
+        maxSize: 180,
+        header: (column) => <ColumnLayoutHeader column={column} label="명성" numeric />,
+        cell: (row) => <td className="table-num text-game-fame">{formatMetric(row.fame)}</td>
+      },
+      {
+        id: 'clears',
+        size: 96,
+        minSize: 72,
+        maxSize: 160,
+        header: (column) => <ColumnLayoutHeader column={column} label="클리어" numeric />,
+        cell: (row) => <td className="table-num">{row.clears}</td>
+      }
+    ]
+  })
+
+  const configurable = table.allColumns.filter((column) => column.canReorder || column.canHide)
+
+  function handleReset() {
+    table.resetColumnLayout()
+  }
+
+  return (
+    <div className="max-w-[560px] border border-line bg-canvas">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-b border-line p-3">
+        <Button size="sm" variant="ghost" onClick={handleReset}>
+          <RefreshIcon className="size-icon-sm" /> 초기화
+        </Button>
+        <Popover.Root>
+          <Popover.Trigger render={<Button size="sm">열 설정</Button>} />
+          <Popover.Popup>
+            <div className="grid min-w-[224px] gap-2 p-3">
+              <Popover.Title>열 설정</Popover.Title>
+              {configurable.map((column, index) => (
+                <ColumnLayoutSettingRow
+                  key={column.id}
+                  column={column}
+                  previousId={configurable[index - 1]?.id}
+                  nextId={configurable[index + 1]?.id}
+                  onMove={table.moveColumn}
+                />
+              ))}
+            </div>
+          </Popover.Popup>
+        </Popover.Root>
+      </div>
+      <div className="table-scroll">
+        <DataTable table={table} fixed aria-label="열 표시, 순서와 너비 예시" />
+      </div>
+    </div>
+  )
+}
+
 export const SearchAndFilter: Story = {
   name: '검색과 필터',
   render: () => <SearchAndFilterTable />
@@ -708,4 +914,9 @@ export const SelectionAndDetail: Story = {
 export const PaginationExample: Story = {
   name: '페이지 이동',
   render: () => <PaginatedTable />
+}
+
+export const ColumnLayout: Story = {
+  name: '열 표시, 순서와 너비',
+  render: () => <ColumnLayoutTable />
 }
