@@ -985,3 +985,86 @@ it('선택과 펼침의 비제어 모드는 reset으로 초기값을 복원하�
   expect(holder.current?.rowSelection).toEqual({ c1: true })
   expect(holder.current?.expanded).toEqual({ c1: true })
 })
+
+it('페이지 이동은 필터 줄어듦을 보정하고 상세 펼침, 다른 페이지 선택 개수를 분리하며 reset으로 복원한다', async () => {
+  const holder: { current: DataTableResult<CharacterRow> | null } = { current: null }
+
+  function PaginatedHarness() {
+    const table = useDataTable<CharacterRow>({
+      data: MULTI_SORT_ROWS,
+      getRowId: (row) => row.id,
+      enableRowSelection: true,
+      enableExpanding: true,
+      defaultPagination: { pageIndex: 0, pageSize: 3 },
+      columns: [
+        {
+          id: 'name',
+          header: <th scope="col">캐릭터</th>,
+          cell: (row) => <th scope="row">{row.name}</th>
+        },
+        {
+          id: 'role',
+          filterValue: (row) => row.role,
+          header: <th scope="col">역할</th>,
+          cell: (row) => <td>{row.role}</td>
+        }
+      ]
+    })
+    holder.current = table
+
+    return (
+      <DataTable
+        table={table}
+        renderDetail={(row) => <div data-detail-id={row.id}>{row.original.name} 상세</div>}
+      />
+    )
+  }
+
+  await render(<PaginatedHarness />)
+  expect(holder.current?.pageCount).toBe(3)
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['c1', 'c2', 'c3'])
+
+  await act(async () => {
+    holder.current?.toggleRowSelected('c1', true)
+    holder.current?.toggleRowExpanded('c1', true)
+  })
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['c1', 'c2', 'c3'])
+  expect(container.querySelector('[data-detail-id="c1"]')?.textContent).toBe('캐릭터1 상세')
+
+  await act(async () => holder.current?.setPageIndex(2))
+  expect(holder.current?.pagination.pageIndex).toBe(2)
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['c7'])
+  expect(holder.current?.selectedRows).toEqual([])
+  expect(holder.current?.hiddenSelectedCount).toBe(0)
+  expect(holder.current?.otherPageSelectedCount).toBe(1)
+  expect(holder.current?.isAllPageRowsSelected).toBe(false)
+  expect(holder.current?.isSomePageRowsSelected).toBe(false)
+
+  await act(async () => holder.current?.toggleAllPageRowsSelected(true))
+  expect(holder.current?.selectedRows.map((row) => row.id)).toEqual(['c7'])
+  expect(holder.current?.isAllPageRowsSelected).toBe(true)
+  expect(holder.current?.otherPageSelectedCount).toBe(1)
+
+  await act(async () => holder.current?.toggleAllPageRowsSelected(false))
+  expect(holder.current?.selectedRows).toEqual([])
+  expect(holder.current?.otherPageSelectedCount).toBe(1)
+
+  await act(async () => holder.current?.setColumnFilter('role', '버퍼'))
+  expect(holder.current?.pageCount).toBe(1)
+  expect(holder.current?.pagination.pageIndex).toBe(0)
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['c2', 'c6'])
+  expect(holder.current?.hiddenSelectedCount).toBe(1)
+  expect(holder.current?.otherPageSelectedCount).toBe(0)
+
+  await act(async () => holder.current?.setPageSize(1))
+  expect(holder.current?.pageCount).toBe(2)
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['c2'])
+
+  await act(async () => holder.current?.setPageIndex(99))
+  expect(holder.current?.pagination.pageIndex).toBe(1)
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['c6'])
+
+  await act(async () => holder.current?.reset())
+  expect(holder.current?.pagination).toEqual({ pageIndex: 0, pageSize: 3 })
+  expect(holder.current?.rows.map((row) => row.id)).toEqual(['c1', 'c2', 'c3'])
+})
