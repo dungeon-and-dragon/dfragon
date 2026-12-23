@@ -5,13 +5,27 @@ import {
   IconButton,
   PinIcon,
   type TableColumnState,
+  type TableSort,
   useDataTable
 } from '@dfragon/ui'
-import type { CSSProperties, ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import { SortableHeading } from '#shared/ui/SortableHeading'
+import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import { characterKey } from './api/owned-management'
+import {
+  EMPTY_ROSTER_FILTER,
+  type RosterFilterState,
+  matchesRosterClearStatus,
+  matchesRosterJob,
+  matchesRosterMinFame,
+  matchesRosterRole,
+  matchesRosterSearch,
+  parseRosterClearStatus,
+  toRosterColumnFilters
+} from './roster-filter'
+import { RosterFilterBar } from './RosterFilterBar'
 
 export type AdventureRosterRow = Pick<
   WeeklyCharacter,
@@ -40,18 +54,31 @@ export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[52px
 export function AdventureRosterTable({
   rows,
   columns,
+  columnsByAdventure,
   onToggleVisibility,
   showAdventure = false,
   disabled = false,
-  portrait
+  portrait,
+  filter,
+  sorting,
+  onSortingChange
 }: {
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
+  columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   onToggleVisibility: (character: AdventureRosterRow) => void
   showAdventure?: boolean
   disabled?: boolean
   portrait?: (row: AdventureRosterRow) => ReactNode
+  filter?: RosterFilterState
+  sorting?: readonly TableSort[]
+  onSortingChange?: (sorting: TableSort[]) => void
 }): React.JSX.Element {
+  const [localFilter, setLocalFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
+  const activeFilter = filter ?? localFilter
+  const showToolbar = filter === undefined
+  const showSortReset = !showToolbar && onSortingChange === undefined
+
   function getRowId(row: AdventureRosterRow): string {
     return `${row.adventureId}/${characterKey(row)}`
   }
@@ -68,6 +95,12 @@ export function AdventureRosterTable({
     getRowId,
     multiSort: true,
     defaultSorting: [],
+    sorting,
+    onSortingChange,
+    globalFilter: activeFilter.search,
+    globalFilterFn: (row, query) => matchesRosterSearch(row.characterName, query),
+    columnFilters: toRosterColumnFilters(activeFilter),
+    columnVisibility: { job: false, role: false, clears: false },
     defaultColumnPinning: { left: ['character'] },
     columns: [
       {
@@ -115,6 +148,8 @@ export function AdventureRosterTable({
         enablePinning: false,
         col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
         sortValue: (row) => row.fame,
+        filterFn: (row, value) =>
+          matchesRosterMinFame(row.fame, typeof value === 'number' ? value : null),
         header: (column) => (
           <RosterSortHeading
             column={column}
@@ -194,6 +229,37 @@ export function AdventureRosterTable({
             </td>
           )
         }
+      },
+      {
+        id: 'job',
+        enablePinning: false,
+        enableSorting: false,
+        filterFn: (row, value) => {
+          const job = String(value ?? '')
+
+          return matchesRosterJob(row.jobName, job)
+        }
+      },
+      {
+        id: 'role',
+        enablePinning: false,
+        enableSorting: false,
+        filterFn: (row, value) => {
+          const role = String(value ?? '')
+
+          return matchesRosterRole(row.role, role)
+        }
+      },
+      {
+        id: 'clears',
+        enablePinning: false,
+        enableSorting: false,
+        filterFn: (row, value) => {
+          const status = parseRosterClearStatus(value)
+          const rowColumns = columnsByAdventure?.get(row.adventureId) ?? columns
+
+          return matchesRosterClearStatus(row, rowColumns, status)
+        }
       }
     ]
   })
@@ -202,9 +268,26 @@ export function AdventureRosterTable({
     table.clearSorting()
   }
 
+  function handleReset(): void {
+    setLocalFilter(EMPTY_ROSTER_FILTER)
+    table.reset()
+  }
+
   return (
     <>
-      {table.sorting.length > 0 && (
+      {showToolbar && (
+        <RosterFilterBar
+          rows={rows}
+          filter={activeFilter}
+          onChange={setLocalFilter}
+          totalCount={table.totalRowCount}
+          filteredCount={table.filteredRowCount}
+          hasSorting={table.sorting.length > 0}
+          onClearSorting={handleClearSorting}
+          onReset={handleReset}
+        />
+      )}
+      {showSortReset && table.sorting.length > 0 && (
         <div className="flex items-center justify-end border-b border-line px-4 py-1 md:px-3">
           <Button size="sm" variant="ghost" onClick={handleClearSorting}>
             정렬 해제
@@ -215,7 +298,15 @@ export function AdventureRosterTable({
         className="table-scroll @container/adventure @max-[980px]/adventure:[&>table]:min-w-(--roster-min-width)"
         style={tableStyle}
       >
-        <DataTable table={table} fixed />
+        <DataTable
+          table={table}
+          fixed
+          empty={
+            <div className="sticky left-0 w-[min(100cqi,100%)] whitespace-normal">
+              <StateMessage kind="empty">조건에 맞는 캐릭터가 없습니다.</StateMessage>
+            </div>
+          }
+        />
       </div>
     </>
   )

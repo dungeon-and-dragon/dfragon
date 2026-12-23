@@ -1,4 +1,4 @@
-import { Button, ChevronDownIcon, ChipGroup, PlusIcon, Tabs } from '@dfragon/ui'
+import { Button, ChevronDownIcon, ChipGroup, PlusIcon, Tabs, type TableSort } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { type OwnedAdventure, MAX_OWNED_ADVENTURES, accountErrorMessage } from '#entities/account'
@@ -7,7 +7,8 @@ import { StateMessage } from '#shared/ui/StateMessage'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
-  type AdventureRosterRow
+  type AdventureRosterRow,
+  type RosterColumn
 } from './AdventureRosterTable'
 import { GroupStatus } from './OwnedGroupStatus'
 import { OwnedAdventureQueries } from './OwnedAdventureQueries'
@@ -24,7 +25,14 @@ import {
   loadOwnedPreferences,
   saveOwnedPreferences
 } from './owned-preferences'
-import { ADVENTURE_COLORS, orderedRosterRows, rosterColumns } from './owned-roster'
+import { ADVENTURE_COLORS, orderedRosterRows, rosterColumns, rosterRows } from './owned-roster'
+import {
+  EMPTY_ROSTER_FILTER,
+  type RosterFilterState,
+  hasActiveRosterFilters,
+  matchesRosterFilter
+} from './roster-filter'
+import { RosterFilterBar } from './RosterFilterBar'
 
 export type ManagementPanel = 'settings'
 export type ManagementSelection = { adventureId: string; panel?: ManagementPanel }
@@ -128,7 +136,6 @@ function ManagementView({
   const groups = useManagedGroups(accountId, active !== undefined ? [active] : adventures)
   const solo = active !== undefined ? groups[0] : undefined
   const activeId = active?.adventureId ?? 'all'
-  const mode = active === undefined && prefs.view === 'grouped' ? 'grouped' : 'combined'
 
   function pick(adventureId: string): void {
     onNavigate({ adventureId })
@@ -187,50 +194,127 @@ function ManagementView({
         />
       )}
       {solo === undefined && (
-        <>
-          <section className="site-panel">
-            <div className="section-title">
-              <h2>{mode === 'grouped' ? '모험단별 그룹' : '전체 캐릭터'}</h2>
-              <div className="section-title-actions">
-                <SegmentedChips>
-                  <ChipGroup
-                    aria-label="전체 보기 방식"
-                    items={VIEW_CHOICES}
-                    value={prefs.view}
-                    onValueChange={onChangeView}
-                  />
-                </SegmentedChips>
-              </div>
-            </div>
-            {mode === 'combined' && (
-              <>
-                {groups.map((group) => (
-                  <GroupStatus key={group.adventure.adventureId} group={group} />
-                ))}
-                <Roster
-                  key={accountId}
-                  groupList={groups}
-                  onToggle={toggleRow}
-                  showAdventure
-                  disabled={actions.pending}
-                />
-              </>
-            )}
-          </section>
-          {mode === 'grouped' &&
-            groups.map((group, index) => (
-              <GroupCard
-                key={`${accountId}:${group.adventure.adventureId}`}
-                group={group}
-                defaultOpen={index === 0}
-                onToggle={toggleRow}
-                onNavigate={onNavigate}
-                disabled={actions.pending}
-              />
-            ))}
-        </>
+        <AllAdventuresView
+          key={accountId}
+          accountId={accountId}
+          groups={groups}
+          view={prefs.view}
+          onChangeView={onChangeView}
+          onToggle={toggleRow}
+          onNavigate={onNavigate}
+          disabled={actions.pending}
+        />
       )}
     </div>
+  )
+}
+
+function AllAdventuresView({
+  accountId,
+  groups,
+  view,
+  onChangeView,
+  onToggle,
+  onNavigate,
+  disabled
+}: {
+  accountId: string
+  groups: readonly AdventureGroup[]
+  view: OwnedPreferences['view']
+  onChangeView: (view: OwnedPreferences['view']) => void
+  onToggle: (row: AdventureRosterRow) => void
+  onNavigate: (selection: ManagementSelection) => void
+  disabled: boolean
+}): React.JSX.Element {
+  const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
+  const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
+  const [resetVersion, setResetVersion] = useState(0)
+  const allRows = orderedRosterRows(groups)
+  const columnsByAdventure = new Map<string, readonly RosterColumn[]>(
+    groups.map((group) => [group.adventure.adventureId, rosterColumns([group])])
+  )
+  const filteredCount = groups.reduce((count, group) => {
+    const groupColumns = columnsByAdventure.get(group.adventure.adventureId) ?? []
+    const matched = rosterRows(group).filter((row) =>
+      matchesRosterFilter(row, groupColumns, filter)
+    ).length
+
+    return count + matched
+  }, 0)
+  const hasSorting = view === 'combined' && combinedSorting.length > 0
+  const showFilterBar = allRows.length > 0 || hasActiveRosterFilters(filter)
+
+  function handleClearSorting(): void {
+    setCombinedSorting([])
+  }
+
+  function handleReset(): void {
+    setFilter(EMPTY_ROSTER_FILTER)
+    setCombinedSorting([])
+    setResetVersion((current) => current + 1)
+  }
+
+  return (
+    <>
+      <section className="site-panel">
+        <div className="section-title">
+          <h2>{view === 'grouped' ? '모험단별 그룹' : '전체 캐릭터'}</h2>
+          <div className="section-title-actions">
+            <SegmentedChips>
+              <ChipGroup
+                aria-label="전체 보기 방식"
+                items={VIEW_CHOICES}
+                value={view}
+                onValueChange={onChangeView}
+              />
+            </SegmentedChips>
+          </div>
+        </div>
+        {showFilterBar && (
+          <RosterFilterBar
+            rows={allRows}
+            filter={filter}
+            onChange={setFilter}
+            totalCount={allRows.length}
+            filteredCount={filteredCount}
+            hasSorting={hasSorting}
+            onClearSorting={handleClearSorting}
+            onReset={handleReset}
+          />
+        )}
+        {view === 'combined' && (
+          <>
+            {groups.map((group) => (
+              <GroupStatus key={group.adventure.adventureId} group={group} />
+            ))}
+            <Roster
+              key={`${accountId}:${resetVersion}`}
+              groupList={groups}
+              columnsByAdventure={columnsByAdventure}
+              onToggle={onToggle}
+              showAdventure
+              disabled={disabled}
+              filter={filter}
+              sorting={combinedSorting}
+              onSortingChange={setCombinedSorting}
+            />
+          </>
+        )}
+      </section>
+      {view === 'grouped' &&
+        groups.map((group, index) => (
+          <GroupCard
+            key={`${accountId}:${group.adventure.adventureId}`}
+            rosterKey={`${accountId}:${group.adventure.adventureId}:${resetVersion}`}
+            group={group}
+            defaultOpen={index === 0}
+            filter={filter}
+            onToggle={onToggle}
+            onNavigate={onNavigate}
+            disabled={disabled}
+          />
+        ))}
+    </>
   )
 }
 
@@ -241,12 +325,20 @@ type RosterActions = {
 
 function Roster({
   groupList,
+  columnsByAdventure,
   onToggle,
   showAdventure,
-  disabled
+  disabled,
+  filter,
+  sorting,
+  onSortingChange
 }: RosterActions & {
   groupList: readonly AdventureGroup[]
+  columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   showAdventure?: boolean
+  filter?: RosterFilterState
+  sorting?: readonly TableSort[]
+  onSortingChange?: (sorting: TableSort[]) => void
 }): React.JSX.Element | null {
   const rows = orderedRosterRows(groupList)
   if (rows.length === 0) {
@@ -257,24 +349,38 @@ function Roster({
     <AdventureRosterTable
       rows={rows}
       columns={rosterColumns(groupList)}
+      columnsByAdventure={columnsByAdventure}
       showAdventure={showAdventure}
       onToggleVisibility={onToggle}
       disabled={disabled}
+      filter={filter}
+      sorting={sorting}
+      onSortingChange={onSortingChange}
     />
   )
 }
 
 function GroupCard({
+  rosterKey,
   group,
   defaultOpen,
+  filter,
   onNavigate,
   ...rosterActions
 }: RosterActions & {
+  rosterKey: string
   group: AdventureGroup
   defaultOpen: boolean
+  filter: RosterFilterState
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
   const { adventure } = group
+  const groupRows = rosterRows(group)
+  const groupColumns = rosterColumns([group])
+  const showCount = hasActiveRosterFilters(filter) && groupRows.length > 0
+  const matchedCount = showCount
+    ? groupRows.filter((row) => matchesRosterFilter(row, groupColumns, filter)).length
+    : groupRows.length
 
   function openManage(): void {
     onNavigate({ adventureId: adventure.adventureId })
@@ -293,9 +399,14 @@ function GroupCard({
               name={adventure.alias ?? adventure.adventureName}
               color={ADVENTURE_COLORS[adventure.color].style}
             />
+            {showCount && (
+              <span className="num text-xs text-fg-subtle">
+                {matchedCount} / {groupRows.length}명
+              </span>
+            )}
           </summary>
           <GroupStatus group={group} />
-          <Roster groupList={[group]} {...rosterActions} />
+          <Roster key={rosterKey} groupList={[group]} filter={filter} {...rosterActions} />
         </details>
         <div className="absolute end-3 top-2">
           <Button size="sm" variant="ghost" onClick={openManage}>
