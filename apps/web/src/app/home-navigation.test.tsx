@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { RouterProvider } from '@tanstack/react-router'
+import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import type { BlogPost } from '#entities/blog'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { getRouter } from './router'
@@ -47,7 +49,10 @@ vi.mock('#pages/home', async (importOriginal) => {
 it('홈에서 블로그 탭의 글을 열고 뒤로 가면 같은 탭과 글 목록을 보여 준다', async () => {
   window.history.replaceState(null, '', '/')
   vi.stubGlobal('scrollTo', vi.fn())
-  server.use(todayGradeHandlers.grade(85))
+  server.use(
+    todayGradeHandlers.grade(85),
+    http.get(`${API_BASE_URL}/auth/session`, () => HttpResponse.json({ account: null }))
+  )
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
