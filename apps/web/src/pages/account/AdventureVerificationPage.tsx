@@ -6,13 +6,14 @@ import {
   TextFieldLabel,
   WarningIcon
 } from '@dfragon/ui'
-import { Link } from '@tanstack/react-router'
+import { Link, useSearch } from '@tanstack/react-router'
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
 import { MAX_OWNED_ADVENTURES, useAccountSession, useOwnedAdventures } from '#entities/account'
 import { ServerBadge } from '#entities/character'
 import { itemSlotName } from '#entities/ranking'
 import { AccountGate } from '#features/discord-login'
 import { CharacterMetric } from '#widgets/character-table'
+import { StateMessage } from '#shared/ui/StateMessage'
 import {
   type Challenge,
   type VerificationFailure,
@@ -25,7 +26,19 @@ import {
 const MAX_ATTEMPTS = 10
 
 export function AdventureVerificationPage(): React.JSX.Element {
-  return <AccountGate>{(account) => <AdventureVerification accountId={account.id} />}</AccountGate>
+  const adventureId = useSearch({ strict: false, select: (search) => search.adventureId })
+
+  return (
+    <AccountGate>
+      {(account) => (
+        <AdventureVerification
+          key={adventureId ?? 'new'}
+          accountId={account.id}
+          adventureId={adventureId}
+        />
+      )}
+    </AccountGate>
+  )
 }
 
 function secondsUntil(at: number, now: number): number {
@@ -38,7 +51,13 @@ function countdown(seconds: number): string {
     .padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`
 }
 
-export function AdventureVerification({ accountId }: { accountId: string }): React.JSX.Element {
+export function AdventureVerification({
+  accountId,
+  adventureId
+}: {
+  accountId: string
+  adventureId?: string
+}): React.JSX.Element {
   const { handleError } = useAccountSession()
   const owned = useOwnedAdventures(accountId)
   const [adventureName, setAdventureName] = useState('')
@@ -59,7 +78,15 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
   const expired = challenge !== null && remainingSeconds === 0
   const exhausted = remainingAttempts === 0 || failure?.code === 'VERIFICATION_ATTEMPTS_EXHAUSTED'
   const confirmationError = confirmationFailure(expired, exhausted, failure)
-  const atLimit = owned.status === 'ready' && owned.adventures.length >= MAX_OWNED_ADVENTURES
+  const target =
+    owned.status === 'ready'
+      ? owned.adventures.find((adventure) => adventure.adventureId === adventureId)
+      : undefined
+  const reverify = adventureId !== undefined
+  const atLimit =
+    !reverify && owned.status === 'ready' && owned.adventures.length >= MAX_OWNED_ADVENTURES
+  const name = target?.adventureName ?? adventureName.trim()
+  const canIssue = !atLimit && name !== '' && (!reverify || target !== undefined)
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -95,7 +122,7 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
     if (
       request.current !== null ||
       actionTime < Math.max(retryAt, serverAttemptAt) ||
-      (challenge === null && (atLimit || adventureName.trim() === '')) ||
+      (challenge === null && !canIssue) ||
       (challenge !== null &&
         (actionTime >= expiresAt || unavailable || exhausted || characterName.trim() === ''))
     ) {
@@ -108,7 +135,9 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
     setFailure(null)
     try {
       if (challenge === null) {
-        const issued = await issueVerification(accountId, adventureName.trim(), controller.signal)
+        const selection =
+          target !== undefined ? { adventureId: target.adventureId } : { adventureName: name }
+        const issued = await issueVerification(accountId, selection, controller.signal)
         setChallenge(issued.challenge)
       } else {
         const result = await confirmVerification(
@@ -137,6 +166,18 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
     }
   }
 
+  if (reverify && owned.status !== 'ready') {
+    if (owned.status === 'error') {
+      return <StateMessage kind="error">{owned.message}</StateMessage>
+    }
+
+    return <StateMessage kind="pending">연동한 모험단 확인 중</StateMessage>
+  }
+
+  if (reverify && target === undefined) {
+    return <StateMessage kind="error">관리 권한이 있는 모험단을 찾지 못했습니다.</StateMessage>
+  }
+
   if (verified !== null) {
     return (
       <div className="site-panels">
@@ -163,7 +204,7 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
     <div className="site-panels">
       <section className="site-panel mx-auto w-full max-w-[520px]">
         <div className="section-title">
-          <h1>{challenge === null ? '모험단 연동' : '모험단 인증'}</h1>
+          <h1>{challenge !== null || reverify ? '모험단 인증' : '모험단 연동'}</h1>
           {challenge === null && owned.status === 'ready' && (
             <span className="section-title-count ml-auto">
               {owned.adventures.length} / {MAX_OWNED_ADVENTURES}
@@ -188,7 +229,7 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
           {challenge !== null ? (
             <>
               <div className="flex items-center justify-between gap-3">
-                <strong className="text-base text-fg">{adventureName.trim()}</strong>
+                <strong className="text-base text-fg">{name}</strong>
                 <span className="badge bg-inset text-fg-muted">캐릭터명 비공개</span>
               </div>
               <ChallengeDetails challenge={challenge} />
@@ -237,17 +278,21 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
           ) : (
             <>
               <div className="flex flex-col gap-3">
-                <TextField>
-                  <TextFieldLabel>모험단명</TextFieldLabel>
-                  <TextFieldInput
-                    value={adventureName}
-                    onChange={changeAdventureName}
-                    maxLength={40}
-                    placeholder="모험단명 입력"
-                    disabled={pending || atLimit}
-                    autoComplete="off"
-                  />
-                </TextField>
+                {reverify ? (
+                  <strong className="text-base text-fg">{name}</strong>
+                ) : (
+                  <TextField>
+                    <TextFieldLabel>모험단명</TextFieldLabel>
+                    <TextFieldInput
+                      value={adventureName}
+                      onChange={changeAdventureName}
+                      maxLength={40}
+                      placeholder="모험단명 입력"
+                      disabled={pending || atLimit}
+                      autoComplete="off"
+                    />
+                  </TextField>
+                )}
                 {atLimit && (
                   <VerificationNotice message="한 계정에 모험단을 최대 10개까지 연동할 수 있습니다." />
                 )}
@@ -260,7 +305,7 @@ export function AdventureVerification({ accountId }: { accountId: string }): Rea
                     type="submit"
                     variant="primary"
                     loading={pending}
-                    disabled={pending || atLimit || retrySeconds > 0 || adventureName.trim() === ''}
+                    disabled={pending || retrySeconds > 0 || !canIssue}
                   >
                     인증 시작
                   </Button>

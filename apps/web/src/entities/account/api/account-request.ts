@@ -25,11 +25,11 @@ type AccountRequestOptions = {
   signal?: AbortSignal
 }
 
-export async function accountRequest<T>(
+export async function accountRequest<Schema extends z.ZodType>(
   path: string,
-  schema: z.ZodType<T>,
+  schema: Schema,
   { accountId, json, signal }: AccountRequestOptions = {}
-): Promise<T> {
+): Promise<z.infer<Schema>> {
   const request = accountHttp(`${window.location.origin}${BROWSER_API_PATH}${path}`, {
     method: json === undefined ? 'get' : 'post',
     headers: {

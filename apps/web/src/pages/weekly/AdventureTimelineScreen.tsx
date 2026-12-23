@@ -241,7 +241,7 @@ export function AdventureTimelineScreen({
   adventureName: string
   search: TimelineSearch
   onSearchChange: (search: TimelineSearch) => void
-  onAdventureOpen: (adventureName: string) => void
+  onAdventureOpen?: (adventureName: string) => void
 }): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 

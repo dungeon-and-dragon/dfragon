@@ -44,7 +44,7 @@ export function WeeklyScreen({
   adventureName: string
   season: number | undefined
   onSeasonChange: (season: number) => void
-  onAdventureOpen: (adventureName: string) => void
+  onAdventureOpen?: (adventureName: string) => void
 }): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 

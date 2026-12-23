@@ -1,8 +1,9 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
+import { Button, RefreshIcon } from '@dfragon/ui'
 import { AdventureNameForm } from '#features/adventure-search'
-import { requestAdventureJson } from './api/adventure-request'
+import { useAdventureRequest } from './api/adventure-access'
 
 const REFRESH_COOLDOWN_MS = 5 * 60_000
 const REFRESH_POLL_MS = 3000
@@ -20,8 +21,9 @@ export function AdventureTabsForm({
   onAdventureOpen
 }: {
   adventureName: string
-  onAdventureOpen: (adventureName: string) => void
+  onAdventureOpen?: (adventureName: string) => void
 }): React.JSX.Element {
+  const requestAdventureJson = useAdventureRequest()
   const queryClient = useQueryClient()
   const stateKey = ['adventure', adventureName, 'refresh-state'] as const
   const { data: progress } = useQuery<RefreshState>({
@@ -121,6 +123,22 @@ export function AdventureTabsForm({
 
   const label = progress.phase === 'status-failed' ? '상태 다시 확인' : '갱신'
   const refreshLabel = progress.phase === 'request-failed' ? '갱신 다시 시도' : label
+
+  if (onAdventureOpen === undefined) {
+    return (
+      <div className="px-3 py-1">
+        <Button
+          size="sm"
+          loading={submitting || watching}
+          disabled={submitting || watching || (progress.phase === 'done' && coolingDown)}
+          onClick={handleRefresh}
+        >
+          <RefreshIcon aria-hidden="true" className="size-icon-sm" />
+          {refreshLabel}
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <AdventureNameForm
