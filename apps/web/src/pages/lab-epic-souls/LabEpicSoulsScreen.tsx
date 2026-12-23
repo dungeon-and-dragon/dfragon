@@ -9,27 +9,30 @@ import { EpicSoulTable } from './ui/EpicSoulTable'
 const SKELETON_ROWS = 3
 
 export function LabEpicSoulsScreen({
-  initialAdventureName = null,
-  onAdventureOpen
+  initialAdventureName = null
 }: {
   initialAdventureName?: string | null
-  onAdventureOpen?: (adventureName: string) => void
 }): React.JSX.Element {
   const cache = useQueryClient()
   const [adventureName, setAdventureName] = useState(initialAdventureName)
   const result = useAdventureCharacters(adventureName)
   const characters = result?.status === 'success' ? result.value.characters : []
-  const { recoveries, refreshDisabled, refreshing, refreshFailed, refreshResults, refetchResults } =
-    useEpicSoulRecoveries(adventureName, characters)
+  const {
+    recoveries,
+    refreshDisabled,
+    refreshing,
+    refreshFailed,
+    refreshResults,
+    invalidateResults
+  } = useEpicSoulRecoveries(adventureName, characters)
 
   function openAdventure(next: string): void {
     if (next === adventureName) {
+      invalidateResults()
       cache.invalidateQueries({ queryKey: ['adventure', next, 'characters'] })
-      refetchResults()
     }
 
     setAdventureName(next)
-    onAdventureOpen?.(next)
   }
 
   return (

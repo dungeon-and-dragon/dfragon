@@ -8,6 +8,7 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { TestRouter } from '#testing/test-support/test-router'
 import { storyAdventureEquipment, storyAdventureTimeline } from './api/adventure.fixture'
 import {
@@ -19,7 +20,7 @@ import {
 } from './api/adventure.handlers'
 import { AdventureEquipmentScreen } from './AdventureEquipmentScreen'
 import { AdventureTimelineScreen } from './AdventureTimelineScreen'
-import { AdventureEntryScreen, WeeklyScreen } from './WeeklyScreen'
+import { WeeklyScreen } from './WeeklyScreen'
 
 let container: HTMLDivElement
 let root: Root
@@ -141,7 +142,9 @@ function render(screen: React.JSX.Element): Promise<void> {
   return act(async () =>
     root.render(
       <TestQueryClient>
-        <TestRouter>{screen}</TestRouter>
+        <TestOwnedAdventure>
+          <TestRouter>{screen}</TestRouter>
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -150,22 +153,14 @@ function render(screen: React.JSX.Element): Promise<void> {
 function renderWeekly(
   adventureName: string,
   weeklyReplies: readonly Reply[],
-  {
-    activityReplies = [pending],
-    onAdventureOpen = vi.fn()
-  }: { activityReplies?: readonly Reply[]; onAdventureOpen?: (adventureName: string) => void } = {}
+  { activityReplies = [pending] }: { activityReplies?: readonly Reply[] } = {}
 ): Promise<void> {
   server.use(oathCatalogHandlers.notUploaded)
   serve(ADVENTURE_WEEKLY_URL, weeklyReplies)
   serve(ADVENTURE_ACTIVITY_URL, activityReplies)
 
   return render(
-    <WeeklyScreen
-      adventureName={adventureName}
-      season={undefined}
-      onSeasonChange={vi.fn()}
-      onAdventureOpen={onAdventureOpen}
-    />
+    <WeeklyScreen adventureName={adventureName} season={undefined} onSeasonChange={vi.fn()} />
   )
 }
 
@@ -204,43 +199,6 @@ function button(name: string): HTMLButtonElement | undefined {
     (item) => item.textContent === name || item.getAttribute('aria-label') === name
   )
 }
-
-async function submitName(name: string): Promise<void> {
-  const form = container.querySelector<HTMLFormElement>('form')!
-  const input = form.querySelector<HTMLInputElement>('input[aria-label="모험단"]')!
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, name)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  await act(async () => form.requestSubmit())
-}
-
-it('모험단 이름 입력 화면은 제목 한 줄과 빈 입력, 보기 버튼만 두고 조회하지 않는다', async () => {
-  await render(<AdventureEntryScreen onAdventureOpen={vi.fn()} />)
-
-  expect(container.querySelector('h1')?.textContent).toBe('모험단')
-  expect(container.querySelector<HTMLInputElement>('input[aria-label="모험단"]')?.value).toBe('')
-  expect(container.querySelector('nav[aria-label="시즌"]')).toBeNull()
-  expect(container.querySelector('section')).toBeNull()
-  expect(container.querySelector('p')).toBeNull()
-  expect(button('보기')).toBeDefined()
-  expect(button('갱신')).toBeUndefined()
-  expect(requested).toEqual([])
-})
-
-it('모험단 화면의 입력은 지금 모험단 이름으로 시작하고, 보기를 누르면 앞뒤 공백을 뺀 이름을 열며 빈 이름은 열지 않는다', async () => {
-  const onAdventureOpen = vi.fn()
-  await renderWeekly('합성 모험단', [respondWeekly(weekly)], { onAdventureOpen })
-  expect(container.querySelector<HTMLInputElement>('input[aria-label="모험단"]')?.value).toBe(
-    '합성 모험단'
-  )
-
-  await submitName('  ')
-  expect(onAdventureOpen).not.toHaveBeenCalled()
-  await submitName(' 다른 모험단 ')
-
-  expect(onAdventureOpen.mock.calls).toEqual([['다른 모험단']])
-})
 
 it('표 위에 제목 없이 한 줄 헤더에 세트 열과 줄인 레이드 이름의 클리어 열을 응답 순서로 두고, 응답 순서의 캐릭터마다 세트, 점수와 클리어한 칸의 체크를 두며 값이 없으면 -다', async () => {
   await renderWeekly('합성 모험단', [respondWeekly(weekly)])
@@ -400,12 +358,12 @@ it('갱신을 누르면 다시 받는 동안 받아 둔 표와 받는 중 버튼
   refreshedActivity.resolve(failure())
   await vi.waitFor(() => expect(button('갱신')?.disabled).toBe(true))
   expect(requested.toSorted()).toEqual([
-    'GET /adventures/합성 모험단/activity',
-    'GET /adventures/합성 모험단/activity',
-    'GET /adventures/합성 모험단/refresh',
-    'GET /adventures/합성 모험단/weekly',
-    'GET /adventures/합성 모험단/weekly',
-    'POST /adventures/합성 모험단/refresh'
+    'GET /account/adventures/31/activity',
+    'GET /account/adventures/31/activity',
+    'GET /account/adventures/31/refresh',
+    'GET /account/adventures/31/weekly',
+    'GET /account/adventures/31/weekly',
+    'POST /account/adventures/31/refresh'
   ])
 })
 
@@ -429,9 +387,9 @@ it('갱신이 실패하면 오류 문구 없이 받아 둔 표를 둔다', async
   expect(container.querySelector('section [role="alert"]')).toBeNull()
 })
 
-const REFRESH_POST = 'POST /adventures/합성 모험단/refresh'
-const REFRESH_GET = 'GET /adventures/합성 모험단/refresh'
-const WEEKLY_GET = 'GET /adventures/합성 모험단/weekly'
+const REFRESH_POST = 'POST /account/adventures/31/refresh'
+const REFRESH_GET = 'GET /account/adventures/31/refresh'
+const WEEKLY_GET = 'GET /account/adventures/31/weekly'
 
 it('갱신 요청을 보내지 못하면 기다리지 않고 다시 시도할 수 있다', async () => {
   server.use(
@@ -489,18 +447,13 @@ it('갱신 진행 상태가 남아 있는 동안 받아 둔 표를 보이고 화
     expect(requested.filter((request) => request === WEEKLY_GET)).toHaveLength(1)
     expect(characterLinks()).toBe(1)
 
-    await render(<AdventureEntryScreen onAdventureOpen={vi.fn()} />)
+    await render(<div />)
     await act(async () => vi.advanceTimersByTimeAsync(12_000))
     expect(requested.filter((request) => request === REFRESH_GET)).toHaveLength(2)
 
     pending = false
     await render(
-      <WeeklyScreen
-        adventureName="합성 모험단"
-        season={undefined}
-        onAdventureOpen={vi.fn()}
-        onSeasonChange={vi.fn()}
-      />
+      <WeeklyScreen adventureName="합성 모험단" season={undefined} onSeasonChange={vi.fn()} />
     )
     await vi.waitFor(() => expect(characterLinks()).toBe(2))
     expect(requested.filter((request) => request === REFRESH_POST)).toHaveLength(1)
@@ -566,7 +519,6 @@ it('갱신 버튼은 누른 뒤 5분 동안 꺼 두고, 화면을 다시 그려�
         adventureName="합성 모험단"
         season={undefined}
         onSeasonChange={vi.fn()}
-        onAdventureOpen={vi.fn()}
       />
     )
 
@@ -612,13 +564,12 @@ it.each([
     const props = {
       adventureName: '합성 모험단',
       search: {},
-      onSearchChange: vi.fn(),
-      onAdventureOpen: vi.fn()
+      onSearchChange: vi.fn()
     }
     await render(<Screen {...props} />)
-    const get = `GET /adventures/합성 모험단/${path}`
-    const otherGet = `GET /adventures/합성 모험단/${secondTab}`
-    const post = 'POST /adventures/합성 모험단/refresh'
+    const get = `GET /account/adventures/31/${path}`
+    const otherGet = `GET /account/adventures/31/${secondTab}`
+    const post = 'POST /account/adventures/31/refresh'
     await vi.waitFor(() => expect(requested).toEqual([get]))
 
     await act(async () => button('갱신')!.click())
@@ -631,7 +582,7 @@ it.each([
 
     accepted.resolve(HttpResponse.json({ accepted: true }))
     await vi.waitFor(() => expect(button('갱신')?.disabled).toBe(true))
-    const status = 'GET /adventures/합성 모험단/refresh'
+    const status = 'GET /account/adventures/31/refresh'
     expect(requested).toEqual([get, post, otherGet, status, otherGet])
     await render(<Screen {...props} />)
     await vi.waitFor(() => expect(requested).toEqual([get, post, otherGet, status, otherGet, get]))

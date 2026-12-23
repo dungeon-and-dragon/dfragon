@@ -81,10 +81,17 @@ export function useEpicSoulRecoveries(
     refresh.mutate({ adventureName, targets: characters })
   }
 
-  function refetchResults(): void {
-    for (const { refetch } of results) {
-      refetch()
-    }
+  function invalidateResults(): void {
+    const keys = new Set(
+      characters.map(({ serverId, characterId }) => `${serverId}/${characterId}`)
+    )
+    cache.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === 'character' &&
+        queryKey[3] === 'epic-soul-recovery' &&
+        keys.has(`${queryKey[1]}/${queryKey[2]}`),
+      refetchType: 'none'
+    })
   }
 
   const recoveries = results.map(({ data, isError }): EpicSoulRecoveryResult => {
@@ -103,5 +110,12 @@ export function useEpicSoulRecoveries(
     return { status: 'loading' }
   })
 
-  return { recoveries, refreshDisabled, refreshing, refreshFailed, refreshResults, refetchResults }
+  return {
+    recoveries,
+    refreshDisabled,
+    refreshing,
+    refreshFailed,
+    refreshResults,
+    invalidateResults
+  }
 }

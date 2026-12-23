@@ -17,11 +17,6 @@ import {
 import { ALL_CHARACTER_SERVERS, characterSearchServerOptions } from '#shared/config/server-options'
 import { RecentCharacterList } from './RecentCharacterList'
 
-const ADVENTURE = 'adventure'
-const SCOPE_OPTIONS: Record<CharacterPage, readonly { id: string; label: string }[]> = {
-  detail: [...characterSearchServerOptions, { id: ADVENTURE, label: '모험단' }],
-  simulator: characterSearchServerOptions
-}
 const SEARCH_PATHS = {
   detail: '/search',
   simulator: '/simulator'
@@ -63,7 +58,7 @@ export function CharacterSearchBox({
   initialQuery?: CharacterSearchQuery | undefined
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
-  const scopeOptions = SCOPE_OPTIONS[characterPage]
+  const scopeOptions = characterSearchServerOptions
   const navigate = useNavigate()
   const [scope, setScope] = useState(initialQuery?.serverId ?? ALL_CHARACTER_SERVERS)
   const [name, setName] = useState(initialQuery?.characterName ?? '')
@@ -71,20 +66,9 @@ export function CharacterSearchBox({
   const boxRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
-  const isAdventure = scope === ADVENTURE
-  const fieldName = isAdventure ? '모험단 이름' : '캐릭터 이름'
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     const searchName = name.trim()
-    if (isAdventure) {
-      if (searchName !== '') {
-        await navigate({ to: '/adventures/$adventureName', params: { adventureName: searchName } })
-      }
-
-      return
-    }
-
     if (isSearchableCharacterName(searchName)) {
       await navigate({
         to: SEARCH_PATHS[characterPage],
@@ -133,7 +117,7 @@ export function CharacterSearchBox({
     <form
       ref={boxRef}
       role="search"
-      aria-label={isAdventure ? '모험단 검색' : '캐릭터 검색'}
+      aria-label="캐릭터 검색"
       onSubmit={handleSubmit}
       className={`field-box m-0 box-border shrink-0 px-0 ${sizeClasses.box}`}
     >
@@ -161,9 +145,9 @@ export function CharacterSearchBox({
       <input
         ref={inputRef}
         type="search"
-        aria-label={fieldName}
-        placeholder={fieldName}
-        maxLength={isAdventure ? undefined : MAX_CHARACTER_NAME_LENGTH}
+        aria-label="캐릭터 이름"
+        placeholder="캐릭터 이름"
+        maxLength={MAX_CHARACTER_NAME_LENGTH}
         autoComplete="off"
         spellCheck={false}
         value={name}

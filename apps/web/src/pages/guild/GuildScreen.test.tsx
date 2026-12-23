@@ -8,6 +8,7 @@ import type { StoredCharacter } from '#entities/ranking'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
+import { exposeAdventureLinks } from '#testing/test-support/visible-adventure-links'
 import { GUILD_URL } from './api/guild.handlers'
 import { GuildScreen } from './GuildScreen'
 
@@ -97,6 +98,23 @@ function clickMore(): Promise<void> {
 }
 
 it('제목 상자에 길드 이름과 길드원 수만 두고 열은 순번, 캐릭터, 명성, 점수, 모험단이다', async () => {
+  exposeAdventureLinks()
+  server.use(
+    http.get('*/api/public/adventures/by-character/cain/character-1', () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '모험단1',
+        hasVisibleCharacters: true
+      })
+    ),
+    http.get('*/api/public/adventures/by-character/cain/character-2', () =>
+      HttpResponse.json({
+        adventureId: '32',
+        adventureName: '모험단2',
+        hasVisibleCharacters: false
+      })
+    )
+  )
   await render(guildOf(2))
 
   expect(requestedGuildIds).toEqual(['guild-1'])
@@ -119,9 +137,13 @@ it('제목 상자에 길드 이름과 길드원 수만 두고 열은 순번, 캐
     '1,234,567',
     '모험단1'
   ])
-  expect(
-    container.querySelector('tbody a[href="/adventures/%EB%AA%A8%ED%97%98%EB%8B%A81"]')
-  ).not.toBeNull()
+  await vi.waitFor(() =>
+    expect(container.querySelector('tbody a[href="/adventures/public/31"]')?.textContent).toBe(
+      '모험단1'
+    )
+  )
+  expect(bodyRows()[1]?.textContent).toContain('모험단2')
+  expect(bodyRows()[1]?.querySelector('a[href^="/adventures/"]')).toBeNull()
 })
 
 it('근사값으로 저장한 점수는 점선 밑줄로 보이고 근사 방법을 title로 전한다', async () => {

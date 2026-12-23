@@ -10,6 +10,6 @@ export function useAdventureWeekly(adventureName: string): LoadedResult<Adventur
   const requestAdventureJson = useAdventureRequest()
 
   return useLoadedResult(weeklyKey(adventureName), ({ signal }) =>
-    requestAdventureJson(adventureName, '/weekly', adventureWeeklySchema, { signal })
+    requestAdventureJson('/weekly', adventureWeeklySchema, { signal })
   )
 }

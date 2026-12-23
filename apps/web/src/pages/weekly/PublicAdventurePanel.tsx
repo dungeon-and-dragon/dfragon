@@ -13,7 +13,6 @@ export function PublicAdventurePanel({
     <section className="site-panel">
       <div className="flex items-center gap-2 border-b border-line p-4 min-[900px]:p-3">
         <h1 className="screen-title">{adventure.adventureName}</h1>
-        <span className="section-title-count">{adventure.characters.length}</span>
       </div>
       {adventure.characters.length > 0 ? (
         <div className="table-scroll @container/adventure">

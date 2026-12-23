@@ -18,6 +18,7 @@ import {
   useLookupDraft,
   type SlotCardKey
 } from '#features/capture-search'
+import { AdventureLink } from '#features/adventure-link'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { CandidatePopover } from './CandidatePopover'
 import { LookupProgress } from './LookupProgress'
@@ -352,7 +353,7 @@ function FoundCells({
 }): React.JSX.Element {
   return (
     <>
-      <AdventureCell adventure={character.adventure} editing={editing} />
+      <AdventureCell character={character} editing={editing} />
       <GuildCell guildId={character.guildId} guild={character.guild} />
       <td title={formatJobName(character.job)} className="text-fg-muted">
         {formatJobName(character.job)}
@@ -369,29 +370,24 @@ function FoundCells({
 }
 
 function AdventureCell({
-  adventure,
+  character,
   editing
 }: {
-  adventure: string
+  character: CardCharacter
   editing: boolean
 }): React.JSX.Element {
   if (editing) {
     return <td className="text-fg-subtle">Enter로 조회</td>
   }
 
+  const { adventure, serverId, characterId } = character
+
   return (
     <td title={adventure} className="text-fg-adventure">
-      {adventure === MISSING_VALUE ? (
-        adventure
+      {adventure !== MISSING_VALUE && serverId && characterId ? (
+        <AdventureLink name={adventure} serverId={serverId} characterId={characterId} />
       ) : (
-        <Link
-          to="/adventures/$adventureName"
-          params={{ adventureName: adventure }}
-          draggable={false}
-          className="link"
-        >
-          {adventure}
-        </Link>
+        adventure
       )}
     </td>
   )

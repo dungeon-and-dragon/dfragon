@@ -6,8 +6,7 @@ import {
   adventureActivitySchema,
   adventureActivitySeasonDaysSchema
 } from '#entities/adventure-guild'
-import { useAdventureRequest } from './adventure-access'
-import type { requestAdventureJson } from './adventure-request'
+import { type AdventureRequest, useAdventureRequest } from './adventure-access'
 
 export type AdventureActivityResult =
   | Readonly<{ status: 'loading' }>
@@ -18,29 +17,22 @@ const LOADING = { status: 'loading' } as const
 const BACKFILL_POLL_MS = 3000
 
 async function requestAdventureActivity(
-  request: typeof requestAdventureJson,
-  adventureName: string,
+  request: AdventureRequest,
   season: number | undefined,
   signal: AbortSignal
 ): Promise<AdventureActivity> {
-  return request(adventureName, '/activity', adventureActivitySchema, {
+  return request('/activity', adventureActivitySchema, {
     searchParams: { ...(season !== undefined && { season: String(season) }) },
     signal
   })
 }
 
 async function requestSeasonDays(
-  request: typeof requestAdventureJson,
-  adventureName: string,
+  request: AdventureRequest,
   season: number,
   signal: AbortSignal
 ): Promise<AdventureActivitySeasonDays> {
-  return request(
-    adventureName,
-    `/activity/seasons/${season}/days`,
-    adventureActivitySeasonDaysSchema,
-    { signal }
-  )
+  return request(`/activity/seasons/${season}/days`, adventureActivitySeasonDaysSchema, { signal })
 }
 
 function activityKey(adventureName: string) {
@@ -88,7 +80,7 @@ export function useAdventureActivity(
   const { data, error, isPlaceholderData } = useQuery({
     queryKey: seasonActivityKey(adventureName, season),
     queryFn: async ({ signal }) => {
-      const activity = await requestAdventureActivity(request, adventureName, season, signal)
+      const activity = await requestAdventureActivity(request, season, signal)
       signal.throwIfAborted()
       const currentQuery = queryClient.getQueryCache().find({
         queryKey: seasonActivityKey(adventureName, season),
@@ -155,7 +147,7 @@ export function useAdventureActivitySeasonDays(
   const request = useAdventureRequest()
   const { data, error } = useQuery({
     queryKey: seasonDaysKey(adventureName, season),
-    queryFn: ({ signal }) => requestSeasonDays(request, adventureName, season, signal)
+    queryFn: ({ signal }) => requestSeasonDays(request, season, signal)
   })
   if (data !== undefined) {
     return { status: 'success', value: data.days }

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { STORY_ADVENTURE_NAME } from './api/adventure.fixture'
@@ -8,7 +9,7 @@ import { AdventureEquipmentScreen } from './AdventureEquipmentScreen'
 import { AdventureTimelineScreen } from './AdventureTimelineScreen'
 import type { EquipmentSearch } from './equipment-search'
 import type { TimelineSearch } from './timeline-search'
-import { AdventureEntryScreen, WeeklyScreen } from './WeeklyScreen'
+import { WeeklyScreen } from './WeeklyScreen'
 
 const meta = {
   title: 'Screens/모험단',
@@ -19,20 +20,19 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-function ignoreOpen(): void {}
-
 function Screen({ initialSeason }: { initialSeason?: number }): React.JSX.Element {
   const [season, setSeason] = useState(initialSeason)
 
   return (
     <StoryFrame>
       <StoryScreen>
-        <WeeklyScreen
-          adventureName={STORY_ADVENTURE_NAME}
-          season={season}
-          onSeasonChange={setSeason}
-          onAdventureOpen={ignoreOpen}
-        />
+        <TestOwnedAdventure>
+          <WeeklyScreen
+            adventureName={STORY_ADVENTURE_NAME}
+            season={season}
+            onSeasonChange={setSeason}
+          />
+        </TestOwnedAdventure>
       </StoryScreen>
     </StoryFrame>
   )
@@ -64,29 +64,19 @@ export const 받지못함: Story = {
   render: () => <Screen />
 }
 
-export const 모험단입력: Story = {
-  tags: ['ui-example-adventure-search'],
-  render: () => (
-    <StoryFrame>
-      <StoryScreen>
-        <AdventureEntryScreen onAdventureOpen={ignoreOpen} />
-      </StoryScreen>
-    </StoryFrame>
-  )
-}
-
 function EquipmentScreen({ initialSearch = {} }: { initialSearch?: EquipmentSearch }) {
   const [search, setSearch] = useState(initialSearch)
 
   return (
     <StoryFrame>
       <StoryScreen>
-        <AdventureEquipmentScreen
-          adventureName={STORY_ADVENTURE_NAME}
-          search={search}
-          onSearchChange={setSearch}
-          onAdventureOpen={ignoreOpen}
-        />
+        <TestOwnedAdventure>
+          <AdventureEquipmentScreen
+            adventureName={STORY_ADVENTURE_NAME}
+            search={search}
+            onSearchChange={setSearch}
+          />
+        </TestOwnedAdventure>
       </StoryScreen>
     </StoryFrame>
   )
@@ -123,12 +113,13 @@ function TimelineScreen({ initialSearch = {} }: { initialSearch?: TimelineSearch
   return (
     <StoryFrame>
       <StoryScreen>
-        <AdventureTimelineScreen
-          adventureName={STORY_ADVENTURE_NAME}
-          search={search}
-          onSearchChange={setSearch}
-          onAdventureOpen={ignoreOpen}
-        />
+        <TestOwnedAdventure>
+          <AdventureTimelineScreen
+            adventureName={STORY_ADVENTURE_NAME}
+            search={search}
+            onSearchChange={setSearch}
+          />
+        </TestOwnedAdventure>
       </StoryScreen>
     </StoryFrame>
   )

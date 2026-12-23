@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { AdventureLink } from '#features/adventure-link'
 import type { ReactNode } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { SortableHeading } from '#shared/ui/SortableHeading'
@@ -229,13 +230,11 @@ function AffiliationLink({
     }
 
     return (
-      <Link
-        to="/adventures/$adventureName"
-        params={{ adventureName: character.adventureName }}
-        className="link"
-      >
-        {character.adventureName}
-      </Link>
+      <AdventureLink
+        name={character.adventureName}
+        serverId={character.serverId}
+        characterId={character.characterId}
+      />
     )
   }
 

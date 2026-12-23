@@ -8,6 +8,7 @@ import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { OATH_CATALOG_URL, oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { TestRouter } from '#testing/test-support/test-router'
 import { ADVENTURE_EQUIPMENT_URL } from './api/adventure.handlers'
 import { AdventureEquipmentScreen } from './AdventureEquipmentScreen'
@@ -173,14 +174,15 @@ async function render(search: EquipmentSearch): Promise<void> {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <TestRouter>
-          <AdventureEquipmentScreen
-            adventureName="합성 모험단"
-            search={search}
-            onSearchChange={change}
-            onAdventureOpen={vi.fn()}
-          />
-        </TestRouter>
+        <TestOwnedAdventure>
+          <TestRouter>
+            <AdventureEquipmentScreen
+              adventureName="합성 모험단"
+              search={search}
+              onSearchChange={change}
+            />
+          </TestRouter>
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )

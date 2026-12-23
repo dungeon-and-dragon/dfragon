@@ -11,12 +11,12 @@ import {
   storyEmptyAdventureEquipment
 } from './adventure.fixture'
 
-export const ADVENTURE_WEEKLY_URL = `${API_BASE_URL}/adventures/:adventureName/weekly`
-export const ADVENTURE_EQUIPMENT_URL = `${API_BASE_URL}/adventures/:adventureName/equipment`
-export const ADVENTURE_TIMELINE_URL = `${API_BASE_URL}/adventures/:adventureName/timeline`
-export const ADVENTURE_ACTIVITY_URL = `${API_BASE_URL}/adventures/:adventureName/activity`
-export const ADVENTURE_REFRESH_URL = `${API_BASE_URL}/adventures/:adventureName/refresh`
-export const ADVENTURE_SEASON_DAYS_URL = `${API_BASE_URL}/adventures/:adventureName/activity/seasons/:season/days`
+export const ADVENTURE_WEEKLY_URL = `${API_BASE_URL}/account/adventures/:adventureId/weekly`
+export const ADVENTURE_EQUIPMENT_URL = `${API_BASE_URL}/account/adventures/:adventureId/equipment`
+export const ADVENTURE_TIMELINE_URL = `${API_BASE_URL}/account/adventures/:adventureId/timeline`
+export const ADVENTURE_ACTIVITY_URL = `${API_BASE_URL}/account/adventures/:adventureId/activity`
+export const ADVENTURE_REFRESH_URL = `${API_BASE_URL}/account/adventures/:adventureId/refresh`
+export const ADVENTURE_SEASON_DAYS_URL = `${API_BASE_URL}/account/adventures/:adventureId/activity/seasons/:season/days`
 
 function failure(message: string): HttpResponse<object> {
   return HttpResponse.json({ error: { code: 'INTERNAL_SERVER_ERROR', message } }, { status: 500 })
