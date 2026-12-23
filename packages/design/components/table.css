@@ -127,3 +127,52 @@
 .table[data-pinned='true'] [data-pinned='right'][data-pinned-edge='true'] {
   box-shadow: -1px 0 var(--color-line-strong);
 }
+
+.table thead th[data-resizable='true'] {
+  position: relative;
+}
+
+.table-col-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.table th.table-num .table-col-heading {
+  justify-content: flex-end;
+}
+
+.table-col-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  cursor: grab;
+  color: var(--color-fg-subtle);
+}
+
+.table-col-resize {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 1;
+  width: var(--spacing-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+  cursor: col-resize;
+}
+
+.table-col-resize::after {
+  position: absolute;
+  inset: var(--spacing-2) 0;
+  width: 1px;
+  margin-inline: auto;
+  background: var(--color-line-strong);
+  content: '';
+}
+
+.table-col-resize:is(:hover, :focus-visible)::after,
+.table th[data-resizing='true'] .table-col-resize::after {
+  background: var(--color-signal);
+}
