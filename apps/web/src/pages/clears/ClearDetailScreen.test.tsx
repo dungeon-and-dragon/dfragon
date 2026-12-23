@@ -11,9 +11,9 @@ import type {
   ClearWeek,
   ClearWeekMove
 } from '#entities/ranking'
-import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { CLEAR_STATS_PATH } from './api/clear-archive'
 import { CLEAR_CONTENT_STATS_URL, CLEAR_STATS_URL } from './api/clears.handlers'
 import { ClearDetailScreen } from './ClearDetailScreen'
 
@@ -258,17 +258,14 @@ function respond({
 }: Replies): void {
   server.use(
     http.get(CLEAR_STATS_URL, ({ request }) => {
-      requested.push(request.url.slice(API_BASE_URL.length))
+      requested.push(new URL(request.url).pathname)
 
       return statsReply()
     }),
-    http.get(CLEAR_CONTENT_STATS_URL, ({ params, request }) => {
-      requested.push(request.url.slice(API_BASE_URL.length))
+    http.get<{ 0: string; 1: string }>(CLEAR_CONTENT_STATS_URL, ({ params, request }) => {
+      requested.push(new URL(request.url).pathname)
 
-      return contentStats(
-        String(params.contentId),
-        new URL(request.url).searchParams.get('week') ?? ''
-      )
+      return contentStats(decodeURIComponent(params[0]), params[1])
     })
   )
 }
@@ -312,7 +309,7 @@ async function open(props: Props, replies: Replies = {}): Promise<void> {
 }
 
 function contentRequests(): string[] {
-  return requested.filter((request) => request !== '/stats/clears')
+  return requested.filter((request) => request !== CLEAR_STATS_PATH)
 }
 
 function panelNames(): string[] {
@@ -397,15 +394,15 @@ it('마감 주가 없는 컨텐츠는 빈 상태를 보이고 상세를 조회�
 
 it('고른 컨텐츠 카드를 눌린 상태로 두고, 고른 카드나 다른 카드를 누르면 그 컨텐츠 묶음을 알린다', async () => {
   const onContentOpen = vi.fn()
-  await open({ contentKey: 'michaela', onContentOpen })
+  await open({ contentKey: 'michaela', week: '2026-12-10', onContentOpen })
 
   const pressed = cardButtons().map((card) => card.getAttribute('aria-pressed'))
   expect(pressed).toEqual(['false', 'true', 'false', 'false'])
 
   await click(cardButtons()[1]!)
-  expect(onContentOpen).toHaveBeenLastCalledWith('michaela')
+  expect(onContentOpen).toHaveBeenLastCalledWith('michaela', LATEST_WEEK)
   await click(cardButtons()[0]!)
-  expect(onContentOpen).toHaveBeenLastCalledWith('nightmare')
+  expect(onContentOpen).toHaveBeenLastCalledWith('nightmare', LATEST_WEEK)
 })
 
 it('미마감 주가 있어도 상세는 마지막 마감 주를 열고, 미마감 주 주소로 접근해도 그 주를 조회하지 않는다', async () => {
@@ -426,13 +423,13 @@ it('미마감 주가 있어도 상세는 마지막 마감 주를 열고, 미마�
 
   await open({ contentKey: 'nightmare' }, replies)
 
-  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-1?week=${LATEST_WEEK}`])
+  expect(contentRequests()).toEqual(['/closed/archive/engraved-nightmare-1-2026-11-12.v1.json'])
   expect(panel('컨텐츠')?.textContent).not.toContain('집계 중')
   expect(cardButtons()[1]?.textContent).toContain('6.0%')
 
   await open({ contentKey: 'nightmare', week: unclosedWeek }, replies)
 
-  expect(contentRequests()).toEqual([`/stats/clears/engraved-nightmare-1?week=${LATEST_WEEK}`])
+  expect(contentRequests()).toEqual(['/closed/archive/engraved-nightmare-1-2026-11-12.v1.json'])
   expect(panel('컨텐츠')?.textContent).toContain('클리어 캐릭터6 0.6%')
 })
 
@@ -451,18 +448,44 @@ it('컨텐츠 줄에 종류와 출시일, 이름, 단계, 클리어 캐릭터와
 it('단계를 고르면 그 단계를 알리고, 고른 단계의 컨텐츠 집계를 받아 컨텐츠 줄을 그 단계 값으로 바꾸며 모험단 분모가 없는 주는 모험단 수만 보인다', async () => {
   const onStageSelect = vi.fn()
   await open({ contentKey: 'michaela', onStageSelect })
-  expect(contentRequests()).toEqual([`/stats/clears/michaela-hard?week=${LATEST_WEEK}`])
+  expect(contentRequests()).toEqual(['/closed/archive/michaela-hard-2026-11-12.v1.json'])
 
   await click(buttonNamed('일반'))
   expect(onStageSelect).toHaveBeenCalledWith('normal')
 
   await open({ contentKey: 'michaela', stage: 'normal' })
   expect(contentRequests()).toEqual([
-    `/stats/clears/michaela-hard?week=${LATEST_WEEK}`,
-    `/stats/clears/michaela-normal?week=${LATEST_WEEK}`
+    '/closed/archive/michaela-hard-2026-11-12.v1.json',
+    '/closed/archive/michaela-normal-2026-11-12.v1.json'
   ])
   expect(panel('컨텐츠')?.textContent).toContain('클리어 캐릭터100 10.0%클리어 모험단75지난주')
   expect(container.querySelector('header')?.textContent).not.toContain('모험단 수')
+})
+
+it('하드가 출시되기 전 주의 상세를 열면 그 주의 일반 클리어 집계를 표시한다', async () => {
+  const fixture = {
+    ...stats,
+    contents: stats.contents.map((content) =>
+      content.id === michaelaHard.id
+        ? {
+            ...content,
+            weeks: content.weeks.filter(({ weekStart }) => weekStart !== PREVIOUS_WEEK)
+          }
+        : content
+    )
+  }
+
+  const onWeekSelect = vi.fn()
+  await open(
+    { contentKey: 'michaela', week: PREVIOUS_WEEK, onWeekSelect },
+    { stats: () => HttpResponse.json(fixture) }
+  )
+
+  expect(contentRequests()).toEqual(['/closed/archive/michaela-normal-2026-10-29.v1.json'])
+  expect(buttonNamed('일반').getAttribute('aria-pressed')).toBe('true')
+  expect(panel('컨텐츠')?.textContent).toContain('클리어 캐릭터106 10.6%')
+  await click(buttonNamed('14주차'))
+  expect(onWeekSelect).toHaveBeenCalledWith(MIDDLE_WEEK, 'normal')
 })
 
 it('휠의 이전 주를 누르면 그 주를 고른다', async () => {
@@ -471,7 +494,7 @@ it('휠의 이전 주를 누르면 그 주를 고른다', async () => {
 
   await click(buttonNamed('14주차'))
 
-  expect(onWeekSelect).toHaveBeenCalledWith(MIDDLE_WEEK)
+  expect(onWeekSelect).toHaveBeenCalledWith(MIDDLE_WEEK, 'hard')
 })
 
 it('일반과 하드가 있는 레이드는 상세 카드를 모두 두고, 클리어가 있는 배율이 둘 이상인 주에만 배율별 클리어를 둔다', async () => {
@@ -992,7 +1015,7 @@ it('점수가 없으면 점수 카드와 전직 표의 전환을 두지 않는�
 it('레기온 상세는 단계 선택 없이 컨텐츠 줄만 두고 레기온 집계를 받는다', async () => {
   await open({ contentKey: 'apocalypse' })
 
-  expect(contentRequests()).toEqual([`/stats/clears/legion-apocalypse?week=${LATEST_WEEK}`])
+  expect(contentRequests()).toEqual(['/closed/archive/legion-apocalypse-2026-11-12.v1.json'])
   expect(container.querySelector('[aria-label="단계"]')).toBeNull()
   expect(panel('컨텐츠')?.textContent).toContain('레기온 · 출시 2026-04-23아포칼립스')
   expect(
@@ -1033,7 +1056,7 @@ it('다른 컨텐츠 상세에서도 각인된 악몽 아스타로스 카드를 
 it('각인된 악몽 아스타로스는 묶음 주소로 열면 미션 선택 없이 그 집계를 받고 고른 카드로 둔다', async () => {
   await open({ contentKey: 'astaroth', week: '2026-12-03' }, astarothReplies)
 
-  expect(contentRequests()).toEqual(['/stats/clears/engraved-nightmare-2?week=2026-12-03'])
+  expect(contentRequests()).toEqual(['/closed/archive/engraved-nightmare-2-2026-12-03.v1.json'])
   expect(container.querySelector('[aria-label="단계"]')).toBeNull()
   expect(panel('컨텐츠')?.textContent).toContain('챌린지 · 출시 2026-12-03각인된 악몽')
   expect(

@@ -20,6 +20,8 @@ pnpm --filter @dfragon/web preview
 
 `dev` 서버(`http://localhost:5173/`)는 `/api/*` 요청을 `/api`를 뗀 경로로 운영 API(`https://api.dfragon.com`)에 넘기므로 로컬 API, Neople key 없이 검색해 볼 수 있습니다. `preview`는 빌드한 서버를 띄우며 이 proxy가 없어 검색이 되지 않습니다. `dev` 서버는 첫 붙여넣기에서 `onnxruntime-web/webgpu`를 최적화하며 페이지를 한 번 다시 읽으므로 그때는 다시 붙여 넣습니다.
 
+개발 서버는 아카이브의 정적 JSON 요청(`/closed/*`)을 `https://dfragon.com/closed/*`로 넘깁니다.
+
 스킬 탭과 서약 탭은 `/skilltab/` 데이터 묶음이 있어야 그림으로 그립니다. 개발 서버에서는 `DFRAGON_SKILLTAB_DIR`에 묶음 폴더를 주면 `/skilltab/` 아래에 내줍니다. 묶음 형식은 [스킬 창 schema](src/entities/catalog/model/skill-window.ts)와 [서약 schema](src/entities/catalog/model/oath-catalog.ts)에 있습니다.
 
 ## 배포

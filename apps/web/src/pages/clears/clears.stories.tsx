@@ -16,9 +16,11 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 function Overview(): React.JSX.Element {
+  const [week, setWeek] = useState<string>()
+
   function openContent(): void {}
 
-  return <ClearOverviewScreen onContentOpen={openContent} />
+  return <ClearOverviewScreen week={week} onWeekSelect={setWeek} onContentOpen={openContent} />
 }
 
 function Detail({ initialContentKey }: Readonly<{ initialContentKey: string }>): React.JSX.Element {

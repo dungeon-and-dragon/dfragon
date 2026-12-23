@@ -150,13 +150,35 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
       (link) => !link.pathname.startsWith('/blog/')
     )
-    expect(links).toHaveLength(12)
+    expect(links).toHaveLength(13)
+    expect(links.slice(-3).map((link) => [link.textContent, link.pathname])).toEqual([
+      ['명성 통계', '/stats'],
+      ['아카이브', '/archive'],
+      ['블로그', '/blog']
+    ])
     for (const link of links) {
       expect(
         link.querySelectorAll('svg.site-nav-icon[aria-hidden="true"]'),
         link.textContent ?? ''
       ).toHaveLength(1)
     }
+  }
+})
+
+it.each([
+  '/archive',
+  '/clears',
+  '/clears/apocalypse?week=2026-12-10',
+  '/clears/closed/nightmare',
+  '/stats/jobs',
+  '/stats/skills-before-after'
+])('%s에서 아카이브 메뉴가 선택된다', async (path) => {
+  await render(path)
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const selected = menu.querySelector('a[aria-current="page"]')
+    expect(selected?.textContent).toBe('아카이브')
+    expect(selected?.getAttribute('href')).toBe('/archive')
   }
 })
 

@@ -1,23 +1,17 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { closedPageOf } from './clear-groups'
 import { ClearOverviewScreen } from './ClearOverviewScreen'
+import { useOpenClearContent } from './hooks/useOpenClearContent'
 
 const route = getRouteApi('/clears/')
 
 export function ClearsPage(): React.JSX.Element {
+  const { week } = route.useSearch()
   const navigate = route.useNavigate()
+  const openContent = useOpenClearContent()
 
-  // 개요는 최신 마감 주만 보여, 주를 넘기지 않고 상세가 그 컨텐츠의 최신 주를 열게 한다.
-  async function openContent(content: string): Promise<void> {
-    const closedPage = closedPageOf(content)
-    if (closedPage !== undefined) {
-      await navigate({ to: closedPage })
-
-      return
-    }
-
-    await navigate({ to: '/clears/$content', params: { content }, search: {}, resetScroll: false })
+  async function selectWeek(weekStart: string): Promise<void> {
+    await navigate({ search: { week: weekStart }, resetScroll: false })
   }
 
-  return <ClearOverviewScreen onContentOpen={openContent} />
+  return <ClearOverviewScreen week={week} onWeekSelect={selectWeek} onContentOpen={openContent} />
 }

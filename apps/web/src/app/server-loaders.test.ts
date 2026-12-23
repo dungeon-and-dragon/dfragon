@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { isNotFound } from '@tanstack/react-router'
+import { createMemoryHistory, isNotFound } from '@tanstack/react-router'
 import { HttpResponse, http } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
@@ -213,143 +213,34 @@ it('통계 loader는 캐릭터 통계를 서버에서 받아 캐시에 둔다', 
   expect(queryClient.getQueryData(['stats'])).toBeDefined()
 })
 
-it('직업 통계 loader는 주소의 전직으로, 주소에 직업이 없으면 귀검사(남) 웨펀마스터로 스킬, 세트, 아이템 통계를 받아 캐시에 두고 표본은 세트, 아이템 통계에만 보낸다', async () => {
-  const { skillStatsHandlers } = await import('#entities/ranking/api/skill-stats.handlers')
-  const { setStatsHandlers } = await import('#entities/ranking/api/set-stats.handlers')
-  const { itemStatsHandlers } = await import('#entities/ranking/api/item-stats.handlers')
-  const { skillStatsFixture } = await import('#pages/stats/api/skill-stats.fixture')
-  const { RANKING_JOBS } = await import('#entities/character')
-  const { itemStatsQuery, setStatsQuery, skillStatsQuery } = await import('#entities/ranking')
-  const { Route } = await import('./routes/stats.jobs')
-  const loader = Route.options.loader as Loader
-  const job = RANKING_JOBS.find(({ name }) => name === '귀검사(남)')!
-  const [weaponMaster, soulBringer] = job.grows
-  const firstFilter = { jobId: job.jobId, jobGrowId: weaponMaster!.jobGrowId }
+it('서버에서 아카이브 주소를 열면 통계 API나 정적 파일을 미리 요청하지 않는다', async () => {
+  const { getRouter } = await import('./router')
 
-  server.use(
-    skillStatsHandlers.of(skillStatsFixture),
-    setStatsHandlers.empty,
-    itemStatsHandlers.empty
-  )
-  await loader({ context: { queryClient }, params: {}, deps: {} })
-  await loader({
-    context: { queryClient },
-    params: {},
-    deps: { jobId: job.jobId, jobGrowId: soulBringer!.jobGrowId, sample: 'fame' }
-  })
+  for (const path of [
+    '/archive',
+    '/stats/jobs',
+    '/stats/skills-before-after',
+    '/clears',
+    '/clears/michaela',
+    '/clears/closed/nightmare?tab=2'
+  ]) {
+    const router = getRouter()
+    const history = createMemoryHistory({ initialEntries: [path] })
+    router.update({ history, context: { queryClient } })
+    await router.load()
 
-  const first = `jobId=${job.jobId}&jobGrowId=${weaponMaster!.jobGrowId}`
-  const second = `jobId=${job.jobId}&jobGrowId=${soulBringer!.jobGrowId}`
-  expect(requestedSearches().toSorted()).toEqual(
-    [
-      `/stats/skills?${first}`,
-      `/stats/sets?${first}&sample=top`,
-      `/stats/items?${first}&sample=top`,
-      `/stats/skills?${second}`,
-      `/stats/sets?${second}&sample=fame`,
-      `/stats/items?${second}&sample=fame`
-    ].toSorted()
-  )
-
-  const skillStatsKey = skillStatsQuery({ ...firstFilter, role: null }).queryKey
-  const setStatsKey = setStatsQuery({ ...firstFilter, sample: 'top' }).queryKey
-  const itemStatsKey = itemStatsQuery({ ...firstFilter, sample: 'top' }).queryKey
-  expect(queryClient.getQueryData(skillStatsKey)).toBeDefined()
-  expect(queryClient.getQueryData(setStatsKey)).toBeDefined()
-  expect(queryClient.getQueryData(itemStatsKey)).toBeDefined()
+    expect(router.state.matches.at(-1)?.status, path).toBe('success')
+    expect(requestedSearches(), path).toEqual([])
+  }
 })
 
-it('패치 후 스킬 변화 loader는 주소의 전직으로 두 날짜의 스킬 통계와 스킬 노출 설정을 받아 캐시에 둔다', async () => {
-  const { patchSkillVisibilityHandler, skillPatchHandler } = await import(
-    '#pages/stats/api/skill-patch.handlers'
-  )
-  const { skillPatchBeforeFixture, skillPatchAfterFixture } = await import(
-    '#pages/stats/api/skill-patch.fixture'
-  )
-  const { RANKING_JOBS } = await import('#entities/character')
-  const { skillStatsSnapshotQuery } = await import('#entities/ranking')
-  const { patchSkillVisibilityQuery } = await import('#pages/stats')
-  const { Route } = await import('./routes/stats.skills-before-after')
-  const loader = Route.options.loader as Loader
-  const job = RANKING_JOBS.find(({ name }) => name === '귀검사(남)')!
-  const [, soulBringer] = job.grows
-  const filter = { jobId: job.jobId, jobGrowId: soulBringer!.jobGrowId }
-  const statsJob = { ...filter, role: null }
-
-  server.use(
-    skillPatchHandler({
-      '2026-12-02': skillPatchBeforeFixture,
-      '2026-12-03': skillPatchAfterFixture
-    }),
-    patchSkillVisibilityHandler({ hidden: ['발도'], shown: [] })
-  )
-  await loader({ context: { queryClient }, params: {}, deps: filter })
-
-  const search = `jobId=${job.jobId}&jobGrowId=${soulBringer!.jobGrowId}`
-  expect(requestedSearches().toSorted()).toEqual(
-    [
-      `/stats/skills?${search}&snapshotDate=2026-12-02`,
-      `/stats/skills?${search}&snapshotDate=2026-12-03`,
-      `/stats/skills/patch-visibility?${search}`
-    ].toSorted()
-  )
-
-  const beforeKey = skillStatsSnapshotQuery(statsJob, '2026-12-02').queryKey
-  const afterKey = skillStatsSnapshotQuery(statsJob, '2026-12-03').queryKey
-  expect(queryClient.getQueryData(beforeKey)).toEqual(skillPatchBeforeFixture)
-  expect(queryClient.getQueryData(afterKey)).toEqual(skillPatchAfterFixture)
-  expect(queryClient.getQueryData(patchSkillVisibilityQuery(filter).queryKey)).toEqual({
-    hidden: ['발도'],
-    shown: []
-  })
-})
-
-async function loadClearDetail(content: string, deps: Record<string, unknown>): Promise<unknown> {
-  const { clearStatsHandlers } = await import('#pages/clears/api/clears.handlers')
+it('클리어 상세는 정적 데이터 요청 전에 알 수 없는 콘텐츠를 거절한다', async () => {
   const { Route } = await import('./routes/clears.$content')
-  const loader = Route.options.loader as Loader
-
-  server.use(...clearStatsHandlers.stats)
-
-  return loader({ context: { queryClient }, params: { content }, deps })
-}
-
-it('클리어 개요 loader는 클리어 통계를 받은 뒤 가장 최근 주의 개요를 이어서 받는다', async () => {
-  const { clearStatsHandlers } = await import('#pages/clears/api/clears.handlers')
-  const { Route } = await import('./routes/clears.index')
-  const loader = Route.options.loader as Loader
-
-  server.use(...clearStatsHandlers.stats)
-  await loader({ context: { queryClient }, params: {}, deps: {} })
-
-  expect(requestedSearches()).toEqual(['/stats/clears', '/stats/clears/overview?week=2026-11-12'])
-})
-
-it('클리어 상세 loader는 주소의 컨텐츠 묶음과 단계로 컨텐츠 통계를 이어서 받고 묶음 이름을 돌려준다', async () => {
-  await expect(loadClearDetail('michaela', { stage: 'normal' })).resolves.toEqual({
-    groupName: '무너진 성자 미카엘라'
-  })
-  expect(requestedSearches()).toEqual([
-    '/stats/clears',
-    '/stats/clears/michaela-normal?week=2026-11-12'
-  ])
-})
-
-it('클리어 상세 loader는 클리어 통계에 없는 컨텐츠 묶음을 없는 주소로 처리한다', async () => {
-  const failure = await loadClearDetail('no-such-content', {}).catch((error: unknown) => error)
+  const beforeLoad = Route.options.beforeLoad as (context: object) => void
+  const failure = await Promise.resolve()
+    .then(() => beforeLoad({ params: { content: 'no-such-content' }, search: {} }))
+    .catch((error: unknown) => error)
 
   expect(isNotFound(failure)).toBe(true)
-  expect(requestedSearches()).toEqual(['/stats/clears'])
-})
-
-it('클리어 상세 loader는 클리어 통계를 받지 못하면 이름 없이 끝나 화면을 그리게 둔다', async () => {
-  const { CLEAR_STATS_URL } = await import('#pages/clears/api/clears.handlers')
-  const { Route } = await import('./routes/clears.$content')
-  const loader = Route.options.loader as Loader
-
-  server.use(http.get(CLEAR_STATS_URL, () => HttpResponse.error()))
-
-  await expect(
-    loader({ context: { queryClient }, params: { content: 'michaela' }, deps: {} })
-  ).resolves.toEqual({ groupName: null })
+  expect(requestedSearches()).toEqual([])
 })

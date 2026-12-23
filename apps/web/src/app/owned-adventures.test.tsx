@@ -657,7 +657,7 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
   expect(localStorage.getItem('dfragon:adventures:preferences:1')).toBeNull()
   await open('/adventures?adventureId=%2231%22&panel=preview')
   await shown(high.characterName)
-  expect(main().querySelector('dl')).toBeNull()
+  expect(main().querySelector('section > dl')).toBeNull()
   expect(main().textContent).not.toContain('공개 미리보기')
   expect(main().textContent).not.toContain('주간 클리어')
   expectNames([high, middle, low])
@@ -973,4 +973,120 @@ it('공개 여부를 저장한 뒤 명단 재조회가 실패해도 편집 중�
   await clickText('main button', '관리로 돌아가기')
   await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
   expect(window.location.search).toContain('panel=settings')
+})
+
+it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는 항목을 보여 준다', async (count) => {
+  const adventures = Array.from({ length: count }, (_, index) => ({
+    ...initialAdventure,
+    adventureId: String(31 + index),
+    adventureName: `모험단${index + 1}`
+  }))
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters: roster })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly))
+  )
+
+  await open('/adventures?adventureId=%2231%22&panel=settings')
+  await shown('캐릭터 설정')
+  const settings = main()
+  const alias = settings.querySelector('input[placeholder="모험단1"]')
+  const colors = settings.querySelectorAll('input[type="radio"]')
+  const adventureSave = [...settings.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === '모험단 순서 저장'
+  )
+  const linkOrder = settings.querySelector('button[aria-label="모험단1 최하단으로"]')
+
+  if (count === 1) {
+    expect(alias).toBeNull()
+    expect(colors).toHaveLength(0)
+    expect(adventureSave).toBeUndefined()
+    expect(linkOrder).toBeNull()
+  } else {
+    expect(alias).not.toBeNull()
+    expect(colors).toHaveLength(6)
+    expect(adventureSave).toBeDefined()
+    expect(linkOrder).not.toBeNull()
+  }
+
+  expect(settings.querySelector('fieldset [role="switch"]')?.getAttribute('aria-checked')).toBe(
+    'true'
+  )
+  expect(
+    [...settings.querySelectorAll('button')].map((button) => button.textContent?.trim())
+  ).toContain('연동 해제')
+  expect(
+    settings.querySelector(`button[aria-label="${firstCharacter.characterName} 최하단으로"]`)
+  ).not.toBeNull()
+  for (const { row, label, pressed } of [
+    { row: firstCharacter, label: '숨기기', pressed: 'false' },
+    { row: excludedCharacter, label: '공개하기', pressed: 'true' }
+  ]) {
+    const controls = settings.querySelectorAll(`button[aria-label="${row.characterName} ${label}"]`)
+    expect(controls).toHaveLength(2)
+    for (const control of controls) {
+      expect(control.getAttribute('aria-pressed')).toBe(pressed)
+      expect(control.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+  }
+})
+
+function compactClearLines(): string[][] {
+  return [...main().querySelectorAll('dl[aria-label="주간 클리어"]')].map((list) =>
+    [...list.querySelectorAll('dt, dd')].map((entry) => entry.textContent ?? '')
+  )
+}
+
+it('좁은 모험단 표는 캐릭터별 콘텐츠 이름과 클리어 상태를 같은 줄에 표시한다', async () => {
+  const clearNames = [
+    { kind: 'raid', name: '디레지에 레이드' },
+    { kind: 'raid', name: '무너진 성자 미카엘라' },
+    { kind: 'legion', name: '아포칼립스' }
+  ]
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters: roster })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        clearNames,
+        characters: [{ ...firstCharacter, weeklyClears: [clearNames[0], clearNames[2]] }]
+      })
+    )
+  )
+
+  await open('/adventures')
+  await shown('아포칼립스')
+  expect(compactClearLines()).toEqual([
+    ['디레지에', '완료', '미카엘라', '미완료', '아포칼립스', '완료'],
+    ['디레지에', '조회되지 않음', '미카엘라', '조회되지 않음', '아포칼립스', '조회되지 않음']
+  ])
+  expect([...main().querySelectorAll('thead th')].map((heading) => heading.textContent)).toEqual([
+    '캐릭터',
+    '명성',
+    '점수',
+    '디레지에',
+    '미카엘라',
+    '아포칼립스',
+    '공개'
+  ])
+})
+
+it('비로그인 예시에도 디레지에, 미카엘라, 아포칼립스 순으로 상태를 표시한다', async () => {
+  account = null
+
+  await open('/adventures')
+  await shown('예시 체험')
+  expect(compactClearLines()[0]).toEqual([
+    '디레지에',
+    '완료',
+    '미카엘라',
+    '완료',
+    '아포칼립스',
+    '완료'
+  ])
 })
