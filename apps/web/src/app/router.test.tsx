@@ -6,7 +6,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
-import { useMyAdventureStore } from '#entities/adventure-guild'
 import {
   BrowserHostContext,
   useSearchModeStore,
@@ -274,7 +273,6 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
   useSearchModeStore.setState({ searchMode: 'party' })
-  useMyAdventureStore.setState({ adventureName: null })
   localStorage.clear()
 })
 
@@ -705,16 +703,32 @@ it('길드 주소를 열면 길드를 받은 뒤 제목이 길드 이름으로 �
 
 function serveAdventure(): void {
   server.use(
-    http.get(`${SITE_API_URL}/adventures/:adventureName/weekly`, ({ params }) =>
-      HttpResponse.json({ adventureName: params.adventureName, clearNames: [], characters: [] })
+    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: FIRST_ACCOUNT })),
+    http.get(`${SITE_API_URL}/account/adventures`, () =>
+      HttpResponse.json({
+        adventures: [
+          {
+            adventureId: '31',
+            adventureName: '합성 모험단',
+            alias: null,
+            color: 'blue',
+            needsVerification: false,
+            defaultVisible: true,
+            defaultWeekly: true
+          }
+        ]
+      })
     ),
-    http.get(`${SITE_API_URL}/adventures/:adventureName/refresh`, () =>
+    http.get(`${SITE_API_URL}/account/adventures/31/weekly`, () =>
+      HttpResponse.json({ adventureName: '합성 모험단', clearNames: [], characters: [] })
+    ),
+    http.get(`${SITE_API_URL}/account/adventures/31/refresh`, () =>
       HttpResponse.json({ pending: false })
     ),
-    http.post(`${SITE_API_URL}/adventures/:adventureName/refresh`, () =>
+    http.post(`${SITE_API_URL}/account/adventures/31/refresh`, () =>
       HttpResponse.json({ accepted: true })
     ),
-    http.get(`${SITE_API_URL}/adventures/:adventureName/activity`, failure)
+    http.get(`${SITE_API_URL}/account/adventures/31/activity`, failure)
   )
 }
 
@@ -725,30 +739,28 @@ function adventureRequests(): string[] {
     .toSorted()
 }
 
-it('한글 모험단 이름의 주소를 직접 열면 저장한 모험단과 달라도 그 모험단의 대시보드를 그리고 저장한 이름은 그대로 둔다', async () => {
-  useMyAdventureStore.setState({ adventureName: '저장 모험단' })
-  serveAdventure()
-  const encodedName = encodeURIComponent('동네커피')
-  window.history.replaceState(null, '', `/adventures/${encodedName}`)
-  await act(async () => root.render(<WebApp host={host} />))
+it.each(['', '/equipment', '/timeline'])(
+  '예전 모험단 이름 주소 %s는 예시 체험으로 보내고 비공개 API를 조회하지 않는다',
+  async (tab) => {
+    const old = encodeURIComponent('동네커피')
+    window.history.replaceState(null, '', `/adventures/${old}${tab}`)
+    await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('main section h2')?.textContent).toBe('동네커피')
-  )
-  expect(container.querySelector('main h1')?.textContent).toBe('동네커피')
-  expect(container.querySelector<HTMLInputElement>('main input[aria-label="모험단"]')?.value).toBe(
-    '동네커피'
-  )
-  expect(currentMenu()).toBe('모험단')
-  expect(adventureRequests()).toEqual([
-    `${SITE_API_URL}/adventures/${encodedName}/activity`,
-    `${SITE_API_URL}/adventures/${encodedName}/weekly`
-  ])
-  expect(useMyAdventureStore.getState().adventureName).toBe('저장 모험단')
-})
+    await waitForPath('/adventures')
+    await vi.waitFor(() =>
+      expect(container.querySelector('main h1')?.textContent).toBe('내 모험단')
+    )
+    expect(currentMenu()).toBe('모험단')
+    expect(adventureRequests()).toEqual([])
+    expect(requestedPaths('/account/adventures')).toEqual([])
+  }
+)
 
 it('모험단 주소는 브라우저에 저장한 이름을 조회하지 않고 예시 체험과 내부 복귀 주소를 제공한다', async () => {
-  useMyAdventureStore.setState({ adventureName: '합성 모험단' })
+  localStorage.setItem(
+    'dfragon:my-adventure',
+    JSON.stringify({ state: { adventureName: '합성 모험단' }, version: 0 })
+  )
   window.history.replaceState(null, '', '/adventures?season=10#sample')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -1110,7 +1122,7 @@ function serveEquipment(): void {
   const sirocoCharacter = equipmentCharacter('siroco', '시로코캐릭터')
 
   server.use(
-    http.get(`${SITE_API_URL}/adventures/:adventureName/equipment`, ({ params, request }) => {
+    http.get(`${SITE_API_URL}/account/adventures/31/equipment`, ({ request }) => {
       const query = new URL(request.url).searchParams
       const serverId = query.get('server') === 'siroco' ? 'siroco' : 'cain'
       const setItemId = query.get('set') === FAIRY_SET ? FAIRY_SET : ONYX_SET
@@ -1118,7 +1130,7 @@ function serveEquipment(): void {
       const sirocoCharacters = serverId === 'siroco' ? [sirocoCharacter] : []
 
       return HttpResponse.json({
-        adventureName: params.adventureName,
+        adventureName: '합성 모험단',
         sets: [
           { setItemId: ONYX_SET, setItemName: '칠흑의 정화 세트' },
           { setItemId: FAIRY_SET, setItemName: '소울 페어리 세트' }
@@ -1162,8 +1174,7 @@ async function clickText(selector: string, text: string): Promise<void> {
 it('모험단 화면의 장비 탭을 누르면 장비 주소로 가고, 세트와 서버를 바꾸면 주소에 남아 다시 열어도 같은 표를 보인다', async () => {
   serveAdventure()
   serveEquipment()
-  const encodedName = encodeURIComponent('합성 모험단')
-  window.history.replaceState(null, '', `/adventures/${encodedName}`)
+  window.history.replaceState(null, '', `/adventures/owned/31`)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() =>
     expect(adventureTabs()).toEqual([
@@ -1174,7 +1185,7 @@ it('모험단 화면의 장비 탭을 누르면 장비 주소로 가고, 세트�
   )
 
   await clickText('nav[aria-label="모험단"] a', '장비')
-  await waitForPath(`/adventures/${encodedName}/equipment`)
+  await waitForPath(`/adventures/owned/31/equipment`)
   await vi.waitFor(() => expect(equipmentNames()).toEqual(['카인캐릭터']))
   expect(adventureTabs()).toEqual([
     ['활동', null],
@@ -1206,29 +1217,28 @@ it('모험단 화면의 장비 탭을 누르면 장비 주소로 가고, 세트�
 it('활동 탭의 갱신을 누르면 받아 둔 장비 조회도 다시 받는다', async () => {
   serveAdventure()
   serveEquipment()
-  const encodedName = encodeURIComponent('합성 모험단')
-  const equipmentPath = `/adventures/${encodedName}/equipment`
+  const equipmentPath = `/adventures/owned/31/equipment`
   window.history.replaceState(null, '', equipmentPath)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() => expect(equipmentNames()).toEqual(['카인캐릭터']))
 
   await clickText('nav[aria-label="모험단"] a', '활동')
-  await waitForPath(`/adventures/${encodedName}`)
+  await waitForPath(`/adventures/owned/31`)
   await vi.waitFor(() =>
     expect(container.querySelector('main h1')?.textContent).toBe('합성 모험단')
   )
   await clickText('main button', '갱신')
   await vi.waitFor(() => {
-    const refresh = container.querySelector<HTMLButtonElement>('main form button[type="button"]')
+    const refresh = [...container.querySelectorAll<HTMLButtonElement>('main button')].find(
+      (button) => button.textContent === '갱신'
+    )
     expect(refresh?.textContent).toBe('갱신')
     expect(refresh?.disabled).toBe(true)
   })
   await clickText('nav[aria-label="모험단"] a', '장비')
 
-  await vi.waitFor(() =>
-    expect(requestedPaths(`/adventures/${encodedName}/equipment`)).toHaveLength(2)
-  )
-  expect(requestedPaths(`/adventures/${encodedName}/refresh`)).toHaveLength(2)
+  await vi.waitFor(() => expect(requestedPaths('/account/adventures/31/equipment')).toHaveLength(2))
+  expect(requestedPaths('/account/adventures/31/refresh')).toHaveLength(2)
 })
 
 it('컨텐츠를 고른 예전 클리어 주소는 기록을 늘리지 않고 같은 컨텐츠 묶음과 단계, 주의 상세 주소로 바꾼다', async () => {
@@ -1724,22 +1734,22 @@ it('캐릭터 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 �
   expect(box.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('전체')
 })
 
-it('검색 대상 목록은 전체, 서버, 모험단 순이고 모험단을 고르면 이름 칸이 모험단 이름으로 바뀐다', async () => {
+it('검색 대상 목록은 전체와 서버만 보여 주고 서버를 골라도 캐릭터 이름을 입력한다', async () => {
   window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
   await act(async () =>
     mainSearchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
   )
 
-  const options = [...document.querySelectorAll('[role="option"]')].map((item) => item.textContent)
+  const elements = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+  const options = elements.map((item) => item.textContent)
   expect(options[0]).toBe('전체')
-  expect(options.at(-1)).toBe('모험단')
-  expect(options.slice(1, -1).toSorted()).toEqual(Object.values(CHARACTER_SERVER_NAMES).toSorted())
-  await act(async () => document.querySelector<HTMLElement>('[role="option"]:last-child')!.click())
+  expect(options.slice(1).toSorted()).toEqual(Object.values(CHARACTER_SERVER_NAMES).toSorted())
+  await act(async () => elements.at(-1)!.click())
 
   const input = mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
-  expect(input.getAttribute('aria-label')).toBe('모험단 이름')
-  expect(input.getAttribute('placeholder')).toBe('모험단 이름')
+  expect(input.getAttribute('aria-label')).toBe('캐릭터 이름')
+  expect(input.getAttribute('placeholder')).toBe('캐릭터 이름')
 })
 
 it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으로 가서 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
@@ -1830,23 +1840,6 @@ it('주소의 이름이 열세 글자면 검색 화면은 요청하지 않는다
   expect(container.querySelector('main section p')?.textContent).toBe('검색할 수 없는 이름입니다.')
   expect(container.querySelector('main header')?.textContent).toBe('캐릭터 검색서버전체')
   expect(searchRequests()).toEqual([])
-})
-
-it('이름 검색에서 모험단을 검색하면 다듬은 이름의 모험단 대시보드로 가고 저장한 이름은 바꾸지 않는다', async () => {
-  serveAdventure()
-  window.history.replaceState(null, '', '/search')
-  await act(async () => root.render(<WebApp host={host} />))
-  await chooseScope('모험단')
-
-  await searchName(' 없는 모험단 ')
-
-  await waitForPath(`/adventures/${encodeURIComponent('없는 모험단')}`)
-  await vi.waitFor(() =>
-    expect(container.querySelector('main section h2')?.textContent).toBe('없는 모험단')
-  )
-  expect(container.querySelector('main h1')?.textContent).toBe('없는 모험단')
-  expect(searchRequests()).toEqual([])
-  expect(useMyAdventureStore.getState().adventureName).toBeNull()
 })
 
 it.each(['/search', '/search?utm_source=share'])(
@@ -2039,18 +2032,6 @@ it('시뮬레이터 검색 결과가 없으면 검색 화면과 같은 문구를
   expect(container.querySelector('main section h2')?.textContent).toBe('없는이름')
 })
 
-it('캐릭터 검색의 큰 검색창에서 모험단을 고르고 제출하면 그 모험단 대시보드로 간다', async () => {
-  serveAdventure()
-  window.history.replaceState(null, '', '/search')
-  await act(async () => root.render(<WebApp host={host} />))
-  await chooseScope('모험단', mainSearchBox())
-
-  await searchName('큰 모험단', mainSearchBox())
-
-  await waitForPath(`/adventures/${encodeURIComponent('큰 모험단')}`)
-  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('큰 모험단'))
-})
-
 function summaryHeart(): HTMLButtonElement | null {
   return container.querySelector(
     'section[aria-label="캐릭터 요약"] button:is([aria-label="즐겨찾기에 더하기"], [aria-label="즐겨찾기 해제"])'
@@ -2153,7 +2134,10 @@ it('상세에서 캐릭터 검색으로 돌아오면 최근 본 캐릭터를 검
 })
 
 it('예전 내 모험단 주소가 저장한 이름을 사용하지 않고 예시 체험으로 이동한다', async () => {
-  useMyAdventureStore.setState({ adventureName: '합성 모험단' })
+  localStorage.setItem(
+    'dfragon:my-adventure',
+    JSON.stringify({ state: { adventureName: '합성 모험단' }, version: 0 })
+  )
   window.history.replaceState(null, '', '/my?season=10')
   await act(async () => root.render(<WebApp host={host} />))
 

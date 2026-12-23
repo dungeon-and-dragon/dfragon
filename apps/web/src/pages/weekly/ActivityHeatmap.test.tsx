@@ -11,6 +11,7 @@ import type {
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import {
   ADVENTURE_ACTIVITY_URL,
   ADVENTURE_REFRESH_URL,
@@ -182,8 +183,10 @@ function render(season?: number): Promise<void> {
   return act(async () =>
     root.render(
       <TestQueryClient>
-        <AdventureTabsForm adventureName="합성 모험단" onAdventureOpen={vi.fn()} />
-        <ActivityHeatmap adventureName="합성 모험단" season={season} />
+        <TestOwnedAdventure>
+          <AdventureTabsForm adventureName="합성 모험단" />
+          <ActivityHeatmap adventureName="합성 모험단" season={season} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -203,7 +206,7 @@ function dayRequests(): string[] {
 }
 
 function dayRequest(season: number): string {
-  return `GET /adventures/합성 모험단/activity/seasons/${season}/days`
+  return `GET /account/adventures/31/activity/seasons/${season}/days`
 }
 
 // 요청하지 않는지 보려면 요청이 MSW에 닿을 틈을 준 뒤 센다.

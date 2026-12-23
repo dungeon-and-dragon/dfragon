@@ -234,7 +234,19 @@ it('캐릭터 상세 요약의 동명 전직 뒤에 성별을 붙인다', async 
 })
 
 it('모험단, 길드 이름은 그 페이지로 가는 링크다', async () => {
+  server.use(
+    http.get('*/api/public/adventures/by-character/bakal/dealer-1', () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '동네커피',
+        hasVisibleCharacters: true
+      })
+    )
+  )
   await renderLoaded(detailOf())
+  await vi.waitFor(() =>
+    expect(summary().querySelector('a[href="/adventures/public/31"]')).not.toBeNull()
+  )
 
   const links = [...summary().querySelectorAll('a')].map((link) => [
     link.textContent,
@@ -242,9 +254,46 @@ it('모험단, 길드 이름은 그 페이지로 가는 링크다', async () => 
   ])
   expect(links).toEqual([
     ['장비 시뮬레이터', '/c/bakal/dealer-1/simulator'],
-    ['동네커피', '/adventures/%EB%8F%99%EB%84%A4%EC%BB%A4%ED%94%BC'],
+    ['동네커피', '/adventures/public/31'],
     ['필로시스', '/guilds/guild-1']
   ])
+})
+
+it('캐릭터 갱신 후 새 모험단의 공개 여부를 다시 조회한다', async () => {
+  let refreshed = false
+  let affiliationReads = 0
+  server.use(
+    http.get('*/api/public/adventures/by-character/bakal/dealer-1', () => {
+      affiliationReads++
+      if (refreshed) {
+        return HttpResponse.json({
+          adventureId: '32',
+          adventureName: '새 모험단',
+          hasVisibleCharacters: false
+        })
+      }
+
+      return HttpResponse.json({
+        adventureId: '31',
+        adventureName: '동네커피',
+        hasVisibleCharacters: true
+      })
+    })
+  )
+  await renderLoaded(detailOf(), {
+    refresh: () => {
+      refreshed = true
+
+      return HttpResponse.json(detailOf({ character: { adventureName: '새 모험단' } }))
+    }
+  })
+  await vi.waitFor(() =>
+    expect(summary().querySelector('a[href="/adventures/public/31"]')).not.toBeNull()
+  )
+  await act(async () => refreshButton().click())
+  await vi.waitFor(() => expect(affiliationReads).toBe(2))
+  expect(summary().textContent).toContain('새 모험단')
+  expect(summary().querySelector('a[href^="/adventures/"]')).toBeNull()
 })
 
 it('캐릭터 요약에서 갱신 버튼 옆의 장비 시뮬레이터 링크로 이동할 수 있다', async () => {

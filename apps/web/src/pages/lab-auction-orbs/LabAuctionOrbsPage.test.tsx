@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
-import { useMyAdventureStore } from '#entities/adventure-guild'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -22,7 +21,6 @@ beforeEach(() => {
   document.body.append(container)
   root = createRoot(container)
   server.use(...auctionHandlers)
-  useMyAdventureStore.setState({ adventureName: null })
 })
 
 afterEach(async () => {
@@ -215,6 +213,7 @@ it('검색, 던전 전환과 다시 열기에서는 저장된 비교를 읽고 �
   await waitFor('캐릭터1')
   await act(async () => root.render(null))
   await render()
+  await search()
   await waitFor('캐릭터1')
   await waitFor('확인 필요 1')
   expect(requests.map((request) => request.url)).toEqual([

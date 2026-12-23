@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AdventureTimelineItem, AdventureTimelinePage } from '#entities/adventure-guild'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { TestRouter } from '#testing/test-support/test-router'
 import { ADVENTURE_TIMELINE_URL } from './api/adventure.handlers'
 import { AdventureTimelineScreen } from './AdventureTimelineScreen'
@@ -85,14 +86,15 @@ async function render(search: TimelineSearch): Promise<void> {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <TestRouter>
-          <AdventureTimelineScreen
-            adventureName="합성 모험단"
-            search={search}
-            onSearchChange={change}
-            onAdventureOpen={vi.fn()}
-          />
-        </TestRouter>
+        <TestOwnedAdventure>
+          <TestRouter>
+            <AdventureTimelineScreen
+              adventureName="합성 모험단"
+              search={search}
+              onSearchChange={change}
+            />
+          </TestRouter>
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )

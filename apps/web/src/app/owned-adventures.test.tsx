@@ -299,6 +299,7 @@ it('행 공개 변경과 일괄 숙제 설정이 독립적으로 저장되며 �
   expect(previewReads).toBe(1)
   expect(main().textContent).not.toContain(excludedCharacter.characterName)
   expect(main().textContent).not.toContain('주간 현황')
+  expect(main().querySelector('.section-title-count')).toBeNull()
 
   await clickText('main button', '관리로 돌아가기')
   const pending = Promise.withResolvers<void>()
