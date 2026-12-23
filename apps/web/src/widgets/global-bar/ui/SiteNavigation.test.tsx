@@ -116,9 +116,9 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
     [
       '캐릭터',
       [
-        ['캐릭터 검색', '/search'],
+        ['검색', '/search'],
         ['조건 검색', '/find'],
-        ['모험단', '/adventures'],
+        ['내 모험단', '/adventures'],
         ['멀티서치', '/lab/multisearch']
       ]
     ],
@@ -163,7 +163,7 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
 it('캐릭터 상세에서는 검색 메뉴를 표시하고 모바일 제목은 캐릭터 상세로 표시한다', async () => {
   await render('/c/cain/character1')
 
-  expect(desktopMenu().querySelector('a[aria-current="page"]')?.textContent).toBe('캐릭터 검색')
+  expect(desktopMenu().querySelector('a[aria-current="page"]')?.textContent).toBe('검색')
   expect(container.querySelector('.site-mobile-header')?.textContent).toContain('캐릭터 상세')
 })
 
