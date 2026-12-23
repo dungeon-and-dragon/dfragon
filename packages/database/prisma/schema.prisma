@@ -839,6 +839,7 @@ model AdventureSettings {
   adventure          Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
   alias              String?
   sortOrder          Int?      @map("sort_order") @db.SmallInt
+  characterOrder     Json?     @map("character_order")
   color              String    @default("blue")
   defaultVisible     Boolean   @default(true) @map("default_visible")
   defaultWeekly      Boolean   @default(true) @map("default_weekly")
