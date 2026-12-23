@@ -10,6 +10,7 @@ import {
   type ColumnPinningState,
   type ExpandedState,
   type FilterFn,
+  type PaginationState,
   type RowSelectionState,
   type SortingState,
   type Updater
@@ -43,6 +44,8 @@ export type TableRowSelection = Readonly<Record<string, boolean>>
 
 export type TableExpanded = Readonly<Record<string, boolean>>
 
+export type TablePaginationState = { pageIndex: number; pageSize: number }
+
 export interface TableRowState {
   id: string
   selected: boolean
@@ -59,6 +62,9 @@ export interface TableHeaderState {
   isAllFilteredRowsSelected: boolean
   isSomeFilteredRowsSelected: boolean
   toggleAllFilteredRowsSelected: (selected?: boolean) => void
+  isAllPageRowsSelected: boolean
+  isSomePageRowsSelected: boolean
+  toggleAllPageRowsSelected: (selected?: boolean) => void
 }
 
 export interface TableColumnState {
@@ -134,6 +140,10 @@ export interface DataTableOptions<T> {
   expanded?: TableExpanded
   defaultExpanded?: TableExpanded
   onExpandedChange?: (expanded: Record<string, boolean>) => void
+  enablePagination?: boolean
+  pagination?: TablePaginationState
+  defaultPagination?: TablePaginationState
+  onPaginationChange?: (pagination: TablePaginationState) => void
 }
 
 export interface DataTableRow<T> extends TableRowState {
@@ -184,10 +194,14 @@ export interface DataTableResult<T = unknown> {
   ) => void
   selectedRows: readonly DataTableRow<T>[]
   hiddenSelectedCount: number
+  otherPageSelectedCount: number
   isAllFilteredRowsSelected: boolean
   isSomeFilteredRowsSelected: boolean
   toggleRowSelected: (id: string, selected?: boolean) => void
   toggleAllFilteredRowsSelected: (selected?: boolean) => void
+  isAllPageRowsSelected: boolean
+  isSomePageRowsSelected: boolean
+  toggleAllPageRowsSelected: (selected?: boolean) => void
   clearRowSelection: () => void
   expanded: Record<string, boolean>
   setExpanded: (
@@ -195,6 +209,13 @@ export interface DataTableResult<T = unknown> {
   ) => void
   toggleRowExpanded: (id: string, expanded?: boolean) => void
   clearExpanded: () => void
+  pagination: TablePaginationState
+  pageCount: number
+  setPagination: (
+    pagination: TablePaginationState | ((current: TablePaginationState) => TablePaginationState)
+  ) => void
+  setPageIndex: (pageIndex: number) => void
+  setPageSize: (pageSize: number) => void
   totalWidth: number | undefined
   reset: () => void
 }
@@ -250,6 +271,37 @@ function normalizeVisibility(visibility?: TableColumnVisibility): Record<string,
   }
 
   return { ...visibility }
+}
+
+const DEFAULT_PAGE_SIZE = 10
+
+function computePageCount(
+  hasPagination: boolean,
+  filteredRowCount: number,
+  pageSize: number
+): number {
+  if (hasPagination) {
+    return Math.ceil(filteredRowCount / pageSize)
+  }
+
+  if (filteredRowCount > 0) {
+    return 1
+  }
+
+  return 0
+}
+
+function normalizePagination(pagination?: TablePaginationState): TablePaginationState {
+  const rawIndex = pagination?.pageIndex
+  const rawSize = pagination?.pageSize
+  const pageIndex =
+    rawIndex !== undefined && Number.isFinite(rawIndex) ? Math.max(0, Math.floor(rawIndex)) : 0
+  const pageSize =
+    rawSize !== undefined && Number.isFinite(rawSize)
+      ? Math.max(1, Math.floor(rawSize))
+      : DEFAULT_PAGE_SIZE
+
+  return { pageIndex, pageSize }
 }
 
 function normalizeBooleanMap(
@@ -601,8 +653,14 @@ export function useDataTable<T>({
   singleExpand = false,
   expanded: controlledExpanded,
   defaultExpanded,
-  onExpandedChange
+  onExpandedChange,
+  enablePagination = false,
+  pagination: controlledPagination,
+  defaultPagination,
+  onPaginationChange
 }: DataTableOptions<T>): DataTableResult<T> {
+  const hasPagination =
+    enablePagination || controlledPagination !== undefined || defaultPagination !== undefined
   const [uncontrolledSorting, setUncontrolledSorting] = useState<TableSort[]>(() =>
     normalizeSorting(defaultSorting)
   )
@@ -622,6 +680,9 @@ export function useDataTable<T>({
   const [uncontrolledExpanded, setUncontrolledExpanded] = useState<Record<string, boolean>>(() =>
     normalizeBooleanMap(defaultExpanded, singleExpand)
   )
+  const [uncontrolledPagination, setUncontrolledPagination] = useState<TablePaginationState>(() =>
+    normalizePagination(defaultPagination)
+  )
   const sortingRef = useRef(uncontrolledSorting)
   const globalFilterRef = useRef(uncontrolledGlobalFilter)
   const columnFiltersRef = useRef(uncontrolledColumnFilters)
@@ -629,6 +690,7 @@ export function useDataTable<T>({
   const visibilityRef = useRef(uncontrolledVisibility)
   const rowSelectionRef = useRef(uncontrolledRowSelection)
   const expandedRef = useRef(uncontrolledExpanded)
+  const paginationRef = useRef(uncontrolledPagination)
 
   const activeColumns = columns.filter(
     (column): column is TableColumn<T> => column != null && column !== false
@@ -668,6 +730,10 @@ export function useDataTable<T>({
     controlledExpanded !== undefined
       ? normalizeBooleanMap(controlledExpanded, singleExpand)
       : normalizeBooleanMap(uncontrolledExpanded, singleExpand)
+  const rawPagination =
+    controlledPagination !== undefined
+      ? normalizePagination(controlledPagination)
+      : uncontrolledPagination
 
   const resolvedPinning = effectivePinning(rawPinning, columnsById)
   const resolvedVisibility = effectiveVisibility(rawVisibility, columnsById)
@@ -713,6 +779,10 @@ export function useDataTable<T>({
 
   if (controlledExpanded !== undefined) {
     expandedRef.current = rawExpanded
+  }
+
+  if (controlledPagination !== undefined) {
+    paginationRef.current = rawPagination
   }
 
   // data 참조가 같아도 getRowId나 각 열의 sortValue, compare 클로저 변경이 즉시 정렬에 반영되도록 새 배열을 넘긴다.
@@ -841,6 +911,23 @@ export function useDataTable<T>({
     onExpandedChange?.(next)
   }
 
+  function handlePaginationChange(updater: Updater<PaginationState>) {
+    if (!hasPagination) {
+      return
+    }
+
+    const base = controlledPagination !== undefined ? rawPagination : paginationRef.current
+    const applied = applyUpdater(updater, base)
+    const next = normalizePagination(applied)
+
+    if (controlledPagination === undefined) {
+      paginationRef.current = next
+      setUncontrolledPagination(next)
+    }
+
+    onPaginationChange?.(next)
+  }
+
   const canSelectRowOption =
     typeof enableRowSelection === 'function'
       ? (row: { original: T }) => enableRowSelection(row.original)
@@ -868,6 +955,7 @@ export function useDataTable<T>({
     enableRowSelection: canSelectRowOption,
     enableExpanding: enableExpanding !== false,
     getRowCanExpand: canExpandRowOption,
+    paginateExpandedRows: false,
     autoResetPageIndex: false,
     autoResetExpanded: false,
     globalFilterFn: resolvedGlobalFilterFn,
@@ -1101,6 +1189,12 @@ export function useDataTable<T>({
       expandedRef.current = initialExpanded
       setUncontrolledExpanded(initialExpanded)
     }
+
+    if (controlledPagination === undefined) {
+      const initialPagination = normalizePagination(defaultPagination)
+      paginationRef.current = initialPagination
+      setUncontrolledPagination(initialPagination)
+    }
   }
 
   const leftVisibleColumns = table.getLeftVisibleLeafColumns()
@@ -1184,6 +1278,47 @@ export function useDataTable<T>({
 
   const totalRowCount = data.length
   const filteredRowCount = table.getFilteredRowModel().rows.length
+  const pageCount = computePageCount(hasPagination, filteredRowCount, rawPagination.pageSize)
+  const maxPageIndex = Math.max(0, pageCount - 1)
+  const safePageIndex = pageCount > 0 ? Math.min(rawPagination.pageIndex, maxPageIndex) : 0
+  const paginationState: TablePaginationState = hasPagination
+    ? { pageIndex: safePageIndex, pageSize: rawPagination.pageSize }
+    : { pageIndex: 0, pageSize: Math.max(1, filteredRowCount) }
+  const prePaginationRows = table.getSortedRowModel().rows
+  const renderedSourceRows = hasPagination
+    ? prePaginationRows.slice(
+        safePageIndex * rawPagination.pageSize,
+        (safePageIndex + 1) * rawPagination.pageSize
+      )
+    : table.getRowModel().rows
+  const pageSelectableRows = renderedSourceRows.filter((row) => row.getCanSelect())
+  const selectedPageCount = pageSelectableRows.filter(
+    (row) => rawRowSelection[row.id] === true
+  ).length
+  const isAllPageRowsSelected =
+    pageSelectableRows.length > 0 && selectedPageCount === pageSelectableRows.length
+  const isSomePageRowsSelected =
+    selectedPageCount > 0 && selectedPageCount < pageSelectableRows.length
+
+  function toggleAllPageRowsSelected(selected?: boolean) {
+    handleRowSelectionChange((current) => {
+      const next = normalizeBooleanMap(current)
+      const allSelectedNow =
+        pageSelectableRows.length > 0 && pageSelectableRows.every((row) => next[row.id] === true)
+      const nextSelected = selected ?? !allSelectedNow
+
+      for (const row of pageSelectableRows) {
+        if (nextSelected) {
+          next[row.id] = true
+        } else {
+          delete next[row.id]
+        }
+      }
+
+      return next
+    })
+  }
+
   const hasActiveFilters =
     (hasGlobalTarget && trimmedGlobalFilter.length > 0) || effectiveColumnFilters.length > 0
   const headerState: TableHeaderState = {
@@ -1191,7 +1326,10 @@ export function useDataTable<T>({
     filteredRowCount,
     isAllFilteredRowsSelected,
     isSomeFilteredRowsSelected,
-    toggleAllFilteredRowsSelected
+    toggleAllFilteredRowsSelected,
+    isAllPageRowsSelected,
+    isSomePageRowsSelected,
+    toggleAllPageRowsSelected
   }
 
   const header = (
@@ -1205,7 +1343,7 @@ export function useDataTable<T>({
   )
 
   const hasCells = activeColumns.some((column) => column.cell !== undefined)
-  const rows: DataTableRow<T>[] = table.getRowModel().rows.map((row, index) => {
+  const rows: DataTableRow<T>[] = renderedSourceRows.map((row, index) => {
     const canSelect = row.getCanSelect()
     const canExpand = row.getCanExpand()
     const rowState: TableRowState = {
@@ -1228,6 +1366,12 @@ export function useDataTable<T>({
     return { ...rowState, original: row.original, cells }
   })
   const selectedRows = rows.filter((row) => row.selected)
+  const renderedSelectableIds = new Set(rows.filter((row) => row.canSelect).map((row) => row.id))
+  const otherPageSelectedCount = hasPagination
+    ? filteredSelectableRows.filter(
+        (row) => rawRowSelection[row.id] === true && !renderedSelectableIds.has(row.id)
+      ).length
+    : 0
 
   function getColumn(id: string): TableColumnState | undefined {
     return columnStatesById.get(id)
@@ -1326,6 +1470,39 @@ export function useDataTable<T>({
     handleExpandedChange(updater)
   }
 
+  function setPagination(
+    next: TablePaginationState | ((current: TablePaginationState) => TablePaginationState)
+  ) {
+    function updater(current: PaginationState): PaginationState {
+      const normalized = normalizePagination(current)
+      const currentPageCount = Math.ceil(filteredRowCount / normalized.pageSize)
+      const currentMaxIndex = Math.max(0, currentPageCount - 1)
+      const clampedCurrent = {
+        pageIndex: Math.min(normalized.pageIndex, currentMaxIndex),
+        pageSize: normalized.pageSize
+      }
+      const applied = typeof next === 'function' ? next(clampedCurrent) : next
+      const cleaned = normalizePagination(applied)
+      const nextPageCount = Math.ceil(filteredRowCount / cleaned.pageSize)
+      const nextMaxIndex = Math.max(0, nextPageCount - 1)
+
+      return {
+        pageIndex: Math.min(cleaned.pageIndex, nextMaxIndex),
+        pageSize: cleaned.pageSize
+      }
+    }
+
+    handlePaginationChange(updater)
+  }
+
+  function setPageIndex(pageIndex: number) {
+    setPagination((current) => ({ ...current, pageIndex }))
+  }
+
+  function setPageSize(pageSize: number) {
+    setPagination({ pageIndex: 0, pageSize })
+  }
+
   return {
     colgroup,
     header,
@@ -1357,15 +1534,24 @@ export function useDataTable<T>({
     setRowSelection,
     selectedRows,
     hiddenSelectedCount,
+    otherPageSelectedCount,
     isAllFilteredRowsSelected,
     isSomeFilteredRowsSelected,
     toggleRowSelected,
     toggleAllFilteredRowsSelected,
+    isAllPageRowsSelected,
+    isSomePageRowsSelected,
+    toggleAllPageRowsSelected,
     clearRowSelection,
     expanded: rawExpanded,
     setExpanded,
     toggleRowExpanded,
     clearExpanded,
+    pagination: paginationState,
+    pageCount,
+    setPagination,
+    setPageIndex,
+    setPageSize,
     totalWidth,
     reset
   }

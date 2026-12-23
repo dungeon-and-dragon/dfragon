@@ -68,6 +68,7 @@ export function RosterFilterBar({
   totalCount,
   filteredCount,
   hasSorting,
+  canReset = false,
   onClearSorting,
   onReset
 }: {
@@ -77,6 +78,7 @@ export function RosterFilterBar({
   totalCount: number
   filteredCount: number
   hasSorting: boolean
+  canReset?: boolean
   onClearSorting?: () => void
   onReset: () => void
 }): React.JSX.Element {
@@ -178,7 +180,7 @@ export function RosterFilterBar({
             {countLabel}
           </span>
         </div>
-        {(hasSorting || hasFilters) && (
+        {(hasSorting || hasFilters || canReset) && (
           <div className="flex flex-wrap items-center gap-2">
             {hasSorting && onClearSorting !== undefined && (
               <Button size="sm" variant="ghost" onClick={onClearSorting}>

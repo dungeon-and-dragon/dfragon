@@ -5,6 +5,7 @@ import { Checkbox } from './checkbox'
 import { DataTable, type DataTableProps } from './data-table'
 import { IconButton } from './icon-button'
 import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, PinIcon, RefreshIcon } from './icons'
+import { Pagination } from './pagination'
 import { Select } from './select'
 import { TextField, TextFieldInput } from './text-field'
 import { useDataTable, type TableColumn, type TableColumnState } from './use-data-table'
@@ -399,17 +400,15 @@ function SelectionAndDetailTable() {
         enableHiding: false,
         header: (_column, header) => {
           function handleToggleAll(checked: boolean) {
-            header.toggleAllFilteredRowsSelected(checked)
+            header.toggleAllPageRowsSelected(checked)
           }
 
           return (
             <th scope="col" className="text-center">
               <Checkbox
                 aria-label="전체 선택"
-                checked={header.isAllFilteredRowsSelected}
-                indeterminate={
-                  !header.isAllFilteredRowsSelected && header.isSomeFilteredRowsSelected
-                }
+                checked={header.isAllPageRowsSelected}
+                indeterminate={!header.isAllPageRowsSelected && header.isSomePageRowsSelected}
                 onCheckedChange={handleToggleAll}
               />
             </th>
@@ -542,6 +541,160 @@ function SelectionAndDetailTable() {
   )
 }
 
+const PAGE_SIZE_ITEMS = [
+  { value: '2', label: '2개씩' },
+  { value: '4', label: '4개씩' },
+  { value: '8', label: '8개씩' }
+] as const
+
+function PaginatedTable() {
+  const table = useDataTable<FeatureRow>({
+    data: FEATURE_ROWS,
+    getRowId: (row) => row.id,
+    enableRowSelection: true,
+    enableExpanding: true,
+    defaultPagination: { pageIndex: 0, pageSize: 2 },
+    columns: [
+      {
+        id: 'select',
+        size: 40,
+        enableSorting: false,
+        enableHiding: false,
+        header: (_column, header) => {
+          function handleToggleAll(checked: boolean) {
+            header.toggleAllPageRowsSelected(checked)
+          }
+
+          return (
+            <th scope="col" className="text-center">
+              <Checkbox
+                aria-label="전체 선택"
+                checked={header.isAllPageRowsSelected}
+                indeterminate={!header.isAllPageRowsSelected && header.isSomePageRowsSelected}
+                onCheckedChange={handleToggleAll}
+              />
+            </th>
+          )
+        },
+        cell: (row, _index, _column, rowState) => {
+          function handleToggleSelected(checked: boolean) {
+            rowState.toggleSelected(checked)
+          }
+
+          return (
+            <td className="text-center">
+              <Checkbox
+                aria-label={`${row.characterName} 선택`}
+                checked={rowState.selected}
+                onCheckedChange={handleToggleSelected}
+              />
+            </td>
+          )
+        }
+      },
+      {
+        id: 'character',
+        size: 180,
+        header: <th scope="col">캐릭터</th>,
+        cell: (row, _index, _column, rowState) => {
+          function handleToggleExpand() {
+            rowState.toggleExpanded()
+          }
+
+          return (
+            <th scope="row">
+              <div className="flex items-center gap-1">
+                <IconButton
+                  size="sm"
+                  type="button"
+                  aria-label={`${row.characterName} 상세`}
+                  aria-expanded={rowState.expanded}
+                  icon={rowState.expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                  onClick={handleToggleExpand}
+                />
+                <span>{row.characterName}</span>
+              </div>
+            </th>
+          )
+        }
+      },
+      {
+        id: 'fame',
+        size: 120,
+        sortValue: (row) => row.fame,
+        header: (
+          <th scope="col" className="table-num">
+            명성
+          </th>
+        ),
+        cell: (row) => <td className="table-num text-game-fame">{formatMetric(row.fame)}</td>
+      }
+    ]
+  })
+
+  function handlePageChange(page: number) {
+    table.setPageIndex(page - 1)
+  }
+
+  function handlePageSizeChange(value: string | null) {
+    if (value !== null) {
+      table.setPageSize(Number(value))
+    }
+  }
+
+  function renderDetail(row: { original: FeatureRow }) {
+    return (
+      <div className="bg-surface px-4 py-2 text-xs">{row.original.characterName} 상세 보기</div>
+    )
+  }
+
+  return (
+    <div className="max-w-[560px] border border-line bg-canvas">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
+        <span className="num text-xs text-fg-subtle">
+          현재 페이지 선택 {table.selectedRows.length}명
+          {table.otherPageSelectedCount > 0
+            ? ` (다른 페이지 ${table.otherPageSelectedCount}명)`
+            : ''}
+        </span>
+      </div>
+      <DataTable
+        table={table}
+        fixed
+        aria-label="페이지 이동 예시"
+        renderDetail={renderDetail}
+        empty={<p className="state">표시할 캐릭터가 없습니다.</p>}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line p-3">
+        <div className="min-w-0 flex-[1_1_252px] [&>.pagination]:justify-start [&>.pagination]:border-t-0">
+          <Pagination
+            page={table.pagination.pageIndex + 1}
+            pageCount={table.pageCount}
+            onPageChange={handlePageChange}
+            disabled={table.pageCount === 0}
+          />
+        </div>
+        <Select.Root
+          items={PAGE_SIZE_ITEMS}
+          value={String(table.pagination.pageSize)}
+          onValueChange={handlePageSizeChange}
+        >
+          <Select.Trigger size="sm" aria-label="페이지당 행 수">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popup aria-label="페이지당 행 수">
+            {PAGE_SIZE_ITEMS.map((item) => (
+              <Select.Item key={item.value} value={item.value}>
+                <Select.ItemText>{item.label}</Select.ItemText>
+              </Select.Item>
+            ))}
+          </Select.Popup>
+        </Select.Root>
+      </div>
+    </div>
+  )
+}
+
 export const SearchAndFilter: Story = {
   name: '검색과 필터',
   render: () => <SearchAndFilterTable />
@@ -550,4 +703,9 @@ export const SearchAndFilter: Story = {
 export const SelectionAndDetail: Story = {
   name: '행 선택과 상세 펼침',
   render: () => <SelectionAndDetailTable />
+}
+
+export const PaginationExample: Story = {
+  name: '페이지 이동',
+  render: () => <PaginatedTable />
 }

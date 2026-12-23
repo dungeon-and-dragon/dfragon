@@ -47,6 +47,7 @@ import {
   type TableColumnVisibility,
   type TableExpanded,
   type TableHeaderState,
+  type TablePaginationState,
   type TableRowSelection,
   type TableRowState,
   type TableSort,
@@ -319,6 +320,7 @@ export function dataTableTypeExamples() {
   }
   const pinPos: TableColumnPinPosition = 'left'
   const sortVal: TableSortValue = 0
+  const paginationSample: TablePaginationState = { pageIndex: 0, pageSize: 8 }
 
   expectTypeOf(firstRow).toEqualTypeOf<DataTableRow<DataTableRowSample>>()
   expectTypeOf(firstCol).toEqualTypeOf<TableColumnState>()
@@ -333,6 +335,9 @@ export function dataTableTypeExamples() {
   expectTypeOf<TableSortValue>().toEqualTypeOf<number | string | boolean | null | undefined>()
   expectTypeOf(pinPos).toEqualTypeOf<'left'>()
   expectTypeOf(sortVal).toEqualTypeOf<number>()
+  expectTypeOf(paginationSample).toEqualTypeOf<TablePaginationState>()
+  expectTypeOf(table.pageCount).toEqualTypeOf<number>()
+  expectTypeOf(table.otherPageSelectedCount).toEqualTypeOf<number>()
 
   return (
     <>

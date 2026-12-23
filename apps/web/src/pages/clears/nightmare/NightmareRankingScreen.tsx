@@ -114,7 +114,16 @@ function RankingPages({
   const [page, setPage] = useState(1)
   const rows = rankingRowsOf(ranking, filter)
   const pageCount = Math.ceil(rows.length / PAGE_SIZE)
-  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  if (pageCount > 0 && page > pageCount) {
+    setPage(pageCount)
+  }
+  const currentPage = pageCount > 0 ? Math.min(Math.max(1, page), pageCount) : 1
+  const shown = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+
+  function handlePageChange(next: number): void {
+    const clamped = Math.min(Math.max(1, next), Math.max(1, pageCount))
+    setPage(clamped)
+  }
 
   if (rows.length === 0) {
     return <StateMessage kind="empty">{EMPTY_MESSAGE}</StateMessage>
@@ -123,7 +132,9 @@ function RankingPages({
   return (
     <>
       <NightmareRankingTable rows={shown} showsGrow={filter.jobGrowId === undefined} />
-      {pageCount > 1 && <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />}
+      {pageCount > 1 && (
+        <Pagination page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} />
+      )}
     </>
   )
 }

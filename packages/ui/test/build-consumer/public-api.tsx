@@ -31,6 +31,7 @@ import type {
   TableColumnState,
   TableExpanded,
   TableHeaderState,
+  TablePaginationState,
   TableRowSelection,
   TableRowState,
   TableSort,
@@ -71,6 +72,7 @@ export type PublicProps = {
   tableExpanded: TableExpanded
   tableRowState: TableRowState
   tableHeaderState: TableHeaderState
+  tablePagination: TablePaginationState
   tablePinning: TableColumnPinning
   tableSort: TableSort
   field: TextFieldProps
