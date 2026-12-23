@@ -4,6 +4,7 @@ import { RANKING_JOBS } from '#entities/character'
 import type { SortDirection } from '#shared/ui/SortableHeading'
 import { growSprite } from '#widgets/ranking-filter'
 import { AdventureRosterTable, type AdventureRosterRow } from './AdventureRosterTable'
+import { sortRosterByFame } from './owned-roster'
 import {
   SAMPLE_ADVENTURES,
   SAMPLE_CHARACTERS,
@@ -54,13 +55,12 @@ export function AdventurePreview(): React.JSX.Element {
       <section className="site-panel" aria-label="주간 현황 예시">
         <div className="section-title">
           <h2>주간 현황</h2>
-          <span className="section-title-count">{members.length}</span>
           <div className="section-title-actions">
             <StatusChip tone="neutral">저장되지 않음</StatusChip>
           </div>
         </div>
         <AdventureRosterTable
-          rows={members.map(toRosterRow)}
+          rows={sortRosterByFame(members.map(toRosterRow), direction)}
           columns={SAMPLE_COLUMNS}
           fame={direction}
           onSort={toggleFameOrder}

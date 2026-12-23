@@ -7,7 +7,10 @@ const characterSchema = adventureCharactersSchema.shape.characters.element.exten
   visible: z.boolean(),
   weekly: z.boolean()
 })
-const rosterSchema = adventureCharactersSchema.extend({ characters: z.array(characterSchema) })
+const rosterSchema = adventureCharactersSchema.extend({
+  characters: z.array(characterSchema),
+  customOrder: z.boolean().default(false)
+})
 const empty = z.undefined()
 
 export type OwnedCharacter = z.infer<typeof characterSchema>
@@ -50,6 +53,12 @@ export function updateAdventureCharacters(
 ) {
   return accountRequest(`${ownedAdventurePath(owner.adventureId)}/characters`, empty, {
     json: { accountId: owner.accountId, targets, ...patch }
+  })
+}
+
+export function updateCharacterOrder(owner: Owner, characters: readonly CharacterTarget[]) {
+  return accountRequest(`${ownedAdventurePath(owner.adventureId)}/characters/order`, empty, {
+    json: { accountId: owner.accountId, characters }
   })
 }
 

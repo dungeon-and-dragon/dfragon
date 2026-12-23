@@ -1,9 +1,37 @@
+import { isRecord } from '@dfragon/lib/utils/shape-check'
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import { type RankedStoredCharacter, readAdventureSetCharacters } from './ranking-stats.js'
 
 interface CharacterKey {
   readonly serverId: string
   readonly characterId: string
+}
+
+function characterKey({ serverId, characterId }: CharacterKey): string {
+  return JSON.stringify([serverId, characterId])
+}
+
+function characterOrderRanks(value: unknown): Map<string, number> | null {
+  if (!Array.isArray(value) || value.length === 0) {
+    return null
+  }
+  const ranks = new Map<string, number>()
+  for (const item of value) {
+    if (
+      !isRecord(item) ||
+      typeof item.serverId !== 'string' ||
+      typeof item.characterId !== 'string'
+    ) {
+      return null
+    }
+    const key = characterKey({ serverId: item.serverId, characterId: item.characterId })
+    if (ranks.has(key)) {
+      return null
+    }
+    ranks.set(key, ranks.size)
+  }
+
+  return ranks
 }
 
 export interface AdventureSettingsPatch {
@@ -298,6 +326,46 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
       })
     },
 
+    async reorderCharacters(
+      accountId: bigint,
+      adventureId: bigint,
+      characters: readonly CharacterKey[]
+    ): Promise<WriteResult> {
+      return client.$transaction(async (transaction) => {
+        const scope = await lockOwnerScope(transaction, accountId, adventureId)
+        if (scope === undefined) {
+          return 'notFound'
+        }
+
+        if (scope.needsVerification) {
+          return 'needsVerification'
+        }
+        const stored = await transaction.character.findMany({
+          where: { adventureId, pendingMembership: null },
+          select: { serverId: true, characterId: true }
+        })
+        const keys = new Set(characters.map(characterKey))
+        if (
+          keys.size !== characters.length ||
+          keys.size !== stored.length ||
+          stored.some((character) => !keys.has(characterKey(character)))
+        ) {
+          return 'invalidSelection'
+        }
+        const characterOrder = characters.map(({ serverId, characterId }) => ({
+          serverId,
+          characterId
+        }))
+        await transaction.adventureSettings.upsert({
+          where: { accountId_adventureId: { accountId, adventureId } },
+          create: { accountId, adventureId, characterOrder },
+          update: { characterOrder }
+        })
+
+        return 'saved'
+      })
+    },
+
     async updateCharacters(
       accountId: bigint,
       adventureId: bigint,
@@ -382,7 +450,7 @@ export async function readOwnedAdventureCharacters(
   accountId: bigint,
   adventureId: bigint
 ) {
-  const [characters, hiddenRows, excludedRows] = await Promise.all([
+  const [characters, hiddenRows, excludedRows, settings] = await Promise.all([
     readAdventureSetCharacters(client, adventureId),
     client.adventureHiddenCharacter.findMany({
       where: { adventureId },
@@ -391,17 +459,31 @@ export async function readOwnedAdventureCharacters(
     client.adventureExcludedCharacter.findMany({
       where: { accountId, adventureId },
       select: { serverId: true, characterId: true }
+    }),
+    client.adventureSettings.findUnique({
+      where: { accountId_adventureId: { accountId, adventureId } },
+      select: { characterOrder: true }
     })
   ])
-  const keyOf = ({ serverId, characterId }: CharacterKey) => `${serverId}:${characterId}`
-  const hidden = new Set(hiddenRows.map(keyOf))
-  const excluded = new Set(excludedRows.map(keyOf))
-
-  return characters.map((character) => {
-    const key = keyOf(character)
+  const hidden = new Set(hiddenRows.map(characterKey))
+  const excluded = new Set(excludedRows.map(characterKey))
+  const ranks = characterOrderRanks(settings?.characterOrder)
+  const customOrder = ranks !== null
+  const ordered =
+    ranks !== null
+      ? characters.toSorted(
+          (left, right) =>
+            (ranks.get(characterKey(left)) ?? ranks.size) -
+            (ranks.get(characterKey(right)) ?? ranks.size)
+        )
+      : characters
+  const rows = ordered.map((character) => {
+    const key = characterKey(character)
     const visible = !hidden.has(key)
     const weekly = !excluded.has(key)
 
     return { ...character, visible, weekly }
   })
+
+  return { characters: rows, customOrder }
 }

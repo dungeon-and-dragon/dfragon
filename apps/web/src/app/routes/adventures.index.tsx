@@ -4,7 +4,7 @@ import { pageHead } from '#shared/lib/page-head'
 
 type AdventureSearch = ReturnType<typeof parseWeeklySearch> & {
   adventureId?: string
-  panel?: 'settings' | 'preview'
+  panel?: 'settings'
 }
 
 export const Route = createFileRoute('/adventures/')({
@@ -12,7 +12,7 @@ export const Route = createFileRoute('/adventures/')({
   validateSearch: (search: Record<string, unknown>): AdventureSearch => ({
     ...parseWeeklySearch(search),
     adventureId: typeof search.adventureId === 'string' ? search.adventureId : undefined,
-    panel: search.panel === 'settings' || search.panel === 'preview' ? search.panel : undefined
+    panel: search.panel === 'settings' ? search.panel : undefined
   }),
   component: AdventureLandingPage
 })

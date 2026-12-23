@@ -42,21 +42,13 @@ export function AdventureRosterTable({
 }: {
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
-  fame: SortDirection
+  fame?: SortDirection
   onSort: () => void
   onToggleVisibility: (character: AdventureRosterRow) => void
   showAdventure?: boolean
   disabled?: boolean
   portrait?: (row: AdventureRosterRow) => ReactNode
 }): React.JSX.Element {
-  const sorted = rows.toSorted((left, right) => {
-    if (fame === 'ascending') {
-      return (left.fame ?? Infinity) - (right.fame ?? Infinity)
-    }
-
-    return (right.fame ?? -1) - (left.fame ?? -1)
-  })
-
   return (
     <div className="table-scroll @container/adventure">
       <table className="table table-fixed">
@@ -83,8 +75,8 @@ export function AdventureRosterTable({
             )}
             <SortableHeading
               label="명성"
-              direction={fame}
-              sorted
+              direction={fame ?? 'descending'}
+              sorted={fame !== undefined}
               onSort={onSort}
               className={`table-num ${ROSTER_WIDE_ONLY}`}
             />
@@ -112,7 +104,7 @@ export function AdventureRosterTable({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((row) => (
+          {rows.map((row) => (
             <RosterRow
               key={`${row.adventureId}/${characterKey(row)}`}
               row={row}

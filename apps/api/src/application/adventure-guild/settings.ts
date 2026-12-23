@@ -1,4 +1,8 @@
-import type { AdventureCharacterSettingsPatch, AdventureSettingsPatch } from '@dfragon/database'
+import type {
+  AdventureCharacterSettingsPatch,
+  AdventureSettingsPatch,
+  TimelineCharacter
+} from '@dfragon/database'
 import { TimelineSyncRequestService } from '#application/character-timeline/index.js'
 import { AdventureAccessFailure } from '#domain/adventure-guild/index.js'
 import { AdventureGuildService, noSeasonBackfill } from './service.js'
@@ -75,6 +79,14 @@ export class AdventureSettingsService {
 
   async reorder(accountId: bigint, adventureIds: readonly bigint[]) {
     this.assertSaved(await this.repository.reorder(accountId, adventureIds))
+  }
+
+  async reorderCharacters(
+    accountId: bigint,
+    adventureId: bigint,
+    characters: readonly TimelineCharacter[]
+  ) {
+    this.assertSaved(await this.repository.reorderCharacters(accountId, adventureId, characters))
   }
 
   async unlink(accountId: bigint, adventureId: bigint) {

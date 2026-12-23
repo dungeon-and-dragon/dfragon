@@ -36,6 +36,10 @@ const characterIdentity = z.object({
   characterId: z.string().min(1).max(80)
 })
 
+export const characterOrderInput = accountInput.extend({
+  characters: z.array(characterIdentity).min(1)
+})
+
 export const charactersInput = accountInput
   .extend({
     targets: z.union([z.literal('all'), z.array(characterIdentity).min(1).max(500)]),

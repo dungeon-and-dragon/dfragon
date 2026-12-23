@@ -68,7 +68,7 @@ export interface OwnedAdventureScope {
   readonly adventureName: string
   readonly repository: AdventureGuildRepository
   readonly timelineRequests?: TimelineSyncRequestRepository
-  readCharacters(): Promise<ManagedAdventureCharacter[]>
+  readCharacters(): Promise<{ characters: ManagedAdventureCharacter[]; customOrder: boolean }>
 }
 
 type OwnedResult<Result> =
@@ -105,5 +105,10 @@ export interface AdventureSettingsRepository {
     patch: AdventureCharacterSettingsPatch
   ): Promise<WriteResult>
   reorder(accountId: bigint, adventureIds: readonly bigint[]): Promise<WriteResult>
+  reorderCharacters(
+    accountId: bigint,
+    adventureId: bigint,
+    characters: readonly TimelineCharacter[]
+  ): Promise<WriteResult>
   unlink(accountId: bigint, adventureId: bigint): Promise<WriteResult>
 }

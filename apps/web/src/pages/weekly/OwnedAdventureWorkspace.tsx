@@ -1,4 +1,4 @@
-import { Button, ChevronDownIcon, ChipGroup, PlusIcon, StatusChip, Tabs } from '@dfragon/ui'
+import { Button, ChevronDownIcon, ChipGroup, PlusIcon, Select, Tabs } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { type OwnedAdventure, MAX_OWNED_ADVENTURES, accountErrorMessage } from '#entities/account'
@@ -12,8 +12,6 @@ import {
 import { GroupStatus } from './OwnedGroupStatus'
 import { OwnedAdventureQueries } from './OwnedAdventureQueries'
 import { OwnedAdventureSettings } from './OwnedAdventureSettings'
-import { PublicAdventurePanel } from './PublicAdventurePanel'
-import { usePublicAdventure } from './usePublicAdventure'
 import {
   type AdventureGroup,
   type OwnedAdventureActions,
@@ -23,17 +21,29 @@ import {
 } from './api/useOwnedManagement'
 import {
   type OwnedPreferences,
+  type OwnedRosterSort,
   loadOwnedPreferences,
   saveOwnedPreferences
 } from './owned-preferences'
-import { ADVENTURE_COLORS, requiresVerification, rosterColumns, rosterRows } from './owned-roster'
+import {
+  ADVENTURE_COLORS,
+  orderedRosterRows,
+  requiresVerification,
+  rosterColumns
+} from './owned-roster'
 
-export type ManagementPanel = 'settings' | 'preview'
+export type ManagementPanel = 'settings'
 export type ManagementSelection = { adventureId: string; panel?: ManagementPanel }
 
 const VIEW_CHOICES = [
   { value: 'combined', label: '통합 목록' },
   { value: 'grouped', label: '모험단별 그룹' }
+] as const
+
+const SORT_CHOICES = [
+  { value: 'default', label: '기본 순서' },
+  { value: 'descending', label: '명성 높은 순' },
+  { value: 'ascending', label: '명성 낮은 순' }
 ] as const
 
 type WorkspaceProps = {
@@ -81,11 +91,8 @@ function Workspace({
     setPrefs((current) => ({ ...current, view }))
   }
 
-  function toggleFame(): void {
-    setPrefs((current) => ({
-      ...current,
-      fame: current.fame === 'descending' ? 'ascending' : 'descending'
-    }))
+  function changeSort(sort: OwnedRosterSort): void {
+    setPrefs((current) => ({ ...current, sort }))
   }
 
   if (list.error !== null) {
@@ -100,16 +107,6 @@ function Workspace({
     return <Navigate to="/account/adventure-verification" replace />
   }
 
-  if (activePanel === 'preview' && active !== undefined && !actions.pending) {
-    return (
-      <OwnedPreview
-        key={active.adventureId}
-        adventureId={active.adventureId}
-        onNavigate={onNavigate}
-      />
-    )
-  }
-
   return (
     <ManagementView
       accountId={accountId}
@@ -120,7 +117,7 @@ function Workspace({
       prefs={prefs}
       onNavigate={onNavigate}
       onChangeView={changeView}
-      onSort={toggleFame}
+      onChangeSort={changeSort}
     />
   )
 }
@@ -134,7 +131,7 @@ function ManagementView({
   prefs,
   onNavigate,
   onChangeView,
-  onSort
+  onChangeSort
 }: {
   accountId: string
   actions: OwnedAdventureActions
@@ -144,15 +141,20 @@ function ManagementView({
   prefs: OwnedPreferences
   onNavigate: (selection: ManagementSelection) => void
   onChangeView: (view: OwnedPreferences['view']) => void
-  onSort: () => void
+  onChangeSort: (sort: OwnedRosterSort) => void
 }): React.JSX.Element {
   const groups = useManagedGroups(accountId, active !== undefined ? [active] : adventures)
   const solo = active !== undefined ? groups[0] : undefined
   const activeId = active?.adventureId ?? 'all'
+  const hasSavedOrder = groups.some(({ roster }) => roster?.customOrder)
   const mode = active === undefined && prefs.view === 'grouped' ? 'grouped' : 'combined'
 
   function pick(adventureId: string): void {
     onNavigate({ adventureId })
+  }
+
+  function useDefaultSort(): void {
+    onChangeSort('default')
   }
 
   function toggleRow(row: AdventureRosterRow): void {
@@ -198,13 +200,14 @@ function ManagementView({
           adventures={adventures}
           actions={actions}
           onNavigate={onNavigate}
+          onDefaultSort={useDefaultSort}
         />
       )}
       {solo !== undefined && !showSettings && (
         <OwnedAdventureSummary
           group={solo}
           prefs={prefs}
-          onSort={onSort}
+          onChangeSort={onChangeSort}
           onToggle={toggleRow}
           onNavigate={onNavigate}
           disabled={actions.pending}
@@ -215,9 +218,6 @@ function ManagementView({
           <section className="site-panel">
             <div className="section-title">
               <h2>{mode === 'grouped' ? '모험단별 그룹' : '전체 캐릭터'}</h2>
-              <span className="section-title-count">
-                {mode === 'grouped' ? adventures.length : groups.flatMap(rosterRows).length}
-              </span>
               <div className="section-title-actions">
                 <SegmentedChips>
                   <ChipGroup
@@ -227,6 +227,7 @@ function ManagementView({
                     onValueChange={onChangeView}
                   />
                 </SegmentedChips>
+                <RosterSort value={prefs.sort} onChange={onChangeSort} stored={hasSavedOrder} />
               </div>
             </div>
             {mode === 'combined' && (
@@ -237,7 +238,7 @@ function ManagementView({
                 <Roster
                   groupList={groups}
                   prefs={prefs}
-                  onSort={onSort}
+                  onChangeSort={onChangeSort}
                   onToggle={toggleRow}
                   showAdventure
                   disabled={actions.pending}
@@ -252,7 +253,7 @@ function ManagementView({
                 group={group}
                 defaultOpen={index === 0}
                 prefs={prefs}
-                onSort={onSort}
+                onChangeSort={onChangeSort}
                 onToggle={toggleRow}
                 onNavigate={onNavigate}
                 disabled={actions.pending}
@@ -266,7 +267,7 @@ function ManagementView({
 
 type RosterActions = {
   prefs: OwnedPreferences
-  onSort: () => void
+  onChangeSort: (sort: OwnedRosterSort) => void
   onToggle: (row: AdventureRosterRow) => void
   disabled: boolean
 }
@@ -274,7 +275,7 @@ type RosterActions = {
 function Roster({
   groupList,
   prefs,
-  onSort,
+  onChangeSort,
   onToggle,
   showAdventure,
   disabled
@@ -282,17 +283,25 @@ function Roster({
   groupList: readonly AdventureGroup[]
   showAdventure?: boolean
 }): React.JSX.Element | null {
-  const rows = groupList.flatMap(rosterRows)
+  const rows = orderedRosterRows(groupList, prefs.sort)
   if (rows.length === 0) {
     return null
+  }
+
+  const hasCustomOrder = groupList.some(({ roster }) => roster?.customOrder)
+  const fame = prefs.sort === 'default' ? undefined : prefs.sort
+  const ranking = hasCustomOrder ? fame : (fame ?? 'descending')
+
+  function toggleFame(): void {
+    onChangeSort(ranking === 'descending' ? 'ascending' : 'descending')
   }
 
   return (
     <AdventureRosterTable
       rows={rows}
       columns={rosterColumns(groupList)}
-      fame={prefs.fame}
-      onSort={onSort}
+      fame={ranking}
+      onSort={toggleFame}
       showAdventure={showAdventure}
       onToggleVisibility={onToggle}
       disabled={disabled}
@@ -329,9 +338,6 @@ function GroupCard({
               name={adventure.alias ?? adventure.adventureName}
               color={ADVENTURE_COLORS[adventure.color].style}
             />
-            {group.roster !== undefined && (
-              <span className="section-title-count">{group.roster.characters.length}</span>
-            )}
           </summary>
           <GroupStatus group={group} />
           <Roster groupList={[group]} {...rosterActions} />
@@ -354,19 +360,11 @@ function OwnedAdventureSummary({
   group: AdventureGroup
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
-  const { adventure, roster, weekly } = group
+  const { adventure } = group
   const { adventureId, adventureName } = adventure
-  const rows = rosterRows(group)
-  const included = rows.filter((row) => row.weekly)
-  const visibleCount = rows.filter((row) => row.visible).length
-  const completed = included.reduce((count, row) => count + (row.weeklyClears?.length ?? 0), 0)
 
   function openSettings(): void {
     onNavigate({ adventureId, panel: 'settings' })
-  }
-
-  function openPreview(): void {
-    onNavigate({ adventureId, panel: 'preview' })
   }
 
   return (
@@ -385,11 +383,8 @@ function OwnedAdventureSummary({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={rosterActions.disabled} onClick={openPreview}>
-              공개 미리보기
-            </Button>
             <Button size="sm" onClick={openSettings}>
-              공개 및 숙제 설정
+              수정
             </Button>
             {!requiresVerification(group) && (
               <Link
@@ -402,26 +397,17 @@ function OwnedAdventureSummary({
             )}
           </div>
         </header>
-        {roster !== undefined && !requiresVerification(group) && (
-          <dl className="flex flex-wrap gap-6 border-t border-line bg-surface px-4 py-3 min-[900px]:px-3">
-            <Count label="캐릭터" value={rows.length} />
-            <Count label="공개" value={visibleCount} />
-            <Count label="숙제 포함" value={included.length} />
-            <Count
-              label="주간 클리어"
-              value={
-                weekly !== undefined
-                  ? `${completed} / ${included.length * weekly.clearNames.length}`
-                  : '—'
-              }
-            />
-          </dl>
-        )}
       </section>
       <section className="site-panel">
         <div className="section-title">
           <h3>주간 현황</h3>
-          <span className="section-title-count">{rows.length}</span>
+          <div className="section-title-actions">
+            <RosterSort
+              value={rosterActions.prefs.sort}
+              onChange={rosterActions.onChangeSort}
+              stored={group.roster?.customOrder === true}
+            />
+          </div>
         </div>
         <GroupStatus group={group} />
         <Roster groupList={[group]} {...rosterActions} />
@@ -430,47 +416,39 @@ function OwnedAdventureSummary({
   )
 }
 
-function Count({ label, value }: { label: string; value: number | string }): React.JSX.Element {
-  return (
-    <div className="stat">
-      <dt className="stat-label">{label}</dt>
-      <dd className="stat-value">{value}</dd>
-    </div>
-  )
-}
-
-function OwnedPreview({
-  adventureId,
-  onNavigate
+function RosterSort({
+  value,
+  onChange,
+  stored
 }: {
-  adventureId: string
-  onNavigate: (selection: ManagementSelection) => void
+  value: OwnedRosterSort
+  stored: boolean
+  onChange: (sort: OwnedRosterSort) => void
 }): React.JSX.Element {
-  const { data, error, fetchStatus } = usePublicAdventure(adventureId)
-  const revalidating = fetchStatus !== 'idle'
-
-  function back(): void {
-    onNavigate({ adventureId })
+  function select(next: OwnedRosterSort | null): void {
+    if (next !== null) {
+      onChange(next)
+    }
   }
 
+  const items = SORT_CHOICES.map(({ value, label }) => {
+    const display = value === 'default' && stored ? '저장 순서' : label
+
+    return { value, label: display }
+  })
+
   return (
-    <div className="site-panels">
-      <section className="site-panel flex flex-wrap items-center justify-between gap-3 bg-inset px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusChip tone="signal">공개 미리보기</StatusChip>
-          <span className="text-xs text-fg-muted">방문자에게 보이는 화면</span>
-        </div>
-        <Button size="sm" onClick={back}>
-          관리로 돌아가기
-        </Button>
-      </section>
-      {!revalidating && error !== null && (
-        <StateMessage kind="error">공개 목록을 조회하지 못했습니다.</StateMessage>
-      )}
-      {revalidating && <StateMessage kind="pending">공개 목록 확인 중</StateMessage>}
-      {!revalidating && data !== undefined && error === null && (
-        <PublicAdventurePanel adventure={data} />
-      )}
-    </div>
+    <Select.Root items={items} value={value} onValueChange={select}>
+      <Select.Trigger size="sm" aria-label="캐릭터 정렬">
+        <Select.Value />
+      </Select.Trigger>
+      <Select.Popup>
+        {items.map(({ value, label }) => (
+          <Select.Item key={value} value={value}>
+            <Select.ItemText>{label}</Select.ItemText>
+          </Select.Item>
+        ))}
+      </Select.Popup>
+    </Select.Root>
   )
 }
