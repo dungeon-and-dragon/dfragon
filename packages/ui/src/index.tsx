@@ -69,6 +69,7 @@ export type {
   DataTableResult,
   DataTableRow,
   TableColumn,
+  TableColumnFilter,
   TableColumnPinPosition,
   TableColumnPinning,
   TableColumnState,

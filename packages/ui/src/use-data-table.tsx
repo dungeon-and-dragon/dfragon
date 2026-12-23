@@ -1,10 +1,13 @@
 import {
   getCoreRowModel,
+  getFilteredRowModel,
   getSortedRowModel,
   useReactTable,
   type Column,
   type ColumnDef,
+  type ColumnFiltersState,
   type ColumnPinningState,
+  type FilterFn,
   type SortingState,
   type Updater
 } from '@tanstack/react-table'
@@ -31,6 +34,8 @@ export type TableColumnPinning = {
 
 export type TableColumnVisibility = Readonly<Record<string, boolean>>
 
+export type TableColumnFilter = { id: string; value: unknown }
+
 export interface TableColumnState {
   id: string
   visible: boolean
@@ -38,6 +43,8 @@ export interface TableColumnState {
   canSort: boolean
   sortDirection: 'asc' | 'desc' | false
   sortIndex: number
+  canFilter: boolean
+  filterValue: unknown
   canPin: boolean
   pinned: TableColumnPinPosition | false
   pinOffset?: number
@@ -46,6 +53,7 @@ export interface TableColumnState {
   isFirstPinnedRight: boolean
   size?: number
   toggleSort: (multi?: boolean) => void
+  setFilterValue: (value: unknown) => void
   pin: (position: TableColumnPinPosition | false) => void
   toggleVisibility: (visible?: boolean) => void
 }
@@ -57,10 +65,14 @@ export interface TableColumn<T> {
   cell?: (data: T, index: number, column: TableColumnState) => ReactNode
   compare?: (a: T, b: T) => number
   sortValue?: (row: T) => TableSortValue
+  filterValue?: (row: T) => unknown
+  filterFn?: (row: T, filterValue: unknown) => boolean
   size?: number
   minSize?: number
   maxSize?: number
   enableSorting?: boolean
+  enableColumnFilter?: boolean
+  enableGlobalFilter?: boolean
   enablePinning?: boolean
   enableHiding?: boolean
   sortDescFirst?: boolean
@@ -75,6 +87,13 @@ export interface DataTableOptions<T> {
   defaultSorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
   multiSort?: boolean
+  globalFilter?: string
+  defaultGlobalFilter?: string
+  onGlobalFilterChange?: (value: string) => void
+  globalFilterFn?: (row: T, filterValue: string) => boolean
+  columnFilters?: readonly TableColumnFilter[]
+  defaultColumnFilters?: readonly TableColumnFilter[]
+  onColumnFiltersChange?: (filters: TableColumnFilter[]) => void
   columnPinning?: TableColumnPinning
   defaultColumnPinning?: TableColumnPinning
   onColumnPinningChange?: (pinning: TableColumnPinning) => void
@@ -93,6 +112,8 @@ export interface DataTableResult<T = unknown> {
   colgroup: ReactNode
   header: ReactNode
   rows: readonly DataTableRow<T>[]
+  totalRowCount: number
+  filteredRowCount: number
   visibleColumns: readonly TableColumnState[]
   allColumns: readonly TableColumnState[]
   getColumn: (id: string) => TableColumnState | undefined
@@ -100,6 +121,17 @@ export interface DataTableResult<T = unknown> {
   setSorting: (sorting: TableSort[] | ((current: TableSort[]) => TableSort[])) => void
   toggleSort: (id: string, multi?: boolean) => void
   clearSorting: () => void
+  globalFilter: string
+  setGlobalFilter: (value: string | ((current: string) => string)) => void
+  columnFilters: readonly TableColumnFilter[]
+  setColumnFilters: (
+    filters:
+      | readonly TableColumnFilter[]
+      | ((current: TableColumnFilter[]) => readonly TableColumnFilter[])
+  ) => void
+  setColumnFilter: (id: string, value: unknown) => void
+  clearFilters: () => void
+  hasActiveFilters: boolean
   columnPinning: Required<TableColumnPinning>
   setColumnPinning: (
     pinning: TableColumnPinning | ((current: Required<TableColumnPinning>) => TableColumnPinning)
@@ -148,6 +180,20 @@ function normalizePinning(pinning?: TableColumnPinning): PinningStateNormalized 
   return { left, right }
 }
 
+function isEmptyFilterValue(value: unknown): boolean {
+  return value === undefined || value === null || value === ''
+}
+
+function normalizeColumnFilters(filters?: readonly TableColumnFilter[]): TableColumnFilter[] {
+  if (filters === undefined) {
+    return []
+  }
+
+  return filters
+    .filter((entry) => !isEmptyFilterValue(entry.value))
+    .map((entry) => ({ id: entry.id, value: entry.value }))
+}
+
 function normalizeVisibility(visibility?: TableColumnVisibility): Record<string, boolean> {
   if (visibility === undefined) {
     return {}
@@ -189,21 +235,73 @@ function isColumnSortable<T>(column: TableColumn<T> | undefined): boolean {
   return column.compare !== undefined || column.sortValue !== undefined
 }
 
-function columnDefinition<T>(column: TableColumn<T>, descending: boolean): ColumnDef<T> {
-  const { id, compare, sortValue } = column
+function isColumnFilterable<T>(column: TableColumn<T> | undefined): boolean {
+  if (column === undefined || column.enableColumnFilter === false) {
+    return false
+  }
+
+  return column.filterFn !== undefined || column.filterValue !== undefined
+}
+
+function isColumnGloballySearchable<T>(column: TableColumn<T>): boolean {
+  if (column.enableGlobalFilter !== true) {
+    return false
+  }
+
+  return column.filterValue !== undefined || column.sortValue !== undefined
+}
+
+function columnFilterFn<T>(column: TableColumn<T>): FilterFn<T> | undefined {
+  if (!isColumnFilterable(column)) {
+    return undefined
+  }
+
+  const { filterFn, filterValue } = column
+  const predicate: FilterFn<T> = (row, _columnId, value) => {
+    if (filterFn !== undefined) {
+      return filterFn(row.original, value)
+    }
+
+    return filterValue!(row.original) === value
+  }
+
+  predicate.autoRemove = isEmptyFilterValue
+
+  return predicate
+}
+
+function columnDefinition<T>(
+  column: TableColumn<T>,
+  descending: boolean,
+  isGlobalTarget: boolean
+): ColumnDef<T> {
+  const { id, compare, sortValue, filterValue } = column
   const enablePinning = column.enablePinning !== false
   const enableHiding = column.enableHiding !== false
+  const filterFn = columnFilterFn(column)
+  const enableColumnFilter = filterFn !== undefined
+  const enableGlobalFilter = isGlobalTarget || isColumnGloballySearchable(column)
   const common = {
     id,
     enablePinning,
     enableHiding,
+    enableColumnFilter,
+    enableGlobalFilter,
+    filterFn,
     sortDescFirst: column.sortDescFirst,
     size: column.size,
     minSize: column.minSize,
     maxSize: column.maxSize
   }
 
+  const needsAccessorForFilter = enableColumnFilter || enableGlobalFilter
+  const filterAccessor = (row: T): unknown => (filterValue !== undefined ? filterValue(row) : row)
+
   if (column.enableSorting === false) {
+    if (needsAccessorForFilter) {
+      return { ...common, accessorFn: filterAccessor, enableSorting: false }
+    }
+
     return { ...common, enableSorting: false }
   }
 
@@ -220,6 +318,10 @@ function columnDefinition<T>(column: TableColumn<T>, descending: boolean): Colum
   }
 
   if (compare === undefined) {
+    if (needsAccessorForFilter) {
+      return { ...common, accessorFn: filterAccessor, enableSorting: false }
+    }
+
     return { ...common, enableSorting: false }
   }
 
@@ -403,6 +505,13 @@ export function useDataTable<T>({
   defaultSorting,
   onSortingChange,
   multiSort = false,
+  globalFilter: controlledGlobalFilter,
+  defaultGlobalFilter = '',
+  onGlobalFilterChange,
+  globalFilterFn,
+  columnFilters: controlledColumnFilters,
+  defaultColumnFilters,
+  onColumnFiltersChange,
   columnPinning: controlledPinning,
   defaultColumnPinning,
   onColumnPinningChange,
@@ -413,6 +522,10 @@ export function useDataTable<T>({
   const [uncontrolledSorting, setUncontrolledSorting] = useState<TableSort[]>(() =>
     normalizeSorting(defaultSorting)
   )
+  const [uncontrolledGlobalFilter, setUncontrolledGlobalFilter] = useState(defaultGlobalFilter)
+  const [uncontrolledColumnFilters, setUncontrolledColumnFilters] = useState<TableColumnFilter[]>(
+    () => normalizeColumnFilters(defaultColumnFilters)
+  )
   const [uncontrolledPinning, setUncontrolledPinning] = useState<PinningStateNormalized>(() =>
     normalizePinning(defaultColumnPinning)
   )
@@ -420,6 +533,8 @@ export function useDataTable<T>({
     () => normalizeVisibility(defaultColumnVisibility)
   )
   const sortingRef = useRef(uncontrolledSorting)
+  const globalFilterRef = useRef(uncontrolledGlobalFilter)
+  const columnFiltersRef = useRef(uncontrolledColumnFilters)
   const pinningRef = useRef(uncontrolledPinning)
   const visibilityRef = useRef(uncontrolledVisibility)
 
@@ -436,6 +551,16 @@ export function useDataTable<T>({
     controlledSorting,
     uncontrolledSorting
   )
+  const rawGlobalFilter =
+    controlledGlobalFilter !== undefined ? controlledGlobalFilter : uncontrolledGlobalFilter
+  const trimmedGlobalFilter = rawGlobalFilter.trim()
+  const rawColumnFilters =
+    controlledColumnFilters !== undefined
+      ? normalizeColumnFilters(controlledColumnFilters)
+      : uncontrolledColumnFilters
+  const effectiveColumnFilters = rawColumnFilters.filter((entry) =>
+    isColumnFilterable(columnsById.get(entry.id))
+  )
 
   const rawPinning =
     controlledPinning !== undefined ? normalizePinning(controlledPinning) : uncontrolledPinning
@@ -447,12 +572,31 @@ export function useDataTable<T>({
   const resolvedPinning = effectivePinning(rawPinning, columnsById)
   const resolvedVisibility = effectiveVisibility(rawVisibility, columnsById)
   const sortDirectionById = new Map(rawSorting.map((entry) => [entry.id, entry.desc]))
+  const globalTargetId =
+    globalFilterFn !== undefined
+      ? activeColumns.find((column) => column.enableGlobalFilter !== false)?.id
+      : undefined
+  const hasGlobalTarget =
+    globalTargetId !== undefined ||
+    activeColumns.some((column) => isColumnGloballySearchable(column))
   const definitions = activeColumns.map((column) =>
-    columnDefinition(column, sortDirectionById.get(column.id) === true)
+    columnDefinition(
+      column,
+      sortDirectionById.get(column.id) === true,
+      globalTargetId === column.id
+    )
   )
 
   if (controlledSorting !== undefined || sort !== undefined) {
     sortingRef.current = rawSorting
+  }
+
+  if (controlledGlobalFilter !== undefined) {
+    globalFilterRef.current = rawGlobalFilter
+  }
+
+  if (controlledColumnFilters !== undefined) {
+    columnFiltersRef.current = effectiveColumnFilters
   }
 
   if (controlledPinning !== undefined) {
@@ -466,7 +610,28 @@ export function useDataTable<T>({
   // data 참조가 같아도 getRowId나 각 열의 sortValue, compare 클로저 변경이 즉시 정렬에 반영되도록 새 배열을 넘긴다.
   const tableData = [...data]
   const coreRowModel = getCoreRowModel<T>()
+  const filteredRowModel = getFilteredRowModel<T>()
   const sortedRowModel = getSortedRowModel<T>()
+
+  const resolvedGlobalFilterFn: FilterFn<T> = (row, columnId, value) => {
+    const query = String(value)
+
+    if (globalFilterFn !== undefined) {
+      return globalFilterFn(row.original, query)
+    }
+
+    const definition = columnsById.get(columnId)
+    const raw =
+      definition?.filterValue !== undefined
+        ? definition.filterValue(row.original)
+        : definition?.sortValue?.(row.original)
+
+    if (raw == null) {
+      return false
+    }
+
+    return String(raw).toLowerCase().includes(query.toLowerCase())
+  }
 
   function handleSortingChange(updater: Updater<SortingState>) {
     if (sort !== undefined) {
@@ -483,6 +648,34 @@ export function useDataTable<T>({
     }
 
     onSortingChange?.(next)
+  }
+
+  function handleGlobalFilterChange(updater: Updater<string>) {
+    const base = controlledGlobalFilter !== undefined ? rawGlobalFilter : globalFilterRef.current
+    const next = applyUpdater(updater, base)
+
+    if (controlledGlobalFilter === undefined) {
+      globalFilterRef.current = next
+      setUncontrolledGlobalFilter(next)
+    }
+
+    onGlobalFilterChange?.(next)
+  }
+
+  function handleColumnFiltersChange(updater: Updater<ColumnFiltersState>) {
+    const base =
+      controlledColumnFilters !== undefined ? effectiveColumnFilters : columnFiltersRef.current
+    const applied = applyUpdater(updater, base)
+    const next = normalizeColumnFilters(applied).filter((entry) =>
+      isColumnFilterable(columnsById.get(entry.id))
+    )
+
+    if (controlledColumnFilters === undefined) {
+      columnFiltersRef.current = next
+      setUncontrolledColumnFilters(next)
+    }
+
+    onColumnFiltersChange?.(next)
   }
 
   function handlePinningChange(updater: Updater<ColumnPinningState>) {
@@ -519,16 +712,31 @@ export function useDataTable<T>({
     getRowId,
     state: {
       sorting: rawSorting,
+      globalFilter: trimmedGlobalFilter,
+      columnFilters: effectiveColumnFilters,
       columnPinning: resolvedPinning,
       columnVisibility: resolvedVisibility
     },
     enableMultiSort: true,
     enableSortingRemoval: true,
     autoResetPageIndex: false,
+    globalFilterFn: resolvedGlobalFilterFn,
+    getColumnCanGlobalFilter: (column) => {
+      if (globalFilterFn !== undefined) {
+        return column.id === globalTargetId
+      }
+
+      const definition = columnsById.get(column.id)
+
+      return definition !== undefined && isColumnGloballySearchable(definition)
+    },
     onSortingChange: handleSortingChange,
+    onGlobalFilterChange: handleGlobalFilterChange,
+    onColumnFiltersChange: handleColumnFiltersChange,
     onColumnPinningChange: handlePinningChange,
     onColumnVisibilityChange: handleVisibilityChange,
     getCoreRowModel: coreRowModel,
+    getFilteredRowModel: filteredRowModel,
     getSortedRowModel: sortedRowModel
   })
 
@@ -548,6 +756,33 @@ export function useDataTable<T>({
 
   function clearSorting() {
     handleSortingChange([])
+  }
+
+  function setColumnFilter(id: string, value: unknown) {
+    if (!columnsById.has(id)) {
+      return
+    }
+
+    const column = table.getColumn(id)
+
+    if (column === undefined || !column.getCanFilter()) {
+      return
+    }
+
+    handleColumnFiltersChange((current) => {
+      const rest = current.filter((entry) => entry.id !== id)
+
+      if (isEmptyFilterValue(value)) {
+        return rest
+      }
+
+      return [...rest, { id, value }]
+    })
+  }
+
+  function clearFilters() {
+    handleGlobalFilterChange('')
+    handleColumnFiltersChange([])
   }
 
   function pinColumn(id: string, position: TableColumnPinPosition | false) {
@@ -585,6 +820,17 @@ export function useDataTable<T>({
       setUncontrolledSorting(initialSorting)
     }
 
+    if (controlledGlobalFilter === undefined) {
+      globalFilterRef.current = defaultGlobalFilter
+      setUncontrolledGlobalFilter(defaultGlobalFilter)
+    }
+
+    if (controlledColumnFilters === undefined) {
+      const initialFilters = normalizeColumnFilters(defaultColumnFilters)
+      columnFiltersRef.current = initialFilters
+      setUncontrolledColumnFilters(initialFilters)
+    }
+
     if (controlledPinning === undefined) {
       const initialPinning = normalizePinning(defaultColumnPinning)
       pinningRef.current = initialPinning
@@ -617,6 +863,8 @@ export function useDataTable<T>({
     const canSort = column.getCanSort()
     const sortDirection = column.getIsSorted()
     const sortIndex = column.getSortIndex()
+    const canFilter = column.getCanFilter()
+    const filterValue = column.getFilterValue()
     const canPin = column.getCanPin()
     const pinned = column.getIsPinned()
     const pinOffset = pinOffsetOf(column, pinned)
@@ -632,6 +880,8 @@ export function useDataTable<T>({
       canSort,
       sortDirection,
       sortIndex,
+      canFilter,
+      filterValue,
       canPin,
       pinned,
       pinOffset,
@@ -640,6 +890,7 @@ export function useDataTable<T>({
       isFirstPinnedRight,
       size,
       toggleSort: (multi?: boolean) => toggleSort(column.id, multi),
+      setFilterValue: (nextValue: unknown) => setColumnFilter(column.id, nextValue),
       pin: (position: TableColumnPinPosition | false) => pinColumn(column.id, position),
       toggleVisibility: (nextVisible?: boolean) => toggleColumnVisibility(column.id, nextVisible)
     }
@@ -732,10 +983,40 @@ export function useDataTable<T>({
     handleVisibilityChange(updater)
   }
 
+  function setGlobalFilter(next: string | ((current: string) => string)) {
+    handleGlobalFilterChange(next)
+  }
+
+  function setColumnFilters(
+    next:
+      | readonly TableColumnFilter[]
+      | ((current: TableColumnFilter[]) => readonly TableColumnFilter[])
+  ) {
+    function updater(current: ColumnFiltersState): ColumnFiltersState {
+      if (typeof next === 'function') {
+        const currentFilters = normalizeColumnFilters(current)
+        const updatedFilters = next(currentFilters)
+
+        return normalizeColumnFilters(updatedFilters)
+      }
+
+      return normalizeColumnFilters(next)
+    }
+
+    handleColumnFiltersChange(updater)
+  }
+
+  const totalRowCount = data.length
+  const filteredRowCount = table.getFilteredRowModel().rows.length
+  const hasActiveFilters =
+    (hasGlobalTarget && trimmedGlobalFilter.length > 0) || effectiveColumnFilters.length > 0
+
   return {
     colgroup,
     header,
     rows,
+    totalRowCount,
+    filteredRowCount,
     visibleColumns,
     allColumns,
     getColumn,
@@ -743,6 +1024,13 @@ export function useDataTable<T>({
     setSorting,
     toggleSort,
     clearSorting,
+    globalFilter: rawGlobalFilter,
+    setGlobalFilter,
+    columnFilters: effectiveColumnFilters,
+    setColumnFilters,
+    setColumnFilter,
+    clearFilters,
+    hasActiveFilters,
     columnPinning: resolvedPinning,
     setColumnPinning,
     pinColumn,
