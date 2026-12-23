@@ -293,13 +293,16 @@ export function RosterVisibility({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
-      <circle cx="12" cy="12" r="2.75" />
-      {!visible && <path d="m3 3 18 18" />}
+      <path d="M4.2 10.65C6.45 8.25 9 7.25 12 7.25s5.55 1 7.8 3.4a1.95 1.95 0 0 1 0 2.7c-2.25 2.4-4.8 3.4-7.8 3.4s-5.55-1-7.8-3.4a1.95 1.95 0 0 1 0-2.7Z" />
+      {visible ? (
+        <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" opacity="0.7" />
+      ) : (
+        <path d="m5 5 14 14" />
+      )}
     </svg>
   )
 

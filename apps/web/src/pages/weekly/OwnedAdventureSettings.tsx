@@ -59,6 +59,7 @@ export function OwnedAdventureSettings({
 }): React.JSX.Element {
   const { adventure, roster } = group
   const { adventureId, adventureName } = adventure
+  const multipleAdventures = adventures.length > 1
   const blocked = requiresVerification(group)
   const disabled = actions.pending || blocked
   const rows = !blocked ? (roster?.characters ?? []) : []
@@ -68,7 +69,7 @@ export function OwnedAdventureSettings({
     !blocked && (characterOrder.changed || (roster === undefined && characterOrder.hasDraft))
 
   const { confirmDiscard, permitNextNavigation } = useUnsavedOrderGuard(
-    adventureOrder.changed || hasUnsavedCharacterOrder
+    (multipleAdventures && adventureOrder.changed) || hasUnsavedCharacterOrder
   )
 
   function back(): void {
@@ -123,30 +124,36 @@ export function OwnedAdventureSettings({
             </Button>
           </div>
         </div>
-        <div className="grid gap-6 p-4 md:grid-cols-3 min-[900px]:p-3">
-          <AliasForm
-            key={adventure.alias ?? ''}
-            adventure={adventure}
-            actions={actions}
-            disabled={disabled}
-          />
-          <fieldset
-            className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
-            disabled={disabled}
-          >
-            <legend className="field-label mb-2">색상</legend>
-            {COLOR_OPTIONS.map(([color, option]) => (
-              <ColorChoice
-                key={color}
-                id={adventureId}
-                color={color}
-                label={option.label}
-                style={option.style}
-                checked={adventure.color === color}
-                onChange={changeColor}
+        <div
+          className={`grid gap-6 p-4 min-[900px]:p-3${multipleAdventures ? ' md:grid-cols-3' : ''}`}
+        >
+          {multipleAdventures && (
+            <>
+              <AliasForm
+                key={adventure.alias ?? ''}
+                adventure={adventure}
+                actions={actions}
+                disabled={disabled}
               />
-            ))}
-          </fieldset>
+              <fieldset
+                className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
+                disabled={disabled}
+              >
+                <legend className="field-label mb-2">색상</legend>
+                {COLOR_OPTIONS.map(([color, option]) => (
+                  <ColorChoice
+                    key={color}
+                    id={adventureId}
+                    color={color}
+                    label={option.label}
+                    style={option.style}
+                    checked={adventure.color === color}
+                    onChange={changeColor}
+                  />
+                ))}
+              </fieldset>
+            </>
+          )}
           <fieldset className="m-0 flex flex-wrap items-center gap-4 border-0 p-0">
             <legend className="field-label mb-2">새로 추가되는 캐릭터에게 적용할 값</legend>
             <label className="flex items-center gap-2">
@@ -159,27 +166,31 @@ export function OwnedAdventureSettings({
             </label>
           </fieldset>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4 min-[900px]:p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="label">모험단 순서</span>
-            {adventureOrder.ordered.map((ordered, index) => (
-              <AdventureOrderItem
-                key={ordered.adventureId}
-                adventure={ordered}
-                targets={orderTargets(adventureOrder.keys, index)}
-                disabled={actions.pending}
-                onReorder={adventureOrder.move}
-              />
-            ))}
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={saveAdventureOrder}
-              disabled={actions.pending || !adventureOrder.changed}
-            >
-              모험단 순서 저장
-            </Button>
-          </div>
+        <div
+          className={`flex flex-wrap items-center gap-3 border-t border-line p-4 min-[900px]:p-3 ${multipleAdventures ? 'justify-between' : 'justify-end'}`}
+        >
+          {multipleAdventures && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="label">모험단 순서</span>
+              {adventureOrder.ordered.map((ordered, index) => (
+                <AdventureOrderItem
+                  key={ordered.adventureId}
+                  adventure={ordered}
+                  targets={orderTargets(adventureOrder.keys, index)}
+                  disabled={actions.pending}
+                  onReorder={adventureOrder.move}
+                />
+              ))}
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={saveAdventureOrder}
+                disabled={actions.pending || !adventureOrder.changed}
+              >
+                모험단 순서 저장
+              </Button>
+            </div>
+          )}
           <ConfirmPopover
             title="모험단 연동을 해제하시겠습니까?"
             confirmLabel="연동 해제"
