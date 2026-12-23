@@ -196,25 +196,87 @@ export function useOwnedAdventureActions(accountId: string) {
     visible: boolean
   ): Promise<boolean> {
     return run(async () => {
-      await updateAdventureCharacters({ accountId, adventureId }, targets, visible)
-      await client.cancelQueries({ queryKey: rosterKey(adventureId) })
-      const keys = new Set(targets.map(characterKey))
-      client.setQueryData<OwnedRoster>(rosterKey(adventureId), (roster) => {
-        if (roster === undefined) {
-          return roster
+      await applyCharacterVisibility(adventureId, targets, visible)
+    }, adventureId)
+  }
+
+  async function applyCharacterVisibility(
+    adventureId: string,
+    targets: readonly CharacterTarget[],
+    visible: boolean
+  ): Promise<void> {
+    await updateAdventureCharacters({ accountId, adventureId }, targets, visible)
+    await client.cancelQueries({ queryKey: rosterKey(adventureId) })
+    const keys = new Set(targets.map(characterKey))
+    client.setQueryData<OwnedRoster>(rosterKey(adventureId), (roster) => {
+      if (roster === undefined) {
+        return roster
+      }
+      const characters = roster.characters.map((row) => {
+        if (keys.has(characterKey(row))) {
+          return { ...row, visible }
         }
-        const characters = roster.characters.map((row) => {
-          if (keys.has(characterKey(row))) {
-            return { ...row, visible }
+
+        return row
+      })
+
+      return { ...roster, characters }
+    })
+    await client.invalidateQueries({ queryKey: rosterKey(adventureId) })
+  }
+
+  async function changeCharactersBatch(
+    batches: readonly { adventureId: string; targets: readonly CharacterTarget[] }[],
+    visible: boolean
+  ): Promise<boolean> {
+    const active = batches.filter((batch) => batch.targets.length > 0)
+
+    if (active.length === 0) {
+      return true
+    }
+
+    let partialFailure = false
+    const succeeded = await run(async () => {
+      let succeededCount = 0
+      let failedCount = 0
+      let firstError: unknown = null
+
+      for (let index = 0; index < active.length; index += 1) {
+        const batch = active[index]!
+
+        try {
+          await applyCharacterVisibility(batch.adventureId, batch.targets, visible)
+          succeededCount += 1
+        } catch (error) {
+          failedCount += 1
+
+          if (firstError === null) {
+            firstError = error
           }
 
-          return row
-        })
+          handleError(error)
+          updateAccess(client, batch.adventureId, error)
 
-        return { ...roster, characters }
-      })
-      await client.invalidateQueries({ queryKey: rosterKey(adventureId) })
-    }, adventureId)
+          if (error instanceof AccountRequestError && error.status === 401) {
+            failedCount += active.length - index - 1
+            break
+          }
+        }
+      }
+
+      if (failedCount > 0) {
+        if (succeededCount === 0) {
+          throw firstError
+        }
+
+        partialFailure = true
+        setFailure(
+          `${succeededCount}개 모험단은 반영했고 ${failedCount}개 모험단은 처리하지 못했습니다.`
+        )
+      }
+    })
+
+    return succeeded && !partialFailure
   }
 
   async function saveOrder(queryKey: QueryKey, update: () => Promise<void>): Promise<void> {
@@ -260,6 +322,7 @@ export function useOwnedAdventureActions(accountId: string) {
     failure,
     changeSettings,
     changeCharacters,
+    changeCharactersBatch,
     changeCharacterOrder,
     changeOrder,
     unlink

@@ -179,3 +179,28 @@ export function rosterRoleOptions(
 
   return roles.map((role) => ({ value: role, label: ROSTER_ROLE_LABELS[role] }))
 }
+
+export type RosterGroupSummary = Readonly<{
+  count: number
+  totalCount: number
+  averageFame: number | null
+}>
+
+export function summarizeRosterGroup(
+  matchedRows: readonly Pick<AdventureRosterRow, 'fame'>[],
+  totalCount: number
+): RosterGroupSummary {
+  let fameSum = 0
+  let fameCount = 0
+
+  for (const row of matchedRows) {
+    if (row.fame !== null && Number.isFinite(row.fame)) {
+      fameSum += row.fame
+      fameCount += 1
+    }
+  }
+
+  const averageFame = fameCount > 0 ? Math.round(fameSum / fameCount) : null
+
+  return { count: matchedRows.length, totalCount, averageFame }
+}

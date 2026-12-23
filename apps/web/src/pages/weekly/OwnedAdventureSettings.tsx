@@ -4,6 +4,7 @@ import {
   ConfirmPopover,
   Popover,
   Switch,
+  type TableRowSelection,
   TextField,
   TextFieldInput,
   TextFieldLabel,
@@ -386,27 +387,8 @@ function TeamFlagSettings({
   onSaveOrder: () => void
 }): React.JSX.Element | null {
   const { ordered: rows, keys, changed, move } = order
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
-  const selection = rows.filter((row) => selected.has(characterKey(row)))
-  const all = selection.length === rows.length
-
-  function selectAll(checked: boolean): void {
-    setSelected(new Set(checked ? rows.map(characterKey) : []))
-  }
-
-  function toggleSelected(character: OwnedCharacter, checked: boolean): void {
-    setSelected((current) => {
-      const next = new Set(current)
-      const key = characterKey(character)
-      if (checked) {
-        next.add(key)
-      } else {
-        next.delete(key)
-      }
-
-      return next
-    })
-  }
+  const [rowSelection, setRowSelection] = useState<TableRowSelection>({})
+  const selection = rows.filter((row) => rowSelection[characterKey(row)] === true)
 
   function updateVisibility(visible: boolean): void {
     const targets = selection.map(({ serverId, characterId }) => ({ serverId, characterId }))
@@ -432,33 +414,44 @@ function TeamFlagSettings({
   const table = useDataTable<OwnedCharacter>({
     data: rows,
     getRowId: characterKey,
+    enableRowSelection: true,
+    rowSelection,
+    onRowSelectionChange: setRowSelection,
     columns: [
       {
         id: 'selection',
         col: <col className="w-[44px] @max-[980px]/adventure:w-[40px]" />,
-        header: (
-          <th scope="col" className="text-center">
-            <Checkbox
-              aria-label="전체 선택"
-              checked={all}
-              indeterminate={!all && selection.length > 0}
-              disabled={actions.pending}
-              onCheckedChange={selectAll}
-            />
-          </th>
-        ),
-        cell: (row) => {
-          function select(checked: boolean): void {
-            toggleSelected(row, checked)
+        header: (_column, header) => {
+          function handleToggleAll(checked: boolean): void {
+            header.toggleAllFilteredRowsSelected(checked)
+          }
+
+          return (
+            <th scope="col" className="text-center">
+              <Checkbox
+                aria-label="전체 선택"
+                checked={header.isAllFilteredRowsSelected}
+                indeterminate={
+                  !header.isAllFilteredRowsSelected && header.isSomeFilteredRowsSelected
+                }
+                disabled={actions.pending}
+                onCheckedChange={handleToggleAll}
+              />
+            </th>
+          )
+        },
+        cell: (row, _index, _column, rowState) => {
+          function handleToggleSelected(checked: boolean): void {
+            rowState.toggleSelected(checked)
           }
 
           return (
             <td className="px-0 text-center">
               <Checkbox
                 aria-label={`${row.characterName} 선택`}
-                checked={selected.has(characterKey(row))}
+                checked={rowState.selected}
                 disabled={actions.pending}
-                onCheckedChange={select}
+                onCheckedChange={handleToggleSelected}
               />
             </td>
           )
@@ -587,7 +580,7 @@ function TeamFlagSettings({
               <FlagRow
                 key={row.id}
                 id={row.id}
-                checked={selected.has(row.id)}
+                checked={row.selected}
                 disabled={actions.pending}
                 onMove={move}
               >

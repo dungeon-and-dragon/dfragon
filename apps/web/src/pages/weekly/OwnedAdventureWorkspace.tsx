@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { type OwnedAdventure, MAX_OWNED_ADVENTURES, accountErrorMessage } from '#entities/account'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
+import { CharacterMetric } from '#widgets/character-table'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
@@ -13,6 +14,7 @@ import {
 import { GroupStatus } from './OwnedGroupStatus'
 import { OwnedAdventureQueries } from './OwnedAdventureQueries'
 import { OwnedAdventureSettings } from './OwnedAdventureSettings'
+import type { CharacterTarget } from './api/owned-management'
 import {
   type AdventureGroup,
   type OwnedAdventureActions,
@@ -30,7 +32,8 @@ import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
   hasActiveRosterFilters,
-  matchesRosterFilter
+  matchesRosterFilter,
+  summarizeRosterGroup
 } from './roster-filter'
 import { RosterFilterBar } from './RosterFilterBar'
 
@@ -146,6 +149,25 @@ function ManagementView({
     actions.changeCharacters(row.adventureId, [{ serverId, characterId }], !row.visible)
   }
 
+  function changeVisibilityBatch(
+    selectedRows: readonly AdventureRosterRow[],
+    visible: boolean
+  ): void {
+    const byAdventure = new Map<string, CharacterTarget[]>()
+
+    for (const row of selectedRows) {
+      const existing = byAdventure.get(row.adventureId) ?? []
+      existing.push({ serverId: row.serverId, characterId: row.characterId })
+      byAdventure.set(row.adventureId, existing)
+    }
+
+    const batches = [...byAdventure.entries()].map(([adventureId, targets]) => ({
+      adventureId,
+      targets
+    }))
+    actions.changeCharactersBatch(batches, visible)
+  }
+
   return (
     <div className="site-panels">
       <section className="site-panel">
@@ -177,7 +199,7 @@ function ManagementView({
       {actions.failure !== null && <StateMessage kind="error">{actions.failure}</StateMessage>}
       {solo !== undefined && showSettings && (
         <OwnedAdventureSettings
-          key={activeId}
+          key={`${accountId}:${activeId}`}
           group={solo}
           adventures={adventures}
           actions={actions}
@@ -189,6 +211,7 @@ function ManagementView({
           key={`${accountId}:${solo.adventure.adventureId}`}
           group={solo}
           onToggle={toggleRow}
+          onChangeVisibility={changeVisibilityBatch}
           onNavigate={onNavigate}
           disabled={actions.pending}
         />
@@ -201,6 +224,7 @@ function ManagementView({
           view={prefs.view}
           onChangeView={onChangeView}
           onToggle={toggleRow}
+          onChangeVisibility={changeVisibilityBatch}
           onNavigate={onNavigate}
           disabled={actions.pending}
         />
@@ -215,6 +239,7 @@ function AllAdventuresView({
   view,
   onChangeView,
   onToggle,
+  onChangeVisibility,
   onNavigate,
   disabled
 }: {
@@ -223,6 +248,7 @@ function AllAdventuresView({
   view: OwnedPreferences['view']
   onChangeView: (view: OwnedPreferences['view']) => void
   onToggle: (row: AdventureRosterRow) => void
+  onChangeVisibility: (rows: readonly AdventureRosterRow[], visible: boolean) => void
   onNavigate: (selection: ManagementSelection) => void
   disabled: boolean
 }): React.JSX.Element {
@@ -292,6 +318,7 @@ function AllAdventuresView({
               groupList={groups}
               columnsByAdventure={columnsByAdventure}
               onToggle={onToggle}
+              onChangeVisibility={onChangeVisibility}
               showAdventure
               disabled={disabled}
               filter={filter}
@@ -310,6 +337,7 @@ function AllAdventuresView({
             defaultOpen={index === 0}
             filter={filter}
             onToggle={onToggle}
+            onChangeVisibility={onChangeVisibility}
             onNavigate={onNavigate}
             disabled={disabled}
           />
@@ -320,6 +348,7 @@ function AllAdventuresView({
 
 type RosterActions = {
   onToggle: (row: AdventureRosterRow) => void
+  onChangeVisibility: (rows: readonly AdventureRosterRow[], visible: boolean) => void
   disabled: boolean
 }
 
@@ -327,6 +356,7 @@ function Roster({
   groupList,
   columnsByAdventure,
   onToggle,
+  onChangeVisibility,
   showAdventure,
   disabled,
   filter,
@@ -352,6 +382,7 @@ function Roster({
       columnsByAdventure={columnsByAdventure}
       showAdventure={showAdventure}
       onToggleVisibility={onToggle}
+      onChangeVisibility={onChangeVisibility}
       disabled={disabled}
       filter={filter}
       sorting={sorting}
@@ -377,10 +408,12 @@ function GroupCard({
   const { adventure } = group
   const groupRows = rosterRows(group)
   const groupColumns = rosterColumns([group])
-  const showCount = hasActiveRosterFilters(filter) && groupRows.length > 0
-  const matchedCount = showCount
-    ? groupRows.filter((row) => matchesRosterFilter(row, groupColumns, filter)).length
-    : groupRows.length
+  const filtered = hasActiveRosterFilters(filter)
+  const matchedRows = filtered
+    ? groupRows.filter((row) => matchesRosterFilter(row, groupColumns, filter))
+    : groupRows
+  const summary = summarizeRosterGroup(matchedRows, groupRows.length)
+  const countText = filtered ? `${summary.count} / ${summary.totalCount}명` : `${summary.count}명`
 
   function openManage(): void {
     onNavigate({ adventureId: adventure.adventureId })
@@ -390,7 +423,7 @@ function GroupCard({
     <section className="site-panel">
       <div className="relative">
         <details open={defaultOpen} className="group">
-          <summary className="focus-ring-inset flex min-h-row cursor-pointer list-none items-center gap-2 px-4 pe-16 [&::-webkit-details-marker]:hidden">
+          <summary className="focus-ring-inset flex min-h-row cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 pe-16 [&::-webkit-details-marker]:hidden">
             <ChevronDownIcon
               aria-hidden="true"
               className="size-icon-sm text-fg-muted group-not-open:-rotate-90"
@@ -399,10 +432,14 @@ function GroupCard({
               name={adventure.alias ?? adventure.adventureName}
               color={ADVENTURE_COLORS[adventure.color].style}
             />
-            {showCount && (
-              <span className="num text-xs text-fg-subtle">
-                {matchedCount} / {groupRows.length}명
-              </span>
+            {groupRows.length > 0 && (
+              <>
+                <span className="num text-xs text-fg-subtle">{countText}</span>
+                <span className="inline-flex items-baseline gap-1 text-xs text-fg-subtle">
+                  <span>평균 명성</span>
+                  <CharacterMetric kind="fame" value={summary.averageFame} />
+                </span>
+              </>
             )}
           </summary>
           <GroupStatus group={group} />
