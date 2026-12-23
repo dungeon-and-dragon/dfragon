@@ -24,6 +24,7 @@ vi.mock('#app/RootDocument', () => ({
 }))
 
 const profile = { id: '1', displayName: '프로필1', username: 'profile1', avatarUrl: null }
+const tableKey = 'dfragon:table-preferences'
 const accessHeader = 'X-DFragon-Account-Id'
 const adventurePath = `${API_BASE_URL}/account/adventures`
 const initialAdventure: OwnedAdventure = {
@@ -689,6 +690,7 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
     handle.dispatchEvent(drag)
     target.dispatchEvent(drop)
   })
+  expect(localStorage.getItem(tableKey)).toBeNull()
   const expectedOrder = [middle, high, low]
   expectNames(expectedOrder)
   expect(saves).toEqual([])
@@ -1180,6 +1182,9 @@ it('내 모험단 표는 캐릭터 열 고정과 명성, 점수 임시 다중 �
 
   await click('main button[aria-label="캐릭터 열 고정 해제"]')
   expect(main().querySelector('table')?.getAttribute('data-pinned')).toBeNull()
+  await clickText('main button', '초기화')
+  expect(localStorage.getItem(tableKey)).toBeNull()
+  await click('main button[aria-label="캐릭터 열 고정 해제"]')
   await click('main button[aria-label="캐릭터 열 고정"]')
   expect(main().querySelector('table')?.getAttribute('data-pinned')).toBe('true')
 
@@ -1191,6 +1196,7 @@ it('내 모험단 표는 캐릭터 열 고정과 명성, 점수 임시 다중 �
   await act(async () => sortBtn('점수').click())
   expect(sortBtn('점수').getAttribute('aria-label')).toBe('점수 정렬, 2순위 내림차순')
   expect(sortBtn('점수').textContent).toBe('점수2')
+  expect(localStorage.getItem(tableKey)).toBeNull()
   expect(names()).toEqual(['캐릭터C', '캐릭터B', '캐릭터A', '캐릭터D'])
 
   await clickText('main button', '정렬 해제')
@@ -1214,10 +1220,14 @@ async function setInputValue(input: HTMLInputElement, value: string): Promise<vo
   })
 }
 
-async function chooseSelectOption(triggerLabel: string, optionLabel: string): Promise<void> {
+async function chooseSelectOption(
+  triggerLabel: string,
+  optionLabel: string,
+  scope = '[role="dialog"]'
+): Promise<void> {
   const trigger = await vi.waitFor(() => {
     const target = document.querySelector<HTMLButtonElement>(
-      `[role="dialog"] button[aria-label="${triggerLabel}"]`
+      `${scope} button[aria-label="${triggerLabel}"]`
     )
     expect(target).not.toBeNull()
 
@@ -1508,12 +1518,26 @@ it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로
     [...main().querySelectorAll('details summary')].every((el) => !el.textContent?.includes('/'))
   ).toBe(true)
 
+  await click('main button[aria-label="캐릭터 열 고정 해제"]')
+  const accountKey = 'dfragon:adventures:preferences:1'
+  const grouped = localStorage.getItem(accountKey)
+  expect(JSON.parse(grouped!)).toEqual({ adventureId: 'all', view: 'grouped' })
   await setInputValue(searchInput(), '파이터')
   account = { ...profile, id: '2', displayName: '프로필2' }
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
   await act(async () => document.dispatchEvent(new Event('visibilitychange')))
   await shown('다음계정캐릭터')
   expect(searchInput().value).toBe('')
+  expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).not.toBeNull()
+  expect(localStorage.getItem(accountKey)).toBe(grouped)
+  expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual({
+    version: 1,
+    ownedRoster: { pinned: false, pageSize: 8, groupPageSize: 2 }
+  })
+  await clickText('main button', '초기화')
+  expect(main().querySelector('[aria-label="캐릭터 열 고정 해제"]')).not.toBeNull()
+  expect(localStorage.getItem(accountKey)).toBe(grouped)
+  expect(localStorage.getItem(tableKey)).toBeNull()
 })
 
 it('같은 이름 모험단을 ID로 구분해 그룹 집계하고, 필터된 선택 범위만 일괄 변경하며 펼친 상세를 정렬 후에도 유지한다', async () => {
@@ -1842,6 +1866,7 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
   await click('main [aria-label="페이지캐릭터01 선택"]')
   await clickText('main nav[aria-label="페이지"] button', '2')
   await shown('페이지캐릭터09')
+  expect(localStorage.getItem(tableKey)).toBeNull()
   expect(main().querySelectorAll('tbody tr:not([data-detail])')).toHaveLength(4)
   expect(main().textContent).toContain('다른 페이지 선택 1명 (변경 대상 0명)')
   expect(
@@ -1872,6 +1897,15 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
     }
   ])
 
+  expect(localStorage.getItem(tableKey)).toBeNull()
+  const other = {
+    version: 1,
+    equipment: { columnVisibility: { 하의: false } },
+    rankings: { columnSizing: { score: 144 } }
+  }
+  localStorage.setItem(tableKey, JSON.stringify(other))
+  await chooseSelectOption('페이지당 행 수', '16개씩', 'main')
+  await click('main button[aria-label="캐릭터 열 고정 해제"]')
   await clickText('main button', '모험단별 그룹')
   expect(main().querySelectorAll('details')).toHaveLength(2)
   expect(main().querySelector('nav[aria-label="모험단 페이지"]')?.textContent).toBe('이전12다음')
@@ -1887,21 +1921,30 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
   expect(main().querySelectorAll('details')).toHaveLength(1)
   expect(main().textContent).toContain('모험단다')
 
-  await click('main [role="combobox"][aria-label="페이지당 모험단 수"]')
-  const option3 = await vi.waitFor(() => {
-    const listbox = document.querySelector('[role="listbox"][aria-label="페이지당 모험단 수"]')
-    expect(listbox).not.toBeNull()
-    const item = [...listbox!.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (candidate) => candidate.textContent?.trim() === '3개씩'
-    )
-    expect(item).toBeDefined()
-
-    return item!
+  await chooseSelectOption('페이지당 모험단 수', '3개씩', 'main')
+  const accountKey = 'dfragon:adventures:preferences:1'
+  const grouped = localStorage.getItem(accountKey)
+  expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual({
+    ...other,
+    ownedRoster: { pinned: false, pageSize: 16, groupPageSize: 3 }
   })
-  await act(async () => option3.click())
+  await act(async () => root.render(null))
+  await open('/adventures?adventureId=all')
+  await shown('페이지캐릭터01')
   expect(main().querySelectorAll('details')).toHaveLength(3)
-
+  expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).not.toBeNull()
+  await clickText('main button', '통합 목록')
+  await vi.waitFor(() =>
+    expect(main().querySelectorAll('tbody tr:not([data-detail])')).toHaveLength(12)
+  )
+  expect(main().querySelector('tbody tr[data-detail]')).toBeNull()
+  expect(main().querySelector('[aria-label="페이지당 행 수"]')?.textContent).toContain('16개씩')
+  expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).not.toBeNull()
+  await clickText('main button', '모험단별 그룹')
   await clickText('main button', '초기화')
+  expect(localStorage.getItem(accountKey)).toBe(grouped)
+  expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual(other)
+  expect(main().querySelector('[aria-label="캐릭터 열 고정 해제"]')).not.toBeNull()
   expect(main().querySelectorAll('details')).toHaveLength(2)
   expect(
     main().querySelector('nav[aria-label="모험단 페이지"] [aria-current="page"]')?.textContent

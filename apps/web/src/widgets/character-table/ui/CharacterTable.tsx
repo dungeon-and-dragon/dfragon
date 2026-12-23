@@ -25,6 +25,7 @@ import {
   defaultCharacterColumnLayout,
   FAME_COLUMN,
   RANK_COLUMN,
+  RANKING_COLUMN_SIZES,
   SCORE_COLUMN
 } from './table-columns'
 
@@ -179,8 +180,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       enableReordering: isConfigurable,
       enableResizing: isConfigurable,
       size: isConfigurable ? 128 : undefined,
-      minSize: isConfigurable ? 88 : undefined,
-      maxSize: isConfigurable ? 220 : undefined,
+      ...(isConfigurable ? RANKING_COLUMN_SIZES.adventure : {}),
       col: <col className={`${AFFILIATION_COLUMN} ${WIDE_ONLY}`} />,
       header: (column) => (
         <ConfigurableHeading
@@ -239,8 +239,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableReordering: false,
         enableResizing: isConfigurable,
         size: isConfigurable ? 260 : undefined,
-        minSize: isConfigurable ? 180 : undefined,
-        maxSize: isConfigurable ? 340 : undefined,
+        ...(isConfigurable ? RANKING_COLUMN_SIZES.character : {}),
         col: <col />,
         header: (column) =>
           pinCharacter ? (
@@ -284,8 +283,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
         size: isConfigurable ? 160 : undefined,
-        minSize: isConfigurable ? 100 : undefined,
-        maxSize: isConfigurable ? 280 : undefined,
+        ...(isConfigurable ? RANKING_COLUMN_SIZES.detail : {}),
         col: <col className={DETAIL_COLUMN} />,
         header: (column) => (
           <ConfigurableHeading
@@ -305,8 +303,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
         size: isConfigurable ? 96 : undefined,
-        minSize: isConfigurable ? 80 : undefined,
-        maxSize: isConfigurable ? 180 : undefined,
+        ...(isConfigurable ? RANKING_COLUMN_SIZES.fame : {}),
         col: <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />,
         header: (column) => (
           <NumberHeading
@@ -343,8 +340,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
         size: isConfigurable ? 136 : undefined,
-        minSize: isConfigurable ? 96 : undefined,
-        maxSize: isConfigurable ? 220 : undefined,
+        ...(isConfigurable ? RANKING_COLUMN_SIZES.score : {}),
         col: <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />,
         header: (column) => (
           <NumberHeading

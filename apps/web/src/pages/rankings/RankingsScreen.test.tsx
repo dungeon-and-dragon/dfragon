@@ -30,6 +30,7 @@ let setStatsQueries: Record<string, string>[]
 let itemStatsQueries: Record<string, string>[]
 
 beforeEach(() => {
+  localStorage.clear()
   requests = []
   setStatsQueries = []
   itemStatsQueries = []
@@ -42,6 +43,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -1958,6 +1960,9 @@ function dispatchRankingColumnDrag(fromEl: Element, toEl: Element): void {
 
 it('조건 검색 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조절이 서버 정렬을 건드리지 않고 로딩 행과 초기화에 반영된다', async () => {
   const onFilterChange = vi.fn()
+  const key = 'dfragon:table-preferences'
+  const other = { version: 1, equipment: { columnVisibility: { 하의: false } } }
+  localStorage.setItem(key, JSON.stringify(other))
   let finishPage2: (page: FameRanking) => void = () => {}
   await render(
     async (page) => {
@@ -2124,12 +2129,34 @@ it('조건 검색 표에서 열 숨김, 버튼과 드래그 순서 변경, 너�
   await act(async () => finishPage2(rankingPage(2, 25)))
   await vi.waitFor(() => expect(firstCharacterName()).toBe('합성21'))
 
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 고정 해제"]')!.click()
+  )
+  const saved = {
+    ...other,
+    rankings: {
+      columnVisibility: { adventure: false },
+      columnOrder: ['character', 'score', 'detail', 'fame', 'adventure'],
+      columnSizing: { character: 340, score: 168 },
+      columnPinning: { left: [], right: [] }
+    }
+  }
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(saved)
+  await act(async () => root.render(null))
+  await render(async () => rankingOf(1), { sort: 'equipmentScore', scoreFrom: 1300000 })
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+  expect(container.querySelector('thead th[data-pinned]')).toBeNull()
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('340px')
+  expect(container.querySelector('th[aria-sort="descending"]')?.textContent).toBe('점수')
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(saved)
+
   const resetBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
     (button) =>
       button.textContent?.trim() === '초기화' &&
       button.closest('section[aria-label$="검색 결과"]') !== null
   )!
   await act(async () => resetBtn.click())
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(other)
   expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수', '모험단'])
   expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('')
 })

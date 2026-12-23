@@ -18,6 +18,7 @@ import {
 } from '@dfragon/ui'
 import { type CSSProperties, type ReactNode, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
+import { DEFAULT_ROSTER_PREFERENCES } from '#shared/ui/table-preferences'
 import { SortableHeading } from '#shared/ui/SortableHeading'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
@@ -59,7 +60,7 @@ export const ROSTER_WIDE_ONLY = '@max-[980px]/adventure:hidden'
 export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
 export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[52px]'
 
-export const DEFAULT_ROSTER_PAGE_SIZE = 8
+const DEFAULT_ROSTER_PAGE_SIZE = DEFAULT_ROSTER_PREFERENCES.pageSize
 const ROSTER_PAGE_SIZE_ITEMS = [8, 16, 24].map((size) => ({
   value: String(size),
   label: `${size}개씩`
@@ -121,6 +122,11 @@ export function AdventureRosterTable({
   filter,
   sorting,
   onSortingChange,
+  pinned,
+  onPinnedChange,
+  onResetPreferences,
+  canResetPreferences = false,
+  pageSize,
   pagination: controlledPagination,
   onPaginationChange
 }: {
@@ -135,6 +141,11 @@ export function AdventureRosterTable({
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
+  pinned?: boolean
+  onPinnedChange?: (pinned: boolean) => void
+  onResetPreferences?: () => void
+  canResetPreferences?: boolean
+  pageSize?: number
   pagination?: TablePaginationState
   onPaginationChange?: (next: TablePaginationState) => void
 }): React.JSX.Element {
@@ -143,7 +154,10 @@ export function AdventureRosterTable({
     pageIndex: 0,
     pageSize: DEFAULT_ROSTER_PAGE_SIZE
   })
-  const activePagination = controlledPagination ?? localPagination
+  const activePagination = controlledPagination ?? {
+    ...localPagination,
+    pageSize: pageSize ?? localPagination.pageSize
+  }
   const activeFilter = filter ?? localFilter
   const filterKey = JSON.stringify(activeFilter)
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey)
@@ -184,6 +198,7 @@ export function AdventureRosterTable({
 
   const hasSelection = onChangeVisibility !== undefined
   const defaultPinnedLeft = hasSelection ? ['select', 'character'] : ['character']
+  const pinnedLeft = pinned ? defaultPinnedLeft : []
   const compactSelectWidth = hasSelection ? 40 : 0
   const compactCharacterWidth = 168
   const compactClearWidth = 60
@@ -209,6 +224,7 @@ export function AdventureRosterTable({
     columnFilters: toRosterColumnFilters(activeFilter),
     columnVisibility: { job: false, role: false, clears: false },
     defaultColumnPinning: { left: defaultPinnedLeft },
+    columnPinning: pinned !== undefined ? { left: pinnedLeft } : undefined,
     columns: [
       hasSelection && {
         id: 'select',
@@ -445,8 +461,14 @@ export function AdventureRosterTable({
     ]
   })
 
-  function toggleCharacterPin(pinned: boolean): void {
-    if (pinned) {
+  function toggleCharacterPin(wasPinned: boolean): void {
+    if (onPinnedChange !== undefined) {
+      onPinnedChange(!wasPinned)
+
+      return
+    }
+
+    if (wasPinned) {
       table.setColumnPinning({ left: [], right: [] })
 
       return
@@ -462,8 +484,9 @@ export function AdventureRosterTable({
 
   function handleReset(): void {
     setLocalFilter(EMPTY_ROSTER_FILTER)
-    updatePagination({ pageIndex: 0, pageSize: DEFAULT_ROSTER_PAGE_SIZE })
+    setLocalPagination({ pageIndex: 0, pageSize: DEFAULT_ROSTER_PAGE_SIZE })
     table.reset()
+    onResetPreferences?.()
   }
 
   function handlePageChange(page: number): void {
@@ -548,6 +571,8 @@ export function AdventureRosterTable({
           filteredCount={table.filteredRowCount}
           hasSorting={table.sorting.length > 0}
           canReset={
+            pinned === false ||
+            canResetPreferences ||
             table.pagination.pageIndex !== 0 ||
             table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
           }

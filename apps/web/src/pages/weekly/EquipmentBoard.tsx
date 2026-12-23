@@ -38,6 +38,8 @@ import {
   DEFAULT_EQUIPMENT_ORDER,
   defaultEquipmentColumnLayout,
   type EquipmentColumnLayout,
+  EQUIPMENT_CHARACTER_SIZE,
+  EQUIPMENT_SLOT_SIZE,
   hasEquipmentLayoutChanges
 } from './equipment-layout'
 
@@ -305,8 +307,7 @@ function useEquipmentTable(
       id: slot,
       col: <col />,
       size: 64,
-      minSize: 48,
-      maxSize: 160,
+      ...EQUIPMENT_SLOT_SIZE,
       enableHiding: true,
       enableReordering: true,
       enablePinning: false,
@@ -355,8 +356,7 @@ function useEquipmentTable(
         id: 'character',
         col: <col className="w-[232px]" />,
         size: 232,
-        minSize: 168,
-        maxSize: 280,
+        ...EQUIPMENT_CHARACTER_SIZE,
         enableHiding: false,
         enableReordering: false,
         enablePinning: true,
