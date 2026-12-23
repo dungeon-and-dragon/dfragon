@@ -45,6 +45,10 @@ import {
   type TableColumnPinPosition,
   type TableColumnState,
   type TableColumnVisibility,
+  type TableExpanded,
+  type TableHeaderState,
+  type TableRowSelection,
+  type TableRowState,
   type TableSort,
   type TableSortValue,
   type TabsListProps,
@@ -296,6 +300,8 @@ export function dataTableTypeExamples() {
     defaultSorting: [{ id: 'fame', desc: true }] satisfies TableSort[],
     defaultGlobalFilter: 'a',
     defaultColumnFilters: [{ id: 'fame', value: 50000 }] satisfies TableColumnFilter[],
+    defaultRowSelection: { a: true } satisfies TableRowSelection,
+    defaultExpanded: { a: true } satisfies TableExpanded,
     defaultColumnPinning: { left: ['id'] } satisfies TableColumnPinning,
     defaultColumnVisibility: { score: true } satisfies TableColumnVisibility
   }
@@ -304,6 +310,13 @@ export function dataTableTypeExamples() {
   const firstCol: TableColumnState | undefined = table.visibleColumns[0]
   const colDef: TableColumn<DataTableRowSample> = { id: 'extra', size: 100 }
   const filterItem: TableColumnFilter = { id: 'fame', value: 0 }
+  const headerStateSample: Pick<TableHeaderState, 'isAllFilteredRowsSelected'> = {
+    isAllFilteredRowsSelected: false
+  }
+  const rowStateSample: Pick<TableRowState, 'selected' | 'expanded'> = {
+    selected: false,
+    expanded: false
+  }
   const pinPos: TableColumnPinPosition = 'left'
   const sortVal: TableSortValue = 0
 
@@ -313,6 +326,8 @@ export function dataTableTypeExamples() {
   expectTypeOf<TableColumnState['sortIndex']>().toEqualTypeOf<number>()
   expectTypeOf<TableColumnState['canFilter']>().toEqualTypeOf<boolean>()
   expectTypeOf(filterItem.id).toEqualTypeOf<string>()
+  expectTypeOf(headerStateSample.isAllFilteredRowsSelected).toEqualTypeOf<boolean>()
+  expectTypeOf(rowStateSample.selected).toEqualTypeOf<boolean>()
   expectTypeOf(colDef.size).toEqualTypeOf<number | undefined>()
   expectTypeOf<TableColumnPinPosition>().toEqualTypeOf<'left' | 'right'>()
   expectTypeOf<TableSortValue>().toEqualTypeOf<number | string | boolean | null | undefined>()
@@ -321,7 +336,12 @@ export function dataTableTypeExamples() {
 
   return (
     <>
-      <DataTable table={table} fixed empty={<p>없음</p>} />
+      <DataTable
+        table={table}
+        fixed
+        empty={<p>없음</p>}
+        renderDetail={(row) => <p>{row.original.id}</p>}
+      />
       {/* @ts-expect-error DataTable의 임의 className은 공개 prop이 아니다. */}
       <DataTable table={table} className="override" />
       {/* @ts-expect-error DataTable의 임의 inline style은 공개 prop이 아니다. */}

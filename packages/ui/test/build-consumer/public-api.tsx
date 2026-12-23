@@ -29,6 +29,10 @@ import type {
   TableColumnFilter,
   TableColumnPinning,
   TableColumnState,
+  TableExpanded,
+  TableHeaderState,
+  TableRowSelection,
+  TableRowState,
   TableSort,
   TextFieldDescriptionProps,
   TextFieldErrorProps,
@@ -63,6 +67,10 @@ export type PublicProps = {
   tableResult: DataTableResult<{ job: string; clears: number }>
   tableColumnState: TableColumnState
   tableColumnFilter: TableColumnFilter
+  tableRowSelection: TableRowSelection
+  tableExpanded: TableExpanded
+  tableRowState: TableRowState
+  tableHeaderState: TableHeaderState
   tablePinning: TableColumnPinning
   tableSort: TableSort
   field: TextFieldProps
