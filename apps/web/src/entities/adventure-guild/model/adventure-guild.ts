@@ -39,3 +39,12 @@ export const publicAdventureSchema = z.object({
 })
 
 export type PublicAdventure = z.infer<typeof publicAdventureSchema>
+
+export const adventureAffiliationSchema = publicAdventureSchema
+  .pick({
+    adventureId: true,
+    adventureName: true
+  })
+  .extend({
+    hasVisibleCharacters: z.boolean()
+  })

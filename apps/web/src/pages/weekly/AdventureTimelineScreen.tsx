@@ -235,13 +235,11 @@ function TimelineBody({
 export function AdventureTimelineScreen({
   adventureName,
   search,
-  onSearchChange,
-  onAdventureOpen
+  onSearchChange
 }: {
   adventureName: string
   search: TimelineSearch
   onSearchChange: (search: TimelineSearch) => void
-  onAdventureOpen?: (adventureName: string) => void
 }): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 
@@ -249,10 +247,7 @@ export function AdventureTimelineScreen({
     <div className="flex flex-col" style={adventureTabsHeight(tabsHeight)}>
       <AdventureTabs
         ref={observeTabs}
-        adventureName={adventureName}
-        actions={
-          <AdventureTabsForm adventureName={adventureName} onAdventureOpen={onAdventureOpen} />
-        }
+        actions={<AdventureTabsForm adventureName={adventureName} />}
       />
       <KindPicker kind={search.kind} onChange={onSearchChange} />
       <section aria-label="타임라인" className="section min-w-0 text-sm">

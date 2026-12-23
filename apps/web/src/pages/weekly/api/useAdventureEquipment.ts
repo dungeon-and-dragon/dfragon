@@ -2,8 +2,7 @@ import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { type AdventureEquipment, adventureEquipmentSchema } from '#entities/adventure-guild'
 import { type LoadedResult, useLoadedResult } from '#shared/lib/useLoadedResult'
 import type { EquipmentSearch } from '#pages/weekly/equipment-search'
-import { useAdventureRequest } from './adventure-access'
-import type { requestAdventureJson } from './adventure-request'
+import { type AdventureRequest, useAdventureRequest } from './adventure-access'
 
 function adventureEquipmentKey(adventureName: string) {
   return ['adventure', adventureName, 'equipment'] as const
@@ -14,12 +13,11 @@ function equipmentKey(adventureName: string, { server, set }: EquipmentSearch) {
 }
 
 function requestEquipment(
-  request: typeof requestAdventureJson,
-  adventureName: string,
+  request: AdventureRequest,
   { server, set }: EquipmentSearch,
   signal: AbortSignal
 ): Promise<AdventureEquipment> {
-  return request(adventureName, '/equipment', adventureEquipmentSchema, {
+  return request('/equipment', adventureEquipmentSchema, {
     signal,
     searchParams: { ...(server !== undefined && { server }), ...(set !== undefined && { set }) }
   })
@@ -38,7 +36,7 @@ export function useAdventureEquipment(
 
   return useLoadedResult(
     equipmentKey(adventureName, search),
-    ({ signal }) => requestEquipment(request, adventureName, search, signal),
+    ({ signal }) => requestEquipment(request, search, signal),
     { keepPreviousWhile: sameAdventure }
   )
 }

@@ -185,13 +185,11 @@ function EquipmentBody({
 export function AdventureEquipmentScreen({
   adventureName,
   search,
-  onSearchChange,
-  onAdventureOpen
+  onSearchChange
 }: {
   adventureName: string
   search: EquipmentSearch
   onSearchChange: (search: EquipmentSearch) => void
-  onAdventureOpen?: (adventureName: string) => void
 }): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 
@@ -199,10 +197,7 @@ export function AdventureEquipmentScreen({
     <div className="flex flex-col" style={adventureTabsHeight(tabsHeight)}>
       <AdventureTabs
         ref={observeTabs}
-        adventureName={adventureName}
-        actions={
-          <AdventureTabsForm adventureName={adventureName} onAdventureOpen={onAdventureOpen} />
-        }
+        actions={<AdventureTabsForm adventureName={adventureName} />}
       />
       <EquipmentBody
         adventureName={adventureName}

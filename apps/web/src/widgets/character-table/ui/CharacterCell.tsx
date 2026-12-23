@@ -8,6 +8,7 @@ import {
   ServerBadge
 } from '#entities/character'
 import { Link } from '@tanstack/react-router'
+import { AdventureLink } from '#features/adventure-link'
 import type { ReactNode } from 'react'
 import type { StoredCharacter } from '#entities/ranking'
 import { PortraitPreview } from '#shared/ui/PortraitPreview'
@@ -85,13 +86,12 @@ export function CharacterCell({
               <span className={nameClass}>{character.characterName}</span>
             )}
             {adventureName != null && (
-              <Link
-                to="/adventures/$adventureName"
-                params={{ adventureName }}
-                className="link truncate text-xs text-fg-muted"
-              >
-                {adventureName}
-              </Link>
+              <AdventureLink
+                name={adventureName}
+                serverId={character.serverId}
+                characterId={character.characterId}
+                className="truncate text-xs text-fg-muted"
+              />
             )}
             {job != null && <span className="min-w-0 truncate text-xs text-fg-subtle">{job}</span>}
             {afterJob}

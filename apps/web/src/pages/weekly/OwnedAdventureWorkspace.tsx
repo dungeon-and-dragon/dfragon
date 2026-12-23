@@ -1,9 +1,7 @@
 import { Button, ChevronDownIcon, ChipGroup, PlusIcon, StatusChip, Tabs } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { type OwnedAdventure, MAX_OWNED_ADVENTURES, accountErrorMessage } from '#entities/account'
-import { requestPublicAdventure } from '#entities/adventure-guild'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
 import {
@@ -15,10 +13,10 @@ import { GroupStatus } from './OwnedGroupStatus'
 import { OwnedAdventureQueries } from './OwnedAdventureQueries'
 import { OwnedAdventureSettings } from './OwnedAdventureSettings'
 import { PublicAdventurePanel } from './PublicAdventurePanel'
+import { usePublicAdventure } from './usePublicAdventure'
 import {
   type AdventureGroup,
   type OwnedAdventureActions,
-  publicPreviewKey,
   useManagedAdventureList,
   useManagedGroups,
   useOwnedAdventureActions
@@ -448,10 +446,8 @@ function OwnedPreview({
   adventureId: string
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
-  const { data, error } = useQuery({
-    queryKey: publicPreviewKey(adventureId),
-    queryFn: ({ signal }) => requestPublicAdventure(adventureId, signal)
-  })
+  const { data, error, fetchStatus } = usePublicAdventure(adventureId)
+  const revalidating = fetchStatus !== 'idle'
 
   function back(): void {
     onNavigate({ adventureId })
@@ -468,11 +464,13 @@ function OwnedPreview({
           관리로 돌아가기
         </Button>
       </section>
-      {error !== null && <StateMessage kind="error">공개 목록을 조회하지 못했습니다.</StateMessage>}
-      {data === undefined && error === null && (
-        <StateMessage kind="pending">공개 목록 확인 중</StateMessage>
+      {!revalidating && error !== null && (
+        <StateMessage kind="error">공개 목록을 조회하지 못했습니다.</StateMessage>
       )}
-      {data !== undefined && error === null && <PublicAdventurePanel adventure={data} />}
+      {revalidating && <StateMessage kind="pending">공개 목록 확인 중</StateMessage>}
+      {!revalidating && data !== undefined && error === null && (
+        <PublicAdventurePanel adventure={data} />
+      )}
     </div>
   )
 }

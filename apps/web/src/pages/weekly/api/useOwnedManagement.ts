@@ -21,6 +21,7 @@ import {
   updateAdventureSettings
 } from './owned-management'
 import type { AdventureWeekly } from '#entities/adventure-guild'
+import { publicAdventureKey } from '#pages/weekly/usePublicAdventure'
 
 const listKey = ['owned-adventures'] as const
 
@@ -29,10 +30,6 @@ function rosterKey(adventureId: string) {
 }
 function weeklyKey(adventureId: string) {
   return ['owned-weekly', adventureId] as const
-}
-
-export function publicPreviewKey(adventureId: string) {
-  return ['public-preview', adventureId] as const
 }
 
 function updateAccess(client: QueryClient, adventureId: string, error: unknown): void {
@@ -196,7 +193,7 @@ export function useOwnedAdventureActions(accountId: string) {
     return run(async () => {
       await updateAdventureCharacters({ accountId, adventureId }, targets, patch)
       await client.cancelQueries({ queryKey: rosterKey(adventureId) })
-      const queryKey = publicPreviewKey(adventureId)
+      const queryKey = publicAdventureKey(adventureId)
       await client.cancelQueries({ queryKey })
       client.removeQueries({ queryKey })
       const keys = new Set(targets.map(characterKey))
@@ -231,7 +228,7 @@ export function useOwnedAdventureActions(accountId: string) {
   function unlink(adventureId: string): Promise<boolean> {
     return run(async () => {
       await unlinkAdventure({ accountId, adventureId })
-      const queryKey = publicPreviewKey(adventureId)
+      const queryKey = publicAdventureKey(adventureId)
       await client.cancelQueries({ queryKey })
       client.removeQueries({ queryKey })
       client.removeQueries({ queryKey: rosterKey(adventureId) })

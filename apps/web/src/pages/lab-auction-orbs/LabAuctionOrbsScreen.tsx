@@ -89,11 +89,9 @@ function Adventure({ name, ...props }: AuctionProps & { name: string }) {
 }
 
 export function LabAuctionOrbsScreen({
-  initialAdventureName = null,
-  onAdventureOpen
+  initialAdventureName = null
 }: {
   initialAdventureName?: string | null
-  onAdventureOpen?: (name: string) => void
 }) {
   const cache = useQueryClient()
   const [selectedId, onSelect] = useState<number>()
@@ -114,14 +112,14 @@ export function LabAuctionOrbsScreen({
   function search(next: string) {
     if (next === name || catalog.status === 'error') {
       cache.invalidateQueries({ queryKey: ['lab', 'auction-orbs'] })
-      cache.invalidateQueries({ queryKey: ['adventure', next, 'characters'] })
       cache.invalidateQueries({
-        predicate: ({ queryKey }) => queryKey[0] === 'character' && queryKey[3] === 'auction-orbs'
+        predicate: ({ queryKey }) => queryKey[0] === 'character' && queryKey[3] === 'auction-orbs',
+        refetchType: 'none'
       })
+      cache.invalidateQueries({ queryKey: ['adventure', next, 'characters'] })
     }
 
     setName(next)
-    onAdventureOpen?.(next)
   }
 
   const props = { orbs: visible, content, selectedId, onSelect }

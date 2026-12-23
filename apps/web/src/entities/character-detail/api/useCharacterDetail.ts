@@ -3,6 +3,7 @@ import type {
   CharacterDetailView,
   CharacterIdentity
 } from '#entities/character/@x/character-detail'
+import { adventureAffiliationKey } from '#entities/adventure-guild/@x/character-detail'
 import { SearchHttpFailure } from '#shared/api/api-error'
 import { useLoadedResult } from '#shared/lib/useLoadedResult'
 import { detailViewSchemaOf, requestCharacterJson } from './character-api'
@@ -58,6 +59,9 @@ export function useRefreshCharacterDetail(): Readonly<{
     // 받는 중에 다른 캐릭터로 옮겨도 요청한 캐릭터의 캐시만 바꾸도록 지금 화면이 아닌 요청의 key에 넣는다.
     onSuccess(detail, identity) {
       queryClient.setQueryData(detailKey(identity), detail)
+      queryClient.invalidateQueries({
+        queryKey: adventureAffiliationKey(identity.serverId, identity.characterId)
+      })
     }
   })
 

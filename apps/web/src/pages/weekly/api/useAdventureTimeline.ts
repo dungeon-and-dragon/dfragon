@@ -7,8 +7,7 @@ import {
   adventureTimelinePageSchema
 } from '#entities/adventure-guild'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
-import { useAdventureRequest } from './adventure-access'
-import type { requestAdventureJson } from './adventure-request'
+import { type AdventureRequest, useAdventureRequest } from './adventure-access'
 
 export type AdventureTimelinePages = Readonly<{
   items: readonly AdventureTimelineItem[]
@@ -19,13 +18,12 @@ export type AdventureTimelinePages = Readonly<{
 }>
 
 function requestTimeline(
-  request: typeof requestAdventureJson,
-  adventureName: string,
+  request: AdventureRequest,
   kind: AdventureTimelineKind | undefined,
   before: string | undefined,
   signal: AbortSignal
 ): Promise<AdventureTimelinePage> {
-  return request(adventureName, '/timeline', adventureTimelinePageSchema, {
+  return request('/timeline', adventureTimelinePageSchema, {
     signal,
     searchParams: { ...(kind !== undefined && { kind }), ...(before !== undefined && { before }) }
   })
@@ -55,8 +53,7 @@ export function useAdventureTimeline(
   const { data, error, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } =
     useInfiniteQuery({
       queryKey: ['adventure', adventureName, 'timeline', kind ?? null],
-      queryFn: ({ pageParam, signal }) =>
-        requestTimeline(request, adventureName, kind, pageParam, signal),
+      queryFn: ({ pageParam, signal }) => requestTimeline(request, kind, pageParam, signal),
       initialPageParam: undefined as string | undefined,
       getNextPageParam: nextCursorOf
     })

@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpResponse, http } from 'msw'
 import { useState } from 'react'
 import { AccountSessionProvider } from '#entities/account'
-import { type ManagementSelection, OwnedAdventureWorkspace } from '#pages/weekly'
+import {
+  type ManagementSelection,
+  OwnedAdventureWorkspace,
+  PublicAdventureScreen
+} from '#pages/weekly'
 import { storyAdventureWeekly } from '#pages/weekly/api/adventure.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
@@ -53,6 +57,20 @@ function sampleCharacters(adventureId: string) {
   return { adventureName: adventure.adventureName, characters }
 }
 
+const publicCharacters = http.get(
+  '/api/public/adventures/:adventureId/characters',
+  ({ params }) => {
+    const adventureId = String(params.adventureId)
+    const { adventureName, characters } = sampleCharacters(adventureId)
+
+    return HttpResponse.json({
+      adventureId,
+      adventureName,
+      characters: characters.filter(({ visible }) => visible)
+    })
+  }
+)
+
 const handlers = [
   todayGradeHandlers.grade(85),
   http.get('/api/auth/session', () =>
@@ -73,16 +91,7 @@ const handlers = [
       characters: characters.filter(({ weekly }) => weekly)
     })
   }),
-  http.get('/api/public/adventures/:adventureId/characters', ({ params }) => {
-    const adventureId = String(params.adventureId)
-    const { adventureName, characters } = sampleCharacters(adventureId)
-
-    return HttpResponse.json({
-      adventureId,
-      adventureName,
-      characters: characters.filter(({ visible }) => visible)
-    })
-  })
+  publicCharacters
 ]
 
 function Screen({ initial }: { initial: ManagementSelection }): React.JSX.Element {
@@ -137,4 +146,24 @@ export const 공개미리보기: Story = {
   name: '공개 미리보기',
   parameters: { msw: handlers },
   render: () => <Screen initial={{ adventureId: '31', panel: 'preview' }} />
+}
+
+export const 공개목록: Story = {
+  name: '공개 목록',
+  parameters: {
+    msw: [
+      todayGradeHandlers.grade(85),
+      http.get('/api/auth/session', () => HttpResponse.json({ account: null })),
+      publicCharacters
+    ]
+  },
+  render: () => (
+    <StoryFrame path="/adventures/public/31">
+      <AccountSessionProvider>
+        <SiteFrame blogPosts={[]}>
+          <PublicAdventureScreen adventureId="31" />
+        </SiteFrame>
+      </AccountSessionProvider>
+    </StoryFrame>
+  )
 }
