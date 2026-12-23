@@ -47,6 +47,13 @@ export function AdventureRosterTable({
     return `${row.adventureId}/${characterKey(row)}`
   }
 
+  const hasClears = columns.length > 0
+  const characterCellClass = hasClears
+    ? 'py-0 max-sm:pl-3 @max-[980px]/adventure:py-2'
+    : 'py-0 max-sm:pl-3'
+  const visibilityCellClass = hasClears
+    ? 'px-0 text-center @max-[980px]/adventure:align-top @max-[980px]/adventure:py-2'
+    : 'px-0 text-center'
   const table = useDataTable<AdventureRosterRow>({
     data: rows,
     getRowId,
@@ -60,12 +67,12 @@ export function AdventureRosterTable({
           </th>
         ),
         cell: (row) => (
-          <td className="py-0 max-sm:pl-3">
+          <td className={characterCellClass}>
             <CharacterCell
               character={row}
               linkName={portrait === undefined}
               stackOnCompact
-              narrowStatsClassName={ROSTER_COMPACT_ONLY}
+              narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
               portrait={portrait?.(row)}
               narrowStats={
                 <>
@@ -76,6 +83,7 @@ export function AdventureRosterTable({
                 </>
               }
             />
+            {hasClears && <CompactClears row={row} columns={columns} />}
           </td>
         )
       },
@@ -139,20 +147,6 @@ export function AdventureRosterTable({
           )
         }
       }),
-      columns.length > 0 && {
-        id: 'compact-clears',
-        col: <col className={`w-[56px] ${ROSTER_COMPACT_ONLY}`} />,
-        header: (
-          <th scope="col" className={`px-1 text-center ${ROSTER_COMPACT_ONLY}`}>
-            숙제
-          </th>
-        ),
-        cell: (row) => (
-          <td className={`px-1 text-center ${ROSTER_COMPACT_ONLY}`}>
-            <CompactClears row={row} columns={columns} />
-          </td>
-        )
-      },
       {
         id: 'visibility',
         col: <col className={ROSTER_VISIBILITY_COLUMN} />,
@@ -167,7 +161,7 @@ export function AdventureRosterTable({
           }
 
           return (
-            <td className="px-0 text-center">
+            <td className={visibilityCellClass}>
               <RosterVisibility
                 characterName={row.characterName}
                 visible={row.visible}
@@ -250,27 +244,27 @@ function CompactClears({
   row: AdventureRosterRow
   columns: readonly RosterColumn[]
 }): React.JSX.Element {
-  if (row.weeklyClears === null) {
-    return <span aria-label="조회되지 않음">—</span>
-  }
-
-  function dot({ clear, label }: RosterColumn): React.JSX.Element {
+  function clearLine({ clear, label }: RosterColumn): React.JSX.Element {
     const complete = hasClear(row, clear)
+    const result = complete ? '완료' : '미완료'
+    const status = row.weeklyClears !== null ? result : '조회되지 않음'
+    const statusClass = complete ? 'font-semibold text-fg-success' : 'text-fg-muted'
 
     return (
-      <span
-        key={clearKey(clear)}
-        role="img"
-        aria-label={`${label} ${complete ? '완료' : '미완료'}`}
-        className={`box-border inline-block size-2 rounded-full ${complete ? 'bg-fg-success' : 'border border-line-input'}`}
-      />
+      <div key={clearKey(clear)} className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <dt className="text-fg">{label}</dt>
+        <dd className={`m-0 ${statusClass}`}>{status}</dd>
+      </div>
     )
   }
 
   return (
-    <span className="inline-flex flex-wrap justify-center gap-1 align-middle">
-      {columns.map(dot)}
-    </span>
+    <dl
+      aria-label="주간 클리어"
+      className={`mt-2 mb-0 flex flex-col gap-1 border-t border-line pt-2 text-xs ${ROSTER_COMPACT_ONLY}`}
+    >
+      {columns.map(clearLine)}
+    </dl>
   )
 }
 
