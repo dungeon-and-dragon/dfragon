@@ -1105,3 +1105,99 @@ it('비로그인 예시에도 디레지에, 미카엘라, 아포칼립스 순으
   expect(firstRow.cells[0]?.textContent).not.toContain('카인')
   expect(clearStatuses(firstRow)).toEqual(['완료', '완료', '완료'])
 })
+
+it('내 모험단 표는 캐릭터 열 고정과 명성, 점수 임시 다중 정렬을 지원하고 저장 순서를 덮어쓰지 않는다', async () => {
+  const orderPosts: string[] = []
+  const charA = {
+    ...firstCharacter,
+    characterId: 'char-a',
+    characterName: '캐릭터A',
+    fame: 100_000,
+    score: { calculator: 'equipment' as const, value: 1_200_000, approximate: null }
+  }
+  const charB = {
+    ...firstCharacter,
+    characterId: 'char-b',
+    characterName: '캐릭터B',
+    fame: 100_000,
+    score: { calculator: 'equipment' as const, value: 1_500_000, approximate: null }
+  }
+  const charC = {
+    ...firstCharacter,
+    characterId: 'char-c',
+    characterName: '캐릭터C',
+    fame: 120_000,
+    score: null
+  }
+  const charD = {
+    ...firstCharacter,
+    characterId: 'char-d',
+    characterName: '캐릭터D',
+    fame: null,
+    score: { calculator: 'equipment' as const, value: 2_000_000, approximate: null }
+  }
+  const savedOrder = [charA, charC, charB, charD]
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const secondChar = { ...charA, characterId: 'char-e', characterName: '캐릭터E', fame: 90_000 }
+
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        characters: savedOrder,
+        customOrder: true
+      })
+    ),
+    http.get(`${adventurePath}/32/characters`, () =>
+      HttpResponse.json({ adventureName: second.adventureName, characters: [secondChar] })
+    ),
+    http.get(`${adventurePath}/:adventureId/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/:adventureId/characters/order`, () => {
+      orderPosts.push('order')
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures?adventureId=%2231%22')
+  await shown('캐릭터A')
+  const names = () => [...main().querySelectorAll('tbody tr a')].map((a) => a.textContent)
+  const sortBtn = (label: string) =>
+    [...main().querySelectorAll<HTMLButtonElement>('thead button')].find((b) =>
+      b.getAttribute('aria-label')?.startsWith(`${label} 정렬`)
+    )!
+
+  expect(main().querySelector('[aria-label="캐릭터 정렬"]')).toBeNull()
+  expect(names()).toEqual(['캐릭터A', '캐릭터C', '캐릭터B', '캐릭터D'])
+  expect(main().querySelector('table')?.getAttribute('data-pinned')).toBe('true')
+  expect(main().querySelector('th[data-pinned="left"]')?.textContent).toBe('캐릭터')
+  expect(main().querySelector('td[data-pinned="left"]')).not.toBeNull()
+
+  await click('main button[aria-label="캐릭터 열 고정 해제"]')
+  expect(main().querySelector('table')?.getAttribute('data-pinned')).toBeNull()
+  await click('main button[aria-label="캐릭터 열 고정"]')
+  expect(main().querySelector('table')?.getAttribute('data-pinned')).toBe('true')
+
+  await act(async () => sortBtn('명성').click())
+  expect(sortBtn('명성').getAttribute('aria-label')).toBe('명성 정렬, 1순위 내림차순')
+  expect(sortBtn('명성').textContent).toBe('명성1')
+  expect(names()).toEqual(['캐릭터C', '캐릭터A', '캐릭터B', '캐릭터D'])
+
+  await act(async () => sortBtn('점수').click())
+  expect(sortBtn('점수').getAttribute('aria-label')).toBe('점수 정렬, 2순위 내림차순')
+  expect(sortBtn('점수').textContent).toBe('점수2')
+  expect(names()).toEqual(['캐릭터C', '캐릭터B', '캐릭터A', '캐릭터D'])
+
+  await clickText('main button', '정렬 해제')
+  expect(names()).toEqual(['캐릭터A', '캐릭터C', '캐릭터B', '캐릭터D'])
+  expect(orderPosts).toEqual([])
+
+  await act(async () => sortBtn('명성').click())
+  await clickText('[role="tab"]', '모험단2')
+  await shown('캐릭터E')
+  expect(sortBtn('명성').getAttribute('aria-label')).toBe('명성 정렬')
+  expect(
+    [...main().querySelectorAll('button')].find((b) => b.textContent?.trim() === '정렬 해제')
+  ).toBeUndefined()
+})

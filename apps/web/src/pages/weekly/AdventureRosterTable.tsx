@@ -1,6 +1,15 @@
-import { Button, CheckIcon, DataTable, IconButton, useDataTable } from '@dfragon/ui'
+import {
+  Button,
+  CheckIcon,
+  DataTable,
+  IconButton,
+  PinIcon,
+  type TableColumnState,
+  useDataTable
+} from '@dfragon/ui'
 import type { CSSProperties, ReactNode } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
+import { SortableHeading } from '#shared/ui/SortableHeading'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import { characterKey } from './api/owned-management'
 
@@ -47,23 +56,24 @@ export function AdventureRosterTable({
     return `${row.adventureId}/${characterKey(row)}`
   }
 
+  const compactCharacterWidth = 168
   const compactClearWidth = 60
+  const compactVisibilityWidth = 52
   const tableStyle = {
     '--roster-clear-width': `${compactClearWidth}px`,
-    '--roster-min-width': `${120 + 52 + columns.length * compactClearWidth}px`
+    '--roster-min-width': `${compactCharacterWidth + compactVisibilityWidth + columns.length * compactClearWidth}px`
   } as CSSProperties
   const table = useDataTable<AdventureRosterRow>({
     data: rows,
     getRowId,
+    multiSort: true,
+    defaultSorting: [],
+    defaultColumnPinning: { left: ['character'] },
     columns: [
       {
         id: 'character',
-        col: <col />,
-        header: (
-          <th scope="col" className="max-sm:pl-3">
-            캐릭터
-          </th>
-        ),
+        col: <col className="@max-[980px]/adventure:w-[168px]" />,
+        header: (column) => <CharacterPinHeader column={column} className="max-sm:pl-3" />,
         cell: (row) => (
           <td className="py-0 max-sm:pl-3 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
             <CharacterCell
@@ -87,6 +97,7 @@ export function AdventureRosterTable({
       },
       showAdventure && {
         id: 'adventure',
+        enablePinning: false,
         col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
         header: (
           <th scope="col" className={ROSTER_WIDE_ONLY}>
@@ -101,11 +112,15 @@ export function AdventureRosterTable({
       },
       {
         id: 'fame',
+        enablePinning: false,
         col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
-        header: (
-          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
-            명성
-          </th>
+        sortValue: (row) => row.fame,
+        header: (column) => (
+          <RosterSortHeading
+            column={column}
+            label="명성"
+            className={`table-num ${ROSTER_WIDE_ONLY}`}
+          />
         ),
         cell: (row) => (
           <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
@@ -115,11 +130,15 @@ export function AdventureRosterTable({
       },
       {
         id: 'score',
+        enablePinning: false,
         col: <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />,
-        header: (
-          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
-            점수
-          </th>
+        sortValue: (row) => row.score?.value,
+        header: (column) => (
+          <RosterSortHeading
+            column={column}
+            label="점수"
+            className={`table-num ${ROSTER_WIDE_ONLY}`}
+          />
         ),
         cell: (row) => (
           <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
@@ -132,6 +151,7 @@ export function AdventureRosterTable({
 
         return {
           id,
+          enablePinning: false,
           col: <col className="w-[64px] @max-[980px]/adventure:w-(--roster-clear-width)" />,
           header: (
             <th
@@ -151,6 +171,7 @@ export function AdventureRosterTable({
       }),
       {
         id: 'visibility',
+        enablePinning: false,
         col: <col className={ROSTER_VISIBILITY_COLUMN} />,
         header: (
           <th scope="col" className="px-0 text-center">
@@ -177,13 +198,96 @@ export function AdventureRosterTable({
     ]
   })
 
+  function handleClearSorting(): void {
+    table.clearSorting()
+  }
+
   return (
-    <div
-      className="table-scroll @container/adventure @max-[980px]/adventure:[&>table]:min-w-(--roster-min-width)"
-      style={tableStyle}
+    <>
+      {table.sorting.length > 0 && (
+        <div className="flex items-center justify-end border-b border-line px-4 py-1 md:px-3">
+          <Button size="sm" variant="ghost" onClick={handleClearSorting}>
+            정렬 해제
+          </Button>
+        </div>
+      )}
+      <div
+        className="table-scroll @container/adventure @max-[980px]/adventure:[&>table]:min-w-(--roster-min-width)"
+        style={tableStyle}
+      >
+        <DataTable table={table} fixed />
+      </div>
+    </>
+  )
+}
+
+function CharacterPinHeader({
+  column,
+  className = ''
+}: {
+  column: TableColumnState
+  className?: string
+}): React.JSX.Element {
+  const pinned = column.pinned === 'left'
+  const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
+  const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
+  const pinnedAttr = column.pinned || undefined
+  const edgeAttr = isEdge ? 'true' : undefined
+
+  function handlePin(): void {
+    column.pin(pinned ? false : 'left')
+  }
+
+  return (
+    <th
+      scope="col"
+      className={className}
+      data-pinned={pinnedAttr}
+      data-pinned-edge={edgeAttr}
+      style={column.pinStyle}
     >
-      <DataTable table={table} fixed />
-    </div>
+      <div className="flex items-center justify-between gap-1">
+        <span>캐릭터</span>
+        <IconButton
+          size="sm"
+          type="button"
+          aria-label={pinLabel}
+          title={pinLabel}
+          pressed={pinned}
+          icon={<PinIcon filled={pinned} />}
+          onClick={handlePin}
+        />
+      </div>
+    </th>
+  )
+}
+
+function RosterSortHeading({
+  column,
+  label,
+  className
+}: {
+  column: TableColumnState
+  label: string
+  className: string
+}): React.JSX.Element {
+  const direction = column.sortDirection === 'asc' ? 'ascending' : 'descending'
+  const sorted = column.sortDirection !== false
+  const priority = column.sortIndex >= 0 ? column.sortIndex : null
+
+  function handleSort(): void {
+    column.toggleSort(true)
+  }
+
+  return (
+    <SortableHeading
+      label={label}
+      direction={direction}
+      sorted={sorted}
+      priority={priority}
+      onSort={handleSort}
+      className={className}
+    />
   )
 }
 

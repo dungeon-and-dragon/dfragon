@@ -101,6 +101,7 @@ function RankingPages({
         detail={setColumnOf(catalog)}
         affiliations={AFFILIATIONS}
         ranked={false}
+        pinCharacter
         scorePlacement="column"
         sortedBy={sortedBy}
         onSortChange={onSortChange}

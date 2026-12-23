@@ -53,6 +53,7 @@ export function AdventurePreview(): React.JSX.Element {
           </div>
         </div>
         <AdventureRosterTable
+          key={selected}
           rows={members.map(toRosterRow)}
           columns={SAMPLE_COLUMNS}
           onToggleVisibility={toggleVisibility}

@@ -5,8 +5,7 @@ export const STICKY_HEAD = 'bg-canvas md:sticky md:top-(--sticky-head-top,0px) m
 // border-collapse 표에서는 sticky 헤더의 border가 따라 움직이지 않아 아래 선을 shadow로 그린다.
 export const STICKY_HEAD_CELL = 'md:border-b-0 md:shadow-[inset_0_-1px_0_var(--color-line)]'
 
-export const WIDE_STICKY_HEAD =
-  'bg-canvas md:sticky md:top-(--adventure-tabs-height,0px) md:z-raised'
+export const WIDE_STICKY_HEAD = 'bg-canvas md:sticky md:top-(--adventure-tabs-height,0px) md:z-[3]'
 
 export const WIDE_STICKY_HEAD_CELL = 'md:border-b-0 md:shadow-[inset_0_-1px_0_var(--color-line)]'
 
