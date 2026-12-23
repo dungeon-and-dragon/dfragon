@@ -193,13 +193,9 @@ function PriceCell({
 }: {
   candidate: LabCandidate
   expanded: boolean
-  onToggle: (itemName: string) => void
+  onToggle: () => void
 }): React.JSX.Element {
   const change = priceChangeOf(candidate)
-
-  function handleClick(): void {
-    onToggle(candidate.itemName)
-  }
 
   return (
     <td className="table-num">
@@ -207,7 +203,7 @@ function PriceCell({
         type="button"
         aria-expanded={expanded}
         aria-label={`${candidate.itemName} 가격 이력`}
-        onClick={handleClick}
+        onClick={onToggle}
         className="w-full cursor-pointer text-right focus-ring"
       >
         {candidate.unitPrice !== null ? (
@@ -389,38 +385,48 @@ function EnchantFilters({
 }
 
 type CandidateTableProps = {
+  slot: TierSlot
   candidates: readonly LabCandidate[]
   role: EnchantGradeRole
   sort: Sort
-  expanded: string | null
   tierOf: (itemName: string) => LabItemTier | null
   isPending: (itemName: string) => boolean
   isSelected: (itemName: string) => boolean
   locked: boolean
   onSort: (key: SortKey) => void
-  onToggle: (itemName: string) => void
   onTierChange: (itemName: string, tier: LabItemTier | null) => void
   onExclude: (itemName: string) => void
 }
 
 function CandidateTable({
+  slot,
   candidates,
   role,
   sort,
-  expanded,
   tierOf,
   isPending,
   isSelected,
   locked,
   onSort,
-  onToggle,
   onTierChange,
   onExclude
 }: CandidateTableProps): React.JSX.Element {
+  const rowSelection: Record<string, boolean> = {}
+
+  for (const candidate of candidates) {
+    if (tierOf(candidate.itemName) !== null) {
+      rowSelection[tierChangeIdOf(slot, candidate.itemName)] = true
+    }
+  }
+
   const table = useDataTable({
     data: candidates,
-    getRowId: (candidate) => candidate.itemName,
+    getRowId: (candidate) => tierChangeIdOf(slot, candidate.itemName),
     sort: { id: sort.key, desc: sort.direction === 'desc' },
+    enableExpanding: true,
+    singleExpand: true,
+    enableRowSelection: true,
+    rowSelection,
     columns: [
       {
         id: 'name',
@@ -480,13 +486,19 @@ function CandidateTable({
         col: <col className="w-[140px]" />,
         header: <SortHeader label="최저가" sortKey="price" sort={sort} numeric onSort={onSort} />,
         sortValue: ({ unitPrice }) => unitPrice,
-        cell: (candidate) => (
-          <PriceCell
-            candidate={candidate}
-            expanded={expanded === candidate.itemName}
-            onToggle={onToggle}
-          />
-        )
+        cell: (candidate, _index, _column, rowState) => {
+          function handleToggleExpand(): void {
+            rowState.toggleExpanded()
+          }
+
+          return (
+            <PriceCell
+              candidate={candidate}
+              expanded={rowState.expanded}
+              onToggle={handleToggleExpand}
+            />
+          )
+        }
       },
       {
         id: 'wear',
@@ -558,11 +570,11 @@ function CandidateTable({
         {table.colgroup}
         <thead>{table.header}</thead>
         <tbody>
-          {table.rows.map(({ id, original, cells }) => (
-            <Fragment key={id}>
-              <tr>{cells}</tr>
-              {expanded === original.itemName && (
-                <PriceHistoryRow itemName={original.priceItemName} columns={COLUMN_COUNT} />
+          {table.rows.map((row) => (
+            <Fragment key={row.id}>
+              <tr aria-selected={row.selected ? true : undefined}>{row.cells}</tr>
+              {row.expanded && (
+                <PriceHistoryRow itemName={row.original.priceItemName} columns={COLUMN_COUNT} />
               )}
             </Fragment>
           ))}
@@ -578,7 +590,6 @@ export function LabCandidatePanel(): React.JSX.Element {
   const [role, setRole] = useState<EnchantGradeRole>('dealer')
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
   const [changes, setChanges] = useState<TierChanges>(new Map())
-  const [expanded, setExpanded] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const query = queryOf(kind, category, role)
@@ -678,10 +689,6 @@ export function LabCandidatePanel(): React.JSX.Element {
     setChanges(next)
   }
 
-  function toggleHistory(itemName: string): void {
-    setExpanded(expanded === itemName ? null : itemName)
-  }
-
   function changeSort(key: SortKey): void {
     setSort(nextSort(sort, key))
   }
@@ -748,16 +755,16 @@ export function LabCandidatePanel(): React.JSX.Element {
 
     return (
       <CandidateTable
+        key={`${slot.category}:${slot.role}`}
+        slot={slot}
         candidates={candidates.data.candidates}
         role={role}
         sort={sort}
-        expanded={expanded}
         tierOf={tierOf}
         isPending={isPending}
         isSelected={isSelected}
         locked={saving || excludeLabCandidate.isPending}
         onSort={changeSort}
-        onToggle={toggleHistory}
         onTierChange={changeTier}
         onExclude={exclude}
       />
