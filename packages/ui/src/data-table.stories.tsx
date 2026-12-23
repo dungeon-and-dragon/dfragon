@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { Button } from './button'
+import { Checkbox } from './checkbox'
 import { DataTable, type DataTableProps } from './data-table'
-import { useDataTable, type TableColumn } from './use-data-table'
+import { IconButton } from './icon-button'
+import { ChevronDownIcon, ChevronUpIcon, PinIcon, RefreshIcon } from './icons'
+import { useDataTable, type TableColumn, type TableColumnState } from './use-data-table'
 
 const ROWS = [
   { id: 'muse', job: '뮤즈', clears: 128 },
@@ -26,6 +30,216 @@ const COLUMNS: TableColumn<(typeof ROWS)[number]>[] = [
   }
 ]
 
+type FeatureRow = {
+  id: string
+  characterName: string
+  fame: number | null
+  score: number | null
+  role: string
+  clears: number
+}
+
+const FEATURE_ROWS: FeatureRow[] = [
+  { id: 'c1', characterName: '캐릭터1', fame: 65400, score: 42100, role: '딜러', clears: 3 },
+  { id: 'c2', characterName: '캐릭터2', fame: 65400, score: 45800, role: '버퍼', clears: 2 },
+  { id: 'c3', characterName: '캐릭터3', fame: 65400, score: 42100, role: '딜러', clears: 3 },
+  { id: 'c4', characterName: '캐릭터4', fame: 0, score: 12000, role: '딜러', clears: 0 },
+  { id: 'c5', characterName: '캐릭터5', fame: null, score: 31000, role: '버퍼', clears: 1 }
+]
+
+function SortButton({ label, column }: { label: string; column: TableColumnState }) {
+  const direction = column.sortDirection
+  const sorted = direction !== false
+  const directionLabel = direction === 'asc' ? '오름차순' : '내림차순'
+  const ariaLabel = sorted
+    ? `${label} 정렬, ${column.sortIndex + 1}순위 ${directionLabel}`
+    : `${label} 정렬`
+
+  function handleClick() {
+    column.toggleSort(true)
+  }
+
+  return (
+    <button
+      type="button"
+      className="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+      aria-label={ariaLabel}
+      onClick={handleClick}
+    >
+      {label}
+      {sorted && (
+        <span className="inline-flex items-center gap-1 text-signal num" aria-hidden="true">
+          {direction === 'asc' ? (
+            <ChevronUpIcon className="size-icon-sm" />
+          ) : (
+            <ChevronDownIcon className="size-icon-sm" />
+          )}
+          {column.sortIndex + 1}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function PinToggle({ label, column }: { label: string; column: TableColumnState }) {
+  const pinned = column.pinned === 'left'
+  const ariaLabel = pinned ? `${label} 열 고정 해제` : `${label} 열 고정`
+
+  function handleClick() {
+    column.pin(pinned ? false : 'left')
+  }
+
+  return (
+    <IconButton
+      size="sm"
+      type="button"
+      aria-label={ariaLabel}
+      pressed={pinned}
+      icon={<PinIcon filled={pinned} />}
+      onClick={handleClick}
+    />
+  )
+}
+
+function formatMetric(value: number | null) {
+  if (value === null) {
+    return '—'
+  }
+
+  return value.toLocaleString('ko-KR')
+}
+
+function ariaSortFor(column: TableColumnState): 'ascending' | 'descending' | undefined {
+  if (column.sortIndex !== 0) {
+    return undefined
+  }
+
+  if (column.sortDirection === 'asc') {
+    return 'ascending'
+  }
+
+  return 'descending'
+}
+
+function MultiSortPinningTable() {
+  const table = useDataTable<FeatureRow>({
+    data: FEATURE_ROWS,
+    getRowId: (row) => row.id,
+    multiSort: true,
+    defaultSorting: [
+      { id: 'fame', desc: true },
+      { id: 'score', desc: true }
+    ],
+    defaultColumnPinning: { left: ['character'] },
+    columns: [
+      {
+        id: 'character',
+        size: 180,
+        enableHiding: false,
+        header: (column) => (
+          <th scope="col" aria-sort={ariaSortFor(column)}>
+            <div className="flex items-center justify-between gap-2">
+              <SortButton label="캐릭터" column={column} />
+              <PinToggle label="캐릭터" column={column} />
+            </div>
+          </th>
+        ),
+        cell: (row) => <th scope="row">{row.characterName}</th>,
+        sortValue: (row) => row.characterName
+      },
+      {
+        id: 'fame',
+        size: 132,
+        header: (column) => (
+          <th scope="col" className="table-num" aria-sort={ariaSortFor(column)}>
+            <SortButton label="명성" column={column} />
+          </th>
+        ),
+        cell: (row) => <td className="table-num text-game-fame">{formatMetric(row.fame)}</td>,
+        sortValue: (row) => row.fame
+      },
+      {
+        id: 'score',
+        size: 132,
+        header: (column) => (
+          <th scope="col" className="table-num" aria-sort={ariaSortFor(column)}>
+            <SortButton label="점수" column={column} />
+          </th>
+        ),
+        cell: (row) => <td className="table-num">{formatMetric(row.score)}</td>,
+        sortValue: (row) => row.score
+      },
+      {
+        id: 'role',
+        size: 108,
+        header: <th scope="col">역할</th>,
+        cell: (row) => <td>{row.role}</td>
+      },
+      {
+        id: 'clears',
+        size: 112,
+        header: (column) => (
+          <th scope="col" className="table-num" aria-sort={ariaSortFor(column)}>
+            <SortButton label="클리어" column={column} />
+          </th>
+        ),
+        cell: (row) => <td className="table-num">{row.clears}</td>,
+        sortValue: (row) => row.clears
+      }
+    ]
+  })
+
+  function handleReset() {
+    table.reset()
+  }
+
+  function handleClearSorting() {
+    table.clearSorting()
+  }
+
+  const toggleable = [
+    { id: 'fame', label: '명성' },
+    { id: 'score', label: '점수' },
+    { id: 'role', label: '역할' },
+    { id: 'clears', label: '클리어' }
+  ]
+
+  return (
+    <div className="max-w-[560px] border border-line bg-canvas">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {toggleable.map(({ id, label }) => {
+            const column = table.getColumn(id)
+            const checked = column?.visible === true
+
+            function handleCheckedChange(next: boolean) {
+              table.toggleColumnVisibility(id, next)
+            }
+
+            return (
+              <label key={id} className="inline-flex items-center gap-2 text-sm">
+                <Checkbox checked={checked} onCheckedChange={handleCheckedChange} />
+                {label}
+              </label>
+            )
+          })}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={handleClearSorting}>
+            정렬 해제
+          </Button>
+          <Button size="sm" variant="ghost" onClick={handleReset}>
+            <RefreshIcon className="size-icon-sm" /> 초기화
+          </Button>
+        </div>
+      </div>
+      <div className="table-scroll">
+        <DataTable table={table} fixed aria-label="다중 정렬과 열 고정 예시" />
+      </div>
+    </div>
+  )
+}
+
 type StoryProps = Omit<DataTableProps, 'table'>
 
 function ClearCounts(props: StoryProps) {
@@ -49,3 +263,8 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Playground: Story = {}
+
+export const MultiSortAndPinning: Story = {
+  name: '다중 정렬과 열 고정',
+  render: () => <MultiSortPinningTable />
+}

@@ -20,10 +20,15 @@ import {
 } from '@dfragon/ui'
 import type {
   ButtonProps,
+  DataTableOptions,
   DataTableProps,
+  DataTableResult,
   IconButtonProps,
   SelectPopupProps,
   StatusChipProps,
+  TableColumnPinning,
+  TableColumnState,
+  TableSort,
   TextFieldDescriptionProps,
   TextFieldErrorProps,
   TextFieldInputProps,
@@ -53,6 +58,11 @@ export const components = [
 export type PublicProps = {
   button: ButtonProps
   table: DataTableProps
+  tableOptions: DataTableOptions<{ job: string; clears: number }>
+  tableResult: DataTableResult<{ job: string; clears: number }>
+  tableColumnState: TableColumnState
+  tablePinning: TableColumnPinning
+  tableSort: TableSort
   field: TextFieldProps
   fieldLabel: TextFieldLabelProps
   input: TextFieldInputProps
@@ -117,5 +127,13 @@ export function ClearCounts() {
 
 // @ts-expect-error 공개 Button은 화면별 className override를 허용하지 않는다.
 export const unsupportedAppearance = <Button className="override" />
+export const unsupportedTableClassName = (
+  // @ts-expect-error 공개 DataTable은 화면별 className override를 허용하지 않는다.
+  <DataTable table={{} as DataTableResult<unknown>} className="override" />
+)
+export const unsupportedTableStyle = (
+  // @ts-expect-error 공개 DataTable은 화면별 inline style override를 허용하지 않는다.
+  <DataTable table={{} as DataTableResult<unknown>} style={{ minWidth: 120 }} />
+)
 // @ts-expect-error 내부 source는 package export가 아니다.
 export type InternalSourceEntry = typeof import('@dfragon/ui/src/button')

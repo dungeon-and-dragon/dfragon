@@ -1,7 +1,13 @@
 import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it } from 'vitest'
-import { DataTable, useDataTable } from '../src/index'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import {
+  DataTable,
+  useDataTable,
+  type DataTableResult,
+  type TableColumnPinning,
+  type TableSort
+} from '../src/index'
 
 const SCORES = [
   { id: 'high-a', score: 10 },
@@ -209,4 +215,383 @@ it('데이터와 행 ID가 같아도 sortValue가 바뀌면 변경된 값으로 
 
   await render(<MissingScoreTable descending={false} negate />)
   expect(displayedRows()).toEqual(['큰 값', '작은 값', '결측 1', '결측 2', '결측 3'])
+})
+
+type CharacterRow = {
+  id: string
+  name: string
+  fame: number | null | undefined
+  score: number | null | undefined
+  role: string
+  clears: number
+}
+
+const MULTI_SORT_ROWS: CharacterRow[] = [
+  { id: 'c1', name: '캐릭터1', fame: 60000, score: 120, role: '딜러', clears: 2 },
+  { id: 'c2', name: '캐릭터2', fame: 60000, score: 0, role: '버퍼', clears: 1 },
+  { id: 'c3', name: '캐릭터3', fame: 60000, score: 120, role: '딜러', clears: 3 },
+  { id: 'c4', name: '캐릭터4', fame: null, score: 90, role: '딜러', clears: 0 },
+  { id: 'c5', name: '캐릭터5', fame: 0, score: 50, role: '시너지', clears: 1 },
+  { id: 'c6', name: '캐릭터6', fame: undefined, score: 90, role: '버퍼', clears: 2 },
+  { id: 'c7', name: '캐릭터7', fame: Number.NaN, score: 200, role: '딜러', clears: 2 }
+]
+
+let latestTable: DataTableResult<CharacterRow> | null = null
+
+function CharacterTableHarness({
+  rows = MULTI_SORT_ROWS,
+  defaultSorting,
+  sorting,
+  onSortingChange,
+  defaultColumnPinning,
+  columnPinning,
+  onColumnPinningChange,
+  defaultColumnVisibility,
+  columnVisibility,
+  onColumnVisibilityChange,
+  negateScore = false,
+  withFocusButton = false
+}: {
+  rows?: readonly CharacterRow[]
+  defaultSorting?: readonly TableSort[]
+  sorting?: readonly TableSort[]
+  onSortingChange?: (next: TableSort[]) => void
+  defaultColumnPinning?: TableColumnPinning
+  columnPinning?: TableColumnPinning
+  onColumnPinningChange?: (next: TableColumnPinning) => void
+  defaultColumnVisibility?: Readonly<Record<string, boolean>>
+  columnVisibility?: Readonly<Record<string, boolean>>
+  onColumnVisibilityChange?: (next: Record<string, boolean>) => void
+  negateScore?: boolean
+  withFocusButton?: boolean
+}) {
+  const table = useDataTable<CharacterRow>({
+    data: rows,
+    getRowId: (row) => row.id,
+    defaultSorting,
+    sorting,
+    onSortingChange,
+    multiSort: true,
+    defaultColumnPinning,
+    columnPinning,
+    onColumnPinningChange,
+    defaultColumnVisibility,
+    columnVisibility,
+    onColumnVisibilityChange,
+    columns: [
+      {
+        id: 'name',
+        size: 160,
+        enableHiding: false,
+        header: (col) => (
+          <th scope="col" data-col={col.id} data-pinned={col.pinned || undefined}>
+            캐릭터
+          </th>
+        ),
+        cell: (row) => (
+          <th scope="row">
+            {row.name}
+            {withFocusButton ? <Counter /> : null}
+          </th>
+        )
+      },
+      {
+        id: 'fame',
+        size: 100,
+        sortValue: (row) => row.fame,
+        header: <th scope="col">명성</th>,
+        cell: (row) => <td>{row.fame == null || Number.isNaN(row.fame) ? '—' : row.fame}</td>
+      },
+      {
+        id: 'score',
+        size: 110,
+        sortValue: (row) => {
+          if (row.score == null) {
+            return row.score
+          }
+
+          if (negateScore) {
+            return -row.score
+          }
+
+          return row.score
+        },
+        header: <th scope="col">점수</th>,
+        cell: (row) => <td>{row.score ?? '—'}</td>
+      },
+      {
+        id: 'role',
+        size: 80,
+        enablePinning: false,
+        header: <th scope="col">역할</th>,
+        cell: (row) => <td>{row.role}</td>
+      },
+      {
+        id: 'clears',
+        size: 90,
+        header: <th scope="col">클리어</th>,
+        cell: (row) => <td>{row.clears}</td>
+      }
+    ]
+  })
+
+  latestTable = table
+
+  return <DataTable table={table} fixed aria-label="캐릭터 목록" />
+}
+
+function rowIds() {
+  if (latestTable === null) {
+    return []
+  }
+
+  return latestTable.rows.map((row) => row.id)
+}
+
+function headerLabels() {
+  return [...container.querySelectorAll('thead th')].map((cell) => cell.textContent)
+}
+
+function colWidths() {
+  return [...container.querySelectorAll('colgroup col')].map(
+    (col) => (col as HTMLElement).style.width
+  )
+}
+
+it('명성 동점은 점수로 비교하고 모든 기준이 같으면 입력 순서를 유지하며 0과 결측값을 구분한다', async () => {
+  await render(
+    <CharacterTableHarness
+      defaultSorting={[
+        { id: 'fame', desc: true },
+        { id: 'score', desc: true }
+      ]}
+    />
+  )
+  expect(rowIds()).toEqual(['c1', 'c3', 'c2', 'c5', 'c7', 'c4', 'c6'])
+
+  await render(
+    <CharacterTableHarness
+      sorting={[
+        { id: 'fame', desc: true },
+        { id: 'score', desc: false }
+      ]}
+    />
+  )
+  expect(rowIds()).toEqual(['c2', 'c1', 'c3', 'c5', 'c4', 'c6', 'c7'])
+
+  await render(
+    <CharacterTableHarness
+      sorting={[
+        { id: 'fame', desc: false },
+        { id: 'score', desc: true }
+      ]}
+    />
+  )
+  expect(rowIds()).toEqual(['c5', 'c1', 'c3', 'c2', 'c7', 'c4', 'c6'])
+})
+
+it('다중 정렬을 토글하고 해제하면 우선순위를 갱신하고 입력 순서로 돌아온다', async () => {
+  await render(<CharacterTableHarness />)
+  expect(rowIds()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'])
+
+  await act(async () => latestTable?.toggleSort('fame'))
+  expect(latestTable?.getColumn('fame')?.sortIndex).toBe(0)
+  expect(latestTable?.getColumn('fame')?.sortDirection).toBe('desc')
+
+  await act(async () => latestTable?.toggleSort('score'))
+  expect(latestTable?.getColumn('fame')?.sortIndex).toBe(0)
+  expect(latestTable?.getColumn('score')?.sortIndex).toBe(1)
+  expect(latestTable?.getColumn('score')?.sortDirection).toBe('desc')
+  expect(rowIds()).toEqual(['c1', 'c3', 'c2', 'c5', 'c7', 'c4', 'c6'])
+
+  await act(async () => latestTable?.clearSorting())
+  expect(latestTable?.sorting).toEqual([])
+  expect(rowIds()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'])
+
+  await act(async () => latestTable?.toggleSort('fame', false))
+  expect(latestTable?.sorting).toEqual([{ id: 'fame', desc: true }])
+  await act(async () => latestTable?.toggleSort('fame', false))
+  expect(latestTable?.sorting).toEqual([{ id: 'fame', desc: false }])
+  await act(async () => latestTable?.toggleSort('fame', false))
+  expect(latestTable?.sorting).toEqual([])
+  expect(rowIds()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'])
+})
+
+it('데이터 참조가 같아도 2차 정렬 열의 sortValue가 바뀌면 재정렬한다', async () => {
+  const sorting = [
+    { id: 'fame', desc: true },
+    { id: 'score', desc: true }
+  ]
+  await render(<CharacterTableHarness sorting={sorting} negateScore={false} />)
+  expect(rowIds()).toEqual(['c1', 'c3', 'c2', 'c5', 'c7', 'c4', 'c6'])
+
+  await render(<CharacterTableHarness sorting={sorting} negateScore />)
+  expect(rowIds()).toEqual(['c2', 'c1', 'c3', 'c5', 'c4', 'c6', 'c7'])
+})
+
+it('열을 고정하거나 해제하면 헤더, colgroup, 셀 순서와 고정 경계를 맞춘다', async () => {
+  await render(
+    <CharacterTableHarness defaultColumnPinning={{ left: ['name', 'fame'], right: ['clears'] }} />
+  )
+  const tableEl = container.querySelector('table')
+  expect(tableEl?.getAttribute('data-pinned')).toBe('true')
+  expect(tableEl?.style.minWidth).toBe('540px')
+  expect(headerLabels()).toEqual(['캐릭터', '명성', '점수', '역할', '클리어'])
+  expect(colWidths()).toEqual(['160px', '100px', '110px', '80px', '90px'])
+  expect(latestTable?.getColumn('name')?.pinStyle).toEqual({ left: 0 })
+  expect(latestTable?.getColumn('name')?.isLastPinnedLeft).toBe(false)
+  expect(latestTable?.getColumn('fame')?.pinStyle).toEqual({ left: 160 })
+  expect(latestTable?.getColumn('fame')?.isLastPinnedLeft).toBe(true)
+  expect(latestTable?.getColumn('clears')?.pinStyle).toEqual({ right: 0 })
+  expect(latestTable?.getColumn('clears')?.isFirstPinnedRight).toBe(true)
+
+  const headerCells = [...container.querySelectorAll('thead th')]
+  expect(headerCells[1]?.getAttribute('data-pinned')).toBe('left')
+  expect(headerCells[1]?.getAttribute('data-pinned-edge')).toBe('true')
+  expect((headerCells[1] as HTMLElement).style.left).toBe('160px')
+  expect(headerCells[4]?.getAttribute('data-pinned')).toBe('right')
+  expect((headerCells[4] as HTMLElement).style.right).toBe('0px')
+
+  await act(async () => latestTable?.pinColumn('role', 'left'))
+  expect(latestTable?.getColumn('role')?.pinned).toBe(false)
+
+  await act(async () => latestTable?.pinColumn('score', 'left'))
+  expect(headerLabels()).toEqual(['캐릭터', '명성', '점수', '역할', '클리어'])
+  expect(latestTable?.getColumn('score')?.pinOffset).toBe(260)
+  expect(latestTable?.getColumn('score')?.isLastPinnedLeft).toBe(true)
+  expect(latestTable?.getColumn('fame')?.isLastPinnedLeft).toBe(false)
+
+  await act(async () => latestTable?.setColumnPinning({ left: [], right: [] }))
+  expect(tableEl?.getAttribute('data-pinned')).toBeNull()
+  expect(tableEl?.style.minWidth).toBe('')
+
+  await act(async () => latestTable?.pinColumn('clears', 'left'))
+  expect(headerLabels()).toEqual(['클리어', '캐릭터', '명성', '점수', '역할'])
+  expect(colWidths()).toEqual(['90px', '160px', '100px', '110px', '80px'])
+  expect(
+    [...container.querySelectorAll('tbody tr')[0]!.children].map((c) => c.textContent)
+  ).toEqual(['2', '캐릭터1', '60000', '120', '딜러'])
+  expect(latestTable?.getColumn('clears')?.pinOffset).toBe(0)
+  expect(latestTable?.getColumn('clears')?.isLastPinnedLeft).toBe(true)
+
+  await act(async () => latestTable?.setColumnPinning({ left: ['score', 'fame'], right: ['name'] }))
+  expect(headerLabels()).toEqual(['점수', '명성', '역할', '클리어', '캐릭터'])
+  expect(colWidths()).toEqual(['110px', '100px', '80px', '90px', '160px'])
+  expect(latestTable?.getColumn('score')?.pinStyle).toEqual({ left: 0 })
+  expect(latestTable?.getColumn('fame')?.pinStyle).toEqual({ left: 110 })
+  expect(latestTable?.getColumn('fame')?.isLastPinnedLeft).toBe(true)
+  expect(latestTable?.getColumn('name')?.pinStyle).toEqual({ right: 0 })
+  expect(latestTable?.getColumn('name')?.isFirstPinnedRight).toBe(true)
+
+  await act(async () =>
+    latestTable?.setColumnPinning({ left: ['name', 'name'], right: ['name', 'clears'] })
+  )
+  expect(latestTable?.columnPinning).toEqual({ left: ['name'], right: ['clears'] })
+  expect(headerLabels()).toEqual(['캐릭터', '명성', '점수', '역할', '클리어'])
+  expect(container.querySelectorAll('tbody tr')[0]?.children.length).toBe(5)
+})
+
+it('열을 숨기거나 다시 표시해도 헤더, 너비, 셀 순서와 포커스를 유지하고 고정 경계를 갱신한다', async () => {
+  await render(
+    <CharacterTableHarness withFocusButton defaultColumnPinning={{ left: ['name', 'fame'] }} />
+  )
+  const firstCounter = container.querySelector('button')
+  if (firstCounter == null) {
+    throw new Error('테스트 준비: 카운터 버튼이 없습니다.')
+  }
+
+  firstCounter.focus()
+  await act(async () => firstCounter.click())
+
+  await act(async () => latestTable?.toggleColumnVisibility('name', false))
+  expect(latestTable?.getColumn('name')?.visible).toBe(true)
+
+  await act(async () => latestTable?.toggleColumnVisibility('fame', false))
+  expect(headerLabels()).toEqual(['캐릭터', '점수', '역할', '클리어'])
+  expect(colWidths()).toEqual(['160px', '110px', '80px', '90px'])
+  expect(container.querySelector('tbody tr')?.children.length).toBe(4)
+  expect(latestTable?.getColumn('name')?.isLastPinnedLeft).toBe(true)
+  expect(document.activeElement).toBe(firstCounter)
+  expect(firstCounter.textContent).toBe('1')
+
+  await act(async () => latestTable?.toggleColumnVisibility('fame', true))
+  expect(headerLabels()).toEqual(['캐릭터', '명성', '점수', '역할', '클리어'])
+  expect(latestTable?.getColumn('fame')?.isLastPinnedLeft).toBe(true)
+  expect(document.activeElement).toBe(firstCounter)
+  expect(firstCounter.textContent).toBe('1')
+})
+
+it('제어 모드는 콜백으로 상태를 위임한다', async () => {
+  const onSortingChange = vi.fn()
+  const onColumnPinningChange = vi.fn()
+  const onColumnVisibilityChange = vi.fn()
+
+  await render(
+    <CharacterTableHarness
+      sorting={[{ id: 'fame', desc: true }]}
+      onSortingChange={onSortingChange}
+      columnPinning={{ left: ['name'] }}
+      onColumnPinningChange={onColumnPinningChange}
+      columnVisibility={{ role: false }}
+      onColumnVisibilityChange={onColumnVisibilityChange}
+    />
+  )
+  await act(async () => latestTable?.toggleSort('score'))
+  expect(onSortingChange).toHaveBeenCalledWith([
+    { id: 'fame', desc: true },
+    { id: 'score', desc: true }
+  ])
+  expect(latestTable?.sorting).toEqual([{ id: 'fame', desc: true }])
+  await act(async () => latestTable?.pinColumn('fame', 'left'))
+  expect(onColumnPinningChange).toHaveBeenCalledWith({ left: ['name', 'fame'], right: [] })
+  expect(latestTable?.columnPinning).toEqual({ left: ['name'], right: [] })
+  await act(async () => latestTable?.setColumnPinning({ left: ['name', 'role'] }))
+  expect(onColumnPinningChange).toHaveBeenLastCalledWith({ left: ['name'], right: [] })
+  await act(async () => latestTable?.toggleColumnVisibility('clears', false))
+  expect(onColumnVisibilityChange).toHaveBeenCalledWith({ role: false, clears: false })
+  expect(latestTable?.columnVisibility).toEqual({ role: false })
+})
+
+it('비제어 모드의 연속 호출은 콜백 인자에 이전 변경을 누적한다', async () => {
+  const onColumnPinningChange = vi.fn()
+  const onColumnVisibilityChange = vi.fn()
+
+  await render(
+    <CharacterTableHarness
+      onColumnPinningChange={onColumnPinningChange}
+      onColumnVisibilityChange={onColumnVisibilityChange}
+    />
+  )
+  await act(async () => {
+    latestTable?.pinColumn('fame', 'left')
+    latestTable?.pinColumn('score', 'left')
+    latestTable?.toggleColumnVisibility('role', false)
+    latestTable?.toggleColumnVisibility('clears', false)
+  })
+  expect(onColumnPinningChange).toHaveBeenLastCalledWith({ left: ['fame', 'score'], right: [] })
+  expect(onColumnVisibilityChange).toHaveBeenLastCalledWith({ role: false, clears: false })
+  expect(latestTable?.columnPinning).toEqual({ left: ['fame', 'score'], right: [] })
+  expect(latestTable?.columnVisibility).toEqual({ role: false, clears: false })
+})
+
+it('비제어 모드는 reset으로 초기값에 복원한다', async () => {
+  await render(
+    <CharacterTableHarness
+      defaultSorting={[{ id: 'fame', desc: true }]}
+      defaultColumnPinning={{ left: ['name'] }}
+      defaultColumnVisibility={{ role: false }}
+    />
+  )
+  await act(async () => latestTable?.toggleSort('score'))
+  await act(async () => latestTable?.pinColumn('fame', 'left'))
+  await act(async () => latestTable?.toggleColumnVisibility('clears', false))
+  expect(latestTable?.sorting).toHaveLength(2)
+  expect(latestTable?.columnPinning.left).toEqual(['name', 'fame'])
+  expect(latestTable?.getColumn('clears')?.visible).toBe(false)
+
+  await act(async () => latestTable?.reset())
+  expect(latestTable?.sorting).toEqual([{ id: 'fame', desc: true }])
+  expect(latestTable?.columnPinning).toEqual({ left: ['name'], right: [] })
+  expect(latestTable?.getColumn('role')?.visible).toBe(false)
+  expect(latestTable?.getColumn('clears')?.visible).toBe(true)
 })

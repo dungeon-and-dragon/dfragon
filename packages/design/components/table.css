@@ -90,3 +90,40 @@
   position: relative;
   overflow-x: auto;
 }
+
+.table[data-pinned='true'] {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table[data-pinned='true'] :is(th, td)[data-pinned] {
+  position: sticky;
+  z-index: 2;
+  background-color: var(--color-canvas);
+}
+
+.table[data-pinned='true'] thead th[data-pinned] {
+  z-index: 3;
+  background-color: var(--color-canvas);
+}
+
+.table[data-pinned='true'] tbody tr:hover > [data-pinned],
+.table[data-pinned='true'] tbody tr[aria-selected='true'] > [data-pinned] {
+  background-color: var(--color-surface);
+}
+
+:where(:root[data-theme='public-web'])
+  .table[data-pinned='true']
+  tbody
+  tr[aria-selected='true']
+  > [data-pinned] {
+  background-color: var(--color-control-hover);
+}
+
+.table[data-pinned='true'] [data-pinned='left'][data-pinned-edge='true'] {
+  box-shadow: 1px 0 var(--color-line-strong);
+}
+
+.table[data-pinned='true'] [data-pinned='right'][data-pinned-edge='true'] {
+  box-shadow: -1px 0 var(--color-line-strong);
+}
