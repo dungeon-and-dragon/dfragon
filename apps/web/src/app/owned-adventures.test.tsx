@@ -1033,13 +1033,13 @@ it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는
   }
 })
 
-function compactClearLines(): string[][] {
-  return [...main().querySelectorAll('dl[aria-label="주간 클리어"]')].map((list) =>
-    [...list.querySelectorAll('dt, dd')].map((entry) => entry.textContent ?? '')
-  )
+function clearStatuses(row: HTMLTableRowElement): (string | null | undefined)[] {
+  return [...row.cells]
+    .slice(-4, -1)
+    .map((cell) => cell.firstElementChild?.getAttribute('aria-label'))
 }
 
-it('좁은 모험단 표는 캐릭터별 콘텐츠 이름과 클리어 상태를 같은 줄에 표시한다', async () => {
+it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표시한다', async () => {
   const clearNames = [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
@@ -1061,10 +1061,16 @@ it('좁은 모험단 표는 캐릭터별 콘텐츠 이름과 클리어 상태를
 
   await open('/adventures')
   await shown('아포칼립스')
-  expect(compactClearLines()).toEqual([
-    ['디레지에', '완료', '미카엘라', '미완료', '아포칼립스', '완료'],
-    ['디레지에', '조회되지 않음', '미카엘라', '조회되지 않음', '아포칼립스', '조회되지 않음']
+  const rows = [...main().querySelectorAll<HTMLTableRowElement>('tbody tr')]
+  expect(rows.map((row) => row.cells[0]?.textContent)).toEqual([
+    expect.stringContaining(firstCharacter.characterName),
+    expect.stringContaining(excludedCharacter.characterName)
   ])
+  expect(rows.map(clearStatuses)).toEqual([
+    ['완료', '미완료', '완료'],
+    ['조회되지 않음', '조회되지 않음', '조회되지 않음']
+  ])
+  expect(main().querySelector('dl[aria-label="주간 클리어"]')).toBeNull()
   expect([...main().querySelectorAll('thead th')].map((heading) => heading.textContent)).toEqual([
     '캐릭터',
     '명성',
@@ -1081,12 +1087,6 @@ it('비로그인 예시에도 디레지에, 미카엘라, 아포칼립스 순으
 
   await open('/adventures')
   await shown('예시 체험')
-  expect(compactClearLines()[0]).toEqual([
-    '디레지에',
-    '완료',
-    '미카엘라',
-    '완료',
-    '아포칼립스',
-    '완료'
-  ])
+  const firstRow = main().querySelector<HTMLTableRowElement>('tbody tr')!
+  expect(clearStatuses(firstRow)).toEqual(['완료', '완료', '완료'])
 })
