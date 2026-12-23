@@ -32,7 +32,7 @@ export type SampleCharacter = Pick<
   | 'role'
   | 'fame'
   | 'score'
-> & { weekly: boolean; visible: boolean; cleared: readonly boolean[] }
+> & { visible: boolean; cleared: readonly boolean[] }
 
 export const SAMPLE_CHARACTERS = Array.from({ length: 8 }, (_, index): SampleCharacter => {
   const [jobName, jobGrowName] = JOBS[index % JOBS.length]!
@@ -45,7 +45,6 @@ export const SAMPLE_CHARACTERS = Array.from({ length: 8 }, (_, index): SampleCha
   const value = buffer ? 4_120_000 - index * 1700 : 1_388_832 - index * 613
   const score: SampleCharacter['score'] =
     index === 5 ? null : { calculator, value, approximate: null }
-  const weekly = index !== 2 && index !== 6
   const visible = index !== 1 && index !== 6
 
   return {
@@ -59,7 +58,6 @@ export const SAMPLE_CHARACTERS = Array.from({ length: 8 }, (_, index): SampleCha
     role,
     fame: 136_647 - index * 37,
     score,
-    weekly,
     visible,
     cleared: [index % 3 !== 2, index % 2 === 0, index < 5]
   }

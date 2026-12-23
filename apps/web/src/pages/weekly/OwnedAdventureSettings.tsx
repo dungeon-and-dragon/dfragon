@@ -1,10 +1,7 @@
 import {
   Button,
   Checkbox,
-  ChevronDownIcon,
-  ChevronUpIcon,
   ConfirmPopover,
-  IconButton,
   Popover,
   Switch,
   TextField,
@@ -29,37 +26,50 @@ import {
   ROSTER_WIDE_ONLY,
   RosterVisibility
 } from './AdventureRosterTable'
+import { OrderButtons } from './OrderButtons'
 import { GroupStatus } from './OwnedGroupStatus'
 import type { ManagementSelection } from './OwnedAdventureWorkspace'
-import { type CharacterFlags, type OwnedCharacter, characterKey } from './api/owned-management'
+import { type OwnedCharacter, characterKey } from './api/owned-management'
 import type { AdventureGroup, OwnedAdventureActions } from './api/useOwnedManagement'
 import { ADVENTURE_COLORS, requiresVerification } from './owned-roster'
+import { type OrderTargets, moveByKey, orderTargets, useOrderDraft } from './useOrderDraft'
+import { useUnsavedOrderGuard } from './useUnsavedOrderGuard'
 
 const COLOR_OPTIONS = Object.entries(ADVENTURE_COLORS) as [
   OwnedAdventure['color'],
   (typeof ADVENTURE_COLORS)[OwnedAdventure['color']]
 ][]
-const ORDER_DATA = 'text/plain'
+const ADVENTURE_ORDER_DATA = 'application/x-dfragon-adventure-order'
 const CHARACTER_ORDER_DATA = 'application/x-dfragon-character-order'
+
+function adventureKey(adventure: OwnedAdventure): string {
+  return adventure.adventureId
+}
 
 export function OwnedAdventureSettings({
   group,
   adventures,
   actions,
-  onNavigate,
-  onDefaultSort
+  onNavigate
 }: {
   group: AdventureGroup
   adventures: readonly OwnedAdventure[]
   actions: OwnedAdventureActions
   onNavigate: (selection: ManagementSelection) => void
-  onDefaultSort: () => void
 }): React.JSX.Element {
   const { adventure, roster } = group
   const { adventureId, adventureName } = adventure
   const blocked = requiresVerification(group)
   const disabled = actions.pending || blocked
   const rows = !blocked ? (roster?.characters ?? []) : []
+  const adventureOrder = useOrderDraft(adventures, adventureKey, actions.pending)
+  const characterOrder = useOrderDraft(rows, characterKey, actions.pending)
+  const hasUnsavedCharacterOrder =
+    !blocked && (characterOrder.changed || (roster === undefined && characterOrder.hasDraft))
+
+  const { confirmDiscard, permitNextNavigation } = useUnsavedOrderGuard(
+    adventureOrder.changed || hasUnsavedCharacterOrder
+  )
 
   function back(): void {
     onNavigate({ adventureId })
@@ -69,30 +79,35 @@ export function OwnedAdventureSettings({
     actions.changeSettings(adventureId, { defaultVisible })
   }
 
-  function changeDefaultWeekly(defaultWeekly: boolean): void {
-    actions.changeSettings(adventureId, { defaultWeekly })
-  }
-
   function changeColor(color: OwnedAdventure['color']): void {
     actions.changeSettings(adventureId, { color })
   }
 
-  function reorder(sourceId: string, targetId: string): void {
-    const next = adventures.map(({ adventureId }) => adventureId)
-    const source = next.indexOf(sourceId)
-    const target = next.indexOf(targetId)
-    if (source < 0 || target < 0 || source === target) {
-      return
+  async function saveAdventureOrder(): Promise<void> {
+    if (adventureOrder.changed && (await actions.changeOrder(adventureOrder.keys))) {
+      adventureOrder.reset()
     }
-    next.splice(source, 1)
-    next.splice(target, 0, sourceId)
-    actions.changeOrder(next)
+  }
+
+  async function saveCharacterOrder(): Promise<void> {
+    const characters = characterOrder.ordered.map(({ serverId, characterId }) => ({
+      serverId,
+      characterId
+    }))
+    if (characterOrder.changed && (await actions.changeCharacterOrder(adventureId, characters))) {
+      characterOrder.reset()
+    }
   }
 
   async function unlink(): Promise<void> {
+    if (!confirmDiscard()) {
+      return
+    }
+
     if (!(await actions.unlink(adventureId))) {
       throw new Error('모험단 연동을 해제하지 못했습니다.')
     }
+    permitNextNavigation()
     onNavigate({ adventureId: 'all' })
   }
 
@@ -119,7 +134,7 @@ export function OwnedAdventureSettings({
             className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
             disabled={disabled}
           >
-            <legend className="field-label mb-2">구분 색상</legend>
+            <legend className="field-label mb-2">색상</legend>
             {COLOR_OPTIONS.map(([color, option]) => (
               <ColorChoice
                 key={color}
@@ -133,38 +148,37 @@ export function OwnedAdventureSettings({
             ))}
           </fieldset>
           <fieldset className="m-0 flex flex-wrap items-center gap-4 border-0 p-0">
-            <legend className="field-label mb-2">새 캐릭터 기본값</legend>
+            <legend className="field-label mb-2">새로 추가되는 캐릭터에게 적용할 값</legend>
             <label className="flex items-center gap-2">
               <Switch
                 checked={adventure.defaultVisible}
                 onCheckedChange={changeDefaultVisible}
                 disabled={disabled}
               />{' '}
-              공개
-            </label>
-            <label className="flex items-center gap-2">
-              <Switch
-                checked={adventure.defaultWeekly}
-                onCheckedChange={changeDefaultWeekly}
-                disabled={disabled}
-              />{' '}
-              숙제 포함
+              공개 여부
             </label>
           </fieldset>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4 min-[900px]:p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="label">모험단 순서</span>
-            {adventures.map((ordered, index) => (
+            {adventureOrder.ordered.map((ordered, index) => (
               <AdventureOrderItem
                 key={ordered.adventureId}
                 adventure={ordered}
-                previous={adventures[index - 1]?.adventureId}
-                next={adventures[index + 1]?.adventureId}
+                targets={orderTargets(adventureOrder.keys, index)}
                 disabled={actions.pending}
-                onReorder={reorder}
+                onReorder={adventureOrder.move}
               />
             ))}
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={saveAdventureOrder}
+              disabled={actions.pending || !adventureOrder.changed}
+            >
+              모험단 순서 저장
+            </Button>
           </div>
           <ConfirmPopover
             title="모험단 연동을 해제하시겠습니까?"
@@ -181,14 +195,14 @@ export function OwnedAdventureSettings({
       </section>
       <section className="site-panel">
         <div className="section-title">
-          <h3>공개 및 숙제 설정</h3>
+          <h3>캐릭터 설정</h3>
         </div>
         <GroupStatus group={group} />
         <TeamFlagSettings
           adventureId={adventureId}
-          rows={rows}
+          order={characterOrder}
           actions={actions}
-          onDefaultSort={onDefaultSort}
+          onSaveOrder={saveCharacterOrder}
         />
       </section>
     </>
@@ -222,7 +236,7 @@ function AliasForm({
     <form className="flex items-end gap-2" onSubmit={save}>
       <div className="min-w-0 grow">
         <TextField size="sm">
-          <TextFieldLabel>별칭</TextFieldLabel>
+          <TextFieldLabel>별명</TextFieldLabel>
           <TextFieldInput
             value={value}
             onChange={change}
@@ -284,14 +298,12 @@ function ColorChoice({
 
 function AdventureOrderItem({
   adventure,
-  previous,
-  next,
+  targets,
   disabled,
   onReorder
 }: {
   adventure: OwnedAdventure
-  previous?: string
-  next?: string
+  targets: OrderTargets
   disabled: boolean
   onReorder: (source: string, target: string) => void
 }): React.JSX.Element {
@@ -300,47 +312,34 @@ function AdventureOrderItem({
   const color = ADVENTURE_COLORS[adventure.color].style
 
   function drag(event: DragEvent<HTMLButtonElement>): void {
-    event.dataTransfer.setData(ORDER_DATA, adventureId)
+    event.dataTransfer.setData(ADVENTURE_ORDER_DATA, adventureId)
     event.dataTransfer.effectAllowed = 'move'
   }
 
   function dragOver(event: DragEvent<HTMLButtonElement>): void {
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'move'
+    if (!disabled && event.dataTransfer.types.includes(ADVENTURE_ORDER_DATA)) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+    }
   }
 
   function drop(event: DragEvent<HTMLButtonElement>): void {
-    event.preventDefault()
     if (!disabled) {
-      onReorder(event.dataTransfer.getData(ORDER_DATA), adventureId)
-    }
-  }
-
-  function movePrevious(): void {
-    if (previous !== undefined) {
-      onReorder(adventureId, previous)
-    }
-  }
-
-  function moveNext(): void {
-    if (next !== undefined) {
-      onReorder(adventureId, next)
-    }
-  }
-
-  function moveByKey(event: KeyboardEvent<HTMLButtonElement>): void {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault()
-      if (event.key === 'ArrowLeft') {
-        movePrevious()
-      } else {
-        moveNext()
-      }
+      onReorder(event.dataTransfer.getData(ADVENTURE_ORDER_DATA), adventureId)
     }
+  }
+
+  function move(target: string): void {
+    onReorder(adventureId, target)
+  }
+
+  function keyDown(event: KeyboardEvent<HTMLButtonElement>): void {
+    moveByKey(event, targets, move)
   }
 
   return (
-    <div className="inline-flex max-w-full items-center gap-1 rounded-control border border-line bg-surface">
+    <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-control border border-line bg-surface">
       <button
         type="button"
         draggable={!disabled}
@@ -350,70 +349,35 @@ function AdventureOrderItem({
         onDragStart={drag}
         onDragOver={dragOver}
         onDrop={drop}
-        onKeyDown={moveByKey}
+        onKeyDown={keyDown}
       >
         <span aria-hidden="true" className="text-fg-muted">
           ⠿
         </span>
         <AdventureRosterLabel name={name} color={color} />
       </button>
-      <IconButton
-        size="sm"
-        aria-label={`${name} 앞으로`}
-        disabled={disabled || previous === undefined}
-        onClick={movePrevious}
-        icon={<ChevronUpIcon />}
-      />
-      <IconButton
-        size="sm"
-        aria-label={`${name} 뒤로`}
-        disabled={disabled || next === undefined}
-        onClick={moveNext}
-        icon={<ChevronDownIcon />}
-      />
+      <div className="inline-flex shrink-0 items-center">
+        <OrderButtons name={name} targets={targets} disabled={disabled} onMove={move} />
+      </div>
     </div>
   )
 }
 
 function TeamFlagSettings({
   adventureId,
-  rows,
+  order,
   actions,
-  onDefaultSort
+  onSaveOrder
 }: {
   adventureId: string
-  rows: readonly OwnedCharacter[]
+  order: ReturnType<typeof useOrderDraft<OwnedCharacter>>
   actions: OwnedAdventureActions
-  onDefaultSort: () => void
+  onSaveOrder: () => void
 }): React.JSX.Element | null {
+  const { ordered: rows, keys, changed, move } = order
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
-  const [draft, setDraft] = useState<readonly string[] | null>(null)
-  const orderedRows = arrangeCharacters(rows, draft)
-  const savedKeys = rows.map(characterKey)
-  const orderedKeys = orderedRows.map(characterKey)
-  const orderChanged = orderedKeys.some((key, index) => key !== savedKeys[index])
   const selection = rows.filter((row) => selected.has(characterKey(row)))
   const all = selection.length === rows.length
-
-  function moveCharacter(source: string, target: string): void {
-    const from = orderedKeys.indexOf(source)
-    const to = orderedKeys.indexOf(target)
-    if (actions.pending || from < 0 || to < 0 || from === to) {
-      return
-    }
-    const next = [...orderedKeys]
-    next.splice(from, 1)
-    next.splice(to, 0, source)
-    setDraft(next)
-  }
-
-  async function saveOrder(): Promise<void> {
-    const characters = orderedRows.map(({ serverId, characterId }) => ({ serverId, characterId }))
-    if (orderChanged && (await actions.changeCharacterOrder(adventureId, characters))) {
-      setDraft(null)
-      onDefaultSort()
-    }
-  }
 
   function selectAll(checked: boolean): void {
     setSelected(new Set(checked ? rows.map(characterKey) : []))
@@ -433,36 +397,29 @@ function TeamFlagSettings({
     })
   }
 
-  function update(patch: Partial<CharacterFlags>): void {
+  function updateVisibility(visible: boolean): void {
     const targets = selection.map(({ serverId, characterId }) => ({ serverId, characterId }))
     if (selection.length > 0) {
-      actions.changeCharacters(adventureId, targets, patch)
+      actions.changeCharacters(adventureId, targets, visible)
     }
   }
 
   function show(): void {
-    update({ visible: true })
-  }
-  function hide(): void {
-    update({ visible: false })
-  }
-  function include(): void {
-    update({ weekly: true })
-  }
-  function exclude(): void {
-    update({ weekly: false })
+    updateVisibility(true)
   }
 
-  function changeRow(
-    { serverId, characterId }: OwnedCharacter,
-    patch: Partial<CharacterFlags>
-  ): void {
-    actions.changeCharacters(adventureId, [{ serverId, characterId }], patch)
+  function hide(): void {
+    updateVisibility(false)
+  }
+
+  function changeRow(row: OwnedCharacter): void {
+    const { serverId, characterId, visible } = row
+    actions.changeCharacters(adventureId, [{ serverId, characterId }], !visible)
   }
 
   const locked = actions.pending || selection.length === 0
   const table = useDataTable<OwnedCharacter>({
-    data: orderedRows,
+    data: rows,
     getRowId: characterKey,
     columns: [
       {
@@ -540,41 +497,16 @@ function TeamFlagSettings({
         )
       },
       {
-        id: 'weekly',
-        col: <col className="w-[96px] @max-[980px]/adventure:w-[56px]" />,
-        header: (
-          <th scope="col" className="px-1 text-center">
-            숙제
-          </th>
-        ),
-        cell: (row) => {
-          function changeWeekly(weekly: boolean): void {
-            changeRow(row, { weekly })
-          }
-
-          return (
-            <td className="px-1 text-center">
-              <Switch
-                checked={row.weekly}
-                aria-label={`${row.characterName} 숙제 ${row.weekly ? '제외' : '포함'}`}
-                disabled={actions.pending}
-                onCheckedChange={changeWeekly}
-              />
-            </td>
-          )
-        }
-      },
-      {
         id: 'visibility',
         col: <col className={ROSTER_VISIBILITY_COLUMN} />,
         header: (
           <th scope="col" className="px-0 text-center">
-            공개
+            공개 여부
           </th>
         ),
         cell: (row) => {
           function toggleVisibility(): void {
-            changeRow(row, { visible: !row.visible })
+            changeRow(row)
           }
 
           return (
@@ -591,7 +523,7 @@ function TeamFlagSettings({
       },
       {
         id: 'order',
-        col: <col className="w-[96px] @max-[980px]/adventure:w-16" />,
+        col: <col className="w-[160px] @max-[980px]/adventure:w-16" />,
         header: (
           <th scope="col" className="px-0 text-center">
             순서
@@ -600,10 +532,9 @@ function TeamFlagSettings({
         cell: (row, index) => (
           <CharacterOrderCell
             row={row}
-            previous={orderedKeys[index - 1]}
-            next={orderedKeys[index + 1]}
+            targets={orderTargets(keys, index)}
             disabled={actions.pending}
-            onMove={moveCharacter}
+            onMove={move}
           />
         )
       }
@@ -625,17 +556,11 @@ function TeamFlagSettings({
           <Button size="sm" disabled={locked} onClick={hide}>
             숨김
           </Button>
-          <Button size="sm" disabled={locked} onClick={include}>
-            숙제 포함
-          </Button>
-          <Button size="sm" disabled={locked} onClick={exclude}>
-            숙제 제외
-          </Button>
           <Button
             size="sm"
             variant="primary"
-            disabled={actions.pending || !orderChanged}
-            onClick={saveOrder}
+            disabled={actions.pending || !changed}
+            onClick={onSaveOrder}
           >
             순서 저장
           </Button>
@@ -652,7 +577,7 @@ function TeamFlagSettings({
                 id={row.id}
                 checked={selected.has(row.id)}
                 disabled={actions.pending}
-                onMove={moveCharacter}
+                onMove={move}
               >
                 {row.cells}
               </FlagRow>
@@ -662,26 +587,6 @@ function TeamFlagSettings({
       </div>
     </>
   )
-}
-
-function arrangeCharacters(
-  rows: readonly OwnedCharacter[],
-  draft: readonly string[] | null
-): readonly OwnedCharacter[] {
-  if (draft === null) {
-    return rows
-  }
-  const remaining = new Map(rows.map((row) => [characterKey(row), row]))
-  const ordered: OwnedCharacter[] = []
-  for (const key of draft) {
-    const row = remaining.get(key)
-    if (row !== undefined) {
-      ordered.push(row)
-      remaining.delete(key)
-    }
-  }
-
-  return [...ordered, ...remaining.values()]
 }
 
 function FlagRow({
@@ -720,14 +625,12 @@ function FlagRow({
 
 function CharacterOrderCell({
   row,
-  previous,
-  next,
+  targets,
   disabled,
   onMove
 }: {
   row: OwnedCharacter
-  previous?: string
-  next?: string
+  targets: OrderTargets
   disabled: boolean
   onMove: (source: string, target: string) => void
 }): React.JSX.Element {
@@ -738,26 +641,12 @@ function CharacterOrderCell({
     event.dataTransfer.effectAllowed = 'move'
   }
 
-  function moveUp(): void {
-    if (previous !== undefined) {
-      onMove(key, previous)
-    }
+  function move(target: string): void {
+    onMove(key, target)
   }
 
-  function moveDown(): void {
-    if (next !== undefined) {
-      onMove(key, next)
-    }
-  }
-
-  function moveByKey(event: KeyboardEvent<HTMLButtonElement>): void {
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      moveUp()
-    } else if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      moveDown()
-    }
+  function keyDown(event: KeyboardEvent<HTMLButtonElement>): void {
+    moveByKey(event, targets, move)
   }
 
   return (
@@ -768,26 +657,20 @@ function CharacterOrderCell({
           draggable={!disabled}
           disabled={disabled}
           onDragStart={drag}
-          onKeyDown={moveByKey}
+          onKeyDown={keyDown}
           aria-label={`${row.characterName} 순서 변경`}
           className={`focus-ring-inset btn btn-ghost btn-sm w-8 cursor-grab px-0 ${ROSTER_WIDE_ONLY}`}
         >
           <span aria-hidden="true">⠿</span>
         </button>
-        <IconButton
-          size="sm"
-          aria-label={`${row.characterName} 위로`}
-          disabled={disabled || previous === undefined}
-          onClick={moveUp}
-          icon={<ChevronUpIcon />}
-        />
-        <IconButton
-          size="sm"
-          aria-label={`${row.characterName} 아래로`}
-          disabled={disabled || next === undefined}
-          onClick={moveDown}
-          icon={<ChevronDownIcon />}
-        />
+        <div className="grid grid-cols-2 @min-[980px]/adventure:flex">
+          <OrderButtons
+            name={row.characterName}
+            targets={targets}
+            disabled={disabled}
+            onMove={move}
+          />
+        </div>
       </div>
     </td>
   )
