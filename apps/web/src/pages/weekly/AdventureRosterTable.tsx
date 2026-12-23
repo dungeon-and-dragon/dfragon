@@ -1,7 +1,6 @@
 import { Button, CheckIcon, DataTable, IconButton, useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
-import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import { characterKey } from './api/owned-management'
 
@@ -21,7 +20,6 @@ export type AdventureRosterRow = Pick<
   adventureName: string
   adventureColor: string
   visible: boolean
-  weekly: boolean
   weeklyClears: readonly ClearName[] | null
 }
 export type RosterColumn = { clear: ClearName; label: string }
@@ -33,8 +31,6 @@ export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[52px
 export function AdventureRosterTable({
   rows,
   columns,
-  fame,
-  onSort,
   onToggleVisibility,
   showAdventure = false,
   disabled = false,
@@ -42,8 +38,6 @@ export function AdventureRosterTable({
 }: {
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
-  fame?: SortDirection
-  onSort: () => void
   onToggleVisibility: (character: AdventureRosterRow) => void
   showAdventure?: boolean
   disabled?: boolean
@@ -103,13 +97,9 @@ export function AdventureRosterTable({
         id: 'fame',
         col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
         header: (
-          <SortableHeading
-            label="명성"
-            direction={fame ?? 'descending'}
-            sorted={fame !== undefined}
-            onSort={onSort}
-            className={`table-num ${ROSTER_WIDE_ONLY}`}
-          />
+          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
+            명성
+          </th>
         ),
         cell: (row) => (
           <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
@@ -144,11 +134,7 @@ export function AdventureRosterTable({
           ),
           cell: (row: AdventureRosterRow) => (
             <td className={`text-center ${ROSTER_WIDE_ONLY}`}>
-              <ClearCell
-                included={row.weekly}
-                available={row.weeklyClears !== null}
-                cleared={hasClear(row, clear)}
-              />
+              <ClearCell available={row.weeklyClears !== null} cleared={hasClear(row, clear)} />
             </td>
           )
         }
@@ -230,18 +216,12 @@ export function AdventureRosterLabel({
 }
 
 function ClearCell({
-  included,
   available,
   cleared
 }: {
-  included: boolean
   available: boolean
   cleared: boolean
 }): React.JSX.Element {
-  if (!included) {
-    return <span className="text-xs text-fg-subtle">제외</span>
-  }
-
   if (!available) {
     return <span aria-label="조회되지 않음">—</span>
   }
@@ -270,10 +250,6 @@ function CompactClears({
   row: AdventureRosterRow
   columns: readonly RosterColumn[]
 }): React.JSX.Element {
-  if (!row.weekly) {
-    return <span className="badge bg-inset text-fg-subtle">제외</span>
-  }
-
   if (row.weeklyClears === null) {
     return <span aria-label="조회되지 않음">—</span>
   }

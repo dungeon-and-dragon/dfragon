@@ -59,3 +59,20 @@ export const 캐릭터검색결과: Story = {
     </StoryFrame>
   )
 }
+
+export const 모험단검색결과없음: Story = {
+  parameters: {
+    msw: [
+      http.get(`${API_BASE_URL}/public/adventures/by-name/:adventureName`, () =>
+        HttpResponse.json({ error: { code: 'ADVENTURE_NOT_FOUND' } }, { status: 404 })
+      )
+    ]
+  },
+  render: () => (
+    <StoryFrame path="/search">
+      <StoryScreen>
+        <CharacterSearchScreen query={{ adventureName: '모험단1' }} />
+      </StoryScreen>
+    </StoryFrame>
+  )
+}

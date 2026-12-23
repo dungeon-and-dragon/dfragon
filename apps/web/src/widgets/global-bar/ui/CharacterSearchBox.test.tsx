@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { type FavoriteCharacter, useFavoriteCharacterStore } from '#features/favorite-character'
 import { type RecentCharacter, useRecentCharacterStore } from '#features/recent-characters'
 import type { CharacterPage } from '#entities/character'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { CharacterSearchBox } from './CharacterSearchBox'
 
@@ -32,7 +33,9 @@ async function renderSearchBox(
   await act(async () =>
     root.render(
       <TestRouter>
-        <CharacterSearchBox size={size} characterPage={characterPage} />
+        <TestQueryClient>
+          <CharacterSearchBox size={size} characterPage={characterPage} />
+        </TestQueryClient>
       </TestRouter>
     )
   )

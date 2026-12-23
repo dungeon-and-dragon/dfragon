@@ -1,10 +1,8 @@
 import { StatusChip, Tabs } from '@dfragon/ui'
 import { useState } from 'react'
 import { RANKING_JOBS } from '#entities/character'
-import type { SortDirection } from '#shared/ui/SortableHeading'
 import { growSprite } from '#widgets/ranking-filter'
 import { AdventureRosterTable, type AdventureRosterRow } from './AdventureRosterTable'
-import { sortRosterByFame } from './owned-roster'
 import {
   SAMPLE_ADVENTURES,
   SAMPLE_CHARACTERS,
@@ -15,7 +13,6 @@ import {
 export function AdventurePreview(): React.JSX.Element {
   const [selected, setSelected] = useState<string>(SAMPLE_ADVENTURES[0].name)
   const [rows, setRows] = useState(SAMPLE_CHARACTERS)
-  const [direction, setDirection] = useState<SortDirection>('descending')
   const showAdventure = selected === 'all'
   const members = showAdventure ? rows : rows.filter((row) => row.adventureName === selected)
 
@@ -25,10 +22,6 @@ export function AdventurePreview(): React.JSX.Element {
         row.characterId === characterId ? { ...row, visible: !row.visible } : row
       )
     )
-  }
-
-  function toggleFameOrder(): void {
-    setDirection(direction === 'descending' ? 'ascending' : 'descending')
   }
 
   return (
@@ -60,10 +53,8 @@ export function AdventurePreview(): React.JSX.Element {
           </div>
         </div>
         <AdventureRosterTable
-          rows={sortRosterByFame(members.map(toRosterRow), direction)}
+          rows={members.map(toRosterRow)}
           columns={SAMPLE_COLUMNS}
-          fame={direction}
-          onSort={toggleFameOrder}
           onToggleVisibility={toggleVisibility}
           showAdventure={showAdventure}
           portrait={PreviewPortrait}

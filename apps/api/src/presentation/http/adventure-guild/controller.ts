@@ -37,6 +37,28 @@ export class AdventureGuildController {
 
     const settings = this.settings
     if (settings !== undefined) {
+      routes.get('/public/adventures/by-name/:adventureName', async (c) => {
+        const adventureName = c.req.param('adventureName')
+        const link =
+          adventureName.length > 40 || adventureName.includes('\0')
+            ? null
+            : await settings.publicLinkForName(adventureName)
+        if (link === null) {
+          return c.json(
+            {
+              error: {
+                code: 'ADVENTURE_NOT_FOUND',
+                message: '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
+              }
+            },
+            404
+          )
+        }
+        const adventureId = link.adventureId.toString()
+
+        return c.json({ ...link, adventureId })
+      })
+
       routes.get('/public/adventures/by-character/:serverId/:characterId', async (c) => {
         const { serverId, characterId } = parseCharacterIdentity(
           c.req.param('serverId'),

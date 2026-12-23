@@ -1,5 +1,7 @@
 import { isRecord } from '@dfragon/lib/utils/shape-check'
+import { settledAdventureCharacter, visibleAdventureCharacter } from './adventure-guild.js'
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
+import { Prisma } from './generated/prisma/client.js'
 import { type RankedStoredCharacter, readAdventureSetCharacters } from './ranking-stats.js'
 
 interface CharacterKey {
@@ -38,13 +40,11 @@ export interface AdventureSettingsPatch {
   readonly alias?: string | null
   readonly color?: string
   readonly defaultVisible?: boolean
-  readonly defaultWeekly?: boolean
 }
 
 export interface AdventureCharacterSettingsPatch {
   readonly targets: 'all' | readonly CharacterKey[]
   readonly visible?: boolean
-  readonly weekly?: boolean
 }
 
 export interface OwnedAdventure {
@@ -55,6 +55,31 @@ export interface OwnedAdventure {
   readonly color: string
   readonly defaultVisible: boolean
   readonly defaultWeekly: boolean
+}
+
+export interface PublicAdventureLink {
+  readonly adventureId: bigint
+  readonly adventureName: string
+  readonly hasVisibleCharacters: boolean
+}
+
+const publicLinkColumns = Prisma.sql`a.id AS "adventureId", a.name AS "adventureName", EXISTS (
+  SELECT 1 FROM characters c
+  WHERE c.adventure_id = a.id AND ${settledAdventureCharacter} AND ${visibleAdventureCharacter}
+) AS "hasVisibleCharacters"`
+
+async function readPublicLink(
+  client: DatabaseClient,
+  fromAndWhere: Prisma.Sql
+): Promise<PublicAdventureLink | null> {
+  const [link] = await client.$queryRaw<
+    PublicAdventureLink[]
+  >`SELECT ${publicLinkColumns} ${fromAndWhere}`
+  if (link === undefined) {
+    return null
+  }
+
+  return link
 }
 
 type OwnerScope = Awaited<ReturnType<typeof readOwnerScope>>
@@ -119,35 +144,17 @@ export async function applyNewAdventureCharacterDefaults(
   adventureId: bigint,
   identity: CharacterKey
 ): Promise<void> {
-  const [settings] = await client.$queryRaw<
-    {
-      accountId: bigint
-      defaultVisible: boolean
-      defaultWeekly: boolean
-    }[]
-  >`
-    SELECT settings.account_id AS "accountId", settings.default_visible AS "defaultVisible",
-      settings.default_weekly AS "defaultWeekly"
+  const [settings] = await client.$queryRaw<{ defaultVisible: boolean }[]>`
+    SELECT settings.default_visible AS "defaultVisible"
     FROM adventure_owners owner
     JOIN adventure_settings settings
       ON settings.account_id = owner.account_id AND settings.adventure_id = owner.adventure_id
     WHERE owner.adventure_id = ${adventureId}
     FOR KEY SHARE OF settings
   `
-  if (settings === undefined) {
-    return
-  }
-
-  if (!settings.defaultVisible) {
+  if (settings?.defaultVisible === false) {
     await client.adventureHiddenCharacter.createMany({
       data: [{ adventureId, ...identity }],
-      skipDuplicates: true
-    })
-  }
-
-  if (!settings.defaultWeekly) {
-    await client.adventureExcludedCharacter.createMany({
-      data: [{ accountId: settings.accountId, adventureId, ...identity }],
       skipDuplicates: true
     })
   }
@@ -160,7 +167,7 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
         SELECT a.id AS "adventureId", a.name AS "adventureName",
           settings.alias, COALESCE(settings.color, 'blue') AS color,
           COALESCE(settings.default_visible, TRUE) AS "defaultVisible",
-          COALESCE(settings.default_weekly, TRUE) AS "defaultWeekly",
+          TRUE AS "defaultWeekly",
           NOT EXISTS (
             SELECT 1 FROM characters c
             WHERE c.adventure_id = a.id
@@ -197,39 +204,32 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
       return readAdventureSetCharacters(client, adventure.id, { publicOnly: true })
     },
 
-    async publicLinkForCharacter({ serverId, characterId }: CharacterKey) {
-      const [link] = await client.$queryRaw<
-        {
-          adventureId: bigint
-          adventureName: string
-          hasVisibleCharacters: boolean
-        }[]
-      >`
-        SELECT a.id AS "adventureId", a.name AS "adventureName", EXISTS (
-          SELECT 1 FROM characters member
-          WHERE member.adventure_id = a.id
-            AND NOT EXISTS (
-              SELECT 1 FROM adventure_pending_memberships pending
-              WHERE pending.server_id = member.server_id AND pending.character_id = member.character_id
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM adventure_hidden_characters hidden
-              WHERE hidden.adventure_id = a.id
-                AND hidden.server_id = member.server_id AND hidden.character_id = member.character_id
-            )
-        ) AS "hasVisibleCharacters"
+    publicLinkForCharacter({ serverId, characterId }: CharacterKey) {
+      return readPublicLink(
+        client,
+        Prisma.sql`
         FROM characters c JOIN adventures a ON a.id = c.adventure_id
         WHERE c.server_id = ${serverId} AND c.character_id = ${characterId}
+          AND ${settledAdventureCharacter}
+      `
+      )
+    },
+
+    publicLinkForName(adventureName: string) {
+      return readPublicLink(
+        client,
+        Prisma.sql`
+        FROM adventures a
+        WHERE a.name = ${adventureName}
           AND NOT EXISTS (
-            SELECT 1 FROM adventure_pending_memberships pending
-            WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
+            SELECT 1 FROM adventures other WHERE other.name = a.name AND other.id <> a.id
+          )
+          AND EXISTS (
+            SELECT 1 FROM characters c
+            WHERE c.adventure_id = a.id AND ${settledAdventureCharacter}
           )
       `
-      if (link === undefined) {
-        return null
-      }
-
-      return link
+      )
     },
 
     async publicCharacters(adventureId: bigint) {
@@ -282,11 +282,14 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
         if (scope.needsVerification) {
           return 'needsVerification'
         }
-        await transaction.adventureSettings.upsert({
-          where: { accountId_adventureId: { accountId, adventureId } },
-          create: { accountId, adventureId, ...patch },
-          update: patch
-        })
+
+        if (Object.keys(patch).length > 0) {
+          await transaction.adventureSettings.upsert({
+            where: { accountId_adventureId: { accountId, adventureId } },
+            create: { accountId, adventureId, ...patch },
+            update: patch
+          })
+        }
 
         return 'saved'
       })
@@ -369,7 +372,7 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
     async updateCharacters(
       accountId: bigint,
       adventureId: bigint,
-      { targets, visible, weekly }: AdventureCharacterSettingsPatch
+      { targets, visible }: AdventureCharacterSettingsPatch
     ): Promise<WriteResult> {
       return client.$transaction(
         async (transaction) => {
@@ -381,6 +384,10 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
           if (scope.needsVerification) {
             return 'needsVerification'
           }
+
+          if (visible === undefined) {
+            return 'saved'
+          }
           const filter = targets === 'all' ? undefined : [...targets]
           const characters = await transaction.character.findMany({
             where: { adventureId, pendingMembership: null, OR: filter },
@@ -390,33 +397,13 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
             return 'invalidSelection'
           }
 
-          if (visible === true) {
+          if (visible) {
             await transaction.adventureHiddenCharacter.deleteMany({
               where: { adventureId, OR: characters }
             })
-          }
-
-          if (visible === false) {
+          } else {
             await transaction.adventureHiddenCharacter.createMany({
               data: characters.map((character) => ({ adventureId, ...character })),
-              skipDuplicates: true
-            })
-          }
-
-          if (weekly === true) {
-            await transaction.adventureExcludedCharacter.deleteMany({
-              where: { accountId, adventureId, OR: characters }
-            })
-          }
-
-          if (weekly === false && characters.length > 0) {
-            await transaction.adventureSettings.upsert({
-              where: { accountId_adventureId: { accountId, adventureId } },
-              create: { accountId, adventureId },
-              update: {}
-            })
-            await transaction.adventureExcludedCharacter.createMany({
-              data: characters.map((character) => ({ accountId, adventureId, ...character })),
               skipDuplicates: true
             })
           }
@@ -450,14 +437,10 @@ export async function readOwnedAdventureCharacters(
   accountId: bigint,
   adventureId: bigint
 ) {
-  const [characters, hiddenRows, excludedRows, settings] = await Promise.all([
+  const [characters, hiddenRows, settings] = await Promise.all([
     readAdventureSetCharacters(client, adventureId),
     client.adventureHiddenCharacter.findMany({
       where: { adventureId },
-      select: { serverId: true, characterId: true }
-    }),
-    client.adventureExcludedCharacter.findMany({
-      where: { accountId, adventureId },
       select: { serverId: true, characterId: true }
     }),
     client.adventureSettings.findUnique({
@@ -466,7 +449,6 @@ export async function readOwnedAdventureCharacters(
     })
   ])
   const hidden = new Set(hiddenRows.map(characterKey))
-  const excluded = new Set(excludedRows.map(characterKey))
   const ranks = characterOrderRanks(settings?.characterOrder)
   const customOrder = ranks !== null
   const ordered =
@@ -480,9 +462,8 @@ export async function readOwnedAdventureCharacters(
   const rows = ordered.map((character) => {
     const key = characterKey(character)
     const visible = !hidden.has(key)
-    const weekly = !excluded.has(key)
 
-    return { ...character, visible, weekly }
+    return { ...character, visible, weekly: true }
   })
 
   return { characters: rows, customOrder }

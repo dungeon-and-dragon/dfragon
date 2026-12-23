@@ -107,7 +107,7 @@ export class OwnedAdventureController {
       const id = parseAdventureId(c.req.param('adventureId'))
 
       return this.settings.withOwned(accountId, id, async ({ service, adventureName }) => {
-        const weekly = await service.adventureWeekly(id, accountId)
+        const weekly = await service.adventureWeekly(id)
 
         return c.json(toAdventureWeeklyResponse(adventureName, weekly))
       })
@@ -206,7 +206,7 @@ export class OwnedAdventureController {
       if (!input.success) {
         throw new AdventureAccessFailure('invalidSelection')
       }
-      const { accountId: expectedId, ...patch } = input.data
+      const { accountId: expectedId, defaultWeekly: _defaultWeekly, ...patch } = input.data
       const accountId = await this.requireAccount(c, expectedId)
       const adventureId = parseAdventureId(c.req.param('adventureId'))
       await this.settings.updateSettings(accountId, adventureId, patch)
@@ -231,7 +231,7 @@ export class OwnedAdventureController {
       if (!input.success) {
         throw new AdventureAccessFailure('invalidSelection')
       }
-      const { accountId: expectedId, ...patch } = input.data
+      const { accountId: expectedId, weekly: _weekly, ...patch } = input.data
       const accountId = await this.requireAccount(c, expectedId)
       const adventureId = parseAdventureId(c.req.param('adventureId'))
       await this.settings.updateCharacters(accountId, adventureId, patch)

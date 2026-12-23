@@ -262,7 +262,7 @@ try {
     [armorDrop, ...raidClears, backfilled]
   )
 
-  const weekly = await readAdventureWeeklyClears(client, adventureId, 0n, now)
+  const weekly = await readAdventureWeeklyClears(client, adventureId, now)
   const fixedClearNames = [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
@@ -287,7 +287,7 @@ try {
     setupWarnings: [],
     weeklyClears: []
   })
-  assert.deepEqual(await readAdventureWeeklyClears(client, 0n, 0n, now), {
+  assert.deepEqual(await readAdventureWeeklyClears(client, 0n, now), {
     clearNames: fixedClearNames,
     characters: []
   })

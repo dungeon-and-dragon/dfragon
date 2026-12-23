@@ -7,8 +7,7 @@ const ownedAdventure = z.object({
   needsVerification: z.boolean(),
   alias: z.string().nullable(),
   color: z.enum(['blue', 'green', 'yellow', 'pink', 'purple', 'gray']),
-  defaultVisible: z.boolean(),
-  defaultWeekly: z.boolean()
+  defaultVisible: z.boolean()
 })
 
 const ownedAdventures = z.object({ adventures: z.array(ownedAdventure) })

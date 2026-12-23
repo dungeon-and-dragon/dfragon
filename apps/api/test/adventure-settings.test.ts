@@ -276,13 +276,28 @@ test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개�
   }
   assert.deepEqual(await countTimelineSyncRequests(client), queuedBefore)
 
+  const settingsKey = { accountId: first.id, adventureId: hero.adventureId }
+  await client.adventureSettings.create({
+    data: { ...settingsKey, defaultWeekly: false }
+  })
+  const legacyExclusion = {
+    ...settingsKey,
+    serverId: other.serverId,
+    characterId: other.characterId
+  }
+  await client.adventureExcludedCharacter.create({ data: legacyExclusion })
+
   const settings = {
     alias: '본 계정',
     color: 'purple',
     defaultVisible: false,
-    defaultWeekly: false
+    defaultWeekly: true
   }
   assert.equal((await request(`${ownedPath}/settings`, first, settings)).status, 204)
+  const storedSettings = await client.adventureSettings.findUniqueOrThrow({
+    where: { accountId_adventureId: settingsKey }
+  })
+  assert.equal(storedSettings.defaultWeekly, false)
   assert.equal((await request(`${accountPath}/order`, first, { adventureIds: [id] })).status, 204)
   const list = await request(accountPath, first)
   assert.equal(list.headers.get('Cache-Control'), 'no-store')
@@ -336,14 +351,26 @@ test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개�
   assert.equal(
     (
       await request(`${ownedPath}/characters`, first, {
-        targets: [{ serverId: other.serverId, characterId: other.characterId }],
+        targets: [{ serverId: hero.serverId, characterId: hero.characterId }],
         weekly: false
       })
     ).status,
     204
   )
+  assert.equal(
+    (
+      await request(`${ownedPath}/characters`, first, {
+        targets: [{ serverId: other.serverId, characterId: other.characterId }],
+        weekly: true
+      })
+    ).status,
+    204
+  )
+  assert.deepEqual(await client.adventureExcludedCharacter.findMany({ where: settingsKey }), [
+    legacyExclusion
+  ])
   const firstWeekly = await (await request(`${ownedPath}/weekly`, first)).json()
-  assert.deepEqual(characterIds(firstWeekly), [hero.characterId])
+  assert.deepEqual(characterIds(firstWeekly), [hero.characterId, other.characterId].sort())
 
   const newcomer = await enroll(client, name, '신규 캐릭터')
   assert.equal(newcomer.adventureId, hero.adventureId)
@@ -384,8 +411,8 @@ test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개�
       .sort(),
     [
       [hero.characterId, true, false],
-      [other.characterId, false, true],
-      [newcomer.characterId, false, false]
+      [other.characterId, true, true],
+      [newcomer.characterId, true, false]
     ].sort()
   )
   assert.deepEqual(characterIds(await (await request(publicPath)).json()), [other.characterId])
@@ -401,9 +428,13 @@ test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개�
     ).hasVisibleCharacters,
     false
   )
-  assert.deepEqual(characterIds(await (await request(`${ownedPath}/weekly`, first)).json()), [
-    hero.characterId
+  assert.deepEqual(await client.adventureExcludedCharacter.findMany({ where: settingsKey }), [
+    legacyExclusion
   ])
+  assert.deepEqual(
+    characterIds(await (await request(`${ownedPath}/weekly`, first)).json()),
+    [hero.characterId, other.characterId, newcomer.characterId].sort()
+  )
   assert.equal((await request(`${ownedPath}/refresh`, first, {})).status, 200)
   const jobs = await client.timelineSyncRequest.findMany({
     where: { kind: 'sync', characterId: { in: [hero.characterId, newcomer.characterId] } }
@@ -418,9 +449,10 @@ test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개�
     (await (await request(accountPath, first)).json()).adventures[0].alias,
     settings.alias
   )
-  assert.deepEqual(characterIds(await (await request(`${ownedPath}/weekly`, first)).json()), [
-    hero.characterId
-  ])
+  assert.deepEqual(
+    characterIds(await (await request(`${ownedPath}/weekly`, first)).json()),
+    [hero.characterId, other.characterId, newcomer.characterId].sort()
+  )
 
   await claim(client, second.id, name, hero)
   assert.equal(
@@ -791,4 +823,71 @@ test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개�
     }),
     0
   )
+})
+
+test('모험단 공개 검색은 유일한 정확한 이름만 찾고 확정되지 않은 소속과 숨긴 멤버를 공개하지 않는다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const suffix = randomUUID().slice(0, 8)
+  const name = `Exact %_ 모험단-${suffix}`
+  const character = await enroll(client, name, '검색 캐릭터')
+  await enroll(client, `Exact ZZ 모험단-${suffix}`, '유사한 이름의 캐릭터')
+  const request = await startApi(t, client)
+  const search = (name: string) => request(`/public/adventures/by-name/${encodeURIComponent(name)}`)
+  const link = {
+    adventureId: character.adventureId.toString(),
+    adventureName: name,
+    hasVisibleCharacters: true
+  }
+  const found = await search(name)
+  assert.equal(found.status, 200)
+  assert.equal(found.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(await found.json(), link)
+
+  const notFound = {
+    error: {
+      code: 'ADVENTURE_NOT_FOUND',
+      message: '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
+    }
+  }
+  for (const term of [
+    name.toLowerCase(),
+    ` ${name}`,
+    name.slice(0, -2),
+    `Exact % 모험단-${suffix}`,
+    '\0'
+  ]) {
+    const missing = await search(term)
+    assert.equal(missing.status, 404)
+    assert.deepEqual(await missing.json(), notFound)
+  }
+
+  const atLimit = `${'가'.repeat(32)}${suffix}`
+  await enroll(client, atLimit, '40자 모험단')
+  await enroll(client, `${atLimit}가`, '41자 모험단')
+  assert.equal((await search(atLimit)).status, 200)
+  assert.equal((await search(`${atLimit}가`)).status, 404)
+
+  const member = {
+    adventureId: character.adventureId,
+    serverId: character.serverId,
+    characterId: character.characterId
+  }
+  await client.adventureHiddenCharacter.create({ data: member })
+  const hidden = await search(name)
+  assert.equal(hidden.status, 200)
+  assert.deepEqual(await hidden.json(), { ...link, hasVisibleCharacters: false })
+  await client.adventurePendingMembership.create({
+    data: { ...member, observedName: name, observedAt: new Date() }
+  })
+  const pending = await search(name)
+  assert.equal(pending.status, 404)
+  assert.deepEqual(await pending.json(), notFound)
+
+  await client.adventurePendingMembership.deleteMany({ where: member })
+  await client.adventure.create({ data: { name } })
+  const ambiguous = await search(name)
+  assert.equal(ambiguous.status, 404)
+  assert.deepEqual(await ambiguous.json(), notFound)
 })

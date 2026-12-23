@@ -1,26 +1,15 @@
 import { z } from 'zod'
 
-const sortSchema = z.enum(['default', 'descending', 'ascending'])
-const preferencesSchema = z
-  .object({
-    adventureId: z.string(),
-    view: z.enum(['combined', 'grouped']),
-    sort: sortSchema.optional(),
-    fame: z.enum(['ascending', 'descending']).optional()
-  })
-  .transform(({ sort, fame, ...preferences }) => {
-    const order = sort ?? (fame === 'ascending' ? 'ascending' : 'default')
+const preferencesSchema = z.object({
+  adventureId: z.string(),
+  view: z.enum(['combined', 'grouped'])
+})
 
-    return { ...preferences, sort: order }
-  })
-
-export type OwnedRosterSort = z.infer<typeof sortSchema>
 export type OwnedPreferences = z.infer<typeof preferencesSchema>
 
 const DEFAULT_PREFERENCES: OwnedPreferences = {
   adventureId: 'all',
-  view: 'combined',
-  sort: 'default'
+  view: 'combined'
 }
 
 function preferenceKey(accountId: string): string {

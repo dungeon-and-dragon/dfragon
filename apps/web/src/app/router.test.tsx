@@ -352,7 +352,7 @@ it('홈을 지금 메뉴로 표시하고 검색과 가격을 전용 메뉴에 �
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
   expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
   expect(mainSearchBox()).toBeNull()
-  expect(siteMenu().querySelector('a[href="/search"]')?.textContent).toBe('캐릭터 검색')
+  expect(siteMenu().querySelector('a[href="/search"]')?.textContent).toBe('검색')
   expect(siteMenu().querySelector('a[href="/soul-prices"]')?.textContent).toBe('소울 결정 가격')
   expect(searchRequests()).toEqual([])
   expect(requestedPaths('/items/soul-prices')).toEqual([])
@@ -569,7 +569,7 @@ it('캐릭터 주소를 직접 열면 주소의 tab으로 요약과 탭을 그�
   expect(selectedTab()).toBe('스킬')
   // 브라우저에서는 loader가 상세를 기다리지 않으므로, 받은 뒤에 제목이 캐릭터 이름으로 바뀐다.
   await vi.waitFor(() => expect(document.title).toBe('하늘 - DFragon'))
-  expect(currentMenu()).toBe('캐릭터 검색')
+  expect(currentMenu()).toBe('검색')
 
   const statusTab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
     (tab) => tab.textContent === '스탯'
@@ -750,7 +750,7 @@ it.each(['', '/equipment', '/timeline'])(
     await vi.waitFor(() =>
       expect(container.querySelector('main h1')?.textContent).toBe('내 모험단')
     )
-    expect(currentMenu()).toBe('모험단')
+    expect(currentMenu()).toBe('내 모험단')
     expect(adventureRequests()).toEqual([])
     expect(requestedPaths('/account/adventures')).toEqual([])
   }
@@ -1039,7 +1039,7 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
   ])
 })
 
-it('로그인 전 계정 화면은 본문에 로그인 안내와 버튼을 두고 헤더에는 이름 있는 Discord 아이콘을 둔다', async () => {
+it('로그인 전 계정 화면은 본문에 Discord 로그인 버튼을 두고 헤더의 아이콘 오른쪽에 로그인 라벨을 둔다', async () => {
   await openAccountPath('/account')
   await vi.waitFor(() =>
     expect(container.querySelector('main h1')?.textContent).toBe('로그인을 하셔야 이용 가능합니다.')
@@ -1056,10 +1056,11 @@ it('로그인 전 계정 화면은 본문에 로그인 안내와 버튼을 두�
   ]
   expect(headerLinks).toHaveLength(2)
   for (const link of headerLinks) {
-    expect(link.textContent).toBe('')
+    expect(link.textContent).toBe('로그인')
     expect(link.getAttribute('aria-label')).toBe('Discord로 로그인')
     expect(link.title).toBe('Discord로 로그인')
     expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(link.lastChild?.textContent).toBe('로그인')
     expect(link.href).toBe(contentLink.href)
   }
 })
@@ -1804,7 +1805,7 @@ function searchResultRows(): [string | null, string | null][] {
   ])
 }
 
-it('캐릭터 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대상 기본값은 전체다', async () => {
+it('검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대상 기본값은 전체 서버다', async () => {
   window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -1814,10 +1815,10 @@ it('캐릭터 검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 �
       control.getAttribute('aria-label')
     )
   ).toEqual(['검색 대상', '캐릭터 이름', '검색'])
-  expect(box.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('전체')
+  expect(box.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('전체 서버')
 })
 
-it('검색 대상 목록은 전체와 서버만 보여 주고 서버를 골라도 캐릭터 이름을 입력한다', async () => {
+it('검색 대상에는 전체 서버, 각 서버와 모험단이 있고 서버를 고르면 캐릭터 이름을 입력한다', async () => {
   window.history.replaceState(null, '', '/search')
   await act(async () => root.render(<WebApp host={host} />))
   await act(async () =>
@@ -1826,13 +1827,159 @@ it('검색 대상 목록은 전체와 서버만 보여 주고 서버를 골라�
 
   const elements = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
   const options = elements.map((item) => item.textContent)
-  expect(options[0]).toBe('전체')
-  expect(options.slice(1).toSorted()).toEqual(Object.values(CHARACTER_SERVER_NAMES).toSorted())
-  await act(async () => elements.at(-1)!.click())
+  expect(options[0]).toBe('전체 서버')
+  expect(options.slice(1).toSorted()).toEqual(
+    [...Object.values(CHARACTER_SERVER_NAMES), '모험단'].toSorted()
+  )
+  await act(async () => elements.find((item) => item.textContent === '카인')!.click())
 
   const input = mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
   expect(input.getAttribute('aria-label')).toBe('캐릭터 이름')
   expect(input.getAttribute('placeholder')).toBe('캐릭터 이름')
+})
+
+it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 목록을 연다', async () => {
+  const adventureName = '합성 모험단 가나다라 ABC'
+  const missingMessage = '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
+  const searched: string[] = []
+  server.use(
+    http.get(`${SITE_API_URL}/public/adventures/by-name/:adventureName`, ({ params }) => {
+      searched.push(String(params.adventureName))
+      if (params.adventureName === adventureName) {
+        return HttpResponse.json({
+          adventureId: '31',
+          adventureName,
+          hasVisibleCharacters: true
+        })
+      }
+
+      return HttpResponse.json(
+        { error: { code: 'ADVENTURE_NOT_FOUND', message: missingMessage } },
+        { status: 404 }
+      )
+    }),
+    http.get(`${SITE_API_URL}/public/adventures/31/characters`, () =>
+      HttpResponse.json({ adventureId: '31', adventureName, characters: [] })
+    )
+  )
+  await openAccountPath('/search')
+  await chooseScope('모험단')
+  const input = mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
+  expect(input.getAttribute('aria-label')).toBe('모험단 이름')
+  expect(input.placeholder).toBe('모험단 이름')
+  expect(input.maxLength).toBe(40)
+
+  await searchName('합성 모험단')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main [role="alert"]')?.textContent).toBe(missingMessage)
+  )
+  expect(window.location.pathname).toBe('/search')
+  expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+    adventureName: '합성 모험단'
+  })
+  expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
+
+  await searchName(` ${adventureName} `)
+  await waitForPath('/adventures/public/31')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main h1')?.textContent).toBe(adventureName)
+  )
+  expect(searched).toEqual(['합성 모험단', adventureName])
+  expect(searchRequests()).toEqual([])
+  expect(requestedPaths('/account/adventures')).toEqual([])
+})
+
+it.each(['비로그인', '소유자', '다른 계정'])(
+  '공개 캐릭터가 없는 모험단을 검색하면 %s의 소유권에 맞는 화면이 열린다',
+  async (viewer) => {
+    if (viewer === '소유자') {
+      serveAdventure()
+      server.use(
+        http.get(`${SITE_API_URL}/account/adventures/31/characters`, () =>
+          HttpResponse.json({ adventureName: '합성 모험단', characters: [] })
+        )
+      )
+    } else if (viewer === '다른 계정') {
+      server.use(
+        http.get(`${SITE_API_URL}/auth/session`, () =>
+          HttpResponse.json({ account: FIRST_ACCOUNT })
+        ),
+        http.get(`${SITE_API_URL}/account/adventures`, () => HttpResponse.json({ adventures: [] }))
+      )
+    }
+    server.use(
+      http.get(`${SITE_API_URL}/public/adventures/by-name/:adventureName`, () =>
+        HttpResponse.json({
+          adventureId: '31',
+          adventureName: '합성 모험단',
+          hasVisibleCharacters: false
+        })
+      )
+    )
+
+    const search = new URLSearchParams({ adventureName: '합성 모험단' })
+    await openAccountPath(`/search?${search}`)
+
+    if (viewer === '소유자') {
+      await waitForPath('/adventures')
+      expect(new URLSearchParams(window.location.search).get('adventureId')).toBe('"31"')
+      await vi.waitFor(() =>
+        expect(requestedPaths('/account/adventures/31/characters')).toHaveLength(1)
+      )
+    } else {
+      await vi.waitFor(() =>
+        expect(container.querySelector('main section p')?.textContent).toBe(
+          '공개 캐릭터가 없습니다.'
+        )
+      )
+      expect(window.location.pathname).toBe('/search')
+      expect(container.querySelector('main a[href^="/adventures"]')).toBeNull()
+    }
+    expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
+    expect(searchRequests()).toEqual([])
+  }
+)
+
+it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 뒤 새로 확인한 ID의 목록을 연다', async () => {
+  const adventureName = '합성 모험단'
+  let reads = 0
+  const pendingResponse = Promise.withResolvers<void>()
+  server.use(
+    http.get(`${SITE_API_URL}/public/adventures/by-name/:adventureName`, async () => {
+      reads++
+      if (reads === 1) {
+        return HttpResponse.json({ adventureId: '31', adventureName, hasVisibleCharacters: false })
+      }
+
+      await pendingResponse.promise
+
+      return HttpResponse.json({ adventureId: '32', adventureName, hasVisibleCharacters: true })
+    }),
+    http.get(`${SITE_API_URL}/public/adventures/32/characters`, () =>
+      HttpResponse.json({ adventureId: '32', adventureName, characters: [] })
+    )
+  )
+  const search = new URLSearchParams({ adventureName })
+  await openAccountPath(`/search?${search}`)
+  await vi.waitFor(() =>
+    expect(container.querySelector('main section p')?.textContent).toBe('공개 캐릭터가 없습니다.')
+  )
+
+  await searchName(adventureName)
+
+  await vi.waitFor(() => expect(reads).toBe(2))
+  await vi.waitFor(() =>
+    expect(container.querySelector('main section [role="status"]')?.textContent).toBe(
+      '모험단을 찾는 중입니다.'
+    )
+  )
+  expect(window.location.pathname).toBe('/search')
+  expect(container.querySelector('main section p')).toBeNull()
+
+  pendingResponse.resolve()
+  await waitForPath('/adventures/public/32')
+  await vi.waitFor(() => expect(requestedPaths('/public/adventures/32/characters')).toHaveLength(1))
+  expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
 })
 
 it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으로 가서 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
@@ -1880,7 +2027,7 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
       ['/c/cain/server-2', '카인카인검색크루세이더(남)----']
     ])
   )
-  expect(container.querySelector('main h1')?.textContent).toBe('캐릭터 검색')
+  expect(container.querySelector('main h1')?.textContent).toBe('검색')
   expect(searchRequests().map((url) => url.searchParams.get('serverId'))).toEqual(['cain'])
 })
 
@@ -1921,7 +2068,7 @@ it('주소의 이름이 열세 글자면 검색 화면은 요청하지 않는다
 
   expect(container.querySelector('main section h2')?.textContent).toBe('가나다라마바사아자차카타파')
   expect(container.querySelector('main section p')?.textContent).toBe('검색할 수 없는 이름입니다.')
-  expect(container.querySelector('main header')?.textContent).toBe('캐릭터 검색서버전체')
+  expect(container.querySelector('main header')?.textContent).toBe('검색서버전체 서버')
   expect(searchRequests()).toEqual([])
 })
 
@@ -1931,12 +2078,12 @@ it.each(['/search', '/search?utm_source=share'])(
     window.history.replaceState(null, '', path)
     await act(async () => root.render(<WebApp host={host} />))
 
-    await vi.waitFor(() => expect(document.title).toBe('캐릭터 검색 - DFragon'))
+    await vi.waitFor(() => expect(document.title).toBe('검색 - DFragon'))
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
       'https://dfragon.com/search'
     )
     expect(document.querySelector('meta[name="robots"]')).toBeNull()
-    expect(currentMenu()).toBe('캐릭터 검색')
+    expect(currentMenu()).toBe('검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
     expect(container.querySelector('main section h2')).toBeNull()
@@ -1997,7 +2144,7 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   await act(async () => window.history.back())
   await vi.waitFor(() => expect(searchInput().value).toBe('큰검색'))
   expect(searchScope().textContent).toBe('카인')
-  expect(currentMenu()).toBe('캐릭터 검색')
+  expect(currentMenu()).toBe('검색')
   expect(searchResultRows()).toEqual(cainRows)
 
   const nameSearchLink = siteMenu().querySelector<HTMLAnchorElement>('a[aria-current="page"]')!
@@ -2005,7 +2152,7 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   await vi.waitFor(() => expect(window.location.search).toBe(''))
   expect(window.location.pathname).toBe('/search')
   expect(searchInput().value).toBe('')
-  expect(searchScope().textContent).toBe('전체')
+  expect(searchScope().textContent).toBe('전체 서버')
   expect(container.querySelector('main section h2')).toBeNull()
   expect(requestedPaths('/items/soul-prices')).toEqual([])
   expect(searchRequests().map((url) => url.searchParams.get('characterName'))).toEqual([
@@ -2227,7 +2374,7 @@ it('예전 내 모험단 주소가 저장한 이름을 사용하지 않고 예�
   await waitForPath('/adventures')
   await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('내 모험단'))
   expect(window.location.search).toBe('?season=10')
-  expect(currentMenu()).toBe('모험단')
+  expect(currentMenu()).toBe('내 모험단')
   expect(adventureRequests()).toEqual([])
 })
 

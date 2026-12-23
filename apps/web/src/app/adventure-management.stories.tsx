@@ -27,8 +27,7 @@ const ADVENTURES = [
     alias: '본계정',
     color: 'blue',
     needsVerification: false,
-    defaultVisible: true,
-    defaultWeekly: true
+    defaultVisible: true
   },
   {
     adventureId: '32',
@@ -36,8 +35,7 @@ const ADVENTURES = [
     alias: '부계정',
     color: 'green',
     needsVerification: false,
-    defaultVisible: true,
-    defaultWeekly: false
+    defaultVisible: true
   }
 ] as const
 
@@ -49,9 +47,8 @@ function sampleCharacters(adventureId: string) {
     : storyAdventureWeekly.characters.slice(5)
   const characters = selected.map((character, index) => {
     const visible = index !== 1
-    const weekly = index !== 2
 
-    return { ...character, adventureName: adventure.adventureName, visible, weekly }
+    return { ...character, adventureName: adventure.adventureName, visible }
   })
 
   return { adventureName: adventure.adventureName, characters }
@@ -128,7 +125,7 @@ const handlers = [
     return HttpResponse.json({
       adventureName,
       clearNames: storyAdventureWeekly.clearNames,
-      characters: characters.filter(({ weekly }) => weekly)
+      characters
     })
   }),
   publicCharacters

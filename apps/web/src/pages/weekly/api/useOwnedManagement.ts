@@ -1,4 +1,10 @@
-import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  type QueryKey,
+  useQueries,
+  useQuery,
+  useQueryClient
+} from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import {
   AccountRequestError,
@@ -9,7 +15,6 @@ import {
 } from '#entities/account'
 import {
   type AdventureSettingsPatch,
-  type CharacterFlags,
   type CharacterTarget,
   type OwnedRoster,
   characterKey,
@@ -188,10 +193,10 @@ export function useOwnedAdventureActions(accountId: string) {
   function changeCharacters(
     adventureId: string,
     targets: readonly CharacterTarget[],
-    patch: Partial<CharacterFlags>
+    visible: boolean
   ): Promise<boolean> {
     return run(async () => {
-      await updateAdventureCharacters({ accountId, adventureId }, targets, patch)
+      await updateAdventureCharacters({ accountId, adventureId }, targets, visible)
       await client.cancelQueries({ queryKey: rosterKey(adventureId) })
       const keys = new Set(targets.map(characterKey))
       client.setQueryData<OwnedRoster>(rosterKey(adventureId), (roster) => {
@@ -200,7 +205,7 @@ export function useOwnedAdventureActions(accountId: string) {
         }
         const characters = roster.characters.map((row) => {
           if (keys.has(characterKey(row))) {
-            return { ...row, ...patch }
+            return { ...row, visible }
           }
 
           return row
@@ -208,36 +213,37 @@ export function useOwnedAdventureActions(accountId: string) {
 
         return { ...roster, characters }
       })
-      await Promise.all([
-        client.invalidateQueries({ queryKey: rosterKey(adventureId) }),
-        client.invalidateQueries({ queryKey: weeklyKey(adventureId) })
-      ])
+      await client.invalidateQueries({ queryKey: rosterKey(adventureId) })
     }, adventureId)
+  }
+
+  async function saveOrder(queryKey: QueryKey, update: () => Promise<void>): Promise<void> {
+    try {
+      await update()
+    } catch (error) {
+      if (error instanceof AccountRequestError && error.code === 'INVALID_ADVENTURE_SELECTION') {
+        await client.invalidateQueries({ queryKey })
+      }
+      throw error
+    }
+    await client.invalidateQueries({ queryKey })
   }
 
   function changeCharacterOrder(
     adventureId: string,
     characters: readonly CharacterTarget[]
   ): Promise<boolean> {
-    return run(async () => {
-      const queryKey = rosterKey(adventureId)
-      try {
-        await updateCharacterOrder({ accountId, adventureId }, characters)
-      } catch (error) {
-        if (error instanceof AccountRequestError && error.code === 'INVALID_ADVENTURE_SELECTION') {
-          await client.invalidateQueries({ queryKey })
-        }
-        throw error
-      }
-      await client.invalidateQueries({ queryKey })
-    }, adventureId)
+    return run(
+      () =>
+        saveOrder(rosterKey(adventureId), () =>
+          updateCharacterOrder({ accountId, adventureId }, characters)
+        ),
+      adventureId
+    )
   }
 
   function changeOrder(adventureIds: readonly string[]): Promise<boolean> {
-    return run(async () => {
-      await updateAdventureOrder(accountId, adventureIds)
-      await client.invalidateQueries({ queryKey: listKey })
-    })
+    return run(() => saveOrder(listKey, () => updateAdventureOrder(accountId, adventureIds)))
   }
 
   function unlink(adventureId: string): Promise<boolean> {

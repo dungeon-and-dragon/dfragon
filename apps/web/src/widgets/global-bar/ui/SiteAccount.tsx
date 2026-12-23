@@ -4,6 +4,7 @@ import { Link, useLocation, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { accountErrorMessage, useAccountSession } from '#entities/account'
 import { DiscordLogin, ProfileAvatar, profileName } from '#features/discord-login'
+import { confirmPageExit } from '#shared/lib/confirmPageExit'
 
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 
@@ -16,7 +17,7 @@ export function SiteAccount({ compact = false }: { compact?: boolean }): React.J
   }
 
   if (account === null) {
-    return <DiscordLogin iconOnly />
+    return <DiscordLogin compact />
   }
 
   return <AccountMenu key={account.id} compact={compact} pathname={pathname} />
@@ -38,6 +39,9 @@ function AccountMenu({
   const currentAccount = account
 
   async function logout(): Promise<void> {
+    if (!confirmPageExit()) {
+      return
+    }
     setFailure(null)
     setPending(true)
     try {

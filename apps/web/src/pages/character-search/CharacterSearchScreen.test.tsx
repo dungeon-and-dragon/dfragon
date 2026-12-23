@@ -63,7 +63,7 @@ it('응답을 기다리는 동안 목록 상자를 받는 중으로 두고 고�
   await vi.waitFor(() =>
     expect(queries).toEqual([{ characterName: '합성', serverId: 'prey', limit: '200' }])
   )
-  expect(container.querySelector('header')?.textContent).toBe('캐릭터 검색서버프레이')
+  expect(container.querySelector('header')?.textContent).toBe('검색서버프레이')
   expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
 })
 

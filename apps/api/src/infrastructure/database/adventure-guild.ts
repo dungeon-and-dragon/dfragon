@@ -42,11 +42,8 @@ export class DatabaseAdventureGuildRepository implements AdventureGuildRepositor
     return readGuild(this.client, guildId)
   }
 
-  readAdventureWeeklyClears(
-    adventureId: bigint,
-    accountId: bigint
-  ): Promise<AdventureWeeklyClears> {
-    return readAdventureWeeklyClears(this.client, adventureId, accountId, new Date())
+  readAdventureWeeklyClears(adventureId: bigint): Promise<AdventureWeeklyClears> {
+    return readAdventureWeeklyClears(this.client, adventureId, new Date())
   }
 
   readAdventureEquipment(adventureId: bigint): Promise<AdventureEquipment> {

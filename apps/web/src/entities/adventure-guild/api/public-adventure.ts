@@ -15,6 +15,14 @@ export function requestPublicAdventure(adventureId: string, signal?: AbortSignal
   )
 }
 
+export function requestPublicAdventureByName(adventureName: string, signal: AbortSignal) {
+  return request(
+    `/public/adventures/by-name/${encodeURIComponent(adventureName)}`,
+    adventureAffiliationSchema.refine((result) => result.adventureName === adventureName),
+    { signal, details: false, notFoundCode: 'ADVENTURE_NOT_FOUND' }
+  )
+}
+
 export function requestAdventureAffiliation(
   serverId: string,
   characterId: string,
@@ -29,4 +37,8 @@ export function requestAdventureAffiliation(
 
 export function adventureAffiliationKey(serverId: string, characterId: string) {
   return ['adventure-affiliation', serverId, characterId] as const
+}
+
+export function publicAdventureByNameKey(adventureName: string) {
+  return ['adventure-search', adventureName] as const
 }

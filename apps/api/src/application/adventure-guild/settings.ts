@@ -30,6 +30,10 @@ export class AdventureSettingsService {
     return this.repository.publicCharacters(adventureId)
   }
 
+  publicLinkForName(adventureName: string) {
+    return this.repository.publicLinkForName(adventureName)
+  }
+
   publicLinkForCharacter(serverId: string, characterId: string) {
     return this.repository.publicLinkForCharacter({ serverId, characterId })
   }

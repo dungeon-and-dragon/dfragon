@@ -4,8 +4,7 @@ import { adventureCharactersSchema, adventureWeeklySchema } from '#entities/adve
 
 const basePath = '/account/adventures'
 const characterSchema = adventureCharactersSchema.shape.characters.element.extend({
-  visible: z.boolean(),
-  weekly: z.boolean()
+  visible: z.boolean()
 })
 const rosterSchema = adventureCharactersSchema.extend({
   characters: z.array(characterSchema),
@@ -16,9 +15,8 @@ const empty = z.undefined()
 export type OwnedCharacter = z.infer<typeof characterSchema>
 export type OwnedRoster = z.infer<typeof rosterSchema>
 export type AdventureSettingsPatch = Partial<
-  Pick<OwnedAdventure, 'alias' | 'color' | 'defaultVisible' | 'defaultWeekly'>
+  Pick<OwnedAdventure, 'alias' | 'color' | 'defaultVisible'>
 >
-export type CharacterFlags = Pick<OwnedCharacter, 'visible' | 'weekly'>
 export type CharacterTarget = Pick<OwnedCharacter, 'serverId' | 'characterId'>
 export type Owner = { accountId: string; adventureId: string }
 
@@ -49,10 +47,10 @@ export function updateAdventureSettings(owner: Owner, patch: AdventureSettingsPa
 export function updateAdventureCharacters(
   owner: Owner,
   targets: readonly CharacterTarget[],
-  patch: Partial<CharacterFlags>
+  visible: boolean
 ) {
   return accountRequest(`${ownedAdventurePath(owner.adventureId)}/characters`, empty, {
-    json: { accountId: owner.accountId, targets, ...patch }
+    json: { accountId: owner.accountId, targets, visible }
   })
 }
 

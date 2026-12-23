@@ -35,13 +35,25 @@ export type {
   AdventureTimelineKind,
   AdventureTimelinePage
 } from './model/adventure-timeline'
-export { adventureCharactersSchema, guildSchema } from './model/adventure-guild'
-export type { AdventureCharacter, AdventureCharacters, Guild } from './model/adventure-guild'
+export {
+  adventureCharactersSchema,
+  guildSchema,
+  isSearchableAdventureName,
+  MAX_ADVENTURE_NAME_LENGTH
+} from './model/adventure-guild'
+export type {
+  AdventureAffiliation,
+  AdventureCharacter,
+  AdventureCharacters,
+  Guild
+} from './model/adventure-guild'
 export { adventureWeeklySchema } from './model/adventure-weekly'
 export type { AdventureWeekly, ClearName, WeeklyCharacter } from './model/adventure-weekly'
 export { publicAdventureSchema, type PublicAdventure } from './model/adventure-guild'
 export {
   adventureAffiliationKey,
+  publicAdventureByNameKey,
   requestAdventureAffiliation,
-  requestPublicAdventure
+  requestPublicAdventure,
+  requestPublicAdventureByName
 } from './api/public-adventure'

@@ -411,6 +411,7 @@ export {
   type AdventureCharacterSettingsPatch,
   type AdventureSettingsPatch,
   type OwnedAdventure,
+  type PublicAdventureLink,
   createDatabaseAdventureSettingsStore,
   readOwnedAdventureCharacters
 } from './adventure-settings.js'

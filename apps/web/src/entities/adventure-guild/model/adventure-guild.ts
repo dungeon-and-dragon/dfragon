@@ -48,3 +48,13 @@ export const adventureAffiliationSchema = publicAdventureSchema
   .extend({
     hasVisibleCharacters: z.boolean()
   })
+
+export type AdventureAffiliation = z.infer<typeof adventureAffiliationSchema>
+
+export const MAX_ADVENTURE_NAME_LENGTH = 40
+
+export function isSearchableAdventureName(name: string): boolean {
+  return (
+    name.length > 0 && name.length <= MAX_ADVENTURE_NAME_LENGTH && name !== '.' && name !== '..'
+  )
+}
