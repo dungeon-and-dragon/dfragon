@@ -1,30 +1,32 @@
-import type { ReactNode } from 'react'
-import type { DataTableResult } from './use-data-table'
+import { Fragment, type ReactNode } from 'react'
+import type { DataTableResult, DataTableRow } from './use-data-table'
 
-export type DataTableProps = {
-  table: DataTableResult<unknown>
+export type DataTableProps<T = unknown> = {
+  table: DataTableResult<T>
   fixed?: boolean
   wrap?: boolean
   empty?: ReactNode
+  renderDetail?: (row: DataTableRow<T>) => ReactNode
   'aria-label'?: string
   'aria-labelledby'?: string
 }
 
-export function DataTable({
+export function DataTable<T = unknown>({
   table,
   fixed,
   wrap,
   empty,
+  renderDetail,
   'aria-label': label,
   'aria-labelledby': labelledBy
-}: DataTableProps) {
+}: DataTableProps<T>) {
   const className = `table${fixed ? ' table-fixed' : ''}${wrap ? ' table-wrap' : ''}`
   const pinned = table.hasPinnedColumns ? 'true' : undefined
   const style =
     table.hasPinnedColumns && table.totalWidth !== undefined
       ? { minWidth: table.totalWidth }
       : undefined
-  const emptyColSpan = Math.max(1, table.visibleColumns.length)
+  const colSpan = Math.max(1, table.visibleColumns.length)
 
   return (
     <table
@@ -39,12 +41,23 @@ export function DataTable({
       <tbody>
         {table.rows.length === 0 && empty !== undefined ? (
           <tr>
-            <td colSpan={emptyColSpan} style={{ overflow: 'visible', padding: 0 }}>
+            <td colSpan={colSpan} style={{ overflow: 'visible', padding: 0 }}>
               {empty}
             </td>
           </tr>
         ) : (
-          table.rows.map(({ id, cells }) => <tr key={id}>{cells}</tr>)
+          table.rows.map((row) => (
+            <Fragment key={row.id}>
+              <tr aria-selected={row.selected ? true : undefined}>{row.cells}</tr>
+              {row.expanded && renderDetail !== undefined && (
+                <tr data-detail="">
+                  <td colSpan={colSpan} style={{ overflow: 'visible', padding: 0 }}>
+                    {renderDetail(row)}
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          ))
         )}
       </tbody>
     </table>
