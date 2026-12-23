@@ -1,5 +1,5 @@
 import { Button, CheckIcon, DataTable, IconButton, useDataTable } from '@dfragon/ui'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import { characterKey } from './api/owned-management'
@@ -47,13 +47,11 @@ export function AdventureRosterTable({
     return `${row.adventureId}/${characterKey(row)}`
   }
 
-  const hasClears = columns.length > 0
-  const characterCellClass = hasClears
-    ? 'py-0 max-sm:pl-3 @max-[980px]/adventure:py-2'
-    : 'py-0 max-sm:pl-3'
-  const visibilityCellClass = hasClears
-    ? 'px-0 text-center @max-[980px]/adventure:align-top @max-[980px]/adventure:py-2'
-    : 'px-0 text-center'
+  const compactClearWidth = 60
+  const tableStyle = {
+    '--roster-clear-width': `${compactClearWidth}px`,
+    '--roster-min-width': `${120 + 52 + columns.length * compactClearWidth}px`
+  } as CSSProperties
   const table = useDataTable<AdventureRosterRow>({
     data: rows,
     getRowId,
@@ -67,7 +65,7 @@ export function AdventureRosterTable({
           </th>
         ),
         cell: (row) => (
-          <td className={characterCellClass}>
+          <td className="py-0 max-sm:pl-3 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
             <CharacterCell
               character={row}
               linkName={portrait === undefined}
@@ -83,7 +81,6 @@ export function AdventureRosterTable({
                 </>
               }
             />
-            {hasClears && <CompactClears row={row} columns={columns} />}
           </td>
         )
       },
@@ -134,14 +131,18 @@ export function AdventureRosterTable({
 
         return {
           id,
-          col: <col className={`w-[64px] ${ROSTER_WIDE_ONLY}`} />,
+          col: <col className="w-[64px] @max-[980px]/adventure:w-(--roster-clear-width)" />,
           header: (
-            <th scope="col" title={clear.name} className={`text-center ${ROSTER_WIDE_ONLY}`}>
+            <th
+              scope="col"
+              title={clear.name}
+              className="px-0 text-center whitespace-normal [overflow-wrap:anywhere]"
+            >
               {label}
             </th>
           ),
           cell: (row: AdventureRosterRow) => (
-            <td className={`text-center ${ROSTER_WIDE_ONLY}`}>
+            <td className="px-0 text-center">
               <ClearCell available={row.weeklyClears !== null} cleared={hasClear(row, clear)} />
             </td>
           )
@@ -161,7 +162,7 @@ export function AdventureRosterTable({
           }
 
           return (
-            <td className={visibilityCellClass}>
+            <td className="px-0 text-center">
               <RosterVisibility
                 characterName={row.characterName}
                 visible={row.visible}
@@ -176,7 +177,10 @@ export function AdventureRosterTable({
   })
 
   return (
-    <div className="table-scroll @container/adventure">
+    <div
+      className="table-scroll @container/adventure @max-[980px]/adventure:[&>table]:min-w-(--roster-min-width)"
+      style={tableStyle}
+    >
       <DataTable table={table} fixed />
     </div>
   )
@@ -234,37 +238,6 @@ function ClearCell({
       aria-label="미완료"
       className="box-border inline-block size-4 rounded-control border border-dashed border-line-input align-middle"
     />
-  )
-}
-
-function CompactClears({
-  row,
-  columns
-}: {
-  row: AdventureRosterRow
-  columns: readonly RosterColumn[]
-}): React.JSX.Element {
-  function clearLine({ clear, label }: RosterColumn): React.JSX.Element {
-    const complete = hasClear(row, clear)
-    const result = complete ? '완료' : '미완료'
-    const status = row.weeklyClears !== null ? result : '조회되지 않음'
-    const statusClass = complete ? 'font-semibold text-fg-success' : 'text-fg-muted'
-
-    return (
-      <div key={clearKey(clear)} className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <dt className="text-fg">{label}</dt>
-        <dd className={`m-0 ${statusClass}`}>{status}</dd>
-      </div>
-    )
-  }
-
-  return (
-    <dl
-      aria-label="주간 클리어"
-      className={`mt-2 mb-0 flex flex-col gap-1 border-t border-line pt-2 text-xs ${ROSTER_COMPACT_ONLY}`}
-    >
-      {columns.map(clearLine)}
-    </dl>
   )
 }
 
