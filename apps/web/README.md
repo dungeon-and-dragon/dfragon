@@ -24,6 +24,8 @@ pnpm --filter @dfragon/web preview
 
 스킬 탭과 서약 탭은 `/skilltab/` 데이터 묶음이 있어야 그림으로 그립니다. 개발 서버에서는 `DFRAGON_SKILLTAB_DIR`에 묶음 폴더를 주면 `/skilltab/` 아래에 내줍니다. 묶음 형식은 [스킬 창 schema](src/entities/catalog/model/skill-window.ts)와 [서약 schema](src/entities/catalog/model/oath-catalog.ts)에 있습니다.
 
+개발 서버에서 `DFRAGON_PROFESSIONS_DIR`에 전문직업 데이터 폴더를 지정하면 그 안의 `professions.v1.json`을 `/professions/professions.v1.json`으로 내줍니다.
+
 ## 배포
 
 운영자가 고른 main commit을 인프라의 빌드 노드가 빌드해 운영 `https://dfragon.com`(`web`)과 dev `https://dev.dfragon.com`(`web-dev`)에 배포합니다(ADR 0029). 절차는 [인프라 fleet 안내](https://github.com/dungeon-and-dragon/dfragon-infra/blob/main/fleet/README.md#배포)에 있습니다([서버 이미지](../api/README.md#서버-이미지)). main merge는 이미지를 빌드하거나 배포하지 않습니다. PR 미리보기는 없으며, PR의 화면은 로컬 `dev` 서버나 `build` 뒤 `preview`로 확인합니다.
