@@ -1,0 +1,1 @@
+export { ProfessionsPage } from './ProfessionsPage'

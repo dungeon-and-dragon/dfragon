@@ -16,6 +16,7 @@ import { Route as FindRouteImport } from './routes/find'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
 import { Route as MyRouteImport } from './routes/my'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProfessionsRouteImport } from './routes/professions'
 import { Route as RankingsRouteImport } from './routes/rankings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SimulatorRouteImport } from './routes/simulator'
@@ -88,6 +89,11 @@ const MyRoute = MyRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfessionsRoute = ProfessionsRouteImport.update({
+  id: '/professions',
+  path: '/professions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RankingsRoute = RankingsRouteImport.update({
@@ -300,6 +306,7 @@ export interface FileRoutesByFullPath {
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
+  '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
@@ -347,6 +354,7 @@ export interface FileRoutesByTo {
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
+  '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
@@ -394,6 +402,7 @@ export interface FileRoutesById {
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
+  '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
@@ -443,6 +452,7 @@ export interface FileRouteTypes {
     | '/multisearch'
     | '/my'
     | '/privacy'
+    | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
@@ -490,6 +500,7 @@ export interface FileRouteTypes {
     | '/multisearch'
     | '/my'
     | '/privacy'
+    | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
@@ -536,6 +547,7 @@ export interface FileRouteTypes {
     | '/multisearch'
     | '/my'
     | '/privacy'
+    | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
@@ -584,6 +596,7 @@ export interface RootRouteChildren {
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
   PrivacyRoute: typeof PrivacyRoute
+  ProfessionsRoute: typeof ProfessionsRoute
   RankingsRoute: typeof RankingsRoute
   SearchRoute: typeof SearchRoute
   SimulatorRoute: typeof SimulatorRoute
@@ -670,6 +683,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/professions': {
+      id: '/professions'
+      path: '/professions'
+      fullPath: '/professions'
+      preLoaderRoute: typeof ProfessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rankings': {
@@ -969,6 +989,7 @@ const rootRouteChildren: RootRouteChildren = {
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
   PrivacyRoute: PrivacyRoute,
+  ProfessionsRoute: ProfessionsRoute,
   RankingsRoute: RankingsRoute,
   SearchRoute: SearchRoute,
   SimulatorRoute: SimulatorRoute,
