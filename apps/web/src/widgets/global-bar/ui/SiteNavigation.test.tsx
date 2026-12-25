@@ -129,7 +129,8 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
         ['마법부여', '/lab/enchants'],
         ['마부 현황', '/lab/auction-orbs'],
         ['숨은 에소찾기', '/lab/epic-souls'],
-        ['소울 결정 가격', '/soul-prices']
+        ['소울 결정 가격', '/soul-prices'],
+        ['전문직업 계산기', '/professions']
       ]
     ],
     ['통계', [['명성 통계', '/stats']]]
@@ -150,7 +151,7 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
       (link) => !link.pathname.startsWith('/blog/')
     )
-    expect(links).toHaveLength(13)
+    expect(links).toHaveLength(14)
     expect(links.slice(-3).map((link) => [link.textContent, link.pathname])).toEqual([
       ['명성 통계', '/stats'],
       ['아카이브', '/archive'],
