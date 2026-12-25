@@ -58,6 +58,7 @@ it('개발 블로그 목록과 글을 열면 예시 글, 제목 앵커와 관련
   expect(index.status).toBe(200)
   expect(indexHtml).toContain('name="robots" content="noindex"')
   expect(indexHtml).not.toContain('rel="canonical"')
+  expect(indexMain).toContain('href="/blog/professions-leveling"')
   for (const { path, tool, section } of SAMPLE_POSTS) {
     expect(indexMain).toContain(`href="${path}"`)
 

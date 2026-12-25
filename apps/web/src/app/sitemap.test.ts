@@ -36,9 +36,9 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
     expect(url.startsWith(SITE_ORIGIN)).toBe(true)
 
     const pathname = url.slice(SITE_ORIGIN.length)
-    const [matchedRoutes, , foundRoute] = router.getMatchedRoutes(pathname)
+    const [matchedRoutes, params, foundRoute] = router.getMatchedRoutes(pathname)
     const head = matchedRoutes.at(-1)?.options.head as ((context: object) => Head) | undefined
-    const context = { params: {}, loaderData: undefined, match: { search: {} } }
+    const context = { params, loaderData: undefined, match: { search: {} } }
     const { links = [], meta = [] } = head?.(context) ?? {}
 
     expect(foundRoute, url).toBeDefined()
@@ -98,10 +98,12 @@ it('아카이브 목록과 각 기록 화면은 공개 주소 목록에서 빼�
   }
 })
 
-it('비어 있는 블로그와 소식 분류 주소는 sitemap과 llms.txt에 싣지 않는다', () => {
+it('공개 블로그와 글을 sitemap에 싣고 예시 글과 소식 분류 주소는 뺀다', () => {
   const urls = sitemapUrls()
 
   expect(urls).toContain(`${SITE_ORIGIN}/`)
-  expect(urls.some((url) => url.startsWith(`${SITE_ORIGIN}/blog`))).toBe(false)
+  expect(urls).toContain(`${SITE_ORIGIN}/blog`)
+  expect(urls).toContain(`${SITE_ORIGIN}/blog/professions-leveling`)
+  expect(urls.some((url) => url.includes('/blog/example-'))).toBe(false)
   expect(urls.some((url) => new URL(url).search !== '')).toBe(false)
 })
