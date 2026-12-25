@@ -4,6 +4,7 @@ import {
   createDatabaseAccountStore,
   createDatabaseAdventureVerificationStore,
   readEpicSoulEquipment,
+  readProfessionRecipeVisibility,
   saveEpicSoulEquipment,
   verifyDevelopmentConnection
 } from '@dfragon/database'
@@ -12,6 +13,7 @@ import { CatalogService } from '@dfragon/server-core/application/character-catal
 import {
   createNeopleCatalog,
   createNeopleCharacterDetails,
+  createNeopleLowestListing as createAuctionListing,
   createNeopleItemSearch
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
@@ -35,6 +37,7 @@ import {
   createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
+import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
 import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
@@ -74,6 +77,7 @@ function createDatabaseSubscribers(
   | 'adventureGuild'
   | 'adventureSettings'
   | 'rankingStats'
+  | 'readRecipeVisibility'
   | 'labItems'
   | 'clearStats'
 > &
@@ -149,6 +153,7 @@ function createDatabaseSubscribers(
     adventureGuild: new DatabaseAdventureGuildRepository(client),
     adventureSettings: createAdventureSettingsRepository(client, development),
     rankingStats: new DatabaseRankingStatsRepository(client),
+    readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
     clearStats: new DatabaseClearStatsRepository(clearStatsClient)
   }
@@ -173,6 +178,8 @@ export function createApiRuntimeOptions(
     configuration.discord
   )
 
+  const fetchProfessionListing = createAuctionListing(neople)
+
   return {
     search: {
       searchCharacters: createNeopleCharacterSearch(neople),
@@ -190,6 +197,10 @@ export function createApiRuntimeOptions(
     todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
+    professionPrices: {
+      fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
+      fetchLowestListing: fetchProfessionListing
+    },
     findGameItem: createNeopleItemSearch(neople),
     skillRates: {
       fetchSkillDetail: createNeopleSkillDetail(neople),
