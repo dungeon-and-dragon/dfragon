@@ -1186,6 +1186,7 @@ for (const [name, database, connected] of [
       discord: undefined,
       database,
       scoreLibraryPath: null,
+      professionsCatalogUrl: 'https://example.test/catalog.json',
       skillRatesModuleDirectory: null
     })
     const { app } = await createApiHttpApp(options)
