@@ -4,7 +4,7 @@ import { OpsFailure } from '#domain/failure.js'
 
 const BODY_LIMIT_BYTES = 16 * 1024
 // 재화와 아이템 아이콘은 base64로 JSON에 실어 받으므로 아이콘 상한(64KiB)의 4/3배와 이름을 담을 만큼 둔다.
-const ICON_BODY_LIMIT_BYTES = 96 * 1024
+const LARGE_BODY_LIMIT_BYTES = 96 * 1024
 const SAFE_METHODS = new Set(['GET', 'HEAD'])
 
 // 로그인이 없는 운영 포트라, 소유자 브라우저에서 다른 사이트가 form으로 보내는 요청을 preflight가 필요한 JSON으로만 받아 막는다.
@@ -22,8 +22,8 @@ function rejectLargeBody(): never {
 
 export const limitJsonBody = bodyLimit({ maxSize: BODY_LIMIT_BYTES, onError: rejectLargeBody })
 
-export const limitIconJsonBody = bodyLimit({
-  maxSize: ICON_BODY_LIMIT_BYTES,
+export const limitLargeJsonBody = bodyLimit({
+  maxSize: LARGE_BODY_LIMIT_BYTES,
   onError: rejectLargeBody
 })
 
