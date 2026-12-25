@@ -84,6 +84,37 @@ function localSkillTab(directory: string | undefined): Plugin {
   }
 }
 
+function localProfessions(directory: string | undefined): Plugin {
+  return {
+    name: 'local-professions',
+    // Nitro가 JSON 주소를 화면 요청으로 처리하기 전에 파일을 내준다.
+    enforce: 'pre',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        if (request.url?.split('?')[0] !== '/professions/professions.v1.json') {
+          next()
+
+          return
+        }
+
+        const body =
+          directory && (await readFile(join(directory, 'professions.v1.json')).catch(() => null))
+
+        if (!body) {
+          response.statusCode = 404
+          response.end()
+
+          return
+        }
+
+        response.setHeader('Content-Type', 'application/json')
+        response.end(body)
+      })
+    }
+  }
+}
+
 const HASHED_ASSET_CACHE = 'public, max-age=31536000, immutable'
 
 // Cross-origin isolation이 있어야 OCR worker가 ONNX Runtime WASM을 thread로 돌린다. worker script도 같은 헤더가
@@ -137,6 +168,7 @@ export default defineConfig(({ command }) => {
 
   return {
     plugins: [
+      localProfessions(process.env.DFRAGON_PROFESSIONS_DIR),
       tailwindcss(),
       tanstackStart({
         srcDirectory: 'src',

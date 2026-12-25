@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
 import {
   AdventureIcon,
+  PlusIcon,
   BlogIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -74,7 +75,8 @@ const MENU_GROUPS: readonly MenuGroup[] = [
       { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
       { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
       { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
-      { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon }
+      { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
+      { label: '전문직업 계산기', to: '/professions', Icon: PlusIcon }
     ]
   },
   { label: '통계', items: [{ label: '명성 통계', to: '/stats', Icon: FameIcon }] }
