@@ -351,6 +351,14 @@ model ContentClearSetting {
   @@map("content_clear_settings")
 }
 
+model ProfessionRecipeVisibility {
+  recipeKey String   @id @map("recipe_key")
+  shown     Boolean  @default(false)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("profession_recipe_visibility")
+}
+
 model PatchSkillVisibility {
   jobId     String   @map("job_id")
   jobGrowId String   @map("job_grow_id")
