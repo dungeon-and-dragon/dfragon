@@ -31,6 +31,7 @@ async function start(t: test.TestContext) {
     jobs: store,
     readQueueCounts: unused,
     collection: store,
+    professionRecipes: { read: unused, save: unused },
     contentClearSettings: store,
     labCurrencies: store,
     labCandidates: store,

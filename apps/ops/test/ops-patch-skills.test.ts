@@ -108,6 +108,7 @@ async function startOpsApp(t: test.TestContext, patchSkills: PatchSkillRepositor
     jobs: unusedStore as never,
     readQueueCounts: unused,
     collection: unusedStore as never,
+    professionRecipes: { read: unused, save: unused },
     contentClearSettings: unusedStore as never,
     labItems: unusedStore as never,
     labCurrencies: unusedStore as never,
