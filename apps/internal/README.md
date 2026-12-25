@@ -22,6 +22,8 @@ pnpm --filter @dfragon/internal preview
 OPS_PORT=3544 pnpm --filter @dfragon/internal dev
 ```
 
+전문직업 화면을 로컬에서 확인하려면 `DFRAGON_PROFESSIONS_DIR`에 `professions.v1.json`이 있는 폴더를 지정합니다.
+
 ## 이미지
 
 [`Dockerfile`](Dockerfile)이 `dist`를 [`Caddyfile`](Caddyfile)의 Caddy가 내주는 이미지로 만듭니다. 빌드한 commit은 `SOURCE_COMMIT` 빌드 인자로 받아 `/app/build-info.json`에 남깁니다. 저장소 root에서 배포와 같은 제약으로 띄워 확인합니다.
