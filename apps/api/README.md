@@ -72,6 +72,7 @@ API의 점수 엔진, 클리어 통계와 API, 캐릭터 수집 worker가 함께
 | `LOCAL_HTTPS_CERT_FILE`, `LOCAL_HTTPS_KEY_FILE`, `API_ORIGIN` | 로컬 개발 | [로컬 개발 명령](#로컬-개발-명령) 참고 |
 | `SCORE_LIBRARY_FILE` | 선택 | 점수 엔진 라이브러리(macOS `libdnfscore.dylib`, Linux `libdnfscore.so`)의 절대 경로. 없으면 점수 없이 실행합니다 |
 | `SKILL_RATES_MODULE_DIR` | 선택 | 스킬 계산 모듈(`index.js`, `build-info.json`)이 있는 디렉터리의 절대 경로. 없으면 스킬 퍼쿨 표 없이 실행합니다 |
+| `PROFESSIONS_CATALOG_URL` | 선택 | 전문직업 카탈로그 JSON 주소. 기본값은 `https://dfragon.com/professions/professions.v1.json`입니다 |
 | `DISCORD_WEB_ORIGIN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` 또는 `DISCORD_CLIENT_SECRET_FILE` | 선택 | [Discord 로그인 설정](#discord-로그인-설정) 참고 |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 또는 `DB_PASSWORD_FILE` | 개발 배포 필수, 그 외 선택 | [DB와 migration](#db와-migration) 참고 |
 

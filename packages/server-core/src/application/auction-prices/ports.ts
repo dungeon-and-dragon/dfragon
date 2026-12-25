@@ -4,7 +4,10 @@ export interface AuctionListing {
   unitPrice: number
 }
 
-export type FetchLowestListing = (itemName: string) => Promise<AuctionListing | null>
+export type FetchLowestListing = (
+  itemName: string,
+  itemId?: string
+) => Promise<AuctionListing | null>
 
 export type FetchLowestLevelListing = (
   itemName: string,

@@ -8,9 +8,13 @@ import {
   requireDevelopmentDatabase
 } from '@dfragon/database'
 import { parsePort } from '@dfragon/lib/port'
+import { z } from 'zod'
 import type { DiscordOAuthConfiguration } from '#infrastructure/discord/index.js'
 
 const invalidConfiguration = 'Invalid API runtime configuration'
+const professionsCatalogUrlSchema = z
+  .string()
+  .default('https://dfragon.com/professions/professions.v1.json')
 
 async function readLocalHttps(environment: NodeJS.ProcessEnv, port: number, apiOrigin: string) {
   const certPath = environment.LOCAL_HTTPS_CERT_FILE
@@ -101,6 +105,10 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
       throw new Error(invalidConfiguration)
     }
 
+    const professionsCatalogUrl = professionsCatalogUrlSchema.parse(
+      environment.PROFESSIONS_CATALOG_URL
+    )
+
     return {
       port,
       localHttps,
@@ -109,6 +117,7 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
       development,
       discord,
       scoreLibraryPath,
+      professionsCatalogUrl,
       skillRatesModuleDirectory
     }
   } catch {

@@ -48,6 +48,7 @@ test('API runtime 설정은 인증 secret, DB 입력 없이 읽고 이전 인증
     development: false,
     discord: undefined,
     scoreLibraryPath: null,
+    professionsCatalogUrl: 'https://dfragon.com/professions/professions.v1.json',
     skillRatesModuleDirectory: null
   })
   assert.deepEqual(

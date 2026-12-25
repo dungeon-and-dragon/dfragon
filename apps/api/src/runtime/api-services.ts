@@ -61,6 +61,9 @@ import {
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
+import { ProfessionsService } from '#application/professions/index.js'
+import type { ProfessionPriceDependencies } from '#application/professions/ports.js'
+import type { ReadRecipeVisibility } from '#application/professions/repository.js'
 import type { FetchSkillDetail, SkillRatesModule } from '#application/skill-rates/ports.js'
 import { SkillDetailCache, SkillRatesService } from '#application/skill-rates/index.js'
 import type { FetchLowestListing } from '#application/soul-prices/ports.js'
@@ -132,6 +135,8 @@ export interface ApiServicesOptions {
   readonly todayGrade: { readonly fetchShopGrade: FetchShopGrade }
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
+  readonly readRecipeVisibility?: ReadRecipeVisibility
+  readonly professionPrices?: ProfessionPriceDependencies
   readonly fetchCharacterImage?: FetchCharacterImage
   readonly skillRates?: {
     readonly fetchSkillDetail: FetchSkillDetail
@@ -376,6 +381,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
+  const professions = new ProfessionsService(
+    options.readRecipeVisibility,
+    options.professionPrices ?? {
+      fetchCatalog: async () => null,
+      fetchLowestListing: noLowestListing
+    }
+  )
   const characterImage = new CharacterImageService(
     options.fetchCharacterImage ?? createNeopleCharacterImage()
   )
@@ -411,6 +423,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       todayGrade,
       soulPrices,
       conversionPrices,
+      professions,
       labItems
     },
     refreshClearStats: () => clearStats.refresh(),

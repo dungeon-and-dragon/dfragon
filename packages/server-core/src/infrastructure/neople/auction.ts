@@ -99,7 +99,7 @@ function isLevelTarget(
 export function createNeopleLowestListing(
   neople: Pick<NeopleClient, 'auction'>
 ): FetchLowestListing {
-  return async (itemName) => {
+  return async (itemName, itemId) => {
     const { rows } = await neople.auction({
       itemName,
       wordType: 'match',
@@ -107,7 +107,10 @@ export function createNeopleLowestListing(
       limit: LISTING_LIMIT
     })
 
-    return selectLowestListing(rows, (row) => row.itemName === itemName)
+    return selectLowestListing(
+      rows,
+      (row) => row.itemName === itemName && (itemId === undefined || row.itemId === itemId)
+    )
   }
 }
 
