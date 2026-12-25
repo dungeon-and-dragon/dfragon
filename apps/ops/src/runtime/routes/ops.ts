@@ -19,13 +19,15 @@ import type { LabItemRepository } from '#application/lab-items/repository.js'
 import { LabItemService } from '#application/lab-items/index.js'
 import type { PatchSkillRepository } from '#application/patch-skills/repository.js'
 import { PatchSkillService } from '#application/patch-skills/index.js'
+import type { ProfessionRecipeRepository } from '#application/profession-recipes/repository.js'
+import { ProfessionRecipeService } from '#application/profession-recipes/index.js'
 import type { QueueRepository } from '#application/queues/repository.js'
 import { QueueService } from '#application/queues/index.js'
 import { CollectionController } from '#presentation/http/collection/index.js'
 import { ContentClearSettingController } from '#presentation/http/content-clear-settings/index.js'
 import { JobController } from '#presentation/http/jobs/index.js'
 import {
-  limitIconJsonBody,
+  limitLargeJsonBody,
   limitJsonBody,
   requireJsonContentType
 } from '#presentation/http/json-request.js'
@@ -34,14 +36,16 @@ import { LabCurrencyController } from '#presentation/http/lab-currencies/index.j
 import { LabItemDetailController } from '#presentation/http/lab-item-details/index.js'
 import { LabItemController } from '#presentation/http/lab-items/index.js'
 import { PatchSkillController } from '#presentation/http/patch-skills/index.js'
+import { ProfessionRecipeController } from '#presentation/http/profession-recipes/index.js'
 import { QueueController } from '#presentation/http/queues/index.js'
 
-// 아이콘을 base64로 받는 경로다.
-const ICON_PATHS = [
+// 아이콘이나 제조법 최대 300건을 받는 경로는 일반 JSON 한도를 넘을 수 있다.
+const LARGE_BODY_PATHS = [
   '/api/auction-orbs',
   '/api/lab-currencies/*',
   '/api/lab-item-details/*',
-  '/api/lab-candidates/icon'
+  '/api/lab-candidates/icon',
+  '/api/profession-recipes'
 ]
 
 export interface OpsRouteOptions {
@@ -54,6 +58,7 @@ export interface OpsRouteOptions {
   readonly labCurrencies: LabCurrencyRepository
   readonly labItemDetails: LabItemDetailRepository
   readonly labCandidates: LabCandidateRepository
+  readonly professionRecipes: ProfessionRecipeRepository
   readonly patchSkills: PatchSkillRepository
 }
 
@@ -67,6 +72,7 @@ export function createOpsRoutes({
   labCurrencies,
   labItemDetails,
   labCandidates,
+  professionRecipes,
   patchSkills
 }: OpsRouteOptions): Hono {
   const auctionOrbController = new AuctionOrbController(
@@ -86,12 +92,15 @@ export function createOpsRoutes({
   )
   const labCandidateController = new LabCandidateController(new LabCandidateService(labCandidates))
   const patchSkillController = new PatchSkillController(new PatchSkillService(patchSkills))
+  const professionRecipeController = new ProfessionRecipeController(
+    new ProfessionRecipeService(professionRecipes)
+  )
   const routes = new Hono()
 
-  routes.use(requireJsonContentType, except(ICON_PATHS, limitJsonBody))
+  routes.use(requireJsonContentType, except(LARGE_BODY_PATHS, limitJsonBody))
 
-  for (const path of ICON_PATHS) {
-    routes.use(path, limitIconJsonBody)
+  for (const path of LARGE_BODY_PATHS) {
+    routes.use(path, limitLargeJsonBody)
   }
 
   routes.route('/api/auction-orbs', auctionOrbController.routes())
@@ -103,6 +112,7 @@ export function createOpsRoutes({
   routes.route('/api/lab-currencies', labCurrencyController.routes())
   routes.route('/api/lab-item-details', labItemDetailController.routes())
   routes.route('/api/lab-candidates', labCandidateController.routes())
+  routes.route('/api/profession-recipes', professionRecipeController.routes())
   routes.route('/api/patch-skills', patchSkillController.routes())
 
   return routes

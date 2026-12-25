@@ -60,6 +60,10 @@
       "types": "./dist/port.d.ts",
       "import": "./dist/port.js"
     },
+    "./professions": {
+      "types": "./dist/professions.d.ts",
+      "import": "./dist/professions.js"
+    },
     "./ranking-jobs": {
       "types": "./dist/ranking-jobs.d.ts",
       "import": "./dist/ranking-jobs.js"

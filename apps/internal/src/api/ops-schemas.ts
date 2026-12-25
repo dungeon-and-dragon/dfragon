@@ -1,5 +1,6 @@
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { LAB_ITEM_CATEGORIES, LAB_ITEM_TIERS } from '@dfragon/lib/lab-items'
+import { PROFESSION_RECIPE_KEY_PATTERN } from '@dfragon/lib/professions'
 import { z } from 'zod'
 
 const timestamp = z.iso.datetime().transform((value) => new Date(value))
@@ -280,3 +281,12 @@ export const auctionOrbsSchema = z.object({ orbs: z.array(auctionOrbSchema) })
 export type AuctionOrb = z.infer<typeof auctionOrbSchema>
 export type OrbSource = z.infer<typeof sourceSchema>
 export type OrbDraft = Omit<AuctionOrb, 'id' | 'icon'> & { id: number | null; icon?: string }
+
+export const professionRecipeSchema = z.object({
+  recipeKey: z.string().regex(PROFESSION_RECIPE_KEY_PATTERN),
+  shown: z.boolean(),
+  updatedAt: timestamp
+})
+export const professionRecipeListSchema = z.object({ recipes: z.array(professionRecipeSchema) })
+export type ProfessionRecipeVisibility = z.infer<typeof professionRecipeSchema>
+export type ProfessionRecipeList = z.infer<typeof professionRecipeListSchema>
