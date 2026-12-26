@@ -1,10 +1,13 @@
-export { clearStatsQuery } from './api/useClearStats'
-export { clearDetailOf, clearOverviewQueryOf } from './clear-prefetch'
 export { ClearDetailPage } from './ClearDetailPage'
 export { ClearDetailScreen } from './ClearDetailScreen'
 export { ClearOverviewScreen } from './ClearOverviewScreen'
 export { ClearsPage } from './ClearsPage'
-export { closedPageOf, contentAddressOf, isKnownContentId } from './clear-groups'
-export { parseClearDetailSearch, parseClearSearch } from './clear-search'
+export { clearGroupName, contentAddressOf, isKnownContentId } from './clear-groups'
+export {
+  nightmareSearchOf,
+  parseClearDetailSearch,
+  parseClearSearch,
+  parseNightmareSearch
+} from './clear-search'
 export { NightmareClosedPage } from './nightmare/NightmareClosedPage'
 export { NIGHTMARE_TITLE } from './nightmare/NightmareRankingHeader'

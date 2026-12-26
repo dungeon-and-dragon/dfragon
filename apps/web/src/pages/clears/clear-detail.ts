@@ -42,8 +42,18 @@ export function findGroup(
 
 export function findStage(
   group: readonly GroupedContent[],
-  slug: string | undefined
+  slug: string | undefined,
+  weekStart: string | undefined
 ): GroupedContent | undefined {
+  if (slug === undefined && weekStart !== undefined) {
+    const available = group.find(({ content }) =>
+      content.weeks.some((week) => week.weekStart === weekStart)
+    )
+    if (available !== undefined) {
+      return available
+    }
+  }
+
   const chosen = group.find(({ place }) => place.choice?.slug === slug)
   if (chosen !== undefined) {
     return chosen

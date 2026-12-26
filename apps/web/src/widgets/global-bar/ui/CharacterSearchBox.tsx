@@ -1,23 +1,34 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { ChevronDownIcon, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import {
   type ChangeEvent,
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
+  useLayoutEffect,
   useRef,
   useState
 } from 'react'
-import { type CharacterPage, isSearchableCharacterName } from '#entities/character'
-import { ALL_CHARACTER_SERVERS, characterSearchServerOptions } from '#shared/config/server-options'
+import {
+  type CharacterPage,
+  type CharacterSearchQuery,
+  isSearchableCharacterName
+} from '#entities/character'
+import {
+  MAX_ADVENTURE_NAME_LENGTH,
+  isSearchableAdventureName,
+  publicAdventureByNameKey
+} from '#entities/adventure-guild'
+import {
+  ADVENTURE_SEARCH_SCOPE,
+  ALL_CHARACTER_SERVERS,
+  characterSearchServerOptions,
+  searchScopeOptions
+} from '#shared/config/server-options'
 import { RecentCharacterList } from './RecentCharacterList'
 
-const ADVENTURE = 'adventure'
-const SCOPE_OPTIONS: Record<CharacterPage, readonly { id: string; label: string }[]> = {
-  detail: [...characterSearchServerOptions, { id: ADVENTURE, label: '모험단' }],
-  simulator: characterSearchServerOptions
-}
 const SEARCH_PATHS = {
   detail: '/search',
   simulator: '/simulator'
@@ -29,7 +40,6 @@ const iconButton =
 const SIZE_CLASSES = {
   medium: {
     box: 'h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1',
-    server: 'gap-1 px-2 text-sm',
     divider: 'h-4',
     input: 'px-2 text-sm',
     clear: 'w-6',
@@ -39,7 +49,6 @@ const SIZE_CLASSES = {
   },
   large: {
     box: 'h-control-lg w-[640px] max-w-full',
-    server: 'gap-2 pr-3 pl-4 text-sm',
     divider: 'h-6',
     input: 'px-3 text-base',
     clear: 'w-8',
@@ -51,29 +60,73 @@ const SIZE_CLASSES = {
 
 export function CharacterSearchBox({
   size = 'medium',
-  characterPage = 'detail'
+  characterPage = 'detail',
+  initialQuery,
+  adventureDraft
 }: {
+  adventureDraft?: string | undefined
   size?: 'medium' | 'large'
   characterPage?: CharacterPage
+  initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
-  const scopeOptions = SCOPE_OPTIONS[characterPage]
+  const supportsAdventures = characterPage === 'detail'
+  const scopeOptions = supportsAdventures ? searchScopeOptions : characterSearchServerOptions
   const navigate = useNavigate()
-  const [scope, setScope] = useState(ALL_CHARACTER_SERVERS)
-  const [name, setName] = useState('')
+  const queryClient = useQueryClient()
+  const initialAdventureName =
+    initialQuery !== undefined && 'adventureName' in initialQuery
+      ? initialQuery.adventureName
+      : undefined
+  const initialCharacter =
+    initialQuery !== undefined && 'characterName' in initialQuery ? initialQuery : undefined
+  const [scope, setScope] = useState(
+    initialAdventureName !== undefined || adventureDraft !== undefined
+      ? ADVENTURE_SEARCH_SCOPE
+      : (initialCharacter?.serverId ?? ALL_CHARACTER_SERVERS)
+  )
+  const [name, setName] = useState(
+    initialAdventureName ?? initialCharacter?.characterName ?? adventureDraft ?? ''
+  )
+  const [previousCharacter, setPreviousCharacter] = useState(initialCharacter)
+
+  if (
+    initialCharacter !== undefined &&
+    (initialCharacter.characterName !== previousCharacter?.characterName ||
+      initialCharacter.serverId !== previousCharacter?.serverId)
+  ) {
+    setPreviousCharacter(initialCharacter)
+    setName(initialCharacter.characterName)
+    setScope(initialCharacter.serverId)
+  }
+
+  const isAdventure = supportsAdventures && scope === ADVENTURE_SEARCH_SCOPE
+  const inputLabel = isAdventure ? '모험단 이름' : '캐릭터 이름'
   const [recentOpen, setRecentOpen] = useState(false)
   const boxRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
-  const isAdventure = scope === ADVENTURE
-  const fieldName = isAdventure ? '모험단 이름' : '캐릭터 이름'
+  useLayoutEffect(() => {
+    if (adventureDraft !== undefined) {
+      inputRef.current?.focus({ preventScroll: true })
+    }
+  }, [adventureDraft])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     const searchName = name.trim()
     if (isAdventure) {
-      if (searchName !== '') {
-        await navigate({ to: '/adventures/$adventureName', params: { adventureName: searchName } })
+      if (!isSearchableAdventureName(searchName)) {
+        return
+      }
+
+      if (searchName === initialAdventureName) {
+        await queryClient.invalidateQueries({
+          queryKey: publicAdventureByNameKey(searchName),
+          exact: true
+        })
+      } else {
+        await navigate({ to: '/search', search: { adventureName: searchName } })
       }
 
       return
@@ -120,6 +173,7 @@ export function CharacterSearchBox({
   function handleScopeChange(next: string | null): void {
     if (next != null) {
       setScope(next)
+      setRecentOpen(false)
     }
   }
 
@@ -127,9 +181,9 @@ export function CharacterSearchBox({
     <form
       ref={boxRef}
       role="search"
-      aria-label={isAdventure ? '모험단 검색' : '캐릭터 검색'}
+      aria-label={supportsAdventures ? '검색' : '캐릭터 검색'}
       onSubmit={handleSubmit}
-      className={`m-0 box-border flex shrink-0 items-center rounded-control border border-line-input bg-canvas text-fg transition-[border-color,box-shadow] focus-within:border-signal focus-within:shadow-selected ${sizeClasses.box}`}
+      className={`field-box m-0 box-border shrink-0 px-0 ${sizeClasses.box}`}
     >
       <BaseSelect.Root
         value={scope}
@@ -138,7 +192,8 @@ export function CharacterSearchBox({
       >
         <BaseSelect.Trigger
           aria-label="검색 대상"
-          className={`inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg ${sizeClasses.server}`}
+          data-filter-active={scope !== ALL_CHARACTER_SERVERS}
+          className="inline-flex h-full shrink-0 cursor-pointer items-center gap-2 pr-2 pl-3 text-sm whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg focus-visible:text-fg data-popup-open:text-fg data-[filter-active=true]:font-semibold data-[filter-active=true]:text-fg"
         >
           <BaseSelect.Value />
           <ChevronDownIcon className="size-icon-sm" />
@@ -155,16 +210,16 @@ export function CharacterSearchBox({
       <input
         ref={inputRef}
         type="search"
-        aria-label={fieldName}
-        placeholder={fieldName}
-        maxLength={isAdventure ? undefined : MAX_CHARACTER_NAME_LENGTH}
+        aria-label={inputLabel}
+        placeholder={inputLabel}
+        maxLength={isAdventure ? MAX_ADVENTURE_NAME_LENGTH : MAX_CHARACTER_NAME_LENGTH}
         autoComplete="off"
         spellCheck={false}
         value={name}
         onChange={handleNameChange}
         onFocus={openRecent}
         onKeyDown={focusFirstResult}
-        className={`m-0 h-full min-w-0 grow border-0 bg-transparent py-0 text-inherit [font-family:inherit] outline-none placeholder:text-fg-placeholder [&::-webkit-search-cancel-button]:hidden ${sizeClasses.input}`}
+        className={`field-input [&::-webkit-search-cancel-button]:hidden ${sizeClasses.input}`}
       />
       {name !== '' && (
         <button
@@ -180,7 +235,7 @@ export function CharacterSearchBox({
         <SearchIcon className={sizeClasses.icon} />
       </button>
       <RecentCharacterList
-        open={recentOpen && name === ''}
+        open={!isAdventure && recentOpen && name === ''}
         size={size}
         characterPage={characterPage}
         anchor={boxRef}

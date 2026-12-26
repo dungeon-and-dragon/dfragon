@@ -5,6 +5,7 @@ import {
   Checkbox,
   Chip,
   ChipGroup,
+  DataTable,
   IconButton,
   NumberField,
   Popover,
@@ -19,10 +20,15 @@ import {
   TextFieldLabel,
   ToggleChipGroup,
   Tooltip,
+  useDataTable,
   type ButtonProps,
   type CheckboxProps,
   type ChipGroupProps,
   type ChipProps,
+  type DataTableOptions,
+  type DataTableProps,
+  type DataTableResult,
+  type DataTableRow,
   type IconButtonProps,
   type NumberFieldProps,
   type PopoverPopupProps,
@@ -33,6 +39,21 @@ import {
   type StatusChipProps,
   type StatusChipTone,
   type SwitchProps,
+  type TableColumn,
+  type TableColumnFilter,
+  type TableColumnOrder,
+  type TableColumnPinning,
+  type TableColumnPinPosition,
+  type TableColumnSizing,
+  type TableColumnState,
+  type TableColumnVisibility,
+  type TableExpanded,
+  type TableHeaderState,
+  type TablePaginationState,
+  type TableRowSelection,
+  type TableRowState,
+  type TableSort,
+  type TableSortValue,
   type TabsListProps,
   type TabsTabProps,
   type TextFieldDescriptionProps,
@@ -67,6 +88,7 @@ type PublicPropKeys =
   | keyof PopoverPopupProps
   | keyof PopoverTitleProps
   | keyof StatusChipProps
+  | keyof DataTableProps
 
 expectTypeOf<Extract<PublicPropKeys, 'style' | 'className'>>().toEqualTypeOf<never>()
 expectTypeOf<ButtonProps['ref']>().toEqualTypeOf<Ref<HTMLButtonElement> | undefined>()
@@ -168,6 +190,7 @@ export const designExamples = (
 
 export const behaviorExamples = (
   <>
+    <Select.Trigger size="lg" aria-label="검색 대상" />
     <Select.Root
       value="siroco"
       onValueChange={(value) => {
@@ -241,8 +264,8 @@ export const invalidDesignExamples = (
     <IconButton variant="ghost" aria-label="설정" icon={<svg />} />
     {/* @ts-expect-error ChipGroup 크기는 sm, md 중 하나다. */}
     <ChipGroup items={[]} value="" size="lg" onValueChange={() => undefined} />
-    {/* @ts-expect-error Select trigger 크기는 2xs, xs, sm, md 중 하나다. */}
-    <Select.Trigger size="lg" />
+    {/* @ts-expect-error Select trigger는 lg보다 큰 크기를 받지 않는다. */}
+    <Select.Trigger size="xl" />
   </>
 )
 
@@ -266,3 +289,75 @@ export const invalidComponentExamples = (
     <TextFieldInput ref={buttonRef} />
   </>
 )
+
+type DataTableRowSample = { id: string; fame: number | null; score: number | null }
+
+export function dataTableTypeExamples() {
+  const options: DataTableOptions<DataTableRowSample> = {
+    data: [{ id: 'a', fame: 60000, score: 120 }],
+    getRowId: (row) => row.id,
+    columns: [
+      { id: 'id', header: 'ID', cell: (row) => <td>{row.id}</td> },
+      { id: 'fame', sortValue: (row) => row.fame },
+      { id: 'score', sortValue: (row) => row.score }
+    ],
+    defaultSorting: [{ id: 'fame', desc: true }] satisfies TableSort[],
+    defaultGlobalFilter: 'a',
+    defaultColumnFilters: [{ id: 'fame', value: 50000 }] satisfies TableColumnFilter[],
+    defaultRowSelection: { a: true } satisfies TableRowSelection,
+    defaultExpanded: { a: true } satisfies TableExpanded,
+    defaultColumnPinning: { left: ['id'] } satisfies TableColumnPinning,
+    defaultColumnVisibility: { score: true } satisfies TableColumnVisibility
+  }
+  const table: DataTableResult<DataTableRowSample> = useDataTable(options)
+  const firstRow: DataTableRow<DataTableRowSample> | undefined = table.rows[0]
+  const firstCol: TableColumnState | undefined = table.visibleColumns[0]
+  const colDef: TableColumn<DataTableRowSample> = { id: 'extra', size: 100 }
+  const filterItem: TableColumnFilter = { id: 'fame', value: 0 }
+  const headerStateSample: Pick<TableHeaderState, 'isAllFilteredRowsSelected'> = {
+    isAllFilteredRowsSelected: false
+  }
+  const rowStateSample: Pick<TableRowState, 'selected' | 'expanded'> = {
+    selected: false,
+    expanded: false
+  }
+  const pinPos: TableColumnPinPosition = 'left'
+  const sortVal: TableSortValue = 0
+  const paginationSample: TablePaginationState = { pageIndex: 0, pageSize: 8 }
+  const orderSample: TableColumnOrder = ['id', 'fame']
+  const sizingSample: TableColumnSizing = { id: 160 }
+
+  expectTypeOf(firstRow).toEqualTypeOf<DataTableRow<DataTableRowSample>>()
+  expectTypeOf(firstCol).toEqualTypeOf<TableColumnState>()
+  expectTypeOf<DataTableRow<DataTableRowSample>['original']['id']>().toEqualTypeOf<string>()
+  expectTypeOf<TableColumnState['sortIndex']>().toEqualTypeOf<number>()
+  expectTypeOf<TableColumnState['canFilter']>().toEqualTypeOf<boolean>()
+  expectTypeOf(filterItem.id).toEqualTypeOf<string>()
+  expectTypeOf(headerStateSample.isAllFilteredRowsSelected).toEqualTypeOf<boolean>()
+  expectTypeOf(rowStateSample.selected).toEqualTypeOf<boolean>()
+  expectTypeOf(colDef.size).toEqualTypeOf<number | undefined>()
+  expectTypeOf<TableColumnPinPosition>().toEqualTypeOf<'left' | 'right'>()
+  expectTypeOf<TableSortValue>().toEqualTypeOf<number | string | boolean | null | undefined>()
+  expectTypeOf(pinPos).toEqualTypeOf<'left'>()
+  expectTypeOf(sortVal).toEqualTypeOf<number>()
+  expectTypeOf(paginationSample).toEqualTypeOf<TablePaginationState>()
+  expectTypeOf(orderSample).toEqualTypeOf<TableColumnOrder>()
+  expectTypeOf(sizingSample).toEqualTypeOf<TableColumnSizing>()
+  expectTypeOf(table.pageCount).toEqualTypeOf<number>()
+  expectTypeOf(table.otherPageSelectedCount).toEqualTypeOf<number>()
+
+  return (
+    <>
+      <DataTable
+        table={table}
+        fixed
+        empty={<p>없음</p>}
+        renderDetail={(row) => <p>{row.original.id}</p>}
+      />
+      {/* @ts-expect-error DataTable의 임의 className은 공개 prop이 아니다. */}
+      <DataTable table={table} className="override" />
+      {/* @ts-expect-error DataTable의 임의 inline style은 공개 prop이 아니다. */}
+      <DataTable table={table} style={{ minWidth: 100 }} />
+    </>
+  )
+}

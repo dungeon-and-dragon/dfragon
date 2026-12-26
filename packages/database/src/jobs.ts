@@ -125,9 +125,13 @@ export async function readLastScheduledJobSuccess(
 export async function interruptRunningJobRuns(
   client: DatabaseClient
 ): Promise<InterruptedJobRun[]> {
+  // worker가 job을 다시 등록한 뒤 호출한다. 목록에서 빠진 job의 대기 요청은 더 이상 실행할 수 없다.
   return client.$queryRaw<InterruptedJobRun[]>`
     UPDATE "job_runs" SET "status" = 'interrupted', "finished_at" = now()
     WHERE "status" = 'running'
+      OR ("status" = 'requested' AND NOT EXISTS (
+        SELECT 1 FROM "jobs" WHERE "jobs"."name" = "job_runs"."job_name"
+      ))
     RETURNING "id", "job_name" AS "jobName"`
 }
 
@@ -296,9 +300,11 @@ export async function requestJobRun(
   jobName: string,
   args: unknown
 ): Promise<JobRunRequest> {
+  // job을 삭제하고 대기 요청까지 정리한 뒤에 새 요청이 들어오지 않도록 INSERT가 끝날 때까지 삭제를 막는다.
   const [run] = await client.$queryRaw<Array<{ id: number }>>`
     INSERT INTO "job_runs" ("job_name", "trigger", "status", "args")
     SELECT "name", 'manual', 'requested', ${JSON.stringify(args)}::jsonb FROM "jobs" WHERE "name" = ${jobName}
+    FOR KEY SHARE
     ON CONFLICT DO NOTHING
     RETURNING "id"`
   if (run !== undefined) {

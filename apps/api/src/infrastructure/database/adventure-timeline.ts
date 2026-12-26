@@ -1,5 +1,5 @@
 import {
-  type DatabaseClient,
+  type DatabaseTransaction,
   type RecentTimelineEventRow,
   type RecentTimelineItemQuery,
   type StoredCharacter,
@@ -91,7 +91,7 @@ export function toAdventureTimelineEventEntry(
 }
 
 async function readCharacterEntries(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   { serverId, characterId, characterName }: StoredCharacter,
   read: TimelineRead,
   cursor: AdventureTimelineCursor | undefined
@@ -116,11 +116,11 @@ async function readCharacterEntries(
 }
 
 export async function readAdventureTimeline(
-  client: DatabaseClient,
-  adventureName: string,
+  client: DatabaseTransaction,
+  adventureId: bigint,
   { kind, before }: AdventureTimelineQuery
 ): Promise<AdventureTimelineRead> {
-  const characters = await readAdventureCharacters(client, adventureName)
+  const characters = await readAdventureCharacters(client, adventureId)
   const reads = toTimelineReads(kind)
   const entries = await Promise.all(
     characters.flatMap((character) =>

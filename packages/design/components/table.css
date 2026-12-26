@@ -1,7 +1,7 @@
 /*
  * <div class="table-scroll"><table class="table table-wide">…<td class="table-num">98,412</td>…</table></div>.
  * 셀은 한 줄로 두고 넘치면 말줄임하며, 이름이 두 줄이 되는 표만 table-wrap을 붙인다. 열 폭을 지켜야 하는 표는
- * Tailwind CSS의 table-fixed를 함께 붙인다. 행 양 끝 칸은 구획의 제목 줄과 같은 16px에서 글자가 시작한다.
+ * Tailwind CSS의 table-fixed를 함께 붙인다. 행 양 끝 칸은 구획 제목 줄과 글자 시작점이 같다.
  */
 .table {
   width: 100%;
@@ -42,6 +42,16 @@
   padding-right: 16px;
 }
 
+@media (width >= 768px) {
+  :where(:root[data-theme='public-web']) .table :is(th, td):first-child {
+    padding-left: var(--spacing-3);
+  }
+
+  :where(:root[data-theme='public-web']) .table :is(th, td):last-child {
+    padding-right: var(--spacing-3);
+  }
+}
+
 .table tbody tr:last-child > * {
   border-bottom: 0;
 }
@@ -52,6 +62,10 @@
 
 .table tbody tr:is(:hover, [aria-selected='true']) {
   background-color: var(--color-surface);
+}
+
+:where(:root[data-theme='public-web']) .table tbody tr[aria-selected='true'] {
+  background-color: var(--color-control-hover);
 }
 
 .table .table-num {
@@ -75,4 +89,144 @@
   /* 표 안의 보조 기술용 absolute 요소가 바깥 상자를 기준으로 놓이면 이 틀에 잘리지 않고 화면 상자의 가로 스크롤 범위를 넓힌다. */
   position: relative;
   overflow-x: auto;
+}
+
+.table-scroll-frame {
+  position: relative;
+  min-width: 0;
+}
+
+.table-scroll-frame::before,
+.table-scroll-frame::after {
+  position: absolute;
+  inset-block: 0;
+  z-index: 4;
+  pointer-events: none;
+  content: '';
+  opacity: 0;
+  transition: opacity var(--duration-hover) var(--ease-standard);
+}
+
+.table-scroll-frame::before {
+  left: 0;
+  width: var(--spacing-6);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--color-fg) 12%, transparent),
+    transparent
+  );
+}
+
+.table-scroll-frame::after {
+  right: 0;
+  width: var(--spacing-8);
+  border-right: 2px solid color-mix(in srgb, var(--color-signal) 35%, transparent);
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--color-fg) 14%, transparent),
+    color-mix(in srgb, var(--color-fg) 5%, transparent) 45%,
+    transparent
+  );
+}
+
+.table-scroll-frame:has(> [data-scroll-right='true'])::after,
+.table-scroll-frame:has(> [data-scroll-left='true']):not(
+  :has(> .table-scroll > [data-pinned='true'] [data-pinned='left'][data-pinned-edge='true'])
+)::before {
+  opacity: 1;
+}
+
+.table[data-pinned='true'] {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table[data-pinned='true'] :is(th, td)[data-pinned] {
+  position: sticky;
+  z-index: 2;
+  background-color: var(--color-canvas);
+}
+
+.table[data-pinned='true'] thead th[data-pinned] {
+  z-index: 3;
+  background-color: var(--color-canvas);
+}
+
+.table[data-pinned='true'] tbody tr:hover > [data-pinned],
+.table[data-pinned='true'] tbody tr[aria-selected='true'] > [data-pinned] {
+  background-color: var(--color-surface);
+}
+
+:where(:root[data-theme='public-web'])
+  .table[data-pinned='true']
+  tbody
+  tr[aria-selected='true']
+  > [data-pinned] {
+  background-color: var(--color-control-hover);
+}
+
+.table[data-pinned='true'] [data-pinned='left'][data-pinned-edge='true'] {
+  box-shadow: 1px 0 var(--color-line-strong);
+  transition: box-shadow var(--duration-hover) var(--ease-standard);
+}
+
+.table-scroll[data-scroll-left='true']
+  > .table[data-pinned='true']
+  [data-pinned='left'][data-pinned-edge='true'] {
+  box-shadow:
+    1px 0 var(--color-line-strong),
+    8px 0 12px -6px color-mix(in srgb, var(--color-fg) 24%, transparent);
+}
+
+.table[data-pinned='true'] [data-pinned='right'][data-pinned-edge='true'] {
+  box-shadow: -1px 0 var(--color-line-strong);
+}
+
+.table thead th[data-resizable='true'] {
+  position: relative;
+}
+
+.table-col-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.table th.table-num .table-col-heading {
+  justify-content: flex-end;
+}
+
+.table-col-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  cursor: grab;
+  color: var(--color-fg-subtle);
+}
+
+.table-col-resize {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 1;
+  width: var(--spacing-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+  cursor: col-resize;
+}
+
+.table-col-resize::after {
+  position: absolute;
+  inset: var(--spacing-2) 0;
+  width: 1px;
+  margin-inline: auto;
+  background: var(--color-line-strong);
+  content: '';
+}
+
+.table-col-resize:is(:hover, :focus-visible)::after,
+.table th[data-resizing='true'] .table-col-resize::after {
+  background: var(--color-signal);
 }

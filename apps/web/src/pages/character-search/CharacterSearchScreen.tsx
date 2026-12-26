@@ -1,21 +1,59 @@
+import { useHydrated, useLocation } from '@tanstack/react-router'
 import type { CharacterSearchQuery } from '#entities/character'
 import { TitleBox, TitleStat } from '#shared/ui/TitleBox'
-import { characterSearchServerOptions } from '#shared/config/server-options'
+import { searchScopeOptions } from '#shared/config/server-options'
+import { CharacterSearchBox } from '#widgets/global-bar'
+import { AdventureSearchResult } from './AdventureSearchResult'
 import { CharacterSearchResult } from './CharacterSearchResult'
+import { SearchPanel } from './SearchPanel'
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    adventureDraft?: string
+  }
+}
 
 export function CharacterSearchScreen({
   query
 }: {
-  query: CharacterSearchQuery
+  query?: CharacterSearchQuery | { adventureName: string } | undefined
 }): React.JSX.Element {
-  const server = characterSearchServerOptions.find(({ id }) => id === query.serverId)
+  const hydrated = useHydrated()
+  const draft = useLocation({
+    select: ({ state }) => (hydrated ? state.adventureDraft : undefined)
+  })
+
+  if (query === undefined) {
+    return (
+      <SearchPanel>
+        <CharacterSearchBox key={draft} size="large" adventureDraft={draft} />
+      </SearchPanel>
+    )
+  }
+
+  const adventureName = 'adventureName' in query ? query.adventureName : undefined
+
+  const characterQuery = 'characterName' in query ? query : undefined
+  const server = searchScopeOptions.find(({ id }) => id === characterQuery?.serverId)
+  const searchKey = JSON.stringify(query)
+
+  const results = (
+    <>
+      {characterQuery !== undefined && (
+        <CharacterSearchResult query={characterQuery} characterPage="detail" />
+      )}
+      {adventureName !== undefined && <AdventureSearchResult adventureName={adventureName} />}
+    </>
+  )
 
   return (
-    <div className="flex flex-col">
-      <TitleBox title="캐릭터 검색">
-        {server != null && <TitleStat label="서버" value={server.label} numeric={false} />}
-      </TitleBox>
-      <CharacterSearchResult query={query} characterPage="detail" />
-    </div>
+    <SearchPanel results={results}>
+      <div className="w-full max-w-[640px] [&_.screen-head]:min-h-0 [&_.screen-head]:px-0">
+        <TitleBox title="검색">
+          {server !== undefined && <TitleStat label="서버" value={server.label} numeric={false} />}
+        </TitleBox>
+      </div>
+      <CharacterSearchBox key={searchKey} size="large" initialQuery={query} />
+    </SearchPanel>
   )
 }

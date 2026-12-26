@@ -1,4 +1,4 @@
-import type { DatabaseClient } from './client.js'
+import type { DatabaseTransaction } from './client.js'
 import type { Prisma } from './generated/prisma/client.js'
 import type { TimelineCharacter, TimelineRange } from './timeline.js'
 
@@ -8,7 +8,7 @@ export type ContentFirstClear = {
   firstClearedAt: Date
 }
 
-export function readContentFirstClears(client: DatabaseClient): Promise<ContentFirstClear[]> {
+export function readContentFirstClears(client: DatabaseTransaction): Promise<ContentFirstClear[]> {
   return client.contentFirstClear.findMany({
     select: { kind: true, name: true, firstClearedAt: true }
   })

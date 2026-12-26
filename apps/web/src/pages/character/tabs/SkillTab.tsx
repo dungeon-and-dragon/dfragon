@@ -31,6 +31,7 @@ import {
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import type { CharacterTabProps } from './character-tab-props'
 import { detailTabClasses as layout } from './detail-tab-classes'
+import { SkillTreeDownloadButton } from './skill/SkillTreeDownloadButton'
 import { SkillTreeCode } from './skill/SkillTreeCode'
 
 const LIST = 'm-0 flex list-none flex-col gap-1 p-0'
@@ -167,7 +168,12 @@ function SkillColumns({
     <SkillWindowColumns
       main={
         skillWindow !== null && source !== null ? (
-          <SkillWindowGrid skillWindow={skillWindow} source={source} />
+          <>
+            <SkillWindowGrid skillWindow={skillWindow} source={source} />
+            <div className="mx-auto mt-2 max-w-[576px]">
+              <SkillTreeDownloadButton skillWindow={skillWindow} />
+            </div>
+          </>
         ) : (
           <LearnedSkillRows rows={learnedSkillRowsOf([...style.active, ...style.passive])} />
         )

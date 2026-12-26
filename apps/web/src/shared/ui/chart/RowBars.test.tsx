@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import gsap from 'gsap'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MOTION_QUERY } from '#shared/lib/animations/gsap-motion'
 import { TestRouter } from '#testing/test-support/test-router'
 import { type Bar, RowBars } from './RowBars'
 
@@ -18,6 +20,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -26,11 +29,11 @@ const bars: Bar[] = [
   { key: 'bakal', name: '바칼', value: 300, share: '30.0%' }
 ]
 
-async function render(): Promise<void> {
+async function render(subgrid = false, rows: readonly Bar[] = bars): Promise<void> {
   await act(async () =>
     root.render(
       <TestRouter>
-        <RowBars bars={bars} />
+        <RowBars bars={rows} subgrid={subgrid} />
       </TestRouter>
     )
   )
@@ -52,6 +55,52 @@ function moveMouse(from: Element, to: Element): Promise<void> {
     to.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: from }))
   })
 }
+
+it('공통 열을 쓰는 행은 최종 숫자만 보조 기술에 노출하고 칸 폭을 재지 않는다', async () => {
+  const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+  await render(true)
+
+  const value = container.querySelector('[data-chart-value]')!
+  const count = value.querySelector('[data-chart-count]')
+  const readableValues = [...value.querySelectorAll(':scope > :not([aria-hidden="true"])')]
+  const measuredCells = measure.mock.contexts.filter(
+    (element) =>
+      element instanceof Element && element.matches('[data-chart-name], [data-chart-value]')
+  )
+
+  expect(count?.getAttribute('aria-hidden')).toBe('true')
+  expect(readableValues.map((element) => element.textContent)).toEqual(['600'])
+  expect(measuredCells).toEqual([])
+})
+
+it('진입 모션 중 값이 바뀌면 이전 모션이 새 숫자와 막대 길이를 덮지 않는다', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(matchMedia(query), { matches: query === MOTION_QUERY })
+  )
+  const createTimeline = vi.spyOn(gsap, 'timeline')
+  await render(true, [
+    { key: 'cain', name: '카인', value: 12345 },
+    { key: 'bakal', name: '바칼', value: 300 }
+  ])
+
+  const timeline = createTimeline.mock.results[0]!.value
+  timeline.pause(0.2)
+  await render(true, [
+    { key: 'cain', name: '카인', value: 9 },
+    { key: 'bakal', name: '바칼', value: 300 }
+  ])
+
+  const mark = container.querySelector<HTMLElement>('[data-chart-mark]')!
+  const count = container.querySelector('[data-chart-count]')!
+  timeline.progress(0.8)
+
+  expect(mark.style.width).toBe('')
+  expect(mark.style.getPropertyValue('--bar-width')).toBe('3%')
+  timeline.progress(1)
+
+  expect(count.textContent).toBe('9')
+})
 
 it('행에 마우스를 올리면 그 행의 비율을 띄우고 목록을 벗어나면 지운다', async () => {
   await render()

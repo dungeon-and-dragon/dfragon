@@ -20,6 +20,7 @@ export type {
   AdventureActivity,
   AdventureActivityOf,
   AdventureSeasonDays,
+  PublicAdventureActivity,
   SeasonActivity,
   StoredActivitySeason
 } from './activity.js'
@@ -47,3 +48,4 @@ export type {
   AdventureTimelineQuery,
   AdventureTimelineSource
 } from './timeline.js'
+export { AdventureAccessFailure } from './access-failure.js'

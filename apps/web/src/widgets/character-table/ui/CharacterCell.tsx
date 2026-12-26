@@ -8,6 +8,7 @@ import {
   ServerBadge
 } from '#entities/character'
 import { Link } from '@tanstack/react-router'
+import { AdventureLink } from './AdventureLink'
 import type { ReactNode } from 'react'
 import type { StoredCharacter } from '#entities/ranking'
 import { PortraitPreview } from '#shared/ui/PortraitPreview'
@@ -22,38 +23,49 @@ export function CharacterCell({
   adventureName = null,
   afterJob,
   narrowStats,
+  narrowStatsClassName = 'sm:hidden',
   portrait,
   stackOnCompact,
-  characterPage = 'detail'
+  stackJob = false,
+  characterPage = 'detail',
+  linkName = true,
+  hideServer = false
 }: {
   character: CharacterCellCharacter
   adventureName?: string | null
   afterJob?: ReactNode
   narrowStats?: ReactNode
+  narrowStatsClassName?: string
   portrait?: ReactNode
   stackOnCompact?: boolean
+  stackJob?: boolean
   characterPage?: CharacterPage
+  linkName?: boolean
+  hideServer?: boolean
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
   const showsLevel = character.level != null && !isMaxLevel(character.level)
   const image = characterImageUrl(character)
   const portraitFrame = (
-    <span className="portrait portrait-sm">{portrait ?? <Portrait src={image} />}</span>
+    <span className="portrait portrait-sm">
+      {portrait ?? <Portrait src={image} jobName={character.jobName} />}
+    </span>
   )
   const portraitGap = stackOnCompact ? 'max-md:gap-2' : ''
-  const stack = stackOnCompact
-    ? 'max-md:flex-wrap max-md:gap-y-0'
-    : 'sm:max-md:flex-wrap sm:max-md:gap-y-0'
-  const lineBreak = stackOnCompact
-    ? 'max-md:block max-md:basis-full'
-    : 'sm:max-md:block sm:max-md:basis-full'
-  const details = stackOnCompact
-    ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0'
-    : 'sm:max-md:max-w-full'
-  const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : 'sm:max-md:shrink-0'
+  const stack = stackOnCompact ? 'max-md:flex-wrap max-md:gap-y-0' : ''
+  const desktopStack = stackJob ? 'md:grid md:grid-cols-[max-content_minmax(0,1fr)] md:gap-y-0' : ''
+  const lineBreak = stackOnCompact ? 'max-md:block max-md:basis-full' : ''
+  const narrowDetails = stackOnCompact ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0' : ''
+  const desktopDetails = stackJob ? 'md:contents' : ''
+  const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : ''
+  const nameWrap = stackJob ? 'md:whitespace-normal md:wrap-anywhere' : ''
+  const jobPlacement = stackJob ? 'md:col-span-full md:whitespace-normal md:wrap-anywhere' : ''
+  const stackGap = stackJob ? 'md:gap-2' : ''
+
+  const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize} ${nameWrap}`
 
   return (
-    <div className={`flex min-w-0 items-center gap-3 ${portraitGap}`}>
+    <div className={`flex min-w-0 items-center gap-3 ${portraitGap} ${stackGap}`}>
       {portrait == null ? (
         <PortraitPreview src={image}>{portraitFrame}</PortraitPreview>
       ) : (
@@ -61,27 +73,38 @@ export function CharacterCell({
       )}
       <span className="flex min-w-0 flex-col">
         {/* 칸이 좁으면 서버를 윗줄에 두고 이름과 직업을 아랫줄로 내린다. */}
-        <span className={`flex min-w-0 items-center gap-2 ${stack}`}>
-          <ServerBadge serverId={character.serverId} />
-          <span aria-hidden="true" className={`hidden ${lineBreak}`} />
-          <span className={`flex min-w-0 items-center gap-2 ${details}`}>
-            <Link
-              to={CHARACTER_PAGE_PATHS[characterPage]}
-              params={{ serverId: character.serverId, characterId: character.characterId }}
-              className={`link min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`}
-            >
-              {character.characterName}
-            </Link>
-            {adventureName != null && (
+        <span className={`flex min-w-0 items-center gap-2 ${stack} ${desktopStack}`}>
+          {!hideServer && (
+            <>
+              <ServerBadge serverId={character.serverId} />
+              <span aria-hidden="true" className={`hidden ${lineBreak}`} />
+            </>
+          )}
+          <span className={`flex min-w-0 items-center gap-2 ${narrowDetails} ${desktopDetails}`}>
+            {linkName ? (
               <Link
-                to="/adventures/$adventureName"
-                params={{ adventureName }}
-                className="link truncate text-xs text-fg-muted"
+                to={CHARACTER_PAGE_PATHS[characterPage]}
+                params={{ serverId: character.serverId, characterId: character.characterId }}
+                className={`link ${nameClass}`}
               >
-                {adventureName}
+                {character.characterName}
               </Link>
+            ) : (
+              <span className={nameClass}>{character.characterName}</span>
             )}
-            {job != null && <span className="min-w-0 truncate text-xs text-fg-subtle">{job}</span>}
+            {adventureName != null && (
+              <AdventureLink
+                name={adventureName}
+                serverId={character.serverId}
+                characterId={character.characterId}
+                className="truncate text-xs text-fg-muted"
+              />
+            )}
+            {job != null && (
+              <span className={`min-w-0 truncate text-xs text-fg-subtle ${jobPlacement}`}>
+                {job}
+              </span>
+            )}
             {afterJob}
             {showsLevel && (
               <span className="shrink-0 num text-xs text-fg-subtle">{`Lv ${character.level}`}</span>
@@ -89,7 +112,9 @@ export function CharacterCell({
           </span>
         </span>
         {narrowStats != null && (
-          <span className="flex items-center gap-2 text-xs sm:hidden">{narrowStats}</span>
+          <span className={`flex items-center gap-2 text-xs ${narrowStatsClassName}`}>
+            {narrowStats}
+          </span>
         )}
       </span>
     </div>

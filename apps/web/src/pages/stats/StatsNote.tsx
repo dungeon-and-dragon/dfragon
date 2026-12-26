@@ -1,5 +1,5 @@
+import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 import { PageNote } from '#shared/ui/PageNote'
-import { RelativeTime } from '#shared/ui/RelativeTime'
 
 const integer = new Intl.NumberFormat('ko-KR')
 
@@ -8,17 +8,12 @@ export function StatsNote({
   computedAt
 }: {
   count: number
-  computedAt: string | null
+  computedAt: string
 }): React.JSX.Element {
   return (
     <PageNote>
-      {`캐릭터 ${integer.format(count)}`}
-      {computedAt !== null && (
-        <>
-          {', 마지막 업데이트 '}
-          <RelativeTime at={computedAt} />
-        </>
-      )}
+      {`캐릭터 ${integer.format(count)}, 마지막 업데이트 `}
+      <time dateTime={computedAt}>{formatSeoulFullDateTime(computedAt)}</time>
     </PageNote>
   )
 }

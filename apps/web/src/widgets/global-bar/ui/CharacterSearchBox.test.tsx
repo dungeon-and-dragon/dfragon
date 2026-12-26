@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { type FavoriteCharacter, useFavoriteCharacterStore } from '#features/favorite-character'
 import { type RecentCharacter, useRecentCharacterStore } from '#features/recent-characters'
 import type { CharacterPage } from '#entities/character'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { CharacterSearchBox } from './CharacterSearchBox'
 
@@ -32,7 +33,9 @@ async function renderSearchBox(
   await act(async () =>
     root.render(
       <TestRouter>
-        <CharacterSearchBox size={size} characterPage={characterPage} />
+        <TestQueryClient>
+          <CharacterSearchBox size={size} characterPage={characterPage} />
+        </TestQueryClient>
       </TestRouter>
     )
   )
@@ -76,6 +79,23 @@ it('이름 칸이 비어 있으면 지우기 버튼이 없고, 글자를 넣으�
     )
   ).toEqual(['검색 대상', '캐릭터 이름', '검색어 지우기', '검색'])
   expect(clearButton()!.type).toBe('button')
+})
+
+it('입력한 이름과 별개로 서버나 모험단을 고른 동안만 검색 대상을 강조한다', async () => {
+  await renderSearchBox('large')
+  const scope = container.querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!
+
+  await typeName('하늘')
+  expect(scope.dataset.filterActive).toBe('false')
+
+  await chooseScope('카인')
+  expect(scope.dataset.filterActive).toBe('true')
+
+  await chooseScope('모험단')
+  expect(scope.dataset.filterActive).toBe('true')
+
+  await chooseScope('전체 서버')
+  expect(scope.dataset.filterActive).toBe('false')
 })
 
 it('지우기 버튼을 누르면 이름만 비우고 초점을 이름 칸에 돌려주며, 고른 검색 대상은 그대로다', async () => {
@@ -275,14 +295,14 @@ it('큰 검색창은 저장된 캐릭터가 없어도 초점을 주면 두 절�
   ])
 })
 
-it('큰 검색창 드롭다운은 두 절을 저장된 순서대로 최대 5줄씩 그리고 항목은 캐릭터 상세로 가며 네트워크 요청을 내지 않는다', async () => {
+it('큰 검색창은 최근 본 캐릭터 10명과 즐겨찾기 5명을 저장 순서대로 보이고 네트워크 요청을 내지 않는다', async () => {
   const fetchSpy = vi.fn()
   vi.stubGlobal('fetch', fetchSpy)
-  useRecentCharacterStore.setState({
-    recentCharacters: ['1', '2', '3', '4', '5', '6'].map((id) =>
-      recentCharacter(`recent-${id}`, `최근${id}`, 115)
-    )
-  })
+  const recentCharacters = Array.from({ length: 10 }, (_, index) =>
+    recentCharacter(`recent-${index + 1}`, `최근${index + 1}`, 115)
+  )
+
+  useRecentCharacterStore.setState({ recentCharacters })
   useFavoriteCharacterStore.setState({
     favoriteCharacters: ['1', '2', '3', '4', '5', '6'].map((id) =>
       savedCharacter(`favorite-${id}`, `즐찾${id}`)
@@ -292,14 +312,64 @@ it('큰 검색창 드롭다운은 두 절을 저장된 순서대로 최대 5줄�
 
   const dropdown = await openSavedDropdown()
 
-  expect(rowTexts(section(dropdown, '최근 본 캐릭터'))).toEqual(
-    rowsNamed('최근1', '최근2', '최근3', '최근4', '최근5')
+  const recent = section(dropdown, '최근 본 캐릭터')
+  const recentLinks = [...recent.querySelectorAll('li a')]
+  expect(rowTexts(recent)).toEqual(
+    rowsNamed(
+      '최근1',
+      '최근2',
+      '최근3',
+      '최근4',
+      '최근5',
+      '최근6',
+      '최근7',
+      '최근8',
+      '최근9',
+      '최근10'
+    )
+  )
+  expect(recentLinks.map((link) => link.getAttribute('href'))).toEqual(
+    recentCharacters.map(({ characterId }) => `/c/prey/${characterId}`)
   )
   expect(rowTexts(section(dropdown, '즐겨찾기'))).toEqual(
     rowsNamed('즐찾1', '즐찾2', '즐찾3', '즐찾4', '즐찾5')
   )
-  expect(dropdown.querySelector('li a')?.getAttribute('href')).toBe('/c/prey/recent-1')
   expect(fetchSpy).not.toHaveBeenCalled()
+})
+
+it('큰 검색창에서 아래 방향키로 최근 마지막 항목까지 이동하고 그 캐릭터를 목록에서 지울 수 있다', async () => {
+  const recentCharacters = Array.from({ length: 10 }, (_, index) =>
+    recentCharacter(`recent-${index + 1}`, `최근${index + 1}`, 115)
+  )
+
+  const favorite = savedCharacter('favorite-1', '바다')
+
+  useRecentCharacterStore.setState({ recentCharacters })
+  useFavoriteCharacterStore.setState({ favoriteCharacters: [favorite] })
+  await renderSearchBox('large')
+  const dropdown = await openSavedDropdown()
+
+  for (const { characterId } of recentCharacters) {
+    await act(async () =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })
+      )
+    )
+    expect(document.activeElement?.getAttribute('href')).toBe(`/c/prey/${characterId}`)
+  }
+
+  const remove = document.activeElement
+    ?.closest('li')
+    ?.querySelector<HTMLButtonElement>('button[aria-label="최근10 최근 목록에서 지우기"]')
+
+  expect(remove).toBeInstanceOf(HTMLButtonElement)
+  await act(async () => remove!.focus())
+  await act(async () => remove!.click())
+
+  expect(document.activeElement).toBe(nameInput())
+  expect(dropdown.querySelector('a[href="/c/prey/recent-10"]')).toBeNull()
+  expect(useRecentCharacterStore.getState().recentCharacters).toEqual(recentCharacters.slice(0, 9))
+  expect(rowTexts(section(dropdown, '즐겨찾기'))).toEqual(rowsNamed('바다'))
 })
 
 it('최근 절의 빈 하트를 누르면 즐겨찾기 절에 생기고, 즐겨찾기 절의 하트를 누르면 빠지며 드롭다운은 열려 있다', async () => {

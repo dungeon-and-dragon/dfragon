@@ -1,61 +1,40 @@
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  keepPreviousData,
-  useMutation,
-  useMutationState,
-  useQuery,
-  useQueryClient
-} from '@tanstack/react-query'
-import {
-  type ActivitySeason,
   type AdventureActivity,
   type AdventureActivityDay,
   type AdventureActivitySeasonDays,
-  activitySeasonSchema,
   adventureActivitySchema,
   adventureActivitySeasonDaysSchema
 } from '#entities/adventure-guild'
-import { requestAdventureJson } from './adventure-request'
+import { AccountRequestError } from '#entities/account'
+import { type AdventureRequest, useAdventureRequest } from './adventure-access'
 
 export type AdventureActivityResult =
   | Readonly<{ status: 'loading' }>
   | Readonly<{ status: 'success'; value: AdventureActivity; previous: boolean }>
-  | Readonly<{ status: 'error'; message: string }>
+  | Readonly<{ status: 'error'; message: string; retry: () => void; invalidSeason: boolean }>
 
 const LOADING = { status: 'loading' } as const
 const BACKFILL_POLL_MS = 3000
+const SEASON_DAYS_STALE_MS = 5 * 60_000
 
 async function requestAdventureActivity(
-  adventureName: string,
+  request: AdventureRequest,
   season: number | undefined,
   signal: AbortSignal
 ): Promise<AdventureActivity> {
-  return requestAdventureJson(adventureName, '/activity', adventureActivitySchema, {
+  return request('/activity', adventureActivitySchema, {
     searchParams: { ...(season !== undefined && { season: String(season) }) },
     signal
   })
 }
 
 async function requestSeasonDays(
-  adventureName: string,
-  season: number
+  request: AdventureRequest,
+  season: number,
+  signal: AbortSignal
 ): Promise<AdventureActivitySeasonDays> {
-  return requestAdventureJson(
-    adventureName,
-    `/activity/seasons/${season}/days`,
-    adventureActivitySeasonDaysSchema
-  )
-}
-
-async function requestSeasonBackfill(
-  adventureName: string,
-  season: number
-): Promise<ActivitySeason> {
-  return requestAdventureJson(
-    adventureName,
-    `/activity/seasons/${season}/backfill`,
-    activitySeasonSchema,
-    { method: 'post' }
-  )
+  return request(`/activity/seasons/${season}/days`, adventureActivitySeasonDaysSchema, { signal })
 }
 
 function activityKey(adventureName: string) {
@@ -81,11 +60,11 @@ function backfillRunning({ seasons }: AdventureActivity): boolean {
 }
 
 function finishedBackfills(
-  previous: AdventureActivity | undefined,
+  previous: AdventureActivity['seasons'],
   next: AdventureActivity
 ): number[] {
   const running = new Set(
-    previous?.seasons.filter(({ backfill }) => backfill?.running === true).map(({ id }) => id)
+    previous.filter(({ backfill }) => backfill?.running === true).map(({ id }) => id)
   )
 
   return next.seasons
@@ -98,40 +77,35 @@ export function useAdventureActivity(
   adventureName: string,
   season: number | undefined
 ): AdventureActivityResult {
+  const request = useAdventureRequest()
   const queryClient = useQueryClient()
-  const { data, error, isPlaceholderData } = useQuery({
+  const { data, error, isPlaceholderData, refetch } = useQuery({
     queryKey: seasonActivityKey(adventureName, season),
     queryFn: async ({ signal }) => {
-      const activity = await requestAdventureActivity(adventureName, season, signal)
+      const activity = await requestAdventureActivity(request, season, signal)
       signal.throwIfAborted()
-      const currentQuery = queryClient.getQueryCache().find({
-        queryKey: seasonActivityKey(adventureName, season),
-        exact: true
+      const queryKey = seasonsActivityKey(adventureName)
+      const previousSeasons = queryClient
+        .getQueriesData<AdventureActivity>({ queryKey })
+        .flatMap(([, cached]) => cached?.seasons ?? [])
+      const finished = finishedBackfills(previousSeasons, activity)
+
+      // 시즌 목록을 함께 갱신해야 다른 응답이 같은 완료를 다시 처리하지 않는다.
+      queryClient.setQueriesData<AdventureActivity>({ queryKey }, (cached) => {
+        if (cached === undefined) {
+          return cached
+        }
+
+        return { ...cached, seasons: activity.seasons }
       })
 
-      // 받는 동안 받은 시즌 하루 상세는 비어 있으므로, 받기가 끝난 응답에서 한 번만 다시 받는다.
-      const previous = queryClient.getQueryData<AdventureActivity>(
-        seasonActivityKey(adventureName, season)
-      )
-      for (const finished of finishedBackfills(previous, activity)) {
-        queryClient.invalidateQueries({ queryKey: seasonDaysKey(adventureName, finished) })
+      // 받는 동안 조회한 하루 상세가 비어 있어 완료된 시즌만 다시 받는다.
+      for (const seasonId of finished) {
+        queryClient.invalidateQueries({
+          queryKey: seasonDaysKey(adventureName, seasonId),
+          exact: true
+        })
       }
-
-      // 진행 조회는 고른 시즌만 하므로, 받는 동안 열었던 다른 시즌 캐시에는 옛 받기 상태가 남는다.
-      // 새 응답의 시즌 목록을 다른 캐시에도 넣어 시즌을 바꿀 때 이전 진행 상태로 돌아가지 않게 한다.
-      queryClient.setQueriesData<AdventureActivity>(
-        {
-          queryKey: seasonsActivityKey(adventureName),
-          predicate: (query) => query !== currentQuery
-        },
-        (cached) => {
-          if (cached === undefined) {
-            return cached
-          }
-
-          return { ...cached, seasons: activity.seasons }
-        }
-      )
 
       return activity
     },
@@ -150,64 +124,13 @@ export function useAdventureActivity(
 
   if (error != null) {
     const message = error instanceof Error ? error.message : String(error)
+    const invalidSeason =
+      error instanceof AccountRequestError && error.code === 'INVALID_CHARACTER_QUERY'
 
-    return { status: 'error', message }
+    return { status: 'error', message, retry: () => refetch(), invalidSeason }
   }
 
   return LOADING
-}
-
-// 받기 요청이 돌려준 시즌 상태를 받아 둔 모든 시즌 응답에 바로 넣어, 받는 중이면 다음 조회를 기다리지 않고 진행 조회를 시작한다.
-// 받는 중에 받아 둔 다른 시즌으로 바꿔도 그 응답이 받는 중을 알아야 진행 조회가 이어진다.
-export function useBackfillAdventureSeason(adventureName: string): {
-  start: (seasonId: number) => void
-  pendingSeasons: readonly number[]
-} {
-  const queryClient = useQueryClient()
-  const mutationKey = [...activityKey(adventureName), 'backfill'] as const
-  const pending = { mutationKey, status: 'pending' } as const
-  const pendingSeasons = useMutationState({
-    filters: pending,
-    select: ({ state }) => state.variables
-  }).filter((value): value is number => typeof value === 'number')
-  const { mutate } = useMutation({
-    mutationKey,
-    mutationFn: (seasonId: number) => requestSeasonBackfill(adventureName, seasonId),
-    async onSuccess(updated: ActivitySeason) {
-      const filters = { queryKey: seasonsActivityKey(adventureName) }
-      const overlapped = queryClient.isFetching(filters) > 0
-      if (overlapped) {
-        // 받기를 시작하기 전에 읽은 응답이 새 진행 상태를 덮어쓰지 않도록 다시 읽는다.
-        await queryClient.cancelQueries(filters)
-      }
-
-      queryClient.setQueriesData<AdventureActivity>(filters, (activity) => {
-        if (activity === undefined) {
-          return activity
-        }
-
-        const seasons = activity.seasons.map((entry) => (entry.id === updated.id ? updated : entry))
-
-        return { ...activity, seasons }
-      })
-      if (overlapped || updated.backfill?.running !== true) {
-        await queryClient.invalidateQueries(filters)
-      }
-    }
-  })
-
-  function start(seasonId: number): void {
-    if (
-      !queryClient.isMutating({
-        ...pending,
-        predicate: ({ state }) => state.variables === seasonId
-      })
-    ) {
-      mutate(seasonId)
-    }
-  }
-
-  return { start, pendingSeasons }
 }
 
 export type AdventureActivitySeasonDaysResult =
@@ -219,9 +142,11 @@ export function useAdventureActivitySeasonDays(
   adventureName: string,
   season: number
 ): AdventureActivitySeasonDaysResult {
+  const request = useAdventureRequest()
   const { data, error } = useQuery({
     queryKey: seasonDaysKey(adventureName, season),
-    queryFn: () => requestSeasonDays(adventureName, season)
+    queryFn: ({ signal }) => requestSeasonDays(request, season, signal),
+    staleTime: SEASON_DAYS_STALE_MS
   })
   if (data !== undefined) {
     return { status: 'success', value: data.days }

@@ -4,9 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { NameField, type NameFieldProps } from './NameField'
 
-// jsdom은 테두리 색을 계산하지 않으므로 hover 없이도 입력 칸 테두리색 utility를 가졌는지로 확인한다.
-const vacantClasses = ['border-line-input']
-
 let root: Root
 let container: HTMLElement
 beforeEach(() => {
@@ -54,11 +51,8 @@ it('일반 input props를 안쪽 input에 그대로 넘기고 placeholder를 두
 })
 
 it('빈 자리 칸에만 늘 보이는 테두리를 둔다', async () => {
-  const hasVacantBorder = (): boolean =>
-    vacantClasses.every((name) => input().classList.contains(name))
-
   await render()
-  expect(hasVacantBorder()).toBe(false)
+  expect(input().hasAttribute('data-quiet')).toBe(true)
   await render({ vacant: true })
-  expect(hasVacantBorder()).toBe(true)
+  expect(input().hasAttribute('data-quiet')).toBe(false)
 })

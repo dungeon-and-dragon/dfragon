@@ -1,3 +1,3 @@
 export { CharacterDetailPage } from './CharacterDetailPage'
 export { CharacterDetailScreen } from './CharacterDetailScreen'
-export { parseCharacterTabSearch } from './character-tabs'
+export { type CharacterTab, parseCharacterTabSearch } from './character-tabs'

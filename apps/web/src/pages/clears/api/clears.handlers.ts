@@ -1,32 +1,37 @@
 import { delay, HttpResponse, http } from 'msw'
-import { API_BASE_URL } from '#shared/api/dfragon-api'
-import { storyClearContentStats, storyClearOverview, storyClearStats } from './clears.fixture'
+import type { ClearStats } from '#entities/ranking'
+import { CLEAR_STATS_PATH } from './clear-archive'
+import {
+  storyClearContentStats,
+  storyClearOverview,
+  storyClearStats,
+  storyNightmareClearStats
+} from './clears.fixture'
 
-export const CLEAR_STATS_URL = `${API_BASE_URL}/stats/clears`
-export const CLEAR_OVERVIEW_URL = `${API_BASE_URL}/stats/clears/overview`
-export const CLEAR_CONTENT_STATS_URL = `${API_BASE_URL}/stats/clears/:contentId`
+export const CLEAR_STATS_URL = `*${CLEAR_STATS_PATH}`
+export const CLEAR_OVERVIEW_URL = /\/closed\/archive\/overview-(\d{4}-\d{2}-\d{2})\.v1\.json$/
+export const CLEAR_CONTENT_STATS_URL = /\/closed\/archive\/([^/]+)-(\d{4}-\d{2}-\d{2})\.v1\.json$/
 
-function weekOf(request: Request): string | null {
-  return new URL(request.url).searchParams.get('week')
+function storyHandlers(stats: ClearStats) {
+  return [
+    http.get(CLEAR_STATS_URL, () => HttpResponse.json(stats)),
+    http.get<{ 0: string }>(CLEAR_OVERVIEW_URL, ({ params }) =>
+      HttpResponse.json(storyClearOverview(params[0]))
+    ),
+    http.get<{ 0: string; 1: string }>(CLEAR_CONTENT_STATS_URL, ({ params }) => {
+      const content = decodeURIComponent(params[0])
+
+      return HttpResponse.json(storyClearContentStats(content, params[1], stats))
+    })
+  ]
 }
 
-export const clearStatsHandlers = {
-  stats: [
-    http.get(CLEAR_STATS_URL, () => HttpResponse.json(storyClearStats)),
-    http.get(CLEAR_OVERVIEW_URL, ({ request }) => {
-      const overview = storyClearOverview(weekOf(request) ?? '')
+const stats = storyHandlers(storyClearStats)
+const nightmare = storyHandlers(storyNightmareClearStats)
+const loading = [CLEAR_STATS_URL, CLEAR_OVERVIEW_URL, CLEAR_CONTENT_STATS_URL].map((url) =>
+  http.get(url, async () => {
+    await delay('infinite')
+  })
+)
 
-      return HttpResponse.json(overview)
-    }),
-    http.get(CLEAR_CONTENT_STATS_URL, ({ params, request }) => {
-      const stats = storyClearContentStats(String(params.contentId), weekOf(request) ?? '')
-
-      return HttpResponse.json(stats)
-    })
-  ],
-  loading: [CLEAR_STATS_URL, CLEAR_OVERVIEW_URL, CLEAR_CONTENT_STATS_URL].map((url) =>
-    http.get(url, async () => {
-      await delay('infinite')
-    })
-  )
-}
+export const clearStatsHandlers = { stats, nightmare, loading }

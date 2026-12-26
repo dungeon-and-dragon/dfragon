@@ -7,7 +7,7 @@ import type { PatchRate } from './skill-patch-board'
 
 export const PATCH_HEADING = 'section-title'
 export const PATCH_COLUMNS =
-  'grid grid-cols-[minmax(0,1fr)_420px] divide-x divide-line text-sm @max-[56rem]:grid-cols-1 @max-[56rem]:divide-x-0 @max-[56rem]:divide-y'
+  'grid grid-cols-[minmax(0,1fr)_420px] gap-4 text-sm @max-[56rem]:grid-cols-1'
 // 제목 줄의 열 이름과 값 줄이 같은 폭을 써서 세로로 맞는다.
 const RATE_HEADINGS =
   'ml-auto grid grid-cols-[56px_56px_68px] gap-x-3 text-right text-xs font-normal text-fg-subtle'

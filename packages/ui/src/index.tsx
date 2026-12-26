@@ -61,10 +61,37 @@ export type {
 } from './item-detail-card'
 export { Pagination } from './pagination'
 export type { PaginationProps } from './pagination'
+export { TableScroll } from './table-scroll'
+export type { TableScrollProps } from './table-scroll'
+export { DataTable } from './data-table'
+export type { DataTableProps } from './data-table'
+export { useDataTable } from './use-data-table'
+export type {
+  DataTableOptions,
+  DataTableResult,
+  DataTableRow,
+  TableColumn,
+  TableColumnFilter,
+  TableColumnOrder,
+  TableColumnPinPosition,
+  TableColumnPinning,
+  TableColumnSizing,
+  TableColumnState,
+  TableColumnVisibility,
+  TableExpanded,
+  TableHeaderState,
+  TablePaginationState,
+  TableRowSelection,
+  TableRowState,
+  TableSort,
+  TableSortValue
+} from './use-data-table'
 export { StatusChip } from './status-chip'
 export type { StatusChipProps, StatusChipTone } from './status-chip'
 export {
+  AdventureIcon,
   ArrowRightIcon,
+  BlogIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -72,8 +99,14 @@ export {
   ChevronUpIcon,
   CloseIcon,
   CopyIcon,
+  EnchantIcon,
+  EnchantStatusIcon,
+  EpicSoulIcon,
   ExternalLinkIcon,
+  FameIcon,
+  FilterIcon,
   HeartIcon,
+  HomeIcon,
   MinusIcon,
   MonitorIcon,
   MoonIcon,
@@ -81,6 +114,8 @@ export {
   PlusIcon,
   RefreshIcon,
   SearchIcon,
+  SimulatorIcon,
+  SoulPriceIcon,
   SunIcon,
   ViewfinderIcon,
   WarningIcon

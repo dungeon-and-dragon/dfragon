@@ -3,14 +3,16 @@ import { CardImage } from './CardImage'
 
 export function Portrait({
   src,
-  face
+  face,
+  jobName
 }: {
   src: string | undefined
   face?: CharacterFaceWindow | null
+  jobName?: string | null
 }): React.JSX.Element {
   return (
     <div className="absolute inset-0">
-      <CardImage src={src} face={face} />
+      <CardImage src={src} face={face} jobName={jobName} />
     </div>
   )
 }

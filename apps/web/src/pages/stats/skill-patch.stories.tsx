@@ -2,8 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { RequestHandler } from 'msw'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import type { FameRankingFilter } from '#entities/ranking'
-import { itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
-import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import {
@@ -14,9 +12,16 @@ import {
   fewSampleItemStats,
   fewSampleSetStats
 } from './api/equipment-patch.fixture'
-import { equipmentPatchHandlers } from './api/equipment-patch.handlers'
+import {
+  archivedItemSnapshotHandlers,
+  equipmentPatchHandlers
+} from './api/equipment-patch.handlers'
 import { skillPatchAfterFixture, skillPatchBeforeFixture } from './api/skill-patch.fixture'
-import { patchSkillVisibilityHandler, skillPatchHandler } from './api/skill-patch.handlers'
+import {
+  archivedSkillSnapshotHandlers,
+  patchSkillVisibilityHandler,
+  skillPatchHandler
+} from './api/skill-patch.handlers'
 import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import { SKILL_PATCH_DATES } from './skill-patch-board'
 import { SkillPatchScreen } from './SkillPatchScreen'
@@ -59,9 +64,9 @@ const SKILL_SNAPSHOTS = skillPatchHandler({
 
 export const 스킬채택률: Story = story(SKILL_SNAPSHOTS)
 
-export const 받는중: Story = story(skillStatsHandlers.loading)
+export const 받는중: Story = story(archivedSkillSnapshotHandlers.loading)
 
-export const 받지못함: Story = story(skillStatsHandlers.failure)
+export const 받지못함: Story = story(archivedSkillSnapshotHandlers.failure)
 
 export const 표본부족: Story = story(
   skillPatchHandler({
@@ -118,9 +123,15 @@ const EQUIPMENT_SNAPSHOTS = equipmentPatchHandlers(
 
 export const 장비: Story = equipmentStory(...EQUIPMENT_SNAPSHOTS)
 
-export const 장비받는중: Story = equipmentStory(itemStatsHandlers.loading, ...EQUIPMENT_SNAPSHOTS)
+export const 장비받는중: Story = equipmentStory(
+  archivedItemSnapshotHandlers.loading,
+  ...EQUIPMENT_SNAPSHOTS
+)
 
-export const 장비받지못함: Story = equipmentStory(itemStatsHandlers.failure, ...EQUIPMENT_SNAPSHOTS)
+export const 장비받지못함: Story = equipmentStory(
+  archivedItemSnapshotHandlers.failure,
+  ...EQUIPMENT_SNAPSHOTS
+)
 
 export const 장비표본부족: Story = equipmentStory(
   ...equipmentPatchHandlers(

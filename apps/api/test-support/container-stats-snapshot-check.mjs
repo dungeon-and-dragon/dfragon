@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {
   createDatabaseClient,
-  readCharacterStats,
   readDatabaseConfiguration,
   readFamedJobGrows,
   readJobSkillAdoption,
@@ -10,10 +9,8 @@ import {
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME } from '@dfragon/lib'
 import { LAST_PATCH_STARTED_AT } from './dist/application/jobs/index.js'
-import { roundAverageFame } from './dist/domain/ranking-stats/stats.js'
 import {
   StatsJobService,
-  createCharacterStatsJob,
   createSkillAdoptionJob
 } from './dist/application/ranking-stats/stats-jobs.js'
 import { DatabaseStatsJobRepository } from './dist/infrastructure/database/stats-jobs.js'
@@ -50,7 +47,6 @@ const style = (characterId, job, skills) => ({
   chain: null,
   fetchedAt
 })
-const withoutComputedAt = ({ computedAt: _computedAt, ...values }) => values
 const ignoreProgress = { reportProgress: () => {} }
 
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
@@ -73,15 +69,7 @@ try {
   })
 
   const service = new StatsJobService(new DatabaseStatsJobRepository(client))
-  const statsJob = createCharacterStatsJob(service)
   const skillJob = createSkillAdoptionJob(service)
-  const readStoredStats = async () => {
-    const { id: _id, ...stored } = await client.characterStatsSnapshot.findUniqueOrThrow({
-      where: { id: 1 }
-    })
-
-    return stored
-  }
   const readStoredAdoption = () =>
     client.jobSkillAdoptionSnapshot.findMany({
       orderBy: [{ jobId: 'asc' }, { jobGrowId: 'asc' }, { role: 'asc' }]
@@ -96,17 +84,6 @@ try {
       )
     }
   }
-
-  const statsStartedAt = new Date()
-  await statsJob.run({}, ignoreProgress)
-  const storedStats = await readStoredStats()
-  assert.deepEqual(
-    withoutComputedAt(storedStats),
-    roundAverageFame(await readCharacterStats(client))
-  )
-  assert.ok(storedStats.computedAt >= statsStartedAt)
-  await statsJob.run({}, ignoreProgress)
-  assert.equal(await client.characterStatsSnapshot.count(), 1)
 
   await skillJob.run({}, ignoreProgress)
   const famedJobGrows = await readFamedJobGrows(client)

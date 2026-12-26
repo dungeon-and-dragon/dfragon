@@ -19,15 +19,17 @@ export function CharacterSearchResult({
   query: CharacterSearchQuery
   characterPage: CharacterPage
 }): React.JSX.Element {
-  if (!isSearchableCharacterName(query.characterName)) {
-    return (
-      <ListBox name={query.characterName}>
-        <StateMessage kind="empty">검색할 수 없는 이름입니다.</StateMessage>
-      </ListBox>
-    )
-  }
-
-  return <SearchedCharacterList query={query} characterPage={characterPage} />
+  return (
+    <div className="site-panel">
+      {isSearchableCharacterName(query.characterName) ? (
+        <SearchedCharacterList query={query} characterPage={characterPage} />
+      ) : (
+        <ListBox name={query.characterName}>
+          <StateMessage kind="empty">검색할 수 없는 이름입니다.</StateMessage>
+        </ListBox>
+      )}
+    </div>
+  )
 }
 
 function SearchedCharacterList({
@@ -50,6 +52,7 @@ function SearchedCharacterList({
               ranked={false}
               scorePlacement="column"
               affiliations={NO_AFFILIATIONS}
+              adventureBesideName
               trailing={Array.from({ length: LOADING_ROWS }, (_, index) => (
                 <SkeletonRow
                   key={index}

@@ -1,22 +1,21 @@
 import type { CharacterSearchQuery } from '#entities/character'
 import { CharacterSearchBox } from '#widgets/global-bar'
 import { CharacterSearchResult } from './CharacterSearchResult'
+import { SearchPanel } from './SearchPanel'
 
 export function SimulatorSearchScreen({
   query
 }: {
   query: CharacterSearchQuery
 }): React.JSX.Element {
-  const searched = query.characterName !== ''
+  const results =
+    query.characterName === '' ? null : (
+      <CharacterSearchResult query={query} characterPage="simulator" />
+    )
 
   return (
-    <div className="flex flex-col">
-      <div
-        className={`section flex min-w-0 justify-center px-4${searched ? '' : ' pt-16 pb-16 max-sm:pt-12'}`}
-      >
-        <CharacterSearchBox size="large" characterPage="simulator" />
-      </div>
-      {searched && <CharacterSearchResult query={query} characterPage="simulator" />}
-    </div>
+    <SearchPanel results={results}>
+      <CharacterSearchBox size="large" characterPage="simulator" initialQuery={query} />
+    </SearchPanel>
   )
 }

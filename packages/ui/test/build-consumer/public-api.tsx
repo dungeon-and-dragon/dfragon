@@ -4,6 +4,7 @@ import {
   Checkbox,
   Chip,
   ChipGroup,
+  DataTable,
   IconButton,
   Select,
   StatusChip,
@@ -14,13 +15,28 @@ import {
   TextFieldError,
   TextFieldInput,
   TextFieldLabel,
-  Tooltip
+  Tooltip,
+  useDataTable
 } from '@dfragon/ui'
 import type {
   ButtonProps,
+  DataTableOptions,
+  DataTableProps,
+  DataTableResult,
   IconButtonProps,
   SelectPopupProps,
   StatusChipProps,
+  TableColumnFilter,
+  TableColumnOrder,
+  TableColumnPinning,
+  TableColumnSizing,
+  TableColumnState,
+  TableExpanded,
+  TableHeaderState,
+  TablePaginationState,
+  TableRowSelection,
+  TableRowState,
+  TableSort,
   TextFieldDescriptionProps,
   TextFieldErrorProps,
   TextFieldInputProps,
@@ -33,6 +49,7 @@ export const components = [
   Checkbox,
   Chip,
   ChipGroup,
+  DataTable,
   IconButton,
   StatusChip,
   Switch,
@@ -48,6 +65,20 @@ export const components = [
 
 export type PublicProps = {
   button: ButtonProps
+  table: DataTableProps
+  tableOptions: DataTableOptions<{ job: string; clears: number }>
+  tableResult: DataTableResult<{ job: string; clears: number }>
+  tableColumnState: TableColumnState
+  tableColumnFilter: TableColumnFilter
+  tableRowSelection: TableRowSelection
+  tableExpanded: TableExpanded
+  tableRowState: TableRowState
+  tableHeaderState: TableHeaderState
+  tablePagination: TablePaginationState
+  tableOrder: TableColumnOrder
+  tableSizing: TableColumnSizing
+  tablePinning: TableColumnPinning
+  tableSort: TableSort
   field: TextFieldProps
   fieldLabel: TextFieldLabelProps
   input: TextFieldInputProps
@@ -89,7 +120,36 @@ export const statusChip = (
   </StatusChip>
 )
 
+export function ClearCounts() {
+  const table = useDataTable({
+    data: [{ job: '뮤즈', clears: 128 }],
+    getRowId: (row) => row.job,
+    columns: [
+      {
+        id: 'job',
+        header: <th scope="col">전직</th>,
+        cell: (row) => <th scope="row">{row.job}</th>
+      },
+      {
+        id: 'clears',
+        header: <th scope="col">클리어</th>,
+        cell: (row) => <td>{row.clears}</td>
+      }
+    ]
+  })
+
+  return <DataTable table={table} aria-label="전직별 클리어" fixed empty={<p>없음</p>} />
+}
+
 // @ts-expect-error 공개 Button은 화면별 className override를 허용하지 않는다.
 export const unsupportedAppearance = <Button className="override" />
+export const unsupportedTableClassName = (
+  // @ts-expect-error 공개 DataTable은 화면별 className override를 허용하지 않는다.
+  <DataTable table={{} as DataTableResult<unknown>} className="override" />
+)
+export const unsupportedTableStyle = (
+  // @ts-expect-error 공개 DataTable은 화면별 inline style override를 허용하지 않는다.
+  <DataTable table={{} as DataTableResult<unknown>} style={{ minWidth: 120 }} />
+)
 // @ts-expect-error 내부 source는 package export가 아니다.
 export type InternalSourceEntry = typeof import('@dfragon/ui/src/button')

@@ -1,4 +1,4 @@
-import type { DatabaseClient } from './client.js'
+import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import type { TimelineCharacter } from './timeline.js'
 
 export const TIMELINE_SYNC_REQUEST_KINDS = [
@@ -23,7 +23,7 @@ export type TimelineSyncRequestCount = {
 }
 
 export async function requestTimelineSync(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   requests: readonly TimelineSyncRequest[],
   { awaited }: { awaited: boolean }
 ): Promise<void> {
@@ -123,7 +123,7 @@ export async function countTimelineSyncRequests(
 }
 
 export async function readSeasonBackfillRequestSeasons(
-  client: DatabaseClient,
+  client: DatabaseTransaction,
   characters: readonly TimelineCharacter[]
 ): Promise<number[]> {
   const serverIds = characters.map(({ serverId }) => serverId)

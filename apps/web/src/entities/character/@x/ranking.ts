@@ -1,4 +1,3 @@
-export { displayJobName } from '#entities/character/lib/job-display'
 export {
   characterIdentitySchema,
   characterRole,

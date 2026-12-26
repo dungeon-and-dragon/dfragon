@@ -1,7 +1,6 @@
 import { StateMessage } from '#shared/ui/StateMessage'
 import { type ReactNode } from 'react'
 import { useOathCatalog } from '#entities/catalog'
-import { AdventureNameForm } from '#features/adventure-search'
 import { SkeletonRow } from '#widgets/character-table'
 import { ListBox } from '#shared/ui/ListBox'
 import { AdventureTabsForm } from './AdventureTabsForm'
@@ -10,7 +9,7 @@ import { useAdventureWeekly } from './api/useAdventureWeekly'
 import { ActivityHeatmap } from './ActivityHeatmap'
 import { AdventureDashboard } from './AdventureDashboard'
 import { SeasonClears } from './SeasonClears'
-import { adventureTabsHeight, WIDE_STICKY_TABLE_FRAME } from './sticky-head'
+import { adventureTabsHeight } from './sticky-head'
 import { WeeklyClearTable } from './WeeklyClearTable'
 import { useObservedHeight } from './use-observed-height'
 
@@ -18,33 +17,14 @@ const LOADING_ROWS = 5
 
 const SCREEN = 'flex flex-col'
 
-export function AdventureEntryScreen({
-  onAdventureOpen
-}: {
-  onAdventureOpen: (adventureName: string) => void
-}): React.JSX.Element {
-  return (
-    <div className={SCREEN}>
-      <header className="section screen-head">
-        <h1 className="screen-title">모험단</h1>
-      </header>
-      <div className="section">
-        <AdventureNameForm initialName="" onAdventureOpen={onAdventureOpen} />
-      </div>
-    </div>
-  )
-}
-
 export function WeeklyScreen({
   adventureName,
   season,
-  onSeasonChange,
-  onAdventureOpen
+  onSeasonChange
 }: {
   adventureName: string
   season: number | undefined
   onSeasonChange: (season: number) => void
-  onAdventureOpen: (adventureName: string) => void
 }): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 
@@ -52,10 +32,7 @@ export function WeeklyScreen({
     <div className={SCREEN} style={adventureTabsHeight(tabsHeight)}>
       <AdventureTabs
         ref={observeTabs}
-        adventureName={adventureName}
-        actions={
-          <AdventureTabsForm adventureName={adventureName} onAdventureOpen={onAdventureOpen} />
-        }
+        actions={<AdventureTabsForm adventureName={adventureName} />}
       />
       <div className="section">
         <AdventureDashboard
@@ -74,7 +51,7 @@ export function WeeklyScreen({
 function WeeklyClearBox({ children }: { children: ReactNode }): React.JSX.Element {
   return (
     <section aria-label="이번 주 클리어" className="section min-w-0">
-      <div className={WIDE_STICKY_TABLE_FRAME}>{children}</div>
+      {children}
     </section>
   )
 }

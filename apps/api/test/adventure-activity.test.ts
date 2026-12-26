@@ -29,6 +29,12 @@ import {
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { syncRequestRecorder } from './timeline-request-fixtures.js'
+import {
+  ownedAdventureId,
+  ownedAdventureOptions,
+  ownedAdventurePath,
+  ownedFetch
+} from './owned-adventure-fixture.js'
 
 // 합성 타임라인이다. 시즌 구간은 천해천 시작부터 가상의 다음 시즌 시작까지로 둔다.
 const at = (time: string) => new Date(`${time}+09:00`)
@@ -994,7 +1000,7 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
     }
   } as unknown as DatabaseClient
 
-  const result = await readAdventureSeasonDays(client, '합성', 11, now)
+  const result = await readAdventureSeasonDays(client, ownedAdventureId, 11, now)
   assert.ok(result)
   assert.equal(result.season, 11)
   assert.deepEqual(
@@ -1032,13 +1038,15 @@ test('시즌 하루 상세는 06시 경계와 시즌 구간을 지키고 하루 
   })
   assert.deepEqual([eventQueries, itemQueries, countQueries, dictionaryQueries], [1, 1, 1, 1])
   // 선계는 완료 상태와 활동 기록이 있어도 읽을 수 없다.
-  assert.equal(await readAdventureSeasonDays(client, '합성', 9, now), undefined)
+  assert.equal(await readAdventureSeasonDays(client, ownedAdventureId, 9, now), undefined)
   assert.deepEqual(
-    (await readAdventureSeasonDays(client, '합성', 10, now))?.days.map(({ date }) => date),
+    (await readAdventureSeasonDays(client, ownedAdventureId, 10, now))?.days.map(
+      ({ date }) => date
+    ),
     ['2025-01-09', '2026-03-25']
   )
-  assert.equal(await readAdventureSeasonDays(client, '합성', 12, now), undefined)
-  assert.equal(await readAdventureSeasonDays(client, '합성', 99, now), undefined)
+  assert.equal(await readAdventureSeasonDays(client, ownedAdventureId, 12, now), undefined)
+  assert.equal(await readAdventureSeasonDays(client, ownedAdventureId, 99, now), undefined)
 })
 
 async function listen(
@@ -1055,19 +1063,21 @@ async function listen(
     search: { searchCharacters: unused },
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
     todayGrade: { fetchShopGrade: unused },
-    adventureGuild: {
-      readAdventureCharacters: unused,
-      hasAdventureTimelineSyncRequests: unused,
-      readGuild: unused,
-      readAdventureWeeklyClears: unused,
-      readAdventureEquipment: unused,
-      readAdventureTimeline: unused,
-      readAdventureActivity: unused,
-      readAdventureSeasonDays: unused,
-      readAdventureSeasonBackfill: unused,
-      ...reader
-    },
-    timelineRequests: syncRequestRecorder(syncTimeline),
+    ...ownedAdventureOptions(
+      {
+        readAdventureCharacters: unused,
+        hasAdventureTimelineSyncRequests: unused,
+        readGuild: unused,
+        readAdventureWeeklyClears: unused,
+        readAdventureEquipment: unused,
+        readAdventureTimeline: unused,
+        readAdventureActivity: unused,
+        readAdventureSeasonDays: unused,
+        readAdventureSeasonBackfill: unused,
+        ...reader
+      },
+      syncRequestRecorder(syncTimeline)
+    ),
     writeAccessLog: () => undefined
   })
   await app.listen(0, '127.0.0.1')
@@ -1088,7 +1098,7 @@ const activityRead: AdventureActivityRead = {
 }
 
 test('시즌 활동 조회와 다시 조회는 고른 시즌을 넘기고 정기 동기화를 요청하지 않는다', async () => {
-  const reads: [string, number | undefined][] = []
+  const reads: [bigint, number | undefined][] = []
   const requested: TimelineCharacter[] = []
   const { app, origin } = await listen(
     {
@@ -1105,9 +1115,8 @@ test('시즌 활동 조회와 다시 조회는 고른 시즌을 넘기고 정기
     }
   )
   try {
-    const name = encodeURIComponent('합성 모험단')
-    const current = await fetch(new URL(`/adventures/${name}/activity`, origin))
-    const chosen = await fetch(new URL(`/adventures/${name}/activity?season=10`, origin))
+    const current = await ownedFetch(new URL(`${ownedAdventurePath}/activity`, origin))
+    const chosen = await ownedFetch(new URL(`${ownedAdventurePath}/activity?season=10`, origin))
 
     assert.equal(current.status, 200)
     assert.equal(chosen.status, 200)
@@ -1122,8 +1131,8 @@ test('시즌 활동 조회와 다시 조회는 고른 시즌을 넘기고 정기
       ...emptySeasonActivity()
     })
     assert.deepEqual(reads, [
-      ['합성 모험단', undefined],
-      ['합성 모험단', 10]
+      [ownedAdventureId, undefined],
+      [ownedAdventureId, 10]
     ])
     await nextTurn()
     assert.deepEqual(requested, [])
@@ -1157,7 +1166,7 @@ test('시즌 활동 조회는 잘못된 시즌 번호와 비활성 시즌을 rep
       'season=99',
       'season=10'
     ]) {
-      const response = await fetch(new URL(`/adventures/a/activity?${query}`, origin))
+      const response = await ownedFetch(new URL(`${ownedAdventurePath}/activity?${query}`, origin))
       const body = await response.json()
 
       assert.equal(response.status, 400, query)
@@ -1170,7 +1179,7 @@ test('시즌 활동 조회는 잘못된 시즌 번호와 비활성 시즌을 rep
 })
 
 test('시즌 하루 상세는 중천과 천해천을 조회하고 잘못된 시즌은 repository 호출 전에 거절한다', async () => {
-  const reads: [string, number][] = []
+  const reads: [bigint, number][] = []
   const requested: TimelineCharacter[] = []
   const results = [
     { season: 10, days: [] },
@@ -1189,24 +1198,23 @@ test('시즌 하루 상세는 중천과 천해천을 조회하고 잘못된 시�
     }
   )
   try {
-    const name = encodeURIComponent('합성 모험단')
     for (const result of results) {
-      const response = await fetch(
-        new URL(`/adventures/${name}/activity/seasons/${result.season}/days`, origin)
+      const response = await ownedFetch(
+        new URL(`${ownedAdventurePath}/activity/seasons/${result.season}/days`, origin)
       )
       assert.equal(response.status, 200)
       assert.deepEqual(await response.json(), result)
     }
     for (const value of ['0', '1.5', 'abc', '10000', '5', '9', '12', '99']) {
-      const invalid = await fetch(
-        new URL(`/adventures/${name}/activity/seasons/${value}/days`, origin)
+      const invalid = await ownedFetch(
+        new URL(`${ownedAdventurePath}/activity/seasons/${value}/days`, origin)
       )
       assert.equal(invalid.status, 400, value)
       assert.equal((await invalid.json()).error.code, 'INVALID_CHARACTER_QUERY', value)
     }
     assert.deepEqual(reads, [
-      ['합성 모험단', 10],
-      ['합성 모험단', 11]
+      [ownedAdventureId, 10],
+      [ownedAdventureId, 11]
     ])
     assert.deepEqual(requested, [])
   } finally {

@@ -12,6 +12,7 @@ import { LabItemPanel } from '#ops-components/LabItemPanel'
 import { OpsHeader } from '#ops-components/OpsHeader'
 import { panelClasses } from '#ops-components/panel-classes'
 import { PatchSkillPanel } from '#ops-components/PatchSkillPanel'
+import { ProfessionRecipesPanel } from '#ops-components/ProfessionRecipesPanel'
 import { QueuePanel } from '#ops-components/QueuePanel'
 import { RunHistory } from '#ops-components/RunHistory'
 import { useJobs } from './ops-queries'
@@ -99,6 +100,8 @@ function PageContent({ page }: { page: OpsPageId }): React.JSX.Element {
       return <AuctionOrbPanel />
     case 'patch-skills':
       return <PatchSkillPanel />
+    case 'professions':
+      return <ProfessionRecipesPanel />
     case 'ops':
       return <OperationsContent />
   }

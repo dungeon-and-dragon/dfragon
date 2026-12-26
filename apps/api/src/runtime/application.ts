@@ -1,7 +1,10 @@
 import {
   type DatabaseConfiguration,
   createDatabaseClient,
+  createDatabaseAccountStore,
+  createDatabaseAdventureVerificationStore,
   readEpicSoulEquipment,
+  readProfessionRecipeVisibility,
   saveEpicSoulEquipment,
   verifyDevelopmentConnection
 } from '@dfragon/database'
@@ -10,10 +13,12 @@ import { CatalogService } from '@dfragon/server-core/application/character-catal
 import {
   createNeopleCatalog,
   createNeopleCharacterDetails,
+  createNeopleLowestListing as createAuctionListing,
   createNeopleItemSearch
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
   DatabaseAdventureGuildRepository,
+  createAdventureSettingsRepository,
   DatabaseCharacterBasicRepository,
   DatabaseCharacterHistoryRepository,
   DatabaseCharacterSearchRepository,
@@ -28,8 +33,11 @@ import {
   createNeopleConversionListing,
   createNeopleLowestListing,
   createNeopleShopGrade,
+  createNeopleVerificationEquipment,
   createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
+import { createDiscordOAuth } from '#infrastructure/discord/index.js'
+import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
 import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
@@ -49,9 +57,12 @@ const CLEAR_STATS_STATEMENT_TIMEOUT_MS = 180_000
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
   neople: ReturnType<typeof createNeopleClient>,
-  development: boolean
+  development: boolean,
+  discord: RuntimeConfiguration['discord']
 ): Pick<
   ApiHttpAppOptions,
+  | 'account'
+  | 'adventureVerification'
   | 'timelineRequests'
   | 'closeDatabase'
   | 'checkReady'
@@ -64,7 +75,9 @@ function createDatabaseSubscribers(
   | 'epicSoulRecovery'
   | 'characterHistory'
   | 'adventureGuild'
+  | 'adventureSettings'
   | 'rankingStats'
+  | 'readRecipeVisibility'
   | 'labItems'
   | 'clearStats'
 > &
@@ -81,6 +94,21 @@ function createDatabaseSubscribers(
     ...CLEAR_STATS_POOL,
     statementTimeoutMs
   })
+  const account =
+    discord !== undefined
+      ? {
+          repository: createDatabaseAccountStore(client),
+          discord: createDiscordOAuth(discord),
+          webOrigin: discord.webOrigin
+        }
+      : undefined
+  const adventureVerification =
+    discord !== undefined
+      ? {
+          repository: createDatabaseAdventureVerificationStore(client),
+          fetchEquipment: createNeopleVerificationEquipment(neople)
+        }
+      : undefined
   const characterBasic = new DatabaseCharacterBasicRepository(client)
   const characterSearch = new DatabaseCharacterSearchRepository(client)
   const timelineRequests = development
@@ -99,6 +127,8 @@ function createDatabaseSubscribers(
     : undefined
 
   return {
+    account,
+    adventureVerification,
     timelineRequests,
     checkReady,
     closeDatabase: async () => {
@@ -121,7 +151,9 @@ function createDatabaseSubscribers(
     readCharacterScores: (characters) => characterSearch.readCharacterScores(characters),
     searchStoredCharacters: (input) => characterSearch.searchCharacters(input),
     adventureGuild: new DatabaseAdventureGuildRepository(client),
+    adventureSettings: createAdventureSettingsRepository(client, development),
     rankingStats: new DatabaseRankingStatsRepository(client),
+    readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
     clearStats: new DatabaseClearStatsRepository(clearStatsClient)
   }
@@ -139,7 +171,14 @@ export function createApiRuntimeOptions(
     readCharacterScores,
     searchStoredCharacters,
     ...database
-  } = createDatabaseSubscribers(configuration.database, neople, configuration.development)
+  } = createDatabaseSubscribers(
+    configuration.database,
+    neople,
+    configuration.development,
+    configuration.discord
+  )
+
+  const fetchProfessionListing = createAuctionListing(neople)
 
   return {
     search: {
@@ -158,6 +197,11 @@ export function createApiRuntimeOptions(
     todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
+    professionPrices: {
+      showAllRecipesWhenEmpty: configuration.development,
+      fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
+      fetchLowestListing: fetchProfessionListing
+    },
     findGameItem: createNeopleItemSearch(neople),
     skillRates: {
       fetchSkillDetail: createNeopleSkillDetail(neople),

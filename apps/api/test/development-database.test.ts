@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -116,7 +117,13 @@ test('개발 환경 Prisma CLI와 API는 실제 DB 계정을 검증하고 migrat
     migrations
   )
 
-  const configuration = await readRuntimeConfiguration(environment)
+  const webOrigin = 'https://fixture.example'
+  const configuration = await readRuntimeConfiguration({
+    ...environment,
+    DISCORD_CLIENT_ID: '123',
+    DISCORD_CLIENT_SECRET: 'synthetic',
+    DISCORD_WEB_ORIGIN: webOrigin
+  })
   assert(configuration.database)
   const options = createApiRuntimeOptions(configuration)
   const identity = { serverId: 'cain', characterId: 'development-database-fixture' }
@@ -187,11 +194,49 @@ test('개발 환경 Prisma CLI와 API는 실제 DB 계정을 검증하고 migrat
     await delay(20, undefined, { signal: t.signal })
   }
 
-  const refreshed = await request(`${adventure}/refresh`, 'POST')
+  const { adventureId } = await devAdmin.character.findUniqueOrThrow({
+    where: { serverId_characterId: identity },
+    select: { adventureId: true }
+  })
+  const token = randomBytes(32).toString('base64url')
+  const tokenHash = createHash('sha256').update(token).digest('base64url')
+  const now = new Date()
+  const account = await devAdmin.account.create({
+    data: {
+      discordUserId: '1234',
+      username: 'fixture',
+      displayName: '합성 계정',
+      termsAcceptedAt: now,
+      privacyAcknowledgedAt: now,
+      sessions: { create: { tokenHash, expiresAt: new Date(now.getTime() + 86_400_000) } },
+      ownedAdventures: {
+        create: {
+          adventureId,
+          anchorServerId: identity.serverId,
+          anchorCharacterId: identity.characterId,
+          verifiedAt: now
+        }
+      }
+    }
+  })
+  const ownerRequest = (suffix: string, method = 'GET') => {
+    const headers = {
+      Cookie: `__Host-dfragon-session=${token}`,
+      Origin: webOrigin,
+      'Content-Type': 'application/json',
+      'X-DFragon-Account-Id': account.id.toString()
+    }
+    const body =
+      method === 'POST' ? JSON.stringify({ accountId: account.id.toString() }) : undefined
+    const url = new URL(`/account/adventures/${adventureId}${suffix}`, origin)
+
+    return fetch(url, { method, headers, body, signal: AbortSignal.timeout(5_000) })
+  }
+  const refreshed = await ownerRequest('/refresh', 'POST')
   assert.equal(refreshed.status, 200)
   assert.deepEqual(await refreshed.json(), { accepted: true })
-  assert.deepEqual(await (await request(`${adventure}/refresh`)).json(), { pending: false })
-  const backfill = await request(`${adventure}/activity/seasons/10/backfill`, 'POST')
+  assert.deepEqual(await (await ownerRequest('/refresh')).json(), { pending: false })
+  const backfill = await ownerRequest('/activity/seasons/10/backfill', 'POST')
   assert.equal(backfill.status, 200)
   assert.equal((await backfill.json()).backfill.running, false)
   await app.close()

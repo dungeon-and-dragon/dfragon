@@ -24,6 +24,10 @@ export function PartyScreen({
   const { lookupSlot, pickCandidate, changeSnapshotAdventure } = actions
   const { moveSeat } = useSeatMove({ resetKey, seats })
 
+  function getRowId(slot: number): string {
+    return `${resetKey}-${slot}`
+  }
+
   function renderSeat(slot: number, seat: number): React.JSX.Element {
     const handleLookup = (nickname: string, serverId?: string): void =>
       lookupSlot(slot, nickname, serverId)
@@ -32,12 +36,7 @@ export function PartyScreen({
       changeSnapshotAdventure(seat, value)
 
     return (
-      <Seat
-        key={`${resetKey}-${slot}`}
-        label={`${seat + 1}번 자리`}
-        move={moveSeat(seat)}
-        busy={isBusySlot(slots[slot])}
-      >
+      <Seat label={`${seat + 1}번 자리`} move={moveSeat(seat)} busy={isBusySlot(slots[slot])}>
         <CharacterRow
           cardKey={{ id: `party-${slot}`, resetKey }}
           card={slots[slot]}
@@ -54,7 +53,7 @@ export function PartyScreen({
 
   return (
     <section aria-label="파티 캐릭터">
-      <SeatTable label="파티">{seatOrder.map(renderSeat)}</SeatTable>
+      <SeatTable label="파티" rows={seatOrder} getRowId={getRowId} renderRow={renderSeat} />
     </section>
   )
 }

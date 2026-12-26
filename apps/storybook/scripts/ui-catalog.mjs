@@ -21,6 +21,7 @@ const descriptions = {
   '#shared/ui/StateMessage#StateMessage':
     '빈 상태, 오류 상태, 로딩 상태의 문구를 표시한다. 재시도와 표 스켈레톤은 화면이 맡는다.',
   '#features/adventure-search#AdventureNameForm': '모험단 이름 검색 폼',
+  '#widgets/verified-adventure#VerifiedAdventureGate': '인증한 모험단 선택 탭',
   '#widgets/auction-orb-choice#AuctionOrbChoice': '경매 보주 선택 카드'
 }
 const examples = {
@@ -40,6 +41,7 @@ const examples = {
   '#entities/character#ItemIcon': ['ui-example-missing-icon', 'ui-example-equipment'],
   '#widgets/auction-orb-choice#AuctionOrbChoice': ['ui-example-orb-comparison'],
   '#features/adventure-search#AdventureNameForm': ['ui-example-adventure-search'],
+  '#widgets/verified-adventure#VerifiedAdventureGate': ['ui-example-verified-adventure'],
   '#shared/ui/ListBox#ListBox': ['ui-example-empty', 'ui-example-error'],
   '#shared/ui/StateMessage#StateMessage': [
     'ui-example-empty',

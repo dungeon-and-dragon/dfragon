@@ -8,8 +8,13 @@ import {
   requireDevelopmentDatabase
 } from '@dfragon/database'
 import { parsePort } from '@dfragon/lib/port'
+import { z } from 'zod'
+import type { DiscordOAuthConfiguration } from '#infrastructure/discord/index.js'
 
 const invalidConfiguration = 'Invalid API runtime configuration'
+const professionsCatalogUrlSchema = z
+  .string()
+  .default('https://dfragon.com/professions/professions.v1.json')
 
 async function readLocalHttps(environment: NodeJS.ProcessEnv, port: number, apiOrigin: string) {
   const certPath = environment.LOCAL_HTTPS_CERT_FILE
@@ -42,6 +47,40 @@ async function readLocalHttps(environment: NodeJS.ProcessEnv, port: number, apiO
   return { cert, key }
 }
 
+const discordClientId = /^[0-9]{1,20}$/
+const DISCORD_CALLBACK_PATH = '/api/auth/discord/callback'
+
+function readDiscordConfiguration(
+  environment: NodeJS.ProcessEnv,
+  hasDatabase: boolean
+): (DiscordOAuthConfiguration & { webOrigin: string }) | undefined {
+  const clientId = environment.DISCORD_CLIENT_ID
+  const clientSecret = readSecretInput(
+    environment.DISCORD_CLIENT_SECRET,
+    environment.DISCORD_CLIENT_SECRET_FILE
+  )
+  const site = environment.DISCORD_WEB_ORIGIN
+  if (clientId === undefined && clientSecret === undefined && site === undefined) {
+    return undefined
+  }
+
+  if (
+    !hasDatabase ||
+    clientId === undefined ||
+    !discordClientId.test(clientId) ||
+    clientSecret === undefined ||
+    site === undefined
+  ) {
+    throw new Error(invalidConfiguration)
+  }
+  const { protocol, origin: webOrigin } = new URL(site)
+  if (protocol !== 'https:' || (site !== webOrigin && site !== `${webOrigin}/`)) {
+    throw new Error(invalidConfiguration)
+  }
+
+  return { clientId, clientSecret, webOrigin, redirectUri: `${webOrigin}${DISCORD_CALLBACK_PATH}` }
+}
+
 export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
   try {
     const development = isDevelopmentDeployment(environment)
@@ -54,6 +93,7 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
     if (development) {
       requireDevelopmentDatabase(database)
     }
+    const discord = readDiscordConfiguration(environment, database !== undefined)
     const localHttps = await readLocalHttps(environment, port, environment.API_ORIGIN ?? '')
     const scoreLibraryPath = environment.SCORE_LIBRARY_FILE ?? null
     if (scoreLibraryPath !== null && !isAbsolute(scoreLibraryPath)) {
@@ -65,13 +105,19 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
       throw new Error(invalidConfiguration)
     }
 
+    const professionsCatalogUrl = professionsCatalogUrlSchema.parse(
+      environment.PROFESSIONS_CATALOG_URL
+    )
+
     return {
       port,
       localHttps,
       apiKey,
       database,
       development,
+      discord,
       scoreLibraryPath,
+      professionsCatalogUrl,
       skillRatesModuleDirectory
     }
   } catch {

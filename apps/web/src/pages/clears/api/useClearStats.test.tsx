@@ -6,8 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { clearContentFilePath, clearOverviewFilePath } from './clear-archive'
 import { storyClearContentStats, storyClearOverview, storyClearStats } from './clears.fixture'
-import { CLEAR_CONTENT_STATS_URL, CLEAR_OVERVIEW_URL, CLEAR_STATS_URL } from './clears.handlers'
+import { CLEAR_STATS_URL } from './clears.handlers'
 import { useClearContentStats, useClearOverview, useClearStats } from './useClearStats'
 
 const INVALID_RESPONSE = '검색 응답을 확인하지 못했습니다. 다시 시도해 주세요.'
@@ -66,11 +67,14 @@ async function settle(read: () => LoadedResult<unknown>): Promise<LoadedResult<u
 const michaelaHard = storyClearContentStats('michaela-hard', WEEK)
 
 it('컨텐츠 id의 경로 문자를 encode해 한 경로 조각으로 보낸다', async () => {
-  respond(CLEAR_CONTENT_STATS_URL, michaelaHard)
+  respond('*/closed/archive/a%2Fb%20c-2026-11-05.v1.json', michaelaHard)
 
-  await settle(() => useClearContentStats('a/b c', WEEK))
+  await expect(settle(() => useClearContentStats('a/b c', WEEK))).resolves.toEqual({
+    status: 'success',
+    value: michaelaHard
+  })
 
-  expect(paths.map((path) => path.split('/').at(-1))).toEqual(['a%2Fb%20c'])
+  expect(paths).toEqual(['/closed/archive/a%2Fb%20c-2026-11-05.v1.json'])
 })
 
 it('수집한 주가 없거나 챌린지인 컨텐츠 집계는 week와 레이드 전용 통계를 null로 읽는다', async () => {
@@ -89,7 +93,7 @@ it('수집한 주가 없거나 챌린지인 컨텐츠 집계는 week와 레이�
     weekdays: [],
     hours: []
   }
-  respond(CLEAR_CONTENT_STATS_URL, empty)
+  respond(`*${clearContentFilePath('engraved-nightmare-1', WEEK)}`, empty)
 
   await expect(settle(() => useClearContentStats('engraved-nightmare-1', WEEK))).resolves.toEqual({
     status: 'success',
@@ -126,7 +130,10 @@ it('레이드와 레기온 모두 아카이브 마지막 주까지 마감된 기
 it('지난 주차를 열어도 주차별 클리어 차트에 아카이브 이후의 주를 넣지 않는다', async () => {
   const last = { ...michaelaHard.weeklyClears[0], weekStart: '2026-12-10' }
   const weeklyClears = [last, { ...last, weekStart: '2026-12-17' }]
-  respond(CLEAR_CONTENT_STATS_URL, { ...michaelaHard, weeklyClears })
+  respond(`*${clearContentFilePath('michaela-hard', WEEK)}`, {
+    ...michaelaHard,
+    weeklyClears
+  })
 
   await expect(settle(() => useClearContentStats('michaela-hard', WEEK))).resolves.toMatchObject({
     status: 'success',
@@ -153,7 +160,7 @@ it.each<[string, JsonBodyType]>([
 })
 
 it('0명 모험단이 있는 컨텐츠 집계는 응답 확인 실패 문구로 끝낸다', async () => {
-  respond(CLEAR_CONTENT_STATS_URL, {
+  respond(`*${clearContentFilePath('michaela-hard', WEEK)}`, {
     ...michaelaHard,
     adventures: [{ characters: 0, adventures: 1 }]
   })
@@ -173,7 +180,7 @@ it.each<[string, JsonBodyType]>([
     { ...overview, contents: [{ ...overview.contents[0], fame: { median: 122000 } }] }
   ]
 ])('%s 전체 개요는 응답 확인 실패 문구로 끝낸다', async (_name, body) => {
-  respond(CLEAR_OVERVIEW_URL, body)
+  respond(`*${clearOverviewFilePath(WEEK)}`, body)
 
   await expect(settle(() => useClearOverview(WEEK))).resolves.toEqual({
     status: 'error',

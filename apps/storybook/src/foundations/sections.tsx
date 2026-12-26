@@ -30,7 +30,7 @@ function TokenRows({ children }: { children: ReactNode }) {
 
 function TokenRow({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,16rem)_minmax(0,1fr)] items-center gap-4 py-3">
+    <div className="grid grid-cols-[minmax(0,16rem)_minmax(0,1fr)] items-center gap-4 py-3 max-sm:grid-cols-1 max-sm:gap-2">
       {children}
     </div>
   )

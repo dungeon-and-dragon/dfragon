@@ -3,8 +3,17 @@ import {
   type PatchSkillVisibility,
   patchHiddenSkillsOf
 } from '@dfragon/lib/patch-skills'
-import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
-import { useState } from 'react'
+import {
+  Button,
+  ChipGroup,
+  type ChipGroupItem,
+  RefreshIcon,
+  Select,
+  TextField,
+  TextFieldInput,
+  useDataTable
+} from '@dfragon/ui'
+import { type ChangeEvent, useState } from 'react'
 import {
   type SkillIconImage,
   type SkillMarks,
@@ -22,9 +31,9 @@ import {
   type SetStats,
   type SkillStats,
   type SkillStatsJob,
-  useItemStatsSnapshot,
-  useSetStatsSnapshot,
-  useSkillStatsSnapshot
+  useArchivedItemSnapshot,
+  useArchivedSetSnapshot,
+  useArchivedSkillSnapshot
 } from '#entities/ranking'
 import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
 import {
@@ -36,6 +45,7 @@ import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { EDGE_LABEL } from '#shared/ui/edge-label'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { SortableHeading } from '#shared/ui/SortableHeading'
+import { StateMessage } from '#shared/ui/StateMessage'
 import { equipmentPatchBoardOf } from './equipment-patch-board'
 import { usePatchSkillVisibility } from './api/usePatchSkillVisibility'
 import { EquipmentPatchBody, type EquipmentPatchView } from './EquipmentPatchView'
@@ -58,8 +68,7 @@ import {
   type SkillPatchSort,
   type SkillPatchSortKey,
   type SkillPatchUpgrade,
-  skillPatchBoardOf,
-  sortSkillPatchRows
+  skillPatchBoardOf
 } from './skill-patch-board'
 import { skillStatsGrowOf } from './skill-stats-board'
 
@@ -182,10 +191,10 @@ function equipmentViewResult(
 
 // 장비 보기를 고르기 전에는 장비 통계를 받지 않는다.
 function useEquipmentView(job: SkillStatsJob, enabled: boolean): LoadedResult<EquipmentPatchView> {
-  const beforeItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
-  const beforeSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.before, enabled)
-  const afterItems = useItemStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
-  const afterSets = useSetStatsSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+  const beforeItems = useArchivedItemSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const beforeSets = useArchivedSetSnapshot(job, SKILL_PATCH_DATES.before, enabled)
+  const afterItems = useArchivedItemSnapshot(job, SKILL_PATCH_DATES.after, enabled)
+  const afterSets = useArchivedSetSnapshot(job, SKILL_PATCH_DATES.after, enabled)
 
   return equipmentViewResult([beforeItems, beforeSets, afterItems, afterSets])
 }
@@ -252,6 +261,45 @@ function SkillName({
   )
 }
 
+function buildLevelOptions(
+  rows: readonly SkillPatchRow[],
+  selectedLevel: string
+): { value: string; label: string }[] {
+  const levels = new Set<number>()
+  let hasMissing = false
+
+  for (const row of rows) {
+    if (row.requiredLevel === null) {
+      hasMissing = true
+    } else {
+      levels.add(row.requiredLevel)
+    }
+  }
+
+  const parsedSelected =
+    selectedLevel === '' || selectedLevel === 'none' ? NaN : Number(selectedLevel)
+  if (Number.isFinite(parsedSelected)) {
+    levels.add(parsedSelected)
+  }
+
+  const options = [
+    { value: '', label: '전체 레벨' },
+    ...[...levels]
+      .toSorted((left, right) => left - right)
+      .map((level) => {
+        const value = String(level)
+
+        return { value, label: `${level}Lv` }
+      })
+  ]
+
+  if (hasMissing || selectedLevel === 'none') {
+    options.push({ value: 'none', label: '정보 없음' })
+  }
+
+  return options
+}
+
 function SkillPatchTable({
   rows,
   period,
@@ -262,7 +310,7 @@ function SkillPatchTable({
   hover: SkillHover
 }): React.JSX.Element {
   const [sort, setSort] = useState<SkillPatchSort | null>(INITIAL_SKILL_PATCH_SORT)
-  const sorted = sortSkillPatchRows(rows, sort)
+  const desc = sort?.direction === 'descending'
 
   function heading(label: string, key: SkillPatchSortKey, className: string): React.JSX.Element {
     function handleSort(): void {
@@ -280,6 +328,97 @@ function SkillPatchTable({
     )
   }
 
+  const levelHeading = heading('스킬 레벨', 'requiredLevel', 'text-left')
+  const beforeHeading = heading('패치 전', 'before', 'w-[80px] text-right')
+  const afterHeading = heading('패치 후', 'after', 'w-[80px] text-right')
+  const changeHeading = heading('증감', 'change', 'w-[88px] text-right')
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.name,
+    sort: sort !== null ? { id: sort.key, desc } : undefined,
+    globalFilterFn: (row, query) => {
+      const trimmed = query.trim().toLowerCase()
+
+      return row.name.toLowerCase().includes(trimmed)
+    },
+    columns: [
+      {
+        id: 'requiredLevel',
+        header: levelHeading,
+        sortValue: ({ requiredLevel }) => requiredLevel,
+        filterFn: (row, value) => {
+          if (value === 'none') {
+            return row.requiredLevel === null
+          }
+
+          return row.requiredLevel !== null && String(row.requiredLevel) === String(value)
+        },
+        cell: ({ name, icon, requiredLevel }) => (
+          <th scope="row" className="text-left font-normal">
+            <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
+          </th>
+        )
+      },
+      {
+        id: 'share',
+        header: (
+          <th scope="col" className="max-sm:hidden">
+            <span className="sr-only">막대</span>
+          </th>
+        ),
+        cell: ({ before, after, change }) => (
+          <td className="w-[200px] max-sm:hidden">
+            <span className="flex flex-col gap-[3px]">
+              <ShareBar share={before} fill={TREND_BAR.flat} />
+              <ShareBar share={after} fill={TREND_BAR[change.trend]} />
+            </span>
+          </td>
+        )
+      },
+      {
+        id: 'before',
+        header: beforeHeading,
+        sortValue: ({ before }) => before,
+        cell: ({ before }) => (
+          <td className="num text-right text-fg-muted">{formatShare(before)}</td>
+        )
+      },
+      {
+        id: 'after',
+        header: afterHeading,
+        sortValue: ({ after }) => after,
+        cell: ({ after }) => <td className="num text-right">{formatShare(after)}</td>
+      },
+      {
+        id: 'change',
+        header: changeHeading,
+        sortValue: ({ change }) => change.points,
+        cell: ({ change }) => (
+          <td className={`num text-right ${TREND_TEXT[change.trend]}`}>{formatChange(change)}</td>
+        )
+      }
+    ]
+  })
+
+  const selectedLevel = String(table.getColumn('requiredLevel')?.filterValue ?? '')
+  const levelOptions = buildLevelOptions(rows, selectedLevel)
+  const isInitialSort =
+    sort?.key === INITIAL_SKILL_PATCH_SORT.key &&
+    sort.direction === INITIAL_SKILL_PATCH_SORT.direction
+
+  function handleSearchChange(event: ChangeEvent<HTMLInputElement>): void {
+    table.setGlobalFilter(event.currentTarget.value)
+  }
+
+  function handleLevelChange(next: string | null): void {
+    table.setColumnFilter('requiredLevel', next ?? '')
+  }
+
+  function handleReset(): void {
+    table.clearFilters()
+    setSort(INITIAL_SKILL_PATCH_SORT)
+  }
+
   return (
     <section aria-label="스킬 채택률" className="min-w-0">
       <div className={PATCH_HEADING}>
@@ -292,37 +431,69 @@ function SkillPatchTable({
           {period}
         </span>
       </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-3">
+        <div className="w-[200px] max-w-full max-sm:w-full">
+          <TextField size="sm">
+            <TextFieldInput
+              type="search"
+              placeholder="스킬 검색"
+              aria-label="스킬 검색"
+              value={table.globalFilter}
+              onChange={handleSearchChange}
+            />
+          </TextField>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-[116px]">
+              <Select.Root
+                items={levelOptions}
+                value={selectedLevel}
+                onValueChange={handleLevelChange}
+              >
+                <Select.Trigger
+                  size="sm"
+                  aria-label="습득 레벨"
+                  data-filter-active={selectedLevel !== ''}
+                >
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Popup aria-label="습득 레벨">
+                  {levelOptions.map((item) => (
+                    <Select.Item key={item.value} value={item.value}>
+                      <Select.ItemText>{item.label}</Select.ItemText>
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Root>
+            </div>
+            {table.hasActiveFilters && (
+              <span className="num text-xs text-fg-subtle" aria-live="polite">
+                {table.filteredRowCount} / {table.totalRowCount}
+              </span>
+            )}
+          </div>
+          {(table.hasActiveFilters || !isInitialSort) && (
+            <Button size="sm" variant="ghost" onClick={handleReset}>
+              <RefreshIcon aria-hidden="true" className="size-icon-sm" /> 초기화
+            </Button>
+          )}
+        </div>
+      </div>
       <table className="table max-sm:table-fixed">
-        <thead>
-          <tr>
-            {heading('스킬 레벨', 'requiredLevel', 'text-left')}
-            <th scope="col" className="max-sm:hidden">
-              <span className="sr-only">막대</span>
-            </th>
-            {heading('패치 전', 'before', 'w-[80px] text-right')}
-            {heading('패치 후', 'after', 'w-[80px] text-right')}
-            {heading('증감', 'change', 'w-[88px] text-right')}
-          </tr>
-        </thead>
+        <thead>{table.header}</thead>
         <tbody>
-          {sorted.map(({ name, icon, requiredLevel, before, after, change }) => (
-            <tr key={name}>
-              <th scope="row" className="text-left font-normal">
-                <SkillName name={name} icon={icon} requiredLevel={requiredLevel} hover={hover} />
-              </th>
-              <td className="w-[200px] max-sm:hidden">
-                <span className="flex flex-col gap-[3px]">
-                  <ShareBar share={before} fill={TREND_BAR.flat} />
-                  <ShareBar share={after} fill={TREND_BAR[change.trend]} />
-                </span>
-              </td>
-              <td className="num text-right text-fg-muted">{formatShare(before)}</td>
-              <td className="num text-right">{formatShare(after)}</td>
-              <td className={`num text-right ${TREND_TEXT[change.trend]}`}>
-                {formatChange(change)}
+          {table.rows.length === 0 ? (
+            <tr>
+              <td colSpan={table.visibleColumns.length} style={{ overflow: 'visible', padding: 0 }}>
+                <div className="whitespace-normal">
+                  <StateMessage kind="empty">조건에 맞는 스킬이 없습니다.</StateMessage>
+                </div>
               </td>
             </tr>
-          ))}
+          ) : (
+            table.rows.map((row) => <tr key={row.id}>{row.cells}</tr>)
+          )}
         </tbody>
       </table>
     </section>
@@ -428,10 +599,12 @@ function hoverOf(
 }
 
 function PatchBody({
+  tableKey,
   result,
   role,
   now
 }: {
+  tableKey: string
   result: LoadedResult<PatchView>
   role: MaleCrusaderRole | null
   now: number
@@ -460,7 +633,12 @@ function PatchBody({
               <div className="@container">
                 <div className={PATCH_COLUMNS}>
                   <div className="min-w-0">
-                    <SkillPatchTable rows={board.skills} period={period} hover={hover} />
+                    <SkillPatchTable
+                      key={tableKey}
+                      rows={board.skills}
+                      period={period}
+                      hover={hover}
+                    />
                   </div>
                   <div className="min-w-0">
                     <UpgradeSection
@@ -497,8 +675,8 @@ export function SkillPatchScreen({
   onFilterChange: (filter: FameRankingFilter) => void
 }): React.JSX.Element {
   const grow = skillStatsGrowOf(filter)
-  const before = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.before)
-  const after = useSkillStatsSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
+  const before = useArchivedSkillSnapshot(grow.statsJob, SKILL_PATCH_DATES.before)
+  const after = useArchivedSkillSnapshot(grow.statsJob, SKILL_PATCH_DATES.after)
   const catalog = useSkillWindowCatalog(grow.job.name)
   const visibility = usePatchSkillVisibility(grow.statsJob)
   const result = viewResult(before, after, catalog, visibility, {
@@ -528,7 +706,12 @@ export function SkillPatchScreen({
     <div className="flex flex-col">
       <RankingFilterBox filter={grow.filter} onChange={onFilterChange} rows={rows} growRequired />
       {view === 'skill' ? (
-        <PatchBody result={result} role={grow.statsJob.role} now={now} />
+        <PatchBody
+          tableKey={`${grow.statsJob.jobId}:${grow.statsJob.jobGrowId}:${grow.statsJob.role ?? 'all'}`}
+          result={result}
+          role={grow.statsJob.role}
+          now={now}
+        />
       ) : (
         <EquipmentPatchBody result={equipment} />
       )}

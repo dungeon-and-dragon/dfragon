@@ -1,0 +1,31 @@
+.auction-orbs-choice {
+  box-sizing: border-box;
+  display: grid;
+  width: 100%;
+  min-height: var(--height-row);
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: var(--spacing-1) var(--spacing-3);
+  padding-inline-start: var(--spacing-2);
+  align-items: center;
+  gap: var(--spacing-2);
+  border: 0;
+  border-inline-start: var(--spacing-1) solid transparent;
+  background: transparent;
+  color: var(--color-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.auction-orbs-choice:hover,
+.auction-orbs-choice[aria-pressed='true'] {
+  background: var(--color-surface);
+}
+
+.auction-orbs-choice[aria-pressed='true'] {
+  border-inline-start-color: var(--color-signal);
+}
+
+.auction-orbs-choice:focus-visible {
+  outline-offset: -2px;
+}

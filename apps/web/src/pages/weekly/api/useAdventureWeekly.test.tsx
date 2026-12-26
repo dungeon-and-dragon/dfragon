@@ -8,11 +8,11 @@ import { API_BASE_URL } from '#shared/api/dfragon-api'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { ADVENTURE_WEEKLY_URL } from './adventure.handlers'
 import { useAdventureWeekly } from './useAdventureWeekly'
 
-const INVALID_QUERY = '검색 조건을 확인해 주세요.'
-const INVALID_RESPONSE = '검색 응답을 확인하지 못했습니다. 다시 시도해 주세요.'
+const INVALID_RESPONSE = '응답을 확인하지 못했습니다. 다시 시도해 주세요.'
 
 let container: HTMLDivElement
 let root: Root
@@ -55,7 +55,9 @@ async function settle(adventureName: string): Promise<LoadedResult<AdventureWeek
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <Harness adventureName={adventureName} />
+        <TestOwnedAdventure>
+          <Harness adventureName={adventureName} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -94,13 +96,11 @@ const weekly: AdventureWeekly = {
   ]
 }
 
-it('모험단 이름을 encode해 한 경로 조각으로 담아 주간 클리어 응답을 읽는다', async () => {
+it('소유 모험단 ID 경로로 주간 클리어 응답을 읽는다', async () => {
   respond(weekly)
 
   await expect(settle('합성 모험단/1')).resolves.toEqual({ status: 'success', value: weekly })
-  expect(requested).toEqual([
-    `${API_BASE_URL}/adventures/${encodeURIComponent('합성 모험단/1')}/weekly`
-  ])
+  expect(requested).toEqual([`${API_BASE_URL}/account/adventures/31/weekly`])
 })
 
 it('세팅 경고가 없는 예전 응답과 일부 경고를 읽지 못한 응답도 나머지 항목을 보존한다', async () => {
@@ -150,11 +150,6 @@ it.each<[string, AdventureWeekly]>([
   respond(body)
 
   await expect(settle(body.adventureName)).resolves.toEqual({ status: 'success', value: body })
-})
-
-it('빈 이름은 요청하지 않고 검색 조건 문구로 거부한다', async () => {
-  await expect(settle('  ')).resolves.toEqual({ status: 'error', message: INVALID_QUERY })
-  expect(requested).toEqual([])
 })
 
 const { weeklyClears: _weeklyClears, ...withoutClears } = weekly.characters[0]!

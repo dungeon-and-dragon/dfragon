@@ -4,6 +4,8 @@ import type { RequestHandler } from 'msw'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
+import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
+import { characterDetailHandlers } from '#pages/character/api/character.handlers'
 import {
   withEmptySlots,
   withPendingReleaseWeapon,
@@ -11,7 +13,6 @@ import {
 } from './api/simulation.fixture'
 import { enchantOptionsHandlers } from './api/enchant-options.handlers'
 import { simulatorStoryHandlers } from './api/simulation.handlers'
-import { CharacterSimulatorScreen } from './CharacterSimulatorScreen'
 
 const meta = {
   title: 'Screens/장비 시뮬레이터',
@@ -121,14 +122,14 @@ type Detail = ReturnType<typeof storyCharacterDetail>
 
 function screenStory(role: Role, handlers: Handlers, edit = (detail: Detail) => detail): Story {
   const detail = edit(storyCharacterDetail(role))
-  const { serverId, characterId } = detail.character
+  const msw = [...handlers(detail), ...characterDetailHandlers(detail)]
 
   return {
-    parameters: { msw: handlers(detail) },
+    parameters: { msw },
     render: () => (
       <StoryFrame>
         <StoryScreen>
-          <CharacterSimulatorScreen serverId={serverId} characterId={characterId} />
+          <CharacterStoryScreen initialTab="simulator" character={detail.character} />
         </StoryScreen>
       </StoryFrame>
     )

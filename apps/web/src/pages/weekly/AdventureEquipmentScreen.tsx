@@ -15,6 +15,7 @@ import { AdventureTabsForm } from './AdventureTabsForm'
 import { AdventureTabs } from './AdventureTabs'
 import { useAdventureEquipment, useRefreshAdventureEquipment } from './api/useAdventureEquipment'
 import { EquipmentSection, EquipmentSkeleton, OathSection } from './EquipmentBoard'
+import { useEquipmentPreferences } from './equipment-layout'
 import type { EquipmentSearch } from './equipment-search'
 import { adventureTabsHeight } from './sticky-head'
 import { useObservedHeight } from './use-observed-height'
@@ -109,7 +110,7 @@ function EquipmentPickers({
   )
 }
 
-function EquipmentBody({
+export function AdventureEquipmentContent({
   adventureName,
   search,
   onSearchChange
@@ -121,6 +122,7 @@ function EquipmentBody({
   const result = useAdventureEquipment(adventureName, search)
   const refresh = useRefreshAdventureEquipment()
   const [observePickers, pickersHeight] = useObservedHeight()
+  const [columnLayout, setColumnLayout] = useEquipmentPreferences()
 
   async function retry(): Promise<void> {
     await refresh(adventureName)
@@ -130,7 +132,7 @@ function EquipmentBody({
     case 'loading':
       return (
         <ListBox name="장비">
-          <EquipmentSkeleton />
+          <EquipmentSkeleton layout={columnLayout} />
         </ListBox>
       )
     case 'error':
@@ -174,7 +176,7 @@ function EquipmentBody({
             selection={selection}
             onChange={onSearchChange}
           />
-          <EquipmentSection rows={rows} />
+          <EquipmentSection rows={rows} layout={columnLayout} onLayoutChange={setColumnLayout} />
           <OathSection rows={rows} />
         </div>
       )
@@ -185,13 +187,11 @@ function EquipmentBody({
 export function AdventureEquipmentScreen({
   adventureName,
   search,
-  onSearchChange,
-  onAdventureOpen
+  onSearchChange
 }: {
   adventureName: string
   search: EquipmentSearch
   onSearchChange: (search: EquipmentSearch) => void
-  onAdventureOpen: (adventureName: string) => void
 }): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 
@@ -199,12 +199,9 @@ export function AdventureEquipmentScreen({
     <div className="flex flex-col" style={adventureTabsHeight(tabsHeight)}>
       <AdventureTabs
         ref={observeTabs}
-        adventureName={adventureName}
-        actions={
-          <AdventureTabsForm adventureName={adventureName} onAdventureOpen={onAdventureOpen} />
-        }
+        actions={<AdventureTabsForm adventureName={adventureName} />}
       />
-      <EquipmentBody
+      <AdventureEquipmentContent
         adventureName={adventureName}
         search={search}
         onSearchChange={onSearchChange}

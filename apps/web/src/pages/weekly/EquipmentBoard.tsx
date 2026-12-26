@@ -1,6 +1,16 @@
-import { Tooltip } from '@dfragon/ui'
+import {
+  IconButton,
+  PinIcon,
+  type TableColumn,
+  type TableColumnPinning,
+  type TableColumnState,
+  Tooltip,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import type { ReactElement } from 'react'
+import type { DragEvent, ReactElement } from 'react'
+import { useTableScroll } from '#shared/ui/useTableScroll'
 import {
   type CrystalCell,
   EQUIPMENT_SLOTS,
@@ -18,13 +28,47 @@ import {
   Portrait,
   raritySolidOfName
 } from '#entities/character'
+import { type ColumnSettingItem, reorderColumnIds } from '#shared/ui/table-column-layout'
 import { ListBox } from '#shared/ui/ListBox'
+import {
+  ColumnDragGrip,
+  ColumnResizeHandle,
+  TableColumnSettings
+} from '#shared/ui/TableColumnSettings'
 import { STICKY_HEAD, STICKY_HEAD_CELL } from './sticky-head'
+import {
+  DEFAULT_EQUIPMENT_ORDER,
+  defaultEquipmentColumnLayout,
+  type EquipmentColumnLayout,
+  EQUIPMENT_CHARACTER_SIZE,
+  EQUIPMENT_SLOT_SIZE,
+  hasEquipmentLayoutChanges
+} from './equipment-layout'
 
-export const LOADING_ROWS = 4
-
-const CHARACTER_COLUMN = 'w-[232px]'
+const LOADING_ROWS = 4
 const SLOT_CELL = 'px-0 text-center'
+const EQUIPMENT_PLACEHOLDERS = Array.from({ length: LOADING_ROWS }, () => null)
+const EQUIPMENT_COLUMN_MIME = 'application/x-dfragon-equipment-column'
+
+function equipmentSettingItems(layout: EquipmentColumnLayout): ColumnSettingItem[] {
+  const pinnedLeft = new Set(layout.columnPinning.left)
+
+  return layout.columnOrder.map((id) => {
+    const isCharacter = id === 'character'
+    const label = isCharacter ? '캐릭터' : id
+    const visible = isCharacter || layout.columnVisibility[id] !== false
+    const pinned = pinnedLeft.has(id)
+
+    return {
+      id,
+      label,
+      visible,
+      canHide: !isCharacter,
+      canReorder: !isCharacter,
+      pinned
+    }
+  })
+}
 
 function CharacterIdentity({ character }: { character: EquipmentCharacter }): React.JSX.Element {
   const image = characterImageUrl(character)
@@ -33,7 +77,7 @@ function CharacterIdentity({ character }: { character: EquipmentCharacter }): Re
   return (
     <div className="flex min-w-0 items-center gap-3">
       <span className="portrait portrait-sm">
-        <Portrait src={image} />
+        <Portrait src={image} jobName={character.jobName} />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <Link
@@ -109,59 +153,294 @@ function HoldingIcon({
   )
 }
 
-function SlotColumns(): React.JSX.Element {
+function EquipmentCharacterHeader({
+  column,
+  headingClass,
+  onTogglePin
+}: {
+  column: TableColumnState
+  headingClass: string
+  onTogglePin: (pinned: boolean) => void
+}): React.JSX.Element {
+  const pinned = column.pinned === 'left'
+  const pinnedAttr = column.pinned || undefined
+  const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
+  const edgeAttr = isEdge ? 'true' : undefined
+  const headerClass =
+    headingClass !== '' && pinned && isEdge
+      ? 'md:border-b-0 md:shadow-[1px_0_var(--color-line-strong),inset_0_-1px_0_var(--color-line)]'
+      : headingClass
+  const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
+  const resizableAttr = column.canResize ? 'true' : undefined
+  const resizingAttr = column.isResizing ? 'true' : undefined
+
+  function handlePin(): void {
+    onTogglePin(pinned)
+  }
+
   return (
-    <colgroup>
-      <col className={CHARACTER_COLUMN} />
-      {EQUIPMENT_SLOTS.map((slot) => (
-        <col key={slot} />
-      ))}
-    </colgroup>
+    <th
+      scope="col"
+      className={headerClass}
+      data-pinned={pinnedAttr}
+      data-pinned-edge={edgeAttr}
+      style={column.pinStyle}
+      data-resizable={resizableAttr}
+      data-resizing={resizingAttr}
+    >
+      <div className="table-col-heading justify-between">
+        <span>캐릭터</span>
+        <IconButton
+          size="sm"
+          type="button"
+          aria-label={pinLabel}
+          title={pinLabel}
+          pressed={pinned}
+          icon={<PinIcon filled={pinned} />}
+          onClick={handlePin}
+        />
+      </div>
+      <ColumnResizeHandle column={column} label="캐릭터" />
+    </th>
   )
 }
 
-function SlotHead({ sticky = false }: { sticky?: boolean }): React.JSX.Element {
-  const cell = sticky ? STICKY_HEAD_CELL : ''
+function EquipmentSlotHeader({
+  column,
+  slot,
+  headingClass,
+  onMoveColumn
+}: {
+  column: TableColumnState
+  slot: string
+  headingClass: string
+  onMoveColumn: (fromId: string, toId: string) => void
+}): React.JSX.Element {
+  const resizableAttr = column.canResize ? 'true' : undefined
+  const resizingAttr = column.isResizing ? 'true' : undefined
+
+  function handleDragOver(event: DragEvent<HTMLTableCellElement>): void {
+    if (column.canReorder) {
+      event.preventDefault()
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLTableCellElement>): void {
+    if (!column.canReorder) {
+      return
+    }
+
+    event.preventDefault()
+    const fromId = event.dataTransfer.getData(EQUIPMENT_COLUMN_MIME)
+    if (fromId !== '') {
+      onMoveColumn(fromId, slot)
+    }
+  }
 
   return (
-    <thead className={sticky ? STICKY_HEAD : undefined}>
-      <tr>
-        <th scope="col" className={cell}>
-          캐릭터
-        </th>
-        {EQUIPMENT_SLOTS.map((slot) => (
-          <th key={slot} scope="col" className={`${SLOT_CELL} ${cell}`}>
-            {/* 900px 미만에서는 칸이 좁아 부위 이름이 겹치므로 숨긴다. */}
-            <span className="max-md:hidden">{slot}</span>
-          </th>
-        ))}
-      </tr>
-    </thead>
+    <th
+      scope="col"
+      className={`${SLOT_CELL} ${headingClass}`}
+      data-resizable={resizableAttr}
+      data-resizing={resizingAttr}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      <div className="table-col-heading justify-center">
+        {column.canReorder && <ColumnDragGrip columnId={slot} mimeType={EQUIPMENT_COLUMN_MIME} />}
+        {/* 900px 미만에서는 칸이 좁아 부위 이름이 겹치므로 숨긴다. */}
+        <span className="max-md:hidden">{slot}</span>
+      </div>
+      <ColumnResizeHandle column={column} label={slot} />
+    </th>
   )
 }
 
-function EquipmentTable({ rows }: { rows: readonly EquipmentBoardRow[] }): React.JSX.Element {
+function useEquipmentTable(
+  rows: readonly (EquipmentBoardRow | null)[],
+  activeLayout: EquipmentColumnLayout,
+  headingClass: string,
+  onLayoutChange?: (layout: EquipmentColumnLayout) => void
+) {
+  function updateLayout(patch: Partial<EquipmentColumnLayout>): void {
+    onLayoutChange?.({ ...activeLayout, ...patch })
+  }
+
+  function handleVisibilityChange(columnVisibility: Record<string, boolean>): void {
+    updateLayout({ columnVisibility })
+  }
+
+  function handleOrderChange(columnOrder: string[]): void {
+    updateLayout({ columnOrder })
+  }
+
+  function handleSizingChange(columnSizing: Record<string, number>): void {
+    updateLayout({ columnSizing })
+  }
+
+  function handlePinningChange(pinning: TableColumnPinning): void {
+    const left = pinning.left !== undefined ? [...pinning.left] : []
+    const right = pinning.right !== undefined ? [...pinning.right] : []
+    updateLayout({ columnPinning: { left, right } })
+  }
+
+  function handleTogglePin(pinned: boolean): void {
+    if (pinned) {
+      handlePinningChange({ left: [], right: [] })
+
+      return
+    }
+
+    handlePinningChange({ left: ['character'], right: [] })
+  }
+
+  function handleMoveColumn(fromId: string, toId: string): void {
+    const nextOrder = reorderColumnIds(
+      activeLayout.columnOrder,
+      DEFAULT_EQUIPMENT_ORDER,
+      fromId,
+      toId
+    )
+    handleOrderChange(nextOrder)
+  }
+
+  const slotColumns = EQUIPMENT_SLOTS.map(
+    (slot): TableColumn<EquipmentBoardRow | null> => ({
+      id: slot,
+      col: <col />,
+      size: 64,
+      ...EQUIPMENT_SLOT_SIZE,
+      enableHiding: true,
+      enableReordering: true,
+      enablePinning: false,
+      header: (column) => (
+        <EquipmentSlotHeader
+          column={column}
+          slot={slot}
+          headingClass={headingClass}
+          onMoveColumn={handleMoveColumn}
+        />
+      ),
+      cell: (row) => (
+        <td className={SLOT_CELL} data-slot={slot}>
+          {row !== null ? (
+            <HoldingIcon cell={row.slots.find((entry) => entry.slot === slot)?.cell ?? null} />
+          ) : (
+            <span className="skeleton inline-block size-game-icon align-middle" />
+          )}
+        </td>
+      )
+    })
+  )
+
+  return useDataTable({
+    data: rows,
+    getRowId: (row, index) => {
+      const id = row?.character.characterId
+
+      if (id == null) {
+        return String(index)
+      }
+
+      return id
+    },
+    enableColumnResizing: onLayoutChange !== undefined,
+    columnVisibility: activeLayout.columnVisibility,
+    onColumnVisibilityChange: onLayoutChange !== undefined ? handleVisibilityChange : undefined,
+    columnOrder: activeLayout.columnOrder,
+    onColumnOrderChange: onLayoutChange !== undefined ? handleOrderChange : undefined,
+    columnSizing: activeLayout.columnSizing,
+    onColumnSizingChange: onLayoutChange !== undefined ? handleSizingChange : undefined,
+    columnPinning: activeLayout.columnPinning,
+    onColumnPinningChange: onLayoutChange !== undefined ? handlePinningChange : undefined,
+    columns: [
+      {
+        id: 'character',
+        col: <col className="w-[232px]" />,
+        size: 232,
+        ...EQUIPMENT_CHARACTER_SIZE,
+        enableHiding: false,
+        enableReordering: false,
+        enablePinning: true,
+        header: (column) => (
+          <EquipmentCharacterHeader
+            column={column}
+            headingClass={headingClass}
+            onTogglePin={handleTogglePin}
+          />
+        ),
+        cell: (row) => (
+          <td className="py-0">
+            {row !== null ? (
+              <CharacterIdentity character={row.character} />
+            ) : (
+              <div className="flex items-center gap-3">
+                <span className="skeleton portrait-sm" />
+                <span className="skeleton-text w-[88px]" />
+              </div>
+            )}
+          </td>
+        )
+      },
+      ...slotColumns
+    ]
+  })
+}
+
+function EquipmentTable({
+  rows,
+  layout: activeLayout,
+  onLayoutChange
+}: {
+  rows: readonly (EquipmentBoardRow | null)[]
+  layout: EquipmentColumnLayout
+  onLayoutChange?: (layout: EquipmentColumnLayout) => void
+}): React.JSX.Element {
+  const { onMeasure, scrollable } = useTableScroll()
+  const loading = onLayoutChange === undefined
+  const sticky = !loading && !scrollable
+  const headingClass = sticky ? STICKY_HEAD_CELL : ''
+  const table = useEquipmentTable(rows, activeLayout, headingClass, onLayoutChange)
+
+  const hasResized = Object.keys(activeLayout.columnSizing).some(
+    (id) => activeLayout.columnVisibility[id] !== false
+  )
+  const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
+  let minWidth = 0
+  let maxWidth = 0
+  for (const column of table.visibleColumns) {
+    const width = column.id === 'character' ? column.size : table.columnSizing[column.id]
+    minWidth += width ?? column.minSize
+    maxWidth += width ?? column.maxSize
+  }
+  const tableStyle = {
+    width: `clamp(${minWidth}px, 100%, ${maxWidth}px)`,
+    minWidth: hasResized ? table.totalWidth : undefined
+  }
+  const wrapperClass = loading ? undefined : 'max-sm:hidden'
+  const busy = loading ? 'true' : undefined
+  const stickyHead = sticky
+    ? 'bg-canvas md:sticky md:top-(--sticky-head-top,0px) md:z-[3]'
+    : undefined
+
   return (
-    <div className="max-sm:hidden">
-      <table className="table table-fixed">
-        <SlotColumns />
-        <SlotHead sticky />
+    <TableScroll
+      enabled={scrollable}
+      onMeasure={onMeasure}
+      render={<div className={wrapperClass} aria-busy={busy} />}
+    >
+      <table className="table table-fixed" data-pinned={pinnedAttr} style={tableStyle}>
+        {table.colgroup}
+        <thead className={stickyHead}>{table.header}</thead>
         <tbody>
-          {rows.map(({ character, slots }) => (
-            <tr key={character.characterId}>
-              <td className="py-0">
-                <CharacterIdentity character={character} />
-              </td>
-              {slots.map(({ slot, cell }) => (
-                <td key={slot} className={SLOT_CELL}>
-                  <HoldingIcon cell={cell} />
-                </td>
-              ))}
+          {table.rows.map((row) => (
+            <tr key={row.id} aria-hidden={busy}>
+              {row.cells}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 
@@ -191,43 +470,60 @@ function EquipmentList({ rows }: { rows: readonly EquipmentBoardRow[] }): React.
 }
 
 export function EquipmentSection({
-  rows
+  rows,
+  layout,
+  onLayoutChange
 }: {
   rows: readonly EquipmentBoardRow[]
+  layout: EquipmentColumnLayout
+  onLayoutChange: (layout: EquipmentColumnLayout) => void
 }): React.JSX.Element {
+  function handleToggleVisibility(id: string, visible: boolean): void {
+    onLayoutChange({
+      ...layout,
+      columnVisibility: { ...layout.columnVisibility, [id]: visible }
+    })
+  }
+
+  function handleMoveColumn(fromId: string, toId: string): void {
+    const columnOrder = reorderColumnIds(layout.columnOrder, DEFAULT_EQUIPMENT_ORDER, fromId, toId)
+    onLayoutChange({ ...layout, columnOrder })
+  }
+
+  function handleReset(): void {
+    onLayoutChange(defaultEquipmentColumnLayout())
+  }
+
+  const actions = (
+    <div className="max-sm:hidden">
+      <TableColumnSettings
+        items={equipmentSettingItems(layout)}
+        hasChanges={hasEquipmentLayoutChanges(layout)}
+        onToggleVisibility={handleToggleVisibility}
+        onMoveColumn={handleMoveColumn}
+        onReset={handleReset}
+      />
+    </div>
+  )
+
   return (
-    <ListBox name="장비">
-      <EquipmentTable rows={rows} />
+    <ListBox name="장비" actions={actions}>
+      <EquipmentTable rows={rows} layout={layout} onLayoutChange={onLayoutChange} />
       <EquipmentList rows={rows} />
     </ListBox>
   )
 }
 
-export function EquipmentSkeleton(): React.JSX.Element {
+export function EquipmentSkeleton({
+  layout
+}: {
+  layout?: EquipmentColumnLayout
+}): React.JSX.Element {
   return (
-    <div className="table-scroll" aria-busy="true">
-      <table className="table table-fixed">
-        <SlotColumns />
-        <SlotHead />
-        <tbody>
-          {Array.from({ length: LOADING_ROWS }, (_, index) => (
-            <tr key={index} aria-hidden="true">
-              <td className="py-0">
-                <div className="flex items-center gap-3">
-                  <span className="skeleton portrait-sm" />
-                  <span className="skeleton-text w-[88px]" />
-                </div>
-              </td>
-              {EQUIPMENT_SLOTS.map((slot) => (
-                <td key={slot} className={SLOT_CELL}>
-                  <span className="skeleton inline-block size-game-icon align-middle" />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <EquipmentTable
+      rows={EQUIPMENT_PLACEHOLDERS}
+      layout={layout ?? defaultEquipmentColumnLayout()}
+    />
   )
 }
 
@@ -269,46 +565,67 @@ function useOathIconOf(): (cell: HoldingCell) => string | null {
 export function OathSection({ rows }: { rows: readonly EquipmentBoardRow[] }): React.JSX.Element {
   const oathIconOf = useOathIconOf()
 
+  const crystalColumns = HOLDING_RARITIES.map(
+    (rarity, index): TableColumn<EquipmentBoardRow> => ({
+      id: rarity,
+      col: <col className="w-[76px] sm:w-[112px]" />,
+      header: (
+        <th scope="col" className={STICKY_HEAD_CELL}>
+          {`${rarity} 결정`}
+        </th>
+      ),
+      cell: ({ crystals }) => (
+        <td>
+          <CrystalCount crystal={crystals[index] ?? null} />
+        </td>
+      )
+    })
+  )
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: ({ character }) => character.characterId,
+    columns: [
+      {
+        id: 'character',
+        col: <col className="sm:w-[232px]" />,
+        header: (
+          <th scope="col" className={STICKY_HEAD_CELL}>
+            캐릭터
+          </th>
+        ),
+        cell: ({ character }) => (
+          <td className="py-0">
+            <CharacterIdentity character={character} />
+          </td>
+        )
+      },
+      {
+        id: 'oath',
+        col: <col className="max-sm:w-12" />,
+        header: (
+          <th scope="col" className={STICKY_HEAD_CELL}>
+            서약
+          </th>
+        ),
+        cell: ({ oath }) => (
+          <td>
+            <HoldingIcon cell={oath} src={oath !== null ? oathIconOf(oath) : null} />
+          </td>
+        )
+      },
+      ...crystalColumns
+    ]
+  })
+
   return (
     <ListBox name="서약">
       <table className="table table-fixed max-sm:[&_:is(th,td):not(:first-child)]:px-1">
-        <colgroup>
-          <col className="sm:w-[232px]" />
-          <col className="max-sm:w-12" />
-          {HOLDING_RARITIES.map((rarity) => (
-            <col key={rarity} className="w-[76px] sm:w-[112px]" />
-          ))}
-        </colgroup>
-        <thead className={STICKY_HEAD}>
-          <tr>
-            <th scope="col" className={STICKY_HEAD_CELL}>
-              캐릭터
-            </th>
-            <th scope="col" className={STICKY_HEAD_CELL}>
-              서약
-            </th>
-            {HOLDING_RARITIES.map((rarity) => (
-              <th key={rarity} scope="col" className={STICKY_HEAD_CELL}>
-                {`${rarity} 결정`}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {table.colgroup}
+        <thead className={STICKY_HEAD}>{table.header}</thead>
         <tbody>
-          {rows.map(({ character, oath, crystals }) => (
-            <tr key={character.characterId}>
-              <td className="py-0">
-                <CharacterIdentity character={character} />
-              </td>
-              <td>
-                <HoldingIcon cell={oath} src={oath !== null ? oathIconOf(oath) : null} />
-              </td>
-              {HOLDING_RARITIES.map((rarity, index) => (
-                <td key={rarity}>
-                  <CrystalCount crystal={crystals[index] ?? null} />
-                </td>
-              ))}
-            </tr>
+          {table.rows.map((row) => (
+            <tr key={row.id}>{row.cells}</tr>
           ))}
         </tbody>
       </table>

@@ -76,7 +76,12 @@ export type {
   CharacterSearchRow,
   SelectedCharacterSummary
 } from './model/character'
-export { PORTRAIT_CANVAS_WIDTH } from './model/character-face'
+export {
+  HUD_FACE_SIZE,
+  PORTRAIT_CANVAS_WIDTH,
+  portraitAnchorOf,
+  type PortraitAnchor
+} from './model/character-face'
 export type { CharacterFaceWindow } from './model/character-face'
 export { characterDetailViewSchema } from './model/character-detail-view'
 export type { CharacterDetailView } from './model/character-detail-view'

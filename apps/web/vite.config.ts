@@ -26,7 +26,10 @@ const siteNotices = {
 // 개발 서버는 같은 origin의 /api 경로를 운영 API로 넘겨, 배포된 사이트와 같은 주소로 API를 부른다.
 // Nitro가 Vite의 server.proxy보다 먼저 요청을 받으므로 Nitro의 route rule로 넘기며, 개발 서버에만 넣는다.
 const DEV_API_ORIGIN = 'https://api.dfragon.com'
-const DEV_API_PROXY_RULE = { '/api/**': { proxy: `${DEV_API_ORIGIN}/**` } }
+const DEV_API_PROXY_RULE = {
+  '/api/**': { proxy: `${DEV_API_ORIGIN}/**` },
+  '/closed/**': { proxy: 'https://dfragon.com/closed/**' }
+}
 
 // 개발 서버의 서버 렌더링은 Node에서 API를 부르므로 proxy와 같은 API를 주소로 준다.
 // 배포한 서버는 이 설정을 읽지 않아 DFRAGON_API_ORIGIN을 직접 받아야 한다.
@@ -81,6 +84,36 @@ function localSkillTab(directory: string | undefined): Plugin {
   }
 }
 
+function localJsonFile(name: string, url: string, filePath: string | undefined): Plugin {
+  return {
+    name,
+    // Nitro가 JSON 주소를 화면 요청으로 처리하기 전에 파일을 내준다.
+    enforce: 'pre',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        if (request.url?.split('?')[0] !== url) {
+          next()
+
+          return
+        }
+
+        const body = filePath ? await readFile(filePath).catch(() => null) : null
+
+        if (!body) {
+          response.statusCode = 404
+          response.end()
+
+          return
+        }
+
+        response.setHeader('Content-Type', 'application/json')
+        response.end(body)
+      })
+    }
+  }
+}
+
 const HASHED_ASSET_CACHE = 'public, max-age=31536000, immutable'
 
 // Cross-origin isolation이 있어야 OCR worker가 ONNX Runtime WASM을 thread로 돌린다. worker script도 같은 헤더가
@@ -94,6 +127,8 @@ const RESPONSE_HEADER_RULES = {
       'Cache-Control': 'no-cache'
     }
   },
+  '/account': { headers: { 'Cache-Control': 'no-store' } },
+  '/account/**': { headers: { 'Cache-Control': 'no-store' } },
   '/assets/**': { headers: { 'Cache-Control': HASHED_ASSET_CACHE } },
   // Nitro는 모르는 확장자를 text/plain으로 내는데, 그러면 edge nginx가 30MB 모델을 요청마다 gzip으로 압축한다.
   '/ocr/korean-rec.onnx': { headers: { 'Content-Type': 'application/octet-stream' } }
@@ -112,7 +147,6 @@ const AGGREGATE_PAGE_CACHE = pageCache(300)
 const PAGE_CACHE_RULES = {
   '/': AGGREGATE_PAGE_CACHE,
   '/find': CHARACTER_LIST_PAGE_CACHE,
-  '/stats': AGGREGATE_PAGE_CACHE,
   '/stats/**': AGGREGATE_PAGE_CACHE,
   '/clears': AGGREGATE_PAGE_CACHE,
   '/clears/**': AGGREGATE_PAGE_CACHE,
@@ -130,8 +164,20 @@ export default defineConfig(({ command }) => {
       ? { ...RESPONSE_HEADER_RULES, ...DEV_API_PROXY_RULE }
       : { ...RESPONSE_HEADER_RULES, ...PAGE_CACHE_RULES }
 
+  const professionsDirectory = process.env.DFRAGON_PROFESSIONS_DIR
+
   return {
     plugins: [
+      localJsonFile(
+        'local-professions',
+        '/professions/professions.v1.json',
+        professionsDirectory ? join(professionsDirectory, 'professions.v1.json') : undefined
+      ),
+      localJsonFile(
+        'local-dungeon-life-catalog',
+        '/closed/dungeon-life/catalog.v1.json',
+        process.env.DFRAGON_DUNGEON_LIFE_CATALOG
+      ),
       tailwindcss(),
       tanstackStart({
         srcDirectory: 'src',

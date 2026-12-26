@@ -1,14 +1,16 @@
 export { fameRankingQuery, useFameRanking } from './api/useFameRanking'
 export type { FameRankingPage } from './api/useFameRanking'
-export { itemStatsQuery, useItemStats, useItemStatsSnapshot } from './api/useItemStats'
-export { setStatsQuery, useSetStats, useSetStatsSnapshot } from './api/useSetStats'
 export {
-  skillStatsQuery,
-  skillStatsQueryKey,
-  skillStatsSnapshotQuery,
-  useSkillStats,
-  useSkillStatsSnapshot
-} from './api/useSkillStats'
+  useArchivedItemSnapshot,
+  useArchivedItemStats,
+  useArchivedSetSnapshot,
+  useArchivedSetStats,
+  useArchivedSkillSnapshot,
+  useArchivedSkillStats
+} from './api/useArchivedJobStats'
+export { useItemStats } from './api/useItemStats'
+export { useSetStats } from './api/useSetStats'
+export { skillStatsQueryKey, useSkillStats } from './api/useSkillStats'
 export {
   catalogOptionNamesOf,
   equipmentSetShortName,
@@ -17,8 +19,7 @@ export {
   oathSetShortName,
   SET_FAMILY_EQUIPMENT_SET_IDS
 } from './lib/set-names'
-export { fameBars, isAwakenedJob, jobFameChart, shareText } from './lib/stats-bars'
-export type { FameBar, JobFameChart } from './lib/stats-bars'
+export { isAwakenedJob, shareText } from './lib/stats-bars'
 export { clearContentStatsSchema, clearOverviewSchema, clearStatsSchema } from './model/clear-stats'
 export type {
   ClearAdventureSize,
@@ -50,13 +51,11 @@ export {
 } from './model/item-stats'
 export type { ItemCount, ItemStats } from './model/item-stats'
 export {
-  characterStatsSchema,
   DEFAULT_SET_SAMPLE,
   evolutionsQueryText,
   SCORE_SORTS
 } from './model/ranking-stats'
 export type {
-  CharacterStats,
   FameRanking,
   FameRankingFilter,
   FameRankingSetFilter,

@@ -1,5 +1,4 @@
 import type {
-  CharacterStatsSnapshot,
   EquipmentAdoptionDateQuery,
   FameRankingFilter,
   ItemAdoption,
@@ -21,7 +20,6 @@ export interface RankingStatsRepository {
     offset: number
   ): Promise<RankedStoredCharacter[]>
   countFameRanking(filter: FameRankingFilter): Promise<number>
-  readCharacterStatsSnapshot(): Promise<CharacterStatsSnapshot | null>
   readJobSkillAdoptionSnapshot(job: JobSkillAdoptionQuery): Promise<JobSkillAdoptionSnapshot | null>
   readSkillAdoptionDateSnapshot(
     query: SkillAdoptionDateQuery

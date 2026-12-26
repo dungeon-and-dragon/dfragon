@@ -1,34 +1,25 @@
-import { Button } from '@dfragon/ui'
-import type { LabCandidateExclusion } from '#ops-api/ops-schemas'
+import { Button, DataTable, useDataTable } from '@dfragon/ui'
 import { formatDateSecond } from '#ops-app/format'
 import { useIncludeLabCandidate, useLabCandidateExclusions } from '#ops-app/ops-queries'
 import { panelClasses } from './panel-classes'
 
-function ExclusionRow({
-  exclusion,
+function IncludeButton({
+  itemName,
   locked,
   onInclude
 }: {
-  exclusion: LabCandidateExclusion
+  itemName: string
   locked: boolean
   onInclude: (itemName: string) => void
 }): React.JSX.Element {
-  const { itemName, excludedAt } = exclusion
-
   function handleClick(): void {
     onInclude(itemName)
   }
 
   return (
-    <tr>
-      <td className="font-semibold">{itemName}</td>
-      <td className="num text-fg-muted">{formatDateSecond(excludedAt)}</td>
-      <td className="table-num">
-        <Button size="sm" disabled={locked} aria-label={`${itemName} 해제`} onClick={handleClick}>
-          해제
-        </Button>
-      </td>
-    </tr>
+    <Button size="sm" disabled={locked} aria-label={`${itemName} 해제`} onClick={handleClick}>
+      해제
+    </Button>
   )
 }
 
@@ -39,6 +30,38 @@ export function LabCandidateExclusionPanel(): React.JSX.Element {
   function handleInclude(itemName: string): void {
     include.mutate(itemName)
   }
+
+  const table = useDataTable({
+    data: exclusions.data?.exclusions ?? [],
+    getRowId: (exclusion) => exclusion.itemName,
+    columns: [
+      {
+        id: 'name',
+        header: <th scope="col">이름</th>,
+        cell: ({ itemName }) => <td className="font-semibold">{itemName}</td>
+      },
+      {
+        id: 'excludedAt',
+        header: <th scope="col">제외 시각</th>,
+        cell: ({ excludedAt }) => (
+          <td className="num text-fg-muted">{formatDateSecond(excludedAt)}</td>
+        )
+      },
+      {
+        id: 'include',
+        header: <th scope="col" className="table-num" />,
+        cell: ({ itemName }) => (
+          <td className="table-num">
+            <IncludeButton
+              itemName={itemName}
+              locked={include.isPending}
+              onInclude={handleInclude}
+            />
+          </td>
+        )
+      }
+    ]
+  })
 
   function body(): React.JSX.Element {
     if (exclusions.isError) {
@@ -63,27 +86,7 @@ export function LabCandidateExclusionPanel(): React.JSX.Element {
       return <p className="state">제외한 후보가 없습니다.</p>
     }
 
-    return (
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">이름</th>
-            <th scope="col">제외 시각</th>
-            <th scope="col" className="table-num" />
-          </tr>
-        </thead>
-        <tbody>
-          {exclusions.data.exclusions.map((exclusion) => (
-            <ExclusionRow
-              key={exclusion.itemName}
-              exclusion={exclusion}
-              locked={include.isPending}
-              onInclude={handleInclude}
-            />
-          ))}
-        </tbody>
-      </table>
-    )
+    return <DataTable table={table} />
   }
 
   return (

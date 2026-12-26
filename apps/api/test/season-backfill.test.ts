@@ -22,6 +22,12 @@ import {
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import type { TimelineSyncRequestRepository } from '../src/application/character-timeline/repository.js'
 import { memoryTimelineRequests, requestKey } from './timeline-request-fixtures.js'
+import {
+  ownedAdventureId,
+  ownedAdventureOptions,
+  ownedAdventurePath,
+  ownedFetch
+} from './owned-adventure-fixture.js'
 
 // 시즌 시작은 운영 DB seasons 표와 같은 값이고, 캐릭터와 타임라인은 합성이다.
 const at = (time: string) => new Date(`${time}+09:00`)
@@ -228,17 +234,19 @@ async function listen(
     search: { searchCharacters: unused },
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
     todayGrade: { fetchShopGrade: unused },
-    adventureGuild: {
-      readAdventureCharacters: unused,
-      hasAdventureTimelineSyncRequests: unused,
-      readGuild: unused,
-      readAdventureWeeklyClears: unused,
-      readAdventureEquipment: unused,
-      readAdventureTimeline: unused,
-      readAdventureSeasonDays: unused,
-      ...reader
-    },
-    timelineRequests: requests,
+    ...ownedAdventureOptions(
+      {
+        readAdventureCharacters: unused,
+        hasAdventureTimelineSyncRequests: unused,
+        readGuild: unused,
+        readAdventureWeeklyClears: unused,
+        readAdventureEquipment: unused,
+        readAdventureTimeline: unused,
+        readAdventureSeasonDays: unused,
+        ...reader
+      },
+      requests
+    ),
     writeAccessLog: () => undefined
   })
   await app.listen(0, '127.0.0.1')
@@ -266,7 +274,7 @@ function backfillRead(): AdventureSeasonBackfillRead {
 
 test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 요청을 한 번만 넣고, 요청 행이 없어지면 running이 false이다', async (t) => {
   const requests = memoryTimelineRequests()
-  const reads: [string, number][] = []
+  const reads: [bigint, number][] = []
   const { app, origin } = await listen(
     {
       readAdventureSeasonBackfill: async (adventureName, seasonId) => {
@@ -286,12 +294,12 @@ test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 
     requests.repository
   )
   t.after(() => app.close())
-  const path = `/adventures/${encodeURIComponent('합성 모험단')}/activity/seasons/10/backfill`
-  const activityPath = `/adventures/${encodeURIComponent('합성 모험단')}/activity`
+  const path = `${ownedAdventurePath}/activity/seasons/10/backfill`
+  const activityPath = `${ownedAdventurePath}/activity`
 
-  const first = await fetch(new URL(path, origin), { method: 'POST' })
-  const second = await fetch(new URL(path, origin), { method: 'POST' })
-  const activity = await fetch(new URL(activityPath, origin))
+  const first = await ownedFetch(new URL(path, origin), { method: 'POST' })
+  const second = await ownedFetch(new URL(path, origin), { method: 'POST' })
+  const activity = await ownedFetch(new URL(activityPath, origin))
 
   const expected = {
     id: 10,
@@ -305,8 +313,8 @@ test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 
   assert.deepEqual(await first.json(), expected)
   assert.deepEqual(await second.json(), expected)
   assert.deepEqual(reads, [
-    ['합성 모험단', 10],
-    ['합성 모험단', 10]
+    [ownedAdventureId, 10],
+    [ownedAdventureId, 10]
   ])
   assert.deepEqual(requests.inserted.map(requestKey), [
     'season-backfill/cain/season-backfill/10',
@@ -320,7 +328,7 @@ test('옛 시즌 받기 요청은 받기를 기다리지 않고 캐릭터마다 
   for (const requested of [character, other]) {
     requests.remove({ kind: 'season-backfill', ...requested, seasonId: 10 })
   }
-  const done = await fetch(new URL(activityPath, origin))
+  const done = await ownedFetch(new URL(activityPath, origin))
 
   assert.equal((await done.json()).seasons[0].backfill.running, false)
 })
@@ -339,9 +347,12 @@ test('받을 캐릭터가 없으면 running이 false이다', async (t) => {
   )
   t.after(() => app.close())
 
-  const response = await fetch(new URL('/adventures/a/activity/seasons/11/backfill', origin), {
-    method: 'POST'
-  })
+  const response = await ownedFetch(
+    new URL(`${ownedAdventurePath}/activity/seasons/11/backfill`, origin),
+    {
+      method: 'POST'
+    }
+  )
 
   assert.equal(response.status, 200)
   assert.deepEqual((await response.json()).backfill, { done: 3, total: 3, running: false })
@@ -366,8 +377,8 @@ test('시즌 받기는 잘못된 시즌 번호와 비활성 시즌을 repository
   t.after(() => app.close())
 
   for (const season of ['0', '1.5', 'abc', '5', '9', '12', '99', '10']) {
-    const response = await fetch(
-      new URL(`/adventures/a/activity/seasons/${season}/backfill`, origin),
+    const response = await ownedFetch(
+      new URL(`${ownedAdventurePath}/activity/seasons/${season}/backfill`, origin),
       { method: 'POST' }
     )
 

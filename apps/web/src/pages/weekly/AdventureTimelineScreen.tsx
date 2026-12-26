@@ -1,5 +1,5 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { Button } from '@dfragon/ui'
+import { Button, type TableColumn, TableScroll, useDataTable } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import {
   ADVENTURE_TIMELINE_KINDS,
@@ -59,6 +59,7 @@ function KindPicker({
         label="종류"
         items={KIND_ITEMS}
         value={kind ?? ALL_KINDS}
+        filterActive={kind !== undefined}
         onValueChange={changeKind}
       />
     </div>
@@ -160,54 +161,76 @@ function TimelineMore({ pages }: { pages: AdventureTimelinePages }): React.JSX.E
   )
 }
 
+const TIMELINE_COLUMNS: readonly TableColumn<AdventureTimelineItem>[] = [
+  {
+    id: 'time',
+    col: <col className="w-[112px]" />,
+    header: <th scope="col">일시</th>,
+    cell: (item) => (
+      <td className="text-fg-subtle tabular-nums">
+        <RelativeTime at={item.occurredAt} />
+      </td>
+    )
+  },
+  {
+    id: 'character',
+    col: <col className="w-[160px]" />,
+    header: <th scope="col">캐릭터</th>,
+    cell: (item) => (
+      <td className="truncate">
+        <Link
+          to="/c/$serverId/$characterId"
+          params={{ serverId: item.serverId, characterId: item.characterId }}
+          className="link font-semibold text-fg"
+        >
+          {item.characterName}
+        </Link>
+      </td>
+    )
+  },
+  {
+    id: 'kind',
+    col: <col className="w-[64px]" />,
+    header: <th scope="col">종류</th>,
+    cell: (item) => <KindCell item={item} />
+  },
+  {
+    id: 'target',
+    col: <col className="w-[160px]" />,
+    header: <th scope="col">대상</th>,
+    cell: (item) => <TargetCell item={item} />
+  },
+  {
+    id: 'detail',
+    header: <th scope="col">내용</th>,
+    cell: (item) => <DetailCell item={item} />
+  }
+]
+
 function TimelineTable({ pages }: { pages: AdventureTimelinePages }): React.JSX.Element {
+  const table = useDataTable({
+    data: pages.items,
+    getRowId: (item, index) => `${item.serverId}-${item.characterId}-${item.occurredAt}-${index}`,
+    columns: TIMELINE_COLUMNS
+  })
+
   if (pages.items.length === 0) {
     return <StateMessage kind="empty">기록이 없습니다.</StateMessage>
   }
 
   return (
     <>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="table table-fixed max-md:min-w-[720px]">
-          <colgroup>
-            <col className="w-[112px]" />
-            <col className="w-[160px]" />
-            <col className="w-[64px]" />
-            <col className="w-[160px]" />
-            <col />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">일시</th>
-              <th scope="col">캐릭터</th>
-              <th scope="col">종류</th>
-              <th scope="col">대상</th>
-              <th scope="col">내용</th>
-            </tr>
-          </thead>
+          {table.colgroup}
+          <thead>{table.header}</thead>
           <tbody>
-            {pages.items.map((item, index) => (
-              <tr key={`${item.serverId}-${item.characterId}-${item.occurredAt}-${index}`}>
-                <td className="text-fg-subtle tabular-nums">
-                  <RelativeTime at={item.occurredAt} />
-                </td>
-                <td className="truncate">
-                  <Link
-                    to="/c/$serverId/$characterId"
-                    params={{ serverId: item.serverId, characterId: item.characterId }}
-                    className="link font-semibold text-fg"
-                  >
-                    {item.characterName}
-                  </Link>
-                </td>
-                <KindCell item={item} />
-                <TargetCell item={item} />
-                <DetailCell item={item} />
-              </tr>
+            {table.rows.map((row) => (
+              <tr key={row.id}>{row.cells}</tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <TimelineMore pages={pages} />
     </>
   )
@@ -232,33 +255,38 @@ function TimelineBody({
   }
 }
 
-export function AdventureTimelineScreen({
-  adventureName,
-  search,
-  onSearchChange,
-  onAdventureOpen
-}: {
+type TimelineProps = {
   adventureName: string
   search: TimelineSearch
   onSearchChange: (search: TimelineSearch) => void
-  onAdventureOpen: (adventureName: string) => void
-}): React.JSX.Element {
+}
+
+export function AdventureTimelineContent({
+  adventureName,
+  search,
+  onSearchChange
+}: TimelineProps): React.JSX.Element {
+  return (
+    <>
+      <KindPicker kind={search.kind} onChange={onSearchChange} />
+      <section aria-label="타임라인" className="section min-w-0 text-sm">
+        <h2 className="section-title">타임라인</h2>
+        <TimelineBody adventureName={adventureName} kind={search.kind} />
+      </section>
+    </>
+  )
+}
+
+export function AdventureTimelineScreen(props: TimelineProps): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 
   return (
     <div className="flex flex-col" style={adventureTabsHeight(tabsHeight)}>
       <AdventureTabs
         ref={observeTabs}
-        adventureName={adventureName}
-        actions={
-          <AdventureTabsForm adventureName={adventureName} onAdventureOpen={onAdventureOpen} />
-        }
+        actions={<AdventureTabsForm adventureName={props.adventureName} />}
       />
-      <KindPicker kind={search.kind} onChange={onSearchChange} />
-      <section aria-label="타임라인" className="section min-w-0 text-sm">
-        <h2 className="section-title">타임라인</h2>
-        <TimelineBody adventureName={adventureName} kind={search.kind} />
-      </section>
+      <AdventureTimelineContent {...props} />
     </div>
   )
 }

@@ -8,11 +8,12 @@ import { API_BASE_URL } from '#shared/api/dfragon-api'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import type { EquipmentSearch } from '#pages/weekly/equipment-search'
 import { ADVENTURE_EQUIPMENT_URL } from './adventure.handlers'
 import { useAdventureEquipment } from './useAdventureEquipment'
 
-const INVALID_RESPONSE = '검색 응답을 확인하지 못했습니다. 다시 시도해 주세요.'
+const INVALID_RESPONSE = '응답을 확인하지 못했습니다. 다시 시도해 주세요.'
 
 let container: HTMLDivElement
 let root: Root
@@ -64,7 +65,9 @@ async function settle(
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <Harness adventureName={adventureName} search={search} />
+        <TestOwnedAdventure>
+          <Harness adventureName={adventureName} search={search} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -112,13 +115,11 @@ const equipment: AdventureEquipment = {
   selected: { serverId: 'cain', setItemId: 'set-a' }
 }
 
-it('모험단 이름을 encode해 한 경로 조각으로 담아 장비 보유 응답을 읽는다', async () => {
+it('소유 모험단 ID 경로로 장비 보유 응답을 읽는다', async () => {
   respond(equipment)
 
   await expect(settle('합성 모험단/1')).resolves.toEqual({ status: 'success', value: equipment })
-  expect(requested).toEqual([
-    `${API_BASE_URL}/adventures/${encodeURIComponent('합성 모험단/1')}/equipment`
-  ])
+  expect(requested).toEqual([`${API_BASE_URL}/account/adventures/31/equipment`])
 })
 
 it('서버와 세트를 query로 담아 요청한다', async () => {
@@ -126,7 +127,7 @@ it('서버와 세트를 query로 담아 요청한다', async () => {
 
   await settle('합성 모험단', { server: 'cain', set: 'set-a' })
   expect(requested).toEqual([
-    `${API_BASE_URL}/adventures/${encodeURIComponent('합성 모험단')}/equipment?server=cain&set=set-a`
+    `${API_BASE_URL}/account/adventures/31/equipment?server=cain&set=set-a`
   ])
 })
 
@@ -138,7 +139,9 @@ it('같은 모험단의 서버, 세트를 바꾸면 받는 동안 앞선 응답�
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <Harness adventureName="합성 모험단" search={{ server: 'cain', set: 'set-b' }} />
+        <TestOwnedAdventure>
+          <Harness adventureName="합성 모험단" search={{ server: 'cain', set: 'set-b' }} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -147,7 +150,9 @@ it('같은 모험단의 서버, 세트를 바꾸면 받는 동안 앞선 응답�
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <Harness adventureName="다른 모험단" search={{ server: 'cain', set: 'set-b' }} />
+        <TestOwnedAdventure>
+          <Harness adventureName="다른 모험단" search={{ server: 'cain', set: 'set-b' }} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )

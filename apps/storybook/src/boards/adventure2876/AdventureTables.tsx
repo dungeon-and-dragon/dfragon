@@ -1,0 +1,517 @@
+import {
+  Button,
+  Checkbox,
+  CheckIcon,
+  DataTable,
+  IconButton,
+  Switch,
+  type TableColumn,
+  useDataTable
+} from '@dfragon/ui'
+import { useState } from 'react'
+import { RANKING_JOBS } from '#entities/character'
+import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
+import {
+  CharacterCell,
+  CharacterMetric,
+  FAME_COLUMN,
+  NarrowStats,
+  SCORE_COLUMN,
+  ScoreValue
+} from '#widgets/character-table'
+import { growSprite } from '#widgets/ranking-filter'
+import {
+  type BoardMember,
+  type GuildConfig,
+  type GuildId,
+  WEEKLY_COLUMNS,
+  isClearedColumn
+} from './adventure2876.data'
+
+function EyeIcon({ visible }: { visible: boolean }): React.JSX.Element {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-icon-sm"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+      <circle cx="12" cy="12" r="2.75" />
+      {!visible && <path d="m3 3 18 18" />}
+    </svg>
+  )
+}
+
+function MemberPortrait({ row }: { row: BoardMember }): React.JSX.Element {
+  const job = RANKING_JOBS.find((option) => option.name === row.jobName)
+  const growName = row.jobGrowName?.replace('眞 ', '')
+  const grow = job?.grows.find(
+    (option) => option.name === growName && (!option.role || option.role === row.role)
+  )
+  const sprite = job !== undefined && grow !== undefined ? growSprite(job, grow) : undefined
+
+  if (sprite === undefined) {
+    return <span className="absolute inset-0 bg-inset" />
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute inset-0 bg-no-repeat"
+      style={{
+        backgroundImage: `url(${sprite.src})`,
+        backgroundSize: '839px auto',
+        backgroundPosition: `-${sprite.x + 30}px -${sprite.y + 1}px`
+      }}
+    />
+  )
+}
+
+function ClearCellMark({ cleared }: { cleared: boolean }): React.JSX.Element {
+  if (cleared) {
+    return <CheckIcon className="inline-block size-icon-sm align-middle text-fg-success" />
+  }
+
+  return <span aria-hidden="true" className="adv2876-clear-unchecked" />
+}
+
+function MobileWeeklyCluster({ row }: { row: BoardMember }): React.JSX.Element {
+  if (!row.weekly) {
+    return <span className="badge bg-inset text-fg-subtle">제외</span>
+  }
+
+  return (
+    <span className="adv2876-mobile-clears" aria-label="주간 클리어 현황">
+      {WEEKLY_COLUMNS.map((column) => {
+        const cleared = isClearedColumn(row, column)
+
+        return (
+          <span
+            key={`${column.clear.kind}/${column.clear.name}`}
+            title={`${column.label} ${cleared ? '완료' : '미완료'}`}
+            className={`adv2876-clear-dot ${cleared ? 'adv2876-clear-dot-done' : 'adv2876-clear-dot-todo'}`}
+          />
+        )
+      })}
+    </span>
+  )
+}
+
+function GuildChip({ guild }: { guild: GuildConfig }): React.JSX.Element {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1">
+      <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+      <span className="truncate">{guild.name}</span>
+    </span>
+  )
+}
+
+function MemberCharacterCell({
+  row,
+  guild
+}: {
+  row: BoardMember
+  guild?: GuildConfig
+}): React.JSX.Element {
+  return (
+    <td className="py-0">
+      <CharacterCell
+        character={row}
+        stackOnCompact
+        portrait={<MemberPortrait row={row} />}
+        narrowStats={
+          <>
+            <NarrowStats fame={row.fame} score={row.score} />
+            {guild !== undefined && (
+              <>
+                <span aria-hidden="true" className="h-[10px] w-px bg-line-strong" />
+                <span className="inline-flex min-w-0 items-center gap-1 text-fg-muted">
+                  <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+                  <span className="truncate">{guild.name}</span>
+                </span>
+              </>
+            )}
+          </>
+        }
+      />
+    </td>
+  )
+}
+
+function MemberVisibility({
+  row,
+  onToggleVisibility
+}: {
+  row: BoardMember
+  onToggleVisibility?: (characterId: string) => void
+}): React.JSX.Element {
+  function handleVisibility(): void {
+    onToggleVisibility?.(row.characterId)
+  }
+
+  return (
+    <>
+      <span className="@max-[980px]/adventure:hidden">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={`${row.characterName} ${row.visible ? '숨기기' : '공개하기'}`}
+          aria-pressed={!row.visible}
+          onClick={handleVisibility}
+        >
+          <EyeIcon visible={row.visible} />
+          {row.visible ? '공개' : '숨김'}
+        </Button>
+      </span>
+      <span className="@min-[980px]/adventure:hidden">
+        <IconButton
+          size="sm"
+          type="button"
+          aria-label={`${row.characterName} ${row.visible ? '숨기기' : '공개하기'}`}
+          pressed={!row.visible}
+          icon={<EyeIcon visible={row.visible} />}
+          onClick={handleVisibility}
+        />
+      </span>
+    </>
+  )
+}
+
+const MEMBER_CHARACTER_COLUMN: TableColumn<BoardMember> = {
+  id: 'character',
+  header: <th scope="col">캐릭터</th>,
+  cell: (row) => <MemberCharacterCell row={row} />
+}
+
+const MEMBER_FAME_COLUMN: TableColumn<BoardMember> = {
+  id: 'fame',
+  col: <col className={`${FAME_COLUMN} @max-[980px]/adventure:hidden`} />,
+  header: (
+    <th scope="col" className="table-num @max-[980px]/adventure:hidden">
+      명성
+    </th>
+  ),
+  cell: (row) => (
+    <td className="table-num @max-[980px]/adventure:hidden">
+      <CharacterMetric kind="fame" value={row.fame} />
+    </td>
+  )
+}
+
+const MEMBER_SCORE_COLUMN: TableColumn<BoardMember> = {
+  id: 'score',
+  col: <col className={`${SCORE_COLUMN} @max-[980px]/adventure:hidden`} />,
+  header: (
+    <th scope="col" className="table-num @max-[980px]/adventure:hidden">
+      점수
+    </th>
+  ),
+  cell: (row) => (
+    <td className="table-num @max-[980px]/adventure:hidden">
+      <ScoreValue score={row.score} />
+    </td>
+  )
+}
+
+const WEEKLY_CLEAR_COLUMNS: readonly TableColumn<BoardMember>[] = WEEKLY_COLUMNS.map((column) => {
+  const id = `${column.clear.kind}/${column.clear.name}`
+
+  return {
+    id,
+    col: <col className="w-[76px] @max-[980px]/adventure:hidden" />,
+    header: (
+      <th scope="col" className="text-center @max-[980px]/adventure:hidden">
+        {column.label}
+      </th>
+    ),
+    cell: (row) => (
+      <td className="text-center @max-[980px]/adventure:hidden">
+        {row.weekly ? (
+          <ClearCellMark cleared={isClearedColumn(row, column)} />
+        ) : (
+          <span className="text-xs text-fg-subtle">제외</span>
+        )}
+      </td>
+    )
+  }
+})
+
+const VISIBILITY_COLUMN = {
+  id: 'visibility',
+  col: <col className="w-[88px] @max-[980px]/adventure:w-[52px]" />,
+  header: (
+    <th scope="col" className="text-center">
+      공개
+    </th>
+  )
+}
+
+function sortableFameColumn(
+  direction: SortDirection,
+  toggleFame: () => void
+): TableColumn<BoardMember> {
+  const missingFame = direction === 'descending' ? -1 : Infinity
+
+  return {
+    ...MEMBER_FAME_COLUMN,
+    header: (
+      <SortableHeading
+        label="명성"
+        direction={direction}
+        sorted
+        onSort={toggleFame}
+        className="table-num @max-[980px]/adventure:hidden"
+      />
+    ),
+    compare: (left, right) => {
+      const leftFame = left.fame ?? missingFame
+      const rightFame = right.fame ?? missingFame
+
+      if (leftFame === rightFame) {
+        return 0
+      }
+
+      return leftFame - rightFame
+    }
+  }
+}
+
+export function OwnerWeeklyTable({
+  rows,
+  guildsById,
+  showGuild = false,
+  canManageVisibility = true,
+  onToggleVisibility
+}: {
+  rows: readonly BoardMember[]
+  guildsById: ReadonlyMap<GuildId, GuildConfig>
+  showGuild?: boolean
+  canManageVisibility?: boolean
+  onToggleVisibility?: (characterId: string) => void
+}): React.JSX.Element {
+  const [direction, setDirection] = useState<SortDirection>('descending')
+
+  function toggleFame(): void {
+    setDirection((current) => (current === 'descending' ? 'ascending' : 'descending'))
+  }
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.characterId,
+    sort: { id: 'fame', desc: direction === 'descending' },
+    columns: [
+      {
+        ...MEMBER_CHARACTER_COLUMN,
+        cell: (row) => (
+          <MemberCharacterCell
+            row={row}
+            guild={showGuild ? guildsById.get(row.guildId) : undefined}
+          />
+        )
+      },
+      showGuild && {
+        id: 'guild',
+        col: <col className="w-[124px] @max-[980px]/adventure:hidden" />,
+        header: (
+          <th scope="col" className="@max-[980px]/adventure:hidden">
+            모험단
+          </th>
+        ),
+        cell: (row) => {
+          const guild = guildsById.get(row.guildId)
+
+          return (
+            <td className="text-fg-muted @max-[980px]/adventure:hidden">
+              {guild !== undefined ? <GuildChip guild={guild} /> : row.adventureName}
+            </td>
+          )
+        }
+      },
+      sortableFameColumn(direction, toggleFame),
+      MEMBER_SCORE_COLUMN,
+      ...WEEKLY_CLEAR_COLUMNS,
+      {
+        id: 'weekly',
+        col: <col className="w-[64px] @min-[980px]/adventure:hidden" />,
+        header: (
+          <th scope="col" className="text-center @min-[980px]/adventure:hidden">
+            숙제
+          </th>
+        ),
+        cell: (row) => (
+          <td className="text-center @min-[980px]/adventure:hidden">
+            <MobileWeeklyCluster row={row} />
+          </td>
+        )
+      },
+      canManageVisibility && {
+        ...VISIBILITY_COLUMN,
+        cell: (row) => (
+          <td className="text-center">
+            <div className="inline-flex items-center justify-center">
+              <MemberVisibility row={row} onToggleVisibility={onToggleVisibility} />
+            </div>
+          </td>
+        )
+      }
+    ]
+  })
+
+  return (
+    <table className="table table-fixed">
+      {table.colgroup}
+      <thead>{table.header}</thead>
+      <tbody>
+        {table.rows.map(({ id, original, cells }) => (
+          <tr
+            key={id}
+            className={canManageVisibility && !original.visible ? 'adv2876-row-hidden' : undefined}
+          >
+            {cells}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+export function SettingsMemberTable({
+  rows,
+  selected,
+  onSelect,
+  onSelectAll,
+  onToggleWeekly,
+  onToggleVisibility
+}: {
+  rows: readonly BoardMember[]
+  selected: readonly string[]
+  onSelect: (characterId: string) => void
+  onSelectAll: (checked: boolean) => void
+  onToggleWeekly: (characterId: string) => void
+  onToggleVisibility: (characterId: string) => void
+}): React.JSX.Element {
+  const allSelected = rows.length > 0 && rows.every((row) => selected.includes(row.characterId))
+
+  function handleSelectAll(next: boolean): void {
+    onSelectAll(next)
+  }
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.characterId,
+    columns: [
+      {
+        id: 'selected',
+        col: <col className="w-[44px] @max-[980px]/adventure:w-[40px]" />,
+        header: (
+          <th scope="col">
+            <Checkbox
+              aria-label="전체 선택"
+              checked={allSelected}
+              onCheckedChange={handleSelectAll}
+            />
+          </th>
+        ),
+        cell: (row) => {
+          function handleSelect(): void {
+            onSelect(row.characterId)
+          }
+
+          return (
+            <td>
+              <Checkbox
+                aria-label={`${row.characterName} 선택`}
+                checked={selected.includes(row.characterId)}
+                onCheckedChange={handleSelect}
+              />
+            </td>
+          )
+        }
+      },
+      MEMBER_CHARACTER_COLUMN,
+      MEMBER_FAME_COLUMN,
+      MEMBER_SCORE_COLUMN,
+      {
+        id: 'weekly',
+        col: <col className="w-[96px] @max-[980px]/adventure:w-[56px]" />,
+        header: (
+          <th scope="col" className="text-center">
+            숙제
+          </th>
+        ),
+        cell: (row) => {
+          function handleWeekly(): void {
+            onToggleWeekly(row.characterId)
+          }
+
+          return (
+            <td className="text-center">
+              <div className="inline-flex items-center justify-center gap-2">
+                <Switch
+                  checked={row.weekly}
+                  aria-label={`${row.characterName} 숙제 ${row.weekly ? '제외' : '포함'}`}
+                  onCheckedChange={handleWeekly}
+                />
+                <span className="w-[24px] text-left text-xs text-fg-muted @max-[980px]/adventure:hidden">
+                  {row.weekly ? '포함' : '제외'}
+                </span>
+              </div>
+            </td>
+          )
+        }
+      },
+      {
+        ...VISIBILITY_COLUMN,
+        cell: (row) => (
+          <td className="text-center">
+            <MemberVisibility row={row} onToggleVisibility={onToggleVisibility} />
+          </td>
+        )
+      }
+    ]
+  })
+
+  return (
+    <table className="table table-fixed">
+      {table.colgroup}
+      <thead>{table.header}</thead>
+      <tbody>
+        {table.rows.map(({ id, original, cells }) => (
+          <tr
+            key={id}
+            aria-selected={selected.includes(original.characterId) ? 'true' : undefined}
+            className={!original.visible ? 'adv2876-row-hidden' : undefined}
+          >
+            {cells}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+export function PublicMemberTable({ rows }: { rows: readonly BoardMember[] }): React.JSX.Element {
+  const [direction, setDirection] = useState<SortDirection>('descending')
+
+  function toggleFame(): void {
+    setDirection((current) => (current === 'descending' ? 'ascending' : 'descending'))
+  }
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.characterId,
+    sort: { id: 'fame', desc: direction === 'descending' },
+    columns: [
+      MEMBER_CHARACTER_COLUMN,
+      sortableFameColumn(direction, toggleFame),
+      MEMBER_SCORE_COLUMN
+    ]
+  })
+
+  return <DataTable table={table} fixed />
+}

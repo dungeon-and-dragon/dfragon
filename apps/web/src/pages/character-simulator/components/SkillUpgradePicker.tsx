@@ -110,7 +110,7 @@ export function SkillUpgradeLists({
         }
 
         return (
-          <section key={kind} aria-label={label} className="border-t border-line">
+          <section key={kind} aria-label={label} className="mt-4">
             <div className="section-title justify-between bg-surface">
               <h2>{label}</h2>
               <UpgradeCount upgrades={picker.upgrades} kind={kind} />

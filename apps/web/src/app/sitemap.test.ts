@@ -29,15 +29,17 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
   const router = getRouter()
   const urls = sitemapUrls()
 
-  expect(urls.length).toBeGreaterThan(0)
+  expect(urls).toContain(`${SITE_ORIGIN}/search`)
+  expect(urls).toContain(`${SITE_ORIGIN}/soul-prices`)
 
   for (const url of urls) {
     expect(url.startsWith(SITE_ORIGIN)).toBe(true)
 
     const pathname = url.slice(SITE_ORIGIN.length)
-    const [matchedRoutes, , foundRoute] = router.getMatchedRoutes(pathname)
+    const [matchedRoutes, params, foundRoute] = router.getMatchedRoutes(pathname)
     const head = matchedRoutes.at(-1)?.options.head as ((context: object) => Head) | undefined
-    const { links = [], meta = [] } = head?.({ params: {}, loaderData: undefined }) ?? {}
+    const context = { params, loaderData: undefined, match: { search: {} } }
+    const { links = [], meta = [] } = head?.(context) ?? {}
 
     expect(foundRoute, url).toBeDefined()
     expect(links, url).toContainEqual({ rel: 'canonical', href: url })
@@ -67,15 +69,16 @@ it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () =
   expect(linked.toSorted()).toEqual(sitemapUrls().toSorted())
 })
 
-it('클리어 아카이브와 링크로만 여는 통계 화면은 공개 주소 목록에서 빼고 noindex로 유지한다', () => {
+it('아카이브 목록과 각 기록 화면은 공개 주소 목록에서 빼고 noindex로 유지한다', () => {
   const router = getRouter()
   const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8')
   const urls = sitemapUrls()
 
   expect(urls.some((url) => url.startsWith(`${SITE_ORIGIN}/clears`))).toBe(false)
-  expect(urls).toContain(`${SITE_ORIGIN}/stats`)
+  expect(urls).not.toContain(`${SITE_ORIGIN}/stats`)
 
   for (const path of [
+    '/archive',
     '/clears',
     '/clears/michaela',
     '/clears/closed/nightmare',
@@ -87,10 +90,20 @@ it('클리어 아카이브와 링크로만 여는 통계 화면은 공개 주소
 
     const [matches, params, found] = router.getMatchedRoutes(path)
     const head = matches.at(-1)?.options.head as ((context: object) => Head) | undefined
-    const metadata = head?.({ params, loaderData: undefined })
+    const metadata = head?.({ params, match: { search: {} }, loaderData: undefined })
 
     expect(found, path).toBeDefined()
     expect(metadata?.meta, path).toContainEqual({ name: 'robots', content: 'noindex' })
     expect(metadata?.links, path).toEqual([])
   }
+})
+
+it('홈은 sitemap에 싣고 빈 블로그 목록, 취소한 글, 예시 글과 소식 분류 주소는 뺀다', () => {
+  const urls = sitemapUrls()
+
+  expect(urls).toContain(`${SITE_ORIGIN}/`)
+  expect(urls).not.toContain(`${SITE_ORIGIN}/blog`)
+  expect(urls).not.toContain(`${SITE_ORIGIN}/blog/professions-leveling`)
+  expect(urls.some((url) => url.includes('/blog/example-'))).toBe(false)
+  expect(urls.some((url) => new URL(url).search !== '')).toBe(false)
 })

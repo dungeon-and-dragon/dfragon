@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
+import { Button } from './button'
+import { TextField, TextFieldInput } from './text-field'
 import { ChevronDownIcon } from './icons'
 import { Select } from './select'
 
-const SIZES = ['2xs', 'xs', 'sm', 'md'] as const
+const SIZES = ['2xs', 'xs', 'sm', 'md', 'lg'] as const
 const SERVERS = [
   { value: 'cain', label: '카인' },
   { value: 'diregie', label: '디레지에' },
@@ -15,26 +17,38 @@ const SERVERS = [
   { value: 'bakal', label: '바칼' }
 ]
 
+const ALL_SERVERS = { value: 'all', label: '전체 서버' }
+const SERVER_FILTERS = [ALL_SERVERS, ...SERVERS]
+
 type ServerSelectProps = {
   size?: (typeof SIZES)[number]
   columns?: number
   defaultOpen?: boolean
   disabled?: boolean
+  filter?: boolean
 }
 
-function ServerSelect({ size, columns, defaultOpen, disabled }: ServerSelectProps) {
+function ServerSelect({ size, columns, defaultOpen, disabled, filter }: ServerSelectProps) {
+  const [value, setValue] = useState<string | null>(filter ? ALL_SERVERS.value : 'siroco')
+  const items = filter ? SERVER_FILTERS : SERVERS
+
   return (
     <Select.Root
-      defaultValue="siroco"
-      items={SERVERS}
+      value={value}
+      onValueChange={setValue}
+      items={items}
       defaultOpen={defaultOpen}
       disabled={disabled}
     >
-      <Select.Trigger size={size} aria-label="서버">
+      <Select.Trigger
+        size={size}
+        aria-label="서버"
+        data-filter-active={value !== ALL_SERVERS.value}
+      >
         <Select.Value />
       </Select.Trigger>
       <Select.Popup aria-label="서버" columns={columns}>
-        {SERVERS.map((server) => (
+        {items.map((server) => (
           <Select.Item key={server.value} value={server.value}>
             <Select.ItemText>{server.label}</Select.ItemText>
           </Select.Item>
@@ -74,8 +88,29 @@ export const Sizes: Story = {
 export const States: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-3">
+      <ServerSelect filter />
       <ServerSelect />
       <ServerSelect disabled />
+    </div>
+  )
+}
+
+export const ControlRows: Story = {
+  name: '컨트롤 높이',
+  parameters: { publicWebTheme: true },
+  render: () => (
+    <div className="grid gap-4">
+      {(['sm', 'md', 'lg'] as const).map((size) => (
+        <div key={size} className="flex flex-wrap items-center gap-2">
+          <ServerSelect size={size} filter />
+          <TextField size={size}>
+            <TextFieldInput aria-label="캐릭터 이름" defaultValue="캐릭터1" />
+          </TextField>
+          <Button size={size} variant="primary">
+            확인
+          </Button>
+        </div>
+      ))}
     </div>
   )
 }
@@ -231,7 +266,7 @@ function MultipleSelect({ defaultValue }: { defaultValue: string[] }) {
 
   return (
     <Select.Root multiple value={value} onValueChange={setValue} items={ITEMS}>
-      <Select.Trigger size="sm" aria-label="아이템 여러 개">
+      <Select.Trigger size="sm" aria-label="아이템 여러 개" data-filter-active={value.length > 0}>
         {value.length > 0 && (
           <span className="flex items-center gap-1">
             {value.map((itemId) => (

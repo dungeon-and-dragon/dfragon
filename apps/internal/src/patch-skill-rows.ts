@@ -35,27 +35,27 @@ export function changeTenthsOf({
   return Math.round(after * 10) - Math.round(before * 10)
 }
 
-// 증감이 같은 행은 웹 표처럼 습득 레벨이 높은 스킬을 먼저 두고, 습득 레벨도 같으면 운영 app이 준 이름 순을 지킨다.
 export function patchSkillRowsOf(
   skills: readonly PatchSkill[],
   arts: ReadonlyMap<string, SkillArt>
 ): readonly PatchSkillRow[] {
-  const rows = skills.map((skill) => {
+  return skills.map((skill) => {
     const art = arts.get(skill.name) ?? null
 
     return { ...skill, art }
   })
+}
 
-  return rows.toSorted((left, right) => {
-    const changeOrder = changeTenthsOf(right) - changeTenthsOf(left)
+// 증감이 같은 행은 웹 표처럼 습득 레벨이 높은 스킬을 먼저 두고, 습득 레벨도 같으면 운영 app이 준 이름 순을 지킨다.
+export function comparePatchSkillChanges(left: PatchSkillRow, right: PatchSkillRow): number {
+  const changeOrder = changeTenthsOf(left) - changeTenthsOf(right)
 
-    if (changeOrder !== 0) {
-      return changeOrder
-    }
+  if (changeOrder !== 0) {
+    return changeOrder
+  }
 
-    const rightLevel = right.art?.requiredLevel ?? 0
-    const leftLevel = left.art?.requiredLevel ?? 0
+  const leftLevel = left.art?.requiredLevel ?? 0
+  const rightLevel = right.art?.requiredLevel ?? 0
 
-    return rightLevel - leftLevel
-  })
+  return leftLevel - rightLevel
 }

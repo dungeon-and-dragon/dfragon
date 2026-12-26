@@ -40,6 +40,7 @@ async function startOpsApp(
     jobs: unusedStore as never,
     readQueueCounts: unused,
     collection: unusedStore as never,
+    professionRecipes: { read: unused, save: unused },
     contentClearSettings,
     labItems: unusedStore as never,
     labCurrencies: unusedStore as never,

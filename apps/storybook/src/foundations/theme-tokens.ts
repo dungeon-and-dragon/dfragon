@@ -75,10 +75,17 @@ function withoutComments(text: string): string {
 }
 
 // @media 안의 :root처럼 이미 있는 토큰을 덮는 블록은 새 토큰이 아니므로 맨 바깥의 :root와 @theme만 읽는다.
-export function readThemeTokens(source: string): ThemeToken[] {
+export function readThemeTokens(
+  source: string,
+  scope: 'common' | 'public-web' = 'common'
+): ThemeToken[] {
   const tokens: ThemeToken[] = []
   const blocks = topLevelBlocks(source).filter(({ selector }) => {
-    const isTokenBlock = TOKEN_BLOCK_PATTERN.test(withoutComments(selector))
+    const rule = withoutComments(selector)
+    const isTokenBlock =
+      scope === 'common'
+        ? TOKEN_BLOCK_PATTERN.test(rule)
+        : rule === ":root[data-theme='public-web']"
 
     return isTokenBlock
   })

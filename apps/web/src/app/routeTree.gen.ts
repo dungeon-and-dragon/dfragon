@@ -10,25 +10,34 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ArchiveRouteImport } from './routes/archive'
+import { Route as DungeonLifeRouteImport } from './routes/dungeon-life'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FindRouteImport } from './routes/find'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
 import { Route as MyRouteImport } from './routes/my'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProfessionsRouteImport } from './routes/professions'
 import { Route as RankingsRouteImport } from './routes/rankings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SimulatorRouteImport } from './routes/simulator'
+import { Route as SoulPricesRouteImport } from './routes/soul-prices'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AccountIndexRouteImport } from './routes/account.index'
+import { Route as AccountAdventureVerificationRouteImport } from './routes/account.adventure-verification'
+import { Route as AccountConsentRouteImport } from './routes/account.consent'
 import { Route as AdventuresIndexRouteImport } from './routes/adventures.index'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as ClearsIndexRouteImport } from './routes/clears.index'
 import { Route as ClearsContentRouteImport } from './routes/clears.$content'
 import { Route as GuildsGuildIdRouteImport } from './routes/guilds.$guildId'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
+import { Route as LabActivityRouteImport } from './routes/lab.activity'
 import { Route as LabAuctionOrbsRouteImport } from './routes/lab.auction-orbs'
 import { Route as LabEnchantsRouteImport } from './routes/lab.enchants'
 import { Route as LabEpicSoulsRouteImport } from './routes/lab.epic-souls'
 import { Route as LabMultisearchRouteImport } from './routes/lab.multisearch'
-import { Route as StatsIndexRouteImport } from './routes/stats.index'
 import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
@@ -38,14 +47,28 @@ import { Route as StatsWeaponsRouteImport } from './routes/stats.weapons'
 import { Route as AdventuresAdventureNameIndexRouteImport } from './routes/adventures.$adventureName.index'
 import { Route as AdventuresAdventureNameEquipmentRouteImport } from './routes/adventures.$adventureName.equipment'
 import { Route as AdventuresAdventureNameTimelineRouteImport } from './routes/adventures.$adventureName.timeline'
+import { Route as AdventuresOwnedAdventureIdRouteImport } from './routes/adventures.owned.$adventureId'
 import { Route as CServerIdCharacterIdRouteImport } from './routes/c.$serverId.$characterId'
 import { Route as ClearsClosedNightmareRouteImport } from './routes/clears.closed.nightmare'
-import { Route as CServerIdCharacterIdSimulatorRouteImport } from './routes/c.$serverId.$characterId_.simulator'
+import { Route as AdventuresOwnedAdventureIdIndexRouteImport } from './routes/adventures.owned.$adventureId.index'
+import { Route as AdventuresOwnedAdventureIdEquipmentRouteImport } from './routes/adventures.owned.$adventureId.equipment'
+import { Route as AdventuresOwnedAdventureIdTimelineRouteImport } from './routes/adventures.owned.$adventureId.timeline'
+import { Route as CServerIdCharacterIdSimulatorRouteImport } from './routes/c.$serverId.$characterId.simulator'
 import { Route as CServerIdCharacterIdSkillRatesRouteImport } from './routes/c.$serverId.$characterId_.skill-rates'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArchiveRoute = ArchiveRouteImport.update({
+  id: '/archive',
+  path: '/archive',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DungeonLifeRoute = DungeonLifeRouteImport.update({
+  id: '/dungeon-life',
+  path: '/dungeon-life',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FavoritesRoute = FavoritesRouteImport.update({
@@ -73,6 +96,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfessionsRoute = ProfessionsRouteImport.update({
+  id: '/professions',
+  path: '/professions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RankingsRoute = RankingsRouteImport.update({
   id: '/rankings',
   path: '/rankings',
@@ -88,14 +116,45 @@ const SimulatorRoute = SimulatorRouteImport.update({
   path: '/simulator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SoulPricesRoute = SoulPricesRouteImport.update({
+  id: '/soul-prices',
+  path: '/soul-prices',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountIndexRoute = AccountIndexRouteImport.update({
+  id: '/account/',
+  path: '/account/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountAdventureVerificationRoute =
+  AccountAdventureVerificationRouteImport.update({
+    id: '/account/adventure-verification',
+    path: '/account/adventure-verification',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountConsentRoute = AccountConsentRouteImport.update({
+  id: '/account/consent',
+  path: '/account/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdventuresIndexRoute = AdventuresIndexRouteImport.update({
   id: '/adventures/',
   path: '/adventures/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClearsIndexRoute = ClearsIndexRouteImport.update({
@@ -118,6 +177,11 @@ const LabIndexRoute = LabIndexRouteImport.update({
   path: '/lab/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LabActivityRoute = LabActivityRouteImport.update({
+  id: '/lab/activity',
+  path: '/lab/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LabAuctionOrbsRoute = LabAuctionOrbsRouteImport.update({
   id: '/lab/auction-orbs',
   path: '/lab/auction-orbs',
@@ -136,11 +200,6 @@ const LabEpicSoulsRoute = LabEpicSoulsRouteImport.update({
 const LabMultisearchRoute = LabMultisearchRouteImport.update({
   id: '/lab/multisearch',
   path: '/lab/multisearch',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StatsIndexRoute = StatsIndexRouteImport.update({
-  id: '/stats/',
-  path: '/stats/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatsCombosRoute = StatsCombosRouteImport.update({
@@ -191,6 +250,12 @@ const AdventuresAdventureNameTimelineRoute =
     path: '/adventures/$adventureName/timeline',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdventuresOwnedAdventureIdRoute =
+  AdventuresOwnedAdventureIdRouteImport.update({
+    id: '/adventures/owned/$adventureId',
+    path: '/adventures/owned/$adventureId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CServerIdCharacterIdRoute = CServerIdCharacterIdRouteImport.update({
   id: '/c/$serverId/$characterId',
   path: '/c/$serverId/$characterId',
@@ -201,11 +266,29 @@ const ClearsClosedNightmareRoute = ClearsClosedNightmareRouteImport.update({
   path: '/clears/closed/nightmare',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdventuresOwnedAdventureIdIndexRoute =
+  AdventuresOwnedAdventureIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AdventuresOwnedAdventureIdRoute,
+  } as any)
+const AdventuresOwnedAdventureIdEquipmentRoute =
+  AdventuresOwnedAdventureIdEquipmentRouteImport.update({
+    id: '/equipment',
+    path: '/equipment',
+    getParentRoute: () => AdventuresOwnedAdventureIdRoute,
+  } as any)
+const AdventuresOwnedAdventureIdTimelineRoute =
+  AdventuresOwnedAdventureIdTimelineRouteImport.update({
+    id: '/timeline',
+    path: '/timeline',
+    getParentRoute: () => AdventuresOwnedAdventureIdRoute,
+  } as any)
 const CServerIdCharacterIdSimulatorRoute =
   CServerIdCharacterIdSimulatorRouteImport.update({
-    id: '/c/$serverId/$characterId_/simulator',
-    path: '/c/$serverId/$characterId/simulator',
-    getParentRoute: () => rootRouteImport,
+    id: '/simulator',
+    path: '/simulator',
+    getParentRoute: () => CServerIdCharacterIdRoute,
   } as any)
 const CServerIdCharacterIdSkillRatesRoute =
   CServerIdCharacterIdSkillRatesRouteImport.update({
@@ -216,17 +299,25 @@ const CServerIdCharacterIdSkillRatesRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/archive': typeof ArchiveRoute
+  '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
+  '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/account/adventure-verification': typeof AccountAdventureVerificationRoute
+  '/account/consent': typeof AccountConsentRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
+  '/lab/activity': typeof LabActivityRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
@@ -237,31 +328,44 @@ export interface FileRoutesByFullPath {
   '/stats/skills': typeof StatsSkillsRoute
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
+  '/account/': typeof AccountIndexRoute
   '/adventures/': typeof AdventuresIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
-  '/stats/': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
-  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
+  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
+  '/adventures/owned/$adventureId/equipment': typeof AdventuresOwnedAdventureIdEquipmentRoute
+  '/adventures/owned/$adventureId/timeline': typeof AdventuresOwnedAdventureIdTimelineRoute
   '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
   '/c/$serverId/$characterId/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
+  '/adventures/owned/$adventureId/': typeof AdventuresOwnedAdventureIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/archive': typeof ArchiveRoute
+  '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
+  '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/account/adventure-verification': typeof AccountAdventureVerificationRoute
+  '/account/consent': typeof AccountConsentRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
+  '/lab/activity': typeof LabActivityRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
@@ -272,32 +376,44 @@ export interface FileRoutesByTo {
   '/stats/skills': typeof StatsSkillsRoute
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
+  '/account': typeof AccountIndexRoute
   '/adventures': typeof AdventuresIndexRoute
+  '/blog': typeof BlogIndexRoute
   '/clears': typeof ClearsIndexRoute
   '/lab': typeof LabIndexRoute
-  '/stats': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
-  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName': typeof AdventuresAdventureNameIndexRoute
+  '/adventures/owned/$adventureId/equipment': typeof AdventuresOwnedAdventureIdEquipmentRoute
+  '/adventures/owned/$adventureId/timeline': typeof AdventuresOwnedAdventureIdTimelineRoute
   '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
   '/c/$serverId/$characterId/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
+  '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/archive': typeof ArchiveRoute
+  '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
+  '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
+  '/account/adventure-verification': typeof AccountAdventureVerificationRoute
+  '/account/consent': typeof AccountConsentRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
+  '/lab/activity': typeof LabActivityRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
@@ -308,33 +424,46 @@ export interface FileRoutesById {
   '/stats/skills': typeof StatsSkillsRoute
   '/stats/skills-before-after': typeof StatsSkillsBeforeAfterRoute
   '/stats/weapons': typeof StatsWeaponsRoute
+  '/account/': typeof AccountIndexRoute
   '/adventures/': typeof AdventuresIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
-  '/stats/': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
-  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
+  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
-  '/c/$serverId/$characterId_/simulator': typeof CServerIdCharacterIdSimulatorRoute
+  '/adventures/owned/$adventureId/equipment': typeof AdventuresOwnedAdventureIdEquipmentRoute
+  '/adventures/owned/$adventureId/timeline': typeof AdventuresOwnedAdventureIdTimelineRoute
+  '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
   '/c/$serverId/$characterId_/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
+  '/adventures/owned/$adventureId/': typeof AdventuresOwnedAdventureIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/archive'
+    | '/dungeon-life'
     | '/favorites'
     | '/find'
     | '/multisearch'
     | '/my'
     | '/privacy'
+    | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/soul-prices'
     | '/terms'
+    | '/account/adventure-verification'
+    | '/account/consent'
+    | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
+    | '/lab/activity'
     | '/lab/auction-orbs'
     | '/lab/enchants'
     | '/lab/epic-souls'
@@ -345,31 +474,44 @@ export interface FileRouteTypes {
     | '/stats/skills'
     | '/stats/skills-before-after'
     | '/stats/weapons'
+    | '/account/'
     | '/adventures/'
+    | '/blog/'
     | '/clears/'
     | '/lab/'
-    | '/stats/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
+    | '/adventures/owned/$adventureId'
     | '/c/$serverId/$characterId'
     | '/clears/closed/nightmare'
     | '/adventures/$adventureName/'
+    | '/adventures/owned/$adventureId/equipment'
+    | '/adventures/owned/$adventureId/timeline'
     | '/c/$serverId/$characterId/simulator'
     | '/c/$serverId/$characterId/skill-rates'
+    | '/adventures/owned/$adventureId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/archive'
+    | '/dungeon-life'
     | '/favorites'
     | '/find'
     | '/multisearch'
     | '/my'
     | '/privacy'
+    | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/soul-prices'
     | '/terms'
+    | '/account/adventure-verification'
+    | '/account/consent'
+    | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
+    | '/lab/activity'
     | '/lab/auction-orbs'
     | '/lab/enchants'
     | '/lab/epic-souls'
@@ -380,31 +522,43 @@ export interface FileRouteTypes {
     | '/stats/skills'
     | '/stats/skills-before-after'
     | '/stats/weapons'
+    | '/account'
     | '/adventures'
+    | '/blog'
     | '/clears'
     | '/lab'
-    | '/stats'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/c/$serverId/$characterId'
     | '/clears/closed/nightmare'
     | '/adventures/$adventureName'
+    | '/adventures/owned/$adventureId/equipment'
+    | '/adventures/owned/$adventureId/timeline'
     | '/c/$serverId/$characterId/simulator'
     | '/c/$serverId/$characterId/skill-rates'
+    | '/adventures/owned/$adventureId'
   id:
     | '__root__'
     | '/'
+    | '/archive'
+    | '/dungeon-life'
     | '/favorites'
     | '/find'
     | '/multisearch'
     | '/my'
     | '/privacy'
+    | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/soul-prices'
     | '/terms'
+    | '/account/adventure-verification'
+    | '/account/consent'
+    | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
+    | '/lab/activity'
     | '/lab/auction-orbs'
     | '/lab/enchants'
     | '/lab/epic-souls'
@@ -415,32 +569,45 @@ export interface FileRouteTypes {
     | '/stats/skills'
     | '/stats/skills-before-after'
     | '/stats/weapons'
+    | '/account/'
     | '/adventures/'
+    | '/blog/'
     | '/clears/'
     | '/lab/'
-    | '/stats/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
+    | '/adventures/owned/$adventureId'
     | '/c/$serverId/$characterId'
     | '/clears/closed/nightmare'
     | '/adventures/$adventureName/'
-    | '/c/$serverId/$characterId_/simulator'
+    | '/adventures/owned/$adventureId/equipment'
+    | '/adventures/owned/$adventureId/timeline'
+    | '/c/$serverId/$characterId/simulator'
     | '/c/$serverId/$characterId_/skill-rates'
+    | '/adventures/owned/$adventureId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ArchiveRoute: typeof ArchiveRoute
+  DungeonLifeRoute: typeof DungeonLifeRoute
   FavoritesRoute: typeof FavoritesRoute
   FindRoute: typeof FindRoute
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
   PrivacyRoute: typeof PrivacyRoute
+  ProfessionsRoute: typeof ProfessionsRoute
   RankingsRoute: typeof RankingsRoute
   SearchRoute: typeof SearchRoute
   SimulatorRoute: typeof SimulatorRoute
+  SoulPricesRoute: typeof SoulPricesRoute
   TermsRoute: typeof TermsRoute
+  AccountAdventureVerificationRoute: typeof AccountAdventureVerificationRoute
+  AccountConsentRoute: typeof AccountConsentRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   ClearsContentRoute: typeof ClearsContentRoute
   GuildsGuildIdRoute: typeof GuildsGuildIdRoute
+  LabActivityRoute: typeof LabActivityRoute
   LabAuctionOrbsRoute: typeof LabAuctionOrbsRoute
   LabEnchantsRoute: typeof LabEnchantsRoute
   LabEpicSoulsRoute: typeof LabEpicSoulsRoute
@@ -451,16 +618,17 @@ export interface RootRouteChildren {
   StatsSkillsRoute: typeof StatsSkillsRoute
   StatsSkillsBeforeAfterRoute: typeof StatsSkillsBeforeAfterRoute
   StatsWeaponsRoute: typeof StatsWeaponsRoute
+  AccountIndexRoute: typeof AccountIndexRoute
   AdventuresIndexRoute: typeof AdventuresIndexRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
   LabIndexRoute: typeof LabIndexRoute
-  StatsIndexRoute: typeof StatsIndexRoute
   AdventuresAdventureNameEquipmentRoute: typeof AdventuresAdventureNameEquipmentRoute
   AdventuresAdventureNameTimelineRoute: typeof AdventuresAdventureNameTimelineRoute
-  CServerIdCharacterIdRoute: typeof CServerIdCharacterIdRoute
+  AdventuresOwnedAdventureIdRoute: typeof AdventuresOwnedAdventureIdRouteWithChildren
+  CServerIdCharacterIdRoute: typeof CServerIdCharacterIdRouteWithChildren
   ClearsClosedNightmareRoute: typeof ClearsClosedNightmareRoute
   AdventuresAdventureNameIndexRoute: typeof AdventuresAdventureNameIndexRoute
-  CServerIdCharacterIdSimulatorRoute: typeof CServerIdCharacterIdSimulatorRoute
   CServerIdCharacterIdSkillRatesRoute: typeof CServerIdCharacterIdSkillRatesRoute
 }
 
@@ -471,6 +639,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/archive': {
+      id: '/archive'
+      path: '/archive'
+      fullPath: '/archive'
+      preLoaderRoute: typeof ArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dungeon-life': {
+      id: '/dungeon-life'
+      path: '/dungeon-life'
+      fullPath: '/dungeon-life'
+      preLoaderRoute: typeof DungeonLifeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/favorites': {
@@ -508,6 +690,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/professions': {
+      id: '/professions'
+      path: '/professions'
+      fullPath: '/professions'
+      preLoaderRoute: typeof ProfessionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rankings': {
       id: '/rankings'
       path: '/rankings'
@@ -529,6 +718,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SimulatorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/soul-prices': {
+      id: '/soul-prices'
+      path: '/soul-prices'
+      fullPath: '/soul-prices'
+      preLoaderRoute: typeof SoulPricesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -536,11 +732,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/': {
+      id: '/account/'
+      path: '/account'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/adventure-verification': {
+      id: '/account/adventure-verification'
+      path: '/account/adventure-verification'
+      fullPath: '/account/adventure-verification'
+      preLoaderRoute: typeof AccountAdventureVerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/consent': {
+      id: '/account/consent'
+      path: '/account/consent'
+      fullPath: '/account/consent'
+      preLoaderRoute: typeof AccountConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/adventures/': {
       id: '/adventures/'
       path: '/adventures'
       fullPath: '/adventures/'
       preLoaderRoute: typeof AdventuresIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clears/': {
@@ -571,6 +802,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lab/activity': {
+      id: '/lab/activity'
+      path: '/lab/activity'
+      fullPath: '/lab/activity'
+      preLoaderRoute: typeof LabActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lab/auction-orbs': {
       id: '/lab/auction-orbs'
       path: '/lab/auction-orbs'
@@ -597,13 +835,6 @@ declare module '@tanstack/react-router' {
       path: '/lab/multisearch'
       fullPath: '/lab/multisearch'
       preLoaderRoute: typeof LabMultisearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stats/': {
-      id: '/stats/'
-      path: '/stats'
-      fullPath: '/stats/'
-      preLoaderRoute: typeof StatsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stats/combos': {
@@ -669,6 +900,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdventuresAdventureNameTimelineRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/adventures/owned/$adventureId': {
+      id: '/adventures/owned/$adventureId'
+      path: '/adventures/owned/$adventureId'
+      fullPath: '/adventures/owned/$adventureId'
+      preLoaderRoute: typeof AdventuresOwnedAdventureIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/c/$serverId/$characterId': {
       id: '/c/$serverId/$characterId'
       path: '/c/$serverId/$characterId'
@@ -683,12 +921,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClearsClosedNightmareRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/c/$serverId/$characterId_/simulator': {
-      id: '/c/$serverId/$characterId_/simulator'
-      path: '/c/$serverId/$characterId/simulator'
+    '/adventures/owned/$adventureId/': {
+      id: '/adventures/owned/$adventureId/'
+      path: '/'
+      fullPath: '/adventures/owned/$adventureId/'
+      preLoaderRoute: typeof AdventuresOwnedAdventureIdIndexRouteImport
+      parentRoute: typeof AdventuresOwnedAdventureIdRoute
+    }
+    '/adventures/owned/$adventureId/equipment': {
+      id: '/adventures/owned/$adventureId/equipment'
+      path: '/equipment'
+      fullPath: '/adventures/owned/$adventureId/equipment'
+      preLoaderRoute: typeof AdventuresOwnedAdventureIdEquipmentRouteImport
+      parentRoute: typeof AdventuresOwnedAdventureIdRoute
+    }
+    '/adventures/owned/$adventureId/timeline': {
+      id: '/adventures/owned/$adventureId/timeline'
+      path: '/timeline'
+      fullPath: '/adventures/owned/$adventureId/timeline'
+      preLoaderRoute: typeof AdventuresOwnedAdventureIdTimelineRouteImport
+      parentRoute: typeof AdventuresOwnedAdventureIdRoute
+    }
+    '/c/$serverId/$characterId/simulator': {
+      id: '/c/$serverId/$characterId/simulator'
+      path: '/simulator'
       fullPath: '/c/$serverId/$characterId/simulator'
       preLoaderRoute: typeof CServerIdCharacterIdSimulatorRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof CServerIdCharacterIdRoute
     }
     '/c/$serverId/$characterId_/skill-rates': {
       id: '/c/$serverId/$characterId_/skill-rates'
@@ -700,19 +959,58 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdventuresOwnedAdventureIdRouteChildren {
+  AdventuresOwnedAdventureIdEquipmentRoute: typeof AdventuresOwnedAdventureIdEquipmentRoute
+  AdventuresOwnedAdventureIdTimelineRoute: typeof AdventuresOwnedAdventureIdTimelineRoute
+  AdventuresOwnedAdventureIdIndexRoute: typeof AdventuresOwnedAdventureIdIndexRoute
+}
+
+const AdventuresOwnedAdventureIdRouteChildren: AdventuresOwnedAdventureIdRouteChildren =
+  {
+    AdventuresOwnedAdventureIdEquipmentRoute:
+      AdventuresOwnedAdventureIdEquipmentRoute,
+    AdventuresOwnedAdventureIdTimelineRoute:
+      AdventuresOwnedAdventureIdTimelineRoute,
+    AdventuresOwnedAdventureIdIndexRoute: AdventuresOwnedAdventureIdIndexRoute,
+  }
+
+const AdventuresOwnedAdventureIdRouteWithChildren =
+  AdventuresOwnedAdventureIdRoute._addFileChildren(
+    AdventuresOwnedAdventureIdRouteChildren,
+  )
+
+interface CServerIdCharacterIdRouteChildren {
+  CServerIdCharacterIdSimulatorRoute: typeof CServerIdCharacterIdSimulatorRoute
+}
+
+const CServerIdCharacterIdRouteChildren: CServerIdCharacterIdRouteChildren = {
+  CServerIdCharacterIdSimulatorRoute: CServerIdCharacterIdSimulatorRoute,
+}
+
+const CServerIdCharacterIdRouteWithChildren =
+  CServerIdCharacterIdRoute._addFileChildren(CServerIdCharacterIdRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ArchiveRoute: ArchiveRoute,
+  DungeonLifeRoute: DungeonLifeRoute,
   FavoritesRoute: FavoritesRoute,
   FindRoute: FindRoute,
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
   PrivacyRoute: PrivacyRoute,
+  ProfessionsRoute: ProfessionsRoute,
   RankingsRoute: RankingsRoute,
   SearchRoute: SearchRoute,
   SimulatorRoute: SimulatorRoute,
+  SoulPricesRoute: SoulPricesRoute,
   TermsRoute: TermsRoute,
+  AccountAdventureVerificationRoute: AccountAdventureVerificationRoute,
+  AccountConsentRoute: AccountConsentRoute,
+  BlogSlugRoute: BlogSlugRoute,
   ClearsContentRoute: ClearsContentRoute,
   GuildsGuildIdRoute: GuildsGuildIdRoute,
+  LabActivityRoute: LabActivityRoute,
   LabAuctionOrbsRoute: LabAuctionOrbsRoute,
   LabEnchantsRoute: LabEnchantsRoute,
   LabEpicSoulsRoute: LabEpicSoulsRoute,
@@ -723,16 +1021,17 @@ const rootRouteChildren: RootRouteChildren = {
   StatsSkillsRoute: StatsSkillsRoute,
   StatsSkillsBeforeAfterRoute: StatsSkillsBeforeAfterRoute,
   StatsWeaponsRoute: StatsWeaponsRoute,
+  AccountIndexRoute: AccountIndexRoute,
   AdventuresIndexRoute: AdventuresIndexRoute,
+  BlogIndexRoute: BlogIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
   LabIndexRoute: LabIndexRoute,
-  StatsIndexRoute: StatsIndexRoute,
   AdventuresAdventureNameEquipmentRoute: AdventuresAdventureNameEquipmentRoute,
   AdventuresAdventureNameTimelineRoute: AdventuresAdventureNameTimelineRoute,
-  CServerIdCharacterIdRoute: CServerIdCharacterIdRoute,
+  AdventuresOwnedAdventureIdRoute: AdventuresOwnedAdventureIdRouteWithChildren,
+  CServerIdCharacterIdRoute: CServerIdCharacterIdRouteWithChildren,
   ClearsClosedNightmareRoute: ClearsClosedNightmareRoute,
   AdventuresAdventureNameIndexRoute: AdventuresAdventureNameIndexRoute,
-  CServerIdCharacterIdSimulatorRoute: CServerIdCharacterIdSimulatorRoute,
   CServerIdCharacterIdSkillRatesRoute: CServerIdCharacterIdSkillRatesRoute,
 }
 export const routeTree = rootRouteImport

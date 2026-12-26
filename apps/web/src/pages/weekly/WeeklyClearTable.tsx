@@ -1,6 +1,15 @@
-import { CheckIcon } from '@dfragon/ui'
-import { type ReactNode, useState } from 'react'
-import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
+import {
+  Button,
+  CheckIcon,
+  IconButton,
+  PinIcon,
+  type TableColumnState,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
+import type { ReactNode } from 'react'
+import { useTableScroll } from '#shared/ui/useTableScroll'
+import { SortableHeading } from '#shared/ui/SortableHeading'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import type { OathCatalog } from '#entities/catalog'
 import {
@@ -14,6 +23,7 @@ import {
   ScoreValue
 } from '#widgets/character-table'
 import { RankingSetLines } from '#widgets/ranking-filter'
+import { characterKey } from './api/owned-management'
 import { SetupWarnings } from './SetupWarnings'
 import { WIDE_STICKY_HEAD, WIDE_STICKY_HEAD_CELL } from './sticky-head'
 
@@ -23,9 +33,15 @@ const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
   '무너진 성자 미카엘라': '미카엘라'
 }
 
-// 클리어 세 열을 모두 보여도 캐릭터 이름과 경고가 잘리지 않게 중간 폭에서 열 간격을 줄인다.
-const SET_COLUMN = 'w-[160px] max-sm:hidden sm:max-[1040px]:w-[112px]'
+// 본문이 좁으면 보조 열을 줄여 초상화, 이름과 세팅 경고에 필요한 폭을 남긴다.
+const SET_COLUMN = 'w-[160px] max-sm:hidden @max-[1000px]/weekly-clear:w-[96px]'
 const SET_CELL = 'py-0 max-sm:hidden'
+const CHARACTER_CELL =
+  'py-0 @max-[1000px]/weekly-clear:[&_a]:max-w-[6em] @max-[1000px]/weekly-clear:[&_a]:shrink-0'
+
+const CLEAR_COLUMN = 'w-[96px] @max-[1000px]/weekly-clear:w-[64px]'
+const CLEAR_HEADING =
+  'text-center @max-[1000px]/weekly-clear:px-1 @max-[1000px]/weekly-clear:whitespace-normal'
 
 function clearLabel(name: string): string {
   const shortName = SHORT_CLEAR_NAMES[name]
@@ -53,93 +69,261 @@ export function WeeklyClearTable({
   catalog: OathCatalog | null
   trailing?: ReactNode
 }): React.JSX.Element {
-  const [direction, setDirection] = useState<SortDirection>('descending')
-  const sortedRows =
-    direction === 'descending'
-      ? rows
-      : rows.toSorted((left, right) => (left.fame ?? Infinity) - (right.fame ?? Infinity))
+  const { onMeasure, scrollable } = useTableScroll(true)
+  const stickyHead = scrollable ? undefined : WIDE_STICKY_HEAD
+  const stickyCell = scrollable ? '' : WIDE_STICKY_HEAD_CELL
 
-  function toggleFame(): void {
-    setDirection(direction === 'descending' ? 'ascending' : 'descending')
+  function toggleCharacterPin(pinned: boolean): void {
+    if (pinned) {
+      table.setColumnPinning({ left: [], right: [] })
+
+      return
+    }
+
+    table.setColumnPinning({ left: ['rank', 'character'], right: [] })
   }
 
-  return (
-    <table className="table table-fixed table-wide sm:max-md:min-w-[900px]">
-      <colgroup>
-        <col className={`${RANK_COLUMN} max-sm:hidden sm:max-[1040px]:w-[52px]`} />
-        <col />
-        <col className={SET_COLUMN} />
-        <col className={`${FAME_COLUMN} max-sm:hidden`} />
-        <col className={`${SCORE_COLUMN} max-sm:hidden sm:max-[1040px]:w-[120px]`} />
-        {clearNames.map(({ kind, name }) => (
-          <col key={`${kind}/${name}`} className="w-[96px] sm:max-[1040px]:w-[80px]" />
-        ))}
-      </colgroup>
-      <thead className={WIDE_STICKY_HEAD}>
-        <tr>
-          <th scope="col" className={`table-num max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
+  const table = useDataTable<WeeklyCharacter>({
+    data: rows,
+    getRowId: characterKey,
+    multiSort: true,
+    defaultSorting: [],
+    defaultColumnPinning: { left: ['rank', 'character'] },
+    columns: [
+      {
+        id: 'rank',
+        col: <col className={`${RANK_COLUMN} max-sm:hidden @max-[1000px]/weekly-clear:w-[40px]`} />,
+        header: (
+          <th scope="col" className={`table-num max-sm:hidden ${stickyCell}`}>
             #
           </th>
-          <th scope="col" className={`max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
-            캐릭터
-          </th>
-          <th scope="col" className={`max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
-            세트
-          </th>
-          <SortableHeading
-            label="최고 명성"
-            direction={direction}
-            sorted
-            onSort={rows.length === 0 ? undefined : toggleFame}
-            className={`sm:text-right ${WIDE_STICKY_HEAD_CELL}`}
+        ),
+        cell: (_row, index) => (
+          <td className="table-num max-sm:hidden">
+            <RankNumber rank={index + 1} />
+          </td>
+        )
+      },
+      {
+        id: 'character',
+        col: <col className="w-[240px] max-sm:w-[168px]" />,
+        header: (column) => (
+          <WeeklyCharacterHeader
+            column={column}
+            stickyCell={stickyCell}
+            onTogglePin={toggleCharacterPin}
           />
-          <th scope="col" className={`table-num max-sm:hidden ${WIDE_STICKY_HEAD_CELL}`}>
-            최고 점수
-          </th>
-          {clearNames.map(({ kind, name }) => (
-            <th
-              key={`${kind}/${name}`}
-              scope="col"
-              className={`text-center ${WIDE_STICKY_HEAD_CELL}`}
-            >
-              {clearLabel(name)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {sortedRows.map((row, index) => (
-          <tr key={`${row.serverId}/${row.characterId}`}>
-            <td className="table-num max-sm:hidden">
-              <RankNumber rank={index + 1} />
-            </td>
-            {/* 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다. */}
-            <td className="py-0">
+        ),
+        // 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다.
+        cell: (row, _index, column) => {
+          const pinStyle =
+            column.pinned === 'left' ? { left: 'var(--weekly-rank-width)' } : undefined
+
+          return (
+            <td className={CHARACTER_CELL} style={pinStyle}>
               <CharacterCell
                 character={row}
+                hideServer
                 afterJob={<SetupWarnings warnings={row.setupWarnings} />}
                 narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
               />
             </td>
-            <td className={SET_CELL}>
-              <RankingSetLines character={row} catalog={catalog} />
+          )
+        }
+      },
+      {
+        id: 'set',
+        enablePinning: false,
+        col: <col className={SET_COLUMN} />,
+        header: (
+          <th scope="col" className={`max-sm:hidden ${stickyCell}`}>
+            세트
+          </th>
+        ),
+        cell: (row) => (
+          <td className={SET_CELL}>
+            <RankingSetLines character={row} catalog={catalog} />
+          </td>
+        )
+      },
+      {
+        id: 'fame',
+        enablePinning: false,
+        col: <col className={`${FAME_COLUMN} max-sm:hidden`} />,
+        header: (column) => (
+          <WeeklySortHeading
+            column={column}
+            label="최고 명성"
+            enabled={rows.length > 0}
+            className={`sm:text-right ${stickyCell}`}
+          />
+        ),
+        sortValue: ({ fame }) => fame,
+        cell: (row) => (
+          <td className="table-num max-sm:hidden">
+            <CharacterMetric kind="fame" value={row.fame} />
+          </td>
+        )
+      },
+      {
+        id: 'score',
+        enablePinning: false,
+        col: (
+          <col className={`${SCORE_COLUMN} max-sm:hidden @max-[1000px]/weekly-clear:w-[108px]`} />
+        ),
+        header: (column) => (
+          <WeeklySortHeading
+            column={column}
+            label="최고 점수"
+            enabled={rows.length > 0}
+            className={`table-num max-sm:hidden ${stickyCell}`}
+          />
+        ),
+        sortValue: ({ score }) => score?.value,
+        cell: (row) => (
+          <td className="table-num max-sm:hidden">
+            <ScoreValue score={row.score} />
+          </td>
+        )
+      },
+      ...clearNames.map((clearName) => {
+        const id = `${clearName.kind}/${clearName.name}`
+
+        return {
+          id,
+          enablePinning: false,
+          col: <col className={CLEAR_COLUMN} />,
+          header: (
+            <th scope="col" className={`${CLEAR_HEADING} ${stickyCell}`}>
+              {clearLabel(clearName.name)}
+            </th>
+          ),
+          cell: (row: WeeklyCharacter) => (
+            <td className="text-center">
+              <ClearMark cleared={isCleared(row, clearName)} />
             </td>
-            <td className="table-num max-sm:hidden">
-              <CharacterMetric kind="fame" value={row.fame} />
-            </td>
-            <td className="table-num max-sm:hidden">
-              <ScoreValue score={row.score} />
-            </td>
-            {clearNames.map((clearName) => (
-              <td key={`${clearName.kind}/${clearName.name}`} className="text-center">
-                <ClearMark cleared={isCleared(row, clearName)} />
-              </td>
+          )
+        }
+      })
+    ]
+  })
+
+  function handleClearSorting(): void {
+    table.clearSorting()
+  }
+
+  const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
+
+  return (
+    <>
+      {table.sorting.length > 0 && (
+        <div className="flex items-center justify-end border-b border-line px-4 py-1 md:px-3">
+          <Button size="sm" variant="ghost" onClick={handleClearSorting}>
+            정렬 해제
+          </Button>
+        </div>
+      )}
+      <TableScroll
+        enabled={scrollable}
+        onMeasure={onMeasure}
+        render={
+          <div className="@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:76px]" />
+        }
+      >
+        <table
+          className="table table-fixed sm:@max-[1000px]/weekly-clear:[--weekly-rank-width:40px]"
+          data-pinned={pinnedAttr}
+        >
+          {table.colgroup}
+          <thead className={stickyHead}>{table.header}</thead>
+          <tbody>
+            {table.rows.map((row) => (
+              <tr key={row.id}>{row.cells}</tr>
             ))}
-          </tr>
-        ))}
-        {trailing}
-      </tbody>
-    </table>
+            {trailing}
+          </tbody>
+        </table>
+      </TableScroll>
+    </>
+  )
+}
+
+function WeeklyCharacterHeader({
+  column,
+  stickyCell,
+  onTogglePin
+}: {
+  column: TableColumnState
+  stickyCell: string
+  onTogglePin: (pinned: boolean) => void
+}): React.JSX.Element {
+  const pinned = column.pinned === 'left'
+  const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
+  const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
+  const pinnedAttr = column.pinned || undefined
+  const edgeAttr = isEdge ? 'true' : undefined
+  const pinStyle = pinned ? { left: 'var(--weekly-rank-width)' } : undefined
+  const headerClass =
+    stickyCell !== '' && pinned && isEdge
+      ? 'md:border-b-0 md:shadow-[1px_0_var(--color-line-strong),inset_0_-1px_0_var(--color-line)]'
+      : stickyCell
+
+  function handlePin(): void {
+    onTogglePin(pinned)
+  }
+
+  return (
+    <th
+      scope="col"
+      className={headerClass}
+      data-pinned={pinnedAttr}
+      data-pinned-edge={edgeAttr}
+      style={pinStyle}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <span>캐릭터</span>
+        <IconButton
+          size="sm"
+          type="button"
+          aria-label={pinLabel}
+          title={pinLabel}
+          pressed={pinned}
+          icon={<PinIcon filled={pinned} />}
+          onClick={handlePin}
+        />
+      </div>
+    </th>
+  )
+}
+
+function WeeklySortHeading({
+  column,
+  label,
+  enabled,
+  className
+}: {
+  column: TableColumnState
+  label: string
+  enabled: boolean
+  className: string
+}): React.JSX.Element {
+  const direction = column.sortDirection === 'asc' ? 'ascending' : 'descending'
+  const sorted = column.sortDirection !== false
+  const priority = column.sortIndex >= 0 ? column.sortIndex : null
+
+  function handleSort(): void {
+    column.toggleSort(true)
+  }
+
+  return (
+    <SortableHeading
+      label={label}
+      direction={direction}
+      sorted={sorted}
+      priority={priority}
+      onSort={enabled ? handleSort : undefined}
+      className={className}
+    />
   )
 }
 

@@ -6,8 +6,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AdventureActivity } from '#entities/adventure-guild'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import { ADVENTURE_ACTIVITY_URL } from './api/adventure.handlers'
 import { storyAdventureActivity } from './api/adventure.fixture'
+import { useAdventureActivity } from './api/useAdventureActivity'
 import { SeasonClears } from './SeasonClears'
 
 let container: HTMLDivElement
@@ -35,7 +37,9 @@ async function renderClears(activity: AdventureActivity): Promise<void> {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <SeasonClears adventureName="합성 모험단" season={11} />
+        <TestOwnedAdventure>
+          <SeasonClears adventureName="합성 모험단" season={11} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -187,6 +191,26 @@ it('레이드 이름, 단계, 처음 본 클리어 시각을 보내지 않는 AP
   expect(button()).toBeNull()
 })
 
+it('같은 콘텐츠의 기타 단계가 둘 이상이면 빠짐없이 하드와 일반 뒤에 표시한다', async () => {
+  await renderClears(
+    activityWith({
+      raids: [
+        { name: '개전', raid: '합성 레이드', stage: '개전', count: 5 },
+        { name: '일반', raid: '합성 레이드', stage: '일반', count: 4 },
+        { name: '하드', raid: '합성 레이드', stage: '하드', count: 3 },
+        { name: '매칭', raid: '합성 레이드', stage: '매칭', count: 2 }
+      ],
+      legions: []
+    })
+  )
+
+  await vi.waitFor(() =>
+    expect(rows()).toEqual([
+      ['레이드', '합성 레이드', '하드', '3', '일반', '4', '개전', '5', '매칭', '2']
+    ])
+  )
+})
+
 it('처음 본 클리어 시각이 시즌 시작보다 앞인 줄만 접고, 레이드는 단계 가운데 가장 이른 시각으로 가리며 null이거나 없으면 보인다', async () => {
   await renderClears(
     activityWith({
@@ -258,14 +282,32 @@ it('처음 본 클리어 시각이 시즌 시작보다 앞인 줄만 접고, 레
   expect(button()?.getAttribute('aria-label')).toBe('지난 시즌 컨텐츠 3개 보기')
 })
 
-it('클리어가 없는 시즌은 제목 없이 빈 상태 한 줄만 보인다', async () => {
-  await renderClears(activityWith({ raids: [], legions: [] }))
+it('클리어가 없는 시즌은 활동 조회가 끝나도 클리어 영역을 표시하지 않는다', async () => {
+  const activity = activityWith({ raids: [], legions: [] })
+  server.use(http.get(ADVENTURE_ACTIVITY_URL, () => HttpResponse.json(activity)))
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('section[aria-label="시즌 클리어"]')?.textContent).toBe(
-      '클리어 기록이 없습니다.'
+  function LoadedClears() {
+    const result = useAdventureActivity('합성 모험단', 11)
+    if (result.status !== 'success') {
+      return null
+    }
+
+    return (
+      <main>
+        <SeasonClears adventureName="합성 모험단" season={11} />
+      </main>
+    )
+  }
+
+  await act(async () =>
+    root.render(
+      <TestQueryClient>
+        <TestOwnedAdventure>
+          <LoadedClears />
+        </TestOwnedAdventure>
+      </TestQueryClient>
     )
   )
-  expect(container.querySelector('section h2')).toBeNull()
-  expect(button()).toBeNull()
+  await vi.waitFor(() => expect(container.querySelector('main')).not.toBeNull())
+  expect(container.querySelector('main')?.childNodes).toHaveLength(0)
 })

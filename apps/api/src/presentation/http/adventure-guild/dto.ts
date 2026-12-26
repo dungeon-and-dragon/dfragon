@@ -27,7 +27,7 @@ const seasonNumber = z
   .transform(Number)
   .refine(isActivitySeasonAllowed)
 
-export const activityQuery = z.object({ season: seasonNumber.optional() })
+const activityQuery = z.object({ season: seasonNumber.optional() })
 
 export const equipmentQuery = z.object({
   server: z.string().optional(),
@@ -44,7 +44,7 @@ export type SeasonNumber = z.infer<typeof seasonNumber>
 
 export type AdventureCharactersResponse = {
   adventureName: string
-  characters: (CharacterRow & {
+  characters: (Omit<CharacterRow, 'fetchedAt'> & {
     equipmentSet: CharacterEquipmentSet | null
     oathSet: CharacterOathSet | null
   })[]
@@ -68,6 +68,15 @@ export type AdventureSeasonDaysResponse = AdventureSeasonDays
 export type ActivitySeasonResponse = ActivitySeason
 
 export type AdventureTimelineResponse = AdventureTimelinePage
+
+export function parseActivityQuery(query: unknown): ActivityQuery {
+  const parsed = activityQuery.safeParse(query)
+  if (!parsed.success) {
+    throw new CharacterDetailFailure('query')
+  }
+
+  return parsed.data
+}
 
 export function parseTimelineQuery(query: unknown): AdventureTimelineQuery {
   const parsed = timelineQuery.safeParse(query)
@@ -106,9 +115,9 @@ export function toAdventureCharactersResponse(
   characters: readonly RankedStoredCharacter[]
 ): AdventureCharactersResponse {
   const rows = characters.map(({ equipmentSet, oathSet, ...stored }) => {
-    const row = toCharacterRow(stored)
+    const { fetchedAt: _fetchedAt, ...row } = toCharacterRow(stored)
 
-    return { ...row, equipmentSet, oathSet }
+    return { ...row, guildId: null, guildName: null, equipmentSet, oathSet }
   })
 
   return { adventureName, characters: rows }

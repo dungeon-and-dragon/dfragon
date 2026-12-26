@@ -129,42 +129,6 @@ export function nextSkillPatchSort(
   return null
 }
 
-function sortValueOf(row: SkillPatchRow, key: SkillPatchSortKey): number | null {
-  switch (key) {
-    case 'requiredLevel':
-      return row.requiredLevel
-    case 'before':
-      return row.before
-    case 'after':
-      return row.after
-    case 'change':
-      return row.change.points
-  }
-}
-
-// 값이 같은 행은 기본 순서를 지키고, 습득 레벨이 없는 스킬은 방향과 관계없이 맨 뒤에 둔다.
-export function sortSkillPatchRows(
-  rows: readonly SkillPatchRow[],
-  sort: SkillPatchSort | null
-): readonly SkillPatchRow[] {
-  if (sort === null) {
-    return rows
-  }
-
-  const sign = sort.direction === 'descending' ? -1 : 1
-
-  return rows.toSorted((left, right) => {
-    const leftValue = sortValueOf(left, sort.key)
-    const rightValue = sortValueOf(right, sort.key)
-
-    if (leftValue === null || rightValue === null) {
-      return Number(leftValue === null) - Number(rightValue === null)
-    }
-
-    return sign * (leftValue - rightValue)
-  })
-}
-
 export function patchRateOf(before: number, after: number): PatchRate {
   const change = pointChangeOf(after - before)
 

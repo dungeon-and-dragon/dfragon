@@ -13,9 +13,9 @@ import {
 import {
   type SetStatsFilter,
   type SkillStats,
-  useItemStats,
-  useSetStats,
-  useSkillStats,
+  useArchivedItemStats,
+  useArchivedSetStats,
+  useArchivedSkillStats,
   WEAPON_AVATAR_SLOT
 } from '#entities/ranking'
 import {
@@ -48,8 +48,7 @@ import {
 import { StatsNote } from './StatsNote'
 
 const BAR_LIMIT = 5
-const STATS_ROW =
-  'section section-cols max-md:grid-cols-1 max-md:[&>*+*]:border-l-0 max-md:[&>*+*]:border-t max-md:[&>*+*]:border-line md:grid-cols-3 *:pb-0'
+const STATS_ROW = 'section section-cols max-md:grid-cols-1 md:grid-cols-3 *:pb-0'
 const COMBO_BOX = {
   name: '세트',
   empty: '세트 통계가 없습니다.',
@@ -256,9 +255,9 @@ export function JobStatsScreen({
 }): React.JSX.Element {
   const grow = skillStatsGrowOf(filter)
   const statsFilter = jobStatsFilterOf(filter)
-  const setStats = useSetStats(statsFilter)
-  const itemStats = useItemStats(statsFilter)
-  const skillStats = useSkillStats(grow.statsJob)
+  const setStats = useArchivedSetStats(grow.statsJob, statsFilter.sample)
+  const itemStats = useArchivedItemStats(grow.statsJob, statsFilter.sample)
+  const skillStats = useArchivedSkillStats(grow.statsJob)
   const catalog = useSkillWindowCatalog(grow.job.name)
   const [now] = useState(Date.now)
   const skill = skillColumnsOf(boardResult(skillStats, catalog, grow), grow, now)

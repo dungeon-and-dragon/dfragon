@@ -1,20 +1,41 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { clearStatsHandlers } from '#pages/clears/api/clears.handlers'
+import type { NightmareTab } from '#pages/clears/clear-search'
 import { nightmareRankingHandlers } from './api/nightmare-ranking.handlers'
-import { NightmareRankingScreen } from './NightmareRankingScreen'
+import { NightmareClosedScreen } from './NightmareClosedPage'
+
+function NightmareStory({ initialTab }: { initialTab: NightmareTab }): React.JSX.Element {
+  const [tab, setTab] = useState(initialTab)
+  const [week, setWeek] = useState<string>()
+
+  function openContent(contentKey: string): void {
+    if (contentKey === 'nightmare') {
+      setTab(1)
+    }
+  }
+
+  return (
+    <StoryFrame>
+      <StoryScreen>
+        <NightmareClosedScreen
+          tab={tab}
+          week={week}
+          onTabSelect={setTab}
+          onWeekSelect={setWeek}
+          onContentOpen={openContent}
+        />
+      </StoryScreen>
+    </StoryFrame>
+  )
+}
 
 const meta = {
   title: 'Screens/클리어/각인된 악몽',
   parameters: { layout: 'fullscreen' },
-  render: () => (
-    <StoryFrame>
-      <StoryScreen>
-        <NightmareRankingScreen />
-      </StoryScreen>
-    </StoryFrame>
-  )
+  render: () => <NightmareStory initialTab={1} />
 } satisfies Meta
 
 export default meta
@@ -22,11 +43,16 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const 랭킹: Story = {
-  parameters: { msw: [nightmareRankingHandlers.ranking, ...clearStatsHandlers.stats] }
+  parameters: { msw: [nightmareRankingHandlers.ranking, ...clearStatsHandlers.nightmare] }
+}
+
+export const 이차: Story = {
+  parameters: { msw: [nightmareRankingHandlers.ranking, ...clearStatsHandlers.nightmare] },
+  render: () => <NightmareStory initialTab={2} />
 }
 
 export const 데이터없음: Story = {
-  parameters: { msw: [nightmareRankingHandlers.notUploaded, ...clearStatsHandlers.stats] }
+  parameters: { msw: [nightmareRankingHandlers.notUploaded, ...clearStatsHandlers.nightmare] }
 }
 
 export const 받는중: Story = {

@@ -29,6 +29,12 @@ import {
 } from '../src/infrastructure/database/adventure-timeline.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { syncRequestRecorder } from './timeline-request-fixtures.js'
+import {
+  ownedAdventureId,
+  ownedAdventureOptions,
+  ownedAdventurePath,
+  ownedFetch
+} from './owned-adventure-fixture.js'
 
 const MERGES_CHARACTERS = '여러 캐릭터의 기록을 시각 내림차순, 같은 시각이면 id 오름차순으로 합친다'
 const SAME_TIME_SOURCES = '같은 시각이면 강화와 획득을 클리어보다 앞에 둔다'
@@ -294,18 +300,20 @@ async function listen(
     search: { searchCharacters: unused },
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
     todayGrade: { fetchShopGrade: unused },
-    adventureGuild: {
-      readAdventureCharacters: unusedRead,
-      hasAdventureTimelineSyncRequests: unusedRead,
-      readGuild: unusedRead,
-      readAdventureWeeklyClears: unusedRead,
-      readAdventureEquipment: unusedRead,
-      readAdventureTimeline,
-      readAdventureActivity: unusedRead,
-      readAdventureSeasonDays: unusedRead,
-      readAdventureSeasonBackfill: unusedRead
-    },
-    timelineRequests: syncRequestRecorder(sync),
+    ...ownedAdventureOptions(
+      {
+        readAdventureCharacters: unusedRead,
+        hasAdventureTimelineSyncRequests: unusedRead,
+        readGuild: unusedRead,
+        readAdventureWeeklyClears: unusedRead,
+        readAdventureEquipment: unusedRead,
+        readAdventureTimeline,
+        readAdventureActivity: unusedRead,
+        readAdventureSeasonDays: unusedRead,
+        readAdventureSeasonBackfill: unusedRead
+      },
+      syncRequestRecorder(sync)
+    ),
     writeAccessLog: () => undefined
   })
 
@@ -316,7 +324,7 @@ async function listen(
 }
 
 test(ROUTE, async () => {
-  const queries: [string, AdventureTimelineQuery][] = []
+  const queries: [bigint, AdventureTimelineQuery][] = []
   const requested: TimelineCharacter[] = []
   const page = toAdventureTimelinePage([entry(cain, '12:00', 1n, '합성 상의')])
   const read: AdventureTimelineRead = {
@@ -337,8 +345,8 @@ test(ROUTE, async () => {
   )
 
   try {
-    const path = `/adventures/${encodeURIComponent('합성 모험단')}/timeline`
-    const first = await fetch(new URL(`${path}?kind=acquisition`, origin))
+    const path = `${ownedAdventurePath}/timeline`
+    const first = await ownedFetch(new URL(`${path}?kind=acquisition`, origin))
 
     assert.equal(first.status, 200)
     assert.deepEqual(await first.json(), {
@@ -358,15 +366,15 @@ test(ROUTE, async () => {
     })
 
     const before = '1763607600000.1.42'
-    const next = await fetch(new URL(`${path}?before=${before}`, origin))
+    const next = await ownedFetch(new URL(`${path}?before=${before}`, origin))
 
     assert.equal(next.status, 200)
 
     await nextTurn()
 
     assert.deepEqual(queries, [
-      ['합성 모험단', { kind: 'acquisition' }],
-      ['합성 모험단', { kind: undefined, before: parseAdventureTimelineCursor(before) }]
+      [ownedAdventureId, { kind: 'acquisition' }],
+      [ownedAdventureId, { kind: undefined, before: parseAdventureTimelineCursor(before) }]
     ])
     assert.deepEqual(requested, [])
   } finally {
@@ -386,7 +394,7 @@ test(INVALID_QUERY, async () => {
       'kind=clear&kind=acquisition',
       'season=11'
     ]) {
-      const response = await fetch(new URL(`/adventures/합성/timeline?${query}`, origin))
+      const response = await ownedFetch(new URL(`${ownedAdventurePath}/timeline?${query}`, origin))
 
       assert.equal(response.status, 400, query)
       assert.equal((await response.json()).error.code, 'INVALID_CHARACTER_QUERY', query)

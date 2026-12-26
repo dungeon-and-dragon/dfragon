@@ -11,12 +11,13 @@ import type {
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
 import {
   ADVENTURE_ACTIVITY_URL,
   ADVENTURE_REFRESH_URL,
   ADVENTURE_SEASON_DAYS_URL
 } from './api/adventure.handlers'
-import { ActivityHeatmap } from './ActivityHeatmap'
+import { ActivityHeatmap, ActivityHeatmapView } from './ActivityHeatmap'
 import { AdventureTabsForm } from './AdventureTabsForm'
 
 let container: HTMLDivElement
@@ -182,8 +183,10 @@ function render(season?: number): Promise<void> {
   return act(async () =>
     root.render(
       <TestQueryClient>
-        <AdventureTabsForm adventureName="합성 모험단" onAdventureOpen={vi.fn()} />
-        <ActivityHeatmap adventureName="합성 모험단" season={season} />
+        <TestOwnedAdventure>
+          <AdventureTabsForm adventureName="합성 모험단" />
+          <ActivityHeatmap adventureName="합성 모험단" season={season} />
+        </TestOwnedAdventure>
       </TestQueryClient>
     )
   )
@@ -203,7 +206,7 @@ function dayRequests(): string[] {
 }
 
 function dayRequest(season: number): string {
-  return `GET /adventures/합성 모험단/activity/seasons/${season}/days`
+  return `GET /account/adventures/31/activity/seasons/${season}/days`
 }
 
 // 요청하지 않는지 보려면 요청이 MSW에 닿을 틈을 준 뒤 센다.
@@ -270,6 +273,11 @@ function hover(element: HTMLElement): void {
 
 function leave(element: HTMLElement): void {
   element.dispatchEvent(new MouseEvent('mouseleave'))
+}
+
+function tap(element: HTMLElement): void {
+  element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+  element.click()
 }
 
 // 칸을 벗어난 뒤 닫힘 지연을 기다리려고 Base UI가 쓰는 setTimeout까지 가짜로 바꾼다.
@@ -346,15 +354,19 @@ it('시즌 7을 받는 중에 이전 시즌으로 돌아가도 레기온 선택�
   expect(tab('레기온').getAttribute('aria-selected')).toBe('false')
 })
 
-it('세로 탭은 전체를 고른 채 시작하고, 다른 탭을 누르면 패널 하나만 그 종류의 히트맵으로 바뀐다', async () => {
+it('가로 탭은 전체를 고른 채 시작하고, 다른 탭을 누르면 패널 하나만 그 종류의 히트맵으로 바뀐다', async () => {
   serve({})
   await renderLoaded()
 
-  const list = container.querySelector('[role="tablist"]')!
-  expect(list.getAttribute('aria-orientation')).toBe('vertical')
   expect(tab('전체').getAttribute('aria-selected')).toBe('true')
   expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(1)
   expect(cellLabels()).toEqual(['4월 2일 활동 12', '4월 3일 활동 3'])
+
+  await act(async () => {
+    tab('전체').focus()
+    tab('전체').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  })
+  expect(document.activeElement).toBe(tab('레이드'))
 
   await act(async () => tab('아이템').click())
   expect(tab('아이템').getAttribute('aria-selected')).toBe('true')
@@ -595,6 +607,48 @@ it('받는 중인 옛 시즌은 3초마다 시즌 활동을 다시 조회해도 
   await vi.waitFor(() => expect(popupText()[1]).toBe('레이드'))
 })
 
+it('처음 연 다른 시즌에서 받은 완료 상태도 옛 시즌의 빈 하루 상세를 한 번만 다시 받게 한다', async () => {
+  const currentStart = '2026-04-08T21:00:00.000Z'
+  const current = {
+    ...activity,
+    season: { id: 11, startsAt: currentStart, endsAt: null, timelineStartsAt: currentStart },
+    days: []
+  }
+  const previous = {
+    ...activity,
+    season: { ...activity.season!, id: 10, endsAt: currentStart }
+  }
+  let running = true
+  serve({
+    activity: (season) => ({
+      ...(season === 10 ? previous : current),
+      seasons: [
+        {
+          id: 10,
+          name: '합성 시즌 10',
+          startsAt: previous.season.startsAt,
+          available: true,
+          backfill: { done: running ? 12 : 30, total: 30, running }
+        },
+        { id: 11, name: '합성 시즌 11', startsAt: currentStart, available: true }
+      ]
+    }),
+    days: (season) => ({ season, days: season === 10 && !running ? [april2] : [] })
+  })
+  await renderLoaded(10)
+  await act(async () => hover(cell('4월 2일')))
+  await vi.waitFor(() => expect(popupText()).toEqual(['4월 2일 (목)']))
+
+  running = false
+  await render(11)
+  await vi.waitFor(() => expect(dayRequests()).toEqual([dayRequest(10), dayRequest(11)]))
+  await renderLoaded(10)
+  await act(async () => hover(cell('4월 2일')))
+  await vi.waitFor(() => expect(popupText()[1]).toBe('레이드'))
+
+  expect(dayRequests()).toEqual([dayRequest(10), dayRequest(11), dayRequest(10)])
+})
+
 it('갱신하면 시즌 하루 상세도 다시 받고, 받는 동안 받아 둔 값을 보이다가 새 값으로 바꾼다', async () => {
   const reloaded = Promise.withResolvers<AdventureActivitySeasonDays>()
   serve({ days: inOrder(seasonDays(april2), reloaded.promise) })
@@ -706,6 +760,38 @@ it('칸 영역을 벗어나 머물면 툴팁을 닫는다', async () => {
   await act(async () => leave(cell('4월 2일')))
   await waitForClose()
 
+  expect(popupText()).toEqual([])
+})
+
+it.each([
+  ['공개', ['4월 2일2회']],
+  ['소유자', ['4월 2일 (목)', '레이드', '가 레이드2회']]
+])('%s 히트맵에서 날짜를 탭하면 호환 mouseleave 뒤에도 툴팁을 유지한다', async (view, rows) => {
+  if (view === '소유자') {
+    serve({ days: () => seasonDays(april2) })
+    await renderLoaded()
+  } else {
+    await act(async () =>
+      root.render(
+        <ActivityHeatmapView
+          result={{ status: 'success', value: activity, previous: false }}
+          season={11}
+        />
+      )
+    )
+  }
+
+  await act(async () => tab('레이드').click())
+  const target = cell('4월 2일')
+  await act(async () => tap(target))
+  await vi.waitFor(() => expect(popupText()).toEqual(rows))
+
+  fakeCloseTimers()
+  await act(async () => leave(target))
+  await waitForClose()
+  expect(popupText()).toEqual(rows)
+
+  await act(async () => tap(target))
   expect(popupText()).toEqual([])
 })
 

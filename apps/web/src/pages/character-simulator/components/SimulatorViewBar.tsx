@@ -25,12 +25,12 @@ export function SimulatorViewBar({
   onSkillReset: () => void
 }): React.JSX.Element {
   return (
-    <div className="section-title justify-between gap-4 bg-surface">
+    <div className="section-title justify-between max-md:flex-wrap md:gap-4">
       <SegmentedChips>
         <ChipGroup aria-label="보기" items={VIEW_ITEMS} value={view} onValueChange={onViewChange} />
       </SegmentedChips>
       {view === 'skill' && skillPoints !== null && (
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 items-center gap-2 md:gap-4">
           <span className="flex items-baseline gap-2 whitespace-nowrap">
             <span className="text-sm text-fg-muted">남은 SP</span>
             <span className="num text-sm font-semibold text-fg">

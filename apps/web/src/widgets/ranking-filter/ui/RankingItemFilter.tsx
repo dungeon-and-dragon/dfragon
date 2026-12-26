@@ -43,7 +43,7 @@ export function WeaponSelect({
 
   return (
     <Select.Root value={weapon ?? ALL} onValueChange={handleValueChange} items={items}>
-      <Select.Trigger size="sm" aria-label={LABEL}>
+      <Select.Trigger size="sm" aria-label={LABEL} data-filter-active={weapon !== undefined}>
         {weapon !== undefined && <ItemIcon itemId={weapon} rarity={null} size="sm" />}
         <Select.Value />
       </Select.Trigger>
@@ -140,7 +140,7 @@ export function UniqueItemSelect({
 
   return (
     <Select.Root multiple value={chosen} onValueChange={handleValueChange} items={items}>
-      <Select.Trigger size="sm" aria-label={UNIQUE_LABEL}>
+      <Select.Trigger size="sm" aria-label={UNIQUE_LABEL} data-filter-active={chosen.length > 0}>
         {chosen.length > 0 && (
           <span className="flex items-center gap-1">
             {chosen.map((itemId) => (

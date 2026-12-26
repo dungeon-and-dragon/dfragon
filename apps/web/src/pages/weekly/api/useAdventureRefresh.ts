@@ -1,0 +1,185 @@
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { z } from 'zod'
+import { createAdventureRequest } from './adventure-access'
+import type { Owner } from './owned-management'
+
+const REFRESH_COOLDOWN_MS = 5 * 60_000
+const REFRESH_POLL_MS = 3000
+const REFRESH_CHECK_MS = 90_000
+const refreshResponse = z.object({ accepted: z.literal(true) })
+const refreshStatus = z.object({ pending: z.boolean() })
+
+type Waiting = { phase: 'waiting'; acceptedAt: number; checkUntil: number }
+
+type RefreshState =
+  | { phase: 'idle' | 'submitting' | 'request-failed' }
+  | { phase: 'done' | 'status-failed'; acceptedAt: number }
+  | Waiting
+
+export type RefreshTarget = Owner & {
+  onError: (error: unknown) => void
+  onComplete: () => Promise<void>
+}
+
+function stateKey({ accountId, adventureId }: Owner) {
+  return ['adventure-refresh', accountId, adventureId] as const
+}
+
+export function useAdventureRefresh(targets: readonly RefreshTarget[]) {
+  const client = useQueryClient()
+  const states = useQueries({
+    queries: targets.map((target) => {
+      const queryKey = stateKey(target)
+
+      return {
+        queryKey,
+        initialData: { phase: 'idle' } as const,
+        queryFn: (): RefreshState => ({ phase: 'idle' }),
+        enabled: false,
+        gcTime: Number.POSITIVE_INFINITY
+      }
+    })
+  })
+
+  function setProgress(target: RefreshTarget, state: RefreshState): void {
+    client.setQueryData<RefreshState>(stateKey(target), state)
+  }
+
+  function watchRefresh(target: RefreshTarget, acceptedAt: number): void {
+    const checkUntil = Date.now() + REFRESH_CHECK_MS
+    setProgress(target, {
+      phase: 'waiting',
+      acceptedAt,
+      checkUntil
+    })
+  }
+
+  const { mutate } = useMutation({
+    mutationFn: async (target: RefreshTarget) => {
+      const request = createAdventureRequest(target)
+      await request('/refresh', refreshResponse, { method: 'post' })
+    },
+    onSuccess: (_, target) => watchRefresh(target, Date.now()),
+    onError: (_, target) => setProgress(target, { phase: 'request-failed' })
+  })
+
+  async function checkStatus(
+    target: RefreshTarget,
+    { acceptedAt, checkUntil }: Waiting,
+    signal: AbortSignal
+  ) {
+    if (deadlinePassed(checkUntil)) {
+      setProgress(target, { phase: 'status-failed', acceptedAt })
+
+      return null
+    }
+
+    try {
+      const request = createAdventureRequest(target)
+      const status = await request('/refresh', refreshStatus, { signal })
+
+      if (!status.pending) {
+        await target.onComplete()
+        signal.throwIfAborted()
+        setProgress(target, { phase: 'done', acceptedAt })
+      }
+
+      return status
+    } catch (error) {
+      signal.throwIfAborted()
+      setProgress(target, { phase: 'status-failed', acceptedAt })
+
+      throw error
+    }
+  }
+
+  useQueries({
+    queries: targets.flatMap((target, index) => {
+      const progress = states[index]?.data
+
+      if (progress?.phase !== 'waiting') {
+        return []
+      }
+
+      const queryKey = [...stateKey(target), 'status', progress.checkUntil]
+
+      return [
+        {
+          queryKey,
+          staleTime: 0,
+          retry: false,
+          refetchInterval: REFRESH_POLL_MS,
+          queryFn: ({ signal }: { signal: AbortSignal }) => checkStatus(target, progress, signal)
+        }
+      ]
+    })
+  })
+
+  const statusFailed = states.some(({ data }) => data?.phase === 'status-failed')
+  const requestFailed = states.some(({ data }) => data?.phase === 'request-failed')
+
+  function refresh(): void {
+    const retryOnly = statusFailed || requestFailed
+
+    for (const target of targets) {
+      const current = client.getQueryData<RefreshState>(stateKey(target))
+
+      if (current?.phase === 'waiting' || current?.phase === 'submitting') {
+        continue
+      }
+
+      if (current?.phase === 'status-failed') {
+        watchRefresh(target, current.acceptedAt)
+        continue
+      }
+
+      if (retryOnly && current?.phase !== 'request-failed') {
+        continue
+      }
+
+      if (current?.phase === 'done' && !deadlinePassed(current.acceptedAt + REFRESH_COOLDOWN_MS)) {
+        continue
+      }
+
+      setProgress(target, { phase: 'submitting' })
+      mutate(target)
+    }
+  }
+
+  const loading = states.some(
+    ({ data }) => data?.phase === 'submitting' || data?.phase === 'waiting'
+  )
+
+  const completed = states.flatMap(({ data }) => (data?.phase === 'done' ? [data.acceptedAt] : []))
+  const coolingDown = useCoolingDown(
+    completed.length > 0 && completed.length === targets.length ? Math.min(...completed) : undefined
+  )
+
+  const disabled = loading || coolingDown
+
+  return { refresh, loading, disabled, statusFailed, requestFailed }
+}
+
+function deadlinePassed(deadline: number): boolean {
+  return Date.now() >= deadline
+}
+
+function useCoolingDown(refreshedAt: number | undefined): boolean {
+  const [cooledAt, setCooledAt] = useState<number>()
+
+  useEffect(() => {
+    if (refreshedAt === undefined) {
+      return
+    }
+
+    const timer = window.setTimeout(
+      () => setCooledAt(refreshedAt),
+      refreshedAt + REFRESH_COOLDOWN_MS - Date.now()
+    )
+
+    return () => window.clearTimeout(timer)
+  }, [refreshedAt])
+
+  return refreshedAt !== undefined && cooledAt !== refreshedAt
+}

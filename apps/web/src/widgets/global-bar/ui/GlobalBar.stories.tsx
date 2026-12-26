@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useRef } from 'react'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { CharacterSearchBox } from './CharacterSearchBox'
-import { GlobalBar } from './GlobalBar'
+import { SiteNavigation } from './SiteNavigation'
+import { SitePathTrail } from './SitePathTrail'
 import { TodayGrade } from './TodayGrade'
 
 const meta = {
@@ -14,22 +16,45 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
+function NavigationExample() {
+  const main = useRef<HTMLElement>(null)
+
+  return (
+    <div className="site-workspace min-h-dvh">
+      <SiteNavigation main={main} />
+      <main ref={main} tabIndex={-1} />
+    </div>
+  )
+}
+
 export const 상단바: Story = {
+  name: '사이트 메뉴',
   parameters: { msw: [todayGradeHandlers.grade(13)] },
   render: () => (
     <StoryFrame>
-      <GlobalBar />
+      <NavigationExample />
     </StoryFrame>
   )
 }
 
-// 첫 화면이 아닌 화면은 전역 바에 검색창을 함께 둔다.
 export const 검색창있는상단바: Story = {
+  name: '조건 검색의 사이트 메뉴',
   parameters: { msw: [todayGradeHandlers.grade(13)] },
   render: () => (
     <StoryFrame path="/find">
-      <GlobalBar />
+      <NavigationExample />
     </StoryFrame>
+  )
+}
+
+export const 화면경로: Story = {
+  name: '화면 경로',
+  render: () => (
+    <div className="flex flex-col gap-4 p-6">
+      <SitePathTrail segments={['모험단']} />
+      <SitePathTrail segments={['내 모험단', '모험단 인증']} />
+      <SitePathTrail segments={['내 모험단', '전체 보기', '그룹']} />
+    </div>
   )
 }
 

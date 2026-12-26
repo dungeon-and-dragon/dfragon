@@ -4,6 +4,56 @@ import { test } from 'node:test'
 import { compiledUtilities } from './tailwind.mjs'
 
 const VARIABLE_DEFINITION_PATTERN = /(--[a-z0-9-]+)\s*:/g
+const VARIABLE_REFERENCE_PATTERN = /var\((--[a-z0-9-]+)\)/g
+const PUBLIC_WEB_THEME_RULE = ":root[data-theme='public-web'] {"
+const PUBLIC_WEB_BODY_RULE = ":root[data-theme='public-web'] body {"
+const LIGHT_ONLY_SCHEME_PATTERN = /^\s*color-scheme:\s*only light;$/m
+const WEB_BODY_BACKGROUND_PATTERN = /^\s*background:\s*var\(--color-web-outer\);$/m
+const CANVAS_COLOR_PATTERN =
+  /^\s*--color-canvas:\s*light-dark\(var\(--gray-0\), var\(--gray-950\)\);$/m
+const PUBLIC_WEB_LAYOUT_TOKENS = {
+  '--content-prose-max-width': '720px',
+  '--layout-max-width': '1440px',
+  '--layout-min-pc-width': '1280px'
+}
+const PUBLIC_WEB_TYPE_TOKENS = {
+  '--text-2xs': '--text-xs',
+  '--text-2xs--line-height': '--text-xs--line-height',
+  '--text-base': '--text-sm',
+  '--text-base--line-height': '--text-sm--line-height',
+  '--font-weight-medium': '--font-weight-normal',
+  '--font-weight-bold': '--font-weight-semibold'
+}
+const PUBLIC_WEB_ROLE_NAMES = [
+  '--color-surface',
+  '--color-inset',
+  '--color-control',
+  '--color-control-hover',
+  '--color-line',
+  '--color-line-strong',
+  '--color-line-tooltip',
+  '--color-line-input',
+  '--color-signal',
+  '--color-signal-hover',
+  '--color-card-control',
+  '--color-card-control-hover',
+  '--color-card-border',
+  '--color-card-signal',
+  '--color-fg-subtle',
+  '--color-fg-placeholder',
+  '--color-fg-success',
+  '--color-fg-danger',
+  '--color-fg-warning',
+  '--color-score-dealer',
+  '--color-score-buffer',
+  '--color-game-fame',
+  '--color-game-enchant',
+  '--color-rarity-rare',
+  '--color-chart-label-1',
+  '--color-chart-label-3',
+  '--color-chart-label-5',
+  '--color-chart-label-8'
+]
 const REDUCED_MOTION_RULE_START = '@media (prefers-reduced-motion: reduce) {'
 const CANVAS_BACKGROUND_UTILITY_PATTERN =
   /\.bg-canvas\s*\{\s*background-color:\s*var\(--color-canvas\)/
@@ -54,8 +104,58 @@ const themeNames = definedNames(block(theme, '@theme static {'))
 const primitiveNames = definedNames(block(theme, ':root {'))
 const definedThemeNames = [...themeNames, ...primitiveNames]
 
-test('theme.css의 변수는 한 번만 정의한다', () => {
+test('theme.css의 공용 변수는 한 번만 정의한다', () => {
   assert.equal(new Set(definedThemeNames).size, definedThemeNames.length)
+})
+
+test('공개 웹은 흰 canvas와 전용 외곽 배경을 쓰고 라이트로 고정한다', () => {
+  const scope = block(theme, PUBLIC_WEB_THEME_RULE)
+  const scopedNames = definedNames(scope)
+  const webOnlyNames = scopedNames.filter((name) => !definedThemeNames.includes(name))
+
+  assert.match(scope, LIGHT_ONLY_SCHEME_PATTERN)
+  assert.match(block(theme, PUBLIC_WEB_BODY_RULE), WEB_BODY_BACKGROUND_PATTERN)
+  assert.match(block(theme, '@theme static {'), CANVAS_COLOR_PATTERN)
+  assert.match(scope, /--color-web-pale:\s*var\(--color-web-outer\);/)
+  assert.match(scope, /--color-web-sidebar:\s*var\(--color-canvas\);/)
+  assert.ok(!scopedNames.includes('--color-canvas'))
+  assert.deepEqual(webOnlyNames.toSorted(), [
+    '--color-web-outer',
+    '--color-web-pale',
+    '--color-web-sidebar',
+    ...Object.keys(PUBLIC_WEB_LAYOUT_TOKENS)
+  ])
+  assert.equal(new Set(scopedNames).size, scopedNames.length)
+
+  for (const name of PUBLIC_WEB_ROLE_NAMES) {
+    assert.ok(scopedNames.includes(name), name)
+  }
+
+  for (const name of scopedNames) {
+    assert.ok(
+      name.startsWith('--color-') ||
+        Object.hasOwn(PUBLIC_WEB_TYPE_TOKENS, name) ||
+        Object.hasOwn(PUBLIC_WEB_LAYOUT_TOKENS, name),
+      name
+    )
+  }
+  for (const [name, value] of Object.entries(PUBLIC_WEB_LAYOUT_TOKENS)) {
+    assert.ok(scope.includes(`${name}: ${value};`), name)
+  }
+  for (const [, name] of scope.matchAll(VARIABLE_REFERENCE_PATTERN)) {
+    assert.ok(scopedNames.includes(name) || definedThemeNames.includes(name), name)
+  }
+})
+
+test('공개 웹은 보조 글자와 본문 크기, 기본과 강조 굵기의 기존 토큰을 공유한다', () => {
+  const scope = block(theme, PUBLIC_WEB_THEME_RULE)
+  const body = block(theme, PUBLIC_WEB_BODY_RULE)
+
+  assert.match(body, /font-size:\s*var\(--text-sm\);/)
+  assert.match(body, /font-weight:\s*var\(--font-weight-normal\);/)
+  for (const [name, reference] of Object.entries(PUBLIC_WEB_TYPE_TOKENS)) {
+    assert.ok(scope.includes(`${name}: var(${reference});`), name)
+  }
 })
 
 test('옅은 면 토큰은 행 바탕과 섞이지 않게 라이트, 다크 모두 불투명 색이다', () => {

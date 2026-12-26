@@ -1,13 +1,14 @@
 import { LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
 import { ChipGroup, ToggleChipGroup, Tooltip } from '@dfragon/ui'
 import { useState } from 'react'
+import { isDevelopmentSite } from '#shared/config/development-site'
 import { goldText } from '#shared/lib/gold-text'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { useLabItems } from './api/useLabItems'
+import { developmentEnchantGroups } from './development-enchants'
 import { LabItemTable } from './LabItemTable'
-import { LabTabs } from '#widgets/lab-tabs'
 import {
   accessoryRowsOf,
   type EnchantRole,
@@ -43,7 +44,6 @@ export function LabEnchantsPage(): React.JSX.Element {
 
   return (
     <div className="flex flex-col">
-      <LabTabs />
       <LabEnchantsBody role={role} tier={tier} onRoleChange={setRole} onTierChange={setTier} />
     </div>
   )
@@ -54,8 +54,12 @@ function FilterChips({
   tier,
   onRoleChange,
   onTierChange,
-  goldTerms = null
-}: Filters & { goldTerms?: readonly GoldTerm[] | null }): React.JSX.Element {
+  goldTerms = null,
+  showsPriceExamples = false
+}: Filters & {
+  goldTerms?: readonly GoldTerm[] | null
+  showsPriceExamples?: boolean
+}): React.JSX.Element {
   return (
     <div className="section flex flex-wrap items-center gap-x-6 gap-y-3 px-4">
       <SegmentedChips>
@@ -75,6 +79,9 @@ function FilterChips({
         />
       </SegmentedChips>
       {goldTerms !== null && <GoldTotal terms={goldTerms} />}
+      {showsPriceExamples && (
+        <p className="m-0 text-xs text-fg-muted">2026. 12. 22. 기준 가격 예시</p>
+      )}
     </div>
   )
 }
@@ -150,7 +157,8 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
         </>
       )
     case 'success': {
-      const { groups } = result.value
+      const showsPriceExamples = isDevelopmentSite && result.value.groups.length === 0
+      const groups = showsPriceExamples ? developmentEnchantGroups : result.value.groups
 
       if (!hasLabItems(groups)) {
         return <p className="section state">마법부여 카드가 없습니다.</p>
@@ -169,7 +177,7 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
       if (enchantRows.length === 0 && accessoryRows.length === 0) {
         return (
           <>
-            {filterChips}
+            <FilterChips {...filters} showsPriceExamples={showsPriceExamples} />
             <p className="section state">{emptyTitleOf(tier)}</p>
             {lastCheckedNote}
           </>
@@ -178,12 +186,14 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
 
       // 같은 부위의 여러 등급을 함께 사지 않으므로 등급을 골랐을 때만 합계를 보인다.
       const goldTerms =
-        tier === null ? null : [...goldTermsOf(enchantRows), ...goldTermsOf(accessoryRows)]
+        tier === null || showsPriceExamples
+          ? null
+          : [...goldTermsOf(enchantRows), ...goldTermsOf(accessoryRows)]
       const tierOnNarrow = tier === null
 
       return (
         <>
-          <FilterChips {...filters} goldTerms={goldTerms} />
+          <FilterChips {...filters} goldTerms={goldTerms} showsPriceExamples={showsPriceExamples} />
           {enchantRows.length > 0 && (
             <LabItemTable
               categoryLabel="부위"

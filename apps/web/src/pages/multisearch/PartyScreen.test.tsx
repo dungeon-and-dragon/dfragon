@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { act, type ComponentProps } from 'react'
+import { http, HttpResponse } from 'msw'
+import { server } from '#testing/test-support/msw-server'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PartyScreen } from './PartyScreen'
@@ -13,6 +16,7 @@ import {
   swapSeats
 } from '#features/capture-search'
 import { TestRouter } from '#testing/test-support/test-router'
+import { exposeAdventureLinks } from '#testing/test-support/visible-adventure-links'
 
 const CHARACTER_NAME_INPUT_SELECTOR = 'input[aria-label$="번 캐릭터 이름"]'
 
@@ -96,19 +100,21 @@ async function render({
   })
   await act(async () =>
     root.render(
-      <TestRouter>
-        <PartyScreen
-          resetKey="party"
-          actions={{
-            lookupSlot: vi.fn(),
-            pickCandidate: vi.fn(),
-            changeSnapshotAdventure: vi.fn()
-          }}
-          {...props}
-          seats={{ layout: PARTY_SEAT_LAYOUT, seatOrder, canMoveSeats, swapSeats: swap }}
-          slots={cards}
-        />
-      </TestRouter>
+      <TestQueryClient>
+        <TestRouter>
+          <PartyScreen
+            resetKey="party"
+            actions={{
+              lookupSlot: vi.fn(),
+              pickCandidate: vi.fn(),
+              changeSnapshotAdventure: vi.fn()
+            }}
+            {...props}
+            seats={{ layout: PARTY_SEAT_LAYOUT, seatOrder, canMoveSeats, swapSeats: swap }}
+            slots={cards}
+          />
+        </TestRouter>
+      </TestQueryClient>
     )
   )
 }
@@ -137,17 +143,29 @@ it('비동기 식별 성공은 OCR 첫 이름 대신 선택된 이름과 서버�
   expect(row.querySelector('img')?.getAttribute('src')).toBe(character.image)
 })
 
-it('찾은 캐릭터의 모험단과 길드 이름은 그 페이지로 가는 링크다', async () => {
+it('찾은 캐릭터의 모험단 이름은 팝업 버튼으로, 길드 이름은 길드 링크로 표시한다', async () => {
+  exposeAdventureLinks()
+  server.use(
+    http.get('*/api/public/adventures/by-character/cain/matched-id', () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '동네커피',
+        hasVisibleCharacters: true
+      })
+    )
+  )
   await render({
     slots: ['success', 'idle', 'idle', 'idle'],
     characters: [{ ...character, adventure: '동네커피', guildId: 'guild-1', guild: '필로시스' }]
   })
 
+  await vi.waitFor(() =>
+    expect(rows()[0].querySelector('button[aria-haspopup="dialog"]')?.textContent).toBe('동네커피')
+  )
   const links = [...rows()[0].querySelectorAll('a')].map((link) => [
     link.textContent,
     link.getAttribute('href')
   ])
-  expect(links).toContainEqual(['동네커피', '/adventures/%EB%8F%99%EB%84%A4%EC%BB%A4%ED%94%BC'])
   expect(links).toContainEqual(['필로시스', '/guilds/guild-1'])
 })
 

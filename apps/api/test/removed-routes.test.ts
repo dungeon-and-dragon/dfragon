@@ -20,6 +20,7 @@ test('제거된 경로는 404를 반환하고 provider를 호출하지 않는다
       assert.equal(response.status, 404)
     }
     for (const path of [
+      '/stats',
       '/docs',
       '/docs/openapi.json',
       '/characters/cain/character-id/appearance',

@@ -20,14 +20,28 @@ export function SimulatorHeader({
   changed: boolean
   onReset: () => void
 }): React.JSX.Element {
-  return (
-    <CharacterPageHeader title={title} detail={detail}>
+  const stats = (
+    <>
       <ScorePanel skillRates={skillRates} role={detail.card?.role ?? null} result={simulation} />
       <FameStat fame={detail.character.fame} simulation={simulation} />
       <Button size="sm" disabled={!changed} onClick={onReset}>
         초기화
       </Button>
-    </CharacterPageHeader>
+    </>
+  )
+
+  if (skillRates) {
+    return (
+      <CharacterPageHeader title={title} detail={detail}>
+        {stats}
+      </CharacterPageHeader>
+    )
+  }
+
+  return (
+    <div className="flex flex-wrap items-end gap-x-12 gap-y-4 p-4 max-sm:gap-x-6 md:p-3">
+      {stats}
+    </div>
   )
 }
 

@@ -94,11 +94,14 @@ type Acquisition =
 
 export type SeasonBackfillStatus = SeasonBackfillProgress & { running: boolean }
 
-type ActivitySeasonOf<Backfill> = {
+type ActivitySeasonMetadata = {
   id: number
   name: string
   startsAt: Date
   available: boolean
+}
+
+type ActivitySeasonOf<Backfill> = ActivitySeasonMetadata & {
   backfill?: Backfill
 }
 
@@ -174,6 +177,8 @@ export type AdventureActivityOf<Season> = SeasonActivity & {
 }
 
 export type AdventureActivity = AdventureActivityOf<ActivitySeason>
+
+export type PublicAdventureActivity = AdventureActivityOf<ActivitySeasonMetadata>
 
 export type ActivityItem = {
   code: number
@@ -260,7 +265,7 @@ export function isActivitySeasonAllowed(id: number): boolean {
 export function toActivitySeasons(
   seasons: readonly StoredSeason[],
   now: Date
-): StoredActivitySeason[] {
+): ActivitySeasonMetadata[] {
   return seasons
     .filter(({ startsAt }) => startsAt <= now)
     .map(({ id, name, startsAt }) => {
@@ -271,7 +276,7 @@ export function toActivitySeasons(
 }
 
 export function findActivitySeason(
-  seasons: readonly StoredActivitySeason[],
+  seasons: readonly ActivitySeasonMetadata[],
   seasonId: number | undefined
 ): ActivitySeasonRange | undefined {
   const index =

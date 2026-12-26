@@ -5,6 +5,8 @@ const route = getRouteApi('/search')
 
 export function CharacterSearchPage(): React.JSX.Element {
   const query = route.useSearch()
+  const submitted =
+    query.characterName !== undefined || query.adventureName !== undefined ? query : undefined
 
-  return <CharacterSearchScreen query={query} />
+  return <CharacterSearchScreen query={submitted} />
 }

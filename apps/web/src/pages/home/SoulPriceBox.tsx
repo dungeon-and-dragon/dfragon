@@ -1,3 +1,4 @@
+import { TableScroll, useDataTable } from '@dfragon/ui'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -5,7 +6,9 @@ import { ListBox } from '#shared/ui/ListBox'
 import { type SoulPrice, useSoulPrices } from './api/useSoulPrices'
 
 const NAME = '소울 결정 가격'
+const REVELATIONS_PER_HELL_RUN = 49
 const SKELETON_COUNT = 6
+const LOADING_ROWS = Array.from({ length: SKELETON_COUNT }, () => null)
 const integer = new Intl.NumberFormat('ko-KR')
 
 function goldOf(value: number | null): string {
@@ -16,18 +19,23 @@ function goldOf(value: number | null): string {
   return integer.format(value)
 }
 
-function goldPerRevelation({ unitPrice, revelationCount }: SoulPrice): number | null {
+function goldForRevelations(
+  { unitPrice, revelationCount }: SoulPrice,
+  count: number
+): number | null {
   if (unitPrice === null) {
     return null
   }
 
-  return Math.round(unitPrice / revelationCount)
+  return Math.round((unitPrice * count) / revelationCount)
 }
 
-export function SoulPriceBox(): React.JSX.Element {
+export function SoulPriceBox({ heading = 'h2' }: { heading?: 'h1' | 'h2' }): React.JSX.Element {
   return (
-    <div className="min-w-0 flex-[1_1_400px]">
-      <SoulPrices />
+    <div className="min-w-0 flex-[1_1_400px] max-sm:-mx-4">
+      <ListBox name={NAME} heading={heading}>
+        <SoulPrices />
+      </ListBox>
     </div>
   )
 }
@@ -37,80 +45,120 @@ function SoulPrices(): React.JSX.Element {
 
   switch (result.status) {
     case 'loading':
-      return (
-        <ListBox name={NAME}>
-          <div aria-busy="true">
-            <SoulPriceTable>
-              {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-                <SkeletonRow key={index} />
-              ))}
-            </SoulPriceTable>
-          </div>
-        </ListBox>
-      )
+      return <SoulPriceTable />
     case 'error':
-      return (
-        <ListBox name={NAME}>
-          <StateMessage kind="error">{result.message}</StateMessage>
-        </ListBox>
-      )
+      return <StateMessage kind="error">{result.message}</StateMessage>
     case 'success':
-      return (
-        <ListBox name={NAME}>
-          <SoulPriceTable>
-            {result.value.map((crystal) => (
-              <tr key={crystal.itemName}>
-                <td>
-                  <span title={crystal.itemName} className="inline-block align-middle">
-                    <ItemIcon
-                      itemId={crystal.itemId}
-                      rarity={itemRarityOfGrade(crystal.itemRarity)}
-                    />
-                  </span>
-                </td>
-                <td className="table-num">{goldOf(crystal.unitPrice)}</td>
-                <td className="table-num font-semibold">{goldOf(goldPerRevelation(crystal))}</td>
-              </tr>
-            ))}
-          </SoulPriceTable>
-        </ListBox>
-      )
+      return <SoulPriceTable rows={result.value} />
   }
 }
 
-function SoulPriceTable({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div className="table-scroll">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col" />
-            <th scope="col" className="table-num">
-              가격
-            </th>
-            <th scope="col" className="table-num">
-              계시 환산
-            </th>
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  )
-}
+function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.Element {
+  const table = useDataTable<SoulPrice | null>({
+    data: rows ?? LOADING_ROWS,
+    getRowId: (row, index) => {
+      const id = row?.itemName
 
-function SkeletonRow(): React.JSX.Element {
+      if (id == null) {
+        return String(index)
+      }
+
+      return id
+    },
+    columns: [
+      {
+        id: 'crystal',
+        header: <th scope="col" />,
+        cell: (crystal) => (
+          <td>
+            <span className="flex items-center gap-2 whitespace-normal max-sm:gap-1">
+              {crystal !== null ? (
+                <>
+                  <ItemIcon
+                    itemId={crystal.itemId}
+                    rarity={itemRarityOfGrade(crystal.itemRarity)}
+                  />
+                  {crystal.itemName}
+                </>
+              ) : (
+                <>
+                  <span className="skeleton size-game-icon" />
+                  <span className="skeleton-text w-[80px] max-sm:w-12" />
+                </>
+              )}
+            </span>
+          </td>
+        )
+      },
+      {
+        id: 'price',
+        header: (
+          <th scope="col" className="table-num">
+            가격
+          </th>
+        ),
+        cell: (crystal) => (
+          <td className="table-num">
+            {crystal !== null ? (
+              goldOf(crystal.unitPrice)
+            ) : (
+              <span className="skeleton-text ml-auto w-[64px]" />
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'revelation',
+        header: (
+          <th scope="col" className="table-num">
+            1개당 가격
+          </th>
+        ),
+        cell: (crystal) => (
+          <td className="table-num font-semibold">
+            {crystal !== null ? (
+              goldOf(goldForRevelations(crystal, 1))
+            ) : (
+              <span className="skeleton-text ml-auto w-[40px]" />
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'hellRun',
+        header: (
+          <th scope="col" className="table-num">
+            헬 1판당 가격 ({REVELATIONS_PER_HELL_RUN}개)
+          </th>
+        ),
+        cell: (crystal) => (
+          <td className="table-num">
+            {crystal !== null ? (
+              goldOf(goldForRevelations(crystal, REVELATIONS_PER_HELL_RUN))
+            ) : (
+              <span className="skeleton-text ml-auto w-[48px]" />
+            )}
+          </td>
+        )
+      }
+    ]
+  })
+
   return (
-    <tr aria-hidden>
-      <td>
-        <span className="skeleton inline-block size-game-icon align-middle" />
-      </td>
-      <td className="table-num">
-        <span className="skeleton-text ml-auto w-[64px]" />
-      </td>
-      <td className="table-num">
-        <span className="skeleton-text ml-auto w-[56px]" />
-      </td>
-    </tr>
+    <TableScroll>
+      <table
+        aria-busy={rows === undefined}
+        className="table max-sm:text-xs max-sm:[&_:is(th,td):not(:first-child)]:pl-1 max-sm:[&_:is(th,td):not(:last-child)]:pr-1"
+      >
+        <thead>{table.header}</thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <tr key={row.id} aria-hidden={row.original === null || undefined}>
+              {row.cells}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
   )
 }

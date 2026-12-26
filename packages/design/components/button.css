@@ -140,3 +140,17 @@
     inset: -5px;
   }
 }
+
+:root[data-theme='public-web'] .btn {
+  box-sizing: border-box;
+}
+
+:root[data-theme='public-web'] .btn-primary {
+  font-weight: var(--font-weight-semibold);
+}
+
+:root[data-theme='public-web'] .btn:disabled {
+  border-color: var(--color-control);
+  background-color: var(--color-control);
+  font-weight: var(--font-weight-normal);
+}

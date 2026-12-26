@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {
   createDatabaseClient,
-  readCharacterStats,
   readDatabaseConfiguration,
   readFameRanking,
   recordCharacterBasic,
@@ -10,16 +9,10 @@ import {
   recordCharacterSkillStyle,
   recordItemDictionary
 } from '@dfragon/database'
-import {
-  StatsJobService,
-  createCharacterStatsJob
-} from './dist/application/ranking-stats/stats-jobs.js'
-import { DatabaseStatsJobRepository } from './dist/infrastructure/database/stats-jobs.js'
 
-// 합성 캐릭터다. 앞 단계가 넣은 행이 있어 통계는 넣기 전후의 차이로 확인한다.
+// 합성 캐릭터다.
 const jobId = 'synthetic-rank-job'
 const limitJobId = 'synthetic-limit-job'
-const bucketJobId = 'synthetic-bucket-job'
 const basic = (serverId, characterId, jobGrowId, fame, job = jobId) => ({
   serverId,
   characterId,
@@ -35,31 +28,18 @@ const basic = (serverId, characterId, jobGrowId, fame, job = jobId) => ({
   guildName: null
 })
 const ids = (rows) => rows.map(({ serverId, characterId }) => `${serverId}/${characterId}`)
-const bucketCounts = ({ fameDistribution }) =>
-  new Map(fameDistribution.map(({ from, to, count }) => [from, { to, count }]))
-const serverCounts = ({ servers }) =>
-  new Map(servers.map(({ serverId, count }) => [serverId, count]))
 
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
 try {
-  const before = await readCharacterStats(client)
-  // 1천 단위 구간 경계 앞뒤의 명성(69999, 70000, 79999, 80000, 124999, 125000)과 명성이 없는 캐릭터를 둔다.
   for (const character of [
     basic('cain', 'rank-a1', 'grow-a', 80000),
     basic('siroco', 'rank-a2', 'grow-a', 79999),
     basic('cain', 'rank-b1', 'grow-b', 70000),
     basic('cain', 'rank-b2', 'grow-b', 69999),
-    basic('bakal', 'rank-no-fame', 'grow-b', null),
-    basic('bakal', 'bucket-1', 'grow-bucket', 124500, bucketJobId),
-    basic('bakal', 'bucket-2', 'grow-bucket', 124999, bucketJobId),
-    basic('bakal', 'bucket-3', 'grow-bucket', 125000, bucketJobId)
+    basic('bakal', 'rank-no-fame', 'grow-b', null)
   ]) {
     await recordCharacterBasic(client, character)
   }
-  await recordCharacterBasic(client, {
-    ...basic('bakal', 'bucket-not-awakened', 'grow-bucket', 124700, bucketJobId),
-    jobGrowName: '합성grow-bucket'
-  })
   const scoreEngine = {
     package: 'dnfscore-native 0.4.2',
     rulesRev: 'rev14',
@@ -125,81 +105,7 @@ try {
   assert.equal(overall.length, 100)
   assert.equal(overall[0].fame, 200101)
 
-  const after = await readCharacterStats(client)
-  assert.equal(after.total - before.total, 109)
-  const serversBefore = serverCounts(before)
-  assert.deepEqual(
-    [...serverCounts(after)]
-      .map(([serverId, count]) => [serverId, count - (serversBefore.get(serverId) ?? 0)])
-      .filter(([, added]) => added > 0)
-      .sort(),
-    [
-      ['bakal', 4],
-      ['cain', 3],
-      ['prey', 101],
-      ['siroco', 1]
-    ]
-  )
-  const bucketsBefore = bucketCounts(before)
-  assert.deepEqual(
-    [...bucketCounts(after)]
-      .map(([from, { to, count }]) => [from, to, count - (bucketsBefore.get(from)?.count ?? 0)])
-      .filter(([, , added]) => added > 0),
-    [
-      [69000, 70000, 1],
-      [70000, 71000, 1],
-      [79000, 80000, 1],
-      [80000, 81000, 1],
-      [124000, 125000, 2],
-      [125000, 126000, 1],
-      [200000, 201000, 101]
-    ]
-  )
-  assert.deepEqual(
-    after.jobs.filter((job) => job.jobId === bucketJobId),
-    [
-      {
-        jobId: bucketJobId,
-        jobGrowId: 'grow-bucket',
-        jobName: '합성직업',
-        jobGrowName: '眞 합성grow-bucket',
-        count: 3,
-        averageFame: 124833,
-        fameBuckets: [{ from: 120000, to: 130000, count: 3 }]
-      }
-    ]
-  )
-  assert.deepEqual(
-    after.jobs.filter((job) => job.jobId === jobId),
-    [
-      {
-        jobId,
-        jobGrowId: 'grow-b',
-        jobName: '합성직업',
-        jobGrowName: '眞 합성grow-b',
-        count: 3,
-        averageFame: 69999.5,
-        fameBuckets: [
-          { from: 60000, to: 70000, count: 1 },
-          { from: 70000, to: 80000, count: 1 }
-        ]
-      },
-      {
-        jobId,
-        jobGrowId: 'grow-a',
-        jobName: '합성직업',
-        jobGrowName: '眞 합성grow-a',
-        count: 2,
-        averageFame: 79999.5,
-        fameBuckets: [
-          { from: 70000, to: 80000, count: 1 },
-          { from: 80000, to: 90000, count: 1 }
-        ]
-      }
-    ]
-  )
-
-  // network namespace를 함께 쓰는 API 컨테이너를 불러 runtime 연결과 저장분 읽기까지 확인한다.
+  // network namespace를 함께 쓰는 API 컨테이너를 불러 runtime 연결과 랭킹 조회까지 확인한다.
   const get = async (path) => {
     const response = await fetch(new URL(path, 'http://127.0.0.1:3000'))
     assert.equal(response.status, 200, path)
@@ -218,48 +124,6 @@ try {
     rankingAnswer.characters.some((row) => Object.hasOwn(row, 'rank')),
     false
   )
-  assert.deepEqual(await get('/stats'), {
-    total: 0,
-    servers: [],
-    jobs: [],
-    fameDistribution: [],
-    computedAt: null
-  })
-  const statsJob = createCharacterStatsJob(
-    new StatsJobService(new DatabaseStatsJobRepository(client))
-  )
-  await statsJob.run({}, { reportProgress: () => {} })
-  const { computedAt } = await client.characterStatsSnapshot.findUniqueOrThrow({
-    where: { id: 1 }
-  })
-  const statsAnswer = await get('/stats')
-  assert.equal(statsAnswer.computedAt, computedAt.toISOString())
-  assert.equal(statsAnswer.total, after.total)
-  assert.deepEqual(
-    statsAnswer.jobs
-      .filter((job) => job.jobId === jobId)
-      .map(({ jobGrowId, averageFame }) => [jobGrowId, averageFame]),
-    [
-      ['grow-b', 70000],
-      ['grow-a', 80000]
-    ]
-  )
-  // 요청은 계산하지 않으므로 저장 뒤 더한 캐릭터는 다음 job 실행 전까지 응답에 들지 않는다.
-  await recordCharacterBasic(client, basic('cain', 'rank-after-snapshot', 'grow-a', 90000))
-  assert.deepEqual(await get('/stats'), statsAnswer)
-
-  // 직업별 명성 구간을 저장하기 전에 만든 스냅샷도 구간을 빈 배열로 채워 내려준다.
-  const savedStats = await client.characterStatsSnapshot.findUniqueOrThrow({ where: { id: 1 } })
-  const jobsWithoutBuckets = savedStats.jobs.map(({ fameBuckets: _fameBuckets, ...job }) => job)
-  await client.characterStatsSnapshot.update({
-    where: { id: 1 },
-    data: { jobs: jobsWithoutBuckets }
-  })
-  assert.deepEqual(
-    (await get('/stats')).jobs.map(({ fameBuckets }) => fameBuckets),
-    savedStats.jobs.map(() => [])
-  )
-  await client.characterStatsSnapshot.update({ where: { id: 1 }, data: { jobs: savedStats.jobs } })
 
   // 두 세트를 낀 캐릭터 105명이다. 99~102위가 같은 명성이고 서버가 번갈아, 5쪽과 6쪽 사이인 100위와 101위 경계가 같은 명성의 서버 순서에 걸린다.
   const fairy = { id: 'set-rank-fairy', name: '소울 페어리 세트' }

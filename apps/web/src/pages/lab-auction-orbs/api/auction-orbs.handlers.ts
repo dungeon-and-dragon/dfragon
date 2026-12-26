@@ -1,11 +1,12 @@
 import { HttpResponse, http } from 'msw'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
+import { ownedCharactersUrl } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import type { Orb } from '#pages/lab-auction-orbs/auction-orbs'
 
-const characters = storyRankedCharacters(7).map((character) => ({
+const characters = storyRankedCharacters(10).map((character, index) => ({
   ...character,
-  adventureName: '모험단1'
+  adventureName: index < 7 ? '모험단1' : '모험단2'
 }))
 const hard = { content: 'diregie', kind: 'hard' } as const
 const special = { content: 'diregie', kind: 'special' } as const
@@ -131,59 +132,67 @@ export const storyOrbs: Orb[] = [
   }
 ]
 
+function comparisonOf(orb: Orb, effectId: string, fame: number | null, index: number) {
+  const baseline = 1388832 - index * 613
+  const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null
+  const delta = orb.slot === 'EARRING' ? 0 : added
+  const simulated = delta !== null ? baseline + delta : null
+  const source = 'legacy_fusion_policy_a'
+  const score =
+    index === 1 && simulated !== null
+      ? {
+          baseline: null,
+          simulated: null,
+          baselineApproximate: { value: baseline, source },
+          simulatedApproximate: { value: simulated, source }
+        }
+      : { baseline, simulated }
+  const status = [
+    { name: '모든 속성 강화', value: 35 },
+    { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
+  ]
+  const current = index === 2 ? null : { status }
+  const fameGain = orb.slot === 'EARRING' ? 0 : [11, 0, 221, 11, 11, 0, 0][index]
+  const nextFame = (fame ?? 0) + fameGain
+
+  return { id: orb.id, effectId, current, score, fame: { baseline: fame, simulated: nextFame } }
+}
+
 export const catalogUrl = API_BASE_URL + '/lab/auction-orbs'
 export const compareUrl = API_BASE_URL + '/characters/auction-orbs'
 export const auctionHandlers = [
   http.get(catalogUrl, () => HttpResponse.json({ orbs: storyOrbs })),
-  http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
-    HttpResponse.json({ adventureName: '모험단1', characters })
-  ),
+  http.get(ownedCharactersUrl, ({ params }) => {
+    const adventureName = params.adventureId === '32' ? '모험단2' : '모험단1'
+    const roster = characters.filter((character) => character.adventureName === adventureName)
+
+    return HttpResponse.json({ adventureName, characters: roster })
+  }),
   http.post(compareUrl, async ({ request }) => {
-    const content = new URL(request.url).searchParams.get('content')
+    const query = new URL(request.url).searchParams
+    const [orbId, ...duplicates] = query.getAll('orbId')
+    const content = query.get('content')
+    const orb = storyOrbs.find(
+      (item) =>
+        String(item.id) === orbId && item.sources.some((source) => source.content === content)
+    )
+    const effect = orb?.effect
+    if (duplicates.length > 0 || orb === undefined || effect == null) {
+      return HttpResponse.json({ error: { code: 'INVALID_SIMULATION_REQUEST' } }, { status: 400 })
+    }
+
     const identities = (await request.json()) as { serverId: string; characterId: string }[]
     const comparisons = identities.map(({ serverId, characterId }) => {
-      const index = characters.findIndex(
+      const position = characters.findIndex(
         (character) => character.characterId === characterId && character.serverId === serverId
       )
-      const { role, fame } = characters[index]
-      const results = storyOrbs
-        .filter(
-          (orb) =>
-            orb.role === role &&
-            orb.effect &&
-            orb.sources.some((source) => source.content === content)
-        )
-        .map((orb) => {
-          const baseline = 1388832 - index * 613
-          const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null
-          const delta = orb.slot === 'EARRING' ? 0 : added
-          const simulated = delta !== null ? baseline + delta : null
-          const source = 'legacy_fusion_policy_a'
-          const score =
-            index === 1 && simulated !== null
-              ? {
-                  baseline: null,
-                  simulated: null,
-                  baselineApproximate: { value: baseline, source },
-                  simulatedApproximate: { value: simulated, source }
-                }
-              : { baseline, simulated }
-          const status = [
-            { name: '모든 속성 강화', value: 35 },
-            { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
-          ]
-          const current = index === 2 ? null : { status }
-          const fameGain = orb.slot === 'EARRING' ? 0 : [11, 0, 221, 11, 11, 0, 0][index]
-          const nextFame = (fame ?? 0) + fameGain
+      if (position < 0) {
+        return { serverId, characterId, comparison: null }
+      }
 
-          return {
-            id: orb.id,
-            effectId: orb.effect?.id,
-            current,
-            score,
-            fame: { baseline: fame, simulated: nextFame }
-          }
-        })
+      const { role, fame } = characters[position]
+      const index = position % 7
+      const results = orb.role === role ? [comparisonOf(orb, effect.id, fame, index)] : []
       const fetchedAt = new Date(Date.now() - 60000 * (index + 1)).toISOString()
 
       return { serverId, characterId, comparison: { role, fetchedAt, results } }

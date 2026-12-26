@@ -36,7 +36,7 @@ function SetSelect({
       items={items}
       disabled={disabled}
     >
-      <Select.Trigger size="sm" aria-label={label}>
+      <Select.Trigger size="sm" aria-label={label} data-filter-active={value !== undefined}>
         <Select.Value />
       </Select.Trigger>
       <Select.Popup aria-label={label} sheet>

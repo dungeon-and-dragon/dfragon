@@ -1,5 +1,5 @@
 import {
-  type DatabaseClient,
+  type DatabaseTransaction,
   readAdventureCharacters,
   readCharactersTimelineItems,
   readItemDictionary,
@@ -16,13 +16,13 @@ import {
 } from '#domain/adventure-guild/index.js'
 
 export async function readAdventureEquipment(
-  client: DatabaseClient,
-  adventureName: string,
+  client: DatabaseTransaction,
+  adventureId: bigint,
   now: Date
 ): Promise<AdventureEquipment> {
   const [seasons, characters] = await Promise.all([
     readSeasons(client),
-    readAdventureCharacters(client, adventureName)
+    readAdventureCharacters(client, adventureId)
   ])
   const window = toEquipmentWindow(seasons, now)
   const records =

@@ -1,4 +1,5 @@
 import type { EnchantGradeRole, EnchantGradeSlot } from '@dfragon/lib/enchant-grades'
+import { parseProfessionsCatalog, type ProfessionsCatalog } from '@dfragon/lib/professions'
 import { SKILL_WINDOW_INDEX_PATH } from '@dfragon/lib/skill-window'
 import ky, { type KyInstance, type KyResponse } from 'ky'
 import type { z } from 'zod'
@@ -32,6 +33,10 @@ import {
   labItemListSchema,
   type PatchSkillList,
   patchSkillListSchema,
+  type ProfessionRecipeList,
+  type ProfessionRecipeVisibility,
+  professionRecipeListSchema,
+  professionRecipeSchema,
   type QueueList,
   queueListSchema,
   requeueSchema,
@@ -101,6 +106,11 @@ export type PatchSkillLevelCapChange = {
 }
 
 export type OpsClient = {
+  readProfessionsCatalog: () => Promise<ProfessionsCatalog>
+  readProfessionRecipes: () => Promise<ProfessionRecipeList>
+  setProfessionRecipeVisibility: (
+    change: Pick<ProfessionRecipeVisibility, 'recipeKey' | 'shown'>
+  ) => Promise<ProfessionRecipeVisibility>
   readJobs: () => Promise<JobList>
   readRuns: (before: number | undefined) => Promise<RunPage>
   requestRun: (name: string, args: Record<string, unknown>) => Promise<void>
@@ -202,6 +212,28 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
   })
 
   return {
+    readProfessionsCatalog: async () => {
+      const response = await http.get(new URL('/professions/professions.v1.json', baseUrl))
+
+      if (!response.ok) {
+        return throwFailure(response)
+      }
+
+      const catalog = parseProfessionsCatalog(await response.json())
+
+      if (catalog === null) {
+        throw new Error('전문직업 데이터 형식이 올바르지 않습니다.')
+      }
+
+      return catalog
+    },
+    readProfessionRecipes: async () =>
+      readBody(await http.get('profession-recipes'), professionRecipeListSchema),
+    setProfessionRecipeVisibility: async ({ recipeKey, shown }) => {
+      const path = `profession-recipes/${encodeURIComponent(recipeKey)}`
+
+      return readBody(await http.patch(path, { json: { shown } }), professionRecipeSchema)
+    },
     readJobs: async () => readBody(await http.get('jobs'), jobListSchema),
     readRuns: async (before) => {
       const searchParams = before !== undefined ? { before } : {}

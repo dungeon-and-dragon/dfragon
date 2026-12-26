@@ -9,6 +9,11 @@ export const soulPricesHandlers = {
   prices: http.get(SOUL_PRICES_URL, () =>
     HttpResponse.json({ crystals: soulPricesFixture.crystals })
   ),
+  unavailable: http.get(SOUL_PRICES_URL, () => {
+    const crystals = soulPricesFixture.crystals.map((crystal) => ({ ...crystal, unitPrice: null }))
+
+    return HttpResponse.json({ crystals })
+  }),
   loading: http.get(SOUL_PRICES_URL, async () => {
     await delay('infinite')
   }),

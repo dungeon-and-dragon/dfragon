@@ -1,6 +1,6 @@
 import { useId } from 'react'
 
-const EFFECTIVE_DATE = '시행일: 2026년 11월 22일'
+const EFFECTIVE_DATE = '시행일: 2026년 12월 23일'
 const CONTACT_EMAIL = 'me@dfragon.com'
 
 export function TermsPage(): React.JSX.Element {
@@ -19,6 +19,15 @@ export function TermsPage(): React.JSX.Element {
         clauses={[
           '캐릭터 정보는 실시간 정보와 다를 수 있습니다.',
           '장비점수, 버프점수는 DFragon이 계산한 값입니다.'
+        ]}
+      />
+      <ClauseSection
+        title="계정과 모험단"
+        clauses={[
+          'Discord 계정으로 가입하고 장비 해제 인증을 마친 모험단을 관리할 수 있습니다.',
+          '한 계정에 모험단을 최대 10개까지 연동할 수 있으며, 각 모험단은 한 계정에서 관리합니다.',
+          '공개 설정은 공개 모험단 목록에 적용됩니다. 캐릭터 검색, 상세, 랭킹은 계속 공개됩니다.',
+          '탈퇴하거나 연동을 해제하면 관리 권한이 사라지고 캐릭터 숨김 상태는 유지됩니다.'
         ]}
       />
       <ClauseSection
@@ -41,6 +50,45 @@ export function TermsPage(): React.JSX.Element {
 export function PrivacyPage(): React.JSX.Element {
   return (
     <LegalPage title="개인정보처리방침">
+      <FactSection
+        title="Discord 계정"
+        facts={[
+          [
+            '수집 항목',
+            'Discord 사용자 ID, 사용자 이름, 표시 이름, 프로필 이미지 주소, 로그인 세션'
+          ],
+          ['목적', '가입, 로그인, 프로필 표시'],
+          [
+            '보관 기간',
+            '계정 정보는 탈퇴할 때까지 보관합니다. 세션은 마지막 활동부터 30일 동안 유지합니다.'
+          ]
+        ]}
+      />
+      <FactSection
+        title="가입 대기 정보"
+        facts={[
+          ['수집 항목', 'Discord 프로필과 로그인 전 화면 주소'],
+          ['목적', '가입 동의 확인과 이전 화면으로 이동'],
+          [
+            '보관 기간',
+            '동의하거나 취소하면 바로 삭제합니다. 10분이 지나면 만료되며 다음 로그인을 시작할 때 만료된 정보를 삭제합니다.'
+          ]
+        ]}
+      />
+      <FactSection
+        title="모험단 연동"
+        facts={[
+          [
+            '수집 항목',
+            '연동한 모험단, 인증 캐릭터의 서버, 캐릭터 ID, 이름, 직업, 명성, 장착 장비 정보, 공개 및 숙제 설정'
+          ],
+          ['목적', '장비 해제 인증, 모험단 관리 권한 확인, 캐릭터 공개 및 숙제 관리'],
+          [
+            '탈퇴 시 처리',
+            '계정에 연결된 인증 기록, 연동 권한과 개인 설정을 삭제합니다. 공개 모험단 목록에서 숨긴 캐릭터의 숨김 상태는 유지합니다.'
+          ]
+        ]}
+      />
       <FactSection
         title="방문 통계"
         facts={[

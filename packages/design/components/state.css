@@ -3,7 +3,7 @@
  * <p class="state">즐겨찾기한 캐릭터가 없습니다.</p>
  * <p class="state state-error" role="alert">랭킹을 받지 못했습니다.</p>
  * <div class="state state-pending" role="status"><span class="loading-line"><span></span></span>받는 중입니다.</div>
- * 로딩 막대의 진행 조각은 웹이 GSAP로 움직인다. 움직이지 않을 때는 가운데에 멈춰 있다.
+ * 웹의 로딩 막대는 loading-line-animated를 붙여 진행 조각을 움직인다.
  */
 .state {
   display: flex;
@@ -57,4 +57,23 @@
 .loading-line-sm > span {
   left: calc(50% - 8px);
   width: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-line-animated > span {
+    transform-origin: left center;
+    animation: loading-line-pass calc(var(--beat) * 2) var(--ease-standard) infinite;
+  }
+}
+
+@keyframes loading-line-pass {
+  from {
+    transform: translateX(-200%) scaleX(0.5);
+  }
+  50% {
+    transform: translateX(0%) scaleX(1);
+  }
+  to {
+    transform: translateX(200%) scaleX(0.5);
+  }
 }

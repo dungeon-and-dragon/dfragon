@@ -17,6 +17,7 @@ import {
 } from '#entities/ranking/api/skill-stats.handlers'
 import { storyWeaponMasterCatalog } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
+import { RANKING_COLUMN_SIZES } from '#shared/ui/table-preferences'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -30,6 +31,7 @@ let setStatsQueries: Record<string, string>[]
 let itemStatsQueries: Record<string, string>[]
 
 beforeEach(() => {
+  localStorage.clear()
   requests = []
   setStatsQueries = []
   itemStatsQueries = []
@@ -42,6 +44,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -241,7 +244,7 @@ it('검색 기준만 고른 주소는 목록을 그리지 않고 받지 않으�
   expect(confirmButton().disabled).toBe(true)
   expect(chip('초기화').disabled).toBe(false)
 
-  await pickOption('검색 기준', '버프 점수')
+  await act(async () => chip('버프 점수').click())
   expect(confirmButton().disabled).toBe(true)
   await act(async () => chip(RANKING_JOBS[0].name).click())
   expect(confirmButton().disabled).toBe(false)
@@ -759,7 +762,11 @@ it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바�
     setResponses()
   )
 
+  expect(setSelect('장비 세트').dataset.filterActive).toBe('false')
+  expect(setSelect('서약 세트').dataset.filterActive).toBe('true')
+  expect(setSelect('서약 선택지').dataset.filterActive).toBe('true')
   await pickOption('장비 세트', '황금향')
+  expect(setSelect('장비 세트').dataset.filterActive).toBe('true')
   expect(onFilterChange).not.toHaveBeenCalled()
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
@@ -769,6 +776,9 @@ it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바�
     oathSetOption: '용투 : 용제 강림'
   })
   await pickOption('서약 세트', '서약 세트 전체')
+  expect(setSelect('서약 세트').dataset.filterActive).toBe('false')
+  expect(setSelect('서약 선택지').dataset.filterActive).toBe('false')
+  expect(setSelect('서약 선택지').disabled).toBe(true)
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({ jobId, equipmentSetId: GOLDEN })
   await act(async () => chip(RANKING_JOBS[0].name).click())
@@ -983,6 +993,27 @@ it('무기는 하나만 골라 바꾸고, 유일 장비는 다른 부위를 더�
   await pickOption('유일 장비', '광휘를 머금은 눈동자')
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['support-1', 'weapon-b'] })
+})
+
+it('처음부터 고른 무기와 유일 장비를 각각 해제하면 강조가 사라진다', async () => {
+  const responses = itemResponses(itemStatsOf([['weapon-a', 3]]))
+  await render(
+    async () => rankingOf(1),
+    { itemIds: ['ring-1', 'weapon-a'] },
+    () => {},
+    responses
+  )
+
+  await vi.waitFor(() => expect(setSelect('무기').textContent).toBe('무기 weapon-a'))
+  expect(setSelect('무기').dataset.filterActive).toBe('true')
+  expect(setSelect('유일 장비').dataset.filterActive).toBe('true')
+
+  await pickOption('무기', '무기 전체')
+  expect(setSelect('무기').dataset.filterActive).toBe('false')
+  expect(setSelect('유일 장비').dataset.filterActive).toBe('true')
+
+  await pickOption('유일 장비', '광휘를 머금은 눈동자')
+  expect(setSelect('유일 장비').dataset.filterActive).toBe('false')
 })
 
 it('같은 부위의 다른 유일 장비를 고르면 그 부위의 선택을 바꾸고 개수는 늘리지 않는다', async () => {
@@ -1630,8 +1661,10 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
     onFilterChange
   )
 
-  expect(setSelect('검색 기준').textContent).toContain('명성')
-  await pickOption('검색 기준', '장비 점수')
+  expect(chip('명성').getAttribute('aria-pressed')).toBe('true')
+  await act(async () => chip('명성').click())
+  expect(rangeInputs()[0]?.value).toBe('136,000')
+  await act(async () => chip('장비 점수').click())
   expect(rangeInputs().map((input) => input.value)).toEqual(['', ''])
   expect(onFilterChange).not.toHaveBeenCalled()
   await confirm()
@@ -1647,8 +1680,8 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
     { sort: 'equipmentScore', scoreFrom: 1300000 },
     onFilterChange
   )
-  await pickOption('검색 기준', '명성')
-  expect(setSelect('검색 기준').textContent).toContain('명성')
+  await act(async () => chip('명성').click())
+  expect(chip('명성').getAttribute('aria-pressed')).toBe('true')
   expect(rangeInputs().map((input) => input.value)).toEqual(['', ''])
   expect(confirmButton().disabled).toBe(true)
   expect(onFilterChange).toHaveBeenCalledTimes(1)
@@ -1732,7 +1765,7 @@ it('이미 그 기준으로 정렬한 헤더를 누르면 넣어 둔 범위를 �
   expect(onFilterChange).not.toHaveBeenCalled()
 })
 
-it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값을 보이고, 범위 입력에서 Enter를 누르면 점수 범위로 검색하며 점수 헤더에 내림차순을 표시한다', async () => {
+it('점수 기준이 든 필터로 들어오면 선택 바와 입력에 그 값을 보이고, 범위 입력에서 Enter를 누르면 점수 범위로 검색하며 점수 헤더에 내림차순을 표시한다', async () => {
   const onFilterChange = vi.fn()
   await render(
     async () => rankingOf(1),
@@ -1741,7 +1774,7 @@ it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값�
   )
 
   expect(queries()).toEqual([{ sort: 'equipmentScore', scoreFrom: '1300000', scoreTo: '1400000' }])
-  expect(setSelect('검색 기준').textContent).toContain('장비 점수')
+  expect(chip('장비 점수').getAttribute('aria-pressed')).toBe('true')
   expect(rangeInputs().map((input) => [input.getAttribute('aria-label'), input.value])).toEqual([
     ['최저 장비 점수', '1,300,000'],
     ['최대 장비 점수', '1,400,000']
@@ -1870,4 +1903,422 @@ it('검색 기준만 점수로 바꾼 필터도 초기화로 지운다', async (
   expect(chip('초기화').disabled).toBe(false)
   await act(async () => chip('초기화').click())
   expect(onFilterChange).toHaveBeenLastCalledWith({})
+})
+
+it('조건 검색 표는 캐릭터 열을 고정 및 해제하고 서버가 준 순서를 클라이언트에서 다시 정렬하지 않는다', async () => {
+  const onFilterChange = vi.fn()
+  const unsorted = [
+    rankedCharacter(1, { characterName: '합성낮음', fame: 50_000 }),
+    rankedCharacter(2, { characterName: '합성높음', fame: 90_000 }),
+    rankedCharacter(3, { characterName: '합성중간', fame: 70_000 })
+  ]
+  await render(
+    async () => ({ characters: unsorted, pageCount: 1 }),
+    { jobId: RANKING_JOBS[0].jobId },
+    onFilterChange
+  )
+
+  const tableEl = container.querySelector('table')!
+  expect(tableEl.getAttribute('data-pinned')).toBe('true')
+  const names = () =>
+    [...container.querySelectorAll('tbody a[href^="/c/"]')].map((a) => a.textContent)
+  expect(names()).toEqual(['합성낮음', '합성높음', '합성중간'])
+
+  const unpin = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="캐릭터 열 고정 해제"]'
+  )!
+  expect(unpin).not.toBeNull()
+  await act(async () => unpin.click())
+  expect(tableEl.getAttribute('data-pinned')).toBeNull()
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="캐릭터 열 고정"]')!.click()
+  )
+  expect(tableEl.getAttribute('data-pinned')).toBe('true')
+
+  const scoreHeading = [...container.querySelectorAll<HTMLButtonElement>('thead button')].find(
+    (btn) => btn.textContent === '점수'
+  )!
+  expect(scoreHeading.getAttribute('aria-label')).toBeNull()
+  await act(async () => scoreHeading.click())
+  expect(onFilterChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sort: 'equipmentScore' })
+  )
+  expect(names()).toEqual(['합성낮음', '합성높음', '합성중간'])
+})
+
+it('서버가 준 행 개수를 다시 자르지 않고, 페이지 수가 줄어도 잘못된 이동을 막는다', async () => {
+  await render(async (page) => {
+    if (page === 2) {
+      return { characters: rankingOf(5).characters, pageCount: 1 }
+    }
+
+    return { characters: rankingOf(25).characters, pageCount: 2 }
+  }, LISTED)
+
+  expect(bodyRows()).toHaveLength(25)
+  expect(currentPage()).toBe('1')
+  expect(pageButton('이전').disabled).toBe(true)
+  expect(pageButton('다음').disabled).toBe(false)
+
+  await showPageOf('합성1', async () => {
+    await act(async () => pageButton('다음').click())
+  })
+  expect(currentPage()).toBe('1')
+  expect(pageButton('이전').disabled).toBe(true)
+  expect(pageButton('다음').disabled).toBe(true)
+  expect(queries()).toEqual([LISTED_QUERY, { ...LISTED_QUERY, page: '2' }])
+})
+
+function dispatchRankingColumnDrag(fromEl: Element, toEl: Element): void {
+  const store = new Map<string, string>()
+  const dataTransfer = {
+    effectAllowed: 'move',
+    setData: (type: string, value: string) => {
+      store.set(type, value)
+    },
+    getData: (type: string) => store.get(type) ?? ''
+  }
+  const dragStart = new Event('dragstart', { bubbles: true, cancelable: true })
+  Object.defineProperty(dragStart, 'dataTransfer', { value: dataTransfer })
+  const dragOver = new Event('dragover', { bubbles: true, cancelable: true })
+  Object.defineProperty(dragOver, 'dataTransfer', { value: dataTransfer })
+  const drop = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
+  fromEl.dispatchEvent(dragStart)
+  toEl.dispatchEvent(dragOver)
+  toEl.dispatchEvent(drop)
+}
+
+it('넓은 조건 검색 표에서 캐릭터 구분선을 양쪽으로 드래그하면 실제 너비에 이동량을 더한다', async ({
+  onTestFinished
+}) => {
+  const frameWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1192)
+  onTestFinished(() => {
+    frameWidth.mockRestore()
+  })
+  await render(async () => rankingOf(1), LISTED)
+  const handle = container.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 너비 조절"]')!
+  const header = handle.closest('th')!
+  const table = header.closest('table')!
+  const columns = [...table.querySelectorAll('col')]
+  const widths = () => columns.map((column) => Number.parseInt(column.style.width, 10))
+  const initial = widths()
+  const start = initial[0]!
+  const others = initial.slice(1)
+  expect(initial.reduce((sum, width) => sum + width, 0)).toBe(1192)
+  expect(start).toBeGreaterThanOrEqual(260)
+  expect(start).toBeLessThanOrEqual(320)
+  const otherIds = ['detail', 'fame', 'score', 'adventure'] as const
+  expect(others).toHaveLength(otherIds.length)
+  for (const [index, id] of otherIds.entries()) {
+    const { size, maxSize } = RANKING_COLUMN_SIZES[id]
+    expect(others[index]).toBeGreaterThan(size)
+    expect(others[index]).toBeLessThanOrEqual(maxSize)
+  }
+  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, start, 40))
+
+  await act(async () => {
+    handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 912 }))
+  })
+  for (const delta of [-1, -8, -2, 0, 1, 8, 2]) {
+    await act(async () => {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 912 + delta }))
+    })
+    expect(widths()).toEqual([start + delta, ...others])
+    expect(table.style.getPropertyValue('--table-width')).toBe(`${1192 + delta}px`)
+  }
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 914 }))
+  })
+  expect(widths()).toEqual([start + 2, ...others])
+  const saved = JSON.parse(localStorage.getItem('dfragon:table-preferences')!)
+  expect(saved.rankings.columnSizing).toEqual({ character: start + 2 })
+})
+
+it('좁은 표에서 캐릭터 구분선을 줄였다가 시작점으로 돌리면 제한 전의 저장 너비를 복원한다', async ({
+  onTestFinished
+}) => {
+  const key = 'dfragon:table-preferences'
+  localStorage.setItem(
+    key,
+    JSON.stringify({ version: 1, rankings: { columnSizing: { character: 1008 } } })
+  )
+  const frameWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(640)
+  onTestFinished(() => {
+    frameWidth.mockRestore()
+  })
+  await render(async () => rankingOf(1), LISTED)
+  const handle = container.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 너비 조절"]')!
+  const column = container.querySelector('col')!
+  expect(column.style.width).toBe('340px')
+  await act(async () => {
+    handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 340 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 332 }))
+  })
+  expect(column.style.width).toBe('332px')
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 340 }))
+  })
+  expect(column.style.width).toBe('340px')
+  const restored = JSON.parse(localStorage.getItem(key)!)
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 340 }))
+  })
+  const saved = JSON.parse(localStorage.getItem(key)!)
+  expect(restored.rankings.columnSizing.character).toBe(1008)
+  expect(saved.rankings.columnSizing.character).toBe(1008)
+})
+
+it('좁은 표에서 세트 열을 조절해도 넓은 화면에서 저장한 캐릭터 너비를 유지한다', async ({
+  onTestFinished
+}) => {
+  const measurements = new Map<Element, () => void>()
+  class TableObserver extends ResizeObserver {
+    constructor(readonly callback: ResizeObserverCallback) {
+      super(callback)
+    }
+
+    override observe(target: Element) {
+      measurements.set(target, () => this.callback([], this))
+    }
+  }
+  vi.stubGlobal('ResizeObserver', TableObserver)
+  const key = 'dfragon:table-preferences'
+  localStorage.setItem(
+    key,
+    JSON.stringify({ version: 1, rankings: { columnSizing: { character: 1008 } } })
+  )
+  const frameWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(640)
+  onTestFinished(() => {
+    frameWidth.mockRestore()
+  })
+  await render(async () => rankingOf(1), LISTED)
+  const handle = container.querySelector<HTMLButtonElement>('[aria-label="세트 열 너비 조절"]')!
+  const characterColumn = container.querySelector('col')!
+  const frame = handle.closest('table')!.parentElement!
+  expect(characterColumn.style.width).toBe('340px')
+  await act(async () => {
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  })
+  const saved = JSON.parse(localStorage.getItem(key)!)
+  expect(saved.rankings.columnSizing).toEqual({
+    character: 1008,
+    detail: 152
+  })
+
+  frameWidth.mockReturnValue(1528)
+  await act(async () => measurements.get(frame)!())
+  expect(characterColumn.style.width).toBe('1008px')
+  const characterHandle = container.querySelector<HTMLButtonElement>(
+    '[aria-label="캐릭터 열 너비 조절"]'
+  )!
+  await act(async () => {
+    characterHandle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  })
+  expect(characterColumn.style.width).toBe('1000px')
+})
+
+it('조건 검색 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조절이 서버 정렬을 건드리지 않고 로딩 행과 초기화에 반영된다', async () => {
+  const onFilterChange = vi.fn()
+  const key = 'dfragon:table-preferences'
+  const other = { version: 1, equipment: { columnVisibility: { 하의: false } } }
+  localStorage.setItem(key, JSON.stringify(other))
+  let finishPage2: (page: FameRanking) => void = () => {}
+  await render(
+    async (page) => {
+      if (page === 2) {
+        return new Promise<FameRanking>((resolve) => {
+          finishPage2 = resolve
+        })
+      }
+
+      return rankingPage(1, 25)
+    },
+    { jobId: RANKING_JOBS[0].jobId },
+    onFilterChange
+  )
+
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수', '모험단'])
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('')
+
+  const settingsBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === '열 설정'
+  )!
+  await act(async () => settingsBtn.click())
+  const popup = await vi.waitFor(() => {
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+
+    return dialog!
+  })
+  const adventureCheckbox = [...popup.querySelectorAll<HTMLElement>('label')]
+    .find((label) => label.textContent?.trim() === '모험단')!
+    .querySelector<HTMLElement>('[role="checkbox"]')!
+  await act(async () => adventureCheckbox.click())
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수'])
+  expect(bodyRows()[0]?.querySelectorAll('td')).toHaveLength(4)
+
+  const moveScoreLeft = popup.querySelector<HTMLButtonElement>(
+    'button[aria-label="점수 열 왼쪽으로 이동"]'
+  )!
+  await act(async () => {
+    moveScoreLeft.focus()
+    moveScoreLeft.click()
+  })
+  expect(document.activeElement).toBe(moveScoreLeft)
+  expect(moveScoreLeft.disabled).toBe(false)
+  expect(headings()).toEqual(['캐릭터', '세트', '점수', '명성'])
+  const moveScoreRight = popup.querySelector<HTMLButtonElement>(
+    'button[aria-label="점수 열 오른쪽으로 이동"]'
+  )!
+
+  async function pressEnter(button: HTMLButtonElement) {
+    expect(document.activeElement).toBe(button)
+    expect(button.disabled).toBe(false)
+    await act(async () => {
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      // jsdom은 Enter의 기본 동작인 버튼 클릭을 실행하지 않는다.
+      if (button.dispatchEvent(enter)) {
+        button.click()
+      }
+    })
+  }
+
+  await pressEnter(moveScoreLeft)
+  expect(moveScoreLeft.disabled).toBe(true)
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+  await pressEnter(moveScoreRight)
+  await pressEnter(moveScoreRight)
+  await pressEnter(moveScoreRight)
+  expect(moveScoreRight.disabled).toBe(true)
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수'])
+  await pressEnter(moveScoreLeft)
+  await pressEnter(moveScoreLeft)
+  expect(headings()).toEqual(['캐릭터', '세트', '점수', '명성'])
+  await act(async () => settingsBtn.click())
+
+  const ths = container.querySelectorAll('thead th')
+  await act(async () =>
+    dispatchRankingColumnDrag(ths[2]!.querySelector('.table-col-grip')!, ths[1]!)
+  )
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+
+  const scoreResize = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="점수 열 너비 조절"]'
+  )!
+  const scoreCol = container.querySelectorAll<HTMLTableColElement>('colgroup col')[1]!
+  const sortButton = container.querySelector('th[aria-sort="descending"] button')!
+  expect(sortButton.textContent).toBe('명성')
+  expect(sortButton.getAttribute('aria-label')).toBeNull()
+  expect(sortButton.querySelector('.text-fg svg')).not.toBeNull()
+
+  await act(async () => {
+    scoreResize.focus()
+    scoreResize.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    )
+  })
+  expect(document.activeElement).toBe(scoreResize)
+  expect(scoreCol.style.width).toBe('144px')
+  await act(async () => {
+    scoreResize.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 100 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 124 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 124 }))
+    scoreResize.click()
+  })
+  expect(scoreCol.style.width).toBe('168px')
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('')
+  expect(document.activeElement).toBe(scoreResize)
+  expect(onFilterChange).not.toHaveBeenCalled()
+
+  const charResize = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="캐릭터 열 너비 조절"]'
+  )!
+  expect(charResize.classList.contains('max-sm:hidden')).toBe(true)
+  const characterHeader = charResize.closest('th')!
+  const headerBounds = vi.spyOn(characterHeader, 'getBoundingClientRect')
+  headerBounds.mockReturnValue(new DOMRect(0, 0, 340, 40))
+  await act(async () => {
+    charResize.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })
+    )
+  })
+  headerBounds.mockRestore()
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('332px')
+  for (let count = 0; count < 15; count += 1) {
+    await act(async () => {
+      charResize.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+      )
+    })
+  }
+  expect(container.querySelector<HTMLElement>('colgroup col')?.style.width).toBe('340px')
+  expect(onFilterChange).not.toHaveBeenCalled()
+
+  await showNext()
+  await vi.waitFor(() =>
+    expect(container.querySelectorAll('tr[aria-hidden="true"]')).toHaveLength(5)
+  )
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+  const cols = [...container.querySelectorAll<HTMLTableColElement>('colgroup col')]
+  expect(cols.map((col) => col.style.width || col.className)).toEqual([
+    '340px',
+    '168px',
+    'w-[160px] max-sm:hidden',
+    'w-[96px] max-sm:hidden'
+  ])
+  for (const row of container.querySelectorAll<HTMLTableRowElement>('tr[aria-hidden="true"]')) {
+    const cells = [...row.cells]
+    expect(cells.map((cell) => cell.dataset.pinned)).toEqual([
+      'left',
+      undefined,
+      undefined,
+      undefined
+    ])
+    expect(cells.map((cell) => cell.querySelector('.skeleton-text')?.className)).toEqual([
+      'skeleton-text w-[88px]',
+      'skeleton-text ml-auto w-[88px]',
+      'skeleton-text w-[56px]',
+      'skeleton-text ml-auto w-[56px]'
+    ])
+  }
+  await act(async () => finishPage2(rankingPage(2, 25)))
+  await vi.waitFor(() => expect(firstCharacterName()).toBe('합성21'))
+
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 고정 해제"]')!.click()
+  )
+  const saved = {
+    ...other,
+    rankings: {
+      columnVisibility: { adventure: false },
+      columnOrder: ['character', 'score', 'detail', 'fame', 'adventure'],
+      columnSizing: { character: 340, score: 168 },
+      columnPinning: { left: [], right: [] }
+    }
+  }
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(saved)
+  await act(async () => root.render(null))
+  await render(async () => rankingOf(1), { sort: 'equipmentScore', scoreFrom: 1300000 })
+  expect(headings()).toEqual(['캐릭터', '점수', '세트', '명성'])
+  expect(container.querySelector('thead th[data-pinned]')).toBeNull()
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('340px')
+  expect(container.querySelector('th[aria-sort="descending"]')?.textContent).toBe('점수')
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(saved)
+
+  const resetBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) =>
+      button.textContent?.trim() === '초기화' &&
+      button.closest('section[aria-label$="검색 결과"]') !== null
+  )!
+  await act(async () => resetBtn.click())
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(other)
+  expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수', '모험단'])
+  expect(container.querySelector<HTMLTableColElement>('colgroup col')?.style.width).toBe('')
 })

@@ -288,7 +288,7 @@ function selectedClearsSql({ contentId, kind, weekStart }: ClearWeekSelection): 
   return Prisma.sql`clear.content_id = ${contentId} AND ${week}`
 }
 
-// 캐릭터 행이 없는 클리어는 혼자인 모험단으로 세어 분포의 캐릭터 합이 클리어 수와 같게 한다.
+// 캐릭터 행이 없거나 모험단 소속을 확인 중인 클리어는 혼자인 모험단으로 세어 분포의 캐릭터 합이 클리어 수와 같게 한다.
 export function readContentClearAdventureSizes(
   client: DatabaseClient,
   selection: ClearWeekSelection
@@ -300,9 +300,11 @@ export function readContentClearAdventureSizes(
       FROM content_clears clear
       LEFT JOIN characters c
         ON c.server_id = clear.server_id AND c.character_id = clear.character_id
-      LEFT JOIN adventures a ON a.id = c.adventure_id
+      LEFT JOIN adventure_pending_memberships pending
+        ON pending.server_id = c.server_id AND pending.character_id = c.character_id
+      LEFT JOIN adventures a ON a.id = c.adventure_id AND pending.character_id IS NULL
       WHERE ${selectedClearsSql(selection)}
-      GROUP BY coalesce('adventure/' || a.name, 'character/' || clear.server_id || '/' || clear.character_id)
+      GROUP BY coalesce('adventure/' || a.id, 'character/' || clear.server_id || '/' || clear.character_id)
     ) adventure
     GROUP BY characters
     ORDER BY characters`

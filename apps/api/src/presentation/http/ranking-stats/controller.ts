@@ -11,8 +11,7 @@ import {
   toFameRankingResponse,
   toItemStatsResponse,
   toSetStatsResponse,
-  toSkillStatsResponse,
-  toStatsResponse
+  toSkillStatsResponse
 } from './dto.js'
 
 export class RankingStatsController {
@@ -32,12 +31,6 @@ export class RankingStatsController {
       const ranking = await this.service.fameRanking(rankingFilter, page)
 
       return c.json(toFameRankingResponse(ranking))
-    })
-
-    routes.get('/stats', async (c) => {
-      const snapshot = await this.service.stats()
-
-      return c.json(toStatsResponse(snapshot))
     })
 
     routes.get('/stats/skills', async (c) => {

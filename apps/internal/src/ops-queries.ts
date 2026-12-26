@@ -29,6 +29,7 @@ const LAB_CURRENCIES_KEY = ['lab-currencies'] as const
 const LAB_ITEM_DETAILS_KEY = ['lab-item-details'] as const
 const LAB_CANDIDATES_KEY = ['lab-candidates'] as const
 const LAB_CANDIDATE_EXCLUSIONS_KEY = [...LAB_CANDIDATES_KEY, 'exclusions'] as const
+const PROFESSION_RECIPES_KEY = ['profession-recipes'] as const
 const PATCH_SKILLS_KEY = ['patch-skills'] as const
 const SKILL_WINDOW_KEY = ['skill-window'] as const
 
@@ -332,5 +333,31 @@ export function useSaveAuctionOrb() {
   return useMutation({
     mutationFn: client.saveAuctionOrb,
     onSuccess: () => cache.invalidateQueries({ queryKey: ORBS_KEY })
+  })
+}
+
+export function useProfessionsCatalog() {
+  const client = useOpsClient()
+
+  return useQuery({
+    queryKey: ['professions-catalog'],
+    queryFn: client.readProfessionsCatalog,
+    staleTime: Infinity
+  })
+}
+
+export function useProfessionRecipes() {
+  const client = useOpsClient()
+
+  return useQuery({ queryKey: PROFESSION_RECIPES_KEY, queryFn: client.readProfessionRecipes })
+}
+
+export function useSetProfessionRecipeVisibility() {
+  const client = useOpsClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: client.setProfessionRecipeVisibility,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PROFESSION_RECIPES_KEY })
   })
 }

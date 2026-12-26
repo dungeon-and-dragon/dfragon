@@ -124,3 +124,23 @@ export {
 } from './dnf-skill-style.js'
 export { PRODUCT_NAME } from './product.js'
 export { baseWeaponName, WEAPON_VARIANT_PREFIXES } from './weapon-variants.js'
+export {
+  PROFESSION_KINDS,
+  PROFESSION_RECIPE_KINDS,
+  PROFESSION_RECIPE_CATEGORIES,
+  PROFESSION_CARD_GRADES,
+  PROFESSION_RECIPE_KEY_PATTERN,
+  PROFESSION_ITEM_KEY_PATTERN,
+  NEOPLE_ITEM_ID_PATTERN,
+  parseProfessionsCatalog,
+  professionItemIconUrl
+} from './professions.js'
+export type {
+  ProfessionKind,
+  ProfessionRecipeKind,
+  ProfessionRecipeCategory,
+  ProfessionCardGrade,
+  ProfessionCatalogItem,
+  ProfessionCatalogRecipe,
+  ProfessionsCatalog
+} from './professions.js'

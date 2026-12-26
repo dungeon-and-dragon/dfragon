@@ -240,7 +240,7 @@ export type {
   ClearContentWeekSamples,
   ClearOverviewWeekSamples
 } from './content-clear-week-sample.js'
-export type { DatabaseClient, DatabasePoolOptions } from './client.js'
+export type { DatabaseClient, DatabaseTransaction, DatabasePoolOptions } from './client.js'
 export {
   isDevelopmentDeployment,
   readDatabaseConfiguration,
@@ -378,22 +378,14 @@ export type {
 export {
   readAdventureSetCharacters,
   readAdventureWeeklyCharacters,
-  readCharacterStats,
   countFameRanking,
-  readCharacterStatsSnapshot,
-  readFameRanking,
-  saveCharacterStats
+  readFameRanking
 } from './ranking-stats.js'
 export type {
-  CharacterStats,
-  CharacterStatsSnapshot,
-  FameBucket,
   FameRankingFilter,
-  JobCount,
   RankedStoredCharacter,
   StoredWeeklyCharacter,
-  RankingSort,
-  ServerCount
+  RankingSort
 } from './ranking-stats.js'
 export { deleteWorkerEventsBefore, recordWorkerEvents } from './worker-events.js'
 export type { WorkerEventInput } from './worker-events.js'
@@ -404,3 +396,23 @@ export {
   type AuctionOrbInput,
   type AuctionOrbSource
 } from './auction-orbs.js'
+export { createDatabaseAccountStore } from './accounts.js'
+export { createDatabaseAdventureVerificationStore } from './adventure-verification.js'
+
+export {
+  type AdventureCharacterSettingsPatch,
+  type AdventureSettingsPatch,
+  type OwnedAdventure,
+  type PublicAdventureLink,
+  createDatabaseAdventureSettingsStore,
+  readOwnedAdventureCharacters,
+  readPublicAdventureCharacterKeys
+} from './adventure-settings.js'
+export {
+  readProfessionRecipeVisibility,
+  setProfessionRecipeVisibility
+} from './profession-recipe-visibility.js'
+export type {
+  ProfessionRecipeChange,
+  ProfessionRecipeVisibility
+} from './profession-recipe-visibility.js'

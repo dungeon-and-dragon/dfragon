@@ -4,19 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { type SkillWindow, type SkillWindowCatalog, skillWindowByPicks } from '#entities/catalog'
 import { RANKING_JOBS } from '#entities/character'
 import type { SkillStats } from '#entities/ranking'
-import { pointChangeOf } from '#shared/lib/point-change'
 import {
   emptySkillStats,
   skillPatchAfterFixture,
   skillPatchBeforeFixture
 } from './api/skill-patch.fixture'
 import { SKILL_STATS_GROW, skillStatsCatalogFixture } from './api/skill-stats.fixture'
-import {
-  nextSkillPatchSort,
-  type SkillPatchRow,
-  skillPatchBoardOf,
-  sortSkillPatchRows
-} from './skill-patch-board'
+import { nextSkillPatchSort, skillPatchBoardOf } from './skill-patch-board'
 
 const skillWindow: SkillWindow = skillWindowByPicks(
   skillStatsCatalogFixture,
@@ -281,24 +275,7 @@ describe('표에서 숨길 스킬', () => {
   })
 })
 
-function row(
-  name: string,
-  requiredLevel: number | null,
-  before: number,
-  after: number
-): SkillPatchRow {
-  return { name, icon: null, requiredLevel, before, after, change: pointChangeOf(after - before) }
-}
-
 describe('스킬 채택률 표 정렬', () => {
-  const rows = [
-    row('발도', 25, 50, 60),
-    row('컨버전', null, 10, 90),
-    row('환영검무', 35, 30, 20),
-    row('맹룡단공참', 35, 70, 70)
-  ]
-  const namesOf = (sorted: readonly SkillPatchRow[]) => sorted.map(({ name }) => name)
-
   it('같은 열을 누를 때마다 내림차순, 오름차순, 정렬 없음으로 바뀌고 다른 열을 누르면 내림차순부터 시작한다', () => {
     const descending = nextSkillPatchSort(null, 'after')
     const ascending = nextSkillPatchSort(descending, 'after')
@@ -310,40 +287,6 @@ describe('스킬 채택률 표 정렬', () => {
       key: 'change',
       direction: 'descending'
     })
-  })
-
-  it('정렬이 없으면 기본 순서를 그대로 둔다', () => {
-    expect(namesOf(sortSkillPatchRows(rows, null))).toEqual(namesOf(rows))
-  })
-
-  it('패치 전, 패치 후, 증감 값으로 정렬한다', () => {
-    expect(namesOf(sortSkillPatchRows(rows, { key: 'before', direction: 'descending' }))).toEqual([
-      '맹룡단공참',
-      '발도',
-      '환영검무',
-      '컨버전'
-    ])
-    expect(namesOf(sortSkillPatchRows(rows, { key: 'after', direction: 'ascending' }))).toEqual([
-      '환영검무',
-      '발도',
-      '맹룡단공참',
-      '컨버전'
-    ])
-    expect(namesOf(sortSkillPatchRows(rows, { key: 'change', direction: 'descending' }))).toEqual([
-      '컨버전',
-      '발도',
-      '맹룡단공참',
-      '환영검무'
-    ])
-  })
-
-  it('습득 레벨로 정렬하면 습득 레벨이 없는 스킬은 방향과 관계없이 맨 뒤에 둔다', () => {
-    expect(
-      namesOf(sortSkillPatchRows(rows, { key: 'requiredLevel', direction: 'descending' }))
-    ).toEqual(['환영검무', '맹룡단공참', '발도', '컨버전'])
-    expect(
-      namesOf(sortSkillPatchRows(rows, { key: 'requiredLevel', direction: 'ascending' }))
-    ).toEqual(['발도', '환영검무', '맹룡단공참', '컨버전'])
   })
 })
 

@@ -1,0 +1,306 @@
+// @vitest-environment jsdom
+import {
+  createBrowserHistory,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider
+} from '@tanstack/react-router'
+import { act, useRef } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { server } from '#testing/test-support/msw-server'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
+import { SiteNavigation } from './SiteNavigation'
+
+let root: Root
+let container: HTMLDivElement
+let mobile: MediaQueryList
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('scrollTo', vi.fn())
+  const matchMedia = window.matchMedia.bind(window)
+  mobile = Object.assign(matchMedia('(width < 768px)'), { matches: true })
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+    if (query === mobile.media) {
+      return mobile
+    }
+
+    return matchMedia(query)
+  })
+  server.use(todayGradeHandlers.grade(85))
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function Frame() {
+  const main = useRef<HTMLElement>(null)
+
+  return (
+    <>
+      <SiteNavigation main={main} />
+      <main ref={main} tabIndex={-1} />
+    </>
+  )
+}
+
+async function render(path: string, browserHistory = false) {
+  if (browserHistory) {
+    window.history.replaceState(null, '', path)
+  }
+
+  const routeTree = createRootRoute({ component: Frame, notFoundComponent: () => null })
+  const history = browserHistory
+    ? createBrowserHistory()
+    : createMemoryHistory({ initialEntries: [path] })
+
+  const router = createRouter({ routeTree, history })
+  await act(async () => root.render(<RouterProvider router={router} />))
+
+  return router
+}
+
+function desktopMenu(): HTMLElement {
+  return container.querySelector('aside nav')!
+}
+
+function drawer(): HTMLDialogElement {
+  return container.querySelector('dialog')!
+}
+
+function trigger(): HTMLButtonElement {
+  return container.querySelector('button[aria-label="사이트 메뉴 열기"]')!
+}
+
+function closeButton(): HTMLButtonElement {
+  return drawer().querySelector('button[aria-label="사이트 메뉴 닫기"]')!
+}
+
+async function openDrawer(): Promise<void> {
+  // jsdom에 없는 dialog의 열림, 닫힘, 초기 포커스 동작을 구현한다.
+  const dialog = drawer()
+  Object.assign(dialog, {
+    showModal: () => {
+      dialog.open = true
+      dialog.querySelector<HTMLElement>('[autofocus]')?.focus()
+    },
+    close: () => {
+      if (dialog.open) {
+        dialog.open = false
+        queueMicrotask(() => dialog.dispatchEvent(new Event('close')))
+      }
+    }
+  })
+  trigger().focus()
+  await act(async () => trigger().click())
+}
+
+async function clickDrawerAt(clientX: number, clientY: number): Promise<void> {
+  await act(async () => {
+    drawer().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+  })
+}
+
+it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에서도 현재 항목을 연다', async () => {
+  await render('/find?jobId=test')
+
+  const menu = desktopMenu()
+  const groups = [...menu.querySelectorAll('details')].map((group) => [
+    group.querySelector('summary')?.textContent,
+    [...group.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])
+  ])
+
+  expect(groups).toEqual([
+    [
+      '캐릭터',
+      [
+        ['검색', '/search'],
+        ['조건 검색', '/find'],
+        ['내 모험단', '/adventures'],
+        ['숨은 에소찾기', '/lab/epic-souls'],
+        ['마부 현황', '/lab/auction-orbs'],
+        ['활동 기록', '/lab/activity'],
+        ['멀티서치', '/lab/multisearch']
+      ]
+    ],
+    [
+      '장비',
+      [
+        ['장비 시뮬레이터', '/simulator'],
+        ['마법부여', '/lab/enchants'],
+        ['소울 결정 가격', '/soul-prices'],
+        ['전문직업 계산기', '/professions']
+      ]
+    ]
+  ])
+  expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe('조건 검색')
+  expect(
+    menu.querySelector('a[aria-current="page"]')?.closest('details[open]')?.querySelector('summary')
+      ?.textContent
+  ).toBe('캐릭터')
+  expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('조건 검색')
+  expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
+})
+
+it.each([
+  ['/lab/epic-souls', '숨은 에소찾기'],
+  ['/lab/auction-orbs', '마부 현황'],
+  ['/lab/activity', '활동 기록']
+] as const)(
+  '%s로 이동하면 캐릭터 그룹이 다시 열리고 내 모험단 하위 메뉴가 선택된다',
+  async (to, label) => {
+    const router = await render('/')
+    const menus = [desktopMenu(), drawer().querySelector('nav')!]
+
+    for (const menu of menus) {
+      const group = menu.querySelector('a[href="/adventures"]')!.closest('details')!
+      expect(group.querySelector('summary')?.textContent).toBe('캐릭터')
+      group.open = false
+    }
+
+    await act(async () => router.navigate({ to }))
+
+    for (const menu of menus) {
+      const selected = menu.querySelectorAll('a[aria-current="page"]')
+      expect(selected).toHaveLength(1)
+      expect(selected[0]?.textContent).toBe(label)
+      expect(
+        menu.querySelector('details[open] a[href="/adventures"] + ul > li > a[aria-current="page"]')
+      ).toBe(selected[0])
+    }
+
+    expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain(label)
+  }
+)
+
+it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하나씩 보인다', async () => {
+  await render('/')
+  await openDrawer()
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
+      (link) => !link.pathname.startsWith('/blog/')
+    )
+    expect(links).toHaveLength(15)
+    expect(links.slice(-3).map((link) => [link.textContent, link.pathname])).toEqual([
+      ['던전앤라이프', '/dungeon-life'],
+      ['아카이브', '/archive'],
+      ['블로그', '/blog']
+    ])
+    for (const link of links) {
+      expect(
+        link.querySelectorAll('svg.site-nav-icon[aria-hidden="true"]'),
+        link.textContent ?? ''
+      ).toHaveLength(1)
+    }
+  }
+})
+
+it.each([
+  '/archive',
+  '/clears',
+  '/clears/apocalypse?week=2026-12-10',
+  '/clears/closed/nightmare',
+  '/stats/jobs',
+  '/stats/skills-before-after'
+])('%s에서 아카이브 메뉴가 선택된다', async (path) => {
+  await render(path)
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const selected = menu.querySelector('a[aria-current="page"]')
+    expect(selected?.textContent).toBe('아카이브')
+    expect(selected?.getAttribute('href')).toBe('/archive')
+  }
+})
+
+it('캐릭터 상세에서는 검색 메뉴를 선택하고 모바일 헤더에 페이지명을 표시하지 않는다', async () => {
+  await render('/c/cain/character1')
+
+  expect(desktopMenu().querySelector('a[aria-current="page"]')?.textContent).toBe('검색')
+  expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('캐릭터 상세')
+})
+
+it('모바일 드로어는 안쪽 여백을 눌러도 유지하고 바깥 클릭 때 열기 버튼으로 포커스를 돌린다', async () => {
+  await render('/')
+  vi.mocked(window.scrollTo).mockClear()
+  await openDrawer()
+
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+  expect(drawer().open).toBe(true)
+  expect(document.activeElement).toBe(closeButton())
+  expect(drawer().querySelector('nav')?.textContent).toBe(desktopMenu().textContent)
+
+  vi.spyOn(drawer(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 326, 940))
+  await clickDrawerAt(130, 900)
+  expect(drawer().open).toBe(true)
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+
+  await clickDrawerAt(358, 900)
+  expect(drawer().open).toBe(false)
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(trigger())
+  expect(window.scrollTo).not.toHaveBeenCalled()
+})
+
+it('같은 주소의 메뉴를 누르면 포커스를 돌리고 query가 달라지면 드로어를 닫고 본문에 포커스를 둔다', async () => {
+  const router = await render('/find?jobId=test', true)
+  await openDrawer()
+
+  const link = drawer().querySelector<HTMLAnchorElement>('a[href="/find"]')!
+  const newTab = new MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true })
+  await act(async () => link.dispatchEvent(newTab))
+  expect(newTab.defaultPrevented).toBe(false)
+  expect(drawer().open).toBe(true)
+  expect(router.state.location.searchStr).toBe('?jobId=test')
+
+  await act(async () => link.click())
+  expect(router.state.location.href).toBe('/find')
+  expect(drawer().open).toBe(false)
+  expect(document.activeElement).toBe(container.querySelector('main'))
+
+  await openDrawer()
+  await act(async () => link.click())
+  expect(drawer().open).toBe(false)
+  expect(document.activeElement).toBe(trigger())
+})
+
+it('닫기 버튼으로 닫으면 열기 버튼으로 포커스를 돌리고 데스크톱 전환에서는 본문으로 옮긴다', async () => {
+  await render('/')
+  await openDrawer()
+  await act(async () => closeButton().click())
+
+  expect(drawer().open).toBe(false)
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(trigger())
+
+  await openDrawer()
+  await act(async () => {
+    Object.assign(mobile, { matches: false })
+    mobile.dispatchEvent(new Event('change'))
+  })
+
+  expect(drawer().open).toBe(false)
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(container.querySelector('main'))
+})
+
+it('주소 기록에서 뒤로 가면 드로어를 닫고 본문으로 포커스를 옮긴다', async () => {
+  const router = await render('/')
+  await act(async () => router.navigate({ to: '/find' }))
+  await openDrawer()
+  await act(async () => router.history.back())
+
+  expect(router.state.location.href).toBe('/')
+  expect(drawer().open).toBe(false)
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(container.querySelector('main'))
+})

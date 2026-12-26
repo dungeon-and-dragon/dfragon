@@ -7,13 +7,19 @@ import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers
 import { RANKING_JOBS } from '#entities/character'
 import type { SetStatsFilter, SkillStats } from '#entities/ranking'
 import { storyItemStats } from '#entities/ranking/api/item-stats.fixture'
-import { ITEM_STATS_URL, itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
 import { storySetStats } from '#entities/ranking/api/set-stats.fixture'
-import { SET_STATS_URL, setStatsHandlers } from '#entities/ranking/api/set-stats.handlers'
-import { SKILL_STATS_URL, skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
+import { PageNoteTarget } from '#shared/ui/page-note-target'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
+import {
+  ARCHIVED_ITEMS_URL,
+  ARCHIVED_SETS_URL,
+  ARCHIVED_SKILLS_URL,
+  archivedItemStatsHandlers,
+  archivedSetStatsHandlers,
+  archivedSkillStatsHandlers
+} from './api/job-stats.handlers'
 import { skillStatsCatalogFixture, skillStatsFixture } from './api/skill-stats.fixture'
 import { JobStatsScreen } from './JobStatsScreen'
 
@@ -24,6 +30,7 @@ const ITEM_STATS = storyItemStats(COMPUTED_AT)
 
 let container: HTMLDivElement
 let root: Root
+let noteTarget: HTMLDivElement
 let requests: URL[]
 
 function recordRequest({ request }: { request: Request }): void {
@@ -33,20 +40,22 @@ function recordRequest({ request }: { request: Request }): void {
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   container = document.createElement('div')
-  document.body.append(container)
+  noteTarget = document.createElement('div')
+  document.body.append(container, noteTarget)
   root = createRoot(container)
   requests = []
   server.events.on('request:start', recordRequest)
   server.use(
     ...skillWindowHandlers([skillStatsCatalogFixture]),
-    http.get(SET_STATS_URL, () => HttpResponse.json(SET_STATS)),
-    http.get(ITEM_STATS_URL, () => HttpResponse.json(ITEM_STATS))
+    http.get(ARCHIVED_SETS_URL, () => HttpResponse.json(SET_STATS)),
+    http.get(ARCHIVED_ITEMS_URL, () => HttpResponse.json(ITEM_STATS))
   )
 })
 
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  noteTarget.remove()
   server.events.removeListener('request:start', recordRequest)
   vi.unstubAllGlobals()
 })
@@ -66,7 +75,9 @@ async function render(
     root.render(
       <TestQueryClient>
         <TestRouter>
-          <JobStatsScreen filter={filter} onFilterChange={onFilterChange} />
+          <PageNoteTarget value={noteTarget}>
+            <JobStatsScreen filter={filter} onFilterChange={onFilterChange} />
+          </PageNoteTarget>
         </TestRouter>
       </TestQueryClient>
     )
@@ -74,7 +85,7 @@ async function render(
 }
 
 async function renderStats(stats: SkillStats): Promise<void> {
-  server.use(skillStatsHandlers.of(stats))
+  server.use(archivedSkillStatsHandlers.of(stats))
   await render(WEAPON_MASTER_FILTER)
   await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
 }
@@ -99,12 +110,14 @@ function pressedChips(): string[] {
     .map((button) => button.textContent ?? '')
 }
 
-function requestsTo(apiUrl: string): string[] {
-  return requests.filter((url) => url.href.startsWith(apiUrl)).map(({ search }) => search)
+function requestsTo(path: RegExp): string[] {
+  return requests
+    .filter((url) => path.test(url.pathname))
+    .map(({ pathname, search }) => pathname + search)
 }
 
 function skillRequests(): string[] {
-  return requestsTo(SKILL_STATS_URL)
+  return requestsTo(ARCHIVED_SKILLS_URL)
 }
 
 function box(name: string): HTMLElement {
@@ -228,15 +241,19 @@ function upgradeMarkTrigger(
 }
 
 it('주소에 고른 직업이 없으면 귀검사(남) 웨펀마스터를 고른 채로 스킬, 세트, 아이템 통계를 받고 직업 전체, 전직 전체 칩을 두지 않는다', async () => {
-  server.use(skillStatsHandlers.of(skillStatsFixture))
+  server.use(archivedSkillStatsHandlers.of(skillStatsFixture))
   await render({})
 
   await vi.waitFor(() => expect(container.querySelector('[aria-label="스킬 창"]')).not.toBeNull())
-  const weaponMaster = `?jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`
-  expect(skillRequests()).toEqual([weaponMaster])
-  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=top`])
-  expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=top`])
+  const weaponMaster = `/closed/${SWORDMAN.jobId}/${WEAPON_MASTER.jobGrowId}.all`
+  expect(skillRequests()).toEqual([`${weaponMaster}.skills.v1.json`])
+  expect(requestsTo(ARCHIVED_SETS_URL)).toEqual([`${weaponMaster}.sets-top.v1.json`])
+  expect(requestsTo(ARCHIVED_ITEMS_URL)).toEqual([`${weaponMaster}.items-top.v1.json`])
   expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '상위 500명'])
+  await vi.waitFor(() =>
+    expect(noteTarget.querySelector('time')?.textContent).toBe('2026-11-29 00:00')
+  )
+  expect(requests.some(({ pathname }) => pathname.startsWith('/api/stats/'))).toBe(false)
   expect(chip('직업 전체')).toBeUndefined()
   expect(chip('전직 전체')).toBeUndefined()
 })
@@ -246,11 +263,13 @@ it('주소에 직업만 있으면 그 직업의 첫 전직 통계를 받고, 다
     candidate.grows.every((grow) => grow.role === undefined)
   )
   const onFilterChange = vi.fn()
-  server.use(skillStatsHandlers.of(skillStatsFixture))
+  server.use(archivedSkillStatsHandlers.of(skillStatsFixture))
   await render({ jobId: job!.jobId }, onFilterChange)
 
   await vi.waitFor(() =>
-    expect(skillRequests()).toEqual([`?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}`])
+    expect(skillRequests()).toEqual([
+      `/closed/${job!.jobId}/${job!.grows[0]!.jobGrowId}.all.skills.v1.json`
+    ])
   )
   expect(pressedChips()).toEqual([job!.name, job!.grows[0]!.name, '상위 500명'])
 
@@ -265,7 +284,9 @@ it('주소에 직업만 있으면 그 직업의 첫 전직 통계를 받고, 다
 it('스킬마다 가장 많이 찍은 레벨을 보이고, 수가 같으면 높은 레벨을 고른다', async () => {
   await renderStats(skillStatsFixture)
 
-  expect(skillRequests()).toEqual([`?jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`])
+  expect(skillRequests()).toEqual([
+    `/closed/${SWORDMAN.jobId}/${WEAPON_MASTER.jobGrowId}.all.skills.v1.json`
+  ])
   expect(cellOf('류심 충').level).toBe('30')
   expect(cellOf('발도').level).toBe('20')
   expect(cellOf('도약').level).toBe('1')
@@ -336,7 +357,7 @@ it.each(['크리에이터', '다크나이트'])(
       }
     }
 
-    server.use(...skillWindowHandlers([catalog]), skillStatsHandlers.of(skillStatsFixture))
+    server.use(...skillWindowHandlers([catalog]), archivedSkillStatsHandlers.of(skillStatsFixture))
     await render({ jobId: job.jobId, jobGrowId: job.grows[0]!.jobGrowId })
     await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
 
@@ -456,7 +477,7 @@ it('스킬 통계를 계산한 적이 없으면 통계가 없다고 보이고, �
 
   await act(async () => root.unmount())
   root = createRoot(container)
-  server.use(skillStatsHandlers.failure)
+  server.use(archivedSkillStatsHandlers.failure)
   await render(WEAPON_MASTER_FILTER)
 
   await vi.waitFor(() =>
@@ -469,12 +490,12 @@ it('스킬 통계를 계산한 적이 없으면 통계가 없다고 보이고, �
 it('남성 크루세이더는 고른 역할을 함께 보내 그 역할의 통계를 받는다', async () => {
   const crusader = RANKING_JOBS.find((job) => job.grows.some((grow) => grow.role === 'buffer'))!
   const buffer = crusader.grows.find((grow) => grow.role === 'buffer')!
-  server.use(http.get(SKILL_STATS_URL, () => HttpResponse.json(skillStatsFixture)))
+  server.use(http.get(ARCHIVED_SKILLS_URL, () => HttpResponse.json(skillStatsFixture)))
   await render({ jobId: crusader.jobId, jobGrowId: buffer.jobGrowId, role: 'buffer' })
 
   await vi.waitFor(() =>
     expect(skillRequests()).toEqual([
-      `?jobId=${crusader.jobId}&jobGrowId=${buffer.jobGrowId}&role=buffer`
+      `/closed/${crusader.jobId}/${buffer.jobGrowId}.buffer.skills.v1.json`
     ])
   )
 })
@@ -500,15 +521,15 @@ it('세트와 무기는 많은 순 5개만 그리고, 막대마다 고른 전직
 
 it('표본 칩은 조합과 무기 요청의 표본만 바꾸고 스킬 통계 요청에는 표본을 보내지 않는다', async () => {
   const onFilterChange = vi.fn()
-  server.use(skillStatsHandlers.of(skillStatsFixture))
+  server.use(archivedSkillStatsHandlers.of(skillStatsFixture))
   await render({ ...WEAPON_MASTER_FILTER, sample: 'fame' }, onFilterChange)
 
-  const weaponMaster = `?jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`
+  const weaponMaster = `/closed/${SWORDMAN.jobId}/${WEAPON_MASTER.jobGrowId}.all`
   await vi.waitFor(() =>
-    expect(requestsTo(ITEM_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
+    expect(requestsTo(ARCHIVED_ITEMS_URL)).toEqual([`${weaponMaster}.items-fame.v1.json`])
   )
-  expect(requestsTo(SET_STATS_URL)).toEqual([`${weaponMaster}&sample=fame`])
-  expect(skillRequests()).toEqual([weaponMaster])
+  expect(requestsTo(ARCHIVED_SETS_URL)).toEqual([`${weaponMaster}.sets-fame.v1.json`])
+  expect(skillRequests()).toEqual([`${weaponMaster}.skills.v1.json`])
   expect(pressedChips()).toEqual(['귀검사(남)', '웨펀마스터', '명성 117,014 이상'])
   expect(sampleChipLabels()).toEqual(['상위 500명', '명성 117,014 이상', '전체'])
 
@@ -522,7 +543,7 @@ it('표본 칩은 조합과 무기 요청의 표본만 바꾸고 스킬 통계 �
 })
 
 it('스킬 통계를 받지 못해도 조합과 무기 상자는 값을 보인다', async () => {
-  server.use(skillStatsHandlers.failure)
+  server.use(archivedSkillStatsHandlers.failure)
   await render(WEAPON_MASTER_FILTER)
 
   await vi.waitFor(() =>
@@ -536,9 +557,9 @@ it('스킬 통계를 받지 못해도 조합과 무기 상자는 값을 보인�
 
 it('조합과 무기 상자는 각자 통계를 받지 못하거나 통계가 없으면 그 상자 안에 알리고 스킬 창은 그대로 그린다', async () => {
   server.use(
-    skillStatsHandlers.of(skillStatsFixture),
-    setStatsHandlers.failure,
-    itemStatsHandlers.empty
+    archivedSkillStatsHandlers.of(skillStatsFixture),
+    archivedSetStatsHandlers.failure,
+    archivedItemStatsHandlers.empty
   )
   await render(WEAPON_MASTER_FILTER)
 
@@ -551,7 +572,7 @@ it('조합과 무기 상자는 각자 통계를 받지 못하거나 통계가 �
 })
 
 it('세트 통계를 받는 중이면 조합 상자만 받는 중으로 두고 무기와 스킬 창은 그린다', async () => {
-  server.use(skillStatsHandlers.of(skillStatsFixture), setStatsHandlers.loading)
+  server.use(archivedSkillStatsHandlers.of(skillStatsFixture), archivedSetStatsHandlers.loading)
   await render(WEAPON_MASTER_FILTER)
 
   await vi.waitFor(() => expect(barRows('무기')).toHaveLength(5))
@@ -599,7 +620,7 @@ it('유일 장비 인원은 1,000명부터 천, 만 단위로 소수 한 자리�
     }))
   const others = ITEM_STATS.slots.filter(({ slotId }) => !uniqueSlots.includes(slotId))
   server.use(
-    http.get(ITEM_STATS_URL, () =>
+    http.get(ARCHIVED_ITEMS_URL, () =>
       HttpResponse.json({ ...ITEM_STATS, slots: [...others, ...uniques] })
     )
   )
@@ -669,7 +690,7 @@ it('아이템 통계에 Lv이 붙은 칭호, 크리쳐, 무기 아바타가 없�
   const slots = ITEM_STATS.slots.filter(
     ({ slotId }) => !['TITLE', 'CREATURE', 'WEAPON_AVATAR'].includes(slotId)
   )
-  server.use(http.get(ITEM_STATS_URL, () => HttpResponse.json({ ...ITEM_STATS, slots })))
+  server.use(http.get(ARCHIVED_ITEMS_URL, () => HttpResponse.json({ ...ITEM_STATS, slots })))
   await renderStats(skillStatsFixture)
 
   expect(box('플래티넘 레벨').textContent).toBe('플래티넘 레벨아이템 통계가 없습니다.')
@@ -713,7 +734,7 @@ it('진의는 구간별 전체 표본으로 채택률을 계산하고 다섯 조
 
 it('묵언의 진의를 고른 캐릭터가 없으면 묵언의 진의 구획을 그리지 않는다', async () => {
   server.use(
-    http.get(ITEM_STATS_URL, () => HttpResponse.json({ ...ITEM_STATS, oathCombinations: [] }))
+    http.get(ARCHIVED_ITEMS_URL, () => HttpResponse.json({ ...ITEM_STATS, oathCombinations: [] }))
   )
   await renderStats(skillStatsFixture)
 

@@ -35,6 +35,7 @@ async function startOpsApp(t: test.TestContext, labItemDetails: LabItemDetailRep
     jobs: { readOverviews: unused, readRuns: unused, requestRun: unused, setPaused: unused },
     readQueueCounts: unused,
     collection: { readSummary: unused, requeue: unused },
+    professionRecipes: { read: unused, save: unused },
     contentClearSettings: {
       readSettings: () => assert.fail('컨텐츠 설정을 읽으면 안 된다'),
       change: () => assert.fail('컨텐츠 설정을 바꾸면 안 된다')

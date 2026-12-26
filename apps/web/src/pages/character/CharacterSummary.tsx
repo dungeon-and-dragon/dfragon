@@ -1,6 +1,7 @@
 import { Button, RefreshIcon } from '@dfragon/ui'
 import {
   type CharacterDetailView,
+  type CharacterIdentity,
   characterImageUrl,
   displayJobName,
   SCORE_TONES,
@@ -15,23 +16,31 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { FavoriteToggle } from '#features/favorite-character'
 import { useRefreshingNow } from '#shared/lib/useRefreshingNow'
 import { formatSeoulDateTime, formatTimeAgo } from '#shared/lib/time-format'
+import { AdventureRosterControl } from './AdventureRosterControl'
 
 const integer = new Intl.NumberFormat('ko-KR')
 
 // API도 마지막으로 받은 지 1분 안의 강제 갱신에는 Neople을 다시 부르지 않고 받아 둔 응답을 준다.
 const REFRESH_INTERVAL_MS = 60_000
 
-const SUMMARY = 'section flex flex-wrap items-center gap-6 px-4'
-// 600px 미만에서는 초상화 옆 같은 줄에 두도록 기준 폭을 두지 않는다.
-const IDENTITY = 'flex min-w-0 grow basis-[280px] flex-col gap-2 max-sm:basis-0'
-// 600px 미만에서는 초상화와 이름 줄을 좁히지 않도록 늘 다음 줄에 둔다.
-const STATS = 'flex shrink-0 gap-12 max-sm:basis-full max-sm:gap-6'
-// 600px 미만에서는 라벨과 값을 한 줄에 두고 값을 14px로 줄인다.
+const SUMMARY =
+  'site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,320px)_1fr_auto] md:gap-6 md:px-3'
+const PORTRAIT =
+  'portrait-lg rounded-[20%] [corner-shape:squircle] supports-[corner-shape:squircle]:rounded-[40%]'
+const IDENTITY = 'flex min-w-0 flex-col gap-2 max-md:col-span-2'
+const STATS = 'flex gap-6 max-md:col-span-2 max-md:flex-wrap max-md:gap-3'
 const STAT =
-  'stat min-w-[104px] items-end max-sm:min-w-0 max-sm:flex-row max-sm:items-baseline max-sm:gap-2 max-sm:[&_.stat-value]:text-sm'
-const LINE = 'flex items-center gap-2 whitespace-nowrap'
+  'stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0 max-md:[&_.stat-value]:text-sm'
+const REFRESH = 'flex flex-col items-center gap-1 justify-self-end'
+const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
 
-export function CharacterSummary({ detail }: { detail: CharacterDetailView }): React.JSX.Element {
+export function CharacterSummary({
+  detail,
+  onCharacterChange
+}: {
+  detail: CharacterDetailView
+  onCharacterChange: (character: CharacterIdentity) => void
+}): React.JSX.Element {
   const { character } = detail
   const favorite = characterDisplayOf(detail)
   const job = displayJobName(character, detail.card?.role ?? null)
@@ -48,13 +57,11 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
       name: character.adventureName,
       tone: 'text-fg-adventure',
       link: character.adventureName != null && (
-        <Link
-          to="/adventures/$adventureName"
-          params={{ adventureName: character.adventureName }}
-          className="link text-fg-adventure"
-        >
-          {character.adventureName}
-        </Link>
+        <AdventureRosterControl
+          name={character.adventureName}
+          character={character}
+          onCharacterChange={onCharacterChange}
+        />
       )
     },
     {
@@ -75,31 +82,23 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
 
   return (
     <section aria-label="캐릭터 요약" aria-busy={refreshing || undefined} className={SUMMARY}>
-      <div className="portrait portrait-lg">
+      <div className={`portrait ${PORTRAIT}`}>
         <Portrait src={characterImageUrl(character)} />
       </div>
       <div className={IDENTITY}>
-        {/* 좁은 화면에서 이름이 줄어들지 않도록 갱신 버튼을 다음 줄로 넘긴다. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="screen-title">{character.characterName ?? MISSING_VALUE}</h1>
-          {favorite != null && <FavoriteToggle character={favorite} />}
-          {/* 받은 지 얼마나 됐는지는 그리는 시각에 따라 달라, 서버가 그린 값이 브라우저와 어긋나지 않게 브라우저에서만 그린다. */}
-          <ClientOnly>
-            <RefreshControl
-              key={lastSuccessfulFetchAt}
-              fetchedAt={lastSuccessfulFetchAt}
-              refreshing={refreshing}
-              onRefresh={refreshCharacter}
-            />
-          </ClientOnly>
+        <div className="flex items-start gap-2">
+          <h1 className="screen-title min-w-0 flex-1">
+            {character.characterName ?? MISSING_VALUE}
+          </h1>
+          {favorite != null && <FavoriteToggle character={favorite} icon="star" />}
         </div>
         <div className={LINE}>
           <ServerBadge serverId={character.serverId} />
           {affiliations.map(({ id, name, tone, link }, index) => (
-            <span key={id} className="inline-flex items-center gap-2">
+            <div key={id} className="inline-flex items-center gap-2">
               {index > 0 && <span aria-hidden="true" className="h-[10px] w-px bg-line-strong" />}
               {link || <span className={tone}>{name}</span>}
-            </span>
+            </div>
           ))}
         </div>
         {(job != null || character.level != null) && (
@@ -115,6 +114,15 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
         <FameStat fame={character.fame} />
         <ScoreStat card={detail.card} />
       </div>
+      {/* 상대 시각은 서버와 브라우저가 그리는 시점이 달라 브라우저에서만 표시한다. */}
+      <ClientOnly>
+        <RefreshControl
+          key={lastSuccessfulFetchAt}
+          fetchedAt={lastSuccessfulFetchAt}
+          refreshing={refreshing}
+          onRefresh={refreshCharacter}
+        />
+      </ClientOnly>
     </section>
   )
 }
@@ -133,7 +141,7 @@ function RefreshControl({
   const justFetched = now - Date.parse(fetchedAt) < REFRESH_INTERVAL_MS
 
   return (
-    <div className="ml-2 flex shrink-0 items-center gap-2">
+    <div className={REFRESH}>
       <Button
         size="sm"
         variant="secondary"
@@ -148,7 +156,7 @@ function RefreshControl({
       <time
         dateTime={fetchedAt}
         title={formatSeoulDateTime(fetchedAt, now)}
-        className="text-xs whitespace-nowrap text-fg-subtle max-sm:hidden"
+        className="text-xs whitespace-nowrap text-fg-subtle"
       >
         {justFetched ? '방금 전' : formatTimeAgo(fetchedAt, now)}
       </time>
@@ -160,19 +168,23 @@ function RefreshControl({
 export function CharacterSummarySkeleton(): React.JSX.Element {
   return (
     <div aria-hidden="true" className={SUMMARY}>
-      <span className="skeleton portrait-lg" />
+      <span className={`skeleton ${PORTRAIT}`} />
       <div className={IDENTITY}>
-        <span className="skeleton-text w-[160px]" />
-        <span className="skeleton-text w-[200px]" />
-        <span className="skeleton-text w-[140px]" />
+        <span className="skeleton-text max-w-full w-[160px]" />
+        <span className="skeleton-text max-w-full w-[200px]" />
+        <span className="skeleton-text max-w-full w-[140px]" />
       </div>
       <div className={STATS}>
         {[0, 1].map((stat) => (
           <div key={stat} className={STAT}>
             <span className="skeleton-text skeleton-text-xs w-[40px]" />
-            <span className="skeleton-text w-[96px]" />
+            <span className="skeleton-text w-[96px] max-md:w-16" />
           </div>
         ))}
+      </div>
+      <div className={REFRESH}>
+        <span className="skeleton h-control-sm w-[76px]" />
+        <span className="skeleton-text skeleton-text-xs w-[48px]" />
       </div>
     </div>
   )

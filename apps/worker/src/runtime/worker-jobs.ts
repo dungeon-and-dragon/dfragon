@@ -23,7 +23,6 @@ import {
 } from '#infrastructure/database/index.js'
 import {
   StatsJobService,
-  createCharacterStatsJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
   createSkillAdoptionJob
@@ -60,7 +59,6 @@ export function createWorkerJobs(
 
   return [
     createJobRunCleanupJob(cleanupService),
-    createCharacterStatsJob(statsService),
     createSkillAdoptionJob(statsService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),

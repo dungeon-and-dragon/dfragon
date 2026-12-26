@@ -122,6 +122,32 @@ function memoryPrices() {
   }
 }
 
+test('itemId를 지정하면 이름과 ID가 모두 같은 매물 중에서 최저가를 고른다', async () => {
+  const itemName = '합성 재료'
+  const itemId = 'a'.repeat(32)
+  const otherId = 'b'.repeat(32)
+  const missingId = 'c'.repeat(32)
+  const { neople, requested } = auctionNeople(() =>
+    jsonResponse({
+      rows: [
+        { itemName, itemId: otherId, unitPrice: 10 },
+        { itemName: '합성 재료 상자', itemId, unitPrice: 20 },
+        { itemName, itemId, unitPrice: 50 },
+        { itemName, itemId, unitPrice: 30 }
+      ]
+    })
+  )
+  const fetchListing = createNeopleLowestListing(neople)
+
+  assert.deepEqual(await fetchListing(itemName, itemId), {
+    itemId,
+    itemRarity: null,
+    unitPrice: 30
+  })
+  assert.equal(await fetchListing(itemName, missingId), null)
+  assert.deepEqual(requested, [itemName, itemName])
+})
+
 test(SAVES_LOWEST_EXACT_LISTING, async () => {
   const rows: Record<string, unknown[]> = {
     [names.first]: [

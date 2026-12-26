@@ -1,10 +1,22 @@
+import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
-import type { AdventureGuildRepository } from '#application/adventure-guild/repository.js'
+import { AccountService } from '#application/account/index.js'
+import type { DiscordOAuth } from '#application/account/ports.js'
+import type { AccountRepository } from '#application/account/repository.js'
+import { AdventureVerificationService } from '#application/adventure-verification/index.js'
+import type { FetchVerificationEquipment } from '#application/adventure-verification/ports.js'
+import type { AdventureVerificationRepository } from '#application/adventure-verification/repository.js'
+import { accountTokens } from '#infrastructure/discord/index.js'
+import type {
+  AdventureGuildRepository,
+  AdventureSettingsRepository
+} from '#application/adventure-guild/repository.js'
 import {
   AdventureGuildService,
+  AdventureSettingsService,
   emptyAdventureGuildRepository,
   noSeasonBackfill
 } from '#application/adventure-guild/index.js'
@@ -49,6 +61,9 @@ import {
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
+import { ProfessionsService } from '#application/professions/index.js'
+import type { ProfessionPriceDependencies } from '#application/professions/ports.js'
+import type { ReadRecipeVisibility } from '#application/professions/repository.js'
 import type { FetchSkillDetail, SkillRatesModule } from '#application/skill-rates/ports.js'
 import { SkillDetailCache, SkillRatesService } from '#application/skill-rates/index.js'
 import type { FetchLowestListing } from '#application/soul-prices/ports.js'
@@ -73,6 +88,18 @@ import {
 } from '@dfragon/server-core/infrastructure/score/index.js'
 
 export interface ApiServicesOptions {
+  readonly account?: {
+    readonly repository: AccountRepository
+    readonly discord: DiscordOAuth
+    readonly webOrigin: string
+    readonly now?: () => Date
+  }
+  readonly adventureVerification?: {
+    readonly repository: AdventureVerificationRepository
+    readonly fetchEquipment: FetchVerificationEquipment
+    readonly randomIndex?: (length: number) => number
+    readonly now?: () => Date
+  }
   readonly search: {
     readonly searchCharacters: SearchCharacters
     readonly readAdventureNames?: CharacterSearchRepository['readAdventureNames']
@@ -99,6 +126,7 @@ export interface ApiServicesOptions {
   readonly epicSoulRecovery?: EpicSoulRecoveryDependencies
   readonly characterHistory?: CharacterHistoryRepository
   readonly adventureGuild?: AdventureGuildRepository
+  readonly adventureSettings?: AdventureSettingsRepository
   readonly rankingStats?: RankingStatsRepository
   readonly labItems?: LabItemRepository
   readonly labIconCacheScope?: 'dev'
@@ -107,6 +135,8 @@ export interface ApiServicesOptions {
   readonly todayGrade: { readonly fetchShopGrade: FetchShopGrade }
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
+  readonly readRecipeVisibility?: ReadRecipeVisibility
+  readonly professionPrices?: ProfessionPriceDependencies
   readonly fetchCharacterImage?: FetchCharacterImage
   readonly skillRates?: {
     readonly fetchSkillDetail: FetchSkillDetail
@@ -196,7 +226,29 @@ async function runCloseSteps(steps: readonly (() => unknown)[]): Promise<void> {
 }
 
 export async function createApiServices(options: ApiServicesOptions, reportCode: ReportCode) {
-  const { timelineRequests, recordCharacterBasic } = options
+  const { account, adventureVerification, timelineRequests, recordCharacterBasic } = options
+  const accountLogin =
+    account !== undefined
+      ? {
+          service: new AccountService(
+            account.repository,
+            account.discord,
+            accountTokens,
+            account.now
+          ),
+          webOrigin: account.webOrigin
+        }
+      : undefined
+  const adventureVerificationService =
+    adventureVerification !== undefined
+      ? new AdventureVerificationService(
+          adventureVerification.repository,
+          adventureVerification.fetchEquipment,
+          randomUUID,
+          adventureVerification.randomIndex ?? randomInt
+        )
+      : undefined
+  const verificationClock = adventureVerification?.now
   const buildInfo = await readApiBuildInfo(options.buildInfoPath)
   const skillRatesModule =
     options.skillRates?.module ??
@@ -329,10 +381,21 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
+  const professions = new ProfessionsService(
+    options.readRecipeVisibility,
+    options.professionPrices ?? {
+      fetchCatalog: async () => null,
+      fetchLowestListing: noLowestListing
+    }
+  )
   const characterImage = new CharacterImageService(
     options.fetchCharacterImage ?? createNeopleCharacterImage()
   )
   const adventureGuild = createAdventureGuild(options.adventureGuild, timelineSync)
+  const adventureSettings =
+    options.adventureSettings !== undefined
+      ? new AdventureSettingsService(options.adventureSettings)
+      : undefined
   const rankingStats = new RankingStatsService(options.rankingStats ?? emptyRankingStatsRepository)
   const clearStats = new ClearStatsService(options.clearStats ?? emptyClearStatsRepository, () =>
     reportCode('CLEAR_STATS_REFRESH_FAILED')
@@ -340,6 +403,9 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
 
   return {
     services: {
+      accountLogin,
+      adventureVerificationService,
+      verificationClock,
       buildInfo,
       checkReady: options.checkReady,
       search,
@@ -350,12 +416,14 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       characterHistory,
       characterImage,
       adventureGuild,
+      adventureSettings,
       rankingStats,
       clearStats,
       itemDetail,
       todayGrade,
       soulPrices,
       conversionPrices,
+      professions,
       labItems
     },
     refreshClearStats: () => clearStats.refresh(),

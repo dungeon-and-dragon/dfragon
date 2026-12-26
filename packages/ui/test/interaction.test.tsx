@@ -231,6 +231,34 @@ describe('Pagination의 페이지 번호와 이전, 다음', () => {
 
     expect(buttons.map((button) => button.disabled)).toEqual([true, true, true, true])
   })
+
+  it('페이지 수가 0이거나 현재 페이지가 범위를 벗어나도 잘못된 이동을 막는다', async () => {
+    const onPageChange = vi.fn()
+    await render(<Pagination page={1} pageCount={0} onPageChange={onPageChange} />)
+    const emptyNav = container.querySelector('nav[aria-label="페이지"]')!
+
+    expect(emptyNav.textContent).toBe('이전다음')
+    expect(getByRole('button', '이전').hasAttribute('disabled')).toBe(true)
+    expect(getByRole('button', '다음').hasAttribute('disabled')).toBe(true)
+
+    await render(<Pagination page={5} pageCount={3} onPageChange={onPageChange} />)
+    const clampedHigh = container.querySelector('nav[aria-label="페이지"]')!
+
+    expect(clampedHigh.textContent).toBe('이전123다음')
+    expect(clampedHigh.querySelector('[aria-current="page"]')?.textContent).toBe('3')
+    expect(getByRole('button', '다음').hasAttribute('disabled')).toBe(true)
+    await click(getByRole('button', '이전'))
+    expect(onPageChange).toHaveBeenLastCalledWith(2)
+
+    await render(<Pagination page={0} pageCount={3} onPageChange={onPageChange} />)
+    const clampedLow = container.querySelector('nav[aria-label="페이지"]')!
+
+    expect(clampedLow.textContent).toBe('이전123다음')
+    expect(clampedLow.querySelector('[aria-current="page"]')?.textContent).toBe('1')
+    expect(getByRole('button', '이전').hasAttribute('disabled')).toBe(true)
+    await click(getByRole('button', '다음'))
+    expect(onPageChange).toHaveBeenLastCalledWith(2)
+  })
 })
 
 function StepField({

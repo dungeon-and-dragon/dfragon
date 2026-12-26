@@ -1,4 +1,4 @@
-import { CheckIcon } from '@dfragon/ui'
+import { CheckIcon, DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
 import {
   ItemIcon,
   ItemName,
@@ -26,11 +26,11 @@ import { SetPoint, TuneNumeral } from './equipment/item-parts'
 const { heading } = itemTableClasses
 const tones: Record<OathUpgradeChoice, string> = {
   finalDamage: 'text-game-decrease',
-  cooldown: 'text-chart-1',
-  oathPoint: 'text-chart-5',
-  speed: 'text-chart-1',
-  range: 'text-chart-3',
-  defense: 'text-chart-5'
+  cooldown: 'text-chart-label-1',
+  oathPoint: 'text-chart-label-5',
+  speed: 'text-chart-label-1',
+  range: 'text-chart-label-3',
+  defense: 'text-chart-label-5'
 }
 
 const OPTION = 'm-0 flex items-start gap-4 rounded-control border p-4'
@@ -63,12 +63,12 @@ export function OathTab({ detail }: CharacterTabProps): React.JSX.Element | null
           icon={loaded !== null && view.info !== null ? oathItemIconOf(loaded, view.info) : null}
         />
       )}
-      <div className="flex items-start max-md:flex-col">
-        <div className="min-w-0 grow border-e border-line max-md:w-full max-md:border-e-0">
+      <div className="flex items-start gap-4 max-md:flex-col">
+        <div className="min-w-0 grow max-md:w-full">
           {loaded !== null && board !== null && <OathBody view={view} catalog={loaded} />}
           <OathCrystals view={view} />
         </div>
-        <OathEffects view={view} />
+        {view.upgrade !== null && <OathEffects upgrade={view.upgrade} />}
       </div>
     </div>
   )
@@ -201,51 +201,44 @@ function OathCrystals({
 }: {
   view: OathView
 }): React.JSX.Element {
-  const emptySlots = Array.from({ length: emptyCrystalSlots }, (_, index) => index)
+  const emptySlots = Array.from({ length: emptyCrystalSlots }, () => null)
+  const table = useDataTable({
+    data: [...crystals, ...emptySlots],
+    getRowId: (crystal, index) =>
+      crystal !== null ? `${crystal.slot}-${index}` : `empty-${index - crystals.length}`,
+    columns: [
+      {
+        id: 'crystal',
+        header: <th scope="col">결정</th>,
+        cell: (crystal) => (
+          <td>
+            <div className={itemClasses.item}>
+              <ItemIcon itemId={crystal?.itemId ?? null} rarity={crystal?.rarity ?? null} />
+              {crystal !== null && (
+                <span className={itemClasses.itemText}>
+                  <ItemName name={crystal.itemName} rarity={crystal.rarity} />
+                  <TuneNumeral numeral={crystal.tune} />
+                </span>
+              )}
+            </div>
+          </td>
+        )
+      }
+    ]
+  })
 
   return (
     <section aria-label="서약 결정">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">결정</th>
-          </tr>
-        </thead>
-        <tbody>
-          {crystals.map((crystal, index) => (
-            <tr key={`${crystal.slot}-${index}`}>
-              <td>
-                <div className={itemClasses.item}>
-                  <ItemIcon itemId={crystal.itemId} rarity={crystal.rarity} />
-                  <span className={itemClasses.itemText}>
-                    <ItemName name={crystal.itemName} rarity={crystal.rarity} />
-                    <TuneNumeral numeral={crystal.tune} />
-                  </span>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {emptySlots.map((index) => (
-            <tr key={`empty-${index}`}>
-              <td>
-                <div className={itemClasses.item}>
-                  <ItemIcon itemId={null} rarity={null} />
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable table={table} />
     </section>
   )
 }
 
-function OathEffects({ view: { upgrade } }: { view: OathView }): React.JSX.Element | null {
-  if (upgrade === null) {
-    return null
-  }
-
-  const { title, steps } = upgrade
+function OathEffects({
+  upgrade: { title, steps }
+}: {
+  upgrade: NonNullable<OathView['upgrade']>
+}): React.JSX.Element {
   const counts = { finalDamage: 0, cooldown: 0, oathPoint: 0, speed: 0, range: 0, defense: 0 }
 
   for (const { choice } of steps) {
@@ -262,36 +255,32 @@ function OathEffects({ view: { upgrade } }: { view: OathView }): React.JSX.Eleme
 
   choices.push('speed', 'range', 'defense')
 
+  const columns = choices.map<TableColumn<typeof counts>>((choice) => ({
+    id: choice,
+    header: (
+      <th scope="col" className="whitespace-normal break-keep px-1 text-center max-sm:text-2xs">
+        {OATH_UPGRADE_CHOICE_LABELS[choice]}
+      </th>
+    ),
+    cell: (row) => (
+      <td
+        className={`px-0 text-center font-mono tabular-nums ${row[choice] === 0 ? 'text-fg-subtle' : tones[choice] + ' font-semibold'}`}
+      >
+        {row[choice]}
+      </td>
+    )
+  }))
+
+  const table = useDataTable<typeof counts>({
+    data: [counts],
+    getRowId: () => 'counts',
+    columns
+  })
+
   return (
     <section aria-label={title ?? undefined} className="w-[480px] shrink-0 max-md:w-full">
       {title !== null && <h2 className={heading}>{title}</h2>}
-      <table className="table table-fixed" aria-label={title ?? undefined}>
-        <thead>
-          <tr>
-            {choices.map((choice) => (
-              <th
-                key={choice}
-                scope="col"
-                className="whitespace-normal break-keep px-1 text-center max-sm:text-2xs"
-              >
-                {OATH_UPGRADE_CHOICE_LABELS[choice]}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            {choices.map((choice) => (
-              <td
-                key={choice}
-                className={`px-0 text-center font-mono tabular-nums ${counts[choice] === 0 ? 'text-fg-disabled' : tones[choice] + ' font-semibold'}`}
-              >
-                {counts[choice]}
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
+      <DataTable table={table} fixed aria-label={title ?? undefined} />
     </section>
   )
 }

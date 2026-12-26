@@ -5,9 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { RANKING_JOBS } from '#entities/character'
 import type { FameRankingFilter } from '#entities/ranking'
-import { ITEM_STATS_URL, itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
-import { SET_STATS_URL } from '#entities/ranking/api/set-stats.handlers'
-import { SKILL_STATS_URL, skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { PageNoteTarget } from '#shared/ui/page-note-target'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -20,9 +17,20 @@ import {
   fewSampleItemStats,
   fewSampleSetStats
 } from './api/equipment-patch.fixture'
-import { equipmentPatchHandlers } from './api/equipment-patch.handlers'
+import {
+  ARCHIVED_ITEM_SNAPSHOT_URL,
+  ARCHIVED_SET_SNAPSHOT_URL,
+  archivedItemSnapshotHandlers,
+  equipmentPatchHandlers
+} from './api/equipment-patch.handlers'
 import { skillPatchAfterFixture, skillPatchBeforeFixture } from './api/skill-patch.fixture'
-import { patchSkillVisibilityHandler, skillPatchHandler } from './api/skill-patch.handlers'
+import {
+  ARCHIVED_SKILL_SNAPSHOT_URL,
+  ARCHIVED_VISIBILITY_URL,
+  archivedSkillSnapshotHandlers,
+  patchSkillVisibilityHandler,
+  skillPatchHandler
+} from './api/skill-patch.handlers'
 import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import { SkillPatchScreen } from './SkillPatchScreen'
 
@@ -91,15 +99,15 @@ async function renderLoaded(filter: FameRankingFilter = WEAPON_MASTER_FILTER): P
   await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
 }
 
-function searchesOf(statsUrl: string): string[] {
+function pathsOf(path: RegExp): string[] {
   return requests
-    .filter((url) => `${url.origin}${url.pathname}` === statsUrl)
-    .map(({ search }) => search)
+    .filter((url) => path.test(url.pathname))
+    .map(({ pathname, search }) => pathname + search)
     .toSorted()
 }
 
-function skillSearches(): string[] {
-  return searchesOf(SKILL_STATS_URL)
+function skillPaths(): string[] {
+  return pathsOf(ARCHIVED_SKILL_SNAPSHOT_URL)
 }
 
 function tableRows(): string[][] {
@@ -154,10 +162,15 @@ it('고른 전직으로 두 날짜의 통계를 받아 공격 스킬마다 습�
   )
   await renderLoaded()
 
-  const job = `jobId=${SWORDMAN.jobId}&jobGrowId=${WEAPON_MASTER.jobGrowId}`
-  expect(skillSearches()).toEqual(
-    [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
+  const job = `/closed/${SWORDMAN.jobId}/${WEAPON_MASTER.jobGrowId}.all`
+  expect(skillPaths()).toEqual(
+    [`${job}.${BEFORE}.skills.v1.json`, `${job}.${AFTER}.skills.v1.json`].toSorted()
   )
+
+  expect(pathsOf(ARCHIVED_VISIBILITY_URL)).toEqual([
+    `/closed/${SWORDMAN.jobId}/${WEAPON_MASTER.jobGrowId}.visibility.v1.json`
+  ])
+  expect(requests.some(({ pathname }) => pathname.startsWith('/api/stats/'))).toBe(false)
 
   const levelHeader = [
     ...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')
@@ -216,7 +229,7 @@ it('운영 화면에서 숨긴 공격 스킬은 빼고, 보이게 한 스킬은 
   expect(names.some((name) => name?.endsWith('도약'))).toBe(true)
 })
 
-it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 증감 순서로 바꾼다', async () => {
+it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두고, 패치 후 헤더를 누를 때마다 내림차순, 오름차순, 기본 순서로 바꾼다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
   )
@@ -253,6 +266,45 @@ it('스킬 레벨, 패치 전, 패치 후, 증감 헤더에 정렬 버튼을 두
   ])
 })
 
+it('패치 전 헤더는 패치 전 채택률을, 증감 헤더는 부호를 포함한 채택률 차이를 정렬한다', async () => {
+  server.use(
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const headers = [...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')]
+  const beforeButton = headers
+    .find((header) => header.textContent === '패치 전')
+    ?.querySelector('button')
+
+  const changeButton = headers
+    .find((header) => header.textContent === '증감')
+    ?.querySelector('button')
+
+  await act(async () => beforeButton?.click())
+  expect(tableRows().map((row) => row[2])).toEqual([
+    '100.0%',
+    '100.0%',
+    '75.0%',
+    '75.0%',
+    '75.0%',
+    '62.5%',
+    '0.0%'
+  ])
+
+  await act(async () => changeButton?.click())
+  await act(async () => changeButton?.click())
+  expect(tableRows().map((row) => row[4])).toEqual([
+    '-75.0%p',
+    '0.0%p',
+    '0.0%p',
+    '0.0%p',
+    '0.0%p',
+    '0.0%p',
+    '+25.0%p'
+  ])
+})
+
 it('모바일에서는 스킬 채택률 표의 막대 열만 숨긴다', async () => {
   server.use(
     skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
@@ -285,7 +337,7 @@ it('모바일에서는 스킬 채택률 표의 열 폭을 고정하고 스킬 �
   expect(names.some((name) => name.classList.contains('max-sm:hidden'))).toBe(false)
 })
 
-it('모바일에서는 아이콘이 없는 스킬 이름만 말줄임 대신 줄바꿈해 보인다', async () => {
+it('아이콘이 없는 스킬은 모바일에서 이름을 줄바꿈하고 습득 레벨 정렬 방향과 관계없이 맨 뒤에 둔다', async () => {
   const [advancement] = skillStatsCatalogFixture.job.advancements
   const slots = advancement!.slots.filter(({ skillId }) => skillId !== 15)
   const withoutChungIcon = {
@@ -308,6 +360,26 @@ it('모바일에서는 아이콘이 없는 스킬 이름만 말줄임 대신 줄
 
   expect(names).toHaveLength(7)
   expect(wrapped).toEqual(['류심 충'])
+  expect(tableRows().at(-1)?.[0]).toBe('류심 충')
+
+  const levelHeader = [
+    ...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')
+  ].find((header) => header.textContent === '스킬 레벨')
+
+  const levelButton = levelHeader?.querySelector('button')
+
+  await act(async () => levelButton?.click())
+
+  expect(levelHeader?.getAttribute('aria-sort')).toBe('ascending')
+  expect(tableRows().map(([name]) => name)).toEqual([
+    '15류심 쾌',
+    '15류심 승',
+    '25발도',
+    '25차지 크래시',
+    '35환영검무',
+    '35맹룡단공참',
+    '류심 충'
+  ])
 })
 
 it('스킬 아이콘에 마우스를 올리면 직업 통계 스킬창과 같은 Tooltip을 패치 후 통계로 보인다', async () => {
@@ -378,8 +450,8 @@ it('증감과 패치 후 막대는 늘면 1번 색, 줄면 8번 색, 같으면 �
     return [bars, change]
   }
 
-  expect(colorsOf('환영검무')).toEqual([['bg-chart-base', 'bg-chart-1'], 'text-chart-1'])
-  expect(colorsOf('맹룡단공참')).toEqual([['bg-chart-base', 'bg-chart-8'], 'text-chart-8'])
+  expect(colorsOf('환영검무')).toEqual([['bg-chart-base', 'bg-chart-1'], 'text-chart-label-1'])
+  expect(colorsOf('맹룡단공참')).toEqual([['bg-chart-base', 'bg-chart-8'], 'text-chart-label-8'])
   expect(colorsOf('차지 크래시')).toEqual([['bg-chart-base', 'bg-chart-base'], 'text-fg-muted'])
 })
 
@@ -419,7 +491,7 @@ it('스킬 개화, 스킬 강화 상자의 증감은 늘면 1번 색, 줄면 8�
     return changes.map((change) => change.className.match(TEXT_CLASS)?.at(-1))
   }
 
-  expect(changeColorsOf('스킬 개화', '발도')).toEqual(['text-chart-8', 'text-chart-1'])
+  expect(changeColorsOf('스킬 개화', '발도')).toEqual(['text-chart-label-8', 'text-chart-label-1'])
   expect(changeColorsOf('스킬 강화', '차지 크래시')).toEqual(['text-fg-muted', 'text-fg-muted'])
 })
 
@@ -429,10 +501,10 @@ it('남성 크루세이더는 고른 역할을 함께 보내 그 역할의 두 �
   server.use(skillPatchHandler({}))
   await render({ jobId: crusader.jobId, jobGrowId: buffer.jobGrowId, role: 'buffer' })
 
-  const job = `jobId=${crusader.jobId}&jobGrowId=${buffer.jobGrowId}&role=buffer`
+  const job = `/closed/${crusader.jobId}/${buffer.jobGrowId}.buffer`
   await vi.waitFor(() =>
-    expect(skillSearches()).toEqual(
-      [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
+    expect(skillPaths()).toEqual(
+      [`${job}.${BEFORE}.skills.v1.json`, `${job}.${AFTER}.skills.v1.json`].toSorted()
     )
   )
 })
@@ -478,7 +550,7 @@ it('한쪽 날짜의 표본이 20명 미만이면 수치를 숨긴다', async ()
 })
 
 it('통계를 받지 못하면 필터 아래에 받지 못했다고만 보인다', async () => {
-  server.use(skillStatsHandlers.failure)
+  server.use(archivedSkillSnapshotHandlers.failure)
   await renderLoaded()
 
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(
@@ -488,7 +560,7 @@ it('통계를 받지 못하면 필터 아래에 받지 못했다고만 보인다
 })
 
 it('받는 동안 표와 스킬 개화 상자 자리에 skeleton을 둔다', async () => {
-  server.use(skillStatsHandlers.loading)
+  server.use(archivedSkillSnapshotHandlers.loading)
   await render(WEAPON_MASTER_FILTER)
 
   const busy = container.querySelector('[aria-busy="true"]')
@@ -539,8 +611,8 @@ it('처음에는 스킬 보기이고 장비 통계를 받지 않는다', async (
 
   const pressed = container.querySelector('[aria-label="보기"] button[aria-pressed="true"]')
   expect(pressed?.textContent).toBe('스킬')
-  expect(searchesOf(ITEM_STATS_URL)).toEqual([])
-  expect(searchesOf(SET_STATS_URL)).toEqual([])
+  expect(pathsOf(ARCHIVED_ITEM_SNAPSHOT_URL)).toEqual([])
+  expect(pathsOf(ARCHIVED_SET_SNAPSHOT_URL)).toEqual([])
 })
 
 it('장비 보기를 고르면 고른 전직의 두 날짜 아이템, 세트 통계를 표본 기준 없이 받는다', async () => {
@@ -550,11 +622,15 @@ it('장비 보기를 고르면 고른 전직의 두 날짜 아이템, 세트 통
   await render({ jobId: crusader.jobId, jobGrowId: buffer.jobGrowId, role: 'buffer' })
   await chooseView('장비')
 
-  const job = `jobId=${crusader.jobId}&jobGrowId=${buffer.jobGrowId}&role=buffer`
-  const expected = [`?${job}&snapshotDate=${BEFORE}`, `?${job}&snapshotDate=${AFTER}`].toSorted()
+  const job = `/closed/${crusader.jobId}/${buffer.jobGrowId}.buffer`
+  const dates = [BEFORE, AFTER].toSorted()
   await vi.waitFor(() => {
-    expect(searchesOf(ITEM_STATS_URL)).toEqual(expected)
-    expect(searchesOf(SET_STATS_URL)).toEqual(expected)
+    expect(pathsOf(ARCHIVED_ITEM_SNAPSHOT_URL)).toEqual(
+      dates.map((date) => `${job}.${date}.items.v1.json`)
+    )
+    expect(pathsOf(ARCHIVED_SET_SNAPSHOT_URL)).toEqual(
+      dates.map((date) => `${job}.${date}.sets.v1.json`)
+    )
   })
 })
 
@@ -657,7 +733,7 @@ it('장비 표의 패치 후 막대는 그 표에서 가장 큰 값을 끝으로
 })
 
 it('장비 통계를 받지 못하면 필터 아래에 받지 못했다고만 보인다', async () => {
-  server.use(itemStatsHandlers.failure, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  server.use(archivedItemSnapshotHandlers.failure, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
   await renderEquipment()
 
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(
@@ -694,7 +770,7 @@ it('장비 보기에서 패치 후 날짜의 저장분이 없으면 패치 후 �
 })
 
 it('장비 통계를 받는 동안 장비 세트 표와 플래티넘 레벨 자리에 skeleton을 둔다', async () => {
-  server.use(itemStatsHandlers.loading, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
+  server.use(archivedItemSnapshotHandlers.loading, skillPatchHandler({}), ...EQUIPMENT_SNAPSHOTS)
   await render(WEAPON_MASTER_FILTER)
   await chooseView('장비')
 
@@ -703,4 +779,125 @@ it('장비 통계를 받는 동안 장비 세트 표와 플래티넘 레벨 자�
     '장비 세트',
     '플래티넘 레벨'
   ])
+})
+
+async function setSearchInput(value: string): Promise<void> {
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="스킬 검색"]')!
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  await act(async () => {
+    setter?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function chooseLevelOption(label: string): Promise<void> {
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="습득 레벨"]')!
+  await act(async () => trigger.click())
+  const option = await vi.waitFor(() => {
+    const match = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (item) => item.textContent?.trim() === label
+    )
+    expect(match).toBeDefined()
+
+    return match!
+  })
+  await act(async () => option.click())
+}
+
+it('스킬 검색과 습득 레벨 필터는 채택률, 증감과 표본 분모를 바꾸지 않고 한 조건만 지워도 나머지를 유지한다', async () => {
+  const [advancement] = skillStatsCatalogFixture.job.advancements
+  const slots = advancement!.slots.filter(({ skillId }) => skillId !== 15)
+  const withoutChungIcon = {
+    ...skillStatsCatalogFixture,
+    job: {
+      ...skillStatsCatalogFixture.job,
+      advancements: [{ ...advancement!, slots }]
+    }
+  }
+  server.use(
+    ...skillWindowHandlers([withoutChungIcon]),
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded()
+
+  const requestCountBeforeFilter = requests.length
+  const initialNote = note.textContent
+
+  await chooseLevelOption('35Lv')
+  expect(tableRows()).toEqual([
+    ['35환영검무', '', '0.0%', '25.0%', '+25.0%p'],
+    ['35맹룡단공참', '', '75.0%', '0.0%', '-75.0%p']
+  ])
+  expect(note.textContent).toBe(initialNote)
+
+  await setSearchInput('환영')
+  expect(tableRows()).toEqual([['35환영검무', '', '0.0%', '25.0%', '+25.0%p']])
+  expect(container.textContent).toContain('1 / 7')
+
+  await chooseLevelOption('전체 레벨')
+  expect(tableRows().map(([name]) => name)).toEqual(['35환영검무'])
+
+  await setSearchInput('')
+  await chooseLevelOption('정보 없음')
+  expect(tableRows().map(([name]) => name)).toEqual(['류심 충'])
+
+  await setSearchInput('없는스킬')
+  expect(container.textContent).toContain('조건에 맞는 스킬이 없습니다.')
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+  expect(note.textContent).toBe(initialNote)
+
+  const headers = [...container.querySelectorAll('section[aria-label="스킬 채택률"] thead th')]
+  const afterButton = headers
+    .find((header) => header.textContent === '패치 후')
+    ?.querySelector('button')
+  await act(async () => afterButton?.click())
+
+  const resetButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === '초기화'
+  )!
+  await act(async () => resetButton.click())
+
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="스킬 검색"]')?.value).toBe('')
+  expect(tableRows()).toHaveLength(7)
+  expect(
+    headers.find((header) => header.textContent === '스킬 레벨')?.getAttribute('aria-sort')
+  ).toBe('descending')
+  expect(requests.length).toBe(requestCountBeforeFilter)
+})
+
+it('전직을 바꾸면 스킬 검색과 습득 레벨 필터를 초기화한다', async () => {
+  const [weaponMaster] = skillStatsCatalogFixture.job.advancements
+  const dualCatalog = {
+    ...skillStatsCatalogFixture,
+    job: {
+      ...skillStatsCatalogFixture.job,
+      advancements: [
+        weaponMaster!,
+        {
+          ...weaponMaster!,
+          growtype: 2,
+          name: '소울브링어',
+          awakeningNames: ['소울테이커', '다크로드', '眞 소울브링어']
+        }
+      ]
+    }
+  }
+  server.use(
+    ...skillWindowHandlers([dualCatalog]),
+    skillPatchHandler({ [BEFORE]: skillPatchBeforeFixture, [AFTER]: skillPatchAfterFixture })
+  )
+  await renderLoaded(WEAPON_MASTER_FILTER)
+  await chooseLevelOption('35Lv')
+  await setSearchInput('환영')
+  expect(tableRows()).toHaveLength(1)
+
+  const soulBringer = SWORDMAN.grows.find((grow) => grow.name === '소울브링어')!
+  await renderLoaded({ jobId: SWORDMAN.jobId, jobGrowId: soulBringer.jobGrowId })
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="스킬 검색"]')?.value).toBe('')
+  expect(
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="습득 레벨"]')
+      ?.textContent?.trim()
+  ).toBe('전체 레벨')
+  expect(tableRows().length).toBeGreaterThan(1)
 })

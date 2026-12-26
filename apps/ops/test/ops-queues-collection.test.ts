@@ -50,6 +50,7 @@ async function startOpsApp(
       requestRun: unusedJobs,
       setPaused: unusedJobs
     },
+    professionRecipes: { read: unusedLabItems, save: unusedLabItems },
     contentClearSettings: {
       readSettings: () => assert.fail('컨텐츠 설정을 읽으면 안 된다'),
       change: () => assert.fail('컨텐츠 설정을 바꾸면 안 된다')

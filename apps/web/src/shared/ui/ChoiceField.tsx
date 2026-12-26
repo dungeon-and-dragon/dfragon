@@ -4,6 +4,7 @@ import { SegmentedChips } from './SegmentedChips'
 type ChoiceFieldProps = {
   label: string
   labelId?: string
+  filterActive?: boolean
   items: readonly ChipGroupItem<string>[]
   value: string
   onValueChange: (value: string) => void
@@ -12,6 +13,7 @@ type ChoiceFieldProps = {
 export function ChoiceField({
   label,
   labelId,
+  filterActive,
   items,
   value,
   onValueChange
@@ -28,13 +30,20 @@ export function ChoiceField({
           />
         </SegmentedChips>
       </div>
-      <ChoiceSelect label={label} items={items} value={value} onValueChange={onValueChange} />
+      <ChoiceSelect
+        filterActive={filterActive}
+        label={label}
+        items={items}
+        value={value}
+        onValueChange={onValueChange}
+      />
     </>
   )
 }
 
 function ChoiceSelect({
   label,
+  filterActive,
   items,
   value,
   onValueChange
@@ -48,7 +57,7 @@ function ChoiceSelect({
   return (
     <div className="md:hidden">
       <Select.Root value={value} onValueChange={handleSelect} items={items}>
-        <Select.Trigger size="sm" aria-label={label}>
+        <Select.Trigger size="sm" aria-label={label} data-filter-active={filterActive}>
           <Select.Value />
         </Select.Trigger>
         <Select.Popup aria-label={label}>

@@ -115,6 +115,7 @@ export function TrialFilter({
               type="button"
               aria-label={`${trial} ${levelLabel}`}
               className={NARROW_BUTTON}
+              data-filter-active={pattern[index] != null}
               onClick={openSheet}
             >
               <span aria-hidden="true" className={TRIAL_NAME}>

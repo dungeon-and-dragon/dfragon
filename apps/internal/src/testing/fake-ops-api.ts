@@ -303,6 +303,8 @@ export class FakeOpsApi {
     { name: 'season-backfill', waiting: 9870, running: 1 }
   ]
   collection: CollectionBody = { waiting: 0, oldestQueuedAt: null, failures: [] }
+  professionsCatalog: unknown = null
+  professionRecipes = new Map<string, { recipeKey: string; shown: boolean; updatedAt: string }>()
   contentClearSettings: ContentClearSettingBody[] = []
   auctionOrbs: AuctionOrb[] = []
   labItems: LabItemGroupBody[] = []
@@ -434,6 +436,26 @@ export class FakeOpsApi {
       const [, id] = LAB_CURRENCY_PATH_PATTERN.exec(path) ?? []
 
       return this.updateLabCurrency(Number(id), body as LabCurrencyRequest)
+    }
+
+    if (method === 'GET' && url.pathname === '/professions/professions.v1.json') {
+      return json(200, this.professionsCatalog)
+    }
+
+    if (method === 'GET' && path === 'profession-recipes') {
+      const recipes = [...this.professionRecipes.values()]
+
+      return json(200, { recipes })
+    }
+
+    if (method === 'PATCH' && path.startsWith('profession-recipes/')) {
+      const recipeKey = path.slice('profession-recipes/'.length)
+      const { shown } = body as { shown: boolean }
+      const updatedAt = this.now()
+      const row = { recipeKey, shown, updatedAt }
+      this.professionRecipes.set(recipeKey, row)
+
+      return json(200, row)
     }
 
     if (method === 'GET' && path === 'content-clear-settings') {

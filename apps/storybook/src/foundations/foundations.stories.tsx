@@ -1,14 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import themeSource from '@dfragon/design/theme.css?raw'
 import {
+  AdventureIcon,
   ArrowRightIcon,
+  BlogIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CloseIcon,
   CopyIcon,
+  EnchantIcon,
+  EnchantStatusIcon,
+  EpicSoulIcon,
   ExternalLinkIcon,
+  FameIcon,
+  FilterIcon,
   HeartIcon,
+  HomeIcon,
   MinusIcon,
   MonitorIcon,
   MoonIcon,
@@ -16,6 +24,8 @@ import {
   PlusIcon,
   RefreshIcon,
   SearchIcon,
+  SimulatorIcon,
+  SoulPriceIcon,
   SunIcon,
   ViewfinderIcon,
   WarningIcon
@@ -38,6 +48,24 @@ import {
 import { readThemeTokens, tokensIn } from './theme-tokens'
 
 const tokens = readThemeTokens(themeSource)
+const webTokens = readThemeTokens(themeSource, 'public-web')
+const webTokenValues = Object.fromEntries(webTokens.map(({ name, value }) => [name, value]))
+const webSampleStyle = {
+  colorScheme: 'only light',
+  ...webTokenValues
+}
+const webSurfaces = ['--color-web-outer', '--color-canvas']
+const webTypeRoles = [
+  ['화면 제목', 'screen-title', '캐릭터 검색'],
+  ['섹션 제목', 'text-sm font-semibold text-fg', '장비'],
+  ['필터 행 라벨', 'text-xs font-semibold text-fg-muted', '검색 기준'],
+  ['입력값', 'text-sm font-normal text-fg', '캐릭터1'],
+  ['선택값', 'text-sm font-semibold text-fg', '명성'],
+  ['기본값', 'text-sm font-normal text-fg-muted', '무기 전체'],
+  ['Placeholder', 'text-sm font-normal text-fg-placeholder', '캐릭터 이름'],
+  ['보조 설명', 'text-xs font-normal text-fg-subtle', '마지막 갱신'],
+  ['비활성화', 'text-sm font-normal text-fg-disabled', '확인']
+] as const
 const colorTokens = tokensIn(tokens, 'color')
 const primitiveTokens = colorTokens.filter((token) => token.name.startsWith('--gray-'))
 const gradientTokens = colorTokens.filter((token) => token.name.startsWith('--gradient-'))
@@ -48,15 +76,23 @@ const containerTokens = sizeTokens.filter((token) => token.name.startsWith('--co
 const iconTokens = sizeTokens.filter((token) => token.name.startsWith('--size-'))
 const iconSizeTokens = iconTokens.filter((token) => token.name.startsWith('--size-icon-'))
 const ICONS = [
+  { name: 'AdventureIcon', Icon: AdventureIcon },
   { name: 'ArrowRightIcon', Icon: ArrowRightIcon },
+  { name: 'BlogIcon', Icon: BlogIcon },
   { name: 'CheckIcon', Icon: CheckIcon },
   { name: 'ChevronDownIcon', Icon: ChevronDownIcon },
   { name: 'ChevronRightIcon', Icon: ChevronRightIcon },
   { name: 'CloseIcon', Icon: CloseIcon },
   { name: 'CopyIcon', Icon: CopyIcon },
+  { name: 'EnchantIcon', Icon: EnchantIcon },
+  { name: 'EnchantStatusIcon', Icon: EnchantStatusIcon },
+  { name: 'EpicSoulIcon', Icon: EpicSoulIcon },
   { name: 'ExternalLinkIcon', Icon: ExternalLinkIcon },
+  { name: 'FameIcon', Icon: FameIcon },
+  { name: 'FilterIcon', Icon: FilterIcon },
   { name: 'HeartIcon', Icon: HeartIcon },
   { name: 'HeartIcon filled', Icon: HeartIcon, props: { filled: true } },
+  { name: 'HomeIcon', Icon: HomeIcon },
   { name: 'MinusIcon', Icon: MinusIcon },
   { name: 'MonitorIcon', Icon: MonitorIcon },
   { name: 'MoonIcon', Icon: MoonIcon },
@@ -65,6 +101,8 @@ const ICONS = [
   { name: 'PlusIcon', Icon: PlusIcon },
   { name: 'RefreshIcon', Icon: RefreshIcon },
   { name: 'SearchIcon', Icon: SearchIcon },
+  { name: 'SimulatorIcon', Icon: SimulatorIcon },
+  { name: 'SoulPriceIcon', Icon: SoulPriceIcon },
   { name: 'SunIcon', Icon: SunIcon },
   { name: 'ViewfinderIcon', Icon: ViewfinderIcon },
   { name: 'WarningIcon', Icon: WarningIcon }
@@ -81,6 +119,16 @@ type Story = StoryObj<typeof meta>
 export const Color: Story = {
   render: () => (
     <div className="grid gap-12">
+      <Section title="공개 웹 배경">
+        <div className="grid gap-3 bg-canvas p-3 text-fg" style={webSampleStyle}>
+          {webSurfaces.map((name) => (
+            <div key={name} className="flex items-center gap-3">
+              <span className="size-8 border border-line" style={{ background: `var(${name})` }} />
+              <code className="font-mono text-xs">{name}</code>
+            </div>
+          ))}
+        </div>
+      </Section>
       <Section title="원색 단계">
         <PrimitiveScale tokens={primitiveTokens} />
       </Section>
@@ -96,9 +144,21 @@ export const Color: Story = {
 
 export const Typography: Story = {
   render: () => (
-    <Section title="글자">
-      <TypographyTokens tokens={tokensIn(tokens, 'typography')} />
-    </Section>
+    <div className="grid gap-12">
+      <Section title="공개 웹 글자 역할">
+        <div className="bg-canvas p-3 font-sans text-fg" style={webSampleStyle}>
+          <ClassSamples
+            samples={webTypeRoles.map(([name, className, text]) => ({
+              name,
+              sample: <span className={className}>{text}</span>
+            }))}
+          />
+        </div>
+      </Section>
+      <Section title="글자">
+        <TypographyTokens tokens={tokensIn(tokens, 'typography')} />
+      </Section>
+    </div>
   )
 }
 

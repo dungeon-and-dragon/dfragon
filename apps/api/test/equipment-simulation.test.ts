@@ -4909,7 +4909,9 @@ const auctionSource = {
 }
 function orbLab(role: string) {
   const cardName = '합성 상의 카드'
+  const specialCard = '합성 특별 카드'
   const row = labRow('JACKET', role, cardName, 'lab-jacket-card')
+  const special = labRow('JACKET', role, specialCard, null, [{ name: '힘', value: '55' }])
   const orb = {
     id: 1,
     name: '합성 상의 보주',
@@ -4942,6 +4944,7 @@ function orbLab(role: string) {
       ...orb,
       id: 3,
       name: '합성 특별 보주',
+      cardName: specialCard,
       sources: [{ ...auctionSource, kind: 'special' }]
     },
     {
@@ -4953,7 +4956,9 @@ function orbLab(role: string) {
     { ...orb, id: 5, name: '합성 이벤트 보주', sources: [expired, future] }
   ]
 
-  return { ...labItemsOf([row]), readAuctionOrbs }
+  const labItems = labItemsOf([row, special])
+
+  return { ...labItems, readAuctionOrbs }
 }
 
 test('경매 보주는 던전의 여러 경매를 합쳐 한 번씩 계산하고 기간 밖 이벤트와 미연결 카드를 제외한다', async (t) => {
@@ -5121,18 +5126,160 @@ function savedOrbSnapshot(payloads: CharacterPayloads): StoredCharacterHistorySn
   })
 }
 
-function postOrbBatch(origin: string, characters: unknown[], refresh = false) {
-  const query = new URLSearchParams({ content: 'diregie' })
-  if (refresh) {
-    query.set('refresh', 'true')
-  }
-
+function postOrbBatch(
+  origin: string,
+  characters: unknown[],
+  query = new URLSearchParams({ content: 'diregie' })
+) {
   return fetch(new URL(`/characters/auction-orbs?${query}`, origin), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(characters)
   })
 }
+
+test('한 보주를 지정한 일괄 비교는 부위와 역할이 같은 다른 보주의 명성과 점수를 계산하지 않는다', async (t) => {
+  const slot = 'JACKET'
+  const current = { status: [{ name: '힘', value: 42 }] }
+  const selected = { status: [{ name: '힘', value: 55 }] }
+  const { details, path, payloads, fetches } = fixture(
+    'dealer-blade',
+    (items) => items.map((item) => (item.slotId === slot ? { ...item, enchant: current } : item)),
+    { 'lab-jacket-card': LAB_JACKET_CARD }
+  )
+  const stored = savedOrbSnapshot(payloads)
+  const characterId = path.split('/').at(-1)
+  const character = { serverId: 'siroco', characterId }
+  const engine = scoring()
+  let fameHistoryReads = 0
+  const labItems = orbLab('dealer')
+
+  const origin = await listen(t, {
+    details,
+    labItems,
+    enchantCards: [
+      { name: null, slots: [slot], status: current.status, skillLevels: [], fame: 150 },
+      { name: null, slots: [slot], status: current.status, skillLevels: [], fame: 170 },
+      {
+        name: '합성 특별 카드',
+        slots: [slot],
+        status: selected.status,
+        skillLevels: [],
+        fame: 210
+      }
+    ],
+    characterHistory: {
+      ...emptyCharacterHistoryRepository,
+      readSnapshot: async () => stored,
+      readSections: async () => {
+        fameHistoryReads++
+
+        return []
+      }
+    },
+    ...engine.options
+  })
+
+  const response = await postOrbBatch(
+    origin,
+    [character],
+    new URLSearchParams({ content: 'diregie', orbId: '3' })
+  )
+  assert.equal(response.status, 200)
+  const { comparisons } = await response.json()
+  const { results } = comparisons[0].comparison
+  assert.deepEqual(
+    results.map(({ id }: { id: number }) => id),
+    [3]
+  )
+  assert.deepEqual(results[0].fame, { baseline: WORN_FAME, simulated: WORN_FAME + 40 })
+  assert.deepEqual(results[0].score, { baseline: 1741, simulated: 1802 })
+  assert.equal(fameHistoryReads, 1)
+  assert.equal(engine.requests.length, 1)
+  assert.equal(engine.requests[0]?.calculator, 'equipment')
+  const worn = itemOf(payloads.equipment.equipment as Item[], slot)
+  assert.deepEqual(engine.requests[0]?.input.simulation, {
+    equipment: [{ ...worn, enchant: selected }]
+  })
+
+  const fallback = await postOrbBatch(origin, [character])
+  assert.equal(fallback.status, 200)
+  const legacy = await fallback.json()
+  assert.deepEqual(
+    legacy.comparisons[0].comparison.results.map(({ id }: { id: number }) => id),
+    [1, 3]
+  )
+  assert.equal(engine.requests.length, 3)
+  assert.equal(fameHistoryReads, 3)
+  assert.equal(fetches(), 0)
+})
+
+test('잘못된 보주 ID를 보낸 일괄 비교는 캐릭터 조회, 갱신, 계산 전에 400으로 거절한다', async (t) => {
+  const { details, path, payloads, fetches } = fixture('dealer-blade', undefined, {
+    'lab-jacket-card': LAB_JACKET_CARD
+  })
+  const stored = savedOrbSnapshot(payloads)
+  const characterId = path.split('/').at(-1)
+  const character = { serverId: 'siroco', characterId }
+  const engine = scoring()
+  let snapshotReads = 0
+  let historyWrites = 0
+  const labItems = orbLab('dealer')
+
+  const origin = await listen(t, {
+    details,
+    labItems,
+    characterHistory: {
+      ...emptyCharacterHistoryRepository,
+      readSnapshot: async () => {
+        snapshotReads++
+
+        return stored
+      }
+    },
+    recordCharacterBasic: async () => {
+      historyWrites++
+    },
+    recordCharacterHistory: async () => {
+      historyWrites++
+    },
+    ...engine.options
+  })
+
+  for (const orbIds of [
+    [''],
+    ['-1'],
+    ['0'],
+    ['1.0'],
+    ['1e0'],
+    ['1\n'],
+    ['01'],
+    ['9007199254740993'],
+    ['1', '1'],
+    ['1', '3'],
+    ['2'],
+    ['4'],
+    ['5'],
+    ['999']
+  ]) {
+    for (const refresh of ['false', 'true']) {
+      const query = new URLSearchParams({ content: 'diregie', refresh })
+
+      for (const orbId of orbIds) {
+        query.append('orbId', orbId)
+      }
+
+      const response = await postOrbBatch(origin, [character], query)
+      assert.equal(response.status, 400, query.toString())
+      assert.deepEqual(await response.json(), { error: { code: INVALID_REQUEST } })
+    }
+  }
+
+  assert.equal(snapshotReads, 0)
+  assert.equal(fetches(), 0)
+  assert.equal(historyWrites, 0)
+  assert.equal(engine.requests.length, 0)
+})
 
 test('경매 보주 단건과 일괄 비교는 정확한 점수와 구분해 교체 전후 근사값과 계산 방식을 보낸다', async (t) => {
   const { details, path, payloads, fetches } = fixture('dealer-blade', undefined, {
@@ -5318,6 +5465,7 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
   const commit = deferred<void>()
   t.after(() => commit.resolve())
   let stored: StoredCharacterHistorySnapshot | null = null
+  const engine = scoring()
   const origin = await listen(t, {
     details: {
       ...details,
@@ -5346,10 +5494,11 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
     },
     timelineRequests: timeline.repository,
     labItems: orbLab('dealer'),
-    ...scoring().options
+    ...engine.options
   })
 
-  const before = await postOrbBatch(origin, [character, missing])
+  const selected = new URLSearchParams({ content: 'diregie', orbId: '3' })
+  const before = await postOrbBatch(origin, [character, missing], selected)
   assert.deepEqual(await before.json(), {
     comparisons: [
       { ...character, comparison: null },
@@ -5357,9 +5506,12 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
     ]
   })
   assert.equal(fetches(), 0)
+  assert.equal(engine.requests.length, 0)
 
   let responded = false
-  const refreshing = postOrbBatch(origin, [character, missing], true).then((response) => {
+  const refresh = new URLSearchParams(selected)
+  refresh.set('refresh', 'true')
+  const refreshing = postOrbBatch(origin, [character, missing], refresh).then((response) => {
     responded = true
 
     return response
@@ -5369,7 +5521,7 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
     basicWrites.map(({ serverId, characterId }) => ({ serverId, characterId })),
     [character]
   )
-  const whileSaving = await postOrbBatch(origin, [character])
+  const whileSaving = await postOrbBatch(origin, [character], selected)
   assert.deepEqual(await whileSaving.json(), { comparisons: [{ ...character, comparison: null }] })
   assert.equal(responded, false)
   commit.resolve()
@@ -5378,19 +5530,39 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
   assert.equal(refreshed.status, 200)
   const { comparisons } = await refreshed.json()
   assert.deepEqual(comparisons[1], { ...missing, comparison: null })
-  assert.deepEqual(comparisons[0].comparison.results[0].current, newEnchant)
-  assert.deepEqual(comparisons[0].comparison.results[0].score, { baseline: 1741, simulated: 1802 })
+  const { results } = comparisons[0].comparison
+  assert.deepEqual(
+    results.map(({ id }: { id: number }) => id),
+    [3]
+  )
+  assert.deepEqual(results[0].current, newEnchant)
+  assert.deepEqual(results[0].score, { baseline: 1741, simulated: 1802 })
   assert.equal(saved.score?.score, 1741)
+  const worn = itemOf(payloads.equipment.equipment as Item[], 'JACKET')
+  assert.deepEqual(
+    engine.requests.map(({ input }) => input.simulation),
+    [undefined, { equipment: [{ ...worn, enchant: { status: [{ name: '힘', value: 55 }] } }] }]
+  )
   assert.deepEqual(
     itemOf(saved.sections.equipment?.equipment as Item[], 'JACKET').enchant,
     newEnchant
   )
   assert.deepEqual(timeline.inserted, [])
 
-  const after = await postOrbBatch(origin, [character, missing])
+  const after = await postOrbBatch(origin, [character, missing], selected)
   assert.deepEqual(await after.json(), { comparisons })
-  const repeated = await postOrbBatch(origin, [character], true)
-  assert.deepEqual(await repeated.json(), { comparisons: [comparisons[0]] })
+  const repeated = await postOrbBatch(
+    origin,
+    [character],
+    new URLSearchParams({ content: 'diregie', refresh: 'true' })
+  )
+  assert.equal(repeated.status, 200)
+  const legacy = await repeated.json()
+  assert.deepEqual(
+    legacy.comparisons[0].comparison.results.map(({ id }: { id: number }) => id),
+    [1, 3]
+  )
+  assert.deepEqual(legacy.comparisons[0].comparison.results[1], results[0])
   assert.equal(fetches(), 1)
   assert.deepEqual(itemOf(payloads.equipment.equipment as Item[], 'JACKET').enchant, newEnchant)
 })

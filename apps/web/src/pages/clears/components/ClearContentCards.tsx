@@ -64,7 +64,7 @@ export function ClearContentCards({
       }
 
       event.preventDefault()
-      track.scrollBy({ left: event.deltaY })
+      track.scrollBy({ left: event.deltaY, behavior: 'instant' })
     }
 
     update()
@@ -82,7 +82,16 @@ export function ClearContentCards({
 
   function page(direction: 1 | -1): void {
     const track = trackRef.current
-    track?.scrollBy({ left: direction * track.clientWidth, behavior: 'smooth' })
+
+    if (track == null) {
+      return
+    }
+
+    const allowsMotion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches
+    track.scrollBy({
+      left: direction * track.clientWidth,
+      behavior: allowsMotion ? 'smooth' : 'instant'
+    })
   }
 
   function previous(): void {

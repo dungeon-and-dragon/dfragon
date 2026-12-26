@@ -14,6 +14,7 @@ import {
   contentCards,
   defaultBaseContentId,
   distributionRows,
+  findOverviewWeek,
   hasClearTimes,
   hasRateValues,
   jobRanks,
@@ -23,7 +24,7 @@ import {
   weekRangeText,
   weekSummaryOf
 } from './clear-overview'
-import { BaseContentSelect } from './components/BaseContentSelect'
+import { ClearSelect } from './components/ClearSelect'
 import { ClearContentCards } from './components/ClearContentCards'
 import { ClearScreenSkeleton, ClearStatsSkeleton } from './components/ClearSkeleton'
 import { ClearTimePanel, ClearTitle, Panel } from './components/ClearPanel'
@@ -59,9 +60,13 @@ function formatRateValue(value: number): string {
 }
 
 export function ClearOverviewScreen({
+  week,
+  onWeekSelect,
   onContentOpen
 }: {
-  onContentOpen: (contentKey: string) => void
+  week: string | undefined
+  onWeekSelect: (weekStart: string) => void
+  onContentOpen: (contentKey: string, week: string) => void
 }): React.JSX.Element {
   const result = useClearStats()
   switch (result.status) {
@@ -79,7 +84,7 @@ export function ClearOverviewScreen({
     case 'success': {
       const contents = clearContentsOf(result.value)
       const weeks = overviewWeeks(contents)
-      const selected = weeks.at(-1)
+      const selected = findOverviewWeek(weeks, week)
       if (selected === undefined) {
         return (
           <div className={clearClasses.screen}>
@@ -94,6 +99,7 @@ export function ClearOverviewScreen({
           contents={contents}
           weeks={weeks}
           selected={selected}
+          onWeekSelect={onWeekSelect}
           onContentOpen={onContentOpen}
         />
       )
@@ -105,24 +111,44 @@ function Overview({
   contents,
   weeks,
   selected,
+  onWeekSelect,
   onContentOpen
 }: {
   contents: readonly ClearContent[]
   weeks: readonly OverviewWeek[]
   selected: OverviewWeek
-  onContentOpen: (contentKey: string) => void
+  onWeekSelect: (weekStart: string) => void
+  onContentOpen: (contentKey: string, week: string) => void
 }): React.JSX.Element {
   const { weekStart } = selected
   const result = useClearOverview(weekStart)
+  const weekOptions = weeks.toReversed().map(({ weekStart }) => ({
+    id: weekStart,
+    label: `${weekStart.slice(0, 5)}${weekRangeText(weekStart)}`
+  }))
 
   function openContent(card: ContentCard): void {
-    onContentOpen(card.key)
+    onContentOpen(card.key, weekStart)
   }
 
   return (
     <div className={clearClasses.screen}>
-      <ClearTitle summary={weekSummaryOf(contents, weekStart)} period={weekRangeText(weekStart)} />
-      <ClearContentCards cards={contentCards(contents, weekStart)} onOpen={openContent} />
+      <ClearTitle
+        summary={weekSummaryOf(contents, weekStart)}
+        period={
+          <ClearSelect
+            label="수집 날짜"
+            options={weekOptions}
+            value={weekStart}
+            onChange={onWeekSelect}
+          />
+        }
+      />
+      <ClearContentCards
+        key={weekStart}
+        cards={contentCards(contents, weekStart)}
+        onOpen={openContent}
+      />
       {hasRateValues(contents) && (
         <ClearRatePanel contents={contents} weeks={weeks} weekStart={weekStart} />
       )}
@@ -289,7 +315,7 @@ function JobPanel({
               onValueChange={setMetric}
             />
           )}
-          <BaseContentSelect
+          <ClearSelect
             label="전직별 클리어 기준 컨텐츠"
             options={options}
             value={base.id}
@@ -366,7 +392,7 @@ function AdventureStats({
     <Panel
       name="모험단 기준 클리어 횟수"
       controls={
-        <BaseContentSelect
+        <ClearSelect
           label="모험단 기준 클리어 횟수 기준 컨텐츠"
           options={options}
           value={baseId}

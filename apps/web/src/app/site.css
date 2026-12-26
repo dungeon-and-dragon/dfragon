@@ -5,31 +5,23 @@
 @import '@dfragon/design/base.css' layer(base);
 @import '@dfragon/design/components.css' layer(components);
 @import 'tailwindcss/utilities.css' layer(utilities);
+@import './site-frame.css';
+
+@theme {
+  --breakpoint-sm: 768px;
+  --breakpoint-md: 768px;
+}
 
 /* 탭마다 내용 높이가 달라 스크롤바가 생기고 사라져도 가운데 정렬한 탭과 nav가 옆으로 밀리지 않게 자리를 남긴다. */
 html {
   scrollbar-gutter: stable;
 }
 
-/* 푸터의 모드별 Neople 로고는 html의 data-color-mode와 시스템 설정을 함께 보고 고른다. 숨긴 로고는 display: none이라
-   보조 기술에도 읽히지 않는다. */
-[data-neople-logo] {
-  display: block;
-}
-
-:root[data-color-mode='dark'] [data-neople-logo='light'],
-:root[data-color-mode='light'] [data-neople-logo='dark'] {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-color-mode='light']) [data-neople-logo='light'] {
-    display: none;
-  }
-}
-
-@media not all and (prefers-color-scheme: dark) {
-  :root:not([data-color-mode='dark']) [data-neople-logo='dark'] {
-    display: none;
+/* 모바일 브라우저가 포커스할 때 확대하지 않도록 입력 전부터 16px 이상을 유지한다. */
+@media (width < 768px), (pointer: coarse) {
+  .field-input,
+  .field-inline,
+  .number-field-input {
+    font-size: max(16px, 1rem);
   }
 }

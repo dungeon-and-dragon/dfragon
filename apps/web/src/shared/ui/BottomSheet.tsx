@@ -10,11 +10,17 @@ export function BottomSheet({
   open,
   title,
   onOpenChange,
+  finalFocus,
+  popupRef,
+  titleActions,
   children
 }: {
   open: boolean
   title: string
   onOpenChange: (open: boolean) => void
+  finalFocus?: Drawer.Popup.Props['finalFocus']
+  popupRef?: React.Ref<HTMLDivElement>
+  titleActions?: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
   function changeOpen(next: boolean): void {
@@ -26,8 +32,15 @@ export function BottomSheet({
       <Drawer.Portal>
         <Drawer.Backdrop className="fixed inset-0 z-popover bg-overlay" />
         <Drawer.Viewport className="fixed inset-0 z-popover flex items-end">
-          <Drawer.Popup className={POPUP}>
-            <Drawer.Title className="section-title">{title}</Drawer.Title>
+          <Drawer.Popup ref={popupRef} className={POPUP} finalFocus={finalFocus}>
+            {titleActions ? (
+              <div className="section-title">
+                <Drawer.Title>{title}</Drawer.Title>
+                <div className="section-title-actions">{titleActions}</div>
+              </div>
+            ) : (
+              <Drawer.Title className="section-title">{title}</Drawer.Title>
+            )}
             {children}
           </Drawer.Popup>
         </Drawer.Viewport>
