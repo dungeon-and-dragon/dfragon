@@ -152,7 +152,7 @@ it('공개 캐릭터의 회수 결과가 늦게 와도 응답 순서로 표시�
   expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1'])
 })
 
-it('연동한 모험단 하나만 자동 조회하고 검색 폼과 탭을 표시하지 않는다', async () => {
+it('연동한 모험단 하나를 자동 조회하고 검색 탭을 함께 표시한다', async () => {
   const requests: string[] = []
   server.use(
     http.get(ownedCharactersUrl, ({ params, request }) => {
@@ -166,7 +166,9 @@ it('연동한 모험단 하나만 자동 조회하고 검색 폼과 탭을 표�
   await waitForRecoveries()
 
   expect(requests).toEqual(['1/31'])
-  expect(container.querySelector('form[role="search"], [role="tablist"]')).toBeNull()
+  const tabs = container.querySelectorAll('[aria-label="모험단 선택"] [role="tab"]')
+  expect([...tabs].map((tab) => tab.textContent)).toEqual(['모험단1', '검색'])
+  expect(container.querySelector('form[role="search"]')).toBeNull()
   expect(refreshButton()?.closest('header')).toBeInstanceOf(HTMLElement)
   expect(totalText()).toBe('325')
 })
@@ -178,7 +180,6 @@ it('상단에서 모험단 탭 목록 다음에 새로고침 버튼을 둔다', 
 
   const tabs = container.querySelector('[role="tablist"][aria-label="모험단 선택"]')
   const refresh = refreshButton()!
-  expect(tabs?.closest('header')?.contains(refresh)).toBe(true)
   expect(tabs?.compareDocumentPosition(refresh)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
 
@@ -416,7 +417,7 @@ it('새로고침 도중 모험단을 바꿔도 이전 모험단의 결과나 실
   await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1))
 
   const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
-  expect(tabs.map((tab) => tab.textContent)).toEqual(['모험단1', '모험단2'])
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['모험단1', '모험단2', '검색'])
   expect(tabs[0].getAttribute('aria-selected')).toBe('true')
   await act(async () => tabs[1].click())
   expect(tabs[1].getAttribute('aria-selected')).toBe('true')

@@ -178,7 +178,7 @@ it('인증한 모험단끼리 전환하면 선택한 보주를 유지하고 새 
   await selectOrb('더러운 피를 흘리는 자')
   await waitFor('캐릭터4')
   const rosterTabs = container.querySelectorAll('[aria-label="모험단 선택"] [role="tab"]')
-  expect([...rosterTabs].map((tab) => tab.textContent)).toEqual(['모험단1', '모험단2'])
+  expect([...rosterTabs].map((tab) => tab.textContent)).toEqual(['모험단1', '모험단2', '검색'])
   await choose('모험단2')
   await waitFor('캐릭터9')
   expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터4')
