@@ -8,8 +8,6 @@ export {
 
 export {
   type EquipmentObservation,
-  VERIFICATION_SLOTS,
-  completeEquipmentSnapshot,
   matchesEquipmentRemoval,
   readWornEquipment,
   verificationEquipmentSchema,

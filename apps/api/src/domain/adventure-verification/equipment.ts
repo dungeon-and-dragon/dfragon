@@ -1,7 +1,7 @@
 import { EQUIPMENT_VARIANT_SLOTS } from '@dfragon/lib/equipment-variants'
 import { z } from 'zod'
 
-export const VERIFICATION_SLOTS = ['WEAPON', ...EQUIPMENT_VARIANT_SLOTS] as const
+const VERIFICATION_SLOTS = ['WEAPON', ...EQUIPMENT_VARIANT_SLOTS] as const
 const normalSlotIds: ReadonlySet<string> = new Set(VERIFICATION_SLOTS)
 const supplementalSlotIds: ReadonlySet<string> = new Set(['TITLE', 'SUPPORT_WEAPON'])
 const requiredId = z
@@ -9,7 +9,7 @@ const requiredId = z
   .min(1)
   .refine((value) => value === value.trim() && !value.includes('\0'))
 const slotSchema = z.enum(VERIFICATION_SLOTS)
-const snapshotSchema = z.record(slotSchema, requiredId)
+const snapshotSchema = z.partialRecord(slotSchema, requiredId)
 
 export const verificationEquipmentSchema = z.object({
   serverId: requiredId,
@@ -19,7 +19,7 @@ export const verificationEquipmentSchema = z.object({
   jobName: requiredId,
   jobGrowName: requiredId.nullish(),
   fame: z.int().nonnegative().max(2_147_483_647).nullable(),
-  equipment: z.array(z.object({ slotId: requiredId, itemId: requiredId })).nullable()
+  equipment: z.array(z.object({ slotId: requiredId, itemId: requiredId }))
 })
 
 export type EquipmentObservation = Omit<
@@ -32,7 +32,7 @@ export type EquipmentObservation = Omit<
 export function readWornEquipment(rows: z.output<typeof verificationEquipmentSchema>['equipment']) {
   const seen = new Set<string>()
   const gear = new Map<string, string>()
-  for (const { slotId, itemId } of rows ?? []) {
+  for (const { slotId, itemId } of rows) {
     if (seen.has(slotId) || (!normalSlotIds.has(slotId) && !supplementalSlotIds.has(slotId))) {
       return null
     }
@@ -45,18 +45,7 @@ export function readWornEquipment(rows: z.output<typeof verificationEquipmentSch
   return gear
 }
 
-export function completeEquipmentSnapshot(equipment: ReadonlyMap<string, string>) {
-  if (
-    equipment.size !== VERIFICATION_SLOTS.length ||
-    !VERIFICATION_SLOTS.every((slot) => equipment.has(slot))
-  ) {
-    return null
-  }
-
-  return Object.fromEntries(equipment)
-}
-
-export function verificationItemId(slotId: string, storedSnapshot: unknown) {
+function readSnapshot(slotId: string, storedSnapshot: unknown) {
   const slot = slotSchema.safeParse(slotId)
   const snapshot = snapshotSchema.safeParse(storedSnapshot)
 
@@ -64,7 +53,23 @@ export function verificationItemId(slotId: string, storedSnapshot: unknown) {
     return null
   }
 
-  return snapshot.data[slot.data]
+  const itemId = snapshot.data[slot.data]
+
+  if (itemId === undefined) {
+    return null
+  }
+
+  return { itemId, equipment: snapshot.data }
+}
+
+export function verificationItemId(slotId: string, storedSnapshot: unknown) {
+  const snapshot = readSnapshot(slotId, storedSnapshot)
+
+  if (snapshot === null) {
+    return null
+  }
+
+  return snapshot.itemId
 }
 
 export function matchesEquipmentRemoval(
@@ -72,20 +77,16 @@ export function matchesEquipmentRemoval(
   slotId: string,
   storedSnapshot: unknown
 ): boolean {
-  if (
-    !normalSlotIds.has(slotId) ||
-    equipment.size !== VERIFICATION_SLOTS.length - 1 ||
-    equipment.has(slotId)
-  ) {
+  const snapshot = readSnapshot(slotId, storedSnapshot)
+
+  if (snapshot === null || equipment.has(slotId)) {
     return false
   }
 
-  const snapshot = snapshotSchema.safeParse(storedSnapshot)
+  const original = Object.entries(snapshot.equipment)
 
   return (
-    snapshot.success &&
-    VERIFICATION_SLOTS.every(
-      (slot) => slot === slotId || equipment.get(slot) === snapshot.data[slot]
-    )
+    equipment.size === original.length - 1 &&
+    original.every(([slot, itemId]) => slot === slotId || equipment.get(slot) === itemId)
   )
 }
