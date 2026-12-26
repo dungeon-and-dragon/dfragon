@@ -1425,6 +1425,20 @@ function rosterHeadings() {
   return [...main().querySelectorAll('thead th')].map((heading) => heading.textContent)
 }
 
+function rosterResetButtons(): HTMLButtonElement[] {
+  return [...main().querySelectorAll('button')].filter(
+    (button) => button.textContent?.trim() === '초기화'
+  )
+}
+
+async function resetRoster(): Promise<void> {
+  const buttons = rosterResetButtons()
+  expect(buttons).toHaveLength(1)
+  expect(buttons[0]!.closest('.section-title')).toBeNull()
+  await act(async () => buttons[0]!.click())
+  expect(rosterResetButtons()).toHaveLength(0)
+}
+
 it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표시한다', async () => {
   await openWeeklyRoster()
   const rows = [...main().querySelectorAll<HTMLTableRowElement>('tbody tr')]
@@ -1479,19 +1493,19 @@ it('주간 현황에서 공개 열을 숨기거나 복원하고 콘텐츠 순서
   const row = main().querySelector<HTMLTableRowElement>('tbody tr')!
   expect(clearStatuses(row)).toEqual(['미완료', '완료', '완료'])
   await clickText('main button', '열 설정')
-  await clickText('main .section-title button', '초기화')
+  await resetRoster()
   expect(rosterHeadings()).toEqual(initial)
   expect(clearStatuses(row)).toEqual(['완료', '미완료', '완료'])
   expect(localStorage.getItem(tableKey)).toBeNull()
 })
 
-it('주간 현황 열의 표시, 순서, 고정, 너비를 복원하고 열 초기화는 다른 표와 페이지 크기를 보존한다', async () => {
+it('주간 현황에서 초기화 한 번으로 열 설정, 필터, 정렬, 페이지 크기를 되돌리고 다른 표는 유지한다', async () => {
   const other = {
     version: 1,
-    rankings: { columnVisibility: { score: false } },
-    ownedRoster: { pinned: true, pageSize: 16, groupPageSize: 2 }
+    rankings: { columnVisibility: { score: false } }
   }
-  localStorage.setItem(tableKey, JSON.stringify(other))
+  const ownedRoster = { pinned: true, pageSize: 16, groupPageSize: 2 }
+  localStorage.setItem(tableKey, JSON.stringify({ ...other, ownedRoster }))
   await openWeeklyRoster()
   const initial = rosterHeadings()
   await clickText('main button', '열 설정')
@@ -1523,7 +1537,15 @@ it('주간 현황 열의 표시, 순서, 고정, 너비를 복원하고 열 초�
   expect(rosterHeadings()).toEqual(['캐릭터', '미카엘라', '점수', '디레지에', '공개', '아포칼립스'])
   expect(main().querySelector('th[data-pinned-edge]')?.textContent).toBe('미카엘라')
   expect(main().querySelectorAll('col')[3]?.style.width).toBe('72px')
-  await clickText('main .section-title button', '초기화')
+  const search = main().querySelector<HTMLInputElement>('input[aria-label="캐릭터 검색"]')!
+  await setInputValue(search, firstCharacter.characterName)
+  await click('main button[aria-label="점수 정렬"]')
+  expect(main().textContent).toContain('정렬 해제')
+  await resetRoster()
+  expect(search.value).toBe('')
+  expect(main().textContent).not.toContain('정렬 해제')
+  expect(main().querySelectorAll('tbody tr')).toHaveLength(2)
+  expect(main().querySelector('[aria-label="페이지당 행 수"]')).toBeNull()
   expect(rosterHeadings()).toEqual(initial)
   const restored = localStorage.getItem(tableKey)!
   expect(JSON.parse(restored)).toEqual(other)
@@ -1573,7 +1595,7 @@ it('넓은 주간 현황에서 각 열에 여유 폭을 나누고 조절한 열�
   expect(widths()).toEqual([resized, ...initial.slice(1)])
   const stored = JSON.parse(localStorage.getItem(tableKey)!)
   expect(stored.ownedRoster.columns.columnSizing).toEqual({ character: resized })
-  await clickText('main .section-title button', '초기화')
+  await resetRoster()
   expect(widths()).toEqual(initial)
 })
 
@@ -1739,7 +1761,7 @@ it('내 모험단 표는 캐릭터 열 고정과 명성, 점수 임시 다중 �
 
   await click('main button[aria-label="캐릭터 열 고정 해제"]')
   expect(main().querySelector('table')?.getAttribute('data-pinned')).toBeNull()
-  await clickText('main button', '초기화')
+  await resetRoster()
   expect(localStorage.getItem(tableKey)).toBeNull()
   await click('main button[aria-label="캐릭터 열 고정 해제"]')
   await click('main button[aria-label="캐릭터 열 고정"]')
@@ -1949,7 +1971,7 @@ it('내 모험단에서 검색과 복합 필터를 적용하고 정보 없음과
   expect(fameSort.getAttribute('aria-label')).toBe('명성 정렬, 1순위 내림차순')
   expect(names()).toEqual(['검사델타', '검사알파'])
 
-  await clickText('main button', '초기화')
+  await resetRoster()
   expect(searchInput().value).toBe('')
   expect(fameSort.getAttribute('aria-label')).toBe('명성 정렬')
   expect(names()).toEqual(['검사감마', '검사알파', '검사델타', '버퍼베타'])
@@ -2069,7 +2091,7 @@ it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로
   expect(summaries[0]).toContain('1 / 1명')
   expect(summaries[1]).toContain('0 / 1명')
 
-  await clickText('main button', '초기화')
+  await resetRoster()
   expect(searchInput().value).toBe('')
   expect(
     [...main().querySelectorAll('details summary')].every((el) => !el.textContent?.includes('/'))
@@ -2091,7 +2113,7 @@ it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로
     version: 1,
     ownedRoster: { pinned: false, pageSize: 8, groupPageSize: 2 }
   })
-  await clickText('main button', '초기화')
+  await resetRoster()
   expect(main().querySelector('[aria-label="캐릭터 열 고정 해제"]')).not.toBeNull()
   expect(localStorage.getItem(accountKey)).toBe(grouped)
   expect(localStorage.getItem(tableKey)).toBeNull()
@@ -2210,7 +2232,7 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
   expect(bufferSummaries[1]).toContain('0 / 1명')
   expect(bufferSummaries[1]).toContain('평균 명성-')
 
-  await clickText('main button', '초기화')
+  await resetRoster()
   expect(searchInput().value).toBe('')
 })
 
@@ -2234,6 +2256,63 @@ it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일
   expect(main().textContent).not.toContain('갱신')
   expect(main().textContent).not.toContain('선택 공개')
   expect(main().textContent).not.toContain('선택 숨김')
+})
+
+it('통합 목록과 그룹의 열 변경, 그룹별 페이지 이동이나 정렬만 있어도 필터 옆에서 한 번에 초기화한다', async () => {
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const changes = vi.fn(() => new HttpResponse(null, { status: 204 }))
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(`${adventurePath}/:adventureId/characters`, ({ params }) => {
+      const characters = Array.from({ length: 9 }, (_, index) => ({
+        ...firstCharacter,
+        characterId: `char-${params.adventureId}-${index}`,
+        characterName: `캐릭터${params.adventureId}-${index}`
+      }))
+
+      return HttpResponse.json({ adventureName: '모험단', characters })
+    }),
+    http.get(`${adventurePath}/:adventureId/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/:adventureId/characters`, changes)
+  )
+
+  await open('/adventures?adventureId=all')
+  await shown('캐릭터31-0')
+  await shown('18명')
+  for (const view of ['통합 목록', '모험단별 그룹']) {
+    await clickText('main button', view)
+    await click('main button[aria-label="캐릭터 열 고정 해제"]')
+    await resetRoster()
+    expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).toBeNull()
+
+    await clickText('main button', '열 설정')
+    const visibility = [...document.querySelectorAll('[role="dialog"] label')]
+      .find((label) => label.textContent === '공개')!
+      .querySelector<HTMLElement>('[role="checkbox"]')!
+    await act(async () => visibility.click())
+    await clickText('main button', '열 설정')
+    expect(rosterHeadings()).not.toContain('공개')
+    await resetRoster()
+    expect(rosterHeadings()).toContain('공개')
+    expect(main().querySelector('[aria-label="캐릭터31-0 숨기기"]')).not.toBeNull()
+  }
+
+  await clickText('main details nav[aria-label="페이지"] button', '2')
+  await shown('캐릭터31-8')
+  await resetRoster()
+  expect(main().textContent).toContain('캐릭터31-0')
+  expect(main().textContent).not.toContain('캐릭터31-8')
+
+  await click('main details button[aria-label="명성 정렬"]')
+  expect(rosterResetButtons()).toHaveLength(1)
+  await clickText('main details button', '정렬 해제')
+  expect(rosterResetButtons()).toHaveLength(0)
+  await click('main details button[aria-label="명성 정렬"]')
+  await click('main details button[aria-label="캐릭터 열 고정 해제"]')
+  await resetRoster()
+  expect(main().textContent).not.toContain('정렬 해제')
+  expect(main().querySelectorAll('[aria-label="캐릭터 열 고정 해제"]')).toHaveLength(2)
+  expect(changes).not.toHaveBeenCalled()
 })
 
 it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 그룹 펼침과 페이지 크기 설정을 유지한다', async () => {
@@ -2357,7 +2436,7 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
   expect(main().querySelector('[aria-label="페이지당 행 수"]')?.textContent).toContain('16개씩')
   expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).not.toBeNull()
   await clickText('main button', '모험단별 그룹')
-  await clickText('main button', '초기화')
+  await resetRoster()
   expect(localStorage.getItem(accountKey)).toBe(grouped)
   expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual(other)
   expect(main().querySelector('[aria-label="캐릭터 열 고정 해제"]')).not.toBeNull()
