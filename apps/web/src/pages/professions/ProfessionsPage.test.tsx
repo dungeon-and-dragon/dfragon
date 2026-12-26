@@ -224,7 +224,7 @@ it('다른 직업의 공개 즐겨찾기도 시세를 조회하고 숨긴 제작
   expect(container.textContent).toContain('달빛 물약')
 })
 
-it('즐겨찾기와 레벨 표가 장비, 교환, 단가와 보유 수량을 공유하고 선택한 상세만 펼친다', async () => {
+it('즐겨찾기와 레벨 표가 장비, 교환, 단가를 공유하고 선택한 상세만 펼친다', async () => {
   localStorage.setItem(favoritesKey, '["crystal"]')
   await render()
   await waitFor('원가 100골드')
@@ -239,14 +239,13 @@ it('즐겨찾기와 레벨 표가 장비, 교환, 단가와 보유 수량을 공
   await click('전용 장비')
   expect(metric('개당 기대 원가')).toBe('38골드')
   await fill('달빛 꽃잎 단가', '60')
-  await fill('달빛 꽃잎 보유 수량', '1')
   const table = container.querySelector('table[aria-label="Lv. 1 제작법"]')
   if (!table) {
     throw new Error('Lv. 1 제작법')
   }
   expect(table.textContent).toContain('원가 114골드')
   await click('푸른 결정 변환', table)
-  expect(metric('추가 지출')).toBe('60골드')
+  expect(field('달빛 꽃잎 단가').value).toBe('60')
   expect(container.querySelector('section[aria-label="즐겨찾기"] dt')).toBeNull()
   await fill('푸른 결정 단가', '0')
   expect(metric('순판매가 (수수료 3%)')).toBe('0골드')
@@ -315,7 +314,8 @@ it('시세를 단가로 보여 주고 직접 입력한 값을 지우면 포커�
   const price = field('달빛 꽃잎 단가')
   expect(price.value).toBe('1,200')
   expect(materialSource('달빛 꽃잎')).toBeUndefined()
-  expect(field('달빛 꽃잎 보유 수량').placeholder).toBe('0개')
+  expect(container.querySelector('input[aria-label$="보유 수량"]')).toBeNull()
+  expect(metric('추가 지출')).toBeUndefined()
 
   price.focus()
   await fill('달빛 꽃잎 단가', '1200', 1)
@@ -348,12 +348,12 @@ it('수량에 천 단위 쉼표를 붙이고 최소값과 안전한 정수 범�
   await click('푸른 결정 변환')
   await fill('제작 횟수', '1000')
   expect(field('제작 횟수').value).toBe('1,000')
+  const material = field('달빛 꽃잎 단가').closest('li')
+  expect(material?.textContent).toContain('× 2,000')
   for (const value of ['0', '1,2a3', '9,007,199,254,740,992']) {
     await fill('제작 횟수', value)
     expect(field('제작 횟수').value).toBe('1,000')
   }
-  await fill('달빛 꽃잎 보유 수량', '1,234')
-  expect(field('달빛 꽃잎 보유 수량').value).toBe('1,234')
 })
 
 it('상세에 보이는 하위 재료와 교환 재료까지 포함해 가장 최근 시세 기준을 한 번만 표시한다', async () => {
@@ -654,7 +654,7 @@ it('이름 검색 결과가 있는 레벨만 자동으로 펼친다', async () =
   expect(container.textContent).not.toContain('푸른 결정')
 })
 
-it('한도 초과분, 보유 수량과 단가를 반영하고 단가를 지우면 교환가로 돌아간다', async () => {
+it('한도 초과분과 단가를 반영하고 단가를 지우면 교환가로 돌아간다', async () => {
   await render()
   await toggleLevel(3)
   await waitFor('최저가 501골드')
@@ -667,11 +667,8 @@ it('한도 초과분, 보유 수량과 단가를 반영하고 단가를 지우�
   expect(metric('총 제작 원가')).toBe('3,000골드')
   expect(container.textContent).toContain('교환 100개 × 20골드')
   expect(container.textContent).not.toMatch(invalidGoldUnit)
-  await fill('달빛 꽃잎 보유 수량', '30')
-  expect(metric('추가 지출')).toBe('1,800골드')
   await fill('달빛 꽃잎 단가', '80')
   expect(materialSource('달빛 꽃잎')).toBe('직접 입력')
-  expect(metric('추가 지출')).toBe('7,200골드')
   expect(metric('총 제작 원가')).toBe('9,600골드')
   await fill('달빛 꽃잎 단가', '')
   expect(metric('총 제작 원가')).toBe('3,000골드')
