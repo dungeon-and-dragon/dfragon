@@ -1,7 +1,7 @@
 import { professionItemIconUrl } from '@dfragon/lib/professions'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { useProfessionCatalog, useProfessionPrices } from '#entities/profession/@x/blog'
-import { formatSeoulFullDateTime } from '#shared/lib/time-format'
+import { RelativeTime } from '#shared/ui/RelativeTime'
 import { type Budget, guides, type ResaleBudget, resale } from './leveling-builds'
 
 const marketItems = new Map<string, string>()
@@ -114,8 +114,7 @@ export function PriceStatus() {
     <p role="status">
       {checkedAt && (
         <>
-          시세 확인 <time dateTime={checkedAt}>{formatSeoulFullDateTime(checkedAt)}</time> (가장
-          이른 시각)
+          시세 확인 <RelativeTime at={checkedAt} className="tabular-nums" /> (가장 이른 시각)
         </>
       )}
       {missing.length > 0 && (

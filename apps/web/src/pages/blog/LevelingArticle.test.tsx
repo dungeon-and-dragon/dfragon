@@ -53,6 +53,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -136,7 +137,7 @@ it('제조법의 완성품과 재료에 카탈로그의 공식 아이콘만 표�
   })
   server.use(http.get(catalogUrl, () => HttpResponse.json({ ...levelingCatalog, items, recipes })))
   await render()
-  await vi.waitFor(() => expect(container.textContent).toContain('2026-12-26 11:34'))
+  await vi.waitFor(() => expect(container.textContent).toContain('시세 확인'))
   const recipe = container.querySelector(
     'table[aria-label="연금술사 제작 순서"] tbody tr td:nth-child(3)'
   )!
@@ -196,7 +197,7 @@ it('요약 표에서 시세가 도착하면 세 직업의 참고가를 갱신하
     ['초기 총지출 (골드)', '7,725,800참고가', '6,901,480참고가'],
     ['전량 판매 후 순지출 (골드)', '98,593참고가', '91,246참고가']
   ])
-  await vi.waitFor(() => expect(container.textContent).toContain('2026-12-26 11:34'))
+  await vi.waitFor(() => expect(container.textContent).toContain('시세 확인'))
   expect(container.querySelector(costChartSelector)).toBeNull()
   expect(summaryCosts()).toEqual([
     ['연금술사', '경매장 즉시 구매', '1,727,257'],
@@ -211,6 +212,7 @@ it('요약 표에서 시세가 도착하면 세 직업의 참고가를 갱신하
 })
 
 it('시세를 한 번에 조회하고 학습비, NPC 구매비, 교환 수량을 반영한 누적 비용을 보여 준다', async () => {
+  vi.setSystemTime(new Date('2026-12-26T03:45:00Z'))
   const requests: string[][] = []
   server.use(
     http.post<never, { itemKeys: string[] }>(pricesUrl, async ({ request }) => {
@@ -223,7 +225,10 @@ it('시세를 한 번에 조회하고 학습비, NPC 구매비, 교환 수량을
     })
   )
   await render()
-  await vi.waitFor(() => expect(container.textContent).toContain('2026-12-26 11:34'))
+  await vi.waitFor(() => expect(container.textContent).toContain('시세 확인 1시간 전'))
+  const time = container.querySelector<HTMLTimeElement>('[role="status"] time')
+  expect(time?.dateTime).toBe(checkedAt)
+  expect(time?.title).toBe('12-26 11:34')
   expect(requests).toHaveLength(1)
   expect(requests[0]).toHaveLength(18)
   expect(new Set(requests[0]).size).toBe(18)

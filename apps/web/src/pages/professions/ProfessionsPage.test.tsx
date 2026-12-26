@@ -39,6 +39,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await act(async () => root.unmount())
+  vi.useRealTimers()
   container.remove()
   localStorage.removeItem(favoritesKey)
   localStorage.removeItem(craftOverridesKey)
@@ -360,6 +361,7 @@ it('수량에 천 단위 쉼표를 붙이고 최소값과 안전한 정수 범�
 })
 
 it('상세에 보이는 하위 재료와 교환 재료까지 포함해 가장 최근 시세 기준을 한 번만 표시한다', async () => {
+  vi.setSystemTime(new Date('2026-01-01T05:15:00Z'))
   const quotes = {
     ...prices,
     flower: { ...prices.flower, checkedAt: '2026-01-01T04:00:00Z' },
@@ -377,7 +379,8 @@ it('상세에 보이는 하위 재료와 교환 재료까지 포함해 가장 �
   await click('직작')
   expect(detail?.querySelectorAll('time')).toHaveLength(1)
   expect(detail?.querySelector('li time')).toBeNull()
-  expect(detail?.textContent).toContain('시세 기준 2026-01-01 13:00')
+  expect(detail?.textContent).toContain('시세 기준 1시간 전')
+  expect(detail?.querySelector('time')?.title).toBe('01-01 13:00')
   await click('구매')
   expect(detail?.querySelector('time')?.dateTime).toBe(quotes.potion.checkedAt)
   await click('아벨로 교환')
@@ -747,6 +750,7 @@ it.each([catalogUrl, visibleUrl])('%s 형식이 잘못되면 오류를 표시한
 })
 
 it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 구분한다', async () => {
+  vi.setSystemTime(new Date('2026-01-01T03:25:00Z'))
   server.use(http.post(pricesUrl, () => new HttpResponse(null, { status: 503 }), { once: true }))
   await render()
   await waitFor('시세 조회 실패')
@@ -764,7 +768,7 @@ it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 �
   expect(field('푸른 결정 단가').value).toBe('')
   expect(field('푸른 결정 단가').placeholder).toBe('단가 입력')
   const time = container.querySelector<HTMLTimeElement>('section time')
-  expect(time?.parentElement?.textContent).toBe('시세 기준 2026-01-01 12:00')
+  expect(time?.parentElement?.textContent).toBe('시세 기준 25분 전')
   expect(time?.dateTime).toBe('2026-01-01T03:00:00Z')
 })
 
