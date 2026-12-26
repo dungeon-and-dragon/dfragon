@@ -83,7 +83,7 @@ function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.El
               ) : (
                 <>
                   <span className="skeleton size-game-icon" />
-                  <span className="skeleton-text w-[80px]" />
+                  <span className="skeleton-text w-[80px] max-sm:w-12" />
                 </>
               )}
             </span>
@@ -128,7 +128,7 @@ function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.El
         id: 'hellRun',
         header: (
           <th scope="col" className="table-num">
-            헬 1판당 가격
+            헬 1판당 가격 ({REVELATIONS_PER_HELL_RUN}개)
           </th>
         ),
         cell: (crystal) => (
