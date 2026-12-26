@@ -10,7 +10,6 @@ const COLUMN_WIDTH = (WIDTH - 2 * BORDER_WIDTH - ROW_LABEL_WIDTH - END_SPACE) / 
 const TILE_SIZE = 28
 const ICON_SIZE = 36
 const ICON_SCALE = ICON_SIZE / TILE_SIZE
-const EXPORT_SCALE = 2
 const FONT_SIZE = 12
 const LEVEL_GAP = 4
 const FOOTER_HEIGHT = 40
@@ -141,8 +140,8 @@ export async function downloadSkillWindow(skillWindow: SkillWindow): Promise<voi
   ])
   const height = skillWindow.rows.length * ROW_HEIGHT + 2 * BORDER_WIDTH
   const canvas = document.createElement('canvas')
-  canvas.width = WIDTH * EXPORT_SCALE
-  canvas.height = (height + FOOTER_HEIGHT) * EXPORT_SCALE
+  canvas.width = WIDTH
+  canvas.height = height + FOOTER_HEIGHT
   const context = canvas.getContext('2d')
   const tile = document.createElement('canvas')
   tile.width = TILE_SIZE
@@ -153,7 +152,6 @@ export async function downloadSkillWindow(skillWindow: SkillWindow): Promise<voi
   }
 
   const styles = windowStyles(canvas)
-  context.scale(EXPORT_SCALE, EXPORT_SCALE)
   context.fillStyle = styles.line
   context.fillRect(0, 0, WIDTH, height)
   context.fillStyle = '#fff'
