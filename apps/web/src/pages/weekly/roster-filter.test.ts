@@ -7,7 +7,6 @@ import {
   matchesRosterClearStatus,
   matchesRosterFilter,
   matchesRosterMinFame,
-  rosterJobOptions,
   rosterRoleOptions,
   summarizeRosterGroup,
   toRosterColumnFilters
@@ -80,7 +79,7 @@ it('최소 명성 필터는 0 이하를 비활성으로 보고, 양수일 때 �
   expect(matchesRosterMinFame(49999, 50000)).toBe(false)
 })
 
-it('검색어와 직업, 역할, 최소 명성, 클리어 필터를 모두 만족할 때만 통과한다', () => {
+it('검색어와 역할, 최소 명성, 클리어 필터를 모두 만족할 때만 통과한다', () => {
   const row = rowOf({
     characterName: '검사하나',
     jobName: '귀검사(남)',
@@ -90,7 +89,6 @@ it('검색어와 직업, 역할, 최소 명성, 클리어 필터를 모두 만�
   })
   const filter = {
     search: '  하나 ',
-    job: '귀검사(남)',
     role: 'buffer',
     minFame: 65000,
     clearStatus: 'pending' as const
@@ -101,24 +99,18 @@ it('검색어와 직업, 역할, 최소 명성, 클리어 필터를 모두 만�
   expect(matchesRosterFilter({ ...row, fame: 64999 }, COLUMNS, filter)).toBe(false)
   expect(matchesRosterFilter({ ...row, weeklyClears: null }, COLUMNS, filter)).toBe(false)
   expect(toRosterColumnFilters(filter)).toEqual([
-    { id: 'job', value: '귀검사(남)' },
     { id: 'role', value: 'buffer' },
     { id: 'fame', value: 65000 },
     { id: 'clears', value: 'pending' }
   ])
-  expect(countActiveRosterFilters(filter)).toBe(4)
+  expect(countActiveRosterFilters(filter)).toBe(3)
   expect(hasActiveRosterFilters(EMPTY_ROSTER_FILTER)).toBe(false)
   expect(hasActiveRosterFilters({ ...EMPTY_ROSTER_FILTER, search: '   ' })).toBe(false)
   expect(hasActiveRosterFilters({ ...EMPTY_ROSTER_FILTER, search: '검' })).toBe(true)
 })
 
-it('직업과 역할 옵션은 선택된 값과 시너지 존재 여부를 보존한다', () => {
-  const jobs = rosterJobOptions(
-    [rowOf({ jobName: '마법사(여)' }), rowOf({ jobName: null })],
-    '격투가(남)'
-  )
-  expect(jobs.map((option) => option.value)).toEqual(['격투가(남)', '마법사(여)'])
-
+it('역할 옵션은 선택된 값과 시너지 존재 여부를 보존한다', () => {
+  expect(rosterRoleOptions([], 'synergy').map((o) => o.value)).toContain('synergy')
   expect(rosterRoleOptions([rowOf({ role: 'dealer' })]).map((o) => o.value)).toEqual([
     'dealer',
     'buffer'

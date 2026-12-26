@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient
 } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AccountRequestError,
   type OwnedAdventure,
@@ -151,12 +151,31 @@ export function useManagedGroups(
   })
 }
 
+function visibilityMessage(visible: boolean): string {
+  if (visible) {
+    return '공개 처리되었습니다.'
+  }
+
+  return '비공개 처리되었습니다.'
+}
+
 export function useOwnedAdventureActions(accountId: string) {
   const { handleError } = useAccountSession()
   const client = useQueryClient()
   const running = useRef(false)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ message: string } | null>(null)
+
+  useEffect(() => {
+    if (notice === null) {
+      return
+    }
+
+    const timer = window.setTimeout(() => setNotice(null), 3000)
+
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   async function run(action: () => Promise<void>, adventureId?: string): Promise<boolean> {
     if (running.current) {
@@ -165,6 +184,8 @@ export function useOwnedAdventureActions(accountId: string) {
     running.current = true
     setPending(true)
     setFailure(null)
+    setNotice(null)
+
     try {
       await action()
 
@@ -187,16 +208,23 @@ export function useOwnedAdventureActions(accountId: string) {
     return run(async () => {
       await updateAdventureSettings({ accountId, adventureId }, patch)
       await client.invalidateQueries({ queryKey: listKey })
+
+      if (patch.defaultVisible !== undefined) {
+        const message = visibilityMessage(patch.defaultVisible)
+        setNotice({ message })
+      }
     }, adventureId)
   }
 
-  function changeCharacters(
+  function changeCharacter(
     adventureId: string,
-    targets: readonly CharacterTarget[],
+    target: CharacterTarget,
     visible: boolean
   ): Promise<boolean> {
     return run(async () => {
-      await applyCharacterVisibility(adventureId, targets, visible)
+      await applyCharacterVisibility(adventureId, [target], visible)
+      const message = visibilityMessage(visible)
+      setNotice({ message })
     }, adventureId)
   }
 
@@ -276,7 +304,15 @@ export function useOwnedAdventureActions(accountId: string) {
       }
     })
 
-    return succeeded && !partialFailure
+    if (!succeeded || partialFailure) {
+      return false
+    }
+
+    const count = active.reduce((sum, batch) => sum + batch.targets.length, 0)
+    const message = `${count}명 ${visibilityMessage(visible)}`
+    setNotice({ message })
+
+    return true
   }
 
   async function saveOrder(queryKey: QueryKey, update: () => Promise<void>): Promise<void> {
@@ -320,8 +356,9 @@ export function useOwnedAdventureActions(accountId: string) {
   return {
     pending,
     failure,
+    notice,
     changeSettings,
-    changeCharacters,
+    changeCharacter,
     changeCharactersBatch,
     changeCharacterOrder,
     changeOrder,

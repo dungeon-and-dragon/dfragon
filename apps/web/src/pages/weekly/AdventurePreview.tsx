@@ -53,6 +53,7 @@ export function AdventurePreview(): React.JSX.Element {
             <h1 className="screen-title">내 모험단</h1>
             <StatusChip tone="signal">예시 체험</StatusChip>
           </div>
+          <StatusChip tone="neutral">저장되지 않음</StatusChip>
         </div>
         <Tabs.Root value={selected} onValueChange={setSelected}>
           <Tabs.List aria-label="예시 모험단 선택">
@@ -67,14 +68,9 @@ export function AdventurePreview(): React.JSX.Element {
         </Tabs.Root>
       </section>
       <section className="site-panel" aria-label="주간 현황 예시">
-        <div className="section-title">
-          <h2>주간 현황</h2>
-          <div className="section-title-actions">
-            <StatusChip tone="neutral">저장되지 않음</StatusChip>
-          </div>
-        </div>
         <AdventureRosterTable
           key={selected}
+          heading="h2"
           rows={members.map(toRosterRow)}
           columns={SAMPLE_COLUMNS}
           onToggleVisibility={toggleVisibility}
