@@ -10,7 +10,7 @@ import {
   type TableSort
 } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { type OwnedAdventure, accountErrorMessage } from '#entities/account'
 import {
   DEFAULT_ROSTER_PREFERENCES,
@@ -27,10 +27,10 @@ import {
   type AdventureRosterRow,
   type RosterColumn
 } from './AdventureRosterTable'
+import { AdventureRefreshButton } from './AdventureTabsForm'
 import { GroupStatus } from './OwnedGroupStatus'
 import { OwnedAdventureQueries } from './OwnedAdventureQueries'
 import { OwnedAdventureSettings } from './OwnedAdventureSettings'
-import type { CharacterTarget } from './api/owned-management'
 import {
   type AdventureGroup,
   type OwnedAdventureActions,
@@ -43,7 +43,13 @@ import {
   loadOwnedPreferences,
   saveOwnedPreferences
 } from './owned-preferences'
-import { ADVENTURE_COLORS, orderedRosterRows, rosterColumns, rosterRows } from './owned-roster'
+import {
+  ADVENTURE_COLORS,
+  orderedRosterRows,
+  requiresVerification,
+  rosterColumns,
+  rosterRows
+} from './owned-roster'
 import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
@@ -159,6 +165,9 @@ function ManagementView({
   onChangeView: (view: OwnedPreferences['view']) => void
 }): React.JSX.Element {
   const groups = useManagedGroups(accountId, active !== undefined ? [active] : adventures)
+  const refreshTargets = groups
+    .filter((group) => !requiresVerification(group))
+    .map((group) => group.refreshTarget)
   const solo = active !== undefined ? groups[0] : undefined
   const activeId = active?.adventureId ?? 'all'
 
@@ -171,33 +180,19 @@ function ManagementView({
     actions.changeCharacter(row.adventureId, { serverId, characterId }, !row.visible)
   }
 
-  function changeVisibilityBatch(
-    selectedRows: readonly AdventureRosterRow[],
-    visible: boolean
-  ): void {
-    const byAdventure = new Map<string, CharacterTarget[]>()
-
-    for (const row of selectedRows) {
-      const existing = byAdventure.get(row.adventureId) ?? []
-      existing.push({ serverId: row.serverId, characterId: row.characterId })
-      byAdventure.set(row.adventureId, existing)
-    }
-
-    const batches = [...byAdventure.entries()].map(([adventureId, targets]) => ({
-      adventureId,
-      targets
-    }))
-    actions.changeCharactersBatch(batches, visible)
-  }
-
   return (
     <div className="site-panels">
       <section className="site-panel">
         <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
           <h1 className="screen-title">내 모험단</h1>
-          <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
-            <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
-          </Link>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {!showSettings && refreshTargets.length > 0 && (
+              <AdventureRefreshButton targets={refreshTargets} />
+            )}
+            <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
+              <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
+            </Link>
+          </div>
         </header>
         {adventures.length > 1 && (
           <Tabs.Root value={activeId} onValueChange={pick}>
@@ -241,7 +236,6 @@ function ManagementView({
           key={`${accountId}:${solo.adventure.adventureId}`}
           group={solo}
           onToggle={toggleRow}
-          onChangeVisibility={changeVisibilityBatch}
           onNavigate={onNavigate}
           disabled={actions.pending}
         />
@@ -254,12 +248,20 @@ function ManagementView({
           view={prefs.view}
           onChangeView={onChangeView}
           onToggle={toggleRow}
-          onChangeVisibility={changeVisibilityBatch}
           onNavigate={onNavigate}
           disabled={actions.pending}
         />
       )}
     </div>
+  )
+}
+
+function hasRosterChanges(preferences: ReturnType<typeof useRosterPreferences>): boolean {
+  return (
+    !preferences.pinned ||
+    preferences.columns !== undefined ||
+    preferences.pageSize !== DEFAULT_ROSTER_PREFERENCES.pageSize ||
+    preferences.groupPageSize !== DEFAULT_GROUP_PAGE_SIZE
   )
 }
 
@@ -269,7 +271,6 @@ function AllAdventuresView({
   view,
   onChangeView,
   onToggle,
-  onChangeVisibility,
   onNavigate,
   disabled
 }: {
@@ -278,16 +279,22 @@ function AllAdventuresView({
   view: OwnedPreferences['view']
   onChangeView: (view: OwnedPreferences['view']) => void
   onToggle: (row: AdventureRosterRow) => void
-  onChangeVisibility: (rows: readonly AdventureRosterRow[], visible: boolean) => void
   onNavigate: (selection: ManagementSelection) => void
   disabled: boolean
 }): React.JSX.Element {
   const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
   const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
-  const { pageSize, groupPageSize } = useRosterPreferences()
+  const preferences = useRosterPreferences()
+  const { pageSize, groupPageSize } = preferences
   const [combinedPageIndex, setCombinedPageIndex] = useState(0)
   const [groupPage, setGroupPage] = useState(1)
   const [resetVersion, setResetVersion] = useState(0)
+  const [changedGroupCount, setChangedGroupCount] = useState(0)
+  const registerChangedGroup = useCallback(() => {
+    setChangedGroupCount((count) => count + 1)
+
+    return () => setChangedGroupCount((count) => count - 1)
+  }, [])
   const allRows = orderedRosterRows(groups)
   const columnsByAdventure = new Map<string, readonly RosterColumn[]>(
     groups.map((group) => [group.adventure.adventureId, rosterColumns([group])])
@@ -301,7 +308,6 @@ function AllAdventuresView({
     return count + matched
   }, 0)
   const hasSorting = view === 'combined' && combinedSorting.length > 0
-  const showFilterBar = allRows.length > 0 || hasActiveRosterFilters(filter)
   const groupPageCount = Math.ceil(groups.length / groupPageSize)
   const safeGroupPage = groupPageCount > 0 ? Math.min(Math.max(1, groupPage), groupPageCount) : 1
   if (groupPageCount > 0 && groupPage > groupPageCount) {
@@ -314,9 +320,11 @@ function AllAdventuresView({
   }
   const safeCombinedPageIndex = Math.min(combinedPageIndex, combinedMaxIndex)
   const canReset =
-    pageSize !== DEFAULT_ROSTER_PREFERENCES.pageSize ||
-    groupPageSize !== DEFAULT_GROUP_PAGE_SIZE ||
-    (view === 'grouped' ? safeGroupPage !== 1 : safeCombinedPageIndex !== 0)
+    hasRosterChanges(preferences) ||
+    (view === 'grouped'
+      ? safeGroupPage !== 1 || changedGroupCount > 0
+      : safeCombinedPageIndex !== 0)
+  const showFilterBar = allRows.length > 0 || hasActiveRosterFilters(filter) || canReset
   const visibleGroups = groups.slice(
     (safeGroupPage - 1) * groupPageSize,
     safeGroupPage * groupPageSize
@@ -402,7 +410,6 @@ function AllAdventuresView({
               groupList={groups}
               columnsByAdventure={columnsByAdventure}
               onToggle={onToggle}
-              onChangeVisibility={onChangeVisibility}
               showAdventure
               disabled={disabled}
               filter={filter}
@@ -421,9 +428,9 @@ function AllAdventuresView({
             rosterKey={`${accountId}:${group.adventure.adventureId}:${resetVersion}`}
             group={group}
             defaultOpen={index === 0}
+            registerChangedGroup={registerChangedGroup}
             filter={filter}
             onToggle={onToggle}
-            onChangeVisibility={onChangeVisibility}
             onNavigate={onNavigate}
             disabled={disabled}
           />
@@ -465,8 +472,8 @@ function AllAdventuresView({
 }
 
 type RosterActions = {
+  registerChangedGroup?: () => () => void
   onToggle: (row: AdventureRosterRow) => void
-  onChangeVisibility: (rows: readonly AdventureRosterRow[], visible: boolean) => void
   disabled: boolean
 }
 
@@ -474,7 +481,7 @@ function Roster({
   groupList,
   columnsByAdventure,
   onToggle,
-  onChangeVisibility,
+  registerChangedGroup,
   showAdventure,
   disabled,
   filter,
@@ -492,7 +499,8 @@ function Roster({
   pageIndex?: number
   onPageIndexChange?: (next: number) => void
 }): React.JSX.Element | null {
-  const { pageSize, groupPageSize } = useRosterPreferences()
+  const preferences = useRosterPreferences()
+  const { pageSize } = preferences
   const rows = orderedRosterRows(groupList)
   if (rows.length === 0) {
     return null
@@ -512,13 +520,13 @@ function Roster({
       columnsByAdventure={columnsByAdventure}
       showAdventure={showAdventure}
       onToggleVisibility={onToggle}
-      onChangeVisibility={onChangeVisibility}
       disabled={disabled}
       filter={filter}
       sorting={sorting}
       onSortingChange={onSortingChange}
       onResetPreferences={resetRosterPreferences}
-      canResetPreferences={groupPageSize !== DEFAULT_GROUP_PAGE_SIZE}
+      canResetPreferences={hasRosterChanges(preferences)}
+      registerChangedGroup={registerChangedGroup}
       pageSize={pageSize}
       pagination={pageIndex !== undefined ? { pageIndex, pageSize } : undefined}
       onPaginationChange={handlePaginationChange}

@@ -3,7 +3,8 @@ import type { z } from 'zod'
 import { accountRequest } from '#entities/account'
 import { type Owner, ownedAdventurePath } from './owned-management'
 
-type OwnerAccess = Owner & { adventureName: string; onError: (error: unknown) => void }
+type RequestAccess = Owner & { onError: (error: unknown) => void }
+type OwnerAccess = RequestAccess & { adventureName: string }
 export const OwnedAdventureAccess = createContext<OwnerAccess | null>(null)
 
 type RequestOptions = {
@@ -23,8 +24,10 @@ export function useOwnedAdventureAccess(): OwnerAccess | null {
 }
 
 export function useAdventureRequest(): AdventureRequest {
-  const access = useOwnedAdventureAccess()
+  return createAdventureRequest(useOwnedAdventureAccess())
+}
 
+export function createAdventureRequest(access: RequestAccess | null): AdventureRequest {
   return async (path, schema, { method, searchParams, signal } = {}) => {
     if (access === null) {
       throw new Error('관리 권한이 있는 모험단을 찾지 못했습니다.')

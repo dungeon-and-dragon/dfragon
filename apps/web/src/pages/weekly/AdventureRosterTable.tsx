@@ -1,6 +1,5 @@
 import {
   Button,
-  Checkbox,
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -15,7 +14,7 @@ import {
   TableScroll,
   useDataTable
 } from '@dfragon/ui'
-import { type CSSProperties, type DragEvent, useState } from 'react'
+import { type CSSProperties, type DragEvent, useEffect, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import { DEFAULT_ROSTER_PREFERENCES, updateRosterPreferences } from '#shared/ui/table-preferences'
 import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnSettings'
@@ -66,49 +65,17 @@ const ROSTER_PAGE_SIZE_ITEMS = [8, 16, 24].map((size) => ({
   label: `${size}개씩`
 }))
 
-function offscreenSelectionNotice(
-  hiddenCount: number,
-  otherPageCount: number,
-  hasVisibleSelection: boolean
-): string | null {
-  if (hiddenCount > 0 && otherPageCount > 0) {
-    if (hasVisibleSelection) {
-      return `(필터 ${hiddenCount}명, 다른 페이지 ${otherPageCount}명 미포함)`
-    }
-
-    return `화면 밖 선택 ${hiddenCount + otherPageCount}명 (변경 대상 0명)`
-  }
-
-  if (hiddenCount > 0) {
-    if (hasVisibleSelection) {
-      return `(필터로 숨긴 ${hiddenCount}명 미포함)`
-    }
-
-    return `필터로 숨긴 선택 ${hiddenCount}명 (변경 대상 0명)`
-  }
-
-  if (otherPageCount > 0) {
-    if (hasVisibleSelection) {
-      return `(다른 페이지 ${otherPageCount}명 미포함)`
-    }
-
-    return `다른 페이지 선택 ${otherPageCount}명 (변경 대상 0명)`
-  }
-
-  return null
-}
-
 export function AdventureRosterTable({
   rows,
   columns,
   columnsByAdventure,
   onToggleVisibility,
-  onChangeVisibility,
   showAdventure = false,
   disabled = false,
   filter,
   sorting,
   onSortingChange,
+  registerChangedGroup,
   onResetPreferences,
   canResetPreferences = false,
   pageSize,
@@ -119,12 +86,12 @@ export function AdventureRosterTable({
   columns: readonly RosterColumn[]
   columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   onToggleVisibility: (character: AdventureRosterRow) => void
-  onChangeVisibility: (characters: readonly AdventureRosterRow[], visible: boolean) => void
   showAdventure?: boolean
   disabled?: boolean
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
+  registerChangedGroup?: () => () => void
   onResetPreferences?: () => void
   canResetPreferences?: boolean
   pageSize?: number
@@ -204,7 +171,6 @@ export function AdventureRosterTable({
     data: rows,
     getRowId,
     multiSort: true,
-    enableRowSelection: true,
     defaultSorting: [],
     sorting,
     onSortingChange: onSortingChange !== undefined ? handleSortChanged : undefined,
@@ -220,47 +186,6 @@ export function AdventureRosterTable({
     columnSizing: layout.columnSizing,
     onColumnSizingChange: layout.resize,
     columns: [
-      {
-        id: 'select',
-        enableSorting: false,
-        enableHiding: false,
-        enableResizing: false,
-        enableReordering: false,
-        ...layout.sizeOf('select'),
-        header: (_column, header) => {
-          function handleToggleAll(checked: boolean): void {
-            header.toggleAllPageRowsSelected(checked)
-          }
-
-          return (
-            <th scope="col" className="px-0 text-center">
-              <Checkbox
-                aria-label="전체 선택"
-                checked={header.isAllPageRowsSelected}
-                indeterminate={!header.isAllPageRowsSelected && header.isSomePageRowsSelected}
-                disabled={disabled || header.filteredRowCount === 0}
-                onCheckedChange={handleToggleAll}
-              />
-            </th>
-          )
-        },
-        cell: (row, _index, _column, rowState) => {
-          function handleToggleSelected(checked: boolean): void {
-            rowState.toggleSelected(checked)
-          }
-
-          return (
-            <td className="px-0 text-center">
-              <Checkbox
-                aria-label={`${row.characterName} 선택`}
-                checked={rowState.selected}
-                disabled={disabled}
-                onCheckedChange={handleToggleSelected}
-              />
-            </td>
-          )
-        }
-      },
       {
         id: 'character',
         enableHiding: false,
@@ -384,6 +309,15 @@ export function AdventureRosterTable({
     ]
   })
 
+  const hasLocalChanges = table.sorting.length > 0 || table.pagination.pageIndex !== 0
+  useEffect(() => {
+    if (!hasLocalChanges) {
+      return undefined
+    }
+
+    return registerChangedGroup?.()
+  }, [hasLocalChanges, registerChangedGroup])
+
   const tableStyle = { '--roster-min-width': `${table.totalWidth}px` } as CSSProperties
 
   function handleClearSorting(): void {
@@ -408,78 +342,19 @@ export function AdventureRosterTable({
     }
   }
 
-  function handleBulkPublish(): void {
-    const targets = table.selectedRows.map((row) => row.original)
-    onChangeVisibility(targets, true)
-  }
-
-  function handleBulkHide(): void {
-    const targets = table.selectedRows.map((row) => row.original)
-    onChangeVisibility(targets, false)
-  }
-
-  function handleClearSelection(): void {
-    table.clearRowSelection()
-  }
-
-  const visibleSelectedCount = table.selectedRows.length
-  const hiddenSelectedCount = table.hiddenSelectedCount
-  const otherPageSelectedCount = table.otherPageSelectedCount
-  const hasVisibleSelection = visibleSelectedCount > 0
-  const selectionNotice = offscreenSelectionNotice(
-    hiddenSelectedCount,
-    otherPageSelectedCount,
-    hasVisibleSelection
-  )
-  const hasSelection = hasVisibleSelection || selectionNotice !== null
   const showPagination =
     table.pageCount > 1 || table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
 
   return (
     <>
       <div className="section-title @container/roster">
-        <h3 className={hasSelection ? '@max-[700px]/roster:sr-only' : 'mr-auto'}>주간 현황</h3>
-        {hasSelection && (
-          <div className="section-title-actions min-w-0 text-xs @max-[480px]/roster:[&_.btn]:px-1 @max-[580px]/roster:flex-1 @max-[580px]/roster:gap-1">
-            <div className="num mr-auto flex flex-wrap items-center gap-x-2 @max-[580px]/roster:flex-col">
-              {hasVisibleSelection && <span>{visibleSelectedCount}명 선택</span>}
-              {selectionNotice !== null && (
-                <span className="font-normal text-fg-subtle">
-                  <span className={hasVisibleSelection ? '@max-[580px]/roster:sr-only' : undefined}>
-                    {selectionNotice}
-                  </span>
-                  {hasVisibleSelection && (
-                    <span aria-hidden="true" className="@min-[580px]/roster:hidden">
-                      {hiddenSelectedCount + otherPageSelectedCount}명 제외
-                    </span>
-                  )}
-                </span>
-              )}
-            </div>
-            {hasVisibleSelection && (
-              <>
-                <Button size="sm" disabled={disabled} onClick={handleBulkPublish}>
-                  선택 공개
-                </Button>
-                <Button size="sm" disabled={disabled} onClick={handleBulkHide}>
-                  선택 숨김
-                </Button>
-              </>
-            )}
-            <Button size="sm" variant="ghost" disabled={disabled} onClick={handleClearSelection}>
-              선택 해제
-            </Button>
-          </div>
-        )}
+        <h3 className="mr-auto">주간 현황</h3>
         <div className="shrink-0 @max-[480px]/roster:[&_.btn]:px-1">
           <TableColumnSettings
             items={layout.items}
-            hasChanges={layout.hasChanges}
-            resetLabelClassName="@max-[480px]/roster:sr-only"
             onToggleVisibility={layout.toggleVisibility}
             onTogglePin={layout.togglePin}
             onMoveColumn={layout.moveColumn}
-            onReset={layout.reset}
           />
         </div>
       </div>
@@ -491,11 +366,7 @@ export function AdventureRosterTable({
           totalCount={table.totalRowCount}
           filteredCount={table.filteredRowCount}
           hasSorting={table.sorting.length > 0}
-          canReset={
-            canResetPreferences ||
-            table.pagination.pageIndex !== 0 ||
-            table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
-          }
+          canReset={canResetPreferences || table.pagination.pageIndex !== 0}
           onClearSorting={handleClearSorting}
           onReset={handleReset}
         />

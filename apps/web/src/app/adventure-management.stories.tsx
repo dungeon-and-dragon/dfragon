@@ -19,6 +19,8 @@ const meta = {
   beforeEach() {
     adventures = ADVENTURES
     characterVisibility.clear()
+    pendingRefreshes.clear()
+    refreshed.clear()
   }
 } satisfies Meta
 
@@ -44,6 +46,8 @@ const ADVENTURES = [
 
 let adventures: readonly OwnedAdventure[] = ADVENTURES
 const characterVisibility = new Map<string, boolean>()
+const pendingRefreshes = new Set<string>()
+const refreshed = new Set<string>()
 
 const MANAGEMENT_CLEAR_NAMES = [
   { kind: 'raid', name: '디레지에 레이드' },
@@ -152,13 +156,33 @@ const handlers = [
       return new HttpResponse(null, { status: 204 })
     }
   ),
+  http.post('/api/account/adventures/:adventureId/refresh', ({ params }) => {
+    pendingRefreshes.add(String(params.adventureId))
+
+    return HttpResponse.json({ accepted: true })
+  }),
+  http.get('/api/account/adventures/:adventureId/refresh', ({ params }) => {
+    const id = String(params.adventureId)
+    const pending = pendingRefreshes.delete(id)
+
+    if (!pending) {
+      refreshed.add(id)
+    }
+
+    return HttpResponse.json({ pending })
+  }),
   http.get('/api/account/adventures/:adventureId/weekly', ({ params }) => {
-    const { adventureName, characters } = sampleCharacters(String(params.adventureId))
+    const id = String(params.adventureId)
+    const { adventureName, characters } = sampleCharacters(id)
 
     return HttpResponse.json({
       adventureName,
       clearNames: MANAGEMENT_CLEAR_NAMES,
       characters: characters.map((character) => {
+        if (refreshed.has(id)) {
+          return { ...character, weeklyClears: MANAGEMENT_CLEAR_NAMES }
+        }
+
         const weeklyClears = MANAGEMENT_CLEAR_NAMES.filter((_, index) => {
           const source = storyAdventureWeekly.clearNames[index]
 
@@ -207,7 +231,6 @@ export const 주간현황열설정: Story = {
   name: '주간 현황 열 설정',
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: '통합 목록' }))
-    await userEvent.click(await canvas.findByRole('checkbox', { name: '전체 선택' }))
     await userEvent.click(await canvas.findByRole('button', { name: '열 설정' }))
   }
 }

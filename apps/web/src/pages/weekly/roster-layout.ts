@@ -10,13 +10,10 @@ import {
 } from '#shared/ui/table-preferences'
 import type { RosterColumn } from './AdventureRosterTable'
 
-const FIXED = ['select', 'character']
 const COMPACT_STATS = ['adventure', 'fame', 'score']
 const SCROLL_SPACE = 48
-const SELECT_WIDTH = 40
 const CHARACTER_MIN_WIDTH = 168
 const LABELS: Record<string, string> = {
-  select: '선택',
   character: '캐릭터',
   adventure: '모험단',
   fame: '명성',
@@ -36,8 +33,6 @@ export function clearKey(clear: RosterColumn['clear']): string {
 
 function columnSize(id: string, compact: boolean, characterMax: number) {
   switch (id) {
-    case 'select':
-      return { size: SELECT_WIDTH, minSize: SELECT_WIDTH, maxSize: SELECT_WIDTH }
     case 'character': {
       const size = compact ? CHARACTER_MIN_WIDTH : 260
 
@@ -70,7 +65,7 @@ export function useRosterLayout(
   const { columns: saved = EMPTY, pinned } = useRosterPreferences()
   const compact = width > 0 && width < 980
   const characterMax =
-    pinned && width > 0 ? Math.max(CHARACTER_MIN_WIDTH, width - SELECT_WIDTH - SCROLL_SPACE) : 960
+    pinned && width > 0 ? Math.max(CHARACTER_MIN_WIDTH, width - SCROLL_SPACE) : 960
 
   const labels = { ...LABELS }
   const defaults = [...COMPACT_STATS]
@@ -89,7 +84,7 @@ export function useRosterLayout(
   const widths: Record<string, number> = compact
     ? {}
     : defaultColumnWidths(
-        width - SELECT_WIDTH,
+        width,
         ['character', ...visible].map((id) => ({
           id,
           ...columnSize(id, compact, DEFAULT_CHARACTER_MAX_WIDTH)
@@ -108,15 +103,15 @@ export function useRosterLayout(
   const left: string[] = []
   // 표 오른쪽 열을 스크롤해서 볼 공간은 남긴다.
   let remaining = width > 0 ? width - SCROLL_SPACE : Infinity
-  for (const id of [...FIXED, ...active]) {
+  for (const id of ['character', ...active]) {
     const { size, minSize, maxSize } = sizeOf(id)
     const value = saved.columnSizing[id]
-    if (value !== undefined && id !== 'select') {
+    if (value !== undefined) {
       const rounded = Math.round(value)
       columnSizing[id] = Math.max(minSize, Math.min(maxSize, rounded))
     }
 
-    const fixed = FIXED.includes(id)
+    const fixed = id === 'character'
     if (!fixed && saved.columnVisibility[id] === false) {
       columnVisibility[id] = false
       continue
@@ -132,7 +127,7 @@ export function useRosterLayout(
 
   const pinnedIds = new Set(left)
   const ordered = active.toSorted((a, b) => Number(pinnedIds.has(b)) - Number(pinnedIds.has(a)))
-  const columnOrder = [...FIXED, ...ordered]
+  const columnOrder = ['character', ...ordered]
   const inline = compact && COMPACT_STATS.every((id, index) => order[index] === id)
 
   function showInline(id: string): boolean {
@@ -140,7 +135,7 @@ export function useRosterLayout(
   }
 
   const items = columnOrder.map((id) => {
-    const fixed = FIXED.includes(id)
+    const fixed = id === 'character'
     const label = labels[id] ?? id
     const visible = columnVisibility[id] !== false
     const isPinned = pinnedIds.has(id)
@@ -222,19 +217,12 @@ export function useRosterLayout(
     save({ columnSizing: sizes })
   }
 
-  function reset(): void {
-    updateRosterPreferences({ columns: undefined, pinned: true })
-  }
-
-  const hasChanges = saved !== EMPTY || !pinned
-
   return {
     items,
     sizeOf,
     showInline,
     compact,
     pinned,
-    hasChanges,
     columnOrder,
     columnSizing,
     columnVisibility,
@@ -242,7 +230,6 @@ export function useRosterLayout(
     toggleVisibility,
     moveColumn,
     togglePin,
-    resize,
-    reset
+    resize
   }
 }

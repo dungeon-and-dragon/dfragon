@@ -20,7 +20,7 @@ export function CharacterSearchScreen({
 
   return (
     <div className="site-panels">
-      <SearchPanel emptyTitle={query === undefined ? '캐릭터 또는 모험단 검색' : undefined}>
+      <SearchPanel>
         {query !== undefined && (
           <div className="w-full max-w-[640px] [&_.screen-head]:min-h-0 [&_.screen-head]:px-0">
             <TitleBox title="검색">

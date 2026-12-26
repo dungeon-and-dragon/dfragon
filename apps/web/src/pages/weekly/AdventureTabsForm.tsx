@@ -1,156 +1,44 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { z } from 'zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button, RefreshIcon } from '@dfragon/ui'
-import { useAdventureRequest } from './api/adventure-access'
+import { useOwnedAdventureAccess } from './api/adventure-access'
+import { type RefreshTarget, useAdventureRefresh } from './api/useAdventureRefresh'
 
-const REFRESH_COOLDOWN_MS = 5 * 60_000
-const REFRESH_POLL_MS = 3000
-const REFRESH_CHECK_MS = 90_000
-const refreshResponse = z.object({ accepted: z.literal(true) })
-const refreshStatus = z.object({ pending: z.boolean() })
+export function AdventureTabsForm({
+  adventureName
+}: {
+  adventureName: string
+}): React.JSX.Element | null {
+  const access = useOwnedAdventureAccess()
+  const client = useQueryClient()
 
-type RefreshState =
-  | { phase: 'idle' | 'request-failed' }
-  | { phase: 'done' | 'status-failed'; acceptedAt: number }
-  | { phase: 'waiting'; acceptedAt: number; checkUntil: number }
-
-export function AdventureTabsForm({ adventureName }: { adventureName: string }): React.JSX.Element {
-  const requestAdventureJson = useAdventureRequest()
-  const queryClient = useQueryClient()
-  const stateKey = ['adventure', adventureName, 'refresh-state'] as const
-  const { data: progress } = useQuery<RefreshState>({
-    queryKey: stateKey,
-    initialData: { phase: 'idle' },
-    queryFn: () => ({ phase: 'idle' }),
-    enabled: false,
-    gcTime: Number.POSITIVE_INFINITY
-  })
-  const coolingDown = useCoolingDown('acceptedAt' in progress ? progress.acceptedAt : undefined)
-  const mutationKey = ['adventure', adventureName, 'refresh'] as const
-  const pending = { mutationKey, status: 'pending' } as const
-  const submitting = useMutationState({ filters: pending }).length > 0
-  const { mutate } = useMutation({
-    mutationKey,
-    mutationFn: async () => {
-      await requestAdventureJson('/refresh', refreshResponse, { method: 'post' })
-
-      return Date.now()
-    },
-    onSuccess: watchRefresh,
-    onError: () => setRefreshState({ phase: 'request-failed' })
-  })
-
-  const watching = progress.phase === 'waiting'
-  useQuery({
-    queryKey: ['adventure', adventureName, 'refresh-status', watching ? progress.checkUntil : null],
-    enabled: watching,
-    staleTime: 0,
-    retryOnMount: false,
-    refetchInterval: REFRESH_POLL_MS,
-    queryFn: async ({ signal }) => {
-      if (progress.phase !== 'waiting') {
-        return null
-      }
-
-      const { acceptedAt, checkUntil } = progress
-      if (deadlinePassed(checkUntil)) {
-        setRefreshState({ phase: 'status-failed', acceptedAt })
-
-        return null
-      }
-
-      try {
-        const status = await requestAdventureJson('/refresh', refreshStatus, {
-          signal
-        })
-        if (!status.pending) {
-          await queryClient.invalidateQueries({
-            queryKey: ['adventure', adventureName],
-            predicate: ({ queryKey }) =>
-              queryKey[2] !== 'refresh-state' && queryKey[2] !== 'refresh-status'
-          })
-          signal.throwIfAborted()
-          setRefreshState({ phase: 'done', acceptedAt })
-        }
-
-        return status
-      } catch (error) {
-        signal.throwIfAborted()
-        setRefreshState({ phase: 'status-failed', acceptedAt })
-        throw error
-      }
-    }
-  })
-
-  function setRefreshState(state: RefreshState): void {
-    queryClient.setQueryData<RefreshState>(stateKey, () => state)
+  if (access === null) {
+    return null
   }
 
-  function watchRefresh(acceptedAt: number): void {
-    setRefreshState({
-      phase: 'waiting',
-      acceptedAt,
-      checkUntil: Date.now() + REFRESH_CHECK_MS
-    })
+  function onComplete(): Promise<void> {
+    return client.invalidateQueries({ queryKey: ['adventure', adventureName] })
   }
-
-  function handleRefresh(): void {
-    const current = queryClient.getQueryData<RefreshState>(stateKey)
-    if (current?.phase === 'waiting' || queryClient.isMutating(pending)) {
-      return
-    }
-
-    if (current?.phase === 'status-failed') {
-      watchRefresh(current.acceptedAt)
-
-      return
-    }
-
-    if (current?.phase === 'done' && !deadlinePassed(current.acceptedAt + REFRESH_COOLDOWN_MS)) {
-      return
-    }
-
-    mutate()
-  }
-
-  const label = progress.phase === 'status-failed' ? '상태 다시 확인' : '갱신'
-  const refreshLabel = progress.phase === 'request-failed' ? '갱신 다시 시도' : label
 
   return (
     <div className="px-3 py-1">
-      <Button
-        size="sm"
-        loading={submitting || watching}
-        disabled={submitting || watching || (progress.phase === 'done' && coolingDown)}
-        onClick={handleRefresh}
-      >
-        <RefreshIcon aria-hidden="true" className="size-icon-sm" />
-        {submitting || watching ? '받는 중' : refreshLabel}
-      </Button>
+      <AdventureRefreshButton targets={[{ ...access, onComplete }]} />
     </div>
   )
 }
 
-function deadlinePassed(deadline: number): boolean {
-  return Date.now() >= deadline
-}
+export function AdventureRefreshButton({
+  targets
+}: {
+  targets: readonly RefreshTarget[]
+}): React.JSX.Element {
+  const { refresh, loading, disabled, statusFailed, requestFailed } = useAdventureRefresh(targets)
+  const label = statusFailed ? '상태 다시 확인' : '갱신'
+  const refreshLabel = requestFailed ? '갱신 다시 시도' : label
 
-function useCoolingDown(refreshedAt: number | undefined): boolean {
-  const [cooledAt, setCooledAt] = useState<number>()
-
-  useEffect(() => {
-    if (refreshedAt === undefined) {
-      return
-    }
-
-    const timer = window.setTimeout(
-      () => setCooledAt(refreshedAt),
-      refreshedAt + REFRESH_COOLDOWN_MS - Date.now()
-    )
-
-    return () => window.clearTimeout(timer)
-  }, [refreshedAt])
-
-  return refreshedAt !== undefined && cooledAt !== refreshedAt
+  return (
+    <Button size="sm" loading={loading} disabled={disabled} onClick={refresh}>
+      <RefreshIcon aria-hidden="true" className="size-icon-sm" />
+      {loading ? '받는 중' : refreshLabel}
+    </Button>
+  )
 }
