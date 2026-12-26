@@ -1,14 +1,5 @@
-import {
-  Button,
-  Checkbox,
-  ConfirmPopover,
-  Popover,
-  Switch,
-  type TableRowSelection,
-  TableScroll,
-  useDataTable
-} from '@dfragon/ui'
-import { type DragEvent, type KeyboardEvent, type ReactNode, useState } from 'react'
+import { Button, ConfirmPopover, Popover, Switch, TableScroll, useDataTable } from '@dfragon/ui'
+import { type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { OwnedAdventure } from '#entities/account'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import {
@@ -162,14 +153,21 @@ export function OwnedAdventureSettings({
       <section className="site-panel">
         <div className="section-title">
           <h3>캐릭터 설정</h3>
+          {rows.length > 0 && (
+            <div className="section-title-actions">
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={actions.pending || !characterOrder.changed}
+                onClick={saveCharacterOrder}
+              >
+                순서 저장
+              </Button>
+            </div>
+          )}
         </div>
         <GroupStatus group={group} />
-        <TeamFlagSettings
-          adventureId={adventureId}
-          order={characterOrder}
-          actions={actions}
-          onSaveOrder={saveCharacterOrder}
-        />
+        <TeamFlagSettings adventureId={adventureId} order={characterOrder} actions={actions} />
       </section>
     </>
   )
@@ -243,85 +241,23 @@ function AdventureOrderItem({
 function TeamFlagSettings({
   adventureId,
   order,
-  actions,
-  onSaveOrder
+  actions
 }: {
   adventureId: string
   order: ReturnType<typeof useOrderDraft<OwnedCharacter>>
   actions: OwnedAdventureActions
-  onSaveOrder: () => void
 }): React.JSX.Element | null {
-  const { ordered: rows, keys, changed, move } = order
-  const [rowSelection, setRowSelection] = useState<TableRowSelection>({})
-  const selection = rows.filter((row) => rowSelection[characterKey(row)] === true)
-
-  function updateVisibility(visible: boolean): void {
-    const targets = selection.map(({ serverId, characterId }) => ({ serverId, characterId }))
-    if (selection.length > 0) {
-      actions.changeCharactersBatch([{ adventureId, targets }], visible)
-    }
-  }
-
-  function show(): void {
-    updateVisibility(true)
-  }
-
-  function hide(): void {
-    updateVisibility(false)
-  }
+  const { ordered: rows, keys, move } = order
 
   function changeRow(row: OwnedCharacter): void {
     const { serverId, characterId, visible } = row
     actions.changeCharacter(adventureId, { serverId, characterId }, !visible)
   }
 
-  const locked = actions.pending || selection.length === 0
   const table = useDataTable<OwnedCharacter>({
     data: rows,
     getRowId: characterKey,
-    enableRowSelection: true,
-    rowSelection,
-    onRowSelectionChange: setRowSelection,
     columns: [
-      {
-        id: 'selection',
-        col: <col className="w-[44px] @max-[980px]/adventure:w-[40px]" />,
-        header: (_column, header) => {
-          function handleToggleAll(checked: boolean): void {
-            header.toggleAllFilteredRowsSelected(checked)
-          }
-
-          return (
-            <th scope="col" className="text-center">
-              <Checkbox
-                aria-label="전체 선택"
-                checked={header.isAllFilteredRowsSelected}
-                indeterminate={
-                  !header.isAllFilteredRowsSelected && header.isSomeFilteredRowsSelected
-                }
-                disabled={actions.pending}
-                onCheckedChange={handleToggleAll}
-              />
-            </th>
-          )
-        },
-        cell: (row, _index, _column, rowState) => {
-          function handleToggleSelected(checked: boolean): void {
-            rowState.toggleSelected(checked)
-          }
-
-          return (
-            <td className="px-0 text-center">
-              <Checkbox
-                aria-label={`${row.characterName} 선택`}
-                checked={rowState.selected}
-                disabled={actions.pending}
-                onCheckedChange={handleToggleSelected}
-              />
-            </td>
-          )
-        }
-      },
       {
         id: 'character',
         col: <col />,
@@ -416,58 +352,29 @@ function TeamFlagSettings({
   }
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2">
-        <span className="num text-xs font-semibold">{selection.length}명 선택</span>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={locked} onClick={show}>
-            공개
-          </Button>
-          <Button size="sm" disabled={locked} onClick={hide}>
-            숨김
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={actions.pending || !changed}
-            onClick={onSaveOrder}
-          >
-            순서 저장
-          </Button>
-        </div>
-      </div>
-      <TableScroll render={<div className="@container/adventure" />}>
-        <table className="table table-fixed">
-          {table.colgroup}
-          <thead>{table.header}</thead>
-          <tbody>
-            {table.rows.map((row) => (
-              <FlagRow
-                key={row.id}
-                id={row.id}
-                checked={row.selected}
-                disabled={actions.pending}
-                onMove={move}
-              >
-                {row.cells}
-              </FlagRow>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-    </>
+    <TableScroll render={<div className="@container/adventure" />}>
+      <table className="table table-fixed">
+        {table.colgroup}
+        <thead>{table.header}</thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <FlagRow key={row.id} id={row.id} disabled={actions.pending} onMove={move}>
+              {row.cells}
+            </FlagRow>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
   )
 }
 
 function FlagRow({
   id,
-  checked,
   disabled,
   onMove,
   children
 }: {
   id: string
-  checked: boolean
   disabled: boolean
   onMove: (source: string, target: string) => void
   children: ReactNode
@@ -487,7 +394,7 @@ function FlagRow({
   }
 
   return (
-    <tr aria-selected={checked ? true : undefined} onDragOver={allowDrop} onDrop={drop}>
+    <tr onDragOver={allowDrop} onDrop={drop}>
       {children}
     </tr>
   )

@@ -30,7 +30,6 @@ import {
 import { GroupStatus } from './OwnedGroupStatus'
 import { OwnedAdventureQueries } from './OwnedAdventureQueries'
 import { OwnedAdventureSettings } from './OwnedAdventureSettings'
-import type { CharacterTarget } from './api/owned-management'
 import {
   type AdventureGroup,
   type OwnedAdventureActions,
@@ -171,25 +170,6 @@ function ManagementView({
     actions.changeCharacter(row.adventureId, { serverId, characterId }, !row.visible)
   }
 
-  function changeVisibilityBatch(
-    selectedRows: readonly AdventureRosterRow[],
-    visible: boolean
-  ): void {
-    const byAdventure = new Map<string, CharacterTarget[]>()
-
-    for (const row of selectedRows) {
-      const existing = byAdventure.get(row.adventureId) ?? []
-      existing.push({ serverId: row.serverId, characterId: row.characterId })
-      byAdventure.set(row.adventureId, existing)
-    }
-
-    const batches = [...byAdventure.entries()].map(([adventureId, targets]) => ({
-      adventureId,
-      targets
-    }))
-    actions.changeCharactersBatch(batches, visible)
-  }
-
   return (
     <div className="site-panels">
       <section className="site-panel">
@@ -241,7 +221,6 @@ function ManagementView({
           key={`${accountId}:${solo.adventure.adventureId}`}
           group={solo}
           onToggle={toggleRow}
-          onChangeVisibility={changeVisibilityBatch}
           onNavigate={onNavigate}
           disabled={actions.pending}
         />
@@ -254,7 +233,6 @@ function ManagementView({
           view={prefs.view}
           onChangeView={onChangeView}
           onToggle={toggleRow}
-          onChangeVisibility={changeVisibilityBatch}
           onNavigate={onNavigate}
           disabled={actions.pending}
         />
@@ -269,7 +247,6 @@ function AllAdventuresView({
   view,
   onChangeView,
   onToggle,
-  onChangeVisibility,
   onNavigate,
   disabled
 }: {
@@ -278,7 +255,6 @@ function AllAdventuresView({
   view: OwnedPreferences['view']
   onChangeView: (view: OwnedPreferences['view']) => void
   onToggle: (row: AdventureRosterRow) => void
-  onChangeVisibility: (rows: readonly AdventureRosterRow[], visible: boolean) => void
   onNavigate: (selection: ManagementSelection) => void
   disabled: boolean
 }): React.JSX.Element {
@@ -402,7 +378,6 @@ function AllAdventuresView({
               groupList={groups}
               columnsByAdventure={columnsByAdventure}
               onToggle={onToggle}
-              onChangeVisibility={onChangeVisibility}
               showAdventure
               disabled={disabled}
               filter={filter}
@@ -423,7 +398,6 @@ function AllAdventuresView({
             defaultOpen={index === 0}
             filter={filter}
             onToggle={onToggle}
-            onChangeVisibility={onChangeVisibility}
             onNavigate={onNavigate}
             disabled={disabled}
           />
@@ -466,7 +440,6 @@ function AllAdventuresView({
 
 type RosterActions = {
   onToggle: (row: AdventureRosterRow) => void
-  onChangeVisibility: (rows: readonly AdventureRosterRow[], visible: boolean) => void
   disabled: boolean
 }
 
@@ -474,7 +447,6 @@ function Roster({
   groupList,
   columnsByAdventure,
   onToggle,
-  onChangeVisibility,
   showAdventure,
   disabled,
   filter,
@@ -512,7 +484,6 @@ function Roster({
       columnsByAdventure={columnsByAdventure}
       showAdventure={showAdventure}
       onToggleVisibility={onToggle}
-      onChangeVisibility={onChangeVisibility}
       disabled={disabled}
       filter={filter}
       sorting={sorting}

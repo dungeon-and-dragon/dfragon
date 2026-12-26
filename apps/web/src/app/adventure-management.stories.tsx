@@ -207,7 +207,6 @@ export const 주간현황열설정: Story = {
   name: '주간 현황 열 설정',
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: '통합 목록' }))
-    await userEvent.click(await canvas.findByRole('checkbox', { name: '전체 선택' }))
     await userEvent.click(await canvas.findByRole('button', { name: '열 설정' }))
   }
 }
