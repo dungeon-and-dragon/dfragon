@@ -1,22 +1,18 @@
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronUpIcon,
-  ChipGroup,
-  CloseIcon,
-  IconButton,
-  SearchIcon,
-  Tabs,
-  TextField,
-  TextFieldInput
-} from '@dfragon/ui'
-import { type ChangeEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { CheckIcon, ChevronRightIcon, CloseIcon, IconButton, Tabs, Tooltip } from '@dfragon/ui'
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ItemName } from '#entities/character'
 import { BottomSheet } from '#shared/ui/BottomSheet'
-import { SegmentedChips } from '#shared/ui/SegmentedChips'
+import { RecipeColumns } from '#shared/ui/RecipeColumns'
+import { RecipeSearch } from '#shared/ui/RecipeSearch'
+import {
+  RecipeGroupHeading,
+  RecipeTile,
+  RecipeTiles,
+  type RecipeTooltip,
+  RecipeTooltipTrigger
+} from '#shared/ui/RecipeTiles'
 import { StateMessage } from '#shared/ui/StateMessage'
-import type { DungeonLifeCatalog } from './catalog'
+import type { DungeonLifeCatalog, DungeonLifeRecipe } from './catalog'
 import { CatalogSelect } from './CatalogSelect'
 import { CropEfficiency } from './CropEfficiency'
 import { EntryDetails, SalePrice } from './EntryDetails'
@@ -31,6 +27,8 @@ import {
   MATERIALS_TAB,
   matchesEntry,
   normalizeSearch,
+  OBJECTS_TAB,
+  RECIPE_MATERIALS_TAB,
   SHOP_TAB,
   SOURCE_OPTIONS,
   TAB_LABELS
@@ -62,30 +60,6 @@ function filterOptions(options: Iterable<string>, allLabel: string) {
   ]
 }
 
-function allGroupLabel(tab: number): string {
-  if (tab === SHOP_TAB) {
-    return 'NPC 전체'
-  }
-
-  if (tab === MATERIALS_TAB) {
-    return '분류 전체'
-  }
-
-  return '전체'
-}
-
-function groupLayout(tab: number): string {
-  if (tab === COSTUMES_TAB) {
-    return 'grid grid-cols-3 gap-2 xl:grid-cols-6'
-  }
-
-  if (tab < MATERIALS_TAB) {
-    return 'grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2'
-  }
-
-  return 'grid gap-1'
-}
-
 function CatalogTools({
   tab,
   all,
@@ -109,7 +83,7 @@ function CatalogTools({
 }) {
   const isShop = tab === SHOP_TAB
   const isCatalog = tab === MATERIALS_TAB
-  const groups = filterOptions(all.map(groupOf), allGroupLabel(tab))
+  const groups = filterOptions(all.map(groupOf), isShop ? 'NPC 전체' : '분류 전체')
   const sourceOptions = isShop
     ? filterOptions(
         all.flatMap((entry) => (entry.kind === 'offer' ? [entry.offer.group] : [])),
@@ -117,25 +91,15 @@ function CatalogTools({
       )
     : filterOptions(SOURCE_OPTIONS, '획득처 전체')
 
-  function updateSearch(event: ChangeEvent<HTMLInputElement>) {
-    onSearch(event.currentTarget.value)
-  }
-
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-      <div className="relative min-w-0 basis-full md:basis-[12rem] [&_input]:pl-8">
-        <TextField size="sm">
-          <TextFieldInput
-            type="search"
-            aria-label="이름 검색"
-            placeholder={tab === COSTUMES_TAB ? '옷, NPC 검색' : '이름 검색'}
-            value={search}
-            onChange={updateSearch}
-          />
-        </TextField>
-        <SearchIcon className="pointer-events-none absolute top-2 left-2 size-icon-sm text-fg-muted" />
-      </div>
-      {isShop || isCatalog ? (
+      <RecipeSearch
+        className="basis-full md:basis-[12rem]"
+        placeholder={tab === COSTUMES_TAB ? '옷, NPC 검색' : undefined}
+        value={search}
+        onChange={onSearch}
+      />
+      {(isShop || isCatalog) && (
         <>
           <CatalogSelect
             label={isShop ? '판매 NPC' : '분류'}
@@ -150,24 +114,13 @@ function CatalogTools({
             onChange={onSource}
           />
         </>
-      ) : (
-        groups.length > 2 && (
-          <SegmentedChips>
-            <ChipGroup
-              aria-label={tab === COSTUMES_TAB ? '착용 NPC' : '분류'}
-              items={groups}
-              value={group}
-              onValueChange={onGroup}
-            />
-          </SegmentedChips>
-        )
       )}
       <span className="ml-auto text-xs text-fg-muted max-md:hidden">{count}개</span>
     </div>
   )
 }
 
-function TileContent({
+function CostumeTileContent({
   entry,
   catalog,
   selected
@@ -177,24 +130,6 @@ function TileContent({
   selected: boolean
 }) {
   const item = entry.item
-
-  if (entry.tab !== COSTUMES_TAB) {
-    const src =
-      item.pic && Object.hasOwn(catalog.pics, item.pic) ? catalog.pics[item.pic] : undefined
-
-    return (
-      <>
-        {src && (
-          <img
-            className="size-game-icon object-contain [image-rendering:pixelated]"
-            src={src}
-            alt=""
-          />
-        )}
-        <ItemName name={item.name} rarity={item.rarity} />
-      </>
-    )
-  }
 
   const costume = item.anim !== undefined ? catalog.costumes[item.anim] : undefined
 
@@ -218,13 +153,40 @@ function TileContent({
   )
 }
 
+function RecipeDescriptionTooltip({
+  id,
+  recipe,
+  entries
+}: {
+  id: string
+  recipe: DungeonLifeRecipe
+  entries: Entries
+}) {
+  const description =
+    recipe.desc?.trim() ||
+    entries.materialByName.get(recipe.name)?.item.desc.trim() ||
+    recipe.effect?.text?.trim() ||
+    (recipe.npc ? `${recipe.npc} 착용` : '')
+
+  return (
+    <Tooltip.Popup id={id} side="right" role="tooltip" data-pointer-transparent>
+      <div className="flex w-[13rem] flex-col gap-1 p-1 whitespace-normal">
+        <ItemName name={recipe.name} rarity={recipe.rarity} />
+        {description && <span className="whitespace-pre-line">{description}</span>}
+      </div>
+    </Tooltip.Popup>
+  )
+}
+
 function EntryButton({
   entry,
   catalog,
   entries,
   selected,
   onPick,
-  buttonRef
+  buttonRef,
+  tooltip,
+  narrow
 }: {
   entry: Entry
   catalog: DungeonLifeCatalog
@@ -232,6 +194,8 @@ function EntryButton({
   selected: boolean
   onPick: (entry: Entry) => void
   buttonRef: (button: HTMLButtonElement | null) => void
+  tooltip: RecipeTooltip | undefined
+  narrow: boolean
 }) {
   const rowStyle =
     'flex min-h-row w-full items-center justify-between gap-2 border-b border-line px-2 py-2 text-left'
@@ -246,17 +210,49 @@ function EntryButton({
     onPick(entry)
   }
 
-  return (
+  if (entry.kind === 'recipe' && entry.tab !== COSTUMES_TAB) {
+    const { item } = entry
+    const src =
+      item.pic && Object.hasOwn(catalog.pics, item.pic) ? catalog.pics[item.pic] : undefined
+    const showName = entry.tab === OBJECTS_TAB || src === undefined
+
+    return (
+      <li className="relative min-w-0">
+        <RecipeTile
+          ref={selected ? buttonRef : undefined}
+          aria-label={entry.item.name}
+          aria-pressed={selected}
+          aria-haspopup={narrow ? 'dialog' : undefined}
+          tooltip={tooltip}
+          recipeKey={entry.item.name}
+          className="scroll-mt-(--site-sticky-top) flex-col gap-1 px-1 text-xs"
+          onClick={select}
+        >
+          {src && (
+            <img
+              className="size-game-icon object-contain [image-rendering:pixelated]"
+              src={src}
+              alt=""
+            />
+          )}
+          {showName && <ItemName name={item.name} rarity={item.rarity} />}
+        </RecipeTile>
+      </li>
+    )
+  }
+
+  const button = (
     <button
       type="button"
       ref={selected ? buttonRef : undefined}
       className={`focus-ring-inset scroll-mt-(--site-sticky-top) cursor-pointer text-xs hover:bg-surface ${entry.kind === 'recipe' ? tileStyle : rowStyle} ${selectedStyle}`}
       aria-label={entry.item.name}
       aria-pressed={selected}
+      aria-haspopup={narrow ? 'dialog' : undefined}
       onClick={select}
     >
       {entry.kind === 'recipe' && (
-        <TileContent entry={entry} catalog={catalog} selected={selected} />
+        <CostumeTileContent entry={entry} catalog={catalog} selected={selected} />
       )}
       {entry.kind === 'material' && (
         <>
@@ -284,18 +280,31 @@ function EntryButton({
       )}
     </button>
   )
+
+  if (entry.kind === 'recipe') {
+    return (
+      <RecipeTooltipTrigger tooltip={tooltip} recipeKey={entry.item.name}>
+        {button}
+      </RecipeTooltipTrigger>
+    )
+  }
+
+  return button
 }
 
 export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   const entries = useMemo(() => buildEntries(catalog), [catalog])
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrowScreen, isServerNarrow)
-  const [tab, setTab] = useState<number>(CROPS_TAB)
+  const [tab, setTab] = useState<number>(RECIPE_MATERIALS_TAB)
   const [search, setSearch] = useState('')
   const [group, setGroup] = useState('')
   const [source, setSource] = useState('')
   const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(() => new Set())
   const [picked, setPicked] = useState<Entry>()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [tooltip] = useState(() => Tooltip.createHandle<string>())
+  const tooltipId = useId()
+  const [activeTriggerId, setActiveTriggerId] = useState<string>()
   const cropsTab = useRef<HTMLButtonElement>(null)
   const sheetScroll = useRef<HTMLDivElement>(null)
   const listScroll = useRef<HTMLDivElement>(null)
@@ -304,12 +313,30 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   const revealTarget = useRef<{ entry: Entry; focus: boolean }>(undefined)
   const all = entries.entries.filter((entry) => entry.tab === tab)
   const query = normalizeSearch(search)
-  const visible = all.filter((entry) => matchesEntry(entry, query, group, source))
+  const hasFilters = tab === MATERIALS_TAB || tab === SHOP_TAB
+  const visible = all.filter((entry) =>
+    matchesEntry(entry, query, hasFilters ? group : '', hasFilters ? source : '')
+  )
   const byGroup = Map.groupBy(visible, groupOf)
   const visibleEntries = visible.filter((entry) => !closedGroups.has(groupOf(entry)))
   const initialSelection = narrow ? undefined : visibleEntries[0]
   const selected = picked && visibleEntries.includes(picked) ? picked : initialSelection
-  const itemsLayout = groupLayout(tab)
+  const hasRecipeTiles = tab < COSTUMES_TAB
+  const tileTooltip = narrow ? undefined : { handle: tooltip, id: tooltipId, activeTriggerId }
+
+  function changeTooltip(open: boolean, { trigger }: { trigger: Element | undefined }) {
+    setActiveTriggerId(open ? trigger?.id : undefined)
+  }
+
+  function renderRecipeTooltip({ payload }: { payload: string | undefined }) {
+    const entry = payload !== undefined ? entries.recipeByName.get(payload) : undefined
+
+    if (entry === undefined || activeTriggerId === undefined) {
+      return null
+    }
+
+    return <RecipeDescriptionTooltip id={tooltipId} recipe={entry.item} entries={entries} />
+  }
 
   function switchTab(next: number, target?: Entry) {
     setTab(next)
@@ -485,76 +512,76 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
               onGroup={changeGroup}
               onSource={changeSource}
             />
-            <div className="md:grid md:h-[min(42rem,calc(100dvh-10rem))] md:min-h-[16rem] md:grid-cols-[minmax(0,1fr)_clamp(19rem,41%,26rem)]">
-              <div
-                ref={listScroll}
-                className="flex min-w-0 flex-col gap-3 p-3 md:overflow-y-auto md:overscroll-y-contain"
-                aria-label="아이템 목록"
-                role="region"
-              >
-                {Array.from(byGroup, ([name, groupEntries]) => {
-                  const expanded = !closedGroups.has(name)
+            {tab <= COSTUMES_TAB && !narrow && (
+              <Tooltip.Root handle={tooltip} disableHoverablePopup onOpenChange={changeTooltip}>
+                {renderRecipeTooltip}
+              </Tooltip.Root>
+            )}
+            <RecipeColumns
+              listLabel="아이템 목록"
+              listRef={listScroll}
+              detailsLabel="아이템 상세"
+              detailsRef={detailScroll}
+              details={!narrow && details}
+            >
+              {Array.from(byGroup, ([name, groupEntries]) => {
+                const expanded = !closedGroups.has(name)
 
-                  function toggle() {
-                    toggleGroup(name)
-                  }
+                function toggle() {
+                  toggleGroup(name)
+                }
 
-                  return (
-                    <section key={name} className="grid gap-2">
-                      <h2 className="m-0">
-                        <button
-                          type="button"
-                          aria-expanded={expanded}
-                          className="focus-ring-inset flex min-h-control-sm w-full cursor-pointer items-center justify-between gap-2 bg-surface px-2 text-sm font-semibold hover:bg-inset"
-                          onClick={toggle}
+                const buttons =
+                  expanded &&
+                  groupEntries.map((entry) => (
+                    <EntryButton
+                      key={
+                        entry.kind === 'offer'
+                          ? `${entry.offer.group}-${entry.item.name}`
+                          : entry.item.name
+                      }
+                      entry={entry}
+                      catalog={catalog}
+                      entries={entries}
+                      selected={entry === selected}
+                      onPick={pick}
+                      buttonRef={setSelectedButton}
+                      tooltip={tileTooltip}
+                      narrow={narrow}
+                    />
+                  ))
+
+                return (
+                  <section key={name}>
+                    <RecipeGroupHeading
+                      name={name}
+                      count={groupEntries.length}
+                      expanded={expanded}
+                      onToggle={toggle}
+                    />
+                    {expanded &&
+                      (hasRecipeTiles ? (
+                        <RecipeTiles label={`${name} 제작법`} showNames={tab === OBJECTS_TAB}>
+                          {buttons}
+                        </RecipeTiles>
+                      ) : (
+                        <div
+                          className={
+                            tab === COSTUMES_TAB
+                              ? 'grid grid-cols-3 gap-2 pt-2 xl:grid-cols-6'
+                              : 'grid gap-1 pt-2'
+                          }
                         >
-                          <span className="flex items-center gap-2">
-                            {name}
-                            <span className="section-title-count">{groupEntries.length}개</span>
-                          </span>
-                          {expanded ? (
-                            <ChevronUpIcon className="size-icon-sm" />
-                          ) : (
-                            <ChevronDownIcon className="size-icon-sm" />
-                          )}
-                        </button>
-                      </h2>
-                      {expanded && (
-                        <div className={itemsLayout}>
-                          {groupEntries.map((entry) => (
-                            <EntryButton
-                              key={
-                                entry.kind === 'offer'
-                                  ? `${entry.offer.group}-${entry.item.name}`
-                                  : entry.item.name
-                              }
-                              entry={entry}
-                              catalog={catalog}
-                              entries={entries}
-                              selected={entry === selected}
-                              onPick={pick}
-                              buttonRef={setSelectedButton}
-                            />
-                          ))}
+                          {buttons}
                         </div>
-                      )}
-                    </section>
-                  )
-                })}
-                {visible.length === 0 && (
-                  <StateMessage kind="empty">검색 결과가 없습니다.</StateMessage>
-                )}
-              </div>
-              {!narrow && selected && (
-                <aside
-                  ref={detailScroll}
-                  aria-label="아이템 상세"
-                  className="min-w-0 overflow-y-auto overscroll-y-contain border-l border-line bg-surface"
-                >
-                  {details}
-                </aside>
+                      ))}
+                  </section>
+                )
+              })}
+              {visible.length === 0 && (
+                <StateMessage kind="empty">검색 결과가 없습니다.</StateMessage>
               )}
-            </div>
+            </RecipeColumns>
           </>
         )}
       </Tabs.Panel>
