@@ -6,7 +6,7 @@ import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 import { BlogPostList } from './BlogPostList'
 import './blog.css'
 
-const WIDE_BLOG_QUERY = '(width >= 1024px)'
+const WIDE_BLOG_QUERY = '(width >= 768px)'
 
 function BlogDisclosure({
   label,

@@ -32,9 +32,14 @@
 :root[data-theme='public-web'] {
   color-scheme: only light;
 
+  --layout-max-width: 1440px;
+  --layout-min-pc-width: 1280px;
+  --content-prose-max-width: 720px;
+
   /* 브라우저 UI의 theme-color에는 바깥 배경과 같은 sRGB 값을 넣는다. */
   --color-web-outer: #f2f7fd;
   --color-web-pale: var(--color-web-outer);
+  --color-web-tray: var(--color-inset);
   --color-web-sidebar: var(--color-canvas);
 
   /* 반전 tooltip이 공용 다크 색을 쓸 수 있도록 두 값을 둔다. */

@@ -11,3 +11,56 @@
 @source '../../../packages/ui/src';
 @source '../../web/src';
 @source '../../internal/src';
+
+/* 같은 CSS를 쓰는 미리보기에서 공용, 운영 화면은 원래 sm, md 기준을 유지한다. */
+@custom-variant max-md {
+  @media (width < 768px) {
+    &:where([data-theme='public-web'], [data-theme='public-web'] *) {
+      @slot;
+    }
+  }
+  @media (width < theme(--breakpoint-md)) {
+    &:not(:where([data-theme='public-web'], [data-theme='public-web'] *)) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant max-sm {
+  @media (width < 768px) {
+    &:where([data-theme='public-web'], [data-theme='public-web'] *) {
+      @slot;
+    }
+  }
+  @media (width < theme(--breakpoint-sm)) {
+    &:not(:where([data-theme='public-web'], [data-theme='public-web'] *)) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant sm {
+  @media (width >= 768px) {
+    &:where([data-theme='public-web'], [data-theme='public-web'] *) {
+      @slot;
+    }
+  }
+  @media (width >= theme(--breakpoint-sm)) {
+    &:not(:where([data-theme='public-web'], [data-theme='public-web'] *)) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant md {
+  @media (width >= 768px) {
+    &:where([data-theme='public-web'], [data-theme='public-web'] *) {
+      @slot;
+    }
+  }
+  @media (width >= theme(--breakpoint-md)) {
+    &:not(:where([data-theme='public-web'], [data-theme='public-web'] *)) {
+      @slot;
+    }
+  }
+}

@@ -42,7 +42,7 @@
   padding-right: 16px;
 }
 
-@media (width >= 900px) {
+@media (width >= 768px) {
   :where(:root[data-theme='public-web']) .table :is(th, td):first-child {
     padding-left: var(--spacing-3);
   }

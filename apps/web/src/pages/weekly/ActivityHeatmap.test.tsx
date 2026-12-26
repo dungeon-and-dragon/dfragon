@@ -349,15 +349,19 @@ it('시즌 7을 받는 중에 이전 시즌으로 돌아가도 레기온 선택�
   expect(tab('레기온').getAttribute('aria-selected')).toBe('false')
 })
 
-it('세로 탭은 전체를 고른 채 시작하고, 다른 탭을 누르면 패널 하나만 그 종류의 히트맵으로 바뀐다', async () => {
+it('가로 탭은 전체를 고른 채 시작하고, 다른 탭을 누르면 패널 하나만 그 종류의 히트맵으로 바뀐다', async () => {
   serve({})
   await renderLoaded()
 
-  const list = container.querySelector('[role="tablist"]')!
-  expect(list.getAttribute('aria-orientation')).toBe('vertical')
   expect(tab('전체').getAttribute('aria-selected')).toBe('true')
   expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(1)
   expect(cellLabels()).toEqual(['4월 2일 활동 12', '4월 3일 활동 3'])
+
+  await act(async () => {
+    tab('전체').focus()
+    tab('전체').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  })
+  expect(document.activeElement).toBe(tab('레이드'))
 
   await act(async () => tab('아이템').click())
   expect(tab('아이템').getAttribute('aria-selected')).toBe('true')

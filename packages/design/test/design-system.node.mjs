@@ -10,7 +10,15 @@ import {
 } from '../scripts/build-design-system.mjs'
 
 const VARIABLE_DEFINITION_PATTERN = /^\s*(--[a-z0-9-]+)\s*:/gm
-const PUBLIC_WEB_TOKEN_NAMES = new Set(['color-web-outer', 'color-web-pale', 'color-web-sidebar'])
+const PUBLIC_WEB_TOKEN_NAMES = new Set([
+  'color-web-outer',
+  'color-web-pale',
+  'color-web-sidebar',
+  'color-web-tray',
+  'content-prose-max-width',
+  'layout-max-width',
+  'layout-min-pc-width'
+])
 const UNUSED_COLOR_UTILITY_PATTERN =
   /\.border-chart-1\s*\{\s*border-color:\s*var\(--color-chart-1\)/
 const TEXT_STYLE_SUFFIXES = {

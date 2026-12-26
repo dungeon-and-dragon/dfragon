@@ -32,14 +32,14 @@ const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
 }
 
 // 본문이 좁으면 보조 열을 줄여 초상화, 이름과 세팅 경고에 필요한 폭을 남긴다.
-const SET_COLUMN = 'w-[160px] max-sm:hidden @max-[980px]/weekly-clear:w-[96px]'
+const SET_COLUMN = 'w-[160px] max-sm:hidden @max-[1000px]/weekly-clear:w-[96px]'
 const SET_CELL = 'py-0 max-sm:hidden'
 const CHARACTER_CELL =
-  'py-0 @max-[980px]/weekly-clear:[&_a]:max-w-[6em] @max-[980px]/weekly-clear:[&_a]:shrink-0'
+  'py-0 @max-[1000px]/weekly-clear:[&_a]:max-w-[6em] @max-[1000px]/weekly-clear:[&_a]:shrink-0'
 
-const CLEAR_COLUMN = 'w-[96px] @max-[980px]/weekly-clear:w-[64px]'
+const CLEAR_COLUMN = 'w-[96px] @max-[1000px]/weekly-clear:w-[64px]'
 const CLEAR_HEADING =
-  'text-center @max-[980px]/weekly-clear:px-1 @max-[980px]/weekly-clear:whitespace-normal'
+  'text-center @max-[1000px]/weekly-clear:px-1 @max-[1000px]/weekly-clear:whitespace-normal'
 
 function clearLabel(name: string): string {
   const shortName = SHORT_CLEAR_NAMES[name]
@@ -113,7 +113,7 @@ export function WeeklyClearTable({
     columns: [
       {
         id: 'rank',
-        col: <col className={`${RANK_COLUMN} max-sm:hidden @max-[980px]/weekly-clear:w-[40px]`} />,
+        col: <col className={`${RANK_COLUMN} max-sm:hidden @max-[1000px]/weekly-clear:w-[40px]`} />,
         header: (
           <th scope="col" className={`table-num max-sm:hidden ${stickyCell}`}>
             #
@@ -190,7 +190,7 @@ export function WeeklyClearTable({
         id: 'score',
         enablePinning: false,
         col: (
-          <col className={`${SCORE_COLUMN} max-sm:hidden @max-[980px]/weekly-clear:w-[108px]`} />
+          <col className={`${SCORE_COLUMN} max-sm:hidden @max-[1000px]/weekly-clear:w-[108px]`} />
         ),
         header: (column) => (
           <WeeklySortHeading
@@ -246,9 +246,13 @@ export function WeeklyClearTable({
       )}
       <div
         ref={frameRef}
-        className={`@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:76px] sm:@max-[980px]/weekly-clear:[--weekly-rank-width:40px] ${scrollable ? 'table-scroll' : ''}`}
+        className={`@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:76px] ${scrollable ? 'table-scroll' : ''}`}
       >
-        <table className="table table-fixed" data-pinned={pinnedAttr} ref={tableRef}>
+        <table
+          className="table table-fixed sm:@max-[1000px]/weekly-clear:[--weekly-rank-width:40px]"
+          data-pinned={pinnedAttr}
+          ref={tableRef}
+        >
           {table.colgroup}
           <thead className={stickyHead}>{table.header}</thead>
           <tbody>

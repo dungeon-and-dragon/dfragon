@@ -4,6 +4,17 @@ import { mswLoader } from 'msw-storybook-addon/csf3'
 import './preview.css'
 
 const WEB_STORY_PATH = /(?:^|\/)web\/src\//
+const WEB_VIEWPORT_WIDTHS = [390, 767, 768, 900, 1280, 1440, 1920, 2560]
+const webViewports = Object.fromEntries(
+  WEB_VIEWPORT_WIDTHS.map((width) => [
+    `web${width}`,
+    {
+      name: `공개 웹 ${width}`,
+      styles: { width: `${width}px`, height: '900px' },
+      type: width < 768 ? 'mobile' : 'desktop'
+    }
+  ])
+)
 
 const preview: Preview = {
   globalTypes: {
@@ -52,8 +63,7 @@ const preview: Preview = {
     viewport: {
       options: {
         phone: { name: '휴대폰 375', styles: { width: '375px', height: '812px' }, type: 'mobile' },
-        sm: { name: 'sm 600', styles: { width: '600px', height: '900px' }, type: 'tablet' },
-        md: { name: 'md 900', styles: { width: '900px', height: '900px' }, type: 'tablet' }
+        ...webViewports
       }
     },
     options: {

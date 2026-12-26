@@ -11,6 +11,11 @@ const LIGHT_ONLY_SCHEME_PATTERN = /^\s*color-scheme:\s*only light;$/m
 const WEB_BODY_BACKGROUND_PATTERN = /^\s*background:\s*var\(--color-web-outer\);$/m
 const CANVAS_COLOR_PATTERN =
   /^\s*--color-canvas:\s*light-dark\(var\(--gray-0\), var\(--gray-950\)\);$/m
+const PUBLIC_WEB_LAYOUT_TOKENS = {
+  '--content-prose-max-width': '720px',
+  '--layout-max-width': '1440px',
+  '--layout-min-pc-width': '1280px'
+}
 const PUBLIC_WEB_TYPE_TOKENS = {
   '--text-2xs': '--text-xs',
   '--text-2xs--line-height': '--text-xs--line-height',
@@ -113,11 +118,14 @@ test('공개 웹은 흰 canvas와 전용 외곽 배경을 쓰고 라이트로 �
   assert.match(block(theme, '@theme static {'), CANVAS_COLOR_PATTERN)
   assert.match(scope, /--color-web-pale:\s*var\(--color-web-outer\);/)
   assert.match(scope, /--color-web-sidebar:\s*var\(--color-canvas\);/)
+  assert.ok(scope.includes('--color-web-tray: var(--color-inset);'))
   assert.ok(!scopedNames.includes('--color-canvas'))
   assert.deepEqual(webOnlyNames.toSorted(), [
     '--color-web-outer',
     '--color-web-pale',
-    '--color-web-sidebar'
+    '--color-web-sidebar',
+    '--color-web-tray',
+    ...Object.keys(PUBLIC_WEB_LAYOUT_TOKENS)
   ])
   assert.equal(new Set(scopedNames).size, scopedNames.length)
 
@@ -126,7 +134,15 @@ test('공개 웹은 흰 canvas와 전용 외곽 배경을 쓰고 라이트로 �
   }
 
   for (const name of scopedNames) {
-    assert.ok(name.startsWith('--color-') || Object.hasOwn(PUBLIC_WEB_TYPE_TOKENS, name), name)
+    assert.ok(
+      name.startsWith('--color-') ||
+        Object.hasOwn(PUBLIC_WEB_TYPE_TOKENS, name) ||
+        Object.hasOwn(PUBLIC_WEB_LAYOUT_TOKENS, name),
+      name
+    )
+  }
+  for (const [name, value] of Object.entries(PUBLIC_WEB_LAYOUT_TOKENS)) {
+    assert.ok(scope.includes(`${name}: ${value};`), name)
   }
   for (const [, name] of scope.matchAll(VARIABLE_REFERENCE_PATTERN)) {
     assert.ok(scopedNames.includes(name) || definedThemeNames.includes(name), name)

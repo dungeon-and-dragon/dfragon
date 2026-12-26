@@ -118,7 +118,7 @@ async function render(
 
 function stubNarrowScreen(): void {
   vi.stubGlobal('matchMedia', (query: string) =>
-    Object.assign(new EventTarget(), { matches: query === '(width < 900px)', media: query })
+    Object.assign(new EventTarget(), { matches: query === '(width < 768px)', media: query })
   )
 }
 

@@ -50,16 +50,10 @@ export function CharacterCell({
     </span>
   )
   const portraitGap = stackOnCompact ? 'max-md:gap-2' : ''
-  const stack = stackOnCompact
-    ? 'max-md:flex-wrap max-md:gap-y-0'
-    : 'sm:max-md:flex-wrap sm:max-md:gap-y-0'
-  const lineBreak = stackOnCompact
-    ? 'max-md:block max-md:basis-full'
-    : 'sm:max-md:block sm:max-md:basis-full'
-  const details = stackOnCompact
-    ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0'
-    : 'sm:max-md:max-w-full'
-  const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : 'sm:max-md:shrink-0'
+  const stack = stackOnCompact ? 'max-md:flex-wrap max-md:gap-y-0' : ''
+  const lineBreak = stackOnCompact ? 'max-md:block max-md:basis-full' : ''
+  const details = stackOnCompact ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0' : ''
+  const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : ''
 
   const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`
 

@@ -20,8 +20,15 @@ let mobile: MediaQueryList
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('scrollTo', vi.fn())
-  mobile = Object.assign(window.matchMedia('(width < 640px)'), { matches: true })
-  vi.spyOn(window, 'matchMedia').mockReturnValue(mobile)
+  const matchMedia = window.matchMedia.bind(window)
+  mobile = Object.assign(matchMedia('(width < 768px)'), { matches: true })
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+    if (query === mobile.media) {
+      return mobile
+    }
+
+    return matchMedia(query)
+  })
   server.use(todayGradeHandlers.grade(85))
   container = document.createElement('div')
   document.body.append(container)

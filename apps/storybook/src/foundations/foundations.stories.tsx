@@ -30,6 +30,10 @@ import {
   ViewfinderIcon,
   WarningIcon
 } from '@dfragon/ui'
+import { SiteFrame } from '#app/SiteFrame'
+import { StoryFrame } from '#testing/story-support/StoryFrame'
+import { CharacterSearchBox } from '#widgets/global-bar'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import {
   ClassSamples,
   ColorTokens,
@@ -48,6 +52,24 @@ import {
 import { readThemeTokens, tokensIn } from './theme-tokens'
 
 const tokens = readThemeTokens(themeSource)
+const webTokens = readThemeTokens(themeSource, 'public-web')
+const webTokenValues = Object.fromEntries(webTokens.map(({ name, value }) => [name, value]))
+const webSampleStyle = {
+  colorScheme: 'only light',
+  ...webTokenValues
+}
+const webSurfaces = ['--color-web-outer', '--color-web-tray', '--color-canvas']
+const webTypeRoles = [
+  ['화면 제목', 'screen-title', '캐릭터 검색'],
+  ['섹션 제목', 'text-sm font-semibold text-fg', '장비'],
+  ['필터 행 라벨', 'text-xs font-semibold text-fg-muted', '검색 기준'],
+  ['입력값', 'text-sm font-normal text-fg', '캐릭터1'],
+  ['선택값', 'text-sm font-semibold text-fg', '명성'],
+  ['기본값', 'text-sm font-normal text-fg-muted', '무기 전체'],
+  ['Placeholder', 'text-sm font-normal text-fg-placeholder', '캐릭터 이름'],
+  ['보조 설명', 'text-xs font-normal text-fg-subtle', '마지막 갱신'],
+  ['비활성화', 'text-sm font-normal text-fg-disabled', '확인']
+] as const
 const colorTokens = tokensIn(tokens, 'color')
 const primitiveTokens = colorTokens.filter((token) => token.name.startsWith('--gray-'))
 const gradientTokens = colorTokens.filter((token) => token.name.startsWith('--gradient-'))
@@ -101,6 +123,16 @@ type Story = StoryObj<typeof meta>
 export const Color: Story = {
   render: () => (
     <div className="grid gap-12">
+      <Section title="공개 웹 배경">
+        <div className="grid gap-3 bg-canvas p-3 text-fg" style={webSampleStyle}>
+          {webSurfaces.map((name) => (
+            <div key={name} className="flex items-center gap-3">
+              <span className="size-8 border border-line" style={{ background: `var(${name})` }} />
+              <code className="font-mono text-xs">{name}</code>
+            </div>
+          ))}
+        </div>
+      </Section>
       <Section title="원색 단계">
         <PrimitiveScale tokens={primitiveTokens} />
       </Section>
@@ -116,9 +148,46 @@ export const Color: Story = {
 
 export const Typography: Story = {
   render: () => (
-    <Section title="글자">
-      <TypographyTokens tokens={tokensIn(tokens, 'typography')} />
-    </Section>
+    <div className="grid gap-12">
+      <Section title="공개 웹 글자 역할">
+        <div className="bg-canvas p-3 font-sans text-fg" style={webSampleStyle}>
+          <ClassSamples
+            samples={webTypeRoles.map(([name, className, text]) => ({
+              name,
+              sample: <span className={className}>{text}</span>
+            }))}
+          />
+        </div>
+      </Section>
+      <Section title="글자">
+        <TypographyTokens tokens={tokensIn(tokens, 'typography')} />
+      </Section>
+    </div>
+  )
+}
+
+const searchFrameGrade = todayGradeHandlers.grade(85)
+
+export const SearchFrame: Story = {
+  name: '검색 프레임',
+  parameters: {
+    layout: 'fullscreen',
+    publicWebTheme: true,
+    msw: [searchFrameGrade]
+  },
+  render: () => (
+    <StoryFrame path="/search">
+      <SiteFrame>
+        <div className="site-panels">
+          <div className="site-tray">
+            <div className="site-panel grid grid-cols-1 gap-3">
+              <h1 className="screen-title">캐릭터 검색</h1>
+              <CharacterSearchBox size="large" />
+            </div>
+          </div>
+        </div>
+      </SiteFrame>
+    </StoryFrame>
   )
 }
 

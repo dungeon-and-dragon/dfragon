@@ -9,7 +9,11 @@ const DECLARED_NAME_PATTERN = /^\s*(--[a-z0-9-]+)\s*:/gmu
 const PUBLIC_WEB_TOKEN_NAMES = new Set([
   '--color-web-outer',
   '--color-web-pale',
-  '--color-web-sidebar'
+  '--color-web-sidebar',
+  '--color-web-tray',
+  '--content-prose-max-width',
+  '--layout-max-width',
+  '--layout-min-pc-width'
 ])
 
 // @media 안의 덮어쓰기는 같은 이름이라 집합 비교에 영향이 없다.
@@ -40,6 +44,15 @@ describe('readThemeTokens', () => {
       ['--gray-0', '#ffffff'],
       ['--duration-hover', '120ms']
     ])
+  })
+
+  test('공개 웹의 전용 토큰과 공용 토큰을 덮어쓴 값을 구분한다', () => {
+    const tokens = readThemeTokens(themeSource, 'public-web')
+    const values = new Map(tokens.map(({ name, value }) => [name, value]))
+
+    expect(values.get('--color-web-tray')).toBe('var(--color-inset)')
+    expect(values.get('--text-base')).toBe('var(--text-sm)')
+    expect(values.has('--color-canvas')).toBe(false)
   })
 
   test('주석은 빈 줄이나 다음 주석 전까지 이어지는 토큰의 설명이 된다', () => {

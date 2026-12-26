@@ -1402,7 +1402,7 @@ it('초기화하면 바꾼 등급, 조율, 서약 결정 조율을 모두 착용
 
 it('좁은 화면에서는 장비창의 줄을 누르면 그 줄의 조작을 아래에서 올라오는 시트로 연다', async () => {
   vi.stubGlobal('matchMedia', (query: string) =>
-    Object.assign(new EventTarget(), { matches: query === '(width < 900px)', media: query })
+    Object.assign(new EventTarget(), { matches: query === '(width < 768px)', media: query })
   )
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)

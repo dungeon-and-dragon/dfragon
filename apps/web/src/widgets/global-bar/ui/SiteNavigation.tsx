@@ -44,7 +44,7 @@ type MenuGroup = {
   items: readonly (MenuItem & { children?: readonly MenuItem[] })[]
 }
 
-const MOBILE_QUERY = '(width < 640px)'
+const MOBILE_QUERY = '(width < 768px)'
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
