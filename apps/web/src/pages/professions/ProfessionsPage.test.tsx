@@ -418,8 +418,9 @@ it('제작법 아이콘에 키보드 포커스를 두면 제작 비용과 경매
   })
 
   await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).not.toBeNull())
-  const tooltip = document.querySelector('[role="tooltip"]')!
+  const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!
 
+  expect(tooltip.parentElement?.style.pointerEvents).toBe('none')
   expect(tooltip.textContent).toContain('달빛 물약')
   expect(tooltip.textContent).toContain('1회 기준')
   expect(metricValue('제작 비용', tooltip)?.textContent).toBe('455골드')
@@ -428,8 +429,19 @@ it('제작법 아이콘에 키보드 포커스를 두면 제작 비용과 경매
   expect(tooltip.id).toBeTruthy()
   expect(potion.getAttribute('aria-describedby')).toBe(tooltip.id)
   expect(details('푸른 결정 변환')).not.toBeNull()
+
   await act(async () => field('이름 검색').focus())
   await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull())
+  expect(potion.hasAttribute('aria-describedby')).toBe(false)
+
+  await act(async () => potion.focus())
+  await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).not.toBeNull())
+  await act(async () => {
+    potion.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+
+  await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull())
+  expect(document.activeElement).toBe(potion)
   expect(potion.hasAttribute('aria-describedby')).toBe(false)
   await click('달빛 물약')
   expect(conversion.getAttribute('aria-pressed')).toBe('false')
