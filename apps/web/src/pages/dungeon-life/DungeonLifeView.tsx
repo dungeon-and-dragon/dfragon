@@ -1,5 +1,5 @@
 import { CheckIcon, ChevronRightIcon, CloseIcon, IconButton, Tabs, Tooltip } from '@dfragon/ui'
-import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ItemName } from '#entities/character'
 import { BottomSheet } from '#shared/ui/BottomSheet'
 import { RecipeColumns } from '#shared/ui/RecipeColumns'
@@ -305,6 +305,7 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   const [tooltip] = useState(() => Tooltip.createHandle<string>())
   const tooltipId = useId()
   const [activeTriggerId, setActiveTriggerId] = useState<string>()
+  const tabList = useRef<HTMLDivElement>(null)
   const cropsTab = useRef<HTMLButtonElement>(null)
   const sheetScroll = useRef<HTMLDivElement>(null)
   const listScroll = useRef<HTMLDivElement>(null)
@@ -323,6 +324,36 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   const selected = picked && visibleEntries.includes(picked) ? picked : initialSelection
   const hasRecipeTiles = tab < COSTUMES_TAB
   const tileTooltip = narrow ? undefined : { handle: tooltip, id: tooltipId, activeTriggerId }
+
+  useLayoutEffect(() => {
+    const list = tabList.current
+
+    if (!narrow || !list) {
+      return
+    }
+
+    const button = list.querySelectorAll('[role="tab"]')[tab]
+
+    if (!button) {
+      return
+    }
+
+    const revealTab = () => {
+      const listBounds = list.getBoundingClientRect()
+      const buttonBounds = button.getBoundingClientRect()
+
+      if (buttonBounds.left < listBounds.left) {
+        list.scrollLeft += buttonBounds.left - listBounds.left
+      } else if (buttonBounds.right > listBounds.right) {
+        list.scrollLeft += buttonBounds.right - listBounds.right
+      }
+    }
+
+    revealTab()
+    window.addEventListener('resize', revealTab)
+
+    return () => window.removeEventListener('resize', revealTab)
+  }, [narrow, tab])
 
   function changeTooltip(open: boolean, { trigger }: { trigger: Element | undefined }) {
     setActiveTriggerId(open ? trigger?.id : undefined)
@@ -472,19 +503,15 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   return (
     <Tabs.Root value={tab} onValueChange={switchTabOnly}>
       <h1 className="sr-only">던전앤라이프</h1>
-      <Tabs.List
-        aria-label="던전앤라이프"
-        render={<div className="max-md:grid! max-md:grid-cols-4" />}
-      >
+      <Tabs.List ref={tabList} aria-label="던전앤라이프">
         {TAB_LABELS.map((label, index) => (
           <Tabs.Tab
             key={label}
             value={index}
             render={
-              <button
-                ref={index === CROPS_TAB ? cropsTab : undefined}
-                className="scroll-mt-(--site-sticky-top) max-md:justify-center max-md:px-1! max-md:text-xs!"
-              />
+              index === CROPS_TAB ? (
+                <button ref={cropsTab} className="scroll-mt-(--site-sticky-top)" />
+              ) : undefined
             }
           >
             {label}

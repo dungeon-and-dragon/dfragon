@@ -110,21 +110,27 @@ it('의뢰 손님 순이익을 계산해 1P당 높은 순으로 표시하고 작
   expect(detail().querySelector('h2')?.textContent).toBe('달콩')
 })
 
-it('모바일 의뢰 손님 교환 표에서 1P당 순이익이 같으면 재배 시간이 짧은 작물이 먼저 나온다', async () => {
+it('모바일 작물 표는 1P당 순이익이 높은 순으로 표시하고 동률은 재배 시간으로 정렬한다', async () => {
   const [moonBean, starBean] = dungeonLifeFixture.crops
   const catalog = {
     ...dungeonLifeFixture,
     crops: [
-      { ...moonBean, points: 3, visitor: { npc: '달 마을 손님', seals: 43 } },
-      { ...starBean, points: 4, visitor: { npc: '별 마을 손님', seals: 56 } }
+      { ...starBean, sale: 18, points: 4, visitor: { npc: '별 마을 손님', seals: 56 } },
+      { ...moonBean, sale: 16, points: 3, visitor: { npc: '달 마을 손님', seals: 43 } }
     ]
   }
   await mount(true, catalog)
   await click('작물 효율')
 
   expect(cropRows(VISITOR_TABLE)).toEqual([
-    ['별콩별 마을 손님', '56씰+42씰', '52씰13씰'],
-    ['달콩달 마을 손님', '43씰+29씰', '39씰13씰']
+    ['별콩별 마을 손님', '56씰+38씰', '52씰13씰'],
+    ['달콩달 마을 손님', '43씰+27씰', '39씰13씰']
+  ])
+  expect(container.querySelector('[role="combobox"]')).toBeNull()
+  expect(cropTable()?.querySelector('th[aria-sort="descending"]')?.textContent).toBe('1P당 순이익')
+  expect(cropRows()).toEqual([
+    ['달콩', '4씰12씰', '8분 20초3P', '16씰12씰', '4씰'],
+    ['별콩', '4씰12씰', '5분4P', '18씰14씰', '3.5씰']
   ])
 })
 
