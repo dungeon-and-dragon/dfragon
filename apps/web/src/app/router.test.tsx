@@ -974,51 +974,51 @@ function adventureRequests(): string[] {
     .toSorted()
 }
 
+async function expectAdventureLogin(returnTo: string): Promise<void> {
+  await waitForPath('/adventures')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main h1')?.textContent).toBe('로그인이 필요합니다.')
+  )
+  const login = container.querySelector<HTMLAnchorElement>(
+    'main a[href^="/api/auth/discord/start"]'
+  )!
+  expect(login.textContent).toBe('Discord로 로그인')
+  expect(new URL(login.href).searchParams.get('returnTo')).toBe(returnTo)
+  expect(currentMenu()).toBe('내 모험단')
+}
+
+function expectNoAdventureRequests(): void {
+  expect(adventureRequests()).toEqual([])
+  expect(
+    requested.filter((url) => url.href.startsWith(`${SITE_API_URL}/account/adventures`))
+  ).toEqual([])
+}
+
 it.each(['', '/equipment', '/timeline'])(
-  '예전 모험단 이름 주소 %s는 예시 체험으로 보내고 비공개 API를 조회하지 않는다',
+  '예전 모험단 이름 주소 %s는 비공개 API를 조회하지 않고 로그인을 안내한다',
   async (tab) => {
     const old = encodeURIComponent('동네커피')
-    window.history.replaceState(null, '', `/adventures/${old}${tab}`)
-    await act(async () => root.render(<WebApp host={host} />))
+    await openAccountPath(`/adventures/${old}${tab}`)
 
-    await waitForPath('/adventures')
-    await vi.waitFor(() =>
-      expect(container.querySelector('main h1')?.textContent).toBe('내 모험단')
-    )
-    expect(currentMenu()).toBe('내 모험단')
-    expect(adventureRequests()).toEqual([])
-    expect(requestedPaths('/account/adventures')).toEqual([])
+    await expectAdventureLogin('/adventures?adventureId=all')
+    expectNoAdventureRequests()
   }
 )
 
-it('모험단 주소는 브라우저에 저장한 이름을 조회하지 않고 예시 체험과 내부 복귀 주소를 제공한다', async () => {
+it('모험단 주소는 브라우저에 저장한 이름을 조회하지 않고 로그인 복귀 주소를 유지한다', async () => {
   localStorage.setItem(
     'dfragon:my-adventure',
     JSON.stringify({ state: { adventureName: '합성 모험단' }, version: 0 })
   )
-  window.history.replaceState(null, '', '/adventures?season=10#sample')
-  await act(async () => root.render(<WebApp host={host} />))
+  const href = '/adventures?season=10#sample'
+  await openAccountPath(href)
 
-  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('내 모험단'))
-  expect(window.location.pathname).toBe('/adventures')
-  expect(adventureRequests()).toEqual([])
+  await expectAdventureLogin(href)
   const login = container.querySelector<HTMLAnchorElement>(
     'header.site-account-bar a[href^="/api/auth/discord/start"]'
   )!
-  expect(new URL(login.href).searchParams.get('returnTo')).toBe('/adventures?season=10#sample')
-  expect(container.querySelector('main a[href^="/api/auth/discord/start"]')).toBeNull()
-
-  const button = container.querySelector<HTMLButtonElement>(
-    'main section button[aria-label="캐릭터1 숨기기"]'
-  )!
-  await act(async () => button.click())
-  expect(
-    container
-      .querySelector('main section button[aria-label="캐릭터1 공개하기"]')
-      ?.getAttribute('aria-pressed')
-  ).toBe('true')
-  expect(adventureRequests()).toEqual([])
-  expect(requestedPaths('/account/adventures')).toEqual([])
+  expect(new URL(login.href).searchParams.get('returnTo')).toBe(href)
+  expectNoAdventureRequests()
 })
 
 const FIRST_PROFILE = { username: 'profile1', displayName: '프로필1', avatarUrl: null }
@@ -1403,10 +1403,7 @@ it('다른 계정으로 바뀌거나 로그아웃하면 이전 모험단이 사�
   expect(listIds).toEqual(['1', '2'])
 
   await clickText('main button', '로그아웃')
-  await waitForPath('/adventures')
-  await vi.waitFor(() =>
-    expect(container.querySelector('main')?.textContent).toContain('예시 체험')
-  )
+  await expectAdventureLogin('/adventures')
   expect(container.textContent).not.toContain('새 모험단')
   expect(container.textContent).not.toContain('프로필2')
   expect(logoutRequests).toEqual([{ accountId: '2' }])
@@ -2659,19 +2656,16 @@ it('상세에서 캐릭터 검색으로 돌아오면 최근 본 캐릭터를 검
   })
 })
 
-it('예전 내 모험단 주소가 저장한 이름을 사용하지 않고 예시 체험으로 이동한다', async () => {
+it('예전 내 모험단 주소는 저장한 이름을 사용하지 않고 시즌을 유지해 로그인을 안내한다', async () => {
   localStorage.setItem(
     'dfragon:my-adventure',
     JSON.stringify({ state: { adventureName: '합성 모험단' }, version: 0 })
   )
-  window.history.replaceState(null, '', '/my?season=10')
-  await act(async () => root.render(<WebApp host={host} />))
+  await openAccountPath('/my?season=10')
 
-  await waitForPath('/adventures')
-  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('내 모험단'))
+  await expectAdventureLogin('/adventures?season=10')
   expect(window.location.search).toBe('?season=10')
-  expect(currentMenu()).toBe('내 모험단')
-  expect(adventureRequests()).toEqual([])
+  expectNoAdventureRequests()
 })
 
 const SET_STATS = {

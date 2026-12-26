@@ -1150,18 +1150,16 @@ it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표�
   ])
 })
 
-it('비로그인 예시에도 디레지에, 미카엘라, 아포칼립스 순으로 상태를 표시한다', async () => {
+it('로그인 전에는 내 모험단 표와 탭을 숨기고 설정 화면으로 돌아오는 로그인 링크를 제공한다', async () => {
   account = null
+  const href = '/adventures?adventureId=%2231%22&panel=settings'
+  await open(href)
 
-  await open('/adventures')
-  await shown('예시 체험')
-  const firstRow = main().querySelector<HTMLTableRowElement>('tbody tr')!
-  expect(firstRow.cells[1]?.textContent).not.toContain('카인')
-  expect(clearStatuses(firstRow)).toEqual(['완료', '완료', '완료'])
-
-  await click('main [aria-label="전체 선택"]')
-  expect(main().textContent).toContain('선택 공개')
-  expect(main().querySelector('h1')?.closest('section')?.textContent).toContain('저장되지 않음')
+  await shown('로그인이 필요합니다.')
+  const login = main().querySelector<HTMLAnchorElement>('a[href^="/api/auth/discord/start"]')!
+  expect(login.textContent).toBe('Discord로 로그인')
+  expect(new URL(login.href).searchParams.get('returnTo')).toBe(href)
+  expect(main().querySelector('table, [role="tablist"]')).toBeNull()
 })
 
 it('내 모험단 표는 캐릭터 열 고정과 명성, 점수 임시 다중 정렬을 지원하고 저장 순서를 덮어쓰지 않는다', async () => {
