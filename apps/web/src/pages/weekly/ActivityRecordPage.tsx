@@ -171,7 +171,6 @@ function ActivityRecordResult({
   characters,
   owner,
   rosterMessage,
-  tabs,
   season
 }: VerifiedAdventure & { season: number | undefined }): React.JSX.Element {
   if (owner !== undefined) {
@@ -181,18 +180,15 @@ function ActivityRecordResult({
         : null
 
     return (
-      <div className="site-panel">
-        {tabs}
-        <OwnedAdventureQueries key={`${owner.accountId}:${adventureId}`} retainInactive>
-          <OwnedAdventureAccess value={{ ...owner, adventureId, adventureName }}>
-            <OwnedActivityRecord
-              adventureName={adventureName}
-              season={season}
-              rosterStatus={rosterStatus}
-            />
-          </OwnedAdventureAccess>
-        </OwnedAdventureQueries>
-      </div>
+      <OwnedAdventureQueries key={`${owner.accountId}:${adventureId}`} retainInactive>
+        <OwnedAdventureAccess value={{ ...owner, adventureId, adventureName }}>
+          <OwnedActivityRecord
+            adventureName={adventureName}
+            season={season}
+            rosterStatus={rosterStatus}
+          />
+        </OwnedAdventureAccess>
+      </OwnedAdventureQueries>
     )
   }
 
@@ -214,7 +210,7 @@ export function ActivityRecordPage(): React.JSX.Element {
   const { season } = useSearch({ strict: false, select: parseWeeklySearch })
 
   return (
-    <VerifiedAdventureGate tabsInContent>
+    <VerifiedAdventureGate>
       {(adventure) => <ActivityRecordResult {...adventure} season={season} />}
     </VerifiedAdventureGate>
   )

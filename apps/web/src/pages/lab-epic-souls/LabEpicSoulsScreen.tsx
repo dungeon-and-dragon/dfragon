@@ -9,7 +9,6 @@ const SKELETON_ROWS = 3
 export function LabEpicSoulsScreen({
   adventureId,
   characters,
-  tabs,
   preserveRosterOrder,
   rosterMessage
 }: VerifiedAdventure): React.JSX.Element {
@@ -25,24 +24,17 @@ export function LabEpicSoulsScreen({
     </>
   )
 
-  const header = (tabs || characters) && (
+  const header = characters && (
     <header className="flex min-h-row items-center justify-end gap-3 pr-4 shadow-[inset_0_-1px_0_var(--color-line)]">
-      {tabs && <div className="min-w-0 flex-1">{tabs}</div>}
-      {characters ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="primary"
-          disabled={refreshDisabled}
-          onClick={refreshResults}
-        >
-          {refreshLabel}
-        </Button>
-      ) : (
-        <span aria-hidden="true" className="invisible btn btn-sm">
-          {refreshLabel}
-        </span>
-      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="primary"
+        disabled={refreshDisabled}
+        onClick={refreshResults}
+      >
+        {refreshLabel}
+      </Button>
     </header>
   )
 

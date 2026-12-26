@@ -22,10 +22,13 @@ function readSavedName(): string {
   }
 }
 
-function usePublicAdventureName(urlName: string | null | undefined): string {
+function usePublicAdventureName(
+  urlName: string | null | undefined,
+  rememberInBrowser: boolean
+): string {
   const hydrated = useHydrated()
   useEffect(() => {
-    if (urlName == null) {
+    if (!rememberInBrowser || urlName == null) {
       return
     }
 
@@ -38,19 +41,19 @@ function usePublicAdventureName(urlName: string | null | undefined): string {
     } catch {
       // 브라우저가 저장을 막아도 주소에 있는 이름으로 검색한다.
     }
-  }, [urlName])
+  }, [rememberInBrowser, urlName])
 
   return useMemo(() => {
     if (urlName != null) {
       return urlName
     }
 
-    if (!hydrated || urlName === null) {
+    if (!rememberInBrowser || !hydrated || urlName === null) {
       return ''
     }
 
     return readSavedName()
-  }, [hydrated, urlName])
+  }, [hydrated, rememberInBrowser, urlName])
 }
 
 async function readPublicRoster(adventureName: string, signal: AbortSignal) {
@@ -75,14 +78,16 @@ async function readPublicRoster(adventureName: string, signal: AbortSignal) {
 export function PublicAdventureSearch({
   adventureName: urlName,
   raiseSearch,
+  rememberInBrowser = true,
   children
 }: {
   adventureName: string | null | undefined
   raiseSearch: boolean | undefined
+  rememberInBrowser?: boolean
   children: (adventure: VerifiedAdventure) => ReactNode
 }): React.JSX.Element {
   const navigate = useNavigate()
-  const adventureName = usePublicAdventureName(urlName)
+  const adventureName = usePublicAdventureName(urlName, rememberInBrowser)
   const valid = isSearchableAdventureName(adventureName)
   const roster = useQuery({
     queryKey: ['lab', 'public-adventure', adventureName],

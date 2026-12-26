@@ -1135,6 +1135,176 @@ it('비로그인 활동 기록의 빈 모험단 검색창은 본문 중앙에 �
 })
 
 const labAdventures = ['/lab/epic-souls', '/lab/auction-orbs']
+const searchableLabAdventures = [...labAdventures, '/lab/activity']
+const labAdventureTabs = 'main [aria-label="모험단 선택"] [role="tab"]'
+
+function labAdventureTabLabels(): (string | null)[] {
+  return [...container.querySelectorAll(labAdventureTabs)].map((tab) => tab.textContent)
+}
+
+it.each(searchableLabAdventures)(
+  '%s에서 로그인한 채 공개 검색과 내 모험단을 오가면 검색 이름과 활동 시즌을 유지한다',
+  async (path) => {
+    const activity = path === '/lab/activity'
+    const auction = path === '/lab/auction-orbs'
+    const ownedPath = activity
+      ? '/account/adventures/31/activity'
+      : '/account/adventures/31/characters'
+    const publicPath = activity
+      ? '/public/adventures/32/activity'
+      : '/public/adventures/32/characters'
+    const season = activity ? '10' : null
+    server.use(
+      adventureHandlers.member,
+      adventureHandlers.single,
+      ...publicActivityRecordHandlers,
+      ...auctionHandlers,
+      ...ownedActivityRecordHandlers,
+      epicSoulsHandlers.recoveries
+    )
+
+    await openAccountPath(activity ? path + '?season=10' : path)
+    await vi.waitFor(() => {
+      expect(labAdventureTabLabels()).toEqual(['모험단1', '검색'])
+      expect(
+        container.querySelector(`${labAdventureTabs}[aria-selected="true"]`)?.textContent
+      ).toBe('모험단1')
+      expect(requestedPaths(ownedPath)).not.toHaveLength(0)
+      if (activity) {
+        expect(container.querySelector('main h1')?.textContent).toBe('모험단1')
+        expect(container.querySelector('main [aria-label="시즌 합계"]')).not.toBeNull()
+      }
+    })
+    expect(mainSearchBox()).toBeNull()
+
+    const requestCountBeforeSearch = requested.length
+    await clickText(labAdventureTabs, '검색')
+    await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+    await searchName(' 모험단2 ')
+
+    if (auction) {
+      await waitForAuctionPreview()
+      await selectAuctionOrb('diregie', '제6사도 디레지에 보주')
+    }
+
+    await vi.waitFor(() => {
+      expect(requestedPaths(publicPath)).not.toHaveLength(0)
+      if (activity) {
+        expect(container.querySelector('main h1')?.textContent).toBe('모험단2')
+        expect(container.querySelector('main [aria-label="시즌 합계"]')).not.toBeNull()
+        expect(container.querySelector('main [aria-label="활동 기록 탭"]')).toBeNull()
+      } else {
+        expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터8')
+        expect(container.querySelector('main tbody')?.textContent).not.toContain('캐릭터1')
+      }
+    })
+    const publicSearch = new URLSearchParams(window.location.search)
+    expect(publicSearch.get('view')).toBe('search')
+    expect(publicSearch.get('adventureName')).toBe('모험단2')
+    expect(publicSearch.get('season')).toBe(season)
+    expect(
+      requested
+        .slice(requestCountBeforeSearch)
+        .filter(({ pathname }) => pathname.includes('/account/adventures/'))
+    ).toEqual([])
+
+    await clickText(labAdventureTabs, '모험단1')
+    await vi.waitFor(() => {
+      const ownedSearch = new URLSearchParams(window.location.search)
+      expect(ownedSearch.has('view')).toBe(false)
+      expect(ownedSearch.has('adventureName')).toBe(false)
+      expect(ownedSearch.get('season')).toBe(season)
+      expect(mainSearchBox()).toBeNull()
+      expect(
+        container.querySelector(`${labAdventureTabs}[aria-selected="true"]`)?.textContent
+      ).toBe('모험단1')
+    })
+    await clickText(labAdventureTabs, '검색')
+    await vi.waitFor(() => {
+      const reopened = new URLSearchParams(window.location.search)
+      expect(reopened.get('view')).toBe('search')
+      expect(reopened.get('season')).toBe(season)
+      expect(mainSearchBox()?.querySelector('input')?.value).toBe('모험단2')
+      if (activity) {
+        expect(container.querySelector('main h1')?.textContent).toBe('모험단2')
+      }
+    })
+  }
+)
+
+it('마부 현황에서 같은 모험단을 공개 검색하면 소유자의 새로고침 실패 수를 표시하지 않는다', async () => {
+  server.use(
+    adventureHandlers.member,
+    adventureHandlers.single,
+    ...auctionHandlers,
+    ...publicAdventureHandlers
+  )
+  await openAccountPath('/lab/auction-orbs')
+  await waitForAuctionPreview()
+  await selectAuctionOrb('diregie', '제6사도 디레지에 보주')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+  )
+  server.use(http.post(compareUrl, failure))
+  await clickText('main button', '새로고침')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main')?.textContent).toContain('새로고침 실패')
+  )
+  await clickText(labAdventureTabs, '검색')
+  await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+  await searchName('모험단1')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+  )
+  expect(container.querySelector('main')?.textContent).not.toContain('새로고침 실패')
+})
+
+it('로그인한 검색 탭에서 첫 결과를 보고 뒤로 가면 검색 전의 빈 입력창으로 돌아간다', async () => {
+  server.use(adventureHandlers.member, adventureHandlers.single, ...publicActivityRecordHandlers)
+  const savedName = 'dfragon:lab:public-adventure-name'
+  localStorage.setItem(savedName, '모험단1')
+  await openAccountPath('/lab/activity?view=search')
+  await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe(''))
+  await searchName('모험단2')
+  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('모험단2'))
+
+  expect(localStorage.getItem(savedName)).toBe('모험단1')
+  await act(async () => window.history.back())
+  await vi.waitFor(() => {
+    expect(window.location.search).toBe('?view=search')
+    expect(mainSearchBox().querySelector('input')?.value).toBe('')
+    expect(container.querySelector('main h1')).toBeNull()
+  })
+})
+
+it('활동 기록 공개 검색 주소를 로그인 상태로 열고 계정을 바꿔도 소유자 데이터를 조회하지 않는다', async () => {
+  server.use(adventureHandlers.member, adventureHandlers.single, ...publicActivityRecordHandlers)
+  await openAccountPath('/lab/activity?view=search&adventureName=모험단1&season=10')
+  await vi.waitFor(() => {
+    expect(labAdventureTabLabels()).toEqual(['모험단1', '검색'])
+    expect(container.querySelector(`${labAdventureTabs}[aria-selected="true"]`)?.textContent).toBe(
+      '검색'
+    )
+    expect(container.querySelector('main [aria-label="시즌 합계"]')).not.toBeNull()
+  })
+
+  server.use(
+    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: SECOND_ACCOUNT })),
+    adventureHandlers.secondOnly
+  )
+  await returnToTab(true)
+  await vi.waitFor(() => {
+    expect(labAdventureTabLabels()).toEqual(['모험단2', '검색'])
+    expect(container.querySelector('main h1')?.textContent).toBe('모험단1')
+    expect(container.querySelector('main [aria-label="시즌 합계"]')).not.toBeNull()
+  })
+  expect(mainSearchBox().querySelector('input')?.value).toBe('모험단1')
+  expect(container.querySelector('main [aria-label="활동 기록 탭"]')).toBeNull()
+  expect(
+    requestedPaths('/public/adventures/31/activity').map((url) => url.searchParams.get('season'))
+  ).toContain('10')
+  expect(requested.filter(({ pathname }) => pathname.includes('/account/adventures/'))).toEqual([])
+})
 
 it.each([
   ['/lab/epic-souls', '/lab/auction-orbs'],
@@ -1402,27 +1572,32 @@ it.each(labAdventures)(
   }
 )
 
-it.each(labAdventures)('%s는 연동하지 않은 계정에 모험단 인증 링크만 제공한다', async (path) => {
-  server.use(adventureHandlers.member, adventureHandlers.unlinked)
-  window.history.replaceState(null, '', path)
-  await act(async () => root.render(<WebApp host={host} />))
+it.each(searchableLabAdventures)(
+  '%s는 미연동 계정에 모험단 인증과 공개 검색을 제공한다',
+  async (path) => {
+    server.use(adventureHandlers.member, adventureHandlers.unlinked)
+    window.history.replaceState(null, '', path)
+    await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('main')?.textContent).toContain('모험단 인증이 필요합니다.')
-  )
-  const link = container.querySelector<HTMLAnchorElement>(
-    'main a[href="/account/adventure-verification"]'
-  )!
-  expect(link.textContent).toBe('모험단 인증')
-  expect(container.querySelector('main input, main table')).toBeNull()
-  expect(requestedPaths('/lab/auction-orbs')).toEqual([])
-  expect(adventureRequests()).toEqual([])
-  await act(async () => link.click())
-  await waitForPath('/account/adventure-verification')
-})
+    await vi.waitFor(() =>
+      expect(container.querySelector('main')?.textContent).toContain('모험단 인증이 필요합니다.')
+    )
+    const verificationLink = 'main a[href="/account/adventure-verification"]'
+    expect(container.querySelector(verificationLink)?.textContent).toBe('모험단 인증')
+    expect(container.querySelector('main input, main table')).toBeNull()
+    expect(requestedPaths('/lab/auction-orbs')).toEqual([])
+    expect(adventureRequests()).toEqual([])
+    expect(labAdventureTabLabels()).toEqual(['내 모험단', '검색'])
+    await clickText(labAdventureTabs, '검색')
+    await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+    await clickText(labAdventureTabs, '내 모험단')
+    await clickText(verificationLink, '모험단 인증')
+    await waitForPath('/account/adventure-verification')
+  }
+)
 
-it.each(labAdventures)(
-  '%s는 재인증 대상만 있으면 캐릭터 조회 없이 재인증으로 안내한다',
+it.each(searchableLabAdventures)(
+  '%s는 재인증 대상만 있으면 캐릭터 조회 없이 재인증과 공개 검색을 제공한다',
   async (path) => {
     const characters = vi.fn(failure)
     server.use(
@@ -1433,17 +1608,17 @@ it.each(labAdventures)(
     window.history.replaceState(null, '', path)
     await act(async () => root.render(<WebApp host={host} />))
 
-    const link = await vi.waitFor(() => {
-      const target = container.querySelector<HTMLAnchorElement>(
-        'main a[href^="/account/adventure-verification"]'
-      )
-      expect(target?.textContent).toBe('재인증')
-
-      return target!
-    })
+    const verificationLink = 'main a[href^="/account/adventure-verification"]'
+    await vi.waitFor(() =>
+      expect(container.querySelector(verificationLink)?.textContent).toBe('재인증')
+    )
     expect(characters).not.toHaveBeenCalled()
     expect(requestedPaths('/lab/auction-orbs')).toEqual([])
-    await act(async () => link.click())
+    expect(labAdventureTabLabels()).toEqual(['내 모험단', '검색'])
+    await clickText(labAdventureTabs, '검색')
+    await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+    await clickText(labAdventureTabs, '내 모험단')
+    await clickText(verificationLink, '재인증')
     await vi.waitFor(() =>
       expect(container.querySelector('main form strong')?.textContent).toBe('모험단3')
     )
@@ -1593,7 +1768,7 @@ it.each([
     )
     await clickText('main [role="tab"]', '모험단2')
     await vi.waitFor(() => {
-      expect(container.querySelector('main [role="tablist"]')).toBeNull()
+      expect(labAdventureTabLabels()).toEqual(['모험단1', '검색'])
       expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
     })
     expect(requestedPaths('/account/adventures/32/characters')).toHaveLength(1)
@@ -1614,7 +1789,7 @@ it('마부 현황은 탭에 돌아오면 바뀐 연동 목록을 재확인하고
     expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터8')
   )
   expect(requestedPaths('/account/adventures/31/characters')).toHaveLength(1)
-  expect(container.querySelector('main [aria-label="모험단 선택"]')).toBeNull()
+  expect(labAdventureTabLabels()).toEqual(['모험단2', '검색'])
   expect(
     [...container.querySelectorAll('main tbody a')].map((link) => link.textContent)
   ).not.toContain('캐릭터1')
