@@ -10,6 +10,7 @@ import {
   mixture,
   potion,
   prices,
+  quote,
   recipeKeys,
   scroll
 } from '#entities/profession/api/professions.fixture'
@@ -24,6 +25,9 @@ import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { ProfessionsPage } from './ProfessionsPage'
 
+const invalidGoldUnit = /골드\s*골드|\d\s+골드/
+const favoritesKey = 'dfragon:professions:favorites:v1'
+
 let container: HTMLDivElement
 let root: Root
 beforeEach(() => {
@@ -35,6 +39,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  localStorage.removeItem(favoritesKey)
 })
 
 async function render() {
@@ -53,8 +58,8 @@ function waitFor(text: string) {
   return vi.waitFor(() => expect(container.textContent).toContain(text))
 }
 
-async function click(name: string) {
-  const target = [...container.querySelectorAll<HTMLElement>('button,[role="tab"],label')].find(
+async function click(name: string, scope: ParentNode = container) {
+  const target = [...scope.querySelectorAll<HTMLElement>('button,[role="tab"],label')].find(
     (element) => element.getAttribute('aria-label') === name || element.textContent === name
   )
 
@@ -63,6 +68,23 @@ async function click(name: string) {
   }
 
   await act(async () => target.click())
+}
+
+function levelButton(level: number) {
+  const button = [...container.querySelectorAll('h2 button')].find(
+    (button) => button.querySelector('span')?.textContent === 'Lv. ' + level
+  )
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error('Lv. ' + level)
+  }
+
+  return button
+}
+
+async function toggleLevel(level: number) {
+  await waitFor('Lv. ' + level)
+  await act(async () => levelButton(level).click())
 }
 
 async function fill(name: string, value: string) {
@@ -86,6 +108,163 @@ function metric(label: string) {
   return term?.nextElementSibling?.textContent
 }
 
+it('공개 제작법이 있는 레벨만 오름차순으로 접어 두고 개별적으로 펼치고 닫는다', async () => {
+  await render()
+  await waitFor('Lv. 3')
+  const buttons = container.querySelectorAll('h2 button')
+  expect([...buttons]).toEqual([levelButton(1), levelButton(3)])
+  for (const button of buttons) {
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(button.textContent).toContain('1개')
+  }
+  expect(container.querySelector('table')).toBeNull()
+  expect(container.textContent).not.toContain('즐겨찾기')
+  expect(container.querySelector('section[aria-label="즐겨찾기"]')).toBeNull()
+  await toggleLevel(1)
+  expect(levelButton(1).getAttribute('aria-expanded')).toBe('true')
+  expect(container.textContent).toContain('푸른 결정 변환')
+  expect(container.textContent).not.toContain('달빛 물약')
+  await toggleLevel(1)
+  expect(container.querySelector('table')).toBeNull()
+})
+
+it('즐겨찾기를 목록 위에 표시하고 다시 마운트해도 복원하며 마지막 항목을 해제하면 영역을 없앤다', async () => {
+  await render()
+  await toggleLevel(3)
+  await click('달빛 물약 즐겨찾기 추가')
+  expect(localStorage.getItem(favoritesKey)).toBe('["potion"]')
+  const first = container.querySelector('section[aria-label="즐겨찾기"]')
+  expect(first?.textContent).toContain('달빛 물약')
+  expect(first?.textContent).toContain('연금술사')
+  expect(container.querySelector('h2')?.textContent).toBe('즐겨찾기')
+  expect(
+    container.querySelectorAll('button[aria-label="달빛 물약 즐겨찾기 해제"][aria-pressed="true"]')
+  ).toHaveLength(2)
+
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await render()
+  await waitFor('달빛 물약')
+  expect(levelButton(3).getAttribute('aria-expanded')).toBe('false')
+  await click('달빛 물약 즐겨찾기 해제')
+  expect(container.querySelector('section[aria-label="즐겨찾기"]')).toBeNull()
+  expect(localStorage.getItem(favoritesKey)).toBe('[]')
+})
+
+it('즐겨찾기에서 해제하면 다른 즐겨찾기 버튼으로, 마지막이면 검색창으로 포커스를 옮긴다', async () => {
+  localStorage.setItem(favoritesKey, '["potion","doll"]')
+  await render()
+  await waitFor('달빛 물약')
+  const remove = '달빛 물약 즐겨찾기 해제'
+  container.querySelector<HTMLButtonElement>('button[aria-label="' + remove + '"]')?.focus()
+  await click(remove)
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('작은 인형 즐겨찾기 해제')
+  await click('작은 인형 즐겨찾기 해제')
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('이름 검색')
+})
+
+it('저장소를 읽거나 쓸 수 없어도 현재 화면에서 즐겨찾기를 추가하고 해제한다', async () => {
+  function blocked(): never {
+    throw new Error('저장소 접근 차단')
+  }
+
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+
+  try {
+    await render()
+    await toggleLevel(3)
+    await click('달빛 물약 즐겨찾기 추가')
+    const favorites = container.querySelector('section[aria-label="즐겨찾기"]')
+    expect(favorites?.textContent).toContain('달빛 물약')
+    await click('달빛 물약 즐겨찾기 해제')
+    expect(container.querySelector('section[aria-label="즐겨찾기"]')).toBeNull()
+  } finally {
+    read.mockRestore()
+    write.mockRestore()
+  }
+})
+
+it('다른 직업의 공개 즐겨찾기도 시세를 조회하고 숨긴 제작법은 제외한다', async () => {
+  localStorage.setItem(favoritesKey, JSON.stringify(['doll', 'mix', 'potion']))
+  await render()
+  await waitFor('최저가 90골드')
+  const favorites = container.querySelector('section[aria-label="즐겨찾기"]')
+  expect(favorites?.textContent).toContain('작은 인형')
+  expect(favorites?.textContent).toContain('인형사')
+  expect(favorites?.textContent).toContain('달빛 물약')
+  expect(favorites?.textContent).not.toContain('달빛 가루')
+  await click('마법부여가')
+  expect(container.textContent).toContain('최저가 90골드')
+  expect(container.textContent).toContain('달빛 물약')
+})
+
+it('즐겨찾기와 레벨 표가 장비, 교환, 수동 단가와 보유 수량을 공유하고 선택한 상세만 펼친다', async () => {
+  localStorage.setItem(favoritesKey, '["crystal"]')
+  await render()
+  await waitFor('원가 100골드')
+  await toggleLevel(1)
+  await click('푸른 결정 변환')
+  expect(container.querySelectorAll('[aria-label="푸른 결정 변환 상세"]')).toHaveLength(1)
+  expect(container.querySelector('section[aria-label="즐겨찾기"] dt')?.textContent).toBe(
+    '총 제작 원가'
+  )
+  await click('아벨로 교환')
+  expect(metric('총 제작 원가')).toBe('40골드')
+  await click('전용 장비')
+  expect(metric('개당 기대 원가')).toBe('38골드')
+  await fill('달빛 꽃잎 수동 단가', '60')
+  await fill('달빛 꽃잎 보유 수량', '1')
+  const table = container.querySelector('table[aria-label="Lv. 1 제작법"]')
+  if (!table) {
+    throw new Error('Lv. 1 제작법')
+  }
+  expect(table.textContent).toContain('원가 114골드')
+  await click('푸른 결정 변환', table)
+  expect(metric('추가 지출')).toBe('60골드')
+  expect(container.querySelector('section[aria-label="즐겨찾기"] dt')).toBeNull()
+  await fill('푸른 결정 수동 단가', '0')
+  expect(metric('순판매가 (수수료 3%)')).toBe('0골드')
+  expect(metric('순수익')).toBe('-120골드')
+})
+
+it.each(['{', '{}', '[null]', '["mix"]'])(
+  '저장값 %s에 표시할 즐겨찾기가 없으면 영역을 만들지 않는다',
+  async (value) => {
+    localStorage.setItem(favoritesKey, value)
+    await render()
+    await waitFor('Lv. 3')
+    expect(container.querySelector('section[aria-label="즐겨찾기"]')).toBeNull()
+  }
+)
+
+it('표, 모바일 요약과 상세의 금액에 골드 단위를 한 번만 붙인다', async () => {
+  const potionPrice = quote(861)
+  server.use(
+    http.post(pricesUrl, () => HttpResponse.json({ prices: { ...prices, potion: potionPrice } }))
+  )
+  await render()
+  await toggleLevel(3)
+  await waitFor('최저가 861골드')
+  const row = container.querySelector<HTMLTableRowElement>('tbody tr')
+  expect(row?.cells[2].textContent).toBe('305골드')
+  expect(row?.cells[3].textContent).toBe('861골드')
+  expect(row?.cells[4].textContent).toContain('530골드')
+  await click('달빛 물약')
+  expect(metric('순수익')).toBe('530골드')
+  expect(container.textContent).not.toMatch(invalidGoldUnit)
+})
+
+it('매물이 없어 절감액을 계산할 수 없을 때 추천과 모바일 칩을 비워 둔다', async () => {
+  await render()
+  await toggleLevel(1)
+  await waitFor('최저가 -')
+  const row = container.querySelector('tbody tr')
+  expect(row?.textContent).not.toContain('시세 미확인')
+  expect(row?.lastElementChild?.textContent).toBe('')
+  expect(row?.querySelector('td:nth-last-child(2) div')).toBeNull()
+})
+
 it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가능 항목만 한 번씩 요청한다', async () => {
   const requests: string[][] = []
   server.use(
@@ -99,21 +278,26 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
     })
   )
   await render()
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
   expect(requests).toEqual([['crystal', 'cube', 'flower', 'mixture', 'potion']])
   expect(container.querySelector('a')?.getAttribute('href')).toBe('/blog/professions-leveling')
   expect(container.textContent).not.toContain('달빛 가루')
   await click('달빛 물약')
   expect(container.textContent).toContain('달빛 가루')
-  expect(metric('총 제작 원가')).toBe('305 골드')
+  expect(metric('총 제작 원가')).toBe('305골드')
+  expect(container.textContent).toContain('NPC 5골드')
+  expect(container.textContent).not.toMatch(invalidGoldUnit)
   await click('구매')
-  expect(metric('총 제작 원가')).toBe('455 골드')
+  expect(metric('총 제작 원가')).toBe('455골드')
   await click('인형사')
   await waitFor('일부 시세 조회 실패')
   await click('마법부여가')
-  await waitFor('950')
+  await toggleLevel(1)
+  await waitFor('950골드')
   await click('연금술사')
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
   expect(requests.slice(1)).toEqual([['doll', 'thread'], ['dust']])
 })
 
@@ -124,7 +308,7 @@ it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기
     )
   )
   await render()
-  await waitFor('달빛 물약')
+  await waitFor('Lv. 3')
   await click('인형사')
   await click('일반 제작')
   await fill('이름 검색', '인형')
@@ -140,9 +324,9 @@ it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기
   ).toBe('전체')
   expect(container.querySelector('section[aria-label="달빛 가루 상세"]')).not.toBeNull()
   expect(document.activeElement?.getAttribute('aria-label')).toBe('달빛 가루')
-  expect(container.querySelector('button[aria-expanded="true"]')?.getAttribute('aria-label')).toBe(
-    '달빛 가루'
-  )
+  expect(levelButton(1).getAttribute('aria-expanded')).toBe('true')
+  expect(levelButton(3).getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement?.getAttribute('aria-expanded')).toBe('true')
 
   await click('인형사')
   await click('연금술사')
@@ -150,6 +334,7 @@ it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기
 })
 
 it('같은 재료의 변환과 일반 제작이 모두 공개되면 일반 제작 행으로 스크롤한다', async () => {
+  localStorage.setItem(favoritesKey, '["mix"]')
   const conversion = { ...crystal, name: '달빛 가루 변환', output: mixture.output }
   const bundle = { ...catalog, recipes: [conversion, mixture, potion] }
   server.use(
@@ -159,9 +344,12 @@ it('같은 재료의 변환과 일반 제작이 모두 공개되면 일반 제�
     )
   )
   await render()
-  await waitFor('달빛 물약')
+  await toggleLevel(1)
+  await toggleLevel(3)
   await click('달빛 물약')
-  const row = container.querySelector('button[aria-label="달빛 가루"]')?.closest('tr')
+  const row = container
+    .querySelector('table[aria-label="Lv. 1 제작법"] button[aria-label="달빛 가루"]')
+    ?.closest('tr')
   if (!row) {
     throw new Error('달빛 가루')
   }
@@ -170,6 +358,8 @@ it('같은 재료의 변환과 일반 제작이 모두 공개되면 일반 제�
   row.scrollIntoView = scroll
   await click('달빛 가루 (연금술사 제작법으로 이동)')
   expect(row.getAttribute('aria-selected')).toBe('true')
+  expect(row.contains(document.activeElement)).toBe(true)
+  expect(container.querySelectorAll('[aria-label="달빛 가루 상세"]')).toHaveLength(1)
   expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
 })
 
@@ -178,7 +368,8 @@ it('같은 직업의 하위 재료를 누르면 필터에 가려진 변환 제�
   const bundle = { ...catalog, recipes: [potion, intermediate, crystal] }
   server.use(http.get(catalogUrl, () => HttpResponse.json(bundle)))
   await render()
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
   await click('일반 제작')
   await fill('이름 검색', '물약')
   await click('달빛 물약')
@@ -190,7 +381,8 @@ it('같은 직업의 하위 재료를 누르면 필터에 가려진 변환 제�
 
 it('제작법이 숨겨진 재료와 제작법이 없는 재료는 이름만 표시한다', async () => {
   await render()
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
   await click('달빛 물약')
   const names = [...container.querySelectorAll('li strong')].map((element) => element.textContent)
   expect(names).toContain('달빛 가루')
@@ -198,36 +390,64 @@ it('제작법이 숨겨진 재료와 제작법이 없는 재료는 이름만 표
   expect(container.querySelector('li button[aria-label*="제작법으로 이동"]')).toBeNull()
 })
 
-it('검색, 카테고리와 순수익 정렬을 적용한다', async () => {
+it('순수익순으로 바꿔도 레벨 순서를 유지하고 각 레벨 안에서 정렬한다', async () => {
+  const recipes = [potion, crystal, mixture]
+  server.use(
+    http.get(catalogUrl, () => HttpResponse.json({ ...catalog, recipes })),
+    http.get(visibleUrl, () =>
+      HttpResponse.json({ recipeKeys: [...recipeKeys, mixture.recipeKey] })
+    )
+  )
   await render()
-  await waitFor('최저가 501')
-  expect(container.querySelector('tbody tr')?.textContent).toContain('푸른 결정')
+  await toggleLevel(1)
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
+  const names = () =>
+    Array.from(container.querySelectorAll('tbody button[aria-expanded]'), (button) =>
+      button.getAttribute('aria-label')
+    )
+  expect(names()).toEqual(['푸른 결정 변환', '달빛 가루', '달빛 물약'])
   await click('순수익순')
-  expect(container.querySelector('tbody tr')?.textContent).toContain('달빛 물약')
+  expect(names()).toEqual(['달빛 가루', '푸른 결정 변환', '달빛 물약'])
+  await click('레벨순')
+  expect(names()).toEqual(['푸른 결정 변환', '달빛 가루', '달빛 물약'])
+})
+
+it('검색과 카테고리로 거른 결과가 있는 레벨만 자동으로 펼친다', async () => {
+  await render()
+  await waitFor('Lv. 3')
+  await fill('이름 검색', '   ')
+  expect(container.querySelector('table')).toBeNull()
   await click('변환')
-  expect(container.textContent).not.toContain('달빛 물약')
-  await fill('이름 검색', '물약')
+  expect(container.textContent).not.toContain('Lv. 3')
+  await fill('이름 검색', ' 물약 ')
   expect(container.textContent).toContain('검색 결과가 없습니다.')
   await click('전체')
+  expect(levelButton(3).getAttribute('aria-expanded')).toBe('true')
+  expect(container.textContent).not.toContain('Lv. 1')
   expect(container.textContent).toContain('달빛 물약')
   expect(container.textContent).not.toContain('푸른 결정')
 })
 
 it('한도 초과분, 보유 수량과 수동 단가를 반영하고 단가를 지우면 교환가로 돌아간다', async () => {
   await render()
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
+  await toggleLevel(1)
   await click('푸른 결정 변환')
   await click('아벨로 교환')
   await fill('제작 횟수', '60')
   expect(container.textContent).toContain('일일 한도 초과 20개')
-  expect(metric('총 제작 원가')).toBe('3,000 골드')
+  expect(metric('총 제작 원가')).toBe('3,000골드')
+  expect(container.textContent).toContain('교환 100개 × 20골드')
+  expect(container.textContent).not.toMatch(invalidGoldUnit)
   await fill('달빛 꽃잎 보유 수량', '30')
-  expect(metric('추가 지출')).toBe('1,800 골드')
+  expect(metric('추가 지출')).toBe('1,800골드')
   await fill('달빛 꽃잎 수동 단가', '80')
-  expect(metric('추가 지출')).toBe('7,200 골드')
-  expect(metric('총 제작 원가')).toBe('9,600 골드')
+  expect(metric('추가 지출')).toBe('7,200골드')
+  expect(metric('총 제작 원가')).toBe('9,600골드')
   await fill('달빛 꽃잎 수동 단가', '')
-  expect(metric('총 제작 원가')).toBe('3,000 골드')
+  expect(metric('총 제작 원가')).toBe('3,000골드')
   expect(container.querySelector('time')?.dateTime).toBe('2026-01-01T03:00:00Z')
 })
 
@@ -247,10 +467,11 @@ it('마법부여가의 전체 목록에서 여섯 등급 주문서를 별도 필
   await render()
   await waitFor('등록된 제작법이 없습니다.')
   await click('마법부여가')
+  await toggleLevel(1)
 
   const filters = container.querySelectorAll('[aria-label="카테고리"] button')
   expect(Array.from(filters, (filter) => filter.textContent)).toEqual(['전체', '일반 제작', '변환'])
-  const rows = container.querySelectorAll('tbody th button')
+  const rows = container.querySelectorAll('tbody th button[aria-expanded]')
   const names = Array.from(rows, (row) => row.getAttribute('aria-label'))
   expect(names).toHaveLength(6)
   const expected = recipes.map((recipe) => recipe.name)
@@ -259,18 +480,20 @@ it('마법부여가의 전체 목록에서 여섯 등급 주문서를 별도 필
 
 it('마법부여가 전용 장비는 기본 재료만 줄이며 카드와 보주 단가를 반영한다', async () => {
   await render()
-  await waitFor('달빛 물약')
+  await waitFor('Lv. 3')
   await click('마법부여가')
-  await waitFor('950')
+  await toggleLevel(1)
+  await waitFor('950골드')
+  expect(container.querySelector<HTMLTableRowElement>('tbody tr')?.cells[3].textContent).toBe('-')
   await click('레어 주문서')
-  expect(metric('직접 부여')).toBe('750 골드')
+  expect(metric('직접 부여')).toBe('750골드')
   await click('전용 장비')
-  expect(metric('직접 부여')).toBe('700 골드')
-  expect(metric('보주 추가 재료')).toBe('200 골드')
+  expect(metric('직접 부여')).toBe('700골드')
+  expect(metric('보주 추가 재료')).toBe('200골드')
   await fill('몬스터 카드 단가', '100')
   await fill('보주 판매가', '1500')
-  expect(metric('보주 제작')).toBe('1,000 골드')
-  expect(metric('순수익')).toBe('455 골드')
+  expect(metric('보주 제작')).toBe('1,000골드')
+  expect(metric('순수익')).toBe('455골드')
   await click('레어 주문서')
   expect(container.querySelector('tbody tr')?.textContent).toContain('455')
 })
@@ -301,7 +524,9 @@ it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 �
   await render()
   await waitFor('시세 조회 실패')
   await click('다시 조회')
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
+  await toggleLevel(1)
   expect(container.textContent).not.toContain('시세 조회 실패')
   expect(container.querySelector('button[aria-label="푸른 결정 변환"]')?.textContent).toContain(
     '최저가 -'
@@ -316,21 +541,25 @@ it('거래할 수 없는 완제품의 최저가에는 하이픈을 표시한다'
   const items = { ...catalog.items, crystal: { ...catalog.items.crystal, tradeable: false } }
   server.use(http.get(catalogUrl, () => HttpResponse.json({ ...catalog, items })))
   await render()
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
+  await toggleLevel(1)
   const row = container.querySelector('button[aria-label="푸른 결정 변환"]')?.closest('tr')
   expect(row?.cells[3]?.textContent).toBe('-')
 })
 
 it('목표 수량에 전용 장비의 기대 생산량을 적용한다', async () => {
   await render()
-  await waitFor('최저가 501')
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
+  await toggleLevel(1)
   await click('푸른 결정 변환')
   await click('목표 수량')
   await fill('목표 수량', '21')
-  expect(metric('총 제작 원가')).toBe('2,100 골드')
+  expect(metric('총 제작 원가')).toBe('2,100골드')
   await click('전용 장비')
   expect(container.textContent).toContain('20회, 기대 생산량 21개')
-  expect(metric('총 제작 원가')).toBe('2,000 골드')
+  expect(metric('총 제작 원가')).toBe('2,000골드')
 })
 
 it('시세가 도착하기 전에 탭을 바꿔도 같은 키를 다시 요청하지 않는다', async () => {
@@ -356,7 +585,8 @@ it('시세가 도착하기 전에 탭을 바꿔도 같은 키를 다시 요청�
   await vi.waitFor(() => expect(requests).toHaveLength(2))
   expect(requests[1]).toEqual(['dust'])
   await act(async () => pending.resolve())
-  await waitFor('950')
+  await toggleLevel(1)
+  await waitFor('950골드')
   expect(container.textContent).not.toContain('시세 조회 중')
 })
 
@@ -383,7 +613,7 @@ it('시세 API 한도를 넘는 재료는 나눠 요청하고 식별자가 없�
     })
   )
   await render()
-  await waitFor('푸른 결정 변환')
+  await toggleLevel(1)
   await vi.waitFor(() => expect(container.textContent).not.toContain('시세 조회 중'))
   const requested = requests.flat()
   expect(requests.every((batch) => batch.length <= 200)).toBe(true)
