@@ -30,7 +30,7 @@ import {
 import { RecentCharacterList } from './RecentCharacterList'
 
 const SEARCH_PATHS = {
-  detail: '/search',
+  detail: '/',
   simulator: '/simulator'
 } as const satisfies Record<CharacterPage, string>
 const MAX_CHARACTER_NAME_LENGTH = 12
@@ -126,7 +126,7 @@ export function CharacterSearchBox({
           exact: true
         })
       } else {
-        await navigate({ to: '/search', search: { adventureName: searchName } })
+        await navigate({ to: SEARCH_PATHS.detail, search: { adventureName: searchName } })
       }
 
       return

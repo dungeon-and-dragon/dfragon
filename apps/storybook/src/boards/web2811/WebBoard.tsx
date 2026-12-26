@@ -192,11 +192,11 @@ export function WebBoard({
     }
 
     if (next === 'search') {
-      await navigate({ to: '/search', search: {} })
+      await navigate({ to: '/', search: {} })
     } else if (next === 'prices') {
       await navigate({ to: '/soul-prices' })
-    } else if (path !== '/') {
-      await navigate({ to: '/' })
+    } else if (path !== '/notices') {
+      await navigate({ to: '/notices' })
     }
   }
 
@@ -219,7 +219,7 @@ export function WebBoard({
 
   const screenOutsideSearch = path === '/soul-prices' ? 'prices' : screen
   const defaultScreen = characterRoute !== undefined ? 'character' : screenOutsideSearch
-  const selectedScreen = path === '/search' ? 'search' : defaultScreen
+  const selectedScreen = path === '/' ? 'search' : defaultScreen
   const selectedRole = characterRoute === alternateCharacter ? alternateRole : role
 
   const legalPage = path === '/terms' || path === '/privacy'
@@ -275,7 +275,8 @@ export function WebBoard({
       }
       case 'search': {
         const query = parseCharacterSearchEntry(routeSearch)
-        const submitted = query.characterName !== undefined ? query : undefined
+        const submitted =
+          query.characterName !== undefined || query.adventureName !== undefined ? query : undefined
 
         return <CharacterSearchScreen query={submitted} />
       }

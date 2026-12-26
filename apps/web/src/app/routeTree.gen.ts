@@ -16,6 +16,7 @@ import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FindRouteImport } from './routes/find'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
 import { Route as MyRouteImport } from './routes/my'
+import { Route as NoticesRouteImport } from './routes/notices'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfessionsRouteImport } from './routes/professions'
 import { Route as RankingsRouteImport } from './routes/rankings'
@@ -89,6 +90,11 @@ const MultisearchRoute = MultisearchRouteImport.update({
 const MyRoute = MyRouteImport.update({
   id: '/my',
   path: '/my',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoticesRoute = NoticesRouteImport.update({
+  id: '/notices',
+  path: '/notices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -305,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
+  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
@@ -353,6 +360,7 @@ export interface FileRoutesByTo {
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
+  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
@@ -401,6 +409,7 @@ export interface FileRoutesById {
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
+  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
@@ -451,6 +460,7 @@ export interface FileRouteTypes {
     | '/find'
     | '/multisearch'
     | '/my'
+    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
@@ -499,6 +509,7 @@ export interface FileRouteTypes {
     | '/find'
     | '/multisearch'
     | '/my'
+    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
@@ -546,6 +557,7 @@ export interface FileRouteTypes {
     | '/find'
     | '/multisearch'
     | '/my'
+    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
@@ -595,6 +607,7 @@ export interface RootRouteChildren {
   FindRoute: typeof FindRoute
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
+  NoticesRoute: typeof NoticesRoute
   PrivacyRoute: typeof PrivacyRoute
   ProfessionsRoute: typeof ProfessionsRoute
   RankingsRoute: typeof RankingsRoute
@@ -681,6 +694,13 @@ declare module '@tanstack/react-router' {
       path: '/my'
       fullPath: '/my'
       preLoaderRoute: typeof MyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notices': {
+      id: '/notices'
+      path: '/notices'
+      fullPath: '/notices'
+      preLoaderRoute: typeof NoticesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -998,6 +1018,7 @@ const rootRouteChildren: RootRouteChildren = {
   FindRoute: FindRoute,
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
+  NoticesRoute: NoticesRoute,
   PrivacyRoute: PrivacyRoute,
   ProfessionsRoute: ProfessionsRoute,
   RankingsRoute: RankingsRoute,

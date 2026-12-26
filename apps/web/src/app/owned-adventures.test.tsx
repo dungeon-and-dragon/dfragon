@@ -2256,7 +2256,7 @@ it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일
     )
   )
 
-  await open('/search?adventureName=모험단1')
+  await open('/?adventureName=모험단1')
   await shown(firstCharacter.characterName)
   const dialog = main().querySelector('dialog[open]')!
   expect(dialog.textContent).toContain(firstCharacter.characterName)

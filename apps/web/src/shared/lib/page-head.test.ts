@@ -42,7 +42,7 @@ it('구조화 데이터는 schema.org context를 붙인 JSON-LD script로 내고
 it('색인하지 않는 화면은 구조화 데이터를 내지 않는다', () => {
   const structuredData = { '@type': 'WebSite', name: 'DFragon' }
 
-  const { scripts } = pageHead({ title: '검색', path: '/search', indexed: false, structuredData })
+  const { scripts } = pageHead({ title: '검색', path: '/', indexed: false, structuredData })
 
   expect(scripts).toEqual([])
 })

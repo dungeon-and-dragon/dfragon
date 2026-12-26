@@ -26,8 +26,8 @@ function renderPath(path: string): Promise<Response> {
   return handler(defaultRenderHandler)
 }
 
-it('개발 홈에 세 분류의 예시 소식과 도구, 예시 글의 링크를 그린다', async () => {
-  const response = await renderPath('/')
+it('개발 공지사항에 세 분류의 예시 소식과 도구, 예시 글의 링크를 그린다', async () => {
+  const response = await renderPath('/notices')
   const html = await response.text()
   const main = html.match(MAIN)?.[0]
 
@@ -41,7 +41,7 @@ it('개발 홈에 세 분류의 예시 소식과 도구, 예시 글의 링크를
   for (const path of [
     '/soul-prices',
     '/simulator',
-    '/search',
+    '/',
     ...SAMPLE_POSTS.map((post) => post.path)
   ]) {
     expect(main).toContain(`href="${path}"`)
