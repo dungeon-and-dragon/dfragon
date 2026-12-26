@@ -2157,7 +2157,13 @@ function verificationChallenge() {
   }
 }
 
-it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한을 적용하며 캐릭터명 입력 없이 장비 해제를 확인한다', async () => {
+it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한을 적용하며 캐릭터명 입력 없이 장비 해제를 확인한다', async ({
+  onTestFinished
+}) => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
   const issuedNames: unknown[] = []
   const confirmations: unknown[] = []
   const challenge = verificationChallenge()
@@ -2194,7 +2200,7 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
             {
               error: {
                 code: 'VERIFICATION_EQUIPMENT_MISMATCH',
-                message: '지정한 장비 부위만 해제했는지 확인해 주세요.'
+                message: '지정한 장비 부위를 해제했는지 확인해 주세요.'
               },
               challenge: {
                 ...challenge,
@@ -2263,7 +2269,7 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
   await clickText('main button', '확인')
   await vi.waitFor(() =>
     expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
-      '지정한 장비 부위만 해제했는지 확인해 주세요.'
+      '지정한 장비 부위를 해제했는지 확인해 주세요.'
     )
   )
   expect(container.querySelector('main')?.textContent).toContain('남은 확인 9 / 10회')
@@ -2271,12 +2277,11 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
     true
   )
 
-  await vi.waitFor(
-    () =>
-      expect(
-        container.querySelector<HTMLButtonElement>('main button[type="submit"]')?.disabled
-      ).toBe(false),
-    { timeout: 2500 }
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2000)
+  })
+  expect(container.querySelector<HTMLButtonElement>('main button[type="submit"]')?.disabled).toBe(
+    false
   )
   expect(confirmations).toEqual([{ accountId: '1' }])
   await clickText('main button', '확인')
