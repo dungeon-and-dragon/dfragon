@@ -190,6 +190,7 @@ export const designExamples = (
 
 export const behaviorExamples = (
   <>
+    <Select.Trigger size="lg" aria-label="검색 대상" />
     <Select.Root
       value="siroco"
       onValueChange={(value) => {
@@ -263,8 +264,8 @@ export const invalidDesignExamples = (
     <IconButton variant="ghost" aria-label="설정" icon={<svg />} />
     {/* @ts-expect-error ChipGroup 크기는 sm, md 중 하나다. */}
     <ChipGroup items={[]} value="" size="lg" onValueChange={() => undefined} />
-    {/* @ts-expect-error Select trigger 크기는 2xs, xs, sm, md 중 하나다. */}
-    <Select.Trigger size="lg" />
+    {/* @ts-expect-error Select trigger는 lg보다 큰 크기를 받지 않는다. */}
+    <Select.Trigger size="xl" />
   </>
 )
 

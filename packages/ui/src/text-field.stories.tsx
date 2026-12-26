@@ -75,6 +75,19 @@ export const States: Story = {
   )
 }
 
+export const DisabledPlaceholder: Story = {
+  name: '빈 비활성 입력칸',
+  parameters: { publicWebTheme: true },
+  render: () => (
+    <div className="max-w-[384px]">
+      <TextField>
+        <TextFieldLabel>모험단명</TextFieldLabel>
+        <TextFieldInput disabled placeholder="모험단명 입력" />
+      </TextField>
+    </div>
+  )
+}
+
 export const Focus: Story = {
   play: ({ canvasElement }) => {
     canvasElement.querySelector<HTMLElement>('input')?.focus()

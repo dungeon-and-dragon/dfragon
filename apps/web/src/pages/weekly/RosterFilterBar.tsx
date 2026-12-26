@@ -43,7 +43,11 @@ function FilterSelectRow({
     <div className="flex items-center justify-between gap-3 text-sm text-fg">
       <span>{label}</span>
       <Select.Root items={items} value={value} onValueChange={handleChange}>
-        <Select.Trigger size="sm" aria-label={label}>
+        <Select.Trigger
+          size="sm"
+          aria-label={label}
+          data-filter-active={value !== ALL_OPTION.value}
+        >
           <Select.Value />
         </Select.Trigger>
         <Select.Popup aria-label={label}>

@@ -85,3 +85,9 @@
     inset: -4px;
   }
 }
+
+:root[data-theme='public-web'] .icon-btn:disabled {
+  background-color: var(--color-control);
+  box-shadow: none;
+  color: var(--color-fg-disabled);
+}

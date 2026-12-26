@@ -34,17 +34,20 @@
 }
 
 .field-box-sm {
-  height: var(--height-control-sm);
+  --field-height: var(--height-control-sm);
+  height: var(--field-height);
   font-size: var(--text-sm);
 }
 
 .field-box-md {
-  height: var(--height-control-md);
+  --field-height: var(--height-control-md);
+  height: var(--field-height);
   font-size: var(--text-sm);
 }
 
 .field-box-lg {
-  height: var(--height-control-lg);
+  --field-height: var(--height-control-lg);
+  height: var(--field-height);
   font-size: var(--text-base);
 }
 
@@ -119,26 +122,52 @@
   color: var(--color-fg-placeholder);
 }
 
-:root[data-theme='public-web']
-  :is(.field-box, .number-field, .select:where(:not(.select-2xs)), .field-inline) {
+:root[data-theme='public-web'] :is(.field-box, .number-field, .field-inline) {
   border-color: var(--color-line-input);
   background-color: var(--color-web-pale);
   transition-property: border-color, background-color, box-shadow;
   transition-duration: var(--duration-hover);
   transition-timing-function: var(--ease-standard);
 
+  &:where(
+      .field[data-filled] *,
+      .field-inline[placeholder]:not(:placeholder-shown),
+      :has(.field-input[placeholder]:not(:placeholder-shown), .number-field-input)
+    ) {
+    background-color: var(--color-canvas);
+  }
+
+  &:has([data-filter-active='true']) {
+    border-color: var(--color-signal);
+    background-color: var(--color-canvas);
+  }
+
   &:hover {
     border-color: var(--color-signal-hover);
     background-color: var(--color-canvas);
+  }
+
+  &:is(:focus-within, :has([data-popup-open])) {
+    border-color: var(--color-signal);
+    background-color: var(--color-canvas);
+    box-shadow: var(--shadow-selected);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   &:is([data-invalid], [aria-invalid='true'], :where(.field[data-invalid] *)) {
     border-color: var(--color-line-danger);
   }
 
-  &:is(:disabled, [data-disabled], .field[data-disabled] *) {
+  &:is(:disabled, [data-disabled], :where(.field[data-disabled] *), :has(.field-input:disabled)) {
+    --color-fg-placeholder: var(--color-fg-disabled);
+
     border-color: var(--color-line);
     background-color: var(--color-inset);
+    box-shadow: none;
     color: var(--color-fg-disabled);
     cursor: not-allowed;
   }
@@ -149,19 +178,26 @@
   background-color: transparent;
 }
 
-:root[data-theme='public-web'] :is(.field-box, .number-field, .field-inline):focus-within {
-  border-color: var(--color-signal);
-  box-shadow: var(--shadow-selected);
-
-  @media (forced-colors: active) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
+:root[data-theme='public-web'] .field-label {
+  font-weight: var(--font-weight-semibold);
 }
 
-:root[data-theme='public-web']
-  .select:where(:not(.select-2xs)):is(:focus-visible, [data-popup-open]) {
-  border-color: var(--color-signal);
+:root[data-theme='public-web'] .field-input {
+  font-weight: var(--font-weight-normal);
+  line-height: var(--text-sm--line-height);
+}
+
+/* 입력칸의 기준선을 이웃 컨트롤과 맞추고 테두리 안쪽까지 클릭할 수 있게 한다. */
+:root[data-theme='public-web'] .field .field-input {
+  box-sizing: content-box;
+  height: 1lh;
+  padding-block: calc((var(--field-height) - 1lh) / 2 - 1px);
+}
+
+:root[data-theme='public-web'] :is(.field-input, .field-inline)[inputmode='numeric'] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 :root[data-theme='public-web'] .number-field-button:hover:not(:disabled) {

@@ -1,6 +1,6 @@
 /*
  * <button class="select select-sm"><span class="select-value">시로코</span><span class="select-icon"><svg /></span></button>.
- * 크기는 select-2xs(표 행의 작은 칩, 테두리 없음), select-xs, select-sm, select-md다. 열림은 data-popup-open이다.
+ * 크기는 select-2xs(표 행의 작은 칩, 테두리 없음), select-xs, select-sm, select-md, select-lg다. 열림은 data-popup-open이다.
  */
 .select {
   display: inline-flex;
@@ -77,6 +77,12 @@
   line-height: var(--text-sm--line-height);
 }
 
+.select-lg {
+  height: var(--height-control-lg);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
 .select-value {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -102,5 +108,53 @@
     content: '';
     position: absolute;
     inset: -9px -5px;
+  }
+}
+
+:root[data-theme='public-web'] .select:where(:not(.select-2xs)) {
+  box-sizing: border-box;
+  max-width: 100%;
+  gap: var(--spacing-2);
+  border-color: var(--color-line-input);
+  background-color: var(--color-web-pale);
+  font-weight: var(--font-weight-normal);
+
+  & .select-icon {
+    margin-inline-start: auto;
+  }
+
+  &:is([data-filter-active='false'], [data-placeholder]) {
+    color: var(--color-fg-muted);
+  }
+
+  &[data-filter-active='true'] {
+    border-color: var(--color-signal);
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &:hover {
+    border-color: var(--color-signal-hover);
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+  }
+
+  &:is(:focus-visible, [data-popup-open]) {
+    border-color: var(--color-signal);
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+  }
+
+  &:is([data-invalid], [aria-invalid='true'], :where(.field[data-invalid] *)) {
+    border-color: var(--color-line-danger);
+  }
+
+  &:is(:disabled, [data-disabled], [aria-disabled='true']) {
+    border-color: var(--color-line);
+    background-color: var(--color-inset);
+    color: var(--color-fg-disabled);
+    font-weight: var(--font-weight-normal);
+    cursor: not-allowed;
   }
 }

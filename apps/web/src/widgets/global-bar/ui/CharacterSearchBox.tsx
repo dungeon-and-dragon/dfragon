@@ -39,7 +39,6 @@ const iconButton =
 const SIZE_CLASSES = {
   medium: {
     box: 'h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1',
-    server: 'gap-1 px-2 text-sm',
     divider: 'h-4',
     input: 'px-2 text-sm',
     clear: 'w-6',
@@ -49,7 +48,6 @@ const SIZE_CLASSES = {
   },
   large: {
     box: 'h-control-lg w-[640px] max-w-full',
-    server: 'gap-2 pr-3 pl-4 text-sm',
     divider: 'h-6',
     input: 'px-3 text-base',
     clear: 'w-8',
@@ -171,7 +169,8 @@ export function CharacterSearchBox({
       >
         <BaseSelect.Trigger
           aria-label="검색 대상"
-          className={`inline-flex h-full shrink-0 cursor-pointer items-center font-medium whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg ${sizeClasses.server}`}
+          data-filter-active={scope !== ALL_CHARACTER_SERVERS}
+          className="inline-flex h-full shrink-0 cursor-pointer items-center gap-2 pr-2 pl-3 text-sm whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg focus-visible:text-fg data-popup-open:text-fg data-[filter-active=true]:font-semibold data-[filter-active=true]:text-fg"
         >
           <BaseSelect.Value />
           <ChevronDownIcon className="size-icon-sm" />

@@ -4,7 +4,7 @@ import { ChevronDownIcon } from './icons'
 import { type ForwardedStyle, type PublicProps, withForwardedStyle } from './public-props'
 
 export type SelectTriggerProps = PublicProps<typeof BaseSelect.Trigger> & {
-  size?: '2xs' | 'xs' | 'sm' | 'md'
+  size?: '2xs' | 'xs' | 'sm' | 'md' | 'lg'
 }
 
 function SelectTriggerImpl({

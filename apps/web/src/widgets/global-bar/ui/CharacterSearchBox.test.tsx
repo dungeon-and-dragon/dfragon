@@ -81,6 +81,23 @@ it('이름 칸이 비어 있으면 지우기 버튼이 없고, 글자를 넣으�
   expect(clearButton()!.type).toBe('button')
 })
 
+it('입력한 이름과 별개로 서버나 모험단을 고른 동안만 검색 대상을 강조한다', async () => {
+  await renderSearchBox('large')
+  const scope = container.querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!
+
+  await typeName('하늘')
+  expect(scope.dataset.filterActive).toBe('false')
+
+  await chooseScope('카인')
+  expect(scope.dataset.filterActive).toBe('true')
+
+  await chooseScope('모험단')
+  expect(scope.dataset.filterActive).toBe('true')
+
+  await chooseScope('전체 서버')
+  expect(scope.dataset.filterActive).toBe('false')
+})
+
 it('지우기 버튼을 누르면 이름만 비우고 초점을 이름 칸에 돌려주며, 고른 검색 대상은 그대로다', async () => {
   await renderSearchBox()
   await chooseScope('카인')

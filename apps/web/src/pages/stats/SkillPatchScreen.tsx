@@ -451,7 +451,11 @@ function SkillPatchTable({
                 value={selectedLevel}
                 onValueChange={handleLevelChange}
               >
-                <Select.Trigger size="sm" aria-label="습득 레벨">
+                <Select.Trigger
+                  size="sm"
+                  aria-label="습득 레벨"
+                  data-filter-active={selectedLevel !== ''}
+                >
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup aria-label="습득 레벨">
