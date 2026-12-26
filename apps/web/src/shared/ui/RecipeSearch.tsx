@@ -19,7 +19,7 @@ export function RecipeSearch({
   }
 
   return (
-    <div className={`relative min-w-0 [&_input]:pl-8 ${className}`}>
+    <div className={`relative min-w-0 [&_.field-box]:pl-0 [&_input]:pl-8 ${className}`}>
       <TextField size="sm">
         <TextFieldInput
           ref={inputRef}
