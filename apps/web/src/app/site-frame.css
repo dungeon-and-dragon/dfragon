@@ -1,3 +1,16 @@
+@layer base {
+  @media (forced-colors: none) {
+    :where(:root[data-theme='public-web']) {
+      scrollbar-color: var(--color-line-input) transparent;
+
+      &,
+      * {
+        scrollbar-width: thin;
+      }
+    }
+  }
+}
+
 .site-frame {
   display: flex;
   min-height: 100dvh;
