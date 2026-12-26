@@ -18,6 +18,11 @@ const meta = { title: 'Components/Icons' } satisfies Meta
 
 export default meta
 
+export const Fame: StoryObj<typeof meta> = {
+  name: '명성',
+  render: () => <FameIcon className="size-icon-sm" />
+}
+
 export const Sidebar: StoryObj<typeof meta> = {
   name: '사이드바',
   render: () => (
@@ -60,10 +65,6 @@ export const Sidebar: StoryObj<typeof meta> = {
       <span className="flex items-center gap-2">
         <SoulPriceIcon className="size-icon-sm" />
         소울 결정 가격
-      </span>
-      <span className="flex items-center gap-2">
-        <FameIcon className="size-icon-sm" />
-        명성 통계
       </span>
       <span className="flex items-center gap-2">
         <BlogIcon className="size-icon-sm" />

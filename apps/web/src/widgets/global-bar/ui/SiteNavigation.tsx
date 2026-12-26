@@ -8,7 +8,6 @@ import {
   EnchantIcon,
   EnchantStatusIcon,
   EpicSoulIcon,
-  FameIcon,
   FilterIcon,
   HomeIcon,
   IconButton,
@@ -78,8 +77,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
       { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
       { label: '전문직업 계산기', to: '/professions', Icon: PlusIcon }
     ]
-  },
-  { label: '통계', items: [{ label: '명성 통계', to: '/stats', Icon: FameIcon }] }
+  }
 ]
 
 function currentItem(pathname: string): MenuItem | undefined {

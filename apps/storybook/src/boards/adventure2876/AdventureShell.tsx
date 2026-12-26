@@ -9,7 +9,6 @@ import {
   EnchantIcon,
   EnchantStatusIcon,
   EpicSoulIcon,
-  FameIcon,
   FilterIcon,
   HomeIcon,
   IconButton,
@@ -57,10 +56,6 @@ const MENU_GROUPS: readonly NavGroup[] = [
       { label: '숨은 에소찾기', Icon: EpicSoulIcon },
       { label: '소울 결정 가격', Icon: SoulPriceIcon }
     ]
-  },
-  {
-    label: '통계',
-    items: [{ label: '명성 통계', Icon: FameIcon }]
   }
 ]
 

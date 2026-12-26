@@ -39,8 +39,8 @@ type FeedCopy = Readonly<{
 export type FeedNotice = FeedCopy &
   (
     | Readonly<{ category: 'tool'; to: PublicToolPath }>
-    | Readonly<{ category: 'stats'; baselineDate: string; to?: '/stats' }>
-    | Readonly<{ category: 'update'; to?: PublicToolPath | '/stats' }>
+    | Readonly<{ category: 'stats'; baselineDate: string; to?: never }>
+    | Readonly<{ category: 'update'; to?: PublicToolPath }>
   )
 
 export type FeedEntry = FeedNotice | (FeedCopy & Readonly<{ category: 'blog'; slug: string }>)
@@ -61,15 +61,6 @@ const developmentNotices: readonly FeedNotice[] = [
     excerpt: '장비 시뮬레이터에서 장비, 강화, 마법부여를 바꿔 보고 장비 점수를 비교할 수 있습니다.',
     publishedAt: '2026-12-20T16:00:00+09:00',
     to: '/simulator'
-  },
-  {
-    id: 'example-fame-stats',
-    category: 'stats',
-    title: '[예시] 명성 구간별 캐릭터 분포',
-    excerpt: '명성 통계에서 각 구간에 캐릭터가 얼마나 분포하는지 볼 수 있습니다.',
-    publishedAt: '2026-12-21T18:30:00+09:00',
-    baselineDate: '2026-12-20',
-    to: '/stats'
   },
   {
     id: 'example-search',
