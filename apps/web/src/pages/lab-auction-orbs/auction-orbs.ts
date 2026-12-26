@@ -4,6 +4,7 @@ import {
   type QueryFilters,
   useIsMutating,
   useMutation,
+  useMutationState,
   useQueries,
   useQueryClient
 } from '@tanstack/react-query'
@@ -20,6 +21,7 @@ export const CONTENTS = [
   { value: 'antienbi', label: '아포칼립스' }
 ] as const
 export type Content = (typeof CONTENTS)[number]['value']
+export type OrbSelection = { content: Content; orbId: number }
 const role = z.enum(['dealer', 'buffer'])
 const amount = z.union([z.number(), z.string()])
 const stat = z.object({ name: z.string(), value: amount })
@@ -141,7 +143,7 @@ const batchResponse = z.object({
   )
 })
 
-// 캐릭터별 캐시를 유지하면서 같은 던전의 캐시 미스만 한 요청에 모은다.
+// 캐릭터별 캐시를 유지하면서 같은 보주의 캐시 미스만 한 요청에 모은다.
 const BATCH_SIZE = 6
 // API의 10초 계산 제한 뒤에도 완료된 결과를 받을 시간을 둔다.
 const BATCH_REQUEST_TIMEOUT_MS = 15_000
@@ -154,14 +156,16 @@ type Pending = Identity & {
 }
 
 async function requestComparisons(
-  content: Content,
+  { content, orbId }: OrbSelection,
   identities: Identity[],
   refresh: boolean,
   signal?: AbortSignal
 ) {
+  const orbIdParam = String(orbId)
+  const searchParams = { content, orbId: orbIdParam, ...(refresh && { refresh: 'true' }) }
   const { comparisons } = await request('/characters/auction-orbs', batchResponse, {
     method: 'post',
-    searchParams: refresh ? { content, refresh: 'true' } : { content },
+    searchParams,
     json: identities,
     timeout: BATCH_REQUEST_TIMEOUT_MS,
     signal
@@ -174,7 +178,7 @@ async function requestComparisons(
   )
 }
 
-async function compareBatch(content: Content, batch: Pending[]) {
+async function compareBatch(orb: OrbSelection, batch: Pending[]) {
   const controller = new AbortController()
   function cancelIfUnused() {
     if (batch.every((item) => item.signal.aborted)) {
@@ -187,7 +191,7 @@ async function compareBatch(content: Content, batch: Pending[]) {
 
   try {
     const identities = batch.map(({ serverId, characterId }) => ({ serverId, characterId }))
-    const comparisons = await requestComparisons(content, identities, false, controller.signal)
+    const comparisons = await requestComparisons(orb, identities, false, controller.signal)
     batch.forEach((item, index) => {
       if (item.signal.aborted) {
         item.reject(item.signal.reason)
@@ -206,7 +210,7 @@ async function compareBatch(content: Content, batch: Pending[]) {
   }
 }
 
-function characterQueue(content: Content) {
+function characterQueue(orb: OrbSelection) {
   const waiting: Pending[] = []
   let running = false
 
@@ -222,7 +226,7 @@ function characterQueue(content: Content) {
         return true
       })
       if (batch.length) {
-        await compareBatch(content, batch)
+        await compareBatch(orb, batch)
       }
     }
     running = false
@@ -240,12 +244,18 @@ function characterQueue(content: Content) {
   }
 }
 
-function comparisonKey(
-  { serverId, characterId }: Identity,
-  content: Content,
-  effects: readonly (readonly [number, string | undefined])[]
-) {
-  return ['character', serverId, characterId, 'auction-orbs', content, effects] as const
+type ComparisonTarget = OrbSelection & { effectId: string | null }
+
+function comparisonKey({ serverId, characterId }: Identity, target: ComparisonTarget) {
+  return [
+    'character',
+    serverId,
+    characterId,
+    'auction-orbs',
+    target.content,
+    target.orbId,
+    target.effectId
+  ] as const
 }
 
 type RefreshTarget = {
@@ -253,20 +263,24 @@ type RefreshTarget = {
   queryKey: ReturnType<typeof comparisonKey>
 }
 
-async function refreshComparisons(cache: QueryClient, content: Content, targets: RefreshTarget[]) {
-  const refreshed = new Set<string>()
+async function refreshComparisons(
+  cache: QueryClient,
+  orb: ComparisonTarget,
+  targets: RefreshTarget[]
+) {
   let failed = 0
   for (let offset = 0; offset < targets.length; offset += BATCH_SIZE) {
     const batch = targets.slice(offset, offset + BATCH_SIZE)
     const identities = batch.map(({ identity }) => identity)
     let comparisons: (OrbResult | null)[]
     try {
-      comparisons = await requestComparisons(content, identities, true)
+      comparisons = await requestComparisons(orb, identities, true)
     } catch {
       failed += batch.length
       continue
     }
 
+    const refreshed = new Set<string>()
     await Promise.all(
       batch.map(async ({ identity, queryKey }, index) => {
         const comparison = comparisons[index]
@@ -281,37 +295,40 @@ async function refreshComparisons(cache: QueryClient, content: Content, targets:
         refreshed.add(`${identity.serverId}/${identity.characterId}`)
       })
     )
+    const otherOrbs: QueryFilters = {
+      predicate: ({ queryKey }) =>
+        queryKey[0] === 'character' &&
+        queryKey[3] === 'auction-orbs' &&
+        (queryKey[4] !== orb.content ||
+          queryKey[5] !== orb.orbId ||
+          queryKey[6] !== orb.effectId) &&
+        refreshed.has(`${queryKey[1]}/${queryKey[2]}`)
+    }
+    // 다른 보주를 이미 열었더라도 갱신 전 값이 다시 나타나지 않게 한다.
+    cache.resetQueries(otherOrbs)
   }
-
-  const otherContents: QueryFilters = {
-    predicate: ({ queryKey }) =>
-      queryKey[0] === 'character' &&
-      queryKey[3] === 'auction-orbs' &&
-      queryKey[4] !== content &&
-      refreshed.has(`${queryKey[1]}/${queryKey[2]}`)
-  }
-  await cache.cancelQueries(otherContents)
-  await cache.invalidateQueries(otherContents)
 
   return failed
 }
 
 export function useComparisons(
+  adventureId: string,
   characters: readonly AdventureCharacter[],
-  orbs: Orb[],
+  orb: Orb,
   content: Content
 ) {
   const cache = useQueryClient()
-  const run = useMemo(() => characterQueue(content), [content])
-  const known = orbs.filter((orb) => orb.effect !== null)
-  const effects = known.map((orb) => [orb.id, orb.effect?.id] as const)
+  const orbId = orb.id
+  const effectId = orb.effect?.id ?? null
+  const ready = effectId !== null
+  const target = { content, orbId, effectId }
+  const run = useMemo(() => characterQueue({ content, orbId }), [content, orbId])
   const queries = characters.map((character) => {
-    const enabled = known.some(
-      (orb) => character.role === null || orb.role === enchantRole(character.role)
-    )
+    const enabled = ready && (character.role === null || orb.role === enchantRole(character.role))
+    const queryKey = comparisonKey(character, target)
 
     return {
-      queryKey: comparisonKey(character, content, effects),
+      queryKey,
       enabled,
       retry: false,
       refetchOnReconnect: false,
@@ -320,64 +337,69 @@ export function useComparisons(
   })
   const results = useQueries({ queries })
   const { account } = useAccountSession()
-  const mutationKey = ['lab', 'auction-orbs', 'refresh', account?.id] as const
-  const refreshFilter = { mutationKey, exact: true }
+  const accountKey = ['lab', 'auction-orbs', 'refresh', account?.id] as const
+  const mutationKey = [...accountKey, adventureId, content, orbId, effectId] as const
+  const refreshFilter = { mutationKey: accountKey }
   const refreshing = useIsMutating(refreshFilter) > 0
   const refresh = useMutation({
     mutationKey,
-    mutationFn: (targets: RefreshTarget[]) => refreshComparisons(cache, content, targets),
+    mutationFn: (targets: RefreshTarget[]) => refreshComparisons(cache, target, targets),
     networkMode: 'always',
     retry: false
   })
-  const refreshFailed = refresh.data ?? 0
-  const canRefresh =
-    queries.some((query) => query.enabled) && !results.some((result) => result.isFetching)
+  const refreshFailures = useMutationState({
+    filters: { mutationKey, exact: true },
+    select: ({ state }) => (typeof state.data === 'number' ? state.data : 0)
+  })
+  const refreshFailed = refreshFailures.at(-1) ?? 0
+  const refreshTargets = queries.flatMap(({ enabled, queryKey }, index) => {
+    const character = characters[index]
+    const role = results[index].data?.role ?? enchantRole(character.role)
+
+    if (!enabled || role !== orb.role) {
+      return []
+    }
+
+    const { serverId, characterId } = character
+
+    return [{ identity: { serverId, characterId }, queryKey }]
+  })
+  const canRefresh = refreshTargets.length > 0 && !results.some((result) => result.isFetching)
 
   function refreshResults() {
     if (!canRefresh || cache.isMutating(refreshFilter)) {
       return
     }
 
-    const targets = queries.flatMap(({ enabled, queryKey }, index) => {
-      if (!enabled) {
-        return []
-      }
-
-      const { serverId, characterId } = characters[index]
-
-      return [{ identity: { serverId, characterId }, queryKey }]
-    })
-    refresh.mutate(targets)
+    refresh.mutate(refreshTargets)
   }
 
-  const comparisons = orbs.map((orb) => {
-    const ready = orb.effect !== null
-    const rows = characters.flatMap((character, index) => {
-      const query = results[index]
-      const data = query.data
-      const actualRole = data ? data.role : enchantRole(character.role)
-      if (actualRole !== null && actualRole !== orb.role) {
-        return []
-      }
+  const rows = characters.flatMap((character, index) => {
+    const query = results[index]
+    const data = query.data
+    const actualRole = data ? data.role : enchantRole(character.role)
 
-      const change =
-        ready && actualRole === orb.role
-          ? data?.results.find((row) => row.id === orb.id && row.effectId === orb.effect?.id)
-          : undefined
-      const pending = ready && query.isPending && query.isEnabled
-      const category = categoryOf(change)
+    if (actualRole !== null && actualRole !== orb.role) {
+      return []
+    }
 
-      return [{ character, change, category, pending, fetchedAt: data?.fetchedAt }]
-    })
-    const recommended = rows.filter((row) => row.category === 'recommended')
-    const same = rows.filter((row) => row.category === 'same')
-    const unknown = rows.filter((row) => row.category === 'unknown' && !row.pending)
-    const pending = rows.filter((row) => row.pending).length
+    const change =
+      ready && actualRole === orb.role
+        ? data?.results.find((row) => row.id === orbId && row.effectId === effectId)
+        : undefined
+    const pending = query.isPending && query.isEnabled
+    const category = categoryOf(change)
 
-    return { orb, ready, pending, recommended, same, unknown }
+    return [{ character, change, category, pending }]
   })
+  const recommended = rows.filter((row) => row.category === 'recommended')
+  const same = rows.filter((row) => row.category === 'same')
+  const unknown = rows.filter((row) => row.category === 'unknown' && !row.pending)
+  const pending = rows.filter((row) => row.pending).length
+  const failed = results.some((result) => result.isError)
+  const comparison = { orb, ready, pending, failed, recommended, same, unknown }
 
-  return { comparisons, canRefresh, refreshing, refreshResults, refreshFailed }
+  return { comparison, canRefresh, refreshing, refreshResults, refreshFailed }
 }
 
-export type Comparison = ReturnType<typeof useComparisons>['comparisons'][number]
+export type Comparison = ReturnType<typeof useComparisons>['comparison']

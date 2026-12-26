@@ -1,0 +1,248 @@
+.auction-orbs-layout {
+  display: grid;
+  grid-template-columns: 304px minmax(0, 1fr);
+}
+
+.auction-orbs-picker,
+.auction-orbs-results,
+.auction-orbs-options,
+.auction-orbs-tabs {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.auction-orbs-toggle {
+  display: none;
+}
+
+.auction-orbs-dungeons {
+  display: flex;
+  min-height: var(--height-control-md);
+  padding-inline: var(--spacing-3);
+  align-items: stretch;
+  gap: var(--spacing-4);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.auction-orbs-dungeon-link {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.auction-orbs-dungeon-link:hover {
+  color: var(--color-fg);
+}
+
+.auction-orbs-dungeon-link[aria-current='location'] {
+  box-shadow: inset 0 -2px 0 var(--color-signal);
+  color: var(--color-signal);
+  font-weight: var(--font-weight-semibold);
+}
+
+.auction-orbs-list {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.auction-orbs-dungeon:last-child {
+  min-height: 100%;
+}
+
+.auction-orbs-dungeon-title {
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.auction-orbs-dungeon + .auction-orbs-dungeon {
+  border-top: 1px solid var(--color-line);
+}
+
+.auction-orbs-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auction-orbs-items > li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.auction-orbs-toggle {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--height-row);
+  padding: var(--spacing-1) var(--spacing-3);
+  align-items: center;
+  gap: var(--spacing-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.auction-orbs-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.auction-orbs-summary {
+  display: flex;
+  min-width: 0;
+  padding: var(--spacing-3);
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.auction-orbs-actions {
+  display: flex;
+  padding-inline-end: var(--spacing-3);
+  align-items: center;
+  gap: var(--spacing-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.auction-orbs-actions .tabs {
+  min-width: 0;
+  padding-bottom: 0;
+  flex-grow: 1;
+  box-shadow: none;
+}
+
+.auction-orbs-actions .tab {
+  height: var(--height-control-md);
+  padding-inline: var(--spacing-3);
+}
+
+.auction-orbs-actions > button {
+  flex-shrink: 0;
+}
+
+@media (width >= 768px) {
+  .auction-orbs-layout {
+    height: calc(100dvh - var(--height-topbar) - 3 * var(--spacing-4));
+    min-height: 256px;
+  }
+
+  .auction-orbs-picker {
+    border-inline-end: 1px solid var(--color-line);
+  }
+
+  .auction-orbs-options,
+  .auction-orbs-tabs,
+  .auction-orbs-list,
+  .auction-orbs-table {
+    flex: 1;
+  }
+
+  .auction-orbs-dungeons {
+    box-sizing: border-box;
+    height: var(--height-control-md);
+    flex-shrink: 0;
+  }
+
+  .auction-orbs-list {
+    scrollbar-gutter: stable;
+  }
+
+  .auction-orbs-table {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .auction-orbs-table thead {
+    position: sticky;
+    z-index: var(--z-index-raised);
+    top: 0;
+    background: var(--color-canvas);
+    box-shadow: inset 0 -1px 0 var(--color-line);
+  }
+
+  .auction-orbs-table :is(td, th) {
+    padding-inline: var(--spacing-2);
+  }
+}
+
+@media (width < 768px) {
+  .auction-orbs-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auction-orbs-picker {
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .auction-orbs-toggle {
+    display: flex;
+  }
+
+  .auction-orbs-results[data-selected='true'] .auction-orbs-title {
+    display: none;
+  }
+
+  .auction-orbs-toggle[aria-expanded='true'] .auction-orbs-chevron {
+    transform: rotate(180deg);
+  }
+
+  .auction-orbs-options[data-expanded='false'] {
+    display: none;
+  }
+
+  .auction-orbs-toggle + .auction-orbs-options .auction-orbs-dungeons {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .auction-orbs-list {
+    max-height: calc(5 * var(--height-row));
+  }
+
+  .auction-orbs-summary {
+    padding-block: var(--spacing-2);
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--spacing-1) var(--spacing-3);
+  }
+
+  .auction-orbs-results[data-selected='false'] .auction-orbs-summary {
+    align-items: end;
+  }
+
+  .auction-orbs-actions {
+    padding-inline-end: var(--spacing-2);
+  }
+
+  .auction-orbs-actions .tab {
+    padding-inline: var(--spacing-2);
+    font-size: var(--text-xs);
+  }
+
+  .auction-orbs-table :is(td, th):first-child {
+    padding-inline-start: var(--spacing-3);
+  }
+
+  .auction-orbs-table :is(td, th):last-child {
+    padding-inline-end: var(--spacing-3);
+  }
+}

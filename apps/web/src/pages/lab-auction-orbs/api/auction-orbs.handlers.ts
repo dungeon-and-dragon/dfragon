@@ -132,6 +132,32 @@ export const storyOrbs: Orb[] = [
   }
 ]
 
+function comparisonOf(orb: Orb, effectId: string, fame: number | null, index: number) {
+  const baseline = 1388832 - index * 613
+  const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null
+  const delta = orb.slot === 'EARRING' ? 0 : added
+  const simulated = delta !== null ? baseline + delta : null
+  const source = 'legacy_fusion_policy_a'
+  const score =
+    index === 1 && simulated !== null
+      ? {
+          baseline: null,
+          simulated: null,
+          baselineApproximate: { value: baseline, source },
+          simulatedApproximate: { value: simulated, source }
+        }
+      : { baseline, simulated }
+  const status = [
+    { name: '모든 속성 강화', value: 35 },
+    { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
+  ]
+  const current = index === 2 ? null : { status }
+  const fameGain = orb.slot === 'EARRING' ? 0 : [11, 0, 221, 11, 11, 0, 0][index]
+  const nextFame = (fame ?? 0) + fameGain
+
+  return { id: orb.id, effectId, current, score, fame: { baseline: fame, simulated: nextFame } }
+}
+
 export const catalogUrl = API_BASE_URL + '/lab/auction-orbs'
 export const compareUrl = API_BASE_URL + '/characters/auction-orbs'
 export const auctionHandlers = [
@@ -143,52 +169,30 @@ export const auctionHandlers = [
     return HttpResponse.json({ adventureName, characters: roster })
   }),
   http.post(compareUrl, async ({ request }) => {
-    const content = new URL(request.url).searchParams.get('content')
+    const query = new URL(request.url).searchParams
+    const [orbId, ...duplicates] = query.getAll('orbId')
+    const content = query.get('content')
+    const orb = storyOrbs.find(
+      (item) =>
+        String(item.id) === orbId && item.sources.some((source) => source.content === content)
+    )
+    const effect = orb?.effect
+    if (duplicates.length > 0 || orb === undefined || effect == null) {
+      return HttpResponse.json({ error: { code: 'INVALID_SIMULATION_REQUEST' } }, { status: 400 })
+    }
+
     const identities = (await request.json()) as { serverId: string; characterId: string }[]
     const comparisons = identities.map(({ serverId, characterId }) => {
       const position = characters.findIndex(
         (character) => character.characterId === characterId && character.serverId === serverId
       )
+      if (position < 0) {
+        return { serverId, characterId, comparison: null }
+      }
+
       const { role, fame } = characters[position]
       const index = position % 7
-      const results = storyOrbs
-        .filter(
-          (orb) =>
-            orb.role === role &&
-            orb.effect &&
-            orb.sources.some((source) => source.content === content)
-        )
-        .map((orb) => {
-          const baseline = 1388832 - index * 613
-          const added = [4100, 8200, 21700, 1250, 0, -1400][index] ?? null
-          const delta = orb.slot === 'EARRING' ? 0 : added
-          const simulated = delta !== null ? baseline + delta : null
-          const source = 'legacy_fusion_policy_a'
-          const score =
-            index === 1 && simulated !== null
-              ? {
-                  baseline: null,
-                  simulated: null,
-                  baselineApproximate: { value: baseline, source },
-                  simulatedApproximate: { value: simulated, source }
-                }
-              : { baseline, simulated }
-          const status = [
-            { name: '모든 속성 강화', value: 35 },
-            { name: '최종 데미지 증가', value: index === 0 ? '1.5%' : '1%' }
-          ]
-          const current = index === 2 ? null : { status }
-          const fameGain = orb.slot === 'EARRING' ? 0 : [11, 0, 221, 11, 11, 0, 0][index]
-          const nextFame = (fame ?? 0) + fameGain
-
-          return {
-            id: orb.id,
-            effectId: orb.effect?.id,
-            current,
-            score,
-            fame: { baseline: fame, simulated: nextFame }
-          }
-        })
+      const results = orb.role === role ? [comparisonOf(orb, effect.id, fame, index)] : []
       const fetchedAt = new Date(Date.now() - 60000 * (index + 1)).toISOString()
 
       return { serverId, characterId, comparison: { role, fetchedAt, results } }

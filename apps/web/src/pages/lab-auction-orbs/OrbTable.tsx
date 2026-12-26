@@ -1,10 +1,17 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { Button, ChipGroup, RefreshIcon } from '@dfragon/ui'
-import { type ReactNode, useState } from 'react'
+import { Button, RefreshIcon, Tabs } from '@dfragon/ui'
+import { type ReactNode, useRef, useState } from 'react'
+import type { AdventureCharacter } from '#entities/adventure-guild'
 import { EnchantLines, groupEnchant } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { CharacterCell, CharacterComparisonTable } from '#widgets/character-table'
-import type { Comparison, Category } from './auction-orbs'
+import {
+  type Comparison,
+  type Category,
+  type Content,
+  type Orb,
+  useComparisons
+} from './auction-orbs'
 
 type Row = Comparison['recommended'][number]
 
@@ -28,36 +35,46 @@ function currentEnchant(change: Row['change'], role: Comparison['orb']['role']) 
 }
 
 export function OrbTable({
-  comparison,
+  adventureId,
+  orb,
+  content,
+  characters,
   preserveRosterOrder = false,
-  rosterMessage,
-  refreshing,
-  refreshDisabled,
-  refreshFailed,
-  onRefresh
+  rosterMessage
 }: {
-  comparison: Comparison
+  adventureId: string
+  orb: Orb
+  content: Content
+  characters: readonly AdventureCharacter[]
   preserveRosterOrder?: boolean
   rosterMessage?: ReactNode
-  refreshing: boolean
-  refreshDisabled: boolean
-  refreshFailed: number
-  onRefresh: () => void
 }) {
+  const { comparison, canRefresh, refreshing, refreshFailed, refreshResults } = useComparisons(
+    adventureId,
+    characters,
+    orb,
+    content
+  )
   const [category, setCategory] = useState<Category>(comparison.ready ? 'recommended' : 'unknown')
+  const table = useRef<HTMLDivElement>(null)
+
   if (rosterMessage) {
     return rosterMessage
   }
 
-  const { recommended, same, unknown, pending } = comparison
-  const items = [
-    { value: 'recommended', label: `추천 ${recommended.length}` },
-    { value: 'same', label: `동일 이상 ${same.length}` },
-    { value: 'unknown', label: `확인 필요 ${unknown.length}` }
-  ] as const
+  function changeCategory(next: unknown) {
+    if (next === 'recommended' || next === 'same' || next === 'unknown') {
+      setCategory(next)
+      if (table.current !== null) {
+        table.current.scrollTop = 0
+      }
+    }
+  }
+
+  const { recommended, same, unknown, pending, failed } = comparison
   const rows = comparison[category].map((row) => ({
     id: `${row.character.serverId}/${row.character.characterId}`,
-    character: <CharacterCell character={row.character} stackOnCompact />,
+    character: <CharacterCell character={row.character} stackOnCompact stackJob />,
     enchant: currentEnchant(row.change, comparison.orb.role),
     fame: row.change?.fame ?? { baseline: row.character.fame, simulated: null },
     fameForSort: row.change?.fame.baseline ?? row.character.fame,
@@ -65,20 +82,20 @@ export function OrbTable({
   }))
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <ChipGroup
-          aria-label="비교 결과"
-          items={items}
-          value={category}
-          onValueChange={setCategory}
-        />
+    <Tabs.Root value={category} onValueChange={changeCategory} className="auction-orbs-tabs">
+      <div className="auction-orbs-actions">
+        <Tabs.List aria-label="비교 결과">
+          <Tabs.Tab value="recommended">상승 {recommended.length}</Tabs.Tab>
+          <Tabs.Tab value="same">상승 없음 {same.length}</Tabs.Tab>
+          <Tabs.Tab value="unknown">비교 불가 {unknown.length}</Tabs.Tab>
+        </Tabs.List>
         <Button
           type="button"
           size="sm"
           variant="primary"
-          disabled={refreshing || refreshDisabled}
-          onClick={onRefresh}
+          disabled={refreshing || !canRefresh}
+          onClick={refreshResults}
+          aria-busy={refreshing}
         >
           <RefreshIcon
             className={`size-icon-sm ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`}
@@ -86,24 +103,28 @@ export function OrbTable({
           {refreshing ? '새로고침 중' : '새로고침'}
         </Button>
       </div>
-      {refreshFailed > 0 && (
-        <StateMessage kind="error">{`${refreshFailed}명 새로고침 실패`}</StateMessage>
-      )}
-      {pending > 0 && (
-        <p role="status" className="px-4 pb-3 text-xs text-fg-muted">
-          {pending}명 조회 중
-        </p>
-      )}
-      {rows.length > 0 && (
-        <CharacterComparisonTable
-          role={comparison.orb.role}
-          rows={rows}
-          initialFameSort={preserveRosterOrder ? null : 'descending'}
-        />
-      )}
-      {!rows.length && !pending && (
-        <StateMessage kind="empty">해당하는 캐릭터가 없습니다.</StateMessage>
-      )}
-    </>
+      <Tabs.Panel value={category} ref={table} className="auction-orbs-table">
+        {refreshFailed > 0 && (
+          <StateMessage kind="error">{`${refreshFailed}명 새로고침 실패`}</StateMessage>
+        )}
+        {failed && <StateMessage kind="error">비교 결과를 받지 못했습니다.</StateMessage>}
+        {pending > 0 && (
+          <p role="status" className="px-4 py-3 text-xs text-fg-muted">
+            {pending}명 조회 중
+          </p>
+        )}
+        {rows.length > 0 && (
+          <CharacterComparisonTable
+            role={comparison.orb.role}
+            rows={rows}
+            initialFameSort={preserveRosterOrder ? null : 'descending'}
+            compact
+          />
+        )}
+        {!rows.length && !pending && !failed && (
+          <StateMessage kind="empty">해당하는 캐릭터가 없습니다.</StateMessage>
+        )}
+      </Tabs.Panel>
+    </Tabs.Root>
   )
 }

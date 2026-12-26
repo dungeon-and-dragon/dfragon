@@ -1,7 +1,15 @@
-import { type ReactNode, useId } from 'react'
-import { EnchantLines, type EnchantRole, enchantLabelsForDisplay } from '#entities/character'
+import { cardOptionRows } from '@dfragon/lib/enchant-options'
+import { ItemDetailCard, Tooltip } from '@dfragon/ui'
+import { type ComponentProps, type ReactNode, useId } from 'react'
+import {
+  EnchantLines,
+  type EnchantRole,
+  enchantLabelsForDisplay,
+  ItemIcon
+} from '#entities/character'
 import { AuctionCardPrice } from '#entities/item'
 import { itemSlotName } from '#entities/ranking'
+import './auction-orb-choice.css'
 
 export type AuctionOrbItem = {
   id: number
@@ -16,13 +24,19 @@ export type AuctionOrbItem = {
   unitPrice: number | null
 }
 
-type Props = {
+type ChoiceProps = {
   orb: AuctionOrbItem
   selected: boolean
   onSelect: (id: number) => void
+}
+
+type CardProps = ChoiceProps & {
+  variant?: 'card'
   count?: number | undefined
   pending?: boolean
 }
+
+type Props = CardProps | (ChoiceProps & { variant: 'row' })
 
 export function AuctionOrbGrid({ children }: { children: readonly ReactNode[] }) {
   const columns = children.length % 4 === 0 ? 'md:grid-cols-4' : 'md:grid-cols-3'
@@ -37,7 +51,7 @@ export function AuctionOrbGrid({ children }: { children: readonly ReactNode[] })
   )
 }
 
-export function AuctionOrbChoice({ orb, selected, onSelect, count, pending }: Props) {
+function AuctionOrbCard({ orb, selected, onSelect, count, pending }: CardProps) {
   const description = useId()
   const tone = selected
     ? 'border-signal bg-surface ring-1 ring-inset ring-signal'
@@ -96,4 +110,91 @@ export function AuctionOrbChoice({ orb, selected, onSelect, count, pending }: Pr
       </div>
     </article>
   )
+}
+
+function OrbIcon({ orb }: { orb: AuctionOrbItem }) {
+  return <ItemIcon itemId={null} src={orb.icon} rarity={null} size="sm" />
+}
+
+function OrbTooltipCard({ orb }: { orb: AuctionOrbItem }) {
+  const item = {
+    name: orb.name,
+    rarity: null,
+    availableLevel: null,
+    typeDetail: null,
+    fame: null,
+    status: [],
+    explain: null,
+    flavorText: null
+  }
+
+  const effect = orb.effect
+  const status =
+    effect?.display.map(({ name, value }) => {
+      const text = String(value)
+
+      return { name, value: text }
+    }) ?? []
+  const skillLevel = effect?.skillLevel
+  const levelText = skillLevel != null ? String(skillLevel) : null
+  const reinforceSkill = levelText !== null ? [{ skills: [{ value: levelText }] }] : []
+  const rows = cardOptionRows({ enchants: [{ status, reinforceSkill }] }, orb.role)
+  const slot = itemSlotName(orb.slot)
+
+  return <ItemDetailCard item={item} icon={<OrbIcon orb={orb} />} card={{ slots: [slot], rows }} />
+}
+
+const preventTouchTooltip: NonNullable<ComponentProps<typeof Tooltip.Root>['onOpenChange']> = (
+  open,
+  details
+) => {
+  if (open && details.reason === 'imperative-action') {
+    details.cancel()
+  }
+}
+
+function AuctionOrbRow({ orb, selected, onSelect }: ChoiceProps) {
+  const role = orb.role === 'buffer' ? '버퍼' : '딜러'
+
+  function select() {
+    onSelect(orb.id)
+  }
+
+  return (
+    <Tooltip.Root onOpenChange={preventTouchTooltip}>
+      <Tooltip.Trigger
+        delay={0}
+        closeDelay={0}
+        render={
+          <button
+            type="button"
+            aria-pressed={selected}
+            className="auction-orbs-choice focus-ring"
+            onClick={select}
+          >
+            <OrbIcon orb={orb} />
+            <span className="grid min-w-0 gap-1">
+              <span className="truncate text-sm font-semibold">{orb.name}</span>
+              <span className="text-xs text-fg-muted">
+                {itemSlotName(orb.slot)}, {role}
+              </span>
+            </span>
+          </button>
+        }
+      />
+      <Tooltip.Popup side="right" align="start" sideOffset={8}>
+        <div className="tooltip-card tooltip-item">
+          <OrbTooltipCard orb={orb} />
+        </div>
+      </Tooltip.Popup>
+    </Tooltip.Root>
+  )
+}
+
+export function AuctionOrbChoice(props: Props) {
+  if (props.variant === 'row') {
+    return <AuctionOrbRow {...props} />
+  }
+
+  return <AuctionOrbCard {...props} />
 }
