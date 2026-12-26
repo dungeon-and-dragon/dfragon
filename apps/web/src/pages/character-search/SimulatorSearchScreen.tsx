@@ -8,14 +8,14 @@ export function SimulatorSearchScreen({
 }: {
   query: CharacterSearchQuery
 }): React.JSX.Element {
-  const searched = query.characterName !== ''
+  const results =
+    query.characterName === '' ? null : (
+      <CharacterSearchResult query={query} characterPage="simulator" />
+    )
 
   return (
-    <div className="site-panels">
-      <SearchPanel emptyTitle={searched ? undefined : '시뮬레이션할 캐릭터 검색'}>
-        <CharacterSearchBox size="large" characterPage="simulator" />
-      </SearchPanel>
-      {searched && <CharacterSearchResult query={query} characterPage="simulator" />}
-    </div>
+    <SearchPanel results={results}>
+      <CharacterSearchBox size="large" characterPage="simulator" initialQuery={query} />
+    </SearchPanel>
   )
 }
