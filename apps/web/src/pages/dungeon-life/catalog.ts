@@ -59,7 +59,8 @@ const crop = z.object({
   count: z.literal(3),
   seconds: positiveInteger,
   points: positiveInteger,
-  sale: nonnegativeInteger
+  sale: nonnegativeInteger,
+  visitor: z.object({ npc: text, seals: positiveInteger }).optional()
 })
 const catalogSchema = z.object({
   items: z.array(material),

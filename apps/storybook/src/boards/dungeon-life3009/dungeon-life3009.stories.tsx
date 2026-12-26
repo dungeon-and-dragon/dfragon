@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
 import { DungeonLifeView } from '#pages/dungeon-life'
-import { dungeonLifeFixture } from '#pages/dungeon-life/api/catalog.fixture'
+import { dungeonLifeVisitorFixture } from '#pages/dungeon-life/api/catalog.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { boardParameters, boardViewport } from '../board-viewport'
@@ -23,7 +23,7 @@ const meta = {
     <StoryFrame path="/dungeon-life">
       <AccountSessionProvider>
         <SiteFrame>
-          <DungeonLifeView catalog={dungeonLifeFixture} />
+          <DungeonLifeView catalog={dungeonLifeVisitorFixture} />
         </SiteFrame>
       </AccountSessionProvider>
     </StoryFrame>
