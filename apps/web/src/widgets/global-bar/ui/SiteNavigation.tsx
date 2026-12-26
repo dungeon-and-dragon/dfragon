@@ -52,6 +52,12 @@ const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
 const HOME: MenuItem = { label: '홈', to: '/', Icon: HomeIcon }
+const DUNGEON_LIFE: MenuItem = {
+  label: '던전앤라이프',
+  to: '/dungeon-life',
+  Icon: HomeIcon,
+  showMobileTitle: true
+}
 const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
 const BLOG: MenuItem = { label: '블로그', to: '/blog', Icon: BlogIcon }
 
@@ -100,6 +106,10 @@ function currentItem(pathname: string): MenuItem | undefined {
 
   if (path === '/') {
     return HOME
+  }
+
+  if (path === DUNGEON_LIFE.to) {
+    return DUNGEON_LIFE
   }
 
   if (
@@ -250,6 +260,7 @@ function Navigation({
           onClick={onClick}
         />
       ))}
+      <NavigationLink item={DUNGEON_LIFE} current={current === DUNGEON_LIFE} onClick={onClick} />
       <NavigationLink item={ARCHIVE} current={current === ARCHIVE} onClick={onClick} />
       <div className="site-nav-group">
         <NavigationLink item={BLOG} current={current === BLOG} onClick={onClick} />
