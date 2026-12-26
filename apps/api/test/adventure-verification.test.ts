@@ -6,7 +6,8 @@ import {
   createDatabaseAccountStore,
   createDatabaseAdventureVerificationStore,
   createDatabaseClient,
-  recordCharacter
+  recordCharacter,
+  saveEpicSoulEquipment
 } from '@dfragon/database'
 import { createNeopleClientForTest } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
@@ -93,34 +94,35 @@ test('Neople의 장비 응답에서 허용 슬롯을 읽고 손상, 중복, 잘�
   assert.equal(gear.adventureName, '모험단')
 })
 
-test('명성과 관계없이 모든 후보 중 한 명만 조회하고 착용한 일반 장비에서 부위를 추첨한다', async () => {
+test('발급할 때 Neople을 조회하지 않고 유효한 일반 장비가 저장된 모든 후보와 착용 부위에서 추첨한다', async () => {
   const adventure = { id: 1n, name: '모험단', owner: null }
   const characters = Array.from({ length: 7 }, (_, index) => ({
     serverId: 'cain',
-    characterId: `fixture-${index}`
+    characterId: `fixture-${index}`,
+    characterName: `캐릭터-${index}`,
+    jobName: '검신',
+    fame: index * 10_000,
+    equipment: [
+      { slotId: 'TITLE', itemId: 'title' },
+      { slotId: 'JACKET', itemId: 'jacket' },
+      { slotId: 'RING', itemId: 'ring' },
+      { slotId: 'SUPPORT_WEAPON', itemId: 'secondary' }
+    ]
   }))
-
-  const calls: string[] = []
-  const neople = createNeopleClientForTest('synthetic', {
-    fetch: async (request) => {
-      const characterId = new URL(request.url).pathname.split('/').at(-3)
-      assert.ok(characterId)
-      calls.push(characterId)
-
-      const profile = observedEquipment(characterId, adventure.name)
-
-      return NativeResponse.json({
-        ...profile,
-        fame: null,
-        equipment: [
-          { slotId: 'TITLE', itemId: 'title' },
-          { slotId: 'JACKET', itemId: 'jacket' },
-          { slotId: 'RING', itemId: 'ring' },
-          { slotId: 'SUPPORT_WEAPON', itemId: 'secondary' }
-        ]
-      })
-    }
-  })
+  const invalid = [
+    null,
+    {},
+    [],
+    [null],
+    [
+      { slotId: 'TITLE', itemId: 'title' },
+      { slotId: 'SUPPORT_WEAPON', itemId: 'secondary' }
+    ],
+    [...fullEquipment, fullEquipment[0]],
+    [...fullEquipment, { slotId: 'WEAP0N', itemId: 'weapon' }],
+    [...fullEquipment, { slotId: 'TITLE', itemId: ' ' }],
+    [{ slotId: 'RING', itemId: 123 }]
+  ].map((equipment, index) => ({ ...characters[0], characterId: `invalid-${index}`, equipment }))
 
   const unused = async (): Promise<never> => assert.fail('발급 외 호출')
 
@@ -132,7 +134,7 @@ test('명성과 관계없이 모든 후보 중 한 명만 조회하고 착용한
       {
         findAdventures: async () => [adventure],
         findOwnedAdventure: unused,
-        listCandidates: async () => characters,
+        listCandidates: async () => [...invalid, ...characters],
         findActive: async () => null,
         issueRetryAt: async () => null,
         issue: async (id, _accountId, { id: adventureId }, candidates) => {
@@ -157,23 +159,85 @@ test('명성과 관계없이 모든 후보 중 한 명만 조회하고 착용한
         reserveAttempt: unused,
         claim: unused
       },
-      createNeopleVerificationEquipment(neople),
+      unused,
       randomUUID,
       (length) => index % length
     )
 
     const issued = await service.start(1n, adventure.name, new AbortController().signal)
     assert.equal(issued.characterId, character.characterId)
-    assert.equal(issued.fame, 0)
+    assert.equal(issued.fame, character.fame)
     assert.equal(toChallengeResponse(issued)?.itemId, expectedItemId)
-    assert.deepEqual(calls.splice(0), [character.characterId])
   }
+})
+
+test('별도 소유자 확인이 필요한 요청은 대상과 기준 캐릭터를 동시에 조회한다', async () => {
+  const adventureName = '이전할모험단'
+  const member = observedEquipment('동일ID', adventureName)
+  const id = randomUUID()
+  const verifiedAt = new Date()
+  const owner = {
+    accountId: 1n,
+    anchorServerId: 'diregie',
+    anchorCharacterId: member.characterId,
+    verifiedAt
+  }
+
+  const expiresAt = new Date(Date.now() + 10 * minute)
+  const lastAttemptAt = new Date()
+  const challenge = {
+    ...member,
+    id,
+    owner,
+    adventureId: 1n,
+    slotId: 'RING',
+    equipmentSnapshot: { RING: 'ring', ownerCheck: 'on-confirm' },
+    expiresAt,
+    lastAttemptAt,
+    attemptCount: 1
+  }
+
+  const unused = async (): Promise<never> => assert.fail('확인 외 호출')
+  const calls: string[] = []
+  const service = new AdventureVerificationService(
+    {
+      findAdventures: unused,
+      findOwnedAdventure: unused,
+      listCandidates: unused,
+      findActive: unused,
+      issueRetryAt: unused,
+      issue: unused,
+      reserveAttempt: async () => ({ kind: 'reserved', challenge }),
+      claim: async () => ({ kind: 'claimed', adventureId: 1n, adventureName })
+    },
+    async (identity) => {
+      calls.push(identity.serverId)
+      await Promise.resolve()
+      calls.push('응답')
+
+      const equipment = new Map<string, string>()
+
+      return { ...member, ...identity, equipment }
+    },
+    randomUUID,
+    () => 0
+  )
+
+  const result = await service.confirm(2n, id, undefined, new AbortController().signal)
+  assert.deepEqual(result, { adventureId: 1n, adventureName })
+  assert.deepEqual(calls.slice(0, 2).sort(), ['cain', 'diregie'])
+  assert.deepEqual(calls.slice(2), ['응답', '응답'])
 })
 
 test('처음에 비어 있던 부위까지 그대로 두고 지정 장비만 해제해야 인증한다', () => {
   const snapshot = { RING: 'ring', JACKET: 'jacket' }
   const remaining = new Map([['JACKET', 'jacket']])
   assert.ok(matchesEquipmentRemoval(remaining, 'RING', snapshot))
+  const marked = { ...snapshot, ownerCheck: 'on-confirm' }
+  assert.ok(matchesEquipmentRemoval(remaining, 'RING', marked))
+  assert.ok(!matchesEquipmentRemoval(new Map(), 'RING', marked))
+  assert.ok(!matchesEquipmentRemoval(remaining, 'RING', { ...marked, ownerCheck: 'unknown' }))
+  assert.ok(!matchesEquipmentRemoval(remaining, 'RING', { ...marked, TITLE: 'extra' }))
   assert.ok(matchesEquipmentRemoval(new Map(), 'RING', { RING: 'ring' }))
   assert.ok(!matchesEquipmentRemoval(new Map(), 'RING', snapshot))
   const unchanged = new Map(Object.entries(snapshot))
@@ -223,6 +287,12 @@ test('인증 응답에는 발급 당시 지정한 장비만 포함하고 부위�
     remainingAttempts: 9,
     nextAttemptAt: '2026-12-23T00:00:10.000Z'
   })
+  const marked = {
+    ...issued,
+    equipmentSnapshot: { ...issued.equipmentSnapshot, ownerCheck: 'on-confirm' }
+  }
+  assert.deepEqual(toChallengeResponse(marked), toChallengeResponse(issued))
+  assert.equal(toChallengeResponse({ ...marked, slotId: 'ownerCheck' }), null)
   assert.equal(toChallengeResponse({ ...issued, slotId: 'constructor' }), null)
   for (const invalid of [
     null,
@@ -231,6 +301,9 @@ test('인증 응답에는 발급 당시 지정한 장비만 포함하고 부위�
     { ...equipmentSnapshot, RING: 42 },
     { ...equipmentSnapshot, RING: ' ' },
     { ...equipmentSnapshot, EARRING: null },
+    { ...equipmentSnapshot, ownerCheck: null },
+    { ...equipmentSnapshot, ownerCheck: 'on-issue' },
+    { ...equipmentSnapshot, ownerCheck: 'on-confirm', otherFlag: 'extra' },
     { ...equipmentSnapshot, TITLE: 'extra' }
   ]) {
     assert.equal(toChallengeResponse({ ...issued, equipmentSnapshot: invalid }), null)
@@ -302,7 +375,12 @@ function configureDatabase(t: TestContext) {
 
     return { id: account.id, cookie: `__Host-dfragon-session=${token}` }
   }
-  async function adventure(name: string, fameValues: readonly number[], gameData: GameData) {
+  async function adventure(
+    name: string,
+    fameValues: readonly number[],
+    gameData: GameData,
+    equipment: typeof fullEquipment | null = fullEquipment
+  ) {
     const adventureName = `${name}-${fixture.slice(0, 8)}`
     const created = await client.adventure.create({ data: { name: adventureName } })
     adventures.push(created.id)
@@ -319,7 +397,31 @@ function configureDatabase(t: TestContext) {
         fame
       }
     })
-    await client.character.createMany({ data: characters })
+    const profiles = characters.map((character) => ({
+      ...character,
+      jobName: '귀검사',
+      jobGrowName: '검신'
+    }))
+
+    await client.character.createMany({ data: profiles })
+
+    if (equipment !== null) {
+      const history = characters.map(({ serverId, characterId }) => {
+        const observedAt = new Date(Date.UTC(2026, 11, 22))
+        const contentHash = randomUUID()
+
+        return {
+          serverId,
+          characterId,
+          section: 'equipment' as const,
+          observedAt,
+          contentHash,
+          data: { equipment }
+        }
+      })
+
+      await client.characterSectionHistory.createMany({ data: history })
+    }
 
     return { ...created, characters }
   }
@@ -424,22 +526,27 @@ async function failureCode(response: Response, status: number) {
   return body.error.code
 }
 
-test('인증할 장비가 없으면 한 명만 조회하고 다시 시도할 수 있게 안내한다', {
+test('저장된 일반 장비가 없으면 Neople 조회 없이 캐릭터 상세 새로고침을 안내한다', {
   skip: testDatabasePort === undefined
 }, async (t) => {
   const { client, adventure, account } = configureDatabase(t)
   const gameData: GameData = new Map()
   const now = () => new Date(Date.UTC(2026, 11, 23))
   const browser = await account(now())
-  const group = await adventure('미착용', [79_000, 78_000], gameData)
-
-  for (const profile of gameData.values()) {
-    assert.ok(profile)
-    profile.equipment = [
-      { slotId: 'TITLE', itemId: 'title' },
-      { slotId: 'SUPPORT_WEAPON', itemId: 'secondary' }
-    ]
-  }
+  const group = await adventure('미착용', [79_000, 78_000, 77_000], gameData, null)
+  const [emptyProfile, supplemental] = group.characters
+  await saveEpicSoulEquipment(client, emptyProfile, { equipment: [] }, now())
+  await saveEpicSoulEquipment(
+    client,
+    supplemental,
+    {
+      equipment: [
+        { slotId: 'TITLE', itemId: 'title' },
+        { slotId: 'SUPPORT_WEAPON', itemId: 'secondary' }
+      ]
+    },
+    now()
+  )
 
   const { start, externalCalls } = await startApi(t, client, gameData, now)
   const empty = await start(browser, group.name)
@@ -447,10 +554,11 @@ test('인증할 장비가 없으면 한 명만 조회하고 다시 시도할 수
   assert.deepEqual(await empty.json(), {
     error: {
       code: 'VERIFICATION_NO_CANDIDATE',
-      message: '인증에 사용할 장비를 찾지 못했습니다. 다시 시도해 주세요.'
+      message:
+        '인증에 사용할 장비를 찾지 못했습니다. 모험단에 속한 캐릭터의 상세 정보를 새로고침한 뒤 다시 시도해 주세요.'
     }
   })
-  assert.equal(externalCalls.length, 1)
+  assert.equal(externalCalls.length, 0)
   assert.equal(await client.adventureVerification.count({ where: { accountId: browser.id } }), 0)
 })
 
@@ -469,17 +577,19 @@ test('한 부위만 착용한 캐릭터는 조회 실패나 손상된 응답으�
   const target = gameData.get(member.characterId)
   assert.ok(target)
   target.equipment = [{ slotId: 'RING', itemId: 'worn-ring' }]
+  await saveEpicSoulEquipment(client, member, { equipment: target.equipment }, now())
   const { start, confirm, externalCalls } = await startApi(t, client, gameData, now)
   const issued = await challengeOf(await start(browser, group.name))
   assert.equal(issued.slotId, 'RING')
   assert.equal(issued.itemId, 'worn-ring')
   const reused = await start(browser, group.name)
   assert.deepEqual(await challengeOf(reused), issued)
-  assert.deepEqual(externalCalls, [member.characterId])
   const occupied = await start(other, group.name)
   assert.equal(await failureCode(occupied, 409), 'VERIFICATION_NO_COMBINATION')
 
+  assert.equal(externalCalls.length, 0)
   const unchanged = await confirm(browser, issued.id)
+  assert.deepEqual(externalCalls, [member.characterId])
   assert.equal(await failureCode(unchanged, 409), 'VERIFICATION_EQUIPMENT_MISMATCH')
 
   for (const invalid of [null, undefined, [{ slotId: 'RING', itemId: '' }]]) {
@@ -579,16 +689,14 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
     characterId: target.characterId,
     characterName: target.characterName,
     jobName: '검신',
-    fame: target.fame,
+    fame: selected.fame,
     slotId: 'WEAPON',
     itemId: 'fixture-WEAPON',
     expiresAt: new Date(timestamp + 10 * minute).toISOString(),
     remainingAttempts: 10,
     nextAttemptAt: null
   })
-  const previousLookups = externalCalls.length
   assert.deepEqual(await challengeOf(await start(first, group.name)), challenge)
-  assert.equal(externalCalls.length, previousLookups)
   const other = await challengeOf(await start(second, group.name))
   assert.equal(other.slotId, 'JACKET')
   assert.equal(other.itemId, 'fixture-JACKET')
@@ -609,7 +717,7 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
     })
   }
 
-  const beforeChecks = externalCalls.length
+  assert.equal(externalCalls.length, 0)
   const mismatchedAccountId = first.id.toString()
   const mismatchedConfirm = await request(
     `${verificationPath}/${challenge.id}/confirm`,
@@ -649,13 +757,15 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
   assert.equal(early.status, 429)
   assert.equal(early.headers.get('Retry-After'), '1')
   assert.deepEqual((await early.json()).challenge, wrongNameBody.challenge)
-  assert.equal(externalCalls.length, beforeChecks)
+  assert.equal(externalCalls.length, 0)
 
   timestamp += 1
+  await saveEpicSoulEquipment(client, selected, { equipment: [fullEquipment[0]] }, now())
   target.equipment = fullEquipment.filter(
     ({ slotId }) => slotId !== challenge.slotId && slotId !== 'EARRING'
   )
   const mismatch = await confirm(first, challenge.id)
+  assert.deepEqual(externalCalls, [selected.characterId])
   assert.equal(mismatch.status, 409)
   assert.equal(mismatch.headers.get('Cache-Control'), 'no-store')
   const mismatchBody = await mismatch.json()
@@ -716,12 +826,18 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
   assert.equal(beforeTransfer.anchorCharacterId, target.characterId)
 
   target.equipment = fullEquipment
+  await saveEpicSoulEquipment(client, selected, { equipment: fullEquipment }, now())
   const beforeTransferCalls = externalCalls.length
   const transfer = await challengeOf(await start(second, group.name))
-  assert.deepEqual(externalCalls.slice(beforeTransferCalls), [target.characterId])
+  assert.equal(externalCalls.length, beforeTransferCalls)
   assert.notEqual(transfer.id, other.id)
+  const sameAnchor = await client.adventureVerification.findUniqueOrThrow({
+    where: { id: transfer.id }
+  })
+  assert.deepEqual(sameAnchor.equipmentSnapshot, issued.equipmentSnapshot)
   target.equipment = fullEquipment.filter(({ slotId }) => slotId !== transfer.slotId)
   assert.equal((await confirm(second, transfer.id, target.characterName)).status, 200)
+  assert.deepEqual(externalCalls.slice(beforeTransferCalls), [target.characterId])
   assert.equal(
     (await client.adventureOwner.findUniqueOrThrow({ where: { adventureId: group.id } })).accountId,
     second.id
@@ -730,16 +846,16 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
   const formerName = group.name
   const currentName = `새-${group.name}`
   gameData.set(target.characterId, null)
-  assert.equal(
-    await failureCode(await start(first, formerName), 409),
-    'VERIFICATION_IDENTITY_CHANGED'
-  )
+  const started = await start(first, formerName)
+  const unavailable = await challengeOf(started)
+  assert.deepEqual(externalCalls.slice(beforeTransferCalls), [target.characterId])
+  const missingAnchor = await confirm(first, unavailable.id)
+  assert.equal(await failureCode(missingAnchor, 409), 'VERIFICATION_IDENTITY_CHANGED')
   gameData.set(target.characterId, target)
   target.adventureName = currentName
-  assert.equal(
-    await failureCode(await start(first, formerName), 409),
-    'VERIFICATION_IDENTITY_CHANGED'
-  )
+  timestamp += 10_000
+  const movedAnchor = await confirm(first, unavailable.id)
+  assert.equal(await failureCode(movedAnchor, 409), 'VERIFICATION_IDENTITY_CHANGED')
   assert.equal(
     (await client.adventureOwner.findUniqueOrThrow({ where: { adventureId: group.id } })).accountId,
     second.id
@@ -781,6 +897,81 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
   }
 })
 
+test('최신 기록이 빈 기존 인증 캐릭터는 추첨에서 빼고 소유권 이전을 확인할 때 소속을 대조한다', {
+  skip: testDatabasePort === undefined
+}, async (t) => {
+  const { client, adventure, account } = configureDatabase(t)
+  const gameData: GameData = new Map()
+  let timestamp = Date.UTC(2026, 11, 23)
+  const now = () => new Date(timestamp)
+  const owner = await account(now())
+  const applicant = await account(now())
+  const group = await adventure('이전확인', [80_000, 75_000], gameData)
+  const [anchor, member] = group.characters
+  const target = gameData.get(member.characterId)
+  const previous = gameData.get(anchor.characterId)
+  assert.ok(target && previous)
+  const verifiedAt = now()
+  await client.adventureOwner.create({
+    data: {
+      accountId: owner.id,
+      adventureId: group.id,
+      anchorServerId: anchor.serverId,
+      anchorCharacterId: anchor.characterId,
+      verifiedAt
+    }
+  })
+  await saveEpicSoulEquipment(client, anchor, { equipment: [] }, now())
+  const { start, confirm, externalCalls } = await startApi(t, client, gameData, now)
+  const started = await start(applicant, group.name)
+  const issued = await challengeOf(started)
+  assert.equal(issued.characterId, member.characterId)
+  assert.equal(externalCalls.length, 0)
+  const stored = await client.adventureVerification.findUniqueOrThrow({ where: { id: issued.id } })
+  const slots = Object.fromEntries(fullEquipment.map(({ slotId, itemId }) => [slotId, itemId]))
+  assert.deepEqual(stored.equipmentSnapshot, {
+    ...slots,
+    ownerCheck: 'on-confirm'
+  })
+  assert.ok(!('ownerCheck' in issued))
+  const reused = await start(applicant, group.name)
+  assert.deepEqual(await challengeOf(reused), issued)
+  assert.equal(externalCalls.length, 0)
+  target.equipment = fullEquipment.filter(({ slotId }) => slotId !== issued.slotId)
+
+  for (const missingOrMoved of [null, { ...previous, adventureName: '다른모험단' }]) {
+    gameData.set(anchor.characterId, missingOrMoved)
+    const denied = await confirm(applicant, issued.id)
+    assert.equal(await failureCode(denied, 409), 'VERIFICATION_IDENTITY_CHANGED')
+    const retained = await client.adventureOwner.findUniqueOrThrow({
+      where: { adventureId: group.id }
+    })
+    assert.equal(retained.accountId, owner.id)
+    timestamp += 10_000
+  }
+
+  gameData.set(anchor.characterId, { ...previous, equipment: null })
+  const failure = await confirm(applicant, issued.id)
+  assert.equal(failure.status, 502)
+  const body = await failure.json()
+  assert.equal(body.error.code, 'VERIFICATION_EQUIPMENT_UNAVAILABLE')
+  assert.equal(body.challenge.remainingAttempts, 7)
+  assert.equal(body.challenge.nextAttemptAt, new Date(timestamp + 10_000).toISOString())
+
+  timestamp += 10_000
+  gameData.set(anchor.characterId, previous)
+  const beforeSuccess = externalCalls.length
+  assert.equal((await confirm(applicant, issued.id)).status, 200)
+  assert.deepEqual(
+    externalCalls.slice(beforeSuccess).sort(),
+    [member.characterId, anchor.characterId].sort()
+  )
+  const transferred = await client.adventureOwner.findUniqueOrThrow({
+    where: { adventureId: group.id }
+  })
+  assert.equal(transferred.accountId, applicant.id)
+})
+
 test('만료, 확인 횟수와 신규 발급의 시간당, 일일 rolling limit 경계를 지킨다', {
   skip: testDatabasePort === undefined
 }, async (t) => {
@@ -793,7 +984,6 @@ test('만료, 확인 횟수와 신규 발급의 시간당, 일일 rolling limit 
   const group = await adventure('한도', [77_000], gameData)
   const { start, confirm, externalCalls } = await startApi(t, client, gameData, now)
   const first = await challengeOf(await start(browser, group.name))
-  const reads = externalCalls.length
   for (let attempt = 0; attempt < 10; attempt += 1) {
     timestamp = initial + attempt * 10_000
     const result = await confirm(browser, first.id, '틀린이름')
@@ -803,7 +993,7 @@ test('만료, 확인 횟수와 신규 발급의 시간당, 일일 rolling limit 
   timestamp += 10_000
   const exhausted = await confirm(browser, first.id, '틀린이름')
   assert.equal(await failureCode(exhausted, 429), 'VERIFICATION_ATTEMPTS_EXHAUSTED')
-  assert.equal(externalCalls.length, reads)
+  assert.equal(externalCalls.length, 0)
   assert.deepEqual(await challengeOf(await start(browser, group.name)), {
     ...first,
     remainingAttempts: 0,
@@ -835,6 +1025,7 @@ test('만료, 확인 횟수와 신규 발급의 시간당, 일일 rolling limit 
   assert.equal(daily.headers.get('Retry-After'), '1')
   timestamp += 1
   assert.notEqual((await challengeOf(await start(browser, group.name))).id, first.id)
+  assert.equal(externalCalls.length, 0)
 })
 
 test('동일 캐릭터의 12개 조합을 서로 다른 계정에 배정하고 모두 사용 중이면 중복 배정하지 않는다', {
@@ -972,7 +1163,6 @@ test('이미 연동된 모험단은 기존 요청을 재사용하지 않고, 인
     }
   })
   const issued = await client.adventureVerification.findMany({ where: { accountId: owner.id } })
-  const lookups = externalCalls.length
   const byId = { adventureId: group.id.toString() }
 
   for (const body of [{ adventureName: group.name }, byId]) {
@@ -985,7 +1175,7 @@ test('이미 연동된 모험단은 기존 요청을 재사용하지 않고, 인
       }
     })
   }
-  assert.equal(externalCalls.length, lookups)
+  assert.equal(externalCalls.length, 0)
   assert.deepEqual(
     await client.adventureVerification.findMany({ where: { accountId: owner.id } }),
     issued
@@ -1006,13 +1196,14 @@ test('이미 연동된 모험단은 기존 요청을 재사용하지 않고, 인
   gameData.set(anchor.characterId, null)
   assert.equal(await failureCode(await start(owner, group.name), 409), 'VERIFICATION_ALREADY_OWNED')
   const reissued = await challengeOf(await request(verificationPath, byId, owner))
-  assert.deepEqual(externalCalls.slice(lookups), [anchor.characterId, replacement.characterId])
+  assert.equal(externalCalls.length, 0)
   assert.notEqual(reissued.id, existing.id)
   replacementProfile.equipment = fullEquipment.filter(({ slotId }) => slotId !== reissued.slotId)
   assert.equal(reissued.characterId, replacementProfile.characterId)
   assert.equal(reissued.characterName, replacementProfile.characterName)
   assert.equal(reissued.itemId, 'fixture-WEAPON')
   const confirmed = await confirm(owner, reissued.id)
+  assert.deepEqual(externalCalls.sort(), [anchor.characterId, replacement.characterId].sort())
   assert.equal(confirmed.status, 200)
   assert.deepEqual(await confirmed.json(), {
     adventureId: group.id.toString(),

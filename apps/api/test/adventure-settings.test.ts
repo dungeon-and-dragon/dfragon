@@ -13,7 +13,8 @@ import {
   readPublicAdventureCharacterKeys,
   recordCharacter,
   recordCharacterBasic,
-  recordCharacterScore
+  recordCharacterScore,
+  saveEpicSoulEquipment
 } from '@dfragon/database'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
@@ -847,7 +848,7 @@ test('이름으로 찾은 모험단 행이 잠금 대기 중 개명되면 신규
   )
 })
 
-test('연동하지 않은 모험단에서 뽑힌 캐릭터의 실측 소속이 DB와 다르면 다른 후보로 넘어가지 않고 발급을 막는다', {
+test('인증 확인 시 캐릭터의 실제 소속이 DB와 다르면 다른 후보로 넘어가지 않고 연동을 막는다', {
   skip: databasePort === undefined
 }, async (t) => {
   const client = database(t)
@@ -857,12 +858,19 @@ test('연동하지 않은 모험단에서 뽑힌 캐릭터의 실측 소속이 D
   const first = await enroll(client, previous, '첫번째후보')
   const second = await enroll(client, previous, '두번째후보')
   assert.equal(second.adventureId, first.adventureId)
+  const equipment = [{ slotId: 'WEAPON', itemId: 'fixture-WEAPON' }]
+
+  for (const member of [first, second]) {
+    await saveEpicSoulEquipment(client, member, { equipment }, new Date())
+  }
+
   const calls: string[] = []
   const request = await startApi(t, client, async (identity) => {
     const member = [first, second].find(({ characterId }) => characterId === identity.characterId)
     assert.ok(member)
     calls.push(identity.characterId)
     const adventureName = identity.characterId === calls[0] ? current : previous
+    const equipment = new Map<string, string>()
 
     return {
       ...identity,
@@ -871,17 +879,25 @@ test('연동하지 않은 모험단에서 뽑힌 캐릭터의 실측 소속이 D
       fame: 80_000,
       jobName: '귀검사',
       jobGrowName: '검신',
-      equipment: new Map(Object.entries(equipmentSnapshot))
+      equipment
     }
   })
 
   const issued = await request('/account/adventure-verifications', applicant, {
     adventureName: previous
   })
-  assert.equal(calls.length, 1)
-  assert.equal(issued.status, 409)
-  assert.equal((await issued.json()).error.code, 'VERIFICATION_IDENTITY_CHANGED')
-  assert.equal(await client.adventureVerification.count({ where: { accountId: applicant.id } }), 0)
+  assert.equal(issued.status, 200)
+  assert.equal(calls.length, 0)
+  const { challenge } = await issued.json()
+  const confirmed = await request(
+    `/account/adventure-verifications/${challenge.id}/confirm`,
+    applicant,
+    {}
+  )
+  assert.equal(confirmed.status, 409)
+  assert.equal((await confirmed.json()).error.code, 'VERIFICATION_IDENTITY_CHANGED')
+  assert.deepEqual(calls, [challenge.characterId])
+  assert.equal(await client.adventureOwner.count({ where: { adventureId: first.adventureId } }), 0)
 })
 
 test('개명한 모험단의 대기 캐릭터가 anchor보다 먼저 수집되면 새 ID를 만들지 않고 기존 숨김 기본값을 적용한다', {
