@@ -144,19 +144,25 @@ it('공개 제작법이 있는 레벨만 오름차순으로 접어 두고 개별
 it('즐겨찾기를 목록 위에 표시하고 다시 마운트해도 복원하며 마지막 항목을 해제하면 영역을 없앤다', async () => {
   await render()
   await toggleLevel(3)
-  const row = container.querySelector('tbody tr')
-  expect(row?.lastElementChild?.querySelector('button')?.getAttribute('aria-label')).toBe(
-    '달빛 물약 즐겨찾기 추가'
-  )
+  const favorite = container.querySelector('tbody tr td:last-child button')
+  expect(favorite?.getAttribute('aria-label')).toBe('달빛 물약 즐겨찾기 추가')
+  expect(favorite?.getAttribute('aria-pressed')).toBe('false')
+  expect(favorite?.querySelector('svg')?.getAttribute('fill')).toBe('none')
   await click('달빛 물약 즐겨찾기 추가')
   expect(localStorage.getItem(favoritesKey)).toBe('["potion"]')
   const first = container.querySelector('section[aria-label="즐겨찾기"]')
   expect(first?.textContent).toContain('달빛 물약')
   expect(first?.textContent).toContain('연금술사')
   expect(container.querySelector('h2')?.textContent).toBe('즐겨찾기')
-  expect(
-    container.querySelectorAll('button[aria-label="달빛 물약 즐겨찾기 해제"][aria-pressed="true"]')
-  ).toHaveLength(2)
+  const selected = container.querySelectorAll(
+    'button[aria-label="달빛 물약 즐겨찾기 해제"][aria-pressed="true"]'
+  )
+
+  expect(selected).toHaveLength(2)
+
+  for (const button of selected) {
+    expect(button.querySelector('svg')?.getAttribute('fill')).toBe('currentColor')
+  }
 
   await act(async () => root.unmount())
   root = createRoot(container)
