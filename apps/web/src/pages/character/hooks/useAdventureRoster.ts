@@ -9,18 +9,13 @@ import {
 import {
   adventureAffiliationKey,
   type AdventureAffiliation,
-  type PublicAdventure,
   requestAdventureAffiliation,
   requestPublicAdventure
 } from '#entities/adventure-guild'
 import { type CharacterIdentity, isSameCharacter } from '#entities/character'
 import { SearchHttpFailure } from '#shared/api/api-error'
 import { useRefetchOnRestore } from '#shared/lib/useRefetchOnRestore'
-
-export type RosterCharacter = PublicAdventure['characters'][number]
-export type RosterState =
-  | { status: 'loading' | 'error' | 'empty' }
-  | { status: 'ready'; characters: readonly RosterCharacter[] }
+import type { RosterCharacter, RosterState } from '#widgets/character-table'
 
 type Access = { affiliation: AdventureAffiliation; ownerId?: string }
 type RosterResult = { access: Access; roster: RosterState }

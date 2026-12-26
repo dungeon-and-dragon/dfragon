@@ -45,6 +45,7 @@ import { nightmareRankingHandlers } from '#pages/clears/nightmare/api/nightmare-
 import { patchSkillVisibilityHandler } from '#pages/stats/api/skill-patch.handlers'
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
+import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 
@@ -2531,6 +2532,7 @@ it('검색 대상에는 전체 서버, 각 서버와 모험단이 있고 서버�
 })
 
 it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 목록을 연다', async () => {
+  stubModal()
   const adventureName = '합성 모험단 가나다라 ABC'
   const missingMessage = '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
   const searched: string[] = []
@@ -2572,10 +2574,11 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
   expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
 
   await searchName(` ${adventureName} `)
-  await waitForPath('/adventures/public/31')
   await vi.waitFor(() =>
-    expect(container.querySelector('main h1')?.textContent).toBe(adventureName)
+    expect(container.querySelector('main dialog[open] h2')?.textContent).toBe(adventureName)
   )
+  expect(window.location.pathname).toBe('/search')
+  expect(new URLSearchParams(window.location.search).get('adventureName')).toBe(adventureName)
   expect(searched).toEqual(['합성 모험단', adventureName])
   expect(searchRequests()).toEqual([])
   expect(requestedPaths('/account/adventures')).toEqual([])
@@ -2633,6 +2636,7 @@ it.each(['비로그인', '소유자', '다른 계정'])(
 )
 
 it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 뒤 새로 확인한 ID의 목록을 연다', async () => {
+  stubModal()
   const adventureName = '합성 모험단'
   let reads = 0
   const pendingResponse = Promise.withResolvers<void>()
@@ -2669,9 +2673,44 @@ it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 �
   expect(container.querySelector('main section p')).toBeNull()
 
   pendingResponse.resolve()
-  await waitForPath('/adventures/public/32')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main dialog[open] h2')?.textContent).toBe(adventureName)
+  )
   await vi.waitFor(() => expect(requestedPaths('/public/adventures/32/characters')).toHaveLength(1))
   expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
+})
+
+it('모험단 팝업을 닫으면 가운데 검색창에서 같은 이름을 다시 찾고 상세에서 뒤로 가면 팝업이 열린다', async () => {
+  stubModal()
+  server.use(
+    ...publicAdventureHandlers,
+    http.get(`${SITE_API_URL}/characters/:serverId/:characterId`, failure)
+  )
+  await openAccountPath('/search?adventureName=모험단1')
+  const dialog = () => container.querySelector<HTMLDialogElement>('main dialog[open]')
+  const firstCard = () => dialog()?.querySelector<HTMLButtonElement>('li button')
+
+  await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
+  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  await vi.waitFor(() => expect(dialog()).toBeNull())
+  expect(window.location.search).toBe('')
+  expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
+  const adventureInput = () =>
+    mainSearchBox().querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')
+  expect(adventureInput()?.value).toBe('모험단1')
+  expect(document.activeElement).toBe(adventureInput())
+
+  await act(async () => mainSearchBox().requestSubmit())
+  await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
+  await act(async () => firstCard()!.click())
+  await waitForPath('/c/cain/story-character-1')
+  await act(async () => window.history.back())
+  await waitForPath('/search')
+  await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
+  await act(async () => dialog()!.querySelector<HTMLButtonElement>('[aria-label="닫기"]')!.click())
+  await vi.waitFor(() => expect(dialog()).toBeNull())
+  expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
+  expect(document.activeElement).toBe(adventureInput())
 })
 
 it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으로 가서 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
@@ -2682,6 +2721,8 @@ it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으
   await searchName(' 한명 ')
 
   await waitForPath('/search')
+  expect(mainSearchBox().closest('main > .site-panels')).not.toBeNull()
+  expect(container.querySelector('main .site-panel-fill')).toBeNull()
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     characterName: '한명',
     serverId: 'all'
@@ -2778,7 +2819,10 @@ it.each(['/search', '/search?utm_source=share'])(
     expect(currentMenu()).toBe('검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
-    const panel = mainSearchBox().closest('.site-panel')
+    expect(mainSearchBox().contains(document.activeElement)).toBe(false)
+    const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
+    expect(panel).not.toBeNull()
+    expect(container.querySelector('main .site-panels')).toBeNull()
     expect(panel?.textContent).not.toContain('캐릭터 또는 모험단 검색')
     expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()
     expect(container.querySelector('main h1, main section h2')).toBeNull()

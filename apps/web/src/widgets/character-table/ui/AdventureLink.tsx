@@ -1,9 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { ClientOnly, Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { readOwnedAdventures, useAccountSession } from '#entities/account'
-import { adventureAffiliationKey, requestAdventureAffiliation } from '#entities/adventure-guild'
+import {
+  type AdventureAffiliation,
+  adventureAffiliationKey,
+  requestAdventureAffiliation
+} from '#entities/adventure-guild'
 import { useRefetchOnRestore } from '#shared/lib/useRefetchOnRestore'
+import { PublicAdventureRosterDialog } from './PublicAdventureRosterDialog'
 
 type AdventureLinkProps = {
   name: string
@@ -31,7 +37,23 @@ function LiveAdventureLink({
   eager = false
 }: AdventureLinkProps): React.JSX.Element {
   const anchor = useRef<HTMLSpanElement>(null)
+  const restoreFocus = useRef(false)
   const [visible, setVisible] = useState(eager)
+  const [open, setOpen] = useState<AdventureAffiliation>()
+
+  useLayoutEffect(() => {
+    if (open === undefined && restoreFocus.current) {
+      restoreFocus.current = false
+      const target = anchor.current?.querySelector<HTMLElement>('button, a') ?? anchor.current
+      target?.focus({ preventScroll: true })
+    }
+  }, [open])
+
+  function close(): void {
+    restoreFocus.current = true
+    setOpen(undefined)
+  }
+
   useEffect(() => {
     const element = anchor.current
     if (eager || element === null) {
@@ -48,12 +70,19 @@ function LiveAdventureLink({
   }, [eager])
 
   return (
-    <span ref={anchor} className={className}>
+    <span ref={anchor} className={className} tabIndex={-1}>
       {visible ? (
-        <ResolvedAdventureLink name={name} serverId={serverId} characterId={characterId} />
+        <ResolvedAdventureLink
+          name={name}
+          serverId={serverId}
+          characterId={characterId}
+          onOpen={setOpen}
+        />
       ) : (
         name
       )}
+      {open !== undefined &&
+        createPortal(<PublicAdventureRosterDialog adventure={open} close={close} />, document.body)}
     </span>
   )
 }
@@ -62,8 +91,8 @@ function ResolvedAdventureLink({
   name,
   serverId,
   characterId,
-  className
-}: AdventureLinkProps): React.JSX.Element {
+  onOpen
+}: AdventureLinkProps & { onOpen: (adventure: AdventureAffiliation) => void }): React.JSX.Element {
   const { account, handleError } = useAccountSession()
   const affiliation = useQuery({
     queryKey: adventureAffiliationKey(serverId, characterId),
@@ -100,7 +129,7 @@ function ResolvedAdventureLink({
   })
 
   if (accountId !== undefined && managed.fetchStatus !== 'idle') {
-    return <span className={className}>{link?.adventureName ?? name}</span>
+    return <span>{link?.adventureName ?? name}</span>
   }
 
   const mine =
@@ -114,7 +143,7 @@ function ResolvedAdventureLink({
         to="/adventures"
         search={{ adventureId: link.adventureId }}
         draggable={false}
-        className={`link ${className ?? ''}`}
+        className="link"
       >
         {link.adventureName}
       </Link>
@@ -122,17 +151,20 @@ function ResolvedAdventureLink({
   }
 
   if (link?.hasVisibleCharacters === true) {
+    const open = () => onOpen(link)
+
     return (
-      <Link
-        to="/adventures/public/$adventureId"
-        params={{ adventureId: link.adventureId }}
+      <button
+        type="button"
+        aria-haspopup="dialog"
         draggable={false}
-        className={`link ${className ?? ''}`}
+        className="link focus-ring"
+        onClick={open}
       >
         {link.adventureName}
-      </Link>
+      </button>
     )
   }
 
-  return <span className={className}>{link?.adventureName ?? name}</span>
+  return <span>{link?.adventureName ?? name}</span>
 }

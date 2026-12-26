@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider
+} from '@tanstack/react-router'
 import { delay, HttpResponse, http } from 'msw'
 import { act } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -20,7 +27,6 @@ beforeEach(() => {
   queries = []
   container = document.createElement('div')
   document.body.append(container)
-  root = createRoot(container)
 })
 
 afterEach(async () => {
@@ -41,6 +47,8 @@ function respond(reply: () => Response | Promise<Response>): void {
 }
 
 function render(): Promise<void> {
+  root = createRoot(container)
+
   return act(async () =>
     root.render(
       <TestQueryClient>
@@ -51,6 +59,45 @@ function render(): Promise<void> {
     )
   )
 }
+
+it('처음에는 가운데에 전체 서버 검색창을 그리고 hydration 후에 닫은 모험단 이름을 복원한다', async () => {
+  function screen(adventureDraft?: string) {
+    const history = createMemoryHistory({ initialEntries: ['/search'] })
+
+    if (adventureDraft !== undefined) {
+      history.replace('/search', { adventureDraft })
+    }
+
+    const routeTree = createRootRoute()
+    const router = createRouter({ routeTree, history })
+
+    return (
+      <TestQueryClient>
+        <RouterContextProvider router={router}>
+          <CharacterSearchScreen />
+        </RouterContextProvider>
+      </TestQueryClient>
+    )
+  }
+
+  container.innerHTML = renderToString(screen())
+  const panel = container.querySelector(':scope > .site-panel.site-panel-fill')
+  expect(panel?.classList.contains('items-center')).toBe(true)
+  expect(panel?.classList.contains('justify-center')).toBe(true)
+  expect(panel?.querySelector('form[role="search"] [aria-label="검색 대상"]')?.textContent).toBe(
+    '전체 서버'
+  )
+  expect(container.querySelector('.site-panels')).toBeNull()
+
+  const onRecoverableError = vi.fn()
+  await act(async () => {
+    root = hydrateRoot(container, screen('모험단1'), { onRecoverableError })
+  })
+  expect(onRecoverableError).not.toHaveBeenCalled()
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')?.value).toBe(
+    '모험단1'
+  )
+})
 
 it('응답을 기다리는 동안 목록 상자를 받는 중으로 두고 고른 서버를 제목 상자에 보인다', async () => {
   respond(async () => {
@@ -84,7 +131,7 @@ it('검색이 실패하면 오류를 알린다', async () => {
   )
 })
 
-it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 그 모험단 링크를 두고 없으면 아무것도 두지 않는다', async () => {
+it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 모험단 팝업 버튼을 두고 없으면 아무것도 두지 않는다', async () => {
   exposeAdventureLinks()
   server.use(
     http.get('*/api/public/adventures/by-character/prey/with-adventure', () =>
@@ -106,7 +153,7 @@ it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 그 모험�
   await render()
 
   await vi.waitFor(() =>
-    expect(container.querySelector('a[href="/adventures/public/31"]')).not.toBeNull()
+    expect(container.querySelector('tbody button[aria-haspopup="dialog"]')).not.toBeNull()
   )
   expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
   const [withAdventure, withoutAdventure] = [...container.querySelectorAll('tbody tr')].map(
@@ -117,10 +164,11 @@ it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 그 모험�
       link.textContent,
       link.getAttribute('href')
     ])
-  ).toEqual([
-    ['합성', '/c/prey/with-adventure'],
-    ['합성 모험단', '/adventures/public/31']
-  ])
+  ).toEqual([['합성', '/c/prey/with-adventure']])
+  expect(withAdventure.querySelector('button[aria-haspopup="dialog"]')?.textContent).toBe(
+    '합성 모험단'
+  )
+  expect(withoutAdventure.querySelector('button[aria-haspopup="dialog"]')).toBeNull()
   expect(withoutAdventure.querySelector('span.flex-col')?.children[0]?.textContent).toBe(
     '프레이합성'
   )

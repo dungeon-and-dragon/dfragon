@@ -138,12 +138,14 @@ it('제목 상자에 길드 이름과 길드원 수만 두고 열은 순번, 캐
     '모험단1'
   ])
   await vi.waitFor(() =>
-    expect(container.querySelector('tbody a[href="/adventures/public/31"]')?.textContent).toBe(
+    expect(container.querySelector('tbody button[aria-haspopup="dialog"]')?.textContent).toBe(
       '모험단1'
     )
   )
   expect(bodyRows()[1]?.textContent).toContain('모험단2')
-  expect(bodyRows()[1]?.querySelector('a[href^="/adventures/"]')).toBeNull()
+  expect(
+    bodyRows()[1]?.querySelector('a[href^="/adventures/"], button[aria-haspopup="dialog"]')
+  ).toBeNull()
 })
 
 it('근사값으로 저장한 점수는 점선 밑줄로 보이고 근사 방법을 title로 전한다', async () => {

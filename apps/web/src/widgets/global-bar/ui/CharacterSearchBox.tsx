@@ -7,6 +7,7 @@ import {
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
+  useLayoutEffect,
   useRef,
   useState
 } from 'react'
@@ -60,8 +61,10 @@ const SIZE_CLASSES = {
 export function CharacterSearchBox({
   size = 'medium',
   characterPage = 'detail',
-  initialQuery
+  initialQuery,
+  adventureDraft
 }: {
+  adventureDraft?: string | undefined
   size?: 'medium' | 'large'
   characterPage?: CharacterPage
   initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
@@ -78,17 +81,25 @@ export function CharacterSearchBox({
   const initialCharacter =
     initialQuery !== undefined && 'characterName' in initialQuery ? initialQuery : undefined
   const [scope, setScope] = useState(
-    initialAdventureName !== undefined
+    initialAdventureName !== undefined || adventureDraft !== undefined
       ? ADVENTURE_SEARCH_SCOPE
       : (initialCharacter?.serverId ?? ALL_CHARACTER_SERVERS)
   )
-  const [name, setName] = useState(initialAdventureName ?? initialCharacter?.characterName ?? '')
+  const [name, setName] = useState(
+    initialAdventureName ?? initialCharacter?.characterName ?? adventureDraft ?? ''
+  )
   const isAdventure = supportsAdventures && scope === ADVENTURE_SEARCH_SCOPE
   const inputLabel = isAdventure ? '모험단 이름' : '캐릭터 이름'
   const [recentOpen, setRecentOpen] = useState(false)
   const boxRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (adventureDraft !== undefined) {
+      inputRef.current?.focus({ preventScroll: true })
+    }
+  }, [adventureDraft])
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     const searchName = name.trim()

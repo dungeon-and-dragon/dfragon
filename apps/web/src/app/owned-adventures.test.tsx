@@ -15,6 +15,8 @@ import {
   storyAdventureWeekly
 } from '#pages/weekly/api/adventure.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
+import { IsolatedBroadcastChannel } from '#testing/test-support/isolated-broadcast-channel'
+import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { TODAY_GRADE_URL } from '#widgets/global-bar/api/today-grade.handlers'
 import { getRouter } from './router'
@@ -46,12 +48,6 @@ const excludedCharacter = roster[1]!
 let container: HTMLDivElement
 let root: Root
 let account: typeof profile | null
-
-// Node의 BroadcastChannel은 병렬 테스트의 독립된 브라우저에서도 서로 메시지를 전달한다.
-class IsolatedBroadcastChannel extends EventTarget {
-  postMessage(): void {}
-  close(): void {}
-}
 
 beforeEach(() => {
   localStorage.clear()
@@ -2237,8 +2233,12 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
 })
 
 it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일괄 변경 버튼이 보이지 않는다', async () => {
+  stubModal()
   account = null
   server.use(
+    http.get(`${API_BASE_URL}/public/adventures/by-name/:name`, () =>
+      HttpResponse.json({ adventureId: '31', adventureName: '모험단1', hasVisibleCharacters: true })
+    ),
     http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
       HttpResponse.json({
         adventureId: '31',
@@ -2248,14 +2248,16 @@ it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일
     )
   )
 
-  await open('/adventures/public/31')
+  await open('/search?adventureName=모험단1')
   await shown(firstCharacter.characterName)
-  expect(main().textContent).not.toContain(excludedCharacter.characterName)
-  expect(main().querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()
-  expect(main().querySelector('button[aria-expanded]')).toBeNull()
-  expect(main().textContent).not.toContain('갱신')
-  expect(main().textContent).not.toContain('선택 공개')
-  expect(main().textContent).not.toContain('선택 숨김')
+  const dialog = main().querySelector('dialog[open]')!
+  expect(dialog.textContent).toContain(firstCharacter.characterName)
+  expect(dialog.textContent).not.toContain(excludedCharacter.characterName)
+  expect(dialog.querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()
+  expect(dialog.querySelector('button[aria-expanded]')).toBeNull()
+  expect(dialog.textContent).not.toContain('갱신')
+  expect(dialog.textContent).not.toContain('선택 공개')
+  expect(dialog.textContent).not.toContain('선택 숨김')
 })
 
 it('통합 목록과 그룹의 열 변경, 그룹별 페이지 이동이나 정렬만 있어도 필터 옆에서 한 번에 초기화한다', async () => {

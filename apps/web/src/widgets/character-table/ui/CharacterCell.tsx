@@ -8,7 +8,7 @@ import {
   ServerBadge
 } from '#entities/character'
 import { Link } from '@tanstack/react-router'
-import { AdventureLink } from '#features/adventure-link'
+import { AdventureLink } from './AdventureLink'
 import type { ReactNode } from 'react'
 import type { StoredCharacter } from '#entities/ranking'
 import { PortraitPreview } from '#shared/ui/PortraitPreview'

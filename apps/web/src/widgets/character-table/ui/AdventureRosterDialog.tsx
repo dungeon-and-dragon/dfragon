@@ -17,9 +17,15 @@ import {
 } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { CharacterMetric, ScoreValue } from '#widgets/character-table'
-import type { RosterCharacter, RosterState } from './hooks/useAdventureRoster'
+import type { PublicAdventure } from '#entities/adventure-guild'
+import { CharacterMetric } from './CharacterMetric'
+import { ScoreValue } from './ScoreValue'
 import './adventure-roster.css'
+
+export type RosterCharacter = PublicAdventure['characters'][number]
+export type RosterState =
+  | { status: 'loading' | 'error' | 'empty' }
+  | { status: 'ready'; characters: readonly RosterCharacter[] }
 
 const PAGE_SIZE = 12
 
@@ -103,13 +109,15 @@ export function AdventureRosterDialog({
   name,
   current,
   roster,
+  emptyMessage = '등록된 캐릭터 없음',
   retry,
   close,
   select
 }: {
   name: string
-  current: CharacterIdentity
+  current?: CharacterIdentity | undefined
   roster: RosterState
+  emptyMessage?: string
   retry: () => void
   close: () => void
   select: (character: RosterCharacter) => void
@@ -178,7 +186,7 @@ export function AdventureRosterDialog({
             <div className="adventure-roster-state">
               {roster.status === 'loading' && <StateMessage kind="pending">받는 중</StateMessage>}
               {roster.status === 'empty' && (
-                <StateMessage kind="empty">등록된 캐릭터 없음</StateMessage>
+                <StateMessage kind="empty">{emptyMessage}</StateMessage>
               )}
               {roster.status === 'error' && (
                 <>
@@ -202,19 +210,15 @@ function RosterPages({
   select
 }: {
   characters: readonly RosterCharacter[]
-  current: CharacterIdentity
+  current?: CharacterIdentity | undefined
   select: (character: RosterCharacter) => void
 }): React.JSX.Element {
   const scrollArea = useRef<HTMLDivElement>(null)
   const footer = useRef<HTMLElement>(null)
   const pageControl = useRef<Element | null>(null)
-  const initialPage =
-    Math.floor(
-      Math.max(
-        0,
-        characters.findIndex((item) => isSameCharacter(item, current))
-      ) / PAGE_SIZE
-    ) + 1
+  const currentIndex =
+    current !== undefined ? characters.findIndex((item) => isSameCharacter(item, current)) : -1
+  const initialPage = Math.floor(Math.max(0, currentIndex) / PAGE_SIZE) + 1
   const [selectedPage, setPage] = useState<number>()
   const page = selectedPage ?? initialPage
   const pageCount = Math.ceil(characters.length / PAGE_SIZE)
@@ -284,7 +288,7 @@ function RosterPages({
             <li key={`${character.serverId}/${character.characterId}`}>
               <CharacterCard
                 character={character}
-                current={isSameCharacter(character, current)}
+                current={current !== undefined && isSameCharacter(character, current)}
                 select={select}
               />
             </li>
