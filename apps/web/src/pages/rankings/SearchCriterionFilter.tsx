@@ -87,7 +87,7 @@ export function SearchCriterionFilter({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Select.Root value={criterion.value} onValueChange={handleCriterionChange} items={CRITERIA}>
-        <Select.Trigger size="sm" aria-label={LABEL}>
+        <Select.Trigger size="sm" aria-label={LABEL} data-filter-active={criterion.value !== FAME}>
           <Select.Value />
         </Select.Trigger>
         <Select.Popup aria-label={LABEL} sheet>

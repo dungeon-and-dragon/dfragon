@@ -59,6 +59,7 @@ function KindPicker({
         label="종류"
         items={KIND_ITEMS}
         value={kind ?? ALL_KINDS}
+        filterActive={kind !== undefined}
         onValueChange={changeKind}
       />
     </div>

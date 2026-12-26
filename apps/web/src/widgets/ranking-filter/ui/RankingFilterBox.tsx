@@ -6,10 +6,9 @@ import { growSprite, jobSprite, roleBadgeSprite } from '#widgets/ranking-filter/
 import { growFilter, growLabel } from '#widgets/ranking-filter/lib/ranking-jobs'
 import { hasRankingFilter } from '#widgets/ranking-filter/model/ranking-search'
 
-// 600px 미만에서는 칩, 선택 상자, 버튼, 입력칸을 24px 높이와 12px 글자로 줄인다.
 const FILTER_BOX =
-  'section flex flex-col gap-3 px-4 [&_*]:font-normal max-sm:[&_:is(.chip,.select,.btn,.field-box)]:h-6 max-sm:[&_:is(.chip,.select,.btn)]:px-2 max-sm:[&_:is(.chip,.select,.btn,.field-input)]:text-xs md:px-3'
-// 600px 미만에서는 라벨을 고르는 줄 위에 작은 글자로 둔다.
+  'section flex flex-col gap-3 px-4 max-sm:[&_.chip]:h-6 max-sm:[&_.chip]:px-2 max-sm:[&_.chip]:text-xs md:px-3'
+const SEARCH_LABELS = '[&_.label]:font-semibold [&_.label]:text-fg-muted'
 const FILTER_ROW = 'flex items-start gap-4 max-sm:flex-col max-sm:gap-1'
 const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto'
 // 900px 미만에서는 칩을 한 줄로 두고 가로로 넘긴다. 넘기는 상자가 고른 칩의 바깥선을 자르지 않도록 위아래 여백을 두고,
@@ -144,6 +143,7 @@ export function RankingFilterBox({
   growRequired?: boolean
   allJobs?: boolean
 }): React.JSX.Element {
+  const typography = onConfirm !== undefined ? SEARCH_LABELS : '[&_*]:font-normal'
   const sets = narrowingOf(filter)
   const jobLabelId = useId()
   const growLabelId = useId()
@@ -165,7 +165,7 @@ export function RankingFilterBox({
   }
 
   return (
-    <div className={FILTER_BOX}>
+    <div className={`${FILTER_BOX} ${typography}`}>
       <div className={FILTER_ROW}>
         <h2 id={jobLabelId} className={FILTER_LABEL}>
           직업
@@ -204,7 +204,7 @@ export function RankingFilterBox({
             </Button>
           )}
           {onReset !== undefined && (
-            <Button variant="secondary" size="sm" disabled={resetDisabled} onClick={onReset}>
+            <Button variant="ghost" size="sm" disabled={resetDisabled} onClick={onReset}>
               초기화
             </Button>
           )}
