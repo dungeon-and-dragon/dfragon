@@ -946,7 +946,6 @@ function serveAdventure(): void {
           {
             adventureId: '31',
             adventureName: '합성 모험단',
-            alias: null,
             color: 'blue',
             needsVerification: false,
             defaultVisible: true,
@@ -1312,7 +1311,7 @@ it('계정 화면에서 로그아웃과 회원탈퇴를 나란히 두고 확인�
           {
             adventureId: '31',
             adventureName: '모험단1',
-            alias: null,
+            alias: '본계정',
             needsVerification: false,
             color: 'blue',
             defaultVisible: true,
@@ -1333,6 +1332,7 @@ it('계정 화면에서 로그아웃과 회원탈퇴를 나란히 두고 확인�
   await vi.waitFor(() => expect(container.querySelector('main')?.textContent).toContain('모험단1'))
   const settings = container.querySelector('main')!
   expect(settings.querySelector('h1')?.textContent).toBe('계정 설정')
+  expect(settings.textContent).not.toContain('본계정')
   expect(settings.textContent).not.toContain('Discord 연결됨')
   expect(settings.textContent).not.toContain('마지막 활동 기준 30일 유지')
   expect(settings.textContent).not.toContain('연동 권한, 개인 설정 삭제, 숨김 상태 유지')
@@ -1374,7 +1374,6 @@ it('다른 계정으로 바뀌거나 로그아웃하면 이전 모험단이 사�
           {
             adventureId: accountId,
             adventureName: accountId === '1' ? '이전 모험단' : '새 모험단',
-            alias: null,
             needsVerification: false,
             color: 'blue',
             defaultVisible: true,
