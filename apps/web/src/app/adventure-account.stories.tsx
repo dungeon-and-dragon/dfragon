@@ -33,6 +33,9 @@ const guestHandlers = [
   http.get('/api/auth/session', () => HttpResponse.json({ account: null }))
 ]
 const verificationHandlers = [
+  http.get('https://img-api.neople.co.kr/df/servers/cain/characters/story-character-1', () =>
+    fetch('./boards/adventure2978/01.png')
+  ),
   todayGradeHandlers.grade(85),
   http.get('/api/auth/session', () =>
     HttpResponse.json({
@@ -51,9 +54,12 @@ function sampleChallenge() {
   return {
     id: '6c0910e9-37c8-4399-b5a3-35bb0a6223e7',
     serverId: 'cain',
+    characterId: 'story-character-1',
+    characterName: '캐릭터1',
     jobName: '眞 웨펀마스터',
     fame: 136_647,
-    slotId: 'JACKET',
+    slotId: 'WAIST',
+    itemId: '20c367fa5eaccbaa7b9fe372d4b94170',
     expiresAt: new Date(Date.now() + 522_000).toISOString(),
     remainingAttempts: 10,
     nextAttemptAt: null
@@ -68,7 +74,14 @@ export const 로그인필요: Story = {
 
 export const 모험단연동: Story = {
   name: '모험단 연동',
-  parameters: { msw: verificationHandlers },
+  parameters: {
+    msw: [
+      ...verificationHandlers,
+      http.post('/api/account/adventure-verifications/:id/confirm', () =>
+        HttpResponse.json({ adventureId: '31', adventureName: '모험단1' })
+      )
+    ]
+  },
   render: () => <AdventureAccountScreen />
 }
 
@@ -78,7 +91,7 @@ export const 모험단인증: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(await canvas.findByRole('textbox', { name: '모험단명' }), '모험단1')
     await userEvent.click(canvas.getByRole('button', { name: '인증 시작' }))
-    await canvas.findByRole('textbox', { name: '캐릭터명' })
+    await canvas.findByText('캐릭터1')
   }
 }
 
@@ -92,8 +105,8 @@ export const 인증오류: Story = {
         HttpResponse.json(
           {
             error: {
-              code: 'VERIFICATION_CHARACTER_NAME_MISMATCH',
-              message: '캐릭터명이 일치하지 않습니다.'
+              code: 'VERIFICATION_EQUIPMENT_MISMATCH',
+              message: '지정한 장비 부위만 해제했는지 확인해 주세요.'
             },
             challenge: {
               ...sampleChallenge(),
@@ -110,7 +123,6 @@ export const 인증오류: Story = {
   play: async (context) => {
     await 모험단인증.play?.(context)
     const { canvas, userEvent } = context
-    await userEvent.type(canvas.getByRole('textbox', { name: '캐릭터명' }), '캐릭터2')
     await userEvent.click(canvas.getByRole('button', { name: '확인' }))
     await canvas.findByRole('alert')
   }

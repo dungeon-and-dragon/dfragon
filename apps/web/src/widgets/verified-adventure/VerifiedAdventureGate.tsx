@@ -86,7 +86,7 @@ function withoutAdventureName(search: Record<string, unknown>) {
 
 function VerificationRequired({ adventureId }: { adventureId?: string }): React.JSX.Element {
   return (
-    <section className="site-panel-fill flex flex-col items-center justify-center gap-3 px-4 py-3">
+    <section className="site-panel-fill flex flex-col items-center justify-center gap-3 px-4 py-2">
       <p className="m-0 text-center text-sm font-semibold text-fg">
         {adventureId ? '이 모험단을 다시 인증해 주세요.' : '모험단 인증이 필요합니다.'}
       </p>
