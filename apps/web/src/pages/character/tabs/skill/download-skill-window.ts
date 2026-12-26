@@ -13,6 +13,11 @@ const ICON_SCALE = ICON_SIZE / TILE_SIZE
 const EXPORT_SCALE = 2
 const FONT_SIZE = 12
 const LEVEL_GAP = 4
+const FOOTER_HEIGHT = 40
+const FOOTER_RIGHT_PADDING = 12
+const BRAND_LOGO_SIZE = 24
+const BRAND_GAP = 6
+const BRAND_TEXT = 'DFragon'
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -62,13 +67,15 @@ function windowStyles(canvas: HTMLCanvasElement) {
   try {
     const computed = getComputedStyle(canvas)
     const numberFontFamily = computed.getPropertyValue('--font-mono').trim() || 'monospace'
+    const brandFontFamily = computed.getPropertyValue('--font-sans').trim() || 'sans-serif'
 
     return {
       text: computed.color,
       rowLabel: computed.textDecorationColor,
       line: computed.borderTopColor,
       selection: computed.outlineColor,
-      numberFont: `${FONT_SIZE}px ${numberFontFamily}`
+      numberFont: `${FONT_SIZE}px ${numberFontFamily}`,
+      brandFont: `400 14px ${brandFontFamily}`
     }
   } finally {
     canvas.remove()
@@ -127,11 +134,15 @@ function savePng(png: Blob): void {
 }
 
 export async function downloadSkillWindow(skillWindow: SkillWindow): Promise<void> {
-  const [art] = await Promise.all([loadSkillArt(skillWindow), document.fonts.ready])
+  const [art, logo] = await Promise.all([
+    loadSkillArt(skillWindow),
+    loadImage('/icons/dfragon-192.png'),
+    document.fonts.ready
+  ])
   const height = skillWindow.rows.length * ROW_HEIGHT + 2 * BORDER_WIDTH
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH * EXPORT_SCALE
-  canvas.height = height * EXPORT_SCALE
+  canvas.height = (height + FOOTER_HEIGHT) * EXPORT_SCALE
   const context = canvas.getContext('2d')
   const tile = document.createElement('canvas')
   tile.width = TILE_SIZE
@@ -212,6 +223,23 @@ export async function downloadSkillWindow(skillWindow: SkillWindow): Promise<voi
       context.fillText(String(icon.level), center, top + ICON_SIZE + LEVEL_GAP + FONT_SIZE / 2)
     }
   }
+
+  context.fillStyle = '#fff'
+  context.fillRect(0, height, WIDTH, FOOTER_HEIGHT)
+  context.font = styles.brandFont
+  context.textAlign = 'right'
+  const brandRight = WIDTH - FOOTER_RIGHT_PADDING
+  const brandCenter = height + FOOTER_HEIGHT / 2
+  const logoLeft = brandRight - context.measureText(BRAND_TEXT).width - BRAND_GAP - BRAND_LOGO_SIZE
+  context.drawImage(
+    logo,
+    logoLeft,
+    brandCenter - BRAND_LOGO_SIZE / 2,
+    BRAND_LOGO_SIZE,
+    BRAND_LOGO_SIZE
+  )
+  context.fillStyle = styles.text
+  context.fillText(BRAND_TEXT, brandRight, brandCenter)
 
   savePng(await pngOf(canvas))
 }
