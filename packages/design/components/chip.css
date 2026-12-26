@@ -228,6 +228,10 @@
     inset: -5px;
   }
 
+  .chip-segmented-underline {
+    overflow: visible;
+  }
+
   .chip-segmented-underline .chip:not(.chip-md)::before {
     inset-inline: 0;
   }
