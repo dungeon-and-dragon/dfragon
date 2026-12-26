@@ -229,6 +229,7 @@
 
 .site-menu-icon {
   display: block;
+  align-self: center;
   position: relative;
   box-sizing: border-box;
   width: var(--size-icon-sm);
@@ -481,12 +482,6 @@ body:has(.site-drawer[open]) {
 
 @media (width < 768px) {
   .site-account-bar {
-    display: none;
-  }
-
-  .site-mobile-header
-    .site-brand-group:last-child:not([data-show-trail]):has(.btn)
-    > span:first-child {
     display: none;
   }
 }

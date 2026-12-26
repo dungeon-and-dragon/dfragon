@@ -770,7 +770,8 @@ it('던전앤라이프 주소를 열면 재료 탭과 첫 상세를 그리고 �
   })
   expect(document.title).toBe('던전앤라이프 - DFragon')
   expect(currentMenu()).toBe('던전앤라이프')
-  expect(container.querySelector('.site-mobile-header')?.textContent).toContain('던전앤라이프')
+  expect(container.querySelector('.site-account-bar')?.textContent).toContain('던전앤라이프')
+  expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('던전앤라이프')
 })
 
 it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸고, 사이트 메뉴에서 마법부여를 지금 항목으로 둔다', async () => {
@@ -1292,6 +1293,8 @@ it('활동 기록 공개 검색 주소를 로그인 상태로 열고 계정을 �
     )
     expect(container.querySelector('main [aria-label="시즌 합계"]')).not.toBeNull()
   })
+
+  expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('활동 기록')
 
   server.use(
     http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: SECOND_ACCOUNT })),

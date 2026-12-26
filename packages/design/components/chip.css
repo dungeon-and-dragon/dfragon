@@ -228,6 +228,28 @@
     inset: -5px;
   }
 
+  /* 32px 칩의 40px 터치 영역을 스크롤 상자 안에 두고, 테두리까지 34px인 줄 높이는 유지한다. */
+  .chip-segmented:not(.chip-segmented-underline):has(.chip:not(.chip-md)) {
+    margin-block: -3px;
+    padding-block: 3px;
+    border: 0;
+    background-clip: content-box;
+
+    & > .chip-group {
+      border: 1px solid var(--color-line);
+      border-radius: inherit;
+    }
+
+    & > .chip-segmented-thumb {
+      inset-block: 4px;
+    }
+
+    /* 좌우는 묶음 테두리와 칩 사이 간격의 절반인 1px까지만 넓힌다. */
+    & .chip:not(.chip-md)::before {
+      inset-inline: -2px;
+    }
+  }
+
   .chip-segmented-underline {
     overflow: visible;
   }
