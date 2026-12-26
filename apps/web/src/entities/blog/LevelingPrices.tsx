@@ -2,8 +2,7 @@ import { professionItemIconUrl } from '@dfragon/lib/professions'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { useProfessionCatalog, useProfessionPrices } from '#entities/profession/@x/blog'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
-import { type Budget, guides, tuningTotal } from './leveling-builds'
-import { LevelingChart } from './LevelingChart'
+import { type Budget, guides } from './leveling-builds'
 
 const marketItems = new Map<string, string>()
 for (const { plans } of guides) {
@@ -92,7 +91,7 @@ export function GuideIcon({ name, itemKey }: { name: string; itemKey?: string })
   return <img src={src} width={24} height={24} loading="lazy" alt="" onError={handleError} />
 }
 
-function PriceStatus() {
+export function PriceStatus() {
   const market = useContext(PriceContext)
 
   if (!market || market.loading) {
@@ -151,34 +150,6 @@ function liveCost(budget: Budget, market: ReturnType<typeof useLevelingPrices> |
   }
 
   return Math.round(total)
-}
-
-export function PriceComparison() {
-  const market = useContext(PriceContext)
-  const rows = guides.map(({ name, plans }) => {
-    const costs = plans.map(({ label, master }) => {
-      const total = liveCost(master, market)
-      const value = total ?? master.reference
-
-      const reference = total === null
-
-      return { label, value, reference }
-    })
-
-    return { name, costs }
-  })
-
-  rows.push({
-    name: '해체가',
-    costs: [{ label: '튜닝만', value: tuningTotal, reference: false }]
-  })
-
-  return (
-    <>
-      <PriceStatus />
-      <LevelingChart rows={rows} />
-    </>
-  )
 }
 
 export function EstimatedGold({ budget }: { budget: Budget }) {

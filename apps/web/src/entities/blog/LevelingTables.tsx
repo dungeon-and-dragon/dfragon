@@ -1,67 +1,10 @@
 import { DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import { type Guide, guides, levels, tuningTotal } from './leveling-builds'
-import { EstimatedGold, GuideIcon, LevelingPrices, PriceComparison } from './LevelingPrices'
+import { EstimatedGold, GuideIcon, PriceStatus } from './LevelingPrices'
 
 const quantityFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 const recipeColumn = '제조법 (요구 레벨)'
-
-export function GuideImage({
-  name,
-  alt,
-  width = 960,
-  height = 240
-}: {
-  name: string
-  alt: string
-  width?: number
-  height?: number
-}) {
-  const [failed, setFailed] = useState(false)
-
-  function handleError() {
-    setFailed(true)
-  }
-
-  function checkImage(image: HTMLImageElement | null) {
-    if (image?.complete && image.naturalWidth === 0) {
-      handleError()
-    }
-  }
-
-  if (failed) {
-    return null
-  }
-
-  return (
-    <figure className="m-0 bg-surface">
-      <img
-        ref={checkImage}
-        className="h-auto w-full"
-        src={`/professions/assets/${name}.webp`}
-        alt={alt}
-        width={width}
-        height={height}
-        loading={name === 'hero' ? 'eager' : 'lazy'}
-        onError={handleError}
-      />
-    </figure>
-  )
-}
-
-export function LevelingBody({ children }: { children: ReactNode }) {
-  return (
-    <LevelingPrices>
-      <GuideImage
-        name="hero"
-        width={1200}
-        height={480}
-        alt="전문직업 4종 1레벨부터 마스터까지, 11레벨 숙련도 1,067, 마스터 숙련도 1,195"
-      />
-      {children}
-    </LevelingPrices>
-  )
-}
 
 function GuideTable({
   title,
@@ -107,7 +50,7 @@ function GuideTable({
 export function LevelTable({ disjointer = false }: { disjointer?: boolean }) {
   const columns = ['전문직업 레벨', '최소 캐릭터 레벨', '진입 숙련도']
   const lastLevel = levels[levels.length - 1]
-  const master = ['M', lastLevel.character, '1,195']
+  const master = ['만렙', lastLevel.character, '1,195']
   const rows: ReactNode[][] = levels.map(
     ({ level, character, mastery, tuning, repair, durability }) => {
       const common = [level, character, quantityFormat.format(mastery)]
@@ -153,16 +96,15 @@ export function Summary() {
 
   return (
     <>
-      <PriceComparison />
+      <PriceStatus />
       <GuideTable
         title="전문직업별 예상 비용 (골드)"
-        columns={['직업', '조달 방법', '1 → M', '1 → 11', '학습비', '기대 시도', '교환 기간']}
+        columns={['직업', '조달 방법', '1 → 만렙', '1 → 11', '학습비', '기대 시도', '교환 기간']}
         rows={rows}
       />
       <p>
-        ‘1 → 11’은 마스터 경로를 따라가며 11레벨에 처음 도달할 때까지 드는 금액이며, 학습비와 기대
-        시도 횟수, 교환 기간은 마스터(M) 기준입니다. 해체가 비용에는 수리비와 해체할 장비값이
-        포함되지 않았습니다.
+        ‘1 → 11’은 같은 경로로 11레벨에 처음 도달할 때까지 드는 금액입니다. 학습비와 기대 시도 횟수,
+        교환 기간은 만렙 기준입니다. 해체가 비용에는 수리비와 해체할 장비값이 포함되지 않았습니다.
       </p>
     </>
   )
@@ -188,11 +130,11 @@ export function CraftGuide({ guide }: { guide: Guide }) {
         title={name + ' 누적 비용 (골드)'}
         columns={[
           '조달 방법',
-          '1 → M',
+          '1 → 만렙',
           '1 → 11',
-          '1 → M 시도',
+          '1 → 만렙 시도',
           '1 → 11 시도',
-          '1 → M 무색 큐브 조각'
+          '1 → 만렙 무색 큐브 조각'
         ]}
         rows={plans.map(({ label, master, checkpoint }) => [
           label,
@@ -232,7 +174,7 @@ export function CraftGuide({ guide }: { guide: Guide }) {
         )
       })}
       <GuideTable
-        title={name + ' 마스터까지 필요한 재료'}
+        title={name + ' 만렙까지 필요한 재료'}
         columns={['재료', '경매장 경로', '교환 경로', '교환 1개당 무색 큐브 조각']}
         rows={[...new Set(plans.flatMap(({ master }) => [...master.quantities.keys()]))].map(
           (item) => [
