@@ -77,12 +77,10 @@ async function readPublicRoster(adventureName: string, signal: AbortSignal) {
 
 export function PublicAdventureSearch({
   adventureName: urlName,
-  raiseSearch,
   rememberInBrowser = true,
   children
 }: {
   adventureName: string | null | undefined
-  raiseSearch: boolean | undefined
   rememberInBrowser?: boolean
   children: (adventure: VerifiedAdventure) => ReactNode
 }): React.JSX.Element {
@@ -148,9 +146,7 @@ export function PublicAdventureSearch({
   )
 
   if (adventureName === '') {
-    const layout = raiseSearch ? 'site-empty-search' : 'flex items-center justify-center'
-
-    return <div className={`site-panel site-panel-fill min-w-0 p-4 ${layout}`}>{form}</div>
+    return <div className="site-panel site-panel-fill site-empty-search min-w-0 p-4">{form}</div>
   }
 
   return (
