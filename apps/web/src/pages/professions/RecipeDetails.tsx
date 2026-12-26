@@ -2,7 +2,7 @@ import type { ProfessionCatalogItem, ProfessionCatalogRecipe } from '@dfragon/li
 import { ChipGroup, StatusChip } from '@dfragon/ui'
 import { type ChangeEvent, type ReactNode, useState } from 'react'
 import { calculateRecipe, type CraftOptions, type MaterialCost } from '#entities/profession'
-import { formatSeoulFullDateTime } from '#shared/lib/time-format'
+import { RelativeTime } from '#shared/ui/RelativeTime'
 import { gold } from './gold'
 import { MarketPrice, ProfessionIcon } from './price'
 import { materialRecipe, PROFESSIONS, type RecipeNavigation } from './recipeNavigation'
@@ -332,7 +332,7 @@ export function RecipeDetails({
         <Amount label="제작 횟수" min={1} value={amount} change={setAmount} />
         {checkedAt && (
           <span className="ml-auto text-xs text-fg-muted">
-            시세 기준 <time dateTime={checkedAt}>{formatSeoulFullDateTime(checkedAt)}</time>
+            시세 기준 <RelativeTime at={checkedAt} className="tabular-nums" />
           </span>
         )}
       </div>
