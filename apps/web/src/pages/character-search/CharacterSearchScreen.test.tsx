@@ -60,7 +60,7 @@ function render(): Promise<void> {
   )
 }
 
-it('처음에는 가운데에 전체 서버 검색창을 그리고 hydration 후에 닫은 모험단 이름을 복원한다', async () => {
+it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고 hydration 후에 닫은 모험단 이름을 복원한다', async () => {
   function screen(adventureDraft?: string) {
     const history = createMemoryHistory({ initialEntries: ['/search'] })
 
@@ -82,8 +82,7 @@ it('처음에는 가운데에 전체 서버 검색창을 그리고 hydration 후
 
   container.innerHTML = renderToString(screen())
   const panel = container.querySelector(':scope > .site-panel.site-panel-fill')
-  expect(panel?.classList.contains('items-center')).toBe(true)
-  expect(panel?.classList.contains('justify-center')).toBe(true)
+  expect(panel?.classList.contains('site-empty-search')).toBe(true)
   expect(panel?.querySelector('form[role="search"] [aria-label="검색 대상"]')?.textContent).toBe(
     '전체 서버'
   )

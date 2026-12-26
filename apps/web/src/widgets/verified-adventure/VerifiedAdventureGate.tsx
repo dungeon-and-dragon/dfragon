@@ -34,6 +34,7 @@ export type VerifiedAdventure = {
 
 type GateProps = {
   tabsInContent?: boolean
+  raiseSearch?: boolean
   children: (adventure: VerifiedAdventure) => ReactNode
 }
 
@@ -44,7 +45,9 @@ export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
     const adventureName = adventureNameSchema.parse(name)
 
     return (
-      <PublicAdventureSearch adventureName={adventureName}>{props.children}</PublicAdventureSearch>
+      <PublicAdventureSearch adventureName={adventureName} raiseSearch={props.raiseSearch}>
+        {props.children}
+      </PublicAdventureSearch>
     )
   }
 

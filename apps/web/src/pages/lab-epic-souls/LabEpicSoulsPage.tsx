@@ -3,7 +3,7 @@ import { LabEpicSoulsScreen } from './LabEpicSoulsScreen'
 
 export function LabEpicSoulsPage(): React.JSX.Element {
   return (
-    <VerifiedAdventureGate tabsInContent>
+    <VerifiedAdventureGate raiseSearch tabsInContent>
       {(adventure) => <LabEpicSoulsScreen {...adventure} />}
     </VerifiedAdventureGate>
   )
