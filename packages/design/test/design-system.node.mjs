@@ -14,7 +14,6 @@ const PUBLIC_WEB_TOKEN_NAMES = new Set([
   'color-web-outer',
   'color-web-pale',
   'color-web-sidebar',
-  'color-web-tray',
   'content-prose-max-width',
   'layout-max-width',
   'layout-min-pc-width'

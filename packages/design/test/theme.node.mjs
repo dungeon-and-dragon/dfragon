@@ -118,13 +118,11 @@ test('공개 웹은 흰 canvas와 전용 외곽 배경을 쓰고 라이트로 �
   assert.match(block(theme, '@theme static {'), CANVAS_COLOR_PATTERN)
   assert.match(scope, /--color-web-pale:\s*var\(--color-web-outer\);/)
   assert.match(scope, /--color-web-sidebar:\s*var\(--color-canvas\);/)
-  assert.ok(scope.includes('--color-web-tray: var(--color-inset);'))
   assert.ok(!scopedNames.includes('--color-canvas'))
   assert.deepEqual(webOnlyNames.toSorted(), [
     '--color-web-outer',
     '--color-web-pale',
     '--color-web-sidebar',
-    '--color-web-tray',
     ...Object.keys(PUBLIC_WEB_LAYOUT_TOKENS)
   ])
   assert.equal(new Set(scopedNames).size, scopedNames.length)
