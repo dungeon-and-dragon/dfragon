@@ -29,7 +29,6 @@ const ADVENTURES = [
   {
     adventureId: '31',
     adventureName: '모험단1',
-    alias: '본계정',
     color: 'blue',
     needsVerification: false,
     defaultVisible: true
@@ -37,7 +36,6 @@ const ADVENTURES = [
   {
     adventureId: '32',
     adventureName: '모험단2',
-    alias: '부계정',
     color: 'green',
     needsVerification: false,
     defaultVisible: true
@@ -118,11 +116,9 @@ const handlers = [
   ),
   http.get('/api/account/adventures', () => HttpResponse.json({ adventures })),
   http.post('/api/account/adventures/:adventureId/settings', async ({ params, request }) => {
-    const { accountId: _, ...patch } = (await request.json()) as {
-      accountId: string
-    } & Partial<Pick<OwnedAdventure, 'defaultVisible' | 'alias' | 'color'>>
+    const { defaultVisible } = (await request.json()) as Pick<OwnedAdventure, 'defaultVisible'>
     adventures = adventures.map((adventure) =>
-      adventure.adventureId === params.adventureId ? { ...adventure, ...patch } : adventure
+      adventure.adventureId === params.adventureId ? { ...adventure, defaultVisible } : adventure
     )
 
     return new HttpResponse(null, { status: 204 })

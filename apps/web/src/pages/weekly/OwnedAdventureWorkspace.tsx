@@ -206,8 +206,8 @@ function ManagementView({
               {adventures.map((adventure) => (
                 <Tabs.Tab key={adventure.adventureId} value={adventure.adventureId}>
                   <AdventureRosterLabel
-                    name={adventure.alias ?? adventure.adventureName}
-                    color={ADVENTURE_COLORS[adventure.color].style}
+                    name={adventure.adventureName}
+                    color={ADVENTURE_COLORS[adventure.color]}
                   />
                 </Tabs.Tab>
               ))}
@@ -240,7 +240,6 @@ function ManagementView({
         <OwnedAdventureSummary
           key={`${accountId}:${solo.adventure.adventureId}`}
           group={solo}
-          showAlias={adventures.length > 1}
           onToggle={toggleRow}
           onChangeVisibility={changeVisibilityBatch}
           onNavigate={onNavigate}
@@ -572,8 +571,8 @@ function GroupCard({
               className="size-icon-sm text-fg-muted group-not-open:-rotate-90"
             />
             <AdventureRosterLabel
-              name={adventure.alias ?? adventure.adventureName}
-              color={ADVENTURE_COLORS[adventure.color].style}
+              name={adventure.adventureName}
+              color={ADVENTURE_COLORS[adventure.color]}
             />
             {groupRows.length > 0 && (
               <>
@@ -600,17 +599,14 @@ function GroupCard({
 
 function OwnedAdventureSummary({
   group,
-  showAlias,
   onNavigate,
   ...rosterActions
 }: RosterActions & {
   group: AdventureGroup
-  showAlias: boolean
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
   const { adventure } = group
   const { adventureId, adventureName } = adventure
-  const name = showAlias ? (adventure.alias ?? adventureName) : adventureName
 
   function openSettings(): void {
     onNavigate({ adventureId, panel: 'settings' })
@@ -620,19 +616,12 @@ function OwnedAdventureSummary({
     <>
       <section className="site-panel">
         <header className="flex flex-wrap items-center justify-between gap-3 p-4 min-[900px]:p-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="text-xl font-semibold text-fg">
-              <AdventureRosterLabel name={name} color={ADVENTURE_COLORS[adventure.color].style} />
-            </h2>
-            {name !== adventureName && (
-              <span className="truncate text-xs text-fg-subtle">{adventureName}</span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={openSettings}>
-              수정
-            </Button>
-          </div>
+          <h2 className="min-w-0 text-xl font-semibold text-fg">
+            <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
+          </h2>
+          <Button size="sm" onClick={openSettings}>
+            수정
+          </Button>
         </header>
       </section>
       <section className="site-panel">

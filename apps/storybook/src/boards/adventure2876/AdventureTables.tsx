@@ -25,8 +25,6 @@ import {
   type GuildConfig,
   type GuildId,
   WEEKLY_COLUMNS,
-  guildColorClass,
-  guildDisplayName,
   isClearedColumn
 } from './adventure2876.data'
 
@@ -107,8 +105,8 @@ function MobileWeeklyCluster({ row }: { row: BoardMember }): React.JSX.Element {
 function GuildChip({ guild }: { guild: GuildConfig }): React.JSX.Element {
   return (
     <span className="inline-flex max-w-full items-center gap-1">
-      <span aria-hidden="true" className={`adv2876-dot ${guildColorClass(guild.color)}`} />
-      <span className="truncate">{guildDisplayName(guild)}</span>
+      <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+      <span className="truncate">{guild.name}</span>
     </span>
   )
 }
@@ -133,11 +131,8 @@ function MemberCharacterCell({
               <>
                 <span aria-hidden="true" className="h-[10px] w-px bg-line-strong" />
                 <span className="inline-flex min-w-0 items-center gap-1 text-fg-muted">
-                  <span
-                    aria-hidden="true"
-                    className={`adv2876-dot ${guildColorClass(guild.color)}`}
-                  />
-                  <span className="truncate">{guildDisplayName(guild)}</span>
+                  <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+                  <span className="truncate">{guild.name}</span>
                 </span>
               </>
             )}

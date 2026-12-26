@@ -25,9 +25,6 @@ import { OwnerWeeklyTable, PublicMemberTable, SettingsMemberTable } from './Adve
 import {
   ACCOUNT_PROFILE,
   type BoardMember,
-  GUILD_COLORS,
-  type GuildColorId,
-  type GuildColorOption,
   type GuildConfig,
   type GuildId,
   INITIAL_GUILDS,
@@ -35,8 +32,6 @@ import {
   type Page,
   VERIFICATION_CHALLENGE,
   WEEKLY_COLUMNS,
-  guildColorClass,
-  guildDisplayName,
   isClearedColumn
 } from './adventure2876.data'
 import './adventure2876.css'
@@ -101,10 +96,7 @@ function GuestView({
             <Tabs.Tab value="all">전체 보기</Tabs.Tab>
             {guilds.map((guild) => (
               <Tabs.Tab key={guild.id} value={guild.id}>
-                <span
-                  aria-hidden="true"
-                  className={`adv2876-dot ${guildColorClass(guild.color)}`}
-                />
+                <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
                 {guild.name}
               </Tabs.Tab>
             ))}
@@ -209,9 +201,8 @@ function AccountGuildRow({
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-3">
       <div className="flex min-w-0 items-center gap-2">
-        <span aria-hidden="true" className={`adv2876-dot ${guildColorClass(guild.color)}`} />
-        <span className="truncate font-semibold text-fg">{guildDisplayName(guild)}</span>
-        <span className="text-xs text-fg-subtle">{guild.name}</span>
+        <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+        <span className="truncate font-semibold text-fg">{guild.name}</span>
         <span className="section-title-count">{count}</span>
       </div>
       <Button size="sm" variant="ghost" onClick={handleManage}>
@@ -445,34 +436,6 @@ function VerificationView({
   )
 }
 
-function ColorSwatchButton({
-  option,
-  selected,
-  onSelect
-}: {
-  option: GuildColorOption
-  selected: boolean
-  onSelect: (id: GuildColorId) => void
-}): React.JSX.Element {
-  function handleClick(): void {
-    onSelect(option.id)
-  }
-
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      aria-label={option.label}
-      title={option.label}
-      className="adv2876-swatch focus-ring"
-      onClick={handleClick}
-    >
-      <span aria-hidden="true" className={`adv2876-swatch-fill ${option.swatchClass}`} />
-    </button>
-  )
-}
-
 function DraggableGuildChip({
   guild,
   onReorder
@@ -506,7 +469,7 @@ function DraggableGuildChip({
     <button
       type="button"
       draggable
-      aria-label={`${guildDisplayName(guild)} 순서 변경`}
+      aria-label={`${guild.name} 순서 변경`}
       className="adv2876-drag-chip focus-ring"
       onClick={handleClick}
       onDragStart={handleDragStart}
@@ -514,8 +477,8 @@ function DraggableGuildChip({
       onDrop={handleDrop}
     >
       <GripIcon />
-      <span aria-hidden="true" className={`adv2876-dot ${guildColorClass(guild.color)}`} />
-      <span>{guildDisplayName(guild)}</span>
+      <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+      <span>{guild.name}</span>
     </button>
   )
 }
@@ -549,9 +512,8 @@ function GroupedGuildSection({
         <summary className="focus-ring-inset">
           <span className="flex min-w-0 items-center gap-2">
             <ChevronDownIcon aria-hidden="true" className="adv2876-group-chevron" />
-            <span aria-hidden="true" className={`adv2876-dot ${guildColorClass(guild.color)}`} />
-            <span className="truncate font-semibold text-fg">{guildDisplayName(guild)}</span>
-            <span className="text-xs text-fg-subtle">{guild.name}</span>
+            <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+            <span className="truncate font-semibold text-fg">{guild.name}</span>
             <span className="section-title-count">{rows.length}</span>
             <span className="badge bg-inset text-fg-muted max-sm:hidden">숙제 {weeklyCount}</span>
           </span>
@@ -606,8 +568,6 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
   const activeGuild = guildsById.get(activeGuildId) ?? INITIAL_GUILDS[0]!
   const activeGuildMembers = members.filter((member) => member.guildId === activeGuild.id)
   const publicMembers = activeGuildMembers.filter((member) => member.visible)
-  const activeGuildLabel =
-    page === 'preview' || page === 'public' ? activeGuild.name : guildDisplayName(activeGuild)
 
   function handleNavigate(next: Page): void {
     if (next === 'guest') {
@@ -759,19 +719,6 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
     applyBulk({ weekly: false })
   }
 
-  function handleAliasChange(event: React.ChangeEvent<HTMLInputElement>): void {
-    const alias = event.target.value
-    setGuilds((current) =>
-      current.map((guild) => (guild.id === activeGuild.id ? { ...guild, alias } : guild))
-    )
-  }
-
-  function handleColorChange(color: GuildColorId): void {
-    setGuilds((current) =>
-      current.map((guild) => (guild.id === activeGuild.id ? { ...guild, color } : guild))
-    )
-  }
-
   function handleDefaultVisibleChange(defaultVisible: boolean): void {
     setGuilds((current) =>
       current.map((guild) => (guild.id === activeGuild.id ? { ...guild, defaultVisible } : guild))
@@ -820,7 +767,7 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
     <AdventureShell
       key={initialPage}
       page={page}
-      activeGuildLabel={activeGuildLabel}
+      activeGuildLabel={activeGuild.name}
       onNavigate={handleNavigate}
     >
       {page === 'guest' && (
@@ -896,11 +843,8 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
                 <Tabs.Tab value="all">전체 보기</Tabs.Tab>
                 {guilds.map((guild) => (
                   <Tabs.Tab key={guild.id} value={guild.id}>
-                    <span
-                      aria-hidden="true"
-                      className={`adv2876-dot ${guildColorClass(guild.color)}`}
-                    />
-                    {guildDisplayName(guild)}
+                    <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
+                    {guild.name}
                   </Tabs.Tab>
                 ))}
               </Tabs.List>
@@ -969,12 +913,8 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
               <section className="site-panel">
                 <div className="adv2876-panel-head">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className={`adv2876-dot ${guildColorClass(activeGuild.color)}`}
-                    />
-                    <h2 className="truncate text-xl font-semibold text-fg">{activeGuildLabel}</h2>
-                    <span className="text-xs text-fg-subtle">{activeGuild.name}</span>
+                    <span aria-hidden="true" className={`adv2876-dot ${activeGuild.colorClass}`} />
+                    <h2 className="truncate text-xl font-semibold text-fg">{activeGuild.name}</h2>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button size="sm" variant="secondary" onClick={handleOpenPreview}>
@@ -1034,34 +974,7 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
                   </div>
                 </div>
 
-                <div className="grid gap-6 p-4 md:grid-cols-3 md:p-3">
-                  <TextField size="sm">
-                    <TextFieldLabel>별칭</TextFieldLabel>
-                    <TextFieldInput
-                      value={activeGuild.alias}
-                      placeholder={activeGuild.name}
-                      onChange={handleAliasChange}
-                    />
-                  </TextField>
-
-                  <div className="flex flex-col gap-2">
-                    <span className="field-label">구분 색상</span>
-                    <div
-                      role="radiogroup"
-                      aria-label="구분 색상"
-                      className="flex flex-wrap items-center gap-2 pt-1"
-                    >
-                      {GUILD_COLORS.map((option) => (
-                        <ColorSwatchButton
-                          key={option.id}
-                          option={option}
-                          selected={activeGuild.color === option.id}
-                          onSelect={handleColorChange}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
+                <div className="p-4 md:p-3">
                   <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                     <legend className="field-label mb-2">새 캐릭터 기본값</legend>
                     <div className="flex flex-wrap items-center gap-4">

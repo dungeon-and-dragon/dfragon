@@ -23,7 +23,6 @@ const account = { id: '1', displayName: '프로필1', username: 'profile1', avat
 const ownerRecord = {
   adventureId: '31',
   adventureName: '같은 이름',
-  alias: null,
   color: 'blue',
   needsVerification: false,
   defaultVisible: false,

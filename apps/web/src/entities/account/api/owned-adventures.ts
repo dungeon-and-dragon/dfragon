@@ -5,7 +5,6 @@ const ownedAdventure = z.object({
   adventureId: z.string(),
   adventureName: z.string(),
   needsVerification: z.boolean(),
-  alias: z.string().nullable(),
   color: z.enum(['blue', 'green', 'yellow', 'pink', 'purple', 'gray']),
   defaultVisible: z.boolean()
 })

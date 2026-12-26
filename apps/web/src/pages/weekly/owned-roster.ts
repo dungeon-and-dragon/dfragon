@@ -5,13 +5,13 @@ import { characterKey } from './api/owned-management'
 import type { AdventureGroup } from './api/useOwnedManagement'
 
 export const ADVENTURE_COLORS = {
-  blue: { label: '파랑', style: 'bg-chart-1' },
-  green: { label: '초록', style: 'bg-chart-3' },
-  yellow: { label: '노랑', style: 'bg-chart-4' },
-  pink: { label: '분홍', style: 'bg-chart-5' },
-  purple: { label: '보라', style: 'bg-chart-7' },
-  gray: { label: '회색', style: 'bg-chart-base' }
-} satisfies Record<OwnedAdventure['color'], { label: string; style: string }>
+  blue: 'bg-chart-1',
+  green: 'bg-chart-3',
+  yellow: 'bg-chart-4',
+  pink: 'bg-chart-5',
+  purple: 'bg-chart-7',
+  gray: 'bg-chart-base'
+} satisfies Record<OwnedAdventure['color'], string>
 
 const SHORT_NAMES: Readonly<Record<string, string | undefined>> = {
   '무너진 성자 미카엘라': '미카엘라',
@@ -37,8 +37,7 @@ export function rosterRows(group: AdventureGroup): AdventureRosterRow[] {
   const done = new Map(
     weekly?.characters.map((character) => [characterKey(character), character.weeklyClears])
   )
-  const adventureName = adventure.alias ?? adventure.adventureName
-  const adventureColor = ADVENTURE_COLORS[adventure.color].style
+  const adventureColor = ADVENTURE_COLORS[adventure.color]
 
   return roster.characters.map((character) => {
     const weeklyClears = done.get(characterKey(character)) ?? null
@@ -46,7 +45,7 @@ export function rosterRows(group: AdventureGroup): AdventureRosterRow[] {
     return {
       ...character,
       adventureId: adventure.adventureId,
-      adventureName,
+      adventureName: adventure.adventureName,
       adventureColor,
       weeklyClears
     }
