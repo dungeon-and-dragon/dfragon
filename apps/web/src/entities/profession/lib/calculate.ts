@@ -210,7 +210,7 @@ export function calculateRecipe(
       visitedItemKeys.delete(key)
     }
 
-    const override = options.craftOverridesByItemKey?.[key] ?? 'auto'
+    const override = options.craftOverridesByItemKey?.[key] ?? 'buy'
     const craftCost = best?.cost ?? null
     const cheaper = craftCost !== null && (purchase.cost === null || craftCost < purchase.cost)
     const craftCount = best?.count ?? 0

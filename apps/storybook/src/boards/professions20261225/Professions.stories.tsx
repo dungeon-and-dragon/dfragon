@@ -38,6 +38,8 @@ const meta = {
     const table = await canvas.findByRole('table', { name: 'Lv. 3 제작법' })
     const potion = within(table).getByRole('button', { name: '달빛 물약' })
     await userEvent.click(potion)
+    const craft = await canvas.findByRole('button', { name: '직작', pressed: false })
+    await userEvent.click(craft)
     await canvas.findByText('달빛 꽃잎')
   }
 } satisfies Meta

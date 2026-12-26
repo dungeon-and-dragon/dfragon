@@ -14,9 +14,20 @@ import { indexCrafts, priceItemKeys } from './recipes'
 
 const index = indexCrafts(catalog)
 
-it('중간재 직작과 구매를 비교하고 보유량은 추가 지출에서만 뺀다', () => {
+it('직작이 더 저렴해도 중간재는 구매가 기본이고 보유량은 추가 지출에서만 뺀다', () => {
   const result = calculateRecipe(index, potion, {
     prices,
+    ownedByItemKey: { mixture: 1, flower: 2 }
+  })
+
+  expect(result).toMatchObject({ craftCost: 455, additionalCost: 305 })
+  expect(result.materials[0]).toMatchObject({ method: 'buy', cost: 450, children: [] })
+})
+
+it('직작을 선택하면 하위 재료로 원가와 추가 지출을 계산한다', () => {
+  const result = calculateRecipe(index, potion, {
+    prices,
+    craftOverridesByItemKey: { mixture: 'craft' },
     ownedByItemKey: { mixture: 1, flower: 2 }
   })
 
@@ -31,16 +42,19 @@ it('중간재 직작과 구매를 비교하고 보유량은 추가 지출에서�
   expect(result.materials[0]).toMatchObject({
     method: 'craft',
     purchase: { cost: 450 },
-    craftCost: 300
+    craftCost: 300,
+    children: [{ item: { key: 'flower' }, quantity: 6, cost: 300 }]
   })
+})
 
-  expect(
-    calculateRecipe(index, potion, { prices, craftOverridesByItemKey: { mixture: 'buy' } })
-      .craftCost
-  ).toBe(455)
+it('자동을 명시하면 구매와 직작 중 더 저렴한 방식을 고른다', () => {
+  const craftOverridesByItemKey = { mixture: 'auto' } as const
+  expect(calculateRecipe(index, potion, { prices, craftOverridesByItemKey }).craftCost).toBe(305)
   const cheapMixture = quote(30)
   const cheap = { ...prices, mixture: cheapMixture }
-  expect(calculateRecipe(index, potion, { prices: cheap }).craftCost).toBe(95)
+  expect(calculateRecipe(index, potion, { prices: cheap, craftOverridesByItemKey }).craftCost).toBe(
+    95
+  )
   expect(
     calculateRecipe(index, potion, { prices: cheap, craftOverridesByItemKey: { mixture: 'craft' } })
       .craftCost
@@ -102,6 +116,7 @@ it('여러 경로의 같은 재료가 보유량과 교환 한도를 공유한다
 
   const result = calculateRecipe(index, recipe, {
     prices,
+    craftOverridesByItemKey: { mixture: 'craft' },
     useAbelloExchange: true,
     ownedByItemKey: { flower: 20 }
   })

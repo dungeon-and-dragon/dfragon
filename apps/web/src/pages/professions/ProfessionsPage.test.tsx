@@ -108,6 +108,12 @@ function metric(label: string) {
   return term?.nextElementSibling?.textContent
 }
 
+function materialSource(name: string) {
+  const input = container.querySelector('input[aria-label="' + name + ' 단가"]')
+
+  return input?.closest('li')?.querySelector('.status-chip')?.textContent
+}
+
 it('공개 제작법이 있는 레벨만 오름차순으로 접어 두고 개별적으로 펼치고 닫는다', async () => {
   await render()
   await waitFor('Lv. 3')
@@ -251,9 +257,9 @@ it('표, 모바일 요약과 상세의 금액에 골드 단위를 한 번만 붙
   await toggleLevel(3)
   await waitFor('최저가 861골드')
   const row = container.querySelector<HTMLTableRowElement>('tbody tr')
-  expect(row?.cells[2].textContent).toBe('305골드')
+  expect(row?.cells[2].textContent).toBe('455골드')
   expect(row?.cells[3].textContent).toBe('861골드')
-  expect(row?.cells[4].textContent).toContain('530골드')
+  expect(row?.cells[4].textContent).toContain('380골드')
   await click('달빛 물약')
   const detailCell = container.querySelector<HTMLTableCellElement>('tbody tr + tr > td')
   expect(detailCell?.colSpan).toBe(row?.cells.length)
@@ -264,7 +270,10 @@ it('표, 모바일 요약과 상세의 금액에 골드 단위를 한 번만 붙
   expect(
     container.querySelector<HTMLInputElement>('input[aria-label="맑은 용액 단가"]')?.placeholder
   ).toBe('5골드')
-  expect(metric('순수익')).toBe('530골드')
+  expect(metric('순수익')).toBe('380골드')
+  await fill('달빛 물약 단가', '900')
+  expect(detailCell?.textContent).toContain('861골드')
+  expect(metric('순수익')).toBe('418골드')
   expect(container.textContent).not.toMatch(invalidGoldUnit)
 })
 
@@ -279,6 +288,7 @@ it('NPC 가격이 더 낮아도 단가 입력칸에 경매장 시세를 먼저 �
 
   const price = container.querySelector<HTMLInputElement>('input[aria-label="달빛 꽃잎 단가"]')
   expect(price?.placeholder).toBe('50골드')
+  expect(materialSource('달빛 꽃잎')).toBe('NPC')
   expect(metric('총 제작 원가')).toBe('40골드')
 })
 
@@ -297,6 +307,7 @@ it('상세에 보이는 하위 재료와 교환 재료까지 포함해 가장 �
   await waitFor('최저가 501골드')
   await click('달빛 물약')
   const detail = container.querySelector('section[aria-label="달빛 물약 상세"]')
+  await click('직작')
   expect(detail?.querySelectorAll('time')).toHaveLength(1)
   expect(detail?.querySelector('li time')).toBeNull()
   expect(detail?.textContent).toContain('시세 기준 2026-01-01 13:00')
@@ -337,11 +348,9 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
   expect(container.textContent).not.toContain('달빛 가루')
   await click('달빛 물약')
   expect(container.textContent).toContain('달빛 가루')
-  expect(metric('총 제작 원가')).toBe('305골드')
+  expect(metric('총 제작 원가')).toBe('455골드')
   expect(container.textContent).toContain('NPC 5골드')
   expect(container.textContent).not.toMatch(invalidGoldUnit)
-  await click('구매')
-  expect(metric('총 제작 원가')).toBe('455골드')
   await click('인형사')
   await waitFor('일부 시세 조회 실패')
   await click('마법부여가')
@@ -351,6 +360,39 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
   await toggleLevel(3)
   await waitFor('최저가 501골드')
   expect(requests.slice(1)).toEqual([['doll', 'thread'], ['dust']])
+})
+
+it('중간재는 구매로 시작하고 직작을 고르면 하위 재료와 직작 원가를 표시한다', async () => {
+  await render()
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
+  await click('달빛 물약')
+  const group = container.querySelector('[aria-label="달빛 가루 조달 방식"]')
+  const material = group?.closest('li')
+  const methods = Array.from(
+    group?.querySelectorAll('button') ?? [],
+    (button) => button.textContent
+  )
+
+  expect(methods).toEqual(['구매', '직작'])
+  expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe('구매')
+  expect(materialSource('달빛 가루')).toBeUndefined()
+  expect(material?.textContent).not.toContain('150골드')
+  expect(
+    material?.querySelector<HTMLInputElement>('input[aria-label="달빛 가루 단가"]')?.placeholder
+  ).toBe('150골드')
+  expect(material?.textContent).toContain('450골드')
+  expect(material?.querySelector('li')).toBeNull()
+  expect(metric('총 제작 원가')).toBe('455골드')
+
+  await click('직작')
+  expect(materialSource('달빛 가루')).toBe('직작 3회')
+  expect(material?.querySelector('li')?.textContent).toContain('달빛 꽃잎')
+  expect(metric('총 제작 원가')).toBe('305골드')
+
+  await click('구매')
+  expect(material?.querySelector('li')).toBeNull()
+  expect(metric('총 제작 원가')).toBe('455골드')
 })
 
 it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기화하고 제작법을 펼친다', async () => {
@@ -365,6 +407,9 @@ it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기
   await click('일반 제작')
   await fill('이름 검색', '인형')
   await click('작은 인형')
+  const link = container.querySelector('button[aria-label="달빛 가루 (연금술사 제작법으로 이동)"]')
+  expect(link?.textContent).toBe('달빛 가루')
+  expect(link?.querySelector('svg')).toBeNull()
   await click('달빛 가루 (연금술사 제작법으로 이동)')
 
   expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
@@ -425,6 +470,7 @@ it('같은 직업의 하위 재료를 누르면 필터에 가려진 변환 제�
   await click('일반 제작')
   await fill('이름 검색', '물약')
   await click('달빛 물약')
+  await click('직작')
   await click('푸른 결정 (연금술사 제작법으로 이동)')
 
   expect(container.querySelector('section[aria-label="푸른 결정 변환 상세"]')).not.toBeNull()
@@ -436,6 +482,7 @@ it('제작법이 숨겨진 재료와 제작법이 없는 재료는 이름만 표
   await toggleLevel(3)
   await waitFor('최저가 501골드')
   await click('달빛 물약')
+  await click('직작')
   const names = [...container.querySelectorAll('li strong')].map((element) => element.textContent)
   expect(names).toContain('달빛 가루')
   expect(names).toContain('달빛 꽃잎')
@@ -489,6 +536,7 @@ it('한도 초과분, 보유 수량과 단가를 반영하고 단가를 지우�
   await click('푸른 결정 변환')
   await click('아벨로 교환')
   await fill('제작 횟수', '60')
+  expect(materialSource('달빛 꽃잎')).toBe('아벨로')
   expect(container.textContent).toContain('일일 한도 초과 20개')
   expect(metric('총 제작 원가')).toBe('3,000골드')
   expect(container.textContent).toContain('교환 100개 × 20골드')
@@ -496,6 +544,7 @@ it('한도 초과분, 보유 수량과 단가를 반영하고 단가를 지우�
   await fill('달빛 꽃잎 보유 수량', '30')
   expect(metric('추가 지출')).toBe('1,800골드')
   await fill('달빛 꽃잎 단가', '80')
+  expect(materialSource('달빛 꽃잎')).toBe('직접 입력')
   expect(metric('추가 지출')).toBe('7,200골드')
   expect(metric('총 제작 원가')).toBe('9,600골드')
   await fill('달빛 꽃잎 단가', '')
@@ -578,6 +627,7 @@ it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 �
   await toggleLevel(1)
   await click('푸른 결정 변환')
   expect(container.querySelector('section time')).toBeNull()
+  expect(container.querySelector('section li')?.textContent).toContain('조회 실패')
   await click('다시 조회')
   await toggleLevel(3)
   await waitFor('최저가 501골드')
