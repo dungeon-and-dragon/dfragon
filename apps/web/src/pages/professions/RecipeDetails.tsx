@@ -135,6 +135,7 @@ function UnitPrice({
   item,
   label,
   method,
+  craftCount,
   children,
   options,
   failed,
@@ -143,6 +144,7 @@ function UnitPrice({
   item: ProfessionCatalogItem
   label: ReactNode
   method?: ReactNode
+  craftCount?: ReactNode
   children?: ReactNode
 }) {
   const { manualPricesByItemKey, prices } = options
@@ -162,7 +164,7 @@ function UnitPrice({
       className={
         children
           ? 'col-span-full grid grid-cols-subgrid items-center gap-y-2 @max-[624px]:[&>label]:col-span-2'
-          : 'grid grid-cols-2 items-center gap-2 @max-[624px]:[&>label]:col-span-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11.5rem] @min-[800px]:gap-3'
+          : 'grid grid-cols-2 items-center gap-2 @max-[624px]:[&>div]:col-span-full @max-[624px]:[&>label:only-of-type]:col-span-full @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11.5rem] @min-[800px]:gap-3'
       }
     >
       <div className="grid min-w-0 grid-cols-1 items-center gap-y-2 @max-[624px]:[&>.chip-group]:justify-self-end @min-[624px]:col-[1/-3] @min-[624px]:grid-cols-subgrid">
@@ -195,6 +197,7 @@ function UnitPrice({
         value={manualPrice}
         change={changePrice}
       />
+      {craftCount}
       {children}
     </div>
   )
@@ -341,6 +344,12 @@ export function RecipeDetails({
   }
 
   const checkedAt = latestCheckedAt(keys, options.prices)
+  const marketTime = checkedAt && (
+    <span className="whitespace-nowrap text-xs text-fg-muted">
+      시세 기준 <RelativeTime at={checkedAt} className="tabular-nums" />
+    </span>
+  )
+  const craftCount = <Amount label="제작 횟수" min={1} value={amount} change={setAmount} />
 
   function changeCardPrice(cardPrice?: number) {
     controls.update({ cardPrice })
@@ -356,22 +365,22 @@ export function RecipeDetails({
       className="flex flex-col gap-3 py-2"
       style={{ containerType: 'inline-size' }}
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <Amount label="제작 횟수" min={1} value={amount} change={setAmount} />
-        {checkedAt && (
-          <span className="ml-auto text-xs text-fg-muted">
-            시세 기준 <RelativeTime at={checkedAt} className="tabular-nums" />
-          </span>
-        )}
-      </div>
-      {scroll && (
-        <div className="flex flex-wrap gap-3">
-          <Amount label="몬스터 카드 단가" value={options.cardPrice} change={changeCardPrice} />
+      {recipe.output ? (
+        <UnitPrice
+          {...controls}
+          item={items[recipe.output.itemKey]}
+          label={<>완제품 최저가{marketTime}</>}
+          craftCount={craftCount}
+        />
+      ) : (
+        <div className="grid grid-cols-2 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_max-content_max-content] @min-[800px]:gap-3">
+          <div className="flex min-w-0 items-center gap-2 @max-[624px]:col-span-full [&>label]:ml-auto">
+            {marketTime}
+            <Amount label="몬스터 카드 단가" value={options.cardPrice} change={changeCardPrice} />
+          </div>
           <Amount label="보주 판매가" value={options.orbSellPrice} change={changeOrbPrice} />
+          {craftCount}
         </div>
-      )}
-      {recipe.output && (
-        <UnitPrice {...controls} item={items[recipe.output.itemKey]} label="완제품 최저가" />
       )}
       <dl
         className="m-0 grid grid-cols-2 gap-3 bg-canvas p-3 @min-[624px]:grid-cols-5"
