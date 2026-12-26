@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { PROFESSION_CARD_GRADES } from '@dfragon/lib/professions'
 import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -9,7 +10,8 @@ import {
   mixture,
   potion,
   prices,
-  recipeKeys
+  recipeKeys,
+  scroll
 } from '#entities/profession/api/professions.fixture'
 import {
   catalogUrl,
@@ -227,6 +229,32 @@ it('한도 초과분, 보유 수량과 수동 단가를 반영하고 단가를 �
   await fill('달빛 꽃잎 수동 단가', '')
   expect(metric('총 제작 원가')).toBe('3,000 골드')
   expect(container.querySelector('time')?.dateTime).toBe('2026-01-01T03:00:00Z')
+})
+
+it('마법부여가의 전체 목록에서 여섯 등급 주문서를 별도 필터 없이 보여 준다', async () => {
+  const recipes = PROFESSION_CARD_GRADES.map((cardGrade) => {
+    const name = cardGrade + ' 주문서'
+    const recipeKey = 'scroll-' + cardGrade
+
+    return { ...scroll, cardGrade, name, recipeKey }
+  })
+  const keys = recipes.map((recipe) => recipe.recipeKey)
+
+  server.use(
+    http.get(catalogUrl, () => HttpResponse.json({ ...catalog, recipes })),
+    http.get(visibleUrl, () => HttpResponse.json({ recipeKeys: keys }))
+  )
+  await render()
+  await waitFor('등록된 제작법이 없습니다.')
+  await click('마법부여가')
+
+  const filters = container.querySelectorAll('[aria-label="카테고리"] button')
+  expect(Array.from(filters, (filter) => filter.textContent)).toEqual(['전체', '일반 제작', '변환'])
+  const rows = container.querySelectorAll('tbody th button')
+  const names = Array.from(rows, (row) => row.getAttribute('aria-label'))
+  expect(names).toHaveLength(6)
+  const expected = recipes.map((recipe) => recipe.name)
+  expect(names).toEqual(expect.arrayContaining(expected))
 })
 
 it('마법부여가 전용 장비는 기본 재료만 줄이며 카드와 보주 단가를 반영한다', async () => {
