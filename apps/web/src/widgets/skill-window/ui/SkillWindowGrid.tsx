@@ -152,18 +152,19 @@ function SkillWindowFrame({
           style={{ borderWidth, width, height }}
         >
           {skillWindow.rows.map(({ row, requiredLevel }) => {
+            if (row === COMMON_ROW) {
+              return null
+            }
             const top = rowTop(row)
 
             return (
               <div key={row}>
-                {row > COMMON_ROW && (
-                  <div className="absolute inset-x-0 h-0" style={{ ...ROW_LINE_BORDER, top }} />
-                )}
+                <div className="absolute inset-x-0 h-0" style={{ ...ROW_LINE_BORDER, top }} />
                 <span
-                  className={`absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none ${row === COMMON_ROW ? '' : 'num'}`}
+                  className="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
                   style={{ ...ROW_LABEL_SIZE, top }}
                 >
-                  {row === COMMON_ROW ? '공용' : requiredLevel}
+                  {requiredLevel}
                 </span>
               </div>
             )

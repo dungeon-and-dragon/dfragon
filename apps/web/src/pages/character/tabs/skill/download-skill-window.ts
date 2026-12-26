@@ -61,14 +61,14 @@ function windowStyles(canvas: HTMLCanvasElement) {
   document.body.append(canvas)
   try {
     const computed = getComputedStyle(canvas)
+    const numberFontFamily = computed.getPropertyValue('--font-mono').trim() || 'monospace'
 
     return {
       text: computed.color,
       rowLabel: computed.textDecorationColor,
       line: computed.borderTopColor,
       selection: computed.outlineColor,
-      labelFont: `${FONT_SIZE}px ${computed.fontFamily}`,
-      numberFont: `${FONT_SIZE}px ${computed.getPropertyValue('--font-mono').trim() || 'monospace'}`
+      numberFont: `${FONT_SIZE}px ${numberFontFamily}`
     }
   } finally {
     canvas.remove()
@@ -149,24 +149,23 @@ export async function downloadSkillWindow(skillWindow: SkillWindow): Promise<voi
   context.fillRect(BORDER_WIDTH, BORDER_WIDTH, WIDTH - 2 * BORDER_WIDTH, height - 2 * BORDER_WIDTH)
   context.textAlign = 'center'
   context.textBaseline = 'middle'
+  context.font = styles.numberFont
 
   for (const { row, requiredLevel } of skillWindow.rows) {
-    const top = BORDER_WIDTH + row * ROW_HEIGHT
-    const common = row === 0
-    if (!common) {
-      context.fillStyle = styles.line
-      context.fillRect(BORDER_WIDTH, top, WIDTH - 2 * BORDER_WIDTH, BORDER_WIDTH)
+    if (row === 0) {
+      continue
     }
+    const top = BORDER_WIDTH + row * ROW_HEIGHT
+    context.fillStyle = styles.line
+    context.fillRect(BORDER_WIDTH, top, WIDTH - 2 * BORDER_WIDTH, BORDER_WIDTH)
     context.fillStyle = styles.rowLabel
-    context.font = common ? styles.labelFont : styles.numberFont
     context.fillText(
-      common ? '공용' : (requiredLevel?.toString() ?? ''),
+      requiredLevel?.toString() ?? '',
       BORDER_WIDTH + ROW_LABEL_WIDTH / 2,
       top + ROW_HEIGHT / 2
     )
   }
 
-  context.font = styles.numberFont
   for (const { icon, sprite, evolution, enhancement } of art) {
     const center = BORDER_WIDTH + ROW_LABEL_WIDTH + (icon.col + 0.5) * COLUMN_WIDTH
     const left = center - ICON_SIZE / 2
