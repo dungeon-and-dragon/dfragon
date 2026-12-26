@@ -24,6 +24,8 @@ const REFRESH_INTERVAL_MS = 60_000
 
 const SUMMARY =
   'site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,320px)_1fr_auto] md:gap-6 md:px-3'
+const PORTRAIT =
+  'portrait-lg rounded-[20%] [corner-shape:squircle] supports-[corner-shape:squircle]:rounded-[40%]'
 const IDENTITY = 'flex min-w-0 flex-col gap-2 max-md:col-span-2'
 const STATS = 'flex gap-6 max-md:col-span-2 max-md:flex-wrap max-md:gap-3'
 const STAT =
@@ -75,7 +77,7 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
 
   return (
     <section aria-label="캐릭터 요약" aria-busy={refreshing || undefined} className={SUMMARY}>
-      <div className="portrait portrait-lg">
+      <div className={`portrait ${PORTRAIT}`}>
         <Portrait src={characterImageUrl(character)} />
       </div>
       <div className={IDENTITY}>
@@ -161,7 +163,7 @@ function RefreshControl({
 export function CharacterSummarySkeleton(): React.JSX.Element {
   return (
     <div aria-hidden="true" className={SUMMARY}>
-      <span className="skeleton portrait-lg" />
+      <span className={`skeleton ${PORTRAIT}`} />
       <div className={IDENTITY}>
         <span className="skeleton-text max-w-full w-[160px]" />
         <span className="skeleton-text max-w-full w-[200px]" />
