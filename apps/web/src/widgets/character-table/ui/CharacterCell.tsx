@@ -26,6 +26,7 @@ export function CharacterCell({
   narrowStatsClassName = 'sm:hidden',
   portrait,
   stackOnCompact,
+  stackJob = false,
   characterPage = 'detail',
   linkName = true,
   hideServer = false
@@ -37,6 +38,7 @@ export function CharacterCell({
   narrowStatsClassName?: string
   portrait?: ReactNode
   stackOnCompact?: boolean
+  stackJob?: boolean
   characterPage?: CharacterPage
   linkName?: boolean
   hideServer?: boolean
@@ -51,14 +53,19 @@ export function CharacterCell({
   )
   const portraitGap = stackOnCompact ? 'max-md:gap-2' : ''
   const stack = stackOnCompact ? 'max-md:flex-wrap max-md:gap-y-0' : ''
+  const desktopStack = stackJob ? 'md:grid md:grid-cols-[max-content_minmax(0,1fr)] md:gap-y-0' : ''
   const lineBreak = stackOnCompact ? 'max-md:block max-md:basis-full' : ''
-  const details = stackOnCompact ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0' : ''
+  const narrowDetails = stackOnCompact ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0' : ''
+  const desktopDetails = stackJob ? 'md:contents' : ''
   const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : ''
+  const nameWrap = stackJob ? 'md:whitespace-normal md:wrap-anywhere' : ''
+  const jobPlacement = stackJob ? 'md:col-span-full md:whitespace-normal md:wrap-anywhere' : ''
+  const stackGap = stackJob ? 'md:gap-2' : ''
 
-  const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`
+  const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize} ${nameWrap}`
 
   return (
-    <div className={`flex min-w-0 items-center gap-3 ${portraitGap}`}>
+    <div className={`flex min-w-0 items-center gap-3 ${portraitGap} ${stackGap}`}>
       {portrait == null ? (
         <PortraitPreview src={image}>{portraitFrame}</PortraitPreview>
       ) : (
@@ -66,14 +73,14 @@ export function CharacterCell({
       )}
       <span className="flex min-w-0 flex-col">
         {/* 칸이 좁으면 서버를 윗줄에 두고 이름과 직업을 아랫줄로 내린다. */}
-        <span className={`flex min-w-0 items-center gap-2 ${stack}`}>
+        <span className={`flex min-w-0 items-center gap-2 ${stack} ${desktopStack}`}>
           {!hideServer && (
             <>
               <ServerBadge serverId={character.serverId} />
               <span aria-hidden="true" className={`hidden ${lineBreak}`} />
             </>
           )}
-          <span className={`flex min-w-0 items-center gap-2 ${details}`}>
+          <span className={`flex min-w-0 items-center gap-2 ${narrowDetails} ${desktopDetails}`}>
             {linkName ? (
               <Link
                 to={CHARACTER_PAGE_PATHS[characterPage]}
@@ -93,7 +100,11 @@ export function CharacterCell({
                 className="truncate text-xs text-fg-muted"
               />
             )}
-            {job != null && <span className="min-w-0 truncate text-xs text-fg-subtle">{job}</span>}
+            {job != null && (
+              <span className={`min-w-0 truncate text-xs text-fg-subtle ${jobPlacement}`}>
+                {job}
+              </span>
+            )}
             {afterJob}
             {showsLevel && (
               <span className="shrink-0 num text-xs text-fg-subtle">{`Lv ${character.level}`}</span>

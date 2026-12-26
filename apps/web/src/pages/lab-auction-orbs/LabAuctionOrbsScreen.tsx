@@ -1,132 +1,101 @@
+import { EnchantLines, enchantLabelsForDisplay } from '#entities/character'
+import { AuctionCardPrice } from '#entities/item'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { ChipGroup } from '@dfragon/ui'
-import { useState } from 'react'
 import type { VerifiedAdventure } from '#widgets/verified-adventure'
-import { AuctionOrbGrid, AuctionOrbChoice } from '#widgets/auction-orb-choice'
-import {
-  available,
-  CONTENTS,
-  type Content,
-  type Orb,
-  useCatalog,
-  useComparisons
-} from './auction-orbs'
+import { available, CONTENTS, type OrbSelection, useCatalog } from './auction-orbs'
+import { OrbPicker } from './components/OrbPicker'
 import { OrbTable } from './OrbTable'
+import './lab-auction-orbs.css'
 
-type AuctionProps = Pick<
-  VerifiedAdventure,
-  'characters' | 'rosterMessage' | 'preserveRosterOrder'
-> & {
-  orbs: Orb[]
-  content: Content
-  selectedId: number | undefined
-  onSelect: (id: number) => void
-}
-
-function Auction({
-  orbs,
-  content,
-  selectedId,
-  onSelect,
-  characters,
-  preserveRosterOrder,
-  rosterMessage
-}: AuctionProps) {
-  const { comparisons, canRefresh, refreshing, refreshResults, refreshFailed } = useComparisons(
-    characters ?? [],
-    orbs,
-    content
-  )
-  const selected = comparisons.find((item) => item.orb.id === selectedId) ?? comparisons[0]
-  if (!selected) {
-    return <StateMessage kind="empty">등록된 보주가 없습니다.</StateMessage>
-  }
-
-  return (
-    <>
-      <AuctionOrbGrid>
-        {comparisons.map((item) => (
-          <AuctionOrbChoice
-            key={item.orb.id}
-            orb={item.orb}
-            selected={item.orb.id === selected.orb.id}
-            onSelect={onSelect}
-            count={characters ? item.recommended.length : undefined}
-            pending={item.pending > 0}
-          />
-        ))}
-      </AuctionOrbGrid>
-      <OrbTable
-        key={`${selected.orb.id}:${selected.ready}`}
-        comparison={selected}
-        preserveRosterOrder={preserveRosterOrder}
-        rosterMessage={rosterMessage}
-        refreshing={refreshing}
-        refreshDisabled={!canRefresh}
-        refreshFailed={refreshFailed}
-        onRefresh={refreshResults}
-      />
-    </>
-  )
+type Props = VerifiedAdventure & {
+  selection: OrbSelection | null
+  onSelect: (selection: OrbSelection) => void
 }
 
 export function LabAuctionOrbsScreen({
   adventureId,
   characters,
   preserveRosterOrder,
-  rosterMessage
-}: VerifiedAdventure) {
-  const [selectedId, onSelect] = useState<number>()
-  const [selected, setContent] = useState<Content>('diregie')
-  const catalog = useCatalog(characters !== undefined)
-  if (!characters && (!rosterMessage || catalog.status !== 'success')) {
-    return <StateMessage kind="pending">모험단 조회 중</StateMessage>
+  rosterMessage,
+  selection,
+  onSelect
+}: Props) {
+  const catalog = useCatalog(characters !== undefined || rosterMessage !== undefined)
+  const rosterStatus =
+    rosterMessage ??
+    (characters === undefined && <StateMessage kind="pending">모험단 조회 중</StateMessage>)
+
+  if (catalog.status === 'loading') {
+    if (rosterStatus) {
+      return rosterStatus
+    }
+
+    return <StateMessage kind="pending">보주 목록을 받는 중</StateMessage>
   }
 
-  const orbs = catalog.status === 'success' ? catalog.value.orbs : []
-  const contents = CONTENTS.filter((item) => orbs.some((orb) => available(orb, item.value)))
-  const content =
-    contents.find((item) => item.value === selected)?.value ?? contents[0]?.value ?? 'michaela'
-  const visible = orbs.filter((orb) => available(orb, content))
-
-  function changeContent(next: Content) {
-    onSelect(undefined)
-    setContent(next)
+  if (catalog.status === 'error') {
+    return <StateMessage kind="error">보주 목록을 받지 못했습니다.</StateMessage>
   }
+
+  const dungeons = CONTENTS.map(({ value, label }) => {
+    const orbs = catalog.value.orbs.filter((orb) => available(orb, value))
+
+    return { value, label, orbs }
+  }).filter(({ orbs }) => orbs.length > 0)
+  const defaultDungeon = dungeons.find(({ value }) => value === 'diregie') ?? dungeons[0]
+
+  if (defaultDungeon === undefined) {
+    return <StateMessage kind="empty">등록된 보주가 없습니다.</StateMessage>
+  }
+
+  const selectedOrb = dungeons
+    .find(({ value }) => value === selection?.content)
+    ?.orbs.find(({ id }) => id === selection?.orbId)
+  const orb = selectedOrb ?? defaultDungeon.orbs[0]
+  const effect = orb.effect
+  const options =
+    effect !== null ? enchantLabelsForDisplay(effect.display, effect.skillLevel, orb.role) : []
 
   return (
-    <div className="flex flex-col">
+    <div className="auction-orbs-layout">
       <h1 className="sr-only">마부 현황</h1>
-      <div className="section flex flex-wrap items-center justify-between gap-3 px-4">
-        {contents.length > 0 && (
-          <ChipGroup
-            aria-label="콘텐츠"
-            items={contents}
-            value={content}
-            onValueChange={changeContent}
+      <OrbPicker
+        dungeons={dungeons}
+        initialDungeon={defaultDungeon.value}
+        selection={selectedOrb ? selection : null}
+        selectedOrb={selectedOrb}
+        onSelect={onSelect}
+      />
+      <section
+        aria-label="보주 비교"
+        className="auction-orbs-results"
+        data-selected={selectedOrb !== undefined}
+      >
+        <div className="auction-orbs-summary">
+          <div className="min-w-0">
+            <h2 className="auction-orbs-title m-0 mb-1 text-xl font-semibold">{orb.name}</h2>
+            {effect === null ? (
+              <span className="text-xs text-fg-warning">카드 정보 미확인</span>
+            ) : (
+              <EnchantLines options={options} />
+            )}
+          </div>
+          <AuctionCardPrice unitPrice={orb.unitPrice} />
+        </div>
+        {selection !== null && selectedOrb !== undefined ? (
+          <OrbTable
+            key={`${adventureId}:${selection.content}:${orb.id}:${effect?.id}`}
+            adventureId={adventureId}
+            orb={selectedOrb}
+            content={selection.content}
+            characters={characters ?? []}
+            preserveRosterOrder={preserveRosterOrder}
+            rosterMessage={rosterStatus}
           />
+        ) : (
+          rosterStatus
         )}
-      </div>
-      {catalog.status === 'loading' && (
-        <p role="status" className="state">
-          보주 목록을 받는 중
-        </p>
-      )}
-      {catalog.status === 'error' && (
-        <StateMessage kind="error">보주 목록을 받지 못했습니다.</StateMessage>
-      )}
-      {catalog.status === 'success' && (
-        <Auction
-          key={`${adventureId}:${content}`}
-          characters={characters}
-          preserveRosterOrder={preserveRosterOrder}
-          rosterMessage={rosterMessage}
-          orbs={visible}
-          content={content}
-          selectedId={selectedId}
-          onSelect={onSelect}
-        />
-      )}
+      </section>
     </div>
   )
 }

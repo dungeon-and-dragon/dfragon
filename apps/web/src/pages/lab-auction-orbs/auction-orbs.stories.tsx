@@ -1,7 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { AccountSessionProvider } from '#entities/account'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import {
@@ -16,35 +13,48 @@ const meta = {
   parameters: { layout: 'fullscreen', publicWebTheme: true },
   args: { path: '/lab/auction-orbs' },
   render: ({ path }) => (
-    <StoryFrame path={path}>
-      <AccountSessionProvider>
-        <StoryScreen>
-          <LabAuctionOrbsPage />
-        </StoryScreen>
-      </AccountSessionProvider>
-    </StoryFrame>
+    <StorySearchFrame path={path}>
+      <LabAuctionOrbsPage />
+    </StorySearchFrame>
   )
 } satisfies Meta<{ path: string }>
 export default meta
 type Story = StoryObj<typeof meta>
 
+const owner = [
+  todayGradeHandlers.grade(85),
+  adventureHandlers.member,
+  adventureHandlers.single,
+  ...auctionHandlers
+]
+
 export const 비교: Story = {
   tags: ['ui-example-orb-comparison'],
-  parameters: { msw: [adventureHandlers.member, adventureHandlers.single, ...auctionHandlers] }
+  parameters: { msw: owner }
 }
 
-const guest = [adventureHandlers.guest, ...publicAdventureHandlers, ...auctionHandlers]
+const firstDiregieOrb = '제6사도 디레지에 보주'
+
+export const 선택후: Story = {
+  parameters: { msw: owner },
+  play: async ({ canvas, userEvent }) => {
+    const orb = await canvas.findByText(
+      (_, button) => button?.textContent?.startsWith(firstDiregieOrb) === true,
+      { selector: '[data-dungeon="diregie"] button[aria-pressed="false"]' }
+    )
+    await userEvent.click(orb)
+    await canvas.findByRole('table')
+  }
+}
+
+const grade = todayGradeHandlers.grade(85)
+const guest = [grade, adventureHandlers.guest, ...publicAdventureHandlers, ...auctionHandlers]
 
 export const 로그인전: Story = {
   beforeEach: () => {
     localStorage.removeItem('dfragon:lab:public-adventure-name')
   },
-  parameters: { msw: [todayGradeHandlers.grade(85), ...guest] },
-  render: ({ path }) => (
-    <StorySearchFrame path={path}>
-      <LabAuctionOrbsPage />
-    </StorySearchFrame>
-  )
+  parameters: { msw: guest }
 }
 
 export const 공개모험단검색결과: Story = {
@@ -53,9 +63,11 @@ export const 공개모험단검색결과: Story = {
 }
 
 export const 미연동: Story = {
-  parameters: { msw: [adventureHandlers.member, adventureHandlers.unlinked] }
+  parameters: { msw: [grade, adventureHandlers.member, adventureHandlers.unlinked] }
 }
 
 export const 모험단선택: Story = {
-  parameters: { msw: [adventureHandlers.member, adventureHandlers.multiple, ...auctionHandlers] }
+  parameters: {
+    msw: [grade, adventureHandlers.member, adventureHandlers.multiple, ...auctionHandlers]
+  }
 }

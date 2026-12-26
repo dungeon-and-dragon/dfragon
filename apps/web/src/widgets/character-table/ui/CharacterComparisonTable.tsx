@@ -19,16 +19,20 @@ type Row = {
 export function CharacterComparisonTable({
   rows,
   role,
+  compact = false,
   initialFameSort = 'descending'
 }: {
   rows: readonly Row[]
   role: 'dealer' | 'buffer'
+  compact?: boolean
   initialFameSort?: SortDirection | null
 }): React.JSX.Element {
   const scoreKind = role === 'buffer' ? 'buff' : 'equipment'
   const scoreLabel = role === 'buffer' ? '버프 점수' : '장비 점수'
   const [direction, setDirection] = useState<SortDirection | null>(initialFameSort)
   const sorted = direction !== null
+  const rankColumn = compact ? 'w-[44px]' : RANK_COLUMN
+  const enchantColumn = compact ? 'w-[23%]' : 'w-[29%]'
 
   function toggleFame(): void {
     setDirection(direction === 'descending' ? 'ascending' : 'descending')
@@ -59,7 +63,7 @@ export function CharacterComparisonTable({
     columns: [
       {
         id: 'rank',
-        col: <col className={`${RANK_COLUMN} max-md:hidden`} />,
+        col: <col className={`${rankColumn} max-md:hidden`} />,
         header: (
           <th scope="col" className="table-num max-md:hidden">
             #
@@ -83,7 +87,7 @@ export function CharacterComparisonTable({
       },
       {
         id: 'enchant',
-        col: <col className="w-[29%] max-md:hidden" />,
+        col: <col className={`${enchantColumn} max-md:hidden`} />,
         header: (
           <th scope="col" className="max-md:hidden">
             현재 마법부여
