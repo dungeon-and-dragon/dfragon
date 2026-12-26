@@ -465,7 +465,7 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   window.history.replaceState(
     null,
     '',
-    `/find?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}&oathSetId=16204&itemIds=synthetic-weapon&fameFrom=136000&fameTo=138000`
+    `/find?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}&oathSetId=16204&itemIds=synthetic-weapon&sort=equipmentScore&scoreFrom=1300000&scoreTo=1400000`
   )
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -480,6 +480,15 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   await vi.waitFor(() =>
     expect(container.querySelector('main section[aria-label$="검색 결과"]')).not.toBeNull()
   )
+  expect(pressedChip('검색 기준')).toBe('장비 점수')
+
+  function rangeValues(): string[] {
+    return [...container.querySelectorAll<HTMLInputElement>('main input[inputmode="numeric"]')].map(
+      (input) => input.value
+    )
+  }
+
+  expect(rangeValues()).toEqual(['1,300,000', '1,400,000'])
   const rankingRequestCount = requestedPaths('/rankings/fame').length
   await act(async () => reset.click())
 
@@ -490,11 +499,14 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   expect(
     [...container.querySelectorAll<HTMLButtonElement>('main button')]
       .filter((button) => ['확인', '초기화'].includes(button.textContent ?? ''))
-      .map((button) => button.disabled)
-  ).toEqual([true, true])
+      .map((button) => [button.textContent, button.disabled])
+  ).toEqual([
+    ['초기화', true],
+    ['확인', true]
+  ])
   expect(
     [...container.querySelectorAll('main button[data-pressed]')].map((chip) => chip.textContent)
-  ).toEqual([])
+  ).toEqual(['명성'])
   expect(
     [...container.querySelectorAll('main button[aria-pressed]')].some(
       (chip) => chip.textContent === RANKING_JOBS[0]!.name
@@ -503,11 +515,7 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   expect(
     [...container.querySelectorAll('main h2')].map((heading) => heading.textContent)
   ).not.toContain('전직')
-  expect(
-    [...container.querySelectorAll<HTMLInputElement>('main input[inputmode="numeric"]')].map(
-      (input) => input.value
-    )
-  ).toEqual(['', ''])
+  expect(rangeValues()).toEqual(['', ''])
 })
 
 it('직업 필터가 붙은 검색 주소에서도 사이트 메뉴에서 조건 검색을 지금 화면으로 표시한다', async () => {
