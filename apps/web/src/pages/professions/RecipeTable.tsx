@@ -87,63 +87,45 @@ export function RecipeTable({
         header: <th scope="col">제작법</th>,
         cell: ({ recipe, cost, options }) => {
           const expanded = selectedKey === recipe.recipeKey
-          const favorite = favorites.has(recipe.recipeKey)
-
-          function toggleFavorite() {
-            onToggleFavorite(recipe.recipeKey)
-          }
+          const Chevron = expanded ? ChevronUpIcon : ChevronDownIcon
 
           function toggle() {
             onSelect(expanded ? undefined : { key: recipe.recipeKey, group })
           }
 
-          const Chevron = expanded ? ChevronUpIcon : ChevronDownIcon
-
           return (
             <th scope="row" className="text-left">
-              <div className="flex items-center gap-1">
-                <IconButton
-                  type="button"
-                  size="sm"
-                  aria-label={`${recipe.name} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
-                  pressed={favorite}
-                  icon={
-                    <HeartIcon filled={favorite} className={favorite ? 'text-fg' : undefined} />
-                  }
-                  onClick={toggleFavorite}
-                />
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-label={recipe.name}
-                  className="focus-ring-inset flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-fg"
-                  onClick={toggle}
-                >
-                  <Chevron className="size-icon-sm shrink-0" />
-                  <ProfessionIcon item={recipe.output ? items[recipe.output.itemKey] : undefined} />
-                  <span className="flex min-w-0 flex-col gap-1 whitespace-normal">
-                    {recipe.name}
-                    {group === 'favorites' && (
-                      <span className="text-xs font-normal text-fg-muted">
-                        {PROFESSIONS[recipe.profession]}
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={recipe.name}
+                className="focus-ring-inset flex w-full min-w-0 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-fg"
+                onClick={toggle}
+              >
+                <Chevron className="size-icon-sm shrink-0" />
+                <ProfessionIcon item={recipe.output ? items[recipe.output.itemKey] : undefined} />
+                <span className="flex min-w-0 flex-col gap-1 whitespace-normal">
+                  {recipe.name}
+                  {group === 'favorites' && (
+                    <span className="text-xs font-normal text-fg-muted">
+                      {PROFESSIONS[recipe.profession]}
+                    </span>
+                  )}
+                  <span className="text-xs font-normal text-fg-muted md:hidden">
+                    Lv. {recipe.requiredLevel}, 원가 {gold(cost.unitCost)}
+                    {recipe.output && (
+                      <span className="block md:hidden">
+                        최저가{' '}
+                        <MarketPrice
+                          item={items[recipe.output.itemKey]}
+                          price={options.prices[recipe.output.itemKey]}
+                          failed={failed}
+                        />
                       </span>
                     )}
-                    <span className="text-xs font-normal text-fg-muted md:hidden">
-                      Lv. {recipe.requiredLevel}, 원가 {gold(cost.unitCost)}
-                      {recipe.output && (
-                        <span className="block md:hidden">
-                          최저가{' '}
-                          <MarketPrice
-                            item={items[recipe.output.itemKey]}
-                            price={options.prices[recipe.output.itemKey]}
-                            failed={failed}
-                          />
-                        </span>
-                      )}
-                    </span>
                   </span>
-                </button>
-              </div>
+                </span>
+              </button>
             </th>
           )
         }
@@ -217,6 +199,34 @@ export function RecipeTable({
             <Recommendation savings={cost.savings} />
           </td>
         )
+      },
+      {
+        id: 'favorite',
+        header: (
+          <th scope="col" className="w-[2.5rem] text-center">
+            <span className="sr-only">즐겨찾기</span>
+          </th>
+        ),
+        cell: ({ recipe }) => {
+          const favorite = favorites.has(recipe.recipeKey)
+
+          function toggleFavorite() {
+            onToggleFavorite(recipe.recipeKey)
+          }
+
+          return (
+            <td className="text-center">
+              <IconButton
+                type="button"
+                size="sm"
+                aria-label={`${recipe.name} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
+                pressed={favorite}
+                icon={<HeartIcon filled={favorite} className={favorite ? 'text-fg' : undefined} />}
+                onClick={toggleFavorite}
+              />
+            </td>
+          )
+        }
       }
     ]
   })
@@ -239,7 +249,7 @@ export function RecipeTable({
               </tr>
               {selectedKey === id && (
                 <tr>
-                  <td colSpan={6} className="whitespace-normal bg-surface">
+                  <td colSpan={7} className="whitespace-normal bg-surface">
                     <RecipeDetails
                       recipe={original.recipe}
                       navigation={navigation}

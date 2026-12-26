@@ -3,7 +3,6 @@ import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import type { ProfessionPrice } from '#entities/profession'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { gold } from './gold'
-import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 
 export function ProfessionIcon({ item }: { item?: ProfessionCatalogItem }) {
   return (
@@ -18,13 +17,11 @@ export function ProfessionIcon({ item }: { item?: ProfessionCatalogItem }) {
 export function MarketPrice({
   item,
   price,
-  failed,
-  showTime = false
+  failed
 }: {
   item: ProfessionCatalogItem
   price?: ProfessionPrice
   failed: string[]
-  showTime?: boolean
 }) {
   if (!item.tradeable) {
     return MISSING_VALUE
@@ -43,16 +40,6 @@ export function MarketPrice({
   }
 
   const ok = gold(price.unitPrice)
-  const text = { no_listing: MISSING_VALUE, unavailable: '조회 실패', ok }[price.status]
 
-  return (
-    <>
-      {text}
-      {showTime && (
-        <time className="text-xs text-fg-muted" dateTime={price.checkedAt}>
-          {formatSeoulFullDateTime(price.checkedAt)}
-        </time>
-      )}
-    </>
-  )
+  return { no_listing: MISSING_VALUE, unavailable: '조회 실패', ok }[price.status]
 }

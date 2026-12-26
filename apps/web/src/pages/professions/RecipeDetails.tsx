@@ -1,7 +1,8 @@
 import type { ProfessionCatalogItem, ProfessionCatalogRecipe } from '@dfragon/lib/professions'
 import { ArrowRightIcon, ChipGroup, StatusChip } from '@dfragon/ui'
-import { type ChangeEvent, useState } from 'react'
+import { type ChangeEvent, type ReactNode, useState } from 'react'
 import { calculateRecipe, type CraftOptions, type MaterialCost } from '#entities/profession'
+import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 import { gold } from './gold'
 import { MarketPrice, ProfessionIcon } from './price'
 import { materialRecipe, PROFESSIONS, type RecipeNavigation } from './recipeNavigation'
@@ -24,13 +25,15 @@ function Amount({
   name = label,
   value,
   change,
-  min = 0
+  min = 0,
+  placeholder = min ? '1' : '—'
 }: {
   label: string
   name?: string
   value?: number
   change: (value?: number) => void
   min?: number
+  placeholder?: string
 }) {
   function changeAmount(event: ChangeEvent<HTMLInputElement>) {
     const text = event.target.value
@@ -43,14 +46,13 @@ function Amount({
   }
 
   return (
-    <label className="flex items-center gap-2 text-xs text-fg-muted">
+    <label className="flex items-center justify-self-end gap-x-2 gap-y-1 text-xs text-fg-muted">
       {label}
       <input
-        className="field-inline h-control-sm px-2 text-right text-sm tabular-nums text-fg"
+        className="field-inline h-control-sm w-[7.5rem] min-w-0 px-2 text-right text-sm tabular-nums text-fg"
         inputMode="numeric"
-        size={8}
         aria-label={name}
-        placeholder={min ? '1' : '—'}
+        placeholder={placeholder}
         value={value ?? ''}
         onChange={changeAmount}
       />
@@ -87,11 +89,16 @@ function withValue(values: Record<string, number> | undefined, key: string, valu
 
 function UnitPrice({
   item,
+  label,
+  children,
   options,
   failed,
   update
-}: Adjustments & { item: ProfessionCatalogItem }) {
+}: Adjustments & { item: ProfessionCatalogItem; label?: string; children?: ReactNode }) {
   const { manualPricesByItemKey, prices } = options
+  const price = prices[item.key]
+  const auctionPrice = price?.status === 'ok' ? price.unitPrice : null
+  const suggestedPrice = auctionPrice ?? item.npcGoldPrice
 
   function changePrice(value?: number) {
     const next = withValue(manualPricesByItemKey, item.key, value)
@@ -99,20 +106,23 @@ function UnitPrice({
   }
 
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-2 tabular-nums">
+    <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-x-4 gap-y-2 max-sm:[&>label]:flex-col max-sm:[&>label]:items-start sm:grid-cols-[minmax(0,1fr)_10rem_12rem]">
+      <div className="flex flex-wrap items-center justify-end gap-2 text-right tabular-nums max-sm:col-span-2">
+        {label && <span className="mr-auto">{label}</span>}
         {item.npcGoldPrice !== null && <span>NPC {gold(item.npcGoldPrice)}</span>}
         {(item.tradeable || item.npcGoldPrice === null) && (
-          <MarketPrice item={item} price={prices[item.key]} failed={failed} showTime />
+          <MarketPrice item={item} price={price} failed={failed} />
         )}
       </div>
       <Amount
-        label="수동 단가"
-        name={item.name + ' 수동 단가'}
+        label="단가"
+        name={item.name + ' 단가'}
+        placeholder={suggestedPrice !== null ? gold(suggestedPrice) : undefined}
         value={manualPricesByItemKey?.[item.key]}
         change={changePrice}
       />
-    </>
+      {children}
+    </div>
   )
 }
 
@@ -200,14 +210,15 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
           )}
         </div>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <UnitPrice {...controls} item={item} />
-        <Amount
-          label="보유 수량"
-          name={item.name + ' 보유 수량'}
-          value={ownedByItemKey?.[item.key]}
-          change={changeOwned}
-        />
+      <div className="mt-2">
+        <UnitPrice {...controls} item={item}>
+          <Amount
+            label="보유 수량"
+            name={item.name + ' 보유 수량'}
+            value={ownedByItemKey?.[item.key]}
+            change={changeOwned}
+          />
+        </UnitPrice>
       </div>
       {children.length > 0 && (
         <div className="mt-3 border-0 border-l border-solid border-line-strong pl-3">
@@ -216,6 +227,24 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
       )}
     </li>
   )
+}
+
+function materialKeys(parts: MaterialCost[]): string[] {
+  return parts.flatMap(({ item, children }) => [item.key, ...materialKeys(children)])
+}
+
+function latestCheckedAt(keys: string[], prices: CraftOptions['prices']) {
+  let latest: string | undefined
+
+  for (const key of keys) {
+    const checkedAt = prices[key]?.checkedAt
+
+    if (checkedAt && (!latest || Date.parse(checkedAt) > Date.parse(latest))) {
+      latest = checkedAt
+    }
+  }
+
+  return latest
 }
 
 export function RecipeDetails({
@@ -237,6 +266,17 @@ export function RecipeDetails({
   const { items, constants } = index.catalog
   const scroll = recipe.kind === 'enchant_scroll'
   const cube = items[constants.colorlessCubeItemKey]
+  const keys = materialKeys([...result.materials, ...result.beadMaterials])
+
+  if (recipe.output) {
+    keys.push(recipe.output.itemKey)
+  }
+
+  if (options.useAbelloExchange) {
+    keys.push(cube.key)
+  }
+
+  const checkedAt = latestCheckedAt(keys, options.prices)
 
   function changeCardPrice(cardPrice?: number) {
     controls.update({ cardPrice })
@@ -268,6 +308,11 @@ export function RecipeDetails({
         <span className="tabular-nums">
           {result.count}회, 기대 생산량 {quantityText.format(result.totalOutput)}개
         </span>
+        {checkedAt && (
+          <span className="ml-auto text-xs text-fg-muted">
+            시세 기준 <time dateTime={checkedAt}>{formatSeoulFullDateTime(checkedAt)}</time>
+          </span>
+        )}
       </div>
       {scroll && (
         <div className="flex flex-wrap gap-3">
@@ -276,10 +321,7 @@ export function RecipeDetails({
         </div>
       )}
       {recipe.output && (
-        <div className="flex flex-wrap items-center gap-3">
-          <span>완제품 최저가</span>
-          <UnitPrice {...controls} item={items[recipe.output.itemKey]} />
-        </div>
+        <UnitPrice {...controls} item={items[recipe.output.itemKey]} label="완제품 최저가" />
       )}
       <dl
         className="m-0 grid grid-cols-2 gap-3 bg-canvas p-3 md:grid-cols-3 xl:grid-cols-6"
@@ -305,12 +347,7 @@ export function RecipeDetails({
         />
         <Metric label="순수익" value={result.profit} />
       </dl>
-      {options.useAbelloExchange && (
-        <div className="flex flex-wrap items-center gap-3">
-          <span>{cube.name}</span>
-          <UnitPrice item={cube} {...controls} />
-        </div>
-      )}
+      {options.useAbelloExchange && <UnitPrice item={cube} label={cube.name} {...controls} />}
       <h2 className="m-0 text-sm">{scroll ? '직접 부여 재료' : '제작 재료'}</h2>
       <Materials parts={result.materials} {...controls} />
       {result.beadMaterials.length > 0 && (

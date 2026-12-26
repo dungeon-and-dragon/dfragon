@@ -131,6 +131,10 @@ it('공개 제작법이 있는 레벨만 오름차순으로 접어 두고 개별
 it('즐겨찾기를 목록 위에 표시하고 다시 마운트해도 복원하며 마지막 항목을 해제하면 영역을 없앤다', async () => {
   await render()
   await toggleLevel(3)
+  const row = container.querySelector('tbody tr')
+  expect(row?.lastElementChild?.querySelector('button')?.getAttribute('aria-label')).toBe(
+    '달빛 물약 즐겨찾기 추가'
+  )
   await click('달빛 물약 즐겨찾기 추가')
   expect(localStorage.getItem(favoritesKey)).toBe('["potion"]')
   const first = container.querySelector('section[aria-label="즐겨찾기"]')
@@ -199,7 +203,7 @@ it('다른 직업의 공개 즐겨찾기도 시세를 조회하고 숨긴 제작
   expect(container.textContent).toContain('달빛 물약')
 })
 
-it('즐겨찾기와 레벨 표가 장비, 교환, 수동 단가와 보유 수량을 공유하고 선택한 상세만 펼친다', async () => {
+it('즐겨찾기와 레벨 표가 장비, 교환, 단가와 보유 수량을 공유하고 선택한 상세만 펼친다', async () => {
   localStorage.setItem(favoritesKey, '["crystal"]')
   await render()
   await waitFor('원가 100골드')
@@ -213,7 +217,7 @@ it('즐겨찾기와 레벨 표가 장비, 교환, 수동 단가와 보유 수량
   expect(metric('총 제작 원가')).toBe('40골드')
   await click('전용 장비')
   expect(metric('개당 기대 원가')).toBe('38골드')
-  await fill('달빛 꽃잎 수동 단가', '60')
+  await fill('달빛 꽃잎 단가', '60')
   await fill('달빛 꽃잎 보유 수량', '1')
   const table = container.querySelector('table[aria-label="Lv. 1 제작법"]')
   if (!table) {
@@ -223,7 +227,7 @@ it('즐겨찾기와 레벨 표가 장비, 교환, 수동 단가와 보유 수량
   await click('푸른 결정 변환', table)
   expect(metric('추가 지출')).toBe('60골드')
   expect(container.querySelector('section[aria-label="즐겨찾기"] dt')).toBeNull()
-  await fill('푸른 결정 수동 단가', '0')
+  await fill('푸른 결정 단가', '0')
   expect(metric('순판매가 (수수료 3%)')).toBe('0골드')
   expect(metric('순수익')).toBe('-120골드')
 })
@@ -251,18 +255,66 @@ it('표, 모바일 요약과 상세의 금액에 골드 단위를 한 번만 붙
   expect(row?.cells[3].textContent).toBe('861골드')
   expect(row?.cells[4].textContent).toContain('530골드')
   await click('달빛 물약')
+  const detailCell = container.querySelector<HTMLTableCellElement>('tbody tr + tr > td')
+  expect(detailCell?.colSpan).toBe(row?.cells.length)
+  const price = container.querySelector<HTMLInputElement>('input[aria-label="달빛 물약 단가"]')
+  expect(price?.labels?.[0].textContent).toBe('단가')
+  expect(price?.placeholder).toBe('861골드')
+  expect(price?.value).toBe('')
+  expect(
+    container.querySelector<HTMLInputElement>('input[aria-label="맑은 용액 단가"]')?.placeholder
+  ).toBe('5골드')
   expect(metric('순수익')).toBe('530골드')
   expect(container.textContent).not.toMatch(invalidGoldUnit)
+})
+
+it('NPC 가격이 더 낮아도 단가 입력칸에 경매장 시세를 먼저 표시한다', async () => {
+  const items = { ...catalog.items, flower: { ...catalog.items.flower, npcGoldPrice: 20 } }
+
+  server.use(http.get(catalogUrl, () => HttpResponse.json({ ...catalog, items })))
+  await render()
+  await toggleLevel(1)
+  await waitFor('최저가 -')
+  await click('푸른 결정 변환')
+
+  const price = container.querySelector<HTMLInputElement>('input[aria-label="달빛 꽃잎 단가"]')
+  expect(price?.placeholder).toBe('50골드')
+  expect(metric('총 제작 원가')).toBe('40골드')
+})
+
+it('상세에 보이는 하위 재료와 교환 재료까지 포함해 가장 최근 시세 기준을 한 번만 표시한다', async () => {
+  const quotes = {
+    ...prices,
+    flower: { ...prices.flower, checkedAt: '2026-01-01T04:00:00Z' },
+    potion: { ...prices.potion, checkedAt: '2026-01-01T12:30:00+09:00' },
+    cube: { ...prices.cube, checkedAt: '2026-01-01T05:00:00Z' },
+    crystal: { ...prices.crystal, checkedAt: '2026-01-01T06:00:00Z' }
+  }
+
+  server.use(http.post(pricesUrl, () => HttpResponse.json({ prices: quotes })))
+  await render()
+  await toggleLevel(3)
+  await waitFor('최저가 501골드')
+  await click('달빛 물약')
+  const detail = container.querySelector('section[aria-label="달빛 물약 상세"]')
+  expect(detail?.querySelectorAll('time')).toHaveLength(1)
+  expect(detail?.querySelector('li time')).toBeNull()
+  expect(detail?.textContent).toContain('시세 기준 2026-01-01 13:00')
+  await click('구매')
+  expect(detail?.querySelector('time')?.dateTime).toBe(quotes.potion.checkedAt)
+  await click('아벨로 교환')
+  expect(detail?.querySelectorAll('time')).toHaveLength(1)
+  expect(detail?.querySelector('time')?.dateTime).toBe(quotes.cube.checkedAt)
 })
 
 it('매물이 없어 절감액을 계산할 수 없을 때 추천과 모바일 칩을 비워 둔다', async () => {
   await render()
   await toggleLevel(1)
   await waitFor('최저가 -')
-  const row = container.querySelector('tbody tr')
+  const row = container.querySelector<HTMLTableRowElement>('tbody tr')
   expect(row?.textContent).not.toContain('시세 미확인')
-  expect(row?.lastElementChild?.textContent).toBe('')
-  expect(row?.querySelector('td:nth-last-child(2) div')).toBeNull()
+  expect(row?.cells[5].textContent).toBe('')
+  expect(row?.cells[4].querySelector('div')).toBeNull()
 })
 
 it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가능 항목만 한 번씩 요청한다', async () => {
@@ -429,7 +481,7 @@ it('검색과 카테고리로 거른 결과가 있는 레벨만 자동으로 펼
   expect(container.textContent).not.toContain('푸른 결정')
 })
 
-it('한도 초과분, 보유 수량과 수동 단가를 반영하고 단가를 지우면 교환가로 돌아간다', async () => {
+it('한도 초과분, 보유 수량과 단가를 반영하고 단가를 지우면 교환가로 돌아간다', async () => {
   await render()
   await toggleLevel(3)
   await waitFor('최저가 501골드')
@@ -443,10 +495,10 @@ it('한도 초과분, 보유 수량과 수동 단가를 반영하고 단가를 �
   expect(container.textContent).not.toMatch(invalidGoldUnit)
   await fill('달빛 꽃잎 보유 수량', '30')
   expect(metric('추가 지출')).toBe('1,800골드')
-  await fill('달빛 꽃잎 수동 단가', '80')
+  await fill('달빛 꽃잎 단가', '80')
   expect(metric('추가 지출')).toBe('7,200골드')
   expect(metric('총 제작 원가')).toBe('9,600골드')
-  await fill('달빛 꽃잎 수동 단가', '')
+  await fill('달빛 꽃잎 단가', '')
   expect(metric('총 제작 원가')).toBe('3,000골드')
   expect(container.querySelector('time')?.dateTime).toBe('2026-01-01T03:00:00Z')
 })
@@ -523,17 +575,20 @@ it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 �
   server.use(http.post(pricesUrl, () => new HttpResponse(null, { status: 503 }), { once: true }))
   await render()
   await waitFor('시세 조회 실패')
+  await toggleLevel(1)
+  await click('푸른 결정 변환')
+  expect(container.querySelector('section time')).toBeNull()
   await click('다시 조회')
   await toggleLevel(3)
   await waitFor('최저가 501골드')
-  await toggleLevel(1)
   expect(container.textContent).not.toContain('시세 조회 실패')
   expect(container.querySelector('button[aria-label="푸른 결정 변환"]')?.textContent).toContain(
     '최저가 -'
   )
-  await click('푸른 결정 변환')
+  const price = container.querySelector<HTMLInputElement>('input[aria-label="푸른 결정 단가"]')
+  expect(price?.placeholder).toBe('—')
   const time = container.querySelector<HTMLTimeElement>('section time')
-  expect(time?.parentElement?.textContent).toBe('-2026-01-01 12:00')
+  expect(time?.parentElement?.textContent).toBe('시세 기준 2026-01-01 12:00')
   expect(time?.dateTime).toBe('2026-01-01T03:00:00Z')
 })
 
