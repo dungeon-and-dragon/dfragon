@@ -17,7 +17,7 @@ export function ownedAdventureOptions(
   repository: AdventureGuildRepository,
   timelineRequests?: TimelineSyncRequestRepository,
   legacyCharacters: (name: string) => Promise<RankedStoredCharacter[] | null> = async () => []
-): Pick<ApiHttpAppOptions, 'account' | 'adventureGuild' | 'adventureSettings'> {
+): Required<Pick<ApiHttpAppOptions, 'account' | 'adventureGuild' | 'adventureSettings'>> {
   return {
     adventureGuild: repository,
     account: {
@@ -53,6 +53,7 @@ export function ownedAdventureOptions(
     adventureSettings: {
       legacyCharacters,
       listOwned: unused,
+      publicActivity: unused,
       publicCharacters: unused,
       publicLinkForCharacter: unused,
       publicLinkForName: unused,

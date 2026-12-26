@@ -8,7 +8,9 @@ import type {
   TimelineCharacter
 } from '@dfragon/database'
 import type { HttpAppHandle } from '@dfragon/http-server'
+import { emptyAdventureGuildRepository } from '../src/application/adventure-guild/index.js'
 import type { AdventureGuildRepository } from '../src/application/adventure-guild/repository.js'
+import { emptySeasonActivity } from '../src/domain/adventure-guild/index.js'
 import type { CharacterRow, CharacterRowScore } from '../src/domain/character-row.js'
 import { parseAdventureWeeklyClears as toAdventureWeeklyClears } from '../src/infrastructure/database/adventure-weekly.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
@@ -88,6 +90,61 @@ async function getJson(origin: string, path: string) {
 
   return { status: response.status, body }
 }
+
+test('공개 시즌 활동은 세션 없이 조회하고 잘못된 ID와 시즌을 저장소 조회 전에 거절한다', async (t) => {
+  const unused = async (): Promise<never> => assert.fail('Neople을 부르면 안 된다')
+  const { adventureSettings } = ownedAdventureOptions(emptyAdventureGuildRepository)
+  const activity = { seasons: [], season: null, ...emptySeasonActivity() }
+  const requests: [bigint, number | undefined][] = []
+  const { app } = await createApiHttpApp({
+    search: { searchCharacters: unused },
+    details: { fetchDetails: unused, catalog: new CatalogService(unused) },
+    todayGrade: { fetchShopGrade: unused },
+    adventureSettings: {
+      ...adventureSettings,
+      publicActivity: async (adventureId, seasonId) => {
+        requests.push([adventureId, seasonId])
+        if (adventureId !== ownedAdventureId) {
+          return null
+        }
+
+        if (seasonId !== undefined) {
+          return undefined
+        }
+
+        return activity
+      }
+    },
+    writeAccessLog: () => undefined
+  })
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const origin = await app.getUrl()
+  const path = `/public/adventures/${ownedAdventureId}/activity`
+
+  const response = await fetch(origin + path)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(await response.json(), activity)
+  for (const invalidPath of [
+    '/public/adventures/9223372036854775808/activity',
+    `${path}?season=9`,
+    `${path}?season=12`,
+    `${path}?season=11&season=10`,
+    `${path}?season=10`
+  ]) {
+    const invalid = await getJson(origin, invalidPath)
+    assert.equal(invalid.status, 400, invalidPath)
+    assert.equal(invalid.body.error.code, 'INVALID_CHARACTER_QUERY')
+  }
+  const missingId = ownedAdventureId + 1n
+  assert.equal((await getJson(origin, `/public/adventures/${missingId}/activity`)).status, 404)
+  assert.deepEqual(requests, [
+    [ownedAdventureId, undefined],
+    [ownedAdventureId, 10],
+    [missingId, undefined]
+  ])
+})
 
 test('모험단 조회는 인코딩한 이름을 풀어 읽고 그 이름과 근사 여부를 포함한 저장된 점수, 세트가 붙은 캐릭터 행을 준다', async () => {
   const names: string[] = []

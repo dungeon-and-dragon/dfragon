@@ -10,6 +10,7 @@ import {
   createDatabaseClient,
   countTimelineSyncRequests,
   readAdventureNames,
+  readPublicAdventureCharacterKeys,
   recordCharacter,
   recordCharacterBasic,
   recordCharacterScore
@@ -196,6 +197,229 @@ async function startApi(
 function characterIds(response: { characters: { characterId: string }[] }) {
   return response.characters.map(({ characterId }) => characterId).sort()
 }
+
+test('공개 시즌 활동은 공개 캐릭터의 저장된 집계만 반환하고 숨기면 다음 조회부터 제외한다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const visitor = await user(client)
+  const name = `활동-${randomUUID().slice(0, 8)}`
+  const visible = await enroll(client, name, '공개 캐릭터')
+  const hidden = await enroll(client, name, '숨긴 캐릭터')
+  const pending = await enroll(client, name, '소속 확인 중 캐릭터')
+  const { adventureId } = visible
+  const identity = ({ serverId, characterId }: typeof visible) => ({ serverId, characterId })
+  const visibleKey = identity(visible)
+  const hiddenKey = identity(hidden)
+  const pendingKey = identity(pending)
+
+  await claim(client, owner.id, name, visible)
+  await client.adventureHiddenCharacter.create({ data: { adventureId, ...hiddenKey } })
+  const observedAt = new Date()
+  await client.adventurePendingMembership.create({
+    data: { adventureId, ...pendingKey, observedName: name, observedAt }
+  })
+
+  const occurredAt = new Date('2026-04-02T12:15:00+09:00')
+  const releasedAt = new Date('2026-03-26T09:30:00+09:00')
+  const hiddenLegionAt = new Date('2026-04-03T11:00:00+09:00')
+  const previousSeasonAt = new Date('2025-12-15T13:00:00+09:00')
+  const raidName = `합성 레이드 ${name}`
+  const legionName = '합성 레기온'
+  const raid = { code: 201, occurredAt, name: '레이드 클리어', raidName }
+  const legion = { code: 209, occurredAt, name: '레기온 클리어', raidName: null }
+  await client.timelineEvent.createMany({
+    data: [
+      { ...visibleKey, ...raid, data: {} },
+      { ...hiddenKey, ...raid, code: 210, data: { hard: true } },
+      { ...pendingKey, ...raid, data: {} },
+      { ...visibleKey, ...legion, data: { regionName: legionName } },
+      {
+        ...hiddenKey,
+        ...legion,
+        occurredAt: hiddenLegionAt,
+        data: { regionName: '숨긴 레기온 클리어' }
+      },
+      {
+        ...visibleKey,
+        ...raid,
+        occurredAt: previousSeasonAt,
+        data: {}
+      }
+    ]
+  })
+  await client.contentFirstClear.create({
+    data: { kind: 'raid', name: raidName, firstClearedAt: releasedAt }
+  })
+  const countedItem = { occurredAt, code: 505, equipmentLevel: 115 }
+  await client.timelineItemCount.createMany({
+    data: [
+      { ...visibleKey, ...countedItem, itemRarity: '에픽', count: 2 },
+      { ...hiddenKey, ...countedItem, itemRarity: '태초', count: 3 },
+      { ...pendingKey, ...countedItem, itemRarity: '태초', count: 5 }
+    ]
+  })
+  const oath = { code: 550, occurredAt, name: '서약 획득', itemId: null, data: {} }
+  await client.timelineItem.createMany({
+    data: [
+      { ...visibleKey, ...oath, itemName: '공개 서약', itemRarity: '에픽' },
+      { ...hiddenKey, ...oath, itemName: '숨긴 서약', itemRarity: '태초' },
+      {
+        ...pendingKey,
+        code: 401,
+        occurredAt,
+        name: '강화',
+        itemName: '소속 확인 중인 장비',
+        data: { before: 11, after: 12, result: true }
+      }
+    ]
+  })
+
+  const request = await startApi(t, client)
+  const publicPath = `/public/adventures/${adventureId}`
+  const ownedPath = `${accountPath}/${adventureId}`
+  const getActivity = (browser?: BrowserAccount) => request(`${publicPath}/activity`, browser)
+  const queuedBefore = await countTimelineSyncRequests(client)
+
+  assert.deepEqual(await readPublicAdventureCharacterKeys(client, adventureId), [visibleKey])
+  const response = await getActivity()
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  const activity = await response.json()
+  const { seasons, ...aggregate } = activity
+  for (const entry of seasons) {
+    assert.deepEqual(Object.keys(entry).sort(), ['available', 'id', 'name', 'startsAt'])
+  }
+  assert.deepEqual(
+    seasons
+      .filter(({ available }: { available: boolean }) => available)
+      .map(({ id }: { id: number }) => id),
+    [10, 11]
+  )
+  const season = {
+    id: 11,
+    startsAt: '2026-03-25T21:00:00.000Z',
+    endsAt: null,
+    timelineStartsAt: '2026-03-25T21:00:00.000Z'
+  }
+  const emptySummary = {
+    raids: [],
+    legions: [],
+    items: { legendary: 0, epic: 0, primeval: 0, mythic: 0 },
+    oaths: { legendary: 0, epic: 0, primeval: 0 },
+    enhancement: {
+      attempts: 0,
+      amplify: [],
+      reinforce: [],
+      amplifyBelow10: 0,
+      reinforceBelow12: 0,
+      refine: 0
+    }
+  }
+  const releaseTime = releasedAt.toISOString()
+  const expectedRaid = {
+    name: raidName,
+    raid: raidName,
+    stage: null,
+    count: 1,
+    hard: 0,
+    normal: 1,
+    releasedAt: releaseTime
+  }
+  assert.deepEqual(aggregate, {
+    season,
+    summary: {
+      ...emptySummary,
+      raids: [expectedRaid],
+      legions: [{ name: legionName, count: 1, releasedAt: null }],
+      items: { ...emptySummary.items, epic: 2 },
+      oaths: { ...emptySummary.oaths, epic: 1 }
+    },
+    days: [
+      {
+        date: '2026-04-02',
+        raid: 1,
+        legion: 1,
+        item: 2,
+        enhance: 0,
+        primeval: false,
+        mythic: false,
+        highEnhancement: false,
+        oath: 1,
+        oathPrimeval: false
+      }
+    ]
+  })
+  for (const browser of [owner, visitor]) {
+    const publicResponse = await getActivity(browser)
+    assert.deepEqual(await publicResponse.json(), activity)
+  }
+
+  const older = await request(`${publicPath}/activity?season=10`)
+  assert.equal(older.status, 200)
+  const { season: olderSeason, summary: olderSummary } = await older.json()
+  assert.equal(olderSeason.id, 10)
+  assert.equal(olderSeason.endsAt, season.startsAt)
+  assert.deepEqual(olderSummary.raids, [expectedRaid])
+  for (const query of ['season=9', 'season=12', 'season=011', 'season=11&season=10']) {
+    const invalid = await request(`${publicPath}/activity?${query}`)
+    assert.equal(invalid.status, 400, query)
+    assert.equal((await invalid.json()).error.code, 'INVALID_CHARACTER_QUERY')
+  }
+  assert.equal((await request('/public/adventures/9223372036854775807/activity')).status, 404)
+
+  const owned = await request(`${ownedPath}/activity`, owner)
+  assert.equal(owned.status, 200)
+  const ownedActivity = await owned.json()
+  assert.deepEqual(ownedActivity.summary.raids, [{ ...expectedRaid, count: 2, hard: 1 }])
+  assert.deepEqual(
+    ownedActivity.days.map(({ date }: { date: string }) => date),
+    ['2026-04-02', '2026-04-03']
+  )
+  assert.equal(ownedActivity.days[0].primeval, true)
+  assert.equal(ownedActivity.days[0].oathPrimeval, true)
+  assert.ok(
+    ownedActivity.seasons.some((entry: { backfill?: unknown }) => entry.backfill !== undefined)
+  )
+  const daysPath = 'activity/seasons/11/days'
+  const ownedDays = await request(`${ownedPath}/${daysPath}`, owner)
+  assert.equal(ownedDays.status, 200)
+  const { days } = await ownedDays.json()
+  assert.deepEqual(days[0].oaths.map(({ name }: { name: string }) => name).sort(), [
+    '공개 서약',
+    '숨긴 서약'
+  ])
+  for (const route of [daysPath, 'equipment', 'timeline', 'refresh']) {
+    assert.equal((await request(`${publicPath}/${route}`)).status, 404, route)
+    assert.equal((await request(`${ownedPath}/${route}`)).status, 401, route)
+    assert.equal((await request(`${ownedPath}/${route}`, visitor)).status, 404, route)
+  }
+  for (const route of ['refresh', 'activity/seasons/11/backfill']) {
+    assert.equal((await request(`${publicPath}/${route}`, visitor, {})).status, 404, route)
+    assert.equal((await request(`${ownedPath}/${route}`, visitor, {})).status, 404, route)
+  }
+  const hideLast = await request(`${ownedPath}/characters`, owner, {
+    targets: [visibleKey],
+    visible: false
+  })
+  assert.equal(hideLast.status, 204)
+  assert.deepEqual(await readPublicAdventureCharacterKeys(client, adventureId), [])
+  const noVisible = await getActivity()
+  assert.equal(noVisible.status, 200)
+  const emptyActivity = { seasons, season, summary: emptySummary, days: [] }
+  assert.deepEqual(await noVisible.json(), emptyActivity)
+  const afterHide = await request(`${ownedPath}/activity`, owner)
+  assert.deepEqual(await afterHide.json(), ownedActivity)
+
+  await claim(client, visitor.id, name, visible)
+  assert.equal((await request(`${ownedPath}/activity`, owner)).status, 404)
+  const newOwnerActivity = await request(`${ownedPath}/activity`, visitor)
+  assert.deepEqual(await newOwnerActivity.json(), ownedActivity)
+  const afterTransfer = await getActivity()
+  assert.deepEqual(await afterTransfer.json(), emptyActivity)
+  assert.deepEqual(await countTimelineSyncRequests(client), queuedBefore)
+})
 
 test('방문자는 공개 기본 정보만 읽고 소유자는 내부 ID로 개인 설정과 타임라인 요청을 관리한다', {
   skip: databasePort === undefined
