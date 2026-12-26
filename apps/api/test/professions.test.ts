@@ -18,7 +18,7 @@ const start = Date.parse(checkedAt)
 const day = 24 * 60 * 60 * 1000
 const catalogUrl = 'https://example.test/professions.json'
 
-function catalog(): ProfessionsCatalog {
+function catalog(recipeKeys: string[] = []): ProfessionsCatalog {
   const item = {
     key: 'sample',
     name: '합성 재료',
@@ -34,6 +34,22 @@ function catalog(): ProfessionsCatalog {
   const support = { ...equipment, outputBonusPercent: 0 }
   const craft = { bracelet, support: { ...equipment, chancePercent: 0, outputPercent: 0 } }
 
+  const recipes: ProfessionsCatalog['recipes'] = recipeKeys.map((recipeKey) => ({
+    recipeKey,
+    profession: 'alchemist',
+    kind: 'craft',
+    name: '합성 제조법',
+    category: 'craft',
+    requiredLevel: 1,
+    cardGrade: null,
+    output: { itemKey: item.key, quantity: 1 },
+    materials: [],
+    beadMaterials: [],
+    acquisition: 'default',
+    recipeLearnCostGold: null,
+    masteryXpRule: { type: 'level' }
+  }))
+
   return {
     schemaVersion: 1,
     bundleVersion: 'aaaaaaaa',
@@ -46,7 +62,7 @@ function catalog(): ProfessionsCatalog {
       bound: { ...item, key: 'bound', tradeable: false },
       missing: { ...item, key: 'missing', neopleItemId: null }
     },
-    recipes: [],
+    recipes,
     masteryTable: {
       levels: [],
       compound: {},
@@ -73,8 +89,9 @@ function catalog(): ProfessionsCatalog {
   }
 }
 
-async function runtimeOptions() {
+async function runtimeOptions(environment: NodeJS.ProcessEnv = {}) {
   const configuration = await readRuntimeConfiguration({
+    ...environment,
     PORT: '3000',
     NEOPLE_API_KEY: 'synthetic',
     PROFESSIONS_CATALOG_URL: catalogUrl
@@ -98,8 +115,16 @@ async function startApi(
   await app.listen(0, '127.0.0.1')
   const origin = await app.getUrl()
 
+  const visibleRecipes = () => fetch(`${origin}/professions/visible-recipes`)
+
   return {
-    visibleRecipes: () => fetch(`${origin}/professions/visible-recipes`),
+    visibleRecipes,
+    visibleRecipesBody: async () => {
+      const response = await visibleRecipes()
+      assert.equal(response.status, 200)
+
+      return response.json()
+    },
     prices: (input: unknown) => {
       const body = typeof input === 'string' ? input : JSON.stringify(input)
 
@@ -131,9 +156,80 @@ test('GET /professions/visible-recipes는 표시한 키만 DB에서 받은 순�
   assert.deepEqual(await empty.json(), { recipeKeys: [] })
 })
 
-test('DB가 없거나 레시피 조회에 실패하면 503으로 응답한다', async (t) => {
-  const disconnected = await startApi(t, {})
+test('개발 배포에서 노출 설정이 비어 있으면 카탈로그의 모든 키를 오름차순으로 반환한다', async (t) => {
+  const options = await runtimeOptions({
+    DFRAGON_DEPLOYMENT: 'dev',
+    DB_HOST: '127.0.0.1',
+    DB_PORT: '5432',
+    DB_NAME: 'dfragon_dev',
+    DB_USERNAME: 'dfragon_dev_api',
+    DB_PASSWORD: 'synthetic'
+  })
+
+  t.after(() => options.closeDatabase?.())
+  assert(options.professionPrices)
+
+  const api = await startApi(t, {
+    readRecipeVisibility: async () => [],
+    professionPrices: {
+      ...options.professionPrices,
+      fetchCatalog: async () => catalog(['sample-b', 'sample-a'])
+    }
+  })
+  const response = await api.visibleRecipes()
+
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await response.json(), { recipeKeys: ['sample-a', 'sample-b'] })
+})
+
+test('개발 배포에서 숨김 설정만 있어도 카탈로그를 조회하지 않고 DB 설정을 따른다', async (t) => {
+  const rows = [{ recipeKey: 'sample-a', shown: false }]
+  const fetchCatalog = t.mock.fn(async () => catalog(['sample-a', 'sample-b']))
+  const api = await startApi(t, {
+    readRecipeVisibility: async () => rows,
+    professionPrices: {
+      showAllRecipesWhenEmpty: true,
+      fetchCatalog,
+      fetchLowestListing: async () => null
+    }
+  })
+
+  assert.deepEqual(await api.visibleRecipesBody(), { recipeKeys: [] })
+  rows.push({ recipeKey: 'sample-b', shown: true })
+  assert.deepEqual(await api.visibleRecipesBody(), { recipeKeys: ['sample-b'] })
+  assert.equal(fetchCatalog.mock.callCount(), 0)
+})
+
+test('개발 배포에서 노출 설정이 비어 있고 첫 카탈로그 조회에 실패하면 503으로 응답한다', async (t) => {
+  const api = await startApi(t, {
+    readRecipeVisibility: async () => [],
+    professionPrices: {
+      showAllRecipesWhenEmpty: true,
+      fetchCatalog: async () => {
+        throw new Error('catalog')
+      },
+      fetchLowestListing: async () => null
+    }
+  })
+  const response = await api.visibleRecipes()
+
+  assert.equal(response.status, 503)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.equal((await response.json()).error.code, 'PROFESSION_CATALOG_UNAVAILABLE')
+})
+
+test('DB가 없거나 레시피 조회에 실패하면 카탈로그를 조회하지 않고 503으로 응답한다', async (t) => {
+  const fetchCatalog = t.mock.fn(async () => catalog(['sample-a']))
+  const professionPrices = {
+    showAllRecipesWhenEmpty: true,
+    fetchCatalog,
+    fetchLowestListing: async () => null
+  }
+
+  const disconnected = await startApi(t, { professionPrices })
   const failed = await startApi(t, {
+    professionPrices,
     readRecipeVisibility: async () => {
       throw new Error('database')
     }
@@ -142,8 +238,11 @@ test('DB가 없거나 레시피 조회에 실패하면 503으로 응답한다', 
   for (const api of [disconnected, failed]) {
     const response = await api.visibleRecipes()
     assert.equal(response.status, 503)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
     assert.equal((await response.json()).error.code, 'PROFESSION_RECIPES_UNAVAILABLE')
   }
+
+  assert.equal(fetchCatalog.mock.callCount(), 0)
 })
 
 test('POST /items/profession-prices는 아이템별로 최저가, 매물 없음, 조회 실패를 구분하고 실패만 다시 조회한다', async (t) => {
@@ -235,7 +334,9 @@ test('카탈로그를 처음 가져오지 못하거나 형식이 틀리면 503�
   let loads = 0
   let source: unknown
   const api = await startApi(t, {
+    readRecipeVisibility: async () => [],
     professionPrices: {
+      showAllRecipesWhenEmpty: true,
       now: () => now,
       fetchCatalog: async () => {
         loads += 1
@@ -255,12 +356,15 @@ test('카탈로그를 처음 가져오지 못하거나 형식이 틀리면 503�
   const { items } = catalog()
   source = { items }
   assert.equal((await api.prices(request)).status, 503)
-  source = catalog()
+  source = catalog(['sample-a'])
   assert.equal((await api.prices(request)).status, 200)
+  assert.deepEqual(await api.visibleRecipesBody(), { recipeKeys: ['sample-a'] })
+  assert.equal(loads, 3)
   now += 10 * 60 * 1000
   source = undefined
   const stale = await api.prices({ itemKeys: ['empty'] })
   assert.equal(stale.status, 200)
+  assert.deepEqual(await api.visibleRecipesBody(), { recipeKeys: ['sample-a'] })
   assert.equal(loads, 4)
   assert.equal((await api.prices({ itemKeys: ['bound'] })).status, 400)
   assert.equal(loads, 4)
@@ -269,6 +373,7 @@ test('카탈로그를 처음 가져오지 못하거나 형식이 틀리면 503�
   source = changed
   now += 60 * 1000
   assert.equal((await api.prices(request)).status, 400)
+  assert.deepEqual(await api.visibleRecipesBody(), { recipeKeys: [] })
 })
 
 test('동시 요청이 카탈로그 로드와 같은 아이템의 경매장 조회를 한 번씩만 실행한다', async (t) => {
