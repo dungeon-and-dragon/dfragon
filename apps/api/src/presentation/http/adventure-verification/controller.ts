@@ -30,7 +30,11 @@ const failures = {
     'VERIFICATION_ISSUE_LIMIT',
     '인증 요청 한도를 모두 사용했습니다. 잠시 후 다시 시도해 주세요.'
   ],
-  noCandidate: [409, 'VERIFICATION_NO_CANDIDATE', '장비 12부위를 모두 착용한 캐릭터가 필요합니다.'],
+  noCandidate: [
+    409,
+    'VERIFICATION_NO_CANDIDATE',
+    '인증에 사용할 장비를 찾지 못했습니다. 다시 시도해 주세요.'
+  ],
   noCombination: [
     409,
     'VERIFICATION_NO_COMBINATION',

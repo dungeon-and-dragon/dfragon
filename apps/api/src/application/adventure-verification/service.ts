@@ -1,17 +1,10 @@
 import {
-  type EquipmentObservation,
   type VerificationAdventure,
-  type VerificationCharacter,
   AdventureVerificationFailure,
-  VERIFICATION_SLOTS,
-  completeEquipmentSnapshot,
   matchesEquipmentRemoval
 } from '#domain/adventure-verification/index.js'
 import type { FetchVerificationEquipment } from './ports.js'
 import type { AdventureVerificationRepository, VerificationCandidate } from './repository.js'
-
-const CANDIDATE_LIMIT = 5
-const EQUIPMENT_BATCH_SIZE = 5
 
 export class AdventureVerificationService {
   constructor(
@@ -62,17 +55,10 @@ export class AdventureVerificationService {
       throw new AdventureVerificationFailure('issueRateLimited', undefined, retryAt)
     }
 
-    const candidates = await this.candidates(adventure, accountId, signal)
-    if (candidates.length === 0) {
-      throw new AdventureVerificationFailure('noCandidate')
-    }
+    const candidate = await this.selectCandidate(adventure, accountId, signal)
     signal.throwIfAborted()
-    const result = await this.repository.issue(
-      this.newId(),
-      accountId,
-      adventure,
-      this.shuffle(candidates)
-    )
+    const result = await this.repository.issue(this.newId(), accountId, adventure, [candidate])
+
     if (result.kind === 'issued') {
       return result.challenge
     }
@@ -156,11 +142,11 @@ export class AdventureVerificationService {
     throw new AdventureVerificationFailure(result.kind)
   }
 
-  private async candidates(
+  private async selectCandidate(
     adventure: VerificationAdventure,
     accountId: bigint,
     signal: AbortSignal
-  ) {
+  ): Promise<VerificationCandidate> {
     const characters = await this.repository.listCandidates(adventure.id)
     const owner = adventure.owner
     const anchor =
@@ -175,65 +161,41 @@ export class AdventureVerificationService {
       throw new AdventureVerificationFailure('identityChanged')
     }
 
-    const candidates: Omit<VerificationCandidate, 'slots'>[] = []
-    for (let offset = 0; offset < characters.length; offset += EQUIPMENT_BATCH_SIZE) {
-      const group = characters.slice(offset, offset + EQUIPMENT_BATCH_SIZE)
-      const observations = await Promise.all(
-        group.map((identity) => this.observe(identity, anchor, anchorObservation, signal))
-      )
-      for (const observed of observations) {
-        if (observed === null) {
-          continue
-        }
-
-        if (observed.adventureName !== adventure.name) {
-          throw new AdventureVerificationFailure('identityChanged')
-        }
-        const candidate = this.candidate(observed)
-        if (candidate !== null) {
-          candidates.push(candidate)
-        }
-      }
+    if (characters.length === 0) {
+      throw new AdventureVerificationFailure('noCandidate')
     }
 
-    const best = candidates
-      .toSorted((left, right) => right.fame - left.fame)
-      .slice(0, CANDIDATE_LIMIT)
+    const selected = characters[this.randomIndex(characters.length)]
+    const observed =
+      anchor?.serverId === selected.serverId && anchor.characterId === selected.characterId
+        ? anchorObservation
+        : await this.fetchEquipment(selected, signal)
 
-    return best.map((candidate) => {
-      const slots = this.shuffle(VERIFICATION_SLOTS)
-
-      return { ...candidate, slots }
-    })
-  }
-
-  private observe(
-    identity: VerificationCharacter,
-    anchor: VerificationCharacter | null,
-    anchorObservation: EquipmentObservation | null,
-    signal: AbortSignal
-  ) {
-    if (anchor?.serverId === identity.serverId && anchor.characterId === identity.characterId) {
-      return anchorObservation
+    if (observed === null) {
+      throw new AdventureVerificationFailure('noCandidate')
     }
 
-    return this.fetchEquipment(identity, signal)
-  }
-
-  private candidate(observed: EquipmentObservation): Omit<VerificationCandidate, 'slots'> | null {
-    const { serverId, characterId, characterName, fame, equipment } = observed
-    const equipmentSnapshot = completeEquipmentSnapshot(equipment)
-    if (equipmentSnapshot === null || fame === null) {
-      return null
+    if (observed.adventureName !== adventure.name) {
+      throw new AdventureVerificationFailure('identityChanged')
     }
+
+    if (observed.equipment.size === 0) {
+      throw new AdventureVerificationFailure('noCandidate')
+    }
+
+    const { serverId, characterId, characterName, equipment } = observed
     const jobName = observed.jobGrowName ?? observed.jobName
+    const fame = observed.fame ?? 0
+    const equipmentSnapshot = Object.fromEntries(equipment)
+    const slots = this.shuffleSlots(equipment.keys())
 
-    return { serverId, characterId, characterName, fame, jobName, equipmentSnapshot }
+    return { serverId, characterId, characterName, fame, jobName, equipmentSnapshot, slots }
   }
 
-  private shuffle<T>(values: readonly T[]): T[] {
-    const remaining = [...values]
-    const result: T[] = []
+  private shuffleSlots(slots: Iterable<string>): string[] {
+    const remaining = [...slots]
+    const result: string[] = []
+
     while (remaining.length > 0) {
       result.push(...remaining.splice(this.randomIndex(remaining.length), 1))
     }
