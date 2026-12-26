@@ -139,7 +139,9 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
     menu.querySelector('a[aria-current="page"]')?.closest('details[open]')?.querySelector('summary')
       ?.textContent
   ).toBe('캐릭터')
-  expect(container.querySelector('.site-mobile-header')?.textContent).toContain('조건 검색')
+  expect(
+    container.querySelector('.site-mobile-header .truncate.font-semibold.text-fg')?.textContent
+  ).toBe('조건 검색')
 })
 
 it.each([
