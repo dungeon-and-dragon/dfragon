@@ -14,6 +14,7 @@ type JsonRequestOptions = {
   signal?: AbortSignal
   details?: boolean
   notFoundCode?: SearchErrorCode
+  plainNotFoundCode?: SearchErrorCode
   timeout?: number
   cache?: RequestCache
 }
@@ -36,6 +37,7 @@ export function createJsonRequest(
       signal,
       details = true,
       notFoundCode,
+      plainNotFoundCode,
       timeout,
       cache
     } = {}
@@ -53,6 +55,10 @@ export function createJsonRequest(
         ...(cache !== undefined && { cache })
       })
       const response = await request
+      if (response.status === 404 && plainNotFoundCode !== undefined) {
+        throw new SearchHttpFailure(plainNotFoundCode)
+      }
+
       // ky의 body 메서드만 본문 읽기에도 timeout을 건다. await한 Response의 본문을 직접 읽으면 대기 상한이 없다.
       const body = parseCharacterJson(await request.arrayBuffer())
       assertApiSuccess(response, body, details, notFoundCode)

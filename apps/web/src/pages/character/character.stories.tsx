@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { HttpResponse, http } from 'msw'
 import { useState } from 'react'
 import type { CharacterDetailView, CharacterHistory } from '#entities/character'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
@@ -6,6 +7,8 @@ import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
+import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { storyCharacterDetail, storyHistory, storySingleHistory } from './api/character.fixture'
 import { characterDetailHandlers, characterDetailLoadingHandlers } from './api/character.handlers'
 import type { CharacterTab } from './character-tabs'
@@ -47,12 +50,28 @@ function tabStory(
   role: 'dealer' | 'buffer' = 'dealer',
   history: CharacterHistory = storyHistory
 ): Story {
+  const detail = storyCharacterDetail(role)
+  const { character } = detail
+  const affiliation = {
+    adventureId: '31',
+    adventureName: character.adventureName,
+    hasVisibleCharacters: true
+  }
+  const characters = [{ ...character, role, score: null }, ...storyRankedCharacters(12)]
+
   return {
     parameters: {
       msw: [
-        ...characterDetailHandlers(storyCharacterDetail(role), history),
+        ...characterDetailHandlers(detail, history),
         oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
-        itemDetailHandlers.detail
+        itemDetailHandlers.detail,
+        http.get(
+          `${API_BASE_URL}/public/adventures/by-character/${character.serverId}/${character.characterId}`,
+          () => HttpResponse.json(affiliation)
+        ),
+        http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
+          HttpResponse.json({ ...affiliation, characters })
+        )
       ]
     },
     render: () => (
