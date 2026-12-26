@@ -712,7 +712,7 @@ test('개명한 모험단의 대기 캐릭터가 anchor보다 먼저 수집되�
   )
 })
 
-test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개인 설정과 같은 수명을 가진다', {
+test('공개 ID 목록은 현재 인증된 소유자의 저장 순서를 공개 캐릭터에만 적용한다', {
   skip: databasePort === undefined
 }, async (t) => {
   const client = database(t)
@@ -727,6 +727,12 @@ test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개�
     adventureName: name
   }
   await recordCharacter(client, sameIdOnAnotherServer)
+  const hiddenMember = await enroll(client, name, '숨길 캐릭터')
+  const hiddenId = { serverId: hiddenMember.serverId, characterId: hiddenMember.characterId }
+  await client.character.update({
+    where: { serverId_characterId: hiddenId },
+    data: { fame: 70_000 }
+  })
   const foreign = await enroll(
     client,
     `다른모험단-${randomUUID().slice(0, 8)}`,
@@ -737,14 +743,16 @@ test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개�
   const path = `${accountPath}/${anchor.adventureId}/characters`
   const orderPath = `${path}/order`
   const publicPath = `/public/adventures/${anchor.adventureId}/characters`
+  const legacyPath = `/adventures/${encodeURIComponent(name)}/characters`
   const identity = ({ serverId, characterId }: { serverId: string; characterId: string }) => ({
     serverId,
     characterId
   })
   const anchorId = identity(anchor)
   const otherServerId = identity(sameIdOnAnotherServer)
-  const originalOrder = [anchorId, otherServerId]
-  const savedOrder = [otherServerId, anchorId]
+  const originalOrder = [anchorId, hiddenId, otherServerId]
+  const savedOrder = [otherServerId, hiddenId, anchorId]
+  const publicOrder = [otherServerId, anchorId]
 
   async function ownedOrder(account: BrowserAccount) {
     const response = await request(path, account)
@@ -754,12 +762,27 @@ test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개�
     return { characters: characters.map(identity), customOrder }
   }
 
+  async function readPublicRoster() {
+    const response = await request(publicPath)
+    assert.equal(response.status, 200)
+
+    return response.json()
+  }
+
   assert.deepEqual(await ownedOrder(owner), { characters: originalOrder, customOrder: false })
+  const defaultRoster = await readPublicRoster()
+  const [publicAnchor, , publicOther] = defaultRoster.characters
+  assert.deepEqual(defaultRoster.characters.map(identity), originalOrder)
   assert.equal((await request(orderPath, owner, { characters: savedOrder })).status, 204)
+  assert.equal((await request(path, owner, { targets: [hiddenId], visible: false })).status, 204)
   assert.deepEqual(await ownedOrder(owner), { characters: savedOrder, customOrder: true })
-  const publicRoster = await (await request(publicPath)).json()
-  assert.deepEqual(publicRoster.characters.map(identity), originalOrder)
-  assert.equal(Object.hasOwn(publicRoster, 'customOrder'), false)
+  assert.deepEqual(await readPublicRoster(), {
+    adventureId: anchor.adventureId.toString(),
+    adventureName: name,
+    characters: [publicOther, publicAnchor]
+  })
+  const legacyRoster = await (await request(legacyPath)).json()
+  assert.deepEqual(legacyRoster.characters.map(identity), [anchorId, otherServerId])
 
   for (const characters of [[anchorId], [anchorId, anchorId], [anchorId, identity(foreign)]]) {
     const invalid = await request(orderPath, owner, { characters })
@@ -778,37 +801,63 @@ test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개�
   )
   assert.deepEqual(await ownedOrder(owner), { characters: savedOrder, customOrder: true })
 
-  const newcomer = await enroll(client, name, '새 캐릭터')
-  const newcomerId = identity(newcomer)
+  const lowerFameNewcomer = identity(await enroll(client, name, '새 캐릭터'))
+  const higherFameNewcomer = identity(await enroll(client, name, '명성이 높은 새 캐릭터'))
   assert.deepEqual(await ownedOrder(owner), { characters: savedOrder, customOrder: true })
   await client.character.update({
-    where: { serverId_characterId: newcomerId },
+    where: { serverId_characterId: lowerFameNewcomer },
+    data: { fame: 90_000 }
+  })
+  await client.character.update({
+    where: { serverId_characterId: higherFameNewcomer },
     data: { fame: 99_000 }
   })
   await recordCharacter(client, { ...anchor, adventureName: name })
+  const newcomersByFame = [higherFameNewcomer, lowerFameNewcomer]
   assert.deepEqual(await ownedOrder(owner), {
-    characters: [...savedOrder, newcomerId],
+    characters: [...savedOrder, ...newcomersByFame],
     customOrder: true
   })
-  const newPublicRoster = await (await request(publicPath)).json()
-  assert.deepEqual(newPublicRoster.characters.map(identity), [newcomerId, ...originalOrder])
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), [
+    ...publicOrder,
+    ...newcomersByFame
+  ])
 
-  await client.character.delete({ where: { serverId_characterId: otherServerId } })
-  const updatedOrder = [anchorId, newcomerId]
+  await client.adventurePendingMembership.create({
+    data: {
+      ...anchorId,
+      adventureId: anchor.adventureId,
+      observedName: name,
+      observedAt: new Date()
+    }
+  })
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), [
+    ...newcomersByFame,
+    otherServerId
+  ])
+  await client.adventurePendingMembership.delete({ where: { serverId_characterId: anchorId } })
+
+  await client.character.deleteMany({ where: { OR: [otherServerId, hiddenId] } })
+  const updatedOrder = [anchorId, ...newcomersByFame]
   assert.deepEqual(await ownedOrder(owner), { characters: updatedOrder, customOrder: true })
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), updatedOrder)
   assert.equal(
     (await request(`${accountPath}/${anchor.adventureId}/unlink`, owner, {})).status,
     204
   )
+  const fameOrder = [...newcomersByFame, anchorId]
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), fameOrder)
   await claim(client, owner.id, name, anchor)
   assert.deepEqual(await ownedOrder(owner), { characters: updatedOrder, customOrder: true })
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), updatedOrder)
 
   await claim(client, successor.id, name, anchor)
   assert.equal((await request(path, owner)).status, 404)
   assert.deepEqual(await ownedOrder(successor), {
-    characters: [newcomerId, anchorId],
+    characters: fameOrder,
     customOrder: false
   })
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), fameOrder)
   assert.equal(
     await client.adventureSettings.count({
       where: { accountId: owner.id, adventureId: anchor.adventureId }
@@ -816,13 +865,26 @@ test('소유자 캐릭터 순서는 공개 목록과 분리해 저장되고 개�
     0
   )
   assert.equal((await request(orderPath, successor, { characters: updatedOrder })).status, 204)
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), updatedOrder)
   assert.equal((await request('/auth/account/delete', successor, {})).status, 204)
+  assert.deepEqual((await readPublicRoster()).characters.map(identity), fameOrder)
   assert.equal(
     await client.adventureSettings.count({
       where: { accountId: successor.id, adventureId: anchor.adventureId }
     }),
     0
   )
+
+  const hiddenCharacters = updatedOrder.map((key) => ({ ...key, adventureId: anchor.adventureId }))
+  await client.adventureHiddenCharacter.createMany({ data: hiddenCharacters })
+  assert.deepEqual(await readPublicRoster(), {
+    adventureId: anchor.adventureId.toString(),
+    adventureName: name,
+    characters: []
+  })
+  const deleted = await client.adventure.create({ data: { name } })
+  await client.adventure.delete({ where: { id: deleted.id } })
+  assert.equal((await request(`/public/adventures/${deleted.id}/characters`)).status, 404)
 })
 
 test('모험단 공개 검색은 유일한 정확한 이름만 찾고 확정되지 않은 소속과 숨긴 멤버를 공개하지 않는다', {

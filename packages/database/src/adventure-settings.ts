@@ -36,6 +36,20 @@ function characterOrderRanks(value: unknown): Map<string, number> | null {
   return ranks
 }
 
+function applyCharacterOrder(
+  characters: RankedStoredCharacter[],
+  ranks: Map<string, number> | null
+) {
+  if (ranks === null) {
+    return characters
+  }
+
+  return characters.toSorted(
+    (left, right) =>
+      (ranks.get(characterKey(left)) ?? ranks.size) - (ranks.get(characterKey(right)) ?? ranks.size)
+  )
+}
+
 export interface AdventureSettingsPatch {
   readonly alias?: string | null
   readonly color?: string
@@ -85,22 +99,20 @@ async function readPublicLink(
 type OwnerScope = Awaited<ReturnType<typeof readOwnerScope>>
 type WriteResult = 'saved' | 'notFound' | 'needsVerification' | 'invalidSelection'
 
+const hasSettledOwnerAnchor = Prisma.sql`EXISTS (
+  SELECT 1 FROM characters c
+  WHERE c.adventure_id = a.id
+    AND c.server_id = owner.anchor_server_id AND c.character_id = owner.anchor_character_id
+    AND ${settledAdventureCharacter}
+)`
+
 async function readOwnerScope(
   client: DatabaseTransaction,
   accountId: bigint,
   adventureId: bigint
 ): Promise<{ adventureName: string; needsVerification: boolean } | undefined> {
   const [scope] = await client.$queryRaw<{ adventureName: string; needsVerification: boolean }[]>`
-    SELECT a.name AS "adventureName",
-      NOT EXISTS (
-        SELECT 1 FROM characters c
-        WHERE c.adventure_id = a.id
-          AND c.server_id = owner.anchor_server_id AND c.character_id = owner.anchor_character_id
-          AND NOT EXISTS (
-            SELECT 1 FROM adventure_pending_memberships pending
-            WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
-          )
-      ) AS "needsVerification"
+    SELECT a.name AS "adventureName", NOT ${hasSettledOwnerAnchor} AS "needsVerification"
     FROM adventure_owners owner
     JOIN adventures a ON a.id = owner.adventure_id
     WHERE owner.account_id = ${accountId} AND owner.adventure_id = ${adventureId}
@@ -168,15 +180,7 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
           settings.alias, COALESCE(settings.color, 'blue') AS color,
           COALESCE(settings.default_visible, TRUE) AS "defaultVisible",
           TRUE AS "defaultWeekly",
-          NOT EXISTS (
-            SELECT 1 FROM characters c
-            WHERE c.adventure_id = a.id
-              AND c.server_id = owner.anchor_server_id AND c.character_id = owner.anchor_character_id
-          AND NOT EXISTS (
-            SELECT 1 FROM adventure_pending_memberships pending
-            WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
-          )
-          ) AS "needsVerification"
+          NOT ${hasSettledOwnerAnchor} AS "needsVerification"
         FROM adventure_owners owner
         JOIN adventures a ON a.id = owner.adventure_id
         LEFT JOIN adventure_settings settings
@@ -232,17 +236,40 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
       )
     },
 
-    async publicCharacters(adventureId: bigint) {
-      const adventure = await client.adventure.findUnique({
-        where: { id: adventureId },
-        select: { name: true }
-      })
-      if (adventure === null) {
-        return null
-      }
-      const characters = await readAdventureSetCharacters(client, adventureId, { publicOnly: true })
+    publicCharacters(adventureId: bigint) {
+      // 소유권이나 공개 설정이 바뀌어도 저장 순서와 공개 목록은 같은 스냅샷에서 읽는다.
+      return client.$transaction(
+        async (transaction) => {
+          const [adventure] = await transaction.$queryRaw<
+            { adventureName: string; characterOrder: unknown }[]
+          >`
+            SELECT a.name AS "adventureName", settings.character_order AS "characterOrder"
+            FROM adventures a
+            LEFT JOIN adventure_owners owner ON owner.adventure_id = a.id AND ${hasSettledOwnerAnchor}
+            LEFT JOIN adventure_settings settings
+              ON settings.account_id = owner.account_id AND settings.adventure_id = a.id
+            WHERE a.id = ${adventureId}
+          `
 
-      return { adventureId, adventureName: adventure.name, characters }
+          if (adventure === undefined) {
+            return null
+          }
+
+          const characters = await readAdventureSetCharacters(transaction, adventureId, {
+            publicOnly: true
+          })
+
+          const ranks = characterOrderRanks(adventure.characterOrder)
+          const ordered = applyCharacterOrder(characters, ranks)
+
+          return {
+            adventureId,
+            adventureName: adventure.adventureName,
+            characters: ordered
+          }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+      )
     },
 
     async withOwned<Result>(
@@ -451,14 +478,7 @@ export async function readOwnedAdventureCharacters(
   const hidden = new Set(hiddenRows.map(characterKey))
   const ranks = characterOrderRanks(settings?.characterOrder)
   const customOrder = ranks !== null
-  const ordered =
-    ranks !== null
-      ? characters.toSorted(
-          (left, right) =>
-            (ranks.get(characterKey(left)) ?? ranks.size) -
-            (ranks.get(characterKey(right)) ?? ranks.size)
-        )
-      : characters
+  const ordered = applyCharacterOrder(characters, ranks)
   const rows = ordered.map((character) => {
     const key = characterKey(character)
     const visible = !hidden.has(key)
