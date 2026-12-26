@@ -2,8 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { goldText } from '#shared/lib/gold-text'
 import type { BlogPost } from './index'
 import { guides, tuningTotal } from './leveling-builds'
-import { LevelingPrices } from './LevelingPrices'
-import { CraftGuide, LevelTable, Summary } from './LevelingTables'
+import { CraftGuide, GuideImage, LevelingBody, LevelTable, Summary } from './LevelingTables'
 
 const [alchemist, dolls, enchanter] = guides
 
@@ -14,7 +13,7 @@ export const professionsLevelingPost: BlogPost = {
   title: '전문직업 1레벨부터 마스터까지',
   lead: '연금술사, 인형사, 마법부여가를 1레벨부터 마스터(M)까지 2026년 12월 25일 시세로 가장 저렴하게 올리는 제작 경로를 정리했습니다. 경매장에서 재료를 바로 살 때와 아벨로에게 교환할 때의 비용을 경매장 시세로 비교할 수 있습니다. 해체가는 레벨별 튜닝비와 수리비를 담았습니다.',
   tool: { label: '전문직업 계산기', to: '/professions' },
-  BodyProvider: LevelingPrices,
+  BodyProvider: LevelingBody,
   sections: [
     {
       id: 'overview',
@@ -35,6 +34,12 @@ export const professionsLevelingPost: BlogPost = {
             참고하세요. 캐릭터가 50레벨 이상이면 아벨로에게 무색 큐브 조각으로 재료 10종을 품목마다
             하루 100개씩 교환할 수 있습니다.
           </p>
+          <GuideImage
+            name="abello-exchange"
+            width={1200}
+            height={640}
+            alt="아벨로 교환에 필요한 무색 큐브 조각 수. 하급 원소결정, 평범한 모험가의 영혼, 강인한 모험가의 영혼은 1개, 마력 용해제, 두툼한 고기, 용의 심장, 황금 가루는 2개, 단련된 모험가의 영혼은 4개, 노련한 모험가의 영혼은 15개, 생명의 숨결은 20개"
+          />
           <p>
             교환 가능한 품목은 생명의 숨결, 황금 가루, 두툼한 고기, 용의 심장, 하급 원소결정, 마력
             용해제와 모험가의 영혼 4종(평범한, 단련된, 강인한, 노련한)입니다. 이 가운데 교환
@@ -78,6 +83,10 @@ export const professionsLevelingPost: BlogPost = {
       title: '연금술사 1레벨부터 마스터까지',
       body: (
         <>
+          <GuideImage
+            name="alchemist"
+            alt="연금술사 아벨로 교환 경로, 첫 제조법은 전문가용 HP 포션, 학습비 총 760,000골드"
+          />
           <p>
             연금술사는 1레벨에서 전문가용 HP 포션을 딱 한 번만 만든 뒤 바로 중급 단백질 오일로
             넘어가는 경로가 기준일에 가장 저렴했습니다. 1레벨에서는 중급 단백질 오일의 성공률이
@@ -100,6 +109,10 @@ export const professionsLevelingPost: BlogPost = {
       title: '인형사 1레벨부터 마스터까지',
       body: (
         <>
+          <GuideImage
+            name="doll-controller"
+            alt="인형사 아벨로 교환 경로, 첫 제조법은 흔한 아라드의 격투가, 학습비 총 910,000골드"
+          />
           <p>
             인형사는 경매장에서 재료를 바로 살 때와 아벨로 교환을 쓸 때 제작 순서 자체가 달라집니다.
             빠르게 올리고 싶다면 경매장에서 재료를 구매해 죽음의 나이트나와 리나를 거치는 경로를
@@ -132,6 +145,10 @@ export const professionsLevelingPost: BlogPost = {
       title: '마법부여가 1레벨부터 마스터까지',
       body: (
         <>
+          <GuideImage
+            name="enchanter"
+            alt="마법부여가 아벨로 교환 경로, 첫 제조법은 커먼 몬스터 카드 주문서, 학습비 0골드"
+          />
           <p>
             마법부여가는 육성 경로가 가장 단순합니다. 학습비가 0골드인 커먼 몬스터 카드 주문서
             하나로 처음부터 끝까지 보주를 만들어 올립니다. 이 1레벨 제조법의 성공률은 전 구간에서
@@ -161,6 +178,10 @@ export const professionsLevelingPost: BlogPost = {
       title: '해체가 1레벨부터 마스터까지',
       body: (
         <>
+          <GuideImage
+            name="disjointer"
+            alt="해체기 1레벨부터 11레벨까지 최대 내구도 300에서 700, 누적 튜닝비 2,580,000골드"
+          />
           <p>
             해체가는 아이템을 제작하는 대신 직접 해체기를 열어 장비를 해체하며 숙련도를 쌓습니다.
             레벨이 오를 때마다 해체기 튜닝비가 들며, 11레벨까지 필요한 누적 튜닝비는 총{' '}
@@ -168,6 +189,12 @@ export const professionsLevelingPost: BlogPost = {
             1,195까지 해체를 계속하면 마스터에 도달합니다. 수리비는 내구도를 얼마나 썼는지에 따라
             달라지므로 아래 표에서 레벨별 최대 내구도와 완전 수리비를 함께 확인해 보세요.
           </p>
+          <GuideImage
+            name="disjointer-tuning"
+            width={1200}
+            height={520}
+            alt="해체기 레벨별 튜닝비, 완전 수리비와 최대 내구도 비교"
+          />
           <LevelTable disjointer />
           <p>
             육성 속도와 효율을 높여 주는 전용 장비도 챙겨 두면 좋습니다. 5레벨부터 ‘굵은 팔뚝의

@@ -1,7 +1,9 @@
-import { createContext, type ReactNode, useContext } from 'react'
+import { professionItemIconUrl } from '@dfragon/lib/professions'
+import { createContext, type ReactNode, useContext, useState } from 'react'
 import { useProfessionCatalog, useProfessionPrices } from '#entities/profession/@x/blog'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
-import { type Budget, guides } from './leveling-builds'
+import { type Budget, guides, tuningTotal } from './leveling-builds'
+import { LevelingChart } from './LevelingChart'
 
 const marketItems = new Map<string, string>()
 for (const { plans } of guides) {
@@ -52,8 +54,16 @@ function useLevelingPrices() {
   const checkedAt = times.sort((a, b) => Date.parse(a) - Date.parse(b))[0]
 
   const pending = !isError && (!catalog || loading)
+  const products = new Map<string, string>()
 
-  return { units, cubeKey, checkedAt, missing, loading: pending, isError }
+  for (const { name, output } of catalog?.recipes ?? []) {
+    if (output) {
+      const guideName = name.replace(' 제조법', '').replace(' 큐브 조각->', ' →')
+      products.set(guideName, output.itemKey)
+    }
+  }
+
+  return { catalog, products, units, cubeKey, checkedAt, missing, loading: pending, isError }
 }
 
 const PriceContext = createContext<ReturnType<typeof useLevelingPrices> | null>(null)
@@ -64,7 +74,25 @@ export function LevelingPrices({ children }: { children: ReactNode }) {
   return <PriceContext value={prices}>{children}</PriceContext>
 }
 
-export function PriceStatus() {
+export function GuideIcon({ name, itemKey }: { name: string; itemKey?: string }) {
+  const market = useContext(PriceContext)
+  const key = itemKey ?? market?.products.get(name)
+  const item = key !== undefined ? market?.catalog?.items[key] : undefined
+  const src = item ? professionItemIconUrl(item) : null
+  const [failed, setFailed] = useState(false)
+
+  function handleError() {
+    setFailed(true)
+  }
+
+  if (failed || !src) {
+    return null
+  }
+
+  return <img src={src} width={24} height={24} loading="lazy" alt="" onError={handleError} />
+}
+
+function PriceStatus() {
   const market = useContext(PriceContext)
 
   if (!market || market.loading) {
@@ -95,7 +123,11 @@ export function PriceStatus() {
   )
 }
 
-function liveCost(budget: Budget, market: ReturnType<typeof useLevelingPrices>) {
+function liveCost(budget: Budget, market: ReturnType<typeof useLevelingPrices> | null) {
+  if (!market || market.isError || market.loading) {
+    return null
+  }
+
   let total = budget.fee
 
   if (budget.cubes > 0) {
@@ -121,9 +153,37 @@ function liveCost(budget: Budget, market: ReturnType<typeof useLevelingPrices>) 
   return Math.round(total)
 }
 
+export function PriceComparison() {
+  const market = useContext(PriceContext)
+  const rows = guides.map(({ name, plans }) => {
+    const costs = plans.map(({ label, master }) => {
+      const total = liveCost(master, market)
+      const value = total ?? master.reference
+
+      const reference = total === null
+
+      return { label, value, reference }
+    })
+
+    return { name, costs }
+  })
+
+  rows.push({
+    name: '해체가',
+    costs: [{ label: '튜닝만', value: tuningTotal, reference: false }]
+  })
+
+  return (
+    <>
+      <PriceStatus />
+      <LevelingChart rows={rows} />
+    </>
+  )
+}
+
 export function EstimatedGold({ budget }: { budget: Budget }) {
   const market = useContext(PriceContext)
-  const total = market && !market.isError && !market.loading ? liveCost(budget, market) : null
+  const total = liveCost(budget, market)
 
   return (
     <>

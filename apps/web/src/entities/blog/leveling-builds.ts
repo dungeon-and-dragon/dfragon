@@ -55,6 +55,7 @@ const materials = {
 
 type Recipe = {
   name: string
+  iconItemKey?: string
   level: number
   fee: number
   inputs: [Material, number][]
@@ -169,6 +170,7 @@ const rosa: Recipe = {
 }
 const scroll: Recipe = {
   name: '커먼 몬스터 카드 주문서',
+  iconItemKey: materials.card.itemKey,
   level: 1,
   fee: 0,
   inputs: [
