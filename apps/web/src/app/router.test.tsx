@@ -2952,7 +2952,7 @@ it('소울 결정 가격은 전용 주소에서만 보이고 홈을 다녀와도
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 })
 
-it('시뮬레이터 검색 주소는 전역 바에 검색창 없이 화면 상자에 모험단 대상이 없는 큰 검색창 하나만 둔다', async () => {
+it('시뮬레이터 검색 전에는 본문 중앙에 모험단 선택이 없는 검색창 하나만 둔다', async () => {
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -2963,8 +2963,11 @@ it('시뮬레이터 검색 주소는 전역 바에 검색창 없이 화면 상�
   const main = container.querySelector('main')!
   expect(main.querySelectorAll('form[role="search"]')).toHaveLength(1)
   expect(main.querySelectorAll('h1, h2, h3, table')).toHaveLength(0)
-  const panel = mainSearchBox().closest('.site-panel')
-  expect(panel?.querySelector('.state')?.textContent).toBe('시뮬레이션할 캐릭터 검색')
+  const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
+  expect(panel).not.toBeNull()
+  expect(mainSearchBox().querySelector('[aria-label="검색 대상"]')?.textContent).toBe('전체')
+  expect(panel?.textContent).not.toContain('시뮬레이션할 캐릭터 검색')
+  expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()
   await act(async () =>
     mainSearchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
   )
@@ -2978,12 +2981,15 @@ it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 �
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
+  await chooseScope('카인')
+  const input = mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
+  await act(async () => input.focus())
   await searchName(' 시뮬 ', mainSearchBox())
 
   await waitForPath('/simulator')
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     characterName: '시뮬',
-    serverId: 'all'
+    serverId: 'cain'
   })
   await vi.waitFor(() =>
     expect(searchResultRows()).toEqual([
@@ -2993,6 +2999,10 @@ it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 �
   const box = mainSearchBox()
   const panel = box.closest('.site-panel')
   expect(panel?.querySelector('.state')).toBeNull()
+  expect(container.querySelector('main .site-panel-fill')).toBeNull()
+  expect(document.activeElement === input).toBe(true)
+  expect(input.value).toBe('시뮬')
+  expect(box.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('카인')
   const list = container.querySelector('main section[aria-label="시뮬"]')!
   expect(box.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(container.querySelector('header form[role="search"]')).toBeNull()

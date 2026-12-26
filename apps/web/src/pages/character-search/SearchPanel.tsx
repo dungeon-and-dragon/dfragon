@@ -1,21 +1,32 @@
 import type { ReactNode } from 'react'
-import { StateMessage } from '#shared/ui/StateMessage'
 
 export function SearchPanel({
   children,
-  emptyTitle
+  results
 }: {
   children: ReactNode
-  emptyTitle?: string | undefined
+  results?: ReactNode
 }): React.JSX.Element {
+  const centered = results == null
+
   return (
-    <div className="site-panel site-search-panel">
-      <div className="flex flex-col items-center">{children}</div>
-      {emptyTitle !== undefined && (
-        <div className="mt-4 border-t border-line">
-          <StateMessage kind="empty">{emptyTitle}</StateMessage>
-        </div>
-      )}
+    <div
+      className={
+        centered
+          ? 'site-panel site-panel-fill flex min-w-0 items-center justify-center p-4'
+          : 'site-panels'
+      }
+    >
+      <div
+        className={
+          centered
+            ? 'flex w-full flex-col items-center'
+            : 'site-panel site-search-panel flex flex-col items-center'
+        }
+      >
+        {children}
+      </div>
+      {results}
     </div>
   )
 }

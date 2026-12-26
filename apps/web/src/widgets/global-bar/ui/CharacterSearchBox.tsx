@@ -88,6 +88,18 @@ export function CharacterSearchBox({
   const [name, setName] = useState(
     initialAdventureName ?? initialCharacter?.characterName ?? adventureDraft ?? ''
   )
+  const [previousCharacter, setPreviousCharacter] = useState(initialCharacter)
+
+  if (
+    initialCharacter !== undefined &&
+    (initialCharacter.characterName !== previousCharacter?.characterName ||
+      initialCharacter.serverId !== previousCharacter?.serverId)
+  ) {
+    setPreviousCharacter(initialCharacter)
+    setName(initialCharacter.characterName)
+    setScope(initialCharacter.serverId)
+  }
+
   const isAdventure = supportsAdventures && scope === ADVENTURE_SEARCH_SCOPE
   const inputLabel = isAdventure ? '모험단 이름' : '캐릭터 이름'
   const [recentOpen, setRecentOpen] = useState(false)
