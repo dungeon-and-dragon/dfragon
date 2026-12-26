@@ -189,7 +189,7 @@ it('찾은 행은 초상화가 그 캐릭터의 상세 링크이고 이름 칸�
   expect(nameInput().closest('a')).toBeNull()
 })
 
-it('초상화, 모험단, 길드 링크는 draggable=false라 링크 자체 드래그를 시작하지 않는다', async () => {
+it('초상화와 길드 링크, 모험단 버튼은 자체 드래그를 시작하지 않는다', async () => {
   exposeAdventureLinks()
   server.use(
     http.get('*/api/public/adventures/by-character/cain/found-id', () =>
@@ -206,9 +206,11 @@ it('초상화, 모험단, 길드 링크는 draggable=false라 링크 자체 드�
   })
 
   await vi.waitFor(() =>
-    expect(cell('모험단')?.querySelector('a')?.getAttribute('href')).toBe('/adventures/public/31')
+    expect(
+      cell('모험단')?.querySelector('button[aria-haspopup="dialog"]')?.getAttribute('draggable')
+    ).toBe('false')
   )
-  for (const column of ['캐릭터', '모험단', '길드']) {
+  for (const column of ['캐릭터', '길드']) {
     expect(cell(column)!.querySelector('a')?.getAttribute('draggable')).toBe('false')
   }
 })

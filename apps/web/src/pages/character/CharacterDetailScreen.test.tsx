@@ -12,6 +12,7 @@ import {
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { toneClassesOf } from '#testing/test-support/score-tone-class'
@@ -108,23 +109,6 @@ function visibleNames() {
   return rosterCards().map((card) => card.querySelector('[title]')?.textContent)
 }
 
-function stubModal(): void {
-  Object.defineProperties(HTMLDialogElement.prototype, {
-    showModal: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true
-      }
-    },
-    close: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = false
-      }
-    }
-  })
-}
-
 async function openRoster(): Promise<void> {
   await vi.waitFor(() => expect(rosterTrigger()?.getAttribute('aria-disabled')).toBeNull())
   await act(async () => rosterTrigger()!.click())
@@ -153,8 +137,6 @@ afterEach(async () => {
   container.remove()
   vi.useRealTimers()
   vi.restoreAllMocks()
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
 
 function recorded(respond: Respond) {
