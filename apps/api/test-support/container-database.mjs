@@ -1055,24 +1055,14 @@ try {
     '/app/container-adventure-guild-check.mjs'
   ])
 
-  stage = 'stats snapshot tables'
-  // 통계 저장분은 한 행만 두고, 스킬 채택률의 역할은 전체, 딜러, 버퍼만 받는다.
-  await psql(
-    "INSERT INTO character_stats (id, computed_at, total, servers, jobs, fame_distribution) VALUES (1, now(), 0, '[]', '[]', '[]')"
-  )
-  await assert.rejects(
-    psql(
-      "INSERT INTO character_stats (id, computed_at, total, servers, jobs, fame_distribution) VALUES (2, now(), 0, '[]', '[]', '[]')"
-    )
-  )
+  stage = 'skill adoption snapshot table'
   await assert.rejects(
     psql(
       "INSERT INTO job_skill_adoption (job_id, job_grow_id, role, computed_at, sample_size, skills, evolutions, enhancements) VALUES ('probe-job', 'probe-grow', 'unknown', now(), 0, '[]', '[]', '[]')"
     )
   )
-  await psql('DELETE FROM character_stats')
 
-  stage = 'fame ranking and stats reads'
+  stage = 'fame ranking reads'
   assert.equal(
     (
       await psql(
@@ -1138,7 +1128,7 @@ try {
     '/app/container-male-crusader-role-check.mjs'
   ])
 
-  stage = 'stats snapshot jobs'
+  stage = 'skill adoption job'
   await runWorkerCheck(statsSnapshotCheckPath)
 
   stage = 'set adoption job'
@@ -1212,6 +1202,7 @@ try {
   await psql(
     [
       "INSERT INTO job_runs (job_name, trigger, status, args, started_at) VALUES ('job-run-cleanup', 'schedule', 'running', '{}', now())",
+      "INSERT INTO job_runs (job_name, trigger, status, args) VALUES ('character-stats', 'manual', 'requested', '{}')",
       "INSERT INTO job_runs (job_name, trigger, status, args, finished_at) VALUES ('expired-probe', 'manual', 'succeeded', '{}', now() - interval '91 days'), ('kept-probe', 'manual', 'succeeded', '{}', now() - interval '89 days')"
     ].join('; ')
   )
@@ -1222,7 +1213,7 @@ try {
   )
 
   await psql(
-    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('equipment-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-history-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-chain-backfill', 'retired', NULL, '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('character-stats', 'retired', '0 0 * * *', '{}', 5, now(), now()), ('equipment-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-history-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-chain-backfill', 'retired', NULL, '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
   )
 
   // 앞 단계의 모험단 동기화 요청을 지워 이번 검사의 합성 응답을 먼저 받지 않게 한다.
@@ -1283,7 +1274,7 @@ try {
         await psql(
           "SELECT count(*) FROM job_runs WHERE trigger = 'catchup' AND status IN ('succeeded', 'failed')"
         )
-      ).stdout.trim() === '6'
+      ).stdout.trim() === '5'
   )
   assert.equal(
     (
@@ -1291,24 +1282,15 @@ try {
         "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs"
       )
     ).stdout.trim(),
-    'auction-price-refresh:0 12 * * *:true:object:true,character-stats:0 0 * * *:true:object:false,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
+    'auction-price-refresh:0 12 * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
   )
   assert.equal(
     (
       await psql(
-        "SELECT string_agg(job_name || ':' || trigger || ':' || status || ':' || coalesce(summary::text, '-'), ',' ORDER BY id) FROM job_runs WHERE job_name NOT IN ('character-stats', 'skill-adoption', 'set-adoption', 'item-adoption', 'lab-candidate-wear-count')"
+        "SELECT string_agg(job_name || ':' || trigger || ':' || status || ':' || coalesce(summary::text, '-'), ',' ORDER BY id) FROM job_runs WHERE job_name NOT IN ('skill-adoption', 'set-adoption', 'item-adoption', 'lab-candidate-wear-count')"
       )
     ).stdout.trim(),
-    'job-run-cleanup:schedule:interrupted:-,kept-probe:manual:succeeded:-,job-run-cleanup:catchup:succeeded:{"deleted": 1, "deletedEvents": 0}'
-  )
-  // 통계 저장분은 이번 실행이 시작한 뒤에 계산했고, 스킬 채택률 진행률은 전직 수만큼 끝까지 남는다.
-  assert.equal(
-    (
-      await psql(
-        "SELECT r.status || ':' || (s.computed_at >= r.started_at) FROM job_runs r, character_stats s WHERE r.job_name = 'character-stats'"
-      )
-    ).stdout.trim(),
-    'succeeded:true'
+    'job-run-cleanup:schedule:interrupted:-,character-stats:manual:interrupted:-,kept-probe:manual:succeeded:-,job-run-cleanup:catchup:succeeded:{"deleted": 1, "deletedEvents": 0}'
   )
   assert.equal(
     (
@@ -1346,7 +1328,7 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT count(*) FROM jobs WHERE name IN ('equipment-adoption-snapshot', 'skill-adoption-snapshot', 'skill-adoption-history-snapshot', 'skill-chain-backfill', 'equipment-adoption-patch-refresh', 'skill-adoption-patch-refresh', 'skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
+        "SELECT count(*) FROM jobs WHERE name IN ('character-stats', 'equipment-adoption-snapshot', 'skill-adoption-snapshot', 'skill-adoption-history-snapshot', 'skill-chain-backfill', 'equipment-adoption-patch-refresh', 'skill-adoption-patch-refresh', 'skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
       )
     ).stdout.trim(),
     '0'
@@ -1661,6 +1643,6 @@ try {
 }
 if (process.exitCode === undefined) {
   process.stdout.write(
-    'PASS: api image migration on startup, timeline sync request table and requests, lab item and auction price tables, lab currency cost, lab item details, timeline replacement, old season backfill and read, character records, adventure and guild reads, fame ranking and stats reads, stats snapshot tables and jobs, set adoption job, item adoption job, job run uniqueness, character collector job registration, requested runs, timeline sync requests, start and stop, ops image job, queue, collection and removed key routes, HTTP and database input rejection, ops image build info and database requirement, worker image build info\n'
+    'PASS: api image migration on startup, timeline sync request table and requests, lab item and auction price tables, lab currency cost, lab item details, timeline replacement, old season backfill and read, character records, adventure and guild reads, fame ranking reads, skill adoption table and job, set adoption job, item adoption job, job run uniqueness, character collector job registration, requested runs, timeline sync requests, start and stop, ops image job, queue, collection and removed key routes, HTTP and database input rejection, ops image build info and database requirement, worker image build info\n'
   )
 }

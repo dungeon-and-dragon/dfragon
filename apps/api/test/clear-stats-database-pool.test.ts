@@ -50,7 +50,7 @@ async function untilLockWaiter(client: ReturnType<typeof createDatabaseClient>):
 
 // 운영 장애(2026-11-14): 클리어 상세 요청이 몰려 쿼리가 오래 걸리자 다른 경로가 DB 연결을 얻지 못하고 멈췄다.
 // content_clears를 잠가 클리어 통계 쿼리가 끝나지 않는 상황을 만든다.
-test('클리어 통계 쿼리가 끝나지 않는 동안에도 랭킹과 통계 경로는 DB 연결을 얻어 응답한다', {
+test('클리어 통계 쿼리가 끝나지 않는 동안에도 랭킹과 세트 통계 경로는 DB 연결을 얻어 응답한다', {
   skip: port === undefined
 }, async (t) => {
   await prepareDatabase()
@@ -131,7 +131,7 @@ test('클리어 통계 쿼리가 끝나지 않는 동안에도 랭킹과 통계 
   try {
     await untilLockWaiter(seed)
 
-    for (const path of ['/rankings/fame', '/stats']) {
+    for (const path of ['/rankings/fame', '/stats/sets?jobId=synthetic-job']) {
       const response = await get(path, 5_000)
       assert.equal(response.status, 200, path)
     }
