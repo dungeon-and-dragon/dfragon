@@ -8,6 +8,7 @@ import {
   raritySolidClasses
 } from '#entities/character'
 import {
+  type AdventureActivityResult,
   type AdventureActivitySeasonDaysResult,
   useAdventureActivity,
   useAdventureActivitySeasonDays
@@ -101,7 +102,12 @@ function unitOf(kind: ActivityKind): string {
   return '회'
 }
 
-function cellLabel(kind: ActivityKind, date: string, day: ActivityDay | undefined): string {
+function cellLabel(
+  kind: ActivityKind,
+  date: string,
+  day: ActivityDay | undefined,
+  highlight: RingHighlight | undefined
+): string {
   const { cellLabel: name } = KINDS.find((entry) => entry.kind === kind)!
   if (day === undefined) {
     return `${formatMonthDay(date)} ${name} 0`
@@ -109,7 +115,6 @@ function cellLabel(kind: ActivityKind, date: string, day: ActivityDay | undefine
 
   const label = `${formatMonthDay(date)} ${name} ${dayCount(day, kind)}`
 
-  const highlight = ringHighlight(day, kind)
   if (highlight === undefined) {
     return label
   }
@@ -227,13 +232,15 @@ function HeatmapCell({
   kind,
   day,
   level,
-  tooltip
+  tooltip,
+  countOnly
 }: {
   cell: HeatmapDay
   kind: ActivityKind
   day: ActivityDay | undefined
   level: number
   tooltip: CellTooltip
+  countOnly: boolean
 }): React.JSX.Element {
   if (cell.state === 'outside') {
     return <span aria-hidden="true" />
@@ -244,19 +251,18 @@ function HeatmapCell({
   }
 
   const active = day !== undefined && dayCount(day, kind) > 0
+  const highlight = day === undefined || countOnly ? undefined : ringHighlight(day, kind)
   const todayOutline = cell.today ? ' outline-1 outline-offset-1 outline-fg' : ''
   const activeHover = active ? ' cursor-default hover:shadow-[0_0_0_2px_var(--color-fg)]' : ''
   const props = {
     role: 'img',
-    'aria-label': cellLabel(kind, cell.date, day),
+    'aria-label': cellLabel(kind, cell.date, day, highlight),
     className: `${CELL} ${KIND_TONES[kind]} ${LEVEL_FILLS[level]}${todayOutline}${activeHover}`
   }
 
-  if (day === undefined || !active) {
+  if (!active) {
     return <span {...props} />
   }
-
-  const highlight = ringHighlight(day, kind)
 
   return (
     <Tooltip.Trigger
@@ -276,16 +282,19 @@ function HeatmapGrid({
   weeks,
   days,
   thresholds,
-  tooltip
+  tooltip,
+  countOnly
 }: {
   kind: ActivityKind
   weeks: readonly HeatmapWeek[]
   days: ReadonlyMap<string, ActivityDay>
   thresholds: readonly number[]
   tooltip: CellTooltip
+  countOnly: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
-  const hasRing = [...days.values()].some((day) => ringHighlight(day, kind) !== undefined)
+  const hasRing =
+    !countOnly && [...days.values()].some((day) => ringHighlight(day, kind) !== undefined)
   useHeatmapRingSpin(ref, hasRing)
 
   return (
@@ -308,6 +317,7 @@ function HeatmapGrid({
               day={day}
               level={day !== undefined ? heatLevel(dayCount(day, kind), thresholds) : 0}
               tooltip={tooltip}
+              countOnly={countOnly}
             />
           )
         })
@@ -332,6 +342,32 @@ function CellTooltipPopup({
   return (
     <Tooltip.Popup ref={popupRef} side="top" sideOffset={8}>
       <ActivityDayDetail date={date} kind={kind} seasonDays={seasonDays} hasOaths={hasOaths} />
+    </Tooltip.Popup>
+  )
+}
+
+function CountTooltipPopup({
+  kind,
+  date,
+  count
+}: {
+  kind: ActivityKind
+  date: string
+  count: number
+}) {
+  const popupRef = useHeatmapTooltipSlide(date)
+
+  return (
+    <Tooltip.Popup ref={popupRef} side="top" sideOffset={8}>
+      <div className="tooltip-card tooltip-card-section">
+        <div className="tooltip-card-row gap-4">
+          <span>{formatMonthDay(date)}</span>
+          <b className="num">
+            {numberFormat.format(count)}
+            {unitOf(kind)}
+          </b>
+        </div>
+      </div>
     </Tooltip.Popup>
   )
 }
@@ -364,21 +400,30 @@ function useScrollToLatest(ref: RefObject<HTMLElement | null>, seasonId: number)
   }, [ref, seasonId])
 }
 
-function HeatmapPanel({
-  adventureName,
-  activity,
-  season,
-  kind,
-  now
-}: {
-  adventureName: string
+type HeatmapPanelProps = {
   activity: AdventureActivity
   season: SeasonRange
   kind: ActivityKind
   now: number
-}): React.JSX.Element {
+}
+
+function OwnedHeatmapPanel({
+  adventureName,
+  ...props
+}: HeatmapPanelProps & { adventureName: string }) {
+  const seasonDays = useAdventureActivitySeasonDays(adventureName, props.season.id)
+
+  return <HeatmapPanel {...props} seasonDays={seasonDays} />
+}
+
+function HeatmapPanel({
+  activity,
+  season,
+  kind,
+  now,
+  seasonDays
+}: HeatmapPanelProps & { seasonDays?: AdventureActivitySeasonDaysResult }): React.JSX.Element {
   const [tooltip] = useState(() => Tooltip.createHandle<CellPayload>())
-  const seasonDays = useAdventureActivitySeasonDays(adventureName, season.id)
   const hasOaths = seasonHasOaths(season.id)
   const weeks = buildHeatmapWeeks(season, now)
   const days = new Map(activity.days.map((day) => [day.date, day]))
@@ -403,20 +448,37 @@ function HeatmapPanel({
             days={days}
             thresholds={thresholds}
             tooltip={tooltip}
+            countOnly={seasonDays === undefined}
           />
         </div>
       </div>
       <Tooltip.Root handle={tooltip} disableHoverablePopup>
-        {({ payload }) =>
-          payload !== undefined && (
-            <CellTooltipPopup
-              date={payload.date}
+        {({ payload }) => {
+          if (payload === undefined) {
+            return null
+          }
+
+          if (seasonDays !== undefined) {
+            return (
+              <CellTooltipPopup
+                date={payload.date}
+                kind={kind}
+                seasonDays={seasonDays}
+                hasOaths={hasOaths}
+              />
+            )
+          }
+
+          const day = days.get(payload.date)
+
+          return (
+            <CountTooltipPopup
               kind={kind}
-              seasonDays={seasonDays}
-              hasOaths={hasOaths}
+              date={payload.date}
+              count={day !== undefined ? dayCount(day, kind) : 0}
             />
           )
-        }
+        }}
       </Tooltip.Root>
     </>
   )
@@ -429,9 +491,22 @@ export function ActivityHeatmap({
   adventureName: string
   season: number | undefined
 }): React.JSX.Element | null {
+  const result = useAdventureActivity(adventureName, season)
+
+  return <ActivityHeatmapView adventureName={adventureName} season={season} result={result} />
+}
+
+export function ActivityHeatmapView({
+  adventureName,
+  season,
+  result
+}: {
+  adventureName?: string
+  season: number | undefined
+  result: AdventureActivityResult
+}): React.JSX.Element | null {
   const [kind, setKind] = useState<ActivityKind>('all')
   const [now] = useState(Date.now)
-  const result = useAdventureActivity(adventureName, season)
   const loadedSeasonId = result.status === 'success' ? result.value.season?.id : undefined
   const seasonId = season ?? loadedSeasonId
   const hasLegion = seasonHasLegion(seasonId)
@@ -476,13 +551,17 @@ export function ActivityHeatmap({
       </Tabs.List>
       {kinds.map(({ kind: panelKind }) => (
         <Tabs.Panel key={panelKind} value={panelKind} className="min-w-0 outline-none">
-          <HeatmapPanel
-            adventureName={adventureName}
-            activity={activity}
-            season={range}
-            kind={panelKind}
-            now={now}
-          />
+          {adventureName !== undefined ? (
+            <OwnedHeatmapPanel
+              adventureName={adventureName}
+              activity={activity}
+              season={range}
+              kind={panelKind}
+              now={now}
+            />
+          ) : (
+            <HeatmapPanel activity={activity} season={range} kind={panelKind} now={now} />
+          )}
         </Tabs.Panel>
       ))}
     </Tabs.Root>

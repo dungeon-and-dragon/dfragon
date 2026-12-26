@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { preload } from 'react-dom'
 import type { AdventureActivity } from '#entities/adventure-guild'
 import { SeasonBackdrop } from './SeasonBackdrop'
-import { useAdventureActivity } from './api/useAdventureActivity'
+import { type AdventureActivityResult, useAdventureActivity } from './api/useAdventureActivity'
 import { findSeasonRaidBackground } from './season-raid-background'
 import { ActivitySummary, ActivitySummarySkeleton } from './ActivitySummary'
 import { seasonPeriod } from './season-format'
@@ -80,16 +80,24 @@ function DashboardHero({
   )
 }
 
-export function AdventureDashboard({
-  adventureName,
-  season,
-  onSeasonChange
-}: {
+type DashboardProps = {
   adventureName: string
   season: number | undefined
   onSeasonChange: (season: number) => void
-}): React.JSX.Element {
-  const result = useAdventureActivity(adventureName, season)
+}
+
+export function AdventureDashboard(props: DashboardProps): React.JSX.Element {
+  const result = useAdventureActivity(props.adventureName, props.season)
+
+  return <AdventureDashboardView {...props} result={result} />
+}
+
+export function AdventureDashboardView({
+  adventureName,
+  season,
+  onSeasonChange,
+  result
+}: DashboardProps & { result: AdventureActivityResult }): React.JSX.Element {
   if (result.status === 'error') {
     return (
       <>

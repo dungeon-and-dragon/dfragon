@@ -1,0 +1,36 @@
+.activity-record-owned-panel div:has(> nav[aria-label='모험단']) {
+  display: none;
+}
+
+.activity-record-trail + span {
+  display: none;
+}
+
+#activity-record [aria-label='시즌 클리어'] button[aria-expanded] {
+  width: auto;
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-2);
+  font-size: var(--text-xs);
+}
+
+#activity-record [aria-label='시즌 클리어'] button[aria-expanded]::before {
+  content: '지난 시즌' / '';
+}
+
+@media (width < 768px) {
+  .activity-record-hero div:has(> .stat) {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--spacing-2);
+  }
+
+  #activity-record [aria-label='시즌 클리어'] li > .truncate {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  #activity-record [aria-label='시즌 클리어'] li:has(> .truncate) {
+    padding-inline: var(--spacing-2);
+  }
+}
