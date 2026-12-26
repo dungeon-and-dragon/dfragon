@@ -3,6 +3,9 @@ import { HttpResponse, http } from 'msw'
 import { CHARACTER_SERVER_NAMES, characterImageUrl } from '#entities/character'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
+import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
+import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { CharacterSearchScreen } from './CharacterSearchScreen'
@@ -40,12 +43,14 @@ const searchHandler = http.get(`${API_BASE_URL}/characters`, () =>
 )
 
 export const 캐릭터검색: Story = {
+  parameters: {
+    msw: [todayGradeHandlers.grade(85), adventureHandlers.guest],
+    publicWebTheme: true
+  },
   render: () => (
-    <StoryFrame path="/search">
-      <StoryScreen>
-        <CharacterSearchScreen />
-      </StoryScreen>
-    </StoryFrame>
+    <StorySearchFrame path="/search">
+      <CharacterSearchScreen />
+    </StorySearchFrame>
   )
 }
 

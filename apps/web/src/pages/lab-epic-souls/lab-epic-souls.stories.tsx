@@ -3,6 +3,8 @@ import { AccountSessionProvider } from '#entities/account'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
+import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import {
   adventureHandlers,
   publicAdventureHandlers
@@ -43,7 +45,15 @@ export const 에픽소울: Story = {
 const guest = [adventureHandlers.guest, ...publicAdventureHandlers, ...results]
 
 export const 로그인전: Story = {
-  parameters: { msw: guest }
+  beforeEach: () => {
+    localStorage.removeItem('dfragon:lab:public-adventure-name')
+  },
+  parameters: { msw: [todayGradeHandlers.grade(85), ...guest] },
+  render: ({ path }) => (
+    <StorySearchFrame path={path}>
+      <LabEpicSoulsPage />
+    </StorySearchFrame>
+  )
 }
 
 export const 공개모험단검색결과: Story = {

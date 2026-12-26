@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { useHydrated, useNavigate } from '@tanstack/react-router'
+import { type ReactNode, useEffect, useMemo } from 'react'
+import { z } from 'zod'
 import {
   isSearchableAdventureName,
   requestPublicAdventure,
@@ -8,8 +9,49 @@ import {
 } from '#entities/adventure-guild'
 import { AdventureNameForm } from '#features/adventure-search'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { TitleBox } from '#shared/ui/TitleBox'
 import type { VerifiedAdventure } from './VerifiedAdventureGate'
+
+const STORAGE_KEY = 'dfragon:lab:public-adventure-name'
+const savedNameSchema = z.string().trim().refine(isSearchableAdventureName).catch('')
+
+function readSavedName(): string {
+  try {
+    return savedNameSchema.parse(localStorage.getItem(STORAGE_KEY))
+  } catch {
+    return ''
+  }
+}
+
+function usePublicAdventureName(urlName: string | null | undefined): string {
+  const hydrated = useHydrated()
+  useEffect(() => {
+    if (urlName == null) {
+      return
+    }
+
+    try {
+      if (urlName === '') {
+        localStorage.removeItem(STORAGE_KEY)
+      } else if (isSearchableAdventureName(urlName)) {
+        localStorage.setItem(STORAGE_KEY, urlName)
+      }
+    } catch {
+      // 브라우저가 저장을 막아도 주소에 있는 이름으로 검색한다.
+    }
+  }, [urlName])
+
+  return useMemo(() => {
+    if (urlName != null) {
+      return urlName
+    }
+
+    if (!hydrated || urlName === null) {
+      return ''
+    }
+
+    return readSavedName()
+  }, [hydrated, urlName])
+}
 
 async function readPublicRoster(adventureName: string, signal: AbortSignal) {
   const link = await requestPublicAdventureByName(adventureName, signal)
@@ -31,13 +73,14 @@ async function readPublicRoster(adventureName: string, signal: AbortSignal) {
 }
 
 export function PublicAdventureSearch({
-  adventureName,
+  adventureName: urlName,
   children
 }: {
-  adventureName: string
+  adventureName: string | null | undefined
   children: (adventure: VerifiedAdventure) => ReactNode
 }): React.JSX.Element {
   const navigate = useNavigate()
+  const adventureName = usePublicAdventureName(urlName)
   const valid = isSearchableAdventureName(adventureName)
   const roster = useQuery({
     queryKey: ['lab', 'public-adventure', adventureName],
@@ -87,21 +130,26 @@ export function PublicAdventureSearch({
     return children(roster.data)
   }
 
+  const form = (
+    <AdventureNameForm
+      key={adventureName}
+      initialName={adventureName}
+      onAdventureOpen={openAdventure}
+    />
+  )
+
+  if (adventureName === '') {
+    return (
+      <div className="site-panel site-panel-fill flex min-w-0 items-center justify-center p-4">
+        {form}
+      </div>
+    )
+  }
+
   return (
     <div className="site-panels">
-      <div className="site-panel">
-        <div className="mx-auto flex w-full max-w-[672px] flex-col md:[&_.screen-head]:min-h-0">
-          <TitleBox title="검색" />
-          <div className="min-w-0 px-4 pt-4 pb-12 md:px-3 md:pt-0 md:pb-3">
-            <AdventureNameForm
-              key={adventureName}
-              initialName={adventureName}
-              onAdventureOpen={openAdventure}
-            />
-          </div>
-        </div>
-      </div>
-      {adventureName !== '' && <div className="site-panel">{renderResults()}</div>}
+      <div className="site-panel flex justify-center p-4">{form}</div>
+      <div className="site-panel">{renderResults()}</div>
     </div>
   )
 }

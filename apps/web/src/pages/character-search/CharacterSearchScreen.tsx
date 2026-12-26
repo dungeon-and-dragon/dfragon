@@ -10,9 +10,16 @@ export function CharacterSearchScreen({
 }: {
   query?: CharacterSearchQuery | { adventureName: string } | undefined
 }): React.JSX.Element {
-  const adventureName =
-    query !== undefined && 'adventureName' in query ? query.adventureName : undefined
-  const characterQuery = query !== undefined && 'characterName' in query ? query : undefined
+  if (query === undefined) {
+    return (
+      <div className="site-panel site-panel-fill flex min-w-0 items-center justify-center p-4">
+        <CharacterSearchBox size="large" />
+      </div>
+    )
+  }
+
+  const adventureName = 'adventureName' in query ? query.adventureName : undefined
+  const characterQuery = 'characterName' in query ? query : undefined
   const server = searchScopeOptions.find(({ id }) => id === characterQuery?.serverId)
   const searchKey = JSON.stringify(query)
 
