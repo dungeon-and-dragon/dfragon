@@ -2682,6 +2682,8 @@ it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으
   await searchName(' 한명 ')
 
   await waitForPath('/search')
+  expect(mainSearchBox().closest('main > .site-panels')).not.toBeNull()
+  expect(container.querySelector('main .site-panel-fill')).toBeNull()
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     characterName: '한명',
     serverId: 'all'
@@ -2778,7 +2780,9 @@ it.each(['/search', '/search?utm_source=share'])(
     expect(currentMenu()).toBe('검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
-    const panel = mainSearchBox().closest('.site-panel')
+    const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
+    expect(panel).not.toBeNull()
+    expect(container.querySelector('main .site-panels')).toBeNull()
     expect(panel?.textContent).not.toContain('캐릭터 또는 모험단 검색')
     expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()
     expect(container.querySelector('main h1, main section h2')).toBeNull()
