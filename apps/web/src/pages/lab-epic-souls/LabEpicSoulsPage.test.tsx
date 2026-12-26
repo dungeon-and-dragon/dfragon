@@ -95,7 +95,19 @@ it('연동한 모험단 하나만 자동 조회하고 검색 폼과 탭을 표�
 
   expect(requests).toEqual(['1/31'])
   expect(container.querySelector('input[aria-label="모험단"], [role="tablist"]')).toBeNull()
+  expect(refreshButton()?.closest('header')).toBeInstanceOf(HTMLElement)
   expect(totalText()).toBe('325')
+})
+
+it('상단에서 모험단 탭 목록 다음에 새로고침 버튼을 둔다', async () => {
+  server.use(adventureHandlers.multiple, epicSoulsHandlers.characters, epicSoulsHandlers.recoveries)
+  await render()
+  await waitForRecoveries()
+
+  const tabs = container.querySelector('[role="tablist"][aria-label="모험단 선택"]')
+  const refresh = refreshButton()!
+  expect(tabs?.closest('header')?.contains(refresh)).toBe(true)
+  expect(tabs?.compareDocumentPosition(refresh)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
 
 it('캐릭터 줄은 목록을 받자마자 그리고, 회수 응답이 오기 전에는 에픽 소울 칸을 뼈대로 둔다', async () => {
@@ -192,14 +204,39 @@ it('모험단 캐릭터가 없으면 모험단을 찾지 못했다고 보인다'
   expect(refreshButton()).toBeUndefined()
 })
 
-it('모험단 캐릭터 목록을 받지 못하면 받지 못했다고 보인다', async () => {
-  server.use(epicSoulsHandlers.charactersFailure)
-  await render()
+it.each([
+  ['캐릭터가 없어도', epicSoulsHandlers.noAdventure, '모험단을 찾지 못했습니다.'],
+  [
+    '캐릭터 조회에 실패해도',
+    epicSoulsHandlers.charactersFailure,
+    '모험단 캐릭터를 받지 못했습니다.'
+  ]
+] as const)(
+  '모험단을 바꾼 뒤 %s 탭 포커스와 가로 스크롤 위치를 유지한다',
+  async (_, handler, message) => {
+    server.use(
+      adventureHandlers.multiple,
+      epicSoulsHandlers.characters,
+      epicSoulsHandlers.recoveries
+    )
+    await render()
+    await waitForRecoveries()
 
-  await vi.waitFor(() =>
-    expect(container.textContent).toContain('모험단 캐릭터를 받지 못했습니다.')
-  )
-})
+    const tabs = container.querySelector('[role="tablist"]')!
+    const second = tabs.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1]!
+    tabs.scrollLeft = 60
+    server.use(handler)
+    await act(async () => {
+      second.focus()
+      second.click()
+    })
+
+    await vi.waitFor(() => expect(container.textContent).toContain(message))
+    expect(document.activeElement).toBe(second)
+    expect(container.querySelector('[role="tablist"]')?.scrollLeft).toBe(60)
+    expect(refreshButton()).toBeUndefined()
+  }
+)
 
 it('모험단을 처음 열거나 페이지를 다시 열면 회수량을 GET으로만 읽는다', async () => {
   const { characters } = storyAdventureCharacters()

@@ -17,14 +17,19 @@ import { StateMessage } from '#shared/ui/StateMessage'
 export type VerifiedAdventure = {
   adventureId: string
   characters: AdventureCharacter[] | undefined
+  tabs?: ReactNode
+  rosterMessage?: ReactNode
 }
 
-type GateProps = { children: (adventure: VerifiedAdventure) => ReactNode }
+type GateProps = {
+  tabsInContent?: boolean
+  children: (adventure: VerifiedAdventure) => ReactNode
+}
 
-export function VerifiedAdventureGate({ children }: GateProps): React.JSX.Element {
+export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
   return (
     <AccountGate>
-      {(account) => <AdventureSelection accountId={account.id}>{children}</AdventureSelection>}
+      {(account) => <AdventureSelection accountId={account.id} {...props} />}
     </AccountGate>
   )
 }
@@ -46,7 +51,11 @@ function VerificationRequired({ adventureId }: { adventureId?: string }): React.
   )
 }
 
-function AdventureSelection({ accountId, children }: GateProps & { accountId: string }) {
+function AdventureSelection({
+  accountId,
+  tabsInContent,
+  children
+}: GateProps & { accountId: string }) {
   const { handleError } = useAccountSession()
   const [selectedId, setSelectedId] = useState<string>()
   const cache = useQueryClient()
@@ -115,22 +124,25 @@ function AdventureSelection({ accountId, children }: GateProps & { accountId: st
     return <VerificationRequired adventureId={list.data[0]?.adventureId} />
   }
 
+  const tabs = verified.length > 1 && (
+    <Tabs.Root value={active.adventureId} onValueChange={setSelectedId}>
+      <Tabs.List aria-label="모험단 선택">
+        {verified.map(({ adventureId, adventureName }) => (
+          <Tabs.Tab key={adventureId} value={adventureId}>
+            {adventureName}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+    </Tabs.Root>
+  )
+
   return (
     <>
-      {verified.length > 1 && (
-        <Tabs.Root value={active.adventureId} onValueChange={setSelectedId}>
-          <Tabs.List aria-label="모험단 선택">
-            {verified.map(({ adventureId, adventureName }) => (
-              <Tabs.Tab key={adventureId} value={adventureId}>
-                {adventureName}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.Root>
-      )}
+      {!tabsInContent && tabs}
       <AdventureRoster
         accountId={accountId}
         adventureId={active.adventureId}
+        tabs={tabsInContent ? tabs : null}
         checking={list.isFetching}
         onError={onRosterError}
       >
@@ -143,12 +155,14 @@ function AdventureSelection({ accountId, children }: GateProps & { accountId: st
 function AdventureRoster({
   accountId,
   adventureId,
+  tabs,
   checking,
   onError,
   children
 }: GateProps & {
   accountId: string
   adventureId: string
+  tabs: ReactNode
   checking: boolean
   onError: (adventureId: string, error: unknown) => void
 }) {
@@ -175,15 +189,22 @@ function AdventureRoster({
     refetchOnWindowFocus: false
   })
 
-  if (error !== null) {
-    return <StateMessage kind="error">모험단 캐릭터를 받지 못했습니다.</StateMessage>
-  }
-
   const characters = !checking && fetchStatus === 'idle' ? data?.characters : undefined
 
-  if (characters?.length === 0) {
-    return <StateMessage kind="empty">모험단을 찾지 못했습니다.</StateMessage>
+  if (error !== null || characters?.length === 0) {
+    const rosterMessage =
+      error !== null ? (
+        <StateMessage kind="error">모험단 캐릭터를 받지 못했습니다.</StateMessage>
+      ) : (
+        <StateMessage kind="empty">모험단을 찾지 못했습니다.</StateMessage>
+      )
+
+    if (!tabs) {
+      return rosterMessage
+    }
+
+    return children({ adventureId, characters: undefined, tabs, rosterMessage })
   }
 
-  return children({ adventureId, characters })
+  return children({ adventureId, characters, tabs })
 }
