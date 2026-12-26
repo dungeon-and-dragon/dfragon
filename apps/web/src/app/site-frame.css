@@ -483,10 +483,4 @@ body:has(.site-drawer[open]) {
   .site-account-bar {
     display: none;
   }
-
-  .site-mobile-header
-    .site-brand-group:last-child:not([data-show-trail]):has(.btn)
-    > span:first-child {
-    display: none;
-  }
 }

@@ -18,19 +18,11 @@ import {
   SoulPriceIcon,
   ViewfinderIcon
 } from '@dfragon/ui'
-import {
-  Link,
-  type LinkProps,
-  useLinkProps,
-  useLocation,
-  useMatch,
-  useRouterState
-} from '@tanstack/react-router'
+import { Link, type LinkProps, useLinkProps, useLocation } from '@tanstack/react-router'
 import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
 import { SiteAccount, SiteAccountBar } from './SiteAccount'
-import { SitePathTrail } from './SitePathTrail'
 import { TodayGrade } from './TodayGrade'
 
 type MenuItem = {
@@ -38,7 +30,6 @@ type MenuItem = {
   to: NonNullable<LinkProps['to']>
   currentOn?: RegExp
   Icon: typeof SearchIcon
-  showMobileTitle?: boolean
 }
 
 type MenuGroup = {
@@ -52,12 +43,7 @@ const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
 const HOME: MenuItem = { label: '홈', to: '/', Icon: HomeIcon }
-const DUNGEON_LIFE: MenuItem = {
-  label: '던전앤라이프',
-  to: '/dungeon-life',
-  Icon: HomeIcon,
-  showMobileTitle: true
-}
+const DUNGEON_LIFE: MenuItem = { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon }
 const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
 const BLOG: MenuItem = { label: '블로그', to: '/blog', Icon: BlogIcon }
 
@@ -75,7 +61,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
         children: [
           { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
           { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
-          { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon, showMobileTitle: true }
+          { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon }
         ]
       },
       { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
@@ -128,28 +114,6 @@ function currentItem(pathname: string): MenuItem | undefined {
   return MENU_GROUPS.flatMap(groupLinks).find(({ to, currentOn }) => {
     return to === path || currentOn?.test(path) === true
   })
-}
-
-function mobilePageLabel(
-  pathname: string,
-  current: MenuItem | undefined,
-  title: string | undefined
-) {
-  if (CHARACTER_DETAIL_PATH.test(pathname)) {
-    return '캐릭터 상세'
-  }
-
-  const hasPageTitle = title && title !== PRODUCT_NAME
-
-  if (current !== undefined && (current !== ARCHIVE || !hasPageTitle)) {
-    return current.label
-  }
-
-  if (!hasPageTitle) {
-    return '없는 주소입니다.'
-  }
-
-  return title.replace(` - ${PRODUCT_NAME}`, '')
 }
 
 function Brand({ onClick }: { onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
@@ -301,19 +265,6 @@ export function SiteNavigation({
   const grade = useTodayGrade()
   const { pathname, href } = useLocation()
   const current = currentItem(pathname)
-  const title = useRouterState({
-    select: ({ matches }) =>
-      matches.flatMap(({ meta }) => meta ?? []).findLast((meta) => meta?.title)?.title
-  })
-
-  const blogSlug = useMatch({
-    from: '/blog/$slug',
-    shouldThrow: false,
-    select: ({ params }) => params.slug
-  })
-
-  const articleTitle = blogPosts.find(({ slug }) => slug === blogSlug)?.title
-  const pageLabel = articleTitle ?? mobilePageLabel(pathname, current, title)
   const drawerId = useId()
   const drawer = useRef<HTMLDialogElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -454,8 +405,7 @@ export function SiteNavigation({
           />
           <Brand />
         </div>
-        <div className="site-brand-group" data-show-trail={current?.showMobileTitle || undefined}>
-          <SitePathTrail segments={[pageLabel]} />
+        <div className="site-brand-group">
           <TodayGrade grade={grade} />
           <SiteAccount compact />
         </div>
