@@ -26,6 +26,7 @@ import { TestRouter } from '#testing/test-support/test-router'
 import { ProfessionsPage } from './ProfessionsPage'
 
 const invalidGoldUnit = /골드\s*골드|\d\s+골드/
+const craftOverridesKey = 'dfragon:professions:craft-overrides:v1'
 const favoritesKey = 'dfragon:professions:favorites:v1'
 
 let container: HTMLDivElement
@@ -40,6 +41,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   localStorage.removeItem(favoritesKey)
+  localStorage.removeItem(craftOverridesKey)
 })
 
 async function render() {
@@ -424,11 +426,79 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
   expect(requests.slice(1)).toEqual([['doll', 'thread'], ['dust']])
 })
 
-it('중간재는 구매로 시작하고 직작을 고르면 하위 재료와 직작 원가를 표시한다', async () => {
+async function openPotion() {
   await render()
   await toggleLevel(3)
   await waitFor('최저가 501골드')
   await click('달빛 물약')
+}
+
+function selectedMethod() {
+  return container.querySelector('[aria-label="달빛 가루 조달 방식"] [aria-pressed="true"]')
+    ?.textContent
+}
+
+it('중간재 조달 방식을 바꿀 때마다 저장하고 다시 마운트하면 선택과 원가를 복원한다', async () => {
+  await openPotion()
+  await click('직작')
+  expect(localStorage.getItem(craftOverridesKey)).toBe('{"mixture":"craft"}')
+
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await openPotion()
+  expect(selectedMethod()).toBe('직작')
+  expect(metric('총 제작 원가')).toBe('305골드')
+
+  await click('구매')
+  expect(localStorage.getItem(craftOverridesKey)).toBe('{"mixture":"buy"}')
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await openPotion()
+  expect(selectedMethod()).toBe('구매')
+  expect(metric('총 제작 원가')).toBe('455골드')
+})
+
+it('저장값에 잘못된 항목이 섞여 있어도 같은 중간재를 쓰는 제작법은 유효한 선택을 공유한다', async () => {
+  localStorage.setItem(craftOverridesKey, '{"mixture":"craft","flower":"auto"}')
+  await openPotion()
+  expect(selectedMethod()).toBe('직작')
+
+  await click('인형사')
+  await toggleLevel(1)
+  await click('작은 인형')
+  expect(selectedMethod()).toBe('직작')
+  await click('구매')
+  expect(localStorage.getItem(craftOverridesKey)).toBe('{"mixture":"buy"}')
+})
+
+it.each(['{', '{"mixture":"auto"}'])(
+  '저장값 %s에서 조달 방식을 읽을 수 없으면 구매로 시작한다',
+  async (value) => {
+    localStorage.setItem(craftOverridesKey, value)
+    await openPotion()
+    expect(selectedMethod()).toBe('구매')
+    expect(metric('총 제작 원가')).toBe('455골드')
+  }
+)
+
+it('저장소 접근이 차단돼도 구매로 시작하고 직작으로 바꿀 수 있다', async () => {
+  const storage = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+    throw new Error('저장소 접근 차단')
+  })
+
+  try {
+    await openPotion()
+    expect(selectedMethod()).toBe('구매')
+    await click('직작')
+    expect(selectedMethod()).toBe('직작')
+    expect(metric('총 제작 원가')).toBe('305골드')
+  } finally {
+    storage.mockRestore()
+  }
+})
+
+it('중간재는 구매로 시작하고 직작을 고르면 하위 재료와 직작 원가를 표시한다', async () => {
+  await openPotion()
   const group = container.querySelector('[aria-label="달빛 가루 조달 방식"]')
   const material = group?.closest('li')
   const methods = Array.from(
