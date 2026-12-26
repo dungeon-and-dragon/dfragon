@@ -655,7 +655,7 @@ it('사이트 메뉴에서 마부 현황을 열면 로그인 안내를 표시하
   await vi.waitFor(() => expect(document.title).toBe('마부 현황 - DFragon'))
   expect(container.querySelector('main input[aria-label="모험단"]')).toBeNull()
   await vi.waitFor(() =>
-    expect(container.querySelector('main h1')?.textContent).toBe('로그인을 하셔야 이용 가능합니다.')
+    expect(container.querySelector('main h1')?.textContent).toBe('로그인이 필요합니다.')
   )
   expect(currentMenu()).toBe('마부 현황')
   await act(async () => window.history.back())
@@ -1277,7 +1277,7 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
 it('로그인 전 계정 화면은 본문에 Discord 로그인 버튼을 두고 헤더의 아이콘 오른쪽에 로그인 라벨을 둔다', async () => {
   await openAccountPath('/account')
   await vi.waitFor(() =>
-    expect(container.querySelector('main h1')?.textContent).toBe('로그인을 하셔야 이용 가능합니다.')
+    expect(container.querySelector('main h1')?.textContent).toBe('로그인이 필요합니다.')
   )
   const selector = 'a[href^="/api/auth/discord/start"]'
   const contentLink = container.querySelector<HTMLAnchorElement>(`main ${selector}`)!
