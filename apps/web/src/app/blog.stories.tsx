@@ -9,10 +9,8 @@ import {
   RouterProvider
 } from '@tanstack/react-router'
 import { useState } from 'react'
-import { type BlogPost, blogPostPath, publishedBlogPosts } from '#entities/blog'
-import { levelingHandlers } from '#entities/blog/api/leveling.handlers'
+import { type BlogPost, blogPostPath } from '#entities/blog'
 import { BlogArticlePage, BlogIndexPage } from '#pages/blog'
-import { ProfessionsPage } from '#pages/professions'
 import { pageHead } from '#shared/lib/page-head'
 import { storyBlogPosts } from '#testing/story-support/blog-fixture'
 import { StoryMultisearchPage } from '#testing/story-support/StoryMultisearchPage'
@@ -63,12 +61,7 @@ function createBlogStoryRouter(initialPath: string, posts: readonly BlogPost[]) 
     component: StoryMultisearchPage
   })
 
-  const professions = createRoute({
-    getParentRoute: () => root,
-    path: '/professions',
-    component: ProfessionsPage
-  })
-  const routeTree = root.addChildren([article, index, tool, professions])
+  const routeTree = root.addChildren([article, index, tool])
   const history = createMemoryHistory({ initialEntries: [initialPath] })
 
   function StoryArticle(): React.JSX.Element | null {
@@ -86,8 +79,7 @@ function createBlogStoryRouter(initialPath: string, posts: readonly BlogPost[]) 
 }
 
 function BlogStory({ path, empty = false }: { path: string; empty?: boolean }): React.JSX.Element {
-  const articles = path === '/blog/professions-leveling' ? publishedBlogPosts : storyBlogPosts
-  const posts = empty ? [] : articles
+  const posts = empty ? [] : storyBlogPosts
   const [router] = useState(() => createBlogStoryRouter(path, posts))
 
   return (
@@ -118,9 +110,4 @@ export const 글: Story = {
 
 export const 비어있음: Story = {
   args: { path: '/blog', empty: true }
-}
-
-export const 전문직업: Story = {
-  args: { path: '/blog/professions-leveling' },
-  parameters: { publicWebTheme: true, msw: [todayGrade, ...levelingHandlers] }
 }
