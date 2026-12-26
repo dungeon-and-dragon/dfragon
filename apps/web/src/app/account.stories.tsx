@@ -56,6 +56,21 @@ function Screen({ path, children }: { path: string; children: ReactNode }): Reac
   )
 }
 
+export const 로그인: Story = {
+  name: '로그인',
+  parameters: {
+    msw: [
+      todayGradeHandlers.grade(85),
+      http.get('/api/auth/session', () => HttpResponse.json({ account: null }))
+    ]
+  },
+  render: () => (
+    <Screen path="/account">
+      <AccountPage />
+    </Screen>
+  )
+}
+
 export const 가입약관: Story = {
   name: '가입 약관',
   parameters: {

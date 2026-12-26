@@ -35,6 +35,7 @@ export function AccountGate({
 
     return (
       <section className="site-panel flex flex-col items-center gap-3 p-4">
+        <img src="/icons/dfragon-192.png" alt="" width={64} height={64} />
         <h1 className="screen-title text-center">로그인을 하셔야 이용 가능합니다.</h1>
         <DiscordLogin size="md" />
       </section>
