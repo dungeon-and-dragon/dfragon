@@ -1591,13 +1591,17 @@ it.each(searchableLabAdventures)(
       expect(container.querySelector('main')?.textContent).toContain('모험단 인증이 필요합니다.')
     )
     const verificationLink = 'main a[href="/account/adventure-verification"]'
-    expect(container.querySelector(verificationLink)?.textContent).toBe('모험단 인증')
+    const link = container.querySelector(verificationLink)!
+    expect(link.textContent).toBe('모험단 인증')
+    expect(link.closest('[role="tabpanel"] > .site-panel-fill')).not.toBeNull()
     expect(container.querySelector('main input, main table')).toBeNull()
     expect(requestedPaths('/lab/auction-orbs')).toEqual([])
     expect(adventureRequests()).toEqual([])
     expect(labAdventureTabLabels()).toEqual(['내 모험단', '검색'])
     await clickText(labAdventureTabs, '검색')
     await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+    const panel = mainSearchBox().closest('[role="tabpanel"] > .site-panel-fill')
+    expect(panel?.classList.contains('site-empty-search')).toBe(path !== '/lab/activity')
     await clickText(labAdventureTabs, '내 모험단')
     await clickText(verificationLink, '모험단 인증')
     await waitForPath('/account/adventure-verification')
@@ -1620,6 +1624,9 @@ it.each(searchableLabAdventures)(
     await vi.waitFor(() =>
       expect(container.querySelector(verificationLink)?.textContent).toBe('재인증')
     )
+    expect(
+      container.querySelector(verificationLink)!.closest('[role="tabpanel"] > .site-panel-fill')
+    ).not.toBeNull()
     expect(characters).not.toHaveBeenCalled()
     expect(requestedPaths('/lab/auction-orbs')).toEqual([])
     expect(labAdventureTabLabels()).toEqual(['내 모험단', '검색'])
@@ -2129,9 +2136,13 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
 
   await openAccountPath('/adventures')
   await waitForPath('/account/adventure-verification')
-  await vi.waitFor(() =>
+  await vi.waitFor(() => {
     expect(container.querySelector('main h1')?.textContent).toBe('모험단 연동')
-  )
+    expect(
+      container.querySelector('main > .site-panel-fill .section-title-count')?.textContent
+    ).toBe('0 / 10')
+  })
+  expect(container.querySelector('main form dl')).toBeNull()
   await typeAccountInput('모험단명 입력', '모험단2')
   await clickText('main button', '인증 시작')
   await vi.waitFor(() =>
@@ -2148,7 +2159,7 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
   await vi.waitFor(() =>
     expect(container.querySelector('main h1')?.textContent).toBe('모험단 인증')
   )
-  expect(container.querySelector('main dl')?.textContent).toContain('상의')
+  expect(container.querySelector('main > .site-panel-fill dl')?.textContent).toContain('상의')
   expect(container.querySelector('main dl')?.textContent).toContain('136,647')
   expect(container.querySelector('main')?.textContent).not.toContain('실제 캐릭터명')
   expect(issuedNames).toEqual([
@@ -2180,7 +2191,9 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
   expect(confirmations).toEqual([{ accountId: '1', characterName: '오입력' }])
   await clickText('main button', '확인')
   await vi.waitFor(() =>
-    expect(container.querySelector('main h1')?.textContent).toBe('모험단 인증 완료')
+    expect(container.querySelector('main > .site-panel-fill h1')?.textContent).toBe(
+      '모험단 인증 완료'
+    )
   )
   expect(confirmations).toEqual([
     { accountId: '1', characterName: '오입력' },
