@@ -1,9 +1,67 @@
 import { DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { type Guide, guides, levels, tuningTotal } from './leveling-builds'
-import { EstimatedGold, PriceStatus } from './LevelingPrices'
+import { EstimatedGold, GuideIcon, LevelingPrices, PriceComparison } from './LevelingPrices'
 
 const quantityFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
+const recipeColumn = '제조법 (요구 레벨)'
+
+export function GuideImage({
+  name,
+  alt,
+  width = 960,
+  height = 240
+}: {
+  name: string
+  alt: string
+  width?: number
+  height?: number
+}) {
+  const [failed, setFailed] = useState(false)
+
+  function handleError() {
+    setFailed(true)
+  }
+
+  function checkImage(image: HTMLImageElement | null) {
+    if (image?.complete && image.naturalWidth === 0) {
+      handleError()
+    }
+  }
+
+  if (failed) {
+    return null
+  }
+
+  return (
+    <figure className="m-0 bg-surface">
+      <img
+        ref={checkImage}
+        className="h-auto w-full"
+        src={`/professions/assets/${name}.webp`}
+        alt={alt}
+        width={width}
+        height={height}
+        loading={name === 'hero' ? 'eager' : 'lazy'}
+        onError={handleError}
+      />
+    </figure>
+  )
+}
+
+export function LevelingBody({ children }: { children: ReactNode }) {
+  return (
+    <LevelingPrices>
+      <GuideImage
+        name="hero"
+        width={1200}
+        height={480}
+        alt="전문직업 4종 1레벨부터 마스터까지, 11레벨 숙련도 1,067, 마스터 숙련도 1,195"
+      />
+      {children}
+    </LevelingPrices>
+  )
+}
 
 function GuideTable({
   title,
@@ -16,7 +74,11 @@ function GuideTable({
 }) {
   const tableColumns = columns.map<TableColumn<ReactNode[]>>((label, index) => ({
     id: label,
-    header: <th scope="col">{label}</th>,
+    header: (
+      <th scope="col">
+        {label === recipeColumn ? <span className="block text-left">{label}</span> : label}
+      </th>
+    ),
     cell: (row) => {
       if (index === 0) {
         return <th scope="row">{row[index]}</th>
@@ -91,7 +153,7 @@ export function Summary() {
 
   return (
     <>
-      <PriceStatus />
+      <PriceComparison />
       <GuideTable
         title="전문직업별 예상 비용 (골드)"
         columns={['직업', '조달 방법', '1 → M', '1 → 11', '학습비', '기대 시도', '교환 기간']}
@@ -103,6 +165,16 @@ export function Summary() {
         포함되지 않았습니다.
       </p>
     </>
+  )
+}
+
+function GuideItem({ name, itemKey, level }: { name: string; itemKey?: string; level?: number }) {
+  return (
+    <span className="flex items-center gap-2 text-left">
+      <GuideIcon name={name} itemKey={itemKey} />
+      {name}
+      {level !== undefined && ' (' + level + ')'}
+    </span>
   )
 }
 
@@ -142,18 +214,16 @@ export function CraftGuide({ guide }: { guide: Guide }) {
           <GuideTable
             key={label}
             title={title}
-            columns={[
-              '레벨',
-              '숙련도 구간',
-              '제조법 (요구 레벨)',
-              '성공률',
-              '성공 횟수',
-              '기대 시도'
-            ]}
+            columns={['레벨', '숙련도 구간', recipeColumn, '성공률', '성공 횟수', '기대 시도']}
             rows={steps.map(({ level, recipe, end, chance, successes, attempts }, i) => [
               level,
               quantityFormat.format(steps[i - 1]?.end ?? 0) + ' → ' + quantityFormat.format(end),
-              recipe.name + ' (' + recipe.level + ')',
+              <GuideItem
+                key="recipe"
+                name={recipe.name}
+                itemKey={recipe.iconItemKey}
+                level={recipe.level}
+              />,
               chance + '%',
               successes,
               quantityFormat.format(attempts)
@@ -166,7 +236,7 @@ export function CraftGuide({ guide }: { guide: Guide }) {
         columns={['재료', '경매장 경로', '교환 경로', '교환 1개당 무색 큐브 조각']}
         rows={[...new Set(plans.flatMap(({ master }) => [...master.quantities.keys()]))].map(
           (item) => [
-            item.name,
+            <GuideItem key="material" name={item.name} itemKey={item.itemKey} />,
             ...plans.map(({ master }) => quantityFormat.format(master.quantities.get(item) ?? 0)),
             item.cubeCost ?? '구매'
           ]
