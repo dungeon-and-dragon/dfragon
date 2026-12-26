@@ -1,12 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpResponse, http } from 'msw'
-import { type ComponentProps, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
-import { isSameCharacter } from '#entities/character'
-import { CharacterDetailScreen } from '#pages/character'
+import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { type CharacterIdentity, isSameCharacter } from '#entities/character'
 import { characterDetailHandlers } from '#pages/character/api/character.handlers'
+import { conversionPricesHandlers } from '#pages/character-simulator/api/conversion-prices.handlers'
+import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-options.handlers'
+import {
+  simulatorOathCatalog,
+  syntheticSimulation
+} from '#pages/character-simulator/api/simulation.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
+import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
@@ -26,7 +33,10 @@ import { RosterPopup, type PopupStatus } from './RosterPopup'
 
 const sharedHandlers = [
   todayGradeHandlers.grade(85),
+  conversionPricesHandlers.prices,
   itemDetailHandlers.detail,
+  oathCatalogHandlers.catalog(simulatorOathCatalog),
+  ...enchantOptionsHandlers.options(),
   http.get(`${API_BASE_URL}/public/adventures/by-character/:serverId/:characterId`, () =>
     HttpResponse.json({
       adventureId: ADVENTURE_ID,
@@ -36,9 +46,26 @@ const sharedHandlers = [
   )
 ]
 
+type SimulationBody = Parameters<typeof syntheticSimulation>[1]
+
 function rosterHandlers(characters: readonly RosterCharacter[]) {
   return [
     ...characters.flatMap((character) => characterDetailHandlers(detailFor(character))),
+    http.post<CharacterIdentity, SimulationBody>(
+      `${API_BASE_URL}/characters/:serverId/:characterId/simulation`,
+      async ({ params, request }) => {
+        const character = characters.find((candidate) => isSameCharacter(candidate, params))
+
+        if (character === undefined) {
+          return HttpResponse.error()
+        }
+
+        const detail = detailFor(character)
+        const body = await request.json()
+
+        return HttpResponse.json(syntheticSimulation(detail, body))
+      }
+    ),
     http.get(
       'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
       ({ params }) => {
@@ -100,7 +127,6 @@ const meta = {
 export default meta
 
 type Story = StoryObj<typeof meta>
-type CharacterTab = ComponentProps<typeof CharacterDetailScreen>['tab']
 
 type BoardOptions = {
   owner?: boolean
@@ -118,7 +144,6 @@ function RosterBoard({
   const [active, setActive] = useState<RosterCharacter>(
     outside ? outsideCharacter : currentCharacter
   )
-  const [tab, setTab] = useState<CharacterTab>('equipment')
   const [open, setOpen] = useState(true)
   const [status, setStatus] = useState(state)
   const [retrying, setRetrying] = useState(false)
@@ -177,7 +202,6 @@ function RosterBoard({
   function select(character: RosterCharacter): void {
     if (!isSameCharacter(character, active)) {
       setActive(character)
-      setTab('equipment')
       window.scrollTo(0, 0)
     }
 
@@ -189,11 +213,10 @@ function RosterBoard({
       <AccountSessionProvider>
         <SiteFrame blogPosts={[]}>
           <div ref={bindDetail}>
-            <CharacterDetailScreen
-              serverId={active.serverId}
-              characterId={active.characterId}
-              tab={tab}
-              onTabChange={setTab}
+            <CharacterStoryScreen
+              key={`${active.serverId}/${active.characterId}`}
+              character={active}
+              initialTab="equipment"
             />
           </div>
         </SiteFrame>

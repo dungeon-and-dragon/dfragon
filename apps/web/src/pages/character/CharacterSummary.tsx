@@ -80,16 +80,9 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
       </div>
       <div className={IDENTITY}>
         <div className="flex items-start gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <h1 className="screen-title">{character.characterName ?? MISSING_VALUE}</h1>
-            <Link
-              to="/c/$serverId/$characterId/simulator"
-              params={{ serverId: character.serverId, characterId: character.characterId }}
-              className="btn btn-secondary btn-sm focus-ring"
-            >
-              장비 시뮬레이터
-            </Link>
-          </div>
+          <h1 className="screen-title min-w-0 flex-1">
+            {character.characterName ?? MISSING_VALUE}
+          </h1>
           {favorite != null && <FavoriteToggle character={favorite} icon="star" />}
         </div>
         <div className={LINE}>

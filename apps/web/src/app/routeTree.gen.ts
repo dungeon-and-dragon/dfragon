@@ -52,7 +52,7 @@ import { Route as ClearsClosedNightmareRouteImport } from './routes/clears.close
 import { Route as AdventuresOwnedAdventureIdIndexRouteImport } from './routes/adventures.owned.$adventureId.index'
 import { Route as AdventuresOwnedAdventureIdEquipmentRouteImport } from './routes/adventures.owned.$adventureId.equipment'
 import { Route as AdventuresOwnedAdventureIdTimelineRouteImport } from './routes/adventures.owned.$adventureId.timeline'
-import { Route as CServerIdCharacterIdSimulatorRouteImport } from './routes/c.$serverId.$characterId_.simulator'
+import { Route as CServerIdCharacterIdSimulatorRouteImport } from './routes/c.$serverId.$characterId.simulator'
 import { Route as CServerIdCharacterIdSkillRatesRouteImport } from './routes/c.$serverId.$characterId_.skill-rates'
 
 const IndexRoute = IndexRouteImport.update({
@@ -281,9 +281,9 @@ const AdventuresOwnedAdventureIdTimelineRoute =
   } as any)
 const CServerIdCharacterIdSimulatorRoute =
   CServerIdCharacterIdSimulatorRouteImport.update({
-    id: '/c/$serverId/$characterId_/simulator',
-    path: '/c/$serverId/$characterId/simulator',
-    getParentRoute: () => rootRouteImport,
+    id: '/simulator',
+    path: '/simulator',
+    getParentRoute: () => CServerIdCharacterIdRoute,
   } as any)
 const CServerIdCharacterIdSkillRatesRoute =
   CServerIdCharacterIdSkillRatesRouteImport.update({
@@ -330,7 +330,7 @@ export interface FileRoutesByFullPath {
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
   '/adventures/public/$adventureId': typeof AdventuresPublicAdventureIdRoute
-  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
   '/adventures/owned/$adventureId/equipment': typeof AdventuresOwnedAdventureIdEquipmentRoute
@@ -376,7 +376,7 @@ export interface FileRoutesByTo {
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/public/$adventureId': typeof AdventuresPublicAdventureIdRoute
-  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName': typeof AdventuresAdventureNameIndexRoute
   '/adventures/owned/$adventureId/equipment': typeof AdventuresOwnedAdventureIdEquipmentRoute
@@ -424,12 +424,12 @@ export interface FileRoutesById {
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
   '/adventures/public/$adventureId': typeof AdventuresPublicAdventureIdRoute
-  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRoute
+  '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
   '/clears/closed/nightmare': typeof ClearsClosedNightmareRoute
   '/adventures/$adventureName/': typeof AdventuresAdventureNameIndexRoute
   '/adventures/owned/$adventureId/equipment': typeof AdventuresOwnedAdventureIdEquipmentRoute
   '/adventures/owned/$adventureId/timeline': typeof AdventuresOwnedAdventureIdTimelineRoute
-  '/c/$serverId/$characterId_/simulator': typeof CServerIdCharacterIdSimulatorRoute
+  '/c/$serverId/$characterId/simulator': typeof CServerIdCharacterIdSimulatorRoute
   '/c/$serverId/$characterId_/skill-rates': typeof CServerIdCharacterIdSkillRatesRoute
   '/adventures/owned/$adventureId/': typeof AdventuresOwnedAdventureIdIndexRoute
 }
@@ -571,7 +571,7 @@ export interface FileRouteTypes {
     | '/adventures/$adventureName/'
     | '/adventures/owned/$adventureId/equipment'
     | '/adventures/owned/$adventureId/timeline'
-    | '/c/$serverId/$characterId_/simulator'
+    | '/c/$serverId/$characterId/simulator'
     | '/c/$serverId/$characterId_/skill-rates'
     | '/adventures/owned/$adventureId/'
   fileRoutesById: FileRoutesById
@@ -614,10 +614,9 @@ export interface RootRouteChildren {
   AdventuresAdventureNameTimelineRoute: typeof AdventuresAdventureNameTimelineRoute
   AdventuresOwnedAdventureIdRoute: typeof AdventuresOwnedAdventureIdRouteWithChildren
   AdventuresPublicAdventureIdRoute: typeof AdventuresPublicAdventureIdRoute
-  CServerIdCharacterIdRoute: typeof CServerIdCharacterIdRoute
+  CServerIdCharacterIdRoute: typeof CServerIdCharacterIdRouteWithChildren
   ClearsClosedNightmareRoute: typeof ClearsClosedNightmareRoute
   AdventuresAdventureNameIndexRoute: typeof AdventuresAdventureNameIndexRoute
-  CServerIdCharacterIdSimulatorRoute: typeof CServerIdCharacterIdSimulatorRoute
   CServerIdCharacterIdSkillRatesRoute: typeof CServerIdCharacterIdSkillRatesRoute
 }
 
@@ -924,12 +923,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdventuresOwnedAdventureIdTimelineRouteImport
       parentRoute: typeof AdventuresOwnedAdventureIdRoute
     }
-    '/c/$serverId/$characterId_/simulator': {
-      id: '/c/$serverId/$characterId_/simulator'
-      path: '/c/$serverId/$characterId/simulator'
+    '/c/$serverId/$characterId/simulator': {
+      id: '/c/$serverId/$characterId/simulator'
+      path: '/simulator'
       fullPath: '/c/$serverId/$characterId/simulator'
       preLoaderRoute: typeof CServerIdCharacterIdSimulatorRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof CServerIdCharacterIdRoute
     }
     '/c/$serverId/$characterId_/skill-rates': {
       id: '/c/$serverId/$characterId_/skill-rates'
@@ -960,6 +959,17 @@ const AdventuresOwnedAdventureIdRouteWithChildren =
   AdventuresOwnedAdventureIdRoute._addFileChildren(
     AdventuresOwnedAdventureIdRouteChildren,
   )
+
+interface CServerIdCharacterIdRouteChildren {
+  CServerIdCharacterIdSimulatorRoute: typeof CServerIdCharacterIdSimulatorRoute
+}
+
+const CServerIdCharacterIdRouteChildren: CServerIdCharacterIdRouteChildren = {
+  CServerIdCharacterIdSimulatorRoute: CServerIdCharacterIdSimulatorRoute,
+}
+
+const CServerIdCharacterIdRouteWithChildren =
+  CServerIdCharacterIdRoute._addFileChildren(CServerIdCharacterIdRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -999,10 +1009,9 @@ const rootRouteChildren: RootRouteChildren = {
   AdventuresAdventureNameTimelineRoute: AdventuresAdventureNameTimelineRoute,
   AdventuresOwnedAdventureIdRoute: AdventuresOwnedAdventureIdRouteWithChildren,
   AdventuresPublicAdventureIdRoute: AdventuresPublicAdventureIdRoute,
-  CServerIdCharacterIdRoute: CServerIdCharacterIdRoute,
+  CServerIdCharacterIdRoute: CServerIdCharacterIdRouteWithChildren,
   ClearsClosedNightmareRoute: ClearsClosedNightmareRoute,
   AdventuresAdventureNameIndexRoute: AdventuresAdventureNameIndexRoute,
-  CServerIdCharacterIdSimulatorRoute: CServerIdCharacterIdSimulatorRoute,
   CServerIdCharacterIdSkillRatesRoute: CServerIdCharacterIdSkillRatesRoute,
 }
 export const routeTree = rootRouteImport

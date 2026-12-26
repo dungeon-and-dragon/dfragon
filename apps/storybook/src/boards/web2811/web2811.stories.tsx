@@ -10,7 +10,7 @@ import { previewCharacter } from '#pages/multisearch/api/card-preview.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
-import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
+import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
 import { boardParameters, boardViewport } from '../board-viewport'
 import { type CharacterRole, WebBoard, type WebScreen } from './WebBoard'
 import { catalogHandlers } from './catalogHandlers'
@@ -33,6 +33,7 @@ const characters = [
 const characterHandlers = [
   ...characters.flatMap((detail) => [
     ...characterDetailHandlers(detail),
+    ...simulatorStoryHandlers.calculated(detail),
     http.post(characterUrl(detail.character, '/refresh'), () => {
       const lastSuccessfulFetchAt = new Date().toISOString()
 
@@ -45,8 +46,7 @@ const characterHandlers = [
 
       return new HttpResponse(null, { status: 404 })
     })
-  ]),
-  itemDetailHandlers.detail
+  ])
 ]
 
 const searchHandler = http.get(`${API_BASE_URL}/characters`, ({ request }) => {

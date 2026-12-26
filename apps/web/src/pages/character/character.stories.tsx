@@ -1,15 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useState } from 'react'
 import type { CharacterDetailView, CharacterHistory } from '#entities/character'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
+import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
-import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
+import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
 import { storyCharacterDetail, storyHistory, storySingleHistory } from './api/character.fixture'
 import { characterDetailHandlers, characterDetailLoadingHandlers } from './api/character.handlers'
 import type { CharacterTab } from './character-tabs'
-import { CharacterDetailScreen } from './CharacterDetailScreen'
 
 const meta = {
   title: 'Screens/캐릭터 상세',
@@ -20,44 +19,24 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-function Screen({
-  initialTab,
-  role = 'dealer'
-}: {
-  initialTab: CharacterTab
-  role?: 'dealer' | 'buffer'
-}): React.JSX.Element {
-  const [tab, setTab] = useState(initialTab)
-  const { serverId, characterId } = storyCharacterDetail(role).character
-
-  return (
-    <StoryScreen>
-      <CharacterDetailScreen
-        serverId={serverId}
-        characterId={characterId}
-        tab={tab}
-        onTabChange={setTab}
-      />
-    </StoryScreen>
-  )
-}
-
 function tabStory(
   tab: CharacterTab,
-  role: 'dealer' | 'buffer' = 'dealer',
+  detail = storyCharacterDetail('dealer'),
   history: CharacterHistory = storyHistory
 ): Story {
+  const msw = [
+    ...characterDetailHandlers(detail, history),
+    oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
+    ...simulatorStoryHandlers.calculated(detail)
+  ]
+
   return {
-    parameters: {
-      msw: [
-        ...characterDetailHandlers(storyCharacterDetail(role), history),
-        oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
-        itemDetailHandlers.detail
-      ]
-    },
+    parameters: { msw },
     render: () => (
       <StoryFrame>
-        <Screen initialTab={tab} role={role} />
+        <StoryScreen>
+          <CharacterStoryScreen initialTab={tab} character={detail.character} />
+        </StoryScreen>
       </StoryFrame>
     )
   }
@@ -83,38 +62,34 @@ function partialOathDetail(): CharacterDetailView {
   return { ...detail, oath: { ...oath, info, crystal } }
 }
 
-export const 서약빈칸: Story = {
-  parameters: {
-    msw: [
-      ...characterDetailHandlers(partialOathDetail(), storyHistory),
-      oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
-      itemDetailHandlers.detail
-    ]
-  },
-  render: () => (
-    <StoryFrame>
-      <Screen initialTab="oath" />
-    </StoryFrame>
-  )
-}
+export const 서약빈칸: Story = tabStory('oath', partialOathDetail())
 
 export const 스킬: Story = tabStory('skill')
 
 export const 아바타: Story = tabStory('avatar')
 
-export const 버프강화: Story = tabStory('buff', 'buffer')
+export const 버프강화: Story = tabStory('buff', storyCharacterDetail('buffer'))
 
 export const 스탯: Story = tabStory('status')
 
 export const 이력: Story = tabStory('history')
 
-export const 이력하나: Story = tabStory('history', 'dealer', storySingleHistory)
+export const 이력하나: Story = tabStory(
+  'history',
+  storyCharacterDetail('dealer'),
+  storySingleHistory
+)
 
 export const 받는중: Story = {
   parameters: { msw: characterDetailLoadingHandlers('dealer') },
   render: () => (
     <StoryFrame>
-      <Screen initialTab="equipment" />
+      <StoryScreen>
+        <CharacterStoryScreen
+          initialTab="equipment"
+          character={storyCharacterDetail('dealer').character}
+        />
+      </StoryScreen>
     </StoryFrame>
   )
 }

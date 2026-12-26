@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { useCharacterDetail } from '#entities/character-detail'
 import { useViewedCharacter } from './hooks/useViewedCharacter'
@@ -9,11 +10,13 @@ export function CharacterDetailScreen({
   serverId,
   characterId,
   tab,
-  onTabChange
+  onTabChange,
+  simulator
 }: {
   serverId: string
   characterId: string
   tab: CharacterTab
+  simulator?: ReactNode
   onTabChange: (tab: CharacterTab) => void
 }): React.JSX.Element {
   const result = useCharacterDetail(serverId, characterId)
@@ -36,7 +39,12 @@ export function CharacterDetailScreen({
       return (
         <div className="site-panels">
           <CharacterSummary detail={result.detail} />
-          <CharacterTabs tab={tab} detail={result.detail} onTabChange={onTabChange} />
+          <CharacterTabs
+            tab={tab}
+            detail={result.detail}
+            onTabChange={onTabChange}
+            simulator={simulator}
+          />
         </div>
       )
   }
