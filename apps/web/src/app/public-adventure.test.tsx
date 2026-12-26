@@ -112,6 +112,40 @@ it('공개 주소에서 캐릭터 기본 정보만 보여 주고 오프라인으
   expect(reads).toBe(2)
 })
 
+it('공개 모험단은 명성과 다른 API 응답 순서로 캐릭터를 표시한다', async () => {
+  const lowerFame = {
+    ...publicCharacter,
+    characterId: 'lower',
+    characterName: '첫 캐릭터',
+    fame: 1000
+  }
+  const higherFame = {
+    ...publicCharacter,
+    characterId: 'higher',
+    characterName: '둘째 캐릭터',
+    fame: 9999
+  }
+  server.use(
+    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '같은 이름',
+        characters: [lowerFame, higherFame]
+      })
+    )
+  )
+
+  window.history.replaceState(null, '', '/adventures/public/31')
+  const router = getRouter()
+  await act(async () => root.render(<RouterProvider router={router} />))
+  await vi.waitFor(() => {
+    const names = [...container.querySelectorAll('main tbody tr td:first-child a')].map(
+      (character) => character.textContent
+    )
+    expect(names).toEqual(['첫 캐릭터', '둘째 캐릭터'])
+  })
+})
+
 it('동명이인 모험단 링크는 캐릭터에서 확인한 ID를 사용하고, 숨긴 모험단은 소유 계정에서만 관리 링크가 생긴다', async () => {
   let secondVisible = true
   const ownerReads: (string | null)[] = []

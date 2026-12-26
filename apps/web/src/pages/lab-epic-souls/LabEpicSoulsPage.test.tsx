@@ -3,6 +3,8 @@ import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { AccountSessionProvider } from '#entities/account'
 import {
@@ -111,6 +113,43 @@ it('공개 검색 결과에서 공개 캐릭터만 합산하고 새로고침한�
     'story-character-3',
     'story-character-4'
   ])
+})
+
+it('공개 캐릭터의 회수 결과가 늦게 와도 응답 순서로 표시한다', async () => {
+  const [first, second, third] = storyRankedCharacters(3)
+  const names = () => characterRows().map((row) => row.cells[1]?.querySelector('a')?.textContent)
+  const slowRecovery = Promise.withResolvers<void>()
+
+  server.use(
+    adventureHandlers.guest,
+    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '모험단1',
+        characters: [second, third, first]
+      })
+    ),
+    ...publicAdventureHandlers,
+    http.get(EPIC_SOUL_RECOVERY_URL, async ({ params }) => {
+      if (params.characterId === third!.characterId) {
+        await slowRecovery.promise
+      }
+
+      const index = [first, second, third].findIndex(
+        (row) => row?.characterId === params.characterId
+      )
+
+      return HttpResponse.json(recoveries[index])
+    })
+  )
+  await render('/lab/epic-souls?adventureName=모험단1')
+  await vi.waitFor(() => expect(totalText()).toBe('247'))
+  expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1'])
+
+  await act(async () => slowRecovery.resolve())
+  await vi.waitFor(() => expect(totalText()).toBe('314'))
+  expect(characterRows().map((row) => rowText(row)[4])).toEqual(['21', '67', '226'])
+  expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1'])
 })
 
 it('연동한 모험단 하나만 자동 조회하고 검색 폼과 탭을 표시하지 않는다', async () => {
