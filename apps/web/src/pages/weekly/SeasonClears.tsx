@@ -1,6 +1,6 @@
 import { ChevronDownIcon } from '@dfragon/ui'
 import { useRef, useState } from 'react'
-import type { ActivitySummary } from '#entities/adventure-guild'
+import type { ActivitySummary, AdventureActivity } from '#entities/adventure-guild'
 import anton from '#shared/assets/clear-content-backgrounds/anton.webp'
 import apocalypse from '#shared/assets/clear-content-backgrounds/apocalypse.webp'
 import asrahan from '#shared/assets/clear-content-backgrounds/asrahan.webp'
@@ -250,14 +250,26 @@ export function SeasonClears({
   adventureName: string
   season: number | undefined
 }): React.JSX.Element | null {
-  const [showsPast, setShowsPast] = useState(false)
   const result = useAdventureActivity(adventureName, season)
 
-  if (result.status !== 'success' || result.previous) {
+  return (
+    <SeasonClearsView
+      activity={result.status === 'success' && !result.previous ? result.value : undefined}
+    />
+  )
+}
+
+export function SeasonClearsView({
+  activity
+}: {
+  activity: AdventureActivity | undefined
+}): React.JSX.Element | null {
+  const [showsPast, setShowsPast] = useState(false)
+  if (activity === undefined) {
     return null
   }
 
-  const { summary, season: range } = result.value
+  const { summary, season: range } = activity
   const rows = toClearRows(summary)
   if (rows.length === 0) {
     return null
