@@ -5,7 +5,8 @@ import type {
   AdventureSettingsService
 } from '#application/adventure-guild/index.js'
 import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
-import { toAdventureCharactersResponse, toGuildMembersResponse } from './dto.js'
+import { readQuery } from '#presentation/http/request-query.js'
+import { parseActivityQuery, toAdventureCharactersResponse, toGuildMembersResponse } from './dto.js'
 import { parseAdventureId, toPublicCharacter } from './settings-dto.js'
 
 export class AdventureGuildController {
@@ -83,6 +84,18 @@ export class AdventureGuildController {
         const characters = result.characters.map(toPublicCharacter)
 
         return c.json({ adventureId, adventureName: result.adventureName, characters })
+      })
+
+      routes.get('/public/adventures/:adventureId/activity', async (c) => {
+        c.header('Cache-Control', 'no-store')
+        const id = parseAdventureId(c.req.param('adventureId'))
+        const { season } = parseActivityQuery(readQuery(c))
+        const activity = await settings.publicActivity(id, season)
+        if (activity === null) {
+          return c.notFound()
+        }
+
+        return c.json(activity)
       })
     }
 

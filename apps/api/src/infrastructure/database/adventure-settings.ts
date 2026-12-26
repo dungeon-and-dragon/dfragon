@@ -7,6 +7,7 @@ import type {
   AdventureSettingsRepository,
   OwnedAdventureScope
 } from '#application/adventure-guild/repository.js'
+import { readPublicAdventureActivity } from './adventure-activity.js'
 import { DatabaseAdventureGuildRepository } from './adventure-guild.js'
 import { DatabaseTimelineSyncRequestRepository } from './character-timeline.js'
 
@@ -18,6 +19,12 @@ export function createAdventureSettingsRepository(
 
   return {
     ...store,
+    publicActivity: (adventureId, seasonId) =>
+      client.$transaction(
+        (transaction) =>
+          readPublicAdventureActivity(transaction, adventureId, seasonId, new Date()),
+        { isolationLevel: 'RepeatableRead' }
+      ),
     withOwned: (accountId, adventureId, action) =>
       store.withOwned(accountId, adventureId, (transaction, adventureName) => {
         const repository = new DatabaseAdventureGuildRepository(transaction)

@@ -2,8 +2,8 @@ import { WEAPON_VARIANT_PREFIXES } from '@dfragon/lib'
 import {
   type StoredCharacter,
   adventureIdCondition,
+  publicAdventureCharacter,
   settledAdventureCharacter,
-  visibleAdventureCharacter,
   readStoredCharacterRows,
   readStoredCharacters,
   storedDealerSkillLearnedSql
@@ -80,11 +80,12 @@ export async function readAdventureSetCharacters(
   { publicOnly = false }: { publicOnly?: boolean } = {}
 ): Promise<RankedStoredCharacter[]> {
   const scope = adventureIdCondition(adventure)
-  const adventureFilter = Prisma.sql`${scope} AND ${settledAdventureCharacter}`
-  const filter = publicOnly
-    ? Prisma.sql`${adventureFilter} AND ${visibleAdventureCharacter}`
-    : adventureFilter
-  const rows = await readStoredCharacters<RankedRow>(client, filter, setColumns)
+  const eligibility = publicOnly ? publicAdventureCharacter : settledAdventureCharacter
+  const rows = await readStoredCharacters<RankedRow>(
+    client,
+    Prisma.sql`${scope} AND ${eligibility}`,
+    setColumns
+  )
 
   return rows.map(toRankedCharacter)
 }

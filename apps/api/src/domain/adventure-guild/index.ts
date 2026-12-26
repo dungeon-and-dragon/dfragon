@@ -20,6 +20,7 @@ export type {
   AdventureActivity,
   AdventureActivityOf,
   AdventureSeasonDays,
+  PublicAdventureActivity,
   SeasonActivity,
   StoredActivitySeason
 } from './activity.js'

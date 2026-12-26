@@ -405,7 +405,8 @@ export {
   type OwnedAdventure,
   type PublicAdventureLink,
   createDatabaseAdventureSettingsStore,
-  readOwnedAdventureCharacters
+  readOwnedAdventureCharacters,
+  readPublicAdventureCharacterKeys
 } from './adventure-settings.js'
 export {
   readProfessionRecipeVisibility,
