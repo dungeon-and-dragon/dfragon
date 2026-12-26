@@ -77,7 +77,6 @@ function Calculator({
 }) {
   const [profession, setProfession] = useState<ProfessionKind>('alchemist')
   const [search, setSearch] = useState('')
-  const [levelFilter, setLevelFilter] = useState('')
   const [levelOverrides, setLevelOverrides] = useState<Record<number, boolean>>({})
   const [favoriteExpanded, setFavoriteExpanded] = useState(true)
   const [selected, setSelected] = useState<RecipeSelection>()
@@ -124,11 +123,7 @@ function Calculator({
   const { prices, failed, error, loading, retry } = useProfessionPrices(keys)
   const favoriteRecipes = pricedRecipes.filter(({ recipeKey }) => favorites.has(recipeKey))
   const professionRecipes = pricedRecipes.filter((recipe) => recipe.profession === profession)
-  const levelChoices = [
-    ...new Set(professionRecipes.map(({ requiredLevel }) => requiredLevel))
-  ].sort((a, b) => a - b)
-
-  const matches = professionRecipes.filter((recipe) => matchesFilters(recipe, search, levelFilter))
+  const matches = professionRecipes.filter((recipe) => matchesSearch(recipe, search))
   const groups = Map.groupBy(matches, ({ requiredLevel }) => requiredLevel)
   const levels = [...groups].sort(([a], [b]) => a - b)
   const firstOpenGroup = levels.find(([level]) => levelOverrides[level] !== false)
@@ -171,21 +166,8 @@ function Calculator({
     setEdits((current) => ({ ...current, [recipeKey]: { ...current[recipeKey], ...patch } }))
   }
 
-  function matchesFilters(recipe: ProfessionCatalogRecipe, name: string, level: string) {
-    return (
-      (!level || String(recipe.requiredLevel) === level) &&
-      recipeDisplayName(recipe, catalog.items).includes(name.trim())
-    )
-  }
-
-  function clearFilteredSelection(name: string, level: string) {
-    if (
-      selectedRecipe !== undefined &&
-      selected?.group !== 'favorites' &&
-      !matchesFilters(selectedRecipe, name, level)
-    ) {
-      setSelected(undefined)
-    }
+  function matchesSearch(recipe: ProfessionCatalogRecipe, name: string) {
+    return recipeDisplayName(recipe, catalog.items).includes(name.trim())
   }
 
   function changeSearch(event: ChangeEvent<HTMLInputElement>) {
@@ -193,24 +175,19 @@ function Calculator({
 
     setSearch(next)
     setLevelOverrides({})
-    clearFilteredSelection(next, levelFilter)
-  }
 
-  function changeLevel(event: ChangeEvent<HTMLSelectElement>) {
-    const next = event.target.value
-
-    setLevelFilter(next)
-    clearFilteredSelection(search, next)
-
-    if (next) {
-      setLevelOverrides((current) => ({ ...current, [Number(next)]: true }))
+    if (
+      selectedRecipe !== undefined &&
+      selected?.group !== 'favorites' &&
+      !matchesSearch(selectedRecipe, next)
+    ) {
+      setSelected(undefined)
     }
   }
 
   function showProfession(next: ProfessionKind, target?: ProfessionCatalogRecipe) {
     setProfession(next)
     setSearch('')
-    setLevelFilter('')
     setLevelOverrides({})
     setSelected(target ? { key: target.recipeKey, group: target.requiredLevel } : undefined)
   }
@@ -278,7 +255,7 @@ function Calculator({
     if (selected?.group === 'favorites' && selected.key === key) {
       const recipe = recipesByKey.get(key)
 
-      if (recipe?.profession === profession && matchesFilters(recipe, search, levelFilter)) {
+      if (recipe?.profession === profession && matchesSearch(recipe, search)) {
         setLevelOverrides((current) => ({ ...current, [recipe.requiredLevel]: true }))
         setSelected({ key, group: recipe.requiredLevel })
       } else {
@@ -310,6 +287,23 @@ function Calculator({
 
   function changeTooltip(open: boolean, { trigger }: { trigger: Element | undefined }) {
     setActiveTriggerId(open ? trigger?.id : undefined)
+  }
+
+  function renderRecipeSummary({ payload }: { payload: string | undefined }) {
+    const recipe = payload !== undefined ? recipesByKey.get(payload) : undefined
+
+    if (activeTriggerId === undefined || recipe === undefined) {
+      return null
+    }
+
+    return (
+      <RecipeSummary
+        id={tooltipId}
+        recipe={recipe}
+        items={catalog.items}
+        cost={calculateRecipe(index, recipe, recipeOptions(recipe.recipeKey))}
+      />
+    )
   }
 
   const gridProps = {
@@ -345,44 +339,39 @@ function Calculator({
         ))}
       </Tabs.List>
       <Tabs.Panel value={profession} key={profession}>
-        <div className="section flex flex-wrap items-center gap-x-4 gap-y-3 px-4">
-          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-            <div className="relative min-w-0 max-sm:flex-1 [&_input]:pl-8">
-              <TextField size="sm">
-                <TextFieldInput
-                  ref={searchInput}
-                  type="search"
-                  aria-label="이름 검색"
-                  placeholder="이름 검색"
-                  value={search}
-                  onChange={changeSearch}
-                />
-              </TextField>
-              <SearchIcon className="pointer-events-none absolute top-2 left-2 size-icon-sm text-fg-muted" />
-            </div>
-            <select
-              aria-label="레벨"
-              className="select select-sm"
-              value={levelFilter}
-              onChange={changeLevel}
-            >
-              <option value="">전체 레벨</option>
-              {levelChoices.map((level) => (
-                <option key={level} value={level}>
-                  Lv. {level}
-                </option>
-              ))}
-            </select>
+        <div className="section box-border flex flex-wrap items-center gap-3 px-4 md:grid md:grid-cols-[minmax(0,14rem)_auto] md:max-[1280px]:sticky md:max-[1280px]:left-0 md:max-[1280px]:max-w-[calc(100vw-var(--site-sidebar-width,0px)-var(--site-column-gap,0px)-var(--site-workspace-gutter,0px)-var(--spacing-4))] min-[1024px]:grid-cols-[minmax(0,14rem)_auto_minmax(19rem,1fr)]">
+          <div className="relative min-w-0 flex-[1_1_10rem] [&_input]:pl-8">
+            <TextField size="sm">
+              <TextFieldInput
+                ref={searchInput}
+                type="search"
+                aria-label="이름 검색"
+                placeholder="이름 검색"
+                value={search}
+                onChange={changeSearch}
+              />
+            </TextField>
+            <SearchIcon className="pointer-events-none absolute top-2 left-2 size-icon-sm text-fg-muted" />
           </div>
-          <div className="flex flex-wrap items-center gap-4 sm:ml-auto">
-            <label className="flex items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 whitespace-nowrap">
               <Switch checked={useSpecialtyEquipment} onCheckedChange={setEquipment} />
               전용 장비
             </label>
-            <label className="flex items-center gap-2">
+            <label className="flex items-center gap-2 whitespace-nowrap">
               <Switch checked={useAbelloExchange} onCheckedChange={setExchange} />
               아벨로 교환
             </label>
+          </div>
+          <div className="hidden h-control-lg w-full max-w-[29rem] min-w-0 justify-self-end max-[1024px]:col-span-2 md:block">
+            <Tooltip.Root
+              handle={tooltip}
+              disabled={isNarrow}
+              disableHoverablePopup
+              onOpenChange={changeTooltip}
+            >
+              {renderRecipeSummary}
+            </Tooltip.Root>
           </div>
         </div>
         {loading && (
@@ -409,7 +398,7 @@ function Calculator({
             </StatusChip>
           </div>
         )}
-        <div className="md:grid md:h-[min(38rem,calc(100dvh-8rem))] md:min-h-[24rem] md:grid-cols-[minmax(0,1fr)_clamp(19rem,46%,26rem)]">
+        <div className="md:grid md:h-[min(38rem,calc(100dvh-10rem))] md:min-h-[9rem] md:grid-cols-[minmax(0,1fr)_clamp(19rem,46%,26rem)]">
           <div className="flex min-w-0 flex-col gap-2 p-3 md:overflow-y-auto md:overscroll-y-contain">
             {favoriteRecipes.length > 0 && (
               <section ref={favoriteSection} aria-label="즐겨찾기">
@@ -479,24 +468,6 @@ function Calculator({
           )}
         </div>
       </Tabs.Panel>
-      <Tooltip.Root handle={tooltip} disabled={isNarrow} onOpenChange={changeTooltip}>
-        {({ payload }) => {
-          const recipe = payload ? recipesByKey.get(payload) : undefined
-
-          if (recipe === undefined) {
-            return null
-          }
-
-          return (
-            <RecipeSummary
-              id={tooltipId}
-              recipe={recipe}
-              items={catalog.items}
-              cost={calculateRecipe(index, recipe, recipeOptions(recipe.recipeKey))}
-            />
-          )
-        }}
-      </Tooltip.Root>
       <BottomSheet
         open={isNarrow && sheetOpen && selectedRecipe !== undefined}
         title={DETAIL_TITLE}

@@ -33,8 +33,7 @@ function Amount({
   suggestedPrice,
   change,
   min = 0,
-  step = false,
-  placeholder = min ? '1' : '—'
+  step = false
 }: {
   label: string
   name?: string
@@ -43,7 +42,6 @@ function Amount({
   change: (value?: number) => void
   min?: number
   step?: boolean
-  placeholder?: string
 }) {
   const id = useId()
   const [cleared, setCleared] = useState(false)
@@ -108,7 +106,7 @@ function Amount({
       className={`field-inline h-control-sm min-w-0 px-2 text-sm tabular-nums ${step ? 'w-[5.5rem] text-center' : 'w-[7.5rem] text-right'} ${!step && value !== undefined ? 'bg-control font-semibold text-signal' : 'text-fg'}`}
       inputMode="numeric"
       aria-label={name}
-      placeholder={placeholder}
+      placeholder={step ? '1' : undefined}
       value={amount != null ? quantityText.format(amount) : ''}
       onChange={changeAmount}
       onBlur={restorePrice}
@@ -250,7 +248,6 @@ function UnitPrice({
       <Amount
         label="단가"
         name={item.name + ' 단가'}
-        placeholder="단가 입력"
         suggestedPrice={suggestedPrice}
         value={manualPrice}
         change={changePrice}
