@@ -13,14 +13,25 @@ import {
 } from './auction-orbs'
 import { OrbTable } from './OrbTable'
 
-type AuctionProps = Pick<VerifiedAdventure, 'characters' | 'rosterMessage'> & {
+type AuctionProps = Pick<
+  VerifiedAdventure,
+  'characters' | 'rosterMessage' | 'preserveRosterOrder'
+> & {
   orbs: Orb[]
   content: Content
   selectedId: number | undefined
   onSelect: (id: number) => void
 }
 
-function Auction({ orbs, content, selectedId, onSelect, characters, rosterMessage }: AuctionProps) {
+function Auction({
+  orbs,
+  content,
+  selectedId,
+  onSelect,
+  characters,
+  preserveRosterOrder,
+  rosterMessage
+}: AuctionProps) {
   const { comparisons, canRefresh, refreshing, refreshResults, refreshFailed } = useComparisons(
     characters ?? [],
     orbs,
@@ -48,6 +59,7 @@ function Auction({ orbs, content, selectedId, onSelect, characters, rosterMessag
       <OrbTable
         key={`${selected.orb.id}:${selected.ready}`}
         comparison={selected}
+        preserveRosterOrder={preserveRosterOrder}
         rosterMessage={rosterMessage}
         refreshing={refreshing}
         refreshDisabled={!canRefresh}
@@ -61,6 +73,7 @@ function Auction({ orbs, content, selectedId, onSelect, characters, rosterMessag
 export function LabAuctionOrbsScreen({
   adventureId,
   characters,
+  preserveRosterOrder,
   rosterMessage
 }: VerifiedAdventure) {
   const [selectedId, onSelect] = useState<number>()
@@ -106,6 +119,7 @@ export function LabAuctionOrbsScreen({
         <Auction
           key={`${adventureId}:${content}`}
           characters={characters}
+          preserveRosterOrder={preserveRosterOrder}
           rosterMessage={rosterMessage}
           orbs={visible}
           content={content}

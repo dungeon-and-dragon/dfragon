@@ -50,10 +50,12 @@ function isServerNarrow(): boolean {
 
 export function EpicSoulTable({
   characters,
-  results
+  results,
+  preserveRosterOrder = false
 }: {
   characters: readonly AdventureCharacter[]
   results: readonly EpicSoulRecoveryResult[]
+  preserveRosterOrder?: boolean
 }): React.JSX.Element {
   const catalogResult = useOathCatalog()
   const catalog = catalogResult.status === 'success' ? catalogResult.value : null
@@ -74,7 +76,7 @@ export function EpicSoulTable({
   const table = useDataTable({
     data: rows,
     getRowId: ({ character }) => `${character.serverId}/${character.characterId}`,
-    sort: { id: 'souls', desc: true },
+    sort: preserveRosterOrder ? undefined : { id: 'souls', desc: true },
     columns: [
       {
         id: 'expand',

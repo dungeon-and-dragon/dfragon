@@ -9,6 +9,7 @@ import {
   publicAdventureHandlers,
   ownedCharactersUrl
 } from '#widgets/verified-adventure/api/verified-adventure.handlers'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -101,6 +102,31 @@ it('공개 검색 결과에서 공개 캐릭터만 비교하고 새로고침한�
   expect(await refreshes[0].json()).toEqual(
     storyRankedCharacters(4).map(({ serverId, characterId }) => ({ serverId, characterId }))
   )
+})
+
+it('공개 비교 결과 그룹은 응답 순서를 따르고 명성을 누르면 선택한 방향으로 정렬한다', async () => {
+  const [first, second, third, fourth] = storyRankedCharacters(4)
+  server.use(
+    adventureHandlers.guest,
+    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '모험단1',
+        characters: [second, third, first, fourth]
+      })
+    ),
+    ...publicAdventureHandlers
+  )
+  const names = () =>
+    [...container.querySelectorAll('tbody tr a')].map((character) => character.textContent)
+  await render('/lab/auction-orbs?adventureName=모험단1')
+  await vi.waitFor(() => expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1']))
+  expect(container.querySelector('thead [aria-sort]')).toBeNull()
+
+  await choose('명성')
+  expect(names()).toEqual(['캐릭터1', '캐릭터2', '캐릭터3'])
+  await choose('명성')
+  expect(names()).toEqual(['캐릭터3', '캐릭터2', '캐릭터1'])
 })
 
 it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천하고 현재 값과 변화량을 표시한다', async () => {

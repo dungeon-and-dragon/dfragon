@@ -1,3 +1,5 @@
+import { useNavigate } from '@tanstack/react-router'
+import type { CharacterIdentity } from '#entities/character'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { useCharacterDetail } from '#entities/character-detail'
 import { useViewedCharacter } from './hooks/useViewedCharacter'
@@ -9,15 +11,27 @@ export function CharacterDetailScreen({
   serverId,
   characterId,
   tab,
-  onTabChange
+  onTabChange,
+  onCharacterChange
 }: {
   serverId: string
   characterId: string
   tab: CharacterTab
   onTabChange: (tab: CharacterTab) => void
+  onCharacterChange?: (character: CharacterIdentity) => void
 }): React.JSX.Element {
   const result = useCharacterDetail(serverId, characterId)
+  const navigate = useNavigate()
   useViewedCharacter(result.status === 'success' ? result.detail : null)
+
+  async function navigateToCharacter(character: CharacterIdentity): Promise<void> {
+    await navigate({
+      to: '/c/$serverId/$characterId',
+      params: character,
+      search: { tab: 'equipment' }
+    })
+  }
+
   switch (result.status) {
     case 'loading':
       return (
@@ -35,7 +49,10 @@ export function CharacterDetailScreen({
     case 'success':
       return (
         <div className="site-panels">
-          <CharacterSummary detail={result.detail} />
+          <CharacterSummary
+            detail={result.detail}
+            onCharacterChange={onCharacterChange ?? navigateToCharacter}
+          />
           <CharacterTabs tab={tab} detail={result.detail} onTabChange={onTabChange} />
         </div>
       )

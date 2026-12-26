@@ -1,32 +1,19 @@
 import { z } from 'zod'
-import { accountRequest } from '#entities/account'
-import { adventureCharactersSchema, adventureWeeklySchema } from '#entities/adventure-guild'
+import { accountRequest, type OwnedCharacter, ownedAdventurePath } from '#entities/account'
+import { adventureWeeklySchema } from '#entities/adventure-guild'
+
+export {
+  type OwnedCharacter,
+  type OwnedRoster,
+  ownedAdventurePath,
+  readOwnedAdventureRoster as loadRoster
+} from '#entities/account'
 
 const basePath = '/account/adventures'
-const characterSchema = adventureCharactersSchema.shape.characters.element.extend({
-  visible: z.boolean()
-})
-const rosterSchema = adventureCharactersSchema.extend({
-  characters: z.array(characterSchema),
-  customOrder: z.boolean().default(false)
-})
 const empty = z.undefined()
 
-export type OwnedCharacter = z.infer<typeof characterSchema>
-export type OwnedRoster = z.infer<typeof rosterSchema>
 export type CharacterTarget = Pick<OwnedCharacter, 'serverId' | 'characterId'>
 export type Owner = { accountId: string; adventureId: string }
-
-export function ownedAdventurePath(adventureId: string): string {
-  return `${basePath}/${encodeURIComponent(adventureId)}`
-}
-
-export function loadRoster(owner: Owner, signal: AbortSignal) {
-  return accountRequest(`${ownedAdventurePath(owner.adventureId)}/characters`, rosterSchema, {
-    accountId: owner.accountId,
-    signal
-  })
-}
 
 export function loadOwnedWeekly(owner: Owner, signal: AbortSignal) {
   return accountRequest(`${ownedAdventurePath(owner.adventureId)}/weekly`, adventureWeeklySchema, {

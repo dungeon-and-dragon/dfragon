@@ -10,6 +10,7 @@ export function LabEpicSoulsScreen({
   adventureId,
   characters,
   tabs,
+  preserveRosterOrder,
   rosterMessage
 }: VerifiedAdventure): React.JSX.Element {
   const { recoveries, refreshDisabled, refreshing, refreshFailed, refreshResults } =
@@ -54,7 +55,12 @@ export function LabEpicSoulsScreen({
             {refreshFailed > 0 && (
               <StateMessage kind="error">{`${refreshFailed}명 새로고침 실패`}</StateMessage>
             )}
-            <EpicSoulTable key={adventureId} characters={characters} results={recoveries} />
+            <EpicSoulTable
+              key={adventureId}
+              characters={characters}
+              results={recoveries}
+              preserveRosterOrder={preserveRosterOrder}
+            />
           </>
         ) : (
           <div aria-busy="true" className="flex flex-col gap-2 p-4">

@@ -11,7 +11,7 @@ export function requestPublicAdventure(adventureId: string, signal?: AbortSignal
   return request(
     `/public/adventures/${encodeURIComponent(adventureId)}/characters`,
     publicAdventureSchema,
-    { signal }
+    { signal, plainNotFoundCode: 'ADVENTURE_NOT_FOUND' }
   )
 }
 
@@ -31,7 +31,7 @@ export function requestAdventureAffiliation(
   return request(
     `/public/adventures/by-character/${encodeURIComponent(serverId)}/${encodeURIComponent(characterId)}`,
     adventureAffiliationSchema,
-    { signal }
+    { signal, plainNotFoundCode: 'ADVENTURE_NOT_FOUND' }
   )
 }
 
