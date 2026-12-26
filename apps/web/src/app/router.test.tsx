@@ -2616,7 +2616,7 @@ it.each(['/search', '/search?utm_source=share'])(
     expect(currentMenu()).toBe('검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
-    const panel = mainSearchBox().closest('.site-tray > .site-panel')
+    const panel = mainSearchBox().closest('.site-panel')
     expect(panel?.querySelector('.state')?.textContent).toBe('캐릭터 또는 모험단 검색')
     expect(container.querySelector('main h1, main section h2')).toBeNull()
     expect(searchRequests()).toEqual([])
@@ -2648,7 +2648,8 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
 
   const cainRows = [['/c/cain/home-1', '카인큰검색크루세이더(남)1,000-1,000-']]
   await vi.waitFor(() => expect(searchResultRows()).toEqual(cainRows))
-  expect(container.querySelector('main .site-tray .state')).toBeNull()
+  const panel = mainSearchBox().closest('.site-panel')
+  expect(panel?.querySelector('.state')).toBeNull()
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     characterName: '큰검색',
     serverId: 'cain'
@@ -2755,7 +2756,7 @@ it('시뮬레이터 검색 주소는 전역 바에 검색창 없이 화면 상�
   const main = container.querySelector('main')!
   expect(main.querySelectorAll('form[role="search"]')).toHaveLength(1)
   expect(main.querySelectorAll('h1, h2, h3, table')).toHaveLength(0)
-  const panel = mainSearchBox().closest('.site-tray > .site-panel')
+  const panel = mainSearchBox().closest('.site-panel')
   expect(panel?.querySelector('.state')?.textContent).toBe('시뮬레이션할 캐릭터 검색')
   await act(async () =>
     mainSearchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
@@ -2783,7 +2784,8 @@ it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 �
     ])
   )
   const box = mainSearchBox()
-  expect(container.querySelector('main .site-tray .state')).toBeNull()
+  const panel = box.closest('.site-panel')
+  expect(panel?.querySelector('.state')).toBeNull()
   const list = container.querySelector('main section[aria-label="시뮬"]')!
   expect(box.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(container.querySelector('header form[role="search"]')).toBeNull()

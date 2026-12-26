@@ -10,7 +10,6 @@ const PUBLIC_WEB_TOKEN_NAMES = new Set([
   '--color-web-outer',
   '--color-web-pale',
   '--color-web-sidebar',
-  '--color-web-tray',
   '--content-prose-max-width',
   '--layout-max-width',
   '--layout-min-pc-width'
@@ -50,7 +49,6 @@ describe('readThemeTokens', () => {
     const tokens = readThemeTokens(themeSource, 'public-web')
     const values = new Map(tokens.map(({ name, value }) => [name, value]))
 
-    expect(values.get('--color-web-tray')).toBe('var(--color-inset)')
     expect(values.get('--text-base')).toBe('var(--text-sm)')
     expect(values.has('--color-canvas')).toBe(false)
   })

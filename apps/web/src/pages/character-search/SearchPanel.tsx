@@ -9,15 +9,13 @@ export function SearchPanel({
   emptyTitle?: string | undefined
 }): React.JSX.Element {
   return (
-    <div className="site-tray">
-      <div className="site-panel">
-        <div className="flex flex-col items-center">{children}</div>
-        {emptyTitle !== undefined && (
-          <div className="mt-4 border-t border-line">
-            <StateMessage kind="empty">{emptyTitle}</StateMessage>
-          </div>
-        )}
-      </div>
+    <div className="site-panel site-search-panel">
+      <div className="flex flex-col items-center">{children}</div>
+      {emptyTitle !== undefined && (
+        <div className="mt-4 border-t border-line">
+          <StateMessage kind="empty">{emptyTitle}</StateMessage>
+        </div>
+      )}
     </div>
   )
 }

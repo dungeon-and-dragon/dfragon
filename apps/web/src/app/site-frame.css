@@ -36,13 +36,7 @@
   background: var(--color-canvas);
 }
 
-.site-tray {
-  padding: var(--spacing-2);
-  border-radius: var(--radius-panel);
-  background: var(--color-web-tray);
-}
-
-.site-tray > .site-panel {
+.site-search-panel {
   padding: var(--spacing-4);
 }
 
@@ -296,7 +290,7 @@ body:has(.site-drawer[open]) {
     padding: var(--site-workspace-gutter);
   }
 
-  .site-tray > .site-panel {
+  .site-search-panel {
     padding: var(--spacing-3);
   }
 

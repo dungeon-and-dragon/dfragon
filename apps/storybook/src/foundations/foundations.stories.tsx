@@ -30,10 +30,6 @@ import {
   ViewfinderIcon,
   WarningIcon
 } from '@dfragon/ui'
-import { SiteFrame } from '#app/SiteFrame'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { CharacterSearchBox } from '#widgets/global-bar'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import {
   ClassSamples,
   ColorTokens,
@@ -58,7 +54,7 @@ const webSampleStyle = {
   colorScheme: 'only light',
   ...webTokenValues
 }
-const webSurfaces = ['--color-web-outer', '--color-web-tray', '--color-canvas']
+const webSurfaces = ['--color-web-outer', '--color-canvas']
 const webTypeRoles = [
   ['화면 제목', 'screen-title', '캐릭터 검색'],
   ['섹션 제목', 'text-sm font-semibold text-fg', '장비'],
@@ -163,31 +159,6 @@ export const Typography: Story = {
         <TypographyTokens tokens={tokensIn(tokens, 'typography')} />
       </Section>
     </div>
-  )
-}
-
-const searchFrameGrade = todayGradeHandlers.grade(85)
-
-export const SearchFrame: Story = {
-  name: '검색 프레임',
-  parameters: {
-    layout: 'fullscreen',
-    publicWebTheme: true,
-    msw: [searchFrameGrade]
-  },
-  render: () => (
-    <StoryFrame path="/search">
-      <SiteFrame>
-        <div className="site-panels">
-          <div className="site-tray">
-            <div className="site-panel grid grid-cols-1 gap-3">
-              <h1 className="screen-title">캐릭터 검색</h1>
-              <CharacterSearchBox size="large" />
-            </div>
-          </div>
-        </div>
-      </SiteFrame>
-    </StoryFrame>
   )
 }
 
