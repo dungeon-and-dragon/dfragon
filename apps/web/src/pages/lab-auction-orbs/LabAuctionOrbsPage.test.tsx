@@ -6,6 +6,7 @@ import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.f
 import { AccountSessionProvider } from '#entities/account'
 import {
   adventureHandlers,
+  publicAdventureHandlers,
   ownedCharactersUrl
 } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { server } from '#testing/test-support/msw-server'
@@ -35,11 +36,11 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function render(): Promise<void> {
+async function render(path = '/lab/auction-orbs'): Promise<void> {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <TestRouter path="/lab/auction-orbs">
+        <TestRouter path={path}>
           <AccountSessionProvider>
             <LabAuctionOrbsPage />
           </AccountSessionProvider>
@@ -71,12 +72,38 @@ async function waitFor(label: string) {
   await vi.waitFor(() => expect(container.textContent).toContain(label))
 }
 
+it('공개 검색 결과에서 공개 캐릭터만 비교하고 새로고침한다', async () => {
+  const refreshes: Request[] = []
+  server.events.on('request:start', ({ request }) => {
+    const url = new URL(request.url)
+    if (
+      url.pathname.endsWith('/characters/auction-orbs') &&
+      url.searchParams.get('refresh') === 'true'
+    ) {
+      refreshes.push(request.clone())
+    }
+  })
+  server.use(adventureHandlers.guest, ...publicAdventureHandlers)
+  await render('/lab/auction-orbs?adventureName=모험단1')
+  await waitFor('캐릭터1')
+  expect(container.querySelector('input[aria-label="모험단 이름"]')).not.toBeNull()
+  expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터5')
+  await choose('더러운 피를 흘리는 자')
+  await waitFor('캐릭터4')
+  expect(container.querySelector('tbody .text-score-buffer')?.textContent).toBe('1,386,993+1,250')
+  await choose('새로고침')
+  await vi.waitFor(() => expect(refreshes).toHaveLength(1))
+  expect(await refreshes[0].json()).toEqual(
+    storyRankedCharacters(4).map(({ serverId, characterId }) => ({ serverId, characterId }))
+  )
+})
+
 it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천하고 현재 값과 변화량을 표시한다', async () => {
   await render()
   await waitFor('디레지에')
   await waitFor('동일 이상 1')
   await waitFor('확인 필요 1')
-  expect(container.querySelector('input[aria-label="모험단"], [role="tablist"]')).toBeNull()
+  expect(container.querySelector('form[role="search"], [role="tablist"]')).toBeNull()
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
   const first = container.querySelector('tbody tr')
   expect(first?.textContent).toContain('136,647+11')
