@@ -9,7 +9,6 @@ import {
   Button,
   ChevronDownIcon,
   ChevronUpIcon,
-  ChipGroup,
   StatusChip,
   Switch,
   Tabs,
@@ -26,21 +25,10 @@ import {
   useProfessionCatalog,
   useProfessionPrices
 } from '#entities/profession'
-import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { PROFESSIONS } from './recipeNavigation'
 import { RecipeTable, type RecipeSelection } from './RecipeTable'
 import { useFavoriteRecipes } from './useFavoriteRecipes'
-
-const CATEGORIES = [
-  { value: 'all', label: '전체' },
-  { value: 'craft', label: '일반 제작' },
-  { value: 'conversion', label: '변환' }
-] as const
-const SORTS = [
-  { value: 'level', label: '레벨순' },
-  { value: 'profit', label: '순수익순' }
-] as const
 
 export function ProfessionsPage() {
   const query = useProfessionCatalog()
@@ -64,7 +52,6 @@ function Calculator({
   recipeKeys: string[]
 }) {
   const [profession, setProfession] = useState<ProfessionKind>('alchemist')
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]['value']>('all')
   const [search, setSearch] = useState('')
   const [levelOverrides, setLevelOverrides] = useState<Record<number, boolean>>({})
   const [selected, setSelected] = useState<RecipeSelection>()
@@ -72,7 +59,6 @@ function Calculator({
   const searchInput = useRef<HTMLInputElement>(null)
   const favoriteSection = useRef<HTMLElement>(null)
   const scrollTarget = useRef<string | undefined>(undefined)
-  const [sort, setSort] = useState<'level' | 'profit'>('level')
   const [useSpecialtyEquipment, setEquipment] = useState(false)
   const [useAbelloExchange, setExchange] = useState(false)
   const [edits, setEdits] = useState<Record<string, Partial<CraftOptions>>>({})
@@ -112,24 +98,9 @@ function Calculator({
   const favoriteRows = rows.filter(({ recipe }) => favorites.has(recipe.recipeKey))
   const professionRows = rows.filter(({ recipe }) => recipe.profession === profession)
   const query = search.trim()
-  const matches = professionRows.filter(
-    ({ recipe }) =>
-      (category === 'all' || recipe.category === category) && recipe.name.includes(query)
-  )
+  const matches = professionRows.filter(({ recipe }) => recipe.name.includes(query))
   const groups = Map.groupBy(matches, ({ recipe }) => recipe.requiredLevel)
   const levels = [...groups].sort(([a], [b]) => a - b)
-
-  if (sort === 'profit') {
-    for (const [, group] of levels) {
-      group.sort((a, b) => {
-        if (a.cost.profit === b.cost.profit) {
-          return 0
-        }
-
-        return (b.cost.profit ?? -Infinity) - (a.cost.profit ?? -Infinity)
-      })
-    }
-  }
 
   function changeSearch(event: ChangeEvent<HTMLInputElement>) {
     setSearch(event.target.value)
@@ -138,7 +109,6 @@ function Calculator({
 
   function showProfession(next: ProfessionKind, target?: ProfessionCatalogRecipe) {
     setProfession(next)
-    setCategory('all')
     setSearch('')
     setLevelOverrides(target ? { [target.requiredLevel]: true } : {})
     setSelected(target ? { key: target.recipeKey, group: target.requiredLevel } : undefined)
@@ -226,15 +196,6 @@ function Calculator({
               />
             </TextField>
           </div>
-          <SegmentedChips>
-            <ChipGroup
-              aria-label="카테고리"
-              items={CATEGORIES}
-              value={category}
-              onValueChange={setCategory}
-            />
-          </SegmentedChips>
-          <ChipGroup aria-label="정렬" items={SORTS} value={sort} onValueChange={setSort} />
           <div className="flex flex-wrap items-center gap-4 sm:ml-auto">
             <label className="flex items-center gap-2">
               <Switch checked={useSpecialtyEquipment} onCheckedChange={setEquipment} />
