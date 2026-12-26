@@ -33,7 +33,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: 'stylesheet', href: siteCss },
-      { rel: 'icon', type: 'image/png', sizes: '64x64', href: '/favicon.png' }
+      { rel: 'icon', sizes: '16x16 32x32 48x48', href: '/favicon.ico' },
+      { rel: 'icon', type: 'image/png', sizes: '64x64', href: '/favicon.png' },
+      { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/site.webmanifest' }
     ]
   }),
   ssr: true,
