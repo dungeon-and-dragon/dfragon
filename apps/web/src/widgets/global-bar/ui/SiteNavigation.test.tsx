@@ -191,8 +191,9 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
       (link) => !link.pathname.startsWith('/blog/')
     )
-    expect(links).toHaveLength(14)
-    expect(links.slice(-2).map((link) => [link.textContent, link.pathname])).toEqual([
+    expect(links).toHaveLength(15)
+    expect(links.slice(-3).map((link) => [link.textContent, link.pathname])).toEqual([
+      ['던전앤라이프', '/dungeon-life'],
       ['아카이브', '/archive'],
       ['블로그', '/blog']
     ])

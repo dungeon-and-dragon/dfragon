@@ -84,22 +84,21 @@ function localSkillTab(directory: string | undefined): Plugin {
   }
 }
 
-function localProfessions(directory: string | undefined): Plugin {
+function localJsonFile(name: string, url: string, filePath: string | undefined): Plugin {
   return {
-    name: 'local-professions',
+    name,
     // Nitro가 JSON 주소를 화면 요청으로 처리하기 전에 파일을 내준다.
     enforce: 'pre',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
-        if (request.url?.split('?')[0] !== '/professions/professions.v1.json') {
+        if (request.url?.split('?')[0] !== url) {
           next()
 
           return
         }
 
-        const body =
-          directory && (await readFile(join(directory, 'professions.v1.json')).catch(() => null))
+        const body = filePath ? await readFile(filePath).catch(() => null) : null
 
         if (!body) {
           response.statusCode = 404
@@ -165,9 +164,20 @@ export default defineConfig(({ command }) => {
       ? { ...RESPONSE_HEADER_RULES, ...DEV_API_PROXY_RULE }
       : { ...RESPONSE_HEADER_RULES, ...PAGE_CACHE_RULES }
 
+  const professionsDirectory = process.env.DFRAGON_PROFESSIONS_DIR
+
   return {
     plugins: [
-      localProfessions(process.env.DFRAGON_PROFESSIONS_DIR),
+      localJsonFile(
+        'local-professions',
+        '/professions/professions.v1.json',
+        professionsDirectory ? join(professionsDirectory, 'professions.v1.json') : undefined
+      ),
+      localJsonFile(
+        'local-dungeon-life-catalog',
+        '/closed/dungeon-life/catalog.v1.json',
+        process.env.DFRAGON_DUNGEON_LIFE_CATALOG
+      ),
       tailwindcss(),
       tanstackStart({
         srcDirectory: 'src',

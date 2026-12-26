@@ -19,6 +19,8 @@ import {
 } from '#features/capture-search'
 import { getRouter } from './router'
 import { CHARACTER_SERVER_NAMES, type CharacterCandidate, RANKING_JOBS } from '#entities/character'
+import { DUNGEON_LIFE_CATALOG_PATH } from '#pages/dungeon-life'
+import { dungeonLifeFixture } from '#pages/dungeon-life/api/catalog.fixture'
 import { WEB_SCREEN_WATCH_TEXTS } from '#pages/multisearch'
 import { API_BASE_URL as SITE_API_URL } from '#shared/api/dfragon-api'
 import {
@@ -750,6 +752,20 @@ it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', as
   })
   expect(document.title).toBe('스킬 퍼쿨 - DFragon')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+})
+
+it('던전앤라이프 주소를 직접 열면 작물 효율을 그리고 데스크톱과 모바일에서 던전앤라이프 메뉴가 선택된다', async () => {
+  server.use(http.get(DUNGEON_LIFE_CATALOG_PATH, () => HttpResponse.json(dungeonLifeFixture)))
+  window.history.replaceState(null, '', '/dungeon-life')
+
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await vi.waitFor(() =>
+    expect(container.querySelector('main table')?.textContent).toContain('별콩')
+  )
+  expect(document.title).toBe('던전앤라이프 - DFragon')
+  expect(currentMenu()).toBe('던전앤라이프')
+  expect(container.querySelector('.site-mobile-header')?.textContent).toContain('던전앤라이프')
 })
 
 it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸고, 사이트 메뉴에서 마법부여를 지금 항목으로 둔다', async () => {

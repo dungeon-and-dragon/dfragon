@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ArchiveRouteImport } from './routes/archive'
+import { Route as DungeonLifeRouteImport } from './routes/dungeon-life'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FindRouteImport } from './routes/find'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
@@ -63,6 +64,11 @@ const IndexRoute = IndexRouteImport.update({
 const ArchiveRoute = ArchiveRouteImport.update({
   id: '/archive',
   path: '/archive',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DungeonLifeRoute = DungeonLifeRouteImport.update({
+  id: '/dungeon-life',
+  path: '/dungeon-life',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FavoritesRoute = FavoritesRouteImport.update({
@@ -294,6 +300,7 @@ const CServerIdCharacterIdSkillRatesRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/archive': typeof ArchiveRoute
+  '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
@@ -341,6 +348,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/archive': typeof ArchiveRoute
+  '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
@@ -388,6 +396,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/archive': typeof ArchiveRoute
+  '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
@@ -437,6 +446,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/archive'
+    | '/dungeon-life'
     | '/favorites'
     | '/find'
     | '/multisearch'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/archive'
+    | '/dungeon-life'
     | '/favorites'
     | '/find'
     | '/multisearch'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/archive'
+    | '/dungeon-life'
     | '/favorites'
     | '/find'
     | '/multisearch'
@@ -578,6 +590,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ArchiveRoute: typeof ArchiveRoute
+  DungeonLifeRoute: typeof DungeonLifeRoute
   FavoritesRoute: typeof FavoritesRoute
   FindRoute: typeof FindRoute
   MultisearchRoute: typeof MultisearchRoute
@@ -633,6 +646,13 @@ declare module '@tanstack/react-router' {
       path: '/archive'
       fullPath: '/archive'
       preLoaderRoute: typeof ArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dungeon-life': {
+      id: '/dungeon-life'
+      path: '/dungeon-life'
+      fullPath: '/dungeon-life'
+      preLoaderRoute: typeof DungeonLifeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/favorites': {
@@ -973,6 +993,7 @@ const CServerIdCharacterIdRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ArchiveRoute: ArchiveRoute,
+  DungeonLifeRoute: DungeonLifeRoute,
   FavoritesRoute: FavoritesRoute,
   FindRoute: FindRoute,
   MultisearchRoute: MultisearchRoute,
