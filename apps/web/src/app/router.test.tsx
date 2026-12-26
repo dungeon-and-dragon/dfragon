@@ -796,17 +796,26 @@ it.each([
   expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
   expect(container.querySelector('main h1')).toBeNull()
   await searchName(' 모험단1 ')
-  await vi.waitFor(() =>
-    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
-  )
+  if (from === '/lab/auction-orbs') {
+    await waitForAuctionPreview()
+  } else {
+    await vi.waitFor(() =>
+      expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+    )
+  }
   expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBe('모험단1')
   const link = siteMenu().querySelector<HTMLAnchorElement>(`a[href="${to}"]`)!
   await act(async () => link.click())
   await waitForPath(to)
   await vi.waitFor(() => expect(requestedPaths('/public/adventures/31/characters')).toHaveLength(2))
-  await vi.waitFor(() =>
-    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
-  )
+  if (to === '/lab/auction-orbs') {
+    await waitForAuctionPreview()
+  } else {
+    await vi.waitFor(() =>
+      expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+    )
+  }
+  expect(requestedPaths('/characters/auction-orbs')).toEqual([])
   expect(window.location.search).toBe('')
   expect(mainSearchBox().querySelector('input')?.value).toBe('모험단1')
   expect(container.querySelector('main .site-panel-fill')).toBeNull()
@@ -882,6 +891,11 @@ it.each(labAdventures)(
     expect(requestedPaths('/public/adventures/92/characters')).toEqual([])
 
     await searchName(' 모험단1 ')
+    if (path === '/lab/auction-orbs') {
+      await waitForAuctionPreview()
+      expect(requestedPaths('/characters/auction-orbs')).toEqual([])
+      await selectAuctionOrb('diregie', '제6사도 디레지에 보주')
+    }
     await vi.waitFor(() =>
       expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
     )
@@ -911,11 +925,9 @@ it.each(['재검색', '브라우저 탭 복귀'])(
   async (action) => {
     server.use(...publicAdventureHandlers, ...auctionHandlers)
     await openAccountPath('/lab/auction-orbs?adventureName=모험단1')
-    await vi.waitFor(() =>
-      expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
-    )
+    await waitForAuctionPreview()
     await clickText('main button', '아포칼립스')
-    await clickText('main button', '신실한 소코르스 보주')
+    await selectAuctionOrb('antienbi', '신실한 소코르스 보주')
     await vi.waitFor(() =>
       expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터4')
     )
@@ -957,11 +969,12 @@ it.each(['재검색', '브라우저 탭 복귀'])(
       await act(async () => roster.resolve())
       await vi.waitFor(() => {
         expect(
-          container.querySelector('main article h2 button[aria-pressed="true"]')?.textContent
-        ).toBe('신실한 소코르스 보주')
+          container.querySelector('main [data-dungeon="antienbi"] button[aria-pressed="true"]')
+            ?.textContent
+        ).toContain('신실한 소코르스 보주')
         expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터4')
         expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
-          '4명 새로고침 실패'
+          '1명 새로고침 실패'
         )
       })
     } finally {
@@ -1013,6 +1026,10 @@ it.each(labAdventures)(
       ...auctionHandlers
     )
     await openAccountPath(path + '?adventureName=모험단2')
+    if (path === '/lab/auction-orbs') {
+      await waitForAuctionPreview()
+      await selectAuctionOrb('diregie', '제6사도 디레지에 보주')
+    }
     await vi.waitFor(() =>
       expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터8')
     )
@@ -1147,7 +1164,7 @@ it.each(
     { path, guest: false, action: '계정 전환' }
   ])
 )(
-  '$path에서 $action 후 이전 새로고침이 끝나기 전에 새 계정으로 새로고침할 수 있다',
+  '$path 화면에서 $action 후 이전 새로고침이 끝나기 전에 새 계정으로 새로고침할 수 있다',
   async ({ path, guest }) => {
     const epic = path === '/lab/epic-souls'
     const refreshUrl = epic ? EPIC_SOUL_RECOVERY_URL : compareUrl
@@ -1166,6 +1183,10 @@ it.each(
     }
 
     await openAccountPath(guest ? path + '?adventureName=모험단1' : path)
+    if (!epic) {
+      await waitForAuctionPreview()
+      await selectAuctionOrb('diregie', '제6사도 디레지에 보주')
+    }
     await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
     expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
     const pending = Promise.withResolvers<void>()
@@ -1232,6 +1253,8 @@ it.each([
 it('마부 현황은 탭에 돌아오면 바뀐 연동 목록을 재확인하고 해제된 모험단을 표시하지 않는다', async () => {
   server.use(adventureHandlers.member, adventureHandlers.multiple, ...auctionHandlers)
   await openAccountPath('/lab/auction-orbs')
+  await waitForAuctionPreview()
+  await selectAuctionOrb('diregie', '제6사도 디레지에 보주')
   await vi.waitFor(() =>
     expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
   )
@@ -1241,7 +1264,7 @@ it('마부 현황은 탭에 돌아오면 바뀐 연동 목록을 재확인하고
     expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터8')
   )
   expect(requestedPaths('/account/adventures/31/characters')).toHaveLength(1)
-  expect(container.querySelector('main [role="tablist"]')).toBeNull()
+  expect(container.querySelector('main [aria-label="모험단 선택"]')).toBeNull()
   expect(
     [...container.querySelectorAll('main tbody a')].map((link) => link.textContent)
   ).not.toContain('캐릭터1')
@@ -1843,6 +1866,24 @@ async function clickText(selector: string, text: string): Promise<void> {
     (element) => element.textContent === text
   )!
   await act(async () => target.click())
+}
+
+async function selectAuctionOrb(dungeon: string, name: string): Promise<void> {
+  const buttons = container.querySelectorAll<HTMLButtonElement>(
+    `main [data-dungeon="${dungeon}"] button`
+  )
+  const button = [...buttons].find((item) => item.textContent?.startsWith(name))
+  expect(button).toBeDefined()
+  await act(async () => button?.click())
+}
+
+async function waitForAuctionPreview(): Promise<void> {
+  await vi.waitFor(() =>
+    expect(container.querySelector('main .auction-orbs-summary')?.textContent).toContain(
+      '제6사도 디레지에 보주'
+    )
+  )
+  expect(container.querySelector('main table')).toBeNull()
 }
 
 it('모험단 화면의 장비 탭을 누르면 장비 주소로 가고, 세트와 서버를 바꾸면 주소에 남아 다시 열어도 같은 표를 보인다', async () => {

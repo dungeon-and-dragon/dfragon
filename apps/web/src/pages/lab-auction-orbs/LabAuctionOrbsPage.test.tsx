@@ -62,12 +62,19 @@ async function choose(label: string) {
   await act(async () => button.click())
 }
 
-function orbCard(name: string) {
-  const heading = [...container.querySelectorAll('article h2')].find(
-    (node) => node.textContent === name
-  )
+function orbButton(name: string, dungeon = 'diregie') {
+  const rows = container.querySelectorAll<HTMLButtonElement>(`[data-dungeon="${dungeon}"] button`)
 
-  return heading?.closest('article')
+  return [...rows].find((node) => node.textContent?.includes(name))
+}
+
+async function selectOrb(name = storyOrbs[0].name, dungeon = 'diregie') {
+  await vi.waitFor(() => expect(orbButton(name, dungeon)).toBeDefined())
+  await act(async () => orbButton(name, dungeon)?.click())
+}
+
+function summary() {
+  return container.querySelector('.auction-orbs-summary')
 }
 
 async function waitFor(label: string) {
@@ -88,20 +95,22 @@ it('공개 검색 결과에서 공개 캐릭터만 비교하고 새로고침한�
   server.use(adventureHandlers.guest, ...publicAdventureHandlers)
   localStorage.setItem('dfragon:lab:public-adventure-name', '모험단1')
   await render()
+  await selectOrb()
   await waitFor('캐릭터1')
   const input = container.querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')!
   expect(input.value).toBe('모험단1')
   expect(input.closest('.site-panel')?.querySelector('h1')).toBeNull()
   expect(container.querySelector('.site-panel-fill')).toBeNull()
   expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터5')
-  await choose('더러운 피를 흘리는 자')
+  await selectOrb('더러운 피를 흘리는 자')
   await waitFor('캐릭터4')
   expect(container.querySelector('tbody .text-score-buffer')?.textContent).toBe('1,386,993+1,250')
   await choose('새로고침')
   await vi.waitFor(() => expect(refreshes).toHaveLength(1))
-  expect(await refreshes[0].json()).toEqual(
-    storyRankedCharacters(4).map(({ serverId, characterId }) => ({ serverId, characterId }))
-  )
+  expect(refreshes[0].url).toBe(compareUrl + '?content=diregie&orbId=2&refresh=true')
+  expect(await refreshes[0].json()).toEqual([
+    { serverId: 'casillas', characterId: 'story-character-4' }
+  ])
 })
 
 it('공개 비교 결과 그룹은 응답 순서를 따르고 명성을 누르면 선택한 방향으로 정렬한다', async () => {
@@ -120,6 +129,7 @@ it('공개 비교 결과 그룹은 응답 순서를 따르고 명성을 누르�
   const names = () =>
     [...container.querySelectorAll('tbody tr a')].map((character) => character.textContent)
   await render('/lab/auction-orbs?adventureName=모험단1')
+  await selectOrb()
   await vi.waitFor(() => expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1']))
   expect(container.querySelector('thead [aria-sort]')).toBeNull()
 
@@ -129,12 +139,12 @@ it('공개 비교 결과 그룹은 응답 순서를 따르고 명성을 누르�
   expect(names()).toEqual(['캐릭터3', '캐릭터2', '캐릭터1'])
 })
 
-it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천하고 현재 값과 변화량을 표시한다', async () => {
+it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터와 현재 값, 변화량을 표시한다', async () => {
   await render()
-  await waitFor('디레지에')
-  await waitFor('동일 이상 1')
-  await waitFor('확인 필요 1')
-  expect(container.querySelector('form[role="search"], [role="tablist"]')).toBeNull()
+  await selectOrb()
+  await waitFor('상승 없음 1')
+  await waitFor('비교 불가 1')
+  expect(container.querySelector('form[role="search"]')).toBeNull()
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
   const first = container.querySelector('tbody tr')
   expect(first?.textContent).toContain('136,647+11')
@@ -148,11 +158,12 @@ it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천
   expect(second?.querySelector('[title]')?.getAttribute('title')).toContain('이전 시즌 융합석')
   expect(container.querySelector('tbody')?.textContent).toContain('미부여')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터5')
-  await choose('동일 이상 1')
+  await choose('상승 없음 1')
   expect(container.querySelector('tbody')?.textContent).toContain('-1,400')
-  await choose('확인 필요 1')
+  await choose('비교 불가 1')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터7')
-  await choose('더러운 피를 흘리는 자')
+  await selectOrb('더러운 피를 흘리는 자')
+  await waitFor('캐릭터4')
   const header = container.querySelector('thead')
   expect(header?.textContent).toContain('명성, 버프 점수')
   expect(header?.textContent).not.toContain('장비 점수')
@@ -164,46 +175,49 @@ it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터를 추천
 it('인증한 모험단끼리 전환하면 선택한 보주를 유지하고 새 모험단의 캐릭터만 표시한다', async () => {
   server.use(adventureHandlers.multiple)
   await render()
-  await waitFor('더러운 피를 흘리는 자')
-  await choose('더러운 피를 흘리는 자')
+  await selectOrb('더러운 피를 흘리는 자')
   await waitFor('캐릭터4')
-  expect([...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual([
-    '모험단1',
-    '모험단2'
-  ])
+  const rosterTabs = container.querySelectorAll('[aria-label="모험단 선택"] [role="tab"]')
+  expect([...rosterTabs].map((tab) => tab.textContent)).toEqual(['모험단1', '모험단2'])
   await choose('모험단2')
   await waitFor('캐릭터9')
   expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터4')
-  expect(container.querySelector('article h2 button[aria-pressed="true"]')?.textContent).toBe(
-    '더러운 피를 흘리는 자 보주'
-  )
+  expect(orbButton('더러운 피를 흘리는 자')?.getAttribute('aria-pressed')).toBe('true')
 })
 
-it('선택 여부에 관계없이 카드에 최저가와 마법부여를 표시하고 선택한 보주의 비교 결과를 보여 준다', async () => {
+it('첫 보주의 효과와 가격 하나를 먼저 보여 주고 선택하면 해당 보주의 상세와 비교를 표시한다', async () => {
   await render()
   await waitFor('1,930만 골드')
-  const first = orbCard('제6사도 디레지에 보주')
-  const earring = orbCard('붕괴한 광신, 마흐나발 보주')
-  const main = earring?.querySelector('.text-game-enchant')
-  expect(first?.querySelector('button')?.getAttribute('aria-pressed')).toBe('true')
-  expect(earring?.querySelector('button')?.getAttribute('aria-pressed')).toBe('false')
-  expect(first?.textContent).toContain('카드 최저가1,930만 골드')
-  expect(earring?.textContent).toContain('카드 최저가700만 골드')
-  expect(main?.textContent).toBe('모든 속성 강화 +25')
-  expect(main?.nextElementSibling?.textContent).toBe('올스탯 +100')
-  expect(main?.nextElementSibling?.classList.contains('text-fg-muted')).toBe(true)
+  expect(summary()?.textContent).toContain('제6사도 디레지에 보주')
+  expect(summary()?.textContent).toContain('모든 속성 강화 +35')
+  expect(summary()?.textContent).toContain('카드 최저가1,930만 골드')
+  expect(
+    container.querySelector('button[aria-pressed="true"], [aria-label="비교 결과"], table')
+  ).toBeNull()
+  expect(container.textContent).not.toContain('새로고침')
   expect([...container.querySelectorAll('h1')].map((node) => node.textContent)).toEqual([
     '마부 현황'
   ])
-  expect(container.textContent?.match(/카드 최저가/g)).toHaveLength(4)
+  const cardPriceLabel = /카드 최저가/g
+  expect(container.textContent?.match(cardPriceLabel)).toHaveLength(1)
 
-  await waitFor('캐릭터1')
-  await choose('더러운 피를 흘리는 자')
+  await selectOrb('붕괴한 광신, 마흐나발 보주')
+  expect(summary()?.textContent).toContain('카드 최저가700만 골드')
+  const main = summary()?.querySelector('.text-game-enchant')
+  expect(main?.textContent).toBe('모든 속성 강화 +25')
+  expect(main?.nextElementSibling?.textContent).toBe('올스탯 +100')
+  expect(main?.nextElementSibling?.classList.contains('text-fg-muted')).toBe(true)
+  expect(container.querySelector('.auction-orbs-toggle')?.getAttribute('aria-expanded')).toBe(
+    'false'
+  )
+  expect(container.querySelector('.auction-orbs-options')?.getAttribute('data-expanded')).toBe(
+    'false'
+  )
 
-  const buffer = orbCard('더러운 피를 흘리는 자 보주')
-  expect(buffer?.querySelector('button')?.getAttribute('aria-pressed')).toBe('true')
-  expect(buffer?.textContent).toContain('카드 최저가1,640만 골드')
-  expect(orbCard('제6사도 디레지에 보주')?.textContent).toContain('카드 최저가1,930만 골드')
+  await selectOrb('더러운 피를 흘리는 자')
+  await waitFor('캐릭터4')
+  expect(orbButton('더러운 피를 흘리는 자')?.getAttribute('aria-pressed')).toBe('true')
+  expect(summary()?.textContent).toContain('카드 최저가1,640만 골드')
   expect(container.querySelector('tbody')?.textContent).toContain('캐릭터4')
   expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터1')
 })
@@ -216,73 +230,149 @@ it('집계 가격이 없거나 이전 API가 가격을 생략하면 대시로 �
   server.use(http.get(catalogUrl, () => HttpResponse.json({ orbs })))
   await render()
   await waitFor('카드 최저가')
-  expect(orbCard('제6사도 디레지에 보주')?.textContent).toContain('카드 최저가—')
-  expect(orbCard('더러운 피를 흘리는 자 보주')?.textContent).toContain('카드 최저가—')
+  expect(summary()?.textContent).toContain('카드 최저가—')
+  await selectOrb('더러운 피를 흘리는 자')
+  expect(summary()?.textContent).toContain('카드 최저가—')
 })
 
 it('캐릭터 계산 실패를 변화 없음으로 처리하지 않는다', async () => {
   server.use(http.post(compareUrl, () => HttpResponse.error()))
   await render()
-  await waitFor('디레지에')
-  await waitFor('확인 필요 6')
-  expect(container.textContent).toContain('동일 이상 0')
+  await selectOrb()
+  await waitFor('비교 불가 6')
+  expect(container.textContent).toContain('상승 없음 0')
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    '비교 결과를 받지 못했습니다.'
+  )
   expect(container.querySelector('tbody')).toBeNull()
   server.use(...auctionHandlers)
   await choose('새로고침')
-  await waitFor('동일 이상 1')
+  await waitFor('상승 없음 1')
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
 })
 
-it('자동 조회, 던전 전환과 다시 열기에서는 저장된 비교를 읽고 보주 선택에는 재사용한다', async () => {
+it('던전 이동과 포커스는 비교를 시작하지 않고 직접 고른 보주만 역할에 맞춰 요청한다', async () => {
   const requests: Request[] = []
   server.events.on('request:start', ({ request }) => {
-    const url = new URL(request.url)
-    if (url.pathname.includes('/characters/') && url.pathname.endsWith('/auction-orbs')) {
+    if (request.url.startsWith(compareUrl)) {
       requests.push(request.clone())
     }
   })
   await render()
-  await waitFor('확인 필요 1')
-  await waitFor('제6사도 디레지에')
-  const diregieCards = [...container.querySelectorAll('button[aria-pressed]')].filter((button) =>
-    button.textContent?.includes('제6사도 디레지에')
-  )
-  expect(diregieCards).toHaveLength(1)
-  expect(container.querySelector('[aria-label="경매 종류"]')).toBeNull()
+  await waitFor('1,930만 골드')
+  expect(requests).toEqual([])
+  const diregieList = container.querySelector('[data-dungeon="diregie"]')
+  expect(diregieList?.querySelectorAll('button[aria-pressed]')).toHaveLength(4)
+
   await choose('아포칼립스')
-  expect(container.textContent).toContain('정직한 픽툼')
-  expect(container.textContent).toContain('종말의 칼날 로페즈')
-  expect(container.textContent).not.toContain('제6사도 디레지에')
+  expect(container.querySelector('nav button[aria-current="location"]')?.textContent).toBe(
+    '아포칼립스'
+  )
+  await act(async () => {
+    orbButton('종말의 칼날 로페즈', 'antienbi')?.focus()
+    container.querySelector('.auction-orbs-list')?.dispatchEvent(new Event('scroll'))
+  })
+  expect(requests).toEqual([])
+  expect(summary()?.textContent).toContain('제6사도 디레지에 보주')
+
+  await selectOrb('종말의 칼날 로페즈', 'antienbi')
   await waitFor('캐릭터1')
-  await choose('종말의 칼날 로페즈')
-  await waitFor('캐릭터1')
-  await choose('신실한 소코르스')
+  await selectOrb('신실한 소코르스', 'antienbi')
   await waitFor('캐릭터4')
   expect(requests.map((request) => request.url)).toEqual([
-    ...Array(2).fill(compareUrl + '?content=diregie'),
-    ...Array(2).fill(compareUrl + '?content=antienbi')
+    compareUrl + '?content=antienbi&orbId=8',
+    compareUrl + '?content=antienbi&orbId=9'
   ])
-  const batches = await Promise.all(requests.slice(2).map((request) => request.json()))
-  expect(batches.map((batch) => batch.length)).toEqual([6, 1])
-  expect(batches.flat()).toEqual(
-    storyRankedCharacters(7).map(({ serverId, characterId }) => ({ serverId, characterId }))
+  const roster = storyRankedCharacters(7)
+  expect(await requests[0].json()).toEqual(
+    roster
+      .filter(({ role }) => role === 'dealer')
+      .map(({ serverId, characterId }) => ({ serverId, characterId }))
   )
+  expect(await requests[1].json()).toEqual([
+    { serverId: 'casillas', characterId: 'story-character-4' }
+  ])
 
   await choose('미카엘라')
+  expect(summary()?.textContent).toContain('신실한 소코르스 보주')
+  expect(requests).toHaveLength(2)
+  await selectOrb(storyOrbs[0].name, 'michaela')
   await waitFor('캐릭터1')
+  expect(requests[2].url).toBe(compareUrl + '?content=michaela&orbId=1')
+  await selectOrb('종말의 칼날 로페즈', 'antienbi')
+  await waitFor('캐릭터1')
+  expect(requests).toHaveLength(3)
+
   await act(async () => root.render(null))
   await render()
-  await waitFor('캐릭터1')
-  await waitFor('확인 필요 1')
-  expect(requests.map((request) => request.url)).toEqual([
-    ...Array(2).fill(compareUrl + '?content=diregie'),
-    ...Array(2).fill(compareUrl + '?content=antienbi'),
-    compareUrl + '?content=michaela',
-    ...Array(2).fill(compareUrl + '?content=diregie')
-  ])
+  await waitFor('1,930만 골드')
+  expect(container.querySelector('table')).toBeNull()
+  expect(requests).toHaveLength(3)
 })
 
-it('30명을 다섯 번에 나눠 요청하고 응답 순서가 달라도 실패한 한 명만 확인 필요로 분류한다', async () => {
+it('먼저 선택한 보주의 조회가 늦어도 현재 선택한 보주의 결과에 섞이지 않는다', async () => {
+  const [character] = storyRankedCharacters(1)
+  const started = Promise.withResolvers<Request>()
+  const finish = Promise.withResolvers<void>()
+  const responded = Promise.withResolvers<void>()
+  server.use(
+    http.get(ownedCharactersUrl, () =>
+      HttpResponse.json({ adventureName: '모험단1', characters: [character] })
+    ),
+    http.post(compareUrl, async ({ request }) => {
+      const orbId = new URL(request.url).searchParams.get('orbId')
+      const orb = storyOrbs.find(({ id }) => String(id) === orbId)!
+      if (orb.id === 1) {
+        started.resolve(request)
+        await finish.promise
+        responded.resolve()
+      }
+
+      const fetchedAt = new Date().toISOString()
+
+      return HttpResponse.json({
+        comparisons: [
+          {
+            serverId: character.serverId,
+            characterId: character.characterId,
+            comparison: {
+              role: character.role,
+              fetchedAt,
+              results: [
+                {
+                  id: orb.id,
+                  effectId: orb.effect?.id,
+                  current: null,
+                  fame: { baseline: 10000, simulated: orb.id === 1 ? 10011 : 10033 },
+                  score: { baseline: 200, simulated: 200 }
+                }
+              ]
+            }
+          }
+        ]
+      })
+    })
+  )
+
+  try {
+    await render()
+    await selectOrb()
+    const firstRequest = await started.promise
+    await selectOrb('붕괴한 광신, 마흐나발 보주')
+    await waitFor('10,000+33')
+    expect(firstRequest.signal.aborted).toBe(true)
+    await act(async () => {
+      finish.resolve()
+      await responded.promise
+    })
+    expect(container.querySelector('tbody')?.textContent).toContain('10,000+33')
+    expect(container.querySelector('tbody')?.textContent).not.toContain('10,000+11')
+  } finally {
+    finish.resolve()
+  }
+})
+
+it('30명을 다섯 번에 나눠 요청하고 응답 순서가 달라도 실패한 한 명만 비교 불가로 분류한다', async () => {
   const characters = storyRankedCharacters(30).map((character) => ({
     ...character,
     role: 'dealer',
@@ -318,31 +408,42 @@ it('30명을 다섯 번에 나눠 요청하고 응답 순서가 달라도 실패
     })
   )
   await render()
-  await waitFor('디레지에')
-  await waitFor('30명 조회 중')
-  expect(sizes).toEqual([6])
-  first.resolve()
-  await waitFor('추천 29')
-  expect(sizes).toEqual([6, 6, 6, 6, 6])
-  await choose('확인 필요 1')
-  expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
-  expect(container.querySelector('tbody')?.textContent).toContain('캐릭터1')
+  await selectOrb()
+  try {
+    await waitFor('30명 조회 중')
+    await vi.waitFor(() => expect(sizes).toEqual([6]))
+    first.resolve()
+    await waitFor('상승 29')
+    expect(sizes).toEqual([6, 6, 6, 6, 6])
+    await choose('비교 불가 1')
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(container.querySelector('tbody')?.textContent).toContain('캐릭터1')
+  } finally {
+    first.resolve()
+  }
 })
 
-it('새로고침은 순서대로 요청하고 실패한 캐릭터의 이전 결과를 유지한다', async () => {
+it('새로고침에 실패한 행은 유지하고 같은 던전의 다른 보주도 성공한 캐릭터만 다시 읽는다', async () => {
   const characters = storyRankedCharacters(7)
   const missed = characters[6].characterId
   const failed = characters[1].characterId
   const refreshed = new Set<string>()
   const firstRefresh = Promise.withResolvers<void>()
+  const otherComparison = Promise.withResolvers<void>()
   const requests: { url: string; size: number }[] = []
   server.use(
     http.post(compareUrl, async ({ request }) => {
       const identities = (await request.json()) as { serverId: string; characterId: string }[]
-      const refresh = new URL(request.url).searchParams.get('refresh') === 'true'
+      const query = new URL(request.url).searchParams
+      const refresh = query.get('refresh') === 'true'
+      const orb = storyOrbs.find(({ id }) => String(id) === query.get('orbId'))!
       requests.push({ url: request.url, size: identities.length })
       if (refresh) {
         await firstRefresh.promise
+      }
+
+      if (orb.id === 3 && refreshed.size > 0) {
+        await otherComparison.promise
       }
 
       const comparisons = identities.map((identity) => {
@@ -366,8 +467,8 @@ it('새로고침은 순서대로 요청하고 실패한 캐릭터의 이전 결�
             fetchedAt: new Date().toISOString(),
             results: [
               {
-                id: storyOrbs[0].id,
-                effectId: storyOrbs[0].effect?.id,
+                id: orb.id,
+                effectId: orb.effect?.id,
                 current: null,
                 fame: { baseline: 10000, simulated: refreshed.has(characterId) ? 10099 : 10011 },
                 score: { baseline: 200, simulated: 200 }
@@ -381,37 +482,76 @@ it('새로고침은 순서대로 요청하고 실패한 캐릭터의 이전 결�
     })
   )
   await render()
-  await waitFor('디레지에')
-  await waitFor('확인 필요 1')
-  await choose('미카엘라')
-  await waitFor('확인 필요 1')
-  await choose('디레지에')
-  await waitFor('추천 5')
-  expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
+  try {
+    await selectOrb('붕괴한 광신, 마흐나발 보주')
+    await waitFor('상승 5')
+    await selectOrb()
+    await waitFor('상승 5')
+    expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
 
-  await choose('새로고침')
-  await waitFor('새로고침 중')
-  await vi.waitFor(() => expect(requests).toHaveLength(4))
-  expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
-  await choose('새로고침 중')
-  expect(requests).toHaveLength(4)
-  firstRefresh.resolve()
-  await waitFor('1명 새로고침 실패')
-  expect(container.querySelector('tbody')?.textContent).toContain('10,000+99')
-  expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
-  expect(container.textContent).toContain('추천 6')
-  expect(requests).toEqual([
-    { url: compareUrl + '?content=diregie', size: 6 },
-    { url: compareUrl + '?content=diregie', size: 1 },
-    { url: compareUrl + '?content=michaela', size: 6 },
-    { url: compareUrl + '?content=diregie&refresh=true', size: 6 },
-    { url: compareUrl + '?content=diregie&refresh=true', size: 1 }
-  ])
+    await choose('새로고침')
+    await waitFor('새로고침 중')
+    await vi.waitFor(() => expect(requests).toHaveLength(3))
+    expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
+    await choose('새로고침 중')
+    expect(requests).toHaveLength(3)
+    firstRefresh.resolve()
+    await waitFor('1명 새로고침 실패')
+    expect(container.querySelector('tbody')?.textContent).toContain('10,000+99')
+    expect(container.querySelector('tbody')?.textContent).toContain('10,000+11')
+    expect(container.textContent).toContain('상승 6')
+    expect(requests).toEqual([
+      { url: compareUrl + '?content=diregie&orbId=3', size: 6 },
+      { url: compareUrl + '?content=diregie&orbId=1', size: 6 },
+      { url: compareUrl + '?content=diregie&orbId=1&refresh=true', size: 6 }
+    ])
 
-  await choose('미카엘라')
-  await waitFor('추천 6')
-  expect(container.querySelector('tbody')?.textContent).toContain('10,000+99')
-  expect(requests.slice(5)).toEqual([{ url: compareUrl + '?content=michaela', size: 5 }])
+    await selectOrb('붕괴한 광신, 마흐나발 보주')
+    await waitFor('5명 조회 중')
+    expect([...container.querySelectorAll('tbody a')].map((node) => node.textContent)).toEqual([
+      '캐릭터2'
+    ])
+    otherComparison.resolve()
+    await waitFor('상승 6')
+    expect(container.querySelector('tbody')?.textContent).toContain('10,000+99')
+    expect(requests.slice(3)).toEqual([{ url: compareUrl + '?content=diregie&orbId=3', size: 5 }])
+  } finally {
+    firstRefresh.resolve()
+    otherComparison.resolve()
+  }
+})
+
+it('다른 보주를 보고 돌아와도 앞서 실행한 새로고침 실패를 선택한 보주에 표시한다', async () => {
+  const refresh = Promise.withResolvers<void>()
+  const complete = Promise.withResolvers<void>()
+  await render()
+  await selectOrb('붕괴한 광신, 마흐나발 보주')
+  await waitFor('상승 없음 6')
+  await selectOrb()
+  await waitFor('상승 4')
+  server.use(
+    http.post(compareUrl, async () => {
+      refresh.resolve()
+      await complete.promise
+
+      return HttpResponse.error()
+    })
+  )
+
+  try {
+    await choose('새로고침')
+    await refresh.promise
+    await selectOrb('붕괴한 광신, 마흐나발 보주')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    await selectOrb()
+    await waitFor('새로고침 중')
+    complete.resolve()
+    await waitFor('6명 새로고침 실패')
+    await selectOrb('붕괴한 광신, 마흐나발 보주')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+  } finally {
+    complete.resolve()
+  }
 })
 
 it('새로고침 도중 모험단을 바꾸면 새 모험단의 비교만 표시한다', async () => {
@@ -462,7 +602,7 @@ it('새로고침 도중 모험단을 바꾸면 새 모험단의 비교만 표시
     })
   )
   await render()
-  await waitFor('디레지에')
+  await selectOrb()
   await waitFor('캐릭터1')
   await choose('새로고침')
   await waitFor('새로고침 중')
@@ -480,7 +620,7 @@ it('새로고침 도중 모험단을 바꾸면 새 모험단의 비교만 표시
   expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 
-it('선택한 던전의 보주에 카드 정보가 없으면 캐릭터 계산을 요청하지 않는다', async () => {
+it('선택한 보주에 카드 정보가 없으면 캐릭터 계산을 요청하지 않는다', async () => {
   const compare = vi.fn(() => HttpResponse.error())
   const orbs = storyOrbs
     .filter((orb) => orb.name === '정직한 픽툼 보주')
@@ -491,7 +631,9 @@ it('선택한 던전의 보주에 카드 정보가 없으면 캐릭터 계산을
   )
   await render()
   await waitFor('카드 정보 미확인')
-  await waitFor('확인 필요 6')
+  expect(container.querySelector('[aria-label="비교 결과"]')).toBeNull()
+  await selectOrb('정직한 픽툼 보주', 'antienbi')
+  await waitFor('비교 불가 6')
   expect(compare).not.toHaveBeenCalled()
 })
 
@@ -549,7 +691,7 @@ it.each([
   }
 )
 
-it('교체 후에만 근사값이 있으면 증감에만 근사 표시를 붙이고 확인 필요로 분류한다', async () => {
+it('교체 후에만 근사값이 있으면 증감에만 근사 표시를 붙이고 비교 불가로 분류한다', async () => {
   const character = { ...storyRankedCharacters(1)[0], adventureName: '모험단1' }
   const comparison = {
     role: 'dealer',
@@ -575,9 +717,9 @@ it('교체 후에만 근사값이 있으면 증감에만 근사 표시를 붙이
     http.post(compareUrl, () => HttpResponse.json({ comparisons: [{ ...character, comparison }] }))
   )
   await render()
-  await waitFor('디레지에')
-  await waitFor('확인 필요 1')
-  await choose('확인 필요 1')
+  await selectOrb()
+  await waitFor('비교 불가 1')
+  await choose('비교 불가 1')
   const score = container.querySelector('tbody .text-score-dealer')
   expect(score?.textContent).toBe('1,000+500')
   expect(score?.querySelector('.border-dotted')?.textContent).toBe('+500')
@@ -610,12 +752,67 @@ it('모험단에 역할이 없어도 비교 응답이 버퍼면 현재 마법부
     )
   )
   await render()
-  await waitFor('더러운 피를 흘리는 자')
-  await choose('더러운 피를 흘리는 자')
+  await selectOrb('더러운 피를 흘리는 자')
   await waitFor('캐릭터4')
   const main = container.querySelector('tbody .text-game-enchant')
   expect(main?.textContent).toBe('올스탯 +110')
   expect(main?.nextElementSibling?.textContent).toBe('캐스트속도 +7%')
   expect(main?.nextElementSibling?.classList.contains('text-fg-muted')).toBe(true)
   expect(container.querySelector('thead')?.textContent).not.toContain('갱신')
+})
+
+it('새로고침은 모험단 목록이나 저장된 결과에서 역할을 확인한 캐릭터만 요청한다', async () => {
+  const roster = storyRankedCharacters(4).map((character, index) => {
+    const role = index < 2 ? null : character.role
+
+    return { ...character, role }
+  })
+
+  const requests: string[][] = []
+  server.use(
+    http.get(ownedCharactersUrl, () =>
+      HttpResponse.json({ adventureName: '모험단1', characters: roster })
+    ),
+    http.post(compareUrl, async ({ request }) => {
+      const refresh = new URL(request.url).searchParams.get('refresh') === 'true'
+      const identities = (await request.json()) as { serverId: string; characterId: string }[]
+      requests.push(identities.map(({ characterId }) => characterId))
+      const comparisons = identities.map((identity) => {
+        if (!refresh && identity.characterId !== roster[1].characterId) {
+          return { ...identity, comparison: null }
+        }
+
+        const fetchedAt = new Date().toISOString()
+
+        return {
+          ...identity,
+          comparison: {
+            role: 'buffer',
+            fetchedAt,
+            results: [
+              {
+                id: 2,
+                effectId: 'buffer',
+                current: null,
+                fame: { baseline: 10000, simulated: 10011 },
+                score: { baseline: 200, simulated: 200 }
+              }
+            ]
+          }
+        }
+      })
+
+      return HttpResponse.json({ comparisons })
+    })
+  )
+
+  await render()
+  await selectOrb('더러운 피를 흘리는 자')
+  await waitFor('비교 불가 2')
+  await choose('새로고침')
+  await waitFor('상승 2')
+  expect(requests).toEqual([
+    ['story-character-1', 'story-character-2', 'story-character-4'],
+    ['story-character-2', 'story-character-4']
+  ])
 })
