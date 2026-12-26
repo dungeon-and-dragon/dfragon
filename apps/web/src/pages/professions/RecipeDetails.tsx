@@ -194,12 +194,12 @@ function Materials({ parts, ...controls }: MaterialControls & { parts: MaterialC
 }
 
 function Material({ part, ...controls }: MaterialControls & { part: MaterialCost }) {
-  const { item, quantity, method, purchase, cost, children, craftCount, canCraft } = part
+  const { item, quantity, method, purchase, cost, children, canCraft } = part
   const { options, update, navigation } = controls
   const { craftOverridesByItemKey, ownedByItemKey } = options
   const target = materialRecipe(navigation, item.key)
   const override = craftOverridesByItemKey?.[item.key] ?? 'buy'
-  const source = method === 'craft' ? '직작 ' + craftCount + '회' : SOURCES[purchase.source]
+  const source = method === 'buy' ? SOURCES[purchase.source] : null
 
   function openMaterial() {
     if (target) {

@@ -516,7 +516,7 @@ it('중간재는 구매로 시작하고 직작을 고르면 하위 재료와 직
   expect(metric('총 제작 원가')).toBe('455골드')
 
   await click('직작')
-  expect(materialSource('달빛 가루')).toBe('직작 3회')
+  expect(materialSource('달빛 가루')).toBeUndefined()
   expect(material?.querySelector('li')?.textContent).toContain('달빛 꽃잎')
   expect(metric('총 제작 원가')).toBe('305골드')
 
