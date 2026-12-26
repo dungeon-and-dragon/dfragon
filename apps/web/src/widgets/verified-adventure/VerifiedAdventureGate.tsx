@@ -1,6 +1,6 @@
 import { SearchIcon, Tabs } from '@dfragon/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { z } from 'zod'
 import {
@@ -15,6 +15,12 @@ import { type AdventureCharacter, adventureCharactersSchema } from '#entities/ad
 import { AccountGate } from '#features/discord-login'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { PublicAdventureSearch } from './PublicAdventureSearch'
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    unlinkedTab?: { accountId: string; searchName: string | null | undefined }
+  }
+}
 
 const SEARCH_TAB = 'search'
 const UNLINKED_TAB = 'unlinked'
@@ -84,6 +90,10 @@ function withoutAdventureName(search: Record<string, unknown>) {
   return { ...search, adventureName: undefined }
 }
 
+function openEmptySearch(search: Record<string, unknown>) {
+  return { ...search, view: SEARCH_TAB, adventureName: undefined }
+}
+
 function VerificationRequired({ adventureId }: { adventureId?: string }): React.JSX.Element {
   return (
     <section className="site-panel-fill flex flex-col items-center justify-center gap-3 px-4 py-2">
@@ -114,6 +124,13 @@ function AdventureSelection({
 }) {
   const { handleError } = useAccountSession()
   const navigate = useNavigate()
+  const savedTab = useRouterState({ select: ({ location }) => location.state.unlinkedTab })
+  const unlinkedTab = savedTab?.accountId === accountId ? savedTab : undefined
+  const shouldOpenSearch = useRouterState({
+    select: ({ status, location }) =>
+      status === 'idle' && !('view' in location.search && location.search.view === SEARCH_TAB)
+  })
+
   const [selectedTab, setSelectedTab] = useState<string>()
   const [lastSearchName, setLastSearchName] = useState<string | null>()
   const cache = useQueryClient()
@@ -181,9 +198,13 @@ function AdventureSelection({
     setSelectedTab(undefined)
   }
 
+  if (list.isSuccess && !active && !searchOpen && !unlinkedTab && shouldOpenSearch) {
+    return <Navigate to="." search={openEmptySearch} replace resetScroll={false} />
+  }
+
   function changeTab(tab: string): void {
     if (tab === SEARCH_TAB) {
-      const adventureName = lastSearchName ?? undefined
+      const adventureName = (unlinkedTab ? unlinkedTab.searchName : lastSearchName) ?? undefined
 
       navigate({
         to: '.',
@@ -204,6 +225,7 @@ function AdventureSelection({
       navigate({
         to: '.',
         search: (previous) => ({ ...previous, view: undefined, adventureName: undefined }),
+        state: tab === UNLINKED_TAB ? { unlinkedTab: { accountId, searchName } } : {},
         resetScroll: false
       })
     }
