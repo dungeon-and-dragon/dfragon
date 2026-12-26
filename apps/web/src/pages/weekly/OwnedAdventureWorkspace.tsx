@@ -10,7 +10,7 @@ import {
   type TableSort
 } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { type OwnedAdventure, accountErrorMessage } from '#entities/account'
 import {
   DEFAULT_ROSTER_PREFERENCES,
@@ -256,6 +256,15 @@ function ManagementView({
   )
 }
 
+function hasRosterChanges(preferences: ReturnType<typeof useRosterPreferences>): boolean {
+  return (
+    !preferences.pinned ||
+    preferences.columns !== undefined ||
+    preferences.pageSize !== DEFAULT_ROSTER_PREFERENCES.pageSize ||
+    preferences.groupPageSize !== DEFAULT_GROUP_PAGE_SIZE
+  )
+}
+
 function AllAdventuresView({
   accountId,
   groups,
@@ -275,10 +284,17 @@ function AllAdventuresView({
 }): React.JSX.Element {
   const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
   const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
-  const { pageSize, groupPageSize } = useRosterPreferences()
+  const preferences = useRosterPreferences()
+  const { pageSize, groupPageSize } = preferences
   const [combinedPageIndex, setCombinedPageIndex] = useState(0)
   const [groupPage, setGroupPage] = useState(1)
   const [resetVersion, setResetVersion] = useState(0)
+  const [changedGroupCount, setChangedGroupCount] = useState(0)
+  const registerChangedGroup = useCallback(() => {
+    setChangedGroupCount((count) => count + 1)
+
+    return () => setChangedGroupCount((count) => count - 1)
+  }, [])
   const allRows = orderedRosterRows(groups)
   const columnsByAdventure = new Map<string, readonly RosterColumn[]>(
     groups.map((group) => [group.adventure.adventureId, rosterColumns([group])])
@@ -292,7 +308,6 @@ function AllAdventuresView({
     return count + matched
   }, 0)
   const hasSorting = view === 'combined' && combinedSorting.length > 0
-  const showFilterBar = allRows.length > 0 || hasActiveRosterFilters(filter)
   const groupPageCount = Math.ceil(groups.length / groupPageSize)
   const safeGroupPage = groupPageCount > 0 ? Math.min(Math.max(1, groupPage), groupPageCount) : 1
   if (groupPageCount > 0 && groupPage > groupPageCount) {
@@ -305,9 +320,11 @@ function AllAdventuresView({
   }
   const safeCombinedPageIndex = Math.min(combinedPageIndex, combinedMaxIndex)
   const canReset =
-    pageSize !== DEFAULT_ROSTER_PREFERENCES.pageSize ||
-    groupPageSize !== DEFAULT_GROUP_PAGE_SIZE ||
-    (view === 'grouped' ? safeGroupPage !== 1 : safeCombinedPageIndex !== 0)
+    hasRosterChanges(preferences) ||
+    (view === 'grouped'
+      ? safeGroupPage !== 1 || changedGroupCount > 0
+      : safeCombinedPageIndex !== 0)
+  const showFilterBar = allRows.length > 0 || hasActiveRosterFilters(filter) || canReset
   const visibleGroups = groups.slice(
     (safeGroupPage - 1) * groupPageSize,
     safeGroupPage * groupPageSize
@@ -411,6 +428,7 @@ function AllAdventuresView({
             rosterKey={`${accountId}:${group.adventure.adventureId}:${resetVersion}`}
             group={group}
             defaultOpen={index === 0}
+            registerChangedGroup={registerChangedGroup}
             filter={filter}
             onToggle={onToggle}
             onNavigate={onNavigate}
@@ -454,6 +472,7 @@ function AllAdventuresView({
 }
 
 type RosterActions = {
+  registerChangedGroup?: () => () => void
   onToggle: (row: AdventureRosterRow) => void
   disabled: boolean
 }
@@ -462,6 +481,7 @@ function Roster({
   groupList,
   columnsByAdventure,
   onToggle,
+  registerChangedGroup,
   showAdventure,
   disabled,
   filter,
@@ -479,7 +499,8 @@ function Roster({
   pageIndex?: number
   onPageIndexChange?: (next: number) => void
 }): React.JSX.Element | null {
-  const { pageSize, groupPageSize } = useRosterPreferences()
+  const preferences = useRosterPreferences()
+  const { pageSize } = preferences
   const rows = orderedRosterRows(groupList)
   if (rows.length === 0) {
     return null
@@ -504,7 +525,8 @@ function Roster({
       sorting={sorting}
       onSortingChange={onSortingChange}
       onResetPreferences={resetRosterPreferences}
-      canResetPreferences={groupPageSize !== DEFAULT_GROUP_PAGE_SIZE}
+      canResetPreferences={hasRosterChanges(preferences)}
+      registerChangedGroup={registerChangedGroup}
       pageSize={pageSize}
       pagination={pageIndex !== undefined ? { pageIndex, pageSize } : undefined}
       onPaginationChange={handlePaginationChange}

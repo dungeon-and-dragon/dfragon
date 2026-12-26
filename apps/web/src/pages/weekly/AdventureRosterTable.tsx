@@ -14,7 +14,7 @@ import {
   TableScroll,
   useDataTable
 } from '@dfragon/ui'
-import { type CSSProperties, type DragEvent, useState } from 'react'
+import { type CSSProperties, type DragEvent, useEffect, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import { DEFAULT_ROSTER_PREFERENCES, updateRosterPreferences } from '#shared/ui/table-preferences'
 import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnSettings'
@@ -75,6 +75,7 @@ export function AdventureRosterTable({
   filter,
   sorting,
   onSortingChange,
+  registerChangedGroup,
   onResetPreferences,
   canResetPreferences = false,
   pageSize,
@@ -90,6 +91,7 @@ export function AdventureRosterTable({
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
+  registerChangedGroup?: () => () => void
   onResetPreferences?: () => void
   canResetPreferences?: boolean
   pageSize?: number
@@ -307,6 +309,15 @@ export function AdventureRosterTable({
     ]
   })
 
+  const hasLocalChanges = table.sorting.length > 0 || table.pagination.pageIndex !== 0
+  useEffect(() => {
+    if (!hasLocalChanges) {
+      return undefined
+    }
+
+    return registerChangedGroup?.()
+  }, [hasLocalChanges, registerChangedGroup])
+
   const tableStyle = { '--roster-min-width': `${table.totalWidth}px` } as CSSProperties
 
   function handleClearSorting(): void {
@@ -341,12 +352,9 @@ export function AdventureRosterTable({
         <div className="shrink-0 @max-[480px]/roster:[&_.btn]:px-1">
           <TableColumnSettings
             items={layout.items}
-            hasChanges={layout.hasChanges}
-            resetLabelClassName="@max-[480px]/roster:sr-only"
             onToggleVisibility={layout.toggleVisibility}
             onTogglePin={layout.togglePin}
             onMoveColumn={layout.moveColumn}
-            onReset={layout.reset}
           />
         </div>
       </div>
@@ -358,11 +366,7 @@ export function AdventureRosterTable({
           totalCount={table.totalRowCount}
           filteredCount={table.filteredRowCount}
           hasSorting={table.sorting.length > 0}
-          canReset={
-            canResetPreferences ||
-            table.pagination.pageIndex !== 0 ||
-            table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
-          }
+          canReset={canResetPreferences || table.pagination.pageIndex !== 0}
           onClearSorting={handleClearSorting}
           onReset={handleReset}
         />

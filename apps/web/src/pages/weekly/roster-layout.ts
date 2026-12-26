@@ -217,19 +217,12 @@ export function useRosterLayout(
     save({ columnSizing: sizes })
   }
 
-  function reset(): void {
-    updateRosterPreferences({ columns: undefined, pinned: true })
-  }
-
-  const hasChanges = saved !== EMPTY || !pinned
-
   return {
     items,
     sizeOf,
     showInline,
     compact,
     pinned,
-    hasChanges,
     columnOrder,
     columnSizing,
     columnVisibility,
@@ -237,7 +230,6 @@ export function useRosterLayout(
     toggleVisibility,
     moveColumn,
     togglePin,
-    resize,
-    reset
+    resize
   }
 }

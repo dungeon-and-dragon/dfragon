@@ -201,20 +201,18 @@ export function TableColumnSettings({
   items,
   hasChanges,
   disabled = false,
-  resetLabelClassName,
   onToggleVisibility,
   onTogglePin,
   onMoveColumn,
   onReset
 }: {
   items: readonly SettingItem[]
-  hasChanges: boolean
+  hasChanges?: boolean
   disabled?: boolean
-  resetLabelClassName?: string
   onTogglePin?: (id: string) => void
   onToggleVisibility: (id: string, visible: boolean) => void
   onMoveColumn: (fromId: string, toId: string) => void
-  onReset: () => void
+  onReset?: () => void
 }): React.JSX.Element {
   const fixedItems = items.filter((item) => !item.canHide && !item.canReorder)
   const configurableItems = items.filter((item) => item.canHide || item.canReorder)
@@ -230,10 +228,9 @@ export function TableColumnSettings({
 
   return (
     <div className="flex items-center gap-2">
-      {hasChanges && (
+      {hasChanges && onReset !== undefined && (
         <Button size="sm" variant="ghost" disabled={disabled} onClick={onReset}>
-          <RefreshIcon className="size-icon-sm" />{' '}
-          <span className={resetLabelClassName}>초기화</span>
+          <RefreshIcon className="size-icon-sm" /> 초기화
         </Button>
       )}
       <Popover.Root>
