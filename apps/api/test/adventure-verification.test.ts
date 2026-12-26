@@ -229,24 +229,24 @@ test('별도 소유자 확인이 필요한 요청은 대상과 기준 캐릭터�
   assert.deepEqual(calls.slice(2), ['응답', '응답'])
 })
 
-test('처음에 비어 있던 부위까지 그대로 두고 지정 장비만 해제해야 인증한다', () => {
+test('발급 때 착용한 지정 부위가 비면 다른 부위의 교체, 추가, 해제와 관계없이 인증한다', () => {
   const snapshot = { RING: 'ring', JACKET: 'jacket' }
   const remaining = new Map([['JACKET', 'jacket']])
   assert.ok(matchesEquipmentRemoval(remaining, 'RING', snapshot))
   const marked = { ...snapshot, ownerCheck: 'on-confirm' }
   assert.ok(matchesEquipmentRemoval(remaining, 'RING', marked))
-  assert.ok(!matchesEquipmentRemoval(new Map(), 'RING', marked))
+  assert.ok(matchesEquipmentRemoval(new Map(), 'RING', marked))
   assert.ok(!matchesEquipmentRemoval(remaining, 'RING', { ...marked, ownerCheck: 'unknown' }))
   assert.ok(!matchesEquipmentRemoval(remaining, 'RING', { ...marked, TITLE: 'extra' }))
   assert.ok(matchesEquipmentRemoval(new Map(), 'RING', { RING: 'ring' }))
-  assert.ok(!matchesEquipmentRemoval(new Map(), 'RING', snapshot))
+  assert.ok(matchesEquipmentRemoval(new Map(), 'RING', snapshot))
   const unchanged = new Map(Object.entries(snapshot))
   assert.ok(!matchesEquipmentRemoval(unchanged, 'RING', snapshot))
-  assert.ok(!matchesEquipmentRemoval(new Map([['RING', 'ring']]), 'RING', snapshot))
-  assert.ok(!matchesEquipmentRemoval(new Map([['JACKET', 'changed']]), 'RING', snapshot))
-  assert.ok(!matchesEquipmentRemoval(new Map([['PANTS', 'jacket']]), 'RING', snapshot))
+  assert.ok(!matchesEquipmentRemoval(new Map([['RING', 'different']]), 'RING', snapshot))
+  assert.ok(matchesEquipmentRemoval(new Map([['JACKET', 'changed']]), 'RING', snapshot))
+  assert.ok(matchesEquipmentRemoval(new Map([['PANTS', 'jacket']]), 'RING', snapshot))
   const added = new Map(remaining).set('PANTS', 'pants')
-  assert.ok(!matchesEquipmentRemoval(added, 'RING', snapshot))
+  assert.ok(matchesEquipmentRemoval(added, 'RING', snapshot))
   assert.ok(!matchesEquipmentRemoval(remaining, 'WEAPON', snapshot))
   assert.ok(!matchesEquipmentRemoval(new Map(), 'RING', { RING: null }))
   assert.ok(!matchesEquipmentRemoval(new Map(), 'RING', { RING: 'ring', TITLE: 'extra' }))
@@ -761,9 +761,7 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
 
   timestamp += 1
   await saveEpicSoulEquipment(client, selected, { equipment: [fullEquipment[0]] }, now())
-  target.equipment = fullEquipment.filter(
-    ({ slotId }) => slotId !== challenge.slotId && slotId !== 'EARRING'
-  )
+  target.equipment = fullEquipment.filter(({ slotId }) => slotId !== 'EARRING')
   const mismatch = await confirm(first, challenge.id)
   assert.deepEqual(externalCalls, [selected.characterId])
   assert.equal(mismatch.status, 409)
@@ -773,7 +771,7 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
   assert.deepEqual(mismatchBody, {
     error: {
       code: 'VERIFICATION_EQUIPMENT_MISMATCH',
-      message: '지정한 장비 부위만 해제했는지 확인해 주세요.'
+      message: '지정한 장비 부위를 해제했는지 확인해 주세요.'
     },
     challenge: {
       ...challenge,
@@ -787,12 +785,6 @@ test('인증 요청은 장비 확인 뒤에만 기존 소유권을 이전하고 
   target.equipment = fullEquipment
     .filter(({ slotId }) => slotId !== challenge.slotId)
     .map((item) => (item.slotId === 'EARRING' ? { ...item, itemId: 'fixture-swapped' } : item))
-  const swappedEquipment = await confirm(first, challenge.id)
-  assert.equal(await failureCode(swappedEquipment, 409), 'VERIFICATION_EQUIPMENT_MISMATCH')
-  assert.equal(await client.adventureOwner.count({ where: { adventureId: group.id } }), 0)
-
-  timestamp += 10_000
-  target.equipment = fullEquipment.filter(({ slotId }) => slotId !== challenge.slotId)
   target.adventureName = '다른모험단'
   const changedAdventure = await confirm(first, challenge.id)
   assert.equal(await failureCode(changedAdventure, 409), 'VERIFICATION_IDENTITY_CHANGED')

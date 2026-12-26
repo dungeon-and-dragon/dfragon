@@ -76,7 +76,7 @@ export function createVerificationSnapshot(
   return slots
 }
 
-function readSnapshot(slotId: string, storedSnapshot: unknown) {
+export function verificationItemId(slotId: string, storedSnapshot: unknown) {
   const slot = slotSchema.safeParse(slotId)
   const snapshot = snapshotSchema.safeParse(storedSnapshot)
 
@@ -84,29 +84,15 @@ function readSnapshot(slotId: string, storedSnapshot: unknown) {
     return null
   }
 
-  const { ownerCheck, ...equipment } = snapshot.data
+  const { ownerCheck } = snapshot.data
 
   if (ownerCheck !== undefined && ownerCheck !== OWNER_CHECK_ON_CONFIRM) {
     return null
   }
 
-  const itemId = equipment[slot.data]
+  const itemId = snapshot.data[slot.data] ?? null
 
-  if (itemId === undefined) {
-    return null
-  }
-
-  return { itemId, equipment }
-}
-
-export function verificationItemId(slotId: string, storedSnapshot: unknown) {
-  const snapshot = readSnapshot(slotId, storedSnapshot)
-
-  if (snapshot === null) {
-    return null
-  }
-
-  return snapshot.itemId
+  return itemId
 }
 
 export function matchesEquipmentRemoval(
@@ -114,16 +100,5 @@ export function matchesEquipmentRemoval(
   slotId: string,
   storedSnapshot: unknown
 ): boolean {
-  const snapshot = readSnapshot(slotId, storedSnapshot)
-
-  if (snapshot === null || equipment.has(slotId)) {
-    return false
-  }
-
-  const original = Object.entries(snapshot.equipment)
-
-  return (
-    equipment.size === original.length - 1 &&
-    original.every(([slot, itemId]) => slot === slotId || equipment.get(slot) === itemId)
-  )
+  return verificationItemId(slotId, storedSnapshot) !== null && !equipment.has(slotId)
 }
