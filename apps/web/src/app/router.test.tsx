@@ -1110,6 +1110,14 @@ it('소유자 활동 탭이 재인증 오류를 받으면 기존 집계와 소�
   )
 })
 
+it('비로그인 활동 기록의 빈 모험단 검색창은 본문 중앙에 둔다', async () => {
+  await openAccountPath('/lab/activity')
+  await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+  const panel = mainSearchBox().closest('main > .site-panel-fill')
+  expect(panel?.matches('.flex.items-center.justify-center')).toBe(true)
+  expect(panel?.classList.contains('site-empty-search')).toBe(false)
+})
+
 const labAdventures = ['/lab/epic-souls', '/lab/auction-orbs']
 
 it.each([
@@ -1119,7 +1127,7 @@ it.each([
   server.use(...publicAdventureHandlers, epicSoulsHandlers.recoveries, ...auctionHandlers)
   await openAccountPath(from)
   await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
-  expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
+  expect(mainSearchBox().closest('main > .site-panel-fill.site-empty-search')).not.toBeNull()
   expect(container.querySelector('main h1')).toBeNull()
   await searchName(' 모험단1 ')
   if (from === '/lab/auction-orbs') {
@@ -3277,7 +3285,7 @@ it('소울 결정 가격은 전용 주소에서만 보이고 홈을 다녀와도
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 })
 
-it('시뮬레이터 검색 전에는 본문 중앙에 모험단 선택이 없는 검색창 하나만 둔다', async () => {
+it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택이 없는 검색창 하나만 둔다', async () => {
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -3289,7 +3297,7 @@ it('시뮬레이터 검색 전에는 본문 중앙에 모험단 선택이 없는
   expect(main.querySelectorAll('form[role="search"]')).toHaveLength(1)
   expect(main.querySelectorAll('h1, h2, h3, table')).toHaveLength(0)
   const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
-  expect(panel).not.toBeNull()
+  expect(panel?.classList.contains('site-empty-search')).toBe(true)
   expect(mainSearchBox().querySelector('[aria-label="검색 대상"]')?.textContent).toBe('전체')
   expect(panel?.textContent).not.toContain('시뮬레이션할 캐릭터 검색')
   expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()
