@@ -2,7 +2,16 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
 const STORAGE_KEY = 'dfragon:table-preferences'
+const rosterColumnsSchema = z.object({
+  columnOrder: z.array(z.string()).catch([]),
+  columnVisibility: z.record(z.string(), z.boolean()).catch({}),
+  columnSizing: z.record(z.string(), z.number().positive()).catch({}),
+  pinned: z.array(z.string()).catch([])
+})
+export type RosterColumns = z.infer<typeof rosterColumnsSchema>
+
 const rosterSchema = z.object({
+  columns: rosterColumnsSchema.optional().catch(undefined),
   pinned: z.boolean().catch(true),
   pageSize: z.literal([8, 16, 24]).catch(8),
   groupPageSize: z.literal([1, 2, 3]).catch(2)
@@ -44,6 +53,7 @@ function normalizePreferences(preferences: Preferences): Preferences {
   const roster = next.ownedRoster
   if (
     roster?.pinned &&
+    roster.columns === undefined &&
     roster.pageSize === DEFAULT_ROSTER_PREFERENCES.pageSize &&
     roster.groupPageSize === DEFAULT_ROSTER_PREFERENCES.groupPageSize
   ) {
@@ -187,7 +197,12 @@ function savePreferences<K extends TableKey>(key: K, value: Preferences[K]): voi
 }
 
 export function updateRosterPreferences(
-  patch: Partial<{ pinned: boolean; pageSize: number; groupPageSize: number }>
+  patch: Partial<{
+    columns: RosterColumns | undefined
+    pinned: boolean
+    pageSize: number
+    groupPageSize: number
+  }>
 ): void {
   const current = getSnapshot().ownedRoster
   const next = rosterSchema.parse({ ...current, ...patch })
