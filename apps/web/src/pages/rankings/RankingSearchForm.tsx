@@ -125,23 +125,24 @@ export function RankingSearchForm({
       label: '세트',
       content: <RankingSetFilter choices={choices} filter={draft} onChange={changeSets} />
     },
-    ...(evolutionRow !== null ? [evolutionRow] : []),
-    {
-      label: '검색 기준',
-      content: (
-        <SearchCriterionFilter
-          sort={sort}
-          fromText={fromText}
-          toText={toText}
-          invalid={range === null}
-          onSortChange={changeSort}
-          onFromTextChange={setFromText}
-          onToTextChange={setToText}
-          onSubmit={search}
-        />
-      )
-    }
+    ...(evolutionRow !== null ? [evolutionRow] : [])
   ]
+
+  const criterionRow: FilterRow = {
+    label: '검색 기준',
+    content: (
+      <SearchCriterionFilter
+        sort={sort}
+        fromText={fromText}
+        toText={toText}
+        invalid={range === null}
+        onSortChange={changeSort}
+        onFromTextChange={setFromText}
+        onToTextChange={setToText}
+        onSubmit={search}
+      />
+    )
+  }
 
   return (
     <RankingFilterBox
@@ -152,6 +153,7 @@ export function RankingSearchForm({
       onConfirm={search}
       confirmDisabled={!canSearch}
       rows={rows}
+      criterionRow={criterionRow}
     />
   )
 }

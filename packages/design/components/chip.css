@@ -129,6 +129,32 @@
   }
 }
 
+.chip-segmented-underline > .chip-group {
+  gap: 0;
+}
+
+.chip-segmented-underline .chip {
+  height: calc(var(--height-control-sm) - 2px);
+  border: 0;
+  border-radius: 0;
+}
+
+.chip-segmented-underline .chip:hover:not(:disabled) {
+  background-color: var(--color-surface);
+}
+
+.chip-segmented-underline .chip[data-pressed],
+.chip-segmented-underline .chip[data-pressed]:hover:not(:disabled) {
+  background-color: var(--color-inset);
+  box-shadow: inset 0 -2px var(--color-signal);
+  color: var(--color-fg);
+  font-weight: var(--font-weight-normal);
+}
+
+.chip-segmented-underline .chip[data-pressed]:focus-visible {
+  outline-color: var(--color-signal);
+}
+
 @media (forced-colors: active) {
   .chip-segmented {
     --color-signal: Highlight;

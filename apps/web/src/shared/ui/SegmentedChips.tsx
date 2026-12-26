@@ -1,7 +1,21 @@
 import { type ReactNode, useRef } from 'react'
 import { useIndicatorSlide } from '#shared/lib/animations/useIndicatorSlide'
 
-export function SegmentedChips({ children }: { children: ReactNode }): React.JSX.Element {
+export function SegmentedChips({
+  children,
+  variant = 'solid'
+}: {
+  children: ReactNode
+  variant?: 'solid' | 'underline'
+}): React.JSX.Element {
+  if (variant === 'underline') {
+    return <div className="chip-segmented chip-segmented-underline">{children}</div>
+  }
+
+  return <SlidingChips>{children}</SlidingChips>
+}
+
+function SlidingChips({ children }: { children: ReactNode }): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
 

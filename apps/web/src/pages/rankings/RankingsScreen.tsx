@@ -81,17 +81,19 @@ export function RankingsScreen({
 
   return (
     <div className="site-panels">
-      <div className="site-panel">
-        {/* 검색한 조건이 바뀌면(뒤로 가기, 헤더 정렬 포함) 고르던 조건을 그 검색으로 다시 맞춘다. */}
-        <RankingSearchForm
-          key={searchKey}
-          filter={filter}
-          stats={stats}
-          catalog={catalog}
-          onSearch={onFilterChange}
-          searched={searched}
-          onReset={resetSearch}
-        />
+      <div className="site-tray">
+        <div className="site-panel">
+          {/* 검색한 조건이 바뀌면(뒤로 가기, 헤더 정렬 포함) 고르던 조건을 그 검색으로 다시 맞춘다. */}
+          <RankingSearchForm
+            key={searchKey}
+            filter={filter}
+            stats={stats}
+            catalog={catalog}
+            onSearch={onFilterChange}
+            searched={searched}
+            onReset={resetSearch}
+          />
+        </div>
       </div>
       {searched && (
         <div className="site-panel">
