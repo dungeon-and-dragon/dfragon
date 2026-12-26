@@ -34,7 +34,7 @@ function pageStory(page: Page, width?: Parameters<typeof boardViewport>[0]) {
   return { globals, render }
 }
 
-export const Guest: Story = { name: '비로그인 체험 확정', ...pageStory('guest') }
+export const Guest: Story = { name: '로그인 필요 확정', ...pageStory('guest') }
 export const Terms: Story = { name: '가입 약관 확정', ...pageStory('terms') }
 export const Account: Story = { name: '계정 메뉴 확정', ...pageStory('account') }
 export const Unlinked: Story = { name: '모험단 연동 확정', ...pageStory('unlinked') }
@@ -46,7 +46,7 @@ export const Management: Story = { name: '모험단 관리 확정', ...pageStory
 export const Settings: Story = { name: '공개 및 숙제 설정 확정', ...pageStory('settings') }
 export const Public: Story = { name: '방문자 공개 목록 확정', ...pageStory('public') }
 export const Preview: Story = { name: '소유자 공개 미리보기 확정', ...pageStory('preview') }
-export const GuestMobile: Story = { name: '비로그인 체험 모바일 확정', ...pageStory('guest', 390) }
+export const GuestMobile: Story = { name: '로그인 필요 모바일 확정', ...pageStory('guest', 390) }
 export const TermsMobile: Story = { name: '가입 약관 모바일 확정', ...pageStory('terms', 390) }
 export const AccountMobile: Story = { name: '계정 메뉴 모바일 확정', ...pageStory('account', 390) }
 export const UnlinkedMobile: Story = {

@@ -5,11 +5,9 @@ import { DiscordLogin } from './DiscordLogin'
 import { StateMessage } from '#shared/ui/StateMessage'
 
 export function AccountGate({
-  children,
-  guest
+  children
 }: {
   children: (account: Account) => ReactNode
-  guest?: ReactNode
 }): ReactNode {
   const { status, account, refresh } = useAccountSession()
 
@@ -29,10 +27,6 @@ export function AccountGate({
   }
 
   if (account === null) {
-    if (guest !== undefined) {
-      return guest
-    }
-
     return (
       <section className="site-panel site-panel-fill flex flex-col items-center justify-center gap-3 p-4">
         <img src="/icons/dfragon-192.png" alt="" width={64} height={64} />

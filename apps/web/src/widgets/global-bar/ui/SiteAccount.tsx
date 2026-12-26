@@ -115,7 +115,7 @@ function AccountMenu({
 
 export function SiteAccountBar(): React.JSX.Element {
   const { pathname } = useLocation()
-  const { account, status } = useAccountSession()
+  const { account } = useAccountSession()
   const title = useRouterState({
     select: ({ matches }) =>
       matches.flatMap(({ meta }) => meta ?? []).findLast((meta) => meta?.title)?.title
@@ -127,7 +127,7 @@ export function SiteAccountBar(): React.JSX.Element {
 
   if (pathname === '/adventures' || pathname === '/adventures/') {
     parent = account === null ? '모험단' : '내 모험단'
-    current = status === 'ready' && account === null ? '예시 체험' : undefined
+    current = undefined
   } else if (pathname === '/account/adventure-verification') {
     parent = '내 모험단'
     current = page ?? '모험단 인증'

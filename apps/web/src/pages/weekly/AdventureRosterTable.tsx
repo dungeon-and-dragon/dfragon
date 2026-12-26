@@ -12,7 +12,7 @@ import {
   type TableSort,
   useDataTable
 } from '@dfragon/ui'
-import { type CSSProperties, type ReactNode, useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import { DEFAULT_ROSTER_PREFERENCES } from '#shared/ui/table-preferences'
 import { SortableHeading } from '#shared/ui/SortableHeading'
@@ -101,8 +101,6 @@ export function AdventureRosterTable({
   onChangeVisibility,
   showAdventure = false,
   disabled = false,
-  portrait,
-  heading: Heading = 'h3',
   filter,
   sorting,
   onSortingChange,
@@ -121,8 +119,6 @@ export function AdventureRosterTable({
   onChangeVisibility: (characters: readonly AdventureRosterRow[], visible: boolean) => void
   showAdventure?: boolean
   disabled?: boolean
-  heading?: 'h2' | 'h3'
-  portrait?: (row: AdventureRosterRow) => ReactNode
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
@@ -270,10 +266,8 @@ export function AdventureRosterTable({
               <CharacterCell
                 character={row}
                 hideServer
-                linkName={portrait === undefined}
                 stackOnCompact
                 narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
-                portrait={portrait?.(row)}
                 narrowStats={
                   <>
                     <NarrowStats fame={row.fame} score={row.score} />
@@ -483,9 +477,7 @@ export function AdventureRosterTable({
   return (
     <>
       <div className="section-title @container/roster">
-        <Heading className={hasSelection ? '@max-[580px]/roster:sr-only' : undefined}>
-          주간 현황
-        </Heading>
+        <h3 className={hasSelection ? '@max-[580px]/roster:sr-only' : undefined}>주간 현황</h3>
         {hasSelection && (
           <div className="section-title-actions min-w-0 text-xs @max-[580px]/roster:w-full @max-[580px]/roster:gap-1">
             <div className="num mr-auto flex flex-wrap items-center gap-x-2">
