@@ -1,14 +1,10 @@
 import type { ProfessionCatalogItem, ProfessionCatalogRecipe } from '@dfragon/lib/professions'
-import { ChipGroup, StatusChip } from '@dfragon/ui'
+import { ArrowRightIcon, ChipGroup, StatusChip } from '@dfragon/ui'
 import { type ChangeEvent, useState } from 'react'
-import {
-  calculateRecipe,
-  type CraftOptions,
-  type MaterialCost,
-  type RecipeIndex
-} from '#entities/profession'
+import { calculateRecipe, type CraftOptions, type MaterialCost } from '#entities/profession'
 import { gold } from './gold'
 import { MarketPrice, ProfessionIcon } from './price'
+import { materialRecipe, PROFESSIONS, type RecipeNavigation } from './recipeNavigation'
 
 const SOURCES = { auction: '경매장', npc: 'NPC', manual: '직접 입력', abello: '아벨로' }
 const METHODS = [
@@ -123,7 +119,9 @@ function UnitPrice({
   )
 }
 
-function Materials({ parts, ...controls }: Adjustments & { parts: MaterialCost[] }) {
+type MaterialControls = Adjustments & { navigation: RecipeNavigation }
+
+function Materials({ parts, ...controls }: MaterialControls & { parts: MaterialCost[] }) {
   return (
     <ul className="m-0 list-none p-0">
       {parts.map((part, i) => (
@@ -133,10 +131,17 @@ function Materials({ parts, ...controls }: Adjustments & { parts: MaterialCost[]
   )
 }
 
-function Material({ part, ...controls }: Adjustments & { part: MaterialCost }) {
+function Material({ part, ...controls }: MaterialControls & { part: MaterialCost }) {
   const { item, quantity, method, purchase, cost, children, craftCost, craftCount, canCraft } = part
-  const { options, update } = controls
+  const { options, update, navigation } = controls
   const { craftOverridesByItemKey, ownedByItemKey } = options
+  const target = materialRecipe(navigation, item.key)
+
+  function openMaterial() {
+    if (target) {
+      navigation.openRecipe(target)
+    }
+  }
 
   function changeMethod(choice: (typeof METHODS)[number]['value']) {
     update({ craftOverridesByItemKey: { ...craftOverridesByItemKey, [item.key]: choice } })
@@ -152,7 +157,19 @@ function Material({ part, ...controls }: Adjustments & { part: MaterialCost }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ProfessionIcon item={item} />
-          <strong>{item.name}</strong>
+          {target ? (
+            <button
+              type="button"
+              aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
+              className="focus-ring-inset inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-signal hover:text-signal-hover"
+              onClick={openMaterial}
+            >
+              {item.name}
+              <ArrowRightIcon className="size-icon-sm shrink-0" />
+            </button>
+          ) : (
+            <strong>{item.name}</strong>
+          )}
           <span className="tabular-nums">× {quantityText.format(quantity)}</span>
         </div>
         {canCraft && (
@@ -209,15 +226,14 @@ function Material({ part, ...controls }: Adjustments & { part: MaterialCost }) {
 
 export function RecipeDetails({
   recipe,
-  index,
   ...controls
-}: Adjustments & {
+}: MaterialControls & {
   recipe: ProfessionCatalogRecipe
-  index: RecipeIndex
 }) {
   const [target, setTarget] = useState<'count' | 'quantity'>('count')
   const [amount, setAmount] = useState<number | undefined>(1)
   const { options } = controls
+  const { index } = controls.navigation
   const result = calculateRecipe(index, recipe, {
     ...controls.options,
     craftCount: target === 'count' ? amount : undefined,
