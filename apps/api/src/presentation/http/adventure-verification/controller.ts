@@ -60,7 +60,7 @@ const failures = {
   equipmentMismatch: [
     409,
     'VERIFICATION_EQUIPMENT_MISMATCH',
-    '지정한 장비 부위만 해제했는지 확인해 주세요.'
+    '지정한 장비 부위를 해제했는지 확인해 주세요.'
   ],
   ownershipLimit: [
     409,
