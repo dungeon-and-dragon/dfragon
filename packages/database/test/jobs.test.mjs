@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { createDatabaseClient, readJobOverviews, readJobRuns, registerJobs } from '../dist/index.js'
+import {
+  createDatabaseClient,
+  interruptRunningJobRuns,
+  readJobOverviews,
+  readJobRuns,
+  registerJobs,
+  requestJobRun,
+  startJobRun
+} from '../dist/index.js'
 
 const port = process.env.DFRAGON_TEST_JOBS_PORT
 
@@ -99,4 +107,36 @@ test('migration 기본값과 재등록 시 설명, Neople API 갱신, 정지 유
   assert.deepEqual(runsOf(all), ['other', 'legacy', 'legacy'])
   const older = await readJobRuns(client, { before: all[0].id, limit: 1 })
   assert.deepEqual(runsOf(older), ['legacy'])
+
+  await t.test('재시작하면 실행 중인 행과 삭제된 job의 대기 요청만 중단한다', async () => {
+    const daily = { ...registration, name: 'daily' }
+    await registerJobs(client, [registration, daily, { ...registration, name: 'other' }])
+    const kept = await requestJobRun(client, 'legacy', {})
+    const removed = await requestJobRun(client, 'other', {})
+    assert.equal(kept.status, 'requested')
+    assert.equal(removed.status, 'requested')
+    const runningId = await startJobRun(client, 'daily', 'schedule')
+
+    await registerJobs(client, [registration, daily])
+    const interrupted = await interruptRunningJobRuns(client)
+    assert.deepEqual(
+      interrupted.toSorted((a, b) => a.id - b.id),
+      [
+        { id: removed.id, jobName: 'other' },
+        { id: runningId, jobName: 'daily' }
+      ]
+    )
+    const runs = await readJobRuns(client, { before: undefined, limit: 10 })
+    const [running, dropped, pending, ...history] = runs
+    for (const run of [running, dropped]) {
+      assert.equal(run.status, 'interrupted')
+      assert.ok(run.finishedAt instanceof Date)
+    }
+    assert.equal(dropped.startedAt, null)
+    assert.equal(pending.id, kept.id)
+    assert.equal(pending.status, 'requested')
+    assert.equal(pending.finishedAt, null)
+    assert.deepEqual(history, all)
+    assert.deepEqual(await interruptRunningJobRuns(client), [])
+  })
 })
