@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BlogArticlePage, BlogIndexPage } from '#pages/blog'
+import { CharacterSearchPage, parseCharacterSearchEntry } from '#pages/character-search'
 import {
   createFeedEntries,
   type FeedCategory,
@@ -64,9 +65,16 @@ function createFeedStoryRouter(empty: boolean) {
     )
   })
 
-  const index = createRoute({
+  const search = createRoute({
     getParentRoute: () => root,
     path: '/',
+    validateSearch: parseCharacterSearchEntry,
+    component: CharacterSearchPage
+  })
+
+  const notices = createRoute({
+    getParentRoute: () => root,
+    path: '/notices',
     validateSearch: (search: Record<string, unknown>): { category?: unknown } => search,
     component: StoryFeed
   })
@@ -95,13 +103,13 @@ function createFeedStoryRouter(empty: boolean) {
     component: StoryMultisearchPage
   })
 
-  const routeTree = root.addChildren([index, article, blog, tool, multisearch])
-  const history = createMemoryHistory({ initialEntries: ['/'] })
+  const routeTree = root.addChildren([search, notices, article, blog, tool, multisearch])
+  const history = createMemoryHistory({ initialEntries: ['/notices'] })
 
   function StoryFeed(): React.JSX.Element {
-    const search = index.useSearch()
+    const search = notices.useSearch()
     const { category = 'all' } = parseFeedSearch(search)
-    const navigate = index.useNavigate()
+    const navigate = notices.useNavigate()
 
     function selectCategory(category: FeedCategory): void {
       const search = parseFeedSearch({ category })
@@ -148,6 +156,6 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const 메인: Story = { args: { empty: true } }
+export const 메인: Story = { name: '공지사항', args: { empty: true } }
 
 export const 예시소식: Story = { args: { empty: false } }

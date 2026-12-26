@@ -42,7 +42,7 @@ const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
-const HOME: MenuItem = { label: '홈', to: '/', Icon: HomeIcon }
+const NOTICES: MenuItem = { label: '공지사항', to: '/notices', Icon: HomeIcon }
 const DUNGEON_LIFE: MenuItem = { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon }
 const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
 const BLOG: MenuItem = { label: '블로그', to: '/blog', Icon: BlogIcon }
@@ -51,7 +51,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
   {
     label: '캐릭터',
     items: [
-      { label: '검색', to: '/search', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
+      { label: '검색', to: '/', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
       { label: '조건 검색', to: '/find', Icon: FilterIcon },
       {
         label: '내 모험단',
@@ -90,8 +90,8 @@ function groupLinks(group: MenuGroup): MenuItem[] {
 function currentItem(pathname: string): MenuItem | undefined {
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
 
-  if (path === '/') {
-    return HOME
+  if (path === NOTICES.to) {
+    return NOTICES
   }
 
   if (path === DUNGEON_LIFE.to) {
@@ -214,7 +214,7 @@ function Navigation({
 }) {
   return (
     <nav className="site-nav" aria-label="사이트 메뉴">
-      <NavigationLink item={HOME} current={current === HOME} onClick={onClick} />
+      <NavigationLink item={NOTICES} current={current === NOTICES} onClick={onClick} />
       {MENU_GROUPS.map((group) => (
         <NavigationGroup
           key={group.label}

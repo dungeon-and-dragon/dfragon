@@ -62,10 +62,10 @@ function render(): Promise<void> {
 
 it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고 hydration 후에 닫은 모험단 이름을 복원한다', async () => {
   function screen(adventureDraft?: string) {
-    const history = createMemoryHistory({ initialEntries: ['/search'] })
+    const history = createMemoryHistory({ initialEntries: ['/'] })
 
     if (adventureDraft !== undefined) {
-      history.replace('/search', { adventureDraft })
+      history.replace('/', { adventureDraft })
     }
 
     const routeTree = createRootRoute()

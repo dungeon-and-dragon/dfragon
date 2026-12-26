@@ -94,7 +94,7 @@ it('계정 메뉴 로그아웃은 이탈 취소와 중복 요청을 막고 실�
       return result.promise
     })
   )
-  await renderAccountBar('/search', '검색')
+  await renderAccountBar('/', '검색')
 
   const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="계정 메뉴"]')!
   await act(async () => trigger.click())

@@ -46,8 +46,8 @@ vi.mock('#pages/home', async (importOriginal) => {
   return { ...original, publicFeedNotices }
 })
 
-it('홈에서 블로그 탭의 글을 열고 뒤로 가면 같은 탭과 글 목록을 보여 준다', async () => {
-  window.history.replaceState(null, '', '/')
+it('공지사항에서 블로그 탭의 글을 열고 뒤로 가면 같은 탭과 글 목록을 보여 준다', async () => {
+  window.history.replaceState(null, '', '/notices')
   vi.stubGlobal('scrollTo', vi.fn())
   server.use(
     todayGradeHandlers.grade(85),
@@ -84,7 +84,7 @@ it('홈에서 블로그 탭의 글을 열고 뒤로 가면 같은 탭과 글 목
 
     await act(async () => window.history.back())
     await vi.waitFor(() =>
-      expect(window.location.pathname + window.location.search).toBe('/?category=blog')
+      expect(window.location.pathname + window.location.search).toBe('/notices?category=blog')
     )
     await vi.waitFor(() =>
       expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(

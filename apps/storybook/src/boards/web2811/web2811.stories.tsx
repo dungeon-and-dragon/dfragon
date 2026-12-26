@@ -102,7 +102,7 @@ function screenStory(
     globals,
     parameters: { msw },
     render: () => (
-      <StoryFrame path={path}>
+      <StoryFrame path={path ?? (screen === 'search' ? '/' : '/notices')}>
         <WebBoard initialScreen={screen} role={role} initiallyOpen={drawerOpen} />
       </StoryFrame>
     )
@@ -136,7 +136,7 @@ export const 모바일캐릭터검색: Story = {
 
 export const 검색결과없음: Story = {
   ...screenStory('search', 390, {
-    path: '/search?characterName=없는캐릭터&serverId=all'
+    path: '/?characterName=없는캐릭터&serverId=all'
   }),
   name: '검색 결과 없음 확정'
 }

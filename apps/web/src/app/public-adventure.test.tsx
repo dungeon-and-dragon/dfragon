@@ -87,7 +87,7 @@ async function openSearch(): Promise<void> {
       })
     )
   )
-  window.history.replaceState(null, '', '/search?adventureName=같은%20이름')
+  window.history.replaceState(null, '', '/?adventureName=같은%20이름')
   const router = getRouter()
   await act(async () => root.render(<RouterProvider router={router} />))
 }
