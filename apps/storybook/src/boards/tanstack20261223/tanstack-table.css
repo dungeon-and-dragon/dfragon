@@ -57,11 +57,6 @@
   border-top: 1px solid var(--color-line);
 }
 
-.tanstack-table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
 .tanstack-table thead {
   background: var(--color-surface);
 }
@@ -78,31 +73,12 @@
   padding-block: 0;
 }
 
-.tanstack-table th {
+.tanstack-table th:not([data-pinned]) {
   position: relative;
-}
-
-.tanstack-table [data-pinned] {
-  position: sticky;
-  z-index: 2;
-  background: var(--color-canvas);
-}
-
-.tanstack-table th[data-pinned] {
-  z-index: 3;
 }
 
 .tanstack-table th[data-pinned],
 .tanstack-table tr[data-group] > td {
-  background: var(--color-surface);
-}
-
-.tanstack-table [data-pinned='true'][data-column='character'],
-.tanstack-table:not(:has(th[data-column='character'][data-pinned])) [data-column='select'] {
-  box-shadow: 1px 0 var(--color-line-strong);
-}
-
-.tanstack-table tbody tr:hover:not([data-group]) > [data-pinned] {
   background: var(--color-surface);
 }
 

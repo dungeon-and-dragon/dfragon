@@ -5,6 +5,7 @@ import {
   Popover,
   Switch,
   type TableRowSelection,
+  TableScroll,
   useDataTable
 } from '@dfragon/ui'
 import { type DragEvent, type KeyboardEvent, type ReactNode, useState } from 'react'
@@ -435,7 +436,7 @@ function TeamFlagSettings({
           </Button>
         </div>
       </div>
-      <div className="table-scroll @container/adventure">
+      <TableScroll render={<div className="@container/adventure" />}>
         <table className="table table-fixed">
           {table.colgroup}
           <thead>{table.header}</thead>
@@ -453,7 +454,7 @@ function TeamFlagSettings({
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </>
   )
 }

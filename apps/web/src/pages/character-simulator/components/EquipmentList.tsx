@@ -1,4 +1,4 @@
-import { useDataTable } from '@dfragon/ui'
+import { TableScroll, useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import {
   enhancementTextClasses,
@@ -202,7 +202,7 @@ export function EquipmentList({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className="table table-wrap table-fixed sm:min-w-[600px]">
         <thead>{table.header}</thead>
         <tbody>
@@ -218,7 +218,7 @@ export function EquipmentList({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

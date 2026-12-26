@@ -1,4 +1,4 @@
-import { Button, DataTable, useDataTable } from '@dfragon/ui'
+import { Button, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import type { Job } from '#ops-api/ops-schemas'
 import {
   EMPTY_VALUE,
@@ -118,9 +118,9 @@ export function RunHistory({ jobs, now }: { jobs: readonly Job[]; now: Date }): 
   return (
     <section aria-label="실행 이력" className={panelClasses.box}>
       <h2 className="section-title">실행 이력</h2>
-      <div className="table-scroll">
+      <TableScroll>
         <DataTable table={table} />
-      </div>
+      </TableScroll>
       {runs.hasNextPage && (
         <div className="flex justify-center py-3">
           <Button

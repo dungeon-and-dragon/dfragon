@@ -1,5 +1,5 @@
 import { RANKING_JOBS, type RankingGrow, type RankingJob } from '@dfragon/lib/ranking-jobs'
-import { Button, DataTable, Select, Switch, useDataTable } from '@dfragon/ui'
+import { Button, DataTable, Select, Switch, TableScroll, useDataTable } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
 import type { PatchSkillQuery } from '#ops-api/ops-client'
 import { formatCount } from '#ops-app/format'
@@ -288,9 +288,9 @@ function PatchSkillTable({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <DataTable table={table} aria-label={label} />
-    </div>
+    </TableScroll>
   )
 }
 

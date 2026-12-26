@@ -1,4 +1,4 @@
-import { useDataTable } from '@dfragon/ui'
+import { TableScroll, useDataTable } from '@dfragon/ui'
 import {
   avatarSlotLabel,
   type CharacterDetailView,
@@ -104,7 +104,7 @@ export function BuffGearTable({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className="table table-wrap min-w-[800px] max-sm:min-w-0">
         <thead>{table.header}</thead>
         <tbody>
@@ -113,7 +113,7 @@ export function BuffGearTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

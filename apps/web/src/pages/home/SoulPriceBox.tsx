@@ -1,4 +1,4 @@
-import { useDataTable } from '@dfragon/ui'
+import { TableScroll, useDataTable } from '@dfragon/ui'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -145,7 +145,7 @@ function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.El
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table
         aria-busy={rows === undefined}
         className="table max-sm:text-xs max-sm:[&_:is(th,td):not(:first-child)]:pl-1 max-sm:[&_:is(th,td):not(:last-child)]:pr-1"
@@ -159,6 +159,6 @@ function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.El
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }

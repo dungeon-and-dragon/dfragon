@@ -6,7 +6,7 @@ import {
   type ProfessionsCatalog,
   professionItemIconUrl
 } from '@dfragon/lib/professions'
-import { DataTable, Select, Switch, Tabs, useDataTable } from '@dfragon/ui'
+import { DataTable, Select, Switch, Tabs, TableScroll, useDataTable } from '@dfragon/ui'
 import { type ChangeEvent, useState } from 'react'
 import type { ProfessionRecipeList } from '#ops-api/ops-schemas'
 import {
@@ -274,13 +274,13 @@ function Recipes({
           제조법 노출을 바꾸지 못했습니다.
         </p>
       )}
-      <div className="table-scroll">
+      <TableScroll>
         <DataTable
           table={table}
           aria-label="제조법"
           empty={<p className="state">조건에 맞는 제조법이 없습니다.</p>}
         />
-      </div>
+      </TableScroll>
     </>
   )
 }

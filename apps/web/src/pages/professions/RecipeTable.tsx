@@ -1,5 +1,12 @@
 import type { ProfessionCatalogRecipe } from '@dfragon/lib/professions'
-import { ChevronDownIcon, ChevronUpIcon, IconButton, StatusChip, useDataTable } from '@dfragon/ui'
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  IconButton,
+  StatusChip,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
 import { Fragment, type Ref } from 'react'
 import type { CraftOptions, RecipeCost } from '#entities/profession'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -247,7 +254,7 @@ export function RecipeTable({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table
         className="table"
         aria-label={group === 'favorites' ? '즐겨찾기 제작법' : `Lv. ${group} 제작법`}
@@ -279,6 +286,6 @@ export function RecipeTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }

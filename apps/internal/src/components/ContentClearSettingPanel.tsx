@@ -1,4 +1,4 @@
-import { Button, Switch, useDataTable } from '@dfragon/ui'
+import { Button, Switch, TableScroll, useDataTable } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
 import type { ContentClearSetting } from '#ops-api/ops-schemas'
 import { useChangeContentClearSetting, useContentClearSettings } from '#ops-app/ops-queries'
@@ -83,7 +83,7 @@ export function ContentClearSettingPanel(): React.JSX.Element {
         </p>
       )}
       {settings.data !== undefined && (
-        <div className="table-scroll">
+        <TableScroll>
           <table className="table">
             <thead>{table.header}</thead>
             <tbody>
@@ -92,7 +92,7 @@ export function ContentClearSettingPanel(): React.JSX.Element {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
     </section>
   )

@@ -1,4 +1,4 @@
-import { ChipGroup, DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
+import { ChipGroup, DataTable, type TableColumn, TableScroll, useDataTable } from '@dfragon/ui'
 import { useId, useMemo, useState } from 'react'
 import {
   EVOLUTION_NUMERALS,
@@ -384,9 +384,9 @@ function RatesTable({
       {table.rows.length === 0 ? (
         <p className={NOTE}>표시할 스킬이 없습니다.</p>
       ) : (
-        <div className="table-scroll">
+        <TableScroll>
           <DataTable table={table} fixed aria-label={boss ? '보스 데미지' : '스킬 퍼쿨'} />
-        </div>
+        </TableScroll>
       )}
     </>
   )

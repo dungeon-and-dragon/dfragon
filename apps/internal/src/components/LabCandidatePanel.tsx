@@ -4,7 +4,15 @@ import {
   type EnchantGradeSlot
 } from '@dfragon/lib/enchant-grades'
 import { isSameLabItem, LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
-import { Button, Select, StatusChip, type StatusChipTone, Tabs, useDataTable } from '@dfragon/ui'
+import {
+  Button,
+  Select,
+  StatusChip,
+  type StatusChipTone,
+  Tabs,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
 import { Fragment, useState } from 'react'
 import type { LabCandidateQuery } from '#ops-api/ops-client'
 import type {
@@ -565,7 +573,7 @@ function CandidateTable({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className="table table-fixed table-wide table-wrap">
         {table.colgroup}
         <thead>{table.header}</thead>
@@ -580,7 +588,7 @@ function CandidateTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

@@ -1,4 +1,4 @@
-import { Tooltip, useDataTable } from '@dfragon/ui'
+import { Tooltip, TableScroll, useDataTable } from '@dfragon/ui'
 import type { Job } from '#ops-api/ops-schemas'
 import {
   EMPTY_VALUE,
@@ -213,7 +213,7 @@ export function JobTable({ jobs, now }: JobTableProps): React.JSX.Element {
         {jobs.length > 0 && <span className="section-title-count">{jobs.length}</span>}
       </h2>
       {jobs.length > 0 ? (
-        <div className="table-scroll">
+        <TableScroll>
           <table className="table">
             <thead>{table.header}</thead>
             {groupByNeopleApi(table.rows).map((group) => (
@@ -225,7 +225,7 @@ export function JobTable({ jobs, now }: JobTableProps): React.JSX.Element {
               </tbody>
             ))}
           </table>
-        </div>
+        </TableScroll>
       ) : (
         <p className="state">등록된 job이 없습니다.</p>
       )}

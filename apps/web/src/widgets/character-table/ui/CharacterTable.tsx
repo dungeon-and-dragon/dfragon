@@ -5,24 +5,19 @@ import {
   type TableColumn,
   type TableColumnPinning,
   type TableColumnState,
+  TableScroll,
   useDataTable
 } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { AdventureLink } from '#features/adventure-link'
-import {
-  type CSSProperties,
-  type DragEvent,
-  type ReactNode,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { type CSSProperties, type DragEvent, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
   DEFAULT_CHARACTER_MAX_WIDTH,
   defaultColumnWidths,
   reorderColumnIds
 } from '#shared/ui/table-column-layout'
+import { useTableScroll } from '#shared/ui/useTableScroll'
 import { SortableHeading } from '#shared/ui/SortableHeading'
 import { ColumnDragGrip, ColumnResizeHandle } from '#shared/ui/TableColumnSettings'
 import type { CharacterPage, ListScore } from '#entities/character'
@@ -84,25 +79,7 @@ function useRankingColumnSizes(
   visibility: Record<string, boolean>,
   defaultCharacterMax: number
 ) {
-  const frameRef = useRef<HTMLDivElement>(null)
-  const [frameWidth, setFrameWidth] = useState(0)
-
-  useLayoutEffect(() => {
-    const frame = frameRef.current
-    if (!configurable || frame === null) {
-      return
-    }
-
-    const measure = () => {
-      setFrameWidth(frame.clientWidth)
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(frame)
-
-    return () => observer.disconnect()
-  }, [configurable])
+  const { frameWidth, onMeasure } = useTableScroll()
 
   const visible = Object.entries(RANKING_COLUMN_SIZES)
     .filter(([id]) => visibility[id] !== false)
@@ -147,7 +124,7 @@ function useRankingColumnSizes(
     }
   }
 
-  return { frameRef, frameWidth, columnProps }
+  return { onMeasure, frameWidth, columnProps }
 }
 
 function defaultPinLeftOf(pinCharacter: boolean, ranked: boolean): string[] {
@@ -215,7 +192,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       ? columnLayout
       : defaultCharacterColumnLayout(defaultOrder, defaultPinLeft)
   const isConfigurable = configurableColumns && onColumnLayoutChange !== undefined
-  const { frameRef, frameWidth, columnProps } = useRankingColumnSizes(
+  const { onMeasure, frameWidth, columnProps } = useRankingColumnSizes(
     isConfigurable,
     activeLayout.columnVisibility,
     adventureBesideName ? CHARACTER_WITH_ADVENTURE_MAX_WIDTH : DEFAULT_CHARACTER_MAX_WIDTH
@@ -477,9 +454,6 @@ export function CharacterTable<Row extends CharacterTableRow>({
         : null
   }, [resizingCharacter, saved, displayed])
 
-  const scrollClass = pinCharacter
-    ? 'table-scroll max-sm:[&_[data-pinned-edge]]:shadow-none'
-    : 'table-scroll'
   const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
   const autoWidth = frameWidth === 0 && activeLayout.columnSizing.character === undefined
   const tableStyle =
@@ -508,7 +482,12 @@ export function CharacterTable<Row extends CharacterTableRow>({
       : null
 
   return (
-    <div className={`${scrollClass} @container/characters`} ref={frameRef}>
+    <TableScroll
+      onMeasure={isConfigurable ? onMeasure : undefined}
+      render={
+        <div className="@container/characters max-sm:data-[scroll-left=false]:[&_[data-pinned-edge]]:shadow-none" />
+      }
+    >
       <table
         data-pinned={pinnedAttr}
         style={tableStyle}
@@ -524,7 +503,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
           {trailing}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

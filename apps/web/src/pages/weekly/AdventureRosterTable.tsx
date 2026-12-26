@@ -12,12 +12,14 @@ import {
   type TableColumnState,
   type TablePaginationState,
   type TableSort,
+  TableScroll,
   useDataTable
 } from '@dfragon/ui'
 import { type CSSProperties, type DragEvent, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import { DEFAULT_ROSTER_PREFERENCES, updateRosterPreferences } from '#shared/ui/table-preferences'
 import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnSettings'
+import { useTableScroll } from '#shared/ui/useTableScroll'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import { characterKey } from './api/owned-management'
@@ -31,7 +33,7 @@ import {
   parseRosterClearStatus,
   toRosterColumnFilters
 } from './roster-filter'
-import { clearKey, useRosterLayout, useRosterWidth } from './roster-layout'
+import { clearKey, useRosterLayout } from './roster-layout'
 import { RosterFilterBar } from './RosterFilterBar'
 
 export type AdventureRosterRow = Pick<
@@ -176,8 +178,8 @@ export function AdventureRosterTable({
     return `${row.adventureId}/${characterKey(row)}`
   }
 
-  const [observe, width] = useRosterWidth()
-  const layout = useRosterLayout(columns, showAdventure, width)
+  const { frameWidth, onMeasure } = useTableScroll()
+  const layout = useRosterLayout(columns, showAdventure, frameWidth)
   const showFame = layout.showInline('fame')
   const showScore = layout.showInline('score')
   const showLabel = showAdventure && layout.showInline('adventure')
@@ -505,11 +507,17 @@ export function AdventureRosterTable({
           </Button>
         </div>
       )}
-      <div
-        ref={observe}
-        className="table-scroll @container/adventure [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width)"
-        data-sized={!layout.compact || layout.columnSizing.character !== undefined ? '' : undefined}
-        style={tableStyle}
+      <TableScroll
+        onMeasure={onMeasure}
+        render={
+          <div
+            className="@container/adventure [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width)"
+            data-sized={
+              !layout.compact || layout.columnSizing.character !== undefined ? '' : undefined
+            }
+            style={tableStyle}
+          />
+        }
       >
         <DataTable
           table={table}
@@ -520,7 +528,7 @@ export function AdventureRosterTable({
             </div>
           }
         />
-      </div>
+      </TableScroll>
       {showPagination && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2 md:px-3">
           <div className="min-w-0 flex-[1_1_252px] [&>.pagination]:justify-start [&>.pagination]:border-t-0">

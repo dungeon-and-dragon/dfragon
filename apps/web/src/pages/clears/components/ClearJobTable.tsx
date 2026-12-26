@@ -1,4 +1,4 @@
-import { Button, ChipGroup, useDataTable } from '@dfragon/ui'
+import { Button, ChipGroup, TableScroll, useDataTable } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import type { ClearJob } from '#entities/ranking'
 import { useChartTooltipSlide } from '#shared/ui/chart/useChartTooltipSlide'
@@ -24,6 +24,7 @@ import {
 } from '#pages/clears/clear-scores'
 import { useChoice } from '#pages/clears/hooks/useChoice'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
+import { useTableScroll } from '#shared/ui/useTableScroll'
 import { Panel } from './ClearPanel'
 
 const VISIBLE_JOB_COUNT = 10
@@ -113,6 +114,7 @@ function JobTable({
   metric: JobMetric
 }): React.JSX.Element {
   const { hover, show, areaProps } = useChartHover()
+  const { scrollable, onMeasure } = useTableScroll(true)
   const formatTick = jobMetricTickOf(metric)
   const chartRef = useRef<HTMLDivElement>(null)
   const plotRef = useRef<HTMLSpanElement>(null)
@@ -175,7 +177,7 @@ function JobTable({
 
   return (
     // 넓은 화면에서는 스크롤 영역을 두지 않는다. 두면 아래쪽 행의 툴팁이 영역 밖으로 나간 만큼 잘린다.
-    <div className="max-sm:overflow-x-auto">
+    <TableScroll enabled={scrollable} onMeasure={onMeasure}>
       <div ref={chartRef} className="relative max-sm:min-w-[720px]">
         <table className="table table-fixed">
           <thead>{table.header}</thead>
@@ -194,7 +196,7 @@ function JobTable({
         </table>
         <ChartTooltip tooltipRef={tooltipRef} title={shownTitle} rows={shownRows} />
       </div>
-    </div>
+    </TableScroll>
   )
 }
 

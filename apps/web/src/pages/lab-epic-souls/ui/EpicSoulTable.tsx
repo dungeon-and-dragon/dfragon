@@ -1,4 +1,10 @@
-import { ChevronDownIcon, ChevronRightIcon, IconButton, useDataTable } from '@dfragon/ui'
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  IconButton,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
 import { useState, useSyncExternalStore } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
 import { type OathCatalog, useOathCatalog } from '#entities/catalog'
@@ -124,7 +130,7 @@ export function EpicSoulTable({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className="table table-fixed table-wide max-sm:min-w-0">
         {table.colgroup}
         <thead>{table.header}</thead>
@@ -149,7 +155,7 @@ export function EpicSoulTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

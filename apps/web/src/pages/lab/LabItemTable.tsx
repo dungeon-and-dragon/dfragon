@@ -6,7 +6,7 @@ import {
 } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { Tooltip, useDataTable } from '@dfragon/ui'
+import { Tooltip, TableScroll, useDataTable } from '@dfragon/ui'
 import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
 import type { LabCurrencyCost, LabItem } from './api/useLabItems'
 import { CATEGORY_NAMES, type EnchantRole, type LabCategoryRows } from './lab-tables'
@@ -146,7 +146,7 @@ export function LabItemTable({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className="table table-fixed table-wide max-sm:min-w-0">
         {table.colgroup}
         <thead>{table.header}</thead>
@@ -156,7 +156,7 @@ export function LabItemTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

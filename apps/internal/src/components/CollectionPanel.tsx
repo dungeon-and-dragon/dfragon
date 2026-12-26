@@ -1,4 +1,4 @@
-import { DataTable, useDataTable } from '@dfragon/ui'
+import { DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import { EMPTY_VALUE, formatCount, formatDateMinute } from '#ops-app/format'
 import { useCollection } from '#ops-app/ops-queries'
 import { panelClasses, textClasses } from './panel-classes'
@@ -71,9 +71,9 @@ export function CollectionPanel(): React.JSX.Element {
         </dl>
       )}
       {failures.length > 0 && (
-        <div className="table-scroll">
+        <TableScroll>
           <DataTable table={table} />
-        </div>
+        </TableScroll>
       )}
     </section>
   )

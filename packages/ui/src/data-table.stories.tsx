@@ -15,6 +15,7 @@ import {
 import { Pagination } from './pagination'
 import { Popover } from './popover'
 import { Select } from './select'
+import { TableScroll } from './table-scroll'
 import { TextField, TextFieldInput } from './text-field'
 import { useDataTable, type TableColumn, type TableColumnState } from './use-data-table'
 
@@ -245,9 +246,9 @@ function MultiSortPinningTable() {
           </Button>
         </div>
       </div>
-      <div className="table-scroll">
+      <TableScroll>
         <DataTable table={table} fixed aria-label="다중 정렬과 열 고정 예시" />
-      </div>
+      </TableScroll>
     </div>
   )
 }
@@ -894,9 +895,9 @@ function ColumnLayoutTable() {
           </Popover.Popup>
         </Popover.Root>
       </div>
-      <div className="table-scroll">
+      <TableScroll>
         <DataTable table={table} fixed aria-label="열 표시, 순서와 너비 예시" />
-      </div>
+      </TableScroll>
     </div>
   )
 }
