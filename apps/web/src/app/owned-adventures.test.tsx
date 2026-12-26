@@ -1472,6 +1472,8 @@ it('주간 현황에서 공개 열을 숨기거나 복원하고 콘텐츠 순서
   const initial = rosterHeadings()
   await clickText('main button', '열 설정')
   const popup = document.querySelector<HTMLElement>('[role="dialog"]')!
+  expect(popup.getAttribute('aria-label')).toBe('열 설정')
+  expect(popup.textContent).not.toContain('열 설정')
   const checkboxes = [...popup.querySelectorAll('label')]
   expect(checkboxes.map((label) => label.textContent)).toEqual(initial.slice(1))
   const visibility = checkboxes
