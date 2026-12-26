@@ -41,7 +41,7 @@ type MenuItem = {
 
 type MenuGroup = {
   label: string
-  items: readonly MenuItem[]
+  items: readonly (MenuItem & { children?: readonly MenuItem[] })[]
 }
 
 const MOBILE_QUERY = '(width < 640px)'
@@ -59,7 +59,16 @@ const MENU_GROUPS: readonly MenuGroup[] = [
     items: [
       { label: '검색', to: '/search', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
       { label: '조건 검색', to: '/find', Icon: FilterIcon },
-      { label: '내 모험단', to: '/adventures', currentOn: ADVENTURE_PATH, Icon: AdventureIcon },
+      {
+        label: '내 모험단',
+        to: '/adventures',
+        currentOn: ADVENTURE_PATH,
+        Icon: AdventureIcon,
+        children: [
+          { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
+          { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon }
+        ]
+      },
       { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
     ]
   },
@@ -73,14 +82,16 @@ const MENU_GROUPS: readonly MenuGroup[] = [
         Icon: SimulatorIcon
       },
       { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
-      { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
-      { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
       { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
       { label: '전문직업 계산기', to: '/professions', Icon: PlusIcon }
     ]
   },
   { label: '통계', items: [{ label: '명성 통계', to: '/stats', Icon: FameIcon }] }
 ]
+
+function groupLinks(group: MenuGroup): MenuItem[] {
+  return group.items.flatMap((item) => [item, ...(item.children ?? [])])
+}
 
 function currentItem(pathname: string): MenuItem | undefined {
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
@@ -102,7 +113,7 @@ function currentItem(pathname: string): MenuItem | undefined {
     return BLOG
   }
 
-  return MENU_GROUPS.flatMap((group) => group.items).find(({ to, currentOn }) => {
+  return MENU_GROUPS.flatMap(groupLinks).find(({ to, currentOn }) => {
     return to === path || currentOn?.test(path) === true
   })
 }
@@ -179,7 +190,7 @@ function NavigationGroup({
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const details = useRef<HTMLDetailsElement>(null)
-  const active = current !== undefined && group.items.includes(current)
+  const active = current !== undefined && groupLinks(group).includes(current)
 
   useEffect(() => {
     if (active && details.current !== null) {
@@ -197,6 +208,15 @@ function NavigationGroup({
         {group.items.map((item) => (
           <li key={item.label}>
             <NavigationLink item={item} current={current === item} onClick={onClick} />
+            {item.children && (
+              <ul>
+                {item.children.map((child) => (
+                  <li key={child.label}>
+                    <NavigationLink item={child} current={current === child} onClick={onClick} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
