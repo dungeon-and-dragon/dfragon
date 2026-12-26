@@ -1,14 +1,22 @@
 import type {
   VerificationAdventure,
   VerificationChallenge,
-  VerificationCharacter
+  VerificationCharacter,
+  VerificationSnapshot
 } from '#domain/adventure-verification/index.js'
 
-export interface VerificationCandidate extends VerificationCharacter {
+interface VerificationProfile extends VerificationCharacter {
   readonly characterName: string
   readonly jobName: string
   readonly fame: number
-  readonly equipmentSnapshot: Readonly<Record<string, string>>
+}
+
+interface StoredCandidate extends VerificationProfile {
+  readonly equipment: unknown
+}
+
+export interface VerificationCandidate extends VerificationProfile {
+  readonly equipmentSnapshot: VerificationSnapshot
   readonly slots: readonly string[]
 }
 
@@ -24,8 +32,13 @@ type Issuance =
     }
   | { kind: 'rateLimited'; retryAt: Date }
 
+interface ReservedChallenge extends VerificationChallenge {
+  readonly adventureName: string
+  readonly owner: VerificationAdventure['owner']
+}
+
 type Attempt =
-  | { kind: 'reserved'; challenge: VerificationChallenge & { adventureName: string } }
+  | { kind: 'reserved'; challenge: ReservedChallenge }
   | { kind: 'missing' }
   | { kind: 'attemptsExhausted'; challenge: VerificationChallenge }
   | { kind: 'attemptTooSoon'; challenge: VerificationChallenge; retryAt: Date }
@@ -40,7 +53,7 @@ export interface AdventureVerificationRepository {
     adventureId: bigint,
     accountId: bigint
   ): Promise<(VerificationAdventure & { needsVerification: boolean }) | null>
-  listCandidates(adventureId: bigint): Promise<readonly VerificationCharacter[]>
+  listCandidates(adventureId: bigint): Promise<readonly StoredCandidate[]>
   findActive(accountId: bigint, adventureId: bigint): Promise<VerificationChallenge | null>
   issueRetryAt(accountId: bigint): Promise<Date | null>
   issue(

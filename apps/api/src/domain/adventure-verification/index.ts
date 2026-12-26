@@ -8,7 +8,10 @@ export {
 
 export {
   type EquipmentObservation,
+  type VerificationSnapshot,
+  createVerificationSnapshot,
   matchesEquipmentRemoval,
+  readStoredEquipment,
   readWornEquipment,
   verificationEquipmentSchema,
   verificationItemId

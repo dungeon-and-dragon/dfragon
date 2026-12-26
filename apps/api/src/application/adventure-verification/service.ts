@@ -1,10 +1,27 @@
 import {
   type VerificationAdventure,
+  type VerificationCharacter,
   AdventureVerificationFailure,
-  matchesEquipmentRemoval
+  createVerificationSnapshot,
+  matchesEquipmentRemoval,
+  readStoredEquipment
 } from '#domain/adventure-verification/index.js'
 import type { FetchVerificationEquipment } from './ports.js'
 import type { AdventureVerificationRepository, VerificationCandidate } from './repository.js'
+
+function separateOwnerAnchor(
+  owner: VerificationAdventure['owner'],
+  target: VerificationCharacter
+): VerificationCharacter | null {
+  if (
+    owner === null ||
+    (owner.anchorServerId === target.serverId && owner.anchorCharacterId === target.characterId)
+  ) {
+    return null
+  }
+
+  return { serverId: owner.anchorServerId, characterId: owner.anchorCharacterId }
+}
 
 export class AdventureVerificationService {
   constructor(
@@ -55,7 +72,7 @@ export class AdventureVerificationService {
       throw new AdventureVerificationFailure('issueRateLimited', undefined, retryAt)
     }
 
-    const candidate = await this.selectCandidate(adventure, accountId, signal)
+    const candidate = await this.selectCandidate(adventure)
     signal.throwIfAborted()
     const result = await this.repository.issue(this.newId(), accountId, adventure, [candidate])
 
@@ -99,9 +116,26 @@ export class AdventureVerificationService {
       throw new AdventureVerificationFailure('nameMismatch', challenge)
     }
 
-    const observed = await this.fetchEquipment(challenge, signal).catch(() => {
+    const { owner, serverId, characterId } = challenge
+    const anchor = separateOwnerAnchor(owner, challenge)
+    const [observed, anchorObservation] = await Promise.all([
+      this.fetchEquipment({ serverId, characterId }, signal),
+      anchor !== null ? this.fetchEquipment(anchor, signal) : null
+    ]).catch(() => {
       throw new AdventureVerificationFailure('equipmentUnavailable', challenge)
     })
+
+    if (owner !== null) {
+      const proof = anchor !== null ? anchorObservation : observed
+      const invalidOwnerProof =
+        (proof !== null && proof.adventureName !== challenge.adventureName) ||
+        (proof === null && owner.accountId !== accountId)
+
+      if (invalidOwnerProof) {
+        throw new AdventureVerificationFailure('identityChanged')
+      }
+    }
+
     if (observed === null) {
       throw new AdventureVerificationFailure('equipmentUnavailable', challenge)
     }
@@ -142,54 +176,28 @@ export class AdventureVerificationService {
     throw new AdventureVerificationFailure(result.kind)
   }
 
-  private async selectCandidate(
-    adventure: VerificationAdventure,
-    accountId: bigint,
-    signal: AbortSignal
-  ): Promise<VerificationCandidate> {
+  private async selectCandidate(adventure: VerificationAdventure): Promise<VerificationCandidate> {
     const characters = await this.repository.listCandidates(adventure.id)
-    const owner = adventure.owner
-    const anchor =
-      owner !== null
-        ? { serverId: owner.anchorServerId, characterId: owner.anchorCharacterId }
-        : null
-    const anchorObservation = anchor !== null ? await this.fetchEquipment(anchor, signal) : null
-    if (
-      (anchorObservation !== null && anchorObservation.adventureName !== adventure.name) ||
-      (owner !== null && owner.accountId !== accountId && anchorObservation === null)
-    ) {
-      throw new AdventureVerificationFailure('identityChanged')
-    }
+    const candidates = characters.flatMap(({ equipment, ...character }) => {
+      const worn = readStoredEquipment(equipment)
 
-    if (characters.length === 0) {
+      if (worn === null || worn.size === 0) {
+        return []
+      }
+
+      return [{ ...character, worn }]
+    })
+
+    if (candidates.length === 0) {
       throw new AdventureVerificationFailure('noCandidate')
     }
 
-    const selected = characters[this.randomIndex(characters.length)]
-    const observed =
-      anchor?.serverId === selected.serverId && anchor.characterId === selected.characterId
-        ? anchorObservation
-        : await this.fetchEquipment(selected, signal)
+    const { worn, ...selected } = candidates[this.randomIndex(candidates.length)]
+    const needsOwnerCheck = separateOwnerAnchor(adventure.owner, selected) !== null
+    const equipmentSnapshot = createVerificationSnapshot(worn, needsOwnerCheck)
+    const slots = this.shuffleSlots(worn.keys())
 
-    if (observed === null) {
-      throw new AdventureVerificationFailure('noCandidate')
-    }
-
-    if (observed.adventureName !== adventure.name) {
-      throw new AdventureVerificationFailure('identityChanged')
-    }
-
-    if (observed.equipment.size === 0) {
-      throw new AdventureVerificationFailure('noCandidate')
-    }
-
-    const { serverId, characterId, characterName, equipment } = observed
-    const jobName = observed.jobGrowName ?? observed.jobName
-    const fame = observed.fame ?? 0
-    const equipmentSnapshot = Object.fromEntries(equipment)
-    const slots = this.shuffleSlots(equipment.keys())
-
-    return { serverId, characterId, characterName, fame, jobName, equipmentSnapshot, slots }
+    return { ...selected, equipmentSnapshot, slots }
   }
 
   private shuffleSlots(slots: Iterable<string>): string[] {

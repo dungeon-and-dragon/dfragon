@@ -33,7 +33,7 @@ const failures = {
   noCandidate: [
     409,
     'VERIFICATION_NO_CANDIDATE',
-    '인증에 사용할 장비를 찾지 못했습니다. 다시 시도해 주세요.'
+    '인증에 사용할 장비를 찾지 못했습니다. 모험단에 속한 캐릭터의 상세 정보를 새로고침한 뒤 다시 시도해 주세요.'
   ],
   noCombination: [
     409,

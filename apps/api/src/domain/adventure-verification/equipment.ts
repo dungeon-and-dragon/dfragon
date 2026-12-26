@@ -9,7 +9,14 @@ const requiredId = z
   .min(1)
   .refine((value) => value === value.trim() && !value.includes('\0'))
 const slotSchema = z.enum(VERIFICATION_SLOTS)
-const snapshotSchema = z.partialRecord(slotSchema, requiredId)
+const OWNER_CHECK_ON_CONFIRM = 'on-confirm'
+const snapshotSchema = z.partialRecord(z.enum([...VERIFICATION_SLOTS, 'ownerCheck']), requiredId)
+
+export type VerificationSnapshot = Readonly<
+  Partial<Record<(typeof VERIFICATION_SLOTS)[number], string>>
+> & {
+  readonly ownerCheck?: typeof OWNER_CHECK_ON_CONFIRM
+}
 
 export const verificationEquipmentSchema = z.object({
   serverId: requiredId,
@@ -45,6 +52,30 @@ export function readWornEquipment(rows: z.output<typeof verificationEquipmentSch
   return gear
 }
 
+export function readStoredEquipment(value: unknown) {
+  const rows = verificationEquipmentSchema.shape.equipment.safeParse(value)
+
+  if (!rows.success) {
+    return null
+  }
+
+  return readWornEquipment(rows.data)
+}
+
+export function createVerificationSnapshot(
+  equipment: ReadonlyMap<string, string>,
+  needsOwnerCheck: boolean
+): VerificationSnapshot {
+  const slots = Object.fromEntries(equipment)
+
+  if (needsOwnerCheck) {
+    // 구버전은 발급 때만 기존 소유자를 확인한다. 롤백해도 별도 확인이 남은 요청은 알 수 없는 키로 거절하게 한다.
+    return { ...slots, ownerCheck: OWNER_CHECK_ON_CONFIRM }
+  }
+
+  return slots
+}
+
 function readSnapshot(slotId: string, storedSnapshot: unknown) {
   const slot = slotSchema.safeParse(slotId)
   const snapshot = snapshotSchema.safeParse(storedSnapshot)
@@ -53,13 +84,19 @@ function readSnapshot(slotId: string, storedSnapshot: unknown) {
     return null
   }
 
-  const itemId = snapshot.data[slot.data]
+  const { ownerCheck, ...equipment } = snapshot.data
+
+  if (ownerCheck !== undefined && ownerCheck !== OWNER_CHECK_ON_CONFIRM) {
+    return null
+  }
+
+  const itemId = equipment[slot.data]
 
   if (itemId === undefined) {
     return null
   }
 
-  return { itemId, equipment: snapshot.data }
+  return { itemId, equipment }
 }
 
 export function verificationItemId(slotId: string, storedSnapshot: unknown) {
