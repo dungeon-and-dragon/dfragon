@@ -2710,7 +2710,9 @@ it('소울 결정 가격은 전용 주소에서만 보이고 홈을 다녀와도
       )
     ].map((row) => [...row.cells].map((cell) => cell.textContent))
 
-  await vi.waitFor(() => expect(priceRows()[0]).toEqual(['', '1,250', '625']))
+  await vi.waitFor(() =>
+    expect(priceRows()[0]).toEqual(['레어 소울 결정', '1,250', '625', '30,625'])
+  )
   expect(container.querySelector('main h1')?.textContent).toBe('소울 결정 가격')
   expect(document.title).toBe('소울 결정 가격 - DFragon')
   expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
