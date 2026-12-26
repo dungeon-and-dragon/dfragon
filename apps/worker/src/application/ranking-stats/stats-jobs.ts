@@ -2,14 +2,12 @@ import type { MaleCrusaderRole, SkillStyleSampleJob } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
-import { roundAverageFame } from '#domain/ranking-stats/index.js'
 import { defineJob, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
 import type { StatsJobRepository } from './repository.js'
 
 const DAILY_AT_MIDNIGHT = '0 0 * * *'
-// 운영 크기 합성 데이터(캐릭터 55.8만, 스킬 스타일 40.4만 행, PostgreSQL 18.6)에서 통계는 0.3초, 스킬 채택률은
+// 운영 크기 합성 데이터(캐릭터 55.8만, 스킬 스타일 40.4만 행, PostgreSQL 18.6)에서 스킬 채택률은
 // 82 전직에 22.5초 걸렸다. 운영 장비와 설정 차이를 감안해 열 배 넘게 둔다.
-const CHARACTER_STATS_DELAY_MINUTES = 5
 const SKILL_ADOPTION_DELAY_MINUTES = 10
 // 세트를 받은 캐릭터 70만 명의 합성 데이터(PostgreSQL 18.7)에서 표본별로 약 8초 걸렸다. 위와 같이 넉넉히 둔다.
 const SET_ADOPTION_DELAY_MINUTES = 5
@@ -29,14 +27,6 @@ export class StatsJobService {
     private readonly repository: StatsJobRepository,
     private readonly now: () => Date = () => new Date()
   ) {}
-
-  async computeCharacterStats(): Promise<{ total: number }> {
-    const computedAt = this.now()
-    const stats = roundAverageFame(await this.repository.readCharacterStats())
-    await this.repository.saveCharacterStats({ ...stats, computedAt })
-
-    return { total: stats.total }
-  }
 
   async computeSkillAdoption(
     reportProgress: (done: number, total: number) => void
@@ -84,19 +74,6 @@ export class StatsJobService {
 
     return { items }
   }
-}
-
-export function createCharacterStatsJob(service: StatsJobService) {
-  return defineJob({
-    name: 'character-stats',
-    displayName: '통계',
-    description: '통계 화면에 쓰는 집계를 계산해 저장합니다.',
-    schedule: DAILY_AT_MIDNIGHT,
-    argsSchema: z.object({}),
-    delayMinutes: CHARACTER_STATS_DELAY_MINUTES,
-    neopleApi: null,
-    run: () => service.computeCharacterStats()
-  })
 }
 
 export function createSkillAdoptionJob(service: StatsJobService) {

@@ -8,7 +8,6 @@ import {
   readStoredCharacters,
   storedDealerSkillLearnedSql
 } from './adventure-guild.js'
-import { awakenedSql, awakenedWhere } from './awakened.js'
 import type { CharacterEquipmentSet, CharacterOathSet } from './character-sets.js'
 import type { CharacterScoreKind } from './character-score.js'
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
@@ -277,37 +276,6 @@ function sortSource({
   return { value, join, conditions }
 }
 
-export type ServerCount = {
-  serverId: string
-  count: number
-}
-
-export type FameBucket = {
-  from: number
-  to: number
-  count: number
-}
-
-export type JobCount = {
-  jobId: string
-  jobGrowId: string
-  jobName: string
-  jobGrowName: string
-  count: number
-  averageFame: number | null
-  fameBuckets: FameBucket[]
-}
-
-export type CharacterStats = {
-  total: number
-  servers: ServerCount[]
-  jobs: JobCount[]
-  fameDistribution: FameBucket[]
-}
-
-const FAME_BUCKET_SIZE = 1_000
-const JOB_FAME_BUCKET_SIZE = 10_000
-
 type FameRankingSource = {
   sortValue: Prisma.Sql
   joins: Prisma.Sql
@@ -390,141 +358,4 @@ export async function countFameRanking(
   }
 
   return row.count
-}
-
-async function readServerCounts(client: DatabaseClient): Promise<ServerCount[]> {
-  const rows = await client.character.groupBy({
-    by: ['serverId'],
-    where: awakenedWhere,
-    _count: { _all: true },
-    orderBy: [{ _count: { serverId: 'desc' } }, { serverId: 'asc' }]
-  })
-
-  return rows.map(({ serverId, _count }) => ({ serverId, count: _count._all }))
-}
-
-async function readJobCounts(client: DatabaseClient): Promise<JobCount[]> {
-  const rows = await client.character.groupBy({
-    by: ['jobId', 'jobGrowId', 'jobName', 'jobGrowName'],
-    where: {
-      jobId: { not: null },
-      jobGrowId: { not: null },
-      jobName: { not: null },
-      ...awakenedWhere
-    },
-    _count: { _all: true },
-    _avg: { fame: true },
-    orderBy: [{ _count: { jobId: 'desc' } }, { jobId: 'asc' }, { jobGrowId: 'asc' }]
-  })
-
-  const bucketsByJob = await readJobFameBuckets(client)
-
-  return rows.flatMap(({ jobId, jobGrowId, jobName, jobGrowName, _count, _avg }) => {
-    if (jobId === null || jobGrowId === null || jobName === null || jobGrowName === null) {
-      return []
-    }
-
-    const fameBuckets = bucketsByJob.get(jobKeyOf(jobId, jobGrowId)) ?? []
-
-    return [
-      {
-        jobId,
-        jobGrowId,
-        jobName,
-        jobGrowName,
-        count: _count._all,
-        averageFame: _avg.fame,
-        fameBuckets
-      }
-    ]
-  })
-}
-
-function jobKeyOf(jobId: string, jobGrowId: string): string {
-  return `${jobId}/${jobGrowId}`
-}
-
-async function readJobFameBuckets(client: DatabaseClient): Promise<Map<string, FameBucket[]>> {
-  const rows = await client.$queryRaw<
-    { jobId: string; jobGrowId: string; from: number; count: number }[]
-  >`
-    SELECT job_id AS "jobId", job_grow_id AS "jobGrowId",
-      (fame / ${JOB_FAME_BUCKET_SIZE}::int * ${JOB_FAME_BUCKET_SIZE}::int) AS "from",
-      count(*)::int AS count
-    FROM characters
-    WHERE job_id IS NOT NULL AND job_grow_id IS NOT NULL AND fame IS NOT NULL AND ${awakenedSql}
-    GROUP BY 1, 2, 3
-    ORDER BY 1, 2, 3`
-
-  const buckets = new Map<string, FameBucket[]>()
-
-  for (const { jobId, jobGrowId, from, count } of rows) {
-    const key = jobKeyOf(jobId, jobGrowId)
-    const bucket = { from, to: from + JOB_FAME_BUCKET_SIZE, count }
-    buckets.set(key, [...(buckets.get(key) ?? []), bucket])
-  }
-
-  return buckets
-}
-
-async function readFameDistribution(client: DatabaseClient): Promise<FameBucket[]> {
-  const rows = await client.$queryRaw<{ from: number; count: number }[]>`
-    SELECT (fame / ${FAME_BUCKET_SIZE}::int * ${FAME_BUCKET_SIZE}::int) AS "from", count(*)::int AS count
-    FROM characters
-    WHERE fame IS NOT NULL AND ${awakenedSql}
-    GROUP BY 1
-    ORDER BY 1`
-
-  return rows.map(({ from, count }) => {
-    const to = from + FAME_BUCKET_SIZE
-
-    return { from, to, count }
-  })
-}
-
-export async function readCharacterStats(client: DatabaseClient): Promise<CharacterStats> {
-  const [total, servers, jobs, fameDistribution] = await Promise.all([
-    client.character.count({ where: awakenedWhere }),
-    readServerCounts(client),
-    readJobCounts(client),
-    readFameDistribution(client)
-  ])
-
-  return { total, servers, jobs, fameDistribution }
-}
-
-export type CharacterStatsSnapshot = CharacterStats & {
-  computedAt: Date
-}
-
-export async function saveCharacterStats(
-  client: DatabaseClient,
-  { computedAt, total, servers, jobs, fameDistribution }: CharacterStatsSnapshot
-): Promise<void> {
-  const values = { computedAt, total, servers, jobs, fameDistribution }
-  await client.characterStatsSnapshot.upsert({
-    where: { id: 1 },
-    create: values,
-    update: values
-  })
-}
-
-export async function readCharacterStatsSnapshot(
-  client: DatabaseClient
-): Promise<CharacterStatsSnapshot | null> {
-  const [snapshot] = await client.$queryRaw<StoredCharacterStatsSnapshot[]>`
-    SELECT computed_at AS "computedAt", total, servers, jobs, fame_distribution AS "fameDistribution"
-    FROM character_stats`
-  if (snapshot === undefined) {
-    return null
-  }
-
-  // 직업별 명성 구간을 저장하기 전에 만든 스냅샷은 다음 계산 전까지 구간 없이 남아 있다.
-  const jobs = snapshot.jobs.map(({ fameBuckets = [], ...job }) => ({ ...job, fameBuckets }))
-
-  return { ...snapshot, jobs }
-}
-
-type StoredCharacterStatsSnapshot = Omit<CharacterStatsSnapshot, 'jobs'> & {
-  jobs: (Omit<JobCount, 'fameBuckets'> & { fameBuckets?: FameBucket[] })[]
 }

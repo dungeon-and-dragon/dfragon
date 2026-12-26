@@ -1,6 +1,5 @@
 import { LRUCache } from 'lru-cache'
 import type {
-  CharacterStatsSnapshot,
   EquipmentAdoptionDateQuery,
   FameRankingFilter,
   ItemAdoption,
@@ -100,10 +99,6 @@ export class RankingStatsService {
     return { characters, pageCount }
   }
 
-  stats(): Promise<CharacterStatsSnapshot | null> {
-    return this.repository.readCharacterStatsSnapshot()
-  }
-
   skillStats({
     snapshotDate,
     ...job
@@ -143,7 +138,6 @@ export class RankingStatsService {
 export const emptyRankingStatsRepository: RankingStatsRepository = {
   readFameRanking: async () => [],
   countFameRanking: async () => 0,
-  readCharacterStatsSnapshot: async () => null,
   readJobSkillAdoptionSnapshot: async () => null,
   readSkillAdoptionDateSnapshot: async () => null,
   readSetAdoption: async () => emptySetAdoption,

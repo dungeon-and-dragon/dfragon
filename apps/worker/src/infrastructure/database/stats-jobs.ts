@@ -1,6 +1,4 @@
 import {
-  type CharacterStats,
-  type CharacterStatsSnapshot,
   type DatabaseClient,
   type JobSkillAdoption,
   type JobSkillAdoptionQuery,
@@ -9,26 +7,16 @@ import {
   type SkillAdoptionSampleFilter,
   type SkillStyleSampleJob,
   deleteJobSkillAdoptionComputedBefore,
-  readCharacterStats,
   readFamedJobGrows,
   readJobSkillAdoption,
   replaceItemAdoption,
   replaceSetAdoption,
-  saveCharacterStats,
   saveJobSkillAdoption
 } from '@dfragon/database'
 import type { StatsJobRepository } from '#application/ranking-stats/repository.js'
 
 export class DatabaseStatsJobRepository implements StatsJobRepository {
   constructor(private readonly client: DatabaseClient) {}
-
-  readCharacterStats(): Promise<CharacterStats> {
-    return readCharacterStats(this.client)
-  }
-
-  saveCharacterStats(snapshot: CharacterStatsSnapshot): Promise<void> {
-    return saveCharacterStats(this.client, snapshot)
-  }
 
   readFamedJobGrows(): Promise<SkillStyleSampleJob[]> {
     return readFamedJobGrows(this.client)
