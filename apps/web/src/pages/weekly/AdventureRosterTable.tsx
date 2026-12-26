@@ -2,6 +2,8 @@ import {
   Button,
   Checkbox,
   CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   DataTable,
   IconButton,
   Pagination,
@@ -12,10 +14,10 @@ import {
   type TableSort,
   useDataTable
 } from '@dfragon/ui'
-import { type CSSProperties, useState } from 'react'
+import { type CSSProperties, type DragEvent, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
-import { DEFAULT_ROSTER_PREFERENCES } from '#shared/ui/table-preferences'
-import { SortableHeading } from '#shared/ui/SortableHeading'
+import { DEFAULT_ROSTER_PREFERENCES, updateRosterPreferences } from '#shared/ui/table-preferences'
+import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnSettings'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import { characterKey } from './api/owned-management'
@@ -29,6 +31,7 @@ import {
   parseRosterClearStatus,
   toRosterColumnFilters
 } from './roster-filter'
+import { clearKey, useRosterLayout, useRosterWidth } from './roster-layout'
 import { RosterFilterBar } from './RosterFilterBar'
 
 export type AdventureRosterRow = Pick<
@@ -104,8 +107,6 @@ export function AdventureRosterTable({
   filter,
   sorting,
   onSortingChange,
-  pinned,
-  onPinnedChange,
   onResetPreferences,
   canResetPreferences = false,
   pageSize,
@@ -122,8 +123,6 @@ export function AdventureRosterTable({
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
-  pinned?: boolean
-  onPinnedChange?: (pinned: boolean) => void
   onResetPreferences?: () => void
   canResetPreferences?: boolean
   pageSize?: number
@@ -177,17 +176,28 @@ export function AdventureRosterTable({
     return `${row.adventureId}/${characterKey(row)}`
   }
 
-  const defaultPinnedLeft = ['select', 'character']
-  const pinnedLeft = pinned ? defaultPinnedLeft : []
-  const compactSelectWidth = 40
-  const compactCharacterWidth = 168
-  const compactClearWidth = 60
-  const compactVisibilityWidth = 52
-  const tableStyle = {
-    '--roster-select-width': `${compactSelectWidth}px`,
-    '--roster-clear-width': `${compactClearWidth}px`,
-    '--roster-min-width': `${compactSelectWidth + compactCharacterWidth + compactVisibilityWidth + columns.length * compactClearWidth}px`
-  } as CSSProperties
+  const [observe, width] = useRosterWidth()
+  const layout = useRosterLayout(columns, showAdventure, width)
+  const showFame = layout.showInline('fame')
+  const showScore = layout.showInline('score')
+  const showLabel = showAdventure && layout.showInline('adventure')
+
+  function toggleCharacterPin(): void {
+    updateRosterPreferences({ pinned: !layout.pinned })
+  }
+
+  function heading(column: TableColumnState, label: string, title?: string) {
+    return (
+      <RosterHeading
+        column={column}
+        label={label}
+        title={title}
+        onMove={layout.moveColumn}
+        onSort={onSortingChange === undefined ? resetToFirstPage : undefined}
+      />
+    )
+  }
+
   const table = useDataTable<AdventureRosterRow>({
     data: rows,
     getRowId,
@@ -201,15 +211,20 @@ export function AdventureRosterTable({
     globalFilter: activeFilter.search,
     globalFilterFn: (row, query) => matchesRosterSearch(row.characterName, query),
     columnFilters: toRosterColumnFilters(activeFilter),
-    columnVisibility: { role: false, clears: false },
-    defaultColumnPinning: { left: defaultPinnedLeft },
-    columnPinning: pinned !== undefined ? { left: pinnedLeft } : undefined,
+    columnVisibility: layout.columnVisibility,
+    columnPinning: layout.columnPinning,
+    columnOrder: layout.columnOrder,
+    enableColumnResizing: true,
+    columnSizing: layout.columnSizing,
+    onColumnSizingChange: layout.resize,
     columns: [
       {
         id: 'select',
         enableSorting: false,
         enableHiding: false,
-        col: <col className="w-[40px]" />,
+        enableResizing: false,
+        enableReordering: false,
+        ...layout.sizeOf('select'),
         header: (_column, header) => {
           function handleToggleAll(checked: boolean): void {
             header.toggleAllPageRowsSelected(checked)
@@ -246,92 +261,65 @@ export function AdventureRosterTable({
       },
       {
         id: 'character',
-        col: <col className="@max-[980px]/adventure:w-[168px]" />,
-        header: (column) => {
-          function handleTogglePin(): void {
-            toggleCharacterPin(column.pinned === 'left')
-          }
-
-          return <CharacterPinHeader column={column} onTogglePin={handleTogglePin} />
-        },
-        cell: (row, _index, column) => {
-          const pinStyle =
-            column.pinned === 'left' ? { left: 'var(--roster-select-width)' } : undefined
-
-          return (
-            <td
-              className="py-0 pl-1 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1"
-              style={pinStyle}
-            >
-              <CharacterCell
-                character={row}
-                hideServer
-                stackOnCompact
-                narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
-                narrowStats={
+        enableHiding: false,
+        enableReordering: false,
+        ...layout.sizeOf('character'),
+        col: layout.compact ? undefined : <col />,
+        header: (column) => <CharacterPinHeader column={column} onTogglePin={toggleCharacterPin} />,
+        cell: (row) => (
+          <td className="py-0 pl-1 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
+            <CharacterCell
+              character={row}
+              hideServer
+              stackOnCompact
+              narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
+              narrowStats={
+                showFame || showScore || showLabel ? (
                   <>
-                    <NarrowStats fame={row.fame} score={row.score} />
-                    {showAdventure && (
+                    {showFame && (
+                      <NarrowStats fame={row.fame} score={row.score} showsScore={showScore} />
+                    )}
+                    {!showFame && showScore && <ScoreValue score={row.score} />}
+                    {showLabel && (
                       <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
                     )}
                   </>
-                }
-              />
-            </td>
-          )
-        }
+                ) : undefined
+              }
+            />
+          </td>
+        )
       },
       showAdventure && {
         id: 'adventure',
-        enablePinning: false,
-        col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
-        header: (
-          <th scope="col" className={ROSTER_WIDE_ONLY}>
-            모험단
-          </th>
-        ),
+        ...layout.sizeOf('adventure'),
+        header: (column) => heading(column, '모험단'),
         cell: (row) => (
-          <td className={`text-fg-muted ${ROSTER_WIDE_ONLY}`}>
+          <td className="text-fg-muted">
             <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
           </td>
         )
       },
       {
         id: 'fame',
-        enablePinning: false,
-        col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
+        ...layout.sizeOf('fame'),
         sortValue: (row) => row.fame,
         filterFn: (row, value) =>
           matchesRosterMinFame(row.fame, typeof value === 'number' ? value : null),
-        header: (column) => (
-          <RosterSortHeading
-            column={column}
-            label="명성"
-            className={`table-num ${ROSTER_WIDE_ONLY}`}
-            onSort={onSortingChange === undefined ? resetToFirstPage : undefined}
-          />
-        ),
+        header: (column) => heading(column, '명성'),
         cell: (row) => (
-          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+          <td className="table-num">
             <CharacterMetric kind="fame" value={row.fame} />
           </td>
         )
       },
       {
         id: 'score',
-        enablePinning: false,
-        col: <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />,
+        ...layout.sizeOf('score'),
         sortValue: (row) => row.score?.value,
-        header: (column) => (
-          <RosterSortHeading
-            column={column}
-            label="점수"
-            className={`table-num ${ROSTER_WIDE_ONLY}`}
-            onSort={onSortingChange === undefined ? resetToFirstPage : undefined}
-          />
-        ),
+        header: (column) => heading(column, '점수'),
         cell: (row) => (
-          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+          <td className="table-num">
             <ScoreValue score={row.score} />
           </td>
         )
@@ -341,17 +329,8 @@ export function AdventureRosterTable({
 
         return {
           id,
-          enablePinning: false,
-          col: <col className="w-[64px] @max-[980px]/adventure:w-(--roster-clear-width)" />,
-          header: (
-            <th
-              scope="col"
-              title={clear.name}
-              className="px-0 text-center whitespace-normal [overflow-wrap:anywhere]"
-            >
-              {label}
-            </th>
-          ),
+          ...layout.sizeOf(id),
+          header: (column: TableColumnState) => heading(column, label, clear.name),
           cell: (row: AdventureRosterRow) => (
             <td className="px-0 text-center">
               <ClearCell available={row.weeklyClears !== null} cleared={hasClear(row, clear)} />
@@ -361,13 +340,8 @@ export function AdventureRosterTable({
       }),
       {
         id: 'visibility',
-        enablePinning: false,
-        col: <col className={ROSTER_VISIBILITY_COLUMN} />,
-        header: (
-          <th scope="col" className="px-0 text-center">
-            공개
-          </th>
-        ),
+        ...layout.sizeOf('visibility'),
+        header: (column) => heading(column, '공개'),
         cell: (row) => {
           function toggle(): void {
             onToggleVisibility(row)
@@ -409,21 +383,7 @@ export function AdventureRosterTable({
     ]
   })
 
-  function toggleCharacterPin(wasPinned: boolean): void {
-    if (onPinnedChange !== undefined) {
-      onPinnedChange(!wasPinned)
-
-      return
-    }
-
-    if (wasPinned) {
-      table.setColumnPinning({ left: [], right: [] })
-
-      return
-    }
-
-    table.setColumnPinning({ left: defaultPinnedLeft, right: [] })
-  }
+  const tableStyle = { '--roster-min-width': `${table.totalWidth}px` } as CSSProperties
 
   function handleClearSorting(): void {
     resetToFirstPage()
@@ -477,10 +437,10 @@ export function AdventureRosterTable({
   return (
     <>
       <div className="section-title @container/roster">
-        <h3 className={hasSelection ? '@max-[580px]/roster:sr-only' : undefined}>주간 현황</h3>
+        <h3 className={hasSelection ? '@max-[700px]/roster:sr-only' : 'mr-auto'}>주간 현황</h3>
         {hasSelection && (
-          <div className="section-title-actions min-w-0 text-xs @max-[580px]/roster:w-full @max-[580px]/roster:gap-1">
-            <div className="num mr-auto flex flex-wrap items-center gap-x-2">
+          <div className="section-title-actions min-w-0 text-xs @max-[580px]/roster:flex-1 @max-[580px]/roster:gap-1">
+            <div className="num mr-auto flex flex-wrap items-center gap-x-2 @max-[580px]/roster:flex-col">
               {hasVisibleSelection && <span>{visibleSelectedCount}명 선택</span>}
               {selectionNotice !== null && (
                 <span className="font-normal text-fg-subtle">
@@ -510,6 +470,17 @@ export function AdventureRosterTable({
             </Button>
           </div>
         )}
+        <div className="shrink-0">
+          <TableColumnSettings
+            items={layout.items}
+            hasChanges={layout.hasChanges}
+            resetLabelClassName="@max-[480px]/roster:sr-only"
+            onToggleVisibility={layout.toggleVisibility}
+            onTogglePin={layout.togglePin}
+            onMoveColumn={layout.moveColumn}
+            onReset={layout.reset}
+          />
+        </div>
       </div>
       {showToolbar && (
         <RosterFilterBar
@@ -520,7 +491,6 @@ export function AdventureRosterTable({
           filteredCount={table.filteredRowCount}
           hasSorting={table.sorting.length > 0}
           canReset={
-            pinned === false ||
             canResetPreferences ||
             table.pagination.pageIndex !== 0 ||
             table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
@@ -537,7 +507,9 @@ export function AdventureRosterTable({
         </div>
       )}
       <div
-        className="table-scroll @container/adventure @max-[980px]/adventure:[&>table]:min-w-(--roster-min-width)"
+        ref={observe}
+        className="table-scroll @container/adventure [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width)"
+        data-sized={layout.columnSizing.character !== undefined ? '' : undefined}
         style={tableStyle}
       >
         <DataTable
@@ -595,7 +567,6 @@ function CharacterPinHeader({
   const pinLabel = pinned ? '캐릭터 열 고정 해제' : '캐릭터 열 고정'
   const pinnedAttr = column.pinned || undefined
   const edgeAttr = isEdge ? 'true' : undefined
-  const pinStyle = pinned ? { left: 'var(--roster-select-width)' } : undefined
 
   return (
     <th
@@ -603,7 +574,9 @@ function CharacterPinHeader({
       className="pl-1"
       data-pinned={pinnedAttr}
       data-pinned-edge={edgeAttr}
-      style={pinStyle}
+      style={column.pinStyle}
+      data-resizable={pinned ? undefined : 'true'}
+      data-resizing={column.isResizing}
     >
       <div className="flex items-center justify-between gap-1">
         <span>캐릭터</span>
@@ -617,44 +590,99 @@ function CharacterPinHeader({
           onClick={onTogglePin}
         />
       </div>
+      <ColumnResizeHandle column={column} label="캐릭터" />
     </th>
   )
 }
 
-function RosterSortHeading({
+const ROSTER_COLUMN_MIME = 'application/x-dfragon-roster-column'
+
+function RosterHeading({
   column,
   label,
-  className,
+  title,
+  onMove,
   onSort
 }: {
   column: TableColumnState
   label: string
-  className: string
+  title?: string
+  onMove: (from: string, to: string) => void
   onSort?: () => void
 }): React.JSX.Element {
-  const direction = column.sortDirection === 'asc' ? 'ascending' : 'descending'
   const sorted = column.sortDirection !== false
-  const priority = column.sortIndex >= 0 ? column.sortIndex : null
+  const ascending = column.sortDirection === 'asc'
+  const direction = ascending ? 'ascending' : 'descending'
+  const Icon = ascending ? ChevronUpIcon : ChevronDownIcon
+  const priority = column.sortIndex + 1
+  const directionLabel = ascending ? '오름차순' : '내림차순'
+  const sortLabel = sorted ? `${label} 정렬, ${priority}순위 ${directionLabel}` : `${label} 정렬`
+  const textClass =
+    column.id === 'adventure'
+      ? undefined
+      : 'px-0 text-center whitespace-normal [overflow-wrap:anywhere]'
+  const className = column.canSort ? 'table-num' : textClass
 
   function handleSort(): void {
     onSort?.()
     column.toggleSort(true)
   }
 
-  return (
-    <SortableHeading
-      label={label}
-      direction={direction}
-      sorted={sorted}
-      priority={priority}
-      onSort={handleSort}
-      className={className}
-    />
-  )
-}
+  function handleDragStart(event: DragEvent): void {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData(ROSTER_COLUMN_MIME, column.id)
+  }
 
-function clearKey(clear: ClearName): string {
-  return `${clear.kind}/${clear.name}`
+  function handleDragOver(event: DragEvent): void {
+    event.preventDefault()
+  }
+
+  function handleDrop(event: DragEvent): void {
+    event.preventDefault()
+    onMove(event.dataTransfer.getData(ROSTER_COLUMN_MIME), column.id)
+  }
+
+  return (
+    <th
+      scope="col"
+      title={title}
+      className={className}
+      aria-sort={priority === 1 ? direction : undefined}
+      data-pinned={column.pinned || undefined}
+      data-pinned-edge={column.isLastPinnedLeft || undefined}
+      style={column.pinStyle}
+      data-resizable={column.pinned ? undefined : 'true'}
+      data-resizing={column.isResizing}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      {column.canSort ? (
+        <button
+          type="button"
+          className="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+          aria-label={sortLabel}
+          onClick={handleSort}
+          draggable
+          onDragStart={handleDragStart}
+        >
+          {sorted ? (
+            <span className="inline-flex items-center gap-1 text-signal">
+              {label}
+              <Icon className="size-icon-sm" />
+              <span className="num">{priority}</span>
+            </span>
+          ) : (
+            label
+          )}
+        </button>
+      ) : (
+        <span draggable onDragStart={handleDragStart} className="cursor-grab">
+          {label}
+        </span>
+      )}
+      <ColumnResizeHandle column={column} label={label} />
+    </th>
+  )
 }
 
 function hasClear(row: AdventureRosterRow, clear: ClearName): boolean {

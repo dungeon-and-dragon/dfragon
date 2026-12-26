@@ -4,6 +4,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   IconButton,
+  PinIcon,
   Popover,
   RefreshIcon
 } from '@dfragon/ui'
@@ -97,18 +98,22 @@ export function ColumnResizeHandle({
   )
 }
 
+type SettingItem = ColumnSettingItem & { canPin?: boolean }
+
 function ColumnSettingRow({
   item,
   previousId,
   nextId,
   disabled,
   onToggleVisibility,
+  onTogglePin,
   onMoveColumn
 }: {
-  item: ColumnSettingItem
+  item: SettingItem
   previousId: string | undefined
   nextId: string | undefined
   disabled: boolean
+  onTogglePin?: (id: string) => void
   onToggleVisibility: (id: string, visible: boolean) => void
   onMoveColumn: (fromId: string, toId: string) => void
 }): React.JSX.Element {
@@ -123,10 +128,16 @@ function ColumnSettingRow({
 
     pendingFocusRef.current = null
     const target = button.disabled
-      ? moveButtonsRef.current?.querySelector<HTMLButtonElement>('button:enabled')
+      ? moveButtonsRef.current?.querySelector<HTMLButtonElement>(
+          'button:enabled:not([aria-pressed])'
+        )
       : button
     target?.focus()
   })
+
+  function handleTogglePin(): void {
+    onTogglePin?.(item.id)
+  }
 
   function handleCheckedChange(checked: boolean): void {
     onToggleVisibility(item.id, checked)
@@ -157,6 +168,16 @@ function ColumnSettingRow({
         <span className="truncate">{item.label}</span>
       </label>
       <div ref={moveButtonsRef} className="flex shrink-0 items-center">
+        {onTogglePin && (
+          <IconButton
+            aria-label={`${item.label} 열 ${item.pinned ? '고정 해제' : '고정'}`}
+            size="sm"
+            pressed={item.pinned}
+            icon={<PinIcon filled={item.pinned} />}
+            disabled={disabled || item.canPin === false}
+            onClick={handleTogglePin}
+          />
+        )}
         <IconButton
           aria-label={`${item.label} 열 왼쪽으로 이동`}
           size="sm"
@@ -180,13 +201,17 @@ export function TableColumnSettings({
   items,
   hasChanges,
   disabled = false,
+  resetLabelClassName,
   onToggleVisibility,
+  onTogglePin,
   onMoveColumn,
   onReset
 }: {
-  items: readonly ColumnSettingItem[]
+  items: readonly SettingItem[]
   hasChanges: boolean
   disabled?: boolean
+  resetLabelClassName?: string
+  onTogglePin?: (id: string) => void
   onToggleVisibility: (id: string, visible: boolean) => void
   onMoveColumn: (fromId: string, toId: string) => void
   onReset: () => void
@@ -194,11 +219,21 @@ export function TableColumnSettings({
   const fixedItems = items.filter((item) => !item.canHide && !item.canReorder)
   const configurableItems = items.filter((item) => item.canHide || item.canReorder)
 
+  function neighbor(item: ColumnSettingItem, index: number): string | undefined {
+    const adjacent = configurableItems[index]
+    if (onTogglePin && adjacent?.pinned !== item.pinned) {
+      return undefined
+    }
+
+    return adjacent?.id
+  }
+
   return (
     <div className="flex items-center gap-2">
       {hasChanges && (
         <Button size="sm" variant="ghost" disabled={disabled} onClick={onReset}>
-          <RefreshIcon className="size-icon-sm" /> 초기화
+          <RefreshIcon className="size-icon-sm" />{' '}
+          <span className={resetLabelClassName}>초기화</span>
         </Button>
       )}
       <Popover.Root>
@@ -230,9 +265,10 @@ export function TableColumnSettings({
                 <ColumnSettingRow
                   key={item.id}
                   item={item}
-                  previousId={configurableItems[index - 1]?.id}
-                  nextId={configurableItems[index + 1]?.id}
+                  previousId={neighbor(item, index - 1)}
+                  nextId={neighbor(item, index + 1)}
                   disabled={disabled}
+                  onTogglePin={onTogglePin}
                   onToggleVisibility={onToggleVisibility}
                   onMoveColumn={onMoveColumn}
                 />

@@ -284,7 +284,7 @@ function AllAdventuresView({
 }): React.JSX.Element {
   const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
   const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
-  const { pinned, pageSize, groupPageSize } = useRosterPreferences()
+  const { pageSize, groupPageSize } = useRosterPreferences()
   const [combinedPageIndex, setCombinedPageIndex] = useState(0)
   const [groupPage, setGroupPage] = useState(1)
   const [resetVersion, setResetVersion] = useState(0)
@@ -314,7 +314,6 @@ function AllAdventuresView({
   }
   const safeCombinedPageIndex = Math.min(combinedPageIndex, combinedMaxIndex)
   const canReset =
-    !pinned ||
     pageSize !== DEFAULT_ROSTER_PREFERENCES.pageSize ||
     groupPageSize !== DEFAULT_GROUP_PAGE_SIZE ||
     (view === 'grouped' ? safeGroupPage !== 1 : safeCombinedPageIndex !== 0)
@@ -493,7 +492,7 @@ function Roster({
   pageIndex?: number
   onPageIndexChange?: (next: number) => void
 }): React.JSX.Element | null {
-  const { pinned, pageSize, groupPageSize } = useRosterPreferences()
+  const { pageSize, groupPageSize } = useRosterPreferences()
   const rows = orderedRosterRows(groupList)
   if (rows.length === 0) {
     return null
@@ -504,10 +503,6 @@ function Roster({
     if (next.pageSize !== pageSize) {
       updateRosterPreferences({ pageSize: next.pageSize })
     }
-  }
-
-  function handlePinnedChange(next: boolean): void {
-    updateRosterPreferences({ pinned: next })
   }
 
   return (
@@ -522,8 +517,6 @@ function Roster({
       filter={filter}
       sorting={sorting}
       onSortingChange={onSortingChange}
-      pinned={pinned}
-      onPinnedChange={handlePinnedChange}
       onResetPreferences={resetRosterPreferences}
       canResetPreferences={groupPageSize !== DEFAULT_GROUP_PAGE_SIZE}
       pageSize={pageSize}
