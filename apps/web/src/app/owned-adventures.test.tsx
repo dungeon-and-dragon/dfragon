@@ -225,6 +225,310 @@ it.each([1, 2])(
   }
 )
 
+function refreshButton(label = '갱신') {
+  return [...main().querySelectorAll<HTMLButtonElement>('header button')].find(
+    (button) => button.textContent === label
+  )
+}
+
+it('선택한 모험단만 갱신하고 동기화가 끝나면 캐릭터와 주간 클리어를 다시 표시한다', async () => {
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const clear = { kind: 'legion', name: '아포칼립스' }
+  const posts: unknown[] = []
+  const checks: string[] = []
+  let done = false
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        characters: [done ? { ...firstCharacter, characterName: '새이름' } : firstCharacter]
+      })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        clearNames: [clear],
+        characters: [{ ...firstCharacter, weeklyClears: done ? [clear] : [] }]
+      })
+    ),
+    http.post(`${adventurePath}/:adventureId/refresh`, async ({ params, request }) => {
+      posts.push([params.adventureId, request.headers.get(accessHeader), await request.json()])
+
+      return HttpResponse.json({ accepted: true })
+    }),
+    http.get(`${adventurePath}/:adventureId/refresh`, ({ params, request }) => {
+      checks.push(`${params.adventureId}/${request.headers.get(accessHeader)}`)
+      done = checks.length === 2
+
+      return HttpResponse.json({ pending: !done })
+    })
+  )
+
+  await open('/adventures?adventureId=%2231%22')
+  await shown(firstCharacter.characterName)
+  await vi.waitFor(() => expect(main().querySelector('tbody [aria-label="미완료"]')).not.toBeNull())
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+
+  try {
+    const button = refreshButton()!
+    await act(async () => {
+      button.click()
+      button.click()
+    })
+    await vi.waitFor(() => expect(checks).toEqual(['31/1']))
+    expect(refreshButton('받는 중')?.disabled).toBe(true)
+    expect(main().textContent).toContain(firstCharacter.characterName)
+    expect(main().querySelector('tbody [aria-label="미완료"]')).not.toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    await shown('새이름')
+    await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+    expect(main().querySelector('tbody [aria-label="완료"]')).not.toBeNull()
+    expect(checks).toEqual(['31/1', '31/1'])
+    expect(posts).toEqual([['31', '1', { accountId: '1' }]])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('갱신 요청 중에 다른 모험단을 열면 그 모험단의 버튼과 조회에 영향을 주지 않는다', async () => {
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const accepted = Promise.withResolvers<Response>()
+  const requests: string[] = []
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(`${adventurePath}/:adventureId/characters`, () =>
+      HttpResponse.json({ adventureName: '모험단', characters: roster })
+    ),
+    http.get(`${adventurePath}/:adventureId/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
+      requests.push(`POST ${params.adventureId}`)
+
+      return accepted.promise
+    }),
+    http.get(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
+      requests.push(`GET ${params.adventureId}`)
+
+      return HttpResponse.json({ pending: false })
+    })
+  )
+
+  await open('/adventures?adventureId=%2231%22')
+  await clickText('main header button', '갱신')
+  await shown('받는 중')
+  await clickText('[role="tab"]', '모험단2')
+  await vi.waitFor(() => expect(main().querySelector('h2')?.textContent).toBe('모험단2'))
+  expect(refreshButton()?.disabled).toBe(false)
+  await clickText('[role="tab"]', '모험단1')
+  await shown('받는 중')
+  accepted.resolve(HttpResponse.json({ accepted: true }))
+  await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+  expect(requests).toEqual(['POST 31', 'GET 31'])
+})
+
+it.each(['통합 목록', '모험단별 그룹'])(
+  '%s에서 재인증 대상은 빼고 전체를 갱신하며 실패한 요청과 상태 조회만 재시도한다',
+  async (view) => {
+    const adventures = ['31', '32', '33', '34'].map((adventureId, index) => ({
+      ...initialAdventure,
+      adventureId,
+      adventureName: `모험단${index + 1}`,
+      needsVerification: adventureId === '34'
+    }))
+    const posts: string[] = []
+    const checks: string[] = []
+    let retry = false
+    server.use(
+      http.get(adventurePath, () => HttpResponse.json({ adventures })),
+      http.get(`${adventurePath}/:adventureId/characters`, () =>
+        HttpResponse.json({ adventureName: '모험단', characters: [] })
+      ),
+      http.get(`${adventurePath}/:adventureId/weekly`, () =>
+        HttpResponse.json(storyAdventureWeekly)
+      ),
+      http.post(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
+        posts.push(String(params.adventureId))
+
+        if (!retry && params.adventureId === '32') {
+          return fail(500)
+        }
+
+        return HttpResponse.json({ accepted: true })
+      }),
+      http.get(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
+        checks.push(String(params.adventureId))
+
+        if (!retry && params.adventureId === '33') {
+          return fail(500)
+        }
+
+        return HttpResponse.json({ pending: false })
+      })
+    )
+
+    await open('/adventures?adventureId=all')
+    await clickText('main button', view)
+    await clickText('main header button', '갱신')
+    await shown('갱신 다시 시도')
+    expect(posts.toSorted()).toEqual(['31', '32', '33'])
+    expect(checks.toSorted()).toEqual(['31', '33'])
+    await clickText('[role="tab"]', '모험단1')
+    await shown('수정')
+    expect(refreshButton()?.disabled).toBe(true)
+    await clickText('[role="tab"]', '모험단3')
+    await shown('상태 다시 확인')
+    await clickText('[role="tab"]', '모험단4')
+    await shown('재인증')
+    expect(main().textContent).not.toContain('갱신')
+    await clickText('[role="tab"]', '전체 보기')
+    retry = true
+    await clickText('main header button', '갱신 다시 시도')
+    await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+    expect(posts.toSorted()).toEqual(['31', '32', '32', '33'])
+    expect(checks.toSorted()).toEqual(['31', '32', '33', '33'])
+  }
+)
+
+it.each([
+  ['POST', '갱신 다시 시도', ['POST 31', 'POST 31', 'GET 31']],
+  ['GET', '상태 다시 확인', ['POST 31', 'GET 31', 'GET 31']]
+] as const)(
+  '개별 갱신의 %s 실패를 전체 보기에서 재시도해도 다른 모험단은 갱신하지 않는다',
+  async (method, label, expected) => {
+    const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+    const requests: string[] = []
+    let retry = false
+    server.use(
+      http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+      http.get(`${adventurePath}/:adventureId/characters`, () =>
+        HttpResponse.json({ adventureName: '모험단', characters: [] })
+      ),
+      http.get(`${adventurePath}/:adventureId/weekly`, () =>
+        HttpResponse.json(storyAdventureWeekly)
+      ),
+      http.post(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
+        requests.push(`POST ${params.adventureId}`)
+
+        if (!retry && method === 'POST') {
+          return fail(500)
+        }
+
+        return HttpResponse.json({ accepted: true })
+      }),
+      http.get(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
+        requests.push(`GET ${params.adventureId}`)
+
+        if (!retry && method === 'GET') {
+          return fail(500)
+        }
+
+        return HttpResponse.json({ pending: false })
+      })
+    )
+
+    await open('/adventures?adventureId=%2231%22')
+    await clickText('main header button', '갱신')
+    await shown(label)
+    await clickText('[role="tab"]', '전체 보기')
+    await shown('모험단2에 캐릭터가 없습니다.')
+    retry = true
+    await clickText('main header button', label)
+    await vi.waitFor(() => expect(refreshButton()).toBeDefined())
+    expect(requests).toEqual(expected)
+    await clickText('main header button', '갱신')
+    await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+    expect(requests).toEqual([...expected, 'POST 32', 'GET 32'])
+  }
+)
+
+it.each([
+  ['characters', '캐릭터를 조회하지 못했습니다.'],
+  ['weekly', '주간 현황을 조회하지 못했습니다.']
+] as const)(
+  '동기화 후 %s 조회에 실패하면 갱신을 다시 요청하지 않고 표를 복구한다',
+  async (path, message) => {
+    const post = vi.fn(() => HttpResponse.json({ accepted: true }))
+    const clear = { kind: 'legion', name: '아포칼립스' }
+    let synced = false
+    let retry = false
+    server.use(
+      http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+      http.post(`${adventurePath}/31/refresh`, post),
+      http.get(`${adventurePath}/31/refresh`, () => {
+        synced = true
+
+        return HttpResponse.json({ pending: false })
+      }),
+      http.get(`${adventurePath}/31/characters`, () => {
+        if (synced && !retry && path === 'characters') {
+          return fail(500)
+        }
+
+        const characters = synced
+          ? [{ ...firstCharacter, characterName: '새이름' }]
+          : [firstCharacter]
+
+        return HttpResponse.json({ adventureName: '모험단1', characters })
+      }),
+      http.get(`${adventurePath}/31/weekly`, () => {
+        if (synced && !retry && path === 'weekly') {
+          return fail(500)
+        }
+
+        return HttpResponse.json({
+          adventureName: '모험단1',
+          clearNames: [clear],
+          characters: [{ ...firstCharacter, weeklyClears: synced ? [clear] : [] }]
+        })
+      })
+    )
+
+    await open('/adventures')
+    await vi.waitFor(() =>
+      expect(main().querySelector('tbody [aria-label="미완료"]')).not.toBeNull()
+    )
+    await clickText('main header button', '갱신')
+    await shown(message)
+    retry = true
+    await clickText('main header button', '상태 다시 확인')
+    await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+    expect(main().textContent).not.toContain(message)
+    expect(main().textContent).toContain('새이름')
+    expect(main().querySelector('tbody [aria-label="완료"]')).not.toBeNull()
+    expect(post).toHaveBeenCalledTimes(1)
+  }
+)
+
+it('갱신 상태 조회에서 재인증을 요구하면 해당 모험단의 주간 현황과 갱신 버튼을 내린다', async () => {
+  let needsVerification = false
+  server.use(
+    http.get(adventurePath, () =>
+      HttpResponse.json({ adventures: [{ ...initialAdventure, needsVerification }] })
+    ),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: '모험단1', characters: roster })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/refresh`, () => HttpResponse.json({ accepted: true })),
+    http.get(`${adventurePath}/31/refresh`, () => {
+      needsVerification = true
+
+      return HttpResponse.json(
+        { error: { code: 'ADVENTURE_REVERIFICATION_REQUIRED' } },
+        { status: 409 }
+      )
+    })
+  )
+
+  await open('/adventures')
+  await shown(firstCharacter.characterName)
+  await clickText('main header button', '갱신')
+  await shown('재인증')
+  expect(main().textContent).not.toContain(firstCharacter.characterName)
+  expect(main().textContent).not.toContain('갱신')
+  expect(main().textContent).not.toContain('상태 다시 확인')
+})
+
 it('주간 현황에서 연속으로 바꾼 공개 여부는 마지막 알림만 잠시 표시한다', async () => {
   server.use(
     http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
@@ -324,6 +628,7 @@ it('주간 현황과 수정 화면에서 캐릭터별로 공개 여부를 바꾸
   expect(main().textContent).not.toContain('숙제 포함')
   expect(main().textContent).not.toContain('숙제 제외')
   expect(main().querySelector('table [role="checkbox"], table input[type="checkbox"]')).toBeNull()
+  expect(main().textContent).not.toContain('갱신')
   await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
   await shown('비공개 처리되었습니다.')
   expect(characters.map((row) => row.visible)).toEqual([false, true])
@@ -1926,6 +2231,7 @@ it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일
   expect(main().textContent).not.toContain(excludedCharacter.characterName)
   expect(main().querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()
   expect(main().querySelector('button[aria-expanded]')).toBeNull()
+  expect(main().textContent).not.toContain('갱신')
   expect(main().textContent).not.toContain('선택 공개')
   expect(main().textContent).not.toContain('선택 숨김')
 })
