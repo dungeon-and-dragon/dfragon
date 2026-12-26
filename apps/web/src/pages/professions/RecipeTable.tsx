@@ -1,11 +1,24 @@
 import type { ProfessionCatalogRecipe } from '@dfragon/lib/professions'
-import { ChevronDownIcon, ChevronUpIcon, StatusChip, useDataTable } from '@dfragon/ui'
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  HeartIcon,
+  IconButton,
+  StatusChip,
+  useDataTable
+} from '@dfragon/ui'
 import { Fragment, type Ref } from 'react'
 import type { CraftOptions, RecipeCost } from '#entities/profession'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { gold } from './gold'
 import { MarketPrice, ProfessionIcon } from './price'
 import { RecipeDetails } from './RecipeDetails'
-import type { RecipeNavigation } from './recipeNavigation'
+import { PROFESSIONS, type RecipeNavigation } from './recipeNavigation'
+
+export type RecipeSelection = {
+  key: string
+  group: number | 'favorites'
+}
 
 type Row = {
   recipe: ProfessionCatalogRecipe
@@ -16,7 +29,7 @@ type Row = {
 
 function Recommendation({ savings }: { savings: number | null }) {
   if (savings === null) {
-    return <StatusChip tone="neutral">시세 미확인</StatusChip>
+    return null
   }
 
   if (savings === 0) {
@@ -48,16 +61,23 @@ export function RecipeTable({
   failed,
   selected,
   onSelect,
+  favorites,
+  onToggleFavorite,
+  group,
   selectedRowRef
 }: {
   rows: Row[]
   navigation: RecipeNavigation
   failed: string[]
-  selected: string | undefined
-  onSelect: (key: string | undefined) => void
-  selectedRowRef: Ref<HTMLTableRowElement>
+  selected: RecipeSelection | undefined
+  onSelect: (selection: RecipeSelection | undefined) => void
+  favorites: ReadonlySet<string>
+  onToggleFavorite: (key: string) => void
+  group: RecipeSelection['group']
+  selectedRowRef?: Ref<HTMLTableRowElement>
 }) {
   const { items } = navigation.index.catalog
+  const selectedKey = selected?.group === group ? selected.key : undefined
   const table = useDataTable({
     data: rows,
     getRowId: ({ recipe }) => recipe.recipeKey,
@@ -66,42 +86,64 @@ export function RecipeTable({
         id: 'name',
         header: <th scope="col">제작법</th>,
         cell: ({ recipe, cost, options }) => {
-          const expanded = selected === recipe.recipeKey
+          const expanded = selectedKey === recipe.recipeKey
+          const favorite = favorites.has(recipe.recipeKey)
+
+          function toggleFavorite() {
+            onToggleFavorite(recipe.recipeKey)
+          }
 
           function toggle() {
-            onSelect(expanded ? undefined : recipe.recipeKey)
+            onSelect(expanded ? undefined : { key: recipe.recipeKey, group })
           }
 
           const Chevron = expanded ? ChevronUpIcon : ChevronDownIcon
 
           return (
             <th scope="row" className="text-left">
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-label={recipe.name}
-                className="focus-ring-inset flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-fg"
-                onClick={toggle}
-              >
-                <Chevron className="size-icon-sm shrink-0" />
-                <ProfessionIcon item={recipe.output ? items[recipe.output.itemKey] : undefined} />
-                <span className="flex min-w-0 flex-col gap-1 whitespace-normal">
-                  {recipe.name}
-                  <span className="text-xs font-normal text-fg-muted md:hidden">
-                    Lv. {recipe.requiredLevel}, 원가 {gold(cost.unitCost)}
-                    {recipe.output && (
-                      <span className="block md:hidden">
-                        최저가{' '}
-                        <MarketPrice
-                          item={items[recipe.output.itemKey]}
-                          price={options.prices[recipe.output.itemKey]}
-                          failed={failed}
-                        />
+              <div className="flex items-center gap-1">
+                <IconButton
+                  type="button"
+                  size="sm"
+                  aria-label={`${recipe.name} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
+                  pressed={favorite}
+                  icon={
+                    <HeartIcon filled={favorite} className={favorite ? 'text-fg' : undefined} />
+                  }
+                  onClick={toggleFavorite}
+                />
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-label={recipe.name}
+                  className="focus-ring-inset flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-fg"
+                  onClick={toggle}
+                >
+                  <Chevron className="size-icon-sm shrink-0" />
+                  <ProfessionIcon item={recipe.output ? items[recipe.output.itemKey] : undefined} />
+                  <span className="flex min-w-0 flex-col gap-1 whitespace-normal">
+                    {recipe.name}
+                    {group === 'favorites' && (
+                      <span className="text-xs font-normal text-fg-muted">
+                        {PROFESSIONS[recipe.profession]}
                       </span>
                     )}
+                    <span className="text-xs font-normal text-fg-muted md:hidden">
+                      Lv. {recipe.requiredLevel}, 원가 {gold(cost.unitCost)}
+                      {recipe.output && (
+                        <span className="block md:hidden">
+                          최저가{' '}
+                          <MarketPrice
+                            item={items[recipe.output.itemKey]}
+                            price={options.prices[recipe.output.itemKey]}
+                            failed={failed}
+                          />
+                        </span>
+                      )}
+                    </span>
                   </span>
-                </span>
-              </button>
+                </button>
+              </div>
             </th>
           )
         }
@@ -140,7 +182,7 @@ export function RecipeTable({
                 failed={failed}
               />
             ) : (
-              '—'
+              MISSING_VALUE
             )}
           </td>
         )
@@ -155,9 +197,11 @@ export function RecipeTable({
         cell: ({ cost }) => (
           <td className="table-num">
             <span className={profitClass(cost.profit)}>{gold(cost.profit)}</span>
-            <div className="mt-1 md:hidden">
-              <Recommendation savings={cost.savings} />
-            </div>
+            {cost.savings !== null && (
+              <div className="mt-1 md:hidden">
+                <Recommendation savings={cost.savings} />
+              </div>
+            )}
           </td>
         )
       },
@@ -179,18 +223,21 @@ export function RecipeTable({
 
   return (
     <div className="table-scroll">
-      <table className="table" aria-label="전문직업 제작법">
+      <table
+        className="table"
+        aria-label={group === 'favorites' ? '즐겨찾기 제작법' : `Lv. ${group} 제작법`}
+      >
         <thead>{table.header}</thead>
         <tbody>
           {table.rows.map(({ id, cells, original }) => (
             <Fragment key={id}>
               <tr
-                ref={selected === id ? selectedRowRef : undefined}
-                aria-selected={selected === id}
+                ref={selectedKey === id ? selectedRowRef : undefined}
+                aria-selected={selectedKey === id}
               >
                 {cells}
               </tr>
-              {selected === id && (
+              {selectedKey === id && (
                 <tr>
                   <td colSpan={6} className="whitespace-normal bg-surface">
                     <RecipeDetails

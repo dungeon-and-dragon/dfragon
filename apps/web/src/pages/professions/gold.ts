@@ -9,5 +9,5 @@ export function gold(value: number | null) {
 
   const sign = rounded < 0 ? '-' : ''
 
-  return sign + goldText(Math.abs(rounded))
+  return sign + goldText(Math.abs(rounded)) + '골드'
 }

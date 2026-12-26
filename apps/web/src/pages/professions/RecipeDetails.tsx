@@ -62,10 +62,7 @@ function Metric({ label, value }: { label: string; value: number | null }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="text-xs text-fg-muted">{label}</dt>
-      <dd className="m-0 font-semibold tabular-nums">
-        {gold(value)}
-        {value !== null && ' 골드'}
-      </dd>
+      <dd className="m-0 font-semibold tabular-nums">{gold(value)}</dd>
     </div>
   )
 }
@@ -104,7 +101,7 @@ function UnitPrice({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 tabular-nums">
-        {item.npcGoldPrice !== null && <span>NPC {gold(item.npcGoldPrice)} 골드</span>}
+        {item.npcGoldPrice !== null && <span>NPC {gold(item.npcGoldPrice)}</span>}
         {(item.tradeable || item.npcGoldPrice === null) && (
           <MarketPrice item={item} price={prices[item.key]} failed={failed} showTime />
         )}
@@ -184,10 +181,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
           <StatusChip tone="neutral">
             {method === 'craft' ? '직작 ' + craftCount + '회' : SOURCES[purchase.source]}
           </StatusChip>
-          <strong className="tabular-nums">
-            {gold(cost)}
-            {cost !== null && ' 골드'}
-          </strong>
+          <strong className="tabular-nums">{gold(cost)}</strong>
         </span>
       </div>
       {canCraft && (
@@ -199,7 +193,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
       {method === 'buy' && purchase.source === 'abello' && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span>
-            교환 {purchase.exchangeQuantity}개 × {gold(purchase.unitPrice)} 골드
+            교환 {purchase.exchangeQuantity}개 × {gold(purchase.unitPrice)}
           </span>
           {purchase.excessQuantity > 0 && (
             <StatusChip tone="warning">일일 한도 초과 {purchase.excessQuantity}개</StatusChip>

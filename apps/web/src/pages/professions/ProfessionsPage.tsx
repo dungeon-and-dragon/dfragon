@@ -7,6 +7,8 @@ import {
 import {
   ArrowRightIcon,
   Button,
+  ChevronDownIcon,
+  ChevronUpIcon,
   ChipGroup,
   StatusChip,
   Switch,
@@ -27,7 +29,8 @@ import {
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { PROFESSIONS } from './recipeNavigation'
-import { RecipeTable } from './RecipeTable'
+import { RecipeTable, type RecipeSelection } from './RecipeTable'
+import { useFavoriteRecipes } from './useFavoriteRecipes'
 
 const CATEGORIES = [
   { value: 'all', label: '전체' },
@@ -63,7 +66,11 @@ function Calculator({
   const [profession, setProfession] = useState<ProfessionKind>('alchemist')
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]['value']>('all')
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<string>()
+  const [levelOverrides, setLevelOverrides] = useState<Record<number, boolean>>({})
+  const [selected, setSelected] = useState<RecipeSelection>()
+  const { favorites, toggleFavorite } = useFavoriteRecipes()
+  const searchInput = useRef<HTMLInputElement>(null)
+  const favoriteSection = useRef<HTMLElement>(null)
   const scrollTarget = useRef<string | undefined>(undefined)
   const [sort, setSort] = useState<'level' | 'profit'>('level')
   const [useSpecialtyEquipment, setEquipment] = useState(false)
@@ -71,14 +78,16 @@ function Calculator({
   const [edits, setEdits] = useState<Record<string, Partial<CraftOptions>>>({})
   const index = useMemo(() => indexCrafts(catalog), [catalog])
   const shownRecipeKeys = useMemo(() => new Set(recipeKeys), [recipeKeys])
-  const visible = useMemo(
+  const recipes = useMemo(
     () =>
       catalog.recipes.filter(
-        (recipe) => recipe.profession === profession && shownRecipeKeys.has(recipe.recipeKey)
+        (recipe) =>
+          shownRecipeKeys.has(recipe.recipeKey) &&
+          (recipe.profession === profession || favorites.has(recipe.recipeKey))
       ),
-    [catalog, profession, shownRecipeKeys]
+    [catalog, profession, shownRecipeKeys, favorites]
   )
-  const keys = useMemo(() => priceItemKeys(index, visible), [index, visible])
+  const keys = useMemo(() => priceItemKeys(index, recipes), [index, recipes])
   const { prices, failed, error, loading, retry } = useProfessionPrices(keys)
   const options = useMemo(
     () => ({ prices, useSpecialtyEquipment, useAbelloExchange }),
@@ -86,7 +95,7 @@ function Calculator({
   )
   const rows = useMemo(
     () =>
-      visible.map((recipe) => {
+      recipes.map((recipe) => {
         const key = recipe.recipeKey
         const inputs = { ...options, ...edits[key] }
 
@@ -98,29 +107,41 @@ function Calculator({
 
         return { recipe, options: inputs, update, cost }
       }),
-    [index, visible, options, edits]
+    [index, recipes, options, edits]
   )
-  const matches = rows.filter(
+  const favoriteRows = rows.filter(({ recipe }) => favorites.has(recipe.recipeKey))
+  const professionRows = rows.filter(({ recipe }) => recipe.profession === profession)
+  const query = search.trim()
+  const matches = professionRows.filter(
     ({ recipe }) =>
-      (category === 'all' || recipe.category === category) && recipe.name.includes(search.trim())
+      (category === 'all' || recipe.category === category) && recipe.name.includes(query)
   )
-  matches.sort((a, b) => {
-    if (sort === 'profit' && a.cost.profit !== b.cost.profit) {
-      return (b.cost.profit ?? -Infinity) - (a.cost.profit ?? -Infinity)
-    }
+  const groups = Map.groupBy(matches, ({ recipe }) => recipe.requiredLevel)
+  const levels = [...groups].sort(([a], [b]) => a - b)
 
-    return a.recipe.requiredLevel - b.recipe.requiredLevel
-  })
+  if (sort === 'profit') {
+    for (const [, group] of levels) {
+      group.sort((a, b) => {
+        if (a.cost.profit === b.cost.profit) {
+          return 0
+        }
+
+        return (b.cost.profit ?? -Infinity) - (a.cost.profit ?? -Infinity)
+      })
+    }
+  }
 
   function changeSearch(event: ChangeEvent<HTMLInputElement>) {
     setSearch(event.target.value)
+    setLevelOverrides({})
   }
 
-  function showProfession(next: ProfessionKind, recipeKey?: string) {
+  function showProfession(next: ProfessionKind, target?: ProfessionCatalogRecipe) {
     setProfession(next)
     setCategory('all')
     setSearch('')
-    setSelected(recipeKey)
+    setLevelOverrides(target ? { [target.requiredLevel]: true } : {})
+    setSelected(target ? { key: target.recipeKey, group: target.requiredLevel } : undefined)
   }
 
   function changeProfession(next: ProfessionKind) {
@@ -129,18 +150,46 @@ function Calculator({
 
   function openRecipe(target: ProfessionCatalogRecipe) {
     scrollTarget.current = target.recipeKey
-    showProfession(target.profession, target.recipeKey)
+    showProfession(target.profession, target)
   }
 
   function revealSelectedRow(row: HTMLTableRowElement | null) {
-    if (!row || scrollTarget.current !== selected) {
+    if (!row || scrollTarget.current !== selected?.key) {
       return
     }
 
     scrollTarget.current = undefined
-    row.querySelector('button')?.focus({ preventScroll: true })
+    row.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus({ preventScroll: true })
     const smooth = window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
     row.scrollIntoView?.({ block: 'center', behavior: smooth ? 'smooth' : 'auto' })
+  }
+
+  function changeFavorite(key: string) {
+    const section = favoriteSection.current
+
+    if (section?.contains(document.activeElement)) {
+      const buttons = section.querySelectorAll<HTMLButtonElement>(
+        'th[scope="row"] button[aria-pressed]'
+      )
+      const position = favoriteRows.findIndex(({ recipe }) => recipe.recipeKey === key)
+      const next = buttons[position + 1] ?? buttons[position - 1] ?? searchInput.current
+      next?.focus()
+    }
+
+    if (selected?.group === 'favorites' && selected.key === key) {
+      setSelected(undefined)
+    }
+
+    toggleFavorite(key)
+  }
+
+  const tableProps = {
+    navigation: { index, shownRecipeKeys, openRecipe },
+    failed,
+    favorites,
+    onToggleFavorite: changeFavorite,
+    selected,
+    onSelect: setSelected
   }
 
   return (
@@ -168,6 +217,7 @@ function Calculator({
           <div className="max-sm:w-full">
             <TextField size="sm">
               <TextFieldInput
+                ref={searchInput}
                 type="search"
                 aria-label="이름 검색"
                 placeholder="이름 검색"
@@ -220,18 +270,48 @@ function Calculator({
             </StatusChip>
           </div>
         )}
-        {matches.length ? (
-          <RecipeTable
-            rows={matches}
-            navigation={{ index, shownRecipeKeys, openRecipe }}
-            failed={failed}
-            selected={selected}
-            onSelect={setSelected}
-            selectedRowRef={revealSelectedRow}
-          />
-        ) : (
+        {favoriteRows.length > 0 && (
+          <section ref={favoriteSection} aria-label="즐겨찾기">
+            <h2 className="m-0 px-4 py-3 text-sm">즐겨찾기</h2>
+            <RecipeTable {...tableProps} rows={favoriteRows} group="favorites" />
+          </section>
+        )}
+        {levels.map(([level, group]) => {
+          const expanded = levelOverrides[level] ?? Boolean(query)
+          const Chevron = expanded ? ChevronUpIcon : ChevronDownIcon
+
+          function toggle() {
+            setLevelOverrides({ ...levelOverrides, [level]: !expanded })
+          }
+
+          return (
+            <div key={level} className="border-0 border-t border-solid border-line">
+              <h2 className="m-0">
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  className="focus-ring-inset flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-3 font-sans text-sm font-semibold tabular-nums text-fg hover:bg-control-hover"
+                  onClick={toggle}
+                >
+                  <Chevron className="size-icon-sm" />
+                  <span>Lv. {level}</span>
+                  <span className="text-xs font-normal text-fg-muted">{group.length}개</span>
+                </button>
+              </h2>
+              {expanded && (
+                <RecipeTable
+                  {...tableProps}
+                  rows={group}
+                  group={level}
+                  selectedRowRef={revealSelectedRow}
+                />
+              )}
+            </div>
+          )
+        })}
+        {levels.length === 0 && (
           <StateMessage kind="empty">
-            {visible.length ? '검색 결과가 없습니다.' : '등록된 제작법이 없습니다.'}
+            {professionRows.length ? '검색 결과가 없습니다.' : '등록된 제작법이 없습니다.'}
           </StateMessage>
         )}
       </Tabs.Panel>
