@@ -3,7 +3,8 @@ import { HttpResponse, http } from 'msw'
 import type { ReactNode } from 'react'
 import { SiteFrame } from './SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { TestRouter } from '#testing/test-support/test-router'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { AccountPage, ConsentPage } from '#pages/account'
 
@@ -46,11 +47,13 @@ const accountHandlers = [
 
 function Screen({ path, children }: { path: string; children: ReactNode }): React.JSX.Element {
   return (
-    <StoryFrame path={path}>
-      <AccountSessionProvider>
-        <SiteFrame blogPosts={[]}>{children}</SiteFrame>
-      </AccountSessionProvider>
-    </StoryFrame>
+    <TestQueryClient>
+      <TestRouter path={path}>
+        <AccountSessionProvider>
+          <SiteFrame blogPosts={[]}>{children}</SiteFrame>
+        </AccountSessionProvider>
+      </TestRouter>
+    </TestQueryClient>
   )
 }
 
@@ -66,7 +69,10 @@ export const 로그인: Story = {
     <Screen path="/account">
       <AccountPage />
     </Screen>
-  )
+  ),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('heading', { name: '로그인이 필요합니다.' })
+  }
 }
 
 export const 가입약관: Story = {
