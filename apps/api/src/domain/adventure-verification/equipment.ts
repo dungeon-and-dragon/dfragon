@@ -8,7 +8,8 @@ const requiredId = z
   .string()
   .min(1)
   .refine((value) => value === value.trim() && !value.includes('\0'))
-const snapshotSchema = z.record(z.enum(VERIFICATION_SLOTS), requiredId)
+const slotSchema = z.enum(VERIFICATION_SLOTS)
+const snapshotSchema = z.record(slotSchema, requiredId)
 
 export const verificationEquipmentSchema = z.object({
   serverId: requiredId,
@@ -53,6 +54,17 @@ export function completeEquipmentSnapshot(equipment: ReadonlyMap<string, string>
   }
 
   return Object.fromEntries(equipment)
+}
+
+export function verificationItemId(slotId: string, storedSnapshot: unknown) {
+  const slot = slotSchema.safeParse(slotId)
+  const snapshot = snapshotSchema.safeParse(storedSnapshot)
+
+  if (!slot.success || !snapshot.success) {
+    return null
+  }
+
+  return snapshot.data[slot.data]
 }
 
 export function matchesEquipmentRemoval(

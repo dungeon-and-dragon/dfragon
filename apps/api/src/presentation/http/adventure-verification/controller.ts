@@ -105,9 +105,10 @@ export class AdventureVerificationController {
           c.header('Retry-After', seconds.toString())
         }
 
-        if (error.challenge !== undefined) {
-          const challenge = toChallengeResponse(error.challenge)
+        const challenge =
+          error.challenge !== undefined ? toChallengeResponse(error.challenge) : null
 
+        if (challenge !== null) {
           return c.json({ error: { code, message }, challenge }, status)
         }
 
@@ -131,6 +132,10 @@ export class AdventureVerificationController {
             ? await this.service.restartOwned(accountId, input.data.adventureId, signal)
             : await this.service.start(accountId, input.data.adventureName, signal)
         const challenge = toChallengeResponse(issued)
+
+        if (challenge === null) {
+          throw new AdventureVerificationFailure('verificationMissing')
+        }
 
         return c.json({ challenge })
       })
