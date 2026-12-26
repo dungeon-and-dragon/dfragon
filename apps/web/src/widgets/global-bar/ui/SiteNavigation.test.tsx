@@ -119,6 +119,8 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
         ['검색', '/search'],
         ['조건 검색', '/find'],
         ['내 모험단', '/adventures'],
+        ['숨은 에소찾기', '/lab/epic-souls'],
+        ['마부 현황', '/lab/auction-orbs'],
         ['멀티서치', '/lab/multisearch']
       ]
     ],
@@ -127,8 +129,6 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
       [
         ['장비 시뮬레이터', '/simulator'],
         ['마법부여', '/lab/enchants'],
-        ['마부 현황', '/lab/auction-orbs'],
-        ['숨은 에소찾기', '/lab/epic-souls'],
         ['소울 결정 가격', '/soul-prices'],
         ['전문직업 계산기', '/professions']
       ]
@@ -142,6 +142,36 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   ).toBe('캐릭터')
   expect(container.querySelector('.site-mobile-header')?.textContent).toContain('조건 검색')
 })
+
+it.each([
+  ['/lab/epic-souls', '숨은 에소찾기'],
+  ['/lab/auction-orbs', '마부 현황']
+] as const)(
+  '%s로 이동하면 캐릭터 그룹이 다시 열리고 내 모험단 하위 메뉴가 선택된다',
+  async (to, label) => {
+    const router = await render('/')
+    const menus = [desktopMenu(), drawer().querySelector('nav')!]
+
+    for (const menu of menus) {
+      const group = menu.querySelector('a[href="/adventures"]')!.closest('details')!
+      expect(group.querySelector('summary')?.textContent).toBe('캐릭터')
+      group.open = false
+    }
+
+    await act(async () => router.navigate({ to }))
+
+    for (const menu of menus) {
+      const selected = menu.querySelectorAll('a[aria-current="page"]')
+      expect(selected).toHaveLength(1)
+      expect(selected[0]?.textContent).toBe(label)
+      expect(
+        menu.querySelector('details[open] a[href="/adventures"] + ul > li > a[aria-current="page"]')
+      ).toBe(selected[0])
+    }
+
+    expect(container.querySelector('.site-mobile-header')?.textContent).toContain(label)
+  }
+)
 
 it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하나씩 보인다', async () => {
   await render('/')

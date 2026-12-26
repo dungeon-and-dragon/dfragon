@@ -644,7 +644,7 @@ it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸
   expect(currentMenu()).toBe('마법부여')
 })
 
-it('숨은 에소찾기 주소는 장비 분류에서 현재 메뉴가 되고 제목은 숨은 에소찾기다', async () => {
+it('숨은 에소찾기 주소는 캐릭터 분류에서 현재 메뉴가 되고 제목은 숨은 에소찾기다', async () => {
   window.history.replaceState(null, '', '/lab/epic-souls')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -652,7 +652,7 @@ it('숨은 에소찾기 주소는 장비 분류에서 현재 메뉴가 되고 �
   expect(currentMenu()).toBe('숨은 에소찾기')
   expect(
     siteMenu().querySelector('details[open]:has(a[aria-current="page"]) > summary')?.textContent
-  ).toBe('장비')
+  ).toBe('캐릭터')
   expect(container.querySelector('main input[aria-label="모험단"]')).not.toBeNull()
 })
 
