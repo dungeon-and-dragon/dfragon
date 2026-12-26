@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { AccountSessionProvider } from '#entities/account'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
+import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import {
   adventureHandlers,
   publicAdventureHandlers
@@ -34,7 +36,15 @@ export const 비교: Story = {
 const guest = [adventureHandlers.guest, ...publicAdventureHandlers, ...auctionHandlers]
 
 export const 로그인전: Story = {
-  parameters: { msw: guest }
+  beforeEach: () => {
+    localStorage.removeItem('dfragon:lab:public-adventure-name')
+  },
+  parameters: { msw: [todayGradeHandlers.grade(85), ...guest] },
+  render: ({ path }) => (
+    <StorySearchFrame path={path}>
+      <LabAuctionOrbsPage />
+    </StorySearchFrame>
+  )
 }
 
 export const 공개모험단검색결과: Story = {

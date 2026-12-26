@@ -16,7 +16,11 @@ import { AccountGate } from '#features/discord-login'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { PublicAdventureSearch } from './PublicAdventureSearch'
 
-const adventureNameSchema = z.string().trim().catch('')
+// 이름이 없으면(undefined) 저장값을 복원하고, 잘못된 값(null)은 무시한다. 빈 문자열만 저장값을 지운다.
+const adventureNameSchema = z
+  .union([z.literal(''), z.string().trim().min(1), z.number().transform(String)])
+  .nullish()
+  .catch(null)
 
 export type VerifiedAdventure = {
   adventureId: string

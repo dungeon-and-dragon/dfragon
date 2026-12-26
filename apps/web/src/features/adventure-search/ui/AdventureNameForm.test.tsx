@@ -21,6 +21,8 @@ it('검색어를 지우면 이름 칸으로 포커스를 돌리고 빈 이름은
     )
     const input = container.querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')!
     const submit = container.querySelector<HTMLButtonElement>('button[aria-label="검색"]')!
+    expect(input.form?.getAttribute('role')).toBe('search')
+    expect(input.form?.getAttribute('aria-label')).toBe('모험단 검색')
     expect(input.placeholder).toBe('모험단 이름')
     await act(async () => submit.click())
     expect(open).toHaveBeenCalledWith('모험단1')
