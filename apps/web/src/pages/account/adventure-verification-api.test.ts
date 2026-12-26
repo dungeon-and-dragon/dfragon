@@ -5,9 +5,12 @@ import { confirmVerification, issueVerification } from './adventure-verification
 const challenge = {
   id: '6c0910e9-37c8-4399-b5a3-35bb0a6223e7',
   serverId: 'cain',
+  characterId: 'story-character-1',
+  characterName: '캐릭터1',
   jobName: '眞 웨펀마스터',
   fame: 136_647,
-  slotId: 'JACKET',
+  slotId: 'WAIST',
+  itemId: '20c367fa5eaccbaa7b9fe372d4b94170',
   expiresAt: '2026-12-23T12:00:00.000Z',
   remainingAttempts: 10,
   nextAttemptAt: null
@@ -71,9 +74,9 @@ it('발급은 120초가 지나면 요청을 종료한다', async () => {
   expect(request.signal.aborted).toBe(true)
 })
 
-it('캐릭터명 확인은 10초 timeout을 유지한다', async () => {
+it('장비 확인은 10초 timeout을 유지한다', async () => {
   const started = delayedFetch(15_000)
-  const response = confirmVerification('1', challenge.id, '캐릭터1', new AbortController().signal)
+  const response = confirmVerification('1', challenge.id, new AbortController().signal)
   const rejected = expect(response).rejects.toMatchObject({ name: 'TimeoutError' })
   const request = await started
 
