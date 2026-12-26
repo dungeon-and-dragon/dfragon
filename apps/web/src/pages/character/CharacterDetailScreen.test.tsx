@@ -3,7 +3,14 @@ import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { CharacterDetailView } from '#entities/character'
+import { AccountSessionProvider, notifyAccountChange } from '#entities/account'
+import {
+  characterImageUrl,
+  type CharacterDetailView,
+  type CharacterIdentity
+} from '#entities/character'
+import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -75,9 +82,57 @@ function detailOf({
   }
 }
 
-const IDENTITY = { serverId: 'bakal', characterId: 'dealer-1' }
+const IDENTITY = { serverId: 'bakal', characterId: 'dealer-1' } as const
 const DETAIL_URL = characterUrl(IDENTITY)
 const REFRESH_URL = characterUrl(IDENTITY, '/refresh')
+const AFFILIATION_URL = `${API_BASE_URL}/public/adventures/by-character/bakal/dealer-1`
+const PUBLIC_ROSTER_URL = `${API_BASE_URL}/public/adventures/31/characters`
+const OWNED_ROSTER_URL = `${API_BASE_URL}/account/adventures/31/characters`
+const AFFILIATION = { adventureId: '31', adventureName: '동네커피', hasVisibleCharacters: true }
+const IDENTITY_ROW = { ...storyRankedCharacters(1)[0]!, ...IDENTITY, characterName: '커피' }
+const OWNER = { id: '1', username: 'profile1', displayName: '프로필1', avatarUrl: null }
+
+function rosterTrigger() {
+  return summary().querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+}
+
+function dialog() {
+  return container.querySelector<HTMLDialogElement>('dialog[open]')
+}
+
+function rosterCards() {
+  return [...container.querySelectorAll<HTMLButtonElement>('dialog ul li > button')]
+}
+
+function visibleNames() {
+  return rosterCards().map((card) => card.querySelector('[title]')?.textContent)
+}
+
+function stubModal(): void {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true
+      }
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false
+      }
+    }
+  })
+}
+
+async function openRoster(): Promise<void> {
+  await vi.waitFor(() => expect(rosterTrigger()?.getAttribute('aria-disabled')).toBeNull())
+  await act(async () => rosterTrigger()!.click())
+}
+
+function publicRoster(characters: ReturnType<typeof storyRankedCharacters>) {
+  return HttpResponse.json({ ...AFFILIATION, characters })
+}
 
 type Respond = () => HttpResponse<object> | Promise<void>
 
@@ -97,6 +152,9 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   vi.useRealTimers()
+  vi.restoreAllMocks()
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
 })
 
 function recorded(respond: Respond) {
@@ -120,24 +178,32 @@ async function render(
   {
     tab = 'equipment',
     onTabChange = vi.fn(),
+    onCharacterChange,
+    withAccount = false,
     refresh
   }: {
     tab?: CharacterTab
     onTabChange?: (tab: CharacterTab) => void
+    onCharacterChange?: (character: CharacterIdentity) => void
+    withAccount?: boolean
     refresh?: Respond
   } = {}
 ): Promise<void> {
   respondDetail(respond, refresh)
+  const detail = (
+    <CharacterDetailScreen
+      serverId="bakal"
+      characterId="dealer-1"
+      tab={tab}
+      onTabChange={onTabChange}
+      onCharacterChange={onCharacterChange}
+    />
+  )
   await act(async () =>
     root.render(
       <TestRouter>
         <TestQueryClient>
-          <CharacterDetailScreen
-            serverId="bakal"
-            characterId="dealer-1"
-            tab={tab}
-            onTabChange={onTabChange}
-          />
+          {withAccount ? <AccountSessionProvider>{detail}</AccountSessionProvider> : detail}
         </TestQueryClient>
       </TestRouter>
     )
@@ -229,29 +295,259 @@ it('캐릭터 상세 요약의 동명 전직 뒤에 성별을 붙인다', async 
   expect(textLines()[2]).toBe('넨마스터(여)Lv 115')
 })
 
-it('모험단, 길드 이름은 그 페이지로 가는 링크다', async () => {
+it('모험단 팝업을 열 때만 목록을 조회하고 길드 링크는 기존 페이지로 이동한다', async () => {
+  const onCharacterChange = vi.fn()
+  const onTabChange = vi.fn()
+  const rows = storyRankedCharacters(24)
+  rows.splice(15, 0, IDENTITY_ROW)
+  rows[13] = { ...rows[13]!, characterId: IDENTITY.characterId, serverId: 'cain' }
+  let rosterReads = 0
+  stubModal()
   server.use(
-    http.get('*/api/public/adventures/by-character/bakal/dealer-1', () =>
-      HttpResponse.json({
-        adventureId: '31',
-        adventureName: '동네커피',
-        hasVisibleCharacters: true
-      })
-    )
+    http.get(AFFILIATION_URL, () => HttpResponse.json(AFFILIATION)),
+    http.get(PUBLIC_ROSTER_URL, () => {
+      rosterReads++
+
+      return publicRoster(rows)
+    })
   )
-  await renderLoaded(detailOf())
-  await vi.waitFor(() =>
-    expect(summary().querySelector('a[href="/adventures/public/31"]')).not.toBeNull()
-  )
+  await renderLoaded(detailOf(), { tab: 'status', onCharacterChange, onTabChange })
+  await vi.waitFor(() => expect(rosterTrigger()).not.toBeNull())
 
   const links = [...summary().querySelectorAll('a')].map((link) => [
     link.textContent,
     link.getAttribute('href')
   ])
-  expect(links).toEqual([
-    ['동네커피', '/adventures/public/31'],
-    ['필로시스', '/guilds/guild-1']
-  ])
+  expect(links).toEqual([['필로시스', '/guilds/guild-1']])
+  expect(rosterReads).toBe(0)
+
+  await openRoster()
+  await vi.waitFor(() => expect(rosterCards()).toHaveLength(12))
+  expect(visibleNames()).toEqual(rows.slice(12, 24).map((row) => row.characterName))
+  const current = dialog()!.querySelector<HTMLButtonElement>('[aria-current="true"]')!
+  expect(current).toBe(rosterCards()[3])
+  expect(current.querySelector('img')?.src).toBe(characterImageUrl(IDENTITY))
+  expect(dialog()!.querySelectorAll('a')).toHaveLength(0)
+
+  await act(async () => current.click())
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(rosterTrigger())
+  expect(onTabChange).not.toHaveBeenCalled()
+  expect(onCharacterChange).not.toHaveBeenCalled()
+
+  await openRoster()
+  await vi.waitFor(() => expect(rosterCards()).toHaveLength(12))
+  const last = dialog()!.querySelector<HTMLButtonElement>('button[aria-label="마지막 페이지"]')!
+  await act(async () => last.click())
+  expect(visibleNames()).toEqual([rows[24]!.characterName])
+  expect(last.disabled).toBe(true)
+  const first = dialog()!.querySelector<HTMLButtonElement>('button[aria-label="첫 페이지"]')!
+  await act(async () => first.click())
+  expect(visibleNames()).toEqual(rows.slice(0, 12).map((row) => row.characterName))
+  expect(first.disabled).toBe(true)
+
+  await act(async () => rosterCards()[0]!.click())
+  expect(dialog()).toBeNull()
+  expect(onCharacterChange.mock.calls[0]?.[0]).toMatchObject({
+    serverId: rows[0]!.serverId,
+    characterId: rows[0]!.characterId
+  })
+  expect(requests).toEqual([DETAIL_REQUEST])
+})
+
+it('현재 캐릭터가 공개 목록에 없으면 첫 페이지를 표시하고 소속을 다시 받지 못하면 재시도할 수 있다', async () => {
+  stubModal()
+  let affiliationReads = 0
+  const rows = storyRankedCharacters(13)
+  server.use(
+    http.get(AFFILIATION_URL, () => {
+      affiliationReads++
+      if (affiliationReads === 2) {
+        return HttpResponse.error()
+      }
+
+      return HttpResponse.json(AFFILIATION)
+    }),
+    http.get(PUBLIC_ROSTER_URL, () => publicRoster(rows))
+  )
+  await renderLoaded(detailOf())
+  await openRoster()
+  await vi.waitFor(() => expect(dialog()?.textContent).toContain('다시 시도'))
+  const retry = [...dialog()!.querySelectorAll('button')].find(
+    (button) => button.textContent === '다시 시도'
+  )!
+  await act(async () => retry.click())
+
+  await vi.waitFor(() => expect(rosterCards()).toHaveLength(12))
+  expect(visibleNames()).toEqual(rows.slice(0, 12).map((row) => row.characterName))
+  expect(dialog()?.querySelector('[aria-current="true"]')).toBeNull()
+  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(rosterTrigger())
+})
+
+it.each([
+  ['버튼 위치를 유지한 경우 모험단명', false],
+  ['길드 링크로 옮긴 경우 길드 링크', true]
+])('소속 재검증 중 팝업을 닫아도 %s에 포커스를 둔다', async (_, movedFocus) => {
+  stubModal()
+  const pending = Promise.withResolvers<void>()
+  let affiliationReads = 0
+
+  server.use(
+    http.get(AFFILIATION_URL, async () => {
+      affiliationReads++
+      if (affiliationReads === 1) {
+        return HttpResponse.json(AFFILIATION)
+      }
+
+      await pending.promise
+
+      return HttpResponse.json({ ...AFFILIATION, hasVisibleCharacters: false })
+    })
+  )
+  await renderLoaded(detailOf())
+  await openRoster()
+  await vi.waitFor(() => expect(affiliationReads).toBe(2))
+  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(rosterTrigger())
+  const guild = summary().querySelector<HTMLAnchorElement>('a[href="/guilds/guild-1"]')!
+  if (movedFocus) {
+    guild.focus()
+  }
+
+  await act(async () => pending.resolve())
+  await vi.waitFor(() => expect(rosterTrigger()).toBeNull())
+  const staticName = summary().querySelector('.text-fg-adventure')
+  expect(staticName?.textContent).toBe(AFFILIATION.adventureName)
+  expect(document.activeElement).toBe(movedFocus ? guild : staticName)
+})
+
+it('비공개 목록은 인증한 소유자에게만 보이고 계정 변경으로 늦은 응답을 버린다', async () => {
+  stubModal()
+  let account: typeof OWNER | null = OWNER
+  let needsVerification = false
+  let ownerReads = 0
+  let verificationChecks = 0
+  const pending = Promise.withResolvers<void>()
+  const pendingVerification = Promise.withResolvers<void>()
+  const rows = [IDENTITY_ROW, storyRankedCharacters(1)[0]!].map((row) => ({
+    ...row,
+    visible: false
+  }))
+  server.use(
+    http.get(AFFILIATION_URL, () =>
+      HttpResponse.json({ ...AFFILIATION, hasVisibleCharacters: false })
+    ),
+    http.get(`${API_BASE_URL}/auth/session`, () => HttpResponse.json({ account })),
+    http.get(`${API_BASE_URL}/account/adventures`, async () => {
+      if (needsVerification) {
+        verificationChecks++
+        await pendingVerification.promise
+      }
+
+      return HttpResponse.json({
+        adventures: [{ ...AFFILIATION, needsVerification, color: 'blue', defaultVisible: false }]
+      })
+    }),
+    http.get(OWNED_ROSTER_URL, async ({ request }) => {
+      expect(request.headers.get('X-DFragon-Account-Id')).toBe(OWNER.id)
+      ownerReads++
+      if (ownerReads === 2) {
+        await pending.promise
+      }
+
+      return HttpResponse.json({ adventureName: AFFILIATION.adventureName, characters: rows })
+    })
+  )
+  await renderLoaded(detailOf(), { withAccount: true })
+  await openRoster()
+  await vi.waitFor(() => expect(visibleNames()).toEqual(['커피', '캐릭터1']))
+
+  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  await openRoster()
+  await vi.waitFor(() => expect(ownerReads).toBe(2))
+  expect(visibleNames()).toEqual([])
+
+  account = null
+  await act(async () => notifyAccountChange())
+  await vi.waitFor(() => expect(dialog()?.textContent).toContain('등록된 캐릭터 없음'))
+  await act(async () => pending.resolve())
+  expect(visibleNames()).toEqual([])
+
+  account = OWNER
+  needsVerification = true
+  await act(async () => {
+    notifyAccountChange()
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+  })
+  await vi.waitFor(() => {
+    expect(verificationChecks).toBeGreaterThan(0)
+    expect(dialog()?.textContent).toContain('받는 중')
+  })
+  await act(async () => pendingVerification.resolve())
+  await vi.waitFor(() => expect(dialog()?.textContent).toContain('등록된 캐릭터 없음'))
+  expect(ownerReads).toBe(2)
+  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  expect(rosterTrigger()).toBeNull()
+  expect(document.activeElement?.textContent).toBe('동네커피')
+})
+
+it.each(['현재 캐릭터가 목록에 없음', '모험단 이름이 달라짐'])(
+  '소유자 조회 중 소속이 바뀌면 이전 공개 목록을 표시하지 않는다 (%s)',
+  async (reason) => {
+    stubModal()
+    const previous = { ...storyRankedCharacters(1)[0]!, visible: true }
+    const characters =
+      reason === '현재 캐릭터가 목록에 없음' ? [previous] : [{ ...IDENTITY_ROW, visible: false }]
+    const adventureName =
+      reason === '모험단 이름이 달라짐' ? '새 모험단' : AFFILIATION.adventureName
+    let publicReads = 0
+    server.use(
+      http.get(AFFILIATION_URL, () => HttpResponse.json(AFFILIATION)),
+      http.get(`${API_BASE_URL}/auth/session`, () => HttpResponse.json({ account: OWNER })),
+      http.get(`${API_BASE_URL}/account/adventures`, () =>
+        HttpResponse.json({
+          adventures: [
+            { ...AFFILIATION, needsVerification: false, color: 'blue', defaultVisible: true }
+          ]
+        })
+      ),
+      http.get(OWNED_ROSTER_URL, () => HttpResponse.json({ adventureName, characters })),
+      http.get(PUBLIC_ROSTER_URL, () => {
+        publicReads++
+
+        return publicRoster([previous])
+      })
+    )
+    await renderLoaded(detailOf(), { withAccount: true })
+    await openRoster()
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('등록된 캐릭터 없음'))
+    expect(visibleNames()).toEqual([])
+    expect(publicReads).toBe(0)
+  }
+)
+
+it('로그인 계정의 모험단 확인이 실패해도 확인한 공개 목록을 열 수 있다', async () => {
+  stubModal()
+  let ownerChecks = 0
+  server.use(
+    http.get(AFFILIATION_URL, () => HttpResponse.json(AFFILIATION)),
+    http.get(`${API_BASE_URL}/auth/session`, () => HttpResponse.json({ account: OWNER })),
+    http.get(`${API_BASE_URL}/account/adventures`, () => {
+      ownerChecks++
+
+      return HttpResponse.json({ error: { code: 'INTERNAL_SERVER_ERROR' } }, { status: 503 })
+    }),
+    http.get(PUBLIC_ROSTER_URL, () => publicRoster(storyRankedCharacters(1)))
+  )
+  await renderLoaded(detailOf(), { withAccount: true })
+  await vi.waitFor(() => expect(ownerChecks).toBeGreaterThan(0))
+  await openRoster()
+
+  await vi.waitFor(() => expect(visibleNames()).toEqual(['캐릭터1']))
+  expect(ownerChecks).toBeGreaterThanOrEqual(2)
 })
 
 it('캐릭터 갱신 후 새 모험단의 공개 여부를 다시 조회한다', async () => {
@@ -282,13 +578,11 @@ it('캐릭터 갱신 후 새 모험단의 공개 여부를 다시 조회한다',
       return HttpResponse.json(detailOf({ character: { adventureName: '새 모험단' } }))
     }
   })
-  await vi.waitFor(() =>
-    expect(summary().querySelector('a[href="/adventures/public/31"]')).not.toBeNull()
-  )
+  await vi.waitFor(() => expect(rosterTrigger()?.textContent).toBe('동네커피'))
   await act(async () => refreshButton().click())
-  await vi.waitFor(() => expect(affiliationReads).toBe(2))
+  await vi.waitFor(() => expect(affiliationReads).toBeGreaterThanOrEqual(2))
   expect(summary().textContent).toContain('새 모험단')
-  expect(summary().querySelector('a[href^="/adventures/"]')).toBeNull()
+  expect(rosterTrigger()).toBeNull()
 })
 
 it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 시뮬레이터 버튼을 두지 않는다', async () => {

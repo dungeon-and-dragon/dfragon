@@ -29,6 +29,7 @@ function currentEnchant(change: Row['change'], role: Comparison['orb']['role']) 
 
 export function OrbTable({
   comparison,
+  preserveRosterOrder = false,
   rosterMessage,
   refreshing,
   refreshDisabled,
@@ -36,6 +37,7 @@ export function OrbTable({
   onRefresh
 }: {
   comparison: Comparison
+  preserveRosterOrder?: boolean
   rosterMessage?: ReactNode
   refreshing: boolean
   refreshDisabled: boolean
@@ -92,7 +94,13 @@ export function OrbTable({
           {pending}명 조회 중
         </p>
       )}
-      {rows.length > 0 && <CharacterComparisonTable role={comparison.orb.role} rows={rows} />}
+      {rows.length > 0 && (
+        <CharacterComparisonTable
+          role={comparison.orb.role}
+          rows={rows}
+          initialFameSort={preserveRosterOrder ? null : 'descending'}
+        />
+      )}
       {!rows.length && !pending && (
         <StateMessage kind="empty">해당하는 캐릭터가 없습니다.</StateMessage>
       )}

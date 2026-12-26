@@ -18,18 +18,20 @@ type Row = {
 
 export function CharacterComparisonTable({
   rows,
-  role
+  role,
+  initialFameSort = 'descending'
 }: {
   rows: readonly Row[]
   role: 'dealer' | 'buffer'
+  initialFameSort?: SortDirection | null
 }): React.JSX.Element {
   const scoreKind = role === 'buffer' ? 'buff' : 'equipment'
   const scoreLabel = role === 'buffer' ? '버프 점수' : '장비 점수'
-  const [direction, setDirection] = useState<SortDirection>('descending')
-  const desc = direction === 'descending'
+  const [direction, setDirection] = useState<SortDirection | null>(initialFameSort)
+  const sorted = direction !== null
 
   function toggleFame(): void {
-    setDirection(desc ? 'ascending' : 'descending')
+    setDirection(direction === 'descending' ? 'ascending' : 'descending')
   }
 
   function fameValue({ fame }: Row): React.JSX.Element {
@@ -53,7 +55,7 @@ export function CharacterComparisonTable({
   const table = useDataTable({
     data: rows,
     getRowId: (row) => row.id,
-    sort: { id: 'fame', desc },
+    sort: sorted ? { id: 'fame', desc: direction === 'descending' } : undefined,
     columns: [
       {
         id: 'rank',
@@ -97,8 +99,8 @@ export function CharacterComparisonTable({
         header: (
           <SortableHeading
             label="명성"
-            direction={direction}
-            sorted
+            direction={direction ?? 'descending'}
+            sorted={sorted}
             onSort={toggleFame}
             className="table-num max-md:hidden"
           />
@@ -130,8 +132,8 @@ export function CharacterComparisonTable({
         header: (
           <SortableHeading
             label={`명성, ${scoreLabel}`}
-            direction={direction}
-            sorted
+            direction={direction ?? 'descending'}
+            sorted={sorted}
             onSort={toggleFame}
             className="table-num md:hidden"
           />

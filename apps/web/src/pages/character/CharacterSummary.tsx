@@ -1,6 +1,7 @@
 import { Button, RefreshIcon } from '@dfragon/ui'
 import {
   type CharacterDetailView,
+  type CharacterIdentity,
   characterImageUrl,
   displayJobName,
   SCORE_TONES,
@@ -13,9 +14,9 @@ import { useRefreshCharacterDetail } from '#entities/character-detail'
 import { ClientOnly, Link } from '@tanstack/react-router'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { FavoriteToggle } from '#features/favorite-character'
-import { AdventureLink } from '#features/adventure-link'
 import { useRefreshingNow } from '#shared/lib/useRefreshingNow'
 import { formatSeoulDateTime, formatTimeAgo } from '#shared/lib/time-format'
+import { AdventureRosterControl } from './AdventureRosterControl'
 
 const integer = new Intl.NumberFormat('ko-KR')
 
@@ -33,7 +34,13 @@ const STAT =
 const REFRESH = 'flex flex-col items-center gap-1 justify-self-end'
 const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
 
-export function CharacterSummary({ detail }: { detail: CharacterDetailView }): React.JSX.Element {
+export function CharacterSummary({
+  detail,
+  onCharacterChange
+}: {
+  detail: CharacterDetailView
+  onCharacterChange: (character: CharacterIdentity) => void
+}): React.JSX.Element {
   const { character } = detail
   const favorite = characterDisplayOf(detail)
   const job = displayJobName(character, detail.card?.role ?? null)
@@ -50,12 +57,10 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
       name: character.adventureName,
       tone: 'text-fg-adventure',
       link: character.adventureName != null && (
-        <AdventureLink
+        <AdventureRosterControl
           name={character.adventureName}
-          serverId={character.serverId}
-          characterId={character.characterId}
-          className="text-fg-adventure"
-          eager
+          character={character}
+          onCharacterChange={onCharacterChange}
         />
       )
     },
@@ -90,10 +95,10 @@ export function CharacterSummary({ detail }: { detail: CharacterDetailView }): R
         <div className={LINE}>
           <ServerBadge serverId={character.serverId} />
           {affiliations.map(({ id, name, tone, link }, index) => (
-            <span key={id} className="inline-flex items-center gap-2">
+            <div key={id} className="inline-flex items-center gap-2">
               {index > 0 && <span aria-hidden="true" className="h-[10px] w-px bg-line-strong" />}
               {link || <span className={tone}>{name}</span>}
-            </span>
+            </div>
           ))}
         </div>
         {(job != null || character.level != null) && (

@@ -115,6 +115,7 @@ export function PublicAdventureSearch({
       return children({
         adventureId: roster.data.adventureId,
         characters: undefined,
+        preserveRosterOrder: true,
         rosterMessage: pending
       })
     }
@@ -127,7 +128,7 @@ export function PublicAdventureSearch({
       return <StateMessage kind="empty">공개 캐릭터가 없습니다.</StateMessage>
     }
 
-    return children(roster.data)
+    return children({ ...roster.data, preserveRosterOrder: true })
   }
 
   const form = (

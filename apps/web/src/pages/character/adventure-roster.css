@@ -1,8 +1,8 @@
-html:has(.adv2978-dialog[open]) {
+html:has(.adventure-roster-dialog[open]) {
   overflow: hidden;
 }
 
-.adv2978-dialog {
+.adventure-roster-dialog {
   position: fixed;
   inset: 0;
   box-sizing: border-box;
@@ -19,17 +19,17 @@ html:has(.adv2978-dialog[open]) {
   box-shadow: var(--shadow-popover);
 }
 
-.adv2978-dialog::backdrop {
+.adventure-roster-dialog::backdrop {
   background: var(--color-overlay);
 }
 
-.adv2978-shell {
+.adventure-roster-shell {
   display: flex;
   flex-direction: column;
   max-block-size: calc(100dvh - 2 * var(--spacing-8) - 2px);
 }
 
-.adv2978-header {
+.adventure-roster-header {
   display: flex;
   min-inline-size: 0;
   flex: 0 0 auto;
@@ -41,11 +41,11 @@ html:has(.adv2978-dialog[open]) {
   background-color: var(--color-surface);
 }
 
-.adv2978-header > button {
+.adventure-roster-header > button {
   flex-shrink: 0;
 }
 
-.adv2978-title {
+.adventure-roster-title {
   overflow: hidden;
   margin: 0;
   font-size: var(--text-xl);
@@ -55,11 +55,11 @@ html:has(.adv2978-dialog[open]) {
   white-space: nowrap;
 }
 
-.adv2978-title:focus {
+.adventure-roster-title:focus {
   outline: none;
 }
 
-.adv2978-scroll {
+.adventure-roster-scroll {
   position: relative;
   min-block-size: 0;
   overflow-y: auto;
@@ -67,7 +67,7 @@ html:has(.adv2978-dialog[open]) {
   overscroll-behavior: contain;
 }
 
-.adv2978-grid {
+.adventure-roster-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -77,11 +77,11 @@ html:has(.adv2978-dialog[open]) {
   list-style: none;
 }
 
-.adv2978-grid > li {
+.adventure-roster-grid > li {
   min-inline-size: 0;
 }
 
-.adv2978-card {
+.adventure-roster-card {
   position: relative;
   display: flex;
   box-sizing: border-box;
@@ -101,23 +101,23 @@ html:has(.adv2978-dialog[open]) {
   cursor: pointer;
 }
 
-.adv2978-card:hover {
+.adventure-roster-card:hover {
   border-color: var(--color-line-strong);
   background-color: var(--color-surface);
 }
 
-.adv2978-card[aria-current='true'] {
+.adventure-roster-card[aria-current='true'] {
   border-color: var(--color-signal);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-selected);
 }
 
-.adv2978-card:focus-visible {
+.adventure-roster-card:focus-visible {
   outline: 2px solid var(--color-signal);
   outline-offset: 1px;
 }
 
-.adv2978-current-icon {
+.adventure-roster-current-icon {
   position: absolute;
   inset-block-start: var(--spacing-2);
   inset-inline-end: var(--spacing-2);
@@ -128,39 +128,41 @@ html:has(.adv2978-dialog[open]) {
   color: var(--color-on-signal);
 }
 
-.adv2978-art {
-  --adv2978-art-width: 112px;
-  --adv2978-art-height: 132px;
+.adventure-roster-art {
+  --adventure-roster-art-width: 126px;
+  --adventure-roster-art-height: 132px;
 
-  display: grid;
-  block-size: var(--adv2978-art-height);
-  flex: 0 0 auto;
-  place-items: end center;
-  margin-block-start: var(--spacing-2);
-}
-
-.adv2978-art-window {
   position: relative;
-  display: block;
+  display: grid;
+  block-size: var(--adventure-roster-art-height);
+  flex: 0 0 auto;
+  place-items: center;
+  margin-block-start: var(--spacing-2);
   overflow: hidden;
 }
 
-.adv2978-art-window img {
+.adventure-roster-art img {
+  /* 200×230 캔버스의 발 아래 투명 여백을 줄인다. */
   position: absolute;
+  inset-block-end: -4.5%;
+  inset-inline: 0;
   display: block;
-  max-inline-size: none;
-  block-size: auto;
+  inline-size: min(100%, var(--adventure-roster-art-width));
+  block-size: 112%;
+  margin-inline: auto;
+  object-fit: contain;
+  object-position: center bottom;
   image-rendering: pixelated;
 }
 
-.adv2978-identity {
+.adventure-roster-identity {
   display: grid;
   min-inline-size: 0;
   gap: var(--spacing-1);
   padding: var(--spacing-2);
 }
 
-.adv2978-name {
+.adventure-roster-name {
   overflow: hidden;
   font-size: var(--text-base);
   font-weight: var(--font-weight-semibold);
@@ -169,7 +171,7 @@ html:has(.adv2978-dialog[open]) {
   white-space: nowrap;
 }
 
-.adv2978-character-meta {
+.adventure-roster-character-meta {
   display: flex;
   min-inline-size: 0;
   flex-wrap: wrap;
@@ -181,15 +183,15 @@ html:has(.adv2978-dialog[open]) {
   line-height: var(--text-xs--line-height);
 }
 
-.adv2978-job {
+.adventure-roster-job {
   max-inline-size: 100%;
 }
 
-.adv2978-character-meta .badge {
+.adventure-roster-character-meta .badge {
   flex: 0 0 auto;
 }
 
-.adv2978-metrics {
+.adventure-roster-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 68px), 1fr));
   align-items: center;
@@ -199,18 +201,18 @@ html:has(.adv2978-dialog[open]) {
   border-block-start: 1px solid var(--color-line);
 }
 
-.adv2978-metric {
+.adventure-roster-metric {
   display: grid;
   color: var(--color-fg-muted);
   white-space: nowrap;
 }
 
-.adv2978-metric > span:first-child {
+.adventure-roster-metric > span:first-child {
   font-size: var(--text-xs);
   line-height: var(--text-xs--line-height);
 }
 
-.adv2978-footer {
+.adventure-roster-footer {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -219,22 +221,23 @@ html:has(.adv2978-dialog[open]) {
   padding: 0 var(--spacing-6) var(--spacing-6);
 }
 
-.adv2978-footer .pagination {
+.adventure-roster-footer .pagination {
   min-block-size: 0;
   border-block-start: 0;
   container-type: normal;
 }
 
-.adv2978-footer .pagination .btn {
+.adventure-roster-footer .pagination .btn {
   inline-size: var(--height-control-sm);
   padding-inline: 0;
 }
 
-.adv2978-footer .pagination-page {
+.adventure-roster-footer .pagination-page {
   box-sizing: border-box;
+  inline-size: var(--height-control-sm);
 }
 
-.adv2978-footer .pagination-label {
+.adventure-roster-footer .pagination-label {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -243,15 +246,15 @@ html:has(.adv2978-dialog[open]) {
   white-space: nowrap;
 }
 
-.adv2978-double-chevron {
+.adventure-roster-double-chevron {
   display: flex;
 }
 
-.adv2978-double-chevron > :last-child {
+.adventure-roster-double-chevron > :last-child {
   margin-inline-start: calc(var(--size-icon-sm) / -2);
 }
 
-.adv2978-state {
+.adventure-roster-state {
   display: flex;
   min-block-size: 240px;
   flex-direction: column;
@@ -263,32 +266,32 @@ html:has(.adv2978-dialog[open]) {
 }
 
 @media (width < 768px) {
-  .adv2978-dialog {
+  .adventure-roster-dialog {
     inline-size: calc(100% - 2 * var(--spacing-3));
     max-block-size: calc(100dvh - 2 * var(--spacing-4));
   }
 
-  .adv2978-shell {
+  .adventure-roster-shell {
     max-block-size: calc(100dvh - 2 * var(--spacing-4) - 2px);
   }
 
-  .adv2978-header {
+  .adventure-roster-header {
     padding: var(--spacing-2) var(--spacing-3);
   }
 
-  .adv2978-grid {
+  .adventure-roster-grid {
     grid-auto-rows: 1fr;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: none;
     padding: var(--spacing-3);
   }
 
-  .adv2978-art {
-    --adv2978-art-width: 104px;
-    --adv2978-art-height: 120px;
+  .adventure-roster-art {
+    --adventure-roster-art-width: 117px;
+    --adventure-roster-art-height: 120px;
   }
 
-  .adv2978-footer {
+  .adventure-roster-footer {
     padding: var(--spacing-2);
     border-block-start: 1px solid var(--color-line);
   }

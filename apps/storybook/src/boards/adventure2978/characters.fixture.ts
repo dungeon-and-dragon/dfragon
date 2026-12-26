@@ -31,37 +31,7 @@ const JOBS = [
   ['아처', '트래블러', 'dealer']
 ] as const
 
-const PORTRAIT_BOUNDS = [
-  [51, 67, 95, 140],
-  [13, 65, 105, 142],
-  [50, 76, 85, 134],
-  [57, 86, 113, 121],
-  [51, 43, 81, 166],
-  [50, 96, 137, 113],
-  [31, 64, 123, 151],
-  [45, 102, 105, 103],
-  [46, 75, 93, 135],
-  [59, 77, 90, 133],
-  [33, 18, 83, 189],
-  [65, 93, 65, 115],
-  [42, 101, 109, 103],
-  [25, 78, 138, 131],
-  [61, 67, 72, 142],
-  [32, 79, 123, 126],
-  [62, 86, 120, 118],
-  [48, 62, 77, 141],
-  [51, 96, 132, 114],
-  [31, 54, 113, 157],
-  [51, 91, 96, 114],
-  [52, 58, 92, 149],
-  [34, 56, 127, 164],
-  [22, 22, 115, 188],
-  [43, 78, 88, 129],
-  [59, 101, 87, 107]
-] as const
-
-const characterFixtures = storyRankedCharacters(PORTRAIT_BOUNDS.length)
-type PortraitBounds = readonly [left: number, top: number, width: number, height: number]
+const characterFixtures = storyRankedCharacters(26)
 
 export type RosterCharacter = Pick<
   CharacterDetailView['character'],
@@ -69,14 +39,12 @@ export type RosterCharacter = Pick<
 > & {
   characterName: string
   imageUrl: string
-  portraitBounds: PortraitBounds
   role: 'dealer' | 'buffer'
   score: ListScore
   visible: boolean
 }
 
-export const roster = PORTRAIT_BOUNDS.map((portraitBounds, index): RosterCharacter => {
-  const fixture = characterFixtures[index]!
+export const roster = characterFixtures.map((fixture, index): RosterCharacter => {
   const number = index + 1
   const [jobName, grow, role] = JOBS[index % JOBS.length]!
   const { serverId, characterId, fame } = fixture
@@ -86,7 +54,6 @@ export const roster = PORTRAIT_BOUNDS.map((portraitBounds, index): RosterCharact
     characterId,
     characterName: fixture.characterName,
     imageUrl: `./boards/adventure2978/${String(number).padStart(2, '0')}.png`,
-    portraitBounds,
     jobName,
     jobGrowName: `眞 ${grow}`,
     role,

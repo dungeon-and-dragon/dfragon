@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { HttpResponse, http } from 'msw'
 import type { CharacterDetailView, CharacterHistory } from '#entities/character'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
@@ -6,6 +7,8 @@ import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScree
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
+import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { storyCharacterDetail, storyHistory, storySingleHistory } from './api/character.fixture'
 import { characterDetailHandlers, characterDetailLoadingHandlers } from './api/character.handlers'
 import type { CharacterTab } from './character-tabs'
@@ -24,10 +27,28 @@ function tabStory(
   detail = storyCharacterDetail('dealer'),
   history: CharacterHistory = storyHistory
 ): Story {
+  const { character } = detail
+  const affiliation = {
+    adventureId: '31',
+    adventureName: character.adventureName,
+    hasVisibleCharacters: true
+  }
+  const characters = [
+    { ...character, role: detail.card?.role ?? null, score: null },
+    ...storyRankedCharacters(12)
+  ]
+
   const msw = [
     ...characterDetailHandlers(detail, history),
     oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
-    ...simulatorStoryHandlers.calculated(detail)
+    ...simulatorStoryHandlers.calculated(detail),
+    http.get(
+      `${API_BASE_URL}/public/adventures/by-character/${character.serverId}/${character.characterId}`,
+      () => HttpResponse.json(affiliation)
+    ),
+    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
+      HttpResponse.json({ ...affiliation, characters })
+    )
   ]
 
   return {
