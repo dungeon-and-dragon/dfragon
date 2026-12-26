@@ -244,7 +244,7 @@ it('검색 기준만 고른 주소는 목록을 그리지 않고 받지 않으�
   expect(confirmButton().disabled).toBe(true)
   expect(chip('초기화').disabled).toBe(false)
 
-  await pickOption('검색 기준', '버프 점수')
+  await act(async () => chip('버프 점수').click())
   expect(confirmButton().disabled).toBe(true)
   await act(async () => chip(RANKING_JOBS[0].name).click())
   expect(confirmButton().disabled).toBe(false)
@@ -1661,8 +1661,10 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
     onFilterChange
   )
 
-  expect(setSelect('검색 기준').textContent).toContain('명성')
-  await pickOption('검색 기준', '장비 점수')
+  expect(chip('명성').getAttribute('aria-pressed')).toBe('true')
+  await act(async () => chip('명성').click())
+  expect(rangeInputs()[0]?.value).toBe('136,000')
+  await act(async () => chip('장비 점수').click())
   expect(rangeInputs().map((input) => input.value)).toEqual(['', ''])
   expect(onFilterChange).not.toHaveBeenCalled()
   await confirm()
@@ -1678,8 +1680,8 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
     { sort: 'equipmentScore', scoreFrom: 1300000 },
     onFilterChange
   )
-  await pickOption('검색 기준', '명성')
-  expect(setSelect('검색 기준').textContent).toContain('명성')
+  await act(async () => chip('명성').click())
+  expect(chip('명성').getAttribute('aria-pressed')).toBe('true')
   expect(rangeInputs().map((input) => input.value)).toEqual(['', ''])
   expect(confirmButton().disabled).toBe(true)
   expect(onFilterChange).toHaveBeenCalledTimes(1)
@@ -1763,7 +1765,7 @@ it('이미 그 기준으로 정렬한 헤더를 누르면 넣어 둔 범위를 �
   expect(onFilterChange).not.toHaveBeenCalled()
 })
 
-it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값을 보이고, 범위 입력에서 Enter를 누르면 점수 범위로 검색하며 점수 헤더에 내림차순을 표시한다', async () => {
+it('점수 기준이 든 필터로 들어오면 선택 바와 입력에 그 값을 보이고, 범위 입력에서 Enter를 누르면 점수 범위로 검색하며 점수 헤더에 내림차순을 표시한다', async () => {
   const onFilterChange = vi.fn()
   await render(
     async () => rankingOf(1),
@@ -1772,7 +1774,7 @@ it('점수 기준이 든 필터로 들어오면 셀렉트와 입력에 그 값�
   )
 
   expect(queries()).toEqual([{ sort: 'equipmentScore', scoreFrom: '1300000', scoreTo: '1400000' }])
-  expect(setSelect('검색 기준').textContent).toContain('장비 점수')
+  expect(chip('장비 점수').getAttribute('aria-pressed')).toBe('true')
   expect(rangeInputs().map((input) => [input.getAttribute('aria-label'), input.value])).toEqual([
     ['최저 장비 점수', '1,300,000'],
     ['최대 장비 점수', '1,400,000']

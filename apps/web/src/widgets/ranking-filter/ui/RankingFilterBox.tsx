@@ -8,13 +8,17 @@ import { hasRankingFilter } from '#widgets/ranking-filter/model/ranking-search'
 
 const FILTER_BOX =
   'section flex flex-col gap-3 px-4 max-sm:[&_.chip]:h-6 max-sm:[&_.chip]:px-2 max-sm:[&_.chip]:text-xs md:px-3'
-const SEARCH_LABELS = '[&_.label]:font-semibold [&_.label]:text-fg-muted'
-const FILTER_ROW = 'flex items-start gap-4 max-sm:flex-col max-sm:gap-1'
-const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center max-sm:h-auto max-sm:w-auto'
+const SEARCH_BOX =
+  'flex flex-col gap-3 min-[600px]:max-sm:-mx-1 [&_.label]:font-semibold [&_.label]:text-fg-muted'
+const DIVIDER = 'mt-1 border-t border-line pt-4'
+const FILTER_ROW = 'flex items-start gap-4'
+const DEFAULT_ROW = `${FILTER_ROW} max-sm:flex-col max-sm:gap-1 max-sm:[&_.job-strip]:-mx-4 max-sm:[&_.image-chip-group]:px-4 max-sm:[&_.image-chip-group]:scroll-px-4 max-sm:[&>.label]:h-auto max-sm:[&>.label]:w-auto`
+const SEARCH_ROW = `${FILTER_ROW} max-[600px]:flex-col max-[600px]:gap-1 max-[600px]:[&_.job-strip]:-mx-4 max-[600px]:[&_.job-strip_.image-chip-group]:px-4 max-[600px]:[&_.job-strip_.image-chip-group]:scroll-px-4 max-[600px]:[&>.label]:h-auto max-[600px]:[&>.label]:w-auto`
+const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center'
 // 900px 미만에서는 칩을 한 줄로 두고 가로로 넘긴다. 넘기는 상자가 고른 칩의 바깥선을 자르지 않도록 위아래 여백을 두고,
 // 600px 미만에서는 줄이 구획 양끝까지 이어지도록 좌우 여백만큼 넓힌다.
 const IMAGE_CHIP_FIELD =
-  'min-w-0 flex-1 max-md:[&_.image-chip-group]:flex-nowrap max-md:[&_.image-chip-group]:overflow-x-auto max-md:[&_.image-chip-group]:[scrollbar-width:none] max-md:[&_.image-chip-group]:-my-1 max-md:[&_.image-chip-group]:py-1 max-md:[&_.image-chip-group]:px-1 max-md:[&_.image-chip-group]:snap-x max-md:[&_.image-chip-group]:snap-mandatory max-md:[&_.image-chip-group]:scroll-px-1 max-md:[&_.image-chip]:snap-start max-sm:-mx-4 max-sm:self-stretch max-sm:[&_.image-chip-group]:px-4 max-sm:[&_.image-chip-group]:scroll-px-4'
+  'job-strip min-w-0 flex-1 max-md:[&_.image-chip-group]:flex-nowrap max-md:[&_.image-chip-group]:overflow-x-auto max-md:[&_.image-chip-group]:[scrollbar-width:none] max-md:[&_.image-chip-group]:-my-1 max-md:[&_.image-chip-group]:py-1 max-md:[&_.image-chip-group]:px-1 max-md:[&_.image-chip-group]:snap-x max-md:[&_.image-chip-group]:snap-mandatory max-md:[&_.image-chip-group]:scroll-px-1 max-md:[&_.image-chip]:snap-start max-sm:self-stretch'
 // 칩 묶음의 값은 문자열이라 직업은 jobId, 전직은 jobGrowId와 역할을 이은 키로 고른다.
 const ALL = 'all'
 
@@ -130,6 +134,7 @@ export function RankingFilterBox({
   onConfirm,
   confirmDisabled = false,
   rows = [],
+  criterionRow,
   growRequired = false,
   allJobs = !growRequired
 }: {
@@ -140,10 +145,13 @@ export function RankingFilterBox({
   onConfirm?: () => void
   confirmDisabled?: boolean
   rows?: readonly FilterRow[]
+  criterionRow?: FilterRow
   growRequired?: boolean
   allJobs?: boolean
 }): React.JSX.Element {
-  const typography = onConfirm !== undefined ? SEARCH_LABELS : '[&_*]:font-normal'
+  const grouped = criterionRow !== undefined
+  const box = grouped ? SEARCH_BOX : `${FILTER_BOX} [&_*]:font-normal`
+  const rowClass = grouped ? SEARCH_ROW : DEFAULT_ROW
   const sets = narrowingOf(filter)
   const jobLabelId = useId()
   const growLabelId = useId()
@@ -165,8 +173,8 @@ export function RankingFilterBox({
   }
 
   return (
-    <div className={`${FILTER_BOX} ${typography}`}>
-      <div className={FILTER_ROW}>
+    <div className={box}>
+      <div className={rowClass}>
         <h2 id={jobLabelId} className={FILTER_LABEL}>
           직업
         </h2>
@@ -179,7 +187,7 @@ export function RankingFilterBox({
       </div>
       {job === undefined && <GrowRowPlaceholder />}
       {job !== undefined && (
-        <div className={FILTER_ROW}>
+        <div className={rowClass}>
           <h2 id={growLabelId} className={FILTER_LABEL}>
             전직
           </h2>
@@ -193,19 +201,25 @@ export function RankingFilterBox({
           />
         </div>
       )}
-      {rows.map((row) => (
-        <LabeledRow key={row.label} row={row} />
+      {rows.map((row, index) => (
+        <LabeledRow
+          key={row.label}
+          row={row}
+          rowClass={rowClass}
+          divided={grouped && index === 0}
+        />
       ))}
+      {criterionRow !== undefined && <LabeledRow row={criterionRow} rowClass={rowClass} divided />}
       {(onConfirm !== undefined || onReset !== undefined) && (
-        <div className="flex justify-end gap-2">
-          {onConfirm !== undefined && (
-            <Button variant="primary" size="sm" disabled={confirmDisabled} onClick={onConfirm}>
-              확인
-            </Button>
-          )}
+        <div className={`flex justify-end gap-2 ${grouped ? DIVIDER : ''}`}>
           {onReset !== undefined && (
             <Button variant="ghost" size="sm" disabled={resetDisabled} onClick={onReset}>
               초기화
+            </Button>
+          )}
+          {onConfirm !== undefined && (
+            <Button variant="primary" size="sm" disabled={confirmDisabled} onClick={onConfirm}>
+              확인
             </Button>
           )}
         </div>
@@ -275,11 +289,19 @@ function GrowRowPlaceholder(): React.JSX.Element {
   )
 }
 
-function LabeledRow({ row: { label, content } }: { row: FilterRow }): React.JSX.Element {
+function LabeledRow({
+  row: { label, content },
+  rowClass,
+  divided = false
+}: {
+  row: FilterRow
+  rowClass: string
+  divided?: boolean
+}): React.JSX.Element {
   const labelId = useId()
 
   return (
-    <div role="group" aria-labelledby={labelId} className={FILTER_ROW}>
+    <div role="group" aria-labelledby={labelId} className={`${rowClass} ${divided ? DIVIDER : ''}`}>
       <h2 id={labelId} className={FILTER_LABEL}>
         {label}
       </h2>

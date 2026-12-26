@@ -1,9 +1,10 @@
-import { Select, TextField, TextFieldInput } from '@dfragon/ui'
+import { ChipGroup, TextField, TextFieldInput } from '@dfragon/ui'
 import type { ChangeEvent, KeyboardEvent } from 'react'
 import type { ScoreSort } from '#entities/ranking'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { MAX_RANGE_DIGITS } from './search-range'
 
-const RANGE_INPUT = 'w-[112px] max-sm:w-[88px]'
+const RANGE_INPUT = 'w-[112px] min-w-[88px]'
 const FAME = 'fame'
 const LABEL = '검색 기준'
 const CRITERIA = [
@@ -62,8 +63,8 @@ export function SearchCriterionFilter({
 }): React.JSX.Element {
   const criterion = CRITERIA.find(({ value }) => value === (sort ?? FAME)) ?? CRITERIA[0]
 
-  function handleCriterionChange(value: CriterionValue | null): void {
-    if (value === null || value === criterion.value) {
+  function handleCriterionChange(value: CriterionValue): void {
+    if (value === criterion.value) {
       return
     }
 
@@ -85,20 +86,16 @@ export function SearchCriterionFilter({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select.Root value={criterion.value} onValueChange={handleCriterionChange} items={CRITERIA}>
-        <Select.Trigger size="sm" aria-label={LABEL} data-filter-active={criterion.value !== FAME}>
-          <Select.Value />
-        </Select.Trigger>
-        <Select.Popup aria-label={LABEL} sheet>
-          {CRITERIA.map(({ value, label }) => (
-            <Select.Item key={value} value={value}>
-              <Select.ItemText>{label}</Select.ItemText>
-            </Select.Item>
-          ))}
-        </Select.Popup>
-      </Select.Root>
-      <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 max-[600px]:flex-col max-[600px]:items-start max-[600px]:self-stretch">
+      <SegmentedChips variant="underline">
+        <ChipGroup
+          aria-label={LABEL}
+          items={CRITERIA}
+          value={criterion.value}
+          onValueChange={handleCriterionChange}
+        />
+      </SegmentedChips>
+      <div className="flex max-w-full items-center gap-2">
         <div className={RANGE_INPUT}>
           <TextField size="sm" invalid={invalid}>
             <TextFieldInput

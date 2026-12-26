@@ -12,8 +12,9 @@ import {
   storyWeaponMasterCatalog
 } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
+import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
+import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { RANKING_JOBS } from '#entities/character'
 import { RankingsScreen } from './RankingsScreen'
 
@@ -26,12 +27,15 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
+const frameHandlers = [todayGradeHandlers.grade(85), adventureHandlers.guest]
 const setHandlers = [
+  ...frameHandlers,
   setStatsHandlers.statsComputedAgo(0),
   itemStatsHandlers.statsComputedAgo(0),
   oathCatalogHandlers.catalog(oathCatalogFixture.setStats)
 ]
 const pendingSetHandlers = [
+  ...frameHandlers,
   setStatsHandlers.loading,
   itemStatsHandlers.loading,
   oathCatalogHandlers.loading
@@ -42,11 +46,9 @@ function Screen({ initialFilter = {} }: { initialFilter?: FameRankingFilter }): 
   const [filter, setFilter] = useState(initialFilter)
 
   return (
-    <StoryFrame>
-      <StoryScreen>
-        <RankingsScreen filter={filter} onFilterChange={setFilter} />
-      </StoryScreen>
-    </StoryFrame>
+    <StorySearchFrame path="/find">
+      <RankingsScreen filter={filter} onFilterChange={setFilter} />
+    </StorySearchFrame>
   )
 }
 
@@ -77,6 +79,7 @@ export const 무기종류순: Story = {
   parameters: {
     msw: [
       fameRankingHandlers.pages,
+      ...frameHandlers,
       setStatsHandlers.statsComputedAgo(0),
       itemStatsHandlers.swordmanWeapons,
       oathCatalogHandlers.catalog(oathCatalogFixture.setStats)
@@ -166,4 +169,19 @@ export const 점수기준: Story = {
       }}
     />
   )
+}
+
+export const 잘못된범위: Story = {
+  parameters: rankingPagesParameters,
+  render: () => <Screen />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByLabelText('최저 명성'), '150000')
+    await userEvent.type(canvas.getByLabelText('최대 명성'), '130000')
+    await userEvent.tab()
+  }
+}
+
+export const 검색기준만변경: Story = {
+  parameters: rankingPagesParameters,
+  render: () => <Screen initialFilter={{ sort: 'buffScore' }} />
 }
