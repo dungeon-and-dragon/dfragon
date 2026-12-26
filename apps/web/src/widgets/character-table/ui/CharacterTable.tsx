@@ -9,7 +9,14 @@ import {
 } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { AdventureLink } from '#features/adventure-link'
-import type { CSSProperties, DragEvent, ReactNode } from 'react'
+import {
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { reorderColumnIds } from '#shared/ui/table-column-layout'
 import { SortableHeading } from '#shared/ui/SortableHeading'
@@ -66,6 +73,47 @@ const WIDE_ONLY = 'max-sm:hidden'
 
 const ALL_AFFILIATIONS: readonly Affiliation[] = ['adventure', 'guild']
 const AFFILIATION_HEADINGS: Record<Affiliation, string> = { adventure: '모험단', guild: '길드' }
+
+function useCharacterColumnSize(configurable: boolean, visibility: Record<string, boolean>) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [frameWidth, setFrameWidth] = useState(0)
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (!configurable || frame === null) {
+      return
+    }
+
+    const measure = () => {
+      setFrameWidth(frame.clientWidth)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+
+    return () => observer.disconnect()
+  }, [configurable])
+
+  // 다른 열을 조절할 때 캐릭터 열이 반대로 줄어 구분선이 멈추지 않도록 기본 폭만 뺀다.
+  let available = frameWidth
+  let limit = frameWidth
+  for (const [id, column] of Object.entries(RANKING_COLUMN_SIZES)) {
+    if (id !== 'character' && visibility[id] !== false) {
+      available -= column.size
+      limit -= column.minSize
+    }
+  }
+  const size = Math.max(RANKING_COLUMN_SIZES.character.size, available)
+  // 고정 열은 다른 열의 최소 폭을 남기고, 가로 스크롤이 필요한 좁은 표에서는 기존 상한을 유지한다.
+  const maxSize = Math.max(340, limit)
+
+  return {
+    frameRef,
+    frameWidth,
+    characterSize: { ...RANKING_COLUMN_SIZES.character, size, maxSize }
+  }
+}
 
 function defaultPinLeftOf(pinCharacter: boolean, ranked: boolean): string[] {
   if (!pinCharacter) {
@@ -132,6 +180,11 @@ export function CharacterTable<Row extends CharacterTableRow>({
       ? columnLayout
       : defaultCharacterColumnLayout(defaultOrder, defaultPinLeft)
   const isConfigurable = configurableColumns && onColumnLayoutChange !== undefined
+  const { frameRef, frameWidth, characterSize } = useCharacterColumnSize(
+    isConfigurable,
+    activeLayout.columnVisibility
+  )
+  const clampedCharacterWidth = useRef<{ saved: number; displayed: number } | null>(null)
 
   function updateLayout(patch: Partial<CharacterTableColumnLayout>): void {
     onColumnLayoutChange?.({ ...activeLayout, ...patch })
@@ -146,6 +199,13 @@ export function CharacterTable<Row extends CharacterTableRow>({
   }
 
   function handleSizingChange(columnSizing: Record<string, number>): void {
+    const original = clampedCharacterWidth.current
+    if (original !== null && columnSizing.character === original.displayed) {
+      updateLayout({ columnSizing: { ...columnSizing, character: original.saved } })
+
+      return
+    }
+
     updateLayout({ columnSizing })
   }
 
@@ -179,7 +239,6 @@ export function CharacterTable<Row extends CharacterTableRow>({
       enableHiding: isConfigurable,
       enableReordering: isConfigurable,
       enableResizing: isConfigurable,
-      size: isConfigurable ? 128 : undefined,
       ...(isConfigurable ? RANKING_COLUMN_SIZES.adventure : {}),
       col: <col className={`${AFFILIATION_COLUMN} ${WIDE_ONLY}`} />,
       header: (column) => (
@@ -238,8 +297,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: false,
         enableReordering: false,
         enableResizing: isConfigurable,
-        size: isConfigurable ? 260 : undefined,
-        ...(isConfigurable ? RANKING_COLUMN_SIZES.character : {}),
+        ...(isConfigurable ? characterSize : {}),
         col: <col />,
         header: (column) =>
           pinCharacter ? (
@@ -282,7 +340,6 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: isConfigurable,
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
-        size: isConfigurable ? 160 : undefined,
         ...(isConfigurable ? RANKING_COLUMN_SIZES.detail : {}),
         col: <col className={DETAIL_COLUMN} />,
         header: (column) => (
@@ -302,7 +359,6 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: isConfigurable,
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
-        size: isConfigurable ? 96 : undefined,
         ...(isConfigurable ? RANKING_COLUMN_SIZES.fame : {}),
         col: <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />,
         header: (column) => (
@@ -339,7 +395,6 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: isConfigurable,
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
-        size: isConfigurable ? 136 : undefined,
         ...(isConfigurable ? RANKING_COLUMN_SIZES.score : {}),
         col: <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />,
         header: (column) => (
@@ -374,19 +429,35 @@ export function CharacterTable<Row extends CharacterTableRow>({
     ]
   })
 
+  const resizingCharacter = table.visibleColumns.some(
+    (column) => column.id === 'character' && column.isResizing
+  )
+  const saved = activeLayout.columnSizing.character
+  const displayed = table.columnSizing.character
+  useLayoutEffect(() => {
+    // 드래그 중에도 매번 저장하므로 시작점으로 돌아올 때까지 제한 전 너비를 보존한다.
+    if (resizingCharacter) {
+      return
+    }
+
+    clampedCharacterWidth.current =
+      saved !== undefined && displayed !== undefined && saved > displayed
+        ? { saved, displayed }
+        : null
+  }, [resizingCharacter, saved, displayed])
+
   const scrollClass = pinCharacter
     ? 'table-scroll max-sm:[&_[data-pinned-edge]]:shadow-none'
     : 'table-scroll'
   const pinnedAttr = table.hasPinnedColumns ? 'true' : undefined
-  const hasResizedCharacter = isConfigurable && activeLayout.columnSizing.character !== undefined
-  const widthProperty = hasResizedCharacter ? '--table-width' : '--table-min-width'
-  const desktopWidthClass = hasResizedCharacter
-    ? ' sm:w-(--table-width) sm:min-w-0'
-    : ' sm:min-w-(--table-min-width)'
+  const autoWidth = frameWidth === 0 && activeLayout.columnSizing.character === undefined
   const tableStyle =
     isConfigurable && table.totalWidth !== undefined
-      ? ({ [widthProperty]: `${table.totalWidth}px` } as CSSProperties)
+      ? ({ '--table-width': `${table.totalWidth}px` } as CSSProperties)
       : undefined
+  const desktopWidthClass = autoWidth
+    ? ' sm:min-w-(--table-width)'
+    : ' sm:w-(--table-width) sm:min-w-0'
   const widthClass = tableStyle !== undefined ? desktopWidthClass : ''
   const dynamicSkeletonRows =
     loadingRows !== undefined && loadingRows > 0
@@ -406,7 +477,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       : null
 
   return (
-    <div className={scrollClass}>
+    <div className={scrollClass} ref={frameRef}>
       <table
         data-pinned={pinnedAttr}
         style={tableStyle}
