@@ -33,6 +33,7 @@ afterEach(async () => {
   server.events.removeAllListeners()
   await act(async () => root.unmount())
   container.remove()
+  localStorage.removeItem('dfragon:lab:public-adventure-name')
   vi.unstubAllGlobals()
 })
 
@@ -84,9 +85,13 @@ it('공개 검색 결과에서 공개 캐릭터만 비교하고 새로고침한�
     }
   })
   server.use(adventureHandlers.guest, ...publicAdventureHandlers)
-  await render('/lab/auction-orbs?adventureName=모험단1')
+  localStorage.setItem('dfragon:lab:public-adventure-name', '모험단1')
+  await render()
   await waitFor('캐릭터1')
-  expect(container.querySelector('input[aria-label="모험단 이름"]')).not.toBeNull()
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')!
+  expect(input.value).toBe('모험단1')
+  expect(input.closest('.site-panel')?.querySelector('h1')).toBeNull()
+  expect(container.querySelector('.site-panel-fill')).toBeNull()
   expect(container.querySelector('tbody')?.textContent).not.toContain('캐릭터5')
   await choose('더러운 피를 흘리는 자')
   await waitFor('캐릭터4')

@@ -648,7 +648,7 @@ it('사이트 메뉴에서 마부 현황을 열면 모험단 검색을 표시하
   await waitForPath('/lab/auction-orbs')
   await vi.waitFor(() => expect(document.title).toBe('마부 현황 - DFragon'))
   await vi.waitFor(() => expect(mainSearchBox()?.getAttribute('aria-label')).toBe('모험단 검색'))
-  expect(container.querySelector('main h1')?.textContent).toBe('검색')
+  expect(container.querySelector('main h1')).toBeNull()
   expect(currentMenu()).toBe('마부 현황')
   await act(async () => window.history.back())
   await waitForPath('/lab/epic-souls')
@@ -656,6 +656,91 @@ it('사이트 메뉴에서 마부 현황을 열면 모험단 검색을 표시하
 })
 
 const labAdventures = ['/lab/epic-souls', '/lab/auction-orbs']
+
+it.each([
+  ['/lab/epic-souls', '/lab/auction-orbs'],
+  ['/lab/auction-orbs', '/lab/epic-souls']
+])('%s에서 비로그인으로 검색한 모험단을 %s에서도 바로 조회한다', async (from, to) => {
+  server.use(...publicAdventureHandlers, epicSoulsHandlers.recoveries, ...auctionHandlers)
+  await openAccountPath(from)
+  await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+  expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
+  expect(container.querySelector('main h1')).toBeNull()
+  await searchName(' 모험단1 ')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+  )
+  expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBe('모험단1')
+  const link = siteMenu().querySelector<HTMLAnchorElement>(`a[href="${to}"]`)!
+  await act(async () => link.click())
+  await waitForPath(to)
+  await vi.waitFor(() => expect(requestedPaths('/public/adventures/31/characters')).toHaveLength(2))
+  await vi.waitFor(() =>
+    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+  )
+  expect(window.location.search).toBe('')
+  expect(mainSearchBox().querySelector('input')?.value).toBe('모험단1')
+  expect(container.querySelector('main .site-panel-fill')).toBeNull()
+})
+
+it('주소에 숫자로만 된 모험단 이름이 있으면 문자열로 검색하고 저장한다', async () => {
+  localStorage.setItem('dfragon:lab:public-adventure-name', '모험단1')
+  server.use(
+    http.get(`${SITE_API_URL}/public/adventures/by-name/123`, () =>
+      HttpResponse.json({ adventureId: '31', adventureName: '123', hasVisibleCharacters: true })
+    ),
+    http.get(`${SITE_API_URL}/public/adventures/31/characters`, () =>
+      HttpResponse.json({
+        adventureId: '31',
+        adventureName: '123',
+        characters: storyRankedCharacters(1)
+      })
+    ),
+    epicSoulsHandlers.recoveries
+  )
+  await openAccountPath('/lab/epic-souls?adventureName=123')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+  )
+  expect(mainSearchBox().querySelector('input')?.value).toBe('123')
+  expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBe('123')
+})
+
+it.each(['adventureName=모험단2&adventureName=모험단3', 'adventureName={}', 'adventureName=%20'])(
+  '잘못된 모험단 검색 주소 %s에서는 저장된 이름을 지우거나 조회하지 않는다',
+  async (query) => {
+    localStorage.setItem('dfragon:lab:public-adventure-name', '모험단1')
+    await openAccountPath(`/lab/auction-orbs?${query}`)
+    await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe(''))
+    expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBe('모험단1')
+    expect(requested.some((url) => url.pathname.includes('/public/adventures/'))).toBe(false)
+  }
+)
+
+it('주소의 모험단 이름이 비어 있으면 이전 검색을 지우고 검색창만 표시한다', async () => {
+  localStorage.setItem('dfragon:lab:public-adventure-name', '모험단1')
+  await openAccountPath('/lab/epic-souls?adventureName=')
+  await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe(''))
+  expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBeNull()
+  expect(container.querySelector('main .site-panel-fill')).not.toBeNull()
+  expect(requested.some((url) => url.pathname.includes('/public/adventures/'))).toBe(false)
+})
+
+it('브라우저가 저장소 접근을 막아도 비로그인으로 검색할 수 있다', async () => {
+  server.use(...publicAdventureHandlers, epicSoulsHandlers.recoveries)
+  function denied(): never {
+    throw new DOMException('저장소 접근 차단', 'SecurityError')
+  }
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(denied)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied)
+  await openAccountPath('/lab/epic-souls')
+  await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe(''))
+  await searchName('모험단1')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+  )
+  expect(new URLSearchParams(window.location.search).get('adventureName')).toBe('모험단1')
+})
 
 it.each(labAdventures)(
   '%s에서 비로그인 검색과 재검색, 뒤로 가기는 공개 목록만 사용한다',
@@ -686,6 +771,7 @@ it.each(labAdventures)(
       expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
     )
     expect(mainSearchBox().querySelector('input')?.value).toBe('모험단1')
+    expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBe('모험단1')
     expect(requested.some((url) => url.pathname.includes('/account/adventures'))).toBe(false)
     expect(adventureRequests()).toEqual([])
   }
@@ -764,6 +850,7 @@ it('비로그인 검색은 없는 모험단, 공개 캐릭터 없음, 통신 실
       '존재하지 않는 모험단입니다.'
     )
   )
+  expect(container.querySelector('main .site-panel-fill')).toBeNull()
   await searchName('모험단3')
   await vi.waitFor(() =>
     expect(container.querySelector('main')?.textContent).toContain('공개 캐릭터가 없습니다.')
@@ -788,7 +875,7 @@ it('비로그인 검색은 없는 모험단, 공개 캐릭터 없음, 통신 실
 })
 
 it.each(labAdventures)(
-  '%s에서 로그인하면 검색어를 지우고 로그아웃하면 빈 검색 폼으로 돌아온다',
+  '%s에서 로그인하면 인증 모험단을 표시하고 로그아웃하면 비로그인 검색을 복원한다',
   async (path) => {
     server.use(
       ...publicAdventureHandlers,
@@ -812,8 +899,10 @@ it.each(labAdventures)(
 
     server.use(adventureHandlers.guest)
     await returnToTab()
-    await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe(''))
-    expect(container.querySelector('main table')).toBeNull()
+    await vi.waitFor(() =>
+      expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터8')
+    )
+    expect(mainSearchBox().querySelector('input')?.value).toBe('모험단2')
   }
 )
 
@@ -2519,7 +2608,8 @@ it.each(['/search', '/search?utm_source=share'])(
     expect(currentMenu()).toBe('검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
-    expect(container.querySelector('main section h2')).toBeNull()
+    expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
+    expect(container.querySelector('main h1, main section h2')).toBeNull()
     expect(searchRequests()).toEqual([])
     expect(requestedPaths('/items/soul-prices')).toEqual([])
   }

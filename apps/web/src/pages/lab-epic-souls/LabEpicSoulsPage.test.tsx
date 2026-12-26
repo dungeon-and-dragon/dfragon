@@ -33,6 +33,7 @@ afterEach(async () => {
   server.events.removeAllListeners()
   await act(async () => root.unmount())
   container.remove()
+  localStorage.removeItem('dfragon:lab:public-adventure-name')
   vi.unstubAllGlobals()
 })
 
@@ -93,10 +94,15 @@ it('공개 검색 결과에서 공개 캐릭터만 합산하고 새로고침한�
       return HttpResponse.json(storyEpicSouls([], 2))
     })
   )
+  localStorage.setItem('dfragon:lab:public-adventure-name', '모험단2')
   await render('/lab/epic-souls?adventureName=모험단1')
   await vi.waitFor(() => expect(totalText()).toBe('314'))
+  expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBe('모험단1')
   expect(characterRows()).toHaveLength(4)
-  expect(container.querySelector('input[aria-label="모험단 이름"]')).not.toBeNull()
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')!
+  expect(input.value).toBe('모험단1')
+  expect(input.closest('.site-panel')?.querySelector('h1')).toBeNull()
+  expect(container.querySelector('.site-panel-fill')).toBeNull()
   await act(async () => refreshButton()!.click())
   await vi.waitFor(() => expect(totalText()).toBe('124'))
   expect(refreshed.toSorted()).toEqual([
