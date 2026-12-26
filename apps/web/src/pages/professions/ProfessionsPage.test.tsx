@@ -450,7 +450,7 @@ it('중간재는 구매로 시작하고 직작을 고르면 하위 재료와 직
   expect(metric('총 제작 원가')).toBe('455골드')
 })
 
-it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기화하고 제작법을 펼친다', async () => {
+it('재료를 누르면 다른 직업 탭에서 검색을 초기화하고 제작법을 펼친다', async () => {
   server.use(
     http.get(visibleUrl, () =>
       HttpResponse.json({ recipeKeys: [...recipeKeys, mixture.recipeKey] })
@@ -459,7 +459,6 @@ it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기
   await render()
   await waitFor('Lv. 3')
   await click('인형사')
-  await click('일반 제작')
   await fill('이름 검색', '인형')
   await click('작은 인형')
   const link = container.querySelector('button[aria-label="달빛 가루 (연금술사 제작법으로 이동)"]')
@@ -471,9 +470,6 @@ it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기
     '연금술사'
   )
   expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
-  expect(
-    container.querySelector('[aria-label="카테고리"] [aria-pressed="true"]')?.textContent
-  ).toBe('전체')
   expect(container.querySelector('section[aria-label="달빛 가루 상세"]')).not.toBeNull()
   expect(document.activeElement?.getAttribute('aria-label')).toBe('달빛 가루')
   expect(levelButton(1).getAttribute('aria-expanded')).toBe('true')
@@ -515,14 +511,13 @@ it('같은 재료의 변환과 일반 제작이 모두 공개되면 일반 제�
   expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
 })
 
-it('같은 직업의 하위 재료를 누르면 필터에 가려진 변환 제작법을 펼친다', async () => {
+it('같은 직업의 하위 재료를 누르면 검색 결과에 없는 변환 제작법을 펼친다', async () => {
   const intermediate = { ...mixture, materials: [{ itemKey: 'crystal', quantity: 1 }] }
   const bundle = { ...catalog, recipes: [potion, intermediate, crystal] }
   server.use(http.get(catalogUrl, () => HttpResponse.json(bundle)))
   await render()
   await toggleLevel(3)
   await waitFor('최저가 501골드')
-  await click('일반 제작')
   await fill('이름 검색', '물약')
   await click('달빛 물약')
   await click('직작')
@@ -544,7 +539,7 @@ it('제작법이 숨겨진 재료와 제작법이 없는 재료는 이름만 표
   expect(container.querySelector('li button[aria-label*="제작법으로 이동"]')).toBeNull()
 })
 
-it('순수익순으로 바꿔도 레벨 순서를 유지하고 각 레벨 안에서 정렬한다', async () => {
+it('카테고리, 정렬 필터 없이 제작법을 필요 레벨 오름차순으로 표시한다', async () => {
   const recipes = [potion, crystal, mixture]
   server.use(
     http.get(catalogUrl, () => HttpResponse.json({ ...catalog, recipes })),
@@ -556,27 +551,28 @@ it('순수익순으로 바꿔도 레벨 순서를 유지하고 각 레벨 안에
   await toggleLevel(1)
   await toggleLevel(3)
   await waitFor('최저가 501골드')
-  const names = () =>
-    Array.from(container.querySelectorAll('tbody button[aria-expanded]'), (button) =>
-      button.getAttribute('aria-label')
-    )
-  expect(names()).toEqual(['푸른 결정 변환', '달빛 가루', '달빛 물약'])
-  await click('순수익순')
-  expect(names()).toEqual(['달빛 가루', '푸른 결정 변환', '달빛 물약'])
-  await click('레벨순')
-  expect(names()).toEqual(['푸른 결정 변환', '달빛 가루', '달빛 물약'])
+  expect(container.querySelector('[aria-label="카테고리"]')).toBeNull()
+  expect(container.querySelector('[aria-label="정렬"]')).toBeNull()
+  expect(container.textContent).not.toContain('레벨순')
+  expect(container.textContent).not.toContain('순수익순')
+  const names = Array.from(container.querySelectorAll('tbody button[aria-expanded]'), (button) =>
+    button.getAttribute('aria-label')
+  )
+
+  expect(names).toEqual(['푸른 결정 변환', '달빛 가루', '달빛 물약'])
 })
 
-it('검색과 카테고리로 거른 결과가 있는 레벨만 자동으로 펼친다', async () => {
+it('이름 검색 결과가 있는 레벨만 자동으로 펼친다', async () => {
   await render()
   await waitFor('Lv. 3')
   await fill('이름 검색', '   ')
   expect(container.querySelector('table')).toBeNull()
-  await click('변환')
+  await fill('이름 검색', '변환')
+  expect(container.textContent).toContain('푸른 결정 변환')
   expect(container.textContent).not.toContain('Lv. 3')
-  await fill('이름 검색', ' 물약 ')
+  await fill('이름 검색', '없는 제작법')
   expect(container.textContent).toContain('검색 결과가 없습니다.')
-  await click('전체')
+  await fill('이름 검색', ' 물약 ')
   expect(levelButton(3).getAttribute('aria-expanded')).toBe('true')
   expect(container.textContent).not.toContain('Lv. 1')
   expect(container.textContent).toContain('달빛 물약')
@@ -625,8 +621,7 @@ it('마법부여가의 전체 목록에서 여섯 등급 주문서를 별도 필
   await click('마법부여가')
   await toggleLevel(1)
 
-  const filters = container.querySelectorAll('[aria-label="카테고리"] button')
-  expect(Array.from(filters, (filter) => filter.textContent)).toEqual(['전체', '일반 제작', '변환'])
+  expect(container.querySelector('[aria-label="카테고리"]')).toBeNull()
   const rows = container.querySelectorAll('tbody th button[aria-expanded]')
   const names = Array.from(rows, (row) => row.getAttribute('aria-label'))
   expect(names).toHaveLength(6)
