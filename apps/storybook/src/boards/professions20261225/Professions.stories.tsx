@@ -62,11 +62,12 @@ export const Desktop: Story = {
   name: 'PC 확정',
   globals: desktop,
   play: async ({ canvas }) => {
-    await canvas.findByText(
-      (_, element) =>
-        element?.textContent === '구매하면 2,520골드 절약' &&
-        ![...element.children].some((child) => child.textContent === element.textContent)
-    )
+    const details = await canvas.findByRole('region', { name: '하급 생명력의 비약 상세' })
+    const selector = 'dl[aria-live="polite"] dd'
+    const summary = within(details)
+
+    await summary.findByText('2,921골드', { selector })
+    await summary.findByText('401골드', { selector })
   }
 }
 export const Mobile: Story = {

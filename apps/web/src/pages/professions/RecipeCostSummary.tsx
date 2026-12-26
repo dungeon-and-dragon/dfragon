@@ -3,8 +3,6 @@ import type { RecipeCost } from '#entities/profession'
 import { gold } from './gold'
 import { recipeComparison } from './recipeComparison'
 
-const COMPARISON_COLORS = { craft: 'bg-success-weak text-fg-success', buy: 'bg-inset text-signal' }
-
 export function Metric({
   label,
   value,
@@ -25,35 +23,42 @@ export function Metric({
 }
 
 export function CraftComparison({ result }: { result: RecipeCost }) {
-  const { purchaseCost, amount, label, method } = recipeComparison(result)
-  const shouldCraft = method === 'craft'
-  const shouldBuy = method === 'buy'
-  const colors = method ? COMPARISON_COLORS[method] : 'bg-surface text-fg-muted'
+  return (
+    <dl
+      className="m-0 grid grid-cols-2 divide-x divide-line-strong rounded-panel bg-surface p-3 text-center"
+      aria-live="polite"
+    >
+      <RecipeComparisonMetrics result={result} />
+    </dl>
+  )
+}
+
+export function RecipeComparisonMetrics({
+  result,
+  inline = false,
+  enchantScroll = false
+}: {
+  result: RecipeCost
+  inline?: boolean
+  enchantScroll?: boolean
+}) {
+  const { purchaseCost, method } = recipeComparison(result)
 
   return (
-    <div className={`rounded-panel p-3 text-center ${colors}`} aria-live="polite">
-      <p className="m-0 font-semibold wrap-anywhere">
-        {amount !== null ? (
-          <>
-            {label} <strong className="text-xl tabular-nums">{amount}</strong> 절약
-          </>
-        ) : (
-          label
-        )}
-      </p>
-      <dl className="m-0 mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] divide-x divide-line-strong">
-        <Metric
-          label="직접 제작"
-          value={result.craftCost}
-          color={shouldCraft ? 'text-fg-success' : 'text-fg'}
-        />
-        <Metric
-          label="경매장 구매"
-          value={purchaseCost}
-          color={shouldBuy ? 'text-signal' : 'text-fg'}
-        />
-      </dl>
-    </div>
+    <>
+      <Metric
+        label={enchantScroll ? '보주 제작 비용' : '제작 비용'}
+        value={result.craftCost}
+        inline={inline}
+        color={!enchantScroll && method === 'craft' ? 'text-fg-success' : 'text-fg'}
+      />
+      <Metric
+        label={enchantScroll ? '보주 판매가' : '경매장가'}
+        value={purchaseCost}
+        inline={inline}
+        color={!enchantScroll && method === 'buy' ? 'text-signal' : 'text-fg'}
+      />
+    </>
   )
 }
 

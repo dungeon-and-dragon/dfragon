@@ -3,9 +3,8 @@ import { Tooltip } from '@dfragon/ui'
 import type { MouseEvent, Ref } from 'react'
 import type { RecipeCost } from '#entities/profession'
 import { FavoriteStarButton } from '#shared/ui/FavoriteStarButton'
-import { gold } from './gold'
 import { RecipeIcon, RecipeItemIcon } from './price'
-import { recipeComparison } from './recipeComparison'
+import { RecipeComparisonMetrics } from './RecipeCostSummary'
 import { PROFESSIONS } from './recipeNavigation'
 import { conversionSource, recipeDisplayName } from './recipePresentation'
 
@@ -128,24 +127,27 @@ export function RecipeSummary({
   items: ProfessionsCatalog['items']
   cost: RecipeCost
 }) {
-  const { purchaseCost, label, amount } = recipeComparison(cost)
-  const summary = amount !== null ? `${label} ${amount} 절약` : label
-
   return (
-    <Tooltip.Popup id={id} role="tooltip" side="right">
-      <div className="flex w-[13rem] flex-col gap-1 p-1 whitespace-normal">
-        <strong>{recipeDisplayName(recipe, items)}</strong>
-        <span className="text-xs text-fg-muted">
+    <div
+      id={id}
+      role="tooltip"
+      className="tooltip-card grid h-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden px-2"
+    >
+      <div>
+        <strong className="line-clamp-2 leading-[15px] wrap-anywhere">
+          {recipeDisplayName(recipe, items)}
+        </strong>
+        <span className="block truncate text-fg-muted">
           {PROFESSIONS[recipe.profession]}, Lv. {recipe.requiredLevel}, 1회 기준
         </span>
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-t border-line pt-1 tabular-nums">
-          <dt>{recipe.kind === 'enchant_scroll' ? '보주 제작비' : '제작비'}</dt>
-          <dd className="m-0 text-right">{gold(cost.craftCost)}</dd>
-          <dt>{recipe.kind === 'enchant_scroll' ? '보주 판매가' : '구매비'}</dt>
-          <dd className="m-0 text-right">{gold(purchaseCost)}</dd>
-        </dl>
-        {recipe.kind === 'craft' && <strong>{summary}</strong>}
       </div>
-    </Tooltip.Popup>
+      <dl className="m-0 grid gap-1 [&_dd]:text-right [&_dt]:shrink-0">
+        <RecipeComparisonMetrics
+          result={cost}
+          inline
+          enchantScroll={recipe.kind === 'enchant_scroll'}
+        />
+      </dl>
+    </div>
   )
 }
