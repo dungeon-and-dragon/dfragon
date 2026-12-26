@@ -151,7 +151,7 @@ function UnitPrice({
   }
 
   return (
-    <div className="grid grid-cols-2 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_8rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11rem_11.5rem] @min-[800px]:gap-3">
+    <div className="grid grid-cols-2 items-center gap-2 @max-[624px]:[&>label]:col-span-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11.5rem] @min-[800px]:gap-3">
       <div className="grid min-w-0 grid-cols-1 items-center gap-2 @min-[624px]:col-span-2 @min-[624px]:grid-cols-subgrid">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {label}
@@ -196,7 +196,7 @@ function Materials({ parts, ...controls }: MaterialControls & { parts: MaterialC
 function Material({ part, ...controls }: MaterialControls & { part: MaterialCost }) {
   const { item, quantity, method, purchase, cost, children, canCraft } = part
   const { options, update, navigation } = controls
-  const { craftOverridesByItemKey, ownedByItemKey } = options
+  const { craftOverridesByItemKey } = options
   const target = materialRecipe(navigation, item.key)
   const override = craftOverridesByItemKey?.[item.key] ?? 'buy'
   const source = method === 'buy' ? SOURCES[purchase.source] : null
@@ -211,27 +211,24 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
     update({ craftOverridesByItemKey: { ...craftOverridesByItemKey, [item.key]: choice } })
   }
 
-  function changeOwned(value?: number) {
-    const next = withValue(ownedByItemKey, item.key, value)
-    update({ ownedByItemKey: next })
-  }
-
   const label = (
-    <div className="flex min-w-0 items-center gap-2">
-      <ProfessionIcon item={item} />
-      {target ? (
-        <button
-          type="button"
-          aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
-          className="focus-ring-inset cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold wrap-anywhere text-signal hover:text-signal-hover"
-          onClick={openMaterial}
-        >
-          {item.name}
-        </button>
-      ) : (
-        <strong className="wrap-anywhere">{item.name}</strong>
-      )}
-      <span className="max-w-1/2 shrink-0 wrap-anywhere tabular-nums">
+    <div className="grid w-full min-w-0 grid-cols-1 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_6rem]">
+      <div className="flex min-w-0 items-center gap-2">
+        <ProfessionIcon item={item} />
+        {target ? (
+          <button
+            type="button"
+            aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
+            className="focus-ring-inset cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold wrap-anywhere text-signal hover:text-signal-hover"
+            onClick={openMaterial}
+          >
+            {item.name}
+          </button>
+        ) : (
+          <strong className="wrap-anywhere">{item.name}</strong>
+        )}
+      </div>
+      <span className="min-w-0 text-right wrap-anywhere tabular-nums">
         × {quantityText.format(quantity)}
       </span>
     </div>
@@ -249,13 +246,6 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
   return (
     <li className="border-0 border-t border-solid border-line py-3">
       <UnitPrice {...controls} item={item} label={label} method={methodControl}>
-        <Amount
-          label="보유 수량"
-          name={item.name + ' 보유 수량'}
-          placeholder="0개"
-          value={ownedByItemKey?.[item.key]}
-          change={changeOwned}
-        />
         <span className="flex flex-wrap items-center justify-end gap-2 text-right wrap-anywhere tabular-nums @max-[624px]:col-start-2 @max-[624px]:row-start-1">
           {source && <StatusChip tone="neutral">{source}</StatusChip>}
           <strong>{gold(cost)}</strong>
@@ -359,7 +349,7 @@ export function RecipeDetails({
         <UnitPrice {...controls} item={items[recipe.output.itemKey]} label="완제품 최저가" />
       )}
       <dl
-        className="m-0 grid grid-cols-2 gap-3 bg-canvas p-3 md:grid-cols-3 xl:grid-cols-6"
+        className="m-0 grid grid-cols-2 gap-3 bg-canvas p-3 @min-[624px]:grid-cols-5"
         aria-live="polite"
       >
         {scroll ? (
@@ -375,7 +365,6 @@ export function RecipeDetails({
             <Metric label="직작 절감액" value={result.savings} />
           </>
         )}
-        <Metric label="추가 지출" value={result.additionalCost} />
         <Metric
           label={'순판매가 (수수료 ' + constants.auctionFeeRate * 100 + '%)'}
           value={result.netRevenue}
