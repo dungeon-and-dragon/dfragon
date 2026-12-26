@@ -147,9 +147,8 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
     menu.querySelector('a[aria-current="page"]')?.closest('details[open]')?.querySelector('summary')
       ?.textContent
   ).toBe('캐릭터')
-  expect(
-    container.querySelector('.site-mobile-header .truncate.font-semibold.text-fg')?.textContent
-  ).toBe('조건 검색')
+  expect(container.querySelector('.site-account-bar')?.textContent).toContain('조건 검색')
+  expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
 })
 
 it.each([
@@ -179,7 +178,7 @@ it.each([
       ).toBe(selected[0])
     }
 
-    expect(container.querySelector('.site-mobile-header')?.textContent).toContain(label)
+    expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain(label)
   }
 )
 
@@ -223,11 +222,11 @@ it.each([
   }
 })
 
-it('캐릭터 상세에서는 검색 메뉴를 표시하고 모바일 제목은 캐릭터 상세로 표시한다', async () => {
+it('캐릭터 상세에서는 검색 메뉴를 선택하고 모바일 헤더에 페이지명을 표시하지 않는다', async () => {
   await render('/c/cain/character1')
 
   expect(desktopMenu().querySelector('a[aria-current="page"]')?.textContent).toBe('검색')
-  expect(container.querySelector('.site-mobile-header')?.textContent).toContain('캐릭터 상세')
+  expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('캐릭터 상세')
 })
 
 it('모바일 드로어는 안쪽 여백을 눌러도 유지하고 바깥 클릭 때 열기 버튼으로 포커스를 돌린다', async () => {
