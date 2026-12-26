@@ -18,7 +18,11 @@ import {
   useState
 } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { reorderColumnIds } from '#shared/ui/table-column-layout'
+import {
+  DEFAULT_CHARACTER_MAX_WIDTH,
+  defaultColumnWidths,
+  reorderColumnIds
+} from '#shared/ui/table-column-layout'
 import { SortableHeading } from '#shared/ui/SortableHeading'
 import { ColumnDragGrip, ColumnResizeHandle } from '#shared/ui/TableColumnSettings'
 import type { CharacterPage, ListScore } from '#entities/character'
@@ -59,6 +63,7 @@ export type CharacterTableDetail<Row> = {
 }
 
 const RANKING_COLUMN_MIME = 'application/x-dfragon-ranking-column'
+const CHARACTER_WITH_ADVENTURE_MAX_WIDTH = 420
 
 // 초상화가 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다.
 const PORTRAIT_CELL = 'py-0'
@@ -74,7 +79,11 @@ const WIDE_ONLY = 'max-sm:hidden'
 const ALL_AFFILIATIONS: readonly Affiliation[] = ['adventure', 'guild']
 const AFFILIATION_HEADINGS: Record<Affiliation, string> = { adventure: '모험단', guild: '길드' }
 
-function useCharacterColumnSize(configurable: boolean, visibility: Record<string, boolean>) {
+function useRankingColumnSizes(
+  configurable: boolean,
+  visibility: Record<string, boolean>,
+  defaultCharacterMax: number
+) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [frameWidth, setFrameWidth] = useState(0)
 
@@ -95,24 +104,50 @@ function useCharacterColumnSize(configurable: boolean, visibility: Record<string
     return () => observer.disconnect()
   }, [configurable])
 
-  // 다른 열을 조절할 때 캐릭터 열이 반대로 줄어 구분선이 멈추지 않도록 기본 폭만 뺀다.
-  let available = frameWidth
-  let limit = frameWidth
-  for (const [id, column] of Object.entries(RANKING_COLUMN_SIZES)) {
-    if (id !== 'character' && visibility[id] !== false) {
-      available -= column.size
-      limit -= column.minSize
+  const visible = Object.entries(RANKING_COLUMN_SIZES)
+    .filter(([id]) => visibility[id] !== false)
+    .map(([id, column]) => ({
+      id,
+      ...column,
+      maxSize: id === 'character' ? defaultCharacterMax : column.maxSize
+    }))
+  const widths = defaultColumnWidths(frameWidth, visible)
+  const limit = visible.reduce(
+    (remaining, column) => (column.id === 'character' ? remaining : remaining - column.minSize),
+    frameWidth
+  )
+
+  function columnProps(id: keyof typeof RANKING_COLUMN_SIZES, className: string) {
+    if (!configurable) {
+      if (id === 'character') {
+        const style = { '--character-width': `${defaultCharacterMax}px` } as CSSProperties
+
+        return {
+          col: (
+            <col
+              className={`${className} @min-[960px]/characters:w-(--character-width)`}
+              style={style}
+            />
+          )
+        }
+      }
+
+      return { col: <col className={`${className} @min-[960px]/characters:w-auto`} /> }
+    }
+
+    const column = RANKING_COLUMN_SIZES[id]
+    const size = widths[id] ?? column.size
+    const maxSize = id === 'character' ? Math.max(340, limit) : column.maxSize
+
+    return {
+      ...column,
+      size,
+      maxSize,
+      col: <col className={className} style={{ width: widths[id] }} />
     }
   }
-  const size = Math.max(RANKING_COLUMN_SIZES.character.size, available)
-  // 고정 열은 다른 열의 최소 폭을 남기고, 가로 스크롤이 필요한 좁은 표에서는 기존 상한을 유지한다.
-  const maxSize = Math.max(340, limit)
 
-  return {
-    frameRef,
-    frameWidth,
-    characterSize: { ...RANKING_COLUMN_SIZES.character, size, maxSize }
-  }
+  return { frameRef, frameWidth, columnProps }
 }
 
 function defaultPinLeftOf(pinCharacter: boolean, ranked: boolean): string[] {
@@ -180,9 +215,10 @@ export function CharacterTable<Row extends CharacterTableRow>({
       ? columnLayout
       : defaultCharacterColumnLayout(defaultOrder, defaultPinLeft)
   const isConfigurable = configurableColumns && onColumnLayoutChange !== undefined
-  const { frameRef, frameWidth, characterSize } = useCharacterColumnSize(
+  const { frameRef, frameWidth, columnProps } = useRankingColumnSizes(
     isConfigurable,
-    activeLayout.columnVisibility
+    activeLayout.columnVisibility,
+    adventureBesideName ? CHARACTER_WITH_ADVENTURE_MAX_WIDTH : DEFAULT_CHARACTER_MAX_WIDTH
   )
   const clampedCharacterWidth = useRef<{ saved: number; displayed: number } | null>(null)
 
@@ -239,8 +275,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       enableHiding: isConfigurable,
       enableReordering: isConfigurable,
       enableResizing: isConfigurable,
-      ...(isConfigurable ? RANKING_COLUMN_SIZES.adventure : {}),
-      col: <col className={`${AFFILIATION_COLUMN} ${WIDE_ONLY}`} />,
+      ...columnProps('adventure', `${AFFILIATION_COLUMN} ${WIDE_ONLY}`),
       header: (column) => (
         <ConfigurableHeading
           column={column}
@@ -297,8 +332,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: false,
         enableReordering: false,
         enableResizing: isConfigurable,
-        ...(isConfigurable ? characterSize : {}),
-        col: <col />,
+        ...columnProps('character', 'max-sm:w-auto!'),
         header: (column) =>
           pinCharacter ? (
             <CharacterTablePinHeader
@@ -340,8 +374,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: isConfigurable,
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
-        ...(isConfigurable ? RANKING_COLUMN_SIZES.detail : {}),
-        col: <col className={DETAIL_COLUMN} />,
+        ...columnProps('detail', DETAIL_COLUMN),
         header: (column) => (
           <ConfigurableHeading
             column={column}
@@ -359,8 +392,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: isConfigurable,
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
-        ...(isConfigurable ? RANKING_COLUMN_SIZES.fame : {}),
-        col: <col className={`${FAME_COLUMN} ${WIDE_ONLY}`} />,
+        ...columnProps('fame', `${FAME_COLUMN} ${WIDE_ONLY}`),
         header: (column) => (
           <NumberHeading
             label="명성"
@@ -395,8 +427,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
         enableHiding: isConfigurable,
         enableReordering: isConfigurable,
         enableResizing: isConfigurable,
-        ...(isConfigurable ? RANKING_COLUMN_SIZES.score : {}),
-        col: <col className={`${SCORE_COLUMN} ${WIDE_ONLY}`} />,
+        ...columnProps('score', `${SCORE_COLUMN} ${WIDE_ONLY}`),
         header: (column) => (
           <NumberHeading
             label="점수"
@@ -477,7 +508,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
       : null
 
   return (
-    <div className={scrollClass} ref={frameRef}>
+    <div className={`${scrollClass} @container/characters`} ref={frameRef}>
       <table
         data-pinned={pinnedAttr}
         style={tableStyle}

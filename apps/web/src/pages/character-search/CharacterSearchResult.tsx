@@ -52,6 +52,7 @@ function SearchedCharacterList({
               ranked={false}
               scorePlacement="column"
               affiliations={NO_AFFILIATIONS}
+              adventureBesideName
               trailing={Array.from({ length: LOADING_ROWS }, (_, index) => (
                 <SkeletonRow
                   key={index}

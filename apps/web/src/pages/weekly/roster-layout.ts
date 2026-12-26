@@ -1,5 +1,9 @@
 import { useCallback, useState } from 'react'
-import { reorderColumnIds } from '#shared/ui/table-column-layout'
+import {
+  DEFAULT_CHARACTER_MAX_WIDTH,
+  defaultColumnWidths,
+  reorderColumnIds
+} from '#shared/ui/table-column-layout'
 import {
   type RosterColumns,
   updateRosterPreferences,
@@ -35,8 +39,11 @@ function columnSize(id: string, compact: boolean, characterMax: number) {
   switch (id) {
     case 'select':
       return { size: SELECT_WIDTH, minSize: SELECT_WIDTH, maxSize: SELECT_WIDTH }
-    case 'character':
-      return { size: CHARACTER_MIN_WIDTH, minSize: CHARACTER_MIN_WIDTH, maxSize: characterMax }
+    case 'character': {
+      const size = compact ? CHARACTER_MIN_WIDTH : 260
+
+      return { size, minSize: CHARACTER_MIN_WIDTH, maxSize: characterMax }
+    }
     case 'score':
       return { size: 108, minSize: 96, maxSize: 220 }
     case 'fame':
@@ -87,10 +94,6 @@ export function useRosterLayout(
   const characterMax =
     pinned && width > 0 ? Math.max(CHARACTER_MIN_WIDTH, width - SELECT_WIDTH - SCROLL_SPACE) : 960
 
-  function sizeOf(id: string) {
-    return columnSize(id, compact, characterMax)
-  }
-
   const labels = { ...LABELS }
   const defaults = [...COMPACT_STATS]
   for (const { clear, label } of columns) {
@@ -104,6 +107,24 @@ export function useRosterLayout(
   const active = order.filter(
     (id) => defaults.includes(id) && (showAdventure || id !== 'adventure')
   )
+  const visible = active.filter((id) => saved.columnVisibility[id] !== false)
+  const widths: Record<string, number> = compact
+    ? {}
+    : defaultColumnWidths(
+        width - SELECT_WIDTH,
+        ['character', ...visible].map((id) => ({
+          id,
+          ...columnSize(id, compact, DEFAULT_CHARACTER_MAX_WIDTH)
+        }))
+      )
+
+  function sizeOf(id: string) {
+    const column = columnSize(id, compact, characterMax)
+    const size = widths[id] ?? column.size
+
+    return { ...column, size }
+  }
+
   const columnSizing: Record<string, number> = {}
   const columnVisibility: Record<string, boolean> = { role: false, clears: false }
   const left: string[] = []
