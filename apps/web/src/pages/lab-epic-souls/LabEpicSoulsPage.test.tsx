@@ -4,15 +4,16 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { AccountSessionProvider } from '#entities/account'
+import {
+  adventureHandlers,
+  ownedCharactersUrl
+} from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { storyAdventureCharacters, storyEpicSouls, storyRecoveries } from './api/epic-souls.fixture'
-import {
-  ADVENTURE_CHARACTERS_URL,
-  EPIC_SOUL_RECOVERY_URL,
-  epicSoulsHandlers
-} from './api/epic-souls.handlers'
+import { EPIC_SOUL_RECOVERY_URL, epicSoulsHandlers } from './api/epic-souls.handlers'
 import { LabEpicSoulsPage } from './LabEpicSoulsPage'
 
 let container: HTMLDivElement
@@ -23,6 +24,7 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
+  server.use(adventureHandlers.member, adventureHandlers.single)
   server.use(oathCatalogHandlers.notUploaded)
 })
 
@@ -38,21 +40,13 @@ async function render(): Promise<void> {
     root.render(
       <TestQueryClient>
         <TestRouter path="/lab/epic-souls">
-          <LabEpicSoulsPage />
+          <AccountSessionProvider>
+            <LabEpicSoulsPage />
+          </AccountSessionProvider>
         </TestRouter>
       </TestQueryClient>
     )
   )
-}
-
-async function search(name = '모험단1'): Promise<void> {
-  const form = container.querySelector<HTMLFormElement>('form')!
-  const input = form.querySelector<HTMLInputElement>('input[aria-label="모험단"]')!
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, name)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  await act(async () => form.requestSubmit())
 }
 
 function characterRows(): HTMLTableRowElement[] {
@@ -74,7 +68,10 @@ function totalText(): string | null | undefined {
 }
 
 async function waitForRecoveries(): Promise<void> {
-  await vi.waitFor(() => expect(container.querySelector('.skeleton')).toBeNull())
+  await vi.waitFor(() => {
+    expect(characterRows()).toHaveLength(6)
+    expect(container.querySelector('.skeleton')).toBeNull()
+  })
 }
 
 function refreshButton(label = '새로고침'): HTMLButtonElement | undefined {
@@ -83,30 +80,27 @@ function refreshButton(label = '새로고침'): HTMLButtonElement | undefined {
 
 const recoveries = storyRecoveries()
 
-it('검색 전에는 검색 폼만 두고 표를 그리지 않는다', async () => {
-  await render()
+it('연동한 모험단 하나만 자동 조회하고 검색 폼과 탭을 표시하지 않는다', async () => {
+  const requests: string[] = []
+  server.use(
+    http.get(ownedCharactersUrl, ({ params, request }) => {
+      requests.push(`${request.headers.get('X-DFragon-Account-Id')}/${params.adventureId}`)
 
-  expect(container.querySelector('input[aria-label="모험단"]')).not.toBeNull()
-  expect(container.querySelector('table')).toBeNull()
-  expect(refreshButton()).toBeUndefined()
-})
-
-it('예전에 저장한 모험단 이름으로 공개 목록을 자동 조회하지 않는다', async () => {
-  localStorage.setItem(
-    'dfragon:my-adventure',
-    JSON.stringify({ state: { adventureName: '모험단1' }, version: 0 })
+      return HttpResponse.json(storyAdventureCharacters())
+    }),
+    epicSoulsHandlers.recoveries
   )
   await render()
+  await waitForRecoveries()
 
-  expect(container.querySelector<HTMLInputElement>('input[aria-label="모험단"]')?.value).toBe('')
-  expect(container.querySelector('table')).toBeNull()
-  localStorage.removeItem('dfragon:my-adventure')
+  expect(requests).toEqual(['1/31'])
+  expect(container.querySelector('input[aria-label="모험단"], [role="tablist"]')).toBeNull()
+  expect(totalText()).toBe('325')
 })
 
 it('캐릭터 줄은 목록을 받자마자 그리고, 회수 응답이 오기 전에는 에픽 소울 칸을 뼈대로 둔다', async () => {
   server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveriesLoading)
   await render()
-  await search()
 
   await vi.waitFor(() => expect(characterRows()).toHaveLength(6))
   for (const row of characterRows()) {
@@ -117,7 +111,6 @@ it('캐릭터 줄은 목록을 받자마자 그리고, 회수 응답이 오기 �
 it('줄마다 검색 화면처럼 세트, 명성, 점수를 보이고 그 뒤에 에픽 소울을 둔다', async () => {
   server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveries)
   await render()
-  await search()
   await waitForRecoveries()
 
   const headings = [...container.querySelectorAll('table > thead th')].map(
@@ -134,7 +127,6 @@ it('줄마다 검색 화면처럼 세트, 명성, 점수를 보이고 그 뒤에
 it('한 캐릭터의 저장 장비가 없어도 다른 줄을 채우고, 맨 위 합계는 받은 줄의 에픽 소울을 더한다', async () => {
   server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveries)
   await render()
-  await search()
   await waitForRecoveries()
 
   const rows = characterRows()
@@ -149,7 +141,6 @@ it('한 캐릭터의 저장 장비가 없어도 다른 줄을 채우고, 맨 위
 it('에픽 소울이 많은 캐릭터부터 위에 두고, 저장 장비가 없는 캐릭터는 맨 아래에 둔다', async () => {
   server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveries)
   await render()
-  await search()
   await waitForRecoveries()
 
   expect(characterRows().map((row) => rowText(row)[4])).toEqual(['226', '67', '21', '11', '0', '-'])
@@ -158,7 +149,6 @@ it('에픽 소울이 많은 캐릭터부터 위에 두고, 저장 장비가 없�
 it('줄을 펼치면 에픽 부위마다 착용 장비와 조율, 에픽 소울을 보이고 무기는 계열 이름으로 부른다', async () => {
   server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveries)
   await render()
-  await search()
   await waitForRecoveries()
 
   const toggle = container.querySelector<HTMLButtonElement>(
@@ -183,7 +173,6 @@ it('좁은 화면에서 펼친 칸은 세트, 명성, 점수 열을 빼고 캐�
   )
   server.use(epicSoulsHandlers.characters, epicSoulsHandlers.recoveries)
   await render()
-  await search()
   await waitForRecoveries()
 
   const toggle = container.querySelector<HTMLButtonElement>(
@@ -197,7 +186,6 @@ it('좁은 화면에서 펼친 칸은 세트, 명성, 점수 열을 빼고 캐�
 it('모험단 캐릭터가 없으면 모험단을 찾지 못했다고 보인다', async () => {
   server.use(epicSoulsHandlers.noAdventure)
   await render()
-  await search('없는모험단')
 
   await vi.waitFor(() => expect(container.textContent).toContain('모험단을 찾지 못했습니다.'))
   expect(container.querySelector('table')).toBeNull()
@@ -207,14 +195,13 @@ it('모험단 캐릭터가 없으면 모험단을 찾지 못했다고 보인다'
 it('모험단 캐릭터 목록을 받지 못하면 받지 못했다고 보인다', async () => {
   server.use(epicSoulsHandlers.charactersFailure)
   await render()
-  await search()
 
   await vi.waitFor(() =>
     expect(container.textContent).toContain('모험단 캐릭터를 받지 못했습니다.')
   )
 })
 
-it('모험단을 검색하고, 다시 검색하고, 페이지를 다시 열어 검색할 때는 회수량을 GET으로만 읽는다', async () => {
+it('모험단을 처음 열거나 페이지를 다시 열면 회수량을 GET으로만 읽는다', async () => {
   const { characters } = storyAdventureCharacters()
   const requests: { method: string; characterId: string }[] = []
   server.use(
@@ -226,22 +213,16 @@ it('모험단을 검색하고, 다시 검색하고, 페이지를 다시 열어 �
     })
   )
   await render()
-  await search()
-  await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
-
-  await search()
-  await vi.waitFor(() => expect(requests).toHaveLength(12))
   await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
 
   await act(async () => root.render(null))
   await render()
-  await search()
   await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
 
-  expect(requests).toHaveLength(18)
+  expect(requests).toHaveLength(12)
   expect(new Set(requests.map(({ method }) => method))).toEqual(new Set(['GET']))
   for (const { characterId } of characters) {
-    expect(requests.filter((request) => request.characterId === characterId)).toHaveLength(3)
+    expect(requests.filter((request) => request.characterId === characterId)).toHaveLength(2)
   }
 })
 
@@ -252,7 +233,7 @@ it('새로고침은 여섯 명씩 POST하고 성공한 값을 반영하며 실�
   const started: string[] = []
   const bodies: string[] = []
   server.use(
-    http.get(ADVENTURE_CHARACTERS_URL, () => HttpResponse.json(adventure)),
+    http.get(ownedCharactersUrl, () => HttpResponse.json(adventure)),
     epicSoulsHandlers.recoveries,
     http.post(EPIC_SOUL_RECOVERY_URL, async ({ params, request }) => {
       const characterId = String(params.characterId)
@@ -269,7 +250,6 @@ it('새로고침은 여섯 명씩 POST하고 성공한 값을 반영하며 실�
   )
 
   await render()
-  await search()
   await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
   expect(started).toEqual([])
   expect(totalText()).toBe('325')
@@ -310,8 +290,9 @@ it('새로고침 도중 모험단을 바꿔도 이전 모험단의 결과나 실
     return HttpResponse.json({}, { status: 500 })
   })
   server.use(
-    http.get(ADVENTURE_CHARACTERS_URL, ({ params }) => {
-      const adventureName = String(params.adventureName)
+    adventureHandlers.multiple,
+    http.get(ownedCharactersUrl, ({ params }) => {
+      const adventureName = params.adventureId === '31' ? '모험단1' : '모험단2'
       const character = adventureName === '모험단1' ? first : second
 
       return HttpResponse.json({ adventureName, characters: [{ ...character, adventureName }] })
@@ -321,12 +302,15 @@ it('새로고침 도중 모험단을 바꿔도 이전 모험단의 결과나 실
   )
 
   await render()
-  await search()
   await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(false))
   await act(async () => refreshButton()!.click())
   await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1))
 
-  await search('모험단2')
+  const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['모험단1', '모험단2'])
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true')
+  await act(async () => tabs[1].click())
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true')
   await vi.waitFor(() => expect(totalText()).toBe('21'))
   expect(refreshButton()?.disabled).toBe(true)
 
