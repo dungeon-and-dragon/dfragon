@@ -346,10 +346,9 @@ it('수량에 천 단위 쉼표를 붙이고 최소값과 안전한 정수 범�
   await click('푸른 결정 변환')
   await fill('제작 횟수', '1000')
   expect(field('제작 횟수').value).toBe('1,000')
-  await click('목표 수량')
   for (const value of ['0', '1,2a3', '9,007,199,254,740,992']) {
-    await fill('목표 수량', value)
-    expect(field('목표 수량').value).toBe('1,000')
+    await fill('제작 횟수', value)
+    expect(field('제작 횟수').value).toBe('1,000')
   }
   await fill('달빛 꽃잎 보유 수량', '1,234')
   expect(field('달빛 꽃잎 보유 수량').value).toBe('1,234')
@@ -710,17 +709,21 @@ it('거래할 수 없는 완제품의 최저가에는 하이픈을 표시한다'
   expect(row?.cells[3]?.textContent).toBe('-')
 })
 
-it('목표 수량에 전용 장비의 기대 생산량을 적용한다', async () => {
+it('제작 횟수만 입력하고 전용 장비를 적용하면 개당 기대 원가가 낮아진다', async () => {
   await render()
   await toggleLevel(3)
   await waitFor('최저가 501골드')
   await toggleLevel(1)
   await click('푸른 결정 변환')
-  await click('목표 수량')
-  await fill('목표 수량', '21')
-  expect(metric('총 제작 원가')).toBe('2,100골드')
+  expect(container.querySelector('[aria-label="목표 기준"]')).toBeNull()
+  expect(container.textContent).not.toContain('목표 수량')
+  expect(field('제작 횟수').value).toBe('1')
+  await fill('제작 횟수', '20')
+  expect(container.textContent).not.toContain('기대 생산량')
+  expect(metric('개당 기대 원가')).toBe('100골드')
+  expect(metric('총 제작 원가')).toBe('2,000골드')
   await click('전용 장비')
-  expect(container.textContent).toContain('20회, 기대 생산량 21개')
+  expect(metric('개당 기대 원가')).toBe('95골드')
   expect(metric('총 제작 원가')).toBe('2,000골드')
 })
 
