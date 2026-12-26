@@ -234,11 +234,12 @@ export const EQUIPMENT_COLUMN_ORDER = [
 ] as const
 
 export const RANKING_COLUMN_SIZES = {
-  character: { minSize: 180, maxSize: 340 },
-  detail: { minSize: 100, maxSize: 280 },
-  fame: { minSize: 80, maxSize: 180 },
-  score: { minSize: 96, maxSize: 220 },
-  adventure: { minSize: 88, maxSize: 220 }
+  // 캐릭터 열의 상한은 표가 놓인 패널 폭에 따라 달라져 화면에서 적용한다.
+  character: { size: 260, minSize: 180, maxSize: Number.MAX_SAFE_INTEGER },
+  detail: { size: 160, minSize: 100, maxSize: 280 },
+  fame: { size: 96, minSize: 80, maxSize: 180 },
+  score: { size: 136, minSize: 96, maxSize: 220 },
+  adventure: { size: 128, minSize: 88, maxSize: 220 }
 }
 
 export const RANKING_COLUMN_ORDER = Object.keys(RANKING_COLUMN_SIZES)

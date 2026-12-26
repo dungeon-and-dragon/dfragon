@@ -102,6 +102,16 @@ it('잘못된 열만 버리고 새 열은 뒤에 붙이며 캐릭터 열을 맨 
   })
 })
 
+it('다른 표를 저장할 때 조건 검색의 넓은 캐릭터 열을 보존하고 장비 표의 상한은 유지한다', async () => {
+  const sizing = { columnSizing: { character: 672 } }
+  localStorage.setItem(KEY, JSON.stringify({ version: 1, rankings: sizing, equipment: sizing }))
+  await mount()
+  await act(async () => updateRosterPreferences({ pageSize: 24 }))
+  const saved = JSON.parse(localStorage.getItem(KEY)!)
+  expect(saved.rankings.columnSizing.character).toBe(672)
+  expect(saved.equipment.columnSizing.character).toBe(280)
+})
+
 it('다른 표를 유지하고 마지막 표도 기본값이면 키를 지운다', async () => {
   await mount()
   await act(async () => updateRosterPreferences({ pageSize: 24 }))
