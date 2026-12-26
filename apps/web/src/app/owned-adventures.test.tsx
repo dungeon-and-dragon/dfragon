@@ -238,11 +238,11 @@ it('주간 현황에서 선택을 해제하고 연속으로 바꾼 공개 여부
   await open('/adventures')
   await shown(firstCharacter.characterName)
   const header = main().querySelector('h3')!.closest('.section-title')!
-  expect(header.textContent).toBe('주간 현황')
+  expect(header.textContent).toBe('주간 현황열 설정')
   await click('main [aria-label="전체 선택"]')
   expect(header.textContent).toContain('2명 선택')
   await clickText('main .section-title button', '선택 해제')
-  expect(header.textContent).toBe('주간 현황')
+  expect(header.textContent).toBe('주간 현황열 설정')
   expect(main().querySelector('[aria-label="전체 선택"]')?.getAttribute('aria-checked')).toBe(
     'false'
   )
@@ -1097,7 +1097,7 @@ function clearStatuses(row: HTMLTableRowElement): (string | null | undefined)[] 
     .map((cell) => cell.firstElementChild?.getAttribute('aria-label'))
 }
 
-it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표시한다', async () => {
+async function openWeeklyRoster(): Promise<void> {
   const clearNames = [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
@@ -1119,6 +1119,14 @@ it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표�
 
   await open('/adventures')
   await shown('아포칼립스')
+}
+
+function rosterHeadings() {
+  return [...main().querySelectorAll('thead th')].map((heading) => heading.textContent)
+}
+
+it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표시한다', async () => {
+  await openWeeklyRoster()
   const rows = [...main().querySelectorAll<HTMLTableRowElement>('tbody tr')]
   expect(rows.map((row) => row.cells[1]?.textContent)).toEqual([
     expect.stringContaining(firstCharacter.characterName),
@@ -1138,7 +1146,7 @@ it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표�
     ['조회되지 않음', '조회되지 않음', '조회되지 않음']
   ])
   expect(main().querySelector('tbody button[aria-expanded]')).toBeNull()
-  expect([...main().querySelectorAll('thead th')].map((heading) => heading.textContent)).toEqual([
+  expect(rosterHeadings()).toEqual([
     '',
     '캐릭터',
     '명성',
@@ -1148,6 +1156,192 @@ it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표�
     '아포칼립스',
     '공개'
   ])
+})
+
+it('주간 현황에서 열을 숨기고 옮기거나 복원해도 캐릭터 선택과 일괄 작업을 유지한다', async () => {
+  await openWeeklyRoster()
+  const initial = rosterHeadings()
+  await click(`main [aria-label="${firstCharacter.characterName} 선택"]`)
+  await clickText('main button', '열 설정')
+  const popup = document.querySelector<HTMLElement>('[role="dialog"]')!
+  const checkboxes = [...popup.querySelectorAll('label')]
+  expect(checkboxes.map((label) => label.textContent)).toEqual(initial.slice(2))
+  const visibility = checkboxes
+    .find((label) => label.textContent === '공개')!
+    .querySelector<HTMLElement>('[role="checkbox"]')!
+  await act(async () => visibility.click())
+  expect(rosterHeadings()).not.toContain('공개')
+  expect(main().querySelector(`[aria-label="${firstCharacter.characterName} 숨기기"]`)).toBeNull()
+  await act(async () => visibility.click())
+  expect(rosterHeadings()).toEqual(initial)
+
+  const move = popup.querySelector<HTMLButtonElement>('[aria-label="미카엘라 열 왼쪽으로 이동"]')!
+  await act(async () => move.click())
+  expect(rosterHeadings().slice(-4)).toEqual(['미카엘라', '디레지에', '아포칼립스', '공개'])
+  const row = main().querySelector<HTMLTableRowElement>('tbody tr')!
+  expect(clearStatuses(row)).toEqual(['미완료', '완료', '완료'])
+  await clickText('main button', '열 설정')
+  await clickText('main .section-title button', '초기화')
+  expect(rosterHeadings()).toEqual(initial)
+  expect(clearStatuses(row)).toEqual(['완료', '미완료', '완료'])
+  expect(main().textContent).toContain('1명 선택')
+  expect(row.getAttribute('aria-selected')).toBe('true')
+  expect(main().textContent).toContain('선택 공개')
+  expect(main().textContent).toContain('선택 숨김')
+  await clickText('main button', '선택 해제')
+  expect(row.getAttribute('aria-selected')).toBeNull()
+  expect(localStorage.getItem(tableKey)).toBeNull()
+})
+
+it('주간 현황 열의 표시, 순서, 고정, 너비를 복원하고 열 초기화는 다른 표와 페이지 크기를 보존한다', async () => {
+  const other = {
+    version: 1,
+    rankings: { columnVisibility: { score: false } },
+    ownedRoster: { pinned: true, pageSize: 16, groupPageSize: 2 }
+  }
+  localStorage.setItem(tableKey, JSON.stringify(other))
+  await openWeeklyRoster()
+  const initial = rosterHeadings()
+  await clickText('main button', '열 설정')
+  const popup = document.querySelector<HTMLElement>('[role="dialog"]')!
+  const fame = [...popup.querySelectorAll('label')]
+    .find((label) => label.textContent === '명성')!
+    .querySelector<HTMLElement>('[role="checkbox"]')!
+  await act(async () => fame.click())
+  await act(async () =>
+    popup.querySelector<HTMLButtonElement>('[aria-label="공개 열 왼쪽으로 이동"]')!.click()
+  )
+  await act(async () =>
+    popup.querySelector<HTMLButtonElement>('[aria-label="미카엘라 열 고정"]')!.click()
+  )
+  await clickText('main button', '열 설정')
+  const resize = main().querySelector('[aria-label="디레지에 열 너비 조절"]')!
+  await act(async () => {
+    resize.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  })
+  const stored = localStorage.getItem(tableKey)!
+  expect(JSON.parse(stored).ownedRoster.columns.columnSizing['raid/디레지에 레이드']).toBe(72)
+  await act(async () => root.render(null))
+  localStorage.removeItem(tableKey)
+  await openWeeklyRoster()
+  expect(rosterHeadings()).toEqual(initial)
+  await act(async () => root.render(null))
+  localStorage.setItem(tableKey, stored)
+  await openWeeklyRoster()
+  expect(rosterHeadings()).toEqual([
+    '',
+    '캐릭터',
+    '미카엘라',
+    '점수',
+    '디레지에',
+    '공개',
+    '아포칼립스'
+  ])
+  expect(main().querySelector('th[data-pinned-edge]')?.textContent).toBe('미카엘라')
+  expect(main().querySelectorAll('col')[4]?.style.width).toBe('72px')
+  await clickText('main .section-title button', '초기화')
+  expect(rosterHeadings()).toEqual(initial)
+  const restored = localStorage.getItem(tableKey)!
+  expect(JSON.parse(restored)).toEqual(other)
+})
+
+function observeRosterWidth() {
+  const measurements = new Map<Element, () => void>()
+  class TableObserver extends ResizeObserver {
+    constructor(readonly callback: ResizeObserverCallback) {
+      super(callback)
+    }
+
+    override observe(target: Element): void {
+      measurements.set(target, () => this.callback([], this))
+    }
+  }
+
+  vi.stubGlobal('ResizeObserver', TableObserver)
+
+  return async function setWidth(width: number): Promise<void> {
+    const frame = main().querySelector('table')!.parentElement!
+    Object.defineProperty(frame, 'clientWidth', { configurable: true, value: width })
+    await act(async () => measurements.get(frame)!())
+  }
+}
+
+it('좁은 표에서 다른 열의 너비를 바꿔도 넓은 화면에서 저장한 캐릭터 열 너비를 유지한다', async () => {
+  const setWidth = observeRosterWidth()
+  const columns = { columnSizing: { character: 600 } }
+  localStorage.setItem(tableKey, JSON.stringify({ version: 1, ownedRoster: { columns } }))
+  await openWeeklyRoster()
+  const characterWidth = () => main().querySelectorAll('col')[1]?.style.width
+  await setWidth(1280)
+  expect(characterWidth()).toBe('600px')
+  await setWidth(360)
+  expect(characterWidth()).toBe('272px')
+  const resize = main().querySelector('[aria-label="디레지에 열 너비 조절"]')!
+  await act(async () => {
+    resize.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  })
+  const stored = localStorage.getItem(tableKey)!
+  expect(JSON.parse(stored).ownedRoster.columns.columnSizing).toEqual({
+    character: 600,
+    'raid/디레지에 레이드': 68
+  })
+  await setWidth(1280)
+  expect(characterWidth()).toBe('600px')
+})
+
+it('고정할 공간이 부족한 열은 이동할 수 있고 표가 다시 넓어지면 저장한 고정을 복원한다', async () => {
+  const setWidth = observeRosterWidth()
+  await openWeeklyRoster()
+  await setWidth(320)
+  await clickText('main button', '열 설정')
+  const popup = document.querySelector<HTMLElement>('[role="dialog"]')!
+  const button = (label: string) =>
+    popup.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+  expect(button('점수 열 고정').disabled).toBe(true)
+  expect(button('디레지에 열 고정').disabled).toBe(false)
+  await setWidth(1280)
+  await act(async () => button('점수 열 고정').click())
+  expect(main().querySelector('th[data-pinned-edge]')?.textContent).toBe('점수')
+  await setWidth(320)
+  expect(main().querySelector('th[data-pinned-edge]')?.textContent).toBe('캐릭터')
+  expect(button('점수 열 고정').getAttribute('aria-pressed')).toBe('false')
+  expect(button('점수 열 고정').disabled).toBe(true)
+  expect(button('점수 열 왼쪽으로 이동').disabled).toBe(false)
+  await act(async () => button('점수 열 왼쪽으로 이동').click())
+  expect(rosterHeadings().slice(2, 4)).toEqual(['점수', '명성'])
+  await setWidth(1280)
+  expect(button('점수 열 고정 해제').getAttribute('aria-pressed')).toBe('true')
+  expect(main().querySelector('th[data-pinned-edge]')?.textContent).toBe('점수')
+})
+
+it('잘못된 열 설정이 있어도 선택과 캐릭터는 보이고 필터 전용 열은 노출되지 않는다', async () => {
+  localStorage.setItem(
+    tableKey,
+    JSON.stringify({
+      version: 1,
+      ownedRoster: {
+        columns: {
+          columnOrder: ['select', 'score', 'character', 'role', 'score', 'clears', 'gone'],
+          columnVisibility: { select: false, character: false, role: true, clears: true },
+          columnSizing: { select: 500, score: 999 },
+          pinned: ['gone', 'select', 'character']
+        }
+      }
+    })
+  )
+  await openWeeklyRoster()
+  expect(rosterHeadings()).toEqual([
+    '',
+    '캐릭터',
+    '점수',
+    '명성',
+    '디레지에',
+    '미카엘라',
+    '아포칼립스',
+    '공개'
+  ])
+  expect(main().querySelector('col')?.style.width).toBe('40px')
+  expect(main().querySelectorAll('col')[2]?.style.width).toBe('220px')
 })
 
 it('로그인 전에는 내 모험단 표와 탭을 숨기고 설정 화면으로 돌아오는 로그인 링크를 제공한다', async () => {
