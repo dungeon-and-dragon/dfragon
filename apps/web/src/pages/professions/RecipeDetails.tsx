@@ -1,6 +1,6 @@
 import type { ProfessionCatalogItem, ProfessionCatalogRecipe } from '@dfragon/lib/professions'
 import { ChipGroup, StatusChip } from '@dfragon/ui'
-import { type ChangeEvent, type ReactNode, useState } from 'react'
+import { type ChangeEvent, type KeyboardEvent, type ReactNode, useState } from 'react'
 import { calculateRecipe, type CraftOptions, type MaterialCost } from '#entities/profession'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { gold } from './gold'
@@ -32,7 +32,18 @@ function Amount({
   min?: number
   placeholder?: string
 }) {
-  const amount = value ?? suggestedPrice
+  const [cleared, setCleared] = useState(false)
+  const amount = value ?? (cleared ? undefined : suggestedPrice)
+
+  function restorePrice() {
+    setCleared(false)
+  }
+
+  function handleAmountKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (cleared && (event.key === 'Enter' || event.key === 'Escape')) {
+      restorePrice()
+    }
+  }
 
   function changeAmount(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
@@ -41,12 +52,8 @@ function Amount({
     const number = Number(text)
 
     if (!text) {
+      setCleared(true)
       change()
-
-      if (suggestedPrice != null && document.activeElement === input) {
-        input.value = quantityText.format(suggestedPrice)
-        input.select()
-      }
 
       return
     }
@@ -76,6 +83,7 @@ function Amount({
       }
     }
 
+    setCleared(false)
     change(number)
   }
 
@@ -89,6 +97,8 @@ function Amount({
         placeholder={placeholder}
         value={amount != null ? quantityText.format(amount) : ''}
         onChange={changeAmount}
+        onBlur={restorePrice}
+        onKeyDown={handleAmountKeyDown}
       />
     </label>
   )

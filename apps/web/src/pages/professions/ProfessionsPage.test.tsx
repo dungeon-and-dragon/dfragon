@@ -305,7 +305,7 @@ it('NPC 가격이 더 낮아도 단가 입력칸에 경매장 시세를 먼저 �
   expect(metric('총 제작 원가')).toBe('40골드')
 })
 
-it('시세를 단가로 보여 주고 직접 입력한 값을 지우면 즉시 시세를 복원하고 전체 선택한다', async () => {
+it('단가를 지우면 빈칸을 유지하고 포커스가 빠지면 시세를 복원한다', async () => {
   const flower = quote(1200)
   const quotes = { ...prices, flower }
   server.use(http.post(pricesUrl, () => HttpResponse.json({ prices: quotes })))
@@ -325,9 +325,7 @@ it('시세를 단가로 보여 주고 직접 입력한 값을 지우면 즉시 �
   expect(price.selectionStart).toBe(1)
   expect(materialSource('달빛 꽃잎')).toBeUndefined()
   await fill('달빛 꽃잎 단가', '')
-  expect(price.value).toBe('1,200')
-  expect(price.selectionStart).toBe(0)
-  expect(price.selectionEnd).toBe(price.value.length)
+  expect(price.value).toBe('')
   await fill('달빛 꽃잎 단가', '12345')
   expect(price.value).toBe('12,345')
   expect(materialSource('달빛 꽃잎')).toBe('직접 입력')
@@ -339,11 +337,27 @@ it('시세를 단가로 보여 주고 직접 입력한 값을 지우면 즉시 �
   expect(metric('총 제작 원가')).toBe('344만 6,912골드')
   await fill('달빛 꽃잎 단가', '')
   expect(document.activeElement).toBe(price)
-  expect(price.value).toBe('1,200')
-  expect(price.selectionStart).toBe(0)
-  expect(price.selectionEnd).toBe(price.value.length)
+  expect(price.value).toBe('')
   expect(materialSource('달빛 꽃잎')).toBeUndefined()
   expect(metric('총 제작 원가')).toBe('2,400골드')
+  await act(() => price.blur())
+  expect(price.value).toBe('1,200')
+})
+
+it.each(['Enter', 'Escape'])('빈 단가 입력칸에서 %s를 누르면 시세를 복원한다', async (key) => {
+  await render()
+  await toggleLevel(1)
+  await waitFor('최저가 -')
+  await click('푸른 결정 변환')
+  const price = field('달빛 꽃잎 단가')
+  price.focus()
+  expect(price.value).toBe('50')
+  await fill('달빛 꽃잎 단가', '')
+  expect(price.value).toBe('')
+  await act(() => {
+    price.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+  })
+  expect(price.value).toBe('50')
 })
 
 it('수량에 천 단위 쉼표를 붙이고 최소값과 안전한 정수 범위를 벗어난 입력은 무시한다', async () => {
