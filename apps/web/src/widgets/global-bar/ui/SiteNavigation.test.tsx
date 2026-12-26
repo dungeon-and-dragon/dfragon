@@ -128,6 +128,7 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
         ['내 모험단', '/adventures'],
         ['숨은 에소찾기', '/lab/epic-souls'],
         ['마부 현황', '/lab/auction-orbs'],
+        ['활동 기록', '/lab/activity'],
         ['멀티서치', '/lab/multisearch']
       ]
     ],
@@ -153,7 +154,8 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
 
 it.each([
   ['/lab/epic-souls', '숨은 에소찾기'],
-  ['/lab/auction-orbs', '마부 현황']
+  ['/lab/auction-orbs', '마부 현황'],
+  ['/lab/activity', '활동 기록']
 ] as const)(
   '%s로 이동하면 캐릭터 그룹이 다시 열리고 내 모험단 하위 메뉴가 선택된다',
   async (to, label) => {
@@ -189,7 +191,7 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
       (link) => !link.pathname.startsWith('/blog/')
     )
-    expect(links).toHaveLength(13)
+    expect(links).toHaveLength(14)
     expect(links.slice(-2).map((link) => [link.textContent, link.pathname])).toEqual([
       ['아카이브', '/archive'],
       ['블로그', '/blog']

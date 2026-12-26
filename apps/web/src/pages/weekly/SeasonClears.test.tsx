@@ -191,6 +191,26 @@ it('레이드 이름, 단계, 처음 본 클리어 시각을 보내지 않는 AP
   expect(button()).toBeNull()
 })
 
+it('같은 콘텐츠의 기타 단계가 둘 이상이면 빠짐없이 하드와 일반 뒤에 표시한다', async () => {
+  await renderClears(
+    activityWith({
+      raids: [
+        { name: '개전', raid: '합성 레이드', stage: '개전', count: 5 },
+        { name: '일반', raid: '합성 레이드', stage: '일반', count: 4 },
+        { name: '하드', raid: '합성 레이드', stage: '하드', count: 3 },
+        { name: '매칭', raid: '합성 레이드', stage: '매칭', count: 2 }
+      ],
+      legions: []
+    })
+  )
+
+  await vi.waitFor(() =>
+    expect(rows()).toEqual([
+      ['레이드', '합성 레이드', '하드', '3', '일반', '4', '개전', '5', '매칭', '2']
+    ])
+  )
+})
+
 it('처음 본 클리어 시각이 시즌 시작보다 앞인 줄만 접고, 레이드는 단계 가운데 가장 이른 시각으로 가리며 null이거나 없으면 보인다', async () => {
   await renderClears(
     activityWith({
