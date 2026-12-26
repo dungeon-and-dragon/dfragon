@@ -168,7 +168,6 @@
 
   .auction-orbs-table {
     overflow-y: auto;
-    overscroll-behavior-y: contain;
     scrollbar-gutter: stable;
   }
 
