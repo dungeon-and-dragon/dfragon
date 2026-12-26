@@ -28,6 +28,7 @@ import {
 import { StateMessage } from '#shared/ui/StateMessage'
 import { PROFESSIONS } from './recipeNavigation'
 import { RecipeTable, type RecipeSelection } from './RecipeTable'
+import { useCraftOverrides } from './useCraftOverrides'
 import { useFavoriteRecipes } from './useFavoriteRecipes'
 
 export function ProfessionsPage() {
@@ -55,6 +56,7 @@ function Calculator({
   const [search, setSearch] = useState('')
   const [levelOverrides, setLevelOverrides] = useState<Record<number, boolean>>({})
   const [selected, setSelected] = useState<RecipeSelection>()
+  const { craftOverridesByItemKey, saveOverrides } = useCraftOverrides()
   const { favorites, toggleFavorite } = useFavoriteRecipes()
   const searchInput = useRef<HTMLInputElement>(null)
   const favoriteSection = useRef<HTMLElement>(null)
@@ -76,8 +78,8 @@ function Calculator({
   const keys = useMemo(() => priceItemKeys(index, recipes), [index, recipes])
   const { prices, failed, error, loading, retry } = useProfessionPrices(keys)
   const options = useMemo(
-    () => ({ prices, useSpecialtyEquipment, useAbelloExchange }),
-    [prices, useSpecialtyEquipment, useAbelloExchange]
+    () => ({ prices, useSpecialtyEquipment, useAbelloExchange, craftOverridesByItemKey }),
+    [prices, useSpecialtyEquipment, useAbelloExchange, craftOverridesByItemKey]
   )
   const rows = useMemo(
     () =>
@@ -85,7 +87,15 @@ function Calculator({
         const key = recipe.recipeKey
         const inputs = { ...options, ...edits[key] }
 
-        function update(patch: Partial<CraftOptions>) {
+        function update({ craftOverridesByItemKey: choices, ...patch }: Partial<CraftOptions>) {
+          if (choices) {
+            saveOverrides(choices)
+          }
+
+          if (Object.keys(patch).length === 0) {
+            return
+          }
+
           setEdits((current) => ({ ...current, [key]: { ...current[key], ...patch } }))
         }
 
@@ -93,7 +103,7 @@ function Calculator({
 
         return { recipe, options: inputs, update, cost }
       }),
-    [index, recipes, options, edits]
+    [index, recipes, options, edits, saveOverrides]
   )
   const favoriteRows = rows.filter(({ recipe }) => favorites.has(recipe.recipeKey))
   const professionRows = rows.filter(({ recipe }) => recipe.profession === profession)
