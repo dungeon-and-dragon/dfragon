@@ -31,7 +31,6 @@ import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
 import { clearStatsHandlers } from '#pages/clears/api/clears.handlers'
 import { nightmareRankingHandlers } from '#pages/clears/nightmare/api/nightmare-ranking.handlers'
 import { patchSkillVisibilityHandler } from '#pages/stats/api/skill-patch.handlers'
-import { characterStatsHandlers } from '#pages/stats/api/stats.handlers'
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { server } from '#testing/test-support/msw-server'
@@ -171,10 +170,10 @@ function currentMenu(): string | null {
 
 function expectArchiveMenu(): void {
   const menuLinks = [...siteMenu().querySelectorAll<HTMLAnchorElement>('a[href]')]
-  expect(menuLinks.map((link) => link.pathname)).toContain('/stats')
   const paths = menuLinks.map((link) => link.pathname)
   expect(paths).toContain('/archive')
 
+  expect(paths).not.toContain('/stats')
   expect(paths).not.toContain('/stats/jobs')
   expect(paths).not.toContain('/stats/skills-before-after')
   expect(paths).not.toContain('/clears')
@@ -298,24 +297,6 @@ it('화면 밖에 빌드 commit을 둔다', async () => {
   )!
 
   expect(buildCommit.closest('footer, a, header, main')).toBeNull()
-})
-
-it('통계 화면의 표본 정보를 화면 밖 빌드 commit 위에 둔다', async () => {
-  window.history.replaceState(null, '', '/stats')
-  server.use(characterStatsHandlers.stats)
-
-  await act(async () => root.render(<WebApp host={host} />))
-
-  await vi.waitFor(() =>
-    expect(
-      [...container.querySelectorAll('div')].some(
-        (element) =>
-          element.closest('main, header, footer') === null &&
-          /^캐릭터 [\d,]+, 마지막 업데이트 /.test(element.textContent)
-      )
-    ).toBe(true)
-  )
-  expectArchiveMenu()
 })
 
 it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {
