@@ -339,7 +339,7 @@ function Calculator({
         ))}
       </Tabs.List>
       <Tabs.Panel value={profession} key={profession}>
-        <div className="section box-border flex flex-wrap items-center gap-3 px-4 md:grid md:grid-cols-[minmax(0,14rem)_auto] md:max-[1280px]:sticky md:max-[1280px]:left-0 md:max-[1280px]:max-w-[calc(100vw-var(--site-sidebar-width,0px)-var(--site-column-gap,0px)-var(--site-workspace-gutter,0px)-var(--spacing-4))] min-[1024px]:grid-cols-[minmax(0,14rem)_auto_minmax(19rem,1fr)]">
+        <div className="section box-border flex flex-wrap items-center gap-3 px-4 md:grid md:grid-cols-[minmax(0,14rem)_auto] md:max-[1280px]:sticky md:max-[1280px]:left-0 md:max-[1280px]:max-w-[calc(100vw-var(--site-sidebar-width,0px)-var(--site-column-gap,0px)-var(--site-workspace-gutter,0px)-var(--spacing-4))]">
           <div className="relative min-w-0 flex-[1_1_10rem] [&_input]:pl-8">
             <TextField size="sm">
               <TextFieldInput
@@ -363,17 +363,15 @@ function Calculator({
               아벨로 교환
             </label>
           </div>
-          <div className="hidden h-control-lg w-full max-w-[29rem] min-w-0 justify-self-end max-[1024px]:col-span-2 md:block">
-            <Tooltip.Root
-              handle={tooltip}
-              disabled={isNarrow}
-              disableHoverablePopup
-              onOpenChange={changeTooltip}
-            >
-              {renderRecipeSummary}
-            </Tooltip.Root>
-          </div>
         </div>
+        <Tooltip.Root
+          handle={tooltip}
+          disabled={isNarrow}
+          disableHoverablePopup
+          onOpenChange={changeTooltip}
+        >
+          {renderRecipeSummary}
+        </Tooltip.Root>
         {loading && (
           <div className="px-4 py-2">
             <StatusChip tone="neutral" role="status" busy>

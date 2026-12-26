@@ -13,7 +13,7 @@
  * 터치에는 hover가 없으므로, Tooltip 안을 탭하면 아래 요소가 눌려 닫히지 않게 되돌린다.
  */
 @media (pointer: coarse) {
-  .tooltip-positioner {
+  .tooltip-positioner:not(:has(> [data-pointer-transparent])) {
     pointer-events: auto !important;
   }
 }
