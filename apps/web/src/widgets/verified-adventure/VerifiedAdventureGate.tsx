@@ -1,7 +1,8 @@
 import { Tabs } from '@dfragon/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, Navigate, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
+import { z } from 'zod'
 import {
   AccountRequestError,
   type OwnedAdventure,
@@ -13,6 +14,9 @@ import {
 import { type AdventureCharacter, adventureCharactersSchema } from '#entities/adventure-guild'
 import { AccountGate } from '#features/discord-login'
 import { StateMessage } from '#shared/ui/StateMessage'
+import { PublicAdventureSearch } from './PublicAdventureSearch'
+
+const adventureNameSchema = z.string().trim().catch('')
 
 export type VerifiedAdventure = {
   adventureId: string
@@ -27,6 +31,20 @@ type GateProps = {
 }
 
 export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
+  const { status, account } = useAccountSession()
+  const name = useSearch({ strict: false, select: (search) => search.adventureName })
+  if (status === 'ready' && account === null) {
+    const adventureName = adventureNameSchema.parse(name)
+
+    return (
+      <PublicAdventureSearch adventureName={adventureName}>{props.children}</PublicAdventureSearch>
+    )
+  }
+
+  if (account !== null && name !== undefined) {
+    return <Navigate to="." search={{}} replace />
+  }
+
   return (
     <AccountGate>
       {(account) => <AdventureSelection accountId={account.id} {...props} />}

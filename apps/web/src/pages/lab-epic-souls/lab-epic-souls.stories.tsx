@@ -3,15 +3,19 @@ import { AccountSessionProvider } from '#entities/account'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
-import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
+import {
+  adventureHandlers,
+  publicAdventureHandlers
+} from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { epicSoulsHandlers } from './api/epic-souls.handlers'
 import { LabEpicSoulsPage } from './LabEpicSoulsPage'
 
 const meta = {
   title: 'Screens/실험실 숨은 에소찾기',
   parameters: { layout: 'fullscreen', publicWebTheme: true },
-  render: () => (
-    <StoryFrame path="/lab/epic-souls">
+  args: { path: '/lab/epic-souls' },
+  render: ({ path }) => (
+    <StoryFrame path={path}>
       <AccountSessionProvider>
         <StoryScreen>
           <LabEpicSoulsPage />
@@ -19,7 +23,7 @@ const meta = {
       </AccountSessionProvider>
     </StoryFrame>
   )
-} satisfies Meta
+} satisfies Meta<{ path: string }>
 
 export default meta
 type Story = StoryObj<typeof meta>
@@ -36,8 +40,15 @@ export const 에픽소울: Story = {
   parameters: { msw: [...single, ...results] }
 }
 
+const guest = [adventureHandlers.guest, ...publicAdventureHandlers, ...results]
+
 export const 로그인전: Story = {
-  parameters: { msw: [adventureHandlers.guest] }
+  parameters: { msw: guest }
+}
+
+export const 공개모험단검색결과: Story = {
+  args: { path: '/lab/epic-souls?adventureName=모험단1' },
+  parameters: { msw: guest }
 }
 
 export const 미연동: Story = {

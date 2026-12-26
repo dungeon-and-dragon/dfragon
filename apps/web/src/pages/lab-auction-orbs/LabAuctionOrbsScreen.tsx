@@ -1,7 +1,6 @@
 import { StateMessage } from '#shared/ui/StateMessage'
 import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
-import type { AdventureCharacter } from '#entities/adventure-guild'
 import type { VerifiedAdventure } from '#widgets/verified-adventure'
 import { AuctionOrbGrid, AuctionOrbChoice } from '#widgets/auction-orb-choice'
 import {
@@ -14,17 +13,16 @@ import {
 } from './auction-orbs'
 import { OrbTable } from './OrbTable'
 
-type AuctionProps = {
-  characters: AdventureCharacter[]
+type AuctionProps = Pick<VerifiedAdventure, 'characters' | 'rosterMessage'> & {
   orbs: Orb[]
   content: Content
   selectedId: number | undefined
   onSelect: (id: number) => void
 }
 
-function Auction({ orbs, content, selectedId, onSelect, characters }: AuctionProps) {
+function Auction({ orbs, content, selectedId, onSelect, characters, rosterMessage }: AuctionProps) {
   const { comparisons, canRefresh, refreshing, refreshResults, refreshFailed } = useComparisons(
-    characters,
+    characters ?? [],
     orbs,
     content
   )
@@ -42,7 +40,7 @@ function Auction({ orbs, content, selectedId, onSelect, characters }: AuctionPro
             orb={item.orb}
             selected={item.orb.id === selected.orb.id}
             onSelect={onSelect}
-            count={item.recommended.length}
+            count={characters ? item.recommended.length : undefined}
             pending={item.pending > 0}
           />
         ))}
@@ -50,6 +48,7 @@ function Auction({ orbs, content, selectedId, onSelect, characters }: AuctionPro
       <OrbTable
         key={`${selected.orb.id}:${selected.ready}`}
         comparison={selected}
+        rosterMessage={rosterMessage}
         refreshing={refreshing}
         refreshDisabled={!canRefresh}
         refreshFailed={refreshFailed}
@@ -59,11 +58,15 @@ function Auction({ orbs, content, selectedId, onSelect, characters }: AuctionPro
   )
 }
 
-export function LabAuctionOrbsScreen({ adventureId, characters }: VerifiedAdventure) {
+export function LabAuctionOrbsScreen({
+  adventureId,
+  characters,
+  rosterMessage
+}: VerifiedAdventure) {
   const [selectedId, onSelect] = useState<number>()
   const [selected, setContent] = useState<Content>('diregie')
   const catalog = useCatalog(characters !== undefined)
-  if (!characters) {
+  if (!characters && (!rosterMessage || catalog.status !== 'success')) {
     return <StateMessage kind="pending">모험단 조회 중</StateMessage>
   }
 
@@ -103,6 +106,7 @@ export function LabAuctionOrbsScreen({ adventureId, characters }: VerifiedAdvent
         <Auction
           key={`${adventureId}:${content}`}
           characters={characters}
+          rosterMessage={rosterMessage}
           orbs={visible}
           content={content}
           selectedId={selectedId}

@@ -1,6 +1,6 @@
 import { StateMessage } from '#shared/ui/StateMessage'
 import { Button, ChipGroup, RefreshIcon } from '@dfragon/ui'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { EnchantLines, groupEnchant } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { CharacterCell, CharacterComparisonTable } from '#widgets/character-table'
@@ -29,18 +29,24 @@ function currentEnchant(change: Row['change'], role: Comparison['orb']['role']) 
 
 export function OrbTable({
   comparison,
+  rosterMessage,
   refreshing,
   refreshDisabled,
   refreshFailed,
   onRefresh
 }: {
   comparison: Comparison
+  rosterMessage?: ReactNode
   refreshing: boolean
   refreshDisabled: boolean
   refreshFailed: number
   onRefresh: () => void
 }) {
   const [category, setCategory] = useState<Category>(comparison.ready ? 'recommended' : 'unknown')
+  if (rosterMessage) {
+    return rosterMessage
+  }
+
   const { recommended, same, unknown, pending } = comparison
   const items = [
     { value: 'recommended', label: `추천 ${recommended.length}` },

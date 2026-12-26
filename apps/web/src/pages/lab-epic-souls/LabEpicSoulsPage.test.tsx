@@ -7,6 +7,7 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import { AccountSessionProvider } from '#entities/account'
 import {
   adventureHandlers,
+  publicAdventureHandlers,
   ownedCharactersUrl
 } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { server } from '#testing/test-support/msw-server'
@@ -35,11 +36,11 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function render(): Promise<void> {
+async function render(path = '/lab/epic-souls'): Promise<void> {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <TestRouter path="/lab/epic-souls">
+        <TestRouter path={path}>
           <AccountSessionProvider>
             <LabEpicSoulsPage />
           </AccountSessionProvider>
@@ -80,6 +81,32 @@ function refreshButton(label = '새로고침'): HTMLButtonElement | undefined {
 
 const recoveries = storyRecoveries()
 
+it('공개 검색 결과에서 공개 캐릭터만 합산하고 새로고침한다', async () => {
+  const refreshed: string[] = []
+  server.use(
+    adventureHandlers.guest,
+    ...publicAdventureHandlers,
+    epicSoulsHandlers.recoveries,
+    http.post(EPIC_SOUL_RECOVERY_URL, ({ params }) => {
+      refreshed.push(String(params.characterId))
+
+      return HttpResponse.json(storyEpicSouls([], 2))
+    })
+  )
+  await render('/lab/epic-souls?adventureName=모험단1')
+  await vi.waitFor(() => expect(totalText()).toBe('314'))
+  expect(characterRows()).toHaveLength(4)
+  expect(container.querySelector('input[aria-label="모험단 이름"]')).not.toBeNull()
+  await act(async () => refreshButton()!.click())
+  await vi.waitFor(() => expect(totalText()).toBe('124'))
+  expect(refreshed.toSorted()).toEqual([
+    'story-character-1',
+    'story-character-2',
+    'story-character-3',
+    'story-character-4'
+  ])
+})
+
 it('연동한 모험단 하나만 자동 조회하고 검색 폼과 탭을 표시하지 않는다', async () => {
   const requests: string[] = []
   server.use(
@@ -94,7 +121,7 @@ it('연동한 모험단 하나만 자동 조회하고 검색 폼과 탭을 표�
   await waitForRecoveries()
 
   expect(requests).toEqual(['1/31'])
-  expect(container.querySelector('input[aria-label="모험단"], [role="tablist"]')).toBeNull()
+  expect(container.querySelector('form[role="search"], [role="tablist"]')).toBeNull()
   expect(refreshButton()?.closest('header')).toBeInstanceOf(HTMLElement)
   expect(totalText()).toBe('325')
 })
