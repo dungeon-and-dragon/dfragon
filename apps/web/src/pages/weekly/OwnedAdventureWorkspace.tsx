@@ -27,6 +27,7 @@ import {
   type AdventureRosterRow,
   type RosterColumn
 } from './AdventureRosterTable'
+import { AdventureRefreshButton } from './AdventureTabsForm'
 import { GroupStatus } from './OwnedGroupStatus'
 import { OwnedAdventureQueries } from './OwnedAdventureQueries'
 import { OwnedAdventureSettings } from './OwnedAdventureSettings'
@@ -42,7 +43,13 @@ import {
   loadOwnedPreferences,
   saveOwnedPreferences
 } from './owned-preferences'
-import { ADVENTURE_COLORS, orderedRosterRows, rosterColumns, rosterRows } from './owned-roster'
+import {
+  ADVENTURE_COLORS,
+  orderedRosterRows,
+  requiresVerification,
+  rosterColumns,
+  rosterRows
+} from './owned-roster'
 import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
@@ -158,6 +165,9 @@ function ManagementView({
   onChangeView: (view: OwnedPreferences['view']) => void
 }): React.JSX.Element {
   const groups = useManagedGroups(accountId, active !== undefined ? [active] : adventures)
+  const refreshTargets = groups
+    .filter((group) => !requiresVerification(group))
+    .map((group) => group.refreshTarget)
   const solo = active !== undefined ? groups[0] : undefined
   const activeId = active?.adventureId ?? 'all'
 
@@ -175,9 +185,14 @@ function ManagementView({
       <section className="site-panel">
         <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
           <h1 className="screen-title">내 모험단</h1>
-          <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
-            <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
-          </Link>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {!showSettings && refreshTargets.length > 0 && (
+              <AdventureRefreshButton targets={refreshTargets} />
+            )}
+            <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
+              <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
+            </Link>
+          </div>
         </header>
         {adventures.length > 1 && (
           <Tabs.Root value={activeId} onValueChange={pick}>

@@ -25,6 +25,7 @@ import {
   updateCharacterOrder,
   updateDefaultVisibility
 } from './owned-management'
+import type { RefreshTarget } from './useAdventureRefresh'
 import type { AdventureWeekly } from '#entities/adventure-guild'
 
 const listKey = ['owned-adventures'] as const
@@ -85,6 +86,7 @@ export function useManagedAdventureList(accountId: string) {
 
 export type AdventureGroup = {
   adventure: OwnedAdventure
+  refreshTarget: RefreshTarget
   roster?: OwnedRoster
   weekly?: AdventureWeekly
   rosterError: unknown
@@ -96,8 +98,17 @@ export function useManagedGroups(
   adventures: readonly OwnedAdventure[]
 ): AdventureGroup[] {
   const { handleError } = useAccountSession()
-
   const client = useQueryClient()
+
+  function handleAdventureError(adventureId: string, error: unknown): void {
+    handleError(error)
+    updateAccess(client, adventureId, error)
+  }
+
+  async function reload(queryKey: QueryKey): Promise<void> {
+    await client.cancelQueries({ queryKey })
+    await client.invalidateQueries({ queryKey }, { throwOnError: true })
+  }
 
   async function read<Result>(
     adventureId: string,
@@ -108,8 +119,7 @@ export function useManagedGroups(
       return await load(signal)
     } catch (error) {
       if (!signal.aborted) {
-        handleError(error)
-        updateAccess(client, adventureId, error)
+        handleAdventureError(adventureId, error)
       }
       throw error
     }
@@ -133,6 +143,7 @@ export function useManagedGroups(
   })
 
   return adventures.map((adventure, index) => {
+    const { adventureId } = adventure
     const rosterQuery = rosters[index]
     const weeklyQuery = weeklies[index]
     const rosterError = rosterQuery?.error
@@ -142,6 +153,20 @@ export function useManagedGroups(
 
     return {
       adventure,
+      refreshTarget: {
+        accountId,
+        adventureId,
+        onError: (error) => {
+          if (client.getQueryState(listKey) !== undefined) {
+            handleAdventureError(adventureId, error)
+          }
+        },
+        onComplete: async () => {
+          const weeklyReload = reload(weeklyKey(adventureId))
+          const rosterReload = reload(rosterKey(adventureId))
+          await Promise.all([weeklyReload, rosterReload])
+        }
+      },
       roster,
       weekly,
       rosterError,
