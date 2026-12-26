@@ -16,7 +16,12 @@ import {
 import { SKILL_STATS_URL } from '#entities/ranking/api/skill-stats.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import { downloadSkillWindow } from './skill/download-skill-window'
 import { SkillTab } from './SkillTab'
+
+vi.mock('./skill/download-skill-window', () => ({
+  downloadSkillWindow: vi.fn().mockResolvedValue(undefined)
+}))
 
 const MARKS = {
   evolution: [
@@ -167,6 +172,7 @@ function recordRequest({ request }: { request: Request }): void {
 }
 
 beforeEach(() => {
+  vi.mocked(downloadSkillWindow).mockClear()
   requested = []
   fetching = 0
   server.events.on('request:start', recordRequest)
@@ -241,6 +247,12 @@ function iconTexts(): string[][] {
   )
 }
 
+function downloadButton(): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'PNG 다운로드'
+  )
+}
+
 it('스킬 창 데이터가 있는 전직은 배치에 아이콘을 두고 배운 스킬에만 레벨을 보인다', async () => {
   respondSkillWindow(MALE_CRUSADER_CATALOG, CATALOG)
   await render(characterDetailFixture('dealer'))
@@ -255,11 +267,38 @@ it('스킬 창 데이터가 있는 전직은 배치에 아이콘을 두고 배�
   expect(container.querySelector('[aria-label="배운 스킬"]')).toBeNull()
 })
 
+it('PNG 다운로드를 누르면 현재 스킬 창의 배치, 레벨, 개화와 강화 표식을 저장할 데이터로 넘긴다', async () => {
+  respondSkillWindow(CATALOG_WITH_UPGRADES)
+  await render(characterDetailFixture('dealer'))
+
+  const button = downloadButton()
+  expect(button).toBeDefined()
+  await act(async () => button?.click())
+
+  expect(downloadSkillWindow).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      marks: MARKS,
+      icons: expect.arrayContaining([
+        expect.objectContaining({ name: '기본기 숙련', col: 0, row: 0, learned: true, level: 115 }),
+        expect.objectContaining({
+          name: '배우지 않은 스킬',
+          col: 3,
+          row: 1,
+          learned: false,
+          level: null
+        }),
+        expect.objectContaining({ name: '참수', evolution: 2, enhancement: 1 })
+      ])
+    })
+  )
+})
+
 it('스킬 창 데이터가 없으면 배운 스킬을 습득 레벨 줄로 나눈 목록으로 보인다', async () => {
   await render(characterDetailFixture('dealer'))
 
   const rows = container.querySelectorAll('[aria-label="배운 스킬"] section')
   expect(container.querySelector('[aria-label="스킬 창"]')).toBeNull()
+  expect(downloadButton()).toBeUndefined()
   expect(rows[0]?.querySelector('h3')?.textContent).toBe('1레벨')
   expect([...(rows[0]?.querySelectorAll('li') ?? [])].map((row) => row.textContent)).toContain(
     '기본기 숙련Lv 115'

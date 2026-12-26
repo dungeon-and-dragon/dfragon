@@ -17,6 +17,7 @@ export function SkillIconMarks({
           src={skillMarkOf(marks, 'evolution', evolution)}
           alt=""
           draggable={false}
+          data-skill-evolution=""
           className={EVOLUTION_MARK}
         />
       )}
@@ -25,6 +26,7 @@ export function SkillIconMarks({
           src={skillMarkOf(marks, 'enhancement', enhancement)}
           alt=""
           draggable={false}
+          data-skill-enhancement=""
           className={ENHANCEMENT_MARK}
         />
       )}
