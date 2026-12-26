@@ -24,7 +24,7 @@ export const 가격: Story = {
   parameters: { msw: [soulPricesHandlers.prices] },
   play: async ({ canvas }) => {
     await canvas.findByRole('columnheader', { name: '1개당 가격' })
-    await canvas.findByRole('columnheader', { name: '헬 1판당 가격' })
+    await canvas.findByRole('columnheader', { name: '헬 1판당 가격 (49개)' })
     await canvas.findByRole('row', { name: '레전더리 소울 결정 41,000 1,367 66,967' })
   }
 }
