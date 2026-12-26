@@ -761,7 +761,11 @@ it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바�
     setResponses()
   )
 
+  expect(setSelect('장비 세트').dataset.filterActive).toBe('false')
+  expect(setSelect('서약 세트').dataset.filterActive).toBe('true')
+  expect(setSelect('서약 선택지').dataset.filterActive).toBe('true')
   await pickOption('장비 세트', '황금향')
+  expect(setSelect('장비 세트').dataset.filterActive).toBe('true')
   expect(onFilterChange).not.toHaveBeenCalled()
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
@@ -771,6 +775,9 @@ it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바�
     oathSetOption: '용투 : 용제 강림'
   })
   await pickOption('서약 세트', '서약 세트 전체')
+  expect(setSelect('서약 세트').dataset.filterActive).toBe('false')
+  expect(setSelect('서약 선택지').dataset.filterActive).toBe('false')
+  expect(setSelect('서약 선택지').disabled).toBe(true)
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({ jobId, equipmentSetId: GOLDEN })
   await act(async () => chip(RANKING_JOBS[0].name).click())
@@ -985,6 +992,27 @@ it('무기는 하나만 골라 바꾸고, 유일 장비는 다른 부위를 더�
   await pickOption('유일 장비', '광휘를 머금은 눈동자')
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['support-1', 'weapon-b'] })
+})
+
+it('처음부터 고른 무기와 유일 장비를 각각 해제하면 강조가 사라진다', async () => {
+  const responses = itemResponses(itemStatsOf([['weapon-a', 3]]))
+  await render(
+    async () => rankingOf(1),
+    { itemIds: ['ring-1', 'weapon-a'] },
+    () => {},
+    responses
+  )
+
+  await vi.waitFor(() => expect(setSelect('무기').textContent).toBe('무기 weapon-a'))
+  expect(setSelect('무기').dataset.filterActive).toBe('true')
+  expect(setSelect('유일 장비').dataset.filterActive).toBe('true')
+
+  await pickOption('무기', '무기 전체')
+  expect(setSelect('무기').dataset.filterActive).toBe('false')
+  expect(setSelect('유일 장비').dataset.filterActive).toBe('true')
+
+  await pickOption('유일 장비', '광휘를 머금은 눈동자')
+  expect(setSelect('유일 장비').dataset.filterActive).toBe('false')
 })
 
 it('같은 부위의 다른 유일 장비를 고르면 그 부위의 선택을 바꾸고 개수는 늘리지 않는다', async () => {
