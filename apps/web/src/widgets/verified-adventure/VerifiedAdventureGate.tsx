@@ -41,7 +41,6 @@ export type VerifiedAdventure = {
 }
 
 type GateProps = {
-  raiseSearch?: boolean
   children: (adventure: VerifiedAdventure) => ReactNode
 }
 
@@ -62,9 +61,7 @@ export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
     const adventureName = adventureNameSchema.parse(name)
 
     return (
-      <PublicAdventureSearch adventureName={adventureName} raiseSearch={props.raiseSearch}>
-        {props.children}
-      </PublicAdventureSearch>
+      <PublicAdventureSearch adventureName={adventureName}>{props.children}</PublicAdventureSearch>
     )
   }
 
@@ -115,7 +112,6 @@ function AdventureSelection({
   accountId,
   searchOpen,
   searchName,
-  raiseSearch,
   children
 }: GateProps & {
   accountId: string
@@ -284,11 +280,7 @@ function AdventureSelection({
       </Tabs.Panel>
       <Tabs.Panel value={SEARCH_TAB} className="min-w-0">
         {searchOpen && (
-          <PublicAdventureSearch
-            adventureName={searchName}
-            raiseSearch={raiseSearch}
-            rememberInBrowser={false}
-          >
+          <PublicAdventureSearch adventureName={searchName} rememberInBrowser={false}>
             {children}
           </PublicAdventureSearch>
         )}

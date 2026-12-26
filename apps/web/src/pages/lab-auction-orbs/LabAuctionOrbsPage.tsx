@@ -7,7 +7,7 @@ export function LabAuctionOrbsPage(): React.JSX.Element {
   const [selection, selectOrb] = useState<OrbSelection | null>(null)
 
   return (
-    <VerifiedAdventureGate raiseSearch>
+    <VerifiedAdventureGate>
       {(adventure) => (
         <LabAuctionOrbsScreen {...adventure} selection={selection} onSelect={selectOrb} />
       )}

@@ -1134,17 +1134,18 @@ it('소유자 활동 탭이 재인증 오류를 받으면 기존 집계와 소�
   )
 })
 
-it('비로그인 활동 기록의 빈 모험단 검색창은 본문 중앙에 둔다', async () => {
-  await openAccountPath('/lab/activity')
-  await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
-  const panel = mainSearchBox().closest('main > .site-panel-fill')
-  expect(panel?.matches('.flex.items-center.justify-center')).toBe(true)
-  expect(panel?.classList.contains('site-empty-search')).toBe(false)
-})
-
 const labAdventures = ['/lab/epic-souls', '/lab/auction-orbs']
 const searchableLabAdventures = [...labAdventures, '/lab/activity']
 const labAdventureTabs = 'main [aria-label="모험단 선택"] [role="tab"]'
+
+it.each(searchableLabAdventures)(
+  '%s는 비로그인 상태에서 빈 모험단 검색창을 본문 중앙보다 위에 둔다',
+  async (path) => {
+    await openAccountPath(path)
+    await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+    expect(mainSearchBox().closest('main > .site-panel-fill.site-empty-search')).not.toBeNull()
+  }
+)
 
 function labAdventureTabLabels(): (string | null)[] {
   return [...container.querySelectorAll(labAdventureTabs)].map((tab) => tab.textContent)
@@ -1679,7 +1680,7 @@ it.each(searchableLabAdventures)(
     await clickText(labAdventureTabs, '검색')
     await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
     const panel = mainSearchBox().closest('[role="tabpanel"] > .site-panel-fill')
-    expect(panel?.classList.contains('site-empty-search')).toBe(path !== '/lab/activity')
+    expect(panel?.classList.contains('site-empty-search')).toBe(true)
     await clickText(labAdventureTabs, '내 모험단')
     await clickText(verificationLink, '모험단 인증')
     await waitForPath('/account/adventure-verification')
