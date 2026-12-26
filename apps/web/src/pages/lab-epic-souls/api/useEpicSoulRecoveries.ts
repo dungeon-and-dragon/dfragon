@@ -5,6 +5,7 @@ import {
   useQueries,
   useQueryClient
 } from '@tanstack/react-query'
+import { useAccountSession } from '#entities/account'
 import type { CharacterIdentity } from '#entities/character'
 import { requestCharacterJson } from '#entities/character-detail'
 import { type EpicSouls, epicSoulsSchema } from '#pages/lab-epic-souls/model/epic-soul-recovery'
@@ -12,7 +13,6 @@ import { type EpicSouls, epicSoulsSchema } from '#pages/lab-epic-souls/model/epi
 const RECOVERY_PATH = '/epic-soul-recovery'
 const REFRESH_BATCH_SIZE = 6
 const STORED_RECOVERY_SCHEMA = epicSoulsSchema.nullable()
-const REFRESH_FILTER = { mutationKey: ['lab', 'epic-soul-recovery', 'refresh'], exact: true }
 
 export type EpicSoulRecoveryResult =
   | Readonly<{ status: 'loading' }>
@@ -49,9 +49,12 @@ async function refreshRecoveries(
 }
 
 export function useEpicSoulRecoveries(
-  adventureName: string | null,
+  adventureId: string,
   characters: readonly CharacterIdentity[]
 ) {
+  const { account } = useAccountSession()
+  const mutationKey = ['lab', 'epic-soul-recovery', 'refresh', account?.id] as const
+  const refreshFilter = { mutationKey, exact: true }
   const cache = useQueryClient()
   const queries = characters.map((identity) => ({
     queryKey: recoveryKey(identity),
@@ -59,39 +62,26 @@ export function useEpicSoulRecoveries(
       requestCharacterJson(identity, RECOVERY_PATH, STORED_RECOVERY_SCHEMA, { signal })
   }))
   const results = useQueries({ queries })
-  const refreshInProgress = useIsMutating(REFRESH_FILTER) > 0
+  const refreshInProgress = useIsMutating(refreshFilter) > 0
   const refresh = useMutation({
-    mutationKey: REFRESH_FILTER.mutationKey,
-    mutationFn: ({ targets }: { adventureName: string; targets: readonly CharacterIdentity[] }) =>
+    mutationKey,
+    mutationFn: ({ targets }: { adventureId: string; targets: readonly CharacterIdentity[] }) =>
       refreshRecoveries(cache, targets),
     networkMode: 'always',
     retry: false
   })
   const refreshDisabled =
     characters.length === 0 || refreshInProgress || results.some((result) => result.isFetching)
-  const isCurrentAdventure = refresh.variables?.adventureName === adventureName
+  const isCurrentAdventure = refresh.variables?.adventureId === adventureId
   const refreshing = isCurrentAdventure && refresh.isPending
   const refreshFailed = isCurrentAdventure ? (refresh.data ?? 0) : 0
 
   function refreshResults(): void {
-    if (adventureName === null || refreshDisabled || cache.isMutating(REFRESH_FILTER)) {
+    if (refreshDisabled || cache.isMutating(refreshFilter)) {
       return
     }
 
-    refresh.mutate({ adventureName, targets: characters })
-  }
-
-  function invalidateResults(): void {
-    const keys = new Set(
-      characters.map(({ serverId, characterId }) => `${serverId}/${characterId}`)
-    )
-    cache.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        queryKey[0] === 'character' &&
-        queryKey[3] === 'epic-soul-recovery' &&
-        keys.has(`${queryKey[1]}/${queryKey[2]}`),
-      refetchType: 'none'
-    })
+    refresh.mutate({ adventureId, targets: characters })
   }
 
   const recoveries = results.map(({ data, isError }): EpicSoulRecoveryResult => {
@@ -115,7 +105,6 @@ export function useEpicSoulRecoveries(
     refreshDisabled,
     refreshing,
     refreshFailed,
-    refreshResults,
-    invalidateResults
+    refreshResults
   }
 }

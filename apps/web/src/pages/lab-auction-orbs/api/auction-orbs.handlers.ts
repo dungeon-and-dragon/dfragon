@@ -1,11 +1,12 @@
 import { HttpResponse, http } from 'msw'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
+import { ownedCharactersUrl } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import type { Orb } from '#pages/lab-auction-orbs/auction-orbs'
 
-const characters = storyRankedCharacters(7).map((character) => ({
+const characters = storyRankedCharacters(10).map((character, index) => ({
   ...character,
-  adventureName: '모험단1'
+  adventureName: index < 7 ? '모험단1' : '모험단2'
 }))
 const hard = { content: 'diregie', kind: 'hard' } as const
 const special = { content: 'diregie', kind: 'special' } as const
@@ -135,17 +136,21 @@ export const catalogUrl = API_BASE_URL + '/lab/auction-orbs'
 export const compareUrl = API_BASE_URL + '/characters/auction-orbs'
 export const auctionHandlers = [
   http.get(catalogUrl, () => HttpResponse.json({ orbs: storyOrbs })),
-  http.get(API_BASE_URL + '/adventures/:adventureName/characters', () =>
-    HttpResponse.json({ adventureName: '모험단1', characters })
-  ),
+  http.get(ownedCharactersUrl, ({ params }) => {
+    const adventureName = params.adventureId === '32' ? '모험단2' : '모험단1'
+    const roster = characters.filter((character) => character.adventureName === adventureName)
+
+    return HttpResponse.json({ adventureName, characters: roster })
+  }),
   http.post(compareUrl, async ({ request }) => {
     const content = new URL(request.url).searchParams.get('content')
     const identities = (await request.json()) as { serverId: string; characterId: string }[]
     const comparisons = identities.map(({ serverId, characterId }) => {
-      const index = characters.findIndex(
+      const position = characters.findIndex(
         (character) => character.characterId === characterId && character.serverId === serverId
       )
-      const { role, fame } = characters[index]
+      const { role, fame } = characters[position]
+      const index = position % 7
       const results = storyOrbs
         .filter(
           (orb) =>

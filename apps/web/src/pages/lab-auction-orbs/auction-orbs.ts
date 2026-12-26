@@ -8,6 +8,7 @@ import {
   useQueryClient
 } from '@tanstack/react-query'
 import { z } from 'zod'
+import { useAccountSession } from '#entities/account'
 import type { AdventureCharacter } from '#entities/adventure-guild'
 import { API_BASE_URL, dfragonHttp } from '#shared/api/dfragon-api'
 import { createJsonRequest } from '#shared/api/json-request'
@@ -80,8 +81,10 @@ export type Change = z.infer<typeof result>
 export type Category = 'recommended' | 'same' | 'unknown'
 
 const request = createJsonRequest(dfragonHttp, API_BASE_URL)
-export function useCatalog() {
-  return useLoadedResult(['lab', 'auction-orbs'], () => request('/lab/auction-orbs', catalog))
+export function useCatalog(enabled: boolean) {
+  return useLoadedResult(['lab', 'auction-orbs'], () => request('/lab/auction-orbs', catalog), {
+    enabled
+  })
 }
 
 export function available(orb: Orb, content: Content) {
@@ -237,8 +240,6 @@ function characterQueue(content: Content) {
   }
 }
 
-const refreshKey = ['lab', 'auction-orbs', 'refresh'] as const
-
 function comparisonKey(
   { serverId, characterId }: Identity,
   content: Content,
@@ -318,10 +319,12 @@ export function useComparisons(
     }
   })
   const results = useQueries({ queries })
-  const refreshFilter = { mutationKey: refreshKey, exact: true }
+  const { account } = useAccountSession()
+  const mutationKey = ['lab', 'auction-orbs', 'refresh', account?.id] as const
+  const refreshFilter = { mutationKey, exact: true }
   const refreshing = useIsMutating(refreshFilter) > 0
   const refresh = useMutation({
-    mutationKey: refreshKey,
+    mutationKey,
     mutationFn: (targets: RefreshTarget[]) => refreshComparisons(cache, content, targets),
     networkMode: 'always',
     retry: false

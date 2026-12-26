@@ -1,9 +1,8 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { useQueryClient } from '@tanstack/react-query'
 import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
-import { AdventureNameForm, useAdventureCharacters } from '#features/adventure-search'
+import type { VerifiedAdventure } from '#widgets/verified-adventure'
 import { AuctionOrbGrid, AuctionOrbChoice } from '#widgets/auction-orb-choice'
 import {
   available,
@@ -16,21 +15,16 @@ import {
 import { OrbTable } from './OrbTable'
 
 type AuctionProps = {
+  characters: AdventureCharacter[]
   orbs: Orb[]
   content: Content
   selectedId: number | undefined
   onSelect: (id: number) => void
 }
 
-function Auction({
-  orbs,
-  content,
-  selectedId,
-  onSelect,
-  characters
-}: AuctionProps & { characters?: AdventureCharacter[] }) {
+function Auction({ orbs, content, selectedId, onSelect, characters }: AuctionProps) {
   const { comparisons, canRefresh, refreshing, refreshResults, refreshFailed } = useComparisons(
-    characters ?? [],
+    characters,
     orbs,
     content
   )
@@ -48,56 +42,31 @@ function Auction({
             orb={item.orb}
             selected={item.orb.id === selected.orb.id}
             onSelect={onSelect}
-            count={characters ? item.recommended.length : undefined}
+            count={item.recommended.length}
             pending={item.pending > 0}
           />
         ))}
       </AuctionOrbGrid>
-      {characters && (
-        <OrbTable
-          key={`${selected.orb.id}:${selected.ready}`}
-          comparison={selected}
-          refreshing={refreshing}
-          refreshDisabled={!canRefresh}
-          refreshFailed={refreshFailed}
-          onRefresh={refreshResults}
-        />
-      )}
+      <OrbTable
+        key={`${selected.orb.id}:${selected.ready}`}
+        comparison={selected}
+        refreshing={refreshing}
+        refreshDisabled={!canRefresh}
+        refreshFailed={refreshFailed}
+        onRefresh={refreshResults}
+      />
     </>
   )
 }
 
-function Adventure({ name, ...props }: AuctionProps & { name: string }) {
-  const result = useAdventureCharacters(name)
-  if (result.status === 'error') {
-    return <StateMessage kind="error">모험단 캐릭터를 받지 못했습니다.</StateMessage>
-  }
-
-  if (result.status === 'loading') {
-    return (
-      <p className="state" role="status">
-        모험단 조회 중
-      </p>
-    )
-  }
-
-  if (!result.value.characters.length) {
-    return <StateMessage kind="empty">모험단을 찾지 못했습니다.</StateMessage>
-  }
-
-  return <Auction {...props} characters={result.value.characters} />
-}
-
-export function LabAuctionOrbsScreen({
-  initialAdventureName = null
-}: {
-  initialAdventureName?: string | null
-}) {
-  const cache = useQueryClient()
+export function LabAuctionOrbsScreen({ adventureId, characters }: VerifiedAdventure) {
   const [selectedId, onSelect] = useState<number>()
-  const [name, setName] = useState(initialAdventureName)
   const [selected, setContent] = useState<Content>('diregie')
-  const catalog = useCatalog()
+  const catalog = useCatalog(characters !== undefined)
+  if (!characters) {
+    return <StateMessage kind="pending">모험단 조회 중</StateMessage>
+  }
+
   const orbs = catalog.status === 'success' ? catalog.value.orbs : []
   const contents = CONTENTS.filter((item) => orbs.some((orb) => available(orb, item.value)))
   const content =
@@ -109,30 +78,10 @@ export function LabAuctionOrbsScreen({
     setContent(next)
   }
 
-  function search(next: string) {
-    if (next === name || catalog.status === 'error') {
-      cache.invalidateQueries({ queryKey: ['lab', 'auction-orbs'] })
-      cache.invalidateQueries({
-        predicate: ({ queryKey }) => queryKey[0] === 'character' && queryKey[3] === 'auction-orbs',
-        refetchType: 'none'
-      })
-      cache.invalidateQueries({ queryKey: ['adventure', next, 'characters'] })
-    }
-
-    setName(next)
-  }
-
-  const props = { orbs: visible, content, selectedId, onSelect }
-
   return (
     <div className="flex flex-col">
       <h1 className="sr-only">마부 현황</h1>
       <div className="section flex flex-wrap items-center justify-between gap-3 px-4">
-        <AdventureNameForm
-          initialName={initialAdventureName ?? ''}
-          onAdventureOpen={search}
-          className="max-sm:w-full"
-        />
         {contents.length > 0 && (
           <ChipGroup
             aria-label="콘텐츠"
@@ -150,12 +99,16 @@ export function LabAuctionOrbsScreen({
       {catalog.status === 'error' && (
         <StateMessage kind="error">보주 목록을 받지 못했습니다.</StateMessage>
       )}
-      {catalog.status === 'success' &&
-        (name && visible.length > 0 ? (
-          <Adventure key={`${name}:${content}`} name={name} {...props} />
-        ) : (
-          <Auction key={content} {...props} />
-        ))}
+      {catalog.status === 'success' && (
+        <Auction
+          key={`${adventureId}:${content}`}
+          characters={characters}
+          orbs={visible}
+          content={content}
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
+      )}
     </div>
   )
 }
