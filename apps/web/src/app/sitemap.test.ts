@@ -98,12 +98,12 @@ it('아카이브 목록과 각 기록 화면은 공개 주소 목록에서 빼�
   }
 })
 
-it('공개 블로그와 글을 sitemap에 싣고 예시 글과 소식 분류 주소는 뺀다', () => {
+it('홈은 sitemap에 싣고 빈 블로그 목록, 취소한 글, 예시 글과 소식 분류 주소는 뺀다', () => {
   const urls = sitemapUrls()
 
   expect(urls).toContain(`${SITE_ORIGIN}/`)
-  expect(urls).toContain(`${SITE_ORIGIN}/blog`)
-  expect(urls).toContain(`${SITE_ORIGIN}/blog/professions-leveling`)
+  expect(urls).not.toContain(`${SITE_ORIGIN}/blog`)
+  expect(urls).not.toContain(`${SITE_ORIGIN}/blog/professions-leveling`)
   expect(urls.some((url) => url.includes('/blog/example-'))).toBe(false)
   expect(urls.some((url) => new URL(url).search !== '')).toBe(false)
 })

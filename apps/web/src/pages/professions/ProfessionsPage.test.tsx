@@ -22,7 +22,6 @@ import {
 } from '#entities/profession/api/professions.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
-import { TestRouter } from '#testing/test-support/test-router'
 import { ProfessionsPage } from './ProfessionsPage'
 
 const invalidGoldUnit = /골드\s*골드|\d\s+골드/
@@ -49,9 +48,7 @@ async function render() {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        <TestRouter path="/professions">
-          <ProfessionsPage />
-        </TestRouter>
+        <ProfessionsPage />
       </TestQueryClient>
     )
   )
@@ -123,6 +120,13 @@ function materialSource(name: string) {
 
   return input?.closest('li')?.querySelector('.status-chip')?.textContent
 }
+
+it('전문직업 탭에 육성 가이드 링크를 표시하지 않는다', async () => {
+  await render()
+  await waitFor('연금술사')
+  expect(container.querySelector('a[href="/blog/professions-leveling"]')).toBeNull()
+  expect(container.textContent).not.toContain('육성 가이드')
+})
 
 it('공개 제작법이 있는 레벨만 오름차순으로 접어 두고 개별적으로 펼치고 닫는다', async () => {
   await render()
@@ -428,7 +432,6 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
   await toggleLevel(3)
   await waitFor('최저가 501골드')
   expect(requests).toEqual([['crystal', 'cube', 'flower', 'mixture', 'potion']])
-  expect(container.querySelector('a')?.getAttribute('href')).toBe('/blog/professions-leveling')
   expect(container.textContent).not.toContain('달빛 가루')
   await click('달빛 물약')
   expect(container.textContent).toContain('달빛 가루')
