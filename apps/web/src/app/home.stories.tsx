@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BlogArticlePage, BlogIndexPage } from '#pages/blog'
+import { CharacterSearchPage, parseCharacterSearchEntry } from '#pages/character-search'
 import {
   createFeedEntries,
   type FeedCategory,
@@ -64,6 +65,13 @@ function createFeedStoryRouter(empty: boolean) {
     )
   })
 
+  const search = createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    validateSearch: parseCharacterSearchEntry,
+    component: CharacterSearchPage
+  })
+
   const notices = createRoute({
     getParentRoute: () => root,
     path: '/notices',
@@ -95,7 +103,7 @@ function createFeedStoryRouter(empty: boolean) {
     component: StoryMultisearchPage
   })
 
-  const routeTree = root.addChildren([notices, article, blog, tool, multisearch])
+  const routeTree = root.addChildren([search, notices, article, blog, tool, multisearch])
   const history = createMemoryHistory({ initialEntries: ['/notices'] })
 
   function StoryFeed(): React.JSX.Element {
