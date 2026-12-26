@@ -26,7 +26,19 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const 작물효율: Story = {}
+export const 재료: Story = {
+  play: async ({ canvas }) => {
+    await canvas.findByRole('tab', { name: '재료', selected: true })
+    await canvas.findByRole('button', { name: '빛나는 실' })
+  }
+}
+
+export const 작물효율: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: '작물 효율' }))
+    await canvas.findByRole('table', { name: '작물 효율' })
+  }
+}
 
 export const 파일없음: Story = {
   parameters: {

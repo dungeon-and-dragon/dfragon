@@ -4,21 +4,8 @@ import {
   type ProfessionKind,
   type ProfessionsCatalog
 } from '@dfragon/lib/professions'
-import {
-  Button,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  CloseIcon,
-  IconButton,
-  SearchIcon,
-  StatusChip,
-  Switch,
-  Tabs,
-  TextField,
-  TextFieldInput,
-  Tooltip
-} from '@dfragon/ui'
-import { type ChangeEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Button, CloseIcon, IconButton, StatusChip, Switch, Tabs, Tooltip } from '@dfragon/ui'
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   calculateRecipe,
   type CraftOptions,
@@ -28,6 +15,9 @@ import {
   useProfessionPrices
 } from '#entities/profession'
 import { BottomSheet } from '#shared/ui/BottomSheet'
+import { RecipeColumns } from '#shared/ui/RecipeColumns'
+import { RecipeSearch } from '#shared/ui/RecipeSearch'
+import { RecipeGroupHeading } from '#shared/ui/RecipeTiles'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { RecipeDetails } from './RecipeDetails'
 import { RecipeGrid, type RecipeSelection, RecipeSummary } from './RecipeGrid'
@@ -170,9 +160,7 @@ function Calculator({
     return recipeDisplayName(recipe, catalog.items).includes(name.trim())
   }
 
-  function changeSearch(event: ChangeEvent<HTMLInputElement>) {
-    const next = event.target.value
-
+  function changeSearch(next: string) {
     setSearch(next)
     setLevelOverrides({})
 
@@ -340,19 +328,12 @@ function Calculator({
       </Tabs.List>
       <Tabs.Panel value={profession} key={profession}>
         <div className="section box-border flex flex-wrap items-center gap-3 px-4 md:grid md:grid-cols-[minmax(0,14rem)_auto] md:max-[1280px]:sticky md:max-[1280px]:left-0 md:max-[1280px]:max-w-[calc(100vw-var(--site-sidebar-width,0px)-var(--site-column-gap,0px)-var(--site-workspace-gutter,0px)-var(--spacing-4))]">
-          <div className="relative min-w-0 flex-[1_1_10rem] [&_input]:pl-8">
-            <TextField size="sm">
-              <TextFieldInput
-                ref={searchInput}
-                type="search"
-                aria-label="이름 검색"
-                placeholder="이름 검색"
-                value={search}
-                onChange={changeSearch}
-              />
-            </TextField>
-            <SearchIcon className="pointer-events-none absolute top-2 left-2 size-icon-sm text-fg-muted" />
-          </div>
+          <RecipeSearch
+            className="flex-[1_1_10rem]"
+            inputRef={searchInput}
+            value={search}
+            onChange={changeSearch}
+          />
           <div className="flex max-w-full flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 whitespace-nowrap">
               <Switch checked={useSpecialtyEquipment} onCheckedChange={setEquipment} />
@@ -396,75 +377,63 @@ function Calculator({
             </StatusChip>
           </div>
         )}
-        <div className="md:grid md:h-[min(38rem,calc(100dvh-10rem))] md:min-h-[9rem] md:grid-cols-[minmax(0,1fr)_clamp(19rem,46%,26rem)]">
-          <div className="flex min-w-0 flex-col gap-2 p-3 md:overflow-y-auto md:overscroll-y-contain">
-            {favoriteRecipes.length > 0 && (
-              <section ref={favoriteSection} aria-label="즐겨찾기">
-                <RecipeGroupHeading
-                  name="즐겨찾기"
-                  count={favoriteRecipes.length}
-                  expanded={favoriteExpanded}
-                  onToggle={toggleFavoriteSection}
+        <RecipeColumns detailsLabel={DETAIL_TITLE} details={!isNarrow && details}>
+          {favoriteRecipes.length > 0 && (
+            <section ref={favoriteSection} aria-label="즐겨찾기">
+              <RecipeGroupHeading
+                name="즐겨찾기"
+                count={favoriteRecipes.length}
+                expanded={favoriteExpanded}
+                onToggle={toggleFavoriteSection}
+              />
+              {favoriteExpanded && (
+                <RecipeGrid
+                  {...gridProps}
+                  recipes={favoriteRecipes}
+                  group="favorites"
+                  selectedKey={
+                    activeSelection?.group === 'favorites' ? activeSelection.key : undefined
+                  }
                 />
-                {favoriteExpanded && (
-                  <RecipeGrid
-                    {...gridProps}
-                    recipes={favoriteRecipes}
-                    group="favorites"
-                    selectedKey={
-                      activeSelection?.group === 'favorites' ? activeSelection.key : undefined
-                    }
-                  />
-                )}
-              </section>
-            )}
-            {levels.map(([level, group]) => {
-              const expanded = levelOverrides[level] !== false
-
-              function toggle() {
-                setLevelOverrides((current) => ({ ...current, [level]: !expanded }))
-
-                if (expanded && selected?.group === level) {
-                  setSelected(undefined)
-                }
-              }
-
-              return (
-                <div key={level}>
-                  <RecipeGroupHeading
-                    name={`Lv. ${level}`}
-                    count={group.length}
-                    expanded={expanded}
-                    onToggle={toggle}
-                  />
-                  {expanded && (
-                    <RecipeGrid
-                      {...gridProps}
-                      recipes={group}
-                      group={level}
-                      selectedKey={
-                        activeSelection?.group === level ? activeSelection.key : undefined
-                      }
-                    />
-                  )}
-                </div>
-              )
-            })}
-            {levels.length === 0 && (
-              <StateMessage kind="empty">
-                {professionRecipes.length ? '검색 결과가 없습니다.' : '등록된 제작법이 없습니다.'}
-              </StateMessage>
-            )}
-          </div>
-          {!isNarrow && details && (
-            <section
-              aria-label={DETAIL_TITLE}
-              className="min-w-0 overflow-y-auto overscroll-y-contain border-0 border-l border-solid border-line bg-surface"
-            >
-              {details}
+              )}
             </section>
           )}
-        </div>
+          {levels.map(([level, group]) => {
+            const expanded = levelOverrides[level] !== false
+
+            function toggle() {
+              setLevelOverrides((current) => ({ ...current, [level]: !expanded }))
+
+              if (expanded && selected?.group === level) {
+                setSelected(undefined)
+              }
+            }
+
+            return (
+              <div key={level}>
+                <RecipeGroupHeading
+                  name={`Lv. ${level}`}
+                  count={group.length}
+                  expanded={expanded}
+                  onToggle={toggle}
+                />
+                {expanded && (
+                  <RecipeGrid
+                    {...gridProps}
+                    recipes={group}
+                    group={level}
+                    selectedKey={activeSelection?.group === level ? activeSelection.key : undefined}
+                  />
+                )}
+              </div>
+            )
+          })}
+          {levels.length === 0 && (
+            <StateMessage kind="empty">
+              {professionRecipes.length ? '검색 결과가 없습니다.' : '등록된 제작법이 없습니다.'}
+            </StateMessage>
+          )}
+        </RecipeColumns>
       </Tabs.Panel>
       <BottomSheet
         open={isNarrow && sheetOpen && selectedRecipe !== undefined}
@@ -484,34 +453,5 @@ function Calculator({
         {isNarrow && details}
       </BottomSheet>
     </Tabs.Root>
-  )
-}
-
-function RecipeGroupHeading({
-  name,
-  count,
-  expanded,
-  onToggle
-}: {
-  name: string
-  count: number
-  expanded: boolean
-  onToggle: () => void
-}) {
-  const Chevron = expanded ? ChevronUpIcon : ChevronDownIcon
-
-  return (
-    <h2 className="m-0">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        className="focus-ring-inset flex h-control-sm w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-surface px-2 text-left font-sans text-sm font-semibold tabular-nums text-fg hover:bg-control-hover"
-        onClick={onToggle}
-      >
-        <span>{name}</span>
-        <span className="text-xs font-normal text-fg-muted">{count}개</span>
-        <Chevron className="ml-auto size-icon-sm" />
-      </button>
-    </h2>
   )
 }

@@ -40,6 +40,7 @@ const effect = z.object({
 })
 const recipe = z.object({
   name: text,
+  desc: text.optional(),
   rarity,
   tab: z.literal([0, 1, 2, 3, 4]),
   book,

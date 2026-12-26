@@ -87,6 +87,7 @@ const items: DungeonLifeMaterial[] = [
 const recipes: DungeonLifeRecipe[] = [
   recipe({
     name: '빛나는 실',
+    desc: '달 조각으로 만든 실입니다.',
     tab: 0,
     group: '제작 재료',
     rarity: 'uncommon',
@@ -94,6 +95,7 @@ const recipes: DungeonLifeRecipe[] = [
   }),
   recipe({
     name: '달빛 수프',
+    desc: '한 숟갈 먹으면 속이 따뜻해집니다.',
     tab: 1,
     group: '요리',
     rarity: 'unique',
@@ -116,6 +118,7 @@ const recipes: DungeonLifeRecipe[] = [
   }),
   recipe({
     name: '나뭇잎 의자',
+    desc: '마을에 나뭇잎 의자를 설치합니다.',
     tab: 3,
     group: '오브젝트',
     rarity: 'common',

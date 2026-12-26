@@ -3,6 +3,7 @@ import { Tooltip } from '@dfragon/ui'
 import type { MouseEvent, Ref } from 'react'
 import type { RecipeCost } from '#entities/profession'
 import { FavoriteStarButton } from '#shared/ui/FavoriteStarButton'
+import { RecipeTile, RecipeTiles, type RecipeTooltip } from '#shared/ui/RecipeTiles'
 import { RecipeIcon, RecipeItemIcon } from './price'
 import { RecipeComparisonMetrics } from './RecipeCostSummary'
 import { PROFESSIONS } from './recipeNavigation'
@@ -12,15 +13,6 @@ export type RecipeSelection = {
   key: string
   group: number | 'favorites'
 }
-
-type RecipeTooltip = {
-  handle: ReturnType<typeof Tooltip.createHandle<string>>
-  id: string
-  activeTriggerId: string | undefined
-}
-
-const TILE =
-  'focus-ring-inset relative flex h-16 w-full cursor-pointer items-center justify-center rounded-control border border-line bg-canvas p-0 pt-1 hover:bg-control-hover aria-pressed:border-signal aria-pressed:bg-inset aria-pressed:shadow-selected'
 
 export function RecipeGrid({
   recipes,
@@ -44,18 +36,13 @@ export function RecipeGrid({
   tooltip: RecipeTooltip | undefined
 }) {
   return (
-    <ul
-      role="list"
-      aria-label={group === 'favorites' ? '즐겨찾기 제작법' : `Lv. ${group} 제작법`}
-      className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2 px-1 py-2"
-    >
+    <RecipeTiles label={group === 'favorites' ? '즐겨찾기 제작법' : `Lv. ${group} 제작법`}>
       {recipes.map((recipe) => {
         const key = recipe.recipeKey
         const name = recipeDisplayName(recipe, items)
         const favorite = favorites.has(key)
         const selected = selectedKey === key
         const source = conversionSource(recipe, items)
-        const triggerId = tooltip !== undefined ? `${tooltip.id}-${group}-${key}` : undefined
 
         function select(event: MouseEvent<HTMLButtonElement>) {
           onSelect({ key, group }, event.currentTarget)
@@ -65,40 +52,25 @@ export function RecipeGrid({
           onToggleFavorite(key)
         }
 
-        const button = (
-          <button
-            ref={selected ? selectedButtonRef : undefined}
-            type="button"
-            aria-label={name}
-            aria-pressed={selected}
-            data-recipe-key={key}
-            aria-haspopup={tooltip === undefined ? 'dialog' : undefined}
-            className={TILE}
-            onClick={select}
-          >
-            <RecipeIcon recipe={recipe} items={items} />
-            {source && (
-              <span className="absolute bottom-1 left-1">
-                <RecipeItemIcon item={source} size="sm" />
-              </span>
-            )}
-          </button>
-        )
-
         return (
           <li key={key} className="relative min-w-0">
-            {tooltip !== undefined ? (
-              <Tooltip.Trigger
-                id={triggerId}
-                handle={tooltip.handle}
-                payload={key}
-                delay={0}
-                render={button}
-                aria-describedby={tooltip.activeTriggerId === triggerId ? tooltip.id : undefined}
-              />
-            ) : (
-              button
-            )}
+            <RecipeTile
+              ref={selected ? selectedButtonRef : undefined}
+              aria-label={name}
+              aria-pressed={selected}
+              data-recipe-key={key}
+              aria-haspopup={tooltip === undefined ? 'dialog' : undefined}
+              tooltip={tooltip}
+              recipeKey={key}
+              onClick={select}
+            >
+              <RecipeIcon recipe={recipe} items={items} />
+              {source && (
+                <span className="absolute bottom-1 left-1">
+                  <RecipeItemIcon item={source} size="sm" />
+                </span>
+              )}
+            </RecipeTile>
             <span
               data-recipe-favorite
               className="absolute top-0 right-0 [&>button]:h-control-xs [&>button]:w-control-xs [&>button[aria-pressed=true]]:text-fg-warning"
@@ -112,7 +84,7 @@ export function RecipeGrid({
           </li>
         )
       })}
-    </ul>
+    </RecipeTiles>
   )
 }
 
