@@ -15,6 +15,13 @@ interface CharacterIdentity {
   readonly characterId: string
 }
 
+interface StoredCandidate extends CharacterIdentity {
+  readonly characterName: string
+  readonly jobName: string
+  readonly fame: number
+  readonly equipment: unknown
+}
+
 interface ChallengeCandidate extends CharacterIdentity {
   readonly characterName: string
   readonly jobName: string
@@ -187,15 +194,38 @@ export function createDatabaseAdventureVerificationStore(
     },
 
     listCandidates(adventureId: bigint) {
-      return client.character.findMany({
-        where: { adventureId, pendingMembership: null },
-        orderBy: [
-          { fame: { sort: 'desc', nulls: 'last' } },
-          { serverId: 'asc' },
-          { characterId: 'asc' }
-        ],
-        select: { serverId: true, characterId: true }
-      })
+      // 최신 기록이 비었거나 손상돼도 이전 장비를 인증에 쓰지 않도록 시각을 먼저 비교한다.
+      return client.$queryRaw<StoredCandidate[]>`
+        SELECT c.server_id AS "serverId", c.character_id AS "characterId",
+          c.character_name AS "characterName",
+          COALESCE(NULLIF(c.job_grow_name, ''), NULLIF(c.job_name, ''), '—') AS "jobName",
+          COALESCE(c.fame, 0) AS fame,
+          CASE WHEN jsonb_typeof(latest.items) = 'array' THEN (
+            SELECT COALESCE(jsonb_agg(
+              jsonb_build_object('slotId', item->'slotId', 'itemId', item->'itemId')
+              ORDER BY position
+            ), '[]'::jsonb)
+            FROM jsonb_array_elements(latest.items) WITH ORDINALITY AS gear(item, position)
+          ) END AS equipment
+        FROM characters c
+        LEFT JOIN LATERAL (
+          SELECT equipment AS items, fetched_at AS recorded_at, 1 AS priority
+          FROM character_epic_soul_equipment
+          WHERE server_id = c.server_id AND character_id = c.character_id
+          UNION ALL
+          (SELECT data->'equipment', observed_at, 0
+           FROM character_section_history
+           WHERE server_id = c.server_id AND character_id = c.character_id AND section = 'equipment'
+           ORDER BY observed_at DESC LIMIT 1)
+          ORDER BY recorded_at DESC, priority DESC LIMIT 1
+        ) AS latest ON TRUE
+        WHERE c.adventure_id = ${adventureId}
+          AND NOT EXISTS (
+            SELECT 1 FROM adventure_pending_memberships pending
+            WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
+          )
+        ORDER BY c.fame DESC NULLS LAST, c.server_id, c.character_id
+      `
     },
 
     findActive(accountId: bigint, adventureId: bigint) {
@@ -330,7 +360,7 @@ export function createDatabaseAdventureVerificationStore(
         }
         const challenge = await transaction.adventureVerification.findUniqueOrThrow({
           where: { id },
-          include: { adventure: { select: { name: true } } }
+          include: { adventure: { select: adventureSelect } }
         })
         const attemptedAt = now()
         if (challenge.resolvedAt !== null || challenge.expiresAt <= attemptedAt) {
@@ -353,9 +383,11 @@ export function createDatabaseAdventureVerificationStore(
           data: { lastAttemptAt: attemptedAt, attemptCount }
         })
 
+        const { name: adventureName, owner } = challenge.adventure
+
         return {
           kind: 'reserved',
-          challenge: { ...updated, adventureName: challenge.adventure.name }
+          challenge: { ...updated, adventureName, owner }
         } as const
       })
     },
