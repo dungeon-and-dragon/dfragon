@@ -7,8 +7,6 @@
 ## 화면
 
 - [최근 소식](https://dfragon.com/): 도구, 블로그, 통계, 업데이트 소식
-- [블로그](https://dfragon.com/blog)
-- [전문직업 1레벨부터 만렙까지](https://dfragon.com/blog/professions-leveling)
 - [캐릭터 검색](https://dfragon.com/search): 전체 서버나 고른 서버의 캐릭터 이름 검색, 모험단 이름 검색
 - [조건 검색](https://dfragon.com/find): 직업, 세트, 무기, 명성과 점수 범위로 거른 캐릭터 목록
 - [소울 결정 가격](https://dfragon.com/soul-prices): 소울 결정의 경매장 가격과 계시 한 개당 가격

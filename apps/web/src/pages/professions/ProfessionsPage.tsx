@@ -5,7 +5,6 @@ import {
   type ProfessionsCatalog
 } from '@dfragon/lib/professions'
 import {
-  ArrowRightIcon,
   Button,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -15,7 +14,6 @@ import {
   TextField,
   TextFieldInput
 } from '@dfragon/ui'
-import { Link } from '@tanstack/react-router'
 import { type ChangeEvent, useMemo, useRef, useState } from 'react'
 import {
   calculateRecipe,
@@ -175,23 +173,13 @@ function Calculator({
   return (
     <Tabs.Root value={profession} onValueChange={changeProfession}>
       <h1 className="sr-only">전문직업 계산기</h1>
-      <div className="flex items-center justify-between gap-1 pr-3">
-        <Tabs.List aria-label="전문직업">
-          {PROFESSION_KINDS.map((kind) => (
-            <Tabs.Tab key={kind} value={kind}>
-              {PROFESSIONS[kind]}
-            </Tabs.Tab>
-          ))}
-        </Tabs.List>
-        <Link
-          to="/blog/$slug"
-          params={{ slug: 'professions-leveling' }}
-          className="focus-ring flex shrink-0 items-center gap-1 text-sm text-signal"
-        >
-          육성 가이드
-          <ArrowRightIcon className="size-icon-sm" />
-        </Link>
-      </div>
+      <Tabs.List aria-label="전문직업">
+        {PROFESSION_KINDS.map((kind) => (
+          <Tabs.Tab key={kind} value={kind}>
+            {PROFESSIONS[kind]}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
       <Tabs.Panel value={profession} key={profession}>
         <div className="section flex flex-wrap items-center gap-x-4 gap-y-3 px-4">
           <div className="max-sm:w-full">

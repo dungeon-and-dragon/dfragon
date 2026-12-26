@@ -332,7 +332,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(seats()).toHaveLength(4)
 })
 
-it('홈을 지금 메뉴로 표시하고 검색과 가격을 전용 메뉴에 두며 공개 글과 분류 탭을 보여 준다', async () => {
+it('홈을 지금 메뉴로 표시하고 검색과 가격을 전용 메뉴에 두며 빈 소식 목록과 분류 탭을 보여 준다', async () => {
   window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -341,16 +341,8 @@ it('홈을 지금 메뉴로 표시하고 검색과 가격을 전용 메뉴에 �
 
   expect(currentMenu()).toBe('홈')
   expect(main.querySelector('h1')?.textContent).toBe('최근 소식')
-  expect(main.querySelector('[role="tabpanel"] a')?.getAttribute('href')).toBe(
-    '/blog/professions-leveling'
-  )
-  expect(tabs.map((tab) => tab.textContent)).toEqual([
-    '전체1',
-    '도구',
-    '블로그1',
-    '통계',
-    '업데이트'
-  ])
+  expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
   expect(mainSearchBox()).toBeNull()
   expect(siteMenu().querySelector('a[href="/search"]')?.textContent).toBe('검색')
   expect(siteMenu().querySelector('a[href="/soul-prices"]')?.textContent).toBe('소울 결정 가격')
@@ -370,9 +362,9 @@ it.each(['/?category=unknown', '/?category=blog&category=tool'])(
     await act(async () => root.render(<WebApp host={host} />))
 
     const main = container.querySelector('main')!
-    expect(main.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('전체1')
-    expect(main.querySelector('[role="tabpanel"] a')?.getAttribute('href')).toBe(
-      '/blog/professions-leveling'
+    expect(main.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('전체')
+    expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe(
+      '아직 등록된 소식이 없습니다.'
     )
   }
 )

@@ -9,7 +9,7 @@ const meta = {
   title: 'Screens/전문직업 계산기',
   parameters: { layout: 'fullscreen', publicWebTheme: true, msw: professionHandlers },
   render: () => (
-    <StoryFrame path="/professions">
+    <StoryFrame>
       <StoryScreen>
         <ProfessionsPage />
       </StoryScreen>

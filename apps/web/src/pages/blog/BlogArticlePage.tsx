@@ -1,6 +1,6 @@
 import { ChevronDownIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import { Fragment, type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import type { BlogPost, BlogPostSummary } from '#entities/blog'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 import { BlogPostList } from './BlogPostList'
@@ -50,7 +50,7 @@ export function BlogArticlePage({
   post: BlogPost
   posts: readonly BlogPostSummary[]
 }): React.JSX.Element {
-  const { slug, title, publishedAt, lead, tool, sections, BodyProvider = Fragment } = post
+  const { slug, title, publishedAt, lead, tool, sections } = post
 
   return (
     <article className="blog-article">
@@ -86,16 +86,14 @@ export function BlogArticlePage({
         </BlogDisclosure>
       </aside>
       <div className="blog-body">
-        <BodyProvider>
-          {sections.map(({ id, title, body }) => (
-            <section key={id}>
-              <h2 id={id} tabIndex={-1}>
-                {title}
-              </h2>
-              <div className="blog-section-content">{body}</div>
-            </section>
-          ))}
-        </BodyProvider>
+        {sections.map(({ id, title, body }) => (
+          <section key={id}>
+            <h2 id={id} tabIndex={-1}>
+              {title}
+            </h2>
+            <div className="blog-section-content">{body}</div>
+          </section>
+        ))}
       </div>
     </article>
   )
