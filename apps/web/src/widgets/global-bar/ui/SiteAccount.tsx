@@ -1,13 +1,15 @@
 import { Menu } from '@base-ui/react/menu'
 import { AdventureIcon, Button, ChevronDownIcon } from '@dfragon/ui'
 import { Link, useLocation, useRouterState } from '@tanstack/react-router'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { accountErrorMessage, useAccountSession } from '#entities/account'
 import { DiscordLogin, ProfileAvatar, profileName } from '#features/discord-login'
 import { confirmPageExit } from '#shared/lib/confirmPageExit'
 import { SitePathTrail } from './SitePathTrail'
 
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
+
+type LogoutSource = 'button' | 'menu'
 
 export function SiteAccount({ compact = false }: { compact?: boolean }): React.JSX.Element | null {
   const { status, account } = useAccountSession()
@@ -32,31 +34,70 @@ function AccountMenu({
   pathname: string
 }): React.JSX.Element | null {
   const { account, signOut } = useAccountSession()
-  const [failure, setFailure] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<{
+    source: LogoutSource
+    message?: string
+    pathname: string
+  } | null>(null)
   const [pending, setPending] = useState(false)
+
+  if (feedback !== null && feedback.pathname !== pathname) {
+    setFeedback(null)
+  }
+
   if (account === null) {
     return null
   }
+
   const currentAccount = account
 
-  async function logout(): Promise<void> {
-    if (!confirmPageExit()) {
+  async function logout(source: LogoutSource): Promise<void> {
+    if (pending || !confirmPageExit()) {
       return
     }
-    setFailure(null)
+
+    setFeedback({ source, pathname })
     setPending(true)
+
     try {
       await signOut(currentAccount.id)
     } catch (error) {
-      setFailure(accountErrorMessage(error))
+      const message = accountErrorMessage(error)
+      setFeedback((current) => {
+        if (current === null) {
+          return null
+        }
+
+        return { ...current, message }
+      })
     } finally {
       setPending(false)
     }
   }
 
+  function dismissLogoutError(): void {
+    if (feedback?.source === 'button') {
+      setFeedback(null)
+    }
+  }
+
+  function onMenuOpenChange(open: boolean): void {
+    if (open) {
+      dismissLogoutError()
+    }
+  }
+
+  function logoutFromMenu(): Promise<void> {
+    return logout('menu')
+  }
+
+  function logoutFromButton(): Promise<void> {
+    return logout('button')
+  }
+
   return (
-    <span className="relative inline-flex items-center">
-      <Menu.Root>
+    <span className="relative inline-flex shrink-0 items-center gap-2">
+      <Menu.Root onOpenChange={onMenuOpenChange}>
         <Menu.Trigger render={<Button size="sm" variant="ghost" aria-label="계정 메뉴" />}>
           <ProfileAvatar profile={account} />
           {!compact && (
@@ -96,20 +137,37 @@ function AccountMenu({
               <Menu.Item
                 disabled={pending}
                 closeOnClick={false}
-                onClick={logout}
+                onClick={logoutFromMenu}
                 className="account-menu-item account-menu-logout focus-ring-inset"
               >
                 로그아웃
               </Menu.Item>
-              {failure !== null && (
+              {feedback?.source === 'menu' && feedback.message && (
                 <span role="alert" className="p-2 text-xs text-fg-danger">
-                  {failure}
+                  {feedback.message}
                 </span>
               )}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
+      {!compact && (
+        <Button
+          type="button"
+          size="sm"
+          aria-disabled={pending || undefined}
+          loading={pending}
+          onBlur={dismissLogoutError}
+          onClick={logoutFromButton}
+        >
+          로그아웃
+        </Button>
+      )}
+      {feedback?.source === 'button' && feedback.message && (
+        <span role="alert" className="site-logout-error popover text-xs text-fg-danger">
+          {feedback.message}
+        </span>
+      )}
     </span>
   )
 }
@@ -145,7 +203,7 @@ function pathSegments(
   return [page]
 }
 
-export function SiteAccountBar(): React.JSX.Element {
+export function SiteAccountBar({ children }: { children?: ReactNode }): React.JSX.Element {
   const { pathname } = useLocation()
   const { account } = useAccountSession()
   const title = useRouterState({
@@ -158,8 +216,11 @@ export function SiteAccountBar(): React.JSX.Element {
 
   return (
     <header className="site-panel site-account-bar" aria-label="화면 경로 및 계정">
-      <SitePathTrail segments={segments} />
-      <SiteAccount />
+      {children}
+      <div className="site-account-controls">
+        <SitePathTrail segments={segments} />
+        <SiteAccount />
+      </div>
     </header>
   )
 }

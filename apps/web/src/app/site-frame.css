@@ -303,6 +303,11 @@ body:has(.site-drawer[open]) {
     padding: var(--site-workspace-gutter);
   }
 
+  .site-workspace:has(> .site-account-bar) {
+    grid-template-rows: auto 1fr;
+    row-gap: var(--site-column-gap);
+  }
+
   .site-search-panel {
     padding: var(--spacing-3);
   }
@@ -401,9 +406,27 @@ body:has(.site-drawer[open]) {
   display: flex;
   min-height: var(--height-topbar);
   padding-inline: var(--spacing-3);
+  grid-column: 1 / -1;
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-3);
+}
+
+.site-account-controls {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.site-logout-error {
+  position: absolute;
+  inset-block-start: calc(100% + var(--spacing-1));
+  inset-inline-end: 0;
+  z-index: var(--z-index-popover);
+  width: max-content;
+  max-width: 240px;
+  padding: var(--spacing-2);
 }
 
 .account-menu {
