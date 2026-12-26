@@ -847,24 +847,26 @@ test('이름으로 찾은 모험단 행이 잠금 대기 중 개명되면 신규
   )
 })
 
-test('연동하지 않은 모험단의 DB 소속과 실측 소속이 다르면 새 소유권 발급을 막는다', {
+test('연동하지 않은 모험단에서 뽑힌 캐릭터의 실측 소속이 DB와 다르면 다른 후보로 넘어가지 않고 발급을 막는다', {
   skip: databasePort === undefined
 }, async (t) => {
   const client = database(t)
   const applicant = await user(client)
   const previous = `발급전-${randomUUID().slice(0, 8)}`
   const current = `발급후-${randomUUID().slice(0, 8)}`
-  const renamed = await enroll(client, previous, '다른 모험단')
-  const oldNameReuse = await enroll(client, previous, '이름 재사용 후보')
-  assert.equal(oldNameReuse.adventureId, renamed.adventureId)
+  const first = await enroll(client, previous, '첫번째후보')
+  const second = await enroll(client, previous, '두번째후보')
+  assert.equal(second.adventureId, first.adventureId)
+  const calls: string[] = []
   const request = await startApi(t, client, async (identity) => {
-    const fromRenamed = identity.characterId === renamed.characterId
-    const adventureName = fromRenamed ? current : previous
-    const characterName = fromRenamed ? renamed.characterName : oldNameReuse.characterName
+    const member = [first, second].find(({ characterId }) => characterId === identity.characterId)
+    assert.ok(member)
+    calls.push(identity.characterId)
+    const adventureName = identity.characterId === calls[0] ? current : previous
 
     return {
       ...identity,
-      characterName,
+      characterName: member.characterName,
       adventureName,
       fame: 80_000,
       jobName: '귀검사',
@@ -876,6 +878,7 @@ test('연동하지 않은 모험단의 DB 소속과 실측 소속이 다르면 �
   const issued = await request('/account/adventure-verifications', applicant, {
     adventureName: previous
   })
+  assert.equal(calls.length, 1)
   assert.equal(issued.status, 409)
   assert.equal((await issued.json()).error.code, 'VERIFICATION_IDENTITY_CHANGED')
   assert.equal(await client.adventureVerification.count({ where: { accountId: applicant.id } }), 0)
