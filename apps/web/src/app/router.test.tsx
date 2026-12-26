@@ -326,7 +326,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   const grade = header.querySelector('[role="img"]')!
   expect(brand.getAttribute('href')).toBe('/')
   expect(brand.textContent).toBe('DFragon')
-  expect(brand.querySelector('img, svg')).toBeNull()
+  expect(brand.querySelector('img')?.getAttribute('src')).toBe('/icons/dfragon-192.png')
   expect(brand.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(currentMenu()).toBe('멀티서치')
   expect(
