@@ -1,11 +1,22 @@
 import type { ProfessionCatalogItem, ProfessionCatalogRecipe } from '@dfragon/lib/professions'
-import { ChipGroup, StatusChip } from '@dfragon/ui'
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, useState } from 'react'
+import {
+  Button,
+  ChipGroup,
+  IconButton,
+  MinusIcon,
+  PlusIcon,
+  RefreshIcon,
+  StatusChip
+} from '@dfragon/ui'
+import { type ChangeEvent, type KeyboardEvent, type ReactNode, useId, useState } from 'react'
 import { calculateRecipe, type CraftOptions, type MaterialCost } from '#entities/profession'
+import { FavoriteStarButton } from '#shared/ui/FavoriteStarButton'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { gold } from './gold'
-import { MarketPrice, ProfessionIcon } from './price'
+import { MarketPrice, ProfessionIcon, RecipeIcon } from './price'
+import { CraftComparison, Metric, SaleProfit } from './RecipeCostSummary'
 import { materialRecipe, PROFESSIONS, type RecipeNavigation } from './recipeNavigation'
+import { recipeDisplayName } from './recipePresentation'
 
 const SOURCES = { auction: null, npc: 'NPC', manual: '직접 입력', abello: '아벨로' }
 const METHODS = [
@@ -22,6 +33,7 @@ function Amount({
   suggestedPrice,
   change,
   min = 0,
+  step = false,
   placeholder = min ? '1' : '—'
 }: {
   label: string
@@ -30,8 +42,10 @@ function Amount({
   suggestedPrice?: number | null
   change: (value?: number) => void
   min?: number
+  step?: boolean
   placeholder?: string
 }) {
+  const id = useId()
   const [cleared, setCleared] = useState(false)
   const amount = value ?? (cleared ? undefined : suggestedPrice)
 
@@ -42,6 +56,7 @@ function Amount({
   function handleAmountKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (cleared && (event.key === 'Enter' || event.key === 'Escape')) {
       restorePrice()
+      event.stopPropagation()
     }
   }
 
@@ -87,29 +102,66 @@ function Amount({
     change(number)
   }
 
+  const input = (
+    <input
+      id={id}
+      className={`field-inline h-control-sm min-w-0 px-2 text-sm tabular-nums ${step ? 'w-[5.5rem] text-center' : 'w-[7.5rem] text-right'} ${!step && value !== undefined ? 'bg-control font-semibold text-signal' : 'text-fg'}`}
+      inputMode="numeric"
+      aria-label={name}
+      placeholder={placeholder}
+      value={amount != null ? quantityText.format(amount) : ''}
+      onChange={changeAmount}
+      onBlur={restorePrice}
+      onKeyDown={handleAmountKeyDown}
+    />
+  )
+
+  if (step) {
+    const count = value ?? min
+
+    function decreaseCount() {
+      restorePrice()
+      change(count - 1)
+    }
+
+    function increaseCount() {
+      restorePrice()
+      change(count + 1)
+    }
+
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={id} className="font-semibold">
+          {label}
+        </label>
+        <div className="flex items-center gap-1">
+          <IconButton
+            type="button"
+            size="sm"
+            aria-label={name + ' 줄이기'}
+            icon={<MinusIcon />}
+            disabled={count === min}
+            onClick={decreaseCount}
+          />
+          {input}
+          <IconButton
+            type="button"
+            size="sm"
+            aria-label={name + ' 늘리기'}
+            icon={<PlusIcon />}
+            disabled={count === Number.MAX_SAFE_INTEGER}
+            onClick={increaseCount}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <label className="flex min-w-0 max-w-full items-center justify-self-end gap-x-2 gap-y-1 whitespace-nowrap text-xs text-fg-muted">
       {label}
-      <input
-        className="field-inline h-control-sm w-[7.5rem] min-w-0 px-2 text-right text-sm tabular-nums text-fg"
-        inputMode="numeric"
-        aria-label={name}
-        placeholder={placeholder}
-        value={amount != null ? quantityText.format(amount) : ''}
-        onChange={changeAmount}
-        onBlur={restorePrice}
-        onKeyDown={handleAmountKeyDown}
-      />
+      {input}
     </label>
-  )
-}
-
-function Metric({ label, value }: { label: string; value: number | null }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-xs text-fg-muted">{label}</dt>
-      <dd className="m-0 font-semibold tabular-nums">{gold(value)}</dd>
-    </div>
   )
 }
 
@@ -135,7 +187,6 @@ function UnitPrice({
   item,
   label,
   method,
-  craftCount,
   children,
   options,
   failed,
@@ -144,7 +195,6 @@ function UnitPrice({
   item: ProfessionCatalogItem
   label: ReactNode
   method?: ReactNode
-  craftCount?: ReactNode
   children?: ReactNode
 }) {
   const { manualPricesByItemKey, prices } = options
@@ -163,31 +213,39 @@ function UnitPrice({
     <div
       className={
         children
-          ? 'col-span-full grid grid-cols-subgrid items-center gap-y-2 @max-[624px]:[&>label]:col-span-2'
-          : 'grid grid-cols-2 items-center gap-2 @max-[624px]:[&>div]:col-span-full @max-[624px]:[&>label:only-of-type]:col-span-full @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11.5rem] @min-[800px]:gap-3'
+          ? 'col-span-full grid grid-cols-subgrid items-center gap-y-2 @max-[624px]:[&>label]:col-start-2 @max-[624px]:[&>label]:row-start-2'
+          : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_9.5rem_11.5rem] @min-[800px]:gap-x-3'
       }
     >
-      <div className="grid min-w-0 grid-cols-1 items-center gap-y-2 @max-[624px]:[&>.chip-group]:justify-self-end @min-[624px]:col-[1/-3] @min-[624px]:grid-cols-subgrid">
+      <div
+        className={
+          children
+            ? 'contents @min-[624px]:col-[1/-3] @min-[624px]:grid @min-[624px]:min-w-0 @min-[624px]:grid-cols-subgrid @min-[624px]:items-center @min-[624px]:gap-y-2'
+            : 'min-w-0'
+        }
+      >
         <div
           className={
             children
-              ? 'grid min-w-0 grid-cols-1 items-center gap-y-2 @min-[624px]:col-span-3 @min-[624px]:grid-cols-subgrid'
+              ? 'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @max-[624px]:col-start-1 @max-[624px]:row-start-1 @min-[624px]:col-span-3 @min-[624px]:grid @min-[624px]:grid-cols-subgrid'
               : 'flex min-w-0 flex-wrap items-center gap-2'
           }
         >
           {label}
           {item.npcGoldPrice !== null && (
-            <span className="col-span-full text-xs tabular-nums text-fg-muted">
+            <span className="col-span-full basis-full text-xs tabular-nums text-fg-muted">
               NPC {gold(item.npcGoldPrice)}
             </span>
           )}
           {showMarketPrice && (
-            <span className="col-span-full text-xs text-fg-muted">
+            <span className="col-span-full basis-full text-xs text-fg-muted">
               <MarketPrice item={item} price={price} failed={failed} />
             </span>
           )}
         </div>
-        {method}
+        {method && (
+          <div className="@max-[624px]:col-start-1 @max-[624px]:row-start-2">{method}</div>
+        )}
       </div>
       <Amount
         label="단가"
@@ -197,7 +255,6 @@ function UnitPrice({
         value={manualPrice}
         change={changePrice}
       />
-      {craftCount}
       {children}
     </div>
   )
@@ -215,7 +272,7 @@ function Materials({
       className={
         nested
           ? 'col-span-full m-0 mt-3 grid list-none grid-cols-subgrid border-0 border-l border-solid border-line-strong p-0 pl-3'
-          : 'm-0 grid list-none grid-cols-2 gap-x-2 p-0 @min-[624px]:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:gap-x-3 @min-[800px]:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)_7.5rem_9.5rem_11.5rem]'
+          : 'm-0 grid list-none grid-cols-[minmax(0,1fr)_7.5rem] gap-x-2 p-0 @min-[624px]:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:gap-x-3 @min-[800px]:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)_7.5rem_9.5rem_11.5rem]'
       }
     >
       {parts.map((part, i) => (
@@ -245,7 +302,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
 
   const label = (
     <>
-      <div className="flex min-w-0 max-w-[15rem] items-center gap-2">
+      <div className="flex min-w-0 max-w-[15rem] flex-1 items-center gap-2">
         <ProfessionIcon item={item} />
         {target ? (
           <button
@@ -260,7 +317,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
           <strong className="wrap-anywhere">{item.name}</strong>
         )}
       </div>
-      <span className="min-w-0 text-right tabular-nums wrap-anywhere @min-[624px]:whitespace-nowrap">
+      <span className="min-w-0 text-right text-xs tabular-nums wrap-anywhere text-fg-muted @min-[624px]:whitespace-nowrap">
         × {quantityText.format(quantity)}
       </span>
     </>
@@ -276,7 +333,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
   )
 
   return (
-    <li className="col-span-full grid grid-cols-subgrid border-0 border-t border-solid border-line py-3">
+    <li className="col-span-full grid grid-cols-subgrid border-0 border-t border-solid border-line py-2">
       <UnitPrice {...controls} item={item} label={label} method={methodControl}>
         <span className="flex flex-wrap items-center justify-end gap-2 text-right wrap-anywhere tabular-nums @max-[624px]:col-start-2 @max-[624px]:row-start-1">
           {source && <StatusChip tone="neutral">{source}</StatusChip>}
@@ -316,11 +373,23 @@ function latestCheckedAt(keys: string[], prices: CraftOptions['prices']) {
   return latest
 }
 
+function resetDetailScroll(detail: HTMLElement | null) {
+  const scrollContainer = detail?.parentElement
+
+  if (scrollContainer) {
+    scrollContainer.scrollTop = 0
+  }
+}
+
 export function RecipeDetails({
   recipe,
+  favorite,
+  onToggleFavorite,
   ...controls
 }: MaterialControls & {
   recipe: ProfessionCatalogRecipe
+  favorite: boolean
+  onToggleFavorite: () => void
 }) {
   const [amount, setAmount] = useState<number | undefined>(1)
   const { options } = controls
@@ -349,7 +418,22 @@ export function RecipeDetails({
       시세 기준 <RelativeTime at={checkedAt} className="tabular-nums" />
     </span>
   )
-  const craftCount = <Amount label="제작 횟수" min={1} value={amount} change={setAmount} />
+
+  const output = recipe.output ? items[recipe.output.itemKey] : undefined
+  const title = recipeDisplayName(recipe, items)
+
+  function resetPrices() {
+    const next = { ...options.manualPricesByItemKey }
+
+    for (const key of keys) {
+      delete next[key]
+    }
+
+    controls.update({
+      manualPricesByItemKey: next,
+      ...(scroll ? { cardPrice: undefined, orbSellPrice: undefined } : {})
+    })
+  }
 
   function changeCardPrice(cardPrice?: number) {
     controls.update({ cardPrice })
@@ -361,59 +445,85 @@ export function RecipeDetails({
 
   return (
     <section
+      ref={resetDetailScroll}
       aria-label={recipe.name + ' 상세'}
-      className="flex flex-col gap-3 py-2"
-      style={{ containerType: 'inline-size' }}
+      className="@container flex min-w-0 flex-col gap-4 p-4"
     >
-      {recipe.output ? (
-        <UnitPrice
-          {...controls}
-          item={items[recipe.output.itemKey]}
-          label={<>완제품 최저가{marketTime}</>}
-          craftCount={craftCount}
-        />
-      ) : (
-        <div className="grid grid-cols-2 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_max-content_max-content] @min-[800px]:gap-3">
-          <div className="flex min-w-0 items-center gap-2 @max-[624px]:col-span-full [&>label]:ml-auto">
-            {marketTime}
-            <Amount label="몬스터 카드 단가" value={options.cardPrice} change={changeCardPrice} />
+      <header className="flex items-center gap-3">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-control border border-line bg-canvas">
+          <RecipeIcon recipe={recipe} items={items} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
+            <span>{PROFESSIONS[recipe.profession]}</span>
+            <span>Lv. {recipe.requiredLevel}</span>
           </div>
-          <Amount label="보주 판매가" value={options.orbSellPrice} change={changeOrbPrice} />
-          {craftCount}
+          <h2 className="m-0 text-xl font-semibold wrap-anywhere">{title}</h2>
+        </div>
+        <span className="shrink-0 [&>button[aria-pressed=true]]:text-fg-warning">
+          <FavoriteStarButton
+            favorite={favorite}
+            label={`${title} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
+            onClick={onToggleFavorite}
+          />
+        </span>
+      </header>
+      {scroll ? (
+        <dl className="m-0 grid grid-cols-3 gap-2 rounded-panel bg-surface p-3" aria-live="polite">
+          <Metric label="직접 부여" value={result.directCost} />
+          <Metric label="보주 추가 재료" value={result.beadCost} />
+          <Metric label="보주 제작" value={result.craftCost} />
+        </dl>
+      ) : (
+        <CraftComparison result={result} />
+      )}
+      <Amount label="제작 횟수" min={1} step value={amount} change={setAmount} />
+      <div className="flex flex-col gap-2 border-0 border-t border-solid border-line pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h3 className="m-0 text-sm">단가</h3>
+            {marketTime}
+          </div>
+          <Button type="button" size="sm" variant="ghost" onClick={resetPrices}>
+            <RefreshIcon className="size-icon-sm" /> 시세로 초기화
+          </Button>
+        </div>
+        {output ? (
+          <UnitPrice
+            {...controls}
+            item={output}
+            label={
+              <span className="flex min-w-0 items-center gap-2 font-semibold">
+                <ProfessionIcon item={output} />
+                <span>완제품 최저가</span>
+              </span>
+            }
+          />
+        ) : (
+          <div className="flex flex-col gap-2 [&>label]:justify-between">
+            <Amount label="몬스터 카드 단가" value={options.cardPrice} change={changeCardPrice} />
+            <Amount label="보주 판매가" value={options.orbSellPrice} change={changeOrbPrice} />
+          </div>
+        )}
+        {options.useAbelloExchange && <UnitPrice item={cube} label={cube.name} {...controls} />}
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="m-0 text-sm">{scroll ? '직접 부여 재료' : '제작 재료'}</h3>
+        <Materials parts={result.materials} {...controls} />
+      </div>
+      {result.beadMaterials.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="m-0 text-sm">보주 추가 재료</h3>
+          <Materials parts={result.beadMaterials} {...controls} />
         </div>
       )}
-      <dl
-        className="m-0 grid grid-cols-2 gap-3 bg-canvas p-3 @min-[624px]:grid-cols-5"
-        aria-live="polite"
-      >
-        {scroll ? (
-          <>
-            <Metric label="직접 부여" value={result.directCost} />
-            <Metric label="보주 추가 재료" value={result.beadCost} />
-            <Metric label="보주 제작" value={result.craftCost} />
-          </>
-        ) : (
-          <>
-            <Metric label="총 제작 원가" value={result.craftCost} />
-            <Metric label="개당 기대 원가" value={result.unitCost} />
-            <Metric label="직작 절감액" value={result.savings} />
-          </>
-        )}
-        <Metric
-          label={'순판매가 (수수료 ' + constants.auctionFeeRate * 100 + '%)'}
-          value={result.netRevenue}
-        />
-        <Metric label="순수익" value={result.profit} />
-      </dl>
-      {options.useAbelloExchange && <UnitPrice item={cube} label={cube.name} {...controls} />}
-      <h2 className="m-0 text-sm">{scroll ? '직접 부여 재료' : '제작 재료'}</h2>
-      <Materials parts={result.materials} {...controls} />
-      {result.beadMaterials.length > 0 && (
-        <>
-          <h2 className="m-0 text-sm">보주 추가 재료</h2>
-          <Materials parts={result.beadMaterials} {...controls} />
-        </>
+      {!scroll && (
+        <dl className="m-0 flex flex-col gap-2 border-0 border-t border-solid border-line pt-3">
+          <Metric label="재료비 합계" value={result.materialCost} inline />
+          <Metric label="개당 기대 원가" value={result.unitCost} inline />
+        </dl>
       )}
+      <SaleProfit result={result} feeRate={constants.auctionFeeRate} />
     </section>
   )
 }

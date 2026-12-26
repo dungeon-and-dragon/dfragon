@@ -1,16 +1,90 @@
-import { professionItemIconUrl, type ProfessionCatalogItem } from '@dfragon/lib/professions'
-import { ItemIcon, itemRarityOfGrade } from '#entities/character'
+import {
+  professionItemIconUrl,
+  type ProfessionCardGrade,
+  type ProfessionCatalogItem,
+  type ProfessionCatalogRecipe,
+  type ProfessionsCatalog
+} from '@dfragon/lib/professions'
+import { EnchantStatusIcon } from '@dfragon/ui'
+import { ItemIcon, itemRarityOfGrade, raritySolidOf } from '#entities/character'
 import type { ProfessionPrice } from '#entities/profession'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { gold } from './gold'
 
-export function ProfessionIcon({ item }: { item?: ProfessionCatalogItem }) {
+export function ProfessionIcon({
+  item,
+  size
+}: {
+  item?: ProfessionCatalogItem
+  size?: 'sm' | 'md'
+}) {
   return (
     <ItemIcon
       itemId={null}
       src={item ? professionItemIconUrl(item) : null}
       rarity={itemRarityOfGrade(item?.rarity ?? null)}
+      size={size}
     />
+  )
+}
+
+const GRADE_NAMES: Record<ProfessionCardGrade, string> = {
+  common: '커먼',
+  uncommon: '언커먼',
+  rare: '레어',
+  unique: '유니크',
+  legendary: '레전더리',
+  epic: '에픽'
+}
+
+type CatalogItems = ProfessionsCatalog['items']
+
+export function RecipeIcon({
+  recipe,
+  items
+}: {
+  recipe: ProfessionCatalogRecipe
+  items: CatalogItems
+}) {
+  if (recipe.cardGrade !== null) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`flex flex-col items-center text-xs font-semibold ${raritySolidOf(recipe.cardGrade)}`}
+      >
+        <EnchantStatusIcon className="size-icon-md" />
+        {GRADE_NAMES[recipe.cardGrade]}
+      </span>
+    )
+  }
+
+  return <RecipeItemIcon item={recipe.output ? items[recipe.output.itemKey] : undefined} />
+}
+
+export function RecipeItemIcon({
+  item,
+  size = 'md'
+}: {
+  item?: ProfessionCatalogItem
+  size?: 'sm' | 'md'
+}) {
+  const name = item?.name
+  const fallback = size === 'sm' ? name?.split(' ')[0] : name
+  const fallbackClass =
+    size === 'sm' ? 'max-w-12 bg-inset px-1 text-2xs' : 'mt-1 max-w-16 px-1 text-xs'
+
+  return (
+    <span
+      aria-hidden="true"
+      className="block max-w-full [&:has(img)>span:last-child]:hidden [&:not(:has(img))>span:first-child]:hidden"
+    >
+      <ProfessionIcon item={item} size={size} />
+      <span
+        className={`line-clamp-2 text-center font-semibold break-keep whitespace-normal text-fg-muted ${fallbackClass}`}
+      >
+        {fallback}
+      </span>
+    </span>
   )
 }
 
