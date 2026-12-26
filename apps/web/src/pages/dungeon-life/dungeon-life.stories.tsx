@@ -3,15 +3,19 @@ import { http, HttpResponse } from 'msw'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { DungeonLifePage } from './DungeonLifePage'
-import { dungeonLifeFixture } from './api/catalog.fixture'
+import { dungeonLifeVisitorFixture } from './api/catalog.fixture'
 import { DUNGEON_LIFE_CATALOG_PATH } from './useDungeonLife'
+
+const catalogHandler = http.get(DUNGEON_LIFE_CATALOG_PATH, () =>
+  HttpResponse.json(dungeonLifeVisitorFixture)
+)
 
 const meta = {
   title: 'Screens/던전앤라이프',
   parameters: {
     layout: 'fullscreen',
     publicWebTheme: true,
-    msw: [http.get(DUNGEON_LIFE_CATALOG_PATH, () => HttpResponse.json(dungeonLifeFixture))]
+    msw: [catalogHandler]
   },
   render: () => (
     <StoryFrame path="/dungeon-life">
@@ -36,6 +40,7 @@ export const 재료: Story = {
 export const 작물효율: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('tab', { name: '작물 효율' }))
+    await canvas.findByRole('table', { name: '의뢰 손님 씰 주머니 교환' })
     await canvas.findByRole('table', { name: '작물 효율' })
   }
 }

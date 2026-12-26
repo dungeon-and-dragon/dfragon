@@ -190,3 +190,12 @@ export const dungeonLifeFixture: DungeonLifeCatalog = {
   pics: { 'sample-gem': sampleGem },
   costumes: [sampleCloak]
 }
+
+const visitorCrops = dungeonLifeFixture.crops.map((crop) =>
+  crop.name === '달콩' ? { ...crop, visitor: { npc: '달 마을 손님', seals: 43 } } : crop
+)
+
+export const dungeonLifeVisitorFixture: DungeonLifeCatalog = {
+  ...dungeonLifeFixture,
+  crops: visitorCrops
+}

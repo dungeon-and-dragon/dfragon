@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dungeonLifeFixture } from './api/catalog.fixture'
+import { parseDungeonLifeCatalog } from './catalog'
 import { DungeonLifeView } from './DungeonLifeView'
 
 let container: HTMLDivElement
@@ -50,8 +51,14 @@ function detail(): HTMLElement {
   return region
 }
 
-function cropRows(): string[][] {
-  return [...container.querySelectorAll('tbody tr')].map((row) =>
+const VISITOR_TABLE = '의뢰 손님 씰 주머니 교환'
+
+function cropTable(name = '작물 효율') {
+  return container.querySelector<HTMLTableElement>(`table[aria-label="${name}"]`)
+}
+
+function cropRows(name?: string): string[][] {
+  return [...(cropTable(name)?.querySelectorAll('tbody tr') ?? [])].map((row) =>
     [...row.querySelectorAll('th, td')].map((cell) => cell.textContent)
   )
 }
@@ -71,10 +78,54 @@ it('작물별 씨앗값과 순이익을 계산하고 동률은 재배 시간이 
     ['달콩', '12씰', '4씰', '8분 20초', '2P', '14씰', '10씰', '5씰']
   ])
 
-  await click('작물')
+  expect(cropTable(VISITOR_TABLE)).toBeNull()
+  await click('작물', cropTable()!)
 
   expect(cropRows().map(([name]) => name)).toEqual(['달콩', '별콩'])
-  expect(container.querySelector('th[aria-sort="ascending"]')?.textContent).toBe('작물')
+  expect(cropTable()?.querySelector('th[aria-sort="ascending"]')?.textContent).toBe('작물')
+})
+
+it('의뢰 손님 순이익을 계산해 1P당 높은 순으로 표시하고 작물 도감을 연다', async () => {
+  const [moonBean, starBean] = dungeonLifeFixture.crops
+  const catalog = parseDungeonLifeCatalog({
+    ...dungeonLifeFixture,
+    crops: [
+      { ...moonBean, seconds: 120, visitor: { npc: '달 마을 손님', seals: 43 } },
+      { ...starBean, points: 4, visitor: { npc: '별 마을 손님', seals: 88 } }
+    ]
+  })
+  await mount(false, catalog)
+  await click('작물 효율')
+
+  expect(cropRows(VISITOR_TABLE)).toEqual([
+    ['별콩', '별 마을 손님', '88씰', '+74씰', '84씰', '21씰'],
+    ['달콩', '달 마을 손님', '43씰', '+29씰', '39씰', '19.5씰']
+  ])
+  expect(cropRows().map(([name]) => name)).toEqual(['달콩', '별콩'])
+  const visitorTable = cropTable(VISITOR_TABLE)!
+  expect(visitorTable.querySelector('tbody .text-rarity-uncommon')?.textContent).toBe('달콩')
+
+  await click('달콩 재료 도감', visitorTable)
+
+  expect(detail().querySelector('h2')?.textContent).toBe('달콩')
+})
+
+it('모바일 의뢰 손님 교환 표에서 1P당 순이익이 같으면 재배 시간이 짧은 작물이 먼저 나온다', async () => {
+  const [moonBean, starBean] = dungeonLifeFixture.crops
+  const catalog = {
+    ...dungeonLifeFixture,
+    crops: [
+      { ...moonBean, points: 3, visitor: { npc: '달 마을 손님', seals: 43 } },
+      { ...starBean, points: 4, visitor: { npc: '별 마을 손님', seals: 56 } }
+    ]
+  }
+  await mount(true, catalog)
+  await click('작물 효율')
+
+  expect(cropRows(VISITOR_TABLE)).toEqual([
+    ['별콩별 마을 손님', '56씰+42씰', '52씰13씰'],
+    ['달콩달 마을 손님', '43씰+29씰', '39씰13씰']
+  ])
 })
 
 it('기본 재료 탭의 첫 제작법을 선택하고 아이콘이 없을 때 등급색 이름을 보여 준다', async () => {
