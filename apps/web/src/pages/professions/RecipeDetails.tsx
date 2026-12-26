@@ -158,17 +158,29 @@ function UnitPrice({
   }
 
   return (
-    <div className="grid grid-cols-2 items-center gap-2 @max-[624px]:[&>label]:col-span-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11.5rem] @min-[800px]:gap-3">
-      <div className="grid min-w-0 grid-cols-1 items-center gap-2 @min-[624px]:col-span-2 @min-[624px]:grid-cols-subgrid">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div
+      className={
+        children
+          ? 'col-span-full grid grid-cols-subgrid items-center gap-y-2 @max-[624px]:[&>label]:col-span-2'
+          : 'grid grid-cols-2 items-center gap-2 @max-[624px]:[&>label]:col-span-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11.5rem] @min-[800px]:gap-3'
+      }
+    >
+      <div className="grid min-w-0 grid-cols-1 items-center gap-y-2 @max-[624px]:[&>.chip-group]:justify-self-end @min-[624px]:col-[1/-3] @min-[624px]:grid-cols-subgrid">
+        <div
+          className={
+            children
+              ? 'grid min-w-0 grid-cols-1 items-center gap-y-2 @min-[624px]:col-span-3 @min-[624px]:grid-cols-subgrid'
+              : 'flex min-w-0 flex-wrap items-center gap-2'
+          }
+        >
           {label}
           {item.npcGoldPrice !== null && (
-            <span className="text-xs tabular-nums text-fg-muted">
+            <span className="col-span-full text-xs tabular-nums text-fg-muted">
               NPC {gold(item.npcGoldPrice)}
             </span>
           )}
           {showMarketPrice && (
-            <span className="text-xs text-fg-muted">
+            <span className="col-span-full text-xs text-fg-muted">
               <MarketPrice item={item} price={price} failed={failed} />
             </span>
           )}
@@ -190,9 +202,19 @@ function UnitPrice({
 
 type MaterialControls = Adjustments & { navigation: RecipeNavigation }
 
-function Materials({ parts, ...controls }: MaterialControls & { parts: MaterialCost[] }) {
+function Materials({
+  parts,
+  nested,
+  ...controls
+}: MaterialControls & { parts: MaterialCost[]; nested?: boolean }) {
   return (
-    <ul className="m-0 list-none p-0">
+    <ul
+      className={
+        nested
+          ? 'col-span-full m-0 mt-3 grid list-none grid-cols-subgrid border-0 border-l border-solid border-line-strong p-0 pl-3'
+          : 'm-0 grid list-none grid-cols-2 gap-x-2 p-0 @min-[624px]:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)_7.5rem_7rem_7rem] @min-[800px]:gap-x-3 @min-[800px]:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)_7.5rem_9.5rem_11.5rem]'
+      }
+    >
       {parts.map((part, i) => (
         <Material key={part.item.key + ':' + i} part={part} {...controls} />
       ))}
@@ -219,8 +241,8 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
   }
 
   const label = (
-    <div className="grid w-full min-w-0 grid-cols-1 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_6rem]">
-      <div className="flex min-w-0 items-center gap-2">
+    <>
+      <div className="flex min-w-0 max-w-[15rem] items-center gap-2">
         <ProfessionIcon item={item} />
         {target ? (
           <button
@@ -235,10 +257,10 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
           <strong className="wrap-anywhere">{item.name}</strong>
         )}
       </div>
-      <span className="min-w-0 text-right wrap-anywhere tabular-nums">
+      <span className="min-w-0 text-right tabular-nums wrap-anywhere @min-[624px]:whitespace-nowrap">
         × {quantityText.format(quantity)}
       </span>
-    </div>
+    </>
   )
 
   const methodControl = canCraft && (
@@ -251,7 +273,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
   )
 
   return (
-    <li className="border-0 border-t border-solid border-line py-3">
+    <li className="col-span-full grid grid-cols-subgrid border-0 border-t border-solid border-line py-3">
       <UnitPrice {...controls} item={item} label={label} method={methodControl}>
         <span className="flex flex-wrap items-center justify-end gap-2 text-right wrap-anywhere tabular-nums @max-[624px]:col-start-2 @max-[624px]:row-start-1">
           {source && <StatusChip tone="neutral">{source}</StatusChip>}
@@ -259,7 +281,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
         </span>
       </UnitPrice>
       {method === 'buy' && purchase.source === 'abello' && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="col-span-full mt-2 flex flex-wrap items-center gap-2">
           <span>
             교환 {purchase.exchangeQuantity}개 × {gold(purchase.unitPrice)}
           </span>
@@ -268,11 +290,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
           )}
         </div>
       )}
-      {children.length > 0 && (
-        <div className="mt-3 border-0 border-l border-solid border-line-strong pl-3">
-          <Materials parts={children} {...controls} />
-        </div>
-      )}
+      {children.length > 0 && <Materials nested parts={children} {...controls} />}
     </li>
   )
 }
