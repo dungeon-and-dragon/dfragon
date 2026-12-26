@@ -1958,6 +1958,128 @@ function dispatchRankingColumnDrag(fromEl: Element, toEl: Element): void {
   toEl.dispatchEvent(drop)
 }
 
+it('넓은 조건 검색 표에서 캐릭터 구분선을 양쪽으로 드래그하면 실제 너비에 이동량을 더한다', async ({
+  onTestFinished
+}) => {
+  const frameWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1192)
+  onTestFinished(() => {
+    frameWidth.mockRestore()
+  })
+  await render(async () => rankingOf(1), LISTED)
+  const handle = container.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 너비 조절"]')!
+  const header = handle.closest('th')!
+  const table = header.closest('table')!
+  const column = table.querySelector('col')!
+  // jsdom은 고정 열 520px을 뺀 나머지 폭을 계산하지 않는다.
+  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 672, 40))
+
+  await act(async () => {
+    handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 912 }))
+  })
+  for (const delta of [-1, -8, -2, 0, 1, 8, 2]) {
+    await act(async () => {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 912 + delta }))
+    })
+    if (delta === 0) {
+      expect(column.style.width).toBe('')
+    } else {
+      expect(column.style.width).toBe(`${672 + delta}px`)
+    }
+    expect(table.style.getPropertyValue('--table-width')).toBe(`${1192 + delta}px`)
+  }
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 914 }))
+  })
+  expect(column.style.width).toBe('674px')
+  const saved = JSON.parse(localStorage.getItem('dfragon:table-preferences')!)
+  expect(saved.rankings.columnSizing).toEqual({ character: 674 })
+})
+
+it('좁은 표에서 캐릭터 구분선을 줄였다가 시작점으로 돌리면 제한 전의 저장 너비를 복원한다', async ({
+  onTestFinished
+}) => {
+  const key = 'dfragon:table-preferences'
+  localStorage.setItem(
+    key,
+    JSON.stringify({ version: 1, rankings: { columnSizing: { character: 1008 } } })
+  )
+  const frameWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(640)
+  onTestFinished(() => {
+    frameWidth.mockRestore()
+  })
+  await render(async () => rankingOf(1), LISTED)
+  const handle = container.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 너비 조절"]')!
+  const column = container.querySelector('col')!
+  expect(column.style.width).toBe('340px')
+  await act(async () => {
+    handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 340 }))
+  })
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 332 }))
+  })
+  expect(column.style.width).toBe('332px')
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 340 }))
+  })
+  expect(column.style.width).toBe('340px')
+  const restored = JSON.parse(localStorage.getItem(key)!)
+  await act(async () => {
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 340 }))
+  })
+  const saved = JSON.parse(localStorage.getItem(key)!)
+  expect(restored.rankings.columnSizing.character).toBe(1008)
+  expect(saved.rankings.columnSizing.character).toBe(1008)
+})
+
+it('좁은 표에서 세트 열을 조절해도 넓은 화면에서 저장한 캐릭터 너비를 유지한다', async ({
+  onTestFinished
+}) => {
+  const measurements = new Map<Element, () => void>()
+  class TableObserver extends ResizeObserver {
+    constructor(readonly callback: ResizeObserverCallback) {
+      super(callback)
+    }
+
+    override observe(target: Element) {
+      measurements.set(target, () => this.callback([], this))
+    }
+  }
+  vi.stubGlobal('ResizeObserver', TableObserver)
+  const key = 'dfragon:table-preferences'
+  localStorage.setItem(
+    key,
+    JSON.stringify({ version: 1, rankings: { columnSizing: { character: 1008 } } })
+  )
+  const frameWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(640)
+  onTestFinished(() => {
+    frameWidth.mockRestore()
+  })
+  await render(async () => rankingOf(1), LISTED)
+  const handle = container.querySelector<HTMLButtonElement>('[aria-label="세트 열 너비 조절"]')!
+  const characterColumn = container.querySelector('col')!
+  const frame = handle.closest('table')!.parentElement!
+  expect(characterColumn.style.width).toBe('340px')
+  await act(async () => {
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  })
+  const saved = JSON.parse(localStorage.getItem(key)!)
+  expect(saved.rankings.columnSizing).toEqual({
+    character: 1008,
+    detail: 152
+  })
+
+  frameWidth.mockReturnValue(1528)
+  await act(async () => measurements.get(frame)!())
+  expect(characterColumn.style.width).toBe('1008px')
+  const characterHandle = container.querySelector<HTMLButtonElement>(
+    '[aria-label="캐릭터 열 너비 조절"]'
+  )!
+  await act(async () => {
+    characterHandle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  })
+  expect(characterColumn.style.width).toBe('1000px')
+})
+
 it('조건 검색 표에서 열 숨김, 버튼과 드래그 순서 변경, 너비 조절이 서버 정렬을 건드리지 않고 로딩 행과 초기화에 반영된다', async () => {
   const onFilterChange = vi.fn()
   const key = 'dfragon:table-preferences'
@@ -2081,7 +2203,7 @@ it('조건 검색 표에서 열 숨김, 버튼과 드래그 순서 변경, 너�
   expect(charResize.classList.contains('max-sm:hidden')).toBe(true)
   const characterHeader = charResize.closest('th')!
   const headerBounds = vi.spyOn(characterHeader, 'getBoundingClientRect')
-  headerBounds.mockReturnValue(new DOMRect(0, 0, 1008, 40))
+  headerBounds.mockReturnValue(new DOMRect(0, 0, 340, 40))
   await act(async () => {
     charResize.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })
