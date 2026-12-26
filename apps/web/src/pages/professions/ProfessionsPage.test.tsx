@@ -3,7 +3,14 @@ import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { catalog, crystal, prices } from '#entities/profession/api/professions.fixture'
+import {
+  catalog,
+  crystal,
+  mixture,
+  potion,
+  prices,
+  recipeKeys
+} from '#entities/profession/api/professions.fixture'
 import {
   catalogUrl,
   visibleUrl,
@@ -106,6 +113,87 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
   await click('연금술사')
   await waitFor('매물 없음')
   expect(requests.slice(1)).toEqual([['doll', 'thread'], ['dust']])
+})
+
+it('재료를 누르면 다른 직업 탭에서 검색과 카테고리를 초기화하고 제작법을 펼친다', async () => {
+  server.use(
+    http.get(visibleUrl, () =>
+      HttpResponse.json({ recipeKeys: [...recipeKeys, mixture.recipeKey] })
+    )
+  )
+  await render()
+  await waitFor('달빛 물약')
+  await click('인형사')
+  await click('일반 제작')
+  await fill('이름 검색', '인형')
+  await click('작은 인형')
+  await click('달빛 가루 (연금술사 제작법으로 이동)')
+
+  expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
+    '연금술사'
+  )
+  expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
+  expect(
+    container.querySelector('[aria-label="카테고리"] [aria-pressed="true"]')?.textContent
+  ).toBe('전체')
+  expect(container.querySelector('section[aria-label="달빛 가루 상세"]')).not.toBeNull()
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('달빛 가루')
+  expect(container.querySelector('button[aria-expanded="true"]')?.getAttribute('aria-label')).toBe(
+    '달빛 가루'
+  )
+
+  await click('인형사')
+  await click('연금술사')
+  expect(container.querySelector('button[aria-expanded="true"]')).toBeNull()
+})
+
+it('같은 재료의 변환과 일반 제작이 모두 공개되면 일반 제작 행으로 스크롤한다', async () => {
+  const conversion = { ...crystal, name: '달빛 가루 변환', output: mixture.output }
+  const bundle = { ...catalog, recipes: [conversion, mixture, potion] }
+  server.use(
+    http.get(catalogUrl, () => HttpResponse.json(bundle)),
+    http.get(visibleUrl, () =>
+      HttpResponse.json({ recipeKeys: [...recipeKeys, mixture.recipeKey] })
+    )
+  )
+  await render()
+  await waitFor('달빛 물약')
+  await click('달빛 물약')
+  const row = container.querySelector('button[aria-label="달빛 가루"]')?.closest('tr')
+  if (!row) {
+    throw new Error('달빛 가루')
+  }
+
+  const scroll = vi.fn()
+  row.scrollIntoView = scroll
+  await click('달빛 가루 (연금술사 제작법으로 이동)')
+  expect(row.getAttribute('aria-selected')).toBe('true')
+  expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+})
+
+it('같은 직업의 하위 재료를 누르면 필터에 가려진 변환 제작법을 펼친다', async () => {
+  const intermediate = { ...mixture, materials: [{ itemKey: 'crystal', quantity: 1 }] }
+  const bundle = { ...catalog, recipes: [potion, intermediate, crystal] }
+  server.use(http.get(catalogUrl, () => HttpResponse.json(bundle)))
+  await render()
+  await waitFor('최저가 501')
+  await click('일반 제작')
+  await fill('이름 검색', '물약')
+  await click('달빛 물약')
+  await click('푸른 결정 (연금술사 제작법으로 이동)')
+
+  expect(container.querySelector('section[aria-label="푸른 결정 변환 상세"]')).not.toBeNull()
+  expect(container.querySelector('section[aria-label="달빛 물약 상세"]')).toBeNull()
+})
+
+it('제작법이 숨겨진 재료와 제작법이 없는 재료는 이름만 표시한다', async () => {
+  await render()
+  await waitFor('최저가 501')
+  await click('달빛 물약')
+  const names = [...container.querySelectorAll('li strong')].map((element) => element.textContent)
+  expect(names).toContain('달빛 가루')
+  expect(names).toContain('달빛 꽃잎')
+  expect(container.querySelector('li button[aria-label*="제작법으로 이동"]')).toBeNull()
 })
 
 it('검색, 카테고리와 순수익 정렬을 적용한다', async () => {
