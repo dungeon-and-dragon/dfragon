@@ -21,14 +21,14 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function mount(mobile = false) {
+async function mount(mobile = false, catalog = dungeonLifeFixture) {
   if (mobile) {
     vi.stubGlobal('matchMedia', (query: string) =>
       Object.assign(new EventTarget(), { matches: query === '(width < 768px)', media: query })
     )
   }
 
-  await act(async () => root.render(<DungeonLifeView catalog={dungeonLifeFixture} />))
+  await act(async () => root.render(<DungeonLifeView catalog={catalog} />))
 }
 
 async function click(name: string, within: ParentNode = container) {
@@ -59,6 +59,10 @@ function cropRows(): string[][] {
 it('작물별 씨앗값과 순이익을 계산하고 동률은 재배 시간이 짧은 순으로 표시한다', async () => {
   await mount()
 
+  await click('재료 도감')
+  await click('별콩')
+  await click('작물 효율 보기', detail())
+
   expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
     '작물 효율'
   )
@@ -73,9 +77,52 @@ it('작물별 씨앗값과 순이익을 계산하고 동률은 재배 시간이 
   expect(container.querySelector('th[aria-sort="ascending"]')?.textContent).toBe('작물')
 })
 
+it('기본 재료 탭의 첫 제작법을 선택하고 아이콘이 없을 때 등급색 이름을 보여 준다', async () => {
+  await mount()
+
+  expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('재료')
+  const first = container.querySelector('button[aria-label="빛나는 실"]')
+
+  expect(first?.getAttribute('aria-pressed')).toBe('true')
+  expect(first?.querySelector('.text-rarity-uncommon')?.textContent).toBe('빛나는 실')
+  expect(detail().querySelector('h2 .text-rarity-uncommon')?.textContent).toBe('빛나는 실')
+  expect(cropRows()).toEqual([])
+})
+
+it.each([
+  ['제작법 설명이 있는 파일', '은은한 빛을 내는 실입니다.', '은은한 빛을 내는 실입니다.'],
+  ['제작법 설명이 없는 기존 파일', undefined, '달 조각으로 만든 실입니다.']
+])(
+  '%s에서 키보드 포커스로 이름과 설명을 보고 Escape로 툴팁을 닫는다',
+  async (_, desc, expected) => {
+    const recipes = dungeonLifeFixture.recipes.map((recipe) => ({ ...recipe, desc }))
+    await mount(false, { ...dungeonLifeFixture, recipes })
+    const tile = container.querySelector<HTMLButtonElement>('button[aria-label="빛나는 실"]')!
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      tile.focus()
+    })
+
+    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).not.toBeNull())
+    const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!
+
+    expect(tooltip.querySelector('.text-rarity-uncommon')?.textContent).toBe('빛나는 실')
+    expect(tooltip.textContent).toBe(`빛나는 실${expected}`)
+    expect(tile.getAttribute('aria-describedby')).toBe(tooltip.id)
+
+    await act(async () => {
+      tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+
+    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull())
+    expect(document.activeElement).toBe(tile)
+    expect(detail().querySelector('h2')?.textContent).toBe('빛나는 실')
+  }
+)
+
 it('제작법의 재료, 사용처, 제작서 판매처를 왕복한다', async () => {
   await mount()
-  await click('재료')
 
   expect(detail().textContent).toContain('Lv. 2 이상')
   expect(detail().textContent).toContain('계정당 1개')
@@ -106,6 +153,12 @@ it('제작법의 재료, 사용처, 제작서 판매처를 왕복한다', async 
 
 it('모바일에서 동률 작물을 보고 소모품 상세를 닫아 목록으로 돌아간다', async () => {
   await mount(true)
+
+  expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('재료')
+  expect(container.querySelector('button[aria-label="빛나는 실"]')?.textContent).toBe('빛나는 실')
+  expect(container.querySelector('[aria-label="아이템 상세"]')).toBeNull()
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  await click('작물 효율')
 
   expect(cropRows()).toEqual([
     ['별콩', '4씰12씰', '5분2P', '14씰10씰', '5씰'],
@@ -163,3 +216,88 @@ it('검색 결과가 없으면 목록과 상세의 이전 아이템을 지운다
   expect(container.querySelector('[aria-label="아이템 상세"]')).toBeNull()
   expect(container.querySelector('[aria-label="별빛 망토"]')).toBeNull()
 })
+
+it.each(['재료', '소모품', '투척', '오브젝트', '옷'])(
+  '%s 탭은 검색과 그룹 접기를 제공한다',
+  async (tab) => {
+    const extraRecipes = dungeonLifeFixture.recipes.map((recipe) => ({
+      ...recipe,
+      name: `${recipe.name} 변형`,
+      group: `${recipe.group} 변형`,
+      book: { ...recipe.book, name: `${recipe.name} 변형 제작서` }
+    }))
+
+    await mount(false, {
+      ...dungeonLifeFixture,
+      recipes: [...dungeonLifeFixture.recipes, ...extraRecipes]
+    })
+    await click(tab)
+
+    expect(container.querySelector('input[aria-label="이름 검색"]')).not.toBeNull()
+    expect(container.querySelector('[role="combobox"], [role="radiogroup"]')).toBeNull()
+
+    expect(container.querySelector('[aria-label="분류"], [aria-label="착용 NPC"]')).toBeNull()
+    await searchByName('변형')
+    const results = container.querySelectorAll('[aria-label="아이템 목록"] button[aria-pressed]')
+    expect(results).toHaveLength(1)
+    expect(results[0]?.getAttribute('aria-label')).toContain('변형')
+    await searchByName('')
+
+    const heading = container.querySelector<HTMLButtonElement>('h2 button[aria-expanded="true"]')!
+    const group = heading.closest('section')!
+
+    await act(async () => heading.click())
+    expect(heading.getAttribute('aria-expanded')).toBe('false')
+    expect(group.querySelector('button[aria-pressed]')).toBeNull()
+
+    await act(async () => heading.click())
+    expect(heading.getAttribute('aria-expanded')).toBe('true')
+    expect(group.querySelector('button[aria-pressed]')).not.toBeNull()
+  }
+)
+
+it('오브젝트에는 아이콘이 있어도 오브젝트 이름을 표시한다', async () => {
+  const recipes = dungeonLifeFixture.recipes.map((recipe) => ({ ...recipe, pic: 'sample-gem' }))
+  await mount(false, { ...dungeonLifeFixture, recipes })
+  await click('오브젝트')
+  const tile = container.querySelector('button[aria-label="나뭇잎 의자"]')
+
+  expect(tile?.querySelector('img')).not.toBeNull()
+  expect(tile?.textContent).toBe('나뭇잎 의자')
+})
+
+async function chooseFilter(label: string, value: string) {
+  await click(label)
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (item) => item.textContent?.trim() === value
+  )
+
+  expect(option, value).toBeDefined()
+  await act(async () => {
+    option?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    option?.click()
+  })
+}
+
+it.each([
+  ['재료 도감', '분류', '작물', '분류 전체', '달 조각'],
+  ['재료 도감', '획득처', '재배', '획득처 전체', '달 조각'],
+  ['NPC 상점', '판매 NPC', '셀린', 'NPC 전체', '빛나는 실 제작서'],
+  ['NPC 상점', '품목', '옷 제작법', '품목 전체', '빛나는 실 제작서']
+])(
+  '%s에서 %s 필터를 전체로 돌리면 검색어에 맞는 결과를 다시 보여 준다',
+  async (tab, label, option, all, name) => {
+    await mount()
+    await click(tab)
+    await searchByName(name)
+    expect(container.querySelector(`button[aria-label="${name}"]`)).not.toBeNull()
+
+    await chooseFilter(label, option)
+    expect(container.querySelector(`button[aria-label="${name}"]`)).toBeNull()
+    expect(container.textContent).toContain('검색 결과가 없습니다.')
+
+    await chooseFilter(label, all)
+    expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe(name)
+    expect(container.querySelector(`button[aria-label="${name}"]`)).not.toBeNull()
+  }
+)

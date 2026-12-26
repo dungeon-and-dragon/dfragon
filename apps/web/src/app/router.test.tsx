@@ -754,15 +754,20 @@ it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', as
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
 
-it('던전앤라이프 주소를 직접 열면 작물 효율을 그리고 데스크톱과 모바일에서 던전앤라이프 메뉴가 선택된다', async () => {
+it('던전앤라이프 주소를 열면 재료 탭과 첫 상세를 그리고 사이트 메뉴가 선택된다', async () => {
   server.use(http.get(DUNGEON_LIFE_CATALOG_PATH, () => HttpResponse.json(dungeonLifeFixture)))
   window.history.replaceState(null, '', '/dungeon-life')
 
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('main table')?.textContent).toContain('별콩')
-  )
+  await vi.waitFor(() => {
+    expect(container.querySelector('main [role="tab"][aria-selected="true"]')?.textContent).toBe(
+      '재료'
+    )
+    expect(container.querySelector('main [aria-label="아이템 상세"] h2')?.textContent).toBe(
+      '빛나는 실'
+    )
+  })
   expect(document.title).toBe('던전앤라이프 - DFragon')
   expect(currentMenu()).toBe('던전앤라이프')
   expect(container.querySelector('.site-mobile-header')?.textContent).toContain('던전앤라이프')
