@@ -44,7 +44,7 @@ export function ArchivePage(): React.JSX.Element {
   return (
     <div className="site-panels">
       <h1 className="sr-only">아카이브</h1>
-      <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1 max-sm:gap-3">
+      <div className="grid grid-cols-2 gap-(--site-panel-gap) max-sm:grid-cols-1">
         {ARCHIVE_CARDS.map(({ to, title, description, date, image, position }) => (
           <Link
             key={to}

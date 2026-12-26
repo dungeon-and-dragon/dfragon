@@ -23,7 +23,7 @@ const SET_COLUMN = 'w-[160px] max-sm:hidden'
 const SET_CELL = 'py-0 max-sm:hidden'
 const WIDE_ONLY = 'max-sm:hidden'
 // max-sm:hidden 열은 display: none이라 colSpan이 그 열까지 세면 표에 빈 열이 생긴다. 좁은 화면에서는 보이는 열만 덮는다.
-const NARROW_QUERY = '(width < 600px)'
+const NARROW_QUERY = '(width < 768px)'
 const WIDE_SPANNED_COLUMNS = 5
 const NARROW_SPANNED_COLUMNS = 2
 

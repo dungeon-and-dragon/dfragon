@@ -97,6 +97,10 @@
   line-height: var(--text-xl--line-height);
 }
 
+.home-feed-card p {
+  max-width: var(--content-prose-max-width);
+}
+
 .home-feed-card p,
 .home-feed-empty {
   color: var(--color-fg-muted);
@@ -158,7 +162,7 @@
   place-items: center;
 }
 
-@media (width >= 900px) {
+@media (width >= 768px) {
   .home-feed h1 {
     padding-inline: var(--spacing-3);
   }
@@ -174,7 +178,7 @@
   }
 }
 
-@media (width < 900px) {
+@media (width < 768px) {
   .home-feed-card:has(> img) {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-3);
@@ -183,9 +187,7 @@
   .home-feed-card:not([data-category='tool']) > img {
     max-width: 176px;
   }
-}
 
-@media (width < 480px) {
   .home-feed .tab {
     padding-inline: var(--spacing-2);
   }

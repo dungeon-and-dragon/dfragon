@@ -81,8 +81,7 @@ import { skillRatesByName } from './model/skill-rate-rows'
 
 const SIMULATOR_TITLE = '장비 시뮬레이터'
 const SKILL_RATES_TITLE = '스킬 퍼쿨'
-// 이 폭보다 좁으면 조작 패널을 숨기고 줄을 누를 때 시트로 연다. 디자인 토큰의 md 경계와 같다.
-const NARROW_QUERY = '(width < 900px)'
+const NARROW_QUERY = '(width < 768px)'
 const BULK_TITLE = '일괄 변경'
 const NO_SKILL_LEVEL_CHANGES: readonly SkillLevelChange[] = []
 const NO_SKILL_LEVELS: SkillLevels = new Map()
@@ -243,6 +242,11 @@ function Simulator({
   const [view, setView] = useState<SimulatorView>('equipment')
   const [sheetOpen, setSheetOpen] = useState(false)
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, isServerNarrow)
+
+  if (!narrow && sheetOpen) {
+    setSheetOpen(false)
+  }
+
   const editorPanel = useRef<HTMLElement>(null)
   const { equipmentSet: setChange, equipment, slotItems, avatarPreset, buffLevel } = changes
   const { switchingEquipment, oath: oathChanges } = changes
@@ -550,9 +554,7 @@ function Simulator({
 
   const screen = (
     // 위에 붙는 요약 줄의 높이다. 조작 패널은 요약 줄 아래에 붙고, 선택 버튼이 길면 창 높이 안에서 따로 스크롤한다.
-    // 900px 미만에서는 요약 줄이 서버와 이름, 점수의 두 줄이다.
-    // 본문이 1367px 이상이면 퍼쿨을 셋째 열에, 그보다 좁으면 장비 목록 아래에, 창이 900px 미만이면 장비 목록 위에 둔다.
-    <div className="site-panels @container/simulator [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]">
+    <div className="site-panels [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]">
       <div ref={watchHeader} className="site-panel">
         <SimulatorHeader
           skillRates={skillRates}
@@ -569,9 +571,7 @@ function Simulator({
         detail={detail}
         simulation={simulation}
       />
-      <div
-        className={`grid grid-cols-[320px_minmax(0,1fr)] items-start gap-4 max-md:grid-cols-1 max-sm:gap-3 ${skillRates ? '@min-[1367px]/simulator:grid-cols-[320px_minmax(0,1fr)_400px]' : ''}`}
-      >
+      <div className="grid grid-cols-[320px_minmax(0,1fr)] items-start gap-(--site-panel-gap) max-md:grid-cols-1">
         <aside
           ref={editorPanel}
           aria-label={editorTitle ?? undefined}
@@ -657,7 +657,7 @@ function Simulator({
           )}
         </div>
         {skillRates && (
-          <div className="site-panel min-w-0 max-md:order-first md:col-start-2 @min-[1367px]/simulator:sticky @min-[1367px]/simulator:top-(--summary-height) @min-[1367px]/simulator:col-start-3 @min-[1367px]/simulator:row-start-1 @min-[1367px]/simulator:max-h-[calc(100dvh-var(--summary-height))] @min-[1367px]/simulator:overflow-y-auto">
+          <div className="site-panel min-w-0 max-md:order-first md:col-start-2">
             <SkillRatesPanel
               character={character}
               upgrades={skillUpgrades}

@@ -107,7 +107,7 @@ export function OwnedAdventureSettings({
             </Button>
           </div>
         </div>
-        <div className="p-4 min-[900px]:p-3">
+        <div className="p-4 md:p-3">
           <fieldset className="m-0 flex flex-wrap items-center gap-4 border-0 p-0">
             <legend className="field-label mb-2">새로 추가되는 캐릭터에게 적용할 값</legend>
             <label className="flex items-center gap-2">
@@ -121,7 +121,7 @@ export function OwnedAdventureSettings({
           </fieldset>
         </div>
         <div
-          className={`flex flex-wrap items-center gap-3 border-t border-line p-4 min-[900px]:p-3 ${multipleAdventures ? 'justify-between' : 'justify-end'}`}
+          className={`flex flex-wrap items-center gap-3 border-t border-line p-4 md:p-3 ${multipleAdventures ? 'justify-between' : 'justify-end'}`}
         >
           {multipleAdventures && (
             <div className="flex flex-wrap items-center gap-2">

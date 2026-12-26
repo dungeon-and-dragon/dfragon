@@ -193,7 +193,7 @@ function ManagementView({
   return (
     <div className="site-panels">
       <section className="site-panel">
-        <header className="flex flex-wrap items-center justify-between gap-3 p-4 min-[900px]:p-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
           <h1 className="screen-title">내 모험단</h1>
           <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
             <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
@@ -615,7 +615,7 @@ function OwnedAdventureSummary({
   return (
     <>
       <section className="site-panel">
-        <header className="flex flex-wrap items-center justify-between gap-3 p-4 min-[900px]:p-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
           <h2 className="min-w-0 text-xl font-semibold text-fg">
             <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
           </h2>

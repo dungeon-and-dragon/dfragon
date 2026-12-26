@@ -7,13 +7,18 @@
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import './site-frame.css';
 
+@theme {
+  --breakpoint-sm: 768px;
+  --breakpoint-md: 768px;
+}
+
 /* 탭마다 내용 높이가 달라 스크롤바가 생기고 사라져도 가운데 정렬한 탭과 nav가 옆으로 밀리지 않게 자리를 남긴다. */
 html {
   scrollbar-gutter: stable;
 }
 
 /* 모바일 브라우저가 포커스할 때 확대하지 않도록 입력 전부터 16px 이상을 유지한다. */
-@media (width < 640px), (pointer: coarse) {
+@media (width < 768px), (pointer: coarse) {
   .field-input,
   .field-inline,
   .number-field-input {

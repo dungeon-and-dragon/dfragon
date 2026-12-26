@@ -25,12 +25,12 @@ type Props = {
 }
 
 export function AuctionOrbGrid({ children }: { children: readonly ReactNode[] }) {
-  const columns = children.length % 4 === 0 ? 'min-[1040px]:grid-cols-4' : ''
+  const columns = children.length % 4 === 0 ? 'md:grid-cols-4' : 'md:grid-cols-3'
 
   return (
     <section
       aria-label="경매 보주 목록"
-      className={`section grid grid-cols-1 gap-2 px-4 sm:grid-cols-2 md:grid-cols-3 ${columns}`}
+      className={`section grid grid-cols-1 gap-2 px-4 ${columns}`}
     >
       {children}
     </section>

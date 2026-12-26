@@ -60,7 +60,7 @@ export function PublicAdventurePanel({
 
   return (
     <section className="site-panel">
-      <div className="flex items-center gap-2 border-b border-line p-4 min-[900px]:p-3">
+      <div className="flex items-center gap-2 border-b border-line p-4 md:p-3">
         <h1 className="screen-title">{adventure.adventureName}</h1>
       </div>
       {table.rows.length > 0 ? (

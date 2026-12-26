@@ -6,7 +6,7 @@
  * </div></div>
  * 강조는 data-highlighted, 선택은 data-selected, 비활성은 data-disabled다.
  * 격자 목록은 목록 요소에 listbox-grid와 --listbox-columns를 둔다.
- * 시트 목록은 위치 상자에 data-sheet를 두고 옆에 <div class="listbox-backdrop">을 두며, 600px 미만에서 화면 아래에 붙어 올라온다.
+ * 시트 목록은 위치 상자에 data-sheet를 두고 옆에 <div class="listbox-backdrop">을 두며, 모바일에서 화면 아래에 붙어 올라온다.
  */
 .listbox-positioner {
   z-index: var(--z-index-popover);
@@ -107,7 +107,7 @@
 }
 
 /* Base UI가 위치 상자에 trigger 기준 좌표를 inline style로 넣으므로, 시트는 !important로 화면 아래에 붙인다. */
-@media (width < 600px) {
+@variant max-sm {
   /* 닫힌 뒤에도 Base UI가 hidden으로 남겨 두므로 hidden이 아닐 때만 덮는다. */
   .listbox-backdrop:not([hidden]) {
     display: block;

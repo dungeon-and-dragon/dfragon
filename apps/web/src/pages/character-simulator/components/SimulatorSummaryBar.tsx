@@ -25,7 +25,7 @@ export function SimulatorSummaryBar({
   }
 
   return (
-    <div className="site-simulator-summary fixed start-(--site-sidebar-width,0px) end-0 top-(--site-sticky-top,0px) z-sticky px-(--site-content-gutter,0px)">
+    <div className="site-simulator-summary fixed inset-x-0 top-(--site-sticky-top,0px) z-sticky px-(--site-content-gutter,0px)">
       <div className="site-panel box-border flex h-[var(--summary-height)] flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 md:px-3">
         <div className="flex min-w-0 items-center gap-2">
           <ServerBadge serverId={character.serverId} />
