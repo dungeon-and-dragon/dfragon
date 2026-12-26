@@ -128,26 +128,20 @@ export function RecipeSummary({
   cost: RecipeCost
 }) {
   return (
-    <div
-      id={id}
-      role="tooltip"
-      className="tooltip-card grid h-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden px-2"
-    >
-      <div>
-        <strong className="line-clamp-2 leading-[15px] wrap-anywhere">
-          {recipeDisplayName(recipe, items)}
-        </strong>
-        <span className="block truncate text-fg-muted">
+    <Tooltip.Popup id={id} role="tooltip" side="right" data-pointer-transparent>
+      <div className="flex w-[13rem] flex-col gap-1 p-1 whitespace-normal">
+        <strong className="wrap-anywhere">{recipeDisplayName(recipe, items)}</strong>
+        <span className="text-fg-muted">
           {PROFESSIONS[recipe.profession]}, Lv. {recipe.requiredLevel}, 1회 기준
         </span>
+        <dl className="m-0 grid gap-1 border-t border-line pt-1 [&_dd]:text-right [&_dt]:shrink-0">
+          <RecipeComparisonMetrics
+            result={cost}
+            inline
+            enchantScroll={recipe.kind === 'enchant_scroll'}
+          />
+        </dl>
       </div>
-      <dl className="m-0 grid gap-1 [&_dd]:text-right [&_dt]:shrink-0">
-        <RecipeComparisonMetrics
-          result={cost}
-          inline
-          enchantScroll={recipe.kind === 'enchant_scroll'}
-        />
-      </dl>
-    </div>
+    </Tooltip.Popup>
   )
 }
