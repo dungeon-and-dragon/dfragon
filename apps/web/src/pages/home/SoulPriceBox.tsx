@@ -6,6 +6,7 @@ import { ListBox } from '#shared/ui/ListBox'
 import { type SoulPrice, useSoulPrices } from './api/useSoulPrices'
 
 const NAME = '소울 결정 가격'
+const REVELATIONS_PER_HELL_RUN = 49
 const SKELETON_COUNT = 6
 const LOADING_ROWS = Array.from({ length: SKELETON_COUNT }, () => null)
 const integer = new Intl.NumberFormat('ko-KR')
@@ -18,17 +19,20 @@ function goldOf(value: number | null): string {
   return integer.format(value)
 }
 
-function goldPerRevelation({ unitPrice, revelationCount }: SoulPrice): number | null {
+function goldForRevelations(
+  { unitPrice, revelationCount }: SoulPrice,
+  count: number
+): number | null {
   if (unitPrice === null) {
     return null
   }
 
-  return Math.round(unitPrice / revelationCount)
+  return Math.round((unitPrice * count) / revelationCount)
 }
 
 export function SoulPriceBox({ heading = 'h2' }: { heading?: 'h1' | 'h2' }): React.JSX.Element {
   return (
-    <div className="min-w-0 flex-[1_1_400px]">
+    <div className="min-w-0 flex-[1_1_400px] max-sm:-mx-4">
       <ListBox name={NAME} heading={heading}>
         <SoulPrices />
       </ListBox>
@@ -41,11 +45,7 @@ function SoulPrices(): React.JSX.Element {
 
   switch (result.status) {
     case 'loading':
-      return (
-        <div aria-busy="true">
-          <SoulPriceTable rows={LOADING_ROWS} />
-        </div>
-      )
+      return <SoulPriceTable />
     case 'error':
       return <StateMessage kind="error">{result.message}</StateMessage>
     case 'success':
@@ -53,9 +53,9 @@ function SoulPrices(): React.JSX.Element {
   }
 }
 
-function SoulPriceTable({ rows }: { rows: readonly (SoulPrice | null)[] }): React.JSX.Element {
-  const table = useDataTable({
-    data: rows,
+function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.Element {
+  const table = useDataTable<SoulPrice | null>({
+    data: rows ?? LOADING_ROWS,
     getRowId: (row, index) => {
       const id = row?.itemName
 
@@ -71,13 +71,22 @@ function SoulPriceTable({ rows }: { rows: readonly (SoulPrice | null)[] }): Reac
         header: <th scope="col" />,
         cell: (crystal) => (
           <td>
-            {crystal !== null ? (
-              <span title={crystal.itemName} className="inline-block align-middle">
-                <ItemIcon itemId={crystal.itemId} rarity={itemRarityOfGrade(crystal.itemRarity)} />
-              </span>
-            ) : (
-              <span className="skeleton inline-block size-game-icon align-middle" />
-            )}
+            <span className="flex items-center gap-2 whitespace-normal max-sm:gap-1">
+              {crystal !== null ? (
+                <>
+                  <ItemIcon
+                    itemId={crystal.itemId}
+                    rarity={itemRarityOfGrade(crystal.itemRarity)}
+                  />
+                  {crystal.itemName}
+                </>
+              ) : (
+                <>
+                  <span className="skeleton size-game-icon" />
+                  <span className="skeleton-text w-[80px]" />
+                </>
+              )}
+            </span>
           </td>
         )
       },
@@ -102,24 +111,45 @@ function SoulPriceTable({ rows }: { rows: readonly (SoulPrice | null)[] }): Reac
         id: 'revelation',
         header: (
           <th scope="col" className="table-num">
-            계시 환산
+            1개당 가격
           </th>
         ),
-        cell: (crystal) =>
-          crystal !== null ? (
-            <td className="table-num font-semibold">{goldOf(goldPerRevelation(crystal))}</td>
-          ) : (
-            <td className="table-num">
-              <span className="skeleton-text ml-auto w-[56px]" />
-            </td>
-          )
+        cell: (crystal) => (
+          <td className="table-num font-semibold">
+            {crystal !== null ? (
+              goldOf(goldForRevelations(crystal, 1))
+            ) : (
+              <span className="skeleton-text ml-auto w-[40px]" />
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'hellRun',
+        header: (
+          <th scope="col" className="table-num">
+            헬 1판당 가격
+          </th>
+        ),
+        cell: (crystal) => (
+          <td className="table-num">
+            {crystal !== null ? (
+              goldOf(goldForRevelations(crystal, REVELATIONS_PER_HELL_RUN))
+            ) : (
+              <span className="skeleton-text ml-auto w-[48px]" />
+            )}
+          </td>
+        )
       }
     ]
   })
 
   return (
     <div className="table-scroll">
-      <table className="table">
+      <table
+        aria-busy={rows === undefined}
+        className="table max-sm:text-xs max-sm:[&_:is(th,td):not(:first-child)]:pl-1 max-sm:[&_:is(th,td):not(:last-child)]:pr-1"
+      >
         <thead>{table.header}</thead>
         <tbody>
           {table.rows.map((row) => (
