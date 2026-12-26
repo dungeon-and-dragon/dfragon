@@ -97,7 +97,7 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
     })
   )
   await render()
-  await waitFor('매물 없음')
+  await waitFor('최저가 501')
   expect(requests).toEqual([['crystal', 'cube', 'flower', 'mixture', 'potion']])
   expect(container.querySelector('a')?.getAttribute('href')).toBe('/blog/professions-leveling')
   expect(container.textContent).not.toContain('달빛 가루')
@@ -111,7 +111,7 @@ it('현재 탭의 공개 제작법과 숨긴 중간재에 필요한 거래 가�
   await click('마법부여가')
   await waitFor('950')
   await click('연금술사')
-  await waitFor('매물 없음')
+  await waitFor('최저가 501')
   expect(requests.slice(1)).toEqual([['doll', 'thread'], ['dust']])
 })
 
@@ -198,7 +198,7 @@ it('제작법이 숨겨진 재료와 제작법이 없는 재료는 이름만 표
 
 it('검색, 카테고리와 순수익 정렬을 적용한다', async () => {
   await render()
-  await waitFor('매물 없음')
+  await waitFor('최저가 501')
   expect(container.querySelector('tbody tr')?.textContent).toContain('푸른 결정')
   await click('순수익순')
   expect(container.querySelector('tbody tr')?.textContent).toContain('달빛 물약')
@@ -213,7 +213,7 @@ it('검색, 카테고리와 순수익 정렬을 적용한다', async () => {
 
 it('한도 초과분, 보유 수량과 수동 단가를 반영하고 단가를 지우면 교환가로 돌아간다', async () => {
   await render()
-  await waitFor('매물 없음')
+  await waitFor('최저가 501')
   await click('푸른 결정 변환')
   await click('아벨로 교환')
   await fill('제작 횟수', '60')
@@ -273,14 +273,29 @@ it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 �
   await render()
   await waitFor('시세 조회 실패')
   await click('다시 조회')
-  await waitFor('매물 없음')
-  expect(container.textContent).toContain('501')
+  await waitFor('최저가 501')
   expect(container.textContent).not.toContain('시세 조회 실패')
+  expect(container.querySelector('button[aria-label="푸른 결정 변환"]')?.textContent).toContain(
+    '최저가 -'
+  )
+  await click('푸른 결정 변환')
+  const time = container.querySelector<HTMLTimeElement>('section time')
+  expect(time?.parentElement?.textContent).toBe('-2026-01-01 12:00')
+  expect(time?.dateTime).toBe('2026-01-01T03:00:00Z')
+})
+
+it('거래할 수 없는 완제품의 최저가에는 하이픈을 표시한다', async () => {
+  const items = { ...catalog.items, crystal: { ...catalog.items.crystal, tradeable: false } }
+  server.use(http.get(catalogUrl, () => HttpResponse.json({ ...catalog, items })))
+  await render()
+  await waitFor('최저가 501')
+  const row = container.querySelector('button[aria-label="푸른 결정 변환"]')?.closest('tr')
+  expect(row?.cells[3]?.textContent).toBe('-')
 })
 
 it('목표 수량에 전용 장비의 기대 생산량을 적용한다', async () => {
   await render()
-  await waitFor('매물 없음')
+  await waitFor('최저가 501')
   await click('푸른 결정 변환')
   await click('목표 수량')
   await fill('목표 수량', '21')
