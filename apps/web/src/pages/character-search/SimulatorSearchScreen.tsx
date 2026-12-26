@@ -1,6 +1,7 @@
 import type { CharacterSearchQuery } from '#entities/character'
 import { CharacterSearchBox } from '#widgets/global-bar'
 import { CharacterSearchResult } from './CharacterSearchResult'
+import { SearchPanel } from './SearchPanel'
 
 export function SimulatorSearchScreen({
   query
@@ -11,9 +12,9 @@ export function SimulatorSearchScreen({
 
   return (
     <div className="site-panels">
-      <div className="site-panel section flex min-w-0 justify-center px-4 pt-12 pb-12 md:p-3">
+      <SearchPanel emptyTitle={searched ? undefined : '시뮬레이션할 캐릭터 검색'}>
         <CharacterSearchBox size="large" characterPage="simulator" />
-      </div>
+      </SearchPanel>
       {searched && <CharacterSearchResult query={query} characterPage="simulator" />}
     </div>
   )

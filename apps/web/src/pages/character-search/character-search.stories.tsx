@@ -42,9 +42,11 @@ const searchHandler = http.get(`${API_BASE_URL}/characters`, () =>
   HttpResponse.json({ rows: searchedCharacters })
 )
 
+const frameHandlers = [todayGradeHandlers.grade(85), adventureHandlers.guest]
+
 export const 캐릭터검색: Story = {
   parameters: {
-    msw: [todayGradeHandlers.grade(85), adventureHandlers.guest],
+    msw: frameHandlers,
     publicWebTheme: true
   },
   render: () => (
@@ -55,13 +57,11 @@ export const 캐릭터검색: Story = {
 }
 
 export const 캐릭터검색결과: Story = {
-  parameters: { msw: [searchHandler] },
+  parameters: { msw: [...frameHandlers, searchHandler] },
   render: () => (
-    <StoryFrame>
-      <StoryScreen>
-        <CharacterSearchScreen query={{ characterName: '캐릭터', serverId: 'all' }} />
-      </StoryScreen>
-    </StoryFrame>
+    <StorySearchFrame path="/search">
+      <CharacterSearchScreen query={{ characterName: '캐릭터', serverId: 'all' }} />
+    </StorySearchFrame>
   )
 }
 
