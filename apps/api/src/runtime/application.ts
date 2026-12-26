@@ -198,6 +198,7 @@ export function createApiRuntimeOptions(
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
     professionPrices: {
+      showAllRecipesWhenEmpty: configuration.development,
       fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
       fetchLowestListing: fetchProfessionListing
     },

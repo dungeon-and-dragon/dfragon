@@ -22,12 +22,17 @@ interface TradeableItem {
   loading?: Promise<ProfessionPrice>
 }
 
+interface CachedCatalog {
+  items: Map<string, TradeableItem>
+  recipeKeys: readonly string[]
+}
+
 export class ProfessionsService {
   private readonly queue = new PQueue({ concurrency: PRICE_CONCURRENCY })
   private readonly now: () => number
-  private items?: Map<string, TradeableItem>
+  #catalog?: CachedCatalog
   private catalogExpiresAt = 0
-  private loadingCatalog?: Promise<Map<string, TradeableItem>>
+  #loadingCatalog?: Promise<CachedCatalog>
 
   constructor(
     private readonly readVisibility: ReadRecipeVisibility | undefined,
@@ -41,18 +46,28 @@ export class ProfessionsService {
       throw new ProfessionFailure('visibility')
     }
 
-    try {
-      const rows = await this.readVisibility()
-      const recipeKeys = rows.filter((row) => row.shown).map((row) => row.recipeKey)
+    let rows
 
-      return { recipeKeys }
+    try {
+      rows = await this.readVisibility()
     } catch (cause) {
       throw new ProfessionFailure('visibility', { cause })
     }
+
+    if (rows.length === 0 && this.prices.showAllRecipesWhenEmpty === true) {
+      const catalog = await this.#getCatalog()
+      const recipeKeys = [...catalog.recipeKeys]
+
+      return { recipeKeys }
+    }
+
+    const recipeKeys = rows.filter((row) => row.shown).map((row) => row.recipeKey)
+
+    return { recipeKeys }
   }
 
   async getPrices(itemKeys: readonly string[]) {
-    const items = await this.getTradeableItems()
+    const { items } = await this.#getCatalog()
     // 요청 전체를 검증한 뒤에만 경매장 조회를 시작한다.
     const requested = [...new Set(itemKeys)].map((key) => {
       const item = items.get(key)
@@ -72,16 +87,16 @@ export class ProfessionsService {
     return { prices }
   }
 
-  private async getTradeableItems() {
-    if (this.items && this.now() < this.catalogExpiresAt) {
-      return this.items
+  async #getCatalog() {
+    if (this.#catalog && this.now() < this.catalogExpiresAt) {
+      return this.#catalog
     }
 
-    this.loadingCatalog ??= this.loadCatalog().finally(() => {
-      this.loadingCatalog = undefined
+    this.#loadingCatalog ??= this.loadCatalog().finally(() => {
+      this.#loadingCatalog = undefined
     })
 
-    return this.loadingCatalog
+    return this.#loadingCatalog
   }
 
   private async loadCatalog() {
@@ -94,13 +109,13 @@ export class ProfessionsService {
         throw new Error('Invalid profession catalog')
       }
     } catch (cause) {
-      if (!this.items) {
+      if (!this.#catalog) {
         throw new ProfessionFailure('catalog', { cause })
       }
 
       this.catalogExpiresAt = this.now() + CATALOG_RETRY_MS
 
-      return this.items
+      return this.#catalog
     }
 
     const items = new Map<string, TradeableItem>()
@@ -111,17 +126,18 @@ export class ProfessionsService {
       }
 
       // 번들이 바뀌어도 같은 아이템의 캐시와 진행 중인 요청은 이어 쓴다.
-      const last = this.items?.get(key)
+      const last = this.#catalog?.items.get(key)
       const unchanged = last?.neopleItemId === neopleItemId && last.name === name
       const item = unchanged ? last : { name, neopleItemId }
 
       items.set(key, item)
     }
 
-    this.items = items
+    const recipeKeys = catalog.recipes.map((recipe) => recipe.recipeKey).sort()
+    this.#catalog = { items, recipeKeys }
     this.catalogExpiresAt = this.now() + CATALOG_TTL_MS
 
-    return items
+    return this.#catalog
   }
 
   private async getPrice(item: TradeableItem) {
