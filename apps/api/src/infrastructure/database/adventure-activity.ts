@@ -12,6 +12,7 @@ import {
   readCharactersTimelineItems,
   readContentFirstClears,
   readItemDictionary,
+  readPublicAdventureCharacterKeys,
   readSeasonBackfillStates,
   readSeasons,
   readTimelineSyncStates
@@ -26,6 +27,7 @@ import {
   type ActivityRecords as ParsedActivityRecords,
   type ActivitySeasonRange,
   type AdventureSeasonDays,
+  type PublicAdventureActivity,
   type SeasonActivity,
   emptySeasonActivity,
   findActivitySeason,
@@ -208,6 +210,30 @@ export async function readAdventureActivity(
   const activity = await readSeasonActivity(client, characters, season)
 
   return { characters, activity: { seasons, season, ...activity } }
+}
+
+export async function readPublicAdventureActivity(
+  client: DatabaseTransaction,
+  adventureId: bigint,
+  seasonId: number | undefined,
+  now: Date
+): Promise<PublicAdventureActivity | null | undefined> {
+  const characters = await readPublicAdventureCharacterKeys(client, adventureId)
+  if (characters === null) {
+    return null
+  }
+  const seasons = toActivitySeasons(await readSeasons(client), now)
+  const season = findActivitySeason(seasons, seasonId)
+  if (season === undefined && seasonId !== undefined) {
+    return undefined
+  }
+  const activity =
+    season !== undefined && characters.length > 0
+      ? await readSeasonActivity(client, characters, season)
+      : emptySeasonActivity()
+  const selectedSeason = season ?? null
+
+  return { seasons, season: selectedSeason, ...activity }
 }
 
 export async function readAdventureSeasonDays(

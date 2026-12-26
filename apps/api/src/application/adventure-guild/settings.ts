@@ -5,6 +5,7 @@ import type {
 } from '@dfragon/database'
 import { TimelineSyncRequestService } from '#application/character-timeline/index.js'
 import { AdventureAccessFailure } from '#domain/adventure-guild/index.js'
+import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import { AdventureGuildService, noSeasonBackfill } from './service.js'
 import type { AdventureSettingsRepository, OwnedAdventureScope } from './repository.js'
 
@@ -28,6 +29,15 @@ export class AdventureSettingsService {
 
   publicCharacters(adventureId: bigint) {
     return this.repository.publicCharacters(adventureId)
+  }
+
+  async publicActivity(adventureId: bigint, seasonId: number | undefined) {
+    const activity = await this.repository.publicActivity(adventureId, seasonId)
+    if (activity === undefined) {
+      throw new CharacterDetailFailure('query')
+    }
+
+    return activity
   }
 
   publicLinkForName(adventureName: string) {

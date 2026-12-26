@@ -14,6 +14,7 @@ import type {
   AdventureTimelinePage,
   AdventureTimelineQuery,
   AdventureWeeklyClears,
+  PublicAdventureActivity,
   StoredActivitySeason
 } from '#domain/adventure-guild/index.js'
 import type { TimelineSyncRequestRepository } from '#application/character-timeline/repository.js'
@@ -85,6 +86,10 @@ export interface AdventureSettingsRepository {
     adventureName: string
     characters: RankedStoredCharacter[]
   } | null>
+  publicActivity(
+    adventureId: bigint,
+    seasonId: number | undefined
+  ): Promise<PublicAdventureActivity | null | undefined>
   publicLinkForCharacter(identity: {
     serverId: string
     characterId: string

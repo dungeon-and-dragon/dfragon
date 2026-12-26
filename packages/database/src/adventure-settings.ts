@@ -1,5 +1,5 @@
 import { isRecord } from '@dfragon/lib/utils/shape-check'
-import { settledAdventureCharacter, visibleAdventureCharacter } from './adventure-guild.js'
+import { publicAdventureCharacter, settledAdventureCharacter } from './adventure-guild.js'
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import { type RankedStoredCharacter, readAdventureSetCharacters } from './ranking-stats.js'
@@ -79,8 +79,25 @@ export interface PublicAdventureLink {
 
 const publicLinkColumns = Prisma.sql`a.id AS "adventureId", a.name AS "adventureName", EXISTS (
   SELECT 1 FROM characters c
-  WHERE c.adventure_id = a.id AND ${settledAdventureCharacter} AND ${visibleAdventureCharacter}
+  WHERE c.adventure_id = a.id AND ${publicAdventureCharacter}
 ) AS "hasVisibleCharacters"`
+
+export async function readPublicAdventureCharacterKeys(
+  client: DatabaseTransaction,
+  adventureId: bigint
+): Promise<CharacterKey[] | null> {
+  const rows = await client.$queryRaw<({ serverId: null; characterId: null } | CharacterKey)[]>`
+    SELECT c.server_id AS "serverId", c.character_id AS "characterId"
+    FROM adventures a
+    LEFT JOIN characters c ON c.adventure_id = a.id AND ${publicAdventureCharacter}
+    WHERE a.id = ${adventureId}
+  `
+  if (rows.length === 0) {
+    return null
+  }
+
+  return rows.filter((row) => row.serverId !== null)
+}
 
 async function readPublicLink(
   client: DatabaseClient,

@@ -119,11 +119,13 @@ export const settledAdventureCharacter = Prisma.sql`NOT EXISTS (
   WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
 )`
 
-export const visibleAdventureCharacter = Prisma.sql`NOT EXISTS (
+const visibleAdventureCharacter = Prisma.sql`NOT EXISTS (
   SELECT 1 FROM adventure_hidden_characters hidden
   WHERE hidden.adventure_id = c.adventure_id
     AND hidden.server_id = c.server_id AND hidden.character_id = c.character_id
 )`
+
+export const publicAdventureCharacter = Prisma.sql`${settledAdventureCharacter} AND ${visibleAdventureCharacter}`
 
 export function readAdventureCharacters(
   client: DatabaseTransaction,

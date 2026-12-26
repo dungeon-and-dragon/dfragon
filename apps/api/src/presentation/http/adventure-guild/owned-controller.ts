@@ -9,8 +9,8 @@ import { authenticateAccount } from '#presentation/http/account-session.js'
 import { characterFailureResponse } from '#presentation/http/character-failures.js'
 import { readQuery } from '#presentation/http/request-query.js'
 import {
-  activityQuery,
   equipmentQuery,
+  parseActivityQuery,
   parseSeason,
   parseTimelineQuery,
   toAdventureEquipmentResponse,
@@ -140,11 +140,8 @@ export class OwnedAdventureController {
 
     routes.get('/:adventureId/activity', (c) =>
       this.readOwned(c, async ({ service, adventureId }) => {
-        const parsed = activityQuery.safeParse(readQuery(c))
-        if (!parsed.success) {
-          throw new CharacterDetailFailure('query')
-        }
-        const activity = await service.adventureActivity(adventureId, parsed.data.season)
+        const { season } = parseActivityQuery(readQuery(c))
+        const activity = await service.adventureActivity(adventureId, season)
 
         return c.json(activity)
       })
