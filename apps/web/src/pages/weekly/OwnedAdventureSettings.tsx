@@ -393,7 +393,7 @@ function TeamFlagSettings({
   function updateVisibility(visible: boolean): void {
     const targets = selection.map(({ serverId, characterId }) => ({ serverId, characterId }))
     if (selection.length > 0) {
-      actions.changeCharacters(adventureId, targets, visible)
+      actions.changeCharactersBatch([{ adventureId, targets }], visible)
     }
   }
 
@@ -407,7 +407,7 @@ function TeamFlagSettings({
 
   function changeRow(row: OwnedCharacter): void {
     const { serverId, characterId, visible } = row
-    actions.changeCharacters(adventureId, [{ serverId, characterId }], !visible)
+    actions.changeCharacter(adventureId, { serverId, characterId }, !visible)
   }
 
   const locked = actions.pending || selection.length === 0

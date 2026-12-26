@@ -7,7 +7,6 @@ export type RosterClearStatus = '' | 'all' | 'pending' | 'none' | 'unknown'
 
 export type RosterFilterState = Readonly<{
   search: string
-  job: string
   role: string
   minFame: number | null
   clearStatus: RosterClearStatus
@@ -15,7 +14,6 @@ export type RosterFilterState = Readonly<{
 
 export const EMPTY_ROSTER_FILTER: RosterFilterState = {
   search: '',
-  job: '',
   role: '',
   minFame: null,
   clearStatus: ''
@@ -52,10 +50,6 @@ export function matchesRosterSearch(characterName: string, query: string): boole
   }
 
   return characterName.toLowerCase().includes(trimmed)
-}
-
-export function matchesRosterJob(jobName: string | null, job: string): boolean {
-  return job === '' || jobName === job
 }
 
 export function matchesRosterRole(role: RosterRole | null, roleFilter: string): boolean {
@@ -104,13 +98,12 @@ export function matchesRosterClearStatus(
 }
 
 export function matchesRosterFilter(
-  row: Pick<AdventureRosterRow, 'characterName' | 'jobName' | 'role' | 'fame' | 'weeklyClears'>,
+  row: Pick<AdventureRosterRow, 'characterName' | 'role' | 'fame' | 'weeklyClears'>,
   columns: readonly RosterColumn[],
   filter: RosterFilterState
 ): boolean {
   return (
     matchesRosterSearch(row.characterName, filter.search) &&
-    matchesRosterJob(row.jobName, filter.job) &&
     matchesRosterRole(row.role, filter.role) &&
     matchesRosterMinFame(row.fame, filter.minFame) &&
     matchesRosterClearStatus(row, columns, filter.clearStatus)
@@ -119,10 +112,6 @@ export function matchesRosterFilter(
 
 export function toRosterColumnFilters(filter: RosterFilterState): TableColumnFilter[] {
   const filters: TableColumnFilter[] = []
-
-  if (filter.job !== '') {
-    filters.push({ id: 'job', value: filter.job })
-  }
 
   if (filter.role !== '') {
     filters.push({ id: 'role', value: filter.role })
@@ -145,27 +134,6 @@ export function countActiveRosterFilters(filter: RosterFilterState): number {
 
 export function hasActiveRosterFilters(filter: RosterFilterState): boolean {
   return filter.search.trim().length > 0 || countActiveRosterFilters(filter) > 0
-}
-
-export function rosterJobOptions(
-  rows: readonly Pick<AdventureRosterRow, 'jobName'>[],
-  selectedJob = ''
-): FilterOption[] {
-  const jobs = new Set<string>()
-
-  for (const row of rows) {
-    if (row.jobName !== null) {
-      jobs.add(row.jobName)
-    }
-  }
-
-  if (selectedJob !== '') {
-    jobs.add(selectedJob)
-  }
-
-  return [...jobs]
-    .toSorted((left, right) => left.localeCompare(right, 'ko-KR'))
-    .map((job) => ({ value: job, label: job }))
 }
 
 export function rosterRoleOptions(

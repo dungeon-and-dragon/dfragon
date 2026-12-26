@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpResponse, http } from 'msw'
 import { useState } from 'react'
-import { AccountSessionProvider } from '#entities/account'
+import { AccountSessionProvider, type OwnedAdventure } from '#entities/account'
 import type { ClearName } from '#entities/adventure-guild'
 import {
   type ManagementSelection,
@@ -15,7 +15,11 @@ import { SiteFrame } from './SiteFrame'
 
 const meta = {
   title: 'Screens/모험단 관리',
-  parameters: { layout: 'fullscreen', publicWebTheme: true }
+  parameters: { layout: 'fullscreen', publicWebTheme: true },
+  beforeEach() {
+    adventures = ADVENTURES
+    characterVisibility.clear()
+  }
 } satisfies Meta
 
 export default meta
@@ -40,6 +44,9 @@ const ADVENTURES = [
   }
 ] as const
 
+let adventures: readonly OwnedAdventure[] = ADVENTURES
+const characterVisibility = new Map<string, boolean>()
+
 const MANAGEMENT_CLEAR_NAMES = [
   { kind: 'raid', name: '디레지에 레이드' },
   { kind: 'raid', name: '무너진 성자 미카엘라' },
@@ -53,7 +60,8 @@ function sampleCharacters(adventureId: string) {
     ? storyAdventureWeekly.characters.slice(0, 5)
     : storyAdventureWeekly.characters.slice(5)
   const characters = selected.map((character, index) => {
-    const visible = index !== 1
+    const key = `${adventureId}/${character.serverId}/${character.characterId}`
+    const visible = characterVisibility.get(key) ?? index !== 1
 
     return { ...character, adventureName: adventure.adventureName, visible }
   })
@@ -108,10 +116,32 @@ const handlers = [
       account: { id: '1', username: 'profile1', displayName: '프로필1', avatarUrl: null }
     })
   ),
-  http.get('/api/account/adventures', () => HttpResponse.json({ adventures: ADVENTURES })),
+  http.get('/api/account/adventures', () => HttpResponse.json({ adventures })),
+  http.post('/api/account/adventures/:adventureId/settings', async ({ params, request }) => {
+    const { accountId: _, ...patch } = (await request.json()) as {
+      accountId: string
+    } & Partial<Pick<OwnedAdventure, 'defaultVisible' | 'alias' | 'color'>>
+    adventures = adventures.map((adventure) =>
+      adventure.adventureId === params.adventureId ? { ...adventure, ...patch } : adventure
+    )
+
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.get('/api/account/adventures/:adventureId/characters', ({ params }) =>
     HttpResponse.json(managedCharacters(String(params.adventureId)))
   ),
+  http.post('/api/account/adventures/:adventureId/characters', async ({ params, request }) => {
+    const { targets, visible } = (await request.json()) as {
+      targets: { serverId: string; characterId: string }[]
+      visible: boolean
+    }
+
+    for (const { serverId, characterId } of targets) {
+      characterVisibility.set(`${params.adventureId}/${serverId}/${characterId}`, visible)
+    }
+
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.post(
     '/api/account/adventures/:adventureId/characters/order',
     async ({ params, request }) => {

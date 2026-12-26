@@ -2,15 +2,11 @@ import {
   Button,
   Checkbox,
   CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
   DataTable,
   IconButton,
   Pagination,
   PinIcon,
   Select,
-  StatusChip,
-  type DataTableRow,
   type TableColumnState,
   type TablePaginationState,
   type TableSort,
@@ -27,7 +23,6 @@ import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
   matchesRosterClearStatus,
-  matchesRosterJob,
   matchesRosterMinFame,
   matchesRosterRole,
   matchesRosterSearch,
@@ -65,18 +60,6 @@ const ROSTER_PAGE_SIZE_ITEMS = [8, 16, 24].map((size) => ({
   value: String(size),
   label: `${size}개씩`
 }))
-
-function clearStatusLabel(available: boolean, cleared: boolean): string {
-  if (!available) {
-    return '조회되지 않음'
-  }
-
-  if (cleared) {
-    return '완료'
-  }
-
-  return '미완료'
-}
 
 function offscreenSelectionNotice(
   hiddenCount: number,
@@ -119,6 +102,7 @@ export function AdventureRosterTable({
   showAdventure = false,
   disabled = false,
   portrait,
+  heading: Heading = 'h3',
   filter,
   sorting,
   onSortingChange,
@@ -134,9 +118,10 @@ export function AdventureRosterTable({
   columns: readonly RosterColumn[]
   columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   onToggleVisibility: (character: AdventureRosterRow) => void
-  onChangeVisibility?: (characters: readonly AdventureRosterRow[], visible: boolean) => void
+  onChangeVisibility: (characters: readonly AdventureRosterRow[], visible: boolean) => void
   showAdventure?: boolean
   disabled?: boolean
+  heading?: 'h2' | 'h3'
   portrait?: (row: AdventureRosterRow) => ReactNode
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
@@ -196,10 +181,9 @@ export function AdventureRosterTable({
     return `${row.adventureId}/${characterKey(row)}`
   }
 
-  const hasSelection = onChangeVisibility !== undefined
-  const defaultPinnedLeft = hasSelection ? ['select', 'character'] : ['character']
+  const defaultPinnedLeft = ['select', 'character']
   const pinnedLeft = pinned ? defaultPinnedLeft : []
-  const compactSelectWidth = hasSelection ? 40 : 0
+  const compactSelectWidth = 40
   const compactCharacterWidth = 168
   const compactClearWidth = 60
   const compactVisibilityWidth = 52
@@ -212,8 +196,7 @@ export function AdventureRosterTable({
     data: rows,
     getRowId,
     multiSort: true,
-    enableRowSelection: hasSelection,
-    enableExpanding: true,
+    enableRowSelection: true,
     defaultSorting: [],
     sorting,
     onSortingChange: onSortingChange !== undefined ? handleSortChanged : undefined,
@@ -222,11 +205,11 @@ export function AdventureRosterTable({
     globalFilter: activeFilter.search,
     globalFilterFn: (row, query) => matchesRosterSearch(row.characterName, query),
     columnFilters: toRosterColumnFilters(activeFilter),
-    columnVisibility: { job: false, role: false, clears: false },
+    columnVisibility: { role: false, clears: false },
     defaultColumnPinning: { left: defaultPinnedLeft },
     columnPinning: pinned !== undefined ? { left: pinnedLeft } : undefined,
     columns: [
-      hasSelection && {
+      {
         id: 'select',
         enableSorting: false,
         enableHiding: false,
@@ -275,50 +258,31 @@ export function AdventureRosterTable({
 
           return <CharacterPinHeader column={column} onTogglePin={handleTogglePin} />
         },
-        cell: (row, _index, column, rowState) => {
+        cell: (row, _index, column) => {
           const pinStyle =
             column.pinned === 'left' ? { left: 'var(--roster-select-width)' } : undefined
-
-          function handleToggleExpand(): void {
-            rowState.toggleExpanded()
-          }
 
           return (
             <td
               className="py-0 pl-1 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1"
               style={pinStyle}
             >
-              <div className="flex min-w-0 items-center gap-1">
-                <IconButton
-                  size="sm"
-                  type="button"
-                  aria-label={`${row.characterName} 클리어 상세`}
-                  aria-expanded={rowState.expanded}
-                  icon={rowState.expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
-                  onClick={handleToggleExpand}
-                />
-                <div className="min-w-0 flex-1">
-                  <CharacterCell
-                    character={row}
-                    hideServer
-                    linkName={portrait === undefined}
-                    stackOnCompact
-                    narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
-                    portrait={portrait?.(row)}
-                    narrowStats={
-                      <>
-                        <NarrowStats fame={row.fame} score={row.score} />
-                        {showAdventure && (
-                          <AdventureRosterLabel
-                            name={row.adventureName}
-                            color={row.adventureColor}
-                          />
-                        )}
-                      </>
-                    }
-                  />
-                </div>
-              </div>
+              <CharacterCell
+                character={row}
+                hideServer
+                linkName={portrait === undefined}
+                stackOnCompact
+                narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
+                portrait={portrait?.(row)}
+                narrowStats={
+                  <>
+                    <NarrowStats fame={row.fame} score={row.score} />
+                    {showAdventure && (
+                      <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
+                    )}
+                  </>
+                }
+              />
             </td>
           )
         }
@@ -428,16 +392,6 @@ export function AdventureRosterTable({
         }
       },
       {
-        id: 'job',
-        enablePinning: false,
-        enableSorting: false,
-        filterFn: (row, value) => {
-          const job = String(value ?? '')
-
-          return matchesRosterJob(row.jobName, job)
-        }
-      },
-      {
         id: 'role',
         enablePinning: false,
         enableSorting: false,
@@ -501,49 +455,16 @@ export function AdventureRosterTable({
 
   function handleBulkPublish(): void {
     const targets = table.selectedRows.map((row) => row.original)
-    onChangeVisibility?.(targets, true)
+    onChangeVisibility(targets, true)
   }
 
   function handleBulkHide(): void {
     const targets = table.selectedRows.map((row) => row.original)
-    onChangeVisibility?.(targets, false)
+    onChangeVisibility(targets, false)
   }
 
   function handleClearSelection(): void {
     table.clearRowSelection()
-  }
-
-  function renderClearDetails(row: DataTableRow<AdventureRosterRow>): ReactNode {
-    const rowColumns = columnsByAdventure?.get(row.original.adventureId) ?? columns
-
-    return (
-      <div className="sticky left-0 w-[min(100cqi,100%)] whitespace-normal bg-surface px-4 py-2 md:px-3">
-        {rowColumns.length === 0 ? (
-          <span className="text-xs text-fg-muted">주간 현황이 조회되지 않았습니다.</span>
-        ) : (
-          <dl
-            aria-label={`${row.original.characterName} 클리어 상세`}
-            className="m-0 flex flex-wrap gap-x-6 gap-y-2 text-xs"
-          >
-            {rowColumns.map(({ clear }) => {
-              const available = row.original.weeklyClears !== null
-              const cleared = hasClear(row.original, clear)
-              const label = clearStatusLabel(available, cleared)
-              const tone = available && cleared ? 'success' : 'neutral'
-
-              return (
-                <div key={clearKey(clear)} className="flex items-center gap-2">
-                  <dt className="text-fg-muted">{clear.name}</dt>
-                  <dd className="m-0">
-                    <StatusChip tone={tone}>{label}</StatusChip>
-                  </dd>
-                </div>
-              )
-            })}
-          </dl>
-        )}
-      </div>
-    )
   }
 
   const visibleSelectedCount = table.selectedRows.length
@@ -555,13 +476,49 @@ export function AdventureRosterTable({
     otherPageSelectedCount,
     hasVisibleSelection
   )
-  const showSelectionBar =
-    onChangeVisibility !== undefined && (hasVisibleSelection || selectionNotice !== null)
+  const hasSelection = hasVisibleSelection || selectionNotice !== null
   const showPagination =
     table.pageCount > 1 || table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
 
   return (
     <>
+      <div className="section-title @container/roster">
+        <Heading className={hasSelection ? '@max-[580px]/roster:sr-only' : undefined}>
+          주간 현황
+        </Heading>
+        {hasSelection && (
+          <div className="section-title-actions min-w-0 text-xs @max-[580px]/roster:w-full @max-[580px]/roster:gap-1">
+            <div className="num mr-auto flex flex-wrap items-center gap-x-2">
+              {hasVisibleSelection && <span>{visibleSelectedCount}명 선택</span>}
+              {selectionNotice !== null && (
+                <span className="font-normal text-fg-subtle">
+                  <span className={hasVisibleSelection ? '@max-[580px]/roster:sr-only' : undefined}>
+                    {selectionNotice}
+                  </span>
+                  {hasVisibleSelection && (
+                    <span aria-hidden="true" className="@min-[580px]/roster:hidden">
+                      {hiddenSelectedCount + otherPageSelectedCount}명 제외
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
+            {hasVisibleSelection && (
+              <>
+                <Button size="sm" disabled={disabled} onClick={handleBulkPublish}>
+                  선택 공개
+                </Button>
+                <Button size="sm" disabled={disabled} onClick={handleBulkHide}>
+                  선택 숨김
+                </Button>
+              </>
+            )}
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={handleClearSelection}>
+              선택 해제
+            </Button>
+          </div>
+        )}
+      </div>
       {showToolbar && (
         <RosterFilterBar
           rows={rows}
@@ -587,37 +544,6 @@ export function AdventureRosterTable({
           </Button>
         </div>
       )}
-      {showSelectionBar && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 md:px-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {hasVisibleSelection ? (
-              <>
-                <span className="num text-xs font-semibold">{visibleSelectedCount}명 선택</span>
-                {selectionNotice !== null && (
-                  <span className="text-xs text-fg-subtle">{selectionNotice}</span>
-                )}
-              </>
-            ) : (
-              <span className="num text-xs text-fg-subtle">{selectionNotice}</span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {hasVisibleSelection && (
-              <>
-                <Button size="sm" disabled={disabled} onClick={handleBulkPublish}>
-                  선택 공개
-                </Button>
-                <Button size="sm" disabled={disabled} onClick={handleBulkHide}>
-                  선택 숨김
-                </Button>
-              </>
-            )}
-            <Button size="sm" variant="ghost" disabled={disabled} onClick={handleClearSelection}>
-              선택 해제
-            </Button>
-          </div>
-        </div>
-      )}
       <div
         className="table-scroll @container/adventure @max-[980px]/adventure:[&>table]:min-w-(--roster-min-width)"
         style={tableStyle}
@@ -625,7 +551,6 @@ export function AdventureRosterTable({
         <DataTable
           table={table}
           fixed
-          renderDetail={renderClearDetails}
           empty={
             <div className="sticky left-0 w-[min(100cqi,100%)] whitespace-normal">
               <StateMessage kind="empty">조건에 맞는 캐릭터가 없습니다.</StateMessage>
