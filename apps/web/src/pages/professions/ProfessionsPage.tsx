@@ -169,7 +169,7 @@ function Calculator({
 
     if (section?.contains(document.activeElement)) {
       const buttons = section.querySelectorAll<HTMLButtonElement>(
-        'th[scope="row"] button[aria-pressed]'
+        'tr[aria-selected] > td:last-child button[aria-pressed]'
       )
       const position = favoriteRows.findIndex(({ recipe }) => recipe.recipeKey === key)
       const next = buttons[position + 1] ?? buttons[position - 1] ?? searchInput.current
