@@ -28,7 +28,7 @@ import {
 import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
-import { SiteAccount } from './SiteAccount'
+import { SiteAccount, SiteAccountBar } from './SiteAccount'
 import { SitePathTrail } from './SitePathTrail'
 import { TodayGrade } from './TodayGrade'
 
@@ -417,6 +417,13 @@ export function SiteNavigation({
 
   return (
     <>
+      <SiteAccountBar>
+        <div className="site-brand-group">
+          <Brand />
+          <TodayGrade grade={grade} />
+        </div>
+      </SiteAccountBar>
+
       <header className="site-mobile-header">
         <div className="site-brand-group">
           <IconButton
@@ -442,10 +449,6 @@ export function SiteNavigation({
 
       <aside className="site-sidebar">
         <div className="site-sidebar-inner">
-          <header className="site-sidebar-header">
-            <Brand />
-            <TodayGrade grade={grade} />
-          </header>
           <Navigation blogPosts={blogPosts} pathname={pathname} current={current} />
         </div>
       </aside>
