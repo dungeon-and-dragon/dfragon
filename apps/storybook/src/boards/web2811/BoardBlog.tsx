@@ -1,4 +1,4 @@
-import { ChevronDownIcon, DataTable, useDataTable } from '@dfragon/ui'
+import { ChevronDownIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import { type ReactNode, useState } from 'react'
 import { BoardTime } from './BoardTime'
 
@@ -33,9 +33,9 @@ function PartyLookupSteps(): React.JSX.Element {
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <DataTable table={table} />
-    </div>
+    </TableScroll>
   )
 }
 

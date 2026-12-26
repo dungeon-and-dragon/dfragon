@@ -1,4 +1,3 @@
-import { useCallback, useState } from 'react'
 import {
   DEFAULT_CHARACTER_MAX_WIDTH,
   defaultColumnWidths,
@@ -61,27 +60,6 @@ function columnSize(id: string, compact: boolean, characterMax: number) {
       return { size, minSize: 48, maxSize: 160 }
     }
   }
-}
-
-export function useRosterWidth() {
-  const [width, setWidth] = useState(0)
-  const observe = useCallback((element: HTMLDivElement | null) => {
-    if (!element) {
-      return
-    }
-
-    function measure(): void {
-      setWidth(element?.clientWidth ?? 0)
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-
-    return () => observer.disconnect()
-  }, [])
-
-  return [observe, width] as const
 }
 
 export function useRosterLayout(

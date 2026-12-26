@@ -4,9 +4,11 @@ import {
   IconButton,
   PinIcon,
   type TableColumnState,
+  TableScroll,
   useDataTable
 } from '@dfragon/ui'
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useTableScroll } from '#shared/ui/useTableScroll'
 import { SortableHeading } from '#shared/ui/SortableHeading'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import type { OathCatalog } from '#entities/catalog'
@@ -67,32 +69,9 @@ export function WeeklyClearTable({
   catalog: OathCatalog | null
   trailing?: ReactNode
 }): React.JSX.Element {
-  const [scrollable, setScrollable] = useState(true)
-  const frameRef = useRef<HTMLDivElement>(null)
-  const tableRef = useRef<HTMLTableElement>(null)
+  const { onMeasure, scrollable } = useTableScroll(true)
   const stickyHead = scrollable ? undefined : WIDE_STICKY_HEAD
   const stickyCell = scrollable ? '' : WIDE_STICKY_HEAD_CELL
-
-  // 스크롤 틀 안에서 헤더까지 고정하면 표가 막 나타날 때 첫 행을 덮는다.
-  useLayoutEffect(() => {
-    const frame = frameRef.current
-    const table = tableRef.current
-
-    if (frame === null || table === null) {
-      return
-    }
-
-    const measure = (): void => {
-      setScrollable(table.offsetWidth > frame.clientWidth)
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(frame)
-    observer.observe(table)
-
-    return () => observer.disconnect()
-  }, [])
 
   function toggleCharacterPin(pinned: boolean): void {
     if (pinned) {
@@ -244,14 +223,16 @@ export function WeeklyClearTable({
           </Button>
         </div>
       )}
-      <div
-        ref={frameRef}
-        className={`@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:76px] ${scrollable ? 'table-scroll' : ''}`}
+      <TableScroll
+        enabled={scrollable}
+        onMeasure={onMeasure}
+        render={
+          <div className="@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:76px]" />
+        }
       >
         <table
           className="table table-fixed sm:@max-[1000px]/weekly-clear:[--weekly-rank-width:40px]"
           data-pinned={pinnedAttr}
-          ref={tableRef}
         >
           {table.colgroup}
           <thead className={stickyHead}>{table.header}</thead>
@@ -262,7 +243,7 @@ export function WeeklyClearTable({
             {trailing}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </>
   )
 }

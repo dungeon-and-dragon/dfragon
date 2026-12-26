@@ -1,4 +1,4 @@
-import { useDataTable } from '@dfragon/ui'
+import { TableScroll, useDataTable } from '@dfragon/ui'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
   EnchantLines,
@@ -113,7 +113,7 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
   }
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className="table table-wrap table-fixed min-w-[920px] max-sm:table-auto max-sm:min-w-0">
         <thead>{table.header}</thead>
         <tbody>
@@ -122,7 +122,7 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

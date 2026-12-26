@@ -1,4 +1,4 @@
-import { type TableColumn, Tooltip, useDataTable, WarningIcon } from '@dfragon/ui'
+import { type TableColumn, Tooltip, TableScroll, useDataTable, WarningIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { CHARACTER_PAGE_PATHS, ServerBadge } from '#entities/character'
 import {
@@ -175,7 +175,7 @@ export function NightmareRankingTable({
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className={`table table-fixed ${TABLE_MIN_WIDTH}`}>
         {table.colgroup}
         <thead>{table.header}</thead>
@@ -187,6 +187,6 @@ export function NightmareRankingTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }

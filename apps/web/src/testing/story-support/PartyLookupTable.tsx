@@ -1,4 +1,4 @@
-import { useDataTable } from '@dfragon/ui'
+import { TableScroll, useDataTable } from '@dfragon/ui'
 
 const PARTY_LOOKUP_ROWS = [
   { name: '캐릭터1', result: '단일 일치', candidates: '카인' },
@@ -29,7 +29,7 @@ export function PartyLookupTable(): React.JSX.Element {
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className="table" style={{ minWidth: 460 }}>
         <caption>파티원 이름 인식과 조회</caption>
         <thead>{table.header}</thead>
@@ -39,6 +39,6 @@ export function PartyLookupTable(): React.JSX.Element {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }

@@ -1,4 +1,4 @@
-import { DataTable, useDataTable } from '@dfragon/ui'
+import { DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import {
   ARTIFACT_PART,
   type HistoryChangeItem,
@@ -227,9 +227,9 @@ export function NameChanges({
   return (
     <section aria-label="이름 변경">
       <Heading title="이름 변경" count={changes.length} />
-      <div className="table-scroll">
+      <TableScroll>
         <DataTable table={table} wrap />
-      </div>
+      </TableScroll>
     </section>
   )
 }

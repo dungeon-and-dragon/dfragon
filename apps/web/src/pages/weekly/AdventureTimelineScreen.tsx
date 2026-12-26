@@ -1,5 +1,5 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { Button, type TableColumn, useDataTable } from '@dfragon/ui'
+import { Button, type TableColumn, TableScroll, useDataTable } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import {
   ADVENTURE_TIMELINE_KINDS,
@@ -220,7 +220,7 @@ function TimelineTable({ pages }: { pages: AdventureTimelinePages }): React.JSX.
 
   return (
     <>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="table table-fixed max-md:min-w-[720px]">
           {table.colgroup}
           <thead>{table.header}</thead>
@@ -230,7 +230,7 @@ function TimelineTable({ pages }: { pages: AdventureTimelinePages }): React.JSX.
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <TimelineMore pages={pages} />
     </>
   )

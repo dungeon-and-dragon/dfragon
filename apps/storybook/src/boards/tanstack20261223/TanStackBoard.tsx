@@ -9,6 +9,7 @@ import {
   PinIcon,
   RefreshIcon,
   StatusChip,
+  TableScroll,
   TextField,
   TextFieldInput
 } from '@dfragon/ui'
@@ -31,7 +32,6 @@ import {
 } from '@tanstack/react-table'
 import {
   type ChangeEvent,
-  type CSSProperties,
   type DragEvent,
   Fragment,
   type KeyboardEvent,
@@ -229,12 +229,18 @@ function createColumns(sorting: SortingState): ColumnDef<BoardCharacter>[] {
   ]
 }
 
-function cellStyle(column: Column<BoardCharacter>): CSSProperties {
-  if (column.getIsPinned() === 'left') {
-    return { left: column.getStart('left') }
+function pinnedCellProps(column: Column<BoardCharacter>) {
+  if (column.getIsPinned() !== 'left') {
+    return {}
   }
 
-  return {}
+  const edge = column.getIsLastColumn('left') || undefined
+
+  return {
+    'data-pinned': 'left',
+    'data-pinned-edge': edge,
+    style: { left: column.getStart('left') }
+  }
 }
 
 function HeaderCell({
@@ -294,8 +300,7 @@ function HeaderCell({
     <th
       scope="col"
       className={NUMBER_COLUMNS.includes(column.id) ? 'table-num' : undefined}
-      style={cellStyle(column)}
-      data-pinned={pinned || undefined}
+      {...pinnedCellProps(column)}
       data-column={column.id}
       data-resizing={column.getIsResizing() || undefined}
       aria-sort={priority === 0 ? ariaDirection : undefined}
@@ -411,8 +416,7 @@ function CharacterRows({
                 key={cell.id}
                 className={NUMBER_COLUMNS.includes(column.id) ? 'table-num' : undefined}
                 data-column={column.id}
-                data-pinned={column.getIsPinned() === 'left' || undefined}
-                style={cellStyle(column)}
+                {...pinnedCellProps(column)}
               >
                 {grouped ? (
                   <GroupValue row={row} column={column} />
@@ -618,9 +622,10 @@ function AdventureCharacterTable({
             </Button>
           </div>
         )}
-        <div className="table-scroll tanstack-scroll" ref={scroll}>
+        <TableScroll render={<div className="tanstack-scroll" ref={scroll} />}>
           <table
             className="table table-fixed tanstack-table"
+            data-pinned="true"
             aria-labelledby="tanstack-title"
             style={{ minWidth: columns.reduce((width, column) => width + column.getSize(), 0) }}
           >
@@ -647,7 +652,7 @@ function AdventureCharacterTable({
               <CharacterRows table={table} columns={columns} />
             </tbody>
           </table>
-        </div>
+        </TableScroll>
         <TablePagination table={table} />
       </section>
     </main>

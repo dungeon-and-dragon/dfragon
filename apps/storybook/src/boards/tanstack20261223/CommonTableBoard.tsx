@@ -10,6 +10,7 @@ import {
   RefreshIcon,
   StatusChip,
   type TableColumnState,
+  TableScroll,
   useDataTable
 } from '@dfragon/ui'
 import { useRef } from 'react'
@@ -276,9 +277,9 @@ export function CommonTableBoard() {
             </Button>
           </div>
         </div>
-        <div className="table-scroll tanstack-scroll tanstack-common" ref={scroll}>
+        <TableScroll render={<div className="tanstack-scroll tanstack-common" ref={scroll} />}>
           <DataTable table={table} fixed aria-labelledby="common-table-title" />
-        </div>
+        </TableScroll>
       </section>
     </main>
   )

@@ -1,4 +1,4 @@
-import { DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
+import { DataTable, type TableColumn, TableScroll, useDataTable } from '@dfragon/ui'
 import type { PublicAdventure } from '#entities/adventure-guild'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
@@ -64,9 +64,9 @@ export function PublicAdventurePanel({
         <h1 className="screen-title">{adventure.adventureName}</h1>
       </div>
       {table.rows.length > 0 ? (
-        <div className="table-scroll @container/adventure">
+        <TableScroll render={<div className="@container/adventure" />}>
           <DataTable table={table} fixed />
-        </div>
+        </TableScroll>
       ) : (
         <StateMessage kind="empty">공개 캐릭터가 없습니다.</StateMessage>
       )}

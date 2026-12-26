@@ -5,10 +5,12 @@ import {
   type TableColumnPinning,
   type TableColumnState,
   Tooltip,
+  TableScroll,
   useDataTable
 } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import { type DragEvent, type ReactElement, useLayoutEffect, useRef, useState } from 'react'
+import type { DragEvent, ReactElement } from 'react'
+import { useTableScroll } from '#shared/ui/useTableScroll'
 import {
   type CrystalCell,
   EQUIPMENT_SLOTS,
@@ -394,32 +396,11 @@ function EquipmentTable({
   layout: EquipmentColumnLayout
   onLayoutChange?: (layout: EquipmentColumnLayout) => void
 }): React.JSX.Element {
-  const frameRef = useRef<HTMLDivElement>(null)
-  const tableRef = useRef<HTMLTableElement>(null)
-  const [scrollable, setScrollable] = useState(false)
+  const { onMeasure, scrollable } = useTableScroll()
   const loading = onLayoutChange === undefined
   const sticky = !loading && !scrollable
   const headingClass = sticky ? STICKY_HEAD_CELL : ''
   const table = useEquipmentTable(rows, activeLayout, headingClass, onLayoutChange)
-
-  useLayoutEffect(() => {
-    const frame = frameRef.current
-    const element = tableRef.current
-    if (frame === null || element === null) {
-      return
-    }
-
-    const measure = (): void => {
-      setScrollable(element.offsetWidth > frame.clientWidth)
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(frame)
-    observer.observe(element)
-
-    return () => observer.disconnect()
-  }, [table.totalWidth, table.visibleColumns.length])
 
   const hasResized = Object.keys(activeLayout.columnSizing).some(
     (id) => activeLayout.columnVisibility[id] !== false
@@ -436,22 +417,19 @@ function EquipmentTable({
     width: `clamp(${minWidth}px, 100%, ${maxWidth}px)`,
     minWidth: hasResized ? table.totalWidth : undefined
   }
-  const wrapperClass =
-    [!loading && 'max-sm:hidden', scrollable && 'table-scroll'].filter(Boolean).join(' ') ||
-    undefined
+  const wrapperClass = loading ? undefined : 'max-sm:hidden'
   const busy = loading ? 'true' : undefined
   const stickyHead = sticky
     ? 'bg-canvas md:sticky md:top-(--sticky-head-top,0px) md:z-[3]'
     : undefined
 
   return (
-    <div ref={frameRef} className={wrapperClass} aria-busy={busy}>
-      <table
-        ref={tableRef}
-        className="table table-fixed"
-        data-pinned={pinnedAttr}
-        style={tableStyle}
-      >
+    <TableScroll
+      enabled={scrollable}
+      onMeasure={onMeasure}
+      render={<div className={wrapperClass} aria-busy={busy} />}
+    >
+      <table className="table table-fixed" data-pinned={pinnedAttr} style={tableStyle}>
         {table.colgroup}
         <thead className={stickyHead}>{table.header}</thead>
         <tbody>
@@ -462,7 +440,7 @@ function EquipmentTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

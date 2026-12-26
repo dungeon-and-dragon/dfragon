@@ -61,6 +61,8 @@ export type {
 } from './item-detail-card'
 export { Pagination } from './pagination'
 export type { PaginationProps } from './pagination'
+export { TableScroll } from './table-scroll'
+export type { TableScrollProps } from './table-scroll'
 export { DataTable } from './data-table'
 export type { DataTableProps } from './data-table'
 export { useDataTable } from './use-data-table'

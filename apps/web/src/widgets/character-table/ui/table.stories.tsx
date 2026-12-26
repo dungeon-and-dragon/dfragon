@@ -1,4 +1,4 @@
-import { DataTable, useDataTable } from '@dfragon/ui'
+import { DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
@@ -300,7 +300,7 @@ function ItemTable({ wrap, selected }: { wrap: boolean; selected?: number }): Re
   })
 
   return (
-    <div className="table-scroll">
+    <TableScroll>
       <table className={`table min-w-[800px]${wrap ? ' table-wrap' : ''}`}>
         <thead>{table.header}</thead>
         <tbody>
@@ -311,7 +311,7 @@ function ItemTable({ wrap, selected }: { wrap: boolean; selected?: number }): Re
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 
