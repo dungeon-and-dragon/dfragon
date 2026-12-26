@@ -23,6 +23,7 @@ function Amount({
   label,
   name = label,
   value,
+  suggestedPrice,
   change,
   min = 0,
   placeholder = min ? '1' : '—'
@@ -30,18 +31,57 @@ function Amount({
   label: string
   name?: string
   value?: number
+  suggestedPrice?: number | null
   change: (value?: number) => void
   min?: number
   placeholder?: string
 }) {
+  const [cleared, setCleared] = useState(false)
+  const amount = value ?? (cleared ? null : suggestedPrice)
+
   function changeAmount(event: ChangeEvent<HTMLInputElement>) {
-    const text = event.target.value
+    const input = event.currentTarget
+    const raw = input.value
+    const text = raw.replaceAll(',', '')
+    const number = Number(text)
 
     if (!text) {
+      setCleared(true)
       change()
-    } else if (DIGITS.test(text) && Number.isSafeInteger(Number(text)) && Number(text) >= min) {
-      change(Number(text))
+
+      return
     }
+
+    if (!DIGITS.test(text) || !Number.isSafeInteger(number) || number < min) {
+      return
+    }
+
+    const formatted = quantityText.format(number)
+
+    if (formatted !== raw) {
+      const position = input.selectionStart ?? raw.length
+      const digitsAfter = raw.slice(position).replaceAll(',', '').length
+      const separatorsAfter = Math.floor(digitsAfter / 3)
+      const positionBeforeComma = Math.max(0, formatted.length - digitsAfter - separatorsAfter)
+      const deleteForward =
+        event.nativeEvent instanceof InputEvent &&
+        event.nativeEvent.inputType === 'deleteContentForward'
+      const skipComma = deleteForward && formatted[positionBeforeComma] === ','
+      const caret = skipComma ? positionBeforeComma + 1 : positionBeforeComma
+
+      input.value = formatted
+      input.setSelectionRange(caret, caret)
+
+      if (number === amount) {
+        return
+      }
+    }
+
+    change(number)
+  }
+
+  function finishEditing() {
+    setCleared(false)
   }
 
   return (
@@ -52,8 +92,9 @@ function Amount({
         inputMode="numeric"
         aria-label={name}
         placeholder={placeholder}
-        value={value ?? ''}
+        value={amount != null ? quantityText.format(amount) : ''}
         onChange={changeAmount}
+        onBlur={finishEditing}
       />
     </label>
   )
@@ -89,19 +130,24 @@ function withValue(values: Record<string, number> | undefined, key: string, valu
 function UnitPrice({
   item,
   label,
+  method,
   children,
   options,
   failed,
   update
-}: Adjustments & { item: ProfessionCatalogItem; label: ReactNode; children?: ReactNode }) {
+}: Adjustments & {
+  item: ProfessionCatalogItem
+  label: ReactNode
+  method?: ReactNode
+  children?: ReactNode
+}) {
   const { manualPricesByItemKey, prices } = options
   const price = prices[item.key]
   const auctionPrice = price?.status === 'ok' ? price.unitPrice : null
   const suggestedPrice = auctionPrice ?? item.npcGoldPrice
   const manualPrice = manualPricesByItemKey?.[item.key]
-  const marketPriceInPlaceholder = price?.status === 'ok' && manualPrice === undefined
-  const showMarketPrice =
-    (item.tradeable || item.npcGoldPrice === null) && !marketPriceInPlaceholder
+  const marketPriceInField = price?.status === 'ok' && manualPrice === undefined
+  const showMarketPrice = (item.tradeable || item.npcGoldPrice === null) && !marketPriceInField
 
   function changePrice(value?: number) {
     const next = withValue(manualPricesByItemKey, item.key, value)
@@ -109,22 +155,28 @@ function UnitPrice({
   }
 
   return (
-    <div className="grid grid-cols-2 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7rem_6.75rem_9rem] @min-[800px]:grid-cols-[minmax(0,1fr)_9.5rem_11rem_11.5rem] @min-[800px]:gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {label}
-        {item.npcGoldPrice !== null && (
-          <span className="text-xs tabular-nums text-fg-muted">NPC {gold(item.npcGoldPrice)}</span>
-        )}
-        {showMarketPrice && (
-          <span className="text-xs text-fg-muted">
-            <MarketPrice item={item} price={price} failed={failed} />
-          </span>
-        )}
+    <div className="grid grid-cols-2 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem_8rem_7rem] @min-[800px]:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_11rem_11.5rem] @min-[800px]:gap-3">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-2 @min-[624px]:col-span-2 @min-[624px]:grid-cols-subgrid">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {label}
+          {item.npcGoldPrice !== null && (
+            <span className="text-xs tabular-nums text-fg-muted">
+              NPC {gold(item.npcGoldPrice)}
+            </span>
+          )}
+          {showMarketPrice && (
+            <span className="text-xs text-fg-muted">
+              <MarketPrice item={item} price={price} failed={failed} />
+            </span>
+          )}
+        </div>
+        {method}
       </div>
       <Amount
         label="단가"
         name={item.name + ' 단가'}
-        placeholder={suggestedPrice !== null ? gold(suggestedPrice) : undefined}
+        placeholder="단가 입력"
+        suggestedPrice={suggestedPrice}
         value={manualPrice}
         change={changePrice}
       />
@@ -169,46 +221,48 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
   }
 
   const label = (
-    <>
-      <div className="flex min-w-0 items-center gap-2">
-        <ProfessionIcon item={item} />
-        {target ? (
-          <button
-            type="button"
-            aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
-            className="focus-ring-inset cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-signal hover:text-signal-hover"
-            onClick={openMaterial}
-          >
-            {item.name}
-          </button>
-        ) : (
-          <strong>{item.name}</strong>
-        )}
-        <span className="whitespace-nowrap tabular-nums">× {quantityText.format(quantity)}</span>
-      </div>
-      {canCraft && (
-        <ChipGroup
-          aria-label={item.name + ' 조달 방식'}
-          items={METHODS}
-          value={override === 'auto' ? method : override}
-          onValueChange={changeMethod}
-        />
+    <div className="flex min-w-0 items-center gap-2">
+      <ProfessionIcon item={item} />
+      {target ? (
+        <button
+          type="button"
+          aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
+          className="focus-ring-inset cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold wrap-anywhere text-signal hover:text-signal-hover"
+          onClick={openMaterial}
+        >
+          {item.name}
+        </button>
+      ) : (
+        <strong className="wrap-anywhere">{item.name}</strong>
       )}
-    </>
+      <span className="max-w-1/2 shrink-0 wrap-anywhere tabular-nums">
+        × {quantityText.format(quantity)}
+      </span>
+    </div>
+  )
+
+  const methodControl = canCraft && (
+    <ChipGroup
+      aria-label={item.name + ' 조달 방식'}
+      items={METHODS}
+      value={override === 'auto' ? method : override}
+      onValueChange={changeMethod}
+    />
   )
 
   return (
     <li className="border-0 border-t border-solid border-line py-3">
-      <UnitPrice {...controls} item={item} label={label}>
+      <UnitPrice {...controls} item={item} label={label} method={methodControl}>
         <Amount
           label="보유 수량"
           name={item.name + ' 보유 수량'}
+          placeholder="0개"
           value={ownedByItemKey?.[item.key]}
           change={changeOwned}
         />
-        <span className="flex flex-wrap items-center justify-end gap-2 text-right @max-[624px]:col-start-2 @max-[624px]:row-start-1">
+        <span className="flex flex-wrap items-center justify-end gap-2 text-right wrap-anywhere tabular-nums @max-[624px]:col-start-2 @max-[624px]:row-start-1">
           {source && <StatusChip tone="neutral">{source}</StatusChip>}
-          <strong className="tabular-nums">{gold(cost)}</strong>
+          <strong>{gold(cost)}</strong>
         </span>
       </UnitPrice>
       {method === 'buy' && purchase.source === 'abello' && (

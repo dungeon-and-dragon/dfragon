@@ -87,15 +87,22 @@ async function toggleLevel(level: number) {
   await act(async () => levelButton(level).click())
 }
 
-async function fill(name: string, value: string) {
+function field(name: string) {
   const input = container.querySelector<HTMLInputElement>('input[aria-label="' + name + '"]')
 
   if (!input) {
     throw new Error(name)
   }
 
+  return input
+}
+
+async function fill(name: string, value: string, caret = value.length) {
+  const input = field(name)
+
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+    input.setSelectionRange(caret, caret)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
@@ -263,13 +270,11 @@ it('표, 모바일 요약과 상세의 금액에 골드 단위를 한 번만 붙
   await click('달빛 물약')
   const detailCell = container.querySelector<HTMLTableCellElement>('tbody tr + tr > td')
   expect(detailCell?.colSpan).toBe(row?.cells.length)
-  const price = container.querySelector<HTMLInputElement>('input[aria-label="달빛 물약 단가"]')
-  expect(price?.labels?.[0].textContent).toBe('단가')
-  expect(price?.placeholder).toBe('861골드')
-  expect(price?.value).toBe('')
-  expect(
-    container.querySelector<HTMLInputElement>('input[aria-label="맑은 용액 단가"]')?.placeholder
-  ).toBe('5골드')
+  const price = field('달빛 물약 단가')
+  expect(price.labels?.[0].textContent).toBe('단가')
+  expect(price.value).toBe('861')
+  expect(field('맑은 용액 단가').value).toBe('5')
+  expect(materialSource('맑은 용액')).toBe('NPC')
   expect(metric('순수익')).toBe('380골드')
   await fill('달빛 물약 단가', '900')
   expect(detailCell?.textContent).toContain('861골드')
@@ -286,10 +291,62 @@ it('NPC 가격이 더 낮아도 단가 입력칸에 경매장 시세를 먼저 �
   await waitFor('최저가 -')
   await click('푸른 결정 변환')
 
-  const price = container.querySelector<HTMLInputElement>('input[aria-label="달빛 꽃잎 단가"]')
-  expect(price?.placeholder).toBe('50골드')
+  expect(field('달빛 꽃잎 단가').value).toBe('50')
   expect(materialSource('달빛 꽃잎')).toBe('NPC')
   expect(metric('총 제작 원가')).toBe('40골드')
+})
+
+it('시세를 단가로 보여 주고 직접 입력한 값을 지우면 포커스를 옮길 때 시세를 복원한다', async () => {
+  const flower = quote(1200)
+  const quotes = { ...prices, flower }
+  server.use(http.post(pricesUrl, () => HttpResponse.json({ prices: quotes })))
+  await render()
+  await toggleLevel(1)
+  await waitFor('최저가 -')
+  await click('푸른 결정 변환')
+  const price = field('달빛 꽃잎 단가')
+  expect(price.value).toBe('1,200')
+  expect(materialSource('달빛 꽃잎')).toBeUndefined()
+  expect(field('달빛 꽃잎 보유 수량').placeholder).toBe('0개')
+
+  price.focus()
+  await fill('달빛 꽃잎 단가', '1200', 1)
+  expect(price.value).toBe('1,200')
+  expect(price.selectionStart).toBe(1)
+  expect(materialSource('달빛 꽃잎')).toBeUndefined()
+  await fill('달빛 꽃잎 단가', '')
+  expect(price.value).toBe('')
+  expect(price.placeholder).toBe('단가 입력')
+  await fill('달빛 꽃잎 단가', '12345')
+  expect(price.value).toBe('12,345')
+  expect(materialSource('달빛 꽃잎')).toBe('직접 입력')
+  await fill('달빛 꽃잎 단가', '12,3456')
+  expect(price.value).toBe('123,456')
+  await fill('달빛 꽃잎 단가', '1723,456', 2)
+  expect(price.value).toBe('1,723,456')
+  expect(price.selectionStart).toBe(3)
+  expect(metric('총 제작 원가')).toBe('344만 6,912골드')
+  await fill('달빛 꽃잎 단가', '')
+  expect(price.value).toBe('')
+  await act(async () => price.blur())
+  expect(price.value).toBe('1,200')
+  expect(materialSource('달빛 꽃잎')).toBeUndefined()
+  expect(metric('총 제작 원가')).toBe('2,400골드')
+})
+
+it('수량에 천 단위 쉼표를 붙이고 최소값과 안전한 정수 범위를 벗어난 입력은 무시한다', async () => {
+  await render()
+  await toggleLevel(1)
+  await click('푸른 결정 변환')
+  await fill('제작 횟수', '1000')
+  expect(field('제작 횟수').value).toBe('1,000')
+  await click('목표 수량')
+  for (const value of ['0', '1,2a3', '9,007,199,254,740,992']) {
+    await fill('목표 수량', value)
+    expect(field('목표 수량').value).toBe('1,000')
+  }
+  await fill('달빛 꽃잎 보유 수량', '1,234')
+  expect(field('달빛 꽃잎 보유 수량').value).toBe('1,234')
 })
 
 it('상세에 보이는 하위 재료와 교환 재료까지 포함해 가장 최근 시세 기준을 한 번만 표시한다', async () => {
@@ -378,9 +435,7 @@ it('중간재는 구매로 시작하고 직작을 고르면 하위 재료와 직
   expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe('구매')
   expect(materialSource('달빛 가루')).toBeUndefined()
   expect(material?.textContent).not.toContain('150골드')
-  expect(
-    material?.querySelector<HTMLInputElement>('input[aria-label="달빛 가루 단가"]')?.placeholder
-  ).toBe('150골드')
+  expect(field('달빛 가루 단가').value).toBe('150')
   expect(material?.textContent).toContain('450골드')
   expect(material?.querySelector('li')).toBeNull()
   expect(metric('총 제작 원가')).toBe('455골드')
@@ -593,6 +648,7 @@ it('마법부여가 전용 장비는 기본 재료만 줄이며 카드와 보주
   expect(metric('보주 추가 재료')).toBe('200골드')
   await fill('몬스터 카드 단가', '100')
   await fill('보주 판매가', '1500')
+  expect(field('보주 판매가').value).toBe('1,500')
   expect(metric('보주 제작')).toBe('1,000골드')
   expect(metric('순수익')).toBe('455골드')
   await click('레어 주문서')
@@ -635,8 +691,8 @@ it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 �
   expect(container.querySelector('button[aria-label="푸른 결정 변환"]')?.textContent).toContain(
     '최저가 -'
   )
-  const price = container.querySelector<HTMLInputElement>('input[aria-label="푸른 결정 단가"]')
-  expect(price?.placeholder).toBe('—')
+  expect(field('푸른 결정 단가').value).toBe('')
+  expect(field('푸른 결정 단가').placeholder).toBe('단가 입력')
   const time = container.querySelector<HTMLTimeElement>('section time')
   expect(time?.parentElement?.textContent).toBe('시세 기준 2026-01-01 12:00')
   expect(time?.dateTime).toBe('2026-01-01T03:00:00Z')
