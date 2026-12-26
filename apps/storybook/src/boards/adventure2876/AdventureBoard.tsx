@@ -61,67 +61,6 @@ function GripIcon(): React.JSX.Element {
   )
 }
 
-function GuestView({
-  guilds,
-  members,
-  guildsById,
-  onToggleVisibility
-}: {
-  guilds: readonly GuildConfig[]
-  members: readonly BoardMember[]
-  guildsById: ReadonlyMap<GuildId, GuildConfig>
-  onToggleVisibility: (characterId: string) => void
-}): React.JSX.Element {
-  const [sampleTab, setSampleTab] = useState<'all' | GuildId>('guild-1')
-  const sampleRows =
-    sampleTab === 'all' ? members : members.filter((member) => member.guildId === sampleTab)
-
-  function handleSampleTabChange(value: string): void {
-    if (value === 'all' || value === 'guild-1' || value === 'guild-2') {
-      setSampleTab(value)
-    }
-  }
-
-  return (
-    <>
-      <section className="site-panel">
-        <div className="adv2876-panel-head">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="screen-title">내 모험단</h1>
-            <StatusChip tone="signal">예시 체험</StatusChip>
-          </div>
-        </div>
-        <Tabs.Root value={sampleTab} onValueChange={handleSampleTabChange}>
-          <Tabs.List aria-label="예시 모험단 선택">
-            <Tabs.Tab value="all">전체 보기</Tabs.Tab>
-            {guilds.map((guild) => (
-              <Tabs.Tab key={guild.id} value={guild.id}>
-                <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
-                {guild.name}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.Root>
-      </section>
-      <section className="site-panel" aria-label="주간 현황 예시">
-        <div className="section-title">
-          <h2>주간 현황</h2>
-          <span className="section-title-count">{sampleRows.length}</span>
-          <div className="section-title-actions">
-            <StatusChip tone="neutral">저장되지 않음</StatusChip>
-          </div>
-        </div>
-        <OwnerWeeklyTable
-          rows={sampleRows}
-          guildsById={guildsById}
-          showGuild={sampleTab === 'all'}
-          onToggleVisibility={onToggleVisibility}
-        />
-      </section>
-    </>
-  )
-}
-
 function TermsView({
   onCancel,
   onComplete
@@ -770,15 +709,6 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
       activeGuildLabel={activeGuild.name}
       onNavigate={handleNavigate}
     >
-      {page === 'guest' && (
-        <GuestView
-          guilds={guilds}
-          members={members}
-          guildsById={guildsById}
-          onToggleVisibility={handleToggleVisibility}
-        />
-      )}
-
       {page === 'terms' && (
         <TermsView onCancel={handleCancelTerms} onComplete={handleCompleteTerms} />
       )}

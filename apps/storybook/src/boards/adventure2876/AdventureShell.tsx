@@ -196,7 +196,7 @@ function AccountPopover({
 function breadcrumbsOf(page: Page, activeGuildLabel: string): readonly string[] {
   switch (page) {
     case 'guest':
-      return ['모험단', '예시 체험']
+      return ['모험단']
     case 'terms':
       return ['계정', '가입 약관']
     case 'account':
@@ -389,7 +389,9 @@ export function AdventureShell({
 
         <div className="site-content">
           <main ref={mainRef} tabIndex={-1} className="site-main">
-            <div className="site-panels @container/adventure">
+            <div
+              className={`site-panels @container/adventure ${page === 'guest' ? 'site-panel-fill' : ''}`}
+            >
               <header className="site-panel adv2876-topbar" aria-label="화면 경로 및 계정">
                 <div className="adv2876-crumb">
                   {crumbs.map((label, index) => {
@@ -436,7 +438,15 @@ export function AdventureShell({
                   )}
                 </div>
               </header>
-              {children}
+              {page === 'guest' ? (
+                <section className="site-panel flex grow flex-col items-center justify-center gap-3 p-4">
+                  <img src="/icons/dfragon-192.png" alt="" width={64} height={64} />
+                  <h1 className="screen-title text-center">로그인이 필요합니다.</h1>
+                  <DiscordLoginButton size="md" onClick={handleStartLogin} />
+                </section>
+              ) : (
+                children
+              )}
             </div>
           </main>
         </div>

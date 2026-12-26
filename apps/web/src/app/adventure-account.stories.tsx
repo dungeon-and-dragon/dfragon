@@ -3,7 +3,7 @@ import { HttpResponse, http } from 'msw'
 import { SiteFrame } from './SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
 import { AdventureVerificationPage } from '#pages/account'
-import { AdventurePreview } from '#pages/weekly'
+import { AdventureLandingPage } from '#pages/weekly'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 
@@ -21,14 +21,14 @@ function AdventureAccountScreen({ guest = false }: { guest?: boolean }): React.J
     <StoryFrame path={guest ? '/adventures' : '/account/adventure-verification'}>
       <AccountSessionProvider>
         <SiteFrame blogPosts={[]}>
-          {guest ? <AdventurePreview /> : <AdventureVerificationPage />}
+          {guest ? <AdventureLandingPage /> : <AdventureVerificationPage />}
         </SiteFrame>
       </AccountSessionProvider>
     </StoryFrame>
   )
 }
 
-const previewHandlers = [
+const guestHandlers = [
   todayGradeHandlers.grade(85),
   http.get('/api/auth/session', () => HttpResponse.json({ account: null }))
 ]
@@ -60,9 +60,9 @@ function sampleChallenge() {
   }
 }
 
-export const 예시체험: Story = {
-  name: '예시 체험',
-  parameters: { msw: previewHandlers },
+export const 로그인필요: Story = {
+  name: '로그인 필요',
+  parameters: { msw: guestHandlers },
   render: () => <AdventureAccountScreen guest />
 }
 
