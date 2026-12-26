@@ -382,7 +382,7 @@ export function SiteNavigation({
 
   return (
     <>
-      <SiteAccountBar pageLabel={current?.label}>
+      <SiteAccountBar>
         <div className="site-brand-group">
           <Brand />
           <TodayGrade grade={grade} />

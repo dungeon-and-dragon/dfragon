@@ -424,23 +424,6 @@ body:has(.site-drawer[open]) {
   gap: var(--spacing-3);
 }
 
-.site-account-controls {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--spacing-3);
-}
-
-.site-logout-error {
-  position: absolute;
-  inset-block-start: calc(100% + var(--spacing-1));
-  inset-inline-end: 0;
-  z-index: var(--z-index-popover);
-  width: max-content;
-  max-width: 240px;
-  padding: var(--spacing-2);
-}
-
 .account-menu {
   display: flex;
   min-width: 192px;

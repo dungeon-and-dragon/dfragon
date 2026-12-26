@@ -63,32 +63,26 @@ async function renderAccountBar(path: string, title?: string) {
 }
 
 it.each([
-  { path: '/adventures', account: null, title: '모험단', parents: [], current: '모험단' },
-  { path: '/adventures', account: member, title: '모험단', parents: [], current: '내 모험단' },
-  {
-    path: '/account/adventure-verification',
-    account: member,
-    parents: ['내 모험단'],
-    current: '모험단 인증'
-  },
-  { path: '/account', account: member, parents: ['계정'], current: '계정 설정' },
-  { path: '/account/consent', account: null, parents: ['계정'], current: '가입 약관' },
-  { path: '/find', account: null, title: '조건 검색', parents: [], current: '조건 검색' }
+  { path: '/adventures', account: member, title: '모험단' },
+  { path: '/account/adventure-verification', account: member, title: '모험단 인증' },
+  { path: '/account/consent', account: null, title: '가입 약관' },
+  { path: '/find', account: null, title: '조건 검색' }
 ])(
-  '$path 상단 경로에서 마지막 항목인 "$current"만 굵게 표시한다',
-  async ({ path, account, title, parents, current }) => {
+  '$path 상단 바에는 경로와 별도 로그아웃 버튼 없이 계정 메뉴나 로그인만 표시한다',
+  async ({ path, account, title }) => {
     server.use(http.get(`${API_BASE_URL}/auth/session`, () => HttpResponse.json({ account })))
     await renderAccountBar(path, title)
 
-    expectTrail(
-      container.querySelector('.site-account-controls')!.firstElementChild!,
-      parents,
-      current
-    )
+    const header = container.querySelector('header')!
+    const control = header.querySelector(account ? 'button[aria-label="계정 메뉴"]' : 'a')!
+    expect(control.textContent).toContain(account?.displayName ?? '로그인')
+    expect(header.textContent).toBe(control.textContent)
+    expect(header.textContent).not.toContain(title)
+    expect(header.textContent).not.toContain('로그아웃')
   }
 )
 
-it('헤더 로그아웃은 이탈 취소와 중복 요청을 막고 실패하면 오류를 표시한다', async () => {
+it('계정 메뉴 로그아웃은 이탈 취소와 중복 요청을 막고 실패하면 오류를 표시한다', async () => {
   const result = Promise.withResolvers<HttpResponse<null>>()
   const requests: unknown[] = []
 
@@ -102,8 +96,11 @@ it('헤더 로그아웃은 이탈 취소와 중복 요청을 막고 실패하면
   )
   await renderAccountBar('/search', '검색')
 
-  const logout = [...container.querySelectorAll<HTMLButtonElement>('header button')].find(
-    (button) => button.textContent === '로그아웃'
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="계정 메뉴"]')!
+  await act(async () => trigger.click())
+  const menu = document.querySelector('[role="menu"]')!
+  const logout = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === '로그아웃'
   )!
 
   const stopConfirming = registerPageExitConfirmation(() => false)
@@ -126,39 +123,15 @@ it('헤더 로그아웃은 이탈 취소와 중복 요청을 막고 실패하면
     result.resolve(HttpResponse.json(null, { status: 503 }))
   })
   await vi.waitFor(() =>
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    expect(menu.querySelector('[role="alert"]')?.textContent).toBe(
       '요청을 처리하지 못했습니다. 다시 시도해 주세요.'
     )
   )
   expect(logout.getAttribute('aria-disabled')).toBeNull()
   expect(requests).toEqual([{ accountId: member.id }])
 
-  await act(async () => logout.blur())
-  expect(container.querySelector('[role="alert"]')).toBeNull()
-})
-
-it('로그아웃 응답 전에 버튼을 떠나면 뒤늦은 오류가 본문을 가리지 않는다', async () => {
-  const result = Promise.withResolvers<HttpResponse<null>>()
-
-  server.use(
-    http.get(`${API_BASE_URL}/auth/session`, () => HttpResponse.json({ account: member })),
-    http.post(`${API_BASE_URL}/auth/logout`, () => result.promise)
-  )
-  await renderAccountBar('/search', '검색')
-
-  const logout = [...container.querySelectorAll<HTMLButtonElement>('header button')].find(
-    (button) => button.textContent === '로그아웃'
-  )!
-
-  logout.focus()
-  await act(async () => logout.click())
-  expect(logout.getAttribute('aria-disabled')).toBe('true')
-  await act(async () => logout.blur())
-  await act(async () => {
-    result.resolve(HttpResponse.json(null, { status: 503 }))
-  })
-  await vi.waitFor(() => expect(logout.getAttribute('aria-disabled')).toBeNull())
-  expect(container.querySelector('[role="alert"]')).toBeNull()
+  await act(async () => trigger.click())
+  expect(document.querySelector('[role="alert"]')).toBeNull()
 })
 
 it('세 단계 경로에서 상위 두 항목 뒤에 구분자를 두고 마지막 제목만 굵게 표시한다', async () => {
