@@ -19,12 +19,35 @@ import { BlogArticlePage } from './BlogArticlePage'
 let container: HTMLDivElement
 let root: Root
 
+const magicCrystal = '15162c9cfb07a537c797b1d84f54e08f'
+const product = '4436d8b35f3f598e4878f754b89c3b87'
+const itemsWithResale: typeof levelingCatalog.items = {
+  ...levelingCatalog.items,
+  [magicCrystal]: {
+    ...levelingCatalog.items.flower,
+    key: magicCrystal,
+    name: '마력 결정',
+    neopleItemId: magicCrystal,
+    hasOfficialIcon: true
+  },
+  [product]: {
+    ...levelingCatalog.items.flower,
+    key: product,
+    name: '무색 마력의 산물',
+    neopleItemId: product,
+    hasOfficialIcon: true
+  }
+}
+
 beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn())
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  server.use(...levelingHandlers)
+  server.use(
+    http.get(catalogUrl, () => HttpResponse.json({ ...levelingCatalog, items: itemsWithResale })),
+    ...levelingHandlers
+  )
 })
 
 afterEach(async () => {
@@ -64,6 +87,14 @@ function summaryCosts() {
   )
 }
 
+function resaleRows() {
+  const rows = container.querySelectorAll<HTMLTableRowElement>(
+    'table[aria-label="무색 마력의 산물 되팔기"] tbody tr'
+  )
+
+  return [...rows].map((row) => [...row.cells].map((cell) => cell.textContent))
+}
+
 const previousMaxLevelLabel = /마스터|\bM\b/
 const costChartSelector = '#summary ~ * :is(figure[aria-label], [data-chart-mark])'
 
@@ -85,7 +116,7 @@ it('가이드 이미지와 비용 차트 없이 숙련도와 만렙 비용을 �
 })
 
 it('제조법의 완성품과 재료에 카탈로그의 공식 아이콘만 표시한다', async () => {
-  const items = { ...levelingCatalog.items }
+  const items = { ...itemsWithResale }
   const breath = '7f6848416b9145cd706c19558844a967'
   const potionId = 'b'.repeat(32)
   const cubeId = 'c'.repeat(32)
@@ -126,6 +157,13 @@ it('제조법의 완성품과 재료에 카탈로그의 공식 아이콘만 표�
   )
   expect(materials[1].textContent).toBe('황금 가루')
   expect(materials[1].querySelector('img')).toBeNull()
+  const icons = container.querySelectorAll<HTMLImageElement>(
+    'table[aria-label="무색 마력의 산물 되팔기"] img'
+  )
+  expect([...icons].map((icon) => icon.src)).toEqual([
+    'https://img-api.neople.co.kr/df/items/' + product,
+    'https://img-api.neople.co.kr/df/items/' + magicCrystal
+  ])
   await act(async () => {
     recipe.querySelector('img')!.dispatchEvent(new Event('error'))
   })
@@ -145,9 +183,19 @@ it('요약 표에서 시세가 도착하면 세 직업의 참고가를 갱신하
   )
   await render()
   const initial = summaryCosts()
+  const reference = resaleRows()
   pending.resolve()
   expect(initial[0]).toEqual(['연금술사', '경매장 즉시 구매', '1,887,193참고가'])
-  expect(initial[6]).toEqual(['해체가', '튜닝만', '2,580,000'])
+  expect(initial.slice(4)).toEqual([
+    ['마법부여가', '무색 마력의 산물 되팔기', '순지출 98,593초기 7,725,800참고가'],
+    ['마법부여가', '커먼 보주, 경매장 즉시 구매', '2,054,736참고가'],
+    ['마법부여가', '커먼 보주, 아벨로 교환', '1,565,296참고가'],
+    ['해체가', '튜닝만', '2,580,000']
+  ])
+  expect(reference.slice(-2)).toEqual([
+    ['초기 총지출 (골드)', '7,725,800참고가', '6,901,480참고가'],
+    ['전량 판매 후 순지출 (골드)', '98,593참고가', '91,246참고가']
+  ])
   await vi.waitFor(() => expect(container.textContent).toContain('2026-12-26 11:34'))
   expect(container.querySelector(costChartSelector)).toBeNull()
   expect(summaryCosts()).toEqual([
@@ -155,8 +203,9 @@ it('요약 표에서 시세가 도착하면 세 직업의 참고가를 갱신하
     ['연금술사', '아벨로 교환', '1,622,730'],
     ['인형사', '경매장 즉시 구매', '1,022,143'],
     ['인형사', '아벨로 교환', '1,037,969'],
-    ['마법부여가', '경매장 즉시 구매', '440,800'],
-    ['마법부여가', '아벨로 교환', '142,880'],
+    ['마법부여가', '무색 마력의 산물 되팔기', '순지출 84,970초기 316,800'],
+    ['마법부여가', '커먼 보주, 경매장 즉시 구매', '440,800'],
+    ['마법부여가', '커먼 보주, 아벨로 교환', '142,880'],
     ['해체가', '튜닝만', '2,580,000']
   ])
 })
@@ -168,7 +217,7 @@ it('시세를 한 번에 조회하고 학습비, NPC 구매비, 교환 수량을
       const { itemKeys } = await request.json()
       requests.push(itemKeys)
 
-      const prices = quotes(itemKeys)
+      const prices = { ...quotes(itemKeys), [product]: { status: 'ok', unitPrice: 109, checkedAt } }
 
       return HttpResponse.json({ prices })
     })
@@ -176,9 +225,9 @@ it('시세를 한 번에 조회하고 학습비, NPC 구매비, 교환 수량을
   await render()
   await vi.waitFor(() => expect(container.textContent).toContain('2026-12-26 11:34'))
   expect(requests).toHaveLength(1)
-  expect(requests[0]).toHaveLength(16)
-  expect(new Set(requests[0]).size).toBe(16)
-  expect(requests[0]).toContain('cube')
+  expect(requests[0]).toHaveLength(18)
+  expect(new Set(requests[0]).size).toBe(18)
+  expect(requests[0]).toEqual(expect.arrayContaining(['cube', magicCrystal, product]))
   expect(requests[0]).not.toContain('potion')
   expect(costs('연금술사')).toEqual([
     ['1,727,257', '1,626,457'],
@@ -188,14 +237,60 @@ it('시세를 한 번에 조회하고 학습비, NPC 구매비, 교환 수량을
     ['1,022,143', '950,743'],
     ['1,037,969', '678,909']
   ])
-  expect(costs('마법부여가')).toEqual([
+  expect(resaleRows()).toEqual([
+    ['무색 마력의 산물', '2,390', '2,134'],
+    ['마력 결정', '2,390', '2,134'],
+    ['무색 큐브 조각', '23,900', '21,340'],
+    ['초기 총지출 (골드)', '316,800', '286,080'],
+    ['전량 판매 후 순지출 (골드)', '64,106', '60,453']
+  ])
+  expect(container.textContent).toContain('빠른 육성 대안(커먼 보주)')
+  expect(costs('커먼 보주')).toEqual([
     ['440,800', '417,600'],
     ['142,880', '135,360']
   ])
 })
 
+it('연금술사 경로에 거래가 드문 완제품을 대량으로 되파는 방법을 넣지 않는다', async () => {
+  await render()
+  const alchemy = container.querySelector('#alchemist')?.closest('section')
+  expect(alchemy?.textContent).toContain('0골드로 계산했습니다')
+  for (const name of ['성스러운 축복', '강화의 비밀', '리페어 포션']) {
+    expect(container.textContent).not.toContain(name)
+  }
+})
+
+it.each([
+  [product, 'no_listing', '무색 마력의 산물 (매물 없음)'],
+  [product, 'unavailable', '무색 마력의 산물 (조회 실패)'],
+  [magicCrystal, 'no_listing', '마력 결정 (매물 없음)']
+])(
+  '%s 시세가 %s이면 되팔기 경로만 초기 지출과 순지출을 모두 참고가로 표시한다',
+  async (key, status, message) => {
+    server.use(
+      http.post<never, { itemKeys: string[] }>(pricesUrl, async ({ request }) => {
+        const { itemKeys } = await request.json()
+        const prices = { ...quotes(itemKeys), [key]: { status, unitPrice: null, checkedAt } }
+
+        return HttpResponse.json({ prices })
+      })
+    )
+    await render()
+    await vi.waitFor(() => expect(container.textContent).toContain(message))
+    expect(resaleRows().slice(-2)).toEqual([
+      ['초기 총지출 (골드)', '7,725,800참고가', '6,901,480참고가'],
+      ['전량 판매 후 순지출 (골드)', '98,593참고가', '91,246참고가']
+    ])
+    expect(summaryCosts()[4][2]).toBe('순지출 98,593초기 7,725,800참고가')
+    expect(costs('커먼 보주')).toEqual([
+      ['440,800', '417,600'],
+      ['142,880', '135,360']
+    ])
+  }
+)
+
 it('거래 불가와 식별자가 없는 품목은 요청에서 빼고 매물 없음과 조회 실패는 경로별로 구분한다', async () => {
-  const items = { ...levelingCatalog.items }
+  const items = { ...itemsWithResale }
   const blue = '7ff2c8e81421ce101f0990ab358ebde9'
   const oil = '06e876c56958aa4835d4b91424c17a29'
   const crystal = '3738d8271ec853e926cd146623adf952'
@@ -231,13 +326,14 @@ it('거래 불가와 식별자가 없는 품목은 요청에서 빼고 매물 �
   expect(container.textContent).toContain('황금 큐브 조각 (조회 실패)')
   expect(container.textContent).toContain('청색 큐브 조각 (시세 미확인)')
   expect(container.textContent).toContain('2026-12-25 기준 참고 금액')
-  expect(costs('마법부여가')).toEqual([
+  expect(costs('커먼 보주')).toEqual([
     ['2,054,736참고가', '1,946,592참고가'],
     ['142,880', '135,360']
   ])
-  expect(summaryCosts().slice(4, 6)).toEqual([
-    ['마법부여가', '경매장 즉시 구매', '2,054,736참고가'],
-    ['마법부여가', '아벨로 교환', '142,880']
+  expect(summaryCosts().slice(4, 7)).toEqual([
+    ['마법부여가', '무색 마력의 산물 되팔기', '순지출 84,970초기 316,800'],
+    ['마법부여가', '커먼 보주, 경매장 즉시 구매', '2,054,736참고가'],
+    ['마법부여가', '커먼 보주, 아벨로 교환', '142,880']
   ])
 })
 

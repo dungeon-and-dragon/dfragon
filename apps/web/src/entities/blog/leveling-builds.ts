@@ -239,7 +239,7 @@ const exchangeDolls = [
   step(11, jacky, 42, 1195)
 ]
 
-const enchant = [
+const beads = [
   step(1, scroll, 5, 22.5),
   step(2, scroll, 25, 135),
   step(3, scroll, 25, 247.5),
@@ -252,6 +252,37 @@ const enchant = [
   step(10, scroll, 10, 1077),
   step(11, scroll, 8, 1195)
 ]
+
+const magicCrystal = { name: '마력 결정', itemKey: '15162c9cfb07a537c797b1d84f54e08f' }
+
+const averageMasteryPerCraft = 0.5
+const cubesPerCraft = 10
+
+function resaleBudget(mastery: number, initial: number, net: number) {
+  const attempts = mastery / averageMasteryPerCraft
+  const purchases = new Map<Material, number>([[magicCrystal, attempts]])
+  const cubes = attempts * cubesPerCraft
+
+  return {
+    attempts,
+    fee: 30000,
+    purchases,
+    cubes,
+    reference: { initial, net }
+  }
+}
+
+const checkpoint = resaleBudget(1067, 6901480, 91246)
+const master = resaleBudget(1195, 7725800, 98593)
+
+export const resale = {
+  product: { name: '무색 마력의 산물', itemKey: '4436d8b35f3f598e4878f754b89c3b87' },
+  magicCrystal,
+  checkpoint,
+  master
+}
+
+export type ResaleBudget = ReturnType<typeof resaleBudget>
 
 const builds = [
   {
@@ -274,8 +305,8 @@ const builds = [
   },
   {
     name: '마법부여가',
-    auction: enchant,
-    abello: enchant,
+    auction: beads,
+    abello: beads,
     reference: {
       auction: { checkpoint: 1946592, master: 2054736 },
       abello: { checkpoint: 1482912, master: 1565296 }
