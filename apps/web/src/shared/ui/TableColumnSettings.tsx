@@ -241,36 +241,33 @@ export function TableColumnSettings({
             </Button>
           }
         />
-        <Popover.Popup>
-          <div className="flex max-h-[var(--available-height)] min-w-[224px] flex-col gap-2 p-3">
-            <Popover.Title>열 설정</Popover.Title>
-            <div className="grid max-h-[min(60dvh,360px)] gap-2 overflow-y-auto">
-              {fixedItems.map((item) => {
-                const badge = item.pinned ? '고정' : '필수'
+        <Popover.Popup aria-label="열 설정">
+          <div className="grid box-border max-h-[calc(var(--available-height)-2px)] min-w-[248px] auto-rows-max gap-[clamp(4px,var(--available-height)-278px,8px)] overflow-y-auto p-3 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+            {fixedItems.map((item) => {
+              const badge = item.pinned ? '고정' : '필수'
 
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 text-sm text-fg"
-                  >
-                    <span className="font-semibold">{item.label}</span>
-                    <span className="text-xs text-fg-subtle">{badge}</span>
-                  </div>
-                )
-              })}
-              {configurableItems.map((item, index) => (
-                <ColumnSettingRow
+              return (
+                <div
                   key={item.id}
-                  item={item}
-                  previousId={neighbor(item, index - 1)}
-                  nextId={neighbor(item, index + 1)}
-                  disabled={disabled}
-                  onTogglePin={onTogglePin}
-                  onToggleVisibility={onToggleVisibility}
-                  onMoveColumn={onMoveColumn}
-                />
-              ))}
-            </div>
+                  className="flex items-center justify-between gap-3 text-sm text-fg"
+                >
+                  <span className="font-semibold">{item.label}</span>
+                  <span className="text-xs text-fg-subtle">{badge}</span>
+                </div>
+              )
+            })}
+            {configurableItems.map((item, index) => (
+              <ColumnSettingRow
+                key={item.id}
+                item={item}
+                previousId={neighbor(item, index - 1)}
+                nextId={neighbor(item, index + 1)}
+                disabled={disabled}
+                onTogglePin={onTogglePin}
+                onToggleVisibility={onToggleVisibility}
+                onMoveColumn={onMoveColumn}
+              />
+            ))}
           </div>
         </Popover.Popup>
       </Popover.Root>

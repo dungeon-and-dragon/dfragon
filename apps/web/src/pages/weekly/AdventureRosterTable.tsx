@@ -349,7 +349,7 @@ export function AdventureRosterTable({
     <>
       <div className="section-title @container/roster">
         <h3 className="mr-auto">주간 현황</h3>
-        <div className="shrink-0 @max-[480px]/roster:[&_.btn]:px-1">
+        <div className="shrink-0 @max-[480px]/roster:py-2 @max-[480px]/roster:[&_.btn]:h-(--height-control-md) @max-[480px]/roster:[&_.btn]:px-4">
           <TableColumnSettings
             items={layout.items}
             onToggleVisibility={layout.toggleVisibility}
