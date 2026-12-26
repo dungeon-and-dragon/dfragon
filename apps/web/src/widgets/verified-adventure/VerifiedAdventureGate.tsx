@@ -24,10 +24,12 @@ const adventureNameSchema = z
 
 export type VerifiedAdventure = {
   adventureId: string
+  adventureName: string
   characters: AdventureCharacter[] | undefined
   preserveRosterOrder?: boolean
   tabs?: ReactNode
   rosterMessage?: ReactNode
+  owner?: { accountId: string; onError: (error: unknown) => void }
 }
 
 type GateProps = {
@@ -47,7 +49,7 @@ export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
   }
 
   if (account !== null && name !== undefined) {
-    return <Navigate to="." search={{}} replace />
+    return <Navigate to="." search={withoutAdventureName} replace />
   }
 
   return (
@@ -55,6 +57,10 @@ export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
       {(account) => <AdventureSelection accountId={account.id} {...props} />}
     </AccountGate>
   )
+}
+
+function withoutAdventureName(search: Record<string, unknown>) {
+  return { ...search, adventureName: undefined }
 }
 
 function VerificationRequired({ adventureId }: { adventureId?: string }): React.JSX.Element {
@@ -165,6 +171,7 @@ function AdventureSelection({
       <AdventureRoster
         accountId={accountId}
         adventureId={active.adventureId}
+        adventureName={active.adventureName}
         tabs={tabsInContent ? tabs : null}
         checking={list.isFetching}
         onError={onRosterError}
@@ -178,6 +185,7 @@ function AdventureSelection({
 function AdventureRoster({
   accountId,
   adventureId,
+  adventureName,
   tabs,
   checking,
   onError,
@@ -185,6 +193,7 @@ function AdventureRoster({
 }: GateProps & {
   accountId: string
   adventureId: string
+  adventureName: string
   tabs: ReactNode
   checking: boolean
   onError: (adventureId: string, error: unknown) => void
@@ -214,6 +223,12 @@ function AdventureRoster({
 
   const characters = !checking && fetchStatus === 'idle' ? data?.characters : undefined
 
+  function handleAccessError(error: unknown): void {
+    onError(adventureId, error)
+  }
+
+  const owner = { accountId, onError: handleAccessError }
+
   if (error !== null || characters?.length === 0) {
     const rosterMessage =
       error !== null ? (
@@ -226,8 +241,21 @@ function AdventureRoster({
       return rosterMessage
     }
 
-    return children({ adventureId, characters: undefined, tabs, rosterMessage })
+    return children({
+      adventureId,
+      adventureName,
+      characters: undefined,
+      tabs,
+      rosterMessage,
+      owner
+    })
   }
 
-  return children({ adventureId, characters, tabs })
+  return children({
+    adventureId,
+    adventureName,
+    characters,
+    tabs,
+    owner
+  })
 }

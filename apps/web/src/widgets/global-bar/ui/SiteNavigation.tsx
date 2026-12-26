@@ -11,6 +11,7 @@ import {
   FilterIcon,
   HomeIcon,
   IconButton,
+  MonitorIcon,
   PinIcon,
   SearchIcon,
   SimulatorIcon,
@@ -37,6 +38,7 @@ type MenuItem = {
   to: NonNullable<LinkProps['to']>
   currentOn?: RegExp
   Icon: typeof SearchIcon
+  showMobileTitle?: boolean
 }
 
 type MenuGroup = {
@@ -66,7 +68,8 @@ const MENU_GROUPS: readonly MenuGroup[] = [
         Icon: AdventureIcon,
         children: [
           { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
-          { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon }
+          { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
+          { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon, showMobileTitle: true }
         ]
       },
       { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
@@ -417,7 +420,7 @@ export function SiteNavigation({
 
   return (
     <>
-      <SiteAccountBar>
+      <SiteAccountBar pageLabel={current?.label}>
         <div className="site-brand-group">
           <Brand />
           <TodayGrade grade={grade} />
@@ -440,7 +443,7 @@ export function SiteNavigation({
           />
           <Brand />
         </div>
-        <div className="site-brand-group">
+        <div className="site-brand-group" data-show-trail={current?.showMobileTitle || undefined}>
           <SitePathTrail segments={[pageLabel]} />
           <TodayGrade grade={grade} />
           <SiteAccount compact />

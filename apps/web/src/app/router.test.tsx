@@ -35,6 +35,13 @@ import {
   epicSoulsHandlers
 } from '#pages/lab-epic-souls/api/epic-souls.handlers'
 import { labItemsHandlers } from '#pages/lab/api/lab-items.handlers'
+import {
+  activityRecordFixture,
+  ownedActivityRecordHandlers,
+  PUBLIC_ACTIVITY_URL,
+  publicActivityRecordHandlers
+} from '#pages/weekly/api/activity-record.handlers'
+import { ADVENTURE_ACTIVITY_URL } from '#pages/weekly/api/adventure.handlers'
 import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-options.handlers'
 import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
 import { skillRatesHandlers } from '#pages/character-simulator/api/skill-rates.handlers'
@@ -783,6 +790,324 @@ it('사이트 메뉴에서 마부 현황을 열면 모험단 검색을 표시하
   await act(async () => window.history.back())
   await waitForPath('/lab/epic-souls')
   expect(currentMenu()).toBe('숨은 에소찾기')
+})
+
+it('활동 기록은 URL의 모험단명을 우선하고 시즌 변경과 같은 이름의 재검색에 공개 집계만 받는다', async () => {
+  const pending = Promise.withResolvers<void>()
+  const activityUrl = '/public/adventures/31/activity'
+  server.use(
+    http.get(PUBLIC_ACTIVITY_URL, async ({ request }) => {
+      const season = Number(new URL(request.url).searchParams.get('season'))
+      if (season === 10) {
+        await pending.promise
+      }
+
+      return HttpResponse.json(activityRecordFixture(season))
+    }),
+    ...publicActivityRecordHandlers,
+    ...auctionHandlers
+  )
+  localStorage.setItem('dfragon:lab:public-adventure-name', '모험단2')
+
+  try {
+    await openAccountPath('/lab/activity?adventureName=모험단1&season=11')
+    await vi.waitFor(() => {
+      expect(document.title).toBe('활동 기록 - DFragon')
+      expect(container.querySelector('main h1')?.textContent).toBe('모험단1')
+      expect(container.querySelector('nav[aria-label="시즌"] [aria-current]')?.textContent).toBe(
+        '천해천'
+      )
+    })
+    expect(currentMenu()).toBe('활동 기록')
+    expect(container.querySelector('nav[aria-label="시즌"] button:disabled')?.textContent).toBe(
+      '마계'
+    )
+    await clickText('main button[aria-expanded]', '지난 시즌')
+    expect(container.querySelector('main [aria-label="시즌 클리어"]')?.textContent).toContain(
+      '디레지에 레이드'
+    )
+    await clickText('nav[aria-label="시즌"] button', '중천')
+    await vi.waitFor(() => expect(requestedPaths(activityUrl)).toHaveLength(2))
+    expect(container.querySelector('main [aria-label="시즌 합계"]')).toBeNull()
+    expect(container.querySelector('main [aria-label="시즌 클리어"]')).toBeNull()
+    await act(async () => pending.resolve())
+    await vi.waitFor(() => {
+      const search = new URLSearchParams(window.location.search)
+      expect(search.get('adventureName')).toBe('모험단1')
+      expect(search.get('season')).toBe('10')
+      expect(container.querySelector('main [aria-label="시즌 합계"]')).not.toBeNull()
+      expect(
+        container
+          .querySelector('main [aria-label="시즌 클리어"] [aria-expanded]')
+          ?.getAttribute('aria-expanded')
+      ).toBe('false')
+    })
+    await searchName('모험단1')
+    await vi.waitFor(() =>
+      expect(requestedPaths(activityUrl).map((url) => url.searchParams.get('season'))).toEqual([
+        '11',
+        '10',
+        '10'
+      ])
+    )
+    expect(container.querySelector('main [aria-label="활동 기록 탭"]')).toBeNull()
+    expect(requested.filter(({ pathname }) => pathname.includes('/account/adventures'))).toEqual([])
+    expect(requested.filter(({ pathname }) => pathname.includes('/seasons/'))).toEqual([])
+
+    const enchant = siteMenu().querySelector<HTMLAnchorElement>('a[href="/lab/auction-orbs"]')!
+    await act(async () => enchant.click())
+    await waitForPath('/lab/auction-orbs')
+    await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe('모험단1'))
+  } finally {
+    pending.resolve()
+  }
+})
+
+it('공개 캐릭터가 있어도 활동이 없으면 최신 시즌 합계는 0이고 클리어 목록이 없다', async () => {
+  const activity = activityRecordFixture(11)
+  const rarity = { legendary: 0, epic: 0, primeval: 0, mythic: 0 }
+  server.use(
+    http.get(PUBLIC_ACTIVITY_URL, () =>
+      HttpResponse.json({
+        ...activity,
+        days: [],
+        summary: {
+          raids: [],
+          legions: [],
+          items: rarity,
+          oaths: rarity,
+          enhancement: {
+            attempts: 0,
+            amplify: [],
+            reinforce: [],
+            amplifyBelow10: 0,
+            reinforceBelow12: 0,
+            refine: 0
+          }
+        }
+      })
+    ),
+    ...publicActivityRecordHandlers
+  )
+  await openAccountPath('/lab/activity?adventureName=모험단1')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main [aria-label="시즌 합계"]')?.textContent).toBe(
+      '레이드0레기온0아이템0강화0'
+    )
+  )
+  expect(container.querySelector('main [aria-label="시즌 클리어"]')).toBeNull()
+  expect(requestedPaths('/public/adventures/31/activity').map((url) => url.search)).toEqual([''])
+})
+
+it.each([
+  ['모험단3', '공개 캐릭터가 없습니다.'],
+  ['없는모험단', '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.']
+])('활동 기록 공개 검색에서 %s의 집계 없이 검색 결과를 안내한다', async (name, message) => {
+  server.use(...publicActivityRecordHandlers)
+  await openAccountPath(`/lab/activity?adventureName=${name}`)
+  await vi.waitFor(() => expect(container.querySelector('main')?.textContent).toContain(message))
+  expect(requested.filter(({ pathname }) => pathname.endsWith('/activity'))).toEqual([])
+})
+
+it('공개 활동 조회 오류를 다시 시도하고 허용되지 않는 시즌에서는 최신 시즌을 연다', async () => {
+  server.use(
+    http.get(PUBLIC_ACTIVITY_URL, () =>
+      HttpResponse.json({ error: { code: 'INVALID_CHARACTER_QUERY' } }, { status: 400 })
+    ),
+    ...publicActivityRecordHandlers
+  )
+  await openAccountPath('/lab/activity?adventureName=모험단1&season=9')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
+      '검색 조건을 확인해 주세요.'
+    )
+  )
+  await clickText('main button', '다시 시도')
+  await vi.waitFor(() => expect(requestedPaths('/public/adventures/31/activity')).toHaveLength(2))
+  server.use(http.get(PUBLIC_ACTIVITY_URL, () => HttpResponse.json(activityRecordFixture(11))))
+  await clickText('main button', '최신 시즌')
+  await vi.waitFor(() =>
+    expect(container.querySelector('nav[aria-label="시즌"] [aria-current]')?.textContent).toBe(
+      '천해천'
+    )
+  )
+  expect(new URLSearchParams(window.location.search).get('season')).toBeNull()
+  expect(new URLSearchParams(window.location.search).get('adventureName')).toBe('모험단1')
+})
+
+it('소유자 활동은 같은 모험단의 장비, 타임라인을 열고 필터를 바꿀 때 시즌 상세를 다시 받지 않는다', async () => {
+  server.use(...ownedActivityRecordHandlers)
+  localStorage.setItem('dfragon:lab:public-adventure-name', '모험단2')
+  await openAccountPath('/lab/activity?adventureName=다른모험단&season=10')
+  await vi.waitFor(() =>
+    expect(container.querySelector('nav[aria-label="시즌"] [aria-current]')?.textContent).toBe(
+      '중천'
+    )
+  )
+  const seasonDaysPath = '/account/adventures/31/activity/seasons/10/days'
+  await vi.waitFor(() => expect(requestedPaths(seasonDaysPath)).toHaveLength(1))
+  await clickText('main [aria-label="활동 종류"] [role="tab"]', '레이드')
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('main [aria-label="활동 종류"] [aria-selected="true"]')?.textContent
+    ).toBe('레이드')
+  )
+  expect(requestedPaths(seasonDaysPath)).toHaveLength(1)
+  await clickText('main [aria-label="활동 기록 탭"] [role="tab"]', '장비')
+  await vi.waitFor(() => expect(requestedPaths('/account/adventures/31/equipment')).toHaveLength(1))
+  await clickText('main [aria-label="활동 기록 탭"] [role="tab"]', '타임라인')
+  await vi.waitFor(() => expect(requestedPaths('/account/adventures/31/timeline')).toHaveLength(1))
+  await clickText('main [aria-label="활동 기록 탭"] [role="tab"]', '활동')
+  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('모험단1'))
+  await clickText('main [aria-label="모험단 선택"] [role="tab"]', '모험단2')
+  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('모험단2'))
+
+  expect(requestedPaths(seasonDaysPath)).toHaveLength(1)
+  expect(window.location.search).toBe('?season=10')
+  expect(localStorage.getItem('dfragon:lab:public-adventure-name')).toBe('모험단2')
+  expect(requestedPaths('/account/adventures/31/weekly')).toEqual([])
+  expect(requestedPaths('/account/adventures/32/weekly')).toEqual([])
+  expect(requested.filter(({ pathname }) => pathname.includes('/public/adventures'))).toEqual([])
+})
+
+it.each([
+  ['장비', '서버', '시로코', '/account/adventures/31/equipment', 'server', 'siroco'],
+  ['타임라인', '종류', '드랍', '/account/adventures/31/timeline', 'kind', 'acquisition']
+])(
+  '같은 소유자의 권한을 다시 확인하면 %s 탭과 필터를 유지한다',
+  async (tab, group, filter, path, parameter, value) => {
+    const pending = Promise.withResolvers<void>()
+    const tabs = 'main [aria-label="활동 기록 탭"]'
+    const filters = `main [role="group"][aria-label="${group}"]`
+    server.use(adventureHandlers.single, ...ownedActivityRecordHandlers)
+    await openAccountPath('/lab/activity')
+    await vi.waitFor(() =>
+      expect(container.querySelector(`${tabs} [aria-selected="true"]`)?.textContent).toBe('활동')
+    )
+    await clickText(`${tabs} [role="tab"]`, tab)
+    await vi.waitFor(() => expect(container.querySelector(`${filters} button`)).not.toBeNull())
+    await clickText(`${filters} button`, filter)
+    await vi.waitFor(() =>
+      expect(requestedPaths(path).map((url) => url.searchParams.get(parameter))).toContain(value)
+    )
+
+    server.use(
+      http.get(`${SITE_API_URL}/account/adventures`, async () => {
+        await pending.promise
+
+        return HttpResponse.json({
+          adventures: [
+            {
+              adventureId: '31',
+              adventureName: '모험단1',
+              color: 'blue',
+              needsVerification: false,
+              defaultVisible: true
+            }
+          ]
+        })
+      })
+    )
+
+    try {
+      await returnToTab(true)
+      await vi.waitFor(() =>
+        expect(container.querySelector('main [role="status"]')?.textContent).toBe('모험단 조회 중')
+      )
+      expect(container.querySelector(filters)).toBeNull()
+      expect(container.querySelector('main table')).toBeNull()
+
+      await act(async () => pending.resolve())
+      await vi.waitFor(() => {
+        expect(container.querySelector(`${tabs} [aria-selected="true"]`)?.textContent).toBe(tab)
+        expect(container.querySelector(`${filters} [aria-pressed="true"]`)?.textContent).toBe(
+          filter
+        )
+      })
+    } finally {
+      pending.resolve()
+    }
+  }
+)
+
+it('같은 모험단 ID의 소유자가 바뀌거나 로그아웃하면 직전 계정의 활동을 그리지 않는다', async () => {
+  const pending = Promise.withResolvers<void>()
+  const accounts: Array<string | null> = []
+  const activity = activityRecordFixture(11)
+  server.use(
+    http.get(ADVENTURE_ACTIVITY_URL, async ({ request }) => {
+      const accountId = request.headers.get('X-DFragon-Account-Id')
+      accounts.push(accountId)
+      if (accountId === '2') {
+        await pending.promise
+      }
+      const attempts = accountId === '1' ? 917 : 821
+
+      return HttpResponse.json({
+        ...activity,
+        days: [],
+        summary: { ...activity.summary, enhancement: { ...activity.summary.enhancement, attempts } }
+      })
+    }),
+    ...ownedActivityRecordHandlers
+  )
+  localStorage.setItem('dfragon:lab:public-adventure-name', '모험단1')
+
+  function attempts(): string | null | undefined {
+    const summary = container.querySelector('main [aria-label="시즌 합계"]')
+
+    return summary?.textContent.split('강화').at(-1)
+  }
+
+  try {
+    await openAccountPath('/lab/activity')
+    await vi.waitFor(() => expect(attempts()).toBe('917'))
+    server.use(
+      http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: SECOND_ACCOUNT }))
+    )
+    await returnToTab(true)
+    await vi.waitFor(() => expect(accounts).toContain('2'))
+    expect(attempts()).toBeUndefined()
+    await act(async () => pending.resolve())
+    await vi.waitFor(() => expect(attempts()).toBe('821'))
+
+    server.use(...publicActivityRecordHandlers)
+    await returnToTab(true)
+    await vi.waitFor(() => {
+      expect(mainSearchBox()?.querySelector('input')?.value).toBe('모험단1')
+      expect(attempts()).toBe('1,826')
+    })
+    expect(container.querySelector('main [aria-label="활동 기록 탭"]')).toBeNull()
+    expect(requestedPaths('/public/adventures/31/activity')).toHaveLength(1)
+  } finally {
+    pending.resolve()
+  }
+})
+
+it('소유자 활동 탭이 재인증 오류를 받으면 기존 집계와 소유자 탭을 가린다', async () => {
+  server.use(adventureHandlers.single, ...ownedActivityRecordHandlers)
+  await openAccountPath('/lab/activity')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main [aria-label="시즌 합계"]')).not.toBeNull()
+  )
+  server.use(
+    http.get(ADVENTURE_ACTIVITY_URL, () =>
+      HttpResponse.json({ error: { code: 'ADVENTURE_REVERIFICATION_REQUIRED' } }, { status: 409 })
+    )
+  )
+  await clickText('nav[aria-label="시즌"] button', '중천')
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('main a[href^="/account/adventure-verification"]')?.textContent
+    ).toBe('재인증')
+  )
+  expect(container.querySelector('main [aria-label="시즌 합계"]')).toBeNull()
+  expect(container.querySelector('main [aria-label="활동 기록 탭"]')).toBeNull()
+  expect(requestedPaths('/account/adventures/31/activity/seasons/10/days')).toEqual([])
+  await clickText('main a[href^="/account/adventure-verification"]', '재인증')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main form strong')?.textContent).toBe('모험단1')
+  )
 })
 
 const labAdventures = ['/lab/epic-souls', '/lab/auction-orbs']

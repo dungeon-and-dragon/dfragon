@@ -110,7 +110,7 @@ function EquipmentPickers({
   )
 }
 
-function EquipmentBody({
+export function AdventureEquipmentContent({
   adventureName,
   search,
   onSearchChange
@@ -201,7 +201,7 @@ export function AdventureEquipmentScreen({
         ref={observeTabs}
         actions={<AdventureTabsForm adventureName={adventureName} />}
       />
-      <EquipmentBody
+      <AdventureEquipmentContent
         adventureName={adventureName}
         search={search}
         onSearchChange={onSearchChange}

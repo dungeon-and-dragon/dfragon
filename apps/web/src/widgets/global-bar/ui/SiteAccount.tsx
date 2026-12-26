@@ -203,7 +203,13 @@ function pathSegments(
   return [page]
 }
 
-export function SiteAccountBar({ children }: { children?: ReactNode }): React.JSX.Element {
+export function SiteAccountBar({
+  children,
+  pageLabel
+}: {
+  children?: ReactNode
+  pageLabel?: string
+}): React.JSX.Element {
   const { pathname } = useLocation()
   const { account } = useAccountSession()
   const title = useRouterState({
@@ -212,7 +218,7 @@ export function SiteAccountBar({ children }: { children?: ReactNode }): React.JS
   })
   const titleSuffix = ' - DFragon'
   const page = title?.endsWith(titleSuffix) ? title.slice(0, -titleSuffix.length) : title
-  const segments = pathSegments(pathname, page, account !== null)
+  const segments = pathSegments(pathname, page ?? pageLabel, account !== null)
 
   return (
     <header className="site-panel site-account-bar" aria-label="화면 경로 및 계정">

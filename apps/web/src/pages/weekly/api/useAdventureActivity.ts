@@ -6,15 +6,17 @@ import {
   adventureActivitySchema,
   adventureActivitySeasonDaysSchema
 } from '#entities/adventure-guild'
+import { AccountRequestError } from '#entities/account'
 import { type AdventureRequest, useAdventureRequest } from './adventure-access'
 
 export type AdventureActivityResult =
   | Readonly<{ status: 'loading' }>
   | Readonly<{ status: 'success'; value: AdventureActivity; previous: boolean }>
-  | Readonly<{ status: 'error'; message: string }>
+  | Readonly<{ status: 'error'; message: string; retry: () => void; invalidSeason: boolean }>
 
 const LOADING = { status: 'loading' } as const
 const BACKFILL_POLL_MS = 3000
+const SEASON_DAYS_STALE_MS = 5 * 60_000
 
 async function requestAdventureActivity(
   request: AdventureRequest,
@@ -58,11 +60,11 @@ function backfillRunning({ seasons }: AdventureActivity): boolean {
 }
 
 function finishedBackfills(
-  previous: AdventureActivity | undefined,
+  previous: AdventureActivity['seasons'],
   next: AdventureActivity
 ): number[] {
   const running = new Set(
-    previous?.seasons.filter(({ backfill }) => backfill?.running === true).map(({ id }) => id)
+    previous.filter(({ backfill }) => backfill?.running === true).map(({ id }) => id)
   )
 
   return next.seasons
@@ -77,39 +79,33 @@ export function useAdventureActivity(
 ): AdventureActivityResult {
   const request = useAdventureRequest()
   const queryClient = useQueryClient()
-  const { data, error, isPlaceholderData } = useQuery({
+  const { data, error, isPlaceholderData, refetch } = useQuery({
     queryKey: seasonActivityKey(adventureName, season),
     queryFn: async ({ signal }) => {
       const activity = await requestAdventureActivity(request, season, signal)
       signal.throwIfAborted()
-      const currentQuery = queryClient.getQueryCache().find({
-        queryKey: seasonActivityKey(adventureName, season),
-        exact: true
+      const queryKey = seasonsActivityKey(adventureName)
+      const previousSeasons = queryClient
+        .getQueriesData<AdventureActivity>({ queryKey })
+        .flatMap(([, cached]) => cached?.seasons ?? [])
+      const finished = finishedBackfills(previousSeasons, activity)
+
+      // 시즌 목록을 함께 갱신해야 다른 응답이 같은 완료를 다시 처리하지 않는다.
+      queryClient.setQueriesData<AdventureActivity>({ queryKey }, (cached) => {
+        if (cached === undefined) {
+          return cached
+        }
+
+        return { ...cached, seasons: activity.seasons }
       })
 
-      // 받는 동안 받은 시즌 하루 상세는 비어 있으므로, 받기가 끝난 응답에서 한 번만 다시 받는다.
-      const previous = queryClient.getQueryData<AdventureActivity>(
-        seasonActivityKey(adventureName, season)
-      )
-      for (const finished of finishedBackfills(previous, activity)) {
-        queryClient.invalidateQueries({ queryKey: seasonDaysKey(adventureName, finished) })
+      // 받는 동안 조회한 하루 상세가 비어 있어 완료된 시즌만 다시 받는다.
+      for (const seasonId of finished) {
+        queryClient.invalidateQueries({
+          queryKey: seasonDaysKey(adventureName, seasonId),
+          exact: true
+        })
       }
-
-      // 진행 조회는 고른 시즌만 하므로, 받는 동안 열었던 다른 시즌 캐시에는 옛 받기 상태가 남는다.
-      // 새 응답의 시즌 목록을 다른 캐시에도 넣어 시즌을 바꿀 때 이전 진행 상태로 돌아가지 않게 한다.
-      queryClient.setQueriesData<AdventureActivity>(
-        {
-          queryKey: seasonsActivityKey(adventureName),
-          predicate: (query) => query !== currentQuery
-        },
-        (cached) => {
-          if (cached === undefined) {
-            return cached
-          }
-
-          return { ...cached, seasons: activity.seasons }
-        }
-      )
 
       return activity
     },
@@ -128,8 +124,10 @@ export function useAdventureActivity(
 
   if (error != null) {
     const message = error instanceof Error ? error.message : String(error)
+    const invalidSeason =
+      error instanceof AccountRequestError && error.code === 'INVALID_CHARACTER_QUERY'
 
-    return { status: 'error', message }
+    return { status: 'error', message, retry: () => refetch(), invalidSeason }
   }
 
   return LOADING
@@ -147,7 +145,8 @@ export function useAdventureActivitySeasonDays(
   const request = useAdventureRequest()
   const { data, error } = useQuery({
     queryKey: seasonDaysKey(adventureName, season),
-    queryFn: ({ signal }) => requestSeasonDays(request, season, signal)
+    queryFn: ({ signal }) => requestSeasonDays(request, season, signal),
+    staleTime: SEASON_DAYS_STALE_MS
   })
   if (data !== undefined) {
     return { status: 'success', value: data.days }
