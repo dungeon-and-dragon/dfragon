@@ -1,6 +1,5 @@
 export {
   StatsJobService,
-  createCharacterStatsJob,
   createItemAdoptionJob,
   createSetAdoptionJob,
   createSkillAdoptionJob

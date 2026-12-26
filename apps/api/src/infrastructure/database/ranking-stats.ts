@@ -1,5 +1,4 @@
 import {
-  type CharacterStatsSnapshot,
   type DatabaseClient,
   type EquipmentAdoptionDateQuery,
   type FameRankingFilter,
@@ -13,7 +12,6 @@ import {
   type SkillLevelCap,
   type RankedStoredCharacter,
   countFameRanking,
-  readCharacterStatsSnapshot,
   readFameRanking,
   readItemAdoption,
   readItemAdoptionDateSnapshot,
@@ -40,10 +38,6 @@ export class DatabaseRankingStatsRepository implements RankingStatsRepository {
 
   countFameRanking(filter: FameRankingFilter): Promise<number> {
     return countFameRanking(this.client, filter)
-  }
-
-  readCharacterStatsSnapshot(): Promise<CharacterStatsSnapshot | null> {
-    return readCharacterStatsSnapshot(this.client)
   }
 
   readJobSkillAdoptionSnapshot(

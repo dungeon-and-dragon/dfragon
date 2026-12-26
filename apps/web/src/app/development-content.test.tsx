@@ -26,28 +26,36 @@ function renderPath(path: string): Promise<Response> {
   return handler(defaultRenderHandler)
 }
 
-it('개발 홈에 네 분류의 예시 소식과 도구, 통계, 예시 글의 링크를 그린다', async () => {
+it('개발 홈에 세 분류의 예시 소식과 도구, 예시 글의 링크를 그린다', async () => {
   const response = await renderPath('/')
   const html = await response.text()
   const main = html.match(MAIN)?.[0]
 
   expect(response.status).toBe(200)
-  expect(main?.match(EXAMPLE_LABEL)).toHaveLength(6)
+  expect(main?.match(EXAMPLE_LABEL)).toHaveLength(5)
   expect(main).not.toContain('아직 등록된 소식이 없습니다.')
-  for (const category of ['tool', 'stats', 'update', 'blog']) {
+  for (const category of ['tool', 'update', 'blog']) {
     expect(main).toContain(`data-category="${category}"`)
   }
 
   for (const path of [
     '/soul-prices',
     '/simulator',
-    '/stats',
     '/search',
     ...SAMPLE_POSTS.map((post) => post.path)
   ]) {
     expect(main).toContain(`href="${path}"`)
   }
   expect(html).not.toContain('http://dfragon-api-dev:3000')
+})
+
+it('끝에 슬래시가 있는 주소도 /stats로 이동한 뒤 404를 반환한다', async () => {
+  const redirect = await renderPath('/stats/')
+  expect(redirect.status).toBe(307)
+  expect(redirect.headers.get('location')).toBe('/stats')
+
+  const response = await renderPath('/stats')
+  expect(response.status).toBe(404)
 })
 
 it('개발 블로그 목록과 글을 열면 예시 글, 제목 앵커와 관련 도구 링크가 보인다', async () => {

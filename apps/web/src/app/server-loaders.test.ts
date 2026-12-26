@@ -201,18 +201,6 @@ it('랭킹 loader는 검색 조건이 없거나 검색 기준만 있는 주소�
   expect(requestedSearches()).toEqual([])
 })
 
-it('통계 loader는 캐릭터 통계를 서버에서 받아 캐시에 둔다', async () => {
-  const { characterStatsHandlers } = await import('#pages/stats/api/stats.handlers')
-  const { Route } = await import('./routes/stats.index')
-  const loader = Route.options.loader as Loader
-
-  server.use(characterStatsHandlers.stats)
-  await loader({ context: { queryClient }, params: {}, deps: {} })
-
-  expect(requestedSearches()).toEqual(['/stats'])
-  expect(queryClient.getQueryData(['stats'])).toBeDefined()
-})
-
 it('서버에서 아카이브 주소를 열면 통계 API나 정적 파일을 미리 요청하지 않는다', async () => {
   const { getRouter } = await import('./router')
 

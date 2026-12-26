@@ -1,6 +1,4 @@
 import type {
-  CharacterStats,
-  CharacterStatsSnapshot,
   JobSkillAdoption,
   JobSkillAdoptionSnapshot,
   CharacterEquipmentSet,
@@ -204,22 +202,6 @@ export type FameRankingResponse = {
   pageCount: number
 }
 
-export type StatsResponse = {
-  total: number
-  servers: { serverId: string; count: number }[]
-  jobs: {
-    jobId: string
-    jobGrowId: string
-    jobName: string
-    jobGrowName: string
-    count: number
-    averageFame: number | null
-    fameBuckets: { from: number; to: number; count: number }[]
-  }[]
-  fameDistribution: { from: number; to: number; count: number }[]
-  computedAt: string | null
-}
-
 export type SkillStatsResponse = {
   minFame: number | null
   sampleSize: number
@@ -231,13 +213,6 @@ export type SkillStatsResponse = {
   computedAt: string | null
   topCount: number
   levelCaps: { name: string; maxLevel: number }[]
-}
-
-const emptyCharacterStats: CharacterStats = {
-  total: 0,
-  servers: [],
-  jobs: [],
-  fameDistribution: []
 }
 
 const emptyJobSkillAdoption: JobSkillAdoption = {
@@ -261,17 +236,6 @@ export function toFameRankingResponse({
   })
 
   return { characters: rows, pageCount }
-}
-
-export function toStatsResponse(snapshot: CharacterStatsSnapshot | null): StatsResponse {
-  if (snapshot === null) {
-    return { ...emptyCharacterStats, computedAt: null }
-  }
-
-  const { computedAt: storedAt, ...stats } = snapshot
-  const computedAt = storedAt.toISOString()
-
-  return { ...stats, computedAt }
 }
 
 export function toSkillStatsResponse(

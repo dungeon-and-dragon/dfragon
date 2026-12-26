@@ -37,29 +37,9 @@ export const fameRankingSchema = z.object({
   pageCount: count
 })
 
-const fameBucketSchema = z.object({ from: count, to: count, count })
-
-export const characterStatsSchema = z.object({
-  computedAt: z.iso.datetime().nullable(),
-  total: count,
-  servers: z.array(z.object({ serverId: characterIdentitySchema.shape.serverId, count })),
-  jobs: z.array(
-    z.object({
-      jobId: z.string(),
-      jobGrowId: z.string(),
-      jobName: z.string(),
-      jobGrowName: z.string(),
-      count,
-      fameBuckets: z.array(fameBucketSchema)
-    })
-  ),
-  fameDistribution: z.array(fameBucketSchema)
-})
-
 export type StoredCharacter = z.infer<typeof storedCharacterSchema>
 export type FameRanking = z.infer<typeof fameRankingSchema>
 export type RankedCharacter = FameRanking['characters'][number]
-export type CharacterStats = z.infer<typeof characterStatsSchema>
 
 // 없으면 명성 순이다. 점수 순이면 그 점수가 저장된 캐릭터만 나온다.
 export const SCORE_SORTS = ['equipmentScore', 'buffScore'] as const

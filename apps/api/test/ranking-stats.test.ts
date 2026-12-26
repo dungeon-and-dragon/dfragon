@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay, setImmediate as nextTurn } from 'node:timers/promises'
 import type {
-  CharacterStats,
   EquipmentAdoptionDateQuery,
   FameRankingFilter,
   ItemAdoption,
@@ -21,7 +20,7 @@ import { createApiHttpApp } from '../src/runtime/api-app.js'
 import type { RankingStatsRepository } from '../src/application/ranking-stats/repository.js'
 import { RankingStatsService } from '../src/application/ranking-stats/service.js'
 
-// 합성 캐릭터다. DB 읽기는 fake이며 필터, 정렬과 집계는 container-ranking-stats-check.mjs가 실제 DB로 확인한다.
+// 합성 캐릭터다. DB 읽기는 fake이며 필터와 정렬은 container-ranking-stats-check.mjs가 실제 DB로 확인한다.
 const fetchedAt = new Date('2026-11-06T00:00:00.000Z')
 function character(characterId: string, fame: number): RankedStoredCharacter {
   return {
@@ -51,32 +50,6 @@ const femalePriestJobId = '0c1b401bb09241570d364420b3ba3fd7'
 const crusaderGrowId = '37495b941da3b1661bc900e68ef3b2c6'
 const maleCrusaderQuery = `jobId=${malePriestJobId}&jobGrowId=${crusaderGrowId}`
 
-const stats: CharacterStats = {
-  total: 3,
-  servers: [{ serverId: 'cain', count: 3 }],
-  jobs: [
-    {
-      jobId: 'synthetic-job',
-      jobGrowId: 'synthetic-grow',
-      jobName: '귀검사(남)',
-      jobGrowName: '眞 웨펀마스터',
-      count: 2,
-      averageFame: 70001,
-      fameBuckets: [{ from: 70000, to: 80000, count: 2 }]
-    },
-    {
-      jobId: 'synthetic-job',
-      jobGrowId: 'synthetic-base',
-      jobName: '귀검사(남)',
-      jobGrowName: '없음',
-      count: 1,
-      averageFame: null,
-      fameBuckets: []
-    }
-  ],
-  fameDistribution: [{ from: 70000, to: 71000, count: 2 }]
-}
-
 const adoption: JobSkillAdoption = {
   minFame: 70000,
   sampleSize: 2,
@@ -105,7 +78,6 @@ function adoptionSnapshot(job: JobSkillAdoptionQuery): JobSkillAdoptionSnapshot 
 const unusedReader: RankingStatsRepository = {
   readFameRanking: async () => assert.fail('랭킹을 읽으면 안 된다'),
   countFameRanking: async () => assert.fail('랭킹 수를 세면 안 된다'),
-  readCharacterStatsSnapshot: async () => assert.fail('통계를 읽으면 안 된다'),
   readJobSkillAdoptionSnapshot: async () => assert.fail('스킬 채택률을 읽으면 안 된다'),
   readSkillAdoptionDateSnapshot: async () => assert.fail('날짜별 스킬 채택률을 읽으면 안 된다'),
   readSetAdoption: async () => assert.fail('세트 선택 수를 읽으면 안 된다'),
@@ -801,63 +773,6 @@ test('role은 남성 크루세이더 전직이 아니거나 값이 다르거나 
   }
 })
 
-test('통계는 요청마다 저장분을 읽어 저장된 값과 계산 시각을 준다', async () => {
-  let stored = { ...stats, computedAt }
-  const { app, origin } = await listen({
-    ...unusedReader,
-    readCharacterStatsSnapshot: async () => stored
-  })
-  try {
-    const first = await getJson(origin, '/stats')
-    const nextComputedAt = new Date('2026-11-07T15:00:00.000Z')
-    stored = { ...stats, total: 4, computedAt: nextComputedAt }
-    const next = await getJson(origin, '/stats')
-
-    assert.deepEqual(first, {
-      status: 200,
-      body: { ...stats, computedAt: '2026-11-06T15:00:00.000Z' }
-    })
-    assert.deepEqual(next, {
-      status: 200,
-      body: { ...stats, total: 4, computedAt: '2026-11-07T15:00:00.000Z' }
-    })
-  } finally {
-    await app.close()
-  }
-})
-
-test('통계 저장분이 없으면 0과 빈 목록, computedAt null을 준다', async () => {
-  const { app, origin } = await listen({
-    ...unusedReader,
-    readCharacterStatsSnapshot: async () => null
-  })
-  try {
-    assert.deepEqual(await getJson(origin, '/stats'), {
-      status: 200,
-      body: { total: 0, servers: [], jobs: [], fameDistribution: [], computedAt: null }
-    })
-  } finally {
-    await app.close()
-  }
-})
-
-test('통계 저장분 읽기가 실패하면 500 INTERNAL_SERVER_ERROR를 준다', async () => {
-  const { app, origin } = await listen({
-    ...unusedReader,
-    readCharacterStatsSnapshot: async () => {
-      throw new Error('synthetic database failure')
-    }
-  })
-  try {
-    const { status, body } = await getJson(origin, '/stats')
-
-    assert.equal(status, 500)
-    assert.equal(body.error.code, 'INTERNAL_SERVER_ERROR')
-  } finally {
-    await app.close()
-  }
-})
-
 test('명성 랭킹 수를 세지 못하면 목록을 읽지 않고 500 INTERNAL_SERVER_ERROR를 준다', async () => {
   const { app, origin } = await listen({
     ...unusedReader,
@@ -1101,16 +1016,12 @@ test('세트, 아이템 선택 수는 전직이 없거나 표본과 함께 준 s
   }
 })
 
-test('DB 설정이 없는 API는 빈 랭킹, 0인 통계와 세트, 아이템 선택 수, computedAt null을 준다', async () => {
+test('DB 설정이 없으면 랭킹은 비어 있고 세트, 아이템 통계의 표본 수는 0, computedAt은 null이다', async () => {
   const { app, origin } = await listen()
   try {
     assert.deepEqual(await getJson(origin, '/rankings/fame'), {
       status: 200,
       body: { characters: [], pageCount: 0 }
-    })
-    assert.deepEqual(await getJson(origin, '/stats'), {
-      status: 200,
-      body: { total: 0, servers: [], jobs: [], fameDistribution: [], computedAt: null }
     })
     assert.deepEqual(await getJson(origin, '/stats/sets?jobId=synthetic-job'), {
       status: 200,

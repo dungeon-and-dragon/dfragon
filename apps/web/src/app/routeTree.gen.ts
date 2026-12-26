@@ -36,7 +36,6 @@ import { Route as LabAuctionOrbsRouteImport } from './routes/lab.auction-orbs'
 import { Route as LabEnchantsRouteImport } from './routes/lab.enchants'
 import { Route as LabEpicSoulsRouteImport } from './routes/lab.epic-souls'
 import { Route as LabMultisearchRouteImport } from './routes/lab.multisearch'
-import { Route as StatsIndexRouteImport } from './routes/stats.index'
 import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
@@ -192,11 +191,6 @@ const LabMultisearchRoute = LabMultisearchRouteImport.update({
   path: '/lab/multisearch',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StatsIndexRoute = StatsIndexRouteImport.update({
-  id: '/stats/',
-  path: '/stats/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StatsCombosRoute = StatsCombosRouteImport.update({
   id: '/stats/combos',
   path: '/stats/combos',
@@ -332,7 +326,6 @@ export interface FileRoutesByFullPath {
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
-  '/stats/': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -380,7 +373,6 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogIndexRoute
   '/clears': typeof ClearsIndexRoute
   '/lab': typeof LabIndexRoute
-  '/stats': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/public/$adventureId': typeof AdventuresPublicAdventureIdRoute
@@ -428,7 +420,6 @@ export interface FileRoutesById {
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
-  '/stats/': typeof StatsIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -478,7 +469,6 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/clears/'
     | '/lab/'
-    | '/stats/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/adventures/owned/$adventureId'
@@ -526,7 +516,6 @@ export interface FileRouteTypes {
     | '/blog'
     | '/clears'
     | '/lab'
-    | '/stats'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/adventures/public/$adventureId'
@@ -573,7 +562,6 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/clears/'
     | '/lab/'
-    | '/stats/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/adventures/owned/$adventureId'
@@ -622,7 +610,6 @@ export interface RootRouteChildren {
   BlogIndexRoute: typeof BlogIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
   LabIndexRoute: typeof LabIndexRoute
-  StatsIndexRoute: typeof StatsIndexRoute
   AdventuresAdventureNameEquipmentRoute: typeof AdventuresAdventureNameEquipmentRoute
   AdventuresAdventureNameTimelineRoute: typeof AdventuresAdventureNameTimelineRoute
   AdventuresOwnedAdventureIdRoute: typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -825,13 +812,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabMultisearchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stats/': {
-      id: '/stats/'
-      path: '/stats'
-      fullPath: '/stats/'
-      preLoaderRoute: typeof StatsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/stats/combos': {
       id: '/stats/combos'
       path: '/stats/combos'
@@ -1015,7 +995,6 @@ const rootRouteChildren: RootRouteChildren = {
   BlogIndexRoute: BlogIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
   LabIndexRoute: LabIndexRoute,
-  StatsIndexRoute: StatsIndexRoute,
   AdventuresAdventureNameEquipmentRoute: AdventuresAdventureNameEquipmentRoute,
   AdventuresAdventureNameTimelineRoute: AdventuresAdventureNameTimelineRoute,
   AdventuresOwnedAdventureIdRoute: AdventuresOwnedAdventureIdRouteWithChildren,

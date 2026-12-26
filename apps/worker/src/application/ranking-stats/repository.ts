@@ -1,6 +1,4 @@
 import type {
-  CharacterStats,
-  CharacterStatsSnapshot,
   JobSkillAdoption,
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
@@ -10,8 +8,6 @@ import type {
 } from '@dfragon/database'
 
 export interface StatsJobRepository {
-  readCharacterStats(): Promise<CharacterStats>
-  saveCharacterStats(snapshot: CharacterStatsSnapshot): Promise<void>
   readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
   readJobSkillAdoption(
     job: JobSkillAdoptionQuery,

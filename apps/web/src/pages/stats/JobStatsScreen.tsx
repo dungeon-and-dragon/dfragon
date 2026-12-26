@@ -321,11 +321,7 @@ export function JobStatsScreen({
       </div>
       <SkillWindowColumns sideWidth="wide" main={skill.main} side={skill.side} />
       {setStats.status === 'success' && setStats.value.computedAt !== null && (
-        <StatsNote
-          count={setStats.value.sampleSize}
-          computedAt={setStats.value.computedAt}
-          archived
-        />
+        <StatsNote count={setStats.value.sampleSize} computedAt={setStats.value.computedAt} />
       )}
     </div>
   )

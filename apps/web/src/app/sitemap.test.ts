@@ -75,7 +75,7 @@ it('아카이브 목록과 각 기록 화면은 공개 주소 목록에서 빼�
   const urls = sitemapUrls()
 
   expect(urls.some((url) => url.startsWith(`${SITE_ORIGIN}/clears`))).toBe(false)
-  expect(urls).toContain(`${SITE_ORIGIN}/stats`)
+  expect(urls).not.toContain(`${SITE_ORIGIN}/stats`)
 
   for (const path of [
     '/archive',
