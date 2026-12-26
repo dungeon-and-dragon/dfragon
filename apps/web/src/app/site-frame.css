@@ -70,12 +70,13 @@
   gap: var(--site-panel-gap, var(--spacing-4));
 }
 
-.site-workspace:has(.site-main > .site-panel-fill) {
+.site-workspace:has(.site-main .site-panel-fill) {
   .site-content {
     align-items: stretch;
   }
 
-  .site-main {
+  .site-main,
+  .site-panels > [role='tabpanel']:has(> .site-panel-fill) {
     display: grid;
     flex-grow: 1;
   }

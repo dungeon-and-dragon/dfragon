@@ -194,7 +194,7 @@ export function AdventureVerification({
 
   if (verified !== null) {
     return (
-      <div className="site-panels">
+      <div className="site-panels site-panel-fill min-w-0 justify-center">
         <section className="site-panel mx-auto w-full max-w-[520px]">
           <div className="section-title">
             <h1>모험단 인증 완료</h1>
@@ -215,7 +215,7 @@ export function AdventureVerification({
   }
 
   return (
-    <div className="site-panels">
+    <div className="site-panels site-panel-fill min-w-0 justify-center">
       <section className="site-panel mx-auto w-full max-w-[520px]">
         <div className="section-title">
           <h1>{challenge !== null || reverify ? '모험단 인증' : '모험단 연동'}</h1>
@@ -290,56 +290,40 @@ export function AdventureVerification({
               </div>
             </>
           ) : (
-            <>
-              <div className="flex flex-col gap-3">
-                {reverify ? (
-                  <strong className="text-base text-fg">{name}</strong>
-                ) : (
-                  <TextField invalid={alreadyOwned}>
-                    <TextFieldLabel>모험단명</TextFieldLabel>
-                    <TextFieldInput
-                      value={adventureName}
-                      onChange={changeAdventureName}
-                      maxLength={40}
-                      placeholder="모험단명 입력"
-                      disabled={pending || atLimit}
-                      autoComplete="off"
-                    />
-                  </TextField>
-                )}
-                {atLimit && !alreadyOwned && (
-                  <VerificationNotice message="한 계정에 모험단을 최대 10개까지 연동할 수 있습니다." />
-                )}
-                {issueFailure !== undefined && <VerificationNotice message={issueFailure} />}
-                {retrySeconds > 0 && (
-                  <span className="num text-xs text-fg-muted">다시 시도까지 {retrySeconds}초</span>
-                )}
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={pending}
-                    disabled={pending || retrySeconds > 0 || !canIssue}
-                  >
-                    인증 시작
-                  </Button>
-                </div>
+            <div className="flex flex-col gap-3">
+              {reverify ? (
+                <strong className="text-base text-fg">{name}</strong>
+              ) : (
+                <TextField invalid={alreadyOwned}>
+                  <TextFieldLabel>모험단명</TextFieldLabel>
+                  <TextFieldInput
+                    value={adventureName}
+                    onChange={changeAdventureName}
+                    maxLength={40}
+                    placeholder="모험단명 입력"
+                    disabled={pending || atLimit}
+                    autoComplete="off"
+                  />
+                </TextField>
+              )}
+              {atLimit && !alreadyOwned && (
+                <VerificationNotice message="한 계정에 모험단을 최대 10개까지 연동할 수 있습니다." />
+              )}
+              {issueFailure !== undefined && <VerificationNotice message={issueFailure} />}
+              {retrySeconds > 0 && (
+                <span className="num text-xs text-fg-muted">다시 시도까지 {retrySeconds}초</span>
+              )}
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={pending}
+                  disabled={pending || retrySeconds > 0 || !canIssue}
+                >
+                  인증 시작
+                </Button>
               </div>
-              <dl className="grid gap-3 rounded-panel border border-line bg-surface p-4 text-xs sm:grid-cols-3">
-                <div className="flex flex-col gap-1">
-                  <dt className="font-semibold text-fg">1. 대상 추첨</dt>
-                  <dd className="text-fg-muted">12부위 착용, 명성 상위 5명</dd>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <dt className="font-semibold text-fg">2. 장비 해제</dt>
-                  <dd className="text-fg-muted">지정 부위 1곳 해제</dd>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <dt className="font-semibold text-fg">3. 수동 확인</dt>
-                  <dd className="text-fg-muted">10분 유효, 최대 10회</dd>
-                </div>
-              </dl>
-            </>
+            </div>
           )}
         </form>
       </section>

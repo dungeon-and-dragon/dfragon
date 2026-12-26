@@ -86,12 +86,12 @@ function withoutAdventureName(search: Record<string, unknown>) {
 
 function VerificationRequired({ adventureId }: { adventureId?: string }): React.JSX.Element {
   return (
-    <section className="flex flex-col items-center">
-      <StateMessage kind="empty">
+    <section className="site-panel-fill flex flex-col items-center justify-center gap-3 px-4 py-3">
+      <p className="m-0 text-center text-sm font-semibold text-fg">
         {adventureId ? '이 모험단을 다시 인증해 주세요.' : '모험단 인증이 필요합니다.'}
-      </StateMessage>
+      </p>
       <Link
-        className="btn btn-primary btn-sm mb-4"
+        className="btn btn-primary btn-sm"
         to="/account/adventure-verification"
         search={{ adventureId }}
       >
@@ -237,7 +237,7 @@ function AdventureSelection({
 
   return (
     <Tabs.Root
-      className="site-panels gap-0!"
+      className="site-panels min-w-0 gap-0!"
       value={searchOpen ? SEARCH_TAB : ownedTab}
       onValueChange={changeTab}
     >
@@ -260,7 +260,7 @@ function AdventureSelection({
       <Tabs.Panel value={ownedTab} className="site-panel min-w-0">
         {!searchOpen && renderOwned()}
       </Tabs.Panel>
-      <Tabs.Panel value={SEARCH_TAB} className="min-w-0 [&>.site-panel-fill]:min-h-[55dvh]">
+      <Tabs.Panel value={SEARCH_TAB} className="min-w-0">
         {searchOpen && (
           <PublicAdventureSearch
             adventureName={searchName}
