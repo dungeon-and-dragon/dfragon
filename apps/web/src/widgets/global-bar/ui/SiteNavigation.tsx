@@ -138,7 +138,8 @@ function Brand({ onClick }: { onClick?: (event: MouseEvent<HTMLAnchorElement>) =
       className="site-brand focus-ring"
       onClick={onClick}
     >
-      {PRODUCT_NAME}
+      <img src="/icons/dfragon-192.png" alt="" width={24} height={24} className="site-brand-icon" />
+      <span>{PRODUCT_NAME}</span>
     </Link>
   )
 }
