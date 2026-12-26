@@ -1,10 +1,11 @@
 import { Menu } from '@base-ui/react/menu'
-import { AdventureIcon, Button, ChevronDownIcon, ChevronRightIcon } from '@dfragon/ui'
+import { AdventureIcon, Button, ChevronDownIcon } from '@dfragon/ui'
 import { Link, useLocation, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { accountErrorMessage, useAccountSession } from '#entities/account'
 import { DiscordLogin, ProfileAvatar, profileName } from '#features/discord-login'
 import { confirmPageExit } from '#shared/lib/confirmPageExit'
+import { SitePathTrail } from './SitePathTrail'
 
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 
@@ -113,6 +114,37 @@ function AccountMenu({
   )
 }
 
+function pathSegments(
+  pathname: string,
+  page: string | undefined,
+  signedIn: boolean
+): readonly string[] {
+  if (pathname === '/adventures' || pathname === '/adventures/') {
+    const title = signedIn ? '내 모험단' : '모험단'
+
+    return [title]
+  }
+
+  if (pathname === '/account/adventure-verification') {
+    const title = page ?? '모험단 인증'
+
+    return ['내 모험단', title]
+  }
+
+  if (pathname.startsWith('/account')) {
+    const fallback = pathname === '/account/consent' ? '가입 약관' : '계정 설정'
+    const title = page ?? fallback
+
+    return ['계정', title]
+  }
+
+  if (page === undefined) {
+    return []
+  }
+
+  return [page]
+}
+
 export function SiteAccountBar(): React.JSX.Element {
   const { pathname } = useLocation()
   const { account } = useAccountSession()
@@ -122,29 +154,11 @@ export function SiteAccountBar(): React.JSX.Element {
   })
   const titleSuffix = ' - DFragon'
   const page = title?.endsWith(titleSuffix) ? title.slice(0, -titleSuffix.length) : title
-  let parent: string | undefined
-  let current = page
-
-  if (pathname === '/adventures' || pathname === '/adventures/') {
-    parent = account === null ? '모험단' : '내 모험단'
-    current = undefined
-  } else if (pathname === '/account/adventure-verification') {
-    parent = '내 모험단'
-    current = page ?? '모험단 인증'
-  } else if (pathname.startsWith('/account')) {
-    parent = '계정'
-    current = page ?? (pathname === '/account/consent' ? '가입 약관' : '계정 설정')
-  }
+  const segments = pathSegments(pathname, page, account !== null)
 
   return (
     <header className="site-panel site-account-bar" aria-label="화면 경로 및 계정">
-      <div className="flex min-w-0 items-center gap-1 text-xs text-fg-muted">
-        {parent !== undefined && <span>{parent}</span>}
-        {parent !== undefined && current !== undefined && (
-          <ChevronRightIcon aria-hidden="true" className="size-3 text-fg-subtle" />
-        )}
-        {current !== undefined && <span className="truncate font-semibold text-fg">{current}</span>}
-      </div>
+      <SitePathTrail segments={segments} />
       <SiteAccount />
     </header>
   )

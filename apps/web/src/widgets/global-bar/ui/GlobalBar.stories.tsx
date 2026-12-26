@@ -4,6 +4,7 @@ import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { CharacterSearchBox } from './CharacterSearchBox'
 import { SiteNavigation } from './SiteNavigation'
+import { SitePathTrail } from './SitePathTrail'
 import { TodayGrade } from './TodayGrade'
 
 const meta = {
@@ -43,6 +44,17 @@ export const 검색창있는상단바: Story = {
     <StoryFrame path="/find">
       <NavigationExample />
     </StoryFrame>
+  )
+}
+
+export const 화면경로: Story = {
+  name: '화면 경로',
+  render: () => (
+    <div className="flex flex-col gap-4 p-6">
+      <SitePathTrail segments={['모험단']} />
+      <SitePathTrail segments={['내 모험단', '모험단 인증']} />
+      <SitePathTrail segments={['내 모험단', '전체 보기', '그룹']} />
+    </div>
   )
 }
 
