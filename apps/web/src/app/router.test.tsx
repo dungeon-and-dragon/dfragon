@@ -331,7 +331,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(brand.textContent).toBe('DFragon')
   expect(brand.querySelector('img')?.getAttribute('src')).toBe('/icons/dfragon-192.png')
   expect(brand.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
-  expect(header.textContent).toContain('멀티서치')
+  expect(header.textContent).not.toContain('멀티서치')
   expect(siteMenu().closest('aside')?.querySelector('a[aria-label="DFragon 첫 화면"]')).toBeNull()
   expect(currentMenu()).toBe('멀티서치')
   expect(
@@ -770,7 +770,7 @@ it('던전앤라이프 주소를 열면 재료 탭과 첫 상세를 그리고 �
   })
   expect(document.title).toBe('던전앤라이프 - DFragon')
   expect(currentMenu()).toBe('던전앤라이프')
-  expect(container.querySelector('.site-account-bar')?.textContent).toContain('던전앤라이프')
+  expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('던전앤라이프')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('던전앤라이프')
 })
 
