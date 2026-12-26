@@ -2,7 +2,6 @@ import {
   PROFESSION_KINDS,
   type ProfessionCatalogRecipe,
   type ProfessionKind,
-  type ProfessionRecipeCategory,
   type ProfessionsCatalog
 } from '@dfragon/lib/professions'
 import {
@@ -33,8 +32,7 @@ import { RecipeTable } from './RecipeTable'
 const CATEGORIES = [
   { value: 'all', label: '전체' },
   { value: 'craft', label: '일반 제작' },
-  { value: 'conversion', label: '변환' },
-  { value: 'scroll', label: '주문서' }
+  { value: 'conversion', label: '변환' }
 ] as const
 const SORTS = [
   { value: 'level', label: '레벨순' },
@@ -63,7 +61,7 @@ function Calculator({
   recipeKeys: string[]
 }) {
   const [profession, setProfession] = useState<ProfessionKind>('alchemist')
-  const [category, setCategory] = useState<'all' | ProfessionRecipeCategory>('all')
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]['value']>('all')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string>()
   const scrollTarget = useRef<string | undefined>(undefined)
