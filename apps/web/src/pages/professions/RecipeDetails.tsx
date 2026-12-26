@@ -1,5 +1,5 @@
 import type { ProfessionCatalogItem, ProfessionCatalogRecipe } from '@dfragon/lib/professions'
-import { ArrowRightIcon, ChipGroup, StatusChip } from '@dfragon/ui'
+import { ChipGroup, StatusChip } from '@dfragon/ui'
 import { type ChangeEvent, type ReactNode, useState } from 'react'
 import { calculateRecipe, type CraftOptions, type MaterialCost } from '#entities/profession'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
@@ -7,11 +7,10 @@ import { gold } from './gold'
 import { MarketPrice, ProfessionIcon } from './price'
 import { materialRecipe, PROFESSIONS, type RecipeNavigation } from './recipeNavigation'
 
-const SOURCES = { auction: '경매장', npc: 'NPC', manual: '직접 입력', abello: '아벨로' }
+const SOURCES = { auction: null, npc: 'NPC', manual: '직접 입력', abello: '아벨로' }
 const METHODS = [
-  { value: 'auto', label: '자동' },
-  { value: 'craft', label: '직작' },
-  { value: 'buy', label: '구매' }
+  { value: 'buy', label: '구매' },
+  { value: 'craft', label: '직작' }
 ] as const
 const TARGETS = [
   { value: 'count', label: '제작 횟수' },
@@ -46,7 +45,7 @@ function Amount({
   }
 
   return (
-    <label className="flex items-center justify-self-end gap-x-2 gap-y-1 text-xs text-fg-muted">
+    <label className="flex min-w-0 max-w-full items-center justify-self-end gap-x-2 gap-y-1 whitespace-nowrap text-xs text-fg-muted">
       {label}
       <input
         className="field-inline h-control-sm w-[7.5rem] min-w-0 px-2 text-right text-sm tabular-nums text-fg"
@@ -94,11 +93,15 @@ function UnitPrice({
   options,
   failed,
   update
-}: Adjustments & { item: ProfessionCatalogItem; label?: string; children?: ReactNode }) {
+}: Adjustments & { item: ProfessionCatalogItem; label: ReactNode; children?: ReactNode }) {
   const { manualPricesByItemKey, prices } = options
   const price = prices[item.key]
   const auctionPrice = price?.status === 'ok' ? price.unitPrice : null
   const suggestedPrice = auctionPrice ?? item.npcGoldPrice
+  const manualPrice = manualPricesByItemKey?.[item.key]
+  const marketPriceInPlaceholder = price?.status === 'ok' && manualPrice === undefined
+  const showMarketPrice =
+    (item.tradeable || item.npcGoldPrice === null) && !marketPriceInPlaceholder
 
   function changePrice(value?: number) {
     const next = withValue(manualPricesByItemKey, item.key, value)
@@ -106,19 +109,23 @@ function UnitPrice({
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-x-4 gap-y-2 max-sm:[&>label]:flex-col max-sm:[&>label]:items-start sm:grid-cols-[minmax(0,1fr)_10rem_12rem]">
-      <div className="flex flex-wrap items-center justify-end gap-2 text-right tabular-nums max-sm:col-span-2">
-        {label && <span className="mr-auto">{label}</span>}
-        {item.npcGoldPrice !== null && <span>NPC {gold(item.npcGoldPrice)}</span>}
-        {(item.tradeable || item.npcGoldPrice === null) && (
-          <MarketPrice item={item} price={price} failed={failed} />
+    <div className="grid grid-cols-2 items-center gap-2 @min-[624px]:grid-cols-[minmax(0,1fr)_7rem_6.75rem_9rem] @min-[800px]:grid-cols-[minmax(0,1fr)_9.5rem_11rem_11.5rem] @min-[800px]:gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {label}
+        {item.npcGoldPrice !== null && (
+          <span className="text-xs tabular-nums text-fg-muted">NPC {gold(item.npcGoldPrice)}</span>
+        )}
+        {showMarketPrice && (
+          <span className="text-xs text-fg-muted">
+            <MarketPrice item={item} price={price} failed={failed} />
+          </span>
         )}
       </div>
       <Amount
         label="단가"
         name={item.name + ' 단가'}
         placeholder={suggestedPrice !== null ? gold(suggestedPrice) : undefined}
-        value={manualPricesByItemKey?.[item.key]}
+        value={manualPrice}
         change={changePrice}
       />
       {children}
@@ -139,10 +146,12 @@ function Materials({ parts, ...controls }: MaterialControls & { parts: MaterialC
 }
 
 function Material({ part, ...controls }: MaterialControls & { part: MaterialCost }) {
-  const { item, quantity, method, purchase, cost, children, craftCost, craftCount, canCraft } = part
+  const { item, quantity, method, purchase, cost, children, craftCount, canCraft } = part
   const { options, update, navigation } = controls
   const { craftOverridesByItemKey, ownedByItemKey } = options
   const target = materialRecipe(navigation, item.key)
+  const override = craftOverridesByItemKey?.[item.key] ?? 'buy'
+  const source = method === 'craft' ? '직작 ' + craftCount + '회' : SOURCES[purchase.source]
 
   function openMaterial() {
     if (target) {
@@ -159,47 +168,49 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
     update({ ownedByItemKey: next })
   }
 
-  return (
-    <li className="border-0 border-t border-solid border-line py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <ProfessionIcon item={item} />
-          {target ? (
-            <button
-              type="button"
-              aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
-              className="focus-ring-inset inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-signal hover:text-signal-hover"
-              onClick={openMaterial}
-            >
-              {item.name}
-              <ArrowRightIcon className="size-icon-sm shrink-0" />
-            </button>
-          ) : (
-            <strong>{item.name}</strong>
-          )}
-          <span className="tabular-nums">× {quantityText.format(quantity)}</span>
-        </div>
-        {canCraft && (
-          <ChipGroup
-            aria-label={item.name + ' 조달 방식'}
-            items={METHODS}
-            value={craftOverridesByItemKey?.[item.key] ?? 'auto'}
-            onValueChange={changeMethod}
-          />
+  const label = (
+    <>
+      <div className="flex min-w-0 items-center gap-2">
+        <ProfessionIcon item={item} />
+        {target ? (
+          <button
+            type="button"
+            aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
+            className="focus-ring-inset cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold text-signal hover:text-signal-hover"
+            onClick={openMaterial}
+          >
+            {item.name}
+          </button>
+        ) : (
+          <strong>{item.name}</strong>
         )}
-        <span className="flex items-center gap-2">
-          <StatusChip tone="neutral">
-            {method === 'craft' ? '직작 ' + craftCount + '회' : SOURCES[purchase.source]}
-          </StatusChip>
-          <strong className="tabular-nums">{gold(cost)}</strong>
-        </span>
+        <span className="whitespace-nowrap tabular-nums">× {quantityText.format(quantity)}</span>
       </div>
       {canCraft && (
-        <div className="mt-2 flex gap-3 text-xs tabular-nums text-fg-muted">
-          <span>직작 {gold(craftCost)}</span>
-          <span>구매 {gold(purchase.cost)}</span>
-        </div>
+        <ChipGroup
+          aria-label={item.name + ' 조달 방식'}
+          items={METHODS}
+          value={override === 'auto' ? method : override}
+          onValueChange={changeMethod}
+        />
       )}
+    </>
+  )
+
+  return (
+    <li className="border-0 border-t border-solid border-line py-3">
+      <UnitPrice {...controls} item={item} label={label}>
+        <Amount
+          label="보유 수량"
+          name={item.name + ' 보유 수량'}
+          value={ownedByItemKey?.[item.key]}
+          change={changeOwned}
+        />
+        <span className="flex flex-wrap items-center justify-end gap-2 text-right @max-[624px]:col-start-2 @max-[624px]:row-start-1">
+          {source && <StatusChip tone="neutral">{source}</StatusChip>}
+          <strong className="tabular-nums">{gold(cost)}</strong>
+        </span>
+      </UnitPrice>
       {method === 'buy' && purchase.source === 'abello' && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span>
@@ -210,16 +221,6 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
           )}
         </div>
       )}
-      <div className="mt-2">
-        <UnitPrice {...controls} item={item}>
-          <Amount
-            label="보유 수량"
-            name={item.name + ' 보유 수량'}
-            value={ownedByItemKey?.[item.key]}
-            change={changeOwned}
-          />
-        </UnitPrice>
-      </div>
       {children.length > 0 && (
         <div className="mt-3 border-0 border-l border-solid border-line-strong pl-3">
           <Materials parts={children} {...controls} />
