@@ -54,49 +54,34 @@ function costs(title: string) {
   )
 }
 
-const koreanText = /[가-힣]/
+function summaryCosts() {
+  const rows = container.querySelectorAll(
+    'table[aria-label="전문직업별 예상 비용 (골드)"] tbody tr'
+  )
 
-function chartBars() {
-  const chart = container.querySelector('figure[aria-label="전문직업별 마스터 비용 비교"]')!
-
-  return [...chart.querySelectorAll('[data-chart-item]')].map((row) => {
-    const bar = row.querySelector<HTMLElement>('[data-chart-mark]')!
-
-    const barWidth = bar.style.getPropertyValue('--bar-width')
-    const width = parseFloat(barWidth)
-
-    return { text: row.textContent, width }
-  })
+  return [...rows].map((row) =>
+    [...row.querySelectorAll('th, td')].slice(0, 3).map((cell) => cell.textContent)
+  )
 }
 
-it('도입부와 교환 안내, 네 직업과 해체기 튜닝에 그림을 배치하고 실패한 그림만 숨긴다', async () => {
+const previousMaxLevelLabel = /마스터|\bM\b/
+const costChartSelector = '#summary ~ * :is(figure[aria-label], [data-chart-mark])'
+
+it('가이드 이미지와 비용 차트 없이 숙련도와 만렙 비용을 표로 보여 준다', async () => {
   await render()
-  const images = [...container.querySelectorAll<HTMLImageElement>('figure img')]
+  expect(container.querySelector('img[src^="/professions/assets/"]')).toBeNull()
+  expect(container.querySelector(costChartSelector)).toBeNull()
+  expect(container.querySelector('h1')?.textContent).toBe('전문직업 1레벨부터 만렙까지')
+  expect(container.querySelector('#summary')?.textContent).toBe('네 직업 만렙 비용 비교')
   expect(
-    images.map((image) => [
-      image.getAttribute('src'),
-      image.width,
-      image.height,
-      image.getAttribute('loading')
-    ])
-  ).toEqual([
-    ['/professions/assets/hero.webp', 1200, 480, 'eager'],
-    ['/professions/assets/abello-exchange.webp', 1200, 640, 'lazy'],
-    ['/professions/assets/alchemist.webp', 960, 240, 'lazy'],
-    ['/professions/assets/doll-controller.webp', 960, 240, 'lazy'],
-    ['/professions/assets/enchanter.webp', 960, 240, 'lazy'],
-    ['/professions/assets/disjointer.webp', 960, 240, 'lazy'],
-    ['/professions/assets/disjointer-tuning.webp', 1200, 520, 'lazy']
-  ])
-  for (const image of images) {
-    expect(image.alt).toMatch(koreanText)
-  }
-  await act(async () => {
-    images[0].dispatchEvent(new Event('error'))
-  })
-  expect(container.querySelectorAll('figure img')).toHaveLength(6)
-  expect(images[0].isConnected).toBe(false)
-  expect(container.querySelector('#overview')?.textContent).toBe('육성 기준과 계산 방식')
+    container.querySelector('table[aria-label="네 직업 공통 숙련도"] tbody tr:last-child th')
+      ?.textContent
+  ).toBe('만렙')
+  expect(
+    container.querySelector('table[aria-label="전문직업별 예상 비용 (골드)"] thead')?.textContent
+  ).toContain('1 → 만렙')
+  expect(container.textContent).toContain('만렙(숙련도 1,195)')
+  expect(container.textContent).not.toMatch(previousMaxLevelLabel)
 })
 
 it('제조법의 완성품과 재료에 카탈로그의 공식 아이콘만 표시한다', async () => {
@@ -133,7 +118,7 @@ it('제조법의 완성품과 재료에 카탈로그의 공식 아이콘만 표�
     'https://img-api.neople.co.kr/df/items/' + cubeId
   )
   const materials = container.querySelectorAll(
-    'table[aria-label="연금술사 마스터까지 필요한 재료"] tbody th'
+    'table[aria-label="연금술사 만렙까지 필요한 재료"] tbody th'
   )
   expect(materials[0].textContent).toBe('생명의 숨결')
   expect(materials[0].querySelector('img')?.src).toBe(
@@ -148,7 +133,7 @@ it('제조법의 완성품과 재료에 카탈로그의 공식 아이콘만 표�
   expect(recipe.textContent).toBe('전문가용 HP 포션 (1)')
 })
 
-it('세 직업의 두 경로와 해체기 튜닝비를 같은 축에서 비교하고 시세가 도착하면 금액과 막대 길이를 함께 바꾼다', async () => {
+it('요약 표에서 시세가 도착하면 세 직업의 참고가를 갱신하고 해체기 튜닝비는 유지한다', async () => {
   const pending = Promise.withResolvers<void>()
   server.use(
     http.post<never, { itemKeys: string[] }>(pricesUrl, async ({ request }) => {
@@ -159,31 +144,20 @@ it('세 직업의 두 경로와 해체기 튜닝비를 같은 축에서 비교�
     })
   )
   await render()
-  const initial = chartBars()
+  const initial = summaryCosts()
   pending.resolve()
-  expect(initial[0].text).toBe('경매장 즉시 구매참고가1,887,193골드')
-  expect(initial[2].width).toBe(100)
-  expect(initial[0].width).toBeCloseTo(68.84, 1)
+  expect(initial[0]).toEqual(['연금술사', '경매장 즉시 구매', '1,887,193참고가'])
+  expect(initial[6]).toEqual(['해체가', '튜닝만', '2,580,000'])
   await vi.waitFor(() => expect(container.textContent).toContain('2026-12-26 11:34'))
-  const live = chartBars()
-  expect(live.map(({ text }) => text)).toEqual([
-    '경매장 즉시 구매1,727,257골드',
-    '아벨로 교환1,622,730골드',
-    '경매장 즉시 구매1,022,143골드',
-    '아벨로 교환1,037,969골드',
-    '경매장 즉시 구매440,800골드',
-    '아벨로 교환142,880골드',
-    '튜닝만2,580,000골드'
-  ])
-  expect(live[0].width).toBeCloseTo(66.95, 1)
-  expect(live[6].width).toBe(100)
-  const auction = container.querySelector<HTMLButtonElement>('figure button')!
-  await act(async () => auction.click())
-  expect(chartBars().map(({ text }) => text)).toEqual([
-    '아벨로 교환1,622,730골드',
-    '아벨로 교환1,037,969골드',
-    '아벨로 교환142,880골드',
-    '튜닝만2,580,000골드'
+  expect(container.querySelector(costChartSelector)).toBeNull()
+  expect(summaryCosts()).toEqual([
+    ['연금술사', '경매장 즉시 구매', '1,727,257'],
+    ['연금술사', '아벨로 교환', '1,622,730'],
+    ['인형사', '경매장 즉시 구매', '1,022,143'],
+    ['인형사', '아벨로 교환', '1,037,969'],
+    ['마법부여가', '경매장 즉시 구매', '440,800'],
+    ['마법부여가', '아벨로 교환', '142,880'],
+    ['해체가', '튜닝만', '2,580,000']
   ])
 })
 
@@ -218,9 +192,6 @@ it('시세를 한 번에 조회하고 학습비, NPC 구매비, 교환 수량을
     ['440,800', '417,600'],
     ['142,880', '135,360']
   ])
-  expect(
-    container.querySelector('table[aria-label="전문직업별 예상 비용 (골드)"]')?.textContent
-  ).toContain('1,622,730')
 })
 
 it('거래 불가와 식별자가 없는 품목은 요청에서 빼고 매물 없음과 조회 실패는 경로별로 구분한다', async () => {
@@ -264,11 +235,10 @@ it('거래 불가와 식별자가 없는 품목은 요청에서 빼고 매물 �
     ['2,054,736참고가', '1,946,592참고가'],
     ['142,880', '135,360']
   ])
-  expect(
-    chartBars()
-      .slice(4, 6)
-      .map(({ text }) => text)
-  ).toEqual(['경매장 즉시 구매참고가2,054,736골드', '아벨로 교환142,880골드'])
+  expect(summaryCosts().slice(4, 6)).toEqual([
+    ['마법부여가', '경매장 즉시 구매', '2,054,736참고가'],
+    ['마법부여가', '아벨로 교환', '142,880']
+  ])
 })
 
 it('가격 요청이 실패하면 두 경로 모두 기준일 금액을 유지한다', async () => {
@@ -293,7 +263,7 @@ it('카탈로그를 받지 못하면 시세 요청 없이 기준일 금액을 �
 
   await vi.waitFor(() => expect(container.textContent).toContain('시세를 불러오지 못해'))
   expect(requestPrices).not.toHaveBeenCalled()
-  expect(chartBars()[2]).toEqual({ text: '경매장 즉시 구매참고가2,741,595골드', width: 100 })
+  expect(summaryCosts()[2]).toEqual(['인형사', '경매장 즉시 구매', '2,741,595참고가'])
   expect(container.querySelector('table img')).toBeNull()
   expect(costs('인형사')).toEqual([
     ['2,741,595참고가', '2,204,667참고가'],
