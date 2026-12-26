@@ -17,6 +17,7 @@ import {
 } from '#entities/ranking/api/skill-stats.handlers'
 import { storyWeaponMasterCatalog } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
+import { RANKING_COLUMN_SIZES } from '#shared/ui/table-preferences'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -1997,9 +1998,22 @@ it('넓은 조건 검색 표에서 캐릭터 구분선을 양쪽으로 드래그
   const handle = container.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 너비 조절"]')!
   const header = handle.closest('th')!
   const table = header.closest('table')!
-  const column = table.querySelector('col')!
-  // jsdom은 고정 열 520px을 뺀 나머지 폭을 계산하지 않는다.
-  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 672, 40))
+  const columns = [...table.querySelectorAll('col')]
+  const widths = () => columns.map((column) => Number.parseInt(column.style.width, 10))
+  const initial = widths()
+  const start = initial[0]!
+  const others = initial.slice(1)
+  expect(initial.reduce((sum, width) => sum + width, 0)).toBe(1192)
+  expect(start).toBeGreaterThanOrEqual(260)
+  expect(start).toBeLessThanOrEqual(320)
+  const otherIds = ['detail', 'fame', 'score', 'adventure'] as const
+  expect(others).toHaveLength(otherIds.length)
+  for (const [index, id] of otherIds.entries()) {
+    const { size, maxSize } = RANKING_COLUMN_SIZES[id]
+    expect(others[index]).toBeGreaterThan(size)
+    expect(others[index]).toBeLessThanOrEqual(maxSize)
+  }
+  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, start, 40))
 
   await act(async () => {
     handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 912 }))
@@ -2008,19 +2022,15 @@ it('넓은 조건 검색 표에서 캐릭터 구분선을 양쪽으로 드래그
     await act(async () => {
       document.dispatchEvent(new MouseEvent('mousemove', { clientX: 912 + delta }))
     })
-    if (delta === 0) {
-      expect(column.style.width).toBe('')
-    } else {
-      expect(column.style.width).toBe(`${672 + delta}px`)
-    }
+    expect(widths()).toEqual([start + delta, ...others])
     expect(table.style.getPropertyValue('--table-width')).toBe(`${1192 + delta}px`)
   }
   await act(async () => {
     document.dispatchEvent(new MouseEvent('mouseup', { clientX: 914 }))
   })
-  expect(column.style.width).toBe('674px')
+  expect(widths()).toEqual([start + 2, ...others])
   const saved = JSON.parse(localStorage.getItem('dfragon:table-preferences')!)
-  expect(saved.rankings.columnSizing).toEqual({ character: 674 })
+  expect(saved.rankings.columnSizing).toEqual({ character: start + 2 })
 })
 
 it('좁은 표에서 캐릭터 구분선을 줄였다가 시작점으로 돌리면 제한 전의 저장 너비를 복원한다', async ({

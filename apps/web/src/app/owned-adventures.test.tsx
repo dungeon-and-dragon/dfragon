@@ -1266,6 +1266,34 @@ function observeRosterWidth() {
   }
 }
 
+it('넓은 주간 현황에서 선택 열을 제외한 열에 여유 폭을 나누고 조절한 열만 저장한다', async () => {
+  const setWidth = observeRosterWidth()
+  await openWeeklyRoster()
+  await setWidth(1160)
+  const widths = () =>
+    [...main().querySelectorAll('col')].map((column) => Number.parseInt(column.style.width, 10))
+  const initial = widths()
+  expect(initial[0]).toBe(40)
+  expect(initial[1]).toBeGreaterThanOrEqual(260)
+  expect(initial[1]).toBeLessThanOrEqual(320)
+  expect(initial.reduce((sum, width) => sum + width, 0)).toBe(1160)
+  const base = [96, 108, 64, 64, 64, 88]
+  for (const [index, width] of base.entries()) {
+    expect(initial[index + 2]).toBeGreaterThan(width)
+  }
+
+  const resize = main().querySelector('[aria-label="캐릭터 열 너비 조절"]')!
+  await act(async () => {
+    resize.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  })
+  const resized = initial[1]! - 8
+  expect(widths()).toEqual([40, resized, ...initial.slice(2)])
+  const stored = JSON.parse(localStorage.getItem(tableKey)!)
+  expect(stored.ownedRoster.columns.columnSizing).toEqual({ character: resized })
+  await clickText('main .section-title button', '초기화')
+  expect(widths()).toEqual(initial)
+})
+
 it('좁은 표에서 다른 열의 너비를 바꿔도 넓은 화면에서 저장한 캐릭터 열 너비를 유지한다', async () => {
   const setWidth = observeRosterWidth()
   const columns = { columnSizing: { character: 600 } }

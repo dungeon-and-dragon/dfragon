@@ -264,7 +264,6 @@ export function AdventureRosterTable({
         enableHiding: false,
         enableReordering: false,
         ...layout.sizeOf('character'),
-        col: layout.compact ? undefined : <col />,
         header: (column) => <CharacterPinHeader column={column} onTogglePin={toggleCharacterPin} />,
         cell: (row) => (
           <td className="py-0 pl-1 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
@@ -439,7 +438,7 @@ export function AdventureRosterTable({
       <div className="section-title @container/roster">
         <h3 className={hasSelection ? '@max-[700px]/roster:sr-only' : 'mr-auto'}>주간 현황</h3>
         {hasSelection && (
-          <div className="section-title-actions min-w-0 text-xs @max-[580px]/roster:flex-1 @max-[580px]/roster:gap-1">
+          <div className="section-title-actions min-w-0 text-xs @max-[480px]/roster:[&_.btn]:px-1 @max-[580px]/roster:flex-1 @max-[580px]/roster:gap-1">
             <div className="num mr-auto flex flex-wrap items-center gap-x-2 @max-[580px]/roster:flex-col">
               {hasVisibleSelection && <span>{visibleSelectedCount}명 선택</span>}
               {selectionNotice !== null && (
@@ -470,7 +469,7 @@ export function AdventureRosterTable({
             </Button>
           </div>
         )}
-        <div className="shrink-0">
+        <div className="shrink-0 @max-[480px]/roster:[&_.btn]:px-1">
           <TableColumnSettings
             items={layout.items}
             hasChanges={layout.hasChanges}
@@ -509,7 +508,7 @@ export function AdventureRosterTable({
       <div
         ref={observe}
         className="table-scroll @container/adventure [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width)"
-        data-sized={layout.columnSizing.character !== undefined ? '' : undefined}
+        data-sized={!layout.compact || layout.columnSizing.character !== undefined ? '' : undefined}
         style={tableStyle}
       >
         <DataTable
