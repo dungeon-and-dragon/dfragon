@@ -14,12 +14,14 @@ type Props = VerifiedAdventure & {
 
 export function LabAuctionOrbsScreen({
   adventureId,
+  owner,
   characters,
   preserveRosterOrder,
   rosterMessage,
   selection,
   onSelect
 }: Props) {
+  const refreshScope = owner ? `owned:${adventureId}` : `public:${adventureId}`
   const catalog = useCatalog(characters !== undefined || rosterMessage !== undefined)
   const rosterStatus =
     rosterMessage ??
@@ -85,7 +87,7 @@ export function LabAuctionOrbsScreen({
         {selection !== null && selectedOrb !== undefined ? (
           <OrbTable
             key={`${adventureId}:${selection.content}:${orb.id}:${effect?.id}`}
-            adventureId={adventureId}
+            refreshScope={refreshScope}
             orb={selectedOrb}
             content={selection.content}
             characters={characters ?? []}

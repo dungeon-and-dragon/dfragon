@@ -1,6 +1,6 @@
-import { Tabs } from '@dfragon/ui'
+import { SearchIcon, Tabs } from '@dfragon/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useSearch } from '@tanstack/react-router'
+import { Link, Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { z } from 'zod'
 import {
@@ -16,6 +16,9 @@ import { AccountGate } from '#features/discord-login'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { PublicAdventureSearch } from './PublicAdventureSearch'
 
+const SEARCH_TAB = 'search'
+const UNLINKED_TAB = 'unlinked'
+
 // 이름이 없으면(undefined) 저장값을 복원하고, 잘못된 값(null)은 무시한다. 빈 문자열만 저장값을 지운다.
 const adventureNameSchema = z
   .union([z.literal(''), z.string().trim().min(1), z.number().transform(String)])
@@ -27,20 +30,28 @@ export type VerifiedAdventure = {
   adventureName: string
   characters: AdventureCharacter[] | undefined
   preserveRosterOrder?: boolean
-  tabs?: ReactNode
   rosterMessage?: ReactNode
   owner?: { accountId: string; onError: (error: unknown) => void }
 }
 
 type GateProps = {
-  tabsInContent?: boolean
   raiseSearch?: boolean
   children: (adventure: VerifiedAdventure) => ReactNode
 }
 
 export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
   const { status, account } = useAccountSession()
-  const name = useSearch({ strict: false, select: (search) => search.adventureName })
+  const { adventureName: name, searchOpen } = useSearch({
+    strict: false,
+    select: (search) => {
+      const { adventureName } = search
+      const searchOpen = 'view' in search && search.view === SEARCH_TAB
+
+      return { adventureName, searchOpen }
+    },
+    structuralSharing: true
+  })
+
   if (status === 'ready' && account === null) {
     const adventureName = adventureNameSchema.parse(name)
 
@@ -51,13 +62,20 @@ export function VerifiedAdventureGate(props: GateProps): React.JSX.Element {
     )
   }
 
-  if (account !== null && name !== undefined) {
+  if (account !== null && !searchOpen && name !== undefined) {
     return <Navigate to="." search={withoutAdventureName} replace />
   }
 
   return (
     <AccountGate>
-      {(account) => <AdventureSelection accountId={account.id} {...props} />}
+      {(account) => (
+        <AdventureSelection
+          accountId={account.id}
+          searchOpen={searchOpen}
+          searchName={adventureNameSchema.parse(name)}
+          {...props}
+        />
+      )}
     </AccountGate>
   )
 }
@@ -68,7 +86,7 @@ function withoutAdventureName(search: Record<string, unknown>) {
 
 function VerificationRequired({ adventureId }: { adventureId?: string }): React.JSX.Element {
   return (
-    <section className="site-panel flex flex-col items-center">
+    <section className="flex flex-col items-center">
       <StateMessage kind="empty">
         {adventureId ? '이 모험단을 다시 인증해 주세요.' : '모험단 인증이 필요합니다.'}
       </StateMessage>
@@ -85,11 +103,19 @@ function VerificationRequired({ adventureId }: { adventureId?: string }): React.
 
 function AdventureSelection({
   accountId,
-  tabsInContent,
+  searchOpen,
+  searchName,
+  raiseSearch,
   children
-}: GateProps & { accountId: string }) {
+}: GateProps & {
+  accountId: string
+  searchOpen: boolean
+  searchName: string | null | undefined
+}) {
   const { handleError } = useAccountSession()
-  const [selectedId, setSelectedId] = useState<string>()
+  const navigate = useNavigate()
+  const [selectedTab, setSelectedTab] = useState<string>()
+  const [lastSearchName, setLastSearchName] = useState<string | null>()
   const cache = useQueryClient()
   const queryKey = ['verified-adventures', accountId] as const
   const list = useQuery({
@@ -111,6 +137,10 @@ function AdventureSelection({
     staleTime: 0,
     refetchOnWindowFocus: 'always'
   })
+
+  if (searchOpen && searchName !== undefined && searchName !== lastSearchName) {
+    setLastSearchName(searchName)
+  }
 
   function onRosterError(adventureId: string, error: unknown): void {
     handleError(error)
@@ -137,51 +167,111 @@ function AdventureSelection({
     })
   }
 
-  if (list.isPending) {
-    return <StateMessage kind="pending">연동한 모험단 확인 중</StateMessage>
+  const verified = (list.isSuccess ? list.data : [])
+    .filter((adventure) => !adventure.needsVerification)
+    .map((adventure) => {
+      const tab = `adventure:${adventure.adventureId}`
+
+      return { ...adventure, tab }
+    })
+  const active = verified.find((adventure) => adventure.tab === selectedTab) ?? verified[0]
+  const ownedTab = active?.tab ?? UNLINKED_TAB
+
+  if (list.isSuccess && selectedTab !== undefined && selectedTab !== active?.tab) {
+    setSelectedTab(undefined)
   }
 
-  if (list.isError) {
-    return <StateMessage kind="error">{accountErrorMessage(list.error)}</StateMessage>
+  function changeTab(tab: string): void {
+    if (tab === SEARCH_TAB) {
+      const adventureName = lastSearchName ?? undefined
+
+      navigate({
+        to: '.',
+        search: (previous) => ({
+          ...previous,
+          view: SEARCH_TAB,
+          adventureName
+        }),
+        resetScroll: false
+      })
+
+      return
+    }
+
+    setSelectedTab(tab === UNLINKED_TAB ? undefined : tab)
+
+    if (searchOpen) {
+      navigate({
+        to: '.',
+        search: (previous) => ({ ...previous, view: undefined, adventureName: undefined }),
+        resetScroll: false
+      })
+    }
   }
 
-  const verified = list.data.filter((adventure) => !adventure.needsVerification)
-  const active = verified.find((adventure) => adventure.adventureId === selectedId) ?? verified[0]
+  function renderOwned(): ReactNode {
+    if (list.isPending) {
+      return <StateMessage kind="pending">연동한 모험단 확인 중</StateMessage>
+    }
 
-  if (selectedId !== undefined && selectedId !== active?.adventureId) {
-    setSelectedId(undefined)
-  }
+    if (list.isError) {
+      return <StateMessage kind="error">{accountErrorMessage(list.error)}</StateMessage>
+    }
 
-  if (!active) {
-    return <VerificationRequired adventureId={list.data[0]?.adventureId} />
-  }
+    if (!active) {
+      return <VerificationRequired adventureId={list.data[0]?.adventureId} />
+    }
 
-  const tabs = verified.length > 1 && (
-    <Tabs.Root value={active.adventureId} onValueChange={setSelectedId}>
-      <Tabs.List aria-label="모험단 선택">
-        {verified.map(({ adventureId, adventureName }) => (
-          <Tabs.Tab key={adventureId} value={adventureId}>
-            {adventureName}
-          </Tabs.Tab>
-        ))}
-      </Tabs.List>
-    </Tabs.Root>
-  )
-
-  return (
-    <>
-      {!tabsInContent && tabs}
+    return (
       <AdventureRoster
         accountId={accountId}
         adventureId={active.adventureId}
         adventureName={active.adventureName}
-        tabs={tabsInContent ? tabs : null}
         checking={list.isFetching}
         onError={onRosterError}
       >
         {children}
       </AdventureRoster>
-    </>
+    )
+  }
+
+  return (
+    <Tabs.Root
+      className="site-panels gap-0!"
+      value={searchOpen ? SEARCH_TAB : ownedTab}
+      onValueChange={changeTab}
+    >
+      <div className="site-panel">
+        <Tabs.List aria-label="모험단 선택">
+          {verified.length === 0 && <Tabs.Tab value={UNLINKED_TAB}>내 모험단</Tabs.Tab>}
+          {verified.map(({ tab, adventureName }) => (
+            <Tabs.Tab key={tab} value={tab}>
+              {adventureName}
+            </Tabs.Tab>
+          ))}
+          <Tabs.Tab value={SEARCH_TAB}>
+            <span className="inline-flex items-center gap-1">
+              <SearchIcon aria-hidden="true" className="size-icon-sm" />
+              검색
+            </span>
+          </Tabs.Tab>
+        </Tabs.List>
+      </div>
+      <Tabs.Panel value={ownedTab} className="site-panel min-w-0">
+        {!searchOpen && renderOwned()}
+      </Tabs.Panel>
+      <Tabs.Panel value={SEARCH_TAB} className="min-w-0 [&>.site-panel-fill]:min-h-[55dvh]">
+        {searchOpen && (
+          <PublicAdventureSearch
+            adventureName={searchName}
+            raiseSearch={raiseSearch}
+            rememberInBrowser={false}
+          >
+            {children}
+          </PublicAdventureSearch>
+        )}
+      </Tabs.Panel>
+    </Tabs.Root>
   )
 }
 
@@ -189,17 +279,16 @@ function AdventureRoster({
   accountId,
   adventureId,
   adventureName,
-  tabs,
   checking,
   onError,
   children
-}: GateProps & {
+}: {
   accountId: string
   adventureId: string
   adventureName: string
-  tabs: ReactNode
   checking: boolean
   onError: (adventureId: string, error: unknown) => void
+  children: GateProps['children']
 }) {
   const { data, error, fetchStatus } = useQuery({
     queryKey: ['owned-roster', accountId, adventureId],
@@ -232,33 +321,18 @@ function AdventureRoster({
 
   const owner = { accountId, onError: handleAccessError }
 
-  if (error !== null || characters?.length === 0) {
-    const rosterMessage =
-      error !== null ? (
-        <StateMessage kind="error">모험단 캐릭터를 받지 못했습니다.</StateMessage>
-      ) : (
-        <StateMessage kind="empty">모험단을 찾지 못했습니다.</StateMessage>
-      )
+  if (error !== null) {
+    return <StateMessage kind="error">모험단 캐릭터를 받지 못했습니다.</StateMessage>
+  }
 
-    if (!tabs) {
-      return rosterMessage
-    }
-
-    return children({
-      adventureId,
-      adventureName,
-      characters: undefined,
-      tabs,
-      rosterMessage,
-      owner
-    })
+  if (characters?.length === 0) {
+    return <StateMessage kind="empty">모험단을 찾지 못했습니다.</StateMessage>
   }
 
   return children({
     adventureId,
     adventureName,
     characters,
-    tabs,
     owner
   })
 }

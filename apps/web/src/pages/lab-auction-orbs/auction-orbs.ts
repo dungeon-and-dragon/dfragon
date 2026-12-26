@@ -312,7 +312,7 @@ async function refreshComparisons(
 }
 
 export function useComparisons(
-  adventureId: string,
+  refreshScope: string,
   characters: readonly AdventureCharacter[],
   orb: Orb,
   content: Content
@@ -338,7 +338,7 @@ export function useComparisons(
   const results = useQueries({ queries })
   const { account } = useAccountSession()
   const accountKey = ['lab', 'auction-orbs', 'refresh', account?.id] as const
-  const mutationKey = [...accountKey, adventureId, content, orbId, effectId] as const
+  const mutationKey = [...accountKey, refreshScope, content, orbId, effectId] as const
   const refreshFilter = { mutationKey: accountKey }
   const refreshing = useIsMutating(refreshFilter) > 0
   const refresh = useMutation({

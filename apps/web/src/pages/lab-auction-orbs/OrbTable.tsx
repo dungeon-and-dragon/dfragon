@@ -35,14 +35,14 @@ function currentEnchant(change: Row['change'], role: Comparison['orb']['role']) 
 }
 
 export function OrbTable({
-  adventureId,
+  refreshScope,
   orb,
   content,
   characters,
   preserveRosterOrder = false,
   rosterMessage
 }: {
-  adventureId: string
+  refreshScope: string
   orb: Orb
   content: Content
   characters: readonly AdventureCharacter[]
@@ -50,7 +50,7 @@ export function OrbTable({
   rosterMessage?: ReactNode
 }) {
   const { comparison, canRefresh, refreshing, refreshFailed, refreshResults } = useComparisons(
-    adventureId,
+    refreshScope,
     characters,
     orb,
     content
