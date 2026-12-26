@@ -75,14 +75,7 @@ function AccountSettings({ account }: { account: Account }): React.JSX.Element {
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-signal" />
-                  <span className="truncate font-semibold text-fg">
-                    {adventure.alias ?? adventure.adventureName}
-                  </span>
-                  {adventure.alias !== null && (
-                    <span className="truncate text-xs text-fg-subtle">
-                      {adventure.adventureName}
-                    </span>
-                  )}
+                  <span className="truncate font-semibold text-fg">{adventure.adventureName}</span>
                 </div>
                 <Link
                   to="/adventures"

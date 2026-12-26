@@ -120,9 +120,9 @@ function AdventureSelection({ accountId, children }: GateProps & { accountId: st
       {verified.length > 1 && (
         <Tabs.Root value={active.adventureId} onValueChange={setSelectedId}>
           <Tabs.List aria-label="모험단 선택">
-            {verified.map(({ adventureId, adventureName, alias }) => (
+            {verified.map(({ adventureId, adventureName }) => (
               <Tabs.Tab key={adventureId} value={adventureId}>
-                {alias ?? adventureName}
+                {adventureName}
               </Tabs.Tab>
             ))}
           </Tabs.List>

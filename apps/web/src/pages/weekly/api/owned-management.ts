@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type OwnedAdventure, accountRequest } from '#entities/account'
+import { accountRequest } from '#entities/account'
 import { adventureCharactersSchema, adventureWeeklySchema } from '#entities/adventure-guild'
 
 const basePath = '/account/adventures'
@@ -14,9 +14,6 @@ const empty = z.undefined()
 
 export type OwnedCharacter = z.infer<typeof characterSchema>
 export type OwnedRoster = z.infer<typeof rosterSchema>
-export type AdventureSettingsPatch = Partial<
-  Pick<OwnedAdventure, 'alias' | 'color' | 'defaultVisible'>
->
 export type CharacterTarget = Pick<OwnedCharacter, 'serverId' | 'characterId'>
 export type Owner = { accountId: string; adventureId: string }
 
@@ -38,9 +35,9 @@ export function loadOwnedWeekly(owner: Owner, signal: AbortSignal) {
   })
 }
 
-export function updateAdventureSettings(owner: Owner, patch: AdventureSettingsPatch) {
+export function updateDefaultVisibility(owner: Owner, defaultVisible: boolean) {
   return accountRequest(`${ownedAdventurePath(owner.adventureId)}/settings`, empty, {
-    json: { accountId: owner.accountId, ...patch }
+    json: { accountId: owner.accountId, defaultVisible }
   })
 }
 

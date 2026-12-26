@@ -5,19 +5,9 @@ import {
   Popover,
   Switch,
   type TableRowSelection,
-  TextField,
-  TextFieldInput,
-  TextFieldLabel,
   useDataTable
 } from '@dfragon/ui'
-import {
-  type ChangeEvent,
-  type DragEvent,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useState
-} from 'react'
+import { type DragEvent, type KeyboardEvent, type ReactNode, useState } from 'react'
 import type { OwnedAdventure } from '#entities/account'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import {
@@ -36,10 +26,6 @@ import { ADVENTURE_COLORS, requiresVerification } from './owned-roster'
 import { type OrderTargets, moveByKey, orderTargets, useOrderDraft } from './useOrderDraft'
 import { useUnsavedOrderGuard } from './useUnsavedOrderGuard'
 
-const COLOR_OPTIONS = Object.entries(ADVENTURE_COLORS) as [
-  OwnedAdventure['color'],
-  (typeof ADVENTURE_COLORS)[OwnedAdventure['color']]
-][]
 const ADVENTURE_ORDER_DATA = 'application/x-dfragon-adventure-order'
 const CHARACTER_ORDER_DATA = 'application/x-dfragon-character-order'
 
@@ -78,11 +64,7 @@ export function OwnedAdventureSettings({
   }
 
   function changeDefaultVisible(defaultVisible: boolean): void {
-    actions.changeSettings(adventureId, { defaultVisible })
-  }
-
-  function changeColor(color: OwnedAdventure['color']): void {
-    actions.changeSettings(adventureId, { color })
+    actions.changeDefaultVisibility(adventureId, defaultVisible)
   }
 
   async function saveAdventureOrder(): Promise<void> {
@@ -125,36 +107,7 @@ export function OwnedAdventureSettings({
             </Button>
           </div>
         </div>
-        <div
-          className={`grid gap-6 p-4 min-[900px]:p-3${multipleAdventures ? ' md:grid-cols-3' : ''}`}
-        >
-          {multipleAdventures && (
-            <>
-              <AliasForm
-                key={adventure.alias ?? ''}
-                adventure={adventure}
-                actions={actions}
-                disabled={disabled}
-              />
-              <fieldset
-                className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
-                disabled={disabled}
-              >
-                <legend className="field-label mb-2">색상</legend>
-                {COLOR_OPTIONS.map(([color, option]) => (
-                  <ColorChoice
-                    key={color}
-                    id={adventureId}
-                    color={color}
-                    label={option.label}
-                    style={option.style}
-                    checked={adventure.color === color}
-                    onChange={changeColor}
-                  />
-                ))}
-              </fieldset>
-            </>
-          )}
+        <div className="p-4 min-[900px]:p-3">
           <fieldset className="m-0 flex flex-wrap items-center gap-4 border-0 p-0">
             <legend className="field-label mb-2">새로 추가되는 캐릭터에게 적용할 값</legend>
             <label className="flex items-center gap-2">
@@ -221,93 +174,6 @@ export function OwnedAdventureSettings({
   )
 }
 
-function AliasForm({
-  adventure,
-  actions,
-  disabled
-}: {
-  adventure: OwnedAdventure
-  actions: OwnedAdventureActions
-  disabled: boolean
-}): React.JSX.Element {
-  const [value, setValue] = useState(adventure.alias ?? '')
-  const alias = value.trim() || null
-
-  function change(event: ChangeEvent<HTMLInputElement>): void {
-    setValue(event.target.value)
-  }
-
-  function save(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault()
-    if (!disabled && alias !== adventure.alias) {
-      actions.changeSettings(adventure.adventureId, { alias })
-    }
-  }
-
-  return (
-    <form className="flex items-end gap-2" onSubmit={save}>
-      <div className="min-w-0 grow">
-        <TextField size="sm">
-          <TextFieldLabel>별명</TextFieldLabel>
-          <TextFieldInput
-            value={value}
-            onChange={change}
-            placeholder={adventure.adventureName}
-            disabled={disabled}
-            maxLength={40}
-          />
-        </TextField>
-      </div>
-      <Button size="sm" type="submit" disabled={disabled || alias === adventure.alias}>
-        저장
-      </Button>
-    </form>
-  )
-}
-
-function ColorChoice({
-  id,
-  color,
-  label,
-  style,
-  checked,
-  onChange
-}: {
-  id: string
-  color: OwnedAdventure['color']
-  label: string
-  style: string
-  checked: boolean
-  onChange: (color: OwnedAdventure['color']) => void
-}): React.JSX.Element {
-  function change(): void {
-    onChange(color)
-  }
-
-  return (
-    <label
-      title={label}
-      className="relative inline-grid size-6 cursor-pointer place-items-center rounded-full"
-    >
-      <input
-        type="radio"
-        name={`adventure-color-${id}`}
-        value={color}
-        aria-label={label}
-        checked={checked}
-        onChange={change}
-        className="peer absolute inset-0 m-0 size-full opacity-0"
-      />
-      <span
-        aria-hidden="true"
-        className="inline-grid size-6 place-items-center rounded-full border-2 border-transparent peer-checked:border-signal peer-focus-visible:outline-2 peer-focus-visible:outline-signal"
-      >
-        <span className={`size-4 rounded-full ${style}`} />
-      </span>
-    </label>
-  )
-}
-
 function AdventureOrderItem({
   adventure,
   targets,
@@ -319,9 +185,7 @@ function AdventureOrderItem({
   disabled: boolean
   onReorder: (source: string, target: string) => void
 }): React.JSX.Element {
-  const { adventureId } = adventure
-  const name = adventure.alias ?? adventure.adventureName
-  const color = ADVENTURE_COLORS[adventure.color].style
+  const { adventureId, adventureName } = adventure
 
   function drag(event: DragEvent<HTMLButtonElement>): void {
     event.dataTransfer.setData(ADVENTURE_ORDER_DATA, adventureId)
@@ -356,7 +220,7 @@ function AdventureOrderItem({
         type="button"
         draggable={!disabled}
         disabled={disabled}
-        aria-label={`${name} 순서 변경`}
+        aria-label={`${adventureName} 순서 변경`}
         className="focus-ring-inset inline-flex min-h-8 min-w-0 cursor-grab items-center gap-1 px-2 text-xs font-semibold"
         onDragStart={drag}
         onDragOver={dragOver}
@@ -366,10 +230,10 @@ function AdventureOrderItem({
         <span aria-hidden="true" className="text-fg-muted">
           ⠿
         </span>
-        <AdventureRosterLabel name={name} color={color} />
+        <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
       </button>
       <div className="inline-flex shrink-0 items-center">
-        <OrderButtons name={name} targets={targets} disabled={disabled} onMove={move} />
+        <OrderButtons name={adventureName} targets={targets} disabled={disabled} onMove={move} />
       </div>
     </div>
   )

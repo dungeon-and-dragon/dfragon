@@ -26,7 +26,6 @@ const accountHandlers = [
         {
           adventureId: '1',
           adventureName: '모험단1',
-          alias: '본계정',
           color: 'blue',
           needsVerification: false,
           defaultVisible: true,
@@ -35,7 +34,6 @@ const accountHandlers = [
         {
           adventureId: '2',
           adventureName: '모험단2',
-          alias: '부계정',
           color: 'green',
           needsVerification: false,
           defaultVisible: true,

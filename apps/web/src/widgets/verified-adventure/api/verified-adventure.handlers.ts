@@ -7,7 +7,6 @@ export const ownedCharactersUrl = `${API_BASE_URL}/account/adventures/:adventure
 const first: OwnedAdventure = {
   adventureId: '31',
   adventureName: '모험단1',
-  alias: null,
   color: 'blue',
   needsVerification: false,
   defaultVisible: true

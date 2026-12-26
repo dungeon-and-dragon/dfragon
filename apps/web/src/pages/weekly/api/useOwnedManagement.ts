@@ -14,7 +14,6 @@ import {
   useAccountSession
 } from '#entities/account'
 import {
-  type AdventureSettingsPatch,
   type CharacterTarget,
   type OwnedRoster,
   characterKey,
@@ -23,8 +22,8 @@ import {
   unlinkAdventure,
   updateAdventureCharacters,
   updateAdventureOrder,
-  updateAdventureSettings,
-  updateCharacterOrder
+  updateCharacterOrder,
+  updateDefaultVisibility
 } from './owned-management'
 import type { AdventureWeekly } from '#entities/adventure-guild'
 
@@ -204,15 +203,12 @@ export function useOwnedAdventureActions(accountId: string) {
     }
   }
 
-  function changeSettings(adventureId: string, patch: AdventureSettingsPatch): Promise<boolean> {
+  function changeDefaultVisibility(adventureId: string, defaultVisible: boolean): Promise<boolean> {
     return run(async () => {
-      await updateAdventureSettings({ accountId, adventureId }, patch)
+      await updateDefaultVisibility({ accountId, adventureId }, defaultVisible)
       await client.invalidateQueries({ queryKey: listKey })
-
-      if (patch.defaultVisible !== undefined) {
-        const message = visibilityMessage(patch.defaultVisible)
-        setNotice({ message })
-      }
+      const message = visibilityMessage(defaultVisible)
+      setNotice({ message })
     }, adventureId)
   }
 
@@ -357,7 +353,7 @@ export function useOwnedAdventureActions(accountId: string) {
     pending,
     failure,
     notice,
-    changeSettings,
+    changeDefaultVisibility,
     changeCharacter,
     changeCharactersBatch,
     changeCharacterOrder,
