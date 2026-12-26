@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 import type { CharacterIdentity } from '#entities/character'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { useCharacterDetail } from '#entities/character-detail'
@@ -12,11 +13,13 @@ export function CharacterDetailScreen({
   characterId,
   tab,
   onTabChange,
+  simulator,
   onCharacterChange
 }: {
   serverId: string
   characterId: string
   tab: CharacterTab
+  simulator?: ReactNode
   onTabChange: (tab: CharacterTab) => void
   onCharacterChange?: (character: CharacterIdentity) => void
 }): React.JSX.Element {
@@ -53,7 +56,12 @@ export function CharacterDetailScreen({
             detail={result.detail}
             onCharacterChange={onCharacterChange ?? navigateToCharacter}
           />
-          <CharacterTabs tab={tab} detail={result.detail} onTabChange={onTabChange} />
+          <CharacterTabs
+            tab={tab}
+            detail={result.detail}
+            onTabChange={onTabChange}
+            simulator={simulator}
+          />
         </div>
       )
   }

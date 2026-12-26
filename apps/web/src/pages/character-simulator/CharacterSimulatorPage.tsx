@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { CharacterSimulatorScreen, CharacterSkillRatesScreen } from './CharacterSimulatorScreen'
 
-const simulatorRoute = getRouteApi('/c/$serverId/$characterId_/simulator')
+const simulatorRoute = getRouteApi('/c/$serverId/$characterId/simulator')
 const skillRatesRoute = getRouteApi('/c/$serverId/$characterId_/skill-rates')
 
 // 값을 바꿀 때마다 기록을 쌓으면 뒤로 가기가 이전 화면 대신 직전 값으로 가므로 두 화면 모두 지금 기록을 바꾼다.

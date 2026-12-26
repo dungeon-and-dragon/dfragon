@@ -36,6 +36,7 @@ import {
 } from '#pages/lab-epic-souls/api/epic-souls.handlers'
 import { labItemsHandlers } from '#pages/lab/api/lab-items.handlers'
 import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-options.handlers'
+import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
 import { skillRatesHandlers } from '#pages/character-simulator/api/skill-rates.handlers'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
@@ -586,7 +587,7 @@ it('캐릭터 주소를 직접 열면 주소의 tab으로 요약과 탭을 그�
   expect(detailRequests()).toBe(1)
 })
 
-it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시뮬레이터 화면만 그리고 사이트 메뉴에서 장비 시뮬레이터를 지금 항목으로 둔다', async () => {
+it('장비 시뮬레이터 주소를 열면 캐릭터 요약 아래 시뮬레이터 탭과 사이트 메뉴를 선택한다', async () => {
   serveDetail()
   server.use(
     http.post(`${DETAIL_URL}/simulation`, () =>
@@ -597,14 +598,132 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 상세 안이 아닌 시�
   window.history.replaceState(null, '', `${DETAIL_PATH}/simulator`)
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('main h1')?.textContent).toBe('장비 시뮬레이터')
-  )
+  await vi.waitFor(() => expect(selectedTab()).toBe('장비 시뮬레이터'))
+  expect([...container.querySelectorAll('main h1')].map((title) => title.textContent)).toEqual([
+    '하늘'
+  ])
+  expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain('초기화')
   expect(document.title).toBe('장비 시뮬레이터 - DFragon')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
-  expect(container.querySelector('section[aria-label="캐릭터 요약"]')).toBeNull()
-  expect(container.querySelector('[role="tablist"]')).toBeNull()
+  expect(document.querySelector('link[rel="canonical"]')).toBeNull()
+  expect(document.querySelector('script[type="application/ld+json"]')).toBeNull()
   expect(currentMenu()).toBe('장비 시뮬레이터')
+})
+
+function characterTab(label: string): HTMLElement {
+  return [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+    (tab) => tab.textContent === label
+  )!
+}
+
+it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시 열어 초기화한 뒤 상세 탭으로 돌아간다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const { serverId, characterId } = detail.character
+  const path = `/c/${serverId}/${characterId}`
+  server.use(...simulatorStoryHandlers.calculated(detail))
+  window.history.replaceState(null, '', `${path}?tab=status`)
+  const historyLength = window.history.length
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await vi.waitFor(() => expect(selectedTab()).toBe('스탯'))
+  expect(requested.some((url) => url.pathname.endsWith('/simulation'))).toBe(false)
+  const simulator = characterTab('장비 시뮬레이터')
+  await act(async () => {
+    simulator.focus()
+    simulator.click()
+  })
+  await waitForPath(`${path}/simulator`)
+  expect(window.location.search).toBe('')
+  expect(selectedTab()).toBe('장비 시뮬레이터')
+  expect(document.activeElement).toBe(simulator)
+  expect(document.querySelector('link[rel="canonical"]')).toBeNull()
+  expect(document.querySelector('script[type="application/ld+json"]')).toBeNull()
+  const weaponReinforce = () =>
+    container.querySelector<HTMLInputElement>('[aria-label="무기 수치"]')?.value
+
+  expect(weaponReinforce()).toBe('+10')
+  const increase = container.querySelector<HTMLButtonElement>('[aria-label="무기 수치 올리기"]')!
+  await act(async () => increase.click())
+  const changesSearchPattern = /^\?changes=.+/
+  await vi.waitFor(() => expect(window.location.search).toMatch(changesSearchPattern))
+  expect(weaponReinforce()).toBe('+11')
+  const sharedUrl = window.location.href
+  expect(
+    requested.filter((url) => url.pathname.endsWith(`/characters/${serverId}/${characterId}`))
+  ).toHaveLength(1)
+  await act(async () => root.render(null))
+  window.history.replaceState(null, '', sharedUrl)
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await vi.waitFor(() => expect(selectedTab()).toBe('장비 시뮬레이터'))
+  await act(async () => characterTab('스탯').click())
+  await waitForPath(path)
+  expect(window.location.search).toBe('?tab=status')
+  await act(async () => characterTab('장비 시뮬레이터').click())
+  await waitForPath(`${path}/simulator`)
+  expect(window.location.href).toBe(sharedUrl)
+  expect(weaponReinforce()).toBe('+11')
+  const reset = [...container.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button')].find(
+    (button) => button.textContent === '초기화'
+  )!
+
+  expect(reset.disabled).toBe(false)
+  expect(weaponReinforce()).toBe('+11')
+  await act(async () => reset.click())
+  await vi.waitFor(() => expect(window.location.search).toBe(''))
+  expect(reset.disabled).toBe(true)
+  expect(weaponReinforce()).toBe('+10')
+  await act(async () => characterTab('스탯').click())
+  await waitForPath(path)
+  expect(window.location.search).toBe('?tab=status')
+  expect(selectedTab()).toBe('스탯')
+  expect(currentMenu()).toBe('검색')
+  expect(document.querySelector('meta[name="robots"]')).toBeNull()
+  expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+    `https://dfragon.com${path}`
+  )
+  await act(async () => characterTab('장비 시뮬레이터').click())
+  await waitForPath(`${path}/simulator`)
+  expect(window.location.search).toBe('')
+  expect(weaponReinforce()).toBe('+10')
+  expect(window.history.length).toBe(historyLength)
+})
+
+it('장비 시뮬레이터에서 캐릭터를 갱신하면 같은 장비도 새 상세로 다시 계산한다', async () => {
+  const dealer = characterDetailFixture('dealer')
+  const lastSuccessfulFetchAt = new Date(Date.now() - 120_000).toISOString()
+  const detail = { ...dealer, freshness: { lastSuccessfulFetchAt } }
+  const { serverId, characterId } = detail.character
+  const url = `${SITE_API_URL}/characters/${serverId}/${characterId}`
+  let refreshed = false
+  server.use(
+    http.post(`${url}/refresh`, () => {
+      refreshed = true
+      const refreshedAt = new Date().toISOString()
+
+      return HttpResponse.json({
+        ...detail,
+        freshness: { lastSuccessfulFetchAt: refreshedAt }
+      })
+    }),
+    http.post(`${url}/simulation`, () => {
+      const fame = refreshed ? 51_000 : 50_000
+
+      return HttpResponse.json({
+        baseline: null,
+        simulated: null,
+        fame: { baseline: fame, simulated: fame }
+      })
+    }),
+    ...simulatorStoryHandlers.calculated(detail)
+  )
+  window.history.replaceState(null, '', `/c/${serverId}/${characterId}/simulator`)
+  await act(async () => root.render(<WebApp host={host} />))
+
+  const panel = () => container.querySelector('[role="tabpanel"]')?.textContent
+  await vi.waitFor(() => expect(panel()).toContain('명성50,000'))
+  await clickText('main button', '갱신')
+  await vi.waitFor(() => expect(panel()).toContain('명성51,000'))
 })
 
 it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', async () => {

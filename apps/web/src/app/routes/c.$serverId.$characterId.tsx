@@ -5,7 +5,8 @@ import { CharacterDetailPage, parseCharacterTabSearch } from '#pages/character'
 import { pageHead, siteUrl } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/c/$serverId/$characterId')({
-  ssr: true,
+  // 시뮬레이터는 브라우저에서 열고 자체 noindex 메타데이터를 쓴다.
+  ssr: ({ matches }): boolean => matches.at(-1)?.routeId === '/c/$serverId/$characterId',
   validateSearch: parseCharacterTabSearch,
   // 브라우저에서 화면을 옮겨 올 때는 받기를 기다리지 않으므로 이름은 캐시에 있을 때만 돌려준다.
   loader: async ({ context: { queryClient }, params }) => {
@@ -21,7 +22,11 @@ export const Route = createFileRoute('/c/$serverId/$characterId')({
 
     return { characterName }
   },
-  head: ({ params: { serverId, characterId }, loaderData }) => {
+  head: ({ params: { serverId, characterId }, loaderData, matches, match }) => {
+    if (matches.at(-1)?.routeId !== match.routeId) {
+      return {}
+    }
+
     const characterName = loaderData?.characterName ?? null
     const path = `/c/${encodeURIComponent(serverId)}/${encodeURIComponent(characterId)}`
     const url = siteUrl(path)

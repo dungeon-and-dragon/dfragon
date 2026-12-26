@@ -1,8 +1,9 @@
 import { ChevronDownIcon, CloseIcon, SearchIcon, ViewfinderIcon } from '@dfragon/ui'
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '#testing/test-support/test-router'
-import { CharacterDetailScreen, parseCharacterTabSearch } from '#pages/character'
+import { type CharacterTab, parseCharacterTabSearch } from '#pages/character'
+import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { CharacterSearchScreen, parseCharacterSearchEntry } from '#pages/character-search'
 import { SoulPricesPage } from '#pages/home'
@@ -36,7 +37,6 @@ type NavItem = {
   beta?: boolean
   Icon?: typeof SearchIcon
 }
-type CharacterTab = NonNullable<ReturnType<typeof parseCharacterTabSearch>['tab']>
 
 const dealer = storyCharacterDetail('dealer').character
 const buffer = storyCharacterDetail('buffer').character
@@ -122,39 +122,6 @@ function Navigation({
         </details>
       ))}
     </nav>
-  )
-}
-
-function BoardCharacter({
-  role,
-  initialTab
-}: {
-  role: CharacterRole
-  initialTab: CharacterTab
-}): React.JSX.Element {
-  const [tab, setTab] = useState(initialTab)
-  const { serverId, characterId } = CHARACTER_IDENTITIES[role]
-
-  // 이 보드의 라우터에는 캐릭터 상세 시안만 있어 시뮬레이터 화면은 시뮬레이터 story에서 연다.
-  function keepCharacterPreview(event: MouseEvent<HTMLDivElement>): void {
-    if (event.target instanceof Element && event.target.closest('a[href$="/simulator"]') !== null) {
-      event.preventDefault()
-    }
-  }
-
-  return (
-    <div
-      className="web2811-character"
-      onClickCapture={keepCharacterPreview}
-      onAuxClickCapture={keepCharacterPreview}
-    >
-      <CharacterDetailScreen
-        serverId={serverId}
-        characterId={characterId}
-        tab={tab}
-        onTabChange={setTab}
-      />
-    </div>
   )
 }
 
@@ -297,7 +264,13 @@ export function WebBoard({
         const tab = parseCharacterTabSearch(routeSearch).tab ?? defaultTab
 
         return (
-          <BoardCharacter key={`${selectedRole}/${tab}`} role={selectedRole} initialTab={tab} />
+          <div className="web2811-character">
+            <CharacterStoryScreen
+              key={`${selectedRole}/${tab}`}
+              character={CHARACTER_IDENTITIES[selectedRole]}
+              initialTab={tab}
+            />
+          </div>
         )
       }
       case 'search': {

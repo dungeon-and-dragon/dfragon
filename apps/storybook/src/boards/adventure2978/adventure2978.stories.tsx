@@ -1,12 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { delay, HttpResponse, http } from 'msw'
-import { type ComponentProps, useState } from 'react'
+import { useState } from 'react'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
+import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { type CharacterIdentity, isSameCharacter } from '#entities/character'
-import { CharacterDetailScreen } from '#pages/character'
 import { characterDetailHandlers } from '#pages/character/api/character.handlers'
+import { conversionPricesHandlers } from '#pages/character-simulator/api/conversion-prices.handlers'
+import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-options.handlers'
+import {
+  simulatorOathCatalog,
+  syntheticSimulation
+} from '#pages/character-simulator/api/simulation.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
+import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
@@ -23,11 +30,34 @@ import {
   type RosterCharacter
 } from './characters.fixture'
 
-const sharedHandlers = [todayGradeHandlers.grade(85), itemDetailHandlers.detail]
+const sharedHandlers = [
+  todayGradeHandlers.grade(85),
+  conversionPricesHandlers.prices,
+  itemDetailHandlers.detail,
+  oathCatalogHandlers.catalog(simulatorOathCatalog),
+  ...enchantOptionsHandlers.options()
+]
+
+type SimulationBody = Parameters<typeof syntheticSimulation>[1]
 
 function rosterHandlers(characters: readonly RosterCharacter[]) {
   return [
     ...characters.flatMap((character) => characterDetailHandlers(detailFor(character))),
+    http.post<CharacterIdentity, SimulationBody>(
+      `${API_BASE_URL}/characters/:serverId/:characterId/simulation`,
+      async ({ params, request }) => {
+        const character = characters.find((candidate) => isSameCharacter(candidate, params))
+
+        if (character === undefined) {
+          return HttpResponse.error()
+        }
+
+        const detail = detailFor(character)
+        const body = await request.json()
+
+        return HttpResponse.json(syntheticSimulation(detail, body))
+      }
+    ),
     http.get(
       'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
       ({ params }) => {
@@ -144,7 +174,6 @@ const meta = {
 export default meta
 
 type Story = StoryObj<typeof meta>
-type CharacterTab = ComponentProps<typeof CharacterDetailScreen>['tab']
 
 type BoardOptions = {
   owner?: boolean
@@ -157,13 +186,11 @@ function RosterBoard({ outside = false, list = roster }: BoardOptions): React.JS
   const [active, setActive] = useState<RosterCharacter>(
     outside ? outsideCharacter : currentCharacter
   )
-  const [tab, setTab] = useState<CharacterTab>('equipment')
 
   function changeCharacter(next: CharacterIdentity): void {
     const character = list.find((item) => isSameCharacter(item, next))
     if (character !== undefined) {
       setActive(character)
-      setTab('equipment')
       window.scrollTo(0, 0)
     }
   }
@@ -172,11 +199,10 @@ function RosterBoard({ outside = false, list = roster }: BoardOptions): React.JS
     <StoryFrame path={`/c/${active.serverId}/${active.characterId}`}>
       <AccountSessionProvider>
         <SiteFrame blogPosts={[]}>
-          <CharacterDetailScreen
-            serverId={active.serverId}
-            characterId={active.characterId}
-            tab={tab}
-            onTabChange={setTab}
+          <CharacterStoryScreen
+            key={`${active.serverId}/${active.characterId}`}
+            character={active}
+            initialTab="equipment"
             onCharacterChange={changeCharacter}
           />
         </SiteFrame>

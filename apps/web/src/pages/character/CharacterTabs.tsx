@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Tabs } from '@dfragon/ui'
 import type { CharacterDetailView } from '#entities/character'
 import { CHARACTER_TABS, type CharacterTab, isCharacterTab } from './character-tabs'
@@ -8,12 +9,22 @@ const ROOT = 'site-panel section flex flex-col py-0'
 const PANEL =
   'min-h-[360px] text-sm focus-ring-inset max-sm:[&_td]:text-xs max-sm:[&_td]:font-normal max-sm:[&_td_*]:text-xs max-sm:[&_td_*]:font-normal'
 
+function revealSimulatorTab(tab: HTMLElement | null): void {
+  const list = tab?.parentElement
+
+  if (list != null) {
+    list.scrollLeft = list.scrollWidth
+  }
+}
+
 export function CharacterTabs({
   tab,
   detail,
-  onTabChange
+  onTabChange,
+  simulator
 }: {
   tab: CharacterTab
+  simulator?: ReactNode
   detail: CharacterDetailView
   onTabChange: (tab: CharacterTab) => void
 }): React.JSX.Element {
@@ -27,14 +38,22 @@ export function CharacterTabs({
     <Tabs.Root value={tab} onValueChange={handleValueChange} className={ROOT}>
       <Tabs.List aria-label="캐릭터 정보">
         {CHARACTER_TABS.map(({ id, label }) => (
-          <Tabs.Tab key={id} value={id}>
+          <Tabs.Tab
+            key={id}
+            value={id}
+            ref={id === 'simulator' && tab === id ? revealSimulatorTab : undefined}
+          >
             {label}
           </Tabs.Tab>
         ))}
       </Tabs.List>
       {CHARACTER_TABS.map(({ id, Content }) => (
-        <Tabs.Panel key={id} value={id} className={PANEL}>
-          <Content detail={detail} />
+        <Tabs.Panel
+          key={id}
+          value={id}
+          className={id === 'simulator' ? 'bg-web-outer focus-ring-inset' : PANEL}
+        >
+          {Content !== null ? <Content detail={detail} /> : simulator}
         </Tabs.Panel>
       ))}
     </Tabs.Root>
