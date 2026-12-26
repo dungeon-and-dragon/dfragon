@@ -1,15 +1,9 @@
 import type { ProfessionCatalogRecipe } from '@dfragon/lib/professions'
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  IconButton,
-  StatusChip,
-  TableScroll,
-  useDataTable
-} from '@dfragon/ui'
+import { ChevronDownIcon, ChevronUpIcon, StatusChip, TableScroll, useDataTable } from '@dfragon/ui'
 import { Fragment, type Ref } from 'react'
 import type { CraftOptions, RecipeCost } from '#entities/profession'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { FavoriteStarButton } from '#shared/ui/FavoriteStarButton'
 import { gold } from './gold'
 import { MarketPrice, ProfessionIcon } from './price'
 import { RecipeDetails } from './RecipeDetails'
@@ -25,27 +19,6 @@ type Row = {
   cost: RecipeCost
   options: CraftOptions
   update: (patch: Partial<CraftOptions>) => void
-}
-
-function StarIcon({ filled }: { filled: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="1em"
-      height="1em"
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth={1}
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        vectorEffect="non-scaling-stroke"
-        d="M12 2 15.1 8.3 22 9.3 17 14.2 18.2 21 12 17.8 5.8 21 7 14.2 2 9.3 8.9 8.3Z"
-      />
-    </svg>
-  )
 }
 
 function Recommendation({ savings }: { savings: number | null }) {
@@ -237,13 +210,9 @@ export function RecipeTable({
 
           return (
             <td className="text-center">
-              <IconButton
-                type="button"
-                size="sm"
-                aria-label={`${recipe.name} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
-                pressed={favorite}
-                data-pressed-indicator="icon"
-                icon={<StarIcon filled={favorite} />}
+              <FavoriteStarButton
+                favorite={favorite}
+                label={`${recipe.name} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
                 onClick={toggleFavorite}
               />
             </td>
