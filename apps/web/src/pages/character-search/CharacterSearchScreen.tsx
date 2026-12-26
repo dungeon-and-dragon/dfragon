@@ -1,3 +1,4 @@
+import { useHydrated, useLocation } from '@tanstack/react-router'
 import type { CharacterSearchQuery } from '#entities/character'
 import { TitleBox, TitleStat } from '#shared/ui/TitleBox'
 import { searchScopeOptions } from '#shared/config/server-options'
@@ -6,15 +7,26 @@ import { AdventureSearchResult } from './AdventureSearchResult'
 import { CharacterSearchResult } from './CharacterSearchResult'
 import { SearchPanel } from './SearchPanel'
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    adventureDraft?: string
+  }
+}
+
 export function CharacterSearchScreen({
   query
 }: {
   query?: CharacterSearchQuery | { adventureName: string } | undefined
 }): React.JSX.Element {
+  const hydrated = useHydrated()
+  const draft = useLocation({
+    select: ({ state }) => (hydrated ? state.adventureDraft : undefined)
+  })
+
   if (query === undefined) {
     return (
       <div className="site-panel site-panel-fill flex min-w-0 items-center justify-center p-4">
-        <CharacterSearchBox size="large" />
+        <CharacterSearchBox key={draft} size="large" adventureDraft={draft} />
       </div>
     )
   }

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useLocation } from '@tanstack/react-router'
 import { HttpResponse, http } from 'msw'
 import { CHARACTER_SERVER_NAMES, characterImageUrl } from '#entities/character'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
@@ -61,6 +62,38 @@ export const 캐릭터검색결과: Story = {
   render: () => (
     <StorySearchFrame path="/search">
       <CharacterSearchScreen query={{ characterName: '캐릭터', serverId: 'all' }} />
+    </StorySearchFrame>
+  )
+}
+
+const adventure = { adventureId: '31', adventureName: '모험단1', hasVisibleCharacters: true }
+
+function AdventureSearch(): React.JSX.Element {
+  const adventureName = useLocation({ select: ({ search }) => search.adventureName })
+
+  return (
+    <CharacterSearchScreen query={adventureName !== undefined ? { adventureName } : undefined} />
+  )
+}
+
+export const 모험단검색결과: Story = {
+  parameters: {
+    publicWebTheme: true,
+    msw: [
+      ...frameHandlers,
+      http.get(`${API_BASE_URL}/public/adventures/by-name/:adventureName`, () =>
+        HttpResponse.json(adventure)
+      ),
+      http.get(`${API_BASE_URL}/public/adventures/31/characters`, () => {
+        const characters = storyRankedCharacters(13)
+
+        return HttpResponse.json({ ...adventure, characters })
+      })
+    ]
+  },
+  render: () => (
+    <StorySearchFrame path="/search?adventureName=모험단1">
+      <AdventureSearch />
     </StorySearchFrame>
   )
 }

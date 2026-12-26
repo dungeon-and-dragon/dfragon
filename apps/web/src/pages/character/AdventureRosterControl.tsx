@@ -1,7 +1,7 @@
 import { ClientOnly } from '@tanstack/react-router'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { type CharacterIdentity, isSameCharacter } from '#entities/character'
-import { AdventureRosterDialog } from './AdventureRosterDialog'
+import { AdventureRosterDialog } from '#widgets/character-table'
 import { useAdventureRoster } from './hooks/useAdventureRoster'
 
 type RosterControlProps = {

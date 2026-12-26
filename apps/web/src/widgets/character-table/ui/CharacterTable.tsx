@@ -9,7 +9,7 @@ import {
   useDataTable
 } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import { AdventureLink } from '#features/adventure-link'
+import { AdventureLink } from './AdventureLink'
 import { type CSSProperties, type DragEvent, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {

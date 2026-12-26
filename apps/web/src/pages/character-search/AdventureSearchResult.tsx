@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Navigate } from '@tanstack/react-router'
+import { Navigate, useNavigate } from '@tanstack/react-router'
 import { useAccountSession, useOwnedAdventures } from '#entities/account'
 import {
   type AdventureAffiliation,
@@ -9,6 +9,7 @@ import {
 } from '#entities/adventure-guild'
 import { ListBox } from '#shared/ui/ListBox'
 import { StateMessage } from '#shared/ui/StateMessage'
+import { PublicAdventureRosterDialog } from '#widgets/character-table'
 
 const LOADING_MESSAGE = '모험단을 찾는 중입니다.'
 
@@ -96,14 +97,19 @@ function PublicAdventureSearchDestination({
 }: {
   adventure: AdventureAffiliation
 }): React.JSX.Element {
+  const navigate = useNavigate()
+
+  async function close(): Promise<void> {
+    await navigate({
+      to: '/search',
+      search: {},
+      state: { adventureDraft: adventure.adventureName },
+      replace: true
+    })
+  }
+
   if (adventure.hasVisibleCharacters) {
-    return (
-      <Navigate
-        to="/adventures/public/$adventureId"
-        params={{ adventureId: adventure.adventureId }}
-        replace
-      />
-    )
+    return <PublicAdventureRosterDialog adventure={adventure} close={close} />
   }
 
   return (

@@ -18,7 +18,7 @@ import {
   useLookupDraft,
   type SlotCardKey
 } from '#features/capture-search'
-import { AdventureLink } from '#features/adventure-link'
+import { AdventureLink } from '#widgets/character-table'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { CandidatePopover } from './CandidatePopover'
 import { LookupProgress } from './LookupProgress'
