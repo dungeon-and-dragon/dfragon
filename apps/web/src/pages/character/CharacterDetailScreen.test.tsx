@@ -160,7 +160,7 @@ function summary(): HTMLElement {
 }
 
 function identityLines(): Element[] {
-  return [...(summary().querySelector('h1')?.parentElement?.parentElement?.children ?? [])]
+  return [...summary().querySelectorAll(':scope > :has(h1) > *')]
 }
 
 function textLines(): string[] {
@@ -202,11 +202,7 @@ it('딜러 요약은 이름, 서버와 모험단과 길드, 전직과 레벨, �
   const card: Card = { role: 'dealer', score: scoreOf({ value: 392332 }) }
   await renderLoaded(detailOf({ card }))
 
-  expect(textLines()).toEqual([
-    '커피갱신30분 전장비 시뮬레이터',
-    '바칼동네커피필로시스',
-    '버서커Lv 115'
-  ])
+  expect(textLines()).toEqual(['커피장비 시뮬레이터', '바칼동네커피필로시스', '버서커Lv 115'])
   expect(summary().querySelector('img')?.getAttribute('src')).toBe(
     'https://img-api.neople.co.kr/df/servers/bakal/characters/dealer-1?zoom=1'
   )
@@ -296,15 +292,31 @@ it('캐릭터 갱신 후 새 모험단의 공개 여부를 다시 조회한다',
   expect(summary().querySelector('a[href^="/adventures/"]')).toBeNull()
 })
 
-it('캐릭터 요약에서 갱신 버튼 옆의 장비 시뮬레이터 링크로 이동할 수 있다', async () => {
+it('캐릭터 이름 줄에 장비 시뮬레이터 링크를 두고 끝에 즐겨찾기 별을 둔다', async () => {
   await renderLoaded(detailOf())
 
-  const simulator = refreshButton().parentElement?.querySelector('a[href$="/simulator"]')
+  const [nameLine] = identityLines()
+  const simulator = nameLine.querySelector('a[href$="/simulator"]')
+  const favorite = nameLine.querySelector('button[aria-label="즐겨찾기에 더하기"]')
+  expect(nameLine.querySelector('h1')?.textContent).toBe('커피')
+  expect(nameLine.lastElementChild).toBe(favorite)
+  expect(favorite?.getAttribute('aria-pressed')).toBe('false')
   expect(simulator?.tagName).toBe('A')
   expect(simulator?.textContent).toBe('장비 시뮬레이터')
   expect(simulator?.getAttribute('href')).toBe('/c/bakal/dealer-1/simulator')
   expect(container.querySelector('[role="tablist"] a[href$="/simulator"]')).toBeNull()
   expect(container.querySelectorAll('a[href$="/simulator"]')).toHaveLength(1)
+})
+
+it('명성과 장비 점수 다음에 갱신 버튼과 갱신 시각을 한 그룹으로 둔다', async () => {
+  await renderLoaded(detailOf({ card: { role: 'dealer', score: null } }))
+
+  const refresh = summary().lastElementChild!
+  const stats = refresh.previousElementSibling
+  expect(stats?.contains(statValue('명성'))).toBe(true)
+  expect(stats?.contains(statValue('장비 점수'))).toBe(true)
+  expect([...refresh.children]).toEqual([refreshButton(), fetchedAt()])
+  expect(refresh.textContent).toBe('갱신30분 전')
 })
 
 it('캐릭터 탭 바에는 스킬 퍼쿨 화면으로 가는 링크가 없다', async () => {
@@ -388,7 +400,7 @@ it('조회에 실패하면 요약과 탭 없이 받은 오류 문구를 그대�
   expect(container.querySelector('[role="tablist"]')).toBeNull()
 })
 
-it('받은 지 1분이 지났으면 갱신 버튼이 켜져 있고 옆에 받은 시각을 상대 시각으로, title에 절대 시각으로 보인다', async () => {
+it('받은 지 1분이 지나면 갱신 버튼을 켜고 버튼 아래에 상대 시각, title에 절대 시각을 보인다', async () => {
   await renderLoaded(detailOf())
 
   expect(refreshButton().disabled).toBe(false)

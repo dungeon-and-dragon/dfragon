@@ -2804,7 +2804,7 @@ it('시뮬레이터 검색 결과가 없으면 검색 화면과 같은 문구를
   expect(container.querySelector('main section h2')?.textContent).toBe('없는이름')
 })
 
-function summaryHeart(): HTMLButtonElement | null {
+function summaryFavorite(): HTMLButtonElement | null {
   return container.querySelector(
     'section[aria-label="캐릭터 요약"] button:is([aria-label="즐겨찾기에 더하기"], [aria-label="즐겨찾기 해제"])'
   )
@@ -2816,17 +2816,22 @@ function favoriteRows(): (string | null)[] {
   )
 }
 
-it('상세의 하트로 켠 즐겨찾기는 다시 열어도 켜져 있고, 즐겨찾기 화면에서 해제하면 목록에서 빠지고 상세의 하트도 꺼진다', async () => {
+it('상세의 별로 켠 즐겨찾기는 다시 열어도 켜져 있고, 즐겨찾기 화면에서 해제하면 목록에서 빠지고 상세의 별도 꺼진다', async () => {
   serveDetail()
   window.history.replaceState(null, '', DETAIL_PATH)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() =>
-    expect(summaryHeart()?.getAttribute('aria-label')).toBe('즐겨찾기에 더하기')
+    expect(summaryFavorite()?.getAttribute('aria-label')).toBe('즐겨찾기에 더하기')
   )
 
-  await act(async () => summaryHeart()!.click())
+  expect(summaryFavorite()?.getAttribute('aria-pressed')).toBe('false')
+  expect(summaryFavorite()?.querySelector('svg')?.getAttribute('fill')).toBe('none')
+  await act(async () => summaryFavorite()!.click())
 
-  expect(summaryHeart()?.getAttribute('aria-label')).toBe('즐겨찾기 해제')
+  expect(summaryFavorite()?.getAttribute('aria-pressed')).toBe('true')
+  expect(summaryFavorite()?.querySelector('svg')?.getAttribute('fill')).toBe('currentColor')
+
+  expect(summaryFavorite()?.getAttribute('aria-label')).toBe('즐겨찾기 해제')
   await act(async () => root.unmount())
   const savedText = localStorage.getItem('dfragon:favorite-characters') ?? ''
   useFavoriteCharacterStore.setState({ favoriteCharacters: [] })
@@ -2834,7 +2839,9 @@ it('상세의 하트로 켠 즐겨찾기는 다시 열어도 켜져 있고, 즐�
   await act(async () => useFavoriteCharacterStore.persist.rehydrate())
   root = createRoot(container)
   await act(async () => root.render(<WebApp host={host} />))
-  await vi.waitFor(() => expect(summaryHeart()?.getAttribute('aria-label')).toBe('즐겨찾기 해제'))
+  await vi.waitFor(() =>
+    expect(summaryFavorite()?.getAttribute('aria-label')).toBe('즐겨찾기 해제')
+  )
 
   await act(async () => root.unmount())
   window.history.pushState(null, '', '/favorites')
@@ -2856,7 +2863,7 @@ it('상세의 하트로 켠 즐겨찾기는 다시 열어도 켜져 있고, 즐�
   await act(async () => window.history.back())
   await waitForPath(DETAIL_PATH)
   await vi.waitFor(() =>
-    expect(summaryHeart()?.getAttribute('aria-label')).toBe('즐겨찾기에 더하기')
+    expect(summaryFavorite()?.getAttribute('aria-label')).toBe('즐겨찾기에 더하기')
   )
 })
 
@@ -2868,7 +2875,7 @@ it('상세에서 캐릭터 검색으로 돌아오면 최근 본 캐릭터를 검
   serveDetail()
   window.history.replaceState(null, '', DETAIL_PATH)
   await act(async () => root.render(<WebApp host={host} />))
-  await vi.waitFor(() => expect(summaryHeart()).not.toBeNull())
+  await vi.waitFor(() => expect(summaryFavorite()).not.toBeNull())
   const searchLink = siteMenu().querySelector<HTMLAnchorElement>('a[href="/search"]')!
   await act(async () => searchLink.click())
   await waitForPath('/search')
