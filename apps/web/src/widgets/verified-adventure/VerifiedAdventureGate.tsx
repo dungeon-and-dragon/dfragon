@@ -25,6 +25,7 @@ const adventureNameSchema = z
 export type VerifiedAdventure = {
   adventureId: string
   characters: AdventureCharacter[] | undefined
+  preserveRosterOrder?: boolean
   tabs?: ReactNode
   rosterMessage?: ReactNode
 }
