@@ -6,9 +6,11 @@ import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-id
 import type { EquipmentSimulationService } from '#application/equipment-simulation/index.js'
 import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
 import { respondUnlessDisconnected } from '#presentation/http/disconnected-request.js'
+import { readQuery } from '#presentation/http/request-query.js'
 import {
   type EquipmentSimulationResponse,
   parseOrbBatch,
+  parseOrbId,
   parseSimulationRequest,
   SIMULATION_BODY_LIMIT_BYTES
 } from './dto.js'
@@ -47,10 +49,11 @@ export class EquipmentSimulationController {
 
     routes.post('/auction-orbs', limitBody, async (c) => {
       const identities = parseOrbBatch(await c.req.text())
+      const orbId = parseOrbId(readQuery(c).orbId)
       const refresh = c.req.query('refresh') === 'true'
 
       return respondUnlessDisconnected(c, async (signal) => {
-        const orbs = await this.contentOrbs(c.req.query('content'), undefined, signal)
+        const orbs = await this.contentOrbs(c.req.query('content'), undefined, signal, orbId)
         signal.throwIfAborted()
         const deadline = AbortSignal.timeout(ORB_BATCH_TIMEOUT_MS)
         const batchSignal = AbortSignal.any([signal, deadline])
@@ -96,7 +99,8 @@ export class EquipmentSimulationController {
   private async contentOrbs(
     content: string | undefined,
     kind: string | undefined,
-    signal: AbortSignal
+    signal: AbortSignal,
+    orbId?: number
   ) {
     if (!content || kind === '') {
       throw new EquipmentSimulationFailure('request')
@@ -105,6 +109,8 @@ export class EquipmentSimulationController {
     const orbs = catalog.filter(
       (orb) =>
         orb.entry &&
+        orb.effect &&
+        (orbId === undefined || orb.id === orbId) &&
         orb.sources.some(
           (source) => source.content === content && (kind === undefined || source.kind === kind)
         )
