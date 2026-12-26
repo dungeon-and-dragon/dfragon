@@ -1,6 +1,7 @@
 import { professionItemIconUrl, type ProfessionCatalogItem } from '@dfragon/lib/professions'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import type { ProfessionPrice } from '#entities/profession'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { gold } from './gold'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 
@@ -26,7 +27,7 @@ export function MarketPrice({
   showTime?: boolean
 }) {
   if (!item.tradeable) {
-    return '거래 불가'
+    return MISSING_VALUE
   }
 
   if (item.neopleItemId === null) {
@@ -42,7 +43,7 @@ export function MarketPrice({
   }
 
   const ok = gold(price.unitPrice)
-  const text = { no_listing: '매물 없음', unavailable: '조회 실패', ok }[price.status]
+  const text = { no_listing: MISSING_VALUE, unavailable: '조회 실패', ok }[price.status]
 
   return (
     <>

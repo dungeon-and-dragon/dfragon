@@ -1,10 +1,11 @@
 import type { ProfessionCatalogRecipe } from '@dfragon/lib/professions'
 import { ChevronDownIcon, ChevronUpIcon, StatusChip, useDataTable } from '@dfragon/ui'
-import { Fragment, useState } from 'react'
-import type { CraftOptions, RecipeCost, RecipeIndex } from '#entities/profession'
+import { Fragment, type Ref } from 'react'
+import type { CraftOptions, RecipeCost } from '#entities/profession'
 import { gold } from './gold'
 import { MarketPrice, ProfessionIcon } from './price'
 import { RecipeDetails } from './RecipeDetails'
+import type { RecipeNavigation } from './recipeNavigation'
 
 type Row = {
   recipe: ProfessionCatalogRecipe
@@ -43,15 +44,20 @@ function profitClass(profit: number | null) {
 
 export function RecipeTable({
   rows,
-  index,
-  failed
+  navigation,
+  failed,
+  selected,
+  onSelect,
+  selectedRowRef
 }: {
   rows: Row[]
-  index: RecipeIndex
+  navigation: RecipeNavigation
   failed: string[]
+  selected: string | undefined
+  onSelect: (key: string | undefined) => void
+  selectedRowRef: Ref<HTMLTableRowElement>
 }) {
-  const [selected, setSelected] = useState<string>()
-  const { items } = index.catalog
+  const { items } = navigation.index.catalog
   const table = useDataTable({
     data: rows,
     getRowId: ({ recipe }) => recipe.recipeKey,
@@ -63,7 +69,7 @@ export function RecipeTable({
           const expanded = selected === recipe.recipeKey
 
           function toggle() {
-            setSelected(expanded ? undefined : recipe.recipeKey)
+            onSelect(expanded ? undefined : recipe.recipeKey)
           }
 
           const Chevron = expanded ? ChevronUpIcon : ChevronDownIcon
@@ -178,13 +184,18 @@ export function RecipeTable({
         <tbody>
           {table.rows.map(({ id, cells, original }) => (
             <Fragment key={id}>
-              <tr aria-selected={selected === id}>{cells}</tr>
+              <tr
+                ref={selected === id ? selectedRowRef : undefined}
+                aria-selected={selected === id}
+              >
+                {cells}
+              </tr>
               {selected === id && (
                 <tr>
                   <td colSpan={6} className="whitespace-normal bg-surface">
                     <RecipeDetails
                       recipe={original.recipe}
-                      index={index}
+                      navigation={navigation}
                       options={original.options}
                       update={original.update}
                       failed={failed}

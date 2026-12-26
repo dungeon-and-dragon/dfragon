@@ -1,7 +1,7 @@
 import {
   PROFESSION_KINDS,
+  type ProfessionCatalogRecipe,
   type ProfessionKind,
-  type ProfessionRecipeCategory,
   type ProfessionsCatalog
 } from '@dfragon/lib/professions'
 import {
@@ -15,7 +15,7 @@ import {
   TextFieldInput
 } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import { type ChangeEvent, useMemo, useState } from 'react'
+import { type ChangeEvent, useMemo, useRef, useState } from 'react'
 import {
   calculateRecipe,
   type CraftOptions,
@@ -26,14 +26,13 @@ import {
 } from '#entities/profession'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
+import { PROFESSIONS } from './recipeNavigation'
 import { RecipeTable } from './RecipeTable'
 
-const PROFESSIONS = { alchemist: '연금술사', doll_controller: '인형사', enchanter: '마법부여가' }
 const CATEGORIES = [
   { value: 'all', label: '전체' },
   { value: 'craft', label: '일반 제작' },
-  { value: 'conversion', label: '변환' },
-  { value: 'scroll', label: '주문서' }
+  { value: 'conversion', label: '변환' }
 ] as const
 const SORTS = [
   { value: 'level', label: '레벨순' },
@@ -62,20 +61,23 @@ function Calculator({
   recipeKeys: string[]
 }) {
   const [profession, setProfession] = useState<ProfessionKind>('alchemist')
-  const [category, setCategory] = useState<'all' | ProfessionRecipeCategory>('all')
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]['value']>('all')
   const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<string>()
+  const scrollTarget = useRef<string | undefined>(undefined)
   const [sort, setSort] = useState<'level' | 'profit'>('level')
   const [useSpecialtyEquipment, setEquipment] = useState(false)
   const [useAbelloExchange, setExchange] = useState(false)
   const [edits, setEdits] = useState<Record<string, Partial<CraftOptions>>>({})
   const index = useMemo(() => indexCrafts(catalog), [catalog])
-  const visible = useMemo(() => {
-    const shown = new Set(recipeKeys)
-
-    return catalog.recipes.filter(
-      (recipe) => recipe.profession === profession && shown.has(recipe.recipeKey)
-    )
-  }, [catalog, profession, recipeKeys])
+  const shownRecipeKeys = useMemo(() => new Set(recipeKeys), [recipeKeys])
+  const visible = useMemo(
+    () =>
+      catalog.recipes.filter(
+        (recipe) => recipe.profession === profession && shownRecipeKeys.has(recipe.recipeKey)
+      ),
+    [catalog, profession, shownRecipeKeys]
+  )
   const keys = useMemo(() => priceItemKeys(index, visible), [index, visible])
   const { prices, failed, error, loading, retry } = useProfessionPrices(keys)
   const options = useMemo(
@@ -114,10 +116,31 @@ function Calculator({
     setSearch(event.target.value)
   }
 
-  function changeProfession(next: ProfessionKind) {
+  function showProfession(next: ProfessionKind, recipeKey?: string) {
     setProfession(next)
     setCategory('all')
     setSearch('')
+    setSelected(recipeKey)
+  }
+
+  function changeProfession(next: ProfessionKind) {
+    showProfession(next)
+  }
+
+  function openRecipe(target: ProfessionCatalogRecipe) {
+    scrollTarget.current = target.recipeKey
+    showProfession(target.profession, target.recipeKey)
+  }
+
+  function revealSelectedRow(row: HTMLTableRowElement | null) {
+    if (!row || scrollTarget.current !== selected) {
+      return
+    }
+
+    scrollTarget.current = undefined
+    row.querySelector('button')?.focus({ preventScroll: true })
+    const smooth = window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
+    row.scrollIntoView?.({ block: 'center', behavior: smooth ? 'smooth' : 'auto' })
   }
 
   return (
@@ -198,7 +221,14 @@ function Calculator({
           </div>
         )}
         {matches.length ? (
-          <RecipeTable rows={matches} index={index} failed={failed} />
+          <RecipeTable
+            rows={matches}
+            navigation={{ index, shownRecipeKeys, openRecipe }}
+            failed={failed}
+            selected={selected}
+            onSelect={setSelected}
+            selectedRowRef={revealSelectedRow}
+          />
         ) : (
           <StateMessage kind="empty">
             {visible.length ? '검색 결과가 없습니다.' : '등록된 제작법이 없습니다.'}
