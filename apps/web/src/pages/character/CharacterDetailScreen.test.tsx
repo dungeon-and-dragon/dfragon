@@ -202,7 +202,7 @@ it('딜러 요약은 이름, 서버와 모험단과 길드, 전직과 레벨, �
   const card: Card = { role: 'dealer', score: scoreOf({ value: 392332 }) }
   await renderLoaded(detailOf({ card }))
 
-  expect(textLines()).toEqual(['커피장비 시뮬레이터', '바칼동네커피필로시스', '버서커Lv 115'])
+  expect(textLines()).toEqual(['커피', '바칼동네커피필로시스', '버서커Lv 115'])
   expect(summary().querySelector('img')?.getAttribute('src')).toBe(
     'https://img-api.neople.co.kr/df/servers/bakal/characters/dealer-1?zoom=1'
   )
@@ -249,7 +249,6 @@ it('모험단, 길드 이름은 그 페이지로 가는 링크다', async () => 
     link.getAttribute('href')
   ])
   expect(links).toEqual([
-    ['장비 시뮬레이터', '/c/bakal/dealer-1/simulator'],
     ['동네커피', '/adventures/public/31'],
     ['필로시스', '/guilds/guild-1']
   ])
@@ -292,20 +291,16 @@ it('캐릭터 갱신 후 새 모험단의 공개 여부를 다시 조회한다',
   expect(summary().querySelector('a[href^="/adventures/"]')).toBeNull()
 })
 
-it('캐릭터 이름 줄에 장비 시뮬레이터 링크를 두고 끝에 즐겨찾기 별을 둔다', async () => {
+it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 시뮬레이터 버튼을 두지 않는다', async () => {
   await renderLoaded(detailOf())
 
   const [nameLine] = identityLines()
-  const simulator = nameLine.querySelector('a[href$="/simulator"]')
   const favorite = nameLine.querySelector('button[aria-label="즐겨찾기에 더하기"]')
   expect(nameLine.querySelector('h1')?.textContent).toBe('커피')
   expect(nameLine.lastElementChild).toBe(favorite)
   expect(favorite?.getAttribute('aria-pressed')).toBe('false')
-  expect(simulator?.tagName).toBe('A')
-  expect(simulator?.textContent).toBe('장비 시뮬레이터')
-  expect(simulator?.getAttribute('href')).toBe('/c/bakal/dealer-1/simulator')
-  expect(container.querySelector('[role="tablist"] a[href$="/simulator"]')).toBeNull()
-  expect(container.querySelectorAll('a[href$="/simulator"]')).toHaveLength(1)
+  expect(summary().textContent).not.toContain('장비 시뮬레이터')
+  expect(summary().querySelector('a[href$="/simulator"]')).toBeNull()
 })
 
 it('명성과 장비 점수 다음에 갱신 버튼과 갱신 시각을 한 그룹으로 둔다', async () => {
@@ -356,7 +351,7 @@ it('명성과 점수가 없으면 -를 두고, 길드가 없으면 서버 뒤에
   expect(identityLines()[1].querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
 })
 
-it('탭 줄은 일곱 탭을 순서대로 두고 받은 tab을 고르며, 다른 탭을 누르면 다시 조회하지 않고 그 탭을 알린다', async () => {
+it('이력 다음에 장비 시뮬레이터 탭을 두고 탭을 바꾸면 다시 조회하지 않고 선택을 알린다', async () => {
   const onTabChange = vi.fn()
   await renderLoaded(detailOf(), { tab: 'oath', onTabChange })
 
@@ -367,22 +362,17 @@ it('탭 줄은 일곱 탭을 순서대로 두고 받은 tab을 고르며, 다른
     '아바타',
     '버프 강화',
     '스탯',
-    '이력'
+    '이력',
+    '장비 시뮬레이터'
   ])
-  expect(tabs().map((tab) => tab.getAttribute('aria-selected'))).toEqual([
-    'false',
-    'true',
-    'false',
-    'false',
-    'false',
-    'false',
-    'false'
-  ])
+  for (const tab of tabs()) {
+    expect(tab.getAttribute('aria-selected')).toBe(tab.textContent === '서약' ? 'true' : 'false')
+  }
   expect(container.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1)
 
-  await act(async () => tabs()[5].click())
+  await act(async () => tabs().at(-1)!.click())
 
-  expect(onTabChange).toHaveBeenCalledExactlyOnceWith('status')
+  expect(onTabChange).toHaveBeenCalledExactlyOnceWith('simulator')
   expect(requests).toEqual([DETAIL_REQUEST])
 })
 

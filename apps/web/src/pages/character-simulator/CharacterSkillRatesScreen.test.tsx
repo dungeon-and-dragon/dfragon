@@ -342,11 +342,11 @@ it('요청이 실패하면 실패 문구를 보인다', async () => {
   expect(panel().querySelector('table')).toBeNull()
 })
 
-it('장비 시뮬레이터 화면은 퍼쿨 패널을 표시하거나 요청하지 않는다', async () => {
+it('장비 시뮬레이터 탭은 제목을 반복하지 않고 퍼쿨 패널을 표시하거나 요청하지 않는다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen)
 
-  await vi.waitFor(() => expect(container.querySelector('h1')?.textContent).toBe('장비 시뮬레이터'))
   await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
+  expect(container.querySelector('h1')).toBeNull()
   expect([...container.querySelectorAll('h2')].map((heading) => heading.textContent)).not.toContain(
     '스킬 퍼쿨'
   )
