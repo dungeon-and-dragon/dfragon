@@ -3,7 +3,6 @@ import { SortableHeading, type SortDirection } from '#shared/ui/SortableHeading'
 import type { DungeonLifeCatalog } from './catalog'
 import { type Entries, type Entry, formatSeal } from './entries'
 import { ItemLabel } from './ItemLabel'
-import { CatalogSelect } from './CatalogSelect'
 
 type Crop = DungeonLifeCatalog['crops'][number]
 
@@ -31,11 +30,6 @@ const COMPACT_COLUMNS = [
   ['sale', '판매가', 'profit', '순이익'],
   ['point', '1P당 순이익', '', '']
 ] as const
-const MOBILE_SORT = [
-  { value: 'point', label: '1P당 순이익순' },
-  { value: 'profit', label: '순이익순' }
-]
-
 type Column = (typeof COLUMNS)[number][0]
 
 function calculateCropEfficiency(crop: Crop) {
@@ -210,7 +204,7 @@ export function CropEfficiency({ catalog, entries, openEntry, compact }: CropTab
     column: 'point',
     direction: 'descending'
   })
-  const column = compact && sort.column !== 'profit' ? 'point' : sort.column
+  const column = compact ? 'point' : sort.column
   const direction = compact ? 'descending' : sort.direction
   const rows = catalog.crops.map(calculateCropEfficiency)
   const leading =
@@ -244,10 +238,6 @@ export function CropEfficiency({ catalog, entries, openEntry, compact }: CropTab
     setSort({ column: next, direction: nextDirection })
   }
 
-  function selectMobileSort(next: string) {
-    setSort({ column: next === 'profit' ? 'profit' : 'point', direction: 'descending' })
-  }
-
   return (
     <section aria-label="작물 효율" className="px-2 pb-2 md:px-3 md:pb-3">
       <VisitorCropExchanges
@@ -257,28 +247,18 @@ export function CropEfficiency({ catalog, entries, openEntry, compact }: CropTab
         openEntry={openEntry}
         compact={compact}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-        <div className="flex flex-wrap items-center gap-x-2">
-          <h2 className="m-0 text-base font-semibold max-md:sr-only">작물 효율</h2>
-          <span className="text-xs text-fg-muted">텃밭 1칸, 일반 판매</span>
-          <span className="basis-full text-xs text-fg-muted md:basis-auto">
-            순이익 = 판매가 − 씨앗값
-          </span>
-        </div>
-        {compact && (
-          <CatalogSelect
-            label="정렬 기준"
-            items={MOBILE_SORT}
-            value={column}
-            onChange={selectMobileSort}
-          />
-        )}
+      <div className="flex flex-wrap items-center gap-x-2 py-2">
+        <h2 className="m-0 text-base font-semibold max-md:sr-only">작물 효율</h2>
+        <span className="text-xs text-fg-muted">텃밭 1칸, 일반 판매</span>
+        <span className="basis-full text-xs text-fg-muted md:basis-auto">
+          순이익 = 판매가 − 씨앗값
+        </span>
       </div>
       <div className="table-scroll">
         <table aria-label="작물 효율" className="table">
           <thead className="bg-surface">
             <tr>
-              {columns.map(([key, label, secondary, secondaryLabel]) => {
+              {columns.map(([key, label, , secondaryLabel]) => {
                 function sortColumn() {
                   toggleSort(key)
                 }
@@ -288,7 +268,7 @@ export function CropEfficiency({ catalog, entries, openEntry, compact }: CropTab
                     <th
                       key={key}
                       scope="col"
-                      aria-sort={column === key || column === secondary ? direction : undefined}
+                      aria-sort={column === key ? direction : undefined}
                       className={`${cellPadding} ${key === 'name' ? '' : 'table-num'}`}
                     >
                       {label}
@@ -345,11 +325,7 @@ export function CropEfficiency({ catalog, entries, openEntry, compact }: CropTab
                           {formatCell(row, key)}
                         </span>
                         {secondary && (
-                          <span
-                            className={`block ${column === secondary ? ACTIVE_TEXT : 'text-fg-muted'}`}
-                          >
-                            {formatCell(row, secondary)}
-                          </span>
+                          <span className="block text-fg-muted">{formatCell(row, secondary)}</span>
                         )}
                       </td>
                     )
