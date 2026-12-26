@@ -1,0 +1,95 @@
+import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
+import { afterAll, expect, it, vi } from 'vitest'
+import { server } from '#testing/test-support/msw-server'
+import { getRouter } from './router'
+
+const SELECTED_ALL_TAB = /<button[^>]*aria-selected="true"[^>]*>전체<\/button>/
+const SEARCH_FORM = /<form[^>]*role="search"/
+
+vi.hoisted(() => {
+  vi.stubEnv('DFRAGON_API_ORIGIN', 'http://api.internal.test:3000')
+})
+
+vi.mock('#app/site.css?url', () => ({ default: '/assets/site.css' }))
+
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
+
+function renderPath(path: string): Promise<Response> {
+  const request = new Request(`http://localhost${path}`)
+  const handler = createRequestHandler({ createRouter: getRouter, request })
+
+  return handler(defaultRenderHandler)
+}
+
+it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR한다', async () => {
+  const response = await renderPath('/')
+  const html = await response.text()
+
+  expect(response.status).toBe(200)
+  expect(html).toContain('<title>검색 - DFragon</title>')
+  expect(html).toContain('<link rel="canonical" href="https://dfragon.com/"/>')
+  expect(html).toContain('"@type":"WebSite"')
+  expect(html).toMatch(SEARCH_FORM)
+  expect(html).not.toMatch(SELECTED_ALL_TAB)
+})
+
+it.each(['/notices', '/notices?category=unknown'])(
+  '%s는 공지사항 전체 탭과 대표 주소를 SSR하고 가격을 조회하지 않는다',
+  async (path) => {
+    const requested: string[] = []
+
+    function captureRequest({ request }: { request: Request }): void {
+      requested.push(new URL(request.url).pathname)
+    }
+
+    server.events.on('request:start', captureRequest)
+
+    try {
+      const response = await renderPath(path)
+      const html = await response.text()
+
+      expect(response.status).toBe(200)
+      expect(html).toContain('<title>공지사항 - DFragon</title>')
+      expect(html).toContain('<link rel="canonical" href="https://dfragon.com/notices"/>')
+      expect(html).toMatch(SELECTED_ALL_TAB)
+      expect(html).toContain('아직 등록된 소식이 없습니다.')
+      expect(html).not.toMatch(SEARCH_FORM)
+      expect(html).not.toContain('href="/blog/professions-leveling"')
+      expect(requested).not.toContain('/items/profession-prices')
+      expect(html).not.toContain('직업별 스킬 채택률과 개화 분포 집계')
+      expect(requested).not.toContain('/items/soul-prices')
+    } finally {
+      server.events.removeListener('request:start', captureRequest)
+    }
+  }
+)
+
+it.each([
+  ['/search', '/', {}],
+  [
+    '/search?characterName=합성%20캐릭터&serverId=prey&utm_source=share',
+    '/',
+    { characterName: '합성 캐릭터', serverId: 'prey', utm_source: 'share' }
+  ],
+  ['/search?adventureName=합성%20모험단', '/', { adventureName: '합성 모험단' }],
+  ['/?category=blog', '/notices', { category: 'blog' }]
+])('이전 주소 %s는 쿼리를 보존해 새 주소 %s로 이동한다', async (path, pathname, query) => {
+  const response = await renderPath(path)
+  const location = response.headers.get('location')
+  expect(location).toBeTruthy()
+  const destination = new URL(location ?? '', 'http://localhost')
+
+  expect(response.status).toBe(301)
+  expect(destination.origin).toBe('http://localhost')
+  expect(destination.pathname).toBe(pathname)
+  expect(Object.fromEntries(destination.searchParams)).toEqual(query)
+})
+
+it('카테고리와 검색 인자가 함께 있으면 검색 주소에 남는다', async () => {
+  const response = await renderPath('/?category=blog&characterName=합성&serverId=prey')
+
+  expect(response.status).toBe(200)
+  expect(response.headers.has('location')).toBe(false)
+})

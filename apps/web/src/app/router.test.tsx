@@ -347,30 +347,31 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(seats()).toHaveLength(4)
 })
 
-it('홈을 지금 메뉴로 표시하고 검색과 가격을 전용 메뉴에 두며 빈 소식 목록과 분류 탭을 보여 준다', async () => {
-  window.history.replaceState(null, '', '/')
+it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다', async () => {
+  window.history.replaceState(null, '', '/notices')
   await act(async () => root.render(<WebApp host={host} />))
 
   const main = container.querySelector('main')!
   const tabs = [...main.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
 
-  expect(currentMenu()).toBe('홈')
-  expect(main.querySelector('h1')?.textContent).toBe('최근 소식')
+  expect(currentMenu()).toBe('공지사항')
+  expect(main.querySelector('h1')?.textContent).toBe('공지사항')
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
   expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
   expect(mainSearchBox()).toBeNull()
-  expect(siteMenu().querySelector('a[href="/search"]')?.textContent).toBe('검색')
+  expect(siteMenu().querySelector('a[href="/"]')?.textContent).toBe('검색')
   expect(siteMenu().querySelector('a[href="/soul-prices"]')?.textContent).toBe('소울 결정 가격')
   expect(searchRequests()).toEqual([])
   expect(requestedPaths('/items/soul-prices')).toEqual([])
 
   await act(async () => tabs[3].click())
+  expect(window.location.pathname).toBe('/notices')
   expect(new URLSearchParams(window.location.search).get('category')).toBe('stats')
   expect(tabs[3].getAttribute('aria-selected')).toBe('true')
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
 })
 
-it.each(['/?category=unknown', '/?category=blog&category=tool'])(
+it.each(['/notices?category=unknown', '/notices?category=blog&category=tool'])(
   '지원하지 않는 소식 분류가 있는 주소 %s는 전체 탭으로 연다',
   async (path) => {
     window.history.replaceState(null, '', path)
@@ -400,8 +401,8 @@ it('없는 주소는 전역 바 아래에 열려던 주소, 안내, 첫 화면 �
   await act(async () => homeLink().click())
 
   await waitForPath('/')
-  expect(main.querySelector('h1')?.textContent).toBe('최근 소식')
-  expect(mainSearchBox()).toBeNull()
+  expect(mainSearchBox()).not.toBeNull()
+  expect(currentMenu()).toBe('검색')
   expect(container.querySelector('header form[role="search"]')).toBeNull()
 })
 
@@ -3131,7 +3132,7 @@ function searchResultRows(): [string | null, string | null][] {
 }
 
 it('검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대상 기본값은 전체 서버다', async () => {
-  window.history.replaceState(null, '', '/search')
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
   const box = mainSearchBox()
@@ -3144,7 +3145,7 @@ it('검색창은 검색 대상, 이름 칸, 검색 버튼 순으로 두고 대�
 })
 
 it('검색 대상에는 전체 서버, 각 서버와 모험단이 있고 서버를 고르면 캐릭터 이름을 입력한다', async () => {
-  window.history.replaceState(null, '', '/search')
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   await act(async () =>
     mainSearchBox().querySelector<HTMLButtonElement>('button[aria-label="검색 대상"]')!.click()
@@ -3188,7 +3189,7 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
       HttpResponse.json({ adventureId: '31', adventureName, characters: [] })
     )
   )
-  await openAccountPath('/search')
+  await openAccountPath('/')
   await chooseScope('모험단')
   const input = mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
   expect(input.getAttribute('aria-label')).toBe('모험단 이름')
@@ -3199,7 +3200,7 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
   await vi.waitFor(() =>
     expect(container.querySelector('main [role="alert"]')?.textContent).toBe(missingMessage)
   )
-  expect(window.location.pathname).toBe('/search')
+  expect(window.location.pathname).toBe('/')
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     adventureName: '합성 모험단'
   })
@@ -3209,7 +3210,7 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
   await vi.waitFor(() =>
     expect(container.querySelector('main dialog[open] h2')?.textContent).toBe(adventureName)
   )
-  expect(window.location.pathname).toBe('/search')
+  expect(window.location.pathname).toBe('/')
   expect(new URLSearchParams(window.location.search).get('adventureName')).toBe(adventureName)
   expect(searched).toEqual(['합성 모험단', adventureName])
   expect(searchRequests()).toEqual([])
@@ -3245,7 +3246,7 @@ it.each(['비로그인', '소유자', '다른 계정'])(
     )
 
     const search = new URLSearchParams({ adventureName: '합성 모험단' })
-    await openAccountPath(`/search?${search}`)
+    await openAccountPath(`/?${search}`)
 
     if (viewer === '소유자') {
       await waitForPath('/adventures')
@@ -3259,7 +3260,7 @@ it.each(['비로그인', '소유자', '다른 계정'])(
           '공개 캐릭터가 없습니다.'
         )
       )
-      expect(window.location.pathname).toBe('/search')
+      expect(window.location.pathname).toBe('/')
       expect(container.querySelector('main a[href^="/adventures"]')).toBeNull()
     }
     expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
@@ -3288,7 +3289,7 @@ it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 �
     )
   )
   const search = new URLSearchParams({ adventureName })
-  await openAccountPath(`/search?${search}`)
+  await openAccountPath(`/?${search}`)
   await vi.waitFor(() =>
     expect(container.querySelector('main section p')?.textContent).toBe('공개 캐릭터가 없습니다.')
   )
@@ -3301,7 +3302,7 @@ it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 �
       '모험단을 찾는 중입니다.'
     )
   )
-  expect(window.location.pathname).toBe('/search')
+  expect(window.location.pathname).toBe('/')
   expect(container.querySelector('main section p')).toBeNull()
 
   pendingResponse.resolve()
@@ -3318,7 +3319,7 @@ it('모험단 팝업을 닫으면 가운데 검색창에서 같은 이름을 다
     ...publicAdventureHandlers,
     http.get(`${SITE_API_URL}/characters/:serverId/:characterId`, failure)
   )
-  await openAccountPath('/search?adventureName=모험단1')
+  await openAccountPath('/?adventureName=모험단1')
   const dialog = () => container.querySelector<HTMLDialogElement>('main dialog[open]')
   const firstCard = () => dialog()?.querySelector<HTMLButtonElement>('li button')
 
@@ -3337,7 +3338,7 @@ it('모험단 팝업을 닫으면 가운데 검색창에서 같은 이름을 다
   await act(async () => firstCard()!.click())
   await waitForPath('/c/cain/story-character-1')
   await act(async () => window.history.back())
-  await waitForPath('/search')
+  await waitForPath('/')
   await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
   await act(async () => dialog()!.querySelector<HTMLButtonElement>('[aria-label="닫기"]')!.click())
   await vi.waitFor(() => expect(dialog()).toBeNull())
@@ -3345,14 +3346,14 @@ it('모험단 팝업을 닫으면 가운데 검색창에서 같은 이름을 다
   expect(document.activeElement).toBe(adventureInput())
 })
 
-it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으로 가서 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
+it('캐릭터 검색을 제출하면 결과가 한 명이어도 첫 화면에 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
   serveCharacterSearch([candidateRow('한명', 'cain', 'only-1', 50000)])
-  window.history.replaceState(null, '', '/search')
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
   await searchName(' 한명 ')
 
-  await waitForPath('/search')
+  await waitForPath('/')
   expect(mainSearchBox().closest('main > .site-panels')).not.toBeNull()
   expect(container.querySelector('main .site-panel-fill')).toBeNull()
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
@@ -3370,7 +3371,7 @@ it('캐릭터 검색을 제출하면 결과가 한 명이어도 검색 화면으
 
   await waitForPath('/c/cain/only-1')
   await act(async () => window.history.back())
-  await waitForPath('/search')
+  await waitForPath('/')
   await vi.waitFor(() => expect(searchResultRows()).toHaveLength(1))
 })
 
@@ -3379,13 +3380,13 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
     candidateRow('카인검색1', 'cain', 'server-1', 90000, { calculator: 'buff', value: 4_120_000 }),
     candidateRow('카인검색', 'cain', 'server-2', null)
   ])
-  window.history.replaceState(null, '', '/search')
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   await chooseScope('카인')
 
   await searchName('카인검색')
 
-  await waitForPath('/search')
+  await waitForPath('/')
   await vi.waitFor(() =>
     expect(searchResultRows()).toEqual([
       ['/c/cain/server-1', '카인카인검색1크루세이더(남)90,0004,120,00090,0004,120,000'],
@@ -3396,14 +3397,14 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
   expect(searchRequests().map((url) => url.searchParams.get('serverId'))).toEqual(['cain'])
 })
 
-it('캐릭터 이름 한 글자를 제출하면 검색 화면으로 가서 그 이름으로 찾는다', async () => {
+it('캐릭터 이름 한 글자를 제출하면 첫 화면에서 그 이름으로 찾는다', async () => {
   serveCharacterSearch([candidateRow('가', 'cain', 'single-1', 1000)])
-  window.history.replaceState(null, '', '/search')
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
   await searchName('가')
 
-  await waitForPath('/search')
+  await waitForPath('/')
   await vi.waitFor(() =>
     expect(searchResultRows()).toEqual([['/c/cain/single-1', '카인가크루세이더(남)1,000-1,000-']])
   )
@@ -3412,7 +3413,7 @@ it('캐릭터 이름 한 글자를 제출하면 검색 화면으로 가서 그 �
 
 it('검색 결과가 없으면 검색한 이름의 목록 상자에 찾지 못했다는 문구를 보인다', async () => {
   serveCharacterSearch([])
-  window.history.replaceState(null, '', '/search?characterName=없는이름&serverId=all')
+  window.history.replaceState(null, '', '/?characterName=없는이름&serverId=all')
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() =>
@@ -3427,7 +3428,7 @@ it('주소의 이름이 열세 글자면 검색 화면은 요청하지 않는다
   window.history.replaceState(
     null,
     '',
-    '/search?characterName=가나다라마바사아자차카타파&serverId=unknown'
+    '/?characterName=가나다라마바사아자차카타파&serverId=unknown'
   )
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -3437,7 +3438,7 @@ it('주소의 이름이 열세 글자면 검색 화면은 요청하지 않는다
   expect(searchRequests()).toEqual([])
 })
 
-it.each(['/search', '/search?utm_source=share'])(
+it.each(['/', '/?utm_source=share'])(
   '이름 검색 진입 주소 %s는 검색이나 가격을 조회하지 않고 입력 화면을 연다',
   async (path) => {
     window.history.replaceState(null, '', path)
@@ -3445,11 +3446,12 @@ it.each(['/search', '/search?utm_source=share'])(
 
     await vi.waitFor(() => expect(document.title).toBe('검색 - DFragon'))
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
-      'https://dfragon.com/search'
+      'https://dfragon.com/'
     )
     expect(document.querySelector('meta[name="robots"]')).toBeNull()
     expect(currentMenu()).toBe('검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
+    expect(siteMenu().querySelector('a[href="/notices"]')?.textContent).toBe('공지사항')
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
     expect(mainSearchBox().contains(document.activeElement)).toBe(false)
     const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
@@ -3480,7 +3482,7 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
       return HttpResponse.json({ rows })
     })
   )
-  window.history.replaceState(null, '', '/search')
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   await chooseScope('카인')
   await searchName(' 큰검색 ')
@@ -3523,7 +3525,7 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   const nameSearchLink = siteMenu().querySelector<HTMLAnchorElement>('a[aria-current="page"]')!
   await act(async () => nameSearchLink.click())
   await vi.waitFor(() => expect(window.location.search).toBe(''))
-  expect(window.location.pathname).toBe('/search')
+  expect(window.location.pathname).toBe('/')
   expect(searchInput().value).toBe('')
   expect(searchScope().textContent).toBe('전체 서버')
   expect(container.querySelector('main section h2')).toBeNull()
@@ -3534,7 +3536,7 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   ])
 })
 
-it.each(['/search?characterName=', '/search?serverId=prey'])(
+it.each(['/?characterName=', '/?serverId=prey'])(
   '검색 인자가 잘못된 %s는 입력창과 기존 오류 문구를 보이고 검색하지 않는다',
   async (path) => {
     window.history.replaceState(null, '', path)
@@ -3549,7 +3551,7 @@ it.each(['/search?characterName=', '/search?serverId=prey'])(
   }
 )
 
-it('소울 결정 가격은 전용 주소에서만 보이고 홈을 다녀와도 가격 캐시를 유지한다', async () => {
+it('소울 결정 가격은 전용 주소에서만 보이고 첫 화면을 다녀와도 가격 캐시를 유지한다', async () => {
   window.history.replaceState(null, '', '/soul-prices')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -3574,6 +3576,7 @@ it('소울 결정 가격은 전용 주소에서만 보이고 홈을 다녀와도
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 
   await openHome()
+  expect(mainSearchBox()).not.toBeNull()
   expect(priceRows()).toEqual([])
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 
@@ -3723,9 +3726,9 @@ it('상세에서 캐릭터 검색으로 돌아오면 최근 본 캐릭터를 검
   window.history.replaceState(null, '', DETAIL_PATH)
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() => expect(summaryFavorite()).not.toBeNull())
-  const searchLink = siteMenu().querySelector<HTMLAnchorElement>('a[href="/search"]')!
+  const searchLink = siteMenu().querySelector<HTMLAnchorElement>('a[href="/"]')!
   await act(async () => searchLink.click())
-  await waitForPath('/search')
+  await waitForPath('/')
   const input = mainSearchBox().querySelector<HTMLInputElement>('input[aria-label="캐릭터 이름"]')!
   expect(recentPopup()).toBeNull()
 
