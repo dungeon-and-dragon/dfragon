@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { within } from 'storybook/test'
 import { http, HttpResponse } from 'msw'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
@@ -7,6 +8,8 @@ import { ProfessionsPage } from '#pages/professions'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { boardParameters, boardViewport } from '../board-viewport'
+
+const levelThree = /^Lv\. 3\s/
 
 const meta = {
   title: 'Boards/전문직업 계산기',
@@ -30,7 +33,11 @@ const meta = {
     </StoryFrame>
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: '달빛 물약' }))
+    const level = await canvas.findByRole('button', { name: levelThree })
+    await userEvent.click(level)
+    const table = await canvas.findByRole('table', { name: 'Lv. 3 제작법' })
+    const potion = within(table).getByRole('button', { name: '달빛 물약' })
+    await userEvent.click(potion)
     await canvas.findByText('달빛 꽃잎')
   }
 } satisfies Meta
