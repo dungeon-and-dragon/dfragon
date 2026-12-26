@@ -32,8 +32,7 @@ function Amount({
   min?: number
   placeholder?: string
 }) {
-  const [cleared, setCleared] = useState(false)
-  const amount = value ?? (cleared ? null : suggestedPrice)
+  const amount = value ?? suggestedPrice
 
   function changeAmount(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
@@ -42,8 +41,12 @@ function Amount({
     const number = Number(text)
 
     if (!text) {
-      setCleared(true)
       change()
+
+      if (suggestedPrice != null && document.activeElement === input) {
+        input.value = quantityText.format(suggestedPrice)
+        input.select()
+      }
 
       return
     }
@@ -76,10 +79,6 @@ function Amount({
     change(number)
   }
 
-  function finishEditing() {
-    setCleared(false)
-  }
-
   return (
     <label className="flex min-w-0 max-w-full items-center justify-self-end gap-x-2 gap-y-1 whitespace-nowrap text-xs text-fg-muted">
       {label}
@@ -90,7 +89,6 @@ function Amount({
         placeholder={placeholder}
         value={amount != null ? quantityText.format(amount) : ''}
         onChange={changeAmount}
-        onBlur={finishEditing}
       />
     </label>
   )
@@ -142,8 +140,7 @@ function UnitPrice({
   const auctionPrice = price?.status === 'ok' ? price.unitPrice : null
   const suggestedPrice = auctionPrice ?? item.npcGoldPrice
   const manualPrice = manualPricesByItemKey?.[item.key]
-  const marketPriceInField = price?.status === 'ok' && manualPrice === undefined
-  const showMarketPrice = (item.tradeable || item.npcGoldPrice === null) && !marketPriceInField
+  const showMarketPrice = (item.tradeable || item.npcGoldPrice === null) && price?.status !== 'ok'
 
   function changePrice(value?: number) {
     const next = withValue(manualPricesByItemKey, item.key, value)
