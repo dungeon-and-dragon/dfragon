@@ -101,7 +101,7 @@ function PublicAdventureSearchDestination({
 
   async function close(): Promise<void> {
     await navigate({
-      to: '/search',
+      to: '/',
       search: {},
       state: { adventureDraft: adventure.adventureName },
       replace: true

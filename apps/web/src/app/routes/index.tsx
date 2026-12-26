@@ -1,22 +1,26 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { createFileRoute } from '@tanstack/react-router'
-import { publishedBlogPosts } from '#entities/blog'
-import {
-  createFeedEntries,
-  type FeedCategory,
-  HomePage,
-  parseFeedSearch,
-  publicFeedNotices
-} from '#pages/home'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { CharacterSearchPage, parseCharacterSearchEntry } from '#pages/character-search'
 import { pageHead, siteUrl } from '#shared/lib/page-head'
 
-const entries = createFeedEntries(publicFeedNotices, publishedBlogPosts)
-
 export const Route = createFileRoute('/')({
-  ssr: true,
-  // 알 수 없는 분류만으로 서버가 주소를 바꾸지 않도록 화면에서 분류를 해석한다.
-  validateSearch: (search: Record<string, unknown>): { category?: unknown } => search,
-  head: () => {
+  ssr: ({ search }) =>
+    search.status === 'success' &&
+    search.value.characterName === undefined &&
+    search.value.adventureName === undefined,
+  validateSearch: parseCharacterSearchEntry,
+  beforeLoad: ({ search, location }) => {
+    if (
+      search.characterName === undefined &&
+      search.adventureName === undefined &&
+      Object.hasOwn(location.search, 'category')
+    ) {
+      throw redirect({ to: '/notices', search: true, hash: true, replace: true, statusCode: 301 })
+    }
+  },
+  head: ({ match }) => {
+    const indexed =
+      match.search.characterName === undefined && match.search.adventureName === undefined
     const url = siteUrl('/')
     const structuredData = {
       '@type': 'WebSite',
@@ -25,20 +29,7 @@ export const Route = createFileRoute('/')({
       url
     }
 
-    return pageHead({ title: '최근 소식', path: '/', structuredData })
+    return pageHead({ title: '검색', path: '/', indexed, structuredData })
   },
-  component: HomeRoute
+  component: CharacterSearchPage
 })
-
-function HomeRoute(): React.JSX.Element {
-  const search = Route.useSearch()
-  const { category = 'all' } = parseFeedSearch(search)
-  const navigate = Route.useNavigate()
-
-  function selectCategory(category: FeedCategory): void {
-    const search = parseFeedSearch({ category })
-    navigate({ search, replace: true, resetScroll: false })
-  }
-
-  return <HomePage category={category} entries={entries} onCategoryChange={selectCategory} />
-}

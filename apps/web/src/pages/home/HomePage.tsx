@@ -97,7 +97,7 @@ export function HomePage({
 
   return (
     <section className="home-feed">
-      <h1>최근 소식</h1>
+      <h1>공지사항</h1>
       <Tabs.Root value={category} onValueChange={selectCategory}>
         <Tabs.List aria-label="소식 분류">
           {panels.map(({ id, label, items }) => (

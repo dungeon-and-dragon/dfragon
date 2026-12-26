@@ -51,7 +51,7 @@ export const 캐릭터검색: Story = {
     publicWebTheme: true
   },
   render: () => (
-    <StorySearchFrame path="/search">
+    <StorySearchFrame path="/">
       <CharacterSearchScreen />
     </StorySearchFrame>
   )
@@ -60,7 +60,7 @@ export const 캐릭터검색: Story = {
 export const 캐릭터검색결과: Story = {
   parameters: { msw: [...frameHandlers, searchHandler] },
   render: () => (
-    <StorySearchFrame path="/search">
+    <StorySearchFrame path="/">
       <CharacterSearchScreen query={{ characterName: '캐릭터', serverId: 'all' }} />
     </StorySearchFrame>
   )
@@ -92,7 +92,7 @@ export const 모험단검색결과: Story = {
     ]
   },
   render: () => (
-    <StorySearchFrame path="/search?adventureName=모험단1">
+    <StorySearchFrame path="/?adventureName=모험단1">
       <AdventureSearch />
     </StorySearchFrame>
   )
@@ -107,7 +107,7 @@ export const 모험단검색결과없음: Story = {
     ]
   },
   render: () => (
-    <StoryFrame path="/search">
+    <StoryFrame path="/">
       <StoryScreen>
         <CharacterSearchScreen query={{ adventureName: '모험단1' }} />
       </StoryScreen>
