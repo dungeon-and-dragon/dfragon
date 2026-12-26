@@ -29,21 +29,6 @@ body:has(.site-drawer[open]) {
   }
 }
 
-.adv2876-crumb {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--spacing-1);
-  color: var(--color-fg-muted);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-}
-
-.adv2876-crumb-current {
-  color: var(--color-fg);
-  font-weight: var(--font-weight-semibold);
-}
-
 .adv2876-account-anchor {
   position: relative;
   display: inline-flex;

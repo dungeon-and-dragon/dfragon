@@ -4,7 +4,6 @@ import {
   BlogIcon,
   Button,
   ChevronDownIcon,
-  ChevronRightIcon,
   CloseIcon,
   EnchantIcon,
   EnchantStatusIcon,
@@ -18,7 +17,7 @@ import {
   ViewfinderIcon
 } from '@dfragon/ui'
 import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
-import { TodayGrade } from '#widgets/global-bar'
+import { SitePathTrail, TodayGrade } from '#widgets/global-bar'
 import { SiteFooter } from '#widgets/site-footer'
 import { ACCOUNT_PROFILE, type Page } from './adventure2876.data'
 
@@ -393,20 +392,7 @@ export function AdventureShell({
               className={`site-panels @container/adventure ${page === 'guest' ? 'site-panel-fill' : ''}`}
             >
               <header className="site-panel adv2876-topbar" aria-label="화면 경로 및 계정">
-                <div className="adv2876-crumb">
-                  {crumbs.map((label, index) => {
-                    const last = index === crumbs.length - 1
-
-                    return (
-                      <span key={`${index}/${label}`} className="inline-flex items-center gap-1">
-                        {index > 0 && (
-                          <ChevronRightIcon aria-hidden="true" className="size-3 text-fg-subtle" />
-                        )}
-                        <span className={last ? 'adv2876-crumb-current' : undefined}>{label}</span>
-                      </span>
-                    )
-                  })}
-                </div>
+                <SitePathTrail segments={crumbs} />
                 <div className="adv2876-account-anchor">
                   {isGuest ? (
                     <DiscordLoginButton size="sm" onClick={handleStartLogin} />
