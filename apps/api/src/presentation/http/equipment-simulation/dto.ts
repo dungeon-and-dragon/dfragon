@@ -179,6 +179,22 @@ export function parseOrbBatch(text: string) {
   return identities
 }
 
+const orbIdQuery = z.string().transform(Number).pipe(z.int().positive())
+
+export function parseOrbId(value: unknown): number | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+
+  const parsed = orbIdQuery.safeParse(value)
+
+  if (!parsed.success || String(parsed.data) !== value) {
+    throw new EquipmentSimulationFailure('request')
+  }
+
+  return parsed.data
+}
+
 export function parseSimulationRequest(text: string): EquipmentSimulationRequest {
   return equipmentSimulationRequest(parseBody(text, simulationRequest))
 }
