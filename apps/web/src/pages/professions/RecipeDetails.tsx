@@ -12,10 +12,6 @@ const METHODS = [
   { value: 'buy', label: '구매' },
   { value: 'craft', label: '직작' }
 ] as const
-const TARGETS = [
-  { value: 'count', label: '제작 횟수' },
-  { value: 'quantity', label: '목표 수량' }
-] as const
 const DIGITS = /^\d+$/
 const quantityText = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 
@@ -308,14 +304,12 @@ export function RecipeDetails({
 }: MaterialControls & {
   recipe: ProfessionCatalogRecipe
 }) {
-  const [target, setTarget] = useState<'count' | 'quantity'>('count')
   const [amount, setAmount] = useState<number | undefined>(1)
   const { options } = controls
   const { index } = controls.navigation
   const result = calculateRecipe(index, recipe, {
-    ...controls.options,
-    craftCount: target === 'count' ? amount : undefined,
-    targetQuantity: target === 'quantity' ? amount : undefined
+    ...options,
+    craftCount: amount
   })
 
   const { items, constants } = index.catalog
@@ -348,21 +342,7 @@ export function RecipeDetails({
       style={{ containerType: 'inline-size' }}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <ChipGroup
-          aria-label="목표 기준"
-          items={TARGETS}
-          value={target}
-          onValueChange={setTarget}
-        />
-        <Amount
-          label={target === 'count' ? '제작 횟수' : '목표 수량'}
-          min={1}
-          value={amount}
-          change={setAmount}
-        />
-        <span className="tabular-nums">
-          {result.count}회, 기대 생산량 {quantityText.format(result.totalOutput)}개
-        </span>
+        <Amount label="제작 횟수" min={1} value={amount} change={setAmount} />
         {checkedAt && (
           <span className="ml-auto text-xs text-fg-muted">
             시세 기준 <time dateTime={checkedAt}>{formatSeoulFullDateTime(checkedAt)}</time>
