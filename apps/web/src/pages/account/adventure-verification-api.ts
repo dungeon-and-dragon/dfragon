@@ -6,7 +6,9 @@ const path = '/account/adventure-verifications'
 const ISSUE_TIMEOUT_MS = 120_000
 const challengeSchema = z.object({
   id: z.uuidv4(),
-  serverId: characterIdentitySchema.shape.serverId,
+  ...characterIdentitySchema.shape,
+  characterName: z.string().min(1),
+  itemId: z.string().min(1),
   jobName: z.string(),
   fame: z.number().nonnegative(),
   slotId: z.string(),
@@ -32,14 +34,9 @@ export function issueVerification(
   })
 }
 
-export function confirmVerification(
-  accountId: string,
-  challengeId: string,
-  characterName: string,
-  signal: AbortSignal
-) {
+export function confirmVerification(accountId: string, challengeId: string, signal: AbortSignal) {
   return accountRequest(`${path}/${encodeURIComponent(challengeId)}/confirm`, successResponse, {
-    json: { accountId, characterName },
+    json: { accountId },
     signal
   })
 }

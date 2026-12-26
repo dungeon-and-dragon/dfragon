@@ -9,7 +9,13 @@ import {
 import { Link, useSearch } from '@tanstack/react-router'
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
 import { MAX_OWNED_ADVENTURES, useAccountSession, useOwnedAdventures } from '#entities/account'
-import { ServerBadge } from '#entities/character'
+import {
+  ItemIcon,
+  Portrait,
+  ServerBadge,
+  characterImageUrl,
+  formatJobName
+} from '#entities/character'
 import { itemSlotName } from '#entities/ranking'
 import { AccountGate } from '#features/discord-login'
 import { CharacterMetric } from '#widgets/character-table'
@@ -62,7 +68,6 @@ export function AdventureVerification({
   const { handleError } = useAccountSession()
   const owned = useOwnedAdventures(accountId)
   const [adventureName, setAdventureName] = useState('')
-  const [characterName, setCharacterName] = useState('')
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [failure, setFailure] = useState<VerificationFailure | null>(null)
   const [verified, setVerified] = useState<VerifiedAdventure | null>(null)
@@ -117,16 +122,11 @@ export function AdventureVerification({
   function resetChallenge(): void {
     setChallenge(null)
     setFailure(null)
-    setCharacterName('')
   }
 
   function changeAdventureName(event: ChangeEvent<HTMLInputElement>): void {
     setAdventureName(event.target.value)
     setFailure(null)
-  }
-
-  function changeCharacterName(event: ChangeEvent<HTMLInputElement>): void {
-    setCharacterName(event.target.value)
   }
 
   async function verify(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -137,8 +137,7 @@ export function AdventureVerification({
       request.current !== null ||
       actionTime < Math.max(retryAt, serverAttemptAt) ||
       (challenge === null && !canIssue) ||
-      (challenge !== null &&
-        (actionTime >= expiresAt || unavailable || exhausted || characterName.trim() === ''))
+      (challenge !== null && (actionTime >= expiresAt || unavailable || exhausted))
     ) {
       return
     }
@@ -154,12 +153,7 @@ export function AdventureVerification({
         const issued = await issueVerification(accountId, selection, controller.signal)
         setChallenge(issued.challenge)
       } else {
-        const result = await confirmVerification(
-          accountId,
-          challenge.id,
-          characterName.trim(),
-          controller.signal
-        )
+        const result = await confirmVerification(accountId, challenge.id, controller.signal)
         setVerified(result)
       }
     } catch (error) {
@@ -194,7 +188,7 @@ export function AdventureVerification({
 
   if (verified !== null) {
     return (
-      <div className="site-panels">
+      <div className="site-panels site-panel-fill min-w-0 justify-center">
         <section className="site-panel mx-auto w-full max-w-[520px]">
           <div className="section-title">
             <h1>모험단 인증 완료</h1>
@@ -215,7 +209,7 @@ export function AdventureVerification({
   }
 
   return (
-    <div className="site-panels">
+    <div className="site-panels site-panel-fill min-w-0 justify-center">
       <section className="site-panel mx-auto w-full max-w-[520px]">
         <div className="section-title">
           <h1>{challenge !== null || reverify ? '모험단 인증' : '모험단 연동'}</h1>
@@ -242,31 +236,12 @@ export function AdventureVerification({
         <form className="flex flex-col gap-6 p-4 md:p-6" onSubmit={verify}>
           {challenge !== null ? (
             <>
-              <div className="flex items-center justify-between gap-3">
-                <strong className="text-base text-fg">{name}</strong>
-                <span className="badge bg-inset text-fg-muted">캐릭터명 비공개</span>
-              </div>
-              <ChallengeDetails challenge={challenge} />
+              <ChallengeDetails challenge={challenge} adventureName={name} />
               {confirmationError !== undefined && (
                 <VerificationNotice message={confirmationError} />
               )}
-              {!expired && !exhausted && !unavailable && (
-                <>
-                  {retrySeconds > 0 && (
-                    <span className="num text-xs text-fg-muted">재확인 대기 {retrySeconds}초</span>
-                  )}
-                  <TextField invalid={failure?.code === 'VERIFICATION_CHARACTER_NAME_MISMATCH'}>
-                    <TextFieldLabel>캐릭터명</TextFieldLabel>
-                    <TextFieldInput
-                      value={characterName}
-                      onChange={changeCharacterName}
-                      placeholder="장비를 해제한 캐릭터명 입력"
-                      autoComplete="off"
-                      maxLength={24}
-                      disabled={pending}
-                    />
-                  </TextField>
-                </>
+              {!expired && !exhausted && !unavailable && retrySeconds > 0 && (
+                <span className="num text-xs text-fg-muted">재확인 대기 {retrySeconds}초</span>
               )}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <span className="num text-xs text-fg-muted">
@@ -281,7 +256,7 @@ export function AdventureVerification({
                       type="submit"
                       variant="primary"
                       loading={pending}
-                      disabled={pending || retrySeconds > 0 || characterName.trim() === ''}
+                      disabled={pending || retrySeconds > 0}
                     >
                       확인
                     </Button>
@@ -290,56 +265,40 @@ export function AdventureVerification({
               </div>
             </>
           ) : (
-            <>
-              <div className="flex flex-col gap-3">
-                {reverify ? (
-                  <strong className="text-base text-fg">{name}</strong>
-                ) : (
-                  <TextField invalid={alreadyOwned}>
-                    <TextFieldLabel>모험단명</TextFieldLabel>
-                    <TextFieldInput
-                      value={adventureName}
-                      onChange={changeAdventureName}
-                      maxLength={40}
-                      placeholder="모험단명 입력"
-                      disabled={pending || atLimit}
-                      autoComplete="off"
-                    />
-                  </TextField>
-                )}
-                {atLimit && !alreadyOwned && (
-                  <VerificationNotice message="한 계정에 모험단을 최대 10개까지 연동할 수 있습니다." />
-                )}
-                {issueFailure !== undefined && <VerificationNotice message={issueFailure} />}
-                {retrySeconds > 0 && (
-                  <span className="num text-xs text-fg-muted">다시 시도까지 {retrySeconds}초</span>
-                )}
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={pending}
-                    disabled={pending || retrySeconds > 0 || !canIssue}
-                  >
-                    인증 시작
-                  </Button>
-                </div>
+            <div className="flex flex-col gap-3">
+              {reverify ? (
+                <strong className="text-base text-fg">{name}</strong>
+              ) : (
+                <TextField invalid={alreadyOwned}>
+                  <TextFieldLabel>모험단명</TextFieldLabel>
+                  <TextFieldInput
+                    value={adventureName}
+                    onChange={changeAdventureName}
+                    maxLength={40}
+                    placeholder="모험단명 입력"
+                    disabled={pending || atLimit}
+                    autoComplete="off"
+                  />
+                </TextField>
+              )}
+              {atLimit && !alreadyOwned && (
+                <VerificationNotice message="한 계정에 모험단을 최대 10개까지 연동할 수 있습니다." />
+              )}
+              {issueFailure !== undefined && <VerificationNotice message={issueFailure} />}
+              {retrySeconds > 0 && (
+                <span className="num text-xs text-fg-muted">다시 시도까지 {retrySeconds}초</span>
+              )}
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={pending}
+                  disabled={pending || retrySeconds > 0 || !canIssue}
+                >
+                  인증 시작
+                </Button>
               </div>
-              <dl className="grid gap-3 rounded-panel border border-line bg-surface p-4 text-xs sm:grid-cols-3">
-                <div className="flex flex-col gap-1">
-                  <dt className="font-semibold text-fg">1. 대상 추첨</dt>
-                  <dd className="text-fg-muted">12부위 착용, 명성 상위 5명</dd>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <dt className="font-semibold text-fg">2. 장비 해제</dt>
-                  <dd className="text-fg-muted">지정 부위 1곳 해제</dd>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <dt className="font-semibold text-fg">3. 수동 확인</dt>
-                  <dd className="text-fg-muted">10분 유효, 최대 10회</dd>
-                </div>
-              </dl>
-            </>
+            </div>
           )}
         </form>
       </section>
@@ -363,34 +322,40 @@ function confirmationFailure(
   return failure?.message
 }
 
-function ChallengeDetails({ challenge }: { challenge: Challenge }): React.JSX.Element {
+function ChallengeDetails({
+  challenge,
+  adventureName
+}: {
+  challenge: Challenge
+  adventureName: string
+}): React.JSX.Element {
   return (
-    <dl className="grid grid-cols-2 gap-4 rounded-panel border border-line bg-surface p-4">
-      <div className="flex flex-col gap-1">
-        <dt className="label">서버</dt>
-        <dd>
-          <ServerBadge serverId={challenge.serverId} />
-        </dd>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex items-center gap-3 sm:gap-4">
+        <div className="relative size-[88px] shrink-0 overflow-hidden rounded-panel bg-inset sm:size-[112px]">
+          <Portrait src={characterImageUrl(challenge)} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
+          <span className="text-xs text-fg-muted">{adventureName}</span>
+          <strong className="text-base text-fg">{challenge.characterName}</strong>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+            <ServerBadge serverId={challenge.serverId} />
+            <span>{formatJobName(challenge.jobName)}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-fg-muted">명성</span>
+            <CharacterMetric kind="fame" value={challenge.fame} />
+          </div>
+        </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <dt className="label">직업</dt>
-        <dd className="font-semibold text-fg">{challenge.jobName}</dd>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line bg-surface p-3">
+        <span className="text-sm text-fg-muted">해제할 장비</span>
+        <strong className="inline-flex items-center gap-2 text-fg">
+          <ItemIcon itemId={challenge.itemId} rarity={null} />
+          {itemSlotName(challenge.slotId)}
+        </strong>
       </div>
-      <div className="flex flex-col gap-1">
-        <dt className="label">명성</dt>
-        <dd>
-          <CharacterMetric kind="fame" value={challenge.fame} />
-        </dd>
-      </div>
-      <div className="flex flex-col gap-1">
-        <dt className="label">해제할 장비</dt>
-        <dd>
-          <span className="badge bg-inset font-semibold text-fg">
-            {itemSlotName(challenge.slotId)}
-          </span>
-        </dd>
-      </div>
-    </dl>
+    </div>
   )
 }
 

@@ -84,7 +84,12 @@ export class AdventureVerificationService {
     throw new AdventureVerificationFailure(result.kind)
   }
 
-  async confirm(accountId: bigint, id: string, characterName: string, signal: AbortSignal) {
+  async confirm(
+    accountId: bigint,
+    id: string,
+    characterName: string | undefined,
+    signal: AbortSignal
+  ) {
     const attempt = await this.repository.reserveAttempt(id, accountId)
     if (attempt.kind === 'missing') {
       throw new AdventureVerificationFailure('verificationMissing')
@@ -101,8 +106,10 @@ export class AdventureVerificationService {
         attempt.challenge.expiresAt
       )
     }
+
     const { challenge } = attempt
-    if (characterName !== challenge.characterName) {
+
+    if (characterName !== undefined && characterName !== challenge.characterName) {
       throw new AdventureVerificationFailure('nameMismatch', challenge)
     }
 

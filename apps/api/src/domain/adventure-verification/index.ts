@@ -12,5 +12,6 @@ export {
   completeEquipmentSnapshot,
   matchesEquipmentRemoval,
   readWornEquipment,
-  verificationEquipmentSchema
+  verificationEquipmentSchema,
+  verificationItemId
 } from './equipment.js'

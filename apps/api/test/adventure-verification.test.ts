@@ -11,6 +11,7 @@ import {
 import { createNeopleClientForTest } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { createNeopleVerificationEquipment } from '../src/infrastructure/neople/index.js'
+import { toChallengeResponse } from '../src/presentation/http/adventure-verification/dto.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 
 const testDatabasePort = process.env.DFRAGON_TEST_ADVENTURE_VERIFICATION_PORT
@@ -88,6 +89,54 @@ test('Neople의 장비 응답에서 허용 슬롯을 읽고 손상, 중복, 잘�
   assert.equal(gear.adventureName, '모험단')
 })
 
+test('인증 응답에는 발급 당시 지정한 장비만 포함하고 부위나 장비 기록이 잘못되면 응답을 만들지 않는다', () => {
+  const equipmentSnapshot = Object.fromEntries(
+    fullEquipment.map(({ slotId, itemId }) => [slotId, itemId])
+  )
+  const id = randomUUID()
+  const expiresAt = new Date('2026-12-23T00:10:00Z')
+  const lastAttemptAt = new Date('2026-12-23T00:00:00Z')
+  const issued = {
+    id,
+    adventureId: 21n,
+    serverId: 'cain',
+    characterId: 'verification-character',
+    characterName: '인증대상',
+    jobName: '검신',
+    fame: 78_000,
+    slotId: 'RING',
+    equipmentSnapshot: { ...equipmentSnapshot, RING: 'original-ring' },
+    expiresAt,
+    attemptCount: 1,
+    lastAttemptAt
+  }
+
+  assert.deepEqual(toChallengeResponse(issued), {
+    id: issued.id,
+    serverId: 'cain',
+    characterId: 'verification-character',
+    characterName: '인증대상',
+    jobName: '검신',
+    fame: 78_000,
+    slotId: 'RING',
+    itemId: 'original-ring',
+    expiresAt: '2026-12-23T00:10:00.000Z',
+    remainingAttempts: 9,
+    nextAttemptAt: '2026-12-23T00:00:10.000Z'
+  })
+  assert.equal(toChallengeResponse({ ...issued, slotId: 'constructor' }), null)
+  for (const invalid of [
+    null,
+    { RING: 'original-ring' },
+    { ...equipmentSnapshot, RING: 42 },
+    { ...equipmentSnapshot, RING: ' ' },
+    { ...equipmentSnapshot, EARRING: null },
+    { ...equipmentSnapshot, TITLE: 'extra' }
+  ]) {
+    assert.equal(toChallengeResponse({ ...issued, equipmentSnapshot: invalid }), null)
+  }
+})
+
 type EquipmentFixture = ReturnType<typeof observedEquipment>
 type GameData = Map<string, EquipmentFixture | null>
 
@@ -99,9 +148,12 @@ interface BrowserAccount {
 interface ChallengePayload {
   id: string
   serverId: string
+  characterId: string
+  characterName: string
   jobName: string
   fame: number
   slotId: string
+  itemId: string
   expiresAt: string
   remainingAttempts: number
   nextAttemptAt: string | null
@@ -242,16 +294,22 @@ async function startApi(
     logs,
     start: (browser: BrowserAccount, adventureName: string) =>
       request(verificationPath, { adventureName }, browser),
-    confirm: (browser: BrowserAccount, id: string, characterName: string) =>
-      request(`${verificationPath}/${id}/confirm`, { characterName }, browser),
+    confirm: (browser: BrowserAccount, id: string, characterName?: string) =>
+      request(
+        `${verificationPath}/${id}/confirm`,
+        characterName !== undefined ? { characterName } : {},
+        browser
+      ),
     request
   }
 }
 
 async function challengeOf(response: Response): Promise<ChallengePayload> {
   assert.equal(response.status, 200)
+  assert.equal(response.headers.get('Cache-Control'), 'no-store')
   assert.deepEqual(response.headers.getSetCookie(), [])
   const body = await response.json()
+  assert.deepEqual(Object.keys(body), ['challenge'])
   assert.equal(typeof body.challenge.id, 'string')
 
   return body.challenge
@@ -358,9 +416,12 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
   assert.deepEqual(challenge, {
     id: challenge.id,
     serverId: 'cain',
+    characterId: target.characterId,
+    characterName: target.characterName,
     jobName: '검신',
     fame: target.fame,
     slotId: 'WEAPON',
+    itemId: 'fixture-WEAPON',
     expiresAt: new Date(timestamp + 10 * minute).toISOString(),
     remainingAttempts: 10,
     nextAttemptAt: null
@@ -370,6 +431,7 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
   assert.equal(externalCalls.length, previousLookups)
   const other = await challengeOf(await start(second, group.name))
   assert.equal(other.slotId, 'JACKET')
+  assert.equal(other.itemId, 'fixture-JACKET')
   assert.notEqual(other.id, challenge.id)
   const issued = await client.adventureVerification.findUniqueOrThrow({
     where: { id: challenge.id }
@@ -388,9 +450,10 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
   }
 
   const beforeChecks = externalCalls.length
+  const mismatchedAccountId = first.id.toString()
   const mismatchedConfirm = await request(
     `${verificationPath}/${challenge.id}/confirm`,
-    { characterName: target.characterName, accountId: first.id.toString() },
+    { accountId: mismatchedAccountId },
     visitor
   )
   assert.equal(await failureCode(mismatchedConfirm, 401), 'ACCOUNT_SESSION_REQUIRED')
@@ -403,55 +466,78 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
     ).expiresAt,
     visitorSession.expiresAt
   )
-  assert.equal(
-    await failureCode(await confirm(second, challenge.id, target.characterName), 404),
-    'VERIFICATION_REQUEST_NOT_FOUND'
-  )
+  const foreign = await confirm(second, challenge.id)
+  assert.equal(foreign.status, 404)
+  assert.deepEqual(await foreign.json(), {
+    error: {
+      code: 'VERIFICATION_REQUEST_NOT_FOUND',
+      message: '사용할 수 있는 인증 요청이 없습니다.'
+    }
+  })
   const wrongName = await confirm(first, challenge.id, '틀린이름')
   assert.equal(wrongName.status, 409)
   const wrongNameBody = await wrongName.json()
   assert.equal(wrongNameBody.error.code, 'VERIFICATION_CHARACTER_NAME_MISMATCH')
-  assert.equal(wrongNameBody.challenge.remainingAttempts, 9)
-  assert.equal(wrongNameBody.challenge.nextAttemptAt, new Date(timestamp + 10_000).toISOString())
+  const afterWrongName = new Date(timestamp + 10_000).toISOString()
+  assert.deepEqual(wrongNameBody.challenge, {
+    ...challenge,
+    remainingAttempts: 9,
+    nextAttemptAt: afterWrongName
+  })
   timestamp += 9_999
-  const early = await confirm(first, challenge.id, target.characterName)
+  const early = await confirm(first, challenge.id)
   assert.equal(early.status, 429)
   assert.equal(early.headers.get('Retry-After'), '1')
-  assert.equal((await early.json()).challenge.remainingAttempts, 9)
+  assert.deepEqual((await early.json()).challenge, wrongNameBody.challenge)
   assert.equal(externalCalls.length, beforeChecks)
 
   timestamp += 1
   target.equipment = fullEquipment.filter(
     ({ slotId }) => slotId !== challenge.slotId && slotId !== 'EARRING'
   )
-  assert.equal(
-    await failureCode(await confirm(first, challenge.id, target.characterName), 409),
-    'VERIFICATION_EQUIPMENT_MISMATCH'
-  )
+  const mismatch = await confirm(first, challenge.id)
+  assert.equal(mismatch.status, 409)
+  assert.equal(mismatch.headers.get('Cache-Control'), 'no-store')
+  const mismatchBody = await mismatch.json()
+  const afterMismatch = new Date(timestamp + 10_000).toISOString()
+  assert.deepEqual(mismatchBody, {
+    error: {
+      code: 'VERIFICATION_EQUIPMENT_MISMATCH',
+      message: '지정한 장비 부위만 해제했는지 확인해 주세요.'
+    },
+    challenge: {
+      ...challenge,
+      remainingAttempts: 8,
+      nextAttemptAt: afterMismatch
+    }
+  })
   assert.equal(await client.adventureOwner.count({ where: { adventureId: group.id } }), 0)
 
   timestamp += 10_000
   target.equipment = fullEquipment
     .filter(({ slotId }) => slotId !== challenge.slotId)
     .map((item) => (item.slotId === 'EARRING' ? { ...item, itemId: 'fixture-swapped' } : item))
-  assert.equal(
-    await failureCode(await confirm(first, challenge.id, target.characterName), 409),
-    'VERIFICATION_EQUIPMENT_MISMATCH'
-  )
+  const swappedEquipment = await confirm(first, challenge.id)
+  assert.equal(await failureCode(swappedEquipment, 409), 'VERIFICATION_EQUIPMENT_MISMATCH')
   assert.equal(await client.adventureOwner.count({ where: { adventureId: group.id } }), 0)
 
   timestamp += 10_000
   target.equipment = fullEquipment.filter(({ slotId }) => slotId !== challenge.slotId)
   target.adventureName = '다른모험단'
-  assert.equal(
-    await failureCode(await confirm(first, challenge.id, target.characterName), 409),
-    'VERIFICATION_IDENTITY_CHANGED'
-  )
+  const changedAdventure = await confirm(first, challenge.id)
+  assert.equal(await failureCode(changedAdventure, 409), 'VERIFICATION_IDENTITY_CHANGED')
   assert.equal(await client.adventureOwner.count({ where: { adventureId: group.id } }), 0)
 
   timestamp += 10_000
   target.adventureName = group.name
-  const success = await confirm(first, challenge.id, target.characterName)
+  target.characterName = '개명한캐릭터'
+  const renamedCharacter = await confirm(first, challenge.id)
+  assert.equal(await failureCode(renamedCharacter, 409), 'VERIFICATION_IDENTITY_CHANGED')
+  assert.equal(await client.adventureOwner.count({ where: { adventureId: group.id } }), 0)
+
+  timestamp += 10_000
+  target.characterName = challenge.characterName
+  const success = await confirm(first, challenge.id)
   assert.equal(success.status, 200)
   assert.equal(success.headers.get('Cache-Control'), 'no-store')
   assert.deepEqual(success.headers.getSetCookie(), [])
@@ -528,6 +614,7 @@ test('인증 요청은 자격을 갖춘 상위 캐릭터를 고르고 장비 확
     assert.ok(!line.includes(target.characterName))
     assert.ok(!line.includes(target.characterId))
     assert.ok(!line.includes(challenge.id))
+    assert.ok(!line.includes(challenge.itemId))
     assert.ok(!line.includes(target.equipment[0]?.itemId ?? 'synthetic-item'))
   }
 })
@@ -759,7 +846,10 @@ test('이미 연동된 모험단은 기존 요청을 재사용하지 않고, 인
   const reissued = await challengeOf(await request(verificationPath, byId, owner))
   assert.notEqual(reissued.id, existing.id)
   replacementProfile.equipment = fullEquipment.filter(({ slotId }) => slotId !== reissued.slotId)
-  const confirmed = await confirm(owner, reissued.id, replacementProfile.characterName)
+  assert.equal(reissued.characterId, replacementProfile.characterId)
+  assert.equal(reissued.characterName, replacementProfile.characterName)
+  assert.equal(reissued.itemId, 'fixture-WEAPON')
+  const confirmed = await confirm(owner, reissued.id)
   assert.equal(confirmed.status, 200)
   assert.deepEqual(await confirmed.json(), {
     adventureId: group.id.toString(),

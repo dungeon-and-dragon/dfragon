@@ -717,9 +717,12 @@ it('이미 연동한 실제 이름은 발급을 막고 같은 계정의 별명�
         challenge: {
           id: '6c0910e9-37c8-4399-b5a3-35bb0a6223e7',
           serverId: 'cain',
+          characterId: 'story-character-1',
+          characterName: '캐릭터1',
           jobName: '眞 웨펀마스터',
           fame: 136_647,
-          slotId: 'JACKET',
+          slotId: 'WAIST',
+          itemId: '20c367fa5eaccbaa7b9fe372d4b94170',
           expiresAt: new Date(Date.now() + 90_000).toISOString(),
           remainingAttempts: 10,
           nextAttemptAt: null
@@ -751,7 +754,7 @@ it('이미 연동한 실제 이름은 발급을 막고 같은 계정의 별명�
   expect(main().querySelector('[role="alert"]')).toBeNull()
   expect(submit.disabled).toBe(false)
   await act(async () => form.requestSubmit())
-  await shown('캐릭터명 비공개')
+  await shown('캐릭터1')
   expect(requests).toEqual([{ accountId: '1', adventureName: alias }])
 })
 
@@ -790,9 +793,12 @@ it('10개를 연동한 계정의 재인증은 모험단 이름 대신 선택한 
         challenge: {
           id: '6c0910e9-37c8-4399-b5a3-35bb0a6223e7',
           serverId: 'cain',
+          characterId: 'story-character-1',
+          characterName: '캐릭터1',
           jobName: '眞 웨펀마스터',
           fame: 136_647,
-          slotId: 'JACKET',
+          slotId: 'WAIST',
+          itemId: '20c367fa5eaccbaa7b9fe372d4b94170',
           expiresAt: new Date(Date.now() + 90_000).toISOString(),
           remainingAttempts: 10,
           nextAttemptAt: null
@@ -804,7 +810,7 @@ it('10개를 연동한 계정의 재인증은 모험단 이름 대신 선택한 
   await open('/account/adventure-verification?adventureId=%2231%22')
   await shown('모험단1')
   await clickText('main button', '인증 시작')
-  await shown('캐릭터명 비공개')
+  await shown('캐릭터1')
   expect(requests).toEqual([{ accountId: '1', adventureId: '31' }])
 })
 

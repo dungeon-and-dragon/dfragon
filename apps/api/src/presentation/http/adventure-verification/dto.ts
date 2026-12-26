@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import type { VerificationChallenge } from '#domain/adventure-verification/index.js'
+import {
+  type VerificationChallenge,
+  verificationItemId
+} from '#domain/adventure-verification/index.js'
 
 const accountId = /^[1-9][0-9]{0,18}$/
 const verificationId = z.uuidv4()
@@ -21,7 +24,7 @@ export const startVerificationInput = z.union([
 
 export const confirmVerificationInput = z.object({
   accountId: z.string().regex(accountId),
-  characterName: z.string().trim().min(1).max(24)
+  characterName: z.string().trim().min(1).max(24).optional()
 })
 
 export function readVerificationId(id: string) {
@@ -35,6 +38,12 @@ export function readVerificationId(id: string) {
 
 export function toChallengeResponse(challenge: VerificationChallenge) {
   const { id, serverId, jobName, fame, slotId, expiresAt, attemptCount, lastAttemptAt } = challenge
+  const itemId = verificationItemId(slotId, challenge.equipmentSnapshot)
+
+  if (itemId === null) {
+    return null
+  }
+
   const remainingAttempts = 10 - attemptCount
   const nextAttemptAt =
     lastAttemptAt !== null && remainingAttempts > 0
@@ -44,9 +53,12 @@ export function toChallengeResponse(challenge: VerificationChallenge) {
   return {
     id,
     serverId,
+    characterId: challenge.characterId,
+    characterName: challenge.characterName,
     jobName,
     fame,
     slotId,
+    itemId,
     expiresAt: expiresAt.toISOString(),
     remainingAttempts,
     nextAttemptAt

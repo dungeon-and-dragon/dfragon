@@ -1591,13 +1591,17 @@ it.each(searchableLabAdventures)(
       expect(container.querySelector('main')?.textContent).toContain('모험단 인증이 필요합니다.')
     )
     const verificationLink = 'main a[href="/account/adventure-verification"]'
-    expect(container.querySelector(verificationLink)?.textContent).toBe('모험단 인증')
+    const link = container.querySelector(verificationLink)!
+    expect(link.textContent).toBe('모험단 인증')
+    expect(link.closest('[role="tabpanel"] > .site-panel-fill')).not.toBeNull()
     expect(container.querySelector('main input, main table')).toBeNull()
     expect(requestedPaths('/lab/auction-orbs')).toEqual([])
     expect(adventureRequests()).toEqual([])
     expect(labAdventureTabLabels()).toEqual(['내 모험단', '검색'])
     await clickText(labAdventureTabs, '검색')
     await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
+    const panel = mainSearchBox().closest('[role="tabpanel"] > .site-panel-fill')
+    expect(panel?.classList.contains('site-empty-search')).toBe(path !== '/lab/activity')
     await clickText(labAdventureTabs, '내 모험단')
     await clickText(verificationLink, '모험단 인증')
     await waitForPath('/account/adventure-verification')
@@ -1620,6 +1624,9 @@ it.each(searchableLabAdventures)(
     await vi.waitFor(() =>
       expect(container.querySelector(verificationLink)?.textContent).toBe('재인증')
     )
+    expect(
+      container.querySelector(verificationLink)!.closest('[role="tabpanel"] > .site-panel-fill')
+    ).not.toBeNull()
     expect(characters).not.toHaveBeenCalled()
     expect(requestedPaths('/lab/auction-orbs')).toEqual([])
     expect(labAdventureTabLabels()).toEqual(['내 모험단', '검색'])
@@ -2064,16 +2071,19 @@ function verificationChallenge() {
   return {
     id: CHALLENGE_ID,
     serverId: 'cain',
+    characterId: 'story-character-1',
+    characterName: '캐릭터1',
     jobName: '眞 웨펀마스터',
     fame: 136_647,
-    slotId: 'JACKET',
+    slotId: 'WAIST',
+    itemId: '20c367fa5eaccbaa7b9fe372d4b94170',
     expiresAt: new Date(Date.now() + 120_000).toISOString(),
     remainingAttempts: 10,
     nextAttemptAt: null
   }
 }
 
-it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한을 적용하며 캐릭터 확인을 수동으로 처리한다', async () => {
+it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한을 적용하며 캐릭터명 입력 없이 장비 해제를 확인한다', async () => {
   const issuedNames: unknown[] = []
   const confirmations: unknown[] = []
   const challenge = verificationChallenge()
@@ -2109,8 +2119,8 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
           return HttpResponse.json(
             {
               error: {
-                code: 'VERIFICATION_CHARACTER_NAME_MISMATCH',
-                message: '캐릭터명이 일치하지 않습니다.'
+                code: 'VERIFICATION_EQUIPMENT_MISMATCH',
+                message: '지정한 장비 부위만 해제했는지 확인해 주세요.'
               },
               challenge: {
                 ...challenge,
@@ -2129,9 +2139,16 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
 
   await openAccountPath('/adventures')
   await waitForPath('/account/adventure-verification')
-  await vi.waitFor(() =>
+  await vi.waitFor(() => {
     expect(container.querySelector('main h1')?.textContent).toBe('모험단 연동')
-  )
+    expect(
+      container.querySelector('main > .site-panel-fill .section-title-count')?.textContent
+    ).toBe('0 / 10')
+  })
+  const initialFormText = container.querySelector('main form')!.textContent
+  expect(initialFormText).not.toContain('대상 추첨')
+  expect(initialFormText).not.toContain('장비 해제')
+  expect(initialFormText).not.toContain('수동 확인')
   await typeAccountInput('모험단명 입력', '모험단2')
   await clickText('main button', '인증 시작')
   await vi.waitFor(() =>
@@ -2148,20 +2165,31 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
   await vi.waitFor(() =>
     expect(container.querySelector('main h1')?.textContent).toBe('모험단 인증')
   )
-  expect(container.querySelector('main dl')?.textContent).toContain('상의')
-  expect(container.querySelector('main dl')?.textContent).toContain('136,647')
-  expect(container.querySelector('main')?.textContent).not.toContain('실제 캐릭터명')
+  const form = container.querySelector('main > .site-panel-fill form')!
+  expect(form.querySelector('input')).toBeNull()
+  expect(form.textContent).toContain('캐릭터1')
+  expect(form.textContent).toContain('카인')
+  expect(form.textContent).toContain('웨펀마스터')
+  expect(form.textContent).not.toContain('眞')
+  expect(form.textContent).toContain('136,647')
+  expect(form.querySelector('img')?.getAttribute('src')).toBe(
+    'https://img-api.neople.co.kr/df/servers/cain/characters/story-character-1?zoom=1'
+  )
+  const equipment = form.querySelector('strong:has(img)')!
+  expect(equipment.textContent).toBe('벨트')
+  expect(equipment.querySelector('img')?.getAttribute('src')).toBe(
+    `https://img-api.neople.co.kr/df/items/${challenge.itemId}`
+  )
   expect(issuedNames).toEqual([
     { accountId: '1', adventureName: '모험단2' },
     { accountId: '1', adventureName: '모험단1' }
   ])
 
-  await typeAccountInput('장비를 해제한 캐릭터명 입력', '오입력')
   expect(confirmations).toEqual([])
   await clickText('main button', '확인')
   await vi.waitFor(() =>
     expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
-      '캐릭터명이 일치하지 않습니다.'
+      '지정한 장비 부위만 해제했는지 확인해 주세요.'
     )
   )
   expect(container.querySelector('main')?.textContent).toContain('남은 확인 9 / 10회')
@@ -2169,7 +2197,6 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
     true
   )
 
-  await typeAccountInput('장비를 해제한 캐릭터명 입력', '실제 캐릭터명')
   await vi.waitFor(
     () =>
       expect(
@@ -2177,15 +2204,14 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
       ).toBe(false),
     { timeout: 2500 }
   )
-  expect(confirmations).toEqual([{ accountId: '1', characterName: '오입력' }])
+  expect(confirmations).toEqual([{ accountId: '1' }])
   await clickText('main button', '확인')
   await vi.waitFor(() =>
-    expect(container.querySelector('main h1')?.textContent).toBe('모험단 인증 완료')
+    expect(container.querySelector('main > .site-panel-fill h1')?.textContent).toBe(
+      '모험단 인증 완료'
+    )
   )
-  expect(confirmations).toEqual([
-    { accountId: '1', characterName: '오입력' },
-    { accountId: '1', characterName: '실제 캐릭터명' }
-  ])
+  expect(confirmations).toEqual([{ accountId: '1' }, { accountId: '1' }])
 })
 
 it('로그인 전 계정 화면은 본문에 Discord 로그인 버튼을 두고 헤더의 아이콘 오른쪽에 로그인 라벨을 둔다', async () => {
