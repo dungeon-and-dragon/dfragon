@@ -1,7 +1,7 @@
 import { DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
-import { type Guide, guides, levels, tuningTotal } from './leveling-builds'
-import { EstimatedGold, GuideIcon, PriceStatus } from './LevelingPrices'
+import { type Guide, guides, levels, resale, tuningTotal } from './leveling-builds'
+import { EstimatedGold, GuideIcon, PriceStatus, ResaleGold } from './LevelingPrices'
 
 const quantityFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 const recipeColumn = '제조법 (요구 레벨)'
@@ -79,18 +79,34 @@ export function LevelTable({ disjointer = false }: { disjointer?: boolean }) {
   )
 }
 
+function summaryRows({ name, plans }: Guide, prefix = '') {
+  return plans.map(({ label, checkpoint, master }) => [
+    name,
+    prefix + label,
+    <EstimatedGold key="master" budget={master} />,
+    <EstimatedGold key="checkpoint" budget={checkpoint} />,
+    quantityFormat.format(master.fee),
+    quantityFormat.format(master.attempts),
+    master.days ? master.days + '일' : '없음'
+  ])
+}
+
 export function Summary() {
-  const rows: ReactNode[][] = guides.flatMap(({ name, plans }) =>
-    plans.map(({ label, checkpoint, master }) => [
-      name,
-      label,
-      <EstimatedGold key="master" budget={master} />,
-      <EstimatedGold key="checkpoint" budget={checkpoint} />,
-      quantityFormat.format(master.fee),
-      quantityFormat.format(master.attempts),
-      master.days ? master.days + '일' : '없음'
-    ])
-  )
+  const [alchemist, dolls, enchanter] = guides
+  const rows: ReactNode[][] = [
+    ...summaryRows(alchemist),
+    ...summaryRows(dolls),
+    [
+      enchanter.name,
+      '무색 마력의 산물 되팔기',
+      <ResaleGold key="master" budget={resale.master} display="summary" />,
+      <ResaleGold key="checkpoint" budget={resale.checkpoint} display="summary" />,
+      quantityFormat.format(resale.master.fee),
+      quantityFormat.format(resale.master.attempts),
+      '없음'
+    ],
+    ...summaryRows(enchanter, '커먼 보주, ')
+  ]
   const tuning = quantityFormat.format(tuningTotal)
   rows.push(['해체가', '튜닝만', tuning, tuning, '없음', '장비별 상이', '없음'])
 
@@ -99,7 +115,7 @@ export function Summary() {
       <PriceStatus />
       <GuideTable
         title="전문직업별 예상 비용 (골드)"
-        columns={['직업', '조달 방법', '1 → 만렙', '1 → 11', '학습비', '기대 시도', '교환 기간']}
+        columns={['직업', '육성 경로', '1 → 만렙', '1 → 11', '학습비', '기대 시도', '교환 기간']}
         rows={rows}
       />
       <p>
@@ -120,8 +136,46 @@ function GuideItem({ name, itemKey, level }: { name: string; itemKey?: string; l
   )
 }
 
-export function CraftGuide({ guide }: { guide: Guide }) {
-  const { name, plans } = guide
+export function ResaleGuide() {
+  const { product, magicCrystal, master, checkpoint } = resale
+  const budgets = [master, checkpoint]
+
+  return (
+    <GuideTable
+      title="무색 마력의 산물 되팔기"
+      columns={['항목', '1 → 만렙', '1 → 11']}
+      rows={[
+        [
+          <GuideItem key="product" {...product} />,
+          ...budgets.map((budget) => quantityFormat.format(budget.attempts))
+        ],
+        [
+          <GuideItem key="crystal" {...magicCrystal} />,
+          ...budgets.map((budget) => quantityFormat.format(budget.attempts))
+        ],
+        [
+          <GuideItem key="cubes" name="무색 큐브 조각" />,
+          ...budgets.map((budget) => quantityFormat.format(budget.cubes))
+        ],
+        [
+          '초기 총지출 (골드)',
+          ...budgets.map((budget) => (
+            <ResaleGold key={budget.attempts} budget={budget} display="initial" />
+          ))
+        ],
+        [
+          '전량 판매 후 순지출 (골드)',
+          ...budgets.map((budget) => (
+            <ResaleGold key={budget.attempts} budget={budget} display="net" />
+          ))
+        ]
+      ]}
+    />
+  )
+}
+
+export function CraftGuide({ guide, name = guide.name }: { guide: Guide; name?: string }) {
+  const { plans } = guide
   const shared = plans[0].steps === plans[1].steps
 
   return (

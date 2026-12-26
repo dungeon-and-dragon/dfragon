@@ -2,9 +2,11 @@ import { professionItemIconUrl } from '@dfragon/lib/professions'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { useProfessionCatalog, useProfessionPrices } from '#entities/profession/@x/blog'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
-import { type Budget, guides } from './leveling-builds'
+import { type Budget, guides, type ResaleBudget, resale } from './leveling-builds'
 
 const marketItems = new Map<string, string>()
+marketItems.set(resale.magicCrystal.itemKey, resale.magicCrystal.name)
+marketItems.set(resale.product.itemKey, resale.product.name)
 for (const { plans } of guides) {
   for (const { master } of plans) {
     for (const item of master.purchases.keys()) {
@@ -54,6 +56,10 @@ function useLevelingPrices() {
 
   const pending = !isError && (!catalog || loading)
   const products = new Map<string, string>()
+
+  if (cubeKey !== undefined) {
+    products.set('무색 큐브 조각', cubeKey)
+  }
 
   for (const { name, output } of catalog?.recipes ?? []) {
     if (output) {
@@ -115,14 +121,17 @@ export function PriceStatus() {
       {missing.length > 0 && (
         <>
           {' '}
-          {missing.join(', ')}. 해당 재료가 필요한 경로는 2026-12-25 기준 참고 금액을 표시합니다.
+          {missing.join(', ')}. 해당 품목이 필요한 경로는 2026-12-25 기준 참고 금액을 표시합니다.
         </>
       )}
     </p>
   )
 }
 
-function liveCost(budget: Budget, market: ReturnType<typeof useLevelingPrices> | null) {
+function liveCost(
+  budget: Budget | ResaleBudget,
+  market: ReturnType<typeof useLevelingPrices> | null
+) {
   if (!market || market.isError || market.loading) {
     return null
   }
@@ -150,6 +159,35 @@ function liveCost(budget: Budget, market: ReturnType<typeof useLevelingPrices> |
   }
 
   return Math.round(total)
+}
+
+export function ResaleGold({
+  budget,
+  display
+}: {
+  budget: ResaleBudget
+  display: 'summary' | 'initial' | 'net'
+}) {
+  const market = useContext(PriceContext)
+  const cost = liveCost(budget, market)
+  const price = market?.units.get(resale.product.itemKey)
+  const feeRate = market?.catalog?.constants.auctionFeeRate
+  const live = cost !== null && price !== undefined && feeRate !== undefined
+  const initial = live ? cost : budget.reference.initial
+  const net = live
+    ? cost - Math.floor(budget.attempts * price * (1 - feeRate))
+    : budget.reference.net
+
+  return (
+    <>
+      {display === 'summary' && '순지출 '}
+      {(display === 'initial' ? initial : net).toLocaleString('ko-KR')}
+      {display === 'summary' && (
+        <span className="blog-reference">초기 {initial.toLocaleString('ko-KR')}</span>
+      )}
+      {!live && <span className="blog-reference">참고가</span>}
+    </>
+  )
 }
 
 export function EstimatedGold({ budget }: { budget: Budget }) {
