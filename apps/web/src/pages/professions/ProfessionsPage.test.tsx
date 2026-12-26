@@ -378,6 +378,24 @@ it('수량에 천 단위 쉼표를 붙이고 최소값과 안전한 정수 범�
   }
 })
 
+it.each([
+  ['연금술사', 3, '달빛 물약', ['달빛 물약 단가', '제작 횟수']],
+  ['마법부여가', 1, '레어 주문서', ['몬스터 카드 단가', '보주 판매가', '제작 횟수']]
+] as const)(
+  '%s 상세에서 가격 다음에 제작 횟수를 입력한다',
+  async (profession, level, name, labels) => {
+    await render()
+    await waitFor('Lv. 3')
+    await click(profession)
+    await toggleLevel(level)
+    await click(name)
+    const inputs = container.querySelectorAll(`section[aria-label="${name} 상세"] input`)
+    expect(
+      [...inputs].slice(0, labels.length).map((input) => input.getAttribute('aria-label'))
+    ).toEqual(labels)
+  }
+)
+
 it('상세에 보이는 하위 재료와 교환 재료까지 포함해 가장 최근 시세 기준을 한 번만 표시한다', async () => {
   vi.setSystemTime(new Date('2026-01-01T05:15:00Z'))
   const quotes = {
@@ -741,6 +759,9 @@ it('마법부여가 전용 장비는 기본 재료만 줄이며 카드와 보주
   expect(field('보주 판매가').value).toBe('1,500')
   expect(metric('보주 제작')).toBe('1,000골드')
   expect(metric('순수익')).toBe('455골드')
+  await fill('제작 횟수', '2')
+  expect(metric('보주 제작')).toBe('2,000골드')
+  expect(metric('순수익')).toBe('910골드')
   await click('레어 주문서')
   expect(container.querySelector('tbody tr')?.textContent).toContain('455')
 })
@@ -789,7 +810,7 @@ it('시세 요청 실패 후 재조회해 경매장 가격과 매물 없음을 �
   expect(time?.dateTime).toBe('2026-01-01T03:00:00Z')
 })
 
-it('거래할 수 없는 완제품의 최저가에는 하이픈을 표시한다', async () => {
+it('거래할 수 없는 완제품의 최저가는 하이픈으로 표시하고 제작 횟수에 따라 원가를 계산한다', async () => {
   const items = { ...catalog.items, crystal: { ...catalog.items.crystal, tradeable: false } }
   server.use(http.get(catalogUrl, () => HttpResponse.json({ ...catalog, items })))
   await render()
@@ -798,6 +819,9 @@ it('거래할 수 없는 완제품의 최저가에는 하이픈을 표시한다'
   await toggleLevel(1)
   const row = container.querySelector('button[aria-label="푸른 결정 변환"]')?.closest('tr')
   expect(row?.cells[3]?.textContent).toBe('-')
+  await click('푸른 결정 변환')
+  await fill('제작 횟수', '3')
+  expect(metric('총 제작 원가')).toBe('300골드')
 })
 
 it('제작 횟수만 입력하고 전용 장비를 적용하면 개당 기대 원가가 낮아진다', async () => {
