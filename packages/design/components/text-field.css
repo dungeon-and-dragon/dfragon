@@ -34,17 +34,20 @@
 }
 
 .field-box-sm {
-  height: var(--height-control-sm);
+  --field-height: var(--height-control-sm);
+  height: var(--field-height);
   font-size: var(--text-sm);
 }
 
 .field-box-md {
-  height: var(--height-control-md);
+  --field-height: var(--height-control-md);
+  height: var(--field-height);
   font-size: var(--text-sm);
 }
 
 .field-box-lg {
-  height: var(--height-control-lg);
+  --field-height: var(--height-control-lg);
+  height: var(--field-height);
   font-size: var(--text-base);
 }
 
@@ -160,6 +163,8 @@
   }
 
   &:is(:disabled, [data-disabled], :where(.field[data-disabled] *), :has(.field-input:disabled)) {
+    --color-fg-placeholder: var(--color-fg-disabled);
+
     border-color: var(--color-line);
     background-color: var(--color-inset);
     box-shadow: none;
@@ -180,6 +185,13 @@
 :root[data-theme='public-web'] .field-input {
   font-weight: var(--font-weight-normal);
   line-height: var(--text-sm--line-height);
+}
+
+/* 입력칸의 기준선을 이웃 컨트롤과 맞추고 테두리 안쪽까지 클릭할 수 있게 한다. */
+:root[data-theme='public-web'] .field .field-input {
+  box-sizing: content-box;
+  height: 1lh;
+  padding-block: calc((var(--field-height) - 1lh) / 2 - 1px);
 }
 
 :root[data-theme='public-web'] :is(.field-input, .field-inline)[inputmode='numeric'] {
