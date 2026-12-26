@@ -69,7 +69,7 @@ async function readPublicRoster(adventureName: string, signal: AbortSignal) {
     oathSet: null
   }))
 
-  return { adventureId: roster.adventureId, characters }
+  return { adventureId: roster.adventureId, adventureName: roster.adventureName, characters }
 }
 
 export function PublicAdventureSearch({
@@ -98,7 +98,7 @@ export function PublicAdventureSearch({
       return
     }
 
-    await navigate({ to: '.', search: { adventureName: name } })
+    await navigate({ to: '.', search: (previous) => ({ ...previous, adventureName: name }) })
   }
 
   function renderResults(): ReactNode {
@@ -114,6 +114,7 @@ export function PublicAdventureSearch({
 
       return children({
         adventureId: roster.data.adventureId,
+        adventureName: roster.data.adventureName,
         characters: undefined,
         preserveRosterOrder: true,
         rosterMessage: pending

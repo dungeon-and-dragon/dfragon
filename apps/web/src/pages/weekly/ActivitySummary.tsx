@@ -7,7 +7,8 @@ import { type RarityCounts, rarityTotal } from './rarity-counts'
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
-const STATS = 'flex gap-8'
+const STATS =
+  'flex gap-8 max-[768px]:grid max-[768px]:w-full max-[768px]:grid-cols-4 max-[768px]:gap-2'
 const STAT = 'stat items-start focus-ring'
 const STAT_LABEL = 'stat-label whitespace-nowrap'
 
@@ -180,7 +181,7 @@ export function ActivitySummary({
   const hasTargets = enhancement.amplify.length > 0 || enhancement.reinforce.length > 0
 
   return (
-    <div className={STATS}>
+    <div role="group" aria-label="시즌 합계" className={STATS}>
       <SummaryStat label="레이드" value={sumCounts(summary.raids)}>
         <ClearRows counts={summary.raids} />
       </SummaryStat>

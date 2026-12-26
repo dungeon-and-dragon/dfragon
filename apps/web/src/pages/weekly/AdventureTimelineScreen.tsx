@@ -255,28 +255,38 @@ function TimelineBody({
   }
 }
 
-export function AdventureTimelineScreen({
-  adventureName,
-  search,
-  onSearchChange
-}: {
+type TimelineProps = {
   adventureName: string
   search: TimelineSearch
   onSearchChange: (search: TimelineSearch) => void
-}): React.JSX.Element {
+}
+
+export function AdventureTimelineContent({
+  adventureName,
+  search,
+  onSearchChange
+}: TimelineProps): React.JSX.Element {
+  return (
+    <>
+      <KindPicker kind={search.kind} onChange={onSearchChange} />
+      <section aria-label="타임라인" className="section min-w-0 text-sm">
+        <h2 className="section-title">타임라인</h2>
+        <TimelineBody adventureName={adventureName} kind={search.kind} />
+      </section>
+    </>
+  )
+}
+
+export function AdventureTimelineScreen(props: TimelineProps): React.JSX.Element {
   const [observeTabs, tabsHeight] = useObservedHeight()
 
   return (
     <div className="flex flex-col" style={adventureTabsHeight(tabsHeight)}>
       <AdventureTabs
         ref={observeTabs}
-        actions={<AdventureTabsForm adventureName={adventureName} />}
+        actions={<AdventureTabsForm adventureName={props.adventureName} />}
       />
-      <KindPicker kind={search.kind} onChange={onSearchChange} />
-      <section aria-label="타임라인" className="section min-w-0 text-sm">
-        <h2 className="section-title">타임라인</h2>
-        <TimelineBody adventureName={adventureName} kind={search.kind} />
-      </section>
+      <AdventureTimelineContent {...props} />
     </div>
   )
 }

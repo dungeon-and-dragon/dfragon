@@ -27,7 +27,7 @@ const HARD_BADGE = 'badge bg-danger-weak text-fg-danger'
 const HARD_STAGES = new Set(['하드', '극'])
 const MUTED_LABEL = 'text-xs font-medium text-fg-muted'
 const ROW =
-  'relative flex h-12 items-center gap-2 overflow-hidden rounded-control bg-control px-4 whitespace-nowrap'
+  'relative flex min-h-12 items-center gap-2 overflow-hidden rounded-control bg-control px-4 py-1 max-md:px-2'
 const SHADE =
   'absolute inset-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_0%,color-mix(in_srgb,var(--color-canvas)_70%,transparent)_35%,color-mix(in_srgb,var(--color-canvas)_50%,transparent)_55%,color-mix(in_srgb,var(--color-canvas)_90%,transparent)_75%,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_100%)]'
 
@@ -59,12 +59,12 @@ const BACKGROUNDS = new Map<string, string>([
 const KIND_LABELS = { raid: '레이드', legion: '레기온' } as const
 
 const PAST_TOGGLE =
-  'inline-flex size-[36px] cursor-pointer items-center justify-center rounded-full text-fg-muted transition-colors hover:text-fg focus-ring'
+  'inline-flex h-[36px] cursor-pointer items-center justify-center gap-1 rounded-full px-2 text-xs text-fg-muted transition-colors hover:text-fg focus-ring'
 
 // 단계마다 칸을 정해 줄이 달라도 같은 단계가 세로로 맞는다. 단계가 없는 횟수는 맨 오른쪽 칸에 둔다.
 // 횟수는 네 자리(쉼표까지 5글자)까지 들어온다고 보고 숫자 칸 폭을 정해 라벨도 세로로 맞춘다.
 const STAGE_SLOTS = [0, 1, 2] as const
-const STAGE_SLOT = 'flex w-[136px] justify-end max-sm:w-[64px]'
+const STAGE_SLOT = 'flex w-[136px] flex-col items-end max-md:w-[64px]'
 
 type StageCount = Readonly<{ stage: string | null; count: number }>
 
@@ -84,7 +84,13 @@ function toReleasedAt(releasedAt: string | null | undefined): number | null {
     return null
   }
 
-  return Date.parse(releasedAt)
+  const timestamp = Date.parse(releasedAt)
+
+  if (!Number.isFinite(timestamp)) {
+    return null
+  }
+
+  return timestamp
 }
 
 function earlierReleasedAt(a: number | null, b: number | null): number | null {
@@ -166,9 +172,9 @@ function StageCountItem({ stage, count }: StageCount): React.JSX.Element {
   const label = stage ?? '클리어'
 
   return (
-    <span className="inline-flex items-center gap-1 max-sm:flex-col max-sm:items-end max-sm:gap-0">
+    <span className="inline-flex items-center gap-1 max-md:flex-col max-md:items-end max-md:gap-0">
       <span className={HARD_STAGES.has(label) ? HARD_BADGE : MUTED_LABEL}>{label}</span>
-      <span className="num inline-block min-w-[5ch] text-right text-xl font-semibold max-sm:text-base">
+      <span className="num inline-block min-w-[5ch] whitespace-nowrap text-right text-xl font-semibold max-md:text-base">
         {numberFormat.format(count)}
       </span>
     </span>
@@ -190,19 +196,23 @@ function ClearRowItem({ row }: { row: ClearRow }): React.JSX.Element {
           <span aria-hidden="true" className={SHADE} />
         </>
       )}
-      <span className={`relative ${MUTED_LABEL} max-sm:hidden`}>{KIND_LABELS[row.kind]}</span>
-      <span className="relative min-w-0 flex-1 truncate font-semibold">{row.name}</span>
-      <span className="relative flex items-center">
+      <span className={`relative ${MUTED_LABEL} shrink-0 max-md:hidden`}>
+        {KIND_LABELS[row.kind]}
+      </span>
+      <span className="relative min-w-0 flex-1 font-semibold">{row.name}</span>
+      <span className="relative flex shrink-0 items-center">
         {STAGE_SLOTS.map((slot) => {
-          const stage = row.stages.find(({ stage }) => stageSlotOf(stage) === slot)
+          const stages = row.stages.filter(({ stage }) => stageSlotOf(stage) === slot)
 
-          if (stage === undefined) {
+          if (stages.length === 0) {
             return <span key={slot} aria-hidden="true" className={STAGE_SLOT} />
           }
 
           return (
             <span key={slot} className={STAGE_SLOT}>
-              <StageCountItem {...stage} />
+              {stages.map((stage) => (
+                <StageCountItem key={stage.stage} {...stage} />
+              ))}
             </span>
           )
         })}
@@ -235,6 +245,7 @@ function PastContentToggle({
         onClick={onToggle}
         className={PAST_TOGGLE}
       >
+        지난 시즌
         <span ref={arrowRef} className="inline-flex">
           <ChevronDownIcon className={`size-icon-sm ${shown ? 'rotate-180' : ''}`} />
         </span>

@@ -473,7 +473,9 @@ body:has(.site-drawer[open]) {
     display: none;
   }
 
-  .site-mobile-header .site-brand-group:last-child:has(.btn) > span:first-child {
+  .site-mobile-header
+    .site-brand-group:last-child:not([data-show-trail]):has(.btn)
+    > span:first-child {
     display: none;
   }
 }

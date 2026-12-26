@@ -1,5 +1,5 @@
 import { Tabs, Tooltip } from '@dfragon/ui'
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { type ComponentProps, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import type { ActivitySummary, AdventureActivity } from '#entities/adventure-guild'
 import {
   enhancementTextClasses,
@@ -86,6 +86,9 @@ const numberFormat = new Intl.NumberFormat('ko-KR')
 
 type CellPayload = Readonly<{ date: string }>
 type CellTooltip = ReturnType<typeof Tooltip.createHandle<CellPayload>>
+type CellTooltipOpenChange = NonNullable<
+  ComponentProps<typeof Tooltip.Root<CellPayload>>['onOpenChange']
+>
 
 // 칸 사이 4px 간격을 지나는 동안 닫히지 않을 만큼만 기다리고, 칸 영역을 벗어나면 곧 닫는다.
 const CELL_TOOLTIP_CLOSE_DELAY = 100
@@ -424,6 +427,7 @@ function HeatmapPanel({
   seasonDays
 }: HeatmapPanelProps & { seasonDays?: AdventureActivitySeasonDaysResult }): React.JSX.Element {
   const [tooltip] = useState(() => Tooltip.createHandle<CellPayload>())
+  const openedByTap = useRef(false)
   const hasOaths = seasonHasOaths(season.id)
   const weeks = buildHeatmapWeeks(season, now)
   const days = new Map(activity.days.map((day) => [day.date, day]))
@@ -431,6 +435,23 @@ function HeatmapPanel({
   const scroller = useRef<HTMLDivElement>(null)
   useScrollToLatest(scroller, season.id)
   useHeatmapWheelScroll(scroller)
+
+  const handleTooltipOpenChange: CellTooltipOpenChange = (open, details) => {
+    // 터치에서 파생된 mouseleave가 탭으로 연 툴팁을 바로 닫지 않게 한다.
+    if (!open && openedByTap.current && details.reason === 'trigger-hover') {
+      details.cancel()
+
+      return
+    }
+
+    openedByTap.current = open && details.reason === 'imperative-action'
+  }
+
+  function handleScroll(): void {
+    if (openedByTap.current) {
+      tooltip.close()
+    }
+  }
 
   return (
     <>
@@ -441,7 +462,11 @@ function HeatmapPanel({
       <div className="flex px-4 pt-3 pb-6 max-sm:pb-4">
         <DayLabels />
         {/* 테두리 빛(칸 밖 4px)과 마우스 테두리가 스크롤 영역에 잘리지 않게 둔다. */}
-        <div ref={scroller} className="min-w-0 overflow-x-auto py-1 pr-3 pl-1">
+        <div
+          ref={scroller}
+          onScroll={handleScroll}
+          className="min-w-0 overflow-x-auto py-1 pr-3 pl-1"
+        >
           <HeatmapGrid
             kind={kind}
             weeks={weeks}
@@ -452,7 +477,7 @@ function HeatmapPanel({
           />
         </div>
       </div>
-      <Tooltip.Root handle={tooltip} disableHoverablePopup>
+      <Tooltip.Root handle={tooltip} onOpenChange={handleTooltipOpenChange} disableHoverablePopup>
         {({ payload }) => {
           if (payload === undefined) {
             return null

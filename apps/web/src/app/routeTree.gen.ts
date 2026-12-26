@@ -32,6 +32,7 @@ import { Route as ClearsIndexRouteImport } from './routes/clears.index'
 import { Route as ClearsContentRouteImport } from './routes/clears.$content'
 import { Route as GuildsGuildIdRouteImport } from './routes/guilds.$guildId'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
+import { Route as LabActivityRouteImport } from './routes/lab.activity'
 import { Route as LabAuctionOrbsRouteImport } from './routes/lab.auction-orbs'
 import { Route as LabEnchantsRouteImport } from './routes/lab.enchants'
 import { Route as LabEpicSoulsRouteImport } from './routes/lab.epic-souls'
@@ -170,6 +171,11 @@ const LabIndexRoute = LabIndexRouteImport.update({
   path: '/lab/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LabActivityRoute = LabActivityRouteImport.update({
+  id: '/lab/activity',
+  path: '/lab/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LabAuctionOrbsRoute = LabAuctionOrbsRouteImport.update({
   id: '/lab/auction-orbs',
   path: '/lab/auction-orbs',
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
+  '/lab/activity': typeof LabActivityRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
@@ -350,6 +357,7 @@ export interface FileRoutesByTo {
   '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
+  '/lab/activity': typeof LabActivityRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
@@ -396,6 +404,7 @@ export interface FileRoutesById {
   '/blog/$slug': typeof BlogSlugRoute
   '/clears/$content': typeof ClearsContentRoute
   '/guilds/$guildId': typeof GuildsGuildIdRoute
+  '/lab/activity': typeof LabActivityRoute
   '/lab/auction-orbs': typeof LabAuctionOrbsRoute
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
@@ -444,6 +453,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
+    | '/lab/activity'
     | '/lab/auction-orbs'
     | '/lab/enchants'
     | '/lab/epic-souls'
@@ -490,6 +500,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
+    | '/lab/activity'
     | '/lab/auction-orbs'
     | '/lab/enchants'
     | '/lab/epic-souls'
@@ -535,6 +546,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/clears/$content'
     | '/guilds/$guildId'
+    | '/lab/activity'
     | '/lab/auction-orbs'
     | '/lab/enchants'
     | '/lab/epic-souls'
@@ -582,6 +594,7 @@ export interface RootRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
   ClearsContentRoute: typeof ClearsContentRoute
   GuildsGuildIdRoute: typeof GuildsGuildIdRoute
+  LabActivityRoute: typeof LabActivityRoute
   LabAuctionOrbsRoute: typeof LabAuctionOrbsRoute
   LabEnchantsRoute: typeof LabEnchantsRoute
   LabEpicSoulsRoute: typeof LabEpicSoulsRoute
@@ -767,6 +780,13 @@ declare module '@tanstack/react-router' {
       path: '/lab'
       fullPath: '/lab/'
       preLoaderRoute: typeof LabIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lab/activity': {
+      id: '/lab/activity'
+      path: '/lab/activity'
+      fullPath: '/lab/activity'
+      preLoaderRoute: typeof LabActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lab/auction-orbs': {
@@ -969,6 +989,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSlugRoute: BlogSlugRoute,
   ClearsContentRoute: ClearsContentRoute,
   GuildsGuildIdRoute: GuildsGuildIdRoute,
+  LabActivityRoute: LabActivityRoute,
   LabAuctionOrbsRoute: LabAuctionOrbsRoute,
   LabEnchantsRoute: LabEnchantsRoute,
   LabEpicSoulsRoute: LabEpicSoulsRoute,
