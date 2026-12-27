@@ -1,3 +1,4 @@
+import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { isNonblankString, isRecord } from '@dfragon/lib/utils/shape-check'
 import { z } from 'zod'
 import type { CharacterRole } from '#domain/character-role.js'
@@ -14,6 +15,7 @@ const setupWarning = z.discriminatedUnion('kind', [
     actualStat: mainStat,
     expectedStat: mainStat
   }),
+  z.object({ kind: z.literal('missingEnchant'), slotName: z.string().trim().min(1) }),
   z.object({ kind: z.literal('buffCreature') }),
   z.object({ kind: z.literal('awakeningCooldown'), skillName: z.string().trim().min(1) })
 ])
@@ -109,6 +111,43 @@ function amplificationWarnings(
     const actualStat = amplificationStats.get(item.amplificationName)
     if (actualStat !== undefined && actualStat !== expectedStat) {
       warnings.push({ kind: 'amplification', slotName: item.slotName, actualStat, expectedStat })
+    }
+  }
+
+  return warnings
+}
+
+function arrayWithEffect(effect: z.ZodType) {
+  return z
+    .array(z.unknown())
+    .refine((items) => items.some((item) => effect.safeParse(item).success))
+}
+
+const enchantText = z.string().trim().min(1)
+const enchantValue = z.union([z.number(), enchantText])
+const enchantStatus = z.object({ name: enchantText, value: enchantValue })
+const enchantSkill = z.union([z.object({ name: enchantText }), z.object({ value: enchantValue })])
+const enchantSkillGroup = z.object({ skills: arrayWithEffect(enchantSkill) })
+const enchantEffect = z.union([
+  z.object({ status: arrayWithEffect(enchantStatus) }),
+  z.object({ reinforceSkill: arrayWithEffect(enchantSkillGroup) }),
+  z.object({ explain: enchantText })
+])
+
+function missingEnchantWarnings(equipment: unknown): SetupWarning[] {
+  if (!Array.isArray(equipment)) {
+    return []
+  }
+
+  const warnings: SetupWarning[] = []
+  for (const item of equipment) {
+    if (
+      isRecord(item) &&
+      ENCHANT_GRADE_SLOTS.some((slot) => slot === item.slotId) &&
+      isNonblankString(item.slotName) &&
+      !enchantEffect.safeParse(item.enchant).success
+    ) {
+      warnings.push({ kind: 'missingEnchant', slotName: item.slotName })
     }
   }
 
@@ -222,7 +261,11 @@ export function setupWarnings(
   current: ScoreEngineResult | null,
   replacement: ScoreEngineResult | null = null
 ): SetupWarning[] {
-  const warnings = amplificationWarnings(input.equipment.equipment, current?.display.mainStat)
+  const { equipment } = input.equipment
+  const warnings = [
+    ...amplificationWarnings(equipment, current?.display.mainStat),
+    ...missingEnchantWarnings(equipment)
+  ]
 
   if (
     replacement !== null &&

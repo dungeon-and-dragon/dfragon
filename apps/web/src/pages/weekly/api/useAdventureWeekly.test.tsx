@@ -117,6 +117,8 @@ it('세팅 경고가 없는 예전 응답과 일부 경고를 읽지 못한 응�
           { kind: 'future' },
           { kind: 'guildBuff' },
           valid,
+          { kind: 'missingEnchant', slotName: ' 무기 ' },
+          { kind: 'missingEnchant', slotName: ' ' },
           { kind: 'amplification' },
           null
         ]
@@ -130,7 +132,7 @@ it('세팅 경고가 없는 예전 응답과 일부 경고를 읽지 못한 응�
       ...weekly,
       characters: [
         { ...first, setupWarnings: [] },
-        { ...second, setupWarnings: [valid] }
+        { ...second, setupWarnings: [valid, { kind: 'missingEnchant', slotName: '무기' }] }
       ]
     }
   })
