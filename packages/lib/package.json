@@ -48,6 +48,10 @@
       "types": "./dist/oath-set-options.d.ts",
       "import": "./dist/oath-set-options.js"
     },
+    "./package-analysis": {
+      "types": "./dist/package-analysis/index.d.ts",
+      "import": "./dist/package-analysis/index.js"
+    },
     "./patch-skills": {
       "types": "./dist/patch-skills.d.ts",
       "import": "./dist/patch-skills.js"
