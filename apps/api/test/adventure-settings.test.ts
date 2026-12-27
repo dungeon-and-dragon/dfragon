@@ -1342,13 +1342,15 @@ test('제거한 캐릭터를 장비, 주간 현황과 갱신 대상에서 빼고
   assert.deepEqual(await get('refresh'), { pending: true })
 })
 
-test('제거와 복구를 저장한 뒤에는 캐시한 랭킹 페이지 수와 주간 클리어 수를 다시 센다', {
+test('제거와 복구 뒤에는 저장된 표본이 있어도 랭킹과 클리어 요약, 상세, 개요의 인원이 일치한다', {
   skip: databasePort === undefined
 }, async (t) => {
   const client = database(t)
   const owner = await user(client)
   const name = `집계-${randomUUID().slice(0, 8)}`
   const anchor = await enroll(client, name, '집계 대상')
+  const legion = await enroll(client, name, '레기온만 클리어')
+  const legionKey = { serverId: legion.serverId, characterId: legion.characterId }
   await claim(client, owner.id, name, anchor)
   const { adventureId, serverId, characterId } = anchor
   const key = { serverId, characterId }
@@ -1357,21 +1359,65 @@ test('제거와 복구를 저장한 뒤에는 캐시한 랭킹 페이지 수와 
   const clearedAt = new Date('2026-11-05T03:00:00Z')
   await client.character.update({
     where: { serverId_characterId: key },
-    data: { equipmentSetId: characterId }
+    data: { equipmentSetId: characterId, maxFame: 152_000 }
   })
   await recordContentClearPopulation(client, {
     contentId,
     weekStart,
     population: 1,
     adventurePopulation: 1,
-    minFame: null,
+    minFame: 150_000,
     jobs: [],
     collectedAt: clearedAt,
     closed: true
   })
   await recordContentClears(client, [
-    { ...key, contentId, kind: 'raid', weekStart, clearedAt, ratio: null }
+    { ...key, contentId, kind: 'raid', weekStart, clearedAt, ratio: null },
+    { ...legionKey, contentId: 'legion-venus', kind: 'legion', weekStart, clearedAt, ratio: null }
   ])
+
+  const computedAt = clearedAt
+  const jobFames = [
+    {
+      contentId,
+      jobId: 'archived-job',
+      jobGrowId: 'fixture-grow',
+      jobName: '귀검사(남)',
+      jobGrowName: '眞 웨펀마스터',
+      cleared: 1,
+      characters: 1,
+      quantiles: null,
+      max: 150_000
+    }
+  ]
+
+  await client.contentClearWeekSample.create({
+    data: {
+      contentId,
+      weekStart,
+      computedAt,
+      samples: {
+        jobFames,
+        jobScores: [],
+        adventures: [{ characters: 1, adventures: 1 }],
+        fameBands: [{ fame: 150_000, population: 1, cleared: 1 }],
+        scoreBands: [],
+        times: [],
+        weekGroups: [],
+        weekGroupScores: [],
+        weekMoves: [],
+        streaks: []
+      }
+    }
+  })
+  await client.contentClearOverviewSample.create({
+    data: {
+      weekStart,
+      computedAt,
+      samples: { fames: [], jobFames, scores: [], jobScores: [], raidTimes: [] }
+    }
+  })
+
   const request = await startApi(t, client)
   const check = async (expected: number) => {
     const ranking = await request(`/rankings/fame?equipmentSetId=${characterId}`)
@@ -1386,11 +1432,31 @@ test('제거와 복구를 저장한 뒤에는 캐시한 랭킹 페이지 수와 
     )
 
     assert.equal(week.cleared, expected)
+
+    const detailResponse = await request(`/stats/clears/${contentId}?week=2026-11-05`)
+    const detail = await detailResponse.json()
+    assert.equal(detail.week.cleared, expected)
+    assert.deepEqual(
+      detail.fameBands,
+      expected === 0 ? [] : [{ fame: 150_000, population: 1, cleared: 1 }]
+    )
+
+    const overviewResponse = await request('/stats/clears/overview?week=2026-11-05')
+    const overview = await overviewResponse.json()
+    const overviewContent = overview.contents.find(({ id }: { id: string }) => id === contentId)
+    assert.equal(overviewContent.cleared, expected)
+    assert.deepEqual(
+      overviewContent.jobs.map(({ jobId }: { jobId: string }) => jobId),
+      expected === 0 ? [] : ['archived-job']
+    )
   }
 
   const path = `${accountPath}/${adventureId}/characters`
 
   try {
+    await check(1)
+    const unrelated = await request(path, owner, { targets: [legionKey], visibility: 'removed' })
+    assert.equal(unrelated.status, 204)
     await check(1)
     assert.equal(
       (await request(path, owner, { targets: 'all', visibility: 'removed' })).status,
@@ -1400,6 +1466,14 @@ test('제거와 복구를 저장한 뒤에는 캐시한 랭킹 페이지 수와 
     assert.equal((await request(path, owner, { targets: 'all', visible: false })).status, 204)
     await check(1)
   } finally {
-    await client.contentClear.deleteMany({ where: { ...key, contentId } })
+    await client.contentClearWeekSample.delete({
+      where: { contentId_weekStart: { contentId, weekStart } }
+    })
+    await client.contentClearOverviewSample.delete({ where: { weekStart } })
+    await client.contentClear.deleteMany({ where: { OR: [key, legionKey] } })
+    await client.character.update({
+      where: { serverId_characterId: key },
+      data: { maxFame: 80_000 }
+    })
   }
 })
