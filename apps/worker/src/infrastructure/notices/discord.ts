@@ -39,12 +39,14 @@ export function createDiscordSender(
 
   return async (content) => {
     try {
+      const body = JSON.stringify({ content, allowed_mentions: { parse: [] } })
+      const signal = AbortSignal.timeout(TIMEOUT_MS)
       const response = await request(url.href, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+        body,
         redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS)
+        signal
       })
 
       if (response.ok) {
@@ -53,7 +55,11 @@ export function createDiscordSender(
         return { status: 'sent', messageId: id }
       }
 
-      await response.body?.cancel()
+      // 오류 응답을 정리하는 중 실패해도 이미 받은 상태와 재시도 시각은 유효하다.
+      try {
+        await response.body?.cancel()
+      } catch {}
+
       if (response.status === 429) {
         const seconds = Number(response.headers.get('Retry-After'))
         const retryMs = Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds * 1000) : 60_000

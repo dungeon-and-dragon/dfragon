@@ -7,6 +7,20 @@ import type { NotificationRepository } from './repository.js'
 const MAX_ATTEMPTS = 4
 const MAX_CONTENT_LENGTH = 2000
 
+function messageContent(item: Notification) {
+  if (item.content.length <= MAX_CONTENT_LENGTH) {
+    return item.content
+  }
+
+  if (item.kind === 'news_link' && item.targetKey.length <= MAX_CONTENT_LENGTH) {
+    return item.targetKey
+  }
+
+  // URL을 중간에서 자르면 다른 페이지로 연결될 수 있다.
+
+  return null
+}
+
 function groupMessages(items: Notification[]) {
   const groups: Notification[][] = []
   let length = 0
@@ -37,14 +51,20 @@ function outcome(
   switch (response.status) {
     case 'sent':
       return { ...response, sentAt: now }
-    case 'rate_limited':
-      return { status: 'rate_limited', nextRetryAt: new Date(now.getTime() + response.retryMs) }
-    case 'retry':
+    case 'rate_limited': {
+      const nextRetryAt = new Date(now.getTime() + response.retryMs)
+
+      return { status: 'rate_limited', nextRetryAt }
+    }
+    case 'retry': {
       if (attempt >= MAX_ATTEMPTS) {
         return { status: 'failed' }
       }
 
-      return { status: 'retry', nextRetryAt: new Date(now.getTime() + 60_000 * 2 ** (attempt - 1)) }
+      const nextRetryAt = new Date(now.getTime() + 60_000 * 2 ** (attempt - 1))
+
+      return { status: 'retry', nextRetryAt }
+    }
     case 'unauthorized':
       return { status: 'failed' }
     default:
@@ -73,7 +93,9 @@ export class NotificationService {
     }
 
     if (dryRun) {
-      const content = ready.map((item) => item.content).join('\n')
+      const content = ready
+        .map((item) => messageContent(item) ?? '길이 초과로 발송 불가')
+        .join('\n')
       const preview = Array.from(content).slice(0, MAX_CONTENT_LENGTH).join('')
 
       return { ...summary, preview }
@@ -84,8 +106,16 @@ export class NotificationService {
     }
 
     for (const items of groupMessages(ready)) {
-      const content = items.map((item) => item.content).join('\n')
+      const content =
+        items.length === 1 ? messageContent(items[0]) : items.map((item) => item.content).join('\n')
       await this.repository.claim(items, this.now())
+      if (content === null) {
+        await this.repository.finish(items, { status: 'failed' })
+        summary.failed++
+        summary.pending--
+        continue
+      }
+
       const response = await this.send(content)
       const result = outcome(response, items[0].attemptCount + 1, this.now())
       if (response.status === 'unauthorized') {

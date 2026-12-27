@@ -15,8 +15,13 @@ export type NotificationResult =
 export async function readNotifications(client: DatabaseClient, now: Date) {
   const ready = await client.$queryRaw<Notification[]>`
     SELECT kind, target_key AS "targetKey", content, attempt_count AS "attemptCount"
-    FROM dnf_notifications
-    WHERE status = 'pending' OR (status IN ('rate_limited', 'retry') AND next_retry_at <= ${now})
+    FROM dnf_notifications AS candidate
+    WHERE (status = 'pending' OR (status IN ('rate_limited', 'retry') AND next_retry_at <= ${now}))
+      AND NOT EXISTS (
+        SELECT 1 FROM dnf_notifications AS earlier
+        WHERE earlier.notice_id = candidate.notice_id AND earlier.revision < candidate.revision
+          AND earlier.status IN ('pending', 'retry', 'rate_limited')
+      )
     ORDER BY created_at, kind, target_key LIMIT 20`
   const [counts] = await client.$queryRaw<
     { pending: number; ambiguous: number; failed: number; limited: boolean }[]

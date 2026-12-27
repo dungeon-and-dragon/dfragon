@@ -7,6 +7,7 @@ export type MaintenanceSchedule =
       parseStatus: 'parsed'
       kind: MaintenanceKind
       scope: 'all' | 'partial'
+      targetText?: string
       startsAt: Date
       endsAt: Date
     }
@@ -53,17 +54,18 @@ export async function saveMaintenanceWindow(
     publishedAt,
     checkedAt
   } = window
+  const targetText = window.parseStatus === 'parsed' ? (window.targetText ?? null) : null
 
   await client.$executeRaw`
     WITH saved AS (
     INSERT INTO dnf_maintenance_windows AS current_window
-      (notice_id, notice_url, title, kind, scope, starts_at, ends_at, parse_status,
+      (notice_id, notice_url, title, kind, scope, target_text, starts_at, ends_at, parse_status,
        source_hash, published_at, checked_at, updated_at)
-    VALUES (${noticeId}, ${noticeUrl}, ${title}, ${kind}, ${scope}, ${startsAt}, ${endsAt},
+    VALUES (${noticeId}, ${noticeUrl}, ${title}, ${kind}, ${scope}, ${targetText}, ${startsAt}, ${endsAt},
             ${parseStatus}, ${sourceHash}, ${publishedAt}, ${checkedAt}, ${checkedAt})
     ON CONFLICT (notice_id) DO UPDATE SET
       notice_url = EXCLUDED.notice_url, title = EXCLUDED.title, kind = EXCLUDED.kind,
-      scope = EXCLUDED.scope, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
+      scope = EXCLUDED.scope, target_text = EXCLUDED.target_text, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
       parse_status = EXCLUDED.parse_status, source_hash = EXCLUDED.source_hash,
       published_at = EXCLUDED.published_at, checked_at = EXCLUDED.checked_at,
       updated_at = CASE WHEN current_window.source_hash = EXCLUDED.source_hash
@@ -72,18 +74,21 @@ export async function saveMaintenanceWindow(
       AND (EXCLUDED.parse_status = 'parsed' OR current_window.parse_status = 'unparsed')
     RETURNING new.*, old.parse_status AS previous_status,
       (old.kind, old.scope, old.starts_at, old.ends_at) IS DISTINCT FROM
-      (new.kind, new.scope, new.starts_at, new.ends_at) AS changed
+      (new.kind, new.scope, new.starts_at, new.ends_at)
+      OR old.target_text <> new.target_text AS changed
+    ), revisions AS (
+      SELECT *, nextval('dnf_maintenance_revision_seq') AS revision
+      FROM saved
+      WHERE parse_status = 'parsed' AND changed AND (previous_status = 'parsed' OR ends_at > checked_at)
     )
-    INSERT INTO dnf_notifications (kind, target_key, content)
-    SELECT 'maintenance', notice_id || ':' || source_hash,
+    INSERT INTO dnf_notifications (kind, target_key, notice_id, revision, content)
+    SELECT 'maintenance', notice_id || ':' || source_hash || ':' || revision, notice_id, revision,
       CASE WHEN previous_status = 'parsed' THEN '[점검 변경] ' ELSE '[새 점검] ' END ||
       left(title, 300) || chr(10) ||
-      CASE WHEN scope = 'all' THEN '전체 서버' ELSE '일부 서버, 채널' END || ' ' ||
+      COALESCE(left(target_text, 300), CASE WHEN scope = 'all' THEN '전체 서버' ELSE '일부 서버, 채널' END) || ' ' ||
       to_char(starts_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' ~ ' ||
       to_char(ends_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' KST' || chr(10) || notice_url
-    FROM saved
-    WHERE parse_status = 'parsed' AND changed AND (previous_status = 'parsed' OR ends_at > checked_at)
-    ON CONFLICT (kind, target_key) DO NOTHING`
+    FROM revisions`
 }
 
 const EMERGENCY_CODE = 'NEOPLE_DNF980'
