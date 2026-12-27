@@ -12,6 +12,14 @@ import { z } from 'zod'
 import type { DiscordOAuthConfiguration } from '#infrastructure/discord/index.js'
 
 const invalidConfiguration = 'Invalid API runtime configuration'
+const packageMarketUrlSchema = z
+  .httpUrl()
+  .refine((value) => {
+    const url = new URL(value)
+
+    return !url.username && !url.password && !url.search && !url.hash
+  })
+  .default('https://dfragon.com/data/package-market.v1.json')
 const professionsCatalogUrlSchema = z
   .string()
   .default('https://dfragon.com/professions/professions.v1.json')
@@ -109,6 +117,8 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
       environment.PROFESSIONS_CATALOG_URL
     )
 
+    const packageMarketUrl = packageMarketUrlSchema.parse(environment.PACKAGE_MARKET_URL)
+
     return {
       port,
       localHttps,
@@ -117,6 +127,7 @@ export async function readRuntimeConfiguration(environment: NodeJS.ProcessEnv) {
       development,
       discord,
       scoreLibraryPath,
+      packageMarketUrl,
       professionsCatalogUrl,
       skillRatesModuleDirectory
     }

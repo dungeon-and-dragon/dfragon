@@ -12,6 +12,7 @@ import { type RecordNeopleCall, createNeopleClient, createNeopleImageClient } fr
 import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
+  createNeopleAuctionMarketPrices,
   createNeopleCatalog,
   createNeopleCharacterDetails,
   createNeopleLowestListing as createAuctionListing,
@@ -38,6 +39,7 @@ import {
   createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
+import { fetchPackageMarketManifest } from '#infrastructure/package-market.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
 import {
   DatabaseClearStatsRepository,
@@ -196,6 +198,7 @@ export function createApiRuntimeOptions(
   )
 
   const fetchProfessionListing = createAuctionListing(neople)
+  const fetchPackagePrices = createNeopleAuctionMarketPrices(neople)
 
   return {
     search: {
@@ -218,6 +221,10 @@ export function createApiRuntimeOptions(
     todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
     soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
+    packagePrices: {
+      fetchManifest: () => fetchPackageMarketManifest(configuration.packageMarketUrl),
+      fetchPrices: fetchPackagePrices
+    },
     professionPrices: {
       showAllRecipesWhenEmpty: configuration.development,
       fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
