@@ -114,6 +114,10 @@ test('최초 목록은 기준으로만 남기고 다시 등장한 URL은 갱신�
     await recordNewsLinks(client, [shop, { ...event, title: '행사 수정' }, added], seenAt, '123'),
     []
   )
+  assert.deepEqual(
+    await client.$queryRaw`SELECT target_key, content FROM dnf_notifications WHERE kind = 'news_link'`,
+    [{ target_key: added.normalizedUrl, content: `[이벤트] 행사\n${added.normalizedUrl}` }]
+  )
   const incomplete = /저장할 링크/
   await assert.rejects(recordNewsLinks(client, [], seenAt, '123'), incomplete)
   const state = await readNewsState(client, seenAt, 60)

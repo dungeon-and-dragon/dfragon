@@ -122,6 +122,33 @@ test('점검 일정 migration 뒤 같은 공지의 정상 수정만 반영하고
     scheduleConstraint
   )
 
+  const moved = {
+    ...extended,
+    sourceHash: 'moved',
+    checkedAt: failedCheck,
+    startsAt: new Date('2026-12-24T05:00:00+09:00')
+  }
+  const early = { ...moved, sourceHash: 'early', endsAt: failedCheck }
+  for (const change of [
+    moved,
+    early,
+    early,
+    { ...early, title: '제목 수정', sourceHash: 'title' }
+  ]) {
+    await saveMaintenanceWindow(client, change)
+  }
+  await saveMaintenanceWindow(client, { ...early, noticeId: 'past' })
+  await withdrawMaintenanceWindow(client, 'past', failedCheck)
+  const notifications = await client.$queryRaw`
+    SELECT target_key, content FROM dnf_notifications WHERE kind = 'maintenance' ORDER BY target_key`
+  assert.deepEqual(
+    notifications.map((row) => row.target_key),
+    ['123:early', '123:extended', '123:moved', '123:original']
+  )
+  assert.ok(notifications[0].content.includes('2026-12-24 05:00 ~ 2026-12-24 10:10 KST'))
+  assert.ok(notifications[0].content.includes(notice.noticeUrl))
+  assert.ok(notifications[3].content.startsWith('[새 점검]'))
+
   await withdrawMaintenanceWindow(client, '123', failedCheck)
   assert.deepEqual(await windows.findMany(), [])
 })
