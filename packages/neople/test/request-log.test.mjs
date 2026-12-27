@@ -251,3 +251,48 @@ test('본문 수신 실패와 로그 출력 실패 뒤에도 다음 전송의 �
   assert.equal(lines[1].peakInFlight, 1)
   assert.equal(lines[1].inFlight, 0)
 })
+
+test('집계 타이머가 늦어져도 본문을 기다린 모든 초에 동시 실행 수가 남는다', async (t) => {
+  const { lines, log } = capture(t, 999)
+  const client = createNeopleClientForTest('synthetic-key', {
+    ...log.forFeature('characterSearch'),
+    fetch: async () => {
+      const body = new ReadableStream(
+        {
+          pull(controller) {
+            // timer를 실행하지 않고 본문을 읽는 동안 두 초를 건너뛴다.
+            t.mock.timers.setTime(3001)
+            controller.enqueue(new TextEncoder().encode('{"rows":[]}'))
+            controller.close()
+          }
+        },
+        { highWaterMark: 0 }
+      )
+
+      return new Response(body)
+    }
+  })
+
+  await client.searchCharacters('cain', query)
+  t.mock.timers.setTime(6000)
+  log.stop()
+
+  const seconds = lines.filter(({ code }) => code === 'NEOPLE_API_REQUESTS')
+  assert.deepEqual(
+    seconds.map(({ second, starts, peakInFlight, inFlight }) => [
+      second,
+      starts,
+      peakInFlight,
+      inFlight
+    ]),
+    [
+      [0, 1, 1, 1],
+      [1, 0, 1, 1],
+      [2, 0, 1, 1],
+      [3, 0, 1, 0]
+    ]
+  )
+  assert.deepEqual(seconds[1].requests, [])
+  assert.deepEqual(seconds[2].requests, [])
+  assert.deepEqual(seconds[3].requests[0].results, { empty: 1 })
+})
