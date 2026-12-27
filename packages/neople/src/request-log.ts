@@ -108,6 +108,7 @@ interface RequestCounts {
 }
 
 const SECOND_MS = 1000
+const MAX_MISSING_SECONDS = 30
 
 function createSecond(second: number, inFlight: number) {
   const requests = new Map<string, RequestCounts>()
@@ -163,8 +164,10 @@ export function startNeopleRequestLog(service: Service, writeLine: (line: string
 
     flush()
 
-    // 두 집계 사이에는 전송 시작과 완료가 없어 동시 실행 수가 그대로다.
-    while (inFlight > 0 && current.second + 1 < second) {
+    // 시계가 크게 뛰어도 lease 수명보다 긴 공백을 동기 로그로 채우지 않는다.
+    const end = Math.min(second, current.second + MAX_MISSING_SECONDS + 1)
+
+    while (inFlight > 0 && current.second + 1 < end) {
       current = createSecond(current.second + 1, inFlight)
       flush()
     }
