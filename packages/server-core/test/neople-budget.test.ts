@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { createNeopleClientForTest } from '@dfragon/neople'
+import {
+  createNeopleBudget,
+  type NeopleBudgetStore,
+  createNeopleClientForTest
+} from '@dfragon/neople'
+import { createSignalJournal } from '../src/infrastructure/database/neople-signal-journal.js'
 import { createPostgresNeopleBudget } from '../src/infrastructure/database/index.js'
 
 function gate() {
@@ -11,6 +19,13 @@ function gate() {
   })
 
   return { resolve, promise }
+}
+
+function signalDirectory(t: TestContext) {
+  const directory = mkdtempSync(join(tmpdir(), 'neople-signals-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+
+  return directory
 }
 
 const services = ['api', 'api-dev', 'worker'] as const
@@ -37,6 +52,7 @@ test('독립된 PostgreSQL 계정 세 개가 전송 간격과 본문 동시 수�
   skip: !port,
   timeout: 10000
 }, async (t) => {
+  const directory = signalDirectory(t)
   const starts: number[] = []
   const active = new Set<string>()
   let peak = 0
@@ -44,6 +60,7 @@ test('독립된 PostgreSQL 계정 세 개가 전송 간격과 본문 동시 수�
   const twoReading = gate()
   const clients = services.map((service) => {
     const { budget, close } = createPostgresNeopleBudget(service, {
+      NEOPLE_BUDGET_SIGNAL_DIR: directory,
       NEOPLE_BUDGET_DB_HOST: '127.0.0.1',
       NEOPLE_BUDGET_DB_PORT: port,
       NEOPLE_BUDGET_DB_PASSWORD: 'synthetic'
@@ -94,4 +111,67 @@ test('독립된 PostgreSQL 계정 세 개가 전송 간격과 본문 동시 수�
   assert.equal(starts.length, 3)
   assert(starts[1] - starts[0] >= 99)
   assert(starts[2] - starts[1] >= 99)
+})
+
+test('DB 기록 전에 프로세스가 종료돼도 재시작하면 보류한 키 거절을 먼저 전파한다', async (t) => {
+  const root = signalDirectory(t)
+  let online = false
+  let rejected = false
+  let sent = 0
+  const reports: string[] = []
+  const store: NeopleBudgetStore = {
+    async acquire() {
+      if (rejected) {
+        return { decision: 'keyRejected' }
+      }
+
+      return { decision: 'granted', token: 'synthetic' }
+    },
+    async record() {
+      return true
+    },
+    async report({ id, reason }) {
+      reports.push(id)
+
+      if (!online) {
+        throw new Error('synthetic database outage')
+      }
+
+      rejected = reason === 'keyRejected'
+
+      return true
+    }
+  }
+
+  function start(service: string) {
+    const journal = createSignalJournal(root, service)
+    const budget = createNeopleBudget(store, journal)
+    const client = createNeopleClientForTest('synthetic', {
+      budget,
+      fetch: async () => {
+        sent++
+
+        return new Response(null, { status: 403 })
+      }
+    })
+
+    return { client, close: budget.close }
+  }
+
+  const first = start('api')
+  await assert.rejects(first.client.multiItems(['a']), { kind: 'api' })
+  await first.close()
+  assert.deepEqual(readdirSync(join(root, 'api')), [`${reports[0]}.keyRejected`])
+
+  const restarted = start('api')
+  t.after(restarted.close)
+  await assert.rejects(restarted.client.multiItems(['b']), { blockedBy: 'coordination' })
+  online = true
+  await assert.rejects(restarted.client.multiItems(['c']), { keyUnavailable: true })
+  const worker = start('worker')
+  t.after(worker.close)
+  await assert.rejects(worker.client.multiItems(['d']), { keyUnavailable: true })
+  assert.equal(sent, 1)
+  assert.equal(new Set(reports).size, 1)
+  assert.deepEqual(readdirSync(join(root, 'api')), [])
 })

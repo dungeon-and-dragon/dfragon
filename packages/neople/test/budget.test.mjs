@@ -43,6 +43,17 @@ function sharedStore(t, concurrency = 2) {
 
       return { decision: 'granted', token }
     },
+    async report({ reason }) {
+      if (reason === 'rateLimited') {
+        cooldown = Date.now() + 60_000
+      } else if (reason === 'keyRejected') {
+        rejected = true
+      } else {
+        throw new Error('Unknown stop reason')
+      }
+
+      return true
+    },
     async record(token, event) {
       const lease = leases.get(token)
 
@@ -52,19 +63,20 @@ function sharedStore(t, concurrency = 2) {
 
       switch (event) {
         case 'confirm':
-          return !rejected && Date.now() >= cooldown
-        case 'started':
+          if (lease.confirmed || rejected || Date.now() < cooldown) {
+            return false
+          }
+
+          lease.confirmed = true
+          nextStart = Date.now() + 100
+
+          return true
+        case 'dispatched':
           lease.started = true
           nextStart = Date.now() + 100
           break
         case 'release':
           leases.delete(token)
-          break
-        case 'rateLimited':
-          cooldown = Date.now() + 60_000
-          break
-        case 'keyRejected':
-          rejected = true
           break
         default:
           throw new Error('Unexpected lease event')
@@ -278,7 +290,8 @@ test('503 단독 응답과 잘못된 ID, timeout은 다른 클라이언트를 �
 test('프로세스 종료로 남은 lease가 만료된 뒤 늦은 반환은 다른 요청을 풀지 않는다', async (t) => {
   const { store, leases } = sharedStore(t, 1)
   const abandoned = await createNeopleBudget(store).acquire(t.signal)
-  abandoned.started()
+  await abandoned.confirm()
+  abandoned.dispatched()
   await tick(t, 30_000)
   const next = await createNeopleBudget(store).acquire(t.signal)
   await abandoned.release()
@@ -382,7 +395,7 @@ test('중단 신호를 저장하지 못한 프로세스는 후속 요청을 보�
   const service = client(
     {
       ...store,
-      record: async (token, event) => event !== 'keyRejected' && store.record(token, event)
+      report: async () => false
     },
     async () => {
       sent++
@@ -402,7 +415,7 @@ test('시작 확인에 실패하면 lease가 만료되기 전에 다음 요청�
   const broken = client(
     {
       ...store,
-      record: async (token, event) => event !== 'started' && store.record(token, event)
+      record: async (token, event) => event !== 'dispatched' && store.record(token, event)
     },
     empty
   )
@@ -420,5 +433,120 @@ test('시작 확인에 실패하면 lease가 만료되기 전에 다음 요청�
   await queued
   await tick(t, 20_000)
   await waiting.multiItems(['c'])
+  assert.equal(leases.size, 0)
+})
+
+for (const [status, expected] of [
+  [429, 'rateLimited'],
+  [403, 'keyRejected']
+]) {
+  test(`HTTP ${status} 기록 실패 후 새 전송 없이 재시도해 다른 서비스와 재시작한 클라이언트도 막는다`, async (t) => {
+    const { store } = sharedStore(t)
+    let online = false
+    let sent = 0
+    const reports = []
+    const service = client(
+      {
+        ...store,
+        async report(signal) {
+          reports.push(signal)
+          if (!online) {
+            throw new Error('synthetic database failure')
+          }
+
+          return store.report(signal)
+        }
+      },
+      async () => {
+        sent++
+
+        return new Response(null, { status })
+      }
+    )
+
+    await assert.rejects(service.multiItems(['a']))
+    await tick(t, 31_000)
+    await assert.rejects(service.multiItems(['b']), { blockedBy: 'coordination' })
+    assert.equal(sent, 1)
+    online = true
+    await tick(t, 1000)
+    await assert.rejects(client(store, empty).multiItems(['c']), blocked)
+    await assert.rejects(client(store, empty).multiItems(['d']), blocked)
+    assert.equal(reports[0].reason, expected)
+    assert.equal(new Set(reports.map(({ id }) => id)).size, 1)
+    await tick(t, 60_000)
+
+    if (status === 403) {
+      await assert.rejects(client(store, empty).multiItems(['e']), blocked)
+    } else {
+      await assert.rejects(service.multiItems(['e']), {
+        kind: 'unavailable',
+        keyUnavailable: false
+      })
+      assert.equal(sent, 2)
+    }
+  })
+}
+
+test('429 헤더보다 5초 늦게 받은 API002는 같은 응답이어도 중단을 5초 연장한다', async (t) => {
+  const { store } = sharedStore(t)
+  const reading = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const service = client(store, async () => {
+    const body = new ReadableStream(
+      {
+        async pull(controller) {
+          reading.resolve()
+          await release.promise
+          controller.enqueue(new TextEncoder().encode('{"error":{"code":"API002"}}'))
+          controller.close()
+        }
+      },
+      { highWaterMark: 0 }
+    )
+
+    return new Response(body, { status: 429 })
+  })
+  const request = assert.rejects(service.multiItems(['a']), { kind: 'unavailable' })
+  await reading.promise
+  await tick(t, 5000)
+  await assert.rejects(client(store, empty).multiItems(['b']), blocked)
+  release.resolve()
+  await request
+  await tick(t, 59_999)
+  await assert.rejects(client(store, empty).multiItems(['c']), blocked)
+  await tick(t, 1)
+  await client(store, empty).multiItems(['d'])
+})
+
+test('허가 후 점검을 갱신하는 사이 다른 서비스가 중단을 기록하면 전송을 확정하지 않는다', async (t) => {
+  const { store, leases } = sharedStore(t)
+  const headers = Promise.withResolvers()
+  const first = client(store, () => headers.promise)
+  const pending = assert.rejects(first.multiItems(['a']), { kind: 'api' })
+  await setImmediate()
+  await tick(t, 100)
+  let sent = 0
+  const second = client(
+    store,
+    async () => {
+      sent++
+
+      return empty()
+    },
+    {
+      async refresh() {
+        if (leases.size === 2) {
+          headers.resolve(new Response(null, { status: 401 }))
+          await pending
+        }
+      },
+      isBlocked: () => false,
+      observeMaintenance() {}
+    }
+  )
+
+  await assert.rejects(second.multiItems(['b']), { kind: 'unavailable' })
+  assert.equal(sent, 0)
   assert.equal(leases.size, 0)
 })
