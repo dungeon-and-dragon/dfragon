@@ -360,6 +360,29 @@ model ProfessionRecipeVisibility {
   @@map("profession_recipe_visibility")
 }
 
+enum SearchFilterKind {
+  equipmentSet
+  weapon
+  uniqueItem
+  oathSet
+  oathOption
+}
+
+model SearchFilterVisibility {
+  kind       SearchFilterKind
+  id         String
+  optionName String           @default("") @map("option_name")
+  name       String
+  slotId     String?          @map("slot_id")
+  typeDetail String?          @map("type_detail")
+  rarity     String?
+  level      Int?
+  shown      Boolean          @default(false)
+
+  @@id([kind, id, optionName])
+  @@map("search_filter_visibility")
+}
+
 model PatchSkillVisibility {
   jobId     String   @map("job_id")
   jobGrowId String   @map("job_grow_id")
