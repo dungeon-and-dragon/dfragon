@@ -1,5 +1,7 @@
 export { fameRankingQuery, useFameRanking } from './api/useFameRanking'
 export type { FameRankingPage } from './api/useFameRanking'
+export { useFilterVisibility } from './api/useFilterVisibility'
+export type { IsFilterChoicePublic } from './api/useFilterVisibility'
 export {
   useArchivedItemSnapshot,
   useArchivedItemStats,
@@ -44,6 +46,7 @@ export {
   CREATURE_SLOT,
   currentSeasonWeapons,
   itemSlotName,
+  mergePrefixedWeapons,
   SKILL_LEVEL_SLOTS,
   TITLE_SLOT,
   WEAPON_AVATAR_SLOT,

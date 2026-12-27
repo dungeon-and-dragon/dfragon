@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import type { FameRankingFilter } from '#entities/ranking'
+import { type FameRankingFilter, SKILL_LEVEL_SLOTS, WEAPON_SLOT } from '#entities/ranking'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { fameRankingHandlers } from '#entities/ranking/api/fame-ranking.handlers'
+import { filterVisibilityHandlers } from '#entities/ranking/api/filter-visibility.handlers'
+import { storyItemStats, storySwordmanItemStats } from '#entities/ranking/api/item-stats.fixture'
 import { itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
+import { storySetStats } from '#entities/ranking/api/set-stats.fixture'
 import { setStatsHandlers } from '#entities/ranking/api/set-stats.handlers'
 import { evolutionSkillStats, skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import {
@@ -28,14 +31,44 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const frameHandlers = [todayGradeHandlers.grade(85), adventureHandlers.guest]
+const fixtureTime = '2026-11-19T05:26:46.665Z'
+const { equipmentSets, oathSets } = storySetStats(fixtureTime)
+const catalog = oathCatalogFixture.setStats
+const storyItems = storyItemStats(fixtureTime)
+const weaponChoices = [storyItems, storySwordmanItemStats(fixtureTime)].flatMap(({ slots }) =>
+  (slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []).map(({ itemId }) => ({
+    kind: 'weapon' as const,
+    id: itemId,
+    option: null
+  }))
+)
+const visibleChoices = filterVisibilityHandlers.choices([
+  ...weaponChoices,
+  ...storyItems.slots
+    .filter(({ slotId }) => slotId !== WEAPON_SLOT && !SKILL_LEVEL_SLOTS.includes(slotId))
+    .flatMap(({ items }) =>
+      items.map(({ itemId }) => ({ kind: 'uniqueItem' as const, id: itemId, option: null }))
+    ),
+  ...equipmentSets.flatMap(({ setId }) =>
+    setId !== null ? [{ kind: 'equipmentSet' as const, id: setId, option: null }] : []
+  ),
+  ...oathSets.flatMap(({ setId }) =>
+    setId !== null ? [{ kind: 'oathSet' as const, id: String(setId), option: null }] : []
+  ),
+  ...catalog.sets.flatMap(({ setId, options }) =>
+    options.map(({ name }) => ({ kind: 'oathOption' as const, id: String(setId), option: name }))
+  )
+])
 const setHandlers = [
   ...frameHandlers,
+  visibleChoices,
   setStatsHandlers.statsComputedAgo(0),
   itemStatsHandlers.statsComputedAgo(0),
-  oathCatalogHandlers.catalog(oathCatalogFixture.setStats)
+  oathCatalogHandlers.catalog(catalog)
 ]
 const pendingSetHandlers = [
   ...frameHandlers,
+  filterVisibilityHandlers.loading,
   setStatsHandlers.loading,
   itemStatsHandlers.loading,
   oathCatalogHandlers.loading
@@ -80,9 +113,10 @@ export const 무기종류순: Story = {
     msw: [
       fameRankingHandlers.pages,
       ...frameHandlers,
+      visibleChoices,
       setStatsHandlers.statsComputedAgo(0),
       itemStatsHandlers.swordmanWeapons,
-      oathCatalogHandlers.catalog(oathCatalogFixture.setStats)
+      oathCatalogHandlers.catalog(catalog)
     ]
   },
   render: () => <Screen initialFilter={{ jobId: RANKING_JOBS[0]!.jobId }} />

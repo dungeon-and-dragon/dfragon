@@ -290,3 +290,30 @@ export const professionRecipeSchema = z.object({
 export const professionRecipeListSchema = z.object({ recipes: z.array(professionRecipeSchema) })
 export type ProfessionRecipeVisibility = z.infer<typeof professionRecipeSchema>
 export type ProfessionRecipeList = z.infer<typeof professionRecipeListSchema>
+
+export const SEARCH_FILTER_KINDS = [
+  'equipmentSet',
+  'weapon',
+  'uniqueItem',
+  'oathSet',
+  'oathOption'
+] as const
+
+export const searchFilterVisibilitySchema = z.object({
+  kind: z.enum(SEARCH_FILTER_KINDS),
+  id: z.string(),
+  option: z.string().nullable(),
+  shown: z.boolean()
+})
+const searchFilterChoiceSchema = searchFilterVisibilitySchema.extend({
+  name: z.string(),
+  slotId: z.string().nullable(),
+  typeDetail: z.string().nullable(),
+  rarity: z.string().nullable(),
+  level: z.int().nullable(),
+  count: z.int().nonnegative()
+})
+export const searchFilterChoicesSchema = z.object({ choices: z.array(searchFilterChoiceSchema) })
+export type SearchFilterVisibility = z.infer<typeof searchFilterVisibilitySchema>
+export type SearchFilterChoice = z.infer<typeof searchFilterChoiceSchema>
+export type SearchFilterChoices = z.infer<typeof searchFilterChoicesSchema>

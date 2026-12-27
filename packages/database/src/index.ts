@@ -421,3 +421,13 @@ export type {
   ProfessionRecipeChange,
   ProfessionRecipeVisibility
 } from './profession-recipe-visibility.js'
+export {
+  changeSearchFilterVisibility,
+  readSearchFilterChoices,
+  readShownSearchFilters
+} from './search-filter-visibility.js'
+export type {
+  SearchFilterChange,
+  SearchFilterChoice,
+  SearchFilterKey
+} from './search-filter-visibility.js'

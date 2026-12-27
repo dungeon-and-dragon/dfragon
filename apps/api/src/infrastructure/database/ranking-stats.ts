@@ -6,6 +6,7 @@ import {
   type JobSkillAdoptionQuery,
   type JobSkillAdoptionSnapshot,
   type PatchSkillGrow,
+  type SearchFilterKey,
   type SetAdoption,
   type SetAdoptionQuery,
   type SkillAdoptionDateQuery,
@@ -19,6 +20,7 @@ import {
   readPatchSkillVisibility,
   readSetAdoption,
   readSetAdoptionDateSnapshot,
+  readShownSearchFilters,
   readSkillAdoptionDateSnapshot,
   readSkillLevelCaps
 } from '@dfragon/database'
@@ -54,6 +56,10 @@ export class DatabaseRankingStatsRepository implements RankingStatsRepository {
 
   readSetAdoption(query: SetAdoptionQuery): Promise<SetAdoption> {
     return readSetAdoption(this.client, query)
+  }
+
+  readShownSearchFilters(): Promise<SearchFilterKey[]> {
+    return readShownSearchFilters(this.client)
   }
 
   readItemAdoption(query: SetAdoptionQuery): Promise<ItemAdoption> {

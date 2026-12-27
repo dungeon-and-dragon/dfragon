@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { createOpsClient } from '#ops-api/ops-client'
 import { OpsApp } from './OpsApp'
 import { FakeOpsApi, job, labCandidate, type RunBody, run } from '#ops-testing/fake-ops-api'
+import { searchFilterChoice } from '#ops-testing/search-filter-choices'
 import type { OpsPageId } from './pages'
 
 const meta = {
@@ -468,4 +469,76 @@ function auctionApi() {
 
 export const 경매보주: Story = {
   render: () => <Screen fetch={auctionApi().fetch} page="auction-orbs" />
+}
+
+function searchFiltersApi() {
+  const api = emptyApi()
+  api.searchFilterChoices = [
+    searchFilterChoice({
+      kind: 'equipmentSet',
+      id: '101',
+      name: '새벽 장비 세트',
+      shown: true,
+      count: 2842
+    }),
+    searchFilterChoice({ kind: 'equipmentSet', id: '102', name: '노을 장비 세트', count: 615 }),
+    searchFilterChoice({
+      kind: 'weapon',
+      id: 'weapon-1',
+      name: '바람의 무기',
+      typeDetail: '대검',
+      rarity: '에픽',
+      level: 115,
+      shown: true,
+      count: 317
+    }),
+    searchFilterChoice({
+      kind: 'weapon',
+      id: 'weapon-2',
+      name: '바람의 무기',
+      typeDetail: '장궁',
+      rarity: '레전더리',
+      level: 110,
+      count: 74
+    }),
+    searchFilterChoice({
+      kind: 'uniqueItem',
+      id: 'item-1',
+      name: '별빛 팔찌',
+      typeDetail: '팔찌',
+      rarity: '유일',
+      level: 115,
+      count: 62
+    }),
+    searchFilterChoice({
+      kind: 'oathSet',
+      id: '201',
+      name: '푸른 달의 서약',
+      shown: true,
+      count: 152
+    }),
+    searchFilterChoice({ kind: 'oathSet', id: '202', name: '붉은 달의 서약', count: 35 }),
+    searchFilterChoice({
+      kind: 'oathOption',
+      id: '201',
+      name: '푸른 달의 서약',
+      option: '달의 가호',
+      shown: true,
+      count: 152
+    }),
+    searchFilterChoice({
+      kind: 'oathOption',
+      id: '202',
+      name: '붉은 달의 서약',
+      option: '달의 가호',
+      shown: true,
+      count: 35
+    })
+  ]
+
+  return api
+}
+
+export const 검색필터: Story = {
+  render: () => <Screen fetch={searchFiltersApi().fetch} page="search-filters" />
 }

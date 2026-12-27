@@ -5,6 +5,7 @@ import {
   type ItemStats,
   type SetStats,
   type ScoreSort,
+  useFilterVisibility,
   useItemStats,
   useSetStats
 } from '#entities/ranking'
@@ -48,6 +49,7 @@ export function RankingsScreen({
 }): React.JSX.Element {
   const stats: SetStats | null = loadedValue(useSetStats(ALL_JOBS))
   const catalog: OathCatalog | null = loadedValue(useOathCatalog())
+  const isChoicePublic = useFilterVisibility()
   const setLabel = setFilterLabel(stats, catalog, filter)
   const searchKey = JSON.stringify(rankingSearchOf(filter))
   const { jobId, jobGrowId, role, itemIds = [] } = filter
@@ -88,6 +90,7 @@ export function RankingsScreen({
           filter={filter}
           stats={stats}
           catalog={catalog}
+          isChoicePublic={isChoicePublic}
           onSearch={onFilterChange}
           searched={searched}
           onReset={resetSearch}
