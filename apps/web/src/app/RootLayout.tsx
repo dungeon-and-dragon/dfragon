@@ -67,15 +67,15 @@ function LiveSiteFrame({
   })
   const { refetch } = menu
   useEffect(() => {
-    // 블로그와 공지사항은 각 loader가 같은 목록을 갱신한다.
     return router.subscribe('onBeforeNavigate', ({ fromLocation, pathChanged, toLocation }) => {
-      if (!fromLocation || !pathChanged) {
+      if (!fromLocation || (!pathChanged && fromLocation.searchStr === toLocation.searchStr)) {
         return
       }
 
       router.options.context.queryClient.cancelQueries({ queryKey: sitePostsQuery.queryKey })
 
-      if (!POST_PATH.test(toLocation.pathname)) {
+      // 블로그와 공지사항에 진입할 때는 loader가 갱신하지만 쿼리만 바뀌면 다시 실행되지 않는다.
+      if (!pathChanged || !POST_PATH.test(toLocation.pathname)) {
         refetch()
       }
     })
