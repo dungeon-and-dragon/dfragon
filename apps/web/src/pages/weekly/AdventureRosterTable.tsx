@@ -23,6 +23,11 @@ import {
   updateRosterPreferences
 } from '#shared/ui/table-preferences'
 import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnSettings'
+import {
+  preventTouchHeaderDrag,
+  useTableColumnSettingsViewport,
+  useTouchPointer
+} from '#shared/ui/table-column-resize'
 import { useTableScroll } from '#shared/ui/useTableScroll'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
@@ -159,6 +164,8 @@ export function AdventureRosterTable({
   }
 
   const { frameWidth, onMeasure } = useTableScroll()
+  const { viewportRef, getHeader } = useTableColumnSettingsViewport()
+  const touchPointer = useTouchPointer()
   const layout = useRosterLayout(columns, showAdventure, frameWidth)
   const showFame = layout.showInline('fame')
   const showScore = layout.showInline('score')
@@ -174,6 +181,7 @@ export function AdventureRosterTable({
         column={column}
         label={label}
         title={title}
+        draggable={!touchPointer}
         onMove={layout.moveColumn}
         onSort={onSortingChange === undefined ? resetToFirstPage : undefined}
       />
@@ -332,6 +340,9 @@ export function AdventureRosterTable({
   }, [hasLocalChanges, registerChangedGroup])
 
   const tableStyle = { '--roster-min-width': `${table.totalWidth}px` } as CSSProperties
+  const resizedVisibleColumn = table.visibleColumns.some(
+    ({ id }) => layout.columnSizing[id] !== undefined
+  )
 
   function handleClearSorting(): void {
     resetToFirstPage()
@@ -375,6 +386,7 @@ export function AdventureRosterTable({
         <div className="shrink-0 @max-[480px]/roster:py-2 @max-[480px]/roster:[&_.btn]:h-(--height-control-md) @max-[480px]/roster:[&_.btn]:px-4">
           <TableColumnSettings
             items={layout.items}
+            resizeTable={{ table, getHeader }}
             onToggleVisibility={layout.toggleVisibility}
             onTogglePin={layout.togglePin}
             onMoveColumn={layout.moveColumn}
@@ -406,11 +418,14 @@ export function AdventureRosterTable({
         onMeasure={onMeasure}
         render={
           <div
-            className="@container/adventure [&_tr:has([data-visibility=removed])]:opacity-60 [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width)"
+            ref={viewportRef}
+            className="table-layout-controls @container/adventure [&_tr:has([data-visibility=removed])]:opacity-60 [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width) pointer-coarse:data-resized:[&>table]:w-(--roster-min-width)"
+            data-resized={resizedVisibleColumn ? '' : undefined}
             data-sized={
               !layout.compact || layout.columnSizing.character !== undefined ? '' : undefined
             }
             style={tableStyle}
+            onDragStartCapture={preventTouchHeaderDrag}
           />
         }
       >
@@ -505,12 +520,14 @@ function RosterHeading({
   column,
   label,
   title,
+  draggable,
   onMove,
   onSort
 }: {
   column: TableColumnState
   label: string
   title?: string
+  draggable: boolean
   onMove: (from: string, to: string) => void
   onSort?: () => void
 }): React.JSX.Element {
@@ -557,8 +574,8 @@ function RosterHeading({
       style={column.pinStyle}
       data-resizable={column.pinned ? undefined : 'true'}
       data-resizing={column.isResizing}
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
+      onDragOver={draggable ? handleDragOver : undefined}
+      onDrop={draggable ? handleDrop : undefined}
     >
       {column.canSort ? (
         <button
@@ -566,8 +583,8 @@ function RosterHeading({
           className="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
           aria-label={sortLabel}
           onClick={handleSort}
-          draggable
-          onDragStart={handleDragStart}
+          draggable={draggable}
+          onDragStart={draggable ? handleDragStart : undefined}
         >
           {sorted ? (
             <span className="inline-flex items-center gap-1 text-signal">
@@ -580,7 +597,11 @@ function RosterHeading({
           )}
         </button>
       ) : (
-        <span draggable onDragStart={handleDragStart} className="cursor-grab">
+        <span
+          draggable={draggable}
+          onDragStart={draggable ? handleDragStart : undefined}
+          className={draggable ? 'cursor-grab' : undefined}
+        >
           {label}
         </span>
       )}
