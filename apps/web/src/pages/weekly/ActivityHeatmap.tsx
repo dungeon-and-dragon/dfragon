@@ -61,14 +61,14 @@ const LEVEL_FILLS = [
 ]
 
 // GitHub contribution 그래프처럼 칸 크기를 고정하고, 범례 견본과 같은 12px로 둔다.
-const CELL = 'relative box-border block size-3 rounded-control'
+const CELL = 'relative box-border block size-3 rounded-badge'
 const ROWS = 'grid-rows-[14px_repeat(7,12px)]'
 const LABEL = 'text-2xs whitespace-nowrap text-fg-subtle'
 const BOX = 'section min-w-0 py-0'
 
 // gsap이 heatmap 격자에 --heatmap-ring-angle을 돌리고, 테두리가 상속받아 각도로 쓴다.
 const RING =
-  'pointer-events-none absolute rounded-[3px] [mask-clip:content-box,border-box] [mask-composite:exclude] [mask-image:linear-gradient(#000_0_0),linear-gradient(#000_0_0)]'
+  'pointer-events-none absolute rounded-badge [mask-clip:content-box,border-box] [mask-composite:exclude] [mask-image:linear-gradient(#000_0_0),linear-gradient(#000_0_0)]'
 const RING_FRAMES: Readonly<Record<'frame' | 'glow', string>> = {
   frame: '-inset-[3px] p-[2px]',
   glow: '-inset-1 p-[3px] opacity-35 blur-[3px]'
@@ -145,7 +145,7 @@ function Legend({
     <div aria-hidden="true" className="ms-auto flex items-center gap-1 num text-2xs text-fg-subtle">
       0
       {LEVEL_FILLS.map((fill, index) => (
-        <span key={index} className={`size-3 rounded-control ${KIND_TONES[kind]} ${fill}`} />
+        <span key={index} className={`size-3 rounded-badge ${KIND_TONES[kind]} ${fill}`} />
       ))}
       {numberFormat.format(top)}
       {unitOf(kind)} 이상

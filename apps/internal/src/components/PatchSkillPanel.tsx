@@ -22,7 +22,7 @@ import { FIELD_INPUT, panelClasses } from './panel-classes'
 const ROLE_LABELS = { dealer: '딜러', buffer: '버퍼' } as const
 
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
-const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
+const EMPTY_ICON = `${SKILL_ICON} box-border rounded-icon border border-line-strong bg-inset`
 // 웹 표와 같이 습득 레벨을 아이콘 왼쪽 위에 바탕색 테두리를 두른 글자로 얹는다.
 const REQUIRED_LEVEL =
   'pointer-events-none absolute -top-1 -left-1 z-raised num whitespace-nowrap text-2xs font-semibold leading-none text-fg [-webkit-text-stroke:3px_var(--color-canvas)] [paint-order:stroke_fill]'
@@ -94,7 +94,7 @@ function SkillIcon({ name, art }: { name: string; art: SkillArt | null }): React
       <span
         role="img"
         aria-label={name}
-        className="block size-game-icon bg-no-repeat"
+        className="block size-game-icon rounded-icon bg-no-repeat"
         style={{
           backgroundImage: `url("${icon.sprite}")`,
           backgroundPosition: `${-icon.x}px ${-icon.y}px`

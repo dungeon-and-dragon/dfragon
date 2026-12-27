@@ -82,7 +82,7 @@ function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.El
                 </>
               ) : (
                 <>
-                  <span className="skeleton size-game-icon" />
+                  <span className="skeleton size-game-icon rounded-icon" />
                   <span className="skeleton-text w-[80px] max-sm:w-12" />
                 </>
               )}

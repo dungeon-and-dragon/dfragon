@@ -774,7 +774,7 @@ function DynamicSkeletonCell({
         style={pinStyle}
       >
         <div className="flex items-center gap-3">
-          <span className="skeleton portrait-sm" />
+          <span className="skeleton portrait-sm rounded-portrait" />
           <span className="skeleton-text w-[88px]" />
         </div>
       </td>
@@ -875,7 +875,7 @@ export function SkeletonRow({
       )}
       <td className={PORTRAIT_CELL}>
         <div className="flex items-center gap-3">
-          <span className="skeleton portrait-sm" />
+          <span className="skeleton portrait-sm rounded-portrait" />
           <span className="skeleton-text w-[88px]" />
         </div>
       </td>

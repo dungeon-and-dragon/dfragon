@@ -31,7 +31,7 @@
 .search-card-skeleton-badge {
   inline-size: 38px;
   block-size: 18px;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-badge);
 }
 
 .search-card-skeleton-job {

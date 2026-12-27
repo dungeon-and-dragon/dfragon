@@ -332,7 +332,7 @@ function ChallengeDetails({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center gap-3 sm:gap-4">
-        <div className="relative size-[88px] shrink-0 overflow-hidden rounded-panel bg-inset sm:size-[112px]">
+        <div className="portrait size-[88px] sm:size-[112px]">
           <Portrait src={characterImageUrl(challenge)} />
         </div>
         <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">

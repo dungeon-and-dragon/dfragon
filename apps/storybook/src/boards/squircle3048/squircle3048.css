@@ -196,7 +196,7 @@
 
 /*
  * radius 수치와 corner-shape 값은 squircle-variants.ts에서 인라인 CSS 변수로 주입한다.
- * current는 제품 기본 CSS(2px, round, CharacterSummary 현행 초상화)를 그대로 둔다.
+ * current는 제품 기본 CSS를 그대로 둔다.
  */
 .squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) * {
   corner-shape: var(--squircle3048-corner-shape);

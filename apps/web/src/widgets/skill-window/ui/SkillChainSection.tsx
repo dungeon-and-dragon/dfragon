@@ -1,6 +1,6 @@
 import { ChevronRightIcon } from '@dfragon/ui'
 import { type SkillChain, SkillSprite } from '#entities/catalog'
-import { SKILL_ICON } from './skill-classes'
+import { EMPTY_SKILL_ICON, SKILL_ICON } from './skill-classes'
 
 const HEADING = 'section-title'
 
@@ -21,10 +21,7 @@ export function SkillChainSection({ chain }: { chain: SkillChain | null }): Reac
                   <SkillSprite icon={icon} />
                 </span>
               ) : (
-                <span
-                  aria-hidden="true"
-                  className={`${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`}
-                />
+                <span aria-hidden="true" className={EMPTY_SKILL_ICON} />
               )}
               {name}
             </span>

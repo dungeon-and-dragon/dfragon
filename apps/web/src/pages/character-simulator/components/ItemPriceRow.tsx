@@ -13,7 +13,11 @@ function PriceValue({ price }: { price: ItemPrice }): React.JSX.Element {
     return (
       <span className="inline-flex shrink-0 items-center gap-1">
         <span className="num">{integer.format(price.cost.count)}</span>
-        <img src={price.cost.iconUrl} alt={price.cost.currencyName} className="size-[16px]" />
+        <img
+          src={price.cost.iconUrl}
+          alt={price.cost.currencyName}
+          className="size-[16px] rounded-icon"
+        />
       </span>
     )
   }

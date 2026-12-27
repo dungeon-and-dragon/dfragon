@@ -83,7 +83,7 @@ const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
 const BASE_LEVEL_LABEL = <strong className="font-semibold">기준 레벨</strong>
 const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 const REQUIRED_LEVEL = `${EDGE_LABEL} num -top-1 -left-1`
-const EMPTY_ICON = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
+const EMPTY_ICON = `${SKILL_ICON} box-border rounded-icon border border-line-strong bg-inset`
 const SKILL_NAME = 'min-w-0 grow truncate'
 // 아이콘이 없는 스킬은 이름으로만 알아볼 수 있어 모바일에서 말줄임 대신 줄바꿈한다.
 const SKILL_NAME_WITHOUT_ICON = `${SKILL_NAME} max-sm:whitespace-normal`
