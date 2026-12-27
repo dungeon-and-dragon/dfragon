@@ -1,4 +1,8 @@
-import { type DatabaseConfiguration, createDatabaseClient } from '@dfragon/database'
+import {
+  type DatabaseConfiguration,
+  createSitePostStore,
+  createDatabaseClient
+} from '@dfragon/database'
 import {
   DatabaseAuctionOrbRepository,
   DatabaseCollectionRepository,
@@ -21,6 +25,7 @@ export function createOpsRuntime(database: DatabaseConfiguration) {
 
   return createOpsHttpApp({
     auctionOrbs: new DatabaseAuctionOrbRepository(client),
+    sitePosts: createSitePostStore(client),
     jobs: new DatabaseJobRepository(client),
     readQueueCounts: () => queues.readCounts(),
     collection: new DatabaseCollectionRepository(client),

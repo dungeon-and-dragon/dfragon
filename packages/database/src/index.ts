@@ -453,3 +453,10 @@ export type {
   SearchFilterChoice,
   SearchFilterKey
 } from './search-filter-visibility.js'
+export {
+  createPublicSitePostReader,
+  createSitePostStore,
+  type ManagedPost,
+  type ManagedPostSummary,
+  type PostRevision
+} from './site-posts.js'

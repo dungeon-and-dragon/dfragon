@@ -76,6 +76,10 @@
       "types": "./dist/set-points.d.ts",
       "import": "./dist/set-points.js"
     },
+    "./site-posts": {
+      "types": "./dist/site-posts.d.ts",
+      "import": "./dist/site-posts.js"
+    },
     "./skill-window": {
       "types": "./dist/skill-window.d.ts",
       "import": "./dist/skill-window.js"
@@ -104,6 +108,10 @@
     "generate:patch-hidden-skills": "node scripts/generate-patch-hidden-skills.mjs",
     "lint": "biome lint",
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check"
+  },
+  "dependencies": {
+    "marked": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "iconv-lite": "catalog:",

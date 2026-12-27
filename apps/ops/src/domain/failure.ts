@@ -1,5 +1,8 @@
 export type OpsFailureKind =
   | 'auctionOrbConflict'
+  | 'sitePostNotFound'
+  | 'sitePostConflict'
+  | 'sitePostDuplicate'
   | 'request'
   | 'mediaType'
   | 'jobNotFound'
