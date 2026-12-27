@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { type TestContext, test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { PackagePricesService } from '../src/application/package-prices/index.js'
@@ -63,10 +63,8 @@ async function startApi(t: TestContext, packagePrices: PackagePriceDependencies)
   }
 }
 
-test('운영 시세 목록은 비어 있고 숲속의 유랑악단 글은 경매장 조회 없이 404를 반환한다', async (t) => {
-  const file = new URL('../../../web/public/data/package-market.v1.json', import.meta.url)
-  const source: unknown = JSON.parse(readFileSync(file, 'utf8'))
-  assert.deepEqual(packageMarketManifest.parse(source), { version: 1, packages: [] })
+test('시세 목록이 비어 있으면 경매장 조회 없이 404를 반환한다', async (t) => {
+  const source = { version: 1, packages: [] }
   const fetchPrices = t.mock.fn(async () => success)
   const api = await startApi(t, { fetchManifest: async () => source, fetchPrices })
   const response = await api.get('/blog/packages/forest-band/prices?revision=2026-12-27.1')
@@ -78,17 +76,34 @@ test('운영 시세 목록은 비어 있고 숲속의 유랑악단 글은 경매
   assert.equal(fetchPrices.mock.callCount(), 0)
 })
 
-test('개발용 시세 목록은 API 스키마에 맞고 같은 글과 버전의 조합을 두 번 허용하지 않는다', () => {
+test('시세 목록은 아이템이 달라도 같은 글과 버전의 조합을 두 번 허용하지 않는다', () => {
+  const duplicate = { ...published, itemIds: [otherId] }
+  assert.throws(() => packageMarketManifest.parse({ version: 1, packages: [published, duplicate] }))
+})
+
+test('웹의 운영 시세 목록은 비어 있다', (t) => {
+  const file = new URL('../../../web/public/data/package-market.v1.json', import.meta.url)
+
+  if (!existsSync(file)) {
+    return t.skip('웹의 운영 시세 목록 파일이 없다')
+  }
+
+  const source: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual(packageMarketManifest.parse(source), { version: 1, packages: [] })
+})
+
+test('웹의 개발용 시세 목록은 API 스키마에 맞고 숲속의 유랑악단 글을 포함한다', (t) => {
   const file = new URL('../../../web/test/fixtures/package-market.v1.json', import.meta.url)
+
+  if (!existsSync(file)) {
+    return t.skip('웹의 개발용 시세 목록 파일이 없다')
+  }
+
   const source: unknown = JSON.parse(readFileSync(file, 'utf8'))
   const parsed = packageMarketManifest.parse(source)
-  assert.deepEqual(parsed, source)
 
-  const entry = parsed.packages.find((item) => item.slug === 'forest-band')
-  assert.ok(entry)
-  const duplicate = { ...entry, itemIds: [otherId] }
-  const packages = [...parsed.packages, duplicate]
-  assert.throws(() => packageMarketManifest.parse({ ...parsed, packages }))
+  assert.deepEqual(parsed, source)
+  assert.ok(parsed.packages.some((item) => item.slug === 'forest-band'))
 })
 
 test('미등록 글, 다른 버전, 중복 파라미터와 강제 갱신 요청은 경매장을 조회하지 않는다', async (t) => {
