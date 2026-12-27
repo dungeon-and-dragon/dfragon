@@ -1,7 +1,12 @@
 import ky, { isTimeoutError } from 'ky'
 import type { NeopleCharacterIdentity, NeopleTestDependencies } from './client.js'
 import { NeopleRequestFailure, neopleStatusFailureKind } from './failure.js'
-import { type FetchTransport, type ScheduleNeopleRequest, sendNeopleRequest } from './transport.js'
+import {
+  type FetchTransport,
+  type ScheduleNeopleRequest,
+  scheduledFetch,
+  sendNeopleRequest
+} from './transport.js'
 
 const NEOPLE_IMAGE_ORIGIN = 'https://img-api.neople.co.kr'
 // API가 초상화 본문을 메모리에 모두 읽어 클라이언트로 넘기므로, 비정상적으로 큰 응답은 받는 도중 끊는다.
@@ -20,7 +25,6 @@ function makeImageClient(
   schedule: ScheduleNeopleRequest = sendNeopleRequest
 ) {
   const images = ky.create({
-    fetch,
     redirect: 'error',
     retry: 0,
     throwHttpErrors: false,
@@ -35,10 +39,13 @@ function makeImageClient(
       try {
         signal.throwIfAborted()
 
-        return await schedule(async () => {
-          const request = images.get(neopleCharacterImageUrl(identity), {
+        return await schedule(async (onFetch, scheduledSignal) => {
+          const url = neopleCharacterImageUrl(identity)
+          const send = scheduledFetch(fetch, onFetch)
+          const request = images.get(url, {
+            fetch: send,
             headers: { Accept: 'image/png' },
-            signal
+            signal: scheduledSignal ?? signal
           })
           const response = await request
           if (!response.ok) {
