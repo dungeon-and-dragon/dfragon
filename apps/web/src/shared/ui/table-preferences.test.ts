@@ -50,7 +50,7 @@ afterEach(async () => {
 })
 
 const DEFAULT_VIEW = {
-  roster: { pinned: true, pageSize: 8, groupPageSize: 2 },
+  roster: { pinned: true, pageSize: 16, groupPageSize: 2 },
   layout: {
     columnOrder: order,
     columnVisibility: {},
@@ -92,7 +92,7 @@ it('잘못된 열만 버리고 새 열은 뒤에 붙이며 캐릭터 열을 맨 
   )
   await mount()
   expect(displayed()).toEqual({
-    roster: { pinned: false, pageSize: 8, groupPageSize: 3 },
+    roster: { pinned: false, pageSize: 16, groupPageSize: 3 },
     layout: {
       columnOrder: ['character', 'score', 'detail', 'fame', 'adventure'],
       columnVisibility: { detail: false },
@@ -123,7 +123,7 @@ it('다른 표를 유지하고 마지막 표도 기본값이면 키를 지운다
     version: 1,
     ownedRoster: { pinned: true, pageSize: 24, groupPageSize: 2 }
   })
-  await act(async () => updateRosterPreferences({ pageSize: 8 }))
+  await act(async () => updateRosterPreferences({ pageSize: 16 }))
   expect(localStorage.getItem(KEY)).toBeNull()
   expect(displayed()).toEqual(DEFAULT_VIEW)
 })
@@ -136,9 +136,9 @@ async function dispatchStorage(key: string | null = KEY): Promise<void> {
 
 it('다른 탭의 변경과 전체 삭제를 storage 이벤트로 반영한다', async () => {
   await mount()
-  localStorage.setItem(KEY, '{"version":1,"ownedRoster":{"pageSize":16}}')
+  localStorage.setItem(KEY, '{"version":1,"ownedRoster":{"pageSize":8}}')
   await dispatchStorage()
-  expect(displayed().roster.pageSize).toBe(16)
+  expect(displayed().roster.pageSize).toBe(8)
   localStorage.clear()
   await dispatchStorage(null)
   expect(displayed()).toEqual(DEFAULT_VIEW)
@@ -188,27 +188,28 @@ it('저장에 실패한 랭킹과 다른 탭에서 바꾼 모험단을 병합하
   })
   await act(async () => container.querySelector('button')!.click())
   expect(localStorage.getItem(KEY)).toBeNull()
-  localStorage.setItem(KEY, '{"version":1,"ownedRoster":{"pageSize":16}}')
+  localStorage.setItem(KEY, '{"version":1,"ownedRoster":{"pageSize":8}}')
   await dispatchStorage()
   expect(displayed().layout.columnPinning.left).toEqual([])
-  expect(displayed().roster.pageSize).toBe(16)
+  expect(displayed().roster.pageSize).toBe(8)
   await act(async () => updateRosterPreferences({ groupPageSize: 3 }))
   expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({
     version: 1,
     rankings: { ...DEFAULT_VIEW.layout, columnPinning: { left: [], right: [] } },
-    ownedRoster: { pinned: true, pageSize: 16, groupPageSize: 3 }
+    ownedRoster: { pinned: true, pageSize: 8, groupPageSize: 3 }
   })
 })
 
 it('삭제에 실패한 표는 다른 탭에서 같은 표를 바꿀 때까지 초기화 상태를 유지한다', async () => {
-  localStorage.setItem(KEY, '{"version":1,"ownedRoster":{"pageSize":16}}')
+  const ownedRoster = { pinned: false }
+  localStorage.setItem(KEY, JSON.stringify({ version: 1, ownedRoster }))
   await mount()
   vi.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => {
     throw new DOMException('blocked')
   })
   await act(async () => resetRosterPreferences())
   const rankings = { columnPinning: { left: [] } }
-  localStorage.setItem(KEY, JSON.stringify({ version: 1, ownedRoster: { pageSize: 16 }, rankings }))
+  localStorage.setItem(KEY, JSON.stringify({ version: 1, ownedRoster, rankings }))
   await dispatchStorage()
   expect(displayed().roster).toEqual(DEFAULT_VIEW.roster)
   expect(displayed().layout.columnPinning.left).toEqual([])
@@ -218,7 +219,7 @@ it('삭제에 실패한 표는 다른 탭에서 같은 표를 바꿀 때까지 �
 })
 
 it('읽기가 막혔을 때 변경한 표도 다른 탭에서 전체 삭제하면 초기화한다', async () => {
-  localStorage.setItem(KEY, '{"version":1,"ownedRoster":{"pageSize":16}}')
+  localStorage.setItem(KEY, '{"version":1,"ownedRoster":{"pageSize":8}}')
   await mount()
   const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new DOMException('blocked')
@@ -226,7 +227,7 @@ it('읽기가 막혔을 때 변경한 표도 다른 탭에서 전체 삭제하�
   await act(async () => updateRosterPreferences({ pageSize: 24 }))
   read.mockRestore()
   expect(displayed().roster.pageSize).toBe(24)
-  expect(JSON.parse(localStorage.getItem(KEY)!).ownedRoster.pageSize).toBe(16)
+  expect(JSON.parse(localStorage.getItem(KEY)!).ownedRoster.pageSize).toBe(8)
   localStorage.clear()
   await dispatchStorage(null)
   expect(displayed()).toEqual(DEFAULT_VIEW)
@@ -250,7 +251,7 @@ it.each(['rankings', 'equipment'])(
       KEY,
       JSON.stringify({
         version: 1,
-        ownedRoster: { pageSize: 16 },
+        ownedRoster: { groupPageSize: 3 },
         [table]: { columnVisibility: { gone: false } }
       })
     )
@@ -283,9 +284,11 @@ it.each(['getItem', 'setItem', 'removeItem'] as const)(
       throw new DOMException('blocked')
     })
     await act(async () => updateRosterPreferences({ pinned: false }))
-    await act(async () => updateRosterPreferences({ pageSize: 16 }))
-    expect(displayed().roster).toEqual({ pinned: false, pageSize: 16, groupPageSize: 2 })
+    await act(async () => updateRosterPreferences({ pageSize: 8 }))
+    expect(displayed().roster).toEqual({ pinned: false, pageSize: 8, groupPageSize: 2 })
     await act(async () => resetRosterPreferences())
+    expect(displayed().roster).toEqual({ pinned: true, pageSize: 8, groupPageSize: 2 })
+    await act(async () => updateRosterPreferences({ pageSize: 16 }))
     expect(displayed()).toEqual(DEFAULT_VIEW)
   }
 )
