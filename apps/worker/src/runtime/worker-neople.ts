@@ -1,4 +1,4 @@
-import { setTimeout } from 'node:timers/promises'
+import timers from 'node:timers/promises'
 import {
   NeopleRequestFailure,
   createNeopleClient,
@@ -9,6 +9,7 @@ import {
   type MaintenanceStore,
   NeopleMaintenance
 } from '@dfragon/server-core/application/neople-maintenance.js'
+import type { createPostgresNeopleBudget } from '@dfragon/server-core/infrastructure/database/index.js'
 import { pacePrioritizedNeopleRequests, type WorkerNeople } from '#infrastructure/neople/index.js'
 
 const MAINTENANCE_POLL_MS = 5000
@@ -16,9 +17,11 @@ const MAINTENANCE_POLL_MS = 5000
 export async function createWorkerNeople(
   configuration: { apiKey: string; concurrency: number; requestsPerSecond: number },
   log: RecordNeopleCall | NeopleRequestLog,
+  connection: ReturnType<typeof createPostgresNeopleBudget>,
   store: MaintenanceStore,
-  pause: (milliseconds: number) => Promise<void> = setTimeout
+  pause?: (milliseconds: number) => Promise<void>
 ) {
+  const shutdown = new AbortController()
   const guard = new NeopleMaintenance(store)
   await guard.refresh()
 
@@ -26,29 +29,26 @@ export async function createWorkerNeople(
     isBlocked: () => guard.isBlocked(),
     async waitUntilAvailable() {
       for (;;) {
+        shutdown.signal.throwIfAborted()
         await guard.refresh()
 
         if (!guard.isBlocked()) {
           return
         }
 
-        await pause(MAINTENANCE_POLL_MS)
+        if (pause) {
+          await pause(MAINTENANCE_POLL_MS)
+        } else {
+          await timers.setTimeout(MAINTENANCE_POLL_MS, undefined, { signal: shutdown.signal })
+        }
       }
     }
   }
 
-  const requests = pacePrioritizedNeopleRequests((schedule, ensureKeyAvailable, feature) => {
-    const { recordCall, observe } =
-      typeof log === 'function' ? { recordCall: log } : log.forFeature(feature)
-    // 마지막 일정 조회를 기다리는 동안 다른 요청이 키 차단 응답을 받을 수 있다.
-    const beforeFetch: RecordNeopleCall = (operation) => {
-      ensureKeyAvailable()
-      recordCall(operation)
-    }
+  const requests = pacePrioritizedNeopleRequests((schedule, feature) => {
+    const logging = typeof log === 'function' ? log : log.forFeature(feature)
 
-    const logging = observe ? { recordCall: beforeFetch, observe } : beforeFetch
-
-    return createNeopleClient(configuration.apiKey, logging, schedule, guard)
+    return createNeopleClient(configuration.apiKey, logging, schedule, guard, connection.budget)
   }, configuration)
 
   async function run<Result>(request: () => Promise<Result>, priority: boolean): Promise<Result> {
@@ -90,5 +90,16 @@ export async function createWorkerNeople(
   const neople = wrap(false)
   const priorityNeople = wrap(true)
 
-  return { ...requests, neople, priorityNeople, maintenance }
+  return {
+    ...requests,
+    neople,
+    priorityNeople,
+    maintenance,
+    async close() {
+      shutdown.abort()
+      await requests.close()
+      await guard.close()
+      await connection.close()
+    }
+  }
 }

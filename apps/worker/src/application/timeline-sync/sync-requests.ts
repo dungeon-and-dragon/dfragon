@@ -91,6 +91,13 @@ export class TimelineSyncRequestService {
       }
 
       if (state.unavailable) {
+        // 같은 묶음에서 늦게 온 중단까지 모두 반영한 뒤 한 번만 쉰다.
+        await Promise.all(running)
+
+        if (state.failure) {
+          continue
+        }
+
         this.ports.report('TIMELINE_SYNC_NEOPLE_UNAVAILABLE', { kind })
         await this.ports.pause(UNAVAILABLE_PAUSE_MS)
         state.unavailable = false
@@ -108,18 +115,26 @@ export class TimelineSyncRequestService {
       await this.ports.waitUntilAvailable()
       const claimed = await this.repositories.requests.claim(kind, free)
 
+      if (state.unavailable || state.failure) {
+        const releases = claimed.map((request) => this.repositories.requests.release(request))
+        await Promise.all(releases)
+        continue
+      }
+
       for (const request of claimed) {
-        const task: Promise<void> = this.handle(request)
-          .then(
-            (outcome) => {
-              if (outcome === 'unavailable') {
-                state.unavailable = true
-              }
-            },
-            (error: unknown) => {
-              state.failure ??= { error }
+        const task: Promise<void> = this.process(request)
+          .then((outcome) => {
+            if (outcome === 'unavailable') {
+              state.unavailable = true
+
+              return this.repositories.requests.release(request)
             }
-          )
+
+            return this.repositories.requests.remove(request)
+          })
+          .catch((error: unknown) => {
+            state.failure ??= { error }
+          })
           .finally(() => {
             running.delete(task)
           })
@@ -131,18 +146,6 @@ export class TimelineSyncRequestService {
         await this.ports.pause(EMPTY_POLL_MS)
       }
     }
-  }
-
-  private async handle(request: TimelineSyncRequest): Promise<RequestOutcome> {
-    const outcome = await this.process(request)
-
-    if (outcome === 'unavailable') {
-      await this.repositories.requests.release(request)
-    } else {
-      await this.repositories.requests.remove(request)
-    }
-
-    return outcome
   }
 
   private async process(request: TimelineSyncRequest): Promise<RequestOutcome> {

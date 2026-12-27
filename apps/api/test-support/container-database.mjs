@@ -1196,10 +1196,44 @@ try {
     ].join('; ')
   )
 
+  stage = 'worker Neople budget database'
+  const budgetSql = fileURLToPath(
+    new URL('../../../packages/database/neople-budget/install.sql', import.meta.url)
+  )
+  await psql('CREATE DATABASE dfragon_neople_budget')
+  await psql(
+    "CREATE ROLE neople_budget_worker LOGIN PASSWORD 'synthetic'; CREATE ROLE neople_budget_api; CREATE ROLE neople_budget_dev; CREATE ROLE neople_budget_operator"
+  )
+  await podman(['cp', budgetSql, postgresName + ':/tmp/budget.sql'])
+  await podman([
+    'exec',
+    postgresName,
+    'psql',
+    '-X',
+    '-U',
+    'postgres',
+    '-d',
+    'dfragon_neople_budget',
+    '-v',
+    'starts_per_second=10',
+    '-v',
+    'max_in_flight=2',
+    '-f',
+    '/tmp/budget.sql'
+  ])
+
   stage = 'character collector waits on the empty queue and stops'
   // 대기열이 비어 있어 Neople을 부르지 않는다.
   const collectorOptions = [
     ...workerOptions,
+    '--env',
+    `NEOPLE_BUDGET_DB_HOST=${postgresName}`,
+    '--env',
+    'NEOPLE_BUDGET_DB_PORT=5432',
+    '--env',
+    'NEOPLE_BUDGET_DB_PASSWORD=synthetic',
+    '--env',
+    'NEOPLE_BUDGET_SIGNAL_DIR=/tmp/budget',
     '--network',
     networkName,
     '--mount',
@@ -1382,8 +1416,7 @@ try {
   await podman(['stop', '--time', '15', collectorName])
   assert.equal(
     (await podman(['inspect', '--format', '{{.State.ExitCode}}', collectorName])).stdout.trim(),
-    // 종료 처리를 두지 않아 SIGTERM의 기본 동작(128 + 15)으로 끝난다.
-    '143'
+    '0'
   )
   await removeOwned(collectorName)
 

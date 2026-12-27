@@ -1,3 +1,4 @@
+import { addAbortListener } from 'node:events'
 import {
   NeopleRequestFailure,
   type ScheduleNeopleRequest,
@@ -8,15 +9,34 @@ import type { WorkerNeople } from './character-collection.js'
 
 const PRIORITY = 1
 const NORMAL = 0
-const RATE_LIMITED_CODE = 'API002'
-const RATE_LIMITED_REST_MS = 60_000
+
+function stopped() {
+  return new NeopleRequestFailure('unavailable', { keyUnavailable: true })
+}
+
+function interrupted(error: NeopleRequestFailure) {
+  const { upstream } = error
+
+  if (error.keyUnavailable || error.blockedBy) {
+    return true
+  }
+
+  if (!upstream) {
+    return false
+  }
+
+  return (
+    isNeopleKeyRejected(upstream) ||
+    upstream.status === 429 ||
+    upstream.code === 'API002' ||
+    upstream.code === 'DNF980'
+  )
+}
 
 // 타임라인 동기화는 priorityNeople로 부르고, 기다리는 수집과 배치 job의 호출보다 먼저 나간다(ADR 0091).
-// p-throttle은 부를 때 나갈 시각을 정해 두어 늦게 온 호출을 앞으로 보낼 수 없어, 나갈 때 순서를 정하는 p-queue를 쓴다.
 export function pacePrioritizedNeopleRequests(
   createClient: (
     schedule: ScheduleNeopleRequest,
-    ensureKeyAvailable: () => void,
     feature: 'collection' | 'batch' | 'timeline'
   ) => WorkerNeople,
   { concurrency, requestsPerSecond }: { concurrency: number; requestsPerSecond: number }
@@ -24,57 +44,75 @@ export function pacePrioritizedNeopleRequests(
   const queue = new PQueue({ concurrency })
   const interval = Math.ceil(1000 / requestsPerSecond)
   const failures = new Map<string, number>()
-  let restingUntil = 0
-  let rejected = false
+  const shutdown = new AbortController()
+  let resumeTimer: NodeJS.Timeout | undefined
 
-  function isKeyUnavailable(): boolean {
-    return rejected || Date.now() < restingUntil
-  }
+  function resumeAfterFetch() {
+    const nextStart = performance.now() + interval
 
-  function ensureKeyAvailable(): void {
-    if (isKeyUnavailable()) {
-      throw new NeopleRequestFailure('unavailable', { keyUnavailable: true })
+    function resume() {
+      const remaining = nextStart - performance.now()
+
+      if (remaining > 0 && !shutdown.signal.aborted) {
+        resumeTimer = setTimeout(resume, Math.ceil(remaining))
+
+        return
+      }
+
+      queue.start()
     }
+
+    resume()
   }
 
-  async function send<Result>(request: (onFetch?: () => void) => Promise<Result>): Promise<Result> {
-    // 대기열에 들어간 뒤 다른 요청이 key 사용을 멈췄을 수 있다.
-    ensureKeyAvailable()
+  async function send<Result>(
+    request: (onFetch?: () => void, signal?: AbortSignal) => Promise<Result>,
+    signal?: AbortSignal
+  ): Promise<Result> {
+    if (shutdown.signal.aborted) {
+      throw stopped()
+    }
 
+    signal?.throwIfAborted()
+
+    // 허가 및 점검 확인에 걸린 시간은 전송 간격에 넣지 않는다.
     queue.pause()
     let sent = false
+    const waiting = new AbortController()
+    const cancellation = addAbortListener(shutdown.signal, () => waiting.abort(stopped()))
+    const combined = signal ? AbortSignal.any([signal, waiting.signal]) : waiting.signal
 
     try {
       return await request(() => {
         sent = true
-        setTimeout(() => queue.start(), interval)
-      })
+        cancellation[Symbol.dispose]()
+        resumeAfterFetch()
+      }, combined)
     } catch (error) {
-      if (!sent || !(error instanceof NeopleRequestFailure)) {
+      if (!(error instanceof NeopleRequestFailure)) {
         throw error
       }
 
       const { kind, upstream } = error
-      const reason = upstream !== undefined ? `${upstream.status}/${upstream.code ?? 'none'}` : kind
-      failures.set(reason, (failures.get(reason) ?? 0) + 1)
 
-      if (upstream === undefined || upstream.code === 'DNF980') {
-        throw error
+      if (sent) {
+        const reason =
+          upstream !== undefined ? `${upstream.status}/${upstream.code ?? 'none'}` : kind
+        failures.set(reason, (failures.get(reason) ?? 0) + 1)
       }
 
-      const { code, status } = upstream
-
-      if (isNeopleKeyRejected(upstream)) {
-        rejected = true
-      } else if (status === 429 || code === RATE_LIMITED_CODE) {
-        restingUntil = Date.now() + RATE_LIMITED_REST_MS
-      } else {
-        throw error
+      if (interrupted(error) || shutdown.signal.aborted) {
+        throw new NeopleRequestFailure('unavailable', {
+          keyUnavailable: true,
+          upstream,
+          blockedBy: error.blockedBy
+        })
       }
 
-      throw new NeopleRequestFailure('unavailable', { keyUnavailable: true, upstream })
+      throw error
     } finally {
       if (!sent) {
+        cancellation[Symbol.dispose]()
         queue.start()
       }
     }
@@ -82,21 +120,31 @@ export function pacePrioritizedNeopleRequests(
 
   const pace =
     (priority: number): ScheduleNeopleRequest =>
-    async (request) => {
-      ensureKeyAvailable()
+    async (request, signal) => {
+      if (shutdown.signal.aborted) {
+        throw stopped()
+      }
 
-      return queue.add(() => send(request), { priority })
+      return queue.add(() => send(request, signal), { priority })
     }
 
   const normal = pace(NORMAL)
-  const collection = createClient(normal, ensureKeyAvailable, 'collection')
-  const batch = createClient(normal, ensureKeyAvailable, 'batch')
+  const collection = createClient(normal, 'collection')
+  const batch = createClient(normal, 'batch')
   const neople = { ...batch, characterBasic: collection.characterBasic }
-  const priorityNeople = createClient(pace(PRIORITY), ensureKeyAvailable, 'timeline')
+  const priorityNeople = createClient(pace(PRIORITY), 'timeline')
 
   return {
     neople,
     priorityNeople,
+    async close() {
+      shutdown.abort()
+      clearTimeout(resumeTimer)
+
+      // clear()는 대기 중인 호출의 Promise를 끝내지 않으므로 전송 전에 거절하며 큐를 비운다.
+      queue.start()
+      await queue.onIdle()
+    },
     drainFailures() {
       const drained = [...failures]
         .sort(([left], [right]) => left.localeCompare(right))

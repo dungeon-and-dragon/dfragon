@@ -12,6 +12,7 @@ import {
   NeopleRequestFailure,
   classifyNeopleUpstreamFailure,
   isCharacterNotFound,
+  isNeopleKeyRejected,
   neopleStatusFailureKind,
   toUpstreamResponse
 } from './failure.js'
@@ -216,6 +217,18 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                   }
 
                   observation?.fail(failure, options.signal?.aborted ?? false, errorStatus)
+
+                  // 본문이 끊겨도 헤더로 이미 키를 중단했다면 worker가 요청 행을 보존해야 한다.
+                  if (
+                    lease &&
+                    !failure.upstream &&
+                    (errorStatus === 429 || isNeopleKeyRejected({ status: errorStatus }))
+                  ) {
+                    throw new NeopleRequestFailure(failure.kind, {
+                      keyUnavailable: true,
+                      cause: failure
+                    })
+                  }
                 }
 
                 throw failure
