@@ -81,10 +81,6 @@ function rejectionReason(error: NeopleRequestFailure, cancelled: boolean) {
     return 'cancelled'
   }
 
-  if (error.keyUnavailable) {
-    return 'keyUnavailable'
-  }
-
   if (
     error.blockedBy === 'coordination' ||
     error.blockedBy === 'maintenance' ||
@@ -92,6 +88,10 @@ function rejectionReason(error: NeopleRequestFailure, cancelled: boolean) {
     error.blockedBy === 'queueTimeout'
   ) {
     return error.blockedBy
+  }
+
+  if (error.keyUnavailable) {
+    return 'keyUnavailable'
   }
 
   return 'beforeFetch'
