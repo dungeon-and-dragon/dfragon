@@ -9,6 +9,7 @@ import type {
   LabItemPriceRow,
   StoredCharacterHistorySnapshot
 } from '@dfragon/database'
+import { NEOPLE_CHARACTER_SECTIONS } from '@dfragon/neople'
 import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
@@ -42,7 +43,12 @@ import { TEST_ENCHANT_CARDS } from './fixtures/enchant-cards.js'
 import type { FindGameItem } from '../src/application/lab-items/ports.js'
 import { equipmentSimulationFailureResponse } from '../src/presentation/http/equipment-simulation/failures.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
+import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { memoryTimelineRequests } from './timeline-request-fixtures.js'
+
+const NativeResponse = globalThis.Response
 
 type FixtureName = 'dealer-blade' | 'buffer-muse'
 type Item = Record<string, unknown>
@@ -5628,3 +5634,133 @@ for (const [role, character, calculator, label] of [
     assert.deepEqual(results[0].fame, body.fame)
   })
 }
+
+test('공유 예산에서 공대 12명 상세와 마부 6명 갱신이 모두 완료되고 실제 장비 이력을 저장한다', {
+  timeout: 15_000
+}, async (t) => {
+  const { original, payloads } = fixture('dealer-blade')
+  const sections = new Map(
+    Object.entries(NEOPLE_CHARACTER_SECTIONS).map(([key, section]) => [
+      String(section.path),
+      payloads[key as keyof CharacterPayloads]
+    ])
+  )
+  const items: Record<string, Item> = { ...original.items, 'lab-jacket-card': LAB_JACKET_CARD }
+  const active = new Set<string>()
+  let grants = 0
+  let waits = 0
+  let next = 0
+  const budget = testNeopleBudget({
+    async acquire() {
+      if (active.size >= 3 || performance.now() < next) {
+        waits++
+
+        return { decision: 'wait', waitMs: 5 }
+      }
+
+      const token = String(++grants)
+      active.add(token)
+
+      return { decision: 'granted', token }
+    },
+    async record(token, event) {
+      if (event === 'dispatched') {
+        next = performance.now() + 5
+      }
+
+      if (event === 'release') {
+        return active.delete(token)
+      }
+
+      return active.has(token)
+    }
+  })
+  const configuration = await readRuntimeConfiguration({
+    PORT: '3000',
+    NEOPLE_API_KEY: 'synthetic'
+  })
+  const runtime = createApiRuntimeOptions(configuration, budget)
+  const saved: CharacterHistoryInput[] = []
+  const origin = await listen(t, {
+    ...runtime,
+    labItems: orbLab('dealer'),
+    enchantCards: TEST_ENCHANT_CARDS,
+    recordCharacterBasic: async () => undefined,
+    recordCharacterHistory: async (history) => {
+      saved.push(history)
+    },
+    ...scoring().options
+  })
+  const localFetch = globalThis.fetch
+  const ids = new Map<string, number>()
+  let lookups = 0
+
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input instanceof URL && input.origin === origin) {
+      return localFetch(input, init)
+    }
+
+    assert(input instanceof Request)
+    const url = new URL(input.url)
+    assert.equal(url.hostname, 'api.neople.co.kr')
+
+    if (url.pathname === '/df/multi/items') {
+      lookups++
+      const itemIds = url.searchParams.get('itemIds')!.split(',')
+      const rows = itemIds.flatMap((itemId) =>
+        items[itemId] ? [{ ...items[itemId], itemId }] : []
+      )
+
+      return NativeResponse.json({ rows })
+    }
+
+    const prefix = '/df/servers/siroco/characters/'
+    assert(url.pathname.startsWith(prefix))
+    const characterId = url.pathname.slice(prefix.length).split('/')[0]
+    const section = sections.get(url.pathname.slice(prefix.length + characterId.length))
+    assert(section)
+    ids.set(characterId, (ids.get(characterId) ?? 0) + 1)
+
+    return NativeResponse.json({
+      ...section,
+      serverId: 'siroco',
+      characterId,
+      adventureName: '합성모험단'
+    })
+  })
+
+  const raid = Array.from({ length: 12 }, (_, index) => 'raid-' + index)
+  await Promise.all(
+    raid.map(async (id) => {
+      const response = await localFetch(origin + '/characters/siroco/' + id)
+      assert.equal(response.status, 200)
+      assert.equal((await response.json()).character.characterId, id)
+    })
+  )
+
+  const characters = Array.from({ length: 6 }, (_, index) => ({
+    serverId: 'siroco',
+    characterId: 'refresh-' + index
+  }))
+  const refresh = new URLSearchParams({ content: 'diregie', orbId: '3', refresh: 'true' })
+  const response = await postOrbBatch(origin, characters, refresh)
+  assert.equal(response.status, 200)
+  const { comparisons } = await response.json()
+  assert.equal(comparisons.length, 6)
+
+  for (const [index, character] of characters.entries()) {
+    assert.equal(comparisons[index].characterId, character.characterId)
+    assert.equal(comparisons[index].comparison.results[0].id, 3)
+    const history = saved.find((entry) => entry.characterId === character.characterId)
+    assert.deepEqual(history?.sections.equipment?.equipment, payloads.equipment.equipment)
+  }
+
+  assert(waits > 0)
+  assert(lookups > 0)
+  assert.equal(grants, 18 * 11 + lookups)
+  assert.equal(active.size, 0)
+
+  for (const id of [...raid, ...characters.map((character) => character.characterId)]) {
+    assert.equal(ids.get(id), 11)
+  }
+})

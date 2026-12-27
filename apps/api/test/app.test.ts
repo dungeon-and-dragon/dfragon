@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -13,6 +16,18 @@ import type { SearchCharacters } from '../src/application/character-search/ports
 
 const compiledMainPath = fileURLToPath(new URL('../../dist/main.js', import.meta.url))
 const apiRoot = fileURLToPath(new URL('../../', import.meta.url))
+
+async function budgetEnvironment(t: TestContext) {
+  const directory = await mkdtemp(join(tmpdir(), 'api-budget-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+
+  return {
+    NEOPLE_BUDGET_DB_HOST: '127.0.0.1',
+    NEOPLE_BUDGET_DB_PORT: '1',
+    NEOPLE_BUDGET_DB_PASSWORD: 'synthetic',
+    NEOPLE_BUDGET_SIGNAL_DIR: directory
+  }
+}
 
 const unusedSearchCharacters: SearchCharacters = async () => {
   throw new Error('app lifecycle test must not search Neople characters')
@@ -147,11 +162,15 @@ test('compiled main은 잘못된 필수 설정을 거절하고 정제된 문구�
   concurrency: 3
 }, async (t) => {
   // 실제 환경, credential은 상속하지 않고 합성 입력만 전달한다.
+  const budget = await budgetEnvironment(t)
   const environment: NodeJS.ProcessEnv = {
+    ...budget,
     PORT: '3000',
     NEOPLE_API_KEY: 'synthetic-private-api-key'
   }
   const cases = [
+    { name: '조정 DB 입력 누락', change: { NEOPLE_BUDGET_DB_HOST: undefined } },
+    { name: '중단 신호 경로 누락', change: { NEOPLE_BUDGET_SIGNAL_DIR: undefined } },
     { name: 'PORT 누락', change: { PORT: undefined } },
     { name: 'PORT 빈 값', change: { PORT: '' } },
     { name: 'PORT 비십진 입력', change: { PORT: '30.00' } },
@@ -201,10 +220,11 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   const title = `compiled main은 listen 뒤 ${signal}를 받으면 앱을 닫고 exit code 0으로 끝난다`
   test(title, { timeout: 10_000 }, async (t) => {
     const port = await findFreePort()
+    const budget = await budgetEnvironment(t)
     const child = spawn(process.execPath, [compiledMainPath], {
       cwd: apiRoot,
       // 실제 환경, credential은 상속하지 않고 합성 입력만 전달한다.
-      env: { PORT: String(port), NEOPLE_API_KEY: 'synthetic-private-api-key' },
+      env: { ...budget, PORT: String(port), NEOPLE_API_KEY: 'synthetic-api-key' },
       stdio: ['ignore', 'ignore', 'pipe']
     })
     t.after(() => child.kill('SIGKILL'))

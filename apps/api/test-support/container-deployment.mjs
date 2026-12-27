@@ -121,6 +121,14 @@ try {
     'no-new-privileges',
     '--tmpfs',
     '/tmp:size=16m,mode=1777',
+    '--env',
+    'NEOPLE_BUDGET_DB_HOST=127.0.0.1',
+    '--env',
+    'NEOPLE_BUDGET_DB_PORT=1',
+    '--env',
+    'NEOPLE_BUDGET_DB_PASSWORD=synthetic',
+    '--env',
+    'NEOPLE_BUDGET_SIGNAL_DIR=/tmp/budget',
     '--init'
   ]
   for (const mode of ['legacy', 'file', 'environment']) {
