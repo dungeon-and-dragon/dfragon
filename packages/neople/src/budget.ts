@@ -54,7 +54,7 @@ export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSig
 
   function lease(token: string, before: number) {
     let dispatched: Promise<boolean> | undefined
-    let reported: Promise<void> | undefined
+    const reports: ReturnType<typeof signals.enqueue>[] = []
 
     return {
       async confirm() {
@@ -75,11 +75,16 @@ export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSig
         const reason = stopReason(upstream)
 
         if (reason) {
-          reported = signals.enqueue(reason)
+          reports.push(signals.enqueue(reason))
         }
       },
       async release() {
-        await reported
+        const deliveries = await Promise.all(reports)
+
+        // 같은 응답에서 헤더와 본문이 각각 중단을 알릴 수 있다.
+        if (deliveries.some((delivery) => !delivery.reported)) {
+          return
+        }
 
         // 실제 전송 시각을 반영하지 못하면 다음 시작을 앞당기지 않도록 만료 때까지 남긴다.
         if (dispatched && !(await dispatched)) {

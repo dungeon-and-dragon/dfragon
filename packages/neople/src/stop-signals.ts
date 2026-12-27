@@ -12,52 +12,98 @@ export interface NeopleSignalJournal {
   remove(signal: NeopleStopSignal): void
 }
 
+interface Delivery {
+  signal: NeopleStopSignal
+  saved: boolean
+  reported: boolean
+  sending?: Promise<void>
+}
+
 const RETRY_MS = 1000
 
 export function createStopSignals(
   report: (signal: NeopleStopSignal) => Promise<boolean>,
   journal?: NeopleSignalJournal
 ) {
-  const pending = new Map<string, NeopleStopSignal>()
-  let sending: Promise<void> | undefined
+  const pending = new Set<Delivery>()
   let retry: NodeJS.Timeout | undefined
   let closed = false
 
-  async function drain() {
-    for (const [id, signal] of pending) {
-      try {
-        if (!(await report(signal))) {
-          return
-        }
+  function save(entry: Delivery) {
+    if (!journal || entry.saved) {
+      return
+    }
 
-        journal?.remove(signal)
-        pending.delete(id)
+    try {
+      journal.save(entry.signal)
+      entry.saved = true
+    } catch {
+      // 디스크가 복구되면 다음 DB 보고를 시도할 때 같은 신호를 저장한다.
+    }
+  }
+
+  async function deliver(entry: Delivery) {
+    if (!entry.reported) {
+      save(entry)
+
+      try {
+        entry.reported = await report(entry.signal)
       } catch {
         // 커밋 응답을 잃어도 같은 ID로 보내면 DB에서 한 번만 적용한다.
         return
       }
     }
-  }
 
-  function flush() {
-    if (sending) {
-      return sending
+    if (!entry.reported) {
+      return
     }
 
-    clearTimeout(retry)
-    sending = drain().finally(() => {
-      sending = undefined
+    try {
+      journal?.remove(entry.signal)
+      pending.delete(entry)
+    } catch {
+      // DB에 반영한 뒤에는 파일 정리만 재시도한다.
+    }
+  }
 
-      if (!closed && pending.size > 0) {
-        retry = setTimeout(flush, RETRY_MS).unref()
+  function attempt(entry: Delivery) {
+    entry.sending ??= deliver(entry).finally(() => {
+      entry.sending = undefined
+
+      if (!closed && pending.has(entry) && !retry) {
+        retry = setTimeout(() => {
+          retry = undefined
+          flush()
+        }, RETRY_MS).unref()
       }
     })
 
-    return sending
+    return entry.sending
+  }
+
+  function priority(entry: Delivery) {
+    if (entry.reported) {
+      return 2
+    }
+
+    if (entry.signal.reason === 'keyRejected') {
+      return 0
+    }
+
+    return 1
+  }
+
+  async function flush() {
+    if (closed) {
+      return
+    }
+
+    const entries = [...pending].sort((a, b) => priority(a) - priority(b))
+    await Promise.all(entries.map(attempt))
   }
 
   for (const signal of journal?.read() ?? []) {
-    pending.set(signal.id, signal)
+    pending.add({ signal, saved: true, reported: false })
   }
 
   if (pending.size > 0) {
@@ -67,25 +113,20 @@ export function createStopSignals(
   return {
     flush,
     blocked() {
-      return closed || pending.size > 0
+      return closed || [...pending].some((entry) => !entry.reported)
     },
-    enqueue(reason: StopReason) {
+    async enqueue(reason: StopReason): Promise<{ readonly reported: boolean }> {
       const id = randomUUID()
-      const signal = { id, reason }
-      pending.set(id, signal)
+      const entry = { signal: { id, reason }, saved: false, reported: false }
+      pending.add(entry)
+      await attempt(entry)
 
-      try {
-        journal?.save(signal)
-      } catch {
-        // 로컬 저장소가 고장 나도 메모리에서 DB 전송을 계속 시도한다.
-      }
-
-      return flush()
+      return entry
     },
     async close() {
       closed = true
       clearTimeout(retry)
-      await sending
+      await Promise.all([...pending].map((entry) => entry.sending))
     }
   }
 }
