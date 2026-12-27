@@ -296,3 +296,43 @@ test('집계 타이머가 늦어져도 본문을 기다린 모든 초에 동시 
   assert.deepEqual(seconds[2].requests, [])
   assert.deepEqual(seconds[3].requests[0].results, { empty: 1 })
 })
+
+for (const [status, result] of [
+  [429, 'http429'],
+  [401, 'keyRejected'],
+  [403, 'keyRejected'],
+  [503, 'http503'],
+  [500, 'upstreamError'],
+  [200, 'requestError']
+]) {
+  test(`HTTP ${status} 헤더를 받은 뒤 본문 수신에 실패하면 ${result}로 한 번 집계한다`, async (t) => {
+    const { lines, log } = capture(t)
+    const client = createNeopleClientForTest('synthetic-key', {
+      ...log.forFeature('characterSearch'),
+      fetch: async () => {
+        const body = new ReadableStream(
+          {
+            pull(controller) {
+              controller.error(new TypeError('synthetic stream error'))
+            }
+          },
+          { highWaterMark: 0 }
+        )
+
+        return new Response(body, { status })
+      }
+    })
+
+    await assert.rejects(client.searchCharacters('cain', query), {
+      kind: 'api',
+      upstream: undefined
+    })
+    log.stop()
+
+    const seconds = lines.filter(({ code }) => code === 'NEOPLE_API_REQUESTS')
+    assert.equal(seconds.length, 1)
+    assert.equal(seconds[0].starts, 1)
+    assert.equal(seconds[0].inFlight, 0)
+    assert.deepEqual(seconds[0].requests[0].results, { [result]: 1 })
+  })
+}
