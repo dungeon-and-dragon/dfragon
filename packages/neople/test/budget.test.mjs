@@ -713,3 +713,124 @@ test('재시작 시 키 거절부터 보고하고 DB 처리에 실패한 신호�
   await tick(t, 60_000)
   await assert.rejects(client(store, empty).multiItems(['a']), blocked)
 })
+
+test('키 거절 보고 실패 뒤 release와 close 모두 늦은 전송 시작 기록을 기다린다', async (t) => {
+  const { store, leases } = sharedStore(t)
+  const dispatch = Promise.withResolvers()
+  const events = []
+  const budget = createNeopleBudget({
+    ...store,
+    async record(token, event) {
+      if (event === 'dispatched') {
+        await dispatch.promise
+      }
+
+      events.push(event)
+
+      return store.record(token, event)
+    },
+    report: async () => false
+  })
+  const lease = await budget.acquire(t.signal)
+  await lease.confirm()
+  lease.dispatched()
+  lease.observe({ status: 403 })
+  const releasing = lease.release().then(() => events.push('released'))
+  const closing = budget.close().then(() => events.push('closed'))
+
+  try {
+    await setImmediate()
+    assert.deepEqual(events, ['confirm'])
+  } finally {
+    dispatch.resolve()
+    await Promise.all([releasing, closing])
+  }
+
+  assert.deepEqual(events.slice(0, 2), ['confirm', 'dispatched'])
+  assert.equal(leases.size, 1)
+})
+
+test('전송 기록을 기다리던 반환이 DB에 반영될 때까지 close가 끝나지 않는다', async (t) => {
+  const { store, leases } = sharedStore(t)
+  const dispatch = Promise.withResolvers()
+  const returning = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const budget = createNeopleBudget({
+    ...store,
+    async record(token, event) {
+      if (event === 'dispatched') {
+        await dispatch.promise
+      }
+
+      if (event === 'release') {
+        returning.resolve()
+        await finish.promise
+      }
+
+      return store.record(token, event)
+    }
+  })
+  const lease = await budget.acquire(t.signal)
+  await lease.confirm()
+  lease.dispatched()
+  let closed = false
+  const closing = budget.close().then(() => {
+    closed = true
+  })
+  await setImmediate()
+  const releasing = lease.release()
+
+  try {
+    dispatch.resolve()
+    await returning.promise
+    await setImmediate()
+    assert.equal(closed, false)
+  } finally {
+    finish.resolve()
+    await Promise.all([releasing, closing])
+  }
+
+  assert.equal(leases.size, 0)
+})
+
+for (const event of ['confirm', 'dispatched']) {
+  test(`lease 반환을 아직 호출하지 않아도 close는 진행 중인 ${event} 기록을 기다린다`, async (t) => {
+    const { store } = sharedStore(t)
+    const finish = Promise.withResolvers()
+    const events = []
+    const budget = createNeopleBudget({
+      ...store,
+      async record(token, step) {
+        if (step === event) {
+          await finish.promise
+          events.push(step)
+        }
+
+        return store.record(token, step)
+      }
+    })
+    const lease = await budget.acquire(t.signal)
+    const confirmation = lease.confirm()
+
+    if (event === 'dispatched') {
+      await confirmation
+      lease.dispatched()
+    }
+
+    const closing = budget.close().then(() => events.push('closed'))
+
+    try {
+      await setImmediate()
+      assert.deepEqual(events, [])
+    } finally {
+      finish.resolve()
+      await closing
+    }
+
+    if (event === 'confirm') {
+      await assert.rejects(confirmation, { kind: 'unavailable' })
+    }
+
+    assert.deepEqual(events, [event, 'closed'])
+  })
+}

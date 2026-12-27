@@ -357,3 +357,52 @@ test('검색 HTTP 연결이 예산 대기 중에 끊기면 전송하지 않고 �
   await returned.promise
   assert.equal(sent, 0)
 })
+
+test('429 보고가 먼저 실패해도 앱 종료는 전송 시작 기록을 기다리고 lease는 반환하지 않는다', {
+  timeout: 3000
+}, async (t) => {
+  const configuration = await readRuntimeConfiguration(environment)
+  const reportFailed = gate()
+  const finishDispatch = gate()
+  const events: string[] = []
+  const connection = testNeopleBudget({
+    async record(_token, event) {
+      if (event === 'dispatched') {
+        await finishDispatch.promise
+      }
+
+      events.push(event)
+
+      return true
+    },
+    async report() {
+      reportFailed.resolve()
+
+      return false
+    }
+  })
+  const options = createApiRuntimeOptions(configuration, {
+    budget: connection.budget,
+    async close() {
+      await connection.close()
+      events.push('disconnected')
+    }
+  })
+  const { app } = await createApiHttpApp(options)
+  t.mock.method(globalThis, 'fetch', async () => new NativeResponse(null, { status: 429 }))
+
+  const search = assert.rejects(options.search.searchCharacters(query), { kind: 'unavailable' })
+  await reportFailed.promise
+  await setImmediate()
+  const closing = app.close()
+
+  try {
+    await setImmediate()
+    assert.deepEqual(events, ['confirm'])
+  } finally {
+    finishDispatch.resolve()
+    await Promise.all([search, closing])
+  }
+
+  assert.deepEqual(events, ['confirm', 'dispatched', 'disconnected'])
+})
