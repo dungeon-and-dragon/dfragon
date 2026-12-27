@@ -302,6 +302,10 @@ body:has(.site-drawer[open]) {
   line-height: var(--text-2xs--line-height);
 }
 
+.site-footer-details:empty {
+  display: none;
+}
+
 @media (width >= 768px) {
   .site-frame {
     --site-workspace-gutter: var(--spacing-4);

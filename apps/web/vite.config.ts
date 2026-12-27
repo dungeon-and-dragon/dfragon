@@ -9,7 +9,6 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite'
-import { buildCommit } from './build-commit.ts'
 import { workspaceAliases } from './workspace-aliases.ts'
 
 const siteNotices = {
@@ -201,7 +200,6 @@ export default defineConfig(({ command }) => {
       siteNotices,
       localSkillTab(process.env.DFRAGON_SKILLTAB_DIR)
     ],
-    define: { __BUILD_COMMIT__: JSON.stringify(buildCommit(process.env.SOURCE_COMMIT)) },
     build: { cssTarget: CSS_TARGET },
     worker: { format: 'es' },
     resolve: {
