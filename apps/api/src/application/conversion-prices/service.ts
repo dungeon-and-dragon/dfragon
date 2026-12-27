@@ -57,7 +57,13 @@ export class ConversionPriceService {
     try {
       return await this.loading
     } catch (error) {
-      throw conversionPriceFailure(error)
+      const failure = conversionPriceFailure(error)
+
+      if (failure.kind === 'unavailable' && current) {
+        return current.prices
+      }
+
+      throw failure
     }
   }
 

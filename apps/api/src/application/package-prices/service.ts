@@ -38,6 +38,10 @@ function listingPrice(
     return { status: 'no_listing', checkedAt }
   }
 
+  if (previous?.status === 'no_listing') {
+    return previous
+  }
+
   if (previous?.status === 'ok' || previous?.status === 'stale') {
     return { ...previous, status: 'stale' }
   }
@@ -59,6 +63,10 @@ function salePrice(
 
   if (result?.status === 'no_sales') {
     return { status: 'no_sales', checkedAt }
+  }
+
+  if (previous?.status === 'no_sales') {
+    return previous
   }
 
   if (previous?.status === 'ok' || previous?.status === 'stale') {
@@ -100,6 +108,14 @@ export class PackagePricesService {
         return [itemId, await this.#getPrice(itemId, item)] as const
       })
     )
+
+    const allUnavailable = entries.every(
+      ([, { listing, sales }]) => listing.status === 'unavailable' && sales.status === 'unavailable'
+    )
+
+    if (allUnavailable) {
+      throw new PackagePriceFailure('unavailable')
+    }
 
     const prices = Object.fromEntries(entries)
 
@@ -156,7 +172,17 @@ export class PackagePricesService {
     const sales = salePrice(result?.sales, checkedAt, previous?.sales)
     const prices = { listing, sales }
 
-    item.cached = { prices, expiresAt: now + PRICE_TTL_MS }
+    // 두 조회가 모두 실패하면 이전 가격의 만료 시각을 연장하지 않고 다음 방문에 다시 조회한다.
+    const listingUpdated =
+      result?.listing.status === 'ok' || result?.listing.status === 'no_listing'
+    const salesUpdated = result?.sales.status === 'ok' || result?.sales.status === 'no_sales'
+
+    if (listingUpdated || salesUpdated) {
+      // 한쪽만 점검에 걸렸다면 받은 가격은 보존하되 점검 종료 뒤 바로 갱신한다.
+      const interrupted = (!listingUpdated || !salesUpdated) && this.#dependencies.isMaintenance?.()
+      const expiresAt = interrupted ? now : now + PRICE_TTL_MS
+      item.cached = { prices, expiresAt }
+    }
 
     return prices
   }

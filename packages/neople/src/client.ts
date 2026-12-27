@@ -16,6 +16,7 @@ import {
 } from './schemas.js'
 import {
   type FetchTransport,
+  type NeopleMaintenanceGuard,
   type ScheduleNeopleRequest,
   type Transport,
   createTransport
@@ -66,6 +67,8 @@ export type CharacterTimelineQuery =
 export interface NeopleTestDependencies {
   fetch?: FetchTransport
   origin?: string
+  maintenance?: NeopleMaintenanceGuard
+  schedule?: ScheduleNeopleRequest
   recordCall?: RecordNeopleCall
 }
 
@@ -139,9 +142,12 @@ export type NeopleClient = ReturnType<typeof makeClient>
 export function createNeopleClient(
   apiKey: string,
   recordCall?: RecordNeopleCall,
-  schedule?: ScheduleNeopleRequest
+  schedule?: ScheduleNeopleRequest,
+  maintenance?: NeopleMaintenanceGuard
 ): NeopleClient {
-  return makeClient(createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule }))
+  return makeClient(
+    createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule, maintenance })
+  )
 }
 
 export function createNeopleClientForTest(

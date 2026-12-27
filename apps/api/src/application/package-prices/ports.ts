@@ -3,5 +3,6 @@ import type { FetchAuctionMarketPrices } from '@dfragon/server-core/application/
 export interface PackagePriceDependencies {
   fetchManifest: () => Promise<unknown>
   fetchPrices: FetchAuctionMarketPrices
+  isMaintenance?: () => boolean
   now?: () => number
 }

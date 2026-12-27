@@ -9,6 +9,7 @@ import {
   verifyDevelopmentConnection
 } from '@dfragon/database'
 import { type RecordNeopleCall, createNeopleClient, createNeopleImageClient } from '@dfragon/neople'
+import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
   createNeopleAuctionMarketPrices,
@@ -40,7 +41,10 @@ import {
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
 import { fetchPackageMarketManifest } from '#infrastructure/package-market.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
-import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
+import {
+  DatabaseClearStatsRepository,
+  createMaintenanceStore
+} from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
 import { createDevelopmentNeopleScheduler } from './development-neople.js'
@@ -55,6 +59,13 @@ const CLEAR_STATS_POOL = {
   connectionTimeoutMs: 10_000
 }
 const CLEAR_STATS_STATEMENT_TIMEOUT_MS = 180_000
+
+// 일정과 긴급점검 기록을 함께 읽는다. 다른 쿼리가 풀을 다 써도 캐시 응답을 오래 붙잡지 않는다.
+const MAINTENANCE_POOL = {
+  maxConnections: 2,
+  connectionTimeoutMs: 2000,
+  statementTimeoutMs: 2000
+}
 
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
@@ -167,7 +178,13 @@ export function createApiRuntimeOptions(
 ): ApiHttpAppOptions {
   const schedule = configuration.development ? createDevelopmentNeopleScheduler() : undefined
   const labIconCacheScope = configuration.development ? 'dev' : undefined
-  const neople = createNeopleClient(configuration.apiKey, recordNeopleCall, schedule)
+  const maintenanceClient =
+    configuration.database && createDatabaseClient(configuration.database, MAINTENANCE_POOL)
+  const maintenance = new NeopleMaintenance(
+    maintenanceClient && createMaintenanceStore(maintenanceClient)
+  )
+
+  const neople = createNeopleClient(configuration.apiKey, recordNeopleCall, schedule, maintenance)
   const {
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
@@ -180,6 +197,7 @@ export function createApiRuntimeOptions(
     configuration.discord
   )
 
+  const isMaintenance = () => maintenance.isBlocked()
   const fetchProfessionListing = createAuctionListing(neople)
   const fetchPackagePrices = createNeopleAuctionMarketPrices(neople)
 
@@ -195,6 +213,10 @@ export function createApiRuntimeOptions(
       catalog: new CatalogService(createNeopleCatalog(neople))
     },
     ...database,
+    closeDatabase: async () => {
+      await maintenance.close()
+      await Promise.all([maintenanceClient?.$disconnect(), database.closeDatabase?.()])
+    },
     labIconCacheScope,
     fetchCharacterImage: createNeopleCharacterImage(createNeopleImageClient(schedule)),
     todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
@@ -202,11 +224,13 @@ export function createApiRuntimeOptions(
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
     packagePrices: {
       fetchManifest: () => fetchPackageMarketManifest(configuration.packageMarketUrl),
-      fetchPrices: fetchPackagePrices
+      fetchPrices: fetchPackagePrices,
+      isMaintenance
     },
     professionPrices: {
       showAllRecipesWhenEmpty: configuration.development,
       fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
+      isMaintenance,
       fetchLowestListing: fetchProfessionListing
     },
     findGameItem: createNeopleItemSearch(neople),

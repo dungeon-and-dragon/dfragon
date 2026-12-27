@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import {
   applyMigrations,
   createDatabaseClient,
+  readNeopleMaintenance,
   saveMaintenanceWindow,
   withdrawMaintenanceWindow
 } from '../dist/index.js'
@@ -121,3 +123,34 @@ test('점검 일정 migration 뒤 같은 공지의 정상 수정만 반영하고
   await withdrawMaintenanceWindow(client, '123', failedCheck)
   assert.deepEqual(await windows.findMany(), [])
 })
+
+for (const failed of ['일정', '긴급점검']) {
+  test(`${failed} 조회가 실패해도 나머지 점검 상태 조회가 끝난 뒤 오류를 전달한다`, async () => {
+    const pending = Promise.withResolvers()
+    const error = new Error('DB unavailable')
+    const read = async (name) => {
+      if (name === failed) {
+        throw error
+      }
+
+      await pending.promise
+    }
+
+    const client = {
+      $queryRaw: () => read('일정'),
+      workerEvent: { findFirst: () => read('긴급점검') }
+    }
+
+    let finished = false
+    const reading = readNeopleMaintenance(client, new Date()).finally(() => {
+      finished = true
+    })
+
+    const rejected = assert.rejects(reading, error)
+    await setImmediate()
+    assert.equal(finished, false)
+
+    pending.resolve()
+    await rejected
+  })
+}

@@ -290,3 +290,188 @@ test('runtime은 설정한 manifest에서 해당 버전의 ID만 골라 등록�
     [firstId, secondId].flatMap((id) => [`/df/auction:${id}`, `/df/auction-sold:${id}`]).sort()
   )
 })
+
+test('DNF980으로 시세가 모두 차단되면 503을 반환하고 점검 종료 직후 다시 조회한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  const request = globalThis.fetch
+  const calls: string[] = []
+  const mockFetch: typeof fetch = async (input, init) => {
+    if (input === manifestUrl) {
+      return NativeResponse.json(manifest)
+    }
+
+    if (!(input instanceof Request) || new URL(input.url).hostname !== 'api.neople.co.kr') {
+      return request(input, init)
+    }
+
+    const url = new URL(input.url)
+    calls.push(url.pathname)
+
+    if (calls.length === 1) {
+      return NativeResponse.json({ error: { code: 'DNF980' } })
+    }
+
+    return NativeResponse.json({ rows: [] })
+  }
+
+  t.mock.method(globalThis, 'fetch', mockFetch)
+  const options = await runtimeOptions()
+  assert(options.packagePrices)
+  const api = await startApi(t, options.packagePrices)
+  const search = options.search.searchCharacters
+  const input = { serverId: 'cain', characterName: '합성', limit: 10 }
+
+  await assert.rejects(search(input), { kind: 'unavailable' })
+
+  const blocked = await api.get()
+  assert.equal(blocked.status, 503)
+  assert.equal((await blocked.json()).error.code, 'NEOPLE_UNAVAILABLE')
+  assert.equal(calls.length, 1)
+
+  t.mock.timers.tick(10 * 60 * 1000)
+  const recovered = await api.get()
+  assert.equal(recovered.status, 200)
+  const { prices } = await recovered.json()
+
+  assert.equal(prices[firstId].listing.status, 'no_listing')
+  assert.equal(prices[secondId].sales.status, 'no_sales')
+  assert.equal(calls.length, 5)
+
+  assert.equal((await api.get()).status, 200)
+  assert.equal(calls.length, 5)
+})
+
+test('시세가 전부 실패하면 503을 주고 일부 가격이나 이전 가격이 있으면 200으로 응답한다', async (t) => {
+  let now = start
+  let failed = true
+  const api = await startApi(t, {
+    fetchManifest: async () => manifest,
+    fetchPrices: async (id) => {
+      if (failed || id === secondId) {
+        return { listing: { status: 'temporary_failure' }, sales: { status: 'temporary_failure' } }
+      }
+
+      return { listing: success.listing, sales: { status: 'temporary_failure' } }
+    },
+    now: () => now
+  })
+
+  const unavailable = await api.get()
+  assert.equal(unavailable.status, 503)
+  assert.equal((await unavailable.json()).error.code, 'NEOPLE_UNAVAILABLE')
+
+  failed = false
+  const partial = await api.get()
+  assert.equal(partial.status, 200)
+  const { prices } = await partial.json()
+
+  assert.equal(prices[firstId].listing.status, 'ok')
+  assert.equal(prices[firstId].sales.status, 'unavailable')
+  assert.equal(prices[secondId].listing.status, 'unavailable')
+
+  now += hour
+  failed = true
+  const stale = await api.get()
+  assert.equal(stale.status, 200)
+  const previous = await stale.json()
+
+  assert.deepEqual(previous.prices[firstId].listing, {
+    status: 'stale',
+    unitPrice: 1200,
+    checkedAt
+  })
+
+  assert.equal(previous.prices[secondId].sales.status, 'unavailable')
+
+  failed = false
+  const recovered = await api.get()
+  assert.equal(recovered.status, 200)
+  assert.equal((await recovered.json()).prices[firstId].listing.status, 'ok')
+})
+
+test('등록가를 받고 거래가에서 DNF980을 만나면 등록가를 유지하고 차단 해제 뒤 거래가를 다시 조회한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  let salesCalls = 0
+  const mockFetch: typeof fetch = async (input) => {
+    if (input === manifestUrl) {
+      return NativeResponse.json(manifest)
+    }
+
+    assert(input instanceof Request)
+    const url = new URL(input.url)
+
+    if (url.pathname === '/df/auction') {
+      return NativeResponse.json({ rows: [{ itemId: otherId, unitPrice: 1200, count: 1 }] })
+    }
+
+    assert.equal(url.pathname, '/df/auction-sold')
+    salesCalls++
+
+    if (salesCalls === 1) {
+      return NativeResponse.json({ error: { code: 'DNF980' } })
+    }
+
+    return NativeResponse.json({ rows: [] })
+  }
+
+  t.mock.method(globalThis, 'fetch', mockFetch)
+  const options = await runtimeOptions()
+  assert(options.packagePrices)
+  const service = new PackagePricesService(options.packagePrices)
+  const partial = await service.getPrices(slug, 'old')
+  assert.equal(partial.prices[otherId].listing.status, 'ok')
+  assert.equal(partial.prices[otherId].sales.status, 'unavailable')
+
+  const blocked = await service.getPrices(slug, 'old')
+  const listing = blocked.prices[otherId].listing
+  assert(listing.status === 'ok' || listing.status === 'stale')
+  assert.equal(listing.unitPrice, 1200)
+  assert.equal(salesCalls, 1)
+
+  t.mock.timers.tick(10 * 60 * 1000)
+  const recovered = await service.getPrices(slug, 'old')
+  assert.equal(recovered.prices[otherId].sales.status, 'no_sales')
+  assert.equal(salesCalls, 2)
+})
+
+test('점검 중에는 매물 없음과 거래 없음 기록의 확인 시각을 유지하고 차단 해제 뒤 바로 갱신한다', async (t) => {
+  const maintenanceEnd = start + 10 * 60 * 1000
+  let now = start
+  const failure = { status: 'temporary_failure' } as const
+  const api = await startApi(t, {
+    fetchManifest: async () => manifest,
+    isMaintenance: () => now < maintenanceEnd,
+    fetchPrices: async (id) => {
+      if (now === start) {
+        const listing = id === firstId ? empty.listing : failure
+        const sales = id === secondId ? empty.sales : failure
+
+        return { listing, sales }
+      }
+
+      if (now < maintenanceEnd) {
+        return { listing: failure, sales: failure }
+      }
+
+      return success
+    },
+    now: () => now
+  })
+
+  const partial = await api.get()
+  assert.equal(partial.status, 200)
+  const first = await partial.json()
+  assert.deepEqual(first.prices[firstId].listing, { status: 'no_listing', checkedAt })
+  assert.deepEqual(first.prices[secondId].sales, { status: 'no_sales', checkedAt })
+
+  now += 1000
+  const blocked = await api.get()
+  assert.equal(blocked.status, 200)
+  assert.deepEqual(await blocked.json(), first)
+
+  now = maintenanceEnd
+  const recovered = await api.get()
+  const { prices } = await recovered.json()
+  assert.equal(prices[firstId].listing.status, 'ok')
+  assert.equal(prices[secondId].sales.status, 'ok')
+})
