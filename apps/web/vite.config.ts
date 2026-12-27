@@ -144,7 +144,6 @@ const CHARACTER_LIST_PAGE_CACHE = pageCache(30)
 const AGGREGATE_PAGE_CACHE = pageCache(300)
 
 const PAGE_CACHE_RULES = {
-  '/notices': AGGREGATE_PAGE_CACHE,
   '/find': CHARACTER_LIST_PAGE_CACHE,
   '/stats/**': AGGREGATE_PAGE_CACHE,
   '/clears': AGGREGATE_PAGE_CACHE,

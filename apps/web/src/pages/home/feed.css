@@ -192,3 +192,16 @@
     padding-inline: var(--spacing-2);
   }
 }
+
+.notice-body {
+  display: grid;
+  gap: var(--spacing-4);
+  max-width: var(--content-prose-max-width);
+  overflow-wrap: anywhere;
+  padding: var(--spacing-4);
+}
+
+.notice-body section {
+  display: grid;
+  gap: var(--spacing-3);
+}

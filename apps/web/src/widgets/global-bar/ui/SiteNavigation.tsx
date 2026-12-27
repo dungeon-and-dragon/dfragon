@@ -90,7 +90,7 @@ function groupLinks(group: MenuGroup): MenuItem[] {
 function currentItem(pathname: string): MenuItem | undefined {
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
 
-  if (path === NOTICES.to) {
+  if (path === NOTICES.to || path.startsWith('/notices/')) {
     return NOTICES
   }
 

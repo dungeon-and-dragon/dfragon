@@ -7,3 +7,5 @@ export {
   parseFeedSearch,
   publicFeedNotices
 } from './feed'
+export { NoticePage } from './NoticePage'
+export { siteFeedEntry } from './feed'

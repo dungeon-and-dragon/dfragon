@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { publishedBlogPosts } from '#entities/blog'
+import { publishedBlogPosts, sitePostsQuery } from '#entities/blog'
 import {
+  siteFeedEntry,
   createFeedEntries,
   type FeedCategory,
   HomePage,
@@ -9,9 +10,12 @@ import {
 } from '#pages/home'
 import { pageHead } from '#shared/lib/page-head'
 
-const entries = createFeedEntries(publicFeedNotices, publishedBlogPosts)
-
-export const Route = createFileRoute('/notices')({
+export const Route = createFileRoute('/notices/')({
+  preloadStaleTime: 0,
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: ({ context }) => context.queryClient.fetchQuery(sitePostsQuery)
+  },
   ssr: true,
   // 알 수 없는 분류만으로 서버가 주소를 바꾸지 않도록 화면에서 분류를 해석한다.
   validateSearch: (search: Record<string, unknown>): { category?: unknown } => search,
@@ -20,6 +24,13 @@ export const Route = createFileRoute('/notices')({
 })
 
 function NoticesRoute(): React.JSX.Element {
+  const posts = Route.useLoaderData()
+  const examples = createFeedEntries(publicFeedNotices, publishedBlogPosts).filter((entry) => {
+    const kind = entry.category === 'blog' ? 'blog' : 'notice'
+
+    return !posts.some((post) => post.kind === kind && post.slug === entry.id)
+  })
+  const entries = [...posts.map(siteFeedEntry), ...examples]
   const search = Route.useSearch()
   const { category = 'all' } = parseFeedSearch(search)
   const navigate = Route.useNavigate()

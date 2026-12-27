@@ -1,5 +1,4 @@
 import type { PackageAction, PackageDefinition } from '@dfragon/lib/package-analysis'
-import type { BlogPost } from './index'
 import type { PackageArticle, PackageItemData } from './package-analysis'
 
 const prices = {
@@ -237,7 +236,7 @@ const bonusBoxes = bonuses.map(({ name: reward, quantity }, index) => {
   }
 })
 
-const analysis: PackageArticle = {
+export const forestBandAnalysis: PackageArticle = {
   revision: '2026-12-27.1',
   // 점검 시작 시각이 공지되기 전까지는 구성품 삭제 시각에 과거 분석으로 전환한다.
   saleEndsAt: '2026-12-31T06:00:00+09:00',
@@ -259,56 +258,4 @@ const analysis: PackageArticle = {
     }
   ],
   purchaseItems: [bundle, ...bonusBoxes]
-}
-
-export const forestBandPost: BlogPost = {
-  slug: 'forest-band',
-  published: true,
-  publishedAt: analysis.fetchedAt,
-  title: '숲속의 유랑악단 패키지 주또주 분석',
-  lead: '39,200세라 × 10개, 2026년 12월 31일 점검 전까지',
-  sections: [
-    {
-      id: 'cards',
-      title: '실반 멜로디 카드 90장을 팔면',
-      body: (
-        <>
-          <p>
-            세라샵에서 패키지 10개를 사면 상자 5종을 패키지 코인 160개로 바꿔 카드 80장을 얻습니다.
-            주또주 프리미엄 코인 20개로 카드 10장을 더 교환해 모두 팔면 최저 등록가 기준으로 수수료
-            3%를 뺀 377,911,922골드를 회수합니다.
-          </p>
-          <p>
-            상품권으로 월 20만 원까지 6% 할인받으면 실결제액은 38만 원입니다. 100만 골드를
-            1,000원으로 잡으면 10개 구매에 드는 실질 부담액은 2,088원입니다.
-          </p>
-          <p>
-            통판매와 상자 분리 판매는 프리미엄 코인 20개를 남깁니다. 이 코인도 카드 10장으로 바꿔
-            팔면 최저 등록가 기준으로는 상자 분리 판매가, 최근 거래가 기준으로는 카드 90장 판매가
-            가장 많은 골드를 돌려줍니다. 최근 거래가는 아이템별로 최근 7일 이내 거래 중 최신
-            30건까지의 단가 중앙값입니다.
-          </p>
-        </>
-      )
-    },
-    {
-      id: 'equivalents',
-      title: '9회차 칭호와 10회차 크리쳐',
-      body: (
-        <>
-          <p>
-            최근 거래가는 {prices.finalTitle.name}가 8건 기준 36,000,000골드,{' '}
-            {prices.finalCreature.name}가 30건 기준 33,445,000골드입니다. 두 보상이 모두 필요하면
-            대체 가치는 69,445,000골드입니다. 귀속 보상은 판매 수입에서 뺐습니다.
-          </p>
-          <p>
-            첫 구매 변경권은 부화한 페이퍼 폭스나 페이퍼 래빗에만 쓸 수 있습니다. 8회차 레어 무기
-            클론 아바타는 거래 가능한 상품과 교환, 해체 조건이 달라 두 보상 모두 대체 가치에서
-            뺐습니다.
-          </p>
-        </>
-      )
-    }
-  ],
-  analysis
 }

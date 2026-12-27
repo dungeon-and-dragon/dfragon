@@ -1,3 +1,4 @@
+import { SITE_TOOL_PATHS, type SitePostSummary } from '@dfragon/lib/site-posts'
 import type { LinkProps } from '@tanstack/react-router'
 import { z } from 'zod'
 import type { BlogPost } from '#entities/blog'
@@ -15,20 +16,12 @@ export type FeedCategory = (typeof FEED_CATEGORIES)[number]['id']
 
 const feedCategorySchema = z.enum(FEED_CATEGORIES.map(({ id }) => id))
 
-const PUBLIC_TOOL_PATHS = [
-  '/',
-  '/find',
-  '/soul-prices',
-  '/lab/enchants',
-  '/lab/auction-orbs',
-  '/lab/epic-souls',
-  '/lab/multisearch',
-  '/simulator'
-] as const satisfies readonly NonNullable<LinkProps['to']>[]
+const PUBLIC_TOOL_PATHS = SITE_TOOL_PATHS satisfies readonly NonNullable<LinkProps['to']>[]
 
 type PublicToolPath = (typeof PUBLIC_TOOL_PATHS)[number]
 
 type FeedCopy = Readonly<{
+  detailSlug?: string
   id: string
   title: string
   excerpt: string
@@ -116,4 +109,28 @@ export function createFeedEntries(
 
 export function feedEntryKey(entry: FeedEntry): string {
   return `${entry.category}/${entry.id}`
+}
+
+export function siteFeedEntry(post: SitePostSummary): FeedEntry {
+  const { slug, title, publishedAt, summary, toolPath, baselineDate, category } = post
+  const copy = { id: slug, title, publishedAt, excerpt: summary }
+
+  if (post.kind === 'blog') {
+    return { ...copy, category: 'blog', slug }
+  }
+
+  const detailSlug = post.hasBody ? slug : undefined
+  const notice = { ...copy, detailSlug }
+
+  if (category === 'stats' && baselineDate) {
+    return { ...notice, category, baselineDate }
+  }
+
+  if (category === 'tool' && toolPath) {
+    return { ...notice, category, to: toolPath }
+  }
+
+  const to = toolPath ?? undefined
+
+  return { ...notice, category: 'update', to }
 }
