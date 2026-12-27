@@ -28,7 +28,6 @@ import {
   matchesEntry,
   normalizeSearch,
   OBJECTS_TAB,
-  RECIPE_MATERIALS_TAB,
   SHOP_TAB,
   SOURCE_OPTIONS,
   TAB_LABELS
@@ -36,6 +35,10 @@ import {
 import { ItemLabel } from './ItemLabel'
 
 const NARROW_QUERY = '(width < 768px)'
+const TAB_ORDER = [
+  COSTUMES_TAB,
+  ...Array.from(TAB_LABELS.keys()).filter((tab) => tab !== COSTUMES_TAB)
+]
 
 function subscribeNarrow(onChange: () => void) {
   const query = window.matchMedia(NARROW_QUERY)
@@ -295,7 +298,7 @@ function EntryButton({
 export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   const entries = useMemo(() => buildEntries(catalog), [catalog])
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrowScreen, isServerNarrow)
-  const [tab, setTab] = useState<number>(RECIPE_MATERIALS_TAB)
+  const [tab, setTab] = useState<number>(COSTUMES_TAB)
   const [search, setSearch] = useState('')
   const [group, setGroup] = useState('')
   const [source, setSource] = useState('')
@@ -332,7 +335,7 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
       return
     }
 
-    const button = list.querySelectorAll('[role="tab"]')[tab]
+    const button = list.querySelector('[role="tab"][aria-selected="true"]')
 
     if (!button) {
       return
@@ -504,17 +507,17 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
     <Tabs.Root value={tab} onValueChange={switchTabOnly}>
       <h1 className="sr-only">던전앤라이프</h1>
       <Tabs.List ref={tabList} aria-label="던전앤라이프">
-        {TAB_LABELS.map((label, index) => (
+        {TAB_ORDER.map((value) => (
           <Tabs.Tab
-            key={label}
-            value={index}
+            key={value}
+            value={value}
             render={
-              index === CROPS_TAB ? (
+              value === CROPS_TAB ? (
                 <button ref={cropsTab} className="scroll-mt-(--site-sticky-top)" />
               ) : undefined
             }
           >
-            {label}
+            {TAB_LABELS[value]}
           </Tabs.Tab>
         ))}
       </Tabs.List>
