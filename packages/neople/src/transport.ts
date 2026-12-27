@@ -5,6 +5,7 @@ import ky, {
   type StandardSchemaV1InferOutput,
   isTimeoutError
 } from 'ky'
+import type { NeopleBudget } from './budget.js'
 import type { NeopleRequestLogging } from './request-log.js'
 import type { NeopleOperation } from './call-counter.js'
 import {
@@ -46,6 +47,7 @@ export interface NeopleMaintenanceGuard {
 
 export interface TransportDependencies extends Partial<NeopleRequestLogging> {
   maintenance?: NeopleMaintenanceGuard
+  budget?: NeopleBudget
   fetch?: FetchTransport
   origin: string
   schedule?: ScheduleNeopleRequest
@@ -148,17 +150,29 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
         checkMaintenance()
 
         return await schedule((onFetch) => {
-          const send = scheduledFetch(deps.fetch, onFetch)
+          let lease: Awaited<ReturnType<NeopleBudget['acquire']>> | undefined
           let errorStatus: number | undefined
+
+          const send = scheduledFetch(deps.fetch, () => {
+            lease?.dispatched()
+            onFetch?.()
+          })
 
           return neople
             .get(path, {
               ...options,
               fetch: async (request: Request, init?: RequestInit) => {
-                const refresh = maintenance?.refresh()
+                if (deps.budget) {
+                  lease = await deps.budget.acquire(request.signal, maintenance)
+                  checkMaintenance()
+                  request.signal.throwIfAborted()
+                  await lease.confirm()
+                } else {
+                  const refresh = maintenance?.refresh()
 
-                if (refresh) {
-                  await refresh
+                  if (refresh) {
+                    await refresh
+                  }
                 }
 
                 checkMaintenance()
@@ -170,6 +184,10 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                 // 본문 수신이 끊기면 ky가 parseJson을 호출하지 않는다.
                 const response = await send(request, init)
                 errorStatus = response.ok ? undefined : response.status
+
+                if (errorStatus !== undefined) {
+                  lease?.observe({ status: errorStatus })
+                }
 
                 return response
               },
@@ -184,15 +202,24 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                 return result
               },
               (error) => {
-                const failure = requestFailure(error)
+                const failure =
+                  !sent && deps.budget && isTimeoutError(error)
+                    ? new NeopleRequestFailure('unavailable', { blockedBy: 'queueTimeout' })
+                    : requestFailure(error)
 
                 if (sent) {
+                  // 헤더의 HTTP 상태와 뒤늦게 읽은 본문 코드는 각각 별도 신호다.
+                  if (failure.upstream?.code) {
+                    lease?.observe({ code: failure.upstream.code })
+                  }
+
                   observation?.fail(failure, options.signal?.aborted ?? false, errorStatus)
                 }
 
                 throw failure
               }
             )
+            .finally(() => lease?.release())
         }, options.signal)
       } catch (error) {
         const failure = requestFailure(error)

@@ -45,7 +45,7 @@ export type NeopleUpstreamResponse = {
 
 const REJECTED_KEY_CODES: ReadonlySet<string> = new Set(['API000', 'API003', 'API004', 'API005'])
 
-export function isNeopleKeyRejected({ status, code }: NeopleUpstreamResponse) {
+export function isNeopleKeyRejected({ status, code }: Partial<NeopleUpstreamResponse>) {
   return status === 401 || status === 403 || (code !== undefined && REJECTED_KEY_CODES.has(code))
 }
 
@@ -53,7 +53,7 @@ interface NeopleRequestFailureOptions extends ErrorOptions {
   characterNotFound?: boolean
   upstream?: NeopleUpstreamResponse
   keyUnavailable?: boolean
-  blockedBy?: 'queueFull' | 'queueTimeout' | 'maintenance'
+  blockedBy?: 'queueFull' | 'queueTimeout' | 'maintenance' | 'coordination'
 }
 
 /**

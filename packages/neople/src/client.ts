@@ -1,3 +1,4 @@
+import type { NeopleBudget } from './budget.js'
 import type { RecordNeopleCall } from './call-counter.js'
 import type { NeopleRequestLogging } from './request-log.js'
 import {
@@ -117,13 +118,21 @@ export function createNeopleClient(
   apiKey: string,
   logging?: RecordNeopleCall | NeopleRequestLogging,
   schedule?: ScheduleNeopleRequest,
-  maintenance?: NeopleMaintenanceGuard
+  maintenance?: NeopleMaintenanceGuard,
+  budget?: NeopleBudget
 ): NeopleClient {
   const { recordCall, observe } =
     typeof logging === 'function' ? { recordCall: logging } : (logging ?? {})
 
   return makeClient(
-    createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule, maintenance, observe })
+    createTransport(apiKey, {
+      origin: NEOPLE_ORIGIN,
+      recordCall,
+      schedule,
+      maintenance,
+      observe,
+      budget
+    })
   )
 }
 
