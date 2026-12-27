@@ -1073,25 +1073,85 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
   expectNames([high, low, middle])
   expect(saves).toEqual([])
 
-  const data = {
-    value: '',
-    setData(_type: string, value: string) {
-      this.value = value
-    },
-    getData() {
-      return this.value
-    }
-  }
-  const handle = main().querySelector(`button[aria-label="${middle.characterName} 순서 변경"]`)!
+  const handle = main().querySelector<HTMLButtonElement>(
+    `button[aria-label="${middle.characterName} 순서 변경"]`
+  )!
+  const source = handle.closest('tr')!
   const target = main()
     .querySelector(`button[aria-label="${high.characterName} 순서 변경"]`)!
     .closest('tr')!
-  const drag = Object.assign(new Event('dragstart', { bubbles: true }), { dataTransfer: data })
-  const drop = Object.assign(new Event('drop', { bubbles: true }), { dataTransfer: data })
+
   await act(async () => {
-    handle.dispatchEvent(drag)
-    target.dispatchEvent(drop)
+    handle.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' }))
   })
+  expectNames([middle, high, low])
+
+  await act(async () => {
+    handle.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'End' }))
+  })
+  expectNames([high, low, middle])
+
+  let desktopPointer = true
+  const matchMedia = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query === '(hover: hover) and (pointer: fine)'
+      ? Object.assign(matchMedia(query), { matches: desktopPointer })
+      : matchMedia(query)
+  )
+  const handleWidth = vi.spyOn(handle, 'offsetWidth', 'get').mockReturnValue(32)
+  const rowCell = source.cells[1]!
+
+  async function dragFrom(pickup: Element, pointerType = 'mouse'): Promise<void> {
+    const values = new Map<string, string>()
+    const dataTransfer = {
+      get types() {
+        return [...values.keys()]
+      },
+      setData(type: string, value: string) {
+        values.set(type, value)
+      },
+      getData(type: string) {
+        const value = values.get(type)
+
+        if (value === undefined) {
+          return ''
+        }
+
+        return value
+      }
+    }
+
+    const dragEvent = (type: string) =>
+      Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer })
+
+    await act(async () => {
+      pickup.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }))
+      const dragStarted = source.draggable && source.dispatchEvent(dragEvent('dragstart'))
+
+      if (dragStarted) {
+        if (!target.dispatchEvent(dragEvent('dragover'))) {
+          target.dispatchEvent(dragEvent('drop'))
+        }
+
+        source.dispatchEvent(dragEvent('dragend'))
+      }
+
+      pickup.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType }))
+    })
+  }
+
+  await dragFrom(source.querySelector('a')!)
+  await dragFrom(source.querySelector(`button[aria-label="${middle.characterName} 위로"]`)!)
+  await dragFrom(rowCell, 'touch')
+  desktopPointer = false
+  await dragFrom(rowCell)
+  desktopPointer = true
+  handleWidth.mockReturnValue(0)
+  await dragFrom(rowCell)
+  expectNames([high, low, middle])
+
+  handleWidth.mockReturnValue(32)
+  await dragFrom(rowCell)
   expect(localStorage.getItem(tableKey)).toBeNull()
   const expectedOrder = [middle, high, low]
   expectNames(expectedOrder)
