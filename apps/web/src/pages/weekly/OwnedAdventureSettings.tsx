@@ -1,5 +1,11 @@
 import { Button, ConfirmPopover, Popover, Switch, TableScroll, useDataTable } from '@dfragon/ui'
-import { type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  type DragEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type SyntheticEvent
+} from 'react'
 import type { OwnedAdventure } from '#entities/account'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import {
@@ -20,6 +26,7 @@ import { useUnsavedOrderGuard } from './useUnsavedOrderGuard'
 
 const ADVENTURE_ORDER_DATA = 'application/x-dfragon-adventure-order'
 const CHARACTER_ORDER_DATA = 'application/x-dfragon-character-order'
+const DESKTOP_POINTER_QUERY = '(hover: hover) and (pointer: fine)'
 
 function adventureKey(adventure: OwnedAdventure): string {
   return adventure.adventureId
@@ -379,6 +386,42 @@ function FlagRow({
   onMove: (source: string, target: string) => void
   children: ReactNode
 }): React.JSX.Element {
+  function prepareDrag(event: PointerEvent<HTMLTableRowElement>): void {
+    const row = event.currentTarget
+    const handle = row.querySelector<HTMLButtonElement>('[data-character-order-handle]')
+    const { target } = event
+    const control = target instanceof Element ? target.closest('a, button') : null
+    const canDrag =
+      !disabled &&
+      event.pointerType === 'mouse' &&
+      event.button === 0 &&
+      window.matchMedia(DESKTOP_POINTER_QUERY).matches &&
+      handle !== null &&
+      handle.offsetWidth > 0 &&
+      (control === null || control === handle)
+
+    row.draggable = canDrag
+  }
+
+  function resetDrag(event: SyntheticEvent<HTMLTableRowElement>): void {
+    event.currentTarget.draggable = false
+  }
+
+  function startDrag(event: DragEvent<HTMLTableRowElement>): void {
+    if (event.target !== event.currentTarget) {
+      return
+    }
+
+    if (disabled || !event.currentTarget.draggable) {
+      event.preventDefault()
+
+      return
+    }
+
+    event.dataTransfer.setData(CHARACTER_ORDER_DATA, id)
+    event.dataTransfer.effectAllowed = 'move'
+  }
+
   function allowDrop(event: DragEvent<HTMLTableRowElement>): void {
     if (!disabled && event.dataTransfer.types.includes(CHARACTER_ORDER_DATA)) {
       event.preventDefault()
@@ -387,14 +430,27 @@ function FlagRow({
   }
 
   function drop(event: DragEvent<HTMLTableRowElement>): void {
-    if (!disabled) {
+    if (!disabled && event.dataTransfer.types.includes(CHARACTER_ORDER_DATA)) {
       event.preventDefault()
       onMove(event.dataTransfer.getData(CHARACTER_ORDER_DATA), id)
     }
   }
 
   return (
-    <tr onDragOver={allowDrop} onDrop={drop}>
+    <tr
+      className={
+        disabled
+          ? undefined
+          : '@min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:cursor-grab'
+      }
+      onPointerDownCapture={prepareDrag}
+      onPointerUp={resetDrag}
+      onPointerCancel={resetDrag}
+      onDragStart={startDrag}
+      onDragOver={allowDrop}
+      onDrop={drop}
+      onDragEnd={resetDrag}
+    >
       {children}
     </tr>
   )
@@ -413,11 +469,6 @@ function CharacterOrderCell({
 }): React.JSX.Element {
   const key = characterKey(row)
 
-  function drag(event: DragEvent<HTMLButtonElement>): void {
-    event.dataTransfer.setData(CHARACTER_ORDER_DATA, key)
-    event.dataTransfer.effectAllowed = 'move'
-  }
-
   function move(target: string): void {
     onMove(key, target)
   }
@@ -431,9 +482,8 @@ function CharacterOrderCell({
       <div className="inline-flex items-center">
         <button
           type="button"
-          draggable={!disabled}
+          data-character-order-handle
           disabled={disabled}
-          onDragStart={drag}
           onKeyDown={keyDown}
           aria-label={`${row.characterName} 순서 변경`}
           className={`focus-ring-inset btn btn-ghost btn-sm w-8 cursor-grab px-0 ${ROSTER_WIDE_ONLY}`}
