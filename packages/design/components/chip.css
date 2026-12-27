@@ -139,6 +139,16 @@
   border-radius: 0;
 }
 
+.chip-segmented-underline > .chip-group > .chip:first-child {
+  border-start-start-radius: calc(var(--radius-control) - 1px);
+  border-end-start-radius: calc(var(--radius-control) - 1px);
+}
+
+.chip-segmented-underline > .chip-group > .chip:last-child {
+  border-start-end-radius: calc(var(--radius-control) - 1px);
+  border-end-end-radius: calc(var(--radius-control) - 1px);
+}
+
 .chip-segmented-underline .chip:hover:not(:disabled) {
   background-color: var(--color-surface);
 }
