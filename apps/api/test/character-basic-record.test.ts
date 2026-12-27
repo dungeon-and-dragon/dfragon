@@ -183,6 +183,7 @@ async function listen(
     | 'adventureGuild'
     | 'adventureSettings'
     | 'details'
+    | 'epicSoulRecovery'
     | 'timelineRequests'
     | 'recordCharacterBasic'
     | 'recordCharacterSkillStyle'
@@ -833,7 +834,7 @@ test('누락한 아이템 상세를 다시 받으면 같은 관측 시각에 증
 
 const warningKinds = ['amplification', 'missingEnchant', 'buffCreature', 'awakeningCooldown']
 
-test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장한 뒤 주간 표에 반영한다', {
+test('내 모험단 갱신은 장비 조회를 공유하고 세팅 경고와 최신 장비를 저장한다', {
   timeout: 10_000
 }, async (t) => {
   const basic = { ...basicFields, jobName: '아처', jobGrowName: '眞 뮤즈' }
@@ -852,9 +853,20 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
   const awakening = { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' } as const
   const missingEnchant = { kind: 'missingEnchant', slotName: '상의' } as const
   const active = [{ name: awakening.skillName, skillId: 'sound' }]
+  const jacket = {
+    itemId: 'd51d0071c181d4fe99b04e19f2fd6a82',
+    slotId: 'JACKET',
+    slotName: '상의',
+    itemName: '칠흑의 정화 상의',
+    itemRarity: '에픽',
+    tune: [{ level: 2 }]
+  }
+  const receivedEquipment = new Map<string, CharacterPayload>()
+  const storedEquipment = new Map<string, { equipment: CharacterPayload; fetchedAt: Date }>()
   const saved = new Map<string, CharacterSetupWarningsInput>()
   const savingFixed = deferred()
   const releaseSave = deferred()
+  const releaseEquipmentSave = deferred()
   const timeline = memoryTimelineRequests()
   const requested: string[] = []
   const failures: string[] = []
@@ -894,9 +906,11 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
         const evolution = fixed ? [{ skillId: 'sound', type: 2 }] : []
         const payloads = payloadsWith({ ...basic, ...identity }, { style: { active, evolution } })
         if (!fixed) {
-          payloads.equipment.equipment = [
-            { itemId: 'test-jacket', slotId: 'JACKET', slotName: '상의' }
-          ]
+          payloads.equipment.equipment = [jacket]
+        }
+
+        if (section === 'equipment') {
+          receivedEquipment.set(`${identity.serverId}/${identity.characterId}`, payloads.equipment)
         }
 
         return payloads[section]
@@ -924,6 +938,20 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
       }
       saved.set(input.characterId, input)
     },
+    epicSoulRecovery: {
+      read: async ({ serverId, characterId }) =>
+        storedEquipment.get(`${serverId}/${characterId}`) ?? null,
+      save: async ({ serverId, characterId }, equipment, fetchedAt) => {
+        if (characterId === 'partial') {
+          await releaseEquipmentSave.promise
+        }
+        storedEquipment.set(`${serverId}/${characterId}`, { equipment, fetchedAt })
+      },
+      fetch: async () => {
+        requested.push('에소찾기 장비 요청')
+        assert.fail('에소찾기 장비 요청')
+      }
+    },
     writeAccessLog: (line) => {
       const { code } = JSON.parse(line)
       if (code !== undefined) {
@@ -933,6 +961,7 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
   })
   t.after(() => {
     releaseSave.resolve()
+    releaseEquipmentSave.resolve()
 
     return app.close()
   })
@@ -975,6 +1004,11 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
   assert.deepEqual((await readWeekly())[1].setupWarnings, [awakening])
 
   releaseSave.resolve()
+  await waitUntil(() => t.signal.aborted || (saved.has('fixed') && saved.has('partial')))
+  t.signal.throwIfAborted()
+  assert.equal(await readPending(), true)
+
+  releaseEquipmentSave.resolve()
   for (let pending = await readPending(); pending; pending = await readPending()) {
     t.signal.throwIfAborted()
     await new Promise((resolve) => setTimeout(resolve, 5))
@@ -1006,6 +1040,124 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
     [[awakening], [], [missingEnchant, awakening]]
   )
   assert.deepEqual(otherWrites, [])
+  assert.deepEqual([...storedEquipment.keys()].sort(), ['cain/partial', 'siroco/fixed'])
+  for (const [serverId, characterId] of [
+    ['siroco', 'fixed'],
+    ['cain', 'partial']
+  ] as const) {
+    const key = `${serverId}/${characterId}`
+    assert.deepEqual(storedEquipment.get(key), {
+      equipment: receivedEquipment.get(key),
+      fetchedAt: saved.get(characterId)?.observedAt
+    })
+  }
+  const recovery = new URL('/characters/cain/partial/epic-soul-recovery', origin)
+  const recovered = await fetch(recovery)
+  assert.equal(recovered.status, 200)
+  assert.deepEqual(await recovered.json(), {
+    total: 21,
+    slots: [
+      {
+        slotId: jacket.slotId,
+        itemId: jacket.itemId,
+        itemName: jacket.itemName,
+        itemRarity: jacket.itemRarity,
+        tune: 2,
+        souls: 21
+      }
+    ]
+  })
+})
+
+test('내 모험단 갱신에서 장비와 세팅 경고는 각자의 저장 실패에 영향을 받지 않는다', {
+  timeout: 10_000
+}, async (t) => {
+  const incoming = new Map<string, unknown>([
+    ['invalid-equipment', {}],
+    ['failed-equipment-save', []],
+    ['failed-warning-save', null]
+  ])
+  const fetchedAt = new Date('2026-11-06T00:00:00Z')
+  const characters = [...incoming.keys()].map((characterId) => ({
+    ...basicFields,
+    characterId,
+    fetchedAt,
+    dealerSkillLearned: null,
+    equipmentSet: null,
+    oathSet: null,
+    score: null
+  }))
+  const previous = { equipment: { equipment: [{ itemId: 'old' }] }, fetchedAt }
+  const storedEquipment = new Map<string, { equipment: CharacterPayload; fetchedAt: Date }>(
+    [...incoming.keys()].map((id) => [id, previous])
+  )
+  const equipmentSaves: string[] = []
+  const savedWarnings = new Map<string, CharacterSetupWarningsInput>()
+  const failures: string[] = []
+  const { app, origin } = await listen({
+    ...ownedAdventureOptions(
+      { ...emptyAdventureGuildRepository, readAdventureCharacters: async () => characters },
+      memoryTimelineRequests().repository
+    ),
+    details: {
+      fetchDetails: async () => assert.fail('전체 상세 요청'),
+      fetchSection: async (identity, section) => {
+        assert.equal(section, 'equipment')
+        const equipment = incoming.get(identity.characterId)
+
+        return { ...basicFields, ...identity, equipment }
+      },
+      catalog: new CatalogService(async () => assert.fail('아이템 상세 요청'))
+    },
+    epicSoulRecovery: {
+      read: async ({ characterId }) => storedEquipment.get(characterId) ?? null,
+      fetch: async () => assert.fail('에소찾기 장비 요청'),
+      save: async ({ characterId }, equipment, fetchedAt) => {
+        equipmentSaves.push(characterId)
+        if (characterId === 'failed-equipment-save') {
+          throw new Error('synthetic equipment save failure')
+        }
+        storedEquipment.set(characterId, { equipment, fetchedAt })
+      }
+    },
+    recordCharacterSetupWarnings: async (input) => {
+      if (input.characterId === 'failed-warning-save') {
+        throw new Error('synthetic warning save failure')
+      }
+      savedWarnings.set(input.characterId, input)
+    },
+    writeAccessLog: (line) => {
+      const { code } = JSON.parse(line)
+      if (code !== undefined) {
+        failures.push(code)
+      }
+    }
+  })
+  t.after(() => app.close())
+  const refresh = new URL(`${ownedAdventurePath}/refresh`, origin)
+  assert.equal((await ownedFetch(refresh, { method: 'POST' })).status, 200)
+  for (;;) {
+    t.signal.throwIfAborted()
+    const response = await ownedFetch(refresh)
+    assert.equal(response.status, 200)
+    if (!(await response.json()).pending) {
+      break
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+
+  assert.deepEqual(equipmentSaves.toSorted(), ['failed-equipment-save', 'failed-warning-save'])
+  assert.deepEqual(storedEquipment.get('invalid-equipment'), previous)
+  assert.deepEqual(storedEquipment.get('failed-equipment-save'), previous)
+  assert.equal(storedEquipment.get('failed-warning-save')?.equipment.equipment, null)
+  assert.deepEqual(savedWarnings.get('failed-equipment-save')?.checkedKinds, warningKinds)
+  assert.deepEqual(savedWarnings.get('failed-equipment-save')?.warnings, [])
+  assert.equal(savedWarnings.has('failed-warning-save'), false)
+  assert.deepEqual(failures.toSorted(), [
+    'CHARACTER_EPIC_SOUL_EQUIPMENT_RECORD_FAILED',
+    'CHARACTER_EPIC_SOUL_EQUIPMENT_RECORD_FAILED',
+    'CHARACTER_SETUP_WARNINGS_RECORD_FAILED'
+  ])
 })
 
 async function refreshWarnings(
