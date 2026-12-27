@@ -34,20 +34,23 @@ export function rosterRows(group: AdventureGroup): AdventureRosterRow[] {
   if (!roster || requiresVerification(group)) {
     return []
   }
-  const done = new Map(
-    weekly?.characters.map((character) => [characterKey(character), character.weeklyClears])
+  const weeklyByCharacter = new Map(
+    weekly?.characters.map((character) => [characterKey(character), character])
   )
   const adventureColor = ADVENTURE_COLORS[adventure.color]
 
   return roster.characters.map((character) => {
-    const weeklyClears = done.get(characterKey(character)) ?? null
+    const weeklyCharacter = weeklyByCharacter.get(characterKey(character))
+    const weeklyClears = weeklyCharacter?.weeklyClears ?? null
+    const setupWarnings = weeklyCharacter?.setupWarnings ?? []
 
     return {
       ...character,
       adventureId: adventure.adventureId,
       adventureName: adventure.adventureName,
       adventureColor,
-      weeklyClears
+      weeklyClears,
+      setupWarnings
     }
   })
 }

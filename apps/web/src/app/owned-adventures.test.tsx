@@ -5,7 +5,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { OwnedAdventure } from '#entities/account'
-import { CHARACTER_SERVER_NAMES } from '#entities/character'
+import { CHARACTER_SERVER_NAMES, displayJobName } from '#entities/character'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import {
   storyAdventureActivity,
@@ -1484,6 +1484,51 @@ async function resetRoster(): Promise<void> {
   await act(async () => buttons[0]!.click())
   expect(rosterResetButtons()).toHaveLength(0)
 }
+
+it('내 모험단은 주간 응답을 받은 뒤 세팅 경고가 있는 캐릭터에만 경고 내용을 표시한다', async () => {
+  const weekly = Promise.withResolvers<Response>()
+  const missing = { ...firstCharacter, characterId: 'missing', characterName: '주간정보없음' }
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        characters: [...roster, missing]
+      })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => weekly.promise)
+  )
+
+  await open('/adventures')
+  await shown(missing.characterName)
+  expect(main().querySelector('[aria-label="세팅 경고"]')).toBeNull()
+
+  weekly.resolve(
+    HttpResponse.json({
+      ...storyAdventureWeekly,
+      adventureName: initialAdventure.adventureName,
+      characters: [
+        { ...excludedCharacter, setupWarnings: [] },
+        {
+          ...firstCharacter,
+          setupWarnings: [{ kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }]
+        }
+      ]
+    })
+  )
+
+  await vi.waitFor(() => {
+    const warnings = main().querySelectorAll('[aria-label="세팅 경고"]')
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]?.closest('td')?.textContent).toContain(firstCharacter.characterName)
+    expect(warnings[0]?.previousElementSibling?.textContent).toBe(
+      displayJobName(firstCharacter, firstCharacter.role)
+    )
+    expect(warnings[0]?.getAttribute('aria-description')).toContain(
+      '1각 쿨타임 감소 VP 미선택 (사운드 오브 뮤즈)'
+    )
+  })
+})
 
 it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표시한다', async () => {
   await openWeeklyRoster()
