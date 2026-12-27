@@ -1,8 +1,17 @@
 import { isRecord } from '@dfragon/lib/utils/shape-check'
-import { publicAdventureCharacter, settledAdventureCharacter } from './adventure-guild.js'
+import {
+  type AdventureCharacterVisibility,
+  activeSettledAdventureCharacter,
+  publicAdventureCharacter,
+  settledAdventureCharacter
+} from './adventure-guild.js'
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
-import { type RankedStoredCharacter, readAdventureSetCharacters } from './ranking-stats.js'
+import {
+  type RankedStoredCharacter,
+  readAdventureSetCharacters,
+  readManagedAdventureSetCharacters
+} from './ranking-stats.js'
 
 interface CharacterKey {
   readonly serverId: string
@@ -36,8 +45,8 @@ function characterOrderRanks(value: unknown): Map<string, number> | null {
   return ranks
 }
 
-function applyCharacterOrder(
-  characters: RankedStoredCharacter[],
+function applyCharacterOrder<Row extends CharacterKey>(
+  characters: Row[],
   ranks: Map<string, number> | null
 ) {
   if (ranks === null) {
@@ -58,6 +67,7 @@ export interface AdventureSettingsPatch {
 
 export interface AdventureCharacterSettingsPatch {
   readonly targets: 'all' | readonly CharacterKey[]
+  readonly visibility?: AdventureCharacterVisibility
   readonly visible?: boolean
 }
 
@@ -179,6 +189,11 @@ export async function applyNewAdventureCharacterDefaults(
     JOIN adventure_settings settings
       ON settings.account_id = owner.account_id AND settings.adventure_id = owner.adventure_id
     WHERE owner.adventure_id = ${adventureId}
+      AND NOT EXISTS (
+        SELECT 1 FROM adventure_removed_characters removed
+        WHERE removed.adventure_id = owner.adventure_id
+          AND removed.server_id = ${identity.serverId} AND removed.character_id = ${identity.characterId}
+      )
     FOR KEY SHARE OF settings
   `
   if (settings?.defaultVisible === false) {
@@ -231,7 +246,7 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
         Prisma.sql`
         FROM characters c JOIN adventures a ON a.id = c.adventure_id
         WHERE c.server_id = ${serverId} AND c.character_id = ${characterId}
-          AND ${settledAdventureCharacter}
+          AND ${activeSettledAdventureCharacter}
       `
       )
     },
@@ -247,7 +262,7 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
           )
           AND EXISTS (
             SELECT 1 FROM characters c
-            WHERE c.adventure_id = a.id AND ${settledAdventureCharacter}
+            WHERE c.adventure_id = a.id AND ${activeSettledAdventureCharacter}
           )
       `
       )
@@ -416,8 +431,8 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
     async updateCharacters(
       accountId: bigint,
       adventureId: bigint,
-      { targets, visible }: AdventureCharacterSettingsPatch
-    ): Promise<WriteResult> {
+      { targets, visibility, visible }: AdventureCharacterSettingsPatch
+    ): Promise<WriteResult | 'removalChanged'> {
       return client.$transaction(
         async (transaction) => {
           const scope = await lockOwnerScope(transaction, accountId, adventureId)
@@ -429,7 +444,7 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
             return 'needsVerification'
           }
 
-          if (visible === undefined) {
+          if (visibility === undefined && visible === undefined) {
             return 'saved'
           }
           const filter = targets === 'all' ? undefined : [...targets]
@@ -441,15 +456,28 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
             return 'invalidSelection'
           }
 
-          if (visible) {
-            await transaction.adventureHiddenCharacter.deleteMany({
-              where: { adventureId, OR: characters }
-            })
-          } else {
-            await transaction.adventureHiddenCharacter.createMany({
-              data: characters.map((character) => ({ adventureId, ...character })),
-              skipDuplicates: true
-            })
+          const state = visibility ?? (visible ? 'public' : 'hidden')
+          const where = { adventureId, OR: characters }
+
+          if (state !== 'hidden') {
+            await transaction.adventureHiddenCharacter.deleteMany({ where })
+          }
+
+          const data = characters.map((character) => ({ adventureId, ...character }))
+          const removed =
+            state === 'removed'
+              ? await transaction.adventureRemovedCharacter.createMany({
+                  data,
+                  skipDuplicates: true
+                })
+              : await transaction.adventureRemovedCharacter.deleteMany({ where })
+
+          if (state === 'hidden') {
+            await transaction.adventureHiddenCharacter.createMany({ data, skipDuplicates: true })
+          }
+
+          if (removed.count > 0) {
+            return 'removalChanged'
           }
 
           return 'saved'
@@ -481,27 +509,17 @@ export async function readOwnedAdventureCharacters(
   accountId: bigint,
   adventureId: bigint
 ) {
-  const [characters, hiddenRows, settings] = await Promise.all([
-    readAdventureSetCharacters(client, adventureId),
-    client.adventureHiddenCharacter.findMany({
-      where: { adventureId },
-      select: { serverId: true, characterId: true }
-    }),
+  const [characters, settings] = await Promise.all([
+    readManagedAdventureSetCharacters(client, adventureId),
     client.adventureSettings.findUnique({
       where: { accountId_adventureId: { accountId, adventureId } },
       select: { characterOrder: true }
     })
   ])
-  const hidden = new Set(hiddenRows.map(characterKey))
+
   const ranks = characterOrderRanks(settings?.characterOrder)
-  const customOrder = ranks !== null
   const ordered = applyCharacterOrder(characters, ranks)
-  const rows = ordered.map((character) => {
-    const key = characterKey(character)
-    const visible = !hidden.has(key)
+  const customOrder = ranks !== null
 
-    return { ...character, visible, weekly: true }
-  })
-
-  return { characters: rows, customOrder }
+  return { characters: ordered, customOrder }
 }

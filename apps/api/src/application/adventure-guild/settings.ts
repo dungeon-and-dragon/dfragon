@@ -17,7 +17,10 @@ type ManagedScope = Pick<
 }
 
 export class AdventureSettingsService {
-  constructor(private readonly repository: AdventureSettingsRepository) {}
+  constructor(
+    private readonly repository: AdventureSettingsRepository,
+    private readonly onRemovalChanged: () => void
+  ) {}
 
   listOwned(accountId: bigint) {
     return this.repository.listOwned(accountId)
@@ -88,7 +91,15 @@ export class AdventureSettingsService {
     adventureId: bigint,
     patch: AdventureCharacterSettingsPatch
   ) {
-    this.assertSaved(await this.repository.updateCharacters(accountId, adventureId, patch))
+    const result = await this.repository.updateCharacters(accountId, adventureId, patch)
+
+    if (result === 'removalChanged') {
+      this.onRemovalChanged()
+
+      return
+    }
+
+    this.assertSaved(result)
   }
 
   async reorder(accountId: bigint, adventureIds: readonly bigint[]) {

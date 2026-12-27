@@ -1,5 +1,6 @@
 import type {
   AdventureCharacterSettingsPatch,
+  AdventureCharacterVisibility,
   AdventureSettingsPatch,
   OwnedAdventure,
   PublicAdventureLink,
@@ -61,6 +62,7 @@ export interface AdventureGuildRepository {
 }
 
 export interface ManagedAdventureCharacter extends RankedStoredCharacter {
+  readonly visibility: AdventureCharacterVisibility
   readonly visible: boolean
   readonly weekly: boolean
 }
@@ -109,7 +111,7 @@ export interface AdventureSettingsRepository {
     accountId: bigint,
     adventureId: bigint,
     patch: AdventureCharacterSettingsPatch
-  ): Promise<WriteResult>
+  ): Promise<WriteResult | 'removalChanged'>
   reorder(accountId: bigint, adventureIds: readonly bigint[]): Promise<WriteResult>
   reorderCharacters(
     accountId: bigint,

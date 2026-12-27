@@ -1,6 +1,10 @@
 import { WEAPON_VARIANT_PREFIXES } from '@dfragon/lib'
 import {
   type StoredCharacter,
+  type AdventureCharacterVisibility,
+  activeAdventureCharacter,
+  activeSettledAdventureCharacter,
+  adventureCharacterVisibility,
   adventureIdCondition,
   publicAdventureCharacter,
   settledAdventureCharacter,
@@ -80,7 +84,7 @@ export async function readAdventureSetCharacters(
   { publicOnly = false }: { publicOnly?: boolean } = {}
 ): Promise<RankedStoredCharacter[]> {
   const scope = adventureIdCondition(adventure)
-  const eligibility = publicOnly ? publicAdventureCharacter : settledAdventureCharacter
+  const eligibility = publicOnly ? publicAdventureCharacter : activeSettledAdventureCharacter
   const rows = await readStoredCharacters<RankedRow>(
     client,
     Prisma.sql`${scope} AND ${eligibility}`,
@@ -88,6 +92,24 @@ export async function readAdventureSetCharacters(
   )
 
   return rows.map(toRankedCharacter)
+}
+
+export async function readManagedAdventureSetCharacters(
+  client: DatabaseTransaction,
+  adventureId: bigint
+) {
+  const rows = await readStoredCharacters<RankedRow & { visibility: AdventureCharacterVisibility }>(
+    client,
+    Prisma.sql`a.id = ${adventureId} AND ${settledAdventureCharacter}`,
+    Prisma.sql`${setColumns}, ${adventureCharacterVisibility} AS visibility`
+  )
+
+  return rows.map(({ visibility, ...row }) => {
+    const character = toRankedCharacter(row)
+    const visible = visibility === 'public'
+
+    return { ...character, visibility, visible, weekly: true }
+  })
 }
 
 export type StoredWeeklyCharacter = RankedStoredCharacter & { setupWarnings: unknown }
@@ -101,7 +123,7 @@ export async function readAdventureWeeklyCharacters(
     WHERE w.server_id = c.server_id AND w.character_id = c.character_id
   ) AS "setupWarnings"`
   const scope = adventureIdCondition(adventure)
-  const adventureFilter = Prisma.sql`${scope} AND ${settledAdventureCharacter}`
+  const adventureFilter = Prisma.sql`${scope} AND ${activeSettledAdventureCharacter}`
   const rows = await readStoredCharacterRows<RankedRow & { setupWarnings: unknown }>(
     client,
     Prisma.sql`WHERE ${adventureFilter} ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
@@ -301,6 +323,7 @@ async function fameRankingSource(
   const gatheredItem = await pickGatheredItem(client, items)
   const sortBy = sortSource(filter)
   const conditions = [
+    activeAdventureCharacter,
     ...sortBy.conditions,
     ...(jobId !== undefined ? [Prisma.sql`c.job_id = ${jobId}`] : []),
     ...(jobGrowId !== undefined ? [Prisma.sql`c.job_grow_id = ${jobGrowId}`] : []),
@@ -313,8 +336,7 @@ async function fameRankingSource(
   ]
 
   const gatheredJoin = gatheredItem !== undefined ? gatheredWearersSql(gatheredItem) : Prisma.empty
-  const where =
-    conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty
+  const where = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
   const joins = Prisma.sql`${sortBy.join} ${gatheredJoin}`
 
   return { sortValue: sortBy.value, joins, where }

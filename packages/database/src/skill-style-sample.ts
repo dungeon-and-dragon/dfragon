@@ -1,5 +1,5 @@
 import { SKILL_STYLE_SAMPLE_MIN_FAME, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
-import { storedDealerSkillLearnedSql } from './adventure-guild.js'
+import { activeAdventureCharacter, storedDealerSkillLearnedSql } from './adventure-guild.js'
 import { awakenedSql } from './awakened.js'
 import { Prisma } from './generated/prisma/client.js'
 import { type MaleCrusaderRole, maleCrusaderRoleSql } from './male-crusader.js'
@@ -36,7 +36,7 @@ export function skillStyleSampleSql(
         rank() OVER (ORDER BY c.fame DESC) AS "fame_rank"
       FROM "characters" c
       WHERE c.job_id = ${jobId} AND c.job_grow_id = ${jobGrowId}
-        AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME} AND ${awakenedSql}
+        AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME} AND ${awakenedSql} AND ${activeAdventureCharacter}
         ${roleCondition}
     ) AS "ranked"
     WHERE "fame_rank" <= ${topCount}

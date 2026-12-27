@@ -121,6 +121,11 @@ export class ClearStatsService {
     return this.overviewOf(await this.currentSnapshot(), weekStart)
   }
 
+  invalidate(): void {
+    this.served = undefined
+    this.refreshing = undefined
+  }
+
   // 실패는 던지지 않고 진단 code로 남긴다.
   async refresh(): Promise<void> {
     try {

@@ -91,10 +91,10 @@ export class OwnedAdventureController {
       this.readOwned(c, async ({ adventureName, readCharacters }) => {
         const { characters: stored, customOrder } = await readCharacters()
         const characters = stored.map(
-          ({ equipmentSet, oathSet, visible, weekly, ...character }) => {
+          ({ equipmentSet, oathSet, visibility, visible, weekly, ...character }) => {
             const row = toCharacterRow(character)
 
-            return { ...row, equipmentSet, oathSet, visible, weekly }
+            return { ...row, equipmentSet, oathSet, visibility, visible, weekly }
           }
         )
 
