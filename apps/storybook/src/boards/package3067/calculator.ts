@@ -46,8 +46,14 @@ export const latest: Prices = {
   card: 3_900_000
 }
 
-export type Calculator = {
+export type ChargeTier = {
+  id: number
   discount: number
+  limit: number
+}
+
+export type Calculator = {
+  tiers: ChargeTier[]
   rate: number
   fee: number
   route: Route
@@ -57,7 +63,7 @@ export type Calculator = {
 }
 
 export const defaults: Calculator = {
-  discount: 7,
+  tiers: [{ id: 1, discount: 7, limit: 150_000 }],
   rate: 720,
   fee: 5,
   route: 'exchange',
@@ -163,32 +169,71 @@ function requiredAmount(value: number | null) {
   return value
 }
 
-function roundCosts(rounds: readonly PurchaseAnalysis[], edits: Record<number, number>) {
+const BASIS_POINTS = 10_000
+
+function allocateCharge(amount: number, tiers: ChargeTier[]) {
+  let remainder = amount
+  let discounted = 0
+  const allocations = new Map<number, { applied: number; paid: number }>()
+
+  for (const { id, limit, discount } of tiers) {
+    const applied = discount > 0 ? Math.min(remainder, limit) : 0
+    const discountBps = Math.round(discount * 100)
+    const paid = Math.round((applied * (BASIS_POINTS - discountBps)) / BASIS_POINTS)
+    allocations.set(id, { applied, paid })
+    remainder -= applied
+    discounted += paid
+  }
+
+  const payment = discounted + remainder
+  const saved = amount - payment
+  const effectiveDiscount = Math.round((saved * BASIS_POINTS) / amount) / 100
+
+  return { allocations, remainder, payment, saved, effectiveDiscount }
+}
+
+function roundCosts(
+  rounds: readonly PurchaseAnalysis[],
+  edits: Record<number, number>,
+  payments: number[]
+) {
   let cumulative = 0
 
   return rounds.map(({ purchase, listing }, index) => {
-    const prior = rounds[index - 1]?.listing.discounted.paymentWon ?? 0
-    const payment = listing.discounted.paymentWon - prior
-    const calculated = payment - requiredAmount(listing.discounted.additionalBurdenWon)
+    const paidTotal = payments[index]
+    const payment = paidTotal - (payments[index - 1] ?? 0)
+    const calculated = definition.priceSera - requiredAmount(listing.listPrice.additionalBurdenWon)
     const benefit = edits[purchase] ?? calculated
     const cost = payment - benefit
     const edited = edits[purchase] !== undefined
     cumulative += cost
 
-    return { purchase, payment, benefit, cost, cumulative, edited }
+    return { purchase, payment, paidTotal, benefit, cost, cumulative, edited }
   })
 }
 
-function latestCost(purchases: readonly PurchaseAnalysis[], edits: Record<number, number>) {
+function latestCost(
+  purchases: readonly PurchaseAnalysis[],
+  edits: Record<number, number>,
+  payments: number[]
+) {
   const last = purchases[purchases.length - 1]
 
-  if (last.listing.discounted.burdenWon === null) {
+  if (last.listing.listPrice.burdenWon === null) {
     return null
   }
 
-  const rounds = roundCosts(purchases, edits)
+  const rounds = roundCosts(purchases, edits, payments)
 
   return rounds[rounds.length - 1].cumulative
+}
+
+function saleRecoveryBps(netGold: number, wonPerMillion: number, payment: number) {
+  if (payment === 0) {
+    return null
+  }
+
+  return Math.round((netGold * wonPerMillion) / (payment * 100))
 }
 
 function marketSnapshot(
@@ -222,24 +267,32 @@ export function calculate(input: Calculator, partial: boolean) {
 
   const market = marketSnapshot(input.prices, input.rewards, false)
   const updated = marketSnapshot(latest, input.rewards, partial)
-  const discountBps = Math.round(input.discount * 100)
   const auctionFeeBps = Math.round(input.fee * 100)
-  const options = { discountBps, auctionFeeBps, wonPerMillionGold: input.rate, scenarios }
+  const options = { discountBps: 0, auctionFeeBps, wonPerMillionGold: input.rate, scenarios }
   const result = analyzePackage(definition, market, options)
   const live = analyzePackage(definition, updated, options)
+
+  const tiers = input.tiers.toSorted((a, b) => b.discount - a.discount)
+  const charges = result.scenarios[0].rounds.map(({ totalSera }) =>
+    allocateCharge(totalSera, tiers)
+  )
+
+  const payments = charges.map((charge) => charge.payment)
+  const charge = charges[charges.length - 1]
+  const { payment } = charge
 
   const routes = routeOptions.map(({ value, label }, index) => {
     const purchases = result.scenarios[index].rounds
     const last = purchases[purchases.length - 1]
     const edits = input.benefits[value] ?? {}
-    const rounds = roundCosts(purchases, edits)
+    const rounds = roundCosts(purchases, edits, payments)
     const cost = rounds[rounds.length - 1].cumulative
     const netGold = requiredAmount(last.listing.netGold)
-    const current = latestCost(live.scenarios[index].rounds, edits)
-    const baseCost = requiredAmount(last.listing.discounted.burdenWon)
-    const payment = last.listing.discounted.paymentWon
+    const current = latestCost(live.scenarios[index].rounds, edits, payments)
+    const baseCost = requiredAmount(last.listing.listPrice.burdenWon)
+    const rate = saleRecoveryBps(netGold, input.rate, payment)
     const replacement = requiredAmount(last.replacementNeededGold)
-    const equivalentWon = requiredAmount(last.listing.discounted.savingsNeededWon) + baseCost
+    const equivalentWon = requiredAmount(last.listing.listPrice.savingsNeededWon) + baseCost
     const savings = equivalentWon - cost
 
     return {
@@ -254,7 +307,7 @@ export function calculate(input: Calculator, partial: boolean) {
       savings,
       equivalentWon,
       listPrice: last.totalSera,
-      rate: last.listing.discounted.recoveryBps
+      rate
     }
   })
 
@@ -264,5 +317,5 @@ export function calculate(input: Calculator, partial: boolean) {
     throw new Error('판매 경로 누락')
   }
 
-  return { routes, active }
+  return { routes, active, charge }
 }

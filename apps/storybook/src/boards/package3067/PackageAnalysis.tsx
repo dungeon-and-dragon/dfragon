@@ -14,6 +14,7 @@ import { type ChangeEvent, type ReactNode, useRef, useState } from 'react'
 import {
   calculate,
   type Calculator,
+  type ChargeTier,
   defaults,
   latest,
   lowest,
@@ -135,6 +136,7 @@ function Amount({
   value,
   onChange,
   caption = false,
+  prefix = '',
   min = 0,
   max = 999_999_999,
   percent = false,
@@ -145,6 +147,7 @@ function Amount({
   value: number
   onChange: (amount: number) => void
   caption?: boolean
+  prefix?: string
   min?: number
   max?: number
   percent?: boolean
@@ -178,11 +181,16 @@ function Amount({
   return (
     <div className="package-amount" data-edited={edited || undefined}>
       <TextField size="sm" invalid={invalid}>
-        {caption && <TextFieldLabel>{label}</TextFieldLabel>}
+        {caption && (
+          <TextFieldLabel>
+            {prefix && <span className="sr-only">{prefix}</span>}
+            {label}
+          </TextFieldLabel>
+        )}
         <TextFieldInput
           type="number"
           inputMode={percent ? 'decimal' : 'numeric'}
-          aria-label={label}
+          aria-label={prefix + label}
           min={min}
           max={max}
           step={percent ? 0.01 : 1}
@@ -198,7 +206,7 @@ function Amount({
 
 function useCalculator(state: MarketState) {
   const [input, setInput] = useState(defaults)
-  const { active, routes } = calculate(input, state === 'partial')
+  const { active, routes, charge } = calculate(input, state === 'partial')
   const beforeEdit = useRef(input)
 
   function start() {
@@ -240,6 +248,7 @@ function useCalculator(state: MarketState) {
     input,
     active,
     routes,
+    charge,
     update,
     reset,
     applyPrices,
@@ -265,10 +274,101 @@ function Totals({ values }: { values: [string, string][] }) {
   )
 }
 
-function PurchaseSummary({ editing, input, active, update, reset, changeRoute }: Controls) {
-  function discount(value: number) {
-    update({ discount: value })
+function ChargeInputs({ editing, input, update, charge }: Controls) {
+  function add() {
+    const id = (input.tiers.at(-1)?.id ?? 0) + 1
+    const tiers = [...input.tiers, { id, discount: 0, limit: charge.remainder }]
+    update({ tiers })
   }
+
+  function row(tier: ChargeTier, index: number) {
+    const label = index + 1 + '구간'
+    const allocation = charge.allocations.get(tier.id)
+
+    function change(patch: Partial<Pick<ChargeTier, 'discount' | 'limit'>>) {
+      const tiers = input.tiers.map((entry) =>
+        entry.id === tier.id ? { ...entry, ...patch } : entry
+      )
+
+      update({ tiers })
+    }
+
+    function discount(value: number) {
+      change({ discount: value })
+    }
+
+    function limit(value: number) {
+      change({ limit: value })
+    }
+
+    function remove() {
+      const tiers = input.tiers.filter((entry) => entry.id !== tier.id)
+      update({ tiers })
+    }
+
+    return (
+      <div className="package-tier" key={tier.id}>
+        <strong>{label}</strong>
+        <Amount
+          editing={editing}
+          prefix={label + ' '}
+          label="할인율 (%)"
+          caption
+          value={tier.discount}
+          percent
+          max={100}
+          onChange={discount}
+        />
+        <Amount
+          editing={editing}
+          prefix={label + ' '}
+          label="충전 한도 (원)"
+          caption
+          value={tier.limit}
+          onChange={limit}
+        />
+        <span>
+          <span>적용 금액</span>
+          {won(allocation?.applied ?? 0)}
+        </span>
+        <span>
+          <span>결제액</span>
+          {won(allocation?.paid ?? 0)}
+        </span>
+        <Button variant="ghost" size="sm" aria-label={label + ' 삭제'} onClick={remove}>
+          삭제
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="package-charges">
+      <div className="package-toolbar">
+        <strong>캐시 충전</strong>
+        <Button size="sm" onClick={add}>
+          구간 추가
+        </Button>
+      </div>
+      {input.tiers.map(row)}
+      <div className="package-toolbar package-remainder">
+        <span>정가 충전 (0%)</span>
+        <strong>{won(charge.remainder)}</strong>
+      </div>
+      <div className="package-toolbar">
+        <span>
+          실효 평균 할인율 <strong>{charge.effectiveDiscount}%</strong>
+        </span>
+        <span>
+          총 할인액 <strong>{won(charge.saved)}</strong>
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function PurchaseSummary(controls: Controls) {
+  const { editing, input, active, update, reset, changeRoute } = controls
 
   function rate(value: number) {
     update({ rate: value })
@@ -288,6 +388,7 @@ function PurchaseSummary({ editing, input, active, update, reset, changeRoute }:
           ['실질 부담액', won(active.cost)]
         ]}
       />
+      <ChargeInputs {...controls} />
       <div className="package-toolbar">
         <strong>계산 기준</strong>
         {active.rounds.some((round) => round.edited) && (
@@ -298,15 +399,6 @@ function PurchaseSummary({ editing, input, active, update, reset, changeRoute }:
         </Button>
       </div>
       <div className="package-settings">
-        <Amount
-          editing={editing}
-          label="캐시 충전 할인율 (%)"
-          caption
-          value={input.discount}
-          percent
-          max={100}
-          onChange={discount}
-        />
         <Amount
           editing={editing}
           label="100만 골드당 기준 원화 (원)"
@@ -404,7 +496,7 @@ function Routes({ routes }: Controls) {
   return (
     <AnalysisTable
       section="routes"
-      headers={['판매 경로', '순회수 골드', '회수율', '판매 후 부담액']}
+      headers={['판매 경로', '순회수 골드', '판매 기준 회수율', '부담액 (직접 입력 반영)']}
       rows={rows}
     />
   )
@@ -419,7 +511,7 @@ function Rounds({ editing, input, active, editBenefits }: Controls) {
   }
 
   const rows = active.rounds.map<AnalysisRow>(
-    ({ purchase, payment, benefit, cost, cumulative, edited }) => {
+    ({ purchase, payment, paidTotal, benefit, cost, cumulative, edited }) => {
       const label = purchase + '회'
 
       function edit(value: number) {
@@ -428,7 +520,10 @@ function Rounds({ editing, input, active, editBenefits }: Controls) {
 
       return [
         <PackageItem key={label} item={purchaseItems[purchase - 1]} label={label} />,
-        won(payment),
+        <span key="payment" className="package-paid">
+          {won(payment)}
+          <span className="text-xs text-fg-muted">누적 {won(paidTotal)}</span>
+        </span>,
         <Amount
           editing={editing}
           key="benefit"
