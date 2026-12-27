@@ -57,7 +57,14 @@ psql -X -d dfragon_neople_budget -v starts_per_second=100 -v max_in_flight=32 -f
 psql -X -d dfragon_neople_budget -f packages/database/test/neople-budget.test.sql
 ```
 
-키 인증 거절을 복구할 때는 세 서비스의 송신을 멈추고 키와 권한을 확인한 뒤 같은 유효한 키로 설정을 맞춥니다.
+로컬 테스트 DB에서 두 서비스 계정의 비밀번호를 `synthetic`으로 설정하고 다음 명령으로 동시 획득을 검증합니다.
+
+```sh
+NEOPLE_BUDGET_TEST_PORT=5432 pnpm --filter @dfragon/database test
+```
+
+키 인증 거절을 복구할 때는 세 서비스의 송신을 멈추고 보류한 중단 신호를 모두 반영합니다.
+키와 권한을 확인한 뒤 같은 유효한 키로 설정을 맞춥니다.
 남은 요청이 종료되거나 lease가 만료되면 운영자 계정으로 실행하고 세 서비스를 재개합니다.
 제한 응답으로 시작한 60초 대기는 그대로 유지됩니다.
 
