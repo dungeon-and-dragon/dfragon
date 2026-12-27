@@ -34,7 +34,7 @@ function dispatchNeople(dispatch: NeopleDispatch): WorkerNeople {
 // 타임라인 동기화는 priorityNeople로 부르고, 기다리는 수집과 배치 job의 호출보다 먼저 나간다(ADR 0091).
 // p-throttle은 부를 때 나갈 시각을 정해 두어 늦게 온 호출을 앞으로 보낼 수 없어, 나갈 때 순서를 정하는 p-queue를 쓴다.
 export function pacePrioritizedNeopleRequests(
-  createClient: (schedule: ScheduleNeopleRequest) => WorkerNeople,
+  createClient: (schedule: ScheduleNeopleRequest, ensureKeyAvailable: () => void) => WorkerNeople,
   { concurrency, requestsPerSecond }: { concurrency: number; requestsPerSecond: number },
   maintenance?: { isBlocked(): boolean; waitUntilAvailable(): Promise<void> }
 ) {
@@ -42,7 +42,7 @@ export function pacePrioritizedNeopleRequests(
   const interval = Math.ceil(1000 / requestsPerSecond)
   // 큐에서 꺼낸 뒤 일정 조회가 늦어져도 실제 전송을 시작하기 전에는 다음 요청을 꺼내지 않는다.
   let onFetch: (() => void) | undefined
-  const client = createClient((request) => request(onFetch))
+  const client = createClient((request) => request(onFetch), ensureKeyAvailable)
   const failures = new Map<string, number>()
   let restingUntil = 0
   let rejected = false
@@ -72,7 +72,8 @@ export function pacePrioritizedNeopleRequests(
     try {
       return await request(client)
     } catch (error) {
-      if (!(error instanceof NeopleRequestFailure)) {
+      // 전송 전에 점검이나 키 차단으로 중단된 요청은 Neople 호출 실패에 넣지 않는다.
+      if (onFetch === sent || !(error instanceof NeopleRequestFailure)) {
         throw error
       }
 
