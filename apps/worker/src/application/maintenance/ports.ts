@@ -10,3 +10,13 @@ export interface MaintenanceNotices {
 export interface NewsPages {
   read(source: NewsLink['source'], page: number): Promise<{ links: NewsLink[]; lastPage: number }>
 }
+
+export type SendNotification = (
+  content: string
+) => Promise<
+  | { status: 'sent'; messageId: string }
+  | { status: 'rate_limited'; retryMs: number }
+  | { status: 'retry' }
+  | { status: 'failed' | 'ambiguous' }
+  | { status: 'unauthorized' }
+>

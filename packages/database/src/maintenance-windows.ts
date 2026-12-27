@@ -55,6 +55,7 @@ export async function saveMaintenanceWindow(
   } = window
 
   await client.$executeRaw`
+    WITH saved AS (
     INSERT INTO dnf_maintenance_windows AS current_window
       (notice_id, notice_url, title, kind, scope, starts_at, ends_at, parse_status,
        source_hash, published_at, checked_at, updated_at)
@@ -68,7 +69,21 @@ export async function saveMaintenanceWindow(
       updated_at = CASE WHEN current_window.source_hash = EXCLUDED.source_hash
                         THEN current_window.updated_at ELSE EXCLUDED.checked_at END
     WHERE current_window.checked_at <= EXCLUDED.checked_at
-      AND (EXCLUDED.parse_status = 'parsed' OR current_window.parse_status = 'unparsed')`
+      AND (EXCLUDED.parse_status = 'parsed' OR current_window.parse_status = 'unparsed')
+    RETURNING new.*, old.parse_status AS previous_status,
+      (old.kind, old.scope, old.starts_at, old.ends_at) IS DISTINCT FROM
+      (new.kind, new.scope, new.starts_at, new.ends_at) AS changed
+    )
+    INSERT INTO dnf_notifications (kind, target_key, content)
+    SELECT 'maintenance', notice_id || ':' || source_hash,
+      CASE WHEN previous_status = 'parsed' THEN '[점검 변경] ' ELSE '[새 점검] ' END ||
+      left(title, 300) || chr(10) ||
+      CASE WHEN scope = 'all' THEN '전체 서버' ELSE '일부 서버, 채널' END || ' ' ||
+      to_char(starts_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' ~ ' ||
+      to_char(ends_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') || ' KST' || chr(10) || notice_url
+    FROM saved
+    WHERE parse_status = 'parsed' AND changed AND (previous_status = 'parsed' OR ends_at > checked_at)
+    ON CONFLICT (kind, target_key) DO NOTHING`
 }
 
 const EMERGENCY_CODE = 'NEOPLE_DNF980'

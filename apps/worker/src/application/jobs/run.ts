@@ -32,16 +32,17 @@ export function readErrorChain(error: unknown): ErrorChainEntry[] {
 
 async function runDefinition(
   definition: JobDefinition,
-  args: unknown,
+  target: JobRunTarget,
   onProgress: (progress: JobRunProgress) => void
 ) {
-  const parsed = definition.argsSchema.safeParse(args)
+  const parsed = definition.argsSchema.safeParse(target.args)
   if (!parsed.success) {
     // zod issue는 입력값을 담을 수 있어 오류 code만 남긴다.
     throw new InvalidJobArguments()
   }
 
   return definition.run(parsed.data, {
+    trigger: target.trigger,
     reportProgress: (done, total) => onProgress({ done, total: total ?? null })
   })
 }
@@ -77,7 +78,7 @@ export class JobRunService {
 
     let outcome: JobRunOutcome
     try {
-      const summary = await runDefinition(definition, target.args, (next) => {
+      const summary = await runDefinition(definition, target, (next) => {
         progress = next
       })
       outcome = { status: 'succeeded', progress, summary: summary ?? null }
