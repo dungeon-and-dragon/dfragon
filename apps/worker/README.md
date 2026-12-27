@@ -32,6 +32,9 @@ Worker의 Neople 요청 속도 제한과 동기화 요청 우선순위는 `src/i
 | --- | --- | --- |
 | `CHARACTER_IMPORT_FILES` | 필수 | 캐릭터 목록 파일의 절대 경로. 여러 개면 쉼표로 잇습니다 |
 | `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | 운영 Neople key 직접 입력 또는 key 파일의 절대 경로 |
+| `NEOPLE_BUDGET_DB_HOST`, `NEOPLE_BUDGET_DB_PORT` | 필수 | 제품 DB와 분리한 Neople 조정 DB 주소와 포트 |
+| `NEOPLE_BUDGET_DB_PASSWORD_FILE` 또는 `NEOPLE_BUDGET_DB_PASSWORD` | 필수 | `neople_budget_worker` 계정 비밀번호 파일의 절대 경로 또는 직접 입력 |
+| `NEOPLE_BUDGET_SIGNAL_DIR` | 필수 | 중단 신호를 저장할 worker 전용 쓰기 가능한 영구 디렉터리의 절대 경로 |
 | `CHARACTER_COLLECTOR_REQUESTS_PER_SECOND` | 선택 | worker 전체의 초당 Neople 요청 수. 최대 50이며 없으면 5입니다 |
 | `CHARACTER_COLLECTOR_CONCURRENCY` | 선택 | worker 전체의 동시 Neople 요청 수(1~1024). 없으면 1입니다 |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 또는 `DB_PASSWORD_FILE` | 필수 | [API의 DB 입력](../api/README.md#db와-migration)과 같습니다 |
