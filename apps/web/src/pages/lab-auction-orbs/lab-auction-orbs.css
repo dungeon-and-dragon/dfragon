@@ -167,8 +167,13 @@
   }
 
   .auction-orbs-table {
-    overflow-y: auto;
+    overflow: auto;
     scrollbar-gutter: stable;
+  }
+
+  .auction-orbs-table table {
+    min-width: 720px;
+    table-layout: auto;
   }
 
   .auction-orbs-table thead {
