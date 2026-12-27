@@ -16,7 +16,7 @@ import type {
   PatchSkillQuery,
   PatchSkillVisibilityChange
 } from '#ops-api/ops-client'
-import type { LabItemGroup } from '#ops-api/ops-schemas'
+import type { LabItemGroup, SearchFilterChoices } from '#ops-api/ops-schemas'
 
 export const REFRESH_INTERVAL_MS = 1_000
 
@@ -30,6 +30,7 @@ const LAB_ITEM_DETAILS_KEY = ['lab-item-details'] as const
 const LAB_CANDIDATES_KEY = ['lab-candidates'] as const
 const LAB_CANDIDATE_EXCLUSIONS_KEY = [...LAB_CANDIDATES_KEY, 'exclusions'] as const
 const PROFESSION_RECIPES_KEY = ['profession-recipes'] as const
+const SEARCH_FILTERS_KEY = ['search-filters'] as const
 const PATCH_SKILLS_KEY = ['patch-skills'] as const
 const SKILL_WINDOW_KEY = ['skill-window'] as const
 
@@ -359,5 +360,37 @@ export function useSetProfessionRecipeVisibility() {
   return useMutation({
     mutationFn: client.setProfessionRecipeVisibility,
     onSettled: () => queryClient.invalidateQueries({ queryKey: PROFESSION_RECIPES_KEY })
+  })
+}
+
+export function useSearchFilters() {
+  const client = useOpsClient()
+
+  return useQuery({ queryKey: SEARCH_FILTERS_KEY, queryFn: client.readSearchFilters })
+}
+
+export function useSetSearchFilterVisibility() {
+  const client = useOpsClient()
+  const cache = useQueryClient()
+
+  return useMutation({
+    mutationFn: client.setSearchFilterVisibility,
+    onSuccess: async ({ kind, id, option, shown }) => {
+      await cache.cancelQueries({ queryKey: SEARCH_FILTERS_KEY })
+      cache.setQueryData<SearchFilterChoices>(SEARCH_FILTERS_KEY, (current) => {
+        if (current === undefined) {
+          return undefined
+        }
+
+        const choices = current.choices.map((choice) => {
+          const matches = choice.kind === kind && choice.id === id && choice.option === option
+          const updated = matches ? { ...choice, shown } : choice
+
+          return updated
+        })
+
+        return { choices }
+      })
+    }
   })
 }

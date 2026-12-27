@@ -7,6 +7,7 @@ import type {
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
   PatchSkillGrow,
+  SearchFilterKey,
   SetAdoption,
   SetAdoptionQuery,
   SkillLevelCap
@@ -124,6 +125,10 @@ export class RankingStatsService {
     return this.repository.readSetAdoption(query)
   }
 
+  shownSearchFilters(): Promise<SearchFilterKey[]> {
+    return this.repository.readShownSearchFilters()
+  }
+
   itemStats(query: AdoptionStatsQuery): Promise<ItemAdoption> {
     if ('snapshotDate' in query) {
       return this.repository.readItemAdoptionDateSnapshot(query)
@@ -147,6 +152,7 @@ export const emptyRankingStatsRepository: RankingStatsRepository = {
   readJobSkillAdoptionSnapshot: async () => null,
   readSkillAdoptionDateSnapshot: async () => null,
   readSetAdoption: async () => emptySetAdoption,
+  readShownSearchFilters: async () => [],
   readItemAdoption: async () => emptyItemAdoption,
   readSetAdoptionDateSnapshot: async () => emptySetAdoption,
   readItemAdoptionDateSnapshot: async () => emptyItemAdoption,

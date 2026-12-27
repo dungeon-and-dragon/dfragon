@@ -10,7 +10,8 @@ import {
   DatabaseLabItemRepository,
   DatabasePatchSkillRepository,
   DatabaseProfessionRecipeRepository,
-  DatabaseQueueRepository
+  DatabaseQueueRepository,
+  DatabaseSearchFilterRepository
 } from '#infrastructure/database/index.js'
 import { createOpsHttpApp } from './ops-app.js'
 
@@ -30,6 +31,7 @@ export function createOpsRuntime(database: DatabaseConfiguration) {
     labCandidates: new DatabaseLabCandidateRepository(client),
     professionRecipes: new DatabaseProfessionRecipeRepository(client),
     patchSkills: new DatabasePatchSkillRepository(client),
+    searchFilters: new DatabaseSearchFilterRepository(client),
     close: () => client.$disconnect()
   })
 }

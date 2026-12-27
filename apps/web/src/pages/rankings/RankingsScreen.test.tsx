@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { useIsFetching } from '@tanstack/react-query'
 import { type HttpHandler, HttpResponse, http } from 'msw'
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ItemStats } from '#entities/ranking'
@@ -8,6 +9,10 @@ import type { OathCatalog } from '#entities/catalog'
 import type { FameRanking, FameRankingFilter, RankedCharacter, SetStats } from '#entities/ranking'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { FAME_RANKING_URL, fameRankingFailure } from '#entities/ranking/api/fame-ranking.handlers'
+import {
+  FILTER_VISIBILITY_URL,
+  filterVisibilityHandlers
+} from '#entities/ranking/api/filter-visibility.handlers'
 import { ITEM_STATS_URL, itemStatsHandlers } from '#entities/ranking/api/item-stats.handlers'
 import { SET_STATS_URL, setStatsHandlers } from '#entities/ranking/api/set-stats.handlers'
 import {
@@ -118,6 +123,7 @@ function queries(): Record<string, string>[] {
 }
 
 type StatsResponses = Readonly<{
+  filterVisibility?: HttpHandler
   setStats?: HttpHandler
   oathCatalog?: HttpHandler
   itemStats?: HttpHandler
@@ -133,17 +139,20 @@ async function render(
     setStats = setStatsHandlers.loading,
     oathCatalog = oathCatalogHandlers.notUploaded,
     itemStats = itemStatsHandlers.loading,
+    filterVisibility = filterVisibilityHandlers.choices([]),
     skillStats = skillStatsHandlers.loading,
     skillWindow = skillWindowHandlers([])
-  }: StatsResponses = {}
+  }: StatsResponses = {},
+  queryTracker?: ReactNode
 ): Promise<void> {
   respondRanking(ranking)
-  server.use(setStats, oathCatalog, itemStats, skillStats, ...skillWindow)
+  server.use(setStats, oathCatalog, itemStats, filterVisibility, skillStats, ...skillWindow)
   await act(async () =>
     root.render(
       <TestQueryClient>
         <TestRouter>
           <RankingsScreen filter={filter} onFilterChange={onFilterChange} />
+          {queryTracker}
         </TestRouter>
       </TestQueryClient>
     )
@@ -649,6 +658,7 @@ it('다른 쪽을 받지 못하면 오류와 함께 이전만 누를 수 있게 
 const GOLDEN = '7f788a703a87d783079b41d0fe6448c9'
 const FAIRY = '4ee7bd5912cda6e2a24c1f36d5202b46'
 const DRAGON = 16204
+const DIMENSION = 'b9403caf99c157682d1d468d899e9aaa'
 
 // 합성 세트 통계와 서약 카탈로그다. 세트 id, 이름, 선택지 이름은 게임 데이터 그대로다.
 const setStats: SetStats = {
@@ -657,7 +667,7 @@ const setStats: SetStats = {
   equipmentSets: [
     { setId: FAIRY, name: '소울 페어리 세트', count: 1 },
     { setId: GOLDEN, name: '영원히 이어지는 황금향 세트', count: 2 },
-    { setId: 'b9403caf99c157682d1d468d899e9aaa', name: '차원 속의 이야기 세트', count: 1 },
+    { setId: DIMENSION, name: '차원 속의 이야기 세트', count: 1 },
     { setId: '13f6edd6dc195fdb8bc76b8349078ef6', name: '오디세이 고급 세트', count: 1 },
     { setId: null, name: null, count: 1 }
   ],
@@ -699,7 +709,15 @@ function setStatsOf(body: SetStats): HttpHandler {
 }
 
 function setResponses(): StatsResponses {
-  return { setStats: setStatsOf(setStats), oathCatalog: oathCatalogHandlers.catalog(oathCatalog) }
+  return {
+    filterVisibility: filterVisibilityHandlers.choices([
+      { kind: 'equipmentSet', id: GOLDEN, option: null },
+      { kind: 'equipmentSet', id: FAIRY, option: null },
+      { kind: 'oathSet', id: String(DRAGON), option: null }
+    ]),
+    setStats: setStatsOf(setStats),
+    oathCatalog: oathCatalogHandlers.catalog(oathCatalog)
+  }
 }
 
 function setSelect(label: string): HTMLButtonElement {
@@ -707,7 +725,10 @@ function setSelect(label: string): HTMLButtonElement {
 }
 
 async function pickOption(label: string, optionText: string): Promise<void> {
-  await act(async () => setSelect(label).click())
+  const select = setSelect(label)
+  if (select.getAttribute('aria-expanded') !== 'true') {
+    await act(async () => select.click())
+  }
   const option = await vi.waitFor(() => {
     const listbox = document.querySelector(`[role="listbox"][aria-label="${label}"]`)!
     const found = [...listbox.querySelectorAll<HTMLElement>('[role="option"]')].find(
@@ -728,28 +749,65 @@ function optionTexts(label: string): string[] {
   )
 }
 
-it('세트 셀렉트는 전체 직업 세트 통계에서 오디세이 고급, 차원 속의 이야기 세트를 빼고 많이 낀 순으로 세트를 두고, 선택지는 카탈로그 순서로 줄여 쓴다', async () => {
+it('승인한 세트는 착용 수 순서로 두고 서약 선택지는 처음 카탈로그 위치와 순서를 유지한다', async () => {
   await render(
     async () => rankingOf(1),
     { jobId: RANKING_JOBS[0].jobId, oathSetId: DRAGON },
     () => {},
-    setResponses()
+    {
+      ...setResponses(),
+      filterVisibility: filterVisibilityHandlers.choices([
+        { kind: 'equipmentSet', id: DIMENSION, option: null },
+        { kind: 'equipmentSet', id: GOLDEN, option: null },
+        { kind: 'oathSet', id: String(DRAGON), option: null },
+        { kind: 'oathOption', id: String(DRAGON), option: '용투 : 싸워야만 하는 운명' },
+        { kind: 'oathOption', id: String(DRAGON), option: '용투 : 용제 강림' }
+      ])
+    }
   )
 
   await act(async () => setSelect('장비 세트').click())
   await vi.waitFor(() =>
-    expect(optionTexts('장비 세트')).toEqual(['장비 세트 전체', '황금향', '페어리'])
+    expect(optionTexts('장비 세트')).toEqual(['장비 세트 전체', '황금향', '차원 속의 이야기 세트'])
   )
   expect(setStatsQueries).toEqual([{ sample: 'all' }])
   await act(async () => setSelect('서약 선택지').click())
   await vi.waitFor(() =>
-    expect(optionTexts('서약 선택지')).toEqual([
-      '선택지 전체',
-      '용투장 : 왼쪽',
-      '용투장 : 가운데',
-      '용투장 : 오른쪽'
-    ])
+    expect(optionTexts('서약 선택지')).toEqual(['선택지 전체', '용투장 : 왼쪽', '용투장 : 오른쪽'])
   )
+})
+
+it('숨긴 장비 세트와 서약 세트, 선택지는 주소의 값으로 표시하고 검색하지만 후보에서는 제외한다', async () => {
+  const filter = { equipmentSetId: GOLDEN, oathSetId: DRAGON, oathSetOption: '용투 : 용제 강림' }
+  await render(
+    async () => rankingOf(1),
+    filter,
+    () => {},
+    {
+      ...setResponses(),
+      filterVisibility: filterVisibilityHandlers.choices([
+        { kind: 'equipmentSet', id: FAIRY, option: null },
+        { kind: 'oathOption', id: String(DRAGON), option: '용투 : 용제 강림' },
+        { kind: 'oathOption', id: String(DRAGON), option: '용투 : 싸워야만 하는 운명' }
+      ])
+    }
+  )
+
+  await vi.waitFor(() => expect(setSelect('서약 선택지').textContent).toBe('용투장 : 왼쪽'))
+  expect(setSelect('장비 세트').textContent).toBe('황금향')
+  expect(setSelect('서약 세트').textContent).toBe('용투장')
+  expect(queries()).toEqual([{ ...filter, oathSetId: String(DRAGON) }])
+
+  for (const [label, options] of [
+    ['장비 세트', ['장비 세트 전체', '페어리']],
+    ['서약 선택지', ['선택지 전체']],
+    ['서약 세트', ['서약 세트 전체']]
+  ] as const) {
+    await act(async () => setSelect(label).click())
+    await vi.waitFor(() => expect(optionTexts(label)).toEqual(options))
+    await pickOption(label, options[0])
+    expect(setSelect(label).dataset.filterActive).toBe('false')
+  }
 })
 
 it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바꾸면 고른 선택지를 지운다', async () => {
@@ -913,6 +971,15 @@ function itemStatsOf(weapons: readonly [string, number][]): ItemStats {
 
 function itemResponses(stats: ItemStats): StatsResponses {
   return {
+    filterVisibility: filterVisibilityHandlers.choices(
+      stats.slots.flatMap(({ slotId, items }) =>
+        items.map(({ itemId }) => ({
+          kind: slotId === 'WEAPON' ? 'weapon' : 'uniqueItem',
+          id: itemId,
+          option: null
+        }))
+      )
+    ),
     itemStats: http.get(ITEM_STATS_URL, ({ request }) => {
       itemStatsQueries.push(Object.fromEntries(new URL(request.url).searchParams))
 
@@ -1015,6 +1082,122 @@ it('처음부터 고른 무기와 유일 장비를 각각 해제하면 강조가
   await pickOption('유일 장비', '광휘를 머금은 눈동자')
   expect(setSelect('유일 장비').dataset.filterActive).toBe('false')
 })
+
+it('숨긴 무기와 유일 장비는 주소의 값대로 검색하고 각각의 셀렉트에서 해제할 수 있다', async () => {
+  const jobId = RANKING_JOBS[0].jobId
+  const onFilterChange = vi.fn()
+  await render(
+    async () => rankingOf(1),
+    { jobId, itemIds: ['weapon-a', 'ring-1'] },
+    onFilterChange,
+    {
+      ...itemResponses(
+        itemStatsOf([
+          ['weapon-a', 3],
+          ['weapon-b', 2]
+        ])
+      ),
+      filterVisibility: filterVisibilityHandlers.choices([
+        { kind: 'weapon', id: 'weapon-b', option: null },
+        { kind: 'uniqueItem', id: 'support-1', option: null }
+      ])
+    }
+  )
+
+  await vi.waitFor(() => expect(setSelect('유일 장비').textContent).toBe('광휘를 머금은 눈동자'))
+  expect(setSelect('무기').textContent).toBe('무기 weapon-a')
+  expect(queries()).toEqual([{ jobId, itemIds: 'weapon-a,ring-1' }])
+  expect(onFilterChange).not.toHaveBeenCalled()
+
+  await act(async () => setSelect('무기').click())
+  expect(optionTexts('무기')).toEqual(['무기 전체', '무기 weapon-b'])
+  await pickOption('무기', '무기 전체')
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ jobId, itemIds: ['ring-1'] })
+
+  await act(async () => setSelect('유일 장비').click())
+  expect(optionTexts('유일 장비')).toEqual(['유일 장비 전체', '만병을 잉태한 역병의 심장'])
+  await pickOption('유일 장비', '유일 장비 전체')
+  expect(setSelect('유일 장비').dataset.filterActive).toBe('false')
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ jobId, itemIds: [] })
+})
+
+function FilterVisibilityRequestState() {
+  const fetching = useIsFetching({ queryKey: ['ranking-filter-visibility'] })
+
+  return <div hidden data-filter-visibility-fetching={fetching} />
+}
+
+it.each([
+  ['빈 응답', () => HttpResponse.json({ choices: [] })],
+  ['오류 응답', () => new HttpResponse(null, { status: 500 })],
+  [
+    '잘못된 응답',
+    () =>
+      HttpResponse.json({
+        choices: [
+          { kind: 'equipmentSet', id: GOLDEN, option: null },
+          { kind: 'weapon', id: 'weapon-a', option: null },
+          { kind: 'uniqueItem', id: 'ring-1', option: null },
+          { kind: 'oathSet', id: String(DRAGON), option: null },
+          { kind: 'oathOption', id: String(DRAGON), option: '용투 : 용제 강림' },
+          { kind: 'equipmentSet', id: FAIRY, option: '지원하지 않는 값' }
+        ]
+      })
+  ]
+])(
+  '승인 목록을 기다리는 중이거나 %s을 받으면 통계에 있는 후보도 보이지 않는다',
+  async (_, respond) => {
+    const approval = Promise.withResolvers<Response>()
+    await render(
+      async () => rankingOf(1),
+      {
+        equipmentSetId: GOLDEN,
+        oathSetId: DRAGON,
+        oathSetOption: '용투 : 용제 강림',
+        itemIds: ['ring-1']
+      },
+      () => {},
+      {
+        ...setResponses(),
+        ...itemResponses(itemStatsOf([['weapon-a', 3]])),
+        filterVisibility: http.get(FILTER_VISIBILITY_URL, () => approval.promise)
+      },
+      <FilterVisibilityRequestState />
+    )
+
+    const dropdowns = [
+      ['장비 세트', ['장비 세트 전체']],
+      ['무기', ['무기 전체']],
+      ['유일 장비', ['유일 장비 전체']],
+      ['서약 선택지', ['선택지 전체']],
+      ['서약 세트', ['서약 세트 전체']]
+    ] as const
+    async function expectChoicesHidden() {
+      for (const [label, options] of dropdowns) {
+        const select = setSelect(label)
+        if (select.getAttribute('aria-expanded') !== 'true') {
+          await act(async () => select.click())
+        }
+        expect(optionTexts(label)).toEqual(options)
+      }
+    }
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-filter-visibility-fetching="1"]')).not.toBeNull()
+      expect(setSelect('유일 장비').textContent).toBe('광휘를 머금은 눈동자')
+      expect(setSelect('서약 선택지').textContent).toBe('용투장 : 왼쪽')
+    })
+    await expectChoicesHidden()
+
+    await act(async () => approval.resolve(respond()))
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-filter-visibility-fetching="0"]')).not.toBeNull()
+    )
+    await expectChoicesHidden()
+  }
+)
 
 it('같은 부위의 다른 유일 장비를 고르면 그 부위의 선택을 바꾸고 개수는 늘리지 않는다', async () => {
   const onFilterChange = vi.fn()
@@ -1301,7 +1484,7 @@ it('직업을 고르면 무기를 종류별로 묶어 게임의 무기 종류 �
   )
 })
 
-it('무기 셀렉트는 가장 높은 레벨의 태초 무기만 두고, 접두사만 다른 무기는 종류가 같은 접두사 없는 무기의 itemId 하나로 합쳐 센다', async () => {
+it('접두사만 다른 공개 무기를 합치고 같은 종류에 이름이 겹치면 등급과 레벨을 표시한다', async () => {
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
     sampleSize: 60,
@@ -1352,7 +1535,7 @@ it('무기 셀렉트는 가장 높은 레벨의 태초 무기만 두고, 접두�
           },
           {
             itemId: 'last-season-1',
-            name: '지난 시즌 무기',
+            name: '도1',
             typeDetail: '도',
             rarity: '태초',
             level: 110,
@@ -1360,11 +1543,27 @@ it('무기 셀렉트는 가장 높은 레벨의 태초 무기만 두고, 접두�
           },
           {
             itemId: 'legend-1',
-            name: '레전더리 무기',
+            name: '도1',
             typeDetail: '도',
             rarity: '레전더리',
+            level: 115,
+            count: 7
+          },
+          {
+            itemId: 'unknown-rarity',
+            name: '도1',
+            typeDetail: '도',
+            rarity: null,
+            level: 120,
+            count: 3
+          },
+          {
+            itemId: 'unknown-level',
+            name: '도1',
+            typeDetail: '도',
+            rarity: '유니크',
             level: null,
-            count: 1
+            count: 2
           },
           {
             itemId: 'unknown-1',
@@ -1379,28 +1578,100 @@ it('무기 셀렉트는 가장 높은 레벨의 태초 무기만 두고, 접두�
     ]
   }
   const onFilterChange = vi.fn()
-  await render(
-    async () => rankingOf(1),
-    { jobId: RANKING_JOBS[0].jobId },
-    onFilterChange,
-    itemResponses(stats)
-  )
+  await render(async () => rankingOf(1), { jobId: RANKING_JOBS[0].jobId }, onFilterChange, {
+    ...itemResponses(stats),
+    filterVisibility: filterVisibilityHandlers.choices(
+      [
+        'sick-sword-1',
+        'sword-1',
+        'scythe-1',
+        'scythe-named-sword',
+        'last-season-1',
+        'legend-1',
+        'unknown-rarity',
+        'unknown-level'
+      ].map((id) => ({ kind: 'weapon', id, option: null }))
+    )
+  })
 
   await act(async () => setSelect('무기').click())
   await vi.waitFor(() =>
     expect(weaponOptionGroups()).toEqual([
       [null, '무기 전체'],
-      ['도', '도1'],
+      [
+        '도',
+        '도1 (태초, Lv.115)',
+        '도1 (태초, Lv.110)',
+        '도1 (레전더리, Lv.115)',
+        '도1 (Lv.120)',
+        '도1 (유니크)'
+      ],
       ['낫', '낫1', '도1']
     ])
   )
 
-  await pickOption('무기', '도1')
+  await pickOption('무기', '도1 (태초, Lv.115)')
+  expect(setSelect('무기').textContent).toBe('도1 (태초, Lv.115)')
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ itemIds: ['sword-1'] }))
+
+  await pickOption('무기', '도1 (Lv.120)')
+  expect(setSelect('무기').textContent).toBe('도1 (Lv.120)')
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({ itemIds: ['unknown-rarity'] })
+  )
 })
 
-it('직업을 고르지 않았을 때 셀렉트 목록에 없는 지난 시즌 무기가 주소에 있으면 묶음 앞에 따로 두어 고른 값으로 보인다', async () => {
+it.each(['typeDetail', 'rarity', 'level'] as const)(
+  '%s 값이 없는 공개 무기는 접두사만 달라도 각각의 ID로 검색한다',
+  async (unknownField) => {
+    const weapons = [
+      { itemId: 'sword-1', name: '도1', count: 4 },
+      { itemId: 'sick-sword-1', name: '검은 질병의 도1', count: 3 }
+    ]
+    const stats: ItemStats = {
+      computedAt: '2026-11-19T05:26:46.665Z',
+      sampleSize: 10,
+      oathUpgrades: [],
+      slots: [
+        {
+          slotId: 'WEAPON',
+          items: weapons.map((weapon) => ({
+            ...weapon,
+            typeDetail: '도',
+            rarity: '태초',
+            level: 115,
+            [unknownField]: null
+          }))
+        }
+      ]
+    }
+    let filter: FameRankingFilter = {}
+    const onFilterChange = (next: FameRankingFilter) => {
+      filter = next
+    }
+    const response = async () => rankingOf(1)
+    const responses = itemResponses(stats)
+    await render(response, filter, onFilterChange, responses)
+
+    await act(async () => setSelect('무기').click())
+    await vi.waitFor(() =>
+      expect(optionTexts('무기')).toEqual(['무기 전체', '도1', '검은 질병의 도1'])
+    )
+
+    for (const { itemId, name } of weapons) {
+      await pickOption('무기', name)
+      await confirm()
+      expect(filter).toEqual({ itemIds: [itemId] })
+
+      await render(response, filter, onFilterChange, responses)
+      await vi.waitFor(() => expect(queries().at(-1)).toEqual({ itemIds: itemId }))
+    }
+  }
+)
+
+it('접두사가 붙은 무기만 승인하면 미승인 기본형의 ID와 착용 수를 쓰지 않는다', async () => {
   const stats: ItemStats = {
     computedAt: '2026-11-19T05:26:46.665Z',
     sampleSize: 20,
@@ -1415,36 +1686,47 @@ it('직업을 고르지 않았을 때 셀렉트 목록에 없는 지난 시즌 �
             typeDetail: '도',
             rarity: '태초',
             level: 115,
-            count: 6
+            count: 10
           },
           {
-            itemId: 'last-season-weapon',
-            name: '지난 시즌 무기',
+            itemId: 'sick-sword-1',
+            name: '검은 질병의 도1',
             typeDetail: '도',
             rarity: '태초',
-            level: 110,
+            level: 115,
             count: 2
+          },
+          {
+            itemId: 'sword-2',
+            name: '도2',
+            typeDetail: '도',
+            rarity: '태초',
+            level: 115,
+            count: 5
           }
         ]
       }
     ]
   }
-  await render(
-    async () => rankingOf(1),
-    { itemIds: ['last-season-weapon'] },
-    () => {},
-    itemResponses(stats)
-  )
+  const onFilterChange = vi.fn()
+  await render(async () => rankingOf(1), {}, onFilterChange, {
+    ...itemResponses(stats),
+    filterVisibility: filterVisibilityHandlers.choices([
+      { kind: 'weapon', id: 'sick-sword-1', option: null },
+      { kind: 'weapon', id: 'sword-2', option: null }
+    ])
+  })
 
-  expect(setSelect('무기').textContent).toContain('last-season-weapon')
   await act(async () => setSelect('무기').click())
   await vi.waitFor(() =>
     expect(weaponOptionGroups()).toEqual([
       [null, '무기 전체'],
-      [null, 'last-season-weapon'],
-      ['도', '도1']
+      ['도', '도2', '도1']
     ])
   )
+  await pickOption('무기', '도1')
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['sick-sword-1'] })
 })
 
 const WEAPON_MASTER = RANKING_JOBS[0]

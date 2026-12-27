@@ -3,6 +3,7 @@ import type { OathCatalog } from '#entities/catalog'
 import {
   type FameRankingFilter,
   type FameRankingSetFilter,
+  type IsFilterChoicePublic,
   type ItemStats,
   type ScoreSort,
   type SetStats,
@@ -46,6 +47,7 @@ export function RankingSearchForm({
   filter,
   stats,
   catalog,
+  isChoicePublic,
   searched,
   onSearch,
   onReset
@@ -53,6 +55,7 @@ export function RankingSearchForm({
   filter: FameRankingFilter
   stats: SetStats | null
   catalog: OathCatalog | null
+  isChoicePublic: IsFilterChoicePublic
   searched: boolean
   onSearch: (filter: FameRankingFilter) => void
   onReset: () => void
@@ -69,8 +72,8 @@ export function RankingSearchForm({
   const { sort } = draft
   const range = searchRangeOf(fromText, toText)
   const pending = range !== null ? { ...draft, ...criterionFilterOf(sort, range) } : draft
-  const choices = setChoicesOf(stats, catalog, draft)
-  const itemChoices = itemChoicesOf(itemStats, jobId !== undefined)
+  const choices = setChoicesOf(stats, catalog, draft, isChoicePublic)
+  const itemChoices = itemChoicesOf(itemStats, jobId !== undefined, isChoicePublic)
 
   function changeSets(sets: FameRankingSetFilter): void {
     const { equipmentSetId: _equipment, oathSetId: _oath, oathSetOption: _option, ...rest } = draft

@@ -32,6 +32,7 @@ import {
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { fameRankingHandlers } from '#entities/ranking/api/fame-ranking.handlers'
+import { filterVisibilityHandlers } from '#entities/ranking/api/filter-visibility.handlers'
 import { auctionHandlers, compareUrl } from '#pages/lab-auction-orbs/api/auction-orbs.handlers'
 import {
   EPIC_SOUL_RECOVERY_URL,
@@ -280,6 +281,7 @@ beforeEach(() => {
     todayGradeHandlers.grade(85),
     http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: null })),
     fameRankingHandlers.empty,
+    filterVisibilityHandlers.choices([]),
     soulPricesHandlers.prices,
     oathCatalogHandlers.notUploaded
   )

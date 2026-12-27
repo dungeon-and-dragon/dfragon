@@ -43,6 +43,10 @@ import {
   type RunPage,
   runPageSchema,
   runRequestSchema,
+  type SearchFilterChoices,
+  type SearchFilterVisibility,
+  searchFilterChoicesSchema,
+  searchFilterVisibilitySchema,
   type SkillWindowJob,
   skillWindowIndexSchema,
   skillWindowJobSchema
@@ -111,6 +115,8 @@ export type OpsClient = {
   setProfessionRecipeVisibility: (
     change: Pick<ProfessionRecipeVisibility, 'recipeKey' | 'shown'>
   ) => Promise<ProfessionRecipeVisibility>
+  readSearchFilters: () => Promise<SearchFilterChoices>
+  setSearchFilterVisibility: (change: SearchFilterVisibility) => Promise<SearchFilterVisibility>
   readJobs: () => Promise<JobList>
   readRuns: (before: number | undefined) => Promise<RunPage>
   requestRun: (name: string, args: Record<string, unknown>) => Promise<void>
@@ -234,6 +240,10 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
 
       return readBody(await http.patch(path, { json: { shown } }), professionRecipeSchema)
     },
+    readSearchFilters: async () =>
+      readBody(await http.get('search-filters'), searchFilterChoicesSchema),
+    setSearchFilterVisibility: async (json) =>
+      readBody(await http.patch('search-filters', { json }), searchFilterVisibilitySchema),
     readJobs: async () => readBody(await http.get('jobs'), jobListSchema),
     readRuns: async (before) => {
       const searchParams = before !== undefined ? { before } : {}

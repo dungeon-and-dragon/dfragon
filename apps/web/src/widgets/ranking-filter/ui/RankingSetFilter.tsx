@@ -1,25 +1,25 @@
 import { Select } from '@dfragon/ui'
 import type { FameRankingSetFilter } from '#entities/ranking'
-import type { SetChoice, SetChoices } from '#widgets/ranking-filter/lib/ranking-sets'
+import type { SetChoices, SetSelection } from '#widgets/ranking-filter/lib/ranking-sets'
 
 const ALL = 'all'
 
 function SetSelect({
   label,
   allLabel,
-  choices,
+  choices: { options, selectedLabel },
   value,
   disabled = false,
   onChange
 }: {
   label: string
   allLabel: string
-  choices: readonly SetChoice[]
+  choices: SetSelection
   value: string | undefined
   disabled?: boolean
   onChange: (value: string | undefined) => void
 }): React.JSX.Element {
-  const items = [{ value: ALL, label: allLabel }, ...choices]
+  const items = [{ value: ALL, label: allLabel }, ...options]
 
   function handleValueChange(next: string | null): void {
     if (next == null) {
@@ -37,7 +37,7 @@ function SetSelect({
       disabled={disabled}
     >
       <Select.Trigger size="sm" aria-label={label} data-filter-active={value !== undefined}>
-        <Select.Value />
+        <Select.Value>{selectedLabel ?? allLabel}</Select.Value>
       </Select.Trigger>
       <Select.Popup aria-label={label} sheet>
         {items.map((item) => (
@@ -96,7 +96,7 @@ export function RankingSetFilter({
       <SetSelect
         label="서약 선택지"
         allLabel="선택지 전체"
-        choices={choices.options}
+        choices={choices.oathOption}
         value={oathSetOption}
         disabled={oathSetId === undefined}
         onChange={changeOption}

@@ -3,6 +3,7 @@ import {
   catalogOptionNamesOf,
   equipmentSetShortName,
   type FameRankingSetFilter,
+  type IsFilterChoicePublic,
   oathOptionShortName,
   oathSetShortName,
   type RankedCharacter,
@@ -11,33 +12,19 @@ import {
 
 export type SetChoice = Readonly<{ value: string; label: string }>
 
-export type SetChoices = Readonly<{
-  equipment: readonly SetChoice[]
-  oath: readonly SetChoice[]
+export type SetSelection = Readonly<{
   options: readonly SetChoice[]
+  selectedLabel?: string
 }>
 
-// 랭킹 세트 검색에서 고를 일이 없는 장비 세트다. 오디세이 고급 세트, 차원 속의 이야기 세트.
-const HIDDEN_EQUIPMENT_SET_IDS: ReadonlySet<string> = new Set([
-  '13f6edd6dc195fdb8bc76b8349078ef6',
-  'b9403caf99c157682d1d468d899e9aaa'
-])
+export type SetChoices = Readonly<{
+  equipment: SetSelection
+  oath: SetSelection
+  oathOption: SetSelection
+}>
 
 function byCountDesc<Item extends { count: number }>(a: Item, b: Item): number {
   return b.count - a.count
-}
-
-// 세트 통계를 받기 전이거나 목록에 없는 세트가 주소에 있어도 셀렉트가 고른 값을 보이도록 그 값을 앞에 더한다.
-function withChosen(
-  choices: readonly SetChoice[],
-  value: string | undefined,
-  label: string
-): SetChoice[] {
-  if (value === undefined || choices.some((choice) => choice.value === value)) {
-    return [...choices]
-  }
-
-  return [{ value, label }, ...choices]
 }
 
 function oathNameOf(
@@ -89,8 +76,15 @@ function optionLabelOf(
 function optionChoicesOf(
   stats: SetStats | null,
   catalog: OathCatalog | null,
-  setId: number
+  setId: number,
+  isChoicePublic: IsFilterChoicePublic
 ): SetChoice[] {
+  const id = String(setId)
+
+  if (!isChoicePublic('oathSet', id)) {
+    return []
+  }
+
   const catalogNames = catalogOptionNamesOf(catalog, setId)
   const counted = stats?.oathSets.find((set) => set.setId === setId)
   const countedNames = (counted?.options ?? []).flatMap(({ name }) => {
@@ -101,22 +95,25 @@ function optionChoicesOf(
     return [name]
   })
 
-  return [...catalogNames, ...countedNames].map((option) => {
-    const label = optionLabelOf(stats, catalog, setId, option)
+  return [...catalogNames, ...countedNames]
+    .filter((option) => isChoicePublic('oathOption', id, option))
+    .map((option) => {
+      const label = optionLabelOf(stats, catalog, setId, option)
 
-    return { value: option, label }
-  })
+      return { value: option, label }
+    })
 }
 
 export function setChoicesOf(
   stats: SetStats | null,
   catalog: OathCatalog | null,
-  filter: FameRankingSetFilter
+  { equipmentSetId, oathSetId, oathSetOption }: FameRankingSetFilter,
+  isChoicePublic: IsFilterChoicePublic
 ): SetChoices {
   const equipment = (stats?.equipmentSets ?? [])
     .toSorted(byCountDesc)
     .flatMap(({ setId, name }) => {
-      if (setId === null || HIDDEN_EQUIPMENT_SET_IDS.has(setId)) {
+      if (setId === null || !isChoicePublic('equipmentSet', setId)) {
         return []
       }
 
@@ -125,31 +122,31 @@ export function setChoicesOf(
       return [{ value: setId, label }]
     })
   const oath = (stats?.oathSets ?? []).toSorted(byCountDesc).flatMap(({ setId }) => {
-    if (setId === null) {
+    if (setId === null || !isChoicePublic('oathSet', String(setId))) {
       return []
     }
 
     const label = oathLabelOf(stats, catalog, setId)
+    const value = String(setId)
 
-    return [{ value: String(setId), label }]
+    return [{ value, label }]
   })
-  const { equipmentSetId, oathSetId, oathSetOption } = filter
-  const chosenEquipment =
-    equipmentSetId !== undefined ? equipmentLabelOf(stats, equipmentSetId) : ''
-  const chosenOath = oathSetId !== undefined ? oathLabelOf(stats, catalog, oathSetId) : ''
-  const oathValue = oathSetId !== undefined ? String(oathSetId) : undefined
-  const equipmentChoices = withChosen(equipment, equipmentSetId, chosenEquipment)
-  const oathChoices = withChosen(oath, oathValue, chosenOath)
-  if (oathSetId === undefined) {
-    return { equipment: equipmentChoices, oath: oathChoices, options: [] }
+
+  const selectedEquipment =
+    equipmentSetId !== undefined ? equipmentLabelOf(stats, equipmentSetId) : undefined
+  const selectedOath = oathSetId !== undefined ? oathLabelOf(stats, catalog, oathSetId) : undefined
+  const options =
+    oathSetId !== undefined ? optionChoicesOf(stats, catalog, oathSetId, isChoicePublic) : []
+  const selectedOption =
+    oathSetId !== undefined && oathSetOption !== undefined
+      ? optionLabelOf(stats, catalog, oathSetId, oathSetOption)
+      : undefined
+
+  return {
+    equipment: { options: equipment, selectedLabel: selectedEquipment },
+    oath: { options: oath, selectedLabel: selectedOath },
+    oathOption: { options, selectedLabel: selectedOption }
   }
-
-  const options = optionChoicesOf(stats, catalog, oathSetId)
-  const chosenOption =
-    oathSetOption !== undefined ? optionLabelOf(stats, catalog, oathSetId, oathSetOption) : ''
-  const optionChoices = withChosen(options, oathSetOption, chosenOption)
-
-  return { equipment: equipmentChoices, oath: oathChoices, options: optionChoices }
 }
 
 export function setFilterLabel(

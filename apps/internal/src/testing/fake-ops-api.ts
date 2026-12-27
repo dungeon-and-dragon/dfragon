@@ -1,4 +1,9 @@
-import type { AuctionOrb, OrbDraft } from '#ops-api/ops-schemas'
+import {
+  type AuctionOrb,
+  type OrbDraft,
+  type SearchFilterChoice,
+  searchFilterVisibilitySchema
+} from '#ops-api/ops-schemas'
 export type RunBody = {
   id: number
   trigger: 'schedule' | 'catchup' | 'manual'
@@ -305,6 +310,7 @@ export class FakeOpsApi {
   collection: CollectionBody = { waiting: 0, oldestQueuedAt: null, failures: [] }
   professionsCatalog: unknown = null
   professionRecipes = new Map<string, { recipeKey: string; shown: boolean; updatedAt: string }>()
+  searchFilterChoices: SearchFilterChoice[] = []
   contentClearSettings: ContentClearSettingBody[] = []
   auctionOrbs: AuctionOrb[] = []
   labItems: LabItemGroupBody[] = []
@@ -456,6 +462,31 @@ export class FakeOpsApi {
       this.professionRecipes.set(recipeKey, row)
 
       return json(200, row)
+    }
+
+    if (method === 'GET' && path === 'search-filters') {
+      return json(200, { choices: this.searchFilterChoices })
+    }
+
+    if (method === 'PATCH' && path === 'search-filters') {
+      const result = searchFilterVisibilitySchema.safeParse(body)
+
+      if (!result.success) {
+        return failure(400, 'INVALID_REQUEST')
+      }
+
+      const { kind, id, option, shown } = result.data
+      const choice = this.searchFilterChoices.find(
+        (row) => row.kind === kind && row.id === id && row.option === option
+      )
+
+      if (choice === undefined) {
+        return failure(404, 'NOT_FOUND')
+      }
+
+      choice.shown = shown
+
+      return json(200, result.data)
     }
 
     if (method === 'GET' && path === 'content-clear-settings') {
