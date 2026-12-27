@@ -11,9 +11,18 @@ const ownedAdventure = z.object({
 })
 
 const ownedAdventures = z.object({ adventures: z.array(ownedAdventure) })
-const ownedCharacter = adventureCharactersSchema.shape.characters.element.extend({
-  visible: z.boolean()
-})
+export const characterVisibilitySchema = z.enum(['public', 'hidden', 'removed'])
+const ownedCharacter = adventureCharactersSchema.shape.characters.element
+  .extend({
+    visible: z.boolean(),
+    visibility: characterVisibilitySchema.optional()
+  })
+  .transform((character) => {
+    const fallback = character.visible ? 'public' : 'hidden'
+    const visibility: z.infer<typeof characterVisibilitySchema> = character.visibility ?? fallback
+
+    return { ...character, visibility }
+  })
 const ownedRoster = adventureCharactersSchema.extend({
   characters: z.array(ownedCharacter),
   customOrder: z.boolean().default(false)

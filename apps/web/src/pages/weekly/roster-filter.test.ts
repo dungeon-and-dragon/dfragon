@@ -31,7 +31,7 @@ function rowOf(overrides: Partial<AdventureRosterRow> = {}): AdventureRosterRow 
     adventureId: '31',
     adventureName: '모험단1',
     adventureColor: 'bg-chart-1',
-    visible: true,
+    visibility: 'public',
     setupWarnings: [],
     weeklyClears: [
       { kind: 'raid', name: '디레지에 레이드' },
