@@ -85,6 +85,17 @@ export async function recordNewsLinks(
       return []
     }
 
-    return added.map((link) => link.normalizedUrl)
+    const urls = added.map((link) => link.normalizedUrl)
+    if (urls.length > 0) {
+      await tx.$executeRaw`
+        INSERT INTO dnf_notifications (kind, target_key, content)
+        SELECT 'news_link', normalized_url,
+          CASE WHEN source = 'seriashop' THEN '[세리아샵] ' ELSE '[이벤트] ' END ||
+          left(title, 300) || chr(10) || normalized_url
+        FROM dnf_news_links WHERE normalized_url = ANY(${urls}::text[])
+        ON CONFLICT (kind, target_key) DO NOTHING`
+    }
+
+    return urls
   })
 }

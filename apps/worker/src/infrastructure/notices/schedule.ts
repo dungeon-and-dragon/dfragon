@@ -8,6 +8,7 @@ const PUBLICATION = /^(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}:\d{2})$/
 const REGULAR = /정기\s*점검/
 const TEMPORARY = /임시\s*점검/
 const MIXED_TITLE = /무\s*점검|취소/
+const WHITESPACE = /\s+/g
 const PARTIAL_TITLE = /일부\s*서버|채널/
 const PARTIAL_TARGET = /^(?:일부\s*서버|(?:[^~()]+\s+)?채널(?:\s*전체)?)$/
 const AMBIGUOUS_TARGET = /미정|또는|예정|전체\s*서버/
@@ -109,7 +110,7 @@ export function readSchedule(document: Document, title: string): MaintenanceSche
   const fields = readFields(document)
   const date = DATE.exec(fields?.get('날짜') ?? '')
   const range = TIME_RANGE.exec(fields?.get('시간') ?? '')
-  const target = fields?.get('대상')
+  const target = fields?.get('대상')?.normalize('NFC').replace(WHITESPACE, ' ')
 
   if (!date || !range || !target || ambiguousKind) {
     return unparsed
@@ -136,5 +137,7 @@ export function readSchedule(document: Document, title: string): MaintenanceSche
 
   const scope = all ? 'all' : 'partial'
 
-  return { parseStatus: 'parsed', kind, scope, startsAt, endsAt }
+  const targetText = all ? '전체 서버' : target
+
+  return { parseStatus: 'parsed', kind, scope, targetText, startsAt, endsAt }
 }

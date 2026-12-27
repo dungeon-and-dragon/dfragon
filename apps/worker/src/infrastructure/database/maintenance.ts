@@ -1,5 +1,10 @@
 import {
   type DatabaseClient,
+  type Notification,
+  type NotificationResult,
+  readNotifications,
+  claimNotifications,
+  finishNotifications,
   type NewsLink,
   readNewsState,
   confirmNewsWindow,
@@ -8,7 +13,11 @@ import {
   withdrawMaintenanceWindow,
   saveMaintenanceWindow
 } from '@dfragon/database'
-import type { MaintenanceRepository, NewsRepository } from '#application/maintenance/repository.js'
+import type {
+  MaintenanceRepository,
+  NewsRepository,
+  NotificationRepository
+} from '#application/maintenance/repository.js'
 
 export class DatabaseMaintenanceRepository implements MaintenanceRepository, NewsRepository {
   constructor(readonly client: DatabaseClient) {}
@@ -31,5 +40,21 @@ export class DatabaseMaintenanceRepository implements MaintenanceRepository, New
 
   record(links: NewsLink[], seenAt: Date, noticeId: string | null) {
     return recordNewsLinks(this.client, links, seenAt, noticeId)
+  }
+}
+
+export class DatabaseNotificationRepository implements NotificationRepository {
+  constructor(readonly client: DatabaseClient) {}
+
+  read(now: Date) {
+    return readNotifications(this.client, now)
+  }
+
+  claim(items: Notification[], now: Date) {
+    return claimNotifications(this.client, items, now)
+  }
+
+  finish(items: Notification[], result: NotificationResult) {
+    return finishNotifications(this.client, items, result)
   }
 }

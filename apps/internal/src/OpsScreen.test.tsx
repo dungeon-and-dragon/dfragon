@@ -444,6 +444,43 @@ describe('운영 화면', () => {
     expect(section('수집 대기열').textContent).toContain('141')
   })
 
+  it('Discord 알림은 발송 상태와 결과를 보여 주고 미리보기만 요청한다', async () => {
+    const api = new FakeOpsApi()
+    const name = 'dnf-notifications'
+    const summary = {
+      dryRun: true,
+      enabled: false,
+      sent: 0,
+      pending: 1,
+      retry: 0,
+      failed: 0,
+      ambiguous: 2,
+      preview: '전체 서버 점검'
+    }
+    const lastFinishedRun = run({ id: 1, summary })
+    api.jobs = [
+      job({
+        name,
+        displayName: '점검과 신규 링크 Discord 알림',
+        argsSchema: { properties: { dryRun: { type: 'boolean' } } },
+        lastFinishedRun
+      })
+    ]
+    api.runs[name] = [lastFinishedRun]
+    await renderScreen(api)
+
+    const history = section('실행 이력')
+    expect(history.textContent).toContain('미리보기, 발송 꺼짐')
+    expect(history.textContent).toContain('결과 불명 2')
+    expect(history.textContent).toContain('전체 서버 점검')
+    await click(buttonIn(rowOf('Discord 알림'), '미리보기'))
+    await waitFor(() => expect(api.writes()).toHaveLength(1))
+    expect(api.writes()[0]).toMatchObject({
+      path: '/api/jobs/dnf-notifications/runs',
+      body: { args: { dryRun: true } }
+    })
+  })
+
   it('인자 schema가 있는 job은 입력 팝오버에서 넣은 값만 타입에 맞춰 보낸다', async () => {
     const api = new FakeOpsApi()
     api.jobs = [

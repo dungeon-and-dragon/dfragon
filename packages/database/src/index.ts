@@ -431,3 +431,10 @@ export {
   type NewsLink,
   type NewsWindow
 } from './news-links.js'
+export {
+  readNotifications,
+  claimNotifications,
+  finishNotifications,
+  type Notification,
+  type NotificationResult
+} from './notifications.js'

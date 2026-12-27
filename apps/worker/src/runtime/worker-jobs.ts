@@ -14,12 +14,18 @@ import type { FetchItemDetails } from '@dfragon/server-core/application/item-dic
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
 import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import {
+  createNotificationJob,
+  NotificationService,
   createMaintenanceJob,
   MaintenanceService,
   createNewsJob,
   NewsService
 } from '#application/maintenance/index.js'
-import { DnfMaintenanceNotices, DnfNewsPages } from '#infrastructure/notices/index.js'
+import {
+  createDiscordSender,
+  DnfMaintenanceNotices,
+  DnfNewsPages
+} from '#infrastructure/notices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
@@ -27,6 +33,7 @@ import {
   DatabaseJobRunCleanupRepository,
   DatabaseLabCandidateWearCountRepository,
   DatabaseLabItemRepository,
+  DatabaseNotificationRepository,
   DatabaseMaintenanceRepository
 } from '#infrastructure/database/index.js'
 import {
@@ -77,10 +84,14 @@ export function createWorkerJobs(
   const maintenanceService = new MaintenanceService(notices, maintenance)
   const newsService = new NewsService(notices, new DnfNewsPages(), maintenance)
 
+  const sender = createDiscordSender(process.env.SERIASHOP_DISCORD_WEBHOOK_URL_FILE)
+  const notifications = new NotificationService(new DatabaseNotificationRepository(client), sender)
+
   const jobs: JobDefinition[] = [
     createJobRunCleanupJob(cleanupService),
     createMaintenanceJob(maintenanceService),
     createNewsJob(newsService),
+    createNotificationJob(notifications),
     createSkillAdoptionJob(statsService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
