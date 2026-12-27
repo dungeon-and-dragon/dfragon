@@ -1,0 +1,125 @@
+.character-card {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.character-card:visited {
+  color: var(--color-fg);
+}
+
+.character-card:hover {
+  border-color: var(--color-line-strong);
+  background-color: var(--color-surface);
+}
+
+.character-card:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 1px;
+}
+
+.character-card-art {
+  --character-card-art-width: 126px;
+  --character-card-art-height: 132px;
+
+  position: relative;
+  display: grid;
+  block-size: var(--character-card-art-height);
+  flex: 0 0 auto;
+  place-items: center;
+  margin-block-start: var(--spacing-2);
+  overflow: hidden;
+}
+
+.character-card-art img {
+  /* 200×230 캔버스의 발 아래 투명 여백을 줄인다. */
+  position: absolute;
+  inset-block-end: -4.5%;
+  inset-inline: 0;
+  display: block;
+  inline-size: min(100%, var(--character-card-art-width));
+  block-size: 112%;
+  margin-inline: auto;
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: pixelated;
+}
+
+.character-card-identity {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2);
+}
+
+.character-card-name {
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-base--line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-card-meta {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-1);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.character-card-job {
+  max-inline-size: 100%;
+}
+
+.character-card-meta .badge {
+  flex: 0 0 auto;
+}
+
+.character-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 68px), 1fr));
+  align-items: center;
+  gap: var(--spacing-1);
+  margin: auto var(--spacing-2) 0;
+  padding: var(--spacing-2) 0;
+  border-block-start: 1px solid var(--color-line);
+}
+
+.character-card-metric {
+  display: grid;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.character-card-metric > span:first-child {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+@media (width < 768px) {
+  .character-card-art {
+    --character-card-art-width: 117px;
+    --character-card-art-height: 120px;
+  }
+}

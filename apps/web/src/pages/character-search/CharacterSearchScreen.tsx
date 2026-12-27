@@ -34,9 +34,6 @@ export function CharacterSearchScreen({
   const adventureName = 'adventureName' in query ? query.adventureName : undefined
 
   const characterQuery = 'characterName' in query ? query : undefined
-  const server = searchScopeOptions.find(({ id }) => id === characterQuery?.serverId)
-  const searchKey = JSON.stringify(query)
-
   const results = (
     <>
       {characterQuery !== undefined && (
@@ -45,6 +42,20 @@ export function CharacterSearchScreen({
       {adventureName !== undefined && <AdventureSearchResult adventureName={adventureName} />}
     </>
   )
+
+  return <CharacterSearchPanel query={query} results={results} />
+}
+
+export function CharacterSearchPanel({
+  query,
+  results
+}: {
+  query: CharacterSearchQuery | { adventureName: string }
+  results: React.ReactNode
+}): React.JSX.Element {
+  const serverId = 'serverId' in query ? query.serverId : undefined
+  const server = searchScopeOptions.find(({ id }) => id === serverId)
+  const searchKey = JSON.stringify(query)
 
   return (
     <SearchPanel results={results}>

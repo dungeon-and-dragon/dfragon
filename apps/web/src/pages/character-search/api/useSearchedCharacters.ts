@@ -11,7 +11,7 @@ import { type LoadedResult, useLoadedResult } from '#shared/lib/useLoadedResult'
 
 const requestJson = createJsonRequest(dfragonHttp, API_BASE_URL)
 
-const CHARACTER_SEARCH_LIMIT = '200'
+const CHARACTER_SEARCH_LIMIT = '20'
 
 async function requestSearchedCharacters(
   query: CharacterSearchQuery
@@ -22,8 +22,9 @@ async function requestSearchedCharacters(
     '/characters',
     candidatesSchema.refine(
       ({ rows }) =>
-        query.serverId === ALL_CHARACTER_SERVERS ||
-        rows.every((row) => row.serverId === query.serverId)
+        rows.length <= Number(CHARACTER_SEARCH_LIMIT) &&
+        (query.serverId === ALL_CHARACTER_SERVERS ||
+          rows.every((row) => row.serverId === query.serverId))
     ),
     {
       searchParams: {
