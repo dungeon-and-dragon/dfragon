@@ -12,11 +12,17 @@ export type LoadCharacterScoreSource = (
   signal: AbortSignal
 ) => Promise<CharacterScoreSource>
 
+export type OrbScoreSource =
+  | CharacterScoreSource
+  | (Pick<CharacterScoreSource, 'payloads' | 'role' | 'fetchedAt'> & {
+      loadItems: () => Promise<CharacterScoreSource['items']>
+    })
+
 export type LoadStoredCharacterScoreSource = (
   identity: CharacterIdentity,
   refresh: boolean,
   signal: AbortSignal
-) => Promise<CharacterScoreSource | null>
+) => Promise<OrbScoreSource | null>
 
 export type LoadItemDetails = (
   itemIds: string[],
