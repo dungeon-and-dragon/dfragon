@@ -32,6 +32,7 @@ test('공개 목록과 본문을 분리하고 숨긴 글과 없는 글에는 같
   const summary = { ...post, hasBody: true }
   const detail = { ...post, bodyMarkdown: '## 제목' }
   const get = await start(t, {
+    hasPublishedAnalysis: async () => false,
     list: async () => [summary],
     read: async (kind, slug) => (kind === post.kind && slug === post.slug ? detail : null)
   })
@@ -53,7 +54,7 @@ test('DB에서 글을 읽지 못하면 목록과 상세에 503을 반환한다',
   async function fail(): Promise<never> {
     throw new Error('synthetic failure')
   }
-  const get = await start(t, { list: fail, read: fail })
+  const get = await start(t, { list: fail, read: fail, hasPublishedAnalysis: fail })
   for (const path of ['', '/blog/forest-band']) {
     const response = await get(path)
     assert.equal(response.status, 503)

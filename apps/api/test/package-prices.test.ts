@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
+import { FOREST_BAND, PACKAGE_MARKET } from '@dfragon/lib/package-analysis'
+import type { PublicSitePosts } from '../src/application/site-posts/index.js'
 import { PackagePricesService } from '../src/application/package-prices/index.js'
 import type { PackagePriceDependencies } from '../src/application/package-prices/ports.js'
 import { packageMarketManifest } from '../src/domain/package-prices/index.js'
@@ -13,7 +15,7 @@ const manifestUrl = 'https://example.test/data/package-market.v1.json'
 const firstId = 'a'.repeat(32)
 const secondId = 'b'.repeat(32)
 const otherId = 'c'.repeat(32)
-const slug = '패키지-656'
+const slug = 'forest-band'
 const revision = '2026-12-23.1'
 const path = `/blog/packages/${slug}/prices`
 const query = `?revision=${revision}`
@@ -32,6 +34,24 @@ const success = {
 } as const
 const empty = { listing: { status: 'no_listing' }, sales: { status: 'no_sales' } } as const
 
+const article = {
+  kind: 'blog',
+  slug,
+  title: '분석',
+  summary: '요약',
+  category: null,
+  toolPath: null,
+  baselineDate: null,
+  analysisKey: 'forest-band',
+  publishedAt: checkedAt,
+  sortOrder: 0
+} as const
+const sitePosts: PublicSitePosts = {
+  hasPublishedAnalysis: async (key) => key === article.analysisKey,
+  list: async () => [{ ...article, hasBody: true }],
+  read: async () => ({ ...article, bodyMarkdown: '## 보상' })
+}
+
 async function runtimeOptions() {
   const configuration = await readRuntimeConfiguration({
     PORT: '3000',
@@ -42,12 +62,17 @@ async function runtimeOptions() {
   return createApiRuntimeOptions(configuration)
 }
 
-async function startApi(t: TestContext, packagePrices: PackagePriceDependencies) {
+async function startApi(
+  t: TestContext,
+  packagePrices: PackagePriceDependencies,
+  posts: PublicSitePosts | null = sitePosts
+) {
   const logs: string[] = []
   const options = await runtimeOptions()
   const { app } = await createApiHttpApp({
     ...options,
-    packagePrices,
+    sitePosts: posts ?? undefined,
+    packagePrices: { now: () => start, ...packagePrices },
     writeAccessLog: (line) => logs.push(line)
   })
 
@@ -61,6 +86,119 @@ async function startApi(t: TestContext, packagePrices: PackagePriceDependencies)
       fetch(origin + url, { headers: { Authorization: 'Bearer synthetic-auth' } })
   }
 }
+
+test('656 공개를 끄면 캐시도 차단하고 판매 종료 시각부터는 글만 공개한다', async (t) => {
+  const config = await readRuntimeConfiguration({ PORT: '3000', NEOPLE_API_KEY: 'synthetic-key' })
+  const { packagePrices } = createApiRuntimeOptions(config)
+  assert.ok(packagePrices)
+  const end = Date.parse('2026-12-31T06:00:00+09:00')
+  let now = end - hour
+  let shown = false
+  let linked = true
+  const fetchPrices = t.mock.fn(async () => success)
+  const posts: PublicSitePosts = {
+    hasPublishedAnalysis: async (key) => shown && linked && key === article.analysisKey,
+    list: async () => (shown ? sitePosts.list() : []),
+    read: async () => (shown ? { ...article, bodyMarkdown: '## 보상' } : null)
+  }
+
+  const api = await startApi(t, { ...packagePrices, fetchPrices, now: () => now }, posts)
+  const prices = '/blog/packages/forest-band/prices?revision=2026-12-27.1'
+  const detail = '/site-posts/blog/forest-band'
+
+  async function blocked() {
+    const response = await api.get(prices)
+    assert.equal(response.status, 404)
+    assert.equal((await response.json()).error.code, 'PACKAGE_NOT_FOUND')
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+  }
+
+  await blocked()
+  assert.equal(fetchPrices.mock.callCount(), 0)
+  shown = true
+  assert.equal((await api.get(path + query)).status, 404)
+  assert.equal((await api.get(prices + '&itemId=' + otherId)).status, 400)
+  assert.equal(fetchPrices.mock.callCount(), 0)
+  const first = await api.get(prices)
+  assert.equal(first.status, 200)
+  const body = await first.json()
+  assert.deepEqual(Object.keys(body.prices).sort(), Object.values(FOREST_BAND.marketIds).sort())
+  assert.equal(fetchPrices.mock.callCount(), 9)
+  shown = false
+  assert.equal((await api.get(detail)).status, 404)
+  await blocked()
+  shown = true
+  linked = false
+  await blocked()
+  linked = true
+  now = end - 1
+  assert.equal((await api.get(prices)).status, 200)
+  now = end
+  await blocked()
+  assert.equal((await api.get(detail)).status, 200)
+  assert.equal(fetchPrices.mock.callCount(), 9)
+})
+
+test('DB가 없거나 공개 상태를 읽지 못하면 시세를 조회하지 않고 503으로 답한다', async (t) => {
+  const fetchPrices = t.mock.fn(async () => success)
+  const dependencies = { fetchPrices, fetchManifest: async () => PACKAGE_MARKET, now: () => start }
+  const fail = async () => {
+    throw new Error('DB unavailable')
+  }
+
+  for (const posts of [null, { ...sitePosts, hasPublishedAnalysis: fail }]) {
+    const api = await startApi(t, dependencies, posts)
+    const response = await api.get(path + '?revision=' + FOREST_BAND.revision)
+    assert.equal(response.status, 503)
+    assert.equal((await response.json()).error.code, 'PACKAGE_MARKET_UNAVAILABLE')
+  }
+
+  assert.equal(fetchPrices.mock.callCount(), 0)
+})
+
+test('판매 종료 시각이 지나면 대기 중인 상품 조회를 시작하지 않고 진행 중이던 요청도 닫는다', async (t) => {
+  const end = Date.parse('2026-12-31T06:00:00+09:00')
+  let now = end - 1
+  const started: number[] = []
+  const api = await startApi(t, {
+    fetchManifest: async () => PACKAGE_MARKET,
+    now: () => now,
+    fetchPrices: async () => {
+      started.push(now)
+      await setImmediate()
+      now = end
+
+      return success
+    }
+  })
+
+  const response = await api.get(path + '?revision=2026-12-27.1')
+  assert.equal(response.status, 404)
+  assert.equal((await response.json()).error.code, 'PACKAGE_NOT_FOUND')
+  assert.ok(started.length > 0)
+  assert.ok(started.every((time) => time < end))
+})
+
+test('상품 한 개의 조회가 끝날 때 판매가 종료되면 받은 시세를 반환하지 않는다', async (t) => {
+  const end = Date.parse(FOREST_BAND.saleEndsAt)
+  let now = end - 1
+  const fetchPrices = t.mock.fn(async () => {
+    now = end
+
+    return success
+  })
+  const single = { ...published, itemIds: [firstId] }
+  const api = await startApi(t, {
+    fetchManifest: async () => ({ version: 1, packages: [single] }),
+    fetchPrices,
+    now: () => now
+  })
+
+  const response = await api.get()
+  assert.equal(fetchPrices.mock.callCount(), 1)
+  assert.equal(response.status, 404)
+  assert.equal((await response.json()).error.code, 'PACKAGE_NOT_FOUND')
+})
 
 test('시세 목록이 비어 있으면 숲속의 유랑악단 글은 경매장 조회 없이 404를 반환한다', async (t) => {
   const source = { version: 1, packages: [] }
@@ -172,27 +310,30 @@ test('manifest 전체가 유효할 때만 등록된 시세를 반환하고 공�
 test('같은 아이템의 동시 조회를 공유하고 1시간이 지나도 다음 방문 전까지 갱신하지 않는다', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: start })
   const calls: string[] = []
-  const service = new PackagePricesService({
-    fetchManifest: async () => ({
-      version: 1,
-      packages: [published, { ...published, slug: 'other', itemIds: [firstId, firstId] }]
-    }),
-    fetchPrices: async (id) => {
-      calls.push(id)
-      await setImmediate()
+  const service = new PackagePricesService(
+    {
+      fetchManifest: async () => ({
+        version: 1,
+        packages: [published, { ...published, revision: 'other', itemIds: [firstId, firstId] }]
+      }),
+      fetchPrices: async (id) => {
+        calls.push(id)
+        await setImmediate()
 
-      if (id === firstId) {
-        return success
-      }
+        if (id === firstId) {
+          return success
+        }
 
-      return empty
+        return empty
+      },
+      now: () => Date.now()
     },
-    now: () => Date.now()
-  })
+    sitePosts.hasPublishedAnalysis
+  )
 
   const [first, second] = await Promise.all([
     service.getPrices(slug, revision),
-    service.getPrices('other', revision)
+    service.getPrices(slug, 'other')
   ])
 
   assert.deepEqual(second.prices, { [firstId]: first.prices[firstId] })
@@ -280,6 +421,9 @@ test('점검과 부분 실패 시 등록가와 거래가별로 마지막 성공 
 
 test('runtime은 설정한 manifest에서 해당 버전의 ID만 골라 등록가와 거래가를 각각 한 번 조회한다', async (t) => {
   const calls: string[] = []
+  const { revision, marketIds } = FOREST_BAND
+  const ids = Object.values(marketIds)
+  let remote: unknown = manifest
   const mockFetch: typeof fetch = async (input, init) => {
     if (input === manifestUrl) {
       const headers = new Headers(init?.headers)
@@ -287,7 +431,7 @@ test('runtime은 설정한 manifest에서 해당 버전의 ID만 골라 등록�
       assert.equal(headers.has('cookie'), false)
       assert.equal(headers.has('apikey'), false)
 
-      return NativeResponse.json(manifest)
+      return NativeResponse.json(remote)
     }
 
     assert(input instanceof Request)
@@ -303,17 +447,29 @@ test('runtime은 설정한 manifest에서 해당 버전의 ID만 골라 등록�
   t.mock.method(globalThis, 'fetch', mockFetch)
   const options = await runtimeOptions()
   assert(options.packagePrices)
-  const service = new PackagePricesService({ ...options.packagePrices, now: () => start })
+  const service = new PackagePricesService(
+    { ...options.packagePrices, now: () => start },
+    sitePosts.hasPublishedAnalysis
+  )
+
+  await assert.rejects(service.getPrices(slug, published.revision), { kind: 'notFound' })
+  remote = { version: 1, packages: [{ slug, revision: published.revision, itemIds: ids }] }
+  await assert.rejects(service.getPrices(slug, revision), { kind: 'notFound' })
+  const mismatchedIds = [...ids.slice(1), otherId]
+  remote = { version: 1, packages: [{ slug, revision, itemIds: mismatchedIds }] }
+  await assert.rejects(service.getPrices(slug, revision), { kind: 'notFound' })
+  assert.deepEqual(calls, [])
+  remote = PACKAGE_MARKET
   const first = await service.getPrices(slug, revision)
 
-  assert.deepEqual(first.prices[firstId], {
+  assert.deepEqual(first.prices[marketIds.bundle], {
     listing: { status: 'ok', unitPrice: 1200, checkedAt },
     sales: { status: 'no_sales', checkedAt }
   })
   assert.deepEqual(await service.getPrices(slug, revision), first)
   assert.deepEqual(
     calls.sort(),
-    [firstId, secondId].flatMap((id) => [`/df/auction:${id}`, `/df/auction-sold:${id}`]).sort()
+    ids.flatMap((id) => [`/df/auction:${id}`, `/df/auction-sold:${id}`]).sort()
   )
 })
 
@@ -322,10 +478,6 @@ test('DNF980으로 시세가 모두 차단되면 503을 반환하고 점검 종�
   const request = globalThis.fetch
   const calls: string[] = []
   const mockFetch: typeof fetch = async (input, init) => {
-    if (input === manifestUrl) {
-      return NativeResponse.json(manifest)
-    }
-
     if (!(input instanceof Request) || new URL(input.url).hostname !== 'api.neople.co.kr') {
       return request(input, init)
     }
@@ -343,7 +495,7 @@ test('DNF980으로 시세가 모두 차단되면 503을 반환하고 점검 종�
   t.mock.method(globalThis, 'fetch', mockFetch)
   const options = await runtimeOptions()
   assert(options.packagePrices)
-  const api = await startApi(t, options.packagePrices)
+  const api = await startApi(t, { ...options.packagePrices, fetchManifest: async () => manifest })
   const search = options.search.searchCharacters
   const input = { serverId: 'cain', characterName: '합성', limit: 10 }
 
@@ -419,10 +571,6 @@ test('등록가를 받고 거래가에서 DNF980을 만나면 등록가를 유�
   t.mock.timers.enable({ apis: ['Date'], now: start })
   let salesCalls = 0
   const mockFetch: typeof fetch = async (input) => {
-    if (input === manifestUrl) {
-      return NativeResponse.json(manifest)
-    }
-
     assert(input instanceof Request)
     const url = new URL(input.url)
 
@@ -443,7 +591,10 @@ test('등록가를 받고 거래가에서 DNF980을 만나면 등록가를 유�
   t.mock.method(globalThis, 'fetch', mockFetch)
   const options = await runtimeOptions()
   assert(options.packagePrices)
-  const service = new PackagePricesService(options.packagePrices)
+  const service = new PackagePricesService(
+    { ...options.packagePrices, fetchManifest: async () => manifest },
+    sitePosts.hasPublishedAnalysis
+  )
   const partial = await service.getPrices(slug, 'old')
   assert.equal(partial.prices[otherId].listing.status, 'ok')
   assert.equal(partial.prices[otherId].sales.status, 'unavailable')
