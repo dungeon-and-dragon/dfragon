@@ -1,3 +1,4 @@
+import { FOREST_BAND_SECTIONS } from '@dfragon/lib/site-posts'
 import { useRef, useState } from 'react'
 import type { PackageArticle } from '#entities/blog'
 import { calculate, defaultInputs, type Calculator, type Prices } from '#pages/blog/calculator'
@@ -77,14 +78,14 @@ export function useAnalysisSections(slug: string, article: PackageArticle, ended
   const controls = useCalculator(article, latest)
 
   return [
-    { id: 'summary', title: '10개 구매 요약', body: <PurchaseSummary {...controls} /> },
-    { id: 'market', title: '구성품 경매장 시세', body: <Market {...controls} /> },
-    { id: 'routes', title: '판매 경로 비교', body: <Routes {...controls} /> },
-    { id: 'rounds', title: '회차별 부담액', body: <Rounds {...controls} /> },
-    { id: 'rewards', title: '종결 보상 실사용 비교', body: <Rewards {...controls} /> },
+    { id: 'summary', title: FOREST_BAND_SECTIONS.summary, body: <PurchaseSummary {...controls} /> },
+    { id: 'market', title: FOREST_BAND_SECTIONS.market, body: <Market {...controls} /> },
+    { id: 'routes', title: FOREST_BAND_SECTIONS.routes, body: <Routes {...controls} /> },
+    { id: 'rounds', title: FOREST_BAND_SECTIONS.rounds, body: <Rounds {...controls} /> },
+    { id: 'rewards', title: FOREST_BAND_SECTIONS.rewards, body: <Rewards {...controls} /> },
     {
       id: 'latest',
-      title: '지금 시세로 다시 계산하면',
+      title: FOREST_BAND_SECTIONS.latest,
       body: <LatestPrices latest={latest} {...controls} />
     }
   ]

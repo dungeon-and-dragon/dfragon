@@ -1,6 +1,6 @@
 import { sitePostKind, type SitePostDetail } from '@dfragon/lib/site-posts'
 import { Button, Switch, TableScroll, Tabs } from '@dfragon/ui'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { OpsRequestFailure } from '#ops-api/ops-client'
 import type { PostRow } from '#ops-api/ops-schemas'
 import { useSitePosts, useSitePost } from '#ops-app/ops-queries'
@@ -36,6 +36,39 @@ function EditPost({ id, ...props }: EditProps) {
       <Button onClick={props.close}>목록</Button>
     </div>
   )
+}
+
+const MAX_DELAY = 2_147_483_647
+
+function usePublicationTime(posts: readonly PostRow[] | undefined) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    let timer: number
+
+    function refresh() {
+      const current = Date.now()
+      setNow(current)
+      let next = Infinity
+
+      for (const post of posts ?? []) {
+        const time = Date.parse(post.publishedAt)
+
+        if (post.shown && time > current) {
+          next = Math.min(next, time)
+        }
+      }
+
+      if (next !== Infinity) {
+        timer = window.setTimeout(refresh, Math.min(next - current, MAX_DELAY))
+      }
+    }
+
+    refresh()
+
+    return () => window.clearTimeout(timer)
+  }, [posts])
+
+  return now
 }
 
 function PostRowView({
@@ -98,6 +131,7 @@ export function SitePostsPanel() {
   const [kind, setKind] = useState<Kind>('blog')
   const [editing, setEditing] = useState<EditId | null>(null)
   const { list, visibility, save } = useSitePosts()
+  const now = usePublicationTime(list.data?.posts)
 
   function select(value: unknown) {
     setKind(sitePostKind.parse(value))
@@ -170,7 +204,7 @@ export function SitePostsPanel() {
                 <tbody>
                   {posts.map((post) => (
                     <PostRowView
-                      readAt={list.dataUpdatedAt}
+                      readAt={now}
                       key={post.id}
                       post={post}
                       edit={setEditing}

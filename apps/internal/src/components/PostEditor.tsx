@@ -1,6 +1,7 @@
 import { seoulDateTime } from '#ops-app/format'
 import {
   sitePostDetail,
+  FOREST_BAND_SECTIONS,
   SITE_ANALYSIS_KEYS,
   SITE_TOOL_PATHS,
   SITE_POST_SLUG,
@@ -45,6 +46,9 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
   const [title, setTitle] = useState(original?.title ?? '')
   const [summary, setSummary] = useState(original?.summary ?? '')
   const [body, setBody] = useState(original?.bodyMarkdown ?? '')
+  const [analysisKey, setAnalysisKey] = useState<SitePostDetail['analysisKey']>(
+    original?.analysisKey ?? null
+  )
   const [category, setCategory] = useState(original?.category ?? 'update')
   const [publishedAt, setPublishedAt] = useState(() =>
     seoulDateTime(original?.publishedAt ?? new Date().toISOString())
@@ -52,6 +56,9 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
   const [invalid, setInvalid] = useState(false)
   const blog = kind === 'blog'
   const heading = blog ? '블로그' : '공지사항'
+  function changeAnalysis(event: ChangeEvent<HTMLSelectElement>) {
+    setAnalysisKey(sitePostDetail.shape.analysisKey.parse(event.target.value || null))
+  }
   function changeCategory(event: ChangeEvent<HTMLSelectElement>) {
     const next = event.target.value
     if (next === 'update' || next === 'tool' || next === 'stats') {
@@ -83,7 +90,6 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
     const noticeCategory = blog ? null : category
     const toolPath = form.get('toolPath') || null
     const baselineDate = form.get('baselineDate') || null
-    const analysisKey = form.get('analysisKey') || null
     const parsed = sitePostDetail.safeParse({
       title,
       summary,
@@ -201,7 +207,8 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
               <select
                 className={FIELD_INPUT}
                 name="analysisKey"
-                defaultValue={original?.analysisKey ?? ''}
+                value={analysisKey ?? ''}
+                onChange={changeAnalysis}
               >
                 <option value="">없음</option>
                 {SITE_ANALYSIS_KEYS.map((key) => (
@@ -266,6 +273,16 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
               <h1 className="text-xl">{title}</h1>
               <p className="text-fg-muted">{summary}</p>
               <PostMarkdown source={body} />
+              {analysisKey === 'forest-band' && (
+                <section className="section p-3" aria-label="패키지 분석">
+                  <h2 className="font-semibold">숲속의 유랑악단 패키지 분석</h2>
+                  <ol className="list-decimal pl-4">
+                    {Object.values(FOREST_BAND_SECTIONS).map((label) => (
+                      <li key={label}>{label}</li>
+                    ))}
+                  </ol>
+                </section>
+              )}
             </article>
           </div>
         </div>
