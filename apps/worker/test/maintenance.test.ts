@@ -80,6 +80,20 @@ for (const [name, html, start, end] of [
       detail('<span class="old">04:30 ~ 10:00</span>06:00 ~ 11:00'),
     '2026-12-24T06:00',
     '2026-12-24T11:00'
+  ],
+  [
+    '첫 요소 취소선',
+    '<style>td > span:first-child { text-decoration: line-through }</style>' +
+      detail('<span>04:30</span><span>06:00</span> ~ 11:00'),
+    '2026-12-24T06:00',
+    '2026-12-24T11:00'
+  ],
+  [
+    '인접 요소 취소선',
+    '<style>del + span { text-decoration: line-through }</style>' +
+      detail('06:00 ~ <del>10:00</del><span>10:30</span>11:00'),
+    '2026-12-24T06:00',
+    '2026-12-24T11:00'
   ]
 ]) {
   test(`${name} 정기점검 표의 유효한 시간을 한국 시각으로 읽는다`, async () => {
@@ -215,19 +229,57 @@ test('이전에 확인한 공지가 무점검 패치나 점검 취소로 바뀌�
 
   await job.run({}, context)
   page = list(
-    row(123, '무점검 패치 안내'),
+    row(123, '9/23(수) 무점검 패치 안내'),
     row(456, '임시점검 취소 안내 (수정)'),
     row(789, '[취소] 임시점검 안내'),
+    row(987, '[취소] 12/24(목) 정기점검 안내'),
+    row(654, '[취소] 전체 서버 임시점검 안내'),
+    row(765, '12/24(목) 일부 채널 임시점검 취소 안내'),
     row(321, '정기점검 및 무점검 패치 안내')
   )
   await job.run({}, context)
 
-  assert.deepEqual(withdrawn, ['123', '456', '789'])
+  assert.deepEqual(withdrawn.toSorted(), ['123', '456', '654', '765', '789', '987'])
   assert.deepEqual(
     saved.map((window) => [window.noticeId, window.parseStatus]),
     [
       ['123', 'parsed'],
       ['321', 'unparsed']
+    ]
+  )
+})
+
+test('점검 연장이나 시각 변경의 취소는 같은 공지의 기존 점검 일정을 철회하지 않는다', async () => {
+  let title = '임시점검 안내'
+  const { job, saved, withdrawn } = tracker(async (url) => {
+    if (url === listUrl) {
+      const page = list(row(123, title))
+
+      return new Response(page)
+    }
+
+    return new Response(detail('04:00 ~ 05:00'))
+  })
+
+  await job.run({}, context)
+
+  for (const revised of [
+    '[취소] 임시점검 연장 안내',
+    '(취소) 전체 서버 임시점검 시작 시각 변경 안내',
+    '임시점검 연장 취소 안내'
+  ]) {
+    title = revised
+    await job.run({}, context)
+  }
+
+  assert.deepEqual(withdrawn, [])
+  assert.deepEqual(
+    saved.map((window) => [window.noticeId, window.parseStatus]),
+    [
+      ['123', 'parsed'],
+      ['123', 'unparsed'],
+      ['123', 'unparsed'],
+      ['123', 'unparsed']
     ]
   )
 })
