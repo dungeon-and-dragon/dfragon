@@ -10,6 +10,27 @@ const apiKey = 'synthetic-neople-key'
 const identity = { serverId: 'cain', characterId: 'synthetic-character' }
 const signal = new AbortController().signal
 
+test('이름과 itemId 매물 조회는 합산하고 거래 내역은 별도로 집계한다', async (t) => {
+  const lines = []
+  const calls = startNeopleCallCounter((line) => lines.push(JSON.parse(line)))
+  t.after(calls.stop)
+
+  const neople = createNeopleClientForTest(apiKey, {
+    recordCall: calls.record,
+    fetch: async () => Response.json({ rows: [] })
+  })
+
+  await neople.auction({ itemName: '상자', wordType: 'match', sort: 'unitPrice:asc', limit: 10 })
+  await neople.auctionByItemId({ itemId: 'box', sort: 'unitPrice:asc', limit: 10 })
+  await neople.auctionSold({ itemId: 'box', limit: 100 })
+  calls.stop()
+
+  assert.deepEqual(lines, [
+    { code: 'NEOPLE_API_CALLS', operation: 'auction', count: 2 },
+    { code: 'NEOPLE_API_CALLS', operation: 'auctionSold', count: 1 }
+  ])
+})
+
 test('호출량은 요청 성공, 실패를 합쳐 10초마다 operation별 건수만 기록한다', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const lines = []

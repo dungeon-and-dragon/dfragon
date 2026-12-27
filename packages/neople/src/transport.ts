@@ -50,6 +50,7 @@ function readBody(rawBody: string, response: Response): unknown {
   } catch (error) {
     throw new NeopleRequestFailure(neopleStatusFailureKind(response.status), {
       cause: error,
+      invalidResponse: response.ok,
       upstream: { status: response.status, code: undefined }
     })
   }
@@ -107,7 +108,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
 
         // 검증 issue에 응답 값이 담길 수 있어 원인으로 넘기지 않는다.
         if (error instanceof SchemaValidationError) {
-          throw new NeopleRequestFailure('api')
+          throw new NeopleRequestFailure('api', { invalidResponse: true })
         }
 
         if (isTimeoutError(error)) {
