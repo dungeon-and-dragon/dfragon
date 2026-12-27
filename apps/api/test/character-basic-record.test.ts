@@ -1186,6 +1186,7 @@ for (const [name, database, connected] of [
       discord: undefined,
       database,
       scoreLibraryPath: null,
+      packageMarketUrl: 'https://dfragon.com/data/package-market.v1.json',
       professionsCatalogUrl: 'https://example.test/catalog.json',
       skillRatesModuleDirectory: null
     })

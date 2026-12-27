@@ -61,6 +61,8 @@ import {
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
+import { PackagePricesService } from '#application/package-prices/index.js'
+import type { PackagePriceDependencies } from '#application/package-prices/ports.js'
 import { ProfessionsService } from '#application/professions/index.js'
 import type { ProfessionPriceDependencies } from '#application/professions/ports.js'
 import type { ReadRecipeVisibility } from '#application/professions/repository.js'
@@ -136,6 +138,7 @@ export interface ApiServicesOptions {
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly readRecipeVisibility?: ReadRecipeVisibility
+  readonly packagePrices?: PackagePriceDependencies
   readonly professionPrices?: ProfessionPriceDependencies
   readonly fetchCharacterImage?: FetchCharacterImage
   readonly skillRates?: {
@@ -381,6 +384,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
+  const packagePrices = options.packagePrices && new PackagePricesService(options.packagePrices)
   const professions = new ProfessionsService(
     options.readRecipeVisibility,
     options.professionPrices ?? {
@@ -423,6 +427,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       todayGrade,
       soulPrices,
       conversionPrices,
+      packagePrices,
       professions,
       labItems
     },
