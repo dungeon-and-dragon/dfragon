@@ -37,7 +37,9 @@ import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
 import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
+  hasActiveRosterFilters,
   matchesRosterClearStatus,
+  matchesRosterFilter,
   matchesRosterMinFame,
   matchesRosterRole,
   matchesRosterSearch,
@@ -354,6 +356,14 @@ export function AdventureRosterTable({
     }
   }
 
+  const filteredRows = hasActiveRosterFilters(activeFilter)
+    ? rows.filter((row) => {
+        const rowColumns = columnsByAdventure?.get(row.adventureId) ?? columns
+
+        return matchesRosterFilter(row, rowColumns, activeFilter)
+      })
+    : rows
+
   const showPagination =
     table.totalRowCount > ROSTER_PAGE_SIZES[0] ||
     table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
@@ -391,7 +401,7 @@ export function AdventureRosterTable({
           </Button>
         </div>
       )}
-      <BulkVisibility rows={rows} table={table} draft={draft} />
+      <BulkVisibility rows={filteredRows} table={table} draft={draft} />
       <TableScroll
         onMeasure={onMeasure}
         render={
