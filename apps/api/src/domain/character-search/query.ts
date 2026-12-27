@@ -58,6 +58,7 @@ function decodeRawQuery(originalUrl: string): DecodedQueryPair[] {
   return pairs
 }
 
+const MAX_CHARACTER_SEARCH_LIMIT = 20
 const CHARACTER_RESULT_LIMIT_PATTERN = /^[0-9]+$/
 
 function validateSearchQuery(pairs: readonly DecodedQueryPair[]): NeopleCharacterSearchInput {
@@ -81,7 +82,12 @@ function validateSearchQuery(pairs: readonly DecodedQueryPair[]): NeopleCharacte
 
   const rawLimit = values.get('limit') ?? '10'
   const limit = Number(rawLimit)
-  if (!CHARACTER_RESULT_LIMIT_PATTERN.test(rawLimit) || limit < 1 || limit > 200) {
+
+  if (
+    !CHARACTER_RESULT_LIMIT_PATTERN.test(rawLimit) ||
+    limit < 1 ||
+    limit > MAX_CHARACTER_SEARCH_LIMIT
+  ) {
     throw new NeopleSearchFailure('query')
   }
 

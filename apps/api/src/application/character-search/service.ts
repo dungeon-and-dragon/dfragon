@@ -42,7 +42,7 @@ export class CharacterSearchService {
       nameCollator.compare(left.characterName, right.characterName)
     )
 
-    return this.withScores(rows)
+    return this.withScores(rows.slice(0, input.limit))
   }
 
   async candidates(input: NeopleCharacterSearchInput): Promise<CharacterCandidatesResponse> {

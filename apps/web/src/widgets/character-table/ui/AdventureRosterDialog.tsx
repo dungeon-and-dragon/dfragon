@@ -8,18 +8,10 @@ import {
   Pagination
 } from '@dfragon/ui'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import {
-  characterImageUrl,
-  CHARACTER_SERVER_NAMES,
-  type CharacterIdentity,
-  displayJobName,
-  isSameCharacter
-} from '#entities/character'
-import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { type CharacterIdentity, displayJobName, isSameCharacter } from '#entities/character'
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { PublicAdventure } from '#entities/adventure-guild'
-import { CharacterMetric } from './CharacterMetric'
-import { ScoreValue } from './ScoreValue'
+import { CharacterCardContent } from './CharacterCardContent'
 import './adventure-roster.css'
 
 export type RosterCharacter = PublicAdventure['characters'][number]
@@ -40,7 +32,7 @@ function DoubleChevron({ direction }: { direction: 'left' | 'right' }): React.JS
   )
 }
 
-function CharacterCard({
+function RosterCard({
   character,
   current,
   select
@@ -49,58 +41,23 @@ function CharacterCard({
   current: boolean
   select: (character: RosterCharacter) => void
 }): React.JSX.Element {
-  const { characterName, score, serverId, role, fame } = character
-  const [imageFailed, setImageFailed] = useState(false)
-
   function selectCharacter(): void {
     select(character)
-  }
-
-  function showMissingImage(): void {
-    setImageFailed(true)
   }
 
   return (
     <button
       type="button"
-      className="adventure-roster-card focus-ring"
+      className="character-card focus-ring"
       aria-current={current || undefined}
       onClick={selectCharacter}
     >
-      <span className="adventure-roster-art">
-        {imageFailed ? (
-          <span role="img" aria-label="캐릭터 이미지 없음" className="text-fg-subtle">
-            {MISSING_VALUE}
-          </span>
-        ) : (
-          <img
-            src={characterImageUrl(character)}
-            alt=""
-            draggable={false}
-            onError={showMissingImage}
-          />
-        )}
-      </span>
+      <CharacterCardContent
+        character={character}
+        job={displayJobName(character, character.role)}
+        scoreLabel={character.role === 'buffer' ? '버프 점수' : '장비 점수'}
+      />
       {current && <CheckIcon className="adventure-roster-current-icon size-icon-sm" />}
-      <span className="adventure-roster-identity">
-        <span className="adventure-roster-name" title={characterName}>
-          {characterName}
-        </span>
-        <span className="adventure-roster-character-meta">
-          <span className="badge bg-inset text-fg-muted">{CHARACTER_SERVER_NAMES[serverId]}</span>
-          <span className="adventure-roster-job">{displayJobName(character, role)}</span>
-        </span>
-      </span>
-      <span className="adventure-roster-metrics">
-        <span className="adventure-roster-metric">
-          <span>명성</span>
-          <CharacterMetric kind="fame" value={fame} />
-        </span>
-        <span className="adventure-roster-metric">
-          <span>{role === 'buffer' ? '버프 점수' : '장비 점수'}</span>
-          <ScoreValue score={score ?? undefined} />
-        </span>
-      </span>
     </button>
   )
 }
@@ -286,7 +243,7 @@ function RosterPages({
         <ul className="adventure-roster-grid">
           {visibleCharacters.map((character) => (
             <li key={`${character.serverId}/${character.characterId}`}>
-              <CharacterCard
+              <RosterCard
                 character={character}
                 current={current !== undefined && isSameCharacter(character, current)}
                 select={select}

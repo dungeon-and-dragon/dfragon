@@ -125,7 +125,7 @@ test('검색 HTTP는 raw 구조와 UTF-8 오류를 공급자 호출 전에 거�
     'characterName=ab&serverId=future-server',
     'characterName=ab&limit=',
     'characterName=ab&limit=0',
-    'characterName=ab&limit=201',
+    'characterName=ab&limit=21',
     'characterName=ab&limit=-1',
     'characterName=ab&limit=1.0',
     'characterName=ab&limit=1e2',
@@ -141,6 +141,28 @@ test('검색 HTTP는 raw 구조와 UTF-8 오류를 공급자 호출 전에 거�
       )
     }
     expectSearchError(await rawGet(base, '/characters'), 400, 'INVALID_SEARCH_QUERY', queryMessage)
+  })
+})
+
+test('공급자가 요청보다 많이 보내도 이름순으로 정렬한 뒤 요청한 수만큼 반환한다', async () => {
+  await withSearchApp(async ({ base, calls, upstream }) => {
+    const upstreamRows = ['ab3', 'ab1', 'ab2'].map((characterName) => ({
+      characterId: characterName,
+      characterName,
+      serverId: 'cain',
+      fame: 1000
+    }))
+
+    upstream.body = { rows: upstreamRows }
+
+    const response = await fetch(`${base}/characters?characterName=ab&limit=2`)
+    assert.equal(response.status, 200)
+    assert.equal(calls[0].query.limit, '2')
+    const { rows } = await response.json()
+    assert.deepEqual(
+      rows.map((row) => row.characterName),
+      ['ab1', 'ab2']
+    )
   })
 })
 
