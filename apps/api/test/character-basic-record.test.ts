@@ -760,7 +760,8 @@ test('누락한 아이템 상세를 다시 받으면 같은 관측 시각에 증
     slotName: '상의',
     slotId: 'JACKET',
     itemId: 'test-jacket',
-    amplificationName: '차원의 지능'
+    amplificationName: '차원의 지능',
+    enchant: { status: [{ name: '힘', value: 100 }] }
   }
   payloads.equipment.equipment = [item]
   let lookups = 0
