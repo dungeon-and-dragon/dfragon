@@ -9,7 +9,6 @@ const LIST_URL = `${NOTICE_ROOT}/list?categoryType=1`
 const NOTICE_ORIGIN = new URL(NOTICE_ROOT).origin
 const NOTICE_PATH = /^\/community\/news\/notice\/(\d+)$/
 const WHITESPACE = /\s+/g
-const TIMEOUT_MS = 10000
 
 function readList(html: string): MaintenanceNotice[] {
   const document = JSDOM.fragment(html)
@@ -56,11 +55,7 @@ export class DnfMaintenanceNotices implements MaintenanceNotices {
   constructor(readonly request: typeof fetch = fetch) {}
 
   async #html(url: string): Promise<string> {
-    const signal = AbortSignal.timeout(TIMEOUT_MS)
-    const response = await this.request(url, {
-      signal,
-      redirect: 'error'
-    })
+    const response = await this.request(url, { redirect: 'error' })
 
     if (!response.ok) {
       await response.body?.cancel()

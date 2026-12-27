@@ -41,10 +41,7 @@ export function readPublishedAt(document: Document): Date | null {
 }
 
 function removeCancelled(document: Document) {
-  for (const element of document.querySelectorAll('del, s, strike')) {
-    element.remove()
-  }
-
+  const cancelled = new Set(document.querySelectorAll('del, s, strike'))
   const elements = new Set(document.querySelectorAll('.notice_guide *'))
 
   for (const guide of document.querySelectorAll('.notice_guide')) {
@@ -57,8 +54,12 @@ function removeCancelled(document: Document) {
     const style = document.defaultView?.getComputedStyle(element)
 
     if (style && LINE_THROUGH.test(`${style.textDecoration} ${style.textDecorationLine}`)) {
-      element.remove()
+      cancelled.add(element)
     }
+  }
+
+  for (const element of cancelled) {
+    element.remove()
   }
 }
 

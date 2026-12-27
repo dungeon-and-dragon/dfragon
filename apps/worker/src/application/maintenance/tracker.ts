@@ -3,19 +3,30 @@ import { defineJob } from '#application/jobs/index.js'
 import type { MaintenanceNotices } from './ports.js'
 import type { MaintenanceRepository } from './repository.js'
 
-const PATCH = /무\s*점검\s*패치/
-const MAINTENANCE = /(?:정기|임시)\s*점검/
-const CANCELLED = /^(?:\[취소\]|\(취소\))|점검\s*취소(?:\s*안내)?(?:\s*\(수정\))?$/
+const NOTICE_DATE = /^\d{1,2}\/\d{1,2}(?:\([월화수목금토일]\))?\s*/
+const NOTICE_SCOPE = /^(?:전체\s*서버|일부\s*(?:서버|채널))\s*/
+const CANCEL_MARKER = /^(?:\[취소\]|\(취소\))\s*/
+const MAINTENANCE_NOTICE = /^(?:정기|임시)\s*점검(?:\s*안내)?(?:\s*\(수정\))?$/
+const CANCELLATION_NOTICE = /^(?:정기|임시)\s*점검\s*취소(?:\s*안내)?(?:\s*\(수정\))?$/
+const PATCH_NOTICE = /^무\s*점검\s*패치(?:\s*안내)?(?:\s*\(수정\))?$/
 
 function isWithdrawn(title: string) {
-  if (PATCH.test(title)) {
-    return !title.replace(PATCH, '').includes('점검')
+  const subject = title.replace(NOTICE_DATE, '')
+
+  if (PATCH_NOTICE.test(subject)) {
+    return true
   }
 
-  const maintenance = MAINTENANCE.test(title)
-  const multiple = title.replace(MAINTENANCE, '').includes('점검')
+  const notice = subject
+    .replace(CANCEL_MARKER, '')
+    .replace(NOTICE_DATE, '')
+    .replace(NOTICE_SCOPE, '')
 
-  return maintenance && !multiple && CANCELLED.test(title)
+  if (CANCEL_MARKER.test(subject)) {
+    return MAINTENANCE_NOTICE.test(notice)
+  }
+
+  return CANCELLATION_NOTICE.test(notice)
 }
 
 export class MaintenanceService {
