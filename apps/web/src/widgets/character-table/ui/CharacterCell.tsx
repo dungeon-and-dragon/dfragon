@@ -58,14 +58,13 @@ export function CharacterCell({
   const narrowDetails = stackOnCompact ? 'max-md:max-w-full max-md:flex-wrap max-md:gap-y-0' : ''
   const desktopDetails = stackJob ? 'md:contents' : ''
   const nameSize = stackOnCompact ? 'max-md:max-w-full max-md:shrink-0' : ''
-  const nameWrap = stackJob ? 'md:whitespace-normal md:wrap-anywhere' : ''
   const jobPlacement = stackJob ? 'md:col-span-full md:whitespace-normal md:wrap-anywhere' : ''
-  const stackGap = stackJob ? 'md:gap-2' : ''
+  const stackedCell = stackJob ? 'md:min-w-max md:gap-2' : ''
 
-  const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize} ${nameWrap}`
+  const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`
 
   return (
-    <div className={`flex min-w-0 items-center gap-3 ${portraitGap} ${stackGap}`}>
+    <div className={`flex min-w-0 items-center gap-3 ${portraitGap} ${stackedCell}`}>
       {portrait == null ? (
         <PortraitPreview src={image}>{portraitFrame}</PortraitPreview>
       ) : (
