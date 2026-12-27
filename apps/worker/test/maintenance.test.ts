@@ -43,6 +43,15 @@ async function read(html: string, title = '정기점검 안내') {
   return notices.read({ noticeId: '123', noticeUrl: detailUrl, title })
 }
 
+test('취소된 대상을 제외하고 공백을 정리한 채널 이름을 보존한다', async () => {
+  const first = await read(detail('04:30 ~ 10:00', undefined, ' A  채널 '))
+  const next = await read(detail('04:30 ~ 10:00', undefined, '<del>A 채널</del> B&nbsp; 채널'))
+  assert.equal(first.scope, 'partial')
+  assert.equal(next.scope, 'partial')
+  assert.equal(first.targetText, 'A 채널')
+  assert.equal(next.targetText, 'B 채널')
+})
+
 for (const [name, html, start, end] of [
   ['일반', detail('04:30 ~ 10:00'), '2026-12-24T04:30', '2026-12-24T10:00'],
   [

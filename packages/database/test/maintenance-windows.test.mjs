@@ -140,14 +140,14 @@ test('점검 일정 migration 뒤 같은 공지의 정상 수정만 반영하고
   await saveMaintenanceWindow(client, { ...early, noticeId: 'past' })
   await withdrawMaintenanceWindow(client, 'past', failedCheck)
   const notifications = await client.$queryRaw`
-    SELECT target_key, content FROM dnf_notifications WHERE kind = 'maintenance' ORDER BY target_key`
+    SELECT target_key, content FROM dnf_notifications WHERE kind = 'maintenance' ORDER BY revision`
   assert.deepEqual(
     notifications.map((row) => row.target_key),
-    ['123:early', '123:extended', '123:moved', '123:original']
+    ['123:original:1', '123:extended:2', '123:moved:3', '123:early:4']
   )
-  assert.ok(notifications[0].content.includes('2026-12-24 05:00 ~ 2026-12-24 10:10 KST'))
+  assert.ok(notifications[3].content.includes('2026-12-24 05:00 ~ 2026-12-24 10:10 KST'))
   assert.ok(notifications[0].content.includes(notice.noticeUrl))
-  assert.ok(notifications[3].content.startsWith('[새 점검]'))
+  assert.ok(notifications[0].content.startsWith('[새 점검]'))
 
   await withdrawMaintenanceWindow(client, '123', failedCheck)
   assert.deepEqual(await windows.findMany(), [])

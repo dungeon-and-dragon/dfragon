@@ -74,12 +74,16 @@ test('Secret이 없거나 수동으로 실행하면 알림을 보내거나 발�
 })
 
 test('긴 미리보기의 끝에 이모지가 걸려도 DB에 저장할 수 있는 문자열을 남긴다', async () => {
-  const { repository } = store([{ ...item, content: '가'.repeat(1999) + '🎁본문' }])
+  const prefix = '가'.repeat(1998)
+  const { repository } = store([
+    { ...item, content: prefix },
+    { ...item, targetKey: '2:b', content: '🎁본문' }
+  ])
   const service = new NotificationService(repository, undefined)
   const summary = await service.deliver(true)
 
   assert.ok('preview' in summary && typeof summary.preview === 'string')
-  assert.equal(summary.preview, '가'.repeat(1999) + '🎁')
+  assert.equal(summary.preview, '가'.repeat(1998) + '\n🎁')
 })
 
 test('Discord가 확인한 메시지 ID를 저장하고 wait와 멘션 차단을 요청한다', async (t) => {
@@ -106,6 +110,35 @@ test('Discord가 확인한 메시지 ID를 저장하고 wait와 멘션 차단을
   assert.deepEqual(results, [{ status: 'sent', messageId: '123', sentAt: now }])
 })
 
+test('메시지가 너무 길면 URL만 보내고 URL 자체가 너무 길면 발송하지 않는다', async (t) => {
+  const url = 'https://df.nexon.com/pg/' + 'x'.repeat(1900)
+  const tooLong = url + 'y'.repeat(100)
+  const title = '제목'.repeat(120)
+  const { repository, results } = store(
+    [url, tooLong].map((targetKey) => ({
+      kind: 'news_link',
+      targetKey,
+      content: title + '\n' + targetKey,
+      attemptCount: 0
+    }))
+  )
+  const messages: string[] = []
+  const send = await mockSender(t, async (input, init) => {
+    const { content } = await new Request(input, init).json()
+    messages.push(content)
+
+    return Response.json({ id: '11' })
+  })
+  const service = new NotificationService(repository, send, () => now)
+  const summary = await service.deliver(false)
+  assert.deepEqual(messages, [url])
+  assert.equal(summary.failed, 1)
+  assert.deepEqual(results, [
+    { status: 'sent', sentAt: now, messageId: '11' },
+    { status: 'failed' }
+  ])
+})
+
 for (const status of [401, 403, 404, 429, 503]) {
   test(`Discord HTTP ${status} 응답에 맞게 중단하거나 재시도 시각을 기록한다`, async (t) => {
     const next = { ...item, targetKey: '2:b', attemptCount: 3 }
@@ -114,7 +147,13 @@ for (const status of [401, 403, 404, 429, 503]) {
     const send = await mockSender(t, async () => {
       calls++
 
-      return new Response(null, { status, headers: { 'Retry-After': '91.5' } })
+      const body = new ReadableStream({
+        cancel() {
+          throw new Error('cancel failed')
+        }
+      })
+
+      return new Response(body, { status, headers: { 'Retry-After': '91.5' } })
     })
     const service = new NotificationService(repository, send, () => now)
     const summary = await service.deliver(false)
@@ -198,6 +237,7 @@ test('점검 변경별로 한 번씩 보내고 링크는 함께 보내며 재시
   for (const [hash, start, end] of [
     ['new', 4, 11],
     ['extended', 4, 12],
+    ['new', 4, 11],
     ['moved', 5, 12],
     ['early', 5, 10]
   ] as const) {
@@ -219,7 +259,9 @@ test('점검 변경별로 한 번씩 보내고 링크는 함께 보내며 재시
     await saveMaintenanceWindow(client, notice)
     assert.equal((await service.deliver(false)).sent, 0)
   }
-  assert.equal(messages.length, 4)
+  assert.equal(messages.length, 5)
+  assert.ok(messages[2].includes('[점검 변경]'))
+  assert.ok(messages[2].includes('11:00 KST'))
   const shop = {
     source: 'seriashop',
     normalizedUrl: 'https://df.nexon.com/community/news/seriashop/2',
@@ -249,13 +291,13 @@ test('점검 변경별로 한 번씩 보내고 링크는 함께 보내며 재시
   assert.equal((await restarted.deliver(false)).sent, 2)
   await recordNewsLinks(client, [shop, event], due, '31')
   assert.equal((await restarted.deliver(false)).sent, 0)
-  assert.equal(messages.length, 5)
-  assert.ok(messages[4].includes(shop.normalizedUrl))
-  assert.ok(messages[4].includes(event.normalizedUrl))
+  assert.equal(messages.length, 6)
+  assert.ok(messages[5].includes(shop.normalizedUrl))
+  assert.ok(messages[5].includes(event.normalizedUrl))
   assert.deepEqual(
     await client.$queryRaw`
     SELECT DISTINCT status, attempt_count, discord_message_id FROM dnf_notifications WHERE kind = 'news_link'`,
-    [{ status: 'sent', attempt_count: 2, discord_message_id: '5' }]
+    [{ status: 'sent', attempt_count: 2, discord_message_id: '6' }]
   )
 
   await recordNewsLinks(
@@ -277,5 +319,31 @@ test('점검 변경별로 한 번씩 보내고 링크는 함께 보내며 재시
   )
   await assert.rejects(interrupted.deliver(false), { message: 'DB unavailable' })
   assert.equal((await restarted.deliver(false)).ambiguous, 1)
-  assert.equal(messages.length, 6)
+  assert.equal(messages.length, 7)
+
+  const endsAt = new Date('2026-12-24T12:00:00+09:00')
+  const partial = {
+    noticeId: '32',
+    noticeUrl: 'https://df.nexon.com/community/news/notice/32',
+    title: '채널 임시점검',
+    kind: 'temporary',
+    scope: 'partial',
+    parseStatus: 'parsed',
+    checkedAt: now,
+    publishedAt: null,
+    startsAt: now,
+    endsAt
+  } as const
+  await saveMaintenanceWindow(client, { ...partial, targetText: 'A 채널', sourceHash: 'a' })
+  const unavailable = await mockSender(t, async () => new Response(null, { status: 503 }))
+  const retrying = new NotificationService(repository, unavailable, () => now)
+  assert.equal((await retrying.deliver(false)).retry, 1)
+  await saveMaintenanceWindow(client, { ...partial, targetText: 'B 채널', sourceHash: 'b' })
+  await saveMaintenanceWindow(client, { ...partial, targetText: 'B 채널', sourceHash: 'title' })
+  assert.equal((await service.deliver(false)).sent, 0)
+  assert.equal((await restarted.deliver(false)).sent, 1)
+  assert.equal((await restarted.deliver(false)).sent, 1)
+  assert.equal((await restarted.deliver(false)).sent, 0)
+  assert.ok(messages[7].includes('A 채널'))
+  assert.ok(messages[8].includes('B 채널'))
 })
