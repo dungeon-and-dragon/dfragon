@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { type TestContext, test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { PackagePricesService } from '../src/application/package-prices/index.js'
 import type { PackagePriceDependencies } from '../src/application/package-prices/ports.js'
+import { packageMarketManifest } from '../src/domain/package-prices/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
@@ -60,6 +62,19 @@ async function startApi(t: TestContext, packagePrices: PackagePriceDependencies)
       fetch(origin + url, { headers: { Authorization: 'Bearer synthetic-auth' } })
   }
 }
+
+test('웹의 공개 시세 목록은 API 스키마에 맞고 같은 글과 버전의 조합을 두 번 허용하지 않는다', () => {
+  const file = new URL('../../../web/public/data/package-market.v1.json', import.meta.url)
+  const source: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  const parsed = packageMarketManifest.parse(source)
+  assert.deepEqual(parsed, source)
+
+  const entry = parsed.packages.find((item) => item.slug === 'forest-band')
+  assert.ok(entry)
+  const duplicate = { ...entry, itemIds: [otherId] }
+  const packages = [...parsed.packages, duplicate]
+  assert.throws(() => packageMarketManifest.parse({ ...parsed, packages }))
+})
 
 test('미등록 글, 다른 버전, 중복 파라미터와 강제 갱신 요청은 경매장을 조회하지 않는다', async (t) => {
   const calls: string[] = []
