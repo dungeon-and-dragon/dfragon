@@ -1,6 +1,9 @@
 import { type EpicSoulSlot, recoverEpicSouls } from '@dfragon/lib/epic-soul-recovery'
 import { isRecord } from '@dfragon/lib/utils/shape-check'
+import { z } from 'zod'
 import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
+
+const equipmentListSchema = z.array(z.unknown()).nullable()
 
 export interface WornEpicSoulSlot {
   readonly slotId: EpicSoulSlot
@@ -14,6 +17,10 @@ export interface WornEpicSoulSlot {
 export interface WornEpicSouls {
   readonly total: number
   readonly slots: readonly WornEpicSoulSlot[]
+}
+
+export function hasValidEquipmentList({ equipment }: CharacterPayload): boolean {
+  return equipmentListSchema.safeParse(equipment).success
 }
 
 function equippedItems(equipment: CharacterPayload): CharacterPayload[] {
