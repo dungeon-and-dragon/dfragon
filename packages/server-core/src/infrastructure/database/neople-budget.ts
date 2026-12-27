@@ -1,6 +1,7 @@
 import { createDatabaseClient, readDatabaseConfiguration } from '@dfragon/database'
 import { createNeopleBudget, type NeopleBudgetStore } from '@dfragon/neople'
 import { z } from 'zod'
+import { createSignalJournal } from './neople-signal-journal.js'
 
 const USERS = {
   api: 'neople_budget_api',
@@ -34,6 +35,7 @@ export function createPostgresNeopleBudget(
     throw new Error('Missing Neople budget configuration')
   }
 
+  const journal = createSignalJournal(environment.NEOPLE_BUDGET_SIGNAL_DIR, service)
   const client = createDatabaseClient(configuration, {
     maxConnections: 3,
     connectionTimeoutMs: 1000,
@@ -53,6 +55,13 @@ export function createPostgresNeopleBudget(
 
       return grant
     },
+    async report({ id, reason }) {
+      const rows =
+        await client.$queryRaw`SELECT neople_budget.report(${id}::uuid, ${reason}::text) AS recorded`
+      const [result] = recordedSchema.parse(rows)
+
+      return result.recorded
+    },
     async record(token, event) {
       const rows =
         await client.$queryRaw`SELECT neople_budget.record(${token}::uuid, ${event}::text) AS recorded`
@@ -62,7 +71,13 @@ export function createPostgresNeopleBudget(
     }
   }
 
-  const budget = createNeopleBudget(store)
+  const budget = createNeopleBudget(store, journal)
 
-  return { budget, close: () => client.$disconnect() }
+  return {
+    budget,
+    async close() {
+      await budget.close()
+      await client.$disconnect()
+    }
+  }
 }

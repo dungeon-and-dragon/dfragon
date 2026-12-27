@@ -1,10 +1,12 @@
 import { addAbortListener } from 'node:events'
 import timers from 'node:timers/promises'
+import { NeopleRequestFailure, isNeopleKeyRejected } from './failure.js'
 import {
-  NeopleRequestFailure,
-  type NeopleUpstreamResponse,
-  isNeopleKeyRejected
-} from './failure.js'
+  type NeopleSignalJournal,
+  type NeopleStopSignal,
+  type StopReason,
+  createStopSignals
+} from './stop-signals.js'
 import type { NeopleMaintenanceGuard } from './transport.js'
 
 type Grant =
@@ -12,11 +14,12 @@ type Grant =
   | { decision: 'wait'; waitMs: number }
   | { decision: 'keyRejected' | 'rateLimited' }
 
-type StopReason = 'keyRejected' | 'rateLimited'
-type LeaseEvent = StopReason | 'confirm' | 'started' | 'release'
+type StopInput = { status: number; code?: never } | { code: string; status?: never }
+type LeaseEvent = 'confirm' | 'dispatched' | 'release'
 
 export interface NeopleBudgetStore {
   acquire(): Promise<Grant>
+  report(signal: NeopleStopSignal): Promise<boolean>
   record(token: string, event: LeaseEvent): Promise<boolean>
 }
 
@@ -27,7 +30,7 @@ function unavailable() {
   return new NeopleRequestFailure('unavailable', { blockedBy: 'coordination' })
 }
 
-function stopReason(upstream: NeopleUpstreamResponse): StopReason | undefined {
+function stopReason(upstream: StopInput): StopReason | undefined {
   if (isNeopleKeyRejected(upstream)) {
     return 'keyRejected'
   }
@@ -37,9 +40,9 @@ function stopReason(upstream: NeopleUpstreamResponse): StopReason | undefined {
   }
 }
 
-export function createNeopleBudget(store: NeopleBudgetStore) {
+export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSignalJournal) {
+  const signals = createStopSignals((signal) => store.report(signal), journal)
   let pending = Promise.resolve()
-  let signalLost = false
 
   async function record(token: string, event: LeaseEvent) {
     try {
@@ -49,34 +52,37 @@ export function createNeopleBudget(store: NeopleBudgetStore) {
     }
   }
 
-  function lease(token: string) {
-    let started: Promise<boolean> | undefined
-    const signals = new Map<StopReason, Promise<boolean>>()
+  function lease(token: string, before: number) {
+    let dispatched: Promise<boolean> | undefined
+    let reported: Promise<void> | undefined
 
     return {
-      started() {
-        started = record(token, 'started')
+      async confirm() {
+        if (signals.blocked() || performance.now() - before >= MAX_GRANT_AGE_MS) {
+          throw unavailable()
+        }
+
+        const confirmed = await record(token, 'confirm')
+
+        if (!confirmed || signals.blocked() || performance.now() - before >= MAX_GRANT_AGE_MS) {
+          throw unavailable()
+        }
       },
-      observe(upstream: NeopleUpstreamResponse) {
+      dispatched() {
+        dispatched = record(token, 'dispatched')
+      },
+      observe(upstream: StopInput) {
         const reason = stopReason(upstream)
 
-        if (reason && !signals.has(reason)) {
-          const saved = record(token, reason).then((ok) => {
-            if (!ok) {
-              signalLost = true
-            }
-
-            return ok
-          })
-
-          signals.set(reason, saved)
+        if (reason) {
+          reported = signals.enqueue(reason)
         }
       },
       async release() {
-        const saved = await Promise.all(signals.values())
+        await reported
 
-        // 시작 확인을 잃었으면 다음 시작 시각을 알 수 없어 DB가 만료시킬 때까지 남긴다.
-        if (saved.includes(false) || (started && !(await started))) {
+        // 실제 전송 시각을 반영하지 못하면 다음 시작을 앞당기지 않도록 만료 때까지 남긴다.
+        if (dispatched && !(await dispatched)) {
           return
         }
 
@@ -97,8 +103,14 @@ export function createNeopleBudget(store: NeopleBudgetStore) {
     for (;;) {
       signal.throwIfAborted()
 
-      if (signalLost) {
-        throw unavailable()
+      if (signals.blocked()) {
+        await signals.flush()
+
+        if (signals.blocked()) {
+          throw unavailable()
+        }
+
+        signal.throwIfAborted()
       }
 
       if (maintenance?.isBlocked()) {
@@ -123,17 +135,9 @@ export function createNeopleBudget(store: NeopleBudgetStore) {
         signal.throwIfAborted()
         await maintenance?.refresh()
 
-        if (!(await record(token, 'confirm'))) {
-          throw unavailable()
-        }
-
         signal.throwIfAborted()
 
-        if (signalLost || performance.now() - before >= MAX_GRANT_AGE_MS) {
-          throw unavailable()
-        }
-
-        return lease(token)
+        return lease(token, before)
       } catch (error) {
         await record(token, 'release')
 
@@ -143,6 +147,7 @@ export function createNeopleBudget(store: NeopleBudgetStore) {
   }
 
   return {
+    close: signals.close,
     acquire(signal: AbortSignal, maintenance?: NeopleMaintenanceGuard) {
       // 같은 프로세스의 대기자마다 DB를 조회하지 않고 맨 앞 요청만 허가를 기다린다.
       return new Promise<ReturnType<typeof lease>>((resolve, reject) => {

@@ -154,7 +154,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
           let errorStatus: number | undefined
 
           const send = scheduledFetch(deps.fetch, () => {
-            lease?.started()
+            lease?.dispatched()
             onFetch?.()
           })
 
@@ -164,6 +164,9 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
               fetch: async (request: Request, init?: RequestInit) => {
                 if (deps.budget) {
                   lease = await deps.budget.acquire(request.signal, maintenance)
+                  checkMaintenance()
+                  request.signal.throwIfAborted()
+                  await lease.confirm()
                 } else {
                   const refresh = maintenance?.refresh()
 
@@ -183,7 +186,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                 errorStatus = response.ok ? undefined : response.status
 
                 if (errorStatus !== undefined) {
-                  lease?.observe({ status: errorStatus, code: undefined })
+                  lease?.observe({ status: errorStatus })
                 }
 
                 return response
@@ -205,8 +208,9 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                     : requestFailure(error)
 
                 if (sent) {
-                  if (failure.upstream) {
-                    lease?.observe(failure.upstream)
+                  // 헤더의 HTTP 상태와 뒤늦게 읽은 본문 코드는 각각 별도 신호다.
+                  if (failure.upstream?.code) {
+                    lease?.observe({ code: failure.upstream.code })
                   }
 
                   observation?.fail(failure, options.signal?.aborted ?? false, errorStatus)

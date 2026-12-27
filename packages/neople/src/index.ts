@@ -1,3 +1,4 @@
+export type { NeopleSignalJournal, NeopleStopSignal } from './stop-signals.js'
 export { type NeopleBudget, type NeopleBudgetStore, createNeopleBudget } from './budget.js'
 export { type RecordNeopleCall, startNeopleCallCounter } from './call-counter.js'
 export { type NeopleFeature, type NeopleRequestLog, startNeopleRequestLog } from './request-log.js'
