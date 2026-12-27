@@ -352,6 +352,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
 it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다', async () => {
   window.history.replaceState(null, '', '/notices')
   await act(async () => root.render(<WebApp host={host} />))
+  await vi.waitFor(() => expect(container.querySelector('main [role="tabpanel"]')).not.toBeNull())
 
   const main = container.querySelector('main')!
   const tabs = [...main.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
@@ -379,6 +380,7 @@ it.each(['/notices?category=unknown', '/notices?category=blog&category=tool'])(
   async (path) => {
     window.history.replaceState(null, '', path)
     await act(async () => root.render(<WebApp host={host} />))
+    await vi.waitFor(() => expect(container.querySelector('main [role="tabpanel"]')).not.toBeNull())
 
     const main = container.querySelector('main')!
     expect(main.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('전체')

@@ -80,7 +80,9 @@ it('공지사항에서 블로그 탭의 글을 열고 뒤로 가면 같은 탭�
     expect(post.getAttribute('href')).toBe('/blog/find-party')
     await act(async () => post.click())
     expect(window.location.pathname).toBe('/blog/find-party')
-    expect(container.querySelector('main h1')?.textContent).toBe('파티원 이름으로 찾기')
+    await vi.waitFor(() =>
+      expect(container.querySelector('main h1')?.textContent).toBe('파티원 이름으로 찾기')
+    )
 
     await act(async () => window.history.back())
     await vi.waitFor(() =>
