@@ -357,7 +357,10 @@ export function tokensFromTheme(themeCss, fonts, meta) {
       groups
     },
     spacing: { tokens: families.spacing },
-    radius: { tokens: families.radius },
+    radius: {
+      note: 'corner-shape: squircle을 지원하는 브라우저에서는 bundle.css가 스쿼클용 반경을 적용한다.',
+      tokens: families.radius
+    },
     shadow: { tokens: families.shadow },
     gradient: {
       note: '다크 값은 color-rarity-*-start, -end 토큰의 다크 값으로 그린다.',
@@ -482,8 +485,8 @@ async function readPreviews(componentStylesheets) {
   )
 }
 
-function classCandidates(htmlFiles, colorTokens) {
-  const candidates = new Set()
+function classCandidates(htmlFiles, tokens) {
+  const candidates = new Set(['rounded-full'])
 
   for (const html of htmlFiles) {
     for (const [, classes] of html.matchAll(CLASS_ATTRIBUTE_PATTERN)) {
@@ -493,8 +496,12 @@ function classCandidates(htmlFiles, colorTokens) {
     }
   }
 
-  // artifact로 새로 그리는 화면의 클래스는 미리 읽을 수 없으므로 색 utility는 모두 낸다.
-  for (const token of colorTokens) {
+  // artifact로 새로 그리는 화면의 클래스는 미리 읽을 수 없으므로 색과 모서리 utility는 모두 낸다.
+  for (const token of tokens.radius.tokens) {
+    candidates.add(`rounded-${token.name.slice('radius-'.length)}`)
+  }
+
+  for (const token of tokens.color.tokens) {
     if (!token.name.startsWith('color-')) {
       continue
     }
@@ -636,7 +643,7 @@ export async function buildDesignSystem({
   const previewHtml = previews.map((preview) => {
     return preview.html
   })
-  const candidates = classCandidates(previewHtml, tokens.color.tokens)
+  const candidates = classCandidates(previewHtml, tokens)
   const compiled = await compileStylesheet(componentStylesheets, candidates)
   const projectDirectory = join(outputDirectory, 'design-system', 'project')
 

@@ -113,6 +113,16 @@
   color-scheme: dark;
 }
 
+*,
+::before,
+::after {
+  corner-shape: squircle;
+}
+
+.rounded-full {
+  corner-shape: round;
+}
+
 /* Root font-size는 지정하지 않는다. */
 body {
   margin: 0;

@@ -124,6 +124,7 @@
   border: 2px solid var(--btn-fg);
   border-right-color: transparent;
   border-radius: 50%;
+  corner-shape: round;
   animation: var(--animate-spin);
 }
 
