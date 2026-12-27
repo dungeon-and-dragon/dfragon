@@ -53,7 +53,7 @@ interface NeopleRequestFailureOptions extends ErrorOptions {
   characterNotFound?: boolean
   upstream?: NeopleUpstreamResponse
   keyUnavailable?: boolean
-  blockedBy?: 'queueFull' | 'queueTimeout' | 'maintenance'
+  blockedBy?: 'queueFull' | 'queueTimeout' | 'maintenance' | 'coordination'
 }
 
 /**

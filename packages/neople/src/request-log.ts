@@ -86,6 +86,7 @@ function rejectionReason(error: NeopleRequestFailure, cancelled: boolean) {
   }
 
   if (
+    error.blockedBy === 'coordination' ||
     error.blockedBy === 'maintenance' ||
     error.blockedBy === 'queueFull' ||
     error.blockedBy === 'queueTimeout'
