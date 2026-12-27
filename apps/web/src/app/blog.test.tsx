@@ -1,6 +1,7 @@
 import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
 import { afterAll, afterEach, expect, it, vi } from 'vitest'
 import type { BlogPost } from '#entities/blog'
+import { analysis, packagePost } from '#testing/story-support/package-fixture'
 import { getRouter } from './router'
 
 const SITE_NAVIGATION = /<nav[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/nav>/
@@ -111,4 +112,29 @@ it('한글 주소의 공개 글을 직접 열면 글과 현재 메뉴, 발행 �
   expect(html).toContain('id="results"')
   expect(html).toContain('서버와 명성을 확인합니다.')
   expect(header).toMatch(RELATED_TOOL_LINK)
+})
+
+it('패키지 글의 발행 요약, 네 표와 판매 종료 상태를 시세 요청 없이 서버에서 그린다', async () => {
+  const path = '/blog/' + packagePost.slug
+  blogFixture.posts = [packagePost]
+  const response = await renderBlogPath(path)
+  const html = await response.text()
+  expect(response.status).toBe(200)
+  expect(html).toContain('381,500원')
+  expect(html).toContain('144,494원')
+  for (const section of ['market', 'routes', 'rounds', 'rewards']) {
+    expect(html).toContain('aria-labelledby="' + section + '"')
+  }
+  expect(html).toContain('10회 이득 (원)')
+  expect(html).toContain('23,000,000')
+  expect(html).toContain('조회 중')
+  expect(html).not.toContain('aria-labelledby="latest"')
+  blogFixture.posts = [
+    { ...packagePost, analysis: { ...analysis, saleEndsAt: '2020-01-01T00:00:00Z' } }
+  ]
+  const ended = await renderBlogPath(path)
+  const past = await ended.text()
+  expect(past).toContain('판매 종료')
+  expect(past).toContain('과거 분석')
+  expect(past).toContain('144,494원')
 })
