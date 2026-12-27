@@ -4,7 +4,9 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
-  type SyntheticEvent
+  type SyntheticEvent,
+  useEffect,
+  useRef
 } from 'react'
 import type { OwnedAdventure } from '#entities/account'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
@@ -386,6 +388,10 @@ function FlagRow({
   onMove: (source: string, target: string) => void
   children: ReactNode
 }): React.JSX.Element {
+  const endPreview = useRef<() => void>(undefined)
+
+  useEffect(() => () => endPreview.current?.(), [])
+
   function prepareDrag(event: PointerEvent<HTMLTableRowElement>): void {
     const row = event.currentTarget
     const handle = row.querySelector<HTMLButtonElement>('[data-character-order-handle]')
@@ -420,6 +426,7 @@ function FlagRow({
 
     event.dataTransfer.setData(CHARACTER_ORDER_DATA, id)
     event.dataTransfer.effectAllowed = 'move'
+    endPreview.current = showRowDragPreview(event)
   }
 
   function allowDrop(event: DragEvent<HTMLTableRowElement>): void {
@@ -436,12 +443,16 @@ function FlagRow({
     }
   }
 
+  const dragCursorClassName = disabled
+    ? ''
+    : ' @min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:cursor-grab'
+
   return (
     <tr
       className={
-        disabled
-          ? undefined
-          : '@min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:cursor-grab'
+        'data-[drag-preview]:pointer-events-none data-[drag-preview]:relative data-[drag-preview]:z-raised data-[drag-preview]:bg-surface data-[drag-preview]:transition-none ' +
+        'data-[drag-preview]:outline-1 data-[drag-preview]:-outline-offset-1 data-[drag-preview]:outline-solid data-[drag-preview]:outline-signal' +
+        dragCursorClassName
       }
       onPointerDownCapture={prepareDrag}
       onPointerUp={resetDrag}
@@ -454,6 +465,53 @@ function FlagRow({
       {children}
     </tr>
   )
+}
+
+function showRowDragPreview(event: DragEvent<HTMLTableRowElement>): () => void {
+  const row = event.currentTarget
+  const { ownerDocument } = row
+  const image = ownerDocument.createElement('canvas')
+  image.width = 1
+  image.height = 1
+  image.className = 'pointer-events-none fixed top-0 left-0'
+  ownerDocument.body.append(image)
+  event.dataTransfer.setDragImage(image, 0, 0)
+
+  const pickupOffset = event.clientY - row.getBoundingClientRect().top
+  let translation = 0
+  row.dataset.dragPreview = ''
+  const listeners = new AbortController()
+  const { signal } = listeners
+
+  function movePreview(event: globalThis.DragEvent): void {
+    const bounds = row.parentElement?.getBoundingClientRect()
+
+    if (bounds === undefined) {
+      return
+    }
+
+    const { top, height } = row.getBoundingClientRect()
+    const originalTop = top - translation
+    const previewTop = Math.min(
+      bounds.bottom - height,
+      Math.max(bounds.top, event.clientY - pickupOffset)
+    )
+    translation = previewTop - originalTop
+    row.style.translate = `0 ${translation}px`
+  }
+
+  function endPreview(): void {
+    listeners.abort()
+    image.remove()
+    delete row.dataset.dragPreview
+    row.style.removeProperty('translate')
+  }
+
+  ownerDocument.addEventListener('dragover', movePreview, { signal })
+  ownerDocument.addEventListener('drop', endPreview, { capture: true, signal })
+  row.addEventListener('dragend', endPreview, { signal })
+
+  return endPreview
 }
 
 function CharacterOrderCell({
