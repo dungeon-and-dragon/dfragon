@@ -3,6 +3,8 @@ import { defineJob } from '#application/jobs/index.js'
 import type { MaintenanceNotices } from './ports.js'
 import type { MaintenanceRepository } from './repository.js'
 
+export const NOTICE_INTERVAL_MINUTES = 10
+
 const NOTICE_DATE = /^\d{1,2}\/\d{1,2}(?:\([월화수목금토일]\))?\s*/
 const NOTICE_SCOPE = /^(?:전체\s*서버|일부\s*(?:서버|채널))\s*/
 const CANCEL_MARKER = /^(?:\[취소\]|\(취소\))\s*/
@@ -72,7 +74,7 @@ export function createMaintenanceJob(service: MaintenanceService) {
     name: 'dnf-maintenance-notices',
     displayName: '던전앤파이터 점검 공지 확인',
     description: '공식 공지에서 정기점검, 임시점검 시간과 대상을 확인해 저장합니다.',
-    schedule: '*/10 * * * *',
+    schedule: `*/${NOTICE_INTERVAL_MINUTES} * * * *`,
     argsSchema,
     delayMinutes: 5,
     neopleApi: null,
