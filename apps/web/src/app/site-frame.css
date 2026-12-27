@@ -215,8 +215,6 @@
 
 .site-nav-item[aria-current='page'] {
   background: var(--color-inset);
-  box-shadow: inset 2px 0 0 var(--color-signal);
-  font-weight: var(--font-weight-semibold);
 }
 
 .site-nav-item:hover,
