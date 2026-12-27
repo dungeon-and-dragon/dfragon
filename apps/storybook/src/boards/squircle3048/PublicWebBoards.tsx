@@ -12,10 +12,12 @@ import { CharacterSimulatorScreen } from '#pages/character-simulator'
 import { ListBox } from '#shared/ui/ListBox'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
-import { SquircleVariantCard, VariantToolbar } from './SquircleScope'
+import { SquircleVariantCard, usePortalVariantSync, VariantToolbar } from './SquircleScope'
 import {
   SCREEN_FILTER_ITEMS,
   type ScreenFilter,
+  SIMULATOR_CURRENT_DISPLAY,
+  type SquircleVariant,
   variantsForScreenFilter
 } from './squircle-variants'
 
@@ -69,7 +71,11 @@ export function PublicWebSimulatorBoard({
   initialFilter?: ScreenFilter
 }): React.JSX.Element {
   const [filter, setFilter] = useState<ScreenFilter>(initialFilter)
+  const [hoveredVariant, setHoveredVariant] = useState<SquircleVariant | null>(null)
   const visibleVariants = variantsForScreenFilter(filter)
+  const activePortalVariant = visibleVariants.length === 1 ? visibleVariants[0] : hoveredVariant
+
+  usePortalVariantSync(activePortalVariant)
 
   return (
     <div className="squircle3048-board">
@@ -81,15 +87,21 @@ export function PublicWebSimulatorBoard({
         onValueChange={setFilter}
       />
       <div className="squircle3048-stack">
-        {visibleVariants.map((variant) => (
-          <SquircleVariantCard
-            key={variant.id}
-            variant={variant}
-            bodyClassName="squircle3048-screen-body"
-          >
-            <SimulatorPreview />
-          </SquircleVariantCard>
-        ))}
+        {visibleVariants.map((variant) => {
+          const displayOverride = variant.id === 'current' ? SIMULATOR_CURRENT_DISPLAY : undefined
+
+          return (
+            <SquircleVariantCard
+              key={variant.id}
+              variant={variant}
+              bodyClassName="squircle3048-screen-body"
+              displayOverride={displayOverride}
+              onActivate={setHoveredVariant}
+            >
+              <SimulatorPreview />
+            </SquircleVariantCard>
+          )
+        })}
       </div>
     </div>
   )
@@ -123,7 +135,11 @@ export function PublicWebSearchBoard({
   initialFilter?: ScreenFilter
 }): React.JSX.Element {
   const [filter, setFilter] = useState<ScreenFilter>(initialFilter)
+  const [hoveredVariant, setHoveredVariant] = useState<SquircleVariant | null>(null)
   const visibleVariants = variantsForScreenFilter(filter)
+  const activePortalVariant = visibleVariants.length === 1 ? visibleVariants[0] : hoveredVariant
+
+  usePortalVariantSync(activePortalVariant)
 
   return (
     <div className="squircle3048-board">
@@ -140,6 +156,7 @@ export function PublicWebSearchBoard({
             key={variant.id}
             variant={variant}
             bodyClassName="squircle3048-screen-body"
+            onActivate={setHoveredVariant}
           >
             <SearchPreview />
           </SquircleVariantCard>

@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 export type SquircleVariantId = 'current' | 'a-squircle' | 'b-squircle' | 'a-round' | 'b-round'
 
 export type SquircleVariant = Readonly<{
@@ -11,6 +13,11 @@ export type SquircleVariant = Readonly<{
     panel: string
     portrait: string
   }>
+}>
+
+export type SquircleDisplayOverride = Readonly<{
+  shapeLabel?: string
+  portraitLabel?: string
 }>
 
 export const SQUIRCLE_VARIANTS: readonly SquircleVariant[] = [
@@ -76,6 +83,11 @@ export const SQUIRCLE_VARIANTS: readonly SquircleVariant[] = [
   }
 ]
 
+export const SIMULATOR_CURRENT_DISPLAY: SquircleDisplayOverride = {
+  shapeLabel: 'round, 초상화 squircle',
+  portraitLabel: '20% / 40% squircle'
+}
+
 export type MatrixPreset = 'all' | 'core' | 'a' | 'b'
 
 export const MATRIX_PRESET_ITEMS: readonly Readonly<{ value: MatrixPreset; label: string }>[] = [
@@ -100,6 +112,16 @@ export const SCREEN_FILTER_ITEMS: readonly Readonly<{ value: ScreenFilter; label
   ...SQUIRCLE_VARIANTS.map(({ id, label }) => ({ value: id, label }))
 ]
 
+const PORTAL_ATTR = 'data-squircle-portal-variant'
+const PORTAL_VARS = [
+  '--squircle3048-portal-radius-badge',
+  '--squircle3048-portal-radius-icon',
+  '--squircle3048-portal-radius-control',
+  '--squircle3048-portal-radius-panel',
+  '--squircle3048-portal-radius-portrait',
+  '--squircle3048-portal-corner-shape'
+] as const
+
 export function variantOf(id: SquircleVariantId): SquircleVariant {
   const found = SQUIRCLE_VARIANTS.find((variant) => variant.id === id)
 
@@ -116,4 +138,50 @@ export function variantsForScreenFilter(filter: ScreenFilter): readonly Squircle
   }
 
   return [variantOf(filter)]
+}
+
+// current는 제품 기본 CSS(2px, round, CharacterSummary 현행 초상화)를 그대로 두기 위해 오버라이드를 넣지 않는다.
+export function variantScopeStyle(variant: SquircleVariant): CSSProperties | undefined {
+  if (variant.id === 'current') {
+    return undefined
+  }
+
+  const { tokens, shape } = variant
+
+  return {
+    '--radius-badge': tokens.badge,
+    '--radius-icon': tokens.icon,
+    '--radius-control': tokens.control,
+    '--radius-panel': tokens.panel,
+    '--radius-portrait': tokens.portrait,
+    '--squircle3048-corner-shape': shape
+  } as CSSProperties
+}
+
+export function applyPortalVariant(variant: SquircleVariant | null): void {
+  if (typeof document === 'undefined') {
+    return
+  }
+
+  const root = document.documentElement
+
+  if (variant === null || variant.id === 'current') {
+    root.removeAttribute(PORTAL_ATTR)
+
+    for (const property of PORTAL_VARS) {
+      root.style.removeProperty(property)
+    }
+
+    return
+  }
+
+  const { tokens, shape } = variant
+
+  root.setAttribute(PORTAL_ATTR, variant.id)
+  root.style.setProperty('--squircle3048-portal-radius-badge', tokens.badge)
+  root.style.setProperty('--squircle3048-portal-radius-icon', tokens.icon)
+  root.style.setProperty('--squircle3048-portal-radius-control', tokens.control)
+  root.style.setProperty('--squircle3048-portal-radius-panel', tokens.panel)
+  root.style.setProperty('--squircle3048-portal-radius-portrait', tokens.portrait)
+  root.style.setProperty('--squircle3048-portal-corner-shape', shape)
 }

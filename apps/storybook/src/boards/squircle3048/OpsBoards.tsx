@@ -5,10 +5,11 @@ import { OpsScreen } from '#ops-app/OpsScreen'
 import type { OpsPageId } from '#ops-app/pages'
 import { FakeOpsApi, job, labCandidate, type RunBody, run } from '#ops-testing/fake-ops-api'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
-import { SquircleVariantCard, VariantToolbar } from './SquircleScope'
+import { SquircleVariantCard, usePortalVariantSync, VariantToolbar } from './SquircleScope'
 import {
   SCREEN_FILTER_ITEMS,
   type ScreenFilter,
+  type SquircleVariant,
   variantsForScreenFilter
 } from './squircle-variants'
 
@@ -249,7 +250,11 @@ export function OpsComparisonBoard({
   initialFilter?: ScreenFilter
 }): React.JSX.Element {
   const [filter, setFilter] = useState<ScreenFilter>(initialFilter)
+  const [hoveredVariant, setHoveredVariant] = useState<SquircleVariant | null>(null)
   const visibleVariants = variantsForScreenFilter(filter)
+  const activePortalVariant = visibleVariants.length === 1 ? visibleVariants[0] : hoveredVariant
+
+  usePortalVariantSync(activePortalVariant)
 
   return (
     <div className="squircle3048-board">
@@ -262,7 +267,7 @@ export function OpsComparisonBoard({
       />
       <div className="squircle3048-stack">
         {visibleVariants.map((variant) => (
-          <SquircleVariantCard key={variant.id} variant={variant}>
+          <SquircleVariantCard key={variant.id} variant={variant} onActivate={setHoveredVariant}>
             <OpsPreview page={page} />
           </SquircleVariantCard>
         ))}

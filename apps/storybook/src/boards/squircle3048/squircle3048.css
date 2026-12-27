@@ -189,54 +189,17 @@
   min-height: auto;
 }
 
+/* 고정 열 합계가 720px을 넘는 실험실 후보 표가 390px 폭에서 헤더 겹침 없이 가로 스크롤되도록 최소 폭을 확보한다. */
+.squircle3048-ops-frame .table-scroll > .table-wide {
+  min-width: 1120px;
+}
+
 /*
- * 보드 스코프 안에서만 radius 토큰과 corner-shape를 덮어쓴다.
+ * radius 수치와 corner-shape 값은 squircle-variants.ts에서 인라인 CSS 변수로 주입한다.
  * current는 제품 기본 CSS(2px, round, CharacterSummary 현행 초상화)를 그대로 둔다.
  */
-.squircle3048-scope[data-squircle-variant='a-squircle'] {
-  --radius-badge: 7px;
-  --radius-icon: 9px;
-  --radius-control: 11px;
-  --radius-panel: 18px;
-  --radius-portrait: 34%;
-  --squircle3048-corner-shape: squircle;
-}
-
-.squircle3048-scope[data-squircle-variant='b-squircle'] {
-  --radius-badge: 10px;
-  --radius-icon: 13px;
-  --radius-control: 18px;
-  --radius-panel: 28px;
-  --radius-portrait: 40%;
-  --squircle3048-corner-shape: squircle;
-}
-
-.squircle3048-scope[data-squircle-variant='a-round'] {
-  --radius-badge: 4px;
-  --radius-icon: 5px;
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --radius-portrait: 18%;
-  --squircle3048-corner-shape: round;
-}
-
-.squircle3048-scope[data-squircle-variant='b-round'] {
-  --radius-badge: 6px;
-  --radius-icon: 7px;
-  --radius-control: 10px;
-  --radius-panel: 16px;
-  --radius-portrait: 20%;
-  --squircle3048-corner-shape: round;
-}
-
-.squircle3048-scope[data-squircle-variant='a-squircle'] *,
-.squircle3048-scope[data-squircle-variant='b-squircle'] * {
-  corner-shape: squircle;
-}
-
-.squircle3048-scope[data-squircle-variant='a-round'] *,
-.squircle3048-scope[data-squircle-variant='b-round'] * {
-  corner-shape: round;
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) * {
+  corner-shape: var(--squircle3048-corner-shape);
 }
 
 /* 원형 요소는 squircle에서도 corner-shape: round를 유지한다. */
@@ -269,6 +232,56 @@
 .squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) .tooltip-card,
 .squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current'])
   .tooltip-portrait {
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+/* Base UI Portal로 body에 열리는 팝오버, 셀렉트, 툴팁에도 활성 변형의 토큰과 corner-shape를 적용한다. */
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *) {
+  --radius-badge: var(--squircle3048-portal-radius-badge);
+  --radius-icon: var(--squircle3048-portal-radius-icon);
+  --radius-control: var(--squircle3048-portal-radius-control);
+  --radius-panel: var(--squircle3048-portal-radius-panel);
+  --radius-portrait: var(--squircle3048-portal-radius-portrait);
+  --squircle3048-corner-shape: var(--squircle3048-portal-corner-shape);
+}
+
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
+  * {
+  corner-shape: var(--squircle3048-corner-shape);
+}
+
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
+  :is(.rounded-full, .status-dot, .status-spinner, .btn[data-loading]::after) {
+  corner-shape: round;
+}
+
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
+  .size-game-icon {
+  border-radius: var(--radius-icon);
+  overflow: hidden;
+}
+
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
+  .portrait {
+  border-radius: var(--radius-portrait);
+  corner-shape: var(--squircle3048-corner-shape);
+}
+
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  .tooltip-positioner:not(.squircle3048-scope *)
+  .tooltip {
+  border-radius: var(--radius-badge);
+}
+
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  .tooltip-positioner:not(.squircle3048-scope *)
+  :is(.tooltip:has(> :is(.tooltip-card, .tooltip-portrait)), .tooltip-card, .tooltip-portrait) {
   border-radius: var(--radius-panel);
   overflow: hidden;
 }

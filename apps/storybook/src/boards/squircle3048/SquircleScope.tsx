@@ -1,8 +1,22 @@
 import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
-import type { ReactNode } from 'react'
-import { SegmentedChips } from '#shared/ui/SegmentedChips'
-import type { SquircleVariant } from './squircle-variants'
+import { type ReactNode, useEffect } from 'react'
+import {
+  applyPortalVariant,
+  type SquircleDisplayOverride,
+  type SquircleVariant,
+  variantScopeStyle
+} from './squircle-variants'
 import './squircle3048.css'
+
+export function usePortalVariantSync(variant: SquircleVariant | null): void {
+  useEffect(() => {
+    applyPortalVariant(variant)
+
+    return () => {
+      applyPortalVariant(null)
+    }
+  }, [variant])
+}
 
 export function VariantToolbar<Value extends string>({
   title,
@@ -20,14 +34,7 @@ export function VariantToolbar<Value extends string>({
   return (
     <header className="squircle3048-toolbar">
       <h1 className="squircle3048-toolbar-title">{title}</h1>
-      <SegmentedChips>
-        <ChipGroup
-          aria-label={ariaLabel}
-          items={items}
-          value={value}
-          onValueChange={onValueChange}
-        />
-      </SegmentedChips>
+      <ChipGroup aria-label={ariaLabel} items={items} value={value} onValueChange={onValueChange} />
     </header>
   )
 }
@@ -36,23 +43,36 @@ export function SquircleVariantCard({
   variant,
   scopeRef,
   bodyClassName,
+  displayOverride,
+  onActivate,
   children
 }: {
   variant: SquircleVariant
   scopeRef?: React.Ref<HTMLDivElement>
   bodyClassName?: string
+  displayOverride?: SquircleDisplayOverride
+  onActivate?: (variant: SquircleVariant) => void
   children: ReactNode
 }): React.JSX.Element {
   const { id, label, shape, tokens } = variant
+  const shapeLabel = displayOverride?.shapeLabel ?? shape
+  const portraitLabel = displayOverride?.portraitLabel ?? tokens.portrait
   const scopeClassName =
     bodyClassName !== undefined ? `squircle3048-scope ${bodyClassName}` : 'squircle3048-scope'
+  const scopeStyle = variantScopeStyle(variant)
+
+  function handleActivate(): void {
+    if (onActivate !== undefined) {
+      onActivate(variant)
+    }
+  }
 
   return (
     <section aria-label={label} className="squircle3048-card">
       <div className="squircle3048-card-head">
         <div className="squircle3048-card-title-row">
           <h2 className="squircle3048-card-title">{label}</h2>
-          <span className="badge badge-sm bg-inset text-fg-muted num">{shape}</span>
+          <span className="badge badge-sm bg-inset text-fg-muted num">{shapeLabel}</span>
         </div>
         <dl className="squircle3048-token-list">
           <div className="squircle3048-token-pair">
@@ -73,11 +93,19 @@ export function SquircleVariantCard({
           </div>
           <div className="squircle3048-token-pair">
             <dt>portrait</dt>
-            <dd>{tokens.portrait}</dd>
+            <dd>{portraitLabel}</dd>
           </div>
         </dl>
       </div>
-      <div ref={scopeRef} data-squircle-variant={id} className={scopeClassName}>
+      <div
+        ref={scopeRef}
+        data-squircle-variant={id}
+        className={scopeClassName}
+        style={scopeStyle}
+        onPointerEnter={handleActivate}
+        onPointerDownCapture={handleActivate}
+        onFocusCapture={handleActivate}
+      >
         {children}
       </div>
     </section>
