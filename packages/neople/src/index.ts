@@ -39,4 +39,4 @@ export {
   characterBasicSchema,
   characterSkillStyleSchema
 } from './schemas.js'
-export type { FetchTransport, ScheduleNeopleRequest } from './transport.js'
+export type { FetchTransport, NeopleMaintenanceGuard, ScheduleNeopleRequest } from './transport.js'

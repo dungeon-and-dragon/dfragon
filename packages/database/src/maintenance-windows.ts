@@ -70,3 +70,25 @@ export async function saveMaintenanceWindow(
     WHERE current_window.checked_at <= EXCLUDED.checked_at
       AND (EXCLUDED.parse_status = 'parsed' OR current_window.parse_status = 'unparsed')`
 }
+
+const EMERGENCY_CODE = 'NEOPLE_DNF980'
+
+export async function readNeopleMaintenance(client: DatabaseClient, now: Date) {
+  const [windows, latest] = await Promise.all([
+    client.$queryRaw<Array<{ startsAt: Date; endsAt: Date }>>`
+      SELECT starts_at AS "startsAt", ends_at AS "endsAt" FROM dnf_maintenance_windows
+      WHERE parse_status = 'parsed' AND scope = 'all' AND ends_at > ${now}`,
+    client.workerEvent.findFirst({
+      where: { code: EMERGENCY_CODE },
+      orderBy: { occurredAt: 'desc' },
+      select: { occurredAt: true }
+    })
+  ])
+
+  return { windows, observedAt: latest?.occurredAt }
+}
+
+export async function recordNeopleMaintenance(client: DatabaseClient, occurredAt: Date) {
+  // DNF980에는 공지 번호와 종료 시각이 없어 공지 기반 일정과 분리한다.
+  await client.workerEvent.create({ data: { occurredAt, code: EMERGENCY_CODE, details: {} } })
+}

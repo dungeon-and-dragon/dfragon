@@ -22,7 +22,14 @@ export type ScheduleNeopleRequest = <Result>(
 
 export const sendNeopleRequest: ScheduleNeopleRequest = (request) => request()
 
+export interface NeopleMaintenanceGuard {
+  refresh(): Promise<void> | undefined
+  isBlocked(): boolean
+  observeMaintenance(): void
+}
+
 export interface TransportDependencies {
+  maintenance?: NeopleMaintenanceGuard
   fetch?: FetchTransport
   origin: string
   recordCall?: RecordNeopleCall
@@ -43,7 +50,11 @@ export interface Transport {
   ): Promise<StandardSchemaV1InferOutput<Schema>>
 }
 
-function readBody(rawBody: string, response: Response): unknown {
+function readBody(
+  rawBody: string,
+  response: Response,
+  maintenance?: NeopleMaintenanceGuard
+): unknown {
   let body: unknown
   try {
     body = JSON.parse(rawBody)
@@ -56,9 +67,16 @@ function readBody(rawBody: string, response: Response): unknown {
   }
   const failure = classifyNeopleUpstreamFailure(body, response.status, response.ok)
   if (failure) {
+    const upstream = toUpstreamResponse(body, response.status)
+
+    if (upstream.code === 'DNF980') {
+      // 대기열이 다음 요청을 실행하기 전에 같은 프로세스의 호출을 막는다.
+      maintenance?.observeMaintenance()
+    }
+
     throw new NeopleRequestFailure(failure, {
       characterNotFound: isCharacterNotFound(body),
-      upstream: toUpstreamResponse(body, response.status)
+      upstream
     })
   }
 
@@ -66,7 +84,14 @@ function readBody(rawBody: string, response: Response): unknown {
 }
 
 export function createTransport(apiKey: string, deps: TransportDependencies): Transport {
-  const { recordCall, schedule = sendNeopleRequest } = deps
+  const { maintenance, recordCall, schedule = sendNeopleRequest } = deps
+
+  function checkMaintenance() {
+    if (maintenance?.isBlocked()) {
+      throw new NeopleRequestFailure('unavailable')
+    }
+  }
+
   const neople = ky.create({
     baseUrl: deps.origin,
     fetch: deps.fetch,
@@ -79,16 +104,33 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
   return {
     async get(operation, path, schema, options = {}) {
       try {
+        const refresh = maintenance?.refresh()
+
+        if (refresh) {
+          await refresh
+        }
+
+        checkMaintenance()
+
         return await schedule(
           () =>
             neople
               .get(path, {
                 ...options,
-                ...(recordCall && {
-                  fetch: (request: Request, init?: RequestInit) => {
-                    if (!request.signal.aborted) {
-                      recordCall(operation)
+                ...((recordCall || maintenance) && {
+                  fetch: async (request: Request, init?: RequestInit) => {
+                    const refresh = maintenance?.refresh()
+
+                    if (refresh) {
+                      await refresh
                     }
+
+                    checkMaintenance()
+
+                    if (!request.signal.aborted) {
+                      recordCall?.(operation)
+                    }
+
                     const fetch = deps.fetch ?? globalThis.fetch.bind(globalThis)
 
                     return fetch(request, init)
@@ -96,7 +138,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                 }),
                 // Only parseJson sees the response status while ky's .json() keeps its timeout on the body read.
                 // Reading response.text() directly after awaiting the request would leave the body unbounded.
-                parseJson: (rawBody, { response }) => readBody(rawBody, response)
+                parseJson: (rawBody, { response }) => readBody(rawBody, response, maintenance)
               })
               .json(schema),
           options.signal

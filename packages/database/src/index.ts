@@ -417,6 +417,8 @@ export type {
   ProfessionRecipeVisibility
 } from './profession-recipe-visibility.js'
 export {
+  readNeopleMaintenance,
+  recordNeopleMaintenance,
   saveMaintenanceWindow,
   withdrawMaintenanceWindow,
   type MaintenanceSchedule,
