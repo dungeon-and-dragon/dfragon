@@ -117,6 +117,8 @@ export interface ApiServicesOptions {
     | 'readFreshStoredPayloads'
   >
   readonly timelineRequests?: TimelineSyncRequestRepository
+  readonly stopNeople?: () => void
+  readonly closeNeople?: () => Promise<void>
   readonly closeDatabase?: () => Promise<void>
   readonly readMaintenance?: MaintenanceStore['read']
   readonly checkReady?: () => Promise<void>
@@ -452,6 +454,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     close(closeServer: () => Promise<void>): Promise<void> {
       return runCloseSteps([
         // server는 열린 요청이 끝나야 닫히므로, 진행 중인 요청을 먼저 취소한다.
+        () => options.stopNeople?.(),
         () => search.close(),
         // 시뮬레이션은 진행 중인 계산을 끊지 않고 기다리므로, 그 계산이 쓰는 점수 worker보다 먼저 닫는다.
         () => equipmentSimulation.close(),
@@ -462,6 +465,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         () => clearStats.close(),
         closeServer,
         () => labPrices?.close(),
+        () => options.closeNeople?.(),
         // worker를 멈추면 기다리던 계산이 점수 없이 끝나므로, 상세 조회가 진행 중인 요청을 취소한 뒤에 멈춘다.
         () => engine.close(),
         () => options.closeDatabase?.()

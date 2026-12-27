@@ -9,6 +9,7 @@ import {
 import { CLEAR_CONTENTS } from '@dfragon/server-core/domain/content-clears/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 // 실제 PostgreSQL에서 API가 만드는 연결 풀을 쓴다. 값은 모두 합성이며 Neople은 부르지 않는다.
@@ -89,7 +90,7 @@ test('클리어 통계 쿼리가 끝나지 않는 동안에도 랭킹과 세트 
   }
 
   const { app } = await createApiHttpApp({
-    ...createApiRuntimeOptions(await readRuntimeConfiguration(environment)),
+    ...createApiRuntimeOptions(await readRuntimeConfiguration(environment), testNeopleBudget()),
     writeAccessLog: () => undefined
   })
   await app.listen(0, '127.0.0.1')

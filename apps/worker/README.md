@@ -33,6 +33,9 @@ Worker의 Neople 요청 속도 제한과 동기화 요청 우선순위는 `src/i
 | `SERIASHOP_DISCORD_WEBHOOK_URL_FILE` | 선택 | 점검과 신규 링크 알림용 Discord 웹훅 URL 파일의 절대 경로 |
 | `CHARACTER_IMPORT_FILES` | 필수 | 캐릭터 목록 파일의 절대 경로. 여러 개면 쉼표로 잇습니다 |
 | `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | 운영 Neople key 직접 입력 또는 key 파일의 절대 경로 |
+| `NEOPLE_BUDGET_DB_HOST`, `NEOPLE_BUDGET_DB_PORT` | 필수 | 제품 DB와 분리한 Neople 조정 DB 주소와 포트 |
+| `NEOPLE_BUDGET_DB_PASSWORD_FILE` 또는 `NEOPLE_BUDGET_DB_PASSWORD` | 필수 | `neople_budget_worker` 계정 비밀번호 파일의 절대 경로 또는 직접 입력 |
+| `NEOPLE_BUDGET_SIGNAL_DIR` | 필수 | 중단 신호를 저장할 worker 전용 쓰기 가능한 영구 디렉터리의 절대 경로 |
 | `CHARACTER_COLLECTOR_REQUESTS_PER_SECOND` | 선택 | worker 전체의 초당 Neople 요청 수. 최대 50이며 없으면 5입니다 |
 | `CHARACTER_COLLECTOR_CONCURRENCY` | 선택 | worker 전체의 동시 Neople 요청 수(1~1024). 없으면 1입니다 |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 또는 `DB_PASSWORD_FILE` | 필수 | [API의 DB 입력](../api/README.md#db와-migration)과 같습니다 |
@@ -59,3 +62,13 @@ podman build --platform linux/amd64 --build-arg SOURCE_COMMIT="$(git rev-parse H
 `DB_HOST`를 지정하고 비밀번호 입력을 둘 다 생략하면 `/run/secrets/db_password`를 읽습니다.
 Neople key 입력을 둘 다 생략하면 `/run/secrets/neople_api_key`를 읽습니다.
 실제 PostgreSQL을 붙인 검사는 [API 컨테이너 검사](../api/README.md#컨테이너-검사)가 API 이미지와 함께 실행합니다.
+
+### 요청 테이블과 점검 통합 테스트
+
+제품 migration을 적용한 별도 로컬 테스트 DB `worker_test`와 같은 이름의 전용 계정, 합성 비밀번호 `synthetic`을 사용합니다.
+다른 worker가 사용하지 않고 타임라인 요청과 활성 점검 기록이 없는 DB에서 실행합니다.
+점검 중 재시작 테스트는 [조정 DB 테스트 설정](../../packages/server-core/README.md)에 맞춰 준비한 로컬 PostgreSQL의 포트도 지정합니다.
+
+```sh
+DFRAGON_TEST_WORKER_DATABASE_PORT=5432 NEOPLE_BUDGET_TEST_PORT=5432 pnpm --filter @dfragon/worker test
+```

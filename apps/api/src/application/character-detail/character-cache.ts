@@ -9,7 +9,7 @@ import type {
   NeopleStageTimings,
   RecordNeopleStage
 } from '@dfragon/server-core/application/character-detail/index.js'
-import { createSharedFetch } from './shared-fetch.js'
+import { createSharedFetch } from '#application/shared-fetch.js'
 
 export const CHARACTER_REFRESH_MIN_INTERVAL_MS = 60 * 1000
 // One character keeps about 35KB of raw sections plus the detail service's stored response (about 150KB), so

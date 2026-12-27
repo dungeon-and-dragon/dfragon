@@ -1,3 +1,4 @@
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { type TestContext, test } from 'node:test'
@@ -40,7 +41,7 @@ async function runtimeOptions() {
     PACKAGE_MARKET_URL: manifestUrl
   })
 
-  return createApiRuntimeOptions(configuration)
+  return createApiRuntimeOptions(configuration, testNeopleBudget())
 }
 
 async function startApi(t: TestContext, packagePrices: PackagePriceDependencies) {

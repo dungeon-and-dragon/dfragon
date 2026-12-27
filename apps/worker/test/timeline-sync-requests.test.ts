@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
+import { NeopleRequestFailure } from '@dfragon/neople'
 import type { TimelineSyncRequest, TimelineSyncRequestKind } from '@dfragon/database'
 import { createNeopleCharacterTimeline } from '@dfragon/server-core/infrastructure/neople/index.js'
 import { createTimelineItemDetails } from '../src/infrastructure/neople/index.js'
@@ -17,6 +18,7 @@ import {
   type TimelineSyncRequestRepositories,
   TimelineSyncRequestService
 } from '../src/application/timeline-sync/sync-requests.js'
+import { testConnection } from './fixtures/worker-budget.js'
 
 const emptyInputs: TimelineInputs = { events: [], items: [] }
 const seasons = [
@@ -362,6 +364,7 @@ test('시즌 받기는 정기 동기화가 처음 받은 시각 직전 분까지
 test('점검 중 재시작하면 요청을 집지 않고, DNF980으로 중단된 요청도 점검 뒤 다시 받는다', async (t) => {
   const start = Date.parse('2026-12-24T04:30:00+09:00')
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: start })
+  t.mock.method(performance, 'now', () => Date.now())
   const { waiting, pause } = pauses(t, [5000, 60_000])
   const held = request('sync', 'held')
   const requests = memoryRequests([{ request: held, started: true }])
@@ -380,6 +383,7 @@ test('점검 중 재시작하면 요청을 집지 않고, DNF980으로 중단된
   const { priorityNeople, maintenance } = await createWorkerNeople(
     { apiKey: 'synthetic-key', concurrency: 1, requestsPerSecond: 50 },
     () => {},
+    testConnection(),
     {
       read: async () => {
         const startsAt = new Date(start)
@@ -447,6 +451,7 @@ for (const stage of ['타임라인', '아이템 사전']) {
     const { priorityNeople, maintenance } = await createWorkerNeople(
       { apiKey: 'synthetic-key', concurrency: 1, requestsPerSecond: 50 },
       () => {},
+      testConnection(),
       {
         read: async () => {
           const startsAt = new Date(start)
@@ -506,3 +511,125 @@ for (const stage of ['타임라인', '아이템 사전']) {
     ])
   })
 }
+
+for (const kind of ['sync', 'season-backfill'] as const) {
+  test(`${kind} 아이템 사전의 중단을 요청별로 추적하고 다른 캐릭터의 완료에는 영향을 주지 않는다`, async (t) => {
+    const held = request(kind, 'held', 10)
+    const completed = request(kind, 'completed', 10)
+    const requests = memoryRequests([{ request: held }, { request: completed }])
+    const { waiting, pause } = pauses(t, [60_000])
+    let blocked = true
+    let attempts = 0
+    const itemId = 'b'.repeat(32)
+    const { syncFailures } = startService(requests, {
+      pause,
+      fetchTimeline: async ({ characterId }) => {
+        if (characterId !== 'held') {
+          return emptyInputs
+        }
+
+        const item = {
+          code: 501,
+          occurredAt: new Date(),
+          name: '합성',
+          itemId,
+          itemName: '합성',
+          itemRarity: '에픽',
+          data: {}
+        }
+
+        return { events: [], items: [item] }
+      },
+      createItemDictionary(onUnavailable) {
+        const fetch = createTimelineItemDetails(
+          {
+            async multiItems() {
+              attempts++
+
+              if (blocked) {
+                throw new NeopleRequestFailure('unavailable', { keyUnavailable: true })
+              }
+
+              return { rows: [] }
+            }
+          },
+          onUnavailable
+        )
+
+        return {
+          async lookup(ids) {
+            if (ids.length > 0) {
+              await fetch([...ids])
+            }
+
+            return new Map()
+          }
+        }
+      }
+    })
+
+    await waitUntil(() => waiting.length === 1)
+    assert.deepEqual(requests.keys(), [keyOf(held)])
+    assert.deepEqual(requests.started(), [])
+    assert.equal(attempts, 1)
+    assert.deepEqual(syncFailures, kind === 'sync' ? ['item-dictionary'] : [])
+    blocked = false
+    waiting[0].resume()
+    await waitUntil(() => requests.keys().length === 0)
+    assert(attempts > 1)
+  })
+}
+
+test('여러 요청이 연달아 제한되면 모두 되돌리고 한 번만 쉬며 재시도는 겹치지 않는다', async (t) => {
+  const seed = ['first', 'second'].map((id) => ({ request: request('sync', id) }))
+  const requests = memoryRequests(seed)
+  const { waiting, pause } = pauses(t, [60_000])
+  const active = new Set<string>()
+  const delayed: (() => void)[] = []
+  let overlap = false
+  let calls = 0
+
+  startService(requests, {
+    pause,
+    async fetchTimeline({ characterId }) {
+      if (active.has(characterId)) {
+        overlap = true
+      }
+      active.add(characterId)
+      calls++
+      const attempt = calls
+
+      if (characterId === 'second' && attempt <= 4) {
+        await new Promise<void>((resolve) => {
+          delayed.push(resolve)
+        })
+      }
+
+      active.delete(characterId)
+
+      if (attempt <= 4) {
+        throw new TimelineFailure('unavailable', { keyUnavailable: true })
+      }
+
+      return emptyInputs
+    }
+  })
+
+  for (const expected of [2, 4]) {
+    await waitUntil(() => calls === expected && requests.started().length === 1)
+    await setImmediate()
+    assert.deepEqual(requests.started(), ['sync/cain/second/0'])
+    assert.equal(waiting.length, 0)
+    const failSecond = delayed.shift()
+    assert(failSecond)
+    failSecond()
+    await waitUntil(() => waiting.length === 1)
+    assert.equal(calls, expected)
+    assert.deepEqual(requests.started(), [])
+    assert.equal(requests.keys().length, 2)
+    waiting.shift()!.resume()
+  }
+  await waitUntil(() => requests.keys().length === 0)
+  assert.equal(calls, 6)
+  assert.equal(overlap, false)
+})

@@ -1,3 +1,4 @@
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyMigrations, createDatabaseClient, saveMaintenanceWindow } from '@dfragon/database'
@@ -87,7 +88,7 @@ test('재시작 후 첫 요청부터 전체 점검을 막고 DNF980을 DB로 공
   const query = { serverId: 'cain', characterName: '합성', limit: 10 }
 
   async function requestAfterRestart() {
-    const options = createApiRuntimeOptions(configuration, () => {
+    const options = createApiRuntimeOptions(configuration, testNeopleBudget(), () => {
       calls++
     })
 

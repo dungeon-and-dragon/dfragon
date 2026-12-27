@@ -19,6 +19,7 @@ import type {
 } from '../src/presentation/http/lab-items/dto.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 const unusedProvider = async () =>
@@ -1159,7 +1160,7 @@ test('개발 배포의 실험실 목록과 장비 선택지는 아이콘 주소�
         DB_PASSWORD: 'synthetic'
       })
       const { app } = await createApiHttpApp({
-        ...createApiRuntimeOptions(configuration),
+        ...createApiRuntimeOptions(configuration, testNeopleBudget()),
         createLabPrices: undefined,
         details: { fetchDetails: unusedProvider, catalog: new CatalogService(noCatalog) },
         labItems: {

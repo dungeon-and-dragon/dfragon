@@ -1,17 +1,19 @@
 const CALL_COUNT_INTERVAL_MS = 10_000
 const CALL_COUNT_CODE = 'NEOPLE_API_CALLS'
 
-export type NeopleOperation =
-  | 'searchCharacters'
-  | 'character'
-  | 'characterBasic'
-  | 'characterTimeline'
-  | 'multiItems'
-  | 'searchItems'
-  | 'itemShop'
-  | 'auction'
-  | 'auctionSold'
-  | 'skill'
+export const NEOPLE_OPERATIONS = [
+  'searchCharacters',
+  'character',
+  'characterBasic',
+  'characterTimeline',
+  'multiItems',
+  'searchItems',
+  'itemShop',
+  'auction',
+  'auctionSold',
+  'skill'
+] as const
+export type NeopleOperation = (typeof NEOPLE_OPERATIONS)[number]
 
 export type RecordNeopleCall = (operation: NeopleOperation) => void
 
@@ -34,6 +36,10 @@ export function startNeopleCallCounter(writeLine: (line: string) => void) {
 
   return {
     record(operation: NeopleOperation) {
+      if (!NEOPLE_OPERATIONS.includes(operation)) {
+        return
+      }
+
       counts.set(operation, (counts.get(operation) ?? 0) + 1)
     },
     stop() {

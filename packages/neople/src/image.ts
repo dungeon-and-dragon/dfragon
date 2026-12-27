@@ -39,13 +39,13 @@ function makeImageClient(
       try {
         signal.throwIfAborted()
 
-        return await schedule(async (onFetch) => {
+        return await schedule(async (onFetch, scheduledSignal) => {
           const url = neopleCharacterImageUrl(identity)
           const send = scheduledFetch(fetch, onFetch)
           const request = images.get(url, {
             fetch: send,
             headers: { Accept: 'image/png' },
-            signal
+            signal: scheduledSignal ?? signal
           })
           const response = await request
           if (!response.ok) {

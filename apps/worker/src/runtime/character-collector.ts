@@ -1,9 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
-import type { RecordNeopleCall } from '@dfragon/neople'
-import { createMaintenanceStore } from '@dfragon/server-core/infrastructure/database/index.js'
-import { createWorkerNeople } from './worker-neople.js'
+import type { createWorkerNeople } from './worker-neople.js'
 import { createNeopleCharacterBasic } from '#infrastructure/neople/index.js'
 import { createNeopleItemDetails } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { readCollectorConfiguration } from './collector-configuration.js'
@@ -20,12 +18,6 @@ import { createWorkerJobs } from './worker-jobs.js'
 import { startWorkerEventRecorder } from './worker-events.js'
 
 const NEOPLE_FAILURE_REPORT_INTERVAL_MS = 5000
-// 일정 조회가 테이블 잠금을 기다려도 통계와 공지 job은 시작해야 한다.
-const MAINTENANCE_POOL = {
-  maxConnections: 2,
-  connectionTimeoutMs: 2000,
-  statementTimeoutMs: 2000
-}
 
 export function writeReport(code: string, details?: Readonly<Record<string, unknown>>): void {
   writeAccessLogToStdout(
@@ -38,10 +30,9 @@ export function writeReport(code: string, details?: Readonly<Record<string, unkn
   )
 }
 
-// SIGTERM은 Node 기본 동작으로 끝낸다. 저장 전에 끝난 캐릭터와 타임라인 동기화 요청은 대기열에 남아 다음 시작 때 다시 부른다.
 export async function startCharacterCollector(
   configuration: ReturnType<typeof readCollectorConfiguration>,
-  recordNeopleCall: RecordNeopleCall
+  requests: Awaited<ReturnType<typeof createWorkerNeople>>
 ): Promise<never> {
   const client = createDatabaseClient(configuration.database)
   const events = startWorkerEventRecorder({
@@ -56,12 +47,7 @@ export async function startCharacterCollector(
     events.record(code, details)
   }
 
-  const maintenanceClient = createDatabaseClient(configuration.database, MAINTENANCE_POOL)
-  const { neople, priorityNeople, drainFailures, maintenance } = await createWorkerNeople(
-    configuration,
-    recordNeopleCall,
-    createMaintenanceStore(maintenanceClient)
-  )
+  const { neople, priorityNeople, drainFailures, maintenance } = requests
 
   setInterval(() => {
     const failures = drainFailures()

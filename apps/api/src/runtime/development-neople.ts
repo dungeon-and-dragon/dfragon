@@ -9,6 +9,7 @@ const MAX_WAIT_MS = 10_000
 
 export function createDevelopmentNeopleScheduler(): ScheduleNeopleRequest {
   const queue = new PQueue({ concurrency: MAX_CONCURRENT_REQUESTS })
+  let waitingCount = 0
 
   function resumeAfterFetch() {
     const nextStart = performance.now() + REQUEST_INTERVAL_MS
@@ -30,42 +31,51 @@ export function createDevelopmentNeopleScheduler(): ScheduleNeopleRequest {
 
   return async (request, signal) => {
     signal?.throwIfAborted()
-    if (queue.size >= MAX_QUEUED_REQUESTS) {
-      throw new NeopleRequestFailure('unavailable')
+
+    if (waitingCount >= MAX_QUEUED_REQUESTS) {
+      throw new NeopleRequestFailure('unavailable', { blockedBy: 'queueFull' })
     }
 
-    const waiting = new AbortController()
-    const deadline = AbortSignal.timeout(MAX_WAIT_MS)
-    const cancellation = signal && addAbortListener(signal, () => waiting.abort(signal.reason))
-    const expiry = addAbortListener(deadline, () => {
-      waiting.abort(new NeopleRequestFailure('unavailable'))
-    })
+    let sent = false
+    waitingCount++
+    const deadline = new AbortController()
+    const waiting = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal
+    const expiry = setTimeout(() => {
+      deadline.abort(new NeopleRequestFailure('unavailable', { blockedBy: 'queueTimeout' }))
+    }, MAX_WAIT_MS).unref()
+
+    // p-queue는 실행 중 취소하면 본문과 lease 반환이 끝나기 전에 동시 실행 수를 줄인다.
+    const queued = new AbortController()
+    const cancellation = addAbortListener(waiting, () => queued.abort(waiting.reason))
+
     try {
       return await queue.add(
         async () => {
-          cancellation?.[Symbol.dispose]()
-          expiry[Symbol.dispose]()
-
-          // 점검 일정 갱신이 끝나고 실제 전송을 시작한 시각부터 다음 요청까지의 간격을 잰다.
           queue.pause()
-          let sent = false
 
           try {
             return await request(() => {
+              cancellation[Symbol.dispose]()
               sent = true
+              waitingCount--
+              clearTimeout(expiry)
               resumeAfterFetch()
-            })
+            }, waiting)
           } finally {
             if (!sent) {
               queue.start()
             }
           }
         },
-        { signal: waiting.signal }
+        { signal: queued.signal }
       )
     } finally {
-      cancellation?.[Symbol.dispose]()
-      expiry[Symbol.dispose]()
+      if (!sent) {
+        waitingCount--
+      }
+
+      clearTimeout(expiry)
+      cancellation[Symbol.dispose]()
     }
   }
 }
