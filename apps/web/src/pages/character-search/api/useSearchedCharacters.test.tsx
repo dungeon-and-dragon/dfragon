@@ -79,7 +79,15 @@ function errorMessage(read: LoadedResult<unknown>): string | undefined {
 }
 
 describe('이름으로 시작하는 캐릭터 검색', () => {
-  it('이름, 서버와 200명 상한을 query로 보내고 받은 순서대로 행을 준다', async () => {
+  function searchRows(length: number) {
+    return Array.from({ length }, (_, index) => {
+      const characterId = String(index)
+
+      return searchedCharacterRow({ characterId })
+    })
+  }
+
+  it('이름, 서버와 20명 상한을 query로 보내고 받은 순서대로 행을 준다', async () => {
     respondJson({
       rows: [
         searchedCharacterRow({ serverId: 'cain', characterId: 'c-1' }),
@@ -93,7 +101,23 @@ describe('이름으로 시작하는 캐릭터 검색', () => {
       'c-1',
       'c-2'
     ])
-    expect(queries).toEqual([{ characterName: '가나', serverId: 'cain', limit: '200' }])
+    expect(queries).toEqual([{ characterName: '가나', serverId: 'cain', limit: '20' }])
+  })
+
+  it('전체 서버에서 20명까지 받는다', async () => {
+    const rows = searchRows(20)
+    respondJson({ rows })
+
+    const read = await settle()
+    expect(read.status === 'success' && read.value).toHaveLength(20)
+  })
+
+  it.each(['all', 'prey'])('%s 검색에서 21명이 오면 응답을 거부한다', async (serverId) => {
+    const rows = searchRows(21)
+    respondJson({ rows })
+
+    const read = await settle({ characterName: '가나', serverId })
+    expect(errorMessage(read)).toBe(INVALID_RESPONSE_MESSAGE)
   })
 
   it('서버를 고른 검색에 다른 서버의 행이 오면 응답을 확인하지 못했다고 알린다', async () => {

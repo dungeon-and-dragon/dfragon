@@ -14,8 +14,8 @@ test('검색 query는 한 번만 decode하고 생략한 옵션에만 기본값�
     ],
     [
       '최대 limit',
-      'characterName=ab&limit=200',
-      { characterName: 'ab', serverId: 'all', limit: 200 }
+      'characterName=ab&limit=20',
+      { characterName: 'ab', serverId: 'all', limit: 20 }
     ],
     ['내부 공백', 'characterName=a+b', { characterName: 'a b', serverId: 'all', limit: 10 }],
     [
@@ -163,6 +163,7 @@ test('검색 query는 잘못된 UTF-8, 구조, 숫자, 앞뒤 공백을 정제�
     ['잘린 UTF-8', '/characters?characterName=%E3%81'],
     ['UTF-16 high surrogate', '/characters?characterName=%ED%A0%80%EA%B0%80'],
     ['UTF-16 low surrogate', '/characters?characterName=%EA%B0%80%ED%BF%BF'],
+    ['최대 limit 초과', '/characters?characterName=ab&limit=21'],
     ['부호 있는 limit', '/characters?characterName=ab&limit=%2B1'],
     ['공백 있는 limit', '/characters?characterName=ab&limit=1+'],
     ['숫자 뒤 문자', '/characters?characterName=ab&limit=1x'],

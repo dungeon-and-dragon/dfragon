@@ -1,4 +1,5 @@
 export { CharacterSearchPage } from './CharacterSearchPage'
-export { CharacterSearchScreen } from './CharacterSearchScreen'
+export { CharacterSearchCards } from './CharacterSearchResult'
+export { CharacterSearchPanel, CharacterSearchScreen } from './CharacterSearchScreen'
 export { parseCharacterSearch, parseCharacterSearchEntry } from './character-search-params'
 export { SimulatorSearchPage } from './SimulatorSearchPage'

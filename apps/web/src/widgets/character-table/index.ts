@@ -5,6 +5,7 @@ export {
   type RosterCharacter
 } from './ui/AdventureRosterDialog'
 export { PublicAdventureRosterDialog } from './ui/PublicAdventureRosterDialog'
+export { CharacterCardContent } from './ui/CharacterCardContent'
 export { CharacterCell } from './ui/CharacterCell'
 export { CharacterComparisonTable } from './ui/CharacterComparisonTable'
 export { CharacterMetric } from './ui/CharacterMetric'

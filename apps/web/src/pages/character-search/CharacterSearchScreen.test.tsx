@@ -13,7 +13,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
-import { exposeAdventureLinks } from '#testing/test-support/visible-adventure-links'
 import { searchedCharacterRow } from './api/character-search.fixture'
 import { CHARACTER_SEARCH_URL } from './api/character-search.handlers'
 import { CharacterSearchScreen } from './CharacterSearchScreen'
@@ -98,7 +97,7 @@ it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고
   )
 })
 
-it('응답을 기다리는 동안 목록 상자를 받는 중으로 두고 고른 서버를 제목 상자에 보인다', async () => {
+it('응답을 기다리는 동안 카드 스켈레톤 10개를 표시하고 고른 서버를 제목 상자에 보인다', async () => {
   respond(async () => {
     await delay('infinite')
 
@@ -107,11 +106,15 @@ it('응답을 기다리는 동안 목록 상자를 받는 중으로 두고 고�
   await render()
 
   await vi.waitFor(() =>
-    expect(queries).toEqual([{ characterName: '합성', serverId: 'prey', limit: '200' }])
+    expect(queries).toEqual([{ characterName: '합성', serverId: 'prey', limit: '20' }])
   )
   expect(container.querySelector('.site-panel-fill')).toBeNull()
   expect(container.querySelector('header')?.textContent).toBe('검색서버프레이')
-  expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  const busy = container.querySelector('section[aria-label="합성"] [aria-busy="true"]')!
+  expect(
+    busy.querySelectorAll('li[aria-hidden="true"] .skeleton.search-card-skeleton-figure')
+  ).toHaveLength(10)
+  expect(busy.querySelector('a, button, table')).toBeNull()
 })
 
 it('검색이 실패하면 오류를 알린다', async () => {
@@ -130,46 +133,38 @@ it('검색이 실패하면 오류를 알린다', async () => {
   )
 })
 
-it('후보의 서버, 이름 오른쪽에 모험단명이 있으면 모험단 팝업 버튼을 두고 없으면 아무것도 두지 않는다', async () => {
-  exposeAdventureLinks()
-  server.use(
-    http.get('*/api/public/adventures/by-character/prey/with-adventure', () =>
-      HttpResponse.json({
-        adventureId: '31',
-        adventureName: '합성 모험단',
-        hasVisibleCharacters: true
-      })
-    )
-  )
-  respond(() =>
-    HttpResponse.json({
-      rows: [
-        searchedCharacterRow({ characterId: 'with-adventure', adventureName: '합성 모험단' }),
-        searchedCharacterRow({ characterId: 'no-adventure' })
-      ]
-    })
-  )
+it('카드 전체를 상세로 연결하고 직업과 점수가 없는 캐릭터도 표시한다', async () => {
+  const first = searchedCharacterRow({ characterId: 'dealer', adventureName: '합성 모험단' })
+  respond(() => {
+    const second = searchedCharacterRow({ characterId: 'unknown' })
+    const rows = [
+      {
+        ...first,
+        jobName: '귀검사(남)',
+        jobGrowName: '眞 웨펀마스터',
+        score: { calculator: 'equipment', value: 1_388_832 }
+      },
+      { ...second, fame: null, score: null }
+    ]
+
+    return HttpResponse.json({ rows })
+  })
   await render()
 
-  await vi.waitFor(() =>
-    expect(container.querySelector('tbody button[aria-haspopup="dialog"]')).not.toBeNull()
+  const list = container.querySelector('section[aria-label="합성"]')!
+  await vi.waitFor(() => expect(list.querySelectorAll('li > a')).toHaveLength(2))
+  expect(list.querySelector('table, button, [aria-busy="true"], [aria-current]')).toBeNull()
+  const dealer = list.querySelector('a[href="/c/prey/dealer"]')!
+  expect(dealer.textContent).toBe('합성프레이웨펀마스터명성1,000장비 점수1,388,832')
+  const unknown = list.querySelector('a[href="/c/prey/unknown"]')!
+  expect(unknown.textContent).toBe('합성프레이명성-점수-')
+  expect(unknown.querySelector('.character-card-job')).toBeNull()
+
+  const image = dealer.querySelector('img')!
+  expect(image.src).toBe(first.imageUrl)
+  await act(async () => image.dispatchEvent(new Event('error')))
+  expect(dealer.querySelector('[role="img"][aria-label="캐릭터 이미지 없음"]')?.textContent).toBe(
+    '-'
   )
-  expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
-  const [withAdventure, withoutAdventure] = [...container.querySelectorAll('tbody tr')].map(
-    (row) => row.querySelector('td')!
-  )
-  expect(
-    [...withAdventure.querySelectorAll('a')].map((link) => [
-      link.textContent,
-      link.getAttribute('href')
-    ])
-  ).toEqual([['합성', '/c/prey/with-adventure']])
-  expect(withAdventure.querySelector('button[aria-haspopup="dialog"]')?.textContent).toBe(
-    '합성 모험단'
-  )
-  expect(withoutAdventure.querySelector('button[aria-haspopup="dialog"]')).toBeNull()
-  expect(withoutAdventure.querySelector('span.flex-col')?.children[0]?.textContent).toBe(
-    '프레이합성'
-  )
-  expect(withoutAdventure.querySelectorAll('a')).toHaveLength(1)
+  expect(unknown.querySelector('img')).not.toBeNull()
 })

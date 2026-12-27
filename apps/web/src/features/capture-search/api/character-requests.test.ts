@@ -54,6 +54,28 @@ describe('없는 캐릭터의 404 응답', () => {
   })
 })
 
+it('OCR 후보 검색은 동명 캐릭터 200명을 모두 받는다', async () => {
+  const rows = Array.from({ length: 200 }, (_, index) => {
+    const characterId = String(index)
+    const imageUrl = `https://img-api.neople.co.kr/df/servers/cain/characters/${index}?zoom=1`
+
+    return {
+      serverId: 'cain',
+      serverName: '카인',
+      characterId,
+      characterName: '가나',
+      fame: null,
+      imageUrl
+    }
+  })
+
+  const api = respondWith({ rows }, 200)
+  const signal = new AbortController().signal
+  const candidates = await requestCharacterCandidates(api, { nickname: '가나', signal })
+
+  expect(candidates).toHaveLength(200)
+})
+
 type Route = 'candidates' | 'details'
 
 function request(route: Route, response: Response): Promise<unknown> {
