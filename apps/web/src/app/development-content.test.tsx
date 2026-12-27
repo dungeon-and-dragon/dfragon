@@ -4,6 +4,7 @@ import { forestBand, publishedForestBand } from '#testing/test-support/site-post
 import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
 import { afterAll, expect, it, vi } from 'vitest'
 import { getRouter } from './router'
+import { indexResponse } from './site-index'
 
 const SAMPLE_POSTS = [
   { path: '/blog/example-multisearch-ocr', tool: '/lab/multisearch', section: 'name-area' },
@@ -37,6 +38,8 @@ it('개발 공지사항에 세 분류의 예시 소식과 도구, 예시 글의 
   const main = html.match(MAIN)?.[0]
 
   expect(response.status).toBe(200)
+  expect(html).toContain('name="robots" content="noindex"')
+  expect(html).not.toContain('rel="canonical"')
   expect(main?.match(EXAMPLE_LABEL)).toHaveLength(5)
   expect(main).not.toContain('아직 등록된 소식이 없습니다.')
   for (const category of ['tool', 'update', 'blog']) {
@@ -149,4 +152,14 @@ it('개발 예시와 주소가 같은 공개 글은 목록과 상세에서 운�
   expect(main).not.toContain('멀티서치가 파티원 이름을 읽는 과정')
   const page = await (await renderPath('/blog/example-multisearch-ocr')).text()
   expect(page.match(MAIN)?.[0]).toContain('새 본문')
+})
+
+it('개발 사이트는 공개 글이 있어도 검색용 주소 목록을 제공하지 않는다', async () => {
+  server.use(...publishedForestBand)
+  for (const format of ['xml', 'txt'] as const) {
+    const response = await indexResponse(format)
+    expect(response.status).toBe(404)
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(await response.text()).toBe('')
+  }
 })
