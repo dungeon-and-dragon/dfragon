@@ -863,6 +863,50 @@ it('소유 모험단 상세의 활동, 장비, 타임라인과 갱신은 소유�
   await vi.waitFor(() => expect(scoped).toContain('timeline/1'))
   expect(window.location.pathname).toBe('/adventures/owned/31/timeline')
 })
+
+it.each([true, false])(
+  '모험단 상세는 재인증 대상이면 해당 모험단 인증 화면으로 바로 이동한다 (목록에서 확인 %s)',
+  async (needsVerification) => {
+    server.use(
+      http.get(adventurePath, () =>
+        HttpResponse.json({ adventures: [{ ...initialAdventure, needsVerification: true }] })
+      ),
+      http.get(`${adventurePath}/31/characters`, () =>
+        HttpResponse.json({ adventureName: '모험단1', characters: roster })
+      ),
+      http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+      http.get(`${adventurePath}/31/activity`, () =>
+        HttpResponse.json({ error: { code: 'ADVENTURE_REVERIFICATION_REQUIRED' } }, { status: 409 })
+      )
+    )
+
+    if (!needsVerification) {
+      server.use(
+        http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] }), {
+          once: true
+        })
+      )
+    }
+
+    const historyLength = window.history.length
+    await open('/adventures/owned/31')
+    await vi.waitFor(() => {
+      expect(window.location.pathname).toBe('/account/adventure-verification')
+      expect(main().querySelector('form strong')?.textContent).toBe('모험단1')
+    })
+    expect(window.history.length).toBe(historyLength)
+  }
+)
+
+it('관리 권한이 없는 모험단 상세는 내 모험단 링크를 보여준다', async () => {
+  server.use(http.get(adventurePath, () => HttpResponse.json({ adventures: [] })))
+
+  await open('/adventures/owned/31')
+  await shown('관리 권한이 있는 모험단을 찾지 못했습니다.')
+  expect(main().querySelector('a[href^="/adventures?"]')?.textContent?.trim()).toBe('내 모험단')
+  expect(window.location.pathname).toBe('/adventures/owned/31')
+})
+
 it('새 캐릭터 공개 기본값과 드래그로 바꾼 모험단 순서를 저장하고 다시 열면 복원한다', async () => {
   let adventures = [
     { ...initialAdventure, alias: '본계정' },
