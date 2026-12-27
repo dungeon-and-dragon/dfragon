@@ -207,7 +207,7 @@ const auctionPriceRow = z.looseObject({
 // 다른 아이템의 정상 행 때문에 요청한 아이템의 잘못된 응답을 빈 목록으로 처리하지 않는다.
 function auctionPricesSchema<Row extends z.ZodType>(row: Row) {
   return (itemId: string) =>
-    z.object({
+    z.looseObject({
       rows: z.array(z.looseObject({ itemId: nonblankString })).transform((rows, context) => {
         const matching = rows.filter((entry) => entry.itemId === itemId)
         const valid = matching.flatMap((entry) => {
