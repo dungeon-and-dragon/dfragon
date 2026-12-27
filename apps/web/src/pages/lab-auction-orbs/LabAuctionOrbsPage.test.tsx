@@ -113,6 +113,31 @@ it('공개 검색 결과에서 공개 캐릭터만 비교하고 새로고침한�
   ])
 })
 
+it('내 모험단의 저장 순서를 명성 내림차순, 오름차순 뒤에 복원한다', async () => {
+  const [first, second, third, fourth] = storyRankedCharacters(4)
+  server.use(
+    http.get(ownedCharactersUrl, () =>
+      HttpResponse.json({
+        adventureName: '모험단1',
+        customOrder: true,
+        characters: [second, third, first, fourth]
+      })
+    )
+  )
+  const names = () =>
+    [...container.querySelectorAll('tbody tr a')].map((character) => character.textContent)
+  await render()
+  await selectOrb()
+  await vi.waitFor(() => expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1']))
+  await choose('명성')
+  expect(names()).toEqual(['캐릭터1', '캐릭터2', '캐릭터3'])
+  await choose('명성')
+  expect(names()).toEqual(['캐릭터3', '캐릭터2', '캐릭터1'])
+  await choose('명성')
+  expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1'])
+  expect(container.querySelector('thead [aria-sort]')).toBeNull()
+})
+
 it('공개 비교 결과 그룹은 응답 순서를 따르고 명성을 누르면 선택한 방향으로 정렬한다', async () => {
   const [first, second, third, fourth] = storyRankedCharacters(4)
   server.use(
@@ -144,6 +169,7 @@ it('마부 현황 데스크톱 표는 캐릭터 이름을 한 줄로 표시할 �
   await selectOrb()
   await waitFor('캐릭터1')
 
+  expect(container.querySelector('thead [aria-sort]')?.getAttribute('aria-sort')).toBe('descending')
   const name = container.querySelector('.auction-orbs-table tbody a')
   expect(name?.closest('.md\\:min-w-max')).toBeTruthy()
   expect(name?.classList.contains('md:whitespace-normal')).toBe(false)
