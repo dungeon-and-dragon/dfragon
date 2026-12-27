@@ -3,9 +3,19 @@ import type { ReactNode } from 'react'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
+import {
+  boxes,
+  bundle,
+  card,
+  coin,
+  creatureReward,
+  PackageItem,
+  purchaseItems,
+  titleReward
+} from './PackageItem'
 import './package-analysis.css'
 
-type AnalysisRow = [string, ...ReactNode[]]
+type AnalysisRow = [ReactNode, ...ReactNode[]]
 
 function AnalysisTable({
   section,
@@ -35,7 +45,7 @@ function AnalysisTable({
 
   const table = useDataTable({
     data: rows,
-    getRowId: ([label]) => label,
+    getRowId: (_, index) => String(index),
     columns
   })
 
@@ -77,24 +87,45 @@ function PurchaseSummary() {
 }
 
 const prices = [
-  { item: '패키지', lowest: 30_500_000, sold: 30_000_000 },
-  { item: '아바타 상자', lowest: 12_500_000, sold: 12_000_000 },
-  { item: '칭호 상자', lowest: 8_200_000, sold: 8_000_000 },
-  { item: '크리쳐 상자', lowest: 6_300_000, sold: 6_000_000 },
-  { item: '오라 상자', lowest: 4_100_000, sold: 4_000_000 },
-  { item: '무기 아바타 상자', lowest: 2_100_000, sold: 2_000_000 },
-  { item: '교환 카드', lowest: 3_850_000, sold: 3_800_000 }
+  { item: bundle, label: '패키지', lowest: 30_500_000, sold: 30_000_000 },
+  { item: boxes.avatar, label: '아바타 상자', lowest: 12_500_000, sold: 12_000_000 },
+  { item: boxes.title, label: '칭호 상자', lowest: 8_200_000, sold: 8_000_000 },
+  { item: boxes.creature, label: '크리쳐 상자', lowest: 6_300_000, sold: 6_000_000 },
+  { item: boxes.aura, label: '오라 상자', lowest: 4_100_000, sold: 4_000_000 },
+  { item: boxes.sera, label: '세라 상자', lowest: 2_100_000, sold: 2_000_000 },
+  { item: card, label: '실반 멜로디 카드', lowest: 3_850_000, sold: 3_800_000 }
 ]
 
 const routes = [
-  { name: '통판매', gold: 285_000_000, rate: '80.8%', cost: 67_800, current: 63_050 },
-  { name: '상자 분리 판매', gold: 304_000_000, rate: '86.2%', cost: 48_800, current: 52_600 },
-  { name: '코인 교환', gold: 324_900_000, rate: '92.1%', cost: 27_900, current: 23_625 },
-  { name: '카드 10장 보유', gold: 288_800_000, rate: '81.9%', cost: 64_000, current: 60_200 }
+  { name: '통판매', item: bundle, gold: 285_000_000, rate: '80.8%', cost: 67_800, current: 67_800 },
+  {
+    name: '상자 분리 판매',
+    item: boxes.avatar,
+    gold: 304_000_000,
+    rate: '86.2%',
+    cost: 48_800,
+    current: 52_600
+  },
+  {
+    name: '코인 교환',
+    item: coin,
+    gold: 324_900_000,
+    rate: '92.1%',
+    cost: 27_900,
+    current: 23_625
+  },
+  {
+    name: '카드 10장 보유',
+    item: card,
+    gold: 288_800_000,
+    rate: '81.9%',
+    cost: 64_000,
+    current: 60_200
+  }
 ]
 
 const DISCOUNTED_UNIT_PRICE = 35_280
-const cumulativeCosts = [6400, 9190, 15590, 18380, 21170, 23960, 26750, 25930, 28720, 27900]
+const cumulativeCosts = [6400, 12800, 15590, 18380, 21170, 23960, 26750, 25930, 28720, 27900]
 
 function won(amount: number) {
   return amount.toLocaleString('ko-KR') + '원'
@@ -102,6 +133,10 @@ function won(amount: number) {
 
 function CostChange({ before, after }: { before: number; after: number }) {
   const { text } = valueDelta({ baseline: before, simulated: after })
+
+  if (after === before) {
+    return <span className="text-fg-muted">{text}원</span>
+  }
 
   return <span className={after < before ? 'text-fg-success' : 'text-fg-danger'}>{text}원</span>
 }
@@ -115,8 +150,8 @@ export const analysisSections = [
       <AnalysisTable
         section="market"
         headers={['구성품', '최저 등록가', '최근 거래가']}
-        rows={prices.map(({ item, lowest, sold }) => [
-          item,
+        rows={prices.map(({ item, label, lowest, sold }) => [
+          <PackageItem key={label} item={item} label={label} />,
           goldText(lowest) + '골드',
           goldText(sold) + '골드'
         ])}
@@ -130,7 +165,12 @@ export const analysisSections = [
       <AnalysisTable
         section="routes"
         headers={['판매 경로', '순회수 골드', '회수율', '실질 부담액']}
-        rows={routes.map(({ name, gold, rate, cost }) => [name, goldText(gold), rate, won(cost)])}
+        rows={routes.map(({ name, item, gold, rate, cost }) => [
+          <PackageItem key={name} item={item} label={name} />,
+          goldText(gold),
+          rate,
+          won(cost)
+        ])}
       />
     )
   },
@@ -142,7 +182,7 @@ export const analysisSections = [
         section="rounds"
         headers={['회차', '누적 결제액', '누적 부담액', '직전 대비']}
         rows={cumulativeCosts.map((cost, index) => [
-          index + 1 + '회',
+          <PackageItem key={cost} item={purchaseItems[index]} label={index + 1 + '회'} />,
           won((index + 1) * DISCOUNTED_UNIT_PRICE),
           won(cost),
           index === 0 ? (
@@ -162,8 +202,29 @@ export const analysisSections = [
         section="rewards"
         headers={['보유 상태', '대체 가치', '절약액', '실사용 비용']}
         rows={[
-          ['전부 필요', '2,300만골드', '23,000원', '4,900원'],
-          ['일부 보유', '850만골드', '8,500원', '19,400원']
+          [
+            <div key="all" className="package-rewards">
+              전부 필요
+              <span>
+                <PackageItem item={titleReward} />
+                <PackageItem item={creatureReward} />
+              </span>
+            </div>,
+            '2,300만골드',
+            '23,000원',
+            '4,900원'
+          ],
+          [
+            <div key="some" className="package-rewards">
+              일부 보유
+              <span>
+                <PackageItem item={creatureReward} />
+              </span>
+            </div>,
+            '850만골드',
+            '8,500원',
+            '19,400원'
+          ]
         ]}
       />
     )
@@ -198,13 +259,15 @@ export function LatestPrices({ state }: { state: MarketState }) {
         <AnalysisTable
           section="latest"
           headers={['실질 부담액', '발행 시점', '현재', '증감']}
-          rows={routes.map(({ name, cost, current }) => {
+          rows={routes.map(({ name, item, cost, current }) => {
+            const route = <PackageItem key={name} item={item} label={name} />
+
             if (state === 'partial' && name === '상자 분리 판매') {
-              return [name, won(cost), '조회 실패', MISSING_VALUE]
+              return [route, won(cost), '조회 실패', MISSING_VALUE]
             }
 
             return [
-              name,
+              route,
               won(cost),
               won(current),
               <CostChange key={name} before={cost} after={current} />
