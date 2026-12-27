@@ -7,6 +7,7 @@ vi.hoisted(() => {
 })
 
 // 모든 route module을 읽는 데 시간이 들어, 테스트 제한 시간에 들지 않게 파일을 읽을 때 import한다.
+import { publishedBlogPosts, blogPostPath } from '#entities/blog'
 import { getRouter } from './router'
 
 const SITE_ORIGIN = 'https://dfragon.com'
@@ -104,14 +105,21 @@ it('아카이브 목록과 각 기록 화면은 공개 주소 목록에서 빼�
   }
 })
 
-it('검색과 공지사항은 sitemap에 싣고 기존 검색 주소, 빈 블로그 목록, 취소한 글과 예시 글, 쿼리 주소는 뺀다', () => {
+it('검색과 공지사항은 sitemap에 싣고 기존 검색 주소, 취소한 글과 예시 글, 쿼리 주소는 뺀다', () => {
   const urls = sitemapUrls()
 
   expect(urls).toContain(`${SITE_ORIGIN}/`)
   expect(urls).toContain(`${SITE_ORIGIN}/notices`)
   expect(urls).not.toContain(`${SITE_ORIGIN}/search`)
-  expect(urls).not.toContain(`${SITE_ORIGIN}/blog`)
   expect(urls).not.toContain(`${SITE_ORIGIN}/blog/professions-leveling`)
   expect(urls.some((url) => url.includes('/blog/example-'))).toBe(false)
   expect(urls.some((url) => new URL(url).search !== '')).toBe(false)
+})
+
+it('sitemap과 llms.txt에 블로그 목록과 공개한 글만 싣는다', () => {
+  const urls = sitemapUrls().filter((url) => url.startsWith(SITE_ORIGIN + '/blog'))
+  const articles = publishedBlogPosts.map((post) => SITE_ORIGIN + blogPostPath(post.slug))
+
+  expect(articles).toContain(SITE_ORIGIN + '/blog/forest-band')
+  expect(urls.toSorted()).toEqual([SITE_ORIGIN + '/blog', ...articles].toSorted())
 })
