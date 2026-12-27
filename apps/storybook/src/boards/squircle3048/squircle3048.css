@@ -211,9 +211,8 @@
   corner-shape: round;
 }
 
-.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) .size-game-icon,
 .squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current'])
-  [data-squircle-role='icon'] {
+  :is(.size-game-icon, .item-card-head > :not(.item-card-name), [data-squircle-role='icon']) {
   border-radius: var(--radius-icon);
   overflow: hidden;
 }
@@ -236,9 +235,11 @@
   overflow: hidden;
 }
 
-/* Base UI Portal로 body에 열리는 팝오버, 셀렉트, 툴팁에도 활성 변형의 토큰과 corner-shape를 적용한다. */
+/* Base UI Portal로 body에 열리는 팝오버, 셀렉트, 툴팁, 하단 시트(Drawer)에도 활성 변형의 토큰과 corner-shape를 적용한다. */
 :root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
-  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *) {
+  :is([data-base-ui-portal], .listbox-positioner, .popover-positioner, .tooltip-positioner):not(
+    .squircle3048-scope *
+  ) {
   --radius-badge: var(--squircle3048-portal-radius-badge);
   --radius-icon: var(--squircle3048-portal-radius-icon);
   --radius-control: var(--squircle3048-portal-radius-control);
@@ -248,26 +249,41 @@
 }
 
 :root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
-  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
+  :is([data-base-ui-portal], .listbox-positioner, .popover-positioner, .tooltip-positioner):not(
+    .squircle3048-scope *
+  )
   * {
   corner-shape: var(--squircle3048-corner-shape);
 }
 
 :root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
-  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
+  :is([data-base-ui-portal], .listbox-positioner, .popover-positioner, .tooltip-positioner):not(
+    .squircle3048-scope *
+  )
   :is(.rounded-full, .status-dot, .status-spinner, .btn[data-loading]::after) {
   corner-shape: round;
 }
 
 :root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
-  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
-  .size-game-icon {
+  [data-base-ui-portal]:not(.squircle3048-scope *)
+  [role='dialog'][data-swipe-direction] {
+  border-start-start-radius: var(--radius-panel);
+  border-start-end-radius: var(--radius-panel);
+}
+
+:root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
+  :is([data-base-ui-portal], .listbox-positioner, .popover-positioner, .tooltip-positioner):not(
+    .squircle3048-scope *
+  )
+  :is(.size-game-icon, .item-card-head > :not(.item-card-name), [data-squircle-role='icon']) {
   border-radius: var(--radius-icon);
   overflow: hidden;
 }
 
 :root[data-squircle-portal-variant]:not([data-squircle-portal-variant='current'])
-  :is(.listbox-positioner, .popover-positioner, .tooltip-positioner):not(.squircle3048-scope *)
+  :is([data-base-ui-portal], .listbox-positioner, .popover-positioner, .tooltip-positioner):not(
+    .squircle3048-scope *
+  )
   .portrait {
   border-radius: var(--radius-portrait);
   corner-shape: var(--squircle3048-corner-shape);

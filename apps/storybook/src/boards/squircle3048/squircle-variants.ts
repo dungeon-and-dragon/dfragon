@@ -122,6 +122,21 @@ const PORTAL_VARS = [
   '--squircle3048-portal-corner-shape'
 ] as const
 
+const OPEN_INTERACTIVE_PORTAL_SELECTOR = [
+  '.popover[data-open]',
+  '.listbox[data-open]',
+  '[data-base-ui-portal] [role="dialog"][data-open]',
+  '[data-base-ui-portal] [role="alertdialog"][data-open]'
+].join(', ')
+
+export function hasOpenInteractivePortal(): boolean {
+  if (typeof document === 'undefined') {
+    return false
+  }
+
+  return document.querySelector(OPEN_INTERACTIVE_PORTAL_SELECTOR) !== null
+}
+
 export function variantOf(id: SquircleVariantId): SquircleVariant {
   const found = SQUIRCLE_VARIANTS.find((variant) => variant.id === id)
 

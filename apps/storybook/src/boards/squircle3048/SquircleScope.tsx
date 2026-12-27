@@ -2,6 +2,7 @@ import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
 import { type ReactNode, useEffect } from 'react'
 import {
   applyPortalVariant,
+  hasOpenInteractivePortal,
   type SquircleDisplayOverride,
   type SquircleVariant,
   variantScopeStyle
@@ -67,6 +68,15 @@ export function SquircleVariantCard({
     }
   }
 
+  // 팝오버, 셀렉트, 하단 시트가 열려 있는 동안 다른 카드로 포인터만 스쳐 지나갈 때는 열린 포털의 변형을 유지한다.
+  function handlePointerEnter(): void {
+    if (hasOpenInteractivePortal()) {
+      return
+    }
+
+    handleActivate()
+  }
+
   return (
     <section aria-label={label} className="squircle3048-card">
       <div className="squircle3048-card-head">
@@ -102,7 +112,7 @@ export function SquircleVariantCard({
         data-squircle-variant={id}
         className={scopeClassName}
         style={scopeStyle}
-        onPointerEnter={handleActivate}
+        onPointerEnter={handlePointerEnter}
         onPointerDownCapture={handleActivate}
         onFocusCapture={handleActivate}
       >
