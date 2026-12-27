@@ -90,6 +90,7 @@ async function startOpsApp(
     },
     readQueueCounts: () => assert.fail('실험실 아이템 경로 테스트는 queue를 읽으면 안 된다'),
     collection: { readSummary: unusedCollection, requeue: unusedCollection },
+    searchFilters: { read: unusedJobs, change: unusedJobs },
     professionRecipes: { read: unusedJobs, save: unusedJobs },
     contentClearSettings: {
       readSettings: () => assert.fail('컨텐츠 설정을 읽으면 안 된다'),

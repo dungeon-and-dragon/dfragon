@@ -81,6 +81,7 @@ const unusedReader: RankingStatsRepository = {
   readJobSkillAdoptionSnapshot: async () => assert.fail('스킬 채택률을 읽으면 안 된다'),
   readSkillAdoptionDateSnapshot: async () => assert.fail('날짜별 스킬 채택률을 읽으면 안 된다'),
   readSetAdoption: async () => assert.fail('세트 선택 수를 읽으면 안 된다'),
+  readShownSearchFilters: async () => assert.fail('검색 선택지 노출 설정을 읽으면 안 된다'),
   readItemAdoption: async () => assert.fail('아이템 선택 수를 읽으면 안 된다'),
   readSetAdoptionDateSnapshot: async () => assert.fail('날짜별 세트 선택 수를 읽으면 안 된다'),
   readItemAdoptionDateSnapshot: async () => assert.fail('날짜별 아이템 선택 수를 읽으면 안 된다'),
@@ -1357,4 +1358,28 @@ test('캐릭터 제거로 랭킹 캐시를 비워도 진행 중인 요청은 끝
 
   assert.equal((await before).pageCount, 2)
   assert.equal((await service.fameRanking({}, 1)).pageCount, 1)
+})
+
+test('조건 검색 선택지 공개 목록은 다음 요청에서 저장된 변경을 다시 읽는다', async (t) => {
+  let choices: Awaited<ReturnType<RankingStatsRepository['readShownSearchFilters']>> = [
+    { kind: 'equipmentSet', id: 'set-fairy', option: null },
+    { kind: 'oathSet', id: '16204', option: null },
+    { kind: 'oathOption', id: '16204', option: '용투 : 용제 강림' }
+  ]
+  const { app, origin } = await listen({
+    ...unusedReader,
+    readShownSearchFilters: async () => choices
+  })
+  t.after(() => app.close())
+  assert.deepEqual(await getJson(origin, '/rankings/filter-visibility'), {
+    status: 200,
+    body: { choices }
+  })
+
+  choices = [{ kind: 'equipmentSet', id: 'set-fairy', option: null }]
+
+  assert.deepEqual(await getJson(origin, '/rankings/filter-visibility'), {
+    status: 200,
+    body: { choices }
+  })
 })

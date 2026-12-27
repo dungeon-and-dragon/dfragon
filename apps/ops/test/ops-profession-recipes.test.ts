@@ -25,6 +25,7 @@ async function start(t: test.TestContext) {
   }
 
   const app = createOpsHttpApp({
+    searchFilters: { read: unused, change: unused },
     professionRecipes,
     jobs: { readOverviews: unused, readRuns: unused, requestRun: unused, setPaused: unused },
     readQueueCounts: unused,
