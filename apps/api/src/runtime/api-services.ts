@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
+import type { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import type { MaintenanceStore } from '@dfragon/server-core/application/neople-maintenance.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
@@ -131,6 +132,7 @@ export interface ApiServicesOptions {
   readonly adventureSettings?: AdventureSettingsRepository
   readonly rankingStats?: RankingStatsRepository
   readonly labItems?: LabItemRepository
+  readonly createLabPrices?: (reportSaveFailure: () => void) => AuctionPriceService
   readonly labIconCacheScope?: 'dev'
   readonly findGameItem?: FindGameItem
   readonly clearStats?: ClearStatsRepository
@@ -325,11 +327,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       }
     }
   })
+  const labPrices = options.createLabPrices?.(() => reportCode('LAB_AUCTION_PRICE_SAVE_FAILED'))
   const labItems = new LabItemService(
     options.labItems ?? emptyLabItemRepository,
     (itemIds, signal) => options.details.catalog.load(itemIds, signal),
     options.findGameItem ?? noGameItem,
-    options.labIconCacheScope
+    options.labIconCacheScope,
+    labPrices
   )
   const equipmentSimulation = new EquipmentSimulationService(
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
@@ -460,6 +464,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         () => todayGrade.close(),
         () => clearStats.close(),
         closeServer,
+        () => labPrices?.close(),
         // worker를 멈추면 기다리던 계산이 점수 없이 끝나므로, 상세 조회가 진행 중인 요청을 취소한 뒤에 멈춘다.
         () => engine.close(),
         () => options.closeDatabase?.()

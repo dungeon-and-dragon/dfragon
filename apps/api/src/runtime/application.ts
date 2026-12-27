@@ -9,6 +9,7 @@ import {
   verifyDevelopmentConnection
 } from '@dfragon/database'
 import { type RecordNeopleCall, createNeopleClient, createNeopleImageClient } from '@dfragon/neople'
+import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
@@ -17,6 +18,7 @@ import {
   createNeopleCharacterDetails,
   createNeopleCharacterSection,
   createNeopleLowestListing as createAuctionListing,
+  createNeopleLowestLevelListing,
   createNeopleItemSearch
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
@@ -44,6 +46,7 @@ import { createDevelopmentMaintenanceStore } from '#infrastructure/neople-mainte
 import { fetchPackageMarketManifest } from '#infrastructure/package-market.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
 import {
+  DatabaseAuctionPriceRepository,
   DatabaseClearStatsRepository,
   createMaintenanceStore
 } from '@dfragon/server-core/infrastructure/database/index.js'
@@ -94,6 +97,7 @@ function createDatabaseSubscribers(
   | 'rankingStats'
   | 'readRecipeVisibility'
   | 'labItems'
+  | 'createLabPrices'
   | 'clearStats'
 > &
   Pick<
@@ -170,6 +174,14 @@ function createDatabaseSubscribers(
     rankingStats: new DatabaseRankingStatsRepository(client),
     readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
+    createLabPrices: (reportSaveFailure) =>
+      new AuctionPriceService(
+        new DatabaseAuctionPriceRepository(client),
+        createAuctionListing(neople),
+        createNeopleLowestLevelListing(neople),
+        createNeopleItemSearch(neople),
+        reportSaveFailure
+      ),
     clearStats: new DatabaseClearStatsRepository(clearStatsClient)
   }
 }

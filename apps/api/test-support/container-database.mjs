@@ -1207,13 +1207,17 @@ try {
     ].join('; ')
   )
 
+  await psql(
+    "INSERT INTO auction_price_history (item_name, checked_at) VALUES ('expired-price', now() - interval '181 days'), ('kept-price', now() - interval '179 days')"
+  )
+
   // 테스트가 정기 실행 시각에 걸려도 Neople과 공식 공지를 요청하지 않도록 관련 job을 정지한다. 다시 등록해도 정지 시각은 남는다.
   await psql(
-    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('auction-price-refresh', 'probe', '{}', 0, now(), now()), ('dnf-maintenance-notices', 'probe', '{}', 0, now(), now()), ('dnf-notifications', 'probe', '{}', 0, now(), now()), ('dnf-news-links', 'probe', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('dnf-maintenance-notices', 'probe', '{}', 0, now(), now()), ('dnf-notifications', 'probe', '{}', 0, now(), now()), ('dnf-news-links', 'probe', '{}', 0, now(), now())"
   )
 
   await psql(
-    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('character-stats', 'retired', '0 0 * * *', '{}', 5, now(), now()), ('equipment-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-history-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-chain-backfill', 'retired', NULL, '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, schedule, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('character-stats', 'retired', '0 0 * * *', '{}', 5, now(), now()), ('equipment-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-adoption-history-snapshot', 'retired', NULL, '{}', 0, now(), now()), ('skill-chain-backfill', 'retired', NULL, '{}', 0, now(), now()), ('equipment-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-adoption-patch-refresh', 'retired', '30 * * * *', '{}', 0, now(), now()), ('skill-style-collection', 'retired', '0 0 * * 5', '{}', 0, now(), now()), ('equipment-refetch', 'retired', NULL, '{}', 0, now(), now()), ('skill-style-refetch', 'retired', NULL, '{}', 0, now(), now()), ('character-discovery', 'retired', NULL, '{}', 0, now(), now()), ('score-calculation', 'retired', '0 22 * * 3', '{}', 0, now(), now()), ('clear-week-samples', 'retired', '30 * * * *', '{}', 0, now(), now()), ('content-clear-collection', 'retired', '0 6 * * 4', '{}', 0, now(), now()), ('clear-record-backfill', 'retired', NULL, '{}', 0, now(), now()), ('inactive-character-recheck', 'retired', '0 4 L * *', '{}', 0, now(), now()), ('auction-price-refresh', 'retired', '0 12 * * *', '{}', 10, now(), now()), ('lab-candidate-price-refresh', 'retired', '10 14 * * *', '{}', 0, now(), now()), ('character-fame-refresh', 'retired', '0 3 * * *', '{}', 0, now(), now()), ('content-clear-live-collection', 'retired', '0 0 * * *', '{}', 0, now(), now())"
   )
 
   // 앞 단계의 모험단 동기화 요청을 지워 이번 검사의 합성 응답을 먼저 받지 않게 한다.
@@ -1282,7 +1286,7 @@ try {
         "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs"
       )
     ).stdout.trim(),
-    'auction-price-refresh:0 12 * * *:true:object:true,dnf-maintenance-notices:*/10 * * * *:true:object:true,dnf-news-links:* * * * *:true:object:true,dnf-notifications:* * * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
+    'dnf-maintenance-notices:*/10 * * * *:true:object:true,dnf-news-links:* * * * *:true:object:true,dnf-notifications:* * * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
   )
   assert.equal(
     (
@@ -1290,7 +1294,7 @@ try {
         "SELECT string_agg(job_name || ':' || trigger || ':' || status || ':' || coalesce(summary::text, '-'), ',' ORDER BY id) FROM job_runs WHERE job_name NOT IN ('skill-adoption', 'set-adoption', 'item-adoption', 'lab-candidate-wear-count')"
       )
     ).stdout.trim(),
-    'job-run-cleanup:schedule:interrupted:-,character-stats:manual:interrupted:-,kept-probe:manual:succeeded:-,job-run-cleanup:catchup:succeeded:{"deleted": 1, "deletedEvents": 0}'
+    'job-run-cleanup:schedule:interrupted:-,character-stats:manual:interrupted:-,kept-probe:manual:succeeded:-,job-run-cleanup:catchup:succeeded:{"deleted": 1, "deletedEvents": 0, "deletedPrices": 1}'
   )
   assert.equal(
     (
@@ -1328,30 +1332,22 @@ try {
   assert.equal(
     (
       await psql(
-        "SELECT count(*) FROM jobs WHERE name IN ('character-stats', 'equipment-adoption-snapshot', 'skill-adoption-snapshot', 'skill-adoption-history-snapshot', 'skill-chain-backfill', 'equipment-adoption-patch-refresh', 'skill-adoption-patch-refresh', 'skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
+        "SELECT count(*) FROM jobs WHERE name IN ('character-stats', 'equipment-adoption-snapshot', 'skill-adoption-snapshot', 'skill-adoption-history-snapshot', 'skill-chain-backfill', 'equipment-adoption-patch-refresh', 'skill-adoption-patch-refresh', 'skill-style-collection', 'equipment-refetch', 'skill-style-refetch', 'character-discovery', 'score-calculation', 'clear-week-samples', 'content-clear-collection', 'clear-record-backfill', 'auction-price-refresh', 'lab-candidate-price-refresh', 'character-fame-refresh', 'content-clear-live-collection', 'inactive-character-recheck')"
       )
     ).stdout.trim(),
     '0'
   )
 
-  stage = 'character collector runs requested jobs'
-  await psql(
-    "INSERT INTO job_runs (job_name, trigger, status, args) VALUES ('auction-price-refresh', 'manual', 'requested', '{}')"
-  )
-  await waitFor(
-    async () =>
-      (
-        await psql("SELECT count(*) FROM job_runs WHERE status IN ('requested', 'running')")
-      ).stdout.trim() === '0'
-  )
   assert.equal(
     (
       await psql(
-        "SELECT status || ':' || (summary ? 'checked') FROM job_runs WHERE job_name = 'auction-price-refresh' AND trigger = 'manual'"
+        "SELECT item_name FROM auction_price_history WHERE item_name IN ('expired-price', 'kept-price')"
       )
     ).stdout.trim(),
-    'succeeded:true'
+    'kept-price'
   )
+
+  stage = 'character collector runs requested jobs'
   const requestCleanup = async (args) => {
     await psql(
       `INSERT INTO job_runs (job_name, trigger, status, args) VALUES ('job-run-cleanup', 'manual', 'requested', '${args}')`
@@ -1371,7 +1367,7 @@ try {
         "SELECT string_agg(status || ':' || coalesce(error->0->>'code', '-') || ':' || coalesce(summary::text, '-'), ',' ORDER BY id) FROM job_runs WHERE trigger = 'manual' AND job_name = 'job-run-cleanup'"
       )
     ).stdout.trim(),
-    'failed:INVALID_JOB_ARGS:-,succeeded:-:{"deleted": 0, "deletedEvents": 0}'
+    'failed:INVALID_JOB_ARGS:-,succeeded:-:{"deleted": 0, "deletedEvents": 0, "deletedPrices": 0}'
   )
 
   stage = 'character collector processes timeline sync requests'

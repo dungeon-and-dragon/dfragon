@@ -226,13 +226,13 @@ for (const { status, code } of [
   })
 }
 
-test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수집, 경매장, 사전은 종료 후 전송한다', async (t) => {
+test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수집과 사전은 종료 후 전송한다', async (t) => {
   const start = Date.now() - 60_000
   t.mock.timers.enable({ apis: ['Date'], now: start })
   const firstBody = deferred<void>()
   const started = deferred<void>()
   const resume = deferred<void>()
-  const auctionPaused = deferred<void>()
+  const itemsPaused = deferred<void>()
   const sent: string[] = []
   const record = t.mock.fn()
   t.mock.method(globalThis, 'fetch', async (request: Request) => {
@@ -260,7 +260,7 @@ test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수�
       report: () => assert.fail()
     },
     () => {
-      auctionPaused.resolve()
+      itemsPaused.resolve()
 
       return resume.promise
     }
@@ -272,12 +272,7 @@ test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수�
     kind: 'unavailable',
     keyUnavailable: true
   })
-  const auction = neople.auction({
-    itemName: '합성',
-    wordType: 'match',
-    limit: 1,
-    sort: 'unitPrice:asc'
-  })
+  const items = neople.multiItems(['a'.repeat(32)])
 
   await setImmediate()
   t.mock.timers.tick(100)
@@ -285,10 +280,9 @@ test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수�
   await first
   await queued
   t.mock.timers.tick(100)
-  await auctionPaused.promise
+  await itemsPaused.promise
 
   const collection = neople.characterBasic(identity)
-  const items = neople.multiItems(['a'.repeat(32)])
   await setImmediate()
   assert.equal(sent.length, 1)
   assert.equal(record.mock.callCount(), 1)
@@ -296,13 +290,12 @@ test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수�
 
   t.mock.timers.reset()
   resume.resolve()
-  await Promise.all([collection, auction, items])
+  await Promise.all([collection, items])
   assert.deepEqual(sent.slice(1).sort(), [
-    '/df/auction',
     '/df/multi/items',
     '/df/servers/cain/characters/synthetic-character'
   ])
-  assert.equal(record.mock.callCount(), 4)
+  assert.equal(record.mock.callCount(), 3)
 })
 
 test('점검 일정 갱신이 요청 간격보다 길어도 실제 전송 사이의 간격을 지킨다', async (t) => {

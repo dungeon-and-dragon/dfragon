@@ -1,5 +1,6 @@
 import {
   type DatabaseClient,
+  deleteAuctionPriceHistoryBefore,
   deleteJobRunsFinishedBefore,
   deleteWorkerEventsBefore
 } from '@dfragon/database'
@@ -10,6 +11,10 @@ export class DatabaseJobRunCleanupRepository implements JobRunCleanupRepository 
 
   deleteJobRunsFinishedBefore(before: Date): Promise<number> {
     return deleteJobRunsFinishedBefore(this.client, before)
+  }
+
+  deleteAuctionPriceHistoryBefore(before: Date): Promise<number> {
+    return deleteAuctionPriceHistoryBefore(this.client, before)
   }
 
   deleteWorkerEventsBefore(before: Date): Promise<number> {
