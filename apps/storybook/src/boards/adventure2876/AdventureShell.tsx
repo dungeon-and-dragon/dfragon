@@ -321,6 +321,20 @@ export function AdventureShell({
   }
 
   const crumbs = breadcrumbsOf(page, activeGuildLabel)
+  const accountTrigger = (
+    <IconButton
+      size="sm"
+      aria-label="계정 메뉴"
+      aria-haspopup="menu"
+      aria-expanded={menuOpen}
+      onClick={handleToggleAccountMenu}
+      icon={
+        <span className="grid min-w-0 place-content-center">
+          <span className="adv2876-avatar">{ACCOUNT_PROFILE.initial}</span>
+        </span>
+      }
+    />
+  )
 
   return (
     <div className="site-frame adv2876">
@@ -348,19 +362,7 @@ export function AdventureShell({
               <DiscordLoginButton size="sm" compact onClick={handleStartLogin} />
             ) : (
               <div className="adv2876-account-anchor">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label="계정 메뉴"
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  onClick={handleToggleAccountMenu}
-                >
-                  <span aria-hidden="true" className="adv2876-avatar">
-                    {ACCOUNT_PROFILE.initial}
-                  </span>
-                  <ChevronDownIcon className="size-icon-sm" />
-                </Button>
+                {accountTrigger}
                 {menuOpen && (
                   <AccountPopover
                     page={page}
@@ -398,20 +400,7 @@ export function AdventureShell({
                     <DiscordLoginButton size="sm" onClick={handleStartLogin} />
                   ) : (
                     <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label="계정 메뉴"
-                        aria-haspopup="menu"
-                        aria-expanded={menuOpen}
-                        onClick={handleToggleAccountMenu}
-                      >
-                        <span aria-hidden="true" className="adv2876-avatar">
-                          {ACCOUNT_PROFILE.initial}
-                        </span>
-                        <span className="font-semibold text-fg">{ACCOUNT_PROFILE.name}</span>
-                        <ChevronDownIcon className="size-icon-sm text-fg-muted" />
-                      </Button>
+                      {accountTrigger}
                       {menuOpen && (
                         <AccountPopover
                           page={page}

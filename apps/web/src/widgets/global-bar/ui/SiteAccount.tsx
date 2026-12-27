@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import { AdventureIcon, Button, ChevronDownIcon } from '@dfragon/ui'
+import { AdventureIcon, IconButton } from '@dfragon/ui'
 import { Link, useLocation } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { accountErrorMessage, useAccountSession } from '#entities/account'
@@ -8,7 +8,7 @@ import { confirmPageExit } from '#shared/lib/confirmPageExit'
 
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 
-export function SiteAccount({ compact = false }: { compact?: boolean }): React.JSX.Element | null {
+export function SiteAccount(): React.JSX.Element | null {
   const { status, account } = useAccountSession()
   const pathname = useLocation({ select: (location) => location.pathname })
 
@@ -20,16 +20,10 @@ export function SiteAccount({ compact = false }: { compact?: boolean }): React.J
     return <DiscordLogin compact />
   }
 
-  return <AccountMenu key={account.id} compact={compact} pathname={pathname} />
+  return <AccountMenu key={account.id} pathname={pathname} />
 }
 
-function AccountMenu({
-  compact,
-  pathname
-}: {
-  compact: boolean
-  pathname: string
-}): React.JSX.Element | null {
+function AccountMenu({ pathname }: { pathname: string }): React.JSX.Element | null {
   const { account, signOut } = useAccountSession()
   const [feedback, setFeedback] = useState<{
     message?: string
@@ -74,13 +68,19 @@ function AccountMenu({
   return (
     <span className="inline-flex shrink-0 items-center">
       <Menu.Root>
-        <Menu.Trigger render={<Button size="sm" variant="ghost" aria-label="계정 메뉴" />}>
-          <ProfileAvatar profile={account} />
-          {!compact && (
-            <span className="max-w-[18ch] truncate font-semibold">{profileName(account)}</span>
-          )}
-          <ChevronDownIcon aria-hidden="true" className="size-icon-sm text-fg-muted" />
-        </Menu.Trigger>
+        <Menu.Trigger
+          render={
+            <IconButton
+              size="sm"
+              aria-label="계정 메뉴"
+              icon={
+                <span className="grid min-w-0 place-content-center">
+                  <ProfileAvatar profile={account} />
+                </span>
+              }
+            />
+          }
+        />
         <Menu.Portal>
           <Menu.Positioner align="end" sideOffset={4} className="popover-positioner">
             <Menu.Popup aria-label="계정 메뉴" className="popover account-menu">
