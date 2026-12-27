@@ -1,6 +1,6 @@
 import { TableScroll, useDataTable } from '@dfragon/ui'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { ItemIcon, itemRarityOfGrade } from '#entities/character'
+import { ItemIcon, itemRarityOfGrade, rarityTextOfName } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { ListBox } from '#shared/ui/ListBox'
 import { type SoulPrice, useSoulPrices } from './api/useSoulPrices'
@@ -78,7 +78,13 @@ function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.El
                     itemId={crystal.itemId}
                     rarity={itemRarityOfGrade(crystal.itemRarity)}
                   />
-                  {crystal.itemName}
+                  <span
+                    className={
+                      crystal.itemRarity !== null ? rarityTextOfName(crystal.itemRarity) : undefined
+                    }
+                  >
+                    {crystal.itemName}
+                  </span>
                 </>
               ) : (
                 <>
