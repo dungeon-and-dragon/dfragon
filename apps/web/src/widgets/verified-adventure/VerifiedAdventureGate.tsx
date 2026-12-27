@@ -23,6 +23,10 @@ declare module '@tanstack/react-router' {
   }
 }
 
+const ownedCharactersSchema = adventureCharactersSchema.extend({
+  customOrder: z.boolean().default(false)
+})
+
 const SEARCH_TAB = 'search'
 const UNLINKED_TAB = 'unlinked'
 
@@ -305,7 +309,7 @@ function AdventureRoster({
       try {
         return await accountRequest(
           `/account/adventures/${encodeURIComponent(adventureId)}/characters`,
-          adventureCharactersSchema,
+          ownedCharactersSchema,
           { accountId, signal }
         )
       } catch (error) {
@@ -342,6 +346,7 @@ function AdventureRoster({
     adventureId,
     adventureName,
     characters,
+    preserveRosterOrder: data?.customOrder ?? false,
     owner
   })
 }
