@@ -9,7 +9,6 @@ import {
   recordCharacterBasic,
   recordCharacterScore,
   recordItemDictionary,
-  replaceEnhancementBackfillRange,
   replaceTimelineRange
 } from '@dfragon/database'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
@@ -210,24 +209,38 @@ try {
     await client.$executeRaw`INSERT INTO timeline_sync_state (server_id, character_id) VALUES (${serverId}, ${characterId}) ON CONFLICT DO NOTHING`
     await recordSyncedFrom(characterId, collectionStart)
   }
-  // 중천 전 시즌에는 강화 백필 행만 들어온다. 선계 기간에 하나 넣어 집계하지 않는지 본다.
-  await replaceEnhancementBackfillRange(
-    client,
-    { serverId: 'siroco', characterId: 'adventure-high' },
-    { start: new Date('2024-01-01T00:00:00+09:00'), end: new Date('2024-01-31T00:00:00+09:00') },
-    [401, 402, 403],
-    [],
-    [
-      item(401, new Date('2024-01-10T12:00:00+09:00'), '에픽', {
-        before: 11,
-        after: 12,
-        result: true,
-        safe: false
-      })
-    ]
-  )
 
-  // 다른 모험단(guild-no-fame)의 기록, 레전더리 획득, 레기온은 빠지고, 중천 전 강화 백필 행과 레이드 클리어는 들어온다.
+  const oldCharacter = { serverId: 'siroco', characterId: 'adventure-high' }
+  const reinforcedAt = new Date('2024-01-10T12:00:00+09:00')
+  const oldItem = (code, occurredAt) => ({
+    ...oldCharacter,
+    ...item(code, occurredAt, '에픽', { before: 11, after: 12, result: true, safe: false })
+  })
+
+  const reinforcement = oldItem(401, reinforcedAt)
+  const renamedAt = new Date('2024-01-10T03:00:00Z')
+  const adventureRenamedAt = new Date('2024-01-11T03:00:00Z')
+
+  await client.timelineItem.create({ data: reinforcement })
+  await client.timelineEvent.createMany({
+    data: [
+      {
+        ...oldCharacter,
+        code: 102,
+        occurredAt: renamedAt,
+        name: '캐릭터명 변경',
+        data: { beforeName: '이전이름', afterName: high.characterName }
+      },
+      {
+        ...oldCharacter,
+        code: 105,
+        occurredAt: adventureRenamedAt,
+        name: '모험단명 변경',
+        data: { beforeName: '이전모험단', afterName: adventureName }
+      }
+    ]
+  })
+
   const timelineRows = async (query) => {
     const { page } = await readAdventureTimeline(client, adventureId, query)
 
@@ -243,7 +256,7 @@ try {
     timelineRow('clear', at('04-02T06:00:00')),
     timelineRow('clear', at('04-02T05:59:00'))
   ]
-  const backfilled = timelineRow('enhancement', new Date('2024-01-10T12:00:00+09:00'))
+  const backfilled = timelineRow('enhancement', reinforcedAt)
 
   assert.deepEqual(await timelineRows({}), [
     amplified,
@@ -619,6 +632,23 @@ try {
 
     return response.json()
   }
+
+  const history = await get('/characters/siroco/adventure-high/history')
+  assert.deepEqual(history.nameChanges, [
+    {
+      kind: 'character',
+      at: '2024-01-10T03:00:00.000Z',
+      before: '이전이름',
+      after: high.characterName
+    },
+    {
+      kind: 'adventure',
+      at: '2024-01-11T03:00:00.000Z',
+      before: '이전모험단',
+      after: adventureName
+    }
+  ])
+
   const guildAnswer = await get(`/guilds/${guildId}`)
   assert.equal(guildAnswer.guildName, '새합성길드')
   assert.equal(guildAnswer.memberCount, 3)
@@ -644,6 +674,35 @@ try {
 
     return response.json()
   }
+
+  // 중천, 천해천의 증폭 두 건과 과거 증폭 48건이 첫 페이지를 채운다.
+  const oldAmplifications = Array.from({ length: 48 }, (_, index) =>
+    oldItem(402, new Date(reinforcedAt.getTime() + (index + 1) * 60_000))
+  )
+  const refinement = oldItem(403, kst('2024-01-11T12:00:00'))
+
+  await client.timelineItem.createMany({ data: [...oldAmplifications, refinement] })
+
+  const timelinePath = '/timeline?kind=enhancement'
+  const first = await getOwned(timelinePath)
+  assert.deepEqual(
+    first.items.map(({ kind, occurredAt }) => [kind, occurredAt]),
+    [
+      ['amplify', at('04-02T11:00:00').toISOString()],
+      ['amplify', kst('2025-05-01T15:00:00').toISOString()],
+      ...oldAmplifications
+        .toReversed()
+        .map(({ occurredAt }) => ['amplify', occurredAt.toISOString()])
+    ]
+  )
+  assert.ok(first.nextCursor)
+  const last = await getOwned(`${timelinePath}&before=${first.nextCursor}`)
+  assert.deepEqual(
+    last.items.map(({ kind, occurredAt }) => [kind, occurredAt]),
+    [['reinforce', reinforcedAt.toISOString()]]
+  )
+  assert.equal(last.nextCursor, null)
+
   // 합성 클리어는 지금 시각의 이번 주보다 오래돼 비고, 동기화 요청은 요청 테이블에 넣기만 한다.
   const weeklyAnswer = await getOwned('/weekly')
   assert.equal(weeklyAnswer.adventureName, adventureName)
