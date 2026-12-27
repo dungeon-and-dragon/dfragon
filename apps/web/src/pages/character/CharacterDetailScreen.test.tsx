@@ -406,7 +406,7 @@ it.each([
   expect(document.activeElement).toBe(movedFocus ? guild : staticName)
 })
 
-it('비공개 목록은 인증한 소유자에게만 보이고 계정 변경으로 늦은 응답을 버린다', async () => {
+it('소유자 목록에서 숨김은 보이고 제거는 빠지며 계정 변경으로 늦은 응답을 버린다', async () => {
   stubModal()
   let account: typeof OWNER | null = OWNER
   let needsVerification = false
@@ -414,10 +414,12 @@ it('비공개 목록은 인증한 소유자에게만 보이고 계정 변경으�
   let verificationChecks = 0
   const pending = Promise.withResolvers<void>()
   const pendingVerification = Promise.withResolvers<void>()
-  const rows = [IDENTITY_ROW, storyRankedCharacters(1)[0]!].map((row) => ({
-    ...row,
-    visible: false
-  }))
+  const rows = [IDENTITY_ROW, ...storyRankedCharacters(2)].map((row, index) => {
+    const visibility = index === 2 ? 'removed' : 'hidden'
+
+    return { ...row, visibility, visible: false }
+  })
+
   server.use(
     http.get(AFFILIATION_URL, () =>
       HttpResponse.json({ ...AFFILIATION, hasVisibleCharacters: false })
