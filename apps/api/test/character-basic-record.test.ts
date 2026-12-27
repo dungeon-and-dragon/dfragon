@@ -25,7 +25,10 @@ import type {
 } from '@dfragon/server-core/infrastructure/score/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
-import { emptyAdventureGuildRepository } from '../src/application/adventure-guild/index.js'
+import {
+  AdventureSetupWarningRefresh,
+  emptyAdventureGuildRepository
+} from '../src/application/adventure-guild/index.js'
 import { toAdventureWeeklyClears } from '../src/domain/adventure-guild/index.js'
 import { ownedAdventureOptions, ownedAdventurePath, ownedFetch } from './owned-adventure-fixture.js'
 import { memoryTimelineRequests } from './timeline-request-fixtures.js'
@@ -992,6 +995,58 @@ test('개발 모드의 내 모험단 갱신은 요청을 받아도 대기 작업
   const status = await ownedFetch(refresh)
   assert.equal(status.status, 200)
   assert.deepEqual(await status.json(), { pending: false })
+})
+
+test('모험단 경고의 크리쳐 교체 계산이 시간 초과되면 이미 판정한 경고를 저장한다', {
+  timeout: 10_000
+}, async (t) => {
+  const timeout = new AbortController()
+  t.mock.method(AbortSignal, 'timeout', () => timeout.signal)
+  const payloads = payloadsWith({ ...basicFields, jobName: '아처', jobGrowName: '眞 뮤즈' })
+  payloads.equipment.equipment = [{ slotId: 'JACKET', slotName: '상의' }]
+  payloads.creature.creature = { itemId: 'equipped' }
+  payloads.buff_creature.skill = { buff: { creature: [{ itemId: 'registered' }] } }
+  const fetchedAt = new Date('2026-11-06T00:00:00Z')
+  const records: CharacterSetupWarningsInput[] = []
+  const settled = deferred()
+  let calculations = 0
+  const refresh = new AdventureSetupWarningRefresh({
+    loadScoreSource: async () => ({
+      payloads,
+      role: 'buffer',
+      items: new Map(),
+      fetchedAt,
+      missingItems: false
+    }),
+    calculateScore: async (_input, calculator, signal) => {
+      calculations++
+      if (calculations === 2) {
+        timeout.abort(new DOMException('Synthetic timeout', 'TimeoutError'))
+        signal.throwIfAborted()
+      }
+
+      return { ...engineResult, calculator }
+    },
+    recordSetupWarnings: async (record) => {
+      records.push(record)
+      settled.resolve()
+    },
+    reportFailure: () => settled.resolve()
+  })
+  t.after(() => refresh.close())
+
+  refresh.start(42n, [character])
+  await settled.promise
+
+  assert.equal(calculations, 2)
+  assert.deepEqual(records, [
+    {
+      ...character,
+      observedAt: fetchedAt,
+      complete: false,
+      warnings: [{ kind: 'missingEnchant', slotName: '상의' }]
+    }
+  ])
 })
 
 test('경고 저장이 실패해도 상세 응답과 점수, 이력을 유지한다', { timeout: 10_000 }, async (t) => {
