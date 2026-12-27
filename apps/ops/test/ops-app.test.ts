@@ -107,6 +107,7 @@ function opsApp(options: Partial<OpsHttpAppOptions>) {
     jobs: statsOnlyJobs,
     readQueueCounts: async () => [],
     collection: { readSummary: unusedCollection, requeue: unusedCollection },
+    searchFilters: { read: unusedLabItems, change: unusedLabItems },
     professionRecipes: { read: unusedLabItems, save: unusedLabItems },
     contentClearSettings: {
       readSettings: () => assert.fail('컨텐츠 설정을 읽으면 안 된다'),
@@ -426,4 +427,100 @@ test('잘못된 percent-encoding은 400으로 거절하지 않고, 디코딩하�
     [unmatched.status, await unmatched.json()],
     [404, { statusCode: 404, message: 'Not Found' }]
   )
+})
+
+const searchFilterPath = '/api/search-filters'
+const searchFilterKey = { kind: 'oathOption', id: '16204', option: '용투 : 용제 강림' } as const
+
+function patchSearchFilter(request: Awaited<ReturnType<typeof startOpsApp>>, body: unknown) {
+  return request(searchFilterPath, { method: 'PATCH', headers: json, body: JSON.stringify(body) })
+}
+
+test('조건 검색 선택지 경로에서 숨겨진 후보와 공개 변경을 주고받는다', async (t) => {
+  const choice = {
+    ...searchFilterKey,
+    name: '야망의 용투 서약',
+    slotId: null,
+    typeDetail: null,
+    rarity: null,
+    level: null,
+    count: 5,
+    shown: false
+  }
+  const request = await startOpsApp(t, {
+    searchFilters: {
+      read: async () => [choice],
+      change: async (change) => {
+        if (
+          change.id !== searchFilterKey.id ||
+          change.kind !== searchFilterKey.kind ||
+          change.option !== searchFilterKey.option
+        ) {
+          return null
+        }
+
+        choice.shown = change.shown
+
+        return change
+      }
+    }
+  })
+  const read = async () => (await request(searchFilterPath)).json()
+
+  assert.deepEqual(await read(), { choices: [{ ...choice, shown: false }] })
+  const shown = { ...searchFilterKey, shown: true }
+  const response = await patchSearchFilter(request, shown)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), shown)
+  assert.deepEqual(await read(), { choices: [{ ...choice, shown: true }] })
+
+  const hidden = { ...searchFilterKey, shown: false }
+  const hiddenResponse = await patchSearchFilter(request, hidden)
+  assert.equal(hiddenResponse.status, 200)
+  assert.deepEqual(await hiddenResponse.json(), hidden)
+  assert.deepEqual(await read(), { choices: [{ ...choice, shown: false }] })
+})
+
+test('조건 검색 선택지 변경은 잘못된 본문을 저장소 호출 전에 거절한다', async (t) => {
+  const unused = async () => assert.fail('저장소를 호출하면 안 된다')
+  const request = await startOpsApp(t, {
+    searchFilters: { read: unused, change: unused }
+  })
+  const valid = { ...searchFilterKey, shown: false }
+
+  for (const invalid of [
+    { ...valid, kind: 'unknown' },
+    { ...valid, kind: 'oathSet' },
+    { ...valid, kind: 'weapon' },
+    { ...valid, option: null },
+    { ...valid, option: ' ' },
+    { ...valid, id: 16204 },
+    { ...valid, id: '016204' },
+    { ...valid, shown: 'true' },
+    { ...valid, extra: true }
+  ]) {
+    const response = await patchSearchFilter(request, invalid)
+    assert.equal(response.status, 400)
+    assert.deepEqual(await response.json(), { error: { code: 'INVALID_OPS_REQUEST' } })
+  }
+})
+
+test('조건 검색 선택지 변경은 저장소에 없는 키를 거절한다', async (t) => {
+  const absent = { ...searchFilterKey, option: '용투 : 용제 강림 ', shown: true }
+  const changes: unknown[] = []
+  const request = await startOpsApp(t, {
+    searchFilters: {
+      read: async () => assert.fail('공개 설정을 조회하면 안 된다'),
+      change: async (change) => {
+        changes.push(change)
+
+        return null
+      }
+    }
+  })
+
+  const response = await patchSearchFilter(request, absent)
+  assert.equal(response.status, 400)
+  assert.deepEqual(await response.json(), { error: { code: 'INVALID_OPS_REQUEST' } })
+  assert.deepEqual(changes, [absent])
 })
