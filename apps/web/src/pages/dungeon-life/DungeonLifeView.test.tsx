@@ -134,8 +134,48 @@ it('모바일 작물 표는 1P당 순이익이 높은 순으로 표시하고 동
   ])
 })
 
-it('기본 재료 탭의 첫 제작법을 선택하고 아이콘이 없을 때 등급색 이름을 보여 준다', async () => {
+it('옷을 첫 번째 탭으로 표시하고 첫 진입에서 선택한다', async () => {
   await mount()
+
+  const tabs = [...container.querySelectorAll('[role="tablist"] [role="tab"]')]
+
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    '옷',
+    '재료',
+    '소모품',
+    '투척',
+    '오브젝트',
+    '재료 도감',
+    'NPC 상점',
+    '작물 효율'
+  ])
+  expect(tabs[0]?.getAttribute('aria-selected')).toBe('true')
+  expect(detail().querySelector('h2')?.textContent).toBe('별빛 망토')
+})
+
+it('모바일에서 선택한 탭이 가려지면 탭 목록을 스크롤한다', async () => {
+  await mount(true)
+
+  const list = container.querySelector<HTMLElement>('[role="tablist"]')!
+  const [costumes, materials] = list.querySelectorAll('[role="tab"]')
+  vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 40))
+  vi.spyOn(costumes, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(-list.scrollLeft, 0, 70, 40)
+  )
+  vi.spyOn(materials, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(70 - list.scrollLeft, 0, 70, 40)
+  )
+
+  await click('재료')
+  expect(list.scrollLeft).toBe(40)
+
+  await click('옷')
+  expect(list.scrollLeft).toBe(0)
+})
+
+it('재료 탭을 열면 첫 제작법을 선택하고 아이콘이 없을 때 등급색 이름을 보여 준다', async () => {
+  await mount()
+  await click('재료')
 
   expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('재료')
   const first = container.querySelector('button[aria-label="빛나는 실"]')
@@ -154,6 +194,7 @@ it.each([
   async (_, desc, expected) => {
     const recipes = dungeonLifeFixture.recipes.map((recipe) => ({ ...recipe, desc }))
     await mount(false, { ...dungeonLifeFixture, recipes })
+    await click('재료')
     const tile = container.querySelector<HTMLButtonElement>('button[aria-label="빛나는 실"]')!
 
     await act(async () => {
@@ -180,6 +221,8 @@ it.each([
 
 it('제작법의 재료, 사용처, 제작서 판매처를 왕복한다', async () => {
   await mount()
+
+  await click('재료')
 
   expect(detail().textContent).toContain('Lv. 2 이상')
   expect(detail().textContent).toContain('계정당 1개')
@@ -211,8 +254,8 @@ it('제작법의 재료, 사용처, 제작서 판매처를 왕복한다', async 
 it('모바일에서 동률 작물을 보고 소모품 상세를 닫아 목록으로 돌아간다', async () => {
   await mount(true)
 
-  expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('재료')
-  expect(container.querySelector('button[aria-label="빛나는 실"]')?.textContent).toBe('빛나는 실')
+  expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('옷')
+  expect(container.querySelector('button[aria-label="별빛 망토"]')?.textContent).toBe('별빛 망토')
   expect(container.querySelector('[aria-label="아이템 상세"]')).toBeNull()
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   await click('작물 효율')
