@@ -1,5 +1,11 @@
 import PQueue from 'p-queue'
-import type { CharacterIdentity } from '@dfragon/server-core/domain/character-detail/index.js'
+import type { WarningSource } from '#application/character-detail/index.js'
+import { hasValidEquipmentList } from '#application/epic-soul-recovery/index.js'
+import type {
+  CharacterIdentity,
+  CharacterPayload
+} from '@dfragon/server-core/domain/character-detail/index.js'
+import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import { CharacterSetupWarningChecks } from './check-setup-warnings.js'
 import type { AdventureSetupWarningRefreshDependencies } from './ports.js'
 
@@ -48,11 +54,32 @@ export class AdventureSetupWarningRefresh {
       AbortSignal.timeout(SETUP_WARNING_REFRESH_TIMEOUT_MS)
     ])
     const source = await this.ports.loadWarningSource(identity, signal)
+    const equipment = await source.load('equipment')
+    const [warnings, equipmentSave] = await Promise.allSettled([
+      this.recordSetupWarnings(identity, source, equipment, signal),
+      this.saveEquipment(identity, equipment, source.fetchedAt)
+    ])
+
+    if (equipmentSave.status === 'rejected' && !this.shutdown.signal.aborted) {
+      this.ports.reportFailure('CHARACTER_EPIC_SOUL_EQUIPMENT_RECORD_FAILED')
+    }
+
+    if (warnings.status === 'rejected') {
+      throw warnings.reason
+    }
+  }
+
+  private async recordSetupWarnings(
+    identity: CharacterIdentity,
+    source: WarningSource,
+    equipment: CharacterPayload,
+    signal: AbortSignal
+  ): Promise<void> {
     const { checks, failed } = await new CharacterSetupWarningChecks(
       source,
       this.ports,
       signal
-    ).check()
+    ).check(equipment)
     this.shutdown.signal.throwIfAborted()
     const entries = Object.entries(checks)
     const checked = entries.filter((entry) => entry[1] !== null)
@@ -72,5 +99,23 @@ export class AdventureSetupWarningRefresh {
     if (failed && !this.shutdown.signal.aborted) {
       this.ports.reportFailure('CHARACTER_SETUP_WARNINGS_RECORD_FAILED')
     }
+  }
+
+  private async saveEquipment(
+    identity: CharacterIdentity,
+    equipment: CharacterPayload,
+    fetchedAt: Date
+  ): Promise<void> {
+    if (this.ports.saveEquipment === undefined) {
+      return
+    }
+
+    this.shutdown.signal.throwIfAborted()
+
+    if (!hasValidEquipmentList(equipment)) {
+      throw new CharacterDetailFailure('api')
+    }
+
+    await this.ports.saveEquipment(identity, equipment, fetchedAt)
   }
 }

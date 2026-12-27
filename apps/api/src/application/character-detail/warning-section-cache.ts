@@ -39,6 +39,7 @@ export function createWarningSectionCache(fetchSection: FetchCharacterSection) {
     let cached = recent
     if (
       cached === undefined ||
+      cached.sections.get('equipment')?.controller.signal.aborted ||
       now.getTime() - cached.fetchedAt.getTime() >= CHARACTER_REFRESH_MIN_INTERVAL_MS
     ) {
       cached = { fetchedAt: now, sections: new Map() }
@@ -63,8 +64,14 @@ export function createWarningSectionCache(fetchSection: FetchCharacterSection) {
           pending.add(started)
           started.promise
             .catch(() => {
-              if (sections.get(section) === started) {
-                sections.delete(section)
+              if (sections.get(section) !== started) {
+                return
+              }
+
+              sections.delete(section)
+
+              if (section === 'equipment' && characters.peek(key) === cached) {
+                characters.delete(key)
               }
             })
             .finally(() => pending.delete(started))

@@ -60,9 +60,9 @@ export class CharacterSetupWarningChecks {
     private readonly signal: AbortSignal
   ) {}
 
-  async check(): Promise<{ checks: WarningChecks; failed: boolean }> {
-    this.signal.throwIfAborted()
-    const equipmentPayload = await this.source.load('equipment')
+  async check(
+    equipmentPayload: CharacterPayload
+  ): Promise<{ checks: WarningChecks; failed: boolean }> {
     const { equipment } = equipmentPayload
     const missingEnchant = Array.isArray(equipment) ? missingEnchantWarnings(equipment) : null
     const job = await this.loadJob(equipmentPayload)
