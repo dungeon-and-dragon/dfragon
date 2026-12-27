@@ -25,6 +25,10 @@ import type {
 } from '@dfragon/server-core/infrastructure/score/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { emptyAdventureGuildRepository } from '../src/application/adventure-guild/index.js'
+import { toAdventureWeeklyClears } from '../src/domain/adventure-guild/index.js'
+import { ownedAdventureOptions, ownedAdventurePath, ownedFetch } from './owned-adventure-fixture.js'
+import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 
 // 합성 캐릭터다. 실제 Neople 응답처럼 모든 섹션에 기본 정보가 들어 있다.
 const character = { serverId: 'cain', characterId: 'basic-fixture' }
@@ -240,6 +244,15 @@ async function waitUntil(condition: () => boolean): Promise<void> {
   while (!condition()) {
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
+}
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+
+  return { promise, resolve }
 }
 
 async function getDetails(origin: string) {
@@ -804,6 +817,181 @@ test('누락한 아이템 상세를 다시 받으면 같은 관측 시각에 증
       ]
     }
   ])
+})
+
+test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장한 뒤 주간 표에 반영한다', {
+  timeout: 10_000
+}, async (t) => {
+  const basic = { ...basicFields, jobName: '아처', jobGrowName: '眞 뮤즈' }
+  const characters = [
+    { ...basic, characterId: 'unavailable' },
+    { ...basic, serverId: 'siroco', characterId: 'fixed' },
+    { ...basic, characterId: 'missing-item' }
+  ].map((row) => ({
+    ...row,
+    fetchedAt: new Date('2026-11-06T00:00:00Z'),
+    dealerSkillLearned: null,
+    equipmentSet: null,
+    oathSet: null,
+    score: null
+  }))
+  const awakening = { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' } as const
+  const missingEnchant = { kind: 'missingEnchant', slotName: '상의' } as const
+  const active = [{ name: awakening.skillName, skillId: 'sound' }]
+  const saved = new Map<string, CharacterSetupWarningsInput>()
+  const savingFixed = deferred()
+  const releaseSave = deferred()
+  const timeline = memoryTimelineRequests()
+  const requested: string[] = []
+  const failures: string[] = []
+  const otherWrites: string[] = []
+  const { app } = await createApiHttpApp({
+    search: { searchCharacters: async () => assert.fail('검색 요청') },
+    todayGrade: { fetchShopGrade: async () => assert.fail('등급 요청') },
+    ...ownedAdventureOptions(
+      {
+        ...emptyAdventureGuildRepository,
+        readAdventureCharacters: async () => characters,
+        hasAdventureTimelineSyncRequests: async () => timeline.keys().length > 0,
+        readAdventureWeeklyClears: async () =>
+          toAdventureWeeklyClears(
+            characters.map((row) => ({
+              ...row,
+              setupWarnings: saved.get(row.characterId)?.warnings ?? [awakening]
+            })),
+            [],
+            new Date()
+          )
+      },
+      timeline.repository
+    ),
+    details: {
+      fetchDetails: async (identity) => {
+        requested.push(`${identity.serverId}/${identity.characterId}`)
+        if (identity.characterId === 'unavailable') {
+          throw new Error('synthetic provider failure')
+        }
+        const fixed = identity.characterId === 'fixed'
+        const evolution = fixed ? [{ skillId: 'sound', type: 2 }] : []
+        const payloads = payloadsWith({ ...basic, ...identity }, { style: { active, evolution } })
+        if (!fixed) {
+          payloads.equipment.equipment = [
+            { itemId: 'test-jacket', slotId: 'JACKET', slotName: '상의' }
+          ]
+        }
+
+        return payloads
+      },
+      catalog: new CatalogService(async () => new Map())
+    },
+    ...scoring(() => ({ ...engineResult, calculator: 'buff' })),
+    recordCharacterBasic: async () => {
+      otherWrites.push('basic')
+    },
+    recordCharacterScore: async () => {
+      otherWrites.push('score')
+    },
+    recordCharacterHistory: async () => {
+      otherWrites.push('history')
+    },
+    recordCharacterSetupWarnings: async (input) => {
+      if (input.characterId === 'fixed') {
+        savingFixed.resolve()
+        await releaseSave.promise
+      }
+      saved.set(input.characterId, input)
+    },
+    writeAccessLog: (line) => {
+      const { code } = JSON.parse(line)
+      if (code !== undefined) {
+        failures.push(code)
+      }
+    }
+  })
+  t.after(() => {
+    releaseSave.resolve()
+
+    return app.close()
+  })
+  await app.listen(0, '127.0.0.1')
+  const origin = await app.getUrl()
+  const refresh = new URL(`${ownedAdventurePath}/refresh`, origin)
+  const weekly = new URL(`${ownedAdventurePath}/weekly`, origin)
+  const readWeekly = async () => {
+    const response = await ownedFetch(weekly)
+    assert.equal(response.status, 200)
+
+    return (await response.json()).characters
+  }
+  const readPending = async () => {
+    const response = await ownedFetch(refresh)
+    assert.equal(response.status, 200)
+
+    return (await response.json()).pending
+  }
+
+  assert.deepEqual(
+    (await readWeekly()).map((row: { setupWarnings: unknown }) => row.setupWarnings),
+    [[awakening], [awakening], [awakening]]
+  )
+  assert.deepEqual(requested, [])
+  const response = await ownedFetch(refresh, { method: 'POST' })
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { accepted: true })
+  await savingFixed.promise
+  assert.deepEqual(timeline.keys().toSorted(), [
+    'sync/cain/missing-item/0',
+    'sync/cain/unavailable/0',
+    'sync/siroco/fixed/0'
+  ])
+  assert.equal((await ownedFetch(refresh, { method: 'POST' })).status, 200)
+  for (const request of timeline.inserted) {
+    timeline.remove(request)
+  }
+  assert.equal(await readPending(), true)
+  assert.deepEqual((await readWeekly())[1].setupWarnings, [awakening])
+
+  releaseSave.resolve()
+  for (let pending = await readPending(); pending; pending = await readPending()) {
+    t.signal.throwIfAborted()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  assert.deepEqual(requested.toSorted(), ['cain/missing-item', 'cain/unavailable', 'siroco/fixed'])
+  assert.deepEqual(failures, ['CHARACTER_SETUP_WARNINGS_RECORD_FAILED'])
+  assert.equal(saved.get('fixed')?.complete, true)
+  assert.equal(saved.get('missing-item')?.complete, false)
+  assert.deepEqual(
+    (await readWeekly()).map((row: { setupWarnings: unknown }) => row.setupWarnings),
+    [[awakening], [], [missingEnchant, awakening]]
+  )
+  assert.deepEqual(otherWrites, [])
+})
+
+test('개발 모드의 내 모험단 갱신은 요청을 받아도 대기 작업을 만들지 않는다', async (t) => {
+  const unused = async (): Promise<never> => assert.fail('개발 모드에서는 갱신하지 않는다')
+  const { app } = await createApiHttpApp({
+    search: { searchCharacters: unused },
+    details: { fetchDetails: unused, catalog: new CatalogService(unused) },
+    todayGrade: { fetchShopGrade: unused },
+    ...ownedAdventureOptions({
+      ...emptyAdventureGuildRepository,
+      readAdventureCharacters: unused,
+      hasAdventureTimelineSyncRequests: unused
+    }),
+    recordCharacterSetupWarnings: unused,
+    writeAccessLog: () => undefined
+  })
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const origin = await app.getUrl()
+  const refresh = new URL(`${ownedAdventurePath}/refresh`, origin)
+
+  const accepted = await ownedFetch(refresh, { method: 'POST' })
+  assert.equal(accepted.status, 200)
+  assert.deepEqual(await accepted.json(), { accepted: true })
+  const status = await ownedFetch(refresh)
+  assert.equal(status.status, 200)
+  assert.deepEqual(await status.json(), { pending: false })
 })
 
 test('경고 저장이 실패해도 상세 응답과 점수, 이력을 유지한다', { timeout: 10_000 }, async (t) => {
