@@ -191,14 +191,16 @@ test('history는 기본 정보, 점수, 섹션별 변경 시각을 주고 타임
   })
 })
 
-test('이력이 없는 캐릭터의 history는 빈 목록이고 snapshot은 404다', async (t) => {
+test('이력이 없으면 history를 다시 조회해도 빈 목록이고 snapshot은 404이며 수집을 요청하지 않는다', async (t) => {
+  const timeline = memoryTimelineRequests()
   const { app, origin } = await listen({
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
     characterHistory: repository({
       readHistory: async () => ({ basics: [], scores: [], sectionChanges: [] }),
       readSnapshot: async () => null,
       readNameChangeEvents: async () => []
-    })
+    }),
+    timelineRequests: timeline.repository
   })
   t.after(() => app.close())
 
@@ -216,6 +218,8 @@ test('이력이 없는 캐릭터의 history는 빈 목록이고 snapshot은 404�
       changes: []
     }
   })
+  assert.deepEqual(await getJson(origin, historyPath), history)
+  assert.deepEqual(timeline.inserted, [])
   assert.equal(snapshot.status, 404)
   assert.equal(snapshot.body.error.code, 'CHARACTER_NOT_FOUND')
 })
@@ -536,6 +540,7 @@ test('일반 상세 조회는 새로운 API에서도 신선한 전체 이력을 
   assert.equal((await refreshed.json()).character.fame, 62_000)
   assert.equal(fetches, 1)
   assert.equal(writes, 1)
+  assert.deepEqual(timeline.inserted, [{ ...character, kind: 'sync', seasonId: 0 }])
 })
 
 test('저장한 상세가 불완전하거나 내용이 실제로 저장된 시각이 오래되면 Neople에서 받는다', async (t) => {

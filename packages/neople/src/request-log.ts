@@ -12,6 +12,8 @@ const FEATURES = [
   'soulPrices',
   'conversionPrices',
   'professionPrices',
+  'labPrices',
+  'packagePrices',
   'itemSearch',
   'skillRates',
   'collection',

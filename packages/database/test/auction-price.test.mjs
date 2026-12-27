@@ -88,8 +88,8 @@ test('두 묶음에 겹친 이름은 한 번만 읽어 종류를 모으고, 한 
   assert.deepEqual(
     targets.toSorted((left, right) => left.itemName.localeCompare(right.itemName)),
     [
-      { itemName: shared, exchanged: true, categories: ['JACKET', 'WEAPON'] },
-      { itemName: single, exchanged: false, categories: ['TITLE'] }
+      { itemName: shared, exchanged: true, checkedAt: null, categories: ['JACKET', 'WEAPON'] },
+      { itemName: single, exchanged: false, checkedAt: null, categories: ['TITLE'] }
     ].toSorted((left, right) => left.itemName.localeCompare(right.itemName))
   )
 })

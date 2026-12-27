@@ -1,17 +1,11 @@
 import { setTimeout } from 'node:timers/promises'
 import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
-import { type NeopleRequestLog, type RecordNeopleCall, createNeopleClient } from '@dfragon/neople'
-import {
-  createNeopleCharacterBasic,
-  pacePrioritizedNeopleRequests
-} from '#infrastructure/neople/index.js'
-import {
-  createNeopleItemDetails,
-  createNeopleItemSearch,
-  createNeopleLowestLevelListing,
-  createNeopleLowestListing
-} from '@dfragon/server-core/infrastructure/neople/index.js'
+import type { NeopleRequestLog } from '@dfragon/neople'
+import { createMaintenanceStore } from '@dfragon/server-core/infrastructure/database/index.js'
+import { createWorkerNeople } from './worker-neople.js'
+import { createNeopleCharacterBasic } from '#infrastructure/neople/index.js'
+import { createNeopleItemDetails } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
 import {
@@ -26,6 +20,12 @@ import { createWorkerJobs } from './worker-jobs.js'
 import { startWorkerEventRecorder } from './worker-events.js'
 
 const NEOPLE_FAILURE_REPORT_INTERVAL_MS = 5000
+// 일정 조회가 테이블 잠금을 기다려도 통계와 공지 job은 시작해야 한다.
+const MAINTENANCE_POOL = {
+  maxConnections: 2,
+  connectionTimeoutMs: 2000,
+  statementTimeoutMs: 2000
+}
 
 export function writeReport(code: string, details?: Readonly<Record<string, unknown>>): void {
   writeAccessLogToStdout(
@@ -56,22 +56,13 @@ export async function startCharacterCollector(
     events.record(code, details)
   }
 
-  const { neople, priorityNeople, drainFailures } = pacePrioritizedNeopleRequests(
-    (schedule, ensureKeyAvailable, feature) => {
-      const { recordCall, observe } = log.forFeature(feature)
-      const beforeFetch: RecordNeopleCall = (operation) => {
-        ensureKeyAvailable()
-        recordCall(operation)
-      }
-
-      return createNeopleClient(
-        configuration.apiKey,
-        { recordCall: beforeFetch, observe },
-        schedule
-      )
-    },
-    configuration
+  const maintenanceClient = createDatabaseClient(configuration.database, MAINTENANCE_POOL)
+  const { neople, priorityNeople, drainFailures, maintenance } = await createWorkerNeople(
+    configuration,
+    log,
+    createMaintenanceStore(maintenanceClient)
   )
+
   setInterval(() => {
     const failures = drainFailures()
     if (failures !== '') {
@@ -82,10 +73,8 @@ export async function startCharacterCollector(
   const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
   const jobs = createWorkerJobs(client, {
-    fetchItemDetails: createNeopleItemDetails(neople),
-    fetchLowestListing: createNeopleLowestListing(neople),
-    fetchLowestLevelListing: createNeopleLowestLevelListing(neople),
-    findItem: createNeopleItemSearch(neople)
+    waitUntilAvailable: maintenance.waitUntilAvailable,
+    fetchItemDetails: createNeopleItemDetails(neople)
   })
   const scheduler = new JobSchedulerService(new DatabaseJobRepository(client), {
     jobs,
@@ -107,6 +96,7 @@ export async function startCharacterCollector(
     configuration.database,
     client,
     priorityNeople,
+    maintenance.waitUntilAvailable,
     report
   )
 

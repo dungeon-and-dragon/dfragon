@@ -14,7 +14,11 @@ import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import { toSectionBodies } from '@dfragon/server-core/domain/character-history/index.js'
-import { parseCharacterBasic } from '@dfragon/server-core/infrastructure/neople/index.js'
+import { createNeopleClientForTest } from '@dfragon/neople'
+import {
+  createNeopleCatalog,
+  parseCharacterBasic
+} from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
 import {
   ScoreEngineOverloadedError,
@@ -5386,6 +5390,83 @@ test('경매 보주는 효과가 같은 카드가 여러 개여도 연결한 카
   )
 })
 
+test('저장 이력 일괄 비교는 역할과 착용 부위가 맞는 캐릭터의 아이템만 묶어 요청한다', async (t) => {
+  const weapon = (itemId: string) => (items: Item[]) =>
+    items.map((item) => (item.slotId === 'WEAPON' ? { ...item, itemId } : item))
+
+  const dealerId = 'a'.repeat(32)
+  const bufferId = 'b'.repeat(32)
+  const emptyId = 'c'.repeat(32)
+  const dealer = fixture('dealer-blade', weapon(dealerId))
+  const buffer = fixture('buffer-muse', weapon(bufferId))
+  const empty = fixture('dealer-blade', (items) =>
+    weapon(emptyId)(items.filter((item) => item.slotId !== 'JACKET'))
+  )
+
+  const snapshots = new Map([
+    ['dealer', savedOrbSnapshot(dealer.payloads)],
+    ['buffer', savedOrbSnapshot(buffer.payloads)],
+    ['empty', savedOrbSnapshot(empty.payloads)]
+  ])
+
+  const requested: string[] = []
+  const client = createNeopleClientForTest('fixture', {
+    fetch: async (request) => {
+      const ids = new URL(request.url).searchParams.get('itemIds')?.split(',') ?? []
+      requested.push(...ids)
+      const rows = ids.map((itemId) => ({ itemId, itemName: '합성 장비' }))
+
+      return Response.json({ rows })
+    }
+  })
+
+  const catalog = new CatalogService(createNeopleCatalog(client))
+  const labItems = orbLab('dealer')
+  const engine = scoring()
+  const origin = await listen(t, {
+    details: { ...dealer.details, catalog },
+    characterHistory: {
+      ...emptyCharacterHistoryRepository,
+      readSnapshot: async ({ characterId }) => snapshots.get(characterId) ?? null
+    },
+    labItems,
+    ...engine.options
+  })
+
+  const characters = ['buffer', 'dealer', 'missing', 'empty'].map((characterId) => ({
+    serverId: 'siroco',
+    characterId
+  }))
+
+  const response = await postOrbBatch(
+    origin,
+    characters,
+    new URLSearchParams({ content: 'diregie', orbId: '3' })
+  )
+
+  assert.equal(response.status, 200)
+  const { comparisons } = await response.json()
+  const fetchedAt = '2026-11-13T00:00:00.000Z'
+  const { results } = comparisons[1].comparison
+
+  assert.deepEqual(comparisons, [
+    { ...characters[0], comparison: { role: 'buffer', fetchedAt, results: [] } },
+    { ...characters[1], comparison: { role: 'dealer', fetchedAt, results } },
+    { ...characters[2], comparison: null },
+    { ...characters[3], comparison: { role: 'dealer', fetchedAt, results: [] } }
+  ])
+  assert.deepEqual(
+    results.map(({ id }: { id: number }) => id),
+    [3]
+  )
+  assert.deepEqual(results[0].score, { baseline: 1741, simulated: 1802 })
+  assert.equal(engine.requests.length, 1)
+  assert.equal(dealer.fetches(), 0)
+  assert.ok(requested.includes(dealerId))
+  assert.ok(!requested.includes(bufferId))
+  assert.ok(!requested.includes(emptyId))
+})
+
 test('경매 보주 일괄 비교는 이력 조회 실패, 누락, 시간 초과가 있어도 나머지 결과를 반환한다', {
   timeout: 5000
 }, async (t) => {
@@ -5516,6 +5597,9 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
   assert.equal(fetches(), 0)
   assert.equal(engine.requests.length, 0)
 
+  const previous = fixture('buffer-muse')
+  stored = savedOrbSnapshot(previous.payloads)
+  const fetchedAt = stored.observedAt.toISOString()
   let responded = false
   const refresh = new URLSearchParams(selected)
   refresh.set('refresh', 'true')
@@ -5530,7 +5614,14 @@ test('경매 보주 새로고침은 원래 착용 상태를 저장한 뒤 비교
     [character]
   )
   const whileSaving = await postOrbBatch(origin, [character], selected)
-  assert.deepEqual(await whileSaving.json(), { comparisons: [{ ...character, comparison: null }] })
+  assert.deepEqual(await whileSaving.json(), {
+    comparisons: [
+      {
+        ...character,
+        comparison: { role: 'buffer', fetchedAt, results: [] }
+      }
+    ]
+  })
   assert.equal(responded, false)
   commit.resolve()
 

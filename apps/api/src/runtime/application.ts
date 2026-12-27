@@ -18,12 +18,16 @@ import {
   createNeopleClient,
   createNeopleImageClient
 } from '@dfragon/neople'
+import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
+import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
+  createNeopleAuctionMarketPrices,
   createNeopleCatalog,
   createNeopleCharacterDetails,
   createNeopleCharacterSection,
   createNeopleLowestListing as createAuctionListing,
+  createNeopleLowestLevelListing,
   createNeopleItemSearch
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
@@ -47,10 +51,14 @@ import {
   createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
+import { createDevelopmentMaintenanceStore } from '#infrastructure/neople-maintenance.js'
+import { fetchPackageMarketManifest } from '#infrastructure/package-market.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
 import {
   createPostgresNeopleBudget,
-  DatabaseClearStatsRepository
+  DatabaseAuctionPriceRepository,
+  DatabaseClearStatsRepository,
+  createMaintenanceStore
 } from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
@@ -66,6 +74,13 @@ const CLEAR_STATS_POOL = {
   connectionTimeoutMs: 10_000
 }
 const CLEAR_STATS_STATEMENT_TIMEOUT_MS = 180_000
+
+// 일정과 긴급점검 기록을 함께 읽는다. 다른 쿼리가 풀을 다 써도 캐시 응답을 오래 붙잡지 않는다.
+const MAINTENANCE_POOL = {
+  maxConnections: 2,
+  connectionTimeoutMs: 2000,
+  statementTimeoutMs: 2000
+}
 
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
@@ -92,6 +107,7 @@ function createDatabaseSubscribers(
   | 'rankingStats'
   | 'readRecipeVisibility'
   | 'labItems'
+  | 'createLabPrices'
   | 'clearStats'
 > &
   Pick<
@@ -136,6 +152,7 @@ function createDatabaseSubscribers(
       }
     : undefined
 
+  const neople = clientFor('labPrices')
   const fetchEpicSoulEquipment = createNeopleEpicSoulEquipment(clientFor('epicSoulRecovery'))
 
   return {
@@ -167,6 +184,14 @@ function createDatabaseSubscribers(
     rankingStats: new DatabaseRankingStatsRepository(client),
     readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
+    createLabPrices: (reportSaveFailure) =>
+      new AuctionPriceService(
+        new DatabaseAuctionPriceRepository(client),
+        createAuctionListing(neople),
+        createNeopleLowestLevelListing(neople),
+        createNeopleItemSearch(neople),
+        reportSaveFailure
+      ),
     clearStats: new DatabaseClearStatsRepository(clearStatsClient)
   }
 }
@@ -226,7 +251,8 @@ function createApiRequests(development: boolean, connection: ApiNeople) {
 export function createApiRuntimeOptions(
   configuration: RuntimeConfiguration,
   connection: ApiNeople,
-  log?: NeopleRequestLog | RecordNeopleCall
+  log?: NeopleRequestLog | RecordNeopleCall,
+  createLocalStore = createMaintenanceStore
 ): ApiHttpAppOptions {
   const {
     schedule,
@@ -234,6 +260,15 @@ export function createApiRuntimeOptions(
     close: closeNeople
   } = createApiRequests(configuration.development, connection)
   const labIconCacheScope = configuration.development ? 'dev' : undefined
+  const maintenanceClient =
+    configuration.database && createDatabaseClient(configuration.database, MAINTENANCE_POOL)
+  const localStore = maintenanceClient && createLocalStore(maintenanceClient)
+  const readMaintenance = configuration.development ? undefined : localStore?.read
+  const guard = new NeopleMaintenance(
+    configuration.development ? createDevelopmentMaintenanceStore(localStore) : localStore
+  )
+
+  const maintenance = connection.maintenance ?? guard
 
   function clientFor(feature: NeopleFeature) {
     const logging = typeof log === 'function' ? log : log?.forFeature(feature)
@@ -242,7 +277,7 @@ export function createApiRuntimeOptions(
       configuration.apiKey,
       logging,
       schedule,
-      connection.maintenance,
+      maintenance,
       connection.budget
     )
   }
@@ -272,6 +307,8 @@ export function createApiRuntimeOptions(
   const fetchConversionListing = createNeopleConversionListing(clientFor('conversionPrices'))
   const findGameItem = createNeopleItemSearch(clientFor('itemSearch'))
   const fetchSkillDetail = createNeopleSkillDetail(clientFor('skillRates'))
+  const isMaintenance = () => maintenance.isBlocked()
+  const fetchPackagePrices = createNeopleAuctionMarketPrices(clientFor('packagePrices'))
 
   return {
     search: {
@@ -289,9 +326,20 @@ export function createApiRuntimeOptions(
     todayGrade: { fetchShopGrade },
     soulPrices: { fetchLowestListing: fetchSoulListing },
     conversionPrices: { fetchLowestListing: fetchConversionListing },
+    readMaintenance,
+    closeDatabase: async () => {
+      await guard.close()
+      await Promise.all([maintenanceClient?.$disconnect(), database.closeDatabase?.()])
+    },
+    packagePrices: {
+      fetchManifest: () => fetchPackageMarketManifest(configuration.packageMarketUrl),
+      fetchPrices: fetchPackagePrices,
+      isMaintenance
+    },
     professionPrices: {
       showAllRecipesWhenEmpty: configuration.development,
       fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
+      isMaintenance,
       fetchLowestListing: fetchProfessionListing
     },
     findGameItem,

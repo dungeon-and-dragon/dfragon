@@ -78,6 +78,7 @@ function readBody(
   } catch (error) {
     throw new NeopleRequestFailure(neopleStatusFailureKind(response.status), {
       cause: error,
+      invalidResponse: response.ok,
       upstream: { status: response.status, code: undefined }
     })
   }
@@ -108,7 +109,7 @@ function requestFailure(error: unknown): NeopleRequestFailure {
 
   // 검증 issue에 응답 값이 담길 수 있어 원인으로 넘기지 않는다.
   if (error instanceof SchemaValidationError) {
-    return new NeopleRequestFailure('api')
+    return new NeopleRequestFailure('api', { invalidResponse: true })
   }
 
   if (isTimeoutError(error)) {

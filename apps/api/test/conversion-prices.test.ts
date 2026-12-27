@@ -149,3 +149,32 @@ test('GET /items/conversion-prices는 변환서별 가격을, 실패하면 실�
     }
   )
 })
+
+test('변환서 가격 갱신이 unavailable이면 이전 가격을 주고 다음 요청에서 바로 갱신한다', async () => {
+  let now = 0
+  let failure: ConversionPriceFailure | undefined
+  const { fetchLowestListing } = recordingListing(() => {
+    if (failure) {
+      throw failure
+    }
+
+    if (now === 0) {
+      return 100
+    }
+
+    return 200
+  })
+
+  const service = new ConversionPriceService(fetchLowestListing, () => now)
+  const first = await service.get()
+
+  now += 5 * 60 * 1000
+  failure = new ConversionPriceFailure('unavailable')
+  assert.deepEqual(await service.get(), first)
+
+  failure = new ConversionPriceFailure('api')
+  await assert.rejects(service.get(), { kind: 'api' })
+
+  failure = undefined
+  assert.equal((await service.get()).conversions[0].unitPrice, 200)
+})

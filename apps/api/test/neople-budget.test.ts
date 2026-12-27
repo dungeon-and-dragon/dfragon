@@ -1,3 +1,4 @@
+import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
@@ -52,7 +53,10 @@ for (const development of [false, true]) {
         return { decision: 'granted', token: 'one' }
       }
     })
-    const options = createApiRuntimeOptions({ ...configuration, development }, budget)
+    const options = createApiRuntimeOptions(
+      { ...configuration, development },
+      { ...budget, maintenance: new NeopleMaintenance() }
+    )
     t.after(() => options.closeDatabase?.())
     t.after(() => options.closeNeople?.())
     t.mock.method(globalThis, 'fetch', async () => {

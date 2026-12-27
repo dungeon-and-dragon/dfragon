@@ -21,12 +21,8 @@ export function pacePrioritizedNeopleRequests(
   ) => WorkerNeople,
   { concurrency, requestsPerSecond }: { concurrency: number; requestsPerSecond: number }
 ) {
-  const queue = new PQueue({
-    concurrency,
-    interval: Math.ceil(1000 / requestsPerSecond),
-    intervalCap: 1,
-    strict: true
-  })
+  const queue = new PQueue({ concurrency })
+  const interval = Math.ceil(1000 / requestsPerSecond)
   const failures = new Map<string, number>()
   let restingUntil = 0
   let rejected = false
@@ -45,11 +41,13 @@ export function pacePrioritizedNeopleRequests(
     // 대기열에 들어간 뒤 다른 요청이 key 사용을 멈췄을 수 있다.
     ensureKeyAvailable()
 
+    queue.pause()
     let sent = false
 
     try {
       return await request(() => {
         sent = true
+        setTimeout(() => queue.start(), interval)
       })
     } catch (error) {
       if (!sent || !(error instanceof NeopleRequestFailure)) {
@@ -60,7 +58,7 @@ export function pacePrioritizedNeopleRequests(
       const reason = upstream !== undefined ? `${upstream.status}/${upstream.code ?? 'none'}` : kind
       failures.set(reason, (failures.get(reason) ?? 0) + 1)
 
-      if (upstream === undefined) {
+      if (upstream === undefined || upstream.code === 'DNF980') {
         throw error
       }
 
@@ -75,6 +73,10 @@ export function pacePrioritizedNeopleRequests(
       }
 
       throw new NeopleRequestFailure('unavailable', { keyUnavailable: true, upstream })
+    } finally {
+      if (!sent) {
+        queue.start()
+      }
     }
   }
 

@@ -10,6 +10,7 @@ export const NEOPLE_OPERATIONS = [
   'searchItems',
   'itemShop',
   'auction',
+  'auctionSold',
   'skill'
 ] as const
 export type NeopleOperation = (typeof NEOPLE_OPERATIONS)[number]

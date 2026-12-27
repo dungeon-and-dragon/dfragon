@@ -203,6 +203,11 @@ describe('운영 화면', () => {
 
   it('수집 대기열은 탭 위에 늘 보이고, Job 탭에 스케줄, 다음 실행, 마지막 실행과 걸린 시간을, queue 탭에 queue를 보인다', async () => {
     const api = new FakeOpsApi()
+    api.queues = [
+      { name: 'timeline-sync', waiting: 5, running: 2 },
+      { name: 'enhancement-backfill', waiting: 0, running: 0 },
+      { name: 'season-backfill', waiting: 9870, running: 1 }
+    ]
     api.jobs = [
       statsJob(),
       job({ name: 'skill-style-sample', displayName: '스킬 스타일 표본 채우기', schedule: null })
@@ -236,7 +241,10 @@ describe('운영 화면', () => {
 
     await openTab('타임라인 queue')
 
-    expect(section('타임라인 queue').textContent).toContain('옛 시즌 백필9,8701')
+    const queues = section('타임라인 queue').textContent
+    expect(queues).toContain('타임라인 동기화52')
+    expect(queues).toContain('강화 백필00')
+    expect(queues).toContain('옛 시즌 백필9,8701')
     expect(section('수집 대기열').textContent).toContain('18,402')
     expect(container.querySelector('section[aria-label="job"]')).toBeNull()
   })
@@ -442,6 +450,43 @@ describe('운영 화면', () => {
       { path: '/api/collection/requeue', body: { failure: 'neople-internal' } }
     ])
     expect(section('수집 대기열').textContent).toContain('141')
+  })
+
+  it('Discord 알림은 발송 상태와 결과를 보여 주고 미리보기만 요청한다', async () => {
+    const api = new FakeOpsApi()
+    const name = 'dnf-notifications'
+    const summary = {
+      dryRun: true,
+      enabled: false,
+      sent: 0,
+      pending: 1,
+      retry: 0,
+      failed: 0,
+      ambiguous: 2,
+      preview: '전체 서버 점검'
+    }
+    const lastFinishedRun = run({ id: 1, summary })
+    api.jobs = [
+      job({
+        name,
+        displayName: '점검과 신규 링크 Discord 알림',
+        argsSchema: { properties: { dryRun: { type: 'boolean' } } },
+        lastFinishedRun
+      })
+    ]
+    api.runs[name] = [lastFinishedRun]
+    await renderScreen(api)
+
+    const history = section('실행 이력')
+    expect(history.textContent).toContain('미리보기, 발송 꺼짐')
+    expect(history.textContent).toContain('결과 불명 2')
+    expect(history.textContent).toContain('전체 서버 점검')
+    await click(buttonIn(rowOf('Discord 알림'), '미리보기'))
+    await waitFor(() => expect(api.writes()).toHaveLength(1))
+    expect(api.writes()[0]).toMatchObject({
+      path: '/api/jobs/dnf-notifications/runs',
+      body: { args: { dryRun: true } }
+    })
   })
 
   it('인자 schema가 있는 job은 입력 팝오버에서 넣은 값만 타입에 맞춰 보낸다', async () => {

@@ -95,7 +95,7 @@ export {
   countTimelineSyncRequests,
   deleteTimelineSyncRequest,
   readSeasonBackfillRequestSeasons,
-  releaseStartedTimelineSyncRequests,
+  recoverTimelineSyncRequests,
   releaseTimelineSyncRequest,
   requestTimelineSync
 } from './timeline-sync-request.js'
@@ -344,7 +344,6 @@ export {
   readCharactersTimelineEvents,
   readCharactersTimelineItemCounts,
   readCharactersTimelineItems,
-  readEnhancementBackfilledUntil,
   readRecentTimelineEvents,
   readRecentTimelineItems,
   readSeasonBackfillStates,
@@ -356,7 +355,6 @@ export {
   recordSeasonBackfillCompleted,
   recordTimelineSyncFailure,
   recordTimelineSyncSuccess,
-  replaceEnhancementBackfillRange,
   replaceSeasonBackfillRange,
   replaceTimelineRange
 } from './timeline.js'
@@ -421,6 +419,28 @@ export type {
   ProfessionRecipeChange,
   ProfessionRecipeVisibility
 } from './profession-recipe-visibility.js'
+export {
+  readNeopleMaintenance,
+  recordNeopleMaintenance,
+  saveMaintenanceWindow,
+  withdrawMaintenanceWindow,
+  type MaintenanceSchedule,
+  type MaintenanceWindow
+} from './maintenance-windows.js'
+export {
+  readNewsState,
+  recordNewsLinks,
+  confirmNewsWindow,
+  type NewsLink,
+  type NewsWindow
+} from './news-links.js'
+export {
+  readNotifications,
+  claimNotifications,
+  finishNotifications,
+  type Notification,
+  type NotificationResult
+} from './notifications.js'
 export {
   changeSearchFilterVisibility,
   readSearchFilterChoices,

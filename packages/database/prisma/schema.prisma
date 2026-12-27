@@ -928,3 +928,52 @@ model AdventurePendingMembership {
   @@index([adventureId, observedAt])
   @@map("adventure_pending_memberships")
 }
+
+model DnfMaintenanceWindow {
+  noticeId    String    @id @map("notice_id")
+  noticeUrl   String    @map("notice_url")
+  title       String
+  kind        String?
+  scope       String
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(3)
+  parseStatus String    @map("parse_status")
+  sourceHash  String    @map("source_hash")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  checkedAt   DateTime  @map("checked_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @map("updated_at") @db.Timestamptz(3)
+  targetText     String?   @map("target_text")
+  newsConfirmedAt DateTime? @map("news_confirmed_at") @db.Timestamptz(3)
+
+  @@map("dnf_maintenance_windows")
+}
+
+model DnfNewsLink {
+  normalizedUrl String   @id @map("normalized_url")
+  source        String
+  title         String
+  firstSeenAt   DateTime @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt    DateTime @map("last_seen_at") @db.Timestamptz(3)
+  firstNoticeId String?  @map("first_notice_id")
+
+  @@map("dnf_news_links")
+}
+
+model DnfNotification {
+  kind             String
+  targetKey        String    @map("target_key")
+  noticeId         String?   @map("notice_id")
+  revision         BigInt?
+  content          String
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  status           String    @default("pending")
+  attemptCount     Int       @default(0) @map("attempt_count")
+  nextRetryAt      DateTime? @map("next_retry_at") @db.Timestamptz(3)
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(3)
+  discordMessageId String?   @map("discord_message_id")
+
+  @@id([kind, targetKey])
+  @@unique([noticeId, revision])
+  @@index([status, nextRetryAt])
+  @@map("dnf_notifications")
+}

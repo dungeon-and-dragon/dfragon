@@ -1,5 +1,5 @@
 import { Button, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
-import type { Job } from '#ops-api/ops-schemas'
+import type { Job, Run } from '#ops-api/ops-schemas'
 import {
   EMPTY_VALUE,
   formatDateSecond,
@@ -15,6 +15,38 @@ import { RunStatusTag } from './RunStatusTag'
 
 function Blank(): React.JSX.Element {
   return <span className={textClasses.subtle}>{EMPTY_VALUE}</span>
+}
+
+function notificationStatus(summary: NonNullable<Run['summary']>) {
+  if (summary.unauthorized) {
+    return '인증 실패'
+  }
+
+  if (summary.limited) {
+    return '요청 제한'
+  }
+
+  if (summary.enabled) {
+    return '발송 켜짐'
+  }
+
+  return '발송 꺼짐'
+}
+
+function NotificationSummary({ summary }: { summary: NonNullable<Run['summary']> }) {
+  const status = notificationStatus(summary)
+
+  return (
+    <div className="max-w-[384px] whitespace-pre-line break-all">
+      {summary.dryRun && '미리보기, '}
+      {status}
+      <div>
+        대기 {summary.pending}, 발송 {summary.sent}, 재시도 {summary.retry}, 실패 {summary.failed},
+        결과 불명 {summary.ambiguous}
+      </div>
+      {summary.preview}
+    </div>
+  )
 }
 
 export function RunHistory({ jobs, now }: { jobs: readonly Job[]; now: Date }): React.JSX.Element {
@@ -82,9 +114,17 @@ export function RunHistory({ jobs, now }: { jobs: readonly Job[]; now: Date }): 
       {
         id: 'summary',
         header: <th>결과</th>,
-        cell: ({ summary }) => (
-          <td className="num">{summary !== null ? formatSummary(summary) : <Blank />}</td>
-        )
+        cell: ({ jobName, summary }) => {
+          if (jobName === 'dnf-notifications' && summary) {
+            return (
+              <td>
+                <NotificationSummary summary={summary} />
+              </td>
+            )
+          }
+
+          return <td className="num">{summary !== null ? formatSummary(summary) : <Blank />}</td>
+        }
       },
       {
         id: 'error',

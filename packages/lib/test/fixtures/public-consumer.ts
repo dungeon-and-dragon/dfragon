@@ -89,6 +89,14 @@ import {
   type BuffSwitching,
   type BuffSwitchingSource
 } from '@dfragon/lib/buff-switching'
+import {
+  analyzePackage,
+  comparePackageMarkets,
+  type AnalysisOptions,
+  type AnalysisSnapshot,
+  type MarketSnapshot,
+  type PackageDefinition
+} from '@dfragon/lib/package-analysis'
 import manifest from '@dfragon/lib/package.json' with { type: 'json' }
 
 export const packageName: string = manifest.name
@@ -296,4 +304,21 @@ export function buffLevelChoices(source: BuffSwitchingSource, level: number) {
   const selectable = isSelectableBuffLevel(switching, level)
 
   return { levels, selectable }
+}
+
+export function packageBurdenChange(
+  definition: PackageDefinition,
+  market: MarketSnapshot,
+  options: AnalysisOptions,
+  latest: MarketSnapshot
+): number | null {
+  const published: AnalysisSnapshot = analyzePackage(definition, market, options)
+  const { changes } = comparePackageMarkets(published, latest)
+  const lastRound = changes[0]?.rounds.at(-1)
+
+  if (!lastRound) {
+    return null
+  }
+
+  return lastRound.listing.discounted.burdenWon
 }

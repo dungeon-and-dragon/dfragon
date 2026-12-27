@@ -523,3 +523,53 @@ test('만료 뒤 경매장 장애가 나면 가격과 checkedAt을 유지하고 
     checkedAt: expectedCheckedAt
   })
 })
+
+test('DNF980 뒤에는 전문직업의 이전 가격을 유지하고 캐시가 하나도 없는 요청은 503으로 응답한다', async (t) => {
+  const request = globalThis.fetch
+  let now = start
+  let calls = 0
+  const mockFetch: typeof fetch = async (input, init) => {
+    if (!(input instanceof Request) || new URL(input.url).hostname !== 'api.neople.co.kr') {
+      return request(input, init)
+    }
+
+    calls++
+
+    if (calls === 1) {
+      return NativeResponse.json({ rows: [{ itemName: '합성 재료', itemId, unitPrice: 1200 }] })
+    }
+
+    return NativeResponse.json({ error: { code: 'DNF980' } })
+  }
+
+  t.mock.method(globalThis, 'fetch', mockFetch)
+  const options = await runtimeOptions()
+  assert(options.professionPrices)
+  const api = await startApi(t, {
+    professionPrices: {
+      ...options.professionPrices,
+      now: () => now,
+      fetchCatalog: async () => catalog()
+    }
+  })
+
+  const sample = { itemKeys: ['sample'] }
+  const first = await api.prices(sample)
+  assert.equal(first.status, 200)
+
+  now += day
+  const stale = await api.prices(sample)
+  assert.equal(stale.status, 200)
+  assert.deepEqual(await stale.json(), await first.json())
+
+  const missing = await api.prices({ itemKeys: ['empty'] })
+  assert.equal(missing.status, 503)
+  assert.equal((await missing.json()).error.code, 'NEOPLE_UNAVAILABLE')
+
+  const partial = await api.prices({ itemKeys: ['sample', 'empty'] })
+  assert.equal(partial.status, 200)
+  const { prices } = await partial.json()
+  assert.equal(prices.sample.unitPrice, 1200)
+  assert.equal(prices.empty.status, 'unavailable')
+  assert.equal(calls, 2)
+})

@@ -303,7 +303,28 @@ export class CharacterDetailService {
       return null
     }
 
-    return this.projectScoreSource(identity, character, signal)
+    signal.throwIfAborted()
+    const { payloads, fetchedAt } = character
+    const projected = projectCharacterDetails(identity, payloads, fetchedAt)
+    const { role } = projectCharacterCard(projected)
+
+    return {
+      payloads,
+      fetchedAt,
+      role,
+      loadItems: () => this.track(this.loadStoredItems(projected, signal))
+    }
+  }
+
+  private async loadStoredItems(
+    projected: ReturnType<typeof projectCharacterDetails>,
+    signal: AbortSignal
+  ) {
+    signal.throwIfAborted()
+    const { items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
+    signal.throwIfAborted()
+
+    return items
   }
 
   private async loadWarningSource(

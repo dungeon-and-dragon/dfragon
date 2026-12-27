@@ -17,6 +17,7 @@ import {
   readLabItemDetailIcon,
   readLabItemDetails,
   readLabItemPrices,
+  readLabItemPriceTargets,
   recordAuctionPrice,
   replaceLabItemGroup,
   saveLabItemDetail,
@@ -1021,6 +1022,53 @@ test('칭호, 크리쳐의 최저가는 플래티넘 변형을 빼고 고르고,
       ['합성 카드', 'synthetic-합성 카드', 4_000]
     ]
   )
+})
+
+test('등록한 종류와 기본 이름이 맞는 후보만 가격 조회 대상에 넣고 기본 이름과 변형의 확인 시각을 구분한다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await connectWithEmptyTables(t)
+  const variant = '합성 전설[40Lv]'
+  await upsertLabCandidates(client, {
+    versionId: 'first',
+    importedAt,
+    items: [
+      candidate(titleBase),
+      candidate(variant),
+      candidate(titlePlatinum),
+      candidate('합성 전설[60Lv]', { kind: 'CREATURE', categories: ['CREATURE'] }),
+      candidate('다른 칭호[40Lv]')
+    ]
+  })
+  await replaceLabItemGroup(client, { ...titleFinal, items: [unpriced(titleBase)] })
+  await recordPrice(client, variant, 9_000)
+  const current = new Date(importedAt.getTime() + 1)
+  await recordPrice(client, titleBase, 20_000, current)
+  const targets = await readLabItemPriceTargets(client)
+  assert.deepEqual(
+    targets.map(({ itemName }) => itemName).sort(),
+    [titleBase, variant, titlePlatinum].sort()
+  )
+  assert.deepEqual(
+    targets.find(({ itemName }) => itemName === variant),
+    {
+      itemName: variant,
+      baseName: titleBase,
+      categories: ['TITLE'],
+      exchanged: false,
+      checkedAt: importedAt
+    }
+  )
+  await recordPrice(client, variant, 10_000, current)
+  const updated = await readLabItemPriceTargets(client)
+  assert.deepEqual(updated.find(({ itemName }) => itemName === variant)?.checkedAt, current)
+  const [price] = await readLabItemPrices(client)
+  assert.equal(price.unitPrice, 10_000)
+  const [summary] = await readLabCandidates(client, { kind: 'TITLE' })
+  assert.equal(summary.priceItemName, variant)
+  assert.equal(summary.unitPrice, price.unitPrice)
+  assert.deepEqual(summary.checkedAt, current)
+  assert.equal(summary.previousPrice.unitPrice, 9_000)
 })
 
 test('등록 가격을 갱신하면 예전 후보 가격이 더 싸거나 현재 매물이 없어도 공개 최저가에 쓰지 않는다', {

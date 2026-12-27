@@ -2,10 +2,7 @@ import { type NeopleClient, NeopleRequestFailure } from '@dfragon/neople'
 import type { FetchCharacterBasic } from '#application/character-collection/ports.js'
 import { CharacterCollectionFailure } from '#domain/character-collection/index.js'
 
-export type WorkerNeople = Pick<
-  NeopleClient,
-  'auction' | 'characterBasic' | 'characterTimeline' | 'multiItems' | 'searchItems'
->
+export type WorkerNeople = Pick<NeopleClient, 'characterBasic' | 'characterTimeline' | 'multiItems'>
 
 export function createNeopleCharacterBasic(
   neople: Pick<NeopleClient, 'characterBasic'>

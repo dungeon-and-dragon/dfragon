@@ -30,6 +30,7 @@ Worker의 Neople 요청 속도 제한과 동기화 요청 우선순위는 `src/i
 
 | 입력 | 필수 | 내용 |
 | --- | --- | --- |
+| `SERIASHOP_DISCORD_WEBHOOK_URL_FILE` | 선택 | 점검과 신규 링크 알림용 Discord 웹훅 URL 파일의 절대 경로 |
 | `CHARACTER_IMPORT_FILES` | 필수 | 캐릭터 목록 파일의 절대 경로. 여러 개면 쉼표로 잇습니다 |
 | `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | 운영 Neople key 직접 입력 또는 key 파일의 절대 경로 |
 | `CHARACTER_COLLECTOR_REQUESTS_PER_SECOND` | 선택 | worker 전체의 초당 Neople 요청 수. 최대 50이며 없으면 5입니다 |

@@ -4,7 +4,6 @@ import {
   type TimelineCharacter,
   type TimelineRange,
   type TimelineSyncState,
-  readEnhancementBackfilledUntil,
   readSeasonBackfillStates,
   readTimelineSyncState,
   readTimelineSyncedFrom,
@@ -12,21 +11,14 @@ import {
   recordSeasonBackfillCompleted,
   recordTimelineSyncFailure,
   recordTimelineSyncSuccess,
-  replaceEnhancementBackfillRange,
   replaceSeasonBackfillRange,
   replaceTimelineRange
 } from '@dfragon/database'
 import type {
-  EnhancementBackfillRepository,
   SeasonBackfillRepository,
   TimelineSyncRepository
 } from '#application/character-timeline/repository.js'
-import {
-  ENHANCEMENT_BACKFILL_CODES,
-  type StoredTimeline,
-  type TimelineInputs,
-  type TimelineSyncFailure
-} from '#domain/character-timeline/index.js'
+import type { StoredTimeline, TimelineSyncFailure } from '#domain/character-timeline/index.js'
 
 export class DatabaseTimelineSyncRepository implements TimelineSyncRepository {
   constructor(private readonly client: DatabaseClient) {}
@@ -53,29 +45,6 @@ export class DatabaseTimelineSyncRepository implements TimelineSyncRepository {
 
   recordFailure(character: TimelineCharacter, failure: TimelineSyncFailure): Promise<void> {
     return recordTimelineSyncFailure(this.client, character, failure)
-  }
-}
-
-export class DatabaseEnhancementBackfillRepository implements EnhancementBackfillRepository {
-  constructor(private readonly client: DatabaseClient) {}
-
-  readBackfilledUntil(character: TimelineCharacter): Promise<Date | null> {
-    return readEnhancementBackfilledUntil(this.client, character)
-  }
-
-  replaceRange(
-    character: TimelineCharacter,
-    range: TimelineRange,
-    { events, items }: TimelineInputs
-  ): Promise<void> {
-    return replaceEnhancementBackfillRange(
-      this.client,
-      character,
-      range,
-      ENHANCEMENT_BACKFILL_CODES,
-      events,
-      items
-    )
   }
 }
 

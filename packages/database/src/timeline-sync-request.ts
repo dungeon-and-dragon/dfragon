@@ -1,11 +1,10 @@
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import type { TimelineCharacter } from './timeline.js'
 
-export const TIMELINE_SYNC_REQUEST_KINDS = [
-  'sync',
-  'enhancement-backfill',
-  'season-backfill'
-] as const
+const RETIRED_BACKFILL = 'enhancement-backfill'
+// 운영 큐 응답은 폐기된 종류도 기존 순서로 보여 준다.
+const QUEUE_KINDS = ['sync', RETIRED_BACKFILL, 'season-backfill'] as const
+export const TIMELINE_SYNC_REQUEST_KINDS = QUEUE_KINDS.filter((kind) => kind !== RETIRED_BACKFILL)
 
 export type TimelineSyncRequestKind = (typeof TIMELINE_SYNC_REQUEST_KINDS)[number]
 
@@ -17,7 +16,7 @@ export type TimelineSyncRequest = {
 }
 
 export type TimelineSyncRequestCount = {
-  kind: TimelineSyncRequestKind
+  kind: (typeof QUEUE_KINDS)[number]
   waiting: number
   running: number
 }
@@ -92,11 +91,14 @@ export async function releaseTimelineSyncRequest(
   await client.timelineSyncRequest.updateMany({ where: request, data: { startedAt: null } })
 }
 
-export async function releaseStartedTimelineSyncRequests(client: DatabaseClient): Promise<void> {
-  await client.timelineSyncRequest.updateMany({
-    where: { startedAt: { not: null } },
-    data: { startedAt: null }
-  })
+export async function recoverTimelineSyncRequests(client: DatabaseClient): Promise<void> {
+  await client.$transaction([
+    client.timelineSyncRequest.deleteMany({ where: { kind: RETIRED_BACKFILL } }),
+    client.timelineSyncRequest.updateMany({
+      where: { kind: { in: TIMELINE_SYNC_REQUEST_KINDS }, startedAt: { not: null } },
+      data: { startedAt: null }
+    })
+  ])
 }
 
 export async function countTimelineSyncRequests(
@@ -111,7 +113,7 @@ export async function countTimelineSyncRequests(
 
   const counts = new Map(rows.map((row) => [row.kind, row]))
 
-  return TIMELINE_SYNC_REQUEST_KINDS.map((kind) => {
+  return QUEUE_KINDS.map((kind) => {
     const count = counts.get(kind)
 
     if (count === undefined) {
