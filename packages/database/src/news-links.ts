@@ -15,17 +15,16 @@ export type NewsWindow = {
   confirmedAt: Date | null
 }
 
-export async function readNewsState(client: DatabaseClient, now: Date) {
+export async function readNewsState(client: DatabaseClient, now: Date, lastCheckMinutes: number) {
   const [state] = await client.$queryRaw<
-    { lastSeenAt: Date | null; initialized: boolean; nextStart: Date | null }[]
+    { lastSeenAt: Date | null; noticeStartedAt: Date | null; nextStart: Date | null }[]
   >`
     SELECT max(last_seen_at) AS "lastSeenAt",
            (SELECT min(starts_at) FROM dnf_maintenance_windows
             WHERE scope = 'all' AND starts_at > ${now}) AS "nextStart",
-           (max(last_seen_at) IS NOT NULL OR COALESCE((
-             SELECT status = 'succeeded' FROM job_runs
-             WHERE job_name = 'dnf-maintenance-notices' ORDER BY id DESC LIMIT 1
-           ), false)) AS initialized
+           (SELECT CASE WHEN status = 'succeeded' THEN started_at END FROM job_runs
+            WHERE job_name = 'dnf-maintenance-notices' AND trigger <> 'manual'
+            ORDER BY id DESC LIMIT 1) AS "noticeStartedAt"
     FROM dnf_news_links`
   const windows = await client.$queryRaw<NewsWindow[]>`
     SELECT notice_id AS "noticeId", notice_url AS "noticeUrl", title,
@@ -33,7 +32,7 @@ export async function readNewsState(client: DatabaseClient, now: Date) {
     FROM dnf_maintenance_windows
     WHERE scope = 'all' AND starts_at <= ${now}
       AND (ends_at > ${now} OR ends_at > COALESCE(${state.lastSeenAt}::timestamptz, '-infinity')
-        OR news_confirmed_at + interval '60 minutes' > ${state.lastSeenAt}::timestamptz)
+        OR news_confirmed_at + make_interval(mins => ${lastCheckMinutes}::int) > ${state.lastSeenAt}::timestamptz)
     ORDER BY ends_at DESC, notice_id`
 
   return { ...state, windows }

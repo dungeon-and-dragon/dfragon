@@ -6,8 +6,11 @@ export interface MaintenanceRepository {
 }
 
 export interface NewsRepository extends Pick<MaintenanceRepository, 'save'> {
-  state(now: Date): Promise<{
-    initialized: boolean
+  state(
+    now: Date,
+    lastCheckMinutes: number
+  ): Promise<{
+    noticeStartedAt: Date | null
     lastSeenAt: Date | null
     nextStart: Date | null
     windows: NewsWindow[]

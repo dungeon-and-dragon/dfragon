@@ -5,6 +5,7 @@ import type { NewsPages } from '#application/maintenance/ports.js'
 const ROOT = 'https://df.nexon.com/community/news'
 const EVENT_LIST = `${ROOT}/event/list`
 const ORIGIN = new URL(ROOT).origin
+const MAX_LIST_PAGES = 100
 const ID = /^[1-9]\d*$/
 const LOCATION = /^(?:window\.)?location(?:\.href)?\s*=\s*(['"])(.+?)\1\s*;?$/
 const ESCAPED_SLASH = /\\(?:\/|u002f|x2f)/gi
@@ -82,10 +83,14 @@ export class DnfNewsPages implements NewsPages {
       (shop && !paging) ||
       !Number.isSafeInteger(lastPage) ||
       lastPage < page ||
-      lastPage > 100 ||
+      lastPage > MAX_LIST_PAGES ||
       ((lastPage > 1 || current) && Number(current) !== page)
     ) {
       throw new Error('목록 페이지 번호를 확인할 수 없습니다.')
+    }
+
+    if (shop && lastPage > 1 && !document.querySelector('ul[data-id]:not(.thismonth)')) {
+      throw new Error('세리아샵 판매중 목록에 일반 상품이 없습니다.')
     }
 
     return { links, lastPage }

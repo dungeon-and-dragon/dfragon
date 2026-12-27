@@ -3,8 +3,11 @@ import { z } from 'zod'
 import { defineJob } from '#application/jobs/index.js'
 import type { MaintenanceNotices, NewsPages } from './ports.js'
 import type { NewsRepository } from './repository.js'
+import { NOTICE_INTERVAL_MINUTES } from './tracker.js'
 
-const CHECK_MINUTES = [0, 15, 60]
+const NOTICE_INTERVAL_MS = NOTICE_INTERVAL_MINUTES * 60_000
+const LAST_CHECK_MINUTES = 60
+const CHECK_MINUTES = [0, 15, LAST_CHECK_MINUTES]
 
 function blocked(windows: NewsWindow[], now: Date) {
   return windows.some((window) => window.endsAt > now || window.checkedAt < window.endsAt)
@@ -24,6 +27,8 @@ function isDue(window: NewsWindow, lastSeenAt: Date | null, now: Date) {
 }
 
 export class NewsService {
+  #requiredNoticeAt?: number
+
   constructor(
     readonly notices: MaintenanceNotices,
     readonly pages: NewsPages,
@@ -50,8 +55,14 @@ export class NewsService {
   async refresh() {
     const waiting = { checked: 0, added: 0 }
     const now = this.now()
-    const state = await this.repository.state(now)
-    if (!state.initialized || state.windows.some((window) => window.endsAt > now)) {
+    // 공지 catchup 행이 생기기 전에 링크 job이 시작할 수 있어 첫 실행 때 놓친 공지 주기까지 확인한다.
+    this.#requiredNoticeAt ??= Math.floor(now.getTime() / NOTICE_INTERVAL_MS) * NOTICE_INTERVAL_MS
+    const state = await this.repository.state(now, LAST_CHECK_MINUTES)
+    if (
+      !state.noticeStartedAt ||
+      state.noticeStartedAt.getTime() < this.#requiredNoticeAt ||
+      state.windows.some((window) => window.endsAt > now)
+    ) {
       return waiting
     }
 
@@ -67,7 +78,7 @@ export class NewsService {
       if (
         !state.lastSeenAt &&
         window.checkedAt >= window.endsAt &&
-        window.endsAt.getTime() < now.getTime() - 60 * 60_000
+        window.endsAt.getTime() < now.getTime() - LAST_CHECK_MINUTES * 60_000
       ) {
         continue
       }
@@ -76,8 +87,8 @@ export class NewsService {
     }
 
     const seenAt = this.now()
-    const current = await this.repository.state(seenAt)
-    if (blocked(current.windows, seenAt)) {
+    const current = await this.repository.state(seenAt, LAST_CHECK_MINUTES)
+    if (!current.noticeStartedAt || blocked(current.windows, seenAt)) {
       return waiting
     }
 
@@ -102,8 +113,16 @@ export class NewsService {
       let lastPage = 1
       for (let page = 1; page <= lastPage; page++) {
         const checkAt = this.now()
-        const { initialized, windows, nextStart } = await this.repository.state(checkAt)
-        if (!initialized || blocked(windows, checkAt) || (nextStart && nextStart <= this.now())) {
+        const { noticeStartedAt, windows, nextStart } = await this.repository.state(
+          checkAt,
+          LAST_CHECK_MINUTES
+        )
+
+        if (
+          !noticeStartedAt ||
+          blocked(windows, checkAt) ||
+          (nextStart && nextStart <= this.now())
+        ) {
           return null
         }
 

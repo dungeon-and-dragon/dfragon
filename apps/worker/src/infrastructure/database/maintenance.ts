@@ -21,8 +21,8 @@ export class DatabaseMaintenanceRepository implements MaintenanceRepository, New
     return saveMaintenanceWindow(this.client, window)
   }
 
-  state(now: Date) {
-    return readNewsState(this.client, now)
+  state(now: Date, lastCheckMinutes: number) {
+    return readNewsState(this.client, now, lastCheckMinutes)
   }
 
   confirm(noticeId: string, endsAt: Date, now: Date) {
