@@ -9,6 +9,7 @@ import type {
   NeopleStageTimings,
   RecordNeopleStage
 } from '@dfragon/server-core/application/character-detail/index.js'
+import { createSharedFetch } from './shared-fetch.js'
 
 export const CHARACTER_REFRESH_MIN_INTERVAL_MS = 60 * 1000
 // One character keeps about 35KB of raw sections plus the detail service's stored response (about 150KB), so
@@ -37,11 +38,7 @@ export type LoadCharacter = (
   timings: NeopleStageTimings
 ) => Promise<CachedCharacter>
 
-interface SharedFetch {
-  controller: AbortController
-  promise: Promise<CachedCharacter>
-  waiters: number
-  settled: boolean
+interface SharedFetch extends ReturnType<typeof createSharedFetch<CachedCharacter>> {
   stages: Map<NeopleStage, number>
   timings: Set<NeopleStageTimings>
 }
@@ -61,7 +58,6 @@ export function createCharacterCache(
   let closed = false
 
   const start = (key: string, identity: CharacterIdentity): SharedFetch => {
-    const controller = new AbortController()
     const stages = new Map<NeopleStage, number>()
     const stageTimings = new Set<NeopleStageTimings>()
     const recordStage: RecordNeopleStage = (stage, durationMs) => {
@@ -71,19 +67,15 @@ export function createCharacterCache(
       }
     }
     const sharedFetch: SharedFetch = {
-      controller,
-      promise: Promise.resolve()
-        .then(() => fetchCharacter(identity, controller.signal, recordStage))
-        .then((character) => {
-          // A fetch abandoned by every waiter or by shutdown must not overwrite the cache late.
-          controller.signal.throwIfAborted()
-          const cached = { character, source: 'live' } as const
-          fetched.set(key, cached)
+      ...createSharedFetch(async (signal) => {
+        const character = await fetchCharacter(identity, signal, recordStage)
+        // A fetch abandoned by every waiter or by shutdown must not overwrite the cache late.
+        signal.throwIfAborted()
+        const cached = { character, source: 'live' } as const
+        fetched.set(key, cached)
 
-          return cached
-        }),
-      waiters: 0,
-      settled: false,
+        return cached
+      }),
       stages,
       timings: stageTimings
     }
@@ -91,7 +83,6 @@ export function createCharacterCache(
     pending.add(sharedFetch)
     sharedFetch.promise
       .finally(() => {
-        sharedFetch.settled = true
         if (inFlight.get(key) === sharedFetch) {
           inFlight.delete(key)
         }
@@ -116,29 +107,15 @@ export function createCharacterCache(
       timings.markShared()
     }
     const shared = sharedFetch
-    shared.waiters++
     // A caller that joins late still reports the stages that finished before it arrived.
     for (const [stage, durationMs] of shared.stages) {
       timings.record(stage, durationMs)
     }
     shared.timings.add(timings)
-    let cancel: () => void = () => undefined
     try {
-      return await new Promise<CachedCharacter>((resolve, reject) => {
-        cancel = () => reject(new Error('Character fetch canceled'))
-        signal.addEventListener('abort', cancel, { once: true })
-        shared.promise.then(resolve, reject)
-        if (signal.aborted) {
-          cancel()
-        }
-      })
+      return await shared.wait(signal)
     } finally {
-      signal.removeEventListener('abort', cancel)
       shared.timings.delete(timings)
-      shared.waiters--
-      if (shared.waiters === 0 && !shared.settled) {
-        shared.controller.abort()
-      }
     }
   }
 
@@ -185,22 +162,34 @@ export function createCharacterCache(
     return stored
   }
 
-  // A failed refresh leaves the previous entry untouched because only a successful fetch writes it.
-  const refresh: LoadCharacter = async (identity, signal, timings) => {
+  const recentLive = (
+    identity: CharacterIdentity,
+    signal: AbortSignal,
+    timings: NeopleStageTimings
+  ): Promise<CachedCharacter> | undefined => {
     ensureOpen(signal)
-    const cached = fetched.get(cacheKey(identity))
+    const key = cacheKey(identity)
+    const cached = fetched.get(key)
     if (
       cached?.source === 'live' &&
       Date.now() - cached.character.fetchedAt.getTime() < CHARACTER_REFRESH_MIN_INTERVAL_MS
     ) {
-      return cached
+      return Promise.resolve(cached)
     }
 
-    return join(identity, signal, timings)
+    const running = inFlight.get(key)
+    if (running !== undefined && !running.controller.signal.aborted) {
+      return join(identity, signal, timings)
+    }
   }
+
+  // A failed refresh leaves the previous entry untouched because only a successful fetch writes it.
+  const refresh: LoadCharacter = async (identity, signal, timings) =>
+    recentLive(identity, signal, timings) ?? join(identity, signal, timings)
 
   return {
     get,
+    recentLive,
     refresh,
     async close() {
       closed = true
@@ -213,6 +202,6 @@ export function createCharacterCache(
   }
 }
 
-function cacheKey(identity: CharacterIdentity): string {
+export function cacheKey(identity: CharacterIdentity): string {
   return JSON.stringify([identity.serverId, identity.characterId])
 }

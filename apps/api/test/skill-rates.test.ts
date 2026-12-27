@@ -585,6 +585,7 @@ function bossScoring(
 
     return {
       postMessage: (request) => {
+        assert.ok(request.calculator !== 'main_stat')
         requests.push(request)
         const result = reply(request)
         const resultText = result === null ? null : JSON.stringify(result)

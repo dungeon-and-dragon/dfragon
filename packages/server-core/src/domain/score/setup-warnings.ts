@@ -3,6 +3,8 @@ import { isNonblankString, isRecord } from '@dfragon/lib/utils/shape-check'
 import { z } from 'zod'
 import type { CharacterRole } from '#domain/character-role.js'
 import { characterFromDetails } from '#domain/character-from-details.js'
+import type { CharacterPayload } from '#domain/character-detail/index.js'
+import { MaleCrusader } from '#domain/male-crusader.js'
 import type { ScoreEngineInput } from './input.js'
 import type { ScoreEngineResult, ScoreMainStat } from './result.js'
 
@@ -22,6 +24,14 @@ const setupWarning = z.discriminatedUnion('kind', [
 
 export type SetupWarning = z.infer<typeof setupWarning>
 
+export function isCrusaderBuffStat(
+  jobName: unknown,
+  role: CharacterRole | null | undefined,
+  stat: ScoreMainStat
+): boolean {
+  return jobName === '프리스트(남)' && role === 'buffer' && (stat === '체력' || stat === '정신력')
+}
+
 // 묵상으로 두 스탯이 같아지면 엔진은 정신력을 반환하지만 체력 증폭도 유효하다.
 function filterCrusaderWarnings(
   warnings: SetupWarning[],
@@ -40,8 +50,8 @@ function filterCrusaderWarnings(
     const { actualStat, expectedStat } = warning
 
     return !(
-      (actualStat === '체력' && expectedStat === '정신력') ||
-      (actualStat === '정신력' && expectedStat === '체력')
+      isCrusaderBuffStat(jobName, role, actualStat) &&
+      isCrusaderBuffStat(jobName, role, expectedStat)
     )
   })
 }
@@ -90,15 +100,17 @@ const cooldownSkills = new Map([
   ['거너(여)', 'suit::경로개척();']
 ])
 
-function amplificationWarnings(
-  equipment: unknown,
-  expectedStat: ScoreMainStat | undefined
-): SetupWarning[] {
-  if (!Array.isArray(equipment) || expectedStat === undefined) {
+type EquipmentAmplification = Pick<
+  Extract<SetupWarning, { kind: 'amplification' }>,
+  'slotName' | 'actualStat'
+>
+
+export function equipmentAmplifications(equipment: unknown): EquipmentAmplification[] {
+  if (!Array.isArray(equipment)) {
     return []
   }
 
-  const warnings: SetupWarning[] = []
+  const amplifications: EquipmentAmplification[] = []
   for (const item of equipment) {
     if (
       !isRecord(item) ||
@@ -109,12 +121,36 @@ function amplificationWarnings(
     }
 
     const actualStat = amplificationStats.get(item.amplificationName)
-    if (actualStat !== undefined && actualStat !== expectedStat) {
-      warnings.push({ kind: 'amplification', slotName: item.slotName, actualStat, expectedStat })
+    if (actualStat !== undefined) {
+      amplifications.push({ slotName: item.slotName, actualStat })
     }
   }
 
-  return warnings
+  return amplifications
+}
+
+export function amplificationWarnings(
+  amplifications: readonly EquipmentAmplification[],
+  expectedStat: ScoreMainStat | undefined,
+  jobName: unknown,
+  role: CharacterRole | null | undefined
+): SetupWarning[] {
+  if (expectedStat === undefined) {
+    return []
+  }
+
+  const warnings = amplifications
+    .filter(({ actualStat }) => actualStat !== expectedStat)
+    .map(
+      ({ actualStat, slotName }): SetupWarning => ({
+        kind: 'amplification',
+        slotName,
+        actualStat,
+        expectedStat
+      })
+    )
+
+  return filterCrusaderWarnings(warnings, jobName, role)
 }
 
 function arrayWithEffect(effect: z.ZodType) {
@@ -134,7 +170,7 @@ const enchantEffect = z.union([
   z.object({ explain: enchantText })
 ])
 
-function missingEnchantWarnings(equipment: unknown): SetupWarning[] {
+export function missingEnchantWarnings(equipment: unknown): SetupWarning[] {
   if (!Array.isArray(equipment)) {
     return []
   }
@@ -154,23 +190,29 @@ function missingEnchantWarnings(equipment: unknown): SetupWarning[] {
   return warnings
 }
 
-function isBuffer(input: ScoreEngineInput): boolean {
-  const { skill } = input.skill_style
-  if (input.status.jobName === '프리스트(남)') {
+export function setupWarningRole(
+  character: CharacterPayload,
+  skill: unknown
+): 'dealer' | 'buffer' | null {
+  const resolved = characterFromDetails(character, skill)
+  if (resolved instanceof MaleCrusader) {
     const style = isRecord(skill) ? skill.style : null
     if (!isRecord(style) || !Array.isArray(style.active) || !Array.isArray(style.passive)) {
-      return false
+      return null
     }
   }
 
-  return characterFromDetails(input.status, skill)?.role() === 'buffer'
+  const role = resolved?.role()
+  if (role === 'dealer' || role === 'buffer') {
+    return role
+  }
+
+  return null
 }
 
-function missingCooldownSkill(input: ScoreEngineInput): string | null {
-  const { jobName } = input.status
-  const { skill } = input.skill_style
+export function awakeningCooldownWarnings(jobName: unknown, skill: unknown): SetupWarning[] | null {
   const style = isRecord(skill) ? skill.style : null
-  if (!isBuffer(input) || typeof jobName !== 'string' || !isRecord(style)) {
+  if (typeof jobName !== 'string' || !isRecord(style)) {
     return null
   }
 
@@ -195,38 +237,73 @@ function missingCooldownSkill(input: ScoreEngineInput): string | null {
     }
 
     if (entry.skillId === learned?.skillId) {
-      return null
+      return []
     }
   }
 
-  return skillName
+  return [{ kind: 'awakeningCooldown', skillName }]
+}
+
+type IdentifiedCreature = CharacterPayload & { itemId: string }
+
+function hasCreatureItemId(value: unknown): value is IdentifiedCreature {
+  return isRecord(value) && isNonblankString(value.itemId)
+}
+
+export function identifyCreature(value: unknown): IdentifiedCreature | null | undefined {
+  if (value === null || hasCreatureItemId(value)) {
+    return value
+  }
+
+  return undefined
+}
+
+export function registeredBuffCreature(skill: unknown): IdentifiedCreature | null | undefined {
+  if (!isRecord(skill)) {
+    return undefined
+  }
+  const { buff } = skill
+  if (buff === null) {
+    return null
+  }
+
+  if (!isRecord(buff)) {
+    return undefined
+  }
+  const { creature } = buff
+  if (creature === null || (Array.isArray(creature) && creature.length === 0)) {
+    return null
+  }
+
+  if (Array.isArray(creature) && hasCreatureItemId(creature[0])) {
+    return creature[0]
+  }
+
+  return undefined
 }
 
 export function buffCreatureReplacementInput(
   input: ScoreEngineInput,
   current: ScoreEngineResult | null
 ): ScoreEngineInput | null {
-  if (current?.calculator !== 'buff' || current.score === null || !isBuffer(input)) {
-    return null
-  }
-
-  const equipped = input.creature.creature
-  const { skill } = input.buff_equip_creature
+  const { skill } = input.skill_style
   if (
-    !isRecord(equipped) ||
-    !isNonblankString(equipped.itemId) ||
-    !isRecord(skill) ||
-    !isRecord(skill.buff)
+    current?.calculator !== 'buff' ||
+    current.score === null ||
+    setupWarningRole(input.status, skill) !== 'buffer'
   ) {
     return null
   }
 
-  const { buff } = skill
-  const registered = Array.isArray(buff.creature) ? buff.creature[0] : null
+  const equipped = identifyCreature(input.creature.creature)
+  const registeredSkill = input.buff_equip_creature.skill
+  const registered = registeredBuffCreature(registeredSkill)
   if (
-    !isRecord(registered) ||
-    !isNonblankString(registered.itemId) ||
-    registered.itemId === equipped.itemId
+    equipped == null ||
+    registered == null ||
+    registered.itemId === equipped.itemId ||
+    !isRecord(registeredSkill) ||
+    !isRecord(registeredSkill.buff)
   ) {
     return null
   }
@@ -235,25 +312,35 @@ export function buffCreatureReplacementInput(
     ...input,
     buff_equip_creature: {
       ...input.buff_equip_creature,
-      skill: { ...skill, buff: { ...buff, creature: [equipped] } }
+      skill: {
+        ...registeredSkill,
+        buff: { ...registeredSkill.buff, creature: [equipped] }
+      }
     }
   }
 }
 
-function improvesBuffScore(
+export function buffCreatureWarnings(
   current: ScoreEngineResult | null,
-  replacement: ScoreEngineResult
-): boolean {
-  return (
-    current?.calculator === 'buff' &&
-    replacement.calculator === 'buff' &&
-    current.score !== null &&
-    replacement.score !== null &&
-    replacement.score > current.score &&
-    current.versions.package === replacement.versions.package &&
-    current.versions.rules_rev === replacement.versions.rules_rev &&
-    current.versions.bundle_id === replacement.versions.bundle_id
-  )
+  replacement: ScoreEngineResult | null
+): SetupWarning[] | null {
+  if (
+    current?.calculator !== 'buff' ||
+    replacement?.calculator !== 'buff' ||
+    current.score === null ||
+    replacement.score === null ||
+    current.versions.package !== replacement.versions.package ||
+    current.versions.rules_rev !== replacement.versions.rules_rev ||
+    current.versions.bundle_id !== replacement.versions.bundle_id
+  ) {
+    return null
+  }
+
+  if (replacement.score > current.score) {
+    return [{ kind: 'buffCreature' }]
+  }
+
+  return []
 }
 
 export function setupWarnings(
@@ -262,23 +349,25 @@ export function setupWarnings(
   replacement: ScoreEngineResult | null = null
 ): SetupWarning[] {
   const { equipment } = input.equipment
+  const { jobName } = input.status
+  const { skill } = input.skill_style
   const warnings = [
-    ...amplificationWarnings(equipment, current?.display.mainStat),
+    ...amplificationWarnings(
+      equipmentAmplifications(equipment),
+      current?.display.mainStat,
+      jobName,
+      current?.display.role
+    ),
     ...missingEnchantWarnings(equipment)
   ]
 
-  if (
-    replacement !== null &&
-    improvesBuffScore(current, replacement) &&
-    buffCreatureReplacementInput(input, current) !== null
-  ) {
-    warnings.push({ kind: 'buffCreature' })
+  if (replacement !== null && buffCreatureReplacementInput(input, current) !== null) {
+    warnings.push(...(buffCreatureWarnings(current, replacement) ?? []))
   }
 
-  const skillName = missingCooldownSkill(input)
-  if (skillName !== null) {
-    warnings.push({ kind: 'awakeningCooldown', skillName })
+  if (setupWarningRole(input.status, skill) === 'buffer') {
+    warnings.push(...(awakeningCooldownWarnings(jobName, skill) ?? []))
   }
 
-  return filterCrusaderWarnings(warnings, input.status.jobName, current?.display.role)
+  return warnings
 }

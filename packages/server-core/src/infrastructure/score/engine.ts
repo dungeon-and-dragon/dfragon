@@ -1,13 +1,21 @@
 import { Worker } from 'node:worker_threads'
 import { z } from 'zod'
 import {
+  type MainStatInput,
+  type MainStatResult,
   type ScoreCalculator,
   type ScoreEngineInput,
   ScoreEngineOverloadedError,
   type ScoreEngineResult,
   type ScoreOutcome
 } from '#domain/score/index.js'
-import type { ScoreWorkerData, ScoreWorkerMessage, ScoreWorkerRequest } from './worker-protocol.js'
+import type {
+  MainStatWorkerRequest,
+  ScoreWorkerData,
+  ScoreWorkerJob,
+  ScoreWorkerMessage,
+  ScoreWorkerRequest
+} from './worker-protocol.js'
 
 export type ScoreEngineDiagnostic = 'SCORE_ENGINE_UNAVAILABLE' | 'SCORE_ENGINE_FAILED'
 
@@ -16,6 +24,11 @@ const DEFAULT_MAX_PENDING_REQUESTS = 64
 const nonblank = z.string().refine((value) => value.trim().length > 0)
 const nullableNumber = z.number().nullable()
 const skippedSchema = z.object({ kind: nonblank, message: nonblank }).nullable()
+const mainStatSchema = z.enum(['힘', '지능', '체력', '정신력'])
+const mainStatResultSchema = z.union([
+  z.strictObject({ mainStat: mainStatSchema }),
+  z.strictObject({ needs: z.enum(['status', 'full']) })
+]) satisfies z.ZodType<MainStatResult>
 const explanation = z.object({
   factors: z.array(z.record(z.string(), z.unknown())).nonempty(),
   steps: z.array(z.record(z.string(), z.unknown())).nonempty()
@@ -81,7 +94,7 @@ const resultSchema = z
       switchingLevel: nullableNumber,
       buff30: nullableNumber,
       buff50: nullableNumber,
-      mainStat: z.enum(['힘', '지능', '체력', '정신력']).optional()
+      mainStat: mainStatSchema.optional()
     }),
     simulation: simulationSchema.optional()
   })
@@ -89,7 +102,7 @@ const resultSchema = z
   .refine(hasConsistentApproximation) satisfies z.ZodType<ScoreEngineResult>
 
 export type ScoreWorker = {
-  postMessage: (request: ScoreWorkerRequest) => void
+  postMessage: (request: ScoreWorkerJob) => void
   on(event: 'message', listener: (message: ScoreWorkerMessage) => void): unknown
   on(event: 'error', listener: (error: Error) => void): unknown
   on(event: 'exit', listener: (exitCode: number) => void): unknown
@@ -106,9 +119,10 @@ export type ScoreEngineOptions = Readonly<{
 }>
 
 type ScoreReply = Extract<ScoreWorkerMessage, { kind: 'result' }>
+type ScoreRequest = Omit<ScoreWorkerRequest, 'id'> | Omit<MainStatWorkerRequest, 'id'>
 type PendingRequest = {
   id: number
-  message: ScoreWorkerRequest
+  message: ScoreWorkerJob
   resolve: (reply: ScoreReply | null) => void
   reject: (reason: unknown) => void
 }
@@ -122,15 +136,15 @@ function spawnScoreWorker(data: ScoreWorkerData): ScoreWorker {
   return new Worker(new URL('./worker.js', import.meta.url), { workerData: data })
 }
 
-function parseResult(text: string, calculator: ScoreCalculator): ScoreEngineResult | null {
+function parseResult<T>(text: string, schema: z.ZodType<T>): T | null {
   let value: unknown
   try {
     value = JSON.parse(text)
   } catch {
     return null
   }
-  const parsed = resultSchema.safeParse(value)
-  if (!parsed.success || parsed.data.calculator !== calculator) {
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) {
     return null
   }
 
@@ -229,8 +243,7 @@ export function createScoreEngine(options: ScoreEngineOptions) {
 
   function request(
     current: RunningWorker,
-    input: ScoreEngineInput,
-    calculator: ScoreCalculator,
+    message: ScoreRequest,
     signal: AbortSignal
   ): Promise<ScoreReply | null> {
     const pendingCount = current.queue.length + (current.active === null ? 0 : 1)
@@ -275,12 +288,33 @@ export function createScoreEngine(options: ScoreEngineOptions) {
       // 실행 중인 네이티브 호출 하나는 멈출 수 없으므로 응답까지 active 자리를 유지하고, 늦은 응답은 버린다.
       reject(signal.reason)
     }
-    pending = { id, message: { id, input, calculator }, resolve, reject }
+    pending = { id, message: { id, ...message }, resolve, reject }
     signal.addEventListener('abort', abort, { once: true })
     current.queue.push(pending)
     dispatch(current)
 
     return promise
+  }
+
+  async function run<T>(
+    message: ScoreRequest,
+    signal: AbortSignal,
+    parse: (text: string) => T | null
+  ): Promise<T | null> {
+    signal.throwIfAborted()
+    if (running === null) {
+      return null
+    }
+    const reply = await request(running, message, signal)
+    if (reply === null) {
+      return null
+    }
+    const result = reply.text !== null ? parse(reply.text) : null
+    if (result === null) {
+      report('SCORE_ENGINE_FAILED')
+    }
+
+    return result
   }
 
   if (path !== null) {
@@ -289,25 +323,24 @@ export function createScoreEngine(options: ScoreEngineOptions) {
 
   return {
     /** 엔진이 없거나 계산하지 못하면 null이다. 신호가 취소되면 그 이유로 거절한다. */
-    async calculate(
+    calculate(
       input: ScoreEngineInput,
       calculator: ScoreCalculator,
       signal: AbortSignal
     ): Promise<ScoreEngineResult | null> {
-      signal.throwIfAborted()
-      if (running === null) {
-        return null
-      }
-      const reply = await request(running, input, calculator, signal)
-      if (reply === null) {
-        return null
-      }
-      const result = reply.text !== null ? parseResult(reply.text, calculator) : null
-      if (result === null) {
-        report('SCORE_ENGINE_FAILED')
-      }
+      return run({ input, calculator }, signal, (text) => {
+        const result = parseResult(text, resultSchema)
+        if (result?.calculator !== calculator) {
+          return null
+        }
 
-      return result
+        return result
+      })
+    },
+    mainStat(input: MainStatInput, signal: AbortSignal): Promise<MainStatResult | null> {
+      return run({ input, calculator: 'main_stat' }, signal, (text) =>
+        parseResult(text, mainStatResultSchema)
+      )
     },
     /** 라이브러리를 열지 못했거나 worker가 멈추면 false가 되고, 그 뒤 계산은 모두 null이다. */
     isRunning(): boolean {
