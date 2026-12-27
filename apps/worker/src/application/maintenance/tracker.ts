@@ -13,10 +13,6 @@ const PATCH_NOTICE = /^무\s*점검\s*패치(?:\s*안내)?(?:\s*\(수정\))?$/
 function isWithdrawn(title: string) {
   const subject = title.replace(NOTICE_DATE, '')
 
-  if (PATCH_NOTICE.test(subject)) {
-    return true
-  }
-
   const notice = subject
     .replace(CANCEL_MARKER, '')
     .replace(NOTICE_DATE, '')
@@ -26,7 +22,7 @@ function isWithdrawn(title: string) {
     return MAINTENANCE_NOTICE.test(notice)
   }
 
-  return CANCELLATION_NOTICE.test(notice)
+  return CANCELLATION_NOTICE.test(notice) || PATCH_NOTICE.test(notice)
 }
 
 export class MaintenanceService {
