@@ -126,6 +126,12 @@ const RESPONSE_HEADER_RULES = {
       'Cache-Control': 'no-cache'
     }
   },
+  '/blog': { headers: { 'Cache-Control': 'no-store' } },
+  '/blog/**': { headers: { 'Cache-Control': 'no-store' } },
+  '/notices': { headers: { 'Cache-Control': 'no-store' } },
+  '/notices/**': { headers: { 'Cache-Control': 'no-store' } },
+  '/sitemap.xml': { headers: { 'Cache-Control': 'no-store' } },
+  '/llms.txt': { headers: { 'Cache-Control': 'no-store' } },
   '/account': { headers: { 'Cache-Control': 'no-store' } },
   '/account/**': { headers: { 'Cache-Control': 'no-store' } },
   '/assets/**': { headers: { 'Cache-Control': HASHED_ASSET_CACHE } },

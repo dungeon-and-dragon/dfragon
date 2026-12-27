@@ -8,6 +8,7 @@ import {
   parseFeedSearch,
   publicFeedNotices
 } from '#pages/home'
+import { isDevelopmentSite } from '#shared/config/development-site'
 import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/notices/')({
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/notices/')({
   ssr: true,
   // 알 수 없는 분류만으로 서버가 주소를 바꾸지 않도록 화면에서 분류를 해석한다.
   validateSearch: (search: Record<string, unknown>): { category?: unknown } => search,
-  head: () => pageHead({ title: '공지사항', path: '/notices' }),
+  head: () => pageHead({ title: '공지사항', path: '/notices', indexed: !isDevelopmentSite }),
   component: NoticesRoute
 })
 

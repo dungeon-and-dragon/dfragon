@@ -27,5 +27,5 @@ export const publishedBlogPosts: readonly BlogPost[] = isDevelopmentSite ? devel
 export function blogPostPath(slug: string): string {
   return `/blog/${encodeURIComponent(slug)}`
 }
-export { sitePostsQuery, readSitePost, blogSummaries } from './site-posts'
+export { listSitePosts, sitePostsQuery, readSitePost, blogSummaries } from './site-posts'
 export { forestBandAnalysis } from './forest-band'

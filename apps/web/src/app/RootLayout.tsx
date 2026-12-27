@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { blogSummaries, publishedBlogPosts, sitePostsQuery } from '#entities/blog'
-import { Outlet } from '@tanstack/react-router'
+import { Outlet, useRouter } from '@tanstack/react-router'
 import { AccountSessionProvider } from '#entities/account'
 import { use, useEffect, useEffectEvent, useState } from 'react'
 import {
@@ -49,6 +49,8 @@ function CaptureScope({ children }: { children: React.ReactNode }): React.ReactN
   )
 }
 
+const POST_PATH = /^\/(?:blog|notices)(?:\/|$)/
+
 function LiveSiteFrame({
   children,
   footerDetails
@@ -56,12 +58,28 @@ function LiveSiteFrame({
   children: React.ReactNode
   footerDetails: React.ReactNode
 }) {
+  const router = useRouter()
   const menu = useQuery({
     ...sitePostsQuery,
     enabled: typeof window !== 'undefined',
     refetchOnWindowFocus: true,
     refetchOnMount: false
   })
+  const { refetch } = menu
+  useEffect(() => {
+    // 블로그와 공지사항은 각 loader가 같은 목록을 갱신한다.
+    return router.subscribe('onBeforeNavigate', ({ fromLocation, pathChanged, toLocation }) => {
+      if (!fromLocation || !pathChanged) {
+        return
+      }
+
+      router.options.context.queryClient.cancelQueries({ queryKey: sitePostsQuery.queryKey })
+
+      if (!POST_PATH.test(toLocation.pathname)) {
+        refetch()
+      }
+    })
+  }, [router, refetch])
   const blogPosts = blogSummaries(menu.isError ? [] : (menu.data ?? []), publishedBlogPosts)
 
   return (

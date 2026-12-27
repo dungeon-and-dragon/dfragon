@@ -14,6 +14,7 @@ import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as DungeonLifeRouteImport } from './routes/dungeon-life'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FindRouteImport } from './routes/find'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
 import { Route as MyRouteImport } from './routes/my'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -21,6 +22,7 @@ import { Route as ProfessionsRouteImport } from './routes/professions'
 import { Route as RankingsRouteImport } from './routes/rankings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SimulatorRouteImport } from './routes/simulator'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoulPricesRouteImport } from './routes/soul-prices'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
@@ -83,6 +85,11 @@ const FindRoute = FindRouteImport.update({
   path: '/find',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MultisearchRoute = MultisearchRouteImport.update({
   id: '/multisearch',
   path: '/multisearch',
@@ -116,6 +123,11 @@ const SearchRoute = SearchRouteImport.update({
 const SimulatorRoute = SimulatorRouteImport.update({
   id: '/simulator',
   path: '/simulator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SoulPricesRoute = SoulPricesRouteImport.update({
@@ -315,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
@@ -322,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -365,6 +379,7 @@ export interface FileRoutesByTo {
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
@@ -372,6 +387,7 @@ export interface FileRoutesByTo {
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -415,6 +431,7 @@ export interface FileRoutesById {
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
@@ -422,6 +439,7 @@ export interface FileRoutesById {
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -467,6 +485,7 @@ export interface FileRouteTypes {
     | '/dungeon-life'
     | '/favorites'
     | '/find'
+    | '/llms.txt'
     | '/multisearch'
     | '/my'
     | '/privacy'
@@ -474,6 +493,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/sitemap.xml'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -517,6 +537,7 @@ export interface FileRouteTypes {
     | '/dungeon-life'
     | '/favorites'
     | '/find'
+    | '/llms.txt'
     | '/multisearch'
     | '/my'
     | '/privacy'
@@ -524,6 +545,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/sitemap.xml'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -566,6 +588,7 @@ export interface FileRouteTypes {
     | '/dungeon-life'
     | '/favorites'
     | '/find'
+    | '/llms.txt'
     | '/multisearch'
     | '/my'
     | '/privacy'
@@ -573,6 +596,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/sitemap.xml'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -617,6 +641,7 @@ export interface RootRouteChildren {
   DungeonLifeRoute: typeof DungeonLifeRoute
   FavoritesRoute: typeof FavoritesRoute
   FindRoute: typeof FindRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -624,6 +649,7 @@ export interface RootRouteChildren {
   RankingsRoute: typeof RankingsRoute
   SearchRoute: typeof SearchRoute
   SimulatorRoute: typeof SimulatorRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoulPricesRoute: typeof SoulPricesRoute
   TermsRoute: typeof TermsRoute
   AccountAdventureVerificationRoute: typeof AccountAdventureVerificationRoute
@@ -695,6 +721,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/multisearch': {
       id: '/multisearch'
       path: '/multisearch'
@@ -742,6 +775,13 @@ declare module '@tanstack/react-router' {
       path: '/simulator'
       fullPath: '/simulator'
       preLoaderRoute: typeof SimulatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/soul-prices': {
@@ -1036,6 +1076,7 @@ const rootRouteChildren: RootRouteChildren = {
   DungeonLifeRoute: DungeonLifeRoute,
   FavoritesRoute: FavoritesRoute,
   FindRoute: FindRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
   PrivacyRoute: PrivacyRoute,
@@ -1043,6 +1084,7 @@ const rootRouteChildren: RootRouteChildren = {
   RankingsRoute: RankingsRoute,
   SearchRoute: SearchRoute,
   SimulatorRoute: SimulatorRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoulPricesRoute: SoulPricesRoute,
   TermsRoute: TermsRoute,
   AccountAdventureVerificationRoute: AccountAdventureVerificationRoute,
