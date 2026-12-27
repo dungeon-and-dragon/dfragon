@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useRecentAdventureStore } from '#features/adventure-search'
 import { type FavoriteCharacter, useFavoriteCharacterStore } from '#features/favorite-character'
 import { type RecentCharacter, useRecentCharacterStore } from '#features/recent-characters'
 import type { CharacterPage } from '#entities/character'
@@ -110,6 +111,26 @@ it('지우기 버튼을 누르면 이름만 비우고 초점을 이름 칸에 �
   expect(clearButton()).toBeNull()
   expect(container.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('카인')
 })
+
+it.each(['medium', 'large'] as const)(
+  '%s 검색창은 모험단 이름 칸에서만 모험단의 최근 목록을 열고 선택한 이름을 채운다',
+  async (size) => {
+    useRecentAdventureStore.setState({ recentAdventures: ['모험단1'] })
+    await renderSearchBox(size)
+    await act(async () => nameInput().focus())
+    expect(document.querySelector('[data-search-history-item]')).toBeNull()
+
+    await chooseScope('모험단')
+    await act(async () => nameInput().focus())
+    const item = document.querySelector<HTMLButtonElement>('[data-search-history-item]')!
+    expect(item.textContent).toBe('모험단1')
+    expect(savedDropdown()).toBeNull()
+
+    await act(async () => item.click())
+    expect(nameInput().value).toBe('모험단1')
+    expect(document.querySelector('[data-search-history-item]')).toBeNull()
+  }
+)
 
 it('최근 본 캐릭터가 있으면 지우기 버튼으로 비운 뒤 빈 이름 칸처럼 최근 목록을 연다', async () => {
   useRecentCharacterStore.setState({
