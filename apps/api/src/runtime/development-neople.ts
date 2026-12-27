@@ -18,14 +18,14 @@ export function createDevelopmentNeopleScheduler(): ScheduleNeopleRequest {
   return async (request, signal) => {
     signal?.throwIfAborted()
     if (queue.size >= MAX_QUEUED_REQUESTS) {
-      throw new NeopleRequestFailure('unavailable')
+      throw new NeopleRequestFailure('unavailable', { blockedBy: 'queueFull' })
     }
 
     const waiting = new AbortController()
     const deadline = AbortSignal.timeout(MAX_WAIT_MS)
     const cancellation = signal && addAbortListener(signal, () => waiting.abort(signal.reason))
     const expiry = addAbortListener(deadline, () => {
-      waiting.abort(new NeopleRequestFailure('unavailable'))
+      waiting.abort(new NeopleRequestFailure('unavailable', { blockedBy: 'queueTimeout' }))
     })
     try {
       return await queue.add(

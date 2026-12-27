@@ -1,13 +1,14 @@
 import { writeAccessLogToStdout } from '@dfragon/http-server'
-import { startNeopleCallCounter } from '@dfragon/neople'
+import { startNeopleRequestLog } from '@dfragon/neople'
 import { readErrorChain } from '#application/jobs/index.js'
 import { startCharacterCollector, writeReport } from './character-collector.js'
 import { readCollectorConfiguration } from './collector-configuration.js'
 
 export async function runCharacterCollector(): Promise<void> {
-  const neopleCalls = startNeopleCallCounter(writeAccessLogToStdout)
+  const neopleCalls = startNeopleRequestLog('worker', writeAccessLogToStdout)
+
   try {
-    await startCharacterCollector(readCollectorConfiguration(process.env), neopleCalls.record)
+    await startCharacterCollector(readCollectorConfiguration(process.env), neopleCalls)
   } catch (error) {
     neopleCalls.stop()
     const errorChain = readErrorChain(error)

@@ -1,7 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
-import { type RecordNeopleCall, createNeopleClient } from '@dfragon/neople'
+import { type NeopleRequestLog, type RecordNeopleCall, createNeopleClient } from '@dfragon/neople'
 import {
   createNeopleCharacterBasic,
   pacePrioritizedNeopleRequests
@@ -41,7 +41,7 @@ export function writeReport(code: string, details?: Readonly<Record<string, unkn
 // SIGTERM은 Node 기본 동작으로 끝낸다. 저장 전에 끝난 캐릭터와 타임라인 동기화 요청은 대기열에 남아 다음 시작 때 다시 부른다.
 export async function startCharacterCollector(
   configuration: ReturnType<typeof readCollectorConfiguration>,
-  recordNeopleCall: RecordNeopleCall
+  log: NeopleRequestLog
 ): Promise<never> {
   const client = createDatabaseClient(configuration.database)
   const events = startWorkerEventRecorder({
@@ -57,7 +57,19 @@ export async function startCharacterCollector(
   }
 
   const { neople, priorityNeople, drainFailures } = pacePrioritizedNeopleRequests(
-    createNeopleClient(configuration.apiKey, recordNeopleCall),
+    (schedule, ensureKeyAvailable, feature) => {
+      const { recordCall, observe } = log.forFeature(feature)
+      const beforeFetch: RecordNeopleCall = (operation) => {
+        ensureKeyAvailable()
+        recordCall(operation)
+      }
+
+      return createNeopleClient(
+        configuration.apiKey,
+        { recordCall: beforeFetch, observe },
+        schedule
+      )
+    },
     configuration
   )
   setInterval(() => {

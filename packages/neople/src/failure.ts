@@ -43,10 +43,17 @@ export type NeopleUpstreamResponse = {
   code: string | undefined
 }
 
+const REJECTED_KEY_CODES: ReadonlySet<string> = new Set(['API000', 'API003', 'API004', 'API005'])
+
+export function isNeopleKeyRejected({ status, code }: NeopleUpstreamResponse) {
+  return status === 401 || status === 403 || (code !== undefined && REJECTED_KEY_CODES.has(code))
+}
+
 interface NeopleRequestFailureOptions extends ErrorOptions {
   characterNotFound?: boolean
   upstream?: NeopleUpstreamResponse
   keyUnavailable?: boolean
+  blockedBy?: 'queueFull' | 'queueTimeout' | 'maintenance'
 }
 
 /**
@@ -59,6 +66,7 @@ export class NeopleRequestFailure extends Error {
   readonly characterNotFound: boolean
   readonly upstream: NeopleUpstreamResponse | undefined
   readonly keyUnavailable: boolean
+  readonly blockedBy: NeopleRequestFailureOptions['blockedBy']
 
   constructor(
     kind: NeopleFailureKind,
@@ -66,6 +74,7 @@ export class NeopleRequestFailure extends Error {
       characterNotFound = false,
       upstream,
       keyUnavailable = false,
+      blockedBy,
       ...options
     }: NeopleRequestFailureOptions = {}
   ) {
@@ -75,6 +84,7 @@ export class NeopleRequestFailure extends Error {
     this.characterNotFound = characterNotFound
     this.upstream = upstream
     this.keyUnavailable = keyUnavailable
+    this.blockedBy = blockedBy
   }
 }
 

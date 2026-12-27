@@ -1,4 +1,8 @@
-import { NeopleRequestFailure } from '@dfragon/neople'
+import {
+  NeopleRequestFailure,
+  type ScheduleNeopleRequest,
+  isNeopleKeyRejected
+} from '@dfragon/neople'
 import PQueue from 'p-queue'
 import type { WorkerNeople } from './character-collection.js'
 
@@ -6,27 +10,15 @@ const PRIORITY = 1
 const NORMAL = 0
 const RATE_LIMITED_CODE = 'API002'
 const RATE_LIMITED_REST_MS = 60_000
-const REJECTED_KEY_CODES: ReadonlySet<string> = new Set(['API000', 'API003', 'API004', 'API005'])
-
-type NeopleDispatch = <Result>(
-  request: (neople: WorkerNeople) => Promise<Result>
-) => Promise<Result>
-
-function dispatchNeople(dispatch: NeopleDispatch): WorkerNeople {
-  return {
-    auction: (query) => dispatch((neople) => neople.auction(query)),
-    characterBasic: (identity) => dispatch((neople) => neople.characterBasic(identity)),
-    characterTimeline: (identity, query) =>
-      dispatch((neople) => neople.characterTimeline(identity, query)),
-    multiItems: (itemIds, signal) => dispatch((neople) => neople.multiItems(itemIds, signal)),
-    searchItems: (query) => dispatch((neople) => neople.searchItems(query))
-  }
-}
 
 // 타임라인 동기화는 priorityNeople로 부르고, 기다리는 수집과 배치 job의 호출보다 먼저 나간다(ADR 0091).
 // p-throttle은 부를 때 나갈 시각을 정해 두어 늦게 온 호출을 앞으로 보낼 수 없어, 나갈 때 순서를 정하는 p-queue를 쓴다.
 export function pacePrioritizedNeopleRequests(
-  client: WorkerNeople,
+  createClient: (
+    schedule: ScheduleNeopleRequest,
+    ensureKeyAvailable: () => void,
+    feature: 'collection' | 'batch' | 'timeline'
+  ) => WorkerNeople,
   { concurrency, requestsPerSecond }: { concurrency: number; requestsPerSecond: number }
 ) {
   const queue = new PQueue({
@@ -49,14 +41,18 @@ export function pacePrioritizedNeopleRequests(
     }
   }
 
-  async function send<Result>(request: (neople: WorkerNeople) => Promise<Result>): Promise<Result> {
+  async function send<Result>(request: (onFetch?: () => void) => Promise<Result>): Promise<Result> {
     // 대기열에 들어간 뒤 다른 요청이 key 사용을 멈췄을 수 있다.
     ensureKeyAvailable()
 
+    let sent = false
+
     try {
-      return await request(client)
+      return await request(() => {
+        sent = true
+      })
     } catch (error) {
-      if (!(error instanceof NeopleRequestFailure)) {
+      if (!sent || !(error instanceof NeopleRequestFailure)) {
         throw error
       }
 
@@ -69,11 +65,8 @@ export function pacePrioritizedNeopleRequests(
       }
 
       const { code, status } = upstream
-      if (
-        status === 401 ||
-        status === 403 ||
-        (code !== undefined && REJECTED_KEY_CODES.has(code))
-      ) {
+
+      if (isNeopleKeyRejected(upstream)) {
         rejected = true
       } else if (status === 429 || code === RATE_LIMITED_CODE) {
         restingUntil = Date.now() + RATE_LIMITED_REST_MS
@@ -85,15 +78,19 @@ export function pacePrioritizedNeopleRequests(
     }
   }
 
-  const pace = (priority: number) =>
-    dispatchNeople(async (request) => {
+  const pace =
+    (priority: number): ScheduleNeopleRequest =>
+    async (request) => {
       ensureKeyAvailable()
 
       return queue.add(() => send(request), { priority })
-    })
+    }
 
-  const neople = pace(NORMAL)
-  const priorityNeople = pace(PRIORITY)
+  const normal = pace(NORMAL)
+  const collection = createClient(normal, ensureKeyAvailable, 'collection')
+  const batch = createClient(normal, ensureKeyAvailable, 'batch')
+  const neople = { ...batch, characterBasic: collection.characterBasic }
+  const priorityNeople = createClient(pace(PRIORITY), ensureKeyAvailable, 'timeline')
 
   return {
     neople,

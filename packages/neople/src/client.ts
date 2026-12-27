@@ -1,4 +1,5 @@
 import type { RecordNeopleCall } from './call-counter.js'
+import type { NeopleRequestLogging } from './request-log.js'
 import {
   NEOPLE_CHARACTER_SECTIONS,
   type NeopleCharacterSection,
@@ -13,8 +14,9 @@ import {
   timelinePageSchema
 } from './schemas.js'
 import {
-  type FetchTransport,
+  type NeopleMaintenanceGuard,
   type ScheduleNeopleRequest,
+  type TransportDependencies,
   type Transport,
   createTransport
 } from './transport.js'
@@ -50,11 +52,7 @@ export type CharacterTimelineQuery =
   | { limit: number; code: string; startDate: string; endDate: string }
   | { next: string }
 
-export interface NeopleTestDependencies {
-  fetch?: FetchTransport
-  origin?: string
-  recordCall?: RecordNeopleCall
-}
+export type NeopleTestDependencies = Partial<TransportDependencies>
 
 function characterPath({ serverId, characterId }: NeopleCharacterIdentity): string {
   return `/df/servers/${encodeURIComponent(serverId)}/characters/${encodeURIComponent(characterId)}`
@@ -117,10 +115,16 @@ export type NeopleClient = ReturnType<typeof makeClient>
 
 export function createNeopleClient(
   apiKey: string,
-  recordCall?: RecordNeopleCall,
-  schedule?: ScheduleNeopleRequest
+  logging?: RecordNeopleCall | NeopleRequestLogging,
+  schedule?: ScheduleNeopleRequest,
+  maintenance?: NeopleMaintenanceGuard
 ): NeopleClient {
-  return makeClient(createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule }))
+  const { recordCall, observe } =
+    typeof logging === 'function' ? { recordCall: logging } : (logging ?? {})
+
+  return makeClient(
+    createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule, maintenance, observe })
+  )
 }
 
 export function createNeopleClientForTest(
