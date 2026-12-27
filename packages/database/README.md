@@ -39,3 +39,28 @@ pnpm --filter @dfragon/database db:migrate:reset
 
 이 package는 제3자 코드나 생성 데이터를 담지 않아 `@dfragon/lib`처럼 고지를 복사하지 않습니다.
 `prisma`와 그 전이 의존성의 라이선스 원문은 API, worker, 운영 app 이미지의 `node_modules`에 패키지와 함께 들어갑니다.
+
+## Neople 조정 DB
+
+제품 DB migration과 별도로 빈 `dfragon_neople_budget` DB에 한 번 설치합니다.
+인프라에서 서비스별 로그인 `neople_budget_api`, `neople_budget_dev`, `neople_budget_worker`와 운영자 전용 `neople_budget_operator`를 먼저 준비합니다.
+소유자로 접속한 psql에서 초당 시작 수와 동시 실행 상한을 지정합니다.
+아래 값은 로컬 테스트 예시입니다.
+
+```sh
+psql -X -d dfragon_neople_budget -v starts_per_second=100 -v max_in_flight=32 -f packages/database/neople-budget/install.sql
+```
+
+설치 직후 로컬 테스트 DB에서만 superuser로 권한과 만료 복구를 검증합니다.
+
+```sh
+psql -X -d dfragon_neople_budget -f packages/database/test/neople-budget.test.sql
+```
+
+키 인증 거절을 복구할 때는 세 서비스의 송신을 멈추고 키와 권한을 확인한 뒤 같은 유효한 키로 설정을 맞춥니다.
+남은 요청이 종료되거나 lease가 만료되면 운영자 계정으로 실행하고 세 서비스를 재개합니다.
+제한 응답으로 시작한 60초 대기는 그대로 유지됩니다.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -U neople_budget_operator -d dfragon_neople_budget -c 'SELECT neople_budget.recover_key()'
+```
