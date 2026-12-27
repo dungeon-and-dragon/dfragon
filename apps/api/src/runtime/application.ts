@@ -197,6 +197,7 @@ export function createApiRuntimeOptions(
     configuration.discord
   )
 
+  const isMaintenance = () => maintenance.isBlocked()
   const fetchProfessionListing = createAuctionListing(neople)
   const fetchPackagePrices = createNeopleAuctionMarketPrices(neople)
 
@@ -223,12 +224,13 @@ export function createApiRuntimeOptions(
     conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
     packagePrices: {
       fetchManifest: () => fetchPackageMarketManifest(configuration.packageMarketUrl),
-      fetchPrices: fetchPackagePrices
+      fetchPrices: fetchPackagePrices,
+      isMaintenance
     },
     professionPrices: {
       showAllRecipesWhenEmpty: configuration.development,
       fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
-      isMaintenance: () => maintenance.isBlocked(),
+      isMaintenance,
       fetchLowestListing: fetchProfessionListing
     },
     findGameItem: createNeopleItemSearch(neople),

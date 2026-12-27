@@ -1,6 +1,11 @@
 import { SanitizedFailure } from '@dfragon/lib/error-chain'
 
-export type PackagePriceFailureKind = 'request' | 'notFound' | 'manifest' | 'internal'
+export type PackagePriceFailureKind =
+  | 'request'
+  | 'notFound'
+  | 'manifest'
+  | 'unavailable'
+  | 'internal'
 
 export class PackagePriceFailure extends SanitizedFailure {
   readonly kind: PackagePriceFailureKind
