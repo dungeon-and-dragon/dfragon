@@ -1,6 +1,11 @@
 import { type FailureOptions, SanitizedFailure } from '@dfragon/lib/error-chain'
 
-export type ProfessionFailureKind = 'request' | 'visibility' | 'catalog' | 'internal'
+export type ProfessionFailureKind =
+  | 'request'
+  | 'visibility'
+  | 'catalog'
+  | 'unavailable'
+  | 'internal'
 
 export class ProfessionFailure extends SanitizedFailure {
   readonly kind: ProfessionFailureKind
