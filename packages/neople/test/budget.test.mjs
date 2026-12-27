@@ -550,3 +550,166 @@ test('허가 후 점검을 갱신하는 사이 다른 서비스가 중단을 기
   assert.equal(sent, 0)
   assert.equal(leases.size, 0)
 })
+
+test('429 파일을 삭제하지 못해도 함께 보낸 요청의 403을 보고하고 파일 정리만 재시도한다', async (t) => {
+  const { store, leases } = sharedStore(t)
+  const reports = []
+  const files = new Set()
+  let removable = false
+  const budget = createNeopleBudget(
+    {
+      ...store,
+      async report(signal) {
+        reports.push(signal.reason)
+
+        return store.report(signal)
+      }
+    },
+    {
+      read: () => [],
+      save: (signal) => files.add(signal.id),
+      remove(signal) {
+        if (signal.reason === 'rateLimited' && !removable) {
+          throw new Error('synthetic cleanup failure')
+        }
+
+        files.delete(signal.id)
+      }
+    }
+  )
+  t.after(budget.close)
+  const limited = Promise.withResolvers()
+  const rejected = Promise.withResolvers()
+  const service = createNeopleClientForTest('synthetic', {
+    budget,
+    fetch: (request) => (request.url.includes('first') ? limited.promise : rejected.promise)
+  })
+
+  const first = assert.rejects(service.multiItems(['first']), { kind: 'unavailable' })
+  await setImmediate()
+  await tick(t, 100)
+  const second = assert.rejects(service.multiItems(['second']), { kind: 'api' })
+  await setImmediate()
+  assert.equal(leases.size, 2)
+  limited.resolve(new Response(null, { status: 429 }))
+  await first
+  rejected.resolve(new Response(null, { status: 403 }))
+  await second
+
+  assert.deepEqual(reports, ['rateLimited', 'keyRejected'])
+  assert.equal(leases.size, 0)
+  assert.equal(files.size, 1)
+  removable = true
+  await tick(t, 1000)
+  assert.equal(files.size, 0)
+  assert.deepEqual(reports, ['rateLimited', 'keyRejected'])
+  await tick(t, 60_000)
+  await assert.rejects(client(store, empty).multiItems(['another']), blocked)
+})
+
+test('중단 보고가 실패하면 lease를 반환하지 않고 새 요청 없이 DB 복구를 전파한다', async (t) => {
+  const { store, leases } = sharedStore(t)
+  let online = false
+  const releases = []
+  const attempts = []
+  const budget = createNeopleBudget({
+    ...store,
+    async report(signal) {
+      attempts.push(signal.id)
+
+      if (!online) {
+        throw new Error('synthetic outage')
+      }
+
+      return store.report(signal)
+    },
+    async record(token, event) {
+      if (event === 'release') {
+        releases.push(token)
+      }
+
+      return store.record(token, event)
+    }
+  })
+  t.after(budget.close)
+  const service = createNeopleClientForTest('synthetic', {
+    budget,
+    fetch: async () => new Response(null, { status: 403 })
+  })
+
+  await assert.rejects(service.multiItems(['a']), { kind: 'api' })
+  assert.equal(leases.size, 1)
+  assert.deepEqual(releases, [])
+  online = true
+  await tick(t, 1000)
+  assert.equal(attempts.length, 2)
+  assert.equal(attempts[1], attempts[0])
+  await assert.rejects(client(store, empty).multiItems(['b']), blocked)
+  await tick(t, 30_000)
+  await assert.rejects(client(store, empty).multiItems(['c']), blocked)
+  assert.equal(leases.size, 0)
+  assert.equal(attempts.length, 2)
+})
+
+test('본문의 키 거절만 보고되고 헤더의 429가 미전송이면 lease를 반환하지 않는다', async (t) => {
+  const { store, leases } = sharedStore(t)
+  const reports = []
+  const budget = createNeopleBudget({
+    ...store,
+    async report(signal) {
+      reports.push(signal.reason)
+
+      return signal.reason === 'keyRejected' && store.report(signal)
+    }
+  })
+  const service = createNeopleClientForTest('synthetic', {
+    budget,
+    fetch: async () => Response.json({ error: { code: 'API003' } }, { status: 429 })
+  })
+
+  await assert.rejects(service.multiItems(['a']), { kind: 'internal' })
+  assert.deepEqual(reports, ['rateLimited', 'keyRejected'])
+  assert.equal(leases.size, 1)
+  await budget.close()
+  await tick(t, 2000)
+  assert.deepEqual(reports, ['rateLimited', 'keyRejected'])
+})
+
+test('재시작 시 키 거절부터 보고하고 DB 처리에 실패한 신호만 다시 전송한다', async (t) => {
+  const { store } = sharedStore(t)
+  const reports = []
+  const saves = []
+  let online = false
+  const budget = createNeopleBudget(
+    {
+      ...store,
+      async report(signal) {
+        reports.push(signal.reason)
+
+        if (signal.reason === 'rateLimited' && !online) {
+          return false
+        }
+
+        return store.report(signal)
+      }
+    },
+    {
+      read: () => [
+        { id: 'first', reason: 'rateLimited' },
+        { id: 'second', reason: 'keyRejected' }
+      ],
+      save: (signal) => saves.push(signal.id),
+      remove() {}
+    }
+  )
+  t.after(budget.close)
+
+  await setImmediate()
+  assert.deepEqual(reports, ['keyRejected', 'rateLimited'])
+  online = true
+  await tick(t, 1000)
+  assert.deepEqual(reports, ['keyRejected', 'rateLimited', 'rateLimited'])
+  assert.deepEqual(saves, [])
+  await tick(t, 60_000)
+  await assert.rejects(client(store, empty).multiItems(['a']), blocked)
+})

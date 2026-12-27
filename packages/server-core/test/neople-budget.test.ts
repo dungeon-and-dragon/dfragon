@@ -175,3 +175,70 @@ test('DB 기록 전에 프로세스가 종료돼도 재시작하면 보류한 �
   assert.equal(new Set(reports).size, 1)
   assert.deepEqual(readdirSync(join(root, 'api')), [])
 })
+
+test('파일과 DB 저장이 모두 실패한 뒤 디스크만 복구되면 신호를 보존해 재시작 때 전파한다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const root = signalDirectory(t)
+  const journal = createSignalJournal(root, 'api')
+  const ids: string[] = []
+  let online = false
+  let rejected = false
+  const store: NeopleBudgetStore = {
+    async acquire() {
+      if (rejected) {
+        return { decision: 'keyRejected' }
+      }
+
+      return { decision: 'granted', token: 'synthetic' }
+    },
+    async record() {
+      return true
+    },
+    async report({ id, reason }) {
+      ids.push(id)
+
+      if (!online) {
+        return false
+      }
+
+      rejected = reason === 'keyRejected'
+
+      return true
+    }
+  }
+  let saves = 0
+  const budget = createNeopleBudget(store, {
+    ...journal,
+    save(signal) {
+      saves++
+
+      if (saves === 1) {
+        throw new Error('synthetic disk failure')
+      }
+
+      journal.save(signal)
+    }
+  })
+  const service = createNeopleClientForTest('synthetic', {
+    budget,
+    fetch: async () => new Response(null, { status: 403 })
+  })
+
+  await assert.rejects(service.multiItems(['a']), { kind: 'api' })
+  assert.deepEqual(journal.read(), [])
+  t.mock.timers.tick(1000)
+  await budget.close()
+  assert.equal(saves, 2)
+  assert.deepEqual(journal.read(), [{ id: ids[0], reason: 'keyRejected' }])
+  const beforeClose = ids.length
+  t.mock.timers.tick(2000)
+  assert.equal(ids.length, beforeClose)
+
+  online = true
+  const restoredJournal = createSignalJournal(root, 'api')
+  const restarted = createNeopleBudget(store, restoredJournal)
+  t.after(restarted.close)
+  await assert.rejects(restarted.acquire(t.signal), { keyUnavailable: true })
+  assert.equal(new Set(ids).size, 1)
+  assert.deepEqual(journal.read(), [])
+})
