@@ -74,7 +74,7 @@ export async function saveMaintenanceWindow(
 const EMERGENCY_CODE = 'NEOPLE_DNF980'
 
 export async function readNeopleMaintenance(client: DatabaseClient, now: Date) {
-  const [windows, latest] = await Promise.all([
+  const [windows, latest] = await Promise.allSettled([
     client.$queryRaw<Array<{ startsAt: Date; endsAt: Date }>>`
       SELECT starts_at AS "startsAt", ends_at AS "endsAt" FROM dnf_maintenance_windows
       WHERE parse_status = 'parsed' AND scope = 'all' AND ends_at > ${now}`,
@@ -85,7 +85,15 @@ export async function readNeopleMaintenance(client: DatabaseClient, now: Date) {
     })
   ])
 
-  return { windows, observedAt: latest?.occurredAt }
+  if (windows.status === 'rejected') {
+    throw windows.reason
+  }
+
+  if (latest.status === 'rejected') {
+    throw latest.reason
+  }
+
+  return { windows: windows.value, observedAt: latest.value?.occurredAt }
 }
 
 export async function recordNeopleMaintenance(client: DatabaseClient, occurredAt: Date) {
