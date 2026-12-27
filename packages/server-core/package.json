@@ -55,6 +55,7 @@
     "date-fns": "catalog:",
     "koffi": "catalog:",
     "lru-cache": "catalog:",
+    "p-queue": "catalog:",
     "remeda": "catalog:",
     "zod": "catalog:"
   },
