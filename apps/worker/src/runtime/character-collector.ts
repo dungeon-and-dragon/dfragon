@@ -52,7 +52,7 @@ export async function startCharacterCollector(
     events.record(code, details)
   }
 
-  const { neople, priorityNeople, drainFailures } = requests
+  const { neople, priorityNeople, drainFailures, waitUntilAvailable } = requests
 
   setInterval(() => {
     const failures = drainFailures()
@@ -89,6 +89,7 @@ export async function startCharacterCollector(
     configuration.database,
     client,
     priorityNeople,
+    waitUntilAvailable,
     report
   )
 

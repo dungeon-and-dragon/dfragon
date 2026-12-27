@@ -55,10 +55,12 @@ export function createNeopleCharacterTimeline(
       return toTimelineInputs(rows)
     } catch (error) {
       if (error instanceof NeopleRequestFailure) {
+        const keyUnavailable = error.keyUnavailable || error.blockedBy === 'maintenance'
+
         throw new TimelineFailure(error.kind, {
           ...forwardCause(error),
           upstream: error.upstream,
-          keyUnavailable: error.keyUnavailable
+          keyUnavailable
         })
       }
 
