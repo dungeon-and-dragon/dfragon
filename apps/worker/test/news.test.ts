@@ -113,16 +113,27 @@ function setup(now?: () => Date) {
 test('전체 서버 점검 연장을 저장한 뒤 종료 확인 직후, 15분 뒤와 60분 뒤에만 두 목록을 읽는다', async (t) => {
   const now = at(0)
   t.mock.timers.enable({ apis: ['Date'], now })
-  const { calls, run, saved, window } = setup()
+  const { calls, run, saved, window, state } = setup()
+  state.noticeStartedAt = at(-10)
   await run(-1)
   assert.deepEqual(calls, [])
+  state.noticeStartedAt = at(0)
   await run(0)
+  state.noticeStartedAt = at(20)
   await run(29)
   assert.deepEqual(calls, [detail])
   assert.deepEqual(window.endsAt, at(30))
   t.mock.timers.setTime(at(30).getTime())
-  for (const minute of [30, 31, 44, 45, 46, 89, 90, 91]) {
-    await run(minute)
+  for (const [noticeMinute, minutes] of [
+    [30, [30, 31]],
+    [40, [44, 45, 46]],
+    [80, [89]],
+    [90, [90, 91]]
+  ] as const) {
+    state.noticeStartedAt = at(noticeMinute)
+    for (const minute of minutes) {
+      await run(minute)
+    }
   }
   assert.deepEqual(calls, [
     detail,
@@ -213,11 +224,14 @@ test('한 페이지라도 요청 실패, 빈 목록, 잘못된 URL이면 저장�
 test('점검 종료 공지를 늦게 확인한 경우에도 실제 확인 시각부터 재조회 시각을 계산한다', async (t) => {
   const now = at(8)
   t.mock.timers.enable({ apis: ['Date'], now })
-  const { run, html, saved, calls } = setup()
+  const { run, html, saved, calls, state } = setup()
   html.set(detail, notice('10:00'))
   await run(8)
+  state.noticeStartedAt = at(10)
   await run(15)
+  state.noticeStartedAt = at(20)
   await run(23)
+  state.noticeStartedAt = at(60)
   await run(60)
   await run(68)
   assert.deepEqual(
@@ -228,12 +242,17 @@ test('점검 종료 공지를 늦게 확인한 경우에도 실제 확인 시각
 })
 
 test('DB 응답을 기다리다가 다음 점검 시작 시각이 되면 첫 페이지도 요청하지 않는다', async () => {
-  let time = -4
-  const { state, run, calls } = setup(() => at(++time))
+  let clock = at(1)
+  const { state, run, calls, repository } = setup(() => clock)
   state.windows = []
   state.lastSeenAt = null
-  state.nextStart = at(0)
-  await run(-1)
+  state.nextStart = at(2)
+  repository.state = async () => {
+    clock = at(2)
+
+    return state
+  }
+  await run(1)
   assert.deepEqual(calls, [])
 })
 
@@ -307,4 +326,49 @@ test('재시작한 주기에 이미 공지 갱신이 성공했으면 남은 링�
   state.noticeStartedAt = at(10)
   await run(15)
   assert.equal(saved[0].noticeId, '123')
+})
+
+test('같은 worker에서 다음 공지 주기의 갱신이 성공할 때까지 이전 점검의 재조회를 보류한다', async () => {
+  const { state, window, run, calls, saved } = setup()
+  window.checkedAt = at(5)
+  window.confirmedAt = at(5)
+  state.lastSeenAt = at(5)
+  state.noticeStartedAt = at(10)
+
+  await run(19)
+  await run(20)
+  assert.deepEqual(calls, [])
+  assert.equal(saved.length, 0)
+
+  state.noticeStartedAt = at(20)
+  await run(21)
+  assert.deepEqual(calls, [shop, `${shop}&page=2`, events])
+  assert.deepEqual(
+    saved.map((row) => row.time),
+    [at(21)]
+  )
+})
+
+test('다음 페이지의 DB 응답을 기다리다 공지 주기가 바뀌면 요청을 멈추고 갱신 뒤 처음부터 읽는다', async () => {
+  let clock = at(19)
+  const { state, repository, run, calls, saved } = setup(() => clock)
+  state.windows = []
+  state.lastSeenAt = null
+  state.noticeStartedAt = at(10)
+  repository.state = async () => {
+    if (calls.length === 1) {
+      clock = at(20)
+    }
+
+    return state
+  }
+
+  await run(19)
+  assert.deepEqual(calls, [shop])
+  assert.equal(saved.length, 0)
+
+  state.noticeStartedAt = at(20)
+  await run(20)
+  assert.deepEqual(calls, [shop, shop, `${shop}&page=2`, events])
+  assert.equal(saved.length, 1)
 })
