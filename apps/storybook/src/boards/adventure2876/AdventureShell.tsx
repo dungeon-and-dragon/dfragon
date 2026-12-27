@@ -429,7 +429,6 @@ export function AdventureShell({
 
       <div className="site-footer">
         <SiteFooter />
-        <span className="site-footer-details num">dev</span>
       </div>
 
       <dialog
