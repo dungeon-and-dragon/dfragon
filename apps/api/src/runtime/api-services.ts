@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
+import type { MaintenanceStore } from '@dfragon/server-core/application/neople-maintenance.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
@@ -118,6 +119,7 @@ export interface ApiServicesOptions {
   >
   readonly timelineRequests?: TimelineSyncRequestRepository
   readonly closeDatabase?: () => Promise<void>
+  readonly readMaintenance?: MaintenanceStore['read']
   readonly checkReady?: () => Promise<void>
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
@@ -412,6 +414,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       verificationClock,
       buildInfo,
       checkReady: options.checkReady,
+      readMaintenance: options.readMaintenance,
       search,
       details,
       equipmentSimulation,
