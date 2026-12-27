@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
 import type { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
+import type { MaintenanceStore } from '@dfragon/server-core/application/neople-maintenance.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
@@ -60,6 +61,8 @@ import {
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
+import { PackagePricesService } from '#application/package-prices/index.js'
+import type { PackagePriceDependencies } from '#application/package-prices/ports.js'
 import { ProfessionsService } from '#application/professions/index.js'
 import type { ProfessionPriceDependencies } from '#application/professions/ports.js'
 import type { ReadRecipeVisibility } from '#application/professions/repository.js'
@@ -115,6 +118,7 @@ export interface ApiServicesOptions {
   >
   readonly timelineRequests?: TimelineSyncRequestRepository
   readonly closeDatabase?: () => Promise<void>
+  readonly readMaintenance?: MaintenanceStore['read']
   readonly checkReady?: () => Promise<void>
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
@@ -136,6 +140,7 @@ export interface ApiServicesOptions {
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly readRecipeVisibility?: ReadRecipeVisibility
+  readonly packagePrices?: PackagePriceDependencies
   readonly professionPrices?: ProfessionPriceDependencies
   readonly fetchCharacterImage?: FetchCharacterImage
   readonly skillRates?: {
@@ -376,6 +381,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
+  const packagePrices = options.packagePrices && new PackagePricesService(options.packagePrices)
   const professions = new ProfessionsService(
     options.readRecipeVisibility,
     options.professionPrices ?? {
@@ -424,6 +430,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       verificationClock,
       buildInfo,
       checkReady: options.checkReady,
+      readMaintenance: options.readMaintenance,
       search,
       details,
       equipmentSimulation,
@@ -439,6 +446,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       todayGrade,
       soulPrices,
       conversionPrices,
+      packagePrices,
       professions,
       labItems
     },

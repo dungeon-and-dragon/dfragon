@@ -6,12 +6,16 @@ import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/blog/$slug')({
   ssr: true,
-  beforeLoad: ({ params: { slug } }) => {
+  loader: ({ params: { slug } }) => {
     const post = publishedBlogPosts.find((item) => item.slug === slug)
 
     if (post === undefined) {
       throw notFound()
     }
+
+    const ended = post.analysis !== undefined && Date.parse(post.analysis.saleEndsAt) <= Date.now()
+
+    return { ended }
   },
   head: ({ params: { slug } }) => {
     const post = publishedBlogPosts.find((item) => item.slug === slug)
@@ -29,11 +33,12 @@ export const Route = createFileRoute('/blog/$slug')({
 
 function BlogArticleRoute(): React.JSX.Element | null {
   const { slug } = Route.useParams()
+  const { ended } = Route.useLoaderData()
   const post = publishedBlogPosts.find((item) => item.slug === slug)
 
   if (post === undefined) {
     return null
   }
 
-  return <BlogArticlePage post={post} posts={publishedBlogPosts} />
+  return <BlogArticlePage ended={ended} post={post} posts={publishedBlogPosts} />
 }

@@ -20,3 +20,22 @@ export interface FoundItem {
 }
 
 export type FindItem = (itemName: string) => Promise<FoundItem | null>
+
+type AuctionPriceFailure = { status: 'invalid_response' | 'temporary_failure' }
+
+export type ListingPrice =
+  | { status: 'ok'; unitPrice: number }
+  | { status: 'no_listing' }
+  | AuctionPriceFailure
+
+export type RecentSalePrice =
+  | { status: 'ok'; medianUnitPrice: number; sampleCount: number; lastSoldAt: Date }
+  | { status: 'no_sales' }
+  | AuctionPriceFailure
+
+export interface AuctionMarketPrices {
+  listing: ListingPrice
+  sales: RecentSalePrice
+}
+
+export type FetchAuctionMarketPrices = (itemId: string) => Promise<AuctionMarketPrices>

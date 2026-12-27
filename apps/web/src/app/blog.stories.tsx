@@ -12,6 +12,8 @@ import { useState } from 'react'
 import { type BlogPost, blogPostPath } from '#entities/blog'
 import { BlogArticlePage, BlogIndexPage } from '#pages/blog'
 import { pageHead } from '#shared/lib/page-head'
+import { packagePost } from '#testing/story-support/package-fixture'
+import { packagePriceHandlers } from '#pages/blog/api/package-prices.handlers'
 import { storyBlogPosts } from '#testing/story-support/blog-fixture'
 import { StoryMultisearchPage } from '#testing/story-support/StoryMultisearchPage'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -79,7 +81,8 @@ function createBlogStoryRouter(initialPath: string, posts: readonly BlogPost[]) 
 }
 
 function BlogStory({ path, empty = false }: { path: string; empty?: boolean }): React.JSX.Element {
-  const posts = empty ? [] : storyBlogPosts
+  const availablePosts = path === packagePath ? [packagePost] : storyBlogPosts
+  const posts = empty ? [] : availablePosts
   const [router] = useState(() => createBlogStoryRouter(path, posts))
 
   return (
@@ -110,4 +113,11 @@ export const 글: Story = {
 
 export const 비어있음: Story = {
   args: { path: '/blog', empty: true }
+}
+
+const packagePath = blogPostPath(packagePost.slug)
+
+export const 주또주: Story = {
+  args: { path: packagePath },
+  parameters: { msw: [todayGrade, packagePriceHandlers.success] }
 }

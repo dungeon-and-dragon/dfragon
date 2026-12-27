@@ -454,3 +454,22 @@ test('store가 실패하면 원인을 응답에 넣지 않고 500을 준다', as
   assert.equal(response.status, 500)
   assert.deepEqual(await response.json(), { error: { code: 'INTERNAL_SERVER_ERROR' } })
 })
+
+test('Discord 알림 job은 설정과 최근 결과를 조회하고 수동 요청에서 발송을 막는다', async (t) => {
+  const name = 'dnf-notifications'
+  const summary = { enabled: false, dryRun: true, pending: 1, preview: '점검' }
+  const runs = [storedRun({ id: 1, jobName: name, summary })]
+  const request = await startOpsApp(t, memoryOpsJobStore([storedJob({ name })], runs))
+  const response = await request('/api/jobs')
+  assert.equal(response.status, 200)
+  assert.partialDeepStrictEqual(await response.json(), {
+    jobs: [{ name, lastFinishedRun: { summary } }]
+  })
+
+  const accepted = await request(
+    '/api/jobs/dnf-notifications/runs',
+    json({ args: { dryRun: false } })
+  )
+  assert.equal(accepted.status, 202)
+  assert.deepEqual(runs[1].args, { dryRun: true })
+})

@@ -33,6 +33,7 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
   expect(html).toContain('"@type":"WebSite"')
   expect(html).toMatch(SEARCH_FORM)
   expect(html).not.toMatch(SELECTED_ALL_TAB)
+  expect(html).not.toContain('href="/blog/forest-band"')
 })
 
 it.each(['/notices', '/notices?category=unknown'])(
@@ -55,6 +56,9 @@ it.each(['/notices', '/notices?category=unknown'])(
       expect(html).toContain('<link rel="canonical" href="https://dfragon.com/notices"/>')
       expect(html).toMatch(SELECTED_ALL_TAB)
       expect(html).toContain('아직 등록된 소식이 없습니다.')
+      expect(html).not.toContain('href="/blog/forest-band"')
+      expect(html).not.toContain('[예시]')
+      expect(requested).not.toContain('/blog/packages/forest-band/prices')
       expect(html).not.toMatch(SEARCH_FORM)
       expect(html).not.toContain('href="/blog/professions-leveling"')
       expect(requested).not.toContain('/items/profession-prices')

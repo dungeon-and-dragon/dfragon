@@ -8,12 +8,25 @@ const MAX_QUEUED_REQUESTS = 32
 const MAX_WAIT_MS = 10_000
 
 export function createDevelopmentNeopleScheduler(): ScheduleNeopleRequest {
-  const queue = new PQueue({
-    concurrency: MAX_CONCURRENT_REQUESTS,
-    intervalCap: 1,
-    interval: REQUEST_INTERVAL_MS,
-    strict: true
-  })
+  const queue = new PQueue({ concurrency: MAX_CONCURRENT_REQUESTS })
+
+  function resumeAfterFetch() {
+    const nextStart = performance.now() + REQUEST_INTERVAL_MS
+
+    function resume() {
+      const remaining = nextStart - performance.now()
+
+      if (remaining > 0) {
+        setTimeout(resume, Math.ceil(remaining))
+
+        return
+      }
+
+      queue.start()
+    }
+
+    resume()
+  }
 
   return async (request, signal) => {
     signal?.throwIfAborted()
@@ -29,12 +42,24 @@ export function createDevelopmentNeopleScheduler(): ScheduleNeopleRequest {
     })
     try {
       return await queue.add(
-        () => {
-          // 대기 중에만 큐에서 취소한다. 요청을 보낸 뒤에는 본문 읽기가 끝날 때까지 동시 요청에 센다.
+        async () => {
           cancellation?.[Symbol.dispose]()
           expiry[Symbol.dispose]()
 
-          return request()
+          // 점검 일정 갱신이 끝나고 실제 전송을 시작한 시각부터 다음 요청까지의 간격을 잰다.
+          queue.pause()
+          let sent = false
+
+          try {
+            return await request(() => {
+              sent = true
+              resumeAfterFetch()
+            })
+          } finally {
+            if (!sent) {
+              queue.start()
+            }
+          }
         },
         { signal: waiting.signal }
       )

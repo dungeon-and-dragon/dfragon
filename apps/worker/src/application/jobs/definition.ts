@@ -1,7 +1,8 @@
-import type { JobNeopleApi, JobRunSummary } from '@dfragon/database'
+import type { JobNeopleApi, JobRunSummary, JobTrigger } from '@dfragon/database'
 import type { z } from 'zod'
 
 export type JobContext = {
+  trigger?: JobTrigger
   reportProgress: (done: number, total?: number) => void
 }
 
