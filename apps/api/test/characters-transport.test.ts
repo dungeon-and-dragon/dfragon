@@ -101,7 +101,7 @@ test('native fetch는 고정 endpoint와 검색어를 encode하고 API key를 �
         origin: loopback.origin
       })
     )
-    const result = await search({ characterName: '가 나+&/?', serverId: 'cain', limit: 200 })
+    const result = await search({ characterName: '가 나+&/?', serverId: 'cain', limit: 20 })
 
     assert.deepEqual(result, {
       rows: [
@@ -124,7 +124,7 @@ test('native fetch는 고정 endpoint와 검색어를 encode하고 API key를 �
     const url = new URL(validatedRequest.url as string, loopback.origin)
     assert.equal(url.pathname, '/df/servers/cain/characters')
     assert.equal(url.searchParams.get('characterName'), '가 나+&/?')
-    assert.equal(url.searchParams.get('limit'), '200')
+    assert.equal(url.searchParams.get('limit'), '20')
     assert.equal(url.searchParams.get('wordType'), 'full')
     assert.equal(url.searchParams.size, 3)
     assert.equal(validatedRequest.method, 'GET')
