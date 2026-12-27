@@ -37,6 +37,7 @@ import {
 } from '#application/jobs/index.js'
 
 export type WorkerJobDependencies = {
+  waitUntilAvailable: () => Promise<void>
   fetchItemDetails: FetchItemDetails
   fetchLowestListing: FetchLowestListing
   fetchLowestLevelListing: FetchLowestLevelListing
@@ -45,7 +46,13 @@ export type WorkerJobDependencies = {
 
 export function createWorkerJobs(
   client: DatabaseClient,
-  { fetchItemDetails, fetchLowestListing, fetchLowestLevelListing, findItem }: WorkerJobDependencies
+  {
+    waitUntilAvailable,
+    fetchItemDetails,
+    fetchLowestListing,
+    fetchLowestLevelListing,
+    findItem
+  }: WorkerJobDependencies
 ): JobDefinition[] {
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
@@ -65,7 +72,7 @@ export function createWorkerJobs(
     new DatabaseMaintenanceRepository(client)
   )
 
-  return [
+  const jobs: JobDefinition[] = [
     createJobRunCleanupJob(cleanupService),
     createMaintenanceJob(maintenanceService),
     createSkillAdoptionJob(statsService),
@@ -75,4 +82,19 @@ export function createWorkerJobs(
     createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
     createLabCandidateWearCountJob(new DatabaseLabCandidateWearCountRepository(client))
   ]
+
+  return jobs.map((job) => {
+    if (job.neopleApi === null) {
+      return job
+    }
+
+    return {
+      ...job,
+      async run(args, context) {
+        await waitUntilAvailable()
+
+        return job.run(args, context)
+      }
+    }
+  })
 }

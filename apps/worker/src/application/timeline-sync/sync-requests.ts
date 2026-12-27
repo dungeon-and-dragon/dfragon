@@ -48,22 +48,29 @@ export type TimelineSyncRequestRepositories = {
   seasonBackfill: SeasonBackfillRepository
 }
 
-// 정기 동기화는 Neople 실패를 상태에 저장하므로 요청 행을 되돌릴지는 fetch에서 받은 실패로 판단한다.
-function watchKeyUnavailable(fetchTimeline: FetchCharacterTimeline) {
-  let keyUnavailable = false
+// 정기 동기화는 조회 실패를 상태에 저장하므로, 예외가 변환되거나 처리되기 전에 재시도 여부를 기억한다.
+function watchUnavailable(
+  fetchTimeline: FetchCharacterTimeline,
+  createItemDictionary: TimelineSyncRequestPorts['createItemDictionary']
+) {
+  let unavailable = false
   const fetch: FetchCharacterTimeline = async (identity, range) => {
     try {
       return await fetchTimeline(identity, range)
     } catch (error) {
       if (error instanceof TimelineFailure && error.keyUnavailable) {
-        keyUnavailable = true
+        unavailable = true
       }
 
       throw error
     }
   }
 
-  return { fetch, wasKeyUnavailable: () => keyUnavailable }
+  const dictionary = createItemDictionary(() => {
+    unavailable = true
+  })
+
+  return { fetch, dictionary, wasUnavailable: () => unavailable }
 }
 
 export class TimelineSyncRequestService {
@@ -103,6 +110,7 @@ export class TimelineSyncRequestService {
         continue
       }
 
+      await this.ports.waitUntilAvailable()
       const claimed = await this.repositories.requests.claim(kind, free)
 
       for (const request of claimed) {
@@ -146,17 +154,17 @@ export class TimelineSyncRequestService {
     const { fetchTimeline, fetchEnhancementTimeline, report } = this.ports
     const fetchRequestTimeline =
       request.kind === 'enhancement-backfill' ? fetchEnhancementTimeline : fetchTimeline
-    const watched = watchKeyUnavailable(fetchRequestTimeline)
+    const watched = watchUnavailable(fetchRequestTimeline, this.ports.createItemDictionary)
 
     try {
-      await this.runRequest(request, watched.fetch)
+      await this.runRequest(request, watched.fetch, watched.dictionary)
     } catch {
-      if (!watched.wasKeyUnavailable()) {
+      if (!watched.wasUnavailable()) {
         report(FAILURE_CODES[request.kind])
       }
     }
 
-    if (watched.wasKeyUnavailable()) {
+    if (watched.wasUnavailable()) {
       return 'unavailable'
     }
 
@@ -165,17 +173,14 @@ export class TimelineSyncRequestService {
 
   private async runRequest(
     { kind, serverId, characterId, seasonId }: TimelineSyncRequest,
-    fetchTimeline: FetchCharacterTimeline
+    fetchTimeline: FetchCharacterTimeline,
+    itemDictionary: ReturnType<TimelineSyncRequestPorts['createItemDictionary']>
   ): Promise<void> {
     const character = { serverId, characterId }
 
     switch (kind) {
       case 'sync': {
-        const sync = new TimelineSyncService(
-          this.repositories.sync,
-          fetchTimeline,
-          this.ports.itemDictionary
-        )
+        const sync = new TimelineSyncService(this.repositories.sync, fetchTimeline, itemDictionary)
 
         return sync.sync(character, () => this.ports.report('TIMELINE_ITEM_DICTIONARY_FAILED'))
       }
@@ -203,7 +208,7 @@ export class TimelineSyncRequestService {
         const backfill = new SeasonBackfillService(
           this.repositories.seasonBackfill,
           fetchTimeline,
-          this.ports.itemDictionary
+          itemDictionary
         )
 
         return backfill.backfill({ character, seasonId, range })
