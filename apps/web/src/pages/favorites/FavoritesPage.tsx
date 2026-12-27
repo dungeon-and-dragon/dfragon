@@ -1,5 +1,5 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { HeartIcon, IconButton } from '@dfragon/ui'
+import { FavoriteStarButton } from '#shared/ui/FavoriteStarButton'
 import { CharacterTable, type CharacterTableAction } from '#widgets/character-table'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
 import type { CharacterKey } from '#entities/character'
@@ -34,12 +34,5 @@ function UnfavoriteButton({ character }: { character: CharacterKey }): React.JSX
     removeFavoriteCharacter(character)
   }
 
-  return (
-    <IconButton
-      size="sm"
-      aria-label="즐겨찾기 해제"
-      icon={<HeartIcon filled className="text-fg" />}
-      onClick={handleClick}
-    />
-  )
+  return <FavoriteStarButton favorite label="즐겨찾기 해제" onClick={handleClick} />
 }
