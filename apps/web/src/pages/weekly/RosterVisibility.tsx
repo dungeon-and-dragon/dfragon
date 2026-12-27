@@ -19,7 +19,10 @@ export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
   const changed = draft.count > 0
 
   return (
-    <div className="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:justify-end">
+    <div
+      className="roster-visibility-actions flex shrink-0 items-center gap-2"
+      data-dirty={changed || undefined}
+    >
       {changed && (
         <>
           <span className="num text-sm font-semibold">{draft.count}명 변경됨</span>

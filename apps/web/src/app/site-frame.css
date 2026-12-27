@@ -369,6 +369,57 @@ body:has(.site-drawer[open]) {
 }
 
 @media (width < 768px) {
+  html:has(.roster-visibility-actions[data-dirty]) {
+    --roster-visibility-actions-padding-bottom: calc(
+      var(--spacing-3) +
+      env(safe-area-inset-bottom)
+    );
+    --roster-visibility-actions-height: calc(
+      1px +
+      var(--spacing-2) +
+      var(--height-control-sm) +
+      var(--spacing-1) +
+      var(--height-control-lg) +
+      var(--roster-visibility-actions-padding-bottom)
+    );
+    scroll-padding-bottom: var(--roster-visibility-actions-height);
+  }
+
+  .site-frame:has(.roster-visibility-actions[data-dirty]) {
+    padding-block-end: var(--roster-visibility-actions-height);
+  }
+
+  .roster-visibility-actions:not([data-dirty]) {
+    display: none;
+  }
+
+  .roster-visibility-actions[data-dirty] {
+    position: fixed;
+    z-index: var(--z-index-sticky);
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: var(--spacing-1);
+    padding-top: var(--spacing-2);
+    padding-right: max(var(--spacing-4), env(safe-area-inset-right));
+    padding-bottom: var(--roster-visibility-actions-padding-bottom);
+    padding-left: max(var(--spacing-4), env(safe-area-inset-left));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    box-shadow: var(--shadow-popover);
+
+    > .btn-primary {
+      grid-column: 1 / -1;
+      height: var(--height-control-lg);
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+
+      &::before {
+        content: none;
+      }
+    }
+  }
+
   .site-workspace {
     --site-sidebar-width: 0px;
     --site-sticky-top: var(--height-topbar);
