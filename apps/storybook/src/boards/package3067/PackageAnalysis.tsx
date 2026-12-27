@@ -10,7 +10,7 @@ import {
   TextFieldLabel,
   useDataTable
 } from '@dfragon/ui'
-import { type ChangeEvent, type ReactNode, useState } from 'react'
+import { type ChangeEvent, type ReactNode, useRef, useState } from 'react'
 import {
   calculate,
   type Calculator,
@@ -130,6 +130,7 @@ const rewardItems = [
 ] as const
 
 function Amount({
+  editing,
   label,
   value,
   onChange,
@@ -139,6 +140,7 @@ function Amount({
   percent = false,
   edited = false
 }: {
+  editing: Controls['editing']
   label: string
   value: number
   onChange: (amount: number) => void
@@ -166,6 +168,10 @@ function Amount({
   }
 
   function finish() {
+    if (invalid || draft === '') {
+      editing.cancel()
+    }
+
     setDraft(null)
   }
 
@@ -182,6 +188,7 @@ function Amount({
           step={percent ? 0.01 : 1}
           value={draft ?? value}
           onChange={change}
+          onFocus={editing.start}
           onBlur={finish}
         />
       </TextField>
@@ -192,6 +199,15 @@ function Amount({
 function useCalculator(state: MarketState) {
   const [input, setInput] = useState(defaults)
   const { active, routes } = calculate(input, state === 'partial')
+  const beforeEdit = useRef(input)
+
+  function start() {
+    beforeEdit.current = input
+  }
+
+  function cancel() {
+    setInput(beforeEdit.current)
+  }
 
   function update(patch: Partial<Calculator>) {
     setInput((previous) => ({ ...previous, ...patch }))
@@ -220,7 +236,18 @@ function useCalculator(state: MarketState) {
     update({ benefits })
   }
 
-  return { input, active, routes, update, reset, applyPrices, changeRoute, editPrice, editBenefits }
+  return {
+    input,
+    active,
+    routes,
+    update,
+    reset,
+    applyPrices,
+    changeRoute,
+    editPrice,
+    editBenefits,
+    editing: { start, cancel }
+  }
 }
 
 type Controls = ReturnType<typeof useCalculator>
@@ -238,7 +265,7 @@ function Totals({ values }: { values: [string, string][] }) {
   )
 }
 
-function PurchaseSummary({ input, active, update, reset, changeRoute }: Controls) {
+function PurchaseSummary({ editing, input, active, update, reset, changeRoute }: Controls) {
   function discount(value: number) {
     update({ discount: value })
   }
@@ -272,6 +299,7 @@ function PurchaseSummary({ input, active, update, reset, changeRoute }: Controls
       </div>
       <div className="package-settings">
         <Amount
+          editing={editing}
           label="캐시 충전 할인율 (%)"
           caption
           value={input.discount}
@@ -280,6 +308,7 @@ function PurchaseSummary({ input, active, update, reset, changeRoute }: Controls
           onChange={discount}
         />
         <Amount
+          editing={editing}
           label="100만 골드당 기준 원화 (원)"
           caption
           value={input.rate}
@@ -288,6 +317,7 @@ function PurchaseSummary({ input, active, update, reset, changeRoute }: Controls
           onChange={rate}
         />
         <Amount
+          editing={editing}
           label="경매장 수수료율 (%)"
           caption
           value={input.fee}
@@ -309,7 +339,7 @@ function PurchaseSummary({ input, active, update, reset, changeRoute }: Controls
   )
 }
 
-function Market({ input, applyPrices, editPrice }: Controls) {
+function Market({ editing, input, applyPrices, editPrice }: Controls) {
   function applyLowestPrices() {
     applyPrices(lowest)
   }
@@ -330,6 +360,7 @@ function Market({ input, applyPrices, editPrice }: Controls) {
       goldText(lowest[id]),
       goldText(sold[id]),
       <Amount
+        editing={editing}
         key="price"
         label={label + ' 판매 희망가 (골드)'}
         value={input.prices[id]}
@@ -361,13 +392,13 @@ function Market({ input, applyPrices, editPrice }: Controls) {
 }
 
 function Routes({ routes }: Controls) {
-  const rows = routes.map<AnalysisRow>(({ label, value, netGold, rate, marketCost }) => [
+  const rows = routes.map<AnalysisRow>(({ label, value, netGold, rate, cost }) => [
     <PackageItem key={value} item={routeItems[value]} label={label} />,
     netGold.toLocaleString('ko-KR'),
     rate !== null
       ? (rate / 100).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '%'
       : MISSING_VALUE,
-    won(marketCost)
+    won(cost)
   ])
 
   return (
@@ -379,7 +410,7 @@ function Routes({ routes }: Controls) {
   )
 }
 
-function Rounds({ input, active, editBenefits }: Controls) {
+function Rounds({ editing, input, active, editBenefits }: Controls) {
   const edits = input.benefits[input.route] ?? {}
   const count = Object.keys(edits).length
 
@@ -399,6 +430,7 @@ function Rounds({ input, active, editBenefits }: Controls) {
         <PackageItem key={label} item={purchaseItems[purchase - 1]} label={label} />,
         won(payment),
         <Amount
+          editing={editing}
           key="benefit"
           label={label + ' 이득 (원)'}
           value={benefit}
@@ -432,7 +464,7 @@ function Rounds({ input, active, editBenefits }: Controls) {
   )
 }
 
-function Rewards({ input, active, update }: Controls) {
+function Rewards({ editing, input, active, update }: Controls) {
   const rows = rewardItems.map<AnalysisRow>(({ id, item, label }) => {
     const reward = input.rewards[id]
 
@@ -448,7 +480,13 @@ function Rewards({ input, active, update }: Controls) {
 
     return [
       <PackageItem key={id} item={item} label={label} />,
-      <Amount key="gold" label={label + ' 대체 가치 (골드)'} value={reward.gold} onChange={edit} />,
+      <Amount
+        editing={editing}
+        key="gold"
+        label={label + ' 대체 가치 (골드)'}
+        value={reward.gold}
+        onChange={edit}
+      />,
       <label key="owned" className="package-owned">
         <Switch aria-label={label + ' 이미 보유'} checked={reward.owned} onCheckedChange={toggle} />
         {reward.owned ? '이미 보유' : '필요'}
@@ -482,18 +520,18 @@ function LatestPrices({ state, routes, applyPrices }: Controls & { state: Market
     applyPrices(latest)
   }
 
-  const rows = routes.map<AnalysisRow>(({ label, value, marketCost, current }) => {
+  const rows = routes.map<AnalysisRow>(({ label, value, cost, current }) => {
     const route = <PackageItem key={value} item={routeItems[value]} label={label} />
 
     if (current === null) {
-      return [route, won(marketCost), '조회 실패', MISSING_VALUE]
+      return [route, won(cost), '조회 실패', MISSING_VALUE]
     }
 
     return [
       route,
-      won(marketCost),
+      won(cost),
       won(current),
-      <CostChange key="delta" before={marketCost} after={current} />
+      <CostChange key="delta" before={cost} after={current} />
     ]
   })
 

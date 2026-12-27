@@ -179,6 +179,18 @@ function roundCosts(rounds: readonly PurchaseAnalysis[], edits: Record<number, n
   })
 }
 
+function latestCost(purchases: readonly PurchaseAnalysis[], edits: Record<number, number>) {
+  const last = purchases[purchases.length - 1]
+
+  if (last.listing.discounted.burdenWon === null) {
+    return null
+  }
+
+  const rounds = roundCosts(purchases, edits)
+
+  return rounds[rounds.length - 1].cumulative
+}
+
 function marketSnapshot(
   amounts: Prices,
   rewards: Calculator['rewards'],
@@ -219,14 +231,15 @@ export function calculate(input: Calculator, partial: boolean) {
   const routes = routeOptions.map(({ value, label }, index) => {
     const purchases = result.scenarios[index].rounds
     const last = purchases[purchases.length - 1]
-    const rounds = roundCosts(purchases, input.benefits[value] ?? {})
+    const edits = input.benefits[value] ?? {}
+    const rounds = roundCosts(purchases, edits)
     const cost = rounds[rounds.length - 1].cumulative
     const netGold = requiredAmount(last.listing.netGold)
-    const current = live.scenarios[index].rounds[purchases.length - 1].listing.discounted.burdenWon
-    const marketCost = requiredAmount(last.listing.discounted.burdenWon)
+    const current = latestCost(live.scenarios[index].rounds, edits)
+    const baseCost = requiredAmount(last.listing.discounted.burdenWon)
     const payment = last.listing.discounted.paymentWon
     const replacement = requiredAmount(last.replacementNeededGold)
-    const equivalentWon = requiredAmount(last.listing.discounted.savingsNeededWon) + marketCost
+    const equivalentWon = requiredAmount(last.listing.discounted.savingsNeededWon) + baseCost
     const savings = equivalentWon - cost
 
     return {
@@ -236,7 +249,6 @@ export function calculate(input: Calculator, partial: boolean) {
       cost,
       netGold,
       current,
-      marketCost,
       payment,
       replacement,
       savings,
