@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
-import { type NeopleCharacterBasic, createNeopleClientForTest } from '@dfragon/neople'
+import {
+  type NeopleCharacterBasic,
+  type ScheduleNeopleRequest,
+  createNeopleClientForTest
+} from '@dfragon/neople'
 import { pacePrioritizedNeopleRequests } from '../src/infrastructure/neople/request-priority.js'
+import { createWorkerNeople } from '../src/runtime/worker-neople.js'
 
 const identity = { serverId: 'cain', characterId: 'synthetic-character' }
 const apiKey = 'synthetic-neople-key'
@@ -33,14 +38,17 @@ const basic: NeopleCharacterBasic = {
 
 test('속도 제한에서 기다리는 수집과 배치 job의 호출보다 나중에 온 동기화 호출이 먼저 나간다', async () => {
   const sent: string[] = []
-  const client = createNeopleClientForTest(apiKey, {
-    fetch: async (request) => {
-      assert.equal(request.headers.get('apikey'), apiKey)
-      sent.push(new URL(request.url).pathname.split('/').slice(5).join('/'))
+  const client = (schedule: ScheduleNeopleRequest) =>
+    createNeopleClientForTest(apiKey, {
+      schedule,
+      fetch: async (request) => {
+        assert.equal(request.headers.get('apikey'), apiKey)
+        sent.push(new URL(request.url).pathname.split('/').slice(5).join('/'))
 
-      return Response.json(request.url.includes('/timeline') ? { timeline: { rows: [] } } : basic)
-    }
-  })
+        return Response.json(request.url.includes('/timeline') ? { timeline: { rows: [] } } : basic)
+      }
+    })
+
   const { neople, priorityNeople } = pacePrioritizedNeopleRequests(client, {
     concurrency: 1,
     requestsPerSecond: 100
@@ -62,17 +70,21 @@ test('동기화 요청과 일반 요청은 전체 동시 요청 상한을 공유
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
   const held = deferred<void>()
   const sent: string[] = []
-  const client = createNeopleClientForTest(apiKey, {
-    fetch: async (request) => {
-      const characterId = new URL(request.url).pathname.split('/').at(-1)!
-      sent.push(characterId)
-      if (characterId !== 'queued') {
-        await held.promise
-      }
+  const client = (schedule: ScheduleNeopleRequest) =>
+    createNeopleClientForTest(apiKey, {
+      schedule,
+      fetch: async (request) => {
+        const characterId = new URL(request.url).pathname.split('/').at(-1)!
+        sent.push(characterId)
 
-      return Response.json(basic)
-    }
-  })
+        if (characterId !== 'queued') {
+          await held.promise
+        }
+
+        return Response.json(basic)
+      }
+    })
+
   const { neople, priorityNeople } = pacePrioritizedNeopleRequests(client, {
     concurrency: 2,
     requestsPerSecond: 100
@@ -80,6 +92,7 @@ test('동기화 요청과 일반 요청은 전체 동시 요청 상한을 공유
   const first = neople.characterBasic({ ...identity, characterId: 'first' })
   const second = priorityNeople.characterBasic({ ...identity, characterId: 'second' })
   const queued = neople.characterBasic({ ...identity, characterId: 'queued' })
+  await setImmediate()
   t.mock.timers.tick(10)
   await setImmediate()
   t.mock.timers.tick(10)
@@ -94,13 +107,16 @@ test('동기화 요청과 일반 요청은 전체 동시 요청 상한을 공유
 test('동기화 요청과 일반 요청은 초당 요청 수 상한을 공유한다', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
   const sent: number[] = []
-  const client = createNeopleClientForTest(apiKey, {
-    fetch: async () => {
-      sent.push(Date.now())
+  const client = (schedule: ScheduleNeopleRequest) =>
+    createNeopleClientForTest(apiKey, {
+      schedule,
+      fetch: async () => {
+        sent.push(Date.now())
 
-      return Response.json(basic)
-    }
-  })
+        return Response.json(basic)
+      }
+    })
+
   const { neople, priorityNeople } = pacePrioritizedNeopleRequests(client, {
     concurrency: 2,
     requestsPerSecond: 1
@@ -120,17 +136,19 @@ test('동기화 요청과 일반 요청은 초당 요청 수 상한을 공유한
 
 function workerWithFirstResponse(firstResponse: Promise<Response>) {
   const sent: Request[] = []
-  const client = createNeopleClientForTest(apiKey, {
-    fetch: async (request) => {
-      sent.push(request)
+  const client = (schedule: ScheduleNeopleRequest) =>
+    createNeopleClientForTest(apiKey, {
+      schedule,
+      fetch: async (request) => {
+        sent.push(request)
 
-      if (sent.length === 1) {
-        return firstResponse
+        if (sent.length === 1) {
+          return firstResponse
+        }
+
+        return Response.json(basic)
       }
-
-      return Response.json(basic)
-    }
-  })
+    })
 
   const worker = pacePrioritizedNeopleRequests(client, { concurrency: 1, requestsPerSecond: 100 })
 
@@ -207,3 +225,123 @@ for (const { status, code } of [
     assert.equal(drainFailures(), `${status}/${code ?? 'none'}=1`)
   })
 }
+
+test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수집, 경매장, 사전은 종료 후 전송한다', async (t) => {
+  const start = Date.now() - 60_000
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  const firstBody = deferred<void>()
+  const started = deferred<void>()
+  const resume = deferred<void>()
+  const auctionPaused = deferred<void>()
+  const sent: string[] = []
+  const record = t.mock.fn()
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const path = new URL(request.url).pathname
+    sent.push(path)
+
+    if (sent.length === 1) {
+      started.resolve()
+      await firstBody.promise
+    }
+
+    return Response.json(path.includes('/characters/') ? basic : { rows: [] })
+  })
+
+  const { neople, priorityNeople } = await createWorkerNeople(
+    { apiKey, concurrency: 1, requestsPerSecond: 50 },
+    record,
+    {
+      read: async () => {
+        const startsAt = new Date(start + 1)
+        const endsAt = new Date(start + 5000)
+
+        return { windows: [{ startsAt, endsAt }] }
+      },
+      report: () => assert.fail()
+    },
+    () => {
+      auctionPaused.resolve()
+
+      return resume.promise
+    }
+  )
+
+  const first = neople.characterBasic(identity)
+  await started.promise
+  const queued = assert.rejects(priorityNeople.characterTimeline(identity, { next: 'page' }), {
+    kind: 'unavailable',
+    keyUnavailable: true
+  })
+  const auction = neople.auction({
+    itemName: '합성',
+    wordType: 'match',
+    limit: 1,
+    sort: 'unitPrice:asc'
+  })
+
+  await setImmediate()
+  t.mock.timers.tick(100)
+  firstBody.resolve()
+  await first
+  await queued
+  t.mock.timers.tick(100)
+  await auctionPaused.promise
+
+  const collection = neople.characterBasic(identity)
+  const items = neople.multiItems(['a'.repeat(32)])
+  await setImmediate()
+  assert.equal(sent.length, 1)
+  assert.equal(record.mock.callCount(), 1)
+
+  t.mock.timers.reset()
+  resume.resolve()
+  await Promise.all([collection, auction, items])
+  assert.deepEqual(sent.slice(1).sort(), [
+    '/df/auction',
+    '/df/multi/items',
+    '/df/servers/cain/characters/synthetic-character'
+  ])
+  assert.equal(record.mock.callCount(), 4)
+})
+
+test('점검 일정 갱신이 요청 간격보다 길어도 실제 전송 사이의 간격을 지킨다', async (t) => {
+  const start = Date.now()
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: start })
+  const refreshed = deferred<void>()
+  const sent: number[] = []
+  t.mock.method(globalThis, 'fetch', async () => {
+    sent.push(Date.now() - start)
+
+    return Response.json({ timeline: { rows: [] } })
+  })
+
+  const { priorityNeople } = await createWorkerNeople(
+    { apiKey, concurrency: 2, requestsPerSecond: 1 },
+    () => {},
+    {
+      async read() {
+        if (Date.now() > start) {
+          await refreshed.promise
+        }
+
+        return { windows: [] }
+      },
+      report: () => assert.fail()
+    }
+  )
+
+  t.mock.timers.tick(5001)
+  const first = priorityNeople.characterTimeline(identity, { next: 'a' })
+  const second = priorityNeople.characterTimeline(identity, { next: 'b' })
+  t.mock.timers.tick(1200)
+  await setImmediate()
+  assert.deepEqual(sent, [])
+  refreshed.resolve()
+  await first
+  t.mock.timers.tick(999)
+  await setImmediate()
+  assert.deepEqual(sent, [6201])
+  t.mock.timers.tick(1)
+  await second
+  assert.deepEqual(sent, [6201, 7201])
+})

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import type { TimelineSyncRequest, TimelineSyncRequestKind } from '@dfragon/database'
+import { createNeopleCharacterTimeline } from '@dfragon/server-core/infrastructure/neople/index.js'
+import { createTimelineItemDetails } from '../src/infrastructure/neople/index.js'
+import { createWorkerNeople } from '../src/runtime/worker-neople.js'
 import type { FetchCharacterTimeline } from '@dfragon/server-core/application/character-timeline/ports.js'
 import {
   TimelineFailure,
@@ -136,7 +139,12 @@ async function waitUntil(condition: () => boolean): Promise<void> {
 function startService(
   requests: ReturnType<typeof memoryRequests>,
   ports: Pick<TimelineSyncRequestPorts, 'fetchTimeline' | 'pause'> &
-    Partial<Pick<TimelineSyncRequestPorts, 'fetchEnhancementTimeline'>>,
+    Partial<
+      Pick<
+        TimelineSyncRequestPorts,
+        'fetchEnhancementTimeline' | 'waitUntilAvailable' | 'createItemDictionary'
+      >
+    >,
   syncedFrom: Date | null = null
 ) {
   const stores = freshCharacterStores(syncedFrom)
@@ -146,7 +154,9 @@ function startService(
     {
       fetchTimeline: ports.fetchTimeline,
       fetchEnhancementTimeline: ports.fetchEnhancementTimeline ?? ports.fetchTimeline,
-      itemDictionary: { lookup: async () => new Map() },
+      waitUntilAvailable: ports.waitUntilAvailable ?? (async () => {}),
+      createItemDictionary:
+        ports.createItemDictionary ?? (() => ({ lookup: async () => new Map() })),
       report: (code, details) => {
         reports.push([code, details])
       },
@@ -313,11 +323,12 @@ for (const kind of ['sync', 'enhancement-backfill', 'season-backfill'] as const)
 }
 
 test('정기 동기화가 key와 무관한 Neople 실패로 끝나면 실패를 동기화 상태에 남기고 행을 지운다', async (t) => {
-  const requests = memoryRequests([{ request: request('sync', 'maintenance') }])
+  const ordinary = request('sync', 'ordinary-failure')
+  const requests = memoryRequests([{ request: ordinary }])
   const { waiting, pause } = pauses(t, [60_000])
   const { reports, syncFailures } = startService(requests, {
     fetchTimeline: async () => {
-      throw new TimelineFailure('unavailable', { upstream: { status: 503, code: 'DNF980' } })
+      throw new TimelineFailure('unavailable', { upstream: { status: 503, code: undefined } })
     },
     pause
   })
@@ -371,3 +382,147 @@ test('시즌 받기는 정기 동기화가 처음 받은 시각 직전 분까지
 
   assert.deepEqual(fetched, [])
 })
+
+test('점검 중 재시작하면 요청을 집지 않고, DNF980으로 중단된 요청도 점검 뒤 다시 받는다', async (t) => {
+  const start = Date.parse('2026-12-24T04:30:00+09:00')
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: start })
+  const { waiting, pause } = pauses(t, [5000, 60_000])
+  const held = request('sync', 'held')
+  const requests = memoryRequests([{ request: held, started: true }])
+  const claim = t.mock.method(requests.repository, 'claim')
+  const release = t.mock.method(requests.repository, 'release')
+  const sent = t.mock.method(globalThis, 'fetch', async () => {
+    if (Date.now() === start + 5000) {
+      return Response.json({ error: { code: 'DNF980' } })
+    }
+
+    return Response.json({ timeline: { rows: [] } })
+  })
+
+  const report = t.mock.fn(async () => {})
+  const { priorityNeople, maintenance } = await createWorkerNeople(
+    { apiKey: 'synthetic-key', concurrency: 1, requestsPerSecond: 50 },
+    () => {},
+    {
+      read: async () => {
+        const startsAt = new Date(start)
+        const endsAt = new Date(start + 5000)
+
+        return { windows: [{ startsAt, endsAt }] }
+      },
+      report
+    },
+    pause
+  )
+
+  const fetchTimeline = createNeopleCharacterTimeline(priorityNeople)
+  startService(requests, {
+    fetchTimeline,
+    waitUntilAvailable: maintenance.waitUntilAvailable,
+    pause
+  })
+  await waitUntil(() => waiting.length === 3)
+  assert.deepEqual(requests.started(), [])
+  assert.equal(claim.mock.callCount(), 0)
+  assert.equal(sent.mock.callCount(), 0)
+
+  t.mock.timers.tick(5000)
+
+  for (const { resume } of waiting.splice(0)) {
+    resume()
+  }
+
+  await waitUntil(() => waiting.some(({ milliseconds }) => milliseconds === 60_000))
+  assert.equal(report.mock.callCount(), 1)
+  assert.equal(sent.mock.callCount(), 1)
+  assert.equal(release.mock.callCount(), 1)
+  assert.deepEqual(requests.keys(), ['sync/cain/held/0'])
+  assert.deepEqual(requests.started(), [])
+
+  t.mock.timers.tick(600_000)
+
+  for (const { resume } of waiting.splice(0)) {
+    resume()
+  }
+
+  await waitUntil(() => requests.keys().length === 0)
+  assert.equal(sent.mock.callCount(), 2)
+})
+
+for (const stage of ['타임라인', '아이템 사전']) {
+  test(`${stage} 조회 도중 점검 가드가 막으면 요청을 되돌리고 종료 뒤 처리한다`, async (t) => {
+    const start = Date.parse('2026-12-24T04:30:00+09:00')
+    t.mock.timers.enable({ apis: ['Date'], now: start - 1 })
+    const pending = request('sync', 'blocked')
+    const requests = memoryRequests([{ request: pending }])
+    const { waiting, pause } = pauses(t, [60_000])
+    const sent: string[] = []
+    t.mock.method(globalThis, 'fetch', async (input: Request) => {
+      const path = new URL(input.url).pathname
+      sent.push(path)
+
+      return Response.json(path.endsWith('/timeline') ? { timeline: { rows: [] } } : { rows: [] })
+    })
+
+    const { priorityNeople, maintenance } = await createWorkerNeople(
+      { apiKey: 'synthetic-key', concurrency: 1, requestsPerSecond: 50 },
+      () => {},
+      {
+        read: async () => {
+          const startsAt = new Date(start)
+          const endsAt = new Date(start + 5000)
+
+          return { windows: [{ startsAt, endsAt }] }
+        },
+        report: () => assert.fail()
+      },
+      pause
+    )
+
+    const fetch = createNeopleCharacterTimeline(priorityNeople)
+    const itemId = 'a'.repeat(32)
+    const { syncFailures } = startService(requests, {
+      pause,
+      waitUntilAvailable: maintenance.waitUntilAvailable,
+      fetchTimeline: async (identity, range) => {
+        if (Date.now() < start) {
+          t.mock.timers.tick(1)
+        }
+
+        if (stage === '타임라인') {
+          return fetch(identity, range)
+        }
+
+        return emptyInputs
+      },
+      createItemDictionary(onUnavailable) {
+        const details = createTimelineItemDetails(priorityNeople, onUnavailable)
+
+        return {
+          async lookup() {
+            if (stage === '아이템 사전') {
+              await details([itemId])
+            }
+
+            return new Map()
+          }
+        }
+      }
+    })
+
+    await waitUntil(() => waiting.length === 1)
+    assert.deepEqual(sent, [])
+    assert.deepEqual(requests.keys(), ['sync/cain/blocked/0'])
+    assert.deepEqual(requests.started(), [])
+
+    t.mock.timers.tick(60_000)
+    waiting[0].resume()
+    await waitUntil(() => requests.keys().length === 0)
+    const path =
+      stage === '타임라인' ? '/df/servers/cain/characters/blocked/timeline' : '/df/multi/items'
+    assert.deepEqual(sent, [path])
+    assert.deepEqual(syncFailures, [
+      stage === '타임라인' ? 'neople-unavailable' : 'item-dictionary'
+    ])
+  })
+}
