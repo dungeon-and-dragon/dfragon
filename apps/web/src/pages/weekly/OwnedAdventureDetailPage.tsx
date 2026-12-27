@@ -1,4 +1,4 @@
-import { Link, Outlet, getRouteApi } from '@tanstack/react-router'
+import { Link, Navigate, Outlet, getRouteApi } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   AccountRequestError,
@@ -43,7 +43,7 @@ function CheckedAdventure({
 
   const adventure = list.adventures.find((candidate) => candidate.adventureId === adventureId)
   if (adventure === undefined) {
-    return <AdventureAccessError adventureId={adventureId} reverify={false} />
+    return <AdventureAccessError />
   }
 
   return <OwnedAdventureDetail accountId={accountId} adventure={adventure} />
@@ -71,13 +71,12 @@ function OwnedAdventureDetail({
     }
   }
 
-  if (adventure.needsVerification || failure !== null) {
-    return (
-      <AdventureAccessError
-        adventureId={adventureId}
-        reverify={adventure.needsVerification || failure === 'ADVENTURE_REVERIFICATION_REQUIRED'}
-      />
-    )
+  if (adventure.needsVerification || failure === 'ADVENTURE_REVERIFICATION_REQUIRED') {
+    return <Navigate to="/account/adventure-verification" search={{ adventureId }} replace />
+  }
+
+  if (failure !== null) {
+    return <AdventureAccessError />
   }
 
   return (
@@ -91,38 +90,14 @@ function OwnedAdventureDetail({
   )
 }
 
-function AdventureAccessError({
-  adventureId,
-  reverify
-}: {
-  adventureId: string
-  reverify: boolean
-}): React.JSX.Element {
+function AdventureAccessError(): React.JSX.Element {
   return (
     <section className="site-panel flex flex-col items-center">
-      <StateMessage kind="error">
-        {reverify
-          ? '이 모험단을 다시 인증해 주세요.'
-          : '관리 권한이 있는 모험단을 찾지 못했습니다.'}
-      </StateMessage>
+      <StateMessage kind="error">관리 권한이 있는 모험단을 찾지 못했습니다.</StateMessage>
       <div className="mb-4">
-        {reverify ? (
-          <Link
-            className="btn btn-primary btn-sm"
-            to="/account/adventure-verification"
-            search={{ adventureId }}
-          >
-            재인증
-          </Link>
-        ) : (
-          <Link
-            className="btn btn-secondary btn-sm"
-            to="/adventures"
-            search={{ adventureId: 'all' }}
-          >
-            내 모험단
-          </Link>
-        )}
+        <Link className="btn btn-secondary btn-sm" to="/adventures" search={{ adventureId: 'all' }}>
+          내 모험단
+        </Link>
       </div>
     </section>
   )

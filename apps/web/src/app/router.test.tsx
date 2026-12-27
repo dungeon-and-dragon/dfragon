@@ -1121,15 +1121,10 @@ it('소유자 활동 탭이 재인증 오류를 받으면 기존 집계와 소�
   await clickText('nav[aria-label="시즌"] button', '중천')
   await waitForDefaultAdventureSearch()
   await clickText(labAdventureTabs, '내 모험단')
-  await vi.waitFor(() =>
-    expect(
-      container.querySelector('main a[href^="/account/adventure-verification"]')?.textContent
-    ).toBe('재인증')
-  )
+  await waitForPath('/account/adventure-verification')
   expect(container.querySelector('main [aria-label="시즌 합계"]')).toBeNull()
   expect(container.querySelector('main [aria-label="활동 기록 탭"]')).toBeNull()
   expect(requestedPaths('/account/adventures/31/activity/seasons/10/days')).toEqual([])
-  await clickText('main a[href^="/account/adventure-verification"]', '재인증')
   await vi.waitFor(() =>
     expect(container.querySelector('main form strong')?.textContent).toBe('모험단1')
   )
@@ -1279,7 +1274,7 @@ it('마부 현황에서 같은 모험단을 공개 검색하면 소유자의 새
   expect(container.querySelector('main')?.textContent).not.toContain('새로고침 실패')
 })
 
-it('미연동 계정의 기본 검색에서 결과와 인증 안내를 오가고 재조회해도 선택한 탭을 유지한다', async () => {
+it('미연동 계정은 인증 화면에서 뒤로 가면 검색 이름과 시즌을 복원한다', async () => {
   server.use(adventureHandlers.member, adventureHandlers.unlinked, ...publicActivityRecordHandlers)
   localStorage.setItem('dfragon:lab:public-adventure-name', '모험단1')
   await openAccountPath('/lab/activity?season=10')
@@ -1297,51 +1292,14 @@ it('미연동 계정의 기본 검색에서 결과와 인증 안내를 오가고
   await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('모험단2'))
 
   await clickText(labAdventureTabs, '내 모험단')
-  const reads = requestedPaths('/account/adventures').length
-  await returnToTab(true)
-  await vi.waitFor(() =>
-    expect(requestedPaths('/account/adventures').length).toBeGreaterThan(reads)
-  )
-  expect(container.querySelector('main')?.textContent).toContain('모험단 인증이 필요합니다.')
-  await clickText(labAdventureTabs, '검색')
-  await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe('모험단2'))
-
-  await clickText(labAdventureTabs, '내 모험단')
-  const link = 'main a[href="/account/adventure-verification"]'
-  await clickText(link, '모험단 인증')
-  await waitForPath('/account/adventure-verification')
-  await act(async () => window.history.back())
-  await vi.waitFor(() => expect(container.querySelector(link)?.textContent).toBe('모험단 인증'))
-  await clickText(labAdventureTabs, '검색')
-  await vi.waitFor(() => expect(mainSearchBox()?.querySelector('input')?.value).toBe('모험단2'))
-
-  await clickText(labAdventureTabs, '내 모험단')
-  server.use(
-    http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: SECOND_ACCOUNT }))
-  )
-  await returnToTab(true)
-  await waitForDefaultAdventureSearch()
-  await clickText(labAdventureTabs, '내 모험단')
-  await clickText(labAdventureTabs, '검색')
-  await waitForDefaultAdventureSearch()
-})
-
-it('인증 화면에서 뒤로 가면 직접 선택한 내 모험단을 복원하고 한 번 더 뒤로 가면 검색을 연다', async () => {
-  server.use(adventureHandlers.member, adventureHandlers.unlinked)
-  await openAccountPath('/lab/activity')
-  await waitForDefaultAdventureSearch()
-  await clickText(labAdventureTabs, '내 모험단')
-  const link = 'main a[href="/account/adventure-verification"]'
-  await clickText(link, '모험단 인증')
   await waitForPath('/account/adventure-verification')
 
   await act(async () => window.history.back())
-  await vi.waitFor(() => expect(container.querySelector(link)?.textContent).toBe('모험단 인증'))
-  expect(window.location.search).toBe('')
-  await act(async () => window.history.back())
-  await waitForDefaultAdventureSearch()
+  await waitForPath('/lab/activity')
+  await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('모험단2'))
+  expect(new URLSearchParams(window.location.search).toString()).toBe(search.toString())
   await act(async () => window.history.forward())
-  await vi.waitFor(() => expect(container.querySelector(link)?.textContent).toBe('모험단 인증'))
+  await waitForPath('/account/adventure-verification')
 })
 
 it('로그인한 검색 탭에서 첫 결과를 보고 뒤로 가면 검색 전의 빈 입력창으로 돌아간다', async () => {
@@ -1660,7 +1618,7 @@ it.each(labAdventures)(
 )
 
 it.each(searchableLabAdventures)(
-  '%s는 미연동 계정에 모험단 인증과 공개 검색을 제공한다',
+  '%s는 미연동 계정에서 내 모험단을 선택하면 바로 인증 화면을 연다',
   async (path) => {
     server.use(adventureHandlers.member, adventureHandlers.unlinked)
     window.history.replaceState(null, '', path)
@@ -1668,28 +1626,18 @@ it.each(searchableLabAdventures)(
     await waitForDefaultAdventureSearch()
     await clickText(labAdventureTabs, '내 모험단')
 
+    await waitForPath('/account/adventure-verification')
     await vi.waitFor(() =>
-      expect(container.querySelector('main')?.textContent).toContain('모험단 인증이 필요합니다.')
+      expect(container.querySelector('main h1')?.textContent).toBe('모험단 연동')
     )
-    const verificationLink = 'main a[href="/account/adventure-verification"]'
-    const link = container.querySelector(verificationLink)!
-    expect(link.textContent).toBe('모험단 인증')
-    expect(link.closest('[role="tabpanel"] > .site-panel-fill')).not.toBeNull()
-    expect(container.querySelector('main input, main table')).toBeNull()
+    expect(window.location.search).toBe('')
     expect(requestedPaths('/lab/auction-orbs')).toEqual([])
     expect(adventureRequests()).toEqual([])
-    await clickText(labAdventureTabs, '검색')
-    await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
-    const panel = mainSearchBox().closest('[role="tabpanel"] > .site-panel-fill')
-    expect(panel?.classList.contains('site-empty-search')).toBe(true)
-    await clickText(labAdventureTabs, '내 모험단')
-    await clickText(verificationLink, '모험단 인증')
-    await waitForPath('/account/adventure-verification')
   }
 )
 
 it.each(searchableLabAdventures)(
-  '%s는 재인증 대상만 있으면 캐릭터 조회 없이 재인증과 공개 검색을 제공한다',
+  '%s는 재인증 대상만 있을 때 내 모험단을 선택하면 바로 재인증 화면을 연다',
   async (path) => {
     const characters = vi.fn(failure)
     server.use(
@@ -1702,19 +1650,9 @@ it.each(searchableLabAdventures)(
     await waitForDefaultAdventureSearch()
     await clickText(labAdventureTabs, '내 모험단')
 
-    const verificationLink = 'main a[href^="/account/adventure-verification"]'
-    await vi.waitFor(() =>
-      expect(container.querySelector(verificationLink)?.textContent).toBe('재인증')
-    )
-    expect(
-      container.querySelector(verificationLink)!.closest('[role="tabpanel"] > .site-panel-fill')
-    ).not.toBeNull()
+    await waitForPath('/account/adventure-verification')
     expect(characters).not.toHaveBeenCalled()
     expect(requestedPaths('/lab/auction-orbs')).toEqual([])
-    await clickText(labAdventureTabs, '검색')
-    await vi.waitFor(() => expect(mainSearchBox()).not.toBeNull())
-    await clickText(labAdventureTabs, '내 모험단')
-    await clickText(verificationLink, '재인증')
     await vi.waitFor(() =>
       expect(container.querySelector('main form strong')?.textContent).toBe('모험단3')
     )
