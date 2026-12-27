@@ -181,11 +181,8 @@ function createTimelineSync(repository: TimelineSyncRequestRepository, reportCod
     now: () => new Date()
   })
 
-  const requestInBackground = (
-    characters: readonly TimelineCharacter[],
-    enhancementBackfill: boolean
-  ) => {
-    requests.request(characters, { enhancementBackfill }).catch(() => {
+  const requestInBackground = (characters: readonly TimelineCharacter[]) => {
+    requests.request(characters).catch(() => {
       reportCode('TIMELINE_SYNC_REQUEST_FAILED')
     })
   }
@@ -264,7 +261,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const subscribers: CharacterFetchedSubscriber[] = []
   if (timelineSync !== undefined) {
     subscribers.push(({ serverId, characterId }) => {
-      timelineSync.requestInBackground([{ serverId, characterId }], true)
+      timelineSync.requestInBackground([{ serverId, characterId }])
     })
   }
 
