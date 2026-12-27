@@ -1,5 +1,30 @@
-import { DataTable, StatusChip, TableScroll, useDataTable } from '@dfragon/ui'
-import type { ReactNode } from 'react'
+import {
+  Button,
+  ChipGroup,
+  DataTable,
+  StatusChip,
+  Switch,
+  TableScroll,
+  TextField,
+  TextFieldInput,
+  TextFieldLabel,
+  useDataTable
+} from '@dfragon/ui'
+import { type ChangeEvent, type ReactNode, useState } from 'react'
+import {
+  calculate,
+  type Calculator,
+  defaults,
+  latest,
+  lowest,
+  type PriceId,
+  priceIds,
+  type Prices,
+  routeForPrice,
+  type Route,
+  routeOptions,
+  sold
+} from './calculator'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
@@ -39,7 +64,9 @@ function AnalysisTable({
           {row[0]}
         </th>
       ) : (
-        <td className="table-num">{row[index]}</td>
+        <td className="table-num" data-label={label}>
+          {row[index]}
+        </td>
       )
   }))
 
@@ -58,75 +85,6 @@ function AnalysisTable({
   )
 }
 
-const summary = [
-  ['정가', '392,000원'],
-  ['실결제액', '352,800원'],
-  ['순회수 골드', '3억 2,490만'],
-  ['실질 부담액', '27,900원']
-]
-
-function PurchaseSummary() {
-  return (
-    <>
-      <dl className="package-summary">
-        {summary.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs text-fg-muted">{label}</dt>
-            <dd className="m-0 font-bold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
-        <span>코인 교환 카드 90장</span>
-        <span>충전 할인 10%</span>
-        <span>수수료 5%</span>
-        <span>100만 골드당 1,000원</span>
-      </div>
-    </>
-  )
-}
-
-const prices = [
-  { item: bundle, label: '패키지', lowest: 30_500_000, sold: 30_000_000 },
-  { item: boxes.avatar, label: '아바타 상자', lowest: 12_500_000, sold: 12_000_000 },
-  { item: boxes.title, label: '칭호 상자', lowest: 8_200_000, sold: 8_000_000 },
-  { item: boxes.creature, label: '크리쳐 상자', lowest: 6_300_000, sold: 6_000_000 },
-  { item: boxes.aura, label: '오라 상자', lowest: 4_100_000, sold: 4_000_000 },
-  { item: boxes.sera, label: '세라 상자', lowest: 2_100_000, sold: 2_000_000 },
-  { item: card, label: '실반 멜로디 카드', lowest: 3_850_000, sold: 3_800_000 }
-]
-
-const routes = [
-  { name: '통판매', item: bundle, gold: 285_000_000, rate: '80.8%', cost: 67_800, current: 67_800 },
-  {
-    name: '상자 분리 판매',
-    item: boxes.avatar,
-    gold: 304_000_000,
-    rate: '86.2%',
-    cost: 48_800,
-    current: 52_600
-  },
-  {
-    name: '코인 교환',
-    item: coin,
-    gold: 324_900_000,
-    rate: '92.1%',
-    cost: 27_900,
-    current: 23_625
-  },
-  {
-    name: '카드 10장 보유',
-    item: card,
-    gold: 288_800_000,
-    rate: '81.9%',
-    cost: 64_000,
-    current: 60_200
-  }
-]
-
-const DISCOUNTED_UNIT_PRICE = 35_280
-const cumulativeCosts = [6400, 12800, 15590, 18380, 21170, 23960, 26750, 25930, 28720, 27900]
-
 function won(amount: number) {
   return amount.toLocaleString('ko-KR') + '원'
 }
@@ -140,96 +98,6 @@ function CostChange({ before, after }: { before: number; after: number }) {
 
   return <span className={after < before ? 'text-fg-success' : 'text-fg-danger'}>{text}원</span>
 }
-
-export const analysisSections = [
-  { id: 'summary', title: '10개 구매 요약', body: <PurchaseSummary /> },
-  {
-    id: 'market',
-    title: '구성품 경매장 시세',
-    body: (
-      <AnalysisTable
-        section="market"
-        headers={['구성품', '최저 등록가', '최근 거래가']}
-        rows={prices.map(({ item, label, lowest, sold }) => [
-          <PackageItem key={label} item={item} label={label} />,
-          goldText(lowest) + '골드',
-          goldText(sold) + '골드'
-        ])}
-      />
-    )
-  },
-  {
-    id: 'routes',
-    title: '판매 경로 비교',
-    body: (
-      <AnalysisTable
-        section="routes"
-        headers={['판매 경로', '순회수 골드', '회수율', '실질 부담액']}
-        rows={routes.map(({ name, item, gold, rate, cost }) => [
-          <PackageItem key={name} item={item} label={name} />,
-          goldText(gold),
-          rate,
-          won(cost)
-        ])}
-      />
-    )
-  },
-  {
-    id: 'rounds',
-    title: '회차별 부담액',
-    body: (
-      <AnalysisTable
-        section="rounds"
-        headers={['회차', '누적 결제액', '누적 부담액', '직전 대비']}
-        rows={cumulativeCosts.map((cost, index) => [
-          <PackageItem key={cost} item={purchaseItems[index]} label={index + 1 + '회'} />,
-          won((index + 1) * DISCOUNTED_UNIT_PRICE),
-          won(cost),
-          index === 0 ? (
-            MISSING_VALUE
-          ) : (
-            <CostChange key={cost} before={cumulativeCosts[index - 1]} after={cost} />
-          )
-        ])}
-      />
-    )
-  },
-  {
-    id: 'rewards',
-    title: '종결 보상 실사용 비교',
-    body: (
-      <AnalysisTable
-        section="rewards"
-        headers={['보유 상태', '대체 가치', '절약액', '실사용 비용']}
-        rows={[
-          [
-            <div key="all" className="package-rewards">
-              전부 필요
-              <span>
-                <PackageItem item={titleReward} />
-                <PackageItem item={creatureReward} />
-              </span>
-            </div>,
-            '2,300만골드',
-            '23,000원',
-            '4,900원'
-          ],
-          [
-            <div key="some" className="package-rewards">
-              일부 보유
-              <span>
-                <PackageItem item={creatureReward} />
-              </span>
-            </div>,
-            '850만골드',
-            '8,500원',
-            '19,400원'
-          ]
-        ]}
-      />
-    )
-  }
-]
 
 const states = {
   success: <StatusChip tone="success">조회 완료</StatusChip>,
@@ -245,12 +113,393 @@ const states = {
 
 export type MarketState = keyof typeof states
 
-export function LatestPrices({ state }: { state: MarketState }) {
-  const available = state === 'success' || state === 'partial'
+const marketItems = {
+  bundle: { item: bundle, label: '패키지' },
+  avatar: { item: boxes.avatar, label: '아바타 상자' },
+  title: { item: boxes.title, label: '칭호 상자' },
+  creature: { item: boxes.creature, label: '크리쳐 상자' },
+  aura: { item: boxes.aura, label: '오라 상자' },
+  sera: { item: boxes.sera, label: '세라 상자' },
+  card: { item: card, label: '실반 멜로디 카드' }
+}
+
+const routeItems = { whole: bundle, split: boxes.avatar, exchange: coin, keep: card }
+const rewardItems = [
+  { id: 'finalTitle', item: titleReward, label: '종이달 오르골' },
+  { id: 'finalCreature', item: creatureReward, label: '실반 소네트 페어리' }
+] as const
+
+function Amount({
+  label,
+  value,
+  onChange,
+  caption = false,
+  min = 0,
+  max = 999_999_999,
+  percent = false,
+  edited = false
+}: {
+  label: string
+  value: number
+  onChange: (amount: number) => void
+  caption?: boolean
+  min?: number
+  max?: number
+  percent?: boolean
+  edited?: boolean
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const invalid = draft !== null && draft !== '' && Number(draft) !== value
+
+  function change(event: ChangeEvent<HTMLInputElement>) {
+    const field = event.currentTarget
+    const amount = field.valueAsNumber
+    const validUnit = percent
+      ? Math.round(amount * 100) / 100 === amount
+      : Number.isSafeInteger(amount)
+
+    setDraft(field.value)
+
+    if (validUnit && field.validity.valid) {
+      onChange(amount)
+    }
+  }
+
+  function finish() {
+    setDraft(null)
+  }
+
+  return (
+    <div className="package-amount" data-edited={edited || undefined}>
+      <TextField size="sm" invalid={invalid}>
+        {caption && <TextFieldLabel>{label}</TextFieldLabel>}
+        <TextFieldInput
+          type="number"
+          inputMode={percent ? 'decimal' : 'numeric'}
+          aria-label={label}
+          min={min}
+          max={max}
+          step={percent ? 0.01 : 1}
+          value={draft ?? value}
+          onChange={change}
+          onBlur={finish}
+        />
+      </TextField>
+    </div>
+  )
+}
+
+function useCalculator(state: MarketState) {
+  const [input, setInput] = useState(defaults)
+  const { active, routes } = calculate(input, state === 'partial')
+
+  function update(patch: Partial<Calculator>) {
+    setInput((previous) => ({ ...previous, ...patch }))
+  }
+
+  function reset() {
+    setInput(defaults)
+  }
+
+  function applyPrices(prices: Prices) {
+    update({ prices })
+  }
+
+  function changeRoute(route: Route) {
+    update({ route })
+  }
+
+  function editPrice(id: PriceId, amount: number) {
+    const prices = { ...input.prices, [id]: amount }
+    const route = routeForPrice(id, input.route)
+    update({ prices, route })
+  }
+
+  function editBenefits(edits: Record<number, number>) {
+    const benefits = { ...input.benefits, [input.route]: edits }
+    update({ benefits })
+  }
+
+  return { input, active, routes, update, reset, applyPrices, changeRoute, editPrice, editBenefits }
+}
+
+type Controls = ReturnType<typeof useCalculator>
+
+function Totals({ values }: { values: [string, string][] }) {
+  return (
+    <dl className="package-summary" aria-live="polite">
+      {values.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-xs text-fg-muted">{label}</dt>
+          <dd className="m-0 font-bold tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function PurchaseSummary({ input, active, update, reset, changeRoute }: Controls) {
+  function discount(value: number) {
+    update({ discount: value })
+  }
+
+  function rate(value: number) {
+    update({ rate: value })
+  }
+
+  function fee(value: number) {
+    update({ fee: value })
+  }
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2 bg-surface p-3 text-xs text-fg-muted">
+      <Totals
+        values={[
+          ['정가 (0%)', won(active.listPrice)],
+          ['실결제액', won(active.payment)],
+          ['순회수 골드', active.netGold.toLocaleString('ko-KR')],
+          ['실질 부담액', won(active.cost)]
+        ]}
+      />
+      <div className="package-toolbar">
+        <strong>계산 기준</strong>
+        {active.rounds.some((round) => round.edited) && (
+          <span className="text-xs text-signal">회차별 이득 직접 입력</span>
+        )}
+        <Button size="sm" onClick={reset}>
+          기본값 복원
+        </Button>
+      </div>
+      <div className="package-settings">
+        <Amount
+          label="캐시 충전 할인율 (%)"
+          caption
+          value={input.discount}
+          percent
+          max={100}
+          onChange={discount}
+        />
+        <Amount
+          label="100만 골드당 기준 원화 (원)"
+          caption
+          value={input.rate}
+          min={1}
+          max={99_999}
+          onChange={rate}
+        />
+        <Amount
+          label="경매장 수수료율 (%)"
+          caption
+          value={input.fee}
+          percent
+          max={100}
+          onChange={fee}
+        />
+      </div>
+      <div className="package-toolbar">
+        <span className="text-xs text-fg-muted">판매 경로</span>
+        <ChipGroup
+          items={routeOptions}
+          value={input.route}
+          aria-label="판매 경로"
+          onValueChange={changeRoute}
+        />
+      </div>
+    </>
+  )
+}
+
+function Market({ input, applyPrices, editPrice }: Controls) {
+  function applyLowestPrices() {
+    applyPrices(lowest)
+  }
+
+  function applySoldPrices() {
+    applyPrices(sold)
+  }
+
+  const rows = priceIds.map<AnalysisRow>((id) => {
+    const { item, label } = marketItems[id]
+
+    function edit(value: number) {
+      editPrice(id, value)
+    }
+
+    return [
+      <PackageItem key={id} item={item} label={label} />,
+      goldText(lowest[id]),
+      goldText(sold[id]),
+      <Amount
+        key="price"
+        label={label + ' 판매 희망가 (골드)'}
+        value={input.prices[id]}
+        onChange={edit}
+      />
+    ]
+  })
+
+  return (
+    <>
+      <div className="package-toolbar">
+        <span className="text-xs text-fg-muted">단위 골드</span>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={applyLowestPrices}>
+            최저가 적용
+          </Button>
+          <Button size="sm" onClick={applySoldPrices}>
+            최근 거래가 적용
+          </Button>
+        </div>
+      </div>
+      <AnalysisTable
+        section="market"
+        headers={['구성품', '최저 등록가', '최근 거래가', '판매 희망가 (골드)']}
+        rows={rows}
+      />
+    </>
+  )
+}
+
+function Routes({ routes }: Controls) {
+  const rows = routes.map<AnalysisRow>(({ label, value, netGold, rate, marketCost }) => [
+    <PackageItem key={value} item={routeItems[value]} label={label} />,
+    netGold.toLocaleString('ko-KR'),
+    rate !== null
+      ? (rate / 100).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '%'
+      : MISSING_VALUE,
+    won(marketCost)
+  ])
+
+  return (
+    <AnalysisTable
+      section="routes"
+      headers={['판매 경로', '순회수 골드', '회수율', '판매 후 부담액']}
+      rows={rows}
+    />
+  )
+}
+
+function Rounds({ input, active, editBenefits }: Controls) {
+  const edits = input.benefits[input.route] ?? {}
+  const count = Object.keys(edits).length
+
+  function restore() {
+    editBenefits({})
+  }
+
+  const rows = active.rounds.map<AnalysisRow>(
+    ({ purchase, payment, benefit, cost, cumulative, edited }) => {
+      const label = purchase + '회'
+
+      function edit(value: number) {
+        editBenefits({ ...edits, [purchase]: value })
+      }
+
+      return [
+        <PackageItem key={label} item={purchaseItems[purchase - 1]} label={label} />,
+        won(payment),
+        <Amount
+          key="benefit"
+          label={label + ' 이득 (원)'}
+          value={benefit}
+          max={9_999_999_999}
+          edited={edited}
+          onChange={edit}
+        />,
+        <CostChange key="cost" before={0} after={cost} />,
+        won(cumulative)
+      ]
+    }
+  )
+
+  return (
+    <>
+      <div className="package-toolbar">
+        <strong>{active.label}</strong>
+        <div className="flex items-center gap-2">
+          {count > 0 && <span className="text-xs text-signal">직접 입력 {count}건</span>}
+          <Button size="sm" disabled={count === 0} onClick={restore}>
+            자동 계산
+          </Button>
+        </div>
+      </div>
+      <AnalysisTable
+        section="rounds"
+        headers={['회차', '결제액', '− 이득 (원)', '= 순부담액', '누적 부담액']}
+        rows={rows}
+      />
+    </>
+  )
+}
+
+function Rewards({ input, active, update }: Controls) {
+  const rows = rewardItems.map<AnalysisRow>(({ id, item, label }) => {
+    const reward = input.rewards[id]
+
+    function edit(gold: number) {
+      const rewards = { ...input.rewards, [id]: { ...reward, gold } }
+      update({ rewards })
+    }
+
+    function toggle(owned: boolean) {
+      const rewards = { ...input.rewards, [id]: { ...reward, owned } }
+      update({ rewards })
+    }
+
+    return [
+      <PackageItem key={id} item={item} label={label} />,
+      <Amount key="gold" label={label + ' 대체 가치 (골드)'} value={reward.gold} onChange={edit} />,
+      <label key="owned" className="package-owned">
+        <Switch aria-label={label + ' 이미 보유'} checked={reward.owned} onCheckedChange={toggle} />
+        {reward.owned ? '이미 보유' : '필요'}
+      </label>
+    ]
+  })
+
+  return (
+    <>
+      <AnalysisTable
+        section="rewards"
+        headers={['종결 보상', '대체 가치 (골드)', '보유 여부']}
+        rows={rows}
+      />
+      <Totals
+        values={[
+          ['총 대체 가치 (골드)', active.replacement.toLocaleString('ko-KR')],
+          ['원화 환산액', won(active.equivalentWon)],
+          ['− 실질 부담액', won(active.cost)],
+          ['= 실사용 절약액', won(active.savings)]
+        ]}
+      />
+    </>
+  )
+}
+
+function LatestPrices({ state, routes, applyPrices }: Controls & { state: MarketState }) {
+  const available = state === 'success' || state === 'partial'
+
+  function apply() {
+    applyPrices(latest)
+  }
+
+  const rows = routes.map<AnalysisRow>(({ label, value, marketCost, current }) => {
+    const route = <PackageItem key={value} item={routeItems[value]} label={label} />
+
+    if (current === null) {
+      return [route, won(marketCost), '조회 실패', MISSING_VALUE]
+    }
+
+    return [
+      route,
+      won(marketCost),
+      won(current),
+      <CostChange key="delta" before={marketCost} after={current} />
+    ]
+  })
+
+  return (
+    <>
+      <div className="package-toolbar bg-surface p-3 text-xs text-fg-muted">
         {states[state]}
         {available && <time dateTime="2026-12-27T15:00:00+09:00">2026-12-27 15:00</time>}
         {state === 'ended' && <span>과거 분석</span>}
@@ -258,23 +507,34 @@ export function LatestPrices({ state }: { state: MarketState }) {
       {available && (
         <AnalysisTable
           section="latest"
-          headers={['실질 부담액', '발행 시점', '현재', '증감']}
-          rows={routes.map(({ name, item, cost, current }) => {
-            const route = <PackageItem key={name} item={item} label={name} />
-
-            if (state === 'partial' && name === '상자 분리 판매') {
-              return [route, won(cost), '조회 실패', MISSING_VALUE]
-            }
-
-            return [
-              route,
-              won(cost),
-              won(current),
-              <CostChange key={name} before={cost} after={current} />
-            ]
-          })}
+          headers={['실질 부담액', '내 희망가', '최신 시세', '증감']}
+          rows={rows}
         />
+      )}
+      {state === 'success' && (
+        <div className="flex justify-end">
+          <Button size="sm" variant="primary" onClick={apply}>
+            최신 시세를 희망가에 적용
+          </Button>
+        </div>
       )}
     </>
   )
+}
+
+export function useAnalysisSections(state: MarketState) {
+  const controls = useCalculator(state)
+
+  return [
+    { id: 'summary', title: '10개 구매 요약', body: <PurchaseSummary {...controls} /> },
+    { id: 'market', title: '구성품 경매장 시세', body: <Market {...controls} /> },
+    { id: 'routes', title: '판매 경로 비교', body: <Routes {...controls} /> },
+    { id: 'rounds', title: '회차별 부담액', body: <Rounds {...controls} /> },
+    { id: 'rewards', title: '종결 보상 실사용 비교', body: <Rewards {...controls} /> },
+    {
+      id: 'latest',
+      title: '지금 시세로 다시 계산하면',
+      body: <LatestPrices state={state} {...controls} />
+    }
+  ]
 }

@@ -1,6 +1,8 @@
 import { ItemIcon, itemIconUrl, itemRarityOfGrade } from '#entities/character'
 import { ItemDetailTooltip, type ItemTooltipDetail } from '#widgets/item-tooltip'
 
+import { boxCoins, premiumCoins } from './calculator'
+
 const ICON_ROOT = 'https://bbscdn.df.nexon.com/pg/forestbandpkg/img/'
 
 const SALE_END = '2026-12-31 06:00'
@@ -49,12 +51,17 @@ const avatar = box(
   '아바타 풀세트',
   'https://bbscdn.df.nexon.com/inpage/pkg_icon/ico_ava.png',
   '아바타 9부위',
-  4
+  boxCoins.avatar
 )
-const title = box('칭호', ICON_ROOT + 'ico_tit.png', '칭호 2종 중 1종', 3)
-const creature = box('크리쳐', ICON_ROOT + 'ico_cre.png', '크리쳐 알 또는 선택 상자', 4)
-const aura = box('오라', ICON_ROOT + 'ico_aura.png', '오라 2종 중 1종', 3)
-const sera = box('세라', ICON_ROOT + 'ico_cera.png', '소켓 생성기, 계약, 변경권', 2)
+const title = box('칭호', ICON_ROOT + 'ico_tit.png', '칭호 2종 중 1종', boxCoins.title)
+const creature = box(
+  '크리쳐',
+  ICON_ROOT + 'ico_cre.png',
+  '크리쳐 알 또는 선택 상자',
+  boxCoins.creature
+)
+const aura = box('오라', ICON_ROOT + 'ico_aura.png', '오라 2종 중 1종', boxCoins.aura)
+const sera = box('세라', ICON_ROOT + 'ico_cera.png', '소켓 생성기, 계약, 변경권', boxCoins.sera)
 
 export const boxes = { avatar, title, creature, aura, sera }
 
@@ -82,18 +89,19 @@ export const coin: PackageItemData = {
 }
 
 const bonuses = [
-  { reward: '찬란한 엠블렘 2개 선택 상자', coins: 1 },
-  { reward: '무기 아바타 상자', coins: 2 },
-  { reward: '아바타 풀세트 상자 [E/F타입]', coins: 2 },
-  { reward: '오라 상자', coins: 2 },
-  { reward: '데미지 폰트 선택 상자', coins: 2 },
-  { reward: '언더웨어 아바타 세트 상자', coins: 2 },
-  { reward: '레어 무기 클론 아바타 선택 상자', coins: 3 },
-  { reward: '종이달 오르골 칭호 선택 상자', coins: 3 },
-  { reward: '실반 소네트 페어리 크리쳐 선택 상자', coins: 3 }
+  '찬란한 엠블렘 2개 선택 상자',
+  '무기 아바타 상자',
+  '아바타 풀세트 상자 [E/F타입]',
+  '오라 상자',
+  '데미지 폰트 선택 상자',
+  '언더웨어 아바타 세트 상자',
+  '레어 무기 클론 아바타 선택 상자',
+  '종이달 오르골 칭호 선택 상자',
+  '실반 소네트 페어리 크리쳐 선택 상자'
 ]
 
-const bonusBoxes = bonuses.map(({ reward, coins }, index) => {
+const bonusBoxes = bonuses.map((reward, index) => {
+  const coins = premiumCoins[index]
   const number = index + 1
   const name = '숲속의 유랑악단 주고 또주고 상자 No.' + number
   const iconUrl = ICON_ROOT + 'ico_bonus_0' + number + '.png'

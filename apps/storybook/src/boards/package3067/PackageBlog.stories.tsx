@@ -7,19 +7,18 @@ import { BlogArticlePage } from '#pages/blog'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { boardParameters, boardViewport } from '../board-viewport'
-import { analysisSections, LatestPrices, type MarketState } from './PackageAnalysis'
+import { useAnalysisSections, type MarketState } from './PackageAnalysis'
 
 function PackageBlog({ state }: { state: MarketState }) {
+  const sections = useAnalysisSections(state)
+
   const post: BlogPost = {
     slug: 'forest-band',
     published: true,
     publishedAt: '2026-12-24T12:00:00+09:00',
     title: '숲속의 유랑악단 패키지 주또주 분석',
     lead: '39,200세라 × 10개',
-    sections: [
-      ...analysisSections,
-      { id: 'latest', title: '지금 시세로 다시 계산하면', body: <LatestPrices state={state} /> }
-    ]
+    sections
   }
 
   const posts = [post]
