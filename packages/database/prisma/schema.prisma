@@ -24,6 +24,7 @@ model Adventure {
 
   settings      AdventureSettings[]
   hiddenCharacters AdventureHiddenCharacter[]
+  removedCharacters AdventureRemovedCharacter[]
 
   pendingMemberships AdventurePendingMembership[]
 
@@ -866,6 +867,17 @@ model AdventureHiddenCharacter {
 
   @@id([adventureId, serverId, characterId])
   @@map("adventure_hidden_characters")
+}
+
+model AdventureRemovedCharacter {
+  adventureId BigInt    @map("adventure_id")
+  adventure   Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  serverId    String    @map("server_id")
+  characterId String    @map("character_id")
+
+  @@id([adventureId, serverId, characterId])
+  @@index([serverId, characterId])
+  @@map("adventure_removed_characters")
 }
 
 model AdventureExcludedCharacter {
