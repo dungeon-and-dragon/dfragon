@@ -15,6 +15,8 @@ import {
 } from '#entities/account'
 import {
   type CharacterTarget,
+  type CharacterVisibility,
+  type VisibilityChange,
   type OwnedRoster,
   characterKey,
   loadOwnedWeekly,
@@ -29,6 +31,7 @@ import type { RefreshTarget } from './useAdventureRefresh'
 import type { AdventureWeekly } from '#entities/adventure-guild'
 
 const listKey = ['owned-adventures'] as const
+const MAX_VISIBILITY_TARGETS = 500
 
 function rosterKey(adventureId: string) {
   return ['owned-roster', adventureId] as const
@@ -175,6 +178,39 @@ export function useManagedGroups(
   })
 }
 
+async function refreshVisibility(
+  client: QueryClient,
+  adventureId: string,
+  saved: ReadonlyMap<string, CharacterVisibility>
+): Promise<void> {
+  const queryKey = rosterKey(adventureId)
+  await client.cancelQueries({ queryKey })
+  client.setQueryData<OwnedRoster>(queryKey, (roster) => {
+    if (!roster) {
+      return roster
+    }
+
+    const characters = roster.characters.map((row) => {
+      const visibility = saved.get(characterKey(row))
+
+      if (visibility === undefined) {
+        return row
+      }
+
+      const visible = visibility === 'public'
+
+      return { ...row, visibility, visible }
+    })
+
+    return { ...roster, characters }
+  })
+
+  const refreshRoster = client.invalidateQueries({ queryKey })
+  const weeklyQueryKey = weeklyKey(adventureId)
+  const refreshWeekly = client.invalidateQueries({ queryKey: weeklyQueryKey })
+  await Promise.all([refreshRoster, refreshWeekly])
+}
+
 function visibilityMessage(visible: boolean): string {
   if (visible) {
     return '공개 처리되었습니다.'
@@ -237,31 +273,48 @@ export function useOwnedAdventureActions(accountId: string) {
     }, adventureId)
   }
 
-  function changeCharacter(
+  async function saveAdventureVisibility(
     adventureId: string,
-    target: CharacterTarget,
-    visible: boolean
-  ): Promise<boolean> {
-    return run(async () => {
-      await updateAdventureCharacters({ accountId, adventureId }, [target], visible)
-      const queryKey = rosterKey(adventureId)
-      await client.cancelQueries({ queryKey })
-      const key = characterKey(target)
-      client.setQueryData<OwnedRoster>(queryKey, (roster) => {
-        if (roster === undefined) {
-          return roster
+    changes: readonly VisibilityChange[]
+  ): Promise<void> {
+    const batches = Map.groupBy(changes, (change) => change.visibility)
+    const saved = new Map<string, CharacterVisibility>()
+
+    try {
+      for (const [visibility, batch] of batches) {
+        for (let offset = 0; offset < batch.length; offset += MAX_VISIBILITY_TARGETS) {
+          const targets = batch
+            .slice(offset, offset + MAX_VISIBILITY_TARGETS)
+            .map(({ serverId, characterId }) => ({ serverId, characterId }))
+
+          await updateAdventureCharacters({ accountId, adventureId }, targets, visibility)
+
+          for (const target of targets) {
+            saved.set(characterKey(target), visibility)
+          }
         }
+      }
+    } catch (error) {
+      updateAccess(client, adventureId, error)
 
-        const characters = roster.characters.map((row) =>
-          characterKey(row) === key ? { ...row, visible } : row
-        )
+      throw error
+    } finally {
+      if (saved.size > 0) {
+        await refreshVisibility(client, adventureId, saved)
+      }
+    }
+  }
 
-        return { ...roster, characters }
-      })
-      await client.invalidateQueries({ queryKey })
-      const message = visibilityMessage(visible)
-      setNotice({ message })
-    }, adventureId)
+  function saveVisibility(changes: readonly VisibilityChange[]): Promise<boolean> {
+    return run(async () => {
+      const groups = Map.groupBy(changes, (change) => change.adventureId)
+
+      for (const [adventureId, rows] of groups) {
+        await saveAdventureVisibility(adventureId, rows)
+      }
+
+      setNotice({ message: '캐릭터 상태를 저장했습니다.' })
+    })
   }
 
   async function saveOrder(queryKey: QueryKey, update: () => Promise<void>): Promise<void> {
@@ -307,7 +360,7 @@ export function useOwnedAdventureActions(accountId: string) {
     failure,
     notice,
     changeDefaultVisibility,
-    changeCharacter,
+    saveVisibility,
     changeCharacterOrder,
     changeOrder,
     unlink

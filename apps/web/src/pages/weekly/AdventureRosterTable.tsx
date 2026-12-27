@@ -25,7 +25,14 @@ import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnS
 import { useTableScroll } from '#shared/ui/useTableScroll'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
-import { characterKey } from './api/owned-management'
+import type { CharacterVisibility } from './api/owned-management'
+import {
+  BulkVisibility,
+  RosterVisibility,
+  SelectRosterRow,
+  SelectRosterRows
+} from './RosterVisibility'
+import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
 import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
@@ -56,14 +63,14 @@ export type AdventureRosterRow = Pick<
   adventureId: string
   adventureName: string
   adventureColor: string
-  visible: boolean
+  visibility: CharacterVisibility
   weeklyClears: readonly ClearName[] | null
 }
 export type RosterColumn = { clear: ClearName; label: string }
 
 export const ROSTER_WIDE_ONLY = '@max-[980px]/adventure:hidden'
 export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
-export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[52px]'
+export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[80px]'
 
 const DEFAULT_ROSTER_PAGE_SIZE = DEFAULT_ROSTER_PREFERENCES.pageSize
 const ROSTER_PAGE_SIZE_ITEMS = ROSTER_PAGE_SIZES.map((size) => ({
@@ -75,9 +82,8 @@ export function AdventureRosterTable({
   rows,
   columns,
   columnsByAdventure,
-  onToggleVisibility,
+  draft,
   showAdventure = false,
-  disabled = false,
   filter,
   sorting,
   onSortingChange,
@@ -91,9 +97,8 @@ export function AdventureRosterTable({
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
   columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
-  onToggleVisibility: (character: AdventureRosterRow) => void
+  draft: VisibilityDraft
   showAdventure?: boolean
-  disabled?: boolean
   filter?: RosterFilterState
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
@@ -147,10 +152,6 @@ export function AdventureRosterTable({
     onSortingChange?.(next)
   }
 
-  function getRowId(row: AdventureRosterRow): string {
-    return `${row.adventureId}/${characterKey(row)}`
-  }
-
   const { frameWidth, onMeasure } = useTableScroll()
   const layout = useRosterLayout(columns, showAdventure, frameWidth)
   const showFame = layout.showInline('fame')
@@ -175,7 +176,8 @@ export function AdventureRosterTable({
 
   const table = useDataTable<AdventureRosterRow>({
     data: rows,
-    getRowId,
+    getRowId: rosterRowKey,
+    enableRowSelection: true,
     multiSort: true,
     defaultSorting: [],
     sorting,
@@ -197,29 +199,38 @@ export function AdventureRosterTable({
         enableHiding: false,
         enableReordering: false,
         ...layout.sizeOf('character'),
-        header: (column) => <CharacterPinHeader column={column} onTogglePin={toggleCharacterPin} />,
-        cell: (row) => (
+        header: (column, state) => (
+          <CharacterPinHeader
+            column={column}
+            onTogglePin={toggleCharacterPin}
+            selection={<SelectRosterRows state={state} disabled={draft.pending} />}
+          />
+        ),
+        cell: (row, _index, _column, state) => (
           <td className="py-0 pl-1 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
-            <CharacterCell
-              character={row}
-              afterJob={<SetupWarnings warnings={row.setupWarnings} />}
-              hideServer
-              stackOnCompact
-              narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
-              narrowStats={
-                showFame || showScore || showLabel ? (
-                  <>
-                    {showFame && (
-                      <NarrowStats fame={row.fame} score={row.score} showsScore={showScore} />
-                    )}
-                    {!showFame && showScore && <ScoreValue score={row.score} />}
-                    {showLabel && (
-                      <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
-                    )}
-                  </>
-                ) : undefined
-              }
-            />
+            <div className="flex min-w-0 items-center gap-2">
+              <SelectRosterRow character={row} row={state} draft={draft} />
+              <CharacterCell
+                character={row}
+                afterJob={<SetupWarnings warnings={row.setupWarnings} />}
+                hideServer
+                stackOnCompact
+                narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
+                narrowStats={
+                  showFame || showScore || showLabel ? (
+                    <>
+                      {showFame && (
+                        <NarrowStats fame={row.fame} score={row.score} showsScore={showScore} />
+                      )}
+                      {!showFame && showScore && <ScoreValue score={row.score} />}
+                      {showLabel && (
+                        <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
+                      )}
+                    </>
+                  ) : undefined
+                }
+              />
+            </div>
           </td>
         )
       },
@@ -274,23 +285,10 @@ export function AdventureRosterTable({
       {
         id: 'visibility',
         ...layout.sizeOf('visibility'),
-        header: (column) => heading(column, '공개'),
-        cell: (row) => {
-          function toggle(): void {
-            onToggleVisibility(row)
-          }
-
-          return (
-            <td className="px-0 text-center">
-              <RosterVisibility
-                characterName={row.characterName}
-                visible={row.visible}
-                disabled={disabled}
-                onToggle={toggle}
-              />
-            </td>
-          )
-        }
+        header: (column) => heading(column, '상태'),
+        cell: (row, _index, _column, state) => (
+          <RosterVisibility character={row} row={state} draft={draft} />
+        )
       },
       {
         id: 'role',
@@ -386,11 +384,12 @@ export function AdventureRosterTable({
           </Button>
         </div>
       )}
+      <BulkVisibility rows={rows} table={table} draft={draft} />
       <TableScroll
         onMeasure={onMeasure}
         render={
           <div
-            className="@container/adventure [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width)"
+            className="@container/adventure [&_tr:has([data-visibility=removed])]:opacity-60 [&>table]:min-w-(--roster-min-width) data-sized:[&>table]:w-(--roster-min-width)"
             data-sized={
               !layout.compact || layout.columnSizing.character !== undefined ? '' : undefined
             }
@@ -415,13 +414,13 @@ export function AdventureRosterTable({
               page={table.pagination.pageIndex + 1}
               pageCount={table.pageCount}
               onPageChange={handlePageChange}
-              disabled={disabled || table.pageCount === 0}
+              disabled={draft.pending || table.pageCount === 0}
             />
           </div>
           <Select.Root
             items={ROSTER_PAGE_SIZE_ITEMS}
             value={String(table.pagination.pageSize)}
-            disabled={disabled}
+            disabled={draft.pending}
             onValueChange={handlePageSizeChange}
           >
             <Select.Trigger size="sm" aria-label="페이지당 행 수">
@@ -442,10 +441,12 @@ export function AdventureRosterTable({
 }
 
 function CharacterPinHeader({
+  selection,
   column,
   onTogglePin
 }: {
   column: TableColumnState
+  selection: React.ReactNode
   onTogglePin: () => void
 }): React.JSX.Element {
   const pinned = column.pinned === 'left'
@@ -465,7 +466,7 @@ function CharacterPinHeader({
       data-resizing={column.isResizing}
     >
       <div className="flex items-center justify-between gap-1">
-        <span>캐릭터</span>
+        <span className="inline-flex items-center gap-2">{selection}캐릭터</span>
         <IconButton
           size="sm"
           type="button"
@@ -619,65 +620,5 @@ function ClearCell({
       aria-label="미완료"
       className="box-border inline-block size-4 rounded-badge border border-dashed border-line-input align-middle"
     />
-  )
-}
-
-export function RosterVisibility({
-  characterName,
-  visible,
-  disabled,
-  onToggle
-}: {
-  characterName: string
-  visible: boolean
-  disabled: boolean
-  onToggle: () => void
-}): React.JSX.Element {
-  const actionLabel = `${characterName} ${visible ? '숨기기' : '공개하기'}`
-  const eye = (
-    <svg
-      aria-hidden="true"
-      className="size-icon-sm"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4.2 10.65C6.45 8.25 9 7.25 12 7.25s5.55 1 7.8 3.4a1.95 1.95 0 0 1 0 2.7c-2.25 2.4-4.8 3.4-7.8 3.4s-5.55-1-7.8-3.4a1.95 1.95 0 0 1 0-2.7Z" />
-      {visible ? (
-        <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" opacity="0.7" />
-      ) : (
-        <path d="m5 5 14 14" />
-      )}
-    </svg>
-  )
-
-  return (
-    <>
-      <span className={ROSTER_WIDE_ONLY}>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={actionLabel}
-          aria-pressed={!visible}
-          disabled={disabled}
-          onClick={onToggle}
-        >
-          {eye} {visible ? '공개' : '숨김'}
-        </Button>
-      </span>
-      <span className={ROSTER_COMPACT_ONLY}>
-        <IconButton
-          size="sm"
-          aria-label={actionLabel}
-          pressed={!visible}
-          disabled={disabled}
-          onClick={onToggle}
-          icon={eye}
-        />
-      </span>
-    </>
   )
 }

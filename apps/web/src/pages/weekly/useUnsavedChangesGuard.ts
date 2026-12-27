@@ -2,9 +2,9 @@ import { useBlocker } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef } from 'react'
 import { registerPageExitConfirmation } from '#shared/lib/confirmPageExit'
 
-const WARNING = '저장하지 않은 순서 변경이 사라질 수 있습니다. 이동하시겠습니까?'
+const WARNING = '저장하지 않은 변경 사항이 사라질 수 있습니다. 이동하시겠습니까?'
 
-export function useUnsavedOrderGuard(changed: boolean) {
+export function useUnsavedChangesGuard(changed: boolean) {
   const bypass = useRef(false)
   const confirmDiscard = useCallback((): boolean => !changed || window.confirm(WARNING), [changed])
 

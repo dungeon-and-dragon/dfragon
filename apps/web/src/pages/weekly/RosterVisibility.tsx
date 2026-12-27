@@ -1,0 +1,193 @@
+import {
+  Button,
+  Checkbox,
+  type DataTableResult,
+  type TableHeaderState,
+  type TableRowState
+} from '@dfragon/ui'
+import { characterVisibilitySchema } from '#entities/account'
+import type { CharacterVisibility, VisibilityChange } from './api/owned-management'
+import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
+
+const statuses = {
+  public: { label: '공개', next: 'hidden', action: '숨기기', color: '' },
+  hidden: { label: '숨김', next: 'removed', action: '제거하기', color: 'text-fg-subtle' },
+  removed: { label: '제거', next: 'public', action: '공개하기', color: 'text-fg-danger' }
+} as const
+
+export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
+  if (draft.count === 0) {
+    return null
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:justify-end">
+      <span className="num text-sm font-semibold">{draft.count}명 변경됨</span>
+      <Button size="sm" variant="ghost" disabled={draft.pending} onClick={draft.cancel}>
+        취소
+      </Button>
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={draft.pending || draft.unavailable}
+        onClick={draft.save}
+      >
+        저장
+      </Button>
+    </div>
+  )
+}
+
+export function SelectRosterRows({
+  state,
+  disabled
+}: {
+  state: TableHeaderState
+  disabled: boolean
+}) {
+  return (
+    <Checkbox
+      aria-label="전체 선택"
+      disabled={disabled || state.filteredRowCount === 0}
+      checked={state.isAllFilteredRowsSelected}
+      indeterminate={state.isSomeFilteredRowsSelected}
+      onCheckedChange={state.toggleAllFilteredRowsSelected}
+    />
+  )
+}
+
+type RowProps = {
+  character: VisibilityChange & { characterName: string }
+  row: TableRowState
+  draft: VisibilityDraft
+}
+
+export function SelectRosterRow({ character, row, draft }: RowProps) {
+  return (
+    <span className="inline-flex shrink-0" data-visibility={draft.current(character)}>
+      <Checkbox
+        aria-label={`${character.characterName} 선택`}
+        checked={row.selected}
+        disabled={draft.pending}
+        onCheckedChange={row.toggleSelected}
+      />
+    </span>
+  )
+}
+
+export function BulkVisibility<T extends VisibilityChange>({
+  rows,
+  table,
+  draft
+}: {
+  rows: readonly T[]
+  table: DataTableResult<T>
+  draft: VisibilityDraft
+}) {
+  const selected = rows.filter((row) => table.rowSelection[rosterRowKey(row)])
+
+  if (!selected.length) {
+    return null
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-inset px-4 py-2 md:px-3">
+      <span className="num mr-auto text-sm font-semibold">{selected.length}명 선택</span>
+      {characterVisibilitySchema.options.map((visibility) => {
+        function apply(): void {
+          draft.change(selected, visibility)
+          table.clearRowSelection()
+        }
+
+        return (
+          <Button
+            key={visibility}
+            size="sm"
+            variant={visibility === 'removed' ? 'danger' : 'secondary'}
+            disabled={draft.pending}
+            onClick={apply}
+          >
+            {statuses[visibility].label}
+          </Button>
+        )
+      })}
+      <Button size="sm" variant="ghost" disabled={draft.pending} onClick={table.clearRowSelection}>
+        선택 해제
+      </Button>
+    </div>
+  )
+}
+
+export function RosterVisibility({ character, row, draft }: RowProps) {
+  const visibility = draft.current(character)
+  const status = statuses[visibility]
+  const dirty = visibility !== character.visibility
+
+  function cycle(): void {
+    draft.change([character], status.next)
+
+    if (row.selected) {
+      row.toggleSelected(false)
+    }
+  }
+
+  return (
+    <td className="px-0 text-center" data-dirty={dirty || undefined}>
+      <Button
+        size="sm"
+        variant={dirty ? 'secondary' : 'ghost'}
+        aria-label={`${character.characterName} ${status.action}`}
+        disabled={draft.pending}
+        onClick={cycle}
+      >
+        <span className={`inline-flex items-center gap-1 ${status.color}`}>
+          <StatusIcon visibility={visibility} />
+          {status.label}
+        </span>
+      </Button>
+    </td>
+  )
+}
+
+function StatusIcon({ visibility }: { visibility: CharacterVisibility }) {
+  if (visibility === 'removed') {
+    return (
+      <svg
+        aria-hidden="true"
+        className="size-icon-sm"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M4 7h16" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+        <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-icon-sm"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.2 10.65C6.45 8.25 9 7.25 12 7.25s5.55 1 7.8 3.4a1.95 1.95 0 0 1 0 2.7c-2.25 2.4-4.8 3.4-7.8 3.4s-5.55-1-7.8-3.4a1.95 1.95 0 0 1 0-2.7Z" />
+      {visibility === 'public' ? (
+        <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" opacity="0.7" />
+      ) : (
+        <path d="m5 5 14 14" />
+      )}
+    </svg>
+  )
+}
