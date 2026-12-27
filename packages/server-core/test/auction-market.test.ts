@@ -86,7 +86,7 @@ test('한국 시각으로 7일 전과 현재를 포함하고 범위 밖은 제�
 
 test('응답 순서와 무관하게 조건에 맞는 거래 중 최신 30건의 단가만 집계한다', async () => {
   const rows = Array.from({ length: 32 }, (_, index) => {
-    const unitPrice = index + 1
+    const unitPrice = index < 2 || index === 31 ? 1000 + index : index + 1
     const soldDate = `2026-12-11 08:00:${String(index).padStart(2, '0')}`
 
     return { ...sale, unitPrice, soldDate }
@@ -98,8 +98,8 @@ test('응답 순서와 무관하게 조건에 맞는 거래 중 최신 30건의 
       rows: [
         { ...sale, itemId: 'other' },
         { ...sale, count: 0 },
-        ...rows.slice(24),
-        ...rows.slice(0, 24)
+        ...rows.slice(12),
+        ...rows.slice(0, 12)
       ]
     }
   )
