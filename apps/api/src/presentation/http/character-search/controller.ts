@@ -23,9 +23,10 @@ export class CharacterSearchController {
     routes.onError(createFailureHandler(characterSearchFailureResponse))
 
     routes.get('/', (c) =>
-      respondUnlessDisconnected(c, async () => {
+      respondUnlessDisconnected(c, async (signal) => {
         const search: CharacterSearchResponse = await this.service.search(
-          parseCharacterSearchQuery(c.req.url)
+          parseCharacterSearchQuery(c.req.url),
+          signal
         )
 
         return c.json(search)
@@ -33,9 +34,10 @@ export class CharacterSearchController {
     )
 
     routes.get('/candidates', (c) =>
-      respondUnlessDisconnected(c, async () => {
+      respondUnlessDisconnected(c, async (signal) => {
         const { result, source } = await this.service.candidates(
-          parseCharacterCandidatesQuery(c.req.url)
+          parseCharacterCandidatesQuery(c.req.url),
+          signal
         )
 
         if (source === 'cache') {

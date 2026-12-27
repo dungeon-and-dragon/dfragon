@@ -11,7 +11,7 @@ import {
 } from '@dfragon/server-core/domain/character-detail/index.js'
 import { characterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import { cacheKey, CHARACTER_REFRESH_MIN_INTERVAL_MS } from './character-cache.js'
-import { createSharedFetch } from './shared-fetch.js'
+import { createSharedFetch } from '#application/shared-fetch.js'
 
 const WARNING_CACHE_MAX_CHARACTERS = 1_000
 const FULL_SECTION_CONCURRENCY = 2

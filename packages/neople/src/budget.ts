@@ -152,7 +152,11 @@ export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSig
   }
 
   return {
-    close: signals.close,
+    async close() {
+      await signals.close()
+      // ky의 timeout보다 늦게 끝나는 허가 조회가 취소된 lease를 반환할 때까지 기다린다.
+      await pending
+    },
     acquire(signal: AbortSignal, maintenance?: NeopleMaintenanceGuard) {
       // 같은 프로세스의 대기자마다 DB를 조회하지 않고 맨 앞 요청만 허가를 기다린다.
       return new Promise<ReturnType<typeof lease>>((resolve, reject) => {

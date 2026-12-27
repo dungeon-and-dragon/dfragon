@@ -12,10 +12,14 @@ export function createSharedFetch<T>(fetch: (signal: AbortSignal) => Promise<T>)
   return {
     controller,
     promise,
-    async wait(signal: AbortSignal): Promise<T> {
+    async wait(signal?: AbortSignal): Promise<T> {
       waiters++
       let cancel: () => void = () => undefined
       try {
+        if (!signal) {
+          return await promise
+        }
+
         return await new Promise<T>((resolve, reject) => {
           cancel = () => reject(signal.reason)
           signal.addEventListener('abort', cancel, { once: true })
@@ -25,7 +29,7 @@ export function createSharedFetch<T>(fetch: (signal: AbortSignal) => Promise<T>)
           }
         })
       } finally {
-        signal.removeEventListener('abort', cancel)
+        signal?.removeEventListener('abort', cancel)
         waiters--
         if (waiters === 0 && !settled) {
           controller.abort()

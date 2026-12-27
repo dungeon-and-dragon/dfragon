@@ -10,6 +10,9 @@ import {
 } from '@dfragon/database'
 import {
   type NeopleFeature,
+  type NeopleMaintenanceGuard,
+  type ScheduleNeopleRequest,
+  NeopleRequestFailure,
   type NeopleRequestLog,
   type RecordNeopleCall,
   createNeopleClient,
@@ -45,7 +48,10 @@ import {
 } from '#infrastructure/neople/index.js'
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
-import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
+import {
+  createPostgresNeopleBudget,
+  DatabaseClearStatsRepository
+} from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
 import { createDevelopmentNeopleScheduler } from './development-neople.js'
@@ -165,17 +171,80 @@ function createDatabaseSubscribers(
   }
 }
 
+type ApiNeople = ReturnType<typeof createPostgresNeopleBudget> & {
+  maintenance?: NeopleMaintenanceGuard
+}
+
+function createApiRequests(development: boolean, connection: ApiNeople) {
+  const dispatch = development ? createDevelopmentNeopleScheduler() : undefined
+  const active = new Set<Promise<unknown>>()
+  const shutdown = new AbortController()
+  let closing: Promise<void> | undefined
+
+  // 개발 큐의 대기 시간이 만료돼도 진행 중인 DB 호출과 늦게 받은 lease 반환은 끝까지 기다린다.
+  async function track<Result>(task: Promise<Result>): Promise<Result> {
+    active.add(task)
+
+    try {
+      return await task
+    } finally {
+      active.delete(task)
+    }
+  }
+
+  const schedule: ScheduleNeopleRequest = async (request, signal) => {
+    if (shutdown.signal.aborted) {
+      throw new NeopleRequestFailure('unavailable')
+    }
+
+    const combined = signal ? AbortSignal.any([signal, shutdown.signal]) : shutdown.signal
+
+    if (dispatch) {
+      return dispatch((onFetch, waiting) => track(request(onFetch, waiting)), combined)
+    }
+
+    return track(request(undefined, combined))
+  }
+
+  async function drain() {
+    shutdown.abort()
+    await Promise.allSettled([...active])
+    await connection.close()
+  }
+
+  return {
+    schedule,
+    stop: () => shutdown.abort(),
+    close() {
+      closing ??= drain()
+
+      return closing
+    }
+  }
+}
+
 export function createApiRuntimeOptions(
   configuration: RuntimeConfiguration,
+  connection: ApiNeople,
   log?: NeopleRequestLog | RecordNeopleCall
 ): ApiHttpAppOptions {
-  const schedule = configuration.development ? createDevelopmentNeopleScheduler() : undefined
+  const {
+    schedule,
+    stop: stopNeople,
+    close: closeNeople
+  } = createApiRequests(configuration.development, connection)
   const labIconCacheScope = configuration.development ? 'dev' : undefined
 
   function clientFor(feature: NeopleFeature) {
     const logging = typeof log === 'function' ? log : log?.forFeature(feature)
 
-    return createNeopleClient(configuration.apiKey, logging, schedule)
+    return createNeopleClient(
+      configuration.apiKey,
+      logging,
+      schedule,
+      connection.maintenance,
+      connection.budget
+    )
   }
 
   const {
@@ -213,6 +282,8 @@ export function createApiRuntimeOptions(
     },
     details: { fetchDetails, fetchSection, catalog },
     ...database,
+    stopNeople,
+    closeNeople,
     labIconCacheScope,
     fetchCharacterImage,
     todayGrade: { fetchShopGrade },
@@ -233,11 +304,27 @@ export function createApiRuntimeOptions(
   }
 }
 
-export async function createApiRuntime(configuration: RuntimeConfiguration, log: NeopleRequestLog) {
-  const runtime = await createApiHttpApp(createApiRuntimeOptions(configuration, log))
+export async function createApiRuntime(
+  configuration: RuntimeConfiguration,
+  log: NeopleRequestLog,
+  environment: NodeJS.ProcessEnv
+) {
+  const service = configuration.development ? 'api-dev' : 'api'
+  const connection = createPostgresNeopleBudget(service, environment)
+  let options: ApiHttpAppOptions | undefined
 
-  // 첫 요청이 계산을 기다리지 않게 listen을 기다리지 않고 최신 주를 미리 계산한다. 실패는 진단 code로 남고 던지지 않는다.
-  runtime.refreshClearStats()
+  try {
+    options = createApiRuntimeOptions(configuration, connection, log)
+    const runtime = await createApiHttpApp(options)
 
-  return runtime
+    // 첫 요청이 계산을 기다리지 않게 listen을 기다리지 않고 최신 주를 미리 계산한다.
+    runtime.refreshClearStats()
+
+    return runtime
+  } catch (error) {
+    const close = options?.closeNeople ?? connection.close
+    await close().catch(() => undefined)
+
+    throw error
+  }
 }

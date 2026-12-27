@@ -32,7 +32,7 @@ async function startApp(
   calls: NeopleRequestLog
 ): Promise<HttpAppHandle> {
   const hostname = configuration.localHttps === undefined ? undefined : '127.0.0.1'
-  const { app } = await createApiRuntime(configuration, calls)
+  const { app } = await createApiRuntime(configuration, calls, process.env)
 
   try {
     await app.listen(configuration.port, hostname)

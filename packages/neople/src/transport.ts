@@ -18,7 +18,7 @@ import {
 
 export type FetchTransport = (request: Request, init?: RequestInit) => Promise<Response>
 export type ScheduleNeopleRequest = <Result>(
-  request: (onFetch?: () => void) => Promise<Result>,
+  request: (onFetch?: () => void, scheduledSignal?: AbortSignal) => Promise<Result>,
   signal?: AbortSignal
 ) => Promise<Result>
 
@@ -149,7 +149,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
 
         checkMaintenance()
 
-        return await schedule((onFetch) => {
+        return await schedule((onFetch, scheduledSignal) => {
           let lease: Awaited<ReturnType<NeopleBudget['acquire']>> | undefined
           let errorStatus: number | undefined
 
@@ -161,6 +161,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
           return neople
             .get(path, {
               ...options,
+              signal: scheduledSignal ?? options.signal,
               fetch: async (request: Request, init?: RequestInit) => {
                 if (deps.budget) {
                   lease = await deps.budget.acquire(request.signal, maintenance)
