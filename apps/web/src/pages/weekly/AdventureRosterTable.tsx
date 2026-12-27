@@ -16,7 +16,11 @@ import {
 } from '@dfragon/ui'
 import { type CSSProperties, type DragEvent, useEffect, useState } from 'react'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
-import { DEFAULT_ROSTER_PREFERENCES, updateRosterPreferences } from '#shared/ui/table-preferences'
+import {
+  DEFAULT_ROSTER_PREFERENCES,
+  ROSTER_PAGE_SIZES,
+  updateRosterPreferences
+} from '#shared/ui/table-preferences'
 import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnSettings'
 import { useTableScroll } from '#shared/ui/useTableScroll'
 import { StateMessage } from '#shared/ui/StateMessage'
@@ -60,7 +64,7 @@ export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
 export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[52px]'
 
 const DEFAULT_ROSTER_PAGE_SIZE = DEFAULT_ROSTER_PREFERENCES.pageSize
-const ROSTER_PAGE_SIZE_ITEMS = [8, 16, 24].map((size) => ({
+const ROSTER_PAGE_SIZE_ITEMS = ROSTER_PAGE_SIZES.map((size) => ({
   value: String(size),
   label: `${size}개씩`
 }))
@@ -327,7 +331,7 @@ export function AdventureRosterTable({
 
   function handleReset(): void {
     setLocalFilter(EMPTY_ROSTER_FILTER)
-    setLocalPagination({ pageIndex: 0, pageSize: DEFAULT_ROSTER_PAGE_SIZE })
+    resetToFirstPage()
     table.reset()
     onResetPreferences?.()
   }
@@ -343,7 +347,8 @@ export function AdventureRosterTable({
   }
 
   const showPagination =
-    table.pageCount > 1 || table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
+    table.totalRowCount > ROSTER_PAGE_SIZES[0] ||
+    table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
 
   return (
     <>

@@ -1547,14 +1547,15 @@ it('주간 현황에서 공개 열을 숨기거나 복원하고 콘텐츠 순서
   expect(localStorage.getItem(tableKey)).toBeNull()
 })
 
-it('주간 현황에서 초기화 한 번으로 열 설정, 필터, 정렬, 페이지 크기를 되돌리고 다른 표는 유지한다', async () => {
+it('주간 현황에서 열 설정, 필터, 정렬을 초기화해도 저장한 행 수와 다른 표는 유지한다', async () => {
   const other = {
     version: 1,
     rankings: { columnVisibility: { score: false } }
   }
-  const ownedRoster = { pinned: true, pageSize: 16, groupPageSize: 2 }
+  const ownedRoster = { pinned: true, pageSize: 8, groupPageSize: 2 }
   localStorage.setItem(tableKey, JSON.stringify({ ...other, ownedRoster }))
   await openWeeklyRoster()
+  expect(rosterResetButtons()).toHaveLength(0)
   const initial = rosterHeadings()
   await clickText('main button', '열 설정')
   const popup = document.querySelector<HTMLElement>('[role="dialog"]')!
@@ -1579,6 +1580,7 @@ it('주간 현황에서 초기화 한 번으로 열 설정, 필터, 정렬, 페�
   localStorage.removeItem(tableKey)
   await openWeeklyRoster()
   expect(rosterHeadings()).toEqual(initial)
+  expect(main().querySelector('[aria-label="페이지당 행 수"]')).toBeNull()
   await act(async () => root.render(null))
   localStorage.setItem(tableKey, stored)
   await openWeeklyRoster()
@@ -1593,10 +1595,10 @@ it('주간 현황에서 초기화 한 번으로 열 설정, 필터, 정렬, 페�
   expect(search.value).toBe('')
   expect(main().textContent).not.toContain('정렬 해제')
   expect(main().querySelectorAll('tbody tr')).toHaveLength(2)
-  expect(main().querySelector('[aria-label="페이지당 행 수"]')).toBeNull()
+  expect(main().querySelector('[aria-label="페이지당 행 수"]')?.textContent).toContain('8개씩')
   expect(rosterHeadings()).toEqual(initial)
   const restored = localStorage.getItem(tableKey)!
-  expect(JSON.parse(restored)).toEqual(other)
+  expect(JSON.parse(restored)).toEqual({ ...other, ownedRoster })
 })
 
 function observeRosterWidth() {
@@ -2159,7 +2161,7 @@ it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로
   expect(localStorage.getItem(accountKey)).toBe(grouped)
   expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual({
     version: 1,
-    ownedRoster: { pinned: false, pageSize: 8, groupPageSize: 2 }
+    ownedRoster: { pinned: false, pageSize: 16, groupPageSize: 2 }
   })
   await resetRoster()
   expect(main().querySelector('[aria-label="캐릭터 열 고정 해제"]')).not.toBeNull()
@@ -2351,6 +2353,10 @@ it('통합 목록과 그룹의 열 변경, 그룹별 페이지 이동이나 정�
     expect(main().querySelector('[aria-label="캐릭터31-0 숨기기"]')).not.toBeNull()
   }
 
+  expect(main().querySelectorAll('details[open] tbody tr')).toHaveLength(9)
+  await chooseSelectOption('페이지당 행 수', '8개씩', 'main details[open]')
+  expect(main().querySelectorAll('details[open] tbody tr')).toHaveLength(8)
+  expect(rosterResetButtons()).toHaveLength(0)
   await clickText('main details nav[aria-label="페이지"] button', '2')
   await shown('캐릭터31-8')
   await resetRoster()
@@ -2369,7 +2375,7 @@ it('통합 목록과 그룹의 열 변경, 그룹별 페이지 이동이나 정�
   expect(changes).not.toHaveBeenCalled()
 })
 
-it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 그룹 펼침과 페이지 크기 설정을 유지한다', async () => {
+it('통합 목록은 기본 16명씩 표시하고 그룹 보기를 초기화해도 저장한 행 수를 유지한다', async () => {
   const firstAdv = { ...initialAdventure, adventureId: '31', adventureName: '모험단가' }
   const secondAdv = { ...initialAdventure, adventureId: '32', adventureName: '모험단나' }
   const thirdAdv = { ...initialAdventure, adventureId: '33', adventureName: '모험단다' }
@@ -2382,12 +2388,12 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
     visible: true,
     adventureName: firstAdv.adventureName
   })
-  const firstAdvChars = Array.from({ length: 10 }, (_, idx) => makeChar(idx + 1))
+  const firstAdvChars = Array.from({ length: 17 }, (_, idx) => makeChar(idx + 1))
   const secondAdvChars = [
-    { ...makeChar(11), adventureName: secondAdv.adventureName, characterId: 'g2-char' }
+    { ...makeChar(18), adventureName: secondAdv.adventureName, characterId: 'g2-char' }
   ]
   const thirdAdvChars = [
-    { ...makeChar(12), adventureName: thirdAdv.adventureName, characterId: 'g3-char' }
+    { ...makeChar(19), adventureName: thirdAdv.adventureName, characterId: 'g3-char' }
   ]
   const visibilityPosts: { adventureId: string; body: unknown }[] = []
 
@@ -2428,21 +2434,21 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
 
   await open('/adventures?adventureId=all')
   await shown('페이지캐릭터01')
-  expect(main().querySelectorAll('tbody tr')).toHaveLength(8)
-  expect(main().textContent).not.toContain('페이지캐릭터09')
+  expect(main().querySelectorAll('tbody tr')).toHaveLength(16)
+  expect(main().textContent).not.toContain('페이지캐릭터17')
 
   await clickText('main nav[aria-label="페이지"] button', '2')
-  await shown('페이지캐릭터09')
+  await shown('페이지캐릭터17')
   expect(localStorage.getItem(tableKey)).toBeNull()
-  expect(main().querySelectorAll('tbody tr')).toHaveLength(4)
-  await click('main button[aria-label="페이지캐릭터09 숨기기"]')
+  expect(main().querySelectorAll('tbody tr')).toHaveLength(3)
+  await click('main button[aria-label="페이지캐릭터17 숨기기"]')
   await shown('비공개 처리되었습니다.')
   expect(visibilityPosts).toEqual([
     {
       adventureId: '31',
       body: {
         accountId: '1',
-        targets: [{ serverId: 'cain', characterId: 'page-char-9' }],
+        targets: [{ serverId: 'cain', characterId: 'page-char-17' }],
         visible: false
       }
     }
@@ -2455,7 +2461,9 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
     rankings: { columnSizing: { score: 144 } }
   }
   localStorage.setItem(tableKey, JSON.stringify(other))
-  await chooseSelectOption('페이지당 행 수', '16개씩', 'main')
+  await chooseSelectOption('페이지당 행 수', '24개씩', 'main')
+  expect(main().querySelectorAll('tbody tr')).toHaveLength(19)
+  expect(rosterResetButtons()).toHaveLength(0)
   await click('main button[aria-label="캐릭터 열 고정 해제"]')
   await clickText('main button', '모험단별 그룹')
   expect(main().querySelectorAll('details')).toHaveLength(2)
@@ -2477,7 +2485,7 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
   const grouped = localStorage.getItem(accountKey)
   expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual({
     ...other,
-    ownedRoster: { pinned: false, pageSize: 16, groupPageSize: 3 }
+    ownedRoster: { pinned: false, pageSize: 24, groupPageSize: 3 }
   })
   await act(async () => root.render(null))
   await open('/adventures?adventureId=all')
@@ -2485,14 +2493,17 @@ it('모험단 캐릭터 목록은 8명씩, 그룹 보기는 2개씩 나누고 �
   expect(main().querySelectorAll('details')).toHaveLength(3)
   expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).not.toBeNull()
   await clickText('main button', '통합 목록')
-  await vi.waitFor(() => expect(main().querySelectorAll('tbody tr')).toHaveLength(12))
+  await vi.waitFor(() => expect(main().querySelectorAll('tbody tr')).toHaveLength(19))
   expect(main().querySelector('tbody tr[data-detail]')).toBeNull()
-  expect(main().querySelector('[aria-label="페이지당 행 수"]')?.textContent).toContain('16개씩')
+  expect(main().querySelector('[aria-label="페이지당 행 수"]')?.textContent).toContain('24개씩')
   expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).not.toBeNull()
   await clickText('main button', '모험단별 그룹')
   await resetRoster()
   expect(localStorage.getItem(accountKey)).toBe(grouped)
-  expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual(other)
+  expect(JSON.parse(localStorage.getItem(tableKey)!)).toEqual({
+    ...other,
+    ownedRoster: { pinned: true, pageSize: 24, groupPageSize: 2 }
+  })
   expect(main().querySelector('[aria-label="캐릭터 열 고정 해제"]')).not.toBeNull()
   expect(main().querySelectorAll('details')).toHaveLength(2)
   expect(
