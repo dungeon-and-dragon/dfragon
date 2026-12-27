@@ -42,7 +42,18 @@ function stopReason(upstream: StopInput): StopReason | undefined {
 
 export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSignalJournal) {
   const signals = createStopSignals((signal) => store.report(signal), journal)
+  const writes = new Set<Promise<unknown>>()
   let pending = Promise.resolve()
+
+  async function trackWrite<T>(task: Promise<T>): Promise<T> {
+    writes.add(task)
+
+    try {
+      return await task
+    } finally {
+      writes.delete(task)
+    }
+  }
 
   async function record(token: string, event: LeaseEvent) {
     try {
@@ -56,20 +67,33 @@ export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSig
     let dispatched: Promise<boolean> | undefined
     const reports: ReturnType<typeof signals.enqueue>[] = []
 
+    async function releaseLease() {
+      const deliveries = await Promise.all(reports)
+      const unreported = deliveries.some((delivery) => !delivery.reported)
+      // 중단 보고가 먼저 실패해도 DB 연결을 닫기 전에 전송 시작 기록을 마쳐야 한다.
+      const recorded = await dispatched
+
+      if (unreported || recorded === false) {
+        return
+      }
+
+      await record(token, 'release')
+    }
+
     return {
       async confirm() {
         if (signals.blocked() || performance.now() - before >= MAX_GRANT_AGE_MS) {
           throw unavailable()
         }
 
-        const confirmed = await record(token, 'confirm')
+        const confirmed = await trackWrite(record(token, 'confirm'))
 
         if (!confirmed || signals.blocked() || performance.now() - before >= MAX_GRANT_AGE_MS) {
           throw unavailable()
         }
       },
       dispatched() {
-        dispatched = record(token, 'dispatched')
+        dispatched = trackWrite(record(token, 'dispatched'))
       },
       observe(upstream: StopInput) {
         const reason = stopReason(upstream)
@@ -78,20 +102,9 @@ export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSig
           reports.push(signals.enqueue(reason))
         }
       },
-      async release() {
-        const deliveries = await Promise.all(reports)
-
-        // 같은 응답에서 헤더와 본문이 각각 중단을 알릴 수 있다.
-        if (deliveries.some((delivery) => !delivery.reported)) {
-          return
-        }
-
-        // 실제 전송 시각을 반영하지 못하면 다음 시작을 앞당기지 않도록 만료 때까지 남긴다.
-        if (dispatched && !(await dispatched)) {
-          return
-        }
-
-        await record(token, 'release')
+      release() {
+        // 전송 기록을 기다린 뒤 시작하는 반환 쿼리까지 한 작업으로 추적한다.
+        return trackWrite(releaseLease())
       }
     }
   }
@@ -156,6 +169,11 @@ export function createNeopleBudget(store: NeopleBudgetStore, journal?: NeopleSig
       await signals.close()
       // ky의 timeout보다 늦게 끝나는 허가 조회가 취소된 lease를 반환할 때까지 기다린다.
       await pending
+
+      // 전송 시작 기록을 기다리는 동안 응답이 끝나 반환 작업이 추가될 수 있다.
+      while (writes.size > 0) {
+        await Promise.allSettled(writes)
+      }
     },
     acquire(signal: AbortSignal, maintenance?: NeopleMaintenanceGuard) {
       // 같은 프로세스의 대기자마다 DB를 조회하지 않고 맨 앞 요청만 허가를 기다린다.
