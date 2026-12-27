@@ -390,6 +390,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
           mainStat: engine.mainStat,
           calculateScore: engine.calculate,
           recordSetupWarnings: options.recordCharacterSetupWarnings,
+          saveEquipment: options.epicSoulRecovery?.save,
           reportFailure: reportCode
         })
       : undefined

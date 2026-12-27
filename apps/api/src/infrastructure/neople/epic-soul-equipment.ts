@@ -1,7 +1,10 @@
 import { forwardCause } from '@dfragon/lib/error-chain'
 import { type NeopleClient, NeopleRequestFailure } from '@dfragon/neople'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
-import type { EpicSoulRecoveryDependencies } from '#application/epic-soul-recovery/index.js'
+import {
+  type EpicSoulRecoveryDependencies,
+  hasValidEquipmentList
+} from '#application/epic-soul-recovery/index.js'
 
 export function createNeopleEpicSoulEquipment(
   neople: Pick<NeopleClient, 'character'>
@@ -13,7 +16,7 @@ export function createNeopleEpicSoulEquipment(
       if (
         body.characterId !== identity.characterId ||
         body.serverId !== identity.serverId ||
-        (body.equipment !== null && !Array.isArray(body.equipment))
+        !hasValidEquipmentList(body)
       ) {
         throw new CharacterDetailFailure('api')
       }
