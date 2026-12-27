@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { NeopleMaintenanceController } from '../src/presentation/http/neople-maintenance/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
@@ -67,6 +68,38 @@ test('공개 점검 경로는 시간만 읽기 전용으로 제공하고 DB 오�
   const failure = await fetch(url)
   assert.equal(failure.status, 503)
   assert.deepEqual(await failure.json(), { status: 'unavailable' })
+})
+
+test('동시에 들어온 점검 조회는 DB 요청을 공유하고 실패와 성공 뒤에는 새로 읽는다', async (t) => {
+  let failed = true
+  const read = t.mock.fn(async () => {
+    if (failed) {
+      throw new Error('synthetic database error')
+    }
+
+    return { windows: [] }
+  })
+
+  const routes = new NeopleMaintenanceController(read).routes()
+  const concurrent = () => Promise.all([routes.request('/'), routes.request('/')])
+
+  const failures = await concurrent()
+  assert.deepEqual(
+    failures.map((response) => response.status),
+    [503, 503]
+  )
+  assert.equal(read.mock.callCount(), 1)
+
+  failed = false
+  const responses = await concurrent()
+  assert.deepEqual(
+    responses.map((response) => response.status),
+    [200, 200]
+  )
+  assert.equal(read.mock.callCount(), 2)
+
+  await routes.request('/')
+  assert.equal(read.mock.callCount(), 3)
 })
 
 test('개발 API는 운영 일정을 먼저 받아 점검 시작부터 연장 종료 전까지 Neople을 호출하지 않는다', async (t) => {
