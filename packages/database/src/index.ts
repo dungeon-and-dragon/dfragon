@@ -416,3 +416,9 @@ export type {
   ProfessionRecipeChange,
   ProfessionRecipeVisibility
 } from './profession-recipe-visibility.js'
+export {
+  saveMaintenanceWindow,
+  withdrawMaintenanceWindow,
+  type MaintenanceSchedule,
+  type MaintenanceWindow
+} from './maintenance-windows.js'
