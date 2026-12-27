@@ -95,7 +95,7 @@ export {
   countTimelineSyncRequests,
   deleteTimelineSyncRequest,
   readSeasonBackfillRequestSeasons,
-  releaseStartedTimelineSyncRequests,
+  recoverTimelineSyncRequests,
   releaseTimelineSyncRequest,
   requestTimelineSync
 } from './timeline-sync-request.js'
@@ -344,7 +344,6 @@ export {
   readCharactersTimelineEvents,
   readCharactersTimelineItemCounts,
   readCharactersTimelineItems,
-  readEnhancementBackfilledUntil,
   readRecentTimelineEvents,
   readRecentTimelineItems,
   readSeasonBackfillStates,
@@ -356,7 +355,6 @@ export {
   recordSeasonBackfillCompleted,
   recordTimelineSyncFailure,
   recordTimelineSyncSuccess,
-  replaceEnhancementBackfillRange,
   replaceSeasonBackfillRange,
   replaceTimelineRange
 } from './timeline.js'

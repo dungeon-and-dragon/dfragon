@@ -6,7 +6,7 @@ import {
   claimTimelineSyncRequests,
   deleteTimelineSyncRequest,
   readSeasons,
-  releaseStartedTimelineSyncRequests,
+  recoverTimelineSyncRequests,
   releaseTimelineSyncRequest
 } from '@dfragon/database'
 import type { TimelineSyncRequestRepository } from '#application/timeline-sync/repository.js'
@@ -14,8 +14,8 @@ import type { TimelineSyncRequestRepository } from '#application/timeline-sync/r
 export class DatabaseTimelineSyncRequestRepository implements TimelineSyncRequestRepository {
   constructor(private readonly client: DatabaseClient) {}
 
-  releaseStarted(): Promise<void> {
-    return releaseStartedTimelineSyncRequests(this.client)
+  recover(): Promise<void> {
+    return recoverTimelineSyncRequests(this.client)
   }
 
   claim(kind: TimelineSyncRequestKind, limit: number): Promise<TimelineSyncRequest[]> {

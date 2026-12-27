@@ -1,14 +1,16 @@
-import type { TimelineSyncRequestCount, TimelineSyncRequestKind } from '@dfragon/database'
+import type { TimelineSyncRequestCount } from '@dfragon/database'
+
+type QueueKind = TimelineSyncRequestCount['kind']
 
 // 운영 화면이 API의 메모리 queue 때부터 쓰던 이름이라, 요청 종류를 그 이름으로 내보낸다.
 const QUEUE_NAMES = {
   sync: 'timeline-sync',
   'enhancement-backfill': 'enhancement-backfill',
   'season-backfill': 'season-backfill'
-} as const satisfies Record<TimelineSyncRequestKind, string>
+} as const satisfies Record<QueueKind, string>
 
 export type QueueCountResponse = {
-  name: (typeof QUEUE_NAMES)[TimelineSyncRequestKind]
+  name: (typeof QUEUE_NAMES)[QueueKind]
   waiting: number
   running: number
 }

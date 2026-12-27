@@ -1,5 +1,4 @@
 export {
-  DatabaseEnhancementBackfillRepository,
   DatabaseSeasonBackfillRepository,
   DatabaseTimelineSyncRepository
 } from './character-timeline.js'
