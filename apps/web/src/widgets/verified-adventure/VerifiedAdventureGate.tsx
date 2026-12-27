@@ -8,6 +8,7 @@ import {
   type OwnedAdventure,
   accountErrorMessage,
   accountRequest,
+  characterVisibilitySchema,
   readOwnedAdventures,
   useAccountSession
 } from '#entities/account'
@@ -24,6 +25,13 @@ declare module '@tanstack/react-router' {
 }
 
 const ownedCharactersSchema = adventureCharactersSchema.extend({
+  characters: z
+    .array(
+      adventureCharactersSchema.shape.characters.element.extend({
+        visibility: characterVisibilitySchema.optional()
+      })
+    )
+    .transform((rows) => rows.filter((row) => row.visibility !== 'removed')),
   customOrder: z.boolean().default(false)
 })
 
