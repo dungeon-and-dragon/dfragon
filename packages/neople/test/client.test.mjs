@@ -147,14 +147,16 @@ test('itemId로 조회한 매물과 거래 내역에서 시세 계산에 쓰지 
   const itemId = 'box'
   const listing = { itemId, unitPrice: 300, count: 2, itemName: '상자', auctionNo: 123 }
   const sale = { ...listing, soldDate: '2026-12-01 09:20:31', itemRarity: '레어' }
-  const listings = recordingClient({ rows: [listing] })
-  const sales = recordingClient({ rows: [sale] })
+  const listingBody = { rows: [listing], totalCount: 1 }
+  const saleBody = { rows: [sale], totalCount: 1 }
+  const listings = recordingClient(listingBody)
+  const sales = recordingClient(saleBody)
 
   const listed = await listings.neople.auctionByItemId({ itemId, sort: 'unitPrice:asc', limit: 10 })
   const sold = await sales.neople.auctionSold({ itemId, limit: 10 })
 
-  assert.deepEqual(listed.rows, [listing])
-  assert.deepEqual(sold.rows, [sale])
+  assert.deepEqual(listed, listingBody)
+  assert.deepEqual(sold, saleBody)
 })
 
 test('기본 정보에 명성, 길드가 없으면 null로 돌려준다', async () => {
