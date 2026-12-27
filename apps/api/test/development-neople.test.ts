@@ -24,6 +24,10 @@ test('개발 검색과 초상화는 요청 간격과 본문을 받는 동시 호
   const starts: number[] = []
   let reading = 0
   const mockFetch: typeof fetch = async (request) => {
+    if (request === 'https://api.dfragon.com/neople/maintenance') {
+      return Response.json({ windows: [] })
+    }
+
     assert(request instanceof Request)
     const { hostname } = new URL(request.url)
     assert(['api.neople.co.kr', 'img-api.neople.co.kr'].includes(hostname))
