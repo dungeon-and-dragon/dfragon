@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { AuctionPriceEntry } from '@dfragon/database'
+import { setImmediate } from 'node:timers/promises'
+import type { AuctionPriceEntry, LabItemPriceTarget } from '@dfragon/database'
 import { createNeopleClientForTest, NeopleRequestFailure } from '@dfragon/neople'
 import { AuctionPriceService } from '../src/application/auction-prices/index.js'
 import {
@@ -22,7 +23,7 @@ const SAVES_CREATURE_EGG_LISTING =
 const SAVES_AURA_BOX_LISTING =
   '오라는 정확한 이름 매물과 꼬리표 매물이 없으면 이름이 정확히 `이름 오라 상자`인 매물 가운데 최저가를 저장하고, 다른 상자와 칭호의 오라 상자는 받지 않으며, 정확한 이름 매물이 있으면 상자를 찾지 않는다'
 const KEEPS_SAVED_PRICES_ON_FAILURE =
-  '세 번째 이름의 조회가 실패하면 앞의 두 이름은 저장돼 있고 실패를 그대로 던진다'
+  '한 이름의 경매장 조회가 실패해도 다른 이름의 가격을 저장하고 실패한 이름은 미조회로 둔다'
 
 // 합성 경매장 응답이다. 아이템 이름은 지금은 지운 마법부여 등급표에 있던 카드 이름이고, itemId와 가격은 지어냈다.
 const names = {
@@ -94,19 +95,30 @@ function auctionNeople(
 
 function priceService(
   neople: ReturnType<typeof auctionNeople>['neople'],
-  repository: ReturnType<typeof memoryPrices>['repository']
+  repository: ReturnType<typeof memoryPrices>['repository'],
+  targets: LabItemPriceTarget[]
 ) {
   return new AuctionPriceService(
-    repository,
+    { ...repository, readTargets: async () => targets },
     createNeopleLowestListing(neople),
     createNeopleLowestLevelListing(neople),
     createNeopleItemSearch(neople),
+    assert.fail,
     () => checkedAt
   )
 }
 
 function listed(itemName: string, categories: string[] = ['WEAPON']) {
-  return { itemName, exchanged: false, categories }
+  return { itemName, exchanged: false, categories, checkedAt: null }
+}
+
+function deferred() {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  return { gate, release }
 }
 
 function memoryPrices() {
@@ -178,23 +190,15 @@ test(SAVES_LOWEST_EXACT_LISTING, async () => {
       jsonResponse({ rows: [{ itemId: 'f'.repeat(32), itemName, itemRarity: '유니크' }] })
   )
   const { saved, repository } = memoryPrices()
-  const service = priceService(neople, repository)
-  const progress: [number, number][] = []
+  await priceService(
+    neople,
+    repository,
+    Object.values(names).map((name) => listed(name))
+  ).refresh()
 
-  const checked = await service.refresh(
-    Object.values(names).map((itemName) => listed(itemName)),
-    (done, total) => progress.push([done, total])
-  )
-
-  assert.equal(checked, 3)
   assert.deepEqual(requested, Object.values(names))
   assert.deepEqual(frontRequested, [])
   assert.deepEqual(searched, [names.unlisted])
-  assert.deepEqual(progress, [
-    [1, 3],
-    [2, 3],
-    [3, 3]
-  ])
   assert.deepEqual(saved.get(names.first), {
     itemName: names.first,
     itemId: 'b'.repeat(32),
@@ -219,8 +223,13 @@ test(SAVES_LOWEST_EXACT_LISTING, async () => {
 })
 
 test(EXCHANGED_SKIPS_AUCTION, async () => {
-  const exchanged = { itemName: names.first, exchanged: true, categories: ['TITLE'] }
-  const unknown = { itemName: names.comma, exchanged: true, categories: ['TITLE'] }
+  const exchanged = {
+    itemName: names.first,
+    exchanged: true,
+    checkedAt: null,
+    categories: ['TITLE']
+  }
+  const unknown = { itemName: names.comma, exchanged: true, checkedAt: null, categories: ['TITLE'] }
   const { neople, requested, frontRequested, searched } = auctionNeople(
     () => jsonResponse({ rows: [] }),
     (itemName) => {
@@ -238,7 +247,7 @@ test(EXCHANGED_SKIPS_AUCTION, async () => {
   )
   const { saved, repository } = memoryPrices()
 
-  await priceService(neople, repository).refresh([exchanged, unknown])
+  await priceService(neople, repository, [exchanged, unknown]).refresh()
 
   assert.deepEqual(requested, [])
   assert.deepEqual(frontRequested, [])
@@ -304,12 +313,12 @@ test(SAVES_LOWEST_LEVEL_LISTING, async () => {
 
   const { saved, repository } = memoryPrices()
 
-  await priceService(neople, repository).refresh([
+  await priceService(neople, repository, [
     listed(leveledTitle, ['TITLE']),
     listed(leveledCreature, ['CREATURE']),
     listed(leveledAura, ['AURA']),
     listed(exactTitle, ['TITLE'])
-  ])
+  ]).refresh()
 
   assert.deepEqual(requested, [leveledTitle, leveledCreature, leveledAura, exactTitle])
   assert.deepEqual(frontRequested, [leveledTitle, leveledCreature, leveledAura])
@@ -378,20 +387,16 @@ test(SAVES_MIDDLE_LEVEL_TAG_LISTING, async () => {
 
   const { saved, repository } = memoryPrices()
 
-  await priceService(neople, repository).refresh([
+  await priceService(neople, repository, [
     listed(platinumEgg, ['CREATURE']),
     listed(plainEgg, ['CREATURE']),
     listed(unlistedEgg, ['CREATURE'])
-  ])
+  ]).refresh()
 
-  assert.deepEqual(frontRequested, [
-    platinumEgg,
-    '합성 재단사 플래티넘',
-    plainEgg,
-    '합성 응원단',
-    unlistedEgg,
-    '합성 빈'
-  ])
+  assert.deepEqual(
+    frontRequested.toSorted(),
+    [platinumEgg, plainEgg, unlistedEgg, '합성 재단사 플래티넘', '합성 응원단', '합성 빈'].sort()
+  )
   assert.deepEqual(searched, [unlistedEgg])
   assert.deepEqual(saved.get(platinumEgg), {
     itemName: platinumEgg,
@@ -453,13 +458,13 @@ test(SAVES_CREATURE_EGG_LISTING, async () => {
 
   const { saved, repository } = memoryPrices()
 
-  await priceService(neople, repository).refresh([
+  await priceService(neople, repository, [
     listed(eggCreature, ['CREATURE']),
     listed(leveledEggCreature, ['CREATURE']),
     listed(taggedCreature, ['CREATURE']),
     listed(possessiveEggCreature, ['CREATURE']),
     listed(eggTitle, ['TITLE'])
-  ])
+  ]).refresh()
 
   assert.deepEqual(searched, [eggTitle])
   assert.deepEqual(saved.get(eggCreature), {
@@ -527,22 +532,25 @@ test(SAVES_AURA_BOX_LISTING, async () => {
 
   const { saved, repository } = memoryPrices()
 
-  await priceService(neople, repository).refresh([
+  await priceService(neople, repository, [
     listed(boxedAura, ['AURA']),
     listed(packagedAura, ['AURA']),
     listed(exactAura, ['AURA']),
     listed(boxTitle, ['TITLE'])
-  ])
+  ]).refresh()
 
-  assert.deepEqual(requested, [
-    boxedAura,
-    `${boxedAura} 오라 상자`,
-    packagedAura,
-    `${packagedAura} 오라 상자`,
-    exactAura,
-    boxTitle
-  ])
-  assert.deepEqual(searched, [packagedAura, boxTitle])
+  assert.deepEqual(
+    requested.toSorted(),
+    [
+      boxedAura,
+      packagedAura,
+      exactAura,
+      boxTitle,
+      `${boxedAura} 오라 상자`,
+      `${packagedAura} 오라 상자`
+    ].sort()
+  )
+  assert.deepEqual(searched.toSorted(), [packagedAura, boxTitle].sort())
   assert.deepEqual(saved.get(boxedAura), {
     itemName: boxedAura,
     itemId: 'b'.repeat(32),
@@ -585,11 +593,431 @@ test(KEEPS_SAVED_PRICES_ON_FAILURE, async () => {
     })
   })
   const { saved, repository } = memoryPrices()
-  const service = priceService(neople, repository)
-
-  await assert.rejects(
-    service.refresh(itemNames.map((itemName) => listed(itemName))),
-    NeopleRequestFailure
+  const service = priceService(
+    neople,
+    repository,
+    itemNames.map((name) => listed(name))
   )
+
+  await service.refresh()
   assert.deepEqual([...saved.keys()], [names.first, names.comma])
 })
+
+test('DB에서 읽은 가격과 매물 없음은 5분간 재사용하고, 만료와 미조회만 갱신한다', async () => {
+  const { saved, repository } = memoryPrices()
+  let now = checkedAt.getTime()
+  const requested: string[] = []
+  const service = new AuctionPriceService(
+    {
+      ...repository,
+      readTargets: async () => [
+        { ...listed(names.first), checkedAt },
+        { ...listed(names.unlisted), checkedAt },
+        { ...listed(names.comma), checkedAt: saved.get(names.comma)?.checkedAt ?? null }
+      ]
+    },
+    async (itemName) => {
+      requested.push(itemName)
+
+      return null
+    },
+    async () => null,
+    async () => null,
+    assert.fail,
+    () => new Date(now)
+  )
+
+  now += 299_999
+  await service.refresh()
+  await service.refresh()
+  assert.deepEqual(requested, [names.comma])
+  now += 1
+  await service.refresh()
+  assert.deepEqual(requested, [names.comma, names.first, names.unlisted])
+  assert.deepEqual(saved.get(names.unlisted)?.checkedAt, new Date(now))
+  assert.equal(saved.get(names.unlisted)?.unitPrice, null)
+})
+
+test('겹치는 요청은 이름마다 한 번만 조회하고 요청 전체에서 동시에 여덟 개까지만 갱신한다', async () => {
+  const targets = Array.from({ length: 20 }, (_, index) => listed(`합성 카드 ${index}`))
+  const { saved, repository } = memoryPrices()
+  const { gate, release } = deferred()
+  const requested: string[] = []
+  let active = 0
+  let maximum = 0
+  const service = new AuctionPriceService(
+    { ...repository, readTargets: async () => targets },
+    async (name) => {
+      requested.push(name)
+      active += 1
+      maximum = Math.max(active, maximum)
+      await gate
+      active -= 1
+
+      return { itemId: name, itemRarity: null, unitPrice: 100 }
+    },
+    async () => null,
+    async () => null,
+    assert.fail
+  )
+  const first = service.refresh(({ itemName }) => itemName === targets[0].itemName)
+  const second = service.refresh()
+  await setImmediate()
+  assert.equal(requested.length, 8)
+  release()
+  await Promise.all([first, second])
+  assert.equal(maximum, 8)
+  assert.deepEqual(requested.toSorted(), targets.map(({ itemName }) => itemName).sort())
+  assert.equal(saved.size, 20)
+})
+
+test('점검과 timeout은 저장된 가격과 확인 시각을 유지하고 1분 후 재시도한다', async () => {
+  const previous = {
+    itemName: names.first,
+    itemId: 'a',
+    itemRarity: null,
+    unitPrice: 100,
+    checkedAt
+  }
+  const { saved, repository } = memoryPrices()
+  saved.set(names.first, previous)
+  let attempts = 0
+  let now = checkedAt.getTime() + 300_000
+  const service = new AuctionPriceService(
+    { ...repository, readTargets: async () => [{ ...listed(names.first), checkedAt }] },
+    async () => {
+      attempts += 1
+      if (attempts === 1) {
+        throw new NeopleRequestFailure('unavailable')
+      }
+
+      if (attempts === 2) {
+        throw new NeopleRequestFailure('timeout')
+      }
+
+      return { itemId: 'b', itemRarity: null, unitPrice: 200 }
+    },
+    async () => null,
+    async () => null,
+    assert.fail,
+    () => new Date(now)
+  )
+
+  for (const count of [1, 2]) {
+    await service.refresh()
+    now += 59_999
+    await service.refresh()
+    assert.equal(attempts, count)
+    assert.deepEqual(saved.get(names.first), previous)
+    now += 1
+  }
+  await service.refresh()
+  assert.equal(saved.get(names.first)?.unitPrice, 200)
+  assert.deepEqual(saved.get(names.first)?.checkedAt, new Date(now))
+})
+
+test('가격 조회가 길어지면 목록은 먼저 응답하고 뒤따른 요청이 같은 조회 결과를 받는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { saved, repository } = memoryPrices()
+  const { gate, release } = deferred()
+  let attempts = 0
+  const service = new AuctionPriceService(
+    { ...repository, readTargets: async () => [listed(names.first)] },
+    async () => {
+      attempts += 1
+      await gate
+
+      return { itemId: 'a', itemRarity: null, unitPrice: 300 }
+    },
+    async () => null,
+    async () => null,
+    assert.fail
+  )
+  const first = service.refresh()
+  await setImmediate()
+  t.mock.timers.tick(1500)
+  await first
+  assert.equal(saved.size, 0)
+  const second = service.refresh()
+  await setImmediate()
+  release()
+  await second
+  assert.equal(attempts, 1)
+  assert.equal(saved.get(names.first)?.unitPrice, 300)
+})
+
+test('변형만 실패하면 1분 뒤 그 이름만 재시도하고, 기본 이름의 5분이 지나면 변형도 같이 갱신한다', async () => {
+  const baseName = '합성 칭호'
+  const variant = '합성 칭호[40Lv]'
+  const { saved, repository } = memoryPrices()
+  const requested: string[] = []
+  let now = checkedAt.getTime()
+  const service = new AuctionPriceService(
+    {
+      ...repository,
+      readTargets: async () => [
+        { ...listed(baseName, ['TITLE']), checkedAt: saved.get(baseName)?.checkedAt ?? null },
+        {
+          ...listed(variant, ['TITLE']),
+          baseName,
+          checkedAt: saved.get(variant)?.checkedAt ?? null
+        }
+      ]
+    },
+    async (name) => {
+      requested.push(name)
+      if (name === variant && now === checkedAt.getTime()) {
+        throw new NeopleRequestFailure('timeout')
+      }
+      const unitPrice = name === variant ? 100 : 200
+
+      return { itemId: name, itemRarity: null, unitPrice }
+    },
+    async () => null,
+    async () => null,
+    assert.fail,
+    () => new Date(now)
+  )
+
+  await service.refresh()
+  assert.deepEqual(requested, [baseName, variant])
+  assert.equal(saved.get(baseName)?.unitPrice, 200)
+  assert.equal(saved.has(variant), false)
+
+  requested.length = 0
+  now += 60_000
+  await service.refresh()
+  assert.deepEqual(requested, [variant])
+  assert.equal(saved.get(variant)?.unitPrice, 100)
+
+  requested.length = 0
+  now += 240_000
+  await service.refresh()
+  assert.deepEqual(requested, [baseName, variant])
+  assert.deepEqual(saved.get(baseName)?.checkedAt, new Date(now))
+  assert.deepEqual(saved.get(variant)?.checkedAt, new Date(now))
+})
+
+for (const stage of ['조회', '저장']) {
+  test(`299초에 시작한 변형 재시도가 ${stage} 중일 때 300초에 만료된 기본 이름과 함께 비교할 수 있다`, async () => {
+    const baseName = '합성 칭호'
+    const variant = '합성 칭호[40Lv]'
+    const { saved, repository } = memoryPrices()
+    const retry = deferred()
+    const requested: string[] = []
+    let now = checkedAt.getTime()
+    const service = new AuctionPriceService(
+      {
+        readTargets: async () => [
+          { ...listed(baseName, ['TITLE']), checkedAt: saved.get(baseName)?.checkedAt ?? null },
+          {
+            ...listed(variant, ['TITLE']),
+            baseName,
+            checkedAt: saved.get(variant)?.checkedAt ?? null
+          }
+        ],
+        record: async (entry) => {
+          if (entry.itemName === variant && stage === '저장') {
+            await retry.gate
+          }
+          await repository.record(entry)
+        }
+      },
+      async (name) => {
+        requested.push(name)
+        if (name === variant) {
+          if (now === checkedAt.getTime()) {
+            throw new NeopleRequestFailure('timeout')
+          }
+
+          if (stage === '조회') {
+            await retry.gate
+          }
+        }
+        const unitPrice = name === variant ? 100 : 200
+
+        return { itemId: name, itemRarity: null, unitPrice }
+      },
+      async () => null,
+      async () => null,
+      assert.fail,
+      () => new Date(now)
+    )
+
+    await service.refresh()
+    assert.equal(saved.has(variant), false)
+    requested.length = 0
+    now += 299_000
+    const first = service.refresh()
+    await setImmediate()
+    assert.deepEqual(requested, [variant])
+    now += 1000
+    const second = service.refresh()
+    await setImmediate()
+    retry.release()
+    await Promise.all([first, second])
+
+    const base = saved.get(baseName)
+    const cheaper = saved.get(variant)
+    assert.ok(base && cheaper)
+    assert.ok(base.checkedAt.getTime() >= checkedAt.getTime() + 299_000)
+    assert.equal(cheaper.unitPrice, 100)
+    assert.ok(cheaper.checkedAt >= base.checkedAt)
+    await service.refresh()
+    assert.deepEqual(requested, [variant, baseName])
+  })
+}
+
+test('변형 저장이 먼저 끝나면 기본 이름의 조회를 기다리는 다른 요청도 그 변형을 재사용한다', async () => {
+  const baseName = '합성 칭호'
+  const variant = '합성 칭호[40Lv]'
+  const { saved, repository } = memoryPrices()
+  const write = deferred()
+  const requested: string[] = []
+  let now = checkedAt.getTime()
+  const service = new AuctionPriceService(
+    {
+      readTargets: async () => [
+        listed(baseName, ['TITLE']),
+        {
+          ...listed(variant, ['TITLE']),
+          baseName,
+          checkedAt: saved.get(variant)?.checkedAt ?? null
+        }
+      ],
+      record: async (entry) => {
+        if (entry.itemName === baseName) {
+          await write.gate
+        }
+        await repository.record(entry)
+      }
+    },
+    async (name) => {
+      requested.push(name)
+
+      return { itemId: name, itemRarity: null, unitPrice: 100 }
+    },
+    async () => null,
+    async () => null,
+    assert.fail,
+    () => new Date(now)
+  )
+
+  const first = service.refresh()
+  await setImmediate()
+  assert.deepEqual([...saved.keys()], [variant])
+  now += 1
+  const second = service.refresh()
+  await setImmediate()
+  write.release()
+  await Promise.all([first, second])
+  assert.deepEqual(requested, [baseName, variant])
+  assert.deepEqual(saved.get(baseName)?.checkedAt, saved.get(variant)?.checkedAt)
+})
+
+test('다음 요청이 DB에서 이전 가격을 읽는 동안 저장이 끝나도 같은 이름을 다시 조회하지 않는다', async () => {
+  const write = deferred()
+  const read = deferred()
+  const { saved, repository } = memoryPrices()
+  let reads = 0
+  let calls = 0
+  const service = new AuctionPriceService(
+    {
+      readTargets: async () => {
+        const current = saved.get(names.first)?.checkedAt ?? null
+        reads += 1
+        if (reads === 2) {
+          await read.gate
+        }
+
+        return [{ ...listed(names.first), checkedAt: current }]
+      },
+      record: async (entry) => {
+        await write.gate
+        await repository.record(entry)
+      }
+    },
+    async () => {
+      calls += 1
+
+      return { itemId: 'a', itemRarity: null, unitPrice: 100 }
+    },
+    async () => null,
+    async () => null,
+    assert.fail
+  )
+
+  const first = service.refresh()
+  await setImmediate()
+  const second = service.refresh()
+  assert.equal(reads, 2)
+  assert.equal(saved.size, 0)
+  write.release()
+  await first
+  assert.equal(saved.get(names.first)?.unitPrice, 100)
+  read.release()
+  await second
+  assert.equal(calls, 1)
+})
+
+for (const delayed of [false, true]) {
+  const timing = delayed ? '응답 후' : '응답 전'
+  test(`${timing} DB 저장 실패를 보고하고 그 이름만 1분 뒤 다시 갱신한다`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { saved, repository } = memoryPrices()
+    const write = deferred()
+    const requested: string[] = []
+    let failures = 0
+    let now = checkedAt.getTime()
+    const service = new AuctionPriceService(
+      {
+        readTargets: async () =>
+          [names.first, names.comma].map((name) => ({
+            ...listed(name),
+            checkedAt: saved.get(name)?.checkedAt ?? null
+          })),
+        record: async (entry) => {
+          if (entry.itemName === names.first && now === checkedAt.getTime()) {
+            if (delayed) {
+              await write.gate
+            }
+            throw new Error('synthetic storage failure')
+          }
+          await repository.record(entry)
+        }
+      },
+      async (itemName) => {
+        requested.push(itemName)
+
+        return { itemId: itemName, itemRarity: null, unitPrice: 300 }
+      },
+      async () => null,
+      async () => null,
+      () => {
+        failures += 1
+      },
+      () => new Date(now)
+    )
+
+    const response = service.refresh()
+    if (delayed) {
+      await setImmediate()
+      t.mock.timers.tick(1500)
+      await response
+      assert.equal(failures, 0)
+      write.release()
+      await setImmediate()
+    }
+    await response
+    assert.equal(failures, 1)
+    assert.deepEqual([...saved.keys()], [names.comma])
+    now += 59_999
+    await service.refresh()
+    assert.deepEqual(requested, [names.first, names.comma])
+    now += 1
+    await service.refresh()
+    assert.deepEqual(requested, [names.first, names.comma, names.first])
+    assert.equal(saved.get(names.first)?.unitPrice, 300)
+    assert.equal(failures, 1)
+  })
+}

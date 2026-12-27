@@ -12,6 +12,7 @@ import { createJobSchedule } from '../src/infrastructure/jobs/scheduler.js'
 import type { ReportJobEvent } from '../src/application/jobs/ports.js'
 import type { JobRepository } from '../src/application/jobs/repository.js'
 import { type JobDefinition, defineJob } from '../src/application/jobs/definition.js'
+import { createJobRunCleanupJob, JobRunCleanupService } from '../src/application/jobs/index.js'
 import { JobRunService } from '../src/application/jobs/run.js'
 import { JobSchedulerService } from '../src/application/jobs/scheduler.js'
 
@@ -397,4 +398,24 @@ test('요청 행은 running을 거쳐 succeeded가 되고, schema에 맞지 않�
       { jobName: 'daily', status: 'failed', summary: null, errorCodes: ['INVALID_JOB_ARGS'] }
     ]
   )
+})
+
+test('실행 이력 정리는 가격 조회와 독립적으로 180일이 지난 가격 이력도 지운다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T12:00:00Z') })
+  const cutoffs: Date[] = []
+  const job = createJobRunCleanupJob(
+    new JobRunCleanupService({
+      deleteJobRunsFinishedBefore: async () => 1,
+      deleteWorkerEventsBefore: async () => 2,
+      deleteAuctionPriceHistoryBefore: async (before) => {
+        cutoffs.push(before)
+
+        return 3
+      }
+    })
+  )
+
+  const result = await job.run({}, { reportProgress: () => undefined })
+  assert.deepEqual(cutoffs, [new Date('2026-06-01T12:00:00Z')])
+  assert.deepEqual(result, { deleted: 1, deletedEvents: 2, deletedPrices: 3 })
 })
