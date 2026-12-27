@@ -61,10 +61,12 @@
     "@dfragon/server-core": "workspace:*",
     "croner": "catalog:",
     "date-fns": "catalog:",
+    "jsdom": "catalog:",
     "p-queue": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/jsdom": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

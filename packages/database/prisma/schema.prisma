@@ -893,3 +893,20 @@ model AdventurePendingMembership {
   @@index([adventureId, observedAt])
   @@map("adventure_pending_memberships")
 }
+
+model DnfMaintenanceWindow {
+  noticeId    String    @id @map("notice_id")
+  noticeUrl   String    @map("notice_url")
+  title       String
+  kind        String?
+  scope       String
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(3)
+  parseStatus String    @map("parse_status")
+  sourceHash  String    @map("source_hash")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  checkedAt   DateTime  @map("checked_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @map("updated_at") @db.Timestamptz(3)
+
+  @@map("dnf_maintenance_windows")
+}

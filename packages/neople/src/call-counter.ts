@@ -10,6 +10,7 @@ export type NeopleOperation =
   | 'searchItems'
   | 'itemShop'
   | 'auction'
+  | 'auctionSold'
   | 'skill'
 
 export type RecordNeopleCall = (operation: NeopleOperation) => void

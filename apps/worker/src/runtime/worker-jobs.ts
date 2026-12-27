@@ -13,13 +13,16 @@ import { ItemDictionaryService } from '@dfragon/server-core/application/item-dic
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
 import { createAuctionPriceJob } from '#application/auction-prices/index.js'
+import { createMaintenanceJob, MaintenanceService } from '#application/maintenance/index.js'
+import { DnfMaintenanceNotices } from '#infrastructure/notices/index.js'
 import { createLabCandidateWearCountJob } from '#application/lab-candidates/index.js'
 import {
   DatabaseAcquisitionItemRepository,
   DatabaseStatsJobRepository,
   DatabaseJobRunCleanupRepository,
   DatabaseLabCandidateWearCountRepository,
-  DatabaseLabItemRepository
+  DatabaseLabItemRepository,
+  DatabaseMaintenanceRepository
 } from '#infrastructure/database/index.js'
 import {
   StatsJobService,
@@ -57,8 +60,14 @@ export function createWorkerJobs(
     findItem
   )
 
+  const maintenanceService = new MaintenanceService(
+    new DnfMaintenanceNotices(),
+    new DatabaseMaintenanceRepository(client)
+  )
+
   return [
     createJobRunCleanupJob(cleanupService),
+    createMaintenanceJob(maintenanceService),
     createSkillAdoptionJob(statsService),
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
