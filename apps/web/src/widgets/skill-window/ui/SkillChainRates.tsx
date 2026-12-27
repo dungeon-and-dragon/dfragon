@@ -1,10 +1,9 @@
 import { ChevronRightIcon } from '@dfragon/ui'
 import { Fragment } from 'react'
 import { type SkillChain, SkillSprite } from '#entities/catalog'
-import { SKILL_ICON } from './skill-classes'
+import { EMPTY_SKILL_ICON, SKILL_ICON } from './skill-classes'
 
 const HEADING = 'section-title'
-const EMPTY_CELL = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
 
 export type SkillChainRate = Readonly<{
   key: string
@@ -43,7 +42,7 @@ export function SkillChainRates({
                     <SkillSprite icon={icon} label={name} />
                   </span>
                 ) : (
-                  <span aria-hidden="true" className={EMPTY_CELL} />
+                  <span aria-hidden="true" className={EMPTY_SKILL_ICON} />
                 )}
               </Fragment>
             ))}

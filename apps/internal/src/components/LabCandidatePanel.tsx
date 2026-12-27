@@ -177,7 +177,7 @@ function CandidateIcon({
   return (
     <span
       aria-hidden="true"
-      className={`relative ${ICON_SIZE_CLASSES[size]} shrink-0 select-none box-border overflow-hidden rounded-control border bg-inset ${icon}`}
+      className={`relative ${ICON_SIZE_CLASSES[size]} shrink-0 select-none box-border overflow-hidden rounded-icon border bg-inset ${icon}`}
       style={{ borderColor: 'currentColor' }}
     >
       {hasIcon && iconUpdatedAt !== null && (

@@ -165,6 +165,7 @@ function CurrencyRow({ currency }: { currency: LabCurrency }): React.JSX.Element
         className="m-0 flex flex-wrap items-center gap-3"
       >
         <img
+          className="rounded-icon"
           src={iconUrl(currency.id, currency.updatedAt)}
           alt=""
           width={ICON_SIZE}

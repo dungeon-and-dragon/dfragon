@@ -50,11 +50,22 @@ function DetailIcon({
   const iconUrl = useLabItemIconUrl()
 
   if (detail === undefined || !detail.hasIcon || removing) {
-    return <span aria-hidden="true" className="inline-block size-[28px] border border-line" />
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block size-game-icon rounded-icon border border-line"
+      />
+    )
   }
 
   return (
-    <img src={iconUrl(itemName, detail.updatedAt)} alt="" width={ICON_SIZE} height={ICON_SIZE} />
+    <img
+      className="rounded-icon"
+      src={iconUrl(itemName, detail.updatedAt)}
+      alt=""
+      width={ICON_SIZE}
+      height={ICON_SIZE}
+    />
   )
 }
 

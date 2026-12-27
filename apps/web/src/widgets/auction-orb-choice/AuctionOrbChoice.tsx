@@ -70,9 +70,9 @@ function AuctionOrbCard({ orb, selected, onSelect, count, pending }: CardProps) 
     <article className={`relative flex min-w-0 flex-col gap-2 rounded-control border p-3 ${tone}`}>
       <div className="flex items-center gap-2">
         {orb.icon ? (
-          <img width={28} height={28} alt="" src={orb.icon} className="shrink-0" />
+          <img width={28} height={28} alt="" src={orb.icon} className="shrink-0 rounded-icon" />
         ) : (
-          <span aria-hidden="true" className="size-[28px] shrink-0 bg-inset" />
+          <span aria-hidden="true" className="size-game-icon shrink-0 rounded-icon bg-inset" />
         )}
         <div className="min-w-0">
           <h2 className="m-0 text-sm font-semibold">

@@ -19,7 +19,7 @@ export function ItemLabel({
     <span className="inline-flex min-w-0 items-center gap-2 text-left">
       {src && (
         <img
-          className={`${size} shrink-0 object-contain [image-rendering:pixelated]`}
+          className={`${size} shrink-0 rounded-icon object-contain [image-rendering:pixelated]`}
           src={src}
           alt=""
         />

@@ -103,7 +103,7 @@ export function ItemDetailTooltip({
 }): React.JSX.Element {
   const icon =
     iconUrl !== null ? (
-      <img src={iconUrl} alt="" className="size-[24px]" />
+      <img src={iconUrl} alt="" className="size-[24px] rounded-icon" />
     ) : (
       <ItemIcon itemId={null} rarity={null} size="sm" />
     )

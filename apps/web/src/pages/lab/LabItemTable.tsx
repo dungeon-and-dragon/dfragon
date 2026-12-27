@@ -256,7 +256,9 @@ function CurrencyTooltip({ cost }: { cost: LabCurrencyCost }): React.JSX.Element
       <Tooltip.Trigger
         delay={0}
         closeDelay={0}
-        render={<img src={cost.iconUrl} alt={cost.currencyName} className="size-[24px]" />}
+        render={
+          <img src={cost.iconUrl} alt={cost.currencyName} className="size-[24px] rounded-icon" />
+        }
       />
       <Tooltip.Popup side="left" align="start" sideOffset={8}>
         <div className="tooltip-card tooltip-item">

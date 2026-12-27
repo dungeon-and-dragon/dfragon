@@ -23,7 +23,7 @@ export function ClipboardCopyButton({
         >
           <span
             aria-hidden="true"
-            className="flex size-4 shrink-0 items-center justify-center rounded-control bg-danger-weak font-semibold text-fg-danger"
+            className="flex size-4 shrink-0 items-center justify-center rounded-badge bg-danger-weak font-semibold text-fg-danger"
           >
             !
           </span>
