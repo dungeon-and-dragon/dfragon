@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   buffCreatureReplacementInput,
+  parseSetupWarnings,
   type ScoreEngineInput,
   type ScoreEngineResult,
   setupWarnings
@@ -20,6 +21,83 @@ const current: ScoreEngineResult = {
   versions: { package: 'test', rules_rev: '1', bundle_id: '1' },
   display: { role: 'buffer', switchingLevel: 30, buff30: 50, buff50: 60 }
 }
+
+test('점수 결과가 없어도 장착한 12부위의 마법부여 누락을 각각 경고한다', () => {
+  const equipment = [
+    { slotId: 'WEAPON', slotName: '무기' },
+    { slotId: 'JACKET', slotName: '상의', enchant: null },
+    { slotId: 'SHOULDER', slotName: '머리어깨', enchant: {} },
+    { slotId: 'PANTS', slotName: '하의', enchant: { status: [] } },
+    { slotId: 'WAIST', slotName: '허리', enchant: { reinforceSkill: [] } },
+    { slotId: 'SHOES', slotName: '신발', enchant: { explain: ' ' } },
+    { slotId: 'AMULET', slotName: '목걸이', enchant: '없음' },
+    { slotId: 'WRIST', slotName: '팔찌', enchant: { status: '힘' } },
+    { slotId: 'RING', slotName: '반지', enchant: { reinforceSkill: {} } },
+    { slotId: 'SUPPORT', slotName: '보조장비', enchant: [] },
+    { slotId: 'MAGIC_STON', slotName: '마법석', enchant: { explain: 1 } },
+    { slotId: 'EARRING', slotName: '귀걸이', enchant: { status: [], reinforceSkill: [] } }
+  ]
+
+  const expected = equipment.map(({ slotName }) => ({ kind: 'missingEnchant', slotName }))
+  assert.deepEqual(setupWarnings({ ...muse, equipment: { equipment } }, null), expected)
+})
+
+test('마법부여 배열에 유효한 스탯이나 스킬이 없으면 경고한다', () => {
+  for (const enchant of [
+    { status: [null] },
+    {
+      status: [
+        { name: ' ', value: 10 },
+        { name: '힘', value: ' ' }
+      ]
+    },
+    { reinforceSkill: [{ jobName: '아처', skills: [] }] },
+    { reinforceSkill: [{ skills: [null, {}, { name: ' ', value: ' ' }] }] }
+  ]) {
+    const equipment = [{ slotId: 'WEAPON', slotName: '무기', enchant }]
+    assert.deepEqual(setupWarnings({ ...muse, equipment: { equipment } }, current), [
+      { kind: 'missingEnchant', slotName: '무기' }
+    ])
+  }
+})
+
+test('마법부여 효과가 있거나 대상 부위가 아니거나 부위 이름이 비면 경고하지 않는다', () => {
+  const equipment = [
+    { slotId: 'WEAPON', slotName: '무기', enchant: { status: [{ name: '힘', value: 10 }] } },
+    {
+      slotId: 'JACKET',
+      slotName: '상의',
+      enchant: {
+        reinforceSkill: [{ jobName: '아처', skills: [{ name: '러블리 템포', value: 1 }] }]
+      }
+    },
+    {
+      slotId: 'SHOULDER',
+      slotName: '머리어깨',
+      enchant: { status: [null, { name: '힘', value: '10' }] }
+    },
+    { slotId: 'RING', slotName: '반지', enchant: { explain: '추가 효과' } },
+    { slotId: 'TITLE', slotName: '칭호' },
+    { slotId: 'SUPPORT_WEAPON', slotName: '보조무기' },
+    { slotId: 'WAIST', slotName: ' ' },
+    { slotId: 'SHOES' }
+  ]
+
+  assert.deepEqual(setupWarnings({ ...muse, equipment: { equipment } }, current), [])
+})
+
+test('딜러, 버퍼, 역할 미상 모두 부위 이름이 있는 마법부여 경고를 유지한다', () => {
+  const warnings = [
+    { kind: 'missingEnchant', slotName: ' 무기 ' },
+    { kind: 'missingEnchant', slotName: ' ' }
+  ]
+
+  for (const role of ['dealer', 'buffer', null] as const) {
+    assert.deepEqual(parseSetupWarnings(warnings, { role, jobName: null }), [
+      { kind: 'missingEnchant', slotName: '무기' }
+    ])
+  }
+})
 
 test('네 주스탯에 대해 증폭 스탯이 다른 부위만 반환한다', () => {
   for (const [expectedStat, actualStat] of [

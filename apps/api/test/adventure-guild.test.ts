@@ -429,6 +429,7 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
   const noSets = { equipmentSet: null, oathSet: null }
   const setupWarnings = [
     { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' },
+    { kind: 'missingEnchant', slotName: '무기' },
     { kind: 'buffCreature' },
     { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }
   ]
