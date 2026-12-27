@@ -1477,3 +1477,42 @@ test('제거와 복구 뒤에는 저장된 표본이 있어도 랭킹과 클리�
     })
   }
 })
+
+test('다른 계정이 장비를 확인하는 중에 제거하면 오류 응답에 인증 후보를 싣지 않는다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const applicant = await user(client)
+  const adventureName = `확인중-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, adventureName, '인증 대상')
+
+  await claim(client, owner.id, adventureName, anchor)
+  const equipment = [{ slotId: 'WEAPON', itemId: 'fixture-WEAPON' }]
+  await saveEpicSoulEquipment(client, anchor, { equipment }, new Date())
+
+  const settings = createDatabaseAdventureSettingsStore(client)
+  const request = await startApi(t, client, async () => {
+    await settings.updateCharacters(owner.id, anchor.adventureId, {
+      targets: 'all',
+      visibility: 'removed'
+    })
+
+    throw new Error('장비 조회 실패')
+  })
+
+  const path = '/account/adventure-verifications'
+  const started = await request(path, applicant, { adventureName })
+  const { challenge } = await started.json()
+  assert.equal(challenge.characterId, anchor.characterId)
+
+  const confirmed = await request(`${path}/${challenge.id}/confirm`, applicant, {})
+  assert.equal(confirmed.status, 502)
+  const body = await confirmed.json()
+  assert.equal(body.error.code, 'VERIFICATION_EQUIPMENT_UNAVAILABLE')
+  assert.ok(!('challenge' in body))
+  assert.equal(
+    await client.adventureRemovedCharacter.count({ where: { adventureId: anchor.adventureId } }),
+    1
+  )
+})

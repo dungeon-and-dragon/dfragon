@@ -4,8 +4,10 @@ import test, { type TestContext } from 'node:test'
 import {
   type DatabaseClient,
   createDatabaseAccountStore,
+  createDatabaseAdventureSettingsStore,
   createDatabaseAdventureVerificationStore,
   createDatabaseClient,
+  readOwnedAdventureCharacters,
   recordCharacter,
   saveEpicSoulEquipment
 } from '@dfragon/database'
@@ -99,6 +101,7 @@ test('발급할 때 Neople을 조회하지 않고 유효한 일반 장비가 저
   const characters = Array.from({ length: 7 }, (_, index) => ({
     serverId: 'cain',
     characterId: `fixture-${index}`,
+    removed: false,
     characterName: `캐릭터-${index}`,
     jobName: '검신',
     fame: index * 10_000,
@@ -137,7 +140,7 @@ test('발급할 때 Neople을 조회하지 않고 유효한 일반 장비가 저
         listCandidates: async () => [...invalid, ...characters],
         findActive: async () => null,
         issueRetryAt: async () => null,
-        issue: async (id, _accountId, { id: adventureId }, candidates) => {
+        issue: async (id, accountId, { id: adventureId }, candidates) => {
           assert.equal(candidates.length, 1)
           const [candidate] = candidates
           assert.ok(candidate)
@@ -146,6 +149,7 @@ test('발급할 때 Neople을 조회하지 않고 유효한 일반 장비가 저
           const expiresAt = new Date(Date.now() + 10 * minute)
           const challenge = {
             ...candidate,
+            accountId,
             id,
             adventureId,
             slotId: candidate.slots[0],
@@ -187,6 +191,7 @@ test('별도 소유자 확인이 필요한 요청은 대상과 기준 캐릭터�
   const lastAttemptAt = new Date()
   const challenge = {
     ...member,
+    accountId: 2n,
     id,
     owner,
     adventureId: 1n,
@@ -261,6 +266,7 @@ test('인증 응답에는 발급 당시 지정한 장비만 포함하고 부위�
   const lastAttemptAt = new Date('2026-12-23T00:00:00Z')
   const issued = {
     id,
+    accountId: 1n,
     adventureId: 21n,
     serverId: 'cain',
     characterId: 'verification-character',
@@ -1205,4 +1211,116 @@ test('이미 연동된 모험단은 기존 요청을 재사용하지 않고, 인
     where: { adventureId: group.id }
   })
   assert.equal(updated.anchorCharacterId, replacement.characterId)
+})
+
+test('다른 계정에는 제거한 캐릭터를 발급하지 않고 제거 전에 발급한 요청도 종료한다', {
+  skip: testDatabasePort === undefined
+}, async (t) => {
+  const { client, adventure, account } = configureDatabase(t)
+  const gameData: GameData = new Map()
+  const now = () => new Date(Date.UTC(2026, 11, 23))
+  const owner = await account(now())
+  const applicant = await account(now())
+  const group = await adventure('후보제거', [80_000, 79_000], gameData)
+  const [anchor, member] = group.characters
+  const verifiedAt = now()
+
+  await client.adventureOwner.create({
+    data: {
+      accountId: owner.id,
+      adventureId: group.id,
+      anchorServerId: anchor.serverId,
+      anchorCharacterId: anchor.characterId,
+      verifiedAt
+    }
+  })
+  const { start, confirm, externalCalls } = await startApi(t, client, gameData, now)
+  const settings = createDatabaseAdventureSettingsStore(client)
+  const issued = await challengeOf(await start(applicant, group.name))
+  assert.equal(issued.characterId, anchor.characterId)
+
+  const target = { serverId: anchor.serverId, characterId: anchor.characterId }
+  await settings.updateCharacters(owner.id, group.id, { targets: [target], visibility: 'removed' })
+  const rejected = await confirm(applicant, issued.id)
+  assert.equal(rejected.status, 404)
+  assert.ok(!('challenge' in (await rejected.json())))
+
+  const replacement = await challengeOf(await start(applicant, group.name))
+  assert.equal(replacement.characterId, member.characterId)
+
+  await settings.updateCharacters(owner.id, group.id, { targets: 'all', visibility: 'removed' })
+  const empty = await start(applicant, group.name)
+  assert.equal(empty.status, 409)
+  const body = await empty.json()
+  assert.equal(body.error.code, 'VERIFICATION_NO_CANDIDATE')
+  assert.ok(!('challenge' in body))
+  assert.deepEqual(externalCalls, [])
+})
+
+test('재인증은 유효한 일반 후보를 우선하고 모두 제거했으면 현재 소유자만 제거한 캐릭터로 복구한다', {
+  skip: testDatabasePort === undefined
+}, async (t) => {
+  const { client, adventure, account } = configureDatabase(t)
+  const gameData: GameData = new Map()
+  const now = () => new Date(Date.UTC(2026, 11, 23))
+  const owner = await account(now())
+  const other = await account(now())
+  const settings = createDatabaseAdventureSettingsStore(client)
+  const { request, confirm } = await startApi(t, client, gameData, now)
+
+  for (const scenario of ['일부제거', '전체제거', '일반후보장비없음']) {
+    const group = await adventure(scenario, [85_000, 80_000, 79_000], gameData)
+
+    const [anchor, removed, active] = group.characters
+    const verifiedAt = now()
+
+    await client.adventureOwner.create({
+      data: {
+        accountId: owner.id,
+        adventureId: group.id,
+        anchorServerId: anchor.serverId,
+        anchorCharacterId: anchor.characterId,
+        verifiedAt
+      }
+    })
+
+    const key = { serverId: removed.serverId, characterId: removed.characterId }
+    await settings.updateCharacters(owner.id, group.id, {
+      targets: scenario === '전체제거' ? 'all' : [key],
+      visibility: 'removed'
+    })
+    await client.character.delete({
+      where: {
+        serverId_characterId: { serverId: anchor.serverId, characterId: anchor.characterId }
+      }
+    })
+    gameData.set(anchor.characterId, null)
+
+    if (scenario === '일반후보장비없음') {
+      await saveEpicSoulEquipment(client, active, { equipment: [] }, now())
+    }
+
+    const adventureId = group.id.toString()
+    const byId = { adventureId }
+    const denied = await request(verificationPath, byId, other)
+    assert.equal(await failureCode(denied, 404), 'VERIFICATION_ADVENTURE_NOT_FOUND')
+    const issued = await challengeOf(await request(verificationPath, byId, owner))
+    assert.equal(
+      issued.characterId,
+      scenario === '일부제거' ? active.characterId : removed.characterId
+    )
+
+    const profile = gameData.get(issued.characterId)
+    assert.ok(profile)
+    profile.equipment = fullEquipment.filter(({ slotId }) => slotId !== issued.slotId)
+    const confirmed = await confirm(owner, issued.id)
+    assert.equal(confirmed.status, 200)
+
+    await settings.updateCharacters(owner.id, group.id, { targets: [key], visibility: 'public' })
+    const roster = await readOwnedAdventureCharacters(client, owner.id, group.id)
+    assert.equal(
+      roster.characters.find((row) => row.characterId === removed.characterId)?.visibility,
+      'public'
+    )
+  }
 })
