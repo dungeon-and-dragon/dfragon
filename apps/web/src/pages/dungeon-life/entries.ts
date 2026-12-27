@@ -15,7 +15,6 @@ export const TAB_LABELS = [
   'NPC 상점',
   '작물 효율'
 ] as const
-export const RECIPE_MATERIALS_TAB = 0
 export const OBJECTS_TAB = 3
 export const COSTUMES_TAB = 4
 export const MATERIALS_TAB = 5
