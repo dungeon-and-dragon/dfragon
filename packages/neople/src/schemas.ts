@@ -198,6 +198,51 @@ export const auctionSchema = z.object({
 
 export type NeopleAuctionRow = z.output<typeof auctionSchema>['rows'][number]
 
+const auctionPriceRow = z.looseObject({
+  itemId: nonblankString,
+  count: z.int().positive(),
+  unitPrice: z.int().positive()
+})
+
+// 다른 아이템의 정상 행 때문에 요청한 아이템의 잘못된 응답을 빈 목록으로 처리하지 않는다.
+function auctionPricesSchema<Row extends z.ZodType>(row: Row) {
+  return (itemId: string) =>
+    z.object({
+      rows: z.array(z.looseObject({ itemId: nonblankString })).transform((rows, context) => {
+        const matching = rows.filter((entry) => entry.itemId === itemId)
+        const valid = matching.flatMap((entry) => {
+          const parsed = row.safeParse(entry)
+
+          if (!parsed.success) {
+            return []
+          }
+
+          return [parsed.data]
+        })
+
+        if (matching.length > 0 && valid.length === 0) {
+          context.addIssue({ code: 'custom', message: 'Invalid auction rows' })
+        }
+
+        return valid
+      })
+    })
+}
+
+export const auctionByItemIdSchema = auctionPricesSchema(auctionPriceRow)
+const SOLD_DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/
+const soldDateTime = z.iso.datetime({ local: true })
+const auctionSoldRow = auctionPriceRow.extend({
+  soldDate: z
+    .string()
+    .regex(SOLD_DATE_PATTERN)
+    .refine((value) => soldDateTime.safeParse(value.replace(' ', 'T')).success)
+})
+
+export const auctionSoldSchema = auctionPricesSchema(auctionSoldRow)
+
+export type NeopleAuctionSoldRow = z.output<typeof auctionSoldRow>
+
 export const itemSearchSchema = z.object({
   rows: z.array(
     z.looseObject({
