@@ -15,6 +15,7 @@ import {
   createNeopleAuctionMarketPrices,
   createNeopleCatalog,
   createNeopleCharacterDetails,
+  createNeopleCharacterSection,
   createNeopleLowestListing as createAuctionListing,
   createNeopleItemSearch
 } from '@dfragon/server-core/infrastructure/neople/index.js'
@@ -214,6 +215,7 @@ export function createApiRuntimeOptions(
     },
     details: {
       fetchDetails: createNeopleCharacterDetails(neople),
+      fetchSection: createNeopleCharacterSection(neople),
       catalog: new CatalogService(createNeopleCatalog(neople))
     },
     ...database,

@@ -15,8 +15,6 @@ const syncRequest = ({ serverId, characterId }: TimelineCharacter): TimelineSync
   seasonId: 0
 })
 
-export type RequestTimelineSync = (characters: readonly TimelineCharacter[]) => Promise<void>
-
 export type TimelineSyncRequestPorts = {
   now: () => Date
 }

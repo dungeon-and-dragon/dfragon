@@ -12,6 +12,7 @@ interface VerificationProfile extends VerificationCharacter {
 }
 
 interface StoredCandidate extends VerificationProfile {
+  readonly removed: boolean
   readonly equipment: unknown
 }
 
@@ -53,7 +54,7 @@ export interface AdventureVerificationRepository {
     adventureId: bigint,
     accountId: bigint
   ): Promise<(VerificationAdventure & { needsVerification: boolean }) | null>
-  listCandidates(adventureId: bigint): Promise<readonly StoredCandidate[]>
+  listCandidates(adventureId: bigint, accountId: bigint): Promise<readonly StoredCandidate[]>
   findActive(accountId: bigint, adventureId: bigint): Promise<VerificationChallenge | null>
   issueRetryAt(accountId: bigint): Promise<Date | null>
   issue(

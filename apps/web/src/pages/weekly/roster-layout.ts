@@ -18,7 +18,7 @@ const LABELS: Record<string, string> = {
   adventure: '모험단',
   fame: '명성',
   score: '점수',
-  visibility: '공개'
+  visibility: '상태'
 }
 const EMPTY: RosterColumns = {
   columnOrder: [],
@@ -45,7 +45,7 @@ function columnSize(id: string, compact: boolean, characterMax: number) {
       return { size: 96, minSize: 88, maxSize: 220 }
     case 'visibility':
       if (compact) {
-        return { size: 52, minSize: 48, maxSize: 160 }
+        return { size: 80, minSize: 80, maxSize: 160 }
       }
 
       return { size: 88, minSize: 80, maxSize: 160 }

@@ -24,6 +24,7 @@ model Adventure {
 
   settings      AdventureSettings[]
   hiddenCharacters AdventureHiddenCharacter[]
+  removedCharacters AdventureRemovedCharacter[]
 
   pendingMemberships AdventurePendingMembership[]
 
@@ -357,6 +358,29 @@ model ProfessionRecipeVisibility {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("profession_recipe_visibility")
+}
+
+enum SearchFilterKind {
+  equipmentSet
+  weapon
+  uniqueItem
+  oathSet
+  oathOption
+}
+
+model SearchFilterVisibility {
+  kind       SearchFilterKind
+  id         String
+  optionName String           @default("") @map("option_name")
+  name       String
+  slotId     String?          @map("slot_id")
+  typeDetail String?          @map("type_detail")
+  rarity     String?
+  level      Int?
+  shown      Boolean          @default(false)
+
+  @@id([kind, id, optionName])
+  @@map("search_filter_visibility")
 }
 
 model PatchSkillVisibility {
@@ -866,6 +890,17 @@ model AdventureHiddenCharacter {
 
   @@id([adventureId, serverId, characterId])
   @@map("adventure_hidden_characters")
+}
+
+model AdventureRemovedCharacter {
+  adventureId BigInt    @map("adventure_id")
+  adventure   Adventure @relation(fields: [adventureId], references: [id], onDelete: Cascade)
+  serverId    String    @map("server_id")
+  characterId String    @map("character_id")
+
+  @@id([adventureId, serverId, characterId])
+  @@index([serverId, characterId])
+  @@map("adventure_removed_characters")
 }
 
 model AdventureExcludedCharacter {

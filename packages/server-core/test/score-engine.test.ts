@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
-import { ScoreEngineOverloadedError } from '../src/domain/score/index.js'
+import { type MainStatInput, ScoreEngineOverloadedError } from '../src/domain/score/index.js'
 import {
   type ScoreEngineDiagnostic,
   createScoreEngine
 } from '../src/infrastructure/score/engine.js'
 import type {
-  ScoreWorkerMessage,
-  ScoreWorkerRequest
+  ScoreWorkerJob,
+  ScoreWorkerMessage
 } from '../src/infrastructure/score/worker-protocol.js'
 import { readEngineInput } from './score-fixtures.js'
 
@@ -50,10 +50,10 @@ const input = readEngineInput('dealer-blade')
 
 /** Node worker의 메시지, 오류, 종료 이벤트만 흉내 낸다. 응답은 테스트가 정한다. */
 class FakeWorker extends EventEmitter {
-  readonly requests: ScoreWorkerRequest[] = []
+  readonly requests: ScoreWorkerJob[] = []
   terminated = false
 
-  postMessage(request: ScoreWorkerRequest): void {
+  postMessage(request: ScoreWorkerJob): void {
     this.requests.push(request)
   }
 
@@ -140,6 +140,73 @@ test('계산은 worker에 하나씩 보내고 앞 계산이 끝나면 기다리�
   workers[0]!.reply(JSON.stringify({ ...engineResult, calculator: 'buff' }))
   assert.deepEqual(await second, { ...engineResult, calculator: 'buff' })
 })
+
+const mainStatInput: MainStatInput = {
+  jobName: '귀검사(여)',
+  jobGrowName: '眞 블레이드',
+  role: 'dealer'
+}
+
+test('주 스탯 판정은 점수 계산과 worker 대기열, 취소를 공유한다', async () => {
+  const { engine, workers } = scoreEngine(LIBRARY_PATH, 2)
+  const worker = workers[0]!
+  const controller = new AbortController()
+  const score = calculate(engine)
+  const cancelled = engine.mainStat(mainStatInput, controller.signal)
+
+  await assert.rejects(calculate(engine), ScoreEngineOverloadedError)
+  assert.deepEqual(
+    worker.requests.map(({ calculator }) => calculator),
+    ['equipment']
+  )
+  const reason = new Error('주 스탯 판정 취소')
+  controller.abort(reason)
+  await assert.rejects(cancelled, reason)
+  const mainStat = engine.mainStat(mainStatInput, new AbortController().signal)
+
+  worker.reply(JSON.stringify(engineResult))
+  assert.deepEqual(await score, engineResult)
+  assert.deepEqual(
+    worker.requests.map(({ input, calculator }) => ({ input, calculator })),
+    [
+      { input, calculator: 'equipment' },
+      { input: mainStatInput, calculator: 'main_stat' }
+    ]
+  )
+  worker.reply('{"mainStat":"힘"}')
+  assert.deepEqual(await mainStat, { mainStat: '힘' })
+})
+
+for (const needs of ['status', 'full'] as const) {
+  test(`주 스탯 판정에 ${needs} 입력이 필요하다는 응답을 돌려준다`, async () => {
+    const { engine, workers, reports } = scoreEngine()
+
+    const result = engine.mainStat(mainStatInput, new AbortController().signal)
+    workers[0]!.reply(JSON.stringify({ needs }))
+
+    assert.deepEqual(await result, { needs })
+    assert.deepEqual(reports, [])
+  })
+}
+
+for (const text of [
+  null,
+  'not json',
+  '{"mainStat":"민첩"}',
+  '{"needs":"other"}',
+  '{"mainStat":"힘","needs":"full"}'
+]) {
+  test(`주 스탯 판정 응답이 ${text}이면 null과 계산 실패 진단을 돌려준다`, async () => {
+    const { engine, workers, reports } = scoreEngine()
+
+    const result = engine.mainStat(mainStatInput, new AbortController().signal)
+    workers[0]!.reply(text)
+
+    assert.equal(await result, null)
+    assert.deepEqual(reports, ['SCORE_ENGINE_FAILED'])
+    assert.equal(engine.isRunning(), true)
+  })
+}
 
 test('최대 대기 수를 넘는 계산은 worker에 보내지 않고 과부하로 거절한다', async () => {
   const { engine, workers } = scoreEngine(LIBRARY_PATH, 2)

@@ -5,6 +5,7 @@ import type {
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
   PatchSkillGrow,
+  SearchFilterKey,
   SetAdoption,
   SetAdoptionQuery,
   SkillAdoptionDateQuery,
@@ -25,6 +26,7 @@ export interface RankingStatsRepository {
     query: SkillAdoptionDateQuery
   ): Promise<JobSkillAdoptionSnapshot | null>
   readSetAdoption(query: SetAdoptionQuery): Promise<SetAdoption>
+  readShownSearchFilters(): Promise<SearchFilterKey[]>
   readItemAdoption(query: SetAdoptionQuery): Promise<ItemAdoption>
   readSetAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<SetAdoption>
   readItemAdoptionDateSnapshot(query: EquipmentAdoptionDateQuery): Promise<ItemAdoption>

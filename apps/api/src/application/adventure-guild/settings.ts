@@ -8,6 +8,7 @@ import { AdventureAccessFailure } from '#domain/adventure-guild/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import { AdventureGuildService, noSeasonBackfill } from './service.js'
 import type { AdventureSettingsRepository, OwnedAdventureScope } from './repository.js'
+import type { AdventureSetupWarningRefresh } from './setup-warning-refresh.js'
 
 type ManagedScope = Pick<
   OwnedAdventureScope,
@@ -17,7 +18,11 @@ type ManagedScope = Pick<
 }
 
 export class AdventureSettingsService {
-  constructor(private readonly repository: AdventureSettingsRepository) {}
+  constructor(
+    private readonly repository: AdventureSettingsRepository,
+    private readonly onRemovalChanged: () => void,
+    private readonly setupWarningRefresh?: AdventureSetupWarningRefresh
+  ) {}
 
   listOwned(accountId: bigint) {
     return this.repository.listOwned(accountId)
@@ -53,30 +58,52 @@ export class AdventureSettingsService {
     adventureId: bigint,
     action: (scope: ManagedScope) => Promise<T>
   ) {
-    const response = await this.repository.withOwned(accountId, adventureId, async (scope) => {
-      const { timelineRequests, repository, adventureName, readCharacters } = scope
-      const timeline =
-        timelineRequests !== undefined
-          ? new TimelineSyncRequestService(timelineRequests, { now: () => new Date() })
-          : undefined
-      const requestTimelineSync =
-        timeline !== undefined
-          ? (characters: Parameters<TimelineSyncRequestService['request']>[0]) =>
-              timeline.request(characters, { enhancementBackfill: false })
-          : undefined
-      const service = new AdventureGuildService(
-        repository,
-        requestTimelineSync,
-        timeline ?? noSeasonBackfill
-      )
+    return this.requireOwned(
+      accountId,
+      adventureId,
+      ({ timelineRequests, repository, adventureName, readCharacters }) => {
+        const timeline =
+          timelineRequests !== undefined
+            ? new TimelineSyncRequestService(timelineRequests, { now: () => new Date() })
+            : undefined
+        const service = new AdventureGuildService(repository, timeline ?? noSeasonBackfill)
 
-      return action({ service, adventureId, adventureName, readCharacters })
-    })
-    if (response.kind === 'owned') {
-      return response.result
-    }
+        return action({ service, adventureId, adventureName, readCharacters })
+      }
+    )
+  }
 
-    throw new AdventureAccessFailure(response.kind)
+  async refreshAdventure(accountId: bigint, adventureId: bigint): Promise<void> {
+    const characters = await this.requireOwned(
+      accountId,
+      adventureId,
+      async ({ repository, timelineRequests }) => {
+        if (timelineRequests === undefined) {
+          return []
+        }
+        const rows = await repository.readAdventureCharacters(adventureId)
+        const identities = rows.map(({ serverId, characterId }) => ({ serverId, characterId }))
+        const timeline = new TimelineSyncRequestService(timelineRequests, {
+          now: () => new Date()
+        })
+        await timeline.request(identities, { enhancementBackfill: false })
+
+        return identities
+      }
+    )
+    // 권한 확인과 타임라인 요청 transaction이 끝난 뒤에만 백그라운드 작업을 시작한다.
+    this.setupWarningRefresh?.start(adventureId, characters)
+  }
+
+  async adventureRefreshPending(accountId: bigint, adventureId: bigint): Promise<boolean> {
+    const timelinePending = await this.requireOwned(
+      accountId,
+      adventureId,
+      async ({ repository, timelineRequests }) =>
+        timelineRequests !== undefined && repository.hasAdventureTimelineSyncRequests(adventureId)
+    )
+
+    return timelinePending || this.setupWarningRefresh?.isPending(adventureId) === true
   }
 
   async updateSettings(accountId: bigint, adventureId: bigint, patch: AdventureSettingsPatch) {
@@ -88,7 +115,15 @@ export class AdventureSettingsService {
     adventureId: bigint,
     patch: AdventureCharacterSettingsPatch
   ) {
-    this.assertSaved(await this.repository.updateCharacters(accountId, adventureId, patch))
+    const result = await this.repository.updateCharacters(accountId, adventureId, patch)
+
+    if (result === 'removalChanged') {
+      this.onRemovalChanged()
+
+      return
+    }
+
+    this.assertSaved(result)
   }
 
   async reorder(accountId: bigint, adventureIds: readonly bigint[]) {
@@ -105,6 +140,19 @@ export class AdventureSettingsService {
 
   async unlink(accountId: bigint, adventureId: bigint) {
     this.assertSaved(await this.repository.unlink(accountId, adventureId))
+  }
+
+  private async requireOwned<T>(
+    accountId: bigint,
+    adventureId: bigint,
+    action: (scope: OwnedAdventureScope) => Promise<T>
+  ): Promise<T> {
+    const response = await this.repository.withOwned(accountId, adventureId, action)
+    if (response.kind === 'owned') {
+      return response.result
+    }
+
+    throw new AdventureAccessFailure(response.kind)
   }
 
   private assertSaved(result: 'saved' | 'notFound' | 'needsVerification' | 'invalidSelection') {

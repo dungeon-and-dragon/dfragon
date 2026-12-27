@@ -32,6 +32,7 @@ import {
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { fameRankingHandlers } from '#entities/ranking/api/fame-ranking.handlers'
+import { filterVisibilityHandlers } from '#entities/ranking/api/filter-visibility.handlers'
 import { auctionHandlers, compareUrl } from '#pages/lab-auction-orbs/api/auction-orbs.handlers'
 import {
   EPIC_SOUL_RECOVERY_URL,
@@ -280,6 +281,7 @@ beforeEach(() => {
     todayGradeHandlers.grade(85),
     http.get(`${SITE_API_URL}/auth/session`, () => HttpResponse.json({ account: null })),
     fameRankingHandlers.empty,
+    filterVisibilityHandlers.choices([]),
     soulPricesHandlers.prices,
     oathCatalogHandlers.notUploaded
   )
@@ -312,14 +314,13 @@ it('브라우저 host만으로 사이트 헤더의 오늘 등급과 파티 표�
   expect(requested.map(String)).toContain(`${SITE_API_URL}/items/today-grade`)
 })
 
-it('화면 밖에 빌드 commit을 둔다', async () => {
+it('페이지 각주가 없으면 사이트 정보만 푸터에 표시한다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
-  const buildCommit = [...container.querySelectorAll('span')].find(
-    (span) => span.textContent === __BUILD_COMMIT__
-  )!
+  const footer = container.querySelector('.site-footer')!
+  const siteInformation = footer.querySelector('footer[aria-label="사이트 정보"]')!
 
-  expect(buildCommit.closest('footer, a, header, main')).toBeNull()
+  expect(footer.textContent).toBe(siteInformation.textContent)
 })
 
 it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {

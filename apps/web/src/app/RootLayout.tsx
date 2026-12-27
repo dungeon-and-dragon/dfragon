@@ -53,14 +53,7 @@ export function RootLayout(): React.JSX.Element {
   return (
     <AccountSessionProvider>
       <PageNoteTarget value={noteTarget}>
-        <SiteFrame
-          footerDetails={
-            <div className="site-footer-details">
-              <div ref={setNoteTarget} />
-              <span className="num">{__BUILD_COMMIT__}</span>
-            </div>
-          }
-        >
+        <SiteFrame footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}>
           <CaptureScope>
             <Outlet />
           </CaptureScope>

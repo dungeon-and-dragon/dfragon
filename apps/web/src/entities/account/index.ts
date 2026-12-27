@@ -18,6 +18,7 @@ export {
   type OwnedAdventure,
   type OwnedCharacter,
   type OwnedRoster,
+  characterVisibilitySchema,
   ownedAdventurePath,
   readOwnedAdventureRoster,
   readOwnedAdventures

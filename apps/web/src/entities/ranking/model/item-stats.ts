@@ -72,15 +72,15 @@ export type ItemStats = z.infer<typeof itemStatsSchema>
 export type ItemSlot = ItemStats['slots'][number]
 export type ItemCount = ItemSlot['items'][number]
 
-// 같은 이름이어도 종류나 등급이 다른 무기가 있어, 접두사를 뗀 이름과 종류, 등급이 모두 같을 때만 합친다.
-// 랭킹 필터는 어느 itemId로도 묶음 전체를 찾지만, 통계 막대와 셀렉트가 같은 값을 쓰도록 접두사 없는 무기의 itemId로 잇는다.
-function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[] {
+// 같은 이름이어도 종류, 등급, 레벨이 다른 무기가 있어, 접두사를 뗀 이름과 나머지 속성이 모두 같을 때만 합친다.
+// 랭킹은 어느 itemId로도 묶음 전체를 찾는다. 묶음에 접두사 없는 무기가 있으면 그 itemId를 대표로 쓴다.
+export function mergePrefixedWeapons(weapons: readonly ItemCount[]): ItemCount[] {
   const merged = new Map<string, ItemCount>()
 
   for (const weapon of weapons) {
     const name = baseWeaponName(weapon.name)
     const prefixed = name !== weapon.name
-    const key = JSON.stringify([name, weapon.typeDetail, weapon.rarity])
+    const key = JSON.stringify([name, weapon.typeDetail, weapon.rarity, weapon.level])
     const current = merged.get(key)
 
     if (current === undefined) {

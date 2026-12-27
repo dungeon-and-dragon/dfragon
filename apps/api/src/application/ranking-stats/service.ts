@@ -7,6 +7,7 @@ import type {
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
   PatchSkillGrow,
+  SearchFilterKey,
   SetAdoption,
   SetAdoptionQuery,
   SkillLevelCap
@@ -63,6 +64,8 @@ export class RankingStatsService {
       max: FAME_RANKING_COUNT_MAX_FILTERS,
       ttl: countTtlMs,
       allowStale: true,
+      // 캐릭터 제거로 캐시를 비워도 이미 개수를 기다리는 요청은 끝까지 답한다.
+      ignoreFetchAbort: true,
       // 다시 세다 실패해도 기억한 수로 계속 답하고, 다음 요청이 다시 센다.
       noDeleteOnFetchRejection: true,
       fetchMethod: async (_key, _stale, { context, options }) => {
@@ -76,6 +79,10 @@ export class RankingStatsService {
         return total
       }
     })
+  }
+
+  invalidateCounts(): void {
+    this.counts.clear()
   }
 
   // 마지막 페이지 뒤의 OFFSET은 목록 전체를 훑으므로 세어 둔 수를 넘으면 읽지 않는다.
@@ -118,6 +125,10 @@ export class RankingStatsService {
     return this.repository.readSetAdoption(query)
   }
 
+  shownSearchFilters(): Promise<SearchFilterKey[]> {
+    return this.repository.readShownSearchFilters()
+  }
+
   itemStats(query: AdoptionStatsQuery): Promise<ItemAdoption> {
     if ('snapshotDate' in query) {
       return this.repository.readItemAdoptionDateSnapshot(query)
@@ -141,6 +152,7 @@ export const emptyRankingStatsRepository: RankingStatsRepository = {
   readJobSkillAdoptionSnapshot: async () => null,
   readSkillAdoptionDateSnapshot: async () => null,
   readSetAdoption: async () => emptySetAdoption,
+  readShownSearchFilters: async () => [],
   readItemAdoption: async () => emptyItemAdoption,
   readSetAdoptionDateSnapshot: async () => emptySetAdoption,
   readItemAdoptionDateSnapshot: async () => emptyItemAdoption,

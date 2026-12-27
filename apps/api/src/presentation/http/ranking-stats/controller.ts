@@ -33,6 +33,12 @@ export class RankingStatsController {
       return c.json(toFameRankingResponse(ranking))
     })
 
+    routes.get('/rankings/filter-visibility', async (c) => {
+      const choices = await this.service.shownSearchFilters()
+
+      return c.json({ choices })
+    })
+
     routes.get('/stats/skills', async (c) => {
       const job = skillStatsQuery.safeParse(readQuery(c))
 

@@ -8,6 +8,7 @@ import {
   type OwnedAdventure,
   accountErrorMessage,
   accountRequest,
+  characterVisibilitySchema,
   readOwnedAdventures,
   useAccountSession
 } from '#entities/account'
@@ -22,6 +23,17 @@ declare module '@tanstack/react-router' {
     restoredAdventureSearchName?: string
   }
 }
+
+const ownedCharactersSchema = adventureCharactersSchema.extend({
+  characters: z
+    .array(
+      adventureCharactersSchema.shape.characters.element.extend({
+        visibility: characterVisibilitySchema.optional()
+      })
+    )
+    .transform((rows) => rows.filter((row) => row.visibility !== 'removed')),
+  customOrder: z.boolean().default(false)
+})
 
 const SEARCH_TAB = 'search'
 const UNLINKED_TAB = 'unlinked'
@@ -305,7 +317,7 @@ function AdventureRoster({
       try {
         return await accountRequest(
           `/account/adventures/${encodeURIComponent(adventureId)}/characters`,
-          adventureCharactersSchema,
+          ownedCharactersSchema,
           { accountId, signal }
         )
       } catch (error) {
@@ -342,6 +354,7 @@ function AdventureRoster({
     adventureId,
     adventureName,
     characters,
+    preserveRosterOrder: data?.customOrder ?? false,
     owner
   })
 }

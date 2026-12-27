@@ -11,7 +11,7 @@ import {
 } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useState } from 'react'
-import { type OwnedAdventure, accountErrorMessage } from '#entities/account'
+import { AccountRequestError, type OwnedAdventure, accountErrorMessage } from '#entities/account'
 import {
   DEFAULT_ROSTER_PREFERENCES,
   resetRosterPreferences,
@@ -24,7 +24,6 @@ import { CharacterMetric } from '#widgets/character-table'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
-  type AdventureRosterRow,
   type RosterColumn
 } from './AdventureRosterTable'
 import { AdventureRefreshButton } from './AdventureTabsForm'
@@ -57,6 +56,9 @@ import {
   matchesRosterFilter,
   summarizeRosterGroup
 } from './roster-filter'
+import { VisibilityActions } from './RosterVisibility'
+import { useVisibilityDraft, type VisibilityDraft } from './useVisibilityDraft'
+import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
 import { RosterFilterBar } from './RosterFilterBar'
 
 export type ManagementPanel = 'settings'
@@ -119,7 +121,11 @@ function Workspace({
     setPrefs((current) => ({ ...current, view }))
   }
 
-  if (list.error !== null) {
+  const accessDenied =
+    list.error instanceof AccountRequestError &&
+    (list.error.status === 401 || list.error.status === 403)
+
+  if (list.error !== null && (list.data === undefined || accessDenied)) {
     return <StateMessage kind="error">{accountErrorMessage(list.error)}</StateMessage>
   }
 
@@ -133,6 +139,8 @@ function Workspace({
 
   return (
     <ManagementView
+      key={`${accountId}:${requestedId}:${activePanel ?? 'roster'}`}
+      listError={list.error}
       accountId={accountId}
       actions={actions}
       adventures={list.data}
@@ -146,6 +154,7 @@ function Workspace({
 }
 
 function ManagementView({
+  listError,
   accountId,
   actions,
   adventures,
@@ -156,6 +165,7 @@ function ManagementView({
   onChangeView
 }: {
   accountId: string
+  listError: Error | null
   actions: OwnedAdventureActions
   adventures: readonly OwnedAdventure[]
   active?: OwnedAdventure
@@ -175,10 +185,8 @@ function ManagementView({
     onNavigate({ adventureId })
   }
 
-  function toggleRow(row: AdventureRosterRow): void {
-    const { serverId, characterId } = row
-    actions.changeCharacter(row.adventureId, { serverId, characterId }, !row.visible)
-  }
+  const draft = useVisibilityDraft(groups, actions, listError !== null)
+  useUnsavedChangesGuard(!showSettings && draft.count > 0)
 
   return (
     <div className="site-panels">
@@ -186,6 +194,7 @@ function ManagementView({
         <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
           <h1 className="screen-title">내 모험단</h1>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {!showSettings && <VisibilityActions draft={draft} />}
             {!showSettings && refreshTargets.length > 0 && (
               <AdventureRefreshButton targets={refreshTargets} />
             )}
@@ -221,6 +230,9 @@ function ManagementView({
           </span>
         )}
       </div>
+      {listError !== null && (
+        <StateMessage kind="error">{accountErrorMessage(listError)}</StateMessage>
+      )}
       {actions.failure !== null && <StateMessage kind="error">{actions.failure}</StateMessage>}
       {solo !== undefined && showSettings && (
         <OwnedAdventureSettings
@@ -228,6 +240,7 @@ function ManagementView({
           group={solo}
           adventures={adventures}
           actions={actions}
+          draft={draft}
           onNavigate={onNavigate}
         />
       )}
@@ -235,9 +248,8 @@ function ManagementView({
         <OwnedAdventureSummary
           key={`${accountId}:${solo.adventure.adventureId}`}
           group={solo}
-          onToggle={toggleRow}
+          draft={draft}
           onNavigate={onNavigate}
-          disabled={actions.pending}
         />
       )}
       {solo === undefined && (
@@ -247,9 +259,8 @@ function ManagementView({
           groups={groups}
           view={prefs.view}
           onChangeView={onChangeView}
-          onToggle={toggleRow}
+          draft={draft}
           onNavigate={onNavigate}
-          disabled={actions.pending}
         />
       )}
     </div>
@@ -269,17 +280,15 @@ function AllAdventuresView({
   groups,
   view,
   onChangeView,
-  onToggle,
-  onNavigate,
-  disabled
+  draft,
+  onNavigate
 }: {
   accountId: string
   groups: readonly AdventureGroup[]
   view: OwnedPreferences['view']
   onChangeView: (view: OwnedPreferences['view']) => void
-  onToggle: (row: AdventureRosterRow) => void
+  draft: VisibilityDraft
   onNavigate: (selection: ManagementSelection) => void
-  disabled: boolean
 }): React.JSX.Element {
   const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
   const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
@@ -408,9 +417,8 @@ function AllAdventuresView({
               key={`${accountId}:${resetVersion}`}
               groupList={groups}
               columnsByAdventure={columnsByAdventure}
-              onToggle={onToggle}
+              draft={draft}
               showAdventure
-              disabled={disabled}
               filter={filter}
               sorting={combinedSorting}
               onSortingChange={setCombinedSorting}
@@ -429,9 +437,8 @@ function AllAdventuresView({
             defaultOpen={index === 0}
             registerChangedGroup={registerChangedGroup}
             filter={filter}
-            onToggle={onToggle}
+            draft={draft}
             onNavigate={onNavigate}
-            disabled={disabled}
           />
         ))}
       {showGroupPagination && (
@@ -443,13 +450,13 @@ function AllAdventuresView({
                 page={safeGroupPage}
                 pageCount={groupPageCount}
                 onPageChange={handleGroupPageChange}
-                disabled={disabled || groupPageCount === 0}
+                disabled={draft.pending || groupPageCount === 0}
               />
             </div>
             <Select.Root
               items={GROUP_PAGE_SIZE_ITEMS}
               value={String(groupPageSize)}
-              disabled={disabled}
+              disabled={draft.pending}
               onValueChange={handleGroupPageSizeChange}
             >
               <Select.Trigger size="sm" aria-label="페이지당 모험단 수">
@@ -472,17 +479,15 @@ function AllAdventuresView({
 
 type RosterActions = {
   registerChangedGroup?: () => () => void
-  onToggle: (row: AdventureRosterRow) => void
-  disabled: boolean
+  draft: VisibilityDraft
 }
 
 function Roster({
   groupList,
   columnsByAdventure,
-  onToggle,
+  draft,
   registerChangedGroup,
   showAdventure,
-  disabled,
   filter,
   sorting,
   onSortingChange,
@@ -518,8 +523,7 @@ function Roster({
       columns={rosterColumns(groupList)}
       columnsByAdventure={columnsByAdventure}
       showAdventure={showAdventure}
-      onToggleVisibility={onToggle}
-      disabled={disabled}
+      draft={draft}
       filter={filter}
       sorting={sorting}
       onSortingChange={onSortingChange}

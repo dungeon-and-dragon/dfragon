@@ -49,6 +49,67 @@ test('기존 캐릭터의 미관측과 경고 없음은 구분되고 캐릭터 �
   })
 })
 
+test('부분 관측은 확인한 종류만 바꾸고 같은 시각의 결과를 병합한다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = connect(t)
+  const sql = await readFile(migration, 'utf8')
+
+  await client.$transaction(async (tx) => {
+    await tx.$executeRaw`CREATE TABLE characters (
+      server_id TEXT, character_id TEXT, PRIMARY KEY (server_id, character_id)
+    )`
+    await tx.$executeRaw`INSERT INTO characters VALUES ('cain', 'one')`
+    await tx.$executeRawUnsafe(sql)
+
+    const earlier = new Date('2026-12-14T00:00:00.000Z')
+    const later = new Date('2026-12-14T00:00:00.001Z')
+    const first = { serverId: 'cain', characterId: 'one', observedAt: earlier, complete: false }
+    await recordCharacterSetupWarnings(tx, { ...first, checkedKinds: [], warnings: [] })
+    assert.equal(await tx.characterSetupWarnings.count(), 0)
+
+    const previousEnchant = { kind: 'missingEnchant', slotName: '어깨' }
+    const currentEnchant = { kind: 'missingEnchant', slotName: '벨트' }
+    const awakening = { kind: 'awakeningCooldown', skillName: '운명의 창' }
+    await recordCharacterSetupWarnings(tx, {
+      ...first,
+      complete: true,
+      warnings: [previousEnchant, awakening]
+    })
+    await recordCharacterSetupWarnings(tx, {
+      ...first,
+      observedAt: later,
+      checkedKinds: ['missingEnchant'],
+      warnings: [currentEnchant]
+    })
+    const partial = await tx.characterSetupWarnings.findFirstOrThrow()
+    assert.equal(partial.observedAt.getTime(), later.getTime())
+    assert.deepEqual(new Set(partial.warnings), new Set([currentEnchant, awakening]))
+
+    await recordCharacterSetupWarnings(tx, {
+      ...first,
+      checkedKinds: ['missingEnchant'],
+      warnings: []
+    })
+    await recordCharacterSetupWarnings(tx, {
+      ...first,
+      observedAt: later,
+      checkedKinds: ['awakeningCooldown'],
+      warnings: []
+    })
+    await recordCharacterSetupWarnings(tx, {
+      ...first,
+      observedAt: new Date('2026-12-14T00:00:00.002Z'),
+      checkedKinds: [],
+      warnings: []
+    })
+    const merged = await tx.characterSetupWarnings.findFirstOrThrow()
+    assert.equal(merged.observedAt.getTime(), later.getTime())
+    assert.deepEqual(merged.warnings, [currentEnchant])
+    await tx.$executeRaw`DROP TABLE character_setup_warnings, characters`
+  })
+})
+
 test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대로 읽고 일반 목록에는 경고를 넣지 않는다', {
   skip: port === undefined
 }, async (t) => {
@@ -63,6 +124,12 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
       equipment_set_id TEXT, equipment_set_name TEXT, oath_set_id INT,
       oath_set_name TEXT, oath_set_option TEXT, PRIMARY KEY (server_id, character_id)
     )`
+    await tx.$executeRaw`CREATE TABLE adventure_pending_memberships (
+      server_id TEXT, character_id TEXT, observed_name TEXT NOT NULL, PRIMARY KEY (server_id, character_id)
+    )`
+    await tx.$executeRaw`CREATE TEMP TABLE adventure_removed_characters (
+      adventure_id BIGINT, server_id TEXT, character_id TEXT
+    ) ON COMMIT DROP`
     await tx.$executeRaw`CREATE TABLE character_skill_styles (
       server_id TEXT, character_id TEXT, job_id TEXT, job_grow_id TEXT, skills JSONB
     )`
@@ -152,6 +219,7 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
         [50, undefined]
       ]
     )
-    await tx.$executeRaw`DROP TABLE score_engines, character_score_history, character_setup_warnings, character_scores, character_skill_styles, characters, adventures`
+    await tx.$executeRaw`DROP TABLE score_engines, character_score_history, character_setup_warnings,
+      character_scores, character_skill_styles, adventure_pending_memberships, characters, adventures`
   })
 })

@@ -1,7 +1,7 @@
 export { parseCharacterBasic, parseCharacterSkillStyle } from './character-basic.js'
 export { createNeopleCatalog, createNeopleItemDetails } from './character-catalog.js'
 export { parseCharacterSets } from './character-sets.js'
-export { createNeopleCharacterDetails } from './character-detail.js'
+export { createNeopleCharacterDetails, createNeopleCharacterSection } from './character-detail.js'
 export { createNeopleCharacterTimeline } from './character-timeline.js'
 export { createNeopleLowestLevelListing, createNeopleLowestListing } from './auction.js'
 export { createNeopleItemSearch } from './item-search.js'

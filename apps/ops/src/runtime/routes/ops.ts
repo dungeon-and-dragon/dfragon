@@ -23,6 +23,8 @@ import type { ProfessionRecipeRepository } from '#application/profession-recipes
 import { ProfessionRecipeService } from '#application/profession-recipes/index.js'
 import type { QueueRepository } from '#application/queues/repository.js'
 import { QueueService } from '#application/queues/index.js'
+import type { SearchFilterRepository } from '#application/search-filters/repository.js'
+import { SearchFilterService } from '#application/search-filters/index.js'
 import { CollectionController } from '#presentation/http/collection/index.js'
 import { ContentClearSettingController } from '#presentation/http/content-clear-settings/index.js'
 import { JobController } from '#presentation/http/jobs/index.js'
@@ -38,6 +40,7 @@ import { LabItemController } from '#presentation/http/lab-items/index.js'
 import { PatchSkillController } from '#presentation/http/patch-skills/index.js'
 import { ProfessionRecipeController } from '#presentation/http/profession-recipes/index.js'
 import { QueueController } from '#presentation/http/queues/index.js'
+import { SearchFilterController } from '#presentation/http/search-filters/index.js'
 
 // 아이콘이나 제조법 최대 300건을 받는 경로는 일반 JSON 한도를 넘을 수 있다.
 const LARGE_BODY_PATHS = [
@@ -60,6 +63,7 @@ export interface OpsRouteOptions {
   readonly labCandidates: LabCandidateRepository
   readonly professionRecipes: ProfessionRecipeRepository
   readonly patchSkills: PatchSkillRepository
+  readonly searchFilters: SearchFilterRepository
 }
 
 export function createOpsRoutes({
@@ -73,7 +77,8 @@ export function createOpsRoutes({
   labItemDetails,
   labCandidates,
   professionRecipes,
-  patchSkills
+  patchSkills,
+  searchFilters
 }: OpsRouteOptions): Hono {
   const auctionOrbController = new AuctionOrbController(
     new AuctionOrbService(auctionOrbs, labItems)
@@ -95,6 +100,7 @@ export function createOpsRoutes({
   const professionRecipeController = new ProfessionRecipeController(
     new ProfessionRecipeService(professionRecipes)
   )
+  const searchFilterController = new SearchFilterController(new SearchFilterService(searchFilters))
   const routes = new Hono()
 
   routes.use(requireJsonContentType, except(LARGE_BODY_PATHS, limitJsonBody))
@@ -114,6 +120,7 @@ export function createOpsRoutes({
   routes.route('/api/lab-candidates', labCandidateController.routes())
   routes.route('/api/profession-recipes', professionRecipeController.routes())
   routes.route('/api/patch-skills', patchSkillController.routes())
+  routes.route('/api/search-filters', searchFilterController.routes())
 
   return routes
 }

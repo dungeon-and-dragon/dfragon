@@ -215,8 +215,6 @@
 
 .site-nav-item[aria-current='page'] {
   background: var(--color-inset);
-  box-shadow: inset 2px 0 0 var(--color-signal);
-  font-weight: var(--font-weight-semibold);
 }
 
 .site-nav-item:hover,
@@ -304,6 +302,10 @@ body:has(.site-drawer[open]) {
   line-height: var(--text-2xs--line-height);
 }
 
+.site-footer-details:empty {
+  display: none;
+}
+
 @media (width >= 768px) {
   .site-frame {
     --site-workspace-gutter: var(--spacing-4);
@@ -367,6 +369,50 @@ body:has(.site-drawer[open]) {
 }
 
 @media (width < 768px) {
+  html:has(.roster-visibility-actions[data-dirty]) {
+    --roster-visibility-actions-padding-bottom: max(
+      var(--spacing-8),
+      calc(var(--spacing-3) + env(safe-area-inset-bottom, 0px))
+    );
+    --roster-visibility-actions-height: calc(
+      1px +
+      var(--spacing-2) +
+      var(--height-control-sm) +
+      var(--spacing-1) +
+      var(--height-control-lg) +
+      var(--roster-visibility-actions-padding-bottom)
+    );
+    scroll-padding-bottom: var(--roster-visibility-actions-height);
+  }
+
+  .site-frame:has(.roster-visibility-actions[data-dirty]) {
+    padding-block-end: var(--roster-visibility-actions-height);
+  }
+
+  .roster-visibility-actions:not([data-dirty]) {
+    display: none;
+  }
+
+  .roster-visibility-actions[data-dirty] {
+    position: fixed;
+    z-index: var(--z-index-sticky);
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: var(--spacing-1);
+    padding-top: var(--spacing-2);
+    padding-right: max(var(--spacing-4), env(safe-area-inset-right));
+    padding-bottom: var(--roster-visibility-actions-padding-bottom);
+    padding-left: max(var(--spacing-4), env(safe-area-inset-left));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    box-shadow: var(--shadow-popover);
+
+    > .btn-primary {
+      grid-column: 1 / -1;
+    }
+  }
+
   .site-workspace {
     --site-sidebar-width: 0px;
     --site-sticky-top: var(--height-topbar);

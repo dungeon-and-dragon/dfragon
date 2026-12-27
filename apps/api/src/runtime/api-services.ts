@@ -18,6 +18,7 @@ import type {
 import {
   AdventureGuildService,
   AdventureSettingsService,
+  AdventureSetupWarningRefresh,
   emptyAdventureGuildRepository,
   noSeasonBackfill
 } from '#application/adventure-guild/index.js'
@@ -46,10 +47,7 @@ import {
   CharacterSearchService,
   emptyCharacterSearchRepository
 } from '#application/character-search/index.js'
-import {
-  type RequestTimelineSync,
-  TimelineSyncRequestService
-} from '#application/character-timeline/index.js'
+import { TimelineSyncRequestService } from '#application/character-timeline/index.js'
 import type { TimelineSyncRequestRepository } from '#application/character-timeline/repository.js'
 import type { ClearStatsRepository } from '@dfragon/server-core/application/content-clears/repository.js'
 import { ClearStatsService, emptyClearStatsRepository } from '#application/content-clears/index.js'
@@ -157,7 +155,7 @@ export interface ApiServicesOptions {
 
 type CharacterFetchedSubscriber = (event: CharacterFetched) => void
 
-// 시뮬레이션은 상세 조회의 Neople 단계 시간을 접근 로그에 남기지 않는다.
+// 상세 응답을 만들지 않는 조회는 Neople 단계 시간을 접근 로그에 남기지 않는다.
 const unrecordedTimings: NeopleStageTimings = {
   record: () => undefined,
   markShared: () => undefined
@@ -203,17 +201,10 @@ function createAdventureGuild(
   repository: AdventureGuildRepository | undefined,
   timelineSync: TimelineSync | undefined
 ): AdventureGuildService {
-  if (repository === undefined) {
-    return new AdventureGuildService(emptyAdventureGuildRepository, undefined, noSeasonBackfill)
-  }
-
-  const requestTimelineSync: RequestTimelineSync | undefined =
-    timelineSync !== undefined
-      ? (characters) => timelineSync.requests.request(characters, { enhancementBackfill: false })
-      : undefined
-  const seasonBackfill = timelineSync?.requests ?? noSeasonBackfill
-
-  return new AdventureGuildService(repository, requestTimelineSync, seasonBackfill)
+  return new AdventureGuildService(
+    repository ?? emptyAdventureGuildRepository,
+    (repository !== undefined ? timelineSync?.requests : undefined) ?? noSeasonBackfill
+  )
 }
 
 async function runCloseSteps(steps: readonly (() => unknown)[]): Promise<void> {
@@ -398,14 +389,35 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     options.fetchCharacterImage ?? createNeopleCharacterImage()
   )
   const adventureGuild = createAdventureGuild(options.adventureGuild, timelineSync)
-  const adventureSettings =
-    options.adventureSettings !== undefined
-      ? new AdventureSettingsService(options.adventureSettings)
+  const setupWarningRefresh =
+    options.adventureSettings !== undefined && options.recordCharacterSetupWarnings !== undefined
+      ? new AdventureSetupWarningRefresh({
+          loadWarningSource: (identity, signal) => details.warningSource(identity, signal),
+          mainStat: engine.mainStat,
+          calculateScore: engine.calculate,
+          recordSetupWarnings: options.recordCharacterSetupWarnings,
+          saveEquipment: options.epicSoulRecovery?.save,
+          reportFailure: reportCode
+        })
       : undefined
   const rankingStats = new RankingStatsService(options.rankingStats ?? emptyRankingStatsRepository)
   const clearStats = new ClearStatsService(options.clearStats ?? emptyClearStatsRepository, () =>
     reportCode('CLEAR_STATS_REFRESH_FAILED')
   )
+
+  const onRemovalChanged = () => {
+    rankingStats.invalidateCounts()
+    clearStats.invalidate()
+  }
+
+  const adventureSettings =
+    options.adventureSettings !== undefined
+      ? new AdventureSettingsService(
+          options.adventureSettings,
+          onRemovalChanged,
+          setupWarningRefresh
+        )
+      : undefined
 
   return {
     services: {
@@ -443,6 +455,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         // 시뮬레이션은 진행 중인 계산을 끊지 않고 기다리므로, 그 계산이 쓰는 점수 worker보다 먼저 닫는다.
         () => equipmentSimulation.close(),
         () => epicSoulRecovery.close(),
+        () => setupWarningRefresh?.close(),
         () => details.close(),
         () => todayGrade.close(),
         () => clearStats.close(),

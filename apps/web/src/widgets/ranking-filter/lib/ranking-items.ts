@@ -1,7 +1,9 @@
 import {
-  currentSeasonWeapons,
+  type IsFilterChoicePublic,
+  type ItemCount,
   type ItemStats,
   itemSlotName,
+  mergePrefixedWeapons,
   SKILL_LEVEL_SLOTS,
   WEAPON_SLOT
 } from '#entities/ranking'
@@ -18,21 +20,25 @@ export type UniqueItemGroup = Readonly<{
 export type WeaponGroup = Readonly<{ label: string | null; choices: readonly SetChoice[] }>
 
 export type ItemChoices = Readonly<{
-  weapons: readonly SetChoice[]
+  weaponNames: ReadonlyMap<string, string>
   weaponGroups: readonly WeaponGroup[]
+  uniqueItems: ReadonlyMap<string, { slotId: string; name: string }>
   uniqueGroups: readonly UniqueItemGroup[]
 }>
 
-const NO_CHOICES: ItemChoices = { weapons: [], weaponGroups: [], uniqueGroups: [] }
+const NO_CHOICES: ItemChoices = {
+  weaponNames: new Map(),
+  weaponGroups: [],
+  uniqueItems: new Map(),
+  uniqueGroups: []
+}
 
-type WeaponCount = ItemStats['slots'][number]['items'][number]
-
-function choiceOf({ itemId, name }: WeaponCount): SetChoice {
+function choiceOf({ itemId, name }: ItemCount): SetChoice {
   return { value: itemId, label: name }
 }
 
 // 받은 순서대로 무기를 종류별로 묶는다. 종류는 처음 나온 순이고, 종류를 모르는 무기는 맨 끝이다.
-function groupedByType(sorted: readonly WeaponCount[]): WeaponGroup[] {
+function groupedByType(sorted: readonly ItemCount[]): WeaponGroup[] {
   const groups = new Map<string, SetChoice[]>()
   const unknown: SetChoice[] = []
 
@@ -71,7 +77,7 @@ const WEAPON_TYPE_ORDER: readonly string[] = [
   '앵커'
 ]
 
-function weaponTypeRank({ typeDetail }: WeaponCount): number {
+function weaponTypeRank({ typeDetail }: ItemCount): number {
   const rank = WEAPON_TYPE_ORDER.findIndex((type) => type === typeDetail)
 
   if (rank === -1) {
@@ -81,46 +87,98 @@ function weaponTypeRank({ typeDetail }: WeaponCount): number {
   return rank
 }
 
-function byWeaponType(a: WeaponCount, b: WeaponCount): number {
+function byWeaponType(a: ItemCount, b: ItemCount): number {
   return weaponTypeRank(a) - weaponTypeRank(b)
 }
 
-/**
- * 무기는 이번 시즌 태초 등급만, 접두사만 다른 무기를 합쳐 종류별로 묶고 묶음 안은 많이 낀 순이다.
- * 직업을 고르면 묶음은 게임의 무기 종류 순이고, 직업을 고르지 않으면 가장 많이 낀 무기가 든 종류 순이다.
- * 유일 장비는 부위별로 묶은 많이 낀 순 전체다. 칭호, 크리쳐, 무기 아바타는 유일 장비가 아니라 넣지 않는다.
- */
-export function itemChoicesOf(stats: ItemStats | null, jobChosen: boolean): ItemChoices {
+function weaponNameKey({ typeDetail, name }: ItemCount): string {
+  return JSON.stringify([typeDetail, name])
+}
+
+function labelRepeatedWeaponNames(weapons: readonly ItemCount[]): ItemCount[] {
+  const byTypeAndName = Map.groupBy(weapons, weaponNameKey)
+
+  return weapons.map((weapon) => {
+    if ((byTypeAndName.get(weaponNameKey(weapon))?.length ?? 0) < 2) {
+      return weapon
+    }
+
+    const details: string[] = []
+    if (weapon.rarity !== null) {
+      details.push(weapon.rarity)
+    }
+
+    if (weapon.level !== null) {
+      details.push(`Lv.${weapon.level}`)
+    }
+
+    if (details.length === 0) {
+      return weapon
+    }
+
+    const name = `${weapon.name} (${details.join(', ')})`
+
+    return { ...weapon, name }
+  })
+}
+
+export function itemChoicesOf(
+  stats: ItemStats | null,
+  jobChosen: boolean,
+  isChoicePublic: IsFilterChoicePublic
+): ItemChoices {
   if (stats === null) {
     return NO_CHOICES
   }
 
   const weaponCounts = stats.slots.find(({ slotId }) => slotId === WEAPON_SLOT)?.items ?? []
-  const sorted = currentSeasonWeapons(weaponCounts).toSorted(byCountDesc)
-  const weapons = sorted.map(choiceOf)
+  const publicWeapons = weaponCounts.filter(({ itemId }) => isChoicePublic('weapon', itemId))
+  const mergeableWeapons: ItemCount[] = []
+  const individualWeapons: ItemCount[] = []
+  for (const weapon of publicWeapons) {
+    if (weapon.typeDetail !== null && weapon.rarity !== null && weapon.level !== null) {
+      mergeableWeapons.push(weapon)
+    } else {
+      individualWeapons.push(weapon)
+    }
+  }
+  const mergedWeapons = [...mergePrefixedWeapons(mergeableWeapons), ...individualWeapons]
+  const sorted = labelRepeatedWeaponNames(mergedWeapons).toSorted(byCountDesc)
+  const weaponNameEntries = [...weaponCounts, ...sorted].map(
+    ({ itemId, name }) => [itemId, name] as const
+  )
+  const weaponNames = new Map(weaponNameEntries)
   const ordered = jobChosen ? sorted.toSorted(byWeaponType) : sorted
   const weaponGroups = groupedByType(ordered)
-  const uniqueGroups = stats.slots.flatMap(({ slotId, items }) => {
-    if (slotId === WEAPON_SLOT || SKILL_LEVEL_SLOTS.includes(slotId) || items.length === 0) {
+  const uniqueSlots = stats.slots.filter(
+    ({ slotId }) => slotId !== WEAPON_SLOT && !SKILL_LEVEL_SLOTS.includes(slotId)
+  )
+  const uniqueItemEntries = uniqueSlots.flatMap(({ slotId, items }) =>
+    items.map(({ itemId, name }) => [itemId, { slotId, name }] as const)
+  )
+  const uniqueItems = new Map(uniqueItemEntries)
+  const uniqueGroups = uniqueSlots.flatMap(({ slotId, items }) => {
+    const visible = items.filter(({ itemId }) => isChoicePublic('uniqueItem', itemId))
+
+    if (visible.length === 0) {
       return []
     }
 
     const label = itemSlotName(slotId)
-    const choices = items.toSorted(byCountDesc).map(choiceOf)
+    const choices = visible.toSorted(byCountDesc).map(choiceOf)
 
     return [{ slotId, label, choices }]
   })
 
-  return { weapons, weaponGroups, uniqueGroups }
+  return { weaponNames, weaponGroups, uniqueItems, uniqueGroups }
 }
 
 function uniqueSlotOf(choices: ItemChoices, itemId: string): string | undefined {
-  return choices.uniqueGroups.find((group) => group.choices.some(({ value }) => value === itemId))
-    ?.slotId
+  return choices.uniqueItems.get(itemId)?.slotId
 }
 
 function isUnique(choices: ItemChoices, itemId: string): boolean {
-  return uniqueSlotOf(choices, itemId) !== undefined
+  return choices.uniqueItems.has(itemId)
 }
 
 // 유일 장비 목록에 없는 itemId는 무기로 본다. 무기는 하나만 고른다.

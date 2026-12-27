@@ -5,7 +5,12 @@ export {
   readAdventureNames,
   readGuild
 } from './adventure-guild.js'
-export type { StoredAdventureName, StoredCharacter, StoredGuild } from './adventure-guild.js'
+export type {
+  AdventureCharacterVisibility,
+  StoredAdventureName,
+  StoredCharacter,
+  StoredGuild
+} from './adventure-guild.js'
 export {
   deleteAuctionPriceHistoryBefore,
   readAuctionPriceHistory,
@@ -438,3 +443,13 @@ export {
   type Notification,
   type NotificationResult
 } from './notifications.js'
+export {
+  changeSearchFilterVisibility,
+  readSearchFilterChoices,
+  readShownSearchFilters
+} from './search-filter-visibility.js'
+export type {
+  SearchFilterChange,
+  SearchFilterChoice,
+  SearchFilterKey
+} from './search-filter-visibility.js'

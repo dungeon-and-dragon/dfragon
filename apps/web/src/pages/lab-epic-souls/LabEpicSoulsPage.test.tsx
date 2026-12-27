@@ -152,6 +152,53 @@ it('공개 캐릭터의 회수 결과가 늦게 와도 응답 순서로 표시�
   expect(names()).toEqual(['캐릭터2', '캐릭터3', '캐릭터1'])
 })
 
+it('소유자 명단에서 숨긴 캐릭터는 회수량을 조회하고 제거한 캐릭터는 제외한다', async () => {
+  const roster = storyAdventureCharacters(2)
+  const requests: string[] = []
+
+  server.use(
+    http.get(ownedCharactersUrl, () => {
+      const characters = roster.characters.map((character, index) => {
+        const visibility = index === 0 ? 'hidden' : 'removed'
+
+        return { ...character, visible: false, visibility }
+      })
+
+      return HttpResponse.json({ ...roster, characters })
+    }),
+    http.get(EPIC_SOUL_RECOVERY_URL, ({ params }) => {
+      requests.push(String(params.characterId))
+
+      return HttpResponse.json(recoveries[0])
+    })
+  )
+
+  await render()
+  await vi.waitFor(() => expect(totalText()).toBe('226'))
+  expect(requests).toEqual(['story-character-1'])
+  expect(characterRows().map((row) => row.cells[1]?.querySelector('a')?.textContent)).toEqual([
+    '캐릭터1'
+  ])
+})
+
+it('내 모험단에 저장한 순서를 회수량 조회 후에도 유지한다', async () => {
+  const roster = storyAdventureCharacters()
+  server.use(
+    http.get(ownedCharactersUrl, () =>
+      HttpResponse.json({
+        ...roster,
+        customOrder: true,
+        characters: roster.characters.toReversed()
+      })
+    ),
+    epicSoulsHandlers.recoveries
+  )
+  await render()
+  await waitForRecoveries()
+  const names = characterRows().map((row) => row.cells[1]?.querySelector('a')?.textContent)
+  expect(names).toEqual(['캐릭터6', '캐릭터5', '캐릭터4', '캐릭터3', '캐릭터2', '캐릭터1'])
+})
+
 it('연동한 모험단 하나를 자동 조회하고 검색 탭을 함께 표시한다', async () => {
   const requests: string[] = []
   server.use(

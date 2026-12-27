@@ -1,12 +1,15 @@
 import koffi from 'koffi'
-import type { ScoreCalculator, ScoreEngineInput } from '#domain/score/index.js'
+import type { MainStatInput, ScoreCalculator, ScoreEngineInput } from '#domain/score/index.js'
 
 const SCORE_SUCCESS = 0
 
 type NativeFunction = (...args: unknown[]) => unknown
 export type ScoreLibrary = Readonly<{ func(definition: string): NativeFunction }>
 
-export type NativeScore = (input: ScoreEngineInput, calculator: ScoreCalculator) => string | null
+export type NativeScore = {
+  (input: ScoreEngineInput, calculator: ScoreCalculator): string | null
+  (input: MainStatInput, calculator: 'main_stat'): string | null
+}
 
 export type NativeScoreOptions = Readonly<{
   path: string
@@ -43,7 +46,10 @@ export function openNativeScore(options: NativeScoreOptions): NativeScore | null
     return null
   }
 
-  function callNative(input: ScoreEngineInput, calculator: ScoreCalculator): string | null {
+  function callNative(
+    input: ScoreEngineInput | MainStatInput,
+    calculator: ScoreCalculator | 'main_stat'
+  ): string | null {
     const json = JSON.stringify(input)
     const output: unknown[] = [null]
     let pointer: unknown = null

@@ -11,6 +11,7 @@ import { openNativeScore, type ScoreLibrary } from '../src/infrastructure/score/
 import { SCORE_WARMUP_INPUT } from '../src/infrastructure/score/warmup-input.js'
 import { serveScoreRequests } from '../src/infrastructure/score/worker.js'
 import type {
+  ScoreWorkerJob,
   ScoreWorkerMessage,
   ScoreWorkerRequest
 } from '../src/infrastructure/score/worker-protocol.js'
@@ -159,6 +160,34 @@ test('worker는 라이브러리를 열지 못하면 준비 없이 unavailable만
   assert.equal(port.listenerCount('message'), 0)
 })
 
+test('worker는 직업 정보와 스탯 배열을 main_stat 계산기에 넘긴다', () => {
+  const output = '{"mainStat":"체력"}'
+  const native = nativeEngine({ output })
+  const { port, posted } = fakePort()
+  const request = {
+    id: 7,
+    calculator: 'main_stat',
+    input: {
+      jobName: '프리스트(남)',
+      jobGrowName: '眞 크루세이더',
+      role: 'buffer',
+      status: [
+        { name: '체력', value: 1_800 },
+        { name: '정신력', value: 1_200 }
+      ]
+    }
+  } satisfies ScoreWorkerJob
+
+  serveScoreRequests(port, openNativeScore(native.options))
+  port.emit('message', request)
+
+  const [json, length, calculator] = native.scoreCalls.at(-1)!
+  assert.deepEqual(JSON.parse(json as string), request.input)
+  assert.equal(length, Buffer.byteLength(json as string, 'utf8'))
+  assert.equal(calculator, 'main_stat')
+  assert.deepEqual(posted, [{ kind: 'result', id: request.id, text: output }])
+})
+
 test('실제 worker가 라이브러리를 열지 못하면 점수를 null로 두고 엔진 없음 진단을 남긴다', async () => {
   const reports: ScoreEngineDiagnostic[] = []
   const engine = createScoreEngine({
@@ -191,6 +220,30 @@ test('실제 엔진은 준비 입력을 두 계산기 모두 오류 없이 계�
     assert.equal(JSON.parse(text!).calculator, calculator)
   }
 })
+
+test(
+  '실제 엔진 worker는 직업 정보로 블레이드와 뮤즈의 주 스탯을 판정한다',
+  realLibrary,
+  async () => {
+    const engine = createScoreEngine({ path: REAL_SCORE_LIBRARY_PATH, report: assert.fail })
+    try {
+      const signal = AbortSignal.timeout(30_000)
+      const blade = await engine.mainStat(
+        { jobName: '귀검사(여)', jobGrowName: '眞 블레이드', role: 'dealer' },
+        signal
+      )
+      const muse = await engine.mainStat(
+        { jobName: '아처', jobGrowName: '眞 뮤즈', role: 'buffer' },
+        signal
+      )
+
+      assert.deepEqual(blade, { mainStat: '힘' })
+      assert.deepEqual(muse, { mainStat: '정신력' })
+    } finally {
+      await engine.close()
+    }
+  }
+)
 
 test(
   '실제 엔진 worker는 API 입력 변환을 거친 딜러와 버퍼 점수를 golden 입력과 같게 계산한다',

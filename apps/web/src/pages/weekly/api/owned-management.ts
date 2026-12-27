@@ -13,6 +13,11 @@ const basePath = '/account/adventures'
 const empty = z.undefined()
 
 export type CharacterTarget = Pick<OwnedCharacter, 'serverId' | 'characterId'>
+export type CharacterVisibility = OwnedCharacter['visibility']
+export type VisibilityChange = CharacterTarget & {
+  adventureId: string
+  visibility: CharacterVisibility
+}
 export type Owner = { accountId: string; adventureId: string }
 
 export function loadOwnedWeekly(owner: Owner, signal: AbortSignal) {
@@ -30,11 +35,11 @@ export function updateDefaultVisibility(owner: Owner, defaultVisible: boolean) {
 
 export function updateAdventureCharacters(
   owner: Owner,
-  targets: readonly CharacterTarget[],
-  visible: boolean
+  targets: readonly CharacterTarget[] | 'all',
+  visibility: CharacterVisibility
 ) {
   return accountRequest(`${ownedAdventurePath(owner.adventureId)}/characters`, empty, {
-    json: { accountId: owner.accountId, targets, visible }
+    json: { accountId: owner.accountId, targets, visibility }
   })
 }
 

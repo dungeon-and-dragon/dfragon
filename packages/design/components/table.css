@@ -230,3 +230,38 @@
 .table th[data-resizing='true'] .table-col-resize::after {
   background: var(--color-signal);
 }
+
+@media (pointer: coarse) {
+  .table-layout-controls .table thead {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .table-layout-controls .table thead [draggable='true'] {
+    -webkit-user-drag: none;
+  }
+
+  .table-layout-controls :is(.table-col-grip, .table-col-resize) {
+    display: none;
+  }
+
+  .table-column-settings[data-touch-resize] {
+    --table-column-move-width: calc(2 * var(--height-control-sm) + var(--spacing-2));
+    min-width: 0;
+  }
+
+  .table-column-settings[data-touch-resize][data-pin-columns] {
+    --table-column-move-width: calc(3 * var(--height-control-sm) + 2 * var(--spacing-2));
+  }
+
+  .table-column-settings[data-touch-resize] .table-column-settings-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto var(--table-column-move-width);
+    min-height: var(--height-control-md);
+    gap: var(--spacing-2);
+  }
+
+  .table-column-settings[data-touch-resize] .table-column-settings-move {
+    gap: var(--spacing-2);
+  }
+}

@@ -91,10 +91,10 @@ export class OwnedAdventureController {
       this.readOwned(c, async ({ adventureName, readCharacters }) => {
         const { characters: stored, customOrder } = await readCharacters()
         const characters = stored.map(
-          ({ equipmentSet, oathSet, visible, weekly, ...character }) => {
+          ({ equipmentSet, oathSet, visibility, visible, weekly, ...character }) => {
             const row = toCharacterRow(character)
 
-            return { ...row, equipmentSet, oathSet, visible, weekly }
+            return { ...row, equipmentSet, oathSet, visibility, visible, weekly }
           }
         )
 
@@ -156,23 +156,20 @@ export class OwnedAdventureController {
       })
     )
 
-    routes.get('/:adventureId/refresh', (c) =>
-      this.readOwned(c, async ({ service, adventureId }) => {
-        const pending = await service.adventureRefreshPending(adventureId)
+    routes.get('/:adventureId/refresh', async (c) => {
+      const accountId = await this.requireAccount(c)
+      const id = parseAdventureId(c.req.param('adventureId'))
+      const pending = await this.settings.adventureRefreshPending(accountId, id)
 
-        return c.json({ pending })
-      })
-    )
+      return c.json({ pending })
+    })
 
     routes.post('/:adventureId/refresh', async (c) => {
       const accountId = await this.readPostAccount(c)
       const id = parseAdventureId(c.req.param('adventureId'))
+      await this.settings.refreshAdventure(accountId, id)
 
-      return this.settings.withOwned(accountId, id, async ({ service }) => {
-        await service.refreshAdventure(id)
-
-        return c.json({ accepted: true })
-      })
+      return c.json({ accepted: true })
     })
 
     routes.post('/:adventureId/activity/seasons/:season/backfill', async (c) => {

@@ -188,7 +188,7 @@ async function readRoster(
         return []
       }
 
-      return owned.characters
+      return owned.characters.filter((character) => character.visibility !== 'removed')
     } catch (error) {
       if (
         !(error instanceof AccountRequestError) ||

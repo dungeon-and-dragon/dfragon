@@ -25,12 +25,9 @@ export function WeaponSelect({
   onChange: (itemIds: readonly string[]) => void
 }): React.JSX.Element {
   const weapon = chosenWeaponOf(choices, itemIds)
-  const known = weapon === undefined || choices.weapons.some(({ value }) => value === weapon)
-  // 통계를 받기 전이거나 목록에 없는 무기가 주소에 있어도 고른 값을 보이도록 앞에 더한다.
-  const groups: readonly WeaponGroup[] = known
-    ? choices.weaponGroups
-    : [{ label: null, choices: [{ value: weapon, label: weapon }] }, ...choices.weaponGroups]
+  const groups = choices.weaponGroups
   const items = [{ value: ALL, label: ALL_LABEL }, ...groups.flatMap((group) => group.choices)]
+  const valueLabel = weapon !== undefined ? (choices.weaponNames.get(weapon) ?? weapon) : ALL_LABEL
 
   function handleValueChange(next: string | null): void {
     if (next == null) {
@@ -45,7 +42,7 @@ export function WeaponSelect({
     <Select.Root value={weapon ?? ALL} onValueChange={handleValueChange} items={items}>
       <Select.Trigger size="sm" aria-label={LABEL} data-filter-active={weapon !== undefined}>
         {weapon !== undefined && <ItemIcon itemId={weapon} rarity={null} size="sm" />}
-        <Select.Value />
+        <Select.Value>{valueLabel}</Select.Value>
       </Select.Trigger>
       <Select.Popup aria-label={LABEL} sheet>
         <Select.Item value={ALL}>
@@ -108,10 +105,16 @@ export function UniqueItemSelect({
   onChange: (itemIds: readonly string[]) => void
 }): React.JSX.Element {
   const chosen = chosenUniquesOf(choices, itemIds)
-  const items = choices.uniqueGroups.flatMap((group) => group.choices)
+  const publicItems = choices.uniqueGroups.flatMap((group) => group.choices)
+  const hasHiddenSelection = chosen.some(
+    (itemId) => !publicItems.some(({ value }) => value === itemId)
+  )
+  const items = hasHiddenSelection
+    ? [{ value: ALL, label: UNIQUE_ALL_LABEL }, ...publicItems]
+    : publicItems
 
   function handleValueChange(next: string[]): void {
-    onChange(withUniques(choices, itemIds, next))
+    onChange(withUniques(choices, itemIds, next.includes(ALL) ? [] : next))
   }
 
   function valueText(values: string[]): string {
@@ -125,13 +128,13 @@ export function UniqueItemSelect({
       return `${values.length}개`
     }
 
-    const chosenItem = items.find(({ value }) => value === only)
+    const item = choices.uniqueItems.get(only)
 
-    if (chosenItem === undefined) {
+    if (item === undefined) {
       return only
     }
 
-    return chosenItem.label
+    return item.name
   }
 
   function isBlocked(itemId: string): boolean {
@@ -151,6 +154,11 @@ export function UniqueItemSelect({
         <Select.Value>{valueText}</Select.Value>
       </Select.Trigger>
       <Select.Popup aria-label={UNIQUE_LABEL} sheet>
+        {hasHiddenSelection && (
+          <Select.Item value={ALL}>
+            <Select.ItemText>{UNIQUE_ALL_LABEL}</Select.ItemText>
+          </Select.Item>
+        )}
         {choices.uniqueGroups.map((group) => (
           <UniqueOptions key={group.slotId} group={group} isBlocked={isBlocked} />
         ))}

@@ -35,6 +35,11 @@ import {
   ColumnResizeHandle,
   TableColumnSettings
 } from '#shared/ui/TableColumnSettings'
+import {
+  type ColumnSettingsTable,
+  preventTouchHeaderDrag,
+  useTableColumnSettingsViewport
+} from '#shared/ui/table-column-resize'
 import { STICKY_HEAD, STICKY_HEAD_CELL } from './sticky-head'
 import {
   DEFAULT_EQUIPMENT_ORDER,
@@ -390,12 +395,15 @@ function useEquipmentTable(
 function EquipmentTable({
   rows,
   layout: activeLayout,
-  onLayoutChange
+  onLayoutChange,
+  renderTable
 }: {
   rows: readonly (EquipmentBoardRow | null)[]
   layout: EquipmentColumnLayout
   onLayoutChange?: (layout: EquipmentColumnLayout) => void
+  renderTable?: (content: React.JSX.Element, resize: ColumnSettingsTable) => React.JSX.Element
 }): React.JSX.Element {
+  const { viewportRef, getHeader } = useTableColumnSettingsViewport()
   const { onMeasure, scrollable } = useTableScroll()
   const loading = onLayoutChange === undefined
   const sticky = !loading && !scrollable
@@ -417,17 +425,24 @@ function EquipmentTable({
     width: `clamp(${minWidth}px, 100%, ${maxWidth}px)`,
     minWidth: hasResized ? table.totalWidth : undefined
   }
-  const wrapperClass = loading ? undefined : 'max-sm:hidden'
+  const wrapperClass = loading ? undefined : 'table-layout-controls max-sm:hidden'
   const busy = loading ? 'true' : undefined
   const stickyHead = sticky
     ? 'bg-canvas md:sticky md:top-(--sticky-head-top,0px) md:z-[3]'
     : undefined
 
-  return (
+  const content = (
     <TableScroll
       enabled={scrollable}
       onMeasure={onMeasure}
-      render={<div className={wrapperClass} aria-busy={busy} />}
+      render={
+        <div
+          ref={viewportRef}
+          className={wrapperClass}
+          aria-busy={busy}
+          onDragStartCapture={loading ? undefined : preventTouchHeaderDrag}
+        />
+      }
     >
       <table className="table table-fixed" data-pinned={pinnedAttr} style={tableStyle}>
         {table.colgroup}
@@ -442,6 +457,12 @@ function EquipmentTable({
       </table>
     </TableScroll>
   )
+
+  if (renderTable !== undefined) {
+    return renderTable(content, { table, getHeader })
+  }
+
+  return content
 }
 
 function EquipmentList({ rows }: { rows: readonly EquipmentBoardRow[] }): React.JSX.Element {
@@ -494,23 +515,39 @@ export function EquipmentSection({
     onLayoutChange(defaultEquipmentColumnLayout())
   }
 
-  const actions = (
-    <div className="max-sm:hidden">
-      <TableColumnSettings
-        items={equipmentSettingItems(layout)}
-        hasChanges={hasEquipmentLayoutChanges(layout)}
-        onToggleVisibility={handleToggleVisibility}
-        onMoveColumn={handleMoveColumn}
-        onReset={handleReset}
-      />
-    </div>
-  )
+  function renderTable(
+    content: React.JSX.Element,
+    resizeTable: ColumnSettingsTable
+  ): React.JSX.Element {
+    return (
+      <ListBox
+        name="장비"
+        actions={
+          <div className="max-sm:hidden">
+            <TableColumnSettings
+              items={equipmentSettingItems(layout)}
+              resizeTable={resizeTable}
+              hasChanges={hasEquipmentLayoutChanges(layout)}
+              onToggleVisibility={handleToggleVisibility}
+              onMoveColumn={handleMoveColumn}
+              onReset={handleReset}
+            />
+          </div>
+        }
+      >
+        {content}
+        <EquipmentList rows={rows} />
+      </ListBox>
+    )
+  }
 
   return (
-    <ListBox name="장비" actions={actions}>
-      <EquipmentTable rows={rows} layout={layout} onLayoutChange={onLayoutChange} />
-      <EquipmentList rows={rows} />
-    </ListBox>
+    <EquipmentTable
+      rows={rows}
+      layout={layout}
+      onLayoutChange={onLayoutChange}
+      renderTable={renderTable}
+    />
   )
 }
 

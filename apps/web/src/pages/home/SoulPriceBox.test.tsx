@@ -3,7 +3,7 @@ import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { raritySolidClasses } from '#entities/character'
+import { raritySolidClasses, rarityTextClasses } from '#entities/character'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { soulPricesFixture } from './api/soul-prices.fixture'
@@ -46,7 +46,7 @@ function bodyRows(): string[][] {
   )
 }
 
-it('아이콘 옆에 소울 결정 이름을 표시하고 계시 1개와 헬 1판에 필요한 49개 가격을 각각 반올림한다', async () => {
+it('아이콘 옆에 소울 결정 이름을 등급색으로 표시하고 계시 1개와 헬 1판에 필요한 49개 가격을 각각 반올림한다', async () => {
   server.use(soulPricesHandlers.prices)
   await render()
   await settled()
@@ -66,6 +66,14 @@ it('아이콘 옆에 소울 결정 이름을 표시하고 계시 1개와 헬 1�
     ['광휘의 소울 결정', '52,000', '1,300', '63,700']
   ])
   const iconCells = [...container.querySelectorAll('tbody tr td:first-child')]
+  expect(iconCells.map((cell) => cell.querySelector('span > span')?.className)).toEqual([
+    rarityTextClasses.rare,
+    rarityTextClasses.unique,
+    rarityTextClasses.legendary,
+    rarityTextClasses.epic,
+    rarityTextClasses.primordial,
+    rarityTextClasses.legendary
+  ])
   for (const cell of iconCells) {
     expect(cell.querySelector('[title]')).toBeNull()
     expect(cell.querySelector('img')?.getAttribute('alt')).toBe('')

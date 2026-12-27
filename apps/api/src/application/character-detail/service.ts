@@ -8,7 +8,9 @@ import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalo
 import {
   projectCharacterDetails,
   projectCharacterFreshness,
+  type CharacterDetailSection,
   type CharacterIdentity,
+  type CharacterPayload,
   type CharacterPayloads,
   type FetchedCharacterPayloads
 } from '@dfragon/server-core/domain/character-detail/index.js'
@@ -39,8 +41,10 @@ import {
 import type {
   CalculateScore,
   PublishCharacterFetched,
-  FetchCharacterDetails
+  FetchCharacterDetails,
+  FetchCharacterSection
 } from '@dfragon/server-core/application/character-detail/ports.js'
+import { createWarningSectionCache } from './warning-section-cache.js'
 
 export interface CharacterDetailResponse {
   body: Buffer<ArrayBuffer>
@@ -53,10 +57,18 @@ export interface CharacterScoreSource {
   payloads: CharacterPayloads
   role: CharacterRole | null
   items: ReadonlyMap<string, CatalogDetail>
+  missingItems: boolean
+}
+
+export interface WarningSource {
+  fetchedAt: Date
+  load: (section: CharacterDetailSection) => Promise<CharacterPayload>
+  full: () => Promise<CharacterScoreSource>
 }
 
 export interface CharacterDetailDependencies {
   fetchDetails: FetchCharacterDetails
+  fetchSection?: FetchCharacterSection
   catalog: CharacterCatalog
   calculateScore: CalculateScore
   publishCharacterFetched?: PublishCharacterFetched
@@ -71,11 +83,18 @@ export type ReadStoredCharacterDetail = (
 ) => Promise<object | null>
 
 type CharacterCache = ReturnType<typeof createCharacterCache>
+type WarningSectionCache = ReturnType<typeof createWarningSectionCache>
+
+const unrecordedTimings: NeopleStageTimings = {
+  record: () => undefined,
+  markShared: () => undefined
+}
 
 export class CharacterDetailService {
   private readonly shutdown = new AbortController()
   private readonly active = new Set<Promise<unknown>>()
   private readonly characters: CharacterCache
+  private readonly warningSections: WarningSectionCache | undefined
   // Keyed by the cached character object, a body lives exactly as long as that cache entry: an expired,
   // evicted or refreshed entry takes its body with it.
   private readonly bodies = new WeakMap<FetchedCharacterPayloads, Buffer<ArrayBuffer>>()
@@ -88,6 +107,7 @@ export class CharacterDetailService {
 
       return { payloads, fetchedAt }
     }, this.ports.readFreshStoredPayloads)
+    this.warningSections = ports.fetchSection && createWarningSectionCache(ports.fetchSection)
   }
 
   get(
@@ -123,6 +143,12 @@ export class CharacterDetailService {
     return this.track(this.loadScoreSource(identity, signal, timings, this.characters.refresh))
   }
 
+  warningSource(identity: CharacterIdentity, requestSignal: AbortSignal): Promise<WarningSource> {
+    const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
+
+    return this.track(this.loadWarningSource(identity, signal))
+  }
+
   storedScoreSource(identity: CharacterIdentity, requestSignal: AbortSignal) {
     const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
 
@@ -131,7 +157,12 @@ export class CharacterDetailService {
 
   async close(): Promise<void> {
     this.shutdown.abort()
-    await Promise.allSettled([...this.active, this.characters.close(), this.ports.catalog.close()])
+    await Promise.allSettled([
+      ...this.active,
+      this.characters.close(),
+      this.warningSections?.close(),
+      this.ports.catalog.close()
+    ])
   }
 
   private async buildResponse(
@@ -275,6 +306,49 @@ export class CharacterDetailService {
     return this.projectScoreSource(identity, character, signal)
   }
 
+  private async loadWarningSource(
+    identity: CharacterIdentity,
+    signal: AbortSignal
+  ): Promise<WarningSource> {
+    try {
+      const recent = this.characters.recentLive(identity, signal, unrecordedTimings)
+      let sections: ReturnType<WarningSectionCache['source']>
+      if (recent === undefined && this.warningSections !== undefined) {
+        sections = this.warningSections.source(identity, signal)
+      } else {
+        const { character } = await (recent ??
+          this.characters.refresh(identity, signal, unrecordedTimings))
+        sections = {
+          fetchedAt: character.fetchedAt,
+          load: async (section) => {
+            signal.throwIfAborted()
+
+            return character.payloads[section]
+          },
+          loadAll: async () => character
+        }
+      }
+
+      let full: Promise<CharacterScoreSource> | undefined
+
+      return {
+        fetchedAt: sections.fetchedAt,
+        load: sections.load,
+        full: () => {
+          full ??= this.track(
+            sections
+              .loadAll()
+              .then((character) => this.projectScoreSource(identity, character, signal))
+          )
+
+          return full
+        }
+      }
+    } catch (error) {
+      throw characterDetailFailure(error)
+    }
+  }
+
   private async projectScoreSource(
     identity: CharacterIdentity,
     { payloads, fetchedAt }: FetchedCharacterPayloads,
@@ -282,11 +356,12 @@ export class CharacterDetailService {
   ): Promise<CharacterScoreSource> {
     signal.throwIfAborted()
     const projected = projectCharacterDetails(identity, payloads, fetchedAt)
-    const { items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
+    const { details, items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
     signal.throwIfAborted()
     const { role } = projectCharacterCard(projected)
+    const missingItems = hasUnavailableItemDetail(details)
 
-    return { payloads, role, items, fetchedAt }
+    return { payloads, role, items, fetchedAt, missingItems }
   }
 
   private track<T>(operation: Promise<T>): Promise<T> {
