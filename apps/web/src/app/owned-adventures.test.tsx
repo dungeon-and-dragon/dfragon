@@ -1099,11 +1099,17 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
       : matchMedia(query)
   )
   const handleWidth = vi.spyOn(handle, 'offsetWidth', 'get').mockReturnValue(32)
+  vi.spyOn(source, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 1000, 40))
+  vi.spyOn(source.closest('tbody')!, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 40, 1000, 120)
+  )
   const rowCell = source.cells[1]!
 
-  async function dragFrom(pickup: Element, pointerType = 'mouse'): Promise<void> {
+  async function dragFrom(pickup: Element, pointerType = 'mouse', canceled = false): Promise<void> {
     const values = new Map<string, string>()
+    const setDragImage = vi.fn<DataTransfer['setDragImage']>()
     const dataTransfer = {
+      setDragImage,
       get types() {
         return [...values.keys()]
       },
@@ -1121,19 +1127,29 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
       }
     }
 
-    const dragEvent = (type: string) =>
-      Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer })
+    const dragEvent = (type: string, clientY = 130) =>
+      Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }), {
+        dataTransfer
+      })
 
     await act(async () => {
       pickup.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }))
       const dragStarted = source.draggable && source.dispatchEvent(dragEvent('dragstart'))
 
       if (dragStarted) {
-        if (!target.dispatchEvent(dragEvent('dragover'))) {
+        expect(setDragImage).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), 0, 0)
+        const canDrop = !target.dispatchEvent(dragEvent('dragover', canceled ? 300 : 70))
+        expect([...main().querySelectorAll('[data-drag-preview]')]).toEqual([source])
+        expect(source.style.translate).toBe(canceled ? '0px' : '0px -60px')
+
+        if (!canceled && canDrop) {
           target.dispatchEvent(dragEvent('drop'))
+          expect(main().querySelector('[data-drag-preview]')).toBeNull()
         }
 
         source.dispatchEvent(dragEvent('dragend'))
+        expect(main().querySelector('[data-drag-preview]')).toBeNull()
+        expect(source.style.translate).toBe('')
       }
 
       pickup.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType }))
@@ -1151,6 +1167,9 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
   expectNames([high, low, middle])
 
   handleWidth.mockReturnValue(32)
+  await dragFrom(rowCell, 'mouse', true)
+  expectNames([high, low, middle])
+
   await dragFrom(rowCell)
   expect(localStorage.getItem(tableKey)).toBeNull()
   const expectedOrder = [middle, high, low]
