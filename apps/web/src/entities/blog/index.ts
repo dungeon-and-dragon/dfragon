@@ -2,6 +2,7 @@ import type { LinkProps } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import type { PackageArticle } from './package-analysis'
+import { forestBandPost } from './forest-band'
 import { developmentBlogPosts } from './development-posts'
 
 export type { PackageArticle, PackageItemData } from './package-analysis'
@@ -21,7 +22,10 @@ export type BlogPost = BlogPostSummary &
     sections: readonly Readonly<{ id: string; title: string; body: ReactNode }>[]
   }>
 
-export const publishedBlogPosts: readonly BlogPost[] = isDevelopmentSite ? developmentBlogPosts : []
+const publicPosts: readonly BlogPost[] = [forestBandPost]
+export const publishedBlogPosts: readonly BlogPost[] = isDevelopmentSite
+  ? [...publicPosts, ...developmentBlogPosts]
+  : publicPosts
 
 export function blogPostPath(slug: string): string {
   return `/blog/${encodeURIComponent(slug)}`
