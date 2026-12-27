@@ -8,7 +8,13 @@ import {
   saveEpicSoulEquipment,
   verifyDevelopmentConnection
 } from '@dfragon/database'
-import { type RecordNeopleCall, createNeopleClient, createNeopleImageClient } from '@dfragon/neople'
+import {
+  type NeopleFeature,
+  type NeopleRequestLog,
+  type RecordNeopleCall,
+  createNeopleClient,
+  createNeopleImageClient
+} from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
   createNeopleCatalog,
@@ -57,7 +63,7 @@ const CLEAR_STATS_STATEMENT_TIMEOUT_MS = 180_000
 
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
-  neople: ReturnType<typeof createNeopleClient>,
+  clientFor: (feature: NeopleFeature) => ReturnType<typeof createNeopleClient>,
   development: boolean,
   discord: RuntimeConfiguration['discord']
 ): Pick<
@@ -103,13 +109,10 @@ function createDatabaseSubscribers(
           webOrigin: discord.webOrigin
         }
       : undefined
-  const adventureVerification =
-    discord !== undefined
-      ? {
-          repository: createDatabaseAdventureVerificationStore(client),
-          fetchEquipment: createNeopleVerificationEquipment(neople)
-        }
-      : undefined
+  const repository = discord && createDatabaseAdventureVerificationStore(client)
+  const fetchEquipment = discord && createNeopleVerificationEquipment(clientFor('verification'))
+  const adventureVerification = repository && fetchEquipment && { repository, fetchEquipment }
+
   const characterBasic = new DatabaseCharacterBasicRepository(client)
   const characterSearch = new DatabaseCharacterSearchRepository(client)
   const timelineRequests = development
@@ -126,6 +129,8 @@ function createDatabaseSubscribers(
         return checking
       }
     : undefined
+
+  const fetchEpicSoulEquipment = createNeopleEpicSoulEquipment(clientFor('epicSoulRecovery'))
 
   return {
     account,
@@ -145,7 +150,7 @@ function createDatabaseSubscribers(
       read: (identity) => readEpicSoulEquipment(client, identity),
       save: (identity, equipment, fetchedAt) =>
         saveEpicSoulEquipment(client, identity, equipment, fetchedAt),
-      fetch: createNeopleEpicSoulEquipment(neople)
+      fetch: fetchEpicSoulEquipment
     },
     characterHistory: new DatabaseCharacterHistoryRepository(client),
     readAdventureNames: (characters) => characterSearch.readAdventureNames(characters),
@@ -162,11 +167,17 @@ function createDatabaseSubscribers(
 
 export function createApiRuntimeOptions(
   configuration: RuntimeConfiguration,
-  recordNeopleCall?: RecordNeopleCall
+  log?: NeopleRequestLog | RecordNeopleCall
 ): ApiHttpAppOptions {
   const schedule = configuration.development ? createDevelopmentNeopleScheduler() : undefined
   const labIconCacheScope = configuration.development ? 'dev' : undefined
-  const neople = createNeopleClient(configuration.apiKey, recordNeopleCall, schedule)
+
+  function clientFor(feature: NeopleFeature) {
+    const logging = typeof log === 'function' ? log : log?.forFeature(feature)
+
+    return createNeopleClient(configuration.apiKey, logging, schedule)
+  }
+
   const {
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
@@ -174,39 +185,47 @@ export function createApiRuntimeOptions(
     ...database
   } = createDatabaseSubscribers(
     configuration.database,
-    neople,
+    clientFor,
     configuration.development,
     configuration.discord
   )
 
-  const fetchProfessionListing = createAuctionListing(neople)
+  const fetchProfessionListing = createAuctionListing(clientFor('professionPrices'))
+  const searchCharacters = createNeopleCharacterSearch(clientFor('characterSearch'))
+  const details = clientFor('characterDetails')
+  const fetchDetails = createNeopleCharacterDetails(details)
+  const fetchSection = createNeopleCharacterSection(details)
+  const fetchCatalogItems = createNeopleCatalog(clientFor('catalog'))
+  const catalog = new CatalogService(fetchCatalogItems)
+  const fetchCharacterImage = createNeopleCharacterImage(createNeopleImageClient(schedule))
+  const fetchShopGrade = createNeopleShopGrade(clientFor('todayGrade'))
+  const fetchSoulListing = createNeopleLowestListing(clientFor('soulPrices'))
+  const fetchConversionListing = createNeopleConversionListing(clientFor('conversionPrices'))
+  const findGameItem = createNeopleItemSearch(clientFor('itemSearch'))
+  const fetchSkillDetail = createNeopleSkillDetail(clientFor('skillRates'))
 
   return {
     search: {
-      searchCharacters: createNeopleCharacterSearch(neople),
+      searchCharacters,
       readAdventureNames: readCandidateAdventureNames,
       readCharacterScores,
       searchStoredCharacters
     },
-    details: {
-      fetchDetails: createNeopleCharacterDetails(neople),
-      fetchSection: createNeopleCharacterSection(neople),
-      catalog: new CatalogService(createNeopleCatalog(neople))
-    },
+    details: { fetchDetails, fetchSection, catalog },
     ...database,
     labIconCacheScope,
-    fetchCharacterImage: createNeopleCharacterImage(createNeopleImageClient(schedule)),
-    todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
-    soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
-    conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
+    fetchCharacterImage,
+    todayGrade: { fetchShopGrade },
+    soulPrices: { fetchLowestListing: fetchSoulListing },
+    conversionPrices: { fetchLowestListing: fetchConversionListing },
     professionPrices: {
       showAllRecipesWhenEmpty: configuration.development,
       fetchCatalog: () => fetchProfessionsCatalog(configuration.professionsCatalogUrl),
       fetchLowestListing: fetchProfessionListing
     },
-    findGameItem: createNeopleItemSearch(neople),
+    findGameItem,
     skillRates: {
-      fetchSkillDetail: createNeopleSkillDetail(neople),
+      fetchSkillDetail,
       moduleDirectory: configuration.skillRatesModuleDirectory
     },
     httpsOptions: configuration.localHttps,
@@ -214,11 +233,8 @@ export function createApiRuntimeOptions(
   }
 }
 
-export async function createApiRuntime(
-  configuration: RuntimeConfiguration,
-  recordNeopleCall: RecordNeopleCall
-) {
-  const runtime = await createApiHttpApp(createApiRuntimeOptions(configuration, recordNeopleCall))
+export async function createApiRuntime(configuration: RuntimeConfiguration, log: NeopleRequestLog) {
+  const runtime = await createApiHttpApp(createApiRuntimeOptions(configuration, log))
 
   // 첫 요청이 계산을 기다리지 않게 listen을 기다리지 않고 최신 주를 미리 계산한다. 실패는 진단 code로 남고 던지지 않는다.
   runtime.refreshClearStats()

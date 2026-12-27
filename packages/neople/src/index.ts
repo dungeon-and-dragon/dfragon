@@ -1,4 +1,5 @@
 export { type RecordNeopleCall, startNeopleCallCounter } from './call-counter.js'
+export { type NeopleFeature, type NeopleRequestLog, startNeopleRequestLog } from './request-log.js'
 export {
   type AuctionQuery,
   type CharacterSearchQuery,
@@ -12,6 +13,7 @@ export {
 } from './client.js'
 export {
   type NeopleFailureKind,
+  isNeopleKeyRejected,
   NeopleRequestFailure,
   type NeopleUpstreamFailureKind,
   type NeopleUpstreamResponse
@@ -36,4 +38,4 @@ export {
   characterBasicSchema,
   characterSkillStyleSchema
 } from './schemas.js'
-export type { FetchTransport, ScheduleNeopleRequest } from './transport.js'
+export type { FetchTransport, NeopleMaintenanceGuard, ScheduleNeopleRequest } from './transport.js'
