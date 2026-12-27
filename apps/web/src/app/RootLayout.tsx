@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+import { blogSummaries, publishedBlogPosts, sitePostsQuery } from '#entities/blog'
 import { Outlet } from '@tanstack/react-router'
 import { AccountSessionProvider } from '#entities/account'
 import { use, useEffect, useEffectEvent, useState } from 'react'
@@ -47,17 +49,39 @@ function CaptureScope({ children }: { children: React.ReactNode }): React.ReactN
   )
 }
 
+function LiveSiteFrame({
+  children,
+  footerDetails
+}: {
+  children: React.ReactNode
+  footerDetails: React.ReactNode
+}) {
+  const menu = useQuery({
+    ...sitePostsQuery,
+    enabled: typeof window !== 'undefined',
+    refetchOnWindowFocus: true,
+    refetchOnMount: false
+  })
+  const blogPosts = blogSummaries(menu.isError ? [] : (menu.data ?? []), publishedBlogPosts)
+
+  return (
+    <SiteFrame blogPosts={blogPosts} footerDetails={footerDetails}>
+      {children}
+    </SiteFrame>
+  )
+}
+
 export function RootLayout(): React.JSX.Element {
   const [noteTarget, setNoteTarget] = useState<HTMLElement | null>(null)
 
   return (
     <AccountSessionProvider>
       <PageNoteTarget value={noteTarget}>
-        <SiteFrame footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}>
+        <LiveSiteFrame footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}>
           <CaptureScope>
             <Outlet />
           </CaptureScope>
-        </SiteFrame>
+        </LiveSiteFrame>
       </PageNoteTarget>
     </AccountSessionProvider>
   )

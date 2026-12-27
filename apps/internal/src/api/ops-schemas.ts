@@ -1,3 +1,4 @@
+import { sitePostDetail } from '@dfragon/lib/site-posts'
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { LAB_ITEM_CATEGORIES, LAB_ITEM_TIERS } from '@dfragon/lib/lab-items'
 import { PROFESSION_RECIPE_KEY_PATTERN } from '@dfragon/lib/professions'
@@ -317,3 +318,21 @@ export const searchFilterChoicesSchema = z.object({ choices: z.array(searchFilte
 export type SearchFilterVisibility = z.infer<typeof searchFilterVisibilitySchema>
 export type SearchFilterChoice = z.infer<typeof searchFilterChoiceSchema>
 export type SearchFilterChoices = z.infer<typeof searchFilterChoicesSchema>
+
+export const managedPostSchema = sitePostDetail.extend({
+  id: z.int().positive(),
+  version: z.int().positive(),
+  shown: z.boolean()
+})
+export type ManagedPost = z.infer<typeof managedPostSchema>
+const postRow = managedPostSchema.pick({
+  id: true,
+  kind: true,
+  title: true,
+  slug: true,
+  publishedAt: true,
+  version: true,
+  shown: true
+})
+export type PostRow = z.infer<typeof postRow>
+export const postListSchema = z.object({ posts: z.array(postRow) })

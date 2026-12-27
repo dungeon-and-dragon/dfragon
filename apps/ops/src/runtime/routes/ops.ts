@@ -1,3 +1,6 @@
+import { createSitePostService } from '#application/site-posts/index.js'
+import type { SitePostRepository } from '#application/site-posts/repository.js'
+import { sitePostRoutes } from '#presentation/http/site-posts/index.js'
 import type { AuctionOrbRepository } from '#application/auction-orbs/repository.js'
 import { AuctionOrbService } from '#application/auction-orbs/index.js'
 import { AuctionOrbController } from '#presentation/http/auction-orbs/index.js'
@@ -44,6 +47,8 @@ import { SearchFilterController } from '#presentation/http/search-filters/index.
 
 // 아이콘이나 제조법 최대 300건을 받는 경로는 일반 JSON 한도를 넘을 수 있다.
 const LARGE_BODY_PATHS = [
+  '/api/site-posts',
+  '/api/site-posts/:id',
   '/api/auction-orbs',
   '/api/lab-currencies/*',
   '/api/lab-item-details/*',
@@ -53,6 +58,7 @@ const LARGE_BODY_PATHS = [
 
 export interface OpsRouteOptions {
   readonly auctionOrbs: AuctionOrbRepository
+  readonly sitePosts?: SitePostRepository
   readonly jobs: JobRepository
   readonly readQueueCounts: QueueRepository['readCounts']
   readonly collection: CollectionRepository
@@ -67,6 +73,7 @@ export interface OpsRouteOptions {
 }
 
 export function createOpsRoutes({
+  sitePosts,
   auctionOrbs,
   jobs,
   readQueueCounts,
@@ -121,6 +128,11 @@ export function createOpsRoutes({
   routes.route('/api/profession-recipes', professionRecipeController.routes())
   routes.route('/api/patch-skills', patchSkillController.routes())
   routes.route('/api/search-filters', searchFilterController.routes())
+
+  if (sitePosts) {
+    const service = createSitePostService(sitePosts)
+    routes.route('/api/site-posts', sitePostRoutes(service))
+  }
 
   return routes
 }

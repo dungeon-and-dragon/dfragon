@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // @vitest-environment-options {"url":"https://dev.dfragon.com/"}
+import { publishedForestBand } from '#testing/test-support/site-posts'
 import { RouterProvider } from '@tanstack/react-router'
 import { http, HttpResponse } from 'msw'
 import { act } from 'react'
@@ -21,6 +22,7 @@ it.each(['공지사항', '좌측 메뉴'])(
     window.history.replaceState(null, '', '/notices')
     vi.stubGlobal('scrollTo', vi.fn())
     server.use(
+      ...publishedForestBand,
       todayGradeHandlers.grade(85),
       http.get(API_BASE_URL + '/auth/session', () => HttpResponse.json({ account: null })),
       http.get(packagePricesUrl, () => new HttpResponse(null, { status: 404 }))
@@ -37,6 +39,9 @@ it.each(['공지사항', '좌측 메뉴'])(
     })
     await act(async () => root.render(<RouterProvider router={router} />))
     const source = from === '공지사항' ? 'main' : 'aside nav'
+    await vi.waitFor(() =>
+      expect(container.querySelector(source + ' a[href="/blog/forest-band"]')).not.toBeNull()
+    )
     const link = container.querySelector<HTMLAnchorElement>(
       source + ' a[href="/blog/forest-band"]'
     )!
@@ -45,6 +50,7 @@ it.each(['공지사항', '좌측 메뉴'])(
     expect(container.querySelector('aside nav a[aria-current="page"]')?.textContent).toBe(
       '숲속의 유랑악단 패키지 주또주 분석'
     )
+    await vi.waitFor(() => expect(container.querySelector('.package-summary')).not.toBeNull())
     const rate = container.querySelector<HTMLInputElement>(
       'input[aria-label="100만 골드당 기준 원화 (원)"]'
     )!

@@ -5,7 +5,8 @@ import {
   createRoute,
   createRouter,
   Outlet,
-  RouterProvider
+  RouterProvider,
+  useNavigate
 } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BlogArticlePage, BlogIndexPage } from '#pages/blog'
@@ -109,11 +110,11 @@ function createFeedStoryRouter(empty: boolean) {
   function StoryFeed(): React.JSX.Element {
     const search = notices.useSearch()
     const { category = 'all' } = parseFeedSearch(search)
-    const navigate = notices.useNavigate()
+    const navigate = useNavigate({ from: '/notices/' })
 
     function selectCategory(category: FeedCategory): void {
       const search = parseFeedSearch({ category })
-      navigate({ search, replace: true, resetScroll: false })
+      navigate({ to: '/notices', search, replace: true, resetScroll: false })
     }
 
     return <HomePage category={category} entries={entries} onCategoryChange={selectCategory} />

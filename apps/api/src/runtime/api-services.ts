@@ -1,3 +1,4 @@
+import type { PublicSitePosts } from '#application/site-posts/index.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
 import type { MaintenanceStore } from '@dfragon/server-core/application/neople-maintenance.js'
@@ -129,6 +130,7 @@ export interface ApiServicesOptions {
   readonly characterHistory?: CharacterHistoryRepository
   readonly adventureGuild?: AdventureGuildRepository
   readonly adventureSettings?: AdventureSettingsRepository
+  readonly sitePosts?: PublicSitePosts
   readonly rankingStats?: RankingStatsRepository
   readonly labItems?: LabItemRepository
   readonly labIconCacheScope?: 'dev'
@@ -436,6 +438,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       characterImage,
       adventureGuild,
       adventureSettings,
+      sitePosts: options.sitePosts,
       rankingStats,
       clearStats,
       itemDetail,

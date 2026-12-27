@@ -394,3 +394,27 @@ export function useSetSearchFilterVisibility() {
     }
   })
 }
+
+const POSTS_KEY = ['site-posts'] as const
+
+export function useSitePosts() {
+  const client = useOpsClient()
+  const cache = useQueryClient()
+  const list = useQuery({ queryKey: POSTS_KEY, queryFn: client.readSitePosts })
+  const refresh = () => cache.invalidateQueries({ queryKey: POSTS_KEY, exact: true })
+  const visibility = useMutation({ mutationFn: client.setPostVisibility, onSettled: refresh })
+  const save = useMutation({ mutationFn: client.savePost, onSettled: refresh })
+
+  return { list, visibility, save }
+}
+
+export function useSitePost(id: number) {
+  const client = useOpsClient()
+
+  return useQuery({
+    queryKey: [...POSTS_KEY, id],
+    queryFn: () => client.readSitePost(id),
+    gcTime: 0,
+    refetchOnWindowFocus: false
+  })
+}

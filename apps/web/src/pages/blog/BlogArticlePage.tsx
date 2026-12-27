@@ -75,7 +75,8 @@ function PackageBlog({
   analysis,
   ended
 }: ArticleProps & { analysis: PackageArticle; ended: boolean }) {
-  const sections = useAnalysisSections(post.slug, analysis, ended)
+  const marketSlug = post.analysisKey ?? post.slug
+  const sections = useAnalysisSections(marketSlug, analysis, ended)
 
   return <Article post={{ ...post, sections: [...post.sections, ...sections] }} posts={posts} />
 }
@@ -103,13 +104,15 @@ function Article({ post, posts }: ArticleProps): React.JSX.Element {
       <aside className="blog-rail" aria-label="글 탐색">
         <BlogDisclosure label="목차">
           <ul className="blog-links">
-            {sections.map(({ id, title }) => (
-              <li key={id}>
-                <a href={`#${id}`} className="blog-link focus-ring-inset">
-                  {title}
-                </a>
-              </li>
-            ))}
+            {sections
+              .filter((section) => section.title)
+              .map(({ id, title }) => (
+                <li key={id}>
+                  <a href={`#${id}`} className="blog-link focus-ring-inset">
+                    {title}
+                  </a>
+                </li>
+              ))}
           </ul>
         </BlogDisclosure>
         <BlogDisclosure label="다른 글">
@@ -119,9 +122,11 @@ function Article({ post, posts }: ArticleProps): React.JSX.Element {
       <div className="blog-body">
         {sections.map(({ id, title, body }) => (
           <section key={id}>
-            <h2 id={id} tabIndex={-1}>
-              {title}
-            </h2>
+            {title && (
+              <h2 id={id} tabIndex={-1}>
+                {title}
+              </h2>
+            )}
             <div className="blog-section-content">{body}</div>
           </section>
         ))}

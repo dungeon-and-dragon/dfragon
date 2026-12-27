@@ -524,3 +524,109 @@ test('조건 검색 선택지 변경은 저장소에 없는 키를 거절한다'
   assert.deepEqual(await response.json(), { error: { code: 'INVALID_OPS_REQUEST' } })
   assert.deepEqual(changes, [absent])
 })
+
+const sitePost = {
+  kind: 'blog',
+  slug: 'forest-band',
+  title: '제목',
+  summary: '설명',
+  publishedAt: '2026-12-25T10:00:00.000Z',
+  sortOrder: 0,
+  analysisKey: 'forest-band',
+  baselineDate: null,
+  category: null,
+  toolPath: null,
+  bodyMarkdown: '## 분석'
+} as const
+
+test('본문은 공개 설정 없이 저장하고 같은 버전의 두 번째 변경과 삭제는 거절한다', async (t) => {
+  const row = { ...sitePost, id: 7, shown: false, version: 1 }
+  const update = t.mock.fn(async (revision: { id: number; version: number }, change: object) => {
+    if (revision.version !== row.version || revision.id !== row.id) {
+      return 'conflict' as const
+    }
+
+    Object.assign(row, change)
+    row.version++
+
+    return row
+  })
+
+  const request = await startOpsApp(t, {
+    sitePosts: {
+      list: async () => [row],
+      read: async (id) => (id === 7 ? row : null),
+      create: async (post) => ({ ...post, id: 7, version: 1, shown: false }),
+      update,
+      remove: async ({ version }) => version === row.version
+    }
+  })
+
+  const base = '/api/site-posts'
+  const write = (path: string, method: string, payload: unknown) => {
+    const body = JSON.stringify(payload)
+
+    return request(base + path, { method, headers: json, body })
+  }
+
+  const bodyMarkdown = '문'.repeat(18 * 1024)
+  const large = { ...sitePost, bodyMarkdown }
+  const created = await write('', 'POST', large)
+  assert.equal(created.status, 201)
+  assert.deepEqual(await created.json(), { ...large, id: 7, version: 1, shown: false })
+  assert.equal((await request(base + '/8')).status, 404)
+  const detail = await request(base + '/7')
+  assert.deepEqual(await detail.json(), row)
+  assert.equal((await write('/7', 'PUT', { ...large, version: 1 })).status, 200)
+  assert.deepEqual(update.mock.calls[0].arguments, [{ id: 7, version: 1 }, large])
+  assert.equal((await write('/7/visibility', 'PATCH', { shown: true, version: 1 })).status, 409)
+  assert.equal(row.shown, false)
+  assert.equal((await write('/7/visibility', 'PATCH', { shown: true, version: 2 })).status, 200)
+  assert.deepEqual(update.mock.calls[2].arguments, [{ id: 7, version: 2 }, { shown: true }])
+  assert.equal((await write('/7', 'PUT', { ...sitePost, version: 2 })).status, 409)
+  assert.equal((await write('/7', 'DELETE', { version: 2 })).status, 409)
+  assert.equal(row.shown, true)
+  assert.equal((await write('/7', 'DELETE', { version: 3 })).status, 204)
+})
+
+test('허용하지 않은 글 필드와 주소, 96KiB를 넘는 요청을 저장 전에 거절한다', async (t) => {
+  const unused = async () => assert.fail('유효하지 않은 글을 저장했습니다.')
+
+  const request = await startOpsApp(t, {
+    sitePosts: { read: unused, list: unused, update: unused, create: unused, remove: unused }
+  })
+
+  const send = (path: string, method: string, payload: unknown) => {
+    const body = JSON.stringify(payload)
+
+    return request('/api/site-posts' + path, { method, headers: json, body })
+  }
+
+  const longSummary = '가'.repeat(501)
+  const oversizedBody = '가'.repeat(33 * 1024)
+  const invalid = [
+    { slug: '../other' },
+    { title: ' ' },
+    { summary: longSummary },
+    { analysisKey: 'unregistered' },
+    { shown: true },
+    { bodyMarkdown: '[링크](JaVaScRiPt:alert(1))' },
+    { bodyMarkdown: '[링크][x]\n\n[x]: data:text/html,bad' },
+    { bodyMarkdown: '[링크](//other.test)' },
+    { bodyMarkdown: oversizedBody },
+    { kind: 'notice', category: 'tool', analysisKey: null, toolPath: 'https://other.test' },
+    { kind: 'notice', category: 'stats', analysisKey: null, baselineDate: '2026-02-30' }
+  ]
+
+  for (const patch of invalid) {
+    const body = { ...sitePost, ...patch }
+    assert.equal((await send('', 'POST', body)).status, 400, Object.keys(patch).join(','))
+    assert.equal((await send('/1', 'PUT', { ...body, version: 1 })).status, 400)
+  }
+
+  assert.equal(
+    (await send('/1/visibility', 'PATCH', { shown: true, version: 1, title: '바뀐 제목' })).status,
+    400
+  )
+  assert.equal((await send('/1/visibility', 'PATCH', { shown: true })).status, 400)
+})

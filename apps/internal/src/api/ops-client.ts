@@ -1,3 +1,4 @@
+import type { SitePostDetail } from '@dfragon/lib/site-posts'
 import type { EnchantGradeRole, EnchantGradeSlot } from '@dfragon/lib/enchant-grades'
 import { parseProfessionsCatalog, type ProfessionsCatalog } from '@dfragon/lib/professions'
 import { SKILL_WINDOW_INDEX_PATH } from '@dfragon/lib/skill-window'
@@ -43,6 +44,9 @@ import {
   type RunPage,
   runPageSchema,
   runRequestSchema,
+  type ManagedPost,
+  managedPostSchema,
+  postListSchema,
   type SearchFilterChoices,
   type SearchFilterVisibility,
   searchFilterChoicesSchema,
@@ -109,7 +113,13 @@ export type PatchSkillLevelCapChange = {
   maxLevel: number | null
 }
 
+export type SavePost = { post: SitePostDetail; revision?: { id: number; version: number } }
+export type PostSwitch = { id: number; version: number; shown: boolean }
 export type OpsClient = {
+  readSitePosts: () => Promise<z.infer<typeof postListSchema>>
+  readSitePost: (id: number) => Promise<ManagedPost>
+  savePost: (input: SavePost) => Promise<ManagedPost>
+  setPostVisibility: (input: PostSwitch) => Promise<ManagedPost>
   readProfessionsCatalog: () => Promise<ProfessionsCatalog>
   readProfessionRecipes: () => Promise<ProfessionRecipeList>
   setProfessionRecipeVisibility: (
@@ -240,6 +250,19 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
 
       return readBody(await http.patch(path, { json: { shown } }), professionRecipeSchema)
     },
+    readSitePosts: async () => readBody(await http.get('site-posts'), postListSchema),
+    readSitePost: async (id) => readBody(await http.get('site-posts/' + id), managedPostSchema),
+    savePost: async ({ post, revision }) => {
+      const response = revision
+        ? await http.put('site-posts/' + revision.id, {
+            json: { ...post, version: revision.version }
+          })
+        : await http.post('site-posts', { json: post })
+
+      return readBody(response, managedPostSchema)
+    },
+    setPostVisibility: async ({ id, ...json }) =>
+      readBody(await http.patch('site-posts/' + id + '/visibility', { json }), managedPostSchema),
     readSearchFilters: async () =>
       readBody(await http.get('search-filters'), searchFilterChoicesSchema),
     setSearchFilterVisibility: async (json) =>

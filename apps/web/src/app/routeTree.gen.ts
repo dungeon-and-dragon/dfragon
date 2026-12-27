@@ -16,7 +16,6 @@ import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FindRouteImport } from './routes/find'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
 import { Route as MyRouteImport } from './routes/my'
-import { Route as NoticesRouteImport } from './routes/notices'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfessionsRouteImport } from './routes/professions'
 import { Route as RankingsRouteImport } from './routes/rankings'
@@ -39,6 +38,8 @@ import { Route as LabAuctionOrbsRouteImport } from './routes/lab.auction-orbs'
 import { Route as LabEnchantsRouteImport } from './routes/lab.enchants'
 import { Route as LabEpicSoulsRouteImport } from './routes/lab.epic-souls'
 import { Route as LabMultisearchRouteImport } from './routes/lab.multisearch'
+import { Route as NoticesIndexRouteImport } from './routes/notices.index'
+import { Route as NoticesSlugRouteImport } from './routes/notices.$slug'
 import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
@@ -90,11 +91,6 @@ const MultisearchRoute = MultisearchRouteImport.update({
 const MyRoute = MyRouteImport.update({
   id: '/my',
   path: '/my',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NoticesRoute = NoticesRouteImport.update({
-  id: '/notices',
-  path: '/notices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -208,6 +204,16 @@ const LabMultisearchRoute = LabMultisearchRouteImport.update({
   path: '/lab/multisearch',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NoticesIndexRoute = NoticesIndexRouteImport.update({
+  id: '/notices/',
+  path: '/notices/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoticesSlugRoute = NoticesSlugRouteImport.update({
+  id: '/notices/$slug',
+  path: '/notices/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatsCombosRoute = StatsCombosRouteImport.update({
   id: '/stats/combos',
   path: '/stats/combos',
@@ -311,7 +317,6 @@ export interface FileRoutesByFullPath {
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
-  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
@@ -329,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/notices/$slug': typeof NoticesSlugRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -340,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
+  '/notices/': typeof NoticesIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -360,7 +367,6 @@ export interface FileRoutesByTo {
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
-  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
@@ -378,6 +384,7 @@ export interface FileRoutesByTo {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/notices/$slug': typeof NoticesSlugRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -389,6 +396,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogIndexRoute
   '/clears': typeof ClearsIndexRoute
   '/lab': typeof LabIndexRoute
+  '/notices': typeof NoticesIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
@@ -409,7 +417,6 @@ export interface FileRoutesById {
   '/find': typeof FindRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
-  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
@@ -427,6 +434,7 @@ export interface FileRoutesById {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/notices/$slug': typeof NoticesSlugRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
+  '/notices/': typeof NoticesIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -460,7 +469,6 @@ export interface FileRouteTypes {
     | '/find'
     | '/multisearch'
     | '/my'
-    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
@@ -478,6 +486,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/notices/$slug'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -489,6 +498,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/clears/'
     | '/lab/'
+    | '/notices/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/adventures/owned/$adventureId'
@@ -509,7 +519,6 @@ export interface FileRouteTypes {
     | '/find'
     | '/multisearch'
     | '/my'
-    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
@@ -527,6 +536,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/notices/$slug'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -538,6 +548,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/clears'
     | '/lab'
+    | '/notices'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/c/$serverId/$characterId'
@@ -557,7 +568,6 @@ export interface FileRouteTypes {
     | '/find'
     | '/multisearch'
     | '/my'
-    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
@@ -575,6 +585,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/notices/$slug'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/clears/'
     | '/lab/'
+    | '/notices/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/adventures/owned/$adventureId'
@@ -607,7 +619,6 @@ export interface RootRouteChildren {
   FindRoute: typeof FindRoute
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
-  NoticesRoute: typeof NoticesRoute
   PrivacyRoute: typeof PrivacyRoute
   ProfessionsRoute: typeof ProfessionsRoute
   RankingsRoute: typeof RankingsRoute
@@ -625,6 +636,7 @@ export interface RootRouteChildren {
   LabEnchantsRoute: typeof LabEnchantsRoute
   LabEpicSoulsRoute: typeof LabEpicSoulsRoute
   LabMultisearchRoute: typeof LabMultisearchRoute
+  NoticesSlugRoute: typeof NoticesSlugRoute
   StatsCombosRoute: typeof StatsCombosRoute
   StatsJobsRoute: typeof StatsJobsRoute
   StatsSetsRoute: typeof StatsSetsRoute
@@ -636,6 +648,7 @@ export interface RootRouteChildren {
   BlogIndexRoute: typeof BlogIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
   LabIndexRoute: typeof LabIndexRoute
+  NoticesIndexRoute: typeof NoticesIndexRoute
   AdventuresAdventureNameEquipmentRoute: typeof AdventuresAdventureNameEquipmentRoute
   AdventuresAdventureNameTimelineRoute: typeof AdventuresAdventureNameTimelineRoute
   AdventuresOwnedAdventureIdRoute: typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -694,13 +707,6 @@ declare module '@tanstack/react-router' {
       path: '/my'
       fullPath: '/my'
       preLoaderRoute: typeof MyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notices': {
-      id: '/notices'
-      path: '/notices'
-      fullPath: '/notices'
-      preLoaderRoute: typeof NoticesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -855,6 +861,20 @@ declare module '@tanstack/react-router' {
       path: '/lab/multisearch'
       fullPath: '/lab/multisearch'
       preLoaderRoute: typeof LabMultisearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notices/': {
+      id: '/notices/'
+      path: '/notices'
+      fullPath: '/notices/'
+      preLoaderRoute: typeof NoticesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notices/$slug': {
+      id: '/notices/$slug'
+      path: '/notices/$slug'
+      fullPath: '/notices/$slug'
+      preLoaderRoute: typeof NoticesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stats/combos': {
@@ -1018,7 +1038,6 @@ const rootRouteChildren: RootRouteChildren = {
   FindRoute: FindRoute,
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
-  NoticesRoute: NoticesRoute,
   PrivacyRoute: PrivacyRoute,
   ProfessionsRoute: ProfessionsRoute,
   RankingsRoute: RankingsRoute,
@@ -1036,6 +1055,7 @@ const rootRouteChildren: RootRouteChildren = {
   LabEnchantsRoute: LabEnchantsRoute,
   LabEpicSoulsRoute: LabEpicSoulsRoute,
   LabMultisearchRoute: LabMultisearchRoute,
+  NoticesSlugRoute: NoticesSlugRoute,
   StatsCombosRoute: StatsCombosRoute,
   StatsJobsRoute: StatsJobsRoute,
   StatsSetsRoute: StatsSetsRoute,
@@ -1047,6 +1067,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogIndexRoute: BlogIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
   LabIndexRoute: LabIndexRoute,
+  NoticesIndexRoute: NoticesIndexRoute,
   AdventuresAdventureNameEquipmentRoute: AdventuresAdventureNameEquipmentRoute,
   AdventuresAdventureNameTimelineRoute: AdventuresAdventureNameTimelineRoute,
   AdventuresOwnedAdventureIdRoute: AdventuresOwnedAdventureIdRouteWithChildren,
