@@ -61,12 +61,12 @@ function characterPath({ serverId, characterId }: NeopleCharacterIdentity): stri
 
 function makeClient(transport: Transport) {
   return {
-    searchCharacters: (serverId: string, query: CharacterSearchQuery) =>
+    searchCharacters: (serverId: string, query: CharacterSearchQuery, signal?: AbortSignal) =>
       transport.get(
         'searchCharacters',
         `/df/servers/${encodeURIComponent(serverId)}/characters`,
         characterSearchSchema,
-        { searchParams: { ...query } }
+        { signal, searchParams: { ...query } }
       ),
     character: (
       identity: NeopleCharacterIdentity,

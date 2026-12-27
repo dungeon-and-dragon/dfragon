@@ -14,6 +14,7 @@ import {
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 const port = process.env.DFRAGON_TEST_API_DATABASE_PORT
@@ -125,7 +126,7 @@ test('개발 환경 Prisma CLI와 API는 실제 DB 계정을 검증하고 migrat
     DISCORD_WEB_ORIGIN: webOrigin
   })
   assert(configuration.database)
-  const options = createApiRuntimeOptions(configuration)
+  const options = createApiRuntimeOptions(configuration, testNeopleBudget())
   const identity = { serverId: 'cain', characterId: 'development-database-fixture' }
   const basic = {
     ...identity,

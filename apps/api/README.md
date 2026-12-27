@@ -69,6 +69,9 @@ API의 점수 엔진, 클리어 통계와 API, 캐릭터 수집 worker가 함께
 | `PORT` | 필수 | ASCII 십진 정수 1~65535 |
 | `DFRAGON_DEPLOYMENT` | 개발 배포 | `dev`를 지정합니다. 운영 배포와 로컬 실행에서는 생략합니다 |
 | `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | Neople key 직접 입력 또는 key 파일의 절대 경로 |
+| `NEOPLE_BUDGET_DB_HOST`, `NEOPLE_BUDGET_DB_PORT` | 필수 | 제품 DB와 분리한 Neople 조정 DB 주소와 포트 |
+| `NEOPLE_BUDGET_DB_PASSWORD_FILE` 또는 `NEOPLE_BUDGET_DB_PASSWORD` | 필수 | 서비스별 전용 계정의 비밀번호 파일 절대 경로 또는 직접 입력 |
+| `NEOPLE_BUDGET_SIGNAL_DIR` | 필수 | 중단 신호를 저장할 서비스별 쓰기 가능한 영구 디렉터리의 절대 경로 |
 | `LOCAL_HTTPS_CERT_FILE`, `LOCAL_HTTPS_KEY_FILE`, `API_ORIGIN` | 로컬 개발 | [로컬 개발 명령](#로컬-개발-명령) 참고 |
 | `SCORE_LIBRARY_FILE` | 선택 | 점수 엔진 라이브러리(macOS `libdnfscore.dylib`, Linux `libdnfscore.so`)의 절대 경로. 없으면 점수 없이 실행합니다 |
 | `SKILL_RATES_MODULE_DIR` | 선택 | 스킬 계산 모듈(`index.js`, `build-info.json`)이 있는 디렉터리의 절대 경로. 없으면 스킬 퍼쿨 표 없이 실행합니다 |

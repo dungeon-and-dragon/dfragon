@@ -5,7 +5,8 @@ import type {
 } from '#domain/character-search/index.js'
 
 export type SearchCharacters = (
-  input: NeopleCharacterSearchInput
+  input: NeopleCharacterSearchInput,
+  signal?: AbortSignal
 ) => Promise<NeopleCharacterSearchResult>
 
 export type CharacterImageUrl = (identity: CharacterIdentity) => string
