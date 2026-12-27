@@ -1,6 +1,8 @@
 import type { BlogPost } from './index'
+import { forestBandPost } from './forest-band'
 
 export const developmentBlogPosts: readonly BlogPost[] = [
+  forestBandPost,
   {
     slug: 'example-multisearch-ocr',
     title: '[예시] 멀티서치가 파티원 이름을 읽는 과정',

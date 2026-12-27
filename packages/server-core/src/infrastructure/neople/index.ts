@@ -5,3 +5,4 @@ export { createNeopleCharacterDetails, createNeopleCharacterSection } from './ch
 export { createNeopleCharacterTimeline } from './character-timeline.js'
 export { createNeopleLowestLevelListing, createNeopleLowestListing } from './auction.js'
 export { createNeopleItemSearch } from './item-search.js'
+export { createNeopleAuctionMarketPrices } from './auction-market.js'

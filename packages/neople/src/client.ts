@@ -2,7 +2,9 @@ import type { RecordNeopleCall } from './call-counter.js'
 import {
   NEOPLE_CHARACTER_SECTIONS,
   type NeopleCharacterSection,
+  auctionByItemIdSchema,
   auctionSchema,
+  auctionSoldSchema,
   characterBasicSchema,
   characterSearchSchema,
   characterSectionSchemas,
@@ -14,6 +16,7 @@ import {
 } from './schemas.js'
 import {
   type FetchTransport,
+  type NeopleMaintenanceGuard,
   type ScheduleNeopleRequest,
   type Transport,
   createTransport
@@ -39,6 +42,17 @@ export interface AuctionQuery {
   limit: number
 }
 
+export interface AuctionSoldQuery {
+  itemId: string
+  limit: number
+}
+
+export interface AuctionByItemIdQuery {
+  itemId: string
+  sort: 'unitPrice:asc'
+  limit: number
+}
+
 export interface ItemSearchQuery {
   itemName: string
   wordType: 'match'
@@ -53,6 +67,8 @@ export type CharacterTimelineQuery =
 export interface NeopleTestDependencies {
   fetch?: FetchTransport
   origin?: string
+  maintenance?: NeopleMaintenanceGuard
+  schedule?: ScheduleNeopleRequest
   recordCall?: RecordNeopleCall
 }
 
@@ -104,6 +120,14 @@ function makeClient(transport: Transport) {
       }),
     auction: (query: AuctionQuery) =>
       transport.get('auction', '/df/auction', auctionSchema, { searchParams: { ...query } }),
+    auctionByItemId: (query: AuctionByItemIdQuery) =>
+      transport.get('auction', '/df/auction', auctionByItemIdSchema(query.itemId), {
+        searchParams: { ...query }
+      }),
+    auctionSold: (query: AuctionSoldQuery) =>
+      transport.get('auctionSold', '/df/auction-sold', auctionSoldSchema(query.itemId), {
+        searchParams: { ...query }
+      }),
     skill: (jobId: string, skillId: string) =>
       transport.get(
         'skill',
@@ -118,9 +142,12 @@ export type NeopleClient = ReturnType<typeof makeClient>
 export function createNeopleClient(
   apiKey: string,
   recordCall?: RecordNeopleCall,
-  schedule?: ScheduleNeopleRequest
+  schedule?: ScheduleNeopleRequest,
+  maintenance?: NeopleMaintenanceGuard
 ): NeopleClient {
-  return makeClient(createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule }))
+  return makeClient(
+    createTransport(apiKey, { origin: NEOPLE_ORIGIN, recordCall, schedule, maintenance })
+  )
 }
 
 export function createNeopleClientForTest(

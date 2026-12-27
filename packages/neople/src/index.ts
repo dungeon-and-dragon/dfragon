@@ -1,6 +1,8 @@
 export { type RecordNeopleCall, startNeopleCallCounter } from './call-counter.js'
 export {
+  type AuctionByItemIdQuery,
   type AuctionQuery,
+  type AuctionSoldQuery,
   type CharacterSearchQuery,
   type CharacterTimelineQuery,
   type ItemSearchQuery,
@@ -25,6 +27,7 @@ export {
 export {
   NEOPLE_CHARACTER_SECTIONS,
   type NeopleAuctionRow,
+  type NeopleAuctionSoldRow,
   type NeopleCharacter,
   type NeopleCharacterBasic,
   type NeopleCharacterSearchRow,
@@ -36,4 +39,4 @@ export {
   characterBasicSchema,
   characterSkillStyleSchema
 } from './schemas.js'
-export type { FetchTransport, ScheduleNeopleRequest } from './transport.js'
+export type { FetchTransport, NeopleMaintenanceGuard, ScheduleNeopleRequest } from './transport.js'

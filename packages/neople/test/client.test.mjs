@@ -104,6 +104,21 @@ test('endpoint마다 고정 경로와 encode한 값, query로 한 번 부르고 
       url: 'http://neople.test/df/auction?itemName=%EB%A0%88%EC%96%B4+%EC%86%8C%EC%9A%B8+%EA%B2%B0%EC%A0%95&wordType=match&sort=unitPrice%3Aasc&limit=10'
     },
     {
+      operation: 'auction',
+      call: (neople) =>
+        neople.auctionByItemId({ itemId: 'item+1', sort: 'unitPrice:asc', limit: 400 }),
+      body: { rows: [{ itemId: 'item+1', unitPrice: 300, count: 2 }] },
+      url: 'http://neople.test/df/auction?itemId=item%2B1&sort=unitPrice%3Aasc&limit=400'
+    },
+    {
+      operation: 'auctionSold',
+      call: (neople) => neople.auctionSold({ itemId: 'item+1', limit: 100 }),
+      body: {
+        rows: [{ itemId: 'item+1', unitPrice: 200, count: 5, soldDate: '2026-12-01 09:20:31' }]
+      },
+      url: 'http://neople.test/df/auction-sold?itemId=item%2B1&limit=100'
+    },
+    {
       operation: 'searchItems',
       call: (neople) =>
         neople.searchItems({ itemName: '레어 소울 결정', wordType: 'match', limit: 10 }),
@@ -126,6 +141,22 @@ test('endpoint마다 고정 경로와 encode한 값, query로 한 번 부르고 
     assert.equal(requests[0].redirect, 'error', url)
     assert.deepEqual(calls, [operation], url)
   }
+})
+
+test('itemId로 조회한 매물과 거래 내역에서 시세 계산에 쓰지 않는 필드도 보존한다', async () => {
+  const itemId = 'box'
+  const listing = { itemId, unitPrice: 300, count: 2, itemName: '상자', auctionNo: 123 }
+  const sale = { ...listing, soldDate: '2026-12-01 09:20:31', itemRarity: '레어' }
+  const listingBody = { rows: [listing], totalCount: 1 }
+  const saleBody = { rows: [sale], totalCount: 1 }
+  const listings = recordingClient(listingBody)
+  const sales = recordingClient(saleBody)
+
+  const listed = await listings.neople.auctionByItemId({ itemId, sort: 'unitPrice:asc', limit: 10 })
+  const sold = await sales.neople.auctionSold({ itemId, limit: 10 })
+
+  assert.deepEqual(listed, listingBody)
+  assert.deepEqual(sold, saleBody)
 })
 
 test('기본 정보에 명성, 길드가 없으면 null로 돌려준다', async () => {
@@ -318,4 +349,104 @@ test('Neople 결과 코드표의 code는 HTTP status와 상관없이 코드표�
       }
     }
   }
+})
+
+test('점검 시작 후에는 대기 요청과 신규 요청 모두 호출과 집계 없이 거절한다', async () => {
+  let blocked = false
+  const queued = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const scheduled = []
+  const calls = []
+  const requests = []
+  const client = createNeopleClientForTest(apiKey, {
+    maintenance: {
+      refresh: () => undefined,
+      isBlocked: () => blocked,
+      observeMaintenance: assert.fail
+    },
+    schedule: async (request) => {
+      scheduled.push(request)
+      queued.resolve()
+      await release.promise
+
+      return request()
+    },
+    recordCall: (operation) => calls.push(operation),
+    fetch: async (request) => {
+      requests.push(request)
+
+      return Response.json(basic)
+    }
+  })
+
+  const pending = client.characterBasic(identity)
+  await queued.promise
+  blocked = true
+  release.resolve()
+
+  await assert.rejects(pending, { kind: 'unavailable' })
+  await assert.rejects(client.characterBasic(identity), { kind: 'unavailable' })
+  assert.equal(scheduled.length, 1)
+  assert.deepEqual(calls, [])
+  assert.deepEqual(requests, [])
+})
+
+test('503과 API900 뒤에는 계속 요청하고 DNF980을 읽으면 큐에 제어를 돌려주기 전에 차단한다', async () => {
+  let blocked = false
+  const responses = [
+    new Response('unavailable', { status: 503 }),
+    Response.json({ error: { code: 'API900' } }, { status: 503 }),
+    Response.json({ error: { code: 'DNF980' } })
+  ]
+
+  const states = []
+  const client = createNeopleClientForTest(apiKey, {
+    maintenance: {
+      refresh: () => undefined,
+      isBlocked: () => blocked,
+      observeMaintenance: () => {
+        blocked = true
+      }
+    },
+    schedule: async (request) => {
+      try {
+        return await request()
+      } finally {
+        states.push(blocked)
+      }
+    },
+    fetch: async () => responses.shift()
+  })
+
+  for (const kind of ['unavailable', 'api', 'unavailable', 'unavailable']) {
+    await assert.rejects(client.characterBasic(identity), { kind })
+  }
+
+  assert.deepEqual(states, [false, false, true])
+})
+
+test('큐가 실행을 시작한 뒤 ky가 fetch를 부르기 전에 점검이 시작돼도 전송을 막는다', async () => {
+  let blocked = false
+  let requests = 0
+  const client = createNeopleClientForTest(apiKey, {
+    maintenance: {
+      refresh: () => undefined,
+      isBlocked: () => blocked,
+      observeMaintenance: assert.fail
+    },
+    schedule: (request) => {
+      const pending = request()
+      blocked = true
+
+      return pending
+    },
+    fetch: async () => {
+      requests++
+
+      return Response.json(basic)
+    }
+  })
+
+  await assert.rejects(client.characterBasic(identity), { kind: 'unavailable' })
+  assert.equal(requests, 0)
 })

@@ -82,6 +82,14 @@ export class ProfessionsService {
     const entries = await Promise.all(
       requested.map(async ({ key, item }) => [key, await this.getPrice(item)] as const)
     )
+
+    if (
+      entries.every(([, price]) => price.status === 'unavailable') &&
+      this.prices.isMaintenance?.()
+    ) {
+      throw new ProfessionFailure('unavailable')
+    }
+
     const prices = Object.fromEntries(entries)
 
     return { prices }

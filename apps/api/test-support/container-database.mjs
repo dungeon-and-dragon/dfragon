@@ -1207,9 +1207,9 @@ try {
     ].join('; ')
   )
 
-  // 테스트가 정기 실행 시각에 걸려도 Neople을 부르지 않도록 관련 job을 정지한다. 다시 등록해도 정지 시각은 남는다.
+  // 테스트가 정기 실행 시각에 걸려도 Neople과 공식 공지를 요청하지 않도록 관련 job을 정지한다. 다시 등록해도 정지 시각은 남는다.
   await psql(
-    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('auction-price-refresh', 'probe', '{}', 0, now(), now())"
+    "INSERT INTO jobs (name, display_name, args_schema, delay_minutes, paused_at, worker_seen_at) VALUES ('item-dictionary-fill', 'probe', '{}', 0, now(), now()), ('auction-price-refresh', 'probe', '{}', 0, now(), now()), ('dnf-maintenance-notices', 'probe', '{}', 0, now(), now()), ('dnf-notifications', 'probe', '{}', 0, now(), now()), ('dnf-news-links', 'probe', '{}', 0, now(), now())"
   )
 
   await psql(
@@ -1282,7 +1282,7 @@ try {
         "SELECT string_agg(name || ':' || coalesce(schedule, '-') || ':' || coalesce((next_run_at > now())::text, '-') || ':' || (args_schema->>'type') || ':' || (paused_at IS NOT NULL), ',' ORDER BY name) FROM jobs"
       )
     ).stdout.trim(),
-    'auction-price-refresh:0 12 * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
+    'auction-price-refresh:0 12 * * *:true:object:true,dnf-maintenance-notices:*/10 * * * *:true:object:true,dnf-news-links:* * * * *:true:object:true,dnf-notifications:* * * * *:true:object:true,item-adoption:0 0 * * *:true:object:false,item-dictionary-fill:0 12 * * *:true:object:true,job-run-cleanup:0 4 * * *:true:object:false,lab-candidate-wear-count:30 0 * * *:true:object:false,set-adoption:0 0 * * *:true:object:false,skill-adoption:0 0 * * *:true:object:false'
   )
   assert.equal(
     (

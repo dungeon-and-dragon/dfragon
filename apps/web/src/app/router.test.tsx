@@ -360,6 +360,7 @@ it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다',
   expect(main.querySelector('h1')?.textContent).toBe('공지사항')
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
   expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
+  expect(siteMenu().querySelector('a[href="/blog/forest-band"]')).toBeNull()
   expect(mainSearchBox()).toBeNull()
   expect(siteMenu().querySelector('a[href="/"]')?.textContent).toBe('검색')
   expect(siteMenu().querySelector('a[href="/soul-prices"]')?.textContent).toBe('소울 결정 가격')

@@ -111,6 +111,7 @@ it('검색과 공지사항은 sitemap에 싣고 기존 검색 주소, 빈 블로
   expect(urls).toContain(`${SITE_ORIGIN}/notices`)
   expect(urls).not.toContain(`${SITE_ORIGIN}/search`)
   expect(urls).not.toContain(`${SITE_ORIGIN}/blog`)
+  expect(urls).not.toContain(`${SITE_ORIGIN}/blog/forest-band`)
   expect(urls).not.toContain(`${SITE_ORIGIN}/blog/professions-leveling`)
   expect(urls.some((url) => url.includes('/blog/example-'))).toBe(false)
   expect(urls.some((url) => new URL(url).search !== '')).toBe(false)

@@ -1,9 +1,10 @@
 import { ChevronDownIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useRef } from 'react'
-import type { BlogPost, BlogPostSummary } from '#entities/blog'
+import type { BlogPost, BlogPostSummary, PackageArticle } from '#entities/blog'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 import { BlogPostList } from './BlogPostList'
+import { useAnalysisSections } from './hooks/useAnalysisSections'
 import './blog.css'
 
 const WIDE_BLOG_QUERY = '(width >= 768px)'
@@ -43,13 +44,43 @@ function BlogDisclosure({
   )
 }
 
-export function BlogArticlePage({
-  post,
-  posts
-}: {
+type ArticleProps = {
   post: BlogPost
   posts: readonly BlogPostSummary[]
-}): React.JSX.Element {
+}
+
+export function BlogArticlePage({
+  post,
+  posts,
+  ended = false
+}: ArticleProps & { ended?: boolean }): React.JSX.Element {
+  if (post.analysis) {
+    return (
+      <PackageBlog
+        key={post.slug + ':' + post.analysis.revision}
+        post={post}
+        posts={posts}
+        analysis={post.analysis}
+        ended={ended}
+      />
+    )
+  }
+
+  return <Article post={post} posts={posts} />
+}
+
+function PackageBlog({
+  post,
+  posts,
+  analysis,
+  ended
+}: ArticleProps & { analysis: PackageArticle; ended: boolean }) {
+  const sections = useAnalysisSections(post.slug, analysis, ended)
+
+  return <Article post={{ ...post, sections: [...post.sections, ...sections] }} posts={posts} />
+}
+
+function Article({ post, posts }: ArticleProps): React.JSX.Element {
   const { slug, title, publishedAt, lead, tool, sections } = post
 
   return (

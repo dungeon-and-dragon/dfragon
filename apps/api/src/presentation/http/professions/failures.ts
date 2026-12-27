@@ -26,6 +26,15 @@ const failureResponses: Record<ProfessionFailureKind, FailureResponse> = {
       }
     }
   },
+  unavailable: {
+    status: 503,
+    body: {
+      error: {
+        code: 'NEOPLE_UNAVAILABLE',
+        message: '현재 전문직업 아이템 가격을 조회할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+      }
+    }
+  },
   internal: {
     status: 500,
     body: {
