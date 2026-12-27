@@ -312,14 +312,13 @@ it('브라우저 host만으로 사이트 헤더의 오늘 등급과 파티 표�
   expect(requested.map(String)).toContain(`${SITE_API_URL}/items/today-grade`)
 })
 
-it('화면 밖에 빌드 commit을 둔다', async () => {
+it('페이지 각주가 없으면 사이트 정보만 푸터에 표시한다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
-  const buildCommit = [...container.querySelectorAll('span')].find(
-    (span) => span.textContent === __BUILD_COMMIT__
-  )!
+  const footer = container.querySelector('.site-footer')!
+  const siteInformation = footer.querySelector('footer[aria-label="사이트 정보"]')!
 
-  expect(buildCommit.closest('footer, a, header, main')).toBeNull()
+  expect(footer.textContent).toBe(siteInformation.textContent)
 })
 
 it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {
