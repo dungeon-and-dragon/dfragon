@@ -260,7 +260,6 @@ function hasRosterChanges(preferences: ReturnType<typeof useRosterPreferences>):
   return (
     !preferences.pinned ||
     preferences.columns !== undefined ||
-    preferences.pageSize !== DEFAULT_ROSTER_PREFERENCES.pageSize ||
     preferences.groupPageSize !== DEFAULT_GROUP_PAGE_SIZE
   )
 }

@@ -10,10 +10,12 @@ const rosterColumnsSchema = z.object({
 })
 export type RosterColumns = z.infer<typeof rosterColumnsSchema>
 
+export const ROSTER_PAGE_SIZES = [8, 16, 24] as const
+
 const rosterSchema = z.object({
   columns: rosterColumnsSchema.optional().catch(undefined),
   pinned: z.boolean().catch(true),
-  pageSize: z.literal([8, 16, 24]).catch(8),
+  pageSize: z.literal(ROSTER_PAGE_SIZES).catch(16),
   groupPageSize: z.literal([1, 2, 3]).catch(2)
 })
 export const DEFAULT_ROSTER_PREFERENCES = rosterSchema.parse({})
@@ -210,7 +212,11 @@ export function updateRosterPreferences(
 }
 
 export function resetRosterPreferences(): void {
-  savePreferences('ownedRoster', undefined)
+  updateRosterPreferences({
+    columns: undefined,
+    pinned: DEFAULT_ROSTER_PREFERENCES.pinned,
+    groupPageSize: DEFAULT_ROSTER_PREFERENCES.groupPageSize
+  })
 }
 
 export function useRosterPreferences() {
