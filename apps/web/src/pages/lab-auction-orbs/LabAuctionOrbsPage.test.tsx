@@ -139,6 +139,16 @@ it('공개 비교 결과 그룹은 응답 순서를 따르고 명성을 누르�
   expect(names()).toEqual(['캐릭터3', '캐릭터2', '캐릭터1'])
 })
 
+it('마부 현황 데스크톱 표는 캐릭터 이름을 한 줄로 표시할 폭을 확보한다', async () => {
+  await render()
+  await selectOrb()
+  await waitFor('캐릭터1')
+
+  const name = container.querySelector('.auction-orbs-table tbody a')
+  expect(name?.closest('.md\\:min-w-max')).toBeTruthy()
+  expect(name?.classList.contains('md:whitespace-normal')).toBe(false)
+})
+
 it('모험단에서 명성 또는 장비 점수가 오르는 캐릭터와 현재 값, 변화량을 표시한다', async () => {
   await render()
   await selectOrb()
