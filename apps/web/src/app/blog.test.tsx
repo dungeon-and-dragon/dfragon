@@ -6,6 +6,8 @@ import { getRouter } from './router'
 
 const SITE_NAVIGATION = /<nav[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/nav>/
 const ARTICLE_HEADER = /<header class="blog-header">[\s\S]*?<\/header>/
+const PACKAGE_SUMMARY = /<dl class="package-summary"[^>]*>[\s\S]*?<\/dl>/g
+const BLOG_INDEX = /<div class="blog-index">[\s\S]*?<\/div>/
 const CURRENT_ARTICLE = /aria-current="page"[^>]*>같은 이름의 파티원 찾기<\/a>/
 const RELATED_TOOL_LINK = /href="\/lab\/multisearch"[^>]*>멀티서치<\/a>/
 
@@ -32,6 +34,7 @@ vi.mock('#entities/blog', async (importOriginal) => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   blogFixture.posts = undefined
 })
 
@@ -50,12 +53,13 @@ function renderBlogPath(pathname: string): Promise<Response> {
 }
 
 it('글이 없는 블로그 목록을 서버에서 렌더링하고 색인을 막는다', async () => {
+  blogFixture.posts = []
   const response = await renderBlogPath('/blog')
   const html = await response.text()
 
   expect(response.status).toBe(200)
   expect(html).toContain('아직 등록된 글이 없습니다.')
-  expect(html).not.toContain('href="/blog/professions-leveling"')
+  expect(html).not.toContain('href="/blog/forest-band"')
   expect(html).toContain('<title>블로그 - DFragon</title>')
   expect(html).toContain('name="robots" content="noindex"')
   expect(html).not.toContain('rel="canonical"')
@@ -137,4 +141,43 @@ it('패키지 글의 발행 요약, 네 표와 판매 종료 상태를 시세 �
   expect(past).toContain('판매 종료')
   expect(past).toContain('과거 분석')
   expect(past).toContain('144,494원')
+})
+
+it('공개 목록과 좌측 메뉴에 숲속의 유랑악단 글이 보이고 예시 글은 보이지 않는다', async () => {
+  const response = await renderBlogPath('/blog')
+  const html = await response.text()
+  const link = 'href="/blog/forest-band"'
+
+  expect(response.status).toBe(200)
+  expect(html).toContain('rel="canonical" href="https://dfragon.com/blog"')
+  expect(html).not.toContain('name="robots" content="noindex"')
+  expect(html).not.toContain('/blog/example-')
+  expect(html.match(SITE_NAVIGATION)?.[0]).toContain(link)
+  expect(html.match(BLOG_INDEX)?.[0]).toContain(link)
+})
+
+it('숲속의 유랑악단 판매 종료 전후로 과거 분석 표시만 바뀌고 공개 주소와 발행 시세는 유지된다', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  for (const [time, ended] of [
+    ['2026-12-31T05:59:59+09:00', false],
+    ['2026-12-31T06:00:00+09:00', true]
+  ] as const) {
+    vi.setSystemTime(Date.parse(time))
+    const response = await renderBlogPath('/blog/forest-band')
+    const html = await response.text()
+    expect(response.status).toBe(200)
+    expect(html).toContain('rel="canonical" href="https://dfragon.com/blog/forest-band"')
+    expect(html).not.toContain('name="robots" content="noindex"')
+    expect(html).toContain('<title>숲속의 유랑악단 패키지 주또주 분석 - DFragon</title>')
+    const [summary, rewards] = html.match(PACKAGE_SUMMARY) ?? []
+    expect(summary).toContain('380,000원')
+    expect(html).toContain('192,000원')
+    expect(summary).toContain('377,911,922')
+    expect(summary).toContain('2,088원')
+    expect(rewards).toContain('69,445,000')
+    expect(rewards).toContain('67,357원')
+    expect(html.includes('과거 분석')).toBe(ended)
+    expect(html.includes('판매 종료')).toBe(ended)
+    expect(html.includes('조회 중')).toBe(!ended)
+  }
 })

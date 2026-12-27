@@ -3,7 +3,8 @@ import { afterAll, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { getRouter } from './router'
 
-const SELECTED_ALL_TAB = /<button[^>]*aria-selected="true"[^>]*>전체<\/button>/
+const SELECTED_ALL_TAB =
+  /<button[^>]*aria-selected="true"[^>]*>전체<span class="home-feed-count">1<\/span><\/button>/
 const SEARCH_FORM = /<form[^>]*role="search"/
 
 vi.hoisted(() => {
@@ -54,7 +55,10 @@ it.each(['/notices', '/notices?category=unknown'])(
       expect(html).toContain('<title>공지사항 - DFragon</title>')
       expect(html).toContain('<link rel="canonical" href="https://dfragon.com/notices"/>')
       expect(html).toMatch(SELECTED_ALL_TAB)
-      expect(html).toContain('아직 등록된 소식이 없습니다.')
+      expect(html).toContain('data-category="blog"')
+      expect(html).toContain('href="/blog/forest-band"')
+      expect(html).not.toContain('[예시]')
+      expect(requested).not.toContain('/blog/packages/forest-band/prices')
       expect(html).not.toMatch(SEARCH_FORM)
       expect(html).not.toContain('href="/blog/professions-leveling"')
       expect(requested).not.toContain('/items/profession-prices')
