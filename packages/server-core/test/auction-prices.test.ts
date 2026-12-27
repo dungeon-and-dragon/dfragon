@@ -603,7 +603,7 @@ test(KEEPS_SAVED_PRICES_ON_FAILURE, async () => {
   assert.deepEqual([...saved.keys()], [names.first, names.comma])
 })
 
-test('DB에서 읽은 가격과 매물 없음은 5분간 재사용하고, 만료와 미조회만 갱신한다', async () => {
+test('DB에서 읽은 가격과 매물 없음은 1시간 동안 재사용하고, 만료와 미조회만 갱신한다', async () => {
   const { saved, repository } = memoryPrices()
   let now = checkedAt.getTime()
   const requested: string[] = []
@@ -627,7 +627,7 @@ test('DB에서 읽은 가격과 매물 없음은 5분간 재사용하고, 만료
     () => new Date(now)
   )
 
-  now += 299_999
+  now += 3_599_999
   await service.refresh()
   await service.refresh()
   assert.deepEqual(requested, [names.comma])
@@ -682,7 +682,7 @@ test('점검과 timeout은 저장된 가격과 확인 시각을 유지하고 1�
   const { saved, repository } = memoryPrices()
   saved.set(names.first, previous)
   let attempts = 0
-  let now = checkedAt.getTime() + 300_000
+  let now = checkedAt.getTime() + 3_600_000
   const service = new AuctionPriceService(
     { ...repository, readTargets: async () => [{ ...listed(names.first), checkedAt }] },
     async () => {
@@ -746,7 +746,7 @@ test('가격 조회가 길어지면 목록은 먼저 응답하고 뒤따른 요�
   assert.equal(saved.get(names.first)?.unitPrice, 300)
 })
 
-test('변형만 실패하면 1분 뒤 그 이름만 재시도하고, 기본 이름의 5분이 지나면 변형도 같이 갱신한다', async () => {
+test('변형만 실패하면 1분 뒤 그 이름만 재시도하고, 기본 이름을 확인한 지 1시간이 되면 변형도 같이 갱신한다', async () => {
   const baseName = '합성 칭호'
   const variant = '합성 칭호[40Lv]'
   const { saved, repository } = memoryPrices()
@@ -791,7 +791,7 @@ test('변형만 실패하면 1분 뒤 그 이름만 재시도하고, 기본 이�
   assert.equal(saved.get(variant)?.unitPrice, 100)
 
   requested.length = 0
-  now += 240_000
+  now = checkedAt.getTime() + 3_600_000
   await service.refresh()
   assert.deepEqual(requested, [baseName, variant])
   assert.deepEqual(saved.get(baseName)?.checkedAt, new Date(now))
@@ -799,7 +799,7 @@ test('변형만 실패하면 1분 뒤 그 이름만 재시도하고, 기본 이�
 })
 
 for (const stage of ['조회', '저장']) {
-  test(`299초에 시작한 변형 재시도가 ${stage} 중일 때 300초에 만료된 기본 이름과 함께 비교할 수 있다`, async () => {
+  test(`만료 1초 전에 시작한 변형 재시도가 ${stage} 중일 때 1시간이 지나 만료된 기본 이름과 함께 비교할 수 있다`, async () => {
     const baseName = '합성 칭호'
     const variant = '합성 칭호[40Lv]'
     const { saved, repository } = memoryPrices()
@@ -847,7 +847,7 @@ for (const stage of ['조회', '저장']) {
     await service.refresh()
     assert.equal(saved.has(variant), false)
     requested.length = 0
-    now += 299_000
+    now += 3_599_000
     const first = service.refresh()
     await setImmediate()
     assert.deepEqual(requested, [variant])
@@ -860,7 +860,7 @@ for (const stage of ['조회', '저장']) {
     const base = saved.get(baseName)
     const cheaper = saved.get(variant)
     assert.ok(base && cheaper)
-    assert.ok(base.checkedAt.getTime() >= checkedAt.getTime() + 299_000)
+    assert.ok(base.checkedAt.getTime() >= checkedAt.getTime() + 3_599_000)
     assert.equal(cheaper.unitPrice, 100)
     assert.ok(cheaper.checkedAt >= base.checkedAt)
     await service.refresh()
