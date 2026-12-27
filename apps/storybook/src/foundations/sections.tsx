@@ -214,17 +214,31 @@ export function ValueTokens({ tokens }: { tokens: readonly ThemeToken[] }) {
 }
 
 export function RadiusTokens({ tokens }: { tokens: readonly ThemeToken[] }) {
+  const supportsSquircle = CSS.supports('corner-shape: squircle')
+  const styles = getComputedStyle(document.documentElement)
+
   return (
     <TokenRows>
       {tokens.map((token) => (
         <TokenRow key={token.name}>
           <TokenName token={token} />
-          <div className="flex items-center gap-3">
-            <div
-              className="size-12 border-2 border-signal bg-control"
-              style={{ borderRadius: `var(${token.name})` }}
-            />
-            <TokenValue>{token.value}</TokenValue>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <div
+                className="size-16 border-2 border-solid border-signal bg-control [corner-shape:round]"
+                style={{ borderRadius: token.value }}
+              />
+              <TokenValue>round {token.value}</TokenValue>
+            </div>
+            {supportsSquircle && (
+              <div className="flex items-center gap-2">
+                <div
+                  className="size-16 border-2 border-solid border-signal bg-control"
+                  style={{ borderRadius: `var(${token.name})` }}
+                />
+                <TokenValue>squircle {styles.getPropertyValue(token.name).trim()}</TokenValue>
+              </div>
+            )}
           </div>
         </TokenRow>
       ))}

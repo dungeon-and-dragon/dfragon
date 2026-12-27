@@ -64,7 +64,13 @@ const BODY_TEXT_UTILITY_PATTERN =
   /\.text-sm\s*\{\s*font-size:\s*var\(--text-sm\);\s*line-height:\s*var\(--tw-leading, var\(--text-sm--line-height\)\)/
 const SEMIBOLD_UTILITY_PATTERN = /\.font-semibold\s*\{/
 const MONO_FONT_UTILITY_PATTERN = /\.font-mono\s*\{/
-const CONTROL_RADIUS_UTILITY_PATTERN = /\.rounded-control\s*\{/
+const RADIUS_STEPS = {
+  badge: ['6px', '10px'],
+  icon: ['7px', '13px'],
+  control: ['10px', '18px'],
+  panel: ['16px', '28px'],
+  portrait: ['20%', '40%']
+}
 const NARROW_SCREEN_VARIANT_PATTERN = /@media \(width < 600px\)\s*\{\s*\.max-sm\\:hidden/
 const MIDDLE_SCREEN_VARIANT_PATTERN = /@media \(width < 900px\)\s*\{\s*\.max-md\\:hidden/
 const WIDE_SCREEN_VARIANT_PATTERN = /@media \(width >= 900px\)\s*\{\s*\.md\\:hidden/
@@ -212,19 +218,54 @@ test('색 utility는 theme.css의 토큰으로만 만든다', async () => {
   assert.doesNotMatch(css, DEFAULT_GRAY_UTILITY_PATTERN)
 })
 
-test('글자, radius, breakpoint, 곡선 utility는 theme.css의 단계로만 만든다', async () => {
+test('스쿼클을 지원하면 다섯 모서리 토큰의 반경을 키운다', () => {
+  const fallback = block(theme, '@theme static {')
+  const squircle = block(theme, '@supports (corner-shape: squircle) {')
+  const rootSelector = /\{\s*:root\s*\{/
+  const names = Object.keys(RADIUS_STEPS)
+    .map((role) => `--radius-${role}`)
+    .sort()
+
+  const fallbackNames = definedNames(fallback).filter((name) => name.startsWith('--radius-'))
+  assert.deepEqual(fallbackNames.sort(), names)
+  assert.deepEqual(definedNames(squircle).sort(), names)
+  assert.match(squircle, rootSelector)
+
+  for (const [role, [round, supported]] of Object.entries(RADIUS_STEPS)) {
+    assert.ok(fallback.includes(`--radius-${role}: ${round};`), role)
+    assert.ok(squircle.includes(`--radius-${role}: ${supported};`), role)
+  }
+})
+
+test('모서리 utility는 역할별 토큰을 쓰고 기본 단계를 만들지 않는다', async () => {
+  const roles = Object.keys(RADIUS_STEPS)
+  const defaults = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']
+  const css = await compiledUtilities([...roles, ...defaults].map((role) => `rounded-${role}`))
+
+  for (const role of roles) {
+    const rule = new RegExp(
+      `\\.rounded-${role}\\s*\\{\\s*border-radius: var\\(--radius-${role}\\);`
+    )
+
+    assert.match(css, rule)
+  }
+
+  for (const step of defaults) {
+    assert.ok(!css.includes(`.rounded-${step} {`), step)
+  }
+})
+
+test('글자, breakpoint, 곡선 utility는 theme.css의 단계로만 만든다', async () => {
   const css = await compiledUtilities([
     'text-sm',
     'font-semibold',
     'font-mono',
-    'rounded-control',
     'max-sm:hidden',
     'max-md:hidden',
     'md:hidden',
     'text-lg',
     'font-thin',
     'font-serif',
-    'rounded-lg',
     'lg:hidden',
     'leading-tight',
     'tracking-wide',
@@ -233,7 +274,6 @@ test('글자, radius, breakpoint, 곡선 utility는 theme.css의 단계로만 �
   assert.match(css, BODY_TEXT_UTILITY_PATTERN)
   assert.match(css, SEMIBOLD_UTILITY_PATTERN)
   assert.match(css, MONO_FONT_UTILITY_PATTERN)
-  assert.match(css, CONTROL_RADIUS_UTILITY_PATTERN)
   assert.match(css, NARROW_SCREEN_VARIANT_PATTERN)
   assert.match(css, MIDDLE_SCREEN_VARIANT_PATTERN)
   assert.match(css, WIDE_SCREEN_VARIANT_PATTERN)
@@ -241,7 +281,6 @@ test('글자, radius, breakpoint, 곡선 utility는 theme.css의 단계로만 �
     'text-lg',
     'font-thin',
     'font-serif',
-    'rounded-lg',
     'lg\\\\:hidden',
     'leading-tight',
     'tracking-wide',

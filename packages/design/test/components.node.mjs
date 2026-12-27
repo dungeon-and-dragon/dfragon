@@ -63,6 +63,62 @@ test('컴포넌트 CSS는 색 값을 직접 적지 않는다', () => {
   }
 })
 
+function componentRule(file, selector) {
+  const { source } = components.find((component) => component.file === file)
+  const start = source.indexOf(`\n${selector} {`)
+  assert.notEqual(start, -1, selector)
+
+  return source.slice(start, source.indexOf('}', start))
+}
+
+test('사각형은 스쿼클로 그리고 원형과 스피너는 원을 유지한다', async () => {
+  const base = await readFile(new URL('../base.css', import.meta.url), 'utf8')
+  const globalSquircle = /\n\*,\s*::before,\s*::after\s*\{\s*corner-shape: squircle;/
+  const roundedFull = /\.rounded-full\s*\{\s*corner-shape: round;/
+  const circleRadius = /border-radius: 50%;/
+  const roundShape = /corner-shape: round;/
+
+  assert.match(base, globalSquircle)
+  assert.match(base, roundedFull)
+
+  for (const [file, selector] of [
+    ['button.css', '.btn[data-loading]::after'],
+    ['status.css', '.status-dot'],
+    ['status.css', '.status-spinner']
+  ]) {
+    const rule = componentRule(file, selector)
+    assert.match(rule, circleRadius, selector)
+    assert.match(rule, roundShape, selector)
+  }
+})
+
+test('컴포넌트는 역할에 맞는 모서리 토큰을 쓴다', () => {
+  const portraitCornerOverride = /border-radius|corner-shape/
+
+  for (const [file, selector, role] of [
+    ['badge.css', '.badge', 'badge'],
+    ['checkbox.css', '.checkbox', 'badge'],
+    ['status.css', '.status-chip', 'badge'],
+    ['switch.css', '.switch-thumb', 'badge'],
+    ['switch.css', '.switch', 'control'],
+    ['chip.css', '.chip', 'control'],
+    ['popover.css', '.popover', 'panel'],
+    ['listbox.css', '.listbox', 'panel'],
+    ['listbox.css', '.listbox-item', 'control'],
+    ['tooltip.css', '.tooltip', 'badge'],
+    ['tooltip.css', ':root .tooltip:has(> :is(.tooltip-card, .tooltip-portrait))', 'panel'],
+    ['display.css', '.portrait', 'portrait']
+  ]) {
+    const rule = componentRule(file, selector)
+    assert.ok(rule.includes(`border-radius: var(--radius-${role});`), selector)
+  }
+
+  for (const size of ['sm', 'md', 'lg']) {
+    const rule = componentRule('display.css', `.portrait-${size}`)
+    assert.doesNotMatch(rule, portraitCornerOverride)
+  }
+})
+
 test('상태 칩 면은 행 바탕이 비치지 않게 transparent와 섞지 않는다', async () => {
   const status = await readFile(new URL('status.css', componentsDirectory), 'utf8')
 

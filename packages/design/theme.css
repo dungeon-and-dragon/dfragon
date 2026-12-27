@@ -368,12 +368,16 @@
   /* 장비 시뮬레이터 옆에 스킬 퍼쿨을 두는 웹 화면 상자의 폭 */
   --container-page-split: 1440px;
 
-  /* 배지, 태그 */
-  --radius-badge: 2px;
-  /* 버튼, 입력 칸, 칩, 이미지 자리 */
-  --radius-control: 2px;
-  /* 패널 */
-  --radius-panel: 2px;
+  /* 배지, 상태 칩, 체크박스, 스위치 손잡이, 짧은 툴팁 */
+  --radius-badge: 6px;
+  /* 아이템, 스킬 아이콘 */
+  --radius-icon: 7px;
+  /* 버튼, 입력 칸, 칩, 스위치 */
+  --radius-control: 10px;
+  /* 카드, 팝오버, 리스트박스 */
+  --radius-panel: 16px;
+  /* 캐릭터 초상화 */
+  --radius-portrait: 20%;
 
   /* 같은 상자 안에서 형제 요소 위에 올리는 tooltip, 넘김 버튼, 선택 막대 */
   --z-index-raised: 1;
@@ -459,6 +463,16 @@
   :root {
     --duration-hover: 0ms;
     --duration-state: 0ms;
+  }
+}
+
+@supports (corner-shape: squircle) {
+  :root {
+    --radius-badge: 10px;
+    --radius-icon: 13px;
+    --radius-control: 18px;
+    --radius-panel: 28px;
+    --radius-portrait: 40%;
   }
 }
 
