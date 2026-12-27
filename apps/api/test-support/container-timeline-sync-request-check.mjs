@@ -5,7 +5,7 @@ import {
   createDatabaseClient,
   deleteTimelineSyncRequest,
   readDatabaseConfiguration,
-  releaseStartedTimelineSyncRequests,
+  recoverTimelineSyncRequests,
   releaseTimelineSyncRequest,
   requestTimelineSync
 } from '@dfragon/database'
@@ -15,7 +15,7 @@ const sync = (characterId) => ({ kind: 'sync', serverId: 'cain', characterId, se
 const oldest = sync('request-check-oldest')
 const middle = sync('request-check-middle')
 const newest = sync('request-check-newest')
-const backfill = { ...oldest, kind: 'enhancement-backfill' }
+const season = { ...oldest, kind: 'season-backfill', seasonId: 10 }
 const notAwaited = { awaited: false }
 const awaited = { awaited: true }
 const characterIds = (requests) => requests.map(({ characterId }) => characterId).sort()
@@ -24,7 +24,14 @@ const client = createDatabaseClient(readDatabaseConfiguration(process.env))
 
 try {
   await requestTimelineSync(client, [oldest, middle, newest, newest], notAwaited)
-  await requestTimelineSync(client, [backfill], notAwaited)
+  await requestTimelineSync(client, [season], notAwaited)
+  const startedAt = new Date()
+  await client.timelineSyncRequest.createMany({
+    data: [
+      { ...oldest, kind: 'enhancement-backfill' },
+      { ...middle, kind: 'enhancement-backfill', startedAt }
+    ]
+  })
   await client.$executeRaw`
     UPDATE "timeline_sync_requests"
     SET "requested_at" = now() - (CASE "character_id"
@@ -50,8 +57,8 @@ try {
   )
   assert.deepEqual(await countTimelineSyncRequests(client), [
     { kind: 'sync', waiting: 3, running: 0 },
-    { kind: 'enhancement-backfill', waiting: 1, running: 0 },
-    { kind: 'season-backfill', waiting: 0, running: 0 }
+    { kind: 'enhancement-backfill', waiting: 1, running: 1 },
+    { kind: 'season-backfill', waiting: 1, running: 0 }
   ])
 
   // 타임라인 조회가 기다리는 요청을 먼저, 나머지는 먼저 요청한 순서로 집고, 다른 종류와 이미 집은 행은 집지 않는다.
@@ -68,13 +75,14 @@ try {
   await releaseTimelineSyncRequest(client, oldest)
   assert.deepEqual(await claimTimelineSyncRequests(client, 'sync', 5), [oldest])
   await deleteTimelineSyncRequest(client, newest)
-  await releaseStartedTimelineSyncRequests(client)
+  assert.deepEqual(await claimTimelineSyncRequests(client, 'season-backfill', 1), [season])
+  await recoverTimelineSyncRequests(client)
   assert.deepEqual(await countTimelineSyncRequests(client), [
     { kind: 'sync', waiting: 2, running: 0 },
-    { kind: 'enhancement-backfill', waiting: 1, running: 0 },
-    { kind: 'season-backfill', waiting: 0, running: 0 }
+    { kind: 'enhancement-backfill', waiting: 0, running: 0 },
+    { kind: 'season-backfill', waiting: 1, running: 0 }
   ])
-  assert.deepEqual(await claimTimelineSyncRequests(client, 'enhancement-backfill', 5), [backfill])
+  assert.deepEqual(await claimTimelineSyncRequests(client, 'season-backfill', 5), [season])
 
   await client.$executeRaw`DELETE FROM "timeline_sync_requests"`
 } finally {

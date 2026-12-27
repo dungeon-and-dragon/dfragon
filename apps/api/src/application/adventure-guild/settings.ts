@@ -86,7 +86,7 @@ export class AdventureSettingsService {
         const timeline = new TimelineSyncRequestService(timelineRequests, {
           now: () => new Date()
         })
-        await timeline.request(identities, { enhancementBackfill: false })
+        await timeline.request(identities)
 
         return identities
       }

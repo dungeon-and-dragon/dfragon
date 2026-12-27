@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as nextTurn } from 'node:timers/promises'
-import type {
-  RecentTimelineEventRow,
-  StoredCharacter,
-  TimelineCharacter,
-  TimelineItemRow
-} from '@dfragon/database'
+import type { RecentTimelineEventRow, StoredCharacter, TimelineItemRow } from '@dfragon/database'
 import type { HttpAppHandle } from '@dfragon/http-server'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type {
@@ -28,7 +23,7 @@ import {
   toTimelineReads
 } from '../src/infrastructure/database/adventure-timeline.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
-import { syncRequestRecorder } from './timeline-request-fixtures.js'
+import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 import {
   ownedAdventureId,
   ownedAdventureOptions,
@@ -47,7 +42,8 @@ const PAGE_CURSOR =
 const DROPPED_ROW = '형식이 맞지 않아 뺀 강화 행도 묶음의 개수와 cursor에 든다'
 const ROW_TYPES =
   '강화 행은 enhancement, 획득 행은 acquisition, 레이드 클리어 행은 clear로 캐릭터 이름과 함께 주고, 형식이 맞지 않는 행은 비운다'
-const ROUTE = '타임라인 조회는 kind와 before를 읽어 넘기고 정기 동기화를 요청하지 않는다'
+const ROUTE =
+  '타임라인 조회는 kind와 before를 넘기고 마지막 빈 페이지를 다시 읽어도 수집을 요청하지 않는다'
 const INVALID_QUERY = 'kind, before가 잘못됐거나 다른 query가 있으면 400으로 거절한다'
 
 // 합성 캐릭터와 기록이다.
@@ -293,7 +289,7 @@ function adventureCharacter({
 
 async function listen(
   readAdventureTimeline: AdventureGuildRepository['readAdventureTimeline'],
-  sync: (character: TimelineCharacter) => Promise<void>
+  timeline = memoryTimelineRequests()
 ): Promise<{ app: HttpAppHandle; origin: string }> {
   const unused = async (): Promise<never> => assert.fail('Neople을 부르면 안 된다')
   const { app } = await createApiHttpApp({
@@ -312,7 +308,7 @@ async function listen(
         readAdventureSeasonDays: unusedRead,
         readAdventureSeasonBackfill: unusedRead
       },
-      syncRequestRecorder(sync)
+      timeline.repository
     ),
     writeAccessLog: () => undefined
   })
@@ -325,24 +321,21 @@ async function listen(
 
 test(ROUTE, async () => {
   const queries: [bigint, AdventureTimelineQuery][] = []
-  const requested: TimelineCharacter[] = []
+  const timeline = memoryTimelineRequests()
   const page = toAdventureTimelinePage([entry(cain, '12:00', 1n, '합성 상의')])
   const read: AdventureTimelineRead = {
     characters: [adventureCharacter(cain), adventureCharacter(siroco)],
     page
   }
-  const { app, origin } = await listen(
-    async (adventureName, query) => {
-      queries.push([adventureName, query])
+  const { app, origin } = await listen(async (adventureName, query) => {
+    queries.push([adventureName, query])
 
-      return read
-    },
-    (character) => {
-      requested.push(character)
-
-      return Promise.resolve()
+    if (query.before !== undefined) {
+      return { ...read, page: { items: [], nextCursor: null } }
     }
-  )
+
+    return read
+  }, timeline)
 
   try {
     const path = `${ownedAdventurePath}/timeline`
@@ -366,24 +359,31 @@ test(ROUTE, async () => {
     })
 
     const before = '1763607600000.1.42'
-    const next = await ownedFetch(new URL(`${path}?before=${before}`, origin))
+    const nextUrl = new URL(`${path}?before=${before}`, origin)
+    const next = await ownedFetch(nextUrl)
+    const repeated = await ownedFetch(nextUrl)
 
     assert.equal(next.status, 200)
+    assert.deepEqual(await next.json(), { items: [], nextCursor: null })
+    assert.equal(repeated.status, 200)
+    assert.deepEqual(await repeated.json(), { items: [], nextCursor: null })
 
     await nextTurn()
 
+    const cursor = parseAdventureTimelineCursor(before)
     assert.deepEqual(queries, [
       [ownedAdventureId, { kind: 'acquisition' }],
-      [ownedAdventureId, { kind: undefined, before: parseAdventureTimelineCursor(before) }]
+      [ownedAdventureId, { kind: undefined, before: cursor }],
+      [ownedAdventureId, { kind: undefined, before: cursor }]
     ])
-    assert.deepEqual(requested, [])
+    assert.deepEqual(timeline.inserted, [])
   } finally {
     await app.close()
   }
 })
 
 test(INVALID_QUERY, async () => {
-  const { app, origin } = await listen(unusedRead, unusedRead)
+  const { app, origin } = await listen(unusedRead)
 
   try {
     for (const query of [

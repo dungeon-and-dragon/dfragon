@@ -8,7 +8,9 @@ globalThis.fetch = async (request) => {
     throw new Error('Unexpected Neople key')
   }
 
-  process.stdout.write('synthetic-neople-request\n')
+  if (new URL(request.url).pathname.endsWith('/timeline')) {
+    process.stdout.write('synthetic-timeline-request\n')
+  }
 
   return Response.json({ error: { code: 'API002' } }, { status: 429 })
 }

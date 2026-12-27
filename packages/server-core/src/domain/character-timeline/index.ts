@@ -3,7 +3,6 @@ export type { TimelineFailureKind, TimelineSyncFailure } from './failure.js'
 export {
   ACQUISITION_CODES,
   CLEAR_CODES,
-  ENHANCEMENT_BACKFILL_CODES,
   ENHANCEMENT_CODES,
   ENHANCEMENT_KINDS,
   LEGION_CLEAR_CODE,
@@ -29,7 +28,7 @@ export {
   toStoredTimeline
 } from './item-counts.js'
 export type { ItemDictionary, StoredTimeline } from './item-counts.js'
-export { NEOPLE_TIMELINE_START, TIMELINE_RECORD_DELAY_MS, splitTimelineRanges } from './ranges.js'
+export { TIMELINE_RECORD_DELAY_MS, splitTimelineRanges } from './ranges.js'
 export { TIMELINE_CODES, isTimelineCode, toTimelineInputs } from './rows.js'
 export type { TimelineInputs, TimelineRow } from './rows.js'
 export {

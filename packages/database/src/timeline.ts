@@ -164,7 +164,7 @@ function assertRowsInRange(
   range: TimelineRange,
   events: readonly TimelineEventInput[],
   items: readonly TimelineItemInput[],
-  counts: readonly TimelineItemCountInput[] = []
+  counts: readonly TimelineItemCountInput[]
 ): void {
   // 구간 밖 행을 넣으면 그 구간을 교체할 때 지워지지 않고 두 번 들어간다.
   if (![...events, ...items, ...counts].every((row) => isInRange(row.occurredAt, range))) {
@@ -230,49 +230,6 @@ export async function replaceTimelineRange(
   )
 }
 
-export async function replaceEnhancementBackfillRange(
-  client: DatabaseClient,
-  character: TimelineCharacter,
-  range: TimelineRange,
-  codes: readonly number[],
-  events: readonly TimelineEventInput[],
-  items: readonly TimelineItemInput[]
-): Promise<void> {
-  assertRowsInRange(range, events, items)
-  // 백필 코드가 아닌 행을 넣으면 같은 구간을 다시 교체할 때 지워지지 않고 두 번 들어간다.
-  if (![...events, ...items].every((row) => codes.includes(row.code))) {
-    throw new RangeError('Timeline row outside replaced backfill')
-  }
-
-  const { serverId, characterId } = character
-  const where = {
-    serverId,
-    characterId,
-    code: { in: [...codes] },
-    occurredAt: { gte: range.start, lte: range.end }
-  }
-
-  await client.$transaction(
-    async (transaction) => {
-      await lockCharacter(transaction, character)
-      await transaction.timelineEvent.deleteMany({ where })
-      await transaction.timelineItem.deleteMany({ where })
-      await transaction.timelineEvent.createMany({
-        data: events.map((event) => toEventData(character, event))
-      })
-      await transaction.timelineItem.createMany({
-        data: items.map((item) => toItemData(character, item))
-      })
-      await transaction.timelineSyncState.upsert({
-        where: { serverId_characterId: { serverId, characterId } },
-        create: { serverId, characterId, enhancementBackfilledUntil: range.end },
-        update: { enhancementBackfilledUntil: range.end }
-      })
-    },
-    { timeout: replaceTimeout }
-  )
-}
-
 export async function replaceSeasonBackfillRange(
   client: DatabaseClient,
   character: TimelineCharacter,
@@ -322,22 +279,6 @@ export function readSeasonBackfillStates(
     orderBy: [{ serverId: 'asc' }, { characterId: 'asc' }],
     select: { serverId: true, characterId: true, backfilledUntil: true, completedAt: true }
   })
-}
-
-export async function readEnhancementBackfilledUntil(
-  client: DatabaseClient,
-  { serverId, characterId }: TimelineCharacter
-): Promise<Date | null> {
-  const state = await client.timelineSyncState.findUnique({
-    where: { serverId_characterId: { serverId, characterId } },
-    select: { enhancementBackfilledUntil: true }
-  })
-
-  if (state === null) {
-    return null
-  }
-
-  return state.enhancementBackfilledUntil
 }
 
 export type TimelineSyncStateRow = TimelineCharacter & {
