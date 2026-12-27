@@ -1,5 +1,4 @@
 {
-  "extends": "../web/tsconfig.paths.json",
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
@@ -13,7 +12,25 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmit": true,
-    "types": ["node", "vite/client"]
+    "types": ["node", "vite/client"],
+    "paths": {
+      "#app/*": ["../web/src/app/*"],
+      "#entities/*": ["../web/src/entities/*"],
+      "#features/*": ["../web/src/features/*"],
+      "#pages/*": ["../web/src/pages/*"],
+      "#shared/*": ["../web/src/shared/*"],
+      "#testing/*": ["../web/src/testing/*"],
+      "#widgets/*": ["../web/src/widgets/*"],
+      "#scripts/*": ["../web/scripts/*"],
+      "#ops-api/*": ["../internal/src/api/*"],
+      "#ops-components/*": ["../internal/src/components/*"],
+      "#ops-testing/*": ["../internal/src/testing/*"],
+      "#ops-app/*": ["../internal/src/*"],
+      "@dfragon/ui": ["../../packages/ui/src/index.tsx"],
+      "@dfragon/lib": ["../../packages/lib/src/index.ts"],
+      "@dfragon/lib/*": ["../../packages/lib/src/*"],
+      "#server-fixtures/*": ["../../packages/server-core/test/fixtures/*"]
+    }
   },
   "include": [
     "src",
