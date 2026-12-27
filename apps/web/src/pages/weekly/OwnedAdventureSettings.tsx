@@ -450,7 +450,7 @@ function FlagRow({
   return (
     <tr
       className={
-        'data-[drag-preview]:pointer-events-none data-[drag-preview]:relative data-[drag-preview]:z-raised data-[drag-preview]:bg-surface ' +
+        'data-[drag-preview]:pointer-events-none data-[drag-preview]:relative data-[drag-preview]:z-raised data-[drag-preview]:bg-surface data-[drag-preview]:transition-none ' +
         'data-[drag-preview]:outline-1 data-[drag-preview]:-outline-offset-1 data-[drag-preview]:outline-solid data-[drag-preview]:outline-signal' +
         dragCursorClassName
       }
