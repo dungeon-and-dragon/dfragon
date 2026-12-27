@@ -38,7 +38,7 @@
   display: block;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-portrait);
   background-color: var(--color-inset);
 }
 

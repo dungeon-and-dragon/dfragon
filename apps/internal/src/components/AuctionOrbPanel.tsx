@@ -137,10 +137,10 @@ function cardOptions(groups: LabItemGroup[]) {
 
 function OrbIcon({ orb }: { orb: AuctionOrb }) {
   if (!orb.icon) {
-    return <span className="size-[28px] shrink-0 bg-inset" aria-hidden="true" />
+    return <span className="size-game-icon shrink-0 rounded-icon bg-inset" aria-hidden="true" />
   }
 
-  return <img width={ICON_SIZE} height={ICON_SIZE} alt="" src={orb.icon} />
+  return <img className="rounded-icon" width={ICON_SIZE} height={ICON_SIZE} alt="" src={orb.icon} />
 }
 
 function OrbEditor({

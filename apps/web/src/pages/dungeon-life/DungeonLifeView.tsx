@@ -150,7 +150,7 @@ function CostumeTileContent({
         rarity={item.rarity}
       />
       {selected && (
-        <CheckIcon className="pointer-events-none absolute top-1 right-1 size-icon-sm rounded-control bg-signal text-on-signal" />
+        <CheckIcon className="pointer-events-none absolute top-1 right-1 size-icon-sm rounded-badge bg-signal text-on-signal" />
       )}
     </>
   )
@@ -233,7 +233,7 @@ function EntryButton({
         >
           {src && (
             <img
-              className="size-game-icon object-contain [image-rendering:pixelated]"
+              className="size-game-icon rounded-icon object-contain [image-rendering:pixelated]"
               src={src}
               alt=""
             />

@@ -113,7 +113,7 @@ function CandidateTile({
         <CardImage src={characterImageUrl(choice)} />
       </span>
       {shown && (
-        <span className="absolute top-[2px] right-[2px] flex size-4 items-center justify-center rounded-control bg-signal text-on-signal">
+        <span className="absolute top-[2px] right-[2px] flex size-4 items-center justify-center rounded-badge bg-signal text-on-signal">
           <CheckIcon className="size-icon-sm" />
         </span>
       )}

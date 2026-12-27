@@ -79,14 +79,14 @@ function RecipeIcon({ url }: { url: string | null }) {
     return (
       <span
         aria-hidden="true"
-        className="size-game-icon shrink-0 box-border rounded-control border border-line-strong bg-inset"
+        className="size-game-icon shrink-0 box-border rounded-icon border border-line-strong bg-inset"
       />
     )
   }
 
   return (
     <img
-      className="size-game-icon shrink-0"
+      className="size-game-icon shrink-0 rounded-icon"
       alt=""
       src={url}
       loading="lazy"

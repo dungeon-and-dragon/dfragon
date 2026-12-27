@@ -326,7 +326,7 @@ function useEquipmentTable(
           {row !== null ? (
             <HoldingIcon cell={row.slots.find((entry) => entry.slot === slot)?.cell ?? null} />
           ) : (
-            <span className="skeleton inline-block size-game-icon align-middle" />
+            <span className="skeleton inline-block size-game-icon rounded-icon align-middle" />
           )}
         </td>
       )
@@ -375,7 +375,7 @@ function useEquipmentTable(
               <CharacterIdentity character={row.character} />
             ) : (
               <div className="flex items-center gap-3">
-                <span className="skeleton portrait-sm" />
+                <span className="skeleton portrait-sm rounded-portrait" />
                 <span className="skeleton-text w-[88px]" />
               </div>
             )}

@@ -6,10 +6,9 @@ import {
   SkillSprite,
   skillMarkOf
 } from '#entities/catalog'
-import { SKILL_ICON } from './skill-classes'
+import { EMPTY_SKILL_ICON, SKILL_ICON } from './skill-classes'
 
 const HEADING = 'section-title'
-const EMPTY_CELL = `${SKILL_ICON} box-border rounded-control border border-line-strong bg-inset`
 const MARK_SIZE: Readonly<Record<keyof SkillMarks, string>> = {
   evolution: 'size-[17px]',
   enhancement: 'size-[18px]'
@@ -84,7 +83,7 @@ function UpgradeRateSection({
                 <SkillSprite icon={icon} label={name} />
               </span>
             ) : (
-              <span aria-hidden="true" className={EMPTY_CELL} />
+              <span aria-hidden="true" className={EMPTY_SKILL_ICON} />
             )}
             <span className="min-w-0 grow truncate">{name}</span>
             {([1, 2] as const).map((type) => (

@@ -88,10 +88,14 @@ function OathSetCard({
   return (
     <div className="flex items-center gap-6 border-b border-line p-4">
       <span
-        className={`box-border flex size-[56px] shrink-0 items-center justify-center rounded-control border border-current bg-inset ${raritySolidOf(set.rarity)}`}
+        className={`box-border flex size-[56px] shrink-0 items-center justify-center rounded-icon border border-current bg-inset ${raritySolidOf(set.rarity)}`}
       >
         {board.icon !== null && (
-          <img src={board.icon} alt="" className="size-[40px] [image-rendering:pixelated]" />
+          <img
+            src={board.icon}
+            alt=""
+            className="size-[40px] rounded-icon [image-rendering:pixelated]"
+          />
         )}
       </span>
       <span className="flex flex-wrap items-center gap-2 text-base">

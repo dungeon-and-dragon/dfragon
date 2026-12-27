@@ -335,7 +335,7 @@ function ClearMark({ cleared }: { cleared: boolean }): React.JSX.Element {
   return (
     <span
       aria-hidden="true"
-      className="box-border inline-block size-4 rounded-control border border-dashed border-line-input align-middle"
+      className="box-border inline-block size-4 rounded-badge border border-dashed border-line-input align-middle"
     />
   )
 }
