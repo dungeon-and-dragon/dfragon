@@ -1,6 +1,6 @@
 import { SearchIcon, Tabs } from '@dfragon/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
+import { Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { z } from 'zod'
 import {
@@ -91,23 +91,6 @@ function openEmptySearch(search: Record<string, unknown>) {
   return { ...search, view: SEARCH_TAB, adventureName: undefined }
 }
 
-function VerificationRequired({ adventureId }: { adventureId?: string }): React.JSX.Element {
-  return (
-    <section className="site-panel-fill flex flex-col items-center justify-center gap-3 px-4 py-2">
-      <p className="m-0 text-center text-sm font-semibold text-fg">
-        {adventureId ? '이 모험단을 다시 인증해 주세요.' : '모험단 인증이 필요합니다.'}
-      </p>
-      <Link
-        className="btn btn-primary btn-sm"
-        to="/account/adventure-verification"
-        search={{ adventureId }}
-      >
-        {adventureId ? '재인증' : '모험단 인증'}
-      </Link>
-    </section>
-  )
-}
-
 function AdventureSelection({
   accountId,
   searchOpen,
@@ -194,7 +177,17 @@ function AdventureSelection({
     setSelectedTab(undefined)
   }
 
-  if (list.isSuccess && !active && !searchOpen && !unlinkedTab && shouldOpenSearch) {
+  if (list.isSuccess && !active && !searchOpen && shouldOpenSearch) {
+    if (unlinkedTab) {
+      return (
+        <Navigate
+          to="/account/adventure-verification"
+          search={{ adventureId: list.data[0]?.adventureId }}
+          replace
+        />
+      )
+    }
+
     return <Navigate to="." search={openEmptySearch} replace resetScroll={false} />
   }
 
@@ -237,7 +230,7 @@ function AdventureSelection({
     }
 
     if (!active) {
-      return <VerificationRequired adventureId={list.data[0]?.adventureId} />
+      return null
     }
 
     return (
