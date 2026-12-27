@@ -370,9 +370,9 @@ body:has(.site-drawer[open]) {
 
 @media (width < 768px) {
   html:has(.roster-visibility-actions[data-dirty]) {
-    --roster-visibility-actions-padding-bottom: calc(
-      var(--spacing-3) +
-      env(safe-area-inset-bottom)
+    --roster-visibility-actions-padding-bottom: max(
+      var(--spacing-8),
+      calc(var(--spacing-3) + env(safe-area-inset-bottom, 0px))
     );
     --roster-visibility-actions-height: calc(
       1px +
