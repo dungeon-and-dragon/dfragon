@@ -13,38 +13,17 @@ import {
   selectAdventureEquipment
 } from '#domain/adventure-guild/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
-import type { RequestTimelineSync } from '#application/character-timeline/index.js'
 import type { SeasonBackfillRequests } from './ports.js'
 import type { AdventureGuildRepository } from './repository.js'
 
 export class AdventureGuildService {
   constructor(
     private readonly repository: AdventureGuildRepository,
-    private readonly requestTimelineSync: RequestTimelineSync | undefined,
     private readonly seasonBackfill: SeasonBackfillRequests
   ) {}
 
   adventure(adventureId: bigint): Promise<RankedStoredCharacter[]> {
     return this.repository.readAdventureCharacters(adventureId)
-  }
-
-  async refreshAdventure(adventureId: bigint): Promise<void> {
-    if (this.requestTimelineSync === undefined) {
-      return
-    }
-    const characters = await this.repository.readAdventureCharacters(adventureId)
-
-    await this.requestTimelineSync(
-      characters.map(({ serverId, characterId }) => ({ serverId, characterId }))
-    )
-  }
-
-  async adventureRefreshPending(adventureId: bigint): Promise<boolean> {
-    if (this.requestTimelineSync === undefined) {
-      return false
-    }
-
-    return this.repository.hasAdventureTimelineSyncRequests(adventureId)
   }
 
   guild(guildId: string): Promise<StoredGuild> {

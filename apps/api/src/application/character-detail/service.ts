@@ -53,6 +53,7 @@ export interface CharacterScoreSource {
   payloads: CharacterPayloads
   role: CharacterRole | null
   items: ReadonlyMap<string, CatalogDetail>
+  missingItems: boolean
 }
 
 export interface CharacterDetailDependencies {
@@ -282,11 +283,12 @@ export class CharacterDetailService {
   ): Promise<CharacterScoreSource> {
     signal.throwIfAborted()
     const projected = projectCharacterDetails(identity, payloads, fetchedAt)
-    const { items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
+    const { details, items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
     signal.throwIfAborted()
     const { role } = projectCharacterCard(projected)
+    const missingItems = hasUnavailableItemDetail(details)
 
-    return { payloads, role, items, fetchedAt }
+    return { payloads, role, items, fetchedAt, missingItems }
   }
 
   private track<T>(operation: Promise<T>): Promise<T> {
