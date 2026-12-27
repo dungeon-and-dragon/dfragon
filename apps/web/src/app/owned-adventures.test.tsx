@@ -2252,6 +2252,79 @@ async function chooseSelectOption(
   await act(async () => option.click())
 }
 
+it('미완료 캐릭터를 선택한 뒤 주간 현황을 갱신하면 완료한 캐릭터는 일괄 제거에서 빠진다', async () => {
+  const clear = { kind: 'legion', name: '아포칼립스' }
+  const characters = Array.from({ length: 18 }, (_, index) => ({
+    ...firstCharacter,
+    characterId: `pending-${index + 1}`,
+    characterName: `캐릭터${String(index + 1).padStart(2, '0')}`,
+    fame: 100_000 - index
+  }))
+  const changes: unknown[] = []
+  let refreshed = false
+
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => {
+      const weekly = characters.map((character) => {
+        const weeklyClears = refreshed && character.characterId === 'pending-1' ? [clear] : []
+
+        return { ...character, weeklyClears }
+      })
+
+      return HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        clearNames: [clear],
+        characters: weekly
+      })
+    }),
+    http.post(`${adventurePath}/31/refresh`, () => HttpResponse.json({ accepted: true })),
+    http.get(`${adventurePath}/31/refresh`, () => {
+      refreshed = true
+
+      return HttpResponse.json({ pending: false })
+    }),
+    http.post(`${adventurePath}/31/characters`, async ({ request }) => {
+      changes.push(await request.json())
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures')
+  await clickText('main button', '필터')
+  await chooseSelectOption('클리어 여부', '미완료 있음')
+  await click('main [aria-label="캐릭터01 선택"]')
+  await click('main [aria-label="캐릭터02 선택"]')
+  await clickText('main nav[aria-label="페이지"] button', '2')
+  await click('main [aria-label="캐릭터18 선택"]')
+  await shown('3명 선택')
+  await clickText('main header button', '갱신')
+  await act(async () => {
+    await vi.waitFor(() => expect(refreshed).toBe(true))
+  })
+  await shown('17 / 18명')
+  expect(main().textContent).toContain('2명 선택')
+
+  await clickText('main button', '제거')
+  await shown('2명 변경됨')
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(changes).toEqual([
+    {
+      accountId: '1',
+      targets: [
+        { serverId: firstCharacter.serverId, characterId: 'pending-2' },
+        { serverId: firstCharacter.serverId, characterId: 'pending-18' }
+      ],
+      visibility: 'removed'
+    }
+  ])
+})
+
 it('내 모험단에서 검색과 복합 필터를 적용하고 정보 없음과 미완료를 구분하며 초기화로 저장 순서를 복원한다', async () => {
   const [sampleA, sampleB, sampleC, sampleD] = storyAdventureWeekly.characters
   const allClears = storyAdventureWeekly.clearNames
