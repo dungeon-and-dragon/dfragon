@@ -149,6 +149,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
 
         return await schedule((onFetch) => {
           const send = scheduledFetch(deps.fetch, onFetch)
+          let errorStatus: number | undefined
 
           return neople
             .get(path, {
@@ -166,7 +167,11 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                 observation?.start()
                 sent = true
 
-                return send(request, init)
+                // 본문 수신이 끊기면 ky가 parseJson을 호출하지 않는다.
+                const response = await send(request, init)
+                errorStatus = response.ok ? undefined : response.status
+
+                return response
               },
               // ky의 .json()을 써야 본문을 읽는 동안에도 timeout이 적용된다.
               parseJson: (rawBody, { response }) => readBody(rawBody, response, maintenance)
@@ -182,7 +187,7 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
                 const failure = requestFailure(error)
 
                 if (sent) {
-                  observation?.fail(failure, options.signal?.aborted ?? false)
+                  observation?.fail(failure, options.signal?.aborted ?? false, errorStatus)
                 }
 
                 throw failure

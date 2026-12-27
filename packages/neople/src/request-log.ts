@@ -41,8 +41,9 @@ function successResult(operation: NeopleOperation, data: unknown) {
   return 'success'
 }
 
-function failureResult(error: NeopleRequestFailure, cancelled: boolean) {
-  const { upstream, kind } = error
+function failureResult(error: NeopleRequestFailure, cancelled: boolean, errorStatus?: number) {
+  const httpError = errorStatus !== undefined ? { status: errorStatus, code: undefined } : undefined
+  const upstream = error.upstream ?? httpError
 
   if (upstream) {
     if (isNeopleKeyRejected(upstream)) {
@@ -64,7 +65,7 @@ function failureResult(error: NeopleRequestFailure, cancelled: boolean) {
     return 'upstreamError'
   }
 
-  if (kind === 'timeout') {
+  if (error.kind === 'timeout') {
     return 'timeout'
   }
 
@@ -231,8 +232,8 @@ export function startNeopleRequestLog(service: Service, writeLine: (line: string
       succeed(data: unknown) {
         finish(successResult(operation, data))
       },
-      fail(error: NeopleRequestFailure, cancelled: boolean) {
-        finish(failureResult(error, cancelled))
+      fail(error: NeopleRequestFailure, cancelled: boolean, errorStatus?: number) {
+        finish(failureResult(error, cancelled, errorStatus))
       },
       reject(error: NeopleRequestFailure, cancelled: boolean) {
         const { rejected } = recordWait()
