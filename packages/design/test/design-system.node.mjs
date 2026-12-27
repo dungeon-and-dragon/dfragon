@@ -222,6 +222,40 @@ test('컴파일한 CSS는 저장소 토큰이 artifact의 tokens.css를 이기�
   assert.match(css, /:root\[data-theme='dark'\]\s*\{\s*color-scheme:\s*dark;/)
 })
 
+test('artifact는 기본 반경과 스쿼클 override, 다섯 모서리 utility를 함께 낸다', async () => {
+  const theme = await readFile(new URL('../theme.css', import.meta.url), 'utf8')
+  const { radius } = await readJson('tokens.json')
+  const css = await readFile(join(projectDirectory, 'components', 'bundle.css'), 'utf8')
+  const supports = /@supports \(corner-shape: squircle\)\s*\{\s*:root\s*\{([^}]+)\}/
+  const fullRadius = /\.rounded-full\s*\{\s*border-radius: calc\(infinity \* 1px\);/
+  const sourceOverrides = theme.match(supports)?.[1]
+  const overrides = css.match(supports)?.[1]
+
+  assert.ok(sourceOverrides)
+  assert.ok(overrides)
+  assert.match(css, fullRadius)
+
+  const values = Object.fromEntries(radius.tokens.map(({ name, value }) => [name, value]))
+  assert.deepEqual(values, {
+    'radius-badge': '6px',
+    'radius-icon': '7px',
+    'radius-control': '10px',
+    'radius-panel': '16px',
+    'radius-portrait': '20%'
+  })
+
+  for (const { name } of radius.tokens) {
+    const utility = name.replace('radius-', 'rounded-')
+    const rule = new RegExp(`\\.${utility}\\s*\\{\\s*border-radius: var\\(--${name}\\);`)
+
+    assert.match(css, rule)
+    const declaration = new RegExp(`--${name}:\\s*([^;]+);`)
+    const supported = sourceOverrides.match(declaration)?.[1]
+    assert.ok(supported, name)
+    assert.equal(overrides.match(declaration)?.[1], supported, name)
+  }
+})
+
 test('컴파일한 CSS는 preview가 쓰지 않는 색 utility도 낸다', async () => {
   const css = await readFile(join(projectDirectory, 'components', 'bundle.css'), 'utf8')
 
@@ -237,6 +271,8 @@ test('preview는 표지, Foundations와 컴포넌트마다 카드를 marker와 �
     'TextField',
     'Switch',
     'Checkbox',
+    'Display',
+    'Status',
     'Chip',
     'Listbox',
     'Popover',
