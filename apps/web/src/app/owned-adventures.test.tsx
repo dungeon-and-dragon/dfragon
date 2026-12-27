@@ -3,7 +3,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { OwnedAdventure } from '#entities/account'
 import { CHARACTER_SERVER_NAMES, displayJobName } from '#entities/character'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
@@ -1351,78 +1351,90 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
       : matchMedia(query)
   )
   const handleWidth = vi.spyOn(handle, 'offsetWidth', 'get').mockReturnValue(32)
+  const body = source.closest('tbody')!
+  vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 1000, 120))
   vi.spyOn(source, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 1000, 40))
-  vi.spyOn(source.closest('tbody')!, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 40, 1000, 120)
-  )
+
+  const browserAPIs = [
+    [document.body, 'setPointerCapture', () => {}],
+    [document, 'elementFromPoint', () => target],
+    [document, 'getAnimations', () => []],
+    [Element.prototype, 'getAnimations', () => []],
+    [
+      Element.prototype,
+      'animate',
+      () => {
+        const finished = Promise.resolve()
+
+        return { finished }
+      }
+    ]
+  ] as const
+
+  for (const [object, property, value] of browserAPIs) {
+    Object.defineProperty(object, property, { configurable: true, value })
+  }
+  onTestFinished(() => {
+    for (const [object, property] of browserAPIs) {
+      Reflect.deleteProperty(object, property)
+    }
+  })
+
   const rowCell = source.cells[1]!
 
-  async function dragFrom(pickup: Element, pointerType = 'mouse', canceled = false): Promise<void> {
-    const values = new Map<string, string>()
-    const setDragImage = vi.fn<DataTransfer['setDragImage']>()
-    const dataTransfer = {
-      setDragImage,
-      get types() {
-        return [...values.keys()]
-      },
-      setData(type: string, value: string) {
-        values.set(type, value)
-      },
-      getData(type: string) {
-        const value = values.get(type)
-
-        if (value === undefined) {
-          return ''
-        }
-
-        return value
-      }
-    }
-
-    const dragEvent = (type: string, clientY = 130) =>
-      Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }), {
-        dataTransfer
-      })
-
-    await act(async () => {
-      pickup.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }))
-      const dragStarted = source.draggable && source.dispatchEvent(dragEvent('dragstart'))
-
-      if (dragStarted) {
-        expect(setDragImage).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), 0, 0)
-        const canDrop = !target.dispatchEvent(dragEvent('dragover', canceled ? 300 : 70))
-        expect([...main().querySelectorAll('[data-drag-preview]')]).toEqual([source])
-        expect(source.style.translate).toBe(canceled ? '0px' : '0px -60px')
-
-        if (!canceled && canDrop) {
-          target.dispatchEvent(dragEvent('drop'))
-          expect(main().querySelector('[data-drag-preview]')).toBeNull()
-        }
-
-        source.dispatchEvent(dragEvent('dragend'))
-        expect(main().querySelector('[data-drag-preview]')).toBeNull()
-        expect(source.style.translate).toBe('')
-      }
-
-      pickup.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType }))
+  function pointer(type: string, pointerType: string, clientY: number): PointerEvent {
+    return new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerType,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 300,
+      clientY
     })
   }
 
-  await dragFrom(source.querySelector('a')!)
-  await dragFrom(source.querySelector(`button[aria-label="${middle.characterName} 위로"]`)!)
-  await dragFrom(rowCell, 'touch')
+  async function expectCharacterDragBlocked(pickup: Element, pointerType = 'mouse'): Promise<void> {
+    await act(async () => {
+      pickup.dispatchEvent(pointer('pointerdown', pointerType, 130))
+      expect(document.body.dispatchEvent(pointer('pointermove', pointerType, 60))).toBe(true)
+      document.body.dispatchEvent(pointer('pointerup', pointerType, 60))
+    })
+  }
+
+  async function cancelCharacterDrag(pickup: Element): Promise<void> {
+    await act(async () => {
+      pickup.dispatchEvent(pointer('pointerdown', 'mouse', 130))
+      document.body.dispatchEvent(pointer('pointermove', 'mouse', 120))
+    })
+    await vi.waitFor(() => expect(body.querySelector('[data-dnd-dragging]')).toBe(source))
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
+    })
+    await vi.waitFor(() => expect(body.querySelector('[data-dnd-dragging]')).toBeNull())
+  }
+
+  await expectCharacterDragBlocked(source.querySelector('a')!)
+  await expectCharacterDragBlocked(
+    source.querySelector(`button[aria-label="${middle.characterName} 위로"]`)!
+  )
+  await expectCharacterDragBlocked(rowCell, 'touch')
   desktopPointer = false
-  await dragFrom(rowCell)
+  await expectCharacterDragBlocked(rowCell)
   desktopPointer = true
   handleWidth.mockReturnValue(0)
-  await dragFrom(rowCell)
+  await expectCharacterDragBlocked(rowCell)
   expectNames([high, low, middle])
 
   handleWidth.mockReturnValue(32)
-  await dragFrom(rowCell, 'mouse', true)
+  await cancelCharacterDrag(handle)
+  await cancelCharacterDrag(rowCell)
+  expect(source.getAttribute('role')).toBeNull()
   expectNames([high, low, middle])
 
-  await dragFrom(rowCell)
+  await act(async () => {
+    handle.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' }))
+  })
   expect(localStorage.getItem(tableKey)).toBeNull()
   const expectedOrder = [middle, high, low]
   expectNames(expectedOrder)

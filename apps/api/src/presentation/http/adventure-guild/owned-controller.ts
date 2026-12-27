@@ -156,23 +156,20 @@ export class OwnedAdventureController {
       })
     )
 
-    routes.get('/:adventureId/refresh', (c) =>
-      this.readOwned(c, async ({ service, adventureId }) => {
-        const pending = await service.adventureRefreshPending(adventureId)
+    routes.get('/:adventureId/refresh', async (c) => {
+      const accountId = await this.requireAccount(c)
+      const id = parseAdventureId(c.req.param('adventureId'))
+      const pending = await this.settings.adventureRefreshPending(accountId, id)
 
-        return c.json({ pending })
-      })
-    )
+      return c.json({ pending })
+    })
 
     routes.post('/:adventureId/refresh', async (c) => {
       const accountId = await this.readPostAccount(c)
       const id = parseAdventureId(c.req.param('adventureId'))
+      await this.settings.refreshAdventure(accountId, id)
 
-      return this.settings.withOwned(accountId, id, async ({ service }) => {
-        await service.refreshAdventure(id)
-
-        return c.json({ accepted: true })
-      })
+      return c.json({ accepted: true })
     })
 
     routes.post('/:adventureId/activity/seasons/:season/backfill', async (c) => {

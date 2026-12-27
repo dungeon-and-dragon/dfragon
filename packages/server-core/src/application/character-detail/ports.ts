@@ -1,5 +1,9 @@
 import type { CharacterIdentity } from '#domain/character-identity.js'
-import type { CharacterPayloads } from '#domain/character-detail/index.js'
+import type {
+  CharacterDetailSection,
+  CharacterPayload,
+  CharacterPayloads
+} from '#domain/character-detail/index.js'
 import type {
   CharacterScoreObservation,
   ScoreCalculator,
@@ -13,6 +17,12 @@ export type FetchCharacterDetails = (
   signal: AbortSignal,
   recordStage: RecordNeopleStage
 ) => Promise<CharacterPayloads>
+
+export type FetchCharacterSection = (
+  identity: CharacterIdentity,
+  section: CharacterDetailSection,
+  signal: AbortSignal
+) => Promise<CharacterPayload>
 
 export type CalculateScore = (
   input: ScoreEngineInput,
