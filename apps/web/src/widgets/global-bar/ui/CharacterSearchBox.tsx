@@ -2,15 +2,7 @@ import { Select as BaseSelect } from '@base-ui/react/select'
 import { ChevronDownIcon, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import {
-  type ChangeEvent,
-  type FocusEvent,
-  type FormEvent,
-  type KeyboardEvent,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { type ChangeEvent, type FormEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
   type CharacterPage,
   type CharacterSearchQuery,
@@ -21,12 +13,14 @@ import {
   isSearchableAdventureName,
   publicAdventureByNameKey
 } from '#entities/adventure-guild'
+import { RecentAdventureList, useRecentAdventureStore } from '#features/adventure-search'
 import {
   ADVENTURE_SEARCH_SCOPE,
   ALL_CHARACTER_SERVERS,
   characterSearchServerOptions,
   searchScopeOptions
 } from '#shared/config/server-options'
+import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
 import { RecentCharacterList } from './RecentCharacterList'
 
 const SEARCH_PATHS = {
@@ -102,10 +96,10 @@ export function CharacterSearchBox({
 
   const isAdventure = supportsAdventures && scope === ADVENTURE_SEARCH_SCOPE
   const inputLabel = isAdventure ? '모험단 이름' : '캐릭터 이름'
-  const [recentOpen, setRecentOpen] = useState(false)
   const boxRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  const recent = useSearchHistoryPopup(inputRef, popupRef)
   useLayoutEffect(() => {
     if (adventureDraft !== undefined) {
       inputRef.current?.focus({ preventScroll: true })
@@ -120,14 +114,7 @@ export function CharacterSearchBox({
         return
       }
 
-      if (searchName === initialAdventureName) {
-        await queryClient.invalidateQueries({
-          queryKey: publicAdventureByNameKey(searchName),
-          exact: true
-        })
-      } else {
-        await navigate({ to: SEARCH_PATHS.detail, search: { adventureName: searchName } })
-      }
+      await searchAdventure(searchName)
 
       return
     }
@@ -144,36 +131,30 @@ export function CharacterSearchBox({
     setName(event.target.value)
   }
 
-  function openRecent(event: FocusEvent<HTMLInputElement>): void {
-    const fromList =
-      event.relatedTarget instanceof Node && popupRef.current?.contains(event.relatedTarget)
-    if (!fromList) {
-      setRecentOpen(true)
+  async function searchAdventure(searchName: string): Promise<void> {
+    setName(searchName)
+    if (searchName === initialAdventureName) {
+      const queryKey = publicAdventureByNameKey(searchName)
+      const previousUpdateCount = queryClient.getQueryState(queryKey)?.dataUpdateCount
+      await queryClient.invalidateQueries({ queryKey, exact: true })
+      const result = queryClient.getQueryState(queryKey)
+      if (result?.status === 'success' && result.dataUpdateCount !== previousUpdateCount) {
+        useRecentAdventureStore.getState().addRecentAdventure(searchName)
+      }
+    } else {
+      await navigate({ to: SEARCH_PATHS.detail, search: { adventureName: searchName } })
     }
-  }
-
-  function closeRecent(): void {
-    setRecentOpen(false)
-  }
-
-  function focusFirstResult(event: KeyboardEvent<HTMLInputElement>): void {
-    const first = popupRef.current?.querySelector('a')
-    if (event.key !== 'ArrowDown' || event.nativeEvent.isComposing || first == null) {
-      return
-    }
-    event.preventDefault()
-    first.focus()
   }
 
   function clearName(): void {
     setName('')
-    inputRef.current?.focus()
+    recent.focusAndOpen()
   }
 
   function handleScopeChange(next: string | null): void {
     if (next != null) {
       setScope(next)
-      setRecentOpen(false)
+      recent.close()
     }
   }
 
@@ -217,8 +198,8 @@ export function CharacterSearchBox({
         spellCheck={false}
         value={name}
         onChange={handleNameChange}
-        onFocus={openRecent}
-        onKeyDown={focusFirstResult}
+        onFocus={recent.onInputFocus}
+        onKeyDown={recent.onInputKeyDown}
         className={`field-input [&::-webkit-search-cancel-button]:hidden ${sizeClasses.input}`}
       />
       {name !== '' && (
@@ -234,15 +215,27 @@ export function CharacterSearchBox({
       <button type="submit" aria-label="검색" className={`${iconButton} ${sizeClasses.submit}`}>
         <SearchIcon className={sizeClasses.icon} />
       </button>
-      <RecentCharacterList
-        open={!isAdventure && recentOpen && name === ''}
-        size={size}
-        characterPage={characterPage}
-        anchor={boxRef}
-        input={inputRef}
-        popup={popupRef}
-        onClose={closeRecent}
-      />
+      {isAdventure ? (
+        <RecentAdventureList
+          open={recent.open && name === ''}
+          size={size}
+          anchor={boxRef}
+          input={inputRef}
+          popup={popupRef}
+          onClose={recent.close}
+          onPick={searchAdventure}
+        />
+      ) : (
+        <RecentCharacterList
+          open={recent.open && name === ''}
+          size={size}
+          characterPage={characterPage}
+          anchor={boxRef}
+          input={inputRef}
+          popup={popupRef}
+          onClose={recent.close}
+        />
+      )}
     </form>
   )
 }

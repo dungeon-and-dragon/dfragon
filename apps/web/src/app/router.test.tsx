@@ -5,6 +5,7 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
+import { useRecentAdventureStore } from '#features/adventure-search'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
 import {
   BrowserHostContext,
@@ -1222,6 +1223,18 @@ it.each(searchableLabAdventures)(
         .slice(requestCountBeforeSearch)
         .filter(({ pathname }) => pathname.includes('/account/adventures/'))
     ).toEqual([])
+    expect(useRecentAdventureStore.getState().recentAdventures).toEqual(['모험단2'])
+    await act(async () =>
+      mainSearchBox()
+        .querySelector<HTMLButtonElement>('button[aria-label="검색어 지우기"]')!
+        .click()
+    )
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="모험단2 최근 목록에서 지우기"]')!
+        .click()
+    )
+    expect(useRecentAdventureStore.getState().recentAdventures).toEqual([])
 
     await clickText(labAdventureTabs, '모험단1')
     await vi.waitFor(() => {
@@ -1242,8 +1255,16 @@ it.each(searchableLabAdventures)(
       expect(mainSearchBox()?.querySelector('input')?.value).toBe('모험단2')
       if (activity) {
         expect(container.querySelector('main h1')?.textContent).toBe('모험단2')
+      } else {
+        expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터8')
       }
     })
+    expect(useRecentAdventureStore.getState().recentAdventures).toEqual([])
+
+    await searchName('모험단2')
+    await vi.waitFor(() =>
+      expect(useRecentAdventureStore.getState().recentAdventures).toEqual(['모험단2'])
+    )
   }
 )
 
@@ -1557,6 +1578,7 @@ it('비로그인 검색은 없는 모험단, 공개 캐릭터 없음, 통신 실
       '존재하지 않는 모험단입니다.'
     )
   )
+  expect(useRecentAdventureStore.getState().recentAdventures).toEqual([])
   expect(container.querySelector('main .site-panel-fill')).toBeNull()
   await searchName('모험단3')
   await vi.waitFor(() =>
@@ -1575,10 +1597,36 @@ it('비로그인 검색은 없는 모험단, 공개 캐릭터 없음, 통신 실
       '검색 서버에 연결하지 못했습니다.'
     )
   )
+  expect(useRecentAdventureStore.getState().recentAdventures).toEqual(['모험단3'])
   await searchName('모험단1')
   await vi.waitFor(() =>
     expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
   )
+  expect(useRecentAdventureStore.getState().recentAdventures).toEqual(['모험단1', '모험단3'])
+})
+
+it('최근 목록에서 지운 모험단은 탭으로 돌아와 자동 조회해도 다시 저장하지 않는다', async () => {
+  server.use(...publicAdventureHandlers, epicSoulsHandlers.recoveries)
+  await openAccountPath('/lab/epic-souls?adventureName=모험단1')
+  await vi.waitFor(() =>
+    expect(useRecentAdventureStore.getState().recentAdventures).toEqual(['모험단1'])
+  )
+  const box = mainSearchBox()
+  await act(async () =>
+    box.querySelector<HTMLButtonElement>('button[aria-label="검색어 지우기"]')!.click()
+  )
+  const remove = document.querySelector<HTMLButtonElement>(
+    'button[aria-label="모험단1 최근 목록에서 지우기"]'
+  )!
+  await act(async () => remove.click())
+  expect(useRecentAdventureStore.getState().recentAdventures).toEqual([])
+
+  await returnToTab(true)
+  await vi.waitFor(() => expect(requestedPaths('/public/adventures/31/characters')).toHaveLength(2))
+  await vi.waitFor(() =>
+    expect(container.querySelector('main tbody')?.textContent).toContain('캐릭터1')
+  )
+  expect(useRecentAdventureStore.getState().recentAdventures).toEqual([])
 })
 
 it.each(labAdventures)(
@@ -3143,6 +3191,7 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
   await vi.waitFor(() =>
     expect(container.querySelector('main [role="alert"]')?.textContent).toBe(missingMessage)
   )
+  expect(useRecentAdventureStore.getState().recentAdventures).toEqual([])
   expect(window.location.pathname).toBe('/')
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     adventureName: '합성 모험단'
@@ -3153,6 +3202,7 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
   await vi.waitFor(() =>
     expect(container.querySelector('main dialog[open] h2')?.textContent).toBe(adventureName)
   )
+  expect(useRecentAdventureStore.getState().recentAdventures).toEqual([adventureName])
   expect(window.location.pathname).toBe('/')
   expect(new URLSearchParams(window.location.search).get('adventureName')).toBe(adventureName)
   expect(searched).toEqual(['합성 모험단', adventureName])

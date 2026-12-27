@@ -7,6 +7,7 @@ import {
   publicAdventureByNameKey,
   requestPublicAdventureByName
 } from '#entities/adventure-guild'
+import { useRecordAdventureSearch } from '#features/adventure-search'
 import { ListBox } from '#shared/ui/ListBox'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { PublicAdventureRosterDialog } from '#widgets/character-table'
@@ -27,6 +28,10 @@ export function AdventureSearchResult({
     gcTime: 0
   })
   const { account, status } = useAccountSession()
+  useRecordAdventureSearch(
+    adventureName,
+    valid && result.fetchStatus === 'idle' ? result.status : 'pending'
+  )
 
   if (!valid) {
     return (
