@@ -407,7 +407,7 @@ export function SiteNavigation({
         </div>
         <div className="site-brand-group">
           <TodayGrade grade={grade} />
-          <SiteAccount compact />
+          <SiteAccount />
         </div>
       </header>
 
