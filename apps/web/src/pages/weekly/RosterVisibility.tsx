@@ -16,20 +16,22 @@ const statuses = {
 } as const
 
 export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
-  if (draft.count === 0) {
-    return null
-  }
+  const changed = draft.count > 0
 
   return (
     <div className="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:justify-end">
-      <span className="num text-sm font-semibold">{draft.count}명 변경됨</span>
-      <Button size="sm" variant="ghost" disabled={draft.pending} onClick={draft.cancel}>
-        취소
-      </Button>
+      {changed && (
+        <>
+          <span className="num text-sm font-semibold">{draft.count}명 변경됨</span>
+          <Button size="sm" variant="ghost" disabled={draft.pending} onClick={draft.cancel}>
+            취소
+          </Button>
+        </>
+      )}
       <Button
         size="sm"
         variant="primary"
-        disabled={draft.pending || draft.unavailable}
+        disabled={!changed || draft.pending || draft.unavailable}
         onClick={draft.save}
       >
         저장

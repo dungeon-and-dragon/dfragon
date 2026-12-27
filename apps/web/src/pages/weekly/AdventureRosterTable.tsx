@@ -10,6 +10,7 @@ import {
   Select,
   type TableColumnState,
   type TablePaginationState,
+  type TableRowSelection,
   type TableSort,
   TableScroll,
   useDataTable
@@ -110,6 +111,7 @@ export function AdventureRosterTable({
   onPaginationChange?: (next: TablePaginationState) => void
 }): React.JSX.Element {
   const [localFilter, setLocalFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
+  const [rowSelection, setRowSelection] = useState<TableRowSelection>({})
   const [localPagination, setLocalPagination] = useState<TablePaginationState>({
     pageIndex: 0,
     pageSize: DEFAULT_ROSTER_PAGE_SIZE
@@ -134,6 +136,8 @@ export function AdventureRosterTable({
 
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey)
+    setRowSelection({})
+
     if (controlledPagination === undefined && localPagination.pageIndex !== 0) {
       setLocalPagination({ ...localPagination, pageIndex: 0 })
     }
@@ -178,6 +182,8 @@ export function AdventureRosterTable({
     data: rows,
     getRowId: rosterRowKey,
     enableRowSelection: true,
+    rowSelection,
+    onRowSelectionChange: setRowSelection,
     multiSort: true,
     defaultSorting: [],
     sorting,
@@ -333,6 +339,7 @@ export function AdventureRosterTable({
   function handleReset(): void {
     setLocalFilter(EMPTY_ROSTER_FILTER)
     resetToFirstPage()
+    table.clearRowSelection()
     table.reset()
     onResetPreferences?.()
   }

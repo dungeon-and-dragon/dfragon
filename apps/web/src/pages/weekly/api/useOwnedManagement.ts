@@ -40,6 +40,10 @@ function weeklyKey(adventureId: string) {
   return ['owned-weekly', adventureId] as const
 }
 
+function isInvalidSelection(error: unknown): boolean {
+  return error instanceof AccountRequestError && error.code === 'INVALID_ADVENTURE_SELECTION'
+}
+
 function updateAccess(client: QueryClient, adventureId: string, error: unknown): void {
   if (!(error instanceof AccountRequestError)) {
     return
@@ -297,6 +301,11 @@ export function useOwnedAdventureActions(accountId: string) {
     } catch (error) {
       updateAccess(client, adventureId, error)
 
+      if (saved.size === 0 && isInvalidSelection(error)) {
+        const queryKey = rosterKey(adventureId)
+        await client.invalidateQueries({ queryKey })
+      }
+
       throw error
     } finally {
       if (saved.size > 0) {
@@ -321,9 +330,10 @@ export function useOwnedAdventureActions(accountId: string) {
     try {
       await update()
     } catch (error) {
-      if (error instanceof AccountRequestError && error.code === 'INVALID_ADVENTURE_SELECTION') {
+      if (isInvalidSelection(error)) {
         await client.invalidateQueries({ queryKey })
       }
+
       throw error
     }
     await client.invalidateQueries({ queryKey })
