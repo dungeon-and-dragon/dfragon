@@ -39,6 +39,7 @@ import {
   createNeopleSkillDetail
 } from '#infrastructure/neople/index.js'
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
+import { createDevelopmentMaintenanceStore } from '#infrastructure/neople-maintenance.js'
 import { fetchPackageMarketManifest } from '#infrastructure/package-market.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
 import {
@@ -174,14 +175,17 @@ function createDatabaseSubscribers(
 
 export function createApiRuntimeOptions(
   configuration: RuntimeConfiguration,
-  recordNeopleCall?: RecordNeopleCall
+  recordNeopleCall?: RecordNeopleCall,
+  createLocalStore = createMaintenanceStore
 ): ApiHttpAppOptions {
   const schedule = configuration.development ? createDevelopmentNeopleScheduler() : undefined
   const labIconCacheScope = configuration.development ? 'dev' : undefined
   const maintenanceClient =
     configuration.database && createDatabaseClient(configuration.database, MAINTENANCE_POOL)
+  const localStore = maintenanceClient && createLocalStore(maintenanceClient)
+  const readMaintenance = configuration.development ? undefined : localStore?.read
   const maintenance = new NeopleMaintenance(
-    maintenanceClient && createMaintenanceStore(maintenanceClient)
+    configuration.development ? createDevelopmentMaintenanceStore(localStore) : localStore
   )
 
   const neople = createNeopleClient(configuration.apiKey, recordNeopleCall, schedule, maintenance)
@@ -213,6 +217,7 @@ export function createApiRuntimeOptions(
       catalog: new CatalogService(createNeopleCatalog(neople))
     },
     ...database,
+    readMaintenance,
     closeDatabase: async () => {
       await maintenance.close()
       await Promise.all([maintenanceClient?.$disconnect(), database.closeDatabase?.()])
