@@ -249,6 +249,27 @@ test('이전에 확인한 공지가 무점검 패치나 점검 취소로 바뀌�
   )
 })
 
+test('같은 공지 ID의 전체 서버 점검이 전체 서버 무점검 패치로 바뀌면 기존 일정을 철회한다', async () => {
+  let page = list(row(123, '12/24(목) 전체 서버 정기점검 안내'))
+  const html = detail('04:30 ~ 10:00')
+  const { job, saved, withdrawn } = tracker(async (url) => {
+    const body = url === listUrl ? page : html
+
+    return new Response(body)
+  })
+
+  await job.run({}, context)
+  assert.equal(saved[0].noticeId, '123')
+  assert.equal(saved[0].scope, 'all')
+  assert.deepEqual(withdrawn, [])
+
+  page = list(row(123, '12/24(목) 전체 서버 무점검 패치 안내'))
+  await job.run({}, context)
+
+  assert.deepEqual(withdrawn, ['123'])
+  assert.equal(saved.length, 1)
+})
+
 test('점검 연장이나 시각 변경의 취소는 같은 공지의 기존 점검 일정을 철회하지 않는다', async () => {
   let title = '임시점검 안내'
   const { job, saved, withdrawn } = tracker(async (url) => {
