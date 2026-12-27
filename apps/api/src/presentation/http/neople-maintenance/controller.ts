@@ -6,11 +6,17 @@ export class NeopleMaintenanceController {
 
   routes(): Hono {
     const routes = new Hono()
+    let reading: ReturnType<MaintenanceStore['read']> | undefined
+
     routes.get('/', async (c) => {
       c.header('Cache-Control', 'no-store')
 
       try {
-        const { windows, observedAt } = await this.read(new Date())
+        reading ??= this.read(new Date()).finally(() => {
+          reading = undefined
+        })
+
+        const { windows, observedAt } = await reading
         const schedule = windows.map(({ startsAt, endsAt }) => ({ startsAt, endsAt }))
 
         return c.json({ windows: schedule, observedAt })
