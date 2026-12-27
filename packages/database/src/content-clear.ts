@@ -1,3 +1,4 @@
+import { activeAdventureCharacter } from './adventure-guild.js'
 import { bestScoreJoinSql } from './best-score.js'
 import { awakenedSql } from './awakened.js'
 import type { CharacterScoreKind } from './character-score.js'
@@ -263,6 +264,10 @@ export function readContentClearPopulations(
     ORDER BY content_id, week_start`
 }
 
+// 캐릭터 정보가 없는 과거 클리어도 집계에 남긴다.
+const clearCharacterJoin = Prisma.sql`LEFT JOIN characters c
+  ON c.server_id = clear.server_id AND c.character_id = clear.character_id`
+
 // 챌린지는 캐릭터당 처음 깬 주의 한 행이라 주별 수는 그 주에 새로 깬 수다.
 export function readContentClearWeekRatioCounts(
   client: DatabaseClient
@@ -273,7 +278,9 @@ export function readContentClearWeekRatioCounts(
       week_start AS "weekStart",
       ratio,
       count(*)::int AS cleared
-    FROM content_clears
+    FROM content_clears clear
+    ${clearCharacterJoin}
+    WHERE ${activeAdventureCharacter}
     GROUP BY content_id, week_start, ratio
     ORDER BY content_id, week_start, ratio NULLS FIRST`
 }
@@ -298,12 +305,11 @@ export function readContentClearAdventureSizes(
     FROM (
       SELECT count(*)::int AS characters
       FROM content_clears clear
-      LEFT JOIN characters c
-        ON c.server_id = clear.server_id AND c.character_id = clear.character_id
+      ${clearCharacterJoin}
       LEFT JOIN adventure_pending_memberships pending
         ON pending.server_id = c.server_id AND pending.character_id = c.character_id
       LEFT JOIN adventures a ON a.id = c.adventure_id AND pending.character_id IS NULL
-      WHERE ${selectedClearsSql(selection)}
+      WHERE ${selectedClearsSql(selection)} AND ${activeAdventureCharacter}
       GROUP BY coalesce('adventure/' || a.id, 'character/' || clear.server_id || '/' || clear.character_id)
     ) adventure
     GROUP BY characters
@@ -362,9 +368,8 @@ export function readContentClearFames(
   return client.$queryRaw<ClearFameSample[]>`
     SELECT clear.content_id AS "contentId", ${fameSampleColumnsSql}
     FROM content_clears clear
-    LEFT JOIN characters c
-      ON c.server_id = clear.server_id AND c.character_id = clear.character_id
-    WHERE ${weekClearsSql(weekStart)}
+    ${clearCharacterJoin}
+    WHERE ${weekClearsSql(weekStart)} AND ${activeAdventureCharacter}
     GROUP BY clear.content_id`
 }
 
@@ -386,9 +391,8 @@ function readJobFames(
       count(*)::int AS cleared,
       ${fameSampleColumns(included)}
     FROM content_clears clear
-    LEFT JOIN characters c
-      ON c.server_id = clear.server_id AND c.character_id = clear.character_id
-    WHERE ${where}
+    ${clearCharacterJoin}
+    WHERE ${where} AND ${activeAdventureCharacter}
     GROUP BY clear.content_id, c.job_id, c.job_grow_id, c.job_name, c.job_grow_name`
 }
 
@@ -414,7 +418,8 @@ function readClearTimes(client: DatabaseClient, where: Prisma.Sql): Promise<Clea
       extract(hour FROM clear.cleared_at AT TIME ZONE 'Asia/Seoul')::int AS hour,
       count(*)::int AS cleared
     FROM content_clears clear
-    WHERE ${where}
+    ${clearCharacterJoin}
+    WHERE ${where} AND ${activeAdventureCharacter}
     GROUP BY 1, 2`
 }
 
@@ -488,9 +493,10 @@ export function readContentClearFirstWeeks(
     SELECT first_week AS "weekStart", count(*)::int AS characters
     FROM (
       SELECT min(week_start) AS first_week
-      FROM content_clears
-      WHERE content_id = ${contentId}
-      GROUP BY server_id, character_id
+      FROM content_clears clear
+      ${clearCharacterJoin}
+      WHERE clear.content_id = ${contentId} AND ${activeAdventureCharacter}
+      GROUP BY clear.server_id, clear.character_id
     ) first_clear
     GROUP BY first_week
     ORDER BY first_week`
@@ -506,8 +512,8 @@ export function readContentClearFameBands(
   return client.$queryRaw<ClearFameBandCount[]>`
     WITH population AS (
       SELECT (max_fame / 2000) * 2000 AS fame, count(*)::int AS population
-      FROM characters
-      WHERE max_fame >= ${minFame} AND ${awakenedSql}
+      FROM characters c
+      WHERE max_fame >= ${minFame} AND ${awakenedSql} AND ${activeAdventureCharacter}
       GROUP BY 1
     ),
     cleared AS (
@@ -515,7 +521,7 @@ export function readContentClearFameBands(
       FROM content_clears clear
       JOIN characters c
         ON c.server_id = clear.server_id AND c.character_id = clear.character_id
-      WHERE ${selectedClearsSql(selection)} AND c.max_fame IS NOT NULL
+      WHERE ${selectedClearsSql(selection)} AND c.max_fame IS NOT NULL AND ${activeAdventureCharacter}
       GROUP BY 1
     )
     SELECT
@@ -590,8 +596,8 @@ export function readContentClearWeekGroups(
     WITH ${weekGroupsSql(comparison)}
     SELECT clear."group", count(*)::int AS cleared, ${fameSampleColumnsSql}
     FROM grouped clear
-    LEFT JOIN characters c
-      ON c.server_id = clear.server_id AND c.character_id = clear.character_id
+    ${clearCharacterJoin}
+    WHERE ${activeAdventureCharacter}
     GROUP BY clear."group"`
 }
 
@@ -624,6 +630,8 @@ export function readContentClearWeekMoves(
       FROM (${matchingRecordsSql}) matching
       WHERE week_start = ${week}
     ) stage
+    LEFT JOIN characters c USING (server_id, character_id)
+    WHERE ${activeAdventureCharacter}
     GROUP BY server_id, character_id`
 
   const stageOfSql = (week: string) => Prisma.sql`
@@ -671,9 +679,10 @@ export function readContentClearStreaks(
 ): Promise<ClearStreakCount[]> {
   return client.$queryRaw<ClearStreakCount[]>`
     WITH current_week AS (
-      SELECT server_id, character_id
-      FROM content_clears
-      WHERE content_id = ${contentId} AND week_start = ${weekStart}
+      SELECT clear.server_id, clear.character_id
+      FROM content_clears clear
+      ${clearCharacterJoin}
+      WHERE clear.content_id = ${contentId} AND clear.week_start = ${weekStart} AND ${activeAdventureCharacter}
     ),
     history AS (
       SELECT
@@ -734,7 +743,8 @@ function versionedScoresSql(
         ${scoreVersionSql(Prisma.sql`clear.score_engine_package`)} AS score_version,
         (${allEngines}) AS all_engines
       FROM ${from}
-      WHERE ${where} AND clear.score IS NOT NULL
+      ${clearCharacterJoin}
+      WHERE ${where} AND clear.score IS NOT NULL AND ${activeAdventureCharacter}
     ),
     versioned AS (
       SELECT scored.*
@@ -782,9 +792,7 @@ function readJobScores(
   return client.$queryRaw<ClearJobScoreSample[]>`
     WITH ${versionedScoresSql(
       Prisma.sql`clear.content_id, c.job_id, c.job_grow_id`,
-      Prisma.sql`content_clears clear
-        LEFT JOIN characters c
-          ON c.server_id = clear.server_id AND c.character_id = clear.character_id`,
+      Prisma.sql`content_clears clear`,
       where
     )}
     SELECT
@@ -870,7 +878,7 @@ export function readContentClearScoreBands(
     LEFT JOIN cleared_character
       ON cleared_character.server_id = stored.server_id
       AND cleared_character.character_id = stored.character_id
-    WHERE c.max_fame >= ${minFame} AND ${awakenedSql}
+    WHERE c.max_fame >= ${minFame} AND ${awakenedSql} AND ${activeAdventureCharacter}
     GROUP BY 1, 2
     ORDER BY 1, 2`
 }

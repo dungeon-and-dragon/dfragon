@@ -43,10 +43,14 @@ export const characterOrderInput = accountInput.extend({
 export const charactersInput = accountInput
   .extend({
     targets: z.union([z.literal('all'), z.array(characterIdentity).min(1).max(500)]),
+    visibility: z.enum(['public', 'hidden', 'removed']).optional(),
     visible: z.boolean().optional(),
     weekly: z.boolean().optional()
   })
-  .refine(({ visible, weekly }) => visible !== undefined || weekly !== undefined)
+  .refine(
+    ({ visibility, visible, weekly }) =>
+      visibility !== undefined || visible !== undefined || weekly !== undefined
+  )
 
 export function parseAdventureId(raw: string | undefined) {
   const parsed = adventureIdSchema.safeParse(raw)

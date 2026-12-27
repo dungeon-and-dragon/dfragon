@@ -36,7 +36,11 @@ export function readVerificationId(id: string) {
   return null
 }
 
-export function toChallengeResponse(challenge: VerificationChallenge) {
+export function toChallengeResponse(challenge: VerificationChallenge | null) {
+  if (challenge === null) {
+    return null
+  }
+
   const { id, serverId, jobName, fame, slotId, expiresAt, attemptCount, lastAttemptAt } = challenge
   const itemId = verificationItemId(slotId, challenge.equipmentSnapshot)
 

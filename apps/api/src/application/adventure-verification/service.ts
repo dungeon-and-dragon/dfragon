@@ -1,6 +1,7 @@
 import {
   type VerificationAdventure,
   type VerificationCharacter,
+  type VerificationChallenge,
   AdventureVerificationFailure,
   createVerificationSnapshot,
   matchesEquipmentRemoval,
@@ -72,7 +73,7 @@ export class AdventureVerificationService {
       throw new AdventureVerificationFailure('issueRateLimited', undefined, retryAt)
     }
 
-    const candidate = await this.selectCandidate(adventure)
+    const candidate = await this.selectCandidate(accountId, adventure)
     signal.throwIfAborted()
     const result = await this.repository.issue(this.newId(), accountId, adventure, [candidate])
 
@@ -85,6 +86,17 @@ export class AdventureVerificationService {
     }
 
     throw new AdventureVerificationFailure(result.kind)
+  }
+
+  // 외부 장비 조회를 기다리는 동안 종료된 요청은 오류 응답에 다시 노출하지 않는다.
+  async currentChallenge(challenge: VerificationChallenge) {
+    const current = await this.repository.findActive(challenge.accountId, challenge.adventureId)
+
+    if (current?.id !== challenge.id) {
+      return null
+    }
+
+    return current
   }
 
   async confirm(
@@ -176,9 +188,12 @@ export class AdventureVerificationService {
     throw new AdventureVerificationFailure(result.kind)
   }
 
-  private async selectCandidate(adventure: VerificationAdventure): Promise<VerificationCandidate> {
-    const characters = await this.repository.listCandidates(adventure.id)
-    const candidates = characters.flatMap(({ equipment, ...character }) => {
+  private async selectCandidate(
+    accountId: bigint,
+    adventure: VerificationAdventure
+  ): Promise<VerificationCandidate> {
+    const characters = await this.repository.listCandidates(adventure.id, accountId)
+    const equipped = characters.flatMap(({ equipment, ...character }) => {
       const worn = readStoredEquipment(equipment)
 
       if (worn === null || worn.size === 0) {
@@ -188,11 +203,15 @@ export class AdventureVerificationService {
       return [{ ...character, worn }]
     })
 
+    const active = equipped.filter((character) => !character.removed)
+    const canUseRemoved = active.length === 0 && adventure.owner?.accountId === accountId
+    const candidates = canUseRemoved ? equipped : active
+
     if (candidates.length === 0) {
       throw new AdventureVerificationFailure('noCandidate')
     }
 
-    const { worn, ...selected } = candidates[this.randomIndex(candidates.length)]
+    const { worn, removed: _removed, ...selected } = candidates[this.randomIndex(candidates.length)]
     const needsOwnerCheck = separateOwnerAnchor(adventure.owner, selected) !== null
     const equipmentSnapshot = createVerificationSnapshot(worn, needsOwnerCheck)
     const slots = this.shuffleSlots(worn.keys())

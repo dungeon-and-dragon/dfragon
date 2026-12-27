@@ -1,3 +1,5 @@
+import { activeAdventureCharacter } from './adventure-guild.js'
+import { Prisma } from './generated/prisma/client.js'
 import type { DatabaseClient } from './client.js'
 
 export type StoredCharacterSearchInput = {
@@ -21,18 +23,12 @@ export function searchStoredCharacters(
   client: DatabaseClient,
   { characterName, serverId, limit }: StoredCharacterSearchInput
 ): Promise<StoredCharacterSearchRow[]> {
-  const server = serverId === 'all' ? {} : { serverId }
+  const server = serverId === 'all' ? Prisma.empty : Prisma.sql`AND c.server_id = ${serverId}`
 
-  return client.character.findMany({
-    where: { characterName, ...server },
-    take: limit,
-    select: {
-      serverId: true,
-      characterId: true,
-      characterName: true,
-      fame: true,
-      jobName: true,
-      jobGrowName: true
-    }
-  })
+  return client.$queryRaw<StoredCharacterSearchRow[]>`
+    SELECT c.server_id AS "serverId", c.character_id AS "characterId",
+      c.character_name AS "characterName", c.fame, c.job_name AS "jobName", c.job_grow_name AS "jobGrowName"
+    FROM characters c
+    WHERE c.character_name = ${characterName} ${server} AND ${activeAdventureCharacter}
+    LIMIT ${limit}`
 }

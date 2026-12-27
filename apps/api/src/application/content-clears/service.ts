@@ -1,11 +1,15 @@
 import type { ClearFirstWeekCount, StoredClearPopulation } from '@dfragon/database'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
+import { toRaidStageModeNames } from '@dfragon/server-core/domain/raid-stage.js'
 import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import {
   CLEAR_CONTENTS,
   CLEAR_LEGIONS,
   type ClearContent,
-  filterClearContents
+  filterClearContents,
+  findStagePair,
+  toCollectionMinFame,
+  toPopulationMinFame
 } from '@dfragon/server-core/domain/content-clears/index.js'
 import {
   type ClearContentStats,
@@ -121,6 +125,11 @@ export class ClearStatsService {
     return this.overviewOf(await this.currentSnapshot(), weekStart)
   }
 
+  invalidate(): void {
+    this.served = undefined
+    this.refreshing = undefined
+  }
+
   // 실패는 던지지 않고 진단 code로 남긴다.
   async refresh(): Promise<void> {
     try {
@@ -191,7 +200,20 @@ export class ClearStatsService {
       return toEmptyContentStats(summary, scoreBandMinPopulation)
     }
 
-    const week = { contentId: content.id, weekStart: population.weekStart }
+    const pair = findStagePair(content)
+    const minFame = population.minFame ?? toPopulationMinFame(content, toCollectionMinFame())
+    const matchingModeNames = toRaidStageModeNames('싱글/매칭')
+    const moves =
+      pair !== undefined && content.rule.type === 'clear'
+        ? {
+            hardContentId: pair.hard.id,
+            normalContentId: pair.normal.id,
+            raidName: content.rule.name,
+            matchingModeNames
+          }
+        : undefined
+
+    const week = { contentId: content.id, weekStart: population.weekStart, minFame, moves }
     const samples =
       (await this.repository.readContentWeekSamples(week, population.collectedAt)) ??
       (await this.samples.loadContent(content, population))

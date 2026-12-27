@@ -1,5 +1,6 @@
+import { activeAdventureCharacter, settledAdventureCharacter } from './adventure-guild.js'
 import type { DatabaseClient } from './client.js'
-import type { Prisma } from './generated/prisma/client.js'
+import { Prisma } from './generated/prisma/client.js'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -16,6 +17,7 @@ interface CharacterIdentity {
 }
 
 interface StoredCandidate extends CharacterIdentity {
+  readonly removed: boolean
   readonly characterName: string
   readonly jobName: string
   readonly fame: number
@@ -129,17 +131,15 @@ async function lockAdventure(client: Connection, adventureId: bigint) {
 async function characterBelongsToAdventure(
   client: Connection,
   adventureId: bigint,
-  identity: CharacterIdentity
+  identity: CharacterIdentity,
+  eligibility: Prisma.Sql = Prisma.empty
 ) {
   const [character] = await client.$queryRaw<{ characterId: string }[]>`
-    SELECT character_id AS "characterId"
-    FROM characters
-    WHERE server_id = ${identity.serverId} AND character_id = ${identity.characterId}
-      AND adventure_id = ${adventureId}
-      AND NOT EXISTS (
-        SELECT 1 FROM adventure_pending_memberships pending
-        WHERE pending.server_id = ${identity.serverId} AND pending.character_id = ${identity.characterId}
-      )
+    SELECT c.character_id AS "characterId"
+    FROM characters c
+    WHERE c.server_id = ${identity.serverId} AND c.character_id = ${identity.characterId}
+      AND c.adventure_id = ${adventureId} AND ${settledAdventureCharacter}
+      ${eligibility}
     FOR SHARE
   `
 
@@ -193,11 +193,12 @@ export function createDatabaseAdventureVerificationStore(
       return { ...adventure, needsVerification }
     },
 
-    listCandidates(adventureId: bigint) {
+    listCandidates(adventureId: bigint, accountId: bigint) {
       // 최신 기록이 비었거나 손상돼도 이전 장비를 인증에 쓰지 않도록 시각을 먼저 비교한다.
+
       return client.$queryRaw<StoredCandidate[]>`
         SELECT c.server_id AS "serverId", c.character_id AS "characterId",
-          c.character_name AS "characterName",
+          c.character_name AS "characterName", NOT ${activeAdventureCharacter} AS removed,
           COALESCE(NULLIF(c.job_grow_name, ''), NULLIF(c.job_name, ''), '—') AS "jobName",
           COALESCE(c.fame, 0) AS fame,
           CASE WHEN jsonb_typeof(latest.items) = 'array' THEN (
@@ -220,10 +221,11 @@ export function createDatabaseAdventureVerificationStore(
           ORDER BY recorded_at DESC, priority DESC LIMIT 1
         ) AS latest ON TRUE
         WHERE c.adventure_id = ${adventureId}
-          AND NOT EXISTS (
-            SELECT 1 FROM adventure_pending_memberships pending
-            WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
-          )
+          AND ${settledAdventureCharacter}
+          AND (${activeAdventureCharacter} OR EXISTS (
+            SELECT 1 FROM adventure_owners owner
+            WHERE owner.adventure_id = c.adventure_id AND owner.account_id = ${accountId}
+          ))
         ORDER BY c.fame DESC NULLS LAST, c.server_id, c.character_id
       `
     },
@@ -312,6 +314,10 @@ export function createDatabaseAdventureVerificationStore(
           where: openCandidates,
           select: { serverId: true, characterId: true, slotId: true }
         })
+
+        // 후보를 고른 뒤 발급 잠금을 얻기 전에 소유자가 제거할 수 있다.
+        const eligibility = alreadyOwns ? Prisma.empty : Prisma.sql`AND ${activeAdventureCharacter}`
+
         for (const { slots, ...candidate } of candidates) {
           const busy = occupied.filter(
             (row) =>
@@ -322,7 +328,9 @@ export function createDatabaseAdventureVerificationStore(
             continue
           }
 
-          if (!(await characterBelongsToAdventure(transaction, expected.id, candidate))) {
+          if (
+            !(await characterBelongsToAdventure(transaction, expected.id, candidate, eligibility))
+          ) {
             continue
           }
           const expiresAt = new Date(createdAt.getTime() + VERIFICATION_DURATION_MS)

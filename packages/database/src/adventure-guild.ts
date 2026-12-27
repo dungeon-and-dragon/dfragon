@@ -23,6 +23,7 @@ export type StoredCharacter = {
 }
 
 export type StoredAdventureName = {
+  removed: boolean
   serverId: string
   characterId: string
   adventureName: string
@@ -119,13 +120,29 @@ export const settledAdventureCharacter = Prisma.sql`NOT EXISTS (
   WHERE pending.server_id = c.server_id AND pending.character_id = c.character_id
 )`
 
+export const activeAdventureCharacter = Prisma.sql`NOT EXISTS (
+  SELECT 1 FROM adventure_removed_characters removed
+  WHERE removed.adventure_id = c.adventure_id
+    AND removed.server_id = c.server_id AND removed.character_id = c.character_id
+)`
+
+export const activeSettledAdventureCharacter = Prisma.sql`${settledAdventureCharacter} AND ${activeAdventureCharacter}`
+
 const visibleAdventureCharacter = Prisma.sql`NOT EXISTS (
   SELECT 1 FROM adventure_hidden_characters hidden
   WHERE hidden.adventure_id = c.adventure_id
     AND hidden.server_id = c.server_id AND hidden.character_id = c.character_id
 )`
 
-export const publicAdventureCharacter = Prisma.sql`${settledAdventureCharacter} AND ${visibleAdventureCharacter}`
+export const publicAdventureCharacter = Prisma.sql`${activeSettledAdventureCharacter} AND ${visibleAdventureCharacter}`
+
+export type AdventureCharacterVisibility = 'public' | 'hidden' | 'removed'
+
+export const adventureCharacterVisibility = Prisma.sql`CASE
+  WHEN NOT ${activeAdventureCharacter} THEN 'removed'
+  WHEN NOT ${visibleAdventureCharacter} THEN 'hidden'
+  ELSE 'public'
+END`
 
 export function readAdventureCharacters(
   client: DatabaseTransaction,
@@ -135,7 +152,7 @@ export function readAdventureCharacters(
 
   return readStoredCharacters(
     client,
-    Prisma.sql`${adventureFilter} AND ${settledAdventureCharacter}`
+    Prisma.sql`${adventureFilter} AND ${activeSettledAdventureCharacter}`
   )
 }
 
@@ -149,7 +166,7 @@ export async function hasAdventureTimelineSyncRequests(
       FROM characters c
       JOIN timeline_sync_requests request
         ON request.server_id = c.server_id AND request.character_id = c.character_id
-      WHERE c.adventure_id = ${adventureId} AND ${settledAdventureCharacter} AND request.kind = 'sync' AND request.season_id = 0
+      WHERE c.adventure_id = ${adventureId} AND ${activeSettledAdventureCharacter} AND request.kind = 'sync' AND request.season_id = 0
     ) AS pending`
 
   return pending
@@ -159,21 +176,23 @@ export async function readAdventureNames(
   client: DatabaseClient,
   characters: readonly { serverId: string; characterId: string }[]
 ): Promise<StoredAdventureName[]> {
-  const rows = await client.character.findMany({
-    where: { OR: characters.map(({ serverId, characterId }) => ({ serverId, characterId })) },
-    select: {
-      serverId: true,
-      characterId: true,
-      adventure: { select: { name: true } },
-      pendingMembership: { select: { observedName: true } }
-    }
-  })
+  if (characters.length === 0) {
+    return []
+  }
 
-  return rows.map(({ adventure, pendingMembership, ...row }) => {
-    const adventureName = pendingMembership?.observedName ?? adventure.name
+  const keys = characters.map(
+    ({ serverId, characterId }) => Prisma.sql`(${serverId}, ${characterId})`
+  )
 
-    return { ...row, adventureName }
-  })
+  return client.$queryRaw<StoredAdventureName[]>`
+    SELECT c.server_id AS "serverId", c.character_id AS "characterId",
+      COALESCE(pending.observed_name, a.name) AS "adventureName",
+      NOT ${activeAdventureCharacter} AS removed
+    FROM characters c
+    JOIN adventures a ON a.id = c.adventure_id
+    LEFT JOIN adventure_pending_memberships pending
+      ON pending.server_id = c.server_id AND pending.character_id = c.character_id
+    WHERE (c.server_id, c.character_id) IN (${Prisma.join(keys)})`
 }
 
 export async function readGuild(
@@ -181,7 +200,10 @@ export async function readGuild(
   guildId: string
 ): Promise<StoredGuild> {
   // 길드 ID는 서버가 달라도 같은 길드라 서버로 거르지 않는다.
-  const members = await readStoredCharacters(client, Prisma.sql`c.guild_id = ${guildId}`)
+  const members = await readStoredCharacters(
+    client,
+    Prisma.sql`c.guild_id = ${guildId} AND ${activeAdventureCharacter}`
+  )
   // 길드 이름이 바뀌면 다시 받기 전의 길드원 행에는 옛 이름이 남아 있어 가장 최근에 받은 행의 이름을 쓴다.
   const fetchedTime = (member: StoredCharacter) => member.fetchedAt?.getTime() ?? 0
   const [latest] = members.toSorted((left, right) => fetchedTime(right) - fetchedTime(left))

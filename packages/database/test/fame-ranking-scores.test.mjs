@@ -4,7 +4,10 @@ import {
   applyMigrations,
   countFameRanking,
   createDatabaseClient,
+  readAdventureNames,
   readFameRanking,
+  readGuild,
+  searchStoredCharacters,
   recordCharacterBasic,
   recordCharacterScore,
   recordCharacterSets
@@ -202,4 +205,51 @@ test('점수 기준으로 page를 나눠 읽어도 같은 점수의 page 경계�
   assert.deepEqual(ids(pages.flat()), ids(await readFameRanking(client, filter, 100)))
   assert.equal(pages.flat().length, 9)
   assert.equal(await countFameRanking(client, filter), 9)
+})
+
+test('제거는 현재 모험단에서만 이름 검색, 길드와 명성, 점수 랭킹의 목록과 개수에 적용한다', {
+  skip: port === undefined
+}, async () => {
+  const set = { id: 'visibility', name: '공개 범위 세트' }
+  const key = { serverId: 'cain', characterId: 'same' }
+  const other = { serverId: 'siroco', characterId: 'same' }
+
+  await createCharacter(key.serverId, key.characterId, { score: 3000, fame: 110000, set })
+  await createCharacter(other.serverId, other.characterId, { score: 2000, set })
+  const { adventureId } = await client.character.findUniqueOrThrow({
+    where: { serverId_characterId: key }
+  })
+
+  await client.character.updateMany({
+    where: { OR: [key, other] },
+    data: { guildId: 'visibility' }
+  })
+  await client.adventureRemovedCharacter.create({ data: { adventureId, ...key } })
+  await client.adventureHiddenCharacter.create({ data: { adventureId, ...other } })
+
+  const search = { characterName: '합성same', serverId: 'all', limit: 1 }
+  const matches = await searchStoredCharacters(client, search)
+  assert.deepEqual(ids(matches), ['siroco/same'])
+  assert.deepEqual(await searchStoredCharacters(client, { ...search, serverId: 'cain' }), [])
+  const guild = await readGuild(client, 'visibility')
+  assert.deepEqual(ids(guild.members), ['siroco/same'])
+
+  for (const sort of ['fame', 'equipmentScore']) {
+    const filter = { sort, equipmentSetId: set.id }
+    const ranking = await readFameRanking(client, filter, 1)
+    assert.deepEqual(ids(ranking), ['siroco/same'])
+    assert.equal(await countFameRanking(client, filter), 1)
+  }
+
+  const moved = await client.adventure.create({ data: { name: '이동한모험단' } })
+  await client.character.update({
+    where: { serverId_characterId: key },
+    data: { adventureId: moved.id }
+  })
+  const movedMatches = await searchStoredCharacters(client, { ...search, serverId: 'cain' })
+  assert.deepEqual(ids(movedMatches), ['cain/same'])
+  assert.deepEqual(await readAdventureNames(client, [key]), [
+    { ...key, adventureName: moved.name, removed: false }
+  ])
+  assert.equal(await countFameRanking(client, { equipmentSetId: set.id }), 2)
 })

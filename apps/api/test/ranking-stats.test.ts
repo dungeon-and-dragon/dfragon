@@ -1339,3 +1339,22 @@ test('DB 설정이 없는 API는 빈 패치 스킬 노출 설정을 준다', asy
     await app.close()
   }
 })
+
+test('캐릭터 제거로 랭킹 캐시를 비워도 진행 중인 요청은 끝나고 다음 요청은 새 개수를 쓴다', async () => {
+  const countFameRanking = countsInTurn(
+    async () => 21,
+    async () => 20
+  )
+
+  const service = new RankingStatsService({
+    ...rankedReader,
+    countFameRanking,
+    readFameRanking: async () => []
+  })
+
+  const before = service.fameRanking({}, 1)
+  service.invalidateCounts()
+
+  assert.equal((await before).pageCount, 2)
+  assert.equal((await service.fameRanking({}, 1)).pageCount, 1)
+})
