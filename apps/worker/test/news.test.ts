@@ -33,11 +33,12 @@ const eventPage = String.raw`
   <li class="title" onclick="location.href='https:\/\/df.nexon.com\/community/news/seriashop/656'">상품</li>
   <li class="title"><a href="/pr/reserve">예약</a></li>`
 
-function setup() {
+function setup(now?: () => Date) {
   let clock = at(-1)
   const endsAt = at(0)
   const checkedAt = at(-5)
   const lastSeenAt = at(-400)
+  const noticeStartedAt = at(0)
   const window: NewsWindow = {
     noticeId: '123',
     noticeUrl: detail,
@@ -47,7 +48,7 @@ function setup() {
     confirmedAt: null
   }
   const state: Awaited<ReturnType<NewsRepository['state']>> = {
-    initialized: true,
+    noticeStartedAt,
     nextStart: null,
     lastSeenAt,
     windows: [window]
@@ -97,10 +98,11 @@ function setup() {
   }
 
   const notices = new DnfMaintenanceNotices(request)
-  const run = async (minute: number, now = () => clock) => {
+  const readTime = now ?? (() => clock)
+  const service = new NewsService(notices, new DnfNewsPages(request), repository, readTime)
+  const job = createNewsJob(service)
+  const run = async (minute: number) => {
     clock = at(minute)
-    const service = new NewsService(notices, new DnfNewsPages(request), repository, now)
-    const job = createNewsJob(service)
 
     return job.run({}, context)
   }
@@ -226,20 +228,83 @@ test('점검 종료 공지를 늦게 확인한 경우에도 실제 확인 시각
 })
 
 test('DB 응답을 기다리다가 다음 점검 시작 시각이 되면 첫 페이지도 요청하지 않는다', async () => {
-  const { state, run, calls } = setup()
+  let time = -4
+  const { state, run, calls } = setup(() => at(++time))
   state.windows = []
   state.lastSeenAt = null
   state.nextStart = at(0)
-  let time = -4
-  await run(-1, () => at(++time))
+  await run(-1)
   assert.deepEqual(calls, [])
 })
 
 test('최초 점검 공지 job이 끝나지 않으면 일부 공지가 이미 있어도 기준 목록을 읽지 않는다', async () => {
   const { state, calls, run } = setup()
   state.lastSeenAt = null
-  state.initialized = false
+  state.noticeStartedAt = null
   state.windows = []
   await run(0)
   assert.deepEqual(calls, [])
+})
+
+test('여러 페이지 중 반복 추천 상품만 남은 페이지가 있으면 기준 목록 전체를 보류한다', async () => {
+  const { state, html, run, saved, calls } = setup()
+  state.lastSeenAt = null
+  state.windows = []
+  const second = `${shop}&page=2`
+  const recommendation = '<ul class="thismonth" data-id="656"><li><b>추천 상품</b></li></ul>'
+  const missingProducts = /일반 상품/
+  html.set(shop, recommendation + shopPage(657))
+  html.set(
+    second,
+    `${recommendation}<article class="paging"><span>2</span><a class="end" data-page="2"></a></article>`
+  )
+  await assert.rejects(run(0), missingProducts)
+  assert.equal(saved.length, 0)
+  assert.deepEqual(calls, [shop, second])
+
+  html.set(second, recommendation + shopPage(658, 2))
+  await run(1)
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].noticeId, null)
+  const products = saved[0].links.filter((link) => link.source === 'seriashop')
+  assert.deepEqual(
+    products.map((link) => link.normalizedUrl),
+    [`${root}/seriashop/656`, `${root}/seriashop/657`, `${root}/seriashop/658`]
+  )
+})
+
+test('재시작 직후 지난 점검의 재조회가 남아도 놓친 공지 갱신이 성공하고 새 점검이 끝나야 목록을 읽는다', async () => {
+  const { state, window, calls, run, saved } = setup()
+  window.confirmedAt = at(0)
+  window.checkedAt = at(0)
+  state.lastSeenAt = at(0)
+  state.noticeStartedAt = at(9)
+  await run(15)
+  state.noticeStartedAt = null
+  await run(16)
+
+  const endsAt = at(25)
+  const checkedAt = at(17)
+  state.windows.unshift({ ...window, noticeId: '456', endsAt, checkedAt, confirmedAt: null })
+  state.noticeStartedAt = checkedAt
+  await run(17)
+  assert.deepEqual(calls, [])
+  assert.equal(saved.length, 0)
+
+  state.windows[0].checkedAt = at(25)
+  state.windows[0].confirmedAt = at(25)
+  state.noticeStartedAt = at(20)
+  await run(25)
+  assert.deepEqual(calls, [shop, `${shop}&page=2`, events])
+  assert.equal(saved[0].noticeId, '456')
+})
+
+test('재시작한 주기에 이미 공지 갱신이 성공했으면 남은 링크 재조회를 바로 실행한다', async () => {
+  const { state, window, run, saved } = setup()
+  window.confirmedAt = at(0)
+  window.checkedAt = at(0)
+  state.lastSeenAt = at(0)
+  state.noticeStartedAt = at(10)
+  await run(15)
+  assert.equal(saved[0].noticeId, '123')
 })

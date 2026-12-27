@@ -75,18 +75,31 @@ test('최초 목록은 기준으로만 남기고 다시 등장한 URL은 갱신�
   await saveMaintenanceWindow(client, { ...notice, scope: 'partial', noticeId: '456' })
   await client.$executeRaw`
     INSERT INTO job_runs (job_name, trigger, status, args, started_at)
-    VALUES ('dnf-maintenance-notices', 'schedule', 'running', '{}', now())`
-  const loading = await readNewsState(client, first)
-  assert.equal(loading.initialized, false)
+    VALUES ('dnf-maintenance-notices', 'schedule', 'running', '{}', ${first})`
+  const loading = await readNewsState(client, first, 60)
+  assert.equal(loading.noticeStartedAt, null)
   await client.$executeRaw`
     UPDATE job_runs SET status = 'succeeded', finished_at = now() WHERE job_name = 'dnf-maintenance-notices'`
-  const ready = await readNewsState(client, first)
-  assert.equal(ready.initialized, true)
+  const ready = await readNewsState(client, first, 60)
+  assert.deepEqual(ready.noticeStartedAt, first)
   assert.deepEqual(ready.nextStart, startsAt)
   assert.deepEqual(await recordNewsLinks(client, [shop, event], first, '123'), [])
-  assert.deepEqual((await readNewsState(client, first)).windows, [])
+  assert.deepEqual((await readNewsState(client, first, 60)).windows, [])
   await confirmNewsWindow(client, '123', endsAt, endsAt)
-  const pending = await readNewsState(client, endsAt)
+  await client.$executeRaw`
+    INSERT INTO job_runs (job_name, trigger, status, args, started_at)
+    VALUES ('dnf-maintenance-notices', 'catchup', 'running', '{}', ${endsAt})`
+  const catchingUp = await readNewsState(client, endsAt, 60)
+  assert.equal(catchingUp.noticeStartedAt, null)
+  await client.$executeRaw`
+    UPDATE job_runs SET status = 'failed', finished_at = now() WHERE trigger = 'catchup'`
+  const failed = await readNewsState(client, endsAt, 60)
+  assert.equal(failed.noticeStartedAt, null)
+  await client.$executeRaw`
+    INSERT INTO job_runs (job_name, trigger, status, args, started_at, finished_at)
+    VALUES ('dnf-maintenance-notices', 'schedule', 'succeeded', '{}', ${endsAt}, ${endsAt})`
+  const pending = await readNewsState(client, endsAt, 60)
+  assert.deepEqual(pending.noticeStartedAt, endsAt)
   assert.deepEqual(
     pending.windows.map((row) => [row.noticeId, row.confirmedAt]),
     [['123', null]]
@@ -103,7 +116,9 @@ test('최초 목록은 기준으로만 남기고 다시 등장한 URL은 갱신�
   )
   const incomplete = /저장할 링크/
   await assert.rejects(recordNewsLinks(client, [], seenAt, '123'), incomplete)
-  const state = await readNewsState(client, seenAt)
+  const state = await readNewsState(client, seenAt, 60)
+  const completed = await readNewsState(client, seenAt, 15)
+  assert.deepEqual(completed.windows, [])
   assert.deepEqual(state.lastSeenAt, seenAt)
   assert.deepEqual(
     state.windows.map((row) => row.confirmedAt),
