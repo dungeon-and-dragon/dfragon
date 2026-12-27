@@ -19,6 +19,7 @@ import { PublicAdventureSearch } from './PublicAdventureSearch'
 declare module '@tanstack/react-router' {
   interface HistoryState {
     unlinkedTab?: { accountId: string; searchName: string | null | undefined }
+    restoredAdventureSearchName?: string
   }
 }
 
@@ -202,6 +203,7 @@ function AdventureSelection({
           view: SEARCH_TAB,
           adventureName
         }),
+        state: adventureName !== undefined ? { restoredAdventureSearchName: adventureName } : {},
         resetScroll: false
       })
 

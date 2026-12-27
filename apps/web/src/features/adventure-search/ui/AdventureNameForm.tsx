@@ -1,6 +1,8 @@
 import { CloseIcon, SearchIcon } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useRef, useState } from 'react'
 import { isSearchableAdventureName, MAX_ADVENTURE_NAME_LENGTH } from '#entities/adventure-guild'
+import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
+import { RecentAdventureList } from './RecentAdventureList'
 
 const iconButton =
   'inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg'
@@ -15,7 +17,10 @@ export function AdventureNameForm({
   onAdventureOpen: (adventureName: string) => void
 }): React.JSX.Element {
   const [draft, setDraft] = useState(initialName)
+  const boxRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const recent = useSearchHistoryPopup(inputRef, popupRef)
 
   function handleDraftChange(event: ChangeEvent<HTMLInputElement>): void {
     setDraft(event.target.value)
@@ -23,7 +28,7 @@ export function AdventureNameForm({
 
   function clearName(): void {
     setDraft('')
-    inputRef.current?.focus()
+    recent.focusAndOpen()
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -34,8 +39,14 @@ export function AdventureNameForm({
     }
   }
 
+  function pickRecent(name: string): void {
+    setDraft(name)
+    onAdventureOpen(name)
+  }
+
   return (
     <form
+      ref={boxRef}
       role="search"
       aria-label="모험단 검색"
       onSubmit={handleSubmit}
@@ -51,6 +62,8 @@ export function AdventureNameForm({
         spellCheck={false}
         value={draft}
         onChange={handleDraftChange}
+        onFocus={recent.onInputFocus}
+        onKeyDown={recent.onInputKeyDown}
         className="field-input px-3 text-base [&::-webkit-search-cancel-button]:hidden"
       />
       {draft !== '' && (
@@ -66,6 +79,14 @@ export function AdventureNameForm({
       <button type="submit" aria-label="검색" className={`${iconButton} w-12`}>
         <SearchIcon className="size-icon-md" />
       </button>
+      <RecentAdventureList
+        open={recent.open && draft === ''}
+        anchor={boxRef}
+        input={inputRef}
+        popup={popupRef}
+        onClose={recent.close}
+        onPick={pickRecent}
+      />
     </form>
   )
 }

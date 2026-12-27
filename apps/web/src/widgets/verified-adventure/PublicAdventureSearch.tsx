@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useHydrated, useNavigate } from '@tanstack/react-router'
+import { useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useMemo } from 'react'
 import { z } from 'zod'
 import {
@@ -7,7 +7,11 @@ import {
   requestPublicAdventure,
   requestPublicAdventureByName
 } from '#entities/adventure-guild'
-import { AdventureNameForm } from '#features/adventure-search'
+import {
+  AdventureNameForm,
+  useRecentAdventureStore,
+  useRecordAdventureSearch
+} from '#features/adventure-search'
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { VerifiedAdventure } from './VerifiedAdventureGate'
 
@@ -86,6 +90,9 @@ export function PublicAdventureSearch({
 }): React.JSX.Element {
   const navigate = useNavigate()
   const adventureName = usePublicAdventureName(urlName, rememberInBrowser)
+  const restoredAdventureSearchName = useLocation({
+    select: ({ state }) => state.restoredAdventureSearchName
+  })
   const valid = isSearchableAdventureName(adventureName)
   const roster = useQuery({
     queryKey: ['lab', 'public-adventure', adventureName],
@@ -95,10 +102,20 @@ export function PublicAdventureSearch({
     staleTime: 0,
     refetchOnWindowFocus: 'always'
   })
+  useRecordAdventureSearch(
+    adventureName,
+    valid && roster.fetchStatus === 'idle' ? roster.status : 'pending',
+    urlName === adventureName && restoredAdventureSearchName !== adventureName
+  )
 
   async function openAdventure(name: string): Promise<void> {
     if (name === adventureName) {
-      await roster.refetch()
+      try {
+        await roster.refetch({ throwOnError: true })
+        useRecentAdventureStore.getState().addRecentAdventure(name)
+      } catch {
+        // 조회 오류는 결과 영역에 표시한다.
+      }
 
       return
     }
