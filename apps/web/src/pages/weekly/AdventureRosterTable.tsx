@@ -38,6 +38,7 @@ import {
 } from './roster-filter'
 import { clearKey, useRosterLayout } from './roster-layout'
 import { RosterFilterBar } from './RosterFilterBar'
+import { SetupWarnings } from './SetupWarnings'
 
 export type AdventureRosterRow = Pick<
   WeeklyCharacter,
@@ -50,6 +51,7 @@ export type AdventureRosterRow = Pick<
   | 'role'
   | 'fame'
   | 'score'
+  | 'setupWarnings'
 > & {
   adventureId: string
   adventureName: string
@@ -200,6 +202,7 @@ export function AdventureRosterTable({
           <td className="py-0 pl-1 @max-[980px]/adventure:py-2 @max-[980px]/adventure:pr-1">
             <CharacterCell
               character={row}
+              afterJob={<SetupWarnings warnings={row.setupWarnings} />}
               hideServer
               stackOnCompact
               narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-y-0`}
