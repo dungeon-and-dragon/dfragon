@@ -16,6 +16,8 @@ import { ClearStatsController } from '#presentation/http/content-clears/index.js
 import { HealthController } from '#presentation/http/health/index.js'
 import { ItemDetailController } from '#presentation/http/item-detail/index.js'
 import { LabItemController } from '#presentation/http/lab-items/index.js'
+import { NeopleMaintenanceController } from '#presentation/http/neople-maintenance/index.js'
+import { PackagePricesController } from '#presentation/http/package-prices/index.js'
 import { ProfessionsController } from '#presentation/http/professions/index.js'
 import { RankingStatsController } from '#presentation/http/ranking-stats/index.js'
 import { SkillRatesController } from '#presentation/http/skill-rates/index.js'
@@ -49,6 +51,14 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   const health = new HealthController(services.checkReady)
   routes.route('/health', health.routes())
   routes.route('/ready', health.readinessRoutes())
+
+  if (services.readMaintenance) {
+    routes.route(
+      '/neople/maintenance',
+      new NeopleMaintenanceController(services.readMaintenance).routes()
+    )
+  }
+
   routes.route('/version', new VersionController(services.buildInfo).routes())
   routes.route('/characters', new CharacterSearchController(services.search).routes())
   routes.route('/characters', new CharacterDetailController(services.details).routes())
@@ -70,6 +80,11 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   routes.route('/items', new TodayGradeController(services.todayGrade).routes())
   routes.route('/items', new SoulPriceController(services.soulPrices).routes())
   routes.route('/items', new ConversionPriceController(services.conversionPrices).routes())
+
+  if (services.packagePrices) {
+    routes.route('/blog/packages', new PackagePricesController(services.packagePrices).routes())
+  }
+
   routes.route('/', new ProfessionsController(services.professions).routes())
   // Hono는 먼저 붙인 route부터 맞추므로, 고정 경로를 itemId로 받지 않게 그 뒤에 붙인다.
   routes.route('/items', new ItemDetailController(services.itemDetail).routes())

@@ -1,5 +1,10 @@
 import timers from 'node:timers/promises'
-import { createNeopleClient, type NeopleRequestLog, NeopleRequestFailure } from '@dfragon/neople'
+import {
+  NeopleRequestFailure,
+  createNeopleClient,
+  type RecordNeopleCall,
+  type NeopleRequestLog
+} from '@dfragon/neople'
 import {
   type MaintenanceStore,
   NeopleMaintenance
@@ -9,41 +14,44 @@ import { pacePrioritizedNeopleRequests, type WorkerNeople } from '#infrastructur
 
 const MAINTENANCE_POLL_MS = 5000
 
-export function createWorkerNeople(
+export async function createWorkerNeople(
   configuration: { apiKey: string; concurrency: number; requestsPerSecond: number },
-  log: NeopleRequestLog,
+  log: RecordNeopleCall | NeopleRequestLog,
   connection: ReturnType<typeof createPostgresNeopleBudget>,
-  store?: MaintenanceStore
+  store: MaintenanceStore,
+  pause?: (milliseconds: number) => Promise<void>
 ) {
   const shutdown = new AbortController()
   const guard = new NeopleMaintenance(store)
-  const requests = pacePrioritizedNeopleRequests(
-    (schedule, feature) =>
-      createNeopleClient(
-        configuration.apiKey,
-        log.forFeature(feature),
-        schedule,
-        guard,
-        connection.budget
-      ),
-    configuration
-  )
+  await guard.refresh()
 
-  async function waitUntilAvailable() {
-    for (;;) {
-      shutdown.signal.throwIfAborted()
-      await guard.refresh()
+  const maintenance = {
+    isBlocked: () => guard.isBlocked(),
+    async waitUntilAvailable() {
+      for (;;) {
+        shutdown.signal.throwIfAborted()
+        await guard.refresh()
 
-      if (!guard.isBlocked()) {
-        return
+        if (!guard.isBlocked()) {
+          return
+        }
+
+        if (pause) {
+          await pause(MAINTENANCE_POLL_MS)
+        } else {
+          await timers.setTimeout(MAINTENANCE_POLL_MS, undefined, { signal: shutdown.signal })
+        }
       }
-
-      await timers.setTimeout(MAINTENANCE_POLL_MS, undefined, { signal: shutdown.signal })
     }
   }
 
-  // 수집과 정오 작업은 큐 밖에서 점검을 기다린다. 타임라인은 요청 행을 되돌려야 하므로 예외를 전달한다.
-  async function runNormal<Result>(request: () => Promise<Result>): Promise<Result> {
+  const requests = pacePrioritizedNeopleRequests((schedule, feature) => {
+    const logging = typeof log === 'function' ? log : log.forFeature(feature)
+
+    return createNeopleClient(configuration.apiKey, logging, schedule, guard, connection.budget)
+  }, configuration)
+
+  async function run<Result>(request: () => Promise<Result>, priority: boolean): Promise<Result> {
     for (;;) {
       try {
         return await request()
@@ -55,25 +63,38 @@ export function createWorkerNeople(
           throw error
         }
 
-        await waitUntilAvailable()
+        if (priority) {
+          throw new NeopleRequestFailure('unavailable', {
+            keyUnavailable: true,
+            upstream: error.upstream,
+            blockedBy: error.blockedBy
+          })
+        }
+
+        await maintenance.waitUntilAvailable()
       }
     }
   }
 
-  const normal = requests.neople
-  const neople: WorkerNeople = {
-    auction: (query) => runNormal(() => normal.auction(query)),
-    characterBasic: (identity) => runNormal(() => normal.characterBasic(identity)),
-    characterTimeline: (identity, query) =>
-      runNormal(() => normal.characterTimeline(identity, query)),
-    multiItems: (ids, signal) => runNormal(() => normal.multiItems(ids, signal)),
-    searchItems: (query) => runNormal(() => normal.searchItems(query))
+  function wrap(priority: boolean): WorkerNeople {
+    const client = priority ? requests.priorityNeople : requests.neople
+
+    return {
+      characterBasic: (identity) => run(() => client.characterBasic(identity), priority),
+      characterTimeline: (identity, query) =>
+        run(() => client.characterTimeline(identity, query), priority),
+      multiItems: (ids, signal) => run(() => client.multiItems(ids, signal), priority)
+    }
   }
+
+  const neople = wrap(false)
+  const priorityNeople = wrap(true)
 
   return {
     ...requests,
     neople,
-    waitUntilAvailable,
+    priorityNeople,
+    maintenance,
     async close() {
       shutdown.abort()
       await requests.close()

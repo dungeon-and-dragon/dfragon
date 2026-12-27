@@ -50,6 +50,7 @@ export function isNeopleKeyRejected({ status, code }: Partial<NeopleUpstreamResp
 }
 
 interface NeopleRequestFailureOptions extends ErrorOptions {
+  invalidResponse?: boolean
   characterNotFound?: boolean
   upstream?: NeopleUpstreamResponse
   keyUnavailable?: boolean
@@ -61,6 +62,7 @@ interface NeopleRequestFailureOptions extends ErrorOptions {
  * 호출한 쪽이 자기 오류로 바꿀 때 `kind`와 원인만 넘긴다.
  */
 export class NeopleRequestFailure extends Error {
+  readonly invalidResponse: boolean
   readonly kind: NeopleFailureKind
   // DNF001이어도 kind는 그대로 두어 검색, 타임라인, 수집이 쓰는 분류를 바꾸지 않는다.
   readonly characterNotFound: boolean
@@ -72,6 +74,7 @@ export class NeopleRequestFailure extends Error {
     kind: NeopleFailureKind,
     {
       characterNotFound = false,
+      invalidResponse = false,
       upstream,
       keyUnavailable = false,
       blockedBy,
@@ -82,6 +85,7 @@ export class NeopleRequestFailure extends Error {
     this.name = 'NeopleRequestFailure'
     this.kind = kind
     this.characterNotFound = characterNotFound
+    this.invalidResponse = invalidResponse
     this.upstream = upstream
     this.keyUnavailable = keyUnavailable
     this.blockedBy = blockedBy

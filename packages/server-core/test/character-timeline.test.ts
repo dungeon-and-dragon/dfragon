@@ -49,7 +49,7 @@ test('next를 따라 모든 페이지를 모으고 다음 페이지 요청에는
   assert.equal(first!.searchParams.get('endDate'), '20250408T0559')
   const codes = first!.searchParams.get('code')!.split(',').map(Number)
   assert.equal(new Set(codes).size, 54)
-  for (const code of [101, 105, 210, 301, 401, 407, 521, 550, 557, 602]) {
+  for (const code of [101, 102, 105, 210, 301, 401, 402, 403, 407, 521, 550, 557, 602]) {
     assert(codes.includes(code), `${code}`)
   }
   assert.deepEqual([...second!.searchParams.keys()], ['next'])
@@ -104,22 +104,28 @@ test('next를 따라 모든 페이지를 모으고 다음 페이지 요청에는
   assert.equal(items[0]!.data.dungeonName, '테스트 던전')
 })
 
-test('조회할 코드를 주면 그 코드만 요청한다', async () => {
-  const requests: URL[] = []
-  const adapter = createNeopleCharacterTimeline(
-    createNeopleClientForTest('fake-key', {
-      fetch: async (request) => {
-        requests.push(new URL(request.url))
+test('정기 동기화와 시즌 받기에 쓰는 타임라인에서 이름 변경은 이벤트로, 강화, 증폭, 재련은 아이템으로 나눈다', async () => {
+  const rows = [102, 105, 401, 402, 403].map((code) => ({
+    code,
+    name: '합성 기록',
+    date: '2025-01-09 06:00',
+    data: {}
+  }))
+  const client = createNeopleClientForTest('fake-key', {
+    fetch: async () => Response.json({ timeline: { rows } })
+  })
+  const fetchTimeline = createNeopleCharacterTimeline(client)
 
-        return Response.json({ timeline: { rows: [], next: null } })
-      }
-    }),
+  const { events, items } = await fetchTimeline(identity, range)
+
+  assert.deepEqual(
+    events.map(({ code }) => code),
+    [102, 105]
+  )
+  assert.deepEqual(
+    items.map(({ code }) => code),
     [401, 402, 403]
   )
-
-  await adapter(identity, range)
-
-  assert.equal(requests[0]!.searchParams.get('code'), '401,402,403')
 })
 
 test('공급자 오류와 잘못된 응답은 기존 Neople 분류로 바꾸고 원문을 남기지 않는다', async () => {

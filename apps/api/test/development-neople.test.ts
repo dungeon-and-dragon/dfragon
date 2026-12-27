@@ -1,8 +1,11 @@
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate, setTimeout as delay } from 'node:timers/promises'
+import { createNeopleClientForTest, createNeopleImageClient } from '@dfragon/neople'
+import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
+import { createDevelopmentNeopleScheduler } from '../src/runtime/development-neople.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
-import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 function gate() {
@@ -22,6 +25,10 @@ test('개발 검색과 초상화는 요청 간격과 본문을 받는 동시 호
   const starts: number[] = []
   let reading = 0
   const mockFetch: typeof fetch = async (request) => {
+    if (request === 'https://api.dfragon.com/neople/maintenance') {
+      return Response.json({ windows: [] })
+    }
+
     assert(request instanceof Request)
     const { hostname } = new URL(request.url)
     assert(['api.neople.co.kr', 'img-api.neople.co.kr'].includes(hostname))
@@ -47,17 +54,13 @@ test('개발 검색과 초상화는 요청 간격과 본문을 받는 동시 호
     })
   }
   t.mock.method(globalThis, 'fetch', mockFetch)
+  const configuration = await readRuntimeConfiguration({
+    PORT: '3000',
+    NEOPLE_API_KEY: 'synthetic-key'
+  })
+
   const options = createApiRuntimeOptions(
-    await readRuntimeConfiguration({
-      PORT: '3000',
-      NEOPLE_API_KEY: 'synthetic-key',
-      DFRAGON_DEPLOYMENT: 'dev',
-      DB_HOST: '127.0.0.1',
-      DB_PORT: '5432',
-      DB_NAME: 'dfragon_dev',
-      DB_USERNAME: 'dfragon_dev_api',
-      DB_PASSWORD: 'synthetic'
-    }),
+    { ...configuration, development: true },
     testNeopleBudget()
   )
   assert(options.fetchCharacterImage)
@@ -87,9 +90,148 @@ test('개발 검색과 초상화는 요청 간격과 본문을 받는 동시 호
     waiting.abort()
     releaseBodies.resolve()
     await Promise.allSettled(initial)
-    await options.closeNeople?.()
     await options.closeDatabase?.()
   }
+})
+
+test('DNF980 이후 검색과 가격 조회를 막아도 이미지 요청은 계속 보낸다', async (t) => {
+  const hosts: string[] = []
+  const mockFetch: typeof fetch = async (input) => {
+    assert(input instanceof Request)
+    const { hostname } = new URL(input.url)
+    hosts.push(hostname)
+
+    if (hostname === 'img-api.neople.co.kr') {
+      return new Response('image', { headers: { 'Content-Type': 'image/png' } })
+    }
+
+    return Response.json({ error: { code: 'DNF980' } })
+  }
+
+  t.mock.method(globalThis, 'fetch', mockFetch)
+  const options = createApiRuntimeOptions(
+    await readRuntimeConfiguration({ PORT: '3000', NEOPLE_API_KEY: 'synthetic-key' }),
+    testNeopleBudget()
+  )
+
+  const query = { serverId: 'cain', characterName: '합성', limit: 10 }
+  const search = options.search.searchCharacters
+
+  await assert.rejects(search(query), { kind: 'unavailable' })
+  await assert.rejects(search(query), { kind: 'unavailable' })
+  assert(options.soulPrices)
+  await assert.rejects(options.soulPrices.fetchLowestListing('레어 소울 결정'), {
+    kind: 'unavailable'
+  })
+  assert(options.fetchCharacterImage)
+  const characterId = 'a'.repeat(32)
+  const image = await options.fetchCharacterImage({ serverId: 'cain', characterId }, t.signal)
+
+  assert.deepEqual(image, Buffer.from('image'))
+  assert.deepEqual(hosts, ['api.neople.co.kr', 'img-api.neople.co.kr'])
+})
+
+test('큐 진입 후 점검 일정 갱신이 300ms 걸려도 JSON과 초상화 전송은 200ms 간격을 지킨다', {
+  timeout: 5000
+}, async (t) => {
+  const updating = gate()
+  const release = gate()
+  let now = 0
+  const maintenance = new NeopleMaintenance(
+    {
+      async read() {
+        if (now > 0) {
+          updating.resolve()
+          await release.promise
+        }
+
+        return { windows: [] }
+      },
+      report: () => assert.fail()
+    },
+    () => now
+  )
+
+  await maintenance.refresh()
+
+  const starts: number[] = []
+  const hosts: string[] = []
+  const mockFetch: typeof fetch = async (input) => {
+    starts.push(performance.now())
+    assert(input instanceof Request)
+    const { hostname } = new URL(input.url)
+    hosts.push(hostname)
+
+    if (hostname === 'img-api.neople.co.kr') {
+      return new Response('image', { headers: { 'Content-Type': 'image/png' } })
+    }
+
+    return Response.json({ rows: [] })
+  }
+
+  t.mock.method(globalThis, 'fetch', mockFetch)
+  const schedule = createDevelopmentNeopleScheduler()
+  const neople = createNeopleClientForTest('synthetic-key', { schedule, maintenance })
+  const images = createNeopleImageClient(schedule)
+  const identity = { serverId: 'cain', characterId: 'synthetic' }
+  const pending = Promise.all([
+    neople.multiItems(['a']),
+    neople.multiItems(['b']),
+    images.characterImage(identity, t.signal),
+    neople.multiItems(['c'])
+  ])
+
+  // 요청들이 큐에 들어간 뒤 첫 fetch 전에 일정 캐시를 만료시킨다.
+  now = 5000
+  await updating.promise
+  await delay(300, undefined, { signal: t.signal })
+  release.resolve()
+  await pending
+
+  assert.deepEqual(hosts, [
+    'api.neople.co.kr',
+    'api.neople.co.kr',
+    'img-api.neople.co.kr',
+    'api.neople.co.kr'
+  ])
+
+  for (let index = 1; index < starts.length; index++) {
+    const interval = starts[index] - starts[index - 1]
+    assert(interval >= 200, `${hosts[index - 1]} → ${hosts[index]} 전송 간격 ${interval}ms`)
+  }
+})
+
+test('큐에서 나온 JSON 요청이 점검으로 차단돼도 다음 초상화 요청을 시작한다', {
+  timeout: 3000
+}, async (t) => {
+  const schedule = createDevelopmentNeopleScheduler()
+  let blocked = false
+  const neople = createNeopleClientForTest('synthetic-key', {
+    maintenance: {
+      refresh: () => undefined,
+      isBlocked: () => blocked,
+      observeMaintenance: () => assert.fail()
+    },
+    schedule
+  })
+
+  const images = createNeopleImageClient(schedule)
+  const hosts: string[] = []
+  const mockFetch: typeof fetch = async (input) => {
+    assert(input instanceof Request)
+    hosts.push(new URL(input.url).hostname)
+
+    return new Response('image', { headers: { 'Content-Type': 'image/png' } })
+  }
+
+  t.mock.method(globalThis, 'fetch', mockFetch)
+  const pending = neople.multiItems(['a'])
+  const image = images.characterImage({ serverId: 'cain', characterId: 'synthetic' }, t.signal)
+  blocked = true
+
+  await assert.rejects(pending, { kind: 'unavailable' })
+  await image
+  assert.deepEqual(hosts, ['img-api.neople.co.kr'])
 })
 
 test('개발 API는 공유 허가를 기다린 뒤 실제 전송부터 초상화와 다음 검색을 200ms씩 띄운다', async (t) => {
@@ -115,7 +257,7 @@ test('개발 API는 공유 허가를 기다린 뒤 실제 전송부터 초상화
   const calls: string[] = []
   const options = createApiRuntimeOptions(
     { ...configuration, development: true },
-    budget,
+    { ...budget, maintenance: new NeopleMaintenance() },
     (operation) => calls.push(operation)
   )
   t.after(() => options.closeNeople?.())
@@ -175,7 +317,10 @@ test('개발 큐와 공유 예산의 대기 시간을 합쳐 10초가 되면 전
       return true
     }
   })
-  const options = createApiRuntimeOptions({ ...configuration, development: true }, budget)
+  const options = createApiRuntimeOptions(
+    { ...configuration, development: true },
+    { ...budget, maintenance: new NeopleMaintenance() }
+  )
   t.after(() => options.closeNeople?.())
   const starts: string[] = []
   t.mock.method(globalThis, 'fetch', async (request: Request) => {
@@ -232,7 +377,10 @@ test('개발 큐에서 꺼내 공유 허가를 기다리는 호출도 대기 상
       return { decision: 'granted', token: 'pending' }
     }
   })
-  const options = createApiRuntimeOptions({ ...configuration, development: true }, budget)
+  const options = createApiRuntimeOptions(
+    { ...configuration, development: true },
+    { ...budget, maintenance: new NeopleMaintenance() }
+  )
   const abort = new AbortController()
   const search = options.search.searchCharacters
   const query = { serverId: 'cain', characterName: '합성', limit: 10 }

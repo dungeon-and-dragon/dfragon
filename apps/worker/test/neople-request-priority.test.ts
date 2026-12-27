@@ -4,11 +4,12 @@ import { setImmediate } from 'node:timers/promises'
 import {
   type NeopleCharacterBasic,
   type ScheduleNeopleRequest,
-  createNeopleBudget,
   createNeopleClientForTest,
   startNeopleRequestLog
 } from '@dfragon/neople'
 import { pacePrioritizedNeopleRequests } from '../src/infrastructure/neople/request-priority.js'
+import { createWorkerNeople } from '../src/runtime/worker-neople.js'
+import { sharedKey, testConnection } from './fixtures/worker-budget.js'
 
 const identity = { serverId: 'cain', characterId: 'synthetic-character' }
 const apiKey = 'synthetic-neople-key'
@@ -20,44 +21,6 @@ function deferred<T>() {
   })
 
   return { promise, resolve }
-}
-
-function sharedKey() {
-  let restingUntil = 0
-  let rejected = false
-  let sequence = 0
-
-  function available() {
-    return !rejected && Date.now() >= restingUntil
-  }
-
-  return createNeopleBudget({
-    async acquire() {
-      if (rejected) {
-        return { decision: 'keyRejected' }
-      }
-
-      if (!available()) {
-        return { decision: 'rateLimited' }
-      }
-
-      const token = String(++sequence)
-
-      return { decision: 'granted', token }
-    },
-    async record(_token, event) {
-      return event !== 'confirm' || available()
-    },
-    async report({ reason }) {
-      if (reason === 'keyRejected') {
-        rejected = true
-      } else {
-        restingUntil = Date.now() + 60_000
-      }
-
-      return true
-    }
-  })
 }
 
 const basic: NeopleCharacterBasic = {
@@ -265,6 +228,190 @@ for (const { status, code } of [
     await assert.rejects(priorityNeople.characterBasic(identity), unavailable)
     await assert.rejects(neople.characterBasic(identity), unavailable)
     assert.equal(sent.length, 1)
+    assert.equal(drainFailures(), `${status}/${code ?? 'none'}=1`)
+  })
+}
+
+test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수집과 사전은 종료 후 전송한다', async (t) => {
+  const start = Date.now() - 60_000
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  const firstBody = deferred<void>()
+  const started = deferred<void>()
+  const resume = deferred<void>()
+  const itemsPaused = deferred<void>()
+  const sent: string[] = []
+  const record = t.mock.fn()
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const path = new URL(request.url).pathname
+    sent.push(path)
+
+    if (sent.length === 1) {
+      started.resolve()
+      await firstBody.promise
+    }
+
+    return Response.json(path.includes('/characters/') ? basic : { rows: [] })
+  })
+
+  const { neople, priorityNeople, drainFailures } = await createWorkerNeople(
+    { apiKey, concurrency: 1, requestsPerSecond: 50 },
+    record,
+    testConnection(),
+    {
+      read: async () => {
+        const startsAt = new Date(start + 1)
+        const endsAt = new Date(start + 5000)
+
+        return { windows: [{ startsAt, endsAt }] }
+      },
+      report: () => assert.fail()
+    },
+    () => {
+      itemsPaused.resolve()
+
+      return resume.promise
+    }
+  )
+
+  const first = neople.characterBasic(identity)
+  await started.promise
+  const queued = assert.rejects(priorityNeople.characterTimeline(identity, { next: 'page' }), {
+    kind: 'unavailable',
+    keyUnavailable: true
+  })
+  const items = neople.multiItems(['a'.repeat(32)])
+
+  await setImmediate()
+  t.mock.timers.tick(100)
+  firstBody.resolve()
+  await first
+  await queued
+  t.mock.timers.tick(100)
+  await itemsPaused.promise
+
+  const collection = neople.characterBasic(identity)
+  await setImmediate()
+  assert.equal(sent.length, 1)
+  assert.equal(record.mock.callCount(), 1)
+  assert.equal(drainFailures(), '')
+
+  t.mock.timers.reset()
+  resume.resolve()
+  await Promise.all([collection, items])
+  assert.deepEqual(sent.slice(1).sort(), [
+    '/df/multi/items',
+    '/df/servers/cain/characters/synthetic-character'
+  ])
+  assert.equal(record.mock.callCount(), 3)
+})
+
+test('점검 일정 갱신이 요청 간격보다 길어도 실제 전송 사이의 간격을 지킨다', async (t) => {
+  const start = Date.now()
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: start })
+  t.mock.method(performance, 'now', () => Date.now())
+  const refreshed = deferred<void>()
+  const sent: number[] = []
+  t.mock.method(globalThis, 'fetch', async () => {
+    sent.push(Date.now() - start)
+
+    return Response.json({ timeline: { rows: [] } })
+  })
+
+  const { priorityNeople } = await createWorkerNeople(
+    { apiKey, concurrency: 2, requestsPerSecond: 1 },
+    () => {},
+    testConnection(),
+    {
+      async read() {
+        if (Date.now() > start) {
+          await refreshed.promise
+        }
+
+        return { windows: [] }
+      },
+      report: () => assert.fail()
+    }
+  )
+
+  t.mock.timers.tick(5001)
+  const first = priorityNeople.characterTimeline(identity, { next: 'a' })
+  const second = priorityNeople.characterTimeline(identity, { next: 'b' })
+  t.mock.timers.tick(1200)
+  await setImmediate()
+  assert.deepEqual(sent, [])
+  refreshed.resolve()
+  await first
+  t.mock.timers.tick(999)
+  await setImmediate()
+  assert.deepEqual(sent, [6201])
+  t.mock.timers.tick(1)
+  await second
+  assert.deepEqual(sent, [6201, 7201])
+})
+
+for (const { status, code } of [
+  { status: 400, code: 'API002' },
+  { status: 429 },
+  { status: 401 },
+  { status: 403 }
+]) {
+  test(`전송 직전 점검 일정을 읽는 동안 다른 요청에 ${code ?? status} 응답이 오면 키를 다시 확인한다`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
+    const firstResponse = deferred<Response>()
+    t.mock.method(performance, 'now', () => Date.now())
+    const refreshing = deferred<void>()
+    const refreshed = deferred<void>()
+    const record = t.mock.fn()
+    const sent = t.mock.method(globalThis, 'fetch', async (request: Request) => {
+      if (new URL(request.url).pathname.endsWith('/timeline')) {
+        return Response.json({ timeline: { rows: [] } })
+      }
+
+      return firstResponse.promise
+    })
+
+    const { neople, priorityNeople, drainFailures } = await createWorkerNeople(
+      { apiKey, concurrency: 2, requestsPerSecond: 1 },
+      record,
+      testConnection(),
+      {
+        async read() {
+          if (Date.now() > 0) {
+            refreshing.resolve()
+            await refreshed.promise
+          }
+
+          return { windows: [] }
+        },
+        report: () => assert.fail()
+      }
+    )
+
+    const unavailable = { kind: 'unavailable', keyUnavailable: true }
+    const first = assert.rejects(neople.characterBasic(identity), {
+      ...unavailable,
+      upstream: { status, code }
+    })
+
+    await setImmediate()
+    assert.equal(sent.mock.callCount(), 1)
+
+    // 큐 진입 후 실제 전송 직전에 5초 갱신 주기를 넘긴다.
+    t.mock.timers.tick(4999)
+    const second = assert.rejects(priorityNeople.characterTimeline(identity, { next: 'page' }), {
+      ...unavailable,
+      upstream: undefined
+    })
+
+    t.mock.timers.tick(1)
+    await refreshing.promise
+    firstResponse.resolve(Response.json({ error: { code } }, { status }))
+    await first
+    refreshed.resolve()
+    await second
+
+    assert.equal(sent.mock.callCount(), 1)
+    assert.equal(record.mock.callCount(), 1)
     assert.equal(drainFailures(), `${status}/${code ?? 'none'}=1`)
   })
 }

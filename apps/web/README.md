@@ -18,7 +18,15 @@ pnpm --filter @dfragon/web preview
 
 `dev`와 `build`는 먼저 [`prepare-ocr-assets.mjs`](scripts/prepare-ocr-assets.mjs)로 OCR 모델과 ONNX Runtime WASM을 `public/ocr`에 만듭니다(Git에서 제외). 처음 checkout할 때 [`@dfragon/models` 받기](../../packages/models/README.md#받기)의 `ocr-finetuned` submodule을 받아야 하며, 받지 않으면 두 명령이 실패합니다.
 
-`dev` 서버(`http://localhost:5173/`)는 `/api/*` 요청을 `/api`를 뗀 경로로 운영 API(`https://api.dfragon.com`)에 넘기므로 로컬 API, Neople key 없이 검색해 볼 수 있습니다. `preview`는 빌드한 서버를 띄우며 이 proxy가 없어 검색이 되지 않습니다. `dev` 서버는 첫 붙여넣기에서 `onnxruntime-web/webgpu`를 최적화하며 페이지를 한 번 다시 읽으므로 그때는 다시 붙여 넣습니다.
+로컬 `dev` 서버(`http://localhost:5173/`)는 기본으로 저장소의 API 대역을 씁니다. 로컬 API나 Neople 키 없이 전체 서버에서 `캐릭터`를 검색하고 `캐릭터1`, `캐릭터2`의 상세 화면을 열 수 있습니다. 대역에 없는 요청은 404를 반환합니다.
+
+공개 개발 API로 확인할 때만 다음 명령을 씁니다. 서버 렌더링과 브라우저의 `/api/*` 요청이 함께 `https://dev.dfragon.com/api/*`로 연결됩니다.
+
+```sh
+DFRAGON_LOCAL_API=dev pnpm --filter @dfragon/web dev
+```
+
+`DFRAGON_LOCAL_API`를 생략하거나 `stub`으로 설정하면 대역을 씁니다. 로컬 `dev`에서는 배포용 `DFRAGON_API_ORIGIN`을 쓰지 않습니다. `preview`는 빌드한 서버를 띄우며 개발 서버의 프록시가 없어 검색이 되지 않습니다. `dev` 서버는 첫 붙여넣기에서 `onnxruntime-web/webgpu`를 최적화하며 페이지를 한 번 다시 읽으므로 그때는 다시 붙여 넣습니다.
 
 개발 서버는 아카이브의 정적 JSON 요청(`/closed/*`)을 `https://dfragon.com/closed/*`로 넘깁니다.
 

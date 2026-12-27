@@ -6,6 +6,7 @@ import type {
   LabItemPriceDetail,
   LabItemPriceRow
 } from '@dfragon/database'
+import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { FetchCatalog } from '@dfragon/server-core/application/character-catalog/ports.js'
 import { LabItemService, emptyLabItemRepository } from '../src/application/lab-items/index.js'
@@ -22,7 +23,7 @@ import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 const unusedProvider = async () =>
-  assert.fail('실험실 아이템 경로는 카드 상세 말고 Neople을 부르면 안 된다')
+  assert.fail('실험실 아이템 경로에서 캐릭터나 상점 등급을 조회하면 안 된다')
 const noCatalog: FetchCatalog = async () => new Map()
 
 const CHECKED_AT = '2026-11-26T00:00:00.000Z'
@@ -1160,6 +1161,7 @@ test('개발 배포의 실험실 목록과 장비 선택지는 아이콘 주소�
       })
       const { app } = await createApiHttpApp({
         ...createApiRuntimeOptions(configuration, testNeopleBudget()),
+        createLabPrices: undefined,
         details: { fetchDetails: unusedProvider, catalog: new CatalogService(noCatalog) },
         labItems: {
           ...emptyLabItemRepository,
@@ -1665,4 +1667,108 @@ test('실험실 목록의 칭호, 크리쳐, 오라 itemId는 후보 게임 아�
     '합성 빈 알': 'synthetic-item',
     '합성 오라': 'worn-합성 오라'
   })
+})
+
+async function startPriceApi(t: test.TestContext) {
+  const card = row('WEAPON', 'dealer', '종결', '합성 무기 카드', null, false)
+  const title = row('TITLE', 'all', '종결', '합성 칭호', null, false)
+  const rows = [card, title]
+  const requests: string[] = []
+  const createLabPrices = (reportSaveFailure: () => void) =>
+    new AuctionPriceService(
+      {
+        readTargets: async () =>
+          rows.map(({ itemName, category, checkedAt }) => ({
+            itemName,
+            categories: [category],
+            checkedAt,
+            exchanged: false
+          })),
+        record: async (entry) => {
+          const target = rows.find(({ itemName }) => itemName === entry.itemName)
+          assert.ok(target)
+          Object.assign(target, entry)
+        }
+      },
+      async (itemName) => {
+        requests.push(itemName)
+        const unitPrice = itemName === card.itemName ? 100 : 200
+
+        return { itemId: 'a'.repeat(32), itemRarity: '레어', unitPrice }
+      },
+      unusedProvider,
+      unusedProvider,
+      reportSaveFailure,
+      () => new Date(CHECKED_AT)
+    )
+  const { app } = await createApiHttpApp({
+    search: { searchCharacters: unusedProvider },
+    details: { fetchDetails: unusedProvider, catalog: new CatalogService(noCatalog) },
+    todayGrade: { fetchShopGrade: unusedProvider },
+    labItems: {
+      ...emptyLabItemRepository,
+      readLabItemPrices: async () => structuredClone(rows),
+      readAuctionOrbs: async () => [
+        {
+          id: 1,
+          name: '합성 보주',
+          itemId: null,
+          icon: null,
+          slot: 'WEAPON',
+          role: 'dealer',
+          cardName: card.itemName,
+          sources: [
+            { content: 'michaela', kind: 'special', stage: 'max', startsOn: null, endsOn: null }
+          ]
+        }
+      ]
+    },
+    createLabPrices,
+    findGameItem: async () => null,
+    writeAccessLog: () => undefined
+  })
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const origin = await app.getUrl()
+
+  return { origin, requests, card, title }
+}
+
+test('실험실 목록을 처음 열면 미조회 가격을 갱신하고 확인 시각과 함께 응답한다', async (t) => {
+  const { origin, requests, card, title } = await startPriceApi(t)
+  const response = await fetch(new URL('/lab/items', origin))
+  assert.equal(response.status, 200)
+  const { groups } = (await response.json()) as LabItemsResponse
+  assert.deepEqual(requests, [card.itemName, title.itemName])
+  assert.deepEqual(
+    groups.flatMap(({ items }) =>
+      items.map(({ itemName, unitPrice, checkedAt }) => [itemName, unitPrice, checkedAt])
+    ),
+    [
+      [card.itemName, 100, CHECKED_AT],
+      [title.itemName, 200, CHECKED_AT]
+    ]
+  )
+})
+
+test('경매 보주는 연결된 카드만 갱신하고, 실험실 목록과 시뮬레이터는 확인한 가격을 공유한다', async (t) => {
+  const { origin, requests, card, title } = await startPriceApi(t)
+  const orbs = await fetch(new URL('/lab/auction-orbs', origin))
+  assert.equal(orbs.status, 200)
+  assert.deepEqual(requests, [card.itemName])
+  const { orbs: active } = (await orbs.json()) as { orbs: { unitPrice: number }[] }
+  assert.equal(active[0]?.unitPrice, 100)
+  const options = await fetch(new URL('/lab/enchant-options', origin))
+  assert.equal(options.status, 200)
+  assert.deepEqual(requests, [card.itemName, title.itemName])
+  const response = await fetch(new URL('/lab/items', origin))
+  const { groups } = (await response.json()) as LabItemsResponse
+  assert.deepEqual(
+    groups.flatMap(({ items }) => items.map(({ unitPrice, checkedAt }) => [unitPrice, checkedAt])),
+    [
+      [100, CHECKED_AT],
+      [200, CHECKED_AT]
+    ]
+  )
+  assert.deepEqual(requests, [card.itemName, title.itemName])
 })

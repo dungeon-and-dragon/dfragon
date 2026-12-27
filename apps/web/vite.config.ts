@@ -9,6 +9,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite'
+import { localApi } from './local-api.ts'
 import { workspaceAliases } from './workspace-aliases.ts'
 
 const siteNotices = {
@@ -21,18 +22,6 @@ const siteNotices = {
     })
   }
 } satisfies Plugin
-
-// 개발 서버는 같은 origin의 /api 경로를 운영 API로 넘겨, 배포된 사이트와 같은 주소로 API를 부른다.
-// Nitro가 Vite의 server.proxy보다 먼저 요청을 받으므로 Nitro의 route rule로 넘기며, 개발 서버에만 넣는다.
-const DEV_API_ORIGIN = 'https://api.dfragon.com'
-const DEV_API_PROXY_RULE = {
-  '/api/**': { proxy: `${DEV_API_ORIGIN}/**` },
-  '/closed/**': { proxy: 'https://dfragon.com/closed/**' }
-}
-
-// 개발 서버의 서버 렌더링은 Node에서 API를 부르므로 proxy와 같은 API를 주소로 준다.
-// 배포한 서버는 이 설정을 읽지 않아 DFRAGON_API_ORIGIN을 직접 받아야 한다.
-process.env.DFRAGON_API_ORIGIN ??= DEV_API_ORIGIN
 
 // 개발 서버는 DFRAGON_SKILLTAB_DIR에 데이터 묶음 폴더를 주면 그 폴더를 배포된 사이트와 같은 /skilltab/ 주소로 내준다.
 const SKILLTAB_PATH = '/skilltab/'
@@ -157,16 +146,25 @@ const PAGE_CACHE_RULES = {
 // 넘게 보내면 32MB에서는 OOM으로 죽었고 16MB에서는 초당 200개에도 최고 238MB로 버텼다.
 const PAGE_CACHE_MAX_BYTES = 16 * 1024 * 1024
 
-export default defineConfig(({ command }) => {
-  const routeRules =
-    command === 'serve'
-      ? { ...RESPONSE_HEADER_RULES, ...DEV_API_PROXY_RULE }
-      : { ...RESPONSE_HEADER_RULES, ...PAGE_CACHE_RULES }
+export default defineConfig(async ({ command, isPreview }) => {
+  const api =
+    command === 'serve' && !isPreview ? await localApi(process.env.DFRAGON_LOCAL_API) : undefined
+  if (api) {
+    process.env.DFRAGON_API_ORIGIN = api.baseUrl
+  }
+  const routeRules = api
+    ? {
+        ...RESPONSE_HEADER_RULES,
+        '/api/**': { proxy: api.proxy },
+        '/closed/**': { proxy: 'https://dfragon.com/closed/**' }
+      }
+    : { ...RESPONSE_HEADER_RULES, ...PAGE_CACHE_RULES }
 
   const professionsDirectory = process.env.DFRAGON_PROFESSIONS_DIR
 
   return {
     plugins: [
+      { name: 'local-api', closeBundle: api?.close },
       localJsonFile(
         'local-professions',
         '/professions/professions.v1.json',
@@ -201,7 +199,7 @@ export default defineConfig(({ command }) => {
       localSkillTab(process.env.DFRAGON_SKILLTAB_DIR)
     ],
     build: { cssTarget: CSS_TARGET },
-    worker: { format: 'es' },
+    worker: { format: 'es' as const },
     resolve: {
       alias: workspaceAliases,
       dedupe: ['react', 'react-dom']

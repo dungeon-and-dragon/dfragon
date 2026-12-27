@@ -1,8 +1,5 @@
 import type { TimelineCharacter, TimelineSyncRequest } from '@dfragon/database'
-import {
-  isEnhancementBackfilled,
-  isSyncedRecently
-} from '@dfragon/server-core/application/character-timeline/index.js'
+import { isSyncedRecently } from '@dfragon/server-core/application/character-timeline/index.js'
 import type { SeasonBackfillJob } from '@dfragon/server-core/domain/character-timeline/index.js'
 import type { TimelineSyncRequestRepository } from './repository.js'
 
@@ -25,11 +22,7 @@ export class TimelineSyncRequestService {
     private readonly ports: TimelineSyncRequestPorts
   ) {}
 
-  // worker가 받아도 Neople을 부르지 않고 끝날 요청은 넣지 않는다. 판정은 worker의 동기화, 백필과 같다.
-  async request(
-    characters: readonly TimelineCharacter[],
-    { enhancementBackfill }: { enhancementBackfill: boolean }
-  ): Promise<void> {
+  async request(characters: readonly TimelineCharacter[]): Promise<void> {
     if (characters.length === 0) {
       return
     }
@@ -45,13 +38,6 @@ export class TimelineSyncRequestService {
 
       if (!isSyncedRecently(state, now)) {
         requests.push(syncRequest(character))
-      }
-
-      if (
-        enhancementBackfill &&
-        !isEnhancementBackfilled(state?.enhancementBackfilledUntil ?? null)
-      ) {
-        requests.push({ ...syncRequest(character), kind: 'enhancement-backfill' })
       }
     }
 

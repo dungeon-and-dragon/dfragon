@@ -1,3 +1,4 @@
+import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { startNeopleRequestLog } from '@dfragon/neople'
@@ -82,7 +83,11 @@ test('개발 API에서 초상화가 큐를 차지하면 대기 취소와 큐 초
   const lines: unknown[] = []
   const log = startNeopleRequestLog('api-dev', (line) => lines.push(JSON.parse(line)))
   t.after(log.stop)
-  const options = createApiRuntimeOptions(configuration, testNeopleBudget(), log)
+  const options = createApiRuntimeOptions(
+    configuration,
+    { ...testNeopleBudget(), maintenance: new NeopleMaintenance() },
+    log
+  )
   t.after(() => options.closeDatabase?.())
   assert(options.fetchCharacterImage)
   const sent: string[] = []

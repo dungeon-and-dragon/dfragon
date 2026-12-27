@@ -22,6 +22,7 @@ const configuration = readCollectorConfiguration({
   DB_USERNAME: 'synthetic',
   DB_PASSWORD: 'synthetic'
 })
+const noMaintenance = { read: async () => ({ windows: [] }), report: async () => {} }
 const identity = { serverId: 'cain', characterId: 'synthetic' }
 
 function timelineRange() {
@@ -113,7 +114,7 @@ test('공유 허가가 늦어져도 실제 전송은 20ms 이상 띄우고 대�
 
     return original()
   }
-  const requests = createWorkerNeople(configuration, log, connection)
+  const requests = await createWorkerNeople(configuration, log, connection, noMaintenance)
   t.after(requests.close)
   const starts: [number, string][] = []
   t.mock.method(globalThis, 'fetch', async (request: Request) => {
@@ -124,7 +125,7 @@ test('공유 허가가 늦어져도 실제 전송은 20ms 이상 띄우고 대�
   })
 
   const first = requests.neople.multiItems(['first'])
-  const second = requests.neople.searchItems({ itemName: 'item', limit: 1, wordType: 'match' })
+  const second = requests.neople.multiItems(['second'])
   const priority = requests.priorityNeople.characterTimeline(identity, { next: 'page' })
   await tick(t, 500)
   assert.equal(count(), 0)
@@ -140,7 +141,7 @@ test('공유 허가가 늦어져도 실제 전송은 20ms 이상 띄우고 대�
   assert.deepEqual(starts, [
     [500, '/df/multi/items'],
     [520, '/df/servers/cain/characters/synthetic/timeline'],
-    [540, '/df/items']
+    [540, '/df/multi/items']
   ])
 })
 
@@ -160,7 +161,7 @@ test('API의 키 거절은 worker의 전송 확정 전에 반영되고 운영자
   let maintenance = false
   const startsAt = new Date(0)
   const endsAt = new Date(180_000)
-  const requests = createWorkerNeople(configuration, log, connection, {
+  const requests = await createWorkerNeople(configuration, log, connection, {
     read: async () => ({
       windows: maintenance ? [{ startsAt, endsAt }] : []
     }),
@@ -200,7 +201,7 @@ test('API의 키 거절은 worker의 전송 확정 전에 반영되고 운영자
 
 test('worker의 429 헤더 뒤 본문이 끊겨도 타임라인을 보존하고 API도 60초간 중단한다', async (t) => {
   const { store, log, connection } = shared(t)
-  const requests = createWorkerNeople(configuration, log, connection)
+  const requests = await createWorkerNeople(configuration, log, connection, noMaintenance)
   t.after(requests.close)
   t.mock.method(globalThis, 'fetch', async () => {
     const body = new ReadableStream({
@@ -228,7 +229,7 @@ test('worker의 429 헤더 뒤 본문이 끊겨도 타임라인을 보존하고 
 
 test('종료하면 대기 요청은 보내지 않고 진행 중인 본문과 lease 반환 뒤 조정 DB를 닫는다', async (t) => {
   const { log, connection, events, count } = shared(t)
-  const requests = createWorkerNeople(configuration, log, connection)
+  const requests = await createWorkerNeople(configuration, log, connection, noMaintenance)
   const reading = gate()
   const release = gate()
   t.mock.method(globalThis, 'fetch', async () => {
@@ -261,7 +262,7 @@ test('종료하면 대기 요청은 보내지 않고 진행 중인 본문과 lea
 
 test('점검 때 정오 작업은 전송 큐 밖에서 기다리고 타임라인은 즉시 중단해 행을 되돌릴 수 있다', async (t) => {
   const { log, connection, count } = shared(t)
-  const requests = createWorkerNeople(configuration, log, connection)
+  const requests = await createWorkerNeople(configuration, log, connection, noMaintenance)
   t.after(requests.close)
   let sent = 0
   t.mock.method(globalThis, 'fetch', async () => {
@@ -291,7 +292,7 @@ test('조정 DB가 응답하지 않으면 타임라인을 중단하고 실패 �
   store.acquire = async () => {
     throw new Error('synthetic database outage')
   }
-  const requests = createWorkerNeople(configuration, log, connection)
+  const requests = await createWorkerNeople(configuration, log, connection, noMaintenance)
   t.after(requests.close)
   const sent = t.mock.method(globalThis, 'fetch', async () => Response.json({ rows: [] }))
   const timeline = createNeopleCharacterTimeline(requests.priorityNeople)

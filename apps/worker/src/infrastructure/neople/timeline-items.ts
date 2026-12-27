@@ -13,10 +13,7 @@ export function createTimelineItemDetails(
       try {
         return await neople.multiItems(ids, signal)
       } catch (error) {
-        if (
-          error instanceof NeopleRequestFailure &&
-          (error.keyUnavailable || error.blockedBy === 'maintenance')
-        ) {
+        if (error instanceof NeopleRequestFailure && error.keyUnavailable) {
           onUnavailable()
         }
 

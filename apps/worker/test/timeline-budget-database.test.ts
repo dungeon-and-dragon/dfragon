@@ -11,7 +11,6 @@ import {
 import type { FetchCharacterTimeline } from '@dfragon/server-core/application/character-timeline/ports.js'
 import { TimelineFailure } from '@dfragon/server-core/domain/character-timeline/index.js'
 import {
-  DatabaseEnhancementBackfillRepository,
   DatabaseSeasonBackfillRepository,
   DatabaseTimelineSyncRepository
 } from '@dfragon/server-core/infrastructure/database/index.js'
@@ -29,16 +28,14 @@ function processOnce(
   const requests = new DatabaseTimelineSyncRequestRepository(db)
   const sync = new DatabaseTimelineSyncRepository(db)
   const seasonBackfill = new DatabaseSeasonBackfillRepository(db)
-  const enhancementBackfill = new DatabaseEnhancementBackfillRepository(db)
 
   return new Promise<string>((resolve, reject) => {
     const service = new TimelineSyncRequestService(
       {
         sync,
         seasonBackfill,
-        enhancementBackfill,
         requests: {
-          releaseStarted: () => requests.releaseStarted(),
+          recover: () => requests.recover(),
           readSeasons: () => requests.readSeasons(),
           claim: async (kind, limit) => {
             if (kind !== target.kind) {
@@ -62,7 +59,6 @@ function processOnce(
       },
       {
         fetchTimeline,
-        fetchEnhancementTimeline: fetchTimeline,
         createItemDictionary: () => ({ lookup: async () => new Map() }),
         waitUntilAvailable: async () => {},
         report: (code) => reject(new Error(code)),

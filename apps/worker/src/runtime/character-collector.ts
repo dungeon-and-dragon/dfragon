@@ -3,12 +3,7 @@ import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
 import type { createWorkerNeople } from './worker-neople.js'
 import { createNeopleCharacterBasic } from '#infrastructure/neople/index.js'
-import {
-  createNeopleItemDetails,
-  createNeopleItemSearch,
-  createNeopleLowestLevelListing,
-  createNeopleLowestListing
-} from '@dfragon/server-core/infrastructure/neople/index.js'
+import { createNeopleItemDetails } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
 import {
@@ -37,7 +32,7 @@ export function writeReport(code: string, details?: Readonly<Record<string, unkn
 
 export async function startCharacterCollector(
   configuration: ReturnType<typeof readCollectorConfiguration>,
-  requests: ReturnType<typeof createWorkerNeople>
+  requests: Awaited<ReturnType<typeof createWorkerNeople>>
 ): Promise<never> {
   const client = createDatabaseClient(configuration.database)
   const events = startWorkerEventRecorder({
@@ -52,7 +47,7 @@ export async function startCharacterCollector(
     events.record(code, details)
   }
 
-  const { neople, priorityNeople, drainFailures, waitUntilAvailable } = requests
+  const { neople, priorityNeople, drainFailures, maintenance } = requests
 
   setInterval(() => {
     const failures = drainFailures()
@@ -64,10 +59,8 @@ export async function startCharacterCollector(
   const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
   const jobs = createWorkerJobs(client, {
-    fetchItemDetails: createNeopleItemDetails(neople),
-    fetchLowestListing: createNeopleLowestListing(neople),
-    fetchLowestLevelListing: createNeopleLowestLevelListing(neople),
-    findItem: createNeopleItemSearch(neople)
+    waitUntilAvailable: maintenance.waitUntilAvailable,
+    fetchItemDetails: createNeopleItemDetails(neople)
   })
   const scheduler = new JobSchedulerService(new DatabaseJobRepository(client), {
     jobs,
@@ -89,7 +82,7 @@ export async function startCharacterCollector(
     configuration.database,
     client,
     priorityNeople,
-    waitUntilAvailable,
+    maintenance.waitUntilAvailable,
     report
   )
 

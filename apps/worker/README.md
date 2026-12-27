@@ -30,6 +30,7 @@ Worker의 Neople 요청 속도 제한과 동기화 요청 우선순위는 `src/i
 
 | 입력 | 필수 | 내용 |
 | --- | --- | --- |
+| `SERIASHOP_DISCORD_WEBHOOK_URL_FILE` | 선택 | 점검과 신규 링크 알림용 Discord 웹훅 URL 파일의 절대 경로 |
 | `CHARACTER_IMPORT_FILES` | 필수 | 캐릭터 목록 파일의 절대 경로. 여러 개면 쉼표로 잇습니다 |
 | `NEOPLE_API_KEY` 또는 `NEOPLE_API_KEY_FILE` | 필수 | 운영 Neople key 직접 입력 또는 key 파일의 절대 경로 |
 | `NEOPLE_BUDGET_DB_HOST`, `NEOPLE_BUDGET_DB_PORT` | 필수 | 제품 DB와 분리한 Neople 조정 DB 주소와 포트 |

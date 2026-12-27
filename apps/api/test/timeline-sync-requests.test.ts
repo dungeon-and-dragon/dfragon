@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { setImmediate as nextTurn } from 'node:timers/promises'
 import type { TimelineSyncStateRow } from '@dfragon/database'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
@@ -45,7 +44,7 @@ const state = (
   ...fields
 })
 
-test('1시간 안에 동기화에 성공한 캐릭터는 정기 동기화를, 끝까지 받은 캐릭터는 강화 백필을 넣지 않고, 모험단 화면 요청은 강화 백필을 넣지 않는다', async () => {
+test('최근 1시간 안에 성공한 캐릭터는 건너뛰고 중천 이전 기록을 일부만 받았거나 처음 보는 캐릭터도 정기 동기화만 요청한다', async () => {
   const recentSuccess = new Date(now.getTime() - 59 * MINUTE_MS)
   const staleSuccess = new Date(now.getTime() - 61 * MINUTE_MS)
   const requests = memoryTimelineRequests([
@@ -61,44 +60,32 @@ test('1시간 안에 동기화에 성공한 캐릭터는 정기 동기화를, �
     characterId
   }))
 
-  await service.request(characters, { enhancementBackfill: true })
-  await service.request([{ serverId: 'siroco', characterId: 'adventure' }], {
-    enhancementBackfill: false
-  })
+  await service.request(characters)
 
-  assert.deepEqual(
-    requests.inserted.map(({ kind, characterId }) => `${kind}:${characterId}`),
-    [
-      'enhancement-backfill:recent',
-      'sync:stale',
-      'enhancement-backfill:stale',
-      'sync:backfilled',
-      'sync:partial',
-      'enhancement-backfill:partial',
-      'sync:unseen',
-      'enhancement-backfill:unseen',
-      'sync:adventure'
-    ]
-  )
+  assert.deepEqual(requests.inserted, [
+    syncOf('stale'),
+    syncOf('backfilled'),
+    syncOf('partial'),
+    syncOf('unseen')
+  ])
 })
 
 test('옛 시즌 받기 요청을 넣으면 그 시즌만 받는 중이고, 행이 없어지면 받는 중이 아니다', async () => {
   const requests = memoryTimelineRequests()
   const service = new TimelineSyncRequestService(requests.repository, clock)
-  const range = {
-    start: new Date('2023-09-14T06:00:00+09:00'),
-    end: new Date('2025-01-09T05:59:00+09:00')
-  }
+  const start = new Date('2025-01-09T06:00:00+09:00')
+  const end = new Date('2026-03-26T05:59:00+09:00')
+  const range = { start, end }
 
-  await service.requestSeasonBackfill([{ character, seasonId: 9, range }])
+  await service.requestSeasonBackfill([{ character, seasonId: 10, range }])
 
-  assert.deepEqual([...(await service.readSeasonBackfillRunning([character]))], [9])
+  assert.deepEqual([...(await service.readSeasonBackfillRunning([character]))], [10])
   assert.deepEqual(
     [...(await service.readSeasonBackfillRunning([{ serverId: 'siroco', characterId: 'other' }]))],
     []
   )
 
-  requests.remove({ ...syncOf(character.characterId), kind: 'season-backfill', seasonId: 9 })
+  requests.remove({ ...syncOf(character.characterId), kind: 'season-backfill', seasonId: 10 })
 
   assert.deepEqual([...(await service.readSeasonBackfillRunning([character]))], [])
 })
@@ -149,15 +136,23 @@ test('상세 조회는 캐시 적중에도 캐릭터를 받았다고 알리고, 
   assert.deepEqual(fetched, [character, character])
 })
 
-test('상세 조회는 요청 넣기를 기다리지 않고 응답하고, 그 캐릭터의 정기 동기화와 강화 백필을 넣는다', {
+test('상세 조회는 요청 등록을 기다리지 않고 응답하며 메모리 캐시를 다시 쓸 때도 정기 동기화만 요청한다', {
   timeout: 10_000
 }, async (t) => {
   const inserting = gate()
+  const insertedTwice = gate()
+  let batches = 0
+  let fetches = 0
   const requests = memoryTimelineRequests()
+
   const { app } = await createApiHttpApp({
     search: { searchCharacters: async () => assert.fail('검색을 부르면 안 된다') },
     details: {
-      fetchDetails: async () => payloads,
+      fetchDetails: async () => {
+        fetches++
+
+        return payloads
+      },
       catalog: new CatalogService(async () => new Map())
     },
     timelineRequests: {
@@ -165,6 +160,11 @@ test('상세 조회는 요청 넣기를 기다리지 않고 응답하고, 그 �
       request: async (inserted) => {
         await inserting.promise
         await requests.repository.request(inserted)
+        batches++
+
+        if (batches === 2) {
+          insertedTwice.release()
+        }
       }
     },
     todayGrade: { fetchShopGrade: async () => assert.fail('오늘의 등급을 부르면 안 된다') },
@@ -177,19 +177,20 @@ test('상세 조회는 요청 넣기를 기다리지 않고 응답하고, 그 �
   await app.listen(0, '127.0.0.1')
   const origin = await app.getUrl()
 
-  const detail = await fetch(new URL(`/characters/siroco/${character.characterId}`, origin))
+  const url = new URL(`/characters/siroco/${character.characterId}`, origin)
+  const detail = await fetch(url)
+  const cached = await fetch(url)
 
   assert.equal(detail.status, 200)
+  assert.equal(cached.status, 200)
+  assert.equal(fetches, 1)
   assert.deepEqual(requests.inserted, [])
 
   inserting.release()
+  await insertedTwice.promise
 
-  while (requests.inserted.length < 2) {
-    await nextTurn()
-  }
-
-  assert.deepEqual(requests.keys(), [
-    'sync/siroco/timeline-fixture/0',
-    'enhancement-backfill/siroco/timeline-fixture/0'
+  assert.deepEqual(requests.inserted, [
+    syncOf(character.characterId),
+    syncOf(character.characterId)
   ])
 })

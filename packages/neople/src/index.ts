@@ -3,7 +3,9 @@ export { type NeopleBudget, type NeopleBudgetStore, createNeopleBudget } from '.
 export { type RecordNeopleCall, startNeopleCallCounter } from './call-counter.js'
 export { type NeopleFeature, type NeopleRequestLog, startNeopleRequestLog } from './request-log.js'
 export {
+  type AuctionByItemIdQuery,
   type AuctionQuery,
+  type AuctionSoldQuery,
   type CharacterSearchQuery,
   type CharacterTimelineQuery,
   type ItemSearchQuery,
@@ -29,6 +31,7 @@ export {
 export {
   NEOPLE_CHARACTER_SECTIONS,
   type NeopleAuctionRow,
+  type NeopleAuctionSoldRow,
   type NeopleCharacter,
   type NeopleCharacterBasic,
   type NeopleCharacterSearchRow,

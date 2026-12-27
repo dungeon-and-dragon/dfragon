@@ -5,9 +5,7 @@ import {
   createDatabaseClient
 } from '@dfragon/database'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
-import { ENHANCEMENT_BACKFILL_CODES } from '@dfragon/server-core/domain/character-timeline/index.js'
 import {
-  DatabaseEnhancementBackfillRepository,
   DatabaseItemDictionaryRepository,
   DatabaseSeasonBackfillRepository,
   DatabaseTimelineSyncRepository
@@ -43,17 +41,14 @@ export function createTimelineSyncRequests(
 
   const requests = new DatabaseTimelineSyncRequestRepository(client)
   const sync = new DatabaseTimelineSyncRepository(timelineClient)
-  const enhancementBackfill = new DatabaseEnhancementBackfillRepository(timelineClient)
   const seasonBackfill = new DatabaseSeasonBackfillRepository(timelineClient)
   const fetchTimeline = createNeopleCharacterTimeline(neople)
-  const fetchEnhancementTimeline = createNeopleCharacterTimeline(neople, ENHANCEMENT_BACKFILL_CODES)
 
   return new TimelineSyncRequestService(
-    { requests, sync, enhancementBackfill, seasonBackfill },
+    { requests, sync, seasonBackfill },
     {
       waitUntilAvailable,
       fetchTimeline,
-      fetchEnhancementTimeline,
       createItemDictionary,
       report,
       pause: setTimeout

@@ -4,11 +4,7 @@ import type {
   TimelineRange,
   TimelineSyncState
 } from '@dfragon/database'
-import type {
-  StoredTimeline,
-  TimelineInputs,
-  TimelineSyncFailure
-} from '#domain/character-timeline/index.js'
+import type { StoredTimeline, TimelineSyncFailure } from '#domain/character-timeline/index.js'
 
 export interface TimelineSyncRepository {
   readSyncState(character: TimelineCharacter): Promise<TimelineSyncState | undefined>
@@ -20,15 +16,6 @@ export interface TimelineSyncRepository {
   recordActive(character: TimelineCharacter, lastActiveAt: Date): Promise<void>
   recordSuccess(character: TimelineCharacter): Promise<void>
   recordFailure(character: TimelineCharacter, failure: TimelineSyncFailure): Promise<void>
-}
-
-export interface EnhancementBackfillRepository {
-  readBackfilledUntil(character: TimelineCharacter): Promise<Date | null>
-  replaceRange(
-    character: TimelineCharacter,
-    range: TimelineRange,
-    inputs: TimelineInputs
-  ): Promise<void>
 }
 
 export interface SeasonBackfillRepository {

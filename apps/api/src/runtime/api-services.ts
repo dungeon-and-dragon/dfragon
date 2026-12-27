@@ -1,5 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
+import type { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
+import type { MaintenanceStore } from '@dfragon/server-core/application/neople-maintenance.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
@@ -59,6 +61,8 @@ import {
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
+import { PackagePricesService } from '#application/package-prices/index.js'
+import type { PackagePriceDependencies } from '#application/package-prices/ports.js'
 import { ProfessionsService } from '#application/professions/index.js'
 import type { ProfessionPriceDependencies } from '#application/professions/ports.js'
 import type { ReadRecipeVisibility } from '#application/professions/repository.js'
@@ -116,6 +120,7 @@ export interface ApiServicesOptions {
   readonly stopNeople?: () => void
   readonly closeNeople?: () => Promise<void>
   readonly closeDatabase?: () => Promise<void>
+  readonly readMaintenance?: MaintenanceStore['read']
   readonly checkReady?: () => Promise<void>
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
@@ -129,6 +134,7 @@ export interface ApiServicesOptions {
   readonly adventureSettings?: AdventureSettingsRepository
   readonly rankingStats?: RankingStatsRepository
   readonly labItems?: LabItemRepository
+  readonly createLabPrices?: (reportSaveFailure: () => void) => AuctionPriceService
   readonly labIconCacheScope?: 'dev'
   readonly findGameItem?: FindGameItem
   readonly clearStats?: ClearStatsRepository
@@ -136,6 +142,7 @@ export interface ApiServicesOptions {
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly readRecipeVisibility?: ReadRecipeVisibility
+  readonly packagePrices?: PackagePriceDependencies
   readonly professionPrices?: ProfessionPriceDependencies
   readonly fetchCharacterImage?: FetchCharacterImage
   readonly skillRates?: {
@@ -178,11 +185,8 @@ function createTimelineSync(repository: TimelineSyncRequestRepository, reportCod
     now: () => new Date()
   })
 
-  const requestInBackground = (
-    characters: readonly TimelineCharacter[],
-    enhancementBackfill: boolean
-  ) => {
-    requests.request(characters, { enhancementBackfill }).catch(() => {
+  const requestInBackground = (characters: readonly TimelineCharacter[]) => {
+    requests.request(characters).catch(() => {
       reportCode('TIMELINE_SYNC_REQUEST_FAILED')
     })
   }
@@ -261,7 +265,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const subscribers: CharacterFetchedSubscriber[] = []
   if (timelineSync !== undefined) {
     subscribers.push(({ serverId, characterId }) => {
-      timelineSync.requestInBackground([{ serverId, characterId }], true)
+      timelineSync.requestInBackground([{ serverId, characterId }])
     })
   }
 
@@ -322,11 +326,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       }
     }
   })
+  const labPrices = options.createLabPrices?.(() => reportCode('LAB_AUCTION_PRICE_SAVE_FAILED'))
   const labItems = new LabItemService(
     options.labItems ?? emptyLabItemRepository,
     (itemIds, signal) => options.details.catalog.load(itemIds, signal),
     options.findGameItem ?? noGameItem,
-    options.labIconCacheScope
+    options.labIconCacheScope,
+    labPrices
   )
   const equipmentSimulation = new EquipmentSimulationService(
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
@@ -374,6 +380,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
+  const packagePrices = options.packagePrices && new PackagePricesService(options.packagePrices)
   const professions = new ProfessionsService(
     options.readRecipeVisibility,
     options.professionPrices ?? {
@@ -422,6 +429,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       verificationClock,
       buildInfo,
       checkReady: options.checkReady,
+      readMaintenance: options.readMaintenance,
       search,
       details,
       equipmentSimulation,
@@ -437,6 +445,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       todayGrade,
       soulPrices,
       conversionPrices,
+      packagePrices,
       professions,
       labItems
     },
@@ -455,6 +464,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         () => todayGrade.close(),
         () => clearStats.close(),
         closeServer,
+        () => labPrices?.close(),
         () => options.closeNeople?.(),
         // worker를 멈추면 기다리던 계산이 점수 없이 끝나므로, 상세 조회가 진행 중인 요청을 취소한 뒤에 멈춘다.
         () => engine.close(),

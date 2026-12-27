@@ -4,7 +4,9 @@ import type { NeopleRequestLogging } from './request-log.js'
 import {
   NEOPLE_CHARACTER_SECTIONS,
   type NeopleCharacterSection,
+  auctionByItemIdSchema,
   auctionSchema,
+  auctionSoldSchema,
   characterBasicSchema,
   characterSearchSchema,
   characterSectionSchemas,
@@ -38,6 +40,17 @@ export interface CharacterSearchQuery {
 export interface AuctionQuery {
   itemName: string
   wordType: 'match' | 'front'
+  sort: 'unitPrice:asc'
+  limit: number
+}
+
+export interface AuctionSoldQuery {
+  itemId: string
+  limit: number
+}
+
+export interface AuctionByItemIdQuery {
+  itemId: string
   sort: 'unitPrice:asc'
   limit: number
 }
@@ -103,6 +116,14 @@ function makeClient(transport: Transport) {
       }),
     auction: (query: AuctionQuery) =>
       transport.get('auction', '/df/auction', auctionSchema, { searchParams: { ...query } }),
+    auctionByItemId: (query: AuctionByItemIdQuery) =>
+      transport.get('auction', '/df/auction', auctionByItemIdSchema(query.itemId), {
+        searchParams: { ...query }
+      }),
+    auctionSold: (query: AuctionSoldQuery) =>
+      transport.get('auctionSold', '/df/auction-sold', auctionSoldSchema(query.itemId), {
+        searchParams: { ...query }
+      }),
     skill: (jobId: string, skillId: string) =>
       transport.get(
         'skill',

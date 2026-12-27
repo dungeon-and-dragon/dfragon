@@ -1,12 +1,10 @@
 import type { TimelineSyncRequest, TimelineSyncRequestKind } from '@dfragon/database'
 import {
-  EnhancementBackfillService,
   SeasonBackfillService,
   TimelineSyncService
 } from '@dfragon/server-core/application/character-timeline/index.js'
 import type { FetchCharacterTimeline } from '@dfragon/server-core/application/character-timeline/ports.js'
 import type {
-  EnhancementBackfillRepository,
   SeasonBackfillRepository,
   TimelineSyncRepository
 } from '@dfragon/server-core/application/character-timeline/repository.js'
@@ -25,7 +23,6 @@ export type TimelineSyncLane = {
 // API 안에서 4와 2로 돌 때 초당 2~6명을 처리한 값을 바탕으로 정했다(#1990).
 export const TIMELINE_SYNC_LANES: readonly TimelineSyncLane[] = [
   { kind: 'sync', concurrency: 16 },
-  { kind: 'enhancement-backfill', concurrency: 4 },
   { kind: 'season-backfill', concurrency: 2 }
 ]
 
@@ -35,7 +32,6 @@ const UNAVAILABLE_PAUSE_MS = 60_000
 
 const FAILURE_CODES: Readonly<Record<TimelineSyncRequestKind, string>> = {
   sync: 'TIMELINE_SYNC_FAILED',
-  'enhancement-backfill': 'TIMELINE_BACKFILL_FAILED',
   'season-backfill': 'TIMELINE_SEASON_BACKFILL_FAILED'
 }
 
@@ -44,7 +40,6 @@ type RequestOutcome = 'done' | 'unavailable'
 export type TimelineSyncRequestRepositories = {
   requests: TimelineSyncRequestRepository
   sync: TimelineSyncRepository
-  enhancementBackfill: EnhancementBackfillRepository
   seasonBackfill: SeasonBackfillRepository
 }
 
@@ -81,7 +76,7 @@ export class TimelineSyncRequestService {
 
   // 끝난 worker가 집어 둔 요청을 다시 집을 수 있게 되돌린다. 다른 worker가 집은 요청도 되돌리므로 worker 한 대를 전제로 한다(ADR 0045).
   async run(): Promise<never> {
-    await this.repositories.requests.releaseStarted()
+    await this.repositories.requests.recover()
 
     return Promise.race(TIMELINE_SYNC_LANES.map((lane) => this.runLane(lane)))
   }
@@ -154,10 +149,8 @@ export class TimelineSyncRequestService {
   }
 
   private async process(request: TimelineSyncRequest): Promise<RequestOutcome> {
-    const { fetchTimeline, fetchEnhancementTimeline, report } = this.ports
-    const fetchRequestTimeline =
-      request.kind === 'enhancement-backfill' ? fetchEnhancementTimeline : fetchTimeline
-    const watched = watchUnavailable(fetchRequestTimeline, this.ports.createItemDictionary)
+    const { fetchTimeline, createItemDictionary, report } = this.ports
+    const watched = watchUnavailable(fetchTimeline, createItemDictionary)
 
     try {
       await this.runRequest(request, watched.fetch, watched.dictionary)
@@ -186,14 +179,6 @@ export class TimelineSyncRequestService {
         const sync = new TimelineSyncService(this.repositories.sync, fetchTimeline, itemDictionary)
 
         return sync.sync(character, () => this.ports.report('TIMELINE_ITEM_DICTIONARY_FAILED'))
-      }
-      case 'enhancement-backfill': {
-        const backfill = new EnhancementBackfillService(
-          this.repositories.enhancementBackfill,
-          fetchTimeline
-        )
-
-        return backfill.backfill(character)
       }
       case 'season-backfill': {
         const range = findSeasonBackfillRange(
