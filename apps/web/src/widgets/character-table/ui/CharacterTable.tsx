@@ -20,6 +20,11 @@ import {
 import { useTableScroll } from '#shared/ui/useTableScroll'
 import { SortableHeading } from '#shared/ui/SortableHeading'
 import { ColumnDragGrip, ColumnResizeHandle } from '#shared/ui/TableColumnSettings'
+import {
+  type ColumnSettingsTable,
+  preventTouchHeaderDrag,
+  useTableColumnSettingsViewport
+} from '#shared/ui/table-column-resize'
 import type { CharacterPage, ListScore } from '#entities/character'
 import type { StoredCharacter } from '#entities/ranking'
 import { CharacterCell, type CharacterCellCharacter } from './CharacterCell'
@@ -156,7 +161,8 @@ export function CharacterTable<Row extends CharacterTableRow>({
   pinCharacter = false,
   configurableColumns = false,
   columnLayout,
-  onColumnLayoutChange
+  onColumnLayoutChange,
+  renderTable
 }: {
   rows: readonly Row[]
   ranked?: boolean
@@ -175,6 +181,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
   configurableColumns?: boolean
   columnLayout?: CharacterTableColumnLayout
   onColumnLayoutChange?: (layout: CharacterTableColumnLayout) => void
+  renderTable?: (content: React.JSX.Element, resize: ColumnSettingsTable) => React.JSX.Element
 }): React.JSX.Element {
   const rankClass = rankOnNarrow ? '' : WIDE_ONLY
   const defaultPinLeft = defaultPinLeftOf(pinCharacter, ranked)
@@ -197,6 +204,7 @@ export function CharacterTable<Row extends CharacterTableRow>({
     activeLayout.columnVisibility,
     adventureBesideName ? CHARACTER_WITH_ADVENTURE_MAX_WIDTH : DEFAULT_CHARACTER_MAX_WIDTH
   )
+  const { viewportRef, getHeader } = useTableColumnSettingsViewport()
   const clampedCharacterWidth = useRef<{ saved: number; displayed: number } | null>(null)
 
   function updateLayout(patch: Partial<CharacterTableColumnLayout>): void {
@@ -481,11 +489,19 @@ export function CharacterTable<Row extends CharacterTableRow>({
         ))
       : null
 
-  return (
+  const content = (
     <TableScroll
       onMeasure={isConfigurable ? onMeasure : undefined}
       render={
-        <div className="@container/characters max-sm:data-[scroll-left=false]:[&_[data-pinned-edge]]:shadow-none" />
+        <div
+          ref={viewportRef}
+          className={
+            isConfigurable
+              ? 'table-layout-controls @container/characters max-sm:data-[scroll-left=false]:[&_[data-pinned-edge]]:shadow-none'
+              : '@container/characters max-sm:data-[scroll-left=false]:[&_[data-pinned-edge]]:shadow-none'
+          }
+          onDragStartCapture={isConfigurable ? preventTouchHeaderDrag : undefined}
+        />
       }
     >
       <table
@@ -505,6 +521,12 @@ export function CharacterTable<Row extends CharacterTableRow>({
       </table>
     </TableScroll>
   )
+
+  if (renderTable !== undefined) {
+    return renderTable(content, { table, getHeader })
+  }
+
+  return content
 }
 
 function characterPinStyle(

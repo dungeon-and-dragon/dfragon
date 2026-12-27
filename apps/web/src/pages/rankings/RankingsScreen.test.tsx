@@ -1989,6 +1989,34 @@ function dispatchRankingColumnDrag(fromEl: Element, toEl: Element): void {
   toEl.dispatchEvent(drop)
 }
 
+it('터치 조건 검색 표는 열 설정으로 너비를 바꿔도 명성 정렬을 유지한다', async ({
+  onTestFinished
+}) => {
+  const matchMedia = window.matchMedia
+  const pointer = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query) =>
+      Object.assign(matchMedia(query), { matches: query === '(pointer: coarse)' })
+    )
+  onTestFinished(() => pointer.mockRestore())
+  await render(async () => rankingOf(1), LISTED)
+  const table = container.querySelector('table')!
+  expect(table.querySelector('[draggable="true"]')).toBeNull()
+  const character = table.querySelector('thead th')!
+  vi.spyOn(character, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 306, 40))
+  const trigger = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === '열 설정'
+  )!
+  await act(async () => trigger.click())
+  const popup = document.querySelector<HTMLElement>('[role="dialog"]')!
+  const wider = popup.querySelector<HTMLButtonElement>('[aria-label="캐릭터 열 너비 늘리기"]')!
+  await act(async () => wider.click())
+  expect(table.querySelector('col')?.style.width).toBe('314px')
+  expect(table.querySelector('th[aria-sort="descending"]')?.textContent).toBe('명성')
+  const saved = JSON.parse(localStorage.getItem('dfragon:table-preferences')!)
+  expect(saved.rankings.columnSizing).toEqual({ character: 314 })
+})
+
 it('넓은 조건 검색 표에서 캐릭터 구분선을 양쪽으로 드래그하면 실제 너비에 이동량을 더한다', async ({
   onTestFinished
 }) => {
