@@ -48,6 +48,9 @@ pnpm --filter @dfragon/server-core lint
 `createPostgresNeopleBudget`은 `NEOPLE_BUDGET_DB_HOST`, `NEOPLE_BUDGET_DB_PORT`와 `NEOPLE_BUDGET_DB_PASSWORD_FILE` 또는 `NEOPLE_BUDGET_DB_PASSWORD` 중 하나를 받습니다.
 DB 이름은 `dfragon_neople_budget`이고 서비스 `api`, `api-dev`, `worker`의 로그인은 각각 `neople_budget_api`, `neople_budget_dev`, `neople_budget_worker`입니다.
 
+서비스마다 별도의 쓰기 가능한 영구 디렉터리를 마운트하고 절대 경로를 `NEOPLE_BUDGET_SIGNAL_DIR`로 지정합니다.
+재시작하거나 이미지를 교체해도 같은 디렉터리를 사용합니다.
+
 세 계정의 통합 테스트는 격리된 로컬 PostgreSQL에 조정 DB를 초당 10건, 동시 2건으로 설치한 뒤 실행합니다.
 접속 주소는 127.0.0.1이고 각 계정의 테스트용 비밀번호는 `synthetic`입니다.
 포트를 지정하지 않으면 이 테스트는 건너뜁니다.
