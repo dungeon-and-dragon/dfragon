@@ -63,8 +63,23 @@ async function startApi(t: TestContext, packagePrices: PackagePriceDependencies)
   }
 }
 
-test('웹의 공개 시세 목록은 API 스키마에 맞고 같은 글과 버전의 조합을 두 번 허용하지 않는다', () => {
+test('운영 시세 목록은 비어 있고 숲속의 유랑악단 글은 경매장 조회 없이 404를 반환한다', async (t) => {
   const file = new URL('../../../web/public/data/package-market.v1.json', import.meta.url)
+  const source: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual(packageMarketManifest.parse(source), { version: 1, packages: [] })
+  const fetchPrices = t.mock.fn(async () => success)
+  const api = await startApi(t, { fetchManifest: async () => source, fetchPrices })
+  const response = await api.get('/blog/packages/forest-band/prices?revision=2026-12-27.1')
+
+  assert.equal(response.status, 404)
+  assert.deepEqual(await response.json(), {
+    error: { code: 'PACKAGE_NOT_FOUND', message: '해당 버전의 패키지 글을 찾을 수 없습니다.' }
+  })
+  assert.equal(fetchPrices.mock.callCount(), 0)
+})
+
+test('개발용 시세 목록은 API 스키마에 맞고 같은 글과 버전의 조합을 두 번 허용하지 않는다', () => {
+  const file = new URL('../../../web/test/fixtures/package-market.v1.json', import.meta.url)
   const source: unknown = JSON.parse(readFileSync(file, 'utf8'))
   const parsed = packageMarketManifest.parse(source)
   assert.deepEqual(parsed, source)

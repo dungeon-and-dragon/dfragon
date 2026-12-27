@@ -349,7 +349,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(seats()).toHaveLength(4)
 })
 
-it('공지사항에서 공개 글을 보여 주고 소식이 없는 통계 탭은 빈 목록으로 연다', async () => {
+it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다', async () => {
   window.history.replaceState(null, '', '/notices')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -358,16 +358,9 @@ it('공지사항에서 공개 글을 보여 주고 소식이 없는 통계 탭�
 
   expect(currentMenu()).toBe('공지사항')
   expect(main.querySelector('h1')?.textContent).toBe('공지사항')
-  expect(main.querySelector('[role="tabpanel"] h2 a')?.getAttribute('href')).toBe(
-    '/blog/forest-band'
-  )
-  expect(tabs.map((tab) => tab.textContent)).toEqual([
-    '전체1',
-    '도구',
-    '블로그1',
-    '통계',
-    '업데이트'
-  ])
+  expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
+  expect(siteMenu().querySelector('a[href="/blog/forest-band"]')).toBeNull()
   expect(mainSearchBox()).toBeNull()
   expect(siteMenu().querySelector('a[href="/"]')?.textContent).toBe('검색')
   expect(siteMenu().querySelector('a[href="/soul-prices"]')?.textContent).toBe('소울 결정 가격')
@@ -381,31 +374,6 @@ it('공지사항에서 공개 글을 보여 주고 소식이 없는 통계 탭�
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
 })
 
-it.each(['공지사항', '좌측 메뉴'])(
-  '%s에서 숲속의 유랑악단 글을 열고 골드 기준 원화를 바꾼다',
-  async (from) => {
-    window.history.replaceState(null, '', '/notices')
-    server.use(http.get(SITE_API_URL + '/blog/packages/forest-band/prices', failure))
-    await act(async () => root.render(<WebApp host={host} />))
-    const source = from === '공지사항' ? container.querySelector('main')! : siteMenu()
-    const link = source.querySelector<HTMLAnchorElement>('a[href="/blog/forest-band"]')!
-    await act(async () => link.click())
-    await waitForPath('/blog/forest-band')
-    expect(currentMenu()).toBe('숲속의 유랑악단 패키지 주또주 분석')
-    const rate = container.querySelector<HTMLInputElement>(
-      'input[aria-label="100만 골드당 기준 원화 (원)"]'
-    )!
-    expect(rate.type).toBe('number')
-    expect(rate.value).toBe('1000')
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    await act(async () => {
-      setter.call(rate, '900')
-      rate.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    expect(container.querySelector('.package-summary')?.textContent).toContain('39,879원')
-  }
-)
-
 it.each(['/notices?category=unknown', '/notices?category=blog&category=tool'])(
   '지원하지 않는 소식 분류가 있는 주소 %s는 전체 탭으로 연다',
   async (path) => {
@@ -413,9 +381,9 @@ it.each(['/notices?category=unknown', '/notices?category=blog&category=tool'])(
     await act(async () => root.render(<WebApp host={host} />))
 
     const main = container.querySelector('main')!
-    expect(main.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('전체1')
-    expect(main.querySelector('[role="tabpanel"] h2')?.textContent).toBe(
-      '숲속의 유랑악단 패키지 주또주 분석'
+    expect(main.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('전체')
+    expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe(
+      '아직 등록된 소식이 없습니다.'
     )
   }
 )

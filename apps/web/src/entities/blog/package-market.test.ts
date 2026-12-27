@@ -1,15 +1,21 @@
 import { readFileSync } from 'node:fs'
 import { NEOPLE_ITEM_ID_PATTERN } from '@dfragon/lib'
 import { expect, it } from 'vitest'
-import { publishedBlogPosts } from './index'
+import { developmentBlogPosts } from './development-posts'
 
 const SLUG = /^[a-z0-9가-힣]+(?:-[a-z0-9가-힣]+)*$/
 const REVISION = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/
 
-it('공개 시세 목록은 발행한 패키지의 판매품과 귀속 보상 비교 상품만 허용한다', () => {
+it('운영 시세 목록에는 패키지 글을 등록하지 않는다', () => {
   const path = new URL('../../../public/data/package-market.v1.json', import.meta.url)
   const manifest = JSON.parse(readFileSync(path, 'utf8'))
-  const packages = publishedBlogPosts.flatMap(({ slug, analysis }) => {
+  expect(manifest).toEqual({ version: 1, packages: [] })
+})
+
+it('개발용 시세 목록은 패키지의 판매품과 귀속 보상 비교 상품만 허용한다', () => {
+  const path = new URL('../../../test/fixtures/package-market.v1.json', import.meta.url)
+  const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  const packages = developmentBlogPosts.flatMap(({ slug, analysis }) => {
     if (!analysis) {
       return []
     }
@@ -43,7 +49,7 @@ it('공개 시세 목록은 발행한 패키지의 판매품과 귀속 보상 �
 })
 
 it('656의 판매 시세와 종결 보상 대체 가치를 구분한다', () => {
-  const article = publishedBlogPosts.find(({ slug }) => slug === 'forest-band')?.analysis
+  const article = developmentBlogPosts.find(({ slug }) => slug === 'forest-band')?.analysis
   expect(article?.market).toHaveLength(7)
   expect(article?.market).toContainEqual(
     expect.objectContaining({
