@@ -585,6 +585,7 @@ test('여러 요청이 연달아 제한되면 모두 되돌리고 한 번만 쉬
   const requests = memoryRequests(seed)
   const { waiting, pause } = pauses(t, [60_000])
   const active = new Set<string>()
+  const delayed: (() => void)[] = []
   let overlap = false
   let calls = 0
 
@@ -596,10 +597,17 @@ test('여러 요청이 연달아 제한되면 모두 되돌리고 한 번만 쉬
       }
       active.add(characterId)
       calls++
-      await setImmediate()
+      const attempt = calls
+
+      if (characterId === 'second' && attempt <= 4) {
+        await new Promise<void>((resolve) => {
+          delayed.push(resolve)
+        })
+      }
+
       active.delete(characterId)
 
-      if (calls <= 4) {
+      if (attempt <= 4) {
         throw new TimelineFailure('unavailable', { keyUnavailable: true })
       }
 
@@ -608,6 +616,13 @@ test('여러 요청이 연달아 제한되면 모두 되돌리고 한 번만 쉬
   })
 
   for (const expected of [2, 4]) {
+    await waitUntil(() => calls === expected && requests.started().length === 1)
+    await setImmediate()
+    assert.deepEqual(requests.started(), ['sync/cain/second/0'])
+    assert.equal(waiting.length, 0)
+    const failSecond = delayed.shift()
+    assert(failSecond)
+    failSecond()
     await waitUntil(() => waiting.length === 1)
     assert.equal(calls, expected)
     assert.deepEqual(requests.started(), [])
