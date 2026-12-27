@@ -97,7 +97,7 @@ test('점검 일정 migration 뒤 같은 공지의 정상 수정만 반영하고
   for (const value of [unknown, original, extended]) {
     await saveMaintenanceWindow(client, value)
     assert.deepEqual(await windows.findMany(), [
-      { ...value, updatedAt: value.checkedAt, newsConfirmedAt: null }
+      { ...value, updatedAt: value.checkedAt, newsConfirmedAt: null, targetText: null }
     ])
   }
 
@@ -110,12 +110,24 @@ test('점검 일정 migration 뒤 같은 공지의 정상 수정만 반영하고
   await saveMaintenanceWindow(client, { ...unknown, checkedAt: failedCheck })
 
   assert.deepEqual(await windows.findMany(), [
-    { ...extended, checkedAt, updatedAt: extended.checkedAt, newsConfirmedAt: null }
+    {
+      ...extended,
+      checkedAt,
+      updatedAt: extended.checkedAt,
+      newsConfirmedAt: null,
+      targetText: null
+    }
   ])
   await withdrawMaintenanceWindow(client, '123', originalCheck)
   await withdrawMaintenanceWindow(client, '456', failedCheck)
   assert.deepEqual(await windows.findMany(), [
-    { ...extended, checkedAt, updatedAt: extended.checkedAt, newsConfirmedAt: null }
+    {
+      ...extended,
+      checkedAt,
+      updatedAt: extended.checkedAt,
+      newsConfirmedAt: null,
+      targetText: null
+    }
   ])
   await assert.rejects(
     windows.update({ where: { noticeId: '123' }, data: { endsAt: null } }),
