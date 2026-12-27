@@ -4,6 +4,7 @@ export interface VerificationCharacter {
 }
 
 export interface VerificationChallenge extends VerificationCharacter {
+  readonly accountId: bigint
   readonly id: string
   readonly adventureId: bigint
   readonly characterName: string

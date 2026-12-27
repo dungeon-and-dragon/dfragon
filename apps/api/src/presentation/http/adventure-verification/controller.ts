@@ -97,7 +97,7 @@ export class AdventureVerificationController {
 
       await next()
     })
-    routes.onError((error, c) => {
+    routes.onError(async (error, c) => {
       if (error instanceof AdventureVerificationFailure) {
         const [status, code, message] = failures[error.kind]
         recordAccessLogErrorCode(c, code)
@@ -110,7 +110,9 @@ export class AdventureVerificationController {
         }
 
         const challenge =
-          error.challenge !== undefined ? toChallengeResponse(error.challenge) : null
+          error.challenge !== undefined
+            ? toChallengeResponse(await this.service.currentChallenge(error.challenge))
+            : null
 
         if (challenge !== null) {
           return c.json({ error: { code, message }, challenge }, status)

@@ -476,6 +476,14 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
             await transaction.adventureHiddenCharacter.createMany({ data, skipDuplicates: true })
           }
 
+          if (state === 'removed' && removed.count > 0) {
+            const resolvedAt = new Date()
+            await transaction.adventureVerification.updateMany({
+              where: { ...where, resolvedAt: null },
+              data: { resolvedAt }
+            })
+          }
+
           if (removed.count > 0) {
             return 'removalChanged'
           }
