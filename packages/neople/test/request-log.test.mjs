@@ -336,3 +336,23 @@ for (const [status, result] of [
     assert.deepEqual(seconds[0].requests[0].results, { [result]: 1 })
   })
 }
+
+test('전송 중 시계가 하루 뛰어도 중간 초를 채우는 로그는 lease 수명까지만 남긴다', async (t) => {
+  const { lines, log } = capture(t)
+  const client = createNeopleClientForTest('synthetic-key', {
+    ...log.forFeature('characterSearch'),
+    fetch: async () => {
+      t.mock.timers.setTime(86_400_000)
+
+      return Response.json({ rows: [] })
+    }
+  })
+
+  await client.searchCharacters('cain', query)
+  log.stop()
+  const seconds = lines.filter(({ code }) => code === 'NEOPLE_API_REQUESTS')
+  assert.equal(seconds.length, 32)
+  assert.equal(seconds[0].starts, 1)
+  assert.equal(seconds.at(-1).second, 86_400)
+  assert.equal(seconds.at(-1).inFlight, 0)
+})
