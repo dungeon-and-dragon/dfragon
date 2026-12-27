@@ -622,6 +622,80 @@ function manageVisibility(secondResponse?: Promise<Response>) {
   return changes
 }
 
+function visibilitySaveButton() {
+  return [...main().querySelectorAll('button')].find((button) => button.textContent === '저장')
+}
+
+it.each(['/adventures', '/adventures?adventureId=%2231%22&panel=settings'])(
+  '%s에서 저장 버튼은 상태를 바꿔야 활성화되고 취소하면 다시 비활성화된다',
+  async (path) => {
+    manageVisibility()
+    await open(path)
+    await shown(firstCharacter.characterName)
+    expect(visibilitySaveButton()?.disabled).toBe(true)
+    expect(main().textContent).not.toContain('취소')
+    await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
+    expect(visibilitySaveButton()?.disabled).toBe(false)
+    await clickText('main button', '취소')
+    expect(visibilitySaveButton()?.disabled).toBe(true)
+  }
+)
+
+it('첫 상태 저장에서 명단이 바뀌면 떠난 캐릭터를 빼고 남은 초안만 다시 저장한다', async () => {
+  const changes: unknown[] = []
+  const saved = { ...firstCharacter, visible: false, visibility: 'removed' }
+  let characters = roster
+
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/characters`, async ({ request }) => {
+      changes.push(await request.json())
+
+      if (changes.length === 1) {
+        characters = [firstCharacter]
+
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'INVALID_ADVENTURE_SELECTION',
+              message: '모험단과 캐릭터 목록을 다시 확인해 주세요.'
+            }
+          },
+          { status: 400 }
+        )
+      }
+
+      characters = [saved]
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures')
+  await click('main [aria-label="전체 선택"]')
+  await clickText('main button', '제거')
+  await shown('2명 변경됨')
+  await clickText('main button', '저장')
+  await shown('모험단과 캐릭터 목록을 다시 확인해 주세요.')
+  await shown('1명 변경됨')
+  expect(main().textContent).not.toContain(excludedCharacter.characterName)
+  expect(
+    main().querySelector(`button[aria-label="${firstCharacter.characterName} 공개하기"]`)
+      ?.textContent
+  ).toBe('제거')
+  expect(changes).toEqual([
+    { accountId: '1', targets: [firstTarget, secondTarget], visibility: 'removed' }
+  ])
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(changes[1]).toEqual({ accountId: '1', targets: [firstTarget], visibility: 'removed' })
+  expect(visibilitySaveButton()?.disabled).toBe(true)
+})
+
 it('제거된 행도 표시하고 공개, 숨김, 제거를 순환하다가 취소하면 저장 전 상태로 돌아간다', async () => {
   const changes = manageVisibility()
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
@@ -702,11 +776,7 @@ it.each([
     await act(async () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
     await shown(message)
     expect(main().textContent).toContain('1명 변경됨')
-    const save = [...main().querySelectorAll('button')].find(
-      (button) => button.textContent === '저장'
-    )
-
-    expect(save?.disabled).toBe(true)
+    expect(visibilitySaveButton()?.disabled).toBe(true)
     await clickText('main button', '수정')
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
     await act(async () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
@@ -807,9 +877,7 @@ it('상태별 저장 중 중복 요청을 막고 실패하면 저장되지 않�
   await shown('2명 변경됨')
   await clickText('main button', '저장')
   await vi.waitFor(() => expect(changes).toHaveLength(2))
-  const save = [...main().querySelectorAll('button')].find(
-    (button) => button.textContent === '저장'
-  )!
+  const save = visibilitySaveButton()!
 
   expect(save.disabled).toBe(true)
   await act(async () => save.click())
@@ -2297,9 +2365,13 @@ it('내 모험단에서 검색과 복합 필터를 적용하고 정보 없음과
   await setInputValue(searchInput(), '검사')
   expect(names()).toEqual(['검사감마', '검사알파', '검사델타'])
 
+  await click('main [aria-label="검사알파 선택"]')
+  await click('main [aria-label="검사감마 선택"]')
+  await shown('2명 선택')
   await clickText('main button', '필터')
   await chooseSelectOption('클리어 여부', '미완료 있음')
   expect(names()).toEqual(['검사감마'])
+  expect(main().textContent).not.toContain('명 선택')
 
   await chooseSelectOption('클리어 여부', '정보 없음')
   expect(names()).toEqual(['검사델타'])
@@ -2557,7 +2629,12 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
   expect(main().querySelector('table [aria-label="전체 선택"]')).not.toBeNull()
   const searchInput = () =>
     main().querySelector<HTMLInputElement>('input[aria-label="캐릭터 검색"]')!
+
+  await click('main [aria-label="버퍼이 선택"]')
+  await click('main [aria-label="검사일 선택"]')
+  await shown('2명 선택')
   await setInputValue(searchInput(), '검사')
+  expect(main().textContent).not.toContain('명 선택')
   await click('main [aria-label="전체 선택"]')
   await shown('2명 선택')
   await clickText('main button', '제거')
