@@ -61,3 +61,12 @@ podman build --platform linux/amd64 --build-arg SOURCE_COMMIT="$(git rev-parse H
 `DB_HOST`를 지정하고 비밀번호 입력을 둘 다 생략하면 `/run/secrets/db_password`를 읽습니다.
 Neople key 입력을 둘 다 생략하면 `/run/secrets/neople_api_key`를 읽습니다.
 실제 PostgreSQL을 붙인 검사는 [API 컨테이너 검사](../api/README.md#컨테이너-검사)가 API 이미지와 함께 실행합니다.
+
+### 요청 테이블 통합 테스트
+
+제품 migration을 적용한 별도 로컬 테스트 DB `worker_test`와 같은 이름의 전용 계정, 합성 비밀번호 `synthetic`을 사용합니다.
+다른 worker가 사용하지 않고 타임라인 요청 테이블이 비어 있는 DB에서 실행합니다.
+
+```sh
+DFRAGON_TEST_WORKER_DATABASE_PORT=5432 pnpm --filter @dfragon/worker test
+```
