@@ -35,6 +35,12 @@ export function CharacterComparisonTable({
   const enchantColumn = compact ? 'w-[23%]' : 'w-[29%]'
 
   function toggleFame(): void {
+    if (initialFameSort === null && direction === 'ascending') {
+      setDirection(null)
+
+      return
+    }
+
     setDirection(direction === 'descending' ? 'ascending' : 'descending')
   }
 
