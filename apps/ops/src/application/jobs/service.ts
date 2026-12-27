@@ -60,7 +60,8 @@ export class JobService {
   }
 
   async requestRun(name: string, args: unknown): Promise<number> {
-    const result = await this.repository.requestRun(name, args ?? {})
+    const manualArgs = name === 'dnf-notifications' ? { dryRun: true } : (args ?? {})
+    const result = await this.repository.requestRun(name, manualArgs)
 
     if (result.status === 'not-found') {
       throw new OpsFailure('jobNotFound')

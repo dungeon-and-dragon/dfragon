@@ -176,8 +176,10 @@ export function RunJobButton({ job, variant }: RunJobButtonProps): React.JSX.Ele
     requestRun.mutate({ name: job.name, args })
   }
 
+  const preview = job.name === 'dnf-notifications'
+
   function handleRunClick(): void {
-    run({})
+    run(preview ? { dryRun: true } : {})
   }
 
   return (
@@ -187,11 +189,11 @@ export function RunJobButton({ job, variant }: RunJobButtonProps): React.JSX.Ele
           {message}
         </p>
       )}
-      {inputs.length > 0 ? (
+      {!preview && inputs.length > 0 ? (
         <ArgsPopover job={job} inputs={inputs} variant={variant} disabled={disabled} onRun={run} />
       ) : (
         <Button variant={variant} size="sm" disabled={disabled} onClick={handleRunClick}>
-          실행
+          {preview ? '미리보기' : '실행'}
         </Button>
       )}
     </span>
