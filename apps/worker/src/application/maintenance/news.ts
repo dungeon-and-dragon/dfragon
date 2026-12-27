@@ -9,6 +9,17 @@ const NOTICE_INTERVAL_MS = NOTICE_INTERVAL_MINUTES * 60_000
 const LAST_CHECK_MINUTES = 60
 const CHECK_MINUTES = [0, 15, LAST_CHECK_MINUTES]
 
+function hasCurrentNotice(startedAt: Date | null, now: Date) {
+  if (!startedAt) {
+    return false
+  }
+
+  return (
+    Math.floor(startedAt.getTime() / NOTICE_INTERVAL_MS) ===
+    Math.floor(now.getTime() / NOTICE_INTERVAL_MS)
+  )
+}
+
 function blocked(windows: NewsWindow[], now: Date) {
   return windows.some((window) => window.endsAt > now || window.checkedAt < window.endsAt)
 }
@@ -27,8 +38,6 @@ function isDue(window: NewsWindow, lastSeenAt: Date | null, now: Date) {
 }
 
 export class NewsService {
-  #requiredNoticeAt?: number
-
   constructor(
     readonly notices: MaintenanceNotices,
     readonly pages: NewsPages,
@@ -55,12 +64,9 @@ export class NewsService {
   async refresh() {
     const waiting = { checked: 0, added: 0 }
     const now = this.now()
-    // 공지 catchup 행이 생기기 전에 링크 job이 시작할 수 있어 첫 실행 때 놓친 공지 주기까지 확인한다.
-    this.#requiredNoticeAt ??= Math.floor(now.getTime() / NOTICE_INTERVAL_MS) * NOTICE_INTERVAL_MS
     const state = await this.repository.state(now, LAST_CHECK_MINUTES)
     if (
-      !state.noticeStartedAt ||
-      state.noticeStartedAt.getTime() < this.#requiredNoticeAt ||
+      !hasCurrentNotice(state.noticeStartedAt, this.now()) ||
       state.windows.some((window) => window.endsAt > now)
     ) {
       return waiting
@@ -88,7 +94,10 @@ export class NewsService {
 
     const seenAt = this.now()
     const current = await this.repository.state(seenAt, LAST_CHECK_MINUTES)
-    if (!current.noticeStartedAt || blocked(current.windows, seenAt)) {
+    if (
+      !hasCurrentNotice(current.noticeStartedAt, this.now()) ||
+      blocked(current.windows, seenAt)
+    ) {
       return waiting
     }
 
@@ -118,10 +127,11 @@ export class NewsService {
           LAST_CHECK_MINUTES
         )
 
+        const requestAt = this.now()
         if (
-          !noticeStartedAt ||
+          !hasCurrentNotice(noticeStartedAt, requestAt) ||
           blocked(windows, checkAt) ||
-          (nextStart && nextStart <= this.now())
+          (nextStart && nextStart <= requestAt)
         ) {
           return null
         }
