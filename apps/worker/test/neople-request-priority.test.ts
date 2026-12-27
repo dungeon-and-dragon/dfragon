@@ -247,7 +247,7 @@ test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수�
     return Response.json(path.includes('/characters/') ? basic : { rows: [] })
   })
 
-  const { neople, priorityNeople } = await createWorkerNeople(
+  const { neople, priorityNeople, drainFailures } = await createWorkerNeople(
     { apiKey, concurrency: 1, requestsPerSecond: 50 },
     record,
     {
@@ -292,6 +292,7 @@ test('대기 중 점검이 시작되면 동기화는 실패를 돌려주고 수�
   await setImmediate()
   assert.equal(sent.length, 1)
   assert.equal(record.mock.callCount(), 1)
+  assert.equal(drainFailures(), '')
 
   t.mock.timers.reset()
   resume.resolve()
@@ -345,3 +346,68 @@ test('점검 일정 갱신이 요청 간격보다 길어도 실제 전송 사이
   await second
   assert.deepEqual(sent, [6201, 7201])
 })
+
+for (const { status, code } of [
+  { status: 400, code: 'API002' },
+  { status: 429 },
+  { status: 401 },
+  { status: 403 }
+]) {
+  test(`전송 직전 점검 일정을 읽는 동안 다른 요청에 ${code ?? status} 응답이 오면 키를 다시 확인한다`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
+    const firstResponse = deferred<Response>()
+    const refreshing = deferred<void>()
+    const refreshed = deferred<void>()
+    const record = t.mock.fn()
+    const sent = t.mock.method(globalThis, 'fetch', async (request: Request) => {
+      if (new URL(request.url).pathname.endsWith('/timeline')) {
+        return Response.json({ timeline: { rows: [] } })
+      }
+
+      return firstResponse.promise
+    })
+
+    const { neople, priorityNeople, drainFailures } = await createWorkerNeople(
+      { apiKey, concurrency: 2, requestsPerSecond: 1 },
+      record,
+      {
+        async read() {
+          if (Date.now() > 0) {
+            refreshing.resolve()
+            await refreshed.promise
+          }
+
+          return { windows: [] }
+        },
+        report: () => assert.fail()
+      }
+    )
+
+    const unavailable = { kind: 'unavailable', keyUnavailable: true }
+    const first = assert.rejects(neople.characterBasic(identity), {
+      ...unavailable,
+      upstream: { status, code }
+    })
+
+    await setImmediate()
+    assert.equal(sent.mock.callCount(), 1)
+
+    // 큐 진입 후 실제 전송 직전에 5초 갱신 주기를 넘긴다.
+    t.mock.timers.tick(4999)
+    const second = assert.rejects(priorityNeople.characterTimeline(identity, { next: 'page' }), {
+      ...unavailable,
+      upstream: undefined
+    })
+
+    t.mock.timers.tick(1)
+    await refreshing.promise
+    firstResponse.resolve(Response.json({ error: { code } }, { status }))
+    await first
+    refreshed.resolve()
+    await second
+
+    assert.equal(sent.mock.callCount(), 1)
+    assert.equal(record.mock.callCount(), 1)
+    assert.equal(drainFailures(), `${status}/${code ?? 'none'}=1`)
+  })
+}
