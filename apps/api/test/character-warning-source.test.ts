@@ -84,6 +84,82 @@ test('경고가 요청한 섹션만 받고 1분 동안 재사용하며 일반 �
   assert.deepEqual(detail.payloads, payloads)
 })
 
+test('장비 조회 실패 뒤 다시 받은 장비에는 새 관측 시각을 쓴다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-27T00:00:00Z') })
+  let equipmentFetches = 0
+  const service = new CharacterDetailService({
+    catalog: new CatalogService(async () => new Map()),
+    calculateScore: noScore,
+    fetchDetails: async () => assert.fail('전체 상세 adapter를 호출했다'),
+    fetchSection: async (_identity, section) => {
+      assert.equal(section, 'equipment')
+      equipmentFetches++
+      if (equipmentFetches === 1) {
+        throw new CharacterDetailFailure('unavailable')
+      }
+
+      return payloads.equipment
+    }
+  })
+  t.after(() => service.close())
+
+  const first = await service.warningSource(identity, signal)
+  await assert.rejects(first.load('equipment'), { kind: 'unavailable' })
+  t.mock.timers.tick(20_000)
+
+  const retried = await service.warningSource(identity, signal)
+  assert.deepEqual(await retried.load('equipment'), payloads.equipment)
+  assert.equal(retried.fetchedAt.getTime() - first.fetchedAt.getTime(), 20_000)
+  assert.equal(equipmentFetches, 2)
+})
+
+test('취소한 장비 조회가 늦게 끝나도 재시도한 장비와 시각을 재사용한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-27T00:00:00Z') })
+  const fetching = gate()
+  const finishCanceled = gate()
+  let equipmentFetches = 0
+  const service = new CharacterDetailService({
+    catalog: new CatalogService(async () => new Map()),
+    calculateScore: noScore,
+    fetchDetails: async () => assert.fail('전체 상세 adapter를 호출했다'),
+    fetchSection: async (_identity, section) => {
+      assert.equal(section, 'equipment')
+      equipmentFetches++
+      if (equipmentFetches === 1) {
+        fetching.release()
+        await finishCanceled.promise
+
+        return { ...payloads.equipment, equipment: [{ itemId: 'canceled-item' }] }
+      }
+
+      return payloads.equipment
+    }
+  })
+  t.after(async () => {
+    finishCanceled.release()
+    await service.close()
+  })
+
+  const canceled = new AbortController()
+  const first = await service.warningSource(identity, canceled.signal)
+  const rejection = assert.rejects(first.load('equipment'), { kind: 'internal' })
+  await fetching.promise
+  canceled.abort()
+  await rejection
+  t.mock.timers.tick(20_000)
+
+  const retried = await service.warningSource(identity, signal)
+  assert.deepEqual(await retried.load('equipment'), payloads.equipment)
+  assert.equal(retried.fetchedAt.getTime() - first.fetchedAt.getTime(), 20_000)
+  finishCanceled.release()
+  await nextTurn()
+
+  const cached = await service.warningSource(identity, signal)
+  assert.deepEqual(await cached.load('equipment'), payloads.equipment)
+  assert.deepEqual(cached.fetchedAt, retried.fetchedAt)
+  assert.equal(equipmentFetches, 2)
+})
+
 test('경고는 진행 중인 전체 조회와 완료한 live 캐시를 재사용한다', async (t) => {
   const fetching = gate()
   const complete = gate()
@@ -156,7 +232,8 @@ test('경고 점수 입력은 이미 받은 섹션을 재사용하고 나머지 
   assert.equal(full.missingItems, false)
 })
 
-test('경고 점수 입력에 필요한 섹션 하나가 실패하면 같은 묶음이 끝난 뒤 실패를 반환한다', async (t) => {
+test('다른 섹션이 실패하면 같은 묶음이 끝난 뒤 오류를 반환하고 장비 캐시는 유지한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-27T00:00:00Z') })
   const complete = gate()
   const failed = gate()
   const requested: CharacterDetailSection[] = []
@@ -193,6 +270,10 @@ test('경고 점수 입력에 필요한 섹션 하나가 실패하면 같은 묶
   assert.equal(returned, false)
   complete.release()
   await rejection
+  t.mock.timers.tick(20_000)
+  const recent = await service.warningSource(identity, signal)
+  assert.deepEqual(await recent.load('equipment'), payloads.equipment)
+  assert.deepEqual(recent.fetchedAt, source.fetchedAt)
   assert.deepEqual(requested, ['basic', 'status', 'equipment'])
 })
 
