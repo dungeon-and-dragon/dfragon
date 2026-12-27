@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import {
   Button,
   Checkbox,
@@ -17,9 +18,14 @@ const statuses = {
 
 export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
   const changed = draft.count > 0
+  const mobile = useMediaQuery('(width < 768px)', {})
+  const saveSize = mobile ? 'lg' : 'sm'
 
   return (
-    <div className="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:justify-end">
+    <div
+      className="roster-visibility-actions flex shrink-0 items-center gap-2"
+      data-dirty={changed || undefined}
+    >
       {changed && (
         <>
           <span className="num text-sm font-semibold">{draft.count}명 변경됨</span>
@@ -29,7 +35,7 @@ export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
         </>
       )}
       <Button
-        size="sm"
+        size={saveSize}
         variant="primary"
         disabled={!changed || draft.pending || draft.unavailable}
         onClick={draft.save}
