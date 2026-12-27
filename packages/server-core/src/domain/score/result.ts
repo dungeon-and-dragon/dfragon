@@ -9,6 +9,10 @@ export class ScoreEngineOverloadedError extends Error {
 
 export type ScoreMainStat = '힘' | '지능' | '체력' | '정신력'
 
+export type MainStatResult =
+  | Readonly<{ mainStat: ScoreMainStat }>
+  | Readonly<{ needs: 'status' | 'full' }>
+
 export interface ScoreExplanation {
   readonly factors: readonly Readonly<Record<string, unknown>>[]
   readonly steps: readonly Readonly<Record<string, unknown>>[]

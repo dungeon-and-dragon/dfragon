@@ -386,8 +386,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const setupWarningRefresh =
     options.adventureSettings !== undefined && options.recordCharacterSetupWarnings !== undefined
       ? new AdventureSetupWarningRefresh({
-          loadScoreSource: (identity, signal) =>
-            details.refreshScoreSource(identity, signal, unrecordedTimings),
+          loadWarningSource: (identity, signal) => details.warningSource(identity, signal),
+          mainStat: engine.mainStat,
           calculateScore: engine.calculate,
           recordSetupWarnings: options.recordCharacterSetupWarnings,
           reportFailure: reportCode

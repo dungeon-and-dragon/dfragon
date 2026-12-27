@@ -3,6 +3,13 @@ import type { CharacterPayload, CharacterPayloads } from '#domain/character-deta
 
 export type ScoreCalculator = 'equipment' | 'buff'
 
+export type MainStatInput = Readonly<{
+  jobName: string
+  jobGrowName: string
+  role: 'dealer' | 'buffer'
+  status?: unknown
+}>
+
 /** 엔진이 `slotId`가 같은 원본 장비 항목을 이 항목으로 통째로 바꿔 계산한다. */
 export type ScoreSimulationInput = Readonly<{
   /** 칭호(TITLE) 항목도 담을 수 있다. */
