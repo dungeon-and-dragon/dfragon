@@ -10,35 +10,15 @@ import {
   TextFieldLabel,
   useDataTable
 } from '@dfragon/ui'
-import { type ChangeEvent, type ReactNode, useRef, useState } from 'react'
-import {
-  calculate,
-  type Calculator,
-  type ChargeTier,
-  defaults,
-  latest,
-  lowest,
-  type PriceId,
-  priceIds,
-  type Prices,
-  routeForPrice,
-  type Route,
-  routeOptions,
-  sold
-} from './calculator'
+import { type ChangeEvent, type ReactNode, useState } from 'react'
+import { defaultInputs, type ChargeTier, type Prices } from '#pages/blog/calculator'
+import type { Controls } from '#pages/blog/hooks/useAnalysisSections'
+import type { usePackagePrices } from '#pages/blog/hooks/usePackagePrices'
+import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
-import {
-  boxes,
-  bundle,
-  card,
-  coin,
-  creatureReward,
-  PackageItem,
-  purchaseItems,
-  titleReward
-} from './PackageItem'
+import { PackageItem } from './PackageItem'
 import './package-analysis.css'
 
 type AnalysisRow = [ReactNode, ...ReactNode[]]
@@ -111,24 +91,6 @@ const states = {
   failure: <StatusChip tone="danger">전체 실패</StatusChip>,
   ended: <StatusChip tone="neutral">판매 종료</StatusChip>
 }
-
-export type MarketState = keyof typeof states
-
-const marketItems = {
-  bundle: { item: bundle, label: '패키지' },
-  avatar: { item: boxes.avatar, label: '아바타 상자' },
-  title: { item: boxes.title, label: '칭호 상자' },
-  creature: { item: boxes.creature, label: '크리쳐 상자' },
-  aura: { item: boxes.aura, label: '오라 상자' },
-  sera: { item: boxes.sera, label: '세라 상자' },
-  card: { item: card, label: '실반 멜로디 카드' }
-}
-
-const routeItems = { whole: bundle, split: boxes.avatar, exchange: coin, keep: card }
-const rewardItems = [
-  { id: 'finalTitle', item: titleReward, label: '종이달 오르골' },
-  { id: 'finalCreature', item: creatureReward, label: '실반 소네트 페어리' }
-] as const
 
 function Amount({
   editing,
@@ -203,63 +165,6 @@ function Amount({
     </div>
   )
 }
-
-function useCalculator(state: MarketState) {
-  const [input, setInput] = useState(defaults)
-  const { active, routes, charge } = calculate(input, state === 'partial')
-  const beforeEdit = useRef(input)
-
-  function start() {
-    beforeEdit.current = input
-  }
-
-  function cancel() {
-    setInput(beforeEdit.current)
-  }
-
-  function update(patch: Partial<Calculator>) {
-    setInput((previous) => ({ ...previous, ...patch }))
-  }
-
-  function reset() {
-    setInput(defaults)
-  }
-
-  function applyPrices(prices: Prices) {
-    update({ prices })
-  }
-
-  function changeRoute(route: Route) {
-    update({ route })
-  }
-
-  function editPrice(id: PriceId, amount: number) {
-    const prices = { ...input.prices, [id]: amount }
-    const route = routeForPrice(id, input.route)
-    update({ prices, route })
-  }
-
-  function editBenefits(edits: Record<number, number>) {
-    const benefits = { ...input.benefits, [input.route]: edits }
-    update({ benefits })
-  }
-
-  return {
-    input,
-    active,
-    routes,
-    charge,
-    update,
-    reset,
-    applyPrices,
-    changeRoute,
-    editPrice,
-    editBenefits,
-    editing: { start, cancel }
-  }
-}
-
-type Controls = ReturnType<typeof useCalculator>
 
 function Totals({ values }: { values: [string, string][] }) {
   return (
@@ -367,7 +272,7 @@ function ChargeInputs({ editing, input, update, charge }: Controls) {
   )
 }
 
-function PurchaseSummary(controls: Controls) {
+export function PurchaseSummary(controls: Controls) {
   const { editing, input, active, update, reset, changeRoute } = controls
 
   function rate(value: number) {
@@ -421,7 +326,7 @@ function PurchaseSummary(controls: Controls) {
       <div className="package-toolbar">
         <span className="text-xs text-fg-muted">판매 경로</span>
         <ChipGroup
-          items={routeOptions}
+          items={controls.article.routes}
           value={input.route}
           aria-label="판매 경로"
           onValueChange={changeRoute}
@@ -431,26 +336,34 @@ function PurchaseSummary(controls: Controls) {
   )
 }
 
-function Market({ editing, input, applyPrices, editPrice }: Controls) {
+export function Market({ article, editing, input, applyPrices, editPrice }: Controls) {
   function applyLowestPrices() {
-    applyPrices(lowest)
+    applyPrices(defaultInputs(article).prices)
   }
 
   function applySoldPrices() {
-    applyPrices(sold)
+    const prices: Prices = {}
+
+    for (const { marketId, sold } of article.market) {
+      if (sold === null) {
+        return
+      }
+
+      prices[marketId] = Math.round(sold)
+    }
+
+    applyPrices(prices)
   }
 
-  const rows = priceIds.map<AnalysisRow>((id) => {
-    const { item, label } = marketItems[id]
-
+  const rows = article.market.map<AnalysisRow>(({ marketId: id, item, label, lowest, sold }) => {
     function edit(value: number) {
       editPrice(id, value)
     }
 
     return [
       <PackageItem key={id} item={item} label={label} />,
-      goldText(lowest[id]),
-      goldText(sold[id]),
+      goldText(lowest),
+      sold !== null ? goldText(Math.round(sold)) : MISSING_VALUE,
       <Amount
         editing={editing}
         key="price"
@@ -469,7 +382,11 @@ function Market({ editing, input, applyPrices, editPrice }: Controls) {
           <Button size="sm" onClick={applyLowestPrices}>
             최저가 적용
           </Button>
-          <Button size="sm" onClick={applySoldPrices}>
+          <Button
+            size="sm"
+            disabled={article.market.some(({ sold }) => sold === null)}
+            onClick={applySoldPrices}
+          >
             최근 거래가 적용
           </Button>
         </div>
@@ -483,9 +400,9 @@ function Market({ editing, input, applyPrices, editPrice }: Controls) {
   )
 }
 
-function Routes({ routes }: Controls) {
-  const rows = routes.map<AnalysisRow>(({ label, value, netGold, rate, cost }) => [
-    <PackageItem key={value} item={routeItems[value]} label={label} />,
+export function Routes({ routes }: Controls) {
+  const rows = routes.map<AnalysisRow>(({ label, value, item, netGold, rate, cost }) => [
+    <PackageItem key={value} item={item} label={label} />,
     netGold.toLocaleString('ko-KR'),
     rate !== null
       ? (rate / 100).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '%'
@@ -502,7 +419,7 @@ function Routes({ routes }: Controls) {
   )
 }
 
-function Rounds({ editing, input, active, editBenefits }: Controls) {
+export function Rounds({ article, editing, input, active, editBenefits }: Controls) {
   const edits = input.benefits[input.route] ?? {}
   const count = Object.keys(edits).length
 
@@ -519,7 +436,7 @@ function Rounds({ editing, input, active, editBenefits }: Controls) {
       }
 
       return [
-        <PackageItem key={label} item={purchaseItems[purchase - 1]} label={label} />,
+        <PackageItem key={label} item={article.purchaseItems[purchase - 1]} label={label} />,
         <span key="payment" className="package-paid">
           {won(payment)}
           <span className="text-xs text-fg-muted">누적 {won(paidTotal)}</span>
@@ -559,8 +476,8 @@ function Rounds({ editing, input, active, editBenefits }: Controls) {
   )
 }
 
-function Rewards({ editing, input, active, update }: Controls) {
-  const rows = rewardItems.map<AnalysisRow>(({ id, item, label }) => {
+export function Rewards({ article, editing, input, active, update }: Controls) {
+  const rows = article.rewards.map<AnalysisRow>(({ id, item, label }) => {
     const reward = input.rewards[id]
 
     function edit(gold: number) {
@@ -608,15 +525,22 @@ function Rewards({ editing, input, active, update }: Controls) {
   )
 }
 
-function LatestPrices({ state, routes, applyPrices }: Controls & { state: MarketState }) {
+export function LatestPrices({
+  latest,
+  routes,
+  applyPrices
+}: Controls & { latest: ReturnType<typeof usePackagePrices> }) {
+  const { state, snapshot } = latest
   const available = state === 'success' || state === 'partial'
 
   function apply() {
-    applyPrices(latest)
+    if (latest.state === 'success') {
+      applyPrices(latest.listings)
+    }
   }
 
-  const rows = routes.map<AnalysisRow>(({ label, value, cost, current }) => {
-    const route = <PackageItem key={value} item={routeItems[value]} label={label} />
+  const rows = routes.map<AnalysisRow>(({ label, value, item, cost, current }) => {
+    const route = <PackageItem key={value} item={item} label={label} />
 
     if (current === null) {
       return [route, won(cost), '조회 실패', MISSING_VALUE]
@@ -634,7 +558,9 @@ function LatestPrices({ state, routes, applyPrices }: Controls & { state: Market
     <>
       <div className="package-toolbar bg-surface p-3 text-xs text-fg-muted">
         {states[state]}
-        {available && <time dateTime="2026-12-27T15:00:00+09:00">2026-12-27 15:00</time>}
+        {snapshot && (
+          <time dateTime={snapshot.fetchedAt}>{formatSeoulFullDateTime(snapshot.fetchedAt)}</time>
+        )}
         {state === 'ended' && <span>과거 분석</span>}
       </div>
       {available && (
@@ -653,21 +579,4 @@ function LatestPrices({ state, routes, applyPrices }: Controls & { state: Market
       )}
     </>
   )
-}
-
-export function useAnalysisSections(state: MarketState) {
-  const controls = useCalculator(state)
-
-  return [
-    { id: 'summary', title: '10개 구매 요약', body: <PurchaseSummary {...controls} /> },
-    { id: 'market', title: '구성품 경매장 시세', body: <Market {...controls} /> },
-    { id: 'routes', title: '판매 경로 비교', body: <Routes {...controls} /> },
-    { id: 'rounds', title: '회차별 부담액', body: <Rounds {...controls} /> },
-    { id: 'rewards', title: '종결 보상 실사용 비교', body: <Rewards {...controls} /> },
-    {
-      id: 'latest',
-      title: '지금 시세로 다시 계산하면',
-      body: <LatestPrices state={state} {...controls} />
-    }
-  ]
 }

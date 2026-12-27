@@ -1,7 +1,10 @@
 import type { LinkProps } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { isDevelopmentSite } from '#shared/config/development-site'
+import type { PackageArticle } from './package-analysis'
 import { developmentBlogPosts } from './development-posts'
+
+export type { PackageArticle, PackageItemData } from './package-analysis'
 
 export type BlogPostSummary = Readonly<{
   slug: string
@@ -13,6 +16,7 @@ export type BlogPost = BlogPostSummary &
   Readonly<{
     published: true
     lead: string
+    analysis?: PackageArticle
     tool?: Readonly<{ label: string; to: NonNullable<LinkProps['to']> }>
     sections: readonly Readonly<{ id: string; title: string; body: ReactNode }>[]
   }>

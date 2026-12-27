@@ -1,0 +1,79 @@
+import type { MarketSnapshot } from '@dfragon/lib/package-analysis'
+import { z } from 'zod'
+import type { PackageArticle } from '#entities/blog'
+import { SearchHttpFailure } from '#shared/api/api-error'
+import { API_BASE_URL, dfragonHttp } from '#shared/api/dfragon-api'
+import { createJsonRequest } from '#shared/api/json-request'
+
+const request = createJsonRequest(dfragonHttp, API_BASE_URL)
+const unavailable = z.object({ status: z.literal('unavailable'), checkedAt: z.null() })
+const checkedAt = z.iso.datetime()
+const quoted = z.enum(['ok', 'stale'])
+const itemPrices = z.object({
+  listing: z.union([
+    z.object({ status: quoted, checkedAt, unitPrice: z.int().positive() }),
+    z.object({ status: z.literal('no_listing'), checkedAt }),
+    unavailable
+  ]),
+  sales: z.union([
+    z.object({ status: quoted, checkedAt, medianUnitPrice: z.number().positive().multipleOf(0.5) }),
+    z.object({ status: z.literal('no_sales'), checkedAt }),
+    unavailable
+  ])
+})
+
+export async function fetchPackagePrices(slug: string, { revision, market }: PackageArticle) {
+  const schema = z.object({
+    slug: z.literal(slug),
+    revision: z.literal(revision),
+    prices: z.record(z.string(), itemPrices)
+  })
+
+  const response = await request('/blog/packages/' + encodeURIComponent(slug) + '/prices', schema, {
+    searchParams: { revision }
+  }).catch((error: unknown) => {
+    if (error instanceof SearchHttpFailure) {
+      return null
+    }
+
+    throw error
+  })
+
+  if (!response) {
+    return null
+  }
+
+  const prices: Record<string, MarketSnapshot['prices'][string]> = {}
+  const listings: Record<string, number> = {}
+  const times: number[] = []
+  let complete = true
+
+  for (const { marketId } of market) {
+    const quote = response.prices[marketId]
+    const listing = quote?.listing
+    const sales = quote?.sales
+
+    if (listing?.status === 'ok') {
+      listings[marketId] = listing.unitPrice
+      times.push(Date.parse(listing.checkedAt))
+    } else {
+      complete = false
+    }
+
+    if (sales?.status === 'unavailable' || sales?.status === 'stale') {
+      complete = false
+    }
+
+    const lowestListingGold = listings[marketId] ?? null
+    const recentSaleGold = sales?.status === 'ok' ? sales.medianUnitPrice : null
+    prices[marketId] = { lowestListingGold, recentSaleGold }
+  }
+
+  if (times.length === 0) {
+    return null
+  }
+
+  const fetchedAt = new Date(Math.min(...times)).toISOString()
+
+  return { snapshot: { prices, fetchedAt }, listings, complete }
+}
