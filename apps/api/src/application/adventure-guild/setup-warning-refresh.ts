@@ -53,15 +53,18 @@ export class AdventureSetupWarningRefresh {
       identity,
       signal
     )
+    signal.throwIfAborted()
     const input = toScoreEngineInput(payloads, items)
     const result = missingItems
       ? null
       : await this.ports.calculateScore(input, cardScoreCalculator(role), signal)
+    signal.throwIfAborted()
     const setup = await calculateSetupWarnings(
       { input, result, score: null, missingItems },
       (replacement, calculator) => this.ports.calculateScore(replacement, calculator, signal)
     )
-    signal.throwIfAborted()
+    // 교체 계산에서 시간이 초과돼도 이미 판정한 경고는 저장한다.
+    this.shutdown.signal.throwIfAborted()
     await this.ports.recordSetupWarnings({ ...identity, observedAt: fetchedAt, ...setup })
   }
 }
