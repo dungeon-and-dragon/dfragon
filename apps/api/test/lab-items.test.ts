@@ -1669,7 +1669,7 @@ test('실험실 목록의 칭호, 크리쳐, 오라 itemId는 후보 게임 아�
   })
 })
 
-async function startPriceApi(t: test.TestContext) {
+async function startPriceApi(t: test.TestContext, now = () => new Date(CHECKED_AT)) {
   const card = row('WEAPON', 'dealer', '종결', '합성 무기 카드', null, false)
   const title = row('TITLE', 'all', '종결', '합성 칭호', null, false)
   const rows = [card, title]
@@ -1699,7 +1699,7 @@ async function startPriceApi(t: test.TestContext) {
       unusedProvider,
       unusedProvider,
       reportSaveFailure,
-      () => new Date(CHECKED_AT)
+      now
     )
   const { app } = await createApiHttpApp({
     search: { searchCharacters: unusedProvider },
@@ -1748,6 +1748,28 @@ test('실험실 목록을 처음 열면 미조회 가격을 갱신하고 확인 
       [card.itemName, 100, CHECKED_AT],
       [title.itemName, 200, CHECKED_AT]
     ]
+  )
+})
+
+test('실험실 목록은 확인한 가격을 1시간 동안 재사용하고 만료 시점에 다시 조회한다', async (t) => {
+  let now = Date.parse(CHECKED_AT)
+  const { origin, requests, card, title } = await startPriceApi(t, () => new Date(now))
+  const url = new URL('/lab/items', origin)
+  assert.equal((await fetch(url)).status, 200)
+  assert.deepEqual(requests, [card.itemName, title.itemName])
+
+  now += 3_599_999
+  assert.equal((await fetch(url)).status, 200)
+  assert.deepEqual(requests, [card.itemName, title.itemName])
+
+  now += 1
+  const response = await fetch(url)
+  assert.equal(response.status, 200)
+  const { groups } = (await response.json()) as LabItemsResponse
+  assert.deepEqual(requests, [card.itemName, title.itemName, card.itemName, title.itemName])
+  assert.deepEqual(
+    groups.flatMap(({ items }) => items.map(({ checkedAt }) => checkedAt)),
+    [new Date(now).toISOString(), new Date(now).toISOString()]
   )
 })
 

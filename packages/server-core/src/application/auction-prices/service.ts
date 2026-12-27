@@ -20,7 +20,7 @@ const AURA_CATEGORY = 'AURA'
 // 오라는 경매장에 본체가 아니라 상자로만 올라, 오라 이름에 상자 이름을 붙인 매물을 받는다.
 const AURA_BOX_SUFFIX = ' 오라 상자'
 
-const PRICE_TTL_MS = 5 * 60 * 1000
+const PRICE_TTL_MS = 60 * 60 * 1000
 const RETRY_MS = 60 * 1000
 const PRICE_CONCURRENCY = 8
 const MAX_WAIT_MS = 1500
