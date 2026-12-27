@@ -20,6 +20,13 @@ const ordering = Prisma.sql`ORDER BY sort_order, published_at DESC, id DESC`
 
 export function createPublicSitePostReader(client: DatabaseClient) {
   return {
+    async hasPublishedAnalysis(key: NonNullable<SitePostDetail['analysisKey']>) {
+      const [row] = await client.$queryRaw<{ found: boolean }[]>`
+        SELECT EXISTS (SELECT 1 FROM site_posts
+          WHERE ${visible} AND kind='blog' AND analysis_key=${key}) AS found`
+
+      return row.found
+    },
     list: async () => client.$queryRaw<SitePostSummary[]>`
       SELECT ${fields},body_markdown <> '' AS "hasBody" FROM site_posts
       WHERE ${visible} ${ordering}`,

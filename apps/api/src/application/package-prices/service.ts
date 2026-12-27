@@ -1,3 +1,5 @@
+import { FOREST_BAND } from '@dfragon/lib/package-analysis'
+import type { PublicSitePosts } from '#application/site-posts/index.js'
 import type { AuctionMarketPrices } from '@dfragon/server-core/application/auction-prices/ports.js'
 import PQueue from 'p-queue'
 import {
@@ -7,6 +9,7 @@ import {
 } from '#domain/package-prices/index.js'
 import type { PackagePriceDependencies } from './ports.js'
 
+const SALE_END = Date.parse(FOREST_BAND.saleEndsAt)
 const PRICE_CONCURRENCY = 8
 const PRICE_TTL_MS = 60 * 60 * 1000
 
@@ -81,14 +84,23 @@ export class PackagePricesService {
   readonly #now: () => number
   readonly #queue = new PQueue({ concurrency: PRICE_CONCURRENCY })
   readonly #items = new Map<string, MarketItem>()
+  readonly #hasPublishedAnalysis: PublicSitePosts['hasPublishedAnalysis'] | undefined
   #loadingManifest?: Promise<PublishedPackage[]>
 
-  constructor(dependencies: PackagePriceDependencies) {
+  constructor(
+    dependencies: PackagePriceDependencies,
+    hasPublishedAnalysis: PublicSitePosts['hasPublishedAnalysis'] | undefined
+  ) {
+    this.#hasPublishedAnalysis = hasPublishedAnalysis
     this.#dependencies = dependencies
     this.#now = dependencies.now ?? Date.now
   }
 
   async getPrices(slug: string, revision: string) {
+    if (slug !== FOREST_BAND.slug || this.#now() >= SALE_END) {
+      throw new PackagePriceFailure('notFound')
+    }
+
     this.#loadingManifest ??= this.#loadManifest().finally(() => {
       this.#loadingManifest = undefined
     })
@@ -100,6 +112,19 @@ export class PackagePricesService {
       throw new PackagePriceFailure('notFound')
     }
 
+    if (!this.#hasPublishedAnalysis) {
+      throw new PackagePriceFailure('manifest')
+    }
+
+    // 글 주소를 바꿔도 시세 주소에는 코드에 등록한 분석 키만 쓴다.
+    const published = await this.#hasPublishedAnalysis(slug).catch(() => {
+      throw new PackagePriceFailure('manifest')
+    })
+
+    if (!published || this.#now() >= SALE_END) {
+      throw new PackagePriceFailure('notFound')
+    }
+
     const entries = await Promise.all(
       entry.itemIds.map(async (itemId) => {
         const item = this.#items.get(itemId) ?? {}
@@ -108,6 +133,10 @@ export class PackagePricesService {
         return [itemId, await this.#getPrice(itemId, item)] as const
       })
     )
+
+    if (this.#now() >= SALE_END) {
+      throw new PackagePriceFailure('notFound')
+    }
 
     const allUnavailable = entries.every(
       ([, { listing, sales }]) => listing.status === 'unavailable' && sales.status === 'unavailable'
@@ -157,6 +186,10 @@ export class PackagePricesService {
   }
 
   async #loadPrice(itemId: string, item: MarketItem) {
+    if (this.#now() >= SALE_END) {
+      throw new PackagePriceFailure('notFound')
+    }
+
     let result
 
     try {
