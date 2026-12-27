@@ -525,7 +525,7 @@ it('갱신 상태 조회에서 재인증을 요구하면 해당 모험단의 주
   expect(main().textContent).not.toContain('상태 다시 확인')
 })
 
-it('주간 현황에서 연속으로 바꾼 공개 여부는 마지막 알림만 잠시 표시한다', async () => {
+it('주간 현황에서 연속으로 저장하면 마지막 알림만 잠시 표시한다', async () => {
   server.use(
     http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
     http.get(`${adventurePath}/31/characters`, () =>
@@ -539,57 +539,77 @@ it('주간 현황에서 연속으로 바꾼 공개 여부는 마지막 알림만
   await shown(firstCharacter.characterName)
   const header = main().querySelector('h3')!.closest('.section-title')!
   expect(header.textContent).toBe('주간 현황열 설정')
-  expect(main().querySelector('table [role="checkbox"], table input[type="checkbox"]')).toBeNull()
+  expect(main().querySelector('table [aria-label="전체 선택"]')).not.toBeNull()
 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
   try {
     await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
-    await shown('비공개 처리되었습니다.')
+    await clickText('main button', '저장')
+    await shown('캐릭터 상태를 저장했습니다.')
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    await click(`main button[aria-label="${excludedCharacter.characterName} 공개하기"]`)
+    await click(`main button[aria-label="${excludedCharacter.characterName} 제거하기"]`)
+    await clickText('main button', '저장')
     await vi.waitFor(() =>
-      expect(main().querySelector('[role="status"]')?.textContent).toBe('공개 처리되었습니다.')
+      expect(main().querySelector('[role="status"]')?.textContent).toBe(
+        '캐릭터 상태를 저장했습니다.'
+      )
     )
     await act(() => vi.advanceTimersByTimeAsync(1500))
-    expect(main().querySelector('[role="status"]')?.textContent).toBe('공개 처리되었습니다.')
+    expect(main().querySelector('[role="status"]')?.textContent).toBe('캐릭터 상태를 저장했습니다.')
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(main().textContent).not.toContain('처리되었습니다.')
+    expect(main().textContent).not.toContain('저장했습니다.')
   } finally {
     vi.useRealTimers()
   }
 })
 
-it('주간 현황과 수정 화면에서 캐릭터별로 공개 여부를 바꾸고 숙제 표에는 전원을 포함한다', async () => {
-  let characters = roster.map((row) => ({ ...row }))
+const firstTarget = { serverId: firstCharacter.serverId, characterId: firstCharacter.characterId }
+const secondTarget = {
+  serverId: excludedCharacter.serverId,
+  characterId: excludedCharacter.characterId
+}
+
+function manageVisibility(secondResponse?: Promise<Response>) {
+  let characters = roster.map((row) => {
+    const visibility = row.visible ? 'public' : 'removed'
+
+    return { ...row, visibility }
+  })
+
   const changes: unknown[] = []
-  let rejectChange = false
+
   server.use(
     http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
     http.get(`${adventurePath}/31/characters`, () =>
       HttpResponse.json({ adventureName: '모험단1', characters })
     ),
     http.get(`${adventurePath}/31/weekly`, () =>
-      HttpResponse.json({ ...storyAdventureWeekly, characters })
+      HttpResponse.json({ ...storyAdventureWeekly, characters: [firstCharacter] })
     ),
     http.post(`${adventurePath}/31/characters`, async ({ request }) => {
       const body = (await request.json()) as {
         accountId: string
         targets: { serverId: string; characterId: string }[]
-        visible: boolean
+        visibility: string
       }
+
       changes.push(body)
-      if (rejectChange) {
-        return fail(502)
+
+      if (changes.length === 2 && secondResponse) {
+        return secondResponse
       }
-      const { targets, visible } = body
+
+      const { targets, visibility } = body
       characters = characters.map((row) => {
         if (
           targets.some(
             (target) => target.serverId === row.serverId && target.characterId === row.characterId
           )
         ) {
-          return { ...row, visible }
+          const visible = visibility === 'public'
+
+          return { ...row, visibility, visible }
         }
 
         return row
@@ -599,50 +619,282 @@ it('주간 현황과 수정 화면에서 캐릭터별로 공개 여부를 바꾸
     })
   )
 
+  return changes
+}
+
+function visibilitySaveButton() {
+  return [...main().querySelectorAll('button')].find((button) => button.textContent === '저장')
+}
+
+it.each(['/adventures', '/adventures?adventureId=%2231%22&panel=settings'])(
+  '%s에서 저장 버튼은 상태를 바꿔야 활성화되고 취소하면 다시 비활성화된다',
+  async (path) => {
+    manageVisibility()
+    await open(path)
+    await shown(firstCharacter.characterName)
+    expect(visibilitySaveButton()?.disabled).toBe(true)
+    expect(main().textContent).not.toContain('취소')
+    await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
+    expect(visibilitySaveButton()?.disabled).toBe(false)
+    await clickText('main button', '취소')
+    expect(visibilitySaveButton()?.disabled).toBe(true)
+  }
+)
+
+it('첫 상태 저장에서 명단이 바뀌면 떠난 캐릭터를 빼고 남은 초안만 다시 저장한다', async () => {
+  const changes: unknown[] = []
+  const saved = { ...firstCharacter, visible: false, visibility: 'removed' }
+  let characters = roster
+
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/characters`, async ({ request }) => {
+      changes.push(await request.json())
+
+      if (changes.length === 1) {
+        characters = [firstCharacter]
+
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'INVALID_ADVENTURE_SELECTION',
+              message: '모험단과 캐릭터 목록을 다시 확인해 주세요.'
+            }
+          },
+          { status: 400 }
+        )
+      }
+
+      characters = [saved]
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures')
+  await click('main [aria-label="전체 선택"]')
+  await clickText('main button', '제거')
+  await shown('2명 변경됨')
+  await clickText('main button', '저장')
+  await shown('모험단과 캐릭터 목록을 다시 확인해 주세요.')
+  await shown('1명 변경됨')
+  expect(main().textContent).not.toContain(excludedCharacter.characterName)
+  expect(
+    main().querySelector(`button[aria-label="${firstCharacter.characterName} 공개하기"]`)
+      ?.textContent
+  ).toBe('제거')
+  expect(changes).toEqual([
+    { accountId: '1', targets: [firstTarget, secondTarget], visibility: 'removed' }
+  ])
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(changes[1]).toEqual({ accountId: '1', targets: [firstTarget], visibility: 'removed' })
+  expect(visibilitySaveButton()?.disabled).toBe(true)
+})
+
+it('제거된 행도 표시하고 공개, 숨김, 제거를 순환하다가 취소하면 저장 전 상태로 돌아간다', async () => {
+  const changes = manageVisibility()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  const first = firstCharacter.characterName
+  const second = excludedCharacter.characterName
+
   await open('/adventures')
   await shown(excludedCharacter.characterName)
   expect(main().querySelector('[role="tablist"]')).toBeNull()
   expect(main().textContent).not.toContain('1 / 10')
   expect(main().querySelector('h2')?.textContent).toBe('모험단1')
   expect(main().textContent).toContain('주간 현황')
-  expect(main().textContent).not.toContain('제외')
+  expect(main().textContent).not.toContain('제거됨 표시')
   expect(main().querySelector('a[href^="/adventures/owned/"]')).toBeNull()
   expect(main().querySelector('[aria-label="캐릭터 정렬"]')).toBeNull()
-  await click(`main button[aria-label="${excludedCharacter.characterName} 공개하기"]`)
-  await vi.waitFor(() =>
-    expect(
-      main().querySelector(`button[aria-label="${excludedCharacter.characterName} 숨기기"]`)
-    ).not.toBeNull()
-  )
-  expect(characters[1]?.visible).toBe(true)
-  await vi.waitFor(() =>
-    expect(main().querySelector('[role="status"]')?.textContent).toBe('공개 처리되었습니다.')
-  )
+  expect(main().querySelector(`button[aria-label="${second} 공개하기"]`)?.textContent).toBe('제거')
+  await click(`main button[aria-label="${first} 숨기기"]`)
+  await shown('1명 변경됨')
+  expect(main().querySelector(`button[aria-label="${first} 제거하기"]`)?.textContent).toBe('숨김')
+  await click(`main button[aria-label="${first} 제거하기"]`)
+  expect(main().querySelectorAll('tbody [data-visibility="removed"]')).toHaveLength(2)
+  await click(`main button[aria-label="${first} 공개하기"]`)
+  expect(main().textContent).not.toContain('명 변경됨')
+  await click(`main button[aria-label="${second} 공개하기"]`)
+  await clickText('main button', '수정')
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+  expect(main().textContent).not.toContain('캐릭터 설정')
+  await clickText('main button', '취소')
+  expect(main().querySelector(`button[aria-label="${second} 공개하기"]`)?.textContent).toBe('제거')
+  expect(changes).toEqual([])
+})
 
+it('설정에서 제거한 캐릭터를 복구하고 선택한 두 명을 숨김으로 한 번에 저장한다', async () => {
+  const changes = manageVisibility()
+  await open('/adventures')
   await clickText('main button', '수정')
   await shown('새로 추가되는 캐릭터에게 적용할 값')
   expect(main().textContent).not.toContain('숙제 포함')
   expect(main().textContent).not.toContain('숙제 제외')
-  expect(main().querySelector('table [role="checkbox"], table input[type="checkbox"]')).toBeNull()
   expect(main().textContent).not.toContain('갱신')
-  await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
-  await shown('비공개 처리되었습니다.')
-  expect(characters.map((row) => row.visible)).toEqual([false, true])
-  const firstTarget = { serverId: firstCharacter.serverId, characterId: firstCharacter.characterId }
-  const secondTarget = {
-    serverId: excludedCharacter.serverId,
-    characterId: excludedCharacter.characterId
-  }
+  await click(`main button[aria-label="${excludedCharacter.characterName} 공개하기"]`)
+  await shown('1명 변경됨')
+  await clickText('main button', '취소')
+  await click(`main button[aria-label="${excludedCharacter.characterName} 공개하기"]`)
+  expect(changes).toEqual([])
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(main().textContent).not.toContain('명 변경됨')
+  await click(`main [aria-label="${firstCharacter.characterName} 선택"]`)
+  await click(`main [aria-label="${excludedCharacter.characterName} 선택"]`)
+  await shown('2명 선택')
+  await clickText('main button', '숨김')
+  await shown('2명 변경됨')
+  expect(changes).toEqual([{ accountId: '1', targets: [secondTarget], visibility: 'public' }])
+  await clickText('main button', '저장')
+  await vi.waitFor(() => expect(main().textContent).not.toContain('명 변경됨'))
   expect(changes).toEqual([
-    { accountId: '1', targets: [secondTarget], visible: true },
-    { accountId: '1', targets: [firstTarget], visible: false }
+    { accountId: '1', targets: [secondTarget], visibility: 'public' },
+    { accountId: '1', targets: [firstTarget, secondTarget], visibility: 'hidden' }
   ])
+  expect(main().querySelectorAll('tbody [data-visibility="hidden"]')).toHaveLength(2)
+})
 
-  rejectChange = true
-  await click(`main button[aria-label="${firstCharacter.characterName} 공개하기"]`)
+it.each([
+  [adventurePath, 500, '요청을 처리하지 못했습니다.'],
+  [adventurePath, 429, '요청을 처리하지 못했습니다.'],
+  [`${adventurePath}/31/characters`, 500, '모험단1 캐릭터를 조회하지 못했습니다.']
+] as const)(
+  '%s 재조회가 %i로 실패하면 상태 초안과 이탈 경고를 유지하고 재조회 후 저장한다',
+  async (path, status, message) => {
+    const changes = manageVisibility()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+    await open('/adventures')
+    await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
+    server.use(http.get(path, () => fail(status), { once: true }))
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    await act(async () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+    await shown(message)
+    expect(main().textContent).toContain('1명 변경됨')
+    expect(visibilitySaveButton()?.disabled).toBe(true)
+    await clickText('main button', '수정')
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+    await act(async () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+    await shown(firstCharacter.characterName)
+    await clickText('main button', '저장')
+    await shown('캐릭터 상태를 저장했습니다.')
+    expect(changes).toEqual([{ accountId: '1', targets: [firstTarget], visibility: 'hidden' }])
+  }
+)
+
+it('저장 중 모험단 연동이 끊겨도 남은 모험단의 상태 초안을 유지한다', async () => {
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  let adventures = [initialAdventure, second]
+  const changes: unknown[] = []
+
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: '모험단1', characters: [firstCharacter] })
+    ),
+    http.get(`${adventurePath}/32/characters`, () =>
+      HttpResponse.json({ adventureName: '모험단2', characters: [excludedCharacter] })
+    ),
+    http.get(`${adventurePath}/:adventureId/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/characters`, () => {
+      adventures = [second]
+
+      return HttpResponse.json({ error: { code: 'OWNED_ADVENTURE_NOT_FOUND' } }, { status: 404 })
+    }),
+    http.post(`${adventurePath}/32/characters`, async ({ request }) => {
+      changes.push(await request.json())
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures?adventureId=all')
+  await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
+  await click(`main button[aria-label="${excludedCharacter.characterName} 제거하기"]`)
+  await shown('2명 변경됨')
+  await clickText('main button', '저장')
+  await shown('1명 변경됨')
+  expect(main().querySelector('h2')?.textContent).toBe('모험단2')
+  expect(changes).toEqual([])
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(changes).toEqual([{ accountId: '1', targets: [secondTarget], visibility: 'removed' }])
+})
+
+it('한 모험단에서 501명을 선택하면 상태 저장 요청을 500명 이하로 나눠 누락 없이 보낸다', async () => {
+  const characters = Array.from({ length: 501 }, (_, index) => ({
+    ...firstCharacter,
+    characterId: `character-${index}`,
+    characterName: `캐릭터${index}`
+  }))
+  const batches: string[][] = []
+
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: '모험단1', characters })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/characters`, async ({ request }) => {
+      const { targets, visibility } = (await request.json()) as {
+        targets: { characterId: string }[]
+        visibility: string
+      }
+
+      if (targets.length > 500 || visibility !== 'removed') {
+        return fail(400)
+      }
+
+      batches.push(targets.map((target) => target.characterId))
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures')
+  await click('main [aria-label="전체 선택"]')
+  await clickText('main button', '제거')
+  await shown('501명 변경됨')
+  expect(batches).toEqual([])
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(batches).toHaveLength(2)
+  expect(batches.flat().toSorted()).toEqual(characters.map((row) => row.characterId).toSorted())
+})
+
+it('상태별 저장 중 중복 요청을 막고 실패하면 저장되지 않은 변경만 다시 보낸다', async () => {
+  const pending = Promise.withResolvers<Response>()
+  const changes = manageVisibility(pending.promise)
+
+  await open('/adventures')
+  await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
+  await click(`main button[aria-label="${excludedCharacter.characterName} 공개하기"]`)
+  await shown('2명 변경됨')
+  await clickText('main button', '저장')
+  await vi.waitFor(() => expect(changes).toHaveLength(2))
+  const save = visibilitySaveButton()!
+
+  expect(save.disabled).toBe(true)
+  await act(async () => save.click())
+  pending.resolve(fail(502))
   await shown('요청을 처리하지 못했습니다.')
-  expect(main().textContent).not.toContain('처리되었습니다.')
-  expect(characters.map((row) => row.visible)).toEqual([false, true])
+  await shown('1명 변경됨')
+  expect(changes).toHaveLength(2)
+  expect(changes).toEqual(
+    expect.arrayContaining([
+      { accountId: '1', targets: [firstTarget], visibility: 'hidden' },
+      { accountId: '1', targets: [secondTarget], visibility: 'public' }
+    ])
+  )
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(changes).toHaveLength(3)
+  expect(changes[2]).toEqual(changes[1])
 })
 
 it.each([
@@ -1457,6 +1709,7 @@ it('공개 여부를 저장한 뒤 명단 재조회가 실패해도 편집 중�
   await shown(firstCharacter.characterName)
   await click(`main [aria-label="${firstCharacter.characterName} 최하단으로"]`)
   await click(`main button[aria-label="${firstCharacter.characterName} 숨기기"]`)
+  await clickText('main button', '저장')
   await shown('모험단1 캐릭터를 조회하지 못했습니다.')
   expect(main().querySelector('tbody')).toBeNull()
 
@@ -1515,16 +1768,14 @@ it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는
     CHARACTER_SERVER_NAMES[firstCharacter.serverId]
   )
 
-  for (const { row, label, pressed } of [
-    { row: firstCharacter, label: '숨기기', pressed: 'false' },
-    { row: excludedCharacter, label: '공개하기', pressed: 'true' }
+  for (const { row, label, state } of [
+    { row: firstCharacter, label: '숨기기', state: '공개' },
+    { row: excludedCharacter, label: '제거하기', state: '숨김' }
   ]) {
     const controls = settings.querySelectorAll(`button[aria-label="${row.characterName} ${label}"]`)
-    expect(controls).toHaveLength(2)
-    for (const control of controls) {
-      expect(control.getAttribute('aria-pressed')).toBe(pressed)
-      expect(control.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
-    }
+    expect(controls).toHaveLength(1)
+    expect(controls[0]?.textContent).toBe(state)
+    expect(controls[0]?.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   }
 })
 
@@ -1649,11 +1900,11 @@ it('모험단 표는 캐릭터당 한 행에 콘텐츠별 클리어 열을 표�
     '디레지에',
     '미카엘라',
     '아포칼립스',
-    '공개'
+    '상태'
   ])
 })
 
-it('주간 현황에서 공개 열을 숨기거나 복원하고 콘텐츠 순서에 맞춰 클리어 표시를 옮긴다', async () => {
+it('주간 현황에서 상태 열을 숨기거나 복원하고 콘텐츠 순서에 맞춰 클리어 표시를 옮긴다', async () => {
   await openWeeklyRoster()
   const initial = rosterHeadings()
   await clickText('main button', '열 설정')
@@ -1663,17 +1914,17 @@ it('주간 현황에서 공개 열을 숨기거나 복원하고 콘텐츠 순서
   const checkboxes = [...popup.querySelectorAll('label')]
   expect(checkboxes.map((label) => label.textContent)).toEqual(initial.slice(1))
   const visibility = checkboxes
-    .find((label) => label.textContent === '공개')!
+    .find((label) => label.textContent === '상태')!
     .querySelector<HTMLElement>('[role="checkbox"]')!
   await act(async () => visibility.click())
-  expect(rosterHeadings()).not.toContain('공개')
+  expect(rosterHeadings()).not.toContain('상태')
   expect(main().querySelector(`[aria-label="${firstCharacter.characterName} 숨기기"]`)).toBeNull()
   await act(async () => visibility.click())
   expect(rosterHeadings()).toEqual(initial)
 
   const move = popup.querySelector<HTMLButtonElement>('[aria-label="미카엘라 열 왼쪽으로 이동"]')!
   await act(async () => move.click())
-  expect(rosterHeadings().slice(-4)).toEqual(['미카엘라', '디레지에', '아포칼립스', '공개'])
+  expect(rosterHeadings().slice(-4)).toEqual(['미카엘라', '디레지에', '아포칼립스', '상태'])
   const row = main().querySelector<HTMLTableRowElement>('tbody tr')!
   expect(clearStatuses(row)).toEqual(['미완료', '완료', '완료'])
   await clickText('main button', '열 설정')
@@ -1700,7 +1951,7 @@ it('주간 현황에서 열 설정, 필터, 정렬을 초기화해도 저장한 
     .querySelector<HTMLElement>('[role="checkbox"]')!
   await act(async () => fame.click())
   await act(async () =>
-    popup.querySelector<HTMLButtonElement>('[aria-label="공개 열 왼쪽으로 이동"]')!.click()
+    popup.querySelector<HTMLButtonElement>('[aria-label="상태 열 왼쪽으로 이동"]')!.click()
   )
   await act(async () =>
     popup.querySelector<HTMLButtonElement>('[aria-label="미카엘라 열 고정"]')!.click()
@@ -1720,7 +1971,7 @@ it('주간 현황에서 열 설정, 필터, 정렬을 초기화해도 저장한 
   await act(async () => root.render(null))
   localStorage.setItem(tableKey, stored)
   await openWeeklyRoster()
-  expect(rosterHeadings()).toEqual(['캐릭터', '미카엘라', '점수', '디레지에', '공개', '아포칼립스'])
+  expect(rosterHeadings()).toEqual(['캐릭터', '미카엘라', '점수', '디레지에', '상태', '아포칼립스'])
   expect(main().querySelector('th[data-pinned-edge]')?.textContent).toBe('미카엘라')
   expect(main().querySelectorAll('col')[3]?.style.width).toBe('72px')
   const search = main().querySelector<HTMLInputElement>('input[aria-label="캐릭터 검색"]')!
@@ -1856,7 +2107,7 @@ it('이전 선택 열 설정이 있어도 캐릭터가 첫 열이고 선택과 �
     '디레지에',
     '미카엘라',
     '아포칼립스',
-    '공개'
+    '상태'
   ])
   expect(main().querySelector('col')?.style.width).toBe('260px')
   expect(main().querySelectorAll('col')[1]?.style.width).toBe('220px')
@@ -2013,6 +2264,79 @@ async function chooseSelectOption(
   await act(async () => option.click())
 }
 
+it('미완료 캐릭터를 선택한 뒤 주간 현황을 갱신하면 완료한 캐릭터는 일괄 제거에서 빠진다', async () => {
+  const clear = { kind: 'legion', name: '아포칼립스' }
+  const characters = Array.from({ length: 18 }, (_, index) => ({
+    ...firstCharacter,
+    characterId: `pending-${index + 1}`,
+    characterName: `캐릭터${String(index + 1).padStart(2, '0')}`,
+    fame: 100_000 - index
+  }))
+  const changes: unknown[] = []
+  let refreshed = false
+
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({ adventureName: initialAdventure.adventureName, characters })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () => {
+      const weekly = characters.map((character) => {
+        const weeklyClears = refreshed && character.characterId === 'pending-1' ? [clear] : []
+
+        return { ...character, weeklyClears }
+      })
+
+      return HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        clearNames: [clear],
+        characters: weekly
+      })
+    }),
+    http.post(`${adventurePath}/31/refresh`, () => HttpResponse.json({ accepted: true })),
+    http.get(`${adventurePath}/31/refresh`, () => {
+      refreshed = true
+
+      return HttpResponse.json({ pending: false })
+    }),
+    http.post(`${adventurePath}/31/characters`, async ({ request }) => {
+      changes.push(await request.json())
+
+      return new HttpResponse(null, { status: 204 })
+    })
+  )
+
+  await open('/adventures')
+  await clickText('main button', '필터')
+  await chooseSelectOption('클리어 여부', '미완료 있음')
+  await click('main [aria-label="캐릭터01 선택"]')
+  await click('main [aria-label="캐릭터02 선택"]')
+  await clickText('main nav[aria-label="페이지"] button', '2')
+  await click('main [aria-label="캐릭터18 선택"]')
+  await shown('3명 선택')
+  await clickText('main header button', '갱신')
+  await act(async () => {
+    await vi.waitFor(() => expect(refreshed).toBe(true))
+  })
+  await shown('17 / 18명')
+  expect(main().textContent).toContain('2명 선택')
+
+  await clickText('main button', '제거')
+  await shown('2명 변경됨')
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(changes).toEqual([
+    {
+      accountId: '1',
+      targets: [
+        { serverId: firstCharacter.serverId, characterId: 'pending-2' },
+        { serverId: firstCharacter.serverId, characterId: 'pending-18' }
+      ],
+      visibility: 'removed'
+    }
+  ])
+})
+
 it('내 모험단에서 검색과 복합 필터를 적용하고 정보 없음과 미완료를 구분하며 초기화로 저장 순서를 복원한다', async () => {
   const [sampleA, sampleB, sampleC, sampleD] = storyAdventureWeekly.characters
   const allClears = storyAdventureWeekly.clearNames
@@ -2126,9 +2450,13 @@ it('내 모험단에서 검색과 복합 필터를 적용하고 정보 없음과
   await setInputValue(searchInput(), '검사')
   expect(names()).toEqual(['검사감마', '검사알파', '검사델타'])
 
+  await click('main [aria-label="검사알파 선택"]')
+  await click('main [aria-label="검사감마 선택"]')
+  await shown('2명 선택')
   await clickText('main button', '필터')
   await chooseSelectOption('클리어 여부', '미완료 있음')
   expect(names()).toEqual(['검사감마'])
+  expect(main().textContent).not.toContain('명 선택')
 
   await chooseSelectOption('클리어 여부', '정보 없음')
   expect(names()).toEqual(['검사델타'])
@@ -2383,25 +2711,46 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
   await shown('검사삼')
 
   expect(main().querySelector('tbody [aria-label$="클리어 상세"]')).toBeNull()
-  expect(main().querySelector('table [role="checkbox"], table input[type="checkbox"]')).toBeNull()
+  expect(main().querySelector('table [aria-label="전체 선택"]')).not.toBeNull()
   const searchInput = () =>
     main().querySelector<HTMLInputElement>('input[aria-label="캐릭터 검색"]')!
+
+  await click('main [aria-label="버퍼이 선택"]')
+  await click('main [aria-label="검사일 선택"]')
+  await shown('2명 선택')
   await setInputValue(searchInput(), '검사')
-  await click('main button[aria-label="검사삼 공개하기"]')
-  await shown('공개 처리되었습니다.')
-  expect(visibilityPosts).toEqual([
-    {
-      adventureId: '32',
-      body: {
-        accountId: '1',
-        targets: [{ serverId: 'siroco', characterId: 'dup-c' }],
-        visible: true
+  expect(main().textContent).not.toContain('명 선택')
+  await click('main [aria-label="전체 선택"]')
+  await shown('2명 선택')
+  await clickText('main button', '제거')
+  await shown('2명 변경됨')
+  expect(visibilityPosts).toEqual([])
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
+  expect(visibilityPosts).toHaveLength(2)
+  expect(visibilityPosts).toEqual(
+    expect.arrayContaining([
+      {
+        adventureId: '31',
+        body: {
+          accountId: '1',
+          targets: [{ serverId: 'cain', characterId: 'dup-a' }],
+          visibility: 'removed'
+        }
+      },
+      {
+        adventureId: '32',
+        body: {
+          accountId: '1',
+          targets: [{ serverId: 'siroco', characterId: 'dup-c' }],
+          visibility: 'removed'
+        }
       }
-    }
-  ])
+    ])
+  )
 
   await clickText('main button', '모험단별 그룹')
-  expect(main().querySelector('table [role="checkbox"], table input[type="checkbox"]')).toBeNull()
+  expect(main().querySelector('table [aria-label="전체 선택"]')).not.toBeNull()
   const summaries = [...main().querySelectorAll('details summary')].map((el) => el.textContent)
   expect(summaries).toHaveLength(2)
   expect(summaries[0]).toContain('1 / 2명')
@@ -2479,13 +2828,13 @@ it('통합 목록과 그룹의 열 변경, 그룹별 페이지 이동이나 정�
 
     await clickText('main button', '열 설정')
     const visibility = [...document.querySelectorAll('[role="dialog"] label')]
-      .find((label) => label.textContent === '공개')!
+      .find((label) => label.textContent === '상태')!
       .querySelector<HTMLElement>('[role="checkbox"]')!
     await act(async () => visibility.click())
     await clickText('main button', '열 설정')
-    expect(rosterHeadings()).not.toContain('공개')
+    expect(rosterHeadings()).not.toContain('상태')
     await resetRoster()
-    expect(rosterHeadings()).toContain('공개')
+    expect(rosterHeadings()).toContain('상태')
     expect(main().querySelector('[aria-label="캐릭터31-0 숨기기"]')).not.toBeNull()
   }
 
@@ -2573,19 +2922,28 @@ it('통합 목록은 기본 16명씩 표시하고 그룹 보기를 초기화해�
   expect(main().querySelectorAll('tbody tr')).toHaveLength(16)
   expect(main().textContent).not.toContain('페이지캐릭터17')
 
+  await click('main [aria-label="페이지캐릭터01 선택"]')
   await clickText('main nav[aria-label="페이지"] button', '2')
   await shown('페이지캐릭터17')
   expect(localStorage.getItem(tableKey)).toBeNull()
   expect(main().querySelectorAll('tbody tr')).toHaveLength(3)
-  await click('main button[aria-label="페이지캐릭터17 숨기기"]')
-  await shown('비공개 처리되었습니다.')
+  await click('main [aria-label="페이지캐릭터17 선택"]')
+  await shown('2명 선택')
+  await clickText('main button', '숨김')
+  await shown('2명 변경됨')
+  expect(visibilityPosts).toEqual([])
+  await clickText('main button', '저장')
+  await shown('캐릭터 상태를 저장했습니다.')
   expect(visibilityPosts).toEqual([
     {
       adventureId: '31',
       body: {
         accountId: '1',
-        targets: [{ serverId: 'cain', characterId: 'page-char-17' }],
-        visible: false
+        targets: [
+          { serverId: 'cain', characterId: 'page-char-1' },
+          { serverId: 'cain', characterId: 'page-char-17' }
+        ],
+        visibility: 'hidden'
       }
     }
   ])

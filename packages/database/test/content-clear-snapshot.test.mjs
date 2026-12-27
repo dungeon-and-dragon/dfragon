@@ -3,10 +3,23 @@ import test from 'node:test'
 import {
   applyMigrations,
   createDatabaseClient,
+  readContentClearAdventureSizes,
   readContentClearFameBands,
+  readContentClearFirstWeeks,
+  readContentClearJobFames,
+  readContentClearJobScores,
+  readContentClearRaidTimes,
+  readContentClearStreaks,
+  readContentClearWeekGroups,
+  readContentClearWeekGroupScores,
+  readContentClearWeekMoves,
+  readContentClearWeekRatioCounts,
   readContentClearScoreBands,
   readContentClearScores,
+  readSetAdoption,
+  replaceSetAdoption,
   recordCharacterBasic,
+  recordCharacterSets,
   recordCharacterHistory,
   recordCharacterScore,
   recordContentClears
@@ -327,4 +340,85 @@ test('명성 구간과 점수 구간의 분모는 眞 각성 전 캐릭터를 �
   assert.deepEqual(await readContentClearScoreBands(client, selection, 60_000), [
     { kind: 'equipment', score: 1_160_000, population: 1, cleared: 1 }
   ])
+})
+
+test('제거한 캐릭터는 세트 표본과 클리어 분포의 분모, 클리어 수에서 빠지고 숨긴 캐릭터는 남는다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await prepareDatabase(t, 'content_clear_visibility')
+  const selection = { contentId: 'raid-a', kind: 'raid', weekStart }
+  const previousWeekStart = new Date('2026-11-04T21:00:00Z')
+  const comparison = { ...selection, previousWeekStart }
+
+  for (const [characterId, fame, value, clearedAt] of [
+    ['hidden', 66_000, 1_160_000, '2026-11-13T12:00:00Z'],
+    ['removed', 70_000, 1_230_000, '2026-11-14T13:00:00Z']
+  ]) {
+    const key = { serverId: 'cain', characterId }
+
+    await recordCharacterBasic(client, basic(characterId, fame))
+    await recordCharacterScore(client, score(characterId, value))
+    await recordCharacterSets(client, {
+      ...key,
+      equipmentSet: { id: characterId, name: characterId },
+      oathSet: null,
+      oathUpgrade: [],
+      items: [],
+      fetchedAt: weekStart
+    })
+    await recordContentClears(client, [clear('raid-a', 'raid', characterId, clearedAt)])
+    const { adventureId } = await client.character.findUniqueOrThrow({
+      where: { serverId_characterId: key }
+    })
+
+    const data = { adventureId, ...key }
+
+    if (characterId === 'removed') {
+      await client.adventureRemovedCharacter.create({ data })
+    } else {
+      await client.adventureHiddenCharacter.create({ data })
+    }
+  }
+
+  await replaceSetAdoption(client, {
+    computedAt: weekStart,
+    maleCrusader: { jobId: 'priest', jobGrowId: 'crusader' }
+  })
+  const adoption = await readSetAdoption(client, { sample: 'all' })
+  assert.equal(adoption.sampleSize, 1)
+  assert.deepEqual(adoption.equipmentSets, [{ setId: 'hidden', name: 'hidden', count: 1 }])
+  assert.deepEqual(await readContentClearFameBands(client, selection, 60_000), [
+    { fame: 66_000, population: 1, cleared: 1 }
+  ])
+  assert.deepEqual(await readContentClearScoreBands(client, selection, 60_000), [
+    { kind: 'equipment', score: 1_160_000, population: 1, cleared: 1 }
+  ])
+  assert.deepEqual(await readContentClearAdventureSizes(client, selection), [
+    { characters: 1, adventures: 1 }
+  ])
+  assert.deepEqual(await readContentClearFirstWeeks(client, selection.contentId), [
+    { weekStart, characters: 1 }
+  ])
+  assert.equal((await readContentClearWeekRatioCounts(client))[0].cleared, 1)
+  assert.deepEqual(await readContentClearRaidTimes(client, weekStart), [
+    { weekday: 5, hour: 21, cleared: 1 }
+  ])
+  const samples = (rows) => rows.map(({ characters, max }) => [characters, max])
+  assert.deepEqual(samples(await readContentClearJobFames(client, weekStart)), [[1, 66_000]])
+  assert.deepEqual(samples(await readContentClearJobScores(client, weekStart)), [[1, 1_160_000]])
+  assert.deepEqual(samples(await readContentClearWeekGroups(client, comparison)), [[1, 66_000]])
+  assert.deepEqual(samples(await readContentClearWeekGroupScores(client, comparison)), [
+    [1, 1_160_000]
+  ])
+  assert.deepEqual(
+    await readContentClearWeekMoves(client, {
+      ...comparison,
+      hardContentId: 'raid-a',
+      normalContentId: 'raid-b',
+      raidName: '합성',
+      matchingModeNames: []
+    }),
+    [{ from: 'first', to: 'hard', characters: 1 }]
+  )
+  assert.deepEqual(await readContentClearStreaks(client, selection), [{ weeks: 1, characters: 1 }])
 })

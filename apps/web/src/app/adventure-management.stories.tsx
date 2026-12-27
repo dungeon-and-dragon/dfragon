@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpResponse, http } from 'msw'
 import { useState } from 'react'
-import { AccountSessionProvider, type OwnedAdventure } from '#entities/account'
+import { AccountSessionProvider, type OwnedAdventure, type OwnedCharacter } from '#entities/account'
 import type { ClearName } from '#entities/adventure-guild'
 import { type ManagementSelection, OwnedAdventureWorkspace } from '#pages/weekly'
 import { storyAdventureWeekly } from '#pages/weekly/api/adventure.fixture'
@@ -41,7 +41,7 @@ const ADVENTURES = [
 ] as const
 
 let adventures: readonly OwnedAdventure[] = ADVENTURES
-const characterVisibility = new Map<string, boolean>()
+const characterVisibility = new Map<string, OwnedCharacter['visibility']>()
 const pendingRefreshes = new Set<string>()
 const refreshed = new Set<string>()
 
@@ -59,9 +59,11 @@ function sampleCharacters(adventureId: string) {
     : storyAdventureWeekly.characters.slice(5)
   const characters = selected.map((character, index) => {
     const key = `${adventureId}/${character.serverId}/${character.characterId}`
-    const visible = characterVisibility.get(key) ?? index !== 1
+    const initial = ['public', 'hidden', 'removed'] as const
+    const visibility = characterVisibility.get(key) ?? initial[index] ?? 'public'
+    const visible = visibility === 'public'
 
-    return { ...character, adventureName: adventure.adventureName, visible }
+    return { ...character, adventureName: adventure.adventureName, visible, visibility }
   })
 
   return { adventureName: adventure.adventureName, characters }
@@ -113,13 +115,13 @@ const handlers = [
     HttpResponse.json(managedCharacters(String(params.adventureId)))
   ),
   http.post('/api/account/adventures/:adventureId/characters', async ({ params, request }) => {
-    const { targets, visible } = (await request.json()) as {
+    const { targets, visibility } = (await request.json()) as {
       targets: { serverId: string; characterId: string }[]
-      visible: boolean
+      visibility: OwnedCharacter['visibility']
     }
 
     for (const { serverId, characterId } of targets) {
-      characterVisibility.set(`${params.adventureId}/${serverId}/${characterId}`, visible)
+      characterVisibility.set(`${params.adventureId}/${serverId}/${characterId}`, visibility)
     }
 
     return new HttpResponse(null, { status: 204 })
@@ -155,12 +157,10 @@ const handlers = [
   }),
   http.get('/api/account/adventures/:adventureId/weekly', ({ params }) => {
     const id = String(params.adventureId)
-    const { adventureName, characters } = sampleCharacters(id)
-
-    return HttpResponse.json({
-      adventureName,
-      clearNames: MANAGEMENT_CLEAR_NAMES,
-      characters: characters.map((character) => {
+    const { adventureName, characters: roster } = sampleCharacters(id)
+    const characters = roster
+      .filter((character) => character.visibility !== 'removed')
+      .map((character) => {
         if (refreshed.has(id)) {
           return { ...character, weeklyClears: MANAGEMENT_CLEAR_NAMES }
         }
@@ -175,7 +175,8 @@ const handlers = [
 
         return { ...character, weeklyClears }
       })
-    })
+
+    return HttpResponse.json({ adventureName, clearNames: MANAGEMENT_CLEAR_NAMES, characters })
   })
 ]
 

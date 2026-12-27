@@ -34,11 +34,16 @@ export class CharacterSearchService {
 
   async search(input: NeopleCharacterSearchInput): Promise<CharacterSearchResult> {
     // 후보 검색은 캡처한 게임 화면의 서버를 고르는 데 쓰여, 일부만 저장된 동명 캐릭터로 서버를 잘못 고르지 않게 일반 검색만 대신 답한다.
-    const loaded = await this.loadRows(input).catch((error: unknown) =>
-      this.loadStoredRows(input, error)
+    const active = await this.loadRows(input).then(
+      async (rows) => {
+        const candidates = await this.activeCandidates(rows)
+
+        return candidates.active
+      },
+      (error: unknown) => this.loadStoredRows(input, error)
     )
 
-    const rows = loaded.toSorted((left, right) =>
+    const rows = active.toSorted((left, right) =>
       nameCollator.compare(left.characterName, right.characterName)
     )
 
@@ -54,9 +59,14 @@ export class CharacterSearchService {
       this.loadCandidates(input)
     )
 
-    const named = await this.withAdventureNames(result)
+    const { active, names } = await this.activeCandidates(result.rows)
+    const rows = active.map((row) => {
+      const adventureName = names.get(`${row.serverId}/${row.characterId}`)?.adventureName ?? null
 
-    return { result: named, source }
+      return { ...row, adventureName }
+    })
+
+    return { result: { rows }, source }
   }
 
   async close(): Promise<void> {
@@ -136,25 +146,13 @@ export class CharacterSearchService {
     })
   }
 
-  // 모험단명은 캐시하지 않아 DB에 새로 저장된 모험단명이 캐시된 후보에도 바로 붙는다.
-  private async withAdventureNames({
-    rows
-  }: CharacterCandidatesResult): Promise<CharacterCandidatesWithAdventureResult> {
+  // 캐시된 후보에도 모험단명과 제거 상태를 매번 다시 적용한다.
+  private async activeCandidates(rows: CharacterImageCandidate[]) {
     const stored = rows.length > 0 ? await this.repository.readAdventureNames(rows) : []
-    const names = new Map(
-      stored.map(({ serverId, characterId, adventureName }) => [
-        `${serverId}/${characterId}`,
-        adventureName
-      ])
-    )
+    const names = new Map(stored.map((row) => [`${row.serverId}/${row.characterId}`, row]))
+    const active = rows.filter((row) => !names.get(`${row.serverId}/${row.characterId}`)?.removed)
 
-    const candidates = rows.map((row) => {
-      const adventureName = names.get(`${row.serverId}/${row.characterId}`) ?? null
-
-      return { ...row, adventureName }
-    })
-
-    return { rows: candidates }
+    return { active, names }
   }
 
   private async withScores(rows: CharacterImageCandidate[]): Promise<CharacterSearchResult> {

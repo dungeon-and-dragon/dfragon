@@ -127,6 +127,9 @@ test('주간 표는 서버와 캐릭터 ID별 최신 경고를 명성 순서대�
     await tx.$executeRaw`CREATE TABLE adventure_pending_memberships (
       server_id TEXT, character_id TEXT, observed_name TEXT NOT NULL, PRIMARY KEY (server_id, character_id)
     )`
+    await tx.$executeRaw`CREATE TEMP TABLE adventure_removed_characters (
+      adventure_id BIGINT, server_id TEXT, character_id TEXT
+    ) ON COMMIT DROP`
     await tx.$executeRaw`CREATE TABLE character_skill_styles (
       server_id TEXT, character_id TEXT, job_id TEXT, job_grow_id TEXT, skills JSONB
     )`

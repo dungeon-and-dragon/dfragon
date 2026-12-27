@@ -393,14 +393,24 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
           reportFailure: reportCode
         })
       : undefined
-  const adventureSettings =
-    options.adventureSettings !== undefined
-      ? new AdventureSettingsService(options.adventureSettings, setupWarningRefresh)
-      : undefined
   const rankingStats = new RankingStatsService(options.rankingStats ?? emptyRankingStatsRepository)
   const clearStats = new ClearStatsService(options.clearStats ?? emptyClearStatsRepository, () =>
     reportCode('CLEAR_STATS_REFRESH_FAILED')
   )
+
+  const onRemovalChanged = () => {
+    rankingStats.invalidateCounts()
+    clearStats.invalidate()
+  }
+
+  const adventureSettings =
+    options.adventureSettings !== undefined
+      ? new AdventureSettingsService(
+          options.adventureSettings,
+          onRemovalChanged,
+          setupWarningRefresh
+        )
+      : undefined
 
   return {
     services: {

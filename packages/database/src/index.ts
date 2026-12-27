@@ -5,7 +5,12 @@ export {
   readAdventureNames,
   readGuild
 } from './adventure-guild.js'
-export type { StoredAdventureName, StoredCharacter, StoredGuild } from './adventure-guild.js'
+export type {
+  AdventureCharacterVisibility,
+  StoredAdventureName,
+  StoredCharacter,
+  StoredGuild
+} from './adventure-guild.js'
 export {
   deleteAuctionPriceHistoryBefore,
   readAuctionPriceHistory,
