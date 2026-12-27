@@ -2,9 +2,7 @@ import type { CSSProperties } from 'react'
 
 export type SquircleVariantId = 'current' | 'a-squircle' | 'b-squircle' | 'a-round' | 'b-round'
 
-export type SquircleVariant = Readonly<{
-  id: SquircleVariantId
-  label: string
+type CornerStyle = Readonly<{
   shape: 'round' | 'squircle'
   tokens: Readonly<{
     badge: string
@@ -15,24 +13,12 @@ export type SquircleVariant = Readonly<{
   }>
 }>
 
-export type SquircleDisplayOverride = Readonly<{
-  shapeLabel?: string
-  portraitLabel?: string
-}>
+export type SquircleVariant =
+  | Readonly<{ id: 'current'; label: string }>
+  | (Readonly<{ id: Exclude<SquircleVariantId, 'current'>; label: string }> & CornerStyle)
 
 export const SQUIRCLE_VARIANTS: readonly SquircleVariant[] = [
-  {
-    id: 'current',
-    label: '현재',
-    shape: 'round',
-    tokens: {
-      badge: '2px',
-      icon: '2px',
-      control: '2px',
-      panel: '2px',
-      portrait: '2px'
-    }
-  },
+  { id: 'current', label: '현재' },
   {
     id: 'a-squircle',
     label: 'A안',
@@ -82,11 +68,6 @@ export const SQUIRCLE_VARIANTS: readonly SquircleVariant[] = [
     }
   }
 ]
-
-export const SIMULATOR_CURRENT_DISPLAY: SquircleDisplayOverride = {
-  shapeLabel: 'round, 초상화 squircle',
-  portraitLabel: '20% / 40% squircle'
-}
 
 export type MatrixPreset = 'all' | 'core' | 'a' | 'b'
 
@@ -155,7 +136,6 @@ export function variantsForScreenFilter(filter: ScreenFilter): readonly Squircle
   return [variantOf(filter)]
 }
 
-// current는 제품 기본 CSS(2px, round, CharacterSummary 현행 초상화)를 그대로 두기 위해 오버라이드를 넣지 않는다.
 export function variantScopeStyle(variant: SquircleVariant): CSSProperties | undefined {
   if (variant.id === 'current') {
     return undefined

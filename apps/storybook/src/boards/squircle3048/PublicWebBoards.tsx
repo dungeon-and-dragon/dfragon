@@ -16,7 +16,6 @@ import { SquircleVariantCard, usePortalVariantSync, VariantToolbar } from './Squ
 import {
   SCREEN_FILTER_ITEMS,
   type ScreenFilter,
-  SIMULATOR_CURRENT_DISPLAY,
   type SquircleVariant,
   variantsForScreenFilter
 } from './squircle-variants'
@@ -87,21 +86,16 @@ export function PublicWebSimulatorBoard({
         onValueChange={setFilter}
       />
       <div className="squircle3048-stack">
-        {visibleVariants.map((variant) => {
-          const displayOverride = variant.id === 'current' ? SIMULATOR_CURRENT_DISPLAY : undefined
-
-          return (
-            <SquircleVariantCard
-              key={variant.id}
-              variant={variant}
-              bodyClassName="squircle3048-screen-body"
-              displayOverride={displayOverride}
-              onActivate={setHoveredVariant}
-            >
-              <SimulatorPreview />
-            </SquircleVariantCard>
-          )
-        })}
+        {visibleVariants.map((variant) => (
+          <SquircleVariantCard
+            key={variant.id}
+            variant={variant}
+            bodyClassName="squircle3048-screen-body"
+            onActivate={setHoveredVariant}
+          >
+            <SimulatorPreview />
+          </SquircleVariantCard>
+        ))}
       </div>
     </div>
   )

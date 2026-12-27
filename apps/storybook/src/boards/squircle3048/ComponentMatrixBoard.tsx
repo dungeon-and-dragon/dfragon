@@ -274,7 +274,7 @@ function VariantColumn({ variant }: { variant: SquircleVariant }): React.JSX.Ele
           {SAMPLE_SKILLS.map((skill) => (
             <span
               key={skill.skillId}
-              className="size-game-icon box-border inline-flex shrink-0 items-center justify-center rounded-control border border-line-strong bg-inset"
+              className="size-game-icon box-border inline-flex shrink-0 items-center justify-center rounded-icon border border-line-strong bg-inset"
             >
               <SkillSprite icon={skill.icon} label={skill.name} />
             </span>

@@ -3,7 +3,6 @@ import { type ReactNode, useEffect } from 'react'
 import {
   applyPortalVariant,
   hasOpenInteractivePortal,
-  type SquircleDisplayOverride,
   type SquircleVariant,
   variantScopeStyle
 } from './squircle-variants'
@@ -40,24 +39,36 @@ export function VariantToolbar<Value extends string>({
   )
 }
 
+function currentCorners() {
+  const styles = getComputedStyle(document.documentElement)
+  const shape = CSS.supports('corner-shape: squircle') ? 'squircle' : 'round'
+  const badge = styles.getPropertyValue('--radius-badge').trim()
+  const icon = styles.getPropertyValue('--radius-icon').trim()
+  const control = styles.getPropertyValue('--radius-control').trim()
+  const panel = styles.getPropertyValue('--radius-panel').trim()
+  const portrait = styles.getPropertyValue('--radius-portrait').trim()
+
+  return {
+    shape,
+    tokens: { badge, icon, control, panel, portrait }
+  }
+}
+
 export function SquircleVariantCard({
   variant,
   scopeRef,
   bodyClassName,
-  displayOverride,
   onActivate,
   children
 }: {
   variant: SquircleVariant
   scopeRef?: React.Ref<HTMLDivElement>
   bodyClassName?: string
-  displayOverride?: SquircleDisplayOverride
   onActivate?: (variant: SquircleVariant) => void
   children: ReactNode
 }): React.JSX.Element {
-  const { id, label, shape, tokens } = variant
-  const shapeLabel = displayOverride?.shapeLabel ?? shape
-  const portraitLabel = displayOverride?.portraitLabel ?? tokens.portrait
+  const { id, label } = variant
+  const { shape, tokens } = variant.id === 'current' ? currentCorners() : variant
   const scopeClassName =
     bodyClassName !== undefined ? `squircle3048-scope ${bodyClassName}` : 'squircle3048-scope'
   const scopeStyle = variantScopeStyle(variant)
@@ -82,7 +93,7 @@ export function SquircleVariantCard({
       <div className="squircle3048-card-head">
         <div className="squircle3048-card-title-row">
           <h2 className="squircle3048-card-title">{label}</h2>
-          <span className="badge badge-sm bg-inset text-fg-muted num">{shapeLabel}</span>
+          <span className="badge badge-sm bg-inset text-fg-muted num">{shape}</span>
         </div>
         <dl className="squircle3048-token-list">
           <div className="squircle3048-token-pair">
@@ -103,7 +114,7 @@ export function SquircleVariantCard({
           </div>
           <div className="squircle3048-token-pair">
             <dt>portrait</dt>
-            <dd>{portraitLabel}</dd>
+            <dd>{tokens.portrait}</dd>
           </div>
         </dl>
       </div>
