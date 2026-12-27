@@ -155,10 +155,19 @@ export function startNeopleRequestLog(service: Service, writeLine: (line: string
   function rotate(now: number) {
     const second = Math.floor(now / SECOND_MS)
 
-    if (current.second !== second) {
-      flush()
-      current = createSecond(second, inFlight)
+    if (current.second === second) {
+      return
     }
+
+    flush()
+
+    // 두 집계 사이에는 전송 시작과 완료가 없어 동시 실행 수가 그대로다.
+    while (inFlight > 0 && current.second + 1 < second) {
+      current = createSecond(current.second + 1, inFlight)
+      flush()
+    }
+
+    current = createSecond(second, inFlight)
   }
 
   const timer = setInterval(() => rotate(Date.now()), SECOND_MS).unref()
@@ -247,6 +256,7 @@ export function startNeopleRequestLog(service: Service, writeLine: (line: string
     stop() {
       clearInterval(timer)
       calls.stop()
+      rotate(Date.now())
       flush()
       current = createSecond(current.second, 0)
     }
