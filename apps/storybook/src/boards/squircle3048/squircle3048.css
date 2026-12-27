@@ -1,0 +1,274 @@
+.squircle3048-board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: var(--spacing-4);
+  background-color: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+:root[data-theme='public-web'] .squircle3048-board {
+  background-color: var(--color-web-outer);
+}
+
+.squircle3048-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-line);
+  background-color: var(--color-canvas);
+}
+
+.squircle3048-toolbar-title {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-heading);
+}
+
+.squircle3048-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--squircle3048-cols, 5), minmax(0, 1fr));
+  gap: var(--spacing-3);
+  align-items: start;
+}
+
+@media (width < 900px) {
+  .squircle3048-board {
+    padding: var(--spacing-2);
+    gap: var(--spacing-3);
+  }
+
+  .squircle3048-matrix-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.squircle3048-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+}
+
+.squircle3048-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  background-color: var(--color-canvas);
+}
+
+.squircle3048-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-3);
+  border-bottom: 1px solid var(--color-line);
+  background-color: var(--color-surface);
+}
+
+.squircle3048-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.squircle3048-card-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.squircle3048-token-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-2);
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.squircle3048-token-pair {
+  display: inline-flex;
+  gap: var(--spacing-1);
+}
+
+.squircle3048-token-pair dt {
+  margin: 0;
+  color: var(--color-fg-subtle);
+}
+
+.squircle3048-token-pair dd {
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+
+.squircle3048-matrix-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.squircle3048-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.squircle3048-group:last-child {
+  border-bottom: 0;
+}
+
+.squircle3048-group-label {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-medium);
+}
+
+.squircle3048-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.squircle3048-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.squircle3048-inline-popover {
+  width: 100%;
+}
+
+.squircle3048-inline-popover .confirm-popover {
+  width: 100%;
+}
+
+.squircle3048-inline-tooltip-item {
+  width: 100%;
+  max-width: 100%;
+}
+
+.squircle3048-screen-body {
+  min-width: 0;
+  padding: var(--spacing-3);
+  background-color: var(--color-web-outer, var(--color-surface));
+}
+
+@media (width < 768px) {
+  .squircle3048-screen-body {
+    padding: var(--spacing-2);
+  }
+}
+
+.squircle3048-screen-body .site-simulator-summary {
+  display: none;
+}
+
+.squircle3048-ops-frame > div {
+  min-height: auto;
+}
+
+/*
+ * 보드 스코프 안에서만 radius 토큰과 corner-shape를 덮어쓴다.
+ * current는 제품 기본 CSS(2px, round, CharacterSummary 현행 초상화)를 그대로 둔다.
+ */
+.squircle3048-scope[data-squircle-variant='a-squircle'] {
+  --radius-badge: 7px;
+  --radius-icon: 9px;
+  --radius-control: 11px;
+  --radius-panel: 18px;
+  --radius-portrait: 34%;
+  --squircle3048-corner-shape: squircle;
+}
+
+.squircle3048-scope[data-squircle-variant='b-squircle'] {
+  --radius-badge: 10px;
+  --radius-icon: 13px;
+  --radius-control: 18px;
+  --radius-panel: 28px;
+  --radius-portrait: 40%;
+  --squircle3048-corner-shape: squircle;
+}
+
+.squircle3048-scope[data-squircle-variant='a-round'] {
+  --radius-badge: 4px;
+  --radius-icon: 5px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-portrait: 18%;
+  --squircle3048-corner-shape: round;
+}
+
+.squircle3048-scope[data-squircle-variant='b-round'] {
+  --radius-badge: 6px;
+  --radius-icon: 7px;
+  --radius-control: 10px;
+  --radius-panel: 16px;
+  --radius-portrait: 20%;
+  --squircle3048-corner-shape: round;
+}
+
+.squircle3048-scope[data-squircle-variant='a-squircle'] *,
+.squircle3048-scope[data-squircle-variant='b-squircle'] * {
+  corner-shape: squircle;
+}
+
+.squircle3048-scope[data-squircle-variant='a-round'] *,
+.squircle3048-scope[data-squircle-variant='b-round'] * {
+  corner-shape: round;
+}
+
+/* 원형 요소는 squircle에서도 corner-shape: round를 유지한다. */
+.squircle3048-scope[data-squircle-variant] .rounded-full,
+.squircle3048-scope[data-squircle-variant] .status-dot,
+.squircle3048-scope[data-squircle-variant] .status-spinner,
+.squircle3048-scope[data-squircle-variant] .btn[data-loading]::after,
+.squircle3048-scope[data-squircle-variant] [data-squircle-circle] {
+  corner-shape: round;
+}
+
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) .size-game-icon,
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current'])
+  [data-squircle-role='icon'] {
+  border-radius: var(--radius-icon);
+  overflow: hidden;
+}
+
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) .portrait {
+  border-radius: var(--radius-portrait);
+  corner-shape: var(--squircle3048-corner-shape);
+}
+
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) .tooltip {
+  border-radius: var(--radius-badge);
+}
+
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current'])
+  .tooltip:has(> :is(.tooltip-card, .tooltip-portrait)),
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current']) .tooltip-card,
+.squircle3048-scope[data-squircle-variant]:not([data-squircle-variant='current'])
+  .tooltip-portrait {
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
