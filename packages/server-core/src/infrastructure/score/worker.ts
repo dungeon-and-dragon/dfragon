@@ -1,11 +1,11 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
-import type { ScoreWorkerData, ScoreWorkerMessage, ScoreWorkerRequest } from './worker-protocol.js'
 import { type NativeScore, openNativeScore } from './native.js'
 import { SCORE_WARMUP_INPUT } from './warmup-input.js'
+import type { ScoreWorkerData, ScoreWorkerJob, ScoreWorkerMessage } from './worker-protocol.js'
 
 export type ScoreWorkerPort = {
   postMessage: (message: ScoreWorkerMessage) => void
-  on(event: 'message', listener: (request: ScoreWorkerRequest) => void): unknown
+  on(event: 'message', listener: (request: ScoreWorkerJob) => void): unknown
 }
 
 export function serveScoreRequests(port: ScoreWorkerPort, score: NativeScore | null): void {
@@ -19,11 +19,11 @@ export function serveScoreRequests(port: ScoreWorkerPort, score: NativeScore | n
   score(SCORE_WARMUP_INPUT, 'equipment')
   score(SCORE_WARMUP_INPUT, 'buff')
   port.on('message', (request) => {
-    port.postMessage({
-      kind: 'result',
-      id: request.id,
-      text: score(request.input, request.calculator)
-    })
+    const text =
+      request.calculator === 'main_stat'
+        ? score(request.input, 'main_stat')
+        : score(request.input, request.calculator)
+    port.postMessage({ kind: 'result', id: request.id, text })
   })
 }
 

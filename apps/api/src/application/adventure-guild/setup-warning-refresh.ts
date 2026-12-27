@@ -1,11 +1,9 @@
 import PQueue from 'p-queue'
-import { calculateSetupWarnings } from '@dfragon/server-core/application/character-detail/index.js'
-import { cardScoreCalculator } from '@dfragon/server-core/domain/character-card/index.js'
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-detail/index.js'
-import { toScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
+import { CharacterSetupWarningChecks } from './check-setup-warnings.js'
 import type { AdventureSetupWarningRefreshDependencies } from './ports.js'
 
-const SETUP_WARNING_REFRESH_CONCURRENCY = 8
+const SETUP_WARNING_REFRESH_CONCURRENCY = 4
 const SETUP_WARNING_REFRESH_TIMEOUT_MS = 60_000
 
 export class AdventureSetupWarningRefresh {
@@ -49,22 +47,30 @@ export class AdventureSetupWarningRefresh {
       this.shutdown.signal,
       AbortSignal.timeout(SETUP_WARNING_REFRESH_TIMEOUT_MS)
     ])
-    const { payloads, role, items, fetchedAt, missingItems } = await this.ports.loadScoreSource(
-      identity,
+    const source = await this.ports.loadWarningSource(identity, signal)
+    const { checks, failed } = await new CharacterSetupWarningChecks(
+      source,
+      this.ports,
       signal
-    )
-    signal.throwIfAborted()
-    const input = toScoreEngineInput(payloads, items)
-    const result = missingItems
-      ? null
-      : await this.ports.calculateScore(input, cardScoreCalculator(role), signal)
-    signal.throwIfAborted()
-    const setup = await calculateSetupWarnings(
-      { input, result, score: null, missingItems },
-      (replacement, calculator) => this.ports.calculateScore(replacement, calculator, signal)
-    )
-    // 교체 계산에서 시간이 초과돼도 이미 판정한 경고는 저장한다.
+    ).check()
     this.shutdown.signal.throwIfAborted()
-    await this.ports.recordSetupWarnings({ ...identity, observedAt: fetchedAt, ...setup })
+    const entries = Object.entries(checks)
+    const checked = entries.filter((entry) => entry[1] !== null)
+    if (checked.length === 0) {
+      this.ports.reportFailure('CHARACTER_SETUP_WARNINGS_RECORD_FAILED')
+
+      return
+    }
+
+    await this.ports.recordSetupWarnings({
+      ...identity,
+      observedAt: source.fetchedAt,
+      warnings: checked.flatMap(([, warnings]) => warnings ?? []),
+      checkedKinds: checked.map(([kind]) => kind),
+      complete: checked.length === entries.length
+    })
+    if (failed && !this.shutdown.signal.aborted) {
+      this.ports.reportFailure('CHARACTER_SETUP_WARNINGS_RECORD_FAILED')
+    }
   }
 }

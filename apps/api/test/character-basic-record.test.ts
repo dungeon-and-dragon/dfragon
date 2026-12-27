@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import {
   type CharacterBasicInput,
   type CharacterHistoryInput,
@@ -14,12 +14,15 @@ import {
 } from '@dfragon/database'
 import type { HttpAppHandle } from '@dfragon/http-server'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
-import type {
-  CharacterPayload,
-  CharacterPayloads
+import {
+  characterDetailSections,
+  type CharacterDetailSection,
+  type CharacterPayload,
+  type CharacterPayloads
 } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { ScoreEngineResult } from '@dfragon/server-core/domain/score/index.js'
 import type {
+  MainStatResult,
   ScoreWorker,
   ScoreWorkerMessage
 } from '@dfragon/server-core/infrastructure/score/index.js'
@@ -176,6 +179,9 @@ function payloadsWith(
 async function listen(
   options: Pick<
     ApiHttpAppOptions,
+    | 'account'
+    | 'adventureGuild'
+    | 'adventureSettings'
     | 'details'
     | 'timelineRequests'
     | 'recordCharacterBasic'
@@ -212,21 +218,24 @@ const engineResult: ScoreEngineResult = {
   display: { role: 'dealer', switchingLevel: 3, buff30: null, buff50: null }
 }
 
+type ScoreWorkerJob = Parameters<ScoreWorker['postMessage']>[0]
+
 function scoring(
-  result: () => ScoreEngineResult
+  result: (request: ScoreWorkerJob) => ScoreEngineResult | MainStatResult | null
 ): Pick<ApiHttpAppOptions, 'scoreLibraryPath' | 'spawnScoreWorker'> {
   const worker = (): ScoreWorker => {
     const events = new EventEmitter()
     const on = events.on.bind(events)
-    const reply = (id: number): ScoreWorkerMessage => {
-      const text = JSON.stringify(result())
+    const reply = (request: ScoreWorkerJob): ScoreWorkerMessage => {
+      const value = result(request)
+      const text = value === null ? null : JSON.stringify(value)
 
-      return { kind: 'result', id, text }
+      return { kind: 'result', id: request.id, text }
     }
 
     return {
-      postMessage: ({ id }) => {
-        queueMicrotask(() => events.emit('message', reply(id)))
+      postMessage: (request) => {
+        queueMicrotask(() => events.emit('message', reply(request)))
       },
       on,
       terminate: async () => undefined
@@ -822,6 +831,8 @@ test('누락한 아이템 상세를 다시 받으면 같은 관측 시각에 증
   ])
 })
 
+const warningKinds = ['amplification', 'missingEnchant', 'buffCreature', 'awakeningCooldown']
+
 test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장한 뒤 주간 표에 반영한다', {
   timeout: 10_000
 }, async (t) => {
@@ -829,7 +840,7 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
   const characters = [
     { ...basic, characterId: 'unavailable' },
     { ...basic, serverId: 'siroco', characterId: 'fixed' },
-    { ...basic, characterId: 'missing-item' }
+    { ...basic, characterId: 'partial' }
   ].map((row) => ({
     ...row,
     fetchedAt: new Date('2026-11-06T00:00:00Z'),
@@ -848,6 +859,7 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
   const requested: string[] = []
   const failures: string[] = []
   const otherWrites: string[] = []
+  let calculations = 0
   const { app } = await createApiHttpApp({
     search: { searchCharacters: async () => assert.fail('검색 요청') },
     todayGrade: { fetchShopGrade: async () => assert.fail('등급 요청') },
@@ -869,9 +881,13 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
       timeline.repository
     ),
     details: {
-      fetchDetails: async (identity) => {
-        requested.push(`${identity.serverId}/${identity.characterId}`)
-        if (identity.characterId === 'unavailable') {
+      fetchDetails: async () => assert.fail('전체 상세 요청'),
+      fetchSection: async (identity, section) => {
+        requested.push(`${identity.serverId}/${identity.characterId}/${section}`)
+        if (
+          identity.characterId === 'unavailable' ||
+          (identity.characterId === 'partial' && section === 'buff_creature')
+        ) {
           throw new Error('synthetic provider failure')
         }
         const fixed = identity.characterId === 'fixed'
@@ -883,11 +899,15 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
           ]
         }
 
-        return payloads
+        return payloads[section]
       },
-      catalog: new CatalogService(async () => new Map())
+      catalog: new CatalogService(async () => assert.fail('아이템 상세 요청'))
     },
-    ...scoring(() => ({ ...engineResult, calculator: 'buff' })),
+    ...scoring(() => {
+      calculations++
+
+      return null
+    }),
     recordCharacterBasic: async () => {
       otherWrites.push('basic')
     },
@@ -943,7 +963,7 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
   assert.deepEqual(await response.json(), { accepted: true })
   await savingFixed.promise
   assert.deepEqual(timeline.keys().toSorted(), [
-    'sync/cain/missing-item/0',
+    'sync/cain/partial/0',
     'sync/cain/unavailable/0',
     'sync/siroco/fixed/0'
   ])
@@ -959,15 +979,331 @@ test('내 모험단 갱신은 타임라인과 별도로 세팅 경고를 저장�
     t.signal.throwIfAborted()
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
-  assert.deepEqual(requested.toSorted(), ['cain/missing-item', 'cain/unavailable', 'siroco/fixed'])
-  assert.deepEqual(failures, ['CHARACTER_SETUP_WARNINGS_RECORD_FAILED'])
+  assert.deepEqual(requested.toSorted(), [
+    'cain/partial/buff_creature',
+    'cain/partial/equipment',
+    'cain/partial/skill_style',
+    'cain/unavailable/equipment',
+    'siroco/fixed/buff_creature',
+    'siroco/fixed/equipment',
+    'siroco/fixed/skill_style'
+  ])
+  assert.equal(calculations, 0)
+  assert.deepEqual(failures, [
+    'CHARACTER_SETUP_WARNINGS_RECORD_FAILED',
+    'CHARACTER_SETUP_WARNINGS_RECORD_FAILED'
+  ])
   assert.equal(saved.get('fixed')?.complete, true)
-  assert.equal(saved.get('missing-item')?.complete, false)
+  assert.deepEqual(saved.get('fixed')?.checkedKinds, warningKinds)
+  assert.equal(saved.get('partial')?.complete, false)
+  assert.deepEqual(saved.get('partial')?.checkedKinds, [
+    'amplification',
+    'missingEnchant',
+    'awakeningCooldown'
+  ])
   assert.deepEqual(
     (await readWeekly()).map((row: { setupWarnings: unknown }) => row.setupWarnings),
     [[awakening], [], [missingEnchant, awakening]]
   )
   assert.deepEqual(otherWrites, [])
+})
+
+async function refreshWarnings(
+  t: TestContext,
+  payloads: CharacterPayloads,
+  results: readonly (ScoreEngineResult | MainStatResult)[]
+) {
+  const records: CharacterSetupWarningsInput[] = []
+  const sections: CharacterDetailSection[] = []
+  const calculations: ScoreWorkerJob[] = []
+  const catalogItems: string[] = []
+  const { app, origin } = await listen({
+    ...ownedAdventureOptions(
+      {
+        ...emptyAdventureGuildRepository,
+        readAdventureCharacters: async () => [
+          {
+            ...basicFields,
+            fetchedAt: new Date('2026-11-06T00:00:00Z'),
+            dealerSkillLearned: null,
+            equipmentSet: null,
+            oathSet: null,
+            score: null
+          }
+        ]
+      },
+      memoryTimelineRequests().repository
+    ),
+    details: {
+      fetchDetails: async () => assert.fail('전체 상세를 섹션별로 받는다'),
+      fetchSection: async (_identity, section) => {
+        sections.push(section)
+
+        return payloads[section]
+      },
+      catalog: new CatalogService(async (itemIds) => {
+        catalogItems.push(...itemIds)
+
+        return new Map(itemIds.map((itemId) => [itemId, { itemId }]))
+      })
+    },
+    ...scoring((request) => {
+      calculations.push(request)
+      const result = results[calculations.length - 1]
+      if (result === undefined) {
+        return null
+      }
+
+      return result
+    }),
+    recordCharacterSetupWarnings: async (input) => {
+      records.push(input)
+    }
+  })
+  t.after(() => app.close())
+  const refresh = new URL(`${ownedAdventurePath}/refresh`, origin)
+
+  assert.equal((await ownedFetch(refresh, { method: 'POST' })).status, 200)
+  for (;;) {
+    t.signal.throwIfAborted()
+    const response = await ownedFetch(refresh)
+    assert.equal(response.status, 200)
+    const { pending } = await response.json()
+    if (!pending) {
+      break
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  assert.equal(records.length, 1)
+
+  return { record: records[0]!, sections, calculations, catalogItems }
+}
+
+const warningJacket = { slotId: 'JACKET', slotName: '상의', itemId: 'a'.repeat(32) }
+
+test('고정 주스탯 딜러는 장비와 주스탯 계산만으로 증폭과 마법부여를 판정한다', {
+  timeout: 10_000
+}, async (t) => {
+  const payloads = payloadsWith(basicFields)
+  payloads.equipment.equipment = [{ ...warningJacket, amplificationName: '차원의 지능' }]
+
+  const { record, sections, calculations, catalogItems } = await refreshWarnings(t, payloads, [
+    { mainStat: '힘' }
+  ])
+
+  assert.deepEqual(sections, ['equipment'])
+  assert.deepEqual(catalogItems, [])
+  assert.deepEqual(
+    calculations.map(({ calculator, input }) => ({ calculator, input })),
+    [
+      {
+        calculator: 'main_stat',
+        input: {
+          jobName: basicFields.jobName,
+          jobGrowName: basicFields.jobGrowName,
+          role: 'dealer'
+        }
+      }
+    ]
+  )
+  assert.deepEqual(record.checkedKinds, warningKinds)
+  assert.equal(record.complete, true)
+  assert.deepEqual(record.warnings, [
+    { kind: 'amplification', slotName: '상의', actualStat: '지능', expectedStat: '힘' },
+    { kind: 'missingEnchant', slotName: '상의' }
+  ])
+})
+
+test('딜러 장비에 증폭이 없으면 엔진을 부르지 않고 마법부여를 판정한다', {
+  timeout: 10_000
+}, async (t) => {
+  const payloads = payloadsWith(basicFields)
+  payloads.equipment.equipment = [warningJacket]
+
+  const { record, sections, calculations, catalogItems } = await refreshWarnings(t, payloads, [])
+
+  assert.deepEqual(sections, ['equipment'])
+  assert.deepEqual(calculations, [])
+  assert.deepEqual(catalogItems, [])
+  assert.deepEqual(record.checkedKinds, warningKinds)
+  assert.equal(record.complete, true)
+  assert.deepEqual(record.warnings, [{ kind: 'missingEnchant', slotName: '상의' }])
+})
+
+const exorcist = { jobName: '프리스트(남)', jobGrowName: '眞 퇴마사' }
+const darkKnight = { jobName: '다크나이트', jobGrowName: '眞 다크나이트' }
+const engineResultWithIntelligence: ScoreEngineResult = {
+  ...engineResult,
+  display: { ...engineResult.display, mainStat: '지능' }
+}
+
+for (const { name, job, strength, expectedSections, calculators, results } of [
+  {
+    name: '힘과 지능이 다른 퇴마사는 장비와 상태만 조회한다',
+    job: exorcist,
+    strength: 5000,
+    expectedSections: ['equipment', 'status'],
+    calculators: ['main_stat', 'main_stat'],
+    results: [{ needs: 'status' }, { mainStat: '지능' }]
+  },
+  {
+    name: '힘과 지능이 같은 퇴마사는 전체 상세로 주스탯을 계산한다',
+    job: exorcist,
+    strength: 6000,
+    expectedSections: characterDetailSections,
+    calculators: ['main_stat', 'main_stat', 'equipment'],
+    results: [{ needs: 'status' }, { needs: 'full' }, engineResultWithIntelligence]
+  },
+  {
+    name: '다크나이트는 전체 상세로 주스탯을 계산한다',
+    job: darkKnight,
+    strength: 5000,
+    expectedSections: characterDetailSections,
+    calculators: ['main_stat', 'equipment'],
+    results: [{ needs: 'full' }, engineResultWithIntelligence]
+  }
+] as const) {
+  test(name, { timeout: 10_000 }, async (t) => {
+    const payloads = payloadsWith({ ...basicFields, ...job })
+    const status = [
+      { name: '힘', value: strength },
+      { name: '지능', value: 6000 }
+    ]
+    payloads.status.status = status
+    payloads.equipment.equipment = [
+      { ...warningJacket, amplificationName: '차원의 힘', enchant: { explain: '추가 효과' } }
+    ]
+
+    const { record, sections, calculations, catalogItems } = await refreshWarnings(
+      t,
+      payloads,
+      results
+    )
+
+    assert.equal(sections[0], 'equipment')
+    assert.deepEqual(sections.toSorted(), expectedSections.toSorted())
+    assert.deepEqual(
+      calculations.map(({ calculator }) => calculator),
+      calculators
+    )
+    const mainStatInputs = calculations
+      .filter(({ calculator }) => calculator === 'main_stat')
+      .map(({ input }) => input)
+    const jobInput = { ...job, role: 'dealer' }
+    assert.deepEqual(
+      mainStatInputs,
+      job === exorcist ? [jobInput, { ...jobInput, status }] : [jobInput]
+    )
+    const usesFullScore = calculators.some((calculator) => calculator === 'equipment')
+    assert.deepEqual(catalogItems, usesFullScore ? [warningJacket.itemId] : [])
+    assert.equal(record.complete, true)
+    assert.deepEqual(record.warnings, [
+      { kind: 'amplification', slotName: '상의', actualStat: '힘', expectedStat: '지능' }
+    ])
+  })
+}
+
+test('버퍼 남크루는 체력과 정신력 증폭을 인정하고 같은 크리쳐의 교체 점수는 비교하지 않는다', {
+  timeout: 10_000
+}, async (t) => {
+  const job = { jobName: '프리스트(남)', jobGrowName: '眞 크루세이더' }
+  const payloads = payloadsWith(
+    { ...basicFields, ...job },
+    {
+      style: {
+        active: [{ name: '운명의 창', skillId: 'spear' }],
+        passive: [{ name: '묵상', level: 1 }],
+        evolution: []
+      }
+    }
+  )
+  const status = [
+    { name: '체력', value: 8000 },
+    { name: '정신력', value: 8000 }
+  ]
+  payloads.status.status = status
+  const enchant = { explain: '추가 효과' }
+  payloads.equipment.equipment = [
+    { ...warningJacket, amplificationName: '차원의 체력', enchant },
+    { slotId: 'PANTS', slotName: '하의', amplificationName: '차원의 정신력', enchant },
+    { slotId: 'WAIST', slotName: '허리', amplificationName: '차원의 힘', enchant }
+  ]
+  const itemId = 'b'.repeat(32)
+  payloads.creature.creature = { itemId, artifact: [{ slotColor: 'RED' }] }
+  payloads.buff_creature.skill = { buff: { creature: [{ itemId }] } }
+
+  const { record, sections, calculations, catalogItems } = await refreshWarnings(t, payloads, [
+    { needs: 'status' },
+    { mainStat: '정신력' }
+  ])
+
+  assert.equal(sections[0], 'equipment')
+  assert.deepEqual(sections.toSorted(), [
+    'buff_creature',
+    'creature',
+    'equipment',
+    'skill_style',
+    'status'
+  ])
+  assert.deepEqual(catalogItems, [])
+  const jobInput = { ...job, role: 'buffer' }
+  assert.deepEqual(
+    calculations.map(({ calculator, input }) => ({ calculator, input })),
+    [
+      { calculator: 'main_stat', input: jobInput },
+      { calculator: 'main_stat', input: { ...jobInput, status } }
+    ]
+  )
+  assert.deepEqual(record.checkedKinds, warningKinds)
+  assert.equal(record.complete, true)
+  assert.deepEqual(record.warnings, [
+    { kind: 'amplification', slotName: '허리', actualStat: '힘', expectedStat: '정신력' },
+    { kind: 'awakeningCooldown', skillName: '운명의 창' }
+  ])
+})
+
+test('등록 크리쳐와 착용 크리쳐가 다르면 전체 상세로 교체 전후 버프 점수를 비교한다', {
+  timeout: 10_000
+}, async (t) => {
+  const payloads = payloadsWith(
+    { ...basicFields, jobName: '아처', jobGrowName: '眞 뮤즈' },
+    {
+      style: {
+        active: [{ name: '사운드 오브 뮤즈', skillId: 'sound' }],
+        evolution: [{ skillId: 'sound', type: 2 }]
+      }
+    }
+  )
+  const equipped = { itemId: 'b'.repeat(32) }
+  const registered = { itemId: 'c'.repeat(32) }
+  payloads.creature.creature = equipped
+  payloads.buff_creature.skill = { buff: { creature: [registered] } }
+  const buffResult: ScoreEngineResult = {
+    ...engineResult,
+    calculator: 'buff',
+    display: { ...engineResult.display, role: 'buffer' }
+  }
+
+  const { record, sections, calculations, catalogItems } = await refreshWarnings(t, payloads, [
+    buffResult,
+    { ...buffResult, score: 1900 }
+  ])
+
+  assert.equal(sections[0], 'equipment')
+  assert.deepEqual(sections.toSorted(), characterDetailSections.toSorted())
+  assert.deepEqual(catalogItems.toSorted(), [equipped.itemId, registered.itemId])
+  const registeredCreatures = calculations.map(({ calculator, input }) => {
+    assert.ok(calculator === 'buff')
+
+    return input.buff_equip_creature.skill
+  })
+  assert.deepEqual(registeredCreatures, [
+    { buff: { creature: [registered] } },
+    { buff: { creature: [equipped] } }
+  ])
+  assert.deepEqual(record.checkedKinds, warningKinds)
+  assert.equal(record.complete, true)
+  assert.deepEqual(record.warnings, [{ kind: 'buffCreature' }])
 })
 
 test('개발 모드의 내 모험단 갱신은 요청을 받아도 대기 작업을 만들지 않는다', async (t) => {
@@ -1002,7 +1338,10 @@ test('모험단 경고의 크리쳐 교체 계산이 시간 초과되면 이미 
 }, async (t) => {
   const timeout = new AbortController()
   t.mock.method(AbortSignal, 'timeout', () => timeout.signal)
-  const payloads = payloadsWith({ ...basicFields, jobName: '아처', jobGrowName: '眞 뮤즈' })
+  const payloads = payloadsWith(
+    { ...basicFields, jobName: '아처', jobGrowName: '眞 뮤즈' },
+    { style: { active: [], evolution: [] } }
+  )
   payloads.equipment.equipment = [{ slotId: 'JACKET', slotName: '상의' }]
   payloads.creature.creature = { itemId: 'equipped' }
   payloads.buff_creature.skill = { buff: { creature: [{ itemId: 'registered' }] } }
@@ -1011,13 +1350,18 @@ test('모험단 경고의 크리쳐 교체 계산이 시간 초과되면 이미 
   const settled = deferred()
   let calculations = 0
   const refresh = new AdventureSetupWarningRefresh({
-    loadScoreSource: async () => ({
-      payloads,
-      role: 'buffer',
-      items: new Map(),
+    loadWarningSource: async () => ({
       fetchedAt,
-      missingItems: false
+      load: async (section) => payloads[section],
+      full: async () => ({
+        payloads,
+        role: 'buffer',
+        items: new Map(),
+        fetchedAt,
+        missingItems: false
+      })
     }),
+    mainStat: async () => assert.fail('증폭 없는 장비의 주스탯 요청'),
     calculateScore: async (_input, calculator, signal) => {
       calculations++
       if (calculations === 2) {
@@ -1025,7 +1369,7 @@ test('모험단 경고의 크리쳐 교체 계산이 시간 초과되면 이미 
         signal.throwIfAborted()
       }
 
-      return { ...engineResult, calculator }
+      return { ...engineResult, calculator, display: { ...engineResult.display, role: 'buffer' } }
     },
     recordSetupWarnings: async (record) => {
       records.push(record)
@@ -1044,7 +1388,11 @@ test('모험단 경고의 크리쳐 교체 계산이 시간 초과되면 이미 
       ...character,
       observedAt: fetchedAt,
       complete: false,
-      warnings: [{ kind: 'missingEnchant', slotName: '상의' }]
+      warnings: [
+        { kind: 'missingEnchant', slotName: '상의' },
+        { kind: 'awakeningCooldown', skillName: '사운드 오브 뮤즈' }
+      ],
+      checkedKinds: ['amplification', 'missingEnchant', 'awakeningCooldown']
     }
   ])
 })

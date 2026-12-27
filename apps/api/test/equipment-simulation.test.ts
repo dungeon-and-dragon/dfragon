@@ -137,6 +137,7 @@ function scoring(reply: Reply = ({ calculator, input }) => engineResult(calculat
 
     return {
       postMessage: (request) => {
+        assert.ok(request.calculator !== 'main_stat')
         requests.push(request)
         queueMicrotask(() => events.emit('message', answer(request)))
       },
@@ -1095,6 +1096,7 @@ test('점수 계산을 기다리는 시뮬레이션이 있을 때 app을 닫으�
     scoreLibraryPath: SYNTHETIC_LIBRARY_PATH,
     spawnScoreWorker: () => ({
       postMessage: (request) => {
+        assert.ok(request.calculator !== 'main_stat')
         pending = request
         markCalculating()
       },
