@@ -1,3 +1,4 @@
+import { SitePostsPanel } from '#ops-components/SitePostsPanel'
 import { AuctionOrbPanel } from '#ops-components/AuctionOrbPanel'
 import { Tabs } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
@@ -103,6 +104,8 @@ function PageContent({ page }: { page: OpsPageId }): React.JSX.Element {
       return <PatchSkillPanel />
     case 'professions':
       return <ProfessionRecipesPanel />
+    case 'site-posts':
+      return <SitePostsPanel />
     case 'search-filters':
       return <SearchFiltersPanel />
     case 'ops':
