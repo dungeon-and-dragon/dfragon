@@ -237,7 +237,7 @@ function rowsNamed(...names: string[]): unknown[] {
   return names.map((name) => expect.stringContaining(name))
 }
 
-function heart(element: HTMLElement, characterName: string): HTMLButtonElement {
+function favoriteButton(element: HTMLElement, characterName: string): HTMLButtonElement {
   const row = [...element.querySelectorAll('li')].find((item) =>
     item.textContent?.includes(characterName)
   )!
@@ -281,16 +281,17 @@ it('작은 검색창 드롭다운은 최근 본 캐릭터 아래에 즐겨찾기
   expect(favoritesOnly.querySelector('li a')?.getAttribute('href')).toBe('/c/prey/recent-1')
 })
 
-it('작은 검색창 즐겨찾기 절의 하트를 누르면 그 줄이 빠지고 초점은 이름 칸으로 간다', async () => {
+it('작은 검색창에서 별을 눌러 즐겨찾기를 해제하면 그 줄이 빠지고 초점은 이름 칸으로 간다', async () => {
   useRecentCharacterStore.setState({ recentCharacters: [recentCharacter('recent-1', '하늘', 115)] })
   useFavoriteCharacterStore.setState({ favoriteCharacters: [savedCharacter('favorite-1', '바다')] })
   await renderSearchBox()
   const dropdown = await openSavedDropdown()
-  const favoriteHeart = heart(section(dropdown, '즐겨찾기'), '바다')
-  expect(favoriteHeart.getAttribute('aria-label')).toBe('즐겨찾기 해제')
+  const favoriteStar = favoriteButton(section(dropdown, '즐겨찾기'), '바다')
+  expect(favoriteStar.getAttribute('aria-label')).toBe('즐겨찾기 해제')
+  expect(favoriteStar.getAttribute('aria-pressed')).toBe('true')
 
-  await act(async () => favoriteHeart.focus())
-  await act(async () => favoriteHeart.click())
+  await act(async () => favoriteStar.focus())
+  await act(async () => favoriteStar.click())
 
   expect(savedDropdown()).toBe(dropdown)
   expect([...dropdown.querySelectorAll('h3')].map((title) => title.textContent)).toEqual([
@@ -393,35 +394,33 @@ it('큰 검색창에서 아래 방향키로 최근 마지막 항목까지 이동
   expect(rowTexts(section(dropdown, '즐겨찾기'))).toEqual(rowsNamed('바다'))
 })
 
-it('최근 절의 빈 하트를 누르면 즐겨찾기 절에 생기고, 즐겨찾기 절의 하트를 누르면 빠지며 드롭다운은 열려 있다', async () => {
+it('최근 본 캐릭터의 별로 즐겨찾기에 추가하고 즐겨찾기에서 해제해도 드롭다운은 열린 채로 유지된다', async () => {
   useRecentCharacterStore.setState({ recentCharacters: [recentCharacter('recent-1', '하늘', 115)] })
   await renderSearchBox('large')
   const dropdown = await openSavedDropdown()
-  const recentHeart = heart(section(dropdown, '최근 본 캐릭터'), '하늘')
-  expect(recentHeart.getAttribute('aria-label')).toBe('즐겨찾기에 더하기')
+  const recentStar = favoriteButton(section(dropdown, '최근 본 캐릭터'), '하늘')
+  expect(recentStar.getAttribute('aria-label')).toBe('즐겨찾기에 더하기')
+  expect(recentStar.getAttribute('aria-pressed')).toBe('false')
 
-  await act(async () => recentHeart.focus())
-  await act(async () => recentHeart.click())
+  await act(async () => recentStar.focus())
+  await act(async () => recentStar.click())
 
   expect(rowTexts(section(dropdown, '즐겨찾기'))).toEqual(rowsNamed('하늘'))
-  expect(heart(section(dropdown, '즐겨찾기'), '하늘').getAttribute('aria-label')).toBe(
-    '즐겨찾기 해제'
-  )
-  expect(heart(section(dropdown, '최근 본 캐릭터'), '하늘').getAttribute('aria-label')).toBe(
-    '즐겨찾기 해제'
-  )
+  const favoriteStar = favoriteButton(section(dropdown, '즐겨찾기'), '하늘')
+  expect(favoriteStar.getAttribute('aria-label')).toBe('즐겨찾기 해제')
+  expect(favoriteStar.getAttribute('aria-pressed')).toBe('true')
+  expect(recentStar.getAttribute('aria-label')).toBe('즐겨찾기 해제')
+  expect(recentStar.getAttribute('aria-pressed')).toBe('true')
 
-  const favoriteHeart = heart(section(dropdown, '즐겨찾기'), '하늘')
-  await act(async () => favoriteHeart.focus())
-  await act(async () => favoriteHeart.click())
+  await act(async () => favoriteStar.focus())
+  await act(async () => favoriteStar.click())
 
   expect(savedDropdown()).toBe(dropdown)
   expect(section(dropdown, '즐겨찾기').querySelector('p')?.textContent).toBe(
     '즐겨찾기한 캐릭터가 없습니다.'
   )
-  expect(heart(section(dropdown, '최근 본 캐릭터'), '하늘').getAttribute('aria-label')).toBe(
-    '즐겨찾기에 더하기'
-  )
+  expect(recentStar.getAttribute('aria-label')).toBe('즐겨찾기에 더하기')
+  expect(recentStar.getAttribute('aria-pressed')).toBe('false')
   expect(document.activeElement).toBe(nameInput())
   expect(useFavoriteCharacterStore.getState().favoriteCharacters).toEqual([])
 })

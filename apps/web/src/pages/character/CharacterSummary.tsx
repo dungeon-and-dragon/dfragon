@@ -90,7 +90,7 @@ export function CharacterSummary({
           <h1 className="screen-title min-w-0 flex-1">
             {character.characterName ?? MISSING_VALUE}
           </h1>
-          {favorite != null && <FavoriteToggle character={favorite} icon="star" />}
+          {favorite != null && <FavoriteToggle character={favorite} />}
         </div>
         <div className={LINE}>
           <ServerBadge serverId={character.serverId} />
