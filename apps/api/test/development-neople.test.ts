@@ -46,18 +46,12 @@ test('개발 검색과 초상화는 요청 간격과 본문을 받는 동시 호
     })
   }
   t.mock.method(globalThis, 'fetch', mockFetch)
-  const options = createApiRuntimeOptions(
-    await readRuntimeConfiguration({
-      PORT: '3000',
-      NEOPLE_API_KEY: 'synthetic-key',
-      DFRAGON_DEPLOYMENT: 'dev',
-      DB_HOST: '127.0.0.1',
-      DB_PORT: '5432',
-      DB_NAME: 'dfragon_dev',
-      DB_USERNAME: 'dfragon_dev_api',
-      DB_PASSWORD: 'synthetic'
-    })
-  )
+  const configuration = await readRuntimeConfiguration({
+    PORT: '3000',
+    NEOPLE_API_KEY: 'synthetic-key'
+  })
+
+  const options = createApiRuntimeOptions({ ...configuration, development: true })
   assert(options.fetchCharacterImage)
   const image = options.fetchCharacterImage
   const search = options.search.searchCharacters
@@ -87,4 +81,40 @@ test('개발 검색과 초상화는 요청 간격과 본문을 받는 동시 호
     await Promise.allSettled(initial)
     await options.closeDatabase?.()
   }
+})
+
+test('DNF980 이후 검색과 가격 조회를 막아도 이미지 요청은 계속 보낸다', async (t) => {
+  const hosts: string[] = []
+  const mockFetch: typeof fetch = async (input) => {
+    assert(input instanceof Request)
+    const { hostname } = new URL(input.url)
+    hosts.push(hostname)
+
+    if (hostname === 'img-api.neople.co.kr') {
+      return new Response('image', { headers: { 'Content-Type': 'image/png' } })
+    }
+
+    return Response.json({ error: { code: 'DNF980' } })
+  }
+
+  t.mock.method(globalThis, 'fetch', mockFetch)
+  const options = createApiRuntimeOptions(
+    await readRuntimeConfiguration({ PORT: '3000', NEOPLE_API_KEY: 'synthetic-key' })
+  )
+
+  const query = { serverId: 'cain', characterName: '합성', limit: 10 }
+  const search = options.search.searchCharacters
+
+  await assert.rejects(search(query), { kind: 'unavailable' })
+  await assert.rejects(search(query), { kind: 'unavailable' })
+  assert(options.soulPrices)
+  await assert.rejects(options.soulPrices.fetchLowestListing('레어 소울 결정'), {
+    kind: 'unavailable'
+  })
+  assert(options.fetchCharacterImage)
+  const characterId = 'a'.repeat(32)
+  const image = await options.fetchCharacterImage({ serverId: 'cain', characterId }, t.signal)
+
+  assert.deepEqual(image, Buffer.from('image'))
+  assert.deepEqual(hosts, ['api.neople.co.kr', 'img-api.neople.co.kr'])
 })
