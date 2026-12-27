@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
+  type AdventureCharacterVisibility,
   type DatabaseClient,
   createDatabaseAccountStore,
   createDatabaseAdventureSettingsStore,
@@ -14,11 +15,15 @@ import {
   recordCharacter,
   recordCharacterBasic,
   recordCharacterScore,
+  recordContentClearPopulation,
+  recordContentClears,
   saveEpicSoulEquipment
 } from '@dfragon/database'
+import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
   DatabaseAdventureGuildRepository,
+  DatabaseRankingStatsRepository,
   createAdventureSettingsRepository
 } from '../src/infrastructure/database/index.js'
 import type { FetchVerificationEquipment } from '../src/application/adventure-verification/ports.js'
@@ -157,6 +162,8 @@ async function startApi(
         ? { repository: createDatabaseAdventureVerificationStore(client), fetchEquipment }
         : undefined,
     adventureGuild: new DatabaseAdventureGuildRepository(client),
+    rankingStats: new DatabaseRankingStatsRepository(client),
+    clearStats: new DatabaseClearStatsRepository(client),
     adventureSettings: createAdventureSettingsRepository(client, false),
     writeAccessLog: () => undefined
   })
@@ -419,6 +426,22 @@ test('공개 시즌 활동은 공개 캐릭터의 저장된 집계만 반환하�
   assert.deepEqual(await newOwnerActivity.json(), ownedActivity)
   const afterTransfer = await getActivity()
   assert.deepEqual(await afterTransfer.json(), emptyActivity)
+  const remove = await request(`${ownedPath}/characters`, visitor, {
+    targets: [visibleKey],
+    visibility: 'removed'
+  })
+
+  assert.equal(remove.status, 204)
+  const afterRemoval = await getActivity()
+  assert.deepEqual(await afterRemoval.json(), emptyActivity)
+  const remaining = await (await request(`${ownedPath}/${daysPath}`, visitor)).json()
+  assert.deepEqual(
+    remaining.days[0].oaths.map(({ name }: { name: string }) => name),
+    ['숨긴 서약']
+  )
+  const timeline = await (await request(`${ownedPath}/timeline?kind=clear`, visitor)).json()
+  const timelineIds = timeline.items.map(({ characterId }: { characterId: string }) => characterId)
+  assert.deepEqual([...new Set(timelineIds)], [hidden.characterId])
   assert.deepEqual(await countTimelineSyncRequests(client), queuedBefore)
 })
 
@@ -923,7 +946,8 @@ test('개명한 모험단의 대기 캐릭터가 anchor보다 먼저 수집되�
     {
       serverId: candidate.serverId,
       characterId: candidate.characterId,
-      adventureName: current
+      adventureName: current,
+      removed: false
     }
   ])
 
@@ -1195,4 +1219,187 @@ test('모험단 공개 검색은 유일한 정확한 이름만 찾고 확정되�
   const ambiguous = await search(name)
   assert.equal(ambiguous.status, 404)
   assert.deepEqual(await ambiguous.json(), notFound)
+})
+
+test('소유자는 인증 캐릭터까지 제거하고 공개나 숨김으로 복구할 수 있으며 기존 visible 요청도 처리한다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const name = `복구-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, name, '인증 캐릭터')
+  const member = await enroll(client, name, '다른 캐릭터')
+  const { adventureId } = anchor
+  await claim(client, owner.id, name, anchor)
+  const request = await startApi(t, client)
+  const path = `${accountPath}/${adventureId}/characters`
+  const keys = [anchor, member].map(({ serverId, characterId }) => ({ serverId, characterId }))
+  const update = async (patch: Record<string, unknown>) => {
+    const response = await request(path, owner, patch)
+    assert.equal(response.status, 204)
+  }
+
+  const check = async (
+    anchorState: AdventureCharacterVisibility,
+    memberState: AdventureCharacterVisibility
+  ) => {
+    const where = { adventureId }
+    const hidden = await client.adventureHiddenCharacter.findMany({ where })
+    const removed = await client.adventureRemovedCharacter.findMany({ where })
+    const response = await request(path, owner)
+    assert.equal(response.status, 200)
+    const { characters } = await response.json()
+    assert.equal(characters.length, 2)
+    const states = {
+      public: [true, false, false],
+      hidden: [false, true, false],
+      removed: [false, false, true]
+    }
+
+    for (const [id, expected] of [
+      [anchor.characterId, anchorState],
+      [member.characterId, memberState]
+    ] as const) {
+      const matches = ({ characterId }: { characterId: string }) => characterId === id
+      const row = characters.find(matches)
+      assert.equal(row.visibility, expected)
+      assert.deepEqual([row.visible, hidden.some(matches), removed.some(matches)], states[expected])
+    }
+  }
+
+  const store = createDatabaseAdventureSettingsStore(client)
+
+  assert.equal((await request(path, owner, { targets: 'all', visibility: 'invalid' })).status, 400)
+  await update({ targets: keys, visible: false })
+  await check('hidden', 'hidden')
+  await update({ targets: [keys[0]], visibility: 'removed', visible: true })
+  await check('removed', 'hidden')
+  assert.equal(await store.publicLinkForCharacter(anchor), null)
+  assert.equal((await store.publicLinkForName(name))?.hasVisibleCharacters, false)
+  assert.deepEqual((await store.publicCharacters(adventureId))?.characters, [])
+  assert.deepEqual(await store.legacyCharacters(name), [])
+  assert.deepEqual(await readAdventureNames(client, [anchor]), [
+    { ...keys[0], adventureName: name, removed: true }
+  ])
+  await update({ targets: 'all', visibility: 'removed' })
+  await check('removed', 'removed')
+  assert.equal(await store.publicLinkForName(name), null)
+  await update({ targets: [keys[1]], visibility: 'hidden' })
+  await check('removed', 'hidden')
+  await update({ targets: [keys[0]], visibility: 'public' })
+  await check('public', 'hidden')
+  assert.equal((await store.publicLinkForCharacter(anchor))?.hasVisibleCharacters, true)
+  const restored = await request(`/public/adventures/${adventureId}/characters`)
+  const publicCharacters = await restored.json()
+  assert.deepEqual(characterIds(publicCharacters), [anchor.characterId])
+  await update({ targets: 'all', visible: true })
+  await check('public', 'public')
+})
+
+test('제거한 캐릭터를 장비, 주간 현황과 갱신 대상에서 빼고 남아 있는 동기화 요청도 무시한다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const name = `갱신-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, name, '인증 캐릭터')
+  const member = await enroll(client, name, '다른 캐릭터')
+  await claim(client, owner.id, name, anchor)
+  const request = await startApi(t, client)
+  const path = `${accountPath}/${anchor.adventureId}`
+  const get = async (route: string) => (await request(`${path}/${route}`, owner)).json()
+  const update = async (
+    { serverId, characterId }: typeof anchor,
+    visibility: AdventureCharacterVisibility
+  ) => {
+    const response = await request(`${path}/characters`, owner, {
+      targets: [{ serverId, characterId }],
+      visibility
+    })
+
+    assert.equal(response.status, 204)
+  }
+
+  await update(anchor, 'removed')
+  await update(member, 'hidden')
+  const weekly = await get('weekly')
+  assert.deepEqual(characterIds(weekly), [member.characterId])
+  const equipment = await get('equipment')
+  assert.deepEqual(characterIds(equipment.servers[0]), [member.characterId])
+  assert.equal((await request(`${path}/refresh`, owner, {})).status, 200)
+  const jobs = await client.timelineSyncRequest.findMany({
+    where: { kind: 'sync', characterId: { in: [anchor.characterId, member.characterId] } }
+  })
+
+  assert.deepEqual(
+    jobs.map((job) => job.characterId),
+    [member.characterId]
+  )
+  assert.deepEqual(await get('refresh'), { pending: true })
+  await update(member, 'removed')
+  assert.deepEqual(await get('refresh'), { pending: false })
+  await update(member, 'public')
+  assert.deepEqual(await get('refresh'), { pending: true })
+})
+
+test('제거와 복구를 저장한 뒤에는 캐시한 랭킹 페이지 수와 주간 클리어 수를 다시 센다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const name = `집계-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, name, '집계 대상')
+  await claim(client, owner.id, name, anchor)
+  const { adventureId, serverId, characterId } = anchor
+  const key = { serverId, characterId }
+  const contentId = 'michaela-hard'
+  const weekStart = new Date('2026-11-04T21:00:00Z')
+  const clearedAt = new Date('2026-11-05T03:00:00Z')
+  await client.character.update({
+    where: { serverId_characterId: key },
+    data: { equipmentSetId: characterId }
+  })
+  await recordContentClearPopulation(client, {
+    contentId,
+    weekStart,
+    population: 1,
+    adventurePopulation: 1,
+    minFame: null,
+    jobs: [],
+    collectedAt: clearedAt,
+    closed: true
+  })
+  await recordContentClears(client, [
+    { ...key, contentId, kind: 'raid', weekStart, clearedAt, ratio: null }
+  ])
+  const request = await startApi(t, client)
+  const check = async (expected: number) => {
+    const ranking = await request(`/rankings/fame?equipmentSetId=${characterId}`)
+    const { pageCount, characters } = await ranking.json()
+    assert.equal(pageCount, expected)
+    assert.equal(characters.length, expected)
+    const stats = await request('/stats/clears')
+    const { contents } = await stats.json()
+    const content = contents.find(({ id }: { id: string }) => id === contentId)
+    const week = content.weeks.find(
+      ({ weekStart }: { weekStart: string }) => weekStart === '2026-11-05'
+    )
+
+    assert.equal(week.cleared, expected)
+  }
+
+  const path = `${accountPath}/${adventureId}/characters`
+
+  try {
+    await check(1)
+    assert.equal(
+      (await request(path, owner, { targets: 'all', visibility: 'removed' })).status,
+      204
+    )
+    await check(0)
+    assert.equal((await request(path, owner, { targets: 'all', visible: false })).status, 204)
+    await check(1)
+  } finally {
+    await client.contentClear.deleteMany({ where: { ...key, contentId } })
+  }
 })

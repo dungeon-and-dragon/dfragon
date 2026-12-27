@@ -700,7 +700,9 @@ test('후보마다 DB에 저장된 모험단명을 한 번에 읽어 붙이고 �
       readAdventureNames: async (characters) => {
         reads.push(characters.map(({ serverId, characterId }) => `${serverId}/${characterId}`))
 
-        return [{ serverId: 'cain', characterId: 'stored', adventureName: '합성모험단' }]
+        return [
+          { serverId: 'cain', characterId: 'stored', adventureName: '합성모험단', removed: false }
+        ]
       }
     },
     async (input) => ({
@@ -740,7 +742,9 @@ test('캐시한 후보에도 모험단명은 응답할 때마다 DB에서 새로
   const service = new CharacterSearchService(
     {
       ...emptyCharacterSearchRepository,
-      readAdventureNames: async () => [{ serverId: 'cain', characterId: 'renamed', adventureName }]
+      readAdventureNames: async () => [
+        { serverId: 'cain', characterId: 'renamed', adventureName, removed: false }
+      ]
     },
     async (input) => {
       searches++
@@ -872,6 +876,7 @@ test('Neople 점검 중 일반 검색은 DB에 저장한 같은 이름 캐릭터
     {
       ...emptyCharacterSearchRepository,
       searchCharacters: async () => [storedRow('cain', 'stored', 100)],
+      readAdventureNames: async () => assert.fail('DB 검색에서 이미 제거 상태를 적용했다'),
       readCharacterScores: async () => [
         {
           serverId: 'cain',
@@ -986,4 +991,40 @@ test('API app은 점검 중 일반 검색에 받은 DB 검색 함수를 쓰고 �
     body.rows.map((row: { characterId: string }) => row.characterId),
     ['stored']
   )
+})
+
+test('일반 검색과 캐시된 후보에서 제거한 캐릭터만 빼고 복구하면 다시 보여 준다', async () => {
+  let removed = false
+  const service = new CharacterSearchService(
+    {
+      ...emptyCharacterSearchRepository,
+      readAdventureNames: async () => [
+        { serverId: 'cain', characterId: 'same', adventureName: '모험단', removed }
+      ]
+    },
+    async () => {
+      const cain = candidateRow(characterName, 'same')
+      const siroco = candidateRow(characterName, 'same')
+
+      return { rows: [cain, { ...siroco, serverId: 'siroco', serverName: '시로코' }] }
+    },
+    neopleCharacterImageUrl
+  )
+
+  const input = candidateInput(characterName)
+  const servers = ({ rows }: NeopleCharacterSearchResult) => rows.map(({ serverId }) => serverId)
+
+  const initial = await service.candidates(input)
+  assert.deepEqual(servers(initial.result), ['cain', 'siroco'])
+  removed = true
+  const search = await service.search({ ...input, limit: 1 })
+  assert.deepEqual(servers(search), ['siroco'])
+  const cached = await service.candidates(input)
+  assert.equal(cached.source, 'cache')
+  assert.deepEqual(servers(cached.result), ['siroco'])
+  removed = false
+  const restoredSearch = await service.search(input)
+  assert.deepEqual(servers(restoredSearch), ['cain', 'siroco'])
+  const restored = await service.candidates(input)
+  assert.deepEqual(servers(restored.result), ['cain', 'siroco'])
 })

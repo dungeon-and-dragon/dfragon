@@ -71,6 +71,7 @@ export function ownedAdventureOptions(
 
             const rows = characters.map((character) => ({
               ...character,
+              visibility: 'public' as const,
               visible: true,
               weekly: true
             }))
