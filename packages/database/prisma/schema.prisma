@@ -922,3 +922,19 @@ model DnfNewsLink {
 
   @@map("dnf_news_links")
 }
+
+model DnfNotification {
+  kind             String
+  targetKey        String    @map("target_key")
+  content          String
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  status           String    @default("pending")
+  attemptCount     Int       @default(0) @map("attempt_count")
+  nextRetryAt      DateTime? @map("next_retry_at") @db.Timestamptz(3)
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(3)
+  discordMessageId String?   @map("discord_message_id")
+
+  @@id([kind, targetKey])
+  @@index([status, nextRetryAt])
+  @@map("dnf_notifications")
+}
