@@ -16,11 +16,26 @@ import {
 
 export type FetchTransport = (request: Request, init?: RequestInit) => Promise<Response>
 export type ScheduleNeopleRequest = <Result>(
-  request: () => Promise<Result>,
+  request: (onFetch?: () => void) => Promise<Result>,
   signal?: AbortSignal
 ) => Promise<Result>
 
 export const sendNeopleRequest: ScheduleNeopleRequest = (request) => request()
+
+export function scheduledFetch(
+  transport: FetchTransport | undefined,
+  onFetch?: () => void
+): FetchTransport {
+  return (request, init) => {
+    const fetch = transport ?? globalThis.fetch.bind(globalThis)
+
+    try {
+      return fetch(request, init)
+    } finally {
+      onFetch?.()
+    }
+  }
+}
 
 export interface NeopleMaintenanceGuard {
   refresh(): Promise<void> | undefined
@@ -94,7 +109,6 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
 
   const neople = ky.create({
     baseUrl: deps.origin,
-    fetch: deps.fetch,
     headers: { apikey: apiKey },
     redirect: 'error',
     retry: 0,
@@ -112,37 +126,31 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
 
         checkMaintenance()
 
-        return await schedule(
-          () =>
-            neople
-              .get(path, {
-                ...options,
-                ...((recordCall || maintenance) && {
-                  fetch: async (request: Request, init?: RequestInit) => {
-                    const refresh = maintenance?.refresh()
+        return await schedule((onFetch) => {
+          const send = scheduledFetch(deps.fetch, onFetch)
 
-                    if (refresh) {
-                      await refresh
-                    }
+          return neople
+            .get(path, {
+              ...options,
+              fetch: async (request: Request, init?: RequestInit) => {
+                const refresh = maintenance?.refresh()
 
-                    checkMaintenance()
+                if (refresh) {
+                  await refresh
+                }
 
-                    if (!request.signal.aborted) {
-                      recordCall?.(operation)
-                    }
+                checkMaintenance()
+                request.signal.throwIfAborted()
+                recordCall?.(operation)
 
-                    const fetch = deps.fetch ?? globalThis.fetch.bind(globalThis)
-
-                    return fetch(request, init)
-                  }
-                }),
-                // Only parseJson sees the response status while ky's .json() keeps its timeout on the body read.
-                // Reading response.text() directly after awaiting the request would leave the body unbounded.
-                parseJson: (rawBody, { response }) => readBody(rawBody, response, maintenance)
-              })
-              .json(schema),
-          options.signal
-        )
+                return send(request, init)
+              },
+              // Only parseJson sees the response status while ky's .json() keeps its timeout on the body read.
+              // Reading response.text() directly after awaiting the request would leave the body unbounded.
+              parseJson: (rawBody, { response }) => readBody(rawBody, response, maintenance)
+            })
+            .json(schema)
+        }, options.signal)
       } catch (error) {
         if (error instanceof NeopleRequestFailure) {
           throw error
