@@ -33,8 +33,7 @@ const config: StorybookConfig = {
         ...viteConfig.resolve,
         alias: aliases,
         dedupe: ['react', 'react-dom']
-      },
-      define: { ...viteConfig.define, __BUILD_COMMIT__: JSON.stringify('storybook') }
+      }
     }
   }
 }
