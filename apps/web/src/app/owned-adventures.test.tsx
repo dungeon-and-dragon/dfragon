@@ -2009,6 +2009,57 @@ function observeRosterWidth() {
   }
 }
 
+it('터치 주간 현황은 헤더 드래그를 끄고 열 설정에서 화면에 표시된 폭을 8px씩 조절한다', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(matchMedia(query), { matches: query === '(pointer: coarse)' })
+  )
+  const setWidth = observeRosterWidth()
+  await openWeeklyRoster()
+  await setWidth(375)
+  const header = [...main().querySelectorAll('th')].find((cell) => cell.textContent === '디레지에')!
+  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 59, 40))
+  expect(main().querySelector('thead [draggable="true"]')).toBeNull()
+  expect(main().querySelector('thead [aria-label$="열 너비 조절"]')).toBeNull()
+  const drag = new Event('dragstart', { bubbles: true, cancelable: true })
+  expect(header.dispatchEvent(drag)).toBe(false)
+
+  await clickText('main button', '열 설정')
+  const popup = document.querySelector<HTMLElement>('[role="dialog"]')!
+  const button = (label: string) =>
+    popup.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+  const wider = button('디레지에 열 너비 늘리기')
+  const narrower = button('디레지에 열 너비 줄이기')
+  const raidWidth = () =>
+    JSON.parse(localStorage.getItem(tableKey)!).ownedRoster.columns.columnSizing[
+      'raid/디레지에 레이드'
+    ]
+
+  expect(button('명성 열 너비 늘리기').disabled).toBe(true)
+  expect(button('캐릭터 열 너비 늘리기').disabled).toBe(false)
+  await act(async () => wider.click())
+  expect(raidWidth()).toBe(67)
+  await act(async () => narrower.click())
+  expect(raidWidth()).toBe(59)
+  await act(async () => narrower.click())
+  expect(raidWidth()).toBe(51)
+  await act(async () => narrower.click())
+  expect(raidWidth()).toBe(48)
+  expect(narrower.disabled).toBe(true)
+
+  const visibility = [...popup.querySelectorAll('label')]
+    .find((label) => label.textContent === '디레지에')!
+    .querySelector<HTMLElement>('[role="checkbox"]')!
+  await act(async () => visibility.click())
+  expect(wider.disabled).toBe(true)
+  await act(async () => visibility.click())
+  expect(wider.disabled).toBe(false)
+  expect(narrower.disabled).toBe(true)
+  await clickText('main button', '열 설정')
+  await resetRoster()
+  expect(localStorage.getItem(tableKey)).toBeNull()
+})
+
 it('넓은 주간 현황에서 각 열에 여유 폭을 나누고 조절한 열만 저장한다', async () => {
   const setWidth = observeRosterWidth()
   await openWeeklyRoster()
