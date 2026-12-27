@@ -6,12 +6,7 @@ import {
   createNeopleCharacterBasic,
   pacePrioritizedNeopleRequests
 } from '#infrastructure/neople/index.js'
-import {
-  createNeopleItemDetails,
-  createNeopleItemSearch,
-  createNeopleLowestLevelListing,
-  createNeopleLowestListing
-} from '@dfragon/server-core/infrastructure/neople/index.js'
+import { createNeopleItemDetails } from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
 import {
@@ -70,10 +65,7 @@ export async function startCharacterCollector(
   const readConcurrency = () => configuration.concurrency
   const fetchBasic = createNeopleCharacterBasic(neople)
   const jobs = createWorkerJobs(client, {
-    fetchItemDetails: createNeopleItemDetails(neople),
-    fetchLowestListing: createNeopleLowestListing(neople),
-    fetchLowestLevelListing: createNeopleLowestLevelListing(neople),
-    findItem: createNeopleItemSearch(neople)
+    fetchItemDetails: createNeopleItemDetails(neople)
   })
   const scheduler = new JobSchedulerService(new DatabaseJobRepository(client), {
     jobs,

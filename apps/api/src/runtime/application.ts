@@ -9,12 +9,14 @@ import {
   verifyDevelopmentConnection
 } from '@dfragon/database'
 import { type RecordNeopleCall, createNeopleClient, createNeopleImageClient } from '@dfragon/neople'
+import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
   createNeopleCatalog,
   createNeopleCharacterDetails,
   createNeopleCharacterSection,
   createNeopleLowestListing as createAuctionListing,
+  createNeopleLowestLevelListing,
   createNeopleItemSearch
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
@@ -39,7 +41,10 @@ import {
 } from '#infrastructure/neople/index.js'
 import { createDiscordOAuth } from '#infrastructure/discord/index.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
-import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
+import {
+  DatabaseAuctionPriceRepository,
+  DatabaseClearStatsRepository
+} from '@dfragon/server-core/infrastructure/database/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from './api-app.js'
 import type { readRuntimeConfiguration } from './configuration.js'
 import { createDevelopmentNeopleScheduler } from './development-neople.js'
@@ -80,6 +85,7 @@ function createDatabaseSubscribers(
   | 'rankingStats'
   | 'readRecipeVisibility'
   | 'labItems'
+  | 'createLabPrices'
   | 'clearStats'
 > &
   Pick<
@@ -156,6 +162,14 @@ function createDatabaseSubscribers(
     rankingStats: new DatabaseRankingStatsRepository(client),
     readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
+    createLabPrices: (reportSaveFailure) =>
+      new AuctionPriceService(
+        new DatabaseAuctionPriceRepository(client),
+        createAuctionListing(neople),
+        createNeopleLowestLevelListing(neople),
+        createNeopleItemSearch(neople),
+        reportSaveFailure
+      ),
     clearStats: new DatabaseClearStatsRepository(clearStatsClient)
   }
 }

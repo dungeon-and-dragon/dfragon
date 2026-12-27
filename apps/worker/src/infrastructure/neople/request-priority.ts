@@ -14,12 +14,10 @@ type NeopleDispatch = <Result>(
 
 function dispatchNeople(dispatch: NeopleDispatch): WorkerNeople {
   return {
-    auction: (query) => dispatch((neople) => neople.auction(query)),
     characterBasic: (identity) => dispatch((neople) => neople.characterBasic(identity)),
     characterTimeline: (identity, query) =>
       dispatch((neople) => neople.characterTimeline(identity, query)),
-    multiItems: (itemIds, signal) => dispatch((neople) => neople.multiItems(itemIds, signal)),
-    searchItems: (query) => dispatch((neople) => neople.searchItems(query))
+    multiItems: (itemIds, signal) => dispatch((neople) => neople.multiItems(itemIds, signal))
   }
 }
 

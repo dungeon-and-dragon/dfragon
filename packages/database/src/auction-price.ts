@@ -1,3 +1,5 @@
+import { labItemBaseName } from '@dfragon/lib/lab-items'
+import { isVariantGroupedKind, VARIANT_GROUPED_KINDS } from './lab-candidate-variant.js'
 import type { DatabaseClient } from './client.js'
 
 export type AuctionPriceEntry = {
@@ -9,23 +11,55 @@ export type AuctionPriceEntry = {
 }
 
 export type LabItemPriceTarget = {
+  baseName?: string
   itemName: string
   exchanged: boolean
   categories: string[]
+  checkedAt: Date | null
 }
 
 // 같은 이름이 여러 묶음에 있으면, 한 묶음에서라도 재화 비용을 붙인 이름은 경매장에서 찾지 않는다.
 export async function readLabItemPriceTargets(
   client: DatabaseClient
 ): Promise<LabItemPriceTarget[]> {
-  return client.$queryRaw<LabItemPriceTarget[]>`
-    SELECT
-      "item_name" AS "itemName",
-      bool_or("currency_id" IS NOT NULL) AS "exchanged",
-      array_agg(DISTINCT "category" ORDER BY "category") AS "categories"
-    FROM "lab_items"
-    GROUP BY "item_name"
-    ORDER BY "item_name"`
+  const registered = await client.$queryRaw<LabItemPriceTarget[]>`
+    SELECT i."item_name" AS "itemName",
+      bool_or(i."currency_id" IS NOT NULL) AS "exchanged",
+      array_agg(DISTINCT i."category" ORDER BY i."category") AS "categories",
+      CASE WHEN bool_or(i."currency_id" IS NOT NULL) AND p."unit_price" IS NOT NULL
+        THEN NULL ELSE p."checked_at" END AS "checkedAt"
+    FROM "lab_items" i
+    LEFT JOIN "auction_prices" p ON p."item_name" = i."item_name"
+    GROUP BY i."item_name", p."unit_price", p."checked_at"
+    ORDER BY i."item_name"`
+  if (!registered.some(({ categories }) => categories.some(isVariantGroupedKind))) {
+    return registered
+  }
+
+  const byName = new Map(registered.map((target) => [target.itemName, target]))
+  const variants = await client.$queryRaw<
+    { itemName: string; kind: string; checkedAt: Date | null }[]
+  >`
+    SELECT c."item_name" AS "itemName", c."kind", p."checked_at" AS "checkedAt"
+    FROM "lab_candidates" c
+    LEFT JOIN "auction_prices" p ON p."item_name" = c."item_name"
+    WHERE c."kind" = ANY(${[...VARIANT_GROUPED_KINDS]}::text[])`
+  for (const { itemName, kind, checkedAt } of variants) {
+    const baseName = labItemBaseName(itemName)
+    const base = byName.get(baseName)
+    if (itemName === baseName || !base || !base.categories.includes(kind) || base.exchanged) {
+      continue
+    }
+
+    const existing = byName.get(itemName)
+    if (existing) {
+      existing.baseName = baseName
+    } else {
+      registered.push({ itemName, baseName, categories: [kind], exchanged: false, checkedAt })
+    }
+  }
+
+  return registered
 }
 
 export async function recordAuctionPrice(

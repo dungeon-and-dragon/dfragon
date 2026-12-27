@@ -23,4 +23,5 @@ export interface JobRepository {
 export interface JobRunCleanupRepository {
   deleteJobRunsFinishedBefore(before: Date): Promise<number>
   deleteWorkerEventsBefore(before: Date): Promise<number>
+  deleteAuctionPriceHistoryBefore(before: Date): Promise<number>
 }
