@@ -8,6 +8,9 @@ catalog:
   '@base-ui/react': 1.9.0
   '@biomejs/biome': 2.6.8
   '@date-fns/tz': 1.5.0
+  '@dnd-kit/abstract': 0.5.4
+  '@dnd-kit/dom': 0.5.4
+  '@dnd-kit/react': 0.5.4
   '@hono/node-server': 2.1.11
   '@prisma/adapter-pg': 7.10.1
   '@prisma/client': 7.10.1

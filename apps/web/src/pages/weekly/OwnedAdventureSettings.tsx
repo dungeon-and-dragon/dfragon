@@ -1,13 +1,11 @@
+import { type DragOperation, Modifier, type Plugins } from '@dnd-kit/abstract'
+import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers'
+import { Accessibility, AutoScroller, type DragDropManager, type Draggable } from '@dnd-kit/dom'
+import { RestrictToElement } from '@dnd-kit/dom/modifiers'
+import { DragDropProvider, type DragEndEvent, PointerSensor } from '@dnd-kit/react'
+import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { Button, ConfirmPopover, Popover, Switch, TableScroll, useDataTable } from '@dfragon/ui'
-import {
-  type DragEvent,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  type SyntheticEvent,
-  useEffect,
-  useRef
-} from 'react'
+import { type DragEvent, type KeyboardEvent, type ReactNode, useCallback } from 'react'
 import type { OwnedAdventure } from '#entities/account'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import {
@@ -27,8 +25,63 @@ import { type OrderTargets, moveByKey, orderTargets, useOrderDraft } from './use
 import { useUnsavedOrderGuard } from './useUnsavedOrderGuard'
 
 const ADVENTURE_ORDER_DATA = 'application/x-dfragon-adventure-order'
-const CHARACTER_ORDER_DATA = 'application/x-dfragon-character-order'
 const DESKTOP_POINTER_QUERY = '(hover: hover) and (pointer: fine)'
+
+const CHARACTER_ORDER_HANDLE = '[data-character-order-handle]'
+const CHARACTER_ORDER_SENSORS = [
+  PointerSensor.configure({
+    activatorElements: (source) => [source.element],
+    preventActivation(event, source) {
+      const { handle } = source
+      const { target } = event
+
+      if (
+        event.pointerType !== 'mouse' ||
+        !(target instanceof Element) ||
+        !(handle instanceof HTMLElement) ||
+        handle.offsetWidth === 0 ||
+        !handle.ownerDocument.defaultView?.matchMedia(DESKTOP_POINTER_QUERY).matches
+      ) {
+        return true
+      }
+
+      const control = target.closest('a, button')
+
+      return control !== null && control !== handle
+    }
+  })
+]
+
+class RoundCharacterRowPosition extends Modifier {
+  apply({ source, transform }: DragOperation<Draggable>) {
+    const ratio = source?.element?.ownerDocument.defaultView?.devicePixelRatio ?? 1
+    const y = Math.round(transform.y * ratio) / ratio
+
+    return { x: 0, y }
+  }
+}
+
+const CHARACTER_ORDER_MODIFIERS = [
+  RestrictToVerticalAxis,
+  RestrictToElement.configure({
+    element: ({ source }) => source?.element?.closest('tbody') ?? null
+  }),
+  RoundCharacterRowPosition
+]
+const CHARACTER_ORDER_SCROLL = AutoScroller.configure({
+  threshold: { x: 0, y: 0.08 },
+  acceleration: 10
+})
+
+function configureCharacterOrderPlugins(
+  defaults: Plugins<DragDropManager>
+): Plugins<DragDropManager> {
+  // 기본 안내는 Space로 드래그를 시작하라고 하지만, 이 표의 순서 버튼은 화살표 키를 쓴다.
+  return [
+    ...defaults.filter((plugin) => plugin !== AutoScroller && plugin !== Accessibility),
+    CHARACTER_ORDER_SCROLL
+  ]
+}
 
 function adventureKey(adventure: OwnedAdventure): string {
   return adventure.adventureId
@@ -356,6 +409,20 @@ function TeamFlagSettings({
     ]
   })
 
+  function finishCharacterDrag({ canceled, operation }: DragEndEvent): void {
+    const { source } = operation
+
+    if (canceled || !isSortable(source) || typeof source.id !== 'string') {
+      return
+    }
+
+    const target = table.rows[source.index]
+
+    if (target !== undefined) {
+      move(source.id, target.id)
+    }
+  }
+
   if (rows.length === 0) {
     return null
   }
@@ -365,13 +432,20 @@ function TeamFlagSettings({
       <table className="table table-fixed">
         {table.colgroup}
         <thead>{table.header}</thead>
-        <tbody>
-          {table.rows.map((row) => (
-            <FlagRow key={row.id} id={row.id} disabled={actions.pending} onMove={move}>
-              {row.cells}
-            </FlagRow>
-          ))}
-        </tbody>
+        <DragDropProvider
+          plugins={configureCharacterOrderPlugins}
+          sensors={CHARACTER_ORDER_SENSORS}
+          modifiers={CHARACTER_ORDER_MODIFIERS}
+          onDragEnd={finishCharacterDrag}
+        >
+          <tbody>
+            {table.rows.map((row, index) => (
+              <FlagRow key={row.id} id={row.id} index={index} disabled={actions.pending}>
+                {row.cells}
+              </FlagRow>
+            ))}
+          </tbody>
+        </DragDropProvider>
       </table>
     </TableScroll>
   )
@@ -379,139 +453,40 @@ function TeamFlagSettings({
 
 function FlagRow({
   id,
+  index,
   disabled,
-  onMove,
   children
 }: {
   id: string
+  index: number
   disabled: boolean
-  onMove: (source: string, target: string) => void
   children: ReactNode
 }): React.JSX.Element {
-  const endPreview = useRef<() => void>(undefined)
-
-  useEffect(() => () => endPreview.current?.(), [])
-
-  function prepareDrag(event: PointerEvent<HTMLTableRowElement>): void {
-    const row = event.currentTarget
-    const handle = row.querySelector<HTMLButtonElement>('[data-character-order-handle]')
-    const { target } = event
-    const control = target instanceof Element ? target.closest('a, button') : null
-    const canDrag =
-      !disabled &&
-      event.pointerType === 'mouse' &&
-      event.button === 0 &&
-      window.matchMedia(DESKTOP_POINTER_QUERY).matches &&
-      handle !== null &&
-      handle.offsetWidth > 0 &&
-      (control === null || control === handle)
-
-    row.draggable = canDrag
-  }
-
-  function resetDrag(event: SyntheticEvent<HTMLTableRowElement>): void {
-    event.currentTarget.draggable = false
-  }
-
-  function startDrag(event: DragEvent<HTMLTableRowElement>): void {
-    if (event.target !== event.currentTarget) {
-      return
-    }
-
-    if (disabled || !event.currentTarget.draggable) {
-      event.preventDefault()
-
-      return
-    }
-
-    event.dataTransfer.setData(CHARACTER_ORDER_DATA, id)
-    event.dataTransfer.effectAllowed = 'move'
-    endPreview.current = showRowDragPreview(event)
-  }
-
-  function allowDrop(event: DragEvent<HTMLTableRowElement>): void {
-    if (!disabled && event.dataTransfer.types.includes(CHARACTER_ORDER_DATA)) {
-      event.preventDefault()
-      event.dataTransfer.dropEffect = 'move'
-    }
-  }
-
-  function drop(event: DragEvent<HTMLTableRowElement>): void {
-    if (!disabled && event.dataTransfer.types.includes(CHARACTER_ORDER_DATA)) {
-      event.preventDefault()
-      onMove(event.dataTransfer.getData(CHARACTER_ORDER_DATA), id)
-    }
-  }
+  const { ref, handleRef } = useSortable({ id, index, disabled })
+  const attachRow = useCallback(
+    (row: HTMLTableRowElement | null) => {
+      handleRef(row?.querySelector(CHARACTER_ORDER_HANDLE) ?? null)
+      ref(row)
+    },
+    [ref, handleRef]
+  )
 
   const dragCursorClassName = disabled
     ? ''
-    : ' @min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:cursor-grab'
+    : ' transition-none @min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:cursor-grab'
 
   return (
     <tr
+      ref={attachRow}
       className={
-        'data-[drag-preview]:pointer-events-none data-[drag-preview]:relative data-[drag-preview]:z-raised data-[drag-preview]:bg-surface data-[drag-preview]:transition-none ' +
-        'data-[drag-preview]:outline-1 data-[drag-preview]:-outline-offset-1 data-[drag-preview]:outline-solid data-[drag-preview]:outline-signal' +
+        'data-[dnd-dragging]:relative data-[dnd-dragging]:z-raised data-[dnd-dragging]:bg-surface ' +
+        'data-[dnd-dragging]:outline-1 data-[dnd-dragging]:-outline-offset-1 data-[dnd-dragging]:outline-solid data-[dnd-dragging]:outline-signal' +
         dragCursorClassName
       }
-      onPointerDownCapture={prepareDrag}
-      onPointerUp={resetDrag}
-      onPointerCancel={resetDrag}
-      onDragStart={startDrag}
-      onDragOver={allowDrop}
-      onDrop={drop}
-      onDragEnd={resetDrag}
     >
       {children}
     </tr>
   )
-}
-
-function showRowDragPreview(event: DragEvent<HTMLTableRowElement>): () => void {
-  const row = event.currentTarget
-  const { ownerDocument } = row
-  const image = ownerDocument.createElement('canvas')
-  image.width = 1
-  image.height = 1
-  image.className = 'pointer-events-none fixed top-0 left-0'
-  ownerDocument.body.append(image)
-  event.dataTransfer.setDragImage(image, 0, 0)
-
-  const pickupOffset = event.clientY - row.getBoundingClientRect().top
-  let translation = 0
-  row.dataset.dragPreview = ''
-  const listeners = new AbortController()
-  const { signal } = listeners
-
-  function movePreview(event: globalThis.DragEvent): void {
-    const bounds = row.parentElement?.getBoundingClientRect()
-
-    if (bounds === undefined) {
-      return
-    }
-
-    const { top, height } = row.getBoundingClientRect()
-    const originalTop = top - translation
-    const previewTop = Math.min(
-      bounds.bottom - height,
-      Math.max(bounds.top, event.clientY - pickupOffset)
-    )
-    translation = previewTop - originalTop
-    row.style.translate = `0 ${translation}px`
-  }
-
-  function endPreview(): void {
-    listeners.abort()
-    image.remove()
-    delete row.dataset.dragPreview
-    row.style.removeProperty('translate')
-  }
-
-  ownerDocument.addEventListener('dragover', movePreview, { signal })
-  ownerDocument.addEventListener('drop', endPreview, { capture: true, signal })
-  row.addEventListener('dragend', endPreview, { signal })
-
-  return endPreview
 }
 
 function CharacterOrderCell({
