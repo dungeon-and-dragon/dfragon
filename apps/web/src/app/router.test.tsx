@@ -3115,10 +3115,10 @@ async function searchName(name: string, box = mainSearchBox()): Promise<void> {
   await act(async () => box.requestSubmit())
 }
 
-function searchResultRows(): [string | null, string | null][] {
-  return [...container.querySelectorAll('main section tbody tr')].map((row) => [
-    row.querySelector('a')?.getAttribute('href') ?? null,
-    row.textContent
+function searchResultCards(): [string | null, string | null][] {
+  return [...container.querySelectorAll('main section li > a')].map((card) => [
+    card.getAttribute('href'),
+    card.textContent
   ])
 }
 
@@ -3354,21 +3354,23 @@ it('캐릭터 검색을 제출하면 결과가 한 명이어도 첫 화면에 �
     serverId: 'all'
   })
   await vi.waitFor(() =>
-    expect(searchResultRows()).toEqual([['/c/cain/only-1', '카인한명크루세이더(남)50,000-50,000-']])
+    expect(searchResultCards()).toEqual([
+      ['/c/cain/only-1', '한명카인크루세이더(남)명성50,000점수-']
+    ])
   )
   expect(searchRequests().map((url) => Object.fromEntries(url.searchParams))).toEqual([
-    { characterName: '한명', serverId: 'all', limit: '200' }
+    { characterName: '한명', serverId: 'all', limit: '20' }
   ])
 
-  await act(async () => container.querySelector<HTMLAnchorElement>('main tbody a')!.click())
+  await act(async () => container.querySelector<HTMLAnchorElement>('main section li > a')!.click())
 
   await waitForPath('/c/cain/only-1')
   await act(async () => window.history.back())
   await waitForPath('/')
-  await vi.waitFor(() => expect(searchResultRows()).toHaveLength(1))
+  await vi.waitFor(() => expect(searchResultCards()).toHaveLength(1))
 })
 
-it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답을 그 순서대로 보인다', async () => {
+it('서버를 고른 캐릭터 검색은 그 서버로 찾고 응답 순서대로 카드를 보인다', async () => {
   serveCharacterSearch([
     candidateRow('카인검색1', 'cain', 'server-1', 90000, { calculator: 'buff', value: 4_120_000 }),
     candidateRow('카인검색', 'cain', 'server-2', null)
@@ -3381,9 +3383,9 @@ it('서버를 고른 캐릭터 검색은 그 서버로 찾고 명성 순 응답�
 
   await waitForPath('/')
   await vi.waitFor(() =>
-    expect(searchResultRows()).toEqual([
-      ['/c/cain/server-1', '카인카인검색1크루세이더(남)90,0004,120,00090,0004,120,000'],
-      ['/c/cain/server-2', '카인카인검색크루세이더(남)----']
+    expect(searchResultCards()).toEqual([
+      ['/c/cain/server-1', '카인검색1카인크루세이더(남)명성90,000버프 점수4,120,000'],
+      ['/c/cain/server-2', '카인검색카인크루세이더(남)명성-점수-']
     ])
   )
   expect(container.querySelector('main h1')?.textContent).toBe('검색')
@@ -3399,7 +3401,9 @@ it('캐릭터 이름 한 글자를 제출하면 첫 화면에서 그 이름으�
 
   await waitForPath('/')
   await vi.waitFor(() =>
-    expect(searchResultRows()).toEqual([['/c/cain/single-1', '카인가크루세이더(남)1,000-1,000-']])
+    expect(searchResultCards()).toEqual([
+      ['/c/cain/single-1', '가카인크루세이더(남)명성1,000점수-']
+    ])
   )
   expect(searchRequests().map((url) => url.searchParams.get('characterName'))).toEqual(['가'])
 })
@@ -3480,8 +3484,8 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   await chooseScope('카인')
   await searchName(' 큰검색 ')
 
-  const cainRows = [['/c/cain/home-1', '카인큰검색크루세이더(남)1,000-1,000-']]
-  await vi.waitFor(() => expect(searchResultRows()).toEqual(cainRows))
+  const cainCards = [['/c/cain/home-1', '큰검색카인크루세이더(남)명성1,000점수-']]
+  await vi.waitFor(() => expect(searchResultCards()).toEqual(cainCards))
   const panel = mainSearchBox().closest('.site-panel')
   expect(panel?.querySelector('.state')).toBeNull()
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
@@ -3504,8 +3508,8 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   expect(searchInput().value).toBe('다시검색')
   expect(searchScope().textContent).toBe('프레이')
   await vi.waitFor(() =>
-    expect(searchResultRows()).toEqual([
-      ['/c/prey/home-2', '프레이다시검색크루세이더(남)2,000-2,000-']
+    expect(searchResultCards()).toEqual([
+      ['/c/prey/home-2', '다시검색프레이크루세이더(남)명성2,000점수-']
     ])
   )
 
@@ -3513,7 +3517,7 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   await vi.waitFor(() => expect(searchInput().value).toBe('큰검색'))
   expect(searchScope().textContent).toBe('카인')
   expect(currentMenu()).toBe('검색')
-  expect(searchResultRows()).toEqual(cainRows)
+  expect(searchResultCards()).toEqual(cainCards)
 
   const nameSearchLink = siteMenu().querySelector<HTMLAnchorElement>('a[aria-current="page"]')!
   await act(async () => nameSearchLink.click())
@@ -3604,7 +3608,7 @@ it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택
   expect(searchRequests()).toEqual([])
 })
 
-it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 검색 주소에 남아 검색창 아래에 목록을 보이고, 줄을 그 캐릭터의 시뮬레이터 주소로 잇는다', async () => {
+it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 검색 주소에 남아 검색창 아래에 카드를 보이고 각 캐릭터의 시뮬레이터 주소로 연결한다', async () => {
   serveCharacterSearch([candidateRow('시뮬', 'cain', 'simulator-1', 1000)])
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
@@ -3620,8 +3624,8 @@ it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 �
     serverId: 'cain'
   })
   await vi.waitFor(() =>
-    expect(searchResultRows()).toEqual([
-      ['/c/cain/simulator-1/simulator', '카인시뮬크루세이더(남)1,000-1,000-']
+    expect(searchResultCards()).toEqual([
+      ['/c/cain/simulator-1/simulator', '시뮬카인크루세이더(남)명성1,000점수-']
     ])
   )
   const box = mainSearchBox()

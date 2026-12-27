@@ -204,7 +204,7 @@ it('검색으로 열면 현재 캐릭터 표시 없이 응답 순서대로 첫 1
 
   await openSearch()
   const names = () =>
-    [...container.querySelectorAll('dialog[open] li button .adventure-roster-name')].map(
+    [...container.querySelectorAll('dialog[open] li button .character-card-name')].map(
       (character) => character.textContent
     )
 
