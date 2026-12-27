@@ -104,6 +104,21 @@ test('endpoint마다 고정 경로와 encode한 값, query로 한 번 부르고 
       url: 'http://neople.test/df/auction?itemName=%EB%A0%88%EC%96%B4+%EC%86%8C%EC%9A%B8+%EA%B2%B0%EC%A0%95&wordType=match&sort=unitPrice%3Aasc&limit=10'
     },
     {
+      operation: 'auction',
+      call: (neople) =>
+        neople.auctionByItemId({ itemId: 'item+1', sort: 'unitPrice:asc', limit: 400 }),
+      body: { rows: [{ itemId: 'item+1', unitPrice: 300, count: 2 }] },
+      url: 'http://neople.test/df/auction?itemId=item%2B1&sort=unitPrice%3Aasc&limit=400'
+    },
+    {
+      operation: 'auctionSold',
+      call: (neople) => neople.auctionSold({ itemId: 'item+1', limit: 100 }),
+      body: {
+        rows: [{ itemId: 'item+1', unitPrice: 200, count: 5, soldDate: '2026-12-01 09:20:31' }]
+      },
+      url: 'http://neople.test/df/auction-sold?itemId=item%2B1&limit=100'
+    },
+    {
       operation: 'searchItems',
       call: (neople) =>
         neople.searchItems({ itemName: '레어 소울 결정', wordType: 'match', limit: 10 }),
@@ -126,6 +141,20 @@ test('endpoint마다 고정 경로와 encode한 값, query로 한 번 부르고 
     assert.equal(requests[0].redirect, 'error', url)
     assert.deepEqual(calls, [operation], url)
   }
+})
+
+test('itemId로 조회한 매물과 거래 내역에서 시세 계산에 쓰지 않는 필드도 보존한다', async () => {
+  const itemId = 'box'
+  const listing = { itemId, unitPrice: 300, count: 2, itemName: '상자', auctionNo: 123 }
+  const sale = { ...listing, soldDate: '2026-12-01 09:20:31', itemRarity: '레어' }
+  const listings = recordingClient({ rows: [listing] })
+  const sales = recordingClient({ rows: [sale] })
+
+  const listed = await listings.neople.auctionByItemId({ itemId, sort: 'unitPrice:asc', limit: 10 })
+  const sold = await sales.neople.auctionSold({ itemId, limit: 10 })
+
+  assert.deepEqual(listed.rows, [listing])
+  assert.deepEqual(sold.rows, [sale])
 })
 
 test('기본 정보에 명성, 길드가 없으면 null로 돌려준다', async () => {
