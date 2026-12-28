@@ -139,7 +139,7 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
         ),
         cell: (row) =>
           row.kind === 'equipment' ? (
-            <td className="[&_.text-game-enchant]:font-bold">
+            <td className="max-sm:whitespace-nowrap [&_.text-game-enchant]:font-bold">
               <EnchantLines options={row.item.enchants} hideMinorOnMobile />
             </td>
           ) : (
