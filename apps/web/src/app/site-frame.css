@@ -62,6 +62,14 @@
   > * {
     grid-row: 2;
   }
+
+  > .site-empty-search-logo {
+    grid-row: 1;
+    align-self: end;
+    margin-bottom: var(--spacing-6);
+    width: min(340px, 72%);
+    height: auto;
+  }
 }
 
 .site-panels {
@@ -139,10 +147,6 @@
   line-height: var(--text-xl--line-height);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
-}
-
-.site-brand-icon {
-  flex-shrink: 0;
 }
 
 .site-nav {

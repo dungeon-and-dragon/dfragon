@@ -331,8 +331,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   const brand = header.querySelector('a[aria-label="DFragon 첫 화면"]')!
   const grade = header.querySelector('[role="img"]')!
   expect(brand.getAttribute('href')).toBe('/')
-  expect(brand.textContent).toBe('DFragon')
-  expect(brand.querySelector('img')?.getAttribute('src')).toBe('/icons/dfragon-192.png')
+  expect(brand.querySelector('img[alt=""]')?.getAttribute('src')).toBe('/icons/dfragon-logo.svg')
   expect(brand.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(header.textContent).not.toContain('멀티서치')
   expect(siteMenu().closest('aside')?.querySelector('a[aria-label="DFragon 첫 화면"]')).toBeNull()
@@ -3493,6 +3492,7 @@ it('캐릭터 검색을 제출하면 결과가 한 명이어도 첫 화면에 �
   await waitForPath('/')
   expect(mainSearchBox().closest('main > .site-panels')).not.toBeNull()
   expect(container.querySelector('main .site-panel-fill')).toBeNull()
+  expect(container.querySelector('main img[src="/icons/dfragon-logo.svg"]')).toBeNull()
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     characterName: '한명',
     serverId: 'all'
@@ -3597,6 +3597,9 @@ it.each(['/', '/?utm_source=share'])(
     expect(mainSearchBox().contains(document.activeElement)).toBe(false)
     const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
     expect(panel).not.toBeNull()
+    expect(panel?.querySelector('img[alt="DFragon"]')?.getAttribute('src')).toBe(
+      '/icons/dfragon-logo.svg'
+    )
     expect(container.querySelector('main .site-panels')).toBeNull()
     expect(panel?.textContent).not.toContain('캐릭터 또는 모험단 검색')
     expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()
@@ -3741,6 +3744,7 @@ it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택
   expect(main.querySelectorAll('h1, h2, h3, table')).toHaveLength(0)
   const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
   expect(panel?.classList.contains('site-empty-search')).toBe(true)
+  expect(main.querySelector('img[src="/icons/dfragon-logo.svg"]')).toBeNull()
   expect(mainSearchBox().querySelector('[aria-label="검색 대상"]')?.textContent).toBe('전체')
   expect(panel?.textContent).not.toContain('시뮬레이션할 캐릭터 검색')
   expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()

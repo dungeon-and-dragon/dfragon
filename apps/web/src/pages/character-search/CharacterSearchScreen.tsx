@@ -25,7 +25,7 @@ export function CharacterSearchScreen({
 
   if (query === undefined) {
     return (
-      <SearchPanel>
+      <SearchPanel showLogo>
         <CharacterSearchBox key={draft} size="large" adventureDraft={draft} />
       </SearchPanel>
     )
