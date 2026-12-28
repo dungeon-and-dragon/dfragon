@@ -379,7 +379,9 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
-  const packagePrices = options.packagePrices && new PackagePricesService(options.packagePrices)
+  const packagePrices =
+    options.packagePrices &&
+    new PackagePricesService(options.packagePrices, options.sitePosts?.hasPublishedAnalysis)
   const professions = new ProfessionsService(
     options.readRecipeVisibility,
     options.professionPrices ?? {

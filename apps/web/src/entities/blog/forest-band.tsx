@@ -1,56 +1,60 @@
-import type { PackageAction, PackageDefinition } from '@dfragon/lib/package-analysis'
+import {
+  FOREST_BAND,
+  type PackageAction,
+  type PackageDefinition
+} from '@dfragon/lib/package-analysis'
 import type { PackageArticle, PackageItemData } from './package-analysis'
 
 const prices = {
   bundle: {
-    marketId: 'e974d2eac46f0c8b23b83d4da389fa57',
+    marketId: FOREST_BAND.marketIds.bundle,
     name: '숲속의 유랑악단 패키지',
     lowest: 32_888_888,
     sold: 33_000_000
   },
   avatar: {
-    marketId: '702d33e99edb55d23cac4c9970ef44ee',
+    marketId: FOREST_BAND.marketIds.avatar,
     name: '숲속의 유랑악단 아바타 풀세트 상자',
     lowest: 9_080_000,
     sold: 8_663_971
   },
   title: {
-    marketId: '329338e9ac307d34de71a48b314b19a0',
+    marketId: FOREST_BAND.marketIds.title,
     name: '숲속의 유랑악단 칭호 상자',
     lowest: 6_665_555,
     sold: 6_189_944
   },
   creature: {
-    marketId: 'a295bdbb26984dcb946eb3a3044dcfe5',
+    marketId: FOREST_BAND.marketIds.creature,
     name: '숲속의 유랑악단 크리쳐 상자',
     lowest: 8_570_000,
     sold: 8_599_450
   },
   aura: {
-    marketId: '33776306aa3fa6fead55ced8656be444',
+    marketId: FOREST_BAND.marketIds.aura,
     name: '숲속의 유랑악단 오라 상자',
     lowest: 6_700_000,
     sold: 6_320_000
   },
   sera: {
-    marketId: 'b971992f2529a494215fdf9368cfa0dd',
+    marketId: FOREST_BAND.marketIds.sera,
     name: '숲속의 유랑악단 세라 상자',
     lowest: 4_388_888,
     sold: 4_300_000
   },
   card: {
-    marketId: 'b62cd7a12de35f28cc1332b1ef609eb8',
+    marketId: FOREST_BAND.marketIds.card,
     name: '실반 멜로디 카드',
     lowest: 4_328_888,
     sold: 4_348_840
   },
   finalTitle: {
-    marketId: '41914178e78f02589b8e2760788a9da8',
+    marketId: FOREST_BAND.marketIds.finalTitle,
     name: '종이달 오르골 칭호 선택 상자',
     sold: 36_000_000
   },
   finalCreature: {
-    marketId: '3e4f1a4b2bc623c582b9845e0bcc9033',
+    marketId: FOREST_BAND.marketIds.finalCreature,
     name: '플로럴 스태그 플래티넘 크리쳐 알 선택 상자',
     sold: 33_445_000
   }
@@ -237,9 +241,8 @@ const bonusBoxes = bonuses.map(({ name: reward, quantity }, index) => {
 })
 
 export const forestBandAnalysis: PackageArticle = {
-  revision: '2026-12-27.1',
-  // 점검 시작 시각이 공지되기 전까지는 구성품 삭제 시각에 과거 분석으로 전환한다.
-  saleEndsAt: '2026-12-31T06:00:00+09:00',
+  revision: FOREST_BAND.revision,
+  saleEndsAt: FOREST_BAND.saleEndsAt,
   fetchedAt: '2026-12-27T20:56:24.248+09:00',
   definition,
   tiers: [{ discount: 6, limit: 200_000 }],

@@ -27,9 +27,9 @@ const fields = {
   toolPath: null
 }
 
-async function render() {
+async function render(initial = row) {
   const api = new FakeOpsApi()
-  const current = { ...row }
+  const current = { ...initial }
   const writes: { method: string; path: string; body: unknown }[] = []
   const client = createOpsClient('http://ops.test/api/', async (input, init) => {
     const request = new Request(input, init)
@@ -141,4 +141,38 @@ it('공지 탭에서 새 글을 비공개로 열고 카테고리에 맞는 입�
   })
   expect(container.querySelector('[name="toolPath"]')).toBeNull()
   expect(container.querySelector('[name="baselineDate"]')).not.toBeNull()
+})
+
+it('분석 키를 바꾸면 본문 뒤의 분석 목차를 추가하고 제거한다', async () => {
+  const { container, click } = await render()
+  await click('수정')
+  await vi.waitFor(() => expect(container.querySelector('article h2')?.textContent).toBe('첫 내용'))
+  const select = container.querySelector<HTMLSelectElement>('[name="analysisKey"]')!
+  function choose(value: string) {
+    act(() => {
+      select.value = value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+  choose('forest-band')
+  const preview = container.querySelector('article')!
+  expect(preview.textContent).toContain('첫 내용숲속의 유랑악단 패키지 분석')
+  expect(preview.querySelector('li')?.textContent).toBe('10개 구매 요약')
+  expect(preview.querySelector('li:last-child')?.textContent).toBe('지금 시세로 다시 계산하면')
+  choose('')
+  expect(preview.textContent).not.toContain('패키지 분석')
+  expect(preview.textContent).toContain('첫 내용')
+})
+
+it('예약 시각이 되면 목록을 다시 열지 않아도 공개로 표시한다', async () => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const publishedAt = new Date(Date.now() + 60_000).toISOString()
+  const { container } = await render({ ...row, shown: true, publishedAt })
+  const status = container.querySelector('[role="switch"]')?.closest('td')
+  expect(status?.textContent).toBe('예약')
+  await act(async () => vi.advanceTimersByTimeAsync(60_000))
+  expect(status?.textContent).toBe('공개')
 })

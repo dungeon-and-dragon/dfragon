@@ -122,3 +122,5 @@ export function comparePackageMarkets(published: AnalysisSnapshot, currentMarket
 
   return { current, changes }
 }
+
+export { FOREST_BAND, PACKAGE_MARKET } from './forest-band.js'

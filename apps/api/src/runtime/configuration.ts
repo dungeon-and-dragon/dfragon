@@ -19,7 +19,7 @@ const packageMarketUrlSchema = z
 
     return !url.username && !url.password && !url.search && !url.hash
   })
-  .default('https://dfragon.com/data/package-market.v1.json')
+  .optional()
 const professionsCatalogUrlSchema = z
   .string()
   .default('https://dfragon.com/professions/professions.v1.json')

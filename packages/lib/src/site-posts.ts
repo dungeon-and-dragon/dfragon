@@ -12,6 +12,14 @@ export const SITE_TOOL_PATHS = [
   '/simulator'
 ] as const
 export const SITE_ANALYSIS_KEYS = ['forest-band'] as const
+export const FOREST_BAND_SECTIONS = {
+  summary: '10개 구매 요약',
+  market: '구성품 경매장 시세',
+  routes: '판매 경로 비교',
+  rounds: '회차별 부담액',
+  rewards: '종결 보상 실사용 비교',
+  latest: '지금 시세로 다시 계산하면'
+} as const
 export const SITE_POST_SLUG = /^[a-z0-9가-힣]+(?:-[a-z0-9가-힣]+)*$/
 export const sitePostKind = z.enum(['blog', 'notice'])
 export const sitePostFields = z.strictObject({

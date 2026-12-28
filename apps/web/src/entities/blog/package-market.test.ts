@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { PACKAGE_MARKET } from '@dfragon/lib/package-analysis'
 import { NEOPLE_ITEM_ID_PATTERN } from '@dfragon/lib'
 import { expect, it } from 'vitest'
 import { forestBandAnalysis } from './forest-band'
@@ -6,15 +7,10 @@ import { forestBandAnalysis } from './forest-band'
 const SLUG = /^[a-z0-9가-힣]+(?:-[a-z0-9가-힣]+)*$/
 const REVISION = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/
 
-it('운영 시세 목록에는 패키지 글을 등록하지 않는다', () => {
-  const path = new URL('../../../public/data/package-market.v1.json', import.meta.url)
-  const manifest = JSON.parse(readFileSync(path, 'utf8'))
-  expect(manifest).toEqual({ version: 1, packages: [] })
-})
-
-it('개발용 시세 목록은 패키지의 판매품과 귀속 보상 비교 상품만 허용한다', () => {
+it('시세 목록은 패키지의 판매품과 귀속 보상 비교 상품만 허용한다', () => {
   const path = new URL('../../../test/fixtures/package-market.v1.json', import.meta.url)
   const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  expect(PACKAGE_MARKET).toEqual(manifest)
   const packages = [{ slug: 'forest-band', analysis: forestBandAnalysis }].flatMap(
     ({ slug, analysis }) => {
       if (!analysis) {

@@ -604,6 +604,10 @@ test('허용하지 않은 글 필드와 주소, 96KiB를 넘는 요청을 저장
 
   const longSummary = '가'.repeat(501)
   const oversizedBody = '가'.repeat(33 * 1024)
+  const nearLimit = '가'.repeat(32 * 1024 - 1)
+  const oversizedJson = JSON.stringify({ ...sitePost, bodyMarkdown: nearLimit })
+  assert.ok(Buffer.byteLength(nearLimit) < 96 * 1024)
+  assert.ok(Buffer.byteLength(oversizedJson) > 96 * 1024)
   const invalid = [
     { slug: '../other' },
     { title: ' ' },
@@ -614,6 +618,7 @@ test('허용하지 않은 글 필드와 주소, 96KiB를 넘는 요청을 저장
     { bodyMarkdown: '[링크][x]\n\n[x]: data:text/html,bad' },
     { bodyMarkdown: '[링크](//other.test)' },
     { bodyMarkdown: oversizedBody },
+    { bodyMarkdown: nearLimit },
     { kind: 'notice', category: 'tool', analysisKey: null, toolPath: 'https://other.test' },
     { kind: 'notice', category: 'stats', analysisKey: null, baselineDate: '2026-02-30' }
   ]

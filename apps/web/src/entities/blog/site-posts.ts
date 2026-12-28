@@ -16,16 +16,20 @@ export const sitePostsQuery = queryOptions({
   queryKey: ['site-posts'],
   staleTime: 0,
   retry: false,
-  async queryFn({ signal }) {
-    const response = await dfragonHttp.get(endpoint, { signal })
-    if (!response.ok) {
-      throw new Error('글 목록을 불러오지 못했습니다.')
-    }
-    const { posts } = list.parse(await response.json())
-
-    return posts
-  }
+  queryFn: ({ signal }) => listSitePosts(signal)
 })
+
+export async function listSitePosts(signal?: AbortSignal) {
+  const response = await dfragonHttp.get(endpoint, { signal })
+
+  if (!response.ok) {
+    throw new Error('글 목록을 불러오지 못했습니다.')
+  }
+
+  const { posts } = list.parse(await response.json())
+
+  return posts
+}
 
 export async function readSitePost(kind: SitePostDetail['kind'], slug: string) {
   const response = await dfragonHttp.get(endpoint + '/' + kind + '/' + encodeURIComponent(slug))

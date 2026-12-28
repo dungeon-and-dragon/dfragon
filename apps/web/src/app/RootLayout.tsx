@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { blogSummaries, publishedBlogPosts, sitePostsQuery } from '#entities/blog'
-import { Outlet } from '@tanstack/react-router'
+import { Outlet, useRouter } from '@tanstack/react-router'
 import { AccountSessionProvider } from '#entities/account'
 import { use, useEffect, useEffectEvent, useState } from 'react'
 import {
@@ -49,6 +49,8 @@ function CaptureScope({ children }: { children: React.ReactNode }): React.ReactN
   )
 }
 
+const POST_PATH = /^\/(?:blog|notices)(?:\/|$)/
+
 function LiveSiteFrame({
   children,
   footerDetails
@@ -56,12 +58,28 @@ function LiveSiteFrame({
   children: React.ReactNode
   footerDetails: React.ReactNode
 }) {
+  const router = useRouter()
   const menu = useQuery({
     ...sitePostsQuery,
     enabled: typeof window !== 'undefined',
     refetchOnWindowFocus: true,
     refetchOnMount: false
   })
+  const { refetch } = menu
+  useEffect(() => {
+    return router.subscribe('onBeforeNavigate', ({ fromLocation, pathChanged, toLocation }) => {
+      if (!fromLocation || (!pathChanged && fromLocation.searchStr === toLocation.searchStr)) {
+        return
+      }
+
+      router.options.context.queryClient.cancelQueries({ queryKey: sitePostsQuery.queryKey })
+
+      // 블로그와 공지사항에 진입할 때는 loader가 갱신하지만 쿼리만 바뀌면 다시 실행되지 않는다.
+      if (!pathChanged || !POST_PATH.test(toLocation.pathname)) {
+        refetch()
+      }
+    })
+  }, [router, refetch])
   const blogPosts = blogSummaries(menu.isError ? [] : (menu.data ?? []), publishedBlogPosts)
 
   return (
