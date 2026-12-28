@@ -63,7 +63,10 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   routes.route('/site-posts', publicPostRoutes(services.sitePosts))
   routes.route('/version', new VersionController(services.buildInfo).routes())
   routes.route('/characters', new CharacterSearchController(services.search).routes())
-  routes.route('/characters', new CharacterDetailController(services.details).routes())
+  routes.route(
+    '/characters',
+    new CharacterDetailController(services.details, services.avatarPrices).routes()
+  )
   routes.route(
     '/characters',
     new EquipmentSimulationController(services.equipmentSimulation, services.labItems).routes()

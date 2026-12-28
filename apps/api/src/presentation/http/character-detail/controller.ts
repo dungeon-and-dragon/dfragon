@@ -6,13 +6,14 @@ import {
   recordAccessLogSharedNeopleFetch
 } from '@dfragon/http-server'
 import { Hono } from 'hono'
+import type { AvatarPricesService } from '#application/avatar-prices/index.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type {
   CharacterDetailResponse,
   CharacterDetailService
 } from '#application/character-detail/index.js'
 import { respondUnlessDisconnected } from '#presentation/http/disconnected-request.js'
-import { type DetailContext, readIdentity } from './dto.js'
+import { type DetailContext, readAvatarPriceIds, readIdentity } from './dto.js'
 
 function accessLogTimings(c: DetailContext): NeopleStageTimings {
   return {
@@ -31,7 +32,10 @@ function sendDetail(c: DetailContext, { body, reused }: CharacterDetailResponse)
 }
 
 export class CharacterDetailController {
-  constructor(private readonly service: CharacterDetailService) {}
+  constructor(
+    private readonly service: CharacterDetailService,
+    private readonly avatarPrices?: AvatarPricesService
+  ) {}
 
   routes(): Hono<AccessLogEnv> {
     const routes = new Hono<AccessLogEnv>()
@@ -57,6 +61,20 @@ export class CharacterDetailController {
         return sendDetail(c, detail)
       })
     })
+
+    const avatarPrices = this.avatarPrices
+    if (avatarPrices !== undefined) {
+      routes.get('/:serverId/:characterId/avatar-prices', (c) => {
+        const identity = readIdentity(c)
+        const itemIds = readAvatarPriceIds(c.req.query('itemIds'))
+
+        return respondUnlessDisconnected(c, async (signal) => {
+          const prices = await avatarPrices.get(identity, itemIds, signal)
+
+          return c.json(prices)
+        })
+      })
+    }
 
     return routes
   }

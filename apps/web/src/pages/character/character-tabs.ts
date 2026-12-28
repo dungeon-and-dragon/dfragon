@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { AvatarCreatureTab } from './tabs/AvatarCreatureTab'
+import { AvatarTab } from './tabs/AvatarTab'
 import { BuffTab } from './tabs/BuffTab'
 import type { CharacterTabProps } from './tabs/character-tab-props'
 import { EquipmentTab } from './tabs/EquipmentTab'
@@ -16,7 +16,7 @@ type CharacterTabEntry = Readonly<{
 export const CHARACTER_TABS = [
   { id: 'equipment', label: '장비', Content: EquipmentTab },
   { id: 'skill', label: '스킬', Content: SkillTab },
-  { id: 'avatar', label: '아바타', Content: AvatarCreatureTab },
+  { id: 'avatar', label: '아바타', Content: AvatarTab },
   { id: 'buff', label: '버프 강화', Content: BuffTab },
   { id: 'status', label: '스탯', Content: StatusTab },
   { id: 'history', label: '이력', Content: HistoryTab },

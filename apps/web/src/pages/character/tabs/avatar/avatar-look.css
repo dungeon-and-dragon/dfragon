@@ -1,0 +1,77 @@
+.avatar-look-background {
+  background:
+    radial-gradient(ellipse 54% 280px at 50% 145px, var(--color-canvas), transparent),
+    linear-gradient(120deg, #e4efff, #f2f7ff 48%, #e8edff);
+}
+
+.avatar-look-stage {
+  background: radial-gradient(ellipse 16% 6% at 50% 87%, #9cb6db55, transparent);
+}
+
+.avatar-slot-card[data-empty='true'] {
+  background: color-mix(in srgb, var(--color-canvas) 53%, transparent);
+}
+
+.avatar-slot-icon {
+  flex-shrink: 0;
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-icon);
+  background-image: url('./avatar-slots.png');
+  background-size: 500% auto;
+  background-repeat: no-repeat;
+  filter: grayscale(1);
+  opacity: 0.46;
+}
+
+.avatar-slot-icon[data-slot='SKIN'] {
+  background-image: none;
+}
+
+.avatar-slot-icon[data-slot='HEADGEAR'] {
+  background-position: 0 0;
+}
+
+.avatar-slot-icon[data-slot='HAIR'] {
+  background-position: 25% 0;
+}
+
+.avatar-slot-icon[data-slot='FACE'] {
+  background-position: 50% 0;
+}
+
+.avatar-slot-icon[data-slot='JACKET'] {
+  background-position: 75% 0;
+}
+
+.avatar-slot-icon[data-slot='PANTS'] {
+  background-position: 100% 0;
+}
+
+.avatar-slot-icon[data-slot='SHOES'] {
+  background-position: 0 100%;
+}
+
+.avatar-slot-icon[data-slot='BREAST'] {
+  background-position: 25% 100%;
+}
+
+.avatar-slot-icon[data-slot='WAIST'] {
+  background-position: 50% 100%;
+}
+
+.avatar-slot-icon[data-slot='AURORA'] {
+  background-position: 75% 100%;
+}
+
+.avatar-slot-icon[data-slot='WEAPON'] {
+  background-position: 100% 100%;
+}
+
+@media (width < 600px) {
+  .avatar-slot-summary > img,
+  .avatar-slot-icon {
+    margin-top: 2px;
+  }
+}

@@ -3,6 +3,22 @@ import { characterDetailResponse } from '#entities/character/api/character-detai
 import { characterDetailViewSchema } from './character-detail-view'
 
 describe('캐릭터 상세 화면 응답', () => {
+  it('클론 외형의 아이템 상세에서 등급을 보존한다', () => {
+    const body = characterDetailResponse('dealer')
+    const [headgear] = body.avatar
+    const clone = {
+      itemId: '9d2ba5dfe1f49c5a5e31dd0d6665d1de',
+      itemName: '인페르노의 장식핀[B타입]',
+      itemDetail: { data: { itemRarity: '커먼' } }
+    }
+    const detail = characterDetailViewSchema.parse({
+      ...body,
+      avatar: [{ ...headgear, clone }]
+    })
+
+    expect(detail.avatar[0].clone).toEqual(clone)
+  })
+
   it('딜러 fixture의 장비, 세트, 서약, 크리쳐, 아바타, 스킬, 버프 강화, 스탯을 읽는다', () => {
     const body = characterDetailResponse('dealer')
     const detail = characterDetailViewSchema.parse(body)

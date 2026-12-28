@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpResponse, http } from 'msw'
-import type { CharacterDetailView, CharacterHistory } from '#entities/character'
+import {
+  characterImageUrl,
+  type CharacterDetailView,
+  type CharacterHistory
+} from '#entities/character'
+import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
@@ -49,12 +54,15 @@ const storyOathCatalog = {
   ]
 }
 
+const avatarPrices = [12_800_000, 24_500_000, null, 3_900_000, 'error', 7_600_000] as const
+
 function tabStory(
   tab: CharacterTab,
   detail = storyCharacterDetail('dealer'),
   history: CharacterHistory = storyHistory
 ): Story {
   const { character } = detail
+  const portrait = new URL(characterImageUrl(character))
   const affiliation = {
     adventureId: '31',
     adventureName: character.adventureName,
@@ -67,6 +75,22 @@ function tabStory(
 
   const msw = [
     ...characterDetailHandlers(detail, history),
+    http.get(characterUrl(character, '/avatar-prices'), ({ request }) => {
+      const itemIds = new URL(request.url).searchParams.get('itemIds')?.split(',') ?? []
+      const prices = Object.fromEntries(
+        itemIds.map((id, index) => [id, avatarPrices[index % avatarPrices.length]])
+      )
+
+      return HttpResponse.json({ prices })
+    }),
+    http.get(`${portrait.origin}${portrait.pathname}`, async () => {
+      const url = new URL('./boards/adventure2978/01.png', window.location.href)
+      const image = await fetch(url)
+
+      return HttpResponse.arrayBuffer(await image.arrayBuffer(), {
+        headers: { 'Content-Type': 'image/png' }
+      })
+    }),
     oathCatalogHandlers.catalog(storyOathCatalog),
     ...simulatorStoryHandlers.calculated(detail),
     http.get(

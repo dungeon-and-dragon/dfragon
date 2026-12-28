@@ -14,6 +14,7 @@ const FEATURES = [
   'professionPrices',
   'labPrices',
   'packagePrices',
+  'avatarPrices',
   'itemSearch',
   'skillRates',
   'collection',
