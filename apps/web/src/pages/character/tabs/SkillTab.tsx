@@ -12,6 +12,7 @@ import {
   learnedSkillRowsOf,
   type SkillStyle,
   type SkillUpgrade,
+  type SkillUpgradeBoard,
   type SkillWindow,
   type SkillWindowCatalog,
   showsSkillChain,
@@ -117,14 +118,15 @@ function SkillSideColumn({
   detail,
   style,
   catalog,
+  board,
   source
 }: CharacterTabProps & {
   style: SkillStyle
   catalog: SkillWindowCatalog | null
+  board: SkillUpgradeBoard | null
   source: SkillAdoptionSource | null
 }): React.JSX.Element {
   const hash = detail.skillStyle?.hash ?? null
-  const board = catalog !== null ? skillUpgradeBoardOf(catalog, detail.character, style) : null
 
   const showChain = showsSkillChain(detail.character.jobName)
 
@@ -172,6 +174,7 @@ function SkillColumns({
   const [now] = useState(Date.now)
   const source =
     catalog !== null ? { stats, role, marks: catalog.marks, now, pointsOwnLevel: true } : null
+  const board = catalog !== null ? skillUpgradeBoardOf(catalog, detail.character, style) : null
 
   return (
     <SkillWindowColumns
@@ -180,14 +183,22 @@ function SkillColumns({
           <>
             <SkillWindowGrid skillWindow={skillWindow} source={source} framed={false} />
             <div className="mt-2">
-              <SkillTreeDownloadButton skillWindow={skillWindow} />
+              <SkillTreeDownloadButton skillWindow={skillWindow} board={board} />
             </div>
           </>
         ) : (
           <LearnedSkillRows rows={learnedSkillRowsOf([...style.active, ...style.passive])} />
         )
       }
-      side={<SkillSideColumn detail={detail} style={style} catalog={catalog} source={source} />}
+      side={
+        <SkillSideColumn
+          detail={detail}
+          style={style}
+          catalog={catalog}
+          board={board}
+          source={source}
+        />
+      }
       sideWidth="character"
     />
   )
