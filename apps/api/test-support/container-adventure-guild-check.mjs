@@ -415,17 +415,7 @@ try {
     },
     ...emptySeasonActivity()
   })
-  // 기존에 모두 받은 귀환도 새로 열리거나 다음 수집 대상에 들어가지 않는다.
   const kst = (time) => new Date(`${time}+09:00`)
-  const backfilledUntil = kst('2022-03-17T05:59:00')
-  const completed = adventure.map(({ serverId, characterId }) => ({
-    serverId,
-    characterId,
-    seasonId: 7,
-    backfilledUntil,
-    completedAt: now
-  }))
-  await client.timelineSeasonBackfill.createMany({ data: completed })
   for (const id of [5, 6, 7, 8, 9, 12]) {
     assert.equal(await readAdventureActivity(client, adventureId, id, now), undefined)
     assert.equal(await readAdventureSeasonDays(client, adventureId, id, now), undefined)
@@ -679,7 +669,7 @@ try {
   const oldAmplifications = Array.from({ length: 48 }, (_, index) =>
     oldItem(402, new Date(reinforcedAt.getTime() + (index + 1) * 60_000))
   )
-  const refinement = oldItem(403, kst('2024-01-11T12:00:00'))
+  const refinement = oldItem(403, kst('2025-01-11T12:00:00'))
 
   await client.timelineItem.createMany({ data: [...oldAmplifications, refinement] })
 

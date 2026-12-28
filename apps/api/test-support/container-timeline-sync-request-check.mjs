@@ -25,13 +25,9 @@ const client = createDatabaseClient(readDatabaseConfiguration(process.env))
 try {
   await requestTimelineSync(client, [oldest, middle, newest, newest], notAwaited)
   await requestTimelineSync(client, [season], notAwaited)
-  const startedAt = new Date()
-  await client.timelineSyncRequest.createMany({
-    data: [
-      { ...oldest, kind: 'enhancement-backfill' },
-      { ...middle, kind: 'enhancement-backfill', startedAt }
-    ]
-  })
+  await assert.rejects(
+    client.timelineSyncRequest.create({ data: { ...oldest, kind: 'enhancement-backfill' } })
+  )
   await client.$executeRaw`
     UPDATE "timeline_sync_requests"
     SET "requested_at" = now() - (CASE "character_id"
@@ -57,7 +53,7 @@ try {
   )
   assert.deepEqual(await countTimelineSyncRequests(client), [
     { kind: 'sync', waiting: 3, running: 0 },
-    { kind: 'enhancement-backfill', waiting: 1, running: 1 },
+    { kind: 'enhancement-backfill', waiting: 0, running: 0 },
     { kind: 'season-backfill', waiting: 1, running: 0 }
   ])
 

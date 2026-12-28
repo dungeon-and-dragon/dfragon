@@ -22,6 +22,7 @@ import { testConnection } from './fixtures/worker-budget.js'
 
 const emptyInputs: TimelineInputs = { events: [], items: [] }
 const seasons = [
+  { id: 9, name: '선계', startsAt: new Date('2023-09-14T06:00:00+09:00') },
   { id: 10, name: '중천', startsAt: new Date('2025-01-09T06:00:00+09:00') },
   { id: 11, name: '천해천', startsAt: new Date('2026-03-26T06:00:00+09:00') }
 ]
@@ -359,6 +360,18 @@ test('시즌 받기는 정기 동기화가 처음 받은 시각 직전 분까지
   await waitUntil(() => covered.keys().length === 0)
 
   assert.deepEqual(fetched, [])
+})
+
+test('중천 전 요청이 큐에 남아 있어도 Neople 호출 없이 지운다', async (t) => {
+  const requests = memoryRequests([{ request: request('season-backfill', 'retired', 9) }])
+  const { pause } = pauses(t, [])
+  const sent = t.mock.fn(async () => emptyInputs)
+  const { reports } = startService(requests, { fetchTimeline: sent, pause })
+
+  await waitUntil(() => requests.keys().length === 0)
+
+  assert.equal(sent.mock.callCount(), 0)
+  assert.deepEqual(reports, [])
 })
 
 test('점검 중 재시작하면 요청을 집지 않고, DNF980으로 중단된 요청도 점검 뒤 다시 받는다', async (t) => {
