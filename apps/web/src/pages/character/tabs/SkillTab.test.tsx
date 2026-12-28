@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { useIsFetching } from '@tanstack/react-query'
+import { toBlob } from 'html-to-image'
 import { HttpResponse, http } from 'msw'
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -16,11 +17,10 @@ import {
 import { SKILL_STATS_URL } from '#entities/ranking/api/skill-stats.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
-import { downloadSkillWindow } from './skill/download-skill-window'
 import { SkillTab } from './SkillTab'
 
-vi.mock('./skill/download-skill-window', () => ({
-  downloadSkillWindow: vi.fn().mockResolvedValue(undefined)
+vi.mock('html-to-image', () => ({
+  toBlob: vi.fn().mockResolvedValue(null)
 }))
 
 const MARKS = {
@@ -187,7 +187,7 @@ function recordRequest({ request }: { request: Request }): void {
 }
 
 beforeEach(() => {
-  vi.mocked(downloadSkillWindow).mockClear()
+  vi.mocked(toBlob).mockClear()
   requested = []
   fetching = 0
   server.events.on('request:start', recordRequest)
@@ -282,57 +282,156 @@ it('스킬 창 데이터가 있는 전직은 배치에 아이콘을 두고 배�
   expect(container.querySelector('[aria-label="배운 스킬"]')).toBeNull()
 })
 
-it('PNG 다운로드는 현재 스킬 창과 개화, 강화한 스킬의 두 갈래와 선택 상태를 넘긴다', async () => {
+async function captureDownload(): Promise<HTMLElement> {
+  const fontsReady = Promise.resolve()
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { ready: fontsReady }
+  })
+  Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+    configurable: true,
+    value: () => Promise.resolve()
+  })
+  try {
+    const button = downloadButton()
+    expect(button).toBeDefined()
+    await act(async () => button?.click())
+    await vi.waitFor(() => expect(toBlob).toHaveBeenCalledTimes(1))
+    const call = vi.mocked(toBlob).mock.calls[0]
+    if (call === undefined) {
+      throw new Error('PNG를 캡처하지 않았다')
+    }
+    const [capture, options] = call
+    if (!(capture instanceof HTMLElement)) {
+      throw new Error('HTML 스킬 창을 캡처하지 않았다')
+    }
+    expect(options).toMatchObject({ pixelRatio: 1, stabilizationAttempts: 3 })
+    expect(capture.isConnected).toBe(false)
+
+    return capture
+  } finally {
+    Reflect.deleteProperty(document, 'fonts')
+    Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
+  }
+}
+
+async function captureSavedPng(): Promise<HTMLElement> {
+  const png = new Blob([], { type: 'image/png' })
+  vi.mocked(toBlob).mockResolvedValueOnce(png)
+  const blobUrl = 'blob:https://skilltab.test/skill-window'
+  const createObjectURL = vi.fn(() => blobUrl)
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL }))
+  const linkClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.useFakeTimers()
+  try {
+    const capture = await captureDownload()
+
+    expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(png)
+    expect(linkClick).toHaveBeenCalledTimes(1)
+    expect(linkClick.mock.contexts[0]).toMatchObject({
+      download: '스킬트리.png',
+      href: blobUrl
+    })
+
+    return capture
+  } finally {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+    linkClick.mockRestore()
+    vi.unstubAllGlobals()
+  }
+}
+
+it('PNG에는 선택한 스킬의 두 갈래를 남기고 마지막 강화 섹션 아래에 로고를 둔다', async () => {
   respondSkillWindow(CATALOG_WITH_UPGRADES)
   await render(characterDetailFixture('dealer'))
+  const treeSelector = '[role="group"][aria-label="스킬 창"]'
+  const originalTree = container.querySelector(treeSelector)?.innerHTML
+  expect(originalTree).toBeDefined()
 
-  const button = downloadButton()
-  expect(button).toBeDefined()
-  await act(async () => button?.click())
+  const capture = await captureSavedPng()
+  const tree = capture.querySelector(treeSelector)
+  const branches = (label: string) =>
+    [...capture.querySelectorAll(`section[aria-label="${label}"] li`)].map((row) =>
+      [...row.querySelectorAll('button, span[aria-current], span:has(> img[src*="enhancement"])')]
+        .filter((branch) => branch.querySelector('img') !== null)
+        .map((branch) => [branch.textContent, branch.getAttribute('aria-current')])
+    )
+  const logo = capture.querySelector<HTMLImageElement>('img[src="/icons/dfragon-logo.svg"]')
+  expect(tree?.innerHTML).toBe(originalTree)
+  expect(container.querySelector(treeSelector)?.innerHTML).toBe(originalTree)
+  expect(capture.style.gridTemplateColumns).toBe('576px 428px')
+  expect(capture.style.padding).toBe('8px')
+  expect(branches('스킬 개화')).toEqual([
+    [
+      ['정화의 세례', 'true'],
+      ['심판의 세례', null]
+    ],
+    [
+      ['단죄', null],
+      ['처형', 'true']
+    ]
+  ])
+  expect(branches('스킬 강화')).toEqual([
+    [
+      ['데미지 증가', 'true'],
+      ['쿨타임 감소', null]
+    ]
+  ])
+  expect(logo?.previousElementSibling?.getAttribute('aria-label')).toBe('스킬 강화')
+  expect(logo?.style.marginTop).toBe('8px')
+  expect(logo?.style.marginLeft).toBe('auto')
+  expect(capture.textContent).not.toContain('PNG 다운로드')
+  expect(capture.textContent).not.toContain('스킬 체인')
+  expect(container.querySelector('section[aria-label="스킬 개화"]')?.textContent).toContain('성화')
+  expect(container.querySelector('img[src="/icons/dfragon-logo.svg"]')).toBeNull()
+})
 
-  expect(downloadSkillWindow).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({
-      marks: MARKS,
-      icons: expect.arrayContaining([
-        expect.objectContaining({ name: '기본기 숙련', col: 0, row: 0, learned: true, level: 115 }),
-        expect.objectContaining({
-          name: '배우지 않은 스킬',
-          col: 3,
-          row: 1,
-          learned: false,
-          level: null
-        }),
-        expect.objectContaining({ name: '참수', evolution: 2, enhancement: 1 })
-      ])
-    }),
-    {
-      evolution: [
-        expect.objectContaining({
-          name: '세례의 불길',
-          options: [
-            { type: 1, label: '정화의 세례', mark: MARKS.evolution[0], selected: true },
-            { type: 2, label: '심판의 세례', mark: MARKS.evolution[1], selected: false }
-          ]
-        }),
-        expect.objectContaining({
-          name: '참수',
-          options: [
-            { type: 1, label: '단죄', mark: MARKS.evolution[0], selected: false },
-            { type: 2, label: '처형', mark: MARKS.evolution[1], selected: true }
-          ]
-        })
-      ],
-      enhancement: [
-        expect.objectContaining({
-          name: '참수',
-          options: [
-            { type: 1, label: '데미지 증가', mark: MARKS.enhancement[0], selected: true },
-            { type: 2, label: '쿨타임 감소', mark: MARKS.enhancement[1], selected: false }
-          ]
-        })
-      ]
-    }
-  )
+it('개화, 강화한 스킬이 없으면 PNG의 스킬 창 바로 아래에 로고만 둔다', async () => {
+  respondSkillWindow(CATALOG)
+  await render(characterDetailFixture('dealer'))
+
+  const capture = await captureDownload()
+  const logo = capture.querySelector<HTMLImageElement>('img[src="/icons/dfragon-logo.svg"]')
+  expect(capture.style.gridTemplateColumns).toBe('576px')
+  expect(capture.querySelector('section')).toBeNull()
+  expect(logo?.previousElementSibling?.getAttribute('aria-label')).toBe('스킬 창')
+  expect(logo?.style.marginTop).toBe('8px')
+})
+
+it('스킬 아이콘을 받지 못하면 누락된 PNG를 저장하지 않고 오류를 표시한다', async () => {
+  respondSkillWindow(CATALOG)
+  await render(characterDetailFixture('dealer'))
+  vi.mocked(toBlob).mockImplementationOnce(async (_, options) => {
+    options?.onEvent?.({
+      type: 'warning',
+      diagnostic: {
+        code: 'resource-error',
+        message: 'Image not found',
+        resource: CATALOG.job.sprite,
+        kind: 'image',
+        reason: 'http',
+        status: 404,
+        fallback: 'omit'
+      }
+    })
+
+    return new Blob([], { type: 'image/png' })
+  })
+  const createObjectURL = vi.fn(() => {
+    throw new Error('PNG 저장을 시작했다')
+  })
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL }))
+  try {
+    await captureDownload()
+
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      '스킬 트리 이미지를 저장하지 못했습니다.'
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 it('스킬 창 데이터가 없으면 배운 스킬을 습득 레벨 줄로 나눈 목록으로 보인다', async () => {
