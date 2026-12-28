@@ -2,6 +2,7 @@ import { parseProfessionsCatalog } from '@dfragon/lib/professions'
 import PQueue from 'p-queue'
 import { ProfessionFailure } from '#domain/professions/index.js'
 import type { ProfessionPriceDependencies } from './ports.js'
+import { RecipeViews } from './recipe-views.js'
 import type { ReadRecipeVisibility } from './repository.js'
 
 const CATALOG_TTL_MS = 10 * 60 * 1000
@@ -9,6 +10,7 @@ const CATALOG_RETRY_MS = 60 * 1000
 const PRICE_CONCURRENCY = 8
 const PRICE_TTL_MS = 24 * 60 * 60 * 1000
 const STALE_RETRY_MS = 15 * 60 * 1000
+const RECIPE_VISIBILITY_TTL_MS = 60 * 1000
 
 type ProfessionPrice = { checkedAt: string } & (
   | { status: 'ok'; unitPrice: number }
@@ -27,12 +29,19 @@ interface CachedCatalog {
   recipeKeys: readonly string[]
 }
 
+interface RecipeVisibilitySnapshot {
+  expiresAt: number
+  result: Promise<{ recipeKeys: string[]; visibleKeys: ReadonlySet<string> }>
+}
+
 export class ProfessionsService {
   private readonly queue = new PQueue({ concurrency: PRICE_CONCURRENCY })
+  private readonly recipeViews = new RecipeViews()
   private readonly now: () => number
   #catalog?: CachedCatalog
   private catalogExpiresAt = 0
   #loadingCatalog?: Promise<CachedCatalog>
+  #recipeVisibility?: RecipeVisibilitySnapshot
 
   constructor(
     private readonly readVisibility: ReadRecipeVisibility | undefined,
@@ -42,6 +51,53 @@ export class ProfessionsService {
   }
 
   async visibleRecipes() {
+    const { recipeKeys, visibleKeys } = await this.#getRecipeVisibility(true)
+    const popularRecipeKeys = this.recipeViews.rank(visibleKeys, this.now())
+
+    if (popularRecipeKeys.length > 0) {
+      return { recipeKeys, popularRecipeKeys }
+    }
+
+    return { recipeKeys }
+  }
+
+  async recordRecipeView(recipeKey: string) {
+    const { visibleKeys } = await this.#getRecipeVisibility(false)
+
+    if (!visibleKeys.has(recipeKey)) {
+      throw new ProfessionFailure('recipeViewRequest')
+    }
+
+    this.recipeViews.record(recipeKey, this.now())
+  }
+
+  #getRecipeVisibility(refresh: boolean) {
+    const cached = this.#recipeVisibility
+
+    if (
+      cached &&
+      (cached.expiresAt === Number.POSITIVE_INFINITY || (!refresh && this.now() < cached.expiresAt))
+    ) {
+      return cached.result
+    }
+
+    const result = this.loadVisibleRecipeKeys()
+      .then((recipeKeys) => {
+        const visibleKeys = new Set(recipeKeys)
+
+        return { recipeKeys, visibleKeys }
+      })
+      .finally(() => {
+        snapshot.expiresAt = this.now() + RECIPE_VISIBILITY_TTL_MS
+      })
+
+    const snapshot: RecipeVisibilitySnapshot = { expiresAt: Number.POSITIVE_INFINITY, result }
+    this.#recipeVisibility = snapshot
+
+    return snapshot.result
+  }
+
+  private async loadVisibleRecipeKeys() {
     if (!this.readVisibility) {
       throw new ProfessionFailure('visibility')
     }
@@ -56,14 +112,11 @@ export class ProfessionsService {
 
     if (rows.length === 0 && this.prices.showAllRecipesWhenEmpty === true) {
       const catalog = await this.#getCatalog()
-      const recipeKeys = [...catalog.recipeKeys]
 
-      return { recipeKeys }
+      return [...catalog.recipeKeys]
     }
 
-    const recipeKeys = rows.filter((row) => row.shown).map((row) => row.recipeKey)
-
-    return { recipeKeys }
+    return rows.filter((row) => row.shown).map((row) => row.recipeKey)
   }
 
   async getPrices(itemKeys: readonly string[]) {

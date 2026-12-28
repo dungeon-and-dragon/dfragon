@@ -23,6 +23,20 @@ function renderPath(path: string): Promise<Response> {
   return handler(defaultRenderHandler)
 }
 
+it.each([
+  '/professions',
+  '/professions/alchemist',
+  '/professions/doll-controller',
+  '/professions/enchanter'
+])('%s에는 해당 화면의 대표 주소만 둔다', async (path) => {
+  const response = await renderPath(path)
+  const html = await response.text()
+
+  expect(response.status).toBe(200)
+  expect(html.split('rel="canonical"')).toHaveLength(2)
+  expect(html).toContain(`<link rel="canonical" href="https://dfragon.com${path}"/>`)
+})
+
 it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR한다', async () => {
   const response = await renderPath('/')
   const html = await response.text()

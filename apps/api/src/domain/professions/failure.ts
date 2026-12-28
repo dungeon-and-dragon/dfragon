@@ -2,6 +2,7 @@ import { type FailureOptions, SanitizedFailure } from '@dfragon/lib/error-chain'
 
 export type ProfessionFailureKind =
   | 'request'
+  | 'recipeViewRequest'
   | 'visibility'
   | 'catalog'
   | 'unavailable'
