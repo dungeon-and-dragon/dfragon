@@ -1,6 +1,6 @@
 FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS build
 WORKDIR /workspace
-RUN npm install --global pnpm@12.11.2
+RUN npm install --global pnpm@12.11.2 && pnpm --version
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
 COPY packages/design/package.json packages/design/package.json
@@ -8,7 +8,7 @@ COPY packages/lib/package.json packages/lib/package.json
 COPY packages/licenses/package.json packages/licenses/package.json
 COPY packages/models/package.json packages/models/package.json
 COPY packages/ui/package.json packages/ui/package.json
-RUN pnpm install --frozen-lockfile --filter @dfragon/web...
+RUN pnpm install --frozen-lockfile --filter @dfragon/web... --network-concurrency=4 --reporter=append-only --use-stderr
 COPY packages/design packages/design
 COPY packages/lib packages/lib
 COPY packages/licenses packages/licenses
