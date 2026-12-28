@@ -1,0 +1,45 @@
+/* 검색창이 응답 도착 후 움직이지 않도록 첫 화면에서 순위 목록의 높이를 확보한다. */
+.world-boss-slot {
+  min-block-size: min(636px, 62svh);
+}
+
+@media (min-width: 768px) {
+  .world-boss-slot {
+    min-block-size: 350px;
+  }
+}
+
+.world-boss-row[data-rarity='primordial'] {
+  --place-color: var(--color-rarity-primordial);
+  --place-fill: var(--gradient-rarity-primordial);
+}
+
+.world-boss-row[data-rarity='epic'] {
+  --place-color: var(--color-rarity-epic);
+}
+
+.world-boss-row[data-rarity='legendary'] {
+  --place-color: var(--color-rarity-legendary);
+}
+
+.world-boss-row[data-rarity] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--place-color) 13%, transparent),
+    transparent 85%
+  );
+}
+
+.world-boss-row[data-rarity] .world-boss-place {
+  border-radius: var(--radius-badge);
+  background: var(--place-fill, var(--place-color));
+}
+
+.world-boss-row[data-rarity] .world-boss-place .num {
+  color: var(--color-surface);
+}
+
+.world-boss-row[data-rarity] .portrait {
+  outline: 1px solid var(--place-color);
+  outline-offset: 1px;
+}

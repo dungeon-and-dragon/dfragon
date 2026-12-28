@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -15,6 +16,11 @@ import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { searchedCharacterRow } from './api/character-search.fixture'
 import { CHARACTER_SEARCH_URL } from './api/character-search.handlers'
+import {
+  WORLD_BOSS_RANKINGS_URL,
+  worldBossRankingsFixture,
+  worldBossRankingsHandler
+} from './api/world-boss-rankings.handlers'
 import { CharacterSearchScreen } from './CharacterSearchScreen'
 
 let container: HTMLDivElement
@@ -45,18 +51,23 @@ function respond(reply: () => Response | Promise<Response>): void {
   )
 }
 
-function render(): Promise<void> {
+function renderScreen(
+  screen: React.JSX.Element,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+): Promise<void> {
   root = createRoot(container)
 
   return act(async () =>
     root.render(
-      <TestQueryClient>
-        <TestRouter>
-          <CharacterSearchScreen query={{ characterName: '합성', serverId: 'prey' }} />
-        </TestRouter>
-      </TestQueryClient>
+      <QueryClientProvider client={client}>
+        <TestRouter>{screen}</TestRouter>
+      </QueryClientProvider>
     )
   )
+}
+
+function render(): Promise<void> {
+  return renderScreen(<CharacterSearchScreen query={{ characterName: '합성', serverId: 'prey' }} />)
 }
 
 it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고 hydration 후에 닫은 모험단 이름을 복원한다', async () => {
@@ -98,6 +109,8 @@ it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고
 })
 
 it('응답을 기다리는 동안 카드 스켈레톤 10개를 표시하고 고른 서버를 제목 상자에 보인다', async () => {
+  const requestRankings = vi.fn(() => HttpResponse.json(worldBossRankingsFixture))
+  server.use(http.get(WORLD_BOSS_RANKINGS_URL, requestRankings))
   respond(async () => {
     await delay('infinite')
 
@@ -115,6 +128,60 @@ it('응답을 기다리는 동안 카드 스켈레톤 10개를 표시하고 고�
     busy.querySelectorAll('li[aria-hidden="true"] .skeleton.search-card-skeleton-figure')
   ).toHaveLength(10)
   expect(busy.querySelector('a, button, table')).toBeNull()
+  expect(requestRankings).not.toHaveBeenCalled()
+})
+
+function worldBossRows(): HTMLLIElement[] {
+  return [...container.querySelectorAll<HTMLLIElement>('section:has(h2) ol > li')]
+}
+
+it('홈의 통합 순위는 점수순이며 확인된 캐릭터만 이미지와 상세 링크를 표시한다', async () => {
+  server.use(worldBossRankingsHandler)
+  await renderScreen(<CharacterSearchScreen />)
+
+  await vi.waitFor(() => expect(worldBossRows()).toHaveLength(10))
+  expect(container.querySelector('h2')?.textContent).toBe('월드보스 : 감염지 TOP 10')
+  expect(container.querySelector('section :is(select, button, [role="combobox"])')).toBeNull()
+  expect(
+    worldBossRows()
+      .slice(0, 4)
+      .map((row) => row.dataset.rarity)
+  ).toEqual(['primordial', 'epic', 'legendary', undefined])
+  const rows = worldBossRows()
+  const first = rows[0]
+  const missing = rows[8]
+  expect(first?.textContent).toBe('순위 1캐릭터1점수 5,100,000카인버서커')
+  expect(missing?.textContent).toBe('순위 9—캐릭터9점수 5,004,000카인뮤즈')
+  expect(rows[5]?.textContent).toContain('순위 6')
+  expect(first?.querySelector('a')?.getAttribute('href')).toBe(
+    '/c/cain/00000000000000000000000000000010'
+  )
+  expect(first?.querySelector('img')?.getAttribute('src')).toContain(
+    '/df/servers/cain/characters/00000000000000000000000000000010?zoom=1'
+  )
+  expect(missing?.querySelector('a, img')).toBeNull()
+  expect(missing?.querySelector('[role="img"][aria-label="캐릭터 이미지 없음"]')).not.toBeNull()
+})
+
+it.each([
+  ['데이터가 없을 때', () => HttpResponse.json({ weekStart: null, entries: [] })],
+  ['요청이 실패할 때', () => new HttpResponse(null, { status: 503 })]
+])('홈 순위 %s 검색창을 표시한다', async (_, reply) => {
+  const requestRankings = vi.fn(reply)
+  server.use(http.get(WORLD_BOSS_RANKINGS_URL, requestRankings))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  await renderScreen(<CharacterSearchScreen />, client)
+
+  await act(async () => {
+    await vi.waitFor(() => {
+      expect(requestRankings).toHaveBeenCalled()
+      expect(client.isFetching()).toBe(0)
+    })
+  })
+  expect(
+    container.querySelector('form[role="search"] input[aria-label="캐릭터 이름"]')
+  ).not.toBeNull()
+  expect(container.querySelector('h2')).toBeNull()
 })
 
 it('검색이 실패하면 오류를 알린다', async () => {

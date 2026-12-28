@@ -108,6 +108,8 @@ export type {
 } from './timeline-sync-request.js'
 export { recordCharacterSetupWarnings } from './character-setup-warnings.js'
 export type { CharacterSetupWarningsInput } from './character-setup-warnings.js'
+export { readWorldBossRankings } from './world-boss-rankings.js'
+export type { StoredWorldBossRankings } from './world-boss-rankings.js'
 export { recordCharacter } from './character.js'
 export type { CharacterBasicInput, CharacterInput } from './character.js'
 export {

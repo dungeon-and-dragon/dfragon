@@ -66,6 +66,11 @@ import {
   RankingStatsService,
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
+import {
+  WorldBossRankingsService,
+  emptyWorldBossRankingsRepository
+} from '#application/world-boss-rankings/index.js'
+import type { WorldBossRankingsRepository } from '#application/world-boss-rankings/repository.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
 import { PackagePricesService } from '#application/package-prices/index.js'
 import type { PackagePriceDependencies } from '#application/package-prices/ports.js'
@@ -141,6 +146,7 @@ export interface ApiServicesOptions {
   readonly adventureSettings?: AdventureSettingsRepository
   readonly sitePosts?: PublicSitePosts
   readonly rankingStats?: RankingStatsRepository
+  readonly worldBossRankings?: WorldBossRankingsRepository
   readonly labItems?: LabItemRepository
   readonly createLabPrices?: (reportSaveFailure: () => void) => AuctionPriceService
   readonly labIconCacheScope?: 'dev'
@@ -428,6 +434,9 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         })
       : undefined
   const rankingStats = new RankingStatsService(options.rankingStats ?? emptyRankingStatsRepository)
+  const worldBossRankings = new WorldBossRankingsService(
+    options.worldBossRankings ?? emptyWorldBossRankingsRepository
+  )
   const clearStats = new ClearStatsService(options.clearStats ?? emptyClearStatsRepository, () =>
     reportCode('CLEAR_STATS_REFRESH_FAILED')
   )
@@ -465,6 +474,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       adventureSettings,
       sitePosts: options.sitePosts,
       rankingStats,
+      worldBossRankings,
       clearStats,
       itemDetail,
       todayGrade,

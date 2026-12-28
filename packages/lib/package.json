@@ -96,6 +96,10 @@
       "types": "./dist/utils/shape-check.d.ts",
       "import": "./dist/utils/shape-check.js"
     },
+    "./world-boss-rankings": {
+      "types": "./dist/world-boss-rankings.d.ts",
+      "import": "./dist/world-boss-rankings.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
