@@ -2883,16 +2883,24 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
   const summaries = groupHeaderText()
   expect(summaries).toHaveLength(2)
   expect(summaries[0]).toContain('1 / 2명')
-  expect(summaries[0]).toContain('60,000')
+  expect(summaries[0]).not.toContain('평균 명성')
+  expect(summaries[0]).not.toContain('60,000')
   expect(summaries[1]).toContain('1 / 1명')
-  expect(summaries[1]).toContain('80,000')
+  expect(summaries[1]).not.toContain('평균 명성')
+  expect(summaries[1]).not.toContain('80,000')
+
+  const characterRows = [...main().querySelectorAll('tbody tr')]
+  const charARow = characterRows.find((row) => row.textContent?.includes('검사일'))
+  const charCRow = characterRows.find((row) => row.textContent?.includes('검사삼'))
+  expect(charARow?.textContent).toContain('60,000')
+  expect(charCRow?.textContent).toContain('80,000')
 
   await setInputValue(searchInput(), '버퍼')
   const bufferSummaries = groupHeaderText()
   expect(bufferSummaries[0]).toContain('1 / 2명')
-  expect(bufferSummaries[0]).toContain('평균 명성-')
+  expect(bufferSummaries[0]).not.toContain('평균 명성')
   expect(bufferSummaries[1]).toContain('0 / 1명')
-  expect(bufferSummaries[1]).toContain('평균 명성-')
+  expect(bufferSummaries[1]).not.toContain('평균 명성')
 
   await resetRoster()
   expect(searchInput().value).toBe('')
