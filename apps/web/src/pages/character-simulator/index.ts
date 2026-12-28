@@ -1,3 +1,5 @@
 export { CharacterSimulatorPage, CharacterSkillRatesPage } from './CharacterSimulatorPage'
 export { CharacterSimulatorScreen } from './CharacterSimulatorScreen'
 export { parseSimulatorSearch } from './model/simulator-share'
+export { SkillDescriptionSource } from './api/useSkillDescriptions'
+export { SkillDescriptionContent } from './components/SkillDescriptionTooltip'

@@ -159,12 +159,12 @@ export function SkillAdoptionTooltip({
   const { levels, evolution, enhancement } = adoption
 
   return (
-    <span className="tooltip-card flex min-w-[200px] flex-col">
+    <span className="tooltip-skill flex w-[13.5rem] flex-col">
       <span className="tooltip-card-head">{name}</span>
       <span className="tooltip-card-fields">
         <span>
           <span className="text-fg-muted">채택률</span>
-          <span className="num text-xl font-bold">{formatRate(adoption.adoption)}</span>
+          <span className="num text-sm font-bold">{formatRate(adoption.adoption)}</span>
         </span>
       </span>
       {levels !== null && <LevelDistribution levels={levels} />}

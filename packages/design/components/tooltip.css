@@ -254,9 +254,121 @@
   color: var(--color-fg-disabled);
 }
 
-/* <div class="tooltip-card tooltip-item">아이템 상세</div>. 게임 아이템 툴팁처럼 여러 줄을 촘촘히 그린다. */
-.tooltip-item {
+.tooltip > .tooltip-skill {
+  box-sizing: border-box;
+  padding: var(--spacing-1);
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  --tooltip-card-rule: none;
+
+  & .tooltip-card-head,
+  & .tooltip-card-fields,
+  & .tooltip-card-section,
+  & .tooltip-card-foot {
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  & .tooltip-card-head {
+    margin-bottom: var(--spacing-1);
+    color: var(--color-fg);
+  }
+
+  & .tooltip-card-section,
+  & .tooltip-card-foot {
+    margin-top: var(--spacing-1);
+    padding-top: var(--spacing-1);
+    border-top: 1px solid var(--color-line-strong);
+  }
+
+  & .tooltip-card-foot,
+  & .tooltip-card-label {
+    color: var(--color-fg-muted);
+  }
+}
+
+.tooltip-card.tooltip-item {
   width: 296px;
+}
+
+.tooltip-item:not(.tooltip-card) {
+  box-sizing: border-box;
+  width: 13.5rem;
+  padding: var(--spacing-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  &:has(.item-card-status, .item-card-options, .tooltip-card-rule) {
+    width: 17.5rem;
+  }
+
+  & > .tooltip-card-rule {
+    padding: 0;
+  }
+
+  & > .tooltip-card-rule:not(:first-child) {
+    border-top: 1px solid var(--color-line-strong);
+    padding-top: var(--spacing-2);
+    margin-top: var(--spacing-2);
+  }
+
+  & .item-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--spacing-1) var(--spacing-2);
+  }
+
+  & .item-card-head,
+  & .tooltip-card-fields,
+  & .tooltip-card-section {
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  & .tooltip-card-fields {
+    display: contents;
+
+    & > div {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+      gap: var(--spacing-1);
+      color: var(--color-fg-muted);
+    }
+
+    & > div:has(.item-card-rarity) {
+      grid-area: 1 / 2;
+      align-self: start;
+
+      & dt {
+        display: none;
+      }
+
+      & .item-card-rarity {
+        color: var(--color-fg-muted);
+      }
+    }
+  }
+
+  & .tooltip-card-section {
+    grid-column: 1 / -1;
+  }
+
+  & .item-card-options {
+    grid-template-columns: 1fr auto;
+  }
+
+  & .item-card-flavor {
+    color: var(--color-fg-muted);
+  }
+
+  & .tooltip-card-section + .tooltip-card-section {
+    border-top: 1px solid var(--color-line-strong);
+    padding-top: var(--spacing-2);
+    margin-top: var(--spacing-1);
+  }
 }
 
 /*

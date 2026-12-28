@@ -39,8 +39,6 @@ const cardOptions: ItemDetailCardOptions = {
   ]
 }
 
-const icon = <span aria-hidden="true" className="block size-[24px] rounded-badge bg-inset" />
-
 type ItemDetailCardStoryProps = {
   item: ItemDetail
   card: ItemDetailCardOptions | null
@@ -53,8 +51,8 @@ function ItemDetailCardStory({ item, card, buffs }: ItemDetailCardStoryProps) {
       <Tooltip.Root defaultOpen>
         <Tooltip.Trigger render={<Button size="sm" />}>{item.name}</Tooltip.Trigger>
         <Tooltip.Popup side="right" align="start" sideOffset={8}>
-          <div className="tooltip-card tooltip-item">
-            <ItemDetailCard item={item} icon={icon} card={card} buffs={buffs} />
+          <div className="tooltip-item">
+            <ItemDetailCard item={item} card={card} buffs={buffs} />
           </div>
         </Tooltip.Popup>
       </Tooltip.Root>

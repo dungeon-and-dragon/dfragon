@@ -18,7 +18,7 @@ export function PackageItem({ item, label }: { item: PackageItemData; label?: st
   }
 
   return (
-    <ItemDetailTooltip item={detail} iconUrl={iconUrl}>
+    <ItemDetailTooltip item={detail}>
       <button
         type="button"
         aria-label={label ? label + ', ' + name : name}
