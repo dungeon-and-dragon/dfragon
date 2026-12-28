@@ -14,6 +14,29 @@ import { indexCrafts, priceItemKeys } from './recipes'
 
 const index = indexCrafts(catalog)
 
+it('큐브 변환을 직접 계산해도 재료 큐브의 다른 제작법과 시세까지 따라가지 않는다', () => {
+  const items = {
+    ...catalog.items,
+    mixture: { ...catalog.items.mixture, name: '흰색 큐브 조각' },
+    potion: { ...catalog.items.potion, name: '적색 큐브 조각' }
+  }
+  const conversion = { ...potion, category: 'conversion' } as const
+  const cubes = indexCrafts({ ...catalog, items, recipes: [mixture, conversion] })
+
+  expect(priceItemKeys(cubes, [conversion]).sort()).toEqual(['cube', 'mixture', 'potion'])
+  const result = calculateRecipe(cubes, conversion, {
+    prices,
+    craftOverridesByItemKey: { mixture: 'auto' }
+  })
+
+  expect(result.materials[0]).toMatchObject({
+    canCraft: false,
+    method: 'buy',
+    cost: 450,
+    children: []
+  })
+})
+
 it('직작이 더 저렴해도 중간재는 구매가 기본이고 보유량은 추가 지출에서만 뺀다', () => {
   const result = calculateRecipe(index, potion, {
     prices,

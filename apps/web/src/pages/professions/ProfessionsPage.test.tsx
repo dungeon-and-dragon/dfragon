@@ -718,6 +718,26 @@ it('저장소 접근이 차단돼도 구매로 시작하고 직작으로 바꿀 
   }
 })
 
+it('큐브 조각은 저장된 직작 대신 구매가를 쓰고 전이공간의 빛나는 용액 아이콘을 표시한다', async () => {
+  const items = {
+    ...catalog.items,
+    mixture: { ...catalog.items.mixture, name: '적색 큐브 조각' },
+    solvent: { ...catalog.items.solvent, name: '전이공간의 빛나는 용액', neopleItemId: null }
+  }
+  server.use(http.get(catalogUrl, () => HttpResponse.json({ ...catalog, items })))
+  localStorage.setItem(craftOverridesKey, JSON.stringify({ mixture: 'craft' }))
+
+  await openPotion()
+
+  expect(field('적색 큐브 조각 단가').value).toBe('150')
+  expect(container.querySelector('[aria-label="적색 큐브 조각 조달 방식"]')).toBeNull()
+  expect(metric('제작 비용')).toBe('455골드')
+  const solvent = field('전이공간의 빛나는 용액 단가').closest('li')
+  expect(solvent?.querySelector('img')?.getAttribute('src')).toBe(
+    '/icons/professions/shining-solution.png'
+  )
+})
+
 it('중간재는 구매로 시작하고 직작을 고르면 하위 재료와 직작 원가를 표시한다', async () => {
   await openPotion()
   const group = container.querySelector('[aria-label="달빛 가루 조달 방식"]')
