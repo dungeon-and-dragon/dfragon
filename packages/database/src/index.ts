@@ -46,6 +46,8 @@ export {
 export type { LabCandidateExclusion } from './lab-candidate-exclusion.js'
 export { readMostWornItemIds, replaceLabCandidateWearCounts } from './lab-candidate-wear-count.js'
 export type { WornItemId } from './lab-candidate-wear-count.js'
+export { readItemCatalogDetails, recordItemCatalogDetails } from './item-catalog-details.js'
+export type { ItemCatalogDetail, ItemCatalogDetailInput } from './item-catalog-details.js'
 export {
   readItemDictionary,
   readUnlistedAcquisitionItemIds,

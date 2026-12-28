@@ -1,3 +1,4 @@
+import { isNonblankString, isRecord } from '@dfragon/lib/utils/shape-check'
 import { CHARACTER_ID_PATTERN } from '#domain/character-identity.js'
 import type { CharacterPayload } from '#domain/character-detail/index.js'
 
@@ -14,6 +15,10 @@ export interface CatalogDetail {
 
 export function isCatalogId(value: unknown): value is string {
   return typeof value === 'string' && CHARACTER_ID_PATTERN.test(value)
+}
+
+export function isCatalogPayload(value: unknown, itemId: string): value is CharacterPayload {
+  return isRecord(value) && value.itemId === itemId && isNonblankString(value.itemName)
 }
 
 export const unavailableDetail: CatalogDetail = {

@@ -3,7 +3,7 @@ import type { NeopleClient } from '@dfragon/neople'
 import type { FetchCatalog } from '#application/character-catalog/ports.js'
 import type { FetchItemDetails } from '#application/item-dictionary/ports.js'
 import type { CharacterPayload } from '#domain/character-detail/index.js'
-import { CATALOG_LIMITS, isCatalogId } from '#domain/character-catalog/index.js'
+import { CATALOG_LIMITS, isCatalogId, isCatalogPayload } from '#domain/character-catalog/index.js'
 
 function selectRequestedRows(rows: unknown[], itemIds: string[]): Map<string, CharacterPayload> {
   const payloads = new Map<string, CharacterPayload>()
@@ -11,12 +11,7 @@ function selectRequestedRows(rows: unknown[], itemIds: string[]): Map<string, Ch
     const matches = rows.filter((row) => isRecord(row) && row.itemId === itemId)
     const row: unknown = matches[0]
 
-    if (
-      matches.length === 1 &&
-      isRecord(row) &&
-      typeof row.itemName === 'string' &&
-      row.itemName.trim()
-    ) {
+    if (matches.length === 1 && isCatalogPayload(row, itemId)) {
       payloads.set(itemId, row)
     }
   }
