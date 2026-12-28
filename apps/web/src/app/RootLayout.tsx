@@ -11,6 +11,7 @@ import {
   WEB_CAPTURE_TEXTS
 } from '#features/capture-search'
 import { PageNoteTarget } from '#shared/ui/page-note-target'
+import { TopLoadingProvider } from '#shared/ui/TopLoadingBar'
 import { SiteFrame } from './SiteFrame'
 import { useSitePosts } from './use-site-posts'
 
@@ -89,11 +90,15 @@ export function RootLayout(): React.JSX.Element {
   return (
     <AccountSessionProvider>
       <PageNoteTarget value={noteTarget}>
-        <LiveSiteFrame footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}>
-          <CaptureScope>
-            <Outlet />
-          </CaptureScope>
-        </LiveSiteFrame>
+        <TopLoadingProvider>
+          <LiveSiteFrame
+            footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}
+          >
+            <CaptureScope>
+              <Outlet />
+            </CaptureScope>
+          </LiveSiteFrame>
+        </TopLoadingProvider>
       </PageNoteTarget>
     </AccountSessionProvider>
   )

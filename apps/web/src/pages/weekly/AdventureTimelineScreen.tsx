@@ -14,8 +14,8 @@ import {
   raritySolidOfName
 } from '#entities/character'
 import { ChoiceField } from '#shared/ui/ChoiceField'
-import { LoadingLine } from '#shared/ui/LoadingLine'
 import { RelativeTime } from '#shared/ui/RelativeTime'
+import { useTopLoading } from '#shared/ui/use-top-loading'
 import { AdventureTabsForm } from './AdventureTabsForm'
 import { AdventureTabs } from './AdventureTabs'
 import { type AdventureTimelinePages, useAdventureTimeline } from './api/useAdventureTimeline'
@@ -126,10 +126,11 @@ function DetailCell({ item }: { item: AdventureTimelineItem }): React.JSX.Elemen
 }
 
 function TimelineMore({ pages }: { pages: AdventureTimelinePages }): React.JSX.Element | null {
+  useTopLoading(pages.loadingMore)
+
   if (pages.loadingMore) {
     return (
       <div aria-busy="true" className={`state state-pending ${MORE_STATE}`}>
-        <LoadingLine short />
         <span role="status">기록을 더 받는 중입니다.</span>
       </div>
     )

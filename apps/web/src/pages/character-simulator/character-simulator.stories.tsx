@@ -1,6 +1,7 @@
 import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import type { RequestHandler } from 'msw'
+import { http, type RequestHandler } from 'msw'
+import { loadingResponse } from '#entities/character-detail/api/character-detail.handlers'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
@@ -12,7 +13,7 @@ import {
   withSwitchingEquipment
 } from './api/simulation.fixture'
 import { enchantOptionsHandlers } from './api/enchant-options.handlers'
-import { simulatorStoryHandlers } from './api/simulation.handlers'
+import { simulationUrl, simulatorStoryHandlers } from './api/simulation.handlers'
 
 const meta = {
   title: 'Screens/장비 시뮬레이터',
@@ -397,3 +398,8 @@ export const 건너뜀: Story = {
 export const 엔진없음: Story = screenStory('dealer', simulatorStoryHandlers.noEngine)
 
 export const 받는중: Story = screenStory('dealer', simulatorStoryHandlers.loading)
+
+export const 점수계산중: Story = screenStory('dealer', (detail) => [
+  http.post(simulationUrl(detail.character), loadingResponse),
+  ...simulatorStoryHandlers.calculated(detail)
+])
