@@ -303,14 +303,18 @@ afterEach(async () => {
   localStorage.clear()
 })
 
-it('브라우저 host만으로 사이트 헤더의 오늘 등급과 파티 표의 네 자리 행을 그린다', async () => {
+it('브라우저 host만으로 사이트 메뉴의 오늘의 등급과 파티 표의 네 자리 행을 그린다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() =>
-    expect(
-      container.querySelector('header.site-account-bar [role="img"]')?.getAttribute('aria-label')
-    ).toBe('오늘 등급 85퍼센트, 언커먼')
-  )
+  const gradeLabel = '오늘의 등급 85퍼센트, 언커먼'
+  for (const menu of [siteMenu(), container.querySelector('dialog nav')!]) {
+    await vi.waitFor(() =>
+      expect(
+        menu.lastElementChild?.querySelector(`[aria-label="${gradeLabel}"]`)?.textContent
+      ).toBe('85%')
+    )
+  }
+  expect(container.querySelector('header [aria-label^="오늘의 등급"]')).toBeNull()
   expect(container.querySelectorAll('tr[aria-label*="번 자리"]')).toHaveLength(4)
   expect(requested.map(String)).toContain(`${SITE_API_URL}/items/today-grade`)
 })
@@ -329,10 +333,8 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
 
   const header = container.querySelector('header.site-account-bar')!
   const brand = header.querySelector('a[aria-label="DFragon 첫 화면"]')!
-  const grade = header.querySelector('[role="img"]')!
   expect(brand.getAttribute('href')).toBe('/')
   expect(brand.querySelector('img[alt=""]')?.getAttribute('src')).toBe('/icons/dfragon-logo.svg')
-  expect(brand.compareDocumentPosition(grade) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(header.textContent).not.toContain('멀티서치')
   expect(siteMenu().closest('aside')?.querySelector('a[aria-label="DFragon 첫 화면"]')).toBeNull()
   expect(currentMenu()).toBe('멀티서치')
