@@ -495,7 +495,7 @@ it('itemId가 있는 아이템 이름에 마우스를 올리면 그 아이템 �
   expect(requestedItemIds).toEqual(['synthetic-orb'])
 })
 
-it('재화 아이콘에 마우스를 올리면 아이템 정보를 받지 않고 재화 아이콘, 이름, 설명을 보이며, 설명이 없으면 이름만 보인다', async () => {
+it('재화 아이콘에 마우스를 올리면 아이템 정보를 받지 않고 재화 이름과 설명을 보이며, 설명이 없으면 이름만 보인다', async () => {
   const requestedItemIds: string[] = []
   await renderExchanged(requestedItemIds)
 
@@ -503,7 +503,7 @@ it('재화 아이콘에 마우스를 올리면 아이템 정보를 받지 않고
 
   expect(openTooltips()).toEqual(['합성 주화합성 설명\n둘째 줄'])
   const box = document.querySelector('.tooltip-item')!
-  expect(box.querySelector('img')?.getAttribute('src')).toBe(`/api${LAB_CURRENCY_ICON_PATH}`)
+  expect(box.querySelector('img')).toBeNull()
 
   await leave(currencyIconOf('합성 보주'))
   await vi.waitFor(() => expect(openTooltips()).toEqual([]))
@@ -551,7 +551,7 @@ it('올린 아이콘이 있으면 Neople 아이콘 대신 같은 origin의 /api 
   expect(name.classList).toContain('text-rarity-unique')
 })
 
-it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 아이템 정보를 받지 않고 tooltip에 올린 아이콘, 등급, 레벨제한, 종류, 명성, 부위, 강조한 옵션 줄, 설명을 보인다', async () => {
+it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 아이템 정보를 받지 않고 툴팁에 아이콘 없이 등급, 레벨제한, 종류, 부위, 강조한 옵션 줄, 설명을 보인다', async () => {
   const requestedItemIds: string[] = []
   const iconPath = '/lab/item-icon?itemName=y&v=2'
   server.use(
@@ -619,7 +619,7 @@ it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 �
     .filter((row) => row.firstElementChild?.hasAttribute('data-emphasized'))
     .map((row) => row.firstElementChild?.textContent)
   const name = box.querySelector('b')!
-  expect(box.querySelector('img')?.getAttribute('src')).toBe(`/api${iconPath}`)
+  expect(box.querySelector('img')).toBeNull()
   expect(name.textContent).toBe('합성 상자')
   expect(name.dataset.rarity).toBe('unique')
   for (const text of ['유니크', '레벨제한115', '합성 재료']) {

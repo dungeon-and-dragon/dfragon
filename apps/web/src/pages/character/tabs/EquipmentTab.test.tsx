@@ -147,7 +147,9 @@ it('장비에 마우스를 올리면 그 장비의 itemId로 받은 아이템 �
       '제2형 - 수식, 방어의 운검'
     )
   )
-  const tooltip = document.querySelector('.tooltip-item')!.textContent
+  const box = document.querySelector('.tooltip-item')!
+  expect(box.querySelector('img')).toBeNull()
+  const tooltip = box.textContent
   expect(tooltip).toContain('물리 공격력')
   expect(tooltip).not.toContain('내구도')
   expect(tooltip).not.toContain('모험가 명성')
