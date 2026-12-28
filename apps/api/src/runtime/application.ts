@@ -5,7 +5,9 @@ import {
   createDatabaseAccountStore,
   createDatabaseAdventureVerificationStore,
   readEpicSoulEquipment,
+  readItemCatalogDetails,
   readProfessionRecipeVisibility,
+  recordItemCatalogDetails,
   saveEpicSoulEquipment,
   verifyDevelopmentConnection
 } from '@dfragon/database'
@@ -22,6 +24,7 @@ import {
 import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
+import type { CatalogDetailCache } from '@dfragon/server-core/application/character-catalog/ports.js'
 import {
   createNeopleAuctionMarketPrices,
   createNeopleCatalog,
@@ -115,7 +118,9 @@ function createDatabaseSubscribers(
   Pick<
     ApiHttpAppOptions['search'],
     'readAdventureNames' | 'readCharacterScores' | 'searchStoredCharacters'
-  > {
+  > & {
+    catalogStore?: CatalogDetailCache
+  } {
   if (database === undefined) {
     return {}
   }
@@ -171,6 +176,10 @@ function createDatabaseSubscribers(
     recordCharacterSetupWarnings: (input) => characterBasic.recordSetupWarnings(input),
     recordCharacterHistory: (history) => characterBasic.recordHistory(history),
     recordCharacterSets: (sets) => characterBasic.recordSets(sets),
+    catalogStore: {
+      read: (itemIds, since) => readItemCatalogDetails(client, itemIds, since),
+      record: (entries) => recordItemCatalogDetails(client, entries)
+    },
     epicSoulRecovery: {
       read: (identity) => readEpicSoulEquipment(client, identity),
       save: (identity, equipment, fetchedAt) =>
@@ -289,6 +298,7 @@ export function createApiRuntimeOptions(
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
     searchStoredCharacters,
+    catalogStore,
     ...database
   } = createDatabaseSubscribers(
     configuration.database,
@@ -303,7 +313,7 @@ export function createApiRuntimeOptions(
   const fetchDetails = createNeopleCharacterDetails(details)
   const fetchSection = createNeopleCharacterSection(details)
   const fetchCatalogItems = createNeopleCatalog(clientFor('catalog'))
-  const catalog = new CatalogService(fetchCatalogItems)
+  const catalog = new CatalogService(fetchCatalogItems, catalogStore)
   const fetchCharacterImage = createNeopleCharacterImage(createNeopleImageClient(schedule))
   const fetchShopGrade = createNeopleShopGrade(clientFor('todayGrade'))
   const fetchSoulListing = createNeopleLowestListing(clientFor('soulPrices'))
