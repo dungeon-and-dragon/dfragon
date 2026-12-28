@@ -1,10 +1,8 @@
-import { CheckIcon, DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
+import { CheckIcon, DataTable, useDataTable } from '@dfragon/ui'
 import {
   ItemIcon,
   ItemName,
   OATH_SET_POINT_BONUS,
-  OATH_UPGRADE_CHOICE_LABELS,
-  type OathUpgradeChoice,
   type OathView,
   RarityBadge,
   toOathView,
@@ -22,16 +20,7 @@ import {
 import type { CharacterTabProps } from './character-tab-props'
 import { itemClasses, itemTableClasses } from './equipment/item-classes'
 import { SetPoint, TuneNumeral } from './equipment/item-parts'
-
-const { heading } = itemTableClasses
-const tones: Record<OathUpgradeChoice, string> = {
-  finalDamage: 'text-game-decrease',
-  cooldown: 'text-chart-label-1',
-  oathPoint: 'text-chart-label-5',
-  speed: 'text-chart-label-1',
-  range: 'text-chart-label-3',
-  defense: 'text-chart-label-5'
-}
+import { OathEffects } from './OathEffects'
 
 const OPTION = 'm-0 flex items-start gap-4 rounded-control border p-4'
 const OPTION_IDLE = 'border-dashed border-line-strong bg-canvas'
@@ -234,57 +223,6 @@ function OathCrystals({
   return (
     <section aria-label="서약 결정">
       <DataTable table={table} />
-    </section>
-  )
-}
-
-function OathEffects({
-  upgrade: { title, steps }
-}: {
-  upgrade: NonNullable<OathView['upgrade']>
-}): React.JSX.Element {
-  const counts = { finalDamage: 0, cooldown: 0, oathPoint: 0, speed: 0, range: 0, defense: 0 }
-
-  for (const { choice } of steps) {
-    if (choice !== null) {
-      counts[choice] += 1
-    }
-  }
-
-  const choices: OathUpgradeChoice[] = ['finalDamage', 'cooldown']
-
-  if (counts.oathPoint > 0) {
-    choices.push('oathPoint')
-  }
-
-  choices.push('speed', 'range', 'defense')
-
-  const columns = choices.map<TableColumn<typeof counts>>((choice) => ({
-    id: choice,
-    header: (
-      <th scope="col" className="whitespace-normal break-keep px-1 text-center max-sm:text-2xs">
-        {OATH_UPGRADE_CHOICE_LABELS[choice]}
-      </th>
-    ),
-    cell: (row) => (
-      <td
-        className={`px-0 text-center font-mono tabular-nums ${row[choice] === 0 ? 'text-fg-subtle' : tones[choice] + ' font-semibold'}`}
-      >
-        {row[choice]}
-      </td>
-    )
-  }))
-
-  const table = useDataTable<typeof counts>({
-    data: [counts],
-    getRowId: () => 'counts',
-    columns
-  })
-
-  return (
-    <section aria-label={title ?? undefined} className="w-[480px] shrink-0 max-md:w-full">
-      {title !== null && <h2 className={heading}>{title}</h2>}
-      <DataTable table={table} fixed aria-label={title ?? undefined} />
     </section>
   )
 }
