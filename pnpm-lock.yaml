@@ -254,6 +254,9 @@ catalogs:
     hono:
       specifier: 4.13.21
       version: 4.13.21
+    html-to-image:
+      specifier: 2.3.38
+      version: 2.3.38
     husky:
       specifier: 9.1.7
       version: 9.1.7
@@ -611,6 +614,9 @@ importers:
       gsap:
         specifier: 'catalog:'
         version: 3.15.1
+      html-to-image:
+        specifier: 'catalog:'
+        version: 2.3.38
       ky:
         specifier: 'catalog:'
         version: 2.2.0
@@ -3255,6 +3261,9 @@ packages:
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
+
+  html-to-image@2.3.38:
+    resolution: {integrity: sha512-1Qxun3ax6SD1hHTCcVi3bwc2MroU3CiBGeLwXP8oQVVJY9C4U410tYoUzo5LxJP57xJ98IsOP9R26lS/18/tEw==}
 
   husky@9.1.7:
     resolution: {integrity: sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA==}
@@ -6544,6 +6553,8 @@ snapshots:
       '@exodus/bytes': 1.16.0(@noble/hashes@1.8.0)
     transitivePeerDependencies:
       - '@noble/hashes'
+
+  html-to-image@2.3.38: {}
 
   husky@9.1.7: {}
 

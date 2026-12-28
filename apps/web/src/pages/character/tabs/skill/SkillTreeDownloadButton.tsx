@@ -1,46 +1,13 @@
 import { Button } from '@dfragon/ui'
-import { useRef, useState } from 'react'
-import {
-  type EnhancementRow,
-  type EvolutionRow,
-  type SkillMarks,
-  skillMarkOf,
-  type SkillUpgradeBoard,
-  type SkillWindow
-} from '#entities/catalog'
-import { ENHANCEMENT_LABELS } from '#widgets/skill-window'
+import { type RefObject, useRef, useState } from 'react'
 import { downloadSkillWindow } from './download-skill-window'
 
-function pickedUpgrades(
-  rows: readonly (EvolutionRow | EnhancementRow)[],
-  marks: SkillMarks,
-  kind: keyof SkillMarks
-) {
-  return rows.flatMap(({ name, icon, picked, branches }) => {
-    if (picked === null) {
-      return []
-    }
-
-    const options = branches.map((branch) => {
-      const { type } = branch
-      const label =
-        'name' in branch && typeof branch.name === 'string' ? branch.name : ENHANCEMENT_LABELS[type]
-      const mark = skillMarkOf(marks, kind, type)
-      const selected = type === picked
-
-      return { type, label, mark, selected }
-    })
-
-    return [{ name, icon, options }]
-  })
-}
-
 export function SkillTreeDownloadButton({
-  skillWindow,
-  board
+  treeRef,
+  upgradesRef
 }: {
-  skillWindow: SkillWindow
-  board: SkillUpgradeBoard | null
+  treeRef: RefObject<HTMLDivElement | null>
+  upgradesRef: RefObject<HTMLDivElement | null>
 }): React.JSX.Element {
   const pending = useRef(false)
   const [status, setStatus] = useState<'idle' | 'downloading' | 'failed'>('idle')
@@ -52,11 +19,11 @@ export function SkillTreeDownloadButton({
     pending.current = true
     setStatus('downloading')
     try {
-      const evolution =
-        board !== null ? pickedUpgrades(board.evolutions, board.marks, 'evolution') : []
-      const enhancement =
-        board !== null ? pickedUpgrades(board.enhancements, board.marks, 'enhancement') : []
-      await downloadSkillWindow(skillWindow, { evolution, enhancement })
+      const tree = treeRef.current?.querySelector<HTMLElement>('[role="group"]')
+      if (tree == null) {
+        throw new Error('Could not find the skill window')
+      }
+      await downloadSkillWindow(tree, upgradesRef.current)
       setStatus('idle')
     } catch {
       setStatus('failed')
