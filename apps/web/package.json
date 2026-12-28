@@ -33,6 +33,7 @@
     "@tanstack/react-start": "catalog:",
     "@xstate/react": "catalog:",
     "gsap": "catalog:",
+    "html-to-image": "catalog:",
     "ky": "catalog:",
     "onnxruntime-web": "catalog:",
     "react": "catalog:",

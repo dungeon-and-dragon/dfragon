@@ -1,5 +1,5 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import {
   type CharacterDetailView,
   isMaleCrusaderJob,
@@ -119,12 +119,14 @@ function SkillSideColumn({
   style,
   catalog,
   board,
-  source
+  source,
+  upgradesRef
 }: CharacterTabProps & {
   style: SkillStyle
   catalog: SkillWindowCatalog | null
   board: SkillUpgradeBoard | null
   source: SkillAdoptionSource | null
+  upgradesRef: RefObject<HTMLDivElement | null>
 }): React.JSX.Element {
   const hash = detail.skillStyle?.hash ?? null
 
@@ -141,7 +143,7 @@ function SkillSideColumn({
         </div>
       )}
       {board !== null && source !== null ? (
-        <div className={SIDE_GRID}>
+        <div ref={upgradesRef} className={SIDE_GRID}>
           <SkillUpgradeSections board={board} source={source} />
         </div>
       ) : (
@@ -172,6 +174,8 @@ function SkillColumns({
   role: MaleCrusaderRole | null
 }): React.JSX.Element {
   const [now] = useState(Date.now)
+  const treeRef = useRef<HTMLDivElement>(null)
+  const upgradesRef = useRef<HTMLDivElement>(null)
   const source =
     catalog !== null ? { stats, role, marks: catalog.marks, now, pointsOwnLevel: true } : null
   const board = catalog !== null ? skillUpgradeBoardOf(catalog, detail.character, style) : null
@@ -181,9 +185,11 @@ function SkillColumns({
       main={
         skillWindow !== null && source !== null ? (
           <>
-            <SkillWindowGrid skillWindow={skillWindow} source={source} framed={false} />
+            <div ref={treeRef} className="contents">
+              <SkillWindowGrid skillWindow={skillWindow} source={source} framed={false} />
+            </div>
             <div className="mt-2">
-              <SkillTreeDownloadButton skillWindow={skillWindow} board={board} />
+              <SkillTreeDownloadButton treeRef={treeRef} upgradesRef={upgradesRef} />
             </div>
           </>
         ) : (
@@ -197,6 +203,7 @@ function SkillColumns({
           catalog={catalog}
           board={board}
           source={source}
+          upgradesRef={upgradesRef}
         />
       }
       sideWidth="character"
