@@ -16,7 +16,7 @@ import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
-import { OathTab } from './OathTab'
+import { EquipmentTab } from './EquipmentTab'
 
 // 세트 번호와 고른 선택지 이름은 딜러 fixture의 용투 서약이고, 서약 본체 아이콘은 딜러 서약의 태초 등급으로 고른다.
 const OATH_CATALOG: OathCatalog = {
@@ -62,7 +62,7 @@ async function render(
     root.render(
       <TestQueryClient>
         <CatalogStatusProbe />
-        <OathTab detail={detail} />
+        <EquipmentTab detail={detail} />
       </TestQueryClient>
     )
   )
@@ -74,15 +74,6 @@ function section(name: string): HTMLElement {
 
   if (found === null) {
     throw new Error(`${name} 영역이 없다`)
-  }
-
-  return found
-}
-
-function strip(): Element {
-  const found = container.firstElementChild?.firstElementChild
-  if (found == null) {
-    throw new Error('서약 한 줄 영역이 없다')
   }
 
   return found
@@ -137,18 +128,21 @@ function upgradeEffects(): Record<string, string> {
 it('딜러의 서약, 세트, 결정을 그린다', async () => {
   await render(characterDetailFixture('dealer'))
 
-  expect(container.textContent).toContain('서약세계를 태우는 용투 서약서약 세트')
   expect(container.textContent).not.toContain('655pt')
-  expect(container.textContent).toContain(
-    '서약 세트야망의 용투 서약용투 : 세계를 태우는 불꽃태초2,780pt최종 데미지 +9%'
-  )
-  const crystals = [...section('서약 결정').querySelectorAll('tbody tr')].map((row) =>
-    [...row.querySelectorAll('td')].map((cell) => cell.textContent ?? '')
-  )
-  expect(crystals).toHaveLength(11)
-  expect(crystals[0]).toEqual(['용투 : 태초의 광휘 결정'])
-  expect(crystals.at(-1)).toEqual(['용투 : 완전한 광휘 결정'])
-  expect(section('서약 결정').querySelector('h2')).toBeNull()
+  expect(container.textContent).toContain('야망의 용투 서약2,780pt최종 데미지 +9%')
+  const summary = section('서약 결정')
+  expect(summary.textContent).toBe('세계를 태우는 용투 서약태초 3에픽 8')
+  expect(summary.textContent).not.toContain('광휘 결정')
+  expect(summary.querySelectorAll('img')).toHaveLength(2)
+  expect(summary.querySelector('img')?.src).toContain('5573cd49fa3b6248104b8b1319ef5671')
+  await act(async () => summary.querySelector('button')?.click())
+  const slots = [...document.querySelectorAll('[role="dialog"] li')].map((row) => row.textContent)
+  expect(upgradeDialog()?.querySelector('h2')?.textContent).toBe('세계를 태우는 용투 서약')
+  expect(upgradeDialog()?.textContent).not.toContain('개 조율')
+  expect(slots).toHaveLength(7)
+  expect(document.querySelectorAll('[role="dialog"] li img')).toHaveLength(7)
+  expect(slots[0]).toBe('용투 : 완전한 광휘 결정III')
+  expect(slots.at(-1)).toBe('용투 : 완전한 광휘 결정I')
   expect(container.querySelector('section[aria-label="서약 세트 효과"]')).toBeNull()
   expect(container.querySelector('section[aria-label="서약의 가호"]')).toBeNull()
 })
@@ -176,7 +170,7 @@ it('진의를 배우지 않았으면 아홉 칸을 비우고 팝업에 적용 �
   await render(characterDetailFixture('buffer'))
 
   const trigger = upgradeTrigger()
-  expect(container.textContent).toContain('레어 Ⅱ')
+  expect(container.textContent).not.toContain('레어 Ⅱ')
   expect(trigger.getAttribute('aria-label')).toBe('묵언의 진의 0 / 9단계')
   expect(upgradeSteps()).toEqual(Array(9).fill(null))
   expect(trigger.textContent).toBe('묵언의 진의0 / 9단계')
@@ -289,7 +283,7 @@ it('진의 막대에 마우스를 올리면 효과가 열리고 영역을 벗어
   expect(upgradeDialog()).toBeNull()
 })
 
-it('결정을 일부만 착용하면 남은 칸을 빈 아이콘 줄로 채워 11줄을 둔다', async () => {
+it('결정을 일부만 착용하면 착용한 등급별 개수와 조율한 결정을 슬롯 순서로 표시한다', async () => {
   const dealer = characterDetailFixture('dealer')
   const oath = dealer.oath
 
@@ -297,49 +291,71 @@ it('결정을 일부만 착용하면 남은 칸을 빈 아이콘 줄로 채워 1
     throw new Error('dealer fixture에 서약이 없다')
   }
 
-  const crystal = oath.crystal.slice(0, 7)
-
+  const crystal = oath.crystal.slice(5, 10).reverse()
   await render({ ...dealer, oath: { ...oath, crystal } })
 
-  const rows = [...section('서약 결정').querySelectorAll('tbody tr')]
-
-  expect(rows).toHaveLength(11)
-  expect(rows.slice(7).map((row) => row.textContent)).toEqual(['', '', '', ''])
+  const summary = section('서약 결정')
+  expect(summary.textContent).toBe('세계를 태우는 용투 서약태초 2에픽 3')
+  await act(async () => summary.querySelector('button')?.click())
+  const slots = [...document.querySelectorAll('[role="dialog"] li')].map((row) => row.textContent)
+  expect(slots).toEqual(['용투 : 완전한 광휘 결정III', '용투 : 완전한 광휘 결정I'])
 })
 
-it('서약이 없는 캐릭터는 아무것도 그리지 않는다', async () => {
+it('서약이 없으면 장비 표만 남기고 서약 상세는 숨긴다', async () => {
   await render({ ...characterDetailFixture('dealer'), oath: null })
 
-  expect(container.innerHTML).toBe('')
+  expect(container.querySelector('section[aria-label="서약 상세"]')).toBeNull()
+  expect(container.querySelector('table')).not.toBeNull()
 })
 
-it('서약 데이터가 있으면 세트 카드와 선택지 효과 카드 3장을 두고 고른 선택지만 표시한다', async () => {
+it('장비 탭에 세트 요약을 한 번만 표시하고 세 선택지 중 고른 항목을 표시한다', async () => {
   await render(characterDetailFixture('dealer'), oathCatalogHandlers.catalog(OATH_CATALOG))
 
   expect(
     container.querySelector('img[src="https://skilltab.test/oath-set/16204.png"]')
   ).not.toBeNull()
-  expect(container.textContent).toContain('야망의 용투 서약태초2,780pt최종 데미지 +9%')
-  expect(container.textContent).not.toContain('용투 : 세계를 태우는 불꽃')
-  const cards = [...container.querySelectorAll('article')]
-  expect(cards.map((card) => card.getAttribute('aria-current'))).toEqual(['true', null, null])
+  expect(container.textContent).toContain('야망의 용투 서약2,780pt최종 데미지 +9%')
+  expect(container.textContent?.match(/야망의 용투 서약/g)).toHaveLength(1)
+  expect(container.textContent).toContain('용투 : 세계를 태우는 불꽃')
+  const cards = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=dialog]')]
+  expect(container.textContent).not.toContain('모든 속도 +20%')
+  await act(async () => cards[0].click())
+  expect(cards.slice(0, 3).map((card) => card.getAttribute('aria-current'))).toEqual([
+    'true',
+    null,
+    null
+  ])
   expect(
-    [...(cards[0]?.querySelectorAll('p > span') ?? [])].map((line) => line.textContent)
+    [...(upgradeDialog()?.querySelectorAll('p > span') ?? [])].map((line) => line.textContent)
   ).toEqual(['[투룡의 불꽃] [장비 발동 옵션]', '모든 속도 +20%', '[용투장의 난 세트] 장착 시'])
-  expect(cards.map((card) => card.textContent?.includes('선택'))).toEqual([true, false, false])
-  expect(section('서약 본체').textContent).toBe('세계를 태우는 용투 서약')
-  expect(section('서약 본체').querySelector('img')?.getAttribute('src')).toBe(
-    'https://skilltab.test/oath-item/primordial.webp'
+  expect(cards[0].textContent).toBe('용투 : 세계를 태우는 불꽃')
+  expect(section('서약 결정').querySelector('button')?.textContent).toContain(
+    '세계를 태우는 용투 서약'
   )
-  expect(section('서약 결정').querySelectorAll('tbody tr')).toHaveLength(11)
+  expect(
+    section('서약 결정')
+      .querySelector('button > span:first-child > span:first-child > img')
+      ?.getAttribute('src')
+  ).toBe('https://skilltab.test/oath-item/primordial.webp')
+  expect(section('서약 결정').textContent).toBe('세계를 태우는 용투 서약태초 3에픽 8')
+  await act(async () => cards[0].click())
+  await act(async () => section('서약 결정').querySelector('button')?.click())
+  const title = upgradeDialog()?.querySelector('h2')
+  expect(title?.textContent).toBe('세계를 태우는 용투 서약')
+  expect(title?.querySelector('img')?.src).toBe('https://skilltab.test/oath-item/primordial.webp')
 })
 
 it('고르지 않은 선택지 카드도 문구를 조각의 tone 색으로 그린다', async () => {
   await render(characterDetailFixture('dealer'), oathCatalogHandlers.catalog(OATH_CATALOG))
 
-  const [, rage, shout] = [...container.querySelectorAll('article')]
-  expect(hasTone(rage?.querySelector('p span span'), 'rarity-primordial')).toBe(true)
-  expect(hasTone(shout?.querySelector('p span span'), 'increase')).toBe(true)
+  const [, rage, shout] = [
+    ...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=dialog]')
+  ]
+  await act(async () => rage.click())
+  expect(hasTone(upgradeDialog()?.querySelector('p span span'), 'rarity-primordial')).toBe(true)
+  await act(async () => rage.click())
+  await act(async () => shout.click())
+  expect(hasTone(upgradeDialog()?.querySelector('p span span'), 'increase')).toBe(true)
 })
 
 it('서약 데이터에 없는 세트는 지금 화면대로 그린다', async () => {
@@ -348,14 +364,15 @@ it('서약 데이터에 없는 세트는 지금 화면대로 그린다', async (
     oathCatalogHandlers.catalog({ ...OATH_CATALOG, sets: [] })
   )
 
-  expect(container.textContent).toContain(
-    '서약 세트야망의 용투 서약용투 : 세계를 태우는 불꽃태초2,780pt최종 데미지 +9%'
+  expect(container.textContent).toContain('야망의 용투 서약2,780pt최종 데미지 +9%')
+  expect(container.textContent).not.toContain('용투 : 승리의 함성')
+  expect(section('서약 상세').textContent).toContain('용투 : 세계를 태우는 불꽃')
+  expect(section('서약 결정').querySelector('button')?.textContent).toContain(
+    '세계를 태우는 용투 서약'
   )
-  expect(container.querySelector('article')).toBeNull()
-  expect(container.querySelector('section[aria-label="서약 본체"]')).toBeNull()
 })
 
-it('세트가 없는 서약도 한 줄 화면에 서약 데이터의 아이콘을 둔다', async () => {
+it('세트가 없는 서약도 서약 본체에 서약 데이터의 아이콘을 둔다', async () => {
   const buffer = characterDetailFixture('buffer')
   const oath = buffer.oath
   if (oath === null) {
@@ -375,13 +392,15 @@ it('세트가 없는 서약도 한 줄 화면에 서약 데이터의 아이콘�
 
   await render(withoutSet, oathCatalogHandlers.catalog(catalog))
 
-  expect(container.textContent).toContain('서약영겁의 안개 서약결정')
-  expect(strip().querySelector('img')?.getAttribute('src')).toBe(
-    'https://skilltab.test/oath-item/mist-epic.webp'
-  )
+  expect(section('서약 결정').querySelector('button')?.textContent).toContain('영겁의 안개 서약')
+  expect(
+    section('서약 결정')
+      .querySelector('button > span:first-child > span:first-child > img')
+      ?.getAttribute('src')
+  ).toBe('https://skilltab.test/oath-item/mist-epic.webp')
 })
 
-it('서약 데이터가 없으면 한 줄 화면에 아이콘을 두지 않는다', async () => {
+it('서약 데이터가 없으면 서약 본체에 아이콘을 두지 않는다', async () => {
   const buffer = characterDetailFixture('buffer')
   const oath = buffer.oath
   if (oath === null) {
@@ -390,6 +409,9 @@ it('서약 데이터가 없으면 한 줄 화면에 아이콘을 두지 않는�
 
   await render({ ...buffer, oath: { ...oath, setInfo: null } })
 
-  expect(container.textContent).toContain('서약영겁의 안개 서약결정')
-  expect(strip().querySelector('img')).toBeNull()
+  await act(async () => section('서약 결정').querySelector('button')?.click())
+  expect(upgradeDialog()?.querySelector('h2')?.textContent).toBe('영겁의 안개 서약')
+  expect(
+    section('서약 결정').querySelector('button > span:first-child > span:first-child > img')
+  ).toBeNull()
 })

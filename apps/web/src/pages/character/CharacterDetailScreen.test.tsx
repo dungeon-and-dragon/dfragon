@@ -581,6 +581,13 @@ it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 �
   expect(summary().querySelector('a[href$="/simulator"]')).toBeNull()
 })
 
+it('닉네임 옆에 캐릭터 레벨과 구분해 안개 융화 레벨을 표시한다', async () => {
+  await renderLoaded({ ...detailOf(), mistAssimilation: { level: 100, expRate: null, status: [] } })
+
+  expect(textLines()[0]).toBe('커피안개 융화 Lv. 100')
+  expect(textLines()[2]).toBe('버서커Lv 115')
+})
+
 it('명성과 장비 점수 다음에 갱신 버튼과 갱신 시각을 한 그룹으로 둔다', async () => {
   await renderLoaded(detailOf({ card: { role: 'dealer', score: null } }))
 
@@ -631,11 +638,10 @@ it('명성과 점수가 없으면 -를 두고, 길드가 없으면 서버 뒤에
 
 it('이력 다음에 장비 시뮬레이터 탭을 두고 탭을 바꾸면 다시 조회하지 않고 선택을 알린다', async () => {
   const onTabChange = vi.fn()
-  await renderLoaded(detailOf(), { tab: 'oath', onTabChange })
+  await renderLoaded(detailOf(), { tab: 'equipment', onTabChange })
 
   expect(tabs().map((tab) => tab.textContent)).toEqual([
     '장비',
-    '서약',
     '스킬',
     '아바타',
     '버프 강화',
@@ -644,7 +650,7 @@ it('이력 다음에 장비 시뮬레이터 탭을 두고 탭을 바꾸면 다�
     '장비 시뮬레이터'
   ])
   for (const tab of tabs()) {
-    expect(tab.getAttribute('aria-selected')).toBe(tab.textContent === '서약' ? 'true' : 'false')
+    expect(tab.getAttribute('aria-selected')).toBe(tab.textContent === '장비' ? 'true' : 'false')
   }
   expect(container.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1)
 
