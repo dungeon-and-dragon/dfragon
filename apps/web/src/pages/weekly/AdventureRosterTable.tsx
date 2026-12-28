@@ -75,6 +75,11 @@ export type AdventureRosterRow = Pick<
   weeklyClears: readonly ClearName[] | null
 }
 export type RosterColumn = { clear: ClearName; label: string }
+export type RosterLayout = (
+  contents: React.JSX.Element,
+  columnSettings: React.JSX.Element,
+  clearSorting?: React.JSX.Element
+) => React.JSX.Element
 
 export const ROSTER_WIDE_ONLY = '@max-[980px]/adventure:hidden'
 export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
@@ -93,7 +98,7 @@ export function AdventureRosterTable({
   draft,
   showAdventure = false,
   filter,
-  renderToolbar,
+  renderLayout,
   sorting,
   onSortingChange,
   registerChangedGroup,
@@ -109,7 +114,7 @@ export function AdventureRosterTable({
   draft: VisibilityDraft
   showAdventure?: boolean
   filter?: RosterFilterState
-  renderToolbar?: (columnSettings: React.JSX.Element) => React.JSX.Element
+  renderLayout?: RosterLayout
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
   registerChangedGroup?: () => () => void
@@ -151,7 +156,6 @@ export function AdventureRosterTable({
       setLocalPagination({ ...localPagination, pageIndex: 0 })
     }
   }
-  const showToolbar = filter === undefined
 
   function resetToFirstPage(): void {
     if (activePagination.pageIndex !== 0) {
@@ -389,35 +393,8 @@ export function AdventureRosterTable({
     />
   )
 
-  return (
+  const contents = (
     <>
-      {showToolbar && (
-        <RosterFilterBar
-          rows={rows}
-          filter={activeFilter}
-          onChange={setLocalFilter}
-          totalCount={table.totalRowCount}
-          filteredCount={table.filteredRowCount}
-          columnSettings={columnSettings}
-          hasSorting={table.sorting.length > 0}
-          canReset={canResetPreferences || table.pagination.pageIndex !== 0}
-          onClearSorting={handleClearSorting}
-          onReset={handleReset}
-        />
-      )}
-      {renderToolbar?.(columnSettings)}
-      {!showToolbar && renderToolbar === undefined && (
-        <div className="@container/roster flex flex-wrap items-center justify-end gap-2 border-b border-line px-4 py-2 md:px-3">
-          <div className="shrink-0 @max-[480px]/roster:[&_.btn]:h-(--height-control-md) @max-[480px]/roster:[&_.btn]:px-4">
-            {columnSettings}
-          </div>
-          {table.sorting.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={handleClearSorting}>
-              정렬 해제
-            </Button>
-          )}
-        </div>
-      )}
       <BulkVisibility rows={filteredRows} table={table} draft={draft} />
       <TableScroll
         onMeasure={onMeasure}
@@ -474,6 +451,34 @@ export function AdventureRosterTable({
           </Select.Root>
         </div>
       )}
+    </>
+  )
+  const hasSorting = table.sorting.length > 0
+  if (renderLayout !== undefined) {
+    const clearSorting = hasSorting ? (
+      <Button size="sm" variant="ghost" onClick={handleClearSorting}>
+        정렬 해제
+      </Button>
+    ) : undefined
+
+    return renderLayout(contents, columnSettings, clearSorting)
+  }
+
+  return (
+    <>
+      <RosterFilterBar
+        rows={rows}
+        filter={activeFilter}
+        onChange={setLocalFilter}
+        totalCount={table.totalRowCount}
+        filteredCount={table.filteredRowCount}
+        columnSettings={columnSettings}
+        hasSorting={hasSorting}
+        canReset={canResetPreferences || table.pagination.pageIndex !== 0}
+        onClearSorting={handleClearSorting}
+        onReset={handleReset}
+      />
+      {contents}
     </>
   )
 }
