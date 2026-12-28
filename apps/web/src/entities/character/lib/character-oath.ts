@@ -23,7 +23,11 @@ export type OathSet = Readonly<{
 }>
 
 export type OathUpgradeStep = Readonly<{ name: string; choice: OathUpgradeChoice | null }>
-export type OathUpgradeView = Readonly<{ title: string | null; steps: OathUpgradeStep[] }>
+export type OathUpgradeView = Readonly<{
+  title: string | null
+  steps: OathUpgradeStep[]
+  status: OathUpgrade['status']
+}>
 
 export type OathView = Readonly<{
   info: ItemView | null
@@ -53,8 +57,9 @@ function toUpgradeView(upgrade: OathUpgrade | null): OathUpgradeView {
     return { name: stepName, choice }
   })
   const title = libSteps[0]?.name.match(UPGRADE_TITLE_PATTERN)?.[1] ?? null
+  const status = upgrade?.status ?? []
 
-  return { title, steps }
+  return { title, steps, status }
 }
 
 function toInfoView(info: Oath['info']): OathView['info'] {

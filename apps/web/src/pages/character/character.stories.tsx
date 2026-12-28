@@ -76,7 +76,18 @@ function partialOathDetail(): CharacterDetailView {
   }
 
   const upgrade = oath.info.oathUpgrade
-  const oathUpgrade = upgrade != null ? { ...upgrade, options: upgrade.options.slice(0, 6) } : null
+  const status = [
+    { key: '스킬 쿨타임 감소', value: '22.1%' },
+    { key: '모험가 명성', value: 2400 },
+    { key: '버프력', value: 4800 },
+    { key: '특수 오브젝트 데미지', value: '12%' },
+    { key: '최종 데미지 증가', value: '12.5%' },
+    { key: '공격속도', value: '8%' },
+    { key: '캐스트속도', value: '8%' },
+    { key: '이동속도', value: '8%' }
+  ]
+  const options = upgrade?.options.slice(0, 6)
+  const oathUpgrade = options != null ? { status, options } : null
   const info = { ...oath.info, oathUpgrade }
   const crystal = oath.crystal.slice(0, 7)
 

@@ -97,13 +97,44 @@ function hasTone(segment: Element | null | undefined, tone: GameTextTone): boole
   return className.split(' ').every((name) => segment.className.split(' ').includes(name))
 }
 
-function upgradeRows(): string[][] {
-  return [...section('묵언의 진의').querySelectorAll('tr')].map((row) =>
-    [...row.children].map((cell) => cell.textContent ?? '')
+function upgradeTrigger(): HTMLButtonElement {
+  const button = section('묵언의 진의').querySelector('button')
+
+  if (button === null) {
+    throw new Error('진의 효과 버튼이 없다')
+  }
+
+  return button
+}
+
+function upgradeSteps(): (string | null)[] {
+  return [...section('묵언의 진의').querySelectorAll('[data-oath-step]')].map((cell) =>
+    cell.getAttribute('data-choice')
   )
 }
 
-it('딜러의 서약, 세트, 결정과 진의 효과별 선택 횟수를 그린다', async () => {
+function upgradeDialog(): HTMLElement | null {
+  return document.querySelector('[role="dialog"]:not([hidden])')
+}
+
+function upgradeEffects(): Record<string, string> {
+  const dialog = upgradeDialog()
+
+  if (dialog === null) {
+    throw new Error('현재 적용 효과 팝업이 열려 있지 않다')
+  }
+
+  expect(dialog.textContent).toContain('현재 적용 효과')
+
+  return Object.fromEntries(
+    [...dialog.querySelectorAll('dt')].map((term) => [
+      term.textContent,
+      term.nextElementSibling?.textContent ?? ''
+    ])
+  )
+}
+
+it('딜러의 서약, 세트, 결정을 그린다', async () => {
   await render(characterDetailFixture('dealer'))
 
   expect(container.textContent).toContain('서약세계를 태우는 용투 서약서약 세트')
@@ -120,21 +151,42 @@ it('딜러의 서약, 세트, 결정과 진의 효과별 선택 횟수를 그린
   expect(section('서약 결정').querySelector('h2')).toBeNull()
   expect(container.querySelector('section[aria-label="서약 세트 효과"]')).toBeNull()
   expect(container.querySelector('section[aria-label="서약의 가호"]')).toBeNull()
-  expect(section('묵언의 진의').querySelector('h2')?.textContent).toBe('묵언의 진의')
-  expect(upgradeRows()).toEqual([
-    ['최종 데미지', '쿨타임 감소', '이동속도', '범위', '방어력'],
-    ['1', '3', '5', '0', '0']
-  ])
 })
 
-it('진의를 배우지 않은 버퍼는 모든 효과의 선택 횟수를 0으로 그린다', async () => {
+it('진의 9단계를 강화하면 단계 순으로 막대를 채우고 아래에 효과 이름을 표시하지 않는다', async () => {
+  await render(characterDetailFixture('dealer'))
+
+  const trigger = upgradeTrigger()
+  expect(trigger.getAttribute('aria-label')).toBe('묵언의 진의 9 / 9단계')
+  expect(upgradeSteps()).toEqual([
+    'cooldown',
+    'cooldown',
+    'cooldown',
+    'finalDamage',
+    'speed',
+    'speed',
+    'speed',
+    'speed',
+    'speed'
+  ])
+  expect(trigger.textContent).toBe('묵언의 진의9 / 9단계')
+})
+
+it('진의를 배우지 않았으면 아홉 칸을 비우고 팝업에 적용 효과가 없다고 표시한다', async () => {
   await render(characterDetailFixture('buffer'))
 
+  const trigger = upgradeTrigger()
   expect(container.textContent).toContain('레어 Ⅱ')
-  expect(upgradeRows()[1]).toEqual(['0', '0', '0', '0', '0'])
+  expect(trigger.getAttribute('aria-label')).toBe('묵언의 진의 0 / 9단계')
+  expect(upgradeSteps()).toEqual(Array(9).fill(null))
+  expect(trigger.textContent).toBe('묵언의 진의0 / 9단계')
+
+  await act(async () => trigger.click())
+
+  expect(upgradeDialog()?.textContent).toContain('적용 중인 효과가 없습니다.')
 })
 
-it('서약 포인트를 고르면 같은 줄에 선택 횟수를 함께 그린다', async () => {
+it('진의 일부를 강화하면 배운 단계만 채우고 응답의 적용 효과를 표시한다', async () => {
   const dealer = characterDetailFixture('dealer')
   const upgrade = dealer.oath?.info?.oathUpgrade
 
@@ -143,12 +195,98 @@ it('서약 포인트를 고르면 같은 줄에 선택 횟수를 함께 그린�
   }
 
   upgrade.options[0].optionName = '깨어난 서약'
+  upgrade.options = upgrade.options.slice(0, 7).reverse()
+  upgrade.status = [
+    { key: '최종 데미지 증가', value: '19.3%' },
+    { key: '서약 포인트', value: 70 },
+    { key: '모험가 명성', value: 2800 }
+  ]
   await render(dealer)
 
-  expect(upgradeRows()).toEqual([
-    ['최종 데미지', '쿨타임 감소', '서약 포인트', '이동속도', '범위', '방어력'],
-    ['1', '2', '1', '5', '0', '0']
+  const trigger = upgradeTrigger()
+  expect(trigger.getAttribute('aria-label')).toBe('묵언의 진의 7 / 9단계')
+  expect(upgradeSteps()).toEqual([
+    'oathPoint',
+    'cooldown',
+    'cooldown',
+    'finalDamage',
+    'speed',
+    'speed',
+    'speed',
+    null,
+    null
   ])
+  expect(trigger.textContent).toBe('묵언의 진의7 / 9단계')
+
+  await act(async () => trigger.click())
+
+  expect(upgradeEffects()).toEqual({
+    '최종 데미지 증가': '19.3%',
+    '서약 포인트': '+70',
+    '모험가 명성': '+2,800'
+  })
+})
+
+it('진의 막대를 누르면 적용 효과 합계가 열리고 Esc나 재클릭으로 닫힌다', async () => {
+  await render(characterDetailFixture('dealer'))
+
+  const trigger = upgradeTrigger()
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(upgradeDialog()).toBeNull()
+
+  await act(async () => trigger.click())
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  expect(upgradeEffects()).toEqual({
+    '최종 데미지 증가': '26.5%',
+    '스킬 쿨타임 감소': '22.1%',
+    '특수 오브젝트 데미지': '12%',
+    공격속도: '20%',
+    캐스트속도: '20%',
+    이동속도: '20%',
+    '모험가 명성': '+3,600',
+    버프력: '+7,200'
+  })
+
+  await act(async () => {
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(upgradeDialog()).toBeNull()
+
+  await act(async () => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+
+  await act(async () => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(upgradeDialog()).toBeNull()
+})
+
+it('진의 막대에 마우스를 올리면 효과가 열리고 영역을 벗어나면 닫힌다', async () => {
+  await render(characterDetailFixture('dealer'))
+
+  const trigger = upgradeTrigger()
+  await act(async () => {
+    trigger.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))
+    trigger.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  expect(upgradeDialog()?.textContent).toContain('현재 적용 효과')
+
+  await act(async () => {
+    trigger.dispatchEvent(
+      new MouseEvent('mouseleave', {
+        clientX: 500,
+        clientY: 500,
+        relatedTarget: document.body
+      })
+    )
+  })
+
+  await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
+  expect(upgradeDialog()).toBeNull()
 })
 
 it('결정을 일부만 착용하면 남은 칸을 빈 아이콘 줄로 채워 11줄을 둔다', async () => {
