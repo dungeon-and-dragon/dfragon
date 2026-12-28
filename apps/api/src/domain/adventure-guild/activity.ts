@@ -6,8 +6,7 @@ import {
   type TimelineClear,
   type TimelineEnhancement,
   acquisitionRarity,
-  isNamedAcquisition,
-  toSeasonTimelineStart
+  isNamedAcquisition
 } from '@dfragon/server-core/domain/character-timeline/index.js'
 import {
   EQUIPMENT_ACQUISITION_CODES,
@@ -288,9 +287,8 @@ export function findActivitySeason(
     return undefined
   }
   const endsAt = seasons[index + 1]?.startsAt ?? null
-  const timelineStartsAt = toSeasonTimelineStart(season.startsAt)
 
-  return { id: season.id, startsAt: season.startsAt, endsAt, timelineStartsAt }
+  return { id: season.id, startsAt: season.startsAt, endsAt, timelineStartsAt: season.startsAt }
 }
 
 export function toSeasonBackfillSpans(
