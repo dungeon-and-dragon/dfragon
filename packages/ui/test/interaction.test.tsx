@@ -1195,6 +1195,48 @@ describe('Tooltip의 터치 탭', () => {
     expect(clickEvent.defaultPrevented).toBe(true)
   })
 
+  it('터치로 열지 않는 Tooltip은 링크 탭을 가로채지 않는다', async () => {
+    await render(
+      <Tooltip.Root>
+        <Tooltip.Trigger disableTouch render={<a href="#recipe" />}>
+          물품
+        </Tooltip.Trigger>
+        <Tooltip.Popup>물품 설명</Tooltip.Popup>
+      </Tooltip.Root>
+    )
+    const trigger = container.querySelector('a[href="#recipe"]')!
+    const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
+
+    await act(async () => {
+      trigger.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' })
+      )
+      trigger.dispatchEvent(clickEvent)
+    })
+
+    expect(clickEvent.defaultPrevented).toBe(false)
+    expect(tooltip()).toBeNull()
+  })
+
+  it('툴팁 trigger가 겹친 곳을 탭하면 안쪽 설명만 연다', async () => {
+    await render(
+      <Tooltip.Root>
+        <Tooltip.Trigger render={<span />}>
+          <Tooltip.Root>
+            <Tooltip.Trigger render={<span data-material="" />}>원재료</Tooltip.Trigger>
+            <Tooltip.Popup>원재료 설명</Tooltip.Popup>
+          </Tooltip.Root>
+        </Tooltip.Trigger>
+        <Tooltip.Popup>완제품 설명</Tooltip.Popup>
+      </Tooltip.Root>
+    )
+
+    await tap(container.querySelector('[data-material]')!)
+
+    const tooltips = Array.from(document.querySelectorAll('.tooltip'), (popup) => popup.textContent)
+    expect(tooltips).toEqual(['원재료 설명'])
+  })
+
   it('링크 행 안 Tooltip의 내용을 눌러도 링크의 click handler로 올라가지 않는다', async () => {
     const onLinkClick = vi.fn()
     await render(

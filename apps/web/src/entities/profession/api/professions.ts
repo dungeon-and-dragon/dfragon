@@ -9,7 +9,8 @@ import type { ProfessionPrice } from '#entities/profession/lib/calculate'
 const MAX_PRICE_ITEMS = 200
 const request = createJsonRequest(dfragonHttp, API_BASE_URL)
 const visibilitySchema = z.object({
-  recipeKeys: z.array(z.string().regex(PROFESSION_RECIPE_KEY_PATTERN))
+  recipeKeys: z.array(z.string().regex(PROFESSION_RECIPE_KEY_PATTERN)),
+  popularRecipeKeys: z.array(z.string().optional().catch(undefined)).catch([])
 })
 
 const pricesSchema = z.object({
@@ -35,7 +36,18 @@ async function loadCatalog() {
     throw new Error('Invalid professions catalog')
   }
 
-  return { catalog, recipeKeys: visible.recipeKeys }
+  const publicKeys = new Set(visible.recipeKeys)
+  const rankedKeys = new Set<string>()
+
+  for (const key of visible.popularRecipeKeys) {
+    if (key !== undefined && publicKeys.has(key)) {
+      rankedKeys.add(key)
+    }
+  }
+
+  const popularRecipeKeys = [...rankedKeys]
+
+  return { catalog, recipeKeys: visible.recipeKeys, popularRecipeKeys }
 }
 
 export function useProfessionCatalog() {

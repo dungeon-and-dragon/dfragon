@@ -117,6 +117,15 @@ async function startApi(
   const origin = await app.getUrl()
 
   const visibleRecipes = () => fetch(`${origin}/professions/visible-recipes`)
+  const postJson = (path: string, input: unknown, contentType = 'application/json') => {
+    const body = typeof input === 'string' ? input : JSON.stringify(input)
+
+    return fetch(`${origin}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': contentType },
+      body
+    })
+  }
 
   return {
     visibleRecipes,
@@ -126,15 +135,9 @@ async function startApi(
 
       return response.json()
     },
-    prices: (input: unknown) => {
-      const body = typeof input === 'string' ? input : JSON.stringify(input)
-
-      return fetch(`${origin}/items/profession-prices`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body
-      })
-    }
+    viewRecipe: (input: unknown, contentType?: string) =>
+      postJson('/professions/recipe-views', input, contentType),
+    prices: (input: unknown) => postJson('/items/profession-prices', input)
   }
 }
 
@@ -155,6 +158,180 @@ test('GET /professions/visible-recipes는 표시한 키만 DB에서 받은 순�
   const empty = await api.visibleRecipes()
   assert.equal(empty.status, 200)
   assert.deepEqual(await empty.json(), { recipeKeys: [] })
+})
+
+test('공개 제조법의 클릭 수가 높은 순서로 인기 목록을 제공하고 숨긴 제조법을 제외한다', async (t) => {
+  const rows = [
+    { recipeKey: 'sample-c', shown: true },
+    { recipeKey: 'sample-a', shown: true },
+    { recipeKey: 'sample-b', shown: true },
+    { recipeKey: 'sample-unviewed', shown: true }
+  ]
+  const readRecipeVisibility = t.mock.fn(async () => rows)
+  const fetchCatalog = t.mock.fn(async () => catalog())
+  const fetchLowestListing = t.mock.fn(async () => null)
+  const api = await startApi(t, {
+    readRecipeVisibility,
+    professionPrices: { fetchCatalog, fetchLowestListing }
+  })
+
+  assert.deepEqual(await api.visibleRecipesBody(), {
+    recipeKeys: ['sample-c', 'sample-a', 'sample-b', 'sample-unviewed']
+  })
+
+  for (const recipeKey of ['sample-c', 'sample-b', 'sample-a', 'sample-b']) {
+    const response = await api.viewRecipe({ recipeKey })
+    assert.equal(response.status, 204)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.equal(await response.text(), '')
+  }
+
+  assert.equal(readRecipeVisibility.mock.callCount(), 1)
+  assert.deepEqual(await api.visibleRecipesBody(), {
+    recipeKeys: ['sample-c', 'sample-a', 'sample-b', 'sample-unviewed'],
+    popularRecipeKeys: ['sample-b', 'sample-a', 'sample-c']
+  })
+
+  const viewed = rows.find((row) => row.recipeKey === 'sample-b')
+  assert(viewed)
+  viewed.shown = false
+  assert.deepEqual(await api.visibleRecipesBody(), {
+    recipeKeys: ['sample-c', 'sample-a', 'sample-unviewed'],
+    popularRecipeKeys: ['sample-a', 'sample-c']
+  })
+  assert.equal((await api.viewRecipe({ recipeKey: 'sample-b' })).status, 400)
+  assert.equal(fetchCatalog.mock.callCount(), 0)
+  assert.equal(fetchLowestListing.mock.callCount(), 0)
+})
+
+test('같은 시간에 512종을 넘겨도 뒤에 선택한 공개 물품이 순위에 오른다', async () => {
+  const rows = Array.from({ length: 513 }, (_, index) => ({
+    recipeKey: 'item-' + index,
+    shown: true
+  }))
+  const service = new ProfessionsService(async () => rows, {
+    now: () => start,
+    fetchCatalog: async () => catalog(),
+    fetchLowestListing: async () => null
+  })
+
+  for (const { recipeKey } of rows) {
+    await service.recordRecipeView(recipeKey)
+  }
+  await service.recordRecipeView('item-512')
+
+  const result = await service.visibleRecipes()
+  assert.equal(result.popularRecipeKeys?.length, rows.length)
+  assert.equal(result.popularRecipeKeys?.[0], 'item-512')
+})
+
+test('시간 버킷으로 최근 7일의 클릭을 집계하고 오래 열린 화면의 클릭도 기록한다', async (t) => {
+  let now = start
+  const rows = ['sample-a', 'sample-b', 'sample-c'].map((recipeKey) => ({ recipeKey, shown: true }))
+  const readRecipeVisibility = t.mock.fn(async () => rows)
+  const api = await startApi(t, {
+    readRecipeVisibility,
+    professionPrices: {
+      now: () => now,
+      fetchCatalog: async () => catalog(),
+      fetchLowestListing: async () => null
+    }
+  })
+
+  for (let count = 0; count < 3; count++) {
+    assert.equal((await api.viewRecipe({ recipeKey: 'sample-a' })).status, 204)
+  }
+
+  now += day
+  const views = await Promise.all(
+    ['sample-a', 'sample-b', 'sample-b'].map((recipeKey) => api.viewRecipe({ recipeKey }))
+  )
+
+  assert.deepEqual(
+    views.map((response) => response.status),
+    [204, 204, 204]
+  )
+  assert.equal(readRecipeVisibility.mock.callCount(), 2)
+
+  now = start + 7 * day - 60 * 60 * 1000
+  assert.deepEqual((await api.visibleRecipesBody()).popularRecipeKeys, ['sample-a', 'sample-b'])
+
+  now = start + 7 * day
+  assert.deepEqual((await api.visibleRecipesBody()).popularRecipeKeys, ['sample-b', 'sample-a'])
+  assert.equal((await api.viewRecipe({ recipeKey: 'sample-c' })).status, 204)
+  assert.deepEqual((await api.visibleRecipesBody()).popularRecipeKeys, [
+    'sample-b',
+    'sample-a',
+    'sample-c'
+  ])
+
+  now += day
+  assert.deepEqual((await api.visibleRecipesBody()).popularRecipeKeys, ['sample-c'])
+})
+
+test('제조법 클릭은 공개 키 한 건이 담긴 작은 JSON 요청만 기록한다', async (t) => {
+  const readRecipeVisibility = t.mock.fn(async () => [
+    { recipeKey: 'sample-shown', shown: true },
+    { recipeKey: 'sample-hidden', shown: false }
+  ])
+  const api = await startApi(t, { readRecipeVisibility })
+  const oversizedKey = 'a'.repeat(257)
+  const invalidInputs = [
+    { recipeKey: 'sample-A' },
+    { recipeKey: oversizedKey },
+    { recipeKey: ['sample-shown', 'sample-hidden'] },
+    { recipeKey: 'sample-shown', extra: true },
+    '{',
+    `${' '.repeat(1024)}{"recipeKey":"sample-shown"}`
+  ]
+
+  for (const input of invalidInputs) {
+    const response = await api.viewRecipe(input)
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).error.code, 'INVALID_PROFESSION_RECIPE')
+  }
+
+  assert.equal((await api.viewRecipe({ recipeKey: 'sample-shown' }, 'text/plain')).status, 400)
+  assert.equal(readRecipeVisibility.mock.callCount(), 0)
+  assert.equal((await api.viewRecipe({ recipeKey: 'sample-hidden' })).status, 400)
+  assert.equal((await api.viewRecipe({ recipeKey: 'sample-unregistered' })).status, 400)
+  assert.deepEqual(await api.visibleRecipesBody(), { recipeKeys: ['sample-shown'] })
+})
+
+test('제조법 클릭의 노출 조회 실패를 잠시 재사용하고 목록 조회가 성공하면 클릭 기록을 재개한다', async (t) => {
+  let databaseAvailable = false
+  const readRecipeVisibility = t.mock.fn(async () => {
+    if (!databaseAvailable) {
+      throw new Error('database')
+    }
+
+    return [{ recipeKey: 'sample-a', shown: true }]
+  })
+
+  const api = await startApi(t, {
+    readRecipeVisibility,
+    professionPrices: {
+      now: () => start,
+      fetchCatalog: async () => catalog(),
+      fetchLowestListing: async () => null
+    }
+  })
+
+  const input = { recipeKey: 'sample-a' }
+  const response = await api.viewRecipe(input)
+  assert.equal(response.status, 503)
+  assert.equal((await response.json()).error.code, 'PROFESSION_RECIPES_UNAVAILABLE')
+  assert.equal((await api.viewRecipe(input)).status, 503)
+  assert.equal(readRecipeVisibility.mock.callCount(), 1)
+
+  databaseAvailable = true
+  assert.deepEqual(await api.visibleRecipesBody(), { recipeKeys: ['sample-a'] })
+  assert.equal((await api.viewRecipe(input)).status, 204)
+  assert.equal(readRecipeVisibility.mock.callCount(), 2)
+  assert.deepEqual(await api.visibleRecipesBody(), {
+    recipeKeys: ['sample-a'],
+    popularRecipeKeys: ['sample-a']
+  })
 })
 
 test('개발 배포에서 노출 설정이 비어 있으면 카탈로그의 모든 키를 오름차순으로 반환한다', async (t) => {
@@ -182,6 +359,11 @@ test('개발 배포에서 노출 설정이 비어 있으면 카탈로그의 모�
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('cache-control'), 'no-store')
   assert.deepEqual(await response.json(), { recipeKeys: ['sample-a', 'sample-b'] })
+  assert.equal((await api.viewRecipe({ recipeKey: 'sample-b' })).status, 204)
+  assert.deepEqual(await api.visibleRecipesBody(), {
+    recipeKeys: ['sample-a', 'sample-b'],
+    popularRecipeKeys: ['sample-b']
+  })
 })
 
 test('개발 배포에서 숨김 설정만 있어도 카탈로그를 조회하지 않고 DB 설정을 따른다', async (t) => {
