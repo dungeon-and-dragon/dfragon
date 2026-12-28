@@ -40,6 +40,10 @@ const LIST = 'm-0 flex list-none flex-col gap-1 p-0'
 const LIST_ROW = 'flex items-baseline justify-between gap-2'
 const SUBTLE = 'whitespace-nowrap text-fg-subtle'
 
+function isTreeSkill(name: string | null): boolean {
+  return name !== '스킬 체인'
+}
+
 function LearnedSkillRows({ rows }: { rows: readonly LearnedSkillRow[] }): React.JSX.Element {
   return (
     <div aria-label="배운 스킬" className="flex min-w-0 flex-col gap-4 justify-self-start">
@@ -193,7 +197,11 @@ function SkillColumns({
             </div>
           </>
         ) : (
-          <LearnedSkillRows rows={learnedSkillRowsOf([...style.active, ...style.passive])} />
+          <LearnedSkillRows
+            rows={learnedSkillRowsOf(
+              [...style.active, ...style.passive].filter(({ name }) => isTreeSkill(name))
+            )}
+          />
         )
       }
       side={
@@ -238,7 +246,8 @@ export function SkillTab({ detail }: CharacterTabProps): React.JSX.Element | nul
   }
 
   const loaded = loadedCatalog(catalog)
-  const skillWindow = loaded !== null ? skillWindowOf(loaded, detail.character, style) : null
+  const skillWindow =
+    loaded !== null ? skillWindowOf(loaded, detail.character, style, isTreeSkill) : null
   const job = skillWindow !== null ? skillStatsJobOf(detail) : null
 
   if (job === null) {

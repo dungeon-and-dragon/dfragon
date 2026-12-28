@@ -240,7 +240,8 @@ export type SkillWindowPick = Readonly<{
 export function skillWindowByPicks(
   catalog: SkillWindowCatalog,
   character: SkillCharacter,
-  pickOf: (skillName: string) => SkillWindowPick | null
+  pickOf: (skillName: string) => SkillWindowPick | null,
+  includeSkill?: (skillName: string) => boolean
 ): SkillWindow | null {
   const tree = skillTreeOf(catalog, character)
   if (tree === null) {
@@ -250,7 +251,7 @@ export function skillWindowByPicks(
   const cells = new Map<string, [CellCandidate, ...CellCandidate[]]>()
   for (const { skillId, col, row } of advancement.slots) {
     const skill = job.skills[skillId]
-    if (skill === undefined) {
+    if (skill === undefined || includeSkill?.(skill.name) === false) {
       continue
     }
     const pick = pickOf(skill.name)
@@ -284,13 +285,14 @@ export function skillWindowByPicks(
 export function skillWindowOf(
   catalog: SkillWindowCatalog,
   character: SkillCharacter,
-  style: SkillStyle
+  style: SkillStyle,
+  includeSkill?: (skillName: string) => boolean
 ): SkillWindow | null {
   const levelByName = learnedLevelsByName(style)
   const evolutionByName = pickedTypesByName(style, 'evolution')
   const enhancementByName = pickedTypesByName(style, 'enhancement')
 
-  return skillWindowByPicks(catalog, character, (name) => {
+  function pickOf(name: string): SkillWindowPick | null {
     if (!levelByName.has(name)) {
       return null
     }
@@ -300,7 +302,9 @@ export function skillWindowOf(
     const enhancement = enhancementByName.get(name) ?? null
 
     return { level, evolution, enhancement }
-  })
+  }
+
+  return skillWindowByPicks(catalog, character, pickOf, includeSkill)
 }
 
 type UpgradeSkill = Readonly<{

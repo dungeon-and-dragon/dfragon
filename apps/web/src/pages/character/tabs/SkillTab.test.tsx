@@ -52,7 +52,8 @@ const CATALOG: SkillWindowCatalog = {
         awakeningNames: ['헬베루스', '인페르노', '眞 이단심판관'],
         slots: [
           { skillId: 1, col: 0, row: 0, nextSkills: [] },
-          { skillId: 2, col: 3, row: 1, nextSkills: [] }
+          { skillId: 2, col: 3, row: 1, nextSkills: [] },
+          { skillId: 6, col: 2, row: 0, nextSkills: [] }
         ]
       }
     ],
@@ -71,6 +72,14 @@ const CATALOG: SkillWindowCatalog = {
         requiredLevel: 1,
         maxLevel: 10,
         icon: { x: 28, y: 0 },
+        stage: false
+      },
+      6: {
+        name: '스킬 체인',
+        kind: 'active',
+        requiredLevel: 1,
+        maxLevel: 1,
+        icon: { x: 140, y: 0 },
         stage: false
       }
     }
@@ -359,6 +368,7 @@ it('PNG에는 선택한 스킬의 두 갈래를 남기고 마지막 강화 섹�
     )
   const logo = capture.querySelector<HTMLImageElement>('img[src="/icons/dfragon-logo.svg"]')
   expect(tree?.innerHTML).toBe(originalTree)
+  expect(tree?.querySelector('[role="img"][aria-label="스킬 체인"]')).toBeNull()
   expect(container.querySelector(treeSelector)?.innerHTML).toBe(originalTree)
   expect(capture.style.gridTemplateColumns).toBe('576px 428px')
   expect(capture.style.padding).toBe('8px')
@@ -441,9 +451,9 @@ it('스킬 창 데이터가 없으면 배운 스킬을 습득 레벨 줄로 나�
   expect(container.querySelector('[aria-label="스킬 창"]')).toBeNull()
   expect(downloadButton()).toBeUndefined()
   expect(rows[0]?.querySelector('h3')?.textContent).toBe('1레벨')
-  expect([...(rows[0]?.querySelectorAll('li') ?? [])].map((row) => row.textContent)).toContain(
-    '기본기 숙련Lv 115'
-  )
+  const commonSkills = [...(rows[0]?.querySelectorAll('li') ?? [])].map((row) => row.textContent)
+  expect(commonSkills).toContain('기본기 숙련Lv 115')
+  expect(commonSkills).not.toContain('스킬 체인Lv 1')
 })
 
 it('스킬 창 데이터를 받지 못해도 배운 스킬 목록으로 보인다', async () => {
@@ -557,7 +567,7 @@ it('스킬 창과 개화, 강화 표의 마크는 드래그되지 않는다', as
   }
 })
 
-it('스킬 트리 코드와 체인 스킬 이름을 보인다', async () => {
+it('스킬 트리 코드와 스킬 체인 조합을 보이고 조합에 고른 스킬은 스킬 창에도 남긴다', async () => {
   respondSkillWindow(CATALOG_WITH_UPGRADES)
   await render(characterDetailFixture('dealer'))
 
@@ -572,6 +582,9 @@ it('스킬 트리 코드와 체인 스킬 이름을 보인다', async () => {
       (link) => link.textContent
     )
   ).toEqual(['세례의 불길', '성염의 쇄도', '성화', '즉결심판'])
+  const tree = container.querySelector('[role="group"][aria-label="스킬 창"]')
+  expect(tree?.querySelector('[role="img"][aria-label="세례의 불길"]')).toBeTruthy()
+  expect(tree?.querySelector('[role="img"][aria-label="스킬 체인"]')).toBeNull()
 })
 
 it('스킬 체인을 쓰지 않는 캐릭터는 체인 없음 한 줄을 보인다', async () => {
