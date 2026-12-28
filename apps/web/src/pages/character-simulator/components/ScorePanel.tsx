@@ -8,7 +8,6 @@ import {
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
-import { LoadingLine } from '#shared/ui/LoadingLine'
 import type { EquipmentSimulationResult } from '#pages/character-simulator/api/useEquipmentSimulation'
 
 const integer = new Intl.NumberFormat('ko-KR')
@@ -82,10 +81,7 @@ export function ScorePanel({
 
   return (
     <section aria-label={label} aria-busy={calculating || undefined} className={layout.section}>
-      <div className="flex items-center gap-2">
-        <h2 className="stat-label">{label}</h2>
-        {calculating && <LoadingLine short />}
-      </div>
+      <h2 className="stat-label">{label}</h2>
       <ScoreBody role={role} result={result} layout={layout} />
     </section>
   )
@@ -112,18 +108,15 @@ function CompactScore({
   return (
     <section aria-label={label} aria-busy={calculating || undefined} className={section}>
       <h2 className="stat-label m-0">{label}</h2>
-      <span className="flex items-baseline gap-2">
-        <span className={tone}>
-          <ValueWithDelta
-            display="simulated"
-            baseline={before.value}
-            simulated={after.value}
-            approximate={after.approximate}
-            approximateDelta={before.approximate || after.approximate}
-            description={after.description}
-          />
-        </span>
-        {calculating && <LoadingLine short />}
+      <span className={tone}>
+        <ValueWithDelta
+          display="simulated"
+          baseline={before.value}
+          simulated={after.value}
+          approximate={after.approximate}
+          approximateDelta={before.approximate || after.approximate}
+          description={after.description}
+        />
       </span>
     </section>
   )
@@ -141,8 +134,7 @@ function ScoreBody({
   switch (result.status) {
     case 'loading':
       return (
-        <div aria-busy="true" className={`flex items-center gap-2 ${NOTE}`}>
-          <LoadingLine short />
+        <div aria-busy="true" className={NOTE}>
           <span role="status">점수를 계산하는 중입니다.</span>
         </div>
       )
