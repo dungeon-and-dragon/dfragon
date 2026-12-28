@@ -29,7 +29,7 @@ export function OathDetails({ oath, view }: { oath: Oath; view: OathView }): Rea
   return (
     <section
       aria-label="서약 상세"
-      className="flex min-w-0 grow flex-col gap-2 max-sm:[&_*]:font-normal @min-[680px]:flex-row @min-[680px]:items-center @min-[680px]:gap-4"
+      className="flex min-w-0 grow flex-col gap-2 max-sm:[&_*]:font-normal sm:@min-[680px]:flex-row sm:@min-[680px]:items-center sm:@min-[680px]:gap-4"
     >
       <div className="flex min-w-0 grow flex-col gap-1">
         {board !== null && <OathOptionCards options={board.options} />}
@@ -53,18 +53,20 @@ function OathOptionCards({ options }: { options: readonly OathOptionCard[] }): R
             delay={100}
             aria-current={option.picked || undefined}
             disabled={option.effect === null}
-            className={`group flex min-w-0 items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:text-xs enabled:cursor-pointer hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface ${option.picked ? 'bg-surface font-semibold text-signal' : 'shrink-0 text-fg-muted'}`}
+            className={`group flex min-w-0 items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:text-xs enabled:cursor-pointer hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface ${option.picked ? 'bg-surface font-semibold text-signal max-sm:grow' : 'shrink-0 text-fg-muted'}`}
           >
             <img
               src={option.icon}
               alt=""
               className={`size-game-icon shrink-0 rounded-full ${option.picked ? '' : 'opacity-60 grayscale-80'}`}
             />
-            <span className={option.picked ? 'min-w-0 break-keep' : 'sr-only'}>{option.name}</span>
+            <span className={option.picked ? 'min-w-0 break-keep max-sm:wrap-anywhere' : 'sr-only'}>
+              {option.name}
+            </span>
             {option.picked && option.effect !== null && (
               <ChevronDownIcon
                 aria-hidden="true"
-                className="size-icon-sm shrink-0 transition-transform group-data-[popup-open]:rotate-180"
+                className="size-icon-sm shrink-0 transition-transform max-sm:ml-auto group-data-[popup-open]:rotate-180"
               />
             )}
           </Popover.Trigger>
@@ -112,16 +114,16 @@ function OathCrystals({
         <Popover.Trigger
           openOnHover
           delay={100}
-          className="group flex max-w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:text-xs hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface [&_img]:border-0 [&_img]:bg-transparent"
+          className="group flex max-w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:w-full max-sm:text-xs hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface [&_img]:border-0 [&_img]:bg-transparent"
         >
-          <span className="flex min-w-0 grow flex-wrap items-center gap-x-4 gap-y-2 max-sm:gap-x-2">
+          <span className="flex min-w-0 grow flex-wrap items-center gap-x-4 gap-y-2 max-sm:flex-nowrap max-sm:gap-x-2">
             {info !== null && (
-              <span className="inline-flex items-center gap-2 break-keep">
+              <span className="inline-flex items-center gap-2 break-keep max-sm:min-w-0 max-sm:wrap-anywhere max-sm:[&>b]:whitespace-normal">
                 {oathIcon}
                 <ItemName name={name} rarity={info.rarity} />
               </span>
             )}
-            <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums max-sm:gap-x-2">
+            <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums max-sm:max-w-1/2 max-sm:shrink-0 max-sm:gap-x-2">
               {crystals.length === 0 && <span className="text-fg-muted">미착용</span>}
               {[...rarities].map((rarity) => {
                 const items = groups.get(rarity)
