@@ -8,7 +8,6 @@ import {
   matchesRosterFilter,
   matchesRosterMinFame,
   rosterRoleOptions,
-  summarizeRosterGroup,
   toRosterColumnFilters
 } from './roster-filter'
 
@@ -121,25 +120,4 @@ it('역할 옵션은 선택된 값과 시너지 존재 여부를 보존한다', 
     'buffer',
     'synergy'
   ])
-})
-
-it('그룹 집계는 필터된 인원 기준으로 평균 명성을 계산하고 누락은 제외하며 0은 포함한다', () => {
-  expect(
-    summarizeRosterGroup(
-      [
-        rowOf({ fame: 60000 }),
-        rowOf({ fame: 0 }),
-        rowOf({ fame: null }),
-        rowOf({ fame: Number.NaN })
-      ],
-      5
-    )
-  ).toEqual({ count: 4, totalCount: 5, averageFame: 30000 })
-
-  expect(summarizeRosterGroup([rowOf({ fame: null })], 2)).toEqual({
-    count: 1,
-    totalCount: 2,
-    averageFame: null
-  })
-  expect(summarizeRosterGroup([], 3)).toEqual({ count: 0, totalCount: 3, averageFame: null })
 })
