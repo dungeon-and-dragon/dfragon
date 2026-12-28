@@ -29,6 +29,9 @@ const profile = { id: '1', displayName: '프로필1', username: 'profile1', avat
 const tableKey = 'dfragon:table-preferences'
 const accessHeader = 'X-DFragon-Account-Id'
 const adventurePath = `${API_BASE_URL}/account/adventures`
+const groupToggleSelector = 'section > header > button[aria-expanded][aria-controls]'
+const openGroupContentSelector =
+  'main section:has(> header > button[aria-expanded="true"][aria-controls]) > div'
 const initialAdventureNamePattern = /모험단1/g
 const initialAdventure: OwnedAdventure = {
   adventureId: '31',
@@ -115,6 +118,23 @@ async function clickText(selector: string, text: string): Promise<void> {
   await act(async () => element.click())
 }
 
+function groupToggles(): HTMLButtonElement[] {
+  return [...main().querySelectorAll<HTMLButtonElement>(groupToggleSelector)]
+}
+
+function groupHeaderText(): string[] {
+  return groupToggles().map((button) => button.parentElement?.textContent ?? '')
+}
+
+function groupHeaderButton(
+  toggle: HTMLButtonElement,
+  label: string
+): HTMLButtonElement | undefined {
+  return [...toggle.parentElement!.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === label
+  )
+}
+
 function expectRosterToolbar(): void {
   const buttons = [...main().querySelectorAll('button')]
   const filter = buttons.find((button) => button.textContent?.trim() === '필터')
@@ -172,7 +192,7 @@ it('전체 조회의 일부 실패에도 남은 모험단을 관리하고 계정
 
   await clickText('main button', '모험단별 그룹')
   await shown('모험단별 그룹')
-  expect(main().querySelectorAll('details')).toHaveLength(2)
+  expect(groupToggles()).toHaveLength(2)
   expect(main().textContent).not.toContain('부계정')
   await clickText('[role="tab"]', '모험단1')
   await shown('수정')
@@ -2712,15 +2732,13 @@ it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로
   expect([...main().querySelectorAll('tbody tr a')].map((a) => a.textContent)).toEqual(['파이터일'])
 
   await clickText('main button', '모험단별 그룹')
-  const summaries = [...main().querySelectorAll('details summary')].map((el) => el.textContent)
+  const summaries = groupHeaderText()
   expect(summaries[0]).toContain('1 / 1명')
   expect(summaries[1]).toContain('0 / 1명')
 
   await resetRoster()
   expect(searchInput().value).toBe('')
-  expect(
-    [...main().querySelectorAll('details summary')].every((el) => !el.textContent?.includes('/'))
-  ).toBe(true)
+  expect(groupHeaderText().every((text) => !text.includes('/'))).toBe(true)
 
   await click('main button[aria-label="캐릭터 열 고정 해제"]')
   const accountKey = 'dfragon:adventures:preferences:1'
@@ -2862,7 +2880,7 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
 
   await clickText('main button', '모험단별 그룹')
   expect(main().querySelector('table [aria-label="전체 선택"]')).not.toBeNull()
-  const summaries = [...main().querySelectorAll('details summary')].map((el) => el.textContent)
+  const summaries = groupHeaderText()
   expect(summaries).toHaveLength(2)
   expect(summaries[0]).toContain('1 / 2명')
   expect(summaries[0]).toContain('60,000')
@@ -2870,9 +2888,7 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
   expect(summaries[1]).toContain('80,000')
 
   await setInputValue(searchInput(), '버퍼')
-  const bufferSummaries = [...main().querySelectorAll('details summary')].map(
-    (el) => el.textContent
-  )
+  const bufferSummaries = groupHeaderText()
   expect(bufferSummaries[0]).toContain('1 / 2명')
   expect(bufferSummaries[0]).toContain('평균 명성-')
   expect(bufferSummaries[1]).toContain('0 / 1명')
@@ -2949,22 +2965,41 @@ it('통합 목록과 그룹의 열 변경, 그룹별 페이지 이동이나 정�
     expect(main().querySelector('[aria-label="캐릭터31-0 숨기기"]')).not.toBeNull()
   }
 
-  expect(main().querySelectorAll('details[open] tbody tr')).toHaveLength(9)
-  await chooseSelectOption('페이지당 행 수', '8개씩', 'main details[open]')
-  expect(main().querySelectorAll('details[open] tbody tr')).toHaveLength(8)
+  expect(container.querySelectorAll(`${openGroupContentSelector} tbody tr`)).toHaveLength(9)
+  await chooseSelectOption('페이지당 행 수', '8개씩', openGroupContentSelector)
+  expect(container.querySelectorAll(`${openGroupContentSelector} tbody tr`)).toHaveLength(8)
   expect(rosterResetButtons()).toHaveLength(0)
-  await clickText('main details nav[aria-label="페이지"] button', '2')
+  await clickText(`${openGroupContentSelector} nav[aria-label="페이지"] button`, '2')
   await shown('캐릭터31-8')
   await resetRoster()
   expect(main().textContent).toContain('캐릭터31-0')
   expect(main().textContent).not.toContain('캐릭터31-8')
 
-  await click('main details button[aria-label="명성 정렬"]')
+  await click(`${openGroupContentSelector} button[aria-label="명성 정렬"]`)
   expect(rosterResetButtons()).toHaveLength(1)
-  await clickText('main details button', '정렬 해제')
+  const firstToggle = groupToggles()[0]!
+  const secondToggle = groupToggles()[1]!
+  expect(firstToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(secondToggle.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => secondToggle.click())
+  expect(firstToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(secondToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(groupHeaderButton(firstToggle, '관리')).toBeDefined()
+  expect(groupHeaderButton(firstToggle, '열 설정')).toBeDefined()
+  expect(groupHeaderButton(firstToggle, '정렬 해제')).toBeDefined()
+  expect(groupHeaderButton(secondToggle, '열 설정')).toBeDefined()
+  expect(groupHeaderButton(secondToggle, '정렬 해제')).toBeUndefined()
+
+  await act(async () => firstToggle.click())
+  expect(firstToggle.getAttribute('aria-expanded')).toBe('false')
+  expect(secondToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(groupHeaderButton(firstToggle, '열 설정')).toBeUndefined()
+  await act(async () => firstToggle.click())
+  await act(async () => groupHeaderButton(firstToggle, '정렬 해제')!.click())
   expect(rosterResetButtons()).toHaveLength(0)
-  await click('main details button[aria-label="명성 정렬"]')
-  await click('main details button[aria-label="캐릭터 열 고정 해제"]')
+  await act(async () => secondToggle.click())
+  await click(`${openGroupContentSelector} button[aria-label="명성 정렬"]`)
+  await click(`${openGroupContentSelector} button[aria-label="캐릭터 열 고정 해제"]`)
   await resetRoster()
   expect(main().textContent).not.toContain('정렬 해제')
   expect(main().querySelectorAll('[aria-label="캐릭터 열 고정 해제"]')).toHaveLength(2)
@@ -3071,19 +3106,26 @@ it('통합 목록은 기본 16명씩 표시하고 그룹 보기를 초기화해�
   expect(rosterResetButtons()).toHaveLength(0)
   await click('main button[aria-label="캐릭터 열 고정 해제"]')
   await clickText('main button', '모험단별 그룹')
-  expect(main().querySelectorAll('details')).toHaveLength(2)
+  expect(groupToggles()).toHaveLength(2)
   expect(main().querySelector('nav[aria-label="모험단 페이지"]')?.textContent).toBe('이전12다음')
-  const secondSummary = [...main().querySelectorAll<HTMLElement>('details summary')].find((el) =>
-    el.textContent?.includes('모험단나')
-  )!
-  await act(async () => secondSummary.click())
+  const secondToggle = groupToggles().find((el) => el.textContent === '모험단나')!
+  await act(async () => secondToggle.click())
+  expect(secondToggle.getAttribute('aria-expanded')).toBe('true')
   expect(
     main().querySelector('nav[aria-label="모험단 페이지"] [aria-current="page"]')?.textContent
   ).toBe('1')
 
   await clickText('main nav[aria-label="모험단 페이지"] button', '2')
-  expect(main().querySelectorAll('details')).toHaveLength(1)
+  expect(groupToggles()).toHaveLength(1)
   expect(main().textContent).toContain('모험단다')
+
+  await chooseSelectOption('페이지당 모험단 수', '1개씩', 'main')
+  await clickText('main nav[aria-label="모험단 페이지"] button', '2')
+  expect(groupToggles()[0]?.textContent).toBe('모험단나')
+  expect(groupToggles()[0]?.getAttribute('aria-expanded')).toBe('true')
+  await chooseSelectOption('페이지당 모험단 수', '2개씩', 'main')
+  expect(groupToggles()[1]?.textContent).toBe('모험단나')
+  expect(groupToggles()[1]?.getAttribute('aria-expanded')).toBe('false')
 
   await chooseSelectOption('페이지당 모험단 수', '3개씩', 'main')
   const accountKey = 'dfragon:adventures:preferences:1'
@@ -3095,7 +3137,7 @@ it('통합 목록은 기본 16명씩 표시하고 그룹 보기를 초기화해�
   await act(async () => root.render(null))
   await open('/adventures?adventureId=all')
   await shown('페이지캐릭터01')
-  expect(main().querySelectorAll('details')).toHaveLength(3)
+  expect(groupToggles()).toHaveLength(3)
   expect(main().querySelector('[aria-label="캐릭터 열 고정"]')).not.toBeNull()
   await clickText('main button', '통합 목록')
   await vi.waitFor(() => expect(main().querySelectorAll('tbody tr')).toHaveLength(19))
@@ -3110,7 +3152,7 @@ it('통합 목록은 기본 16명씩 표시하고 그룹 보기를 초기화해�
     ownedRoster: { pinned: true, pageSize: 24, groupPageSize: 2 }
   })
   expect(main().querySelector('[aria-label="캐릭터 열 고정 해제"]')).not.toBeNull()
-  expect(main().querySelectorAll('details')).toHaveLength(2)
+  expect(groupToggles()).toHaveLength(2)
   expect(
     main().querySelector('nav[aria-label="모험단 페이지"] [aria-current="page"]')?.textContent
   ).toBe('1')
