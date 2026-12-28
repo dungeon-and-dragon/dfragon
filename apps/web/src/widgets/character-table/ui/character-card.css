@@ -34,8 +34,8 @@
 }
 
 .character-card-art {
-  --character-card-art-width: 126px;
-  --character-card-art-height: 132px;
+  --character-card-art-width: 184px;
+  --character-card-art-height: 192px;
 
   position: relative;
   display: grid;
@@ -50,9 +50,9 @@
   /* 200×230 캔버스의 발 아래 투명 여백을 줄인다. */
   position: absolute;
   inset-block-end: -4.5%;
-  inset-inline: 0;
+  inset-inline: -5%;
   display: block;
-  inline-size: min(100%, var(--character-card-art-width));
+  inline-size: min(110%, var(--character-card-art-width));
   block-size: 112%;
   margin-inline: auto;
   object-fit: contain;
@@ -119,7 +119,7 @@
 
 @media (width < 768px) {
   .character-card-art {
-    --character-card-art-width: 117px;
-    --character-card-art-height: 120px;
+    --character-card-art-width: 158px;
+    --character-card-art-height: 165px;
   }
 }
