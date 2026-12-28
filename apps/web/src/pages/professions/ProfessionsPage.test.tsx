@@ -394,7 +394,8 @@ it('변환 원재료와 결과물, 선택한 물품, 하위 재료, 교환 큐�
   expect(selected.getAttribute('aria-pressed')).toBe('true')
   expect(selected.querySelector('.text-rarity-rare:not(:empty)')?.textContent).toBe('달빛 물약')
   expect(detail.querySelector('h2 .text-rarity-rare')?.textContent).toBe('달빛 물약')
-  expect(ingredient.querySelector('.text-rarity-epic.underline')?.textContent).toBe('달빛 가루')
+  expect(ingredient.querySelector('.text-rarity-epic:not(:empty)')?.textContent).toBe('달빛 가루')
+  expect(ingredient.querySelector('.underline')).toBeNull()
 
   await click('직작', detail)
   await click('아벨로 교환', detail)
