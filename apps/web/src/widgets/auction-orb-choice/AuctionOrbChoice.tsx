@@ -141,7 +141,7 @@ function OrbTooltipCard({ orb }: { orb: AuctionOrbItem }) {
   const rows = cardOptionRows({ enchants: [{ status, reinforceSkill }] }, orb.role)
   const slot = itemSlotName(orb.slot)
 
-  return <ItemDetailCard item={item} icon={<OrbIcon orb={orb} />} card={{ slots: [slot], rows }} />
+  return <ItemDetailCard item={item} card={{ slots: [slot], rows }} />
 }
 
 const preventTouchTooltip: NonNullable<ComponentProps<typeof Tooltip.Root>['onOpenChange']> = (
@@ -183,7 +183,7 @@ function AuctionOrbRow({ orb, selected, onSelect }: ChoiceProps) {
         }
       />
       <Tooltip.Popup side="right" align="start" sideOffset={8}>
-        <div className="tooltip-card tooltip-item">
+        <div className="tooltip-item">
           <OrbTooltipCard orb={orb} />
         </div>
       </Tooltip.Popup>
