@@ -1,6 +1,23 @@
 User-agent: *
-Content-Signal: search=yes, ai-train=no
+Content-Signal: search=yes,ai-train=no,use=reference
+Allow: /
 Disallow: /api/
+Disallow: /c/
+
+User-agent: Googlebot
+User-agent: Google-InspectionTool
+User-agent: Yeti
+User-agent: Bingbot
+User-agent: Daum
+User-agent: Daumoa
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: YandexBot
+User-agent: Mediapartners-Google
+Allow: /
+Disallow: /api/
+Disallow: /c/*/*/
+Disallow: /c/*?
 
 User-agent: GPTBot
 User-agent: ClaudeBot
@@ -12,6 +29,47 @@ User-agent: meta-externalagent
 User-agent: Bytespider
 User-agent: cohere-training-data-crawler
 User-agent: ElevenlabsCrawler
+User-agent: Amazonbot
+User-agent: Diffbot
+User-agent: omgili
+User-agent: Claude-Web
+User-agent: cohere-ai
+User-agent: MistralAI-Training
+User-agent: GoogleOther
+User-agent: Baiduspider
+User-agent: PetalBot
+User-agent: AwarioSmartBot
+User-agent: AwarioRssBot
+User-agent: Google-CloudVertexBot
+User-agent: QualifiedBot
+User-agent: Cotoyogi
+User-agent: ICC-Crawler
+User-agent: atlassian-bot
+User-agent: FishBot
+User-agent: BorderxBot
+User-agent: NavuBot
+User-agent: SemrushBot-SWA
+User-agent: WARDBot
+User-agent: magpie-crawler
+User-agent: KimiBot
+User-agent: CitibotSiteCrawler
+Disallow: /
+
+User-agent: Perplexity-User
+User-agent: FireCrawl
+User-agent: FirecrawlAgent
+User-agent: Claude-User
+User-agent: ChatGPT-User
+User-agent: Google-Agent
+User-agent: Google-GeminiNotebook
+User-agent: Google-NotebookLM
+User-agent: MistralAI-User
+User-agent: Kimi-User
+User-agent: Amzn-User
+User-agent: meta-externalfetcher
+User-agent: Retool
+User-agent: Instapaper
+User-agent: ChathiveCrawler
 Disallow: /
 
 Sitemap: https://dfragon.com/sitemap.xml
