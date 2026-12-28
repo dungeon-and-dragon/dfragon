@@ -115,6 +115,14 @@ async function clickText(selector: string, text: string): Promise<void> {
   await act(async () => element.click())
 }
 
+function expectRosterToolbar(): void {
+  const buttons = [...main().querySelectorAll('button')]
+  const filter = buttons.find((button) => button.textContent?.trim() === '필터')
+  expect(filter?.nextElementSibling?.textContent?.trim()).toBe('열 설정')
+  expect(main().querySelector('table[aria-label="주간 현황"]')).not.toBeNull()
+  expect(main().textContent).not.toContain('주간 현황')
+}
+
 function fail(status: number): HttpResponse<object> {
   return HttpResponse.json({ error: { code: 'MOCK_FAILURE' } }, { status })
 }
@@ -158,6 +166,9 @@ it('전체 조회의 일부 실패에도 남은 모험단을 관리하고 계정
   expect(main().querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe(
     '전체 보기'
   )
+  expect(
+    [...main().querySelectorAll('header button')].map((button) => button.textContent)
+  ).not.toContain('수정')
 
   await clickText('main button', '모험단별 그룹')
   await shown('모험단별 그룹')
@@ -173,7 +184,7 @@ it('전체 조회의 일부 실패에도 남은 모험단을 관리하고 계정
     '모험단1'
   )
 
-  await clickText('main button', '수정')
+  await clickText('main header button', '수정')
   await shown('모험단 설정')
   const preferences = { adventureId: '33', view: 'combined' }
   localStorage.setItem('dfragon:adventures:preferences:2', JSON.stringify(preferences))
@@ -195,7 +206,7 @@ it('전체 조회의 일부 실패에도 남은 모험단을 관리하고 계정
 })
 
 it.each([1, 2])(
-  '모험단이 %i개일 때 서버에 별명이 있어도 관리 카드에 실제 모험단명만 한 번 표시한다',
+  '모험단이 %i개일 때 상단에 실제 모험단명을 한 번만 표시하고 저장 옆에 수정 버튼을 둔다',
   async (count) => {
     const adventures = [
       { ...initialAdventure, alias: '본계정' },
@@ -211,11 +222,15 @@ it.each([1, 2])(
 
     await open('/adventures?adventureId=%2231%22')
     await shown(firstCharacter.characterName)
-    const heading = main().querySelector('h2')!
-    expect(heading.textContent).toBe('모험단1')
-    expect(heading.closest('header')?.textContent?.match(initialAdventureNamePattern)).toHaveLength(
-      1
+    const adventureLabel = main().querySelector(
+      count === 1 ? 'header h2' : '[role="tab"][aria-selected="true"]'
     )
+    expect(adventureLabel?.textContent?.trim()).toBe('모험단1')
+    expect(main().textContent?.match(initialAdventureNamePattern)).toHaveLength(1)
+    const headerButtons = [...main().querySelectorAll('header button')].map((button) =>
+      button.textContent?.trim()
+    )
+    expect(headerButtons.slice(0, 2)).toEqual(['저장', '수정'])
     expect(main().textContent).not.toContain('본계정')
     expect(main().querySelectorAll('[role="tab"]')).toHaveLength(count === 1 ? 0 : 3)
   }
@@ -313,7 +328,11 @@ it('갱신 요청 중에 다른 모험단을 열면 그 모험단의 버튼과 �
   await clickText('main header button', '갱신')
   await shown('받는 중')
   await clickText('[role="tab"]', '모험단2')
-  await vi.waitFor(() => expect(main().querySelector('h2')?.textContent).toBe('모험단2'))
+  await vi.waitFor(() =>
+    expect(main().querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe(
+      '모험단2'
+    )
+  )
   expect(refreshButton()?.disabled).toBe(false)
   await clickText('[role="tab"]', '모험단1')
   await shown('받는 중')
@@ -369,6 +388,9 @@ it.each(['통합 목록', '모험단별 그룹'])(
     expect(posts.toSorted()).toEqual(['31', '32', '33'])
     expect(checks.toSorted()).toEqual(['31', '33'])
     await clickText('[role="tab"]', '모험단1')
+    await shown('모험단1에 캐릭터가 없습니다.')
+    expect(main().querySelector('section[aria-label="주간 현황"]')).not.toBeNull()
+    expect(main().textContent).not.toContain('주간 현황')
     await shown('수정')
     expect(refreshButton()?.disabled).toBe(true)
     await clickText('[role="tab"]', '모험단3')
@@ -537,8 +559,7 @@ it('주간 현황에서 연속으로 저장하면 마지막 알림만 잠시 표
 
   await open('/adventures')
   await shown(firstCharacter.characterName)
-  const header = main().querySelector('h3')!.closest('.section-title')!
-  expect(header.textContent).toBe('주간 현황열 설정')
+  expectRosterToolbar()
   expect(main().querySelector('table [aria-label="전체 선택"]')).not.toBeNull()
 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -707,7 +728,6 @@ it('제거된 행도 표시하고 공개, 숨김, 제거를 순환하다가 취�
   expect(main().querySelector('[role="tablist"]')).toBeNull()
   expect(main().textContent).not.toContain('1 / 10')
   expect(main().querySelector('h2')?.textContent).toBe('모험단1')
-  expect(main().textContent).toContain('주간 현황')
   expect(main().textContent).not.toContain('제거됨 표시')
   expect(main().querySelector('a[href^="/adventures/owned/"]')).toBeNull()
   expect(main().querySelector('[aria-label="캐릭터 정렬"]')).toBeNull()
@@ -2637,6 +2657,7 @@ it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로
   await open('/adventures?adventureId=all')
   await shown('파이터일')
   await shown('프리스트이')
+  expectRosterToolbar()
 
   await clickText('main button', '필터')
   await chooseSelectOption('클리어 여부', '모두 완료')
