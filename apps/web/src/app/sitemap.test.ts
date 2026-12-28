@@ -37,7 +37,9 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
     const pathname = url.slice(SITE_ORIGIN.length)
     const [matchedRoutes, params, foundRoute] = router.getMatchedRoutes(pathname)
     const head = matchedRoutes.at(-1)?.options.head as ((context: object) => Head) | undefined
-    const context = { params, loaderData: undefined, match: { search: {} } }
+    const matches = matchedRoutes.map((route) => ({ routeId: route.id, search: {} }))
+    const match = matches.at(-1)
+    const context = { params, loaderData: undefined, match, matches }
     const { links = [], meta = [] } = head?.(context) ?? {}
 
     expect(foundRoute, url).toBeDefined()
