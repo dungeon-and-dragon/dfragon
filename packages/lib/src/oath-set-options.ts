@@ -94,6 +94,16 @@ const OATH_SET_OPTIONS: ReadonlyMap<number, OathSetOptions> = new Map([
 
 const optionNames = new Set([...OATH_SET_OPTIONS.values()].flatMap(({ options }) => options))
 
+export function matchingOathSetId(equipmentSetId: string | null): number | null {
+  for (const [id, set] of OATH_SET_OPTIONS) {
+    if (set.equipmentSetId === equipmentSetId) {
+      return id
+    }
+  }
+
+  return null
+}
+
 export function isOathSetOption(name: string): boolean {
   return optionNames.has(name)
 }

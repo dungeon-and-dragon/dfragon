@@ -42,6 +42,7 @@ export type EquipmentRow = ItemView &
   }>
 
 export type EquipmentSet = Readonly<{
+  id: string | null
   name: string | null
   rarityName: string | null
   rarity: ItemRarity | null
@@ -50,7 +51,6 @@ export type EquipmentSet = Readonly<{
 
 export type EquipmentView = Readonly<{
   set: EquipmentSet | null
-  mistLevel: number | null
   items: EquipmentRow[]
   creature: ItemView | null
   aura: ItemView | null
@@ -241,6 +241,7 @@ function toEquipmentSet(set: SetItem): EquipmentSet {
   const point = set.active?.setPoint?.current ?? null
 
   return {
+    id: set.setItemId,
     name: set.setItemName,
     rarityName: set.setItemRarityName,
     rarity: itemRarityOfGrade(set.setItemRarityName),
@@ -266,21 +267,16 @@ function toMainEquipmentSet(setItemInfo: readonly SetItem[]): EquipmentSet | nul
 }
 
 export function toEquipmentView(
-  detail: Pick<
-    CharacterDetailView,
-    'equipment' | 'creature' | 'avatar' | 'mistAssimilation' | 'card'
-  >
+  detail: Pick<CharacterDetailView, 'equipment' | 'creature' | 'avatar' | 'card'>
 ): EquipmentView {
   const role = enchantRole(detail.card)
   const creature = detail.creature != null ? toItemView(detail.creature) : null
-  const mistLevel = detail.mistAssimilation?.level ?? null
   const auraAvatar = detail.avatar.find(({ slotId }) => slotId === AURA_SLOT_ID)
   const aura = auraAvatar !== undefined ? toItemView(auraAvatar) : null
   const set = toMainEquipmentSet(detail.equipment.setItemInfo)
 
   return {
     set,
-    mistLevel,
     items: subWeaponAfterWeapon(detail.equipment.equipment).map((item) =>
       toEquipmentRow(item, role)
     ),

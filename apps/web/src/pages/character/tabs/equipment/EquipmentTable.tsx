@@ -98,7 +98,7 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
         ),
         cell: (row) =>
           row.kind === 'equipment' ? (
-            <td>
+            <td className="[&_.text-game-enchant]:font-bold">
               <EnchantLines options={row.item.enchants} hideMinorOnMobile />
             </td>
           ) : (
@@ -142,7 +142,7 @@ function Reinforce({
       {reinforce !== null && (
         <span
           title={REINFORCE_LABELS[reinforce.kind]}
-          className={`num ${enhancementTextClasses[reinforce.kind]}`}
+          className={`num font-bold! ${enhancementTextClasses[reinforce.kind]}`}
         >
           {`+${reinforce.value}`}
         </span>

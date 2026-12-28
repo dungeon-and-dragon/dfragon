@@ -145,7 +145,7 @@ describe('마법부여 정렬과 강조', () => {
 })
 
 describe('장비 탭 값', () => {
-  it('딜러의 강화, 증폭, 마법부여, 세트, 안개 융화, 크리쳐, 오라를 응답과 같게 읽는다', () => {
+  it('딜러의 강화, 증폭, 마법부여, 세트, 크리쳐, 오라를 응답과 같게 읽는다', () => {
     const view = toEquipmentView(characterDetailFixture('dealer'))
 
     expect(view.items.map((item) => item.slotName)).toEqual([
@@ -181,12 +181,12 @@ describe('장비 탭 값', () => {
     ])
     expect(view.items[12].reinforce).toEqual({ kind: 'amplify', value: 8 })
     expect(view.set).toEqual({
+      id: '4ee7bd5912cda6e2a24c1f36d5202b46',
       name: '로열 페어리 세트',
       rarityName: '태초',
       rarity: 'primordial',
       point: 2615
     })
-    expect(view.mistLevel).toBe(100)
     expect(view.creature).toMatchObject({ itemName: '운명을 담는 재단사', rarity: 'rare' })
     expect(view.aura).toMatchObject({ itemName: '고결한 영혼의 잔상' })
   })
@@ -283,7 +283,7 @@ describe('장비 탭 값', () => {
     expect(toEquipmentView(unpointed).set?.name).toBe('포인트 있는 세트')
   })
 
-  it('응답에 없는 슬롯은 행이 없고, 크리쳐, 오라, 세트, 안개 융화가 없으면 비운다', () => {
+  it('응답에 없는 슬롯은 행이 없고, 크리쳐, 오라, 세트가 없으면 비운다', () => {
     const detail = characterDetailFixture('dealer')
     const view = toEquipmentView({
       equipment: {
@@ -292,12 +292,11 @@ describe('장비 탭 값', () => {
       },
       creature: null,
       avatar: [],
-      mistAssimilation: null,
       card: detail.card
     })
 
     expect(view.items).toHaveLength(12)
     expect(view.items.map((item) => item.slotName)).not.toContain('칭호')
-    expect(view).toMatchObject({ set: null, mistLevel: null, creature: null, aura: null })
+    expect(view).toMatchObject({ set: null, creature: null, aura: null })
   })
 })
