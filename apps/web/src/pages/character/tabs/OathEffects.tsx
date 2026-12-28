@@ -100,7 +100,10 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
   }
 
   return (
-    <section aria-label={label} className="min-w-0 @min-[680px]:w-[40%] @min-[680px]:shrink-0">
+    <section
+      aria-label={label}
+      className="min-w-0 sm:@min-[680px]:w-[40%] sm:@min-[680px]:shrink-0"
+    >
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger
           aria-label={`${label} ${progress}`}
