@@ -5,10 +5,10 @@ import {
   signedEnchantValue,
   toItemView
 } from '#entities/character'
-import { AvatarItem, Emblems } from '#pages/character/tabs/avatar/AvatarTable'
-import { avatarClasses } from '#pages/character/tabs/avatar/avatar-classes'
 import { itemTableClasses } from '#pages/character/tabs/equipment/item-classes'
 import { ItemCell } from '#pages/character/tabs/equipment/item-parts'
+import { BuffAvatarItem, BuffEmblems } from './BuffAvatarParts'
+import { buffGearClasses } from './buff-gear-classes'
 
 type Buff = CharacterDetailView['buff']
 type BuffEquipment = NonNullable<Buff['equipment']>['equipment'][number]
@@ -58,7 +58,7 @@ export function BuffGearTable({
       {
         id: 'slot',
         header: (
-          <th scope="col" className={`${avatarClasses.slotColumn} max-sm:hidden`}>
+          <th scope="col" className={`${buffGearClasses.slotColumn} max-sm:hidden`}>
             부위
           </th>
         ),
@@ -70,7 +70,7 @@ export function BuffGearTable({
         cell: (row) => (
           <td>
             {row.kind === 'avatar' ? (
-              <AvatarItem avatar={row.item} cloneIconSpace={false} />
+              <BuffAvatarItem avatar={row.item} />
             ) : (
               <ItemCell item={toItemView(row.item)} tune={null} />
             )}
@@ -80,7 +80,7 @@ export function BuffGearTable({
       {
         id: 'option',
         header: (
-          <th scope="col" className={avatarClasses.optionColumn}>
+          <th scope="col" className={buffGearClasses.optionColumn}>
             옵션
           </th>
         ),
@@ -94,11 +94,13 @@ export function BuffGearTable({
       {
         id: 'emblem',
         header: (
-          <th scope="col" className={avatarClasses.emblemColumn}>
+          <th scope="col" className={buffGearClasses.emblemColumn}>
             엠블렘
           </th>
         ),
-        cell: (row) => <td>{row.kind === 'avatar' && <Emblems emblems={row.item.emblems} />}</td>
+        cell: (row) => (
+          <td>{row.kind === 'avatar' && <BuffEmblems emblems={row.item.emblems} />}</td>
+        )
       }
     ]
   })
@@ -133,7 +135,7 @@ function BuffEnchant({ enchant }: { enchant: BuffEquipment['enchant'] }): React.
   }
 
   return (
-    <span className={avatarClasses.stack}>
+    <span className={buffGearClasses.stack}>
       {lines.map((line, index) => (
         <span key={index}>{line}</span>
       ))}
