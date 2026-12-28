@@ -169,17 +169,24 @@ test('가입 회원 경로는 가입된 계정의 표시 항목과 총원만 주
     id: 9007199254740993n,
     displayName: '회원1',
     username: 'member_1',
-    adventureCount: 2,
+    adventureNames: ['모험단1', '모험단2'],
     joinedAt: new Date('2026-12-24T15:00:00.000Z'),
     discordUserId: 'fake-discord-id',
     avatarUrl: 'https://example.test/avatar',
     sessions: ['fake-session']
   }
+  const memberWithoutAdventures = {
+    id: 9007199254740992n,
+    displayName: '회원2',
+    username: 'member_2',
+    adventureNames: [],
+    joinedAt: new Date('2026-12-23T15:00:00.000Z')
+  }
   const read = t.mock.fn<NonNullable<OpsHttpAppOptions['members']>['read']>(
     async (page, _pageSize) => {
-      const members = page === 1 ? [member] : []
+      const members = page === 1 ? [member, memberWithoutAdventures] : []
 
-      return { members, total: 1 }
+      return { members, total: 2 }
     }
   )
   const request = await startOpsApp(t, { members: { read } })
@@ -193,14 +200,23 @@ test('가입 회원 경로는 가입된 계정의 표시 항목과 총원만 주
         displayName: '회원1',
         username: 'member_1',
         adventureCount: 2,
+        adventureNames: ['모험단1', '모험단2'],
         joinedAt: '2026-12-24T15:00:00.000Z'
+      },
+      {
+        id: '9007199254740992',
+        displayName: '회원2',
+        username: 'member_2',
+        adventureCount: 0,
+        adventureNames: [],
+        joinedAt: '2026-12-23T15:00:00.000Z'
       }
     ],
-    total: 1
+    total: 2
   })
   const second = await request('/api/members?page=2')
   assert.equal(second.status, 200)
-  assert.deepEqual(await second.json(), { members: [], total: 1 })
+  assert.deepEqual(await second.json(), { members: [], total: 2 })
   assert.deepEqual(
     read.mock.calls.map(({ arguments: args }) => args),
     [
