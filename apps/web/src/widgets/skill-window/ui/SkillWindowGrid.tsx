@@ -39,7 +39,7 @@ const SKILL_WINDOW_READ_LAYOUT = [
   '@max-[522px]:[--skill-cell-gap:2px]',
   '@max-[522px]:[--skill-icon-scale:min(var(--skill-scale),tan(atan2(calc(var(--skill-cell-height)_*_var(--skill-scale)_*_1px_-_12px_-_var(--skill-cell-gap)),28px)))]',
   '@max-[522px]:[&_[data-skill-evolution]]:-bottom-[1px] @max-[522px]:[&_[data-skill-enhancement]]:top-0',
-  'sm:@min-[522px]:mx-auto sm:@min-[522px]:[--skill-window-width:min(100cqi,576px)]',
+  'sm:@min-[522px]:[--skill-window-width:min(100cqi,576px)]',
   'sm:@min-[522px]:[--skill-growth:tan(atan2(clamp(0px,calc(100cqi_-_532px),44px),44px))]',
   'sm:@min-[522px]:[--skill-scale:1] sm:@min-[522px]:[--skill-icon-scale:calc((28_+_8_*_var(--skill-growth))_/_28)]',
   'sm:@min-[522px]:[--skill-cell-height:calc(48_+_8_*_var(--skill-growth))] sm:@min-[522px]:[--skill-row-label-size:12]',
@@ -129,12 +129,17 @@ function SkillIcon({
 function SkillWindowFrame({
   skillWindow,
   children,
-  layout = 'bg-inset'
+  layout = 'bg-inset',
+  framed = true
 }: {
   skillWindow: SkillWindow
   children: React.ReactNode
   layout?: string
+  framed?: boolean
 }): React.JSX.Element {
+  const frame = framed
+    ? 'rounded-control border-line max-sm:rounded-none max-sm:border-x-transparent'
+    : 'border-transparent'
   const borderWidth = scaled(SKILL_WINDOW_BORDER_WIDTH)
   const width = `calc(${scaled('(var(--skill-label-width) + var(--skill-end-space))')} + ${SKILL_WINDOW_COLUMNS} * var(--skill-cell-width))`
   const height = rowTop(skillWindow.rows.length)
@@ -148,7 +153,7 @@ function SkillWindowFrame({
         <div
           role="group"
           aria-label="스킬 창"
-          className={`relative shrink-0 rounded-control border-solid border-line max-sm:rounded-none max-sm:border-x-transparent ${SKILL_WINDOW_LAYOUT} ${layout}`}
+          className={`relative shrink-0 border-solid ${frame} ${SKILL_WINDOW_LAYOUT} ${layout}`}
           style={{ borderWidth, width, height }}
         >
           {skillWindow.rows.map(({ row, requiredLevel }) => {
@@ -178,13 +183,19 @@ function SkillWindowFrame({
 
 export function SkillWindowGrid({
   skillWindow,
-  source
+  source,
+  framed = true
 }: {
   skillWindow: SkillWindow
   source: SkillAdoptionSource
+  framed?: boolean
 }): React.JSX.Element {
+  const layout = framed
+    ? `${SKILL_WINDOW_READ_LAYOUT} sm:@min-[522px]:mx-auto`
+    : SKILL_WINDOW_READ_LAYOUT
+
   return (
-    <SkillWindowFrame skillWindow={skillWindow} layout={SKILL_WINDOW_READ_LAYOUT}>
+    <SkillWindowFrame skillWindow={skillWindow} layout={layout} framed={framed}>
       {skillWindow.icons.map((icon) => (
         <SkillIcon key={`${icon.col},${icon.row}`} icon={icon} source={source} />
       ))}

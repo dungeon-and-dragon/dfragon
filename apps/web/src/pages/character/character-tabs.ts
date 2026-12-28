@@ -4,7 +4,6 @@ import { BuffTab } from './tabs/BuffTab'
 import type { CharacterTabProps } from './tabs/character-tab-props'
 import { EquipmentTab } from './tabs/EquipmentTab'
 import { HistoryTab } from './tabs/HistoryTab'
-import { OathTab } from './tabs/OathTab'
 import { SkillTab } from './tabs/SkillTab'
 import { StatusTab } from './tabs/StatusTab'
 
@@ -16,7 +15,6 @@ type CharacterTabEntry = Readonly<{
 
 export const CHARACTER_TABS = [
   { id: 'equipment', label: '장비', Content: EquipmentTab },
-  { id: 'oath', label: '서약', Content: OathTab },
   { id: 'skill', label: '스킬', Content: SkillTab },
   { id: 'avatar', label: '아바타', Content: AvatarCreatureTab },
   { id: 'buff', label: '버프 강화', Content: BuffTab },

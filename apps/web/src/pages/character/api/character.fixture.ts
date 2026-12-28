@@ -37,19 +37,10 @@ export function storyCharacterDetail(role: 'dealer' | 'buffer'): CharacterDetail
   }
 }
 
-// Storybook에서 스킬 아이콘이 보이도록 운영 사이트의 스킬 창 데이터 묶음 2ca27db1판 그림을 쓴다. 아이콘 좌표도 그 판의
-// 직업 파일 값이다.
-const SKILLTAB_ART = 'https://dfragon.com/skilltab/2ca27db1'
-
+// 스킬 좌표와 같은 버전의 그림을 Storybook에서 함께 제공한다.
 const MARKS = {
-  evolution: [
-    `${SKILLTAB_ART}/marks/evolution-1.ffe62b73.png`,
-    `${SKILLTAB_ART}/marks/evolution-2.8cb1d43d.png`
-  ],
-  enhancement: [
-    `${SKILLTAB_ART}/marks/enhancement-1.b6bca15d.png`,
-    `${SKILLTAB_ART}/marks/enhancement-2.4e92cb62.png`
-  ]
+  evolution: ['/boards/ffe62b7353da.png', '/boards/8cb1d43db5cb.png'],
+  enhancement: ['/boards/b6bca15d7bf1.png', '/boards/4e92cb625f55.png']
 } satisfies SkillWindowCatalog['marks']
 
 function gameText(text: string): GameTextLines {
@@ -61,7 +52,7 @@ export const storySkillWindowCatalog: SkillWindowCatalog = {
   job: {
     jobId: 'at_priest',
     jobName: '프리스트(여)',
-    sprite: `${SKILLTAB_ART}/sprites/at_priest.98433654.png`,
+    sprite: '/boards/skills-priest.png',
     advancements: [
       {
         growtype: 2,
@@ -150,7 +141,7 @@ export const storyBuffSkillWindowCatalog: SkillWindowCatalog = {
   job: {
     jobId: 'archer',
     jobName: '아처',
-    sprite: `${SKILLTAB_ART}/sprites/archer.16ceb474.png`,
+    sprite: '/boards/web2811/skills-archer.png',
     advancements: [
       {
         growtype: 1,

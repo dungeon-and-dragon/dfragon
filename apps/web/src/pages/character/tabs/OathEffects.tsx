@@ -100,7 +100,7 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
   }
 
   return (
-    <section aria-label={label} className="w-[480px] shrink-0 max-md:w-full">
+    <section aria-label={label} className="min-w-0 @min-[680px]:w-[40%] @min-[680px]:shrink-0">
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger
           aria-label={`${label} ${progress}`}
@@ -109,9 +109,9 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
           delay={0}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          className="group block w-full cursor-pointer rounded-control border border-line-strong bg-canvas p-0 text-left text-fg outline-offset-2 hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal data-[popup-open]:bg-surface"
+          className="group block w-full cursor-pointer rounded-control border-0 bg-canvas p-0 text-left text-fg outline-offset-2 hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal data-[popup-open]:bg-surface"
         >
-          <span className="flex h-[46px] items-center justify-between gap-2 border-b border-line px-4 text-sm font-semibold">
+          <span className="flex h-8 items-center justify-between gap-2 px-4 text-sm font-semibold">
             {label}
             <span className="flex shrink-0 items-center gap-1">
               <strong className="text-[15px] text-signal tabular-nums">{selectedSteps}</strong>{' '}
@@ -124,7 +124,7 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
           </span>
           <span
             aria-hidden="true"
-            className="grid grid-cols-[repeat(4,minmax(0,1fr))_6px_repeat(5,minmax(0,1fr))] gap-1 p-4"
+            className="grid grid-cols-[repeat(4,minmax(0,1fr))_6px_repeat(5,minmax(0,1fr))] gap-1 px-4 pt-2 pb-3"
           >
             {steps.map(({ name, choice }, index) => (
               <span
@@ -141,7 +141,7 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
           finalFocus={false}
           sideOffset={9}
           render={
-            <div className="relative w-[min(var(--anchor-width),var(--available-width))] rounded-control before:absolute before:left-1/2 before:size-[10px] before:-translate-x-1/2 before:rotate-45 before:border-line-strong before:bg-canvas data-[side=bottom]:before:-top-[6px] data-[side=bottom]:before:border-t data-[side=bottom]:before:border-l data-[side=top]:before:-bottom-[6px] data-[side=top]:before:border-r data-[side=top]:before:border-b" />
+            <div className="relative w-[min(360px,var(--available-width))] rounded-control before:absolute before:left-1/2 before:size-[10px] before:-translate-x-1/2 before:rotate-45 before:border-line-strong before:bg-canvas data-[side=bottom]:before:-top-[6px] data-[side=bottom]:before:border-t data-[side=bottom]:before:border-l data-[side=top]:before:-bottom-[6px] data-[side=top]:before:border-r data-[side=top]:before:border-b" />
           }
         >
           <div className="max-h-[calc(var(--available-height)-2px)] overflow-y-auto px-4 pb-3 text-[13px] leading-relaxed tabular-nums max-sm:[&_*]:font-normal">

@@ -206,7 +206,7 @@ export function WebBoard({
   }
 
   function openOath(): void {
-    setCharacterTab('oath')
+    setCharacterTab('equipment')
     selectScreen('character')
   }
 

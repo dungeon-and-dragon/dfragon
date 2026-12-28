@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CharacterDetailView } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
+import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { ITEM_DETAIL_URL } from '#widgets/item-tooltip/api/item-detail.handlers'
@@ -16,6 +17,7 @@ let root: Root
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  server.use(oathCatalogHandlers.notUploaded)
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -67,18 +69,36 @@ it('딜러 장비 13칸과 크리쳐, 오라 행을 부위, 장비, 강화, 마�
   expect(container.querySelector('tbody img')?.getAttribute('src')).toBe(
     'https://img-api.neople.co.kr/df/items/89c42c1d02e6749244ce518e9b34e1c7'
   )
-  expect(container.textContent).toContain('장비로열 페어리 세트태초2,615pt')
-  expect(container.textContent).toContain('안개 융화Lv 100')
+  expect(container.textContent).toContain('로열 페어리 세트2,615pt')
+  expect(container.textContent).not.toContain('안개 융화')
 })
 
-it('장비 줄 바로 아래에 서약 세트 이름, 등급, 서약 포인트와 최종 데미지 보너스 줄을 둔다', async () => {
+it('장비 줄 바로 아래에 서약 세트 이름, 서약 포인트와 최종 데미지 보너스 줄을 둔다', async () => {
+  server.use(
+    oathCatalogHandlers.catalog({
+      version: 'synthetic',
+      sets: [
+        { setId: 16204, name: '야망의 용투 서약', icon: 'dragon.png', options: [] },
+        { setId: 16202, name: '태고의 페어리 서약', icon: 'fairy.png', options: [] }
+      ],
+      items: []
+    })
+  )
   await render(characterDetailFixture('dealer'))
 
-  const strips = [...container.children[0].children[0].children].map((strip) => strip.textContent)
-  expect(strips).toEqual([
-    '장비로열 페어리 세트태초2,615pt안개 융화Lv 100',
-    '서약야망의 용투 서약태초2,780pt최종 데미지 +9%'
-  ])
+  await vi.waitFor(() => {
+    expect(container.querySelector<HTMLImageElement>('img[alt="장비"]')?.src).toContain(
+      '/fairy.png'
+    )
+    expect(container.querySelector<HTMLImageElement>('img[alt="서약"]')?.src).toContain(
+      '/dragon.png'
+    )
+  })
+  const equipment = container.querySelector('img[alt="장비"]')!
+  const summary = equipment.parentElement!.parentElement!
+  expect(summary.nextElementSibling?.getAttribute('aria-label')).toBe('서약 상세')
+  const strips = [...summary.children].map((strip) => strip.textContent)
+  expect(strips).toEqual(['로열 페어리 세트2,615pt', '야망의 용투 서약2,780pt최종 데미지 +9%'])
 })
 
 it('마법부여는 중요 옵션을 첫 줄에, 나머지 옵션을 다음 줄에 더 작고 흐리게 두고 600px 미만에서는 숨긴다', async () => {
