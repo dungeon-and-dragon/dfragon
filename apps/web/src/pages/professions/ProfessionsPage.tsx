@@ -55,7 +55,7 @@ function Calculator({
   const historyKey = location.state.__TSR_key
   const pathname = location.pathname.replace(TRAILING_SLASH, '')
   const profession = PROFESSION_KINDS.find((kind) => PROFESSION_PATHS[kind] === pathname)
-  const { recipe: selectedKey, recipes: recipeList } = parseProfessionSearch(location.search)
+  const { recipe: selectedKey } = parseProfessionSearch(location.search)
   const { craftOverridesByItemKey, saveOverrides } = useCraftOverrides()
   const { favorites, toggleFavorite } = useFavoriteRecipes()
   const [useSpecialtyEquipment, setEquipment] = useState(false)
@@ -136,7 +136,7 @@ function Calculator({
     }
   }
 
-  const browseProps = { items: catalog.items, recipes, popular, onOpen: openRecipe }
+  const browseProps = { items: catalog.items, recipes, onOpen: openRecipe }
 
   return (
     <>
@@ -154,7 +154,7 @@ function Calculator({
             <div className="flex justify-end px-4 pt-3 min-[1080px]:hidden">
               <Link
                 to={PROFESSION_PATHS[selected.profession]}
-                search={{ recipes: 'all' }}
+                search={{}}
                 className="btn btn-ghost btn-sm no-underline"
               >
                 다른 물품 찾기
@@ -210,7 +210,7 @@ function Calculator({
           search={browseSearch && browseSearch.key === historyKey ? browseSearch.value : ''}
           onSearch={changeSearch}
           profession={profession}
-          directory={recipeList === 'all' && profession !== undefined}
+          popular={popular}
           favorites={favorites}
           {...browseProps}
         />

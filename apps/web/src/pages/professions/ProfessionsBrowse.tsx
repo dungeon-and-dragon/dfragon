@@ -7,14 +7,16 @@ import {
 } from '@dfragon/lib/professions'
 import { ChevronRightIcon, EnchantStatusIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { RecipeSearch } from '#shared/ui/RecipeSearch'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { ProfessionIcon } from './price'
+import { ProfessionItemTooltip } from './ProfessionItemTooltip'
 import { PROFESSION_PATHS } from './professionLocation'
 import { ProfessionEmblem, ProfessionFlask, PROFESSIONS_TITLE } from './ProfessionToolbar'
 import { PROFESSIONS } from './recipeNavigation'
-import { conversionSource, recipeDisplayName } from './recipePresentation'
+import { RecipeName } from './RecipeName'
+import { conversionSource, professionItemNameClass, recipeDisplayName } from './recipePresentation'
 
 type CatalogItems = ProfessionsCatalog['items']
 
@@ -75,69 +77,95 @@ function RecipeChoice({
 }) {
   const name = recipeDisplayName(recipe, items)
   const output = recipe.output ? items[recipe.output.itemKey] : undefined
-  const icon = conversionSource(recipe, items) ?? output
-  const materialsId = useId()
+  const source = conversionSource(recipe, items)
   const popular = layout === 'popular'
   const sidebar = layout === 'sidebar'
+  const icon = <BrowseItemIcon item={source ?? output} small={sidebar} />
+  const itemIcon = source ? (
+    <ProfessionItemTooltip item={source} disableTouch>
+      <span className={popular ? 'relative z-raised inline-flex shrink-0' : 'inline-flex shrink-0'}>
+        {icon}
+      </span>
+    </ProfessionItemTooltip>
+  ) : (
+    icon
+  )
+  const materialNames = popular
+    ? recipe.materials.map(({ itemKey, quantity }) => `${items[itemKey].name} ×${quantity}`)
+    : []
 
   function open() {
     onOpen(recipe)
   }
 
-  return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-describedby={popular ? materialsId : undefined}
-      aria-pressed={selected}
-      onClick={open}
-      className={`${CHOICE} ${popular ? 'py-3' : ''} ${layout === 'levels' || sidebar ? 'gap-2' : 'gap-3'} aria-pressed:bg-inset aria-pressed:font-semibold aria-pressed:text-signal`}
-    >
-      {rank !== undefined && (
-        <span className="w-4 shrink-0 text-center font-semibold tabular-nums text-signal">
-          {rank}
-        </span>
-      )}
-      {recipe.kind === 'enchant_scroll' ? (
-        <EnchantStatusIcon className="size-icon-lg shrink-0 text-signal" aria-hidden="true" />
-      ) : (
-        <BrowseItemIcon item={icon} small={sidebar} />
-      )}
-      <span
-        className={`min-w-0 flex-1 wrap-anywhere ${popular ? 'flex flex-col gap-1 font-semibold' : ''}`}
+  const choice = (
+    <ProfessionItemTooltip item={output} disableTouch>
+      <button
+        type="button"
+        aria-label={name}
+        aria-description={materialNames.length > 0 ? materialNames.join(', ') : undefined}
+        aria-pressed={selected}
+        onClick={open}
+        className={`${CHOICE} ${popular ? 'py-3 after:absolute after:inset-0' : ''} ${layout === 'levels' || sidebar ? 'gap-2' : 'gap-3'} aria-pressed:bg-inset aria-pressed:font-semibold`}
       >
-        {name}
-        {popular && (
-          <span className="text-xs font-normal text-fg-muted">Lv. {recipe.requiredLevel}</span>
-        )}
-      </span>
-      {metadata !== undefined && <span className="shrink-0 text-xs text-fg-muted">{metadata}</span>}
-      {popular && (
-        <>
-          <span
-            id={materialsId}
-            className="flex max-w-[45%] flex-wrap justify-end gap-2 tabular-nums text-xs text-fg-muted"
-          >
-            {recipe.materials.map(({ itemKey, quantity }) => {
-              const item = items[itemKey]
-
-              return (
-                <span
-                  key={itemKey}
-                  className="flex min-w-0 items-center gap-1 [&:has(img)>span:nth-child(2)]:sr-only [&:not(:has(img))>span:first-child]:hidden"
-                  title={item.name}
-                >
-                  <BrowseItemIcon item={item} small />
-                  <span className="wrap-anywhere">{item.name}</span>
-                  <span className="shrink-0">×{quantity}</span>
-                </span>
-              )
-            })}
+        {rank !== undefined && (
+          <span className="w-4 shrink-0 text-center font-semibold tabular-nums text-signal">
+            {rank}
           </span>
-          <ChevronRightIcon className="size-icon-sm shrink-0 text-fg-muted" />
-        </>
-      )}
-    </button>
+        )}
+        {recipe.kind === 'enchant_scroll' ? (
+          <EnchantStatusIcon className="size-icon-lg shrink-0 text-signal" aria-hidden="true" />
+        ) : (
+          itemIcon
+        )}
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <span className={popular ? 'relative z-raised font-semibold' : undefined}>
+            <RecipeName recipe={recipe} items={items} actionable />
+          </span>
+          {popular && (
+            <span className="mt-1 block text-xs font-normal text-fg-muted">
+              Lv. {recipe.requiredLevel}
+            </span>
+          )}
+        </span>
+        {metadata !== undefined && (
+          <span className="shrink-0 text-xs text-fg-muted">{metadata}</span>
+        )}
+      </button>
+    </ProfessionItemTooltip>
+  )
+
+  if (!popular) {
+    return choice
+  }
+
+  return (
+    <div className="relative flex items-center gap-2 rounded-control pr-2 hover:bg-surface">
+      {choice}
+      <span className="pointer-events-none relative z-raised flex max-w-[45%] shrink-0 flex-wrap justify-end gap-2 text-xs tabular-nums text-fg-muted">
+        {recipe.materials.map(({ itemKey, quantity }) => {
+          const item = items[itemKey]
+
+          return (
+            <ProfessionItemTooltip key={itemKey} item={item} disableTouch>
+              <button
+                type="button"
+                onClick={open}
+                className="focus-ring-inset pointer-events-auto flex min-w-0 cursor-pointer items-center gap-1 rounded-control border-0 bg-transparent p-0 text-left text-inherit [&:has(img)>span:nth-child(2)]:sr-only [&:not(:has(img))>span:first-child]:hidden"
+              >
+                <BrowseItemIcon item={item} small />
+                <span className={`wrap-anywhere ${professionItemNameClass(item)}`}>
+                  {item.name}
+                </span>
+                <span className="shrink-0">×{quantity}</span>
+                <span className="sr-only"> ({name} 제작법으로 이동)</span>
+              </button>
+            </ProfessionItemTooltip>
+          )
+        })}
+      </span>
+      <ChevronRightIcon className="pointer-events-none size-icon-sm shrink-0 text-fg-muted" />
+    </div>
   )
 }
 
@@ -168,29 +196,52 @@ function RecipeChoices({
 function RecipesByLevel({
   recipes,
   items,
-  onOpen
-}: Pick<BrowseProps, 'recipes' | 'items' | 'onOpen'>) {
+  onOpen,
+  selectedKey
+}: Pick<BrowseProps, 'recipes' | 'items' | 'onOpen'> & { selectedKey?: string }) {
   const grouped = Map.groupBy(recipes, ({ requiredLevel }) => requiredLevel)
   const levels = [...grouped].sort(([left], [right]) => left - right)
+  const sidebar = selectedKey !== undefined
+  const layout = sidebar ? 'sidebar' : 'levels'
+  const sectionClass = sidebar
+    ? 'relative max-h-[30rem] overflow-y-auto overscroll-y-contain'
+    : 'flex flex-col gap-4'
+  const groupClass = sidebar
+    ? 'pb-2'
+    : 'grid gap-2 border-0 border-t border-solid border-line pt-3 md:grid-cols-[5rem_minmax(0,1fr)]'
+  const headingClass = sidebar
+    ? 'sticky top-0 z-raised rounded-control bg-surface px-2 py-1 text-xs'
+    : 'py-2 text-sm'
 
   return (
-    <section aria-label="레벨별 물품" className="flex flex-col gap-4">
+    <section aria-label="레벨별 물품" className={sectionClass}>
       {levels.map(([level, group]) => (
-        <div
-          key={level}
-          className="grid gap-2 border-0 border-t border-solid border-line pt-3 md:grid-cols-[5rem_minmax(0,1fr)]"
-        >
-          <h2 className="m-0 py-2 text-sm font-semibold text-fg-muted">Lv. {level}</h2>
+        <div key={level} className={groupClass}>
+          <h2 className={`m-0 font-semibold text-fg-muted ${headingClass}`}>Lv. {level}</h2>
           <ul
             role="list"
             aria-label={`Lv. ${level} 제작법`}
-            className="m-0 grid list-none gap-1 p-0 md:grid-cols-3"
+            className={`m-0 grid list-none gap-1 p-0 ${sidebar ? 'pt-1' : 'md:grid-cols-3'}`}
           >
-            {group.map((recipe) => (
-              <li key={recipe.recipeKey} className="min-w-0">
-                <RecipeChoice recipe={recipe} items={items} onOpen={onOpen} layout="levels" />
-              </li>
-            ))}
+            {group.map((recipe) => {
+              const selected = sidebar ? recipe.recipeKey === selectedKey : undefined
+
+              return (
+                <li
+                  key={recipe.recipeKey}
+                  className="min-w-0"
+                  ref={selected ? revealSelectedRecipe : undefined}
+                >
+                  <RecipeChoice
+                    recipe={recipe}
+                    items={items}
+                    onOpen={onOpen}
+                    layout={layout}
+                    selected={selected}
+                  />
+                </li>
+              )
+            })}
           </ul>
         </div>
       ))}
@@ -252,7 +303,6 @@ function ProfessionCards() {
 
 export function ProfessionsBrowse({
   profession,
-  directory,
   search,
   onSearch,
   favorites,
@@ -262,7 +312,6 @@ export function ProfessionsBrowse({
   onOpen
 }: BrowseProps & {
   profession: ProfessionKind | undefined
-  directory: boolean
   search: string
   onSearch: (value: string) => void
   favorites: ReadonlySet<string>
@@ -270,29 +319,14 @@ export function ProfessionsBrowse({
   const query = search.trim()
   const home = profession === undefined
   const saved = recipes.filter(({ recipeKey }) => favorites.has(recipeKey))
-  const hasPicks = saved.length > 0 || popular.length > 0
-  const picksLabel = popular.length > 0 ? '많이 찾는 물품' : '즐겨찾기'
-  const showLevels = directory || (!home && !hasPicks)
 
   return (
     <div className="mx-auto flex max-w-[58rem] flex-col gap-6 p-4 md:gap-8 md:px-8 md:py-12">
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="m-0 flex items-center gap-2 text-xl font-semibold">
-            {home ? <ProfessionFlask /> : <ProfessionEmblem kind={profession} />}
-            {home ? PROFESSIONS_TITLE : PROFESSIONS[profession]}
-          </h1>
-          {!home && hasPicks && (
-            <Link
-              to={PROFESSION_PATHS[profession]}
-              search={directory ? {} : { recipes: 'all' }}
-              className="btn btn-ghost btn-sm no-underline"
-            >
-              {directory ? picksLabel : '전체 물품'}
-              <ChevronRightIcon />
-            </Link>
-          )}
-        </div>
+        <h1 className="m-0 flex items-center gap-2 text-xl font-semibold">
+          {home ? <ProfessionFlask /> : <ProfessionEmblem kind={profession} />}
+          {home ? PROFESSIONS_TITLE : PROFESSIONS[profession]}
+        </h1>
         <RecipeSearch
           label={SEARCH_LABEL}
           placeholder={
@@ -316,30 +350,17 @@ export function ProfessionsBrowse({
           {recipes.length === 0 && (
             <StateMessage kind="empty">등록된 제작법이 없습니다.</StateMessage>
           )}
-          {showLevels ? (
-            recipes.length > 0 && <RecipesByLevel recipes={recipes} items={items} onOpen={onOpen} />
-          ) : (
-            <>
-              {saved.length > 0 && (
-                <section aria-label="즐겨찾기">
-                  <h2 className={HEADING}>즐겨찾기</h2>
-                  <RecipeChoices
-                    recipes={saved}
-                    items={items}
-                    onOpen={onOpen}
-                    showProfession={home}
-                  />
-                </section>
-              )}
-              {popular.length > 0 && (
-                <PopularRecipes
-                  popular={popular}
-                  items={items}
-                  onOpen={onOpen}
-                  showProfession={home}
-                />
-              )}
-            </>
+          {saved.length > 0 && (
+            <section aria-label="즐겨찾기">
+              <h2 className={HEADING}>즐겨찾기</h2>
+              <RecipeChoices recipes={saved} items={items} onOpen={onOpen} showProfession={home} />
+            </section>
+          )}
+          {!home && recipes.length > 0 && (
+            <RecipesByLevel recipes={recipes} items={items} onOpen={onOpen} />
+          )}
+          {popular.length > 0 && (
+            <PopularRecipes popular={popular} items={items} onOpen={onOpen} showProfession={home} />
           )}
         </>
       )}
@@ -366,19 +387,20 @@ function SearchResults({
 }
 
 function revealSelectedRecipe(option: HTMLLIElement | null) {
-  const list = option?.parentElement
+  const list = option?.offsetParent
 
   if (!option || !list || list.clientHeight === 0) {
     return
   }
 
-  const top = option.offsetTop
-  const bottom = top + option.offsetHeight
+  const group = option.parentElement
+  const headingHeight = group?.previousElementSibling?.clientHeight ?? 0
+  const top = option.offsetTop - headingHeight
+  const bottom = option.offsetTop + option.offsetHeight
 
-  if (top < list.scrollTop) {
-    list.scrollTop = top
-  } else if (bottom > list.scrollTop + list.clientHeight) {
-    list.scrollTop = bottom - list.clientHeight
+  if (top < list.scrollTop || bottom > list.scrollTop + list.clientHeight) {
+    const groupTop = (group?.offsetTop ?? option.offsetTop) - headingHeight
+    list.scrollTop = Math.max(groupTop, bottom - list.clientHeight)
   }
 }
 
@@ -386,19 +408,15 @@ export function ProfessionDetailsList({
   profession,
   selected,
   recipes,
-  popular,
   items,
   onOpen
-}: BrowseProps & {
+}: Omit<BrowseProps, 'popular'> & {
   profession: ProfessionKind
   selected: ProfessionCatalogRecipe
 }) {
   const [search, setSearch] = useState('')
   const query = search.trim()
-  const ranked = new Set(popular.map(({ recipeKey }) => recipeKey))
-  const matches = query
-    ? searchRecipes(recipes, items, query)
-    : [...popular, ...recipes.filter(({ recipeKey }) => !ranked.has(recipeKey))]
+  const matches = query ? searchRecipes(recipes, items, query) : recipes
 
   return (
     <aside className="hidden min-w-0 border-0 border-r border-solid border-line p-3 min-[1080px]:block">
@@ -413,32 +431,19 @@ export function ProfessionDetailsList({
         <span>{query ? '검색 결과' : '물품 목록'}</span>
         <Link
           to={PROFESSION_PATHS[profession]}
-          search={{ recipes: 'all' }}
+          search={{}}
           className="focus-ring rounded-control text-xs text-signal no-underline hover:underline"
         >
           전체 보기
         </Link>
       </div>
       {matches.length > 0 ? (
-        <ul
-          role="list"
-          className="relative m-0 flex max-h-[30rem] list-none flex-col gap-1 overflow-auto p-0"
-        >
-          {matches.map((recipe) => (
-            <li
-              key={recipe.recipeKey}
-              ref={recipe.recipeKey === selected.recipeKey ? revealSelectedRecipe : undefined}
-            >
-              <RecipeChoice
-                recipe={recipe}
-                items={items}
-                onOpen={onOpen}
-                selected={recipe.recipeKey === selected.recipeKey}
-                layout="sidebar"
-              />
-            </li>
-          ))}
-        </ul>
+        <RecipesByLevel
+          recipes={matches}
+          items={items}
+          onOpen={onOpen}
+          selectedKey={selected.recipeKey}
+        />
       ) : (
         <StateMessage kind="empty">검색 결과가 없습니다.</StateMessage>
       )}

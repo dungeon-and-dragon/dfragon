@@ -26,10 +26,10 @@ function comparisonLabel(difference: number | null) {
   }
 
   if (difference > 0) {
-    return '직접 제작 시 절약액'
+    return '직접 제작 시 이득'
   }
 
-  return '구매 시 절약액'
+  return '경매장에서 구매 시 이득'
 }
 
 export function RecipeCostSummary({

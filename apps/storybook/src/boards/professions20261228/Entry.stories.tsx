@@ -54,7 +54,7 @@ const mobile = boardViewport(390)
 const home = { favorites: [] }
 const picks = { path: '/professions/alchemist' }
 const detail = { path: '/professions/alchemist?recipe=holy-blessing' }
-const levels = { path: '/professions/alchemist?recipes=all' }
+const levels = { ...picks, favorites: [] }
 
 export const Home: Story = {
   name: '메인 PC 확정',
@@ -62,7 +62,7 @@ export const Home: Story = {
   args: home
 }
 export const Picks: Story = {
-  name: 'A 즐겨찾기와 인기 물품 PC 확정',
+  name: '즐겨찾기와 전체 물품 PC 확정',
   globals: desktop,
   args: picks
 }
@@ -72,7 +72,7 @@ export const Detail: Story = {
   args: detail
 }
 export const Levels: Story = {
-  name: 'C 전체 물품 사전 PC 확정',
+  name: '즐겨찾기 없는 전체 물품 PC 확정',
   globals: desktop,
   args: levels
 }
@@ -82,7 +82,7 @@ export const HomeMobile: Story = {
   args: home
 }
 export const PicksMobile: Story = {
-  name: 'A 즐겨찾기와 인기 물품 모바일 확정',
+  name: '즐겨찾기와 전체 물품 모바일 확정',
   globals: mobile,
   args: picks
 }
@@ -92,7 +92,7 @@ export const DetailMobile: Story = {
   args: detail
 }
 export const LevelsMobile: Story = {
-  name: 'C 전체 물품 사전 모바일 확정',
+  name: '즐겨찾기 없는 전체 물품 모바일 확정',
   globals: mobile,
   args: levels
 }

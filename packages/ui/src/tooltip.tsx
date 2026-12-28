@@ -42,14 +42,17 @@ function TooltipRoot<Payload>({
 
 // Base UI Tooltip은 hover를 마우스에서만, focus를 :focus-visible에서만 받아 터치로는 열리지 않는다.
 // 터치 탭은 handle로 직접 열고 닫고, 바깥 탭으로 닫는 일은 Base UI의 dismiss가 맡는다.
+type TooltipTriggerProps<Payload> = BaseTooltip.Trigger.Props<Payload> & { disableTouch?: boolean }
+
 function TooltipTrigger<Payload>({
   id,
   handle,
   disabled = false,
+  disableTouch = false,
   onPointerDown,
   onClick,
   ...props
-}: BaseTooltip.Trigger.Props<Payload>) {
+}: TooltipTriggerProps<Payload>) {
   const root = useContext(TouchRootContext)
   const generatedId = useId()
   const triggerId = id ?? generatedId
@@ -66,7 +69,14 @@ function TooltipTrigger<Payload>({
     const touched = pointerTypeRef.current === 'touch'
     pointerTypeRef.current = ''
 
-    if (!touched || triggerHandle == null || disabled || root?.disabled === true) {
+    if (
+      !touched ||
+      event.defaultPrevented ||
+      disableTouch ||
+      triggerHandle == null ||
+      disabled ||
+      root?.disabled === true
+    ) {
       return
     }
 

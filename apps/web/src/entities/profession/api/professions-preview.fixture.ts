@@ -222,10 +222,23 @@ const sampleDoll: ProfessionCatalogRecipe = {
   materials: [{ itemKey: 'low-protein', quantity: 2 }]
 }
 
+const colorlessCube = previewItem(
+  'cube',
+  '무색 큐브 조각',
+  '785e56a0ed4e3efd573da1f56a45217d',
+  '언커먼',
+  10
+).item
+const flowerId = 'b'.repeat(32)
+const dustId = 'c'.repeat(32)
+
 export const professionsPreviewCatalog: ProfessionsCatalog = {
   ...catalog,
   items: {
     ...catalog.items,
+    cube: colorlessCube,
+    flower: { ...catalog.items.flower, neopleItemId: flowerId },
+    dust: { ...catalog.items.dust, neopleItemId: dustId },
     ...Object.fromEntries(previews.map(({ item }) => [item.key, item]))
   },
   recipes: [...alchemyRecipes, ...conversions, sampleDoll, scroll]

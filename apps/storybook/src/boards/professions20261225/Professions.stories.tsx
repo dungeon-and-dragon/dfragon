@@ -42,7 +42,7 @@ const meta = {
       }
     }
   },
-  args: { path: '/professions/alchemist?recipes=all' },
+  args: { path: '/professions/alchemist' },
   render: ({ path }) => (
     <StoryFrame path={path}>
       <AccountSessionProvider>
