@@ -1279,12 +1279,16 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
     fame: 120_000
   }
   const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const settingsSave = Promise.withResolvers<void>()
+  let defaultVisible = initialAdventure.defaultVisible
   let characters = [high, middle, low]
   let saved = false
   let rejected = true
   const saves: unknown[] = []
   server.use(
-    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(adventurePath, () =>
+      HttpResponse.json({ adventures: [{ ...initialAdventure, defaultVisible }, second] })
+    ),
     http.get(`${adventurePath}/31/characters`, () =>
       HttpResponse.json({
         adventureName: initialAdventure.adventureName,
@@ -1296,6 +1300,13 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
       HttpResponse.json({ adventureName: second.adventureName, characters: [other] })
     ),
     http.get(`${adventurePath}/:adventureId/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
+    http.post(`${adventurePath}/31/settings`, async ({ request }) => {
+      const body = (await request.json()) as { defaultVisible: boolean }
+      await settingsSave.promise
+      defaultVisible = body.defaultVisible
+
+      return new HttpResponse(null, { status: 204 })
+    }),
     http.post(`${adventurePath}/31/characters/order`, async ({ request }) => {
       const body = (await request.json()) as {
         accountId: string
@@ -1422,12 +1433,16 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
     })
   }
 
-  async function cancelCharacterDrag(pickup: Element): Promise<void> {
+  async function startCharacterDrag(pickup: Element): Promise<void> {
     await act(async () => {
       pickup.dispatchEvent(pointer('pointerdown', 'mouse', 130))
       document.body.dispatchEvent(pointer('pointermove', 'mouse', 120))
     })
     await vi.waitFor(() => expect(body.querySelector('[data-dnd-dragging]')).toBe(source))
+  }
+
+  async function cancelCharacterDrag(pickup: Element): Promise<void> {
+    await startCharacterDrag(pickup)
     await act(async () => {
       document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
     })
@@ -1451,6 +1466,30 @@ it('모험단 수정에서 캐릭터 순서를 저장하고 개별, 그룹과 �
   await cancelCharacterDrag(rowCell)
   expect(source.getAttribute('role')).toBeNull()
   expectNames([high, low, middle])
+
+  await startCharacterDrag(rowCell)
+  await click('main [role="switch"]')
+  const selectAll = main().querySelector<HTMLElement>('[role="checkbox"][aria-label="전체 선택"]')!
+  const selectRow = source.querySelector<HTMLElement>('[role="checkbox"]')!
+  expect(selectAll.matches(':disabled')).toBe(true)
+  expect(selectRow.matches(':disabled')).toBe(true)
+  expect(handle.matches(':disabled')).toBe(true)
+  await vi.waitFor(() => expect(body.querySelector('[data-dnd-dragging]')).toBeNull())
+  await act(async () => {
+    document.body.dispatchEvent(pointer('pointerup', 'mouse', 60))
+    selectAll.click()
+    selectRow.click()
+    handle.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' }))
+  })
+  await expectCharacterDragBlocked(rowCell)
+  expect(selectAll.getAttribute('aria-checked')).toBe('false')
+  expect(selectRow.getAttribute('aria-checked')).toBe('false')
+  expectNames([high, low, middle])
+
+  settingsSave.resolve()
+  await shown('비공개 처리되었습니다.')
+  expect(selectAll.matches(':disabled')).toBe(false)
+  expect(selectRow.matches(':disabled')).toBe(false)
 
   await act(async () => {
     handle.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' }))
