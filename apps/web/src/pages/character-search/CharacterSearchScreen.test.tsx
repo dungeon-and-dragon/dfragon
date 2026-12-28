@@ -140,7 +140,7 @@ it('홈의 통합 순위는 점수순이며 확인된 캐릭터만 이미지와 
   await renderScreen(<CharacterSearchScreen />)
 
   await vi.waitFor(() => expect(worldBossRows()).toHaveLength(10))
-  expect(container.querySelector('h2')?.textContent).toBe('월드보스 : 감염지 TOP 10')
+  expect(container.querySelector('h2')?.textContent).toBe('월드보스 : 감염지')
   expect(container.querySelector('section :is(select, button, [role="combobox"])')).toBeNull()
   expect(
     worldBossRows()
