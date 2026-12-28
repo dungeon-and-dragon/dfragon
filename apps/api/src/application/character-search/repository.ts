@@ -1,9 +1,20 @@
 import type {
+  CharacterCandidateCacheEntry,
   StoredAdventureName,
+  StoredCharacterCandidateCache,
   StoredCharacterScoreRow,
   StoredCharacterSearchInput,
   StoredCharacterSearchRow
 } from '@dfragon/database'
+
+export interface CharacterCandidateCacheStore {
+  read(characterName: string, now: Date): Promise<StoredCharacterCandidateCache | null>
+  write(
+    characterName: string,
+    entry: CharacterCandidateCacheEntry,
+    signal: AbortSignal
+  ): Promise<boolean>
+}
 
 export interface CharacterSearchRepository {
   readAdventureNames(

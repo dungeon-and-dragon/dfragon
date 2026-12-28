@@ -44,7 +44,10 @@ import type { FetchCharacterImage } from '#application/character-image/ports.js'
 import { CharacterImageService } from '#application/character-image/index.js'
 import { ItemDetailService } from '#application/item-detail/index.js'
 import type { SearchCharacters } from '#application/character-search/ports.js'
-import type { CharacterSearchRepository } from '#application/character-search/repository.js'
+import type {
+  CharacterCandidateCacheStore,
+  CharacterSearchRepository
+} from '#application/character-search/repository.js'
 import {
   CharacterSearchService,
   emptyCharacterSearchRepository
@@ -105,6 +108,7 @@ export interface ApiServicesOptions {
   }
   readonly search: {
     readonly searchCharacters: SearchCharacters
+    readonly candidateStore?: CharacterCandidateCacheStore
     readonly readAdventureNames?: CharacterSearchRepository['readAdventureNames']
     readonly readCharacterScores?: CharacterSearchRepository['readCharacterScores']
     readonly searchStoredCharacters?: CharacterSearchRepository['searchCharacters']
@@ -295,8 +299,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     subscribers.push((event) => characterBasic.record(event))
   }
 
-  const { searchCharacters, readAdventureNames, readCharacterScores, searchStoredCharacters } =
-    options.search
+  const {
+    searchCharacters,
+    candidateStore,
+    readAdventureNames,
+    readCharacterScores,
+    searchStoredCharacters
+  } = options.search
   const searchRepository: CharacterSearchRepository = {
     readAdventureNames: readAdventureNames ?? emptyCharacterSearchRepository.readAdventureNames,
     readCharacterScores: readCharacterScores ?? emptyCharacterSearchRepository.readCharacterScores,
@@ -305,7 +314,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const search = new CharacterSearchService(
     searchRepository,
     searchCharacters,
-    neopleCharacterImageUrl
+    neopleCharacterImageUrl,
+    candidateStore
   )
   const characterHistory = new CharacterHistoryService(
     options.characterHistory ?? emptyCharacterHistoryRepository,

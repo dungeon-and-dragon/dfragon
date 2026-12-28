@@ -33,10 +33,6 @@ export interface CharacterSearchResult {
   rows: ScoredCharacterCandidate[]
 }
 
-export interface CharacterCandidatesResult {
-  rows: CharacterImageCandidate[]
-}
-
 export interface CharacterCandidateWithAdventure extends CharacterImageCandidate {
   adventureName: string | null
 }
