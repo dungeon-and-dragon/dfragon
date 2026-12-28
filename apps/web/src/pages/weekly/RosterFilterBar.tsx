@@ -8,7 +8,7 @@ import {
   TextFieldInput,
   TextFieldLabel
 } from '@dfragon/ui'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import type { AdventureRosterRow } from './AdventureRosterTable'
 import {
   type FilterOption,
@@ -68,6 +68,7 @@ export function RosterFilterBar({
   onChange,
   totalCount,
   filteredCount,
+  columnSettings,
   hasSorting,
   canReset = false,
   onClearSorting,
@@ -78,6 +79,7 @@ export function RosterFilterBar({
   onChange: (next: RosterFilterState) => void
   totalCount: number
   filteredCount: number
+  columnSettings?: ReactNode
   hasSorting: boolean
   canReset?: boolean
   onClearSorting?: () => void
@@ -115,7 +117,7 @@ export function RosterFilterBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-3">
+    <div className="@container/roster flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-3">
       <div className="w-[220px] max-w-full max-sm:w-full">
         <TextField size="sm">
           <TextFieldInput
@@ -131,43 +133,46 @@ export function RosterFilterBar({
         {countLabel}
       </span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-        <Popover.Root>
-          <Popover.Trigger
-            render={
-              <Button size="sm">
-                <FilterIcon className="size-icon-sm" /> 필터
-                {popoverCount > 0 && <span className="num">{popoverCount}</span>}
-              </Button>
-            }
-          />
-          <Popover.Popup>
-            <div className="grid min-w-[240px] gap-2 p-3">
-              <Popover.Title>필터</Popover.Title>
-              <FilterSelectRow
-                label="역할"
-                options={roleOptions}
-                value={filter.role}
-                onChange={handleRoleChange}
-              />
-              <TextField size="sm">
-                <TextFieldLabel>최소 명성</TextFieldLabel>
-                <TextFieldInput
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={filter.minFame !== null ? String(filter.minFame) : ''}
-                  onChange={handleMinFameChange}
+        <div className="flex shrink-0 items-center gap-2 @max-[480px]/roster:[&_.btn]:h-(--height-control-md) @max-[480px]/roster:[&_.btn]:px-4">
+          <Popover.Root>
+            <Popover.Trigger
+              render={
+                <Button size="sm">
+                  <FilterIcon className="size-icon-sm" /> 필터
+                  {popoverCount > 0 && <span className="num">{popoverCount}</span>}
+                </Button>
+              }
+            />
+            <Popover.Popup>
+              <div className="grid min-w-[240px] gap-2 p-3">
+                <Popover.Title>필터</Popover.Title>
+                <FilterSelectRow
+                  label="역할"
+                  options={roleOptions}
+                  value={filter.role}
+                  onChange={handleRoleChange}
                 />
-              </TextField>
-              <FilterSelectRow
-                label="클리어 여부"
-                options={ROSTER_CLEAR_OPTIONS}
-                value={filter.clearStatus}
-                onChange={handleClearStatusChange}
-              />
-            </div>
-          </Popover.Popup>
-        </Popover.Root>
+                <TextField size="sm">
+                  <TextFieldLabel>최소 명성</TextFieldLabel>
+                  <TextFieldInput
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={filter.minFame !== null ? String(filter.minFame) : ''}
+                    onChange={handleMinFameChange}
+                  />
+                </TextField>
+                <FilterSelectRow
+                  label="클리어 여부"
+                  options={ROSTER_CLEAR_OPTIONS}
+                  value={filter.clearStatus}
+                  onChange={handleClearStatusChange}
+                />
+              </div>
+            </Popover.Popup>
+          </Popover.Root>
+          {columnSettings}
+        </div>
         {(hasSorting || hasFilters || canReset) && (
           <div className="flex flex-wrap items-center gap-2">
             {hasSorting && onClearSorting !== undefined && (
