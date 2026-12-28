@@ -262,7 +262,7 @@ function AdventureSelection({
 
   return (
     <Tabs.Root
-      className="site-panels min-w-0 gap-0!"
+      className="site-panels min-w-0"
       value={searchOpen ? SEARCH_TAB : ownedTab}
       onValueChange={changeTab}
     >
