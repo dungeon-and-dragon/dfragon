@@ -277,9 +277,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
             onClick={openMaterial}
           >
             <ProfessionIcon item={item} />
-            <span className={`wrap-anywhere underline ${professionItemNameClass(item)}`}>
-              {item.name}
-            </span>
+            <span className={`wrap-anywhere ${professionItemNameClass(item)}`}>{item.name}</span>
           </button>
         ) : (
           <span
