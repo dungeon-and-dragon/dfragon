@@ -16,6 +16,13 @@ const statuses = {
   removed: { label: '제거', next: 'public', action: '공개하기', color: 'text-fg-danger' }
 } as const
 
+const NATIVE_ROSTER_CHECKBOX = (
+  <button
+    type="button"
+    className="disabled:cursor-not-allowed disabled:bg-control disabled:text-fg-disabled disabled:[--checkbox-line:var(--color-line)]"
+  />
+)
+
 export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
   const changed = draft.count > 0
   const mobile = useMediaQuery('(width < 768px)', {})
@@ -48,10 +55,18 @@ export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
 
 export function SelectRosterRows({
   state,
-  disabled
+  disabled,
+  nativeButton = false
 }: {
-  state: TableHeaderState
+  state: Pick<
+    TableHeaderState,
+    | 'filteredRowCount'
+    | 'isAllFilteredRowsSelected'
+    | 'isSomeFilteredRowsSelected'
+    | 'toggleAllFilteredRowsSelected'
+  >
   disabled: boolean
+  nativeButton?: boolean
 }) {
   return (
     <Checkbox
@@ -60,17 +75,24 @@ export function SelectRosterRows({
       checked={state.isAllFilteredRowsSelected}
       indeterminate={state.isSomeFilteredRowsSelected}
       onCheckedChange={state.toggleAllFilteredRowsSelected}
+      nativeButton={nativeButton}
+      render={nativeButton ? NATIVE_ROSTER_CHECKBOX : undefined}
     />
   )
 }
 
 type RowProps = {
   character: VisibilityChange & { characterName: string }
-  row: TableRowState
-  draft: VisibilityDraft
+  row: Pick<TableRowState, 'selected' | 'toggleSelected'>
+  draft: Pick<VisibilityDraft, 'current' | 'pending' | 'change'>
 }
 
-export function SelectRosterRow({ character, row, draft }: RowProps) {
+export function SelectRosterRow({
+  character,
+  row,
+  draft,
+  nativeButton = false
+}: RowProps & { nativeButton?: boolean }) {
   return (
     <span className="inline-flex shrink-0" data-visibility={draft.current(character)}>
       <Checkbox
@@ -78,6 +100,8 @@ export function SelectRosterRow({ character, row, draft }: RowProps) {
         checked={row.selected}
         disabled={draft.pending}
         onCheckedChange={row.toggleSelected}
+        nativeButton={nativeButton}
+        render={nativeButton ? NATIVE_ROSTER_CHECKBOX : undefined}
       />
     </span>
   )
@@ -89,7 +113,7 @@ export function BulkVisibility<T extends VisibilityChange>({
   draft
 }: {
   rows: readonly T[]
-  table: DataTableResult<T>
+  table: Pick<DataTableResult<T>, 'rowSelection' | 'clearRowSelection'>
   draft: VisibilityDraft
 }) {
   const selected = rows.filter((row) => table.rowSelection[rosterRowKey(row)])

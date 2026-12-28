@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from 'react'
+import { type KeyboardEvent, useCallback, useMemo, useState } from 'react'
 
 export function useOrderDraft<T>(
   items: readonly T[],
@@ -6,23 +6,42 @@ export function useOrderDraft<T>(
   disabled: boolean
 ) {
   const [draft, setDraft] = useState<readonly string[] | null>(null)
-  const savedKeys = items.map(keyOf)
-  const ordered = arrange(items, draft, keyOf)
-  const keys = ordered.map(keyOf)
+  const savedKeys = useMemo(() => items.map(keyOf), [items, keyOf])
+  const ordered = useMemo(() => arrange(items, draft, keyOf), [items, draft, keyOf])
+  const keys = useMemo(
+    () => (ordered === items ? savedKeys : ordered.map(keyOf)),
+    [ordered, items, savedKeys, keyOf]
+  )
   const changed = keys.some((key, index) => key !== savedKeys[index])
 
-  function move(source: string, target: string): void {
-    const from = keys.indexOf(source)
-    const to = keys.indexOf(target)
-    if (disabled || from < 0 || to < 0 || from === to) {
-      return
-    }
-    const next = [...keys]
-    next.splice(from, 1)
-    next.splice(to, 0, source)
-    const changedOrder = next.some((key, index) => key !== savedKeys[index])
-    setDraft(changedOrder ? next : null)
-  }
+  const move = useCallback(
+    (source: string, target: string | number): void => {
+      if (disabled) {
+        return
+      }
+
+      setDraft((current) => {
+        const currentKeys = current !== null ? arrange(items, current, keyOf).map(keyOf) : savedKeys
+        const from = currentKeys.indexOf(source)
+        const to = typeof target === 'number' ? target : currentKeys.indexOf(target)
+        if (from < 0 || to < 0 || to >= currentKeys.length || from === to) {
+          return current
+        }
+
+        const next = [...currentKeys]
+        next.splice(from, 1)
+        next.splice(to, 0, source)
+        const changedOrder = next.some((key, index) => key !== savedKeys[index])
+
+        if (changedOrder) {
+          return next
+        }
+
+        return null
+      })
+    },
+    [disabled, items, keyOf, savedKeys]
+  )
 
   function reset(): void {
     setDraft(null)
@@ -54,14 +73,14 @@ function arrange<T>(
   return [...ordered, ...remaining.values()]
 }
 
-export type OrderTargets = {
-  first?: string
-  previous?: string
-  next?: string
-  last?: string
+export type OrderTargets<T = string> = {
+  first?: T
+  previous?: T
+  next?: T
+  last?: T
 }
 
-export function orderTargets(keys: readonly string[], index: number): OrderTargets {
+export function orderTargets<T>(keys: readonly T[], index: number): OrderTargets<T> {
   const first = index > 0 ? keys[0] : undefined
   const previous = keys[index - 1]
   const next = keys[index + 1]
@@ -70,12 +89,12 @@ export function orderTargets(keys: readonly string[], index: number): OrderTarge
   return { first, previous, next, last }
 }
 
-export function moveByKey(
+export function moveByKey<T>(
   event: KeyboardEvent<HTMLButtonElement>,
-  targets: OrderTargets,
-  move: (target: string) => void
+  targets: OrderTargets<T>,
+  move: (target: T) => void
 ): void {
-  const keyTargets: Readonly<Record<string, string | undefined>> = {
+  const keyTargets: Readonly<Record<string, T | undefined>> = {
     ArrowUp: targets.previous,
     ArrowLeft: targets.previous,
     ArrowDown: targets.next,

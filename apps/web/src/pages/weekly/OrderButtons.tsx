@@ -1,16 +1,16 @@
 import { ChevronDownIcon, ChevronUpIcon, IconButton } from '@dfragon/ui'
 import type { OrderTargets } from './useOrderDraft'
 
-export function OrderButtons({
+export function OrderButtons<T>({
   name,
   targets,
   disabled,
   onMove
 }: {
   name: string
-  targets: OrderTargets
+  targets: OrderTargets<T>
   disabled: boolean
-  onMove: (target: string) => void
+  onMove: (target: T) => void
 }): React.JSX.Element {
   const { first, previous, next, last } = targets
 

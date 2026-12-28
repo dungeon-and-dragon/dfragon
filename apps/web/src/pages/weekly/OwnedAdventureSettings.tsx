@@ -2,18 +2,31 @@ import { type DragOperation, Modifier, type Plugins } from '@dnd-kit/abstract'
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers'
 import { Accessibility, AutoScroller, type DragDropManager, type Draggable } from '@dnd-kit/dom'
 import { RestrictToElement } from '@dnd-kit/dom/modifiers'
-import { DragDropProvider, type DragEndEvent, PointerSensor } from '@dnd-kit/react'
+import {
+  type BeforeDragStartEvent,
+  DragDropProvider,
+  type DragEndEvent,
+  PointerSensor,
+  useDragDropManager
+} from '@dnd-kit/react'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
-import { Button, ConfirmPopover, Popover, Switch, TableScroll, useDataTable } from '@dfragon/ui'
-import { type DragEvent, type KeyboardEvent, type ReactNode, useCallback } from 'react'
+import { Button, ConfirmPopover, Popover, Switch, TableScroll } from '@dfragon/ui'
+import {
+  type DragEvent,
+  type KeyboardEvent,
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState
+} from 'react'
 import type { OwnedAdventure } from '#entities/account'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import {
   AdventureRosterLabel,
   ROSTER_COMPACT_ONLY,
   ROSTER_VISIBILITY_COLUMN,
-  ROSTER_WIDE_ONLY,
-  type AdventureRosterRow
+  ROSTER_WIDE_ONLY
 } from './AdventureRosterTable'
 import {
   BulkVisibility,
@@ -26,9 +39,11 @@ import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
 import { OrderButtons } from './OrderButtons'
 import { GroupStatus } from './OwnedGroupStatus'
 import type { ManagementSelection } from './OwnedAdventureWorkspace'
+import type { CharacterVisibility, OwnedCharacter } from './api/owned-management'
 import type { AdventureGroup, OwnedAdventureActions } from './api/useOwnedManagement'
-import { ADVENTURE_COLORS, requiresVerification, rosterRows } from './owned-roster'
+import { ADVENTURE_COLORS, requiresVerification } from './owned-roster'
 import { type OrderTargets, moveByKey, orderTargets, useOrderDraft } from './useOrderDraft'
+import { useRosterDropTargets } from './useRosterDropTargets'
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
 
 const ADVENTURE_ORDER_DATA = 'application/x-dfragon-adventure-order'
@@ -46,6 +61,7 @@ const CHARACTER_ORDER_SENSORS = [
         event.pointerType !== 'mouse' ||
         !(target instanceof Element) ||
         !(handle instanceof HTMLElement) ||
+        handle.matches(':disabled') ||
         handle.offsetWidth === 0 ||
         !handle.ownerDocument.defaultView?.matchMedia(DESKTOP_POINTER_QUERY).matches
       ) {
@@ -90,9 +106,17 @@ function configureCharacterOrderPlugins(
   ]
 }
 
+function preventCharacterDragWhileSaving(event: BeforeDragStartEvent): void {
+  if (event.operation.source?.handle?.matches(':disabled')) {
+    event.preventDefault()
+  }
+}
+
 function adventureKey(adventure: OwnedAdventure): string {
   return adventure.adventureId
 }
+
+type SettingsCharacter = OwnedCharacter & { adventureId: string }
 
 export function OwnedAdventureSettings({
   group,
@@ -112,9 +136,14 @@ export function OwnedAdventureSettings({
   const multipleAdventures = adventures.length > 1
   const blocked = requiresVerification(group)
   const disabled = actions.pending || blocked
-  const rows = rosterRows(group)
+  const characters = roster?.characters
+  const rows = useMemo(
+    (): SettingsCharacter[] =>
+      blocked ? [] : (characters?.map((character) => ({ ...character, adventureId })) ?? []),
+    [adventureId, blocked, characters]
+  )
   const adventureOrder = useOrderDraft(adventures, adventureKey, actions.pending)
-  const characterOrder = useOrderDraft(rows, rosterRowKey, actions.pending)
+  const characterOrder = useOrderDraft(rows, rosterRowKey, blocked)
   const hasUnsavedCharacterOrder =
     !blocked && (characterOrder.changed || (roster === undefined && characterOrder.hasDraft))
 
@@ -316,100 +345,49 @@ function TeamFlagSettings({
   order,
   draft
 }: {
-  order: ReturnType<typeof useOrderDraft<AdventureRosterRow>>
+  order: ReturnType<typeof useOrderDraft<SettingsCharacter>>
   draft: VisibilityDraft
 }): React.JSX.Element | null {
   const { ordered: rows, keys, move } = order
-  const table = useDataTable<AdventureRosterRow>({
-    data: rows,
-    enableRowSelection: true,
-    getRowId: rosterRowKey,
-    columns: [
-      {
-        id: 'character',
-        col: <col />,
-        header: (_, state) => (
-          <th scope="col">
-            <span className="inline-flex items-center gap-2">
-              <SelectRosterRows state={state} disabled={draft.pending} />
-              캐릭터
-            </span>
-          </th>
-        ),
-        cell: (row, _index, _column, state) => (
-          <td className="py-0 @max-[980px]/adventure:px-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <SelectRosterRow character={row} row={state} draft={draft} />
-              <CharacterCell
-                character={row}
-                hideServer
-                stackOnCompact
-                narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
-                narrowStats={<NarrowStats fame={row.fame} score={row.score} />}
-              />
-            </div>
-          </td>
-        )
-      },
-      {
-        id: 'fame',
-        col: <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />,
-        header: (
-          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
-            명성
-          </th>
-        ),
-        cell: (row) => (
-          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
-            <CharacterMetric kind="fame" value={row.fame} />
-          </td>
-        )
-      },
-      {
-        id: 'score',
-        col: <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />,
-        header: (
-          <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
-            점수
-          </th>
-        ),
-        cell: (row) => (
-          <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
-            <ScoreValue score={row.score} />
-          </td>
-        )
-      },
-      {
-        id: 'visibility',
-        col: <col className={ROSTER_VISIBILITY_COLUMN} />,
-        header: (
-          <th scope="col" className="px-0 text-center">
-            상태
-          </th>
-        ),
-        cell: (row, _index, _column, state) => (
-          <RosterVisibility character={row} row={state} draft={draft} />
-        )
-      },
-      {
-        id: 'order',
-        col: <col className="w-[160px] @max-[980px]/adventure:w-16" />,
-        header: (
-          <th scope="col" className="px-0 text-center">
-            순서
-          </th>
-        ),
-        cell: (row, index) => (
-          <CharacterOrderCell
-            row={row}
-            targets={orderTargets(keys, index)}
-            disabled={draft.pending}
-            onMove={move}
-          />
-        )
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({})
+
+  const selectRow = useCallback((id: string, selected?: boolean): void => {
+    setRowSelection((previous) => {
+      const next = { ...previous }
+
+      if (selected ?? !previous[id]) {
+        next[id] = true
+      } else {
+        delete next[id]
       }
-    ]
-  })
+
+      return next
+    })
+  }, [])
+
+  const selectAll = useCallback(
+    (selected?: boolean): void => {
+      setRowSelection((previous) => {
+        const next = { ...previous }
+        const nextSelected = selected ?? !keys.every((key) => previous[key])
+
+        for (const key of keys) {
+          if (nextSelected) {
+            next[key] = true
+          } else {
+            delete next[key]
+          }
+        }
+
+        return next
+      })
+    },
+    [keys]
+  )
+
+  function clearSelection(): void {
+    setRowSelection({})
+  }
 
   function finishCharacterDrag({ canceled, operation }: DragEndEvent): void {
     const { source } = operation
@@ -418,11 +396,7 @@ function TeamFlagSettings({
       return
     }
 
-    const target = table.rows[source.index]
-
-    if (target !== undefined) {
-      move(source.id, target.id)
-    }
+    move(source.id, source.index)
   }
 
   if (rows.length === 0) {
@@ -431,92 +405,255 @@ function TeamFlagSettings({
 
   return (
     <>
-      <BulkVisibility rows={rows} table={table} draft={draft} />
-      <TableScroll
-        render={
-          <div className="@container/adventure [&_tr:has([data-visibility=removed])]:opacity-60" />
-        }
+      <BulkVisibility
+        rows={rows}
+        table={{ rowSelection, clearRowSelection: clearSelection }}
+        draft={draft}
+      />
+      <DragDropProvider
+        plugins={configureCharacterOrderPlugins}
+        sensors={CHARACTER_ORDER_SENSORS}
+        modifiers={CHARACTER_ORDER_MODIFIERS}
+        onBeforeDragStart={preventCharacterDragWhileSaving}
+        onDragEnd={finishCharacterDrag}
       >
-        <table className="table table-fixed">
-          {table.colgroup}
-          <thead>{table.header}</thead>
-          <DragDropProvider
-            plugins={configureCharacterOrderPlugins}
-            sensors={CHARACTER_ORDER_SENSORS}
-            modifiers={CHARACTER_ORDER_MODIFIERS}
-            onDragEnd={finishCharacterDrag}
-          >
-            <tbody>
-              {table.rows.map((row, index) => (
-                <FlagRow key={row.id} id={row.id} index={index} disabled={draft.pending}>
-                  {row.cells}
-                </FlagRow>
-              ))}
-            </tbody>
-          </DragDropProvider>
-        </table>
-      </TableScroll>
+        <CancelCharacterDragWhileSaving pending={draft.pending} />
+        <fieldset
+          disabled={draft.pending}
+          className="group/character-settings m-0 min-w-0 border-0 p-0"
+        >
+          <CharacterSettingsTable
+            rows={rows}
+            rowSelection={rowSelection}
+            selectRow={selectRow}
+            selectAll={selectAll}
+            onChangeVisibility={draft.change}
+            currentVisibility={draft.current}
+            onMove={move}
+          />
+        </fieldset>
+      </DragDropProvider>
     </>
   )
 }
 
-function FlagRow({
+function CancelCharacterDragWhileSaving({ pending }: { pending: boolean }): null {
+  const manager = useDragDropManager()
+  useLayoutEffect(() => {
+    if (pending && manager?.dragOperation.status.dragging) {
+      manager.actions.stop({ canceled: true })
+    }
+  }, [manager, pending])
+
+  return null
+}
+
+const CharacterSettingsTable = memo(function CharacterSettingsTable({
+  rows,
+  rowSelection,
+  selectRow,
+  selectAll,
+  onChangeVisibility,
+  currentVisibility,
+  onMove
+}: {
+  rows: readonly SettingsCharacter[]
+  rowSelection: Record<string, boolean>
+  selectRow: (id: string, selected?: boolean) => void
+  selectAll: (selected?: boolean) => void
+  onChangeVisibility: VisibilityDraft['change']
+  currentVisibility: VisibilityDraft['current']
+  onMove: (source: string, target: number) => void
+}): React.JSX.Element {
+  const observeDropTarget = useRosterDropTargets()
+  const targets = useMemo(() => {
+    const indices = Array.from({ length: rows.length }, (_, index) => index)
+
+    return indices.map((index) => orderTargets(indices, index))
+  }, [rows.length])
+  const selectedCount = rows.filter((row) => rowSelection[rosterRowKey(row)]).length
+
+  return (
+    <TableScroll
+      render={
+        <div className="@container/adventure [&_tr:has([data-visibility=removed])]:opacity-60" />
+      }
+    >
+      <table className="table table-fixed">
+        <colgroup>
+          <col />
+          <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />
+          <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />
+          <col className={ROSTER_VISIBILITY_COLUMN} />
+          <col className="w-[160px] @max-[980px]/adventure:w-16" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="inline-flex items-center gap-2">
+                <SelectRosterRows
+                  state={{
+                    filteredRowCount: rows.length,
+                    isAllFilteredRowsSelected: selectedCount === rows.length,
+                    isSomeFilteredRowsSelected: selectedCount > 0 && selectedCount < rows.length,
+                    toggleAllFilteredRowsSelected: selectAll
+                  }}
+                  disabled={false}
+                  nativeButton
+                />
+                캐릭터
+              </span>
+            </th>
+            <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
+              명성
+            </th>
+            <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
+              점수
+            </th>
+            <th scope="col" className="px-0 text-center">
+              상태
+            </th>
+            <th scope="col" className="px-0 text-center">
+              순서
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => {
+            const id = rosterRowKey(row)
+
+            return (
+              <CharacterSettingsRow
+                key={id}
+                id={id}
+                index={index}
+                character={row}
+                targets={targets[index] ?? {}}
+                selected={rowSelection[id] === true}
+                visibility={currentVisibility(row)}
+                onSelect={selectRow}
+                onChange={onChangeVisibility}
+                onMove={onMove}
+                observeDropTarget={observeDropTarget}
+              />
+            )
+          })}
+        </tbody>
+      </table>
+    </TableScroll>
+  )
+})
+
+const CharacterSettingsRow = memo(function CharacterSettingsRow({
   id,
   index,
-  disabled,
-  children
+  character,
+  targets,
+  selected,
+  visibility,
+  onSelect,
+  onChange,
+  onMove,
+  observeDropTarget
 }: {
   id: string
   index: number
-  disabled: boolean
-  children: ReactNode
+  character: SettingsCharacter
+  targets: OrderTargets<number>
+  selected: boolean
+  visibility: CharacterVisibility
+  onSelect: (id: string, selected?: boolean) => void
+  onChange: VisibilityDraft['change']
+  onMove: (source: string, target: number) => void
+  observeDropTarget: ReturnType<typeof useRosterDropTargets>
 }): React.JSX.Element {
-  const { ref, handleRef } = useSortable({ id, index, disabled })
+  // 주변 행의 이동 애니메이션은 교차할 때마다 같은 표의 위치를 다시 읽는다.
+  const { ref, handleRef, sortable } = useSortable({ id, index, transition: null })
   const attachRow = useCallback(
     (row: HTMLTableRowElement | null) => {
-      handleRef(row?.querySelector(CHARACTER_ORDER_HANDLE) ?? null)
-      ref(row)
-    },
-    [ref, handleRef]
-  )
+      if (row === null) {
+        return
+      }
 
-  const dragCursorClassName = disabled
-    ? ''
-    : ' transition-none @min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:cursor-grab'
+      handleRef(row.querySelector(CHARACTER_ORDER_HANDLE))
+      ref(row)
+      const stopObserving = observeDropTarget(row, (visible) => {
+        sortable.droppable.disabled = !visible
+      })
+
+      return () => {
+        stopObserving()
+        handleRef(null)
+        ref(null)
+      }
+    },
+    [ref, handleRef, observeDropTarget, sortable]
+  )
+  const selection = { selected, toggleSelected: (checked?: boolean) => onSelect(id, checked) }
+  const draft = { current: () => visibility, change: onChange, pending: false }
 
   return (
     <tr
       ref={attachRow}
       className={
         'data-[dnd-dragging]:relative data-[dnd-dragging]:z-raised data-[dnd-dragging]:bg-surface ' +
-        'data-[dnd-dragging]:outline-1 data-[dnd-dragging]:-outline-offset-1 data-[dnd-dragging]:outline-solid data-[dnd-dragging]:outline-signal' +
-        dragCursorClassName
+        'data-[dnd-dragging]:outline-1 data-[dnd-dragging]:-outline-offset-1 data-[dnd-dragging]:outline-solid data-[dnd-dragging]:outline-signal ' +
+        'transition-none @min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:group-enabled/character-settings:cursor-grab'
       }
     >
-      {children}
+      <td className="py-0 @max-[980px]/adventure:px-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <SelectRosterRow character={character} row={selection} draft={draft} nativeButton />
+          <SettingsCharacterCell character={character} />
+        </div>
+      </td>
+      <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+        <CharacterMetric kind="fame" value={character.fame} />
+      </td>
+      <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
+        <ScoreValue score={character.score} />
+      </td>
+      <RosterVisibility character={character} row={selection} draft={draft} />
+      <CharacterOrderCell row={character} targets={targets} onMove={onMove} />
     </tr>
   )
-}
+})
+
+const SettingsCharacterCell = memo(function SettingsCharacterCell({
+  character
+}: {
+  character: SettingsCharacter
+}): React.JSX.Element {
+  return (
+    <CharacterCell
+      character={character}
+      hideServer
+      stackOnCompact
+      narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
+      narrowStats={<NarrowStats fame={character.fame} score={character.score} />}
+    />
+  )
+})
 
 function CharacterOrderCell({
   row,
   targets,
-  disabled,
   onMove
 }: {
-  row: AdventureRosterRow
-  targets: OrderTargets
-  disabled: boolean
-  onMove: (source: string, target: string) => void
+  row: SettingsCharacter
+  targets: OrderTargets<number>
+  onMove: (source: string, target: number) => void
 }): React.JSX.Element {
   const key = rosterRowKey(row)
 
-  function move(target: string): void {
+  function move(target: number): void {
     onMove(key, target)
   }
 
   function keyDown(event: KeyboardEvent<HTMLButtonElement>): void {
-    moveByKey(event, targets, move)
+    if (!event.currentTarget.matches(':disabled')) {
+      moveByKey(event, targets, move)
+    }
   }
 
   return (
@@ -525,7 +662,6 @@ function CharacterOrderCell({
         <button
           type="button"
           data-character-order-handle
-          disabled={disabled}
           onKeyDown={keyDown}
           aria-label={`${row.characterName} 순서 변경`}
           className={`focus-ring-inset btn btn-ghost btn-sm w-8 cursor-grab px-0 ${ROSTER_WIDE_ONLY}`}
@@ -533,12 +669,7 @@ function CharacterOrderCell({
           <span aria-hidden="true">⠿</span>
         </button>
         <div className="grid grid-cols-2 @min-[980px]/adventure:flex">
-          <OrderButtons
-            name={row.characterName}
-            targets={targets}
-            disabled={disabled}
-            onMove={move}
-          />
+          <OrderButtons name={row.characterName} targets={targets} disabled={false} onMove={move} />
         </div>
       </div>
     </td>
