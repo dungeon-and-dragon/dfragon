@@ -1192,7 +1192,7 @@ try {
     [
       'DELETE FROM timeline_sync_requests',
       "INSERT INTO timeline_sync_state (server_id, character_id, last_succeeded_at) VALUES ('cain', 'timeline-request-recent', now())",
-      "INSERT INTO timeline_sync_requests (kind, server_id, character_id, started_at) VALUES ('sync', 'cain', 'timeline-request-recent', now()), ('enhancement-backfill', 'cain', 'timeline-retired-waiting', NULL), ('enhancement-backfill', 'cain', 'timeline-retired-running', now())"
+      "INSERT INTO timeline_sync_requests (kind, server_id, character_id, started_at) VALUES ('sync', 'cain', 'timeline-request-recent', now())"
     ].join('; ')
   )
 
@@ -1379,8 +1379,6 @@ try {
     ).stdout.trim()
 
   await waitFor(async () => (await timelineRequestCount('timeline-request-recent')) === '0')
-  assert.equal(await timelineRequestCount('timeline-retired-waiting'), '0')
-  assert.equal(await timelineRequestCount('timeline-retired-running'), '0')
   const startupLogs = await podman(['logs', collectorName])
   assert.ok(!startupLogs.stdout.includes('synthetic-timeline-request'))
   await psql(

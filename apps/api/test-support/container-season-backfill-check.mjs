@@ -7,19 +7,20 @@ import {
   replaceSeasonBackfillRange
 } from '@dfragon/database'
 
-// 합성 캐릭터와 타임라인이다. 귀환(시즌 7) 첫 90일 구간과 다음 구간을 받는다.
-const season = 7
+// 합성 캐릭터와 타임라인이다. 중천(시즌 10)의 연속 두 구간을 받는다.
+const season = 10
 const at = (time) => new Date(`${time}+09:00`)
-const first = { start: at('2020-01-09T06:00:00'), end: at('2020-04-08T06:00:00') }
-const second = { start: first.end, end: at('2020-07-07T06:00:00') }
+const firstStart = at('2025-01-10T06:00:00')
+const firstEnd = at('2025-04-09T06:00:00')
+const secondEnd = at('2025-07-08T06:00:00')
+const first = { start: firstStart, end: firstEnd }
+const second = { start: firstEnd, end: secondEnd }
 const target = { serverId: 'cain', characterId: 'season-backfill' }
 // target보다 나중에 저장하지만 서버 순으로는 앞선다.
 const other = { serverId: 'anton', characterId: 'season-backfill-other' }
 const unlisted = { serverId: 'cain', characterId: 'season-backfill-unlisted' }
-const syncState = {
-  syncedUntil: at('2026-04-01T00:00:00'),
-  enhancementBackfilledUntil: at('2020-02-01T00:00:00')
-}
+const syncedUntil = at('2026-04-01T00:00:00')
+const syncState = { syncedUntil }
 const event = (code, occurredAt, name) => ({
   code,
   occurredAt,
@@ -49,11 +50,11 @@ const characterRows = async (model, character) =>
 const client = createDatabaseClient(readDatabaseConfiguration(process.env))
 try {
   await client.timelineSyncState.create({ data: { ...target, ...syncState } })
-  const beforeFirst = item(505, at('2020-01-09T05:59:00'), 'kept-before')
-  const afterFirst = item(505, at('2020-04-08T06:01:00'), 'kept-after')
-  // 강화 백필이 넣은 행이다. 같은 구간을 받으면 Neople이 다시 주는 행으로 바뀌어야 한다.
-  const enhancement = item(402, at('2020-02-01T00:00:00'), 'enhancement-backfill')
-  const otherItem = item(505, at('2020-02-01T00:00:00'), 'kept-other')
+  const beforeFirst = item(505, at('2025-01-10T05:59:00'), 'kept-before')
+  const afterFirst = item(505, at('2025-04-09T06:01:00'), 'kept-after')
+  // 같은 구간을 다시 받으면 이전에 저장한 강화 행도 새 응답으로 교체한다.
+  const enhancement = item(402, at('2025-02-01T00:00:00'), 'enhancement-backfill')
+  const otherItem = item(505, at('2025-02-01T00:00:00'), 'kept-other')
   await client.timelineItem.createMany({
     data: [
       { ...target, ...beforeFirst },
@@ -62,9 +63,9 @@ try {
       { ...other, ...otherItem }
     ]
   })
-  const staleEvent = event(201, at('2020-03-01T00:00:00'), 'stale')
-  const afterFirstEvent = event(201, at('2020-04-08T06:01:00'), 'kept-after')
-  const otherEvent = event(201, at('2020-03-01T00:00:00'), 'kept-other')
+  const staleEvent = event(201, at('2025-03-01T00:00:00'), 'stale')
+  const afterFirstEvent = event(201, at('2025-04-09T06:01:00'), 'kept-after')
+  const otherEvent = event(201, at('2025-03-01T00:00:00'), 'kept-other')
   await client.timelineEvent.createMany({
     data: [
       { ...target, ...staleEvent },
@@ -77,7 +78,7 @@ try {
   const firstEvents = [event(201, first.end, 'first')]
   const firstItems = [
     item(402, first.start, 'first'),
-    item(505, at('2020-02-01T00:00:00'), 'first')
+    item(505, at('2025-02-01T00:00:00'), 'first')
   ]
   await replaceSeasonBackfillRange(client, target, season, first, firstEvents, firstItems, [])
   assert.deepEqual(await characterRows(client.timelineEvent, target), [
@@ -109,7 +110,7 @@ try {
     ),
     RangeError
   )
-  const secondItems = [item(505, at('2020-05-01T00:00:00'), 'second')]
+  const secondItems = [item(505, at('2025-05-01T00:00:00'), 'second')]
   await replaceSeasonBackfillRange(client, target, season, second, [], secondItems, [])
   // 앞 구간 끝 분은 두 구간에 모두 들어가므로 뒤 구간이 비우면 지워진다.
   assert.deepEqual(await characterRows(client.timelineEvent, target), [])
@@ -133,7 +134,7 @@ try {
   assert.deepEqual(
     await client.timelineSyncState.findUnique({
       where: { serverId_characterId: target },
-      select: { syncedUntil: true, enhancementBackfilledUntil: true }
+      select: { syncedUntil: true }
     }),
     syncState
   )

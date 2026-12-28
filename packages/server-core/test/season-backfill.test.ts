@@ -12,10 +12,15 @@ import {
 
 const at = (time: string) => new Date(`${time}+09:00`)
 const MINUTE_MS = 60_000
+const jungcheonStart = at('2025-01-09T06:00:00')
+const jungcheonEnd = at('2026-03-26T05:59:00')
+const cheonhaecheonStart = at('2026-03-26T06:00:00')
+const cheonhaecheonTestEnd = at('2026-12-31T05:59:00')
+const retiredStart = at('2023-09-14T06:00:00')
+const retiredEnd = at('2025-01-09T05:59:00')
 const ranges = new Map<number, TimelineRange>([
-  [5, { start: at('2017-09-21T00:00:00'), end: at('2018-08-09T05:59:00') }],
-  [7, { start: at('2020-01-09T06:00:00'), end: at('2022-03-17T05:59:00') }],
-  [9, { start: at('2023-09-14T06:00:00'), end: at('2025-01-09T05:59:00') }]
+  [10, { start: jungcheonStart, end: jungcheonEnd }],
+  [11, { start: cheonhaecheonStart, end: cheonhaecheonTestEnd }]
 ])
 const character = { serverId: 'cain', characterId: 'season-backfill' }
 
@@ -69,12 +74,12 @@ test('처음 받으면 시즌 구간을 앞 구간부터 빈틈없이 모든 코
     return { events: [], items: [] }
   }
 
-  await new SeasonBackfillService(fresh.store, fetchTimeline, noItemDictionary).backfill(job(5))
+  await new SeasonBackfillService(fresh.store, fetchTimeline, noItemDictionary).backfill(job(10))
 
   assert.deepEqual(fresh.replaced, requested)
-  assert.equal(requested.length, 4)
-  assert.equal(requested[0]!.start.getTime(), at('2017-09-21T00:00:00').getTime())
-  assert.equal(requested.at(-1)!.end.getTime(), at('2018-08-09T05:59:00').getTime())
+  assert.equal(requested.length, 5)
+  assert.equal(requested[0]!.start.getTime(), seasonRange(10).start.getTime())
+  assert.equal(requested.at(-1)!.end.getTime(), seasonRange(10).end.getTime())
   for (const [index, range] of requested.slice(1).entries()) {
     assert.equal(range.start.getTime(), requested[index]!.end.getTime() + MINUTE_MS)
   }
@@ -82,7 +87,7 @@ test('처음 받으면 시즌 구간을 앞 구간부터 빈틈없이 모든 코
 })
 
 test('받은 위치가 있으면 그다음 분부터 이어 받고, 끝까지 받았으면 Neople을 부르지 않는다', async () => {
-  const resumedAt = at('2024-12-01T00:00:00')
+  const resumedAt = at('2026-12-01T00:00:00')
   const resumed = memoryStore(state(character, resumedAt))
   const requested: TimelineRange[] = []
   const fetchTimeline: FetchCharacterTimeline = async (_identity, range) => {
@@ -91,19 +96,19 @@ test('받은 위치가 있으면 그다음 분부터 이어 받고, 끝까지 �
     return { events: [], items: [] }
   }
 
-  await new SeasonBackfillService(resumed.store, fetchTimeline, noItemDictionary).backfill(job(9))
+  await new SeasonBackfillService(resumed.store, fetchTimeline, noItemDictionary).backfill(job(11))
 
   assert.deepEqual(requested, [
-    { start: new Date(resumedAt.getTime() + MINUTE_MS), end: at('2025-01-09T05:59:00') }
+    { start: new Date(resumedAt.getTime() + MINUTE_MS), end: seasonRange(11).end }
   ])
   assert.ok(resumed.state()?.completedAt)
 
-  const completed = memoryStore(state(character, seasonRange(9).end, at('2026-11-01T00:00:00')))
+  const completed = memoryStore(state(character, seasonRange(11).end, at('2026-11-01T00:00:00')))
   await new SeasonBackfillService(
     completed.store,
     async () => assert.fail('끝까지 받은 캐릭터는 Neople을 부르면 안 된다'),
     noItemDictionary
-  ).backfill(job(9))
+  ).backfill(job(11))
 
   assert.deepEqual(completed.replaced, [])
 })
@@ -121,32 +126,44 @@ test('구간을 받다가 실패하면 저장한 구간까지 남기고 멈추�
   }
 
   await assert.rejects(
-    new SeasonBackfillService(failing.store, fetchTimeline, noItemDictionary).backfill(job(7)),
+    new SeasonBackfillService(failing.store, fetchTimeline, noItemDictionary).backfill(job(10)),
     TimelineFailure
   )
 
   assert.equal(calls, 2)
   assert.equal(failing.replaced.length, 1)
-  assert.equal(failing.state()?.backfilledUntil.getTime(), at('2020-04-07T05:59:00').getTime())
+  assert.equal(failing.state()?.backfilledUntil.getTime(), at('2025-04-08T05:59:00').getTime())
   assert.equal(failing.state()?.completedAt, null)
 })
 
-test('시즌 구간은 그 시즌 시작부터 다음 시즌 시작 직전 분까지이고, Neople이 주지 않는 2017-09-21 전은 뺀다', () => {
-  // 순서가 섞여 와도 시작 시각으로 다음 시즌을 찾는다.
+test('중천 전 시즌은 메타데이터가 있어도 받을 구간을 만들지 않는다', () => {
   const seasons = [
-    { id: 7, startsAt: at('2020-01-09T06:00:00') },
-    { id: 5, startsAt: at('2017-06-22T06:00:00') },
-    { id: 6, startsAt: at('2018-08-09T06:00:00') }
+    { id: 11, startsAt: seasonRange(11).start },
+    { id: 9, startsAt: retiredStart },
+    { id: 10, startsAt: seasonRange(10).start }
   ]
   const now = at('2026-12-01T12:00:00')
-  const syncedFrom = at('2025-01-09T06:00:00')
 
-  assert.deepEqual(findSeasonBackfillRange(seasons, 5, syncedFrom, now), seasonRange(5))
-  assert.deepEqual(findSeasonBackfillRange(seasons, 6, null, now), {
-    start: at('2018-08-09T06:00:00'),
-    end: at('2020-01-09T05:59:00')
+  assert.equal(findSeasonBackfillRange(seasons, 9, null, now), undefined)
+  assert.deepEqual(findSeasonBackfillRange(seasons, 10, null, now), seasonRange(10))
+})
+
+test('중천 전 시즌 받기가 직접 실행돼도 조회하거나 저장하지 않는다', async () => {
+  const backfill = new SeasonBackfillService(
+    {
+      readSyncedFrom: async () => assert.fail('정기 동기화 조회'),
+      readState: async () => assert.fail('백필 상태 조회'),
+      replaceRange: async () => assert.fail('타임라인 저장'),
+      recordCompleted: async () => assert.fail('백필 완료 처리')
+    },
+    async () => assert.fail('Neople 타임라인 요청'),
+    noItemDictionary
+  )
+  await backfill.backfill({
+    character,
+    seasonId: 9,
+    range: { start: retiredStart, end: retiredEnd }
   })
-  assert.equal(findSeasonBackfillRange(seasons, 8, syncedFrom, now), undefined)
 })
 
 test('진행 중인 시즌은 정기 동기화가 처음 받은 시각 직전 분까지, 아직 동기화하지 않았으면 지금 직전 분까지 받는다', () => {

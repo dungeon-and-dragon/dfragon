@@ -2,6 +2,7 @@ import type { TimelineCharacter, TimelineSyncState } from '@dfragon/database'
 import { isRecentlyActive } from '#domain/character-activity.js'
 import {
   type StoredTimeline,
+  TIMELINE_COLLECTION_START,
   TIMELINE_RECORD_DELAY_MS,
   TimelineFailure,
   type TimelineSyncFailure,
@@ -12,8 +13,6 @@ import type { FetchCharacterTimeline } from './ports.js'
 import type { TimelineSyncRepository } from './repository.js'
 import { type TimelineItemDictionary, lookupStoredTimeline } from './stored-timeline.js'
 
-// 중천 시즌 시작이다. 그 전 이력은 받지 않는다(#1175).
-const TIMELINE_COLLECTION_START = new Date('2025-01-09T06:00:00+09:00')
 // 처음 보는 캐릭터는 최근 기록만 받고, 그 전 기록은 모험단 활동의 시즌 받기로 받는다.
 // 모험단 조회 한 번이 캐릭터 전원의 시즌 전체 이력을 받아 DB 디스크를 하루 30GB씩 채웠다(2026-12-01).
 const FIRST_SYNC_MS = 7 * 24 * 60 * 60 * 1000
