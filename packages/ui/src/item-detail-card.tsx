@@ -26,7 +26,7 @@ export type ItemDetail = Readonly<{
 
 export type ItemDetailCardProps = Readonly<{
   item: ItemDetail
-  icon: ReactNode
+  icon?: ReactNode
   card: ItemDetailCardOptions | null
   buffs?: readonly string[]
 }>

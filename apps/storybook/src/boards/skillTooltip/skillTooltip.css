@@ -1,0 +1,29 @@
+.skill-tip-board {
+  & .tooltip {
+    max-width: 100%;
+  }
+  @media (width < 50rem) {
+    & section > div {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+}
+
+.skill-tip-original {
+  & .tooltip-skill {
+    width: 338px;
+    max-width: 100%;
+    padding: 0;
+    --tooltip-card-rule: 1px dashed var(--color-line-strong);
+  }
+
+  & .tooltip-skill:has(.tooltip-card-foot) {
+    width: 198px;
+  }
+
+  & .tooltip-card-fields .num.text-sm {
+    font-size: var(--text-xl);
+    line-height: var(--text-xl--line-height);
+  }
+}
