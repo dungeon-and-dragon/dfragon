@@ -31,6 +31,14 @@ const MAX_CHARACTER_NAME_LENGTH = 12
 
 const iconButton =
   'inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg'
+const largeControlClasses = {
+  divider: 'h-6',
+  input: 'px-3 text-base',
+  clear: 'w-8',
+  clearIcon: 'size-icon-sm',
+  submit: 'w-12',
+  icon: 'size-icon-md'
+} as const
 const SIZE_CLASSES = {
   medium: {
     box: 'h-control-sm w-[264px] max-md:w-auto max-md:min-w-0 max-md:flex-1',
@@ -42,13 +50,12 @@ const SIZE_CLASSES = {
     icon: 'size-icon-sm'
   },
   large: {
-    box: 'h-control-lg w-[640px] max-w-full',
-    divider: 'h-6',
-    input: 'px-3 text-base',
-    clear: 'w-8',
-    clearIcon: 'size-icon-sm',
-    submit: 'w-12',
-    icon: 'size-icon-md'
+    ...largeControlClasses,
+    box: 'h-control-lg w-[640px] max-w-full'
+  },
+  header: {
+    ...largeControlClasses,
+    box: 'ms-3 h-[38px] w-[384px] max-w-full'
   }
 } as const
 
@@ -59,11 +66,12 @@ export function CharacterSearchBox({
   adventureDraft
 }: {
   adventureDraft?: string | undefined
-  size?: 'medium' | 'large'
+  size?: keyof typeof SIZE_CLASSES
   characterPage?: CharacterPage
   initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
+  const historySize = size === 'large' ? 'large' : 'medium'
   const supportsAdventures = characterPage === 'detail'
   const scopeOptions = supportsAdventures ? searchScopeOptions : characterSearchServerOptions
   const navigate = useNavigate()
@@ -218,7 +226,7 @@ export function CharacterSearchBox({
       {isAdventure ? (
         <RecentAdventureList
           open={recent.open && name === ''}
-          size={size}
+          size={historySize}
           anchor={boxRef}
           input={inputRef}
           popup={popupRef}
@@ -228,7 +236,7 @@ export function CharacterSearchBox({
       ) : (
         <RecentCharacterList
           open={recent.open && name === ''}
-          size={size}
+          size={historySize}
           characterPage={characterPage}
           anchor={boxRef}
           input={inputRef}
