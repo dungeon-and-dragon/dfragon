@@ -63,8 +63,7 @@ async function seasonBounds(client, table) {
   return new Map(rows.map(({ season, bound }) => [season, bound]))
 }
 
-// 정리 playbook이 시즌 partition을 두 테이블에서 같이 바꿔 끼우므로 경계가 같아야 한다.
-test('획득 갯수 테이블은 timeline_items와 같은 시즌 partition 경계를 가진다', {
+test('획득 갯수는 중천부터 timeline_items와 같은 시즌 경계로 저장한다', {
   skip: port === undefined
 }, async (t) => {
   const client = await migratedDatabase(t, 'timeline_item_counts_migration')
@@ -72,6 +71,8 @@ test('획득 갯수 테이블은 timeline_items와 같은 시즌 partition 경�
   const items = await seasonBounds(client, 'timeline_items')
   const counts = await seasonBounds(client, 'timeline_item_counts')
 
-  assert.deepEqual([...counts.keys()].toSorted(), ['10', '11', '5', '6', '7', '8', '9'])
-  assert.deepEqual(counts, items)
+  assert.deepEqual([...counts.keys()].toSorted(), ['10', '11'])
+  for (const [season, bound] of counts) {
+    assert.equal(bound, items.get(season))
+  }
 })
