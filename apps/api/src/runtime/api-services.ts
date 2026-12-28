@@ -1,3 +1,4 @@
+import type { PublicSitePosts } from '#application/site-posts/index.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import type { TimelineCharacter } from '@dfragon/database'
 import type { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
@@ -132,6 +133,7 @@ export interface ApiServicesOptions {
   readonly characterHistory?: CharacterHistoryRepository
   readonly adventureGuild?: AdventureGuildRepository
   readonly adventureSettings?: AdventureSettingsRepository
+  readonly sitePosts?: PublicSitePosts
   readonly rankingStats?: RankingStatsRepository
   readonly labItems?: LabItemRepository
   readonly createLabPrices?: (reportSaveFailure: () => void) => AuctionPriceService
@@ -380,7 +382,9 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
-  const packagePrices = options.packagePrices && new PackagePricesService(options.packagePrices)
+  const packagePrices =
+    options.packagePrices &&
+    new PackagePricesService(options.packagePrices, options.sitePosts?.hasPublishedAnalysis)
   const professions = new ProfessionsService(
     options.readRecipeVisibility,
     options.professionPrices ?? {
@@ -439,6 +443,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       characterImage,
       adventureGuild,
       adventureSettings,
+      sitePosts: options.sitePosts,
       rankingStats,
       clearStats,
       itemDetail,

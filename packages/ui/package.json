@@ -21,6 +21,7 @@
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check"
   },
   "dependencies": {
+    "@dfragon/lib": "workspace:*",
     "@tanstack/react-table": "catalog:"
   },
   "peerDependencies": {

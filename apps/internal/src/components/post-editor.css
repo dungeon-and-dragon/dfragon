@@ -1,0 +1,32 @@
+.post-text,
+.post-preview {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-line);
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.post-text {
+  resize: vertical;
+  font: inherit;
+}
+
+.post-preview {
+  flex: 1;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.post-preview section,
+.post-preview p {
+  margin-block: var(--spacing-2);
+}
+
+.post-preview h2 {
+  font-size: var(--text-base);
+}

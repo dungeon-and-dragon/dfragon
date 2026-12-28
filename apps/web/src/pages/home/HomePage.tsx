@@ -24,6 +24,18 @@ function FeedTitle({ entry }: { entry: FeedEntry }): React.JSX.Element {
     )
   }
 
+  if (entry.detailSlug) {
+    return (
+      <Link
+        to="/notices/$slug"
+        params={{ slug: entry.detailSlug }}
+        className="home-feed-link focus-ring-inset"
+      >
+        {entry.title}
+      </Link>
+    )
+  }
+
   if (entry.to !== undefined) {
     return (
       <Link to={entry.to} className="home-feed-link focus-ring-inset">

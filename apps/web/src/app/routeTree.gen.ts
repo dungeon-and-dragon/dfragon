@@ -14,14 +14,15 @@ import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as DungeonLifeRouteImport } from './routes/dungeon-life'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FindRouteImport } from './routes/find'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MultisearchRouteImport } from './routes/multisearch'
 import { Route as MyRouteImport } from './routes/my'
-import { Route as NoticesRouteImport } from './routes/notices'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfessionsRouteImport } from './routes/professions'
 import { Route as RankingsRouteImport } from './routes/rankings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SimulatorRouteImport } from './routes/simulator'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoulPricesRouteImport } from './routes/soul-prices'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
@@ -39,6 +40,8 @@ import { Route as LabAuctionOrbsRouteImport } from './routes/lab.auction-orbs'
 import { Route as LabEnchantsRouteImport } from './routes/lab.enchants'
 import { Route as LabEpicSoulsRouteImport } from './routes/lab.epic-souls'
 import { Route as LabMultisearchRouteImport } from './routes/lab.multisearch'
+import { Route as NoticesIndexRouteImport } from './routes/notices.index'
+import { Route as NoticesSlugRouteImport } from './routes/notices.$slug'
 import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
@@ -82,6 +85,11 @@ const FindRoute = FindRouteImport.update({
   path: '/find',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MultisearchRoute = MultisearchRouteImport.update({
   id: '/multisearch',
   path: '/multisearch',
@@ -90,11 +98,6 @@ const MultisearchRoute = MultisearchRouteImport.update({
 const MyRoute = MyRouteImport.update({
   id: '/my',
   path: '/my',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NoticesRoute = NoticesRouteImport.update({
-  id: '/notices',
-  path: '/notices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -120,6 +123,11 @@ const SearchRoute = SearchRouteImport.update({
 const SimulatorRoute = SimulatorRouteImport.update({
   id: '/simulator',
   path: '/simulator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SoulPricesRoute = SoulPricesRouteImport.update({
@@ -206,6 +214,16 @@ const LabEpicSoulsRoute = LabEpicSoulsRouteImport.update({
 const LabMultisearchRoute = LabMultisearchRouteImport.update({
   id: '/lab/multisearch',
   path: '/lab/multisearch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoticesIndexRoute = NoticesIndexRouteImport.update({
+  id: '/notices/',
+  path: '/notices/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoticesSlugRoute = NoticesSlugRouteImport.update({
+  id: '/notices/$slug',
+  path: '/notices/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatsCombosRoute = StatsCombosRouteImport.update({
@@ -309,14 +327,15 @@ export interface FileRoutesByFullPath {
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
-  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -329,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/notices/$slug': typeof NoticesSlugRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -340,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
+  '/notices/': typeof NoticesIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -358,14 +379,15 @@ export interface FileRoutesByTo {
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
-  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -378,6 +400,7 @@ export interface FileRoutesByTo {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/notices/$slug': typeof NoticesSlugRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -389,6 +412,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogIndexRoute
   '/clears': typeof ClearsIndexRoute
   '/lab': typeof LabIndexRoute
+  '/notices': typeof NoticesIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/c/$serverId/$characterId': typeof CServerIdCharacterIdRouteWithChildren
@@ -407,14 +431,15 @@ export interface FileRoutesById {
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
   '/find': typeof FindRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
-  '/notices': typeof NoticesRoute
   '/privacy': typeof PrivacyRoute
   '/professions': typeof ProfessionsRoute
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -427,6 +452,7 @@ export interface FileRoutesById {
   '/lab/enchants': typeof LabEnchantsRoute
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
+  '/notices/$slug': typeof NoticesSlugRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -438,6 +464,7 @@ export interface FileRoutesById {
   '/blog/': typeof BlogIndexRoute
   '/clears/': typeof ClearsIndexRoute
   '/lab/': typeof LabIndexRoute
+  '/notices/': typeof NoticesIndexRoute
   '/adventures/$adventureName/equipment': typeof AdventuresAdventureNameEquipmentRoute
   '/adventures/$adventureName/timeline': typeof AdventuresAdventureNameTimelineRoute
   '/adventures/owned/$adventureId': typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -458,14 +485,15 @@ export interface FileRouteTypes {
     | '/dungeon-life'
     | '/favorites'
     | '/find'
+    | '/llms.txt'
     | '/multisearch'
     | '/my'
-    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/sitemap.xml'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -478,6 +506,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/notices/$slug'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -489,6 +518,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/clears/'
     | '/lab/'
+    | '/notices/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/adventures/owned/$adventureId'
@@ -507,14 +537,15 @@ export interface FileRouteTypes {
     | '/dungeon-life'
     | '/favorites'
     | '/find'
+    | '/llms.txt'
     | '/multisearch'
     | '/my'
-    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/sitemap.xml'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -527,6 +558,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/notices/$slug'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -538,6 +570,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/clears'
     | '/lab'
+    | '/notices'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/c/$serverId/$characterId'
@@ -555,14 +588,15 @@ export interface FileRouteTypes {
     | '/dungeon-life'
     | '/favorites'
     | '/find'
+    | '/llms.txt'
     | '/multisearch'
     | '/my'
-    | '/notices'
     | '/privacy'
     | '/professions'
     | '/rankings'
     | '/search'
     | '/simulator'
+    | '/sitemap.xml'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -575,6 +609,7 @@ export interface FileRouteTypes {
     | '/lab/enchants'
     | '/lab/epic-souls'
     | '/lab/multisearch'
+    | '/notices/$slug'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -586,6 +621,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/clears/'
     | '/lab/'
+    | '/notices/'
     | '/adventures/$adventureName/equipment'
     | '/adventures/$adventureName/timeline'
     | '/adventures/owned/$adventureId'
@@ -605,14 +641,15 @@ export interface RootRouteChildren {
   DungeonLifeRoute: typeof DungeonLifeRoute
   FavoritesRoute: typeof FavoritesRoute
   FindRoute: typeof FindRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
-  NoticesRoute: typeof NoticesRoute
   PrivacyRoute: typeof PrivacyRoute
   ProfessionsRoute: typeof ProfessionsRoute
   RankingsRoute: typeof RankingsRoute
   SearchRoute: typeof SearchRoute
   SimulatorRoute: typeof SimulatorRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoulPricesRoute: typeof SoulPricesRoute
   TermsRoute: typeof TermsRoute
   AccountAdventureVerificationRoute: typeof AccountAdventureVerificationRoute
@@ -625,6 +662,7 @@ export interface RootRouteChildren {
   LabEnchantsRoute: typeof LabEnchantsRoute
   LabEpicSoulsRoute: typeof LabEpicSoulsRoute
   LabMultisearchRoute: typeof LabMultisearchRoute
+  NoticesSlugRoute: typeof NoticesSlugRoute
   StatsCombosRoute: typeof StatsCombosRoute
   StatsJobsRoute: typeof StatsJobsRoute
   StatsSetsRoute: typeof StatsSetsRoute
@@ -636,6 +674,7 @@ export interface RootRouteChildren {
   BlogIndexRoute: typeof BlogIndexRoute
   ClearsIndexRoute: typeof ClearsIndexRoute
   LabIndexRoute: typeof LabIndexRoute
+  NoticesIndexRoute: typeof NoticesIndexRoute
   AdventuresAdventureNameEquipmentRoute: typeof AdventuresAdventureNameEquipmentRoute
   AdventuresAdventureNameTimelineRoute: typeof AdventuresAdventureNameTimelineRoute
   AdventuresOwnedAdventureIdRoute: typeof AdventuresOwnedAdventureIdRouteWithChildren
@@ -682,6 +721,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/multisearch': {
       id: '/multisearch'
       path: '/multisearch'
@@ -694,13 +740,6 @@ declare module '@tanstack/react-router' {
       path: '/my'
       fullPath: '/my'
       preLoaderRoute: typeof MyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notices': {
-      id: '/notices'
-      path: '/notices'
-      fullPath: '/notices'
-      preLoaderRoute: typeof NoticesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -736,6 +775,13 @@ declare module '@tanstack/react-router' {
       path: '/simulator'
       fullPath: '/simulator'
       preLoaderRoute: typeof SimulatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/soul-prices': {
@@ -855,6 +901,20 @@ declare module '@tanstack/react-router' {
       path: '/lab/multisearch'
       fullPath: '/lab/multisearch'
       preLoaderRoute: typeof LabMultisearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notices/': {
+      id: '/notices/'
+      path: '/notices'
+      fullPath: '/notices/'
+      preLoaderRoute: typeof NoticesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notices/$slug': {
+      id: '/notices/$slug'
+      path: '/notices/$slug'
+      fullPath: '/notices/$slug'
+      preLoaderRoute: typeof NoticesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stats/combos': {
@@ -1016,14 +1076,15 @@ const rootRouteChildren: RootRouteChildren = {
   DungeonLifeRoute: DungeonLifeRoute,
   FavoritesRoute: FavoritesRoute,
   FindRoute: FindRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
-  NoticesRoute: NoticesRoute,
   PrivacyRoute: PrivacyRoute,
   ProfessionsRoute: ProfessionsRoute,
   RankingsRoute: RankingsRoute,
   SearchRoute: SearchRoute,
   SimulatorRoute: SimulatorRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoulPricesRoute: SoulPricesRoute,
   TermsRoute: TermsRoute,
   AccountAdventureVerificationRoute: AccountAdventureVerificationRoute,
@@ -1036,6 +1097,7 @@ const rootRouteChildren: RootRouteChildren = {
   LabEnchantsRoute: LabEnchantsRoute,
   LabEpicSoulsRoute: LabEpicSoulsRoute,
   LabMultisearchRoute: LabMultisearchRoute,
+  NoticesSlugRoute: NoticesSlugRoute,
   StatsCombosRoute: StatsCombosRoute,
   StatsJobsRoute: StatsJobsRoute,
   StatsSetsRoute: StatsSetsRoute,
@@ -1047,6 +1109,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogIndexRoute: BlogIndexRoute,
   ClearsIndexRoute: ClearsIndexRoute,
   LabIndexRoute: LabIndexRoute,
+  NoticesIndexRoute: NoticesIndexRoute,
   AdventuresAdventureNameEquipmentRoute: AdventuresAdventureNameEquipmentRoute,
   AdventuresAdventureNameTimelineRoute: AdventuresAdventureNameTimelineRoute,
   AdventuresOwnedAdventureIdRoute: AdventuresOwnedAdventureIdRouteWithChildren,

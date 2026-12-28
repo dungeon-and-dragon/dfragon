@@ -16,6 +16,7 @@ export type BlogPost = BlogPostSummary &
   Readonly<{
     published: true
     lead: string
+    analysisKey?: 'forest-band' | null
     analysis?: PackageArticle
     tool?: Readonly<{ label: string; to: NonNullable<LinkProps['to']> }>
     sections: readonly Readonly<{ id: string; title: string; body: ReactNode }>[]
@@ -26,3 +27,5 @@ export const publishedBlogPosts: readonly BlogPost[] = isDevelopmentSite ? devel
 export function blogPostPath(slug: string): string {
   return `/blog/${encodeURIComponent(slug)}`
 }
+export { listSitePosts, sitePostsQuery, readSitePost, blogSummaries } from './site-posts'
+export { forestBandAnalysis } from './forest-band'

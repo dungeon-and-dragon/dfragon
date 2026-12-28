@@ -8,6 +8,7 @@ vi.hoisted(() => {
 
 // 모든 route module을 읽는 데 시간이 들어, 테스트 제한 시간에 들지 않게 파일을 읽을 때 import한다.
 import { getRouter } from './router'
+import { sitemap, llms as renderLlms } from './site-index'
 
 const SITE_ORIGIN = 'https://dfragon.com'
 const SITEMAP_LOC_PATTERN = /<loc>(.*?)<\/loc>/g
@@ -18,7 +19,7 @@ afterAll(() => {
 })
 
 function sitemapUrls(): string[] {
-  const xml = readFileSync(new URL('../../public/sitemap.xml', import.meta.url), 'utf8')
+  const xml = sitemap([])
 
   return [...xml.matchAll(SITEMAP_LOC_PATTERN)].map(([, url]) => url ?? '')
 }
@@ -69,7 +70,7 @@ it('robots.txt는 /api/ 경로를 막는다', () => {
 })
 
 it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () => {
-  const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8')
+  const llms = renderLlms([])
   const linked = [...llms.matchAll(LLMS_LINK_PATTERN)].map(([, url]) => url ?? '')
 
   expect(linked.toSorted()).toEqual(sitemapUrls().toSorted())
@@ -77,7 +78,7 @@ it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () =
 
 it('아카이브 목록과 각 기록 화면은 공개 주소 목록에서 빼고 noindex로 유지한다', () => {
   const router = getRouter()
-  const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8')
+  const llms = renderLlms([])
   const urls = sitemapUrls()
 
   expect(urls.some((url) => url.startsWith(`${SITE_ORIGIN}/clears`))).toBe(false)

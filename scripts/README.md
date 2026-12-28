@@ -8,6 +8,16 @@
 
 `pnpm test:tooling`은 `scripts/test/*.test.mjs`를 모두 실행하며, 어느 테스트든 실패하면 실패합니다. Root `pnpm test`는 [`pnpm verify`](#verify)를 실행합니다.
 
+## 게시글 공개 전환 통합 테스트
+
+로컬 PostgreSQL에 DB를 만들 수 있는 테스트 계정 `timeline_test`와 같은 이름의 DB를 준비합니다.
+비밀번호는 테스트용 값 `synthetic`입니다.
+API, 운영 app, 웹을 빌드한 뒤 테스트용 PostgreSQL 포트를 지정합니다.
+
+```bash
+DFRAGON_TEST_TIMELINE_PORT=5432 pnpm exec node --test scripts/test/site-posts.integration.mjs
+```
+
 ## `verify`
 
 `pnpm verify`는 저장소 검사를 로컬에서 차례로 실행합니다. GitHub Actions에는 CI 검사가 없으므로 이 명령이 기본 검사이고, Root `pnpm test`도 같은 명령입니다. 명령 목록은 `scripts/verify.mjs`에 있습니다.

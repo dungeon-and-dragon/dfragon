@@ -1,5 +1,6 @@
 import {
   type DatabaseConfiguration,
+  createPublicSitePostReader,
   createDatabaseClient,
   createDatabaseAccountStore,
   createDatabaseAdventureVerificationStore,
@@ -104,6 +105,7 @@ function createDatabaseSubscribers(
   | 'characterHistory'
   | 'adventureGuild'
   | 'adventureSettings'
+  | 'sitePosts'
   | 'rankingStats'
   | 'readRecipeVisibility'
   | 'labItems'
@@ -181,6 +183,7 @@ function createDatabaseSubscribers(
     searchStoredCharacters: (input) => characterSearch.searchCharacters(input),
     adventureGuild: new DatabaseAdventureGuildRepository(client),
     adventureSettings: createAdventureSettingsRepository(client, development),
+    sitePosts: createPublicSitePostReader(client),
     rankingStats: new DatabaseRankingStatsRepository(client),
     readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),

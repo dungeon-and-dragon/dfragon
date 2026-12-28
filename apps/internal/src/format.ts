@@ -143,3 +143,9 @@ export function queueLabel(name: string): string {
 
   return label
 }
+
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000
+
+export function seoulDateTime(instant: string) {
+  return new Date(Date.parse(instant) + SEOUL_OFFSET_MS).toISOString().slice(0, -1)
+}

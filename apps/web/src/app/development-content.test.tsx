@@ -1,6 +1,10 @@
+import { http, HttpResponse } from 'msw'
+import { server } from '#testing/test-support/msw-server'
+import { forestBand, publishedForestBand } from '#testing/test-support/site-posts'
 import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
 import { afterAll, expect, it, vi } from 'vitest'
 import { getRouter } from './router'
+import { indexResponse } from './site-index'
 
 const SAMPLE_POSTS = [
   { path: '/blog/example-multisearch-ocr', tool: '/lab/multisearch', section: 'name-area' },
@@ -34,6 +38,8 @@ it('개발 공지사항에 세 분류의 예시 소식과 도구, 예시 글의 
   const main = html.match(MAIN)?.[0]
 
   expect(response.status).toBe(200)
+  expect(html).toContain('name="robots" content="noindex"')
+  expect(html).not.toContain('rel="canonical"')
   expect(main?.match(EXAMPLE_LABEL)).toHaveLength(5)
   expect(main).not.toContain('아직 등록된 소식이 없습니다.')
   for (const category of ['tool', 'update', 'blog']) {
@@ -41,7 +47,6 @@ it('개발 공지사항에 세 분류의 예시 소식과 도구, 예시 글의 
   }
 
   for (const path of [
-    '/blog/forest-band',
     '/soul-prices',
     '/simulator',
     '/',
@@ -70,8 +75,8 @@ it('개발 블로그 목록과 글을 열면 예시 글, 제목 앵커와 관련
   expect(index.status).toBe(200)
   expect(indexHtml).toContain('name="robots" content="noindex"')
   expect(indexHtml).not.toContain('rel="canonical"')
-  expect(indexMain).toContain('href="/blog/forest-band"')
-  expect(indexHtml.match(SITE_NAVIGATION)?.[0]).toContain('href="/blog/forest-band"')
+  expect(indexMain).not.toContain('href="/blog/forest-band"')
+  expect(indexHtml.match(SITE_NAVIGATION)?.[0]).not.toContain('href="/blog/forest-band"')
   expect(indexMain).not.toContain('href="/blog/professions-leveling"')
   for (const { path, tool, section } of SAMPLE_POSTS) {
     expect(indexMain).toContain(`href="${path}"`)
@@ -102,6 +107,7 @@ it('개발 사이트의 숲속의 유랑악단 글은 판매 종료 전후 모�
   onTestFinished(() => {
     vi.useRealTimers()
   })
+  server.use(...publishedForestBand)
   vi.useFakeTimers({ toFake: ['Date'] })
   for (const [time, ended] of [
     ['2026-12-31T05:59:59+09:00', false],
@@ -124,5 +130,36 @@ it('개발 사이트의 숲속의 유랑악단 글은 판매 종료 전후 모�
     expect(html.includes('과거 분석')).toBe(ended)
     expect(html.includes('판매 종료')).toBe(ended)
     expect(html.includes('조회 중')).toBe(!ended)
+  }
+})
+
+it('개발 예시와 주소가 같은 공개 글은 목록과 상세에서 운영자가 쓴 내용을 우선한다', async () => {
+  const article = {
+    ...forestBand,
+    slug: 'example-multisearch-ocr',
+    title: '공개한 글',
+    analysisKey: null
+  }
+  server.use(
+    http.get('*/site-posts', () => HttpResponse.json({ posts: [{ ...article, hasBody: true }] })),
+    http.get('*/site-posts/blog/example-multisearch-ocr', () =>
+      HttpResponse.json({ ...article, bodyMarkdown: '새 본문' })
+    )
+  )
+  const index = await (await renderPath('/blog')).text()
+  const main = index.match(MAIN)?.[0]
+  expect(main).toContain('공개한 글')
+  expect(main).not.toContain('멀티서치가 파티원 이름을 읽는 과정')
+  const page = await (await renderPath('/blog/example-multisearch-ocr')).text()
+  expect(page.match(MAIN)?.[0]).toContain('새 본문')
+})
+
+it('개발 사이트는 공개 글이 있어도 검색용 주소 목록을 제공하지 않는다', async () => {
+  server.use(...publishedForestBand)
+  for (const format of ['xml', 'txt'] as const) {
+    const response = await indexResponse(format)
+    expect(response.status).toBe(404)
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(await response.text()).toBe('')
   }
 })

@@ -58,6 +58,7 @@ import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
+import { forestBand, publishedForestBand } from '#testing/test-support/site-posts'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 
 const NO_FAME = { baseline: null, simulated: null }
@@ -352,6 +353,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
 it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다', async () => {
   window.history.replaceState(null, '', '/notices')
   await act(async () => root.render(<WebApp host={host} />))
+  await vi.waitFor(() => expect(container.querySelector('main [role="tabpanel"]')).not.toBeNull())
 
   const main = container.querySelector('main')!
   const tabs = [...main.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
@@ -374,11 +376,128 @@ it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다',
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
 })
 
+it.each([
+  ['/blog', '.blog-index'],
+  ['/blog/reading', '.blog-rail'],
+  ['/notices', '[role="tabpanel"]']
+])(
+  '탭으로 돌아오면 %s의 목록과 메뉴에 글 숨김, 제목 수정과 재공개를 함께 반영한다',
+  async (path, selector) => {
+    const reading = { ...forestBand, slug: 'reading', title: '읽는 글', analysisKey: null }
+    const article = { ...reading, hasBody: true }
+    const other = { ...article, slug: 'another', title: '숨길 글' }
+    let posts = [article, other]
+
+    server.use(
+      http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts })),
+      http.get(`${SITE_API_URL}/site-posts/blog/reading`, () =>
+        HttpResponse.json({ ...reading, bodyMarkdown: '본문' })
+      )
+    )
+
+    function links(scope: Element) {
+      return [...scope.querySelectorAll('a[href^="/blog/"]')].map((link) => [
+        link.getAttribute('href'),
+        (link.querySelector('strong') ?? link).textContent
+      ])
+    }
+
+    async function checkLists(expected: string[][]) {
+      await vi.waitFor(() => {
+        const menu = siteMenu()
+        expect(links(menu)).toEqual(expected)
+
+        const list = container.querySelector('main ' + selector)!
+        expect(links(list)).toEqual(expected)
+
+        if (path === '/notices') {
+          const tabs = [...container.querySelectorAll('main [role="tab"]')]
+          const count = expected.length || ''
+          expect(tabs.map((tab) => tab.textContent)).toEqual([
+            '전체' + count,
+            '도구',
+            '블로그' + count,
+            '통계',
+            '업데이트'
+          ])
+        }
+      })
+    }
+
+    async function returnToTab() {
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      })
+    }
+
+    window.history.replaceState(null, '', path)
+    await act(async () => root.render(<WebApp host={host} />))
+    await checkLists([
+      ['/blog/reading', '읽는 글'],
+      ['/blog/another', '숨길 글']
+    ])
+
+    posts = [{ ...article, title: '고친 글' }]
+    await returnToTab()
+    await checkLists([['/blog/reading', '고친 글']])
+
+    posts = []
+    await returnToTab()
+    await checkLists([])
+
+    posts = [other]
+    await returnToTab()
+    await checkLists([['/blog/another', '숨길 글']])
+  }
+)
+
+it('공지사항에서 블로그 탭으로 이동하면 숨긴 글을 메뉴, 목록, 탭 개수에서 뺀다', async () => {
+  const article = { ...forestBand, hasBody: true }
+  const other = { ...article, slug: 'another', title: '다른 글', analysisKey: null }
+  let posts = [article, other]
+
+  function feedState() {
+    const tabs = [...container.querySelectorAll('main [role="tab"]')]
+    const menu = [...siteMenu().querySelectorAll('a[href^="/blog/"]')]
+    const listed = [...container.querySelectorAll('main [role="tabpanel"] h2 a')]
+    const labels = tabs.map((tab) => tab.textContent)
+    const menuTitles = menu.map((link) => link.textContent)
+    const titles = listed.map((link) => link.textContent)
+
+    return { menuTitles, titles, labels }
+  }
+
+  server.use(http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts })))
+  window.history.replaceState(null, '', '/notices')
+  await act(async () => root.render(<WebApp host={host} />))
+  await vi.waitFor(() =>
+    expect(feedState()).toEqual({
+      menuTitles: [article.title, other.title],
+      titles: [article.title, other.title],
+      labels: ['전체2', '도구', '블로그2', '통계', '업데이트']
+    })
+  )
+
+  posts = [other]
+  await clickText('main [role="tab"]', '블로그2')
+
+  expect(window.location.pathname).toBe('/notices')
+  expect(new URLSearchParams(window.location.search).get('category')).toBe('blog')
+  await vi.waitFor(() =>
+    expect(feedState()).toEqual({
+      menuTitles: [other.title],
+      titles: [other.title],
+      labels: ['전체1', '도구', '블로그1', '통계', '업데이트']
+    })
+  )
+})
+
 it.each(['/notices?category=unknown', '/notices?category=blog&category=tool'])(
   '지원하지 않는 소식 분류가 있는 주소 %s는 전체 탭으로 연다',
   async (path) => {
     window.history.replaceState(null, '', path)
     await act(async () => root.render(<WebApp host={host} />))
+    await vi.waitFor(() => expect(container.querySelector('main [role="tabpanel"]')).not.toBeNull())
 
     const main = container.querySelector('main')!
     expect(main.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('전체')
@@ -3155,6 +3274,29 @@ it('검색 대상에는 전체 서버, 각 서버와 모험단이 있고 서버�
   const input = mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')!
   expect(input.getAttribute('aria-label')).toBe('캐릭터 이름')
   expect(input.getAttribute('placeholder')).toBe('캐릭터 이름')
+})
+
+it.each([
+  ['캐릭터', 'characterName'],
+  ['모험단', 'adventureName']
+])('첫 화면에서 %s 검색으로 쿼리만 바뀌어도 숨긴 글을 메뉴에서 뺀다', async (scope, key) => {
+  const link = 'a[href="/blog/forest-band"]'
+  server.use(...publishedForestBand, ...publicAdventureHandlers)
+  serveCharacterSearch([])
+  window.history.replaceState(null, '', '/')
+  await act(async () => root.render(<WebApp host={host} />))
+  await vi.waitFor(() => expect(siteMenu().querySelector(link)).not.toBeNull())
+
+  if (scope === '모험단') {
+    await chooseScope(scope)
+  }
+
+  server.use(http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts: [] })))
+  await searchName('없는이름')
+
+  expect(window.location.pathname).toBe('/')
+  expect(new URLSearchParams(window.location.search).get(key)).toBe('없는이름')
+  await vi.waitFor(() => expect(siteMenu().querySelector(link)).toBeNull())
 })
 
 it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 목록을 연다', async () => {

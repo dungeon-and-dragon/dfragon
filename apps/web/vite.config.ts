@@ -115,6 +115,12 @@ const RESPONSE_HEADER_RULES = {
       'Cache-Control': 'no-cache'
     }
   },
+  '/blog': { headers: { 'Cache-Control': 'no-store' } },
+  '/blog/**': { headers: { 'Cache-Control': 'no-store' } },
+  '/notices': { headers: { 'Cache-Control': 'no-store' } },
+  '/notices/**': { headers: { 'Cache-Control': 'no-store' } },
+  '/sitemap.xml': { headers: { 'Cache-Control': 'no-store' } },
+  '/llms.txt': { headers: { 'Cache-Control': 'no-store' } },
   '/account': { headers: { 'Cache-Control': 'no-store' } },
   '/account/**': { headers: { 'Cache-Control': 'no-store' } },
   '/assets/**': { headers: { 'Cache-Control': HASHED_ASSET_CACHE } },
@@ -133,7 +139,6 @@ const CHARACTER_LIST_PAGE_CACHE = pageCache(30)
 const AGGREGATE_PAGE_CACHE = pageCache(300)
 
 const PAGE_CACHE_RULES = {
-  '/notices': AGGREGATE_PAGE_CACHE,
   '/find': CHARACTER_LIST_PAGE_CACHE,
   '/stats/**': AGGREGATE_PAGE_CACHE,
   '/clears': AGGREGATE_PAGE_CACHE,

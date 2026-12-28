@@ -1,3 +1,4 @@
+import { publicPostRoutes } from '#presentation/http/site-posts/index.js'
 import type { AccessLogEnv } from '@dfragon/http-server'
 import { Hono } from 'hono'
 import { AccountController } from '#presentation/http/account/index.js'
@@ -59,6 +60,7 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
     )
   }
 
+  routes.route('/site-posts', publicPostRoutes(services.sitePosts))
   routes.route('/version', new VersionController(services.buildInfo).routes())
   routes.route('/characters', new CharacterSearchController(services.search).routes())
   routes.route('/characters', new CharacterDetailController(services.details).routes())

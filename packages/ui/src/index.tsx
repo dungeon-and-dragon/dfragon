@@ -121,3 +121,4 @@ export {
   WarningIcon
 } from './icons'
 export type { FillableIconProps, IconProps } from './icons'
+export { PostMarkdown, postSections } from './post-markdown'
