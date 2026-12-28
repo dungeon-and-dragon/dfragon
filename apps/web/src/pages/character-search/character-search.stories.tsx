@@ -13,6 +13,7 @@ import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.f
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { storySearchedCharacters } from './api/character-search.fixture'
 import { characterSearchHandlers } from './api/character-search.handlers'
+import { worldBossRankingsHandler } from './api/world-boss-rankings.handlers'
 import { CharacterSearchScreen } from './CharacterSearchScreen'
 
 // 메인 story와 같은 title을 써서 story id(screens-메인--캐릭터검색결과)를 그대로 둔다.
@@ -25,11 +26,24 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
+const rankingPortrait = http.get(
+  'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
+  ({ params }) => {
+    const number = Number(params.characterId)
+
+    if (Number.isInteger(number) && number >= 1 && number <= 12) {
+      return fetch(`./boards/adventure2978/${String(number).padStart(2, '0')}.png`)
+    }
+
+    return new HttpResponse(null, { status: 404 })
+  }
+)
+
 const frameHandlers = [todayGradeHandlers.grade(85), adventureHandlers.guest]
 
 export const 캐릭터검색: Story = {
   parameters: {
-    msw: frameHandlers,
+    msw: [...frameHandlers, worldBossRankingsHandler, rankingPortrait],
     publicWebTheme: true
   },
   render: () => (
