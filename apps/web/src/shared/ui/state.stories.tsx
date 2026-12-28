@@ -1,8 +1,9 @@
 import { StateMessage } from './StateMessage'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ClipboardCopyButton } from './ClipboardCopyButton'
-import { LoadingLine } from './LoadingLine'
 import { ListBox } from './ListBox'
+import { TopLoadingProvider } from './TopLoadingBar'
+import { useTopLoading } from './use-top-loading'
 
 const meta = {
   title: 'Patterns/상태',
@@ -46,11 +47,12 @@ export const 받는중: Story = {
   )
 }
 
-export const 목록끝: Story = {
-  render: () => (
+function ListEnd(): React.JSX.Element {
+  useTopLoading(true)
+
+  return (
     <ListBox name="강화, 증폭, 재련">
       <div className="state state-pending min-h-12 flex-row border-t border-line py-0">
-        <LoadingLine short />
         <span role="status">기록을 더 받는 중입니다.</span>
       </div>
       <div className="state state-error min-h-12 flex-row border-t border-line py-0">
@@ -62,6 +64,14 @@ export const 목록끝: Story = {
         </button>
       </div>
     </ListBox>
+  )
+}
+
+export const 목록끝: Story = {
+  render: () => (
+    <TopLoadingProvider>
+      <ListEnd />
+    </TopLoadingProvider>
   )
 }
 

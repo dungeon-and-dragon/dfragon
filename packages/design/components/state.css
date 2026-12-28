@@ -59,6 +59,19 @@
   width: 16px;
 }
 
+.loading-line-viewport {
+  position: fixed;
+  z-index: var(--z-index-tooltip);
+  inset: 0 0 auto;
+  width: auto;
+  pointer-events: none;
+}
+
+.loading-line-viewport > span {
+  left: 37.5%;
+  width: 25%;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .loading-line-animated > span {
     transform-origin: left center;

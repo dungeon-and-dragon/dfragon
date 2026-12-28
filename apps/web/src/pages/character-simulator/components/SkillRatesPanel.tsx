@@ -129,10 +129,7 @@ export function SkillRatesPanel({
         ) : (
           <h2 id={headingId}>스킬 퍼쿨</h2>
         )}
-        <div className="flex min-w-0 items-center gap-2">
-          {calculating && <LoadingLine short />}
-          {weapon !== null && <span className="truncate text-sm text-fg-muted">{weapon}</span>}
-        </div>
+        {weapon !== null && <span className="truncate text-sm text-fg-muted">{weapon}</span>}
       </div>
       <PanelBody
         metric={available ? metric : 'rate'}
