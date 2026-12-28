@@ -34,6 +34,7 @@ import { detailTabClasses as layout } from './detail-tab-classes'
 import { SkillTreeDownloadButton } from './skill/SkillTreeDownloadButton'
 import { SkillTreeCode } from './skill/SkillTreeCode'
 
+const SIDE_GRID = 'grid min-w-0 grid-cols-1 gap-x-4 @min-[1380px]:grid-cols-2'
 const LIST = 'm-0 flex list-none flex-col gap-1 p-0'
 const LIST_ROW = 'flex items-baseline justify-between gap-2'
 const SUBTLE = 'whitespace-nowrap text-fg-subtle'
@@ -125,16 +126,24 @@ function SkillSideColumn({
   const hash = detail.skillStyle?.hash ?? null
   const board = catalog !== null ? skillUpgradeBoardOf(catalog, detail.character, style) : null
 
+  const showChain = showsSkillChain(detail.character.jobName)
+
   return (
     <>
-      {hash !== null && <SkillTreeCode hash={hash} />}
-      {showsSkillChain(detail.character.jobName) && (
-        <SkillChainSection chain={skillChainOf(catalog, detail.character, style)} />
+      {(hash !== null || showChain) && (
+        <div className={hash !== null && showChain ? SIDE_GRID : 'min-w-0'}>
+          {hash !== null && <SkillTreeCode hash={hash} />}
+          {showChain && (
+            <SkillChainSection chain={skillChainOf(catalog, detail.character, style)} />
+          )}
+        </div>
       )}
       {board !== null && source !== null ? (
-        <SkillUpgradeSections board={board} source={source} />
+        <div className={SIDE_GRID}>
+          <SkillUpgradeSections board={board} source={source} />
+        </div>
       ) : (
-        <div className="flex flex-col gap-6 p-4">
+        <div className={`${SIDE_GRID} gap-y-6 p-4`}>
           <SkillUpgrades label="스킬 개화" upgrades={skillUpgradesOf(style, 'evolution')} />
           <SkillUpgrades label="스킬 강화" upgrades={skillUpgradesOf(style, 'enhancement')} />
         </div>
@@ -169,8 +178,8 @@ function SkillColumns({
       main={
         skillWindow !== null && source !== null ? (
           <>
-            <SkillWindowGrid skillWindow={skillWindow} source={source} />
-            <div className="mx-auto mt-2 max-w-[576px]">
+            <SkillWindowGrid skillWindow={skillWindow} source={source} framed={false} />
+            <div className="mt-2">
               <SkillTreeDownloadButton skillWindow={skillWindow} />
             </div>
           </>
@@ -179,7 +188,7 @@ function SkillColumns({
         )
       }
       side={<SkillSideColumn detail={detail} style={style} catalog={catalog} source={source} />}
-      sideWidth="wide"
+      sideWidth="character"
     />
   )
 }

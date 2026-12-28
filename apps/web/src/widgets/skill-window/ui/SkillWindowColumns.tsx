@@ -3,6 +3,8 @@ const ROOT = 'grid gap-4 text-sm'
 const SIDE_COLUMNS = {
   default:
     'grid-cols-[minmax(max-content,1fr)_340px] @max-[57rem]:grid-cols-1 @max-[57rem]:overflow-x-auto',
+  character:
+    'grid-cols-[minmax(0,608px)_minmax(420px,1fr)] @max-[62rem]:grid-cols-1 @max-[62rem]:overflow-x-auto',
   wide: 'grid-cols-[minmax(max-content,1fr)_420px] @max-[62rem]:grid-cols-1 @max-[62rem]:overflow-x-auto'
 } as const
 
