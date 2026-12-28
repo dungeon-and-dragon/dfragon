@@ -44,7 +44,8 @@ import {
   DatabaseCharacterSearchRepository,
   DatabaseLabItemRepository,
   DatabaseRankingStatsRepository,
-  DatabaseTimelineSyncRequestRepository
+  DatabaseTimelineSyncRequestRepository,
+  DatabaseWorldBossRankingsRepository
 } from '#infrastructure/database/index.js'
 import {
   createNeopleEpicSoulEquipment,
@@ -121,6 +122,7 @@ function createDatabaseSubscribers(
   | 'adventureSettings'
   | 'sitePosts'
   | 'rankingStats'
+  | 'worldBossRankings'
   | 'readRecipeVisibility'
   | 'labItems'
   | 'createLabPrices'
@@ -216,6 +218,7 @@ function createDatabaseSubscribers(
     adventureSettings: createAdventureSettingsRepository(client, development),
     sitePosts: createPublicSitePostReader(client),
     rankingStats: new DatabaseRankingStatsRepository(client),
+    worldBossRankings: new DatabaseWorldBossRankingsRepository(client),
     readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
     createLabPrices: (reportSaveFailure) =>

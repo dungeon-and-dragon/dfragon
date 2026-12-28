@@ -15,6 +15,20 @@ model Season {
   @@map("seasons")
 }
 
+model WorldBossRanking {
+  weekStart     DateTime @map("week_start") @db.Date
+  jobName       String   @map("job_name")
+  jobGrowName   String   @map("job_grow_name")
+  rank          Int
+  score         BigInt
+  serverId      String   @map("server_id")
+  characterName String   @map("character_name")
+
+  @@id([weekStart, jobName, jobGrowName, rank])
+  @@index([weekStart, score(sort: Desc), rank, jobName, jobGrowName, serverId, characterName], map: "world_boss_rankings_week_score_idx")
+  @@map("world_boss_rankings")
+}
+
 model Adventure {
   id         BigInt      @id @default(autoincrement())
   name       String
