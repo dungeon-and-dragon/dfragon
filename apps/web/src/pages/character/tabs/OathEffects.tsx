@@ -79,16 +79,7 @@ function OathEffectTotals({ status }: { status: OathUpgrade['status'] }): React.
 export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.Element {
   const { title, steps, status } = upgrade
   const [open, setOpen] = useState(false)
-  const counts = new Map<OathUpgradeChoice, number>()
-  let selectedSteps = 0
-
-  for (const { choice } of steps) {
-    if (choice !== null) {
-      counts.set(choice, (counts.get(choice) ?? 0) + 1)
-      selectedSteps += 1
-    }
-  }
-
+  const selectedSteps = steps.filter(({ choice }) => choice !== null).length
   const label = title ?? '묵언의 진의'
   const progress = `${selectedSteps} / ${steps.length}단계`
   const stepDescription = steps
@@ -133,7 +124,7 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
           </span>
           <span
             aria-hidden="true"
-            className="grid grid-cols-[repeat(4,minmax(0,1fr))_6px_repeat(5,minmax(0,1fr))] gap-1 px-4 pt-4 pb-3"
+            className="grid grid-cols-[repeat(4,minmax(0,1fr))_6px_repeat(5,minmax(0,1fr))] gap-1 p-4"
           >
             {steps.map(({ name, choice }, index) => (
               <span
@@ -143,24 +134,6 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
                 className={`h-[7px] rounded-[2px] ${index === 4 ? 'col-start-6' : ''} ${choice !== null ? `bg-current ${CHOICE_COLORS[choice]}` : 'bg-control'}`}
               />
             ))}
-          </span>
-          <span className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-4 text-xs text-fg-muted max-sm:gap-x-3">
-            {counts.size > 0
-              ? [...counts].map(([choice, count]) => (
-                  <span key={choice} className="flex items-center gap-1">
-                    <span
-                      aria-hidden="true"
-                      className={`size-[7px] rounded-[2px] bg-current ${CHOICE_COLORS[choice]}`}
-                    />
-                    {OATH_UPGRADE_CHOICE_LABELS[choice]}{' '}
-                    <strong
-                      className={`text-[13px] font-semibold tabular-nums ${CHOICE_COLORS[choice]}`}
-                    >
-                      {count}
-                    </strong>
-                  </span>
-                ))
-              : '선택한 진의가 없습니다.'}
           </span>
         </Popover.Trigger>
         <Popover.Popup
