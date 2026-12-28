@@ -153,7 +153,7 @@ it('딜러의 서약, 세트, 결정을 그린다', async () => {
   expect(container.querySelector('section[aria-label="서약의 가호"]')).toBeNull()
 })
 
-it('진의 9단계를 강화하면 단계 순으로 막대를 채우고 고른 효과의 횟수를 표시한다', async () => {
+it('진의 9단계를 강화하면 단계 순으로 막대를 채우고 아래에 효과 이름을 표시하지 않는다', async () => {
   await render(characterDetailFixture('dealer'))
 
   const trigger = upgradeTrigger()
@@ -169,10 +169,7 @@ it('진의 9단계를 강화하면 단계 순으로 막대를 채우고 고른 �
     'speed',
     'speed'
   ])
-  expect(trigger.textContent).toContain('쿨타임 감소 3')
-  expect(trigger.textContent).toContain('최종 데미지 1')
-  expect(trigger.textContent).toContain('이동속도 5')
-  expect(trigger.textContent).not.toMatch(/범위|방어력|서약 포인트/)
+  expect(trigger.textContent).toBe('묵언의 진의9 / 9단계')
 })
 
 it('진의를 배우지 않았으면 아홉 칸을 비우고 팝업에 적용 효과가 없다고 표시한다', async () => {
@@ -182,7 +179,7 @@ it('진의를 배우지 않았으면 아홉 칸을 비우고 팝업에 적용 �
   expect(container.textContent).toContain('레어 Ⅱ')
   expect(trigger.getAttribute('aria-label')).toBe('묵언의 진의 0 / 9단계')
   expect(upgradeSteps()).toEqual(Array(9).fill(null))
-  expect(trigger.textContent).toContain('선택한 진의가 없습니다.')
+  expect(trigger.textContent).toBe('묵언의 진의0 / 9단계')
 
   await act(async () => trigger.click())
 
@@ -219,10 +216,7 @@ it('진의 일부를 강화하면 배운 단계만 채우고 응답의 적용 �
     null,
     null
   ])
-  expect(trigger.textContent).toContain('서약 포인트 1')
-  expect(trigger.textContent).toContain('쿨타임 감소 2')
-  expect(trigger.textContent).toContain('최종 데미지 1')
-  expect(trigger.textContent).toContain('이동속도 3')
+  expect(trigger.textContent).toBe('묵언의 진의7 / 9단계')
 
   await act(async () => trigger.click())
 
