@@ -3,9 +3,9 @@ import type { StoredCharacterSearchRow } from '@dfragon/database'
 import { NEOPLE_SERVER_NAMES } from '@dfragon/server-core/domain/neople-servers.js'
 import { NeopleSearchFailure } from '@dfragon/server-core/domain/character-search/index.js'
 import type {
-  CharacterCandidatesResult,
   CharacterCandidatesWithAdventureResult,
   CharacterImageCandidate,
+  CharacterSearchRow,
   CharacterSearchResult,
   NeopleCharacterSearchInput,
   NeopleCharacterSearchResult
@@ -13,7 +13,7 @@ import type {
 import { toCharacterRowScore } from '#domain/character-row.js'
 import { type CandidateSource, createCandidateCache } from './candidate-cache.js'
 import type { CharacterImageUrl, SearchCharacters } from './ports.js'
-import type { CharacterSearchRepository } from './repository.js'
+import type { CharacterCandidateCacheStore, CharacterSearchRepository } from './repository.js'
 
 export interface CharacterCandidatesResponse {
   result: CharacterCandidatesWithAdventureResult
@@ -23,14 +23,17 @@ export interface CharacterCandidatesResponse {
 const nameCollator = new Intl.Collator('ko')
 
 export class CharacterSearchService {
-  private readonly candidateCache = createCandidateCache()
+  private readonly candidateCache: ReturnType<typeof createCandidateCache>
   private closed = false
 
   constructor(
     private readonly repository: CharacterSearchRepository,
     private readonly searchCharacters: SearchCharacters,
-    private readonly characterImageUrl: CharacterImageUrl
-  ) {}
+    private readonly characterImageUrl: CharacterImageUrl,
+    candidateStore?: CharacterCandidateCacheStore
+  ) {
+    this.candidateCache = createCandidateCache(candidateStore)
+  }
 
   async search(
     input: NeopleCharacterSearchInput,
@@ -64,13 +67,13 @@ export class CharacterSearchService {
 
     // 키는 요청 이름 그대로다. Neople match는 대소문자를 무시하지만 후보에는 요청 이름과 정확히 같은 이름만 남는다.
 
-    const { result, source } = await this.candidateCache.get(
+    const { rows: candidates, source } = await this.candidateCache.get(
       input.characterName,
       (sharedSignal) => this.loadCandidates(input, sharedSignal),
       signal
     )
 
-    const { active, names } = await this.activeCandidates(result.rows)
+    const { active, names } = await this.activeCandidates(this.withImageUrls(candidates))
     const rows = active.map((row) => {
       const adventureName = names.get(`${row.serverId}/${row.characterId}`)?.adventureName ?? null
 
@@ -111,7 +114,11 @@ export class CharacterSearchService {
   ): Promise<CharacterImageCandidate[]> {
     const result = await this.searchNeople(input, signal)
 
-    return result.rows.map((candidate): CharacterImageCandidate => {
+    return this.withImageUrls(result.rows)
+  }
+
+  private withImageUrls(rows: CharacterSearchRow[]): CharacterImageCandidate[] {
+    return rows.map((candidate) => {
       const imageUrl = this.characterImageUrl(candidate)
 
       return { ...candidate, imageUrl }
@@ -121,14 +128,10 @@ export class CharacterSearchService {
   private async loadCandidates(
     input: NeopleCharacterSearchInput,
     signal: AbortSignal
-  ): Promise<CharacterCandidatesResult> {
-    const rows = sortBy(
-      await this.loadRows(input, signal),
-      [(row) => row.fame === null, 'asc'],
-      [(row) => row.fame ?? 0, 'desc']
-    )
+  ): Promise<CharacterSearchRow[]> {
+    const { rows } = await this.searchNeople(input, signal)
 
-    return { rows }
+    return sortBy(rows, [(row) => row.fame === null, 'asc'], [(row) => row.fame ?? 0, 'desc'])
   }
 
   private async loadStoredRows(

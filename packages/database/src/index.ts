@@ -130,6 +130,14 @@ export type {
   StoredCharacterSectionChange
 } from './character-history.js'
 export { readCharacterScores, recordCharacterScore } from './character-score.js'
+export {
+  readCharacterCandidateCache,
+  writeCharacterCandidateCache
+} from './character-candidate-cache.js'
+export type {
+  CharacterCandidateCacheEntry,
+  StoredCharacterCandidateCache
+} from './character-candidate-cache.js'
 export { searchStoredCharacters } from './character-search.js'
 export type {
   StoredCharacterSearchInput,

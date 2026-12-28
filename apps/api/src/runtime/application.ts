@@ -4,12 +4,14 @@ import {
   createDatabaseClient,
   createDatabaseAccountStore,
   createDatabaseAdventureVerificationStore,
+  readCharacterCandidateCache,
   readEpicSoulEquipment,
   readItemCatalogDetails,
   readProfessionRecipeVisibility,
   recordItemCatalogDetails,
   saveEpicSoulEquipment,
-  verifyDevelopmentConnection
+  verifyDevelopmentConnection,
+  writeCharacterCandidateCache
 } from '@dfragon/database'
 import {
   type NeopleFeature,
@@ -86,6 +88,14 @@ const MAINTENANCE_POOL = {
   statementTimeoutMs: 2000
 }
 
+// 후보 캐시 장애가 다른 DB 조회를 막거나 Neople 대체를 오래 늦추지 않게 한다.
+const CANDIDATE_CACHE_POOL = {
+  maxConnections: 2,
+  connectionTimeoutMs: 2000,
+  statementTimeoutMs: 2000,
+  queryTimeoutMs: 2500
+}
+
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
   clientFor: (feature: NeopleFeature) => ReturnType<typeof createNeopleClient>,
@@ -117,7 +127,7 @@ function createDatabaseSubscribers(
 > &
   Pick<
     ApiHttpAppOptions['search'],
-    'readAdventureNames' | 'readCharacterScores' | 'searchStoredCharacters'
+    'candidateStore' | 'readAdventureNames' | 'readCharacterScores' | 'searchStoredCharacters'
   > & {
     catalogStore?: CatalogDetailCache
   } {
@@ -125,6 +135,7 @@ function createDatabaseSubscribers(
     return {}
   }
   const client = createDatabaseClient(database)
+  const candidateCacheClient = createDatabaseClient(database, CANDIDATE_CACHE_POOL)
   const statementTimeoutMs = development ? undefined : CLEAR_STATS_STATEMENT_TIMEOUT_MS
   const clearStatsClient = createDatabaseClient(database, {
     ...CLEAR_STATS_POOL,
@@ -168,7 +179,11 @@ function createDatabaseSubscribers(
     timelineRequests,
     checkReady,
     closeDatabase: async () => {
-      await Promise.all([client.$disconnect(), clearStatsClient.$disconnect()])
+      await Promise.all([
+        client.$disconnect(),
+        candidateCacheClient.$disconnect(),
+        clearStatsClient.$disconnect()
+      ])
     },
     recordCharacterBasic: (basic) => characterBasic.recordBasic(basic),
     recordCharacterSkillStyle: (style) => characterBasic.recordSkillStyle(style),
@@ -187,6 +202,12 @@ function createDatabaseSubscribers(
       fetch: fetchEpicSoulEquipment
     },
     characterHistory: new DatabaseCharacterHistoryRepository(client),
+    candidateStore: {
+      read: (characterName, now) =>
+        readCharacterCandidateCache(candidateCacheClient, characterName, now),
+      write: (characterName, entry, signal) =>
+        writeCharacterCandidateCache(candidateCacheClient, characterName, entry, signal)
+    },
     readAdventureNames: (characters) => characterSearch.readAdventureNames(characters),
     readCharacterScores: (characters) => characterSearch.readCharacterScores(characters),
     searchStoredCharacters: (input) => characterSearch.searchCharacters(input),
@@ -295,6 +316,7 @@ export function createApiRuntimeOptions(
   }
 
   const {
+    candidateStore,
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
     searchStoredCharacters,
@@ -326,6 +348,7 @@ export function createApiRuntimeOptions(
   return {
     search: {
       searchCharacters,
+      candidateStore,
       readAdventureNames: readCandidateAdventureNames,
       readCharacterScores,
       searchStoredCharacters
