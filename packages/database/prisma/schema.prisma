@@ -638,6 +638,14 @@ model Item {
   @@map("items")
 }
 
+model ItemCatalogDetail {
+  itemId    String   @id @map("item_id")
+  data      Json
+  fetchedAt DateTime @map("fetched_at") @db.Timestamptz(3)
+
+  @@map("item_catalog_details")
+}
+
 model LabItem {
   id            BigInt       @id @default(autoincrement())
   category      String
