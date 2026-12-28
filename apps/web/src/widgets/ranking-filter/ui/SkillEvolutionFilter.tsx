@@ -214,7 +214,7 @@ function EvolutionCell({
         ) : (
           <span
             aria-hidden="true"
-            className="box-border block size-game-icon rounded-icon border border-line-strong bg-inset"
+            className="box-border block size-game-icon border border-line-strong bg-inset"
           />
         )}
       </span>
@@ -294,7 +294,7 @@ export function SkillEvolutionSkeleton(): React.JSX.Element {
     <div aria-busy="true" className={GRID}>
       {Array.from({ length: LOADING_CELLS }, (_, index) => (
         <div key={index} aria-hidden="true" className="flex h-8 items-center gap-3">
-          <span className="skeleton block size-game-icon shrink-0 rounded-icon" />
+          <span className="skeleton block size-game-icon shrink-0 rounded-none" />
           <span className="skeleton-text w-[96px]" />
           <span className="skeleton-text w-[120px] max-sm:w-[88px]" />
         </div>

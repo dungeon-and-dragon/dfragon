@@ -1,6 +1,6 @@
 export const SKILL_TOOLTIP = 'text-xs whitespace-nowrap'
 
-export const SKILL_ICON = 'relative size-game-icon shrink-0 rounded-icon select-none'
+export const SKILL_ICON = 'relative size-game-icon shrink-0 select-none'
 export const EMPTY_SKILL_ICON = `${SKILL_ICON} box-border border border-line-strong bg-inset`
 
 export const PIXELATED = '[image-rendering:pixelated]'

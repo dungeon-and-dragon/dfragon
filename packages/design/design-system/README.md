@@ -20,7 +20,7 @@ DFragon 웹과 운영 화면이 쓰는 토큰, 글꼴, 컴포넌트 CSS입니다
 - 상태 칩의 면은 `color-*-weak`, 글자는 `color-fg-success`, `color-fg-warning`, `color-fg-danger`입니다.
 - 차트는 `color-chart-1`부터 순서대로 쓰고, 기준 항목은 `color-chart-base`입니다. 차트에 게임 색이나 그라데이션을 쓰지 않습니다.
 - 간격은 `spacing-0`부터 `spacing-16`까지 아홉 단계(0, 4, 8, 12, 16, 24, 32, 48, 64px)만 씁니다. 버튼과 입력 칸 높이는 `height-control-*`, 상단 바 높이는 `height-topbar`, 표 행 높이는 `height-row`, 표 헤더 높이는 `height-table-head`, 화면 상자 폭은 `container-page`입니다.
-- 모서리는 배지, 상태 칩, 체크박스에 `rounded-badge`를, 아이템과 스킬 아이콘에 `rounded-icon`을 씁니다. 버튼, 입력 칸, 칩에는 `rounded-control`을, 카드, 팝오버, 리스트박스에는 `rounded-panel`을 씁니다. 캐릭터 초상화는 크기에 비례하는 `rounded-portrait`를 씁니다.
+- 모서리는 배지, 상태 칩, 체크박스에 `rounded-badge`를, 아이템 아이콘에 `rounded-icon`을 씁니다. 공개 웹의 스킬 아이콘은 원본 모서리를 유지하고, 운영 화면의 스킬 아이콘에는 `rounded-icon`을 씁니다. 버튼, 입력 칸, 칩에는 `rounded-control`을, 카드, 팝오버, 리스트박스에는 `rounded-panel`을 씁니다. 캐릭터 초상화는 크기에 비례하는 `rounded-portrait`를 씁니다.
 - 브라우저가 `corner-shape: squircle`을 지원하면 다섯 토큰 모두 스쿼클에 맞춰 반경이 커집니다. 다른 브라우저는 기본 반경으로 둥글게 그립니다. `rounded-full`, 상태 점, 스피너는 원형을 유지합니다.
 - 글자는 `text-*` 단계로 쓰고 줄 높이는 단계에 들어 있습니다. 굵기는 `font-weight-*` 넷만 씁니다.
 - 전환은 `ease-standard` 곡선에 `duration-hover`, `duration-state`를 씁니다. 움직임을 줄인 설정에서는 duration이 0이 됩니다.
