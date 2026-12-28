@@ -8,10 +8,10 @@ export function recipeComparison({ salePrice, totalOutput, craftCost }: RecipeCo
       : null
 
   if (difference === null || difference === 0) {
-    return { purchaseCost, method: null }
+    return { purchaseCost, difference, method: null }
   }
 
   const method: 'craft' | 'buy' = difference > 0 ? 'craft' : 'buy'
 
-  return { purchaseCost, method }
+  return { purchaseCost, difference, method }
 }

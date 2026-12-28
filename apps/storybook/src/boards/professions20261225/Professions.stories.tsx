@@ -42,8 +42,9 @@ const meta = {
       }
     }
   },
-  render: () => (
-    <StoryFrame path="/professions">
+  args: { path: '/professions/alchemist?recipes=all' },
+  render: ({ path }) => (
+    <StoryFrame path={path}>
       <AccountSessionProvider>
         <SiteFrame>
           <ProfessionsPage />
@@ -51,7 +52,7 @@ const meta = {
       </AccountSessionProvider>
     </StoryFrame>
   )
-} satisfies Meta
+} satisfies Meta<{ path: string }>
 export default meta
 type Story = StoryObj<typeof meta>
 
@@ -61,13 +62,14 @@ const mobile = boardViewport(390)
 export const Desktop: Story = {
   name: 'PC 확정',
   globals: desktop,
+  args: { path: '/professions/alchemist?recipe=low-hp-elixir' },
   play: async ({ canvas }) => {
     const details = await canvas.findByRole('region', { name: '하급 생명력의 비약 상세' })
     const selector = 'dl[aria-live="polite"] dd'
     const summary = within(details)
 
-    await summary.findByText('2,921골드', { selector })
-    await summary.findByText('401골드', { selector })
+    await summary.findByText((_, amount) => amount?.textContent === '2,921골드', { selector })
+    await summary.findByText((_, amount) => amount?.textContent === '401골드', { selector })
   }
 }
 export const Mobile: Story = {
@@ -80,11 +82,11 @@ export const Mobile: Story = {
 export const MobileDetails: Story = {
   name: '모바일 상세 확정',
   globals: mobile,
-  play: async ({ canvas, canvasElement, userEvent }) => {
+  play: async ({ canvas, userEvent }) => {
     const level = await canvas.findByRole('list', { name: 'Lv. 1 제작법' })
     const recipe = within(level).getByRole('button', { name: '하급 생명력의 비약' })
     recipe.focus()
     await userEvent.keyboard('{Enter}')
-    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: '제작 비용 비교' })
+    await canvas.findByRole('region', { name: '하급 생명력의 비약 상세' })
   }
 }

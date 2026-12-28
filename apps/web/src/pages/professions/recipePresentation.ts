@@ -17,6 +17,10 @@ export function conversionSource(recipe: ProfessionCatalogRecipe, items: Catalog
 }
 
 export function recipeDisplayName(recipe: ProfessionCatalogRecipe, items: CatalogItems) {
+  if (recipe.category === 'craft' && recipe.output) {
+    return items[recipe.output.itemKey].name
+  }
+
   const source = conversionSource(recipe, items)
 
   if (source && !recipe.name.includes(source.name)) {

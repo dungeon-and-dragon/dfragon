@@ -1,78 +1,99 @@
 import { ChevronDownIcon } from '@dfragon/ui'
 import type { RecipeCost } from '#entities/profession'
+import { goldText } from '#shared/lib/gold-text'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { gold } from './gold'
 import { recipeComparison } from './recipeComparison'
 
-export function Metric({
-  label,
-  value,
-  inline = false,
-  color = 'text-fg'
-}: {
-  label: string
-  value: number | null
-  inline?: boolean
-  color?: string
-}) {
+const COST_TONES = { craft: 'text-fg-success', buy: 'text-signal', equal: 'text-fg' }
+
+export function Metric({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className={inline ? 'flex items-baseline justify-between gap-2' : 'flex flex-col gap-1'}>
+    <div className="flex items-baseline justify-between gap-2">
       <dt className="text-xs text-fg-muted">{label}</dt>
-      <dd className={`m-0 font-semibold tabular-nums wrap-anywhere ${color}`}>{gold(value)}</dd>
+      <dd className="m-0 text-right font-semibold tabular-nums wrap-anywhere">{gold(value)}</dd>
     </div>
   )
 }
 
-export function CraftComparison({ result }: { result: RecipeCost }) {
-  return (
-    <dl
-      className="m-0 grid grid-cols-2 divide-x divide-line-strong rounded-panel bg-surface p-3 text-center"
-      aria-live="polite"
-    >
-      <RecipeComparisonMetrics result={result} />
-    </dl>
-  )
+function comparisonLabel(difference: number | null) {
+  if (difference === null) {
+    return '비용 비교'
+  }
+
+  if (difference === 0) {
+    return '구매와 제작 비용 동일'
+  }
+
+  if (difference > 0) {
+    return '직접 제작 시 절약액'
+  }
+
+  return '구매 시 절약액'
 }
 
-export function RecipeComparisonMetrics({
+export function RecipeCostSummary({
   result,
-  inline = false,
-  enchantScroll = false
+  feeRate,
+  enchantScroll,
+  cardPrice
 }: {
   result: RecipeCost
-  inline?: boolean
-  enchantScroll?: boolean
+  feeRate: number
+  enchantScroll: boolean
+  cardPrice?: number
 }) {
-  const { purchaseCost, method } = recipeComparison(result)
+  const { purchaseCost, difference, method } = recipeComparison(result)
+  const missingCardPrice = enchantScroll && cardPrice === undefined
+  const directCost = missingCardPrice ? null : result.directCost
+  const craftCost = missingCardPrice ? null : result.craftCost
+  const profit = missingCardPrice ? null : result.profit
+  const label = enchantScroll ? '보주 제작 비용' : comparisonLabel(difference)
+  const primary = enchantScroll ? craftCost : difference
+  const amount = primary !== null ? Math.abs(Math.round(primary)) : null
+  const tone =
+    amount !== null ? COST_TONES[enchantScroll ? 'buy' : (method ?? 'equal')] : 'text-fg-muted'
 
   return (
-    <>
-      <Metric
-        label={enchantScroll ? '보주 제작 비용' : '제작 비용'}
-        value={result.craftCost}
-        inline={inline}
-        color={!enchantScroll && method === 'craft' ? 'text-fg-success' : 'text-fg'}
-      />
-      <Metric
-        label={enchantScroll ? '보주 판매가' : '경매장가'}
-        value={purchaseCost}
-        inline={inline}
-        color={!enchantScroll && method === 'buy' ? 'text-signal' : 'text-fg'}
-      />
-    </>
-  )
-}
-
-export function SaleProfit({ result, feeRate }: { result: RecipeCost; feeRate: number }) {
-  return (
-    <details className="group border-0 border-t border-solid border-line">
-      <summary className="focus-ring-inset flex min-h-control-sm cursor-pointer list-none items-center justify-between gap-2 font-semibold text-fg-muted [&::-webkit-details-marker]:hidden">
-        판매 수익
-        <ChevronDownIcon className="size-icon-sm group-open:rotate-180" />
-      </summary>
-      <dl className="m-0 flex flex-col gap-2 pt-2">
-        <Metric label={`수수료 ${feeRate * 100}% 차감 후`} value={result.netRevenue} inline />
-        <Metric label="순수익" value={result.profit} inline />
+    <section
+      aria-label="비용 요약"
+      className="flex min-w-0 flex-col gap-2 self-start rounded-panel bg-surface p-4 @min-[46rem]:col-start-2 @min-[46rem]:row-span-2 @min-[46rem]:row-start-1 @min-[55rem]:p-6"
+    >
+      <dl
+        className="m-0 flex flex-col gap-3 *:last:border-t *:last:border-line *:last:pt-3 [&_dt]:text-sm"
+        aria-live="polite"
+      >
+        <div>
+          <dt className="font-semibold">{label}</dt>
+          <dd className={`m-0 mt-1 font-semibold tabular-nums wrap-anywhere ${tone}`}>
+            <span className={amount === null || amount < 100_000 ? 'text-display' : 'text-xl'}>
+              {amount !== null ? goldText(amount) : MISSING_VALUE}
+            </span>
+            {amount !== null && <span className="ml-1 text-base">골드</span>}
+          </dd>
+        </div>
+        {enchantScroll ? (
+          <>
+            <Metric label="직접 부여" value={directCost} />
+            <Metric label="보주 추가 재료" value={result.beadCost} />
+          </>
+        ) : (
+          <>
+            <Metric label="경매장 구매비" value={purchaseCost} />
+            <Metric label="제작 비용" value={craftCost} />
+          </>
+        )}
+        <Metric label="판매 순수익" value={profit} />
       </dl>
-    </details>
+      <details className="group">
+        <summary className="focus-ring-inset flex cursor-pointer list-none items-center justify-between gap-2 text-xs text-fg-muted [&::-webkit-details-marker]:hidden">
+          판매 수수료 {feeRate * 100}% 차감
+          <ChevronDownIcon className="size-icon-sm group-open:rotate-180" />
+        </summary>
+        <dl className="m-0 pt-2">
+          <Metric label="순판매가" value={result.netRevenue} />
+        </dl>
+      </details>
+    </section>
   )
 }
