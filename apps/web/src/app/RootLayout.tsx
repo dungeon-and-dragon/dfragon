@@ -10,6 +10,7 @@ import {
   WEB_CAPTURE_TEXTS
 } from '#features/capture-search'
 import { PageNoteTarget } from '#shared/ui/page-note-target'
+import { TopLoadingProvider } from '#shared/ui/TopLoadingBar'
 import { SiteFrame } from './SiteFrame'
 
 // 다른 화면을 보는 동안 공유가 끝나도 연결 상태가 남지 않도록 화면 공유 칩 대신 화면들 위에서 구독한다.
@@ -53,11 +54,13 @@ export function RootLayout(): React.JSX.Element {
   return (
     <AccountSessionProvider>
       <PageNoteTarget value={noteTarget}>
-        <SiteFrame footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}>
-          <CaptureScope>
-            <Outlet />
-          </CaptureScope>
-        </SiteFrame>
+        <TopLoadingProvider>
+          <SiteFrame footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}>
+            <CaptureScope>
+              <Outlet />
+            </CaptureScope>
+          </SiteFrame>
+        </TopLoadingProvider>
       </PageNoteTarget>
     </AccountSessionProvider>
   )
