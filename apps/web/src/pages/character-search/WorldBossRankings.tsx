@@ -90,7 +90,7 @@ export function WorldBossRankings(): React.JSX.Element | null {
   return (
     <section aria-labelledby={titleId} className="pt-8">
       <h2 id={titleId} className="border-b border-line pb-2 text-base font-semibold text-fg">
-        월드보스 : 감염지 TOP 10
+        월드보스 : 감염지
       </h2>
       <ol
         role="list"
