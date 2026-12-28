@@ -189,6 +189,7 @@ export function createCharacterCache(
 
   return {
     get,
+    getCached: (identity: CharacterIdentity) => fetched.get(cacheKey(identity))?.character,
     recentLive,
     refresh,
     async close() {

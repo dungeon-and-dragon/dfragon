@@ -98,6 +98,7 @@ export class CharacterDetailService {
   // Keyed by the cached character object, a body lives exactly as long as that cache entry: an expired,
   // evicted or refreshed entry takes its body with it.
   private readonly bodies = new WeakMap<FetchedCharacterPayloads, Buffer<ArrayBuffer>>()
+  private readonly avatarViews = new WeakMap<FetchedCharacterPayloads, { avatar: unknown }>()
 
   constructor(private readonly ports: CharacterDetailDependencies) {
     this.characters = createCharacterCache(async (identity, fetchSignal, recordStage) => {
@@ -149,6 +150,28 @@ export class CharacterDetailService {
     return this.track(this.loadWarningSource(identity, signal))
   }
 
+  async avatarSource(identity: CharacterIdentity, requestSignal: AbortSignal): Promise<unknown> {
+    const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
+    signal.throwIfAborted()
+    const cached = this.characters.getCached(identity)
+
+    if (cached !== undefined) {
+      const view = this.avatarViews.get(cached)
+
+      return (view ?? cached.payloads.avatar).avatar
+    }
+
+    if (this.warningSections === undefined) {
+      throw new CharacterDetailFailure('unavailable')
+    }
+
+    const { avatar } = await this.track(
+      this.warningSections.source(identity, signal).load('avatar')
+    )
+
+    return avatar
+  }
+
   storedScoreSource(identity: CharacterIdentity, requestSignal: AbortSignal) {
     const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
 
@@ -185,6 +208,7 @@ export class CharacterDetailService {
     const { details, items } = await enrichCharacterDetails(projected, this.ports.catalog, signal)
     timings.record('catalog', elapsedMs(catalogStartedAt))
     signal.throwIfAborted()
+    this.avatarViews.set(character, { avatar: details.avatar })
     const unscored = projectCharacterCard(projected)
     const input = toScoreEngineInput(payloads, items)
     const [result, equipmentResult] = await Promise.all([

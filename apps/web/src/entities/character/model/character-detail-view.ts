@@ -59,7 +59,11 @@ const avatarItem = z.object({
   ...itemShape,
   optionAbility: text,
   emblems: list(z.object({ slotNo: count, slotColor: text, ...itemShape })),
-  clone: section({ itemId: text, itemName: text })
+  clone: section({
+    itemId: text,
+    itemName: text,
+    itemDetail: section({ data: section({ itemRarity: text }) }).optional()
+  })
 })
 
 const skill = z.object({ skillId: text, name: text, level: count, requiredLevel: count })

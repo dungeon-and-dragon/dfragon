@@ -22,9 +22,20 @@ export function storyCharacterDetail(role: 'dealer' | 'buffer'): CharacterDetail
 
     return { ...item, potency: { value: potency } }
   })
+  const avatar = detail.avatar.map((item) => {
+    if (item.clone?.itemId == null) {
+      return item
+    }
+
+    return {
+      ...item,
+      clone: { ...item.clone, itemDetail: { data: { itemRarity: '커먼' } } }
+    }
+  })
 
   return {
     ...detail,
+    avatar,
     equipment: { ...detail.equipment, equipment },
     character: {
       ...detail.character,

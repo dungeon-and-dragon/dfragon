@@ -5,6 +5,7 @@ import {
   NEOPLE_CHARACTER_SECTIONS,
   type NeopleCharacterSection,
   auctionByItemIdSchema,
+  auctionListingsSchema,
   auctionSchema,
   auctionSoldSchema,
   characterBasicSchema,
@@ -119,6 +120,14 @@ function makeClient(transport: Transport) {
     auctionByItemId: (query: AuctionByItemIdQuery) =>
       transport.get('auction', '/df/auction', auctionByItemIdSchema(query.itemId), {
         searchParams: { ...query }
+      }),
+    auctionListings: (itemIds: readonly string[], limit: number) =>
+      transport.get('auction', '/df/auction', auctionListingsSchema, {
+        searchParams: {
+          ...(itemIds.length === 1 ? { itemId: itemIds[0] } : { itemIds: itemIds.join(',') }),
+          sort: 'unitPrice:asc',
+          limit
+        }
       }),
     auctionSold: (query: AuctionSoldQuery) =>
       transport.get('auctionSold', '/df/auction-sold', auctionSoldSchema(query.itemId), {
