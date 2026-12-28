@@ -88,7 +88,7 @@ export async function createPartyOcrWorker(signal: AbortSignal): Promise<PartyOc
     })
   }
   try {
-    const initialized = await request({ root: new URL('ocr/', document.baseURI).toString() })
+    const initialized = await request({ root: new URL('/ocr/', document.baseURI).toString() })
     if (!('ready' in initialized)) {
       throw new Error('PaddleOCR could not initialize.')
     }
