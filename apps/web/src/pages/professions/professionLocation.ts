@@ -9,14 +9,11 @@ export const PROFESSION_PATHS = {
 } as const
 
 const professionSearch = z.object({
-  recipe: z.string().regex(PROFESSION_RECIPE_KEY_PATTERN).optional().catch(undefined),
-  recipes: z.literal('all').optional().catch(undefined)
+  recipe: z.string().regex(PROFESSION_RECIPE_KEY_PATTERN).optional().catch(undefined)
 })
 
 type ProfessionSearch = z.infer<typeof professionSearch>
 
 export function parseProfessionSearch(search: Record<string, unknown>): ProfessionSearch {
-  const { recipe, recipes } = search
-
-  return professionSearch.parse({ recipe, recipes })
+  return professionSearch.parse(search)
 }

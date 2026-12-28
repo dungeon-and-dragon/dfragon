@@ -1,6 +1,11 @@
 import { cardOptionRows, type EnchantRole } from '@dfragon/lib/enchant-options'
-import { ItemDetailCard, type ItemDetailCardOptions, Tooltip } from '@dfragon/ui'
-import type { ReactElement, ReactNode } from 'react'
+import {
+  ItemDetailCard,
+  type ItemDetailCardOptions,
+  Tooltip,
+  type TooltipPopupProps
+} from '@dfragon/ui'
+import { type ReactElement, type ReactNode, useId, useState } from 'react'
 import { useItemDetail } from '#widgets/item-tooltip/api/useItemDetail'
 import type { ItemCard, ItemTooltipDetail } from '#widgets/item-tooltip/model/item-detail'
 import { ItemIcon } from '#entities/character'
@@ -67,18 +72,31 @@ export function ItemTooltip({
   iconUrl,
   role,
   footer,
+  disableTouch,
+  side = 'right',
   children
 }: {
   itemId: string
   iconUrl?: string | null
   role?: EnchantRole
   footer?: ReactNode
+  disableTouch?: boolean
+  side?: TooltipPopupProps['side']
   children: ReactElement
 }): React.JSX.Element {
+  const tooltipId = useId()
+  const [open, setOpen] = useState(false)
+
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
-      <Tooltip.Popup side="right" align="start" sideOffset={8}>
+    <Tooltip.Root onOpenChange={setOpen}>
+      <Tooltip.Trigger
+        delay={0}
+        closeDelay={0}
+        disableTouch={disableTouch}
+        aria-describedby={open ? tooltipId : undefined}
+        render={children}
+      />
+      <Tooltip.Popup id={tooltipId} role="tooltip" side={side} align="start" sideOffset={8}>
         <div className="tooltip-card tooltip-item">
           <ItemTooltipBody itemId={itemId} iconUrl={iconUrl} role={role} />
           {footer}

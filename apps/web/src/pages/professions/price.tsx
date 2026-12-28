@@ -10,6 +10,7 @@ import { ItemIcon, itemRarityOfGrade, raritySolidOf } from '#entities/character'
 import type { ProfessionPrice } from '#entities/profession'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { gold } from './gold'
+import { professionItemNameClass } from './recipePresentation'
 
 export function ProfessionIcon({
   item,
@@ -80,7 +81,7 @@ export function RecipeItemIcon({
     >
       <ProfessionIcon item={item} size={size} />
       <span
-        className={`line-clamp-2 text-center font-semibold break-keep whitespace-normal text-fg-muted ${fallbackClass}`}
+        className={`line-clamp-2 text-center font-semibold break-keep whitespace-normal ${professionItemNameClass(item)} ${fallbackClass}`}
       >
         {fallback}
       </span>

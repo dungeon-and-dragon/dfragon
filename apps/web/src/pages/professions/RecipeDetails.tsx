@@ -14,9 +14,11 @@ import { FavoriteStarButton } from '#shared/ui/FavoriteStarButton'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { gold } from './gold'
 import { MarketPrice, ProfessionIcon, RecipeIcon } from './price'
+import { ProfessionItemTooltip } from './ProfessionItemTooltip'
 import { Metric, RecipeCostSummary } from './RecipeCostSummary'
 import { materialRecipe, PROFESSIONS, type RecipeNavigation } from './recipeNavigation'
-import { recipeDisplayName } from './recipePresentation'
+import { RecipeName } from './RecipeName'
+import { professionItemNameClass, recipeDisplayName } from './recipePresentation'
 
 const SOURCES = { auction: null, npc: 'NPC', manual: '직접 입력', abello: '아벨로' }
 const METHODS = [
@@ -266,21 +268,31 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
 
   return (
     <li className="col-span-full grid grid-cols-subgrid items-center gap-y-2 border-t border-line py-3 text-right tabular-nums">
-      <div className="flex min-w-0 items-center gap-2 text-left">
-        <ProfessionIcon item={item} />
+      <ProfessionItemTooltip item={item} disableTouch={target !== undefined} side="left">
         {target ? (
           <button
             type="button"
             aria-label={`${item.name} (${PROFESSIONS[target.profession]} 제작법으로 이동)`}
-            className="focus-ring-inset cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold wrap-anywhere text-signal hover:text-signal-hover"
+            className="focus-ring-inset flex min-w-0 cursor-pointer items-center gap-2 rounded-control border-0 bg-transparent p-0 text-left font-sans text-sm font-semibold"
             onClick={openMaterial}
           >
-            {item.name}
+            <ProfessionIcon item={item} />
+            <span className={`wrap-anywhere underline ${professionItemNameClass(item)}`}>
+              {item.name}
+            </span>
           </button>
         ) : (
-          <strong className="font-medium wrap-anywhere">{item.name}</strong>
+          <span
+            tabIndex={item.neopleItemId ? 0 : undefined}
+            className="focus-ring-inset flex min-w-0 items-center gap-2 rounded-control text-left"
+          >
+            <ProfessionIcon item={item} />
+            <strong className={`font-medium wrap-anywhere ${professionItemNameClass(item)}`}>
+              {item.name}
+            </strong>
+          </span>
         )}
-      </div>
+      </ProfessionItemTooltip>
       <span className="wrap-anywhere">
         <span className="sr-only">수량 </span>
         {quantityText.format(quantity)}
@@ -436,16 +448,25 @@ export function RecipeDetails({
     <section aria-label={title + ' 상세'} className="@container min-w-0">
       <div className="grid min-w-0 gap-4 p-4 sm:gap-6 sm:p-6 @min-[46rem]:grid-cols-[minmax(0,1fr)_15rem] @min-[55rem]:grid-cols-[minmax(0,1fr)_17rem]">
         <header className="flex min-w-0 items-center gap-3">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-control bg-surface">
-            <RecipeIcon recipe={recipe} items={items} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap gap-x-3 text-xs text-fg-muted">
-              <span>{PROFESSIONS[recipe.profession]}</span>
-              <span>Lv. {recipe.requiredLevel}</span>
+          <ProfessionItemTooltip item={output} side="left">
+            <div
+              tabIndex={output?.neopleItemId ? 0 : undefined}
+              className="focus-ring-inset flex min-w-0 flex-1 items-center gap-3 rounded-control"
+            >
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-control bg-surface">
+                <RecipeIcon recipe={recipe} items={items} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap gap-x-3 text-xs text-fg-muted">
+                  <span>{PROFESSIONS[recipe.profession]}</span>
+                  <span>Lv. {recipe.requiredLevel}</span>
+                </div>
+                <h2 className="m-0 text-xl font-semibold wrap-anywhere">
+                  <RecipeName recipe={recipe} items={items} />
+                </h2>
+              </div>
             </div>
-            <h2 className="m-0 text-xl font-semibold wrap-anywhere">{title}</h2>
-          </div>
+          </ProfessionItemTooltip>
           <span className="shrink-0 [&>button[aria-pressed=true]]:text-fg-warning">
             <FavoriteStarButton
               favorite={favorite}
@@ -509,10 +530,15 @@ export function RecipeDetails({
           <div className="flex flex-col gap-3 border-t border-line pt-4">
             {output ? (
               <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-2">
-                <span className="flex min-w-0 items-center gap-2 font-medium">
-                  <ProfessionIcon item={output} />
-                  <span>완제품 개당 가격</span>
-                </span>
+                <ProfessionItemTooltip item={output} side="left">
+                  <span
+                    tabIndex={output.neopleItemId ? 0 : undefined}
+                    className="focus-ring-inset flex min-w-0 items-center gap-2 rounded-control font-medium"
+                  >
+                    <ProfessionIcon item={output} />
+                    <span>완제품 개당 가격</span>
+                  </span>
+                </ProfessionItemTooltip>
                 <UnitPrice item={output} auctionOnly {...controls} />
               </div>
             ) : (
@@ -527,10 +553,15 @@ export function RecipeDetails({
             )}
             {options.useAbelloExchange && (
               <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-2">
-                <span className="flex min-w-0 items-center gap-2 font-medium">
-                  <ProfessionIcon item={cube} />
-                  <span>{cube.name}</span>
-                </span>
+                <ProfessionItemTooltip item={cube} side="left">
+                  <span
+                    tabIndex={cube.neopleItemId ? 0 : undefined}
+                    className="focus-ring-inset flex min-w-0 items-center gap-2 rounded-control font-medium"
+                  >
+                    <ProfessionIcon item={cube} />
+                    <span className={professionItemNameClass(cube)}>{cube.name}</span>
+                  </span>
+                </ProfessionItemTooltip>
                 <UnitPrice item={cube} {...controls} />
               </div>
             )}
