@@ -1,3 +1,4 @@
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { NeopleMaintenanceController } from '../src/presentation/http/neople-maintenance/index.js'
@@ -36,7 +37,10 @@ const query = { serverId: 'cain', characterName: '합성', limit: 10 }
 test('공개 점검 경로는 시간만 읽기 전용으로 제공하고 DB 오류를 빈 일정으로 보내지 않는다', async (t) => {
   let failed = false
   const observedAt = new Date(start - 1000)
-  const options = createApiRuntimeOptions(await readRuntimeConfiguration(environment))
+  const options = createApiRuntimeOptions(
+    await readRuntimeConfiguration(environment),
+    testNeopleBudget()
+  )
   const { app } = await createApiHttpApp({
     ...options,
     readMaintenance: async () => {
@@ -134,6 +138,7 @@ test('개발 API는 운영 일정을 먼저 받아 점검 시작부터 연장 �
   t.mock.method(globalThis, 'fetch', mockFetch)
   const options = createApiRuntimeOptions(
     await readRuntimeConfiguration(deployment),
+    testNeopleBudget(),
     calls,
     localStore
   )
@@ -182,6 +187,7 @@ test('개발 API는 운영 일정 조회 실패, 잘못된 구간, 긴급점검 
   t.mock.method(globalThis, 'fetch', mockFetch)
   const options = createApiRuntimeOptions(
     await readRuntimeConfiguration(deployment),
+    testNeopleBudget(),
     undefined,
     localStore
   )
@@ -219,7 +225,7 @@ test('개발에서 먼저 감지한 DNF980은 개발 DB에만 남고 재시작 �
   }
 
   t.mock.method(globalThis, 'fetch', mockFetch)
-  const initial = createApiRuntimeOptions(configuration, undefined, () => store)
+  const initial = createApiRuntimeOptions(configuration, testNeopleBudget(), undefined, () => store)
 
   try {
     await assert.rejects(initial.search.searchCharacters(query), { kind: 'unavailable' })
@@ -228,7 +234,12 @@ test('개발에서 먼저 감지한 DNF980은 개발 DB에만 남고 재시작 �
   }
 
   assert.deepEqual((await store.read()).observedAt, new Date(start))
-  const restarted = createApiRuntimeOptions(configuration, undefined, () => store)
+  const restarted = createApiRuntimeOptions(
+    configuration,
+    testNeopleBudget(),
+    undefined,
+    () => store
+  )
   t.after(() => restarted.closeDatabase?.())
   t.mock.timers.tick(599_999)
   await assert.rejects(restarted.search.searchCharacters(query), { kind: 'unavailable' })

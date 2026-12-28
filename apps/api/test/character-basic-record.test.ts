@@ -28,6 +28,7 @@ import type {
 } from '@dfragon/server-core/infrastructure/score/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import {
   AdventureSetupWarningRefresh,
   emptyAdventureGuildRepository
@@ -1922,18 +1923,21 @@ for (const [name, database, connected] of [
   ]
 ] as const) {
   test(name, async (t) => {
-    const options = createApiRuntimeOptions({
-      port: 0,
-      localHttps: undefined,
-      apiKey: 'synthetic-neople-key',
-      development: false,
-      discord: undefined,
-      database,
-      scoreLibraryPath: null,
-      packageMarketUrl: 'https://dfragon.com/data/package-market.v1.json',
-      professionsCatalogUrl: 'https://example.test/catalog.json',
-      skillRatesModuleDirectory: null
-    })
+    const options = createApiRuntimeOptions(
+      {
+        port: 0,
+        localHttps: undefined,
+        apiKey: 'synthetic-neople-key',
+        development: false,
+        discord: undefined,
+        database,
+        scoreLibraryPath: null,
+        packageMarketUrl: 'https://dfragon.com/data/package-market.v1.json',
+        professionsCatalogUrl: 'https://example.test/catalog.json',
+        skillRatesModuleDirectory: null
+      },
+      testNeopleBudget()
+    )
     const { app } = await createApiHttpApp(options)
     t.after(() => app.close())
 

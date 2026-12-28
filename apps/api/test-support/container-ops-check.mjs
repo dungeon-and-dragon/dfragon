@@ -35,6 +35,8 @@ for (let attempt = 1; ; attempt += 1) {
   }
 }
 
+assert.equal(await readJob('auction-price-refresh'), undefined)
+assert.equal((await post('/api/jobs/auction-price-refresh/runs', {})).status, 404)
 const cleanup = await readJob('job-run-cleanup')
 assert.equal(cleanup.schedule, '0 4 * * *')
 assert.equal(cleanup.paused, false)

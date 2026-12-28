@@ -28,12 +28,11 @@ function toTimelineRow({ code, name, date, data }: NeopleTimelineRow): TimelineR
   return { code, occurredAt, name, data: rowData }
 }
 
-// 문서에 code를 빼면 모든 코드가 온다는 설명이 없어 기본값으로 저장할 코드를 모두 적는다.
+// 문서에 code를 빼면 모든 코드가 온다는 설명이 없어 저장할 코드를 모두 적는다.
 export function createNeopleCharacterTimeline(
-  neople: Pick<NeopleClient, 'characterTimeline'>,
-  codes: readonly number[] = TIMELINE_CODES
+  neople: Pick<NeopleClient, 'characterTimeline'>
 ): FetchCharacterTimeline {
-  const codeQuery = codes.join(',')
+  const codeQuery = TIMELINE_CODES.join(',')
 
   return async (identity, range) => {
     const firstQuery = {

@@ -32,9 +32,15 @@ export class CharacterSearchService {
     private readonly characterImageUrl: CharacterImageUrl
   ) {}
 
-  async search(input: NeopleCharacterSearchInput): Promise<CharacterSearchResult> {
+  async search(
+    input: NeopleCharacterSearchInput,
+    signal?: AbortSignal
+  ): Promise<CharacterSearchResult> {
+    this.assertOpen()
+    signal?.throwIfAborted()
+
     // 후보 검색은 캡처한 게임 화면의 서버를 고르는 데 쓰여, 일부만 저장된 동명 캐릭터로 서버를 잘못 고르지 않게 일반 검색만 대신 답한다.
-    const active = await this.loadRows(input).then(
+    const active = await this.loadRows(input, signal).then(
       async (rows) => {
         const candidates = await this.activeCandidates(rows)
 
@@ -50,13 +56,18 @@ export class CharacterSearchService {
     return this.withScores(rows.slice(0, input.limit))
   }
 
-  async candidates(input: NeopleCharacterSearchInput): Promise<CharacterCandidatesResponse> {
+  async candidates(
+    input: NeopleCharacterSearchInput,
+    signal?: AbortSignal
+  ): Promise<CharacterCandidatesResponse> {
     this.assertOpen()
 
     // 키는 요청 이름 그대로다. Neople match는 대소문자를 무시하지만 후보에는 요청 이름과 정확히 같은 이름만 남는다.
 
-    const { result, source } = await this.candidateCache.get(input.characterName, () =>
-      this.loadCandidates(input)
+    const { result, source } = await this.candidateCache.get(
+      input.characterName,
+      (sharedSignal) => this.loadCandidates(input, sharedSignal),
+      signal
     )
 
     const { active, names } = await this.activeCandidates(result.rows)
@@ -81,12 +92,11 @@ export class CharacterSearchService {
   }
 
   private async searchNeople(
-    input: NeopleCharacterSearchInput
+    input: NeopleCharacterSearchInput,
+    signal?: AbortSignal
   ): Promise<NeopleCharacterSearchResult> {
-    this.assertOpen()
-
     try {
-      return await this.searchCharacters(input)
+      return await this.searchCharacters(input, signal)
     } catch (error) {
       if (error instanceof NeopleSearchFailure) {
         throw error
@@ -95,8 +105,11 @@ export class CharacterSearchService {
     }
   }
 
-  private async loadRows(input: NeopleCharacterSearchInput): Promise<CharacterImageCandidate[]> {
-    const result = await this.searchNeople(input)
+  private async loadRows(
+    input: NeopleCharacterSearchInput,
+    signal?: AbortSignal
+  ): Promise<CharacterImageCandidate[]> {
+    const result = await this.searchNeople(input, signal)
 
     return result.rows.map((candidate): CharacterImageCandidate => {
       const imageUrl = this.characterImageUrl(candidate)
@@ -106,10 +119,11 @@ export class CharacterSearchService {
   }
 
   private async loadCandidates(
-    input: NeopleCharacterSearchInput
+    input: NeopleCharacterSearchInput,
+    signal: AbortSignal
   ): Promise<CharacterCandidatesResult> {
     const rows = sortBy(
-      await this.loadRows(input),
+      await this.loadRows(input, signal),
       [(row) => row.fame === null, 'asc'],
       [(row) => row.fame ?? 0, 'desc']
     )

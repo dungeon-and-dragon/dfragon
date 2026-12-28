@@ -5,7 +5,6 @@ import type { Pause } from '#application/character-collection/ports.js'
 export type TimelineSyncRequestPorts = {
   waitUntilAvailable: () => Promise<void>
   fetchTimeline: FetchCharacterTimeline
-  fetchEnhancementTimeline: FetchCharacterTimeline
   createItemDictionary: (onUnavailable: () => void) => Pick<ItemDictionaryService, 'lookup'>
   report: (code: string, details?: Readonly<Record<string, string>>) => void
   pause: Pause

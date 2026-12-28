@@ -1,3 +1,4 @@
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
@@ -59,7 +60,7 @@ async function runtimeOptions() {
     PACKAGE_MARKET_URL: manifestUrl
   })
 
-  return createApiRuntimeOptions(configuration)
+  return createApiRuntimeOptions(configuration, testNeopleBudget())
 }
 
 async function startApi(
@@ -89,7 +90,7 @@ async function startApi(
 
 test('656 공개를 끄면 캐시도 차단하고 판매 종료 시각부터는 글만 공개한다', async (t) => {
   const config = await readRuntimeConfiguration({ PORT: '3000', NEOPLE_API_KEY: 'synthetic-key' })
-  const { packagePrices } = createApiRuntimeOptions(config)
+  const { packagePrices } = createApiRuntimeOptions(config, testNeopleBudget())
   assert.ok(packagePrices)
   const end = Date.parse('2026-12-31T06:00:00+09:00')
   let now = end - hour
@@ -200,7 +201,7 @@ test('상품 한 개의 조회가 끝날 때 판매가 종료되면 받은 시�
   assert.equal((await response.json()).error.code, 'PACKAGE_NOT_FOUND')
 })
 
-test('시세 목록이 비어 있으면 숲속의 유랑악단 글은 경매장 조회 없이 404를 반환한다', async (t) => {
+test('시세 목록이 비어 있으면 경매장 조회 없이 404를 반환한다', async (t) => {
   const source = { version: 1, packages: [] }
   const fetchPrices = t.mock.fn(async () => success)
   const api = await startApi(t, { fetchManifest: async () => source, fetchPrices })
@@ -213,16 +214,16 @@ test('시세 목록이 비어 있으면 숲속의 유랑악단 글은 경매장 
   assert.equal(fetchPrices.mock.callCount(), 0)
 })
 
-test('시세 목록은 같은 글과 버전의 조합을 두 번 허용하지 않는다', () => {
-  const source = { version: 1, packages: [{ ...published, slug: 'forest-band' }] }
-  const parsed = packageMarketManifest.parse(source)
-  assert.deepEqual(parsed, source)
+test('시세 목록은 아이템이 달라도 같은 글과 버전의 조합을 두 번 허용하지 않는다', () => {
+  const duplicate = { ...published, itemIds: [otherId] }
+  assert.throws(() => packageMarketManifest.parse({ version: 1, packages: [published, duplicate] }))
+})
 
-  const entry = parsed.packages.find((item) => item.slug === 'forest-band')
-  assert.ok(entry)
-  const duplicate = { ...entry, itemIds: [otherId] }
-  const packages = [...parsed.packages, duplicate]
-  assert.throws(() => packageMarketManifest.parse({ ...parsed, packages }))
+test('공통 시세 목록은 API 스키마에 맞고 숲속의 유랑악단 글을 포함한다', () => {
+  const parsed = packageMarketManifest.parse(PACKAGE_MARKET)
+
+  assert.deepEqual(parsed, PACKAGE_MARKET)
+  assert.ok(parsed.packages.some((item) => item.slug === 'forest-band'))
 })
 
 test('미등록 글, 다른 버전, 중복 파라미터와 강제 갱신 요청은 경매장을 조회하지 않는다', async (t) => {

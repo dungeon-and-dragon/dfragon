@@ -7,6 +7,12 @@ import { forestBandAnalysis } from './forest-band'
 const SLUG = /^[a-z0-9가-힣]+(?:-[a-z0-9가-힣]+)*$/
 const REVISION = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/
 
+it('웹의 운영 시세 목록은 비어 있다', () => {
+  const path = new URL('../../../public/data/package-market.v1.json', import.meta.url)
+  const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  expect(manifest).toEqual({ version: 1, packages: [] })
+})
+
 it('시세 목록은 패키지의 판매품과 귀속 보상 비교 상품만 허용한다', () => {
   const path = new URL('../../../test/fixtures/package-market.v1.json', import.meta.url)
   const manifest = JSON.parse(readFileSync(path, 'utf8'))

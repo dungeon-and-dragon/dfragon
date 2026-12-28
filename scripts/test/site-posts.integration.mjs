@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { createApiHttpApp } from '../../apps/api/dist/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../../apps/api/dist/runtime/application.js'
 import { readRuntimeConfiguration } from '../../apps/api/dist/runtime/configuration.js'
+import { testNeopleBudget } from '../../apps/api/test/fixtures/neople-budget.ts'
 import { createOpsRuntime } from '../../apps/ops/dist/runtime/application.js'
 import { createDatabaseClient } from '../../packages/database/dist/index.js'
 
@@ -95,7 +96,7 @@ test('운영에서 글을 숨기면 같은 서버의 본문, 메뉴, 검색용 �
   const { database, client } = await prepareDatabase(t)
   const ops = createOpsRuntime(database)
   const config = await readRuntimeConfiguration({ PORT: '3000', NEOPLE_API_KEY: 'synthetic' })
-  const options = createApiRuntimeOptions({ ...config, database })
+  const options = createApiRuntimeOptions({ ...config, database }, testNeopleBudget())
   const fetchPrices = t.mock.fn(async () => ({
     listing: { status: 'no_listing' },
     sales: { status: 'no_sales' }

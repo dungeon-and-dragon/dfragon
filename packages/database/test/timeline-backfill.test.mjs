@@ -3,15 +3,13 @@ import { readdir, readFile } from 'node:fs/promises'
 import test from 'node:test'
 import {
   createDatabaseClient,
-  readEnhancementBackfilledUntil,
-  replaceEnhancementBackfillRange,
+  recoverTimelineSyncRequests,
   replaceSeasonBackfillRange
 } from '../dist/index.js'
 
 const port = process.env.DFRAGON_TEST_TIMELINE_PORT
 const restartMigration = '20261117130000_restart_enhancement_backfill'
 const migrationsDirectory = new URL('../prisma/migrations/', import.meta.url)
-const backfillCodes = [102, 105, 401, 402, 403]
 
 const connect = (database) =>
   createDatabaseClient({
@@ -57,7 +55,6 @@ async function runMigrationsBefore(client, until) {
   }
 }
 
-// 옛 시즌 받기가 처음 본 클리어 시각 테이블도 갱신해 마지막 migration까지 적용한다.
 async function migratedDatabase(t, database) {
   await recreateDatabase(database)
   const client = connect(database)
@@ -98,86 +95,82 @@ const adventureNameChange = event(105, at('2020-02-01T12:00:00'), '모험단명 
   afterName: '새합성모험단'
 })
 const amplify = item(402, at('2020-02-03T00:00:00'), '아이템 증폭')
-// 귀환(시즌 7) 첫 90일이다. 강화 백필 구간과 겹친다.
-const seasonRange = { start: at('2020-01-09T06:00:00'), end: at('2020-04-08T06:00:00') }
-const backfillRange = { start: at('2019-12-01T00:00:00'), end: at('2020-02-29T00:00:00') }
 
-const storedRows = async (client) => {
-  const rows = [
-    ...(await client.timelineEvent.findMany({ where: character })),
-    ...(await client.timelineItem.findMany({ where: character }))
-  ]
-
-  return rows
-    .map(({ code, occurredAt, name }) => `${code}|${occurredAt.toISOString()}|${name}`)
-    .toSorted()
-}
-
-test('옛 시즌 받기가 저장한 구간에 강화 백필을 두 번 돌려도 이름 변경과 강화 행이 한 번씩만 남고 다른 코드 행은 그대로다', {
+test('시작할 때 대기 중이거나 중단된 강화 백필 요청만 지우고 재시작해도 이력, 진행 위치와 다른 요청을 보존한다', {
   skip: port === undefined
 }, async (t) => {
-  const client = await migratedDatabase(t, 'timeline_backfill_after_season')
-  const raid = event(201, at('2020-02-02T00:00:00'), '레이드')
-  const acquisition = item(505, at('2020-02-04T00:00:00'), '아이템 획득')
-  await replaceSeasonBackfillRange(
-    client,
-    character,
-    7,
-    seasonRange,
-    [nameChange, adventureNameChange, raid],
-    [amplify, acquisition],
-    []
-  )
-  const expected = await storedRows(client)
-  assert.equal(expected.length, 5)
+  const client = await migratedDatabase(t, 'timeline_backfill_retired')
+  const startedAt = at('2026-11-01T00:00:00')
+  const progress = at('2020-02-29T00:00:00')
+  const waiting = { ...character, kind: 'enhancement-backfill' }
+  const running = { ...waiting, characterId: 'interrupted', startedAt }
+  const sync = { ...character, kind: 'sync', startedAt, awaitedAt: startedAt }
+  const season = { ...character, kind: 'season-backfill', seasonId: 10 }
+
+  await recoverTimelineSyncRequests(client)
+  await client.timelineEvent.createMany({
+    data: [
+      { ...character, ...nameChange },
+      { ...character, ...adventureNameChange }
+    ]
+  })
+  await client.timelineItem.create({ data: { ...character, ...amplify } })
+  await client.timelineSyncState.create({
+    data: { ...character, enhancementBackfilledUntil: progress }
+  })
+  await client.timelineSyncRequest.createMany({ data: [waiting, running, sync, season] })
+
+  const stored = async () => {
+    const events = await client.timelineEvent.findMany({ orderBy: { id: 'asc' } })
+    const items = await client.timelineItem.findMany()
+    const states = await client.timelineSyncState.findMany()
+
+    return { events, items, states }
+  }
+  const requests = () => client.timelineSyncRequest.findMany({ orderBy: { kind: 'asc' } })
+  const history = await stored()
+  const active = (await requests()).filter(({ kind }) => kind !== 'enhancement-backfill')
+  const recovered = active.map((request) => ({ ...request, startedAt: null }))
 
   for (let run = 0; run < 2; run++) {
-    await replaceEnhancementBackfillRange(
-      client,
-      character,
-      backfillRange,
-      backfillCodes,
-      [nameChange, adventureNameChange],
-      [amplify]
-    )
-    assert.deepEqual(await storedRows(client), expected)
+    await recoverTimelineSyncRequests(client)
+    assert.deepEqual(await requests(), recovered)
+    assert.deepEqual(await stored(), history)
   }
-
-  assert.deepEqual(await readEnhancementBackfilledUntil(client, character), backfillRange.end)
 })
 
-test('강화 백필 뒤 옛 시즌 받기가 같은 구간을 받아도 이름 변경 행이 두 번 생기지 않는다', {
+test('시즌 받기가 같은 구간을 다시 저장해도 기존 이름 변경과 증폭이 중복되지 않는다', {
   skip: port === undefined
 }, async (t) => {
   const client = await migratedDatabase(t, 'timeline_season_after_backfill')
-  await replaceEnhancementBackfillRange(
+  const start = at('2025-01-09T06:00:00')
+  const end = at('2025-04-08T05:59:00')
+  const rename = { ...nameChange, occurredAt: start }
+  const amplification = { ...amplify, occurredAt: end }
+
+  await client.timelineEvent.create({ data: { ...character, ...rename } })
+  await client.timelineItem.create({ data: { ...character, ...amplification } })
+  await replaceSeasonBackfillRange(
     client,
     character,
-    backfillRange,
-    backfillCodes,
-    [nameChange],
-    [amplify]
+    10,
+    { start, end },
+    [rename],
+    [amplification],
+    []
   )
-  await replaceSeasonBackfillRange(client, character, 7, seasonRange, [nameChange], [amplify], [])
 
-  assert.deepEqual(await storedRows(client), [
-    `102|${nameChange.occurredAt.toISOString()}|캐릭터명 변경`,
-    `402|${amplify.occurredAt.toISOString()}|아이템 증폭`
-  ])
-})
+  const events = await client.timelineEvent.findMany({
+    where: character,
+    select: { code: true, occurredAt: true }
+  })
+  const items = await client.timelineItem.findMany({
+    where: character,
+    select: { code: true, occurredAt: true }
+  })
 
-test('강화 백필은 백필 코드가 아닌 행을 받으면 저장하지 않고 거절한다', {
-  skip: port === undefined
-}, async (t) => {
-  const client = await migratedDatabase(t, 'timeline_backfill_reject')
-  const raid = event(201, at('2020-02-02T00:00:00'), '레이드')
-
-  await assert.rejects(
-    replaceEnhancementBackfillRange(client, character, backfillRange, backfillCodes, [raid], []),
-    RangeError
-  )
-  assert.deepEqual(await storedRows(client), [])
-  assert.equal(await readEnhancementBackfilledUntil(client, character), null)
+  assert.deepEqual(events, [{ code: 102, occurredAt: start }])
+  assert.deepEqual(items, [{ code: 402, occurredAt: end }])
 })
 
 test('백필 위치를 비우는 migration은 강화 백필 위치만 비우고 정기 동기화 위치와 타임라인 행은 그대로 둔다', {
@@ -205,7 +198,11 @@ test('백필 위치를 비우는 migration은 강화 백필 위치만 비우고 
   await runMigration(client, restartMigration)
 
   for (const target of [finished, partial, neverBackfilled]) {
-    assert.equal(await readEnhancementBackfilledUntil(client, target), null)
+    const state = await client.timelineSyncState.findUniqueOrThrow({
+      where: { serverId_characterId: target },
+      select: { enhancementBackfilledUntil: true }
+    })
+    assert.equal(state.enhancementBackfilledUntil, null)
   }
   assert.deepEqual(
     (await client.timelineSyncState.findMany({ select: { syncedUntil: true } })).map(

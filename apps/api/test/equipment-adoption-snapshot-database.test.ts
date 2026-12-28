@@ -8,6 +8,7 @@ import {
 } from '@dfragon/database'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 // 실제 PostgreSQL에 날짜별 장비 채택률을 저장하고 API로 읽는다. 값은 모두 합성이며 Neople은 부르지 않는다.
@@ -100,7 +101,7 @@ test('세트, 아이템 선택 수는 snapshotDate를 주면 실제 DB의 그 �
   })
 
   const configuration = await readRuntimeConfiguration(environment)
-  const runtimeOptions = createApiRuntimeOptions(configuration)
+  const runtimeOptions = createApiRuntimeOptions(configuration, testNeopleBudget())
   const { app } = await createApiHttpApp({ ...runtimeOptions, writeAccessLog: () => undefined })
 
   await app.listen(0, '127.0.0.1')

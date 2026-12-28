@@ -9,7 +9,17 @@ import {
   saveEpicSoulEquipment,
   verifyDevelopmentConnection
 } from '@dfragon/database'
-import { type RecordNeopleCall, createNeopleClient, createNeopleImageClient } from '@dfragon/neople'
+import {
+  type NeopleFeature,
+  type NeopleMaintenanceGuard,
+  type ScheduleNeopleRequest,
+  NeopleRequestFailure,
+  type NeopleRequestLog,
+  type RecordNeopleCall,
+  createNeopleClient,
+  createNeopleImageClient
+} from '@dfragon/neople'
+import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import { NeopleMaintenance } from '@dfragon/server-core/application/neople-maintenance.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import {
@@ -18,6 +28,7 @@ import {
   createNeopleCharacterDetails,
   createNeopleCharacterSection,
   createNeopleLowestListing as createAuctionListing,
+  createNeopleLowestLevelListing,
   createNeopleItemSearch
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import {
@@ -45,6 +56,8 @@ import { createDevelopmentMaintenanceStore } from '#infrastructure/neople-mainte
 import { fetchPackageMarketManifest } from '#infrastructure/package-market.js'
 import { fetchProfessionsCatalog } from '#infrastructure/professions-catalog.js'
 import {
+  createPostgresNeopleBudget,
+  DatabaseAuctionPriceRepository,
   DatabaseClearStatsRepository,
   createMaintenanceStore
 } from '@dfragon/server-core/infrastructure/database/index.js'
@@ -72,7 +85,7 @@ const MAINTENANCE_POOL = {
 
 function createDatabaseSubscribers(
   database: DatabaseConfiguration | undefined,
-  neople: ReturnType<typeof createNeopleClient>,
+  clientFor: (feature: NeopleFeature) => ReturnType<typeof createNeopleClient>,
   development: boolean,
   discord: RuntimeConfiguration['discord']
 ): Pick<
@@ -96,6 +109,7 @@ function createDatabaseSubscribers(
   | 'rankingStats'
   | 'readRecipeVisibility'
   | 'labItems'
+  | 'createLabPrices'
   | 'clearStats'
 > &
   Pick<
@@ -119,13 +133,10 @@ function createDatabaseSubscribers(
           webOrigin: discord.webOrigin
         }
       : undefined
-  const adventureVerification =
-    discord !== undefined
-      ? {
-          repository: createDatabaseAdventureVerificationStore(client),
-          fetchEquipment: createNeopleVerificationEquipment(neople)
-        }
-      : undefined
+  const repository = discord && createDatabaseAdventureVerificationStore(client)
+  const fetchEquipment = discord && createNeopleVerificationEquipment(clientFor('verification'))
+  const adventureVerification = repository && fetchEquipment && { repository, fetchEquipment }
+
   const characterBasic = new DatabaseCharacterBasicRepository(client)
   const characterSearch = new DatabaseCharacterSearchRepository(client)
   const timelineRequests = development
@@ -142,6 +153,9 @@ function createDatabaseSubscribers(
         return checking
       }
     : undefined
+
+  const neople = clientFor('labPrices')
+  const fetchEpicSoulEquipment = createNeopleEpicSoulEquipment(clientFor('epicSoulRecovery'))
 
   return {
     account,
@@ -161,7 +175,7 @@ function createDatabaseSubscribers(
       read: (identity) => readEpicSoulEquipment(client, identity),
       save: (identity, equipment, fetchedAt) =>
         saveEpicSoulEquipment(client, identity, equipment, fetchedAt),
-      fetch: createNeopleEpicSoulEquipment(neople)
+      fetch: fetchEpicSoulEquipment
     },
     characterHistory: new DatabaseCharacterHistoryRepository(client),
     readAdventureNames: (characters) => characterSearch.readAdventureNames(characters),
@@ -173,26 +187,104 @@ function createDatabaseSubscribers(
     rankingStats: new DatabaseRankingStatsRepository(client),
     readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
+    createLabPrices: (reportSaveFailure) =>
+      new AuctionPriceService(
+        new DatabaseAuctionPriceRepository(client),
+        createAuctionListing(neople),
+        createNeopleLowestLevelListing(neople),
+        createNeopleItemSearch(neople),
+        reportSaveFailure
+      ),
     clearStats: new DatabaseClearStatsRepository(clearStatsClient)
+  }
+}
+
+type ApiNeople = ReturnType<typeof createPostgresNeopleBudget> & {
+  maintenance?: NeopleMaintenanceGuard
+}
+
+function createApiRequests(development: boolean, connection: ApiNeople) {
+  const dispatch = development ? createDevelopmentNeopleScheduler() : undefined
+  const active = new Set<Promise<unknown>>()
+  const shutdown = new AbortController()
+  let closing: Promise<void> | undefined
+
+  // 개발 큐의 대기 시간이 만료돼도 진행 중인 DB 호출과 늦게 받은 lease 반환은 끝까지 기다린다.
+  async function track<Result>(task: Promise<Result>): Promise<Result> {
+    active.add(task)
+
+    try {
+      return await task
+    } finally {
+      active.delete(task)
+    }
+  }
+
+  const schedule: ScheduleNeopleRequest = async (request, signal) => {
+    if (shutdown.signal.aborted) {
+      throw new NeopleRequestFailure('unavailable')
+    }
+
+    const combined = signal ? AbortSignal.any([signal, shutdown.signal]) : shutdown.signal
+
+    if (dispatch) {
+      return dispatch((onFetch, waiting) => track(request(onFetch, waiting)), combined)
+    }
+
+    return track(request(undefined, combined))
+  }
+
+  async function drain() {
+    shutdown.abort()
+    await Promise.allSettled([...active])
+    await connection.close()
+  }
+
+  return {
+    schedule,
+    stop: () => shutdown.abort(),
+    close() {
+      closing ??= drain()
+
+      return closing
+    }
   }
 }
 
 export function createApiRuntimeOptions(
   configuration: RuntimeConfiguration,
-  recordNeopleCall?: RecordNeopleCall,
+  connection: ApiNeople,
+  log?: NeopleRequestLog | RecordNeopleCall,
   createLocalStore = createMaintenanceStore
 ): ApiHttpAppOptions {
-  const schedule = configuration.development ? createDevelopmentNeopleScheduler() : undefined
+  const {
+    schedule,
+    stop: stopNeople,
+    close: closeNeople
+  } = createApiRequests(configuration.development, connection)
   const labIconCacheScope = configuration.development ? 'dev' : undefined
   const maintenanceClient =
     configuration.database && createDatabaseClient(configuration.database, MAINTENANCE_POOL)
   const localStore = maintenanceClient && createLocalStore(maintenanceClient)
   const readMaintenance = configuration.development ? undefined : localStore?.read
-  const maintenance = new NeopleMaintenance(
+  const guard = new NeopleMaintenance(
     configuration.development ? createDevelopmentMaintenanceStore(localStore) : localStore
   )
 
-  const neople = createNeopleClient(configuration.apiKey, recordNeopleCall, schedule, maintenance)
+  const maintenance = connection.maintenance ?? guard
+
+  function clientFor(feature: NeopleFeature) {
+    const logging = typeof log === 'function' ? log : log?.forFeature(feature)
+
+    return createNeopleClient(
+      configuration.apiKey,
+      logging,
+      schedule,
+      maintenance,
+      connection.budget
+    )
+  }
+
   const {
     readAdventureNames: readCandidateAdventureNames,
     readCharacterScores,
@@ -200,38 +292,48 @@ export function createApiRuntimeOptions(
     ...database
   } = createDatabaseSubscribers(
     configuration.database,
-    neople,
+    clientFor,
     configuration.development,
     configuration.discord
   )
 
+  const fetchProfessionListing = createAuctionListing(clientFor('professionPrices'))
+  const searchCharacters = createNeopleCharacterSearch(clientFor('characterSearch'))
+  const details = clientFor('characterDetails')
+  const fetchDetails = createNeopleCharacterDetails(details)
+  const fetchSection = createNeopleCharacterSection(details)
+  const fetchCatalogItems = createNeopleCatalog(clientFor('catalog'))
+  const catalog = new CatalogService(fetchCatalogItems)
+  const fetchCharacterImage = createNeopleCharacterImage(createNeopleImageClient(schedule))
+  const fetchShopGrade = createNeopleShopGrade(clientFor('todayGrade'))
+  const fetchSoulListing = createNeopleLowestListing(clientFor('soulPrices'))
+  const fetchConversionListing = createNeopleConversionListing(clientFor('conversionPrices'))
+  const findGameItem = createNeopleItemSearch(clientFor('itemSearch'))
+  const fetchSkillDetail = createNeopleSkillDetail(clientFor('skillRates'))
   const isMaintenance = () => maintenance.isBlocked()
-  const fetchProfessionListing = createAuctionListing(neople)
-  const fetchPackagePrices = createNeopleAuctionMarketPrices(neople)
+  const fetchPackagePrices = createNeopleAuctionMarketPrices(clientFor('packagePrices'))
 
   return {
     search: {
-      searchCharacters: createNeopleCharacterSearch(neople),
+      searchCharacters,
       readAdventureNames: readCandidateAdventureNames,
       readCharacterScores,
       searchStoredCharacters
     },
-    details: {
-      fetchDetails: createNeopleCharacterDetails(neople),
-      fetchSection: createNeopleCharacterSection(neople),
-      catalog: new CatalogService(createNeopleCatalog(neople))
-    },
+    details: { fetchDetails, fetchSection, catalog },
     ...database,
+    stopNeople,
+    closeNeople,
+    labIconCacheScope,
+    fetchCharacterImage,
+    todayGrade: { fetchShopGrade },
+    soulPrices: { fetchLowestListing: fetchSoulListing },
+    conversionPrices: { fetchLowestListing: fetchConversionListing },
     readMaintenance,
     closeDatabase: async () => {
-      await maintenance.close()
+      await guard.close()
       await Promise.all([maintenanceClient?.$disconnect(), database.closeDatabase?.()])
     },
-    labIconCacheScope,
-    fetchCharacterImage: createNeopleCharacterImage(createNeopleImageClient(schedule)),
-    todayGrade: { fetchShopGrade: createNeopleShopGrade(neople) },
-    soulPrices: { fetchLowestListing: createNeopleLowestListing(neople) },
-    conversionPrices: { fetchLowestListing: createNeopleConversionListing(neople) },
     packagePrices: {
       fetchManifest: () => fetchPackageMarketManifest(configuration.packageMarketUrl),
       fetchPrices: fetchPackagePrices,
@@ -243,9 +345,9 @@ export function createApiRuntimeOptions(
       isMaintenance,
       fetchLowestListing: fetchProfessionListing
     },
-    findGameItem: createNeopleItemSearch(neople),
+    findGameItem,
     skillRates: {
-      fetchSkillDetail: createNeopleSkillDetail(neople),
+      fetchSkillDetail,
       moduleDirectory: configuration.skillRatesModuleDirectory
     },
     httpsOptions: configuration.localHttps,
@@ -255,12 +357,25 @@ export function createApiRuntimeOptions(
 
 export async function createApiRuntime(
   configuration: RuntimeConfiguration,
-  recordNeopleCall: RecordNeopleCall
+  log: NeopleRequestLog,
+  environment: NodeJS.ProcessEnv
 ) {
-  const runtime = await createApiHttpApp(createApiRuntimeOptions(configuration, recordNeopleCall))
+  const service = configuration.development ? 'api-dev' : 'api'
+  const connection = createPostgresNeopleBudget(service, environment)
+  let options: ApiHttpAppOptions | undefined
 
-  // 첫 요청이 계산을 기다리지 않게 listen을 기다리지 않고 최신 주를 미리 계산한다. 실패는 진단 code로 남고 던지지 않는다.
-  runtime.refreshClearStats()
+  try {
+    options = createApiRuntimeOptions(configuration, connection, log)
+    const runtime = await createApiHttpApp(options)
 
-  return runtime
+    // 첫 요청이 계산을 기다리지 않게 listen을 기다리지 않고 최신 주를 미리 계산한다.
+    runtime.refreshClearStats()
+
+    return runtime
+  } catch (error) {
+    const close = options?.closeNeople ?? connection.close
+    await close().catch(() => undefined)
+
+    throw error
+  }
 }

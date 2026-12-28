@@ -203,6 +203,11 @@ describe('운영 화면', () => {
 
   it('수집 대기열은 탭 위에 늘 보이고, Job 탭에 스케줄, 다음 실행, 마지막 실행과 걸린 시간을, queue 탭에 queue를 보인다', async () => {
     const api = new FakeOpsApi()
+    api.queues = [
+      { name: 'timeline-sync', waiting: 5, running: 2 },
+      { name: 'enhancement-backfill', waiting: 0, running: 0 },
+      { name: 'season-backfill', waiting: 9870, running: 1 }
+    ]
     api.jobs = [
       statsJob(),
       job({ name: 'skill-style-sample', displayName: '스킬 스타일 표본 채우기', schedule: null })
@@ -236,7 +241,10 @@ describe('운영 화면', () => {
 
     await openTab('타임라인 queue')
 
-    expect(section('타임라인 queue').textContent).toContain('옛 시즌 백필9,8701')
+    const queues = section('타임라인 queue').textContent
+    expect(queues).toContain('타임라인 동기화52')
+    expect(queues).toContain('강화 백필00')
+    expect(queues).toContain('옛 시즌 백필9,8701')
     expect(section('수집 대기열').textContent).toContain('18,402')
     expect(container.querySelector('section[aria-label="job"]')).toBeNull()
   })

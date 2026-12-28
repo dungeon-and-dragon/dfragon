@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import { LRUCache } from 'lru-cache'
+import type { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalog/index.js'
 import type {
   LabCurrencyIcon,
@@ -517,7 +518,8 @@ export class LabItemService {
     private readonly repository: LabItemRepository,
     private readonly loadItemDetails: LoadItemDetails,
     private readonly findGameItem: FindGameItem,
-    private readonly iconCacheScope?: LabIconCacheScope
+    private readonly iconCacheScope?: LabIconCacheScope,
+    private readonly prices?: Pick<AuctionPriceService, 'refresh'>
   ) {}
 
   // Neople 아이템 검색은 크리쳐, 오라를 찾지 못해 운영 캐릭터가 착용한 id를 먼저 쓰고, 아무도 끼지 않은 아이템만 검색한다.
@@ -704,6 +706,7 @@ export class LabItemService {
       return []
     }
     const names = new Set(active.map(({ cardName }) => cardName))
+    await this.prices?.refresh(({ itemName }) => names.has(itemName))
     const prices = await this.repository.readLabItemPrices()
     const linked = prices.filter((row) => names.has(row.itemName))
     const { slots } = await this.enchantOptionsOf(linked, signal)
@@ -736,12 +739,18 @@ export class LabItemService {
   }
 
   async enchantOptions(signal: AbortSignal): Promise<LabEnchantOptions> {
+    await this.prices?.refresh(({ categories }) =>
+      categories.some((category) => ENCHANT_CATEGORIES.has(category))
+    )
     const rows = await this.repository.readLabItemPrices()
 
     return await this.enchantOptionsOf(rows, signal)
   }
 
   async slotItemOptions(): Promise<LabSlotItemOptions> {
+    await this.prices?.refresh(({ categories }) =>
+      SLOT_ITEM_CATEGORIES.some((slot) => categories.includes(SLOT_ITEM_LAB_CATEGORIES[slot]))
+    )
     const rows = await this.repository.readLabItemPrices()
 
     return await this.slotItemOptionsOf(rows)
@@ -749,6 +758,7 @@ export class LabItemService {
 
   /** 시뮬레이터 화면이 받는 마법부여와 칭호, 크리쳐, 오라 선택지를 실험실 목록 한 번 읽은 것으로 만든다. */
   async simulatorOptions(signal: AbortSignal): Promise<[LabEnchantOptions, LabSlotItemOptions]> {
+    await this.prices?.refresh()
     const rows = await this.repository.readLabItemPrices()
 
     return await Promise.all([this.enchantOptionsOf(rows, signal), this.slotItemOptionsOf(rows)])
@@ -771,6 +781,7 @@ export class LabItemService {
   }
 
   async get(signal: AbortSignal): Promise<LabItems> {
+    await this.prices?.refresh()
     const rows = await this.withGameItemIds(await this.repository.readLabItemPrices())
     const fames = await this.neopleFames(rows, signal)
     const toItem = (row: LabItemPriceRow) =>

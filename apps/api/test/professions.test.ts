@@ -6,6 +6,7 @@ import { ProfessionsService } from '../src/application/professions/index.js'
 import type { ProfessionPriceDependencies } from '../src/application/professions/ports.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 // Hono가 전역 Response를 바꿔도 경매장 응답은 fetch와 같은 구현으로 만든다.
@@ -97,7 +98,7 @@ async function runtimeOptions(environment: NodeJS.ProcessEnv = {}) {
     PROFESSIONS_CATALOG_URL: catalogUrl
   })
 
-  return createApiRuntimeOptions(configuration)
+  return createApiRuntimeOptions(configuration, testNeopleBudget())
 }
 
 async function startApi(

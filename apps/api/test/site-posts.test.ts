@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
+import { testNeopleBudget } from './fixtures/neople-budget.js'
 import type { PublicSitePosts } from '../src/application/site-posts/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
 import { createApiRuntimeOptions } from '../src/runtime/application.js'
@@ -7,7 +8,7 @@ import { readRuntimeConfiguration } from '../src/runtime/configuration.js'
 
 async function start(t: TestContext, sitePosts: PublicSitePosts) {
   const config = await readRuntimeConfiguration({ PORT: '3000', NEOPLE_API_KEY: 'synthetic-key' })
-  const options = await createApiRuntimeOptions(config)
+  const options = createApiRuntimeOptions(config, testNeopleBudget())
   const { app } = await createApiHttpApp({ ...options, sitePosts, writeAccessLog: () => undefined })
   t.after(() => app.close())
   await app.listen(0, '127.0.0.1')

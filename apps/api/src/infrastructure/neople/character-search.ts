@@ -64,13 +64,17 @@ function projectResponse(
 }
 
 export function createNeopleCharacterSearch(neople: NeopleClient): SearchCharacters {
-  return async (input) => {
+  return async (input, signal) => {
     try {
-      const { rows } = await neople.searchCharacters(input.serverId, {
-        characterName: input.characterName,
-        limit: input.limit,
-        wordType: input.wordType ?? 'full'
-      })
+      const { rows } = await neople.searchCharacters(
+        input.serverId,
+        {
+          characterName: input.characterName,
+          limit: input.limit,
+          wordType: input.wordType ?? 'full'
+        },
+        signal
+      )
 
       return projectResponse(rows, input)
     } catch (error) {

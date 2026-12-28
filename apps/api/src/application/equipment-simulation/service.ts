@@ -80,7 +80,8 @@ import type {
   LoadItemDetails,
   LoadSectionHistory,
   LoadSlotItemOptions,
-  LoadStoredCharacterScoreSource
+  LoadStoredCharacterScoreSource,
+  OrbScoreSource
 } from './ports.js'
 
 type OrbCatalog = Awaited<ReturnType<LabItemService['auctionOrbs']>>
@@ -279,13 +280,14 @@ export class EquipmentSimulationService {
   private async orbResults(
     identity: CharacterIdentity,
     orbs: OrbCatalog,
-    { payloads, role: characterRole, items, fetchedAt }: CharacterScoreSource,
+    source: OrbScoreSource,
     signal: AbortSignal
   ) {
+    const { payloads, role: characterRole, fetchedAt } = source
     const role = characterRole === 'synergy' ? 'dealer' : characterRole
     const calculator = cardScoreCalculator(characterRole)
     const worn = records(payloads.equipment.equipment)
-    const base = toScoreEngineInput(payloads, items)
+    let base: ScoreEngineInput | undefined
     const results = []
     let failure: PromiseRejectedResult | undefined
 
@@ -297,6 +299,12 @@ export class EquipmentSimulationService {
       if (!item || !orb.entry || !orb.effect) {
         continue
       }
+
+      if (base === undefined) {
+        const items = 'items' in source ? source.items : await source.loadItems()
+        base = toScoreEngineInput(payloads, items)
+      }
+
       const enchant = toNeopleEnchant(orb.entry)
       const input = { ...base, simulation: { equipment: [{ ...item, enchant }] } }
       const cardNames = new Map([[orb.slot, orb.cardName]])

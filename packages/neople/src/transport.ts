@@ -5,18 +5,21 @@ import ky, {
   type StandardSchemaV1InferOutput,
   isTimeoutError
 } from 'ky'
-import type { NeopleOperation, RecordNeopleCall } from './call-counter.js'
+import type { NeopleBudget } from './budget.js'
+import type { NeopleRequestLogging } from './request-log.js'
+import type { NeopleOperation } from './call-counter.js'
 import {
   NeopleRequestFailure,
   classifyNeopleUpstreamFailure,
   isCharacterNotFound,
+  isNeopleKeyRejected,
   neopleStatusFailureKind,
   toUpstreamResponse
 } from './failure.js'
 
 export type FetchTransport = (request: Request, init?: RequestInit) => Promise<Response>
 export type ScheduleNeopleRequest = <Result>(
-  request: (onFetch?: () => void) => Promise<Result>,
+  request: (onFetch?: () => void, scheduledSignal?: AbortSignal) => Promise<Result>,
   signal?: AbortSignal
 ) => Promise<Result>
 
@@ -43,11 +46,11 @@ export interface NeopleMaintenanceGuard {
   observeMaintenance(): void
 }
 
-export interface TransportDependencies {
+export interface TransportDependencies extends Partial<NeopleRequestLogging> {
   maintenance?: NeopleMaintenanceGuard
+  budget?: NeopleBudget
   fetch?: FetchTransport
   origin: string
-  recordCall?: RecordNeopleCall
   schedule?: ScheduleNeopleRequest
 }
 
@@ -89,8 +92,10 @@ function readBody(
       maintenance?.observeMaintenance()
     }
 
+    const characterNotFound = isCharacterNotFound(body)
+
     throw new NeopleRequestFailure(failure, {
-      characterNotFound: isCharacterNotFound(body),
+      characterNotFound,
       upstream
     })
   }
@@ -98,12 +103,29 @@ function readBody(
   return body
 }
 
+function requestFailure(error: unknown): NeopleRequestFailure {
+  if (error instanceof NeopleRequestFailure) {
+    return error
+  }
+
+  // 검증 issue에 응답 값이 담길 수 있어 원인으로 넘기지 않는다.
+  if (error instanceof SchemaValidationError) {
+    return new NeopleRequestFailure('api', { invalidResponse: true })
+  }
+
+  if (isTimeoutError(error)) {
+    return new NeopleRequestFailure('timeout')
+  }
+
+  return new NeopleRequestFailure('api', { cause: error })
+}
+
 export function createTransport(apiKey: string, deps: TransportDependencies): Transport {
   const { maintenance, recordCall, schedule = sendNeopleRequest } = deps
 
   function checkMaintenance() {
     if (maintenance?.isBlocked()) {
-      throw new NeopleRequestFailure('unavailable')
+      throw new NeopleRequestFailure('unavailable', { blockedBy: 'maintenance' })
     }
   }
 
@@ -117,6 +139,9 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
 
   return {
     async get(operation, path, schema, options = {}) {
+      const observation = deps.observe?.(operation)
+      let sent = false
+
       try {
         const refresh = maintenance?.refresh()
 
@@ -126,45 +151,99 @@ export function createTransport(apiKey: string, deps: TransportDependencies): Tr
 
         checkMaintenance()
 
-        return await schedule((onFetch) => {
-          const send = scheduledFetch(deps.fetch, onFetch)
+        return await schedule((onFetch, scheduledSignal) => {
+          let lease: Awaited<ReturnType<NeopleBudget['acquire']>> | undefined
+          let errorStatus: number | undefined
+
+          const send = scheduledFetch(deps.fetch, () => {
+            lease?.dispatched()
+            onFetch?.()
+          })
 
           return neople
             .get(path, {
               ...options,
+              signal: scheduledSignal ?? options.signal,
               fetch: async (request: Request, init?: RequestInit) => {
-                const refresh = maintenance?.refresh()
+                if (deps.budget) {
+                  lease = await deps.budget.acquire(request.signal, maintenance)
+                  checkMaintenance()
+                  request.signal.throwIfAborted()
+                  await lease.confirm()
+                } else {
+                  const refresh = maintenance?.refresh()
 
-                if (refresh) {
-                  await refresh
+                  if (refresh) {
+                    await refresh
+                  }
                 }
 
                 checkMaintenance()
                 request.signal.throwIfAborted()
                 recordCall?.(operation)
+                observation?.start()
+                sent = true
 
-                return send(request, init)
+                // 본문 수신이 끊기면 ky가 parseJson을 호출하지 않는다.
+                const response = await send(request, init)
+                errorStatus = response.ok ? undefined : response.status
+
+                if (errorStatus !== undefined) {
+                  lease?.observe({ status: errorStatus })
+                }
+
+                return response
               },
-              // Only parseJson sees the response status while ky's .json() keeps its timeout on the body read.
-              // Reading response.text() directly after awaiting the request would leave the body unbounded.
+              // ky의 .json()을 써야 본문을 읽는 동안에도 timeout이 적용된다.
               parseJson: (rawBody, { response }) => readBody(rawBody, response, maintenance)
             })
             .json(schema)
+            .then(
+              (result) => {
+                observation?.succeed(result)
+
+                return result
+              },
+              (error) => {
+                const failure =
+                  !sent && deps.budget && isTimeoutError(error)
+                    ? new NeopleRequestFailure('unavailable', { blockedBy: 'queueTimeout' })
+                    : requestFailure(error)
+
+                if (sent) {
+                  // 헤더의 HTTP 상태와 뒤늦게 읽은 본문 코드는 각각 별도 신호다.
+                  if (failure.upstream?.code) {
+                    lease?.observe({ code: failure.upstream.code })
+                  }
+
+                  observation?.fail(failure, options.signal?.aborted ?? false, errorStatus)
+
+                  // 본문이 끊겨도 헤더로 이미 키를 중단했다면 worker가 요청 행을 보존해야 한다.
+                  if (
+                    lease &&
+                    !failure.upstream &&
+                    (errorStatus === 429 || isNeopleKeyRejected({ status: errorStatus }))
+                  ) {
+                    throw new NeopleRequestFailure(failure.kind, {
+                      keyUnavailable: true,
+                      cause: failure
+                    })
+                  }
+                }
+
+                throw failure
+              }
+            )
+            .finally(() => lease?.release())
         }, options.signal)
       } catch (error) {
-        if (error instanceof NeopleRequestFailure) {
-          throw error
+        const failure = requestFailure(error)
+
+        if (!sent) {
+          observation?.reject(failure, options.signal?.aborted ?? false)
         }
 
-        // 검증 issue에 응답 값이 담길 수 있어 원인으로 넘기지 않는다.
-        if (error instanceof SchemaValidationError) {
-          throw new NeopleRequestFailure('api', { invalidResponse: true })
-        }
-
-        if (isTimeoutError(error)) {
-          throw new NeopleRequestFailure('timeout')
-        }
-        throw new NeopleRequestFailure('api', { cause: error })
+        throw failure
       }
     }
   }

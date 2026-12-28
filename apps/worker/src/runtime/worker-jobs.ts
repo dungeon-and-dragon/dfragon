@@ -1,18 +1,8 @@
 import type { DatabaseClient } from '@dfragon/database'
-import {
-  DatabaseAuctionPriceRepository,
-  DatabaseItemDictionaryRepository
-} from '@dfragon/server-core/infrastructure/database/index.js'
-import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
-import type {
-  FetchLowestLevelListing,
-  FetchLowestListing,
-  FindItem
-} from '@dfragon/server-core/application/auction-prices/ports.js'
+import { DatabaseItemDictionaryRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
 import { createItemDictionaryFillJob } from '#application/item-dictionary/index.js'
-import { createAuctionPriceJob } from '#application/auction-prices/index.js'
 import {
   createNotificationJob,
   NotificationService,
@@ -32,7 +22,6 @@ import {
   DatabaseStatsJobRepository,
   DatabaseJobRunCleanupRepository,
   DatabaseLabCandidateWearCountRepository,
-  DatabaseLabItemRepository,
   DatabaseNotificationRepository,
   DatabaseMaintenanceRepository
 } from '#infrastructure/database/index.js'
@@ -51,32 +40,17 @@ import {
 export type WorkerJobDependencies = {
   waitUntilAvailable: () => Promise<void>
   fetchItemDetails: FetchItemDetails
-  fetchLowestListing: FetchLowestListing
-  fetchLowestLevelListing: FetchLowestLevelListing
-  findItem: FindItem
 }
 
 export function createWorkerJobs(
   client: DatabaseClient,
-  {
-    waitUntilAvailable,
-    fetchItemDetails,
-    fetchLowestListing,
-    fetchLowestLevelListing,
-    findItem
-  }: WorkerJobDependencies
+  { waitUntilAvailable, fetchItemDetails }: WorkerJobDependencies
 ): JobDefinition[] {
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
   const itemDictionary = new ItemDictionaryService(
     new DatabaseItemDictionaryRepository(client),
     fetchItemDetails
-  )
-  const auctionPrices = new AuctionPriceService(
-    new DatabaseAuctionPriceRepository(client),
-    fetchLowestListing,
-    fetchLowestLevelListing,
-    findItem
   )
 
   const notices = new DnfMaintenanceNotices()
@@ -96,7 +70,6 @@ export function createWorkerJobs(
     createSetAdoptionJob(statsService),
     createItemAdoptionJob(statsService),
     createItemDictionaryFillJob(new DatabaseAcquisitionItemRepository(client), itemDictionary),
-    createAuctionPriceJob(new DatabaseLabItemRepository(client), auctionPrices),
     createLabCandidateWearCountJob(new DatabaseLabCandidateWearCountRepository(client))
   ]
 
