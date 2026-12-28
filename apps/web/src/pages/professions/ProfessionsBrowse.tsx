@@ -204,7 +204,7 @@ function RecipesByLevel({
   const sidebar = selectedKey !== undefined
   const layout = sidebar ? 'sidebar' : 'levels'
   const sectionClass = sidebar
-    ? 'relative max-h-[30rem] overflow-y-auto overscroll-y-contain'
+    ? 'relative h-0 min-h-[30rem] grow overflow-y-auto overscroll-y-contain'
     : 'flex flex-col gap-4'
   const groupClass = sidebar
     ? 'pb-2'
@@ -419,7 +419,7 @@ export function ProfessionDetailsList({
   const matches = query ? searchRecipes(recipes, items, query) : recipes
 
   return (
-    <aside className="hidden min-w-0 border-0 border-r border-solid border-line p-3 min-[1080px]:block">
+    <aside className="hidden min-w-0 flex-col border-0 border-r border-solid border-line p-3 min-[1080px]:flex">
       <RecipeSearch
         className="mb-4"
         label={SEARCH_LABEL}
