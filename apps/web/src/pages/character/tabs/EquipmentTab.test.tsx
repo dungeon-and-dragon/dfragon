@@ -51,6 +51,8 @@ it('딜러 장비 13칸 뒤에 오라, 크리쳐, 아티팩트를 그리고 정�
     tune: [{ level: 2, setPoint: 265 }],
     potency: { value: 90 }
   })
+  Object.assign(detail.creature!, { itemName: '[이벤트]운명을 담는 재단사' })
+  Object.assign(detail.creature!.artifact[1], { itemName: '기민한 [이벤트]적룡의 날개' })
   await render(detail)
 
   const rows = rowTexts()
@@ -66,11 +68,12 @@ it('딜러 장비 13칸 뒤에 오라, 크리쳐, 아티팩트를 그리고 정�
   expect(rows[12].slice(0, 3)).toEqual(['귀걸이', '강인한 절제의 귀걸이', '+8'])
   expect(rows.slice(13)).toEqual([
     ['오라', '고결한 영혼의 잔상', '-', ''],
-    ['크리쳐', '운명을 담는 재단사', '-', ''],
-    ['아티팩트', '[이벤트]타오르는 황혼의 공명', '', ''],
-    ['아티팩트', '기민한 적룡의 날개', '', ''],
+    ['크리쳐', '[이벤트]운명을 담는 재단사', '-', ''],
+    ['아티팩트', '타오르는 황혼의 공명', '', ''],
+    ['아티팩트', '기민한 [이벤트]적룡의 날개', '', ''],
     ['아티팩트', '빛을 머금은 이슬', '', '']
   ])
+  expect(detail.creature!.artifact[0].itemName).toBe('[이벤트]타오르는 황혼의 공명')
   expect(container.querySelector('tbody img')?.getAttribute('src')).toBe(
     'https://img-api.neople.co.kr/df/items/89c42c1d02e6749244ce518e9b34e1c7'
   )
@@ -95,7 +98,7 @@ it('크리쳐 없이 장착한 아티팩트를 슬롯 색 점과 등급 색 이�
   })
 
   expect(rowTexts()).toEqual([
-    ['아티팩트', '[이벤트]타오르는 황혼의 공명', '', ''],
+    ['아티팩트', '타오르는 황혼의 공명', '', ''],
     ['아티팩트', '기민한 적룡의 날개', '', ''],
     ['아티팩트', '빛을 머금은 이슬', '', '']
   ])
