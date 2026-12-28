@@ -3,23 +3,24 @@ import { skillAdoptionOf } from '#entities/ranking'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { skillLevelingJobSkillsFixture } from '#pages/character-simulator/api/skill-rates.fixture'
 import { skillDescriptionsRoute } from '#pages/character-simulator/api/skill-rates.handlers'
-import { SkillDescriptionSource } from '#pages/character-simulator/api/useSkillDescriptions'
-import { SkillDescriptionContent } from '#pages/character-simulator/components/SkillDescriptionTooltip'
+import { SkillDescriptionContent, SkillDescriptionSource } from '#pages/character-simulator'
 import { skillStatsCatalogFixture, skillStatsFixture } from '#pages/stats/api/skill-stats.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { SkillAdoptionTooltip } from '#widgets/skill-window/ui/SkillAdoptionTooltip'
+import { SkillAdoptionTooltip } from '#widgets/skill-window'
 import { boardParameters, boardViewport } from '../board-viewport'
 import './skillTooltip.css'
 
 const detail = storyCharacterDetail('dealer')
-const source = {
-  identity: detail.character,
-  skillIdsByName: new Map(skillLevelingJobSkillsFixture.map(({ name, skillId }) => [name, skillId]))
-}
+const skillIdsByName = new Map(
+  skillLevelingJobSkillsFixture.map(({ name, skillId }) => [name, skillId])
+)
+const source = { identity: detail.character, skillIdsByName }
+const descriptions = skillDescriptionsRoute(detail)
 const marks: typeof skillStatsCatalogFixture.marks = {
   evolution: ['./boards/ffe62b7353da.png', './boards/8cb1d43db5cb.png'],
   enhancement: ['./boards/b6bca15d7bf1.png', './boards/4e92cb625f55.png']
 }
+
 const skill = skillStatsCatalogFixture.job.skills[2]!
 const adoption = skillAdoptionOf(skillStatsFixture, {
   name: skill.name,
@@ -80,7 +81,7 @@ const meta = {
   title: 'Boards/스킬창 툴팁',
   id: 'boards-skill-tooltip',
   component: Comparison,
-  parameters: { ...boardParameters, publicWebTheme: true, msw: [skillDescriptionsRoute(detail)] },
+  parameters: { ...boardParameters, publicWebTheme: true, msw: [descriptions] },
   globals: boardViewport(1440)
 } satisfies Meta<typeof Comparison>
 export default meta

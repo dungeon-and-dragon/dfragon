@@ -22,7 +22,9 @@ const costume: ItemDetail = {
 }
 
 const card = storyCardDetail(STORY_CARD_ITEM_ID)
-const options = card.card && { slots: card.card.slots, rows: cardOptionRows(card.card, undefined) }
+const rows = card.card && cardOptionRows(card.card, undefined)
+const options = card.card && rows && { slots: card.card.slots, rows }
+const sword = storyItemDetail('sword')
 
 type Example = { label: string; item: ItemDetail; card?: ItemDetailCardOptions | null }
 
@@ -42,7 +44,7 @@ const examples: Example[] = [
     }
   },
   { label: '마법부여 카드', item: card, card: options },
-  { label: '장비', item: storyItemDetail('sword') }
+  { label: '장비', item: sword }
 ]
 
 function Comparison() {
