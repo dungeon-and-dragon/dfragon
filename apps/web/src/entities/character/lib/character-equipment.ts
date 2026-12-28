@@ -53,6 +53,7 @@ export type EquipmentView = Readonly<{
   set: EquipmentSet | null
   items: EquipmentRow[]
   creature: ItemView | null
+  artifacts: ReadonlyArray<ItemView & Readonly<{ slotColor: string | null }>>
   aura: ItemView | null
 }>
 
@@ -270,7 +271,15 @@ export function toEquipmentView(
   detail: Pick<CharacterDetailView, 'equipment' | 'creature' | 'avatar' | 'card'>
 ): EquipmentView {
   const role = enchantRole(detail.card)
-  const creature = detail.creature != null ? toItemView(detail.creature) : null
+  const creatureData = detail.creature
+  const creature =
+    creatureData != null && (creatureData.itemName != null || creatureData.itemId != null)
+      ? toItemView(creatureData)
+      : null
+  const artifacts =
+    creatureData?.artifact.flatMap((artifact) =>
+      artifact.itemName !== null ? [{ ...toItemView(artifact), slotColor: artifact.slotColor }] : []
+    ) ?? []
   const auraAvatar = detail.avatar.find(({ slotId }) => slotId === AURA_SLOT_ID)
   const aura = auraAvatar !== undefined ? toItemView(auraAvatar) : null
   const set = toMainEquipmentSet(detail.equipment.setItemInfo)
@@ -281,6 +290,7 @@ export function toEquipmentView(
       toEquipmentRow(item, role)
     ),
     creature,
+    artifacts,
     aura
   }
 }
