@@ -14,13 +14,23 @@ export function indexCrafts(catalog: ProfessionsCatalog) {
     crafts.set(key, choices)
   }
 
-  return { catalog, crafts }
+  function materialCrafts(itemKey: string) {
+    const choices = crafts.get(itemKey)
+
+    if (!choices || catalog.items[itemKey].name.endsWith(' 큐브 조각')) {
+      return []
+    }
+
+    return choices
+  }
+
+  return { catalog, crafts, materialCrafts }
 }
 
 export type RecipeIndex = ReturnType<typeof indexCrafts>
 
 export function priceItemKeys(
-  { catalog, crafts }: RecipeIndex,
+  { catalog, materialCrafts }: RecipeIndex,
   recipes: ProfessionCatalogRecipe[]
 ) {
   if (!recipes.length) {
@@ -42,7 +52,7 @@ export function priceItemKeys(
 
       visitedItemKeys.add(itemKey)
       keys.add(itemKey)
-      crafts.get(itemKey)?.forEach(visit)
+      materialCrafts(itemKey).forEach(visit)
     }
   }
 

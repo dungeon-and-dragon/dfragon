@@ -19,10 +19,13 @@ export function ProfessionIcon({
   item?: ProfessionCatalogItem
   size?: 'sm' | 'md'
 }) {
+  const fallback =
+    item?.name === '전이공간의 빛나는 용액' ? '/icons/professions/shining-solution.png' : null
+
   return (
     <ItemIcon
       itemId={null}
-      src={item ? professionItemIconUrl(item) : null}
+      src={item ? (professionItemIconUrl(item) ?? fallback) : null}
       rarity={itemRarityOfGrade(item?.rarity ?? null)}
       size={size}
     />
