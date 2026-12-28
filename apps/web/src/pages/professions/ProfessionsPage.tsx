@@ -1,48 +1,30 @@
 import {
   PROFESSION_KINDS,
   type ProfessionCatalogRecipe,
-  type ProfessionKind,
   type ProfessionsCatalog
 } from '@dfragon/lib/professions'
-import { Button, CloseIcon, IconButton, StatusChip, Switch, Tabs, Tooltip } from '@dfragon/ui'
-import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Button, ChevronRightIcon, StatusChip } from '@dfragon/ui'
+import { Link, useLocation, useNavigate } from '@tanstack/react-router'
+import { useMemo, useState } from 'react'
 import {
-  calculateRecipe,
   type CraftOptions,
   indexCrafts,
   priceItemKeys,
+  recordRecipeView,
   useProfessionCatalog,
   useProfessionPrices
 } from '#entities/profession'
-import { BottomSheet } from '#shared/ui/BottomSheet'
-import { RecipeColumns } from '#shared/ui/RecipeColumns'
-import { RecipeSearch } from '#shared/ui/RecipeSearch'
-import { RecipeGroupHeading } from '#shared/ui/RecipeTiles'
 import { StateMessage } from '#shared/ui/StateMessage'
+import { parseProfessionSearch, PROFESSION_PATHS } from './professionLocation'
+import { ProfessionDetailsList, ProfessionsBrowse } from './ProfessionsBrowse'
+import { ProfessionToolbar } from './ProfessionToolbar'
 import { RecipeDetails } from './RecipeDetails'
-import { RecipeGrid, type RecipeSelection, RecipeSummary } from './RecipeGrid'
 import { PROFESSIONS } from './recipeNavigation'
-import { recipeDisplayName } from './recipePresentation'
 import { useCraftOverrides } from './useCraftOverrides'
 import { useFavoriteRecipes } from './useFavoriteRecipes'
 
-const DETAIL_TITLE = '제작 비용 비교'
-const NARROW_QUERY = '(width < 768px)'
-
-function subscribeNarrow(onChange: () => void) {
-  const query = window.matchMedia(NARROW_QUERY)
-  query.addEventListener('change', onChange)
-
-  return () => query.removeEventListener('change', onChange)
-}
-
-function isNarrowScreen() {
-  return window.matchMedia(NARROW_QUERY).matches
-}
-
-function isServerNarrow() {
-  return false
-}
+const POPULAR_RECIPE_LIMIT = 9
+const TRAILING_SLASH = /\/$/
 
 export function ProfessionsPage() {
   const query = useProfessionCatalog()
@@ -60,32 +42,22 @@ export function ProfessionsPage() {
 
 function Calculator({
   catalog,
-  recipeKeys
+  recipeKeys,
+  popularRecipeKeys
 }: {
   catalog: ProfessionsCatalog
   recipeKeys: string[]
+  popularRecipeKeys: string[]
 }) {
-  const [profession, setProfession] = useState<ProfessionKind>('alchemist')
-  const [search, setSearch] = useState('')
-  const [levelOverrides, setLevelOverrides] = useState<Record<number, boolean>>({})
-  const [favoriteExpanded, setFavoriteExpanded] = useState(true)
-  const [selected, setSelected] = useState<RecipeSelection>()
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const isNarrow = useSyncExternalStore(subscribeNarrow, isNarrowScreen, isServerNarrow)
-
-  if (sheetOpen && !isNarrow) {
-    setSheetOpen(false)
-  }
-
-  const [tooltip] = useState(() => Tooltip.createHandle<string>())
-  const tooltipId = useId()
-  const [activeTriggerId, setActiveTriggerId] = useState<string>()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [browseSearch, setBrowseSearch] = useState<{ key?: string; value: string }>()
+  const historyKey = location.state.__TSR_key
+  const pathname = location.pathname.replace(TRAILING_SLASH, '')
+  const profession = PROFESSION_KINDS.find((kind) => PROFESSION_PATHS[kind] === pathname)
+  const { recipe: selectedKey } = parseProfessionSearch(location.search)
   const { craftOverridesByItemKey, saveOverrides } = useCraftOverrides()
   const { favorites, toggleFavorite } = useFavoriteRecipes()
-  const searchInput = useRef<HTMLInputElement>(null)
-  const favoriteSection = useRef<HTMLElement>(null)
-  const selectedButton = useRef<HTMLButtonElement>(null)
-  const scrollTarget = useRef<string | undefined>(undefined)
   const [useSpecialtyEquipment, setEquipment] = useState(false)
   const [useAbelloExchange, setExchange] = useState(false)
   const [edits, setEdits] = useState<Record<string, Partial<CraftOptions>>>({})
@@ -101,49 +73,51 @@ function Calculator({
     [visibleRecipes]
   )
 
-  const pricedRecipes = useMemo(
-    () =>
-      visibleRecipes.filter(
-        (recipe) => recipe.profession === profession || favorites.has(recipe.recipeKey)
-      ),
-    [visibleRecipes, profession, favorites]
-  )
-
-  const keys = useMemo(() => priceItemKeys(index, pricedRecipes), [index, pricedRecipes])
+  const candidate = selectedKey ? recipesByKey.get(selectedKey) : undefined
+  const selected = candidate?.profession === profession ? candidate : undefined
+  const keys = useMemo(() => priceItemKeys(index, selected ? [selected] : []), [index, selected])
   const { prices, failed, error, loading, retry } = useProfessionPrices(keys)
-  const favoriteRecipes = pricedRecipes.filter(({ recipeKey }) => favorites.has(recipeKey))
-  const professionRecipes = pricedRecipes.filter((recipe) => recipe.profession === profession)
-  const matches = professionRecipes.filter((recipe) => matchesSearch(recipe, search))
-  const groups = Map.groupBy(matches, ({ requiredLevel }) => requiredLevel)
-  const levels = [...groups].sort(([a], [b]) => a - b)
-  const firstOpenGroup = levels.find(([level]) => levelOverrides[level] !== false)
-  const firstRecipe = firstOpenGroup?.[1][0]
-  const desktopDefault = firstRecipe
-    ? { key: firstRecipe.recipeKey, group: firstRecipe.requiredLevel }
-    : undefined
+  const recipes = profession
+    ? visibleRecipes.filter((recipe) => recipe.profession === profession)
+    : visibleRecipes
 
-  const activeSelection = selected ?? (isNarrow ? undefined : desktopDefault)
-  const selectedRecipe = activeSelection ? recipesByKey.get(activeSelection.key) : undefined
+  const popular = popularRecipeKeys
+    .flatMap((recipeKey) => {
+      const recipe = recipesByKey.get(recipeKey)
 
-  function recipeOptions(recipeKey: string): CraftOptions {
-    return {
-      prices,
-      useSpecialtyEquipment,
-      useAbelloExchange,
-      craftOverridesByItemKey,
-      ...edits[recipeKey]
+      if (recipe && (!profession || recipe.profession === profession)) {
+        return [recipe]
+      }
+
+      return []
+    })
+    .slice(0, POPULAR_RECIPE_LIMIT)
+
+  function changeSearch(value: string) {
+    setBrowseSearch({ key: historyKey, value })
+  }
+
+  function openRecipe(recipe: ProfessionCatalogRecipe) {
+    if (recipe.recipeKey === selected?.recipeKey) {
+      return
     }
+
+    recordRecipeView(recipe.recipeKey)
+    navigate({
+      to: PROFESSION_PATHS[recipe.profession],
+      search: { recipe: recipe.recipeKey }
+    })
   }
 
   function updateSelectedRecipe({
     craftOverridesByItemKey: choices,
     ...patch
   }: Partial<CraftOptions>) {
-    if (selectedRecipe === undefined) {
+    if (selected === undefined) {
       return
     }
 
-    const { recipeKey } = selectedRecipe
+    const { recipeKey } = selected
 
     if (choices) {
       saveOverrides(choices)
@@ -156,302 +130,91 @@ function Calculator({
     setEdits((current) => ({ ...current, [recipeKey]: { ...current[recipeKey], ...patch } }))
   }
 
-  function matchesSearch(recipe: ProfessionCatalogRecipe, name: string) {
-    return recipeDisplayName(recipe, catalog.items).includes(name.trim())
-  }
-
-  function changeSearch(next: string) {
-    setSearch(next)
-    setLevelOverrides({})
-
-    if (
-      selectedRecipe !== undefined &&
-      selected?.group !== 'favorites' &&
-      !matchesSearch(selectedRecipe, next)
-    ) {
-      setSelected(undefined)
-    }
-  }
-
-  function showProfession(next: ProfessionKind, target?: ProfessionCatalogRecipe) {
-    setProfession(next)
-    setSearch('')
-    setLevelOverrides({})
-    setSelected(target ? { key: target.recipeKey, group: target.requiredLevel } : undefined)
-  }
-
-  function changeProfession(next: ProfessionKind) {
-    scrollTarget.current = undefined
-    setSheetOpen(false)
-    showProfession(next)
-  }
-
-  function openRecipe(target: ProfessionCatalogRecipe) {
-    scrollTarget.current = target.recipeKey
-    showProfession(target.profession, target)
-  }
-
-  function selectRecipe(selection: RecipeSelection, button: HTMLButtonElement) {
-    scrollTarget.current = undefined
-    setSelected(selection)
-
-    if (isNarrow) {
-      button.focus({ preventScroll: true })
-      setSheetOpen(true)
-    }
-  }
-
-  function revealRecipeButton(button: HTMLButtonElement) {
-    scrollTarget.current = undefined
-    const smooth = window.matchMedia('(prefers-reduced-motion: no-preference)').matches
-    button.scrollIntoView?.({ block: 'center', behavior: smooth ? 'smooth' : 'auto' })
-  }
-
-  function setSelectedButton(button: HTMLButtonElement | null) {
-    selectedButton.current = button
-
-    if (button && !isNarrow && scrollTarget.current === button.dataset.recipeKey) {
-      revealRecipeButton(button)
-      button.focus({ preventScroll: true })
-    }
-  }
-
-  function restoreSheetFocus() {
-    const button = selectedButton.current
-
-    if (button && scrollTarget.current === button.dataset.recipeKey) {
-      revealRecipeButton(button)
-    }
-
-    if (button) {
-      return button
-    }
-
-    return searchInput.current
-  }
-
-  function changeFavorite(key: string) {
-    const section = favoriteSection.current
-
-    if (section?.contains(document.activeElement)) {
-      const buttons = section.querySelectorAll<HTMLButtonElement>('[data-recipe-favorite] button')
-      const position = favoriteRecipes.findIndex(({ recipeKey }) => recipeKey === key)
-      const next = buttons[position + 1] ?? buttons[position - 1] ?? searchInput.current
-      next?.focus()
-    }
-
-    if (selected?.group === 'favorites' && selected.key === key) {
-      const recipe = recipesByKey.get(key)
-
-      if (recipe?.profession === profession && matchesSearch(recipe, search)) {
-        setLevelOverrides((current) => ({ ...current, [recipe.requiredLevel]: true }))
-        setSelected({ key, group: recipe.requiredLevel })
-      } else {
-        setSelected(undefined)
-        setSheetOpen(false)
-      }
-    }
-
-    toggleFavorite(key)
-  }
-
   function toggleSelectedFavorite() {
-    if (selectedRecipe !== undefined) {
-      changeFavorite(selectedRecipe.recipeKey)
+    if (selected) {
+      toggleFavorite(selected.recipeKey)
     }
   }
 
-  function toggleFavoriteSection() {
-    setFavoriteExpanded(!favoriteExpanded)
-
-    if (favoriteExpanded && selected?.group === 'favorites') {
-      setSelected(undefined)
-    }
-  }
-
-  function closeSheet() {
-    setSheetOpen(false)
-  }
-
-  function changeTooltip(open: boolean, { trigger }: { trigger: Element | undefined }) {
-    setActiveTriggerId(open ? trigger?.id : undefined)
-  }
-
-  function renderRecipeSummary({ payload }: { payload: string | undefined }) {
-    const recipe = payload !== undefined ? recipesByKey.get(payload) : undefined
-
-    if (activeTriggerId === undefined || recipe === undefined) {
-      return null
-    }
-
-    return (
-      <RecipeSummary
-        id={tooltipId}
-        recipe={recipe}
-        items={catalog.items}
-        cost={calculateRecipe(index, recipe, recipeOptions(recipe.recipeKey))}
-      />
-    )
-  }
-
-  const gridProps = {
-    items: catalog.items,
-    favorites,
-    onToggleFavorite: changeFavorite,
-    onSelect: selectRecipe,
-    selectedButtonRef: setSelectedButton,
-    tooltip: isNarrow ? undefined : { handle: tooltip, id: tooltipId, activeTriggerId }
-  }
-
-  const details = selectedRecipe && (
-    <RecipeDetails
-      key={selectedRecipe.recipeKey}
-      recipe={selectedRecipe}
-      navigation={{ index, shownRecipeKeys, openRecipe }}
-      options={recipeOptions(selectedRecipe.recipeKey)}
-      update={updateSelectedRecipe}
-      failed={failed}
-      favorite={favorites.has(selectedRecipe.recipeKey)}
-      onToggleFavorite={toggleSelectedFavorite}
-    />
-  )
+  const browseProps = { items: catalog.items, recipes, onOpen: openRecipe }
 
   return (
-    <Tabs.Root value={profession} onValueChange={changeProfession}>
-      <h1 className="sr-only">전문직업 계산기</h1>
-      <Tabs.List aria-label="전문직업">
-        {PROFESSION_KINDS.map((kind) => (
-          <Tabs.Tab key={kind} value={kind}>
-            {PROFESSIONS[kind]}
-          </Tabs.Tab>
-        ))}
-      </Tabs.List>
-      <Tabs.Panel value={profession} key={profession}>
-        <div className="section box-border flex flex-wrap items-center gap-3 px-4 md:grid md:grid-cols-[minmax(0,14rem)_auto] md:max-[1280px]:sticky md:max-[1280px]:left-0 md:max-[1280px]:max-w-[calc(100vw-var(--site-sidebar-width,0px)-var(--site-column-gap,0px)-var(--site-workspace-gutter,0px)-var(--spacing-4))]">
-          <RecipeSearch
-            className="flex-[1_1_10rem]"
-            inputRef={searchInput}
-            value={search}
-            onChange={changeSearch}
+    <>
+      {profession && <ProfessionToolbar profession={profession} />}
+      {selected ? (
+        <div className="grid min-[1080px]:grid-cols-[14rem_minmax(0,1fr)]">
+          <ProfessionDetailsList
+            key={selected.profession}
+            profession={selected.profession}
+            selected={selected}
+            {...browseProps}
           />
-          <div className="flex max-w-full flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 whitespace-nowrap">
-              <Switch checked={useSpecialtyEquipment} onCheckedChange={setEquipment} />
-              전용 장비
-            </label>
-            <label className="flex items-center gap-2 whitespace-nowrap">
-              <Switch checked={useAbelloExchange} onCheckedChange={setExchange} />
-              아벨로 교환
-            </label>
+          <div className="min-w-0">
+            <h1 className="sr-only">{PROFESSIONS[selected.profession]} 제작 비용 비교</h1>
+            <div className="flex justify-end px-4 pt-3 min-[1080px]:hidden">
+              <Link
+                to={PROFESSION_PATHS[selected.profession]}
+                search={{}}
+                className="btn btn-ghost btn-sm no-underline"
+              >
+                다른 물품 찾기
+                <ChevronRightIcon />
+              </Link>
+            </div>
+            {loading && (
+              <div className="px-4 py-2">
+                <StatusChip tone="neutral" role="status" busy>
+                  시세 조회 중
+                </StatusChip>
+              </div>
+            )}
+            {error && (
+              <div className="flex items-center gap-2 px-4 py-2">
+                <StatusChip tone="danger" role="status">
+                  시세 조회 실패
+                </StatusChip>
+                <Button size="sm" onClick={retry}>
+                  다시 조회
+                </Button>
+              </div>
+            )}
+            {keys.some((key) => prices[key]?.status === 'unavailable') && (
+              <div className="px-4 py-2">
+                <StatusChip tone="warning" role="status">
+                  일부 시세 조회 실패
+                </StatusChip>
+              </div>
+            )}
+            <RecipeDetails
+              key={selected.recipeKey}
+              recipe={selected}
+              navigation={{ index, shownRecipeKeys, openRecipe }}
+              options={{
+                prices,
+                useSpecialtyEquipment,
+                useAbelloExchange,
+                craftOverridesByItemKey,
+                ...edits[selected.recipeKey]
+              }}
+              update={updateSelectedRecipe}
+              failed={failed}
+              favorite={favorites.has(selected.recipeKey)}
+              onToggleFavorite={toggleSelectedFavorite}
+              onEquipmentChange={setEquipment}
+              onExchangeChange={setExchange}
+            />
           </div>
         </div>
-        <Tooltip.Root
-          handle={tooltip}
-          disabled={isNarrow}
-          disableHoverablePopup
-          onOpenChange={changeTooltip}
-        >
-          {renderRecipeSummary}
-        </Tooltip.Root>
-        {loading && (
-          <div className="px-4 py-2">
-            <StatusChip tone="neutral" role="status" busy>
-              시세 조회 중
-            </StatusChip>
-          </div>
-        )}
-        {error && (
-          <div className="flex items-center gap-2 px-4 py-2">
-            <StatusChip tone="danger" role="status">
-              시세 조회 실패
-            </StatusChip>
-            <Button size="sm" onClick={retry}>
-              다시 조회
-            </Button>
-          </div>
-        )}
-        {keys.some((key) => prices[key]?.status === 'unavailable') && (
-          <div className="px-4 py-2">
-            <StatusChip tone="warning" role="status">
-              일부 시세 조회 실패
-            </StatusChip>
-          </div>
-        )}
-        <RecipeColumns detailsLabel={DETAIL_TITLE} details={!isNarrow && details}>
-          {favoriteRecipes.length > 0 && (
-            <section ref={favoriteSection} aria-label="즐겨찾기">
-              <RecipeGroupHeading
-                name="즐겨찾기"
-                count={favoriteRecipes.length}
-                expanded={favoriteExpanded}
-                onToggle={toggleFavoriteSection}
-              />
-              {favoriteExpanded && (
-                <RecipeGrid
-                  {...gridProps}
-                  recipes={favoriteRecipes}
-                  group="favorites"
-                  selectedKey={
-                    activeSelection?.group === 'favorites' ? activeSelection.key : undefined
-                  }
-                />
-              )}
-            </section>
-          )}
-          {levels.map(([level, group]) => {
-            const expanded = levelOverrides[level] !== false
-
-            function toggle() {
-              setLevelOverrides((current) => ({ ...current, [level]: !expanded }))
-
-              if (expanded && selected?.group === level) {
-                setSelected(undefined)
-              }
-            }
-
-            return (
-              <div key={level}>
-                <RecipeGroupHeading
-                  name={`Lv. ${level}`}
-                  count={group.length}
-                  expanded={expanded}
-                  onToggle={toggle}
-                />
-                {expanded && (
-                  <RecipeGrid
-                    {...gridProps}
-                    recipes={group}
-                    group={level}
-                    selectedKey={activeSelection?.group === level ? activeSelection.key : undefined}
-                  />
-                )}
-              </div>
-            )
-          })}
-          {levels.length === 0 && (
-            <StateMessage kind="empty">
-              {professionRecipes.length ? '검색 결과가 없습니다.' : '등록된 제작법이 없습니다.'}
-            </StateMessage>
-          )}
-        </RecipeColumns>
-      </Tabs.Panel>
-      <BottomSheet
-        open={isNarrow && sheetOpen && selectedRecipe !== undefined}
-        title={DETAIL_TITLE}
-        onOpenChange={setSheetOpen}
-        finalFocus={restoreSheetFocus}
-        titleActions={
-          <IconButton
-            type="button"
-            size="sm"
-            aria-label="닫기"
-            icon={<CloseIcon />}
-            onClick={closeSheet}
-          />
-        }
-      >
-        {isNarrow && details}
-      </BottomSheet>
-    </Tabs.Root>
+      ) : (
+        <ProfessionsBrowse
+          search={browseSearch && browseSearch.key === historyKey ? browseSearch.value : ''}
+          onSearch={changeSearch}
+          profession={profession}
+          popular={popular}
+          favorites={favorites}
+          {...browseProps}
+        />
+      )}
+    </>
   )
 }

@@ -42,6 +42,9 @@ import { Route as LabEpicSoulsRouteImport } from './routes/lab.epic-souls'
 import { Route as LabMultisearchRouteImport } from './routes/lab.multisearch'
 import { Route as NoticesIndexRouteImport } from './routes/notices.index'
 import { Route as NoticesSlugRouteImport } from './routes/notices.$slug'
+import { Route as ProfessionsAlchemistRouteImport } from './routes/professions.alchemist'
+import { Route as ProfessionsDollControllerRouteImport } from './routes/professions.doll-controller'
+import { Route as ProfessionsEnchanterRouteImport } from './routes/professions.enchanter'
 import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
@@ -226,6 +229,22 @@ const NoticesSlugRoute = NoticesSlugRouteImport.update({
   path: '/notices/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfessionsAlchemistRoute = ProfessionsAlchemistRouteImport.update({
+  id: '/alchemist',
+  path: '/alchemist',
+  getParentRoute: () => ProfessionsRoute,
+} as any)
+const ProfessionsDollControllerRoute =
+  ProfessionsDollControllerRouteImport.update({
+    id: '/doll-controller',
+    path: '/doll-controller',
+    getParentRoute: () => ProfessionsRoute,
+  } as any)
+const ProfessionsEnchanterRoute = ProfessionsEnchanterRouteImport.update({
+  id: '/enchanter',
+  path: '/enchanter',
+  getParentRoute: () => ProfessionsRoute,
+} as any)
 const StatsCombosRoute = StatsCombosRouteImport.update({
   id: '/stats/combos',
   path: '/stats/combos',
@@ -331,7 +350,7 @@ export interface FileRoutesByFullPath {
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
-  '/professions': typeof ProfessionsRoute
+  '/professions': typeof ProfessionsRouteWithChildren
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
@@ -349,6 +368,9 @@ export interface FileRoutesByFullPath {
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
   '/notices/$slug': typeof NoticesSlugRoute
+  '/professions/alchemist': typeof ProfessionsAlchemistRoute
+  '/professions/doll-controller': typeof ProfessionsDollControllerRoute
+  '/professions/enchanter': typeof ProfessionsEnchanterRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -383,7 +405,7 @@ export interface FileRoutesByTo {
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
-  '/professions': typeof ProfessionsRoute
+  '/professions': typeof ProfessionsRouteWithChildren
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
@@ -401,6 +423,9 @@ export interface FileRoutesByTo {
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
   '/notices/$slug': typeof NoticesSlugRoute
+  '/professions/alchemist': typeof ProfessionsAlchemistRoute
+  '/professions/doll-controller': typeof ProfessionsDollControllerRoute
+  '/professions/enchanter': typeof ProfessionsEnchanterRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -435,7 +460,7 @@ export interface FileRoutesById {
   '/multisearch': typeof MultisearchRoute
   '/my': typeof MyRoute
   '/privacy': typeof PrivacyRoute
-  '/professions': typeof ProfessionsRoute
+  '/professions': typeof ProfessionsRouteWithChildren
   '/rankings': typeof RankingsRoute
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
@@ -453,6 +478,9 @@ export interface FileRoutesById {
   '/lab/epic-souls': typeof LabEpicSoulsRoute
   '/lab/multisearch': typeof LabMultisearchRoute
   '/notices/$slug': typeof NoticesSlugRoute
+  '/professions/alchemist': typeof ProfessionsAlchemistRoute
+  '/professions/doll-controller': typeof ProfessionsDollControllerRoute
+  '/professions/enchanter': typeof ProfessionsEnchanterRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -507,6 +535,9 @@ export interface FileRouteTypes {
     | '/lab/epic-souls'
     | '/lab/multisearch'
     | '/notices/$slug'
+    | '/professions/alchemist'
+    | '/professions/doll-controller'
+    | '/professions/enchanter'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -559,6 +590,9 @@ export interface FileRouteTypes {
     | '/lab/epic-souls'
     | '/lab/multisearch'
     | '/notices/$slug'
+    | '/professions/alchemist'
+    | '/professions/doll-controller'
+    | '/professions/enchanter'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -610,6 +644,9 @@ export interface FileRouteTypes {
     | '/lab/epic-souls'
     | '/lab/multisearch'
     | '/notices/$slug'
+    | '/professions/alchemist'
+    | '/professions/doll-controller'
+    | '/professions/enchanter'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -645,7 +682,7 @@ export interface RootRouteChildren {
   MultisearchRoute: typeof MultisearchRoute
   MyRoute: typeof MyRoute
   PrivacyRoute: typeof PrivacyRoute
-  ProfessionsRoute: typeof ProfessionsRoute
+  ProfessionsRoute: typeof ProfessionsRouteWithChildren
   RankingsRoute: typeof RankingsRoute
   SearchRoute: typeof SearchRoute
   SimulatorRoute: typeof SimulatorRoute
@@ -917,6 +954,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NoticesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/professions/alchemist': {
+      id: '/professions/alchemist'
+      path: '/alchemist'
+      fullPath: '/professions/alchemist'
+      preLoaderRoute: typeof ProfessionsAlchemistRouteImport
+      parentRoute: typeof ProfessionsRoute
+    }
+    '/professions/doll-controller': {
+      id: '/professions/doll-controller'
+      path: '/doll-controller'
+      fullPath: '/professions/doll-controller'
+      preLoaderRoute: typeof ProfessionsDollControllerRouteImport
+      parentRoute: typeof ProfessionsRoute
+    }
+    '/professions/enchanter': {
+      id: '/professions/enchanter'
+      path: '/enchanter'
+      fullPath: '/professions/enchanter'
+      preLoaderRoute: typeof ProfessionsEnchanterRouteImport
+      parentRoute: typeof ProfessionsRoute
+    }
     '/stats/combos': {
       id: '/stats/combos'
       path: '/stats/combos'
@@ -1039,6 +1097,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ProfessionsRouteChildren {
+  ProfessionsAlchemistRoute: typeof ProfessionsAlchemistRoute
+  ProfessionsDollControllerRoute: typeof ProfessionsDollControllerRoute
+  ProfessionsEnchanterRoute: typeof ProfessionsEnchanterRoute
+}
+
+const ProfessionsRouteChildren: ProfessionsRouteChildren = {
+  ProfessionsAlchemistRoute: ProfessionsAlchemistRoute,
+  ProfessionsDollControllerRoute: ProfessionsDollControllerRoute,
+  ProfessionsEnchanterRoute: ProfessionsEnchanterRoute,
+}
+
+const ProfessionsRouteWithChildren = ProfessionsRoute._addFileChildren(
+  ProfessionsRouteChildren,
+)
+
 interface AdventuresOwnedAdventureIdRouteChildren {
   AdventuresOwnedAdventureIdEquipmentRoute: typeof AdventuresOwnedAdventureIdEquipmentRoute
   AdventuresOwnedAdventureIdTimelineRoute: typeof AdventuresOwnedAdventureIdTimelineRoute
@@ -1080,7 +1154,7 @@ const rootRouteChildren: RootRouteChildren = {
   MultisearchRoute: MultisearchRoute,
   MyRoute: MyRoute,
   PrivacyRoute: PrivacyRoute,
-  ProfessionsRoute: ProfessionsRoute,
+  ProfessionsRoute: ProfessionsRouteWithChildren,
   RankingsRoute: RankingsRoute,
   SearchRoute: SearchRoute,
   SimulatorRoute: SimulatorRoute,

@@ -8,6 +8,12 @@ const failureResponses: Record<ProfessionFailureKind, FailureResponse> = {
       error: { code: 'INVALID_PROFESSION_ITEMS', message: '가격을 조회할 아이템을 확인해 주세요.' }
     }
   },
+  recipeViewRequest: {
+    status: 400,
+    body: {
+      error: { code: 'INVALID_PROFESSION_RECIPE', message: '제조법을 확인해 주세요.' }
+    }
+  },
   visibility: {
     status: 503,
     body: {

@@ -42,6 +42,7 @@ const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
+const PROFESSIONS_PATH = /^\/professions(?:\/|$)/
 const NOTICES: MenuItem = { label: '공지사항', to: '/notices', Icon: HomeIcon }
 const DUNGEON_LIFE: MenuItem = { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon }
 const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
@@ -78,7 +79,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
       },
       { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
       { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
-      { label: '전문직업 계산기', to: '/professions', Icon: PlusIcon }
+      { label: '전문직업 계산기', to: '/professions', currentOn: PROFESSIONS_PATH, Icon: PlusIcon }
     ]
   }
 ]

@@ -7,3 +7,4 @@ export {
 } from './lib/calculate'
 export { indexCrafts, priceItemKeys, type RecipeIndex } from './lib/recipes'
 export { useProfessionCatalog, useProfessionPrices } from './api/professions'
+export { recordRecipeView } from './api/recipe-views'
