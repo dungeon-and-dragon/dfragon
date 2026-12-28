@@ -73,7 +73,7 @@ it.each(['/notices', '/notices?category=unknown'])(
       expect(html).not.toContain('href="/blog/forest-band"')
       expect(html).not.toContain('[예시]')
       expect(requested).not.toContain('/blog/packages/forest-band/prices')
-      expect(html).not.toMatch(SEARCH_FORM)
+      expect(html).toMatch(SEARCH_FORM)
       expect(html).not.toContain('href="/blog/professions-leveling"')
       expect(requested).not.toContain('/items/profession-prices')
       expect(html).not.toContain('직업별 스킬 채택률과 개화 분포 집계')

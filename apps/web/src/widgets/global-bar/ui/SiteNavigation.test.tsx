@@ -10,6 +10,7 @@ import { act, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { SiteNavigation } from './SiteNavigation'
 
@@ -64,7 +65,13 @@ async function render(path: string, browserHistory = false) {
     : createMemoryHistory({ initialEntries: [path] })
 
   const router = createRouter({ routeTree, history })
-  await act(async () => root.render(<RouterProvider router={router} />))
+  await act(async () =>
+    root.render(
+      <TestQueryClient>
+        <RouterProvider router={router} />
+      </TestQueryClient>
+    )
+  )
 
   return router
 }
@@ -191,9 +198,10 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
       (link) => !link.pathname.startsWith('/blog/')
     )
     expect(links).toHaveLength(15)
-    expect(links.slice(-3).map((link) => [link.textContent, link.pathname])).toEqual([
+    expect(links.slice(-4).map((link) => [link.textContent, link.pathname])).toEqual([
       ['던전앤라이프', '/dungeon-life'],
       ['아카이브', '/archive'],
+      ['공지사항', '/notices'],
       ['블로그', '/blog']
     ])
     for (const link of links) {
@@ -222,11 +230,30 @@ it.each([
   }
 })
 
-it('캐릭터 상세에서는 검색 메뉴를 선택하고 모바일 헤더에 페이지명을 표시하지 않는다', async () => {
+it('캐릭터 상세에서는 검색 메뉴를 선택하고 데스크톱 헤더에서만 검색창을 표시한다', async () => {
   await render('/c/cain/character1')
 
   expect(desktopMenu().querySelector('a[aria-current="page"]')?.textContent).toBe('검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('캐릭터 상세')
+  expect(
+    container.querySelector('.site-account-bar input[aria-label="캐릭터 이름"]')
+  ).not.toBeNull()
+  expect(container.querySelector('.site-mobile-header form[role="search"]')).toBeNull()
+})
+
+it.each(['/', '/?characterName=하늘&serverId=all', '/?adventureName=모험단', '/simulator/'])(
+  '%s에서는 헤더에 검색창을 두지 않는다',
+  async (path) => {
+    await render(path)
+
+    expect(container.querySelector('header form[role="search"]')).toBeNull()
+  }
+)
+
+it('캐릭터별 장비 시뮬레이터의 헤더에서도 일반 캐릭터를 검색할 수 있다', async () => {
+  await render('/c/cain/character1/simulator')
+
+  expect(container.querySelector('.site-account-bar form[aria-label="검색"]')).not.toBeNull()
 })
 
 it('모바일 드로어는 안쪽 여백을 눌러도 유지하고 바깥 클릭 때 열기 버튼으로 포커스를 돌린다', async () => {

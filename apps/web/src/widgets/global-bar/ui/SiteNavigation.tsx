@@ -22,6 +22,7 @@ import { Link, type LinkProps, useLinkProps, useLocation } from '@tanstack/react
 import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
+import { CharacterSearchBox } from './CharacterSearchBox'
 import { SiteAccount, SiteAccountBar } from './SiteAccount'
 import { TodayGrade } from './TodayGrade'
 
@@ -88,9 +89,7 @@ function groupLinks(group: MenuGroup): MenuItem[] {
   return group.items.flatMap((item) => [item, ...(item.children ?? [])])
 }
 
-function currentItem(pathname: string): MenuItem | undefined {
-  const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
-
+function currentItem(path: string): MenuItem | undefined {
   if (path === NOTICES.to || path.startsWith('/notices/')) {
     return NOTICES
   }
@@ -205,16 +204,17 @@ function Navigation({
   blogPosts,
   pathname,
   current,
+  grade,
   onClick
 }: {
   blogPosts: readonly BlogPostSummary[]
   pathname: string
   current: MenuItem | undefined
+  grade: number | null
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   return (
     <nav className="site-nav" aria-label="사이트 메뉴">
-      <NavigationLink item={NOTICES} current={current === NOTICES} onClick={onClick} />
       {MENU_GROUPS.map((group) => (
         <NavigationGroup
           key={group.label}
@@ -226,6 +226,7 @@ function Navigation({
       ))}
       <NavigationLink item={DUNGEON_LIFE} current={current === DUNGEON_LIFE} onClick={onClick} />
       <NavigationLink item={ARCHIVE} current={current === ARCHIVE} onClick={onClick} />
+      <NavigationLink item={NOTICES} current={current === NOTICES} onClick={onClick} />
       <div className="site-nav-group">
         <NavigationLink item={BLOG} current={current === BLOG} onClick={onClick} />
         {blogPosts.length > 0 && (
@@ -246,6 +247,9 @@ function Navigation({
           </ul>
         )}
       </div>
+      <div className="mt-2 px-1 text-right">
+        <TodayGrade grade={grade} />
+      </div>
     </nav>
   )
 }
@@ -264,7 +268,9 @@ export function SiteNavigation({
 }) {
   const grade = useTodayGrade()
   const { pathname, href } = useLocation()
-  const current = currentItem(pathname)
+  const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
+  const current = currentItem(path)
+  const showSearch = path !== '/' && path !== '/simulator'
   const drawerId = useId()
   const drawer = useRef<HTMLDialogElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -385,7 +391,7 @@ export function SiteNavigation({
       <SiteAccountBar>
         <div className="site-brand-group">
           <Brand />
-          <TodayGrade grade={grade} />
+          {showSearch && <CharacterSearchBox size="header" />}
         </div>
       </SiteAccountBar>
 
@@ -405,15 +411,12 @@ export function SiteNavigation({
           />
           <Brand />
         </div>
-        <div className="site-brand-group">
-          <TodayGrade grade={grade} />
-          <SiteAccount />
-        </div>
+        <SiteAccount />
       </header>
 
       <aside className="site-sidebar">
         <div className="site-sidebar-inner">
-          <Navigation blogPosts={blogPosts} pathname={pathname} current={current} />
+          <Navigation blogPosts={blogPosts} pathname={pathname} current={current} grade={grade} />
         </div>
       </aside>
 
@@ -429,24 +432,22 @@ export function SiteNavigation({
         <div className="site-sidebar-inner">
           <header className="site-sidebar-header">
             <Brand onClick={selectFromDrawer} />
-            <div className="site-brand-group">
-              <TodayGrade grade={grade} />
-              <IconButton
-                autoFocus
-                ref={setDrawerAutofocus}
-                {...closeCommand}
-                size="sm"
-                type="button"
-                aria-label="사이트 메뉴 닫기"
-                icon={<CloseIcon className="size-icon-sm" />}
-                onClick={dismissDrawer}
-              />
-            </div>
+            <IconButton
+              autoFocus
+              ref={setDrawerAutofocus}
+              {...closeCommand}
+              size="sm"
+              type="button"
+              aria-label="사이트 메뉴 닫기"
+              icon={<CloseIcon className="size-icon-sm" />}
+              onClick={dismissDrawer}
+            />
           </header>
           <Navigation
             blogPosts={blogPosts}
             pathname={pathname}
             current={current}
+            grade={grade}
             onClick={selectFromDrawer}
           />
         </div>
