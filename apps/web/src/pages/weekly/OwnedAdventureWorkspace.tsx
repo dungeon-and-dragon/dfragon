@@ -10,7 +10,7 @@ import {
   type TableSort
 } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { AccountRequestError, type OwnedAdventure, accountErrorMessage } from '#entities/account'
 import {
   DEFAULT_ROSTER_PREFERENCES,
@@ -24,7 +24,8 @@ import { CharacterMetric } from '#widgets/character-table'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
-  type RosterColumn
+  type RosterColumn,
+  type RosterLayout
 } from './AdventureRosterTable'
 import { AdventureRefreshButton } from './AdventureTabsForm'
 import { GroupStatus } from './OwnedGroupStatus'
@@ -421,13 +422,17 @@ function AllAdventuresView({
     )
   }
 
-  function renderCombinedToolbar(columnSettings?: React.JSX.Element): React.JSX.Element {
+  function renderCombined(
+    contents?: React.JSX.Element,
+    columnSettings?: React.JSX.Element
+  ): React.JSX.Element {
     return (
       <>
         {renderFilterBar(columnSettings)}
         {groups.map((group) => (
           <GroupStatus key={group.adventure.adventureId} group={group} />
         ))}
+        {contents}
       </>
     )
   }
@@ -451,7 +456,7 @@ function AllAdventuresView({
         {view === 'grouped' && renderFilterBar()}
         {view === 'combined' &&
           (allRows.length === 0 ? (
-            renderCombinedToolbar()
+            renderCombined()
           ) : (
             <Roster
               key={`${accountId}:${resetVersion}`}
@@ -460,7 +465,7 @@ function AllAdventuresView({
               draft={draft}
               showAdventure
               filter={filter}
-              renderToolbar={renderCombinedToolbar}
+              renderLayout={renderCombined}
               sorting={combinedSorting}
               onSortingChange={setCombinedSorting}
               pageIndex={safeCombinedPageIndex}
@@ -529,7 +534,7 @@ function Roster({
   registerChangedGroup,
   showAdventure,
   filter,
-  renderToolbar,
+  renderLayout,
   sorting,
   onSortingChange,
   pageIndex,
@@ -539,7 +544,7 @@ function Roster({
   columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   showAdventure?: boolean
   filter?: RosterFilterState
-  renderToolbar?: (columnSettings: React.JSX.Element) => React.JSX.Element
+  renderLayout?: RosterLayout
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
   pageIndex?: number
@@ -567,7 +572,7 @@ function Roster({
       showAdventure={showAdventure}
       draft={draft}
       filter={filter}
-      renderToolbar={renderToolbar}
+      renderLayout={renderLayout}
       sorting={sorting}
       onSortingChange={onSortingChange}
       onResetPreferences={resetRosterPreferences}
@@ -594,6 +599,14 @@ function GroupCard({
   filter: RosterFilterState
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
+  const [open, setOpen] = useState(defaultOpen)
+  const [previousDefaultOpen, setPreviousDefaultOpen] = useState(defaultOpen)
+  if (previousDefaultOpen !== defaultOpen) {
+    setPreviousDefaultOpen(defaultOpen)
+    setOpen(defaultOpen)
+  }
+
+  const contentId = useId()
   const { adventure } = group
   const groupRows = rosterRows(group)
   const groupColumns = rosterColumns([group])
@@ -608,38 +621,85 @@ function GroupCard({
     onNavigate({ adventureId: adventure.adventureId })
   }
 
-  return (
-    <section className="site-panel">
-      <div className="relative">
-        <details open={defaultOpen} className="group">
-          <summary className="focus-ring-inset flex min-h-row cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 pe-16 [&::-webkit-details-marker]:hidden">
+  function toggleGroup(): void {
+    setOpen(!open)
+  }
+
+  function renderGroup(
+    contents?: React.JSX.Element,
+    columnSettings?: React.JSX.Element,
+    clearSorting?: React.JSX.Element
+  ): React.JSX.Element {
+    const showClearSorting = open && clearSorting !== undefined
+    const contentClass = contents ? 'border-t border-line' : undefined
+    const columns = showClearSorting
+      ? '@min-[520px]/group-card:grid-cols-[minmax(0,max-content)_minmax(max-content,1fr)_auto_auto]'
+      : '@min-[520px]/group-card:grid-cols-[minmax(0,max-content)_minmax(max-content,1fr)_auto]'
+
+    return (
+      <section className="site-panel @container/group-card">
+        <header
+          className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 ${columns}`}
+        >
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={contentId}
+            title={adventure.adventureName}
+            className="group/disclosure focus-ring-inset col-start-1 row-start-1 flex min-h-(--height-control-sm) min-w-0 cursor-pointer items-center gap-2"
+            onClick={toggleGroup}
+          >
             <ChevronDownIcon
               aria-hidden="true"
-              className="size-icon-sm text-fg-muted group-not-open:-rotate-90"
+              className="size-icon-sm shrink-0 -rotate-90 text-fg-muted group-aria-expanded/disclosure:rotate-0"
             />
             <AdventureRosterLabel
               name={adventure.adventureName}
               color={ADVENTURE_COLORS[adventure.color]}
             />
-            {groupRows.length > 0 && (
-              <>
+          </button>
+          <div className="col-start-2 row-start-1 flex items-center gap-1 @min-[520px]/group-card:col-start-3 @max-[520px]/group-card:[&_.btn]:h-(--height-control-md)">
+            <Button size="sm" variant="ghost" onClick={openManage}>
+              관리
+            </Button>
+            {open && columnSettings}
+          </div>
+          {groupRows.length > 0 && (
+            <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-2 ps-6 @min-[520px]/group-card:contents">
+              <div className="flex items-center gap-2 whitespace-nowrap @min-[520px]/group-card:col-start-2 @min-[520px]/group-card:row-start-1">
                 <span className="num text-xs text-fg-subtle">{countText}</span>
                 <span className="inline-flex items-baseline gap-1 text-xs text-fg-subtle">
                   <span>평균 명성</span>
                   <CharacterMetric kind="fame" value={summary.averageFame} />
                 </span>
-              </>
-            )}
-          </summary>
+              </div>
+              {showClearSorting && (
+                <div className="ms-auto @min-[520px]/group-card:col-start-4 @min-[520px]/group-card:row-start-1">
+                  {clearSorting}
+                </div>
+              )}
+            </div>
+          )}
+        </header>
+        <div id={contentId} className={open ? contentClass : 'hidden'}>
           <GroupStatus group={group} />
-          <Roster key={rosterKey} groupList={[group]} filter={filter} {...rosterActions} />
-        </details>
-        <div className="absolute end-3 top-2">
-          <Button size="sm" variant="ghost" onClick={openManage}>
-            관리
-          </Button>
+          {contents}
         </div>
-      </div>
-    </section>
+      </section>
+    )
+  }
+
+  if (groupRows.length === 0) {
+    return renderGroup()
+  }
+
+  return (
+    <Roster
+      key={rosterKey}
+      groupList={[group]}
+      filter={filter}
+      renderLayout={renderGroup}
+      {...rosterActions}
+    />
   )
 }
