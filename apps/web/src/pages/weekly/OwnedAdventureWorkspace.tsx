@@ -20,7 +20,6 @@ import {
 } from '#shared/ui/table-preferences'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { CharacterMetric } from '#widgets/character-table'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
@@ -54,8 +53,7 @@ import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
   hasActiveRosterFilters,
-  matchesRosterFilter,
-  summarizeRosterGroup
+  matchesRosterFilter
 } from './roster-filter'
 import { VisibilityActions } from './RosterVisibility'
 import { useVisibilityDraft, type VisibilityDraft } from './useVisibilityDraft'
@@ -609,13 +607,18 @@ function GroupCard({
   const contentId = useId()
   const { adventure } = group
   const groupRows = rosterRows(group)
-  const groupColumns = rosterColumns([group])
   const filtered = hasActiveRosterFilters(filter)
-  const matchedRows = filtered
-    ? groupRows.filter((row) => matchesRosterFilter(row, groupColumns, filter))
-    : groupRows
-  const summary = summarizeRosterGroup(matchedRows, groupRows.length)
-  const countText = filtered ? `${summary.count} / ${summary.totalCount}명` : `${summary.count}명`
+  const totalCount = groupRows.length
+  let countText = `${totalCount}명`
+
+  if (filtered) {
+    const groupColumns = rosterColumns([group])
+    const matchedCount = groupRows.filter((row) =>
+      matchesRosterFilter(row, groupColumns, filter)
+    ).length
+
+    countText = `${matchedCount} / ${totalCount}명`
+  }
 
   function openManage(): void {
     onNavigate({ adventureId: adventure.adventureId })
@@ -666,13 +669,9 @@ function GroupCard({
           </div>
           {groupRows.length > 0 && (
             <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-2 ps-6 @min-[520px]/group-card:contents">
-              <div className="flex items-center gap-2 whitespace-nowrap @min-[520px]/group-card:col-start-2 @min-[520px]/group-card:row-start-1">
-                <span className="num text-xs text-fg-subtle">{countText}</span>
-                <span className="inline-flex items-baseline gap-1 text-xs text-fg-subtle">
-                  <span>평균 명성</span>
-                  <CharacterMetric kind="fame" value={summary.averageFame} />
-                </span>
-              </div>
+              <span className="num whitespace-nowrap text-xs text-fg-subtle @min-[520px]/group-card:col-start-2 @min-[520px]/group-card:row-start-1">
+                {countText}
+              </span>
               {showClearSorting && (
                 <div className="ms-auto @min-[520px]/group-card:col-start-4 @min-[520px]/group-card:row-start-1">
                   {clearSorting}
