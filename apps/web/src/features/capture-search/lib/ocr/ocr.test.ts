@@ -37,7 +37,7 @@ const image = {
 beforeEach(() => {
   NativeWorker.instances = []
   vi.stubGlobal('Worker', NativeWorker)
-  vi.stubGlobal('document', { baseURI: 'file:///app/out/frontend/index.html' })
+  vi.stubGlobal('document', { baseURI: 'https://example.test/lab/multisearch' })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -45,12 +45,12 @@ afterEach(() => {
 })
 
 describe('PaddleOCR worker 수명', () => {
-  it('로컬 모델 초기화 후 worker가 보낸 상위 두 후보를 그대로 반환한다', async () => {
+  it('/lab/multisearch에서 웹 루트의 모델을 초기화하고 상위 두 후보를 그대로 반환한다', async () => {
     const creating = createPartyOcrWorker(new AbortController().signal)
     const native = NativeWorker.latest
-    expect(native.postMessage).toHaveBeenCalledWith({ root: 'file:///app/out/frontend/ocr/' })
     native.reply({ ready: true })
     const worker = await creating
+    expect(native.postMessage).toHaveBeenCalledWith({ root: 'https://example.test/ocr/' })
     const recognizing = worker.recognize(image)
     native.reply({
       candidates: [
