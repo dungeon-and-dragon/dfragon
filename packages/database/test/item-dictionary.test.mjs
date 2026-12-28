@@ -207,7 +207,10 @@ test('사전에 없거나 등급이 빈 획득 itemId는 고른 장비 code와 �
   skip: port === undefined
 }, async () => {
   const character = { serverId: 'cain', characterId: 'item-dictionary' }
-  const range = { start: at('2024-12-01T00:00:00'), end: at('2025-02-01T00:00:00') }
+  const start = at('2025-01-09T06:00:00')
+  const end = at('2025-02-01T00:00:00')
+  const since = at('2025-01-10T00:00:00')
+  const range = { start, end }
   const legacyCharacter = { serverId: 'cain', characterId: 'item-dictionary-legacy' }
 
   await recordItemDictionary(client, [armorEntry(ids.weapon, '태초')])
@@ -226,7 +229,7 @@ test('사전에 없거나 등급이 빈 획득 itemId는 고른 장비 code와 �
       acquisition(505, at('2025-01-10T03:00:00'), ids.oath, '레어'),
       acquisition(550, at('2025-01-10T04:00:00'), ids.oath, '태초'),
       acquisition(554, at('2025-01-10T05:00:00'), ids.craftedOath, '레어'),
-      acquisition(505, at('2025-01-01T00:00:00'), ids.beforeSeason, '태초'),
+      acquisition(505, start, ids.beforeSeason, '태초'),
       acquisition(560, at('2025-01-10T06:00:00'), ids.otherCode, '태초')
     ],
     []
@@ -245,7 +248,7 @@ test('사전에 없거나 등급이 빈 획득 itemId는 고른 장비 code와 �
       equipmentCodes: [505, 513],
       equipmentRarities: ['에픽', '태초'],
       oathCodes: [550, 554],
-      since: at('2025-01-09T06:00:00')
+      since
     }),
     [ids.unfilledArmor, ids.craftedOath, ids.rare, ids.oath].toSorted()
   )

@@ -1,6 +1,9 @@
 import type { TimelineCharacter, TimelineSyncRequest } from '@dfragon/database'
 import { isSyncedRecently } from '@dfragon/server-core/application/character-timeline/index.js'
-import type { SeasonBackfillJob } from '@dfragon/server-core/domain/character-timeline/index.js'
+import {
+  type SeasonBackfillJob,
+  TIMELINE_COLLECTION_START
+} from '@dfragon/server-core/domain/character-timeline/index.js'
 import type { TimelineSyncRequestRepository } from './repository.js'
 
 const characterKey = ({ serverId, characterId }: TimelineCharacter) => `${serverId}/${characterId}`
@@ -47,17 +50,17 @@ export class TimelineSyncRequestService {
   }
 
   async requestSeasonBackfill(jobs: readonly SeasonBackfillJob[]): Promise<void> {
-    if (jobs.length === 0) {
-      return
+    const requests = jobs
+      .filter(({ range }) => range.start >= TIMELINE_COLLECTION_START)
+      .map(({ character, seasonId }) => ({
+        ...syncRequest(character),
+        kind: 'season-backfill' as const,
+        seasonId
+      }))
+
+    if (requests.length > 0) {
+      await this.repository.request(requests)
     }
-
-    const requests = jobs.map(({ character, seasonId }) => ({
-      ...syncRequest(character),
-      kind: 'season-backfill' as const,
-      seasonId
-    }))
-
-    await this.repository.request(requests)
   }
 
   // 옛 시즌 받기 요청 행이 남아 있는 시즌이 받는 중인 시즌이다.

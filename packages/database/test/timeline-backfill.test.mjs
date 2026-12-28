@@ -9,6 +9,9 @@ import {
 
 const port = process.env.DFRAGON_TEST_TIMELINE_PORT
 const restartMigration = '20261117130000_restart_enhancement_backfill'
+const blockRetiredMigration = '20261229170000_block_retired_timeline'
+const dropRetiredMigration = '20261229170100_drop_retired_timeline'
+const clearProgressMigration = '20261229170200_clear_retired_enhancement_progress'
 const migrationsDirectory = new URL('../prisma/migrations/', import.meta.url)
 
 const connect = (database) =>
@@ -90,52 +93,152 @@ const nameChange = event(102, at('2020-02-01T00:00:00'), '캐릭터명 변경', 
   beforeName: '합성이전',
   afterName: '합성이후'
 })
-const adventureNameChange = event(105, at('2020-02-01T12:00:00'), '모험단명 변경', {
-  beforeName: '합성모험단',
-  afterName: '새합성모험단'
-})
 const amplify = item(402, at('2020-02-03T00:00:00'), '아이템 증폭')
 
-test('시작할 때 대기 중이거나 중단된 강화 백필 요청만 지우고 재시작해도 이력, 진행 위치와 다른 요청을 보존한다', {
+test('중천 전 타임라인 migration은 기록과 요청을 지우고 중천 시작부터는 보존한다', {
   skip: port === undefined
 }, async (t) => {
-  const client = await migratedDatabase(t, 'timeline_backfill_retired')
+  const database = 'timeline_backfill_retired'
+  await recreateDatabase(database)
+  const client = connect(database)
+  t.after(() => client.$disconnect())
+  await runMigrationsBefore(client, blockRetiredMigration)
+
   const startedAt = at('2026-11-01T00:00:00')
-  const progress = at('2020-02-29T00:00:00')
-  const waiting = { ...character, kind: 'enhancement-backfill' }
-  const running = { ...waiting, characterId: 'interrupted', startedAt }
-  const sync = { ...character, kind: 'sync', startedAt, awaitedAt: startedAt }
-  const season = { ...character, kind: 'season-backfill', seasonId: 10 }
+  const since = at('2025-01-09T06:00:00')
+  const before = new Date(since.getTime() - 1)
+  const keptEvent = { ...character, ...event(201, since, '중천') }
+  const protectedCodes = [100, 101, 102, 103, 104, 105, 199, 401, 402]
+  const protectedEvents = protectedCodes.map((code) => ({
+    ...character,
+    ...event(code, before, '보존', { code })
+  }))
+  const retiredEvent = { ...character, ...event(201, before, '선계') }
+  const protectedItems = [
+    '2017-09-21T00:00:00',
+    '2018-08-09T06:00:00',
+    '2020-01-09T06:00:00',
+    '2022-03-17T06:00:00',
+    '2023-09-14T06:00:00'
+  ].flatMap((time) => {
+    const occurredAt = at(time)
 
-  await recoverTimelineSyncRequests(client)
-  await client.timelineEvent.createMany({
-    data: [
-      { ...character, ...nameChange },
-      { ...character, ...adventureNameChange }
-    ]
+    return [401, 402].map((code) => ({
+      ...character,
+      ...item(code, occurredAt, '보존'),
+      itemRarity: '에픽',
+      itemId: 'synthetic-item',
+      data: { result: true, after: 12 }
+    }))
   })
-  await client.timelineItem.create({ data: { ...character, ...amplify } })
-  await client.timelineSyncState.create({
-    data: { ...character, enhancementBackfilledUntil: progress }
-  })
-  await client.timelineSyncRequest.createMany({ data: [waiting, running, sync, season] })
-
-  const stored = async () => {
-    const events = await client.timelineEvent.findMany({ orderBy: { id: 'asc' } })
-    const items = await client.timelineItem.findMany()
-    const states = await client.timelineSyncState.findMany()
-
-    return { events, items, states }
+  const keptItem = { ...character, ...item(403, since, '중천') }
+  const retiredItem = { ...character, ...item(403, before, '선계') }
+  const retainedItemData = [...protectedItems, keptItem]
+  const keptCount = {
+    ...character,
+    code: 505,
+    occurredAt: since,
+    itemRarity: '레전더리',
+    count: 1,
+    equipmentLevel: 115
   }
-  const requests = () => client.timelineSyncRequest.findMany({ orderBy: { kind: 'asc' } })
-  const history = await stored()
-  const active = (await requests()).filter(({ kind }) => kind !== 'enhancement-backfill')
-  const recovered = active.map((request) => ({ ...request, startedAt: null }))
+  const retiredCount = { ...keptCount, occurredAt: before }
+  const keptState = { ...character, seasonId: 10, backfilledUntil: since, completedAt: startedAt }
+  const retiredState = { ...keptState, seasonId: 9, backfilledUntil: before }
+  const sync = { ...character, kind: 'sync', seasonId: 0, startedAt, awaitedAt: startedAt }
+  const season = { ...character, kind: 'season-backfill', seasonId: 10, startedAt }
+  const retiredSeason = { ...season, seasonId: 9 }
+  const enhancement = { ...sync, kind: 'enhancement-backfill' }
 
+  await client.timelineEvent.createMany({ data: [...protectedEvents, keptEvent, retiredEvent] })
+  const retainedEvents = await client.timelineEvent.findMany({
+    where: { OR: [{ code: { in: protectedCodes } }, { occurredAt: { gte: since } }] },
+    orderBy: { id: 'asc' }
+  })
+  await client.timelineItem.createMany({ data: [...retainedItemData, retiredItem] })
+  const retainedItems = await client.timelineItem.findMany({
+    where: { OR: [{ code: { in: protectedCodes } }, { occurredAt: { gte: since } }] },
+    orderBy: { id: 'asc' }
+  })
+  const lastInserted = await client.timelineItem.findFirstOrThrow({ orderBy: { id: 'desc' } })
+  await client.timelineItemCount.createMany({ data: [keptCount, retiredCount] })
+  await client.timelineSeasonBackfill.createMany({ data: [keptState, retiredState] })
+  await client.timelineSyncRequest.createMany({ data: [sync, season, retiredSeason, enhancement] })
+  const requests = () => client.timelineSyncRequest.findMany({ orderBy: { seasonId: 'asc' } })
+  const retainedRequests = (await requests()).filter(
+    ({ kind, seasonId }) => kind === 'sync' || (kind === 'season-backfill' && seasonId === 10)
+  )
+  await client.timelineSyncState.create({
+    data: {
+      ...character,
+      syncedFrom: since,
+      syncedUntil: startedAt,
+      enhancementBackfilledUntil: before
+    }
+  })
+
+  await runMigration(client, blockRetiredMigration)
+  await assert.rejects(client.timelineEvent.create({ data: retiredEvent }))
+  await assert.rejects(client.timelineSeasonBackfill.create({ data: retiredState }))
+  await assert.rejects(client.timelineSyncRequest.create({ data: retiredSeason }))
+  await assert.rejects(client.timelineSyncRequest.create({ data: enhancement }))
+
+  await runMigration(client, dropRetiredMigration)
+  await runMigration(client, clearProgressMigration)
+  assert.deepEqual(await client.timelineEvent.findMany({ orderBy: { id: 'asc' } }), retainedEvents)
+  assert.deepEqual(await client.timelineItem.findMany({ orderBy: { id: 'asc' } }), retainedItems)
+  const inserted = await client.timelineItem.create({ data: keptItem })
+  assert.ok(inserted.id > lastInserted.id)
+  assert.deepEqual(await client.timelineItemCount.findMany(), [keptCount])
+  assert.deepEqual(await client.timelineSeasonBackfill.findMany(), [keptState])
+  assert.deepEqual(await requests(), retainedRequests)
+  assert.deepEqual(
+    await client.timelineSyncState.findUniqueOrThrow({
+      where: { serverId_characterId: character },
+      select: { syncedFrom: true, syncedUntil: true, enhancementBackfilledUntil: true }
+    }),
+    { syncedFrom: since, syncedUntil: startedAt, enhancementBackfilledUntil: null }
+  )
+  assert.deepEqual(
+    (await client.season.findMany({ orderBy: { id: 'asc' }, select: { id: true } })).map(
+      ({ id }) => id
+    ),
+    [5, 6, 7, 8, 9, 10, 11]
+  )
+  assert.deepEqual(
+    await client.$queryRaw`
+      SELECT inhrelid::regclass::text AS name
+      FROM pg_inherits
+      WHERE inhparent IN ('timeline_items'::regclass, 'timeline_item_counts'::regclass)
+      ORDER BY name`,
+    [
+      { name: 'timeline_item_counts_season_10' },
+      { name: 'timeline_item_counts_season_11' },
+      { name: 'timeline_items_season_10' },
+      { name: 'timeline_items_season_11' },
+      { name: 'timeline_items_season_5' },
+      { name: 'timeline_items_season_6' },
+      { name: 'timeline_items_season_7' },
+      { name: 'timeline_items_season_8' },
+      { name: 'timeline_items_season_9' }
+    ]
+  )
+  await assert.rejects(client.timelineItem.create({ data: retiredItem }))
+  await assert.rejects(client.timelineItemCount.create({ data: retiredCount }))
+  const recoveredRequests = retainedRequests.map((request) => ({ ...request, startedAt: null }))
   for (let run = 0; run < 2; run++) {
     await recoverTimelineSyncRequests(client)
-    assert.deepEqual(await requests(), recovered)
-    assert.deepEqual(await stored(), history)
+    assert.deepEqual(await requests(), recoveredRequests)
+    assert.deepEqual(
+      await client.timelineEvent.findMany({ orderBy: { id: 'asc' } }),
+      retainedEvents
+    )
+    assert.deepEqual(await client.timelineItem.findMany({ orderBy: { id: 'asc' } }), [
+      ...retainedItems,
+      inserted
+    ])
+    assert.deepEqual(await client.timelineItemCount.findMany(), [keptCount])
+    assert.deepEqual(await client.timelineSeasonBackfill.findMany(), [keptState])
   }
 })
 

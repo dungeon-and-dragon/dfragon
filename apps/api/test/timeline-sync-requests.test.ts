@@ -75,10 +75,20 @@ test('옛 시즌 받기 요청을 넣으면 그 시즌만 받는 중이고, 행�
   const service = new TimelineSyncRequestService(requests.repository, clock)
   const start = new Date('2025-01-09T06:00:00+09:00')
   const end = new Date('2026-03-26T05:59:00+09:00')
+  const retiredStart = new Date('2023-09-14T06:00:00+09:00')
+  const retiredEnd = new Date('2025-01-09T05:59:00+09:00')
   const range = { start, end }
+  const retired = {
+    character,
+    seasonId: 9,
+    range: { start: retiredStart, end: retiredEnd }
+  }
 
-  await service.requestSeasonBackfill([{ character, seasonId: 10, range }])
+  await service.requestSeasonBackfill([retired, { character, seasonId: 10, range }])
 
+  assert.deepEqual(requests.inserted, [
+    { ...syncOf(character.characterId), kind: 'season-backfill', seasonId: 10 }
+  ])
   assert.deepEqual([...(await service.readSeasonBackfillRunning([character]))], [10])
   assert.deepEqual(
     [...(await service.readSeasonBackfillRunning([{ serverId: 'siroco', characterId: 'other' }]))],

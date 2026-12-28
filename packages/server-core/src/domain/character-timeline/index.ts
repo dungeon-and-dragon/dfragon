@@ -28,13 +28,12 @@ export {
   toStoredTimeline
 } from './item-counts.js'
 export type { ItemDictionary, StoredTimeline } from './item-counts.js'
-export { TIMELINE_RECORD_DELAY_MS, splitTimelineRanges } from './ranges.js'
+export {
+  TIMELINE_COLLECTION_START,
+  TIMELINE_RECORD_DELAY_MS,
+  splitTimelineRanges
+} from './ranges.js'
 export { TIMELINE_CODES, isTimelineCode, toTimelineInputs } from './rows.js'
 export type { TimelineInputs, TimelineRow } from './rows.js'
-export {
-  findSeasonBackfillRange,
-  toCharacterSeasonBackfillRange,
-  toSeasonBackfillRange,
-  toSeasonTimelineStart
-} from './season-backfill.js'
+export { findSeasonBackfillRange, toCharacterSeasonBackfillRange } from './season-backfill.js'
 export type { SeasonBackfillJob, SeasonBackfillTarget } from './season-backfill.js'

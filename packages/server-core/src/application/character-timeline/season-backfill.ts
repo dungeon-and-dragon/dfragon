@@ -1,5 +1,9 @@
 import type { SeasonBackfillState, TimelineRange } from '@dfragon/database'
-import { type SeasonBackfillJob, splitTimelineRanges } from '#domain/character-timeline/index.js'
+import {
+  type SeasonBackfillJob,
+  TIMELINE_COLLECTION_START,
+  splitTimelineRanges
+} from '#domain/character-timeline/index.js'
 import type { FetchCharacterTimeline } from './ports.js'
 import type { SeasonBackfillRepository } from './repository.js'
 import { type TimelineItemDictionary, lookupStoredTimeline } from './stored-timeline.js'
@@ -11,7 +15,7 @@ function backfillStart(range: TimelineRange, state: SeasonBackfillState | undefi
     return range.start
   }
 
-  return new Date(state.backfilledUntil.getTime() + MINUTE_MS)
+  return new Date(Math.max(state.backfilledUntil.getTime() + MINUTE_MS, range.start.getTime()))
 }
 
 export class SeasonBackfillService {
@@ -23,6 +27,10 @@ export class SeasonBackfillService {
 
   // 끝까지 받은 캐릭터는 다시 부르지 않는다. 실패하면 그 자리에서 멈추고, 다음 요청이 저장한 구간 뒤부터 이어 받는다.
   async backfill({ character, seasonId, range }: SeasonBackfillJob): Promise<void> {
+    if (range.start < TIMELINE_COLLECTION_START) {
+      return
+    }
+
     const state = await this.repository.readState(character, seasonId)
 
     if (state?.completedAt != null) {

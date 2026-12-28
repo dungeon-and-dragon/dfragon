@@ -24,10 +24,9 @@ try {
 
   const recent = { serverId: 'cain', characterId: 'timeline-request-recent-success' }
   const partial = { serverId: 'cain', characterId: 'timeline-request-partial' }
-  const enhancementBackfilledUntil = new Date('2024-12-01T00:00:00+09:00')
 
   await recordTimelineSyncSuccess(client, recent)
-  await client.timelineSyncState.create({ data: { ...partial, enhancementBackfilledUntil } })
+  await client.timelineSyncState.create({ data: partial })
   await requests.request([recent, partial])
   assert.deepEqual(await requestRows(recent.characterId), [])
   assert.deepEqual(await requestRows(partial.characterId), [
@@ -39,7 +38,7 @@ try {
       where: { serverId_characterId: partial },
       select: { enhancementBackfilledUntil: true }
     }),
-    { enhancementBackfilledUntil }
+    { enhancementBackfilledUntil: null }
   )
 
   // 옛 시즌 받기 요청 행이 남은 시즌만 그 요청을 넣은 캐릭터들에게 받는 중이다.
