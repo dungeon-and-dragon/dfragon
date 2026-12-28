@@ -6,6 +6,7 @@ import { CharacterSearchBox } from '#widgets/global-bar'
 import { AdventureSearchResult } from './AdventureSearchResult'
 import { CharacterSearchResult } from './CharacterSearchResult'
 import { SearchPanel } from './SearchPanel'
+import { WorldBossRankings } from './WorldBossRankings'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -27,6 +28,9 @@ export function CharacterSearchScreen({
     return (
       <SearchPanel showLogo>
         <CharacterSearchBox key={draft} size="large" adventureDraft={draft} />
+        <div className="world-boss-slot w-full max-w-[640px]">
+          {hydrated && <WorldBossRankings />}
+        </div>
       </SearchPanel>
     )
   }
