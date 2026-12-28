@@ -1,9 +1,4 @@
-import {
-  ItemIcon,
-  itemPartClasses,
-  itemRarityOfGrade,
-  rarityTextClasses
-} from '#entities/character'
+import { ItemIcon, itemRarityOfGrade, rarityTextClasses } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { Tooltip, TableScroll, useDataTable } from '@dfragon/ui'
@@ -211,7 +206,7 @@ function LabItemName({
 
   if (item.itemId !== null) {
     return (
-      <ItemTooltip itemId={item.itemId} iconUrl={item.iconUrl} role={role} footer={footer}>
+      <ItemTooltip itemId={item.itemId} role={role} footer={footer}>
         {name}
       </ItemTooltip>
     )
@@ -226,7 +221,7 @@ function LabItemName({
       <Tooltip.Root>
         <Tooltip.Trigger delay={0} closeDelay={0} render={name} />
         <Tooltip.Popup side="right" align="start" sideOffset={8}>
-          <div className="tooltip-card tooltip-item">{footer}</div>
+          <div className="tooltip-item">{footer}</div>
         </Tooltip.Popup>
       </Tooltip.Root>
     )
@@ -243,7 +238,7 @@ function LabItemName({
   }
 
   return (
-    <ItemDetailTooltip item={detail} iconUrl={item.iconUrl} role={role} footer={footer}>
+    <ItemDetailTooltip item={detail} role={role} footer={footer}>
       {name}
     </ItemDetailTooltip>
   )
@@ -261,18 +256,13 @@ function CurrencyTooltip({ cost }: { cost: LabCurrencyCost }): React.JSX.Element
         }
       />
       <Tooltip.Popup side="left" align="start" sideOffset={8}>
-        <div className="tooltip-card tooltip-item">
-          <div className="tooltip-card-head item-card-head">
-            <img
-              src={cost.iconUrl}
-              alt=""
-              className={`${itemPartClasses.iconFrameless} size-[24px]`}
-            />
+        <div className="tooltip-item">
+          <div className="item-card">
             <b className="item-card-name">{cost.currencyName}</b>
+            {cost.description !== null && (
+              <p className="tooltip-card-section whitespace-pre-line">{cost.description}</p>
+            )}
           </div>
-          {cost.description !== null && (
-            <p className="tooltip-card-section whitespace-pre-line">{cost.description}</p>
-          )}
         </div>
       </Tooltip.Popup>
     </Tooltip.Root>
