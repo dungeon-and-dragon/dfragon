@@ -427,9 +427,7 @@ export function AdventureShell({
         </div>
       </div>
 
-      <div className="site-footer">
-        <SiteFooter />
-      </div>
+      <SiteFooter />
 
       <dialog
         id={drawerId}

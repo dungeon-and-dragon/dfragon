@@ -14,6 +14,10 @@ export function SiteFrame({
 }) {
   const main = useRef<HTMLElement>(null)
 
+  function focusMain(): void {
+    main.current?.focus({ preventScroll: true })
+  }
+
   return (
     <div className="site-frame">
       <div className="site-workspace">
@@ -24,10 +28,7 @@ export function SiteFrame({
           </main>
         </div>
       </div>
-      <div className="site-footer">
-        <SiteFooter />
-        {footerDetails}
-      </div>
+      <SiteFooter onBackToTop={focusMain}>{footerDetails}</SiteFooter>
     </div>
   )
 }
