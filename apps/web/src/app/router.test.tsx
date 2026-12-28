@@ -58,7 +58,7 @@ import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
-import { publishedForestBand } from '#testing/test-support/site-posts'
+import { forestBand, publishedForestBand } from '#testing/test-support/site-posts'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 
 const NO_FAME = { baseline: null, simulated: null }
@@ -376,19 +376,45 @@ it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다',
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
 })
 
-it('공지사항에서 분류만 바꿔도 숨긴 글을 메뉴에서 뺀다', async () => {
-  const link = 'a[href="/blog/forest-band"]'
-  server.use(...publishedForestBand)
+it('공지사항에서 블로그 탭으로 이동하면 숨긴 글을 메뉴, 목록, 탭 개수에서 뺀다', async () => {
+  const article = { ...forestBand, hasBody: true }
+  const other = { ...article, slug: 'another', title: '다른 글', analysisKey: null }
+  let posts = [article, other]
+
+  function feedState() {
+    const tabs = [...container.querySelectorAll('main [role="tab"]')]
+    const menu = [...siteMenu().querySelectorAll('a[href^="/blog/"]')]
+    const listed = [...container.querySelectorAll('main [role="tabpanel"] h2 a')]
+    const labels = tabs.map((tab) => tab.textContent)
+    const menuTitles = menu.map((link) => link.textContent)
+    const titles = listed.map((link) => link.textContent)
+
+    return { menuTitles, titles, labels }
+  }
+
+  server.use(http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts })))
   window.history.replaceState(null, '', '/notices')
   await act(async () => root.render(<WebApp host={host} />))
-  await vi.waitFor(() => expect(siteMenu().querySelector(link)).not.toBeNull())
+  await vi.waitFor(() =>
+    expect(feedState()).toEqual({
+      menuTitles: [article.title, other.title],
+      titles: [article.title, other.title],
+      labels: ['전체2', '도구', '블로그2', '통계', '업데이트']
+    })
+  )
 
-  server.use(http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts: [] })))
-  await clickText('main [role="tab"]', '통계')
+  posts = [other]
+  await clickText('main [role="tab"]', '블로그2')
 
   expect(window.location.pathname).toBe('/notices')
-  expect(new URLSearchParams(window.location.search).get('category')).toBe('stats')
-  await vi.waitFor(() => expect(siteMenu().querySelector(link)).toBeNull())
+  expect(new URLSearchParams(window.location.search).get('category')).toBe('blog')
+  await vi.waitFor(() =>
+    expect(feedState()).toEqual({
+      menuTitles: [other.title],
+      titles: [other.title],
+      labels: ['전체1', '도구', '블로그1', '통계', '업데이트']
+    })
+  )
 })
 
 it.each(['/notices?category=unknown', '/notices?category=blog&category=tool'])(
