@@ -164,6 +164,73 @@ test('운영 app은 배치 Neople 키 관리 경로에 404를 반환한다', asy
   }
 })
 
+test('가입 회원 경로는 가입된 계정의 표시 항목과 총원만 주고 페이지 크기를 50으로 고정한다', async (t) => {
+  const member = {
+    id: 9007199254740993n,
+    displayName: '회원1',
+    username: 'member_1',
+    adventureCount: 2,
+    joinedAt: new Date('2026-12-24T15:00:00.000Z'),
+    discordUserId: 'fake-discord-id',
+    avatarUrl: 'https://example.test/avatar',
+    sessions: ['fake-session']
+  }
+  const read = t.mock.fn<NonNullable<OpsHttpAppOptions['members']>['read']>(
+    async (page, _pageSize) => {
+      const members = page === 1 ? [member] : []
+
+      return { members, total: 1 }
+    }
+  )
+  const request = await startOpsApp(t, { members: { read } })
+
+  const first = await request('/api/members')
+  assert.equal(first.status, 200)
+  assert.deepEqual(await first.json(), {
+    members: [
+      {
+        id: '9007199254740993',
+        displayName: '회원1',
+        username: 'member_1',
+        adventureCount: 2,
+        joinedAt: '2026-12-24T15:00:00.000Z'
+      }
+    ],
+    total: 1
+  })
+  const second = await request('/api/members?page=2')
+  assert.equal(second.status, 200)
+  assert.deepEqual(await second.json(), { members: [], total: 1 })
+  assert.deepEqual(
+    read.mock.calls.map(({ arguments: args }) => args),
+    [
+      [1, 50],
+      [2, 50]
+    ]
+  )
+})
+
+test('가입 회원 경로는 잘못된 페이지를 400으로 거절하고 계정을 읽지 않는다', async (t) => {
+  const request = await startOpsApp(t, {
+    members: { read: () => assert.fail('검증에 실패하면 계정을 읽으면 안 된다') }
+  })
+
+  for (const query of [
+    'page=',
+    'page=0',
+    'page=-1',
+    'page=1.5',
+    'page=1e2',
+    'page=%201',
+    'page=9007199254740992',
+    'page=1&page=2'
+  ]) {
+    const response = await request(`/api/members?${query}`)
+    assert.equal(response.status, 400, query)
+    assert.equal((await response.json()).error.code, 'INVALID_OPS_REQUEST', query)
+  }
+})
+
 test('운영 app 접근 로그는 요청마다 route template과 allowlist field만 남기고 경로 값, query, body, header는 남기지 않는다', {
   timeout: 5000
 }, async (t) => {
