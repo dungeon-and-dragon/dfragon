@@ -390,10 +390,14 @@ function membersApi(): FakeOpsApi {
     const id = String(memberNumber)
     const displayName = `회원${memberNumber}`
     const username = `member_${memberNumber}`
-    const adventureCount = index % 4
+    const adventureCount = index % 10
+    const adventureNames = Array.from(
+      { length: adventureCount },
+      (_, adventureIndex) => `모험단${adventureIndex + 1}`
+    )
     const joinedAt = minutesAgo(index * 120)
 
-    return { id, displayName, username, adventureCount, joinedAt }
+    return { id, displayName, username, adventureCount, adventureNames, joinedAt }
   })
 
   return api

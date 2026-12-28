@@ -9,11 +9,19 @@ export const memberPageQuery = z
   .default(1)
 
 export function toMemberListResponse({ members, total }: AccountMemberList) {
-  const memberResponses = members.map(({ id, displayName, username, adventureCount, joinedAt }) => {
+  const memberResponses = members.map(({ id, displayName, username, adventureNames, joinedAt }) => {
     const memberId = String(id)
+    const adventureCount = adventureNames.length
     const joinedAtIso = joinedAt.toISOString()
 
-    return { id: memberId, displayName, username, adventureCount, joinedAt: joinedAtIso }
+    return {
+      id: memberId,
+      displayName,
+      username,
+      adventureCount,
+      adventureNames,
+      joinedAt: joinedAtIso
+    }
   })
 
   return { members: memberResponses, total }

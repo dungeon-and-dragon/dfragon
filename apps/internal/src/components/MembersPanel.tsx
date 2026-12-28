@@ -1,7 +1,7 @@
 import { DataTable, Pagination, TableScroll, type TableColumn, useDataTable } from '@dfragon/ui'
 import { useState } from 'react'
 import type { MemberList } from '#ops-api/ops-schemas'
-import { formatCount, formatDate } from '#ops-app/format'
+import { EMPTY_VALUE, formatCount, formatDate } from '#ops-app/format'
 import { useMembers } from '#ops-app/ops-queries'
 import { panelClasses } from './panel-classes'
 
@@ -29,6 +29,15 @@ const columns: TableColumn<Member>[] = [
     id: 'adventureCount',
     header: <th className="table-num">연동 모험단 수</th>,
     cell: ({ adventureCount }) => <td className="table-num">{formatCount(adventureCount)}</td>
+  },
+  {
+    id: 'adventureNames',
+    header: <th className="min-w-[8rem]">연동 모험단</th>,
+    cell: ({ adventureNames }) => (
+      <td className="wrap-anywhere">
+        {adventureNames.length === 0 ? EMPTY_VALUE : adventureNames.join(', ')}
+      </td>
+    )
   },
   {
     id: 'joinedAt',

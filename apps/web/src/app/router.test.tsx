@@ -560,6 +560,7 @@ it('본문 뒤 푸터에 약관, 문의 채널, DFragon과 Neople 로고를 표�
   expect(main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(container.querySelectorAll('footer[aria-label="사이트 정보"]')).toHaveLength(1)
   expect(footer.closest('.site-workspace')).toBeNull()
+  expect(footer.querySelector('button[aria-label="맨 위로"]')).toBeNull()
   expect(brand.getAttribute('href')).toBe('/')
   expect(brand.querySelector('img[alt=""]')?.getAttribute('src')).toBe('/icons/dfragon-logo.svg')
   expect(footer.textContent).toContain('던전앤파이터에 관한 모든 저작권은 Neople에 있습니다.')
@@ -602,35 +603,6 @@ it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면�
     ['개인정보처리방침', '/privacy', 'page']
   ])
 })
-
-it.each([
-  { motion: '허용', allowsMotion: true, behavior: 'smooth' },
-  { motion: '제한', allowsMotion: false, behavior: 'instant' }
-])(
-  '동작 줄이기 설정의 움직임 $motion 상태에서 맨 위로 이동하고 본문에 포커스한다',
-  async ({ allowsMotion, behavior }) => {
-    await act(async () => root.render(<WebApp host={host} />))
-
-    const matchMedia = window.matchMedia
-    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
-      const media = matchMedia(query)
-      const matches = query === '(prefers-reduced-motion: no-preference)' && allowsMotion
-
-      return { ...media, matches }
-    })
-    const scrollTo = vi.mocked(window.scrollTo)
-    scrollTo.mockClear()
-    const button = container.querySelector<HTMLButtonElement>(
-      'footer button[aria-label="맨 위로"]'
-    )!
-    button.focus()
-
-    button.click()
-
-    expect(document.activeElement).toBe(container.querySelector('main'))
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior })
-  }
-)
 
 it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없는 검색 주소로 가서 필터를 처음 상태로 돌리고 목록을 치운다', async () => {
   server.use(

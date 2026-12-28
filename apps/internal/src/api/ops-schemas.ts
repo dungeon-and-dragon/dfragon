@@ -67,6 +67,7 @@ export const memberListSchema = z.object({
       displayName: z.string(),
       username: z.string(),
       adventureCount: count,
+      adventureNames: z.array(z.string()),
       joinedAt: timestamp
     })
   ),
