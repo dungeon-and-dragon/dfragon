@@ -235,6 +235,18 @@ export const professionsPreviewKeys = professionsPreviewCatalog.recipes.map(
   (recipe) => recipe.recipeKey
 )
 
+export const professionsPreviewPopularKeys = [
+  'holy-blessing',
+  'super-armor',
+  'nezard',
+  'heaven-hp-mp',
+  'high-protein',
+  'scroll',
+  'mid-protein',
+  'heaven-mp',
+  'top-hp-elixir'
+]
+
 const cube = quote(10)
 const flower = quote(50)
 const dust = quote(20)
