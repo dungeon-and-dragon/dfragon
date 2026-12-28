@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   characterKey,
   type CharacterVisibility,
@@ -46,28 +46,33 @@ export function useVisibilityDraft(
     setDraft(changes)
   }
 
-  function current(row: VisibilityChange): CharacterVisibility {
-    const visibility = changes.get(rosterRowKey(row))?.visibility ?? row.visibility
+  const current = useCallback(
+    (row: VisibilityChange): CharacterVisibility =>
+      draft.get(rosterRowKey(row))?.visibility ?? row.visibility,
+    [draft]
+  )
 
-    return visibility
-  }
+  const change = useCallback(
+    (rows: readonly VisibilityChange[], visibility: CharacterVisibility): void => {
+      setDraft((previous) => {
+        const next = new Map(previous)
 
-  function change(rows: readonly VisibilityChange[], visibility: CharacterVisibility): void {
-    const next = new Map(changes)
+        for (const row of rows) {
+          const key = rosterRowKey(row)
 
-    for (const row of rows) {
-      const key = rosterRowKey(row)
+          if (row.visibility === visibility) {
+            next.delete(key)
+          } else {
+            const { adventureId, serverId, characterId } = row
+            next.set(key, { adventureId, serverId, characterId, visibility })
+          }
+        }
 
-      if (row.visibility === visibility) {
-        next.delete(key)
-      } else {
-        const { adventureId, serverId, characterId } = row
-        next.set(key, { adventureId, serverId, characterId, visibility })
-      }
-    }
-
-    setDraft(next)
-  }
+        return next
+      })
+    },
+    []
+  )
 
   function cancel(): void {
     setDraft(new Map())
