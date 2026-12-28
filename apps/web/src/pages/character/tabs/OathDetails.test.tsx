@@ -139,10 +139,12 @@ it('딜러의 서약, 세트, 결정을 그린다', async () => {
   const slots = [...document.querySelectorAll('[role="dialog"] li')].map((row) => row.textContent)
   expect(upgradeDialog()?.querySelector('h2')?.textContent).toBe('세계를 태우는 용투 서약')
   expect(upgradeDialog()?.textContent).not.toContain('개 조율')
-  expect(slots).toHaveLength(7)
-  expect(document.querySelectorAll('[role="dialog"] li img')).toHaveLength(7)
+  expect(slots).toHaveLength(11)
+  expect(document.querySelectorAll('[role="dialog"] li img')).toHaveLength(11)
   expect(slots[0]).toBe('용투 : 완전한 광휘 결정III')
-  expect(slots.at(-1)).toBe('용투 : 완전한 광휘 결정I')
+  expect(slots[6]).toBe('용투 : 완전한 광휘 결정I')
+  expect(slots[7]).toBe('용투 : 완전한 광휘 결정')
+  expect(slots.slice(8)).toEqual(Array(3).fill('용투 : 태초의 광휘 결정'))
   expect(container.querySelector('section[aria-label="서약 세트 효과"]')).toBeNull()
   expect(container.querySelector('section[aria-label="서약의 가호"]')).toBeNull()
 })
@@ -283,7 +285,7 @@ it('진의 막대에 마우스를 올리면 효과가 열리고 영역을 벗어
   expect(upgradeDialog()).toBeNull()
 })
 
-it('결정을 일부만 착용하면 착용한 등급별 개수와 조율한 결정을 슬롯 순서로 표시한다', async () => {
+it('결정을 일부만 착용해도 조율 여부와 관계없이 슬롯 순서로 표시한다', async () => {
   const dealer = characterDetailFixture('dealer')
   const oath = dealer.oath
 
@@ -298,7 +300,36 @@ it('결정을 일부만 착용하면 착용한 등급별 개수와 조율한 결
   expect(summary.textContent).toBe('세계를 태우는 용투 서약태초 2에픽 3')
   await act(async () => summary.querySelector('button')?.click())
   const slots = [...document.querySelectorAll('[role="dialog"] li')].map((row) => row.textContent)
-  expect(slots).toEqual(['용투 : 완전한 광휘 결정III', '용투 : 완전한 광휘 결정I'])
+  expect(slots).toEqual([
+    '용투 : 완전한 광휘 결정III',
+    '용투 : 완전한 광휘 결정I',
+    '용투 : 완전한 광휘 결정',
+    '용투 : 태초의 광휘 결정',
+    '용투 : 태초의 광휘 결정'
+  ])
+})
+
+it('조율한 결정이 없어도 유니크, 레전더리, 에픽을 모두 표시한다', async () => {
+  await render(characterDetailFixture('buffer'))
+  await act(async () => section('서약 결정').querySelector('button')?.click())
+
+  const slots = [...document.querySelectorAll('[role="dialog"] li')].map((row) => row.textContent)
+  expect(slots).toHaveLength(11)
+  expect(slots.filter((name) => name === '용투 : 희미한 광휘 결정')).toHaveLength(8)
+  expect(slots.filter((name) => name === '용투 : 선명한 광휘 결정')).toHaveLength(1)
+  expect(slots.filter((name) => name === '용투 : 완전한 광휘 결정')).toHaveLength(2)
+})
+
+it('착용한 결정이 없을 때만 빈 상태를 표시한다', async () => {
+  const detail = characterDetailFixture('dealer')
+  if (detail.oath === null) {
+    throw new Error('dealer fixture에 서약이 없다')
+  }
+
+  detail.oath.crystal = []
+  await render(detail)
+  await act(async () => section('서약 결정').querySelector('button')?.click())
+  expect(upgradeDialog()?.textContent).toContain('착용한 결정이 없습니다.')
 })
 
 it('서약이 없으면 장비 표만 남기고 서약 상세는 숨긴다', async () => {
