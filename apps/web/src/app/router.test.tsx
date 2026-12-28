@@ -319,13 +319,19 @@ it('브라우저 host만으로 사이트 메뉴의 오늘의 등급과 파티 �
   expect(requested.map(String)).toContain(`${SITE_API_URL}/items/today-grade`)
 })
 
-it('페이지 각주가 없으면 사이트 정보만 푸터에 표시한다', async () => {
+it('페이지 각주는 푸터에 표시하고 각주가 없는 화면으로 이동하면 비운다', async () => {
+  server.use(labItemsHandlers.items)
+  window.history.replaceState(null, '', '/lab/enchants')
   await act(async () => root.render(<WebApp host={host} />))
 
-  const footer = container.querySelector('.site-footer')!
-  const siteInformation = footer.querySelector('footer[aria-label="사이트 정보"]')!
+  const note = container.querySelector('footer .site-footer-details')!
+  await vi.waitFor(() => expect(note.textContent).toContain('마지막 업데이트'))
+  expect(note.querySelector('time')?.dateTime).toBeTruthy()
 
-  expect(footer.textContent).toBe(siteInformation.textContent)
+  await act(async () => footerLink('이용약관').click())
+
+  await waitForPath('/terms')
+  expect(note.textContent).toBe('')
 })
 
 it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {
@@ -544,15 +550,19 @@ it.each([
   expect(currentMenu()).toBeNull()
 })
 
-it('화면 상자 아래 푸터에 Neople 로고 링크, 두 약관 화면 링크, 카카오톡 링크를 두고 지금 화면 표시는 하지 않는다', async () => {
+it('본문 뒤 푸터에 약관, 문의 채널, DFragon과 Neople 로고를 표시한다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
   const main = container.querySelector('main')!
   const footer = container.querySelector('footer[aria-label="사이트 정보"]')!
-  const neopleLink = footer.querySelector('a')!
+  const brand = footer.querySelector('a[aria-label="DFragon 첫 화면"]')!
+  const neopleLink = footer.querySelector('a[href="https://developers.neople.co.kr"]')!
   expect(main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(container.querySelectorAll('footer[aria-label="사이트 정보"]')).toHaveLength(1)
   expect(footer.closest('.site-workspace')).toBeNull()
+  expect(brand.getAttribute('href')).toBe('/')
+  expect(brand.querySelector('img[alt=""]')?.getAttribute('src')).toBe('/icons/dfragon-logo.svg')
+  expect(footer.textContent).toContain('던전앤파이터에 관한 모든 저작권은 Neople에 있습니다.')
   expect(neopleLink.getAttribute('target')).toBe('_blank')
   expect(
     [...neopleLink.querySelectorAll('img')].map((logo) => [
@@ -561,12 +571,14 @@ it('화면 상자 아래 푸터에 Neople 로고 링크, 두 약관 화면 링�
     ])
   ).toEqual([[neopleOpenApiColorLogo, 'Neople 오픈 API']])
   expect(footerLinks()).toEqual([
-    ['', 'https://developers.neople.co.kr', null],
     ['이용약관', '/terms', null],
     ['개인정보처리방침', '/privacy', null],
-    ['카카오톡', 'https://open.kakao.com/o/s4DACAZi', null]
+    ['카카오톡 문의', 'https://open.kakao.com/o/s4DACAZi', null],
+    ['me@dfragon.com', 'mailto:me@dfragon.com', null],
+    ['', '/', null],
+    ['', 'https://developers.neople.co.kr', null]
   ])
-  expect(footerLink('카카오톡').target).toBe('_blank')
+  expect(footerLink('카카오톡 문의').target).toBe('_blank')
 })
 
 it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면의 링크만 현재 위치로 알린다', async () => {
@@ -576,7 +588,7 @@ it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면�
 
   await waitForPath('/terms')
   expect(container.querySelector('main h1')?.textContent).toBe('이용약관')
-  expect(footerLinks().slice(1, 3)).toEqual([
+  expect(footerLinks().slice(0, 2)).toEqual([
     ['이용약관', '/terms', 'page'],
     ['개인정보처리방침', '/privacy', null]
   ])
@@ -585,11 +597,40 @@ it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면�
 
   await waitForPath('/privacy')
   expect(container.querySelector('main h1')?.textContent).toBe('개인정보처리방침')
-  expect(footerLinks().slice(1, 3)).toEqual([
+  expect(footerLinks().slice(0, 2)).toEqual([
     ['이용약관', '/terms', null],
     ['개인정보처리방침', '/privacy', 'page']
   ])
 })
+
+it.each([
+  { motion: '허용', allowsMotion: true, behavior: 'smooth' },
+  { motion: '제한', allowsMotion: false, behavior: 'instant' }
+])(
+  '동작 줄이기 설정의 움직임 $motion 상태에서 맨 위로 이동하고 본문에 포커스한다',
+  async ({ allowsMotion, behavior }) => {
+    await act(async () => root.render(<WebApp host={host} />))
+
+    const matchMedia = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const media = matchMedia(query)
+      const matches = query === '(prefers-reduced-motion: no-preference)' && allowsMotion
+
+      return { ...media, matches }
+    })
+    const scrollTo = vi.mocked(window.scrollTo)
+    scrollTo.mockClear()
+    const button = container.querySelector<HTMLButtonElement>(
+      'footer button[aria-label="맨 위로"]'
+    )!
+    button.focus()
+
+    button.click()
+
+    expect(document.activeElement).toBe(container.querySelector('main'))
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior })
+  }
+)
 
 it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없는 검색 주소로 가서 필터를 처음 상태로 돌리고 목록을 치운다', async () => {
   server.use(
@@ -4071,13 +4112,9 @@ it('직업 통계 주소를 직접 열면 아카이브에서 주소의 전직 �
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   await vi.waitFor(() =>
-    expect(
-      [...container.querySelectorAll('div')].some(
-        (element) =>
-          element.closest('main, header, footer') === null &&
-          element.textContent.startsWith(`캐릭터 ${SET_STATS.sampleSize}, 마지막 업데이트 `)
-      )
-    ).toBe(true)
+    expect(container.querySelector('footer .site-footer-details')?.textContent).toMatch(
+      `캐릭터 ${SET_STATS.sampleSize}, 마지막 업데이트 `
+    )
   )
 })
 

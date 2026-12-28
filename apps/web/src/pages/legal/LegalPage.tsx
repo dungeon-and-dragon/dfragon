@@ -1,7 +1,7 @@
 import { useId } from 'react'
+import { CONTACT_EMAIL, NEOPLE_COPYRIGHT_NOTICE } from '#shared/config/site-information'
 
 const EFFECTIVE_DATE = '시행일: 2026년 12월 23일'
-const CONTACT_EMAIL = 'me@dfragon.com'
 
 export function TermsPage(): React.JSX.Element {
   return (
@@ -10,7 +10,7 @@ export function TermsPage(): React.JSX.Element {
         title="서비스"
         clauses={[
           'Neople Open API로 받은 던전앤파이터 캐릭터 정보와 그 집계를 제공합니다.',
-          '던전앤파이터에 관한 모든 저작권은 Neople에 있습니다.',
+          NEOPLE_COPYRIGHT_NOTICE,
           'DFragon(디프래곤)은 Neople의 제휴나 후원을 받지 않은 팬 사이트입니다.'
         ]}
       />

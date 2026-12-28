@@ -151,7 +151,6 @@ body:has(.web2811-drawer[open]) {
 
 .web2811-footer {
   position: relative;
-  border-top: 1px solid var(--color-line);
 }
 
 .web2811-footer footer {
