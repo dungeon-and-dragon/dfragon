@@ -26,6 +26,7 @@ import { SoulPriceController } from '#presentation/http/soul-prices/index.js'
 import { ConversionPriceController } from '#presentation/http/conversion-prices/index.js'
 import { TodayGradeController } from '#presentation/http/today-grade/index.js'
 import { VersionController } from '#presentation/http/version/index.js'
+import { WorldBossRankingsController } from '#presentation/http/world-boss-rankings/index.js'
 import type { ApiServices } from '#runtime/api-services.js'
 
 export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
@@ -80,6 +81,7 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
     new AdventureGuildController(services.adventureGuild, services.adventureSettings).routes()
   )
   routes.route('/', new RankingStatsController(services.rankingStats).routes())
+  routes.route('/world-boss', new WorldBossRankingsController(services.worldBossRankings).routes())
   routes.route('/stats/clears', new ClearStatsController(services.clearStats).routes())
   routes.route('/lab', new LabItemController(services.labItems).routes())
   routes.route('/items', new TodayGradeController(services.todayGrade).routes())
