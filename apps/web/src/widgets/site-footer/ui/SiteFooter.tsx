@@ -1,5 +1,5 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { ChevronUpIcon, ExternalLinkIcon, IconButton } from '@dfragon/ui'
+import { ExternalLinkIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
@@ -8,20 +8,7 @@ import { CONTACT_EMAIL, NEOPLE_COPYRIGHT_NOTICE } from '#shared/config/site-info
 const NEOPLE_API_URL = 'https://developers.neople.co.kr'
 const KAKAOTALK_URL = 'https://open.kakao.com/o/s4DACAZi'
 
-export function SiteFooter({
-  children,
-  onBackToTop
-}: {
-  children?: ReactNode
-  onBackToTop?: () => void
-}): React.JSX.Element {
-  function moveToTop(): void {
-    const allowsMotion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches
-
-    onBackToTop?.()
-    window.scrollTo({ top: 0, behavior: allowsMotion ? 'smooth' : 'instant' })
-  }
-
+export function SiteFooter({ children }: { children?: ReactNode }): React.JSX.Element {
   return (
     <footer className="site-footer" aria-label="사이트 정보">
       <div className="site-footer-inner">
@@ -68,15 +55,6 @@ export function SiteFooter({
           <a href={NEOPLE_API_URL} target="_blank" rel="noopener noreferrer" className="focus-ring">
             <img src={neopleOpenApiColorLogo} alt="Neople 오픈 API" width={86} height={24} />
           </a>
-        </div>
-        <div className="site-footer-top">
-          <IconButton
-            type="button"
-            aria-label="맨 위로"
-            size="lg"
-            icon={<ChevronUpIcon />}
-            onClick={moveToTop}
-          />
         </div>
         {children}
       </div>
