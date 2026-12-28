@@ -275,7 +275,7 @@ function cardBlocks(box: HTMLElement): string[] {
 const TITLE = { category: 'TITLE', role: 'all' }
 
 describe('실험실 후보 페이지', () => {
-  it('상단 바의 실험실 후보 주소를 열면 후보 패널과 제외한 후보만 보이고 메뉴가 현재 페이지로 굵게 표시된다', async () => {
+  it('사이드바의 실험실 후보 주소를 열면 후보 패널과 제외한 후보만 보이고 실험실 후보 메뉴에 현재 페이지가 표시된다', async () => {
     const api = new FakeOpsApi()
     api.labCandidates = [labCandidate({ itemName: '합성 칭호 A' })]
     await openCandidates(api)
@@ -286,11 +286,9 @@ describe('실험실 후보 페이지', () => {
 
     expect(sections).toEqual(['실험실 후보', '제외한 후보'])
     expect(container.querySelector('[role="tablist"][aria-label="운영"]')).toBeNull()
-    const menu = [...container.querySelectorAll('nav[aria-label="운영 화면"] a')].map((link) => [
-      link.textContent,
-      link.getAttribute('href'),
-      link.getAttribute('aria-current')
-    ])
+    const menu = [...container.querySelectorAll('aside nav[aria-label="운영 화면"] a')].map(
+      (link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]
+    )
 
     expect(menu).toEqual([
       ['운영', '/', null],

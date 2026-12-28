@@ -232,8 +232,8 @@ describe('운영 화면', () => {
     const manual = rowOf('스킬 스타일 표본 채우기')
     expect(manual.textContent).toContain('수동')
     expect(manual.querySelector('[role="switch"]')).toBeNull()
-    expect(container.querySelector('header')?.textContent).toContain('worker14:311분 전')
-    expect(container.querySelector('header')?.textContent).toContain('14:32:05')
+    expect(container.querySelector('header.topbar')?.textContent).toContain('worker14:311분 전')
+    expect(container.querySelector('header.topbar')?.textContent).toContain('14:32:05')
     expect(section('수집 대기열').textContent).toContain('18,402')
     expect(section('수집 대기열').textContent).toContain('11-10 09:14')
     expect(section('수집 대기열').textContent).toContain('neople-internal41')
@@ -295,7 +295,7 @@ describe('운영 화면', () => {
     await renderScreen(api)
 
     expect(section('job').textContent).toBe('Job등록된 job이 없습니다.')
-    expect(container.querySelector('header')?.textContent).toContain('worker —')
+    expect(container.querySelector('header.topbar')?.textContent).toContain('worker —')
   })
 
   it('실행을 요청하면 요청됨으로 바뀌고 실행 버튼이 잠긴다', async () => {
@@ -420,7 +420,7 @@ describe('운영 화면', () => {
 
     await renderScreen(api)
 
-    expect(container.querySelector('header')?.textContent).toContain('worker13:0587분 전')
+    expect(container.querySelector('header.topbar')?.textContent).toContain('worker13:0587분 전')
   })
 
   it('실패 종류를 되돌리면 확인한 뒤 요청하고 그 종류가 목록에서 빠진다', async () => {
