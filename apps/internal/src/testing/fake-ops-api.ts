@@ -1,5 +1,7 @@
+import type { input } from 'zod'
 import {
   type AuctionOrb,
+  type memberListSchema,
   type OrbDraft,
   type SearchFilterChoice,
   searchFilterVisibilitySchema
@@ -30,6 +32,9 @@ export type JobBody = {
   activeRun: RunBody | null
   lastFinishedRun: RunBody | null
 }
+
+type MemberBody = input<typeof memberListSchema>['members'][number]
+const MEMBERS_PAGE_SIZE = 50
 
 export type CollectionBody = {
   waiting: number
@@ -300,6 +305,7 @@ const PNG_SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 
 export class FakeOpsApi {
   workerSeenAt: string | null = '2026-11-10T05:31:00.000Z'
   jobs: JobBody[] = []
+  members: MemberBody[] = []
   runs: Record<string, RunBody[]> = {}
   runPageSize = 20
   queues = [
@@ -356,6 +362,14 @@ export class FakeOpsApi {
     const path = url.pathname.replace(API_PREFIX_PATTERN, '')
     if (method === 'GET' && path === 'jobs') {
       return json(200, { workerSeenAt: this.workerSeenAt, jobs: this.jobs })
+    }
+
+    if (method === 'GET' && path === 'members') {
+      const page = Number(url.searchParams.get('page') ?? '1')
+      const offset = (page - 1) * MEMBERS_PAGE_SIZE
+      const members = this.members.slice(offset, offset + MEMBERS_PAGE_SIZE)
+
+      return json(200, { members, total: this.members.length })
     }
 
     if (method === 'GET' && path === 'queues') {

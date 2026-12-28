@@ -60,6 +60,19 @@ export const jobListSchema = z.object({
   jobs: z.array(jobSchema)
 })
 
+export const memberListSchema = z.object({
+  members: z.array(
+    z.object({
+      id: z.string().min(1),
+      displayName: z.string(),
+      username: z.string(),
+      adventureCount: count,
+      joinedAt: timestamp
+    })
+  ),
+  total: count
+})
+
 export const runPageSchema = z.object({
   runs: z.array(runSchema.extend({ jobName: z.string() })),
   nextBefore: z.int().positive().nullable()
@@ -233,6 +246,7 @@ export type Run = z.infer<typeof runSchema>
 export type ArgField = z.infer<typeof argFieldSchema>
 export type Job = z.infer<typeof jobSchema>
 export type JobList = z.infer<typeof jobListSchema>
+export type MemberList = z.infer<typeof memberListSchema>
 export type RunPage = z.infer<typeof runPageSchema>
 export type QueueList = z.infer<typeof queueListSchema>
 export type Collection = z.infer<typeof collectionSchema>

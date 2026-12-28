@@ -412,6 +412,11 @@ export {
   type AuctionOrbSource
 } from './auction-orbs.js'
 export { createDatabaseAccountStore } from './accounts.js'
+export {
+  readAccountMembers,
+  type AccountMember,
+  type AccountMemberList
+} from './account-members.js'
 export { createDatabaseAdventureVerificationStore } from './adventure-verification.js'
 
 export {

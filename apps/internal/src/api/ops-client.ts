@@ -32,6 +32,8 @@ import {
   labCurrencyListSchema,
   labItemDetailListSchema,
   labItemListSchema,
+  type MemberList,
+  memberListSchema,
   type PatchSkillList,
   patchSkillListSchema,
   type ProfessionRecipeList,
@@ -128,6 +130,7 @@ export type OpsClient = {
   readSearchFilters: () => Promise<SearchFilterChoices>
   setSearchFilterVisibility: (change: SearchFilterVisibility) => Promise<SearchFilterVisibility>
   readJobs: () => Promise<JobList>
+  readMembers: (page: number) => Promise<MemberList>
   readRuns: (before: number | undefined) => Promise<RunPage>
   requestRun: (name: string, args: Record<string, unknown>) => Promise<void>
   setPaused: (name: string, paused: boolean) => Promise<void>
@@ -268,6 +271,8 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
     setSearchFilterVisibility: async (json) =>
       readBody(await http.patch('search-filters', { json }), searchFilterVisibilitySchema),
     readJobs: async () => readBody(await http.get('jobs'), jobListSchema),
+    readMembers: async (page) =>
+      readBody(await http.get('members', { searchParams: { page } }), memberListSchema),
     readRuns: async (before) => {
       const searchParams = before !== undefined ? { before } : {}
 

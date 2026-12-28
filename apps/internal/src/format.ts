@@ -25,6 +25,7 @@ const QUEUE_LABELS: Readonly<Record<string, string>> = {
 const DAILY_CRON_PATTERN = /^(\d{1,2}) (\d{1,2}) \* \* \*$/
 const SEOUL_TIME = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Seoul',
+  year: 'numeric',
   month: '2-digit',
   day: '2-digit',
   hour: '2-digit',
@@ -34,10 +35,17 @@ const SEOUL_TIME = new Intl.DateTimeFormat('en-US', {
 })
 const COUNT_FORMAT = new Intl.NumberFormat('ko-KR')
 
-type SeoulPart = 'month' | 'day' | 'hour' | 'minute' | 'second'
+type SeoulPart = 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second'
 
 function seoulParts(date: Date): Record<SeoulPart, string> {
-  const parts: Record<SeoulPart, string> = { month: '', day: '', hour: '', minute: '', second: '' }
+  const parts: Record<SeoulPart, string> = {
+    year: '',
+    month: '',
+    day: '',
+    hour: '',
+    minute: '',
+    second: ''
+  }
   for (const { type, value } of SEOUL_TIME.formatToParts(date)) {
     if (Object.hasOwn(parts, type)) {
       parts[type as SeoulPart] = value
@@ -45,6 +53,12 @@ function seoulParts(date: Date): Record<SeoulPart, string> {
   }
 
   return parts
+}
+
+export function formatDate(date: Date): string {
+  const { year, month, day } = seoulParts(date)
+
+  return `${year}-${month}-${day}`
 }
 
 export function formatDateMinute(date: Date): string {

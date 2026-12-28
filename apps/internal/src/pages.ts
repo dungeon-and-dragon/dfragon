@@ -1,5 +1,6 @@
 export const OPS_PAGES = [
   { id: 'ops', label: '운영', path: '/' },
+  { id: 'members', label: '가입 회원', path: '/members' },
   { id: 'lab-candidates', label: '실험실 후보', path: '/lab-candidates' },
   { id: 'patch-skills', label: '패치 스킬', path: '/patch-skills' },
   { id: 'auction-orbs', label: '경매 보주', path: '/auction-orbs' },
