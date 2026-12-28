@@ -9,6 +9,7 @@ import {
 } from '@dfragon/neople'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { createNeopleCharacterSearch } from '../src/infrastructure/neople/character-search.js'
+import type { CharacterCandidateCacheStore } from '../src/application/character-search/repository.js'
 import {
   CharacterSearchService,
   emptyCharacterSearchRepository
@@ -513,7 +514,7 @@ test('공급자 실패는 빈 후보로 숨기지 않으며 같은 IP의 공대 
 
   const fullPath = '/characters?characterName=normal'
   for (let index = 1; index <= 12; index += 1) {
-    const path = index % 2 === 0 ? candidatePath : fullPath
+    const path = index % 2 === 0 ? `/characters/candidates?characterName=fixture${index}` : fullPath
     const response = await fetch(`${origin}${path}`)
     assert.equal(response.status, 200)
     assert.deepEqual(await response.json(), { rows: [] })
@@ -522,6 +523,7 @@ test('공급자 실패는 빈 후보로 숨기지 않으며 같은 IP의 공대 
 })
 
 const HOUR_MS = 60 * 60 * 1000
+const MINUTE_MS = 60 * 1000
 
 function candidateRow(name: string, characterId: string): CharacterSearchRow {
   return {
@@ -542,17 +544,22 @@ function candidateInput(name: string): NeopleCharacterSearchInput {
 }
 
 function createCountingSearch(
-  search: (input: NeopleCharacterSearchInput) => Promise<NeopleCharacterSearchResult>
+  search: (
+    input: NeopleCharacterSearchInput,
+    signal?: AbortSignal
+  ) => Promise<NeopleCharacterSearchResult>,
+  candidateStore?: CharacterCandidateCacheStore
 ) {
   const names: string[] = []
   const service = new CharacterSearchService(
     emptyCharacterSearchRepository,
-    async (input) => {
+    async (input, signal) => {
       names.push(input.characterName)
 
-      return search(input)
+      return search(input, signal)
     },
-    neopleCharacterImageUrl
+    neopleCharacterImageUrl,
+    candidateStore
   )
 
   return { service, names }
@@ -580,7 +587,9 @@ test('24시간 안에 같은 이름을 다시 검색하면 Neople을 부르지 �
   assert.notDeepEqual(nextDay.result, first.result)
 })
 
-test('실패한 후보 검색과 빈 결과는 저장하지 않아 다음 요청이 Neople을 다시 부른다', async (t) => {
+test('실패한 후보 검색은 저장하지 않고 빈 결과는 5분 동안 저장한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-10-31T00:00:00Z') })
+  t.mock.method(performance, 'now', () => Date.now())
   const outcomes: Array<() => NeopleCharacterSearchResult> = [
     () => {
       throw new NeopleSearchFailure('api')
@@ -588,21 +597,161 @@ test('실패한 후보 검색과 빈 결과는 저장하지 않아 다음 요청
     () => ({ rows: [] }),
     () => ({ rows: [candidateRow(characterName, 'created-later')] })
   ]
-  const { service, names } = createCountingSearch(async () => outcomes[names.length - 1]!())
+  const write = t.mock.fn<CharacterCandidateCacheStore['write']>(async () => true)
+  const { service, names } = createCountingSearch(async () => outcomes[names.length - 1]!(), {
+    read: async () => null,
+    write
+  })
   t.after(() => service.close())
 
   await assert.rejects(service.candidates(candidateInput(characterName)), NeopleSearchFailure)
   const empty = await service.candidates(candidateInput(characterName))
+  t.mock.timers.tick(5 * MINUTE_MS - 1)
+  const cachedEmpty = await service.candidates(candidateInput(characterName))
+  t.mock.timers.tick(1)
   const created = await service.candidates(candidateInput(characterName))
   const cached = await service.candidates(candidateInput(characterName))
 
   assert.deepEqual(empty.result, { rows: [] })
+  assert.deepEqual(cachedEmpty, { source: 'cache', result: { rows: [] } })
   assert.deepEqual(
     created.result.rows.map((row) => row.characterId),
     ['created-later']
   )
   assert.equal(cached.source, 'cache')
   assert.equal(names.length, 3)
+  assert.deepEqual(
+    write.mock.calls.map(({ arguments: [, entry] }) => entry.candidates),
+    [[], [candidateRow(characterName, 'created-later')]]
+  )
+})
+
+test('동시 DB hit는 저장한 후보를 공유하고 남은 TTL까지만 메모리에서 응답한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-10-31T00:00:00Z') })
+  t.mock.method(performance, 'now', () => Date.now())
+  const stored = {
+    candidates: [candidateRow(characterName, 'persisted')],
+    expiresAt: new Date(Date.now() + MINUTE_MS)
+  }
+  const read = t.mock.fn(async () => stored)
+  const { service, names } = createCountingSearch(
+    async () => ({ rows: [candidateRow(characterName, 'refreshed')] }),
+    { read, write: async () => true }
+  )
+  const input = candidateInput(characterName)
+  const [first, joined] = await Promise.all([service.candidates(input), service.candidates(input)])
+  t.mock.timers.tick(MINUTE_MS - 1)
+  const cached = await service.candidates(input)
+
+  assert.equal(first.source, 'cache')
+  assert.equal(first.result.rows[0]?.characterId, 'persisted')
+  assert.deepEqual(joined, first)
+  assert.deepEqual(cached, first)
+  assert.equal(read.mock.callCount(), 1)
+  assert.deepEqual(names, [])
+
+  t.mock.timers.tick(1)
+  const refreshed = await service.candidates(input)
+  assert.equal(refreshed.source, 'neople')
+  assert.equal(refreshed.result.rows[0]?.characterId, 'refreshed')
+  assert.equal(read.mock.callCount(), 2)
+  assert.deepEqual(names, [characterName])
+})
+
+test('DB 캐시 읽기와 쓰기가 실패해도 Neople 결과는 메모리에 남긴다', async () => {
+  const unavailable = async (): Promise<never> => {
+    throw new Error('candidate cache is unavailable')
+  }
+  const { service, names } = createCountingSearch(
+    async () => ({ rows: [candidateRow(characterName, 'from-neople')] }),
+    { read: unavailable, write: unavailable }
+  )
+  const input = candidateInput(characterName)
+
+  const fetched = await service.candidates(input)
+  const cached = await service.candidates(input)
+
+  assert.equal(fetched.source, 'neople')
+  assert.equal(cached.source, 'cache')
+  assert.equal(fetched.result.rows[0]?.characterId, 'from-neople')
+  assert.deepEqual(cached.result, fetched.result)
+  assert.deepEqual(names, [characterName])
+})
+
+test('더 최근 결과가 DB에 있으면 늦은 Neople 응답을 메모리에 남기지 않는다', async () => {
+  const stored = {
+    candidates: [candidateRow(characterName, 'newer')],
+    expiresAt: new Date(Date.now() + MINUTE_MS)
+  }
+  let hasNewer = false
+  const { service, names } = createCountingSearch(
+    async () => {
+      hasNewer = true
+
+      return { rows: [candidateRow(characterName, 'older')] }
+    },
+    { read: async () => (hasNewer ? stored : null), write: async () => false }
+  )
+  const input = candidateInput(characterName)
+
+  await service.candidates(input)
+  const cached = await service.candidates(input)
+
+  assert.equal(cached.source, 'cache')
+  assert.equal(cached.result.rows[0]?.characterId, 'newer')
+  assert.deepEqual(names, [characterName])
+})
+
+test('모든 요청이 취소된 조회의 늦은 응답은 새 조회를 덮거나 DB에 쓰지 않는다', async (t) => {
+  let markStarted!: (signal: AbortSignal | undefined) => void
+  const started = new Promise<AbortSignal | undefined>((resolve) => {
+    markStarted = resolve
+  })
+  let release!: (result: NeopleCharacterSearchResult) => void
+  const pending = new Promise<NeopleCharacterSearchResult>((resolve) => {
+    release = resolve
+  })
+  const writes = t.mock.fn<CharacterCandidateCacheStore['write']>(async () => true)
+  let requests = 0
+  const { service } = createCountingSearch(
+    async (_input, signal) => {
+      requests++
+      if (requests === 1) {
+        markStarted(signal)
+
+        return pending
+      }
+
+      return { rows: [candidateRow(characterName, 'new-response')] }
+    },
+    { read: async () => null, write: writes }
+  )
+  const input = candidateInput(characterName)
+  const first = new AbortController()
+  const second = new AbortController()
+  const firstRequest = service.candidates(input, first.signal)
+  const secondRequest = service.candidates(input, second.signal)
+  const sharedSignal = await started
+  assert(sharedSignal)
+
+  first.abort()
+  await assert.rejects(firstRequest, { name: 'AbortError' })
+  assert.equal(sharedSignal.aborted, false)
+  second.abort()
+  await assert.rejects(secondRequest, { name: 'AbortError' })
+  assert.equal(sharedSignal.aborted, true)
+
+  const refreshed = await service.candidates(input)
+  release({ rows: [candidateRow(characterName, 'late-response')] })
+  await new Promise((resolve) => setImmediate(resolve))
+  const cached = await service.candidates(input)
+
+  assert.equal(refreshed.result.rows[0]?.characterId, 'new-response')
+  assert.deepEqual(cached, { source: 'cache', result: refreshed.result })
+  assert.equal(writes.mock.callCount(), 1)
+  assert.deepEqual(writes.mock.calls[0]?.arguments[1].candidates, [
+    candidateRow(characterName, 'new-response')
+  ])
 })
 
 test('같은 이름의 동시 후보 요청은 Neople 검색 하나를 함께 기다리고 실패도 함께 받는다', async (t) => {
