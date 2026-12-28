@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AdventureTimelineItem, AdventureTimelinePage } from '#entities/adventure-guild'
+import { TopLoadingProvider } from '#shared/ui/TopLoadingBar'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
@@ -88,11 +89,13 @@ async function render(search: TimelineSearch): Promise<void> {
       <TestQueryClient>
         <TestOwnedAdventure>
           <TestRouter>
-            <AdventureTimelineScreen
-              adventureName="합성 모험단"
-              search={search}
-              onSearchChange={change}
-            />
+            <TopLoadingProvider>
+              <AdventureTimelineScreen
+                adventureName="합성 모험단"
+                search={search}
+                onSearchChange={change}
+              />
+            </TopLoadingProvider>
           </TestRouter>
         </TestOwnedAdventure>
       </TestQueryClient>
@@ -144,17 +147,31 @@ it('고른 종류를 kind로 보내고, 종류 칩을 누르면 그 종류로, �
 })
 
 it('불러오기를 누르면 cursor 뒤의 기록을 이어 붙이고, 더 없으면 버튼을 숨긴다', async () => {
-  serve((search) => {
-    if (search.get('before') === 'cursor-1') {
-      return { items: [clear], nextCursor: null }
-    }
+  const nextPage = Promise.withResolvers<AdventureTimelinePage>()
+  server.use(
+    http.get(ADVENTURE_TIMELINE_URL, async ({ request }) => {
+      const { search, searchParams } = new URL(request.url)
+      requests.push(search)
 
-    return { items: [amplify, acquisition], nextCursor: 'cursor-1' }
-  })
+      if (searchParams.get('before') === 'cursor-1') {
+        return HttpResponse.json(await nextPage.promise)
+      }
+
+      return HttpResponse.json({ items: [amplify, acquisition], nextCursor: 'cursor-1' })
+    })
+  )
   await render({ kind: 'enhancement' })
   await vi.waitFor(() => expect(rows()).toHaveLength(2))
   await act(async () => button('불러오기').click())
+  await vi.waitFor(() => expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1))
+  expect(rows()).toHaveLength(2)
+  expect(
+    container.querySelector('section[aria-label="타임라인"] [role="status"]')?.textContent
+  ).toBe('기록을 더 받는 중입니다.')
+  expect(container.querySelector('section[aria-label="타임라인"] .loading-line')).toBeNull()
+  await act(async () => nextPage.resolve({ items: [clear], nextCursor: null }))
   await vi.waitFor(() => expect(rows()).toHaveLength(3))
+  await vi.waitFor(() => expect(container.querySelector('[role="progressbar"]')).toBeNull())
 
   expect(requests).toEqual(['?kind=enhancement', '?kind=enhancement&before=cursor-1'])
   expect(button('불러오기')).toBeUndefined()
