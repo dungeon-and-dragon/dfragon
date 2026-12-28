@@ -48,6 +48,7 @@ import {
 } from '#infrastructure/database/index.js'
 import {
   createNeopleEpicSoulEquipment,
+  createNeopleAvatarPrices,
   createNeopleCharacterImage,
   createNeopleCharacterSearch,
   createNeopleConversionListing,
@@ -379,6 +380,7 @@ export function createApiRuntimeOptions(
       fetchLowestListing: fetchProfessionListing
     },
     findGameItem,
+    fetchAvatarPrices: createNeopleAvatarPrices(clientFor('avatarPrices')),
     skillRates: {
       fetchSkillDetail,
       moduleDirectory: configuration.skillRatesModuleDirectory

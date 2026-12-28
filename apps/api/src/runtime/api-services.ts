@@ -10,6 +10,8 @@ import { AccountService } from '#application/account/index.js'
 import type { DiscordOAuth } from '#application/account/ports.js'
 import type { AccountRepository } from '#application/account/repository.js'
 import { AdventureVerificationService } from '#application/adventure-verification/index.js'
+import { AvatarPricesService } from '#application/avatar-prices/index.js'
+import type { FetchAvatarPrices } from '#application/avatar-prices/ports.js'
 import type { FetchVerificationEquipment } from '#application/adventure-verification/ports.js'
 import type { AdventureVerificationRepository } from '#application/adventure-verification/repository.js'
 import { accountTokens } from '#infrastructure/discord/index.js'
@@ -149,6 +151,7 @@ export interface ApiServicesOptions {
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly readRecipeVisibility?: ReadRecipeVisibility
   readonly packagePrices?: PackagePriceDependencies
+  readonly fetchAvatarPrices?: FetchAvatarPrices
   readonly professionPrices?: ProfessionPriceDependencies
   readonly fetchCharacterImage?: FetchCharacterImage
   readonly skillRates?: {
@@ -395,6 +398,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const packagePrices =
     options.packagePrices &&
     new PackagePricesService(options.packagePrices, options.sitePosts?.hasPublishedAnalysis)
+  const avatarPrices =
+    options.fetchAvatarPrices &&
+    new AvatarPricesService(
+      (identity, signal) => details.avatarSource(identity, signal),
+      options.details.catalog,
+      options.fetchAvatarPrices
+    )
   const professions = new ProfessionsService(
     options.readRecipeVisibility,
     options.professionPrices ?? {
@@ -461,6 +471,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       soulPrices,
       conversionPrices,
       packagePrices,
+      avatarPrices,
       professions,
       labItems
     },

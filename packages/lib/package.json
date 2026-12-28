@@ -8,6 +8,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./avatar-look": {
+      "types": "./dist/avatar-look.d.ts",
+      "import": "./dist/avatar-look.js"
+    },
     "./avatar-presets": {
       "types": "./dist/avatar-presets.d.ts",
       "import": "./dist/avatar-presets.js"

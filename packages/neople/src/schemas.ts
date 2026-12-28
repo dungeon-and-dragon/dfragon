@@ -230,6 +230,7 @@ function auctionPricesSchema<Row extends z.ZodType>(row: Row) {
 }
 
 export const auctionByItemIdSchema = auctionPricesSchema(auctionPriceRow)
+export const auctionListingsSchema = z.object({ rows: z.array(z.unknown()) })
 const SOLD_DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/
 const soldDateTime = z.iso.datetime({ local: true })
 const auctionSoldRow = auctionPriceRow.extend({
