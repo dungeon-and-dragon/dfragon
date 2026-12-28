@@ -376,6 +376,81 @@ it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다',
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
 })
 
+it.each([
+  ['/blog', '.blog-index'],
+  ['/blog/reading', '.blog-rail'],
+  ['/notices', '[role="tabpanel"]']
+])(
+  '탭으로 돌아오면 %s의 목록과 메뉴에 글 숨김, 제목 수정과 재공개를 함께 반영한다',
+  async (path, selector) => {
+    const reading = { ...forestBand, slug: 'reading', title: '읽는 글', analysisKey: null }
+    const article = { ...reading, hasBody: true }
+    const other = { ...article, slug: 'another', title: '숨길 글' }
+    let posts = [article, other]
+
+    server.use(
+      http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts })),
+      http.get(`${SITE_API_URL}/site-posts/blog/reading`, () =>
+        HttpResponse.json({ ...reading, bodyMarkdown: '본문' })
+      )
+    )
+
+    function links(scope: Element) {
+      return [...scope.querySelectorAll('a[href^="/blog/"]')].map((link) => [
+        link.getAttribute('href'),
+        (link.querySelector('strong') ?? link).textContent
+      ])
+    }
+
+    async function checkLists(expected: string[][]) {
+      await vi.waitFor(() => {
+        const menu = siteMenu()
+        expect(links(menu)).toEqual(expected)
+
+        const list = container.querySelector('main ' + selector)!
+        expect(links(list)).toEqual(expected)
+
+        if (path === '/notices') {
+          const tabs = [...container.querySelectorAll('main [role="tab"]')]
+          const count = expected.length || ''
+          expect(tabs.map((tab) => tab.textContent)).toEqual([
+            '전체' + count,
+            '도구',
+            '블로그' + count,
+            '통계',
+            '업데이트'
+          ])
+        }
+      })
+    }
+
+    async function returnToTab() {
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      })
+    }
+
+    window.history.replaceState(null, '', path)
+    await act(async () => root.render(<WebApp host={host} />))
+    await checkLists([
+      ['/blog/reading', '읽는 글'],
+      ['/blog/another', '숨길 글']
+    ])
+
+    posts = [{ ...article, title: '고친 글' }]
+    await returnToTab()
+    await checkLists([['/blog/reading', '고친 글']])
+
+    posts = []
+    await returnToTab()
+    await checkLists([])
+
+    posts = [other]
+    await returnToTab()
+    await checkLists([['/blog/another', '숨길 글']])
+  }
+)
+
 it('공지사항에서 블로그 탭으로 이동하면 숨긴 글을 메뉴, 목록, 탭 개수에서 뺀다', async () => {
   const article = { ...forestBand, hasBody: true }
   const other = { ...article, slug: 'another', title: '다른 글', analysisKey: null }
