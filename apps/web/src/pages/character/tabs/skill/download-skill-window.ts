@@ -1,22 +1,56 @@
-import { type SkillWindow, skillMarkOf } from '#entities/catalog'
+import {
+  type SkillIconImage,
+  type SkillMarks,
+  type SkillWindow,
+  skillMarkOf,
+  type UpgradeType
+} from '#entities/catalog'
 
 // 화면 폭에 따라 PNG 크기가 달라지지 않도록 조회용 스킬 창의 가장 넓은 배치를 사용한다.
-const WIDTH = 576
+const TREE_WIDTH = 576
 const ROW_HEIGHT = 56
 const BORDER_WIDTH = 1
 const ROW_LABEL_WIDTH = 36
 const END_SPACE = 4
-const COLUMN_WIDTH = (WIDTH - 2 * BORDER_WIDTH - ROW_LABEL_WIDTH - END_SPACE) / 11
+const COLUMN_WIDTH = (TREE_WIDTH - 2 * BORDER_WIDTH - ROW_LABEL_WIDTH - END_SPACE) / 11
 const TILE_SIZE = 28
 const ICON_SIZE = 36
 const ICON_SCALE = ICON_SIZE / TILE_SIZE
 const FONT_SIZE = 12
 const LEVEL_GAP = 4
-const FOOTER_HEIGHT = 40
-const FOOTER_RIGHT_PADDING = 12
-const BRAND_LOGO_SIZE = 24
-const BRAND_GAP = 6
-const BRAND_TEXT = 'DFragon'
+const PADDING = 8
+const UPGRADE_GAP = 16
+const UPGRADE_WIDTH = 240
+const UPGRADE_HEADING_HEIGHT = 24
+const UPGRADE_ROW_HEIGHT = 88
+const UPGRADE_OPTION_HEIGHT = 22
+const UPGRADE_OPTION_GAP = 4
+const UPGRADE_MARK_SIZE = 16
+const LOGO_WIDTH = 136
+const LOGO_HEIGHT = 32
+const UPGRADE_SECTIONS = [
+  { kind: 'evolution', heading: '스킬 개화' },
+  { kind: 'enhancement', heading: '스킬 강화' }
+] as const
+
+type UpgradeOption = Readonly<{
+  type: UpgradeType
+  label: string
+  mark: string
+  selected: boolean
+}>
+
+type PickedUpgrade = Readonly<{
+  name: string
+  icon: SkillIconImage
+  options: readonly UpgradeOption[]
+}>
+
+type PickedUpgrades = Readonly<Record<keyof SkillMarks, readonly PickedUpgrade[]>>
+
+type UpgradeOptionArt = UpgradeOption & { markImage: HTMLImageElement }
+type UpgradeArt = PickedUpgrade & { sprite: HTMLImageElement; options: UpgradeOptionArt[] }
+type UpgradeSection = { heading: string; rows: UpgradeArt[] }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -28,9 +62,10 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-function loadSkillArt({ icons, marks }: SkillWindow) {
+function cachedImageLoader(): (src: string) => Promise<HTMLImageElement> {
   const images = new Map<string, Promise<HTMLImageElement>>()
-  function imageOf(src: string): Promise<HTMLImageElement> {
+
+  return (src) => {
     const existing = images.get(src)
     if (existing !== undefined) {
       return existing
@@ -40,7 +75,12 @@ function loadSkillArt({ icons, marks }: SkillWindow) {
 
     return image
   }
+}
 
+function loadSkillArt(
+  { icons, marks }: SkillWindow,
+  imageOf: (src: string) => Promise<HTMLImageElement>
+) {
   return Promise.all(
     icons.map(async (icon) => {
       const [sprite, evolution, enhancement] = await Promise.all([
@@ -56,8 +96,37 @@ function loadSkillArt({ icons, marks }: SkillWindow) {
   )
 }
 
+function loadUpgradeArt(
+  upgrades: PickedUpgrades,
+  imageOf: (src: string) => Promise<HTMLImageElement>
+): Promise<UpgradeSection[]> {
+  const sections = UPGRADE_SECTIONS.filter(({ kind }) => upgrades[kind].length > 0)
+
+  return Promise.all(
+    sections.map(async ({ kind, heading }) => {
+      const rows = await Promise.all(
+        upgrades[kind].map(async ({ name, icon, options }) => {
+          const spriteImage = imageOf(icon.sprite)
+          const optionImages = options.map(async (option) => {
+            const markImage = await imageOf(option.mark)
+
+            return { ...option, markImage }
+          })
+          const loadedOptions = Promise.all(optionImages)
+          const [sprite, optionArt] = await Promise.all([spriteImage, loadedOptions])
+
+          return { name, icon, sprite, options: optionArt }
+        })
+      )
+
+      return { heading, rows }
+    })
+  )
+}
+
 function windowStyles(canvas: HTMLCanvasElement) {
   canvas.hidden = true
+  canvas.style.colorScheme = 'only light'
   canvas.style.color = 'var(--color-fg)'
   canvas.style.textDecorationColor = 'var(--color-fg-subtle)'
   canvas.style.borderColor = 'var(--color-line)'
@@ -66,7 +135,10 @@ function windowStyles(canvas: HTMLCanvasElement) {
   try {
     const computed = getComputedStyle(canvas)
     const numberFontFamily = computed.getPropertyValue('--font-mono').trim() || 'monospace'
-    const brandFontFamily = computed.getPropertyValue('--font-sans').trim() || 'sans-serif'
+    const sansFontFamily = computed.getPropertyValue('--font-sans').trim() || 'sans-serif'
+    const upgradeHeadingFont = `600 14px ${sansFontFamily}`
+    const upgradeFont = `400 ${FONT_SIZE}px ${sansFontFamily}`
+    const selectedUpgradeFont = `600 ${FONT_SIZE}px ${sansFontFamily}`
 
     return {
       text: computed.color,
@@ -74,7 +146,9 @@ function windowStyles(canvas: HTMLCanvasElement) {
       line: computed.borderTopColor,
       selection: computed.outlineColor,
       numberFont: `${FONT_SIZE}px ${numberFontFamily}`,
-      brandFont: `400 14px ${brandFontFamily}`
+      upgradeHeadingFont,
+      upgradeFont,
+      selectedUpgradeFont
     }
   } finally {
     canvas.remove()
@@ -132,41 +206,103 @@ function savePng(png: Blob): void {
   }
 }
 
-export async function downloadSkillWindow(skillWindow: SkillWindow): Promise<void> {
-  const [art, logo] = await Promise.all([
-    loadSkillArt(skillWindow),
-    loadImage('/icons/dfragon-192.png'),
-    document.fonts.ready
-  ])
-  const height = skillWindow.rows.length * ROW_HEIGHT + 2 * BORDER_WIDTH
-  const canvas = document.createElement('canvas')
-  canvas.width = WIDTH
-  canvas.height = height + FOOTER_HEIGHT
-  const context = canvas.getContext('2d')
-  const tile = document.createElement('canvas')
-  tile.width = TILE_SIZE
-  tile.height = TILE_SIZE
-  const grayscale = tile.getContext('2d', { willReadFrequently: true })
-  if (context === null || grayscale === null) {
-    throw new Error('Could not create the skill window canvas')
-  }
+function drawUpgrades(
+  context: CanvasRenderingContext2D,
+  sections: readonly UpgradeSection[],
+  styles: ReturnType<typeof windowStyles>
+): void {
+  const left = TREE_WIDTH + UPGRADE_GAP
+  const textLeft = left + TILE_SIZE + 8
+  const nameWidth = UPGRADE_WIDTH - (textLeft - left)
+  const markLeft = textLeft + 29
+  const optionTextLeft = markLeft + UPGRADE_MARK_SIZE + 4
+  const optionTextWidth = left + UPGRADE_WIDTH - optionTextLeft - 6
+  let top = 0
+  context.textAlign = 'left'
+  context.textBaseline = 'middle'
 
-  const styles = windowStyles(canvas)
+  for (const { heading, rows } of sections) {
+    context.font = styles.upgradeHeadingFont
+    context.fillStyle = styles.text
+    context.fillText(heading, left, UPGRADE_HEADING_HEIGHT / 2 + top)
+    top += UPGRADE_HEADING_HEIGHT
+
+    for (const { icon, name, sprite, options } of rows) {
+      context.fillStyle = styles.line
+      context.fillRect(left, top, UPGRADE_WIDTH, BORDER_WIDTH)
+      context.drawImage(
+        sprite,
+        icon.x,
+        icon.y,
+        TILE_SIZE,
+        TILE_SIZE,
+        left,
+        top + 6,
+        TILE_SIZE,
+        TILE_SIZE
+      )
+      context.font = styles.upgradeFont
+      context.fillStyle = styles.text
+      context.fillText(name, textLeft, top + 20, nameWidth)
+
+      let optionTop = top + 34
+      for (const { type, label, selected, markImage } of options) {
+        const middle = optionTop + UPGRADE_OPTION_HEIGHT / 2
+        context.strokeStyle = selected ? styles.selection : styles.line
+        context.lineWidth = BORDER_WIDTH
+        context.strokeRect(
+          textLeft + BORDER_WIDTH / 2,
+          optionTop + BORDER_WIDTH / 2,
+          nameWidth - BORDER_WIDTH,
+          UPGRADE_OPTION_HEIGHT - BORDER_WIDTH
+        )
+        context.font = selected ? styles.selectedUpgradeFont : styles.upgradeFont
+        context.fillStyle = selected ? styles.text : styles.rowLabel
+        context.fillText(`${type}번`, textLeft + 6, middle)
+        context.drawImage(
+          markImage,
+          markLeft,
+          middle - UPGRADE_MARK_SIZE / 2,
+          UPGRADE_MARK_SIZE,
+          UPGRADE_MARK_SIZE
+        )
+        context.fillText(label, optionTextLeft, middle, optionTextWidth)
+        optionTop += UPGRADE_OPTION_HEIGHT + UPGRADE_OPTION_GAP
+      }
+      top += UPGRADE_ROW_HEIGHT
+    }
+    top += UPGRADE_GAP
+  }
+}
+
+function drawTree(
+  context: CanvasRenderingContext2D,
+  { rows }: SkillWindow,
+  art: Awaited<ReturnType<typeof loadSkillArt>>,
+  grayscale: CanvasRenderingContext2D,
+  styles: ReturnType<typeof windowStyles>,
+  height: number
+): void {
   context.fillStyle = styles.line
-  context.fillRect(0, 0, WIDTH, height)
+  context.fillRect(0, 0, TREE_WIDTH, height)
   context.fillStyle = '#fff'
-  context.fillRect(BORDER_WIDTH, BORDER_WIDTH, WIDTH - 2 * BORDER_WIDTH, height - 2 * BORDER_WIDTH)
+  context.fillRect(
+    BORDER_WIDTH,
+    BORDER_WIDTH,
+    TREE_WIDTH - 2 * BORDER_WIDTH,
+    height - 2 * BORDER_WIDTH
+  )
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.font = styles.numberFont
 
-  for (const { row, requiredLevel } of skillWindow.rows) {
+  for (const { row, requiredLevel } of rows) {
     if (row === 0) {
       continue
     }
     const top = BORDER_WIDTH + row * ROW_HEIGHT
     context.fillStyle = styles.line
-    context.fillRect(BORDER_WIDTH, top, WIDTH - 2 * BORDER_WIDTH, BORDER_WIDTH)
+    context.fillRect(BORDER_WIDTH, top, TREE_WIDTH - 2 * BORDER_WIDTH, BORDER_WIDTH)
     context.fillStyle = styles.rowLabel
     context.fillText(
       requiredLevel?.toString() ?? '',
@@ -221,23 +357,49 @@ export async function downloadSkillWindow(skillWindow: SkillWindow): Promise<voi
       context.fillText(String(icon.level), center, top + ICON_SIZE + LEVEL_GAP + FONT_SIZE / 2)
     }
   }
+}
 
-  context.fillStyle = '#fff'
-  context.fillRect(0, height, WIDTH, FOOTER_HEIGHT)
-  context.font = styles.brandFont
-  context.textAlign = 'right'
-  const brandRight = WIDTH - FOOTER_RIGHT_PADDING
-  const brandCenter = height + FOOTER_HEIGHT / 2
-  const logoLeft = brandRight - context.measureText(BRAND_TEXT).width - BRAND_GAP - BRAND_LOGO_SIZE
-  context.drawImage(
-    logo,
-    logoLeft,
-    brandCenter - BRAND_LOGO_SIZE / 2,
-    BRAND_LOGO_SIZE,
-    BRAND_LOGO_SIZE
+export async function downloadSkillWindow(
+  skillWindow: SkillWindow,
+  upgrades: PickedUpgrades
+): Promise<void> {
+  const imageOf = cachedImageLoader()
+  const [art, sections, logo] = await Promise.all([
+    loadSkillArt(skillWindow, imageOf),
+    loadUpgradeArt(upgrades, imageOf),
+    imageOf('/icons/dfragon-logo.svg'),
+    document.fonts.ready
+  ])
+  const treeHeight = skillWindow.rows.length * ROW_HEIGHT + 2 * BORDER_WIDTH
+  const upgradeHeight = sections.reduce(
+    (height, { rows }) =>
+      height + UPGRADE_HEADING_HEIGHT + rows.length * UPGRADE_ROW_HEIGHT + UPGRADE_GAP,
+    0
   )
-  context.fillStyle = styles.text
-  context.fillText(BRAND_TEXT, brandRight, brandCenter)
+  const width = TREE_WIDTH + (sections.length > 0 ? UPGRADE_GAP + UPGRADE_WIDTH : 0)
+  const height =
+    sections.length > 0
+      ? Math.max(treeHeight, upgradeHeight + LOGO_HEIGHT)
+      : treeHeight + UPGRADE_GAP + LOGO_HEIGHT
+  const canvas = document.createElement('canvas')
+  canvas.width = width + 2 * PADDING
+  canvas.height = height + 2 * PADDING
+  const context = canvas.getContext('2d')
+  const tile = document.createElement('canvas')
+  tile.width = TILE_SIZE
+  tile.height = TILE_SIZE
+  const grayscale = tile.getContext('2d', { willReadFrequently: true })
+  if (context === null || grayscale === null) {
+    throw new Error('Could not create the skill window canvas')
+  }
+
+  const styles = windowStyles(canvas)
+  context.fillStyle = '#fff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.translate(PADDING, PADDING)
+  drawTree(context, skillWindow, art, grayscale, styles, treeHeight)
+  drawUpgrades(context, sections, styles)
+  context.drawImage(logo, width - LOGO_WIDTH, height - LOGO_HEIGHT, LOGO_WIDTH, LOGO_HEIGHT)
 
   savePng(await pngOf(canvas))
 }

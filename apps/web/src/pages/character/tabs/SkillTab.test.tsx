@@ -83,6 +83,9 @@ if (INQUISITOR === undefined) {
   throw new Error('합성 배치에 직업이 없다')
 }
 
+const HOLY_FIRE_DAMAGE = gameText('공격력 증가')
+const HOLY_FIRE_RANGE = gameText('범위 증가')
+
 // 개화, 강화할 수 있는 스킬을 더한 배치다. fixture에서 세례의 불길은 개화 Ⅰ, 참수는 개화 Ⅱ와 강화 데미지 증가를 골랐고,
 // 성화는 아무것도 고르지 않았다.
 const CATALOG_WITH_UPGRADES: SkillWindowCatalog = {
@@ -153,6 +156,18 @@ const CATALOG_WITH_UPGRADES: SkillWindowCatalog = {
         maxLevel: 60,
         icon: { x: 112, y: 0 },
         stage: false,
+        evolution: [
+          {
+            name: '강한 성화',
+            basicExplain: HOLY_FIRE_DAMAGE,
+            explain: HOLY_FIRE_DAMAGE
+          },
+          {
+            name: '넓은 성화',
+            basicExplain: HOLY_FIRE_RANGE,
+            explain: HOLY_FIRE_RANGE
+          }
+        ],
         enhancement: {
           1: { explain: gameText('데미지 증가') },
           2: { explain: gameText('데미지 증가, 쿨타임 감소') }
@@ -267,7 +282,7 @@ it('스킬 창 데이터가 있는 전직은 배치에 아이콘을 두고 배�
   expect(container.querySelector('[aria-label="배운 스킬"]')).toBeNull()
 })
 
-it('PNG 다운로드를 누르면 현재 스킬 창의 배치, 레벨, 개화와 강화 표식을 저장할 데이터로 넘긴다', async () => {
+it('PNG 다운로드는 현재 스킬 창과 개화, 강화한 스킬의 두 갈래와 선택 상태를 넘긴다', async () => {
   respondSkillWindow(CATALOG_WITH_UPGRADES)
   await render(characterDetailFixture('dealer'))
 
@@ -289,7 +304,34 @@ it('PNG 다운로드를 누르면 현재 스킬 창의 배치, 레벨, 개화와
         }),
         expect.objectContaining({ name: '참수', evolution: 2, enhancement: 1 })
       ])
-    })
+    }),
+    {
+      evolution: [
+        expect.objectContaining({
+          name: '세례의 불길',
+          options: [
+            { type: 1, label: '정화의 세례', mark: MARKS.evolution[0], selected: true },
+            { type: 2, label: '심판의 세례', mark: MARKS.evolution[1], selected: false }
+          ]
+        }),
+        expect.objectContaining({
+          name: '참수',
+          options: [
+            { type: 1, label: '단죄', mark: MARKS.evolution[0], selected: false },
+            { type: 2, label: '처형', mark: MARKS.evolution[1], selected: true }
+          ]
+        })
+      ],
+      enhancement: [
+        expect.objectContaining({
+          name: '참수',
+          options: [
+            { type: 1, label: '데미지 증가', mark: MARKS.enhancement[0], selected: true },
+            { type: 2, label: '쿨타임 감소', mark: MARKS.enhancement[1], selected: false }
+          ]
+        })
+      ]
+    }
   )
 })
 
@@ -383,7 +425,7 @@ it('개화 갈래만 설명 창을 여는 버튼이고 강화 칸은 설명 창�
   respondSkillWindow(CATALOG_WITH_UPGRADES)
   await render(characterDetailFixture('dealer'))
 
-  expect(container.querySelectorAll('section[aria-label="스킬 개화"] button')).toHaveLength(4)
+  expect(container.querySelectorAll('section[aria-label="스킬 개화"] button')).toHaveLength(6)
   expect(container.querySelectorAll('section[aria-label="스킬 강화"] button')).toHaveLength(0)
 })
 
