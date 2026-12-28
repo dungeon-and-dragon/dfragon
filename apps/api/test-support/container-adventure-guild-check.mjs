@@ -671,7 +671,10 @@ try {
   )
   const refinement = oldItem(403, kst('2025-01-11T12:00:00'))
 
-  await client.timelineItem.createMany({ data: [...oldAmplifications, refinement] })
+  await client.timelineItem.createMany({ data: oldAmplifications })
+  const { id: refinementId, occurredAt: refinementAt } = await client.timelineItem.create({
+    data: refinement
+  })
 
   const timelinePath = '/timeline?kind=enhancement'
   const first = await getOwned(timelinePath)
@@ -692,6 +695,9 @@ try {
     [['reinforce', reinforcedAt.toISOString()]]
   )
   assert.equal(last.nextCursor, null)
+  await client.timelineItem.delete({
+    where: { id_occurredAt: { id: refinementId, occurredAt: refinementAt } }
+  })
 
   // 합성 클리어는 지금 시각의 이번 주보다 오래돼 비고, 동기화 요청은 요청 테이블에 넣기만 한다.
   const weeklyAnswer = await getOwned('/weekly')
