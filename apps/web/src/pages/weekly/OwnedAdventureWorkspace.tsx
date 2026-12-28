@@ -185,16 +185,35 @@ function ManagementView({
     onNavigate({ adventureId })
   }
 
+  function openSettings(): void {
+    onNavigate({ adventureId: activeId, panel: 'settings' })
+  }
+
   const draft = useVisibilityDraft(groups, actions, listError !== null)
   useUnsavedChangesGuard(!showSettings && draft.count > 0)
 
   return (
     <div className="site-panels">
-      <section className="site-panel">
+      <section className="site-panel overflow-clip">
         <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
-          <h1 className="screen-title">내 모험단</h1>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="screen-title">내 모험단</h1>
+            {adventures.length === 1 && active !== undefined && !showSettings && (
+              <h2 className="flex min-w-0 text-sm font-semibold text-fg">
+                <AdventureRosterLabel
+                  name={active.adventureName}
+                  color={ADVENTURE_COLORS[active.color]}
+                />
+              </h2>
+            )}
+          </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {!showSettings && <VisibilityActions draft={draft} />}
+            {!showSettings && active !== undefined && (
+              <Button size="sm" onClick={openSettings}>
+                수정
+              </Button>
+            )}
             {!showSettings && refreshTargets.length > 0 && (
               <AdventureRefreshButton targets={refreshTargets} />
             )}
@@ -245,12 +264,14 @@ function ManagementView({
         />
       )}
       {solo !== undefined && !showSettings && (
-        <OwnedAdventureSummary
-          key={`${accountId}:${solo.adventure.adventureId}`}
-          group={solo}
-          draft={draft}
-          onNavigate={onNavigate}
-        />
+        <section
+          key={`${accountId}:${activeId}`}
+          className="site-panel"
+          aria-label={solo.roster?.characters.length ? undefined : '주간 현황'}
+        >
+          <GroupStatus group={solo} />
+          <Roster groupList={[solo]} draft={draft} />
+        </section>
       )}
       {solo === undefined && (
         <AllAdventuresView
@@ -379,6 +400,38 @@ function AllAdventuresView({
     setResetVersion((current) => current + 1)
   }
 
+  function renderFilterBar(columnSettings?: React.JSX.Element): React.JSX.Element | null {
+    if (!showFilterBar) {
+      return null
+    }
+
+    return (
+      <RosterFilterBar
+        rows={allRows}
+        filter={filter}
+        onChange={handleFilterChange}
+        totalCount={allRows.length}
+        filteredCount={filteredCount}
+        columnSettings={columnSettings}
+        hasSorting={hasSorting}
+        canReset={canReset}
+        onClearSorting={handleClearSorting}
+        onReset={handleReset}
+      />
+    )
+  }
+
+  function renderCombinedToolbar(columnSettings?: React.JSX.Element): React.JSX.Element {
+    return (
+      <>
+        {renderFilterBar(columnSettings)}
+        {groups.map((group) => (
+          <GroupStatus key={group.adventure.adventureId} group={group} />
+        ))}
+      </>
+    )
+  }
+
   return (
     <>
       <section className="site-panel">
@@ -395,24 +448,11 @@ function AllAdventuresView({
             </SegmentedChips>
           </div>
         </div>
-        {showFilterBar && (
-          <RosterFilterBar
-            rows={allRows}
-            filter={filter}
-            onChange={handleFilterChange}
-            totalCount={allRows.length}
-            filteredCount={filteredCount}
-            hasSorting={hasSorting}
-            canReset={canReset}
-            onClearSorting={handleClearSorting}
-            onReset={handleReset}
-          />
-        )}
-        {view === 'combined' && (
-          <>
-            {groups.map((group) => (
-              <GroupStatus key={group.adventure.adventureId} group={group} />
-            ))}
+        {view === 'grouped' && renderFilterBar()}
+        {view === 'combined' &&
+          (allRows.length === 0 ? (
+            renderCombinedToolbar()
+          ) : (
             <Roster
               key={`${accountId}:${resetVersion}`}
               groupList={groups}
@@ -420,13 +460,13 @@ function AllAdventuresView({
               draft={draft}
               showAdventure
               filter={filter}
+              renderToolbar={renderCombinedToolbar}
               sorting={combinedSorting}
               onSortingChange={setCombinedSorting}
               pageIndex={safeCombinedPageIndex}
               onPageIndexChange={setCombinedPageIndex}
             />
-          </>
-        )}
+          ))}
       </section>
       {view === 'grouped' &&
         visibleGroups.map((group, index) => (
@@ -489,6 +529,7 @@ function Roster({
   registerChangedGroup,
   showAdventure,
   filter,
+  renderToolbar,
   sorting,
   onSortingChange,
   pageIndex,
@@ -498,6 +539,7 @@ function Roster({
   columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   showAdventure?: boolean
   filter?: RosterFilterState
+  renderToolbar?: (columnSettings: React.JSX.Element) => React.JSX.Element
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
   pageIndex?: number
@@ -525,6 +567,7 @@ function Roster({
       showAdventure={showAdventure}
       draft={draft}
       filter={filter}
+      renderToolbar={renderToolbar}
       sorting={sorting}
       onSortingChange={onSortingChange}
       onResetPreferences={resetRosterPreferences}
@@ -598,45 +641,5 @@ function GroupCard({
         </div>
       </div>
     </section>
-  )
-}
-
-function OwnedAdventureSummary({
-  group,
-  onNavigate,
-  ...rosterActions
-}: RosterActions & {
-  group: AdventureGroup
-  onNavigate: (selection: ManagementSelection) => void
-}): React.JSX.Element {
-  const { adventure } = group
-  const { adventureId, adventureName } = adventure
-
-  function openSettings(): void {
-    onNavigate({ adventureId, panel: 'settings' })
-  }
-
-  return (
-    <>
-      <section className="site-panel">
-        <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
-          <h2 className="min-w-0 text-xl font-semibold text-fg">
-            <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
-          </h2>
-          <Button size="sm" onClick={openSettings}>
-            수정
-          </Button>
-        </header>
-      </section>
-      <section className="site-panel">
-        {!group.roster?.characters.length && (
-          <div className="section-title">
-            <h3>주간 현황</h3>
-          </div>
-        )}
-        <GroupStatus group={group} />
-        <Roster groupList={[group]} {...rosterActions} />
-      </section>
-    </>
   )
 }

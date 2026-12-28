@@ -93,6 +93,7 @@ export function AdventureRosterTable({
   draft,
   showAdventure = false,
   filter,
+  renderToolbar,
   sorting,
   onSortingChange,
   registerChangedGroup,
@@ -108,6 +109,7 @@ export function AdventureRosterTable({
   draft: VisibilityDraft
   showAdventure?: boolean
   filter?: RosterFilterState
+  renderToolbar?: (columnSettings: React.JSX.Element) => React.JSX.Element
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
   registerChangedGroup?: () => () => void
@@ -150,7 +152,6 @@ export function AdventureRosterTable({
     }
   }
   const showToolbar = filter === undefined
-  const showSortReset = !showToolbar && onSortingChange === undefined
 
   function resetToFirstPage(): void {
     if (activePagination.pageIndex !== 0) {
@@ -378,21 +379,18 @@ export function AdventureRosterTable({
   const showPagination =
     table.totalRowCount > ROSTER_PAGE_SIZES[0] ||
     table.pagination.pageSize !== DEFAULT_ROSTER_PAGE_SIZE
+  const columnSettings = (
+    <TableColumnSettings
+      items={layout.items}
+      resizeTable={{ table, getHeader }}
+      onToggleVisibility={layout.toggleVisibility}
+      onTogglePin={layout.togglePin}
+      onMoveColumn={layout.moveColumn}
+    />
+  )
 
   return (
     <>
-      <div className="section-title @container/roster">
-        <h3 className="mr-auto">주간 현황</h3>
-        <div className="shrink-0 @max-[480px]/roster:py-2 @max-[480px]/roster:[&_.btn]:h-(--height-control-md) @max-[480px]/roster:[&_.btn]:px-4">
-          <TableColumnSettings
-            items={layout.items}
-            resizeTable={{ table, getHeader }}
-            onToggleVisibility={layout.toggleVisibility}
-            onTogglePin={layout.togglePin}
-            onMoveColumn={layout.moveColumn}
-          />
-        </div>
-      </div>
       {showToolbar && (
         <RosterFilterBar
           rows={rows}
@@ -400,17 +398,24 @@ export function AdventureRosterTable({
           onChange={setLocalFilter}
           totalCount={table.totalRowCount}
           filteredCount={table.filteredRowCount}
+          columnSettings={columnSettings}
           hasSorting={table.sorting.length > 0}
           canReset={canResetPreferences || table.pagination.pageIndex !== 0}
           onClearSorting={handleClearSorting}
           onReset={handleReset}
         />
       )}
-      {showSortReset && table.sorting.length > 0 && (
-        <div className="flex items-center justify-end border-b border-line px-4 py-1 md:px-3">
-          <Button size="sm" variant="ghost" onClick={handleClearSorting}>
-            정렬 해제
-          </Button>
+      {renderToolbar?.(columnSettings)}
+      {!showToolbar && renderToolbar === undefined && (
+        <div className="@container/roster flex flex-wrap items-center justify-end gap-2 border-b border-line px-4 py-2 md:px-3">
+          <div className="shrink-0 @max-[480px]/roster:[&_.btn]:h-(--height-control-md) @max-[480px]/roster:[&_.btn]:px-4">
+            {columnSettings}
+          </div>
+          {table.sorting.length > 0 && (
+            <Button size="sm" variant="ghost" onClick={handleClearSorting}>
+              정렬 해제
+            </Button>
+          )}
         </div>
       )}
       <BulkVisibility rows={filteredRows} table={table} draft={draft} />
@@ -430,6 +435,7 @@ export function AdventureRosterTable({
         }
       >
         <DataTable
+          aria-label="주간 현황"
           table={table}
           fixed
           empty={
