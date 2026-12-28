@@ -4,7 +4,7 @@ export type AccountMember = {
   id: bigint
   displayName: string
   username: string
-  adventureCount: number
+  adventureNames: string[]
   joinedAt: Date
 }
 
@@ -32,20 +32,23 @@ export function readAccountMembers(
           displayName: true,
           username: true,
           termsAcceptedAt: true,
-          _count: { select: { ownedAdventures: true } }
+          ownedAdventures: {
+            select: { adventure: { select: { name: true } } },
+            orderBy: { adventure: { name: 'asc' } }
+          }
         },
         orderBy: { id: 'desc' },
         skip: offset,
         take: pageSize
       })
 
-      const members = rows.map(({ id, displayName, username, termsAcceptedAt, _count }) => ({
-        id,
-        displayName,
-        username,
-        adventureCount: _count.ownedAdventures,
-        joinedAt: termsAcceptedAt
-      }))
+      const members = rows.map(
+        ({ id, displayName, username, termsAcceptedAt, ownedAdventures }) => {
+          const adventureNames = ownedAdventures.map(({ adventure }) => adventure.name)
+
+          return { id, displayName, username, adventureNames, joinedAt: termsAcceptedAt }
+        }
+      )
 
       return { members, total }
     },

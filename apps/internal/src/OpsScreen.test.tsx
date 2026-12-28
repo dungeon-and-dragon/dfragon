@@ -1203,20 +1203,37 @@ describe('가입 회원', () => {
       const displayName = `회원${memberNumber}`
       const username = `member_${memberNumber}`
       const adventureCount = index === 0 ? 0 : 2
+      const adventureNames = index === 0 ? [] : ['모험단1', '모험단2']
 
-      return { id, displayName, username, adventureCount, joinedAt: '2026-12-31T15:00:00.000Z' }
+      return {
+        id,
+        displayName,
+        username,
+        adventureCount,
+        adventureNames,
+        joinedAt: '2026-12-31T15:00:00.000Z'
+      }
     })
 
     await renderScreen(api, pageOf('/members/'))
 
     const members = section('가입 회원')
     await waitFor(() => expect(members.querySelectorAll('tbody tr')).toHaveLength(50))
+    expect([...members.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual([
+      '회원 번호',
+      'Discord 표시 이름',
+      '사용자명',
+      '연동 모험단 수',
+      '연동 모험단',
+      '가입일 (KST)'
+    ])
     const first = [...members.querySelectorAll('tbody tr:first-child td')]
     expect(first.map((cell) => cell.textContent)).toEqual([
       '51',
       '회원51',
       'member_51',
       '0',
+      '—',
       '2027-01-01'
     ])
     expect(members.textContent).toContain('총 51명')
@@ -1233,6 +1250,7 @@ describe('가입 회원', () => {
       '회원1',
       'member_1',
       '2',
+      '모험단1, 모험단2',
       '2027-01-01'
     ])
 
@@ -1257,6 +1275,7 @@ describe('가입 회원', () => {
       displayName: '회원52',
       username: 'member_52',
       adventureCount: 0,
+      adventureNames: [],
       joinedAt: '2027-01-01T00:00:00.000Z'
     })
     await click(refresh)
