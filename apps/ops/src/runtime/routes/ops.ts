@@ -20,6 +20,8 @@ import type { LabItemDetailRepository } from '#application/lab-item-details/repo
 import { LabItemDetailService } from '#application/lab-item-details/index.js'
 import type { LabItemRepository } from '#application/lab-items/repository.js'
 import { LabItemService } from '#application/lab-items/index.js'
+import type { MemberRepository } from '#application/members/repository.js'
+import { MemberService } from '#application/members/index.js'
 import type { PatchSkillRepository } from '#application/patch-skills/repository.js'
 import { PatchSkillService } from '#application/patch-skills/index.js'
 import type { ProfessionRecipeRepository } from '#application/profession-recipes/repository.js'
@@ -40,6 +42,7 @@ import { LabCandidateController } from '#presentation/http/lab-candidates/index.
 import { LabCurrencyController } from '#presentation/http/lab-currencies/index.js'
 import { LabItemDetailController } from '#presentation/http/lab-item-details/index.js'
 import { LabItemController } from '#presentation/http/lab-items/index.js'
+import { MemberController } from '#presentation/http/members/index.js'
 import { PatchSkillController } from '#presentation/http/patch-skills/index.js'
 import { ProfessionRecipeController } from '#presentation/http/profession-recipes/index.js'
 import { QueueController } from '#presentation/http/queues/index.js'
@@ -60,6 +63,7 @@ export interface OpsRouteOptions {
   readonly auctionOrbs: AuctionOrbRepository
   readonly sitePosts?: SitePostRepository
   readonly jobs: JobRepository
+  readonly members?: MemberRepository
   readonly readQueueCounts: QueueRepository['readCounts']
   readonly collection: CollectionRepository
   readonly contentClearSettings: ContentClearSettingRepository
@@ -76,6 +80,7 @@ export function createOpsRoutes({
   sitePosts,
   auctionOrbs,
   jobs,
+  members,
   readQueueCounts,
   collection,
   contentClearSettings,
@@ -128,6 +133,12 @@ export function createOpsRoutes({
   routes.route('/api/profession-recipes', professionRecipeController.routes())
   routes.route('/api/patch-skills', patchSkillController.routes())
   routes.route('/api/search-filters', searchFilterController.routes())
+
+  if (members) {
+    const service = new MemberService(members)
+    const controller = new MemberController(service)
+    routes.route('/api/members', controller.routes())
+  }
 
   if (sitePosts) {
     const service = createSitePostService(sitePosts)

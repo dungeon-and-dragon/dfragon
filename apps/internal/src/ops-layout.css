@@ -148,6 +148,10 @@ body:has(.ops-drawer[open]) {
   overflow: hidden;
 }
 
+.ops-members-table > .table {
+  min-width: 32rem;
+}
+
 @media (width < 768px) {
   .ops-layout {
     grid-template-columns: minmax(0, 1fr);

@@ -381,6 +381,29 @@ function Screen({
   return <OpsApp client={client} queryClient={queryClient} page={page} />
 }
 
+function membersApi(): FakeOpsApi {
+  const api = new FakeOpsApi()
+  api.workerSeenAt = minutesAgo(1)
+  const total = 54
+  api.members = Array.from({ length: total }, (_, index) => {
+    const memberNumber = total - index
+    const id = String(memberNumber)
+    const displayName = `회원${memberNumber}`
+    const username = `member_${memberNumber}`
+    const adventureCount = index % 4
+    const joinedAt = minutesAgo(index * 120)
+
+    return { id, displayName, username, adventureCount, joinedAt }
+  })
+
+  return api
+}
+
+export const 가입회원: Story = {
+  name: '가입 회원',
+  render: () => <Screen fetch={membersApi().fetch} page="members" />
+}
+
 export const 전체: Story = {
   render: () => <Screen fetch={filledApi().fetch} />
 }

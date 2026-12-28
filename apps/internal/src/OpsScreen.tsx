@@ -11,6 +11,7 @@ import { LabCandidatePanel } from '#ops-components/LabCandidatePanel'
 import { LabCurrencyPanel } from '#ops-components/LabCurrencyPanel'
 import { LabItemDetailPanel } from '#ops-components/LabItemDetailPanel'
 import { LabItemPanel } from '#ops-components/LabItemPanel'
+import { MembersPanel } from '#ops-components/MembersPanel'
 import { OpsSidebar } from '#ops-components/OpsNavigation'
 import { OpsHeader } from '#ops-components/OpsHeader'
 import { panelClasses } from '#ops-components/panel-classes'
@@ -110,6 +111,8 @@ function PageContent({ page }: { page: OpsPageId }): React.JSX.Element {
       return <SitePostsPanel />
     case 'search-filters':
       return <SearchFiltersPanel />
+    case 'members':
+      return <MembersPanel />
     case 'ops':
       return <OperationsContent />
   }

@@ -21,6 +21,7 @@ import type { LabItemGroup, SearchFilterChoices } from '#ops-api/ops-schemas'
 export const REFRESH_INTERVAL_MS = 1_000
 
 const JOBS_KEY = ['jobs'] as const
+const MEMBERS_KEY = ['members'] as const
 const QUEUES_KEY = ['queues'] as const
 const COLLECTION_KEY = ['collection'] as const
 const CONTENT_CLEAR_SETTINGS_KEY = ['content-clear-settings'] as const
@@ -52,6 +53,15 @@ export function useJobs() {
     queryKey: JOBS_KEY,
     queryFn: client.readJobs,
     refetchInterval: REFRESH_INTERVAL_MS
+  })
+}
+
+export function useMembers(page: number) {
+  const client = useOpsClient()
+
+  return useQuery({
+    queryKey: [...MEMBERS_KEY, page],
+    queryFn: () => client.readMembers(page)
   })
 }
 
