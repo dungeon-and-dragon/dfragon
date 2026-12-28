@@ -22,6 +22,33 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
+function oathImage(file: string): string {
+  return new URL(`./boards/${file}`, window.location.href).href
+}
+
+const oathCatalog = oathCatalogFixture.characterDetail
+const oathSet = oathCatalog.sets[0]
+const options = oathSet.options.map((option, index) => ({
+  ...option,
+  icon: oathImage(`web2811/oath-${9 + index}.png`)
+}))
+const storyOathCatalog = {
+  ...oathCatalog,
+  sets: [
+    { ...oathSet, icon: oathImage('web2811/oath-set.png'), options },
+    {
+      setId: 16202,
+      name: '태고의 페어리 서약',
+      icon: oathImage('web2811/fairy-set.png'),
+      options: []
+    }
+  ],
+  items: [
+    { name: '세계를 태우는 용투 서약', rarity: '태초', icon: oathImage('d3308fecafdc.webp') },
+    { name: '영겁의 안개 서약', rarity: '에픽', icon: oathImage('web2811/oath-mist.webp') }
+  ]
+}
+
 function tabStory(
   tab: CharacterTab,
   detail = storyCharacterDetail('dealer'),
@@ -40,7 +67,7 @@ function tabStory(
 
   const msw = [
     ...characterDetailHandlers(detail, history),
-    oathCatalogHandlers.catalog(oathCatalogFixture.characterDetail),
+    oathCatalogHandlers.catalog(storyOathCatalog),
     ...simulatorStoryHandlers.calculated(detail),
     http.get(
       `${API_BASE_URL}/public/adventures/by-character/${character.serverId}/${character.characterId}`,
@@ -64,8 +91,6 @@ function tabStory(
 }
 
 export const 장비: Story = { ...tabStory('equipment'), tags: ['ui-example-equipment'] }
-
-export const 서약: Story = tabStory('oath')
 
 function partialOathDetail(): CharacterDetailView {
   const detail = storyCharacterDetail('dealer')
@@ -94,7 +119,7 @@ function partialOathDetail(): CharacterDetailView {
   return { ...detail, oath: { ...oath, info, crystal } }
 }
 
-export const 서약빈칸: Story = tabStory('oath', partialOathDetail())
+export const 장비서약빈칸: Story = tabStory('equipment', partialOathDetail())
 
 export const 스킬: Story = tabStory('skill')
 

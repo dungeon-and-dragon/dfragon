@@ -40,6 +40,7 @@ export function CharacterSummary({
   onCharacterChange: (character: CharacterIdentity) => void
 }): React.JSX.Element {
   const { character } = detail
+  const mistLevel = detail.mistAssimilation?.level
   const favorite = characterDisplayOf(detail)
   const job = displayJobName(character, detail.card?.role ?? null)
   const { refresh, refreshing } = useRefreshCharacterDetail()
@@ -85,9 +86,14 @@ export function CharacterSummary({
       </div>
       <div className={IDENTITY}>
         <div className="flex items-start gap-2">
-          <h1 className="screen-title min-w-0 flex-1">
-            {character.characterName ?? MISSING_VALUE}
-          </h1>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <h1 className="screen-title min-w-0">{character.characterName ?? MISSING_VALUE}</h1>
+            {mistLevel != null && (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-fg-muted">
+                안개 융화 <b className="num text-fg">{`Lv. ${mistLevel}`}</b>
+              </span>
+            )}
+          </div>
           {favorite != null && <FavoriteToggle character={favorite} />}
         </div>
         <div className={LINE}>
