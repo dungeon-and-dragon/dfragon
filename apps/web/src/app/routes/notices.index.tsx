@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useSitePosts } from '#app/use-site-posts'
 import { createFileRoute } from '@tanstack/react-router'
 import { publishedBlogPosts, sitePostsQuery } from '#entities/blog'
 import {
@@ -28,8 +28,7 @@ export const Route = createFileRoute('/notices/')({
 })
 
 function NoticesRoute(): React.JSX.Element {
-  const query = useQuery({ ...sitePostsQuery, refetchOnMount: false })
-  const posts = query.isError ? [] : (query.data ?? [])
+  const { posts } = useSitePosts()
 
   const examples = createFeedEntries(publicFeedNotices, publishedBlogPosts).filter((entry) => {
     const kind = entry.category === 'blog' ? 'blog' : 'notice'

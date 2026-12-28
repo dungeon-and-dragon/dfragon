@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
-import { blogSummaries, publishedBlogPosts, sitePostsQuery } from '#entities/blog'
+import { sitePostsQuery } from '#entities/blog'
 import { Outlet, useRouter } from '@tanstack/react-router'
 import { AccountSessionProvider } from '#entities/account'
 import { use, useEffect, useEffectEvent, useState } from 'react'
@@ -13,6 +12,7 @@ import {
 } from '#features/capture-search'
 import { PageNoteTarget } from '#shared/ui/page-note-target'
 import { SiteFrame } from './SiteFrame'
+import { useSitePosts } from './use-site-posts'
 
 // 다른 화면을 보는 동안 공유가 끝나도 연결 상태가 남지 않도록 화면 공유 칩 대신 화면들 위에서 구독한다.
 // 화면 옆에 형제로 두면 서버가 그린 트리와 모양이 달라져 화면 안의 useId 값이 어긋나므로 화면을 감싼다.
@@ -59,13 +59,8 @@ function LiveSiteFrame({
   footerDetails: React.ReactNode
 }) {
   const router = useRouter()
-  const menu = useQuery({
-    ...sitePostsQuery,
-    enabled: typeof window !== 'undefined',
-    refetchOnWindowFocus: true,
-    refetchOnMount: false
-  })
-  const { refetch } = menu
+  const { blogPosts, refetch } = useSitePosts()
+
   useEffect(() => {
     return router.subscribe('onBeforeNavigate', ({ fromLocation, pathChanged, toLocation }) => {
       if (!fromLocation || (!pathChanged && fromLocation.searchStr === toLocation.searchStr)) {
@@ -80,7 +75,6 @@ function LiveSiteFrame({
       }
     })
   }, [router, refetch])
-  const blogPosts = blogSummaries(menu.isError ? [] : (menu.data ?? []), publishedBlogPosts)
 
   return (
     <SiteFrame blogPosts={blogPosts} footerDetails={footerDetails}>
