@@ -104,9 +104,7 @@ function OathCrystals({
   const groups = Map.groupBy(crystals, (crystal) => crystal.itemRarity ?? '등급 미상')
   const rarities = new Set(['태초', '에픽', '레전더리', '유니크', ...groups.keys()])
 
-  const tuned = crystals
-    .filter((crystal) => (crystal.tune?.level ?? 0) > 0)
-    .sort((a, b) => (a.slotNo ?? Infinity) - (b.slotNo ?? Infinity))
+  const equipped = crystals.toSorted((a, b) => (a.slotNo ?? Infinity) - (b.slotNo ?? Infinity))
 
   return (
     <section aria-label="서약 결정" className="min-w-0">
@@ -163,11 +161,11 @@ function OathCrystals({
               {oathIcon}
               <ItemName name={name} rarity={info?.rarity ?? null} />
             </Popover.Title>
-            {tuned.length === 0 ? (
-              <p className="mt-3 text-fg-muted">조율한 결정이 없습니다.</p>
+            {equipped.length === 0 ? (
+              <p className="mt-3 text-fg-muted">착용한 결정이 없습니다.</p>
             ) : (
               <ul className="m-0 list-none p-0 pt-2">
-                {tuned.map(({ slotNo, itemId, itemName, itemRarity, tune }, index) => (
+                {equipped.map(({ slotNo, itemId, itemName, itemRarity, tune }, index) => (
                   <li
                     key={slotNo ?? `unknown-${index}`}
                     className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1"
