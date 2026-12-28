@@ -79,6 +79,16 @@ model Character {
   @@map("characters")
 }
 
+model CharacterCandidateCache {
+  characterName String   @id @map("character_name")
+  candidates    Json
+  fetchedAt     DateTime @map("fetched_at") @db.Timestamptz(3)
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("character_candidate_cache")
+}
+
 model CharacterItem {
   serverId    String    @map("server_id")
   characterId String    @map("character_id")
