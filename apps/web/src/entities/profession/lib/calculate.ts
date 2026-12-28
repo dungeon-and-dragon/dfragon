@@ -122,7 +122,7 @@ function purchaseCost(
 }
 
 export function calculateRecipe(
-  { catalog, crafts }: RecipeIndex,
+  { catalog, materialCrafts }: RecipeIndex,
   recipe: ProfessionCatalogRecipe,
   options: CraftOptions
 ) {
@@ -182,7 +182,7 @@ export function calculateRecipe(
     ledger.stock.set(key, Math.max(0, stock - needed))
     const used = ledger.exchanged.get(key) ?? 0
     const purchase = purchaseCost(item, quantity, options, cubePrice, used)
-    const choices = visitedItemKeys.has(key) ? [] : (crafts.get(key) ?? [])
+    const choices = visitedItemKeys.has(key) ? [] : materialCrafts(key)
     let best: { cost: Gold; count: number; children: MaterialCost[]; ledger: Ledger } | undefined
 
     if (quantity > 0 && choices.length) {
