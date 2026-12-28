@@ -12,6 +12,7 @@ import type { CharacterDetailView } from '#entities/character'
 import { useCharacterDetail } from '#entities/character-detail'
 import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
+import { useTopLoading } from '#shared/ui/use-top-loading'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
 import { SkillDescriptionSource } from './api/useSkillDescriptions'
@@ -332,6 +333,13 @@ function Simulator({
     skillRatesBody,
     skillRates && !waitsForCatalog
   )
+
+  const calculatingResults =
+    simulation.status === 'loading' ||
+    (simulation.status === 'success' && simulation.calculating) ||
+    (skillRates && skillRatesResult.status === 'success' && skillRatesResult.calculating)
+
+  useTopLoading(calculatingResults)
   const receivedJobSkills = jobSkillsIn(skillRatesResult)
 
   // 배우지 않은 스킬의 API ID는 퍼쿨 응답에서야 알 수 있어, 목록을 받으면 바로 다시 그려 그 스킬을 실은 요청을 한 번 더 보낸다. 처음
