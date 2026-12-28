@@ -27,6 +27,7 @@ import {
   loadingResponse
 } from '#entities/character-detail/api/character-detail.handlers'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { TopLoadingProvider } from '#shared/ui/TopLoadingBar'
 import { server } from '#testing/test-support/msw-server'
 import { toneClassesOf } from '#testing/test-support/score-tone-class'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -145,12 +146,14 @@ async function render(
     root.render(
       <TestRouter>
         <TestQueryClient>
-          <CharacterSimulatorScreen
-            serverId={identity.serverId}
-            characterId={identity.characterId}
-            savedChanges={saved.savedChanges}
-            onChangesSave={saved.onChangesSave}
-          />
+          <TopLoadingProvider>
+            <CharacterSimulatorScreen
+              serverId={identity.serverId}
+              characterId={identity.characterId}
+              savedChanges={saved.savedChanges}
+              onChangesSave={saved.onChangesSave}
+            />
+          </TopLoadingProvider>
         </TestQueryClient>
       </TestRouter>
     )
@@ -341,13 +344,22 @@ async function waitForScores(rows: string[][], label?: string): Promise<void> {
 }
 
 it('열면 착용한 장비의 수치, 증폭, 마법부여를 기본값으로 두고 바꾼 것 없이 원본 점수를 받는다', async () => {
-  await render(characterDetailFixture('dealer'))
+  const initialScore = Promise.withResolvers<Response>()
+  await render(characterDetailFixture('dealer'), () => initialScore.promise)
+
+  await vi.waitFor(() => {
+    expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+    expect(panel()?.querySelector('[role="status"]')?.textContent).toBe('점수를 계산하는 중입니다.')
+    expect(panel()?.querySelector('.loading-line')).toBeNull()
+  })
+  await act(async () => initialScore.resolve(scoresFor({ equipment: [] })))
 
   await waitForScores([
     ['현재', '1,000,000'],
     ['변경 후', '1,000,000'],
     ['차이', '0']
   ])
+  await vi.waitFor(() => expect(container.querySelector('[role="progressbar"]')).toBeNull())
   expect(bodies).toEqual([{ equipment: [] }])
   expect(reinforceOf('무기')).toBe('+10')
   expect(control('무기 증폭').getAttribute('aria-checked')).toBe('false')
@@ -452,12 +464,16 @@ it('늦게 온 앞 요청의 응답은 지금 값의 점수를 덮지 않는다'
 
   await step('무기 수치 올리기', 2)
   await expect.poll(() => answerLate).toBeDefined()
+  expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+  expect(panel().querySelector('.loading-line')).toBeNull()
+  expect(scoreValue('변경 후').textContent).toBe('1,000,000')
   await step('무기 수치 올리기', 1)
   await waitForScores([
     ['현재', '1,000,000'],
     ['변경 후', '1,000,013'],
     ['차이', '+13']
   ])
+  await vi.waitFor(() => expect(container.querySelector('[role="progressbar"]')).toBeNull())
   await act(async () => answerLate!())
 
   await expect

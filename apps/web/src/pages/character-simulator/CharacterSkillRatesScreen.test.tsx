@@ -10,6 +10,7 @@ import { characterDetailFixture } from '#entities/character/api/character-detail
 import { apiFailure, characterUrl } from '#entities/character-detail/api/character-detail.handlers'
 import { toBase64Url } from '#shared/lib/base64url'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { TopLoadingProvider } from '#shared/ui/TopLoadingBar'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -22,6 +23,7 @@ import { simulationUrl } from './api/simulation.handlers'
 import {
   skillRatesBaseLevelCatalogFixture,
   skillRatesCatalogFixture,
+  skillRatesFixture,
   skillRatesSimulatedFixture
 } from './api/skill-rates.fixture'
 import {
@@ -109,14 +111,16 @@ async function render(
     root.render(
       <TestRouter>
         <TestQueryClient>
-          <Screen
-            serverId={serverId}
-            characterId={characterId}
-            savedChanges={savedChanges}
-            onChangesSave={(changes) => {
-              saved = changes
-            }}
-          />
+          <TopLoadingProvider>
+            <Screen
+              serverId={serverId}
+              characterId={characterId}
+              savedChanges={savedChanges}
+              onChangesSave={(changes) => {
+                saved = changes
+              }}
+            />
+          </TopLoadingProvider>
         </TestQueryClient>
       </TestRouter>
     )
@@ -250,6 +254,35 @@ it('장비를 바꾸면 바꾼 값을 보내고 바꾼 뒤 퍼쿨과 지금 장�
     스킬: '참수412,000%',
     퍼쿨: MISSING_VALUE,
     변화: ''
+  })
+})
+
+it('장비 점수 응답이 먼저 와도 퍼쿨 표가 다시 계산되는 동안 상단 막대와 기존 퍼쿨을 보인다', async () => {
+  const nextRates = Promise.withResolvers<Response>()
+  const respond = skillRatesResponse()
+  await render((body) => (body.equipment.length === 0 ? respond(body) : nextRates.promise))
+
+  await vi.waitFor(() => expect(textsOf('세례의 불길').퍼쿨).toBe('22,333'))
+  const increase = container.querySelector<HTMLButtonElement>('[aria-label="무기 수치 올리기"]')
+  expect(increase).not.toBeNull()
+  await act(async () => increase?.click())
+  await vi.waitFor(() => {
+    expect(equipmentBodies.at(-1)?.equipment).toMatchObject([{ slotId: 'WEAPON', reinforce: 11 }])
+    expect(container.querySelector('section[aria-label="장비"][aria-busy]')).toBeNull()
+    expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+  })
+  expect(panel().querySelector('.loading-line')).toBeNull()
+  expect(textsOf('세례의 불길').퍼쿨).toBe('22,333')
+  await act(async () =>
+    nextRates.resolve(
+      HttpResponse.json({
+        skillRates: { baseline: skillRatesFixture, simulated: skillRatesSimulatedFixture }
+      })
+    )
+  )
+  await vi.waitFor(() => {
+    expect(textsOf('세례의 불길').퍼쿨).toBe('20,303')
+    expect(container.querySelector('[role="progressbar"]')).toBeNull()
   })
 })
 
