@@ -1,3 +1,4 @@
+import './ops-layout.css'
 import { SitePostsPanel } from '#ops-components/SitePostsPanel'
 import { AuctionOrbPanel } from '#ops-components/AuctionOrbPanel'
 import { Tabs } from '@dfragon/ui'
@@ -10,6 +11,7 @@ import { LabCandidatePanel } from '#ops-components/LabCandidatePanel'
 import { LabCurrencyPanel } from '#ops-components/LabCurrencyPanel'
 import { LabItemDetailPanel } from '#ops-components/LabItemDetailPanel'
 import { LabItemPanel } from '#ops-components/LabItemPanel'
+import { OpsSidebar } from '#ops-components/OpsNavigation'
 import { OpsHeader } from '#ops-components/OpsHeader'
 import { panelClasses } from '#ops-components/panel-classes'
 import { PatchSkillPanel } from '#ops-components/PatchSkillPanel'
@@ -123,16 +125,19 @@ export function OpsScreen({ page }: { page: OpsPageId }): React.JSX.Element {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center overflow-x-clip bg-canvas font-sans text-sm text-fg">
-      <OpsHeader
-        page={page}
-        workerSeenAt={jobs.data?.workerSeenAt}
-        readAt={readAt}
-        onRefresh={handleRefresh}
-      />
-      <main className="page page-wide screen">
-        <PageContent page={page} />
-      </main>
+    <div className="ops-layout bg-canvas font-sans text-sm text-fg">
+      <OpsSidebar page={page} />
+      <div className="ops-content">
+        <OpsHeader
+          page={page}
+          workerSeenAt={jobs.data?.workerSeenAt}
+          readAt={readAt}
+          onRefresh={handleRefresh}
+        />
+        <main className="page page-wide screen ops-main">
+          <PageContent page={page} />
+        </main>
+      </div>
     </div>
   )
 }
