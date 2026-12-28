@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOpsClient } from '#ops-api/ops-client'
 import { OpsApp } from './OpsApp'
+import { pageOf, type OpsPageId } from './pages'
 import { FakeOpsApi, job, run } from '#ops-testing/fake-ops-api'
 
 // 화면이 읽는 시각(14:32:05 KST)을 고정한다. 1초 다시 읽기 timer는 진짜 timer라 테스트 안에서 돌지 않는다.
@@ -46,11 +47,15 @@ async function waitFor(check: () => void): Promise<void> {
   throw lastError
 }
 
-async function renderScreen(api: FakeOpsApi): Promise<void> {
+async function renderScreen(
+  api: FakeOpsApi,
+  page: OpsPageId = 'ops',
+  fetch = api.fetch
+): Promise<void> {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const client = createOpsClient('http://ops.test/api/', api.fetch)
+  const client = createOpsClient('http://ops.test/api/', fetch)
   root = createRoot(container)
-  act(() => root?.render(<OpsApp client={client} queryClient={queryClient} page="ops" />))
+  act(() => root?.render(<OpsApp client={client} queryClient={queryClient} page={page} />))
   await waitFor(() => expect(container.querySelector('main section')).not.toBeNull())
   await flush()
 }
@@ -1185,5 +1190,125 @@ describe('실험실 아이템 상세', () => {
     typeInto(field('옵션'), '힘 | 90')
     expect(buttonIn(row, '저장').disabled).toBe(false)
     expect(api.writes()).toEqual([])
+  })
+})
+
+describe('가입 회원', () => {
+  it('다시 읽기로 마지막 페이지가 사라졌다가 다시 생기면 그 페이지에 들어갈 수 있다', async () => {
+    const api = new FakeOpsApi()
+    const total = 51
+    api.members = Array.from({ length: total }, (_, index) => {
+      const memberNumber = total - index
+      const id = String(memberNumber)
+      const displayName = `회원${memberNumber}`
+      const username = `member_${memberNumber}`
+      const adventureCount = index === 0 ? 0 : 2
+
+      return { id, displayName, username, adventureCount, joinedAt: '2026-12-31T15:00:00.000Z' }
+    })
+
+    await renderScreen(api, pageOf('/members/'))
+
+    const members = section('가입 회원')
+    await waitFor(() => expect(members.querySelectorAll('tbody tr')).toHaveLength(50))
+    const first = [...members.querySelectorAll('tbody tr:first-child td')]
+    expect(first.map((cell) => cell.textContent)).toEqual([
+      '51',
+      '회원51',
+      'member_51',
+      '0',
+      '2027-01-01'
+    ])
+    expect(members.textContent).toContain('총 51명')
+    expect(container.querySelector('aside a[aria-current="page"]')?.getAttribute('href')).toBe(
+      '/members'
+    )
+    expect(api.requests.map(({ path }) => path)).not.toContain('/api/collection')
+
+    await click(buttonIn(members, '다음'))
+    await waitFor(() => expect(members.querySelectorAll('tbody tr')).toHaveLength(1))
+    const second = [...members.querySelectorAll('tbody tr:first-child td')]
+    expect(second.map((cell) => cell.textContent)).toEqual([
+      '1',
+      '회원1',
+      'member_1',
+      '2',
+      '2027-01-01'
+    ])
+
+    api.members[50].displayName = '새 표시 이름'
+    const refresh = container.querySelector<HTMLButtonElement>('button[aria-label="다시 읽기"]')
+    if (refresh === null) {
+      throw new Error('다시 읽기 버튼이 없습니다.')
+    }
+    await click(refresh)
+    await waitFor(() =>
+      expect(members.querySelector('tbody tr')?.textContent).toContain('새 표시 이름')
+    )
+
+    api.members.pop()
+    await click(refresh)
+    await waitFor(() => expect(members.querySelectorAll('tbody tr')).toHaveLength(50))
+    expect(members.textContent).toContain('총 50명')
+    expect(members.querySelector('nav')).toBeNull()
+
+    api.members.unshift({
+      id: '52',
+      displayName: '회원52',
+      username: 'member_52',
+      adventureCount: 0,
+      joinedAt: '2027-01-01T00:00:00.000Z'
+    })
+    await click(refresh)
+    await waitFor(() => expect(members.textContent).toContain('총 51명'))
+    await click(buttonIn(members, '다음'))
+
+    await waitFor(() => expect(members.querySelectorAll('tbody tr')).toHaveLength(1))
+    expect(members.querySelector('tbody tr')?.textContent).toContain('member_2')
+  })
+
+  it('응답을 기다릴 때 로딩을, 응답에 회원이 없을 때 총 0명과 빈 상태를 표시한다', async () => {
+    const api = new FakeOpsApi()
+    let finish: () => void = () => undefined
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const fetchMembers: typeof fetch = async (input, init) => {
+      if (new URL(new Request(input, init).url).pathname === '/api/members') {
+        await pending
+      }
+
+      return api.fetch(input, init)
+    }
+
+    await renderScreen(api, 'members', fetchMembers)
+
+    const members = section('가입 회원')
+    expect(members.querySelector('[role="status"]')).not.toBeNull()
+    finish()
+    await waitFor(() => expect(members.textContent).toContain('가입 회원이 없습니다.'))
+    expect(members.textContent).toContain('총 0명')
+    expect(members.querySelector('[role="status"], nav')).toBeNull()
+  })
+
+  it('회원 목록의 요청 실패를 빈 목록과 구분한다', async () => {
+    const api = new FakeOpsApi()
+    const fetchMembers: typeof fetch = async (input, init) => {
+      if (new URL(new Request(input, init).url).pathname === '/api/members') {
+        return new Response(JSON.stringify({ error: { code: 'INTERNAL' } }), { status: 400 })
+      }
+
+      return api.fetch(input, init)
+    }
+
+    await renderScreen(api, 'members', fetchMembers)
+
+    const members = section('가입 회원')
+    await waitFor(() =>
+      expect(members.querySelector('[role="alert"]')?.textContent).toBe(
+        '가입 회원 목록을 읽지 못했습니다.'
+      )
+    )
+    expect(members.textContent).not.toContain('가입 회원이 없습니다.')
   })
 })

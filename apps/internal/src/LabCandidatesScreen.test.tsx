@@ -292,6 +292,7 @@ describe('실험실 후보 페이지', () => {
 
     expect(menu).toEqual([
       ['운영', '/', null],
+      ['가입 회원', '/members', null],
       ['실험실 후보', '/lab-candidates', 'page'],
       ['패치 스킬', '/patch-skills', null],
       ['경매 보주', '/auction-orbs', null],

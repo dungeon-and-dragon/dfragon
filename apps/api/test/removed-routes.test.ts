@@ -59,7 +59,15 @@ test('공개 app에는 운영 경로가 없다', async (t) => {
   await app.listen(0, '127.0.0.1')
   const origin = await app.getUrl()
 
-  for (const path of ['/api/jobs', '/jobs', '/api/queues', '/queues', '/api/collection']) {
+  for (const path of [
+    '/api/jobs',
+    '/jobs',
+    '/api/queues',
+    '/queues',
+    '/api/collection',
+    '/api/members',
+    '/members'
+  ]) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path)
   }
   for (const path of ['/api/jobs/stats/pause', '/api/collection/requeue']) {
