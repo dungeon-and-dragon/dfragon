@@ -9,7 +9,7 @@ export type { SkillUpgradeRate } from './ui/SkillUpgradeRates'
 export { SkillWindowColumns } from './ui/SkillWindowColumns'
 export { SkillLevelingGrid, SkillWindowGrid } from './ui/SkillWindowGrid'
 export type { SkillLevelCell } from './ui/SkillWindowGrid'
-export { SkillAdoptionHover } from './ui/SkillAdoptionTooltip'
+export { SkillAdoptionHover, SkillAdoptionTooltip } from './ui/SkillAdoptionTooltip'
 export type { SkillAdoptionSkill, SkillAdoptionSource } from './ui/SkillAdoptionTooltip'
 export {
   SKILL_TOOLTIP,

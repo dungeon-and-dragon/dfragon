@@ -6,7 +6,7 @@ import { SKILL_TOOLTIP } from '#widgets/skill-window'
 // 설명 창은 스크롤할 수 없어, 긴 설명은 낮은 창에서도 다 보이게 단을 나눈다.
 const COLUMN_LINES = 24
 // 한 단에 들어가는 한글 글자 수의 어림값이다.
-const LINE_CHARACTERS = 28
+const LINE_CHARACTERS = 21
 
 function lineCount(text: string | null): number {
   if (text === null) {
@@ -27,7 +27,7 @@ function widthOf(lines: number): string {
     return 'w-[640px]'
   }
 
-  return 'w-[340px]'
+  return 'w-[15.5rem]'
 }
 
 function Field({
@@ -66,7 +66,7 @@ export function SkillDescriptionContent({
   const width = widthOf(lineCount(description) + lineCount(effect))
 
   return (
-    <span className={`tooltip-card block ${width}`}>
+    <span className={`tooltip-skill block ${width}`}>
       <span className="tooltip-card-head">
         <b className="font-semibold">{name}</b>
         {shown !== null && <span className="tooltip-card-head-value">{`Lv ${shown.level}`}</span>}
