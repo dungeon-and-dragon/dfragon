@@ -17,6 +17,7 @@ const { slot, missing } = itemTableClasses
 
 const TOOLTIP_SLOT_IDS: ReadonlySet<string> = new Set(['WEAPON', 'TITLE'])
 
+const ARTIFACT_EVENT_PREFIX_PATTERN = /^\[이벤트\]/
 const ARTIFACT_DOT_CLASSES = new Map([
   ['RED', 'bg-fg-danger'],
   ['BLUE', 'bg-score-dealer'],
@@ -94,11 +95,13 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
           }
 
           if (row.kind === 'artifact') {
+            const itemName = row.item.itemName?.replace(ARTIFACT_EVENT_PREFIX_PATTERN, '') ?? null
+
             return (
               <td>
                 <div className="flex items-center gap-2">
                   <ArtifactDot slotColor={row.item.slotColor} mobileOnly />
-                  <ItemCell item={row.item} tune={null} />
+                  <ItemCell item={{ ...row.item, itemName }} tune={null} />
                 </div>
               </td>
             )
