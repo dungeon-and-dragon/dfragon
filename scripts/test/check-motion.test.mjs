@@ -120,3 +120,85 @@ test('CLI는 아직 커밋하지 않은 앱 위반에서 실패하고 고치면 
   writeFileSync(file, '<div class="duration-state"></div>')
   execFileSync(process.execPath, [script], { cwd })
 })
+
+test('JSX style이 참조한 같은 파일의 변수, 별칭, spread에서 모션 선언을 찾는다', () => {
+  const issues = check(
+    'test.tsx',
+    `
+    const style = { transition: 'opacity 200ms' }
+    const extra = { animation: 'var(--animate-spin)' }
+    const alias = { ...extra } satisfies CSSProperties
+    const props = { style: { ...alias, transitionDuration: '50ms' } }
+    const a = <div style={style} />
+    const b = <div style={{ ...alias, color: 'red' }} />
+    const c = <div {...props} />
+  `
+  )
+
+  assert.equal(issues.length, 3)
+  assert.ok(issues[0].startsWith('test.tsx:2 ') && issues[0].endsWith('— transition'))
+  assert.ok(issues[1].startsWith('test.tsx:3 ') && issues[1].endsWith('— animation'))
+  assert.ok(issues[2].startsWith('test.tsx:5 ') && issues[2].endsWith('— transitionDuration'))
+})
+
+test('다른 범위의 같은 이름과 style로 쓰지 않은 객체는 검사하지 않는다', () => {
+  const issues = check(
+    'test.tsx',
+    `
+    const style = { transition: 'opacity 200ms' }
+    function Row() {
+      const style = { opacity: 1 }
+      return <div style={style} />
+    }
+    const props = { animation: false }
+    const other = <Component {...props} />
+  `
+  )
+
+  assert.deepEqual(issues, [])
+})
+
+test('중첩된 가상 요소는 부모 selector와 동작 줄이기의 화면 조건이 맞아야 한다', () => {
+  const loop = '.a { &::after { animation: var(--animate-spin) } }'
+  const stop = '.a { &::after { animation: none } }'
+  const reduce = '(prefers-reduced-motion: reduce)'
+  const width = '(width < 600px)'
+
+  for (const rule of [
+    `@media ${reduce} { .b { &::after { animation: none } } }`,
+    `@media ${reduce} and ${width} { ${stop} }`,
+    `@media ${width} { @media ${reduce} { ${stop} } }`
+  ]) {
+    const issues = check('test.css', loop + rule)
+    assert.equal(issues.length, 1, rule)
+    assert.ok(issues[0].includes('--animate-spin'))
+  }
+
+  assert.deepEqual(check('test.css', `${loop} @media ${reduce} { ${stop} }`), [])
+  assert.deepEqual(
+    check('test.css', `@media ${width} { ${loop} } @media ${reduce} and ${width} { ${stop} }`),
+    []
+  )
+  assert.deepEqual(
+    check('test.css', `@media ${width} { ${loop} } @media ${reduce} { ${stop} }`),
+    []
+  )
+})
+
+test('Tailwind variant 안의 조합자와 따옴표를 유지하고 HTML의 실제 위반 줄을 표시한다', () => {
+  const classes = "[&>svg]:duration-state [&[data-mode='open']]:ease-standard"
+  const jsx = check('test.tsx', `<div className="${classes}" />`)
+  const html = check(
+    'demo.html',
+    `<div class="${classes}"></div>
+    <style>
+      .button { transition-duration: 200ms; }
+    </style>
+    <span class="[&>svg]:duration-150"></span>`
+  )
+
+  assert.deepEqual(jsx, [])
+  assert.equal(html.length, 2)
+  assert.ok(html[0].startsWith('demo.html:3 '))
+  assert.ok(html[1].startsWith('demo.html:5 ') && html[1].endsWith('[&>svg]:duration-150'))
+})
