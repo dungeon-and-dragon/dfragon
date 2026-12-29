@@ -34,6 +34,7 @@ export interface ScoreSimulationResult extends ScoreOutcome {
 }
 
 export interface ScoreEngineResult extends ScoreOutcome {
+  dealerStats?: Readonly<{ mainStat: number; partyAttack: number; dungeonElement: number }>
   calculator: ScoreCalculator
   versions: { package: string; rules_rev: string; bundle_id: string }
   display: {
