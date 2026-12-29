@@ -30,7 +30,7 @@ const classToken = /\S+/gu
 const utility = /(?:^|:)!?(duration|ease|animate|transition|delay)-(\[.+\]|[^:]+?)!?$/u
 const arbitraryProperty = /(?:^|:)!?\[((?:transition|animation)[\w-]*):(.+)\]!?$/u
 const importantUtility = /^:?!|!$/u
-const forbidden = /^(?:duration-(?:\d|\[)|ease-\[|transition-all$)/u
+const forbidden = /^(?:duration-(?:\d|\[)|delay-\d+$|ease-\[|transition-all$)/u
 
 function motionScope(decl) {
   const selectors = []
@@ -67,9 +67,18 @@ function motionScope(decl) {
   return { keys, conditions, reducesMotion, motionAllowed }
 }
 
+function overridesName(stop, name) {
+  if (stop.important !== name.important) {
+    return Boolean(stop.important)
+  }
+
+  return stop.source.start.offset > name.source.start.offset
+}
+
 function checkCss(css, start, report, checkClasses, theme) {
   const root = postcss.parse(css)
   const stopped = new Map()
+  const names = []
   const loops = []
 
   root.walkAtRules('apply', (rule) => {
@@ -90,29 +99,41 @@ function checkCss(css, start, report, checkClasses, theme) {
 
     const scope = motionScope(decl)
 
-    if (value === 'none' && scope.reducesMotion) {
+    if (scope.motionAllowed) {
+      return
+    }
+
+    const setsName = prop !== 'animation-iteration-count'
+    if (setsName && value !== 'none') {
+      names.push({ decl, scope })
+    } else if (setsName && scope.reducesMotion) {
       for (const key of scope.keys) {
         const stops = stopped.get(key) ?? []
-        stops.push({ conditions: scope.conditions, offset: decl.source.start.offset })
+        stops.push({ conditions: scope.conditions, decl })
         stopped.set(key, stops)
       }
     }
 
-    if (repeated.test(value) && !scope.motionAllowed) {
+    if (repeated.test(value)) {
       loops.push({ decl, line, scope })
     }
   })
 
   for (const { decl, line, scope } of loops) {
-    const covered = scope.keys.every((key) =>
-      stopped
+    const covered = scope.keys.every((key) => {
+      const applies = (condition) => scope.conditions.includes(condition)
+      const targets = names.filter(
+        ({ scope: name }) => name.keys.includes(key) && name.conditions.every(applies)
+      )
+
+      return stopped
         .get(key)
         ?.some(
-          ({ conditions, offset }) =>
-            offset > decl.source.start.offset &&
-            conditions.every((condition) => scope.conditions.includes(condition))
+          ({ conditions, decl: stop }) =>
+            conditions.every(applies) &&
+            targets.every(({ decl: name }) => overridesName(stop, name))
         )
-    )
+    })
 
     if (!covered) {
       report(line, '반복 애니메이션에 동작 줄이기 적용', decl.toString())
