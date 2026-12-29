@@ -39,6 +39,7 @@ test('이단심판관은 마을 89.5%에 광적인 믿음 Lv16의 확률만 한 
 
   const avatar = { ...input, buff_equip_equipment: {}, buff_equip_creature: {} }
   const creature = { ...input, buff_equip_equipment: {}, buff_equip_avatar: {} }
+
   for (const source of [avatar, creature]) {
     assert.deepEqual(statusAnalysis(source, dealer, null)?.dungeonCrit, {
       physical: 105.5,
@@ -63,6 +64,7 @@ test('버프 강화에 증가량이 빠지면 스킬 트리보다 등록 레벨�
     buff_equip_avatar: {},
     buff_equip_creature: {}
   }
+
   const analysis = statusAnalysis(incomplete, dealer, null)
 
   assert.deepEqual(analysis?.dungeonCrit, { physical: 105.5, magical: 67.5 })
