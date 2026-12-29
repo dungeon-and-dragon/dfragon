@@ -323,7 +323,7 @@ function CharacterSummaryHeader({
             {scoreValue}
           </span>
         </div>
-        <CharacterSummaryEnhancements mistAssimilation={detail.mistAssimilation}>
+        <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
           <BuffButton
             view={scenario}
             defaultOpen={defaultPopoverOpen}
