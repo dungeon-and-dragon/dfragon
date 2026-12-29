@@ -772,7 +772,11 @@ describe('실험실 후보 페이지', () => {
       1
     )
 
+    const detail = rowOf('합성 칭호 A').nextElementSibling
+
     await click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    await waitFor(() => expect(detail?.isConnected).toBe(false))
     expect(panel().querySelector('dl')).toBeNull()
   })
 
@@ -1204,6 +1208,8 @@ describe('실험실 후보 페이지', () => {
     await click(rowOf('가 칭호').querySelector<HTMLButtonElement>('button[aria-expanded]')!)
     await waitFor(() => expect(panel().querySelector('dl')).not.toBeNull())
 
+    const history = panel().querySelector('dl')
+
     expect(rowOf('가 칭호').getAttribute('aria-selected')).toBe('true')
     expect(rowOf('나 칭호').hasAttribute('aria-selected')).toBe(false)
 
@@ -1222,6 +1228,10 @@ describe('실험실 후보 페이지', () => {
     expect(rowOf('가 칭호').getAttribute('aria-selected')).toBe('true')
     expect(rowOf('가 칭호').nextElementSibling?.querySelector('dl')?.textContent).toContain('100')
     expect(pendingDot('가 칭호')).not.toBeNull()
+    expect(rowOf('가 칭호').nextElementSibling?.querySelector('dl')).toBe(history)
+    expect(api.requests.filter(({ path }) => path === '/api/lab-candidates/history')).toHaveLength(
+      1
+    )
     expect(api.writes()).toEqual([])
   })
 

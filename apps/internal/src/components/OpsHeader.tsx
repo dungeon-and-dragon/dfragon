@@ -1,3 +1,4 @@
+import { useTransition } from 'react'
 import { IconButton, RefreshIcon } from '@dfragon/ui'
 import { EMPTY_VALUE, formatAgo, formatClockMinute, formatClockSecond } from '#ops-app/format'
 import type { OpsPageId } from '#ops-app/pages'
@@ -12,7 +13,7 @@ type OpsHeaderProps = {
   page: OpsPageId
   workerSeenAt: Date | null | undefined
   readAt: Date | undefined
-  onRefresh: () => void
+  onRefresh: () => Promise<void>
 }
 
 function WorkerSeen({ seenAt, readAt }: { seenAt: Date; readAt: Date }): React.JSX.Element {
@@ -36,6 +37,12 @@ export function OpsHeader({
   readAt,
   onRefresh
 }: OpsHeaderProps): React.JSX.Element {
+  const [refreshing, startTransition] = useTransition()
+
+  function refresh(): void {
+    startTransition(onRefresh)
+  }
+
   return (
     <header className="topbar ops-header">
       <div className="page page-wide">
@@ -54,7 +61,12 @@ export function OpsHeader({
               {readAt !== undefined ? formatClockSecond(readAt) : EMPTY_VALUE}
             </b>
           </span>
-          <IconButton size="sm" aria-label="다시 읽기" icon={<RefreshIcon />} onClick={onRefresh} />
+          <IconButton
+            size="sm"
+            aria-label="다시 읽기"
+            icon={<RefreshIcon className={refreshing ? 'motion-safe:animate-spin' : undefined} />}
+            onClick={refresh}
+          />
         </div>
       </div>
     </header>

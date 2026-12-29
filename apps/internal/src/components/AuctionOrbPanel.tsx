@@ -407,7 +407,7 @@ export function AuctionOrbPanel() {
               }
             }
             const active = !adding && selected?.id === orb.id
-            const tone = active ? 'bg-surface border-l-2 border-l-signal' : ''
+            const tone = active ? 'bg-surface border-l-signal' : 'border-l-transparent'
 
             return (
               <button
@@ -415,7 +415,7 @@ export function AuctionOrbPanel() {
                 disabled={pending}
                 type="button"
                 aria-pressed={active}
-                className={`flex w-full items-center gap-3 border-t border-line p-4 text-left ${tone}`}
+                className={`flex w-full items-center gap-3 border-t border-l-2 border-line p-4 text-left transition-colors duration-hover ease-standard ${tone}`}
                 onClick={selectOrb}
               >
                 <OrbIcon orb={orb} />

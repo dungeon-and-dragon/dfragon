@@ -56,6 +56,7 @@
 }
 
 .ops-nav-link {
+  transition: background-color var(--duration-hover) var(--ease-standard);
   display: flex;
   min-height: var(--height-control-sm);
   padding-inline: var(--spacing-2);
@@ -121,31 +122,14 @@
 }
 
 .ops-drawer {
-  position: fixed;
-  inset: 0 auto 0 0;
-  box-sizing: border-box;
   width: calc(100% - var(--spacing-16));
   max-width: 320px;
-  height: 100dvh;
-  max-height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
   border-inline-end: 1px solid var(--color-line);
   background: var(--color-surface);
-  color: var(--color-fg);
 }
 
 .ops-drawer .ops-sidebar-inner {
   height: 100%;
-}
-
-.ops-drawer::backdrop {
-  background: var(--color-overlay);
-}
-
-body:has(.ops-drawer[open]) {
-  overflow: hidden;
 }
 
 .ops-members-table > .table {
