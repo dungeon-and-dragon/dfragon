@@ -1,7 +1,3 @@
-import type { CharacterDetailView } from '#entities/character/model/character-detail-view'
-
-type BuffSkillInfo = NonNullable<NonNullable<CharacterDetailView['buff']['equipment']>['skillInfo']>
-
 const ITEM_RARITY_BY_NAME = {
   커먼: 'common',
   언커먼: 'uncommon',
@@ -24,25 +20,6 @@ export function itemRarityOf(name: string | null): ItemRarity | null {
   }
 
   return rarity
-}
-
-const AVATAR_SLOT_SUFFIX = ' 아바타'
-
-export function avatarSlotLabel(slotName: string | null): string | null {
-  if (slotName?.endsWith(AVATAR_SLOT_SUFFIX)) {
-    return slotName.slice(0, -AVATAR_SLOT_SUFFIX.length)
-  }
-
-  return slotName
-}
-
-export function buffSkillInfoOf(buff: CharacterDetailView['buff']): BuffSkillInfo | null {
-  const skillInfo = buff.equipment?.skillInfo ?? buff.avatar?.skillInfo ?? buff.creature?.skillInfo
-  if (skillInfo == null) {
-    return null
-  }
-
-  return skillInfo
 }
 
 const ELEMENT_BY_STATUS_NAME = {

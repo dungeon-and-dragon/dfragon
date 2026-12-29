@@ -1,12 +1,7 @@
-// 600px 미만에서는 세트, 서약, 버프 스킬 줄의 글자를 12px, 보통 굵기로 맞추고 줄 사이를 좁힌다.
-const STRIP_LAYOUT =
-  'box-border flex flex-wrap items-center gap-x-3 gap-y-2 px-4 max-sm:gap-y-1 max-sm:text-xs max-sm:[&_*]:text-xs max-sm:[&_*]:font-normal md:px-3'
-
 export const itemClasses = {
   iconSpace: 'size-game-icon shrink-0',
   item: 'flex min-w-0 items-center gap-3',
   itemText: 'flex min-w-0 flex-wrap items-center gap-2',
-  strip: `${STRIP_LAYOUT} min-h-12 border-b border-line py-2`,
   stripGroup:
     'grid grid-cols-[max-content_minmax(0,max-content)_max-content_1fr] items-center justify-items-start gap-x-2 gap-y-1 max-sm:gap-x-1 max-sm:[&_*]:text-xs max-sm:[&_*]:font-normal @min-[1100px]:w-[40%] @min-[1100px]:shrink-0',
   stripRow: 'col-span-full grid grid-cols-subgrid items-center justify-items-start',
