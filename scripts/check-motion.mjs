@@ -22,6 +22,7 @@ const motionProp = /^(?:animation|transition)(?:[A-Z-].*)?$/u
 const repeated = /\binfinite\b|var\(--animate-/u
 const mediaAnd = /\s+and\s+/iu
 const mediaAlternatives = /,|\s+or\s+/iu
+const widthBelow = /^\(\s*width\s*<\s*(\d+(?:\.\d+)?)px\s*\)$/iu
 const reduced = /^\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)$/iu
 const allowed = /^\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)$/iu
 const styleTag = /<style\b[^>]*>([\s\S]*?)<\/style>/giu
@@ -34,7 +35,9 @@ const forbidden = /^(?:duration-(?:\d|\[)|delay-\d+$|ease-\[|transition-all$)/u
 
 function motionScope(decl) {
   const selectors = []
-  const media = new Set()
+  const filters = new Set()
+  const containers = new Set()
+  let widthLimit = Infinity
 
   for (let parent = decl.parent; parent; parent = parent.parent) {
     if (parent.type === 'rule') {
@@ -46,8 +49,16 @@ function motionScope(decl) {
         ? [parent.params]
         : parent.params.split(mediaAnd)
       for (const condition of conditions) {
-        media.add(condition.trim())
+        const query = condition.trim()
+        const limit = widthBelow.exec(query)
+        if (limit) {
+          widthLimit = Math.min(widthLimit, Number(limit[1]))
+        } else {
+          filters.add(query)
+        }
       }
+    } else if (parent.type === 'atrule' && parent.name === 'container') {
+      containers.add(parent.params.trim())
     }
   }
 
@@ -59,12 +70,23 @@ function motionScope(decl) {
   )
 
   const keys = paths.map((path) => JSON.stringify(path))
-  const queries = [...media]
+  const queries = [...filters]
   const conditions = queries.filter((condition) => !reduced.test(condition))
   const reducesMotion = queries.some((condition) => reduced.test(condition))
   const motionAllowed = queries.some((condition) => allowed.test(condition))
 
-  return { keys, conditions, reducesMotion, motionAllowed }
+  return { keys, conditions, containers, widthLimit, reducesMotion, motionAllowed }
+}
+
+function coversMedia(outer, inner) {
+  return (
+    outer.widthLimit >= inner.widthLimit &&
+    outer.conditions.every((condition) => inner.conditions.includes(condition))
+  )
+}
+
+function coversScope(outer, inner) {
+  return coversMedia(outer, inner) && outer.containers.isSubsetOf(inner.containers)
 }
 
 function overridesName(stop, name) {
@@ -109,7 +131,7 @@ function checkCss(css, start, report, checkClasses, theme) {
     } else if (setsName && scope.reducesMotion) {
       for (const key of scope.keys) {
         const stops = stopped.get(key) ?? []
-        stops.push({ conditions: scope.conditions, decl })
+        stops.push({ scope, decl })
         stopped.set(key, stops)
       }
     }
@@ -121,18 +143,38 @@ function checkCss(css, start, report, checkClasses, theme) {
 
   for (const { decl, line, scope } of loops) {
     const covered = scope.keys.every((key) => {
-      const applies = (condition) => scope.conditions.includes(condition)
-      const targets = names.filter(
-        ({ scope: name }) => name.keys.includes(key) && name.conditions.every(applies)
-      )
+      const targets = names.filter(({ scope: name }) => name.keys.includes(key))
+      const stops = stopped.get(key) ?? []
 
-      return stopped
-        .get(key)
-        ?.some(
-          ({ conditions, decl: stop }) =>
-            conditions.every(applies) &&
-            targets.every(({ decl: name }) => overridesName(stop, name))
+      function stoppedIn(region) {
+        const active = targets.filter((name) => coversScope(name.scope, region))
+
+        return stops.some(
+          (stop) =>
+            coversScope(stop.scope, region) &&
+            active.every(({ decl: name }) => overridesName(stop.decl, name))
         )
+      }
+
+      if (!stoppedIn(scope)) {
+        return false
+      }
+
+      return targets.every(({ scope: name }) => {
+        if (coversScope(name, scope)) {
+          return true
+        }
+
+        const narrower = coversMedia(scope, name)
+        if (!narrower && !coversMedia(name, scope)) {
+          return true
+        }
+
+        const media = narrower ? name : scope
+        const containers = scope.containers.union(name.containers)
+
+        return stoppedIn({ ...media, containers })
+      })
     })
 
     if (!covered) {
@@ -157,13 +199,45 @@ function localChecker(file) {
   return program.getTypeChecker()
 }
 
-function memberExpressions(target, key, checker) {
+function literalKeys(expression, checker) {
+  const type = checker.getTypeAtLocation(expression)
+  const candidates = type.isUnion() ? type.types : [type]
+
+  if (
+    !candidates.every((candidate) => candidate.isStringLiteral() || candidate.isNumberLiteral())
+  ) {
+    return [undefined]
+  }
+
+  return candidates.map((candidate) => candidate.value)
+}
+
+function memberExpressions(target, key, checker, ancestors) {
   if (ts.isArrayLiteralExpression(target)) {
     if (key == null) {
       return target.elements
     }
 
-    return [target.elements[Number(key)]]
+    const elements = target.elements.flatMap((element) => {
+      if (!ts.isSpreadElement(element)) {
+        return [element]
+      }
+
+      const sources = localValues(element.expression, checker, ancestors)
+
+      if (sources.length === 1 && ts.isArrayLiteralExpression(sources[0])) {
+        return sources[0].elements
+      }
+
+      return [element]
+    })
+    const spread = elements.findIndex(ts.isSpreadElement)
+
+    if (spread >= 0 && Number(key) >= spread) {
+      return elements.slice(spread)
+    }
+
+    return [elements[Number(key)]]
   }
 
   const type = checker.getTypeAtLocation(target)
@@ -171,9 +245,14 @@ function memberExpressions(target, key, checker) {
   const declarations = new Set(properties.map((property) => property?.valueDeclaration))
 
   // TypeScript가 이름을 결정하지 못한 계산 속성은 getProperties()에서 빠진다.
-  if (key == null && ts.isObjectLiteralExpression(target)) {
+  if (ts.isObjectLiteralExpression(target)) {
     for (const property of target.properties) {
-      if (ts.isPropertyAssignment(property) && ts.isComputedPropertyName(property.name)) {
+      if (!ts.isPropertyAssignment(property) || !ts.isComputedPropertyName(property.name)) {
+        continue
+      }
+
+      const keys = literalKeys(property.name.expression, checker)
+      if (key == null || keys.some((name) => name == null || String(name) === String(key))) {
         declarations.add(property)
       }
     }
@@ -217,16 +296,16 @@ function localValues(expression, checker, ancestors = new Set()) {
     return [node]
   }
 
-  const key = ts.isPropertyAccessExpression(node)
-    ? node.name.text
-    : checker.getTypeAtLocation(node.argumentExpression).value
+  const keys = ts.isPropertyAccessExpression(node)
+    ? [node.name.text]
+    : literalKeys(node.argumentExpression, checker)
 
   // Record 같은 타입 표기가 가린 속성도 찾도록 선언의 초기값에서 키를 조회한다.
   const targets = localValues(node.expression, checker, seen)
   const objects = targets.length > 0 ? targets : [node.expression]
 
   return objects
-    .flatMap((target) => memberExpressions(target, key, checker))
+    .flatMap((target) => keys.flatMap((key) => memberExpressions(target, key, checker, seen)))
     .flatMap((value) => localValues(value, checker, seen))
 }
 
@@ -240,6 +319,16 @@ function checkScript(path, source, report, checkClasses) {
     const location = file.getLineAndCharacterOfPosition(node.getStart())
 
     return location.line + 1
+  }
+
+  function propertyNames(name) {
+    if (!ts.isComputedPropertyName(name)) {
+      return [name.text]
+    }
+
+    checker ??= localChecker(file)
+
+    return literalKeys(name.expression, checker)
   }
 
   function checkObject(node, isStyle) {
@@ -276,15 +365,15 @@ function checkScript(path, source, report, checkClasses) {
           continue
         }
 
-        const name = property.name.text
-
-        if (isStyle && motionProp.test(name)) {
-          report(lineOf(property), 'inline 모션은 CSS로 이동', name)
-        } else if (!isStyle && name === 'style') {
-          const value = ts.isShorthandPropertyAssignment(property)
-            ? property.name
-            : property.initializer
-          checkObject(value, true)
+        for (const name of propertyNames(property.name)) {
+          if (isStyle && motionProp.test(name)) {
+            report(lineOf(property), 'inline 모션은 CSS로 이동', name)
+          } else if (!isStyle && name === 'style') {
+            const value = ts.isShorthandPropertyAssignment(property)
+              ? property.name
+              : property.initializer
+            checkObject(value, true)
+          }
         }
       }
 
