@@ -27,7 +27,7 @@ const HARD_BADGE = 'badge bg-danger-weak text-fg-danger'
 const HARD_STAGES = new Set(['하드', '극'])
 const MUTED_LABEL = 'text-xs font-medium text-fg-muted'
 const ROW =
-  'relative flex min-h-12 items-center gap-2 overflow-hidden rounded-control bg-control px-4 py-1 max-md:px-2'
+  'relative mb-1 flex min-h-12 items-center gap-2 overflow-hidden rounded-control bg-control px-4 py-1 max-md:px-2'
 const SHADE =
   'absolute inset-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_0%,color-mix(in_srgb,var(--color-canvas)_70%,transparent)_35%,color-mix(in_srgb,var(--color-canvas)_50%,transparent)_55%,color-mix(in_srgb,var(--color-canvas)_90%,transparent)_75%,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_100%)]'
 
@@ -292,6 +292,8 @@ export function SeasonClearsView({
 
   const seasonStartsAt = range !== null ? Date.parse(range.startsAt) : Number.NEGATIVE_INFINITY
   const pastCount = rows.filter((row) => isPastSeasonContent(row, seasonStartsAt)).length
+  // 모든 행이 접힐 때는 목록 위아래 여백도 첫 행과 마지막 행 안에서 함께 줄인다.
+  const listSpacing = pastCount === rows.length ? 'py-0 *:first:*:mt-3 *:last:*:mb-3' : 'pt-3 pb-2'
 
   function togglePast(): void {
     setShowsPast((shows) => !shows)
@@ -299,7 +301,7 @@ export function SeasonClearsView({
 
   return (
     <section aria-label="시즌 클리어" className="section min-w-0">
-      <ul className="m-0 flex list-none flex-col gap-1 px-4 py-3 empty:hidden">
+      <ul className={`m-0 flex list-none flex-col px-4 empty:hidden ${listSpacing}`}>
         {rows.map((row) => {
           if (!isPastSeasonContent(row, seasonStartsAt)) {
             return (
