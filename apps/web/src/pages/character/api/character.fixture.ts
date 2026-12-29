@@ -4,6 +4,26 @@ import { characterDetailFixture } from '#entities/character/api/character-detail
 
 // 캐릭터 상세 화면 테스트의 fixture에서 만든 story와 MSW handler의 값이다. 이름, 소속과 그림 주소는 실제 캐릭터가 아닌 합성 값이다.
 
+// Storybook에서는 서버 응답과 같은 길이와 표시 정밀도로 입력 예시를 만든다.
+function exampleGains(element: number) {
+  const denominator = 10_500 + 45 * element
+
+  return Array.from(
+    { length: 1000 },
+    (_, delta) => Math.round((450_000 * delta) / denominator) / 100
+  )
+}
+
+const inquisitorGains = exampleGains(436)
+const bladeGains = exampleGains(302)
+const battleMageGains = exampleGains(442)
+
+export const storyElementGains = {
+  436: inquisitorGains,
+  302: bladeGains,
+  442: battleMageGains
+}
+
 const STORY_IDENTITY = {
   dealer: { characterId: 'story-dealer', characterName: '캐릭터1', fame: 136_647 },
   buffer: { characterId: 'story-buffer', characterName: '캐릭터2', fame: 125_689 }

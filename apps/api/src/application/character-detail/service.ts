@@ -21,9 +21,6 @@ import {
 } from '@dfragon/server-core/domain/character-failure.js'
 import {
   type CharacterScoreObservation,
-  increasedBuffInput,
-  ScoreEngineOverloadedError,
-  statusAnalysis,
   toCalculatedScore,
   toScoreEngineInput
 } from '@dfragon/server-core/domain/score/index.js'
@@ -215,28 +212,19 @@ export class CharacterDetailService {
     const unscored = projectCharacterCard(projected)
     const input = toScoreEngineInput(payloads, items)
     const [result, equipmentResult] = await Promise.all([
-      this.ports.calculateScore(input, cardScoreCalculator(unscored.role), signal),
+      this.ports.calculateScore(
+        { ...input, statusAnalysis: true },
+        cardScoreCalculator(unscored.role),
+        signal
+      ),
       unscored.role === 'buffer' ? this.ports.calculateScore(input, 'equipment', signal) : null
     ])
     const score = toCalculatedScore(result, new Date())
-    const increased = increasedBuffInput(input, result)
-    const buffResult = increased
-      ? await this.ports.calculateScore(increased, 'buff', signal).catch((error: unknown) => {
-          signal.throwIfAborted()
-
-          if (error instanceof ScoreEngineOverloadedError) {
-            return null
-          }
-
-          throw error
-        })
-      : null
-    const analysis = statusAnalysis(input, result, buffResult)
     const card = withEquipmentScore(withCardScore(unscored, result), equipmentResult)
     // Plain JSON.stringify output with no replacer, spaces or HTML escaping, so the stored bytes match what a
     // JSON response sends.
     const body = Buffer.from(
-      JSON.stringify({ ...details, freshness, card, statusAnalysis: analysis })
+      JSON.stringify({ ...details, freshness, card, statusAnalysis: result?.statusAnalysis })
     )
 
     // An unavailable item stays out of the stored body so the next request looks it up again.

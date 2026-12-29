@@ -31,4 +31,4 @@ export {
   setupWarningRole,
   setupWarnings
 } from './setup-warnings.js'
-export { increasedBuffInput, statusAnalysis } from './status-analysis.js'
+export { statusAnalysisSchema } from './status-analysis.js'
