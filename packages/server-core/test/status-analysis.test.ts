@@ -37,7 +37,16 @@ test('이단심판관은 마을 89.5%에 광적인 믿음 Lv16의 확률만 한 
   const analysis = statusAnalysis(input, dealer, null)
   assert.deepEqual(analysis?.dungeonCrit, { physical: 105.5, magical: 67.5 })
 
-  const unregistered = { ...input, buff_equip_equipment: {} }
+  const avatar = { ...input, buff_equip_equipment: {}, buff_equip_creature: {} }
+  const creature = { ...input, buff_equip_equipment: {}, buff_equip_avatar: {} }
+  for (const source of [avatar, creature]) {
+    assert.deepEqual(statusAnalysis(source, dealer, null)?.dungeonCrit, {
+      physical: 105.5,
+      magical: 67.5
+    })
+  }
+
+  const unregistered = { ...avatar, buff_equip_avatar: {} }
   assert.deepEqual(statusAnalysis(unregistered, dealer, null)?.dungeonCrit, {
     physical: 99.5,
     magical: 67.5
@@ -48,7 +57,13 @@ test('버프 강화에 증가량이 빠지면 스킬 트리보다 등록 레벨�
   const input = inquisitorInput()
   const skillInfo = { name: '광적인 믿음', option: { level: 16, desc: '', values: [] } }
   const buff = { skill: { buff: { skillInfo } } }
-  const analysis = statusAnalysis({ ...input, buff_equip_equipment: buff }, dealer, null)
+  const incomplete = {
+    ...input,
+    buff_equip_equipment: buff,
+    buff_equip_avatar: {},
+    buff_equip_creature: {}
+  }
+  const analysis = statusAnalysis(incomplete, dealer, null)
 
   assert.deepEqual(analysis?.dungeonCrit, { physical: 105.5, magical: 67.5 })
 })
@@ -56,6 +71,8 @@ test('버프 강화에 증가량이 빠지면 스킬 트리보다 등록 레벨�
 test('스킬 트리와 버프 강화의 서로 다른 크리티컬 증가 효과를 채널별로 더한다', () => {
   const input = {
     ...inquisitorInput(),
+    buff_equip_avatar: {},
+    buff_equip_creature: {},
     skill_style: { skill: { style: { active: [{ name: '살의의 파동', level: 10 }] } } },
     buff_equip_equipment: {
       skill: {
