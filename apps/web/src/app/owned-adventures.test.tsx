@@ -1662,9 +1662,9 @@ it('저장하지 않은 순서는 탭 이동, 뒤로 가기, 창 이탈과 요�
   await shown(firstCharacter.characterName)
   expect(beforeUnloadIsBlocked()).toBe(false)
 
-  await click('main [aria-label="모험단2 최상단으로"]')
+  await click('main [aria-label="모험단2 위로"]')
   expect(beforeUnloadIsBlocked()).toBe(true)
-  await click('main [aria-label="모험단2 최하단으로"]')
+  await click('main [aria-label="모험단2 아래로"]')
   expect(beforeUnloadIsBlocked()).toBe(false)
 
   await click(`main [aria-label="${firstCharacter.characterName} 최하단으로"]`)
@@ -1742,7 +1742,7 @@ it('모험단 순서 저장 중 연동 목록이 바뀌면 최신 목록에 편�
   )
 
   await open('/adventures?adventureId=%2231%22&panel=settings')
-  await click('main [aria-label="모험단2 최상단으로"]')
+  await click('main [aria-label="모험단2 위로"]')
   await clickText('main button', '모험단 순서 저장')
   await vi.waitFor(() =>
     expect(saves).toEqual([{ accountId: '1', adventureIds: ['32', '31', '33'] }])
@@ -1800,6 +1800,55 @@ it('공개 여부를 저장한 뒤 명단 재조회가 실패해도 편집 중�
   expect(window.location.search).toContain('panel=settings')
 })
 
+it.each([
+  { character: firstCharacter, label: '장비 점수', value: '1,388,832' },
+  {
+    character: {
+      ...firstCharacter,
+      role: 'buffer' as const,
+      jobName: '프리스트(여)',
+      jobGrowName: '세라핌',
+      score: null
+    },
+    label: '버프 점수',
+    value: '-'
+  }
+])(
+  '캐릭터 설정에서 정보 버튼을 탭하면 직업, 명성, $label 항목을 보여 준다',
+  async ({ character, label, value }) => {
+    server.use(
+      http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
+      http.get(`${adventurePath}/31/characters`, () =>
+        HttpResponse.json({
+          adventureName: initialAdventure.adventureName,
+          characters: [character]
+        })
+      ),
+      http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly))
+    )
+
+    await open('/adventures?adventureId=%2231%22&panel=settings')
+    await shown(character.characterName)
+    const trigger = main().querySelector<HTMLElement>(
+      `[aria-label="${character.characterName} 정보 보기"]`
+    )!
+    await act(async () => {
+      trigger.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })
+      )
+      trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    await vi.waitFor(() => {
+      const tooltip = document.querySelector('.tooltip')
+      expect(tooltip?.textContent).toContain(displayJobName(character, character.role))
+      expect(tooltip?.textContent).toContain('136,647')
+      expect(tooltip?.textContent).toContain(label)
+      expect(tooltip?.textContent).toContain(value)
+    })
+    expect(main().textContent).toContain('캐릭터 설정')
+  }
+)
+
 it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는 항목을 보여 준다', async (count) => {
   const adventures = Array.from({ length: count }, (_, index) => ({
     ...initialAdventure,
@@ -1824,7 +1873,7 @@ it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는
   const adventureSave = [...settings.querySelectorAll('button')].find(
     (button) => button.textContent?.trim() === '모험단 순서 저장'
   )
-  const linkOrder = settings.querySelector('button[aria-label="모험단1 최하단으로"]')
+  const linkOrder = settings.querySelector('button[aria-label="모험단1 아래로"]')
 
   if (count === 1) {
     expect(adventureSave).toBeUndefined()
@@ -1832,6 +1881,8 @@ it.each([1, 2])('모험단이 %i개일 때 개별 설정에서 바꿀 수 있는
   } else {
     expect(adventureSave).toBeDefined()
     expect(linkOrder).not.toBeNull()
+    expect(settings.querySelector('button[aria-label="모험단1 최상단으로"]')).toBeNull()
+    expect(settings.querySelector('button[aria-label="모험단1 최하단으로"]')).toBeNull()
   }
 
   expect(settings.querySelector('fieldset [role="switch"]')?.getAttribute('aria-checked')).toBe(

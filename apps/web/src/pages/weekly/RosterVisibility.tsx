@@ -150,7 +150,12 @@ export function BulkVisibility<T extends VisibilityChange>({
   )
 }
 
-export function RosterVisibility({ character, row, draft }: RowProps) {
+export function RosterVisibility({
+  character,
+  row,
+  draft,
+  compact = false
+}: RowProps & { compact?: boolean }) {
   const visibility = draft.current(character)
   const status = statuses[visibility]
   const dirty = visibility !== character.visibility
@@ -164,7 +169,10 @@ export function RosterVisibility({ character, row, draft }: RowProps) {
   }
 
   return (
-    <td className="px-0 text-center" data-dirty={dirty || undefined}>
+    <td
+      className={`px-0 text-center ${compact ? 'max-sm:*:w-8 max-sm:*:px-0' : ''}`}
+      data-dirty={dirty || undefined}
+    >
       <Button
         size="sm"
         variant={dirty ? 'secondary' : 'ghost'}
@@ -174,7 +182,7 @@ export function RosterVisibility({ character, row, draft }: RowProps) {
       >
         <span className={`inline-flex items-center gap-1 ${status.color}`}>
           <StatusIcon visibility={visibility} />
-          {status.label}
+          <span className={compact ? 'max-sm:sr-only' : undefined}>{status.label}</span>
         </span>
       </Button>
     </td>

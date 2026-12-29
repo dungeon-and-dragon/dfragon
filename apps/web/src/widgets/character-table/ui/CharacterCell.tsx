@@ -29,7 +29,8 @@ export function CharacterCell({
   stackJob = false,
   characterPage = 'detail',
   linkName = true,
-  hideServer = false
+  hideServer = false,
+  compactDetails
 }: {
   character: CharacterCellCharacter
   adventureName?: string | null
@@ -42,12 +43,17 @@ export function CharacterCell({
   characterPage?: CharacterPage
   linkName?: boolean
   hideServer?: boolean
+  compactDetails?: ReactNode
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
   const showsLevel = character.level != null && !isMaxLevel(character.level)
   const image = characterImageUrl(character)
+  const hasCompactDetails = compactDetails != null
+  const compactPortrait = hasCompactDetails ? 'max-[360px]:hidden' : ''
+  const compactGap = hasCompactDetails ? 'max-sm:gap-1' : ''
+  const compactDetailVisibility = hasCompactDetails ? 'max-sm:hidden' : ''
   const portraitFrame = (
-    <span className="portrait portrait-sm">
+    <span className={`portrait portrait-sm ${compactPortrait}`}>
       {portrait ?? <Portrait src={image} jobName={character.jobName} />}
     </span>
   )
@@ -65,7 +71,7 @@ export function CharacterCell({
   const nameClass = `min-w-0 truncate text-sm font-semibold text-fg ${nameSize}`
 
   return (
-    <div className={`flex min-w-0 items-center gap-3 ${portraitGap} ${stackedCell}`}>
+    <div className={`flex min-w-0 items-center gap-3 ${compactGap} ${portraitGap} ${stackedCell}`}>
       {portrait == null ? (
         <PortraitPreview src={image}>{portraitFrame}</PortraitPreview>
       ) : (
@@ -80,7 +86,9 @@ export function CharacterCell({
               <span aria-hidden="true" className={`hidden ${lineBreak}`} />
             </>
           )}
-          <span className={`flex min-w-0 items-center gap-2 ${narrowDetails} ${desktopDetails}`}>
+          <span
+            className={`flex min-w-0 items-center gap-2 ${compactGap} ${narrowDetails} ${desktopDetails}`}
+          >
             {linkName ? (
               <Link
                 to={CHARACTER_PAGE_PATHS[characterPage]}
@@ -100,8 +108,13 @@ export function CharacterCell({
                 className="truncate text-xs text-fg-muted"
               />
             )}
+            {hasCompactDetails && (
+              <span className="hidden shrink-0 max-sm:inline-flex">{compactDetails}</span>
+            )}
             {job != null ? (
-              <span className={`inline-flex min-w-0 items-center gap-2 ${jobGroupPlacement}`}>
+              <span
+                className={`inline-flex min-w-0 items-center gap-2 ${jobGroupPlacement} ${compactDetailVisibility}`}
+              >
                 <span className={`min-w-0 truncate text-xs text-fg-subtle ${jobWrap}`}>{job}</span>
                 {afterJob}
               </span>
@@ -109,7 +122,9 @@ export function CharacterCell({
               afterJob
             )}
             {showsLevel && (
-              <span className="shrink-0 num text-xs text-fg-subtle">{`Lv ${character.level}`}</span>
+              <span
+                className={`shrink-0 num text-xs text-fg-subtle ${compactDetailVisibility}`}
+              >{`Lv ${character.level}`}</span>
             )}
           </span>
         </span>

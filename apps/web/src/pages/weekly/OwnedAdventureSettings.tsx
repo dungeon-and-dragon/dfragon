@@ -10,7 +10,15 @@ import {
   useDragDropManager
 } from '@dnd-kit/react'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
-import { Button, ConfirmPopover, Popover, Switch, TableScroll } from '@dfragon/ui'
+import {
+  Button,
+  ConfirmPopover,
+  IconButton,
+  Popover,
+  Switch,
+  TableScroll,
+  Tooltip
+} from '@dfragon/ui'
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -21,13 +29,9 @@ import {
   useState
 } from 'react'
 import type { OwnedAdventure } from '#entities/account'
+import { displayJobName, isMaxLevel } from '#entities/character'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
-import {
-  AdventureRosterLabel,
-  ROSTER_COMPACT_ONLY,
-  ROSTER_VISIBILITY_COLUMN,
-  ROSTER_WIDE_ONLY
-} from './AdventureRosterTable'
+import { AdventureRosterLabel, ROSTER_COMPACT_ONLY, ROSTER_WIDE_ONLY } from './AdventureRosterTable'
 import {
   BulkVisibility,
   RosterVisibility,
@@ -212,21 +216,10 @@ export function OwnedAdventureSettings({
             </label>
           </fieldset>
         </div>
-        <div
-          className={`flex flex-wrap items-center gap-3 border-t border-line p-4 md:p-3 ${multipleAdventures ? 'justify-between' : 'justify-end'}`}
-        >
-          {multipleAdventures && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="label">모험단 순서</span>
-              {adventureOrder.ordered.map((ordered, index) => (
-                <AdventureOrderItem
-                  key={ordered.adventureId}
-                  adventure={ordered}
-                  targets={orderTargets(adventureOrder.keys, index)}
-                  disabled={actions.pending}
-                  onReorder={adventureOrder.move}
-                />
-              ))}
+        {multipleAdventures && (
+          <div className="grid gap-2 border-t border-line p-4 md:p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="label">모험단 순서</h3>
               <Button
                 size="sm"
                 variant="primary"
@@ -236,7 +229,20 @@ export function OwnedAdventureSettings({
                 모험단 순서 저장
               </Button>
             </div>
-          )}
+            <ul aria-label="모험단 순서" role="list" className="m-0 grid list-none gap-1 p-0">
+              {adventureOrder.ordered.map((ordered, index) => (
+                <AdventureOrderItem
+                  key={ordered.adventureId}
+                  adventure={ordered}
+                  targets={orderTargets(adventureOrder.keys, index)}
+                  disabled={actions.pending}
+                  onReorder={adventureOrder.move}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="flex justify-end border-t border-line p-4 md:p-3">
           <ConfirmPopover
             title="모험단 연동을 해제하시겠습니까?"
             confirmLabel="연동 해제"
@@ -317,13 +323,13 @@ function AdventureOrderItem({
   }
 
   return (
-    <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-control border border-line bg-surface">
+    <li className="flex items-center gap-1 rounded-control border border-line bg-surface">
       <button
         type="button"
         draggable={!disabled}
         disabled={disabled}
         aria-label={`${adventureName} 순서 변경`}
-        className="focus-ring-inset inline-flex min-h-8 min-w-0 cursor-grab items-center gap-1 px-2 text-xs font-semibold"
+        className="focus-ring-inset inline-flex min-h-8 min-w-0 flex-1 cursor-grab items-center gap-1 px-2 text-left text-xs font-semibold"
         onDragStart={drag}
         onDragOver={dragOver}
         onDrop={drop}
@@ -335,9 +341,15 @@ function AdventureOrderItem({
         <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
       </button>
       <div className="inline-flex shrink-0 items-center">
-        <OrderButtons name={adventureName} targets={targets} disabled={disabled} onMove={move} />
+        <OrderButtons
+          name={adventureName}
+          targets={targets}
+          disabled={disabled}
+          onMove={move}
+          adjacentOnly
+        />
       </div>
-    </div>
+    </li>
   )
 }
 
@@ -405,11 +417,13 @@ function TeamFlagSettings({
 
   return (
     <>
-      <BulkVisibility
-        rows={rows}
-        table={{ rowSelection, clearRowSelection: clearSelection }}
-        draft={draft}
-      />
+      <div className="max-sm:hidden">
+        <BulkVisibility
+          rows={rows}
+          table={{ rowSelection, clearRowSelection: clearSelection }}
+          draft={draft}
+        />
+      </div>
       <DragDropProvider
         plugins={configureCharacterOrderPlugins}
         sensors={CHARACTER_ORDER_SENSORS}
@@ -484,23 +498,25 @@ const CharacterSettingsTable = memo(function CharacterSettingsTable({
           <col />
           <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />
           <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />
-          <col className={ROSTER_VISIBILITY_COLUMN} />
-          <col className="w-[160px] @max-[980px]/adventure:w-16" />
+          <col className="w-[88px] max-sm:w-[36px] sm:@max-[980px]/adventure:w-[80px]" />
+          <col className="w-[160px] @max-[980px]/adventure:w-[136px]" />
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">
+            <th scope="col" className="max-sm:px-1">
               <span className="inline-flex items-center gap-2">
-                <SelectRosterRows
-                  state={{
-                    filteredRowCount: rows.length,
-                    isAllFilteredRowsSelected: selectedCount === rows.length,
-                    isSomeFilteredRowsSelected: selectedCount > 0 && selectedCount < rows.length,
-                    toggleAllFilteredRowsSelected: selectAll
-                  }}
-                  disabled={false}
-                  nativeButton
-                />
+                <span className="max-sm:hidden">
+                  <SelectRosterRows
+                    state={{
+                      filteredRowCount: rows.length,
+                      isAllFilteredRowsSelected: selectedCount === rows.length,
+                      isSomeFilteredRowsSelected: selectedCount > 0 && selectedCount < rows.length,
+                      toggleAllFilteredRowsSelected: selectAll
+                    }}
+                    disabled={false}
+                    nativeButton
+                  />
+                </span>
                 캐릭터
               </span>
             </th>
@@ -602,8 +618,10 @@ const CharacterSettingsRow = memo(function CharacterSettingsRow({
       }
     >
       <td className="py-0 @max-[980px]/adventure:px-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <SelectRosterRow character={character} row={selection} draft={draft} nativeButton />
+        <div className="flex min-w-0 items-center gap-2 max-sm:gap-1">
+          <span className="inline-flex shrink-0 max-sm:hidden">
+            <SelectRosterRow character={character} row={selection} draft={draft} nativeButton />
+          </span>
           <SettingsCharacterCell character={character} />
         </div>
       </td>
@@ -613,7 +631,7 @@ const CharacterSettingsRow = memo(function CharacterSettingsRow({
       <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
         <ScoreValue score={character.score} />
       </td>
-      <RosterVisibility character={character} row={selection} draft={draft} />
+      <RosterVisibility character={character} row={selection} draft={draft} compact />
       <CharacterOrderCell row={character} targets={targets} onMove={onMove} />
     </tr>
   )
@@ -628,12 +646,65 @@ const SettingsCharacterCell = memo(function SettingsCharacterCell({
     <CharacterCell
       character={character}
       hideServer
-      stackOnCompact
-      narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
+      compactDetails={<CharacterDetailsTooltip character={character} />}
+      narrowStatsClassName={`${ROSTER_COMPACT_ONLY} max-sm:hidden flex-wrap gap-x-1 gap-y-0`}
       narrowStats={<NarrowStats fame={character.fame} score={character.score} />}
     />
   )
 })
+
+function CharacterDetailsTooltip({
+  character
+}: {
+  character: SettingsCharacter
+}): React.JSX.Element {
+  const job = displayJobName(character, character.role)
+  const showsLevel = character.level != null && !isMaxLevel(character.level)
+
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        delay={0}
+        closeDelay={0}
+        render={
+          <IconButton
+            size="sm"
+            aria-label={`${character.characterName} 정보 보기`}
+            icon={
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path strokeLinecap="round" d="M12 11v5m0-8h.01" />
+              </svg>
+            }
+          />
+        }
+      />
+      <Tooltip.Popup>
+        <div className="grid gap-1 whitespace-normal text-left">
+          <strong className="wrap-anywhere">{character.characterName}</strong>
+          {job != null && <span>{job}</span>}
+          {showsLevel && <span>{`Lv ${character.level}`}</span>}
+          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
+            <dt>명성</dt>
+            <dd className="m-0">
+              <CharacterMetric kind="fame" value={character.fame} />
+            </dd>
+            <dt>{character.role === 'buffer' ? '버프 점수' : '장비 점수'}</dt>
+            <dd className="m-0">
+              <ScoreValue score={character.score} />
+            </dd>
+          </dl>
+        </div>
+      </Tooltip.Popup>
+    </Tooltip.Root>
+  )
+}
 
 function CharacterOrderCell({
   row,
@@ -657,7 +728,7 @@ function CharacterOrderCell({
   }
 
   return (
-    <td className="px-0 text-center">
+    <td className="px-0 text-center max-sm:px-1">
       <div className="inline-flex items-center">
         <button
           type="button"
@@ -668,7 +739,7 @@ function CharacterOrderCell({
         >
           <span aria-hidden="true">⠿</span>
         </button>
-        <div className="grid grid-cols-2 @min-[980px]/adventure:flex">
+        <div className="flex">
           <OrderButtons name={row.characterName} targets={targets} disabled={false} onMove={move} />
         </div>
       </div>
