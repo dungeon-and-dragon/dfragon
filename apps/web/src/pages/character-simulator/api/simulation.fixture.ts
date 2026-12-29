@@ -277,7 +277,12 @@ export function withSwitchingEquipment(
     const twisted = TWISTED_SWITCHING_SLOTS.includes(item.slotId ?? '')
     const prefix = twisted ? '짙은 뒤틀린 심연의' : '짙은 심연의 편린'
 
-    return { ...item, itemName: `${prefix} ${item.slotName} : ${skillName}` }
+    return {
+      ...item,
+      enchant: null,
+      itemRarity: '유니크',
+      itemName: `${prefix} ${item.slotName} : ${skillName}`
+    }
   })
 
   return { ...detail, buff: { ...detail.buff, equipment: { ...buff, equipment } } }

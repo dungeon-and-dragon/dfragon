@@ -69,10 +69,27 @@ const avatarItem = z.object({
 const skill = z.object({ skillId: text, name: text, level: count, requiredLevel: count })
 const skillUpgrade = z.object({ skillId: text, type: count })
 
+const skillBonus = list(
+  z.object({
+    jobId: text,
+    jobName: text,
+    skills: list(z.object({ skillId: text, name: text, value: statValue })),
+    levelRange: list(z.object({ minLevel: count, maxLevel: count, value: statValue }))
+  })
+)
+const buffItem = {
+  itemDetail: section({
+    status: text,
+    data: section({ itemReinforceSkill: skillBonus })
+  }).optional(),
+  enchant: section({ reinforceSkill: skillBonus }).optional()
+}
+
 const buffSkillInfo = section({
+  maxLevel: count.optional(),
   skillId: text,
   name: text,
-  option: section({ level: count, desc: text, values: list(text) })
+  option: section({ level: count, maxLevel: count.optional(), desc: text, values: list(text) })
 })
 
 export const characterDetailViewSchema = z.object({
@@ -130,9 +147,15 @@ export const characterDetailViewSchema = z.object({
     })
   }),
   buff: group({
-    equipment: section({ skillInfo: buffSkillInfo, equipment: list(equipmentItem) }),
+    equipment: section({
+      skillInfo: buffSkillInfo,
+      equipment: list(equipmentItem.extend(buffItem))
+    }),
     avatar: section({ skillInfo: buffSkillInfo, avatar: list(avatarItem) }),
-    creature: section({ skillInfo: buffSkillInfo, creature: list(z.object(itemShape)) })
+    creature: section({
+      skillInfo: buffSkillInfo,
+      creature: list(z.object({ ...itemShape, ...buffItem }))
+    })
   }),
   status: group({
     status: list(namedStat),

@@ -9,6 +9,8 @@ import {
   toEquipmentView,
   toOathView
 } from '#entities/character'
+import { BuffStrip } from './buff/BuffStrip'
+import { buffViewOf } from './buff/buff-view'
 import type { CharacterTabProps } from './character-tab-props'
 import { OathDetails } from './OathDetails'
 import { EquipmentTable } from './equipment/EquipmentTable'
@@ -20,18 +22,20 @@ export function EquipmentTab({ detail }: CharacterTabProps): React.JSX.Element {
   const oath = detail.oath !== null ? toOathView(detail.oath) : null
   const oathSet = oath?.set ?? null
   const equipmentSet = view.set
+  const buff = buffViewOf(detail)
 
   return (
     <div className={itemTableClasses.root}>
-      {(equipmentSet !== null || oath !== null) && (
+      {(equipmentSet !== null || oath !== null || buff !== null) && (
         <div className="@container border-b border-line">
           <div className="flex flex-col gap-2 px-4 py-3 md:px-3 @min-[1100px]:flex-row @min-[1100px]:items-center @min-[1100px]:gap-6 @min-[1100px]:py-2">
-            {(equipmentSet !== null || oathSet !== null) && (
+            {(equipmentSet !== null || oathSet !== null || buff !== null) && (
               <div className={itemClasses.stripGroup}>
                 {equipmentSet !== null && <EquipmentStrip set={equipmentSet} />}
                 {oathSet !== null && (
                   <OathSetStrip set={oathSet} setId={detail.oath?.setInfo?.setId ?? null} />
                 )}
+                {buff !== null && <BuffStrip view={buff} character={detail.character} />}
               </div>
             )}
             {detail.oath !== null && oath !== null && (
