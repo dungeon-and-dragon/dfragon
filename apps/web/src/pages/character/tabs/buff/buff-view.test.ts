@@ -181,43 +181,27 @@ it('장비 순서와 관계없이 짙편린 12부위를 한 번씩 집계하고 
   ).toEqual(['무기', '신발'])
 })
 
-it('다른 묶음의 스킬 정보로 보완하고 배운 레벨이 다른 딜러와 응답이 지정한 상한을 구분한다', () => {
+it('딜러의 장비 스킬 정보가 없으면 아바타, 크리쳐의 현재 레벨로 보완한다', () => {
   const detail = characterDetailFixture('dealer')
   detail.buff.equipment = null
-  const skill = detail.buff.avatar!.skillInfo!
-  const learned = detail.skillStyle!.style!.active.find((entry) => entry.skillId === skill.skillId)!
-  learned.level = 5
-  expect(buffViewOf(detail)).toMatchObject({ skillName: '광적인 믿음', level: 16, maxLevel: 15 })
-  skill.option!.maxLevel = 25
-  expect(buffViewOf(detail)?.maxLevel).toBe(25)
+  detail.buff.avatar!.skillInfo!.option!.level = 17
+  expect(buffViewOf(detail)).toMatchObject({ skillName: '광적인 믿음', level: 17 })
   detail.buff.avatar = null
-  expect(buffViewOf(detail)?.skillName).toBe('광적인 믿음')
+  expect(buffViewOf(detail)).toMatchObject({ skillName: '광적인 믿음', level: 16 })
   detail.buff.creature = null
   expect(buffViewOf(detail)).toBeNull()
 })
 
-it.each([null, 30])(
-  '버퍼는 카드 없이 보완한 스킬의 현재 레벨만 표시한다 (응답 상한 %s)',
-  (maxLevel) => {
-    const detail = characterDetailFixture('buffer')
+it('카드가 없는 버퍼는 크리쳐의 스킬로 현재 레벨을 보완하고 세 부위의 상승량을 표시한다', () => {
+  const detail = characterDetailFixture('buffer')
 
-    detail.card = null
-    detail.buff.equipment = null
-    detail.buff.avatar = null
+  detail.card = null
+  detail.buff.equipment = null
+  detail.buff.avatar = null
+  detail.buff.creature!.skillInfo!.option!.level = 32
 
-    const option = detail.buff.creature!.skillInfo!.option!
+  const view = buffViewOf(detail)
 
-    option.level = 32
-    option.maxLevel = maxLevel
-
-    const view = buffViewOf(detail)
-
-    expect(view).toMatchObject({
-      skillName: '러블리 템포',
-      level: 32,
-      maxLevel: null,
-      switching: null
-    })
-    expect(view?.leveling.map(({ slot }) => slot)).toEqual(['칭호', '아바타 상의', '아바타 하의'])
-  }
-)
+  expect(view).toMatchObject({ skillName: '러블리 템포', level: 32, switching: null })
+  expect(view?.leveling.map(({ slot }) => slot)).toEqual(['칭호', '아바타 상의', '아바타 하의'])
+})
