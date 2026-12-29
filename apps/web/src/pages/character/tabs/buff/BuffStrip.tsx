@@ -131,6 +131,7 @@ export function BuffButton({
     return sum + item.gain
   }, 0)
   const targetSum = leveling.reduce((sum, item) => sum + item.target, 0)
+  const hasThreeLevelingSlots = leveling.length === 3
 
   const sprite =
     icon !== null ? (
@@ -217,10 +218,14 @@ export function BuffButton({
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">
+              <div
+                className={`grid gap-2 max-sm:grid-cols-2 ${hasThreeLevelingSlots ? 'grid-cols-3' : 'grid-cols-4'}`}
+              >
                 {leveling.map((item) => {
                   const state = levelingStateOf(item.gain, item.target)
                   const gainColor = LEVELING_GAIN_CLASS[state]
+                  const spanClass =
+                    hasThreeLevelingSlots && item.slot === '칭호' ? 'max-sm:col-span-full' : ''
 
                   return (
                     <Tooltip.Root key={item.slot}>
@@ -228,7 +233,7 @@ export function BuffButton({
                         render={
                           <button
                             type="button"
-                            className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer hover:border-signal ${TILE_CLASS[state]}`}
+                            className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer hover:border-signal ${TILE_CLASS[state]} ${spanClass}`}
                             data-state={state}
                           >
                             <div className="flex items-center justify-between gap-1">
