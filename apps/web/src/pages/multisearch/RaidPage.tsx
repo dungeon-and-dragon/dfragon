@@ -12,7 +12,7 @@ import { filledSlotCount, useScreenCaptureContext } from '#features/capture-sear
 import { RaidScreen } from './RaidScreen'
 
 export function RaidPage({ captureSource }: { captureSource: ReactNode }): React.JSX.Element {
-  const { raidCapture: capture } = useScreenCaptureContext()
+  const { raidCapture: capture, clearAll } = useScreenCaptureContext()
   const { cards, snapshot, clipboardText } = useRaidSlotCards(capture)
   const notice = capture.search.connectionFailed
     ? '검색 연결을 확인하지 못했습니다. 앱 화면을 다시 열어 주세요.'
@@ -23,6 +23,7 @@ export function RaidPage({ captureSource }: { captureSource: ReactNode }): React
     <>
       {renderBoardHeader(
         <BoardHeader
+          onClearAll={clearAll}
           start={
             <>
               <BoardTitle

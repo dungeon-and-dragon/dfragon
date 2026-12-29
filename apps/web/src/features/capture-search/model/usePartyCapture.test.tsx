@@ -225,6 +225,24 @@ it('registers only the latest selection', async () => {
   await hook.unmount()
 })
 
+it('전체 비우기는 진행 중인 게임 창 등록을 이어간다', async () => {
+  const registration = Promise.withResolvers<null>()
+  api.selectCaptureSource.mockReturnValueOnce(registration.promise)
+  const hook = await renderPartyCaptureHook()
+  await act(async () => hook.getCurrent().source.selectSource('game'))
+  const round = hook.getCurrent().round
+
+  await act(async () => hook.getCurrent().clearResults())
+
+  expect(hook.getCurrent().phase).toBe('selecting')
+  expect(hook.getCurrent().round).toBe(round + 1)
+  await act(async () => registration.resolve(null))
+  expect(hook.getCurrent().source.sourceReady).toBe(true)
+  expect(hook.getCurrent().source.selectedSourceId).toBe('game')
+  expect(api.selectCaptureSource).toHaveBeenCalledExactlyOnceWith('game')
+  await hook.unmount()
+})
+
 function ocrResult(...names: string[]) {
   return {
     candidates: names.map((nickname, index) => ({ nickname, rank: index + 1, modelScore: 0.1 }))
@@ -763,6 +781,37 @@ it('검색 시작 대기 중 캡처는 무시하고 begin 완료 뒤 같은 회�
   await hook.unmount()
 })
 
+it('검색 시작을 기다리며 전체 비우기를 하면 늦은 시작을 종료하고 대기 중 직접 조회를 버린다', async () => {
+  const begin = Promise.withResolvers<SearchCommandResult>()
+  const hook = await renderPartyCaptureHook()
+  await act(async () => hook.getCurrent().source.selectSource('game'))
+  search.controlCharacterSearch.mockImplementationOnce((command: SearchControl) => {
+    expect(command.action).toBe('begin')
+    currentSearch = searchSnapshot({ revision: currentSearch.revision + 1 })
+
+    return begin.promise
+  })
+  await startRound(hook)
+  await act(async () => hook.getCurrent().search.lookupSlot(1, '이전이름', 'cain'))
+  expect(hook.getCurrent().search.slots[1].state).toBe('pending')
+
+  await act(async () => hook.getCurrent().clearResults())
+  await act(async () => begin.resolve({ ok: true, snapshot: currentSearch }))
+
+  expect(hook.getCurrent().phase).toBe('selected')
+  expect(hook.getCurrent().source.sourceReady).toBe(true)
+  expectClearedSearch(hook.getCurrent())
+  expect(endCalls()).toEqual([[{ action: 'end', captureId: CAPTURE_ID }]])
+  expect(readCaptureFrame).not.toHaveBeenCalled()
+  expect(search.controlCharacterSearch).not.toHaveBeenCalledWith(
+    expect.objectContaining({ action: 'lookup' })
+  )
+  beginNextCapture(NEXT_CAPTURE_ID)
+  await startRound(hook)
+  expect(readCaptureFrame).toHaveBeenCalledExactlyOnceWith(NEXT_CAPTURE_ID)
+  await hook.unmount()
+})
+
 it('완료 뒤 창 변경은 검색과 이름을 지우고 새 창만 등록한다', async () => {
   setSlots(0)
   const hook = await renderPartyCaptureHook()
@@ -1020,7 +1069,7 @@ it('OCR 통지 응답이 유실되면 read로만 확인하고 같은 통지를 �
   await hook.unmount()
 })
 
-it.each(['새 회차', '중지', '창 변경'] as const)(
+it.each(['새 회차', '중지', '창 변경', '전체 비우기'] as const)(
   '회차를 마친 뒤 %s는 직접 조회한 카드와 누른 후보까지 파티 네 카드를 비운다',
   async (action) => {
     acceptLookups()
@@ -1047,11 +1096,40 @@ it.each(['새 회차', '중지', '창 변경'] as const)(
       expect(hook.getCurrent().phase).toBe('recognizing')
     } else if (action === '중지') {
       await act(async () => hook.getCurrent().stopCapture())
-    } else {
+    } else if (action === '창 변경') {
       await act(async () => hook.getCurrent().source.selectSource('other'))
+    } else {
+      await act(async () => {
+        hook.getCurrent().seats.swapSeats(0, 1)
+      })
+      const completed = hook.getCurrent()
+      expect(completed.lastCompletedAt).not.toBeNull()
+      expect(completed.seats.seatOrder).toEqual([1, 0, 2, 3])
+      await act(async () => hook.getCurrent().clearResults())
+
+      const cleared = hook.getCurrent()
+      expect(cleared.source.selectedSourceId).toBe('game')
+      expect(cleared.source.sourceReady).toBe(true)
+      expect(cleared.search.ready).toBe(true)
+      expect(cleared.nicknames).toEqual([null, null, null, null])
+      expect(cleared.lastCompletedAt).toBeNull()
+      expect(cleared.status).toBe('캡처 버튼을 눌러 파티를 인식해 주세요.')
+      expect(cleared.round).toBe(completed.round + 1)
+      expect(cleared.startedRounds).toBe(completed.startedRounds)
+      expect(cleared.seats.seatOrder).toEqual([0, 1, 2, 3])
+      expect(api.selectCaptureSource).toHaveBeenCalledExactlyOnceWith('game')
+      expect(defaultWorker.terminate).not.toHaveBeenCalled()
     }
 
     expectClearedSearch(hook.getCurrent())
+    if (action === '전체 비우기') {
+      const lookup = '새이름'
+      await act(async () => hook.getCurrent().search.lookupSlot(1, lookup, 'cain'))
+      expect(hook.getCurrent().search.slots[1]).toMatchObject({
+        state: 'success',
+        nickname: lookup
+      })
+    }
     await hook.unmount()
   }
 )

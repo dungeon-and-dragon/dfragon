@@ -25,6 +25,7 @@ export type RaidCapture = {
   canStartCapture: boolean
   startRound: () => void
   startPastedRound: () => void
+  clearResults: () => void
   seats: SeatArrangement
 }
 
@@ -64,6 +65,7 @@ export function useRaidCapture({
     input: {
       texts,
       beginSearch: beginRound,
+      endSearch: search.end,
       readFrame: raid.readCaptureFrame,
       observeOcr: search.observeOcr,
       recognizeWithOcr
@@ -77,6 +79,10 @@ export function useRaidCapture({
 
   const startRound = useCallback(() => send({ type: 'START' }), [send])
   const startPastedRound = useCallback(() => send({ type: 'PASTE' }), [send])
+  const clearResults = useCallback(() => {
+    resetSeats()
+    send({ type: 'CLEAR' })
+  }, [resetSeats, send])
 
   const phase = getRaidCapturePhase(snapshot)
   const recognizing = phase === 'recognizing'
@@ -96,6 +102,7 @@ export function useRaidCapture({
     canStartCapture,
     startRound,
     startPastedRound,
+    clearResults,
     seats: {
       layout: RAID_SEAT_LAYOUT,
       seatOrder,

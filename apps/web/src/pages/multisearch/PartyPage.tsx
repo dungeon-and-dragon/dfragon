@@ -11,7 +11,7 @@ import { filledSlotCount, useScreenCaptureContext } from '#features/capture-sear
 import { PartyScreen } from './PartyScreen'
 
 export function PartyPage({ captureSource }: { captureSource: ReactNode }): React.JSX.Element {
-  const { partyCapture: capture } = useScreenCaptureContext()
+  const { partyCapture: capture, clearAll } = useScreenCaptureContext()
   const { cards, snapshot, clipboardText } = usePartySlotCards(capture)
   const { renderBoardHeader } = useBoardHeaderPortal()
 
@@ -19,6 +19,7 @@ export function PartyPage({ captureSource }: { captureSource: ReactNode }): Reac
     <div className="flex flex-col gap-4">
       {renderBoardHeader(
         <BoardHeader
+          onClearAll={clearAll}
           start={
             <>
               <BoardTitle

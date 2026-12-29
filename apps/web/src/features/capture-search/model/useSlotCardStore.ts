@@ -31,6 +31,10 @@ export const useSlotCardStore = create<{
     })
 }))
 
+export function clearSlotCards(): void {
+  useSlotCardStore.setState({ cards: {} })
+}
+
 export function useSlotCardState(key: SlotCardKey): SlotCardState {
   return useSlotCardStore((state) => {
     const card = state.cards[key.id]

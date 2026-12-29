@@ -2925,16 +2925,59 @@ it('없는 주소 화면에서는 Alt+방향키를 브라우저의 뒤로, 앞�
   expect(event.defaultPrevented).toBe(false)
 })
 
-it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다녀와도 남는다', async () => {
-  await act(async () => root.render(<WebApp host={host} />))
-  const input = seats()[0].querySelector<HTMLInputElement>('input[aria-label$="번 캐릭터 이름"]')!
+async function typeSeatName(seat: HTMLTableRowElement, name: string): Promise<HTMLInputElement> {
+  const input = seat.querySelector<HTMLInputElement>('input[aria-label$="번 캐릭터 이름"]')!
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-      input,
-      '남는이름'
-    )
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, name)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
+
+  return input
+}
+
+it('멀티서치 전체 비우기는 파티와 공대의 검색 결과, 입력 중인 이름과 고정 스냅샷을 함께 지운다', async () => {
+  const row = { ...candidateRow('캐릭터1', 'cain', 'story-1', 120000), adventureName: '모험단1' }
+  server.use(
+    http.get(`${API_BASE_URL}/characters/candidates`, () => HttpResponse.json({ rows: [row] })),
+    http.get(`${API_BASE_URL}/characters/cain/story-1/card`, () =>
+      HttpResponse.json({ summary: null })
+    )
+  )
+  await act(async () => root.render(<WebApp host={host} />))
+  const pin = () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label$="모험단 순번 스냅샷"]')!
+
+  async function fillAndPin(): Promise<void> {
+    const input = await typeSeatName(seats()[0], row.characterName)
+    await act(async () =>
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    )
+    await vi.waitFor(() => expect(seats()[0].textContent).toContain('모험단1'))
+    await act(async () => pin().click())
+    expect(pin().getAttribute('aria-pressed')).toBe('true')
+    await typeSeatName(seats()[1], '입력중')
+    expect(nameOf(seats()[1])).toBe('입력중')
+  }
+
+  function expectEmpty(count: number): void {
+    expect(seats().map(nameOf)).toEqual(Array(count).fill(''))
+    expect(seats()[0].textContent).not.toContain('모험단1')
+    expect(pin().getAttribute('aria-pressed')).toBe('false')
+    expect(pin().disabled).toBe(true)
+  }
+
+  await fillAndPin()
+  await clickText('[role="tab"]', '공대')
+  await fillAndPin()
+  await clickText('button', '전체 비우기')
+  expectEmpty(12)
+  await clickText('[role="tab"]', '파티')
+  expectEmpty(4)
+})
+
+it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다녀와도 남는다', async () => {
+  await act(async () => root.render(<WebApp host={host} />))
+  await typeSeatName(seats()[0], '남는이름')
   await act(async () =>
     seats()[0].dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true })

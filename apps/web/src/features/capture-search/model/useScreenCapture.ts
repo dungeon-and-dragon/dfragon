@@ -1,9 +1,11 @@
 import { getTopBarCaptureControls } from '#features/capture-search/lib/capture/capture-presentation'
 import type { CaptureTexts } from '#features/capture-search/lib/capture/capture-texts'
 import type { CapturePhase } from '#features/capture-search/lib/capture/capture-types'
+import { clearAdventureSnapshots } from './useAdventureSnapshot'
 import { usePartyCapture, type PartyCapture } from './usePartyCapture'
 import { useRaidCapture, type RaidCapture } from './useRaidCapture'
 import { useIsRaidMode } from './useSearchModeStore'
+import { clearSlotCards } from './useSlotCardStore'
 
 export type ScreenCapture = {
   partyCapture: PartyCapture
@@ -11,6 +13,7 @@ export type ScreenCapture = {
   controls: { phase: CapturePhase; status: string }
   texts: CaptureTexts
   startPastedRound: () => void
+  clearAll: () => void
 }
 
 export function useScreenCapture(texts: CaptureTexts): ScreenCapture {
@@ -37,5 +40,12 @@ export function useScreenCapture(texts: CaptureTexts): ScreenCapture {
   })
   const startPastedRound = isRaidMode ? raidCapture.startPastedRound : partyCapture.startPastedRound
 
-  return { partyCapture, raidCapture, controls, texts, startPastedRound }
+  function clearAll(): void {
+    partyCapture.clearResults()
+    raidCapture.clearResults()
+    clearAdventureSnapshots()
+    clearSlotCards()
+  }
+
+  return { partyCapture, raidCapture, controls, texts, startPastedRound, clearAll }
 }

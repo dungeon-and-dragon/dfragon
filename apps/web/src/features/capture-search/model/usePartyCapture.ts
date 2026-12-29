@@ -45,6 +45,7 @@ export type PartyCapture = {
   recognizeWithOcr: OcrRecognition
   startRound: () => void
   startPastedRound: () => void
+  clearResults: () => void
   stopCapture: () => void
   seats: SeatArrangement
 }
@@ -88,6 +89,10 @@ export function usePartyCapture({ texts }: { texts: CaptureTexts }): PartyCaptur
 
   const startRound = useCallback(() => send({ type: 'START' }), [send])
   const startPastedRound = useCallback(() => send({ type: 'PASTE' }), [send])
+  const clearResults = useCallback(() => {
+    resetSeats()
+    send({ type: 'CLEAR' })
+  }, [resetSeats, send])
 
   function stopCapture(): void {
     send({ type: 'STOP' })
@@ -145,6 +150,7 @@ export function usePartyCapture({ texts }: { texts: CaptureTexts }): PartyCaptur
     recognizeWithOcr: ocrWorker.recognize,
     startRound,
     startPastedRound,
+    clearResults,
     stopCapture,
     seats: {
       layout: PARTY_SEAT_LAYOUT,

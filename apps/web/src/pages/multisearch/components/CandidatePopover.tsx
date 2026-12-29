@@ -63,7 +63,7 @@ export function CandidatePopover({
           role="group"
           aria-label={`${formatNumber(slot)}번 같은 이름 후보`}
           onKeyDown={moveTileFocus}
-          className="flex gap-2 p-2"
+          className="box-border flex w-max max-w-[calc(var(--available-width)-2px)] gap-2 overflow-x-auto p-2"
         >
           {picker.choices.map((choice) => {
             const shown = choice.serverId === picker.shownServerId
@@ -108,9 +108,9 @@ function CandidateTile({
       aria-label={`${server}, 명성 ${fame}${adventure}${state}`}
       aria-pressed={shown}
       onClick={handleClick}
-      className={`relative flex w-16 cursor-pointer flex-col rounded-control border text-left text-fg transition-colors ${shown ? 'border-signal shadow-selected' : 'border-transparent hover:border-line-input'} focus-ring`}
+      className={`relative flex w-[104px] shrink-0 cursor-pointer flex-col rounded-control border text-left text-fg transition-colors ${shown ? 'border-signal shadow-selected' : 'border-transparent hover:border-line-input'} focus-ring`}
     >
-      <span className="portrait portrait-md">
+      <span className="portrait aspect-square w-full">
         <CardImage src={characterImageUrl(choice)} />
       </span>
       {shown && (

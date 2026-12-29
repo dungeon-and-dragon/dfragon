@@ -16,6 +16,10 @@ import {
   showRejectedOcrNickname
 } from '#shared/lib/diagnostics/runtime-diagnostics'
 
+const IDLE_STATUS = '캡처할 게임 창을 선택해 주세요.'
+const READY_STATUS = '캡처 버튼을 눌러 파티를 인식해 주세요.'
+const CLEAR_RESULTS_ACTIONS = ['resetSearch', 'resetRecognition', 'clearCompletion'] as const
+
 type CaptureInput = {
   texts: CaptureTexts
   selectSource: (sourceId: string) => Promise<unknown>
@@ -43,6 +47,7 @@ type CaptureEvent =
   | { type: 'START' }
   | { type: 'PASTE' }
   | { type: 'STOP' }
+  | { type: 'CLEAR' }
 
 export const partyCaptureMachine = setup({
   types: {
@@ -79,9 +84,12 @@ export const partyCaptureMachine = setup({
       input.selectSource('').catch(() => undefined)
     })
   },
+  guards: {
+    hasSource: ({ context }) => context.selectedSourceId.length > 0
+  },
   actions: {
     resetSearch: ({ context }) => context.effects.endSearch(),
-    // 새 회차는 이전 완료 시각을 남겨 두고, 창 변경과 중지만 카드와 함께 완료 시각을 비운다.
+    // 새 회차를 시작할 때는 이전 완료 시각을 남겨 둔다.
     clearCompletion: assign({ completedAt: null }),
     resetRecognition: assign({
       captureId: null,
@@ -94,9 +102,7 @@ export const partyCaptureMachine = setup({
       if (event.type !== 'SELECT') {
         return {}
       }
-      const status = event.sourceId
-        ? '게임 창 선택을 확인하고 있습니다.'
-        : '캡처할 게임 창을 선택해 주세요.'
+      const status = event.sourceId ? '게임 창 선택을 확인하고 있습니다.' : IDLE_STATUS
 
       return { selectedSourceId: event.sourceId, status }
     }),
@@ -129,11 +135,12 @@ export const partyCaptureMachine = setup({
     results: [],
     round: 0,
     startedRounds: 0,
-    status: '캡처할 게임 창을 선택해 주세요.',
+    status: IDLE_STATUS,
     completedAt: null
   }),
   invoke: { src: 'lifetime', input: ({ context }) => context.effects },
   on: {
+    CLEAR: { actions: CLEAR_RESULTS_ACTIONS },
     SELECT: {
       target: '.selecting',
       actions: ['resetSearch', 'resetRecognition', 'clearCompletion', 'selectSource']
@@ -151,7 +158,7 @@ export const partyCaptureMachine = setup({
     }
   },
   states: {
-    idle: {},
+    idle: { entry: assign({ status: IDLE_STATUS }) },
     selecting: {
       on: {
         SELECT: {
@@ -165,9 +172,8 @@ export const partyCaptureMachine = setup({
         input: ({ context }) => ({ sourceId: context.selectedSourceId, effects: context.effects }),
         onDone: [
           {
-            guard: ({ context }) => context.selectedSourceId.length > 0,
-            target: 'selected',
-            actions: assign({ status: '캡처 버튼을 눌러 파티를 인식해 주세요.' })
+            guard: 'hasSource',
+            target: 'selected'
           },
           { target: 'idle' }
         ],
@@ -178,13 +184,19 @@ export const partyCaptureMachine = setup({
       }
     },
     selected: {
+      entry: assign({ status: READY_STATUS }),
       on: { START: { target: 'capturing', actions: ['countStart'] } }
     },
     stopped: {},
+    clearing: {
+      entry: CLEAR_RESULTS_ACTIONS,
+      always: [{ guard: 'hasSource', target: 'selected' }, { target: 'idle' }]
+    },
     capturing: {
       initial: 'search',
       entry: ['resetSearch', 'resetRecognition', assign({ status: '파티를 인식하고 있습니다.' })],
       on: {
+        CLEAR: 'clearing',
         START: { target: 'capturing', reenter: true, actions: ['countStart'] },
         PASTE: { target: 'capturing', reenter: true, actions: ['countStart'] }
       },
@@ -277,7 +289,10 @@ export const partyCaptureMachine = setup({
     selectionFailed: {},
     captureFailed: {
       entry: ['resetSearch', 'resetRecognition'],
-      on: { START: { target: 'capturing', actions: ['countStart'] } }
+      on: {
+        CLEAR: 'clearing',
+        START: { target: 'capturing', actions: ['countStart'] }
+      }
     }
   }
 })
