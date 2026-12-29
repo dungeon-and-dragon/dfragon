@@ -96,7 +96,7 @@
 }
 
 .select[data-popup-open] .select-icon {
-  transform: scaleY(-1);
+  transform: rotate(180deg);
 }
 
 @media (pointer: coarse) {

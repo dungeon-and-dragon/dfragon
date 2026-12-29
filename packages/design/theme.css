@@ -404,6 +404,10 @@
   --default-transition-timing-function: var(--ease-standard);
   /* 열림, 선택 같은 상태 전환 */
   --duration-state: 250ms;
+  --transition-duration-hover: var(--duration-hover);
+  --transition-duration-state: var(--duration-state);
+  --motion-offset-popover: 4px;
+  --motion-offset-dialog: 8px;
   /* 실시간 표시 점의 깜빡임 */
   --beat: 0.9s;
   /* 새로고침, 불러오는 중의 회전 */

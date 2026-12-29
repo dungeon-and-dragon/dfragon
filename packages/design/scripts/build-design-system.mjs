@@ -54,6 +54,8 @@ const FAMILY_BY_PREFIX = [
   ['--ease-', 'easing'],
   ['--default-transition-timing-function', 'easing'],
   ['--duration-', 'duration'],
+  ['--transition-duration-', 'duration'],
+  ['--motion-offset-', 'size'],
   ['--default-transition-duration', 'duration'],
   ['--beat', 'duration'],
   ['--animate-', 'duration'],
@@ -486,7 +488,16 @@ async function readPreviews(componentStylesheets) {
 }
 
 function classCandidates(htmlFiles, tokens) {
-  const candidates = new Set(['rounded-full'])
+  const candidates = new Set([
+    'rounded-full',
+    'transition-colors',
+    'transition-transform',
+    'transition-opacity',
+    'duration-hover',
+    'duration-state',
+    'ease-standard',
+    'motion-safe:animate-spin'
+  ])
 
   for (const html of htmlFiles) {
     for (const [, classes] of html.matchAll(CLASS_ATTRIBUTE_PATTERN)) {

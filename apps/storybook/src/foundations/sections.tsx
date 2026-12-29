@@ -1,6 +1,7 @@
 import { type ComponentType, type CSSProperties, type ReactNode, useState } from 'react'
 import type { FillableIconProps } from '@dfragon/ui'
 import { modeValues, type ThemeToken } from './theme-tokens'
+import './motion.css'
 
 type ColorScheme = 'light' | 'dark'
 
@@ -317,15 +318,14 @@ function PlayButton({ onClick }: { onClick: () => void }) {
 function MotionTrack({ moved, transition }: { moved: boolean; transition: string }) {
   const transform = moved ? 'translateX(calc(100cqw - 100%))' : 'none'
 
+  const style: CSSProperties & { '--sample-transition': string } = {
+    transform,
+    '--sample-transition': transition
+  }
+
   return (
     <div className="relative h-6 min-w-0 flex-1 bg-inset [container-type:inline-size]">
-      <div
-        className="absolute top-0 left-0 size-6 bg-signal"
-        style={{
-          transform,
-          transition: `transform ${transition}`
-        }}
-      />
+      <div className="motion-track absolute top-0 left-0 size-6 bg-signal" style={style} />
     </div>
   )
 }
@@ -372,10 +372,7 @@ function LoopRow({ token }: { token: ThemeToken }) {
     <TokenRow>
       <TokenName token={token} />
       <div className="flex items-center gap-4">
-        <div
-          className="size-4 shrink-0 bg-signal"
-          style={{ animation: `status-live var(${token.name}) steps(1, end) infinite` }}
-        />
+        <div className="motion-beat size-4 shrink-0 bg-signal" />
         <TokenValue>{token.value}</TokenValue>
       </div>
     </TokenRow>
@@ -387,10 +384,7 @@ function AnimateRow({ token }: { token: ThemeToken }) {
     <TokenRow>
       <TokenName token={token} />
       <div className="flex items-center gap-4">
-        <div
-          className="size-4 shrink-0 rounded-full border-2 border-solid border-signal border-r-transparent"
-          style={{ animation: `var(${token.name})` }}
-        />
+        <div className="size-4 shrink-0 rounded-full border-2 border-solid border-signal border-r-transparent motion-safe:animate-spin" />
         <TokenValue>{token.value}</TokenValue>
       </div>
     </TokenRow>
@@ -412,6 +406,7 @@ export function MotionTokens({ tokens }: { tokens: readonly ThemeToken[] }) {
 
         if (
           token.name.startsWith('--duration-') ||
+          token.name.startsWith('--transition-duration-') ||
           token.name === '--default-transition-duration'
         ) {
           return <DurationRow key={token.name} token={token} easing={easing} />
@@ -421,7 +416,16 @@ export function MotionTokens({ tokens }: { tokens: readonly ThemeToken[] }) {
           return <AnimateRow key={token.name} token={token} />
         }
 
-        return <LoopRow key={token.name} token={token} />
+        if (token.name === '--beat') {
+          return <LoopRow key={token.name} token={token} />
+        }
+
+        return (
+          <TokenRow key={token.name}>
+            <TokenName token={token} />
+            <TokenValue>{token.value}</TokenValue>
+          </TokenRow>
+        )
       })}
     </TokenRows>
   )
