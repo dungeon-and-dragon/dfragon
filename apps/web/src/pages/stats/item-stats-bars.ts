@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import type { BarSeries } from '#shared/ui/chart/BarLineChart'
 import type { ChartX } from '#shared/ui/chart/plot-layout'
 import type { Bar } from '#shared/ui/chart/RowBars'
@@ -24,7 +25,7 @@ export function byCountDesc(a: { count: number }, b: { count: number }): number 
 
 export type ItemBar = Bar & Readonly<{ itemId: string | null }>
 
-const headcount = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 1 })
+const headcount = numberFormatter({ notation: 'compact', maximumFractionDigits: 1 })
 
 export function formatHeadcount(count: number): string {
   return `${headcount.format(count)}명`
@@ -130,7 +131,13 @@ export function skillLevelChart(
   const levels = [...new Set(counts.flatMap(({ byLevel }) => [...byLevel.keys()]))].toSorted(
     (a, b) => a - b
   )
-  const x = levels.map((level) => ({ key: String(level), title: `${level}Lv`, tick: `${level}` }))
+  const x = levels.map((level) => {
+    const key = String(level)
+    const tick = formatNumber(level)
+    const title = `${tick}Lv`
+
+    return { key, title, tick }
+  })
   const bars = series.map(({ slotId, name, color }, index) => {
     const { byLevel, collected } = counts[index]!
     const values = levels.map((level) => shareOf(byLevel.get(level) ?? 0, collected))

@@ -1,5 +1,6 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { DataTable, useDataTable } from '@dfragon/ui'
-import { formatCount, queueLabel } from '#ops-app/format'
+import { queueLabel } from '#ops-app/format'
 import { useQueues } from '#ops-app/ops-queries'
 import { panelClasses } from './panel-classes'
 
@@ -13,12 +14,12 @@ export function QueuePanel(): React.JSX.Element {
       {
         id: 'waiting',
         header: <th className="table-num">대기</th>,
-        cell: (queue) => <td className="table-num">{formatCount(queue.waiting)}</td>
+        cell: (queue) => <td className="table-num">{formatNumber(queue.waiting)}</td>
       },
       {
         id: 'running',
         header: <th className="table-num">처리 중</th>,
-        cell: (queue) => <td className="table-num">{formatCount(queue.running)}</td>
+        cell: (queue) => <td className="table-num">{formatNumber(queue.running)}</td>
       }
     ]
   })

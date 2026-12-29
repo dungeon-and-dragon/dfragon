@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   ChipGroup,
@@ -6,11 +7,11 @@ import {
   Switch,
   TableScroll,
   TextField,
-  TextFieldInput,
+  TextFieldNumericInput,
   TextFieldLabel,
   useDataTable
 } from '@dfragon/ui'
-import { type ChangeEvent, type ReactNode, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { defaultInputs, type ChargeTier, type Prices } from '#pages/blog/calculator'
 import type { Controls } from '#pages/blog/hooks/useAnalysisSections'
 import type { usePackagePrices } from '#pages/blog/hooks/usePackagePrices'
@@ -67,7 +68,7 @@ function AnalysisTable({
 }
 
 function won(amount: number) {
-  return amount.toLocaleString('ko-KR') + '원'
+  return formatNumber(amount) + '원'
 }
 
 function CostChange({ before, after }: { before: number; after: number }) {
@@ -118,17 +119,11 @@ function Amount({
   const [draft, setDraft] = useState<string | null>(null)
   const invalid = draft !== null && draft !== '' && Number(draft) !== value
 
-  function change(event: ChangeEvent<HTMLInputElement>) {
-    const field = event.currentTarget
-    const amount = field.valueAsNumber
-    const validUnit = percent
-      ? Math.round(amount * 100) / 100 === amount
-      : Number.isSafeInteger(amount)
+  function change(raw: string, valid: boolean) {
+    setDraft(raw)
 
-    setDraft(field.value)
-
-    if (validUnit && field.validity.valid) {
-      onChange(amount)
+    if (raw !== '' && valid) {
+      onChange(Number(raw))
     }
   }
 
@@ -149,15 +144,14 @@ function Amount({
             {label}
           </TextFieldLabel>
         )}
-        <TextFieldInput
-          type="number"
-          inputMode={percent ? 'decimal' : 'numeric'}
+        <TextFieldNumericInput
+          decimal={percent}
           aria-label={prefix + label}
           min={min}
           max={max}
           step={percent ? 0.01 : 1}
           value={draft ?? value}
-          onChange={change}
+          onValueChange={change}
           onFocus={editing.start}
           onBlur={finish}
         />
@@ -187,7 +181,7 @@ function ChargeInputs({ editing, input, update, charge }: Controls) {
   }
 
   function row(tier: ChargeTier, index: number) {
-    const label = index + 1 + '구간'
+    const label = formatNumber(index + 1) + '구간'
     const allocation = charge.allocations.get(tier.id)
 
     function change(patch: Partial<Pick<ChargeTier, 'discount' | 'limit'>>) {
@@ -262,7 +256,7 @@ function ChargeInputs({ editing, input, update, charge }: Controls) {
       </div>
       <div className="package-toolbar">
         <span>
-          실효 평균 할인율 <strong>{charge.effectiveDiscount}%</strong>
+          실효 평균 할인율 <strong>{formatNumber(charge.effectiveDiscount)}%</strong>
         </span>
         <span>
           총 할인액 <strong>{won(charge.saved)}</strong>
@@ -289,7 +283,7 @@ export function PurchaseSummary(controls: Controls) {
         values={[
           ['정가 (0%)', won(active.listPrice)],
           ['실결제액', won(active.payment)],
-          ['순회수 골드', active.netGold.toLocaleString('ko-KR')],
+          ['순회수 골드', formatNumber(active.netGold)],
           ['실질 부담액', won(active.cost)]
         ]}
       />
@@ -403,10 +397,8 @@ export function Market({ article, editing, input, applyPrices, editPrice }: Cont
 export function Routes({ routes }: Controls) {
   const rows = routes.map<AnalysisRow>(({ label, value, item, netGold, rate, cost }) => [
     <PackageItem key={value} item={item} label={label} />,
-    netGold.toLocaleString('ko-KR'),
-    rate !== null
-      ? (rate / 100).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '%'
-      : MISSING_VALUE,
+    formatNumber(netGold),
+    rate !== null ? formatNumber(rate / 100, { maximumFractionDigits: 1 }) + '%' : MISSING_VALUE,
     won(cost)
   ])
 
@@ -429,7 +421,7 @@ export function Rounds({ article, editing, input, active, editBenefits }: Contro
 
   const rows = active.rounds.map<AnalysisRow>(
     ({ purchase, payment, paidTotal, benefit, cost, cumulative, edited }) => {
-      const label = purchase + '회'
+      const label = formatNumber(purchase) + '회'
 
       function edit(value: number) {
         editBenefits({ ...edits, [purchase]: value })
@@ -461,7 +453,9 @@ export function Rounds({ article, editing, input, active, editBenefits }: Contro
       <div className="package-toolbar">
         <strong>{active.label}</strong>
         <div className="flex items-center gap-2">
-          {count > 0 && <span className="text-xs text-signal">직접 입력 {count}건</span>}
+          {count > 0 && (
+            <span className="text-xs text-signal">직접 입력 {formatNumber(count)}건</span>
+          )}
           <Button size="sm" disabled={count === 0} onClick={restore}>
             자동 계산
           </Button>
@@ -515,7 +509,7 @@ export function Rewards({ article, editing, input, active, update }: Controls) {
       />
       <Totals
         values={[
-          ['총 대체 가치 (골드)', active.replacement.toLocaleString('ko-KR')],
+          ['총 대체 가치 (골드)', formatNumber(active.replacement)],
           ['원화 환산액', won(active.equivalentWon)],
           ['− 실질 부담액', won(active.cost)],
           ['= 실사용 절약액', won(active.savings)]

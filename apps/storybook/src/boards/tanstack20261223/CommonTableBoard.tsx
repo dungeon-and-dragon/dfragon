@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   Checkbox,
@@ -64,7 +65,7 @@ function SortHeading({
   const pinned = column.pinned === 'left'
   const isEdge = column.isLastPinnedLeft || column.isFirstPinnedRight
   const sortLabel = sort
-    ? `${label} 정렬, ${column.sortIndex + 1}순위 ${direction}`
+    ? `${label} 정렬, ${formatNumber(column.sortIndex + 1)}순위 ${direction}`
     : `${label} 정렬`
   const pinLabel = pinned ? `${label} 열 고정 해제` : `${label} 열 고정`
 
@@ -92,7 +93,7 @@ function SortHeading({
           {sort && (
             <span className="tanstack-sort-order" aria-hidden="true">
               {sort === 'asc' ? <ChevronUpIcon /> : <ChevronDownIcon />}
-              {column.sortIndex + 1}
+              {formatNumber(column.sortIndex + 1)}
             </span>
           )}
         </button>
@@ -177,9 +178,9 @@ export function CommonTableBoard() {
             <td className="table-num" data-column="clears">
               <span className="num">
                 <span className={count === CLEAR_NAMES.length ? 'text-fg-success' : undefined}>
-                  {count}
+                  {formatNumber(count)}
                 </span>
-                <span className="text-fg-subtle"> / {CLEAR_NAMES.length}</span>
+                <span className="text-fg-subtle"> / {formatNumber(CLEAR_NAMES.length)}</span>
               </span>
             </td>
           )
@@ -232,7 +233,7 @@ export function CommonTableBoard() {
             <h1 id="common-table-title" className="screen-title">
               공통 표 API
             </h1>
-            <span className="num text-sm text-fg-subtle">{table.rows.length}명</span>
+            <span className="num text-sm text-fg-subtle">{formatNumber(table.rows.length)}명</span>
           </div>
           <Button size="sm" variant="ghost" onClick={handleReset}>
             <RefreshIcon /> 전체 초기화

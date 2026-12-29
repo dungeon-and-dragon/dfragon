@@ -1,4 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, ChevronLeftIcon, ChevronRightIcon, CloseIcon, IconButton } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import { ItemName } from '#entities/character'
@@ -72,7 +73,7 @@ export function SalePrice({
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center justify-end gap-1">
       {material ? <ItemLabel item={material.item} pics={catalog.pics} compact /> : currency}
-      <span className="num whitespace-nowrap">× {amount}</span>
+      <span className="num whitespace-nowrap">× {formatNumber(amount)}</span>
     </span>
   )
 }
@@ -96,7 +97,7 @@ function SaleDetails({
     <dl className="grid gap-2">
       {'level' in item && typeof item.level === 'number' && item.level > 0 && (
         <MetaRow label="제작소">
-          <b>Lv. {item.level} 이상</b>
+          <b>Lv. {formatNumber(item.level)} 이상</b>
         </MetaRow>
       )}
       <MetaRow label="판매 NPC">
@@ -123,7 +124,7 @@ function Effects({ effect }: { effect: NonNullable<RecipeEntry['item']['effect']
                 className="flex min-h-control-sm items-center gap-2 border-line not-last:border-b"
               >
                 <dt className="grow text-sm">{name}</dt>
-                <dd className="font-semibold text-signal">{value}</dd>
+                <dd className="font-semibold text-signal">{formatNumber(value)}</dd>
                 {duration && <dd className="text-xs text-fg-muted">{duration}</dd>}
               </div>
             ))}
@@ -195,7 +196,7 @@ function CostumeGallery({
           onClick={gallery.next}
         />
         <span className="num pointer-events-none absolute right-2 bottom-2 text-xs text-fg-muted">
-          {gallery.index + 1} / {gallery.count}
+          {formatNumber(gallery.index + 1)} / {formatNumber(gallery.count)}
         </span>
       </div>
       <Dialog.Portal>
@@ -283,7 +284,9 @@ function RecipeDetails({
                     onClick={openMaterial}
                   >
                     <ItemLabel item={material.item} pics={catalog.pics} />
-                    <span className="num ml-auto shrink-0 whitespace-nowrap">× {count}</span>
+                    <span className="num ml-auto shrink-0 whitespace-nowrap">
+                      × {formatNumber(count)}
+                    </span>
                     <ChevronRightIcon className="size-icon-sm shrink-0 text-fg-muted" />
                   </button>
                 )}
@@ -363,7 +366,7 @@ function MaterialDetails({ entry, details }: { entry: MaterialEntry; details: De
                   )}
                 </DetailLink>
                 <span className="flex flex-wrap items-center gap-1">
-                  {packOffer && crop && <span>{crop.count}개입</span>}
+                  {packOffer && crop && <span>{formatNumber(crop.count)}개입</span>}
                   <SalePrice item={shopEntry.item} {...details} />
                 </span>
               </li>
@@ -393,7 +396,9 @@ function MaterialDetails({ entry, details }: { entry: MaterialEntry; details: De
       <section className="grid gap-2 border-t border-line pt-3">
         <h3 className={TITLE_CLASS}>
           제작에 사용{' '}
-          {related.length > 0 && <span className="section-title-count">{related.length}개</span>}
+          {related.length > 0 && (
+            <span className="section-title-count">{formatNumber(related.length)}개</span>
+          )}
         </h3>
         {related.length > 0 ? (
           <div className="flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { SkillSprite, type UpgradeType } from '#entities/catalog'
 import {
   SkillUpgradeBranches,
@@ -34,7 +35,9 @@ function UpgradeCount({
 }): React.JSX.Element {
   const { count, limit } = upgrades[kind]
 
-  return <span className="num text-sm text-fg-subtle">{`${count} / ${limit}`}</span>
+  return (
+    <span className="num text-sm text-fg-subtle">{`${formatNumber(count)} / ${formatNumber(limit)}`}</span>
+  )
 }
 
 function PickableBranches({

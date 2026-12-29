@@ -1,7 +1,9 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { TableScroll, useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import {
   enhancementTextClasses,
+  formatCount,
   ItemIcon,
   ItemName,
   type ItemView,
@@ -118,7 +120,7 @@ export function EquipmentList({
               draft.reinforce > 0 ? (
                 <span
                   className={`num ${enhancementTextClasses[enhancement]}`}
-                >{`+${draft.reinforce}`}</span>
+                >{`+${formatNumber(draft.reinforce)}`}</span>
               ) : (
                 <span className="text-fg-subtle">{MISSING_VALUE}</span>
               ),
@@ -270,7 +272,7 @@ function SetText({
     <span className="flex min-w-0 flex-wrap items-center gap-2">
       <ItemName name={name} rarity={setPoint?.rarity ?? null} weight="normal" />
       {setPoint !== null && (
-        <span className="num text-xs text-fg-subtle">{setPoint.point.toLocaleString()}</span>
+        <span className="num text-xs text-fg-subtle">{formatCount(setPoint.point)}</span>
       )}
     </span>
   )
@@ -300,7 +302,7 @@ function ItemText({
         )}
         {/* 캐릭터 상세 화면처럼 정밀도가 다 찬 100%는 보이지 않는다. */}
         {potency !== null && potency !== FULL_POTENCY && (
-          <span className="num text-xs text-game-precision">{`${potency}%`}</span>
+          <span className="num text-xs text-game-precision">{`${formatNumber(potency)}%`}</span>
         )}
       </span>
     </>
@@ -345,11 +347,12 @@ export function OathList({
       case 'crystal': {
         const { crystal } = target
         const { tune } = crystalDraftOf(crystal, changes.oath)
+        const label = `결정 ${formatNumber(crystal.slotNo + 1)}`
 
         return [
           {
             key,
-            label: `결정 ${crystal.slotNo + 1}`,
+            label,
             content: (
               <ItemText item={crystalItemOf(crystal, changes.oath)} tune={tuneNumeral(tune)} />
             )
@@ -409,12 +412,13 @@ export function EtcList({
         }
         case 'oathUpgrade': {
           const level = upgradeOf(target.upgrade, changes.oath.upgrade).length
+          const content = level > 0 ? `${formatNumber(level)}단계` : MISSING_VALUE
 
           return [
             {
               key,
               label: target.upgrade.title,
-              content: level > 0 ? `${level}단계` : MISSING_VALUE
+              content
             }
           ]
         }

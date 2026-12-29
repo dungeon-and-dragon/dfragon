@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, ChevronDownIcon, ItemDetailCard, RefreshIcon, Tabs, Tooltip } from '@dfragon/ui'
 import { cardOptionRows } from '@dfragon/lib/enchant-options'
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -333,9 +334,9 @@ function ComparisonLayout({ startsSelected }: ComparisonLayoutProps) {
           >
             <div className="orb-comparison-actions">
               <Tabs.List aria-label="비교 결과">
-                <Tabs.Tab value="recommended">상승 {recommendedCount(orb)}</Tabs.Tab>
-                <Tabs.Tab value="same">상승 없음 1</Tabs.Tab>
-                <Tabs.Tab value="unknown">비교 불가 1</Tabs.Tab>
+                <Tabs.Tab value="recommended">상승 {formatNumber(recommendedCount(orb))}</Tabs.Tab>
+                <Tabs.Tab value="same">상승 없음 {formatNumber(1)}</Tabs.Tab>
+                <Tabs.Tab value="unknown">비교 불가 {formatNumber(1)}</Tabs.Tab>
               </Tabs.List>
               <Button
                 type="button"

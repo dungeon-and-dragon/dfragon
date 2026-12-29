@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Fragment, useLayoutEffect, useRef } from 'react'
 import { COLUMN_BAR_GROW, useChartBarGrow } from './useChartBarGrow'
 import { type TooltipPlace, useChartTooltipSlide } from './useChartTooltipSlide'
@@ -5,8 +6,6 @@ import { TOOLTIP_CLASS, TOOLTIP_COUNT_CLASS, TOOLTIP_TITLE_CLASS } from './plot-
 import { useChartHover } from './useChartHover'
 
 const AXIS_LABEL_GAP = 4
-
-const integer = new Intl.NumberFormat('ko-KR')
 
 export type ColumnBar = Readonly<{
   key: string
@@ -152,8 +151,8 @@ export function Columns({
             <span className={TOOLTIP_TITLE_CLASS}>{shownBar.range}</span>
             <span className={TOOLTIP_COUNT_CLASS}>
               {shownBar.share != null
-                ? `${integer.format(shownBar.count)}  ${shownBar.share}`
-                : integer.format(shownBar.count)}
+                ? `${formatNumber(shownBar.count)}  ${shownBar.share}`
+                : formatNumber(shownBar.count)}
             </span>
           </>
         )}

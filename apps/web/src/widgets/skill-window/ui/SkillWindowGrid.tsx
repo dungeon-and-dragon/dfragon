@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Tooltip } from '@dfragon/ui'
 import {
   type SkillLevelAction,
@@ -120,7 +121,7 @@ function SkillIcon({
     >
       <SkillIconImage icon={icon} marks={source.marks} selected={picked} dim={!icon.learned} />
       <span className="num h-[12px] shrink-0 text-xs leading-[12px] font-normal whitespace-nowrap text-fg select-none">
-        {icon.learned && icon.level !== null ? `${icon.level}` : ''}
+        {icon.learned && icon.level !== null ? formatNumber(icon.level) : ''}
       </span>
     </SkillAdoptionHover>
   )
@@ -169,7 +170,7 @@ function SkillWindowFrame({
                   className="absolute left-0 flex items-center justify-center whitespace-nowrap text-fg-subtle select-none num"
                   style={{ ...ROW_LABEL_SIZE, top }}
                 >
-                  {requiredLevel}
+                  {requiredLevel !== null ? formatNumber(requiredLevel) : null}
                 </span>
               </div>
             )
@@ -246,7 +247,7 @@ function SkillLevelButton({
         <button
           type="button"
           aria-pressed={selected}
-          aria-label={`${icon.name} ${cell.level ?? 0}레벨`}
+          aria-label={`${icon.name} ${formatNumber(cell.level ?? 0)}레벨`}
           data-skill-id={icon.skillId}
           className={`${SKILL_BUTTON} ${cell.locked ? 'cursor-default' : 'cursor-pointer'}`}
           style={{ gap: ICON_SIZE.gap }}

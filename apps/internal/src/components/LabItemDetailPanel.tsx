@@ -1,5 +1,5 @@
 import { LAB_ITEM_RARITIES } from '@dfragon/lib/lab-items'
-import { Button, Checkbox } from '@dfragon/ui'
+import { Button, Checkbox, NumericInput } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useState } from 'react'
 import { OpsRequestFailure } from '#ops-api/ops-client'
 import type { LabItemDetail } from '#ops-api/ops-schemas'
@@ -84,6 +84,14 @@ function TooltipInputs({
     }
   }
 
+  function changeLevel(next: string): void {
+    onChange('level', next)
+  }
+
+  function changeFame(next: string): void {
+    onChange('fame', next)
+  }
+
   return (
     <div className="flex basis-full flex-wrap items-start gap-3 pl-[40px]">
       <div className="w-[160px] shrink-0">
@@ -96,23 +104,25 @@ function TooltipInputs({
         />
       </div>
       <div className="w-[96px] shrink-0">
-        <input
+        <NumericInput
           aria-label={`${itemName} 레벨제한`}
           placeholder="레벨제한"
-          inputMode="numeric"
+          min={1}
+          allowInvalidDraft
           value={value.level}
-          onChange={inputOf('level')}
-          className={`${FIELD_INPUT} field-box-sm`}
+          onValueChange={changeLevel}
+          render={<input className={`${FIELD_INPUT} field-box-sm`} />}
         />
       </div>
       <div className="w-[96px] shrink-0">
-        <input
+        <NumericInput
           aria-label={`${itemName} 모험가 명성`}
           placeholder="모험가 명성"
-          inputMode="numeric"
+          min={1}
+          allowInvalidDraft
           value={value.fame}
-          onChange={inputOf('fame')}
-          className={`${FIELD_INPUT} field-box-sm`}
+          onValueChange={changeFame}
+          render={<input className={`${FIELD_INPUT} field-box-sm`} />}
         />
       </div>
       <div className="w-[200px] shrink-0">

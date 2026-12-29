@@ -1,4 +1,5 @@
-const integer = new Intl.NumberFormat('ko-KR')
+import { numberFormatter } from '@dfragon/lib/number-format'
+const integer = numberFormatter()
 
 const GOLD_UNITS = [
   { size: 100_000_000, name: '억' },

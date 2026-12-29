@@ -4,7 +4,7 @@ import {
   type LabItemGroupKey,
   labItemRolesOf
 } from '@dfragon/lib/lab-items'
-import { Button, Checkbox } from '@dfragon/ui'
+import { Button, Checkbox, NumericInput } from '@dfragon/ui'
 import { type ChangeEvent, type FormEvent, useRef, useState } from 'react'
 import type { LabCurrency, LabItem, LabItemCost } from '#ops-api/ops-schemas'
 import { useLabCurrencies, useLabItems, useReplaceLabItems } from '#ops-app/ops-queries'
@@ -37,7 +37,27 @@ function sameCost(left: LabItemCost | null, right: LabItemCost | null): boolean 
   return left?.currencyId === right?.currencyId && left?.count === right?.count
 }
 
-type CostChanges = ReadonlyMap<string, ReadonlyMap<string, LabItemCost | null>>
+type CostDraft = {
+  currencyId: number
+  count: number | { raw: string; valid: boolean }
+}
+
+type CostChanges = ReadonlyMap<string, ReadonlyMap<string, CostDraft | null>>
+
+function submittedCost(cost: CostDraft | null): LabItemCost | null {
+  if (cost === null) {
+    return null
+  }
+
+  const { currencyId, count } = cost
+  if (typeof count === 'number') {
+    return { currencyId, count }
+  }
+
+  const value = count.valid && count.raw !== '' ? Number(count.raw) : NaN
+
+  return { currencyId, count: value }
+}
 
 function appendName(names: CandidateNames, id: string, name: string): CandidateNames {
   const appended = uniqueNames([...(names.get(id) ?? []), name])
@@ -51,19 +71,19 @@ type GroupRowsProps = {
   names: readonly string[]
   checked: ReadonlySet<string>
   currencies: readonly LabCurrency[]
-  costOf: (id: string, name: string) => LabItemCost | null
+  costOf: (id: string, name: string) => CostDraft | null
   onCheckedChange: (id: string, name: string, checked: boolean) => void
-  onCostChange: (id: string, name: string, cost: LabItemCost | null) => void
+  onCostChange: (id: string, name: string, cost: CostDraft | null) => void
   onAdd: (id: string, name: string) => void
 }
 
 type NameRowProps = {
   name: string
   checked: boolean
-  cost: LabItemCost | null
+  cost: CostDraft | null
   currencies: readonly LabCurrency[]
   onCheckedChange: (name: string, checked: boolean) => void
-  onCostChange: (name: string, cost: LabItemCost | null) => void
+  onCostChange: (name: string, cost: CostDraft | null) => void
 }
 
 const AUCTION_OPTION = ''
@@ -88,13 +108,12 @@ function NameRow({ name, checked, cost, currencies, onCheckedChange, onCostChang
     onCostChange(name, { currencyId, count })
   }
 
-  function handleCountChange(event: ChangeEvent<HTMLInputElement>): void {
+  function handleCountChange(raw: string, valid: boolean): void {
     if (cost === null) {
       return
     }
 
-    const count = Number(event.currentTarget.value)
-    onCostChange(name, { ...cost, count })
+    onCostChange(name, { ...cost, count: { raw, valid } })
   }
 
   return (
@@ -120,14 +139,14 @@ function NameRow({ name, checked, cost, currencies, onCheckedChange, onCostChang
       </div>
       {cost !== null && (
         <div className="w-16 shrink-0">
-          <input
-            type="number"
+          <NumericInput
             min={1}
             step={1}
             aria-label={`${name} 개수`}
-            value={cost.count}
-            onChange={handleCountChange}
-            className={`${FIELD_INPUT} field-box-sm`}
+            allowInvalidDraft
+            value={typeof cost.count === 'number' ? cost.count : cost.count.raw}
+            onValueChange={handleCountChange}
+            render={<input className={`${FIELD_INPUT} field-box-sm`} />}
           />
         </div>
       )}
@@ -186,7 +205,7 @@ function GroupRows({
     onCheckedChange(id, name, next)
   }
 
-  function handleCostChange(name: string, cost: LabItemCost | null): void {
+  function handleCostChange(name: string, cost: CostDraft | null): void {
     onCostChange(id, name, cost)
   }
 
@@ -254,7 +273,7 @@ export function LabItemPanel(): React.JSX.Element {
     return saved.cost
   }
 
-  function costOf(id: string, name: string): LabItemCost | null {
+  function costOf(id: string, name: string): CostDraft | null {
     const changed = costChanges.get(id)?.get(name)
 
     if (changed === undefined) {
@@ -264,7 +283,7 @@ export function LabItemPanel(): React.JSX.Element {
     return changed
   }
 
-  function setCost(id: string, name: string, cost: LabItemCost | null): void {
+  function setCost(id: string, name: string, cost: CostDraft | null): void {
     const group = new Map(costChanges.get(id)).set(name, cost)
     setCostChanges(new Map(costChanges).set(id, group))
   }
@@ -335,7 +354,7 @@ export function LabItemPanel(): React.JSX.Element {
     return namesOf(id)
       .filter((name) => checked.has(name))
       .map((itemName) => {
-        const cost = costOf(id, itemName)
+        const cost = submittedCost(costOf(id, itemName))
 
         return { itemName, cost }
       })

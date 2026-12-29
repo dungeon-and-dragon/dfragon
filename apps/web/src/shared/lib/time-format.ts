@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 const HOUR = 60 * MINUTE
@@ -111,5 +112,5 @@ export function formatTimeAgo(at: string, now: number): string {
 
   const { value, unit } = toElapsedTime(elapsed)
 
-  return `${value}${unit} 전`
+  return `${formatNumber(value)}${unit} 전`
 }

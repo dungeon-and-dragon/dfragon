@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, ChipGroup, type ChipGroupItem } from '@dfragon/ui'
 import { useState } from 'react'
 import { BottomSheet } from '#shared/ui/BottomSheet'
@@ -11,10 +12,12 @@ const ANY_LABEL = '전체'
 const SHEET_TITLE = '시련'
 const LEVEL_CHOICES: readonly ChipGroupItem<string>[] = [
   { value: ANY, label: ANY_LABEL },
-  ...Array.from({ length: MAX_TRIAL_LEVEL + 1 }, (_, level) => ({
-    value: String(level),
-    label: String(level)
-  }))
+  ...Array.from({ length: MAX_TRIAL_LEVEL + 1 }, (_, level) => {
+    const value = String(level)
+    const label = formatNumber(level)
+
+    return { value, label }
+  })
 ]
 const TRIAL_NAME = `${EDGE_LABEL} -top-2 left-2`
 const NARROW_BUTTON = 'select select-sm relative min-w-0 flex-1 justify-center px-2'
@@ -40,7 +43,7 @@ function levelLabelOf(level: number | null): string {
     return ANY_LABEL
   }
 
-  return String(level)
+  return formatNumber(level)
 }
 
 function TrialChips({

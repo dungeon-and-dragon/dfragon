@@ -1,5 +1,6 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { PriceHistoryEntry } from '#ops-api/ops-schemas'
-import { formatCount, formatDateMinute } from '#ops-app/format'
+import { formatDateMinute } from '#ops-app/format'
 import { useLabCandidatePriceHistory } from '#ops-app/ops-queries'
 import { MISSING_VALUE } from './lab-candidate-display'
 
@@ -76,12 +77,14 @@ function HistoryList({ entries }: { entries: readonly PriceHistoryEntry[] }): Re
           <div key={id} className="contents">
             <dt className="text-fg-subtle">{formatDateMinute(checkedAt)}</dt>
             <dd className="num m-0">
-              {unitPrice !== null ? formatCount(unitPrice) : MISSING_VALUE}
+              {unitPrice !== null ? formatNumber(unitPrice) : MISSING_VALUE}
             </dd>
           </div>
         ))}
       </dl>
-      <span className="text-xs text-fg-subtle">최근 200건까지, 값이 바뀐 시각만</span>
+      <span className="text-xs text-fg-subtle">
+        최근 {formatNumber(200)}건까지, 값이 바뀐 시각만
+      </span>
     </div>
   )
 }

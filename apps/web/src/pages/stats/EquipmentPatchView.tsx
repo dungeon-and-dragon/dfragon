@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
@@ -174,7 +175,10 @@ function LevelSection({
           <ol className="m-0 list-none p-0">
             {levels.map(({ level, rate }) => (
               <li key={level} className={`flex min-h-[36px] flex-col justify-center py-2 ${ROW}`}>
-                <RateRow label={<span className="num">{`${level}Lv`}</span>} rate={rate} />
+                <RateRow
+                  label={<span className="num">{`${formatNumber(level)}Lv`}</span>}
+                  rate={rate}
+                />
               </li>
             ))}
           </ol>

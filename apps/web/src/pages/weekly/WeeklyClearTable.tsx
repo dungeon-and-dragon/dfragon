@@ -227,7 +227,7 @@ export function WeeklyClearTable({
         enabled={scrollable}
         onMeasure={onMeasure}
         render={
-          <div className="@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:76px]" />
+          <div className="@container/weekly-clear [--weekly-rank-width:0px] sm:[--weekly-rank-width:88px]" />
         }
       >
         <table

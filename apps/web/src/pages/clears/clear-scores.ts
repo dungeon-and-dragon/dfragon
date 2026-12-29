@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import type {
   ClearFameDistribution,
   ClearJob,
@@ -18,7 +19,7 @@ export const JOB_METRIC_PLOT_LABELS: Readonly<Record<JobMetric, string>> = {
   score: '클리어 캐릭터의 장비 점수'
 }
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 function formatFameTick(value: number): string {
   return integer.format(value)
@@ -39,7 +40,7 @@ const SCORE_KIND_LABELS: Readonly<Record<ClearScoreKind, string>> = {
 
 const SCORE_KIND_ORDER: readonly ClearScoreKind[] = ['equipment', 'buff']
 
-const compact = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 1 })
+const compact = numberFormatter({ notation: 'compact', maximumFractionDigits: 1 })
 
 export function formatScoreTick(value: number): string {
   return compact.format(value)

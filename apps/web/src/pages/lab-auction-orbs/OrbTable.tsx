@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { Button, RefreshIcon, Tabs } from '@dfragon/ui'
 import { type ReactNode, useRef, useState } from 'react'
@@ -85,9 +86,9 @@ export function OrbTable({
     <Tabs.Root value={category} onValueChange={changeCategory} className="auction-orbs-tabs">
       <div className="auction-orbs-actions">
         <Tabs.List aria-label="비교 결과">
-          <Tabs.Tab value="recommended">상승 {recommended.length}</Tabs.Tab>
-          <Tabs.Tab value="same">상승 없음 {same.length}</Tabs.Tab>
-          <Tabs.Tab value="unknown">비교 불가 {unknown.length}</Tabs.Tab>
+          <Tabs.Tab value="recommended">상승 {formatNumber(recommended.length)}</Tabs.Tab>
+          <Tabs.Tab value="same">상승 없음 {formatNumber(same.length)}</Tabs.Tab>
+          <Tabs.Tab value="unknown">비교 불가 {formatNumber(unknown.length)}</Tabs.Tab>
         </Tabs.List>
         <Button
           type="button"
@@ -105,12 +106,12 @@ export function OrbTable({
       </div>
       <Tabs.Panel value={category} ref={table} className="auction-orbs-table">
         {refreshFailed > 0 && (
-          <StateMessage kind="error">{`${refreshFailed}명 새로고침 실패`}</StateMessage>
+          <StateMessage kind="error">{`${formatNumber(refreshFailed)}명 새로고침 실패`}</StateMessage>
         )}
         {failed && <StateMessage kind="error">비교 결과를 받지 못했습니다.</StateMessage>}
         {pending > 0 && (
           <p role="status" className="px-4 py-3 text-xs text-fg-muted">
-            {pending}명 조회 중
+            {formatNumber(pending)}명 조회 중
           </p>
         )}
         {rows.length > 0 && (

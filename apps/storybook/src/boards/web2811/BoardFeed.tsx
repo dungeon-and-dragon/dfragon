@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Tabs } from '@dfragon/ui'
 import { BoardTime } from './BoardTime'
 import { type PostId, posts } from './BoardBlog'
@@ -177,9 +178,11 @@ export function BoardFeed({
             <Tabs.Tab value={id} key={id}>
               {label}{' '}
               <span className="web2811-feed-count">
-                {id === 'all'
-                  ? ENTRIES.length
-                  : ENTRIES.filter(({ category }) => category === id).length}
+                {formatNumber(
+                  id === 'all'
+                    ? ENTRIES.length
+                    : ENTRIES.filter(({ category }) => category === id).length
+                )}
               </span>
             </Tabs.Tab>
           ))}

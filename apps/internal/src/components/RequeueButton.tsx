@@ -1,5 +1,5 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, ConfirmPopover, Popover } from '@dfragon/ui'
-import { formatCount } from '#ops-app/format'
 import { useRequeue } from '#ops-app/ops-queries'
 
 type RequeueButtonProps = {
@@ -23,7 +23,7 @@ export function RequeueButton({
 
   return (
     <ConfirmPopover
-      title={`${title} ${formatCount(count)}건 되돌리기`}
+      title={`${title} ${formatNumber(count)}건 되돌리기`}
       confirmLabel="되돌리기"
       onConfirm={requeueFailures}
     >

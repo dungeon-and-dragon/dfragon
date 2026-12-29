@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   IconButton,
   PinIcon,
@@ -113,7 +114,7 @@ function RarityCountTooltip({
           {cell.rarityCounts.map(({ rarity, count }) => (
             <div key={rarity} className="tooltip-card-row">
               <dt className={raritySolidOfName(rarity)}>{rarity}</dt>
-              <dd className="m-0 num text-fg-muted">{`${count}개`}</dd>
+              <dd className="m-0 num text-fg-muted">{`${formatNumber(count)}개`}</dd>
             </div>
           ))}
         </dl>
@@ -150,7 +151,7 @@ function HoldingIcon({
         />
         {cell.extraCount > 0 && (
           <span className="absolute -right-2 -bottom-1 flex h-4 min-w-4 items-center justify-center rounded-badge border border-line bg-canvas px-1 num text-2xs text-fg-muted">
-            {`+${cell.extraCount}`}
+            {`+${formatNumber(cell.extraCount)}`}
           </span>
         )}
       </span>
@@ -574,11 +575,11 @@ function CrystalCount({ crystal }: { crystal: CrystalCell | null }): React.JSX.E
   return (
     <span
       role="img"
-      aria-label={`${crystal.itemName} ${crystal.count}개`}
+      aria-label={`${crystal.itemName} ${formatNumber(crystal.count)}개`}
       className="inline-flex items-center gap-1 align-middle"
     >
       <ItemIcon itemId={crystal.itemId} rarity={rarity} />
-      <span className="num text-xs text-fg-muted">{`+${crystal.count}`}</span>
+      <span className="num text-xs text-fg-muted">{`+${formatNumber(crystal.count)}`}</span>
     </span>
   )
 }

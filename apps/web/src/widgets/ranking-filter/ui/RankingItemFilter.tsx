@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Select } from '@dfragon/ui'
 import { ItemIcon } from '#entities/character'
 import {
@@ -125,7 +126,7 @@ export function UniqueItemSelect({
     }
 
     if (values.length > 1) {
-      return `${values.length}개`
+      return `${formatNumber(values.length)}개`
     }
 
     const item = choices.uniqueItems.get(only)

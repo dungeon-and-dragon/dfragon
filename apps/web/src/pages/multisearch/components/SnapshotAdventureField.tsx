@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { ChangeEvent } from 'react'
 
 export function SnapshotAdventureField({
@@ -18,7 +19,7 @@ export function SnapshotAdventureField({
   return (
     <input
       type="text"
-      aria-label={`${slot}번 모험단`}
+      aria-label={`${formatNumber(slot)}번 모험단`}
       placeholder="모험단 이름"
       title={notice || undefined}
       value={value}

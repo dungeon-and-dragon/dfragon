@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
 import { ChipGroup, ToggleChipGroup, Tooltip } from '@dfragon/ui'
 import { useState } from 'react'
@@ -29,7 +30,7 @@ const TIER_CHOICES = LAB_ITEM_TIERS.map((tier) => ({ value: tier, label: tier })
 
 const ACCESSORY_TITLE = '칭호, 크리쳐, 오라'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 type Filters = Readonly<{
   role: EnchantRole

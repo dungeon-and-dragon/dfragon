@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { DungeonLifeCatalog } from './catalog'
 
 type Material = DungeonLifeCatalog['items'][number]
@@ -214,12 +215,14 @@ export function normalizeSearch(text: string): string {
 }
 
 export function formatSeal(amount: number): string {
-  return `${amount.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}씰`
+  return `${formatNumber(amount, { maximumFractionDigits: 2 })}씰`
 }
+
+const LIMIT_QUANTITY = /[\d,]+(?=\s*(?:개|회))/g
 
 export function formatLimit(limit: string): string {
   if (limit) {
-    return `계정당 ${limit}`
+    return `계정당 ${limit.replace(LIMIT_QUANTITY, (quantity) => formatNumber(quantity))}`
   }
 
   return '—'

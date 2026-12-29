@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { ChipGroup } from '@dfragon/ui'
 import { BarLineChart } from '#shared/ui/chart/BarLineChart'
 import { BoxPlotChart } from '#shared/ui/chart/BoxPlot'
@@ -66,18 +67,18 @@ const WIDE_PANEL = 2
 const FIRST_ROW_CHART_HEIGHT = 180
 const TONE_CLASSES = { up: 'text-fg-success', down: 'text-fg-danger' } as const
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 function formatInteger(value: number): string {
   return integer.format(value)
 }
 
 function formatRateTick(value: number): string {
-  return `${value}%`
+  return `${formatNumber(value)}%`
 }
 
 function formatRateValue(value: number): string {
-  return `${value.toFixed(1)}%`
+  return `${formatNumber(value.toFixed(1))}%`
 }
 
 const CHART_FORMATS = {

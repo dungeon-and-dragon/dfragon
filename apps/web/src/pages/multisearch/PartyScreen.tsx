@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   type SeatArrangement,
   type SlotCard,
@@ -36,12 +37,16 @@ export function PartyScreen({
       changeSnapshotAdventure(seat, value)
 
     return (
-      <Seat label={`${seat + 1}번 자리`} move={moveSeat(seat)} busy={isBusySlot(slots[slot])}>
+      <Seat
+        label={`${formatNumber(seat + 1)}번 자리`}
+        move={moveSeat(seat)}
+        busy={isBusySlot(slots[slot])}
+      >
         <CharacterRow
           cardKey={{ id: `party-${slot}`, resetKey }}
           card={slots[slot]}
           slot={seat + 1}
-          seat={<span className="num text-fg-subtle">{seat + 1}</span>}
+          seat={<span className="num text-fg-subtle">{formatNumber(seat + 1)}</span>}
           screen="party"
           onLookup={handleLookup}
           onPickCandidate={handlePickCandidate}

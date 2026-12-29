@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { ReactNode } from 'react'
 import type { ClearTimes } from '#entities/ranking'
 import { Columns } from '#shared/ui/chart/Columns'
@@ -6,8 +7,6 @@ import { hourColumns, type WeekSummary, weekdayColumns } from '#pages/clears/cle
 import { clearClasses } from './clear-classes'
 
 const TIME_COLUMN_HEIGHT = 64
-
-const integer = new Intl.NumberFormat('ko-KR')
 
 export function ClearTitle({
   summary,
@@ -31,17 +30,17 @@ export function ClearTitle({
               numeric={false}
               value={
                 <span className="text-game-fame">
-                  <span className="num">{integer.format(summary.minFame)}</span>
+                  <span className="num">{formatNumber(summary.minFame)}</span>
                   {' 이상'}
                 </span>
               }
             />
           )}
           {summary !== undefined && (
-            <TitleStat label="캐릭터 수" value={integer.format(summary.population)} />
+            <TitleStat label="캐릭터 수" value={formatNumber(summary.population)} />
           )}
           {summary?.adventurePopulation != null && (
-            <TitleStat label="모험단 수" value={integer.format(summary.adventurePopulation)} />
+            <TitleStat label="모험단 수" value={formatNumber(summary.adventurePopulation)} />
           )}
         </div>
       )}

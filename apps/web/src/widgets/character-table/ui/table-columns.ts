@@ -2,8 +2,8 @@ import { type ColumnLayout, RANKING_COLUMN_SIZES } from '#shared/ui/table-prefer
 
 export { RANKING_COLUMN_SIZES }
 
-// 순위는 여섯 자리(123456), 명성과 점수는 일곱 자리(1,999,999)까지 표시한다.
-export const RANK_COLUMN = 'w-[76px]'
+// 순위는 여섯 자리(123,456), 명성과 점수는 일곱 자리(1,999,999)까지 표시한다.
+export const RANK_COLUMN = 'w-[88px]'
 export const FAME_COLUMN = 'w-[96px]'
 export const SCORE_COLUMN = 'w-[136px]'
 

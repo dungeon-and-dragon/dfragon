@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   type ClearContent,
   type ClearContentStats,
@@ -15,8 +16,6 @@ import { clearClasses } from '#pages/clears/components/clear-classes'
 import { ClearWeekWheel } from '#pages/clears/components/ClearWeekWheel'
 
 const NIGHTMARE_CONTENT_ID = 'engraved-nightmare-1'
-
-const integer = new Intl.NumberFormat('ko-KR')
 
 // 같은 화면의 모험단 기준 클리어 횟수 차트와 값이 맞도록 그 분포의 모험단을 모두 더한다.
 function clearedAdventuresOf({ adventures }: ClearContentStats): number {
@@ -75,7 +74,7 @@ function ContentStats({
 }>): React.JSX.Element {
   const result = useClearContentStats(content.id, week.weekStart)
   const clearedAdventures =
-    result.status === 'success' ? integer.format(clearedAdventuresOf(result.value)) : MISSING_VALUE
+    result.status === 'success' ? formatNumber(clearedAdventuresOf(result.value)) : MISSING_VALUE
 
   function weekLabelOf(weekStart: string): string {
     return weekNumberText(weekStart, content.releasedAt)
@@ -87,7 +86,7 @@ function ContentStats({
         aria-label="클리어 요약"
         className="section flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4"
       >
-        <TitleStat label="클리어 캐릭터" value={integer.format(week.cleared)} />
+        <TitleStat label="클리어 캐릭터" value={formatNumber(week.cleared)} />
         <TitleStat label="클리어 모험단" value={clearedAdventures} />
         <TitleStat label="클리어 비율" value={shareText(week.cleared, week.population)} />
         {week.minFame !== null && (
@@ -96,13 +95,13 @@ function ContentStats({
             numeric={false}
             value={
               <span className="text-game-fame">
-                <span className="num">{integer.format(week.minFame)}</span>
+                <span className="num">{formatNumber(week.minFame)}</span>
                 {' 이상'}
               </span>
             }
           />
         )}
-        <TitleStat label="캐릭터 수" value={integer.format(week.population)} />
+        <TitleStat label="캐릭터 수" value={formatNumber(week.population)} />
         <ClearWeekWheel
           weeks={weeks}
           selected={week}

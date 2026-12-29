@@ -538,7 +538,7 @@ function characterPinStyle(
   }
 
   if (ranked) {
-    return { left: '76px' }
+    return { left: '88px' }
   }
 
   return column.pinStyle

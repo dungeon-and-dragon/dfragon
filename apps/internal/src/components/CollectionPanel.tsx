@@ -1,5 +1,6 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { DataTable, TableScroll, useDataTable } from '@dfragon/ui'
-import { EMPTY_VALUE, formatCount, formatDateMinute } from '#ops-app/format'
+import { EMPTY_VALUE, formatDateMinute } from '#ops-app/format'
 import { useCollection } from '#ops-app/ops-queries'
 import { panelClasses, textClasses } from './panel-classes'
 import { RequeueButton } from './RequeueButton'
@@ -18,7 +19,7 @@ export function CollectionPanel(): React.JSX.Element {
       {
         id: 'count',
         header: <th className="table-num">건수</th>,
-        cell: ({ count }) => <td className="table-num">{formatCount(count)}</td>
+        cell: ({ count }) => <td className="table-num">{formatNumber(count)}</td>
       },
       {
         id: 'lastAttemptedAt',
@@ -58,7 +59,7 @@ export function CollectionPanel(): React.JSX.Element {
         <dl className="flex gap-12 border-b border-line p-4 max-sm:gap-6">
           <div className="stat">
             <dt className="stat-label">대기</dt>
-            <dd className="stat-value">{formatCount(summary.waiting)}</dd>
+            <dd className="stat-value">{formatNumber(summary.waiting)}</dd>
           </div>
           <div className="stat">
             <dt className="stat-label">가장 오래된 대기</dt>

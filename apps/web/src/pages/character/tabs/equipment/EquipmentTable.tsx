@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { TableScroll, useDataTable } from '@dfragon/ui'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
@@ -244,14 +245,14 @@ function Reinforce({
           title={REINFORCE_LABELS[reinforce.kind]}
           className={`num font-bold! ${enhancementTextClasses[reinforce.kind]}`}
         >
-          {`+${reinforce.value}`}
+          {`+${formatNumber(reinforce.value)}`}
         </span>
       )}
       {refine !== null && (
         <span
           className={`text-xs ${enhancementTextClasses.refine} ${reinforce !== null ? 'ml-2' : ''}`}
         >
-          재련 <span className="num">{refine}</span>
+          재련 <span className="num">{formatNumber(refine)}</span>
         </span>
       )}
     </>

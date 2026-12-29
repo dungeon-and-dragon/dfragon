@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   type IsFilterChoicePublic,
   type ItemCount,
@@ -109,7 +110,7 @@ function labelRepeatedWeaponNames(weapons: readonly ItemCount[]): ItemCount[] {
     }
 
     if (weapon.level !== null) {
-      details.push(`Lv.${weapon.level}`)
+      details.push(`Lv.${formatNumber(weapon.level)}`)
     }
 
     if (details.length === 0) {
