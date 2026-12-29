@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { useState } from 'react'
 import { formatSeoulDateTime, formatTimeAgo } from '#shared/lib/time-format'
 import { BOARD_NOW, type BoardHistoryRecord } from './history.fixture'
@@ -8,8 +9,6 @@ const PAD_TOP = 12
 const PAD_BOTTOM = 24
 const PAD_LEFT = 54
 const PAD_RIGHT = 14
-const integer = new Intl.NumberFormat('ko-KR')
-
 function formatShortDate(iso: string): string {
   return iso.slice(5, 10)
 }
@@ -115,7 +114,7 @@ function deltaText(current: number, previous: number | undefined): string | null
   const diff = current - previous
   const sign = diff > 0 ? '+' : '-'
 
-  return `${sign}${integer.format(Math.abs(diff))}`
+  return `${sign}${formatNumber(Math.abs(diff))}`
 }
 
 type ChartPoint = Readonly<{
@@ -242,7 +241,7 @@ function CompactMetricChart({
         {activePoint !== undefined && (
           <div className="flex items-baseline gap-2 num">
             <span className="text-sm font-semibold" style={{ color }}>
-              {integer.format(activePoint.value)}
+              {formatNumber(activePoint.value)}
             </span>
             {activeDelta !== null && (
               <span
@@ -282,7 +281,7 @@ function CompactMetricChart({
                   textAnchor="end"
                   className="fill-fg-subtle font-mono text-2xs tabular-nums"
                 >
-                  {integer.format(tick)}
+                  {formatNumber(tick)}
                 </text>
               </g>
             )

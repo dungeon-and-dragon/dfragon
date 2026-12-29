@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 export function BoardTitle({
   label,
   filled,
@@ -13,16 +14,16 @@ export function BoardTitle({
     <>
       <h1 className="m-0 shrink-0 text-base font-semibold tracking-heading text-fg">{label}</h1>
       <span className="shrink-0 num text-base font-semibold text-fg">
-        {filled}
-        <span className="text-fg-subtle">/{total}</span>
+        {formatNumber(filled)}
+        <span className="text-fg-subtle">/{formatNumber(total)}</span>
       </span>
       {round !== null && (
         <span
-          aria-label={`${round}번째 ${label}`}
+          aria-label={`${formatNumber(round)}번째 ${label}`}
           role="img"
           className="shrink-0 num text-base font-semibold text-fg"
         >
-          #{round}
+          #{formatNumber(round)}
         </span>
       )}
     </>

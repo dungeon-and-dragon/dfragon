@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   PROFESSION_KINDS,
   PROFESSION_RECIPE_CATEGORIES,
@@ -187,7 +188,7 @@ function Recipes({
             필요 레벨
           </th>
         ),
-        cell: (row) => <td className="table-num">{row.requiredLevel}</td>
+        cell: (row) => <td className="table-num">{formatNumber(row.requiredLevel)}</td>
       },
       {
         id: 'shown',
@@ -234,13 +235,13 @@ function Recipes({
           <span>
             전체{' '}
             <b className="num text-fg">
-              {shownTotal} / {catalog.recipes.length}
+              {formatNumber(shownTotal)} / {formatNumber(catalog.recipes.length)}
             </b>
           </span>
           <span>
             {PROFESSION_LABELS[profession]}{' '}
             <b className="num text-fg">
-              {shownCount} / {rows.length}
+              {formatNumber(shownCount)} / {formatNumber(rows.length)}
             </b>
           </span>
         </div>

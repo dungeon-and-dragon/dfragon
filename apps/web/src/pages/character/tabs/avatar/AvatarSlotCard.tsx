@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ItemIcon, ItemName, toItemView } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -70,7 +71,8 @@ function EquippedEmblems({
     <div className="flex flex-col gap-1">
       {Array.from(groups, ([id, group]) => {
         const { itemName, rarity } = toItemView(group[0])
-        const name = group.length > 1 ? `${itemName}\u00a0×\u00a0${group.length}` : itemName
+        const name =
+          group.length > 1 ? `${itemName}\u00a0×\u00a0${formatNumber(group.length)}` : itemName
 
         return <ItemName key={id} name={name} rarity={rarity} weight="normal" />
       })}

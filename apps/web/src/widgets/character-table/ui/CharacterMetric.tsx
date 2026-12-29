@@ -1,8 +1,9 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { SCORE_TONES } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 const TONES = {
   fame: 'text-game-fame',
   equipment: SCORE_TONES.dealer,

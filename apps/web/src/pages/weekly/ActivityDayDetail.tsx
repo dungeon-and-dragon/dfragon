@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { ReactNode } from 'react'
 import type {
@@ -13,8 +14,6 @@ import { enhancementKindClasses, rarityTextOfName } from '#entities/character'
 import { formatActivityDate, formatSeoulTime } from './season-format'
 
 const MAX_ENHANCEMENT_ROWS = 8
-
-const numberFormat = new Intl.NumberFormat('ko-KR')
 
 const ROW = 'tooltip-card-row'
 const TEXT = 'min-w-0 truncate'
@@ -71,7 +70,7 @@ function ItemRow({ row }: { row: DayItemRow }): React.JSX.Element {
   return (
     <div className={ROW}>
       <span className={`${TEXT} ${rarityTextOfName(row.rarity) ?? ''}`}>{row.rarity}</span>
-      <span className={COUNT}>{numberFormat.format(row.count)}개</span>
+      <span className={COUNT}>{formatNumber(row.count)}개</span>
     </div>
   )
 }
@@ -136,7 +135,7 @@ function EnhancementGroup({
           <EnhancementResult {...enhancement} />
         </TimelineRow>
       ))}
-      {rest > 0 && <div className={`${ROW} text-fg-muted`}>외 {numberFormat.format(rest)}회</div>}
+      {rest > 0 && <div className={`${ROW} text-fg-muted`}>외 {formatNumber(rest)}회</div>}
     </>
   )
 }
@@ -148,7 +147,7 @@ function ItemName({ name, rarity }: ActivityDayItem): React.JSX.Element {
 function EnhancementResult({ kind, target, success }: ActivityDayEnhancement): React.JSX.Element {
   return (
     <>
-      <b className={`num font-semibold ${enhancementKindClasses[kind]}`}>+{target}</b>{' '}
+      <b className={`num font-semibold ${enhancementKindClasses[kind]}`}>+{formatNumber(target)}</b>{' '}
       <span className={success ? 'text-fg-success' : 'text-fg-danger'}>
         {success ? '성공' : '실패'}
       </span>

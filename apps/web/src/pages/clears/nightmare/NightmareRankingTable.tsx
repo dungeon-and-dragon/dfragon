@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { type TableColumn, Tooltip, TableScroll, useDataTable, WarningIcon } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { CHARACTER_PAGE_PATHS, ServerBadge } from '#entities/character'
@@ -13,8 +14,6 @@ import { MAX_TRIAL_LEVEL, TRIALS } from './nightmare-ranking'
 import type { RankingRow } from './ranking-rows'
 import { SCORE_NOTICE } from './ScoreNotice'
 
-const integer = new Intl.NumberFormat('ko-KR')
-
 const TRIAL_COLUMN = 'w-[72px]'
 // 일곱 자리 액션 포인트(1,999,999)와 열 제목이 셀 여백 안에 들어가는 폭이다.
 const ACTION_POINT_COLUMN = 'w-[112px]'
@@ -24,7 +23,7 @@ const TABLE_MIN_WIDTH = 'min-w-[960px]'
 function TrialLevel({ level }: { level: number }): React.JSX.Element {
   const tone = level === MAX_TRIAL_LEVEL ? 'text-fg font-semibold' : 'text-fg-subtle'
 
-  return <span className={`num text-sm ${tone}`}>{level}</span>
+  return <span className={`num text-sm ${tone}`}>{formatNumber(level)}</span>
 }
 
 // 클리어 기록이 없는 캐릭터의 행은 옅은 노란 빗금으로 구분한다.
@@ -136,9 +135,7 @@ export function NightmareRankingTable({
             액션 포인트
           </th>
         ),
-        cell: (row) => (
-          <td className="table-num font-semibold">{integer.format(row.actionPoint)}</td>
-        )
+        cell: (row) => <td className="table-num font-semibold">{formatNumber(row.actionPoint)}</td>
       },
       {
         id: 'score',

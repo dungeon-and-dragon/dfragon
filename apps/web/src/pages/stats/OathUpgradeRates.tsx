@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { DataTable, type TableColumn, useDataTable } from '@dfragon/ui'
 import type { ItemStats } from '#entities/ranking'
 import { ShareBar } from './PatchParts'
@@ -32,7 +33,9 @@ function CombinationTable({
       const tone = value === 0 ? 'text-fg-subtle' : `${tones[index]} font-semibold`
 
       return (
-        <td className={`px-1 text-center font-mono tabular-nums first:pl-3 ${tone}`}>{value}</td>
+        <td className={`px-1 text-center font-mono tabular-nums first:pl-3 ${tone}`}>
+          {formatNumber(value)}
+        </td>
       )
     }
   }))

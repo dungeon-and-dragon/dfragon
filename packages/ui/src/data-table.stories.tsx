@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ChangeEvent } from 'react'
 import { Button } from './button'
@@ -39,7 +40,7 @@ const COLUMNS: TableColumn<(typeof ROWS)[number]>[] = [
         클리어
       </th>
     ),
-    cell: (row) => <td className="table-num">{row.clears}</td>
+    cell: (row) => <td className="table-num">{formatNumber(row.clears)}</td>
   }
 ]
 
@@ -65,7 +66,7 @@ function SortButton({ label, column }: { label: string; column: TableColumnState
   const sorted = direction !== false
   const directionLabel = direction === 'asc' ? '오름차순' : '내림차순'
   const ariaLabel = sorted
-    ? `${label} 정렬, ${column.sortIndex + 1}순위 ${directionLabel}`
+    ? `${label} 정렬, ${formatNumber(column.sortIndex + 1)}순위 ${directionLabel}`
     : `${label} 정렬`
 
   function handleClick() {
@@ -87,7 +88,7 @@ function SortButton({ label, column }: { label: string; column: TableColumnState
           ) : (
             <ChevronDownIcon className="size-icon-sm" />
           )}
-          {column.sortIndex + 1}
+          {formatNumber(column.sortIndex + 1)}
         </span>
       )}
     </button>
@@ -119,7 +120,7 @@ function formatMetric(value: number | null) {
     return '—'
   }
 
-  return value.toLocaleString('ko-KR')
+  return formatNumber(value)
 }
 
 function ariaSortFor(column: TableColumnState): 'ascending' | 'descending' | undefined {
@@ -196,7 +197,7 @@ function MultiSortPinningTable() {
             <SortButton label="클리어" column={column} />
           </th>
         ),
-        cell: (row) => <td className="table-num">{row.clears}</td>,
+        cell: (row) => <td className="table-num">{formatNumber(row.clears)}</td>,
         sortValue: (row) => row.clears
       }
     ]
@@ -322,7 +323,7 @@ function SearchAndFilterTable() {
             클리어
           </th>
         ),
-        cell: (row) => <td className="table-num">{row.clears}</td>
+        cell: (row) => <td className="table-num">{formatNumber(row.clears)}</td>
       }
     ]
   })
@@ -369,8 +370,8 @@ function SearchAndFilterTable() {
         </Select.Root>
         <span className="num text-xs text-fg-subtle" aria-live="polite">
           {table.hasActiveFilters
-            ? `${table.filteredRowCount} / ${table.totalRowCount}명`
-            : `${table.totalRowCount}명`}
+            ? `${formatNumber(table.filteredRowCount)} / ${formatNumber(table.totalRowCount)}명`
+            : `${formatNumber(table.totalRowCount)}명`}
         </span>
         {table.hasActiveFilters && (
           <Button size="sm" variant="ghost" onClick={handleReset}>
@@ -503,7 +504,7 @@ function SelectionAndDetailTable() {
   function renderDetail(row: { original: FeatureRow }) {
     return (
       <div className="bg-surface px-4 py-2 text-xs">
-        {row.original.characterName} 주간 완료 {row.original.clears}회
+        {row.original.characterName} 주간 완료 {formatNumber(row.original.clears)}회
       </div>
     )
   }
@@ -525,8 +526,10 @@ function SelectionAndDetailTable() {
             </Select.Popup>
           </Select.Root>
           <span className="num text-xs text-fg-subtle" aria-live="polite">
-            {table.selectedRows.length}명 선택
-            {table.hiddenSelectedCount > 0 ? ` (숨김 ${table.hiddenSelectedCount}명 미포함)` : ''}
+            {formatNumber(table.selectedRows.length)}명 선택
+            {table.hiddenSelectedCount > 0
+              ? ` (숨김 ${formatNumber(table.hiddenSelectedCount)}명 미포함)`
+              : ''}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -551,9 +554,9 @@ function SelectionAndDetailTable() {
 }
 
 const PAGE_SIZE_ITEMS = [
-  { value: '2', label: '2개씩' },
-  { value: '4', label: '4개씩' },
-  { value: '8', label: '8개씩' }
+  { value: '2', label: `${formatNumber(2)}개씩` },
+  { value: '4', label: `${formatNumber(4)}개씩` },
+  { value: '8', label: `${formatNumber(8)}개씩` }
 ] as const
 
 function PaginatedTable() {
@@ -661,9 +664,9 @@ function PaginatedTable() {
     <div className="max-w-[560px] border border-line bg-canvas">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
         <span className="num text-xs text-fg-subtle">
-          현재 페이지 선택 {table.selectedRows.length}명
+          현재 페이지 선택 {formatNumber(table.selectedRows.length)}명
           {table.otherPageSelectedCount > 0
-            ? ` (다른 페이지 ${table.otherPageSelectedCount}명)`
+            ? ` (다른 페이지 ${formatNumber(table.otherPageSelectedCount)}명)`
             : ''}
         </span>
       </div>
@@ -860,7 +863,7 @@ function ColumnLayoutTable() {
         minSize: 72,
         maxSize: 160,
         header: (column) => <ColumnLayoutHeader column={column} label="클리어" numeric />,
-        cell: (row) => <td className="table-num">{row.clears}</td>
+        cell: (row) => <td className="table-num">{formatNumber(row.clears)}</td>
       }
     ]
   })

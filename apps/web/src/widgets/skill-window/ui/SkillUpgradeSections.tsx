@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   type EnhancementRow,
   type EvolutionRow,
@@ -70,7 +71,7 @@ function RowTitle({
     >
       {row.name}
       {row.requiredLevel !== null && (
-        <span className="text-2xs text-fg-subtle select-none">{`${row.requiredLevel}레벨`}</span>
+        <span className="text-2xs text-fg-subtle select-none">{`${formatNumber(row.requiredLevel)}레벨`}</span>
       )}
     </SkillAdoptionHover>
   )

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 export type Trend = 'up' | 'down' | 'flat'
 
 export type PointChange = Readonly<{ points: number; trend: Trend }>
@@ -17,5 +18,5 @@ export function pointChangeOf(points: number): PointChange {
 }
 
 export function formatPoints(points: number): string {
-  return `${Math.abs(points).toFixed(1)}%p`
+  return `${formatNumber(Math.abs(points).toFixed(1))}%p`
 }

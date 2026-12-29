@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { LegendItem } from '#shared/ui/chart/ChartLegend'
 import type { SplitSegment } from '#shared/ui/chart/SplitBar'
 import {
@@ -28,7 +29,7 @@ function stepNameOf(step: number): string {
   const ordinal = STEP_ORDINALS[step - 1]
 
   if (ordinal === undefined) {
-    return `${step}번째 진의`
+    return `${formatNumber(step)}번째 진의`
   }
 
   return `${ordinal} 번째 진의`

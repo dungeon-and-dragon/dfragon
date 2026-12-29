@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ChevronDownIcon, ChevronUpIcon, Tooltip } from '@dfragon/ui'
 import { type ComponentProps, type ReactElement, type ReactNode, useId } from 'react'
 
@@ -29,7 +30,7 @@ export function RecipeGroupHeading({
         onClick={onToggle}
       >
         <span>{name}</span>
-        <span className="text-xs font-normal text-fg-muted">{count}개</span>
+        <span className="text-xs font-normal text-fg-muted">{formatNumber(count)}개</span>
         <Chevron className="ml-auto size-icon-sm" />
       </button>
     </h2>

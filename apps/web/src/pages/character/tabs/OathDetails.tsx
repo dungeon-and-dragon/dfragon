@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ChevronDownIcon, Popover } from '@dfragon/ui'
 import {
   ItemIcon,
@@ -138,7 +139,7 @@ function OathCrystals({
                   >
                     <ItemIcon itemId={items[0].itemId} rarity={itemRarityOfGrade(rarity)} />
                     <span className="sr-only">{rarity} </span>
-                    <strong className="text-sm font-semibold">{items.length}</strong>
+                    <strong className="text-sm font-semibold">{formatNumber(items.length)}</strong>
                   </span>
                 )
               })}

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import {
@@ -48,7 +49,7 @@ export function CharacterPageHeader({
           <div className={LINE}>
             {job != null && <span className="text-fg-muted">{job}</span>}
             {character.level != null && (
-              <span className="num text-fg-subtle">{`Lv ${character.level}`}</span>
+              <span className="num text-fg-subtle">{`Lv ${formatNumber(character.level)}`}</span>
             )}
           </div>
         )}

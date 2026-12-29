@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { WorldBossRankingEntry } from '@dfragon/lib/world-boss-rankings'
 import { Link } from '@tanstack/react-router'
 import { useId } from 'react'
@@ -14,8 +15,6 @@ import { useWorldBossRankings } from './api/useWorldBossRankings'
 import './world-boss-rankings.css'
 
 const rankRarities = ['primordial', 'epic', 'legendary'] as const
-const scoreFormat = new Intl.NumberFormat('ko-KR')
-
 function WorldBossRankingRow({
   entry,
   rank
@@ -60,7 +59,7 @@ function WorldBossRankingRow({
         )}
         <span className="num text-right text-sm font-semibold text-fg">
           <span className="sr-only">점수 </span>
-          {scoreFormat.format(score)}
+          {formatNumber(score)}
         </span>
         <div className="col-span-full flex min-w-0 items-center gap-2">
           {server.success ? (

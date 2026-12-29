@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { useState } from 'react'
 import { SortableHeading, type SortDirection } from '#shared/ui/SortableHeading'
 import type { DungeonLifeCatalog } from './catalog'
@@ -44,7 +45,7 @@ type CropEfficiencyRow = ReturnType<typeof calculateCropEfficiency>
 
 function formatCell(row: CropEfficiencyRow, column: Exclude<Column, 'name'>): string {
   if (column === 'points') {
-    return `${row.points}P`
+    return `${formatNumber(row.points)}P`
   }
 
   if (column === 'seconds') {

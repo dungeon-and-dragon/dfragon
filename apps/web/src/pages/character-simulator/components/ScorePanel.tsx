@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import {
   type CharacterCard,
   type CharacterCardScore,
@@ -10,7 +11,7 @@ import { valueDelta } from '#shared/ui/value-delta'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
 import type { EquipmentSimulationResult } from '#pages/character-simulator/api/useEquipmentSimulation'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
 const LAYOUTS = {

@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
 import { useState } from 'react'
 import type { TooltipRow } from '#shared/ui/chart/plot-layout'
@@ -7,12 +8,11 @@ import { growSprite } from '#widgets/ranking-filter'
 import { type GrowTop, rankingJobGrowOf, type ScoreKind, trendOf } from './ranking-rows'
 import { NoticeLine } from './ScoreNotice'
 
-const integer = new Intl.NumberFormat('ko-KR')
 const TEN_THOUSAND = 10_000
-const scatterTenThousands = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
+const scatterTenThousands = numberFormatter({ maximumFractionDigits: 1 })
 
 function formatInteger(value: number): string {
-  return integer.format(Math.round(value))
+  return formatNumber(Math.round(value))
 }
 
 // 산점도는 눈금 간격이 5천일 수 있어 소수 한 자리까지 적는다.

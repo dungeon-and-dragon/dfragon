@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   Checkbox,
@@ -186,7 +187,9 @@ function VariantColumn({ variant }: { variant: SquircleVariant }): React.JSX.Ele
         <div className="squircle3048-row">
           <ServerBadge serverId="cain" />
           <span className="badge bg-inset text-fg-muted">본캐</span>
-          <span className="badge badge-sm border border-current text-fg-muted">105</span>
+          <span className="badge badge-sm border border-current text-fg-muted">
+            {formatNumber(105)}
+          </span>
           <RarityBadge rarity="primordial">태초</RarityBadge>
           <RarityBadge rarity="epic">에픽</RarityBadge>
         </div>
@@ -324,7 +327,7 @@ function VariantColumn({ variant }: { variant: SquircleVariant }): React.JSX.Ele
                 <Tooltip.Trigger render={<Button size="sm" variant="secondary" />}>
                   툴팁
                 </Tooltip.Trigger>
-                <Tooltip.Popup container={scope}>장비 점수 1,369,647</Tooltip.Popup>
+                <Tooltip.Popup container={scope}>장비 점수 {formatNumber(1_369_647)}</Tooltip.Popup>
               </Tooltip.Root>
             </Tooltip.Provider>
           </div>
@@ -345,7 +348,7 @@ function VariantColumn({ variant }: { variant: SquircleVariant }): React.JSX.Ele
 
           <div className="squircle3048-row">
             <div className="tooltip" role="tooltip">
-              장비 점수 1,369,647
+              장비 점수 {formatNumber(1_369_647)}
             </div>
           </div>
 
@@ -366,7 +369,7 @@ function VariantColumn({ variant }: { variant: SquircleVariant }): React.JSX.Ele
           <div className="rounded-panel border border-line bg-surface p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-sm">캐릭터1</span>
-              <span className="num text-game-fame font-semibold">136,647</span>
+              <span className="num text-game-fame font-semibold">{formatNumber(136_647)}</span>
             </div>
           </div>
         </div>

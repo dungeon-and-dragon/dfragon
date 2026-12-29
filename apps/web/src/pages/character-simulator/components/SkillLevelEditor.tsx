@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { NumberField } from '@dfragon/ui'
 import { SkillSprite } from '#entities/catalog'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -83,8 +84,10 @@ export function SkillLevelEditor({
         <SkillUpgradeFields picker={upgradePicker} skillName={skill.name} />
       )}
       <dl className="m-0 flex flex-col">
-        {bonus > 0 && <DetailRow label="최종 레벨">{skill.appliedLevel + bonus}</DetailRow>}
-        {!fixed && <DetailRow label="습득 상한">{skill.levelCap}</DetailRow>}
+        {bonus > 0 && (
+          <DetailRow label="최종 레벨">{formatNumber(skill.appliedLevel + bonus)}</DetailRow>
+        )}
+        {!fixed && <DetailRow label="습득 상한">{formatNumber(skill.levelCap)}</DetailRow>}
         {nextLevelSp !== null && (
           <DetailRow
             label="한 레벨 SP"

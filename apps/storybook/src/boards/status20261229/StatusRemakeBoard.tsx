@@ -1,4 +1,5 @@
-import { Tabs } from '@dfragon/ui'
+import { formatNumber } from '@dfragon/lib/number-format'
+import { NumericInput, Tabs } from '@dfragon/ui'
 import { useState } from 'react'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
@@ -27,8 +28,6 @@ const CHARACTER_TAB_LABELS = [
 const BUFFER_NORMAL_SPEED_BONUS = 14.2
 const BUFFER_AWAKENING_SPEED_EXTRA = 23.4
 const ELEMENT_BASE_DIVISOR = 105 / 0.45
-
-const numberFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 })
 
 export type EfficiencyGain = Readonly<{
   solo?: number
@@ -90,15 +89,15 @@ export type StatusRemakeScenario = Readonly<{
 }>
 
 function formatPercent(value: number): string {
-  return `${numberFormat.format(value)}%`
+  return `${formatNumber(value, { maximumFractionDigits: 3 })}%`
 }
 
 function formatGainPercent(value: number): string {
   const digits = Math.abs(value) < 0.1 ? 3 : 2
-  const formatted = new Intl.NumberFormat('ko-KR', {
+  const formatted = formatNumber(value, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits
-  }).format(value)
+  })
 
   return `+${formatted}%`
 }
@@ -361,7 +360,9 @@ function CharacterSummaryHeader({
         <div className="flex flex-wrap gap-6 max-md:gap-3">
           <div className="stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0 max-md:[&_.stat-value]:text-sm">
             <span className="stat-label">명성</span>
-            <span className="stat-value text-game-fame">{numberFormat.format(scenario.fame)}</span>
+            <span className="stat-value text-game-fame">
+              {formatNumber(scenario.fame, { maximumFractionDigits: 3 })}
+            </span>
           </div>
           <div className="stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0 max-md:[&_.stat-value]:text-sm">
             <span className="stat-label">{scenario.scoreLabel}</span>
@@ -381,24 +382,20 @@ function ElementGainInline({ config }: { config: ElementGainConfig }): React.JSX
   const parsed = Number(rawDelta)
   const gain = elementGainPercent(config.dungeonElement, parsed)
 
-  function handleDeltaChange(event: React.ChangeEvent<HTMLInputElement>): void {
-    setRawDelta(event.target.value)
-  }
-
   return (
     <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
       <label className="inline-flex items-center gap-1 text-fg-subtle">
         <span>+</span>
-        <input
-          type="number"
-          inputMode="numeric"
+        <NumericInput
           min={0}
           max={999}
           step={1}
           aria-label="속성 강화 증가량"
           value={rawDelta}
-          onChange={handleDeltaChange}
-          className="num h-control-xs w-[52px] rounded-badge border border-line-input bg-canvas px-2 text-right text-xs text-fg focus-ring"
+          onValueChange={setRawDelta}
+          render={
+            <input className="num h-control-xs w-[52px] rounded-badge border border-line-input bg-canvas px-2 text-right text-xs text-fg focus-ring" />
+          }
         />
       </label>
       <span className="num font-semibold text-chart-label-1">{formatGainPercent(gain)}</span>
@@ -578,11 +575,11 @@ function SpeedLegend(): React.JSX.Element {
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-3" />
-        <span>평상시 +{BUFFER_NORMAL_SPEED_BONUS}%p</span>
+        <span>평상시 +{formatNumber(BUFFER_NORMAL_SPEED_BONUS)}%p</span>
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-4" />
-        <span>아포 추가 +{BUFFER_AWAKENING_SPEED_EXTRA}%p</span>
+        <span>아포 추가 +{formatNumber(BUFFER_AWAKENING_SPEED_EXTRA)}%p</span>
       </span>
     </div>
   )

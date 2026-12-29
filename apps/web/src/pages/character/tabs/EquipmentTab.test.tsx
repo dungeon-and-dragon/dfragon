@@ -262,7 +262,7 @@ it.each(['무기', '상의', '머리어깨'])(
     const box = document.querySelector('.tooltip-item')!
     expect(box.querySelector('img')).toBeNull()
     const tooltip = box.textContent
-    expect(tooltip).toContain('공격력1683')
+    expect(tooltip).toContain('공격력1,683')
     expect(tooltip).toContain('스탯138')
     expect(tooltip).not.toContain('물리 공격력')
     expect(tooltip).not.toContain('내구도')

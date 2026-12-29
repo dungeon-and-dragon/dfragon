@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import gsap from 'gsap'
 import { type RefObject, useLayoutEffect } from 'react'
 import { cubicBezier, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
@@ -16,7 +17,7 @@ const NAME_ENTER_OFFSET = -6
 const MARK_FADE_SECONDS = 0.12
 const COUNT_FADE_SECONDS = 0.15
 
-const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+const integer = numberFormatter({ maximumFractionDigits: 0 })
 
 function countUp(timeline: gsap.core.Timeline, count: HTMLElement, at: number, seconds: number) {
   const finalText = count.textContent

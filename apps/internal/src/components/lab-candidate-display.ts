@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { LabCandidate } from '#ops-api/ops-schemas'
 import { CATEGORY_NAMES } from './lab-item-names'
 
@@ -38,7 +39,7 @@ export function detailOf({ kind, itemRarity, categories }: LabCandidate): string
 export function optionsOf({ card, options }: LabCandidate): string {
   const lines = card?.enchants.at(-1)?.status ?? options
 
-  return lines.map(({ name, value }) => `${name} ${value}`).join(', ')
+  return lines.map(({ name, value }) => `${name} ${formatNumber(value)}`).join(', ')
 }
 
 export type PriceChange = { direction: 'up' | 'down'; percent: string }
@@ -52,7 +53,7 @@ export function priceChangeOf({ unitPrice, previousPrice }: LabCandidate): Price
 
   const ratio = ((unitPrice - previous) / previous) * 100
   const direction = ratio > 0 ? 'up' : 'down'
-  const percent = `${Math.abs(ratio).toFixed(1)}%`
+  const percent = `${formatNumber(Math.abs(ratio), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
 
   return { direction, percent }
 }

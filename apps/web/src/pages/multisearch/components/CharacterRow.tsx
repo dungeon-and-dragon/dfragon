@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import {
   formatJobName,
   type ScoreView,
@@ -30,7 +31,7 @@ import { serverOptions } from '#shared/config/server-options'
 import { useServerMenu } from '#shared/ui/useServerMenu'
 import { getLookupStep, type LookupStep } from '#pages/multisearch/card-presentation'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 const numberClass = 'num font-semibold'
 const tagClass = 'badge badge-sm border border-current font-semibold'
@@ -129,7 +130,7 @@ export function CharacterRow({
       </td>
       <td>
         <ServerSelect
-          label={`${slot}번 서버`}
+          label={`${formatNumber(slot)}번 서버`}
           value={draft.serverId}
           options={serverOptions}
           open={serverMenu.open}
@@ -208,7 +209,7 @@ function LookupName({
   return (
     <NameField
       vacant={vacant}
-      aria-label={`${slot}번 캐릭터 이름`}
+      aria-label={`${formatNumber(slot)}번 캐릭터 이름`}
       placeholder={vacant ? '캐릭터 이름' : undefined}
       value={draft.name}
       onChange={handleChange}

@@ -75,9 +75,9 @@ it('같은 값의 공격력 3종과 힘, 지능 2종을 압축하고 불필요�
   ])
 
   expect(rows).toEqual([
-    ['공격력', '1757'],
+    ['공격력', '1,757'],
     ['스탯', '167'],
-    ['공격력 증가', '21981%'],
+    ['공격력 증가', '21,981%'],
     ['이동속도', '5%']
   ])
 })
@@ -124,9 +124,9 @@ it.each<{
       { name: '공격속도', value: '-8%' }
     ],
     expected: [
-      ['물리 공격력', '1757'],
-      ['마법 공격력', '1318'],
-      ['독립 공격력', '1610'],
+      ['물리 공격력', '1,757'],
+      ['마법 공격력', '1,318'],
+      ['독립 공격력', '1,610'],
       ['힘', '96'],
       ['공격속도', '-8%']
     ]
@@ -159,7 +159,7 @@ it.each<{
       ['정신력', '161']
     ]
   }
-])('값이 다르거나 일부만 있는 그룹은 원문을 유지한다: $caseName', async ({ status, expected }) => {
+])('값이 다르거나 일부만 있는 그룹은 행을 유지한다: $caseName', async ({ status, expected }) => {
   const rows = await renderCard(status)
 
   expect(rows).toEqual(expected)
@@ -202,7 +202,7 @@ it.each<{ caseName: string; status: readonly ItemDetailStatus[] }>([
     const rows = await renderCard(status, {
       slots: ['무기'],
       rows: [
-        { name: '모든 속성 강화', value: '15', emphasized: true },
+        { name: '공격력 증가', value: '+12345.60%', emphasized: true },
         { name: '적중률', value: '5%', emphasized: false },
         { name: '모험가 명성', value: '210', emphasized: false },
         { name: '내구도', value: '10', emphasized: false }
@@ -216,6 +216,12 @@ it.each<{ caseName: string; status: readonly ItemDetailStatus[] }>([
       (node) => node.textContent
     )
 
-    expect(cardOptionNames).toEqual(['모든 속성 강화', '적중률'])
+    expect(cardOptionNames).toEqual(['공격력 증가', '적중률'])
+
+    const cardOptionValues = [...container!.querySelectorAll('.item-card-option-value')].map(
+      (node) => node.textContent
+    )
+
+    expect(cardOptionValues).toEqual(['+12,345.60%', '5%'])
   }
 )

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { ReactNode } from 'react'
 
 export type ItemDetailStatus = Readonly<{ name: string; value: string }>
@@ -220,7 +221,7 @@ function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Eleme
               {name}
             </span>
             <span data-emphasized={emphasis(emphasized)} className="item-card-option-value num">
-              {value}
+              {formatNumber(value)}
             </span>
           </div>
         ))}
@@ -257,7 +258,7 @@ export function ItemDetailCard({
         {item.typeDetail !== null && <Field name="종류">{item.typeDetail}</Field>}
         {item.availableLevel !== null && (
           <Field name="레벨제한">
-            <span className="num">{item.availableLevel}</span>
+            <span className="num">{formatNumber(item.availableLevel)}</span>
           </Field>
         )}
       </dl>
@@ -266,7 +267,7 @@ export function ItemDetailCard({
           {status.map(({ key, name, value }) => (
             <li key={key} className="tooltip-card-row">
               <span>{name}</span>
-              <span className="num shrink-0">{value}</span>
+              <span className="num shrink-0">{formatNumber(value)}</span>
             </li>
           ))}
         </ul>

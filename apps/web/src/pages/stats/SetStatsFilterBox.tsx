@@ -1,14 +1,16 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { SET_SAMPLE_MIN_FAME, SET_SAMPLE_TOP_COUNT, type SetSample } from '@dfragon/lib'
 import { ChipGroup, type ChipGroupItem } from '@dfragon/ui'
 import { DEFAULT_SET_SAMPLE, type FameRankingFilter, type SetStatsFilter } from '#entities/ranking'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { type FilterRow, RankingFilterBox } from '#widgets/ranking-filter'
 
-const integer = new Intl.NumberFormat('ko-KR')
 const SAMPLE_LABEL = '표본'
+const topCount = formatNumber(SET_SAMPLE_TOP_COUNT)
+const minFame = formatNumber(SET_SAMPLE_MIN_FAME)
 const SAMPLE_NAMES: Record<SetSample, string> = {
-  top: `상위 ${SET_SAMPLE_TOP_COUNT}명`,
-  fame: `명성 ${integer.format(SET_SAMPLE_MIN_FAME)} 이상`,
+  top: `상위 ${topCount}명`,
+  fame: `명성 ${minFame} 이상`,
   all: '전체'
 }
 const SAMPLE_ORDER: readonly SetSample[] = ['top', 'fame', 'all']

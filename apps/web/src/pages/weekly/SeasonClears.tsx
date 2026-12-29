@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ChevronDownIcon } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import type { ActivitySummary, AdventureActivity } from '#entities/adventure-guild'
@@ -30,8 +31,6 @@ const ROW =
   'relative flex min-h-12 items-center gap-2 overflow-hidden rounded-control bg-control px-4 py-1 max-md:px-2'
 const SHADE =
   'absolute inset-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_0%,color-mix(in_srgb,var(--color-canvas)_70%,transparent)_35%,color-mix(in_srgb,var(--color-canvas)_50%,transparent)_55%,color-mix(in_srgb,var(--color-canvas)_90%,transparent)_75%,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_100%)]'
-
-const numberFormat = new Intl.NumberFormat('ko-KR')
 
 // 레이드와 레기온 이름은 겹치지 않아 이름으로 고른다. 미카엘라, 나벨, 기계 혁명(폭룡왕 바칼), 혼돈의 오즈마,
 // 프레이-이시스는 그 레이드가 나온 시즌 배경과 같은 원본이고, 아스라한은 안개신 레이드 그림이다.
@@ -175,7 +174,7 @@ function StageCountItem({ stage, count }: StageCount): React.JSX.Element {
     <span className="inline-flex items-center gap-1 max-md:flex-col max-md:items-end max-md:gap-0">
       <span className={HARD_STAGES.has(label) ? HARD_BADGE : MUTED_LABEL}>{label}</span>
       <span className="num inline-block min-w-[5ch] whitespace-nowrap text-right text-xl font-semibold max-md:text-base">
-        {numberFormat.format(count)}
+        {formatNumber(count)}
       </span>
     </span>
   )
@@ -241,7 +240,9 @@ function PastContentToggle({
         ref={buttonRef}
         type="button"
         aria-expanded={shown}
-        aria-label={shown ? '지난 시즌 컨텐츠 접기' : `지난 시즌 컨텐츠 ${count}개 보기`}
+        aria-label={
+          shown ? '지난 시즌 컨텐츠 접기' : `지난 시즌 컨텐츠 ${formatNumber(count)}개 보기`
+        }
         onClick={onToggle}
         className={PAST_TOGGLE}
       >

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { Pagination } from '@dfragon/ui'
 import { useState } from 'react'
@@ -29,7 +30,7 @@ const EMPTY_MESSAGE = '조건에 맞는 캐릭터가 없습니다.'
 function listNameOf({ jobId, jobGrowId }: FameRankingFilter): string {
   const found = rankingJobGrowOf({ jobId, jobGrowId })
   if (found === undefined) {
-    return `전체 상위 ${MERGED_RANKING_SIZE}명`
+    return `전체 상위 ${formatNumber(MERGED_RANKING_SIZE)}명`
   }
 
   const { job, grow } = found

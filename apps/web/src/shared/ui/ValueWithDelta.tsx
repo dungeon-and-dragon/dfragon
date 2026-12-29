@@ -1,7 +1,8 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { type Comparison, valueDelta } from './value-delta'
 
-const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+const integer = numberFormatter({ maximumFractionDigits: 0 })
 const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
 
 export function ValueWithDelta({

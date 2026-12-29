@@ -7,7 +7,7 @@ import {
   SITE_POST_SLUG,
   type SitePostDetail
 } from '@dfragon/lib/site-posts'
-import { Button, PostMarkdown } from '@dfragon/ui'
+import { Button, NumericInput, PostMarkdown } from '@dfragon/ui'
 import { type FormEvent, type ChangeEvent, useState } from 'react'
 import { OpsRequestFailure } from '#ops-api/ops-client'
 import type { ManagedPost } from '#ops-api/ops-schemas'
@@ -53,6 +53,7 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
   const [publishedAt, setPublishedAt] = useState(() =>
     seoulDateTime(original?.publishedAt ?? new Date().toISOString())
   )
+  const [sortOrder, setSortOrder] = useState<string | number>(original?.sortOrder ?? 0)
   const [invalid, setInvalid] = useState(false)
   const blog = kind === 'blog'
   const heading = blog ? '블로그' : '공지사항'
@@ -191,14 +192,15 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
           </label>
           <label className={LABEL}>
             정렬 순서
-            <input
-              className={FIELD_INPUT}
-              type="number"
+            <NumericInput
               name="sortOrder"
               required
               min={-2147483648}
               max={2147483647}
-              defaultValue={original?.sortOrder ?? 0}
+              step={1}
+              value={sortOrder}
+              onValueChange={setSortOrder}
+              render={<input className={FIELD_INPUT} />}
             />
           </label>
           {blog ? (

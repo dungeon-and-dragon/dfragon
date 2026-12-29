@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   type LeveledSkill,
   originalSkillLevelsOf,
@@ -206,7 +207,7 @@ export function skillLevelDetailOf(
       return []
     }
 
-    return [`${name} Lv ${level}`]
+    return [`${name} Lv ${formatNumber(level)}`]
   })
 
   const prerequisites = required.length > 0 ? required.join(', ') : null

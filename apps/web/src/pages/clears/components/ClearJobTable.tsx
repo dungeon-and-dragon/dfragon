@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { Button, ChipGroup, TableScroll, useDataTable } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import type { ClearJob } from '#entities/ranking'
@@ -34,7 +35,7 @@ const PLOT_COLOR = 'var(--color-chart-1)'
 const HEAD = 'py-1 align-top'
 const COUNTS_LABEL = '클리어 / 캐릭터 수'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 function formatInteger(value: number): string {
   return integer.format(value)
@@ -83,7 +84,7 @@ export function ClearJobTable({ jobs }: { jobs: readonly ClearJob[] }): React.JS
         <BoxPlotLegend />
         {!expanded && rows.length > VISIBLE_JOB_COUNT && (
           <Button variant="secondary" onClick={expand}>
-            전직 {rows.length}개 모두 보기
+            전직 {formatNumber(rows.length)}개 모두 보기
           </Button>
         )}
       </div>

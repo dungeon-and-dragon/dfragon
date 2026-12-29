@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
 import type { ClearContent, ClearOverview } from '#entities/ranking'
@@ -45,18 +46,18 @@ const OVERVIEW_LAST_SINGLE_ADVENTURE_SIZE = 12
 const OVERVIEW_ADVENTURE_RANGE_STARTS = [13]
 const OVERVIEW_FRONT_ADVENTURE_COLUMNS = 5
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 function formatInteger(value: number): string {
   return integer.format(value)
 }
 
 function formatRateTick(value: number): string {
-  return `${value}%`
+  return `${formatNumber(value)}%`
 }
 
 function formatRateValue(value: number): string {
-  return `${value.toFixed(1)}%`
+  return `${formatNumber(value.toFixed(1))}%`
 }
 
 export function ClearOverviewScreen({

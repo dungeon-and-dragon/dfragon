@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Tooltip } from '@dfragon/ui'
 import { useSkillDescription } from '#pages/character-simulator/api/useSkillDescriptions'
 import { skillDescriptionAt } from '#pages/character-simulator/model/skill-description'
@@ -69,7 +70,9 @@ export function SkillDescriptionContent({
     <span className={`tooltip-skill block ${width}`}>
       <span className="tooltip-card-head">
         <b className="font-semibold">{name}</b>
-        {shown !== null && <span className="tooltip-card-head-value">{`Lv ${shown.level}`}</span>}
+        {shown !== null && (
+          <span className="tooltip-card-head-value">{`Lv ${formatNumber(shown.level)}`}</span>
+        )}
       </span>
       <span className="tooltip-card-fields max-w-[280px]">
         <Field name="종류" value={skill.kind === 'active' ? '액티브' : '패시브'} numeric={false} />

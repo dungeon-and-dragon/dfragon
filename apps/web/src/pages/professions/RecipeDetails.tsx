@@ -1,14 +1,16 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { ProfessionCatalogItem, ProfessionCatalogRecipe } from '@dfragon/lib/professions'
 import {
   Button,
   ChipGroup,
   MinusIcon,
+  NumericInput,
   PlusIcon,
   RefreshIcon,
   StatusChip,
   Switch
 } from '@dfragon/ui'
-import { type ChangeEvent, type KeyboardEvent, useId, useState } from 'react'
+import { type KeyboardEvent, useId, useState } from 'react'
 import { calculateRecipe, type CraftOptions, type MaterialCost } from '#entities/profession'
 import { FavoriteStarButton } from '#shared/ui/FavoriteStarButton'
 import { RelativeTime } from '#shared/ui/RelativeTime'
@@ -26,7 +28,6 @@ const METHODS = [
   { value: 'craft', label: '직작' }
 ] as const
 const DIGITS = /^\d+$/
-const quantityText = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 const MATERIAL_PRICE_GRID =
   'grid grid-cols-[minmax(0,1fr)_2.5rem_4rem_5rem] items-center gap-x-1 @min-[26rem]/materials:grid-cols-[minmax(0,1fr)_3.5rem_5rem_6rem] @min-[26rem]/materials:gap-x-2 @min-[33rem]/materials:grid-cols-[minmax(0,1fr)_4rem_6rem_7rem] @min-[33rem]/materials:gap-x-3'
 
@@ -64,63 +65,42 @@ function Amount({
     }
   }
 
-  function changeAmount(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget
-    const raw = input.value
-    const text = raw.replaceAll(',', '')
-    const number = Number(text)
-
-    if (!text) {
+  function changeAmount(raw: string, valid: boolean) {
+    if (!raw) {
       setCleared(true)
       change()
 
       return
     }
 
-    if (!DIGITS.test(text) || !Number.isSafeInteger(number) || number < min) {
+    if (!valid || !DIGITS.test(raw)) {
       return
     }
 
-    const formatted = quantityText.format(number)
-
-    if (formatted !== raw) {
-      const position = input.selectionStart ?? raw.length
-      const digitsAfter = raw.slice(position).replaceAll(',', '').length
-      const separatorsAfter = Math.floor(digitsAfter / 3)
-      const positionBeforeComma = Math.max(0, formatted.length - digitsAfter - separatorsAfter)
-      const deleteForward =
-        event.nativeEvent instanceof InputEvent &&
-        event.nativeEvent.inputType === 'deleteContentForward'
-      const skipComma = deleteForward && formatted[positionBeforeComma] === ','
-      const caret = skipComma ? positionBeforeComma + 1 : positionBeforeComma
-
-      input.value = formatted
-      input.setSelectionRange(caret, caret)
-
-      if (number === amount) {
-        return
-      }
-    }
-
     setCleared(false)
-    change(number)
+    change(Number(raw))
   }
 
   const input = (
-    <input
+    <NumericInput
       id={id}
-      className={
-        step
-          ? 'number-field-input'
-          : `field-inline h-control-sm w-full min-w-0 px-2 text-right text-sm tabular-nums ${value === undefined ? 'text-fg' : 'font-semibold text-signal'}`
-      }
-      inputMode="numeric"
       aria-label={name}
       placeholder={step ? '1' : ' '}
-      value={amount != null ? quantityText.format(amount) : ''}
-      onChange={changeAmount}
+      min={min}
+      max={Number.MAX_SAFE_INTEGER}
+      value={amount ?? ''}
+      onValueChange={changeAmount}
       onBlur={restorePrice}
       onKeyDown={handleAmountKeyDown}
+      render={
+        <input
+          className={
+            step
+              ? 'number-field-input'
+              : `field-inline h-control-sm w-full min-w-0 px-2 text-right text-sm tabular-nums ${value === undefined ? 'text-fg' : 'font-semibold text-signal'}`
+          }
+        />
+      }
     />
   )
 
@@ -293,7 +273,7 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
       </ProfessionItemTooltip>
       <span className="wrap-anywhere">
         <span className="sr-only">수량 </span>
-        {quantityText.format(quantity)}
+        {formatNumber(quantity, { maximumFractionDigits: 2 })}
       </span>
       <UnitPrice {...controls} item={item} />
       <div className="flex min-w-0 flex-col items-end gap-1 wrap-anywhere">
@@ -316,10 +296,12 @@ function Material({ part, ...controls }: MaterialControls & { part: MaterialCost
       {method === 'buy' && purchase.source === 'abello' && (
         <div className="col-span-full flex flex-wrap items-center gap-2 text-left">
           <span>
-            교환 {purchase.exchangeQuantity}개 × {gold(purchase.unitPrice)}
+            교환 {formatNumber(purchase.exchangeQuantity)}개 × {gold(purchase.unitPrice)}
           </span>
           {purchase.excessQuantity > 0 && (
-            <StatusChip tone="warning">일일 한도 초과 {purchase.excessQuantity}개</StatusChip>
+            <StatusChip tone="warning">
+              일일 한도 초과 {formatNumber(purchase.excessQuantity)}개
+            </StatusChip>
           )}
         </div>
       )}
@@ -457,7 +439,7 @@ export function RecipeDetails({
               <div className="min-w-0">
                 <div className="flex flex-wrap gap-x-3 text-xs text-fg-muted">
                   <span>{PROFESSIONS[recipe.profession]}</span>
-                  <span>Lv. {recipe.requiredLevel}</span>
+                  <span>Lv. {formatNumber(recipe.requiredLevel)}</span>
                 </div>
                 <h2 className="m-0 text-xl font-semibold wrap-anywhere">
                   <RecipeName recipe={recipe} items={items} />
