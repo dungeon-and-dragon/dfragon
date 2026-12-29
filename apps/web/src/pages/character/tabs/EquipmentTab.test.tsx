@@ -53,18 +53,17 @@ function rowTexts(): string[][] {
   )
 }
 
-it('딜러 장비 13칸 뒤에 오라, 크리쳐, 아티팩트를 그리고 정밀도는 장비 이름 오른쪽에 둔다', async () => {
+it('딜러 장비 13칸 뒤에 오라와 크리쳐를 그리고 정밀도는 장비 이름 오른쪽에 둔다', async () => {
   const detail = characterDetailFixture('dealer')
   Object.assign(detail.equipment.equipment[9], {
     tune: [{ level: 2, setPoint: 265 }],
     potency: { value: 90 }
   })
   Object.assign(detail.creature!, { itemName: '[이벤트]운명을 담는 재단사' })
-  Object.assign(detail.creature!.artifact[1], { itemName: '기민한 [이벤트]적룡의 날개' })
   await render(detail)
 
   const rows = rowTexts()
-  expect(rows).toHaveLength(18)
+  expect(rows).toHaveLength(15)
   expect(rows[0]).toEqual(['무기', '재앙의 송곳니', '+10', '모든 속성 강화 +15'])
   expect(rows[1].slice(0, 3)).toEqual(['칭호', '프로스트의 전설 플래티넘[35Lv]', '-'])
   expect(rows[9]).toEqual([
@@ -74,19 +73,66 @@ it('딜러 장비 13칸 뒤에 오라, 크리쳐, 아티팩트를 그리고 정�
     '최종 데미지 증가 +1%, 모든 속성 강화 +35'
   ])
   expect(rows[12].slice(0, 3)).toEqual(['귀걸이', '강인한 절제의 귀걸이', '+8'])
-  expect(rows.slice(13)).toEqual([
-    ['오라', '고결한 영혼의 잔상', '-', ''],
-    ['크리쳐', '[이벤트]운명을 담는 재단사', '-', ''],
-    ['아티팩트', '타오르는 황혼의 공명', '', ''],
-    ['아티팩트', '기민한 [이벤트]적룡의 날개', '', ''],
-    ['아티팩트', '빛을 머금은 이슬', '', '']
-  ])
-  expect(detail.creature!.artifact[0].itemName).toBe('[이벤트]타오르는 황혼의 공명')
+  expect(rows[13]).toEqual(['오라', '고결한 영혼의 잔상', '-', ''])
+  expect(rows[14].slice(0, 2)).toEqual(['크리쳐', '[이벤트]운명을 담는 재단사'])
   expect(container.querySelector('tbody img')?.getAttribute('src')).toBe(
     'https://img-api.neople.co.kr/df/items/89c42c1d02e6749244ce518e9b34e1c7'
   )
   expect(container.textContent).toContain('로열 페어리 세트2,615pt')
   expect(container.textContent).not.toContain('안개 융화')
+})
+
+it('크리쳐 오른쪽 두 칸에 아티팩트를 가로로 나열하고 모바일에서는 세로로 배치한다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const artifacts = detail.creature!.artifact
+  const dotColors = ['bg-fg-danger', 'bg-score-dealer', 'bg-fg-success']
+
+  Object.assign(artifacts[1], { itemName: '기민한 [이벤트]적룡의 날개' })
+  await render(detail)
+
+  const row = container.querySelector<HTMLTableRowElement>('tbody tr:last-child')!
+
+  expect(row.cells).toHaveLength(3)
+  expect(row.cells[0].textContent).toBe('크리쳐')
+  expect(row.cells[2].colSpan).toBe(2)
+
+  const list = row.cells[2].querySelector('ul[aria-label="아티팩트"]')!
+  expect([...list.classList]).toEqual(expect.arrayContaining(['flex', 'max-sm:flex-col']))
+
+  const items = [...list.querySelectorAll('li')]
+
+  expect(items.map((item) => item.textContent)).toEqual([
+    '타오르는 황혼의 공명',
+    '기민한 [이벤트]적룡의 날개',
+    '빛을 머금은 이슬'
+  ])
+
+  for (const [index, item] of items.entries()) {
+    expect(item.querySelector(`.${dotColors[index]}`)).not.toBeNull()
+    expect(item.querySelector('img')?.src).toContain(artifacts[index].itemId)
+  }
+
+  expect(items[0].querySelector('b')?.classList.contains(rarityTextClasses.unique)).toBe(true)
+  expect(items[1].querySelector('b')?.classList.contains(rarityTextClasses.rare)).toBe(true)
+  expect(list.querySelector('[tabindex="0"]')).toBeNull()
+  expect(artifacts[0].itemName).toBe('[이벤트]타오르는 황혼의 공명')
+})
+
+it('이름 있는 아티팩트만 크리쳐 옆에 두고 모두 없으면 오른쪽을 비운다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const creature = detail.creature!
+  const [, blue, green] = creature.artifact
+  const empty = { ...green, itemId: null, itemName: null }
+
+  await render({ ...detail, creature: { ...creature, artifact: [empty, blue] } })
+
+  expect(rowTexts().at(-1)).toEqual(['크리쳐', '운명을 담는 재단사', '기민한 적룡의 날개'])
+  expect(container.querySelector('tbody tr:last-child .bg-score-dealer')).not.toBeNull()
+
+  await render({ ...detail, creature: { ...creature, artifact: [] } })
+
+  expect(rowTexts().at(-1)).toEqual(['크리쳐', '운명을 담는 재단사', ''])
+  expect(container.querySelector('[aria-label="아티팩트"]')).toBeNull()
 })
 
 it('크리쳐 없이 장착한 아티팩트를 슬롯 색 점과 등급 색 이름으로 보인다', async () => {
