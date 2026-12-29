@@ -265,3 +265,59 @@ test('JSX style의 중첩 속성, 인덱스 접근에서 선택한 객체의 모
   )
   assert.deepEqual(safe, [])
 })
+
+test('important 반복 애니메이션은 같은 대상의 important 정지 규칙이 필요하다', () => {
+  for (const classes of [
+    '[&>svg]:animate-spin! motion-reduce:[&>svg]:animate-none',
+    '[&>svg]:!animate-spin [&>svg]:motion-reduce:animate-none',
+    '!animate-spin motion-reduce:animate-none',
+    'animate-spin! motion-reduce:animate-none motion-reduce:[&>svg]:animate-none!'
+  ]) {
+    const issues = check('test.tsx', `<div className="${classes}" />`)
+    assert.equal(issues.length, 1, classes)
+    assert.ok(issues[0].includes('반복 애니메이션'), classes)
+  }
+
+  for (const classes of [
+    '[&>svg]:animate-spin! motion-reduce:[&>svg]:!animate-none',
+    '[&>svg]:!animate-spin [&>svg]:motion-reduce:animate-none!',
+    'animate-spin motion-reduce:animate-none!',
+    'motion-reduce:!animate-none motion-reduce:animate-none !animate-spin',
+    'motion-safe:animate-spin!'
+  ]) {
+    assert.deepEqual(check('test.tsx', `<div className="${classes}" />`), [], classes)
+  }
+})
+
+test('JSX style의 키를 확정할 수 없으면 배열과 객체에서 가능한 스타일을 모두 검사한다', () => {
+  const setup = `
+    const styles = [{ animation: 'spin' }, {}]
+    const button = { transition: 'opacity 200ms' }
+    const controls = { label: {}, button, spinner: styles[0] }
+    const groups = [{ item: controls.label }, { item: button }]
+    const computed = { [field]: button }
+    const options = active ? styles : []
+  `
+
+  for (const [expression, names] of [
+    ['styles[active ? 0 : 1]', ['animation']],
+    ['controls[key]', ['transition', 'animation']],
+    ["controls[active ? 'label' : 'button']", ['transition', 'animation']],
+    ['groups[index].item', ['transition']],
+    ['computed[key]', ['transition']],
+    ['options[index]', ['animation']],
+    ['{ ...controls[key] }', ['transition', 'animation']],
+    ['[{}, { color: "blue" }][index]', []],
+    ['styles[1]', []],
+    ['controls.label', []]
+  ]) {
+    const issues = check('test.tsx', `${setup} const node = <div style={${expression}} />`)
+    assert.equal(issues.length, names.length, expression)
+    for (const name of names) {
+      assert.ok(
+        issues.some((issue) => issue.endsWith('— ' + name)),
+        expression
+      )
+    }
+  }
+})
