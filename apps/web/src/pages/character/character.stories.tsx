@@ -152,6 +152,8 @@ export const 아바타: Story = tabStory('avatar')
 
 export const 장비버퍼: Story = tabStory('equipment', storyCharacterDetail('buffer'))
 
+const STORY_BUFF_SCORE = 102500
+
 function statusStory(
   role: 'dealer' | 'buffer',
   statusAnalysis: CharacterDetailView['statusAnalysis'],
@@ -159,6 +161,20 @@ function statusStory(
   values: Record<string, number> = {}
 ): Story {
   const detail = storyCharacterDetail(role)
+
+  if (role === 'buffer') {
+    detail.card = {
+      role,
+      score: {
+        calculator: 'buff',
+        value: STORY_BUFF_SCORE,
+        skipped: null,
+        approximate: null,
+        versions: { package: 'story', rulesRev: 'story', bundleId: 'story' }
+      }
+    }
+  }
+
   const status = detail.status.status.map(({ name, value }) => {
     const statValue = name != null ? (values[name] ?? value) : value
 
@@ -273,7 +289,11 @@ export const 스탯남크루세이더: Story = statusStory(
   'buffer',
   {
     dungeonCrit: { physical: null, magical: 98.5 },
-    efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 0.94 }
+    efficiency: {
+      role: 'buffer',
+      mainStat: '정신력',
+      buffScoreGain: (964 / STORY_BUFF_SCORE) * 100
+    }
   },
   {
     ...MALE_CRUSADER_JOB,
@@ -302,7 +322,7 @@ export const 스탯남크루세이더: Story = statusStory(
 
 export const 스탯뮤즈: Story = statusStory('buffer', {
   dungeonCrit: { physical: null, magical: 125.5 },
-  efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 0.91 }
+  efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: (1534 / STORY_BUFF_SCORE) * 100 }
 })
 
 export const 스탯분석없음: Story = tabStory('status')

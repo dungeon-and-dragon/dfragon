@@ -1,5 +1,5 @@
 import { type JobStatus, jobStatusOf } from '@dfragon/lib/job-status'
-import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
+import { numberFormatter } from '@dfragon/lib/number-format'
 import type { CharacterDetailView } from '#entities/character/model/character-detail-view'
 import { formatStatValue } from './character-detail-display'
 
@@ -10,7 +10,7 @@ const speeds = [
   { label: '캐스팅 속도', cap: 300 },
   { label: '이동 속도', cap: 300 }
 ] as const
-const EMPTY_QUICK_SLOTS_PATTERN = /^(?:- *)?스킬 퀵슬롯의 빈 슬롯이 ([1-9]\d*)개 이상일 때 .+발동$/u
+const EMPTY_QUICK_SLOTS_PATTERN = /^(?:- *)?스킬 퀵슬롯의 빈 슬롯이 [1-9]\d*개 이상일 때 .+발동$/u
 const OPTION_SPEED_PATTERN =
   /^(?:- *)?(던전 입장 시 *)?(모든|공격|캐스팅|캐스트|이동) *속도 *\+(\d+(?:\.\d+)?)%$/u
 const LINE_BREAK = /\r?\n/
@@ -37,20 +37,18 @@ type Line = { label: string; value: string }
 type DetailLine = Line & { dungeon?: boolean }
 type HeroStat = Line & {
   gain?: { solo: number | null; party: number | null } | null
-  buffScoreGain?: number | null
+  buffScoreDelta?: number | null
   dungeonElement?: number | null
 }
 type Gauge = { label: string; value: number; cap: number }
 type SpeedName = (typeof speeds)[number]['label']
-type SpeedCondition = { slotId: string; label: string; bonus: Record<SpeedName, number> }
 type CooldownMode = Readonly<{ label: '정화' | '타락'; value: number }>
 export type StatusLayout = {
   hero: HeroStat[]
   crits: Gauge[]
   cooldown: (Gauge & { detail?: string; modes?: readonly CooldownMode[] }) | null
-  speeds: (Gauge & { label: SpeedName })[]
-  speedConditions: SpeedCondition[]
-  detailsTitle: string
+  speeds: Gauge[]
+  hasSpeedBonus: boolean
   details: DetailLine[]
 }
 
@@ -232,32 +230,26 @@ function cooldownGauge(
   return { label, value, cap: COOLDOWN_CAP, detail, modes }
 }
 
-function dungeonSpeedBonus(explain: string) {
+function addDungeonSpeedBonus(explain: string, bonus: Record<SpeedName, number>): void {
   // 마을에 이미 반영된 기본 옵션을 제외하고 던전 입장, 장비 발동 효과만 읽는다.
-  const bonus = { '공격 속도': 0, '캐스팅 속도': 0, '이동 속도': 0 }
   let activated = false
-  let requiredSlots: string | undefined
-  let slotCondition: string | undefined
 
   for (const raw of explain.split(LINE_BREAK)) {
     const line = raw.trim()
 
     if (!line || line.startsWith('[')) {
       activated = line.includes('[장비 발동 옵션]')
-      requiredSlots = undefined
       continue
     }
 
-    const quickSlots = EMPTY_QUICK_SLOTS_PATTERN.exec(line)
-
-    if (quickSlots) {
-      requiredSlots = quickSlots[1]
+    if (EMPTY_QUICK_SLOTS_PATTERN.test(line)) {
+      activated = true
       continue
     }
 
     const match = OPTION_SPEED_PATTERN.exec(line)
 
-    if (!match || (!activated && !requiredSlots && !match[1])) {
+    if (!match || (!activated && !match[1])) {
       continue
     }
 
@@ -265,10 +257,6 @@ function dungeonSpeedBonus(explain: string) {
 
     if (!Number.isFinite(amount) || amount <= 0) {
       continue
-    }
-
-    if (requiredSlots && !match[1]) {
-      slotCondition = requiredSlots
     }
 
     const type = match[2] === '캐스트' ? '캐스팅' : match[2]
@@ -279,12 +267,10 @@ function dungeonSpeedBonus(explain: string) {
       }
     }
   }
-
-  return { bonus, slotCondition }
 }
 
-function equipmentSpeedConditions(equipment: CharacterDetailView['equipment']): SpeedCondition[] {
-  const conditions: SpeedCondition[] = []
+function equipmentSpeedBonus(equipment: CharacterDetailView['equipment']) {
+  const bonus = { '공격 속도': 0, '캐스팅 속도': 0, '이동 속도': 0 }
 
   for (const item of equipment.equipment) {
     if (!item.slotId || !item.itemId) {
@@ -294,24 +280,12 @@ function equipmentSpeedConditions(equipment: CharacterDetailView['equipment']): 
     const data = item.itemDetail?.data
     const explain = data?.itemExplainDetail?.trim() || data?.itemExplain?.trim()
 
-    if (!explain || !item.itemName) {
-      continue
+    if (explain) {
+      addDungeonSpeedBonus(explain, bonus)
     }
-
-    const { bonus, slotCondition } = dungeonSpeedBonus(explain)
-
-    if (!Object.values(bonus).some((value) => value > 0)) {
-      continue
-    }
-
-    const label = slotCondition
-      ? `${item.itemName} (빈 퀵슬롯 ${formatNumber(slotCondition)}개 이상)`
-      : item.itemName
-
-    conditions.push({ slotId: item.slotId, label, bonus })
   }
 
-  return conditions
+  return bonus
 }
 
 function numericStats(rows: CharacterDetailView['status']['status']): Stats {
@@ -350,41 +324,47 @@ export function toStatusLayout({
 
   const profile = job ?? allStats
   const main = lines(stats, profile.mainStat)
-  const attacks = lines(
-    stats,
-    profile.attackType.map((type) => `${attackNames[type]} 공격`)
-  )
-
   const isBuffer = (job?.role ?? role ?? efficiency?.role) === 'buffer'
-  const dealer = !isBuffer && efficiency?.role === 'dealer' ? efficiency : null
-  const { enhancement, damage } = strongestElement(stats, dealer?.dungeonElement)
-  const increases = lines(stats, ['공격력 증가', '공격력 증폭'], '%')
   const hero: HeroStat[] = []
   const details: DetailLine[] = []
-  const detailsTitle = isBuffer ? '솔플 공격 지표' : '공격 지표'
 
   if (isBuffer) {
+    const score = card?.score?.calculator === 'buff' ? card.score.value : null
+    const buffer = efficiency?.role === 'buffer' ? efficiency : null
+
     for (const stat of main) {
-      const selected = efficiency?.role === 'buffer' && efficiency.mainStat === stat.label
-      const buffScoreGain = selected ? efficiency.buffScoreGain : null
-      hero.push({ ...stat, buffScoreGain })
+      const gain = buffer?.mainStat === stat.label ? buffer.buffScoreGain : null
+      const buffScoreDelta = score != null && gain != null ? Math.round((score * gain) / 100) : null
+      hero.push({ ...stat, buffScoreDelta })
     }
 
     hero.push(...lines(stats, ['버프력']), ...lines(stats, ['버프력 증폭'], '%'))
-    details.push(...attacks, ...enhancement, ...damage, ...increases)
-  } else if (job) {
-    hero.push(
-      ...combined(main, dealer?.mainStatGain),
-      ...combined(attacks, dealer?.attackGain, ' 공격')
-    )
-    hero.push(...enhancement.map((row) => ({ ...row, dungeonElement: dealer?.dungeonElement })))
-    details.push(...increases, ...damage)
   } else {
-    hero.push(...main)
-    details.push(...attacks, ...enhancement, ...increases, ...damage)
-  }
+    const dealer = efficiency?.role === 'dealer' ? efficiency : null
+    const attacks = lines(
+      stats,
+      profile.attackType.map((type) => `${attackNames[type]} 공격`)
+    )
 
-  details.push(...lines(stats, ['특수 오브젝트 데미지', '최종 데미지 증가'], '%'))
+    const { enhancement, damage } = strongestElement(stats, dealer?.dungeonElement)
+
+    if (job) {
+      hero.push(
+        ...combined(main, dealer?.mainStatGain),
+        ...combined(attacks, dealer?.attackGain, ' 공격')
+      )
+      hero.push(...enhancement.map((row) => ({ ...row, dungeonElement: dealer?.dungeonElement })))
+    } else {
+      hero.push(...main)
+      details.push(...attacks, ...enhancement)
+    }
+
+    details.push(
+      ...lines(stats, ['공격력 증가', '공격력 증폭'], '%'),
+      ...damage,
+      ...lines(stats, ['특수 오브젝트 데미지', '최종 데미지 증가'], '%')
+    )
+  }
 
   const crits = profile.critType.flatMap((type) => {
     const label = `${attackNames[type]} 크리티컬`
@@ -397,6 +377,7 @@ export function toStatusLayout({
     return [{ label, value, cap: 100 }]
   })
 
+  const bonus = equipmentSpeedBonus(equipment)
   const speedGauges = speeds.flatMap(({ label, cap }) => {
     const value = stats.get(label)
 
@@ -404,19 +385,20 @@ export function toStatusLayout({
       return []
     }
 
-    return [{ label, value, cap }]
+    const dungeonSpeed = value + bonus[label]
+
+    return [{ label, value: dungeonSpeed, cap }]
   })
 
   const cooldown = cooldownGauge(stats, equipment)
-  const speedConditions = equipmentSpeedConditions(equipment)
+  const hasSpeedBonus = speedGauges.some(({ label }) => bonus[label] > 0)
 
   return {
     hero,
     crits,
     cooldown,
     speeds: speedGauges,
-    speedConditions,
-    detailsTitle,
+    hasSpeedBonus,
     details
   }
 }
