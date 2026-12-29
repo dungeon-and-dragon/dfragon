@@ -575,6 +575,7 @@ it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 �
   const [nameLine] = identityLines()
   const favorite = nameLine.querySelector('button[aria-label="즐겨찾기에 더하기"]')
   expect(nameLine.querySelector('h1')?.textContent).toBe('커피')
+  expect(nameLine.querySelector('[role="img"][aria-label^="안개 융화"]')).toBeNull()
   expect(nameLine.lastElementChild).toBe(favorite)
   expect(favorite?.getAttribute('aria-pressed')).toBe('false')
   expect(summary().textContent).not.toContain('장비 시뮬레이터')
@@ -582,9 +583,13 @@ it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 �
 })
 
 it('닉네임 옆에 캐릭터 레벨과 구분해 안개 융화 레벨을 표시한다', async () => {
-  await renderLoaded({ ...detailOf(), mistAssimilation: { level: 100, expRate: null, status: [] } })
+  await renderLoaded({ ...detailOf(), mistAssimilation: { level: 73, expRate: null, status: [] } })
 
-  expect(textLines()[0]).toBe('커피안개 융화 Lv. 100')
+  const [nameLine] = identityLines()
+  const icon = nameLine.querySelector('[role="img"][aria-label="안개 융화 Lv. 73"]')
+  expect(icon?.getAttribute('title')).toBe('안개 융화 Lv. 73')
+  expect(icon?.textContent).toBe('73')
+  expect(textLines()[0]).toBe('커피73')
   expect(textLines()[2]).toBe('버서커Lv 115')
 })
 
