@@ -1323,4 +1323,24 @@ it.each([
   expect(document.querySelector(`.${name}-backdrop`)).not.toBeNull()
   await click(getByRole('button', '닫기'))
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  await vi.waitFor(() => {
+    expect(document.querySelector(`.${name}-panel`)).toBeNull()
+    expect(document.querySelector(`.${name}-backdrop`)).toBeNull()
+  })
 })
+
+it.each([false, 'trap-focus'] as const)(
+  'modal=%s인 대화 상자는 바깥을 덮는 배경을 만들지 않는다',
+  async (modal) => {
+    await render(
+      <Dialog.Root modal={modal} defaultOpen>
+        <Dialog.Popup>
+          <Dialog.Title>메뉴</Dialog.Title>
+          <Dialog.Close>닫기</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Root>
+    )
+    expect(document.querySelector('.dialog-panel[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('.dialog-backdrop')).toBeNull()
+  }
+)
