@@ -1,11 +1,10 @@
-import { Button, Popover, RefreshIcon } from '@dfragon/ui'
-import { type FocusEvent, type ReactNode, useState } from 'react'
+import { Button, RefreshIcon } from '@dfragon/ui'
+import type { ReactNode } from 'react'
 import {
   type CharacterDetailView,
   type CharacterIdentity,
   characterImageUrl,
   displayJobName,
-  formatStatValue,
   SCORE_TONES,
   toScoreView,
   ServerBadge,
@@ -38,8 +37,6 @@ const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
 const MIST_VALUE = 'flex items-center md:h-(--text-xl--line-height)'
 const MIST_LEVEL = 'num flex items-baseline gap-1 text-sm font-semibold text-fg'
 const MIST_LEVEL_PREFIX = 'font-sans text-xs font-normal text-fg-subtle'
-const MIST_TRIGGER =
-  'stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg hover:bg-surface data-[popup-open]:bg-surface'
 
 export function CharacterSummary({
   detail,
@@ -121,7 +118,7 @@ export function CharacterSummary({
       <div className={STATS}>
         <FameStat fame={character.fame} />
         <ScoreStat card={detail.card} />
-        <CharacterSummaryEnhancements mistAssimilation={detail.mistAssimilation}>
+        <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
           {buff !== null && <BuffStrip view={buff} character={character} />}
         </CharacterSummaryEnhancements>
       </div>
@@ -250,106 +247,31 @@ function ScoreStat({ card }: { card: CharacterDetailView['card'] }): React.JSX.E
   )
 }
 
-type MistAssimilation = NonNullable<CharacterDetailView['mistAssimilation']>
-
-function formatMistValue(value: number | string): string {
-  const formatted = formatStatValue(value)
-
-  if (formatted === '0' || formatted.startsWith('+') || formatted.startsWith('-')) {
-    return formatted
-  }
-
-  return `+${formatted}`
-}
-
-function MistAssimilationStat({ mist }: { mist: MistAssimilation }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
-  const statusRows = mist.status.flatMap(({ name, value }) =>
-    name != null && value != null ? [{ name, value }] : []
-  )
-
-  const content = (
-    <>
-      <span className="stat-label">안개 융화</span>
-      <span className={MIST_VALUE}>
-        <span className={MIST_LEVEL}>
-          <span className={MIST_LEVEL_PREFIX}>Lv.</span>
-          {mist.level}
-        </span>
-      </span>
-    </>
-  )
-
-  if (statusRows.length === 0) {
-    return <div className="stat items-start whitespace-nowrap">{content}</div>
-  }
-
-  function handleFocus(event: FocusEvent<HTMLElement>): void {
-    if (event.currentTarget.matches(':focus-visible')) {
-      setOpen(true)
-    }
-  }
-
-  function handleBlur(): void {
-    setOpen(false)
-  }
-
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger
-        aria-label={`안개 융화 Lv. ${mist.level}`}
-        openOnHover
-        delay={0}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        className={MIST_TRIGGER}
-      >
-        {content}
-      </Popover.Trigger>
-      <Popover.Popup
-        initialFocus={false}
-        finalFocus={false}
-        sideOffset={8}
-        render={<div className="w-[min(280px,var(--available-width))]" />}
-      >
-        <div className="max-h-(--available-height) overflow-y-auto px-4 pb-3 text-sm">
-          <div className="flex h-control-md items-center justify-between gap-4 border-b border-line">
-            <Popover.Title>안개 융화</Popover.Title>
-            <span className="num text-xs text-fg-muted">Lv. {mist.level}</span>
-          </div>
-          <dl className="pt-2">
-            {statusRows.map(({ name, value }) => (
-              <div
-                key={name}
-                className="flex min-h-control-xs items-center justify-between gap-4 py-1"
-              >
-                <dt className="text-fg-muted">{name}</dt>
-                <dd className="num font-semibold">{formatMistValue(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </Popover.Popup>
-    </Popover.Root>
-  )
-}
-
 export function CharacterSummaryEnhancements({
-  mistAssimilation,
+  mistLevel,
   children
 }: {
-  mistAssimilation: CharacterDetailView['mistAssimilation']
+  mistLevel: number | null | undefined
   children?: ReactNode
 }): React.JSX.Element | null {
-  const hasMist = mistAssimilation?.level != null
-  if (!hasMist && !children) {
+  if (mistLevel == null && !children) {
     return null
   }
 
   return (
     <>
       <span aria-hidden="true" className="my-auto h-8 w-px shrink-0 bg-line max-md:hidden" />
-      {hasMist && <MistAssimilationStat mist={mistAssimilation} />}
+      {mistLevel != null && (
+        <div className="stat items-start whitespace-nowrap">
+          <span className="stat-label">안개 융화</span>
+          <span className={MIST_VALUE}>
+            <span className={MIST_LEVEL}>
+              <span className={MIST_LEVEL_PREFIX}>Lv.</span>
+              {mistLevel}
+            </span>
+          </span>
+        </div>
+      )}
       {children}
     </>
   )
