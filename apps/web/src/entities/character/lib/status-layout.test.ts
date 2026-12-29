@@ -46,6 +46,7 @@ it.each([
 
     expect(layout.hero.map((row) => row.label)).toEqual([main, attack, '화, 명속성 강화'])
     expect(layout.crits.map((row) => row.label)).toEqual(crits)
+    expect(layout.solo).toBeNull()
   }
 )
 
@@ -246,5 +247,104 @@ it.each([
     ]
 
     expect(toStatusLayout(detail).cooldown?.modes).toEqual(expectedModes)
+  }
+)
+
+it.each([
+  [
+    '프리스트(남)',
+    MALE_CRUSADER_JOB.jobId,
+    MALE_CRUSADER_JOB.jobGrowId,
+    '수호의 은총',
+    '신념의 오라',
+    '아포칼립스'
+  ],
+  [
+    '프리스트(여)',
+    '0c1b401bb09241570d364420b3ba3fd7',
+    '37495b941da3b1661bc900e68ef3b2c6',
+    '빛의 은총',
+    '신실한 열정',
+    '크럭스 오브 빅토리아'
+  ],
+  [
+    '인챈트리스',
+    '3909d0b188e9c95311399f776e331da5',
+    '92da05ec93fb43406e193ffb9a2a629b',
+    '어둠에 피는 장미',
+    '소악마',
+    '마리오네트'
+  ],
+  [
+    '뮤즈',
+    'b9cb48777665de22c006fabaf9a560b3',
+    '37495b941da3b1661bc900e68ef3b2c6',
+    '센세이션',
+    '유명세',
+    '온 더 스테이지'
+  ],
+  [
+    '패러메딕',
+    '944b9aab492c15a8474f96947ceeb9e4',
+    '92da05ec93fb43406e193ffb9a2a629b',
+    'apius::전장정보();',
+    'apius::대응체계();',
+    'tactics::지역거부();'
+  ]
+])(
+  '%s 솔플은 본인 스킬 레벨로 속도를 계산하고 쿨감은 회복속도와 별도로 한 번 적용한다',
+  (_, jobId, jobGrowId, passive, aura, awakening) => {
+    const detail = characterDetailFixture('buffer')
+    const style = detail.skillStyle!.style!
+    detail.character.jobId = jobId
+    detail.character.jobGrowId = jobGrowId
+    style.passive = [
+      { name: passive, level: 1, skillId: null, requiredLevel: 15 },
+      { name: aura, level: 23, skillId: null, requiredLevel: 48 }
+    ]
+    style.active = [{ name: awakening, level: 15, skillId: null, requiredLevel: 50 }]
+    detail.status.status = [
+      { name: '쿨타임 감소', value: 15 },
+      { name: '쿨타임 회복속도', value: 20 },
+      { name: '최종 쿨타임 감소율', value: 29.2 }
+    ]
+    detail.equipment.setItemInfo = [
+      {
+        setItemId: null,
+        setItemName: '칠흑의 정화 세트',
+        setItemRarityName: null,
+        active: { setPoint: null, status: [], explain: PURIFY_SET_EXPLAIN }
+      }
+    ]
+    const layout = toStatusLayout(detail)
+    expect(layout.cooldown?.value).toBe(29.2)
+    expect(layout.solo?.cooldown).toMatchObject({
+      value: 43.3,
+      detail: '쿨타임 감소 32%, 회복속도 20%',
+      modes: [
+        { label: '정화', value: 60.3 },
+        { label: '타락', value: 70 }
+      ]
+    })
+    expect(layout.solo?.speedBonus).toEqual({ normal: 13.3, awakening: 23.4 })
+    style.passive[0].level = 0
+    expect(toStatusLayout(detail).solo?.cooldown).toBeNull()
+  }
+)
+
+it.each(['active', 'passive'] as const)(
+  '역할 정보가 없어도 %s에 용기의 은총이 있으면 배틀 크루에 솔플 지표를 표시하지 않는다',
+  (kind) => {
+    const detail = characterDetailFixture('buffer')
+    Object.assign(detail.character, MALE_CRUSADER_JOB)
+    detail.card = null
+    detail.statusAnalysis = null
+    detail.skillStyle!.style![kind] = [
+      { name: '용기의 은총', level: 15, skillId: null, requiredLevel: 15 }
+    ]
+
+    const layout = toStatusLayout(detail)
+    expect(layout.solo).toBeNull()
+    expect(layout.hero[0].label).toBe('지능')
   }
 )
