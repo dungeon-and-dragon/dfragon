@@ -136,6 +136,7 @@
 }
 
 .tanstack-sort {
+  transition: color var(--duration-hover) var(--ease-standard);
   gap: var(--spacing-1);
   overflow: hidden;
   border: 0;
@@ -179,6 +180,7 @@
 }
 
 .tanstack-resize::after {
+  transition: background-color var(--duration-hover) var(--ease-standard);
   position: absolute;
   inset: var(--spacing-2) 0;
   width: 1px;

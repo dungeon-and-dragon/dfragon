@@ -3,7 +3,9 @@ import {
   AdventureIcon,
   BlogIcon,
   Button,
-  ChevronDownIcon,
+  Collapsible,
+  Drawer,
+  MotionChevron,
   CloseIcon,
   EnchantIcon,
   EnchantStatusIcon,
@@ -16,7 +18,7 @@ import {
   SoulPriceIcon,
   ViewfinderIcon
 } from '@dfragon/ui'
-import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { SitePathTrail, TodayGrade } from '#widgets/global-bar'
 import { SiteFooter } from '#widgets/site-footer'
 import { ACCOUNT_PROFILE, type Page } from './adventure2876.data'
@@ -112,17 +114,19 @@ function SidebarNav({ onOpenAdventure }: { onOpenAdventure: () => void }): React
     <nav className="site-nav" aria-label="사이트 메뉴">
       {renderItem(HOME_ITEM)}
       {MENU_GROUPS.map((group) => (
-        <details key={group.label} className="site-nav-group" open>
-          <summary className="focus-ring-inset">
-            <ChevronDownIcon aria-hidden="true" className="site-nav-chevron" />
+        <Collapsible.Root key={group.label} className="site-nav-group" defaultOpen>
+          <Collapsible.Trigger className="site-nav-heading focus-ring-inset">
+            <MotionChevron variant="tree" aria-hidden="true" className="site-nav-chevron" />
             {group.label}
-          </summary>
-          <ul>
-            {group.items.map((item) => (
-              <li key={item.label}>{renderItem(item)}</li>
-            ))}
-          </ul>
-        </details>
+          </Collapsible.Trigger>
+          <Collapsible.Panel>
+            <ul>
+              {group.items.map((item) => (
+                <li key={item.label}>{renderItem(item)}</li>
+              ))}
+            </ul>
+          </Collapsible.Panel>
+        </Collapsible.Root>
       ))}
       <div className="site-nav-group">{renderItem(BLOG_ITEM)}</div>
     </nav>
@@ -235,15 +239,10 @@ export function AdventureShell({
   const isGuest = page === 'guest' || page === 'terms' || page === 'public'
   const [menuOpen, setMenuOpen] = useState(page === 'account')
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const drawerId = useId()
-  const drawerRef = useRef<HTMLDialogElement>(null)
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const mainRef = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
-    const dialog = drawerRef.current
-
-    if (!drawerOpen || dialog === null) {
+    if (!drawerOpen) {
       return
     }
 
@@ -261,34 +260,12 @@ export function AdventureShell({
       return
     }
 
-    dialog.showModal()
     mobile.addEventListener('change', closeOnDesktop)
 
     return () => {
       mobile.removeEventListener('change', closeOnDesktop)
-      dialog.close()
     }
   }, [drawerOpen])
-
-  function openDrawer(): void {
-    setDrawerOpen(true)
-  }
-
-  function closeDrawer(): void {
-    setDrawerOpen(false)
-    requestAnimationFrame(() => menuButtonRef.current?.focus())
-  }
-
-  function handleCancelDrawer(event: React.SyntheticEvent<HTMLDialogElement>): void {
-    event.preventDefault()
-    closeDrawer()
-  }
-
-  function handleBackdropClick(event: MouseEvent<HTMLDialogElement>): void {
-    if (event.target === drawerRef.current) {
-      closeDrawer()
-    }
-  }
 
   function handleOpenAdventure(): void {
     setDrawerOpen(false)
@@ -341,17 +318,45 @@ export function AdventureShell({
       <div className="site-workspace">
         <header className="site-mobile-header">
           <div className="site-brand-group">
-            <IconButton
-              ref={menuButtonRef}
-              type="button"
-              size="sm"
-              aria-label="사이트 메뉴 열기"
-              aria-haspopup="dialog"
-              aria-controls={drawerId}
-              aria-expanded={drawerOpen}
-              icon={<span className="site-menu-icon" />}
-              onClick={openDrawer}
-            />
+            <Drawer.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+              <Drawer.Trigger
+                render={
+                  <IconButton
+                    type="button"
+                    size="sm"
+                    aria-label="사이트 메뉴 열기"
+                    icon={<span className="site-menu-icon" />}
+                  />
+                }
+              />
+              <Drawer.Popup render={<div className="site-drawer" />} aria-label="사이트 메뉴">
+                <div className="site-sidebar-inner">
+                  <header className="site-sidebar-header">
+                    <button
+                      type="button"
+                      className="site-brand focus-ring"
+                      onClick={handleOpenAdventure}
+                    >
+                      {PRODUCT_NAME}
+                    </button>
+                    <div className="site-brand-group">
+                      <TodayGrade grade={85} />
+                      <Drawer.Close
+                        render={
+                          <IconButton
+                            size="sm"
+                            type="button"
+                            aria-label="사이트 메뉴 닫기"
+                            icon={<CloseIcon className="size-icon-sm" />}
+                          />
+                        }
+                      />
+                    </div>
+                  </header>
+                  <SidebarNav onOpenAdventure={handleOpenAdventure} />
+                </div>
+              </Drawer.Popup>
+            </Drawer.Root>
             <button type="button" className="site-brand focus-ring" onClick={handleOpenAdventure}>
               {PRODUCT_NAME}
             </button>
@@ -428,34 +433,6 @@ export function AdventureShell({
       </div>
 
       <SiteFooter />
-
-      <dialog
-        id={drawerId}
-        ref={drawerRef}
-        className="site-drawer"
-        aria-label="사이트 메뉴"
-        onCancel={handleCancelDrawer}
-        onClick={handleBackdropClick}
-      >
-        <div className="site-sidebar-inner">
-          <header className="site-sidebar-header">
-            <button type="button" className="site-brand focus-ring" onClick={handleOpenAdventure}>
-              {PRODUCT_NAME}
-            </button>
-            <div className="site-brand-group">
-              <TodayGrade grade={85} />
-              <IconButton
-                size="sm"
-                type="button"
-                aria-label="사이트 메뉴 닫기"
-                icon={<CloseIcon className="size-icon-sm" />}
-                onClick={closeDrawer}
-              />
-            </div>
-          </header>
-          <SidebarNav onOpenAdventure={handleOpenAdventure} />
-        </div>
-      </dialog>
     </div>
   )
 }
