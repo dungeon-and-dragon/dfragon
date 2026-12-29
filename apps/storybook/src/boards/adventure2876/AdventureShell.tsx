@@ -13,6 +13,7 @@ import {
   FilterIcon,
   HomeIcon,
   IconButton,
+  Popover,
   SearchIcon,
   SimulatorIcon,
   SoulPriceIcon,
@@ -155,7 +156,7 @@ function AccountPopover({
     page === 'preview'
 
   return (
-    <div role="menu" aria-label="계정 메뉴" className="popover adv2876-account-menu">
+    <div role="menu" aria-label="계정 메뉴" className="adv2876-account-menu">
       <div className="adv2876-account-header">
         <span aria-hidden="true" className="adv2876-avatar">
           {ACCOUNT_PROFILE.initial}
@@ -237,35 +238,24 @@ export function AdventureShell({
   children: ReactNode
 }): React.JSX.Element {
   const isGuest = page === 'guest' || page === 'terms' || page === 'public'
+  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
   const [menuOpen, setMenuOpen] = useState(page === 'account')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
-    if (!drawerOpen) {
-      return
+    const query = window.matchMedia(MOBILE_QUERY)
+
+    function changeLayout(): void {
+      setMobile(query.matches)
+      setMenuOpen(false)
+      setDrawerOpen(false)
     }
 
-    const mobile = window.matchMedia(MOBILE_QUERY)
+    query.addEventListener('change', changeLayout)
 
-    function closeOnDesktop(): void {
-      if (!mobile.matches) {
-        setDrawerOpen(false)
-      }
-    }
-
-    if (!mobile.matches) {
-      closeOnDesktop()
-
-      return
-    }
-
-    mobile.addEventListener('change', closeOnDesktop)
-
-    return () => {
-      mobile.removeEventListener('change', closeOnDesktop)
-    }
-  }, [drawerOpen])
+    return () => query.removeEventListener('change', changeLayout)
+  }, [])
 
   function handleOpenAdventure(): void {
     setDrawerOpen(false)
@@ -276,10 +266,6 @@ export function AdventureShell({
   function handleStartLogin(): void {
     setDrawerOpen(false)
     onNavigate('terms')
-  }
-
-  function handleToggleAccountMenu(): void {
-    setMenuOpen((current) => !current)
   }
 
   function handleGoMyAdventure(): void {
@@ -298,19 +284,40 @@ export function AdventureShell({
   }
 
   const crumbs = breadcrumbsOf(page, activeGuildLabel)
-  const accountTrigger = (
-    <IconButton
-      size="sm"
-      aria-label="계정 메뉴"
-      aria-haspopup="menu"
-      aria-expanded={menuOpen}
-      onClick={handleToggleAccountMenu}
-      icon={
-        <span className="grid min-w-0 place-content-center">
-          <span className="adv2876-avatar">{ACCOUNT_PROFILE.initial}</span>
-        </span>
-      }
-    />
+  const account = (
+    <Popover.Root open={menuOpen} onOpenChange={setMenuOpen}>
+      {isGuest ? (
+        <DiscordLoginButton size="sm" compact={mobile} onClick={handleStartLogin} />
+      ) : (
+        <Popover.Trigger
+          render={
+            <IconButton
+              size="sm"
+              aria-label="계정 메뉴"
+              aria-haspopup="menu"
+              icon={
+                <span className="grid min-w-0 place-content-center">
+                  <span className="adv2876-avatar">{ACCOUNT_PROFILE.initial}</span>
+                </span>
+              }
+            />
+          }
+        />
+      )}
+      <Popover.Popup
+        align="end"
+        sideOffset={4}
+        aria-label="계정"
+        finalFocus={isGuest ? mainRef : undefined}
+      >
+        <AccountPopover
+          page={page}
+          onMyAdventure={handleGoMyAdventure}
+          onAccountSettings={handleGoAccountSettings}
+          onLogout={handleLogout}
+        />
+      </Popover.Popup>
+    </Popover.Root>
   )
 
   return (
@@ -363,21 +370,7 @@ export function AdventureShell({
           </div>
           <div className="adv2876-mobile-account">
             <TodayGrade grade={85} />
-            {isGuest ? (
-              <DiscordLoginButton size="sm" compact onClick={handleStartLogin} />
-            ) : (
-              <div className="adv2876-account-anchor">
-                {accountTrigger}
-                {menuOpen && (
-                  <AccountPopover
-                    page={page}
-                    onMyAdventure={handleGoMyAdventure}
-                    onAccountSettings={handleGoAccountSettings}
-                    onLogout={handleLogout}
-                  />
-                )}
-              </div>
-            )}
+            {mobile && account}
           </div>
         </header>
 
@@ -400,23 +393,7 @@ export function AdventureShell({
             >
               <header className="site-panel adv2876-topbar" aria-label="화면 경로 및 계정">
                 <SitePathTrail segments={crumbs} />
-                <div className="adv2876-account-anchor">
-                  {isGuest ? (
-                    <DiscordLoginButton size="sm" onClick={handleStartLogin} />
-                  ) : (
-                    <>
-                      {accountTrigger}
-                      {menuOpen && (
-                        <AccountPopover
-                          page={page}
-                          onMyAdventure={handleGoMyAdventure}
-                          onAccountSettings={handleGoAccountSettings}
-                          onLogout={handleLogout}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
+                {!mobile && account}
               </header>
               {page === 'guest' ? (
                 <section className="site-panel flex grow flex-col items-center justify-center gap-3 p-4">

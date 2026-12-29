@@ -25,12 +25,6 @@
   }
 }
 
-.adv2876-account-anchor {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
 .adv2876-avatar {
   display: inline-grid;
   width: var(--spacing-6);
@@ -53,10 +47,6 @@
 }
 
 .adv2876-account-menu {
-  position: absolute;
-  top: calc(100% + var(--spacing-1));
-  right: 0;
-  z-index: var(--z-index-popover);
   display: flex;
   min-width: 192px;
   padding: var(--spacing-1);
