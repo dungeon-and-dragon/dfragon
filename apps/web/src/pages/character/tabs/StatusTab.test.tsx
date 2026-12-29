@@ -284,42 +284,21 @@ function balmungDetail(itemExplainDetail = balmungExplain, itemExplain = '') {
   })
 }
 
-async function toggleSpeed(label: string) {
-  const button = [...container.querySelectorAll('button')].find(
-    (item) => item.textContent === label
-  )
-
-  expect(button).toBeDefined()
-  await act(async () => button?.click())
-}
-
-it('발뭉 속도를 기본 적용하고 PC방 버닝과 해방의 계약은 선택지와 계산에서 제외한다', async () => {
+it('발뭉 속도는 버튼 없이 항상 적용하고 PC방 버닝과 해방의 계약은 제외한다', async () => {
   const detail = balmungDetail()
-  const label = '검은 질병의 멸룡검 발뭉 (빈 퀵슬롯 3개 이상)'
-
   await render(detail)
 
   expect(container.textContent).not.toContain('PC방')
   expect(container.textContent).not.toContain('해방의 계약')
-  expect(container.querySelector('[aria-pressed="true"]')?.textContent).toBe(label)
+  expect(container.querySelector('button, [role="checkbox"]')).toBeNull()
+  expect(container.textContent).not.toContain('퀵슬롯')
+  expect(container.textContent).toContain('던전 예상')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '공격 속도145.5%/ 200%평상시 159.7%아포 183.1%',
     '캐스팅 속도146.5%/ 300%평상시 160.7%아포 184.1%',
     '이동 속도135%/ 300%평상시 149.2%아포 172.6%'
   ])
   expect(container.querySelector<HTMLElement>('li .bg-chart-base')?.style.width).toBe('72.75%')
-
-  await toggleSpeed(label)
-  expect(container.textContent).toContain('공격 속도125.5%')
-  expect(container.textContent).toContain('캐스팅 속도126.5%')
-  expect(container.textContent).toContain('이동 속도115%')
-
-  await toggleSpeed(label)
-  expect(container.textContent).toContain('공격 속도145.5%')
-
-  await toggleSpeed(label)
-  await render({ ...detail, character: { ...detail.character, characterId: 'other' } })
-  expect(container.textContent).toContain('공격 속도145.5%')
 })
 
 it.each([
@@ -332,7 +311,6 @@ it.each([
   async (slots, amount, speed) => {
     const explain = `스킬 퀵슬롯의 빈 슬롯이 ${slots}개 이상일 때 검은 용의 힘 발동\r\n- 모든 속도 +${amount}%`
     await render(balmungDetail(' ', explain))
-    expect(container.textContent).toContain(`발뭉 (빈 퀵슬롯 ${slots}개 이상)`)
     expect(container.textContent).toContain(`공격 속도${speed}`)
   }
 )
@@ -409,9 +387,7 @@ it('착용 장비별 던전 속도만 합산하고 기본 속도와 중복 설�
   expect(container.textContent).toContain('캐스팅 속도151.5%')
   expect(container.textContent).toContain('이동 속도142.5%')
 
-  await toggleSpeed('신발')
-  expect(container.textContent).toContain('공격 속도145.5%')
-  expect(container.textContent).toContain('이동 속도137.5%')
+  expect(container.querySelector('button')).toBeNull()
 })
 
 it('속도 막대는 상한에서 잘라도 평상시와 아포 수치는 누적값을 유지한다', async () => {
