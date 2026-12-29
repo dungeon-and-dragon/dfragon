@@ -593,8 +593,18 @@ it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 �
 })
 
 it.each([
-  { role: 'dealer', calculator: 'equipment', label: '장비 점수', buffLabel: '광적인 믿음 16' },
-  { role: 'buffer', calculator: 'buff', label: '버프 점수', buffLabel: '러블리 템포 30' }
+  {
+    role: 'dealer',
+    calculator: 'equipment',
+    label: '장비 점수',
+    buffLabel: '버프 강화 광적인 믿음 Lv. 16'
+  },
+  {
+    role: 'buffer',
+    calculator: 'buff',
+    label: '버프 점수',
+    buffLabel: '버프 강화 러블리 템포 Lv. 30'
+  }
 ] as const)(
   '$label 뒤에 안개 융화와 버프 버튼을 차례로 한 번만 표시한다',
   async ({ role, calculator, label, buffLabel }) => {
@@ -609,20 +619,50 @@ it.each([
       mistAssimilation: { level: 73, expRate: null, status: [] }
     })
 
-    const icon = summary().querySelector('[role="img"][aria-label="안개 융화 Lv. 73"]')!
+    const mist = statValue('안개 융화')
     const selector = `button[aria-label^="${buffLabel}"]`
     const trigger = summary().querySelector(selector)
 
-    expect(icon.getAttribute('title')).toBe('안개 융화 Lv. 73')
-    expect(icon.textContent).toBe('73')
-    expect(statValue(label).compareDocumentPosition(icon)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(icon.nextElementSibling).toBe(trigger)
+    expect(mist.textContent).toBe('Lv.73')
+    expect(mist.closest('button')).toBeNull()
+    expect(statValue(label).compareDocumentPosition(mist)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(mist.compareDocumentPosition(trigger!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(trigger?.getAttribute('aria-label')).toBe(buffLabel)
     expect(container.querySelectorAll(selector)).toHaveLength(1)
     expect(textLines()[0]).toBe('커피')
     expect(textLines()[2]).toContain('Lv 115')
   }
 )
+
+it('안개 융화 적용 효과가 있으면 버튼을 눌러 스탯 팝업을 연다', async () => {
+  const score = scoreOf({ value: 392332 })
+  const detail = detailOf({ card: { role: 'dealer', score } })
+
+  await renderLoaded({
+    ...detail,
+    mistAssimilation: {
+      level: 100,
+      expRate: '100%',
+      status: [
+        { name: '최종 데미지 증가', value: '53%' },
+        { name: '모험가 명성', value: 6075 }
+      ]
+    }
+  })
+
+  const trigger = summary().querySelector<HTMLButtonElement>(
+    'button[aria-label="안개 융화 Lv. 100"]'
+  )!
+
+  expect(trigger.textContent).toBe('안개 융화Lv.100')
+  await act(async () => trigger.click())
+
+  const popup = document.querySelector('[role="dialog"]')!
+
+  expect(popup.textContent).toContain('안개 융화Lv. 100')
+  expect(popup.textContent).toContain('최종 데미지 증가+53%')
+  expect(popup.textContent).toContain('모험가 명성+6,075')
+})
 
 it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 뒤에 버프 버튼을 표시한다', async () => {
   const detail = buffDetailOf('dealer')
@@ -654,12 +694,14 @@ it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 �
     { tab: 'status' }
   )
 
-  const trigger = summary().querySelector<HTMLButtonElement>('button[aria-label="광적인 믿음 16"]')!
+  const trigger = summary().querySelector<HTMLButtonElement>(
+    'button[aria-label="버프 강화 광적인 믿음 Lv. 16"]'
+  )!
 
   expect(statValue('장비 점수').compareDocumentPosition(trigger)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING
   )
-  expect(trigger.textContent).toBe('1611')
+  expect(trigger.textContent).toBe('버프 강화Lv.1611')
   expect(trigger.getAttribute('aria-description')).toBe('레전더리 1, 유니크 1')
   await act(async () => trigger.click())
 
@@ -696,20 +738,22 @@ it('버퍼의 버튼과 팝업에는 현재 레벨만 표시하고 세 부위의
   detail.buff.creature!.creature = [creature]
   await renderLoaded(detail)
 
-  const trigger = summary().querySelector<HTMLButtonElement>('button[aria-label="러블리 템포 32"]')!
+  const trigger = summary().querySelector<HTMLButtonElement>(
+    'button[aria-label="버프 강화 러블리 템포 Lv. 32"]'
+  )!
 
-  expect(trigger.textContent).toBe('32')
-  await vi.waitFor(() =>
-    expect(trigger.querySelector<HTMLElement>('[style]')?.style.backgroundImage).toContain(
-      'skills-archer.png'
-    )
-  )
-  expect(trigger.querySelector<HTMLElement>('[style]')?.style.backgroundPosition).toBe(
-    '-364px -56px'
-  )
+  expect(trigger.textContent).toBe('버프 강화Lv.32')
   await act(async () => trigger.click())
 
   const popup = document.querySelector('[role="dialog"]')!
+
+  await vi.waitFor(() =>
+    expect(popup.querySelector<HTMLElement>('[style]')?.style.backgroundImage).toContain(
+      'skills-archer.png'
+    )
+  )
+  expect(popup.querySelector<HTMLElement>('[style]')?.style.backgroundPosition).toBe('-364px -56px')
+  expect(trigger.querySelector('[style]')).toBeNull()
 
   expect(popup.textContent).toContain('러블리 템포32')
   expect(popup.textContent).not.toContain('32 /')
@@ -734,7 +778,9 @@ it('버퍼의 칭호 상세를 받지 못하면 상승량과 합계를 0으로 �
   detail.buff.equipment!.equipment[0].itemDetail = { status: 'unavailable', data: null }
   await renderLoaded(detail)
 
-  const trigger = summary().querySelector<HTMLButtonElement>('button[aria-label="러블리 템포 30"]')!
+  const trigger = summary().querySelector<HTMLButtonElement>(
+    'button[aria-label="버프 강화 러블리 템포 Lv. 30"]'
+  )!
   await act(async () => trigger.click())
 
   const section = document.querySelector('section[aria-label="스킬 레벨"]')!
