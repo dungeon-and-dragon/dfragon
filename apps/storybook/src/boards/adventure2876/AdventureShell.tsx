@@ -35,7 +35,8 @@ type NavGroup = Readonly<{
   items: readonly NavItem[]
 }>
 
-const MOBILE_QUERY = '(width < 640px)'
+const MOBILE_ACCOUNT_QUERY = '(width < 640px)'
+const DRAWER_QUERY = '(width < 768px)'
 const HOME_ITEM: NavItem = { label: '홈', Icon: HomeIcon }
 const BLOG_ITEM: NavItem = { label: '블로그', Icon: BlogIcon }
 
@@ -238,24 +239,48 @@ export function AdventureShell({
   children: ReactNode
 }): React.JSX.Element {
   const isGuest = page === 'guest' || page === 'terms' || page === 'public'
-  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
+  const [mobileAccount, setMobileAccount] = useState(
+    () => window.matchMedia(MOBILE_ACCOUNT_QUERY).matches
+  )
+
   const [menuOpen, setMenuOpen] = useState(page === 'account')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
-    const query = window.matchMedia(MOBILE_QUERY)
+    const accountQuery = window.matchMedia(MOBILE_ACCOUNT_QUERY)
+    const drawerQuery = window.matchMedia(DRAWER_QUERY)
 
-    function changeLayout(): void {
-      setMobile(query.matches)
+    function changeAccountLayout(): void {
+      setMobileAccount(accountQuery.matches)
       setMenuOpen(false)
-      setDrawerOpen(false)
     }
 
-    query.addEventListener('change', changeLayout)
+    function closeDrawerOnDesktop(): void {
+      if (!drawerQuery.matches) {
+        setDrawerOpen(false)
+      }
+    }
 
-    return () => query.removeEventListener('change', changeLayout)
+    accountQuery.addEventListener('change', changeAccountLayout)
+    drawerQuery.addEventListener('change', closeDrawerOnDesktop)
+
+    return () => {
+      accountQuery.removeEventListener('change', changeAccountLayout)
+      drawerQuery.removeEventListener('change', closeDrawerOnDesktop)
+    }
   }, [])
+
+  function returnDrawerFocus(): boolean {
+    if (window.matchMedia(DRAWER_QUERY).matches) {
+      return true
+    }
+
+    // Base UI는 tabIndex가 음수인 본문을 넘기면 그 안의 첫 링크에 포커스한다.
+    queueMicrotask(() => mainRef.current?.focus({ preventScroll: true }))
+
+    return false
+  }
 
   function handleOpenAdventure(): void {
     setDrawerOpen(false)
@@ -287,7 +312,7 @@ export function AdventureShell({
   const account = (
     <Popover.Root open={menuOpen} onOpenChange={setMenuOpen}>
       {isGuest ? (
-        <DiscordLoginButton size="sm" compact={mobile} onClick={handleStartLogin} />
+        <DiscordLoginButton size="sm" compact={mobileAccount} onClick={handleStartLogin} />
       ) : (
         <Popover.Trigger
           render={
@@ -336,7 +361,11 @@ export function AdventureShell({
                   />
                 }
               />
-              <Drawer.Popup render={<div className="site-drawer" />} aria-label="사이트 메뉴">
+              <Drawer.Popup
+                render={<div className="site-drawer" />}
+                aria-label="사이트 메뉴"
+                finalFocus={returnDrawerFocus}
+              >
                 <div className="site-sidebar-inner">
                   <header className="site-sidebar-header">
                     <button
@@ -370,7 +399,7 @@ export function AdventureShell({
           </div>
           <div className="adv2876-mobile-account">
             <TodayGrade grade={85} />
-            {mobile && account}
+            {mobileAccount && account}
           </div>
         </header>
 
@@ -393,7 +422,7 @@ export function AdventureShell({
             >
               <header className="site-panel adv2876-topbar" aria-label="화면 경로 및 계정">
                 <SitePathTrail segments={crumbs} />
-                {!mobile && account}
+                {!mobileAccount && account}
               </header>
               {page === 'guest' ? (
                 <section className="site-panel flex grow flex-col items-center justify-center gap-3 p-4">
