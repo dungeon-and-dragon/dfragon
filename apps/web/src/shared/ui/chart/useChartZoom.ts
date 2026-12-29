@@ -1,12 +1,10 @@
 import gsap from 'gsap'
 import { type RefObject, useLayoutEffect, useRef } from 'react'
-import { cubicBezier, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
+import { finishOnReduce, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
+import { CHART_EASE, ZOOM_SECONDS } from '#shared/lib/animations/motion-tokens'
 import { type AxisMap, axisRewind } from './chart-geometry'
 
 type ChartFrame = Readonly<{ x: AxisMap; y: AxisMap }>
-
-const ZOOM_EASE = cubicBezier('chart-zoom', '0.2,0,0,1')
-const ZOOM_SECONDS = 0.5
 
 // 축 범위가 바뀌면 React가 새 범위로 그린 뒤, 옛 범위의 자리와 크기로 되돌린 곳에서 새 자리로 늘어난다.
 // 틀은 폭 변화와 값 갱신에도 바뀌므로 playKey가 바뀔 때만 재생하고, 옛 틀은 그릴 때마다 새로 적어 둔다.
@@ -15,7 +13,7 @@ export function useChartZoom(
   playKey: string,
   frame: ChartFrame
 ): void {
-  const allowed = useMotionAllowed()
+  const preference = useMotionAllowed()
   const previous = useRef(frame)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 틀은 폭 변화에도 바뀌므로 playKey가 바뀐 때만 재생한다.
@@ -25,11 +23,11 @@ export function useChartZoom(
     const y = axisRewind(previous.current.y, frame.y)
     const still = x.scale === 1 && x.shift === 0 && y.scale === 1 && y.shift === 0
 
-    if (chart == null || !allowed.current || still) {
+    if (chart == null || !preference.current.allowed || still) {
       return
     }
 
-    const settle = { duration: ZOOM_SECONDS, ease: ZOOM_EASE, clearProps: 'transform' }
+    const settle = { duration: ZOOM_SECONDS, ease: CHART_EASE, clearProps: 'transform' }
     const stretched = [...chart.querySelectorAll<SVGElement>('[data-chart-zoom]')].map((element) =>
       gsap.fromTo(
         element,
@@ -49,12 +47,12 @@ export function useChartZoom(
 
     const tweens = [...stretched, ...moved]
 
-    return () => {
+    return finishOnReduce(preference, () => {
       for (const tween of tweens) {
         tween.progress(1).kill()
       }
-    }
-  }, [chartRef, playKey, allowed])
+    })
+  }, [chartRef, playKey, preference])
 
   useLayoutEffect(() => {
     previous.current = frame

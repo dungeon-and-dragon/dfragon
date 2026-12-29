@@ -1,8 +1,7 @@
 import gsap from 'gsap'
 import { type RefObject, useEffect } from 'react'
 import { MOTION_QUERY } from '#shared/lib/animations/gsap-motion'
-
-const RING_TURN_SECONDS = 4
+import { RING_TURN } from '#shared/lib/animations/motion-tokens'
 
 export function useHeatmapRingSpin(ref: RefObject<HTMLElement | null>, enabled: boolean): void {
   useEffect(() => {
@@ -16,8 +15,12 @@ export function useHeatmapRingSpin(ref: RefObject<HTMLElement | null>, enabled: 
       gsap.fromTo(
         element,
         { '--heatmap-ring-angle': 0 },
-        { '--heatmap-ring-angle': 360, duration: RING_TURN_SECONDS, ease: 'none', repeat: -1 }
+        { '--heatmap-ring-angle': 360, ...RING_TURN, repeat: -1 }
       )
+
+      return () => {
+        element.style.removeProperty('--heatmap-ring-angle')
+      }
     })
 
     return () => media.revert()

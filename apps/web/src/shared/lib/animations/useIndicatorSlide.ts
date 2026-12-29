@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import { type RefObject, useEffectEvent, useLayoutEffect, useRef } from 'react'
-import { MOTION_QUERY, stateMotion, useMotionAllowed } from './gsap-motion'
+import { cssMotion } from './motion-tokens'
+import { finishOnReduce, useMotionAllowed } from './gsap-motion'
 
 type Placement = Readonly<{ element: HTMLElement; left: number; width: number }>
 type Span = Readonly<{ left: number; width: number }>
@@ -46,7 +47,7 @@ export function useIndicatorSlide({
   positionedAttribute?: `data-${string}`
 }): void {
   const placedRef = useRef<Placement | null>(null)
-  const allowed = useMotionAllowed()
+  const preference = useMotionAllowed()
 
   const place = useEffectEvent((sliding: boolean, finish = false): HTMLElement | null => {
     const placed = placedRef.current
@@ -90,8 +91,8 @@ export function useIndicatorSlide({
     const canSlide = current != null && (positionedAttribute == null || current.width > 0)
     placedRef.current = { element: indicator, left, width }
 
-    if (sliding && allowed.current && (canSlide || handoff != null)) {
-      const { seconds: duration, ease } = stateMotion(getComputedStyle(indicator))
+    if (sliding && preference.current.allowed && (canSlide || handoff != null)) {
+      const { seconds: duration, ease } = cssMotion(getComputedStyle(indicator), 'state')
       const destination = { left, width, duration, ease, overwrite: true, autoRound: false }
 
       if (handoff != null) {
@@ -120,7 +121,6 @@ export function useIndicatorSlide({
 
     // 처음 잰 뒤 글꼴을 다 받아 목표 폭이 달라지면 다시 잰다.
     const observer = new ResizeObserver(placeWithoutSliding)
-    const motion = window.matchMedia(MOTION_QUERY)
     observerRef.current = observer
 
     function finishSlide(): void {
@@ -128,14 +128,12 @@ export function useIndicatorSlide({
     }
 
     window.addEventListener('resize', finishSlide)
-    motion.addEventListener('change', finishSlide)
 
-    return () => {
+    return finishOnReduce(preference, finishSlide, () => {
       observer.disconnect()
       observerRef.current = null
       observedRef.current = null
       window.removeEventListener('resize', finishSlide)
-      motion.removeEventListener('change', finishSlide)
       const placed = placedRef.current
       placedRef.current = null
 
@@ -151,8 +149,8 @@ export function useIndicatorSlide({
 
         gsap.killTweensOf(placed.element)
       }
-    }
-  }, [handoffKey])
+    })
+  }, [handoffKey, preference])
 
   useLayoutEffect(() => {
     const target = place(true)

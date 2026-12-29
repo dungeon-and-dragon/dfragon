@@ -1,6 +1,7 @@
 import { IconButton, type ImageChipSprite, MinusIcon, PlusIcon } from '@dfragon/ui'
 import { type CSSProperties, type PointerEvent, useId, useRef, useState } from 'react'
-import { LINE_REVEAL, useChartReveal } from './useChartReveal'
+import { LINE_REVEAL } from '#shared/lib/animations/motion-tokens'
+import { useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { niceScale, positionOf, type Scale } from './chart-geometry'
 import { ChartTooltip, SquareMark } from './plot-parts'

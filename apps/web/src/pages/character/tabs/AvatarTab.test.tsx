@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CharacterDetailView } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
-import { MOTION_QUERY } from '#shared/lib/animations/gsap-motion'
+import { mockMotionPreference } from '#testing/test-support/motion-preference'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -75,10 +75,7 @@ async function render(detail: CharacterDetailView): Promise<void> {
 it.each(['250ms', '.25s'])(
   '상태 전환 시간이 %s이면 아바타 행과 카드가 함께 0.25초 동안 바뀐다',
   async (time) => {
-    const matchMedia = window.matchMedia
-    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
-      Object.assign(matchMedia(query), { matches: query === MOTION_QUERY })
-    )
+    const setReducedMotion = mockMotionPreference()
     await render({ ...characterDetailFixture('dealer'), avatar: [] })
     const grid = container.querySelector('ul')!
     const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
@@ -97,6 +94,17 @@ it.each(['250ms', '.25s'])(
     expect(cards?.vars.ease).toBe(rows?.vars.ease)
     cards?.pause().progress(0.5)
     expect(Number(card.style.opacity)).toBeCloseTo(0.88, 2)
+
+    setReducedMotion(true)
+    expect(gsap.getTweensOf([grid, card])).toHaveLength(0)
+    expect(card.style.opacity).toBe('')
+    expect(card.style.transform).toBe('')
+    await act(async () => toggle.click())
+    expect(gsap.getTweensOf([grid, card])).toHaveLength(0)
+    setReducedMotion(false)
+    await act(async () => toggle.click())
+    const [resumed] = gsap.getTweensOf(grid)
+    expect(resumed?.duration()).toBe(0.25)
   }
 )
 

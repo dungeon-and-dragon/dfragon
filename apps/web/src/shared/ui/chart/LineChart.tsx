@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react'
-import { LINE_REVEAL, useChartReveal } from './useChartReveal'
+import { LINE_REVEAL } from '#shared/lib/animations/motion-tokens'
+import { useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { ChartLegend } from './ChartLegend'
 import {

@@ -1,11 +1,7 @@
 import gsap from 'gsap'
 import { type RefObject, useLayoutEffect, useRef } from 'react'
-import { cubicBezier, type Motion } from '#shared/lib/animations/gsap-motion'
-
-export const FILL_GROW: Motion = {
-  seconds: 0.8,
-  ease: cubicBezier('season-fill', '0.4,0,0.2,1')
-}
+import type { Motion } from '#shared/lib/animations/motion-tokens'
+import { finishOnReduce, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
 
 export function fillWidth(progress: number): string {
   return `${progress * 100}%`
@@ -16,9 +12,9 @@ export function useTweenedStyle(
   ref: RefObject<HTMLElement | null>,
   property: 'width' | 'opacity',
   value: string | number,
-  motion: Motion,
-  allowed: RefObject<boolean>
+  motion: Motion
 ): void {
+  const preference = useMotionAllowed()
   const placedRef = useRef(false)
 
   useLayoutEffect(() => {
@@ -27,16 +23,29 @@ export function useTweenedStyle(
       return
     }
 
-    if (placedRef.current && allowed.current) {
-      gsap.to(element, { [property]: value, duration: motion.seconds, ease: motion.ease })
-    } else {
+    const state = preference.current
+
+    if (!placedRef.current || !state.allowed) {
+      placedRef.current = true
       gsap.set(element, { [property]: value })
+
+      return
     }
 
-    placedRef.current = true
+    const tween = gsap.to(element, {
+      [property]: value,
+      duration: motion.seconds,
+      ease: motion.ease
+    })
 
-    return () => {
-      gsap.killTweensOf(element, property)
-    }
-  }, [ref, property, value, motion, allowed])
+    return finishOnReduce(
+      preference,
+      () => {
+        tween.progress(1).kill()
+      },
+      () => {
+        tween.kill()
+      }
+    )
+  }, [ref, property, value, motion, preference])
 }

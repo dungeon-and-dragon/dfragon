@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import gsap from 'gsap'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mockMotionPreference } from '#testing/test-support/motion-preference'
 import { BarLineChart } from './BarLineChart'
 import type { LineSeries } from './LineChart'
 
@@ -17,6 +19,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.restoreAllMocks()
 })
 
 async function render(element: React.JSX.Element): Promise<void> {
@@ -61,6 +64,53 @@ describe('BarLineChart', () => {
     lineTick: formatPercent,
     lineValue: formatPercent
   }
+
+  it.each([
+    [3, 0.044],
+    [41, 0.4]
+  ])('SVG 막대 %i개가 차례로 자라다가 모션을 줄이면 바로 끝난다', async (count, lastStart) => {
+    const setReducedMotion = mockMotionPreference()
+    const x = Array.from({ length: count }, (_, index) => {
+      const key = String(index)
+      const title = String(index)
+
+      return { key, title, tick: null }
+    })
+
+    const values = x.map(() => 10)
+
+    await render(
+      <BarLineChart
+        label="주차별 클리어"
+        x={x}
+        bars={[{ ...bars[0]!, values }]}
+        layout="stack"
+        formats={formats}
+      />
+    )
+
+    const marks = [...container.querySelectorAll<SVGElement>('[data-chart-bar]')]
+    expect(marks).toHaveLength(count)
+    const [first] = gsap.getTweensOf(marks[0]!)
+    const [last] = gsap.getTweensOf(marks[count - 1]!)
+    expect(first?.startTime()).toBe(0)
+    expect(last?.startTime()).toBeCloseTo(lastStart, 6)
+    expect(last?.duration()).toBe(0.6)
+    first?.parent?.pause(0.2)
+    const scale = Number(gsap.getProperty(marks[0]!, 'scaleY'))
+    expect(scale).toBeLessThan(1)
+
+    setReducedMotion(true)
+    expect(gsap.getTweensOf(marks)).toHaveLength(0)
+
+    for (const mark of marks) {
+      expect(mark.style.transform).toBe('')
+      expect(mark.getAttribute('transform')).toBeNull()
+    }
+
+    setReducedMotion(false)
+    expect(gsap.getTweensOf(marks)).toHaveLength(0)
+  })
 
   it('범례를 누르면 그 계열 조각을 빼고 마지막 남은 막대 계열은 끄지 않는다', async () => {
     await render(
