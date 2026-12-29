@@ -14,6 +14,7 @@ import {
 } from '#entities/catalog'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { EquipmentTab } from './EquipmentTab'
@@ -57,7 +58,7 @@ async function render(
   detail: CharacterDetailView,
   catalog: RequestHandler = oathCatalogHandlers.notUploaded
 ): Promise<void> {
-  server.use(catalog)
+  server.use(catalog, ...skillWindowHandlers([]))
   await act(async () =>
     root.render(
       <TestQueryClient>
@@ -332,7 +333,7 @@ it('착용한 결정이 없을 때만 빈 상태를 표시한다', async () => {
   expect(upgradeDialog()?.textContent).toContain('착용한 결정이 없습니다.')
 })
 
-it('서약이 없으면 장비 표만 남기고 서약 상세는 숨긴다', async () => {
+it('서약이 없으면 장비 표를 유지하고 서약 상세는 숨긴다', async () => {
   await render({ ...characterDetailFixture('dealer'), oath: null })
 
   expect(container.querySelector('section[aria-label="서약 상세"]')).toBeNull()
@@ -348,7 +349,9 @@ it('장비 탭에 세트 요약을 한 번만 표시하고 세 선택지 중 고
   expect(container.textContent).toContain('야망의 용투 서약2,780pt최종 데미지 +9%')
   expect(container.textContent?.match(/야망의 용투 서약/g)).toHaveLength(1)
   expect(container.textContent).toContain('용투 : 세계를 태우는 불꽃')
-  const cards = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=dialog]')]
+  const cards = [
+    ...section('서약 상세').querySelectorAll<HTMLButtonElement>('button[aria-haspopup=dialog]')
+  ]
   expect(container.textContent).not.toContain('모든 속도 +20%')
   await act(async () => cards[0].click())
   expect(cards.slice(0, 3).map((card) => card.getAttribute('aria-current'))).toEqual([
@@ -380,7 +383,7 @@ it('고르지 않은 선택지 카드도 문구를 조각의 tone 색으로 그�
   await render(characterDetailFixture('dealer'), oathCatalogHandlers.catalog(OATH_CATALOG))
 
   const [, rage, shout] = [
-    ...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=dialog]')
+    ...section('서약 상세').querySelectorAll<HTMLButtonElement>('button[aria-haspopup=dialog]')
   ]
   await act(async () => rage.click())
   expect(hasTone(upgradeDialog()?.querySelector('p span span'), 'rarity-primordial')).toBe(true)
