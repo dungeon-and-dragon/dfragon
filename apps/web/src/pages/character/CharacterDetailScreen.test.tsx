@@ -575,22 +575,28 @@ it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 �
   const [nameLine] = identityLines()
   const favorite = nameLine.querySelector('button[aria-label="즐겨찾기에 더하기"]')
   expect(nameLine.querySelector('h1')?.textContent).toBe('커피')
-  expect(nameLine.querySelector('[role="img"][aria-label^="안개 융화"]')).toBeNull()
   expect(nameLine.lastElementChild).toBe(favorite)
   expect(favorite?.getAttribute('aria-pressed')).toBe('false')
   expect(summary().textContent).not.toContain('장비 시뮬레이터')
   expect(summary().querySelector('a[href$="/simulator"]')).toBeNull()
 })
 
-it('닉네임 옆에 캐릭터 레벨과 구분해 안개 융화 레벨을 표시한다', async () => {
-  await renderLoaded({ ...detailOf(), mistAssimilation: { level: 73, expRate: null, status: [] } })
+it.each([
+  { role: 'dealer', calculator: 'equipment', label: '장비 점수' },
+  { role: 'buffer', calculator: 'buff', label: '버프 점수' }
+] as const)('$label 바로 뒤에 안개 융화 레벨을 표시한다', async ({ role, calculator, label }) => {
+  const card: Card = { role, score: scoreOf({ calculator, value: 392332 }) }
+  await renderLoaded({
+    ...detailOf({ card }),
+    mistAssimilation: { level: 73, expRate: null, status: [] }
+  })
 
-  const [nameLine] = identityLines()
-  const icon = nameLine.querySelector('[role="img"][aria-label="안개 융화 Lv. 73"]')
+  const icon = summary().querySelector('[role="img"][aria-label="안개 융화 Lv. 73"]')
   expect(icon?.getAttribute('title')).toBe('안개 융화 Lv. 73')
   expect(icon?.textContent).toBe('73')
-  expect(textLines()[0]).toBe('커피73')
-  expect(textLines()[2]).toBe('버서커Lv 115')
+  expect(statValue(label).nextElementSibling).toBe(icon)
+  expect(textLines()[0]).toBe('커피')
+  expect(textLines()[2]).toContain('Lv 115')
 })
 
 it('명성과 장비 점수 다음에 갱신 버튼과 갱신 시각을 한 그룹으로 둔다', async () => {
@@ -637,6 +643,7 @@ it('명성과 점수가 없으면 -를 두고, 길드가 없으면 서버 뒤에
 
   expect(statValue('명성').textContent).toBe('-')
   expect(statValue('장비 점수').textContent).toBe('-')
+  expect(summary().querySelector('[role="img"][aria-label^="안개 융화"]')).toBeNull()
   expect(textLines()[1]).toBe('바칼동네커피')
   expect(identityLines()[1].querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
 })
