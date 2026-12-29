@@ -1,87 +1,266 @@
-import {
-  type CharacterDetailView,
-  formatStatValue,
-  type StatusLine,
-  toStatusLayout
-} from '#entities/character'
+import { useState } from 'react'
+import { formatStatValue, type StatusLayout, toStatusLayout } from '#entities/character'
 import type { CharacterTabProps } from './character-tab-props'
 import { detailTabClasses as layout } from './detail-tab-classes'
 
-type NamedStat = CharacterDetailView['status']['status'][number]
-type StatusBuff = CharacterDetailView['status']['buff'][number]
+type HeroStat = StatusLayout['hero'][number]
+type Gauge = StatusLayout['speeds'][number]
 
-export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
-  const { main, rest } = toStatusLayout(detail.status.status.filter(isShownStat))
-  const buffs = detail.status.buff.filter((buff) => buff.name != null)
+const BUFFER_NORMAL_SPEED_BONUS = 14.2
+const BUFFER_AWAKENING_SPEED_EXTRA = 23.4
+const ELEMENT_BASE_DIVISOR = 105 / 0.45
+
+function formatPercent(value: number): string {
+  return `${formatStatValue(value)}%`
+}
+
+function formatGainPercent(value: number): string {
+  const digits = Math.abs(value) < 0.1 ? 3 : 2
+  const formatted = new Intl.NumberFormat('ko-KR', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  }).format(value)
+
+  return `+${formatted}%`
+}
+
+function elementGainPercent(dungeonElement: number, delta: number): number {
+  if (!Number.isFinite(delta) || delta <= 0) {
+    return 0
+  }
+
+  return (100 * delta) / (dungeonElement + ELEMENT_BASE_DIVISOR)
+}
+
+function ElementGainInline({ dungeonElement }: { dungeonElement: number }): React.JSX.Element {
+  const [rawDelta, setRawDelta] = useState('10')
+  const parsed = Number(rawDelta)
+  const gain = elementGainPercent(dungeonElement, parsed)
+
+  function handleDeltaChange(event: React.ChangeEvent<HTMLInputElement>): void {
+    setRawDelta(event.target.value)
+  }
 
   return (
-    <div className={layout.tab}>
-      {main.length > 0 && <StatGrid label="스탯" stats={main} />}
-      {rest.length > 0 && <StatGrid label="그 밖의 스탯" stats={rest} spaced />}
-      {buffs.length > 0 && (
-        <section aria-label="적용 중인 버프" className={layout.section}>
-          <h2 className={layout.heading}>적용 중인 버프</h2>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {buffs.map((buff) => (
-              <StatusBuffRow key={buff.name} buff={buff} />
-            ))}
-          </ul>
-        </section>
-      )}
+    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+      <label className="inline-flex items-center gap-1 text-fg-subtle">
+        <span>+</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={999}
+          step={1}
+          aria-label="속성 강화 증가량"
+          value={rawDelta}
+          onChange={handleDeltaChange}
+          className="num h-control-xs w-[52px] rounded-badge border border-line-input bg-canvas px-2 text-right text-xs text-fg focus-ring"
+        />
+      </label>
+      <span className="num font-semibold text-chart-label-1">{formatGainPercent(gain)}</span>
     </div>
   )
 }
 
-function StatGrid({
-  label,
-  stats,
-  spaced = false
-}: {
-  label: string
-  stats: StatusLine[]
-  spaced?: boolean
-}): React.JSX.Element {
+function EfficiencyFooter({ gain, buffScoreGain }: HeroStat): React.JSX.Element | null {
+  if (buffScoreGain != null) {
+    return (
+      <div className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+        <span className="text-fg-subtle">+100 버프점수</span>
+        <span className="num font-semibold text-score-buffer">
+          {formatGainPercent(buffScoreGain)}
+        </span>
+      </div>
+    )
+  }
+
+  if (gain?.solo == null && gain?.party == null) {
+    return null
+  }
+
   return (
-    <dl
-      aria-label={label}
-      className={`grid grid-cols-4 gap-x-6 max-sm:grid-cols-2${spaced ? ' mt-8' : ''}`}
-    >
-      {stats.map((stat) => (
+    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+      <span className="text-fg-subtle">+100</span>
+      <span className="flex flex-wrap items-center gap-3">
+        {gain?.solo != null && (
+          <span className="inline-flex items-baseline gap-1">
+            <span className="text-fg-subtle">솔플</span>
+            <span className="num font-semibold text-fg">{formatGainPercent(gain.solo)}</span>
+          </span>
+        )}
+        {gain?.party != null && (
+          <span className="inline-flex items-baseline gap-1">
+            <span className="text-fg-subtle">파티</span>
+            <span className="num font-semibold text-chart-label-1">
+              {formatGainPercent(gain.party)}
+            </span>
+          </span>
+        )}
+      </span>
+    </div>
+  )
+}
+
+function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element {
+  const columns =
+    items.length === 3 ? 'grid-cols-3 max-md:grid-cols-1' : 'grid-cols-4 max-md:grid-cols-2'
+
+  return (
+    <dl aria-label="핵심 능력치" className={`m-0 grid gap-3 max-sm:gap-2 ${columns}`}>
+      {items.map((item) => (
         <div
-          key={stat.name}
-          className="flex min-w-0 items-center justify-between gap-2 border-b border-line py-3"
+          key={item.label}
+          className="stat min-w-0 justify-between rounded-control bg-surface px-4 py-3 max-sm:px-3"
         >
-          <dt
-            className={`flex min-w-0 items-center gap-1 ${stat.emphasized ? 'font-semibold text-fg' : 'text-fg-muted'}`}
-          >
-            {stat.name}
-          </dt>
-          <dd className={`shrink-0 num text-fg${stat.emphasized ? ' font-semibold' : ''}`}>
-            {formatStatValue(stat.value)}
-          </dd>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="stat-label truncate">{item.label}</dt>
+              {item.dungeonElement != null && (
+                <span className="num shrink-0 text-xs text-fg-subtle">
+                  던전 {formatStatValue(item.dungeonElement)}
+                </span>
+              )}
+            </div>
+            <dd className="stat-value m-0 truncate text-fg max-sm:text-sm">{item.value}</dd>
+          </div>
+          <EfficiencyFooter {...item} />
+          {item.dungeonElement != null && (
+            <ElementGainInline dungeonElement={item.dungeonElement} />
+          )}
         </div>
       ))}
     </dl>
   )
 }
 
-function isShownStat(
-  stat: NamedStat
-): stat is NamedStat & { name: string; value: number | string } {
-  return stat.name != null && stat.value != null
+function fill(value: number, cap: number): number {
+  return Math.max(0, Math.min(100, (value / cap) * 100))
 }
 
-function StatusBuffRow({ buff }: { buff: StatusBuff }): React.JSX.Element {
-  const values = buff.status
-    .filter(isShownStat)
-    .map((stat) => `${stat.name} ${formatStatValue(stat.value)}`)
-    .join(', ')
+function GaugeRow({
+  item,
+  kind,
+  detail
+}: {
+  item: Gauge
+  kind: 'crit' | 'speed' | 'cooldown'
+  detail?: string
+}): React.JSX.Element {
+  const speed = kind === 'speed'
+  const belowCritCap = kind === 'crit' && item.value < item.cap
+  const critTone = belowCritCap ? 'text-fg-danger' : 'text-chart-label-1'
+  const textTone = kind === 'crit' ? critTone : 'text-fg'
+  const gaugeTone = belowCritCap ? 'bg-chart-8' : 'bg-chart-1'
+  const barTone = speed ? 'bg-chart-base' : gaugeTone
+  const normalTotal = item.value + BUFFER_NORMAL_SPEED_BONUS
+  const awakeningTotal = normalTotal + BUFFER_AWAKENING_SPEED_EXTRA
+  const basePercent = fill(item.value, item.cap)
+  const normalEndPercent = fill(normalTotal, item.cap)
+  const awakeningEndPercent = fill(awakeningTotal, item.cap)
 
   return (
-    <li className="flex items-baseline gap-2">
-      <span className="font-semibold">{buff.name}</span>
-      {buff.level != null && <span className="num text-fg-subtle">{`Lv ${buff.level}`}</span>}
-      {values !== '' && <span className="text-fg-muted tabular-nums">{values}</span>}
+    <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
+      <div className="grid grid-cols-[120px_minmax(0,1fr)_120px] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2">
+        <span className="truncate text-sm text-fg-muted">{item.label}</span>
+        <span
+          aria-hidden="true"
+          className="relative flex h-[10px] overflow-hidden bg-inset max-sm:order-3 max-sm:col-span-2"
+        >
+          <span className={`block h-full ${barTone}`} style={{ width: `${basePercent}%` }} />
+          {speed && (
+            <>
+              <span
+                className="block h-full bg-chart-3"
+                style={{ width: `${normalEndPercent - basePercent}%` }}
+              />
+              <span
+                className="block h-full bg-chart-4"
+                style={{ width: `${awakeningEndPercent - normalEndPercent}%` }}
+              />
+            </>
+          )}
+        </span>
+        <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
+          {formatPercent(item.value)}
+          <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${item.cap}%`}</span>
+        </span>
+      </div>
+      {detail && <span className="num text-right text-xs text-fg-subtle">{detail}</span>}
+      {speed && (
+        <div className="num flex items-center justify-end gap-3 text-xs">
+          <span className="text-fg-success">{`평상시 ${formatPercent(normalTotal)}`}</span>
+          <span className="text-fg-warning">{`아포 ${formatPercent(awakeningTotal)}`}</span>
+        </div>
+      )}
     </li>
+  )
+}
+
+function SpeedLegend(): React.JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-xs text-fg-subtle">
+      <span className="inline-flex items-center gap-1">
+        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-base" />
+        <span>현재</span>
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-3" />
+        <span>평상시 +{BUFFER_NORMAL_SPEED_BONUS}%p</span>
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-4" />
+        <span>아포 추가 +{BUFFER_AWAKENING_SPEED_EXTRA}%p</span>
+      </span>
+    </div>
+  )
+}
+
+export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
+  const { hero, crits, cooldown, speeds, detailsTitle, details } = toStatusLayout(detail)
+  const gaugeHeading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
+
+  return (
+    <div className={`${layout.tab} max-sm:gap-4 max-sm:p-3`}>
+      {hero.length > 0 && <HeroStrip items={hero} />}
+
+      <div className="grid grid-cols-2 gap-8 max-md:grid-cols-1 max-md:gap-6">
+        {(crits.length > 0 || cooldown || speeds.length > 0) && (
+          <section aria-label={gaugeHeading} className={layout.section}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-strong pb-2">
+              <h2 className="m-0 text-sm font-semibold text-fg">{gaugeHeading}</h2>
+              {speeds.length > 0 && <SpeedLegend />}
+            </div>
+            <ul className="m-0 list-none p-0">
+              {crits.map((crit) => (
+                <GaugeRow kind="crit" key={crit.label} item={crit} />
+              ))}
+              {cooldown && <GaugeRow kind="cooldown" item={cooldown} detail={cooldown.detail} />}
+              {speeds.map((speed) => (
+                <GaugeRow kind="speed" key={speed.label} item={speed} />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {details.length > 0 && (
+          <section aria-label={detailsTitle} className={layout.section}>
+            <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
+              {detailsTitle}
+            </h2>
+            <dl className="m-0 flex flex-col">
+              {details.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex min-w-0 items-center justify-between gap-4 border-b border-line py-3 last:border-b-0"
+                >
+                  <dt className="truncate text-fg-muted">{row.label}</dt>
+                  <dd className="num m-0 shrink-0 font-semibold text-fg">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+      </div>
+    </div>
   )
 }

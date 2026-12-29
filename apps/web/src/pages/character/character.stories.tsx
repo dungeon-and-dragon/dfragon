@@ -1,3 +1,4 @@
+import { MALE_CRUSADER_JOB } from '@dfragon/lib'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HttpResponse, http } from 'msw'
 import {
@@ -151,7 +152,160 @@ export const 아바타: Story = tabStory('avatar')
 
 export const 장비버퍼: Story = tabStory('equipment', storyCharacterDetail('buffer'))
 
-export const 스탯: Story = tabStory('status')
+function statusStory(
+  role: 'dealer' | 'buffer',
+  statusAnalysis: CharacterDetailView['statusAnalysis'],
+  job: Partial<CharacterDetailView['character']> = {},
+  values: Record<string, number> = {}
+): Story {
+  const detail = storyCharacterDetail(role)
+  const status = detail.status.status.map(({ name, value }) => {
+    const statValue = name != null ? (values[name] ?? value) : value
+
+    return { name, value: statValue }
+  })
+
+  return tabStory('status', {
+    ...detail,
+    character: { ...detail.character, ...job },
+    status: { ...detail.status, status },
+    statusAnalysis
+  })
+}
+
+export const 스탯: Story = statusStory('dealer', {
+  dungeonCrit: { physical: 105.5, magical: 67.5 },
+  efficiency: {
+    role: 'dealer',
+    mainStat: '힘',
+    dungeonElement: 436,
+    mainStatGain: { solo: 1.56, party: 0.083 },
+    attackGain: { solo: 2.93, party: 0.289 }
+  }
+})
+
+export const 스탯물리고정: Story = {
+  ...statusStory(
+    'dealer',
+    {
+      dungeonCrit: { physical: 95.3, magical: null },
+      efficiency: {
+        role: 'dealer',
+        mainStat: '힘',
+        dungeonElement: 302,
+        mainStatGain: { solo: 1.82, party: 0.083 },
+        attackGain: { solo: 2.32, party: 0.281 }
+      }
+    },
+    {
+      jobName: '귀검사(여)',
+      jobGrowName: '眞 블레이드',
+      jobId: '1645c45aabb008c98406b3a16447040d',
+      jobGrowId: '92da05ec93fb43406e193ffb9a2a629b'
+    },
+    {
+      힘: 4542,
+      '독립 공격': 4218,
+      '암속성 강화': 172,
+      '암속성 피해': 82.4,
+      '화속성 강화': 150,
+      '수속성 강화': 150,
+      '명속성 강화': 150,
+      '공격 속도': 95.8,
+      '캐스팅 속도': 75.5,
+      '이동 속도': 87.6,
+      '쿨타임 감소': 15,
+      '최종 쿨타임 감소율': 15,
+      '공격력 증가': 63790.5,
+      '공격력 증폭': 31,
+      '특수 오브젝트 데미지': 15,
+      '최종 데미지 증가': 1912304.1
+    }
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const delta = await canvas.findByRole('spinbutton', { name: '속성 강화 증가량' })
+    await userEvent.clear(delta)
+    await userEvent.type(delta, '15')
+    await userEvent.tab()
+    await canvas.findByText('+2.80%')
+  }
+}
+
+export const 스탯컨버전: Story = statusStory(
+  'dealer',
+  {
+    dungeonCrit: { physical: 102.5, magical: 96.5 },
+    efficiency: {
+      role: 'dealer',
+      mainStat: '힘',
+      dungeonElement: 442,
+      mainStatGain: { solo: 1.61, party: 0.083 },
+      attackGain: { solo: 3.11, party: 0.29 }
+    }
+  },
+  {
+    jobName: '마법사(여)',
+    jobGrowName: '眞 배틀메이지',
+    jobId: '3909d0b188e9c95311399f776e331da5',
+    jobGrowId: '6d459bc74ba73ee4fe5cdc4655400193'
+  },
+  {
+    힘: 5240,
+    지능: 5180,
+    '물리 공격': 3120,
+    '마법 공격': 3080,
+    '수속성 강화': 312,
+    '수속성 피해': 145.4,
+    '쿨타임 감소': 66,
+    '쿨타임 회복속도': 15,
+    '최종 쿨타임 감소율': 70,
+    '공격 속도': 148.5,
+    '캐스팅 속도': 132,
+    '이동 속도': 144,
+    '공격력 증가': 71644.5,
+    '공격력 증폭': 71,
+    '특수 오브젝트 데미지': 18,
+    '최종 데미지 증가': 148920000
+  }
+)
+
+export const 스탯남크루세이더: Story = statusStory(
+  'buffer',
+  {
+    dungeonCrit: { physical: null, magical: 98.5 },
+    efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 0.94 }
+  },
+  {
+    ...MALE_CRUSADER_JOB,
+    jobName: '프리스트(남)',
+    jobGrowName: '眞 크루세이더'
+  },
+  {
+    체력: 6594,
+    정신력: 7184,
+    버프력: 310763,
+    '버프력 증폭': 18,
+    '독립 공격': 3004,
+    '수속성 강화': 146,
+    '수속성 피해': 70.7,
+    '쿨타임 감소': 65,
+    '최종 쿨타임 감소율': 65,
+    '공격 속도': 105,
+    '캐스팅 속도': 111.5,
+    '이동 속도': 108,
+    '공격력 증가': 71104.5,
+    '공격력 증폭': 69,
+    '특수 오브젝트 데미지': 23,
+    '최종 데미지 증가': 11755784
+  }
+)
+
+export const 스탯뮤즈: Story = statusStory('buffer', {
+  dungeonCrit: { physical: null, magical: 125.5 },
+  efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 0.91 }
+})
+
+export const 스탯분석없음: Story = tabStory('status')
 
 export const 이력: Story = tabStory('history')
 

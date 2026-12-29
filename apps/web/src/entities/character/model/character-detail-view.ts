@@ -92,6 +92,18 @@ const buffSkillInfo = section({
   option: section({ level: count, maxLevel: count.optional(), desc: text, values: list(text) })
 })
 
+const damageGain = section({ solo: count, party: count })
+const efficiency = z.discriminatedUnion('role', [
+  z.object({
+    role: z.literal('dealer'),
+    mainStat: text,
+    dungeonElement: count,
+    mainStatGain: damageGain,
+    attackGain: damageGain
+  }),
+  z.object({ role: z.literal('buffer'), mainStat: text, buffScoreGain: count })
+])
+
 export const characterDetailViewSchema = z.object({
   character: characterIdentitySchema.extend({
     characterName: text,
@@ -157,6 +169,10 @@ export const characterDetailViewSchema = z.object({
       creature: list(z.object({ ...itemShape, ...buffItem }))
     })
   }),
+  statusAnalysis: section({
+    dungeonCrit: section({ physical: count, magical: count }),
+    efficiency: efficiency.nullable().catch(null)
+  }).optional(),
   status: group({
     status: list(namedStat),
     buff: list(z.object({ name: text, level: count, status: list(namedStat) }))

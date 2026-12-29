@@ -63,7 +63,7 @@ export {
   ENHANCEMENT_KIND_LABELS,
   formatEnhancementValue
 } from './lib/timeline-format'
-export type { StatusLine } from './lib/status-layout'
+export type { StatusLayout } from './lib/status-layout'
 export type {
   CharacterCandidate,
   CharacterCard,
