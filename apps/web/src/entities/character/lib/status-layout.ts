@@ -194,12 +194,10 @@ function numericStats(rows: CharacterDetailView['status']['status']): Stats {
   return stats
 }
 
-export function toStatusLayout(detail: CharacterDetailView): StatusLayout {
-  const { character, card, skillStyle, status, statusAnalysis } = detail
-  const stats = numericStats(status.status)
-  const efficiency = statusAnalysis?.efficiency
+function statusJobOf(detail: CharacterDetailView) {
+  const { character, card, skillStyle, statusAnalysis } = detail
   const cardRole = card?.role === 'synergy' ? null : card?.role
-  const role = cardRole ?? efficiency?.role
+  const role = cardRole ?? statusAnalysis?.efficiency?.role
   const jobId = character.jobId ?? ''
   const jobGrowId = character.jobGrowId ?? ''
   const style = skillStyle?.style
@@ -211,10 +209,58 @@ export function toStatusLayout(detail: CharacterDetailView): StatusLayout {
       skills.some((skill) => skill.name === MALE_CRUSADER_DEALER_SKILL)
     )
   const job = jobStatusOf(jobId, jobGrowId, isBattleCrusader ? 'dealer' : role)
+  const resolvedRole = job?.role ?? role
 
+  return { job, role: resolvedRole }
+}
+
+function criticalGauges(
+  types: JobStatus['critType'],
+  crit: Analysis['dungeonCrit'] | undefined,
+  dungeonCrit?: Analysis['dungeonCrit'],
+  townStats?: Stats
+): Gauge[] {
+  return types.flatMap((type) => {
+    const label = `${attackNames[type]} 크리티컬`
+    const value = crit?.[type] ?? dungeonCrit?.[type] ?? townStats?.get(label)
+
+    if (value == null) {
+      return []
+    }
+
+    return [{ label, value, cap: 100 }]
+  })
+}
+
+export function dealerCriticalRateOf(detail: CharacterDetailView): number | null {
+  const { job, role } = statusJobOf(detail)
+  if (role !== 'dealer') {
+    return null
+  }
+
+  const { status, statusAnalysis } = detail
+  const crits = criticalGauges(
+    (job ?? allStats).critType,
+    statusAnalysis?.combat?.crit,
+    statusAnalysis?.dungeonCrit,
+    numericStats(status.status)
+  )
+
+  if (!crits.length) {
+    return null
+  }
+
+  return Math.max(...crits.map(({ value }) => value))
+}
+
+export function toStatusLayout(detail: CharacterDetailView): StatusLayout {
+  const { status, statusAnalysis } = detail
+  const stats = numericStats(status.status)
+  const efficiency = statusAnalysis?.efficiency
+  const { job, role } = statusJobOf(detail)
   const profile = job ?? allStats
   const main = lines(stats, profile.mainStat)
-  const isBuffer = (job?.role ?? role) === 'buffer'
+  const isBuffer = role === 'buffer'
   const hero: HeroStat[] = []
   const details: DetailLine[] = []
 
@@ -263,18 +309,12 @@ export function toStatusLayout(detail: CharacterDetailView): StatusLayout {
   }
 
   function combatGauges(combat: Analysis['combat'], solo: boolean): CombatStats {
-    const crits = profile.critType.flatMap((type) => {
-      const label = `${attackNames[type]} 크리티컬`
-      const fallback = solo ? null : (statusAnalysis?.dungeonCrit?.[type] ?? stats.get(label))
-      const value = combat?.crit?.[type] ?? fallback
-
-      if (value == null) {
-        return []
-      }
-
-      return [{ label, value, cap: 100 }]
-    })
-
+    const crits = criticalGauges(
+      profile.critType,
+      combat?.crit,
+      solo ? undefined : statusAnalysis?.dungeonCrit,
+      solo ? undefined : stats
+    )
     const speedGauges = speeds.flatMap(({ key, label, cap }) => {
       const speed = combat?.speeds[key]
       const value = speed?.value ?? (solo ? null : stats.get(label))

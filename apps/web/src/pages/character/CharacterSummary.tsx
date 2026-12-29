@@ -5,7 +5,9 @@ import {
   type CharacterDetailView,
   type CharacterIdentity,
   characterImageUrl,
+  dealerCriticalRateOf,
   displayJobName,
+  formatStatValue,
   SCORE_TONES,
   toScoreView,
   ServerBadge,
@@ -35,8 +37,9 @@ const STATS =
 const STAT = 'stat items-start whitespace-nowrap xl:min-w-[104px] max-md:[&_.stat-value]:text-sm'
 const REFRESH = 'flex flex-col items-center gap-1 justify-self-end'
 const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
-const MIST_VALUE = 'flex items-center md:h-(--text-xl--line-height)'
-const MIST_LEVEL = 'num flex items-baseline gap-1 text-sm font-semibold text-fg'
+const ENHANCEMENT_STAT = 'stat items-start whitespace-nowrap'
+const ENHANCEMENT_VALUE = 'flex items-center md:h-(--text-xl--line-height)'
+const ENHANCEMENT_NUMBER = 'num text-sm font-semibold text-fg'
 const MIST_LEVEL_PREFIX = 'font-sans text-xs font-normal text-fg-subtle'
 
 export function CharacterSummary({
@@ -119,7 +122,10 @@ export function CharacterSummary({
       <div className={STATS}>
         <FameStat fame={character.fame} />
         <ScoreStat card={detail.card} />
-        <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
+        <CharacterSummaryEnhancements
+          mistLevel={detail.mistAssimilation?.level}
+          criticalRate={dealerCriticalRateOf(detail)}
+        >
           {buff !== null && <BuffStrip view={buff} character={character} />}
         </CharacterSummaryEnhancements>
       </div>
@@ -250,12 +256,14 @@ function ScoreStat({ card }: { card: CharacterDetailView['card'] }): React.JSX.E
 
 export function CharacterSummaryEnhancements({
   mistLevel,
+  criticalRate,
   children
 }: {
   mistLevel: number | null | undefined
+  criticalRate?: number | null
   children?: ReactNode
 }): React.JSX.Element | null {
-  if (mistLevel == null && !children) {
+  if (mistLevel == null && criticalRate == null && !children) {
     return null
   }
 
@@ -263,10 +271,10 @@ export function CharacterSummaryEnhancements({
     <>
       <span aria-hidden="true" className="my-auto h-8 w-px shrink-0 bg-line max-md:hidden" />
       {mistLevel != null && (
-        <div className="stat items-start whitespace-nowrap">
+        <div className={ENHANCEMENT_STAT}>
           <span className="stat-label">안개 융화</span>
-          <span className={MIST_VALUE}>
-            <span className={MIST_LEVEL}>
+          <span className={ENHANCEMENT_VALUE}>
+            <span className={`${ENHANCEMENT_NUMBER} flex items-baseline gap-1`}>
               <span className={MIST_LEVEL_PREFIX}>Lv.</span>
               {formatNumber(mistLevel)}
             </span>
@@ -274,6 +282,14 @@ export function CharacterSummaryEnhancements({
         </div>
       )}
       {children}
+      {criticalRate != null && (
+        <div className={ENHANCEMENT_STAT}>
+          <span className="stat-label">크리티컬</span>
+          <span className={ENHANCEMENT_VALUE}>
+            <span className={ENHANCEMENT_NUMBER}>{formatStatValue(criticalRate)}%</span>
+          </span>
+        </div>
+      )}
     </>
   )
 }
