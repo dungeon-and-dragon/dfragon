@@ -757,7 +757,16 @@ it('선택 버튼의 아이콘에 마우스를 올리면 그 아이템의 정보
       const itemId = String(params.itemId)
       requestedItemIds.push(itemId)
 
-      return HttpResponse.json(storyItemDetail(itemId))
+      const item = storyItemDetail(itemId)
+
+      return HttpResponse.json({
+        ...item,
+        status: [
+          ...item.status,
+          { name: '공격력 증가', value: '21981%' },
+          { name: '버프력', value: '1650' }
+        ]
+      })
     })
   )
   await waitForScores([
@@ -774,8 +783,11 @@ it('선택 버튼의 아이콘에 마우스를 올리면 그 아이템의 정보
   })
 
   await vi.waitFor(() => {
-    expect(document.body.textContent).toContain('레벨제한115')
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('레벨제한115')
   })
+  const tooltip = document.querySelector('[role="tooltip"]')!
+  expect(tooltip.textContent).toContain('공격력 증가21,981%')
+  expect(tooltip.textContent).not.toContain('버프력')
   expect(requestedItemIds).toEqual(['efef96c0ebc3ace0a7aed5bb82b4ff67'])
   expect(pressedSlotItem('칭호 교체')).toBe('프로스트의 전설 플래티넘')
 })

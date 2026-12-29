@@ -272,6 +272,43 @@ it.each(['무기', '상의', '머리어깨'])(
   }
 )
 
+it.each([
+  { role: 'dealer', visible: ['공격력 증가', '최종 데미지 증가'] },
+  { role: 'buffer', visible: ['버프력'] }
+] as const)('$role 캐릭터의 벨트 tooltip은 관련 스탯을 표시한다', async ({ role, visible }) => {
+  server.use(
+    http.get(ITEM_DETAIL_URL, ({ params }) =>
+      HttpResponse.json({
+        ...storyItemDetail(String(params.itemId)),
+        name: '합성 벨트',
+        status: [
+          { name: '모든 상태 이상 내성', value: '24%' },
+          { name: '물리 피해 감소', value: '10%' },
+          { name: '마법 피해 감소', value: '10%' },
+          { name: '공격력 증가', value: '21981%' },
+          { name: '최종 데미지 증가', value: '60%' },
+          { name: '버프력', value: '1650' }
+        ]
+      })
+    )
+  )
+  await render(characterDetailFixture(role))
+
+  const row = [...container.querySelectorAll<HTMLTableRowElement>('tbody tr')].find(
+    (row) => row.cells[0].textContent === '벨트'
+  )!
+  const trigger = row.cells[1].querySelector<HTMLElement>('[tabindex="0"]')!
+  await act(async () => {
+    trigger.focus()
+  })
+
+  await vi.waitFor(() => {
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('합성 벨트')
+  })
+  const names = document.querySelectorAll('[role="tooltip"] .item-card-status li > :first-child')
+  expect([...names].map((name) => name.textContent)).toEqual(visible)
+})
+
 it('itemId가 있는 장비, 오라, 크리쳐의 tooltip trigger에 Tab으로 focus할 수 있다', async () => {
   const detail = characterDetailFixture('dealer')
   Object.assign(detail.equipment.equipment[1], { itemId: null })
