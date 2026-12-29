@@ -31,7 +31,9 @@ export type EquipmentReinforce = Readonly<{ kind: 'amplify' | 'enhance'; value: 
 
 export type EquipmentRow = ItemView &
   Readonly<{
+    slotId: string | null
     slotName: string | null
+    exalted: boolean
     tune: string | null
     reinforce: EquipmentReinforce | null
     refine: number | null
@@ -191,7 +193,9 @@ function toEquipmentRow(item: EquipmentItem, role: EnchantRole): EquipmentRow {
 
   return {
     ...toItemView(item),
+    slotId: item.slotId,
     slotName: item.slotName,
+    exalted: item.exaltedInfo !== null,
     tune: highestTune(item),
     reinforce: toReinforce(item),
     refine,
