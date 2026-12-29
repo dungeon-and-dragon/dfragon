@@ -7,7 +7,8 @@ function isExternal(id: string) {
   const isReact = id === 'react' || id.startsWith('react/')
   const isReactDom = id === 'react-dom' || id.startsWith('react-dom/')
   const isReactTable = id === '@tanstack/react-table'
-  const isRuntimeDependency = isBaseUi || isReact || isReactDom || isReactTable
+  const isLib = id === '@dfragon/lib' || id.startsWith('@dfragon/lib/')
+  const isRuntimeDependency = isBaseUi || isReact || isReactDom || isReactTable || isLib
 
   return isRuntimeDependency
 }
