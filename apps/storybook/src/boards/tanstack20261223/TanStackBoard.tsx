@@ -396,7 +396,11 @@ function CharacterRows({
   table: Table<BoardCharacter>
   columns: Column<BoardCharacter>[]
 }) {
-  const rows = table.getRowModel().rows
+  // 접는 동안에도 자식 셀이 남아 있어야 하므로 현재 페이지의 그룹에서 정렬된 하위 행을 읽는다.
+  const rows = table
+    .getRowModel()
+    .rows.filter((row) => row.depth === 0)
+    .flatMap((row) => [row, ...row.subRows])
 
   if (rows.length === 0) {
     return (
@@ -410,6 +414,7 @@ function CharacterRows({
 
   return rows.map((row) => {
     const grouped = row.getIsGrouped()
+    const groupOpen = row.getParentRow()?.getIsExpanded()
     const cells = row.getVisibleCells()
 
     function renderDetail(props: React.ComponentPropsWithRef<'div'>) {
@@ -426,9 +431,19 @@ function CharacterRows({
 
     return (
       <Fragment key={row.id}>
-        <tr data-group={grouped || undefined} aria-selected={row.getIsSelected() || undefined}>
+        <tr
+          data-group={grouped || undefined}
+          data-member={groupOpen != null || undefined}
+          inert={groupOpen === false}
+          aria-selected={row.getIsSelected() || undefined}
+        >
           {cells.map((cell) => {
             const { column } = cell
+            const content = grouped ? (
+              <GroupValue row={row} column={column} />
+            ) : (
+              flexRender(column.columnDef.cell, cell.getContext())
+            )
 
             return (
               <td
@@ -437,17 +452,21 @@ function CharacterRows({
                 data-column={column.id}
                 {...pinnedCellProps(column)}
               >
-                {grouped ? (
-                  <GroupValue row={row} column={column} />
+                {groupOpen != null ? (
+                  <Collapsible.Root open={groupOpen} render={renderRows}>
+                    <Collapsible.Panel>
+                      <div className="tanstack-member-cell">{content}</div>
+                    </Collapsible.Panel>
+                  </Collapsible.Root>
                 ) : (
-                  flexRender(column.columnDef.cell, cell.getContext())
+                  content
                 )}
               </td>
             )
           })}
         </tr>
         {!grouped && (
-          <Collapsible.Root open={row.getIsExpanded()} render={renderRows}>
+          <Collapsible.Root open={groupOpen !== false && row.getIsExpanded()} render={renderRows}>
             <Collapsible.Panel render={renderDetail} />
           </Collapsible.Root>
         )}
