@@ -202,3 +202,66 @@ test('Tailwind variant 안의 조합자와 따옴표를 유지하고 HTML의 실
   assert.ok(html[0].startsWith('demo.html:3 '))
   assert.ok(html[1].startsWith('demo.html:5 ') && html[1].endsWith('[&>svg]:duration-150'))
 })
+
+test('자식의 반복 애니메이션은 같은 대상에 동작 줄이기가 적용돼야 한다', () => {
+  for (const classes of [
+    '[&>svg]:animate-spin motion-reduce:animate-none',
+    '[&>svg]:animate-spin motion-reduce:[&>span]:animate-none',
+    'animate-spin [&>svg]:motion-reduce:animate-none',
+    'before:animate-spin after:motion-reduce:animate-none',
+    'animate-spin motion-reduce:animate-none [&>svg]:animate-spin',
+    '[&>svg]:animate-spin md:[&>svg]:motion-reduce:animate-none',
+    '[&>svg]:animate-[spin_var(--beat)_infinite] motion-reduce:animate-none'
+  ]) {
+    const issues = check('test.tsx', `<div className="${classes}" />`)
+    assert.equal(issues.length, 1, classes)
+    assert.ok(issues[0].includes('반복 애니메이션'), classes)
+  }
+
+  for (const classes of [
+    '[&>svg]:motion-safe:animate-spin',
+    'motion-safe:[&>svg]:animate-spin',
+    '[&>svg]:animate-spin [&>svg]:motion-reduce:animate-none',
+    'motion-reduce:[&>svg]:animate-none [&>svg]:animate-spin',
+    'md:[&>svg]:animate-spin md:motion-reduce:[&>svg]:animate-none',
+    '[&:hover>svg]:animate-spin motion-reduce:[&:hover>svg]:animate-none'
+  ]) {
+    assert.deepEqual(check('test.tsx', `<div className="${classes}" />`), [], classes)
+  }
+})
+
+test('JSX style의 중첩 속성, 인덱스 접근에서 선택한 객체의 모션만 검사한다', () => {
+  const setup = `
+    const button = { transition: 'opacity 200ms' }
+    const styles = { button: { transition: 'opacity 200ms' }, label: { color: 'red' } }
+    const group = { styles, button }
+    const typed: Record<string, CSSProperties> = { button }
+    const checked = { button } satisfies Record<string, CSSProperties>
+    const list = [styles.label, button]
+    const key = 'button'
+  `
+
+  for (const expression of [
+    'styles.button',
+    "styles['button']",
+    'styles[key]',
+    'group.button',
+    'typed.button',
+    "checked['button']",
+    'list[1]',
+    "group.styles['button']",
+    "group['styles'].button",
+    "group['styles']['button']",
+    "{ ...group.styles['button'] }"
+  ]) {
+    const issues = check('test.tsx', `${setup} const node = <div style={${expression}} />`)
+    assert.equal(issues.length, 1, expression)
+    assert.ok(issues[0].endsWith('— transition'), expression)
+  }
+
+  const safe = check(
+    'test.tsx',
+    `${setup} const node = <div style={{ ...group.styles['label'], ...list[0] }} />`
+  )
+  assert.deepEqual(safe, [])
+})
