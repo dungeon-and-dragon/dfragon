@@ -865,6 +865,7 @@ it('행 선택과 펼침이 정렬과 필터를 거쳐도 같은 행 ID에 유�
   }
 
   await render(<InteractiveTable />)
+  expect(container.querySelector('tr[data-detail]')).toBeNull()
   await act(async () => {
     holder.current?.toggleRowSelected('c2', true)
     holder.current?.toggleRowExpanded('c2', true)
@@ -872,7 +873,11 @@ it('행 선택과 펼침이 정렬과 필터를 거쳐도 같은 행 ID에 유�
   expect(holder.current?.selectedRows.map((row) => row.id)).toEqual(['c2'])
   expect(holder.current?.hiddenSelectedCount).toBe(0)
   expect(container.querySelector('tr[aria-selected="true"]')?.textContent).toContain('캐릭터2')
-  expect(container.querySelector('[data-detail-id="c2"]')?.textContent).toBe('캐릭터2 상세')
+  expect(
+    container.querySelector(
+      'tr[data-detail] > td > .collapsible-panel[data-open] [data-detail-id="c2"]'
+    )?.textContent
+  ).toBe('캐릭터2 상세')
 
   await act(async () => holder.current?.toggleSort('fame', false))
   expect(holder.current?.selectedRows.map((row) => row.id)).toEqual(['c2'])

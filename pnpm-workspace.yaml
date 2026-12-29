@@ -49,6 +49,7 @@ catalog:
   onnxruntime-web: 1.31.1
   p-queue: 10.0.0
   pngjs: 7.0.0
+  postcss: 8.5.32
   prisma: 7.10.1
   react: 19.3.1
   react-dom: 19.3.1

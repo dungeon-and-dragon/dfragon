@@ -6,8 +6,12 @@ import {
   Checkbox,
   Chip,
   ChipGroup,
+  Collapsible,
   ConfirmPopover,
+  Dialog,
+  Drawer,
   IconButton,
+  MotionChevron,
   NumberField,
   Pagination,
   Popover,
@@ -1273,3 +1277,70 @@ describe('Tooltip의 터치 탭', () => {
     expect(tooltip()).toBeNull()
   })
 })
+
+it('접기 버튼은 같은 화살표를 유지하고 열린 패널과 연결된다', async () => {
+  await render(
+    <Collapsible.Root>
+      <Collapsible.Trigger>
+        <MotionChevron variant="tree" />
+        캐릭터 정보
+      </Collapsible.Trigger>
+      <Collapsible.Panel>장비 점수</Collapsible.Panel>
+    </Collapsible.Root>
+  )
+  const button = getByRole('button', '캐릭터 정보')
+  const icon = button.querySelector('svg.motion-chevron-tree')
+  expect(icon).not.toBeNull()
+  expect(button.hasAttribute('data-panel-open')).toBe(false)
+  await click(button)
+  const panel = container.querySelector<HTMLElement>('.collapsible-panel')
+  expect(panel?.textContent).toBe('장비 점수')
+  expect(panel?.style.getPropertyValue('--collapsible-panel-height')).toBeTruthy()
+  expect(button.getAttribute('aria-controls')).toBe(panel?.id)
+  expect(button.hasAttribute('data-panel-open')).toBe(true)
+  expect(button.querySelector('svg')).toBe(icon)
+  await click(button)
+  expect(button.hasAttribute('data-panel-open')).toBe(false)
+  expect(button.querySelector('svg')).toBe(icon)
+})
+
+it.each([
+  ['drawer', Drawer],
+  ['dialog', Dialog]
+] as const)('%s는 패널과 배경을 함께 열고 닫는다', async (name, Overlay) => {
+  await render(
+    <Overlay.Root>
+      <Overlay.Trigger>열기</Overlay.Trigger>
+      <Overlay.Popup>
+        <Overlay.Title>메뉴</Overlay.Title>
+        <Overlay.Close>닫기</Overlay.Close>
+      </Overlay.Popup>
+    </Overlay.Root>
+  )
+  const trigger = getByRole('button', '열기')
+  await click(trigger)
+  expect(document.querySelector(`.${name}-panel[role="dialog"]`)).not.toBeNull()
+  expect(document.querySelector(`.${name}-backdrop`)).not.toBeNull()
+  await click(getByRole('button', '닫기'))
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  await vi.waitFor(() => {
+    expect(document.querySelector(`.${name}-panel`)).toBeNull()
+    expect(document.querySelector(`.${name}-backdrop`)).toBeNull()
+  })
+})
+
+it.each([false, 'trap-focus'] as const)(
+  'modal=%s인 대화 상자는 바깥을 덮는 배경을 만들지 않는다',
+  async (modal) => {
+    await render(
+      <Dialog.Root modal={modal} defaultOpen>
+        <Dialog.Popup>
+          <Dialog.Title>메뉴</Dialog.Title>
+          <Dialog.Close>닫기</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Root>
+    )
+    expect(document.querySelector('.dialog-panel[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('.dialog-backdrop')).toBeNull()
+  }
+)

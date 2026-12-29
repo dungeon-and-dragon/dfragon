@@ -1,0 +1,9 @@
+.motion-track {
+  transition: transform var(--sample-transition);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-beat {
+    animation: status-live calc(var(--beat) * 2) steps(1, end) infinite;
+  }
+}

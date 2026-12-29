@@ -1,0 +1,323 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { motionChecker } from '../check-motion.mjs'
+
+const check = await motionChecker()
+
+test('직접 쓴 CSS 시간, 곡선과 같은 selector에서 멈추지 않는 반복을 차단한다', () => {
+  const issues = check(
+    'test.css',
+    `
+    .tab { transition: opacity 180ms; }
+    .chip { transition-duration: .25s; }
+    .card { transition-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+    .spin { animation: var(--animate-spin); }
+    .live { animation: blink var(--beat) steps(1, end) infinite; }
+    @media (prefers-reduced-motion: reduce) { .other { animation: none; } }
+  `
+  )
+
+  assert.equal(issues.length, 5)
+  for (const value of ['180ms', '.25s', 'cubic-bezier', '--animate-spin', 'infinite']) {
+    assert.ok(
+      issues.some((issue) => issue.includes(value)),
+      value
+    )
+  }
+})
+
+test('토큰으로 전환하고 동작을 허용할 때만 반복하는 CSS와 JSX는 통과한다', () => {
+  assert.deepEqual(
+    check(
+      'test.css',
+      `
+    .card { transition: transform var(--duration-state) var(--ease-standard); }
+    .spin { animation: var(--animate-spin); }
+    @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+    @media (prefers-reduced-motion: no-preference) {
+      .live { animation: blink calc(var(--beat) * 2) steps(1, end) infinite; }
+    }
+  `
+    ),
+    []
+  )
+  assert.deepEqual(
+    check(
+      'test.tsx',
+      `
+    // duration-200
+    const color = 'transition-colors duration-hover ease-standard'
+    const slide = <div className="transition-[left,width] duration-state motion-safe:animate-spin" />
+    const spin = <span className="animate-spin motion-reduce:animate-none" />
+  `
+    ),
+    []
+  )
+})
+
+test('variant와 조건부 문자열에서도 모션 utility와 JSX inline style을 검사한다', () => {
+  const classes = [
+    'duration-150',
+    'hover:duration-[.2s]',
+    'ease-[linear]',
+    'transition-all',
+    'duration-slow',
+    'ease-in',
+    'animate-spin',
+    'motion-safe:animate-unknown',
+    'transition-missing',
+    '[transition:opacity_125ms]',
+    '[animation:spin_var(--beat)_infinite]'
+  ]
+  for (const token of classes) {
+    const issues = check('test.tsx', `<span className={on ? '${token}' : ''} />`)
+    assert.equal(issues.length, 1, token)
+    assert.ok(issues[0].includes(token), token)
+  }
+
+  const issues = check(
+    'test.tsx',
+    `
+    <span style={{ transition: value, animation: 'var(--animate-spin)', transitionDuration: time }} />
+  `
+  )
+  assert.equal(issues.length, 3)
+  for (const name of ['transition', 'animation', 'transitionDuration']) {
+    assert.ok(
+      issues.some((issue) => issue.endsWith('— ' + name)),
+      name
+    )
+  }
+})
+
+test('기존 예외는 같은 파일에서 한 번만 허용한다', () => {
+  const path = 'apps/web/src/pages/weekly/SeasonBackdrop.tsx'
+  const issues = check(path, '<div className="duration-450 duration-450 duration-300" />')
+  assert.equal(issues.length, 2)
+  assert.ok(issues[0].includes('duration-450'))
+  assert.ok(issues[1].includes('duration-300'))
+})
+
+test('CLI는 아직 커밋하지 않은 앱 위반에서 실패하고 고치면 통과한다', (t) => {
+  const prefix = join(tmpdir(), 'check-motion-')
+  const cwd = mkdtempSync(prefix)
+  t.after(() => rmSync(cwd, { force: true, recursive: true }))
+  execFileSync('git', ['init', '-q'], { cwd })
+  const script = fileURLToPath(new URL('../check-motion.mjs', import.meta.url))
+  const dir = join(cwd, 'apps/web/src')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'demo.html')
+  writeFileSync(file, '<div class="duration-200"></div>')
+  const failure = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' })
+  assert.equal(failure.status, 1)
+  const expected = /demo\.html:1 .*duration-200/
+  assert.match(failure.stderr, expected)
+  writeFileSync(file, '<div class="duration-state"></div>')
+  execFileSync(process.execPath, [script], { cwd })
+})
+
+test('JSX style이 참조한 같은 파일의 변수, 별칭, spread에서 모션 선언을 찾는다', () => {
+  const issues = check(
+    'test.tsx',
+    `
+    const style = { transition: 'opacity 200ms' }
+    const extra = { animation: 'var(--animate-spin)' }
+    const alias = { ...extra } satisfies CSSProperties
+    const props = { style: { ...alias, transitionDuration: '50ms' } }
+    const a = <div style={style} />
+    const b = <div style={{ ...alias, color: 'red' }} />
+    const c = <div {...props} />
+  `
+  )
+
+  assert.equal(issues.length, 3)
+  assert.ok(issues[0].startsWith('test.tsx:2 ') && issues[0].endsWith('— transition'))
+  assert.ok(issues[1].startsWith('test.tsx:3 ') && issues[1].endsWith('— animation'))
+  assert.ok(issues[2].startsWith('test.tsx:5 ') && issues[2].endsWith('— transitionDuration'))
+})
+
+test('다른 범위의 같은 이름과 style로 쓰지 않은 객체는 검사하지 않는다', () => {
+  const issues = check(
+    'test.tsx',
+    `
+    const style = { transition: 'opacity 200ms' }
+    function Row() {
+      const style = { opacity: 1 }
+      return <div style={style} />
+    }
+    const props = { animation: false }
+    const other = <Component {...props} />
+  `
+  )
+
+  assert.deepEqual(issues, [])
+})
+
+test('중첩된 가상 요소는 부모 selector와 동작 줄이기의 화면 조건이 맞아야 한다', () => {
+  const loop = '.a { &::after { animation: var(--animate-spin) } }'
+  const stop = '.a { &::after { animation: none } }'
+  const reduce = '(prefers-reduced-motion: reduce)'
+  const width = '(width < 600px)'
+
+  for (const rule of [
+    `@media ${reduce} { .b { &::after { animation: none } } }`,
+    `@media ${reduce} and ${width} { ${stop} }`,
+    `@media ${width} { @media ${reduce} { ${stop} } }`
+  ]) {
+    const issues = check('test.css', loop + rule)
+    assert.equal(issues.length, 1, rule)
+    assert.ok(issues[0].includes('--animate-spin'))
+  }
+
+  assert.deepEqual(check('test.css', `${loop} @media ${reduce} { ${stop} }`), [])
+  assert.deepEqual(
+    check('test.css', `@media ${width} { ${loop} } @media ${reduce} and ${width} { ${stop} }`),
+    []
+  )
+  assert.deepEqual(
+    check('test.css', `@media ${width} { ${loop} } @media ${reduce} { ${stop} }`),
+    []
+  )
+})
+
+test('Tailwind variant 안의 조합자와 따옴표를 유지하고 HTML의 실제 위반 줄을 표시한다', () => {
+  const classes = "[&>svg]:duration-state [&[data-mode='open']]:ease-standard"
+  const jsx = check('test.tsx', `<div className="${classes}" />`)
+  const html = check(
+    'demo.html',
+    `<div class="${classes}"></div>
+    <style>
+      .button { transition-duration: 200ms; }
+    </style>
+    <span class="[&>svg]:duration-150"></span>`
+  )
+
+  assert.deepEqual(jsx, [])
+  assert.equal(html.length, 2)
+  assert.ok(html[0].startsWith('demo.html:3 '))
+  assert.ok(html[1].startsWith('demo.html:5 ') && html[1].endsWith('[&>svg]:duration-150'))
+})
+
+test('자식의 반복 애니메이션은 같은 대상에 동작 줄이기가 적용돼야 한다', () => {
+  for (const classes of [
+    '[&>svg]:animate-spin motion-reduce:animate-none',
+    '[&>svg]:animate-spin motion-reduce:[&>span]:animate-none',
+    'animate-spin [&>svg]:motion-reduce:animate-none',
+    'before:animate-spin after:motion-reduce:animate-none',
+    'animate-spin motion-reduce:animate-none [&>svg]:animate-spin',
+    '[&>svg]:animate-spin md:[&>svg]:motion-reduce:animate-none',
+    '[&>svg]:animate-[spin_var(--beat)_infinite] motion-reduce:animate-none'
+  ]) {
+    const issues = check('test.tsx', `<div className="${classes}" />`)
+    assert.equal(issues.length, 1, classes)
+    assert.ok(issues[0].includes('반복 애니메이션'), classes)
+  }
+
+  for (const classes of [
+    '[&>svg]:motion-safe:animate-spin',
+    'motion-safe:[&>svg]:animate-spin',
+    '[&>svg]:animate-spin [&>svg]:motion-reduce:animate-none',
+    'motion-reduce:[&>svg]:animate-none [&>svg]:animate-spin',
+    'md:[&>svg]:animate-spin md:motion-reduce:[&>svg]:animate-none',
+    '[&:hover>svg]:animate-spin motion-reduce:[&:hover>svg]:animate-none'
+  ]) {
+    assert.deepEqual(check('test.tsx', `<div className="${classes}" />`), [], classes)
+  }
+})
+
+test('JSX style의 중첩 속성, 인덱스 접근에서 선택한 객체의 모션만 검사한다', () => {
+  const setup = `
+    const button = { transition: 'opacity 200ms' }
+    const styles = { button: { transition: 'opacity 200ms' }, label: { color: 'red' } }
+    const group = { styles, button }
+    const typed: Record<string, CSSProperties> = { button }
+    const checked = { button } satisfies Record<string, CSSProperties>
+    const list = [styles.label, button]
+    const key = 'button'
+  `
+
+  for (const expression of [
+    'styles.button',
+    "styles['button']",
+    'styles[key]',
+    'group.button',
+    'typed.button',
+    "checked['button']",
+    'list[1]',
+    "group.styles['button']",
+    "group['styles'].button",
+    "group['styles']['button']",
+    "{ ...group.styles['button'] }"
+  ]) {
+    const issues = check('test.tsx', `${setup} const node = <div style={${expression}} />`)
+    assert.equal(issues.length, 1, expression)
+    assert.ok(issues[0].endsWith('— transition'), expression)
+  }
+
+  const safe = check(
+    'test.tsx',
+    `${setup} const node = <div style={{ ...group.styles['label'], ...list[0] }} />`
+  )
+  assert.deepEqual(safe, [])
+})
+
+test('important 반복 애니메이션은 같은 대상의 important 정지 규칙이 필요하다', () => {
+  for (const classes of [
+    '[&>svg]:animate-spin! motion-reduce:[&>svg]:animate-none',
+    '[&>svg]:!animate-spin [&>svg]:motion-reduce:animate-none',
+    '!animate-spin motion-reduce:animate-none',
+    'animate-spin! motion-reduce:animate-none motion-reduce:[&>svg]:animate-none!'
+  ]) {
+    const issues = check('test.tsx', `<div className="${classes}" />`)
+    assert.equal(issues.length, 1, classes)
+    assert.ok(issues[0].includes('반복 애니메이션'), classes)
+  }
+
+  for (const classes of [
+    '[&>svg]:animate-spin! motion-reduce:[&>svg]:!animate-none',
+    '[&>svg]:!animate-spin [&>svg]:motion-reduce:animate-none!',
+    'animate-spin motion-reduce:animate-none!',
+    'motion-reduce:!animate-none motion-reduce:animate-none !animate-spin',
+    'motion-safe:animate-spin!'
+  ]) {
+    assert.deepEqual(check('test.tsx', `<div className="${classes}" />`), [], classes)
+  }
+})
+
+test('JSX style의 키를 확정할 수 없으면 배열과 객체에서 가능한 스타일을 모두 검사한다', () => {
+  const setup = `
+    const styles = [{ animation: 'spin' }, {}]
+    const button = { transition: 'opacity 200ms' }
+    const controls = { label: {}, button, spinner: styles[0] }
+    const groups = [{ item: controls.label }, { item: button }]
+    const computed = { [field]: button }
+    const options = active ? styles : []
+  `
+
+  for (const [expression, names] of [
+    ['styles[active ? 0 : 1]', ['animation']],
+    ['controls[key]', ['transition', 'animation']],
+    ["controls[active ? 'label' : 'button']", ['transition', 'animation']],
+    ['groups[index].item', ['transition']],
+    ['computed[key]', ['transition']],
+    ['options[index]', ['animation']],
+    ['{ ...controls[key] }', ['transition', 'animation']],
+    ['[{}, { color: "blue" }][index]', []],
+    ['styles[1]', []],
+    ['controls.label', []]
+  ]) {
+    const issues = check('test.tsx', `${setup} const node = <div style={${expression}} />`)
+    assert.equal(issues.length, names.length, expression)
+    for (const name of names) {
+      assert.ok(
+        issues.some((issue) => issue.endsWith('— ' + name)),
+        expression
+      )
+    }
+  }
+})

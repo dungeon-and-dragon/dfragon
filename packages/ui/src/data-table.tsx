@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, type ComponentPropsWithRef, type ReactNode } from 'react'
+import { Collapsible } from './collapsible'
 import type { DataTableResult, DataTableRow } from './use-data-table'
 
 export type DataTableProps<T = unknown> = {
@@ -9,6 +10,29 @@ export type DataTableProps<T = unknown> = {
   renderDetail?: (row: DataTableRow<T>) => ReactNode
   'aria-label'?: string
   'aria-labelledby'?: string
+}
+
+function renderRows({ children }: { children?: ReactNode }) {
+  return <>{children}</>
+}
+
+function DetailRow<T>({
+  row,
+  renderDetail,
+  colSpan,
+  ...panel
+}: {
+  row: DataTableRow<T>
+  renderDetail: NonNullable<DataTableProps<T>['renderDetail']>
+  colSpan: number
+} & ComponentPropsWithRef<'div'>) {
+  return (
+    <tr data-detail="">
+      <td colSpan={colSpan} style={{ overflow: 'visible', padding: 0, height: 'auto' }}>
+        <div {...panel}>{renderDetail(row)}</div>
+      </td>
+    </tr>
+  )
 }
 
 export function DataTable<T = unknown>({
@@ -49,12 +73,12 @@ export function DataTable<T = unknown>({
           table.rows.map((row) => (
             <Fragment key={row.id}>
               <tr aria-selected={row.selected ? true : undefined}>{row.cells}</tr>
-              {row.expanded && renderDetail !== undefined && (
-                <tr data-detail="">
-                  <td colSpan={colSpan} style={{ overflow: 'visible', padding: 0 }}>
-                    {renderDetail(row)}
-                  </td>
-                </tr>
+              {row.canExpand && renderDetail !== undefined && (
+                <Collapsible.Root open={row.expanded} render={renderRows}>
+                  <Collapsible.Panel
+                    render={<DetailRow row={row} colSpan={colSpan} renderDetail={renderDetail} />}
+                  />
+                </Collapsible.Root>
               )}
             </Fragment>
           ))

@@ -1,0 +1,32 @@
+.collapsible-panel {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition-property: height, opacity;
+  transition-duration: var(--duration-state);
+  transition-timing-function: var(--ease-standard);
+}
+
+.collapsible-panel:is([data-starting-style], [data-ending-style]) {
+  height: 0;
+  opacity: 0;
+}
+
+.motion-chevron-tree,
+.motion-chevron-flip {
+  flex-shrink: 0;
+  transition: transform var(--duration-state) var(--ease-standard);
+}
+
+.motion-chevron-tree {
+  transform: rotate(-90deg);
+}
+
+[data-panel-open] > .motion-chevron-tree,
+.motion-chevron-tree[data-open] {
+  transform: rotate(0deg);
+}
+
+:is([data-popup-open], [data-panel-open]) > .motion-chevron-flip,
+.motion-chevron-flip[data-open] {
+  transform: rotate(180deg);
+}
