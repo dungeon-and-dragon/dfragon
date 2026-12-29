@@ -57,13 +57,16 @@ function ElementGainInline({ dungeonElement }: { dungeonElement: number }): Reac
   )
 }
 
-function EfficiencyFooter({ gain, buffScoreGain }: HeroStat): React.JSX.Element | null {
-  if (buffScoreGain != null) {
+function EfficiencyFooter({ label, gain, buffScoreDelta }: HeroStat): React.JSX.Element | null {
+  if (buffScoreDelta != null) {
     return (
-      <div className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2 text-xs">
-        <span className="text-fg-subtle">+100 버프점수</span>
-        <span className="num font-semibold text-score-buffer">
-          {formatGainPercent(buffScoreGain)}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+        <span className="text-fg-subtle">{label} 100이 증가하면</span>
+        <span className="ml-auto whitespace-nowrap text-fg-subtle">
+          버프점수{' '}
+          <span className="num font-semibold text-score-buffer">
+            {formatNumber(buffScoreDelta, { signDisplay: 'exceptZero' })}
+          </span>
         </span>
       </div>
     )
@@ -73,10 +76,12 @@ function EfficiencyFooter({ gain, buffScoreGain }: HeroStat): React.JSX.Element 
     return null
   }
 
+  const statName = label.endsWith(' 공격') ? `${label}력` : label
+
   return (
     <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
-      <span className="text-fg-subtle">+100</span>
-      <span className="flex flex-wrap items-center gap-3">
+      <span className="text-fg-subtle">{statName}이 100 증가하면</span>
+      <span className="ml-auto flex flex-wrap items-center gap-3">
         {gain?.solo != null && (
           <span className="inline-flex items-baseline gap-1">
             <span className="text-fg-subtle">솔플</span>
@@ -96,7 +101,7 @@ function EfficiencyFooter({ gain, buffScoreGain }: HeroStat): React.JSX.Element 
   )
 }
 
-function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element {
+export function StatusHeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element {
   const columns =
     items.length === 3 ? 'grid-cols-3 max-md:grid-cols-1' : 'grid-cols-4 max-md:grid-cols-2'
 
@@ -109,14 +114,18 @@ function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element
         >
           <div className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="stat-label truncate">{item.label}</dt>
+              <dt className="stat-label truncate">
+                {item.dungeonElement != null ? `던전 ${item.label}` : item.label}
+              </dt>
               {item.dungeonElement != null && (
                 <span className="num shrink-0 text-xs text-fg-subtle">
-                  던전 {formatStatValue(item.dungeonElement)}
+                  마을 속성 강화 {item.value}
                 </span>
               )}
             </div>
-            <dd className="stat-value m-0 truncate text-fg max-sm:text-sm">{item.value}</dd>
+            <dd className="stat-value m-0 truncate text-fg max-sm:text-sm">
+              {item.dungeonElement != null ? formatStatValue(item.dungeonElement) : item.value}
+            </dd>
           </div>
           <EfficiencyFooter {...item} />
           {item.dungeonElement != null && (
@@ -289,15 +298,15 @@ function SpeedGauges({
 }
 
 export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
-  const { hero, crits, cooldown, speeds, speedConditions, detailsTitle, details } =
-    toStatusLayout(detail)
+  const { hero, crits, cooldown, speeds, speedConditions, details } = toStatusLayout(detail)
+  const columns = details.length > 0 ? 'grid-cols-2 max-md:grid-cols-1' : 'grid-cols-1'
   const gaugeHeading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
 
   return (
     <div className={`${layout.tab} max-sm:gap-4 max-sm:p-3`}>
-      {hero.length > 0 && <HeroStrip items={hero} />}
+      {hero.length > 0 && <StatusHeroStrip items={hero} />}
 
-      <div className="grid grid-cols-2 gap-8 max-md:grid-cols-1 max-md:gap-6">
+      <div className={`grid gap-8 max-md:gap-6 ${columns}`}>
         {(crits.length > 0 || cooldown || speeds.length > 0) && (
           <section aria-label={gaugeHeading} className={layout.section}>
             <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
@@ -329,9 +338,9 @@ export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
         )}
 
         {details.length > 0 && (
-          <section aria-label={detailsTitle} className={layout.section}>
+          <section aria-label="공격 지표" className={layout.section}>
             <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
-              {detailsTitle}
+              공격 지표
             </h2>
             <dl className="m-0 flex flex-col">
               {details.map((row) => (

@@ -1,6 +1,5 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { NumericInput, Tabs } from '@dfragon/ui'
-import { useState } from 'react'
+import { Tabs } from '@dfragon/ui'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
 import {
@@ -10,9 +9,10 @@ import {
   displayJobName,
   Portrait,
   SCORE_TONES,
+  type StatusLayout,
   ServerBadge
 } from '#entities/character'
-import { CharacterSummaryEnhancements } from '#pages/character'
+import { CharacterSummaryEnhancements, StatusHeroStrip } from '#pages/character'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 
@@ -27,26 +27,6 @@ const CHARACTER_TAB_LABELS = [
 
 const BUFFER_NORMAL_SPEED_BONUS = 14.2
 const BUFFER_AWAKENING_SPEED_EXTRA = 23.4
-const ELEMENT_BASE_DIVISOR = 105 / 0.45
-
-export type EfficiencyGain = Readonly<{
-  solo?: number
-  party?: number
-  buffScore?: number
-}>
-
-export type ElementGainConfig = Readonly<{
-  dungeonElement: number
-  defaultDelta: number
-}>
-
-export type HeroStat = Readonly<{
-  label: string
-  value: string
-  sub?: string
-  per100?: EfficiencyGain
-  elementCalc?: ElementGainConfig
-}>
 
 export type CritGauge = Readonly<{
   label: string
@@ -80,34 +60,15 @@ export type StatusRemakeScenario = Readonly<{
   scoreLabel: string
   scoreValue: string
   mistLevel: number
-  hero: readonly HeroStat[]
+  hero: Readonly<StatusLayout['hero']>
   crits: readonly CritGauge[]
   cooldown: CooldownGauge
   speeds: readonly SpeedGauge[]
-  detailsTitle: string
   details: readonly KeyValueStat[]
 }>
 
 function formatPercent(value: number): string {
   return `${formatNumber(value, { maximumFractionDigits: 3 })}%`
-}
-
-function formatGainPercent(value: number): string {
-  const digits = Math.abs(value) < 0.1 ? 3 : 2
-  const formatted = formatNumber(value, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits
-  })
-
-  return `+${formatted}%`
-}
-
-function elementGainPercent(dungeonElement: number, delta: number): number {
-  if (!Number.isFinite(delta) || delta <= 0) {
-    return 0
-  }
-
-  return (100 * delta) / (dungeonElement + ELEMENT_BASE_DIVISOR)
 }
 
 export const STATUS_REMAKE_SCENARIOS = {
@@ -124,18 +85,17 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '힘',
         value: '5,451',
-        per100: { solo: 1.56, party: 0.083 }
+        gain: { solo: 1.56, party: 0.083 }
       },
       {
         label: '물리 공격',
         value: '3,318',
-        per100: { solo: 2.93, party: 0.289 }
+        gain: { solo: 2.93, party: 0.289 }
       },
       {
         label: '화, 명속성 강화',
         value: '306',
-        sub: '던전 436',
-        elementCalc: { dungeonElement: 436, defaultDelta: 10 }
+        dungeonElement: 436
       }
     ],
     crits: [{ label: '물리 크리티컬', value: 105.5 }],
@@ -145,11 +105,10 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '캐스팅 속도', value: 105.5, cap: 300 },
       { label: '이동 속도', value: 137, cap: 300 }
     ],
-    detailsTitle: '공격 지표',
     details: [
       { label: '공격력 증가', value: '71,104.5%' },
       { label: '공격력 증폭', value: '73%' },
-      { label: '화, 명속성 피해', value: '142.7%' },
+      { label: '화, 명속성 피해', value: '던전 201.20%' },
       { label: '특수 오브젝트 데미지', value: '12%' },
       { label: '최종 데미지 증가', value: '122,134,200%' }
     ]
@@ -167,18 +126,17 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '힘',
         value: '4,542',
-        per100: { solo: 1.82, party: 0.083 }
+        gain: { solo: 1.82, party: 0.083 }
       },
       {
         label: '독립 공격',
         value: '4,218',
-        per100: { solo: 2.32, party: 0.281 }
+        gain: { solo: 2.32, party: 0.281 }
       },
       {
         label: '암속성 강화',
         value: '172',
-        sub: '던전 302',
-        elementCalc: { dungeonElement: 302, defaultDelta: 15 }
+        dungeonElement: 302
       }
     ],
     crits: [{ label: '물리 크리티컬', value: 95.3 }],
@@ -188,11 +146,10 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '캐스팅 속도', value: 75.5, cap: 300 },
       { label: '이동 속도', value: 87.6, cap: 300 }
     ],
-    detailsTitle: '공격 지표',
     details: [
       { label: '공격력 증가', value: '63,790.5%' },
       { label: '공격력 증폭', value: '31%' },
-      { label: '암속성 피해', value: '82.4%' },
+      { label: '암속성 피해', value: '던전 140.90%' },
       { label: '특수 오브젝트 데미지', value: '15%' },
       { label: '최종 데미지 증가', value: '1,912,304.1%' }
     ]
@@ -210,18 +167,17 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '힘 / 지능',
         value: '5,240 / 5,180',
-        per100: { solo: 1.61, party: 0.083 }
+        gain: { solo: 1.61, party: 0.083 }
       },
       {
         label: '물리 / 마법 공격',
         value: '3,120 / 3,080',
-        per100: { solo: 3.11, party: 0.29 }
+        gain: { solo: 3.11, party: 0.29 }
       },
       {
         label: '수속성 강화',
         value: '312',
-        sub: '던전 442',
-        elementCalc: { dungeonElement: 442, defaultDelta: 10 }
+        dungeonElement: 442
       }
     ],
     crits: [
@@ -239,11 +195,10 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '캐스팅 속도', value: 132, cap: 300 },
       { label: '이동 속도', value: 144, cap: 300 }
     ],
-    detailsTitle: '공격 지표',
     details: [
       { label: '공격력 증가', value: '71,644.5%' },
       { label: '공격력 증폭', value: '71%' },
-      { label: '수속성 피해', value: '145.4%' },
+      { label: '수속성 피해', value: '던전 203.90%' },
       { label: '특수 오브젝트 데미지', value: '18%' },
       { label: '최종 데미지 증가', value: '148,920,000%' }
     ]
@@ -262,7 +217,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '정신력',
         value: '7,184',
-        per100: { buffScore: 0.94 }
+        buffScoreDelta: 638
       },
       { label: '버프력', value: '310,763' },
       { label: '버프력 증폭', value: '18%' }
@@ -274,16 +229,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '캐스팅 속도', value: 111.5, cap: 300 },
       { label: '이동 속도', value: 108, cap: 300 }
     ],
-    detailsTitle: '솔플 공격 지표',
-    details: [
-      { label: '독립 공격', value: '3,004' },
-      { label: '수속성 강화', value: '146' },
-      { label: '수속성 피해', value: '70.7%' },
-      { label: '공격력 증가', value: '71,104.5%' },
-      { label: '공격력 증폭', value: '69%' },
-      { label: '특수 오브젝트 데미지', value: '23%' },
-      { label: '최종 데미지 증가', value: '11,755,784%' }
-    ]
+    details: []
   },
   bufferMuse: {
     role: 'buffer',
@@ -298,7 +244,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '정신력',
         value: '7,692',
-        per100: { buffScore: 0.91 }
+        buffScoreDelta: 532
       },
       { label: '버프력', value: '273,839' },
       { label: '버프력 증폭', value: '5%' }
@@ -310,16 +256,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '캐스팅 속도', value: 126.3, cap: 300 },
       { label: '이동 속도', value: 108, cap: 300 }
     ],
-    detailsTitle: '솔플 공격 지표',
-    details: [
-      { label: '독립 공격', value: '2,860' },
-      { label: '모든 속성 강화', value: '59' },
-      { label: '모든 속성 피해', value: '31.55%' },
-      { label: '공격력 증가', value: '63,790.5%' },
-      { label: '공격력 증폭', value: '39%' },
-      { label: '특수 오브젝트 데미지', value: '10%' },
-      { label: '최종 데미지 증가', value: '2,260,972.8%' }
-    ]
+    details: []
   }
 } as const satisfies Record<string, StatusRemakeScenario>
 
@@ -374,97 +311,6 @@ function CharacterSummaryHeader({
         </CharacterSummaryEnhancements>
       </div>
     </section>
-  )
-}
-
-function ElementGainInline({ config }: { config: ElementGainConfig }): React.JSX.Element {
-  const [rawDelta, setRawDelta] = useState(String(config.defaultDelta))
-  const parsed = Number(rawDelta)
-  const gain = elementGainPercent(config.dungeonElement, parsed)
-
-  return (
-    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
-      <label className="inline-flex items-center gap-1 text-fg-subtle">
-        <span>+</span>
-        <NumericInput
-          min={0}
-          max={999}
-          step={1}
-          aria-label="속성 강화 증가량"
-          value={rawDelta}
-          onValueChange={setRawDelta}
-          render={
-            <input className="num h-control-xs w-[52px] rounded-badge border border-line-input bg-canvas px-2 text-right text-xs text-fg focus-ring" />
-          }
-        />
-      </label>
-      <span className="num font-semibold text-chart-label-1">{formatGainPercent(gain)}</span>
-    </div>
-  )
-}
-
-function EfficiencyFooter({ gain }: { gain: EfficiencyGain }): React.JSX.Element {
-  if (gain.buffScore != null) {
-    return (
-      <div className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-2 text-xs">
-        <span className="text-fg-subtle">+100 버프점수</span>
-        <span className="num font-semibold text-score-buffer">
-          {formatGainPercent(gain.buffScore)}
-        </span>
-      </div>
-    )
-  }
-
-  return (
-    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
-      <span className="text-fg-subtle">+100</span>
-      <span className="flex flex-wrap items-center gap-3">
-        {gain.solo != null && (
-          <span className="inline-flex items-baseline gap-1">
-            <span className="text-fg-subtle">솔플</span>
-            <span className="num font-semibold text-fg">{formatGainPercent(gain.solo)}</span>
-          </span>
-        )}
-        {gain.party != null && (
-          <span className="inline-flex items-baseline gap-1">
-            <span className="text-fg-subtle">파티</span>
-            <span className="num font-semibold text-chart-label-1">
-              {formatGainPercent(gain.party)}
-            </span>
-          </span>
-        )}
-      </span>
-    </div>
-  )
-}
-
-function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element {
-  const columns =
-    items.length === 3
-      ? 'grid-cols-3 max-md:grid-cols-1'
-      : 'grid-cols-4 max-md:grid-cols-2 max-sm:grid-cols-2'
-
-  return (
-    <dl aria-label="핵심 능력치" className={`m-0 grid gap-3 max-sm:gap-2 ${columns}`}>
-      {items.map((item) => (
-        <div
-          key={item.label}
-          className="stat min-w-0 justify-between rounded-control bg-surface px-4 py-3 max-sm:px-3"
-        >
-          <div className="flex flex-col gap-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <dt className="stat-label truncate">{item.label}</dt>
-              {item.sub != null && (
-                <span className="num shrink-0 text-xs text-fg-subtle">{item.sub}</span>
-              )}
-            </div>
-            <dd className="stat-value m-0 truncate text-fg max-sm:text-sm">{item.value}</dd>
-          </div>
-          {item.per100 != null && <EfficiencyFooter gain={item.per100} />}
-          {item.elementCalc != null && <ElementGainInline config={item.elementCalc} />}
-        </div>
-      ))}
-    </dl>
   )
 }
 
@@ -586,13 +432,14 @@ function SpeedLegend(): React.JSX.Element {
 }
 
 function StatusTabPreview({ scenario }: { scenario: StatusRemakeScenario }): React.JSX.Element {
+  const columns = scenario.details.length > 0 ? 'grid-cols-2 max-md:grid-cols-1' : 'grid-cols-1'
   const gaugeHeading = scenario.crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
 
   return (
     <div className="flex flex-col gap-6 p-4 text-sm max-sm:gap-4 max-sm:p-3">
-      <HeroStrip items={scenario.hero} />
+      <StatusHeroStrip items={scenario.hero} />
 
-      <div className="grid grid-cols-2 gap-8 max-md:grid-cols-1 max-md:gap-6">
+      <div className={`grid gap-8 max-md:gap-6 ${columns}`}>
         <section aria-label={gaugeHeading} className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-strong pb-2">
             <h2 className="m-0 text-sm font-semibold text-fg">{gaugeHeading}</h2>
@@ -609,22 +456,24 @@ function StatusTabPreview({ scenario }: { scenario: StatusRemakeScenario }): Rea
           </ul>
         </section>
 
-        <section aria-label={scenario.detailsTitle} className="flex min-w-0 flex-col gap-2">
-          <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
-            {scenario.detailsTitle}
-          </h2>
-          <dl className="m-0 flex flex-col">
-            {scenario.details.map((row) => (
-              <div
-                key={row.label}
-                className="flex min-w-0 items-center justify-between gap-4 border-b border-line py-3 last:border-b-0"
-              >
-                <dt className="truncate text-fg-muted">{row.label}</dt>
-                <dd className="num m-0 shrink-0 font-semibold text-fg">{row.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        {scenario.details.length > 0 && (
+          <section aria-label="공격 지표" className="flex min-w-0 flex-col gap-2">
+            <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
+              공격 지표
+            </h2>
+            <dl className="m-0 flex flex-col">
+              {scenario.details.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex min-w-0 items-center justify-between gap-4 border-b border-line py-3 last:border-b-0"
+                >
+                  <dt className="truncate text-fg-muted">{row.label}</dt>
+                  <dd className="num m-0 shrink-0 font-semibold text-fg">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
       </div>
     </div>
   )

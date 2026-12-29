@@ -37,7 +37,7 @@ type Line = { label: string; value: string }
 type DetailLine = Line & { dungeon?: boolean }
 type HeroStat = Line & {
   gain?: { solo: number | null; party: number | null } | null
-  buffScoreGain?: number | null
+  buffScoreDelta?: number | null
   dungeonElement?: number | null
 }
 type Gauge = { label: string; value: number; cap: number }
@@ -50,7 +50,6 @@ export type StatusLayout = {
   cooldown: (Gauge & { detail?: string; modes?: readonly CooldownMode[] }) | null
   speeds: (Gauge & { label: SpeedName })[]
   speedConditions: SpeedCondition[]
-  detailsTitle: string
   details: DetailLine[]
 }
 
@@ -350,41 +349,47 @@ export function toStatusLayout({
 
   const profile = job ?? allStats
   const main = lines(stats, profile.mainStat)
-  const attacks = lines(
-    stats,
-    profile.attackType.map((type) => `${attackNames[type]} 공격`)
-  )
-
   const isBuffer = (job?.role ?? role ?? efficiency?.role) === 'buffer'
-  const dealer = !isBuffer && efficiency?.role === 'dealer' ? efficiency : null
-  const { enhancement, damage } = strongestElement(stats, dealer?.dungeonElement)
-  const increases = lines(stats, ['공격력 증가', '공격력 증폭'], '%')
   const hero: HeroStat[] = []
   const details: DetailLine[] = []
-  const detailsTitle = isBuffer ? '솔플 공격 지표' : '공격 지표'
 
   if (isBuffer) {
+    const score = card?.score?.calculator === 'buff' ? card.score.value : null
+    const buffer = efficiency?.role === 'buffer' ? efficiency : null
+
     for (const stat of main) {
-      const selected = efficiency?.role === 'buffer' && efficiency.mainStat === stat.label
-      const buffScoreGain = selected ? efficiency.buffScoreGain : null
-      hero.push({ ...stat, buffScoreGain })
+      const gain = buffer?.mainStat === stat.label ? buffer.buffScoreGain : null
+      const buffScoreDelta = score != null && gain != null ? Math.round((score * gain) / 100) : null
+      hero.push({ ...stat, buffScoreDelta })
     }
 
     hero.push(...lines(stats, ['버프력']), ...lines(stats, ['버프력 증폭'], '%'))
-    details.push(...attacks, ...enhancement, ...damage, ...increases)
-  } else if (job) {
-    hero.push(
-      ...combined(main, dealer?.mainStatGain),
-      ...combined(attacks, dealer?.attackGain, ' 공격')
-    )
-    hero.push(...enhancement.map((row) => ({ ...row, dungeonElement: dealer?.dungeonElement })))
-    details.push(...increases, ...damage)
   } else {
-    hero.push(...main)
-    details.push(...attacks, ...enhancement, ...increases, ...damage)
-  }
+    const dealer = efficiency?.role === 'dealer' ? efficiency : null
+    const attacks = lines(
+      stats,
+      profile.attackType.map((type) => `${attackNames[type]} 공격`)
+    )
 
-  details.push(...lines(stats, ['특수 오브젝트 데미지', '최종 데미지 증가'], '%'))
+    const { enhancement, damage } = strongestElement(stats, dealer?.dungeonElement)
+
+    if (job) {
+      hero.push(
+        ...combined(main, dealer?.mainStatGain),
+        ...combined(attacks, dealer?.attackGain, ' 공격')
+      )
+      hero.push(...enhancement.map((row) => ({ ...row, dungeonElement: dealer?.dungeonElement })))
+    } else {
+      hero.push(...main)
+      details.push(...attacks, ...enhancement)
+    }
+
+    details.push(
+      ...lines(stats, ['공격력 증가', '공격력 증폭'], '%'),
+      ...damage,
+      ...lines(stats, ['특수 오브젝트 데미지', '최종 데미지 증가'], '%')
+    )
+  }
 
   const crits = profile.critType.flatMap((type) => {
     const label = `${attackNames[type]} 크리티컬`
@@ -416,7 +421,6 @@ export function toStatusLayout({
     cooldown,
     speeds: speedGauges,
     speedConditions,
-    detailsTitle,
     details
   }
 }
