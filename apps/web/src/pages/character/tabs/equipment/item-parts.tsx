@@ -20,15 +20,13 @@ export function TuneNumeral({ numeral }: { numeral: string | null }): React.JSX.
 export function ItemCell({
   item,
   tune,
-  potency = null,
-  tooltip = false
+  potency = null
 }: {
   item: ItemView
   tune: string | null
   potency?: string | null
-  tooltip?: boolean
 }): React.JSX.Element {
-  const hasDetail = tooltip && item.itemId !== null
+  const hasDetail = item.itemId !== null
   const cell = (
     <div
       tabIndex={hasDetail ? 0 : undefined}

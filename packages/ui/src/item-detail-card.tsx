@@ -69,6 +69,9 @@ const HIDDEN_STATUS_NAMES = new Set([
   '마법 방어력',
   '적중률',
   '회피율',
+  '마을 이동 속도 증가',
+  'HP MAX',
+  'MP MAX',
   'HP 1분당 회복',
   'MP 1분당 회복',
   '인벤토리 무게 한도',
@@ -105,11 +108,6 @@ const STATUS_GROUPS: readonly StatusGroup[] = [
     label: '모든 속도',
     scope: ['공격속도', '이동속도', '캐스트속도'],
     memberSets: [['공격속도', '이동속도', '캐스트속도']]
-  },
-  {
-    label: 'HP, MP MAX',
-    scope: ['HP MAX', 'MP MAX'],
-    memberSets: [['HP MAX', 'MP MAX']]
   },
   {
     label: '물리, 마법 피해 감소',
