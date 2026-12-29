@@ -5,12 +5,14 @@ export function OrderButtons<T>({
   name,
   targets,
   disabled,
-  onMove
+  onMove,
+  adjacentOnly = false
 }: {
   name: string
   targets: OrderTargets<T>
   disabled: boolean
   onMove: (target: T) => void
+  adjacentOnly?: boolean
 }): React.JSX.Element {
   const { first, previous, next, last } = targets
 
@@ -40,14 +42,16 @@ export function OrderButtons<T>({
 
   return (
     <>
-      <IconButton
-        size="sm"
-        aria-label={`${name} 최상단으로`}
-        title={`${name} 최상단으로`}
-        disabled={disabled || first === undefined}
-        onClick={moveFirst}
-        icon={<EdgeArrow />}
-      />
+      {!adjacentOnly && (
+        <IconButton
+          size="sm"
+          aria-label={`${name} 최상단으로`}
+          title={`${name} 최상단으로`}
+          disabled={disabled || first === undefined}
+          onClick={moveFirst}
+          icon={<EdgeArrow />}
+        />
+      )}
       <IconButton
         size="sm"
         aria-label={`${name} 위로`}
@@ -64,14 +68,16 @@ export function OrderButtons<T>({
         onClick={moveDown}
         icon={<ChevronDownIcon />}
       />
-      <IconButton
-        size="sm"
-        aria-label={`${name} 최하단으로`}
-        title={`${name} 최하단으로`}
-        disabled={disabled || last === undefined}
-        onClick={moveLast}
-        icon={<EdgeArrow down />}
-      />
+      {!adjacentOnly && (
+        <IconButton
+          size="sm"
+          aria-label={`${name} 최하단으로`}
+          title={`${name} 최하단으로`}
+          disabled={disabled || last === undefined}
+          onClick={moveLast}
+          icon={<EdgeArrow down />}
+        />
+      )}
     </>
   )
 }
