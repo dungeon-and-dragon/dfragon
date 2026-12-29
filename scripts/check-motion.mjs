@@ -30,7 +30,6 @@ const classToken = /\S+/gu
 const utility = /(?:^|:)!?(duration|ease|animate|transition|delay)-(\[.+\]|[^:]+?)!?$/u
 const arbitraryProperty = /(?:^|:)!?\[((?:transition|animation)[\w-]*):(.+)\]!?$/u
 const forbidden = /^(?:duration-(?:\d|\[)|ease-\[|transition-all$)/u
-const stopAnimation = /(?:^|\s)motion-reduce:animate-none(?:\s|$)/u
 
 // 해당 선언이나 클래스 한 번만 허용해 같은 파일에 새로 추가한 위반도 검사한다.
 const exceptions = {
@@ -152,6 +151,58 @@ function localChecker(file) {
   return program.getTypeChecker()
 }
 
+function localValue(expression, checker, seen = new Set()) {
+  if (!expression) {
+    return undefined
+  }
+
+  const node = ts.skipOuterExpressions(expression)
+
+  if (seen.has(node)) {
+    return undefined
+  }
+
+  seen.add(node)
+
+  if (ts.isIdentifier(node)) {
+    const binding = ts.isShorthandPropertyAssignment(node.parent)
+      ? checker.getShorthandAssignmentValueSymbol(node.parent)
+      : checker.getSymbolAtLocation(node)
+
+    return localValue(binding?.valueDeclaration?.initializer, checker, seen)
+  }
+
+  if (!ts.isPropertyAccessExpression(node) && !ts.isElementAccessExpression(node)) {
+    return node
+  }
+
+  const key = ts.isPropertyAccessExpression(node)
+    ? node.name.text
+    : checker.getTypeAtLocation(node.argumentExpression).value
+
+  if (key == null) {
+    return undefined
+  }
+
+  // Record 같은 타입 표기가 가린 속성도 찾도록 선언의 초기값에서 키를 조회한다.
+  const target = localValue(node.expression, checker, seen)
+
+  if (target && ts.isArrayLiteralExpression(target)) {
+    const index = Number(key)
+
+    return localValue(target.elements[index], checker, seen)
+  }
+
+  const type = checker.getTypeAtLocation(target ?? node.expression)
+  const property = type.getProperty(String(key))?.valueDeclaration
+
+  if (property && ts.isShorthandPropertyAssignment(property)) {
+    return localValue(property.name, checker, seen)
+  }
+
+  return localValue(property?.initializer, checker, seen)
+}
+
 function checkScript(path, source, report, checkClasses) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true)
   const styles = new Set()
@@ -173,15 +224,16 @@ function checkScript(path, source, report, checkClasses) {
 
     visited.add(node)
 
-    if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+    if (
+      ts.isIdentifier(node) ||
+      ts.isPropertyAccessExpression(node) ||
+      ts.isElementAccessExpression(node)
+    ) {
       checker ??= localChecker(file)
-      const binding = ts.isShorthandPropertyAssignment(node.parent)
-        ? checker.getShorthandAssignmentValueSymbol(node.parent)
-        : checker.getSymbolAtLocation(node)
-      const declaration = binding?.valueDeclaration
+      const value = localValue(node, checker)
 
-      if (declaration?.initializer) {
-        checkObject(declaration.initializer, isStyle)
+      if (value) {
+        checkObject(value, isStyle)
       }
 
       return
@@ -235,6 +287,31 @@ function checkScript(path, source, report, checkClasses) {
   visit(file)
 }
 
+function animationVariants(prefix) {
+  const variants = []
+  let depth = 0
+  let start = 0
+
+  for (let index = 0; index < prefix.length; index += 1) {
+    const character = prefix[index]
+
+    if (character === '\\') {
+      index += 1
+    } else if (character === '[' || character === '(') {
+      depth += 1
+    } else if (character === ']' || character === ')') {
+      depth -= 1
+    } else if (character === ':' && depth === 0) {
+      variants.push(prefix.slice(start, index))
+      start = index + 1
+    }
+  }
+
+  variants.push(prefix.slice(start))
+
+  return variants
+}
+
 export async function motionChecker() {
   const compiler = await themeCompiler()
   const generated = new Map()
@@ -269,6 +346,9 @@ export async function motionChecker() {
         return
       }
 
+      const stops = new Set()
+      const animations = []
+
       for (const { 0: token, index } of text.matchAll(classToken)) {
         const property = arbitraryProperty.exec(token)
         const match = property ?? utility.exec(token)
@@ -286,7 +366,21 @@ export async function motionChecker() {
           report(line, '모션 토큰과 전환 속성 지정', token)
         } else if (!generatesCss(token)) {
           report(line, '생성되지 않는 모션 utility', token)
-        } else if (loops && !token.includes('motion-safe:') && !stopAnimation.test(text)) {
+        } else if (loops || (name === 'animate' && value === 'none')) {
+          const prefix = token.slice(0, match.index)
+          const variants = animationVariants(prefix)
+
+          if (!loops && variants.includes('motion-reduce')) {
+            const target = variants.filter((variant) => variant !== 'motion-reduce').join(':')
+            stops.add(target)
+          } else if (loops && !variants.includes('motion-safe')) {
+            animations.push({ line, token, prefix })
+          }
+        }
+      }
+
+      for (const { line, token, prefix } of animations) {
+        if (!stops.has(prefix)) {
           report(line, '반복 애니메이션에 동작 줄이기 적용', token)
         }
       }
