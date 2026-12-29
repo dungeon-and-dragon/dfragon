@@ -91,6 +91,7 @@ function registeredCrit(input: ScoreEngineInput) {
 
   for (const info of infos) {
     const bonus = optionCrit(info.option)
+
     if (bonus) {
       return { info, bonus }
     }
@@ -99,6 +100,7 @@ function registeredCrit(input: ScoreEngineInput) {
   for (const info of infos) {
     const level = isRecord(info.option) ? info.option.level : null
     const bonus = learnedCrit(info.name, level)
+
     if (bonus) {
       return { info, bonus }
     }
