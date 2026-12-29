@@ -44,6 +44,10 @@
       "types": "./dist/enchant-options.d.ts",
       "import": "./dist/enchant-options.js"
     },
+    "./job-status": {
+      "types": "./dist/job-status.d.ts",
+      "import": "./dist/job-status.js"
+    },
     "./lab-items": {
       "types": "./dist/lab-items.d.ts",
       "import": "./dist/lab-items.js"
