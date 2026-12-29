@@ -1,21 +1,13 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { NumericInput } from '@dfragon/ui'
 import { useState } from 'react'
-import {
-  elementGainPercent,
-  formatStatValue,
-  partySpeedBonus,
-  type StatusLayout,
-  toStatusLayout
-} from '#entities/character'
+import { formatStatValue, type StatusLayout, toStatusLayout } from '#entities/character'
 import type { CharacterTabProps } from './character-tab-props'
 import { detailTabClasses as layout } from './detail-tab-classes'
 
 type HeroStat = StatusLayout['hero'][number]
-type Gauge = StatusLayout['crits'][number]
+type Gauge = StatusLayout['speeds'][number]
 type CooldownModes = NonNullable<NonNullable<StatusLayout['cooldown']>['modes']>
-
-type SpeedBonus = NonNullable<StatusLayout['solo']>['speedBonus']
 
 function formatPercent(value: number): string {
   return `${formatStatValue(value)}%`
@@ -31,10 +23,9 @@ function formatGainPercent(value: number): string {
   return `+${formatted}%`
 }
 
-function ElementGainInline({ dungeonElement }: { dungeonElement: number }): React.JSX.Element {
+function ElementGainInline({ gains }: { gains: readonly number[] }): React.JSX.Element {
   const [rawDelta, setRawDelta] = useState('10')
-  const parsed = Number(rawDelta)
-  const gain = elementGainPercent(dungeonElement, parsed)
+  const gain = gains[Number(rawDelta)]
 
   return (
     <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
@@ -52,7 +43,9 @@ function ElementGainInline({ dungeonElement }: { dungeonElement: number }): Reac
           }
         />
       </label>
-      <span className="num font-semibold text-chart-label-1">{formatGainPercent(gain)}</span>
+      <span className="num font-semibold text-chart-label-1">
+        {gain != null ? formatGainPercent(gain) : '—'}
+      </span>
     </div>
   )
 }
@@ -70,7 +63,7 @@ function EfficiencyFooter({
       <div
         className={`flex flex-wrap items-center justify-between gap-2 border-line text-xs ${divider}`}
       >
-        <span className="text-fg-subtle">{label} 100이 증가하면</span>
+        <span className="text-fg-subtle">{label}이 100 증가하면</span>
         <span className="ml-auto whitespace-nowrap text-fg-subtle">
           버프점수{' '}
           <span className="num font-semibold text-score-buffer">
@@ -142,8 +135,8 @@ function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element
             </dd>
           </div>
           <EfficiencyFooter {...item} inline={inline} />
-          {item.dungeonElement != null && (
-            <ElementGainInline dungeonElement={item.dungeonElement} />
+          {item.dungeonElement != null && item.elementGains != null && (
+            <ElementGainInline gains={item.elementGains} />
           )}
         </div>
       ))}
@@ -155,33 +148,38 @@ function fill(value: number, cap: number): number {
   return Math.max(0, Math.min(100, (value / cap) * 100))
 }
 
+function partySpeedTotals({ normal, awakening, cap }: Gauge) {
+  if (normal == null || awakening == null) {
+    return null
+  }
+
+  const normalEnd = fill(normal, cap)
+  const awakeningEnd = fill(awakening, cap)
+
+  return { normal, awakening, normalEnd, awakeningEnd }
+}
+
 function GaugeRow({
   item,
   kind,
   detail,
-  modes,
-  speedBonus
+  modes
 }: {
   item: Gauge
-  kind: 'crit' | 'speed' | 'cooldown'
+  kind: 'crit' | 'partySpeed' | 'soloSpeed' | 'cooldown'
   detail?: string
   modes?: CooldownModes
-  speedBonus?: SpeedBonus
 }): React.JSX.Element {
-  const speed = kind === 'speed'
+  const partySpeed = kind === 'partySpeed' ? partySpeedTotals(item) : null
+  const soloSpeed = kind === 'soloSpeed'
   const hasCooldownModes = kind === 'cooldown' && modes != null && modes.length > 0
   const belowCritCap = kind === 'crit' && item.value < item.cap
   const critTone = belowCritCap ? 'text-fg-danger' : 'text-chart-label-1'
   const textTone = kind === 'crit' ? critTone : 'text-fg'
   const gaugeTone = belowCritCap ? 'bg-chart-8' : 'bg-chart-1'
-  const barTone = speed || hasCooldownModes ? 'bg-chart-base' : gaugeTone
-  const normalTotal = speedBonus?.normal != null ? item.value + speedBonus.normal : null
-  const awakeningTotal =
-    normalTotal != null && speedBonus?.awakening != null ? normalTotal + speedBonus.awakening : null
+  const barTone =
+    kind === 'partySpeed' || soloSpeed || hasCooldownModes ? 'bg-chart-base' : gaugeTone
   const basePercent = fill(item.value, item.cap)
-  const normalEndPercent = normalTotal != null ? fill(normalTotal, item.cap) : basePercent
-  const awakeningEndPercent =
-    awakeningTotal != null ? fill(awakeningTotal, item.cap) : normalEndPercent
   const purifyMode = modes?.find((mode) => mode.label === '정화')
   const corruptMode = modes?.find((mode) => mode.label === '타락')
   const purifyEndPercent = purifyMode != null ? fill(purifyMode.value, item.cap) : basePercent
@@ -190,7 +188,9 @@ function GaugeRow({
     corruptMode != null ? fill(corruptMode.value, item.cap) : corruptStartPercent
 
   return (
-    <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
+    <li
+      className={`flex flex-col gap-1 border-b border-line py-3 last:border-b-0 ${soloSpeed ? 'md:pb-8' : ''}`}
+    >
       <div className="grid grid-cols-[120px_minmax(0,1fr)_120px] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2">
         <span className="truncate text-sm text-fg-muted">{item.label}</span>
         <span
@@ -198,15 +198,15 @@ function GaugeRow({
           className="relative flex h-[10px] overflow-hidden bg-inset max-sm:order-3 max-sm:col-span-2"
         >
           <span className={`block h-full ${barTone}`} style={{ width: `${basePercent}%` }} />
-          {speed && (
+          {partySpeed && (
             <>
               <span
                 className="block h-full bg-chart-3"
-                style={{ width: `${normalEndPercent - basePercent}%` }}
+                style={{ width: `${partySpeed.normalEnd - basePercent}%` }}
               />
               <span
                 className="block h-full bg-chart-4"
-                style={{ width: `${awakeningEndPercent - normalEndPercent}%` }}
+                style={{ width: `${partySpeed.awakeningEnd - partySpeed.normalEnd}%` }}
               />
             </>
           )}
@@ -244,94 +244,57 @@ function GaugeRow({
           )}
         </div>
       )}
-      {speed && (
+      {partySpeed && (
         <div className="num flex items-center justify-end gap-3 text-xs">
-          <span className="text-fg-success">{`평상시 ${normalTotal != null ? formatPercent(normalTotal) : '—'}`}</span>
-          <span className="text-fg-warning">{`아포 ${awakeningTotal != null ? formatPercent(awakeningTotal) : '—'}`}</span>
+          <span className="text-fg-success">{`평상시 ${formatPercent(partySpeed.normal)}`}</span>
+          <span className="text-fg-warning">{`아포 ${formatPercent(partySpeed.awakening)}`}</span>
         </div>
       )}
     </li>
   )
 }
 
-function SpeedLegend({
-  adjusted,
-  bonus
-}: {
-  adjusted: boolean
-  bonus: SpeedBonus
-}): React.JSX.Element {
-  return (
-    <div className="flex flex-wrap items-center gap-3 text-xs text-fg-subtle">
-      <span className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-base" />
-        <span>{adjusted ? '던전 예상' : '마을'}</span>
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-3" />
-        <span>평상시 {bonus.normal != null ? `+${formatNumber(bonus.normal)}%p` : '—'}</span>
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-4" />
-        <span>
-          아포 추가 {bonus.awakening != null ? `+${formatNumber(bonus.awakening)}%p` : '—'}
-        </span>
-      </span>
-    </div>
-  )
-}
-
-type CombatStats = Pick<StatusLayout, 'crits' | 'cooldown' | 'speeds' | 'hasSpeedBonus'>
+type CombatStats = NonNullable<StatusLayout['solo']>
 
 function CombatSection({
   stats,
   solo
 }: {
   stats: CombatStats
-  solo?: NonNullable<StatusLayout['solo']>
+  solo?: CombatStats
 }): React.JSX.Element {
-  const { crits, speeds, hasSpeedBonus, cooldown } = solo ?? stats
-  const speedBonus = solo ? solo.speedBonus : partySpeedBonus
+  const { crits, speeds, cooldown } = solo ?? stats
   const heading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
-  const title = solo ? '솔플 공격 지표' : heading
+  const title = solo ? '솔플 기준' : heading
+  const speedKind = solo ? 'soloSpeed' : 'partySpeed'
 
   return (
     <section aria-label={title} className={layout.section}>
-      <div className="flex items-center justify-between gap-2 border-b border-line-strong pb-2">
-        <h2 className="m-0 text-sm font-semibold text-fg">{title}</h2>
-        {solo && <span className="text-xs text-fg-subtle">본인 습득 레벨 기준</span>}
-      </div>
-      {(crits.length > 0 || stats.cooldown) && (
-        <ul className="m-0 list-none p-0">
-          {crits.map((crit) => (
-            <GaugeRow kind="crit" key={crit.label} item={crit} />
-          ))}
-          {cooldown && (
-            <GaugeRow
-              kind="cooldown"
-              item={cooldown}
-              detail={cooldown.detail}
-              modes={cooldown.modes}
-            />
-          )}
-          {!cooldown && stats.cooldown && (
-            <li className="flex justify-between py-3 text-sm text-fg-muted">
-              <span>{stats.cooldown.label}</span>
-              <span>—</span>
-            </li>
-          )}
-        </ul>
-      )}
-      {speeds.length > 0 && (
-        <>
-          <SpeedLegend adjusted={hasSpeedBonus} bonus={speedBonus} />
-          <ul className="m-0 list-none p-0">
-            {speeds.map((speed) => (
-              <GaugeRow kind="speed" key={speed.label} item={speed} speedBonus={speedBonus} />
-            ))}
-          </ul>
-        </>
-      )}
+      <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
+        {title}
+      </h2>
+      <ul className="m-0 list-none p-0">
+        {crits.map((crit) => (
+          <GaugeRow kind="crit" key={crit.label} item={crit} />
+        ))}
+        {cooldown && (
+          <GaugeRow
+            kind="cooldown"
+            item={cooldown}
+            detail={cooldown.detail}
+            modes={cooldown.modes}
+          />
+        )}
+        {!cooldown && stats.cooldown && (
+          <li className="flex justify-between py-3 text-sm text-fg-muted">
+            <span>{stats.cooldown.label}</span>
+            <span>—</span>
+          </li>
+        )}
+        {speeds.map((speed) => (
+          <GaugeRow kind={speedKind} key={speed.label} item={speed} />
+        ))}
+      </ul>
     </section>
   )
 }

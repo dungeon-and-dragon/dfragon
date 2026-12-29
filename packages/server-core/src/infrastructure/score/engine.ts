@@ -7,7 +7,8 @@ import {
   type ScoreEngineInput,
   ScoreEngineOverloadedError,
   type ScoreEngineResult,
-  type ScoreOutcome
+  type ScoreOutcome,
+  statusAnalysisSchema
 } from '#domain/score/index.js'
 import type {
   MainStatWorkerRequest,
@@ -77,16 +78,10 @@ const simulationSchema = z
   .refine(hasOneOutcome)
   .refine(hasConsistentApproximation)
 
-const dealerBreakdown = z.object({
-  S: z.number().nonnegative(),
-  A: z.number().positive(),
-  E: z.int().nonnegative()
-})
-
 const resultSchema = z
   .object({
     calculator: z.enum(['equipment', 'buff']),
-    breakdown: z.unknown().optional(),
+    statusAnalysis: statusAnalysisSchema.optional().catch(undefined),
     score: z.int().nullable(),
     solo_score: z.int().optional(),
     skipped: skippedSchema,
@@ -106,22 +101,7 @@ const resultSchema = z
     simulation: simulationSchema.optional()
   })
   .refine(hasOneOutcome)
-  .refine(hasConsistentApproximation)
-  .transform(({ breakdown, ...result }) => {
-    if (result.calculator !== 'equipment' || result.score === null) {
-      return result
-    }
-
-    const parsed = dealerBreakdown.safeParse(breakdown)
-
-    if (!parsed.success) {
-      return result
-    }
-
-    const { S: mainStat, A: partyAttack, E: dungeonElement } = parsed.data
-
-    return { ...result, dealerStats: { mainStat, partyAttack, dungeonElement } }
-  }) satisfies z.ZodType<ScoreEngineResult>
+  .refine(hasConsistentApproximation) satisfies z.ZodType<ScoreEngineResult>
 
 export type ScoreWorker = {
   postMessage: (request: ScoreWorkerJob) => void

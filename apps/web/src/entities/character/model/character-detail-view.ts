@@ -31,9 +31,6 @@ const equipmentItem = z.object({
   slotName: text,
   ...itemShape,
   itemTypeDetail: text,
-  itemDetail: section({
-    data: section({ itemExplainDetail: text, itemExplain: text })
-  }).optional(),
   setItemId: text,
   itemAvailableLevel: count,
   reinforce: count,
@@ -55,9 +52,7 @@ const setItem = z.object({
   setItemRarityName: text,
   active: section({
     setPoint,
-    status: list(namedStat),
-    explain: text.optional(),
-    explainDetail: text.optional()
+    status: list(namedStat)
   })
 })
 
@@ -100,6 +95,19 @@ const buffSkillInfo = section({
   option: section({ level: count, maxLevel: count.optional(), desc: text, values: list(text) })
 })
 
+const crit = section({ physical: count, magical: count })
+const speed = section({ value: z.number(), normal: count, awakening: count })
+const combat = section({
+  crit,
+  cooldown: section({
+    value: z.number(),
+    reduction: count,
+    recovery: count,
+    purify: count,
+    corrupt: count
+  }),
+  speeds: z.object({ attack: speed, casting: speed, move: speed })
+})
 const damageGain = section({ solo: count, party: count })
 const efficiency = z.discriminatedUnion('role', [
   z.object({
@@ -107,9 +115,16 @@ const efficiency = z.discriminatedUnion('role', [
     mainStat: text,
     dungeonElement: count,
     mainStatGain: damageGain,
-    attackGain: damageGain
+    attackGain: damageGain,
+    elementDamage: count.optional(),
+    elementGains: z.array(z.number()).min(1).max(1000).nullable().catch(null).optional()
   }),
-  z.object({ role: z.literal('buffer'), mainStat: text, buffScoreGain: count })
+  z.object({
+    role: z.literal('buffer'),
+    mainStat: text,
+    buffScoreGain: count,
+    buffScoreDelta: z.int().nullable().catch(null).optional()
+  })
 ])
 
 export const characterDetailViewSchema = z.object({
@@ -178,7 +193,16 @@ export const characterDetailViewSchema = z.object({
     })
   }),
   statusAnalysis: section({
-    dungeonCrit: section({ physical: count, magical: count }),
+    dungeonCrit: crit,
+    combat: combat.optional(),
+    solo: combat.optional(),
+    element: section({
+      names: z
+        .array(z.enum(['화', '수', '명', '암']))
+        .min(1)
+        .max(4),
+      value: z.number()
+    }).optional(),
     efficiency: efficiency.nullable().catch(null)
   }).optional(),
   status: group({
