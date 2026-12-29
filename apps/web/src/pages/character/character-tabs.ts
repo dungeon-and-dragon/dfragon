@@ -17,7 +17,7 @@ export const CHARACTER_TABS = [
   { id: 'skill', label: '스킬', Content: SkillTab },
   { id: 'avatar', label: '아바타', Content: AvatarTab },
   { id: 'status', label: '스탯', Content: StatusTab },
-  { id: 'history', label: '이력', Content: HistoryTab },
+  { id: 'history', label: '히스토리', Content: HistoryTab },
   { id: 'simulator', label: '장비 시뮬레이터', Content: null }
 ] as const satisfies readonly CharacterTabEntry[]
 
