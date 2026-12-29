@@ -123,4 +123,21 @@ test('제품 검색어가 실제 공개 API, JSX 호출자와 Storybook 예시�
   expect(searchCatalog(catalog, '카드 최저가')[0].name).toBe('AuctionCardPrice')
   expect(searchCatalog(catalog, '골드 숫자 포맷')[0].name).toBe('goldText')
   expect(icon.representative).toContain('screens-캐릭터-상세--장비')
+
+  const numericInputs = [
+    '@dfragon/ui#NumberField',
+    '@dfragon/ui#NumericInput',
+    '@dfragon/ui#TextFieldNumericInput'
+  ]
+  const numericFormats = [
+    '@dfragon/lib/number-format#formatNumber',
+    '@dfragon/lib/number-format#numberFormatter'
+  ]
+  const importsFor = (query) =>
+    searchCatalog(catalog, query).map(({ importPath, name }) => importPath + '#' + name)
+  expect(importsFor('숫자 입력')).toEqual(expect.arrayContaining(numericInputs))
+  expect(importsFor('숫자 포맷')).toEqual(expect.arrayContaining(numericFormats))
+  expect(importsFor('천 단위 쉼표')).toEqual(
+    expect.arrayContaining([...numericInputs, ...numericFormats])
+  )
 }, 30000)
