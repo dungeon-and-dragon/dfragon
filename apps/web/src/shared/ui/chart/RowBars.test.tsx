@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MOTION_QUERY } from '#shared/lib/animations/gsap-motion'
+import { mockMotionPreference } from '#testing/test-support/motion-preference'
 import { TestRouter } from '#testing/test-support/test-router'
 import { type Bar, RowBars } from './RowBars'
 
@@ -146,4 +147,35 @@ it('행 사이 간격을 지나도 비율 툴팁을 닫지 않고 다음 행의 
 
   await moveMouse(secondRow!, document.body)
   expect(tooltipText()).toBeNull()
+})
+
+it('이동 중 다시 그린 툴팁은 현재 위치에서 이어지고 모션을 줄이면 목표 행에 바로 도착한다', async () => {
+  const setReducedMotion = mockMotionPreference()
+  await render(true)
+  const [first, second] = [...container.querySelectorAll('li')]
+  const tooltip = container.querySelector<HTMLElement>('ul + [aria-hidden="true"]')!
+  vi.spyOn(second!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 100, 0))
+  await moveMouse(document.body, first!)
+  for (const tween of gsap.getTweensOf(tooltip)) {
+    tween.progress(1)
+  }
+
+  await moveMouse(first!, second!)
+  const slide = gsap.getTweensOf(tooltip).find((tween) => tween.vars.y != null)
+  expect(slide?.duration()).toBe(0.2)
+  slide?.pause().progress(0.25)
+  const midway = Number(gsap.getProperty(tooltip, 'y'))
+  expect(midway).toBeGreaterThan(0)
+  expect(midway).toBeLessThan(100)
+
+  gsap.globalTimeline.pause()
+  try {
+    await render(true, [...bars])
+    expect(gsap.getProperty(tooltip, 'y')).toBe(midway)
+    setReducedMotion(true)
+    expect(gsap.getProperty(tooltip, 'y')).toBe(100)
+    expect(gsap.getTweensOf(tooltip)).toHaveLength(0)
+  } finally {
+    gsap.globalTimeline.resume()
+  }
 })
