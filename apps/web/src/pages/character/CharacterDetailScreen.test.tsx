@@ -9,9 +9,11 @@ import {
   type CharacterDetailView,
   type CharacterIdentity
 } from '#entities/character'
+import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
+import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -23,6 +25,7 @@ import {
   loadingResponse
 } from '#entities/character-detail/api/character-detail.handlers'
 import { CharacterDetailScreen } from './CharacterDetailScreen'
+import { storyBuffSkillWindowCatalog, storySkillWindowCatalog } from './api/character.fixture'
 import { TestRouter } from '#testing/test-support/test-router'
 import { useRecentCharacterStore } from '#features/recent-characters'
 
@@ -84,6 +87,13 @@ function detailOf({
 }
 
 const IDENTITY = { serverId: 'bakal', characterId: 'dealer-1' } as const
+
+function buffDetailOf(role: 'dealer' | 'buffer'): CharacterDetailView {
+  const detail = characterDetailFixture(role)
+
+  return { ...detail, character: { ...detail.character, ...IDENTITY } }
+}
+
 const DETAIL_URL = characterUrl(IDENTITY)
 const REFRESH_URL = characterUrl(IDENTITY, '/refresh')
 const AFFILIATION_URL = `${API_BASE_URL}/public/adventures/by-character/bakal/dealer-1`
@@ -151,7 +161,8 @@ function respondDetail(respond: Respond, refresh: Respond = loadingResponse): vo
   server.use(
     http.get(DETAIL_URL, recorded(respond)),
     http.post(REFRESH_URL, recorded(refresh)),
-    oathCatalogHandlers.notUploaded
+    oathCatalogHandlers.notUploaded,
+    ...skillWindowHandlers([storySkillWindowCatalog, storyBuffSkillWindowCatalog])
   )
 }
 
@@ -197,7 +208,7 @@ async function renderLoaded(
   options?: Parameters<typeof render>[1]
 ): Promise<void> {
   await render(() => HttpResponse.json(detail), options)
-  await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
+  await vi.waitFor(() => expect(summary()).not.toBeNull())
 }
 
 const DETAIL_REQUEST = `GET ${DETAIL_URL}`
@@ -582,21 +593,155 @@ it('캐릭터 이름 줄 끝에 즐겨찾기 별을 두고 요약에는 장비 �
 })
 
 it.each([
-  { role: 'dealer', calculator: 'equipment', label: '장비 점수' },
-  { role: 'buffer', calculator: 'buff', label: '버프 점수' }
-] as const)('$label 바로 뒤에 안개 융화 레벨을 표시한다', async ({ role, calculator, label }) => {
-  const card: Card = { role, score: scoreOf({ calculator, value: 392332 }) }
-  await renderLoaded({
-    ...detailOf({ card }),
-    mistAssimilation: { level: 73, expRate: null, status: [] }
-  })
+  { role: 'dealer', calculator: 'equipment', label: '장비 점수', buffLabel: '광적인 믿음 16' },
+  { role: 'buffer', calculator: 'buff', label: '버프 점수', buffLabel: '러블리 템포 30' }
+] as const)(
+  '$label 뒤에 안개 융화와 버프 버튼을 차례로 한 번만 표시한다',
+  async ({ role, calculator, label, buffLabel }) => {
+    const score = scoreOf({ calculator, value: 392332 })
+    const card: Card = { role, score }
+    const detail = detailOf({ card })
+    const { buff } = characterDetailFixture(role)
 
-  const icon = summary().querySelector('[role="img"][aria-label="안개 융화 Lv. 73"]')
-  expect(icon?.getAttribute('title')).toBe('안개 융화 Lv. 73')
-  expect(icon?.textContent).toBe('73')
-  expect(statValue(label).nextElementSibling).toBe(icon)
-  expect(textLines()[0]).toBe('커피')
-  expect(textLines()[2]).toContain('Lv 115')
+    await renderLoaded({
+      ...detail,
+      buff,
+      mistAssimilation: { level: 73, expRate: null, status: [] }
+    })
+
+    const icon = summary().querySelector('[role="img"][aria-label="안개 융화 Lv. 73"]')!
+    const selector = `button[aria-label^="${buffLabel}"]`
+    const trigger = summary().querySelector(selector)
+
+    expect(icon.getAttribute('title')).toBe('안개 융화 Lv. 73')
+    expect(icon.textContent).toBe('73')
+    expect(statValue(label).compareDocumentPosition(icon)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(icon.nextElementSibling).toBe(trigger)
+    expect(trigger?.getAttribute('aria-label')).toBe(buffLabel)
+    expect(container.querySelectorAll(selector)).toHaveLength(1)
+    expect(textLines()[0]).toBe('커피')
+    expect(textLines()[2]).toContain('Lv 115')
+  }
+)
+
+it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 뒤에 버프 버튼을 표시한다', async () => {
+  const detail = buffDetailOf('dealer')
+  const equipment = detail.buff.equipment!
+
+  equipment.equipment = [
+    {
+      ...detail.equipment.equipment[0],
+      enchant: null,
+      itemRarity: '유니크',
+      itemName: '짙은 심연의 편린 배틀액스 : 광적인 믿음'
+    },
+    {
+      ...detail.equipment.equipment[1],
+      slotId: 'RING',
+      enchant: null,
+      itemRarity: '레전더리',
+      itemName: '극한의 심연의 편린 반지 : 광적인 믿음'
+    }
+  ]
+
+  await renderLoaded(
+    {
+      ...detail,
+      mistAssimilation: null,
+      oath: null,
+      equipment: { equipment: [], setItemInfo: [] }
+    },
+    { tab: 'status' }
+  )
+
+  const trigger = summary().querySelector<HTMLButtonElement>('button[aria-label="광적인 믿음 16"]')!
+
+  expect(statValue('장비 점수').compareDocumentPosition(trigger)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  )
+  expect(trigger.textContent).toBe('1611')
+  expect(trigger.getAttribute('aria-description')).toBe('레전더리 1, 유니크 1')
+  await act(async () => trigger.click())
+
+  const popup = document.querySelector('[role="dialog"]')!
+  expect(popup.textContent).toContain('광적인 믿음16')
+  expect(popup.textContent).not.toContain('16 /')
+
+  const bars = popup.querySelector('section[aria-label="짙편린"]')!
+  const slots = bars.querySelectorAll('button')
+
+  expect(slots).toHaveLength(12)
+  expect(bars.textContent).toContain('2 / 12부위')
+  expect(bars.textContent).toContain('미장착10')
+  expect(bars.textContent).toContain('짙은 심연의 편린 배틀액스')
+  await act(async () => slots[8].click())
+  expect(bars.textContent).toContain('극한의 심연의 편린 반지 : 광적인 믿음반지, 레전더리')
+  await act(async () => slots[4].focus())
+  expect(bars.textContent).toContain('신발, 미장착')
+
+  const leveling = popup.querySelector('section[aria-label="스킬 레벨"]')!
+
+  expect(leveling.textContent).toContain('+1 / +7')
+  expect(leveling.textContent).toContain('크리쳐+0/ +1')
+})
+
+it('버퍼의 버튼과 팝업에는 현재 레벨만 표시하고 세 부위의 상승량을 합산한다', async () => {
+  const detail = buffDetailOf('buffer')
+  const skill = detail.buff.equipment!.skillInfo!
+  const creature = characterDetailFixture('dealer').buff.creature!.creature[0]
+
+  skill.option!.level = 32
+  skill.maxLevel = 30
+  creature.itemDetail = { status: 'unavailable', data: null }
+  detail.buff.creature!.creature = [creature]
+  await renderLoaded(detail)
+
+  const trigger = summary().querySelector<HTMLButtonElement>('button[aria-label="러블리 템포 32"]')!
+
+  expect(trigger.textContent).toBe('32')
+  await vi.waitFor(() =>
+    expect(trigger.querySelector<HTMLElement>('[style]')?.style.backgroundImage).toContain(
+      'skills-archer.png'
+    )
+  )
+  expect(trigger.querySelector<HTMLElement>('[style]')?.style.backgroundPosition).toBe(
+    '-364px -56px'
+  )
+  await act(async () => trigger.click())
+
+  const popup = document.querySelector('[role="dialog"]')!
+
+  expect(popup.textContent).toContain('러블리 템포32')
+  expect(popup.textContent).not.toContain('32 /')
+  expect(popup.textContent).not.toContain('짙편린')
+  expect(popup.textContent).not.toContain('크리쳐')
+  expect(popup.textContent).not.toContain('모험가의 의지')
+  expect(popup.textContent).toContain('+3 / +6')
+  expect(
+    [...popup.querySelectorAll('[data-state]')].map((tile) => [
+      tile.textContent,
+      tile.getAttribute('data-state')
+    ])
+  ).toEqual([
+    ['칭호+2/ +3', 'warn'],
+    ['아바타 상의+1/ +2', 'warn'],
+    ['아바타 하의+0/ +1', 'danger']
+  ])
+})
+
+it('버퍼의 칭호 상세를 받지 못하면 상승량과 합계를 0으로 단정하지 않는다', async () => {
+  const detail = buffDetailOf('buffer')
+  detail.buff.equipment!.equipment[0].itemDetail = { status: 'unavailable', data: null }
+  await renderLoaded(detail)
+
+  const trigger = summary().querySelector<HTMLButtonElement>('button[aria-label="러블리 템포 30"]')!
+  await act(async () => trigger.click())
+
+  const section = document.querySelector('section[aria-label="스킬 레벨"]')!
+
+  expect(section.textContent).toContain('- / +6')
+  expect(section.querySelector('[data-state=unknown]')?.textContent).toBe('칭호-/ +3')
+  expect(section.querySelector('[data-state=danger]')?.textContent).toBe('아바타 하의+0/ +1')
 })
 
 it('명성과 장비 점수 다음에 갱신 버튼과 갱신 시각을 한 그룹으로 둔다', async () => {
