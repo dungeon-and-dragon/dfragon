@@ -3,8 +3,11 @@ import { MALE_CRUSADER_JOB } from '@dfragon/lib'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { CharacterDetailView } from '#entities/character'
-import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
+import { type CharacterDetailView, characterDetailViewSchema } from '#entities/character'
+import {
+  characterDetailFixture,
+  characterDetailResponse
+} from '#entities/character/api/character-detail.fixture'
 import { StatusTab } from './StatusTab'
 
 let container: HTMLDivElement
@@ -202,4 +205,42 @@ it('컨버전은 물리와 마법 수치를 같은 순서로 묶고 크리티컬
     ['물리 / 마법 공격', '3,318 / 2,698']
   ])
   expect(container.textContent).toContain('물리 크리티컬89.5%/ 100%마법 크리티컬102.5%/ 100%')
+})
+
+it('칠흑의 정화 세트를 착용하면 최종 쿨타임 감소율 아래에 정화와 타락 수치를 함께 표시한다', async () => {
+  const body = characterDetailResponse('dealer')
+  const status = [
+    { name: '쿨타임 감소', value: 30.7 },
+    { name: '쿨타임 회복속도', value: 0 },
+    { name: '최종 쿨타임 감소율', value: 30.7 }
+  ]
+  const setItemInfo = [
+    {
+      setItemId: '11f7d203a05ea6f13300c0facb39f11e',
+      setItemName: '칠흑의 정화 : 균형 세트',
+      setItemRarityName: '태초',
+      active: {
+        setPoint: { current: 2695, min: 2550, max: 2550 },
+        status: [],
+        explainDetail:
+          '[정화]\n- 스킬 쿨타임 30% 감소(각성기 제외)\n\n[타락]\n- 스킬 쿨타임 55% 감소(각성기 제외)'
+      }
+    }
+  ]
+
+  await render(
+    characterDetailViewSchema.parse({
+      ...body,
+      status: { status },
+      equipment: { ...body.equipment, setItemInfo }
+    })
+  )
+
+  const cooldownRow = container.querySelector('li')
+  expect(cooldownRow?.textContent).toBe(
+    '최종 쿨타임 감소율30.7%/ 70%각성기 제외정화 51.5%타락 68.8%'
+  )
+  expect(cooldownRow?.querySelector('.bg-chart-base')).not.toBeNull()
+  expect(cooldownRow?.querySelector('.bg-chart-1')).not.toBeNull()
+  expect(cooldownRow?.querySelector('.bg-chart-4')).not.toBeNull()
 })
