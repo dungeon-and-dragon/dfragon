@@ -8,8 +8,15 @@ import {
   IconButton,
   Pagination
 } from '@dfragon/ui'
+import { Link } from '@tanstack/react-router'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { type CharacterIdentity, displayJobName, isSameCharacter } from '#entities/character'
+import {
+  CHARACTER_PAGE_PATHS,
+  type CharacterIdentity,
+  displayJobName,
+  isSameCharacter
+} from '#entities/character'
+import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { PublicAdventure } from '#entities/adventure-guild'
 import { CharacterCardContent } from './CharacterCardContent'
@@ -36,14 +43,42 @@ function DoubleChevron({ direction }: { direction: 'left' | 'right' }): React.JS
 function RosterCard({
   character,
   current,
+  openInNewTab,
   select
 }: {
   character: RosterCharacter
   current: boolean
+  openInNewTab: boolean
   select: (character: RosterCharacter) => void
 }): React.JSX.Element {
   function selectCharacter(): void {
     select(character)
+  }
+
+  const content = (
+    <>
+      <CharacterCardContent
+        character={character}
+        job={displayJobName(character, character.role)}
+        scoreLabel={character.role === 'buffer' ? '버프 점수' : '장비 점수'}
+      />
+      {current && <CheckIcon className="adventure-roster-current-icon size-icon-sm" />}
+    </>
+  )
+
+  if (openInNewTab) {
+    return (
+      <Link
+        to={CHARACTER_PAGE_PATHS.detail}
+        params={{ serverId: character.serverId, characterId: character.characterId }}
+        draggable={false}
+        className="character-card focus-ring"
+        aria-current={current || undefined}
+        {...NEW_TAB_LINK}
+      >
+        {content}
+      </Link>
+    )
   }
 
   return (
@@ -53,12 +88,7 @@ function RosterCard({
       aria-current={current || undefined}
       onClick={selectCharacter}
     >
-      <CharacterCardContent
-        character={character}
-        job={displayJobName(character, character.role)}
-        scoreLabel={character.role === 'buffer' ? '버프 점수' : '장비 점수'}
-      />
-      {current && <CheckIcon className="adventure-roster-current-icon size-icon-sm" />}
+      {content}
     </button>
   )
 }
@@ -70,7 +100,8 @@ export function AdventureRosterDialog({
   emptyMessage = '등록된 캐릭터 없음',
   retry,
   close,
-  select
+  select,
+  openInNewTab = false
 }: {
   name: string
   current?: CharacterIdentity | undefined
@@ -79,6 +110,7 @@ export function AdventureRosterDialog({
   retry: () => void
   close: () => void
   select: (character: RosterCharacter) => void
+  openInNewTab?: boolean | undefined
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
@@ -131,6 +163,7 @@ export function AdventureRosterDialog({
             <RosterPages
               characters={roster.characters}
               current={current}
+              openInNewTab={openInNewTab}
               select={selectAfterClose}
             />
           ) : (
@@ -160,10 +193,12 @@ export function AdventureRosterDialog({
 function RosterPages({
   characters,
   current,
+  openInNewTab,
   select
 }: {
   characters: readonly RosterCharacter[]
   current?: CharacterIdentity | undefined
+  openInNewTab: boolean
   select: (character: RosterCharacter) => void
 }): React.JSX.Element {
   const scrollArea = useRef<HTMLDivElement>(null)
@@ -194,7 +229,7 @@ function RosterPages({
       return
     }
 
-    const card = area.querySelector<HTMLButtonElement>('[aria-current="true"]')
+    const card = area.querySelector('[aria-current="true"]')
     if (card === null) {
       return
     }
@@ -242,6 +277,7 @@ function RosterPages({
               <RosterCard
                 character={character}
                 current={current !== undefined && isSameCharacter(character, current)}
+                openInNewTab={openInNewTab}
                 select={select}
               />
             </li>

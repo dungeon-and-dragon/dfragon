@@ -21,6 +21,7 @@ import {
 } from '#features/capture-search'
 import { AdventureLink } from '#widgets/character-table'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { CandidatePopover } from './CandidatePopover'
 import { LookupProgress } from './LookupProgress'
 import { NameField } from './NameField'
@@ -177,6 +178,7 @@ function RowPortrait({
       aria-label={`${character.name} 상세`}
       draggable={false}
       className="absolute inset-0 cursor-pointer rounded-[inherit] focus-ring-inset"
+      {...NEW_TAB_LINK}
     >
       {portrait}
     </Link>
@@ -386,7 +388,12 @@ function AdventureCell({
   return (
     <td title={adventure} className="text-fg-adventure">
       {adventure !== MISSING_VALUE && serverId && characterId ? (
-        <AdventureLink name={adventure} serverId={serverId} characterId={characterId} />
+        <AdventureLink
+          name={adventure}
+          serverId={serverId}
+          characterId={characterId}
+          openInNewTab
+        />
       ) : (
         adventure
       )}
@@ -408,7 +415,13 @@ function GuildCell({
   return (
     <td className="text-fg-guild">
       {guildId != null ? (
-        <Link to="/guilds/$guildId" params={{ guildId }} draggable={false} className="link">
+        <Link
+          to="/guilds/$guildId"
+          params={{ guildId }}
+          draggable={false}
+          className="link"
+          {...NEW_TAB_LINK}
+        >
           {guild}
         </Link>
       ) : (
