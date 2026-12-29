@@ -1,4 +1,4 @@
-FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS build
+FROM docker.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /workspace
 # Prisma picks the schema engine build from the OpenSSL it detects at install time.
 RUN apt-get update \
@@ -40,7 +40,7 @@ RUN pnpm --filter @dfragon/server-core test \
 COPY packages/licenses/notices/upstream/remeda-2.53.0-LICENSE.txt apps/api/dist/notices/remeda-2.53.0-LICENSE.txt
 COPY packages/licenses/notices/score-engine apps/api/dist/notices/score-engine
 
-FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS runtime
+FROM docker.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS runtime
 LABEL com.dfragon.api.dev-guards="2"
 ARG SOURCE_COMMIT=""
 ENV NODE_ENV=production
