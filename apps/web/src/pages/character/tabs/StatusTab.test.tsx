@@ -473,3 +473,22 @@ it('칠흑의 정화 세트를 착용하면 최종 쿨타임 감소율 아래에
   expect(cooldownRow?.querySelector('.bg-chart-1')).not.toBeNull()
   expect(cooldownRow?.querySelector('.bg-chart-4')).not.toBeNull()
 })
+
+it('버퍼는 70%를 넘는 파티와 솔플 쿨타임 감소율도 표시하고 막대만 제한한다', async () => {
+  const detail = characterDetailFixture('buffer')
+  detail.status.status = [
+    { name: '쿨타임 감소', value: 62 },
+    { name: '쿨타임 회복속도', value: 100 },
+    { name: '최종 쿨타임 감소율', value: 70 }
+  ]
+  await render(detail)
+  for (const [title, expected] of [
+    ['속도, 쿨타임', '81%/ 70%'],
+    ['솔플 공격 지표', '84.8%/ 70%']
+  ]) {
+    const rows = container.querySelectorAll(`section[aria-label="${title}"] li`)
+    const row = [...rows].find((item) => item.textContent?.startsWith('최종 쿨타임 감소율'))
+    expect(row?.textContent).toContain(expected)
+    expect(row?.querySelector<HTMLElement>('[aria-hidden="true"] > span')?.style.width).toBe('100%')
+  }
+})

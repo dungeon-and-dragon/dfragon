@@ -323,7 +323,7 @@ it.each([
       detail: '쿨타임 감소 32%, 회복속도 20%',
       modes: [
         { label: '정화', value: 60.3 },
-        { label: '타락', value: 70 }
+        { label: '타락', value: 74.5 }
       ]
     })
     expect(layout.solo?.speedBonus).toEqual({ normal: 13.3, awakening: 23.4 })
@@ -346,5 +346,29 @@ it.each(['active', 'passive'] as const)(
     const layout = toStatusLayout(detail)
     expect(layout.solo).toBeNull()
     expect(layout.hero[0].label).toBe('지능')
+  }
+)
+
+it.each([
+  [65, 0, 65, 65, 72],
+  [66, 20, 71.7, 71.7, 77.3],
+  [81, 0, 70, 81, 84.8],
+  [81, null, 70, 81, 84.8],
+  [50, null, 70, 70, 76],
+  [null, null, 81, 81, 84.8],
+  [null, null, 70, 70, 76],
+  [70, 0, 70, 70, 76]
+] as const)(
+  '버퍼의 쿨타임 감소 %s, 회복속도 %s, 최종값 %s에서 상한 전 수치를 표시한다',
+  (reduction, recovery, finalRate, party, solo) => {
+    const detail = characterDetailFixture('buffer')
+    detail.status.status = [
+      { name: '쿨타임 감소', value: reduction },
+      { name: '쿨타임 회복속도', value: recovery },
+      { name: '최종 쿨타임 감소율', value: finalRate }
+    ]
+    const layout = toStatusLayout(detail)
+    expect(layout.cooldown?.value).toBe(party)
+    expect(layout.solo?.cooldown?.value).toBe(solo)
   }
 )
