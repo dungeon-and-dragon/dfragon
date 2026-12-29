@@ -1,24 +1,10 @@
 # 닉네임 OCR 오프라인 평가
 
-게임 client 영역 PNG에서 파티 프레임이나 공대 상세 창을 검출하고 자리별 닉네임 OCR이 정답과 얼마나 맞는지 측정합니다.
-검출 배율 s(1067×600 client가 1.0)별로 실패가 어디서 나는지 보고, 학습 입력을 이진화할지 정하는 도구입니다.
-제품 함수를 그대로 import하고 네트워크는 쓰지 않습니다.
-
-| 화면 | 검출과 crop | `nickname` 전처리 |
-| --- | --- | --- |
-| `party` | `@dfragon/lib`의 `detectPartyFrameGeometry`가 준 자리별 이름 영역을 그대로 자릅니다. | 웹 앱 파티 OCR과 같은 `binarizeNicknamePixels`(BT.601 회색의 Otsu 반전 이진화) |
-| `raid` | `@dfragon/lib`의 `cropDNFRaidParticipantNicknames`가 공대 창 제목 기준 이미지(`src/features/capture-search/lib/capture/raid/raid-heading.png`)로 창을 찾고 12행 이름 칸을 자릅니다. 빈 행은 자르지 않습니다. | 웹 앱 공대 OCR과 같은 `binarizeRaidNicknamePixels`(가장 어두운 채널의 Otsu 이진화, 선택 행 테두리와 떨어진 픽셀 제거) |
-
-- `nickname` 전처리는 두 화면 모두 이진화 뒤 `normalizedNicknameBgr`(`nicknameCenterOffset`으로 가운데 정렬)로 모델 입력을 만듭니다.
-- `raw` 전처리는 이진화하지 않은 원본 색을 `normalizedBgr`로 왼쪽에 붙여 넣습니다. 공대 행 평가의 `raw`와 같습니다.
-- 추론과 디코딩은 웹 앱 OCR worker와 같은 WASM 엔진, 사전, `decodeCtcCandidates`의 1순위 후보입니다.
-
-모델 입력 높이로 줄이는 단계는 canvas 대신 쌍선형 보간으로 근사하므로 브라우저와 픽셀 단위로 같지는 않습니다.
-OCR 엔진 로드, 리사이즈, crop은 [공대 행 평가](../raid-row-evaluation/README.md)와 `../shared/onnx-ocr.ts`를 함께 씁니다.
+파티 프레임과 공대 상세 창의 닉네임 OCR을 게임 화면 PNG로 평가합니다. OCR 모델과 사전은 [공대 행 평가](../raid-row-evaluation/README.md)와 같은 형식을 씁니다.
 
 ## 실행
 
-Repository root에서 실행합니다.
+저장소 루트에서 실행합니다.
 표본 폴더와 결과는 저장소 밖에 둡니다.
 
 ```bash
@@ -28,14 +14,11 @@ DFRAGON_NICKNAME_CROPS=/path/to/crops \
 pnpm --filter @dfragon/web run test:nickname-evaluation
 ```
 
-`test:nickname-evaluation`은 전용 `tsc`로 이 폴더를 검사한 뒤 `vitest.config.ts`로 `*.evaluation.ts`만 실행합니다.
-`@dfragon/web`의 기본 `test`에는 포함되지 않습니다.
-`DFRAGON_NICKNAME_MANIFEST`가 없으면 평가는 건너뜁니다.
-같은 폴더의 `*.test.ts`는 표본 없이 도는 합성 데이터 테스트이며 기본 `test`가 실행합니다.
+`pnpm --filter @dfragon/web test`는 이 폴더에서 표본이 필요 없는 `*.test.ts`만 실행합니다.
 
 | 환경 변수 | 설명 |
 | --- | --- |
-| `DFRAGON_NICKNAME_MANIFEST` | manifest 파일 경로. 없으면 건너뜁니다. |
+| `DFRAGON_NICKNAME_MANIFEST` | manifest 파일 경로. 이 변수를 생략하면 평가를 건너뜁니다. |
 | `DFRAGON_NICKNAME_REPORT` | 지정하면 자리별 판독값과 요약을 이 경로에 JSON으로 저장합니다. |
 | `DFRAGON_NICKNAME_CROPS` | 지정하면 검출한 자리별 crop을 이 폴더에 저장합니다. 아래 [crop 저장](#crop-저장)을 봅니다. |
 | `DFRAGON_NICKNAME_OCR_MODEL` | OCR 모델 경로. 기본은 운영 모델 `packages/models/ocr-finetuned/model.onnx`입니다. |
@@ -81,44 +64,15 @@ pnpm --filter @dfragon/web run test:nickname-evaluation
 
 ## 지표
 
-케이스마다 검출 배율 s나 검출 실패 이유를 기록하고, 검출한 자리를 두 전처리로 읽습니다.
-s는 `party`에서 파티 프레임 검출 결과의 `scale`, `raid`에서 공대 창 검출 결과의 `scale`입니다.
-요약은 전체, `screen`, `client`와 `uiPercent`, s 구간(0.1 간격, 1.28은 `1.2` 구간), `capture`별로 아래 표를 출력합니다.
-검출에 실패한 케이스는 `undetected` 구간에 모입니다.
-
-| 열 | 정의 |
-| --- | --- |
-| 케이스, 검출 | 케이스 수와 파티 프레임이나 공대 창을 검출한 케이스 수 |
-| 채점 자리 | 정답이 확실하고 crop을 읽은 자리 수. 일치와 CER의 분모입니다. |
-| 불확실 | `uncertain: true`라 채점에서 뺀 자리 수 |
-| 자리 미검출 | 정답은 있지만 검출기가 그 자리를 찾지 못한 자리 수. `raid`에서는 검출기가 빈 행으로 본 행도 여기에 듭니다. |
-| 일치 | OCR 1순위 문자열이 정답과 그대로 같은 자리 수 |
-| CER | 편집 거리 합을 정답 글자 수 합으로 나눈 값 |
-
-편집 거리는 정규화 없이 Unicode code point 단위로 세는 Levenshtein 거리이며 OCR 학습 평가 도구와 같은 정의입니다.
-CER은 자리별 비율의 평균이 아니라 묶음 전체의 합으로 나눕니다.
+`DFRAGON_NICKNAME_REPORT`에 자리별 판독 결과와 검출, 일치, 문자 오류율(CER) 요약을 저장합니다. `nickname`과 `raw` 결과를 같은 표본으로 비교합니다.
 
 ## crop 저장
 
 `DFRAGON_NICKNAME_CROPS`를 주면 검출한 자리마다 이진화 전 원본 색 crop을 `{caseId}_slot{n}.png`로 저장합니다.
 `raid`의 `n`은 행 번호입니다.
-crop은 제품과 같은 geometry이므로 합성 데이터의 크기와 배경을 맞출 때 그대로 씁니다.
-
-같은 폴더의 `index.json`은 `{ "crops": [...] }` 형태이며 crop마다 아래 필드를 씁니다.
-다른 저장소의 합성 데이터 보정 도구가 이 형식을 읽으므로 필드 이름과 의미를 바꿀 때는 그쪽도 함께 고칩니다.
-
-| 필드 | 형식 | 설명 |
-| --- | --- | --- |
-| `caseId` | 문자열 | manifest 케이스 `id` |
-| `screen` | `"party"` 또는 `"raid"` | manifest 케이스 `screen` |
-| `slot` | 정수 | `party`는 자리 번호 1~4, `raid`는 행 번호 1~12 |
-| `file` | 문자열 | 같은 폴더의 crop PNG 파일 이름 |
-| `scale` | 수 | 검출 배율 s. `party`는 파티 프레임, `raid`는 공대 창 검출 결과의 `scale` |
-| `crop` | `{ x, y, width, height }` | 이미지 안 crop 좌표와 크기(px) |
-| `client` | `{ width, height }` | manifest 케이스의 게임 client 크기 |
-| `image` | `{ width, height }` | 읽은 PNG 크기 |
-| `uiPercent` | 정수 또는 `null` | manifest 케이스 `uiPercent` |
-| `capture` | 문자열 | manifest 케이스 `capture` |
+같은 폴더의 `index.json`에는 `{ "crops": [...] }` 형식으로 PNG 목록을 저장합니다.
+각 항목에는 `caseId`, `screen`, `slot`, `file`, `scale`, `crop`, `client`, `image`, `uiPercent`, `capture`가 있습니다.
+이 파일을 입력으로 쓰는 합성 데이터 보정 도구와 형식을 맞춥니다.
 
 ## 저장소에 넣지 않는 것
 

@@ -1,18 +1,11 @@
 # @dfragon/http-server
 
-API, 운영 app(`apps/ops`), worker가 함께 쓰는 HTTP 코드입니다.
-`hono`, `@hono/node-server` 의존성을 이 package가 갖고(`@dfragon/lib`에도 의존), 소비 앱은 `"@dfragon/http-server": "workspace:*"`로 공개 export만 씁니다.
-이 package는 `apps/api`, `@dfragon/database`, `@dfragon/neople`을 import하지 않습니다.
+API, 운영 app, worker의 공통 HTTP 패키지입니다. 소비 앱의 `dependencies`에 `"@dfragon/http-server": "workspace:*"`를 추가합니다.
 
 ## 파일
 
-| 파일 | 내용 |
-| --- | --- |
-| `src/hono-app.ts` | 공통 middleware를 붙인 Hono app을 만드는 `createHonoApp`, server 시작과 종료를 감싼 `createHonoAppHandle` |
-| `src/app-handle.ts` | `HttpAppHandle` 타입 |
-| `src/access-log.ts`, `src/access-log-sink.ts` | access log middleware와 기록 함수, 로그와 code 보고를 쓰는 함수 |
-| `src/failure-response.ts` | 실패와 404를 응답으로 바꾸는 함수 |
-| `src/common-headers.ts` | `Cache-Control`과 JSON `Content-Type` |
+공개 API는 [`src/index.ts`](src/index.ts), Hono 앱 설정은 `src/hono-app.ts`에 있습니다.
+공통 헤더, 실패 응답과 access log는 각각 `src/common-headers.ts`, `src/failure-response.ts`, `src/access-log.ts`에 있습니다.
 
 ## 검증
 

@@ -39,7 +39,7 @@ DFragon 웹과 운영 화면이 쓰는 토큰, 글꼴, 컴포넌트 CSS입니다
 
 ## 시안에서 쓰기
 
-- 시안 보드는 저장소 `apps/storybook/src/boards/`의 HTML 파일이고 Storybook `Boards`에서 봅니다. 보드를 더하는 방법은 `apps/storybook/README.md`에 있습니다.
+- [시안 보드 안내](../../../apps/storybook/README.md#시안-보드)에 따라 `apps/storybook/src/boards/`에 제품 React 컴포넌트와 fixture로 TSX 보드를 만들고 Storybook `Boards`에서 봅니다. HTML은 기존 제품 UI가 없는 정적 형태 탐색과 과거 기록에만 씁니다.
 - 색과 컴포넌트 모양은 토큰 utility와 컴포넌트 클래스로 씁니다. 저장소 CSS로 그리므로 보드에 CSS를 따로 걸지 않습니다.
 - 라이트, 다크는 Storybook toolbar의 색 모드로 바꿉니다.
 
