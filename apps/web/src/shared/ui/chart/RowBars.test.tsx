@@ -192,15 +192,16 @@ it('이동 중 다시 그린 툴팁은 현재 위치에서 이어지고 모션�
 
 it('막대 진입 중 모션을 줄이면 이동 중이 아닌 툴팁도 최종 막대 끝에 맞춘다', async () => {
   const setReducedMotion = mockMotionPreference()
-  const createTimeline = vi.spyOn(gsap, 'timeline')
 
   await render(true)
-  const timeline = createTimeline.mock.results[0]!.value
-  timeline.pause(0.1)
 
   const row = container.querySelector('li')!
   const mark = row.querySelector<HTMLElement>('[data-chart-mark]')!
+  const growth = gsap.getTweensOf(mark).find((tween) => tween.vars.width != null)!
   const tooltip = container.querySelector<HTMLElement>('ul + [aria-hidden="true"]')!
+
+  growth.parent!.pause(growth.startTime() + growth.duration() / 2)
+  expect(growth.progress()).toBeCloseTo(0.5)
 
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
   vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 500, 24))
