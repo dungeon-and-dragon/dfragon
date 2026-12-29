@@ -40,6 +40,7 @@ function start() {
   const effects = {
     texts: WEB_CAPTURE_TEXTS,
     beginSearch: vi.fn(async (_signal: AbortSignal): Promise<string | null> => ROUND),
+    endSearch: vi.fn(),
     readFrame: vi.fn(async (_captureId: string): Promise<RaidFrameResult> => rows),
     observeOcr: vi.fn(),
     recognizeWithOcr: createSharedOcrWorker(WEB_CAPTURE_TEXTS.ocrPrepareFailed).recognize

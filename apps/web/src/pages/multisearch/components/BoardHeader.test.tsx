@@ -22,9 +22,17 @@ afterEach(async () => {
 
 it('start 내용을 end 내용보다 앞에 둔다', async () => {
   await act(async () =>
-    root.render(<BoardHeader start={<h1>파티</h1>} end={<button type="button">캡처</button>} />)
+    root.render(
+      <BoardHeader
+        onClearAll={vi.fn()}
+        start={<h1>파티</h1>}
+        end={<button type="button">캡처</button>}
+      />
+    )
   )
   const heading = container.querySelector('h1')!
-  const button = container.querySelector('button')!
+  const button = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent === '캡처'
+  )!
   expect(heading.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
 })

@@ -8,7 +8,7 @@ import type { RaidFrameResult } from '#features/capture-search/lib/capture/captu
 import type { RaidSlotRecognition } from '#features/capture-search/lib/capture/raid/raid-recognition'
 import { emptySearchSlots } from '#features/capture-search/lib/capture/slots'
 import { createSharedOcrWorker } from '#features/capture-search/lib/ocr/ocr-worker-recognition'
-import { searchSnapshot } from '#features/capture-search/api/search.fixture'
+import { CAPTURE_ID, searchSnapshot } from '#features/capture-search/api/search.fixture'
 import type { SearchApi, SearchSnapshot } from '#features/capture-search/lib/search/search'
 import { createTestClientHost } from '#features/capture-search/api/client-host.fixture'
 import { ClientHostContext, type RaidCaptureHost } from './client-host'
@@ -54,15 +54,23 @@ function Harness(): null {
 }
 
 beforeEach(async () => {
+  raidMocks.recognize.mockReset()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const captureIds = [CAPTURE_ID, '00000000-0000-4000-8000-000000000901']
   let snapshot: SearchSnapshot = searchSnapshot({ captureId: null, slots: emptySearchSlots(12) })
   raid = {
     controlCharacterSearch: vi.fn<SearchApi['controlCharacterSearch']>(async (command) => {
       if (command.action === 'begin') {
         snapshot = {
-          ...snapshot,
-          captureId: '00000000-0000-4000-8000-000000000901',
-          revision: snapshot.revision + 1
+          captureId: captureIds.shift() ?? null,
+          revision: snapshot.revision + 1,
+          slots: emptySearchSlots(12)
+        }
+      } else if (command.action === 'end' && command.captureId === snapshot.captureId) {
+        snapshot = {
+          captureId: null,
+          revision: snapshot.revision + 1,
+          slots: emptySearchSlots(12)
         }
       }
 
@@ -145,4 +153,53 @@ it('공대 회차 중 직접 조회한 슬롯은 공대 수명으로 조회하�
     expect.objectContaining({ slot: 0, nickname: '첫째공대원' })
   )
   expect(value.search.manualSlots.every((manual) => !manual)).toBe(true)
+})
+
+it('공대 전체 비우기는 완료 시각과 자리 순서를 초기화하고 다음 회차를 허용한다', async () => {
+  raidMocks.recognize.mockResolvedValue(recognized)
+  await act(async () => value.startRound())
+  await vi.waitFor(() => expect(value.phase).toBe('complete'))
+  await act(async () => {
+    value.seats.swapSeats(0, 1)
+  })
+  const completed = value
+  expect(completed.nicknames[0]).toBe('첫째공대원')
+  expect(completed.lastCompletedAt).not.toBeNull()
+  expect(completed.seats.seatOrder.slice(0, 2)).toEqual([1, 0])
+
+  await act(async () => value.clearResults())
+
+  expect(value.phase).toBe('idle')
+  expect(value.status).toBe('캡처 버튼을 눌러 공대를 인식해 주세요.')
+  expect(value.nicknames).toEqual(Array.from({ length: 12 }, () => null))
+  expect(value.lastCompletedAt).toBeNull()
+  expect(value.seats.seatOrder).toEqual(Array.from({ length: 12 }, (_, slot) => slot))
+  expect(value.round).toBe(completed.round + 1)
+  expect(value.startedRounds).toBe(completed.startedRounds)
+  expect(value.canStartCapture).toBe(true)
+
+  await act(async () => value.startRound())
+  await vi.waitFor(() => expect(value.nicknames[0]).toBe('첫째공대원'))
+})
+
+it('공대 인식 중 전체 비우기는 현재 검색을 종료하고 늦은 OCR 결과를 버린다', async () => {
+  const late = Promise.withResolvers<RaidSlotRecognition[]>()
+  raidMocks.recognize.mockReturnValueOnce(late.promise)
+  const control = vi.mocked(raid.controlCharacterSearch)
+  await act(async () => value.startRound())
+  await vi.waitFor(() => expect(raidMocks.recognize).toHaveBeenCalledOnce())
+  await act(async () => value.search.lookupSlot(0, '직접조회', 'cain'))
+  expect(value.search.manualSlots[0]).toBe(true)
+
+  await act(async () => value.clearResults())
+  await act(async () => late.resolve(recognized))
+
+  expect(control).toHaveBeenLastCalledWith({ action: 'end', captureId: CAPTURE_ID })
+  expect(raid.notifyOcrCandidatesDetected).not.toHaveBeenCalled()
+  expect(value.search.ready).toBe(true)
+  expect(value.search.slots).toEqual(emptySearchSlots(12))
+  expect(value.search.manualSlots).toEqual(Array.from({ length: 12 }, () => false))
+  expect(value.search.candidatePickers).toEqual(Array.from({ length: 12 }, () => null))
+  expect(value.nicknames).toEqual(Array.from({ length: 12 }, () => null))
+  expect(value.canStartCapture).toBe(true)
 })
