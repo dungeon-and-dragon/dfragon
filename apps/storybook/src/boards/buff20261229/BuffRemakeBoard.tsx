@@ -249,7 +249,7 @@ export const BUFF_REMAKE_SCENARIOS = {
     role: 'buffer',
     skillName: '러블리 템포',
     level: 30,
-    maxLevel: 30,
+    maxLevel: null,
     switching: null,
     leveling: [
       {

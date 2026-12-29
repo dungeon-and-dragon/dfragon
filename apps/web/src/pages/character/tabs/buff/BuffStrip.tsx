@@ -139,18 +139,21 @@ export function BuffButton({
     ) : (
       <span className="size-game-icon rounded-icon bg-control" aria-hidden="true" />
     )
+
+  const maxLevelLabel = maxLevel !== null ? ` / ${maxLevel}` : ''
   const levels = (
     <span className="num whitespace-nowrap font-semibold text-fg">
       {level}
-      <span className="font-normal text-fg-subtle"> / {maxLevel}</span>
+      {maxLevelLabel && <span className="font-normal text-fg-subtle">{maxLevelLabel}</span>}
     </span>
   )
+
   const grades = mainGrades.map((grade) => `${GRADE_LABEL[grade]} ${counts[grade]}`).join(', ')
 
   return (
     <Popover.Root defaultOpen={defaultOpen}>
       <Popover.Trigger
-        aria-label={`${skillName} ${level} / ${maxLevel}`}
+        aria-label={`${skillName} ${level}${maxLevelLabel}`}
         aria-description={grades || undefined}
         className="group focus-ring col-span-full inline-flex flex-nowrap items-center gap-2 whitespace-nowrap rounded-badge border border-line bg-surface px-2 py-1 text-sm text-fg cursor-pointer hover:bg-control hover:border-line-strong data-[popup-open]:bg-inset data-[popup-open]:border-signal"
       >
