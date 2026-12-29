@@ -164,6 +164,24 @@ test('JSX style이 참조한 같은 파일의 변수, 별칭, spread에서 모�
   assert.ok(issues[2].startsWith('test.tsx:5 ') && issues[2].endsWith('— transitionDuration'))
 })
 
+test('JSX style에서 계산한 속성 이름이 모션 속성이면 차단한다', () => {
+  const issues = check(
+    'test.tsx',
+    `
+    const key = 'transition'
+    const a = <div style={{ ['transition']: 'all' }} />
+    const b = <div style={{ [key]: 'all' }} />
+    const c = <div {...{ ['style']: { ['animationName']: 'spin' } }} />
+    const d = <div style={{ ['color']: 'red' }} />
+  `
+  )
+
+  assert.equal(issues.length, 3)
+  assert.ok(issues[0].endsWith('— transition'))
+  assert.ok(issues[1].endsWith('— transition'))
+  assert.ok(issues[2].endsWith('— animationName'))
+})
+
 test('다른 범위의 같은 이름과 style로 쓰지 않은 객체는 검사하지 않는다', () => {
   const issues = check(
     'test.tsx',
@@ -206,6 +224,68 @@ test('중첩된 가상 요소는 부모 selector와 동작 줄이기의 화면 �
     check('test.css', `@media ${width} { ${loop} } @media ${reduce} { ${stop} }`),
     []
   )
+})
+
+test('좁은 화면에서 다시 시작하는 반복은 해당 범위에서도 멈춰야 한다', () => {
+  const reduce = '(prefers-reduced-motion: reduce)'
+  const width = '(width < 600px)'
+  const base = `
+    .spin { animation: var(--animate-spin); }
+    @media ${reduce} { .spin { animation-name: none; } }
+  `
+  const restart = `@media ${width} { .spin { animation-name: spin !important; } }`
+  const stop = '.spin { animation-name: none !important; }'
+  const issues = check('test.css', base + restart)
+  assert.equal(issues.length, 1)
+  assert.ok(issues[0].includes('--animate-spin'))
+  const tablet = `@media (width < 900px) { ${base} }`
+  assert.equal(check('test.css', tablet + restart).length, 1)
+  assert.deepEqual(
+    check('test.css', tablet + restart + `@media ${reduce} and ${width} { ${stop} }`),
+    []
+  )
+  assert.deepEqual(
+    check('test.css', base + restart + `@media ${reduce} and ${width} { ${stop} }`),
+    []
+  )
+  assert.deepEqual(
+    check('test.css', base + restart + `@media ${width} { @media ${reduce} { ${stop} } }`),
+    []
+  )
+  assert.deepEqual(
+    check('test.css', base + `@media ${width} { .other { animation-name: spin !important; } }`),
+    []
+  )
+})
+
+test('container 안의 정지는 같은 화면 너비 조건이나 전체 화면의 반복을 멈추지 않는다', () => {
+  const loop = '.spin { animation: var(--animate-spin); }'
+  const stop = '.spin { animation: none; }'
+  const reduce = '(prefers-reduced-motion: reduce)'
+  const width = '(width < 480px)'
+  const scopedStop = `@media ${reduce} { @container ${width} { ${stop} } }`
+  const scopedLoop = `@container ${width} { ${loop} }`
+
+  assert.equal(check('test.css', loop + scopedStop).length, 1)
+  assert.equal(check('test.css', `@media ${width} { ${loop} }` + scopedStop).length, 1)
+  assert.deepEqual(check('test.css', scopedLoop + scopedStop), [])
+  assert.deepEqual(check('test.css', scopedLoop + `@media ${reduce} { ${stop} }`), [])
+})
+
+test('화면과 container 조건이 동시에 맞으면 다시 시작한 반복도 멈춰야 한다', () => {
+  const base = `
+    @media (width < 600px) { .spin { animation: var(--animate-spin); } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation-name: none; } }
+    @container (width < 480px) { .spin { animation-name: spin !important; } }
+  `
+  const stop = `
+    @media (prefers-reduced-motion: reduce) and (width < 600px) {
+      @container (width < 480px) { .spin { animation-name: none !important; } }
+    }
+  `
+
+  assert.equal(check('test.css', base).length, 1)
+  assert.deepEqual(check('test.css', base + stop), [])
 })
 
 test('CSS 반복과 동작 줄이기의 우선순위가 같으면 뒤에 쓴 선언이 적용된다', () => {
@@ -357,20 +437,34 @@ test('important 반복 애니메이션은 같은 대상의 important 정지 규�
   }
 })
 
-test('JSX style의 키를 확정할 수 없으면 배열과 객체에서 가능한 스타일을 모두 검사한다', () => {
+test('JSX style의 조건식에서 선택할 수 있는 배열과 객체의 값만 검사한다', () => {
   const setup = `
     const styles = [{ animation: 'spin' }, {}]
     const button = { transition: 'opacity 200ms' }
-    const controls = { label: {}, button, spinner: styles[0] }
+    const controls = { label: {}, link: {}, button, spinner: styles[0] }
     const groups = [{ item: controls.label }, { item: button }]
     const computed = { [field]: button }
     const options = active ? styles : []
+    const choice = active ? 'label' : 'link'
+    const byChoice = { [choice]: button }
+    const prefix = [{}, {}]
+    const extended = [...prefix, button, {}]
   `
 
   for (const [expression, names] of [
     ['styles[active ? 0 : 1]', ['animation']],
     ['controls[key]', ['transition', 'animation']],
-    ["controls[active ? 'label' : 'button']", ['transition', 'animation']],
+    ["controls[active ? 'label' : 'button']", ['transition']],
+    ["controls[active ? 'label' : 'link']", []],
+    ['controls[choice]', []],
+    ['byChoice[choice]', ['transition']],
+    ["byChoice[active ? 'spinner' : 'button']", []],
+    ['computed[choice]', ['transition']],
+    ['[{}, {}, button][active ? 0 : 1]', []],
+    ['extended[active ? 0 : 2]', ['transition']],
+    ['extended[active ? 0 : 1]', []],
+    ['[...unknown, button, {}][active ? 0 : 2]', ['transition']],
+    ["controls[active ? 'label' : key]", ['transition', 'animation']],
     ['groups[index].item', ['transition']],
     ['computed[key]', ['transition']],
     ['options[index]', ['animation']],
