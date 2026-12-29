@@ -367,8 +367,6 @@ export function toStatusLayout({
       const buffScoreDelta = score != null && gain != null ? Math.round((score * gain) / 100) : null
       hero.push({ ...stat, buffScoreDelta })
     }
-
-    hero.push(...lines(stats, ['버프력']), ...lines(stats, ['버프력 증폭'], '%'))
   } else {
     const dealer = efficiency?.role === 'dealer' ? efficiency : null
     const attacks = lines(
