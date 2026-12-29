@@ -141,13 +141,8 @@ function SortHeader({
 }): React.JSX.Element {
   const sorted = sort.key === sortKey
   const ascending = sort.direction === 'asc'
-  let ariaSort: 'ascending' | 'descending' | undefined
-  let arrow = ''
-
-  if (sorted) {
-    ariaSort = ascending ? 'ascending' : 'descending'
-    arrow = ascending ? ' ↑' : ' ↓'
-  }
+  const direction = ascending ? 'ascending' : 'descending'
+  const ariaSort = sorted ? direction : undefined
 
   function handleClick(): void {
     onSort(sortKey)
@@ -155,9 +150,13 @@ function SortHeader({
 
   return (
     <th scope="col" aria-sort={ariaSort} className={numeric ? 'table-num' : undefined}>
-      <button type="button" onClick={handleClick} className="cursor-pointer focus-ring">
+      <button
+        type="button"
+        onClick={handleClick}
+        className="inline-flex cursor-pointer items-center gap-1 focus-ring"
+      >
         {label}
-        {arrow}
+        {sorted && <MotionChevron variant="flip" open={ascending} aria-hidden="true" />}
       </button>
     </th>
   )
