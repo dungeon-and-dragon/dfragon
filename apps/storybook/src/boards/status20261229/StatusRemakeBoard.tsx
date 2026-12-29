@@ -185,7 +185,7 @@ export const STATUS_REMAKE_SCENARIOS = {
         { label: '이동 속도', value: 108, cap: 300 }
       ],
       hasSpeedBonus: true,
-      cooldown: { label: '최종 쿨타임 감소율', value: 70, cap: 70 },
+      cooldown: { label: '최종 쿨타임 감소율', value: 72, cap: 70 },
       speedBonus: { normal: 14.2, awakening: 22.1 }
     },
     role: 'buffer',
@@ -202,9 +202,7 @@ export const STATUS_REMAKE_SCENARIOS = {
         label: '정신력',
         value: '7,184',
         buffScoreDelta: 638
-      },
-      { label: '버프력', value: '310,763' },
-      { label: '버프력 증폭', value: '18%' }
+      }
     ],
     crits: [{ label: '마법 크리티컬', value: 98.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 65, cap: 70 },
@@ -241,9 +239,7 @@ export const STATUS_REMAKE_SCENARIOS = {
         label: '정신력',
         value: '7,692',
         buffScoreDelta: 532
-      },
-      { label: '버프력', value: '273,839' },
-      { label: '버프력 증폭', value: '5%' }
+      }
     ],
     crits: [{ label: '마법 크리티컬', value: 125.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 15, cap: 70 },
