@@ -4,6 +4,10 @@ import { server } from '#testing/test-support/msw-server'
 import { getRouter } from './router'
 
 const SELECTED_ALL_TAB = /<button[^>]*aria-selected="true"[^>]*>전체<\/button>/
+const MENU_DIALOG =
+  /<dialog\b[^>]* id="([^"]+)"[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/dialog>/
+const MENU_OPEN = /<button\b[^>]*command="show-modal"[^>]*>/
+const MENU_CLOSE = /<button\b[^>]*command="close"[^>]*>/
 const SEARCH_FORM = /<form[^>]*role="search"/
 
 vi.hoisted(() => {
@@ -48,6 +52,25 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
   expect(html).toMatch(SEARCH_FORM)
   expect(html).not.toMatch(SELECTED_ALL_TAB)
   expect(html).not.toContain('href="/blog/forest-band"')
+})
+
+it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 가리키고 두 그룹의 링크가 열려 있다', async () => {
+  const response = await renderPath('/notices')
+  const html = await response.text()
+  const dialog = html.match(MENU_DIALOG)
+  const commandTarget = `commandfor="${dialog?.[1]}"`
+  const opener = html.match(MENU_OPEN)?.[0]
+  const closer = dialog?.[0].match(MENU_CLOSE)?.[0]
+
+  expect(dialog).not.toBeNull()
+  expect(opener).toContain('aria-label="사이트 메뉴 열기"')
+  expect(opener).toContain(commandTarget)
+  expect(closer).toContain('aria-label="사이트 메뉴 닫기"')
+  expect(closer).toContain(commandTarget)
+  expect(dialog?.[0]).toContain('href="/find"')
+  expect(dialog?.[0]).toContain('href="/lab/enchants"')
+  expect(dialog?.[0]).not.toContain('aria-expanded="false"')
+  expect(dialog?.[0]).not.toContain(' inert=')
 })
 
 it.each(['/notices', '/notices?category=unknown'])(
