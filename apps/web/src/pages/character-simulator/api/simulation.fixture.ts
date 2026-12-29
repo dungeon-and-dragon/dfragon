@@ -280,6 +280,7 @@ export function withSwitchingEquipment(
     return {
       ...item,
       enchant: null,
+      itemDetail: null,
       itemRarity: '유니크',
       itemName: `${prefix} ${item.slotName} : ${skillName}`
     }

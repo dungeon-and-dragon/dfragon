@@ -31,6 +31,9 @@ const equipmentItem = z.object({
   slotName: text,
   ...itemShape,
   itemTypeDetail: text,
+  itemDetail: section({
+    data: section({ itemExplainDetail: text, itemExplain: text })
+  }).optional(),
   setItemId: text,
   itemAvailableLevel: count,
   reinforce: count,

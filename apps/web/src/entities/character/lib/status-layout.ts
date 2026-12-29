@@ -8,7 +8,11 @@ const speeds = [
   { label: '공격 속도', cap: 200 },
   { label: '캐스팅 속도', cap: 300 },
   { label: '이동 속도', cap: 300 }
-]
+] as const
+const EMPTY_QUICK_SLOTS_PATTERN = /^(?:- *)?스킬 퀵슬롯의 빈 슬롯이 ([1-9]\d*)개 이상일 때 .+발동$/u
+const OPTION_SPEED_PATTERN =
+  /^(?:- *)?(던전 입장 시 *)?(모든|공격|캐스팅|캐스트|이동) *속도 *\+(\d+(?:\.\d+)?)%$/u
+const LINE_BREAK = /\r?\n/
 const allStats: Omit<JobStatus, 'role'> = {
   mainStat: ['힘', '지능', '체력', '정신력'],
   attackType: ['physical', 'magical', 'independent'],
@@ -36,12 +40,15 @@ type HeroStat = Line & {
   dungeonElement?: number | null
 }
 type Gauge = { label: string; value: number; cap: number }
+type SpeedName = (typeof speeds)[number]['label']
+type SpeedCondition = { slotId: string; label: string; bonus: Record<SpeedName, number> }
 type CooldownMode = Readonly<{ label: '정화' | '타락'; value: number }>
 export type StatusLayout = {
   hero: HeroStat[]
   crits: Gauge[]
   cooldown: (Gauge & { detail?: string; modes?: readonly CooldownMode[] }) | null
-  speeds: Gauge[]
+  speeds: (Gauge & { label: SpeedName })[]
+  speedConditions: SpeedCondition[]
   detailsTitle: string
   details: DetailLine[]
 }
@@ -224,6 +231,88 @@ function cooldownGauge(
   return { label, value, cap: COOLDOWN_CAP, detail, modes }
 }
 
+function dungeonSpeedBonus(explain: string) {
+  // 마을에 이미 반영된 기본 옵션을 제외하고 던전 입장, 장비 발동 효과만 읽는다.
+  const bonus = { '공격 속도': 0, '캐스팅 속도': 0, '이동 속도': 0 }
+  let activated = false
+  let requiredSlots: string | undefined
+  let slotCondition: string | undefined
+
+  for (const raw of explain.split(LINE_BREAK)) {
+    const line = raw.trim()
+
+    if (!line || line.startsWith('[')) {
+      activated = line.includes('[장비 발동 옵션]')
+      requiredSlots = undefined
+      continue
+    }
+
+    const quickSlots = EMPTY_QUICK_SLOTS_PATTERN.exec(line)
+
+    if (quickSlots) {
+      requiredSlots = quickSlots[1]
+      continue
+    }
+
+    const match = OPTION_SPEED_PATTERN.exec(line)
+
+    if (!match || (!activated && !requiredSlots && !match[1])) {
+      continue
+    }
+
+    const amount = Number(match[3])
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      continue
+    }
+
+    if (requiredSlots && !match[1]) {
+      slotCondition = requiredSlots
+    }
+
+    const type = match[2] === '캐스트' ? '캐스팅' : match[2]
+
+    for (const { label } of speeds) {
+      if (type === '모든' || label === `${type} 속도`) {
+        bonus[label] += amount
+      }
+    }
+  }
+
+  return { bonus, slotCondition }
+}
+
+function equipmentSpeedConditions(equipment: CharacterDetailView['equipment']): SpeedCondition[] {
+  const conditions: SpeedCondition[] = []
+
+  for (const item of equipment.equipment) {
+    if (!item.slotId || !item.itemId) {
+      continue
+    }
+
+    const data = item.itemDetail?.data
+    const explain = data?.itemExplainDetail?.trim() || data?.itemExplain?.trim()
+
+    if (!explain || !item.itemName) {
+      continue
+    }
+
+    const { bonus, slotCondition } = dungeonSpeedBonus(explain)
+
+    if (!Object.values(bonus).some((value) => value > 0)) {
+      continue
+    }
+
+    const label = slotCondition
+      ? `${item.itemName} (빈 퀵슬롯 ${slotCondition}개 이상)`
+      : item.itemName
+
+    conditions.push({ slotId: item.slotId, label, bonus })
+  }
+
+  return conditions
+}
+
 function numericStats(rows: CharacterDetailView['status']['status']): Stats {
   const stats = new Map<string, number>()
 
@@ -318,12 +407,14 @@ export function toStatusLayout({
   })
 
   const cooldown = cooldownGauge(stats, equipment)
+  const speedConditions = equipmentSpeedConditions(equipment)
 
   return {
     hero,
     crits,
     cooldown,
     speeds: speedGauges,
+    speedConditions,
     detailsTitle,
     details
   }
