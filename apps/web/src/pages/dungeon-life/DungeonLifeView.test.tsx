@@ -82,7 +82,15 @@ it('작물별 씨앗값과 순이익을 계산하고 동률은 재배 시간이 
   await click('작물', cropTable()!)
 
   expect(cropRows().map(([name]) => name)).toEqual(['달콩', '별콩'])
-  expect(cropTable()?.querySelector('th[aria-sort="ascending"]')?.textContent).toBe('작물')
+  const ascending = cropTable()?.querySelector('th[aria-sort="ascending"]')
+  const arrow = ascending?.querySelector('svg[data-open]')
+
+  expect(ascending?.textContent).toBe('작물')
+  expect(arrow).toBeTruthy()
+
+  await click('작물', cropTable()!)
+  expect(cropTable()?.querySelector('th[aria-sort="descending"] svg')).toBe(arrow)
+  expect(arrow?.hasAttribute('data-open')).toBe(false)
 })
 
 it('의뢰 손님 순이익을 계산해 1P당 높은 순으로 표시하고 작물 도감을 연다', async () => {
