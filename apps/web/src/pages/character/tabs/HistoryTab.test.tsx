@@ -3,25 +3,29 @@ import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { CharacterDetailView, CharacterHistory } from '#entities/character'
+import type { CharacterHistory } from '#entities/character'
 import { apiFailure, characterUrl } from '#entities/character-detail/api/character-detail.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
+import {
+  storyCharacterDetail,
+  storyHistory,
+  storySingleHistory
+} from '#pages/character/api/character.fixture'
 import { HistoryTab } from './HistoryTab'
 
-const FIRST = '2026-11-05T13:00:00.000Z'
-const MIDDLE = '2026-11-13T11:40:00.000Z'
-const LATEST = '2026-11-17T13:09:00.000Z'
-const IDENTITY = { serverId: 'cain', characterId: 'character-1' }
-const HISTORY_URL = characterUrl(IDENTITY, '/history')
-const SNAPSHOT_URL = characterUrl(IDENTITY, '/history/snapshot')
+const HIDDEN_LABELS = /시점|변경점|그대로|첫 기록|첫 저장/
+const DEALER = storyCharacterDetail('dealer')
+const BUFFER = storyCharacterDetail('buffer')
+const HISTORY_URL = characterUrl(DEALER.character, '/history')
+const SNAPSHOT_URL = characterUrl(DEALER.character, '/history/snapshot')
 
 let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-11-17T13:30:00.000Z'))
+  vi.setSystemTime(new Date('2026-12-29T01:25:00.000Z'))
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -41,191 +45,37 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-function detailOf(
-  setPoint: number | null = null,
-  mistLevel: number | null = null
-): CharacterDetailView {
-  return {
-    character: {
-      serverId: 'cain',
-      characterId: 'character-1',
-      characterName: '하늘',
-      serverName: '카인',
-      level: 115,
-      jobId: null,
-      jobGrowId: null,
-      jobName: null,
-      jobGrowName: null,
-      fame: null,
-      adventureName: null,
-      guildId: null,
-      guildName: null
-    },
-    freshness: { lastSuccessfulFetchAt: LATEST },
-    card: null,
-    equipment: {
-      equipment: [],
-      setItemInfo: [
-        {
-          setItemId: null,
-          setItemName: null,
-          setItemRarityName: null,
-          active: { setPoint: { current: setPoint, min: null, max: null }, status: [] }
-        }
-      ]
-    },
-    creature: null,
-    avatar: [],
-    mistAssimilation: { level: mistLevel, expRate: null, status: [] },
-    oath: null,
-    skillStyle: null,
-    buff: { equipment: null, avatar: null, creature: null },
-    status: { status: [], buff: [] }
-  }
-}
-
-const NAME_CHANGES: CharacterHistory['nameChanges'] = [
-  { kind: 'character', at: '2025-01-23T13:52:00.000Z', before: '하늘', after: '바다' },
-  { kind: 'adventure', at: '2026-01-28T19:29:00.000Z', before: '모험단2', after: '모험단1' }
-]
-
-const EMPTY: CharacterHistory = {
-  basics: [],
-  scores: [],
-  sectionChanges: {},
-  nameChanges: NAME_CHANGES,
-  changes: []
-}
-
-const ONE: CharacterHistory = {
-  basics: [{ observedAt: FIRST, fame: 134861 }],
-  scores: [{ observedAt: FIRST, calculator: 'equipment', value: 1268402, approximate: null }],
-  sectionChanges: { equipment: [FIRST] },
-  nameChanges: [],
-  changes: [{ observedAt: FIRST, first: true, items: [] }]
-}
-
-const TWO: CharacterHistory = {
-  basics: [
-    { observedAt: FIRST, fame: 134861 },
-    { observedAt: LATEST, fame: 136647 }
-  ],
-  scores: [
-    { observedAt: FIRST, calculator: 'equipment', value: 1268402, approximate: null },
-    { observedAt: LATEST, calculator: 'equipment', value: 1369647, approximate: null }
-  ],
-  sectionChanges: { equipment: [FIRST, LATEST], avatar: [FIRST] },
-  nameChanges: [],
-  changes: [
-    { observedAt: FIRST, first: true, items: [] },
-    {
-      observedAt: LATEST,
-      first: false,
-      items: [
-        {
-          kind: 'equipment',
-          slotId: 'WEAPON',
-          slotName: '무기',
-          itemName: '검은 질병의 멸룡검 발뭉',
-          itemRarity: '태초',
-          replaced: null,
-          fields: [{ field: 'refine', name: null, before: 7, after: 8 }]
-        },
-        {
-          kind: 'equipment',
-          slotId: 'JACKET',
-          slotName: '상의',
-          itemName: '긍휼 속 자비의 상의',
-          itemRarity: '에픽',
-          replaced: null,
-          fields: [{ field: 'enchant', name: '최종 데미지 증가', before: '1%', after: '3%' }]
-        }
-      ]
-    }
-  ]
-}
-
-const THREE: CharacterHistory = {
-  ...TWO,
-  sectionChanges: { equipment: [FIRST, MIDDLE, LATEST], avatar: [FIRST] },
-  basics: [
-    { observedAt: FIRST, fame: 134861 },
-    { observedAt: MIDDLE, fame: 135980 },
-    { observedAt: LATEST, fame: 136647 }
-  ],
-  scores: [
-    { observedAt: FIRST, calculator: 'equipment', value: 1268402, approximate: null },
-    { observedAt: MIDDLE, calculator: 'equipment', value: 1338770, approximate: null },
-    { observedAt: LATEST, calculator: 'equipment', value: 1369647, approximate: null }
-  ],
-  changes: [
-    ...TWO.changes.slice(0, 1),
-    {
-      observedAt: MIDDLE,
-      first: false,
-      items: [
-        {
-          kind: 'equipment',
-          slotId: 'SHOES',
-          slotName: '신발',
-          itemName: '고요한 안식의 신발',
-          itemRarity: '에픽',
-          replaced: null,
-          fields: [{ field: 'reinforce', name: null, before: 11, after: 12 }]
-        }
-      ]
-    },
-    ...TWO.changes.slice(1)
-  ]
-}
-
-function render(): Promise<void> {
+function render(detail = DEALER): Promise<void> {
   return act(async () =>
     root.render(
       <TestQueryClient>
-        <HistoryTab detail={detailOf()} />
+        <HistoryTab detail={detail} />
       </TestQueryClient>
     )
   )
 }
 
-async function renderLoaded(
-  history: CharacterHistory,
-  snapshots: Readonly<Record<string, CharacterDetailView>> = {}
-): Promise<string[]> {
-  const requestedAt: string[] = []
-  server.use(
-    http.get(HISTORY_URL, () => HttpResponse.json(history)),
-    http.get(SNAPSHOT_URL, ({ request }) => {
-      const at = new URL(request.url).searchParams.get('at') ?? ''
-      requestedAt.push(at)
-      const snapshot = snapshots[at]
-
-      if (snapshot === undefined) {
-        return apiFailure(404, 'CHARACTER_NOT_FOUND', '캐릭터를 찾을 수 없습니다.')
-      }
-
-      return HttpResponse.json(snapshot)
-    })
-  )
-  await render()
+async function renderLoaded(history: CharacterHistory, detail = DEALER): Promise<void> {
+  const url = characterUrl(detail.character, '/history')
+  server.use(http.get(url, () => HttpResponse.json(history)))
+  await render(detail)
   await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
-
-  return requestedAt
 }
 
 function text(selector: string): string[] {
   return [...container.querySelectorAll(selector)].map((element) => element.textContent ?? '')
 }
 
-function tiles(): string[][] {
-  return [...container.querySelectorAll('dl > div')].map((tile) =>
-    [...tile.children].map((cell) => cell.textContent ?? '')
-  )
+function records(): HTMLElement[] {
+  return [...container.querySelectorAll('article')]
 }
 
-function pointButtons(): HTMLButtonElement[] {
-  return [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+function chartButtons(label: string): HTMLButtonElement[] {
+  return [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      `[role="group"][aria-label="${label} 추이"] button`
+    )
+  ]
 }
 
 it('받는 동안 뼈대를 두고, 받지 못하면 이력을 받지 못했다고 알린다', async () => {
@@ -249,113 +99,145 @@ it('받는 동안 뼈대를 두고, 받지 못하면 이력을 받지 못했다�
   expect(requested).toEqual([HISTORY_URL])
 })
 
-it('이력이 없으면 빈 상태 제목과 최신 순 이름 변경 표만 보인다', async () => {
-  await renderLoaded(EMPTY)
-
-  expect(text('p')).toEqual(['저장된 이력이 없습니다.'])
-  expect(container.querySelector('svg')).toBeNull()
-  expect(text('h2')).toEqual(['이름 변경2'])
-  expect(text('tbody tr')).toEqual([
-    '2026-01-29 04:29모험단명모험단2→모험단1',
-    '2025-01-23 22:52캐릭터명하늘→바다'
-  ])
-})
-
-it('한 시점뿐이어도 명성과 점수 차트, 첫 기록 시점과 요약 숫자를 보인다', async () => {
-  await renderLoaded(ONE, { [FIRST]: detailOf(2555, 100) })
-
-  expect(
-    [...container.querySelectorAll('section[aria-label$="추이"]')].map(({ ariaLabel }) => ariaLabel)
-  ).toEqual(['명성 추이', '장비 점수 추이'])
-  expect(text('h2')).toEqual(['시점1', '변경점1'])
-  expect(text('button[aria-pressed="true"]')).toEqual(['11-05 22:00첫 기록134,8611,268,402'])
-  expect(tiles()).toEqual([
-    ['명성', '134,861', '-'],
-    ['장비 점수', '1,268,402', '-'],
-    ['세트 포인트', '2,555pt', '-'],
-    ['안개 융화', 'Lv 100', '-']
-  ])
-  expect(text('ul li')).toContain('첫 기록')
-})
-
-it('시점 목록과 요약에서 근사 점수와 그 점수로 계산한 증감에 점선 밑줄을 긋는다', async () => {
-  const approximate: CharacterHistory = {
-    ...TWO,
-    scores: [
-      TWO.scores[0]!,
-      {
-        observedAt: LATEST,
-        calculator: 'equipment',
-        value: 1369647,
-        approximate: { source: 'legacy_fusion_policy_a' }
-      }
-    ]
-  }
-  await renderLoaded(approximate, { [FIRST]: detailOf(2500, 99), [LATEST]: detailOf(2555, 100) })
-
-  expect(tiles()).toContainEqual(['장비 점수', '1,369,647', '+101,245'])
-  expect(text('button[aria-pressed="true"] .border-dotted[title="근사값"]')).toEqual(['1,369,647'])
-  expect(text('button[aria-pressed="false"] .border-dotted')).toEqual([])
-  expect(text('dl .border-dotted[title="근사값"]')).toEqual(['1,369,647', '+101,245'])
-})
-
-it('여러 시점이면 최신 시점을 골라 두 차트와 직전 시점 대비 증감, 변경점, 그대로를 보인다', async () => {
-  await renderLoaded(TWO, { [FIRST]: detailOf(2500, 99), [LATEST]: detailOf(2555, 100) })
-
-  expect(
-    [...container.querySelectorAll('section[aria-label$="추이"]')].map(({ ariaLabel }) => ariaLabel)
-  ).toEqual(['명성 추이', '장비 점수 추이'])
-  expect(text('button[aria-pressed]')).toEqual([
-    '11-17 22:09무기, 상의136,6471,369,647',
-    '11-05 22:00첫 기록134,8611,268,402'
-  ])
-  expect(tiles()).toEqual([
-    ['명성', '136,647', '+1,786'],
-    ['장비 점수', '1,369,647', '+101,245'],
-    ['세트 포인트', '2,555pt', '+55pt'],
-    ['안개 융화', 'Lv 100', '+1']
-  ])
-  expect(text('h2')).toEqual(['시점2', '변경점2', '그대로'])
-  expect(text('ul li')).toEqual(
-    expect.arrayContaining([
-      '무기검은 질병의 멸룡검 발뭉재련7→8',
-      '상의긍휼 속 자비의 상의마법부여최종 데미지 증가+1%→+3%'
-    ])
-  )
-  expect(text('ul li')).toEqual(
-    expect.arrayContaining(['아바타', '크리쳐', '서약', '스킬', '버프 강화', '안개 융화'])
-  )
-  expect(text('ul li')).not.toContain('장비')
-})
-
-it('다른 시점을 고르면 그 시점과 직전 시점의 상세를 받아 요약 숫자와 증감, 변경점을 그 시점 값으로 바꾼다', async () => {
-  await renderLoaded(THREE, {
-    [FIRST]: detailOf(2500, 99),
-    [MIDDLE]: detailOf(2520, 100),
-    [LATEST]: detailOf(2555, 100)
+it('이력이 없으면 빈 상태와 최신 순 이름 변경 표에 한국 날짜와 시각을 표시한다', async () => {
+  await renderLoaded({
+    basics: [],
+    scores: [],
+    sectionChanges: {},
+    nameChanges: storyHistory.nameChanges,
+    changes: []
   })
 
-  await act(async () => pointButtons()[1]?.click())
-
-  expect(text('button[aria-pressed="true"]')).toEqual(['11-13 20:40신발135,9801,338,770'])
-  await vi.waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
-  expect(tiles()).toEqual([
-    ['명성', '135,980', '+1,119'],
-    ['장비 점수', '1,338,770', '+70,368'],
-    ['세트 포인트', '2,520pt', '+20pt'],
-    ['안개 융화', 'Lv 100', '+1']
+  expect(text('p')).toEqual(['저장된 이력이 없습니다.'])
+  expect(text('h2')).toEqual(['이름 변경2'])
+  expect(text('tbody tr')).toEqual([
+    '01-29모험단명모험단2→모험단1',
+    '25-01-23캐릭터명캐릭터3→캐릭터1'
   ])
-  expect(text('ul li')).toContain('신발고요한 안식의 신발강화+11→+12')
-  expect(text('ul li')).not.toContain('무기검은 질병의 멸룡검 발뭉재련7→8')
+  expect(
+    [...container.querySelectorAll<HTMLTimeElement>('tbody time')].map((time) => time.title)
+  ).toEqual(['01-29 04:29', '25-01-23 22:52'])
 })
 
-it('고른 시점의 상세를 받지 못하면 그 자리에만 실패를 알린다', async () => {
-  const requestedAt = await renderLoaded(TWO, { [LATEST]: detailOf(2555, 100) })
+it('버퍼의 첫 저장은 변경 태그와 증감 없이 네 지표와 두 차트를 보인다', async () => {
+  await renderLoaded(storySingleHistory, BUFFER)
 
-  await act(async () => pointButtons()[1]?.click())
+  expect(text('h2')).toEqual(['히스토리1'])
+  expect(text('h3')).toEqual(['명성', '버프 점수'])
+  expect(text('article button')).toEqual([
+    '12분 전첫 저장명성125,689버프 점수4,000,000세트2,555pt안개Lv 100'
+  ])
+  expect(text('article li')).toEqual([])
+  expect(chartButtons('버프 점수')).toHaveLength(1)
+})
 
-  expect(text('button[aria-pressed="true"]')).toEqual(['11-05 22:00첫 기록134,8611,268,402'])
-  await vi.waitFor(() => expect(text('[role="alert"]')).toEqual(['시점 요약을 받지 못했습니다.']))
-  expect(requestedAt).toContain(FIRST)
-  expect(text('h2')).toEqual(['시점2'])
+it('12개 중 최근 10개만 표시하고 마지막 기록은 11번째 기록과 비교한다', async () => {
+  await renderLoaded(storyHistory)
+
+  expect(text('h2')).toEqual(['히스토리10', '이름 변경2'])
+  expect(records()).toHaveLength(10)
+  expect(text('article time').slice(0, 3)).toEqual(['12분 전', '3시간 전', '1일 전'])
+  expect(text('article time').at(-1)).toBe('11-17')
+  expect(text('article button').at(-1)).toBe(
+    '11-17명성+457132,877장비 점수+6,4001,182,900세트+40pt2,260pt안개+1Lv 94'
+  )
+
+  for (const label of ['명성', '장비 점수']) {
+    const buttons = chartButtons(label)
+    expect(buttons).toHaveLength(10)
+    expect(buttons[0]?.ariaLabel).toBe('11-17 20:15')
+    expect(buttons.at(-1)?.ariaLabel).toBe('12-29 10:13')
+  }
+
+  expect(text('article .badge')).toEqual([
+    '아바타 변경',
+    '안개 융화 변경',
+    '스킬 변경',
+    '서약 변경',
+    '버프 강화 변경'
+  ])
+  expect(container.textContent).not.toMatch(HIDDEN_LABELS)
+})
+
+it('교체한 장비와 아티팩트는 교체 전후 순으로 아이콘과 이름을 표시한다', async () => {
+  await renderLoaded(storyHistory)
+
+  const rows = [...container.querySelectorAll('article li')]
+  const icons = (row: Element) =>
+    [...row.querySelectorAll('img')].map((img) => img.src.split('/').at(-1))
+
+  expect(rows[0]?.textContent).toBe('아티팩트 레드비룡의 기운찬 발톱[이벤트]타오르는 황혼의 공명')
+  expect(icons(rows[0]!)).toEqual([
+    '1c72c987497d0ba4f294a1561f5d47df',
+    '5d87be5ea086559ac4cebbf3419be5ec'
+  ])
+  expect(rows[0]?.querySelectorAll('svg')).toHaveLength(1)
+  expect(rows[1]?.textContent).toBe('무기시크릿 듀엣재앙의 송곳니')
+  expect(icons(rows[1]!)).toEqual([
+    '4c2c36b92f60155c579d36eea9786324',
+    '89c42c1d02e6749244ce518e9b34e1c7'
+  ])
+  expect(rows[1]?.querySelectorAll('svg')).toHaveLength(1)
+  expect(rows[2]?.textContent).toBe('세트황금향의 축복포인트2,480pt2,555pt')
+  expect(rows[2]?.querySelector('svg')).not.toBeNull()
+})
+
+it('같은 장비의 수치 변경은 아이콘 하나와 변경 항목별 화살표를 표시한다', async () => {
+  await renderLoaded(storyHistory)
+
+  const rows = [...container.querySelectorAll('article li')]
+  const changes = [
+    ['무기시크릿 듀엣재련78', 1],
+    ['상의긍휼 속 자비의 상의마법부여최종 데미지 증가+1%+3%증폭+10+11', 2],
+    ['신발고요한 안식의 신발강화+11+12', 1],
+    ['목걸이성스러운 믿음의 목걸이조율III', 1]
+  ] as const
+
+  for (const [name, count] of changes) {
+    const row = rows.find((element) => element.textContent === name)
+    expect(row?.querySelectorAll('img')).toHaveLength(1)
+    expect(row?.querySelectorAll('svg')).toHaveLength(count)
+  }
+})
+
+it('차트와 목록 선택을 동기화하고 차트에서 고른 기록으로 스크롤하며 상세를 추가 요청하지 않는다', async () => {
+  const snapshot = vi.fn(() => HttpResponse.json(DEALER))
+  server.use(http.get(SNAPSHOT_URL, snapshot))
+  await renderLoaded(storyHistory)
+  const oldest = records().at(-1)!
+  oldest.scrollIntoView = vi.fn()
+  expect(text('section time').slice(0, 2)).toEqual(['12분 전', '12분 전'])
+
+  await act(async () => chartButtons('장비 점수')[0]!.click())
+
+  expect(oldest.scrollIntoView).toHaveBeenCalledOnce()
+  expect(oldest.querySelector('button')?.ariaPressed).toBe('true')
+  expect(chartButtons('명성')[0]?.ariaPressed).toBe('true')
+  expect(text('section time').slice(0, 2)).toEqual(['11-17', '11-17'])
+  expect(text('section[aria-label="명성 추이"] > div:first-child')).toEqual([
+    '명성11-17132,877+457'
+  ])
+  expect(container.querySelector('section time')?.getAttribute('title')).toBe('11-17 20:15')
+
+  await act(async () => records()[1]!.querySelector('button')!.click())
+
+  expect(chartButtons('명성').at(-2)?.ariaPressed).toBe('true')
+  expect(chartButtons('장비 점수').at(-2)?.ariaPressed).toBe('true')
+  expect(text('article button[aria-pressed="true"] time')).toEqual(['3시간 전'])
+  expect(
+    container.querySelector('article button[aria-pressed="true"] time')?.getAttribute('title')
+  ).toBe('12-29 07:10')
+  expect(snapshot).not.toHaveBeenCalled()
+})
+
+it('근사 점수와 그 점수를 사용한 양쪽 증감에 점선 밑줄을 긋는다', async () => {
+  const scores = storyHistory.scores.map((score) =>
+    score.value === 1361227
+      ? { ...score, approximate: { source: 'legacy_fusion_policy_a' } }
+      : score
+  )
+
+  await renderLoaded({ ...storyHistory, scores })
+
+  expect(text('article .border-dotted[title="근사값"]')).toEqual(['+8,420', '+64,350', '1,361,227'])
 })

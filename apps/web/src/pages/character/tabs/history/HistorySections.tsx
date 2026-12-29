@@ -1,16 +1,15 @@
-import { DataTable, TableScroll, useDataTable } from '@dfragon/ui'
+import { ArrowRightIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import {
-  ARTIFACT_PART,
+  ItemIcon,
   type HistoryChangeItem,
   type HistoryFieldChange,
   type HistoryNameChange,
-  type HistoryPoint,
+  type ItemView,
   ItemName,
-  itemRarityOfGrade,
-  SET_PART,
+  toItemView,
   enhancementKindClasses
 } from '#entities/character'
-import { formatSeoulFullDateTime } from '#shared/lib/time-format'
+import { RelativeTime } from '#shared/ui/RelativeTime'
 import { itemTableClasses } from '#pages/character/tabs/equipment/item-classes'
 import { FIELD_LABELS, formatFieldValue, NAME_CHANGE_LABELS } from './history-format'
 
@@ -19,26 +18,35 @@ const AFTER_TONES: Partial<Record<HistoryFieldChange['field'], string>> = {
   enchant: 'text-game-enchant'
 }
 
-const BEFORE = 'text-fg-subtle tabular-nums'
-const AFTER = 'font-semibold tabular-nums'
-const CHANGES = 'm-0 list-none p-0'
-const CHANGE = 'flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-4 py-3'
-const CHANGE_SLOT = 'w-[56px] shrink-0 text-fg-subtle'
+const ARTIFACT_COLORS = new Map([
+  ['RED', '레드'],
+  ['BLUE', '블루'],
+  ['GREEN', '그린']
+])
 const BADGE = 'badge bg-inset text-fg-muted'
 
-export function Heading({ title, count }: { title: string; count?: number }): React.JSX.Element {
+export function Heading({ title, count }: { title: string; count: number }): React.JSX.Element {
   return (
     <h2 className={itemTableClasses.heading}>
       {title}
-      {count !== undefined && <span className={itemTableClasses.count}>{count}</span>}
+      <span className={itemTableClasses.count}>{count}</span>
     </h2>
   )
 }
 
-function Arrow(): React.JSX.Element {
+function ItemChip({ item, muted = false }: { item: ItemView; muted?: boolean }): React.JSX.Element {
   return (
-    <span aria-label="에서" className="mx-1 text-fg-subtle">
-      →
+    <span
+      className={`inline-flex min-w-0 max-w-full items-center gap-2 ${muted ? 'opacity-70' : ''}`}
+    >
+      <ItemIcon itemId={item.itemId} rarity={item.rarity} size="sm" />
+      {muted ? (
+        <span className="truncate text-fg-subtle">{item.itemName}</span>
+      ) : (
+        <span className="truncate">
+          <ItemName name={item.itemName} rarity={item.rarity} />
+        </span>
+      )}
     </span>
   )
 }
@@ -47,75 +55,61 @@ function FieldChange({ change }: { change: HistoryFieldChange }): React.JSX.Elem
   const { field, name, before, after } = change
 
   return (
-    <>
-      <span className="ms-2 text-fg-subtle">{FIELD_LABELS[field]}</span>
+    <span className="inline-flex flex-wrap items-center gap-1 rounded-badge bg-surface px-2 py-1 text-xs">
+      <span className="text-fg-subtle">{FIELD_LABELS[field]}</span>
       {name !== null && <span className="text-fg-muted">{name}</span>}
-      <span className={BEFORE}>{formatFieldValue(field, before)}</span>
-      <Arrow />
-      <span className={`${AFTER} ${AFTER_TONES[field] ?? ''}`}>
+      <span className="num text-fg-subtle">{formatFieldValue(field, before)}</span>
+      <ArrowRightIcon className="size-icon-sm shrink-0 text-fg-subtle" />
+      <span className={`num font-semibold ${AFTER_TONES[field] ?? 'text-fg'}`}>
         {formatFieldValue(field, after)}
       </span>
-    </>
+    </span>
   )
 }
 
-function ReplacedItem({
-  replaced,
-  itemName,
-  itemRarity
-}: {
-  replaced: Readonly<{ itemName: string; itemRarity: string | null }> | null
-  itemName: string | null
-  itemRarity: string | null
-}): React.JSX.Element {
+function ItemChange({ item }: { item: HistoryChangeItem }): React.JSX.Element {
+  if (item.kind === 'set' || (item.kind === 'equipment' && item.fields.length > 0)) {
+    return (
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {item.kind === 'set' ? <b>{item.setItemName}</b> : <ItemChip item={toItemView(item)} />}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {item.fields.map((change) => (
+            <FieldChange key={`${change.field}-${change.name}`} change={change} />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  const { replaced } = item
+
   return (
-    <>
-      {replaced !== null && (
-        <>
-          <span className={BEFORE}>{replaced.itemName}</span>
-          <Arrow />
-        </>
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 max-sm:flex-col max-sm:items-start">
+      {replaced !== null ? (
+        <ItemChip item={toItemView(replaced)} muted />
+      ) : (
+        <span className={BADGE}>장착</span>
       )}
-      <ItemName name={itemName} rarity={itemRarityOfGrade(itemRarity)} />
-    </>
+      {item.itemId !== null ? (
+        <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+          {replaced !== null && <ArrowRightIcon className="size-icon-sm shrink-0 text-fg-subtle" />}
+          <ItemChip item={toItemView(item)} />
+        </span>
+      ) : (
+        <span className={BADGE}>해제</span>
+      )}
+    </div>
   )
 }
 
-function ChangeLine({ item }: { item: HistoryChangeItem }): React.JSX.Element {
+function slotLabel(item: HistoryChangeItem): string {
   switch (item.kind) {
     case 'equipment':
-      return (
-        <li className={CHANGE}>
-          <span className={CHANGE_SLOT}>{item.slotName}</span>
-          {item.fields.length === 0 ? (
-            <ReplacedItem {...item} />
-          ) : (
-            <>
-              <ItemName name={item.itemName} rarity={itemRarityOfGrade(item.itemRarity)} />
-              {item.fields.map((change) => (
-                <FieldChange key={`${change.field}-${change.name}`} change={change} />
-              ))}
-            </>
-          )}
-        </li>
-      )
+      return item.slotName
     case 'artifact':
-      return (
-        <li className={CHANGE}>
-          <span className={CHANGE_SLOT}>{ARTIFACT_PART}</span>
-          <ReplacedItem {...item} />
-        </li>
-      )
+      return `아티팩트 ${ARTIFACT_COLORS.get(item.slotColor) ?? item.slotColor}`
     case 'set':
-      return (
-        <li className={CHANGE}>
-          <span className={CHANGE_SLOT}>{SET_PART}</span>
-          <b className={AFTER}>{item.setItemName}</b>
-          {item.fields.map((change) => (
-            <FieldChange key={change.field} change={change} />
-          ))}
-        </li>
-      )
+      return '세트'
   }
 }
 
@@ -130,39 +124,29 @@ function changeKey(item: HistoryChangeItem): string {
   }
 }
 
-export function HistoryChanges({ point }: { point: HistoryPoint }): React.JSX.Element {
-  if (point.first) {
-    return (
-      <>
-        <Heading title="변경점" count={1} />
-        <ul className={CHANGES}>
-          <li className={`${CHANGE} text-fg-subtle`}>첫 기록</li>
-        </ul>
-      </>
-    )
+export function HistoryChanges({
+  items
+}: {
+  items: readonly HistoryChangeItem[]
+}): React.JSX.Element | null {
+  if (items.length === 0) {
+    return null
   }
 
   return (
-    <>
-      <Heading title="변경점" count={point.items.length} />
-      <ul className={CHANGES}>
-        {point.items.map((item) => (
-          <ChangeLine key={changeKey(item)} item={item} />
-        ))}
-      </ul>
-      {point.unchanged.length > 0 && (
-        <>
-          <Heading title="그대로" />
-          <ul className="m-0 flex list-none flex-wrap gap-1 px-4 py-3">
-            {point.unchanged.map((label) => (
-              <li key={label} className={BADGE}>
-                {label}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
+    <ul className="m-0 list-none border-t border-line p-0">
+      {items.map((item) => (
+        <li
+          key={changeKey(item)}
+          className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 max-sm:items-start max-sm:gap-2"
+        >
+          <span className="w-[84px] shrink-0 text-xs whitespace-nowrap text-fg-subtle max-sm:w-[76px] max-sm:pt-1">
+            {slotLabel(item)}
+          </span>
+          <ItemChange item={item} />
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -179,21 +163,24 @@ export function NameChanges({
       {
         id: 'date',
         header: (
-          <th scope="col" className="w-[160px]">
+          <th scope="col" className="whitespace-nowrap sm:w-[160px]">
             일시
           </th>
         ),
         cell: ({ at }) => (
-          <td className="num text-xs whitespace-nowrap text-fg-subtle">
-            {formatSeoulFullDateTime(at)}
+          <td>
+            <RelativeTime
+              at={at}
+              className="text-xs whitespace-nowrap tabular-nums text-fg-subtle"
+            />
           </td>
         )
       },
       {
         id: 'kind',
         header: (
-          <th scope="col" className="w-[96px]">
-            종류
+          <th scope="col" className="whitespace-nowrap sm:w-[96px]">
+            구분
           </th>
         ),
         cell: ({ kind }) => (
@@ -225,7 +212,7 @@ export function NameChanges({
   }
 
   return (
-    <section aria-label="이름 변경">
+    <section aria-label="이름 변경" className="border-t border-line">
       <Heading title="이름 변경" count={changes.length} />
       <TableScroll>
         <DataTable table={table} wrap />

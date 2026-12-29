@@ -188,6 +188,72 @@ describe('LineChart', () => {
     expect(axisTexts).not.toContain('1주차')
   })
 
+  it('16px보다 가까운 두 점의 클릭 영역을 중간에서 나눠 각 점을 따로 선택한다', async () => {
+    const onSelect = vi.fn()
+    const timed = [
+      { key: 'first', title: '처음', tick: null, at: 0 },
+      { key: 'previous', title: '직전', tick: null, at: 98 },
+      { key: 'latest', title: '최근', tick: null, at: 100 }
+    ]
+    await render(
+      <LineChart
+        label="명성 추이"
+        x={timed}
+        series={[series(1, [10, 20, 30])]}
+        formatTick={String}
+        formatValue={String}
+        timeAxis={{ min: 0, max: 100, ticks: [] }}
+        onSelect={onSelect}
+      />
+    )
+
+    const marks = [...container.querySelectorAll('svg g[clip-path] rect')]
+    const previousX = centerXOf(marks[1]!)
+    const latestX = centerXOf(marks[2]!)
+    const midpoint = (previousX + latestX) / 2
+    const areas = [...container.querySelectorAll<HTMLElement>('[role="group"] li')]
+    const previous = areas[1]!
+    const latest = areas[2]!
+    const edge = (element: HTMLElement) =>
+      parseFloat(element.style.left) + parseFloat(element.style.width)
+
+    expect(latestX - previousX).toBeGreaterThan(0)
+    expect(latestX - previousX).toBeLessThan(16)
+    expect(parseFloat(previous.style.left)).toBeLessThan(previousX)
+    expect(edge(previous)).toBeCloseTo(midpoint)
+    expect(parseFloat(latest.style.left)).toBeCloseTo(midpoint)
+    expect(edge(latest)).toBeGreaterThan(latestX)
+    await act(async () => previous.querySelector('button')!.click())
+    await act(async () => latest.querySelector('button')!.click())
+    expect(onSelect.mock.calls).toEqual([['previous'], ['latest']])
+  })
+
+  it('시간 축에서 두 점이 1px 안에 겹치면 기록 순서대로 점과 눈금을 배치한다', async () => {
+    const timed = [
+      { key: 'first', title: '처음', tick: '11-17', at: 0 },
+      { key: 'previous', title: '직전', tick: '12-28', at: 999 },
+      { key: 'latest', title: '최근', tick: '12-29', at: 1000 }
+    ]
+
+    await render(
+      <LineChart
+        label="명성 추이"
+        x={timed}
+        series={[series(1, [10, 20, 20])]}
+        formatTick={String}
+        formatValue={String}
+        timeAxis={{ min: 0, max: 1000, ticks: [{ at: 500, label: '12-08' }] }}
+        onSelect={vi.fn()}
+      />
+    )
+
+    const marks = [...container.querySelectorAll('svg g[clip-path] rect')]
+    const labels = [...container.querySelectorAll('text')].map((element) => element.textContent)
+    expect(centerXOf(marks[2]!) - centerXOf(marks[1]!)).toBeGreaterThan(9)
+    expect(labels).toContain('12-28')
+    expect(labels).not.toContain('12-08')
+  })
+
   it('칸이 많아 축 글자가 겹치면 마지막 칸의 글자를 남기고 겹치지 않는 고른 간격으로만 둔다', async () => {
     const days = Array.from({ length: 60 }, (_, index) => {
       const tick = `01-${String(index + 1).padStart(2, '0')}`

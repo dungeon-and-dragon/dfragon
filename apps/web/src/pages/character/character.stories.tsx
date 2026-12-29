@@ -157,7 +157,7 @@ export const 이력: Story = tabStory('history')
 
 export const 이력하나: Story = tabStory(
   'history',
-  storyCharacterDetail('dealer'),
+  storyCharacterDetail('buffer'),
   storySingleHistory
 )
 

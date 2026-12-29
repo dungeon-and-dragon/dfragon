@@ -1,4 +1,4 @@
-export { detailViewSchemaOf, requestCharacterJson } from './api/character-api'
+export { requestCharacterJson } from './api/character-api'
 export {
   characterDetailQuery,
   isCharacterNotFound,
