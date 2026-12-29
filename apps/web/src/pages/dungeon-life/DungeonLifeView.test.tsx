@@ -251,6 +251,30 @@ it('제작법의 재료, 사용처, 제작서 판매처를 왕복한다', async 
   expect(detail().querySelector('h2')?.textContent).toBe('빛나는 실')
 })
 
+it('모바일에서 옷을 확대하면 시트 위에 배경이 따로 생기고 확대 창만 먼저 닫힌다', async () => {
+  await mount(true)
+  await click('별빛 망토')
+  const sheet = detail()
+  const zoom = sheet.querySelector<HTMLButtonElement>('[aria-label="착용 모습 확대"]')!
+  zoom.focus()
+  await act(async () => zoom.click())
+
+  expect(document.querySelector('.drawer-backdrop')).not.toBeNull()
+  expect(document.querySelector('.dialog-backdrop')).not.toBeNull()
+  await click('확대 닫기', document)
+  await vi.waitFor(() =>
+    expect(document.querySelector('.dialog-panel, .dialog-backdrop')).toBeNull()
+  )
+  expect(document.activeElement).toBe(zoom)
+  expect(detail()).toBe(sheet)
+
+  await click('닫기', sheet)
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="dialog"], .drawer-backdrop')).toBeNull()
+  )
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('별빛 망토')
+})
+
 it('모바일에서 동률 작물을 보고 소모품 상세를 닫아 목록으로 돌아간다', async () => {
   await mount(true)
 

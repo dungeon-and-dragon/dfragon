@@ -10,7 +10,6 @@ import { AdventureLink } from '#widgets/character-table'
 import { storyAdventureWeekly } from '#pages/weekly/api/adventure.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { IsolatedBroadcastChannel } from '#testing/test-support/isolated-broadcast-channel'
-import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
@@ -49,7 +48,6 @@ let root: Root
 let identity: typeof account | null
 
 beforeEach(() => {
-  stubModal()
   identity = null
   onlineManager.setOnline(true)
   vi.stubGlobal('scrollTo', vi.fn())
@@ -104,17 +102,18 @@ it('공개 캐릭터만 보여 주고 오프라인으로 복귀하면 직전 공
   )
   await openSearch()
 
-  const main = container.querySelector('main')!
   await vi.waitFor(() =>
-    expect(main.querySelector('dialog[open] ul')?.textContent).toContain(
+    expect(document.querySelector('.adventure-roster-dialog ul')?.textContent).toContain(
       publicCharacter.characterName
     )
   )
-  expect(main.querySelector('dialog h2')?.textContent).toBe('같은 이름')
-  expect(main.querySelector('.section-title-count')).toBeNull()
-  expect(main.textContent).not.toContain('주간 현황')
-  expect(main.textContent).not.toContain('로그인')
-  expect(main.querySelector('a[href*="/owned/"]')).toBeNull()
+  const dialog = () => document.querySelector('.adventure-roster-dialog')!
+
+  expect(dialog().querySelector('h2')?.textContent).toBe('같은 이름')
+  expect(dialog().querySelector('.section-title-count')).toBeNull()
+  expect(dialog().textContent).not.toContain('주간 현황')
+  expect(dialog().textContent).not.toContain('로그인')
+  expect(dialog().querySelector('a[href*="/owned/"]')).toBeNull()
 
   characters = []
   await act(async () => {
@@ -122,14 +121,14 @@ it('공개 캐릭터만 보여 주고 오프라인으로 복귀하면 직전 공
     window.dispatchEvent(restored())
   })
   await vi.waitFor(() =>
-    expect(main.querySelector('dialog [role="status"]')?.textContent).toBe('받는 중')
+    expect(dialog().querySelector('[role="status"]')?.textContent).toBe('받는 중')
   )
-  expect(main.textContent).not.toContain(publicCharacter.characterName)
+  expect(dialog().textContent).not.toContain(publicCharacter.characterName)
   expect(reads).toBe(1)
 
   await act(async () => onlineManager.setOnline(true))
-  await vi.waitFor(() => expect(main.textContent).toContain('공개 캐릭터가 없습니다.'))
-  expect(main.textContent).not.toContain(publicCharacter.characterName)
+  await vi.waitFor(() => expect(dialog().textContent).toContain('공개 캐릭터가 없습니다.'))
+  expect(dialog().textContent).not.toContain(publicCharacter.characterName)
   expect(reads).toBe(2)
 })
 
@@ -142,7 +141,7 @@ it('검색 화면을 복원하면 세션을 확인하는 동안 이전 카드를
     )
   )
   await openSearch()
-  await vi.waitFor(() => expect(container.textContent).toContain(publicCharacter.characterName))
+  await vi.waitFor(() => expect(document.body.textContent).toContain(publicCharacter.characterName))
 
   characters = []
   // MSW 처리 전에 취소된 요청도 센다.
@@ -163,13 +162,13 @@ it('검색 화면을 복원하면 세션을 확인하는 동안 이전 카드를
   try {
     await act(async () => window.dispatchEvent(restored()))
     await vi.waitFor(() => expect(container.textContent).toContain('모험단을 찾는 중입니다.'))
-    expect(container.textContent).not.toContain(publicCharacter.characterName)
+    expect(document.body.textContent).not.toContain(publicCharacter.characterName)
     expect(rosterRequests()).toHaveLength(0)
   } finally {
     session.resolve()
   }
 
-  await vi.waitFor(() => expect(container.textContent).toContain('공개 캐릭터가 없습니다.'))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('공개 캐릭터가 없습니다.'))
   expect(rosterRequests()).toHaveLength(1)
 })
 
@@ -204,7 +203,7 @@ it('검색으로 열면 현재 캐릭터 표시 없이 응답 순서대로 첫 1
 
   await openSearch()
   const names = () =>
-    [...container.querySelectorAll('dialog[open] li button .character-card-name')].map(
+    [...document.querySelectorAll('.adventure-roster-dialog li button .character-card-name')].map(
       (character) => character.textContent
     )
 
@@ -215,9 +214,11 @@ it('검색으로 열면 현재 캐릭터 표시 없이 응답 순서대로 첫 1
       ...Array.from({ length: 10 }, (_, i) => `나머지${i + 1}`)
     ])
   )
-  expect(container.querySelector('dialog li button[aria-current]')).toBeNull()
+  expect(document.querySelector('.adventure-roster-dialog li button[aria-current]')).toBeNull()
   await act(async () =>
-    container.querySelector<HTMLButtonElement>('dialog [aria-label="마지막 페이지"]')!.click()
+    document
+      .querySelector<HTMLButtonElement>('.adventure-roster-dialog [aria-label="마지막 페이지"]')!
+      .click()
   )
   expect(names()).toEqual(['나머지11'])
 })
@@ -235,19 +236,19 @@ it('다른 모험단 응답은 보여 주지 않고 재시도하면 다시 조�
   )
   await openSearch()
   await vi.waitFor(() =>
-    expect(container.querySelector('dialog [role="alert"]')?.textContent).toBe(
+    expect(document.querySelector('.adventure-roster-dialog [role="alert"]')?.textContent).toBe(
       '캐릭터 목록을 불러오지 못했습니다'
     )
   )
-  expect(container.textContent).not.toContain(publicCharacter.characterName)
+  expect(document.body.textContent).not.toContain(publicCharacter.characterName)
   id = '31'
   await act(async () =>
-    [...container.querySelectorAll<HTMLButtonElement>('main dialog[open] button')]
+    [...document.querySelectorAll<HTMLButtonElement>('.adventure-roster-dialog button')]
       .find((button) => button.textContent === '다시 시도')!
       .click()
   )
   await vi.waitFor(() =>
-    expect(container.querySelector('main dialog[open] ul')?.textContent).toContain(
+    expect(document.querySelector('.adventure-roster-dialog ul')?.textContent).toContain(
       publicCharacter.characterName
     )
   )
@@ -300,7 +301,7 @@ it.each([
     const opener = trigger()!
     opener.focus()
     await act(async () => opener.click())
-    const dialog = () => document.querySelector('dialog[open]')
+    const dialog = () => document.querySelector('.adventure-roster-dialog')
     await vi.waitFor(() => expect(dialog()?.textContent).toContain(publicCharacter.characterName))
 
     checking = true
@@ -394,14 +395,16 @@ it('동명이인 모험단 링크는 캐릭터에서 확인한 ID를 사용하�
   expect(first.querySelector('a, button')).toBeNull()
   await act(async () => trigger()!.click())
   await vi.waitFor(() =>
-    expect(document.querySelector('dialog[open] ul')?.textContent).toContain(
+    expect(document.querySelector('.adventure-roster-dialog ul')?.textContent).toContain(
       publicCharacter.characterName
     )
   )
   await act(async () =>
-    document.querySelector<HTMLButtonElement>('dialog [aria-label="닫기"]')!.click()
+    document
+      .querySelector<HTMLButtonElement>('.adventure-roster-dialog [aria-label="닫기"]')!
+      .click()
   )
-  expect(document.querySelector('dialog')).toBeNull()
+  expect(document.querySelector('.adventure-roster-dialog')).toBeNull()
 
   identity = account
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
