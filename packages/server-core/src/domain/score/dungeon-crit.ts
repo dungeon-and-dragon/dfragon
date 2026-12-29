@@ -42,6 +42,12 @@ function optionCrit(option: unknown): Crit | null {
   return bonus
 }
 
+const chaserCritByLevel = [47, 48, 48.9, 49.9, 50.9, 51.8, 52.8, 53.8, 54.8, 55.7, 56.7]
+
+function bothCrit(increase: number): Crit {
+  return { physical: increase, magical: increase }
+}
+
 // 스킬 트리에는 레벨만 있다. 버프 강화에 등록되지 않은 스킬은 레벨별 증가량을 아는 경우만 더한다.
 function learnedCrit(name: unknown, level: unknown): Crit | null {
   if (!isFiniteNumber(level) || level <= 0) {
@@ -51,6 +57,23 @@ function learnedCrit(name: unknown, level: unknown): Crit | null {
   switch (name) {
     case '광적인 믿음':
       return { physical: level, magical: 0 }
+    case '데스 바이 리볼버':
+      return { physical: 10, magical: 0 }
+    case '류심 강': {
+      const physical = level + 4
+
+      return { physical, magical: 0 }
+    }
+    case '윌 드라이버': {
+      const physical = 5 + level * 1.5
+
+      return { physical, magical: 0 }
+    }
+    case '큐브 오브 마테리얼리즘': {
+      const physical = 5 + level * 0.5
+
+      return { physical, magical: 0 }
+    }
     case '마창 해방': {
       const physical = level + 10
 
@@ -64,12 +87,27 @@ function learnedCrit(name: unknown, level: unknown): Crit | null {
     case '다크니스':
     case '증폭':
       return { physical: 0, magical: level }
-    case '살의의 파동':
-      return { physical: level, magical: level }
-    case '신검합일': {
-      const increase = level * 2
+    case '코어 프렉시스': {
+      const magical = 10 + level * 0.5
 
-      return { physical: increase, magical: increase }
+      return { physical: 0, magical }
+    }
+    case '살의의 파동':
+      return bothCrit(10 + level * 0.5)
+    case '신검합일':
+      return bothCrit(level * 2)
+    case '암살자의 마음가짐':
+      return bothCrit(10 + (level - 1) * 1.1)
+    case '여행자의 직감':
+      return bothCrit(10 + level)
+    case '체이서': {
+      const increase = chaserCritByLevel[level - 1]
+
+      if (increase == null) {
+        return null
+      }
+
+      return bothCrit(increase)
     }
     default:
       return null
