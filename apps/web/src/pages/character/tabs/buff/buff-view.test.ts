@@ -196,16 +196,28 @@ it('다른 묶음의 스킬 정보로 보완하고 배운 레벨이 다른 딜�
   expect(buffViewOf(detail)).toBeNull()
 })
 
-it('카드 없이 크리쳐 응답에서 스킬 정보를 보완한 버퍼도 현재 레벨과 목표를 표시한다', () => {
-  const detail = characterDetailFixture('buffer')
+it.each([null, 30])(
+  '버퍼는 카드 없이 보완한 스킬의 현재 레벨만 표시한다 (응답 상한 %s)',
+  (maxLevel) => {
+    const detail = characterDetailFixture('buffer')
 
-  detail.card = null
-  detail.buff.equipment = null
-  detail.buff.avatar = null
-  detail.buff.creature!.skillInfo!.option!.level = 32
+    detail.card = null
+    detail.buff.equipment = null
+    detail.buff.avatar = null
 
-  const view = buffViewOf(detail)
+    const option = detail.buff.creature!.skillInfo!.option!
 
-  expect(view).toMatchObject({ skillName: '러블리 템포', level: 32, maxLevel: 30, switching: null })
-  expect(view?.leveling.map(({ slot }) => slot)).toEqual(['칭호', '아바타 상의', '아바타 하의'])
-})
+    option.level = 32
+    option.maxLevel = maxLevel
+
+    const view = buffViewOf(detail)
+
+    expect(view).toMatchObject({
+      skillName: '러블리 템포',
+      level: 32,
+      maxLevel: null,
+      switching: null
+    })
+    expect(view?.leveling.map(({ slot }) => slot)).toEqual(['칭호', '아바타 상의', '아바타 하의'])
+  }
+)

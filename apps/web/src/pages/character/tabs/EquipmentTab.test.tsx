@@ -355,12 +355,17 @@ it('장비 탭 크리쳐에 focus하면 크리쳐 itemId로 아이템 상세 too
   expect(requestedItemIds).toEqual([detail.creature!.itemId])
 })
 
-it('버퍼의 팝업에는 짙편린과 크리쳐를 빼고 세 부위의 상승량을 표시한다', async () => {
-  await render(characterDetailFixture('buffer'))
-  const trigger = container.querySelector<HTMLButtonElement>(
-    'button[aria-label="러블리 템포 30 / 30"]'
-  )!
-  expect(trigger.textContent).toBe('30 / 30')
+it('버퍼의 버튼과 팝업에는 현재 레벨만 표시하고 세 부위의 상승량을 합산한다', async () => {
+  const detail = characterDetailFixture('buffer')
+  const skill = detail.buff.equipment!.skillInfo!
+
+  skill.option!.level = 32
+  skill.maxLevel = 30
+  await render(detail)
+
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="러블리 템포 32"]')!
+
+  expect(trigger.textContent).toBe('32')
   await vi.waitFor(() =>
     expect(trigger.querySelector<HTMLElement>('[style]')?.style.backgroundImage).toContain(
       'skills-archer.png'
@@ -371,7 +376,9 @@ it('버퍼의 팝업에는 짙편린과 크리쳐를 빼고 세 부위의 상승
   )
   await act(async () => trigger.click())
   const dialog = document.querySelector('[role="dialog"]')!
-  expect(dialog.textContent).toContain('러블리 템포30 / 30')
+
+  expect(dialog.textContent).toContain('러블리 템포32')
+  expect(dialog.textContent).not.toContain('32 /')
   expect(dialog.textContent).not.toContain('짙편린')
   expect(dialog.textContent).not.toContain('모험가의 의지')
   expect(dialog.textContent).toContain('+3 / +6')
@@ -437,9 +444,7 @@ it('버퍼의 크리쳐 상세를 받지 못해도 세 부위 합계를 표시�
   detail.buff.creature!.creature = [creature]
   await render(detail)
 
-  const trigger = container.querySelector<HTMLButtonElement>(
-    'button[aria-label="러블리 템포 30 / 30"]'
-  )!
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="러블리 템포 30"]')!
 
   await act(async () => trigger.click())
   const section = document.querySelector('section[aria-label="스킬 레벨"]')!
@@ -452,9 +457,7 @@ it('칭호 상세를 받지 못하면 장착한 칭호와 합계를 0으로 단�
   const detail = characterDetailFixture('buffer')
   detail.buff.equipment!.equipment[0].itemDetail = { status: 'unavailable', data: null }
   await render(detail)
-  const trigger = container.querySelector<HTMLButtonElement>(
-    'button[aria-label="러블리 템포 30 / 30"]'
-  )!
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="러블리 템포 30"]')!
   await act(async () => trigger.click())
   const section = document.querySelector('section[aria-label="스킬 레벨"]')!
   expect(section.textContent).toContain('- / +6')
