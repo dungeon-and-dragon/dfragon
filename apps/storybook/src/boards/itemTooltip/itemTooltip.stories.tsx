@@ -25,6 +25,17 @@ const card = storyCardDetail(STORY_CARD_ITEM_ID)
 const rows = card.card && cardOptionRows(card.card, undefined)
 const options = card.card && rows && { slots: card.card.slots, rows }
 const sword = storyItemDetail('sword')
+const unevenSword: ItemDetail = {
+  ...sword,
+  name: '합성 대검',
+  status: [
+    { name: '물리 공격력', value: '1757' },
+    { name: '마법 공격력', value: '1318' },
+    { name: '독립 공격력', value: '1610' },
+    { name: '힘', value: '96' },
+    { name: '공격속도', value: '-8%' }
+  ]
+}
 
 type Example = { label: string; item: ItemDetail; card?: ItemDetailCardOptions | null }
 
@@ -44,7 +55,8 @@ const examples: Example[] = [
     }
   },
   { label: '마법부여 카드', item: card, card: options },
-  { label: '장비', item: sword }
+  { label: '장비', item: sword },
+  { label: '장비 (스탯 다름)', item: unevenSword }
 ]
 
 function Comparison() {
