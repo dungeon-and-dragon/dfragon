@@ -1,6 +1,6 @@
-import { ChevronDownIcon } from '@dfragon/ui'
+import { Collapsible, MotionChevron } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { BlogPost, BlogPostSummary, PackageArticle } from '#entities/blog'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
 import { BlogPostList } from './BlogPostList'
@@ -16,15 +16,13 @@ function BlogDisclosure({
   label: string
   children: ReactNode
 }): React.JSX.Element {
-  const details = useRef<HTMLDetailsElement>(null)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     const media = window.matchMedia(WIDE_BLOG_QUERY)
 
     function syncOpen(): void {
-      if (details.current !== null) {
-        details.current.open = media.matches
-      }
+      setOpen(media.matches)
     }
 
     syncOpen()
@@ -34,13 +32,15 @@ function BlogDisclosure({
   }, [])
 
   return (
-    <details ref={details}>
-      <summary className="focus-ring-inset">
+    <Collapsible.Root className="blog-disclosure" open={open} onOpenChange={setOpen}>
+      <Collapsible.Trigger className="blog-heading focus-ring-inset">
         {label}
-        <ChevronDownIcon aria-hidden="true" className="blog-chevron" />
-      </summary>
-      {children}
-    </details>
+        <MotionChevron variant="tree" className="blog-chevron" />
+      </Collapsible.Trigger>
+      <Collapsible.Panel keepMounted inert={!open}>
+        {children}
+      </Collapsible.Panel>
+    </Collapsible.Root>
   )
 }
 
