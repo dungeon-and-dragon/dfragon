@@ -574,7 +574,16 @@ export const 모바일메뉴: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
   render: 전체.render,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: '운영 메뉴 열기' }))
+    const trigger = await canvas.findByRole('button', { name: '운영 메뉴 열기' })
+    await userEvent.click(trigger)
+
+    const menu = trigger.ownerDocument.querySelector(
+      '[role="dialog"][aria-label="운영 메뉴"][data-open]'
+    )
+
+    if (!menu || trigger.getAttribute('aria-expanded') !== 'true') {
+      throw new Error('운영 메뉴가 열리지 않았습니다.')
+    }
   }
 }
 
@@ -590,5 +599,6 @@ export const 운영탭전환: Story = {
   render: 전체.render,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('tab', { name: '타임라인 queue' }))
+    await canvas.findByRole('tab', { name: '타임라인 queue', selected: true })
   }
 }

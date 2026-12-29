@@ -113,7 +113,7 @@ export function OpsMobileMenu({ page }: { page: OpsPageId }): React.JSX.Element 
           }
         />
         <Drawer.Popup
-          render={<div className="ops-drawer" />}
+          render={<div className="ops-drawer font-sans text-sm" />}
           aria-label="운영 메뉴"
           initialFocus={closeButton}
           finalFocus={returnFocus}

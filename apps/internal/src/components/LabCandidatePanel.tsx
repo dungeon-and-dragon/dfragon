@@ -217,7 +217,9 @@ function PriceCell({
       >
         <span>
           {candidate.unitPrice !== null ? (
-            <span className="block num font-semibold">{formatCount(candidate.unitPrice)}</span>
+            <span className="block num whitespace-nowrap font-semibold">
+              {formatCount(candidate.unitPrice)}
+            </span>
           ) : (
             <span className="text-fg-subtle">{MISSING_VALUE}</span>
           )}
@@ -495,7 +497,7 @@ function CandidateTable({
       },
       {
         id: 'price',
-        col: <col className="w-[140px]" />,
+        col: <col className="w-[160px]" />,
         header: <SortHeader label="최저가" sortKey="price" sort={sort} numeric onSort={onSort} />,
         sortValue: ({ unitPrice }) => unitPrice,
         cell: (candidate, _index, _column, rowState) => {
