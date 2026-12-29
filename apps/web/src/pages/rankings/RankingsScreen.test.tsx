@@ -492,6 +492,15 @@ it('고른 직업으로 목록 이름을 바꾸고, 앞의 眞을 뺀 전직 이
   expect(onFilterChange).toHaveBeenCalledTimes(1)
 })
 
+it('소울브링어로 검색하면 목록 제목에 전직 이름을 쓴다', async () => {
+  await render(async () => rankingOf(1), {
+    jobId: '41f1cdc2ff58bb5fdc287be0db2a8df3',
+    jobGrowId: '618326026de1a1f1cfba5dbd0b8396e7'
+  })
+
+  expect(listSection()?.querySelector('h2')?.textContent).toBe('소울브링어 검색 결과')
+})
+
 it('전직이 하나뿐인 제국기사 칩을 고르면 그 전직까지 넘기고, 전직 줄에는 전직 전체 없이 브레이커만 고른 채로 보인다', async () => {
   const jobId = '8d4d2001cdb357e41633c234eb7501b5'
   const breaker = { jobId, jobGrowId: '37495b941da3b1661bc900e68ef3b2c6' }
@@ -503,7 +512,7 @@ it('전직이 하나뿐인 제국기사 칩을 고르면 그 전직까지 넘기
   expect(onFilterChange).toHaveBeenLastCalledWith(breaker)
 
   await render(async () => rankingOf(1), breaker, onFilterChange)
-  expect(container.querySelector('section[aria-label="제국기사 검색 결과"]')).not.toBeNull()
+  expect(container.querySelector('section[aria-label="브레이커 검색 결과"]')).not.toBeNull()
   expect(chipLabels()).toEqual(['브레이커'])
   expect(chip('브레이커').getAttribute('aria-pressed')).toBe('true')
 })
@@ -576,9 +585,7 @@ it('크루세이더(딜러)를 고르면 역할로 조회하고 그 칩만 눌�
   )
 
   expect(queries()).toEqual([{ jobId: MALE_PRIEST, jobGrowId: CRUSADER, role: 'dealer' }])
-  expect(
-    container.querySelector('section[aria-label="프리스트(남) 크루세이더(딜러) 검색 결과"]')
-  ).not.toBeNull()
+  expect(listSection()?.getAttribute('aria-label')).toBe('크루세이더(딜러) 검색 결과')
   expect(chip('크루세이더(딜러)').hasAttribute('data-pressed')).toBe(true)
   expect(chip('크루세이더(버퍼)').hasAttribute('data-pressed')).toBe(false)
   await act(async () => chip('크루세이더(딜러)').click())
