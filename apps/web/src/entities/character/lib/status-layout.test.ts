@@ -91,6 +91,28 @@ it('속성 피해도 강화가 가장 높은 속성만 표시하고 누락된 �
   expect(layout.cooldown).toBeNull()
 })
 
+it('최고 속성 강화가 같은 속성은 던전 피해를 한 줄에 표시한다', () => {
+  const detail = characterDetailFixture('dealer')
+  detail.statusAnalysis = {
+    dungeonCrit: null,
+    efficiency: {
+      role: 'dealer',
+      mainStat: '힘',
+      dungeonElement: 484,
+      mainStatGain: null,
+      attackGain: null
+    }
+  }
+
+  const layout = toStatusLayout(detail)
+
+  expect(layout.details).toContainEqual({
+    label: '화, 명속성 피해',
+    value: '222.80%',
+    dungeon: true
+  })
+})
+
 it.each([
   [70, 0, undefined],
   [66, 0, '쿨타임 감소 66%, 회복속도 0%'],
@@ -112,5 +134,117 @@ it.each([
       cap: 70,
       detail: expected
     })
+  }
+)
+
+const PURIFY_SET_EXPLAIN = [
+  '[칠흑의 정화] [장비 발동 옵션]',
+  '정화와 타락의 힘을 선택하여 사용합니다.',
+  '',
+  '[정화]',
+  '- 최종 데미지 17.5% 증가',
+  '- 스킬 쿨타임 30% 감소(각성기 제외)',
+  '',
+  '[타락]',
+  '- 스킬 쿨타임 55% 감소(각성기 제외)',
+  '- 특수 오브젝트 데미지 +17.5%'
+].join('\n')
+
+it.each([
+  {
+    caseName: '회복속도 0%에서 정화와 타락 적용',
+    reduction: 30.7,
+    recovery: 0,
+    finalRate: 30.7,
+    explainDetail: '  ',
+    expectedModes: [
+      { label: '정화', value: 51.5 },
+      { label: '타락', value: 68.8 }
+    ]
+  },
+  {
+    caseName: '정화 49.95%를 소수 첫째 자리에서 50%로 반올림',
+    reduction: 28.5,
+    recovery: 0,
+    finalRate: 28.5,
+    expectedModes: [
+      { label: '정화', value: 50 },
+      { label: '타락', value: 67.8 }
+    ]
+  },
+  {
+    caseName: '회복속도 20%를 함께 반영',
+    reduction: 15,
+    recovery: 20,
+    finalRate: 29.2,
+    expectedModes: [
+      { label: '정화', value: 50.4 },
+      { label: '타락', value: 68.1 }
+    ]
+  },
+  {
+    caseName: '반올림된 최종값 대신 감소율과 회복속도로 타락을 계산',
+    reduction: 14,
+    recovery: 20,
+    finalRate: 28.3,
+    expectedModes: [
+      { label: '정화', value: 49.8 },
+      { label: '타락', value: 67.8 }
+    ]
+  },
+  {
+    caseName: '쿨타임 감소 누락 시 회복속도가 반영된 최종값 사용',
+    reduction: null,
+    recovery: 20,
+    finalRate: 29.2,
+    expectedModes: [
+      { label: '정화', value: 50.4 },
+      { label: '타락', value: 68.1 }
+    ]
+  },
+  {
+    caseName: '회복속도 누락 시 최종값 사용',
+    reduction: 15,
+    recovery: null,
+    finalRate: 29.2,
+    expectedModes: [
+      { label: '정화', value: 50.4 },
+      { label: '타락', value: 68.1 }
+    ]
+  },
+  {
+    caseName: '70% 상한 초과 시 70%로 제한',
+    reduction: 35,
+    recovery: 0,
+    finalRate: 35,
+    expectedModes: [
+      { label: '정화', value: 54.5 },
+      { label: '타락', value: 70 }
+    ]
+  }
+])(
+  '칠흑의 정화 세트를 착용하면 정화와 타락 최종 쿨타임 감소율을 계산한다: $caseName',
+  ({ reduction, recovery, finalRate, explainDetail, expectedModes }) => {
+    const detail = characterDetailFixture('dealer')
+    detail.status.status = [
+      { name: '쿨타임 감소', value: reduction },
+      { name: '쿨타임 회복속도', value: recovery },
+      { name: '최종 쿨타임 감소율', value: finalRate }
+    ]
+    detail.equipment.setItemInfo = [
+      {
+        setItemId: '11f7d203a05ea6f13300c0facb39f11e',
+        setItemName: '칠흑의 정화 : 균형 세트',
+        setItemRarityName: '태초',
+        active: {
+          setPoint: { current: 2695, min: 2550, max: 2550 },
+          status: [],
+          explainDetail,
+          explain: PURIFY_SET_EXPLAIN
+        }
+      }
+    ]
+
+    expect(toStatusLayout(detail).cooldown?.modes).toEqual(expectedModes)
   }
 )
