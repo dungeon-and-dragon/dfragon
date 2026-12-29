@@ -1,3 +1,4 @@
+import type { EnchantRole } from '@dfragon/lib/enchant-options'
 import { formatNumber } from '@dfragon/lib/number-format'
 import type { ReactNode } from 'react'
 
@@ -29,6 +30,7 @@ export type ItemDetailCardProps = Readonly<{
   item: ItemDetail
   icon?: ReactNode
   card: ItemDetailCardOptions | null
+  role?: EnchantRole
   buffs?: readonly string[]
 }>
 
@@ -68,6 +70,9 @@ const HIDDEN_STATUS_NAMES = new Set([
   '내구도',
   '물리 방어력',
   '마법 방어력',
+  '모든 상태 이상 내성',
+  '물리 피해 감소',
+  '마법 피해 감소',
   '적중률',
   '회피율',
   '마을 이동 속도 증가',
@@ -79,6 +84,11 @@ const HIDDEN_STATUS_NAMES = new Set([
   '무게',
   '항마력'
 ])
+
+const HIDDEN_STATUS_NAMES_BY_ROLE: Readonly<Record<EnchantRole, ReadonlySet<string>>> = {
+  dealer: new Set(['버프력']),
+  buffer: new Set(['공격력 증가', '최종 데미지 증가'])
+}
 
 type StatusGroup = Readonly<{
   label: string
@@ -109,20 +119,11 @@ const STATUS_GROUPS: readonly StatusGroup[] = [
     label: '모든 속도',
     scope: ['공격속도', '이동속도', '캐스트속도'],
     memberSets: [['공격속도', '이동속도', '캐스트속도']]
-  },
-  {
-    label: '물리, 마법 피해 감소',
-    scope: ['물리 피해 감소', '마법 피해 감소'],
-    memberSets: [['물리 피해 감소', '마법 피해 감소']]
   }
 ]
 
 function isVisibleCardOption({ name }: ItemDetailStatus): boolean {
   return !HIDDEN_CARD_OPTION_NAMES.has(name)
-}
-
-function isVisibleStatus({ name }: ItemDetailStatus): boolean {
-  return !HIDDEN_STATUS_NAMES.has(name)
 }
 
 function matchesGroup(
@@ -151,7 +152,6 @@ function matchesGroup(
 }
 
 function compactItemDetailStatus(rows: readonly ItemDetailStatus[]): readonly ItemDetailStatus[] {
-  const visible = rows.filter(isVisibleStatus)
   const replacementByIndex = new Map<number, ItemDetailStatus>()
   const omittedIndices = new Set<number>()
 
@@ -159,18 +159,18 @@ function compactItemDetailStatus(rows: readonly ItemDetailStatus[]): readonly It
     const scopeNames = new Set(group.scope)
     const matchedIndices: number[] = []
 
-    for (const [index, row] of visible.entries()) {
+    for (const [index, row] of rows.entries()) {
       if (scopeNames.has(row.name)) {
         matchedIndices.push(index)
       }
     }
 
-    if (!matchesGroup(visible, matchedIndices, group.memberSets)) {
+    if (!matchesGroup(rows, matchedIndices, group.memberSets)) {
       continue
     }
 
     const [firstIndex, ...restIndices] = matchedIndices
-    replacementByIndex.set(firstIndex, { name: group.label, value: visible[firstIndex].value })
+    replacementByIndex.set(firstIndex, { name: group.label, value: rows[firstIndex].value })
 
     for (const index of restIndices) {
       omittedIndices.add(index)
@@ -179,7 +179,7 @@ function compactItemDetailStatus(rows: readonly ItemDetailStatus[]): readonly It
 
   const compacted: ItemDetailStatus[] = []
 
-  for (const [index, row] of visible.entries()) {
+  for (const [index, row] of rows.entries()) {
     if (omittedIndices.has(index)) {
       continue
     }
@@ -191,11 +191,16 @@ function compactItemDetailStatus(rows: readonly ItemDetailStatus[]): readonly It
 }
 
 function buildStatusRows(
-  rows: readonly ItemDetailStatus[]
+  rows: readonly ItemDetailStatus[],
+  role: EnchantRole | undefined
 ): readonly (ItemDetailStatus & Readonly<{ key: string }>)[] {
+  const roleHiddenNames = role !== undefined ? HIDDEN_STATUS_NAMES_BY_ROLE[role] : undefined
+  const visible = rows.filter(
+    ({ name }) => !HIDDEN_STATUS_NAMES.has(name) && !roleHiddenNames?.has(name)
+  )
   const seenKeys = new Map<string, number>()
 
-  return compactItemDetailStatus(rows).map((entry) => {
+  return compactItemDetailStatus(visible).map((entry) => {
     const baseKey = `${entry.name}\0${entry.value}`
     const occurrence = seenKeys.get(baseKey) ?? 0
     seenKeys.set(baseKey, occurrence + 1)
@@ -234,9 +239,10 @@ export function ItemDetailCard({
   item,
   icon,
   card,
+  role,
   buffs = []
 }: ItemDetailCardProps): React.JSX.Element {
-  const status = buildStatusRows(item.status)
+  const status = buildStatusRows(item.status, role)
   const rarity = item.rarity !== null ? RARITY_BY_NAME[item.rarity] : undefined
 
   return (

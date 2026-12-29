@@ -5,6 +5,7 @@ import {
   type ItemDetail,
   ItemDetailCard,
   type ItemDetailCardOptions,
+  type ItemDetailCardProps,
   type ItemDetailStatus
 } from '../src/item-detail-card'
 
@@ -35,14 +36,15 @@ function buildItem(status: readonly ItemDetailStatus[]): ItemDetail {
 
 async function renderCard(
   status: readonly ItemDetailStatus[],
-  card: ItemDetailCardOptions | null = null
+  card: ItemDetailCardOptions | null = null,
+  role?: ItemDetailCardProps['role']
 ) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root!.render(<ItemDetailCard item={buildItem(status)} card={card} />)
+    root!.render(<ItemDetailCard item={buildItem(status)} card={card} role={role} />)
   })
 
   return [...container.querySelectorAll('.item-card-status > .tooltip-card-row')].map((row) => [
@@ -82,7 +84,7 @@ it('같은 값의 공격력 3종과 힘, 지능 2종을 압축하고 불필요�
   ])
 })
 
-it('4스탯, 크리티컬, 속도, 피해 감소를 압축하고 HP MAX, MP MAX를 숨긴다', async () => {
+it('4스탯, 크리티컬, 속도를 압축하고 내성, 피해 감소, HP MAX, MP MAX를 숨긴다', async () => {
   const rows = await renderCard([
     { name: '힘', value: '100' },
     { name: '지능', value: '100' },
@@ -96,16 +98,17 @@ it('4스탯, 크리티컬, 속도, 피해 감소를 압축하고 HP MAX, MP MAX�
     { name: '물리 크리티컬 히트', value: '3%' },
     { name: '모든 속성 강화', value: '15' },
     { name: '마법 크리티컬 히트', value: '3%' },
+    { name: '모든 상태 이상 내성', value: '127' },
+    { name: '모든 상태 이상 내성', value: '24%' },
     { name: '물리 피해 감소', value: '10%' },
-    { name: '마법 피해 감소', value: '10%' }
+    { name: '마법 피해 감소', value: '15%' }
   ])
 
   expect(rows).toEqual([
     ['스탯', '100'],
     ['모든 속도', '5%'],
     ['크리티컬', '3%'],
-    ['모든 속성 강화', '15'],
-    ['물리, 마법 피해 감소', '10%']
+    ['모든 속성 강화', '15']
   ])
 })
 
@@ -170,8 +173,6 @@ it('단위가 다르거나 같은 이름이 중복된 행을 보존하고 key �
   const rows = await renderCard([
     { name: '물리 크리티컬 히트', value: '3%' },
     { name: '마법 크리티컬 히트', value: '3' },
-    { name: '모든 상태 이상 내성', value: '127' },
-    { name: '모든 상태 이상 내성', value: '24%' },
     { name: '힘', value: '100' },
     { name: '힘', value: '100' }
   ])
@@ -179,8 +180,6 @@ it('단위가 다르거나 같은 이름이 중복된 행을 보존하고 key �
   expect(rows).toEqual([
     ['물리 크리티컬 히트', '3%'],
     ['마법 크리티컬 히트', '3'],
-    ['모든 상태 이상 내성', '127'],
-    ['모든 상태 이상 내성', '24%'],
     ['힘', '100'],
     ['힘', '100']
   ])
@@ -225,3 +224,32 @@ it.each<{ caseName: string; status: readonly ItemDetailStatus[] }>([
     expect(cardOptionValues).toEqual(['+12,345.60%', '5%'])
   }
 )
+
+it.each([
+  { role: 'dealer', names: ['공격력 증가', '최종 데미지 증가', '힘'] },
+  { role: 'buffer', names: ['버프력', '힘'] },
+  { role: undefined, names: ['공격력 증가', '최종 데미지 증가', '버프력', '힘'] }
+] as const)('역할이 $role인 장비의 관련 스탯을 표시한다', async ({ role, names }) => {
+  const rows = await renderCard(
+    [
+      { name: '공격력 증가', value: '21981%' },
+      { name: '최종 데미지 증가', value: '60%' },
+      { name: '버프력', value: '1650' },
+      { name: '힘', value: '100' }
+    ],
+    {
+      slots: ['무기'],
+      rows: [
+        { name: '공격력 증가', value: '15%', emphasized: true },
+        { name: '최종 데미지 증가', value: '1%', emphasized: false },
+        { name: '버프력', value: '100', emphasized: false }
+      ]
+    },
+    role
+  )
+
+  expect(rows.map(([name]) => name)).toEqual(names)
+  expect(
+    [...container!.querySelectorAll('.item-card-option-name')].map((node) => node.textContent)
+  ).toEqual(['공격력 증가', '최종 데미지 증가', '버프력'])
+})

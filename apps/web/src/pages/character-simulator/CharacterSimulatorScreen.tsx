@@ -13,6 +13,7 @@ import { useCharacterDetail } from '#entities/character-detail'
 import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useTopLoading } from '#shared/ui/use-top-loading'
+import { ItemTooltipRoleProvider } from '#widgets/item-tooltip'
 import { useEnchantOptions } from './api/useEnchantOptions'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
 import { SkillDescriptionSource } from './api/useSkillDescriptions'
@@ -527,15 +528,17 @@ function Simulator({
   }
   const bulkEditor = <BulkEditor rows={rows} changes={changes} actions={bulkActions} />
   const slotEditor = selected !== undefined && (
-    <SlotEditor
-      target={selected}
-      oath={oath}
-      oathOption={oathOption}
-      platinums={platinums}
-      upgradeOptionsShown={skillRates}
-      changes={changes}
-      actions={actions}
-    />
+    <ItemTooltipRoleProvider role={detail.card?.role}>
+      <SlotEditor
+        target={selected}
+        oath={oath}
+        oathOption={oathOption}
+        platinums={platinums}
+        upgradeOptionsShown={skillRates}
+        changes={changes}
+        actions={actions}
+      />
+    </ItemTooltipRoleProvider>
   )
   const skillEditor = skillDetail !== null && (
     <SkillLevelEditor
