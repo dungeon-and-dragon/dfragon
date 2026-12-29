@@ -140,6 +140,36 @@ it('딜러의 +100 솔플, 파티 효율을 표시하고 입력마다 던전 속
   }
 })
 
+it.each([
+  [484, '던전 222.80%'],
+  [null, '164.3%']
+] as const)(
+  '딜러의 던전 속성 강화가 %s일 때 가장 높은 속성의 피해를 표시한다',
+  async (dungeonElement, damage) => {
+    const detail = characterDetailFixture('dealer')
+    detail.status.status = [
+      { name: '화속성 강화', value: 344 },
+      { name: '수속성 강화', value: 344 },
+      { name: '명속성 강화', value: 344 },
+      { name: '암속성 강화', value: 354 },
+      { name: '암속성 피해', value: 164.3 }
+    ]
+    detail.statusAnalysis = {
+      dungeonCrit: null,
+      efficiency: {
+        role: 'dealer',
+        mainStat: '힘',
+        dungeonElement,
+        mainStatGain: null,
+        attackGain: null
+      }
+    }
+    await render(detail)
+
+    expect(rows('공격 지표')).toEqual([['암속성 피해', damage]])
+  }
+)
+
 it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점수 증가율을 표시한다', async () => {
   const detail = characterDetailFixture('buffer')
   await render({

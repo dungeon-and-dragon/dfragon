@@ -91,6 +91,28 @@ it('속성 피해도 강화가 가장 높은 속성만 표시하고 누락된 �
   expect(layout.cooldown).toBeNull()
 })
 
+it('최고 속성 강화가 같은 속성은 던전 피해를 한 줄에 표시한다', () => {
+  const detail = characterDetailFixture('dealer')
+  detail.statusAnalysis = {
+    dungeonCrit: null,
+    efficiency: {
+      role: 'dealer',
+      mainStat: '힘',
+      dungeonElement: 484,
+      mainStatGain: null,
+      attackGain: null
+    }
+  }
+
+  const layout = toStatusLayout(detail)
+
+  expect(layout.details).toContainEqual({
+    label: '화, 명속성 피해',
+    value: '222.80%',
+    dungeon: true
+  })
+})
+
 it.each([
   [70, 0, undefined],
   [66, 0, '쿨타임 감소 66%, 회복속도 0%'],
