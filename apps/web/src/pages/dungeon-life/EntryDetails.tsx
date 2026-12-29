@@ -199,8 +199,9 @@ function CostumeGallery({
         </span>
       </div>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-popover bg-overlay" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-popover flex max-h-[90dvh] w-[min(100%,32rem)] -translate-1/2 flex-col rounded-panel border border-line-strong bg-canvas focus:outline-none">
+        {/* 모바일에서는 시트 안에 중첩되어도 확대 창 전용 배경을 표시한다. */}
+        <Dialog.Backdrop forceRender className="dialog-backdrop" />
+        <Dialog.Popup className="dialog-panel flex max-h-[90dvh] w-[min(100%,32rem)] flex-col border border-line-strong focus:outline-none">
           <div className="section-title">
             <Dialog.Title className="m-0">
               <ItemName name={name} rarity={rarity} />
@@ -279,7 +280,7 @@ function RecipeDetails({
                 {material && (
                   <button
                     type="button"
-                    className="focus-ring-inset flex min-h-row w-full cursor-pointer items-center justify-between gap-2 border-b border-line px-1 py-2 text-sm hover:bg-inset"
+                    className="focus-ring-inset flex min-h-row w-full cursor-pointer items-center justify-between gap-2 border-b border-line px-1 py-2 text-sm transition-colors hover:bg-inset"
                     onClick={openMaterial}
                   >
                     <ItemLabel item={material.item} pics={catalog.pics} />
@@ -406,7 +407,7 @@ function MaterialDetails({ entry, details }: { entry: MaterialEntry; details: De
                 <button
                   type="button"
                   key={target.item.name}
-                  className="focus-ring-inset flex min-h-control-sm cursor-pointer items-center rounded-control border border-line bg-canvas px-2 text-xs hover:bg-inset"
+                  className="focus-ring-inset flex min-h-control-sm cursor-pointer items-center rounded-control border border-line bg-canvas px-2 text-xs transition-colors hover:bg-inset"
                   onClick={openUsage}
                 >
                   <ItemLabel item={target.item} pics={catalog.pics} compact />

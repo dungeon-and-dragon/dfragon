@@ -56,7 +56,7 @@ export function ArchivePage(): React.JSX.Element {
               alt=""
               className={`block h-[152px] w-full object-cover max-sm:h-[72px] ${position}`}
             />
-            <div className="flex flex-col gap-2 p-4 group-hover:bg-control-hover max-sm:p-3">
+            <div className="flex flex-col gap-2 p-4 transition-colors group-hover:bg-control-hover max-sm:p-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="screen-title">{title}</h2>
                 <ChevronRightIcon

@@ -4,10 +4,11 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
+  Dialog,
   IconButton,
   Pagination
 } from '@dfragon/ui'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { type CharacterIdentity, displayJobName, isSameCharacter } from '#entities/character'
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { PublicAdventure } from '#entities/adventure-guild'
@@ -79,85 +80,80 @@ export function AdventureRosterDialog({
   close: () => void
   select: (character: RosterCharacter) => void
 }): React.JSX.Element {
-  const titleId = useId()
-  const dialog = useRef<HTMLDialogElement>(null)
+  const [open, setOpen] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
-  const outsidePress = useRef(false)
+  const selection = useRef<RosterCharacter | null>(null)
 
+  // 창을 열 때 이 컴포넌트도 함께 마운트되므로 첫 프레임에 닫힌 상태에서 시작한다.
   useLayoutEffect(() => {
-    const modal = dialog.current
-    const opener = document.activeElement
+    const frame = requestAnimationFrame(() => setOpen(true))
 
-    modal?.showModal()
-    title.current?.focus({ preventScroll: true })
-
-    return () => {
-      modal?.close()
-      if (opener instanceof HTMLElement && opener.isConnected) {
-        opener.focus({ preventScroll: true })
-      }
-    }
+    return () => cancelAnimationFrame(frame)
   }, [])
 
-  function cancel(event: React.SyntheticEvent<HTMLDialogElement>): void {
-    event.preventDefault()
-    close()
+  function selectAfterClose(character: RosterCharacter): void {
+    selection.current = character
+    setOpen(false)
   }
 
-  function beginPointerPress(event: React.PointerEvent<HTMLDialogElement>): void {
-    outsidePress.current = event.target === event.currentTarget
-  }
+  function finishChange(shown: boolean): void {
+    if (shown) {
+      return
+    }
 
-  function endPointerPress(event: React.PointerEvent<HTMLDialogElement>): void {
-    if (outsidePress.current && event.target === event.currentTarget) {
+    if (selection.current !== null) {
+      select(selection.current)
+    } else {
       close()
     }
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="adventure-roster-dialog"
-      aria-labelledby={titleId}
-      onCancel={cancel}
-      onPointerDown={beginPointerPress}
-      onPointerUp={endPointerPress}
-    >
-      <div className="adventure-roster-shell">
-        <header className="adventure-roster-header">
-          <h2 id={titleId} ref={title} tabIndex={-1} className="adventure-roster-title">
-            {name}
-          </h2>
-          <IconButton
-            aria-label="닫기"
-            icon={<CloseIcon className="size-icon-md" />}
-            size="md"
-            type="button"
-            onClick={close}
-          />
-        </header>
-        {roster.status === 'ready' ? (
-          <RosterPages characters={roster.characters} current={current} select={select} />
-        ) : (
-          <div className="adventure-roster-scroll">
-            <div className="adventure-roster-state">
-              {roster.status === 'loading' && <StateMessage kind="pending">받는 중</StateMessage>}
-              {roster.status === 'empty' && (
-                <StateMessage kind="empty">{emptyMessage}</StateMessage>
-              )}
-              {roster.status === 'error' && (
-                <>
-                  <StateMessage kind="error">캐릭터 목록을 불러오지 못했습니다</StateMessage>
-                  <Button size="sm" variant="secondary" onClick={retry}>
-                    다시 시도
-                  </Button>
-                </>
-              )}
+    <Dialog.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={finishChange}>
+      <Dialog.Popup initialFocus={title} render={<div className="adventure-roster-dialog" />}>
+        <div className="adventure-roster-shell">
+          <header className="adventure-roster-header">
+            <Dialog.Title ref={title} tabIndex={-1} className="adventure-roster-title">
+              {name}
+            </Dialog.Title>
+            <Dialog.Close
+              render={
+                <IconButton
+                  aria-label="닫기"
+                  icon={<CloseIcon className="size-icon-md" />}
+                  size="md"
+                  type="button"
+                />
+              }
+            />
+          </header>
+          {roster.status === 'ready' ? (
+            <RosterPages
+              characters={roster.characters}
+              current={current}
+              select={selectAfterClose}
+            />
+          ) : (
+            <div className="adventure-roster-scroll">
+              <div className="adventure-roster-state">
+                {roster.status === 'loading' && <StateMessage kind="pending">받는 중</StateMessage>}
+                {roster.status === 'empty' && (
+                  <StateMessage kind="empty">{emptyMessage}</StateMessage>
+                )}
+                {roster.status === 'error' && (
+                  <>
+                    <StateMessage kind="error">캐릭터 목록을 불러오지 못했습니다</StateMessage>
+                    <Button size="sm" variant="secondary" onClick={retry}>
+                      다시 시도
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-    </dialog>
+          )}
+        </div>
+      </Dialog.Popup>
+    </Dialog.Root>
   )
 }
 

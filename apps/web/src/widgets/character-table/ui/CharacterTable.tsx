@@ -1,5 +1,5 @@
 import {
-  ChevronDownIcon,
+  MotionChevron,
   IconButton,
   PinIcon,
   type TableColumn,
@@ -721,7 +721,7 @@ function NumberHeading({
     sortedBy === column ? (
       <span className="inline-flex items-center gap-1 text-fg">
         {label}
-        <ChevronDownIcon className="size-icon-sm" />
+        <MotionChevron variant="flip" className="size-icon-sm" />
       </span>
     ) : (
       label
@@ -745,7 +745,7 @@ function NumberHeading({
           <button
             type="button"
             onClick={handleSort}
-            className="inline-flex items-center gap-1 cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit focus-ring hover:text-fg"
+            className="inline-flex items-center gap-1 cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit focus-ring transition-colors hover:text-fg"
           >
             {heading}
           </button>

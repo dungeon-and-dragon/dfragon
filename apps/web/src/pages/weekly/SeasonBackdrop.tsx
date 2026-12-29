@@ -12,7 +12,7 @@ function BackdropLayer({
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 bg-canvas bg-cover bg-[center_30%]${fading ? ' transition-opacity duration-450 ease-standard starting:opacity-0 motion-reduce:transition-none' : ''}`}
+      className={`absolute inset-0 bg-canvas bg-cover bg-[center_30%]${fading ? ' transition-opacity duration-state ease-standard starting:opacity-0' : ''}`}
       style={url !== undefined ? { backgroundImage: `url("${url}")` } : undefined}
     />
   )

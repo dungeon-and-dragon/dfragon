@@ -14,7 +14,6 @@ import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.f
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
-import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { toneClassesOf } from '#testing/test-support/score-tone-class'
@@ -108,11 +107,13 @@ function rosterTrigger() {
 }
 
 function dialog() {
-  return container.querySelector<HTMLDialogElement>('dialog[open]')
+  return document.querySelector<HTMLElement>('.adventure-roster-dialog')
 }
 
 function rosterCards() {
-  return [...container.querySelectorAll<HTMLButtonElement>('dialog ul li > button')]
+  return [
+    ...document.querySelectorAll<HTMLButtonElement>('.adventure-roster-dialog ul li > button')
+  ]
 }
 
 function visibleNames() {
@@ -122,6 +123,7 @@ function visibleNames() {
 async function openRoster(): Promise<void> {
   await vi.waitFor(() => expect(rosterTrigger()?.getAttribute('aria-disabled')).toBeNull())
   await act(async () => rosterTrigger()!.click())
+  await vi.waitFor(() => expect(dialog()).not.toBeNull())
 }
 
 function publicRoster(characters: ReturnType<typeof storyRankedCharacters>) {
@@ -295,7 +297,6 @@ it('모험단 팝업을 열 때만 목록을 조회하고 길드 링크는 기�
   rows.splice(15, 0, IDENTITY_ROW)
   rows[13] = { ...rows[13]!, characterId: IDENTITY.characterId, serverId: 'cain' }
   let rosterReads = 0
-  stubModal()
   server.use(
     http.get(AFFILIATION_URL, () => HttpResponse.json(AFFILIATION)),
     http.get(PUBLIC_ROSTER_URL, () => {
@@ -349,7 +350,6 @@ it('모험단 팝업을 열 때만 목록을 조회하고 길드 링크는 기�
 })
 
 it('현재 캐릭터가 공개 목록에 없으면 첫 페이지를 표시하고 소속을 다시 받지 못하면 재시도할 수 있다', async () => {
-  stubModal()
   let affiliationReads = 0
   const rows = storyRankedCharacters(13)
   server.use(
@@ -374,7 +374,11 @@ it('현재 캐릭터가 공개 목록에 없으면 첫 페이지를 표시하고
   await vi.waitFor(() => expect(rosterCards()).toHaveLength(12))
   expect(visibleNames()).toEqual(rows.slice(0, 12).map((row) => row.characterName))
   expect(dialog()?.querySelector('[aria-current="true"]')).toBeNull()
-  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  await act(async () =>
+    dialog()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    )
+  )
   expect(dialog()).toBeNull()
   expect(document.activeElement).toBe(rosterTrigger())
 })
@@ -383,7 +387,6 @@ it.each([
   ['버튼 위치를 유지한 경우 모험단명', false],
   ['길드 링크로 옮긴 경우 길드 링크', true]
 ])('소속 재검증 중 팝업을 닫아도 %s에 포커스를 둔다', async (_, movedFocus) => {
-  stubModal()
   const pending = Promise.withResolvers<void>()
   let affiliationReads = 0
 
@@ -402,7 +405,11 @@ it.each([
   await renderLoaded(detailOf())
   await openRoster()
   await vi.waitFor(() => expect(affiliationReads).toBe(2))
-  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  await act(async () =>
+    dialog()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    )
+  )
   expect(dialog()).toBeNull()
   expect(document.activeElement).toBe(rosterTrigger())
   const guild = summary().querySelector<HTMLAnchorElement>('a[href="/guilds/guild-1"]')!
@@ -418,7 +425,6 @@ it.each([
 })
 
 it('소유자 목록에서 숨김은 보이고 제거는 빠지며 계정 변경으로 늦은 응답을 버린다', async () => {
-  stubModal()
   let account: typeof OWNER | null = OWNER
   let needsVerification = false
   let ownerReads = 0
@@ -460,7 +466,11 @@ it('소유자 목록에서 숨김은 보이고 제거는 빠지며 계정 변경
   await openRoster()
   await vi.waitFor(() => expect(visibleNames()).toEqual(['커피', '캐릭터1']))
 
-  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  await act(async () =>
+    dialog()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    )
+  )
   await openRoster()
   await vi.waitFor(() => expect(ownerReads).toBe(2))
   expect(visibleNames()).toEqual([])
@@ -484,7 +494,11 @@ it('소유자 목록에서 숨김은 보이고 제거는 빠지며 계정 변경
   await act(async () => pendingVerification.resolve())
   await vi.waitFor(() => expect(dialog()?.textContent).toContain('등록된 캐릭터 없음'))
   expect(ownerReads).toBe(2)
-  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  await act(async () =>
+    dialog()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    )
+  )
   expect(rosterTrigger()).toBeNull()
   expect(document.activeElement?.textContent).toBe('동네커피')
 })
@@ -492,7 +506,6 @@ it('소유자 목록에서 숨김은 보이고 제거는 빠지며 계정 변경
 it.each(['현재 캐릭터가 목록에 없음', '모험단 이름이 달라짐'])(
   '소유자 조회 중 소속이 바뀌면 이전 공개 목록을 표시하지 않는다 (%s)',
   async (reason) => {
-    stubModal()
     const previous = { ...storyRankedCharacters(1)[0]!, visible: true }
     const characters =
       reason === '현재 캐릭터가 목록에 없음' ? [previous] : [{ ...IDENTITY_ROW, visible: false }]
@@ -525,7 +538,6 @@ it.each(['현재 캐릭터가 목록에 없음', '모험단 이름이 달라짐'
 )
 
 it('로그인 계정의 모험단 확인이 실패해도 확인한 공개 목록을 열 수 있다', async () => {
-  stubModal()
   let ownerChecks = 0
   server.use(
     http.get(AFFILIATION_URL, () => HttpResponse.json(AFFILIATION)),

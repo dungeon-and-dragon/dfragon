@@ -1,8 +1,7 @@
 import {
   Button,
   CheckIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
+  MotionChevron,
   DataTable,
   IconButton,
   Pagination,
@@ -552,7 +551,6 @@ function RosterHeading({
   const sorted = column.sortDirection !== false
   const ascending = column.sortDirection === 'asc'
   const direction = ascending ? 'ascending' : 'descending'
-  const Icon = ascending ? ChevronUpIcon : ChevronDownIcon
   const priority = column.sortIndex + 1
   const directionLabel = ascending ? '오름차순' : '내림차순'
   const sortLabel = sorted ? `${label} 정렬, ${priority}순위 ${directionLabel}` : `${label} 정렬`
@@ -598,7 +596,7 @@ function RosterHeading({
       {column.canSort ? (
         <button
           type="button"
-          className="inline-flex cursor-pointer items-center gap-1 hover:text-fg"
+          className="inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-fg"
           aria-label={sortLabel}
           onClick={handleSort}
           draggable={draggable}
@@ -607,7 +605,7 @@ function RosterHeading({
           {sorted ? (
             <span className="inline-flex items-center gap-1 text-signal">
               {label}
-              <Icon className="size-icon-sm" />
+              <MotionChevron variant="flip" open={ascending} className="size-icon-sm" />
               <span className="num">{priority}</span>
             </span>
           ) : (

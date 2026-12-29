@@ -35,17 +35,7 @@ const forbidden = /^(?:duration-(?:\d|\[)|ease-\[|transition-all$)/u
 // 해당 선언이나 클래스 한 번만 허용해 같은 파일에 새로 추가한 위반도 검사한다.
 const exceptions = {
   // 정적 HTML 시안 기록
-  'apps/storybook/src/boards/tooltip1919/Touch1919Heatmap.html': ['duration-450'],
-  // #3288
-  'apps/web/src/app/site-frame.css': [
-    'animation: site-drawer-enter 100ms var(--ease-standard)',
-    'animation: site-backdrop-enter 100ms var(--ease-standard)'
-  ],
-  'apps/web/src/pages/multisearch/components/SearchModeTabs.tsx': [
-    'duration-380',
-    'motion-reduce:duration-0'
-  ],
-  'apps/web/src/pages/weekly/SeasonBackdrop.tsx': ['duration-450']
+  'apps/storybook/src/boards/tooltip1919/Touch1919Heatmap.html': ['duration-450']
 }
 
 function motionScope(decl) {

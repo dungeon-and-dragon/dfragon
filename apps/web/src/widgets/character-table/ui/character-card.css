@@ -17,6 +17,9 @@
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition-property: background-color, border-color;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--ease-standard);
 }
 
 .character-card:visited {

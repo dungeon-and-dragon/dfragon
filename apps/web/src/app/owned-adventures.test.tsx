@@ -16,7 +16,6 @@ import {
 } from '#pages/weekly/api/adventure.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { IsolatedBroadcastChannel } from '#testing/test-support/isolated-broadcast-channel'
-import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { TODAY_GRADE_URL } from '#widgets/global-bar/api/today-grade.handlers'
 import { getRouter } from './router'
@@ -2997,7 +2996,6 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
 })
 
 it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일괄 변경 버튼이 보이지 않는다', async () => {
-  stubModal()
   account = null
   server.use(
     http.get(`${API_BASE_URL}/public/adventures/by-name/:name`, () =>
@@ -3013,8 +3011,12 @@ it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일
   )
 
   await open('/?adventureName=모험단1')
-  await shown(firstCharacter.characterName)
-  const dialog = main().querySelector('dialog[open]')!
+  await vi.waitFor(() =>
+    expect(document.querySelector('.adventure-roster-dialog')?.textContent).toContain(
+      firstCharacter.characterName
+    )
+  )
+  const dialog = document.querySelector('.adventure-roster-dialog')!
   expect(dialog.textContent).toContain(firstCharacter.characterName)
   expect(dialog.textContent).not.toContain(excludedCharacter.characterName)
   expect(dialog.querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()

@@ -144,6 +144,7 @@
   align-content: center;
   color: inherit;
   text-decoration: none;
+  transition: background-color var(--duration-hover) var(--ease-standard);
 }
 
 .blog-link:is(:hover, [aria-current='page']) {

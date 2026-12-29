@@ -256,7 +256,9 @@ function HeatmapCell({
   const active = day !== undefined && dayCount(day, kind) > 0
   const highlight = day === undefined || countOnly ? undefined : ringHighlight(day, kind)
   const todayOutline = cell.today ? ' outline-1 outline-offset-1 outline-fg' : ''
-  const activeHover = active ? ' cursor-default hover:shadow-[0_0_0_2px_var(--color-fg)]' : ''
+  const activeHover = active
+    ? ' cursor-default transition-shadow hover:shadow-[0_0_0_2px_var(--color-fg)]'
+    : ''
   const props = {
     role: 'img',
     'aria-label': cellLabel(kind, cell.date, day, highlight),

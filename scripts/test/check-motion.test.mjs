@@ -96,8 +96,8 @@ test('variant와 조건부 문자열에서도 모션 utility와 JSX inline style
 })
 
 test('기존 예외는 같은 파일에서 한 번만 허용한다', () => {
-  const path = 'apps/web/src/pages/weekly/SeasonBackdrop.tsx'
-  const issues = check(path, '<div className="duration-450 duration-450 duration-300" />')
+  const path = 'apps/storybook/src/boards/tooltip1919/Touch1919Heatmap.html'
+  const issues = check(path, '<div class="duration-450 duration-450 duration-300" />')
   assert.equal(issues.length, 2)
   assert.ok(issues[0].includes('duration-450'))
   assert.ok(issues[1].includes('duration-300'))
