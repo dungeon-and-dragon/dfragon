@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
 import {
+  type CHARACTER_SERVER_NAMES,
   type CharacterDetailView,
   characterImageUrl,
   displayJobName,
@@ -74,7 +75,7 @@ export type KeyValueStat = Readonly<{
 export type StatusRemakeScenario = Readonly<{
   role: 'dealer' | 'buffer'
   characterName: string
-  serverId: 'anton' | 'bakal' | 'cain' | 'casillas' | 'diregie' | 'hilder' | 'prey' | 'siroco'
+  serverId: keyof typeof CHARACTER_SERVER_NAMES
   jobLabel: string
   fame: number
   scoreLabel: string
@@ -267,7 +268,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '버프력', value: '310,763' },
       { label: '버프력 증폭', value: '18%' }
     ],
-    crits: [],
+    crits: [{ label: '마법 크리티컬', value: 98.5 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 65, cap: 70 },
     speeds: [
       { label: '공격 속도', value: 105, cap: 200 },
@@ -277,7 +278,6 @@ export const STATUS_REMAKE_SCENARIOS = {
     detailsTitle: '솔플 공격 지표',
     details: [
       { label: '독립 공격', value: '3,004' },
-      { label: '마법 크리티컬', value: '98.5%' },
       { label: '수속성 강화', value: '146' },
       { label: '수속성 피해', value: '70.7%' },
       { label: '공격력 증가', value: '71,104.5%' },
@@ -304,7 +304,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '버프력', value: '273,839' },
       { label: '버프력 증폭', value: '5%' }
     ],
-    crits: [],
+    crits: [{ label: '마법 크리티컬', value: 125.5 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 15, cap: 70 },
     speeds: [
       { label: '공격 속도', value: 111, cap: 200 },
@@ -314,7 +314,6 @@ export const STATUS_REMAKE_SCENARIOS = {
     detailsTitle: '솔플 공격 지표',
     details: [
       { label: '독립 공격', value: '2,860' },
-      { label: '마법 크리티컬', value: '125.5%' },
       { label: '모든 속성 강화', value: '59' },
       { label: '모든 속성 피해', value: '31.55%' },
       { label: '공격력 증가', value: '63,790.5%' },
@@ -579,11 +578,11 @@ function SpeedLegend(): React.JSX.Element {
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-3" />
-        <span>평상시 +14.2%</span>
+        <span>평상시 +{BUFFER_NORMAL_SPEED_BONUS}%p</span>
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-4" />
-        <span>아포 +37.6%</span>
+        <span>아포 추가 +{BUFFER_AWAKENING_SPEED_EXTRA}%p</span>
       </span>
     </div>
   )
