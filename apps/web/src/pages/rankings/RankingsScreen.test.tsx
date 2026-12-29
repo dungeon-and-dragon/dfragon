@@ -253,13 +253,14 @@ it('검색 기준만 고른 주소는 목록을 그리지 않고 받지 않으�
   expect(confirmButton().disabled).toBe(true)
   expect(chip('초기화').disabled).toBe(false)
 
-  await act(async () => chip('버프 점수').click())
+  await act(async () => chip('명성').click())
+  await act(async () => chip('점수').click())
   expect(confirmButton().disabled).toBe(true)
   await act(async () => chip(RANKING_JOBS[0].name).click())
   expect(confirmButton().disabled).toBe(false)
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith(
-    expect.objectContaining({ jobId: RANKING_JOBS[0].jobId, sort: 'buffScore' })
+    expect.objectContaining({ jobId: RANKING_JOBS[0].jobId, sort: 'equipmentScore' })
   )
 })
 
@@ -768,7 +769,7 @@ it('승인한 세트는 착용 수 순서로 두고 서약 선택지는 처음 �
 
   await act(async () => setSelect('장비 세트').click())
   await vi.waitFor(() =>
-    expect(optionTexts('장비 세트')).toEqual(['장비 세트 전체', '황금향', '차원 속의 이야기 세트'])
+    expect(optionTexts('장비 세트')).toEqual(['장비 전체', '황금향', '차원 속의 이야기 세트'])
   )
   expect(setStatsQueries).toEqual([{ sample: 'all' }])
   await act(async () => setSelect('서약 선택지').click())
@@ -799,7 +800,7 @@ it('숨긴 장비 세트와 서약 세트, 선택지는 주소의 값으로 표�
   expect(queries()).toEqual([{ ...filter, oathSetId: String(DRAGON) }])
 
   for (const [label, options] of [
-    ['장비 세트', ['장비 세트 전체', '페어리']],
+    ['장비 세트', ['장비 전체', '페어리']],
     ['서약 선택지', ['선택지 전체']],
     ['서약 세트', ['서약 세트 전체']]
   ] as const) {
@@ -1168,7 +1169,7 @@ it.each([
     )
 
     const dropdowns = [
-      ['장비 세트', ['장비 세트 전체']],
+      ['장비 세트', ['장비 전체']],
       ['무기', ['무기 전체']],
       ['유일 장비', ['유일 장비 전체']],
       ['서약 선택지', ['선택지 전체']],
@@ -1943,10 +1944,15 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
     onFilterChange
   )
 
+  expect(
+    [...container.querySelectorAll('[aria-label="검색 기준"] button')].map(
+      (button) => button.textContent
+    )
+  ).toEqual(['명성', '점수'])
   expect(chip('명성').getAttribute('aria-pressed')).toBe('true')
   await act(async () => chip('명성').click())
   expect(rangeInputs()[0]?.value).toBe('136,000')
-  await act(async () => chip('장비 점수').click())
+  await act(async () => chip('점수').click())
   expect(rangeInputs().map((input) => input.value)).toEqual(['', ''])
   expect(onFilterChange).not.toHaveBeenCalled()
   await confirm()
@@ -1969,6 +1975,46 @@ it('검색 기준을 바꾸면 넣어 둔 범위를 비우고 그 기준으로 �
   expect(onFilterChange).toHaveBeenCalledTimes(1)
 })
 
+it('점수 범위를 유지하면서 남성 크루세이더의 역할과 직업 전체에 맞는 점수로 검색한다', async () => {
+  const onFilterChange = vi.fn()
+  await render(
+    async () => rankingOf(1),
+    { jobId: MALE_PRIEST, jobGrowId: CRUSADER, role: 'buffer' },
+    onFilterChange
+  )
+
+  await act(async () => chip('점수').click())
+  const [from] = rangeInputs()
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(from, '240000')
+    from!.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({
+    jobId: MALE_PRIEST,
+    jobGrowId: CRUSADER,
+    role: 'buffer',
+    sort: 'buffScore',
+    scoreFrom: 240000
+  })
+
+  await act(async () => chip('크루세이더(딜러)').click())
+  expect(rangeInputs()[0]?.value).toBe('240,000')
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({
+    jobId: MALE_PRIEST,
+    jobGrowId: CRUSADER,
+    role: 'dealer',
+    sort: 'equipmentScore',
+    scoreFrom: 240000
+  })
+
+  await act(async () => chip('크루세이더(버퍼)').click())
+  await act(async () => chip('프리스트(남)').click())
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ sort: 'equipmentScore', scoreFrom: 240000 })
+})
+
 function headingButton(label: string): HTMLButtonElement {
   const button = [...container.querySelectorAll<HTMLButtonElement>('thead th button')].find(
     (candidate) => candidate.textContent === label
@@ -1981,7 +2027,7 @@ function headingButton(label: string): HTMLButtonElement {
   return button
 }
 
-it('명성 헤더를 누르면 명성 기준으로, 점수 헤더를 누르면 장비 점수 기준으로 넘기고 넣어 둔 범위를 비운다', async () => {
+it('헤더에서 명성과 점수를 바꾸면 전직에 맞는 기준으로 넘기고 넣어 둔 범위를 비운다', async () => {
   const onFilterChange = vi.fn()
   await render(
     async () => rankingOf(1),
@@ -1999,22 +2045,37 @@ it('명성 헤더를 누르면 명성 기준으로, 점수 헤더를 누르면 �
 
   await render(
     async () => rankingOf(1),
-    { jobId: WEAPON_MASTER.jobId, sort: 'buffScore', scoreFrom: 240000 },
+    { jobId: MALE_PRIEST, jobGrowId: CRUSADER, role: 'buffer', fameFrom: 136000 },
     onFilterChange
   )
   await act(async () => headingButton('점수').click())
   expect(onFilterChange).toHaveBeenLastCalledWith({
-    jobId: WEAPON_MASTER.jobId,
-    sort: 'equipmentScore',
+    jobId: MALE_PRIEST,
+    jobGrowId: CRUSADER,
+    role: 'buffer',
+    sort: 'buffScore',
     fameFrom: undefined,
     fameTo: undefined,
     scoreFrom: undefined,
     scoreTo: undefined
   })
 
+  await render(
+    async () => rankingOf(1),
+    {
+      jobId: MALE_PRIEST,
+      jobGrowId: CRUSADER,
+      role: 'buffer',
+      sort: 'buffScore',
+      scoreFrom: 240000
+    },
+    onFilterChange
+  )
   await act(async () => headingButton('명성').click())
   expect(onFilterChange).toHaveBeenLastCalledWith({
-    jobId: WEAPON_MASTER.jobId,
+    jobId: MALE_PRIEST,
+    jobGrowId: CRUSADER,
+    role: 'buffer',
     sort: undefined,
     fameFrom: undefined,
     fameTo: undefined,
@@ -2056,10 +2117,10 @@ it('점수 기준이 든 필터로 들어오면 선택 바와 입력에 그 값�
   )
 
   expect(queries()).toEqual([{ sort: 'equipmentScore', scoreFrom: '1300000', scoreTo: '1400000' }])
-  expect(chip('장비 점수').getAttribute('aria-pressed')).toBe('true')
+  expect(chip('점수').getAttribute('aria-pressed')).toBe('true')
   expect(rangeInputs().map((input) => [input.getAttribute('aria-label'), input.value])).toEqual([
-    ['최저 장비 점수', '1,300,000'],
-    ['최대 장비 점수', '1,400,000']
+    ['최저 점수', '1,300,000'],
+    ['최대 점수', '1,400,000']
   ])
   expect(
     [...container.querySelectorAll('thead th[aria-sort="descending"]')].map(

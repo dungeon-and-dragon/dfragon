@@ -615,7 +615,7 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   window.history.replaceState(
     null,
     '',
-    `/find?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}&oathSetId=16204&itemIds=synthetic-weapon&sort=equipmentScore&scoreFrom=1300000&scoreTo=1400000`
+    `/find?jobId=${job!.jobId}&jobGrowId=${job!.grows[0]!.jobGrowId}&oathSetId=16204&itemIds=synthetic-weapon&sort=buffScore&scoreFrom=1300000&scoreTo=1400000`
   )
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -630,7 +630,7 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   await vi.waitFor(() =>
     expect(container.querySelector('main section[aria-label$="검색 결과"]')).not.toBeNull()
   )
-  expect(pressedChip('검색 기준')).toBe('장비 점수')
+  expect(pressedChip('검색 기준')).toBe('점수')
 
   function rangeValues(): string[] {
     return [...container.querySelectorAll<HTMLInputElement>('main input[inputmode="numeric"]')].map(
@@ -639,6 +639,11 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
   }
 
   expect(rangeValues()).toEqual(['1,300,000', '1,400,000'])
+  await vi.waitFor(() =>
+    expect(requestedPaths('/rankings/fame').map((url) => url.searchParams.get('sort'))).toEqual([
+      'buffScore'
+    ])
+  )
   const rankingRequestCount = requestedPaths('/rankings/fame').length
   await act(async () => reset.click())
 
