@@ -20,11 +20,13 @@ const directValue = /(?:^|[^\w.])(?:\d*\.)?\d+m?s\b|cubic-bezier\s*\(/iu
 const themeMotion = /^--(?:duration-[\w-]+|beat|ease-standard)$/u
 const motionProp = /^(?:animation|transition)(?:[A-Z-].*)?$/u
 const repeated = /\binfinite\b|var\(--animate-/u
-const reduced = /\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/u
-const allowed = /\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)/u
+const mediaAnd = /\s+and\s+/iu
+const mediaAlternatives = /,|\s+or\s+/iu
+const reduced = /^\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)$/iu
+const allowed = /^\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)$/iu
 const styleTag = /<style\b[^>]*>([\s\S]*?)<\/style>/giu
 const htmlAttribute = /\b(class|style)\s*=\s*(["'])([\s\S]*?)\2/giu
-const classToken = /[^\s"'`{}<>]+/gu
+const classToken = /\S+/gu
 const utility = /(?:^|:)!?(duration|ease|animate|transition|delay)-(\[.+\]|[^:]+?)!?$/u
 const arbitraryProperty = /(?:^|:)!?\[((?:transition|animation)[\w-]*):(.+)\]!?$/u
 const forbidden = /^(?:duration-(?:\d|\[)|ease-\[|transition-all$)/u
@@ -46,24 +48,39 @@ const exceptions = {
   'apps/web/src/pages/weekly/SeasonBackdrop.tsx': ['duration-450']
 }
 
-function withinMedia(node, pattern) {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (parent.type === 'atrule' && parent.name === 'media' && pattern.test(parent.params)) {
-      return true
-    }
-  }
+function motionScope(decl) {
+  const selectors = []
+  const media = new Set()
 
-  return false
-}
-
-function selectorsOf(decl) {
   for (let parent = decl.parent; parent; parent = parent.parent) {
     if (parent.type === 'rule') {
-      return parent.selectors
+      selectors.unshift(parent.selectors)
+    }
+
+    if (parent.type === 'atrule' && parent.name === 'media') {
+      const conditions = mediaAlternatives.test(parent.params)
+        ? [parent.params]
+        : parent.params.split(mediaAnd)
+      for (const condition of conditions) {
+        media.add(condition.trim())
+      }
     }
   }
 
-  return []
+  const paths = selectors.reduce(
+    (parents, children) => {
+      return parents.flatMap((parent) => children.map((child) => [...parent, child]))
+    },
+    [[]]
+  )
+
+  const keys = paths.map((path) => JSON.stringify(path))
+  const queries = [...media]
+  const conditions = queries.filter((condition) => !reduced.test(condition))
+  const reducesMotion = queries.some((condition) => reduced.test(condition))
+  const motionAllowed = queries.some((condition) => allowed.test(condition))
+
+  return { keys, conditions, reducesMotion, motionAllowed }
 }
 
 function checkCss(css, start, report, checkClasses, theme) {
@@ -87,31 +104,59 @@ function checkCss(css, start, report, checkClasses, theme) {
       return
     }
 
-    if (value === 'none' && withinMedia(decl, reduced)) {
-      for (const selector of selectorsOf(decl)) {
-        stopped.set(selector, decl.source.start.offset)
+    const scope = motionScope(decl)
+
+    if (value === 'none' && scope.reducesMotion) {
+      for (const key of scope.keys) {
+        const stops = stopped.get(key) ?? []
+        stops.push({ conditions: scope.conditions, offset: decl.source.start.offset })
+        stopped.set(key, stops)
       }
     }
 
-    if (repeated.test(value) && !withinMedia(decl, allowed)) {
-      loops.push({ decl, line })
+    if (repeated.test(value) && !scope.motionAllowed) {
+      loops.push({ decl, line, scope })
     }
   })
 
-  for (const { decl, line } of loops) {
-    const selectors = selectorsOf(decl)
+  for (const { decl, line, scope } of loops) {
+    const covered = scope.keys.every((key) =>
+      stopped
+        .get(key)
+        ?.some(
+          ({ conditions, offset }) =>
+            offset > decl.source.start.offset &&
+            conditions.every((condition) => scope.conditions.includes(condition))
+        )
+    )
 
-    if (
-      selectors.length === 0 ||
-      selectors.some((selector) => (stopped.get(selector) ?? -1) < decl.source.start.offset)
-    ) {
+    if (!covered) {
       report(line, '반복 애니메이션에 동작 줄이기 적용', decl.toString())
     }
   }
 }
 
+function localChecker(file) {
+  const options = { allowJs: true, noLib: true, noResolve: true, types: [] }
+  const host = ts.createCompilerHost(options)
+  host.getSourceFile = (name) => {
+    if (name === file.fileName) {
+      return file
+    }
+
+    return undefined
+  }
+
+  const program = ts.createProgram([file.fileName], options, host)
+
+  return program.getTypeChecker()
+}
+
 function checkScript(path, source, report, checkClasses) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true)
+  const styles = new Set()
+  const props = new Set()
+  let checker
 
   function lineOf(node) {
     const location = file.getLineAndCharacterOfPosition(node.getStart())
@@ -119,24 +164,69 @@ function checkScript(path, source, report, checkClasses) {
     return location.line + 1
   }
 
+  function checkObject(node, isStyle) {
+    const visited = isStyle ? styles : props
+
+    if (visited.has(node) || ts.isTypeNode(node)) {
+      return
+    }
+
+    visited.add(node)
+
+    if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+      checker ??= localChecker(file)
+      const binding = ts.isShorthandPropertyAssignment(node.parent)
+        ? checker.getShorthandAssignmentValueSymbol(node.parent)
+        : checker.getSymbolAtLocation(node)
+      const declaration = binding?.valueDeclaration
+
+      if (declaration?.initializer) {
+        checkObject(declaration.initializer, isStyle)
+      }
+
+      return
+    }
+
+    if (ts.isObjectLiteralExpression(node)) {
+      for (const property of node.properties) {
+        if (ts.isSpreadAssignment(property)) {
+          checkObject(property.expression, isStyle)
+          continue
+        }
+
+        if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) {
+          continue
+        }
+
+        const name = property.name.text
+
+        if (isStyle && motionProp.test(name)) {
+          report(lineOf(property), 'inline 모션은 CSS로 이동', name)
+        } else if (!isStyle && name === 'style') {
+          const value = ts.isShorthandPropertyAssignment(property)
+            ? property.name
+            : property.initializer
+          checkObject(value, true)
+        }
+      }
+
+      return
+    }
+
+    ts.forEachChild(node, (child) => checkObject(child, isStyle))
+  }
+
   function visit(node) {
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       checkClasses(node.text, lineOf(node))
     }
 
-    if (ts.isJsxAttribute(node) && node.name.getText() === 'style') {
-      function checkStyle(child) {
-        if (
-          (ts.isPropertyAssignment(child) || ts.isShorthandPropertyAssignment(child)) &&
-          motionProp.test(child.name.text)
-        ) {
-          report(lineOf(child), 'inline 모션은 CSS로 이동', child.name.text)
-        }
+    if (ts.isJsxAttribute(node) && node.name.getText() === 'style' && node.initializer) {
+      checkObject(node.initializer, true)
+    }
 
-        ts.forEachChild(child, checkStyle)
-      }
-
-      checkStyle(node)
+    if (ts.isJsxSpreadAttribute(node)) {
+      checkObject(node.expression, false)
     }
 
     ts.forEachChild(node, visit)
@@ -206,12 +296,14 @@ export async function motionChecker() {
       case '.css':
         checkCss(source, 1, report, checkClasses, path === 'packages/design/theme.css')
         break
-      case '.html':
+      case '.html': {
+        const input = new postcss.Input(source)
+
         for (const match of source.matchAll(styleTag)) {
-          checkCss(match[1], source.slice(0, match.index).split('\n').length, report, checkClasses)
+          checkCss(match[1], input.fromOffset(match.index).line, report, checkClasses)
         }
         for (const match of source.matchAll(htmlAttribute)) {
-          const line = source.slice(0, match.index).split('\n').length
+          const line = input.fromOffset(match.index).line
 
           if (match[1] === 'class') {
             checkClasses(match[3], line)
@@ -220,6 +312,7 @@ export async function motionChecker() {
           }
         }
         break
+      }
       default:
         if (motionHint.test(source)) {
           checkScript(path, source, report, checkClasses)
