@@ -121,8 +121,8 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   await render('/find?jobId=test')
 
   const menu = desktopMenu()
-  const groups = [...menu.querySelectorAll('details')].map((group) => [
-    group.querySelector('summary')?.textContent,
+  const groups = [...menu.querySelectorAll('.site-nav-group:has(> button)')].map((group) => [
+    group.querySelector('button')?.textContent,
     [...group.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])
   ])
 
@@ -151,8 +151,10 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   ])
   expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe('조건 검색')
   expect(
-    menu.querySelector('a[aria-current="page"]')?.closest('details[open]')?.querySelector('summary')
-      ?.textContent
+    menu
+      .querySelector('a[aria-current="page"]')
+      ?.closest('.site-nav-group')
+      ?.querySelector('button[aria-expanded="true"]')?.textContent
   ).toBe('캐릭터')
   expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('조건 검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
@@ -169,9 +171,14 @@ it.each([
     const menus = [desktopMenu(), drawer().querySelector('nav')!]
 
     for (const menu of menus) {
-      const group = menu.querySelector('a[href="/adventures"]')!.closest('details')!
-      expect(group.querySelector('summary')?.textContent).toBe('캐릭터')
-      group.open = false
+      const toggle = menu
+        .querySelector('a[href="/adventures"]')!
+        .closest('.site-nav-group')!
+        .querySelector('button')!
+
+      expect(toggle.textContent).toBe('캐릭터')
+      await act(async () => toggle.click())
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
     }
 
     await act(async () => router.navigate({ to }))
@@ -181,13 +188,42 @@ it.each([
       expect(selected).toHaveLength(1)
       expect(selected[0]?.textContent).toBe(label)
       expect(
-        menu.querySelector('details[open] a[href="/adventures"] + ul > li > a[aria-current="page"]')
+        menu.querySelector(
+          'button[aria-expanded="true"] + [data-open] a[href="/adventures"] + ul > li > a[aria-current="page"]'
+        )
       ).toBe(selected[0])
     }
 
     expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain(label)
   }
 )
+
+it('그룹을 연달아 접고 펼쳐도 제목에 포커스가 남고 같은 화살표와 메뉴가 다시 열린다', async () => {
+  await render('/find')
+  await openDrawer()
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const toggle = menu
+      .querySelector('a[href="/simulator"]')!
+      .closest('.site-nav-group')!
+      .querySelector('button')!
+    const arrow = toggle.querySelector('svg.motion-chevron-tree')
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
+
+    expect(arrow).not.toBeNull()
+    expect(panel.textContent).toContain('장비 시뮬레이터')
+    toggle.focus()
+
+    for (const open of [false, true, false, true]) {
+      await act(async () => toggle.click())
+      expect(toggle.hasAttribute('data-panel-open')).toBe(open)
+      expect(toggle.querySelector('svg')).toBe(arrow)
+      expect(panel.hasAttribute('inert')).toBe(!open)
+      expect(panel.hidden).toBe(!open)
+      expect(document.activeElement).toBe(toggle)
+    }
+  }
+})
 
 it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하나씩 보인다', async () => {
   await render('/')
