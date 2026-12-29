@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@dfragon/ui'
+import { Collapsible, MotionChevron } from '@dfragon/ui'
 import type { RecipeCost } from '#entities/profession'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -85,15 +85,17 @@ export function RecipeCostSummary({
         )}
         <Metric label="판매 순수익" value={profit} />
       </dl>
-      <details className="group">
-        <summary className="focus-ring-inset flex cursor-pointer list-none items-center justify-between gap-2 text-xs text-fg-muted [&::-webkit-details-marker]:hidden">
+      <Collapsible.Root>
+        <Collapsible.Trigger className="focus-ring-inset flex w-full cursor-pointer items-center justify-between gap-2 text-xs text-fg-muted">
           판매 수수료 {feeRate * 100}% 차감
-          <ChevronDownIcon className="size-icon-sm group-open:rotate-180" />
-        </summary>
-        <dl className="m-0 pt-2">
-          <Metric label="순판매가" value={result.netRevenue} />
-        </dl>
-      </details>
+          <MotionChevron variant="flip" className="size-icon-sm" />
+        </Collapsible.Trigger>
+        <Collapsible.Panel>
+          <dl className="m-0 pt-2">
+            <Metric label="순판매가" value={result.netRevenue} />
+          </dl>
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </section>
   )
 }

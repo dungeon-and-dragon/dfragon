@@ -1,4 +1,12 @@
-import { CheckIcon, ChevronRightIcon, CloseIcon, IconButton, Tabs, Tooltip } from '@dfragon/ui'
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  Collapsible,
+  IconButton,
+  Tabs,
+  Tooltip
+} from '@dfragon/ui'
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ItemName } from '#entities/character'
 import { BottomSheet } from '#shared/ui/BottomSheet'
@@ -561,36 +569,34 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
                   toggleGroup(name)
                 }
 
-                const buttons =
-                  expanded &&
-                  groupEntries.map((entry) => (
-                    <EntryButton
-                      key={
-                        entry.kind === 'offer'
-                          ? `${entry.offer.group}-${entry.item.name}`
-                          : entry.item.name
-                      }
-                      entry={entry}
-                      catalog={catalog}
-                      entries={entries}
-                      selected={entry === selected}
-                      onPick={pick}
-                      buttonRef={setSelectedButton}
-                      tooltip={tileTooltip}
-                      narrow={narrow}
-                    />
-                  ))
+                const buttons = groupEntries.map((entry) => (
+                  <EntryButton
+                    key={
+                      entry.kind === 'offer'
+                        ? `${entry.offer.group}-${entry.item.name}`
+                        : entry.item.name
+                    }
+                    entry={entry}
+                    catalog={catalog}
+                    entries={entries}
+                    selected={entry === selected}
+                    onPick={pick}
+                    buttonRef={setSelectedButton}
+                    tooltip={tileTooltip}
+                    narrow={narrow}
+                  />
+                ))
 
                 return (
-                  <section key={name}>
-                    <RecipeGroupHeading
-                      name={name}
-                      count={groupEntries.length}
-                      expanded={expanded}
-                      onToggle={toggle}
-                    />
-                    {expanded &&
-                      (hasRecipeTiles ? (
+                  <Collapsible.Root
+                    key={name}
+                    render={<section />}
+                    open={expanded}
+                    onOpenChange={toggle}
+                  >
+                    <RecipeGroupHeading name={name} count={groupEntries.length} />
+                    <Collapsible.Panel inert={!expanded}>
+                      {hasRecipeTiles ? (
                         <RecipeTiles label={`${name} 제작법`} showNames={tab === OBJECTS_TAB}>
                           {buttons}
                         </RecipeTiles>
@@ -604,8 +610,9 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
                         >
                           {buttons}
                         </div>
-                      ))}
-                  </section>
+                      )}
+                    </Collapsible.Panel>
+                  </Collapsible.Root>
                 )
               })}
               {visible.length === 0 && (

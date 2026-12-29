@@ -1,6 +1,7 @@
 import {
   Button,
-  ChevronDownIcon,
+  Collapsible,
+  MotionChevron,
   ChipGroup,
   Pagination,
   PlusIcon,
@@ -624,10 +625,6 @@ function GroupCard({
     onNavigate({ adventureId: adventure.adventureId })
   }
 
-  function toggleGroup(): void {
-    setOpen(!open)
-  }
-
   function renderGroup(
     contents?: React.JSX.Element,
     columnSettings?: React.JSX.Element,
@@ -640,27 +637,25 @@ function GroupCard({
       : '@min-[520px]/group-card:grid-cols-[minmax(0,max-content)_minmax(max-content,1fr)_auto]'
 
     return (
-      <section className="site-panel @container/group-card">
+      <Collapsible.Root
+        open={open}
+        onOpenChange={setOpen}
+        render={<section className="site-panel @container/group-card" />}
+      >
         <header
           className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 ${columns}`}
         >
-          <button
-            type="button"
-            aria-expanded={open}
+          <Collapsible.Trigger
             aria-controls={contentId}
             title={adventure.adventureName}
-            className="group/disclosure focus-ring-inset col-start-1 row-start-1 flex min-h-(--height-control-sm) min-w-0 cursor-pointer items-center gap-2"
-            onClick={toggleGroup}
+            className="focus-ring-inset col-start-1 row-start-1 flex min-h-(--height-control-sm) min-w-0 cursor-pointer items-center gap-2"
           >
-            <ChevronDownIcon
-              aria-hidden="true"
-              className="size-icon-sm shrink-0 -rotate-90 text-fg-muted group-aria-expanded/disclosure:rotate-0"
-            />
+            <MotionChevron variant="tree" className="size-icon-sm text-fg-muted" />
             <AdventureRosterLabel
               name={adventure.adventureName}
               color={ADVENTURE_COLORS[adventure.color]}
             />
-          </button>
+          </Collapsible.Trigger>
           <div className="col-start-2 row-start-1 flex items-center gap-1 @min-[520px]/group-card:col-start-3 @max-[520px]/group-card:[&_.btn]:h-(--height-control-md)">
             <Button size="sm" variant="ghost" onClick={openManage}>
               관리
@@ -680,11 +675,13 @@ function GroupCard({
             </div>
           )}
         </header>
-        <div id={contentId} className={open ? contentClass : 'hidden'}>
-          <GroupStatus group={group} />
-          {contents}
-        </div>
-      </section>
+        <Collapsible.Panel id={contentId} keepMounted inert={!open}>
+          <div className={contentClass}>
+            <GroupStatus group={group} />
+            {contents}
+          </div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
     )
   }
 

@@ -1,5 +1,5 @@
-import { ChevronDownIcon } from '@dfragon/ui'
-import { useRef, useState } from 'react'
+import { Collapsible, MotionChevron } from '@dfragon/ui'
+import { type ReactNode, useRef, useState } from 'react'
 import type { ActivitySummary, AdventureActivity } from '#entities/adventure-guild'
 import anton from '#shared/assets/clear-content-backgrounds/anton.webp'
 import apocalypse from '#shared/assets/clear-content-backgrounds/apocalypse.webp'
@@ -181,11 +181,15 @@ function StageCountItem({ stage, count }: StageCount): React.JSX.Element {
   )
 }
 
+function renderRows({ children }: { children?: ReactNode }) {
+  return <>{children}</>
+}
+
 function ClearRowItem({ row }: { row: ClearRow }): React.JSX.Element {
   const background = BACKGROUNDS.get(row.name)
 
   return (
-    <li className={ROW}>
+    <div className={ROW}>
       {background !== undefined && (
         <>
           <span
@@ -217,7 +221,7 @@ function ClearRowItem({ row }: { row: ClearRow }): React.JSX.Element {
           )
         })}
       </span>
-    </li>
+    </div>
   )
 }
 
@@ -247,7 +251,7 @@ function PastContentToggle({
       >
         지난 시즌
         <span ref={arrowRef} className="inline-flex">
-          <ChevronDownIcon className={`size-icon-sm ${shown ? 'rotate-180' : ''}`} />
+          <MotionChevron variant="flip" open={shown} className="size-icon-sm" />
         </span>
       </button>
     </div>
@@ -288,9 +292,6 @@ export function SeasonClearsView({
 
   const seasonStartsAt = range !== null ? Date.parse(range.startsAt) : Number.NEGATIVE_INFINITY
   const pastCount = rows.filter((row) => isPastSeasonContent(row, seasonStartsAt)).length
-  const shownRows = showsPast
-    ? rows
-    : rows.filter((row) => !isPastSeasonContent(row, seasonStartsAt))
 
   function togglePast(): void {
     setShowsPast((shows) => !shows)
@@ -298,13 +299,25 @@ export function SeasonClearsView({
 
   return (
     <section aria-label="시즌 클리어" className="section min-w-0">
-      {shownRows.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1 px-4 py-3">
-          {shownRows.map((row) => (
-            <ClearRowItem key={row.key} row={row} />
-          ))}
-        </ul>
-      )}
+      <ul className="m-0 flex list-none flex-col gap-1 px-4 py-3 empty:hidden">
+        {rows.map((row) => {
+          if (!isPastSeasonContent(row, seasonStartsAt)) {
+            return (
+              <li key={row.key}>
+                <ClearRowItem row={row} />
+              </li>
+            )
+          }
+
+          return (
+            <Collapsible.Root key={row.key} open={showsPast} render={renderRows}>
+              <Collapsible.Panel render={<li />}>
+                <ClearRowItem row={row} />
+              </Collapsible.Panel>
+            </Collapsible.Root>
+          )
+        })}
+      </ul>
       {pastCount > 0 && (
         <PastContentToggle count={pastCount} shown={showsPast} onToggle={togglePast} />
       )}
