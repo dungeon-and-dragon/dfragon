@@ -317,6 +317,17 @@
   }
 }
 
+.site-frame .link:not(.underline),
+.site-footer-policy a,
+.site-footer-email {
+  text-decoration: underline transparent;
+  transition: text-decoration-color var(--duration-hover) var(--ease-standard);
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
 .site-footer-policy a,
 .site-footer-email {
   display: inline-flex;
@@ -324,13 +335,8 @@
   align-items: center;
   gap: var(--spacing-1);
   color: inherit;
-  text-decoration: none;
+  text-underline-offset: 3px;
   white-space: nowrap;
-
-  &:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
 }
 
 .site-footer-notice {

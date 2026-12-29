@@ -39,6 +39,9 @@
   line-height: var(--text-sm--line-height);
   white-space: nowrap;
   cursor: pointer;
+  transition-property: color, box-shadow;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--ease-standard);
 }
 
 .auction-orbs-dungeon-link:hover {

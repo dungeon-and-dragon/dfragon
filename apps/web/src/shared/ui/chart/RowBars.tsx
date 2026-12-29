@@ -356,7 +356,7 @@ function BarRow({
                 aria-controls={detailsId}
                 aria-label={`${name} ${toggle.open ? '접기' : '펼치기'}`}
                 onClick={handleToggle}
-                className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-fg-subtle focus-ring hover:text-fg"
+                className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-fg-subtle focus-ring transition-colors hover:text-fg"
               >
                 <MotionChevron variant="tree" open={toggle.open} className="size-icon-sm" />
               </button>
@@ -400,7 +400,7 @@ function LinkedRow({
   return (
     <Link
       {...link}
-      className={`${LINKED_ROW_CLASS} text-fg no-underline focus-ring-inset hover:bg-surface`}
+      className={`${LINKED_ROW_CLASS} text-fg no-underline focus-ring-inset transition-colors hover:bg-surface`}
     >
       {children}
       <ChevronRightIcon className="size-icon-sm text-fg-subtle" />

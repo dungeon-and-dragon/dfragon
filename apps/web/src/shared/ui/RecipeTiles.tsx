@@ -10,7 +10,7 @@ export type RecipeTooltip = {
 export function RecipeGroupHeading({ name, count }: { name: string; count: number }) {
   return (
     <h2 className="m-0">
-      <Collapsible.Trigger className="focus-ring-inset flex h-control-sm w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-surface px-2 text-left font-sans text-sm font-semibold tabular-nums text-fg hover:bg-control-hover">
+      <Collapsible.Trigger className="focus-ring-inset flex h-control-sm w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-surface px-2 text-left font-sans text-sm font-semibold tabular-nums text-fg transition-colors hover:bg-control-hover">
         <span>{name}</span>
         <span className="text-xs font-normal text-fg-muted">{count}개</span>
         <MotionChevron variant="tree" className="ml-auto size-icon-sm" />
@@ -53,7 +53,7 @@ export function RecipeTile({
       <button
         {...props}
         type="button"
-        className={`focus-ring-inset relative flex h-16 w-full cursor-pointer items-center justify-center rounded-control border border-line bg-canvas p-0 pt-1 hover:bg-control-hover aria-pressed:border-signal aria-pressed:bg-inset aria-pressed:shadow-selected ${className}`}
+        className={`focus-ring-inset relative flex h-16 w-full cursor-pointer items-center justify-center rounded-control border border-line bg-canvas p-0 pt-1 transition-colors hover:bg-control-hover aria-pressed:border-signal aria-pressed:bg-inset aria-pressed:shadow-selected ${className}`}
       />
     </RecipeTooltipTrigger>
   )

@@ -280,7 +280,7 @@ function RecipeDetails({
                 {material && (
                   <button
                     type="button"
-                    className="focus-ring-inset flex min-h-row w-full cursor-pointer items-center justify-between gap-2 border-b border-line px-1 py-2 text-sm hover:bg-inset"
+                    className="focus-ring-inset flex min-h-row w-full cursor-pointer items-center justify-between gap-2 border-b border-line px-1 py-2 text-sm transition-colors hover:bg-inset"
                     onClick={openMaterial}
                   >
                     <ItemLabel item={material.item} pics={catalog.pics} />
@@ -407,7 +407,7 @@ function MaterialDetails({ entry, details }: { entry: MaterialEntry; details: De
                 <button
                   type="button"
                   key={target.item.name}
-                  className="focus-ring-inset flex min-h-control-sm cursor-pointer items-center rounded-control border border-line bg-canvas px-2 text-xs hover:bg-inset"
+                  className="focus-ring-inset flex min-h-control-sm cursor-pointer items-center rounded-control border border-line bg-canvas px-2 text-xs transition-colors hover:bg-inset"
                   onClick={openUsage}
                 >
                   <ItemLabel item={target.item} pics={catalog.pics} compact />

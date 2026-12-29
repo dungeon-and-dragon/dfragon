@@ -24,7 +24,7 @@ const SEARCH_LABEL = '물품 또는 재료 검색'
 const GRID = 'm-0 grid list-none gap-2 p-0 min-[980px]:grid-cols-3'
 const HEADING = 'm-0 text-base font-semibold'
 const CHOICE =
-  'focus-ring-inset flex w-full min-w-0 cursor-pointer items-center rounded-control border-0 bg-transparent p-2 text-left font-medium text-fg hover:bg-surface'
+  'focus-ring-inset flex w-full min-w-0 cursor-pointer items-center rounded-control border-0 bg-transparent p-2 text-left font-medium text-fg transition-colors hover:bg-surface'
 
 type BrowseProps = {
   items: CatalogItems
@@ -140,7 +140,7 @@ function RecipeChoice({
   }
 
   return (
-    <div className="relative flex items-center gap-2 rounded-control pr-2 hover:bg-surface">
+    <div className="relative flex items-center gap-2 rounded-control pr-2 transition-colors hover:bg-surface">
       {choice}
       <span className="pointer-events-none relative z-raised flex max-w-[45%] shrink-0 flex-wrap justify-end gap-2 text-xs tabular-nums text-fg-muted">
         {recipe.materials.map(({ itemKey, quantity }) => {
@@ -289,7 +289,7 @@ function ProfessionCards() {
           <Link
             to={PROFESSION_PATHS[kind]}
             search={{}}
-            className="focus-ring-inset flex items-center gap-3 rounded-control bg-surface px-4 py-3 text-base font-semibold text-fg no-underline hover:bg-inset md:py-4"
+            className="focus-ring-inset flex items-center gap-3 rounded-control bg-surface px-4 py-3 text-base font-semibold text-fg no-underline transition-colors hover:bg-inset md:py-4"
           >
             <ProfessionEmblem kind={kind} large />
             <span className="flex-1">{PROFESSIONS[kind]}</span>
@@ -432,7 +432,7 @@ export function ProfessionDetailsList({
         <Link
           to={PROFESSION_PATHS[profession]}
           search={{}}
-          className="focus-ring rounded-control text-xs text-signal no-underline hover:underline"
+          className="focus-ring rounded-control text-xs text-signal underline decoration-transparent transition-colors hover:decoration-current"
         >
           전체 보기
         </Link>

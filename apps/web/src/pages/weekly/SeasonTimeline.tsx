@@ -102,7 +102,7 @@ function SeasonButton({
       {bar.state === 'backfill' ? (
         <BackfillBar progress={bar.progress} />
       ) : (
-        <i className={`${BAR} ${barTone(bar, selected)}`} />
+        <i className={`${BAR} transition-colors ${barTone(bar, selected)}`} />
       )}
       {/* 받기가 끝나 막대가 바뀌어도 이 층은 남아 태초색이 서서히 사라지도록 막대 밖에 둔다. */}
       <i
@@ -112,7 +112,7 @@ function SeasonButton({
       />
       <span
         title={season.name}
-        className={`max-w-full truncate text-xs ${selected ? 'font-semibold' : 'font-medium'} ${nameTone(season, selected)}`}
+        className={`max-w-full truncate text-xs transition-colors ${selected ? 'font-semibold' : 'font-medium'} ${nameTone(season, selected)}`}
       >
         {season.name}
       </span>

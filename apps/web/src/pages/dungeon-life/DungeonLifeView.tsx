@@ -256,7 +256,7 @@ function EntryButton({
     <button
       type="button"
       ref={selected ? buttonRef : undefined}
-      className={`focus-ring-inset scroll-mt-(--site-sticky-top) cursor-pointer text-xs hover:bg-surface ${entry.kind === 'recipe' ? tileStyle : rowStyle} ${selectedStyle}`}
+      className={`focus-ring-inset scroll-mt-(--site-sticky-top) cursor-pointer text-xs transition-colors hover:bg-surface ${entry.kind === 'recipe' ? tileStyle : rowStyle} ${selectedStyle}`}
       aria-label={entry.item.name}
       aria-pressed={selected}
       aria-haspopup={narrow ? 'dialog' : undefined}
