@@ -1,4 +1,4 @@
-import { ChevronDownIcon, Popover } from '@dfragon/ui'
+import { MotionChevron, Popover } from '@dfragon/ui'
 import { type FocusEvent, useState } from 'react'
 import {
   OATH_UPGRADE_CHOICE_LABELS,
@@ -112,17 +112,14 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
           delay={0}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          className="group block w-full cursor-pointer rounded-control border-0 bg-canvas p-0 text-left text-fg outline-offset-2 hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal data-[popup-open]:bg-surface"
+          className="block w-full cursor-pointer rounded-control border-0 bg-canvas p-0 text-left text-fg outline-offset-2 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal data-[popup-open]:bg-surface"
         >
           <span className="flex h-8 items-center justify-between gap-2 px-4 text-sm font-semibold">
             {label}
             <span className="flex shrink-0 items-center gap-1">
               <strong className="text-[15px] text-signal tabular-nums">{selectedSteps}</strong>{' '}
               <span className="text-xs font-medium text-fg-muted">/ {steps.length}단계</span>
-              <ChevronDownIcon
-                aria-hidden="true"
-                className="size-icon-sm text-fg-subtle transition-transform group-data-[popup-open]:rotate-180"
-              />
+              <MotionChevron variant="flip" open={open} className="size-icon-sm text-fg-subtle" />
             </span>
           </span>
           <span

@@ -149,7 +149,7 @@ export function BuffButton({
       <Popover.Trigger
         aria-label={`버프 강화 ${skillName} Lv. ${level}`}
         aria-description={grades || undefined}
-        className="group stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg hover:bg-surface data-[popup-open]:bg-surface"
+        className="group stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg transition-colors hover:bg-surface data-[popup-open]:bg-surface"
       >
         <span className="stat-label">버프 강화</span>
         <span className="flex items-center gap-2 whitespace-nowrap md:h-(--text-xl--line-height)">
@@ -179,7 +179,7 @@ export function BuffButton({
 
           <ChevronDownIcon
             aria-hidden="true"
-            className="size-icon-sm text-fg-subtle transition-transform group-data-[popup-open]:rotate-180"
+            className="size-icon-sm text-fg-subtle transition-transform duration-state group-data-[popup-open]:rotate-180"
           />
         </span>
       </Popover.Trigger>

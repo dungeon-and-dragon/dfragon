@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronDownIcon, Popover } from '@dfragon/ui'
+import { CheckIcon, MotionChevron, Popover } from '@dfragon/ui'
 import { type KeyboardEvent, useRef, useState } from 'react'
 import { type CandidatePicker, type CharacterChoice } from '#features/capture-search'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -49,7 +49,7 @@ export function CandidatePopover({
         className="badge badge-sm cursor-pointer gap-1 border border-current font-semibold text-signal transition-colors hover:bg-inset data-popup-open:bg-inset focus-ring"
       >
         {`후보 ${count}`}
-        <ChevronDownIcon className="size-icon-sm" />
+        <MotionChevron variant="flip" className="size-icon-sm" />
       </Popover.Trigger>
       <Popover.Popup
         side="bottom"
