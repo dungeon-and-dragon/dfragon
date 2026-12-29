@@ -654,6 +654,75 @@ it.each([
   }
 )
 
+it.each([0, 99.9, 100, 105.5])(
+  '물리 딜러의 던전 크리티컬 %s%%를 버프 강화 뒤에 기본 글자색으로 표시한다',
+  async (physical) => {
+    const detail = buffDetailOf('dealer')
+    detail.statusAnalysis = {
+      dungeonCrit: { physical: 120, magical: 130 },
+      combat: {
+        crit: { physical, magical: 125 },
+        cooldown: null,
+        speeds: { attack: null, casting: null, move: null }
+      },
+      efficiency: null
+    }
+    await renderLoaded(detail)
+
+    const buff = summary().querySelector('button[aria-label^="버프 강화"]')!
+    const critical = statValue('크리티컬')
+
+    expect(buff.compareDocumentPosition(critical)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(critical.textContent).toBe(`${physical}%`)
+    expect(critical.firstElementChild?.classList).toContain('text-fg')
+    expect(critical.firstElementChild?.classList).toContain('text-sm')
+  }
+)
+
+it.each([
+  { dungeonPhysical: 99.5, townMagical: '100.5', shown: '100.5%' },
+  { dungeonPhysical: 103.5, townMagical: '100.5', shown: '103.5%' }
+])(
+  '컨버전 딜러의 던전 물리 $dungeonPhysical와 마을 마법 $townMagical 중 $shown만 표시한다',
+  async ({ dungeonPhysical, townMagical, shown }) => {
+    const detail = buffDetailOf('dealer')
+    detail.character.jobId = '3909d0b188e9c95311399f776e331da5'
+    detail.character.jobGrowId = '6d459bc74ba73ee4fe5cdc4655400193'
+    detail.status.status = [
+      { name: '물리 크리티컬', value: 120 },
+      { name: '마법 크리티컬', value: townMagical }
+    ]
+    detail.statusAnalysis = {
+      dungeonCrit: { physical: dungeonPhysical, magical: null },
+      efficiency: null
+    }
+    await renderLoaded(detail)
+
+    const labels = [...summary().querySelectorAll('.stat-label')].map((label) => label.textContent)
+    expect(labels.filter((label) => label === '크리티컬')).toHaveLength(1)
+    expect(statValue('크리티컬').textContent).toBe(shown)
+  }
+)
+
+it('물리 딜러의 물리 크리티컬이 없으면 마법 수치가 있어도 표시하지 않는다', async () => {
+  const detail = buffDetailOf('dealer')
+  detail.status.status = [
+    { name: '물리 크리티컬', value: '-' },
+    { name: '마법 크리티컬', value: 110 }
+  ]
+  await renderLoaded(detail)
+
+  expect(summary().textContent).not.toContain('크리티컬')
+})
+
+it('버퍼는 던전 크리티컬이 있어도 요약에 표시하지 않는다', async () => {
+  const detail = buffDetailOf('buffer')
+  detail.statusAnalysis = { dungeonCrit: { physical: 100, magical: 102 }, efficiency: null }
+  await renderLoaded(detail)
+
+  expect(summary().textContent).not.toContain('크리티컬')
+})
+
 it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 뒤에 버프 버튼을 표시한다', async () => {
   const detail = buffDetailOf('dealer')
   const equipment = detail.buff.equipment!
