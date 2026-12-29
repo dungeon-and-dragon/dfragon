@@ -11,6 +11,7 @@ import {
 import { type OathCatalog, useOathCatalog } from '#entities/catalog'
 import type { SortedColumn } from '#widgets/character-table'
 import {
+  hasRankingFilter,
   hasSearchCondition,
   itemIdsInStats,
   rankingSearchOf,
@@ -22,6 +23,8 @@ import { criterionFilterOf, scoreSortOf } from './search-range'
 
 // 세트 셀렉트 목록은 전체 직업 세트 통계에서 읽어, 직업을 바꿔도 같은 목록을 쓴다.
 const ALL_JOBS = {}
+const MALE_SLAYER_JOB_ID = '41f1cdc2ff58bb5fdc287be0db2a8df3'
+const DEFAULT_SEARCH_FILTER: FameRankingFilter = { jobId: MALE_SLAYER_JOB_ID }
 
 function loadedValue<Value>(result: LoadedResult<Value>): Value | null {
   if (result.status !== 'success') {
@@ -43,7 +46,8 @@ export function RankingsScreen({
   const isChoicePublic = useFilterVisibility()
   const setLabel = setFilterLabel(stats, catalog, filter)
   const searchKey = JSON.stringify(rankingSearchOf(filter))
-  const { jobId, jobGrowId, role, itemIds = [] } = filter
+  const formFilter = hasRankingFilter(filter) ? filter : DEFAULT_SEARCH_FILTER
+  const { jobId, jobGrowId, role, itemIds = [] } = formFilter
   const itemStats: ItemStats | null = loadedValue(useItemStats({ jobId, jobGrowId, role }))
   const keptItemIds = itemStats !== null ? itemIdsInStats(itemStats, itemIds) : itemIds
   const dropsItems = keptItemIds.length !== itemIds.length
@@ -78,7 +82,8 @@ export function RankingsScreen({
         {/* 검색한 조건이 바뀌면(뒤로 가기, 헤더 정렬 포함) 고르던 조건을 그 검색으로 다시 맞춘다. */}
         <RankingSearchForm
           key={searchKey}
-          filter={filter}
+          filter={formFilter}
+          defaultJobId={MALE_SLAYER_JOB_ID}
           stats={stats}
           catalog={catalog}
           isChoicePublic={isChoicePublic}
