@@ -327,6 +327,21 @@ export function SiteNavigation({
     setOpen(false)
   }
 
+  function dismissFromBackdrop(event: MouseEvent<HTMLDialogElement>): void {
+    const dialog = event.currentTarget
+
+    if (dialog.closedBy === 'any' || event.target !== dialog) {
+      return
+    }
+
+    const { left, right, top, bottom } = dialog.getBoundingClientRect()
+    const { clientX, clientY } = event
+
+    if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) {
+      dismissNative(event)
+    }
+  }
+
   const returnFocus = useCallback(() => {
     if (openedAt === href && window.matchMedia(MOBILE_QUERY).matches) {
       return true
@@ -498,6 +513,7 @@ export function SiteNavigation({
           suppressHydrationWarning
           data-ending-style={nativeMenu && !open ? '' : undefined}
           onCancel={dismissNative}
+          onClick={dismissFromBackdrop}
         >
           {menu}
         </dialog>
