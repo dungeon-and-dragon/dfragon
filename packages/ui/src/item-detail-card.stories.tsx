@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Button } from './button'
-import { type ItemDetail, ItemDetailCard, type ItemDetailCardOptions } from './item-detail-card'
+import {
+  type ItemDetail,
+  ItemDetailCard,
+  type ItemDetailCardOptions,
+  type ItemDetailCardProps
+} from './item-detail-card'
 import { Tooltip } from './tooltip'
 
 // 합성 아이템이다.
@@ -62,20 +67,14 @@ const cardOptions: ItemDetailCardOptions = {
   ]
 }
 
-type ItemDetailCardStoryProps = {
-  item: ItemDetail
-  card: ItemDetailCardOptions | null
-  buffs?: readonly string[]
-}
-
-function ItemDetailCardStory({ item, card, buffs }: ItemDetailCardStoryProps) {
+function ItemDetailCardStory(props: Omit<ItemDetailCardProps, 'icon'>) {
   return (
     <Tooltip.Provider>
       <Tooltip.Root defaultOpen>
-        <Tooltip.Trigger render={<Button size="sm" />}>{item.name}</Tooltip.Trigger>
+        <Tooltip.Trigger render={<Button size="sm" />}>{props.item.name}</Tooltip.Trigger>
         <Tooltip.Popup side="right" align="start" sideOffset={8}>
           <div className="tooltip-item">
-            <ItemDetailCard item={item} card={card} buffs={buffs} />
+            <ItemDetailCard {...props} />
           </div>
         </Tooltip.Popup>
       </Tooltip.Root>
@@ -101,6 +100,26 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Equipment: Story = {}
+
+const roleEquipment: ItemDetail = {
+  ...equipment,
+  status: [
+    ...equipment.status,
+    { name: '모든 상태 이상 내성', value: '35%' },
+    { name: '물리 피해 감소', value: '5%' },
+    { name: '마법 피해 감소', value: '5%' },
+    { name: '버프력', value: '11640' },
+    { name: '최종 데미지 증가', value: '63.9%' }
+  ]
+}
+
+export const Dealer: Story = {
+  args: { item: roleEquipment, role: 'dealer' }
+}
+
+export const Buffer: Story = {
+  args: { item: roleEquipment, role: 'buffer' }
+}
 
 export const UnevenStats: Story = {
   args: { item: unevenEquipment }

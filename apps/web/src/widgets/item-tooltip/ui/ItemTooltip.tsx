@@ -5,11 +5,25 @@ import {
   Tooltip,
   type TooltipPopupProps
 } from '@dfragon/ui'
-import { type ReactElement, type ReactNode, useId, useState } from 'react'
+import { createContext, type ReactElement, type ReactNode, use, useId, useState } from 'react'
+import type { CharacterCard } from '#entities/character'
 import { useItemDetail } from '#widgets/item-tooltip/api/useItemDetail'
 import type { ItemCard, ItemTooltipDetail } from '#widgets/item-tooltip/model/item-detail'
 
 const FAILED = '아이템 정보를 받지 못했습니다.'
+const ItemTooltipRole = createContext<EnchantRole | undefined>(undefined)
+
+export function ItemTooltipRoleProvider({
+  role,
+  children
+}: {
+  role: CharacterCard['role'] | undefined
+  children: ReactNode
+}): React.JSX.Element {
+  const itemRole = role === 'dealer' || role === 'buffer' ? role : undefined
+
+  return <ItemTooltipRole value={itemRole}>{children}</ItemTooltipRole>
+}
 
 function cardOptions(
   card: ItemCard | null,
@@ -31,9 +45,10 @@ function TooltipCard({
   item: ItemTooltipDetail
   role: EnchantRole | undefined
 }): React.JSX.Element {
+  const contextRole = use(ItemTooltipRole)
   const card = cardOptions(item.card, role)
 
-  return <ItemDetailCard item={item} card={card} />
+  return <ItemDetailCard item={item} card={card} role={role ?? contextRole} />
 }
 
 function ItemTooltipBody({

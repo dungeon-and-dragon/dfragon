@@ -9,6 +9,7 @@ import {
   toEquipmentView,
   toOathView
 } from '#entities/character'
+import { ItemTooltipRoleProvider } from '#widgets/item-tooltip'
 import type { CharacterTabProps } from './character-tab-props'
 import { OathDetails } from './OathDetails'
 import { EquipmentTable } from './equipment/EquipmentTable'
@@ -40,7 +41,9 @@ export function EquipmentTab({ detail }: CharacterTabProps): React.JSX.Element {
           </div>
         </div>
       )}
-      <EquipmentTable view={view} />
+      <ItemTooltipRoleProvider role={detail.card?.role}>
+        <EquipmentTable view={view} />
+      </ItemTooltipRoleProvider>
     </div>
   )
 }
