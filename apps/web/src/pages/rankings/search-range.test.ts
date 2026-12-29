@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { criterionFilterOf, rangeOfFilter, searchRangeOf } from './search-range'
+import { RANKING_JOBS } from '#entities/character'
+import { criterionFilterOf, rangeOfFilter, scoreSortOf, searchRangeOf } from './search-range'
 
 it('두 칸의 정수를 범위로 읽고, 빈 칸은 그쪽 끝을 두지 않으며 앞뒤 공백은 버린다', () => {
   expect(searchRangeOf('136000', '138000')).toEqual({ from: 136000, to: 138000 })
@@ -47,4 +48,17 @@ it('필터에서 지금 기준의 범위만 읽는다', () => {
     from: undefined,
     to: 240000
   })
+})
+
+it.each([
+  ['프리스트(여)', '크루세이더'],
+  ['마법사(여)', '인챈트리스'],
+  ['거너(여)', '패러메딕'],
+  ['아처', '뮤즈']
+])('%s의 %s를 골랐을 때만 버프 점수로 검색한다', (jobName, growName) => {
+  const job = RANKING_JOBS.find(({ name }) => name === jobName)!
+  const grow = job.grows.find(({ name }) => name === growName)!
+
+  expect(scoreSortOf({ jobId: job.jobId })).toBe('equipmentScore')
+  expect(scoreSortOf({ jobId: job.jobId, jobGrowId: grow.jobGrowId })).toBe('buffScore')
 })
