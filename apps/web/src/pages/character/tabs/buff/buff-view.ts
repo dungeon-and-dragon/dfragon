@@ -225,7 +225,6 @@ export function buffViewOf({
   const equipment = buff.equipment?.equipment ?? []
   const avatars = buff.avatar?.avatar ?? []
   const title = equipment.find((item) => item.slotId === 'TITLE')
-  const creature = buff.creature?.creature.find((item) => item.itemId || item.itemName)
   // 버퍼의 표시 기준은 30이고 이벤트 등으로 더 오른 현재 레벨은 그대로 둔다.
   const target = buffer
     ? BUFFER_TARGET_LEVEL
@@ -236,9 +235,13 @@ export function buffViewOf({
   const leveling = [
     itemLevel('칭호', TITLE_LEVEL_TARGET, title, skill),
     avatarLevel('JACKET', avatars, skill),
-    avatarLevel('PANTS', avatars, skill),
-    itemLevel('크리쳐', CREATURE_LEVEL_TARGET, creature, skill)
+    avatarLevel('PANTS', avatars, skill)
   ]
+
+  if (!buffer) {
+    const creature = buff.creature?.creature.find((item) => item.itemId || item.itemName)
+    leveling.push(itemLevel('크리쳐', CREATURE_LEVEL_TARGET, creature, skill))
+  }
 
   return {
     skillName: info.name,

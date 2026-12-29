@@ -272,13 +272,6 @@ export const BUFF_REMAKE_SCENARIOS = {
         target: 1,
         itemName: '레어 하의 아바타',
         detail: '플래티넘 +1'
-      },
-      {
-        slot: '크리쳐',
-        gain: 1,
-        target: 1,
-        itemName: '쁘띠 뮤즈',
-        detail: '스킬 Lv +1'
       }
     ]
   }

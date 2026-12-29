@@ -6,9 +6,9 @@ import {
 } from '#entities/character/api/character-detail.fixture'
 import { buffViewOf } from './buff-view'
 
-it('버프 강화에 등록한 칭호의 레벨 구간과 마법부여, 상의 옵션과 플래티넘, 크리쳐의 해당 스킬만 더한다', () => {
+it('버퍼는 칭호의 레벨 구간과 마법부여, 아바타 옵션과 플래티넘을 더하고 스킬 크리쳐를 뺀다', () => {
   const body = characterDetailResponse('buffer')
-  const { character, buff } = characterDetailFixture('buffer')
+  const { buff } = characterDetailFixture('buffer')
   const info = buff.equipment!.skillInfo!
   const skill = { name: info.name, skillId: info.skillId, value: '1' }
   const platinum = { itemName: '플래티넘 엠블렘[러블리 템포]' }
@@ -32,16 +32,11 @@ it('버프 강화에 등록한 칭호의 레벨 구간과 마법부여, 상의 �
     itemName: '크리쳐1',
     itemDetail: {
       data: {
-        itemReinforceSkill: [
-          { jobId: 'other', skills: [skill] },
-          {
-            jobId: character.jobId,
-            skills: [skill, { skillId: 'other', name: '다른 스킬', value: 2 }]
-          }
-        ]
+        itemReinforceSkill: [{ skills: [skill] }]
       }
     }
   }
+
   const avatar = [
     { slotId: 'PANTS', optionAbility: '러블리 템포 스킬Lv +1', emblems: [platinum] },
     {
@@ -66,11 +61,38 @@ it('버프 강화에 등록한 칭호의 레벨 구간과 마법부여, 상의 �
   expect(view.leveling.map(({ slot, gain, target }) => [slot, gain, target])).toEqual([
     ['칭호', 3, 3],
     ['아바타 상의', 2, 2],
-    ['아바타 하의', 1, 1],
-    ['크리쳐', 1, 1]
+    ['아바타 하의', 1, 1]
   ])
   expect(view.leveling[0].detail).toBe('옵션 +1, 마법부여 +2')
   expect(view.leveling[1].detail).toBe('옵션 +1, 플래티넘 +1')
+})
+
+it('딜러는 자신의 버프 강화 스킬과 일치하는 크리쳐 옵션만 더한다', () => {
+  const body = characterDetailResponse('dealer')
+  const { buff, character } = characterDetailFixture('dealer')
+  const info = buff.equipment!.skillInfo!
+  const skill = { name: info.name, skillId: info.skillId, value: '1' }
+  const creature = {
+    itemName: '2026 쁘띠 발키리',
+    itemDetail: {
+      data: {
+        itemReinforceSkill: [
+          { jobId: 'other', skills: [skill] },
+          {
+            jobId: character.jobId,
+            skills: [skill, { skillId: 'other', name: '다른 스킬', value: 2 }]
+          }
+        ]
+      }
+    }
+  }
+
+  const detail = characterDetailViewSchema.parse({
+    ...body,
+    buff: { ...buff, creature: { creature: [creature] } }
+  })
+
+  expect(buffViewOf(detail)?.leveling.at(-1)).toMatchObject({ slot: '크리쳐', gain: 1, target: 1 })
 })
 
 it('다른 스킬의 옵션과 엠블렘, 스킬 보너스가 없는 크리쳐는 장착해도 오르지 않는다', () => {
@@ -172,4 +194,18 @@ it('다른 묶음의 스킬 정보로 보완하고 배운 레벨이 다른 딜�
   expect(buffViewOf(detail)?.skillName).toBe('광적인 믿음')
   detail.buff.creature = null
   expect(buffViewOf(detail)).toBeNull()
+})
+
+it('카드 없이 크리쳐 응답에서 스킬 정보를 보완한 버퍼도 현재 레벨과 목표를 표시한다', () => {
+  const detail = characterDetailFixture('buffer')
+
+  detail.card = null
+  detail.buff.equipment = null
+  detail.buff.avatar = null
+  detail.buff.creature!.skillInfo!.option!.level = 32
+
+  const view = buffViewOf(detail)
+
+  expect(view).toMatchObject({ skillName: '러블리 템포', level: 32, maxLevel: 30, switching: null })
+  expect(view?.leveling.map(({ slot }) => slot)).toEqual(['칭호', '아바타 상의', '아바타 하의'])
 })
