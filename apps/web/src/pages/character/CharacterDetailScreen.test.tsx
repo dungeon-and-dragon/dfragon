@@ -616,7 +616,14 @@ it.each([
     await renderLoaded({
       ...detail,
       buff,
-      mistAssimilation: { level: 73, expRate: null, status: [] }
+      mistAssimilation: {
+        level: 73,
+        expRate: '100%',
+        status: [
+          { name: '최종 데미지 증가', value: '53%' },
+          { name: '모험가 명성', value: 6075 }
+        ]
+      }
     })
 
     const mist = statValue('안개 융화')
@@ -625,6 +632,7 @@ it.each([
 
     expect(mist.textContent).toBe('Lv.73')
     expect(mist.closest('button')).toBeNull()
+    expect(summary().querySelector('button[aria-label^="안개 융화"]')).toBeNull()
     expect(statValue(label).compareDocumentPosition(mist)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(mist.compareDocumentPosition(trigger!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(trigger?.getAttribute('aria-label')).toBe(buffLabel)
@@ -633,36 +641,6 @@ it.each([
     expect(textLines()[2]).toContain('Lv 115')
   }
 )
-
-it('안개 융화 적용 효과가 있으면 버튼을 눌러 스탯 팝업을 연다', async () => {
-  const score = scoreOf({ value: 392332 })
-  const detail = detailOf({ card: { role: 'dealer', score } })
-
-  await renderLoaded({
-    ...detail,
-    mistAssimilation: {
-      level: 100,
-      expRate: '100%',
-      status: [
-        { name: '최종 데미지 증가', value: '53%' },
-        { name: '모험가 명성', value: 6075 }
-      ]
-    }
-  })
-
-  const trigger = summary().querySelector<HTMLButtonElement>(
-    'button[aria-label="안개 융화 Lv. 100"]'
-  )!
-
-  expect(trigger.textContent).toBe('안개 융화Lv.100')
-  await act(async () => trigger.click())
-
-  const popup = document.querySelector('[role="dialog"]')!
-
-  expect(popup.textContent).toContain('안개 융화Lv. 100')
-  expect(popup.textContent).toContain('최종 데미지 증가+53%')
-  expect(popup.textContent).toContain('모험가 명성+6,075')
-})
 
 it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 뒤에 버프 버튼을 표시한다', async () => {
   const detail = buffDetailOf('dealer')
