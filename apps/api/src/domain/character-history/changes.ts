@@ -1,8 +1,8 @@
 import type { StoredCharacterSection } from '@dfragon/database'
 import { z } from 'zod'
 
-/** 변경점을 만드는 섹션이다. 스탯 등 다른 섹션의 변화는 변경점에 넣지 않는다. */
-export const CHANGE_SECTIONS = ['equipment', 'creature'] as const
+// 안개 융화는 각 시점의 레벨만 채우고 변경점을 만들지 않는다.
+export const CHANGE_SECTIONS = ['equipment', 'creature', 'mist_assimilation'] as const
 
 type ChangeValue = number | string | null
 
@@ -13,7 +13,7 @@ export type CharacterFieldChange = {
   after: ChangeValue
 }
 
-type ChangedItem = { itemName: string; itemRarity: string | null }
+type ChangedItem = { itemId: string; itemName: string; itemRarity: string | null }
 
 export type CharacterChangeItem =
   | ({
@@ -26,11 +26,13 @@ export type CharacterChangeItem =
   | ({ kind: 'artifact'; slotColor: string; replaced: ChangedItem | null } & NullableItem)
   | { kind: 'set'; setItemId: string; setItemName: string; fields: CharacterFieldChange[] }
 
-type NullableItem = { itemName: string | null; itemRarity: string | null }
+type NullableItem = { itemId: string | null; itemName: string | null; itemRarity: string | null }
 
 export type CharacterChangePoint = {
   observedAt: string
   first: boolean
+  setPoint: number | null
+  mistLevel: number | null
   items: CharacterChangeItem[]
 }
 
@@ -68,6 +70,9 @@ const setSchema = z.looseObject({
     .nullable()
     .catch(null)
 })
+
+const setPointSchema = setSchema.pick({ active: true })
+const mistSchema = z.object({ level: z.number().nullable() }).catch({ level: null })
 
 const artifactSchema = z.looseObject({
   slotColor: z.string(),
@@ -177,7 +182,15 @@ function itemFieldChanges(before: EquipmentItem, after: EquipmentItem): Characte
 }
 
 function namedItem(item: ChangedItem): ChangedItem {
-  return { itemName: item.itemName, itemRarity: item.itemRarity }
+  return { itemId: item.itemId, itemName: item.itemName, itemRarity: item.itemRarity }
+}
+
+function currentItem(item: ChangedItem | undefined): NullableItem {
+  if (item === undefined) {
+    return { itemId: null, itemName: null, itemRarity: null }
+  }
+
+  return namedItem(item)
 }
 
 function equipmentItemChange(
@@ -191,13 +204,12 @@ function equipmentItemChange(
   }
 
   const { slotId, slotName } = slot
-  const itemName = after?.itemName ?? null
-  const itemRarity = after?.itemRarity ?? null
+  const item = currentItem(after)
 
   if (before === undefined || after === undefined || before.itemId !== after.itemId) {
     const replaced = before !== undefined ? namedItem(before) : null
 
-    return [{ kind: 'equipment', slotId, slotName, itemName, itemRarity, replaced, fields: [] }]
+    return [{ kind: 'equipment', slotId, slotName, ...item, replaced, fields: [] }]
   }
 
   const fields = itemFieldChanges(before, after)
@@ -206,7 +218,7 @@ function equipmentItemChange(
     return []
   }
 
-  return [{ kind: 'equipment', slotId, slotName, itemName, itemRarity, replaced: null, fields }]
+  return [{ kind: 'equipment', slotId, slotName, ...item, replaced: null, fields }]
 }
 
 function setChange(before: SetInfo | undefined, after: SetInfo | undefined): CharacterChangeItem[] {
@@ -232,9 +244,21 @@ function setChange(before: SetInfo | undefined, after: SetInfo | undefined): Cha
   return [{ kind: 'set', setItemId: set.setItemId, setItemName: set.setItemName, fields }]
 }
 
-function equipmentChanges(before: unknown, after: unknown): CharacterChangeItem[] {
-  const previous = equipmentBodySchema.parse(before)
-  const current = equipmentBodySchema.parse(after)
+type EquipmentBody = z.output<typeof equipmentBodySchema>
+
+function currentSetPoint({ setItemInfo }: EquipmentBody): number | null {
+  for (const set of setItemInfo) {
+    const point = setPointSchema.safeParse(set).data?.active?.setPoint?.current
+
+    if (point != null) {
+      return point
+    }
+  }
+
+  return null
+}
+
+function equipmentChanges(previous: EquipmentBody, current: EquipmentBody): CharacterChangeItem[] {
   const previousItems = byKey(
     parseEach(equipmentItemSchema, previous.equipment),
     (item) => item.slotId
@@ -266,10 +290,9 @@ function artifactChange(
   }
 
   const replaced = before !== undefined ? namedItem(before) : null
-  const itemName = after?.itemName ?? null
-  const itemRarity = after?.itemRarity ?? null
+  const item = currentItem(after)
 
-  return [{ kind: 'artifact', slotColor: slot.slotColor, itemName, itemRarity, replaced }]
+  return [{ kind: 'artifact', slotColor: slot.slotColor, ...item, replaced }]
 }
 
 function creatureChanges(before: unknown, after: unknown): CharacterChangeItem[] {
@@ -283,17 +306,22 @@ function creatureChanges(before: unknown, after: unknown): CharacterChangeItem[]
   )
 }
 
-const sectionDiffs = new Map<string, typeof equipmentChanges>([
-  ['equipment', equipmentChanges],
-  ['creature', creatureChanges]
-])
+type SectionBody = StoredCharacterSection['data']
 
-const sectionOrder: readonly string[] = CHANGE_SECTIONS
+function groupSections(first: number, rows: readonly StoredCharacterSection[]) {
+  const groups = new Map<number, Map<string, SectionBody>>([[first, new Map()]])
 
-/**
- * 섹션 행마다 같은 섹션의 직전 행과 비교한 변경점을 받은 시각별로 묶는다. 첫 기록 시각은 비교 없이 첫 기록으로 두고,
- * 변경점이 없는 시각은 넣지 않는다. 시각은 오래된 순이다.
- */
+  for (const { observedAt, section, data } of rows) {
+    const at = observedAt.getTime()
+    const sections = groups.get(at) ?? new Map<string, SectionBody>()
+
+    sections.set(section, data)
+    groups.set(at, sections)
+  }
+
+  return [...groups].sort(([left], [right]) => left - right)
+}
+
 export function projectCharacterChanges(
   firstObservedAt: Date | null,
   rows: readonly StoredCharacterSection[]
@@ -302,43 +330,49 @@ export function projectCharacterChanges(
     return []
   }
 
-  const first = firstObservedAt.toISOString()
-  const points = new Map<string, CharacterChangeItem[][]>()
-  const previous = new Map<string, unknown>()
-  const ordered = rows.toSorted((left, right) => {
-    const byTime = left.observedAt.getTime() - right.observedAt.getTime()
+  const firstAt = firstObservedAt.getTime()
+  const changes: CharacterChangePoint[] = []
+  let previousEquipment: EquipmentBody | undefined
+  let previousCreature: SectionBody | undefined
+  let setPoint: number | null = null
+  let mistLevel: number | null = null
 
-    if (byTime !== 0) {
-      return byTime
+  for (const [at, sections] of groupSections(firstAt, rows)) {
+    const items: CharacterChangeItem[] = []
+    const equipment = sections.get('equipment')
+    const creature = sections.get('creature')
+    const mist = sections.get('mist_assimilation')
+
+    if (equipment !== undefined) {
+      const current = equipmentBodySchema.parse(equipment)
+
+      if (previousEquipment !== undefined && at > firstAt) {
+        items.push(...equipmentChanges(previousEquipment, current))
+      }
+
+      previousEquipment = current
+      setPoint = currentSetPoint(current)
     }
 
-    return sectionOrder.indexOf(left.section) - sectionOrder.indexOf(right.section)
-  })
+    if (creature !== undefined) {
+      if (previousCreature !== undefined && at > firstAt) {
+        items.push(...creatureChanges(previousCreature, creature))
+      }
 
-  for (const { section, observedAt, data } of ordered) {
-    const diff = sectionDiffs.get(section)
-    const before = previous.get(section)
-    previous.set(section, data)
-
-    if (diff === undefined || before === undefined) {
-      continue
+      previousCreature = creature
     }
 
-    const at = observedAt.toISOString()
-    const groups = points.get(at) ?? []
-    groups.push(diff(before, data))
-    points.set(at, groups)
+    if (mist !== undefined) {
+      mistLevel = mistSchema.parse(mist.mistAssimilation).level
+    }
+
+    const first = at === firstAt
+
+    if (first || items.length > 0) {
+      const observedAt = new Date(at).toISOString()
+      changes.push({ observedAt, first, setPoint, mistLevel, items })
+    }
   }
 
-  const changes = [...points].flatMap(([observedAt, groups]) => {
-    const items = groups.flat()
-
-    if (observedAt === first || items.length === 0) {
-      return []
-    }
-
-    return [{ observedAt, first: false, items }]
-  })
-
-  return [{ observedAt: first, first: true, items: [] }, ...changes]
+  return changes
 }
