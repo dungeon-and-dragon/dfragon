@@ -1,5 +1,5 @@
 import { Button, RefreshIcon, Tabs } from '@dfragon/ui'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   characterImageUrl,
   displayJobName,
@@ -166,7 +166,6 @@ function FeedRecordCard({
   selected,
   scoreLabel,
   scoreTone,
-  registerRef,
   onSelect
 }: {
   record: BoardHistoryRecord
@@ -174,7 +173,6 @@ function FeedRecordCard({
   selected: boolean
   scoreLabel: string
   scoreTone: string
-  registerRef: (observedAt: string, element: HTMLElement | null) => void
   onSelect: (observedAt: string) => void
 }): React.JSX.Element {
   const fameDelta = formatSignedDelta(record.fame, previous?.fame)
@@ -182,17 +180,12 @@ function FeedRecordCard({
   const setDelta = formatSignedDelta(record.setPoint, previous?.setPoint, formatPoint)
   const mistDelta = formatSignedDelta(record.mistLevel, previous?.mistLevel)
 
-  function handleRef(element: HTMLElement | null): void {
-    registerRef(record.observedAt, element)
-  }
-
   function handleClick(): void {
     onSelect(record.observedAt)
   }
 
   return (
     <article
-      ref={handleRef}
       className={`relative border-b border-line last:border-b-0 ${selected ? 'before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-signal' : ''}`}
     >
       <button
@@ -245,22 +238,8 @@ export function HistoryFeedBoard({
 }): React.JSX.Element {
   const recentRecords = data.records.slice(0, RECENT_HISTORY_LIMIT)
   const [selectedAt, setSelectedAt] = useState(recentRecords[0]?.observedAt ?? '')
-  const recordRefs = useRef(new Map<string, HTMLElement>())
   const scoreTone = SCORE_TONES[data.role]
   const scoreColor = data.role === 'buffer' ? 'var(--color-score-buffer)' : 'var(--color-chart-1)'
-
-  function selectFromChart(observedAt: string): void {
-    setSelectedAt(observedAt)
-    recordRefs.current.get(observedAt)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }
-
-  function registerCardRef(observedAt: string, element: HTMLElement | null): void {
-    if (element !== null) {
-      recordRefs.current.set(observedAt, element)
-    } else {
-      recordRefs.current.delete(observedAt)
-    }
-  }
 
   return (
     <CharacterBoardShell latestScore={recentRecords[0]?.score ?? null}>
@@ -270,7 +249,7 @@ export function HistoryFeedBoard({
           selectedAt={selectedAt}
           scoreLabel={data.scoreLabel}
           scoreColor={scoreColor}
-          onSelect={selectFromChart}
+          onSelect={setSelectedAt}
         />
         <h2 className="section-title">
           히스토리
@@ -285,7 +264,6 @@ export function HistoryFeedBoard({
               selected={record.observedAt === selectedAt}
               scoreLabel={data.scoreLabel}
               scoreTone={scoreTone}
-              registerRef={registerCardRef}
               onSelect={setSelectedAt}
             />
           ))}

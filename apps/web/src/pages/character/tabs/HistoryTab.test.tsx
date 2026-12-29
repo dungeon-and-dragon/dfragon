@@ -200,18 +200,32 @@ it('같은 장비의 수치 변경은 아이콘 하나와 변경 항목별 화�
   }
 })
 
-it('차트와 목록 선택을 동기화하고 차트에서 고른 기록으로 스크롤하며 상세를 추가 요청하지 않는다', async () => {
+it('스크롤이나 상세 추가 요청 없이 두 차트와 기록 목록의 선택을 동기화한다', async ({
+  onTestFinished
+}) => {
   const snapshot = vi.fn(() => HttpResponse.json(DEALER))
+  const scrollIntoView = vi.fn()
+  const scrollTo = vi.fn()
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scrollIntoView
+  })
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+  vi.stubGlobal('scrollTo', scrollTo)
   server.use(http.get(SNAPSHOT_URL, snapshot))
   await renderLoaded(storyHistory)
-  const oldest = records().at(-1)!
-  oldest.scrollIntoView = vi.fn()
   expect(text('section time').slice(0, 2)).toEqual(['12분 전', '12분 전'])
+
+  await act(async () => chartButtons('명성')[1]!.click())
+
+  expect(records().at(-2)?.querySelector('button')?.ariaPressed).toBe('true')
+  expect(chartButtons('장비 점수')[1]?.ariaPressed).toBe('true')
 
   await act(async () => chartButtons('장비 점수')[0]!.click())
 
-  expect(oldest.scrollIntoView).toHaveBeenCalledOnce()
-  expect(oldest.querySelector('button')?.ariaPressed).toBe('true')
+  expect(records().at(-1)?.querySelector('button')?.ariaPressed).toBe('true')
   expect(chartButtons('명성')[0]?.ariaPressed).toBe('true')
   expect(text('section time').slice(0, 2)).toEqual(['11-17', '11-17'])
   expect(text('section[aria-label="명성 추이"] > div:first-child')).toEqual([
@@ -227,6 +241,8 @@ it('차트와 목록 선택을 동기화하고 차트에서 고른 기록으로 
   expect(
     container.querySelector('article button[aria-pressed="true"] time')?.getAttribute('title')
   ).toBe('12-29 07:10')
+  expect(scrollIntoView).not.toHaveBeenCalled()
+  expect(scrollTo).not.toHaveBeenCalled()
   expect(snapshot).not.toHaveBeenCalled()
 })
 
