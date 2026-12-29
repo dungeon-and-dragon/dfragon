@@ -118,7 +118,10 @@ function applyCooldownReduction(remainingCooldown: number, extraReduction: numbe
   const remaining = remainingCooldown * (1 - extraReduction / 100)
   const clamped = Math.min(COOLDOWN_CAP, Math.max(0, (1 - remaining) * 100))
 
-  return Math.round(clamped * 10) / 10
+  // 남은 비율을 퍼센트로 바꿀 때 49.95가 49.949999999999996이 되는 오차를 보정한다.
+  const tolerance = 100 * Number.EPSILON
+
+  return Math.round((clamped + tolerance) * 10) / 10
 }
 
 function purifyCooldownModes(
