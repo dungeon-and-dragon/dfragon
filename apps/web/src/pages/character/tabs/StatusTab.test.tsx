@@ -65,7 +65,7 @@ it('분석이 없는 구버전 응답은 마을 크리티컬과 쿨타임, 세 �
   await render(characterDetailFixture('dealer'))
 
   expect(container.querySelector('input')).toBeNull()
-  expect(container.textContent).not.toContain('+100')
+  expect(container.textContent).not.toContain('100 증가하면')
   expect(container.textContent).toContain('평상시 +14.2%p')
   expect(container.textContent).toContain('아포 추가 +23.4%p')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
@@ -120,9 +120,10 @@ it('딜러의 +100 솔플, 파티 효율을 표시하고 입력마다 던전 속
 
   const [main, attack, element] = container.querySelectorAll('dl[aria-label="핵심 능력치"] > div')
 
-  expect(main.textContent).toBe('힘5,451+100솔플+1.56%파티+0.083%')
-  expect(attack.textContent).toBe('물리 공격3,318+100솔플+2.93%파티+0.29%')
-  expect(element.textContent).toContain('던전 436')
+  expect(main.textContent).toBe('힘5,451힘이 100 증가하면솔플+1.56%파티+0.083%')
+  expect(attack.textContent).toBe('물리 공격3,318물리 공격력이 100 증가하면솔플+2.93%파티+0.29%')
+  expect(element.querySelector('dd')?.textContent).toBe('436')
+  expect(element.textContent).toContain('마을 속성 강화 306')
   const input = container.querySelector<HTMLInputElement>('input[aria-label="속성 강화 증가량"]')
   expect(input?.value).toBe('10')
   expect(element.textContent).toContain('+1.49%')
@@ -167,17 +168,46 @@ it.each([
     await render(detail)
 
     expect(rows('공격 지표')).toEqual([['암속성 피해', damage]])
+
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="속성 강화 증가량"]')
+
+    if (dungeonElement == null) {
+      expect(rows('핵심 능력치')).toEqual([['암속성 강화', '354']])
+      expect(input).toBeNull()
+
+      return
+    }
+
+    expect(rows('핵심 능력치')).toEqual([['던전 암속성 강화', '484']])
+    expect(container.textContent).toContain('마을 속성 강화 354')
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '20')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    expect(container.textContent).toContain('+2.79%')
   }
 )
 
-it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점수 증가율을 표시한다', async () => {
+it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점수 증가량을 표시한다', async () => {
   const detail = characterDetailFixture('buffer')
   await render({
     ...detail,
     character: { ...detail.character, ...MALE_CRUSADER_JOB },
+    card: {
+      role: 'buffer',
+      score: {
+        calculator: 'buff',
+        value: 102500,
+        skipped: null,
+        approximate: null,
+        versions: { package: 'test', rulesRev: 'test', bundleId: 'test' }
+      }
+    },
     statusAnalysis: {
       dungeonCrit: null,
-      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 0.94 }
+      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.4965853658536585 }
     }
   })
 
@@ -187,25 +217,34 @@ it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점
     '버프력',
     '버프력 증폭'
   ])
-  expect(container.textContent).toContain('체력5,767정신력7,692+100 버프점수+0.94%')
+  expect(container.textContent).toContain(
+    '체력5,767정신력7,692정신력 100이 증가하면버프점수 +1,534'
+  )
   expect(container.querySelectorAll('.text-score-buffer')).toHaveLength(1)
   expect(container.querySelector('input')).toBeNull()
   expect(container.textContent).not.toContain('파티')
 })
 
-it('뮤즈는 정신력, 버프력과 증폭을 위에 두고 모든 속성과 독립 공격을 솔플 지표에 표시한다', async () => {
-  await render(characterDetailFixture('buffer'))
+it('뮤즈는 솔플 공격 지표를 숨기고 기준 점수가 없으면 버프점수 증가량을 생략한다', async () => {
+  const detail = characterDetailFixture('buffer')
+  await render({
+    ...detail,
+    statusAnalysis: {
+      dungeonCrit: null,
+      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.5 }
+    }
+  })
 
   expect(rows('핵심 능력치')).toEqual([
     ['정신력', '7,692'],
     ['버프력', '273,839'],
     ['버프력 증폭', '5%']
   ])
-  expect(rows('솔플 공격 지표').slice(0, 3)).toEqual([
-    ['독립 공격', '2,860'],
-    ['모든 속성 강화', '59'],
-    ['모든 속성 피해', '31.55%']
-  ])
+  expect(container.textContent).not.toContain('버프점수')
+  expect(container.textContent).not.toContain('공격 지표')
+  expect(container.textContent).not.toContain('독립 공격')
+  expect(container.textContent).not.toContain('최종 데미지 증가')
+  expect(container.querySelector('section[aria-label="솔플 공격 지표"]')).toBeNull()
   expect(container.querySelector('li')?.textContent).toBe('마법 크리티컬125.5%/ 100%')
   expect(container.querySelector('input')).toBeNull()
 })
@@ -245,42 +284,21 @@ function balmungDetail(itemExplainDetail = balmungExplain, itemExplain = '') {
   })
 }
 
-async function toggleSpeed(label: string) {
-  const button = [...container.querySelectorAll('button')].find(
-    (item) => item.textContent === label
-  )
-
-  expect(button).toBeDefined()
-  await act(async () => button?.click())
-}
-
-it('발뭉 속도를 기본 적용하고 PC방 버닝과 해방의 계약은 선택지와 계산에서 제외한다', async () => {
+it('발뭉 속도는 버튼 없이 항상 적용하고 PC방 버닝과 해방의 계약은 제외한다', async () => {
   const detail = balmungDetail()
-  const label = '검은 질병의 멸룡검 발뭉 (빈 퀵슬롯 3개 이상)'
-
   await render(detail)
 
   expect(container.textContent).not.toContain('PC방')
   expect(container.textContent).not.toContain('해방의 계약')
-  expect(container.querySelector('[aria-pressed="true"]')?.textContent).toBe(label)
+  expect(container.querySelector('button, [role="checkbox"]')).toBeNull()
+  expect(container.textContent).not.toContain('퀵슬롯')
+  expect(container.textContent).toContain('던전 예상')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '공격 속도145.5%/ 200%평상시 159.7%아포 183.1%',
     '캐스팅 속도146.5%/ 300%평상시 160.7%아포 184.1%',
     '이동 속도135%/ 300%평상시 149.2%아포 172.6%'
   ])
   expect(container.querySelector<HTMLElement>('li .bg-chart-base')?.style.width).toBe('72.75%')
-
-  await toggleSpeed(label)
-  expect(container.textContent).toContain('공격 속도125.5%')
-  expect(container.textContent).toContain('캐스팅 속도126.5%')
-  expect(container.textContent).toContain('이동 속도115%')
-
-  await toggleSpeed(label)
-  expect(container.textContent).toContain('공격 속도145.5%')
-
-  await toggleSpeed(label)
-  await render({ ...detail, character: { ...detail.character, characterId: 'other' } })
-  expect(container.textContent).toContain('공격 속도145.5%')
 })
 
 it.each([
@@ -293,7 +311,6 @@ it.each([
   async (slots, amount, speed) => {
     const explain = `스킬 퀵슬롯의 빈 슬롯이 ${slots}개 이상일 때 검은 용의 힘 발동\r\n- 모든 속도 +${amount}%`
     await render(balmungDetail(' ', explain))
-    expect(container.textContent).toContain(`발뭉 (빈 퀵슬롯 ${slots}개 이상)`)
     expect(container.textContent).toContain(`공격 속도${speed}`)
   }
 )
@@ -370,9 +387,7 @@ it('착용 장비별 던전 속도만 합산하고 기본 속도와 중복 설�
   expect(container.textContent).toContain('캐스팅 속도151.5%')
   expect(container.textContent).toContain('이동 속도142.5%')
 
-  await toggleSpeed('신발')
-  expect(container.textContent).toContain('공격 속도145.5%')
-  expect(container.textContent).toContain('이동 속도137.5%')
+  expect(container.querySelector('button')).toBeNull()
 })
 
 it('속도 막대는 상한에서 잘라도 평상시와 아포 수치는 누적값을 유지한다', async () => {
