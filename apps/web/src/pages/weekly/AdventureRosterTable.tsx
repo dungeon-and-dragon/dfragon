@@ -241,11 +241,18 @@ export function AdventureRosterTable({
                   showFame || showScore || showLabel ? (
                     <>
                       {showFame && (
-                        <NarrowStats fame={row.fame} score={row.score} showsScore={showScore} />
+                        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                          <NarrowStats fame={row.fame} score={row.score} showsScore={showScore} />
+                        </span>
                       )}
                       {!showFame && showScore && <ScoreValue score={row.score} />}
                       {showLabel && (
-                        <AdventureRosterLabel name={row.adventureName} color={row.adventureColor} />
+                        <span className="inline-flex min-w-0 max-w-full">
+                          <AdventureRosterLabel
+                            name={row.adventureName}
+                            color={row.adventureColor}
+                          />
+                        </span>
                       )}
                     </>
                   ) : undefined
