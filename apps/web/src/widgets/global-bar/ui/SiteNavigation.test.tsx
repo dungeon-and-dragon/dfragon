@@ -4,10 +4,12 @@ import {
   createMemoryHistory,
   createRootRoute,
   createRouter,
+  RouterContextProvider,
   RouterProvider
 } from '@tanstack/react-router'
 import { act, useRef } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -33,7 +35,6 @@ beforeEach(() => {
   server.use(todayGradeHandlers.grade(85))
   container = document.createElement('div')
   document.body.append(container)
-  root = createRoot(container)
 })
 
 afterEach(async () => {
@@ -67,6 +68,7 @@ async function render(path: string, browserHistory = false) {
     : createMemoryHistory({ initialEntries: [path] })
 
   const router = createRouter({ routeTree, history })
+  root = createRoot(container)
   await act(async () =>
     root.render(
       <TestQueryClient>
@@ -287,6 +289,69 @@ it('캐릭터별 장비 시뮬레이터의 헤더에서도 일반 캐릭터를 �
   await render('/c/cain/character1/simulator')
 
   expect(container.querySelector('.site-account-bar form[aria-label="검색"]')).not.toBeNull()
+})
+
+async function hydrateOpenMenu(closedBy: 'any' | undefined) {
+  const history = createMemoryHistory({ initialEntries: ['/notices'] })
+  const routeTree = createRootRoute()
+  const router = createRouter({ routeTree, history })
+  const frame = (
+    <TestQueryClient>
+      <RouterContextProvider router={router}>
+        <Frame />
+      </RouterContextProvider>
+    </TestQueryClient>
+  )
+
+  container.innerHTML = renderToString(frame)
+  const dialog = container.querySelector<HTMLDialogElement>('dialog.site-drawer')!
+
+  // jsdom에는 명령 버튼과 모달 전환이 없어 hydration 전에 이미 열린 상태를 만든다.
+  dialog.open = true
+  Object.defineProperty(dialog, 'closedBy', { value: closedBy })
+  Object.assign(dialog, {
+    getAnimations: () => [],
+    close() {
+      dialog.open = false
+    }
+  })
+  vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 311, 960))
+
+  await act(async () => {
+    root = hydrateRoot(container, frame)
+  })
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+  expect(dialog.isConnected).toBe(true)
+
+  return dialog
+}
+
+async function clickAt(target: HTMLElement, clientX: number, clientY: number) {
+  await act(async () => {
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+  })
+}
+
+it('closedBy가 없으면 메뉴 안의 여백과 그룹 제목을 눌러도 열어 두고 바깥을 누르면 닫는다', async () => {
+  const dialog = await hydrateOpenMenu(undefined)
+  const group = dialog.querySelector<HTMLButtonElement>('.site-nav-heading')!
+
+  await clickAt(dialog, 155, 951)
+  await clickAt(group, 360, 300)
+  expect(group.getAttribute('aria-expanded')).toBe('false')
+  expect(dialog.open).toBe(true)
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+
+  await clickAt(dialog, 311, 300)
+  await expectClosed()
+  expect(document.activeElement).toBe(trigger())
+})
+
+it('closedBy가 any이면 바깥 클릭만으로 메뉴를 직접 닫지 않는다', async () => {
+  const dialog = await hydrateOpenMenu('any')
+  await clickAt(dialog, 360, 300)
+  expect(dialog.open).toBe(true)
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
 })
 
 it('모바일 드로어는 안쪽 여백을 눌러도 유지하고 바깥 클릭 때 열기 버튼으로 포커스를 돌린다', async () => {
