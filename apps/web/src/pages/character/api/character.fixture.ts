@@ -174,56 +174,81 @@ export const storyBuffSkillWindowCatalog: SkillWindowCatalog = {
   }
 }
 
-const HISTORY_FIRST = '2026-11-05T13:00:00.000Z'
-const HISTORY_MIDDLE = '2026-11-13T11:40:00.000Z'
-const HISTORY_LATEST = '2026-11-17T13:09:00.000Z'
+const HISTORY_LATEST = '2026-12-29T01:13:00.000Z'
+const HISTORY_WEAPON = '2026-12-28T22:10:00.000Z'
+const HISTORY_ENCHANT = '2026-12-27T13:14:00.000Z'
+const HISTORY_SHOES = '2026-12-18T06:40:00.000Z'
+const HISTORY_METRICS = [
+  ['2026-11-08T12:51:00.000Z', 131980, 1168000, 2180, 92],
+  ['2026-11-12T00:10:00.000Z', 132420, 1176500, 2220, 93],
+  ['2026-11-17T11:15:00.000Z', 132877, 1182900, 2260, 94],
+  ['2026-11-21T05:30:00.000Z', 132880, 1184100, 2300, 94],
+  ['2026-11-28T14:45:00.000Z', 132890, 1186400, 2300, 94],
+  ['2026-12-04T09:10:00.000Z', 132950, 1189200, 2320, 95],
+  ['2026-12-11T12:57:00.000Z', 133087, 1195400, 2320, 95],
+  [HISTORY_SHOES, 133507, 1213810, 2390, 96],
+  ['2026-12-24T10:09:00.000Z', 135187, 1266000, 2480, 98],
+  [HISTORY_ENCHANT, 135527, 1296877, 2480, 98],
+  [HISTORY_WEAPON, 136647, 1361227, 2555, 100],
+  [HISTORY_LATEST, 136647, 1369647, 2555, 100]
+] as const
 
-export const storyHistory: CharacterHistory = {
-  basics: [
-    { observedAt: HISTORY_FIRST, fame: 134861 },
-    { observedAt: HISTORY_MIDDLE, fame: 135980 },
-    { observedAt: HISTORY_LATEST, fame: 136647 }
-  ],
-  scores: [
-    { observedAt: HISTORY_FIRST, calculator: 'equipment', value: 1268402, approximate: null },
-    { observedAt: HISTORY_MIDDLE, calculator: 'equipment', value: 1338770, approximate: null },
-    { observedAt: HISTORY_LATEST, calculator: 'equipment', value: 1369647, approximate: null }
-  ],
-  sectionChanges: {
-    equipment: [HISTORY_FIRST, HISTORY_MIDDLE, HISTORY_LATEST],
-    avatar: [HISTORY_FIRST]
-  },
-  nameChanges: [
-    { kind: 'character', at: '2025-01-23T13:52:00.000Z', before: '캐릭터3', after: '캐릭터1' },
-    { kind: 'adventure', at: '2026-01-28T19:29:00.000Z', before: '모험단2', after: '모험단1' }
-  ],
-  changes: [
-    { observedAt: HISTORY_FIRST, first: true, items: [] },
-    {
-      observedAt: HISTORY_MIDDLE,
-      first: false,
-      items: [
+const weapon = {
+  itemId: '4c2c36b92f60155c579d36eea9786324',
+  itemName: '시크릿 듀엣',
+  itemRarity: '에픽'
+}
+
+function historyItems(
+  observedAt: string,
+  index: number
+): CharacterHistory['changes'][number]['items'] {
+  if (index === 0) {
+    return []
+  }
+
+  switch (observedAt) {
+    case HISTORY_LATEST:
+      return [
         {
-          kind: 'equipment',
-          slotId: 'SHOES',
-          slotName: '신발',
-          itemName: '고요한 안식의 신발',
-          itemRarity: '에픽',
-          replaced: null,
-          fields: [{ field: 'reinforce', name: null, before: 11, after: 12 }]
+          kind: 'artifact',
+          slotColor: 'RED',
+          itemId: '5d87be5ea086559ac4cebbf3419be5ec',
+          itemName: '[이벤트]타오르는 황혼의 공명',
+          itemRarity: '유니크',
+          replaced: {
+            itemId: '1c72c987497d0ba4f294a1561f5d47df',
+            itemName: '비룡의 기운찬 발톱',
+            itemRarity: '레어'
+          }
         }
       ]
-    },
-    {
-      observedAt: HISTORY_LATEST,
-      first: false,
-      items: [
+    case HISTORY_WEAPON:
+      return [
         {
           kind: 'equipment',
           slotId: 'WEAPON',
           slotName: '무기',
-          itemName: '검은 질병의 멸룡검 발뭉',
+          itemId: '89c42c1d02e6749244ce518e9b34e1c7',
+          itemName: '재앙의 송곳니',
           itemRarity: '태초',
+          replaced: weapon,
+          fields: []
+        },
+        {
+          kind: 'set',
+          setItemId: 'set-golden',
+          setItemName: '황금향의 축복',
+          fields: [{ field: 'point', name: null, before: 2480, after: 2555 }]
+        }
+      ]
+    case HISTORY_ENCHANT:
+      return [
+        {
+          kind: 'equipment',
+          slotId: 'WEAPON',
+          slotName: '무기',
+          ...weapon,
           replaced: null,
           fields: [{ field: 'refine', name: null, before: 7, after: 8 }]
         },
@@ -231,22 +256,96 @@ export const storyHistory: CharacterHistory = {
           kind: 'equipment',
           slotId: 'JACKET',
           slotName: '상의',
+          itemId: '11f55a9437e514d46ee55c8a8ae82b7e',
           itemName: '긍휼 속 자비의 상의',
           itemRarity: '에픽',
           replaced: null,
-          fields: [{ field: 'enchant', name: '최종 데미지 증가', before: '1%', after: '3%' }]
+          fields: [
+            { field: 'enchant', name: '최종 데미지 증가', before: '1%', after: '3%' },
+            { field: 'amplify', name: null, before: 10, after: 11 }
+          ]
+        }
+      ]
+    case HISTORY_SHOES:
+      return [
+        {
+          kind: 'equipment',
+          slotId: 'SHOES',
+          slotName: '신발',
+          itemId: 'e6360b073291b20bd81c830fe5b52962',
+          itemName: '고요한 안식의 신발',
+          itemRarity: '에픽',
+          replaced: null,
+          fields: [{ field: 'reinforce', name: null, before: 11, after: 12 }]
+        },
+        {
+          kind: 'equipment',
+          slotId: 'AMULET',
+          slotName: '목걸이',
+          itemId: 'f774b185f71d9f5e7a712aa842e8ebba',
+          itemName: '성스러운 믿음의 목걸이',
+          itemRarity: '태초',
+          replaced: null,
+          fields: [{ field: 'tune', name: null, before: 1, after: 2 }]
+        }
+      ]
+    default: {
+      const before = index + 4
+      const after = index + 5
+
+      return [
+        {
+          kind: 'equipment',
+          slotId: 'WEAPON',
+          slotName: '무기',
+          ...weapon,
+          replaced: null,
+          fields: [{ field: 'reinforce', name: null, before, after }]
         }
       ]
     }
-  ]
+  }
+}
+
+const basics = HISTORY_METRICS.map(([observedAt, fame]) => ({ observedAt, fame }))
+const scores: CharacterHistory['scores'] = HISTORY_METRICS.map(([observedAt, , value]) => ({
+  observedAt,
+  calculator: 'equipment',
+  value,
+  approximate: null
+}))
+
+const equipment = HISTORY_METRICS.slice(0, -1).map(([at]) => at)
+const changes = HISTORY_METRICS.map(([observedAt, , , setPoint, mistLevel], index) => {
+  const first = index === 0
+  const items = historyItems(observedAt, index)
+
+  return { observedAt, first, setPoint, mistLevel, items }
+})
+
+export const storyHistory: CharacterHistory = {
+  basics,
+  scores,
+  sectionChanges: {
+    equipment,
+    creature: [HISTORY_LATEST],
+    avatar: [HISTORY_LATEST],
+    skill_style: [HISTORY_ENCHANT],
+    oath: [HISTORY_SHOES],
+    buff_equipment: [HISTORY_SHOES],
+    mist_assimilation: [HISTORY_WEAPON]
+  },
+  nameChanges: [
+    { kind: 'character', at: '2025-01-23T13:52:00.000Z', before: '캐릭터3', after: '캐릭터1' },
+    { kind: 'adventure', at: '2026-01-28T19:29:00.000Z', before: '모험단2', after: '모험단1' }
+  ],
+  changes
 }
 
 export const storySingleHistory: CharacterHistory = {
-  basics: [{ observedAt: HISTORY_LATEST, fame: 136647 }],
-  scores: [
-    { observedAt: HISTORY_LATEST, calculator: 'equipment', value: 1369647, approximate: null }
-  ],
+  basics: [{ observedAt: HISTORY_LATEST, fame: 125689 }],
+  scores: [{ observedAt: HISTORY_LATEST, calculator: 'buff', value: 4000000, approximate: null }],
   sectionChanges: { equipment: [HISTORY_LATEST] },
   nameChanges: [],
-  changes: [{ observedAt: HISTORY_LATEST, first: true, items: [] }]
+  changes: [{ observedAt: HISTORY_LATEST, first: true, setPoint: 2555, mistLevel: 100, items: [] }]
 }
