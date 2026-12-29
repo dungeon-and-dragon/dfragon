@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useSyncExternalStore } from 'react'
 import type {
   CaptureSource,
   RaidFrameResult
@@ -37,6 +37,8 @@ export type AutoRoundSignal = Readonly<{ kind: ScreenWatchKind }>
 export type BrowserHost = ClientHost & {
   onPastedFrame: (listener: () => void) => () => void
   requestScreenShare: () => Promise<string | null>
+  isScreenSharing: () => boolean
+  onScreenShareChanged: (listener: () => void) => () => void
   onScreenShareEnded: (listener: () => void) => () => void
   setWatchedScreen: (screen: WatchedScreen) => void
   // listener는 회차를 시작했는지 돌려준다. 시작하지 않으면 host가 그 회차용으로 든 프레임을 놓는다.
@@ -46,6 +48,24 @@ export type BrowserHost = ClientHost & {
 export const ClientHostContext = createContext<ClientHost | null>(null)
 
 export const BrowserHostContext = createContext<BrowserHost | null>(null)
+
+function isScreenSharingWithoutHost(): boolean {
+  return false
+}
+
+function subscribeWithoutHost(): () => void {
+  return () => {}
+}
+
+export function useIsScreenSharing(): boolean {
+  const host = useContext(BrowserHostContext)
+
+  return useSyncExternalStore(
+    host?.onScreenShareChanged ?? subscribeWithoutHost,
+    host?.isScreenSharing ?? isScreenSharingWithoutHost,
+    isScreenSharingWithoutHost
+  )
+}
 
 export function useBrowserHost(): BrowserHost {
   const host = useContext(BrowserHostContext)

@@ -47,6 +47,8 @@ export function installBrowserHost(apiOrigin: string): BrowserHost {
     },
     onPastedFrame: roundFrames.install(),
     requestScreenShare: screenShare.request,
+    isScreenSharing: screenShare.isConnected,
+    onScreenShareChanged: screenShare.onChanged,
     onScreenShareEnded: screenShare.onEnded,
     setWatchedScreen: watch.setWatchedScreen,
     onAutoRound: watch.onAutoRound

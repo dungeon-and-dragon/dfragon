@@ -32,6 +32,7 @@ import {
   useState
 } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
+import { useIsScreenSharing } from '#features/capture-search'
 import { isMultisearchPath, NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
 import { CharacterSearchBox } from './CharacterSearchBox'
@@ -309,7 +310,9 @@ export function SiteNavigation({
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
   const current = currentItem(path)
   const showSearch = path !== '/' && path !== '/simulator'
-  const openInNewTab = isMultisearchPath(pathname)
+  const isMultisearch = isMultisearchPath(pathname)
+  const isScreenSharing = useIsScreenSharing()
+  const openBrandInNewTab = isMultisearch && isScreenSharing
   const desktopGroups = useNavigationGroups(pathname, current)
   const mobileGroups = useNavigationGroups(pathname, current)
   const menuId = useId()
@@ -468,8 +471,8 @@ export function SiteNavigation({
     <>
       <SiteAccountBar>
         <div className="site-brand-group">
-          <Brand openInNewTab={openInNewTab} />
-          {showSearch && <CharacterSearchBox size="header" openInNewTab={openInNewTab} />}
+          <Brand openInNewTab={openBrandInNewTab} />
+          {showSearch && <CharacterSearchBox size="header" openInNewTab={isMultisearch} />}
         </div>
       </SiteAccountBar>
 
@@ -496,7 +499,7 @@ export function SiteNavigation({
               {menu}
             </Drawer.Popup>
           </Drawer.Root>
-          <Brand openInNewTab={openInNewTab} />
+          <Brand openInNewTab={openBrandInNewTab} />
         </div>
         <SiteAccount />
       </header>

@@ -239,6 +239,8 @@ export function createStoryMultisearchHost(): BrowserHost {
     ...host,
     onPastedFrame: () => unsubscribe,
     requestScreenShare: () => new Promise<string | null>(() => {}),
+    isScreenSharing: () => false,
+    onScreenShareChanged: () => unsubscribe,
     onScreenShareEnded: () => unsubscribe,
     setWatchedScreen: () => {},
     onAutoRound: () => unsubscribe
