@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import gsap from 'gsap'
 import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CharacterDetailView } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
+import { MOTION_QUERY } from '#shared/lib/animations/gsap-motion'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -45,6 +47,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.mocked(useAvatarPrices).mockReset()
 })
@@ -68,6 +71,34 @@ async function render(detail: CharacterDetailView): Promise<void> {
     )
   )
 }
+
+it.each(['250ms', '.25s'])(
+  '상태 전환 시간이 %s이면 아바타 행과 카드가 함께 0.25초 동안 바뀐다',
+  async (time) => {
+    const matchMedia = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      Object.assign(matchMedia(query), { matches: query === MOTION_QUERY })
+    )
+    await render({ ...characterDetailFixture('dealer'), avatar: [] })
+    const grid = container.querySelector('ul')!
+    const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
+
+    grid.style.gridTemplateRows = '100px 100px'
+    grid.style.setProperty('--duration-state', time)
+    grid.style.setProperty('--ease-standard', 'cubic-bezier(0.2, 0, 0, 1)')
+    await act(async () => toggle.click())
+
+    const [rows] = gsap.getTweensOf(grid)
+    const card = grid.querySelector<HTMLElement>('li > *')!
+    const [cards] = gsap.getTweensOf(card)
+
+    expect(rows?.duration()).toBe(0.25)
+    expect(cards?.duration()).toBe(0.25)
+    expect(cards?.vars.ease).toBe(rows?.vars.ease)
+    cards?.pause().progress(0.5)
+    expect(Number(card.style.opacity)).toBeCloseTo(0.88, 2)
+  }
+)
 
 it('착용 외형이 있는 여섯 부위의 가격과 레어, 클론 본체를 뺀 다섯 빈칸을 보인다', async () => {
   const detail = characterDetailFixture('dealer')
