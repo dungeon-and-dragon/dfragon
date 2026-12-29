@@ -266,7 +266,33 @@
   width: calc(100% - var(--spacing-16));
   height: 100dvh;
   max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-inline-end: 1px solid var(--color-line);
+}
+
+dialog.site-drawer::backdrop {
+  background-color: var(--color-overlay);
+  transition: opacity var(--duration-state) var(--ease-standard);
+}
+
+dialog.site-drawer[data-ending-style]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  dialog.site-drawer[open] {
+    transform: translateX(-100%);
+  }
+
+  dialog.site-drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+body:has(dialog.site-drawer[open]) {
+  overflow: hidden;
 }
 
 .site-footer {

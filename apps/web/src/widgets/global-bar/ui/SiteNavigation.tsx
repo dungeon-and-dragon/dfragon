@@ -21,7 +21,16 @@ import {
   ViewfinderIcon
 } from '@dfragon/ui'
 import { Link, type LinkProps, useLinkProps, useLocation } from '@tanstack/react-router'
-import { type MouseEvent, type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type MouseEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
 import { CharacterSearchBox } from './CharacterSearchBox'
@@ -294,7 +303,10 @@ export function SiteNavigation({
   const showSearch = path !== '/' && path !== '/simulator'
   const desktopGroups = useNavigationGroups(pathname, current)
   const mobileGroups = useNavigationGroups(pathname, current)
+  const menuId = useId()
+  const menuButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
+  const [nativeMenu, setNativeMenu] = useState<HTMLDialogElement | null>()
   const [openedAt, setOpenedAt] = useState(href)
   const [open, setOpen] = useState(false)
 
@@ -302,15 +314,20 @@ export function SiteNavigation({
     setOpen(false)
   }
 
-  function changeOpen(next: boolean): void {
-    if (next) {
-      setOpenedAt(href)
+  // 명령 버튼으로 이미 연 메뉴는 첫 닫기까지 같은 DOM과 포커스를 유지한다.
+  const adoptMenu = useCallback((dialog: HTMLDialogElement | null) => {
+    if (dialog !== null) {
+      setNativeMenu(dialog.open ? dialog : null)
+      setOpen(dialog.open)
     }
+  }, [])
 
-    setOpen(next)
+  function dismissNative(event: React.SyntheticEvent): void {
+    event.preventDefault()
+    setOpen(false)
   }
 
-  function returnFocus() {
+  const returnFocus = useCallback(() => {
     if (openedAt === href && window.matchMedia(MOBILE_QUERY).matches) {
       return true
     }
@@ -319,6 +336,40 @@ export function SiteNavigation({
     queueMicrotask(() => main.current?.focus({ preventScroll: true }))
 
     return false
+  }, [href, openedAt, main])
+
+  useLayoutEffect(() => {
+    if (!nativeMenu || open) {
+      return
+    }
+
+    const transitions = nativeMenu.getAnimations().map((animation) => animation.finished)
+    let cancelled = false
+
+    Promise.allSettled(transitions).then(() => {
+      if (cancelled) {
+        return
+      }
+
+      nativeMenu.close()
+      setNativeMenu(null)
+
+      if (returnFocus()) {
+        menuButton.current?.focus({ preventScroll: true })
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [nativeMenu, open, returnFocus])
+
+  function changeOpen(next: boolean): void {
+    if (next) {
+      setOpenedAt(href)
+    }
+
+    setOpen(next)
   }
 
   useEffect(() => {
@@ -357,6 +408,38 @@ export function SiteNavigation({
     }
   }
 
+  const native = nativeMenu !== null
+  const openCommand = native
+    ? { commandfor: menuId, command: 'show-modal', 'aria-controls': menuId, 'aria-expanded': open }
+    : undefined
+  const closeCommand = native
+    ? { commandfor: menuId, command: 'close', autoFocus: true, onClick: dismissNative }
+    : undefined
+  const close = (
+    <IconButton
+      {...closeCommand}
+      ref={closeButton}
+      size="sm"
+      aria-label="사이트 메뉴 닫기"
+      icon={<CloseIcon className="size-icon-sm" />}
+    />
+  )
+  const menu = (
+    <div className="site-sidebar-inner">
+      <header className="site-sidebar-header">
+        <Brand onClick={selectFromDrawer} />
+        {native ? close : <Drawer.Close render={close} />}
+      </header>
+      <Navigation
+        blogPosts={blogPosts}
+        groups={mobileGroups}
+        current={current}
+        grade={grade}
+        onClick={selectFromDrawer}
+      />
+    </div>
+  )
+
   return (
     <>
       <SiteAccountBar>
@@ -368,8 +451,10 @@ export function SiteNavigation({
 
       <header className="site-mobile-header">
         <div className="site-brand-group">
-          <Drawer.Root open={open} onOpenChange={changeOpen}>
+          <Drawer.Root open={!native && open} onOpenChange={changeOpen}>
             <Drawer.Trigger
+              {...openCommand}
+              ref={menuButton}
               render={
                 <IconButton
                   size="sm"
@@ -384,28 +469,7 @@ export function SiteNavigation({
               initialFocus={closeButton}
               finalFocus={returnFocus}
             >
-              <div className="site-sidebar-inner">
-                <header className="site-sidebar-header">
-                  <Brand onClick={selectFromDrawer} />
-                  <Drawer.Close
-                    render={
-                      <IconButton
-                        ref={closeButton}
-                        size="sm"
-                        aria-label="사이트 메뉴 닫기"
-                        icon={<CloseIcon className="size-icon-sm" />}
-                      />
-                    }
-                  />
-                </header>
-                <Navigation
-                  blogPosts={blogPosts}
-                  groups={mobileGroups}
-                  current={current}
-                  grade={grade}
-                  onClick={selectFromDrawer}
-                />
-              </div>
+              {menu}
             </Drawer.Popup>
           </Drawer.Root>
           <Brand />
@@ -423,6 +487,21 @@ export function SiteNavigation({
           />
         </div>
       </aside>
+
+      {native && (
+        <dialog
+          ref={adoptMenu}
+          id={menuId}
+          className="site-drawer drawer-panel"
+          aria-label="사이트 메뉴"
+          closedby="any"
+          suppressHydrationWarning
+          data-ending-style={nativeMenu && !open ? '' : undefined}
+          onCancel={dismissNative}
+        >
+          {menu}
+        </dialog>
+      )}
     </>
   )
 }
