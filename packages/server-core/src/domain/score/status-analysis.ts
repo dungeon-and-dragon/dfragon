@@ -1,8 +1,9 @@
 import { jobStatusOf } from '@dfragon/lib/job-status'
-import { isFiniteNumber, isRecord } from '@dfragon/lib/utils/shape-check'
+import { z } from 'zod'
 import { dungeonCrit } from './dungeon-crit.js'
 import type { ScoreEngineInput } from './input.js'
 import type { ScoreEngineResult } from './result.js'
+import { findStat, statusRows } from './status-rows.js'
 
 // 장비 점수의 솔플 조건은 지역 보정을 유지하면서 파티 버프의 스탯과 공격력만 뺀다.
 const partyStat = 466250
@@ -40,6 +41,12 @@ function dealerEfficiency(result: ScoreEngineResult) {
   }
 }
 
+const buffStatus = z.object({
+  jobId: z.string(),
+  jobGrowId: z.string(),
+  status: statusRows
+})
+
 export function increasedBuffInput(
   input: ScoreEngineInput,
   result: ScoreEngineResult | null
@@ -53,39 +60,39 @@ export function increasedBuffInput(
     return null
   }
 
-  const { jobId, jobGrowId, status } = input.status
+  const parsed = buffStatus.safeParse(input.status)
 
-  if (typeof jobId !== 'string' || typeof jobGrowId !== 'string' || !Array.isArray(status)) {
+  if (!parsed.success) {
     return null
   }
 
+  const { jobId, jobGrowId, status } = parsed.data
   const profile = jobStatusOf(jobId, jobGrowId, 'buffer')
 
   if (profile?.role !== 'buffer') {
     return null
   }
 
-  const stats = status.filter(isRecord)
-  let highest: { row: Record<string, unknown>; value: number } | undefined
+  let highest: ReturnType<typeof findStat> = null
 
   for (const name of profile.mainStat) {
-    const row = stats.find((stat) => stat.name === name)
+    const stat = findStat(status, name)
 
-    if (!row || !isFiniteNumber(row.value)) {
+    if (!stat) {
       return null
     }
 
     const preferCurrent =
       !highest ||
-      row.value > highest.value ||
-      (row.value === highest.value && name === result.display.mainStat)
+      stat.value > highest.value ||
+      (stat.value === highest.value && name === result.display.mainStat)
 
     if (preferCurrent) {
-      highest = { row, value: row.value }
+      highest = stat
     }
   }
 
-  if (!highest) {
+  if (!highest?.row) {
     return null
   }
 
