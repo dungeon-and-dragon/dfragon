@@ -1,6 +1,6 @@
 import gsap from 'gsap'
 import { useLayoutEffect, useRef } from 'react'
-import { cubicBezier, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
+import { stateMotion, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
 
 export function useAvatarGridTransition(showOptions: boolean) {
   const grid = useRef<HTMLUListElement>(null)
@@ -23,10 +23,7 @@ export function useAvatarGridTransition(showOptions: boolean) {
 
     const style = getComputedStyle(element)
     const to = style.gridTemplateRows
-    const time = style.getPropertyValue('--duration-state').trim()
-    const duration = Number.parseFloat(time) / (time.endsWith('ms') ? 1000 : 1)
-    const curve = style.getPropertyValue('--ease-standard').trim()
-    const ease = cubicBezier('avatar-grid', curve.slice('cubic-bezier('.length, -1))
+    const { seconds: duration, ease } = stateMotion(style)
 
     const context = gsap.context(() => {
       gsap.fromTo(

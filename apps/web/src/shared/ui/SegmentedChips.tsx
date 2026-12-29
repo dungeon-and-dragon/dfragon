@@ -8,14 +8,6 @@ export function SegmentedChips({
   children: ReactNode
   variant?: 'solid' | 'underline'
 }): React.JSX.Element {
-  if (variant === 'underline') {
-    return <div className="chip-segmented chip-segmented-underline">{children}</div>
-  }
-
-  return <SlidingChips>{children}</SlidingChips>
-}
-
-function SlidingChips({ children }: { children: ReactNode }): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLSpanElement>(null)
 
@@ -26,9 +18,13 @@ function SlidingChips({ children }: { children: ReactNode }): React.JSX.Element 
     positionedAttribute: 'data-positioned'
   })
 
+  const underline = variant === 'underline'
+  const group = underline ? 'chip-segmented chip-segmented-underline' : 'chip-segmented'
+  const indicator = underline ? 'chip-underline-indicator' : 'chip-segmented-thumb'
+
   return (
-    <div ref={containerRef} className="chip-segmented">
-      <span ref={thumbRef} aria-hidden="true" className="chip-segmented-thumb" />
+    <div ref={containerRef} className={group}>
+      <span ref={thumbRef} aria-hidden="true" className={indicator} />
       {children}
     </div>
   )

@@ -1,6 +1,6 @@
 import gsap from 'gsap'
 import { type RefObject, useEffectEvent, useLayoutEffect, useRef } from 'react'
-import { cubicBezier, type Motion, useMotionAllowed } from './gsap-motion'
+import { MOTION_QUERY, stateMotion, useMotionAllowed } from './gsap-motion'
 
 type Placement = Readonly<{ element: HTMLElement; left: number; width: number }>
 type Span = Readonly<{ left: number; width: number }>
@@ -8,13 +8,6 @@ type Span = Readonly<{ left: number; width: number }>
 // 화면마다 탭 줄을 새로 그리는 곳은 탭을 바꿀 때 이전 탭 줄이 사라지고 새 탭 줄이 생긴다.
 // 사라진 탭 줄의 막대 위치를 같은 commit에서 생긴 탭 줄에 넘겨 이전 탭에서 미끄러지게 한다.
 const handoffs = new Map<string, Span>()
-
-// GSAP은 CSS 변수를 읽지 못해 theme.css의 --ease-standard와 같은 곡선을 숫자로 적는다.
-// 길이는 다중 검색 탭 표시 막대의 CSS transition(duration-380)과 맞춘다.
-const SLIDE: Motion = {
-  seconds: 0.38,
-  ease: cubicBezier('indicator-slide', '0.2, 0, 0, 1')
-}
 
 function measure(
   container: HTMLElement,
@@ -55,7 +48,7 @@ export function useIndicatorSlide({
   const placedRef = useRef<Placement | null>(null)
   const allowed = useMotionAllowed()
 
-  const place = useEffectEvent((sliding: boolean): HTMLElement | null => {
+  const place = useEffectEvent((sliding: boolean, finish = false): HTMLElement | null => {
     const placed = placedRef.current
     const indicator = indicatorRef.current
     const container = containerRef.current
@@ -90,35 +83,22 @@ export function useIndicatorSlide({
       handoffs.delete(handoffKey)
     }
 
-    if (current != null && current.left === left && current.width === width) {
+    if (!finish && current != null && current.left === left && current.width === width) {
       return target
     }
 
     const canSlide = current != null && (positionedAttribute == null || current.width > 0)
     placedRef.current = { element: indicator, left, width }
 
-    if (sliding && canSlide && allowed.current) {
-      gsap.to(indicator, {
-        left,
-        width,
-        duration: SLIDE.seconds,
-        ease: SLIDE.ease,
-        overwrite: true,
-        autoRound: false
-      })
-    } else if (sliding && handoff != null && allowed.current) {
-      gsap.fromTo(
-        indicator,
-        { left: handoff.left, width: handoff.width, visibility: 'visible' },
-        {
-          left,
-          width,
-          duration: SLIDE.seconds,
-          ease: SLIDE.ease,
-          overwrite: true,
-          autoRound: false
-        }
-      )
+    if (sliding && allowed.current && (canSlide || handoff != null)) {
+      const { seconds: duration, ease } = stateMotion(getComputedStyle(indicator))
+      const destination = { left, width, duration, ease, overwrite: true, autoRound: false }
+
+      if (handoff != null) {
+        gsap.fromTo(indicator, { ...handoff, visibility: 'visible' }, destination)
+      } else {
+        gsap.to(indicator, destination)
+      }
     } else {
       gsap.set(indicator, { left, width, visibility: 'visible', overwrite: true, autoRound: false })
     }
@@ -140,14 +120,22 @@ export function useIndicatorSlide({
 
     // 처음 잰 뒤 글꼴을 다 받아 목표 폭이 달라지면 다시 잰다.
     const observer = new ResizeObserver(placeWithoutSliding)
+    const motion = window.matchMedia(MOTION_QUERY)
     observerRef.current = observer
-    window.addEventListener('resize', placeWithoutSliding)
+
+    function finishSlide(): void {
+      place(false, true)
+    }
+
+    window.addEventListener('resize', finishSlide)
+    motion.addEventListener('change', finishSlide)
 
     return () => {
       observer.disconnect()
       observerRef.current = null
       observedRef.current = null
-      window.removeEventListener('resize', placeWithoutSliding)
+      window.removeEventListener('resize', finishSlide)
+      motion.removeEventListener('change', finishSlide)
       const placed = placedRef.current
       placedRef.current = null
 

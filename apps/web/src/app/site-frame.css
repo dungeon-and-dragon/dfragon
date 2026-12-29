@@ -17,6 +17,24 @@
   flex-direction: column;
 }
 
+.tabs-indicator[data-activation-direction='none'],
+.site-frame[data-resizing] .tabs-indicator {
+  transition: none;
+}
+
+.chip-underline-indicator[data-positioned] {
+  position: absolute;
+  bottom: 0;
+  z-index: 1;
+  height: 2px;
+  background-color: var(--color-signal);
+  pointer-events: none;
+}
+
+.chip-underline-indicator[data-positioned] + .chip-group .chip[data-pressed] {
+  box-shadow: none;
+}
+
 .site-workspace {
   --site-sidebar-width: 232px;
   --site-column-gap: var(--spacing-4);

@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import type { BlogPostSummary } from '#entities/blog'
 import { SiteNavigation } from '#widgets/global-bar'
 import { SiteFooter } from '#widgets/site-footer'
@@ -13,9 +13,32 @@ export function SiteFrame({
   footerDetails?: ReactNode
 }) {
   const main = useRef<HTMLElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const element = frame.current
+    let restore = 0
+
+    // Base UI가 ResizeObserver에서 탭 위치를 다시 잰 다음 프레임까지 전환을 끈다.
+    function resize(): void {
+      element?.setAttribute('data-resizing', '')
+      cancelAnimationFrame(restore)
+      restore = requestAnimationFrame(() => {
+        restore = requestAnimationFrame(() => element?.removeAttribute('data-resizing'))
+      })
+    }
+
+    window.addEventListener('resize', resize)
+
+    return () => {
+      window.removeEventListener('resize', resize)
+      cancelAnimationFrame(restore)
+      element?.removeAttribute('data-resizing')
+    }
+  }, [])
 
   return (
-    <div className="site-frame">
+    <div ref={frame} className="site-frame">
       <div className="site-workspace">
         <SiteNavigation main={main} blogPosts={blogPosts} />
         <div className="site-content">
