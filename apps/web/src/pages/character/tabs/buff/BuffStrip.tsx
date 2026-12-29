@@ -155,7 +155,7 @@ export function BuffButton({
       <Popover.Trigger
         aria-label={`버프 강화 ${skillName} Lv. ${levelText}`}
         aria-description={grades || undefined}
-        className="group stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg hover:bg-surface data-[popup-open]:bg-surface"
+        className="group stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg transition-colors hover:bg-surface data-[popup-open]:bg-surface"
       >
         <span className="stat-label">버프 강화</span>
         <span className="flex items-center gap-2 whitespace-nowrap md:h-(--text-xl--line-height)">
@@ -185,7 +185,7 @@ export function BuffButton({
 
           <ChevronDownIcon
             aria-hidden="true"
-            className="size-icon-sm text-fg-subtle transition-transform group-data-[popup-open]:rotate-180"
+            className="size-icon-sm text-fg-subtle transition-transform duration-state group-data-[popup-open]:rotate-180"
           />
         </span>
       </Popover.Trigger>
@@ -242,7 +242,7 @@ export function BuffButton({
                         render={
                           <button
                             type="button"
-                            className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer hover:border-signal ${TILE_CLASS[state]} ${spanClass}`}
+                            className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer transition-colors hover:border-signal ${TILE_CLASS[state]} ${spanClass}`}
                             data-state={state}
                           >
                             <div className="flex items-center justify-between gap-1">
@@ -330,7 +330,7 @@ function SwitchingBars({
                     key={item.slot}
                     type="button"
                     aria-label={`${item.slot} ${GRADE_LABEL[item.grade]}`}
-                    className={`focus-ring relative h-[7px] cursor-pointer rounded-[2px] before:absolute before:-inset-y-2 before:inset-x-0 data-[selected=true]:scale-y-[1.4] hover:scale-y-[1.4] ${GRADE_BG[item.grade]}`}
+                    className={`focus-ring relative h-[7px] cursor-pointer rounded-[2px] before:absolute before:-inset-y-2 before:inset-x-0 transition-transform data-[selected=true]:scale-y-[1.4] hover:scale-y-[1.4] ${GRADE_BG[item.grade]}`}
                     value={item.slot}
                     data-grade={item.grade}
                     data-selected={item === activeItem}

@@ -1,5 +1,5 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { ChevronDownIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
+import { Collapsible, MotionChevron, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import { type ReactNode, useState } from 'react'
 import { BoardTime } from './BoardTime'
 
@@ -225,43 +225,47 @@ export function BoardBlog({
         </div>
       </article>
       <aside className="web2811-blog-rail" aria-label="글 목차와 다른 글">
-        <details open={wide}>
-          <summary>
-            목차 <ChevronDownIcon className="web2811-chevron" />
-          </summary>
-          <ul>
-            {post.sections.map(({ id, title }) => (
-              <li key={id}>
-                <a href={`#${id}`}>{title}</a>
-              </li>
-            ))}
-          </ul>
-        </details>
-        <details open={wide}>
-          <summary>
-            다른 글 <ChevronDownIcon className="web2811-chevron" />
-          </summary>
-          <ul>
-            {(Object.keys(posts) as PostId[]).map((id) => {
-              function readPost(): void {
-                onRead(id)
-              }
-
-              return (
+        <Collapsible.Root className="web2811-blog-group" defaultOpen={wide}>
+          <Collapsible.Trigger className="web2811-heading">
+            목차 <MotionChevron variant="tree" className="web2811-chevron" />
+          </Collapsible.Trigger>
+          <Collapsible.Panel>
+            <ul>
+              {post.sections.map(({ id, title }) => (
                 <li key={id}>
-                  <button
-                    type="button"
-                    aria-current={id === postId ? 'page' : undefined}
-                    onClick={readPost}
-                  >
-                    <strong>{posts[id].title}</strong>
-                    <BoardTime date={posts[id].date} />
-                  </button>
+                  <a href={`#${id}`}>{title}</a>
                 </li>
-              )
-            })}
-          </ul>
-        </details>
+              ))}
+            </ul>
+          </Collapsible.Panel>
+        </Collapsible.Root>
+        <Collapsible.Root className="web2811-blog-group" defaultOpen={wide}>
+          <Collapsible.Trigger className="web2811-heading">
+            다른 글 <MotionChevron variant="tree" className="web2811-chevron" />
+          </Collapsible.Trigger>
+          <Collapsible.Panel>
+            <ul>
+              {(Object.keys(posts) as PostId[]).map((id) => {
+                function readPost(): void {
+                  onRead(id)
+                }
+
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      aria-current={id === postId ? 'page' : undefined}
+                      onClick={readPost}
+                    >
+                      <strong>{posts[id].title}</strong>
+                      <BoardTime date={posts[id].date} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </Collapsible.Panel>
+        </Collapsible.Root>
       </aside>
     </div>
   )

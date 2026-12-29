@@ -4,10 +4,12 @@ import {
   createMemoryHistory,
   createRootRoute,
   createRouter,
+  RouterContextProvider,
   RouterProvider
 } from '@tanstack/react-router'
 import { act, useRef } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -33,7 +35,6 @@ beforeEach(() => {
   server.use(todayGradeHandlers.grade(85))
   container = document.createElement('div')
   document.body.append(container)
-  root = createRoot(container)
 })
 
 afterEach(async () => {
@@ -49,7 +50,9 @@ function Frame() {
   return (
     <>
       <SiteNavigation main={main} />
-      <main ref={main} tabIndex={-1} />
+      <main ref={main} tabIndex={-1}>
+        <a href="/">본문 링크</a>
+      </main>
     </>
   )
 }
@@ -65,6 +68,7 @@ async function render(path: string, browserHistory = false) {
     : createMemoryHistory({ initialEntries: [path] })
 
   const router = createRouter({ routeTree, history })
+  root = createRoot(container)
   await act(async () =>
     root.render(
       <TestQueryClient>
@@ -80,8 +84,8 @@ function desktopMenu(): HTMLElement {
   return container.querySelector('aside nav')!
 }
 
-function drawer(): HTMLDialogElement {
-  return container.querySelector('dialog')!
+function drawer(): HTMLElement {
+  return document.querySelector<HTMLElement>('.site-drawer[role="dialog"]')!
 }
 
 function trigger(): HTMLButtonElement {
@@ -93,27 +97,19 @@ function closeButton(): HTMLButtonElement {
 }
 
 async function openDrawer(): Promise<void> {
-  // jsdom에 없는 dialog의 열림, 닫힘, 초기 포커스 동작을 구현한다.
-  const dialog = drawer()
-  Object.assign(dialog, {
-    showModal: () => {
-      dialog.open = true
-      dialog.querySelector<HTMLElement>('[autofocus]')?.focus()
-    },
-    close: () => {
-      if (dialog.open) {
-        dialog.open = false
-        queueMicrotask(() => dialog.dispatchEvent(new Event('close')))
-      }
-    }
-  })
   trigger().focus()
   await act(async () => trigger().click())
+  await vi.waitFor(() => expect(document.activeElement).toBe(closeButton()))
+  const current = 'nav a[aria-current="page"]'
+  expect(drawer().querySelector(current)?.textContent).toBe(
+    desktopMenu().querySelector(current)?.textContent
+  )
 }
 
-async function clickDrawerAt(clientX: number, clientY: number): Promise<void> {
-  await act(async () => {
-    drawer().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+async function expectClosed(): Promise<void> {
+  await vi.waitFor(() => {
+    expect(document.querySelector('.drawer-panel, .drawer-backdrop')).toBeNull()
+    expect(trigger().getAttribute('aria-expanded')).toBe('false')
   })
 }
 
@@ -121,8 +117,8 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   await render('/find?jobId=test')
 
   const menu = desktopMenu()
-  const groups = [...menu.querySelectorAll('details')].map((group) => [
-    group.querySelector('summary')?.textContent,
+  const groups = [...menu.querySelectorAll('.site-nav-group:has(> button)')].map((group) => [
+    group.querySelector('button')?.textContent,
     [...group.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])
   ])
 
@@ -151,8 +147,10 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   ])
   expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe('조건 검색')
   expect(
-    menu.querySelector('a[aria-current="page"]')?.closest('details[open]')?.querySelector('summary')
-      ?.textContent
+    menu
+      .querySelector('a[aria-current="page"]')
+      ?.closest('.site-nav-group')
+      ?.querySelector('button[aria-expanded="true"]')?.textContent
   ).toBe('캐릭터')
   expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('조건 검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
@@ -166,28 +164,64 @@ it.each([
   '%s로 이동하면 캐릭터 그룹이 다시 열리고 내 모험단 하위 메뉴가 선택된다',
   async (to, label) => {
     const router = await render('/')
-    const menus = [desktopMenu(), drawer().querySelector('nav')!]
+    await openDrawer()
 
-    for (const menu of menus) {
-      const group = menu.querySelector('a[href="/adventures"]')!.closest('details')!
-      expect(group.querySelector('summary')?.textContent).toBe('캐릭터')
-      group.open = false
+    for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+      const toggle = menu
+        .querySelector('a[href="/adventures"]')!
+        .closest('.site-nav-group')!
+        .querySelector('button')!
+
+      expect(toggle.textContent).toBe('캐릭터')
+      await act(async () => toggle.click())
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
     }
 
     await act(async () => router.navigate({ to }))
+    await expectClosed()
+    await openDrawer()
 
-    for (const menu of menus) {
+    for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
       const selected = menu.querySelectorAll('a[aria-current="page"]')
       expect(selected).toHaveLength(1)
       expect(selected[0]?.textContent).toBe(label)
       expect(
-        menu.querySelector('details[open] a[href="/adventures"] + ul > li > a[aria-current="page"]')
+        menu.querySelector(
+          'button[aria-expanded="true"] + [data-open] a[href="/adventures"] + ul > li > a[aria-current="page"]'
+        )
       ).toBe(selected[0])
     }
 
     expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain(label)
   }
 )
+
+it('그룹을 연달아 접고 펼쳐도 제목에 포커스가 남고 같은 화살표와 메뉴가 다시 열린다', async () => {
+  await render('/find')
+  await openDrawer()
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const toggle = menu
+      .querySelector('a[href="/simulator"]')!
+      .closest('.site-nav-group')!
+      .querySelector('button')!
+    const arrow = toggle.querySelector('svg.motion-chevron-tree')
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
+
+    expect(arrow).not.toBeNull()
+    expect(panel.textContent).toContain('장비 시뮬레이터')
+    toggle.focus()
+
+    for (const open of [false, true, false, true]) {
+      await act(async () => toggle.click())
+      expect(toggle.hasAttribute('data-panel-open')).toBe(open)
+      expect(toggle.querySelector('svg')).toBe(arrow)
+      expect(panel.hasAttribute('inert')).toBe(!open)
+      expect(panel.hidden).toBe(!open)
+      expect(document.activeElement).toBe(toggle)
+    }
+  }
+})
 
 it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하나씩 보인다', async () => {
   await render('/')
@@ -222,6 +256,7 @@ it.each([
   '/stats/skills-before-after'
 ])('%s에서 아카이브 메뉴가 선택된다', async (path) => {
   await render(path)
+  await openDrawer()
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
     const selected = menu.querySelector('a[aria-current="page"]')
@@ -256,24 +291,91 @@ it('캐릭터별 장비 시뮬레이터의 헤더에서도 일반 캐릭터를 �
   expect(container.querySelector('.site-account-bar form[aria-label="검색"]')).not.toBeNull()
 })
 
+async function hydrateOpenMenu(closedBy: 'any' | undefined) {
+  const history = createMemoryHistory({ initialEntries: ['/notices'] })
+  const routeTree = createRootRoute()
+  const router = createRouter({ routeTree, history })
+  const frame = (
+    <TestQueryClient>
+      <RouterContextProvider router={router}>
+        <Frame />
+      </RouterContextProvider>
+    </TestQueryClient>
+  )
+
+  container.innerHTML = renderToString(frame)
+  const dialog = container.querySelector<HTMLDialogElement>('dialog.site-drawer')!
+
+  // jsdom에는 명령 버튼과 모달 전환이 없어 hydration 전에 이미 열린 상태를 만든다.
+  dialog.open = true
+  Object.defineProperty(dialog, 'closedBy', { value: closedBy })
+  Object.assign(dialog, {
+    getAnimations: () => [],
+    close() {
+      dialog.open = false
+    }
+  })
+  vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 311, 960))
+
+  await act(async () => {
+    root = hydrateRoot(container, frame)
+  })
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+  expect(dialog.isConnected).toBe(true)
+
+  return dialog
+}
+
+async function clickAt(target: HTMLElement, clientX: number, clientY: number) {
+  await act(async () => {
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+  })
+}
+
+it('closedBy가 없으면 메뉴 안의 여백과 그룹 제목을 눌러도 열어 두고 바깥을 누르면 닫는다', async () => {
+  const dialog = await hydrateOpenMenu(undefined)
+  const group = dialog.querySelector<HTMLButtonElement>('.site-nav-heading')!
+
+  await clickAt(dialog, 155, 951)
+  await clickAt(group, 360, 300)
+  expect(group.getAttribute('aria-expanded')).toBe('false')
+  expect(dialog.open).toBe(true)
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+
+  await clickAt(dialog, 311, 300)
+  await expectClosed()
+  expect(document.activeElement).toBe(trigger())
+})
+
+it('closedBy가 any이면 바깥 클릭만으로 메뉴를 직접 닫지 않는다', async () => {
+  const dialog = await hydrateOpenMenu('any')
+  await clickAt(dialog, 360, 300)
+  expect(dialog.open).toBe(true)
+  expect(trigger().getAttribute('aria-expanded')).toBe('true')
+})
+
 it('모바일 드로어는 안쪽 여백을 눌러도 유지하고 바깥 클릭 때 열기 버튼으로 포커스를 돌린다', async () => {
   await render('/')
   vi.mocked(window.scrollTo).mockClear()
   await openDrawer()
 
   expect(trigger().getAttribute('aria-expanded')).toBe('true')
-  expect(drawer().open).toBe(true)
+  expect(drawer().hasAttribute('data-open')).toBe(true)
   expect(document.activeElement).toBe(closeButton())
   expect(drawer().querySelector('nav')?.textContent).toBe(desktopMenu().textContent)
 
-  vi.spyOn(drawer(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 326, 940))
-  await clickDrawerAt(130, 900)
-  expect(drawer().open).toBe(true)
+  await act(async () => drawer().click())
+  expect(drawer().hasAttribute('data-open')).toBe(true)
   expect(trigger().getAttribute('aria-expanded')).toBe('true')
 
-  await clickDrawerAt(358, 900)
-  expect(drawer().open).toBe(false)
-  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  const backdrop = document.querySelector<HTMLElement>('.drawer-backdrop')!
+  await act(async () => {
+    backdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
+    backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    backdrop.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    backdrop.click()
+  })
+  await expectClosed()
   expect(document.activeElement).toBe(trigger())
   expect(window.scrollTo).not.toHaveBeenCalled()
 })
@@ -286,17 +388,17 @@ it('같은 주소의 메뉴를 누르면 포커스를 돌리고 query가 달라�
   const newTab = new MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true })
   await act(async () => link.dispatchEvent(newTab))
   expect(newTab.defaultPrevented).toBe(false)
-  expect(drawer().open).toBe(true)
+  expect(drawer().hasAttribute('data-open')).toBe(true)
   expect(router.state.location.searchStr).toBe('?jobId=test')
 
   await act(async () => link.click())
   expect(router.state.location.href).toBe('/find')
-  expect(drawer().open).toBe(false)
+  await expectClosed()
   expect(document.activeElement).toBe(container.querySelector('main'))
 
   await openDrawer()
-  await act(async () => link.click())
-  expect(drawer().open).toBe(false)
+  await act(async () => drawer().querySelector<HTMLAnchorElement>('a[href="/find"]')!.click())
+  await expectClosed()
   expect(document.activeElement).toBe(trigger())
 })
 
@@ -305,8 +407,7 @@ it('닫기 버튼으로 닫으면 열기 버튼으로 포커스를 돌리고 데
   await openDrawer()
   await act(async () => closeButton().click())
 
-  expect(drawer().open).toBe(false)
-  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  await expectClosed()
   expect(document.activeElement).toBe(trigger())
 
   await openDrawer()
@@ -315,8 +416,7 @@ it('닫기 버튼으로 닫으면 열기 버튼으로 포커스를 돌리고 데
     mobile.dispatchEvent(new Event('change'))
   })
 
-  expect(drawer().open).toBe(false)
-  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  await expectClosed()
   expect(document.activeElement).toBe(container.querySelector('main'))
 })
 
@@ -327,7 +427,20 @@ it('주소 기록에서 뒤로 가면 드로어를 닫고 본문으로 포커스
   await act(async () => router.history.back())
 
   expect(router.state.location.href).toBe('/')
-  expect(drawer().open).toBe(false)
-  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  await expectClosed()
   expect(document.activeElement).toBe(container.querySelector('main'))
+})
+
+it('Escape로 닫고 다시 열어도 접어 둔 그룹을 유지한다', async () => {
+  await render('/')
+  await openDrawer()
+  const group = () => drawer().querySelector<HTMLButtonElement>('.site-nav-heading')!
+  await act(async () => group().click())
+  await act(async () => {
+    group().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  await expectClosed()
+  expect(document.activeElement).toBe(trigger())
+  await openDrawer()
+  expect(group().getAttribute('aria-expanded')).toBe('false')
 })

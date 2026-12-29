@@ -1,9 +1,9 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { ChevronDownIcon, ChevronUpIcon } from '@dfragon/ui'
+import { MotionChevron } from '@dfragon/ui'
 
 export type SortDirection = 'ascending' | 'descending'
 
-const SORT_BUTTON = 'inline-flex cursor-pointer items-center gap-1 hover:text-fg'
+const SORT_BUTTON = 'inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-fg'
 
 function ariaSortOf(
   direction: SortDirection,
@@ -89,7 +89,6 @@ function HeadingLabel({
     return <>{label}</>
   }
 
-  const Icon = direction === 'ascending' ? ChevronUpIcon : ChevronDownIcon
   const isMulti = priority !== undefined && priority !== null
   const labelClass = isMulti
     ? 'inline-flex items-center gap-1 text-signal'
@@ -98,7 +97,7 @@ function HeadingLabel({
   return (
     <span className={labelClass}>
       {label}
-      <Icon className="size-icon-sm" />
+      <MotionChevron variant="flip" open={direction === 'ascending'} className="size-icon-sm" />
       {isMulti && <span className="num">{formatNumber(priority + 1)}</span>}
     </span>
   )

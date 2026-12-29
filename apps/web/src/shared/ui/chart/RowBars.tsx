@@ -1,8 +1,9 @@
 import { numberFormatter } from '@dfragon/lib/number-format'
-import { ChevronDownIcon, ChevronRightIcon } from '@dfragon/ui'
+import { ChevronRightIcon, Collapsible, MotionChevron } from '@dfragon/ui'
 import { Link, type LinkOptions } from '@tanstack/react-router'
 import { type ReactNode, useId, useRef, useState } from 'react'
-import { ROW_BAR_GROW, useChartBarGrow } from './useChartBarGrow'
+import { ROW_BAR_GROW } from '#shared/lib/animations/motion-tokens'
+import { useChartBarGrow } from './useChartBarGrow'
 import { type TooltipPlace, useChartTooltipSlide } from './useChartTooltipSlide'
 import { TOOLTIP_CLASS, TOOLTIP_COUNT_CLASS } from './plot-layout'
 import { useChartHover } from './useChartHover'
@@ -178,7 +179,7 @@ export function RowBars({
               register={registerMark}
               toggle={bar.details !== undefined ? { open, onToggle: toggleDetails } : undefined}
             >
-              {bar.details !== undefined && open && (
+              {bar.details !== undefined && (
                 <ul className="m-0 ml-[7px] list-none border-l border-line p-0 pl-[41px]">
                   {bar.details.bars.map((detail) => {
                     const detailColumns = columnsOf(true)
@@ -357,13 +358,9 @@ function BarRow({
                 aria-controls={detailsId}
                 aria-label={`${name} ${toggle.open ? '접기' : '펼치기'}`}
                 onClick={handleToggle}
-                className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-fg-subtle focus-ring hover:text-fg"
+                className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-fg-subtle focus-ring transition-colors hover:text-fg"
               >
-                {toggle.open ? (
-                  <ChevronDownIcon className="size-icon-sm" />
-                ) : (
-                  <ChevronRightIcon className="size-icon-sm" />
-                )}
+                <MotionChevron variant="tree" open={toggle.open} className="size-icon-sm" />
               </button>
             )}
           </span>
@@ -372,7 +369,13 @@ function BarRow({
           {linked ? <LinkedRow link={link}>{row}</LinkedRow> : row}
         </div>
       </div>
-      {children !== undefined && <div id={detailsId}>{children}</div>}
+      {toggle !== undefined && (
+        <Collapsible.Root open={toggle.open}>
+          <Collapsible.Panel id={detailsId} inert={!toggle.open}>
+            {children}
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      )}
     </li>
   )
 }
@@ -399,7 +402,7 @@ function LinkedRow({
   return (
     <Link
       {...link}
-      className={`${LINKED_ROW_CLASS} text-fg no-underline focus-ring-inset hover:bg-surface`}
+      className={`${LINKED_ROW_CLASS} text-fg no-underline focus-ring-inset transition-colors hover:bg-surface`}
     >
       {children}
       <ChevronRightIcon className="size-icon-sm text-fg-subtle" />

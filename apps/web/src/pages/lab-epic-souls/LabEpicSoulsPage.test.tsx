@@ -286,6 +286,9 @@ it('줄을 펼치면 에픽 부위마다 착용 장비와 조율, 에픽 소울�
   const toggle = container.querySelector<HTMLButtonElement>(
     'button[aria-label="캐릭터1 부위별 에픽 소울"]'
   )!
+  const arrow = toggle.querySelector('svg.motion-chevron-tree')
+
+  expect(arrow).not.toBeNull()
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
   await act(async () => toggle.click())
 
@@ -297,6 +300,11 @@ it('줄을 펼치면 에픽 부위마다 착용 장비와 조율, 에픽 소울�
   expect(slotRows).toHaveLength(recoveries[0]!.slots.length)
   expect(weapon).toEqual(['무기', '레거시III', '46'])
   expect(jacket).toEqual(['상의', '칠흑의 정화 상의III', '31'])
+  expect(toggle.querySelector('svg[data-open]')).toBe(arrow)
+  await act(async () => toggle.click())
+  expect(toggle.querySelector('svg')).toBe(arrow)
+  expect(arrow?.hasAttribute('data-open')).toBe(false)
+  expect(container.querySelector('td[colspan]')).toBeNull()
 })
 
 it('좁은 화면에서 펼친 칸은 세트, 명성, 점수 열을 빼고 캐릭터와 에픽 소울 두 열만 덮는다', async () => {

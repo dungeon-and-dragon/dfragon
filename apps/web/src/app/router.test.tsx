@@ -56,7 +56,6 @@ import { nightmareRankingHandlers } from '#pages/clears/nightmare/api/nightmare-
 import { patchSkillVisibilityHandler } from '#pages/stats/api/skill-patch.handlers'
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
-import { stubModal } from '#testing/test-support/stub-modal'
 import { server } from '#testing/test-support/msw-server'
 import { forestBand, publishedForestBand } from '#testing/test-support/site-posts'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
@@ -180,9 +179,7 @@ function siteMenu(): HTMLElement {
 
 function currentMenu(): string | null {
   const desktop = [...siteMenu().querySelectorAll('a[aria-current="page"]')]
-  const mobile = [...container.querySelectorAll('dialog nav a[aria-current="page"]')]
   expect(desktop.length).toBeLessThanOrEqual(1)
-  expect(mobile.map((item) => item.textContent)).toEqual(desktop.map((item) => item.textContent))
 
   const [current] = desktop
 
@@ -307,13 +304,25 @@ it('브라우저 host만으로 사이트 메뉴의 오늘의 등급과 파티 �
   await act(async () => root.render(<WebApp host={host} />))
 
   const gradeLabel = '오늘의 등급 85퍼센트, 언커먼'
-  for (const menu of [siteMenu(), container.querySelector('dialog nav')!]) {
+  const matchMedia = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(matchMedia(query), { matches: query === '(width < 768px)' })
+  )
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="사이트 메뉴 열기"]')!.click()
+  )
+  for (const menu of [siteMenu(), document.querySelector('.site-drawer nav')!]) {
     await vi.waitFor(() =>
       expect(
         menu.lastElementChild?.querySelector(`[aria-label="${gradeLabel}"]`)?.textContent
       ).toBe('85%')
     )
   }
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('.site-drawer [aria-label="사이트 메뉴 닫기"]')!
+      .click()
+  )
   expect(container.querySelector('header [aria-label^="오늘의 등급"]')).toBeNull()
   expect(container.querySelectorAll('tr[aria-label*="번 자리"]')).toHaveLength(4)
   expect(requested.map(String)).toContain(`${SITE_API_URL}/items/today-grade`)
@@ -345,7 +354,9 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(siteMenu().closest('aside')?.querySelector('a[aria-label="DFragon 첫 화면"]')).toBeNull()
   expect(currentMenu()).toBe('멀티서치')
   expect(
-    siteMenu().querySelector('details[open]:has(a[aria-current="page"]) > summary')?.textContent
+    siteMenu().querySelector(
+      '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
+    )?.textContent
   ).toBe('캐릭터')
 
   const main = container.querySelector('main')!
@@ -932,7 +943,9 @@ it('숨은 에소찾기 주소는 캐릭터 분류에서 현재 메뉴가 되고
   await vi.waitFor(() => expect(document.title).toBe('숨은 에소찾기 - DFragon'))
   expect(currentMenu()).toBe('숨은 에소찾기')
   expect(
-    siteMenu().querySelector('details[open]:has(a[aria-current="page"]) > summary')?.textContent
+    siteMenu().querySelector(
+      '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
+    )?.textContent
   ).toBe('캐릭터')
   await vi.waitFor(() => expect(mainSearchBox()?.getAttribute('aria-label')).toBe('모험단 검색'))
 })
@@ -3315,7 +3328,6 @@ it.each([
 })
 
 it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 목록을 연다', async () => {
-  stubModal()
   const adventureName = '합성 모험단 가나다라 ABC'
   const missingMessage = '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
   const searched: string[] = []
@@ -3359,7 +3371,7 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
 
   await searchName(` ${adventureName} `)
   await vi.waitFor(() =>
-    expect(container.querySelector('main dialog[open] h2')?.textContent).toBe(adventureName)
+    expect(document.querySelector('.adventure-roster-dialog h2')?.textContent).toBe(adventureName)
   )
   expect(useRecentAdventureStore.getState().recentAdventures).toEqual([adventureName])
   expect(window.location.pathname).toBe('/')
@@ -3421,7 +3433,6 @@ it.each(['비로그인', '소유자', '다른 계정'])(
 )
 
 it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 뒤 새로 확인한 ID의 목록을 연다', async () => {
-  stubModal()
   const adventureName = '합성 모험단'
   let reads = 0
   const pendingResponse = Promise.withResolvers<void>()
@@ -3459,24 +3470,27 @@ it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 �
 
   pendingResponse.resolve()
   await vi.waitFor(() =>
-    expect(container.querySelector('main dialog[open] h2')?.textContent).toBe(adventureName)
+    expect(document.querySelector('.adventure-roster-dialog h2')?.textContent).toBe(adventureName)
   )
   await vi.waitFor(() => expect(requestedPaths('/public/adventures/32/characters')).toHaveLength(1))
   expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
 })
 
 it('모험단 팝업을 닫으면 가운데 검색창에서 같은 이름을 다시 찾고 상세에서 뒤로 가면 팝업이 열린다', async () => {
-  stubModal()
   server.use(
     ...publicAdventureHandlers,
     http.get(`${SITE_API_URL}/characters/:serverId/:characterId`, failure)
   )
   await openAccountPath('/?adventureName=모험단1')
-  const dialog = () => container.querySelector<HTMLDialogElement>('main dialog[open]')
+  const dialog = () => document.querySelector<HTMLElement>('.adventure-roster-dialog')
   const firstCard = () => dialog()?.querySelector<HTMLButtonElement>('li button')
 
   await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
-  await act(async () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })))
+  await act(async () =>
+    dialog()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    )
+  )
   await vi.waitFor(() => expect(dialog()).toBeNull())
   expect(window.location.search).toBe('')
   expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()

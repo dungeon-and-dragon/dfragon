@@ -256,10 +256,18 @@ test('artifact는 기본 반경과 스쿼클 override, 다섯 모서리 utility�
   }
 })
 
-test('컴파일한 CSS는 preview가 쓰지 않는 색 utility도 낸다', async () => {
+test('컴파일한 CSS는 preview가 쓰지 않는 색, 모션 utility도 낸다', async () => {
   const css = await readFile(join(projectDirectory, 'components', 'bundle.css'), 'utf8')
 
   assert.match(css, UNUSED_COLOR_UTILITY_PATTERN)
+  for (const utility of [
+    'duration-hover',
+    'duration-state',
+    'ease-standard',
+    'motion-safe\\:animate-spin'
+  ]) {
+    assert.ok(css.includes(`.${utility} {`), utility)
+  }
 })
 
 test('preview는 표지, Foundations와 컴포넌트마다 카드를 marker와 함께 낸다', async () => {
@@ -276,6 +284,9 @@ test('preview는 표지, Foundations와 컴포넌트마다 카드를 marker와 �
     'Chip',
     'Listbox',
     'Popover',
+    'Collapsible',
+    'Drawer',
+    'Dialog',
     'Select',
     'Tabs',
     'Tooltip'

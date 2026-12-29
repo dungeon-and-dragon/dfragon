@@ -24,7 +24,11 @@
 
 .popover:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(calc(-1 * var(--motion-offset-popover)));
+}
+
+.popover[data-side='top']:is([data-starting-style], [data-ending-style]) {
+  transform: translateY(var(--motion-offset-popover));
 }
 
 .popover-title {

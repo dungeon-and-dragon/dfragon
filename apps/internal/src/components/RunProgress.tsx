@@ -25,7 +25,10 @@ export function RunProgress({ progress }: { progress: Progress }): React.JSX.Ele
           aria-hidden="true"
           className="h-[6px] w-[88px] shrink-0 overflow-hidden rounded-badge bg-control"
         >
-          <i className="block h-full bg-fg-muted" style={{ width: `${percent}%` }} />
+          <i
+            className="block h-full bg-fg-muted transition-[width] duration-state ease-standard"
+            style={{ width: `${percent}%` }}
+          />
         </span>
       )}
       <b className="num font-medium">{countText}</b>

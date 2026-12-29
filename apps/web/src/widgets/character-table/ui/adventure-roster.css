@@ -1,26 +1,9 @@
-html:has(.adventure-roster-dialog[open]) {
-  overflow: hidden;
-}
-
 .adventure-roster-dialog {
-  position: fixed;
-  inset: 0;
   box-sizing: border-box;
   inline-size: min(calc(100% - 2 * var(--spacing-8)), 1120px);
-  max-inline-size: none;
   max-block-size: calc(100dvh - 2 * var(--spacing-8));
-  margin: auto;
-  padding: 0;
   overflow: hidden;
   border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-panel);
-  background-color: var(--color-canvas);
-  color: var(--color-fg);
-  box-shadow: var(--shadow-popover);
-}
-
-.adventure-roster-dialog::backdrop {
-  background: var(--color-overlay);
 }
 
 .adventure-roster-shell {

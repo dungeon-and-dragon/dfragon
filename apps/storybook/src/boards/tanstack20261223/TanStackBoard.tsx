@@ -3,9 +3,8 @@ import {
   AdventureIcon,
   Button,
   Checkbox,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronUpIcon,
+  Collapsible,
+  MotionChevron,
   IconButton,
   PinIcon,
   RefreshIcon,
@@ -95,7 +94,7 @@ function numericUndefinedOrder(sorting: SortingState, columnId: string): -1 | 1 
 
 function ExpandButton({ row }: { row: Row<BoardCharacter> }) {
   const expanded = row.getIsExpanded()
-  const icon = expanded ? <ChevronDownIcon /> : <ChevronRightIcon />
+  const icon = <MotionChevron variant="tree" open={expanded} />
   const label = row.getIsGrouped()
     ? `${String(row.groupingValue)} ${expanded ? '접기' : '펼치기'}`
     : `${row.original.characterName} 클리어 상세`
@@ -109,6 +108,20 @@ function ExpandButton({ row }: { row: Row<BoardCharacter> }) {
       icon={icon}
       onClick={row.getToggleExpandedHandler()}
     />
+  )
+}
+
+function CharacterNameCell({ row }: { row: Row<BoardCharacter> }) {
+  return (
+    <div className="tanstack-character">
+      <ExpandButton row={row} />
+      <CharacterCell
+        character={row.original}
+        portrait={<CharacterPortrait character={row.original} />}
+        stackOnCompact
+        linkName={false}
+      />
+    </div>
   )
 }
 
@@ -159,17 +172,7 @@ function createColumns(sorting: SortingState): ColumnDef<BoardCharacter>[] {
       minSize: 184,
       maxSize: 248,
       enableHiding: false,
-      cell: ({ row }) => (
-        <div className="tanstack-character">
-          <ExpandButton row={row} />
-          <CharacterCell
-            character={row.original}
-            portrait={<CharacterPortrait character={row.original} />}
-            stackOnCompact
-            linkName={false}
-          />
-        </div>
-      )
+      cell: CharacterNameCell
     },
     {
       id: 'fame',
@@ -328,7 +331,7 @@ function HeaderCell({
             {label}
             {sort && (
               <span className="tanstack-sort-order" aria-hidden="true">
-                {sort === 'asc' ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                <MotionChevron variant="flip" open={sort === 'asc'} />
                 {formatNumber(priority + 1)}
               </span>
             )}
@@ -387,6 +390,10 @@ function GroupValue({ row, column }: { row: Row<BoardCharacter>; column: Column<
   return null
 }
 
+function renderRows({ children }: { children?: React.ReactNode }) {
+  return <>{children}</>
+}
+
 function CharacterRows({
   table,
   columns
@@ -394,7 +401,11 @@ function CharacterRows({
   table: Table<BoardCharacter>
   columns: Column<BoardCharacter>[]
 }) {
-  const rows = table.getRowModel().rows
+  // 접는 동안에도 자식 셀이 남아 있어야 하므로 현재 페이지의 그룹에서 정렬된 하위 행을 읽는다.
+  const rows = table
+    .getRowModel()
+    .rows.filter((row) => row.depth === 0)
+    .flatMap((row) => [row, ...row.subRows])
 
   if (rows.length === 0) {
     return (
@@ -408,13 +419,36 @@ function CharacterRows({
 
   return rows.map((row) => {
     const grouped = row.getIsGrouped()
+    const groupOpen = row.getParentRow()?.getIsExpanded()
     const cells = row.getVisibleCells()
+
+    function renderDetail(props: React.ComponentPropsWithRef<'div'>) {
+      return (
+        <tr data-detail>
+          <td colSpan={columns.length}>
+            <div {...props}>
+              <ClearDetails character={row.original} />
+            </div>
+          </td>
+        </tr>
+      )
+    }
 
     return (
       <Fragment key={row.id}>
-        <tr data-group={grouped || undefined} aria-selected={row.getIsSelected() || undefined}>
+        <tr
+          data-group={grouped || undefined}
+          data-member={groupOpen != null || undefined}
+          inert={groupOpen === false}
+          aria-selected={row.getIsSelected() || undefined}
+        >
           {cells.map((cell) => {
             const { column } = cell
+            const content = grouped ? (
+              <GroupValue row={row} column={column} />
+            ) : (
+              flexRender(column.columnDef.cell, cell.getContext())
+            )
 
             return (
               <td
@@ -423,21 +457,23 @@ function CharacterRows({
                 data-column={column.id}
                 {...pinnedCellProps(column)}
               >
-                {grouped ? (
-                  <GroupValue row={row} column={column} />
+                {groupOpen != null ? (
+                  <Collapsible.Root open={groupOpen} render={renderRows}>
+                    <Collapsible.Panel>
+                      <div className="tanstack-member-cell">{content}</div>
+                    </Collapsible.Panel>
+                  </Collapsible.Root>
                 ) : (
-                  flexRender(column.columnDef.cell, cell.getContext())
+                  content
                 )}
               </td>
             )
           })}
         </tr>
-        {!grouped && row.getIsExpanded() && (
-          <tr data-detail>
-            <td colSpan={columns.length}>
-              <ClearDetails character={row.original} />
-            </td>
-          </tr>
+        {!grouped && (
+          <Collapsible.Root open={groupOpen !== false && row.getIsExpanded()} render={renderRows}>
+            <Collapsible.Panel render={renderDetail} />
+          </Collapsible.Root>
         )}
       </Fragment>
     )

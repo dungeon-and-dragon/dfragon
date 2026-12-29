@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { compiledUtilities } from './tailwind.mjs'
+import { compiledUtilities } from '../scripts/tailwind.mjs'
 
 const VARIABLE_DEFINITION_PATTERN = /(--[a-z0-9-]+)\s*:/g
 const VARIABLE_REFERENCE_PATTERN = /var\((--[a-z0-9-]+)\)/g
@@ -185,8 +185,8 @@ test('reduced-motion은 theme.css에 있는 변수만 바꾼다', () => {
   assert.deepEqual(unknown, [])
 })
 
-test('reduced-motion에서 전환 시간을 모두 0으로 둔다', () => {
-  const durations = themeNames.filter((name) => {
+test('reduced-motion에서 컴파일한 전환 시간을 모두 0으로 둔다', async () => {
+  const durations = definedThemeNames.filter((name) => {
     const isDuration = name.startsWith('--duration-')
 
     return isDuration
@@ -194,7 +194,8 @@ test('reduced-motion에서 전환 시간을 모두 0으로 둔다', () => {
 
   const hasDurations = durations.length > 0
   assert.ok(hasDurations)
-  const reduced = block(theme, REDUCED_MOTION_RULE_START)
+  const css = await compiledUtilities(['duration-hover', 'duration-state'])
+  const reduced = block(css, REDUCED_MOTION_RULE_START)
 
   for (const name of durations) {
     assert.match(reduced, new RegExp(`${name}:\\s*0ms;`), name)

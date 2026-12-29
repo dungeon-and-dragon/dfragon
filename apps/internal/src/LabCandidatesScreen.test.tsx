@@ -778,7 +778,11 @@ describe('실험실 후보 페이지', () => {
       1
     )
 
+    const detail = rowOf('합성 칭호 A').nextElementSibling
+
     await click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    await waitFor(() => expect(detail?.isConnected).toBe(false))
     expect(panel().querySelector('dl')).toBeNull()
   })
 
@@ -792,17 +796,31 @@ describe('실험실 후보 페이지', () => {
     await openCandidates(api)
 
     expect(rowNames()).toEqual(['다 칭호', '가 칭호', '나 칭호'])
-    expect(panel().querySelector('th[aria-sort]')?.textContent).toBe('명성 ↓')
+    const fame = panel().querySelector('th[aria-sort]')!
+    expect(fame.textContent).toBe('명성')
+    expect(fame.getAttribute('aria-sort')).toBe('descending')
+    expect(fame.querySelector('.motion-chevron-flip')?.hasAttribute('data-open')).toBe(false)
 
     await click(buttonIn(panel(), '이름'))
     expect(rowNames()).toEqual(['가 칭호', '나 칭호', '다 칭호'])
-    expect(panel().querySelector('th[aria-sort]')?.getAttribute('aria-sort')).toBe('ascending')
+    expect(fame.hasAttribute('aria-sort')).toBe(false)
+    expect(fame.querySelector('svg')).toBeNull()
+    const name = buttonIn(panel(), '이름')
+    expect(name.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+    expect(name.querySelector('.motion-chevron-flip[data-open]')).not.toBeNull()
 
-    await click(buttonIn(panel(), '최저가'))
+    const price = buttonIn(panel(), '최저가')
+    await click(price)
     expect(rowNames()).toEqual(['나 칭호', '가 칭호', '다 칭호'])
+    const arrow = price.querySelector('.motion-chevron-flip')
+    expect(price.closest('th')?.getAttribute('aria-sort')).toBe('descending')
+    expect(arrow?.hasAttribute('data-open')).toBe(false)
 
-    await click(buttonIn(panel(), '최저가 ↓'))
+    await click(price)
     expect(rowNames()).toEqual(['가 칭호', '나 칭호', '다 칭호'])
+    expect(price.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+    expect(price.querySelector('.motion-chevron-flip')).toBe(arrow)
+    expect(arrow?.hasAttribute('data-open')).toBe(true)
   })
 
   it('후보가 없으면 빈 문구를, 후보를 읽지 못하면 오류 문구를 보인다', async () => {
@@ -1210,6 +1228,8 @@ describe('실험실 후보 페이지', () => {
     await click(rowOf('가 칭호').querySelector<HTMLButtonElement>('button[aria-expanded]')!)
     await waitFor(() => expect(panel().querySelector('dl')).not.toBeNull())
 
+    const history = panel().querySelector('dl')
+
     expect(rowOf('가 칭호').getAttribute('aria-selected')).toBe('true')
     expect(rowOf('나 칭호').hasAttribute('aria-selected')).toBe(false)
 
@@ -1228,6 +1248,10 @@ describe('실험실 후보 페이지', () => {
     expect(rowOf('가 칭호').getAttribute('aria-selected')).toBe('true')
     expect(rowOf('가 칭호').nextElementSibling?.querySelector('dl')?.textContent).toContain('100')
     expect(pendingDot('가 칭호')).not.toBeNull()
+    expect(rowOf('가 칭호').nextElementSibling?.querySelector('dl')).toBe(history)
+    expect(api.requests.filter(({ path }) => path === '/api/lab-candidates/history')).toHaveLength(
+      1
+    )
     expect(api.writes()).toEqual([])
   })
 

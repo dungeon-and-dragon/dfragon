@@ -3,7 +3,8 @@ import {
   Button,
   Checkbox,
   ChipGroup,
-  ChevronDownIcon,
+  Collapsible,
+  MotionChevron,
   ConfirmPopover,
   ExternalLinkIcon,
   PlusIcon,
@@ -447,35 +448,35 @@ function GroupedGuildSection({
 }): React.JSX.Element {
   const weeklyCount = rows.filter((row) => row.weekly).length
 
-  function handleOpenManage(event: React.MouseEvent<HTMLButtonElement>): void {
-    event.preventDefault()
-    event.stopPropagation()
+  function handleOpenManage(): void {
     onOpenManage(guild.id)
   }
 
   return (
     <section className="site-panel">
-      <details open={defaultOpen} className="adv2876-group-details">
-        <summary className="focus-ring-inset">
-          <span className="flex min-w-0 items-center gap-2">
-            <ChevronDownIcon aria-hidden="true" className="adv2876-group-chevron" />
+      <Collapsible.Root defaultOpen={defaultOpen}>
+        <div className="adv2876-group-heading">
+          <Collapsible.Trigger className="flex min-w-0 grow items-center gap-2 focus-ring-inset">
+            <MotionChevron variant="tree" aria-hidden="true" className="adv2876-group-chevron" />
             <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
             <span className="truncate font-semibold text-fg">{guild.name}</span>
             <span className="section-title-count">{formatNumber(rows.length)}</span>
             <span className="badge bg-inset text-fg-muted max-sm:hidden">
               숙제 {formatNumber(weeklyCount)}
             </span>
-          </span>
+          </Collapsible.Trigger>
           <Button size="sm" variant="ghost" onClick={handleOpenManage}>
             관리
           </Button>
-        </summary>
-        <OwnerWeeklyTable
-          rows={rows}
-          guildsById={guildsById}
-          onToggleVisibility={onToggleVisibility}
-        />
-      </details>
+        </div>
+        <Collapsible.Panel>
+          <OwnerWeeklyTable
+            rows={rows}
+            guildsById={guildsById}
+            onToggleVisibility={onToggleVisibility}
+          />
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </section>
   )
 }

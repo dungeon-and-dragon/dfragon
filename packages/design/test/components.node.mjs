@@ -8,6 +8,7 @@ const IMPORT_PATTERN = /@import '\.\/components\/([^']+)'/g
 // Base UI가 positioner, popup, 탭 indicator에 붙이는 변수와 격자 목록의 열 수는 컴포넌트가 실행 중에 정한다.
 const RUNTIME_VARIABLES = new Set([
   '--anchor-width',
+  '--collapsible-panel-height',
   '--available-height',
   '--active-tab-left',
   '--active-tab-width',
@@ -199,5 +200,32 @@ test('작은 컨트롤의 누르는 영역 pseudo-element는 pointer: coarse에�
       !fine.includes(`${selector}::before`),
       `${file}의 ${selector}::before가 pointer: coarse 밖에 없어야 한다`
     )
+  }
+})
+
+test('동작 줄이기에서 버튼 spinner를 끄고 로딩 줄은 동작을 허용할 때만 움직인다', () => {
+  const button = components.find(({ file }) => file === 'button.css').source
+  const state = components.find(({ file }) => file === 'state.css').source
+
+  const stoppedSpinner =
+    /@media \(prefers-reduced-motion: reduce\) \{\s*\.btn\[data-loading\]::after \{\s*animation: none;/
+  const allowedLoadingLine =
+    /@media \(prefers-reduced-motion: no-preference\) \{[^}]*animation: loading-line-pass /
+
+  assert.match(button, stoppedSpinner)
+  assert.match(state, allowedLoadingLine)
+})
+
+test('Select 화살표는 회전하고 위쪽 팝업은 아래에서 출발한다', () => {
+  const open = componentRule('select.css', '.select[data-popup-open] .select-icon')
+
+  assert.ok(open.includes('transform: rotate(180deg)'))
+  for (const name of ['popover', 'listbox']) {
+    const styles = ':is([data-starting-style], [data-ending-style])'
+    const normal = componentRule(`${name}.css`, `.${name}${styles}`)
+    const top = componentRule(`${name}.css`, `.${name}[data-side='top']${styles}`)
+
+    assert.ok(normal.includes('translateY(calc(-1 * var(--motion-offset-popover)))'))
+    assert.ok(top.includes('translateY(var(--motion-offset-popover))'))
   }
 })

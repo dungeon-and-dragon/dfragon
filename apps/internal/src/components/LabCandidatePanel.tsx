@@ -7,6 +7,9 @@ import {
 import { isSameLabItem, LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
 import {
   Button,
+  DataTable,
+  type DataTableRow,
+  MotionChevron,
   Select,
   StatusChip,
   type StatusChipTone,
@@ -14,7 +17,7 @@ import {
   TableScroll,
   useDataTable
 } from '@dfragon/ui'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import type { LabCandidateQuery } from '#ops-api/ops-client'
 import type {
   LabCandidate,
@@ -53,7 +56,7 @@ import {
 } from './lab-candidate-tiers'
 import { CATEGORY_NAMES, ROLE_NAMES } from './lab-item-names'
 import { ICON_SIZE } from './lab-fields'
-import { PriceHistoryRow } from './LabCandidatePriceHistory'
+import { LabCandidatePriceHistory } from './LabCandidatePriceHistory'
 import { LabCandidateTooltip } from './LabCandidateTooltip'
 import { panelClasses } from './panel-classes'
 
@@ -83,8 +86,6 @@ const BADGE_TONES: Readonly<Record<LabCandidateBadge, StatusChipTone>> = {
   '검색 없음': 'danger',
   '매물 없음': 'warning'
 }
-
-const COLUMN_COUNT = 10
 
 function queryOf(
   kind: LabCandidateKind,
@@ -140,13 +141,8 @@ function SortHeader({
 }): React.JSX.Element {
   const sorted = sort.key === sortKey
   const ascending = sort.direction === 'asc'
-  let ariaSort: 'ascending' | 'descending' | undefined
-  let arrow = ''
-
-  if (sorted) {
-    ariaSort = ascending ? 'ascending' : 'descending'
-    arrow = ascending ? ' ↑' : ' ↓'
-  }
+  const direction = ascending ? 'ascending' : 'descending'
+  const ariaSort = sorted ? direction : undefined
 
   function handleClick(): void {
     onSort(sortKey)
@@ -154,9 +150,13 @@ function SortHeader({
 
   return (
     <th scope="col" aria-sort={ariaSort} className={numeric ? 'table-num' : undefined}>
-      <button type="button" onClick={handleClick} className="cursor-pointer focus-ring">
+      <button
+        type="button"
+        onClick={handleClick}
+        className="inline-flex cursor-pointer items-center gap-1 focus-ring"
+      >
         {label}
-        {arrow}
+        {sorted && <MotionChevron variant="flip" open={ascending} aria-hidden="true" />}
       </button>
     </th>
   )
@@ -213,20 +213,25 @@ function PriceCell({
         aria-expanded={expanded}
         aria-label={`${candidate.itemName} 가격 이력`}
         onClick={onToggle}
-        className="w-full cursor-pointer text-right focus-ring"
+        className="flex w-full cursor-pointer items-center justify-end gap-1 text-right focus-ring"
       >
-        {candidate.unitPrice !== null ? (
-          <span className="block num font-semibold">{formatNumber(candidate.unitPrice)}</span>
-        ) : (
-          <span className="text-fg-subtle">{MISSING_VALUE}</span>
-        )}
-        {change !== null && (
-          <span
-            className={`block text-2xs ${change.direction === 'up' ? 'text-fg-danger' : 'text-fg-success'}`}
-          >
-            {change.direction === 'up' ? '▲' : '▼'} {change.percent}
-          </span>
-        )}
+        <span>
+          {candidate.unitPrice !== null ? (
+            <span className="block num whitespace-nowrap font-semibold">
+              {formatNumber(candidate.unitPrice)}
+            </span>
+          ) : (
+            <span className="text-fg-subtle">{MISSING_VALUE}</span>
+          )}
+          {change !== null && (
+            <span
+              className={`block text-2xs ${change.direction === 'up' ? 'text-fg-danger' : 'text-fg-success'}`}
+            >
+              {change.direction === 'up' ? '▲' : '▼'} {change.percent}
+            </span>
+          )}
+        </span>
+        <MotionChevron variant="tree" open={expanded} aria-hidden="true" className="size-icon-sm" />
       </button>
     </td>
   )
@@ -492,7 +497,7 @@ function CandidateTable({
       },
       {
         id: 'price',
-        col: <col className="w-[140px]" />,
+        col: <col className="w-[160px]" />,
         header: <SortHeader label="최저가" sortKey="price" sort={sort} numeric onSort={onSort} />,
         sortValue: ({ unitPrice }) => unitPrice,
         cell: (candidate, _index, _column, rowState) => {
@@ -573,22 +578,15 @@ function CandidateTable({
     ]
   })
 
+  function renderHistory({ original }: DataTableRow<LabCandidate>) {
+    return <LabCandidatePriceHistory itemName={original.priceItemName} />
+  }
+
   return (
     <TableScroll>
-      <table className="table table-fixed table-wide table-wrap">
-        {table.colgroup}
-        <thead>{table.header}</thead>
-        <tbody>
-          {table.rows.map((row) => (
-            <Fragment key={row.id}>
-              <tr aria-selected={row.selected ? true : undefined}>{row.cells}</tr>
-              {row.expanded && (
-                <PriceHistoryRow itemName={row.original.priceItemName} columns={COLUMN_COUNT} />
-              )}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-wide">
+        <DataTable table={table} fixed wrap renderDetail={renderHistory} />
+      </div>
     </TableScroll>
   )
 }

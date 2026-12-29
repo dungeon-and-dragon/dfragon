@@ -123,8 +123,8 @@ export function OpsScreen({ page }: { page: OpsPageId }): React.JSX.Element {
   const jobs = useJobs()
   const readAt = jobs.data !== undefined ? new Date(jobs.dataUpdatedAt) : undefined
 
-  function handleRefresh(): void {
-    queryClient.invalidateQueries()
+  function handleRefresh(): Promise<void> {
+    return queryClient.invalidateQueries()
   }
 
   return (

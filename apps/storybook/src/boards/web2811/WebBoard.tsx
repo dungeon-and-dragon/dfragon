@@ -1,6 +1,13 @@
-import { ChevronDownIcon, CloseIcon, SearchIcon, ViewfinderIcon } from '@dfragon/ui'
+import {
+  Collapsible,
+  Drawer,
+  MotionChevron,
+  CloseIcon,
+  SearchIcon,
+  ViewfinderIcon
+} from '@dfragon/ui'
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '#testing/test-support/test-router'
 import { type CharacterTab, parseCharacterTabSearch } from '#pages/character'
 import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
@@ -109,17 +116,19 @@ function Navigation({
         {renderItem({ label: SCREEN_LABELS.blog, screen: 'blog' })}
       </div>
       {GROUPS.map((group) => (
-        <details className="web2811-nav-group" key={group.label} open>
-          <summary>
-            <ChevronDownIcon className="web2811-chevron" />
+        <Collapsible.Root className="web2811-nav-group" key={group.label} defaultOpen>
+          <Collapsible.Trigger className="web2811-heading">
+            <MotionChevron variant="tree" className="web2811-chevron" />
             {group.label}
-          </summary>
-          <ul>
-            {group.items.map((item) => (
-              <li key={item.label}>{renderItem(item)}</li>
-            ))}
-          </ul>
-        </details>
+          </Collapsible.Trigger>
+          <Collapsible.Panel>
+            <ul>
+              {group.items.map((item) => (
+                <li key={item.label}>{renderItem(item)}</li>
+              ))}
+            </ul>
+          </Collapsible.Panel>
+        </Collapsible.Root>
       ))}
     </nav>
   )
@@ -141,16 +150,12 @@ export function WebBoard({
   const navigate = useNavigate()
   const path = useRouterState({ select: ({ location }) => location.pathname })
   const routeSearch = useRouterState({ select: ({ location }) => location.search })
-  const navigationId = useId()
-  const drawer = useRef<HTMLDialogElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
+  const focusMain = useRef(false)
   const main = useRef<HTMLElement>(null)
   const grade = useTodayGrade()
 
   useLayoutEffect(() => {
-    const dialog = drawer.current
-
-    if (!drawerOpen || dialog === null) {
+    if (!drawerOpen) {
       return
     }
 
@@ -168,28 +173,19 @@ export function WebBoard({
       return
     }
 
-    dialog.showModal()
     mobile.addEventListener('change', closeOnDesktop)
 
     return () => {
       mobile.removeEventListener('change', closeOnDesktop)
-      dialog.close()
     }
   }, [drawerOpen])
-
-  function closeDrawer(): void {
-    setDrawerOpen(false)
-    requestAnimationFrame(() => menuButton.current?.focus())
-  }
 
   async function selectScreen(next: WebScreen): Promise<void> {
     setScreen(next)
     setDrawerOpen(false)
     window.scrollTo(0, 0)
 
-    if (drawerOpen) {
-      requestAnimationFrame(() => main.current?.focus({ preventScroll: true }))
-    }
+    focusMain.current = drawerOpen
 
     if (next === 'search') {
       await navigate({ to: '/', search: {} })
@@ -226,23 +222,18 @@ export function WebBoard({
   const screenLabel = legalPage ? LEGAL_LABELS[path] : SCREEN_LABELS[selectedScreen]
   const navigationScreen = legalPage ? null : selectedScreen
 
+  function returnFocus() {
+    if (focusMain.current) {
+      focusMain.current = false
+
+      return main.current
+    }
+
+    return true
+  }
+
   function openHome(): void {
     selectScreen('home')
-  }
-
-  function openDrawer(): void {
-    setDrawerOpen(true)
-  }
-
-  function cancelDrawer(event: React.SyntheticEvent<HTMLDialogElement>): void {
-    event.preventDefault()
-    closeDrawer()
-  }
-
-  function dismissDrawerOnBackdrop(event: React.MouseEvent<HTMLDialogElement>): void {
-    if (event.target === drawer.current) {
-      closeDrawer()
-    }
   }
 
   function renderScreen(): ReactNode {
@@ -297,18 +288,29 @@ export function WebBoard({
     <div className="web2811">
       <header className="web2811-mobile-bar">
         <div className="web2811-brand-group">
-          <button
-            ref={menuButton}
-            type="button"
-            aria-label="사이트 메뉴 열기"
-            aria-haspopup="dialog"
-            aria-controls={navigationId}
-            aria-expanded={drawerOpen}
-            className="web2811-icon-button"
-            onClick={openDrawer}
-          >
-            <span className="web2811-menu-lines" aria-hidden="true" />
-          </button>
+          <Drawer.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+            <Drawer.Trigger aria-label="사이트 메뉴 열기" className="web2811-icon-button">
+              <span className="web2811-menu-lines" aria-hidden="true" />
+            </Drawer.Trigger>
+            <Drawer.Popup
+              render={<div className="web2811-drawer" />}
+              finalFocus={returnFocus}
+              aria-label="사이트 메뉴"
+            >
+              <div className="site-sidebar-inner">
+                <header className="site-sidebar-header">
+                  {brand()}
+                  <div className="web2811-brand-group">
+                    <TodayGrade grade={grade} />
+                    <Drawer.Close className="web2811-icon-button" aria-label="사이트 메뉴 닫기">
+                      <CloseIcon className="web2811-chevron" />
+                    </Drawer.Close>
+                  </div>
+                </header>
+                <Navigation screen={navigationScreen} onSelect={selectScreen} />
+              </div>
+            </Drawer.Popup>
+          </Drawer.Root>
           {brand()}
         </div>
         <div className="web2811-brand-group">
@@ -337,33 +339,6 @@ export function WebBoard({
         <SiteFooter />
         <span className="web2811-build num">dev</span>
       </div>
-
-      <dialog
-        className="web2811-drawer"
-        aria-label="사이트 메뉴"
-        id={navigationId}
-        ref={drawer}
-        onCancel={cancelDrawer}
-        onClick={dismissDrawerOnBackdrop}
-      >
-        <div className="site-sidebar-inner">
-          <header className="site-sidebar-header">
-            {brand()}
-            <div className="web2811-brand-group">
-              <TodayGrade grade={grade} />
-              <button
-                type="button"
-                className="web2811-icon-button"
-                aria-label="사이트 메뉴 닫기"
-                onClick={closeDrawer}
-              >
-                <CloseIcon className="web2811-chevron" />
-              </button>
-            </div>
-          </header>
-          <Navigation screen={navigationScreen} onSelect={selectScreen} />
-        </div>
-      </dialog>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { Fragment, useLayoutEffect, useRef } from 'react'
-import { COLUMN_BAR_GROW, useChartBarGrow } from './useChartBarGrow'
+import { COLUMN_BAR_GROW } from '#shared/lib/animations/motion-tokens'
+import { useChartBarGrow } from './useChartBarGrow'
 import { type TooltipPlace, useChartTooltipSlide } from './useChartTooltipSlide'
 import { TOOLTIP_CLASS, TOOLTIP_COUNT_CLASS, TOOLTIP_TITLE_CLASS } from './plot-layout'
 import { useChartHover } from './useChartHover'

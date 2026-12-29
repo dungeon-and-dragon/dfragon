@@ -1,6 +1,6 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { ChevronDownIcon } from '@dfragon/ui'
-import { useRef, useState } from 'react'
+import { Collapsible, MotionChevron } from '@dfragon/ui'
+import { type ReactNode, useRef, useState } from 'react'
 import type { ActivitySummary, AdventureActivity } from '#entities/adventure-guild'
 import anton from '#shared/assets/clear-content-backgrounds/anton.webp'
 import apocalypse from '#shared/assets/clear-content-backgrounds/apocalypse.webp'
@@ -28,7 +28,7 @@ const HARD_BADGE = 'badge bg-danger-weak text-fg-danger'
 const HARD_STAGES = new Set(['하드', '극'])
 const MUTED_LABEL = 'text-xs font-medium text-fg-muted'
 const ROW =
-  'relative flex min-h-12 items-center gap-2 overflow-hidden rounded-control bg-control px-4 py-1 max-md:px-2'
+  'relative mb-1 flex min-h-12 items-center gap-2 overflow-hidden rounded-control bg-control px-4 py-1 max-md:px-2'
 const SHADE =
   'absolute inset-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_0%,color-mix(in_srgb,var(--color-canvas)_70%,transparent)_35%,color-mix(in_srgb,var(--color-canvas)_50%,transparent)_55%,color-mix(in_srgb,var(--color-canvas)_90%,transparent)_75%,color-mix(in_srgb,var(--color-canvas)_95%,transparent)_100%)]'
 
@@ -180,11 +180,15 @@ function StageCountItem({ stage, count }: StageCount): React.JSX.Element {
   )
 }
 
+function renderRows({ children }: { children?: ReactNode }) {
+  return <>{children}</>
+}
+
 function ClearRowItem({ row }: { row: ClearRow }): React.JSX.Element {
   const background = BACKGROUNDS.get(row.name)
 
   return (
-    <li className={ROW}>
+    <div className={ROW}>
       {background !== undefined && (
         <>
           <span
@@ -216,7 +220,7 @@ function ClearRowItem({ row }: { row: ClearRow }): React.JSX.Element {
           )
         })}
       </span>
-    </li>
+    </div>
   )
 }
 
@@ -248,7 +252,7 @@ function PastContentToggle({
       >
         지난 시즌
         <span ref={arrowRef} className="inline-flex">
-          <ChevronDownIcon className={`size-icon-sm ${shown ? 'rotate-180' : ''}`} />
+          <MotionChevron variant="flip" open={shown} className="size-icon-sm" />
         </span>
       </button>
     </div>
@@ -289,9 +293,8 @@ export function SeasonClearsView({
 
   const seasonStartsAt = range !== null ? Date.parse(range.startsAt) : Number.NEGATIVE_INFINITY
   const pastCount = rows.filter((row) => isPastSeasonContent(row, seasonStartsAt)).length
-  const shownRows = showsPast
-    ? rows
-    : rows.filter((row) => !isPastSeasonContent(row, seasonStartsAt))
+  // 모든 행이 접힐 때는 목록 위아래 여백도 첫 행과 마지막 행 안에서 함께 줄인다.
+  const listSpacing = pastCount === rows.length ? 'py-0 *:first:*:mt-3 *:last:*:mb-3' : 'pt-3 pb-2'
 
   function togglePast(): void {
     setShowsPast((shows) => !shows)
@@ -299,13 +302,25 @@ export function SeasonClearsView({
 
   return (
     <section aria-label="시즌 클리어" className="section min-w-0">
-      {shownRows.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1 px-4 py-3">
-          {shownRows.map((row) => (
-            <ClearRowItem key={row.key} row={row} />
-          ))}
-        </ul>
-      )}
+      <ul className={`m-0 flex list-none flex-col px-4 empty:hidden ${listSpacing}`}>
+        {rows.map((row) => {
+          if (!isPastSeasonContent(row, seasonStartsAt)) {
+            return (
+              <li key={row.key}>
+                <ClearRowItem row={row} />
+              </li>
+            )
+          }
+
+          return (
+            <Collapsible.Root key={row.key} open={showsPast} render={renderRows}>
+              <Collapsible.Panel render={<li />}>
+                <ClearRowItem row={row} />
+              </Collapsible.Panel>
+            </Collapsible.Root>
+          )
+        })}
+      </ul>
       {pastCount > 0 && (
         <PastContentToggle count={pastCount} shown={showsPast} onToggle={togglePast} />
       )}

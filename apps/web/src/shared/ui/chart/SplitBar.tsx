@@ -1,6 +1,7 @@
 import { numberFormatter } from '@dfragon/lib/number-format'
 import { useRef } from 'react'
-import { SPLIT_BAR_REVEAL, useChartReveal } from './useChartReveal'
+import { SPLIT_BAR_REVEAL } from '#shared/lib/animations/motion-tokens'
+import { useChartReveal } from './useChartReveal'
 import { type TooltipPlace, useChartTooltipSlide } from './useChartTooltipSlide'
 import { splitLabelShown } from './chart-geometry'
 import { ChartTooltip } from './plot-parts'

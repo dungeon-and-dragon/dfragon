@@ -5,7 +5,7 @@ import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
 import { RecentAdventureList } from './RecentAdventureList'
 
 const iconButton =
-  'inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset hover:text-fg'
+  'inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset transition-colors hover:text-fg'
 
 export function AdventureNameForm({
   initialName,

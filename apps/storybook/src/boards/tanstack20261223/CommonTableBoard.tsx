@@ -2,8 +2,7 @@ import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   Checkbox,
-  ChevronDownIcon,
-  ChevronUpIcon,
+  MotionChevron,
   DataTable,
   IconButton,
   PinIcon,
@@ -92,7 +91,7 @@ function SortHeading({
           {label}
           {sort && (
             <span className="tanstack-sort-order" aria-hidden="true">
-              {sort === 'asc' ? <ChevronUpIcon /> : <ChevronDownIcon />}
+              <MotionChevron variant="flip" open={sort === 'asc'} />
               {formatNumber(column.sortIndex + 1)}
             </span>
           )}

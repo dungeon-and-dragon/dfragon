@@ -827,12 +827,33 @@ it('자동 공격과 사용 공격을 별도 행으로 비교하고 합계를 �
   }
   await show('보스 데미지')
   await vi.waitFor(() => expect(container.textContent).toContain('합성 보스'))
-  expect(container.textContent).toContain('장비점수 기준 버프')
-  expect(container.textContent).toContain('일부 장비 스킬 옵션 제외')
+  const toggle = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === '장비점수 기준 버프, 평상시'
+  )!
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(container.textContent).not.toContain('최고 속성 강화, 크리티컬 확정')
+  const arrow = toggle.querySelector(':scope > .motion-chevron-tree')
+  expect(arrow).not.toBeNull()
+  const bossRows = rows()
+
+  await act(async () => toggle.click())
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(toggle.hasAttribute('data-panel-open')).toBe(true)
+  expect(toggle.querySelector(':scope > .motion-chevron-tree')).toBe(arrow)
+  const summary = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+  expect(summary?.textContent).toContain('최고 속성 강화, 크리티컬 확정')
+  expect(summary?.textContent).toContain('일부 장비 스킬 옵션 제외')
   expect(rows().map((r) => r.slice(2))).toEqual([
     ['1.2%', '+20%'],
     ['0.8%', '-20%']
   ])
+
+  await act(async () => toggle.click())
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(toggle.hasAttribute('data-panel-open')).toBe(false)
+  expect(toggle.querySelector(':scope > .motion-chevron-tree')).toBe(arrow)
+  await expect.poll(() => summary?.isConnected).toBe(false)
+  expect(rows()).toEqual(bossRows)
   await show('스킬 퍼쿨')
   expect(rows()).toHaveLength(2)
   expect(rows()[1]?.[2]).toBe('+25%')

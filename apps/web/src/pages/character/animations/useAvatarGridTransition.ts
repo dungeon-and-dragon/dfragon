@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import { useLayoutEffect, useRef } from 'react'
-import { useMotionAllowed } from '#shared/lib/animations/gsap-motion'
+import { cssMotion } from '#shared/lib/animations/motion-tokens'
+import { finishOnReduce, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
 
 export function useAvatarGridTransition(showOptions: boolean) {
   const grid = useRef<HTMLUListElement>(null)
@@ -8,7 +9,7 @@ export function useAvatarGridTransition(showOptions: boolean) {
   const motion = useMotionAllowed()
 
   function captureRows(): void {
-    if (grid.current && motion.current) {
+    if (grid.current && motion.current.allowed) {
       previousRows.current = getComputedStyle(grid.current).gridTemplateRows
     }
   }
@@ -17,19 +18,23 @@ export function useAvatarGridTransition(showOptions: boolean) {
     const element = grid.current
     const from = previousRows.current
     previousRows.current = ''
-    if (!element || !from || !motion.current) {
+
+    if (!element || !from || !motion.current.allowed) {
       return
     }
 
-    const to = getComputedStyle(element).gridTemplateRows
+    const style = getComputedStyle(element)
+    const to = style.gridTemplateRows
+    const { seconds: duration, ease } = cssMotion(style, 'state')
+
     const context = gsap.context(() => {
       gsap.fromTo(
         element,
         { gridTemplateRows: from },
         {
           gridTemplateRows: to,
-          duration: 0.32,
-          ease: 'power3.out',
+          duration,
+          ease,
           clearProps: 'gridTemplateRows'
         }
       )
@@ -39,14 +44,14 @@ export function useAvatarGridTransition(showOptions: boolean) {
         {
           opacity: 1,
           y: 0,
-          duration: 0.23,
-          ease: 'power2.out',
+          duration,
+          ease,
           clearProps: 'opacity,transform'
         }
       )
     }, element)
 
-    return () => context.revert()
+    return finishOnReduce(motion, () => context.revert())
   }, [showOptions, motion])
 
   return { grid, captureRows }

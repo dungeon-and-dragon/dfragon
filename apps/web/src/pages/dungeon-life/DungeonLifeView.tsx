@@ -1,5 +1,13 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { CheckIcon, ChevronRightIcon, CloseIcon, IconButton, Tabs, Tooltip } from '@dfragon/ui'
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  Collapsible,
+  IconButton,
+  Tabs,
+  Tooltip
+} from '@dfragon/ui'
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ItemName } from '#entities/character'
 import { BottomSheet } from '#shared/ui/BottomSheet'
@@ -249,7 +257,7 @@ function EntryButton({
     <button
       type="button"
       ref={selected ? buttonRef : undefined}
-      className={`focus-ring-inset scroll-mt-(--site-sticky-top) cursor-pointer text-xs hover:bg-surface ${entry.kind === 'recipe' ? tileStyle : rowStyle} ${selectedStyle}`}
+      className={`focus-ring-inset scroll-mt-(--site-sticky-top) cursor-pointer text-xs transition-colors hover:bg-surface ${entry.kind === 'recipe' ? tileStyle : rowStyle} ${selectedStyle}`}
       aria-label={entry.item.name}
       aria-pressed={selected}
       aria-haspopup={narrow ? 'dialog' : undefined}
@@ -379,7 +387,12 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
     setGroup(target?.kind === 'offer' ? target.offer.seller : '')
     setSource('')
     setClosedGroups(new Set())
-    setPicked(target)
+
+    // 작물 효율로 이동하면 재료 목록이 사라져도 시트가 닫히는 동안 선택한 재료를 표시한다.
+    if (next !== CROPS_TAB || !narrow || !sheetOpen) {
+      setPicked(target)
+    }
+
     setSheetOpen(target !== undefined && narrow)
     listScroll.current?.scrollTo?.({ top: 0 })
     detailScroll.current?.scrollTo?.({ top: 0 })
@@ -491,9 +504,10 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   }
 
   const position = selected ? visibleEntries.indexOf(selected) : 0
-  const details = selected && (
+  const detailEntry = narrow && tab === CROPS_TAB ? picked : selected
+  const details = detailEntry && (
     <EntryDetails
-      entry={selected}
+      entry={detailEntry}
       details={{ catalog, entries, openEntry, openCrops }}
       gallery={{
         index: position,
@@ -562,36 +576,34 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
                   toggleGroup(name)
                 }
 
-                const buttons =
-                  expanded &&
-                  groupEntries.map((entry) => (
-                    <EntryButton
-                      key={
-                        entry.kind === 'offer'
-                          ? `${entry.offer.group}-${entry.item.name}`
-                          : entry.item.name
-                      }
-                      entry={entry}
-                      catalog={catalog}
-                      entries={entries}
-                      selected={entry === selected}
-                      onPick={pick}
-                      buttonRef={setSelectedButton}
-                      tooltip={tileTooltip}
-                      narrow={narrow}
-                    />
-                  ))
+                const buttons = groupEntries.map((entry) => (
+                  <EntryButton
+                    key={
+                      entry.kind === 'offer'
+                        ? `${entry.offer.group}-${entry.item.name}`
+                        : entry.item.name
+                    }
+                    entry={entry}
+                    catalog={catalog}
+                    entries={entries}
+                    selected={entry === selected}
+                    onPick={pick}
+                    buttonRef={setSelectedButton}
+                    tooltip={tileTooltip}
+                    narrow={narrow}
+                  />
+                ))
 
                 return (
-                  <section key={name}>
-                    <RecipeGroupHeading
-                      name={name}
-                      count={groupEntries.length}
-                      expanded={expanded}
-                      onToggle={toggle}
-                    />
-                    {expanded &&
-                      (hasRecipeTiles ? (
+                  <Collapsible.Root
+                    key={name}
+                    render={<section />}
+                    open={expanded}
+                    onOpenChange={toggle}
+                  >
+                    <RecipeGroupHeading name={name} count={groupEntries.length} />
+                    <Collapsible.Panel inert={!expanded}>
+                      {hasRecipeTiles ? (
                         <RecipeTiles label={`${name} 제작법`} showNames={tab === OBJECTS_TAB}>
                           {buttons}
                         </RecipeTiles>
@@ -605,8 +617,9 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
                         >
                           {buttons}
                         </div>
-                      ))}
-                  </section>
+                      )}
+                    </Collapsible.Panel>
+                  </Collapsible.Root>
                 )
               })}
               {visible.length === 0 && (
@@ -619,7 +632,7 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
       {narrow && (
         <BottomSheet
           open={sheetOpen && selected !== undefined}
-          title={TAB_LABELS[tab] ?? '아이템 상세'}
+          title={TAB_LABELS[detailEntry?.tab ?? tab] ?? '아이템 상세'}
           onOpenChange={setSheetOpen}
           finalFocus={restoreSheetFocus}
           popupRef={sheetScroll}

@@ -1,36 +1,47 @@
 import gsap from 'gsap'
-import { CustomEase } from 'gsap/CustomEase'
 import { type RefObject, useLayoutEffect, useRef } from 'react'
-
-gsap.registerPlugin(CustomEase)
 
 export const MOTION_QUERY = '(prefers-reduced-motion: no-preference)'
 
-export type Motion = Readonly<{ seconds: number; ease: gsap.EaseFunction }>
+type MotionState = { allowed: boolean; finish: (() => void) | undefined }
+export type MotionPreference = RefObject<MotionState>
 
-export function cubicBezier(id: string, curve: string): gsap.EaseFunction {
-  return CustomEase.create(id, curve)
-}
-
-const TOOLTIP_EASE = cubicBezier('tooltip', '0.2,0,0,1')
-export const TOOLTIP_SLIDE: Motion = { seconds: 0.2, ease: TOOLTIP_EASE }
-export const TOOLTIP_FADE: Motion = { seconds: 0.12, ease: TOOLTIP_EASE }
-
-export function useMotionAllowed(): RefObject<boolean> {
-  const allowed = useRef(false)
+// 설정을 다시 켜도 이미 그린 차트의 진입 모션을 재생하지 않는다.
+export function useMotionAllowed(): MotionPreference {
+  const preference = useRef<MotionState>({ allowed: false, finish: undefined })
 
   useLayoutEffect(() => {
     const media = gsap.matchMedia()
+    const state = preference.current
+
     media.add(MOTION_QUERY, () => {
-      allowed.current = true
+      state.allowed = true
 
       return () => {
-        allowed.current = false
+        state.allowed = false
+        state.finish?.()
       }
     })
 
-    return () => media.revert()
+    return () => {
+      state.finish = undefined
+      media.revert()
+    }
   }, [])
 
-  return allowed
+  return preference
+}
+
+export function finishOnReduce(
+  preference: MotionPreference,
+  finish: () => void,
+  cleanup = finish
+): () => void {
+  const state = preference.current
+  state.finish = finish
+
+  return () => {
+    state.finish = undefined
+    cleanup()
+  }
 }

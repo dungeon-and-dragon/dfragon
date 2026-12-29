@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ChangeEvent } from 'react'
 import { Button } from './button'
 import { Checkbox } from './checkbox'
+import { MotionChevron } from './collapsible'
 import { DataTable, type DataTableProps } from './data-table'
 import { IconButton } from './icon-button'
 import {
@@ -457,7 +458,7 @@ function SelectionAndDetailTable() {
                   type="button"
                   aria-label={`${row.characterName} 상세`}
                   aria-expanded={rowState.expanded}
-                  icon={rowState.expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                  icon={<MotionChevron variant="tree" open={rowState.expanded} />}
                   onClick={handleToggleExpand}
                 />
                 <span>{row.characterName}</span>
@@ -621,7 +622,7 @@ function PaginatedTable() {
                   type="button"
                   aria-label={`${row.characterName} 상세`}
                   aria-expanded={rowState.expanded}
-                  icon={rowState.expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                  icon={<MotionChevron variant="tree" open={rowState.expanded} />}
                   onClick={handleToggleExpand}
                 />
                 <span>{row.characterName}</span>

@@ -27,6 +27,7 @@
 }
 
 .orb-comparison-dungeon-link {
+  transition: color var(--duration-hover) var(--ease-standard);
   display: inline-flex;
   margin: 0;
   padding: 0;
@@ -103,6 +104,7 @@
 }
 
 .orb-comparison-choice {
+  transition: background-color var(--duration-hover) var(--ease-standard);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   border-inline-start: var(--spacing-1) solid transparent;
@@ -165,6 +167,13 @@
 
   .orb-comparison-picker {
     border-inline-end: 1px solid var(--color-line);
+  }
+
+  .orb-comparison-picker > .collapsible-panel {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    flex: 1;
   }
 
   .orb-comparison-options,
@@ -257,15 +266,7 @@
     display: none;
   }
 
-  .orb-comparison-picker-toggle[aria-expanded='true'] svg {
-    transform: rotate(180deg);
-  }
-
-  .orb-comparison-options[data-expanded='false'] {
-    display: none;
-  }
-
-  .orb-comparison-picker-toggle + .orb-comparison-options .orb-comparison-dungeons {
+  .orb-comparison-picker-toggle + .collapsible-panel .orb-comparison-dungeons {
     border-top: 1px solid var(--color-line);
   }
 

@@ -34,6 +34,7 @@ export const checkJobs = [
       pnpm('format:check'),
       pnpm('check:writing'),
       pnpm('check:docs'),
+      pnpm('check:motion'),
       pnpm('check:ui-numbers')
     ]
   },

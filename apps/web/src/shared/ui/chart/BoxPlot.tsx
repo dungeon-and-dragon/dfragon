@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { BOX_PLOT_REVEAL, useChartReveal } from './useChartReveal'
+import { BOX_PLOT_REVEAL } from '#shared/lib/animations/motion-tokens'
+import { useChartReveal } from './useChartReveal'
 import { useChartTooltipSlide } from './useChartTooltipSlide'
 import { BoxPlotLegend } from './ChartLegend'
 import {

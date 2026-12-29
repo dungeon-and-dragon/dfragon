@@ -296,6 +296,9 @@ catalogs:
     pngjs:
       specifier: 7.0.0
       version: 7.0.0
+    postcss:
+      specifier: 8.5.32
+      version: 8.5.32
     prisma:
       specifier: 7.10.1
       version: 7.10.1
@@ -366,6 +369,9 @@ importers:
       node:
         specifier: runtime:26.15.1
         version: runtime:26.15.1
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.32
       typescript:
         specifier: catalog:parser
         version: 6.0.2

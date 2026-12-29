@@ -243,12 +243,15 @@ it('첫 보주의 효과와 가격 하나를 먼저 보여 주고 선택하면 �
   expect(main?.textContent).toBe('모든 속성 강화 +25')
   expect(main?.nextElementSibling?.textContent).toBe('올스탯 +100')
   expect(main?.nextElementSibling?.classList.contains('text-fg-muted')).toBe(true)
-  expect(container.querySelector('.auction-orbs-toggle')?.getAttribute('aria-expanded')).toBe(
-    'false'
-  )
-  expect(container.querySelector('.auction-orbs-options')?.getAttribute('data-expanded')).toBe(
-    'false'
-  )
+  const toggle = container.querySelector<HTMLButtonElement>('.auction-orbs-toggle')!
+  const panel = container.querySelector<HTMLElement>('.auction-orbs-picker > .collapsible-panel')!
+
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(panel.hidden).toBe(true)
+  expect(document.activeElement).toBe(toggle)
+  await act(async () => toggle.click())
+  expect(panel.hidden).toBe(false)
+  expect(toggle.getAttribute('aria-controls')).toBe(panel.id)
 
   await selectOrb('더러운 피를 흘리는 자')
   await waitFor('캐릭터4')

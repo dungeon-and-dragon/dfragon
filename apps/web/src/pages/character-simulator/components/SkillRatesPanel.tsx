@@ -1,4 +1,12 @@
-import { ChipGroup, DataTable, type TableColumn, TableScroll, useDataTable } from '@dfragon/ui'
+import {
+  ChipGroup,
+  Collapsible,
+  DataTable,
+  MotionChevron,
+  type TableColumn,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
 import { useId, useMemo, useState } from 'react'
 import {
   EVOLUTION_NUMERALS,
@@ -410,13 +418,18 @@ function BossSummary({ boss }: { boss: BossDamage }): React.JSX.Element {
         <span className="text-xs text-fg-muted">최대 HP</span>
         <span className="num">{integer.format(boss.maxHp)}</span>
       </div>
-      <details className="relative text-xs text-fg-muted open:bg-surface">
-        <summary className="cursor-pointer">장비점수 기준 버프, 평상시</summary>
-        <p className="mt-2">최고 속성 강화, 크리티컬 확정</p>
-        <p>진각, 그로기, 카운터, 빛의 성역 추가 효과 제외</p>
-        <p>HP와 데미지 압축 방식은 추정값입니다.</p>
-        {boss.incompleteEquipment && <p>일부 장비 스킬 옵션 제외</p>}
-      </details>
+      <Collapsible.Root className="relative max-w-full text-xs text-fg-muted data-[open]:bg-surface">
+        <Collapsible.Trigger className="focus-ring flex w-full cursor-pointer items-center gap-1 text-left">
+          <MotionChevron variant="tree" />
+          장비점수 기준 버프, 평상시
+        </Collapsible.Trigger>
+        <Collapsible.Panel>
+          <p className="mt-2">최고 속성 강화, 크리티컬 확정</p>
+          <p>진각, 그로기, 카운터, 빛의 성역 추가 효과 제외</p>
+          <p>HP와 데미지 압축 방식은 추정값입니다.</p>
+          {boss.incompleteEquipment && <p>일부 장비 스킬 옵션 제외</p>}
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </div>
   )
 }

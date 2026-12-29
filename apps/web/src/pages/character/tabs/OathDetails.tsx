@@ -1,5 +1,5 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { ChevronDownIcon, Popover } from '@dfragon/ui'
+import { MotionChevron, Popover } from '@dfragon/ui'
 import {
   ItemIcon,
   itemRarityOfGrade,
@@ -54,7 +54,7 @@ function OathOptionCards({ options }: { options: readonly OathOptionCard[] }): R
             delay={100}
             aria-current={option.picked || undefined}
             disabled={option.effect === null}
-            className={`group flex min-w-0 items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:text-xs enabled:cursor-pointer hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface ${option.picked ? 'bg-surface font-semibold text-signal max-sm:grow' : 'shrink-0 text-fg-muted'}`}
+            className={`flex min-w-0 items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:text-xs enabled:cursor-pointer transition-colors hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface ${option.picked ? 'bg-surface font-semibold text-signal max-sm:grow' : 'shrink-0 text-fg-muted'}`}
           >
             <img
               src={option.icon}
@@ -65,10 +65,7 @@ function OathOptionCards({ options }: { options: readonly OathOptionCard[] }): R
               {option.name}
             </span>
             {option.picked && option.effect !== null && (
-              <ChevronDownIcon
-                aria-hidden="true"
-                className="size-icon-sm shrink-0 transition-transform max-sm:ml-auto group-data-[popup-open]:rotate-180"
-              />
+              <MotionChevron variant="flip" className="size-icon-sm max-sm:ml-auto" />
             )}
           </Popover.Trigger>
           {option.effect !== null && (
@@ -115,7 +112,7 @@ function OathCrystals({
         <Popover.Trigger
           openOnHover
           delay={100}
-          className="group flex max-w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:w-full max-sm:text-xs hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface [&_img]:border-0 [&_img]:bg-transparent"
+          className="flex max-w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1 @min-[1100px]:py-0 text-left text-sm max-sm:w-full max-sm:text-xs transition-colors hover:bg-surface focus-visible:outline-signal data-[popup-open]:bg-surface [&_img]:border-0 [&_img]:bg-transparent"
         >
           <span className="flex min-w-0 grow flex-wrap items-center gap-x-4 gap-y-2 max-sm:flex-nowrap max-sm:gap-x-2">
             {info !== null && (
@@ -145,10 +142,7 @@ function OathCrystals({
               })}
             </span>
           </span>
-          <ChevronDownIcon
-            aria-hidden="true"
-            className="size-icon-sm shrink-0 text-fg-subtle transition-transform group-data-[popup-open]:rotate-180"
-          />
+          <MotionChevron variant="flip" className="size-icon-sm text-fg-subtle" />
         </Popover.Trigger>
         <Popover.Popup
           initialFocus={false}

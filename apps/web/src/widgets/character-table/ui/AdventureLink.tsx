@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ClientOnly, Link } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { readOwnedAdventures, useAccountSession } from '#entities/account'
 import {
   type AdventureAffiliation,
@@ -81,8 +80,7 @@ function LiveAdventureLink({
       ) : (
         name
       )}
-      {open !== undefined &&
-        createPortal(<PublicAdventureRosterDialog adventure={open} close={close} />, document.body)}
+      {open !== undefined && <PublicAdventureRosterDialog adventure={open} close={close} />}
     </span>
   )
 }

@@ -1,12 +1,19 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Button, ChevronDownIcon, ItemDetailCard, RefreshIcon, Tabs, Tooltip } from '@dfragon/ui'
+import {
+  Button,
+  Collapsible,
+  MotionChevron,
+  ItemDetailCard,
+  RefreshIcon,
+  Tabs,
+  Tooltip
+} from '@dfragon/ui'
 import { cardOptionRows } from '@dfragon/lib/enchant-options'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
   type ComponentProps,
   type UIEvent,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState
@@ -166,11 +173,23 @@ function ComparisonLayout({ startsSelected }: ComparisonLayoutProps) {
   const restorePickerFocus = useRef(false)
   const orbList = useRef<HTMLDivElement>(null)
   const table = useRef<HTMLDivElement>(null)
-  const listId = useId()
+  const [desktop] = useState(() => window.matchMedia('(width >= 768px)'))
+  const [wide, setWide] = useState(desktop.matches)
+  const showOptions = wide || selection === null || expanded
   const orb = selection?.orb ?? defaultOrb
   const selectedDungeon = selection?.dungeon
 
   useEffect(() => () => window.clearTimeout(refreshTimer.current), [])
+
+  useLayoutEffect(() => {
+    function resize() {
+      setWide(desktop.matches)
+    }
+
+    desktop.addEventListener('change', resize)
+
+    return () => desktop.removeEventListener('change', resize)
+  }, [desktop])
 
   useLayoutEffect(() => {
     const list = orbList.current
@@ -212,7 +231,7 @@ function ComparisonLayout({ startsSelected }: ComparisonLayoutProps) {
   }
 
   function selectOrb(dungeon: Content, next: Orb): void {
-    restorePickerFocus.current = expanded
+    restorePickerFocus.current = !wide && expanded
     setSelection({ dungeon, orb: next })
     setCategory('recommended')
     setExpanded(false)
@@ -240,10 +259,6 @@ function ComparisonLayout({ startsSelected }: ComparisonLayoutProps) {
     }
   }
 
-  function togglePicker(): void {
-    setExpanded(!expanded)
-  }
-
   function changeCategory(next: unknown): void {
     if (next === 'recommended' || next === 'same' || next === 'unknown') {
       setCategory(next)
@@ -259,61 +274,65 @@ function ComparisonLayout({ startsSelected }: ComparisonLayoutProps) {
   return (
     <div className="orb-comparison-board">
       <h1 className="sr-only">마부 현황</h1>
-      <section aria-label="보주 선택" className="orb-comparison-picker">
+      <Collapsible.Root
+        render={<section aria-label="보주 선택" />}
+        className="orb-comparison-picker"
+        open={showOptions}
+        onOpenChange={setExpanded}
+      >
         {selection !== null && (
-          <button
+          <Collapsible.Trigger
             ref={picker}
             type="button"
             className="orb-comparison-picker-toggle focus-ring"
-            aria-controls={listId}
-            aria-expanded={expanded}
-            onClick={togglePicker}
           >
             <OrbIcon orb={orb} />
             <span className="min-w-0 grow truncate text-sm font-semibold">{orb.name}</span>
-            <ChevronDownIcon aria-hidden="true" className="size-icon-sm shrink-0" />
-          </button>
+            <MotionChevron variant="flip" className="size-icon-sm" />
+          </Collapsible.Trigger>
         )}
-        <div id={listId} data-expanded={expanded} className="orb-comparison-options">
-          <nav aria-label="던전 바로가기" className="orb-comparison-dungeons">
-            {dungeons.map(({ value, label }) => {
-              function jump(): void {
-                jumpToDungeon(value)
-              }
+        <Collapsible.Panel keepMounted inert={!showOptions}>
+          <div className="orb-comparison-options">
+            <nav aria-label="던전 바로가기" className="orb-comparison-dungeons">
+              {dungeons.map(({ value, label }) => {
+                function jump(): void {
+                  jumpToDungeon(value)
+                }
 
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  className="orb-comparison-dungeon-link focus-ring"
-                  aria-current={activeDungeon === value ? 'location' : undefined}
-                  onClick={jump}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </nav>
-          <div ref={orbList} onScroll={syncDungeon} className="orb-comparison-list">
-            {dungeons.map(({ value, label, orbs: dungeonOrbs }) => (
-              <section key={value} data-dungeon={value} className="orb-comparison-dungeon">
-                <h2 className="orb-comparison-dungeon-title">{label}</h2>
-                <ul className="orb-comparison-orbs">
-                  {dungeonOrbs.map((item) => (
-                    <OrbRow
-                      key={item.id}
-                      orb={item}
-                      dungeon={value}
-                      selected={value === selectedDungeon && item.id === orb.id}
-                      onSelect={selectOrb}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    className="orb-comparison-dungeon-link focus-ring"
+                    aria-current={activeDungeon === value ? 'location' : undefined}
+                    onClick={jump}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </nav>
+            <div ref={orbList} onScroll={syncDungeon} className="orb-comparison-list">
+              {dungeons.map(({ value, label, orbs: dungeonOrbs }) => (
+                <section key={value} data-dungeon={value} className="orb-comparison-dungeon">
+                  <h2 className="orb-comparison-dungeon-title">{label}</h2>
+                  <ul className="orb-comparison-orbs">
+                    {dungeonOrbs.map((item) => (
+                      <OrbRow
+                        key={item.id}
+                        orb={item}
+                        dungeon={value}
+                        selected={value === selectedDungeon && item.id === orb.id}
+                        onSelect={selectOrb}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </Collapsible.Panel>
+      </Collapsible.Root>
       <section
         aria-label="보주 비교"
         data-selected={selection !== null}

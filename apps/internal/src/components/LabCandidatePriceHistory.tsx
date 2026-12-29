@@ -128,18 +128,10 @@ function HistoryBody({ itemName }: { itemName: string }): React.JSX.Element {
   return <HistoryList entries={changedEntries(entries)} />
 }
 
-export function PriceHistoryRow({
-  itemName,
-  columns
-}: {
-  itemName: string
-  columns: number
-}): React.JSX.Element {
+export function LabCandidatePriceHistory({ itemName }: { itemName: string }): React.JSX.Element {
   return (
-    <tr>
-      <td colSpan={columns} className="bg-surface">
-        <HistoryBody itemName={itemName} />
-      </td>
-    </tr>
+    <div className="bg-surface px-4 py-2">
+      <HistoryBody itemName={itemName} />
+    </div>
   )
 }

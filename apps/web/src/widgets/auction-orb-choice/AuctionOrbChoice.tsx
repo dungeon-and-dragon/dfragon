@@ -68,7 +68,9 @@ function AuctionOrbCard({ orb, selected, onSelect, count, pending }: CardProps) 
   }
 
   return (
-    <article className={`relative flex min-w-0 flex-col gap-2 rounded-control border p-3 ${tone}`}>
+    <article
+      className={`relative flex min-w-0 flex-col gap-2 rounded-control border p-3 transition-colors ${tone}`}
+    >
       <div className="flex items-center gap-2">
         {orb.icon ? (
           <img width={28} height={28} alt="" src={orb.icon} className="shrink-0 rounded-icon" />

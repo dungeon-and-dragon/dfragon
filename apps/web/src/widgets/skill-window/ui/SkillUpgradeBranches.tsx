@@ -12,7 +12,7 @@ import { ENHANCEMENT_LABELS } from '#widgets/skill-window/lib/upgrade-labels'
 import { PIXELATED } from './skill-classes'
 
 const BRANCH =
-  'box-border inline-flex min-h-[28px] w-full min-w-0 items-center gap-2 rounded-control border px-2 py-1 text-left text-xs leading-tight'
+  'box-border inline-flex transition-colors min-h-[28px] w-full min-w-0 items-center gap-2 rounded-control border px-2 py-1 text-left text-xs leading-tight'
 const BRANCH_IDLE = 'border-dashed border-line-strong bg-surface text-fg-subtle hover:bg-control'
 const BRANCH_PICKED = 'border-solid border-signal bg-inset font-semibold text-fg shadow-selected'
 

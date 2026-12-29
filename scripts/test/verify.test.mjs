@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import {
   affectedWorkspaces,
+  checkJobs,
   readWorkspaces,
   runJobs,
   selectJobs,
@@ -504,4 +505,13 @@ test('전체 검사가 실패하면 같은 내용의 이전 성공도 재사용�
   assert.equal(verify(jobsWith('3'), { cwd: repository }), 1)
   assert.equal(verify(jobsWith(), { cwd: repository, cached: true }), 0)
   assert.equal(await ranCount(), 3)
+})
+
+test('웹 앱 파일만 바뀌어도 공용 모션 검사를 실행한다', () => {
+  const affected = affectedWorkspaces(['apps/web/src/App.tsx'], readWorkspaces())
+  const jobs = selectJobs(checkJobs, affected)
+  const checks = jobs.find(({ job }) => job === 'static').commands
+
+  assert.ok(checks.some(([command, script]) => command === 'pnpm' && script === 'check:motion'))
+  assert.ok(!jobs.some(({ job }) => job === 'packages'))
 })

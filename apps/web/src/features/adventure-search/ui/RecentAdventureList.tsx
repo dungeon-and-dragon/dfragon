@@ -106,7 +106,7 @@ function RecentAdventureItem({
   }
 
   return (
-    <li className="flex items-center gap-2 border-b border-line pr-4 last:border-b-0 hover:bg-inset">
+    <li className="flex items-center gap-2 border-b border-line pr-4 last:border-b-0 transition-colors hover:bg-inset">
       <button
         type="button"
         data-search-history-item=""

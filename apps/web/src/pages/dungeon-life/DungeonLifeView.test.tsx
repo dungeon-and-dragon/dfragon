@@ -82,7 +82,15 @@ it('작물별 씨앗값과 순이익을 계산하고 동률은 재배 시간이 
   await click('작물', cropTable()!)
 
   expect(cropRows().map(([name]) => name)).toEqual(['달콩', '별콩'])
-  expect(cropTable()?.querySelector('th[aria-sort="ascending"]')?.textContent).toBe('작물')
+  const ascending = cropTable()?.querySelector('th[aria-sort="ascending"]')
+  const arrow = ascending?.querySelector('svg[data-open]')
+
+  expect(ascending?.textContent).toBe('작물')
+  expect(arrow).toBeTruthy()
+
+  await click('작물', cropTable()!)
+  expect(cropTable()?.querySelector('th[aria-sort="descending"] svg')).toBe(arrow)
+  expect(arrow?.hasAttribute('data-open')).toBe(false)
 })
 
 it('의뢰 손님 순이익을 계산해 1P당 높은 순으로 표시하고 작물 도감을 연다', async () => {
@@ -268,6 +276,61 @@ it('제작법의 재료, 사용처, 제작서 판매처를 왕복한다', async 
   await click('제작법 보기', detail())
 
   expect(detail().querySelector('h2')?.textContent).toBe('빛나는 실')
+})
+
+it('모바일에서 옷을 확대하면 시트 위에 배경이 따로 생기고 확대 창만 먼저 닫힌다', async () => {
+  await mount(true)
+  await click('별빛 망토')
+  const sheet = detail()
+  const zoom = sheet.querySelector<HTMLButtonElement>('[aria-label="착용 모습 확대"]')!
+  zoom.focus()
+  await act(async () => zoom.click())
+
+  expect(document.querySelector('.drawer-backdrop')).not.toBeNull()
+  expect(document.querySelector('.dialog-backdrop')).not.toBeNull()
+  await click('확대 닫기', document)
+  await vi.waitFor(() =>
+    expect(document.querySelector('.dialog-panel, .dialog-backdrop')).toBeNull()
+  )
+  expect(document.activeElement).toBe(zoom)
+  expect(detail()).toBe(sheet)
+
+  await click('닫기', sheet)
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="dialog"], .drawer-backdrop')).toBeNull()
+  )
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('별빛 망토')
+})
+
+it('모바일에서 작물 효율을 열면 시트가 닫힐 때까지 재료를 유지하고 다음에는 새 재료를 표시한다', async () => {
+  await mount(true)
+  await click('재료 도감')
+  await click('별콩')
+  const sheet = detail()
+  const contents = sheet.textContent
+  const animation = Promise.withResolvers<void>()
+
+  // jsdom에서 닫기 전환이 끝나기 전의 시트 내용을 확인한다.
+  const getAnimations = vi.fn(() => [{ finished: animation.promise }])
+  Object.assign(sheet, { getAnimations })
+
+  try {
+    await click('작물 효율 보기', sheet)
+    await vi.waitFor(() => expect(getAnimations).toHaveBeenCalled())
+    expect(sheet.isConnected).toBe(true)
+    expect(sheet.hasAttribute('data-ending-style')).toBe(true)
+    expect(sheet.textContent).toBe(contents)
+  } finally {
+    await act(async () => animation.resolve())
+  }
+
+  await vi.waitFor(() => expect(sheet.isConnected).toBe(false))
+  expect(document.activeElement?.textContent).toBe('작물 효율')
+  await click('재료 도감')
+  await click('달콩')
+
+  const titles = [...detail().querySelectorAll('h2')].map((title) => title.textContent)
+  expect(titles).toEqual(['재료 도감', '달콩'])
 })
 
 it('모바일에서 동률 작물을 보고 소모품 상세를 닫아 목록으로 돌아간다', async () => {

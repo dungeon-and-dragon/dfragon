@@ -1,9 +1,7 @@
 import gsap from 'gsap'
 import { type RefObject, useLayoutEffect, useRef } from 'react'
-import { cubicBezier, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
-
-const SORT_EASE = cubicBezier('chart-sort', '0.2,0,0,1')
-const SORT_SECONDS = 0.5
+import { finishOnReduce, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
+import { CHART_EASE, SORT_SECONDS } from '#shared/lib/animations/motion-tokens'
 
 // 순서가 바뀐 칸은 React가 새 자리에 그린 뒤, 옛 자리만큼 되돌린 곳에서 새 자리로 미끄러진다.
 // hover나 폭 변화로 다시 그릴 때는 움직이지 않도록 순서가 바뀔 때만 재생하고, 옛 자리는 그릴 때마다 새로 적어 둔다.
@@ -11,7 +9,7 @@ export function useChartSortSlide(
   chartRef: RefObject<HTMLElement | null>,
   centers: ReadonlyMap<string, number>
 ): void {
-  const allowed = useMotionAllowed()
+  const preference = useMotionAllowed()
   const previous = useRef<ReadonlyMap<string, number>>(centers)
   const order = [...centers.entries()]
     .toSorted(([, a], [, b]) => a - b)
@@ -23,7 +21,7 @@ export function useChartSortSlide(
     const chart = chartRef.current
     const before = previous.current
 
-    if (chart == null || !allowed.current) {
+    if (chart == null || !preference.current.allowed) {
       return
     }
 
@@ -38,18 +36,18 @@ export function useChartSortSlide(
         }
 
         const shift = { x: from - to }
-        const settle = { x: 0, duration: SORT_SECONDS, ease: SORT_EASE, clearProps: 'x' }
+        const settle = { x: 0, duration: SORT_SECONDS, ease: CHART_EASE, clearProps: 'x' }
 
         return [gsap.fromTo(element, shift, settle)]
       }
     )
 
-    return () => {
+    return finishOnReduce(preference, () => {
       for (const tween of tweens) {
         tween.progress(1).kill()
       }
-    }
-  }, [chartRef, order, allowed])
+    })
+  }, [chartRef, order, preference])
 
   useLayoutEffect(() => {
     previous.current = centers

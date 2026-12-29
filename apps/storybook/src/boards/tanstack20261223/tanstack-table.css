@@ -136,6 +136,7 @@
 }
 
 .tanstack-sort {
+  transition: color var(--duration-hover) var(--ease-standard);
   gap: var(--spacing-1);
   overflow: hidden;
   border: 0;
@@ -179,6 +180,7 @@
 }
 
 .tanstack-resize::after {
+  transition: background-color var(--duration-hover) var(--ease-standard);
   position: absolute;
   inset: var(--spacing-2) 0;
   width: 1px;
@@ -192,7 +194,24 @@
   background: var(--color-signal);
 }
 
+.tanstack-table tr[data-member]:not(:has(.collapsible-panel)) {
+  display: none;
+}
+
+.tanstack-table tr[data-member] > td {
+  height: auto;
+  padding-block: 0;
+}
+
+.tanstack-member-cell {
+  min-height: calc(var(--height-row) - 1px);
+  align-content: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tanstack-table tr[data-detail] > td {
+  height: auto;
   overflow: visible;
   padding: 0;
   background: var(--color-surface);

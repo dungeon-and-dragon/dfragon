@@ -44,7 +44,7 @@ export function ProfessionToolbar({ profession }: { profession: ProfessionKind }
         to={PROFESSIONS_HOME}
         search={{}}
         activeOptions={{ exact: true, includeSearch: false }}
-        className="focus-ring-inset flex items-center gap-2 rounded-control text-sm text-fg-muted no-underline hover:text-fg"
+        className="focus-ring-inset flex items-center gap-2 rounded-control text-sm text-fg-muted no-underline transition-colors hover:text-fg"
       >
         <ProfessionFlask compact />
         {PROFESSIONS_TITLE}
@@ -57,7 +57,7 @@ export function ProfessionToolbar({ profession }: { profession: ProfessionKind }
             to={PROFESSION_PATHS[kind]}
             search={{}}
             activeOptions={{ exact: true, includeSearch: false }}
-            className="focus-ring-inset flex items-center gap-1 rounded-control px-2 py-2 text-sm font-medium text-fg no-underline hover:bg-surface data-[status=active]:bg-inset data-[status=active]:font-semibold data-[status=active]:text-signal md:gap-2 md:px-3"
+            className="focus-ring-inset flex items-center gap-1 rounded-control px-2 py-2 text-sm font-medium text-fg no-underline transition-colors hover:bg-surface data-[status=active]:bg-inset data-[status=active]:font-semibold data-[status=active]:text-signal md:gap-2 md:px-3"
             aria-current={profession === kind ? 'page' : undefined}
           >
             <ProfessionEmblem kind={kind} />

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import gsap from 'gsap'
 import { delay, HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -9,6 +10,7 @@ import type {
   AdventureActivitySeasonDays
 } from '#entities/adventure-guild'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
+import { mockMotionPreference } from '#testing/test-support/motion-preference'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestOwnedAdventure } from '#testing/test-support/TestOwnedAdventure'
@@ -18,6 +20,7 @@ import {
   ADVENTURE_SEASON_DAYS_URL
 } from './api/adventure.handlers'
 import { ActivityHeatmap, ActivityHeatmapView } from './ActivityHeatmap'
+import { SeasonTimeline } from './SeasonTimeline'
 import { AdventureTabsForm } from './AdventureTabsForm'
 
 let container: HTMLDivElement
@@ -287,18 +290,6 @@ function fakeCloseTimers(): void {
 
 async function waitForClose(): Promise<void> {
   await act(async () => vi.advanceTimersByTime(1000))
-}
-
-function stubReducedMotion(reduce: boolean): void {
-  vi.stubGlobal('matchMedia', (query: string) =>
-    Object.assign(new EventTarget(), {
-      matches: query === '(prefers-reduced-motion: no-preference)' ? !reduce : false,
-      media: query,
-      onchange: null,
-      addListener() {},
-      removeListener() {}
-    })
-  )
 }
 
 function scroller(): HTMLElement {
@@ -815,18 +806,78 @@ it('활동이 없는 날은 마우스를 올려도 Tooltip을 열지 않는다',
   expect(popupText()).toEqual([])
 })
 
+it('시즌 기록을 다 받은 직후 모션을 줄이면 채움이 끝까지 늘어나고 사라진다', async () => {
+  const setReducedMotion = mockMotionPreference()
+  const season = activity.seasons[0]!
+  const running = { ...season, backfill: { done: 1, total: 4, running: true } }
+  const select = vi.fn()
+
+  await act(async () =>
+    root.render(<SeasonTimeline seasons={[running]} selectedId={season.id} onSelect={select} />)
+  )
+
+  const fill = container.querySelector<HTMLElement>('button > i[aria-hidden]')!
+  expect(fill.style.width).toBe('25%')
+  expect(fill.style.opacity).toBe('1')
+
+  await act(async () =>
+    root.render(<SeasonTimeline seasons={[season]} selectedId={season.id} onSelect={select} />)
+  )
+
+  const tweens = gsap.getTweensOf(fill)
+  expect(tweens.find((tween) => tween.vars.width != null)?.duration()).toBe(0.8)
+  expect(tweens.find((tween) => tween.vars.opacity != null)?.duration()).toBe(0.5)
+
+  for (const tween of tweens) {
+    tween.pause().progress(0.4)
+  }
+
+  setReducedMotion(true)
+  expect(gsap.getTweensOf(fill)).toHaveLength(0)
+  expect(fill.style.width).toBe('100%')
+  expect(fill.style.opacity).toBe('0')
+})
+
+it('히트맵에서 휠로 이동하다가 모션을 줄이면 목표 위치에서 바로 멈춘다', async () => {
+  serve({})
+  const setReducedMotion = mockMotionPreference()
+  await renderLoaded()
+  const list = scroller()
+  Object.defineProperty(list, 'scrollWidth', { value: 640 })
+  list.scrollLeft = 0
+  list.dispatchEvent(new WheelEvent('wheel', { deltaY: 120 }))
+  const [scroll] = gsap.getTweensOf(list)
+  expect(scroll?.duration()).toBe(0.35)
+  scroll?.pause().progress(0.25)
+  expect(list.scrollLeft).toBeGreaterThan(0)
+  expect(list.scrollLeft).toBeLessThan(120)
+
+  setReducedMotion(true)
+  expect(list.scrollLeft).toBe(120)
+  expect(gsap.getTweensOf(list)).toHaveLength(0)
+  list.dispatchEvent(new WheelEvent('wheel', { deltaY: 60 }))
+  expect(list.scrollLeft).toBe(180)
+})
+
 it('특별한 날이 있는 탭은 테두리 각도를 돌리고, 움직임 줄이기 설정이면 돌리지 않는다', async () => {
   serve({})
-  stubReducedMotion(false)
+  const setReducedMotion = mockMotionPreference()
   await renderLoaded()
   expect(ringAngle()).toBe('')
 
   await act(async () => tab('아이템').click())
   expect(ringAngle()).not.toBe('')
 
+  setReducedMotion(true)
+  const grid = scroller().firstElementChild!
+  expect(gsap.getTweensOf(grid)).toHaveLength(0)
+  expect(ringAngle()).toBe('')
+  setReducedMotion(false)
+  expect(ringAngle()).not.toBe('')
+
   await act(async () => root.unmount())
   root = createRoot(container)
-  stubReducedMotion(true)
+  setReducedMotion(true)
   await renderLoaded()
   await act(async () => tab('아이템').click())
   expect(ringAngle()).toBe('')

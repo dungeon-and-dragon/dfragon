@@ -15,6 +15,9 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+  transition-property: background-color, border-color;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--ease-standard);
 }
 
 .auction-orbs-choice:hover,

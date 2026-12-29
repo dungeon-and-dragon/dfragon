@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import { type RefObject, useCallback, useLayoutEffect, useRef } from 'react'
-import { TOOLTIP_SLIDE, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
+import { TOOLTIP_SLIDE } from '#shared/lib/animations/motion-tokens'
+import { type MotionPreference, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
 
 type Placement = Readonly<{ date: string; side: string | undefined; x: number; y: number }>
 
@@ -28,10 +29,16 @@ function followPositioner(
   popup: HTMLElement,
   positioner: HTMLElement,
   dateRef: RefObject<string>,
-  allowed: RefObject<boolean>
+  preference: MotionPreference
 ): () => void {
   let placement = placementOf(positioner, dateRef.current)
   let slide: gsap.core.Tween | undefined
+  const state = preference.current
+
+  state.finish = () => {
+    slide?.progress(1).kill()
+  }
+
   const observer = new MutationObserver(() => {
     const next = placementOf(positioner, dateRef.current)
     if (next.x === placement.x && next.y === placement.y) {
@@ -52,7 +59,8 @@ function followPositioner(
 
     const sliding = slide !== undefined && slide.progress() < 1
     const moved = previous.date !== next.date || sliding
-    if (!allowed.current || !moved) {
+
+    if (!state.allowed || !moved) {
       return
     }
 
@@ -74,6 +82,7 @@ function followPositioner(
   observer.observe(positioner, { attributes: true, attributeFilter: ['style', 'data-side'] })
 
   return () => {
+    state.finish = undefined
     observer.disconnect()
     gsap.killTweensOf(popup)
   }
@@ -81,7 +90,7 @@ function followPositioner(
 
 export function useHeatmapTooltipSlide(date: string): (popup: HTMLElement | null) => () => void {
   const dateRef = useRef(date)
-  const allowed = useMotionAllowed()
+  const preference = useMotionAllowed()
 
   useLayoutEffect(() => {
     dateRef.current = date
@@ -94,8 +103,8 @@ export function useHeatmapTooltipSlide(date: string): (popup: HTMLElement | null
         return () => {}
       }
 
-      return followPositioner(popup, positioner, dateRef, allowed)
+      return followPositioner(popup, positioner, dateRef, preference)
     },
-    [allowed]
+    [preference]
   )
 }
