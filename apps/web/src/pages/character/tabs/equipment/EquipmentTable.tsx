@@ -26,7 +26,8 @@ const ARTIFACT_DOT_CLASSES = new Map([
 
 type EquipmentTableRow =
   | { kind: 'equipment'; slotName: string | null; item: EquipmentRow }
-  | { kind: 'extra'; slotName: '오라' | '크리쳐'; item: ItemView }
+  | { kind: 'aura'; slotName: '오라'; item: ItemView }
+  | { kind: 'creature'; slotName: '크리쳐'; item: ItemView }
   | { kind: 'artifact'; slotName: '아티팩트'; item: EquipmentView['artifacts'][number] }
 
 function hasItemTooltip({ slotId, exalted }: EquipmentRow): boolean {
@@ -42,20 +43,26 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
   }))
 
   if (aura !== null) {
-    rows.push({ kind: 'extra', slotName: '오라', item: aura })
+    rows.push({ kind: 'aura', slotName: '오라', item: aura })
   }
 
   if (creature !== null) {
-    rows.push({ kind: 'extra', slotName: '크리쳐', item: creature })
-  }
-
-  for (const item of artifacts) {
-    rows.push({ kind: 'artifact', slotName: '아티팩트', item })
+    rows.push({ kind: 'creature', slotName: '크리쳐', item: creature })
+  } else {
+    for (const item of artifacts) {
+      rows.push({ kind: 'artifact', slotName: '아티팩트', item })
+    }
   }
 
   const table = useDataTable({
     data: rows,
-    getRowId: (row, index) => (row.kind === 'extra' ? row.slotName : `${row.slotName}-${index}`),
+    getRowId: (row, index) => {
+      if (row.kind === 'equipment' || row.kind === 'artifact') {
+        return `${row.slotName}-${index}`
+      }
+
+      return row.kind
+    },
     columns: [
       {
         id: 'slot',
@@ -95,14 +102,9 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
           }
 
           if (row.kind === 'artifact') {
-            const itemName = row.item.itemName?.replace(ARTIFACT_EVENT_PREFIX_PATTERN, '') ?? null
-
             return (
               <td>
-                <div className="flex items-center gap-2">
-                  <ArtifactDot slotColor={row.item.slotColor} mobileOnly />
-                  <ItemCell item={{ ...row.item, itemName }} tune={null} />
-                </div>
+                <ArtifactItem item={row.item} mobileDotOnly />
               </td>
             )
           }
@@ -121,14 +123,23 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
             강화, 증폭
           </th>
         ),
-        cell: (row) =>
-          row.kind === 'equipment' ? (
+        cell: (row) => {
+          if (row.kind === 'creature') {
+            return (
+              <td colSpan={2}>{artifacts.length > 0 && <ArtifactList artifacts={artifacts} />}</td>
+            )
+          }
+
+          if (row.kind !== 'equipment') {
+            return <td className={missing}>{row.kind === 'aura' && MISSING_VALUE}</td>
+          }
+
+          return (
             <td className="whitespace-nowrap">
               <Reinforce reinforce={row.item.reinforce} refine={row.item.refine} />
             </td>
-          ) : (
-            <td className={missing}>{row.kind === 'extra' && MISSING_VALUE}</td>
           )
+        }
       },
       {
         id: 'enchant',
@@ -137,14 +148,21 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
             마법부여
           </th>
         ),
-        cell: (row) =>
-          row.kind === 'equipment' ? (
+        cell: (row) => {
+          if (row.kind === 'creature') {
+            return null
+          }
+
+          if (row.kind !== 'equipment') {
+            return <td />
+          }
+
+          return (
             <td className="max-sm:whitespace-nowrap [&_.text-game-enchant]:font-bold">
               <EnchantLines options={row.item.enchants} hideMinorOnMobile />
             </td>
-          ) : (
-            <td />
           )
+        }
       }
     ]
   })
@@ -164,6 +182,38 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
         </tbody>
       </table>
     </TableScroll>
+  )
+}
+
+function ArtifactList({ artifacts }: Pick<EquipmentView, 'artifacts'>): React.JSX.Element {
+  return (
+    <ul
+      aria-label="아티팩트"
+      className="m-0 flex list-none items-center gap-2 p-0 text-xs max-sm:flex-col max-sm:items-start"
+    >
+      {artifacts.map((item) => (
+        <li key={item.slotColor ?? item.itemId ?? item.itemName} className="min-w-0">
+          <ArtifactItem item={item} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ArtifactItem({
+  item,
+  mobileDotOnly = false
+}: {
+  item: EquipmentView['artifacts'][number]
+  mobileDotOnly?: boolean
+}): React.JSX.Element {
+  const itemName = item.itemName?.replace(ARTIFACT_EVENT_PREFIX_PATTERN, '') ?? null
+
+  return (
+    <div className="flex items-center gap-2">
+      <ArtifactDot slotColor={item.slotColor} mobileOnly={mobileDotOnly} />
+      <ItemCell item={{ ...item, itemName }} tune={null} />
+    </div>
   )
 }
 
