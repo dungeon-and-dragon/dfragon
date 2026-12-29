@@ -650,6 +650,7 @@ it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 �
     {
       ...detail.equipment.equipment[0],
       enchant: null,
+      itemDetail: null,
       itemRarity: '유니크',
       itemName: '짙은 심연의 편린 배틀액스 : 광적인 믿음'
     },
@@ -657,6 +658,7 @@ it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 �
       ...detail.equipment.equipment[1],
       slotId: 'RING',
       enchant: null,
+      itemDetail: null,
       itemRarity: '레전더리',
       itemName: '극한의 심연의 편린 반지 : 광적인 믿음'
     }
