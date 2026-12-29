@@ -1,5 +1,5 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Chip, NumericInput } from '@dfragon/ui'
+import { NumericInput } from '@dfragon/ui'
 import { useState } from 'react'
 import {
   elementGainPercent,
@@ -255,50 +255,8 @@ function SpeedLegend({ adjusted }: { adjusted: boolean }): React.JSX.Element {
   )
 }
 
-function SpeedGauges({
-  speeds,
-  speedConditions
-}: Pick<StatusLayout, 'speeds' | 'speedConditions'>): React.JSX.Element {
-  const [disabledSlots, setDisabledSlots] = useState<string[]>([])
-  const active = speedConditions.filter(({ slotId }) => !disabledSlots.includes(slotId))
-
-  return (
-    <div className="flex flex-col gap-2">
-      {speedConditions.length > 0 && (
-        <div className="chip-group" role="group" aria-label="던전 속도 조건">
-          {speedConditions.map(({ slotId, label }) => {
-            function changePressed(pressed: boolean): void {
-              setDisabledSlots((previous) =>
-                pressed ? previous.filter((id) => id !== slotId) : [...previous, slotId]
-              )
-            }
-
-            return (
-              <Chip
-                key={slotId}
-                pressed={!disabledSlots.includes(slotId)}
-                onPressedChange={changePressed}
-              >
-                {label}
-              </Chip>
-            )
-          })}
-        </div>
-      )}
-      <SpeedLegend adjusted={active.length > 0} />
-      <ul className="m-0 list-none p-0">
-        {speeds.map((speed) => {
-          const value = active.reduce((total, { bonus }) => total + bonus[speed.label], speed.value)
-
-          return <GaugeRow kind="speed" key={speed.label} item={{ ...speed, value }} />
-        })}
-      </ul>
-    </div>
-  )
-}
-
 export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
-  const { hero, crits, cooldown, speeds, speedConditions, details } = toStatusLayout(detail)
+  const { hero, crits, cooldown, speeds, hasSpeedBonus, details } = toStatusLayout(detail)
   const columns = details.length > 0 ? 'grid-cols-2 max-md:grid-cols-1' : 'grid-cols-1'
   const gaugeHeading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
 
@@ -328,11 +286,14 @@ export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
               </ul>
             )}
             {speeds.length > 0 && (
-              <SpeedGauges
-                key={`${detail.character.serverId}:${detail.character.characterId}:${detail.freshness.lastSuccessfulFetchAt}`}
-                speeds={speeds}
-                speedConditions={speedConditions}
-              />
+              <>
+                <SpeedLegend adjusted={hasSpeedBonus} />
+                <ul className="m-0 list-none p-0">
+                  {speeds.map((speed) => (
+                    <GaugeRow kind="speed" key={speed.label} item={speed} />
+                  ))}
+                </ul>
+              </>
             )}
           </section>
         )}
