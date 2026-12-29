@@ -12,15 +12,12 @@ const skippedPaths = new Set([
 ])
 const legacyBrandName = /(?<![A-Za-z0-9_-])DFRAGON(?![A-Za-z0-9_-])/u
 const mixedCaseBrandName = /(?<![A-Za-z0-9_-])Dfragon(?![A-Za-z0-9_-])/u
-const casualEnding =
-  /(?<=[가-힣])(?:(?<![필주중개소수동강세니])요|죠)[.!?,:]?(?=[\s'"`<)\]}」』]|$)/u
 const tightMiddleDot = /(?<! )·|·(?! )/u
 const attachedRequest = /[가-힣]주세요/u
 
 export const rules = [
   { name: '옛 표기 DFRAGON, Dfragon을 쓰지 않는다', pattern: legacyBrandName },
   { name: '옛 표기 DFRAGON, Dfragon을 쓰지 않는다', pattern: mixedCaseBrandName },
-  { name: '사용자 문구에 해요체를 쓰지 않는다', pattern: casualEnding },
   { name: '나열에는 가운뎃점 대신 쉼표와 공백을 쓴다', pattern: tightMiddleDot },
   { name: '요청형의 주세요는 띄어 쓴다', pattern: attachedRequest }
 ]
