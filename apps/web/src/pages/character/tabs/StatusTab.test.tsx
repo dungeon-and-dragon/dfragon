@@ -65,7 +65,7 @@ it('분석이 없는 구버전 응답은 마을 크리티컬과 쿨타임, 세 �
   await render(characterDetailFixture('dealer'))
 
   expect(container.querySelector('input')).toBeNull()
-  expect(container.textContent).not.toContain('+100')
+  expect(container.textContent).not.toContain('100 증가하면')
   expect(container.textContent).toContain('평상시 +14.2%p')
   expect(container.textContent).toContain('아포 추가 +23.4%p')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
@@ -120,9 +120,10 @@ it('딜러의 +100 솔플, 파티 효율을 표시하고 입력마다 던전 속
 
   const [main, attack, element] = container.querySelectorAll('dl[aria-label="핵심 능력치"] > div')
 
-  expect(main.textContent).toBe('힘5,451+100솔플+1.56%파티+0.083%')
-  expect(attack.textContent).toBe('물리 공격3,318+100솔플+2.93%파티+0.29%')
-  expect(element.textContent).toContain('던전 436')
+  expect(main.textContent).toBe('힘5,451힘이 100 증가하면솔플+1.56%파티+0.083%')
+  expect(attack.textContent).toBe('물리 공격3,318물리 공격력이 100 증가하면솔플+2.93%파티+0.29%')
+  expect(element.querySelector('dd')?.textContent).toBe('436')
+  expect(element.textContent).toContain('마을 속성 강화 306')
   const input = container.querySelector<HTMLInputElement>('input[aria-label="속성 강화 증가량"]')
   expect(input?.value).toBe('10')
   expect(element.textContent).toContain('+1.49%')
@@ -167,17 +168,46 @@ it.each([
     await render(detail)
 
     expect(rows('공격 지표')).toEqual([['암속성 피해', damage]])
+
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="속성 강화 증가량"]')
+
+    if (dungeonElement == null) {
+      expect(rows('핵심 능력치')).toEqual([['암속성 강화', '354']])
+      expect(input).toBeNull()
+
+      return
+    }
+
+    expect(rows('핵심 능력치')).toEqual([['던전 암속성 강화', '484']])
+    expect(container.textContent).toContain('마을 속성 강화 354')
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '20')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    expect(container.textContent).toContain('+2.79%')
   }
 )
 
-it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점수 증가율을 표시한다', async () => {
+it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점수 증가량을 표시한다', async () => {
   const detail = characterDetailFixture('buffer')
   await render({
     ...detail,
     character: { ...detail.character, ...MALE_CRUSADER_JOB },
+    card: {
+      role: 'buffer',
+      score: {
+        calculator: 'buff',
+        value: 102500,
+        skipped: null,
+        approximate: null,
+        versions: { package: 'test', rulesRev: 'test', bundleId: 'test' }
+      }
+    },
     statusAnalysis: {
       dungeonCrit: null,
-      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 0.94 }
+      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.4965853658536585 }
     }
   })
 
@@ -187,25 +217,34 @@ it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점
     '버프력',
     '버프력 증폭'
   ])
-  expect(container.textContent).toContain('체력5,767정신력7,692+100 버프점수+0.94%')
+  expect(container.textContent).toContain(
+    '체력5,767정신력7,692정신력 100이 증가하면버프점수 +1,534'
+  )
   expect(container.querySelectorAll('.text-score-buffer')).toHaveLength(1)
   expect(container.querySelector('input')).toBeNull()
   expect(container.textContent).not.toContain('파티')
 })
 
-it('뮤즈는 정신력, 버프력과 증폭을 위에 두고 모든 속성과 독립 공격을 솔플 지표에 표시한다', async () => {
-  await render(characterDetailFixture('buffer'))
+it('뮤즈는 솔플 공격 지표를 숨기고 기준 점수가 없으면 버프점수 증가량을 생략한다', async () => {
+  const detail = characterDetailFixture('buffer')
+  await render({
+    ...detail,
+    statusAnalysis: {
+      dungeonCrit: null,
+      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.5 }
+    }
+  })
 
   expect(rows('핵심 능력치')).toEqual([
     ['정신력', '7,692'],
     ['버프력', '273,839'],
     ['버프력 증폭', '5%']
   ])
-  expect(rows('솔플 공격 지표').slice(0, 3)).toEqual([
-    ['독립 공격', '2,860'],
-    ['모든 속성 강화', '59'],
-    ['모든 속성 피해', '31.55%']
-  ])
+  expect(container.textContent).not.toContain('버프점수')
+  expect(container.textContent).not.toContain('공격 지표')
+  expect(container.textContent).not.toContain('독립 공격')
+  expect(container.textContent).not.toContain('최종 데미지 증가')
+  expect(container.querySelector('section[aria-label="솔플 공격 지표"]')).toBeNull()
   expect(container.querySelector('li')?.textContent).toBe('마법 크리티컬125.5%/ 100%')
   expect(container.querySelector('input')).toBeNull()
 })
