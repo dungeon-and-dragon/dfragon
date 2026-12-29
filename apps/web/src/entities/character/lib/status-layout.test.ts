@@ -141,6 +141,16 @@ it.each([
     ]
   },
   {
+    caseName: '정화 49.95%를 소수 첫째 자리에서 50%로 반올림',
+    reduction: 28.5,
+    recovery: 0,
+    finalRate: 28.5,
+    expectedModes: [
+      { label: '정화', value: 50 },
+      { label: '타락', value: 67.8 }
+    ]
+  },
+  {
     caseName: '회복속도 20%를 함께 반영',
     reduction: 15,
     recovery: 20,
@@ -148,6 +158,16 @@ it.each([
     expectedModes: [
       { label: '정화', value: 50.4 },
       { label: '타락', value: 68.1 }
+    ]
+  },
+  {
+    caseName: '반올림된 최종값 대신 감소율과 회복속도로 타락을 계산',
+    reduction: 14,
+    recovery: 20,
+    finalRate: 28.3,
+    expectedModes: [
+      { label: '정화', value: 49.8 },
+      { label: '타락', value: 67.8 }
     ]
   },
   {
