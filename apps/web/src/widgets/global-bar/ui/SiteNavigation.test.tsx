@@ -291,16 +291,21 @@ it('캐릭터별 장비 시뮬레이터의 헤더에서도 일반 캐릭터를 �
   expect(container.querySelector('.site-account-bar form[aria-label="검색"]')).not.toBeNull()
 })
 
-it('멀티서치에서 헤더 로고는 새 탭을 열고 모바일 메뉴와 사이드바는 현재 탭을 이동한다', async () => {
-  const router = await render('/lab/MultiSearch/?name=하늘')
-
-  for (const header of ['.site-account-bar', '.site-mobile-header']) {
+it.each(['.site-account-bar', '.site-mobile-header'])(
+  '공유 연결 없이 멀티서치에서 %s 로고를 누르면 현재 탭에서 홈으로 이동한다',
+  async (header) => {
+    const router = await render('/lab/MultiSearch/?name=하늘')
     const brand = container.querySelector<HTMLAnchorElement>(`${header} .site-brand`)!
-    expect(brand.getAttribute('href')).toBe('/')
-    expect(brand.target).toBe('_blank')
-    expect(brand.rel).toBe('noopener noreferrer')
-  }
 
+    expect(brand.getAttribute('href')).toBe('/')
+    expect(brand.hasAttribute('target')).toBe(false)
+    await act(async () => brand.click())
+    expect(router.state.location.pathname).toBe('/')
+  }
+)
+
+it('멀티서치의 모바일 메뉴와 사이드바 링크는 현재 탭에서 이동한다', async () => {
+  const router = await render('/lab/multisearch')
   await openDrawer()
   await act(async () => drawer().querySelector<HTMLAnchorElement>('nav a[href="/find"]')!.click())
   expect(router.state.location.pathname).toBe('/find')

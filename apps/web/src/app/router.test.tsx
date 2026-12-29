@@ -248,6 +248,15 @@ async function openHome(): Promise<void> {
   await waitForPath('/')
 }
 
+function expectHeaderBrandTargets(target: '' | '_blank'): void {
+  for (const header of ['.site-account-bar', '.site-mobile-header']) {
+    const brand = container.querySelector<HTMLAnchorElement>(`${header} .site-brand`)
+    expect(brand?.getAttribute('href'), header).toBe('/')
+    expect(brand?.target, header).toBe(target)
+    expect(brand?.rel, header).toBe(target === '_blank' ? 'noopener noreferrer' : '')
+  }
+}
+
 async function openSearchFromMenu(): Promise<void> {
   const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/"]')!
   await act(async () => link.click())
@@ -3014,10 +3023,9 @@ it('멀티서치 전체 비우기는 파티와 공대의 검색 결과, 입력 �
   expectEmpty(4)
 })
 
-it('멀티서치에서 로고, 로그인과 푸터 링크는 새 탭을 열고 사이트 메뉴는 현재 탭에서 이동한다', async () => {
+it('멀티서치에서 로그인과 푸터 링크는 새 탭을 열고 사이트 메뉴는 현재 탭에서 이동한다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
   const selectors = [
-    'header.site-account-bar a[aria-label="DFragon 첫 화면"]',
     'header.site-account-bar a[href^="/api/auth/discord/start"]',
     'footer a[href="/terms"]',
     'footer a[href="/privacy"]',
@@ -3050,6 +3058,7 @@ it.each(['party', 'raid'] as const)(
     await act(async () => pasteImage())
     await vi.waitFor(() => expect(readFrame).toHaveBeenCalledOnce())
     expect(beforeUnloadIsBlocked()).toBe(true)
+    expectHeaderBrandTargets('')
 
     await act(async () => window.history.back())
     await vi.waitFor(() =>
@@ -3101,8 +3110,10 @@ it('화면 공유는 메인 화면에 다녀와도 연결된 채 남고, 다른 
     expect(chip().getAttribute('aria-label')).toBe('화면 공유 중지, 게임 연결됨')
   )
 
+  expectHeaderBrandTargets('_blank')
   expect(beforeUnloadIsBlocked()).toBe(true)
   await openSearchFromMenu()
+  expectHeaderBrandTargets('')
   expect(confirm).not.toHaveBeenCalled()
   expect(beforeUnloadIsBlocked()).toBe(false)
   await act(async () => window.history.back())
@@ -3119,6 +3130,7 @@ it('화면 공유는 메인 화면에 다녀와도 연결된 채 남고, 다른 
   await waitForPath('/lab/multisearch')
 
   await vi.waitFor(() => expect(chip().getAttribute('aria-label')).toBe('화면 공유, 게임 연결'))
+  expectHeaderBrandTargets('')
   expect(beforeUnloadIsBlocked()).toBe(false)
   expect(await captureStatus()).toBe(WEB_CAPTURE_TEXTS.noSource)
 })
@@ -3224,6 +3236,7 @@ it('게임 연결 칩으로 던파 창을 공유하면 캡처 버튼이 공유 �
   )
   expect(chip().textContent).toBe('게임 연결됨')
   expect(captureButton().disabled).toBe(false)
+  expectHeaderBrandTargets('_blank')
 
   await act(async () => captureButton().click())
 
@@ -3236,6 +3249,8 @@ it('게임 연결 칩으로 던파 창을 공유하면 캡처 버튼이 공유 �
   await vi.waitFor(() => expect(chip().getAttribute('aria-label')).toBe('화면 공유, 게임 연결'))
   expect(await captureStatus()).toBe(WEB_CAPTURE_TEXTS.noSource)
   expect(captureButton().disabled).toBe(true)
+  expectHeaderBrandTargets('')
+  await openHome()
 })
 
 it('공유가 연결된 동안 게임 연결 칩을 누르면 창 공유를 다시 요청하지 않고 공유를 끊으며, 끊은 뒤 다시 공유할 수 있다', async () => {
@@ -3267,6 +3282,7 @@ it('공유가 연결된 동안 게임 연결 칩을 누르면 창 공유를 다�
   expect(track.stop).toHaveBeenCalledOnce()
   expect(await captureStatus()).toBe(WEB_CAPTURE_TEXTS.noSource)
   expect(captureButton().disabled).toBe(true)
+  expectHeaderBrandTargets('')
 
   await act(async () => chip().click())
 
