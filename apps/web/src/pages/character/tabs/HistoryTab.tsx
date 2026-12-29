@@ -72,8 +72,12 @@ function HistoryContent({
   const buffer = calculator === 'buff'
 
   function selectFromChart(at: string): void {
+    const allowsMotion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches
+
     setSelectedAt(at)
-    records.current.get(at)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    records.current
+      .get(at)
+      ?.scrollIntoView({ behavior: allowsMotion ? 'smooth' : 'instant', block: 'nearest' })
   }
 
   function register(at: string, element: HTMLElement): () => void {
