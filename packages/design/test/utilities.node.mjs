@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { themeCompiler } from './tailwind.mjs'
+import { themeCompiler } from '../scripts/tailwind.mjs'
 
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const SOURCE_DIRECTORIES = [
@@ -95,4 +95,29 @@ test('앱 소스의 간격, 크기 utility는 모두 theme.css의 단계라 CSS�
     .map(({ token, place }) => `${token} → ${place}`)
 
   assert.deepEqual(unknown, [])
+})
+
+test('시간과 곡선 utility는 모션 토큰을 참조하고 회전은 동작을 허용할 때만 적용한다', async () => {
+  const compiler = await themeCompiler()
+  const css = compiler.build([
+    'duration-hover',
+    'duration-state',
+    'ease-standard',
+    'motion-safe:animate-spin'
+  ])
+
+  for (const name of ['hover', 'state']) {
+    assert.ok(css.includes(`--transition-duration-${name}: var(--duration-${name});`))
+    const declaration = new RegExp(
+      `\\.duration-${name} \\{[^}]*transition-duration: var\\(--transition-duration-${name}\\);`
+    )
+    assert.match(css, declaration)
+  }
+
+  const ease = /\.ease-standard \{[^}]*transition-timing-function: var\(--ease-standard\);/
+  const spin =
+    /@media \(prefers-reduced-motion: no-preference\) \{\s*\.motion-safe\\:animate-spin \{\s*animation: var\(--animate-spin\);/
+
+  assert.match(css, ease)
+  assert.match(css, spin)
 })
