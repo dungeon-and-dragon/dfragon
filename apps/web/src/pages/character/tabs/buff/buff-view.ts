@@ -1,4 +1,4 @@
-import { BUFFER_MAIN_BUFF_SKILLS, DEALER_BUFF_LEVEL_SPAN } from '@dfragon/lib/buff-switching'
+import { BUFFER_MAIN_BUFF_SKILLS } from '@dfragon/lib/buff-switching'
 import { UNIQUE_SWITCHING_EQUIPMENT_PREFIXES } from '@dfragon/lib/equipment-variants'
 import type { CharacterDetailView } from '#entities/character'
 
@@ -14,7 +14,6 @@ type Skill = {
   requiredLevel: number | null
 }
 
-const DEFAULT_DEALER_LEARNED_LEVEL = 10
 const TITLE_LEVEL_TARGET = 3
 const AVATAR_JACKET_LEVEL_TARGET = 2
 const AVATAR_PANTS_LEVEL_TARGET = 1
@@ -55,7 +54,6 @@ export type SwitchingGrade = 'legendary' | 'unique' | 'empty'
 export interface BuffView {
   readonly skillName: string
   readonly level: number
-  readonly maxLevel: number | null
   readonly switching: readonly { slot: string; grade: SwitchingGrade; itemName: string }[] | null
   readonly leveling: readonly {
     slot: string
@@ -224,12 +222,6 @@ export function buffViewOf({
   const equipment = buff.equipment?.equipment ?? []
   const avatars = buff.avatar?.avatar ?? []
   const title = equipment.find((item) => item.slotId === 'TITLE')
-  const maxLevel = buffer
-    ? null
-    : (info.maxLevel ??
-      info.option.maxLevel ??
-      (learned?.level ?? DEFAULT_DEALER_LEARNED_LEVEL) + DEALER_BUFF_LEVEL_SPAN)
-
   const switching = buffer ? null : switchingOf(equipment)
   const leveling = [
     itemLevel('칭호', TITLE_LEVEL_TARGET, title, skill),
@@ -245,7 +237,6 @@ export function buffViewOf({
   return {
     skillName: info.name,
     level: info.option.level,
-    maxLevel,
     switching,
     leveling
   }

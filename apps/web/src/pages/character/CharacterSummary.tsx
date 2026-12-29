@@ -1,4 +1,5 @@
 import { Button, RefreshIcon } from '@dfragon/ui'
+import type { ReactNode } from 'react'
 import {
   type CharacterDetailView,
   type CharacterIdentity,
@@ -17,6 +18,8 @@ import { FavoriteToggle } from '#features/favorite-character'
 import { useRefreshingNow } from '#shared/lib/useRefreshingNow'
 import { formatSeoulDateTime, formatTimeAgo } from '#shared/lib/time-format'
 import { AdventureRosterControl } from './AdventureRosterControl'
+import { BuffStrip } from './tabs/buff/BuffStrip'
+import { buffViewOf } from './tabs/buff/buff-view'
 
 const integer = new Intl.NumberFormat('ko-KR')
 
@@ -26,7 +29,8 @@ const REFRESH_INTERVAL_MS = 60_000
 const SUMMARY =
   'site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,320px)_1fr_auto] md:gap-6 md:px-3'
 const IDENTITY = 'flex min-w-0 flex-col gap-2 max-md:col-span-2'
-const STATS = 'flex gap-6 max-md:col-span-2 max-md:flex-wrap max-md:gap-3'
+const STATS = 'flex flex-wrap items-center gap-x-2 gap-y-3 max-md:col-span-2'
+const SCORES = 'flex flex-wrap gap-6 max-md:gap-3'
 const STAT =
   'stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0 max-md:[&_.stat-value]:text-sm'
 const REFRESH = 'flex flex-col items-center gap-1 justify-self-end'
@@ -40,6 +44,7 @@ export function CharacterSummary({
   onCharacterChange: (character: CharacterIdentity) => void
 }): React.JSX.Element {
   const { character } = detail
+  const buff = buffViewOf(detail)
   const favorite = characterDisplayOf(detail)
   const job = displayJobName(character, detail.card?.role ?? null)
   const { refresh, refreshing } = useRefreshCharacterDetail()
@@ -109,8 +114,13 @@ export function CharacterSummary({
         )}
       </div>
       <div className={STATS}>
-        <FameStat fame={character.fame} />
-        <ScoreStat card={detail.card} mistLevel={detail.mistAssimilation?.level} />
+        <div className={SCORES}>
+          <FameStat fame={character.fame} />
+          <ScoreStat card={detail.card} />
+        </div>
+        <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
+          {buff !== null && <BuffStrip view={buff} character={character} />}
+        </CharacterSummaryEnhancements>
       </div>
       {/* 상대 시각은 서버와 브라우저가 그리는 시점이 달라 브라우저에서만 표시한다. */}
       <ClientOnly>
@@ -173,12 +183,14 @@ export function CharacterSummarySkeleton(): React.JSX.Element {
         <span className="skeleton-text max-w-full w-[140px]" />
       </div>
       <div className={STATS}>
-        {[0, 1].map((stat) => (
-          <div key={stat} className={STAT}>
-            <span className="skeleton-text skeleton-text-xs w-[40px]" />
-            <span className="skeleton-text w-[96px] max-md:w-16" />
-          </div>
-        ))}
+        <div className={SCORES}>
+          {[0, 1].map((stat) => (
+            <div key={stat} className={STAT}>
+              <span className="skeleton-text skeleton-text-xs w-[40px]" />
+              <span className="skeleton-text w-[96px] max-md:w-16" />
+            </div>
+          ))}
+        </div>
       </div>
       <div className={REFRESH}>
         <span className="skeleton h-control-sm w-[76px]" />
@@ -201,22 +213,13 @@ function FameStat({ fame }: { fame: number | null }): React.JSX.Element {
   )
 }
 
-function ScoreStat({
-  card,
-  mistLevel
-}: {
-  card: CharacterDetailView['card']
-  mistLevel: number | null | undefined
-}): React.JSX.Element {
+function ScoreStat({ card }: { card: CharacterDetailView['card'] }): React.JSX.Element {
   const { label, tone, value, approximate, description } = toScoreView(card)
   const toneClass = tone !== null ? SCORE_TONES[tone] : ''
   const approximateClass = approximate ? 'border-0 border-b border-dotted border-fg-subtle' : ''
-  const mistLevelLabel = `안개 융화 Lv. ${mistLevel}`
-  const mistLayout =
-    mistLevel != null ? 'grid grid-cols-[max-content_max-content] justify-items-start gap-x-2' : ''
 
   return (
-    <div className={`${STAT} ${mistLayout}`}>
+    <div className={STAT}>
       <span className="stat-label">{label}</span>
       {value != null ? (
         <span title={description} className={`stat-value ${toneClass} ${approximateClass}`}>
@@ -227,16 +230,36 @@ function ScoreStat({
           {MISSING_VALUE}
         </span>
       )}
+    </div>
+  )
+}
+
+export function CharacterSummaryEnhancements({
+  mistLevel,
+  children
+}: {
+  mistLevel: number | null | undefined
+  children: ReactNode
+}): React.JSX.Element | null {
+  if (mistLevel == null && !children) {
+    return null
+  }
+
+  const mistLevelLabel = `안개 융화 Lv. ${mistLevel}`
+
+  return (
+    <div className="inline-flex shrink-0 items-center gap-2">
       {mistLevel != null && (
         <span
           role="img"
           aria-label={mistLevelLabel}
           title={mistLevelLabel}
-          className="num col-start-2 row-span-2 row-start-1 inline-grid size-[40px] shrink-0 place-items-center self-center bg-[url('/icons/mist-assimilation.png')] bg-contain bg-center bg-no-repeat text-sm font-bold text-(color:--gray-0) [text-shadow:0_1px_3px_#000]"
+          className="num inline-grid size-[40px] shrink-0 place-items-center bg-[url('/icons/mist-assimilation.png')] bg-contain bg-center bg-no-repeat text-sm font-bold text-(color:--gray-0) [text-shadow:0_1px_3px_#000]"
         >
           {mistLevel}
         </span>
       )}
+      {children}
     </div>
   )
 }

@@ -1,5 +1,11 @@
 import { DataTable, Tabs, useDataTable } from '@dfragon/ui'
-import { BuffButton, BUFF_GROUPS, type BuffView, type SwitchingGrade } from '#pages/character'
+import {
+  BuffButton,
+  BUFF_GROUPS,
+  type BuffView,
+  CharacterSummaryEnhancements,
+  type SwitchingGrade
+} from '#pages/character'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
 import type { SkillIconImage } from '#entities/catalog'
@@ -13,7 +19,6 @@ import {
   formatPoint,
   ItemIcon,
   ItemName,
-  itemPartClasses,
   Portrait,
   RarityBadge,
   SCORE_TONES,
@@ -138,7 +143,6 @@ export const BUFF_REMAKE_SCENARIOS = {
     role: 'dealer',
     skillName: '셰이크 다운',
     level: 19,
-    maxLevel: 20,
     switching: nextSeasonSwitching,
     leveling: [
       {
@@ -175,7 +179,6 @@ export const BUFF_REMAKE_SCENARIOS = {
     role: 'dealer',
     skillName: '셰이크 다운',
     level: 20,
-    maxLevel: 20,
     switching: fullSwitching,
     leveling: [
       {
@@ -212,7 +215,6 @@ export const BUFF_REMAKE_SCENARIOS = {
     role: 'dealer',
     skillName: '광적인 믿음',
     level: 17,
-    maxLevel: 20,
     switching: incompleteSwitching,
     leveling: [
       {
@@ -249,7 +251,6 @@ export const BUFF_REMAKE_SCENARIOS = {
     role: 'buffer',
     skillName: '러블리 템포',
     level: 30,
-    maxLevel: null,
     switching: null,
     leveling: [
       {
@@ -277,7 +278,15 @@ export const BUFF_REMAKE_SCENARIOS = {
   }
 } as const satisfies Record<string, BuffRemakeScenario>
 
-function CharacterSummaryHeader({ detail }: { detail: CharacterDetailView }): React.JSX.Element {
+function CharacterSummaryHeader({
+  detail,
+  scenario,
+  defaultPopoverOpen
+}: {
+  detail: CharacterDetailView
+  scenario: BuffRemakeScenario
+  defaultPopoverOpen: boolean
+}): React.JSX.Element {
   const { character } = detail
   const role = detail.card?.role === 'buffer' ? 'buffer' : 'dealer'
   const scoreValue = role === 'dealer' ? '1,365,155' : '6,248,910'
@@ -285,7 +294,7 @@ function CharacterSummaryHeader({ detail }: { detail: CharacterDetailView }): Re
   const scoreColor = SCORE_TONES[role]
 
   return (
-    <div className="site-panel flex items-center justify-between gap-4 p-4 max-sm:p-3">
+    <div className="site-panel flex flex-wrap items-center justify-between gap-4 p-4 max-sm:p-3">
       <div className="flex min-w-0 items-center gap-3">
         <div className="portrait portrait-md shrink-0">
           <Portrait src={characterImageUrl(character)} jobName={character.jobName} />
@@ -304,14 +313,23 @@ function CharacterSummaryHeader({ detail }: { detail: CharacterDetailView }): Re
           </div>
         </div>
       </div>
-      <div className="flex shrink-0 items-baseline gap-4 max-sm:flex-col max-sm:items-end max-sm:gap-1">
-        <span className="num text-sm font-semibold text-game-fame">
-          {character.fame?.toLocaleString('ko-KR') ?? '136,251'}
-        </span>
-        <span className={`num text-sm font-semibold ${scoreColor}`}>
-          <span className="mr-1 font-sans text-xs font-normal text-fg-subtle">{scoreLabel}</span>
-          {scoreValue}
-        </span>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+        <div className="flex items-baseline gap-4">
+          <span className="num text-sm font-semibold text-game-fame">
+            {character.fame?.toLocaleString('ko-KR') ?? '136,251'}
+          </span>
+          <span className={`num text-sm font-semibold ${scoreColor}`}>
+            <span className="mr-1 font-sans text-xs font-normal text-fg-subtle">{scoreLabel}</span>
+            {scoreValue}
+          </span>
+        </div>
+        <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
+          <BuffButton
+            view={scenario}
+            defaultOpen={defaultPopoverOpen}
+            icon={SKILL_ICONS[scenario.skillName]}
+          />
+        </CharacterSummaryEnhancements>
       </div>
     </div>
   )
@@ -379,7 +397,11 @@ export function BuffRemakeBoard({
       <AccountSessionProvider>
         <SiteFrame blogPosts={[]}>
           <div className="site-panels">
-            <CharacterSummaryHeader detail={detail} />
+            <CharacterSummaryHeader
+              detail={detail}
+              scenario={scenario}
+              defaultPopoverOpen={defaultPopoverOpen}
+            />
 
             <Tabs.Root value="equipment" className="site-panel section flex flex-col py-0">
               <Tabs.List aria-label="캐릭터 정보">
@@ -393,7 +415,7 @@ export function BuffRemakeBoard({
               <Tabs.Panel value="equipment" className="min-h-[360px] text-sm">
                 <div className="buff-remake-strip-group">
                   {equipmentView.set !== null ? (
-                    <div className="buff-remake-strip-row max-sm:contents">
+                    <div className="buff-remake-strip-row">
                       <span className="label">장비</span>
                       <ItemName name={equipmentView.set.name} rarity={equipmentView.set.rarity} />
                       {equipmentView.set.rarityName !== null ? (
@@ -404,14 +426,6 @@ export function BuffRemakeBoard({
                       {equipmentView.set.point !== null ? (
                         <span className="num text-fg-muted">
                           {formatPoint(equipmentView.set.point)}
-                        </span>
-                      ) : null}
-                      {detail.mistAssimilation?.level != null ? (
-                        <span className="flex items-center gap-2 justify-self-end max-sm:col-span-full sm:col-start-6">
-                          <span className="label">안개 융화</span>
-                          <b className={`${itemPartClasses.name} num`}>
-                            {`Lv ${detail.mistAssimilation.level}`}
-                          </b>
                         </span>
                       ) : null}
                     </div>
@@ -429,12 +443,6 @@ export function BuffRemakeBoard({
                       ) : null}
                     </div>
                   ) : null}
-
-                  <BuffButton
-                    view={scenario}
-                    defaultOpen={defaultPopoverOpen}
-                    icon={SKILL_ICONS[scenario.skillName]}
-                  />
                 </div>
 
                 <EquipmentPreviewTable items={equipmentView.items} />

@@ -113,7 +113,7 @@ export function BuffButton({
   icon: SkillIconImage | null
   defaultOpen?: boolean
 }): React.JSX.Element {
-  const { switching, level, maxLevel, skillName, leveling } = view
+  const { switching, level, skillName, leveling } = view
   const counts: Record<SwitchingGrade, number> = { legendary: 0, unique: 0, empty: 0 }
 
   if (switching !== null) {
@@ -140,25 +140,19 @@ export function BuffButton({
       <span className="size-game-icon rounded-icon bg-control" aria-hidden="true" />
     )
 
-  const maxLevelLabel = maxLevel !== null ? ` / ${maxLevel}` : ''
-  const levels = (
-    <span className="num whitespace-nowrap font-semibold text-fg">
-      {level}
-      {maxLevelLabel && <span className="font-normal text-fg-subtle">{maxLevelLabel}</span>}
-    </span>
-  )
+  const currentLevel = <span className="num whitespace-nowrap font-semibold text-fg">{level}</span>
 
   const grades = mainGrades.map((grade) => `${GRADE_LABEL[grade]} ${counts[grade]}`).join(', ')
 
   return (
     <Popover.Root defaultOpen={defaultOpen}>
       <Popover.Trigger
-        aria-label={`${skillName} ${level}${maxLevelLabel}`}
+        aria-label={`${skillName} ${level}`}
         aria-description={grades || undefined}
-        className="group focus-ring col-span-full inline-flex flex-nowrap items-center gap-2 whitespace-nowrap rounded-badge border border-line bg-surface px-2 py-1 text-sm text-fg cursor-pointer hover:bg-control hover:border-line-strong data-[popup-open]:bg-inset data-[popup-open]:border-signal"
+        className="group focus-ring inline-flex flex-nowrap items-center gap-2 whitespace-nowrap rounded-badge border border-line bg-surface px-2 py-1 text-sm text-fg cursor-pointer hover:bg-control hover:border-line-strong data-[popup-open]:bg-inset data-[popup-open]:border-signal"
       >
         {sprite}
-        {levels}
+        {currentLevel}
         {switching !== null && mainGrades.length > 0 ? (
           <>
             <span aria-hidden="true" className="w-px h-3 shrink-0 bg-line-strong" />
@@ -183,9 +177,8 @@ export function BuffButton({
         />
       </Popover.Trigger>
       <Popover.Popup
-        sideOffset={9}
         render={
-          <div className="relative w-[min(520px,var(--available-width),calc(100vw-24px))] rounded-control before:absolute before:left-[36px] before:size-[10px] before:rotate-45 before:border-line-strong before:bg-canvas data-[side=bottom]:before:-top-[6px] data-[side=bottom]:before:border-t data-[side=bottom]:before:border-l data-[side=top]:before:-bottom-[6px] data-[side=top]:before:border-r data-[side=top]:before:border-b" />
+          <div className="w-[min(520px,var(--available-width),calc(100vw-24px))] rounded-control" />
         }
       >
         <div className="flex max-h-[calc(var(--available-height)-16px)] flex-col gap-4 overflow-y-auto px-4 pb-4 max-[480px]:px-3 max-[480px]:pb-3">
@@ -193,7 +186,7 @@ export function BuffButton({
             <div className="flex min-w-0 items-center gap-2 text-xs">
               {sprite}
               <Popover.Title>{skillName}</Popover.Title>
-              {levels}
+              {currentLevel}
             </div>
             <Popover.Close
               render={
