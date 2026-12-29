@@ -169,13 +169,84 @@ it('이동 중 다시 그린 툴팁은 현재 위치에서 이어지고 모션�
   expect(midway).toBeLessThan(100)
 
   gsap.globalTimeline.pause()
+
   try {
     await render(true, [...bars])
     expect(gsap.getProperty(tooltip, 'y')).toBe(midway)
+
+    const mark = second!.querySelector<HTMLElement>('[data-chart-mark]')!
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(mark.parentElement!, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 100, 500, 0)
+    )
+    vi.spyOn(mark, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 200, 0))
+
     setReducedMotion(true)
+    expect(gsap.getProperty(tooltip, 'x')).toBe(208)
     expect(gsap.getProperty(tooltip, 'y')).toBe(100)
     expect(gsap.getTweensOf(tooltip)).toHaveLength(0)
   } finally {
     gsap.globalTimeline.resume()
   }
+})
+
+it('막대 진입 중 모션을 줄이면 이동 중이 아닌 툴팁도 최종 막대 끝에 맞춘다', async () => {
+  const setReducedMotion = mockMotionPreference()
+  const createTimeline = vi.spyOn(gsap, 'timeline')
+
+  await render(true)
+  const timeline = createTimeline.mock.results[0]!.value
+  timeline.pause(0.1)
+
+  const row = container.querySelector('li')!
+  const mark = row.querySelector<HTMLElement>('[data-chart-mark]')!
+  const tooltip = container.querySelector<HTMLElement>('ul + [aria-hidden="true"]')!
+
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
+  vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 500, 24))
+  vi.spyOn(mark.parentElement!, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 40, 500, 24)
+  )
+  vi.spyOn(mark, 'getBoundingClientRect').mockImplementation(() => {
+    const width = mark.style.width === '' ? 400 : 100
+
+    return new DOMRect(0, 40, width, 24)
+  })
+
+  await moveMouse(document.body, row)
+
+  for (const tween of gsap.getTweensOf(tooltip)) {
+    tween.progress(1)
+  }
+
+  expect(gsap.getProperty(tooltip, 'x')).toBe(108)
+  expect(gsap.getTweensOf(tooltip)).toHaveLength(0)
+
+  setReducedMotion(true)
+  expect(mark.style.width).toBe('')
+  expect(gsap.getProperty(tooltip, 'x')).toBe(408)
+  expect(gsap.getProperty(tooltip, 'y')).toBe(52)
+  expect(tooltip.style.opacity).toBe('1')
+})
+
+it('툴팁을 닫는 중 모션을 줄이면 다시 열리지 않는다', async () => {
+  const setReducedMotion = mockMotionPreference()
+  await render(true)
+
+  const row = container.querySelector('li')!
+  const tooltip = container.querySelector<HTMLElement>('ul + [aria-hidden="true"]')!
+
+  await moveMouse(document.body, row)
+
+  for (const tween of gsap.getTweensOf(tooltip)) {
+    tween.progress(1)
+  }
+
+  expect(tooltip.style.opacity).toBe('1')
+  await moveMouse(row, document.body)
+  expect(gsap.getTweensOf(tooltip)).not.toHaveLength(0)
+
+  setReducedMotion(true)
+  expect(tooltip.style.visibility).toBe('hidden')
+  expect(gsap.getTweensOf(tooltip)).toHaveLength(0)
 })
