@@ -767,7 +767,7 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   const detail = characterDetailFixture('dealer')
   const { serverId, characterId } = detail.character
   const path = `/c/${serverId}/${characterId}`
-  server.use(...simulatorStoryHandlers.calculated(detail))
+  server.use(...simulatorStoryHandlers.calculated(detail), ...skillWindowHandlers([]))
   window.history.replaceState(null, '', `${path}?tab=status`)
   const historyLength = window.history.length
   await act(async () => root.render(<WebApp host={host} />))
@@ -862,7 +862,8 @@ it('장비 시뮬레이터에서 캐릭터를 갱신하면 같은 장비도 새 
         fame: { baseline: fame, simulated: fame }
       })
     }),
-    ...simulatorStoryHandlers.calculated(detail)
+    ...simulatorStoryHandlers.calculated(detail),
+    ...skillWindowHandlers([])
   )
   window.history.replaceState(null, '', `/c/${serverId}/${characterId}/simulator`)
   await act(async () => root.render(<WebApp host={host} />))
