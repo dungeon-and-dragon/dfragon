@@ -3,6 +3,10 @@ import type { FameRankingSetFilter } from '#entities/ranking'
 import type { SetChoices, SetSelection } from '#widgets/ranking-filter/lib/ranking-sets'
 
 const ALL = 'all'
+const SET_FILTER_ROW =
+  'flex flex-wrap gap-2 max-[600px]:grid max-[600px]:grid-cols-[minmax(0,5.25fr)_minmax(0,7fr)_minmax(0,6fr)] max-[600px]:gap-1 max-[600px]:self-stretch'
+const MOBILE_SET_SELECT =
+  'max-[600px]:[&_.select]:justify-between max-[600px]:[&_.select]:px-1 max-[600px]:[&_.select-icon]:text-xs max-[375px]:[&_.select]:text-xs min-[375px]:max-[600px]:[&_.select[data-filter-active=false]]:px-2'
 
 function SetSelect({
   label,
@@ -78,10 +82,10 @@ export function RankingSetFilter({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className={`${SET_FILTER_ROW} ${MOBILE_SET_SELECT}`}>
       <SetSelect
         label="장비 세트"
-        allLabel="장비 세트 전체"
+        allLabel="장비 전체"
         choices={choices.equipment}
         value={equipmentSetId}
         onChange={changeEquipment}

@@ -1,3 +1,4 @@
+import { isMaleCrusaderJob, RANKING_JOBS } from '#entities/character'
 import type { FameRankingFilter, ScoreSort } from '#entities/ranking'
 
 // API가 INTEGER 열과 비교하므로 0으로 시작하지 않는 9자리까지의 정수만 받는다.
@@ -5,6 +6,25 @@ export const MAX_RANGE_DIGITS = 9
 const RANGE_PATTERN = new RegExp(`^(0|[1-9]\\d{0,${MAX_RANGE_DIGITS - 1}})$`)
 
 export type SearchRange = Readonly<{ from?: number; to?: number }>
+
+const BUFFER_GROW_NAMES = new Set(['크루세이더', '인챈트리스', '패러메딕', '뮤즈'])
+
+export function scoreSortOf(
+  filter: Pick<FameRankingFilter, 'jobId' | 'jobGrowId' | 'role'>
+): ScoreSort {
+  if (isMaleCrusaderJob(filter) && filter.role !== 'buffer') {
+    return 'equipmentScore'
+  }
+
+  const job = RANKING_JOBS.find(({ jobId }) => jobId === filter.jobId)
+  const grow = job?.grows.find(({ jobGrowId }) => jobGrowId === filter.jobGrowId)
+
+  if (grow !== undefined && BUFFER_GROW_NAMES.has(grow.name)) {
+    return 'buffScore'
+  }
+
+  return 'equipmentScore'
+}
 
 function boundOf(text: string): number | undefined | null {
   const trimmed = text.trim()

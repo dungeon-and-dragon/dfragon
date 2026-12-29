@@ -4,7 +4,6 @@ import {
   type FameRankingFilter,
   type ItemStats,
   type SetStats,
-  type ScoreSort,
   useFilterVisibility,
   useItemStats,
   useSetStats
@@ -19,18 +18,10 @@ import {
 } from '#widgets/ranking-filter'
 import { FameRankingList } from './FameRankingList'
 import { RankingSearchForm } from './RankingSearchForm'
-import { criterionFilterOf } from './search-range'
+import { criterionFilterOf, scoreSortOf } from './search-range'
 
 // 세트 셀렉트 목록은 전체 직업 세트 통계에서 읽어, 직업을 바꿔도 같은 목록을 쓴다.
 const ALL_JOBS = {}
-
-function sortOfColumn(column: SortedColumn): ScoreSort | undefined {
-  if (column === 'fame') {
-    return undefined
-  }
-
-  return 'equipmentScore'
-}
 
 function loadedValue<Value>(result: LoadedResult<Value>): Value | null {
   if (result.status !== 'success') {
@@ -72,7 +63,7 @@ export function RankingsScreen({
   // 이미 그 기준이면 넣어 둔 범위를 지우지 않게 그대로 둔다.
   // 범위만으로 검색한 목록은 기준을 바꾸면 범위가 지워져 조건이 남지 않으므로, 목록을 치우지 않게 그대로 둔다.
   function sortByColumn(column: SortedColumn): void {
-    const next = sortOfColumn(column)
+    const next = column === 'score' ? (filter.sort ?? scoreSortOf(filter)) : undefined
     const criterionFilter = criterionFilterOf(next, {})
     const sorted = { ...filter, ...criterionFilter }
 
