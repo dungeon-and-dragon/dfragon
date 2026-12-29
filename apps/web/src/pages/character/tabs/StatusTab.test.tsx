@@ -178,7 +178,7 @@ it.each([
       return
     }
 
-    expect(rows('핵심 능력치')).toEqual([['던전 암속성 강화', '484']])
+    expect(rows('핵심 능력치')).toEqual([['암속성 강화', '484']])
     expect(container.textContent).toContain('마을 속성 강화 354')
 
     await act(async () => {
@@ -211,12 +211,7 @@ it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점
     }
   })
 
-  expect(rows('핵심 능력치').map(([name]) => name)).toEqual([
-    '체력',
-    '정신력',
-    '버프력',
-    '버프력 증폭'
-  ])
+  expect(rows('핵심 능력치').map(([name]) => name)).toEqual(['체력', '정신력'])
   expect(container.textContent).toContain(
     '체력5,767정신력7,692정신력 100이 증가하면버프점수 +1,534'
   )
@@ -235,11 +230,8 @@ it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 기준
     }
   })
 
-  expect(rows('핵심 능력치')).toEqual([
-    ['정신력', '7,692'],
-    ['버프력', '273,839'],
-    ['버프력 증폭', '5%']
-  ])
+  expect(rows('핵심 능력치')).toEqual([['정신력', '7,692']])
+  expect(container.textContent).not.toContain('버프력')
   expect(container.textContent).not.toContain('버프점수')
   expect(container.querySelector('section[aria-label="공격 지표"]')).toBeNull()
   expect(container.textContent).not.toContain('독립 공격')
@@ -480,4 +472,23 @@ it('칠흑의 정화 세트를 착용하면 최종 쿨타임 감소율 아래에
   expect(cooldownRow?.querySelector('.bg-chart-base')).not.toBeNull()
   expect(cooldownRow?.querySelector('.bg-chart-1')).not.toBeNull()
   expect(cooldownRow?.querySelector('.bg-chart-4')).not.toBeNull()
+})
+
+it('버퍼는 70%를 넘는 파티와 솔플 쿨타임 감소율도 표시하고 막대만 제한한다', async () => {
+  const detail = characterDetailFixture('buffer')
+  detail.status.status = [
+    { name: '쿨타임 감소', value: 62 },
+    { name: '쿨타임 회복속도', value: 100 },
+    { name: '최종 쿨타임 감소율', value: 70 }
+  ]
+  await render(detail)
+  for (const [title, expected] of [
+    ['속도, 쿨타임', '81%/ 70%'],
+    ['솔플 공격 지표', '84.8%/ 70%']
+  ]) {
+    const rows = container.querySelectorAll(`section[aria-label="${title}"] li`)
+    const row = [...rows].find((item) => item.textContent?.startsWith('최종 쿨타임 감소율'))
+    expect(row?.textContent).toContain(expected)
+    expect(row?.querySelector<HTMLElement>('[aria-hidden="true"] > span')?.style.width).toBe('100%')
+  }
 })

@@ -57,10 +57,19 @@ function ElementGainInline({ dungeonElement }: { dungeonElement: number }): Reac
   )
 }
 
-function EfficiencyFooter({ label, gain, buffScoreDelta }: HeroStat): React.JSX.Element | null {
+function EfficiencyFooter({
+  label,
+  gain,
+  buffScoreDelta,
+  inline
+}: HeroStat & { inline: boolean }): React.JSX.Element | null {
   if (buffScoreDelta != null) {
+    const divider = inline ? 'max-md:mt-1 max-md:border-t max-md:pt-2' : 'mt-1 border-t pt-2'
+
     return (
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-line text-xs ${divider}`}
+      >
         <span className="text-fg-subtle">{label} 100이 증가하면</span>
         <span className="ml-auto whitespace-nowrap text-fg-subtle">
           버프점수{' '}
@@ -101,25 +110,30 @@ function EfficiencyFooter({ label, gain, buffScoreDelta }: HeroStat): React.JSX.
   )
 }
 
+const heroColumns: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2 max-md:grid-cols-1',
+  3: 'grid-cols-3 max-md:grid-cols-1'
+}
+
 function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element {
-  const columns =
-    items.length === 3 ? 'grid-cols-3 max-md:grid-cols-1' : 'grid-cols-4 max-md:grid-cols-2'
+  const columns = heroColumns[items.length] ?? 'grid-cols-4 max-md:grid-cols-2'
+  const inline = items.length === 1 && items[0].buffScoreDelta != null
+  const direction = inline ? 'flex flex-col gap-1 md:flex-row md:items-center' : 'stat'
 
   return (
     <dl aria-label="핵심 능력치" className={`m-0 grid gap-3 max-sm:gap-2 ${columns}`}>
       {items.map((item) => (
         <div
           key={item.label}
-          className="stat min-w-0 justify-between rounded-control bg-surface px-4 py-3 max-sm:px-3"
+          className={`${direction} min-w-0 justify-between rounded-control bg-surface px-4 py-3 max-sm:px-3`}
         >
           <div className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="stat-label truncate">
-                {item.dungeonElement != null ? `던전 ${item.label}` : item.label}
-              </dt>
+              <dt className="stat-label truncate">{item.label}</dt>
               {item.dungeonElement != null && (
-                <span className="num shrink-0 text-xs text-fg-subtle">
-                  마을 속성 강화 {item.value}
+                <span className="shrink-0 text-xs text-fg-subtle">
+                  마을 속성 강화 <span className="num">{item.value}</span>
                 </span>
               )}
             </div>
@@ -127,7 +141,7 @@ function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element
               {item.dungeonElement != null ? formatStatValue(item.dungeonElement) : item.value}
             </dd>
           </div>
-          <EfficiencyFooter {...item} />
+          <EfficiencyFooter {...item} inline={inline} />
           {item.dungeonElement != null && (
             <ElementGainInline dungeonElement={item.dungeonElement} />
           )}
