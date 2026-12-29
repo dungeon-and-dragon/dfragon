@@ -56,6 +56,23 @@ function moveMouse(from: Element, to: Element): Promise<void> {
   })
 }
 
+it('상세 행을 접고 다시 펼치면 같은 화살표가 회전하고 연결된 목록이 돌아온다', async () => {
+  await render(false, [{ key: 'servers', name: '서버', value: 900, details: { bars, max: 600 } }])
+  const toggle = container.querySelector<HTMLButtonElement>('button[aria-label="서버 접기"]')!
+  const arrow = toggle.querySelector('svg[data-open]')
+
+  expect(arrow).not.toBeNull()
+  await act(async () => toggle.click())
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(arrow?.hasAttribute('data-open')).toBe(false)
+  expect(container.textContent).not.toContain('바칼')
+
+  await act(async () => toggle.click())
+  expect(toggle.querySelector('svg[data-open]')).toBe(arrow)
+  const panel = document.getElementById(toggle.getAttribute('aria-controls')!)
+  expect(panel?.textContent).toContain('바칼')
+})
+
 it('공통 열을 쓰는 행은 최종 숫자만 보조 기술에 노출하고 칸 폭을 재지 않는다', async () => {
   const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect')
   await render(true)
