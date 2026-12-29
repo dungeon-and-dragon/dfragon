@@ -4,7 +4,7 @@ export {
   toScoreView
 } from './lib/card-score'
 export type { ScoreView } from './lib/card-score'
-export { avatarSlotLabel, buffSkillInfoOf, formatStatValue } from './lib/character-detail-display'
+export { avatarSlotLabel, formatStatValue } from './lib/character-detail-display'
 export type { ItemRarity } from './lib/character-detail-display'
 export {
   BUFF_PASSIVE_SKILL,

@@ -9,6 +9,8 @@ import {
   toEquipmentView,
   toOathView
 } from '#entities/character'
+import { BuffStrip } from './buff/BuffStrip'
+import { buffViewOf } from './buff/buff-view'
 import type { CharacterTabProps } from './character-tab-props'
 import { EquipmentTable } from './equipment/EquipmentTable'
 import { itemClasses, itemTableClasses } from './equipment/item-classes'
@@ -17,14 +19,16 @@ import { SetPoint } from './equipment/item-parts'
 export function EquipmentTab({ detail }: CharacterTabProps): React.JSX.Element {
   const view = toEquipmentView(detail)
   const oathSet = detail.oath !== null ? toOathView(detail.oath).set : null
+  const buff = buffViewOf(detail)
   const hasEquipmentStrip = view.set !== null || view.mistLevel !== null
 
   return (
     <div className={itemTableClasses.root}>
-      {(hasEquipmentStrip || oathSet !== null) && (
+      {(hasEquipmentStrip || oathSet !== null || buff !== null) && (
         <div className={itemClasses.stripGroup}>
           {hasEquipmentStrip && <EquipmentStrip view={view} />}
           {oathSet !== null && <OathSetStrip set={oathSet} />}
+          {buff !== null && <BuffStrip view={buff} character={detail.character} />}
         </div>
       )}
       <EquipmentTable view={view} />

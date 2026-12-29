@@ -89,7 +89,7 @@ export const 스킬: Story = tabStory('skill')
 
 export const 아바타: Story = tabStory('avatar')
 
-export const 버프강화: Story = tabStory('buff', storyCharacterDetail('buffer'))
+export const 장비버퍼: Story = tabStory('equipment', storyCharacterDetail('buffer'))
 
 export const 스탯: Story = tabStory('status')
 
