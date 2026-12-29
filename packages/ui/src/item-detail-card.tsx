@@ -90,6 +90,19 @@ const HIDDEN_STATUS_NAMES_BY_ROLE: Readonly<Record<EnchantRole, ReadonlySet<stri
   buffer: new Set(['공격력 증가', '최종 데미지 증가'])
 }
 
+const HIDDEN_AURA_CREATURE_STATUS_NAMES_BY_ROLE: Readonly<
+  Record<EnchantRole, ReadonlySet<string>>
+> = {
+  dealer: new Set(['버프력 증폭']),
+  buffer: new Set([
+    '모든 속성 강화',
+    '공격력 증폭',
+    '크리티컬',
+    '물리 크리티컬 히트',
+    '마법 크리티컬 히트'
+  ])
+}
+
 type StatusGroup = Readonly<{
   label: string
   scope: readonly string[]
@@ -192,11 +205,19 @@ function compactItemDetailStatus(rows: readonly ItemDetailStatus[]): readonly It
 
 function buildStatusRows(
   rows: readonly ItemDetailStatus[],
+  typeDetail: string | null,
   role: EnchantRole | undefined
 ): readonly (ItemDetailStatus & Readonly<{ key: string }>)[] {
   const roleHiddenNames = role !== undefined ? HIDDEN_STATUS_NAMES_BY_ROLE[role] : undefined
+  const auraCreatureHiddenNames =
+    role !== undefined && (typeDetail === '오라' || typeDetail === '크리쳐')
+      ? HIDDEN_AURA_CREATURE_STATUS_NAMES_BY_ROLE[role]
+      : undefined
   const visible = rows.filter(
-    ({ name }) => !HIDDEN_STATUS_NAMES.has(name) && !roleHiddenNames?.has(name)
+    ({ name }) =>
+      !HIDDEN_STATUS_NAMES.has(name) &&
+      !roleHiddenNames?.has(name) &&
+      !auraCreatureHiddenNames?.has(name)
   )
   const seenKeys = new Map<string, number>()
 
@@ -242,7 +263,7 @@ export function ItemDetailCard({
   role,
   buffs = []
 }: ItemDetailCardProps): React.JSX.Element {
-  const status = buildStatusRows(item.status, role)
+  const status = buildStatusRows(item.status, item.typeDetail, role)
   const rarity = item.rarity !== null ? RARITY_BY_NAME[item.rarity] : undefined
 
   return (
