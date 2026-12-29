@@ -3,7 +3,8 @@ import {
   AdventureIcon,
   PlusIcon,
   BlogIcon,
-  ChevronDownIcon,
+  Collapsible,
+  MotionChevron,
   CloseIcon,
   EnchantIcon,
   EnchantStatusIcon,
@@ -165,38 +166,42 @@ function NavigationGroup({
   pathname: string
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
-  const details = useRef<HTMLDetailsElement>(null)
-  const active = current !== undefined && groupLinks(group).includes(current)
+  const [open, setOpen] = useState(true)
+  const [previousPath, setPreviousPath] = useState(pathname)
 
-  useEffect(() => {
-    if (active && details.current !== null) {
-      details.current.open = true
+  if (previousPath !== pathname) {
+    setPreviousPath(pathname)
+
+    if (current !== undefined && groupLinks(group).includes(current)) {
+      setOpen(true)
     }
-  }, [active, pathname])
+  }
 
   return (
-    <details className="site-nav-group" ref={details} open>
-      <summary className="focus-ring-inset">
-        <ChevronDownIcon aria-hidden="true" className="site-nav-chevron" />
+    <Collapsible.Root className="site-nav-group" open={open} onOpenChange={setOpen}>
+      <Collapsible.Trigger className="site-nav-heading focus-ring-inset">
+        <MotionChevron variant="tree" className="site-nav-chevron" />
         {group.label}
-      </summary>
-      <ul>
-        {group.items.map((item) => (
-          <li key={item.label}>
-            <NavigationLink item={item} current={current === item} onClick={onClick} />
-            {item.children && (
-              <ul>
-                {item.children.map((child) => (
-                  <li key={child.label}>
-                    <NavigationLink item={child} current={current === child} onClick={onClick} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
+      </Collapsible.Trigger>
+      <Collapsible.Panel keepMounted inert={!open}>
+        <ul>
+          {group.items.map((item) => (
+            <li key={item.label}>
+              <NavigationLink item={item} current={current === item} onClick={onClick} />
+              {item.children && (
+                <ul>
+                  {item.children.map((child) => (
+                    <li key={child.label}>
+                      <NavigationLink item={child} current={current === child} onClick={onClick} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   )
 }
 

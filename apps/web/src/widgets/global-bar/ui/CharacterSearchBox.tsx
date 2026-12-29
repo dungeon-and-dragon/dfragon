@@ -1,5 +1,5 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
-import { ChevronDownIcon, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
+import { MotionChevron, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type ChangeEvent, type FormEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -185,7 +185,7 @@ export function CharacterSearchBox({
           className="inline-flex h-full shrink-0 cursor-pointer items-center gap-2 pr-2 pl-3 text-sm whitespace-nowrap text-fg-muted focus-ring-inset hover:text-fg focus-visible:text-fg data-popup-open:text-fg data-[filter-active=true]:font-semibold data-[filter-active=true]:text-fg"
         >
           <BaseSelect.Value />
-          <ChevronDownIcon className="size-icon-sm" />
+          <MotionChevron variant="flip" className="size-icon-sm" />
         </BaseSelect.Trigger>
         <Select.Popup aria-label="검색 대상" columns={3}>
           {scopeOptions.map((option) => (

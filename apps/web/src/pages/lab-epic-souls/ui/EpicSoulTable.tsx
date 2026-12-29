@@ -1,11 +1,5 @@
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  IconButton,
-  TableScroll,
-  useDataTable
-} from '@dfragon/ui'
-import { useState, useSyncExternalStore } from 'react'
+import { Collapsible, MotionChevron, IconButton, TableScroll, useDataTable } from '@dfragon/ui'
+import { type ComponentPropsWithRef, type ReactNode, useState, useSyncExternalStore } from 'react'
 import type { AdventureCharacter } from '#entities/adventure-guild'
 import { type OathCatalog, useOathCatalog } from '#entities/catalog'
 import { formatCount } from '#entities/character'
@@ -196,13 +190,7 @@ function CharacterRows({
               size="sm"
               aria-expanded={expanded}
               aria-label={`${character.characterName} 부위별 에픽 소울`}
-              icon={
-                expanded ? (
-                  <ChevronDownIcon className="size-icon-sm" />
-                ) : (
-                  <ChevronRightIcon className="size-icon-sm" />
-                )
-              }
+              icon={<MotionChevron variant="tree" open={expanded} className="size-icon-sm" />}
               onClick={toggle}
             />
           )}
@@ -225,22 +213,35 @@ function CharacterRows({
         </td>
         <RecoveryCell result={result} />
       </tr>
-      {expandable && expanded && <SlotRow slots={slots} />}
+      {expandable && (
+        <Collapsible.Root open={expanded} render={renderRows}>
+          <Collapsible.Panel render={<SlotRow slots={slots} />} />
+        </Collapsible.Root>
+      )}
     </>
   )
 }
 
-function SlotRow({ slots }: { slots: readonly EpicSoulSlot[] }): React.JSX.Element {
+function renderRows({ children }: { children?: ReactNode }) {
+  return <>{children}</>
+}
+
+function SlotRow({
+  slots,
+  ...panel
+}: { slots: readonly EpicSoulSlot[] } & ComponentPropsWithRef<'div'>): React.JSX.Element {
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, isServerNarrow)
 
   return (
     <tr>
-      <td className={EDGE_CELL} />
+      <td className="h-auto p-0" />
       <td
         colSpan={narrow ? NARROW_SPANNED_COLUMNS : WIDE_SPANNED_COLUMNS}
         className="h-auto bg-inset p-0"
       >
-        <EpicSoulSlotTable slots={slots} />
+        <div {...panel}>
+          <EpicSoulSlotTable slots={slots} />
+        </div>
       </td>
     </tr>
   )

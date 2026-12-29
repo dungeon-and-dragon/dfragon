@@ -149,6 +149,13 @@
     border-inline-end: 1px solid var(--color-line);
   }
 
+  .auction-orbs-picker > .collapsible-panel {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    flex: 1;
+  }
+
   .auction-orbs-options,
   .auction-orbs-tabs,
   .auction-orbs-list,
@@ -206,15 +213,7 @@
     display: none;
   }
 
-  .auction-orbs-toggle[aria-expanded='true'] .auction-orbs-chevron {
-    transform: rotate(180deg);
-  }
-
-  .auction-orbs-options[data-expanded='false'] {
-    display: none;
-  }
-
-  .auction-orbs-toggle + .auction-orbs-options .auction-orbs-dungeons {
+  .auction-orbs-toggle + .collapsible-panel .auction-orbs-dungeons {
     border-top: 1px solid var(--color-line);
   }
 

@@ -345,7 +345,9 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(siteMenu().closest('aside')?.querySelector('a[aria-label="DFragon 첫 화면"]')).toBeNull()
   expect(currentMenu()).toBe('멀티서치')
   expect(
-    siteMenu().querySelector('details[open]:has(a[aria-current="page"]) > summary')?.textContent
+    siteMenu().querySelector(
+      '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
+    )?.textContent
   ).toBe('캐릭터')
 
   const main = container.querySelector('main')!
@@ -932,7 +934,9 @@ it('숨은 에소찾기 주소는 캐릭터 분류에서 현재 메뉴가 되고
   await vi.waitFor(() => expect(document.title).toBe('숨은 에소찾기 - DFragon'))
   expect(currentMenu()).toBe('숨은 에소찾기')
   expect(
-    siteMenu().querySelector('details[open]:has(a[aria-current="page"]) > summary')?.textContent
+    siteMenu().querySelector(
+      '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
+    )?.textContent
   ).toBe('캐릭터')
   await vi.waitFor(() => expect(mainSearchBox()?.getAttribute('aria-label')).toBe('모험단 검색'))
 })

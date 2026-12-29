@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronRightIcon } from '@dfragon/ui'
+import { ChevronRightIcon, Collapsible, MotionChevron } from '@dfragon/ui'
 import { Link, type LinkOptions } from '@tanstack/react-router'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import { ROW_BAR_GROW, useChartBarGrow } from './useChartBarGrow'
@@ -177,7 +177,7 @@ export function RowBars({
               register={registerMark}
               toggle={bar.details !== undefined ? { open, onToggle: toggleDetails } : undefined}
             >
-              {bar.details !== undefined && open && (
+              {bar.details !== undefined && (
                 <ul className="m-0 ml-[7px] list-none border-l border-line p-0 pl-[41px]">
                   {bar.details.bars.map((detail) => {
                     const detailColumns = columnsOf(true)
@@ -358,11 +358,7 @@ function BarRow({
                 onClick={handleToggle}
                 className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-fg-subtle focus-ring hover:text-fg"
               >
-                {toggle.open ? (
-                  <ChevronDownIcon className="size-icon-sm" />
-                ) : (
-                  <ChevronRightIcon className="size-icon-sm" />
-                )}
+                <MotionChevron variant="tree" open={toggle.open} className="size-icon-sm" />
               </button>
             )}
           </span>
@@ -371,7 +367,13 @@ function BarRow({
           {linked ? <LinkedRow link={link}>{row}</LinkedRow> : row}
         </div>
       </div>
-      {children !== undefined && <div id={detailsId}>{children}</div>}
+      {toggle !== undefined && (
+        <Collapsible.Root open={toggle.open}>
+          <Collapsible.Panel id={detailsId} inert={!toggle.open}>
+            {children}
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      )}
     </li>
   )
 }

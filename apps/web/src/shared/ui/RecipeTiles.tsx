@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronUpIcon, Tooltip } from '@dfragon/ui'
+import { Collapsible, MotionChevron, Tooltip } from '@dfragon/ui'
 import { type ComponentProps, type ReactElement, type ReactNode, useId } from 'react'
 
 export type RecipeTooltip = {
@@ -7,31 +7,14 @@ export type RecipeTooltip = {
   activeTriggerId: string | undefined
 }
 
-export function RecipeGroupHeading({
-  name,
-  count,
-  expanded,
-  onToggle
-}: {
-  name: string
-  count: number
-  expanded: boolean
-  onToggle: () => void
-}) {
-  const Chevron = expanded ? ChevronUpIcon : ChevronDownIcon
-
+export function RecipeGroupHeading({ name, count }: { name: string; count: number }) {
   return (
     <h2 className="m-0">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        className="focus-ring-inset flex h-control-sm w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-surface px-2 text-left font-sans text-sm font-semibold tabular-nums text-fg hover:bg-control-hover"
-        onClick={onToggle}
-      >
+      <Collapsible.Trigger className="focus-ring-inset flex h-control-sm w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-surface px-2 text-left font-sans text-sm font-semibold tabular-nums text-fg hover:bg-control-hover">
         <span>{name}</span>
         <span className="text-xs font-normal text-fg-muted">{count}개</span>
-        <Chevron className="ml-auto size-icon-sm" />
-      </button>
+        <MotionChevron variant="tree" className="ml-auto size-icon-sm" />
+      </Collapsible.Trigger>
     </h2>
   )
 }
