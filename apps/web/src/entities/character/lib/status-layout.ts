@@ -165,17 +165,18 @@ function extractCooldownReduction(explain: string, sectionPattern: RegExp): numb
 
 function applyCooldownReduction(remainingCooldown: number, extraReduction: number): number {
   const remaining = remainingCooldown * (1 - extraReduction / 100)
-  const clamped = Math.min(COOLDOWN_CAP, Math.max(0, (1 - remaining) * 100))
+  const reduction = Math.max(0, (1 - remaining) * 100)
 
   // 남은 비율을 퍼센트로 바꿀 때 49.95가 49.949999999999996이 되는 오차를 보정한다.
   const tolerance = 100 * Number.EPSILON
 
-  return Math.round((clamped + tolerance) * 10) / 10
+  return Math.round((reduction + tolerance) * 10) / 10
 }
 
 function purifyCooldownModes(
   equipment: CharacterDetailView['equipment'],
-  remainingCooldown: number
+  remainingCooldown: number,
+  isBuffer: boolean
 ): readonly CooldownMode[] | undefined {
   const purifySet = equipment.setItemInfo.find(
     (set) => set.setItemId === PURIFY_SET_ID || set.setItemName?.startsWith('칠흑의 정화') === true
@@ -191,12 +192,14 @@ function purifyCooldownModes(
   const modes: CooldownMode[] = []
 
   if (purifyRate != null) {
-    const value = applyCooldownReduction(remainingCooldown, purifyRate)
+    const rate = applyCooldownReduction(remainingCooldown, purifyRate)
+    const value = isBuffer ? rate : Math.min(COOLDOWN_CAP, rate)
     modes.push({ label: '정화', value })
   }
 
   if (corruptRate != null) {
-    const value = applyCooldownReduction(remainingCooldown, corruptRate)
+    const rate = applyCooldownReduction(remainingCooldown, corruptRate)
+    const value = isBuffer ? rate : Math.min(COOLDOWN_CAP, rate)
     modes.push({ label: '타락', value })
   }
 
@@ -210,7 +213,7 @@ function purifyCooldownModes(
 function cooldownGauge(
   stats: Stats,
   equipment: CharacterDetailView['equipment'],
-  extraReduction = 0
+  mode: 'dealer' | 'buffer' | 'solo'
 ): CooldownGauge | null {
   const label = '최종 쿨타임 감소율'
   const finalRate = stats.get(label)
@@ -221,11 +224,19 @@ function cooldownGauge(
 
   const reduction = stats.get('쿨타임 감소')
   const recovery = stats.get('쿨타임 회복속도')
-  const remaining =
-    reduction != null && recovery != null
-      ? (1 - reduction / 100) / (1 + recovery / 100)
-      : 1 - finalRate / 100
-  const value = extraReduction > 0 ? applyCooldownReduction(remaining, extraReduction) : finalRate
+  const isBuffer = mode !== 'dealer'
+  const extraReduction = mode === 'solo' ? SOLO_COOLDOWN_REDUCTION : 0
+  const baseRemaining = 1 - finalRate / 100
+
+  // 최종값이 상한에서 잘렸다면 감소율과 회복속도로 상한 적용 전 수치를 복원한다.
+  const atCap = isBuffer && finalRate === COOLDOWN_CAP
+  const fromParts =
+    reduction != null && (recovery != null || atCap)
+      ? (1 - reduction / 100) / (1 + (recovery ?? 0) / 100)
+      : baseRemaining
+  const remaining = atCap ? Math.min(baseRemaining, fromParts) : fromParts
+  const value =
+    mode === 'solo' || atCap ? applyCooldownReduction(remaining, extraReduction) : finalRate
   const adjustedReduction =
     reduction != null && extraReduction > 0
       ? applyCooldownReduction(1 - reduction / 100, extraReduction)
@@ -243,7 +254,7 @@ function cooldownGauge(
   }
 
   const detail = showDetail ? parts.join(', ') : undefined
-  const modes = purifyCooldownModes(equipment, remaining * (1 - extraReduction / 100))
+  const modes = purifyCooldownModes(equipment, remaining * (1 - extraReduction / 100), isBuffer)
 
   if (modes === undefined) {
     return { label, value, cap: COOLDOWN_CAP, detail }
@@ -435,14 +446,12 @@ export function toStatusLayout({
 
     const effects = bufferSoloEffects(character.jobId, skillStyle)
     const gauges = combatGauges(soloEnchantDelta(equipment.equipment))
-    const cooldown = effects.hasCooldownReduction
-      ? cooldownGauge(stats, equipment, SOLO_COOLDOWN_REDUCTION)
-      : null
+    const cooldown = effects.hasCooldownReduction ? cooldownGauge(stats, equipment, 'solo') : null
 
     return { ...gauges, cooldown, speedBonus: effects.speedBonus }
   }
 
-  const cooldown = cooldownGauge(stats, equipment)
+  const cooldown = cooldownGauge(stats, equipment, isBuffer ? 'buffer' : 'dealer')
   const solo = soloStats()
   const gauges = combatGauges()
 

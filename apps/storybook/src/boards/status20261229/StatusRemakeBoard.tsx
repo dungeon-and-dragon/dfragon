@@ -185,7 +185,7 @@ export const STATUS_REMAKE_SCENARIOS = {
         { label: '이동 속도', value: 108, cap: 300 }
       ],
       hasSpeedBonus: true,
-      cooldown: { label: '최종 쿨타임 감소율', value: 70, cap: 70 },
+      cooldown: { label: '최종 쿨타임 감소율', value: 72, cap: 70 },
       speedBonus: { normal: 14.2, awakening: 22.1 }
     },
     role: 'buffer',
