@@ -355,7 +355,7 @@ it('장비 탭 크리쳐에 focus하면 크리쳐 itemId로 아이템 상세 too
   expect(requestedItemIds).toEqual([detail.creature!.itemId])
 })
 
-it('버퍼의 한 줄에는 스킬 아이콘과 레벨만, 팝업에는 짙편린 없이 네 부위의 상승량을 표시한다', async () => {
+it('버퍼의 팝업에는 짙편린과 크리쳐를 빼고 세 부위의 상승량을 표시한다', async () => {
   await render(characterDetailFixture('buffer'))
   const trigger = container.querySelector<HTMLButtonElement>(
     'button[aria-label="러블리 템포 30 / 30"]'
@@ -374,7 +374,7 @@ it('버퍼의 한 줄에는 스킬 아이콘과 레벨만, 팝업에는 짙편�
   expect(dialog.textContent).toContain('러블리 템포30 / 30')
   expect(dialog.textContent).not.toContain('짙편린')
   expect(dialog.textContent).not.toContain('모험가의 의지')
-  expect(dialog.textContent).toContain('+3 / +7')
+  expect(dialog.textContent).toContain('+3 / +6')
   expect(
     [...dialog.querySelectorAll('[data-state]')].map((tile) => [
       tile.textContent,
@@ -383,8 +383,7 @@ it('버퍼의 한 줄에는 스킬 아이콘과 레벨만, 팝업에는 짙편�
   ).toEqual([
     ['칭호+2/ +3', 'warn'],
     ['아바타 상의+1/ +2', 'warn'],
-    ['아바타 하의+0/ +1', 'danger'],
-    ['크리쳐+0/ +1', 'danger']
+    ['아바타 하의+0/ +1', 'danger']
   ])
 })
 
@@ -423,9 +422,33 @@ it('딜러의 버프 버튼에서 등급별 수를 확인하고 팝업의 부위
   expect(bars.textContent).toContain('극한의 심연의 편린 반지 : 광적인 믿음반지, 레전더리')
   await act(async () => slots[4].focus())
   expect(bars.textContent).toContain('신발, 미장착')
+
+  const leveling = document.querySelector('section[aria-label="스킬 레벨"]')!
+
+  expect(leveling.textContent).toContain('+1 / +7')
+  expect(leveling.textContent).toContain('크리쳐+0/ +1')
 })
 
-it('아이템 상세를 받지 못하면 장착한 칭호와 합계를 0으로 단정하지 않는다', async () => {
+it('버퍼의 크리쳐 상세를 받지 못해도 세 부위 합계를 표시한다', async () => {
+  const detail = characterDetailFixture('buffer')
+  const creature = characterDetailFixture('dealer').buff.creature!.creature[0]
+
+  creature.itemDetail = { status: 'unavailable', data: null }
+  detail.buff.creature!.creature = [creature]
+  await render(detail)
+
+  const trigger = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="러블리 템포 30 / 30"]'
+  )!
+
+  await act(async () => trigger.click())
+  const section = document.querySelector('section[aria-label="스킬 레벨"]')!
+
+  expect(section.textContent).toContain('+3 / +6')
+  expect(section.textContent).not.toContain('크리쳐')
+})
+
+it('칭호 상세를 받지 못하면 장착한 칭호와 합계를 0으로 단정하지 않는다', async () => {
   const detail = characterDetailFixture('buffer')
   detail.buff.equipment!.equipment[0].itemDetail = { status: 'unavailable', data: null }
   await render(detail)
@@ -434,7 +457,7 @@ it('아이템 상세를 받지 못하면 장착한 칭호와 합계를 0으로 �
   )!
   await act(async () => trigger.click())
   const section = document.querySelector('section[aria-label="스킬 레벨"]')!
-  expect(section.textContent).toContain('- / +7')
+  expect(section.textContent).toContain('- / +6')
   expect(section.querySelector('[data-state=unknown]')?.textContent).toBe('칭호-/ +3')
   expect(section.querySelector('[data-state=danger]')?.textContent).toBe('아바타 하의+0/ +1')
 })
