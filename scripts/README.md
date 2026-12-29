@@ -72,7 +72,7 @@ pnpm verify --cached
 | Storybook | `pnpm --filter @dfragon/storybook run --sequential '/^(test\|lint\|build)$/'` |
 | 루트 도구 | `pnpm test:tooling`과 고친 스크립트의 `node --check` |
 
-정적 검사만 실행할 때는 `pnpm check:static`을 씁니다. `lint`, `format:check`, `check:writing`, `check:docs`를 `pnpm verify`와 같은 순서로 실행하고 먼저 실패한 검사에서 멈춥니다.
+정적 검사만 실행할 때는 `pnpm check:static`을 씁니다. `lint`, `format:check`, `check:writing`, `check:docs`, `check:ui-numbers`를 `pnpm verify`와 같은 순서로 실행하고 먼저 실패한 검사에서 멈춥니다.
 
 API의 `test`는 `build`로 `dist`를 새로 만든 뒤 test를 compile, 실행하므로 같은 입력의 typecheck를 따로 반복하지 않아도 됩니다. Web의 `build`는 `tsc -b`로 typecheck한 뒤 Vite production build를 실행합니다. 문서만 바꿨으면 app build를 반복하지 않아도 됩니다.
 
@@ -103,6 +103,15 @@ Code span 전체가 `apps/`, `packages/`, `.github/`로 시작하는 저장소 �
 
 ```bash
 pnpm check:docs
+```
+
+## `check:ui-numbers`
+
+Web, 운영 화면, 공용 UI의 소스에서 JSX 표시 숫자, 개별 숫자 포맷, 공용 컴포넌트 밖 숫자 입력을 검사합니다.
+위반 위치를 출력하고 non-zero로 종료합니다. `pnpm verify`와 `pnpm check:static`에 포함됩니다.
+
+```bash
+pnpm check:ui-numbers
 ```
 
 ## `statement-spacing`
